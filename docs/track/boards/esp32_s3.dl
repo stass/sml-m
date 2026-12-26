@@ -1,0 +1,13 @@
+item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on a board that drives a panel of 64x32 LEDs", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    The owner's decision of 26 December 2026: this work starts now, beside 0.1, and is no part of
+    0.1's scope. The first board is Adafruit's Matrix Portal S3, which plugs into a HUB75 panel;
+    other boards with the chip follow. The first demo is a panel of flames computed by a program
+    that `smlm run` loads over the board's own USB.
+    In order: whether the runtime builds with Espressif's clang and runs under an emulator; what
+    hosts the engine there (Zephyr, ESP-IDF or nothing) and how a program is loaded; a design
+    file; then the port. No board is on hand.
+  """).
+  idea(name: :runtime_on_xtensa_clang, claim: "Espressif's clang builds the runtime for the ESP32-S3 without a change to runtime/src, and programs with messages, timers and collections run under an emulator of the chip as they do on a host", verdict: :untested, evidence: "").
+}
