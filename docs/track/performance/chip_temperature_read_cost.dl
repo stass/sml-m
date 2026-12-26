@@ -1,0 +1,17 @@
+item(id: :chip_temperature_read_cost, title: "A temperature read under Zephyr doubles the nRF54L15's stop bound by the way it goes", severity: :medium) {
+  tag(name: :simplify).
+  idea(name: :sensor_by_its_registers, claim: "A read that starts the nRF54L15's sensor by its three registers, holds the processor and looks once takes at most half the cycles and needs no thread with its 512 bytes of stack; the board case temperature over such a glue settles it", verdict: :confirmed, evidence: "records:measurements/2026-12-25-chip-temperature-under-zephyr-on-the-nrf54l15.md@3898c9d: 6,000 cycles against 12,500, by a working version that is not in the tree").
+  body(text: """
+    Design 30 has the port own no peripheral and write nothing for a chip, so the driver goes by
+    Zephyr's sensor interface, whose one call waits for the sensor without a bound: a thread makes
+    it, and the crystal runs from boot on, 34 to 63 microamperes of the chip's supply by the
+    datasheet beside what keeps it so. By the registers a file for Nordic's chips replaces the
+    glue, and the request for the crystal can go too where its half a degree does not matter.
+    With no code cached a read through Zephyr takes 14,550 cycles for four units of fuel, so in a
+    firmware that serves the kind a unit is worth 3,640 cycles and the engine's share of the stop
+    bound about 1 ms in place of half of one. Pricing the read up instead is against design 16's
+    pricing rule. Going by the registers changes design 30's first decision, that the port claims
+    no peripheral, for this one block, which nothing else in the firmware may then use.
+    Recommended: go by the registers.
+    """).
+}

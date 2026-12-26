@@ -67,6 +67,8 @@ A contact has the name printed beside it, `0.13`, without the `P` that Nordic's 
 
 **The sense is the pad's, for waves as for levels.** The driver would need it by the entry only on a board that has one pad under two names of opposite senses, which none of the project's boards under Zephyr has; so the table's rows have no field for it until one does.
 
+**The chip's temperature** is `TEMPERATURE`, a `Temperature.sensor` (section 29): the same sensor block as the nRF54L15's, by the same driver of Zephyr's [H53, `dts/arm/nordic/nrf52840.dtsi:294`] and the same code of the port (section 30), which gives a measurement 45 µs here too, for the 36 that the block takes on the nRF54L15. What a read costs on this chip is not measured. The crystal of the fast clock runs from boot on for it, in every firmware of the board. It is proved on a host and by the firmware's build; no reading of this board has been seen, since the board has no line to say one.
+
 Rejected: a name that says the sense, as `LD1_LOW`, which leaves each program to be changed for the board; and a parameter of the project file, which asks its author for a fact of the board that the table's author knows (section 13, "The board's side").
 
 **A button is not turned around.** A pressed button reads low on every board of the project, and on this one: programs are written so, and the pull that they ask for says the same.

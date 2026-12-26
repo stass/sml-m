@@ -1,0 +1,12 @@
+item(id: :chip_temperature_beside_a_thermometer, title: "Temperature.sensor has not been held to a thermometer", severity: :low) {
+  serves(criterion: "inputs for Z1").
+  tag(name: :hypothesis).
+  body(text: """
+    The nRF54L15-PDK read 29.5 degrees in records:measurements/2026-12-25-chip-temperature-under-zephyr-on-the-nrf54l15.md@3898c9d,
+    with nobody at the board: a value that a chip in a room can have, and no more. The datasheet
+    allows 5 degrees to either side. A thermometer at the chip while the board idles, noted beside
+    the reading of the board case temperature, settles it. The nRF52840 Dongle has the same entry
+    by the same code, and no reading of it has been seen: a program that shows its reading by the
+    lights would show one.
+    """).
+}
