@@ -1,9 +1,17 @@
 item(id: :esp32_s3_no_stack_barrier, title: "Zephyr gives the ESP32-S3 neither a hardware stack limit nor memory protection", severity: :medium) {
   tag(name: :portability).
+  tag(name: :residual).
   body(text: """
     The Zephyr port relies on both (design 30). On this chip the engine's stack needs its
     stated bound, with what the register windows spill counted, and a barrier in place of
-    the limit: a region that is checked, or a watchpoint of the core. Settled before the
-    port's section is written.
+    the limit: a region that is checked, or a watchpoint of the core.
+
+    Design 33 settles it: a band below the bound, as large as the largest frame and one saved
+    context, which the loop compares with its pattern before each feed of the watchdog. What
+    stays open is a residual: an overrun is found after it happened, one deeper than the band
+    is not caught for certain, and a stray store into the loop in RAM faults nowhere. The
+    chip's permission controller and the core's data breakpoint could close it; the first
+    needs registers of the port's own, the second a vector that Zephyr gives to its debugger
+    stub alone (design 33, Alternatives considered).
   """).
 }

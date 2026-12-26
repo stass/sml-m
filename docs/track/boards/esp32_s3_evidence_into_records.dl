@@ -1,0 +1,13 @@
+item(id: :esp32_s3_evidence_into_records, title: "The reading and the emulator runs behind the ESP32-S3's design are not in the records repository", severity: :low) {
+  tag(name: :portability).
+  tag(name: :design).
+  body(text: """
+    Design 33 rests on a reading of Espressif's and Zephyr's sources and on runs under
+    Espressif's QEMU: the runtime's tests under two dispatch strategies, the archive linked
+    into a Zephyr firmware, the dialogue with the ROM's loader, the panel's arithmetic. They
+    are written up outside the records repository, so the section cites the tracker item
+    esp32_s3 where another section cites a record. To file: the research and the probe as
+    records, with their scripts' versions and the sources' SHA-256, and the citations in
+    design 33 changed to them.
+    """).
+}

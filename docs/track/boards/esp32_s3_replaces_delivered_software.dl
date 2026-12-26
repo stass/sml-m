@@ -1,0 +1,25 @@
+item(id: :esp32_s3_replaces_delivered_software, title: "Whether SMLMicro's firmware replaces the loader and CircuitPython that the Matrix Portal S3 is delivered with", severity: :medium) {
+  tag(name: :question).
+  tag(name: :portability).
+  body(text: """
+    The board's flash begins with Adafruit's loader, which shows a drive and takes a file
+    dragged onto it, and holds CircuitPython behind it. Zephyr's own way for the chip is one
+    image at the start of flash, which the chip's ROM starts with no loader between (design 33,
+    The firmware's file and its installation). Programs load through the ROM's loader in the
+    same way under either answer, and the slot's place is one that both layouts leave free.
+
+    Yes: the firmware lies at the start of flash. One layout, one chain of starts, and the
+    board's page says how to put Adafruit's software back: one file of theirs, written by the
+    ROM's loader, which no write of flash can remove.
+
+    No: the firmware lies where the delivered loader keeps an application, is started by that
+    loader and is installed as a file on its drive. CircuitPython is replaced all the same. It
+    costs a second layout and a second chain of starts to build and to test, and two things
+    are unread: whether Zephyr's image starts from that loader, and what the loader makes of
+    two resets close together, which is how it is asked for its drive and also what smlm run
+    does at each load.
+
+    Plan row E1.10 waits for the answer; no other row does.
+    """).
+  asks(question: "May SMLMicro's firmware replace the loader and CircuitPython that the Matrix Portal S3 is delivered with, with a page that says how to put them back? Recommended: yes; keeping the delivered loader costs a second layout and chain of starts, and CircuitPython is replaced either way.").
+}

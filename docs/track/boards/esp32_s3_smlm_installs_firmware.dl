@@ -1,0 +1,25 @@
+item(id: :esp32_s3_smlm_installs_firmware, title: "Whether smlm installs the ready-made firmware on an ESP32-S3 board", severity: :medium) {
+  tag(name: :question).
+  tag(name: :portability).
+  tag(name: :tooling).
+  body(text: """
+    Design 28 leaves firmware updates out of smlm, and names the vendor's tool for a first
+    installation. On the ESP32-S3 smlm already speaks the loader in the chip's ROM to load a
+    program (design 33), and the same dialogue writes a firmware.
+
+    Yes: a command of its own, smlm install BOARD. It acts on one chip in its loader, names
+    what it is about to erase, erases the header's unit first and writes the firmware's range.
+    The builder of smlm run and smlm stop still takes ranges inside the slot alone, so no
+    other command can write the firmware. A person installs nothing but smlm. The board is
+    named by the person, since the chip cannot say which board it is on, and a wrong name
+    drives the wrong pads.
+
+    No: the board's page names Espressif's esptool and one command line. A person installs
+    Python and that tool for one use, and the tool beside it writes eFuses, which the page
+    then has to warn of.
+
+    Either way a person holds BOOT and presses RESET the first time, and programs load the
+    same. Plan row E1.10 waits for the answer; no other row does.
+    """).
+  asks(question: "May smlm install the ready-made firmware on an ESP32-S3 board, by a command of its own (smlm install BOARD) that names what it erases? Recommended: yes; the code is there for loading programs, and without it a beginner installs Python and esptool for one use.").
+}
