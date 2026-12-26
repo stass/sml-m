@@ -50,6 +50,8 @@ int	k_work_submit(struct k_work *work);
 
 struct k_work_delayable {
 	struct k_work	work;
+	int		ms;	/* until it is due, while it waits */
+	bool		waits;
 };
 
 #define	K_WORK_DELAYABLE_DEFINE(name, function)	\
@@ -65,6 +67,7 @@ bool	device_is_ready(const struct device *device);
 
 /* ---- the class, as a serial line ---- */
 
+#define	UART_LINE_CTRL_BAUD_RATE	1
 #define	UART_LINE_CTRL_DTR	4
 
 typedef void	(*uart_irq_callback_user_data_t)(const struct device *device,
@@ -101,6 +104,7 @@ enum usbd_msg_type {
 	USBD_MSG_RESUME,
 	USBD_MSG_SUSPEND,
 	USBD_MSG_RESET,
+	USBD_MSG_CDC_ACM_LINE_CODING,
 	USBD_MSG_CDC_ACM_CONTROL_LINE_STATE,
 };
 

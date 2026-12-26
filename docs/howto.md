@@ -4592,7 +4592,9 @@ Run from repo root.
   `zephyr/firmware/ready/`; new indirect call on the engine thread ->
   `stack_targets_ready.txt`. Host test `host/test_ready.c` (one process per start; w/
   its seeds: `host/test_ready.rb`, in `make app-images`); `glue/usb.c` over a fake class:
-  `host/test_usb.c` (ctest `zephyr_usb`). Trap: Nordic's loader
+  `host/test_usb.c` (ctest `zephyr_usb`). Its loader w/o the button: port at 1200 baud
+  (`stty -f /dev/cu.usbmodemNNNN 1200`) -> `smlm_zephyr_open_loader` in the board's
+  glue. Trap: Nordic's loader
   compares its firmware's CRC at each start, so nothing in the file's range may
   ever be written; RESET = that loader, not a restart.
 * The Zephyr port's cases on a Cortex-M4 without a board: `make -j5 zephyr-qemu`

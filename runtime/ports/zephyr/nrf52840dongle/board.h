@@ -27,6 +27,8 @@ enum {
 	/* The counter of output n is the pin SMLM_ZEPHYR_FIRST_COUNTER + n. */
 	SMLM_ZEPHYR_FIRST_COUNTER = SMLM_ZEPHYR_PADS,
 	SMLM_ZEPHYR_PWM_OUTPUTS = 3,
+	/* Low, it presses the reset button. */
+	SMLM_ZEPHYR_RESET_PAD = 0 * 32 + 19,
 };
 
 /*

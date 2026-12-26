@@ -20,8 +20,11 @@
  * end of release.  LD1 is a plain pin.  The chip's temperature is no pad's.
  *
  * Left out: 0.09 and 0.10, the NFC antenna's until the chip's configuration says
- * otherwise; 0.18, the reset button's, and 0.19, 0.21, 0.23 and 0.25, which the
- * board joins to it; and 0.00 and 0.01, the 32 kHz crystal.
+ * otherwise; the reset button's and the four that the board joins to it, which
+ * IS_RESET names; and 0.00 and 0.01, the 32 kHz crystal.
+ *
+ * A seed, SMLM_ZEPHYR_SEED_RESET_CONTACT, has one of those four as a contact, and
+ * must not compile.
  */
 
 #include "board.h"
@@ -36,7 +39,14 @@
 	ROW(LD2G, "LD2G", SMLM_ZEPHYR_LD2_GREEN)	\
 	ROW(LD2B, "LD2B", SMLM_ZEPHYR_LD2_BLUE)
 
+#ifdef SMLM_ZEPHYR_SEED_RESET_CONTACT
+#define	SEEDED_CONTACT(ROW)	ROW(P0_21, "0.21", 0 * 32 + 21)
+#else
+#define	SEEDED_CONTACT(ROW)
+#endif
+
 #define	CONTACTS(ROW)	\
+	SEEDED_CONTACT(ROW)	\
 	ROW(P0_2, "0.02", 0 * 32 + 2)	\
 	ROW(P0_13, "0.13", 0 * 32 + 13)	\
 	ROW(P0_15, "0.15", 0 * 32 + 15)	\
@@ -68,6 +78,16 @@
 
 #define	OUTPUTS(ROW)	PLAIN(ROW)	COLORS(ROW)	CONTACTS(ROW)
 #define	INPUTS(ROW)	CONTACTS(ROW)	BUTTONS(ROW)
+
+/* A program that drives one of these pads would open the board's loader. */
+#define	IS_RESET(pin)							\
+	((pin) == 0 * 32 + 18 || (pin) == SMLM_ZEPHYR_RESET_PAD ||	\
+	    (pin) == 0 * 32 + 21 || (pin) == 0 * 32 + 23 ||		\
+	    (pin) == 0 * 32 + 25)
+#define	KEEPS_OFF_RESET(id, printed, pin)				\
+	static_assert(!IS_RESET(pin), "a pad of the reset's");
+OUTPUTS(KEEPS_OFF_RESET)
+INPUTS(KEEPS_OFF_RESET)
 
 #define	BUTTON_ENTRY(id, printed, pin)					\
 	SMLM_INPUT_ENTRY_OF(SMLM_INPUT_UNIT_##id, printed, pin,		\

@@ -6,8 +6,9 @@
 
 /*
  * What the ready-made firmware needs of a board under Zephyr beside
- * smlm_zephyr.h: why the board started, a restart, the slot of a loaded program,
- * a watchdog, and a console that is a USB device of the firmware's own.
+ * smlm_zephyr.h: why the board started, a restart, the loader that installs the
+ * firmware, the slot of a loaded program, a watchdog, and a console that is a USB
+ * device of the firmware's own.
  */
 
 #ifndef SMLM_ZEPHYR_READY_H
@@ -40,6 +41,12 @@ smlm_zephyr_start_t	smlm_zephyr_board_start(void);
 /* Resets the board by software: the one function that does, from any context. */
 [[noreturn]] void	smlm_zephyr_restart(void);
 
+/*
+ * Has the board start the loader that installs its firmware.  From a thread of the
+ * kernel's, whatever the engine does.  It returns where the reset takes a moment.
+ */
+void	smlm_zephyr_open_loader(void);
+
 /* Bytes that such a reset keeps and that nothing but the caller writes. */
 #define	SMLM_ZEPHYR_MARK_BYTES	16
 uint8_t	*smlm_zephyr_mark(void);
@@ -68,7 +75,8 @@ void	smlm_zephyr_watchdog_feed(void);
  * on the computer opened it, and is 0 while none has it open; each change rings
  * the doorbell.  offer takes up to count bytes for the opening that the caller
  * goes by and gives how many: none for one that is over.  The doorbell rings when
- * there is room again.
+ * there is room again.  A computer that sets the console to 1200 baud has the board
+ * open its loader.
  */
 void		smlm_zephyr_usb_start(void);
 uint32_t	smlm_zephyr_usb_opening(void);

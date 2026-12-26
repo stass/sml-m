@@ -23,6 +23,13 @@
 #define	PIECE_BYTES	64
 #define	RETRY		K_MSEC(10)
 
+/*
+ * The speed that asks for the board's loader, as on Arduino's boards, and the time
+ * in which the computer gets its answer and closes the port.
+ */
+#define	LOADER_SPEED	1200
+#define	ANSWER_TIME	K_MSEC(200)
+
 /* The most that a computer's port gives an unconfigured device, in 2 mA. */
 #define	MOST_POWER	50
 
@@ -211,6 +218,33 @@ close_line(void)
 }
 
 static void
+open_loader(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	smlm_zephyr_open_loader();
+}
+
+static K_WORK_DELAYABLE_DEFINE(loader_opening, open_loader);
+
+/*
+ * The port's closing is not waited for, since a system may leave DTR held, and a
+ * speed that is set after this one takes nothing back.
+ */
+static void
+follow_speed(void)
+{
+	uint32_t speed = 0;
+
+	(void)uart_line_ctrl_get(console, UART_LINE_CTRL_BAUD_RATE, &speed);
+#ifndef SMLM_ZEPHYR_SEED_ANY_SPEED
+	/* Seeded fault: without this, any speed asks for the loader. */
+	if (speed != LOADER_SPEED)
+		return;
+#endif
+	(void)k_work_schedule(&loader_opening, ANSWER_TIME);
+}
+
+static void
 hear(struct usbd_context *const usb, const struct usbd_msg *const message)
 {
 	switch (message->type) {
@@ -226,6 +260,9 @@ hear(struct usbd_context *const usb, const struct usbd_msg *const message)
 		break;
 	case USBD_MSG_RESUME:
 		resume_output();
+		break;
+	case USBD_MSG_CDC_ACM_LINE_CODING:
+		follow_speed();
 		break;
 	case USBD_MSG_CDC_ACM_CONTROL_LINE_STATE:
 		follow_line();

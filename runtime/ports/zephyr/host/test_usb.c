@@ -10,8 +10,8 @@
  * It fills one packet and sends it when it is full or a callback has filled it;
  * but it sends an empty packet first, and the next one a tenth of a second after
  * the computer read that; and nothing while the bus is suspended, nor by itself
- * once it resumes.  A computer opens the console, leaves the line held, sleeps and
- * reads late.
+ * once it resumes.  A computer opens the console, leaves the line held, sleeps,
+ * reads late, and asks for the board's loader.
  */
 
 #include <stdio.h>
@@ -21,7 +21,10 @@
 #include "fake_usb.h"
 #include "smlm_zephyr_ready.h"
 
-enum { PACKET = 64, PACKETS = 15, FIRST_MS = 100, MOST_CALLS = 1000 };
+enum {
+	PACKET = 64, PACKETS = 15, FIRST_MS = 100, MOST_CALLS = 1000,
+	MOST_WORK = 2, ANSWER_MS = 100
+};
 
 const struct device	smlm_fake_console;
 
@@ -37,8 +40,8 @@ static uint32_t		under_way;	/* packets that the computer has not read */
 static bool		begun;		/* it has read the empty one */
 static bool		altered;
 static int		flush_in = -1;	/* milliseconds, or never */
-static struct k_work_delayable	*later;
-static int		later_in;
+static struct k_work_delayable	*works[MOST_WORK];
+static uint32_t		baud_set = 115200;
 static uint32_t		updates;
 static const char	*typed = "";
 
@@ -47,6 +50,7 @@ static char		sent[2048];
 static size_t		sent_count;
 static char		heard[64];
 static uint32_t		rings;
+static uint32_t		loader_openings;
 
 #define	CHECK(condition)	check((condition), #condition, __LINE__)
 
@@ -110,11 +114,26 @@ smlm_zephyr_usb_received(const uint8_t *bytes, size_t count)
 	(void)strncat(heard, (const char *)bytes, count);
 }
 
+void
+smlm_zephyr_open_loader(void)
+{
+	loader_openings++;
+}
+
+/* Work that waits already keeps its time. */
 int
 k_work_schedule(struct k_work_delayable *work, int ms)
 {
-	later = work;
-	later_in = ms;
+	size_t i = 0;
+
+	if (work->waits)
+		return (0);
+	while (i < MOST_WORK && works[i] != NULL && works[i] != work)
+		i++;
+	CHECK(i < MOST_WORK);
+	works[i] = work;
+	work->ms = ms;
+	work->waits = true;
 	return (1);
 }
 
@@ -250,8 +269,8 @@ int
 uart_line_ctrl_get(const struct device *device, uint32_t what, uint32_t *value)
 {
 	(void)device;
-	CHECK(what == UART_LINE_CTRL_DTR);
-	*value = dtr;
+	CHECK(what == UART_LINE_CTRL_DTR || what == UART_LINE_CTRL_BAUD_RATE);
+	*value = what == UART_LINE_CTRL_DTR ? dtr : baud_set;
 	return (0);
 }
 
@@ -353,15 +372,14 @@ run(void)
 static void
 pass(int ms)
 {
-	struct k_work_delayable *work;
-
 	for (; ms > 0; ms--) {
 		if (flush_in >= 0 && flush_in-- == 0)
 			flush();
-		if (later != NULL && later_in-- == 0) {
-			work = later;
-			later = NULL;
-			work->work.handler(&work->work);
+		for (size_t i = 0; i < MOST_WORK && works[i] != NULL; i++) {
+			if (!works[i]->waits || works[i]->ms-- != 0)
+				continue;
+			works[i]->waits = false;
+			works[i]->work.handler(&works[i]->work);
 			run();
 		}
 	}
@@ -381,6 +399,13 @@ line_state(bool now)
 {
 	dtr = now;
 	message(USBD_MSG_CDC_ACM_CONTROL_LINE_STATE);
+}
+
+static void
+set_speed(uint32_t baud)
+{
+	baud_set = baud;
+	message(USBD_MSG_CDC_ACM_LINE_CODING);
 }
 
 /* The computer reads for a second. */
@@ -511,5 +536,22 @@ main(void)
 	message(USBD_MSG_VBUS_REMOVED);
 	CHECK(!enabled && smlm_zephyr_usb_opening() == 0);
 	puts("a console that is closed, and a bus that goes");
+
+	/* The speeds of terminal programs, and a neighbor of the one that asks. */
+	message(USBD_MSG_VBUS_READY);
+	line_state(true);
+	set_speed(115200);
+	set_speed(9600);
+	set_speed(1201);
+	pass(1000);
+	CHECK(loader_openings == 0);
+
+	/* It has its answers first, and the line may stay held. */
+	set_speed(1200);
+	pass(ANSWER_MS);
+	CHECK(loader_openings == 0);
+	pass(1000);
+	CHECK(loader_openings == 1);
+	puts("a computer that asks for the board's loader");
 	return (0);
 }

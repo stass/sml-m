@@ -11,9 +11,11 @@ target_include_directories(zephyr_clock PRIVATE ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/host)
 add_test(NAME zephyr_clock COMMAND zephyr_clock)
 # The console over USB.  The seeds: a second opening of a line that stayed held
-# missed, a class that takes nothing asked without end, and one asked no more.
+# missed, a class that takes nothing asked without end, one asked no more, and the
+# board's loader opened by a terminal program of any speed.
 foreach(seed_case IN ITEMS "" "_seed_held_line|smlm_zephyr_usb_opening.. == 2"
-    "_seed_asks_on|a callback without end" "_seed_asks_no_more|got_only.much.")
+    "_seed_asks_on|a callback without end" "_seed_asks_no_more|got_only.much."
+    "_seed_any_speed|loader_openings == 0")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
 	set(name zephyr_usb${seed})
@@ -100,6 +102,13 @@ target_include_directories(zephyr_pins PRIVATE ${smlm_zephyr_dir}
     ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(zephyr_pins PRIVATE smlmicro smlm_tables smlm_kinds)
 add_test(NAME zephyr_pins COMMAND zephyr_pins)
+# A contact on a pad that the board joins to its reset pad does not compile.
+list(JOIN SMLM_FREESTANDING "|" smlm_zephyr_flags)
+add_test(NAME zephyr_dongle_refuses_reset_contact COMMAND ${CMAKE_COMMAND}
+    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|${smlm_zephyr_flags}|-DSMLM_ZEPHYR_SEED_RESET_CONTACT|-I${smlm_zephyr_dir}|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
+    -DSOURCE=${smlm_zephyr_dir}/nrf52840dongle/board.c
+    "-DEXPECT=a pad of the reset's"
+    -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
 # The nRF52840 Dongle's table, and the firmware that holds one program over it,
 # whose images are the compiler's, so make app-images runs that part.  The seed:
 # an LED's entry that stands for its pad.
