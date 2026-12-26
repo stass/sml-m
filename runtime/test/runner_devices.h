@@ -35,7 +35,7 @@ enum { RUNNER_DEVICES = 64 };
 typedef struct {
 	uint32_t	slot;		/* of the holder */
 	uint32_t	place;		/* among the holder's devices */
-	uint32_t	serial;		/* the conversions or reads so far */
+	uint32_t	serial;		/* the readings so far */
 	bool		out;		/* a strip's frame is on the wire, or
 					 * memory is lent */
 	uint8_t		held[64];	/* what is lent, or the room */

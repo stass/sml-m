@@ -344,6 +344,47 @@ let library_over_a_kind () =
      Lamp.light * bool"
     "fun main ({lamp} : {lamp : Lamp.light}) = Pin.set (lamp, true)\n"
 
+(* What a program has of Bluetooth: the two types, which are devices that it may
+   watch, and [count].  What the kind lends is no program's: the names are refused,
+   and are bound where the made structure is handed to the program as any other. *)
+let bluetooth () =
+  let typed kinds text =
+    Result.bind
+      (Result.map_error Parse.describe (Parse.program ~path:"p.sml" text))
+      (fun program ->
+        Infer.app ~basis:(Basis.declarations ()) ~kinds ~services:[] program
+        |> Result.map ignore
+        |> Result.map_error Type_error.describe)
+  in
+  let is kinds what expected text =
+    Alcotest.(check (result unit string)) what expected (typed kinds text)
+  in
+  let released = Basis.kinds () in
+  is released "a program" (Ok ())
+    "datatype message = Pressed\n\
+     fun pressed (button : Bluetooth.characteristic) = Bluetooth.count button > 0\n\
+     fun main ({button, led, data = _} :\n\
+    \  {button : Bluetooth.characteristic, led : Pin.output, data : Bluetooth.advertisement}, inbox) =\n\
+    \  (ignore (Process.watch (button, inbox, Pressed));\n\
+    \   case Process.receive inbox of Pressed => Pin.set (led, pressed button))\n";
+  is released "the other kind"
+    (Error
+       "p.sml:1:80: type mismatch in the argument of an application: expected \
+        Bluetooth.characteristic, found Bluetooth.advertisement")
+    "fun main ({data} : {data : Bluetooth.advertisement}) = ignore (Bluetooth.count data)\n";
+  let made_visible =
+    List.map (fun structure -> { structure with Device_kind.basis = false }) released
+  in
+  List.iter
+    (fun (text, refusal) ->
+      is released text (Error refusal) text;
+      is made_visible (text ^ ", unhidden") (Ok ()) text)
+    [ ("val e = Bluetooth.Read.Empty\n", "p.sml:1:9: this structure name is not bound");
+      ("fun first c = Bluetooth.read (c, fn view => U8.toInt (Bytes.sub (view, 0)))\n",
+       "p.sml:1:15: this name is not bound");
+      ("fun empty c = Bluetooth.write (c, fn _ => Ok ())\n", "p.sml:1:15: this name is not bound");
+      ("fun silent d = Bluetooth.advertise (d, fn _ => Ok ())\n", "p.sml:1:16: this name is not bound") ]
+
 (* What the Basis does not declare no program sees, the structure included. *)
 let made_structure_hidden () =
   let refusal name =
@@ -502,5 +543,6 @@ let () =
                (with_probe (Printf.sprintf "ignore (Probe.take (d, fn _ => h70 (%s)))" waiting))) ] );
       ( "a library over a kind",
         [ Alcotest.test_case "what a program has of it" `Quick library_over_a_kind;
-          Alcotest.test_case "the made structure" `Quick made_structure_hidden ] );
+          Alcotest.test_case "the made structure" `Quick made_structure_hidden;
+          Alcotest.test_case "Bluetooth's" `Quick bluetooth ] );
       ("operations", [ Alcotest.test_case "no form carries an address" `Quick no_address ]) ]

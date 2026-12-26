@@ -37,6 +37,7 @@ Array.tabulate pair_small_ints NJ.Array.tabulate
 Array.tryNewIn added the checked allocation in a region, which SML lacks
 Array.update pair NJ.Array.update
 Array.vector pair NJ.Array.vector
+Bluetooth.count added SMLMicro's devices, which SML lacks
 Bool.not pair NJ.Bool.not
 Bits.all added a function over bits, a type SML lacks
 Bits.app added a function over bits, a type SML lacks

@@ -603,7 +603,8 @@ let expected_types =
       "Time.compare : Time.instant * Time.instant -> order";
       "Time.reached : Time.instant -> bool";
       "Service.send : 'a service * local 'a -> (unit, sendError) result";
-      "Service.whereis : 'a service -> 'a pid option" ]
+      "Service.whereis : 'a service -> 'a pid option";
+      "Bluetooth.count : Bluetooth.characteristic -> int" ]
 
 let after_dot line =
   let name_end = Option.value (String.index_opt line ' ') ~default:(String.length line) in

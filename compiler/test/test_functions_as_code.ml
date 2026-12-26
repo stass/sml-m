@@ -777,10 +777,12 @@ let rec without_code (dec : Typed_tree.dec) =
   | Local { hidden; visible } -> List.concat_map without_code (hidden @ visible)
   | Datatype _ -> []
 
+(* What the Basis's files declare: the made functions of a kind of its own hand
+   their callback to an instruction that lends, as every kind's do. *)
 let basis () =
-  match Basis_fixture.infer [] with
+  match Basis_fixture.closed [] with
   | Error error -> Alcotest.fail (Type_error.describe error)
-  | Ok declarations ->
+  | Ok { basis = declarations; _ } ->
       Alcotest.check strings "the functions that take no code"
         (List.map fst basis_exceptions)
         (List.concat_map without_code declarations)

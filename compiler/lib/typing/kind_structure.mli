@@ -12,6 +12,9 @@
     program can write: Initial.kinds_primitives binds it. *)
 val primitives : string
 
+(** The name of the structure of an operation's errors. *)
+val error_structure : string -> string
+
 (** The case that every fill has beside the declared ones. *)
 val callback_case : string
 

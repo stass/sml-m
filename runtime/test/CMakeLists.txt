@@ -1496,6 +1496,15 @@ function(smlm_color_leds_on_host name table)
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 	endif()
 endfunction()
+# The desk's table has fakes for what is no pin.
+function(smlm_desk_fakes name table)
+	if(table STREQUAL "posix/board_desk")
+		target_sources(${name} PRIVATE ${SMLM_KINDS}/smlm_kinds_fake.c
+		    ${smlm_root}/runtime/fake/smlm_fake.c)
+		target_include_directories(${name} PRIVATE
+		    ${smlm_root}/runtime/fake)
+	endif()
+endfunction()
 function(smlm_board_program name table pin test images)
 	add_executable(${name} port_test_host.c
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m/port_test.c
@@ -1508,6 +1517,7 @@ function(smlm_board_program name table pin test images)
 	    ${PROJECT_SOURCE_DIR}/ports/${table}.c
 	    ${images})
 	smlm_color_leds_on_host(${name} ${table})
+	smlm_desk_fakes(${name} ${table})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/posix ${PROJECT_SOURCE_DIR}/ports/zephyr)
@@ -1546,6 +1556,29 @@ smlm_board_test(test_pins_seed_wrong_pin posix/board_desk D7 test_pins
     SMLM_PINS_SEED_WRONG_PIN)
 set_tests_properties(test_pins_seed_wrong_pin PROPERTIES
     PASS_REGULAR_EXPRESSION "board_pins: with one high")
+# The fakes of the desk's table, each held to its kind.  The seed: one state for
+# every place of an entry.
+foreach(seed IN ITEMS "" ONE_STATE)
+	string(TOLOWER "test_desk_seed_${seed}" name)
+	if(NOT seed)
+		set(name test_desk)
+	endif()
+	add_executable(${name} desk.c
+	    ${PROJECT_SOURCE_DIR}/ports/posix/board_desk.c
+	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c)
+	smlm_desk_fakes(${name} posix/board_desk)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
+	if(seed)
+		target_compile_definitions(${name} PRIVATE SMLM_DESK_SEED_${seed})
+	endif()
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro
+	    smlm_tables smlm_kinds)
+	add_test(NAME ${name} COMMAND ${name})
+endforeach()
+set_tests_properties(test_desk_seed_one_state PROPERTIES
+    PASS_REGULAR_EXPRESSION "FAIL test_places_apart")
 # The driver of input pins over a pin that changes at any point of its calls.  The
 # seeds: a change behind the look that nothing is asked about, and an end that
 # leaves its asking.

@@ -4032,6 +4032,17 @@ Run from repo root.
   step; its `SEED_*` = one fault each (`test_stream_seed_N`). `streams.c`: the cases +
   the traces of `WatchRuns` with real scoped calls (`test_stream`). A test's own kind
   may not be named `Stream`: a structure of the release is taken.
+* **Bluetooth + Temperature** (`Bluetooth.characteristic`, `Bluetooth.advertisement`,
+  `Temperature.sensor`; design 31, 29): `basis/kinds/{bluetooth,temperature}.toml`;
+  Bluetooth's structure = the Basis's own, `basis/bluetooth.sml` over the made one:
+  what it does not pass on no program names. Bounds = `spec/bluetooth`'s, held by
+  `test_kind.ml`. Another kind of the Basis's own: `basis = true` + a file of `basis/`,
+  its bindings in `test_basis.ml` + `smlnj/classification` (`own_kinds.sml` = the stand-in
+  that SML/NJ loads), its hidden names in `test_devices.ml`.
+  The desk's table (`posix/board_desk.c`) has `TEMPERATURE` + `BLUETOOTH` (both kinds,
+  one unit w/o a pin) over the generated fakes, which a test scripts through
+  `posix/desk.h`; `runtime/test/desk.c`. Who links the table links the fakes
+  (`smlm_desk_fakes`, `runtime/test/CMakeLists.txt`).
   **To add a kind of the release:** `basis/kinds/NAME.toml`, listed in
   `compiler/lib/basis/dune`; its identification in `test_kind.ml` (printed by the
   failing test), its header in `test_cli.ml`; a fake of it in

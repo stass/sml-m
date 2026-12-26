@@ -1,0 +1,12 @@
+# The kind of a chip's own temperature sensor.
+
+structure = "Temperature"
+
+# read measures and answers the temperature of the chip, which its own work warms,
+# in thousandths of a degree Celsius.
+[kind.sensor]
+ends = ["release"]
+default_end = "release"
+
+[kind.sensor.operations]
+read = { form = "call", results = ["i32"], price = 1 }

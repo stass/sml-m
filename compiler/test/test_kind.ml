@@ -104,6 +104,39 @@ let canonical_form () =
   Alcotest.(check bool) "the Basis's own" true
     (read ("basis = true\n" ^ bus) = { (read bus) with basis = true })
 
+(* What the board's own check, the driver and the build take from the
+   specification of Bluetooth is what the declaration admits.  An advertisement
+   that is a setting has data of no bytes and no key. *)
+let bounds_of_bluetooth () =
+  let declared kind = Kind.named (Basis.kinds ()) ("Bluetooth." ^ kind) in
+  let bounds kind =
+    List.filter_map
+      (fun ({ parameter; values; _ } : Kind.parameter) ->
+        match values with
+        | Flag -> None
+        | Integers { least; greatest; _ } | Bytes { least; greatest } ->
+          Some (parameter, (least, greatest))
+        | Words _ -> Alcotest.fail "a word")
+      (declared kind).parameters
+  in
+  let same = Alcotest.(check (list (pair string (pair int int)))) in
+  let identifier = Bluetooth.(identifier_bytes, identifier_bytes) in
+  same "a characteristic"
+    [ ("bytes", (1, Bluetooth.value_bytes)); ("description", (0, Bluetooth.description_bytes));
+      ("first", (0, Bluetooth.value_bytes)); ("identifier", identifier); ("place", (0, 255));
+      ("service", identifier) ]
+    (bounds "characteristic");
+  same "the advertisement"
+    [ ("bytes", (0, Bluetooth.data_bytes)); ("key", (0, Bluetooth.identifier_bytes));
+      ("listed", (0, Bluetooth.list_bytes)); ("name", (0, Bluetooth.name_bytes)) ]
+    (bounds "advertisement");
+  (* One identifier in one service has one holder; what no program holds is the
+     advertisement alone. *)
+  let held kind = ((declared kind).identity, (declared kind).setting) in
+  let same = Alcotest.(check (pair (list string) bool)) in
+  same "who holds a characteristic" ([ "identifier"; "service" ], false) (held "characteristic");
+  same "who holds the advertisement" ([], true) (held "advertisement")
+
 let untold =
   [ ("a comment", swapped "[kind.device]\n" "# a bus\n[kind.device] # of parts\n");
     ("the order", bus_reversed);
@@ -174,10 +207,12 @@ let release () =
   let stated (kind : Kind.t) = (kind.name, hex kind.identification) in
   Alcotest.(check (list (pair string string)))
     "the kinds, each with its identification"
-    [ ("Analog.input", "22766d49608026a1"); ("ColorLed.strip", "bdc7ae4932278fd1"); ("Pin.input", "94e37cae533467db");
+    [ ("Analog.input", "22766d49608026a1"); ("Bluetooth.advertisement", "160d4280a83055e4");
+      ("Bluetooth.characteristic", "19f7aa76f689300a");
+      ("ColorLed.strip", "bdc7ae4932278fd1"); ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
       ("Pwm.output", "4c63ee040962afcc"); ("Stream.reader", "a2279cf9b349aebc");
-      ("Stream.writer", "ed6ea5322d2779d7") ]
+      ("Stream.writer", "ed6ea5322d2779d7"); ("Temperature.sensor", "4fb08e4423bd6c32") ]
     (List.concat_map
        (fun (declared : Kind.structure) -> List.map stated declared.kinds)
        (Basis.kinds ()))
@@ -379,8 +414,11 @@ let of_a_build () =
     Alcotest.(check (result (list string) string)) what expected (names files)
   in
   let door = swapped "\"Bus\"" "\"Door\"" in
-  check "with a product's" (Ok [ "Analog"; "Bus"; "ColorLed"; "Door"; "Pin"; "Pwm"; "Stream" ]) [ ("d.toml", door); ("b.toml", bus) ];
-  check "in the other order" (Ok [ "Analog"; "Bus"; "ColorLed"; "Door"; "Pin"; "Pwm"; "Stream" ])
+  let released_with_both =
+    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "Pin"; "Pwm"; "Stream"; "Temperature" ]
+  in
+  check "with a product's" (Ok released_with_both) [ ("d.toml", door); ("b.toml", bus) ];
+  check "in the other order" (Ok released_with_both)
     [ ("b.toml", bus); ("d.toml", door) ];
   check "one of the release" (Error "p.toml: structure Pin: this smlmc's release has a structure Pin")
     [ ("p.toml", swapped "\"Bus\"" "\"Pin\"") ];
@@ -443,6 +481,7 @@ let () =
         [ Alcotest.test_case "the canonical form" `Quick canonical_form;
           Alcotest.test_case "what identifies a kind" `Quick what_identifies;
           Alcotest.test_case "the release's kinds" `Quick release;
+          Alcotest.test_case "the bounds of Bluetooth" `Quick bounds_of_bluetooth;
           Alcotest.test_case "refusals" `Quick refused;
           Alcotest.test_case "hostile names" `Quick hostile_names;
           Alcotest.test_case "the kinds of a build" `Quick of_a_build;

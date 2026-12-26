@@ -26,9 +26,12 @@
 	{ 0xa2, 0x27, 0x9c, 0xf9, 0xb3, 0x49, 0xae, 0xbc }
 #define	STREAM_WRITER_ID						\
 	{ 0xed, 0x6e, 0xa5, 0x32, 0x2d, 0x27, 0x79, 0xd7 }
+#define	TEMPERATURE_SENSOR_ID						\
+	{ 0x4f, 0xb0, 0x8e, 0x44, 0x23, 0xbd, 0x6c, 0x32 }
 
 enum { ANALOG_INPUT, COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT,
-	PWM_OUTPUT, PROBE, STREAM_READER, STREAM_WRITER, RUNNER_KINDS };
+	PWM_OUTPUT, PROBE, STREAM_READER, STREAM_WRITER,
+	TEMPERATURE_SENSOR, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
 static const smlm_operation_t analog_operations[] = {
@@ -54,6 +57,9 @@ static const smlm_operation_t probe_operations[] = {
 	{ .units = 0 },						/* stringEqual */
 	{ .results = 1, .form = SMLM_FORM_TAKE, .units = 1 },	/* take */
 	{ .arguments = 2, .results = 2, .units = 1 } };		/* wide */
+
+static const smlm_operation_t temperature_operations[] = {
+	{ .results = 1, .units = 1 } };
 
 /* The order of a pixel's bytes and the count of pixels. */
 enum { STRIP_PARAMETERS = 2 };
@@ -91,7 +97,10 @@ static const smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	    .identification = STREAM_READER_ID },
 	[STREAM_WRITER] = { .operations = runner_writer_operations,
 	    .operation_count = 1, .end_count = 2,
-	    .identification = STREAM_WRITER_ID } };
+	    .identification = STREAM_WRITER_ID },
+	[TEMPERATURE_SENSOR] = { .operations = temperature_operations,
+	    .operation_count = 1, .end_count = 1,
+	    .identification = TEMPERATURE_SENSOR_ID } };
 
 static uint64_t
 words(uint32_t first, uint32_t second)
@@ -364,6 +373,21 @@ configure(void *state, const int64_t parameters[],
 /* What every entry here admits: the first end policy of its kind. */
 static const uint8_t first_end[] = { 1 };
 static const smlm_unit_t one_unit;
+/* A chip that warms by 0.625 degrees a reading, from 1.25 below zero on. */
+static uint64_t
+temperature_read(void *state, uint32_t a, uint32_t b, uint32_t c)
+{
+	runner_device_state_t *device = state;
+	const int32_t answer = -1250 + 625 * (int32_t)device->serial++;
+
+	(void)a;
+	(void)b;
+	(void)c;
+	print_call(state, 0);
+	printf(" = %" PRId32 "\n", answer);
+	return ((uint32_t)answer);
+}
+
 /* A strip here: green, red, blue, and one pixel. */
 static const int64_t strip_values[STRIP_PARAMETERS] = { 0, 1 };
 static const smlm_range_t strip_admits[STRIP_PARAMETERS] = { { 0, 0 },
@@ -391,6 +415,7 @@ static smlm_device_call_t *const pin_calls[] = { pin_set };
 static smlm_device_call_t *const pwm_calls[] = { pwm_set };
 static smlm_device_call_t *const probe_calls[] = { probe_drop, never,
 	probe_read, probe_ready, never, probe_named, never, probe_wide };
+static smlm_device_call_t *const temperature_calls[] = { temperature_read };
 #define	NEVER_LENDS							\
 	{ .open = open_never, .close = close_never, .discard = discard_never }
 static const smlm_scope_t probe_scopes[] = { [1] = NEVER_LENDS,
@@ -400,7 +425,8 @@ static smlm_device_call_t *const *const runner_calls[RUNNER_KINDS] = {
 	[PIN_INPUT] = input_calls, [PIN_OUTPUT] = pin_calls,
 	[I2C_DEVICE] = runner_bus_calls, [PWM_OUTPUT] = pwm_calls,
 	[PROBE] = probe_calls, [STREAM_READER] = runner_reader_calls,
-	[STREAM_WRITER] = runner_writer_calls };
+	[STREAM_WRITER] = runner_writer_calls,
+	[TEMPERATURE_SENSOR] = temperature_calls };
 static const smlm_scope_t *const runner_scopes[RUNNER_KINDS] = {
 	[I2C_DEVICE] = runner_bus_scopes, [PROBE] = probe_scopes,
 	[STREAM_READER] = runner_reader_scopes,

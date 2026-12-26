@@ -1,0 +1,11 @@
+item(id: :desk_fake_without_script, title: "A desk's characteristic without a script declines its first read", severity: :medium) {
+  body(text: """
+    The desk's BLUETOOTH and TEMPERATURE are the generated fakes, which answer from a script
+    alone (runtime/ports/posix/desk.h). Without one an opening is declined, a characteristic's
+    with Empty. Bluetooth.read of the Basis takes that case for one that no compiled program
+    meets, a span that is lent already, and is General.unreachable there: a program tried on a
+    desk without a script faults at its first read, where on a board it reads the first value.
+    Plan row Z1.N7g, which writes read, decides before it: a fake of these kinds that keeps the
+    value, the count and the data as the store of a board does, or a script for every run.
+    """).
+}

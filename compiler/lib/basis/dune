@@ -39,7 +39,8 @@
    %{workspace_root}/basis/buffer.sml
    %{workspace_root}/basis/parse.sml
    %{workspace_root}/basis/process.sml
-   %{workspace_root}/basis/service.sml))
+   %{workspace_root}/basis/service.sml
+   %{workspace_root}/basis/bluetooth.sml))
  (action
   (with-stdout-to
    %{target}
@@ -52,10 +53,12 @@
  (deps
   (:files
    %{workspace_root}/basis/kinds/analog.toml
+   %{workspace_root}/basis/kinds/bluetooth.toml
    %{workspace_root}/basis/kinds/color_led.toml
    %{workspace_root}/basis/kinds/pin.toml
    %{workspace_root}/basis/kinds/pwm.toml
-   %{workspace_root}/basis/kinds/stream.toml))
+   %{workspace_root}/basis/kinds/stream.toml
+   %{workspace_root}/basis/kinds/temperature.toml))
  (action
   (with-stdout-to
    %{target}

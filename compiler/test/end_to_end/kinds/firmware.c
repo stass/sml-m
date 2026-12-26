@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "smlm_fake.h"
+#include "smlm_kind_Bluetooth_characteristic.h"
 #include "smlm_kind_Bus_device.h"
 #include "smlm_kind_Stream_reader.h"
 #include "smlm_kinds.h"
@@ -34,6 +35,9 @@ static_assert(SMLM_KINDS_OPERATION_Bus_device_drain == 0 &&
     SMLM_KINDS_END_Bus_device_low == 2 &&
     SMLM_KINDS_PARAMETER_Bus_device_on__edge == 2 &&
     SMLM_KINDS_WORD_Bus_device_pull_up == 2);
+
+/* The parameters of the kind that has the most. */
+enum { MOST_PARAMETERS = SMLM_KINDS_PARAMETERS_Bluetooth_characteristic };
 
 typedef struct {
 	smlm_fake_event_t	events[4];
@@ -67,14 +71,17 @@ test_table(void)
 {
 	static const uint8_t first_end[] = { 1 };
 	static const smlm_unit_t unit;
-	/* No kind here has more parameters than the bus. */
-	smlm_range_t admits[SMLM_KINDS_COUNT][SMLM_KINDS_PARAMETERS_Bus_device];
+	smlm_range_t admits[SMLM_KINDS_COUNT][MOST_PARAMETERS];
 	static smlm_fake_t fake;
 	const smlm_device_t devices[] = {
 		{ DEVICE(A_b__c) },
 		{ DEVICE(A__b_c) },
 		{ DEVICE(Bus_device), .scopes = smlm_kinds_fakescopes_Bus_device },
 		{ DEVICE(Analog_input) },
+		{ DEVICE(Bluetooth_advertisement),
+		    .scopes = smlm_kinds_fakescopes_Bluetooth_advertisement },
+		{ DEVICE(Bluetooth_characteristic),
+		    .scopes = smlm_kinds_fakescopes_Bluetooth_characteristic },
 		{ DEVICE(Pin_input) },
 		{ DEVICE(ColorLed_strip) },
 		{ DEVICE(Pin_output) },
@@ -83,6 +90,7 @@ test_table(void)
 		    .scopes = smlm_kinds_fakescopes_Stream_reader },
 		{ DEVICE(Stream_writer),
 		    .scopes = smlm_kinds_fakescopes_Stream_writer },
+		{ DEVICE(Temperature_sensor) },
 	};
 	const smlm_board_t board = { .devices = devices, .units = &unit,
 	    .device_count = sizeof(devices) / sizeof(devices[0]),
@@ -95,8 +103,7 @@ test_table(void)
 
 	for (uint32_t k = 0; k < SMLM_KINDS_COUNT; k++) {
 		kind = &smlm_kinds_table[k];
-		REQUIRE(kind->parameter_count <=
-		    SMLM_KINDS_PARAMETERS_Bus_device);
+		REQUIRE(kind->parameter_count <= MOST_PARAMETERS);
 		for (uint32_t i = 0; i < kind->parameter_count; i++)
 			admits[k][i] = (smlm_range_t){
 			    kind->parameters[i].least,

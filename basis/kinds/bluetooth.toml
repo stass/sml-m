@@ -1,0 +1,59 @@
+# The kinds of what a board offers over Bluetooth: a value that a phone reads and
+# writes, and the data that the board advertises.  The Basis's structure Bluetooth
+# stands before them, so no function of a program runs while bytes are lent.
+
+structure = "Bluetooth"
+basis = true
+
+# A characteristic: its service's identifier and its own, 16 bytes each in the order
+# in which they are written; the most bytes of its value; the value that it has
+# until somebody writes, and again after its holder's end; its description for a
+# person; whether a phone may read it, write it and be told of it; and the place of
+# its line among those of its service.  read lends the value as it stands, no bytes
+# where it is empty, and takes nothing away.  write lends room for the greatest
+# value and replaces the value whole.  Empty and Busy: the device's span is lent
+# already.  count answers the phone's writes that were stored since the last count,
+# up to a bound at which it stays.  A watch tells that a phone's write was stored.
+# At its holder's end the value is the first one again and the count is zero; a
+# write that comes later is the next holder's.
+[kind.characteristic]
+ends = ["reset"]
+default_end = "reset"
+identity = ["service", "identifier"]
+
+[kind.characteristic.parameters]
+service = { type = "bytes", least = 16, greatest = 16 }
+identifier = { type = "bytes", least = 16, greatest = 16 }
+bytes = { type = "u8", least = 1, greatest = 20 }
+first = { type = "bytes", least = 0, greatest = 20 }
+description = { type = "bytes", least = 0, greatest = 32 }
+read = { type = "bool" }
+write = { type = "bool" }
+notify = { type = "bool" }
+place = { type = "u8" }
+
+[kind.characteristic.operations]
+count = { form = "call", results = ["i32"], price = 1 }
+read = { form = "take", price = 1, errors = { Empty = [] } }
+write = { form = "fill", price = 1, errors = { Busy = [] } }
+
+# The advertisement: the name, no bytes for the board's own; the identifiers of the
+# listed services, one behind the other; the key under which the data goes out, an
+# identifier of 16 bytes or a company's number of two, no bytes without data; and
+# the most bytes of the data, 0 without data.  Without data the need is a setting.
+# advertise lends room for the greatest data and replaces the data whole; with no
+# bytes the board sends the key alone.  Busy: that room is lent already.  Before the
+# first advertise, and after its holder's end, the board sends no data and no key.
+[kind.advertisement]
+ends = ["withdraw"]
+default_end = "withdraw"
+setting = true
+
+[kind.advertisement.parameters]
+name = { type = "bytes", least = 0, greatest = 29 }
+listed = { type = "bytes", least = 0, greatest = 208 }
+key = { type = "bytes", least = 0, greatest = 16 }
+bytes = { type = "u8", least = 0, greatest = 24 }
+
+[kind.advertisement.operations]
+advertise = { form = "fill", price = 1, errors = { Busy = [] } }
