@@ -8,6 +8,15 @@ item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on a board that driv
     In order: whether the runtime builds with Espressif's clang and runs under an emulator; what
     hosts the engine there (Zephyr, ESP-IDF or nothing) and how a program is loaded; a design
     file; then the port. No board is on hand.
+
+    Found by reading and in an emulator that runs the chip's own ROM: the Zephyr port hosts the
+    engine (Zephyr 4.5.1, whose fixes for this chip the pinned version lacks; the archive links
+    into a firmware that starts, and no image has run under it yet). `smlm` can speak the ROM
+    loader's protocol itself over the board's USB, with no button and no code of ours on the
+    board that writes flash: the least dialogue wrote and checked 60 KB against the ROM, over the
+    emulated serial port. The panel runs from the LCD peripheral with a looping DMA list and no
+    processor time, at 10.5 KB for a frame of 5 bits a color. Heaps and the interpreter's loop
+    belong in internal RAM. Never written by us: any eFuse, and the registers of sleep power.
   """).
   idea(name: :runtime_on_xtensa_clang, claim: "Espressif's clang builds the runtime for the ESP32-S3 without a change to runtime/src, and programs with messages, timers and collections run under an emulator of the chip as they do on a host", verdict: :untested, evidence: "").
 }

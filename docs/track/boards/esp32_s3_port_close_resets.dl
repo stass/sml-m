@@ -1,0 +1,8 @@
+item(id: :esp32_s3_port_close_resets, title: "Whether closing the ESP32-S3's USB serial port resets the board", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The chip's own USB serial port turns DTR and RTS into resets. A host that opens or closes
+    the port may move them, so `smlm run` could stop the program that it has started. Settled
+    on a board, on macOS, Linux and FreeBSD.
+  """).
+}

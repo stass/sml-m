@@ -1,0 +1,8 @@
+item(id: :esp32_s3_code_size, title: "The engine's code on the ESP32-S3 looks large", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    233 KB of code of the engine alone in a Zephyr firmware, built by Espressif's clang 22.1.4
+    with computed goto and the windowed ABI. To be laid beside the Cortex-M33's build, function
+    by function, before the interpreter's loop is given a place in internal RAM.
+  """).
+}

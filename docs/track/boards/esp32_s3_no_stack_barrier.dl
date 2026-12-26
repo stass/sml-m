@@ -1,0 +1,9 @@
+item(id: :esp32_s3_no_stack_barrier, title: "Zephyr gives the ESP32-S3 neither a hardware stack limit nor memory protection", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    The Zephyr port relies on both (design 30). On this chip the engine's stack needs its
+    stated bound, with what the register windows spill counted, and a barrier in place of
+    the limit: a region that is checked, or a watchpoint of the core. Settled before the
+    port's section is written.
+  """).
+}
