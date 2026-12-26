@@ -51,11 +51,12 @@ module ZephyrQemuSuite
 
   module_function
 
+  # One run of the firmware elf in the machine that the block starts.
   def run(elf, seconds, log)
     transcript = BoardRun::Transcript.new
     build = BoardRun.build_of(elf)
     execution = SecureRandom.hex(8)
-    machine = Machine.new([*QEMU, elf])
+    machine = yield
     heard = Conversation.new(opening: Opening.new(build:, execution:), build:, execution:, transcript:)
                         .hold(machine, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, seconds:)
     BoardRun::Report.heard(heard, execution:, session: Session.new(state: :left))
@@ -79,7 +80,7 @@ module ZephyrQemuSuite
     without = built - cases.map(&:firmware)
     abort "zephyr_qemu_suite.rb: no case for #{without.join(', ')}" unless without.empty?
     passed = BoardSuite.instance_method(:run_cases).bind_call(self, cases, prefix: "zephyr_", **options) do |kase, elf|
-      run(elf, SECONDS, File.join(options[:logs], "#{kase.firmware}.log"))
+      run(elf, SECONDS, File.join(options[:logs], "#{kase.firmware}.log")) { Machine.new([*QEMU, elf]) }
     end
     passed ? 0 : 1
   end

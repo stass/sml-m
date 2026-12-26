@@ -14,13 +14,15 @@
 # too little of it.  `reach` and `storage` fail
 # the link: a firmware past its range of flash, and an image in the storage.
 # `domain` takes back what the board's file does for its silicon, and `input` has the
-# converter connected to another pad.
+# converter connected to another pad.  A part or a seed that an architecture has
+# of its own is in the directory by its name.
 cmake_minimum_required(VERSION 3.28)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(smlmicro_test)
 
-target_include_directories(app PRIVATE ..)
-target_sources(app PRIVATE source.c registers.c)
+target_include_directories(app PRIVATE . ..)
+target_sources(app PRIVATE source.c)
+include(${ARCH}/core.cmake)
 target_sources_ifdef(CONFIG_PWM app PRIVATE pad.c)
 target_sources_ifdef(CONFIG_SMLMICRO_PINS app PRIVATE pads.c)
 target_sources_ifdef(CONFIG_SMLMICRO_ANALOG app PRIVATE converter.c)
@@ -30,7 +32,11 @@ target_sources_ifdef(CONFIG_SMLMICRO_TEMPERATURE app PRIVATE thermometer.c)
 # is the same without them.
 zephyr_ld_options(-Wl,--emit-relocs)
 if(SMLM_SEED)
-	target_sources(app PRIVATE seed_${SMLM_SEED}.c)
+	set(seed seed_${SMLM_SEED}.c)
+	if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${ARCH}/${seed})
+		set(seed ${ARCH}/${seed})
+	endif()
+	target_sources(app PRIVATE ${seed})
 endif()
 set(replaced_idle smlm_zephyr_idle_until)
 set(replaced_alarm smlm_zephyr_alarm)
@@ -38,7 +44,6 @@ set(replaced_post smlm_zephyr_post)
 set(replaced_window smlm_zephyr_doorbell_ring smlm_zephyr_doorbell_clear
     smlm_zephyr_idle_until)
 set(replaced_registers smlm_zephyr_write_registers)
-set(replaced_helper __aeabi_dmul)
 set(replaced_lock smlm_zephyr_now)
 set(replaced_hold smlm_zephyr_now)
 set(replaced_input nrfx_saadc_channel_config)

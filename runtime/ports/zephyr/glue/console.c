@@ -20,8 +20,11 @@
 static const struct device *const smlm_zephyr_console =
     DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
-/* The time of two bytes on the line, of ten bits each. */
-#define	SMLM_ZEPHYR_DRAIN_US	(2 * 10 * 1000000 / \
+/*
+ * The time on the line, at ten bits a byte, of all that the driver can have taken
+ * and not yet sent.
+ */
+#define	SMLM_ZEPHYR_DRAIN_US	(CONFIG_SMLMICRO_CONSOLE_UNSENT * 10 * 1000000 / \
 	DT_PROP(DT_CHOSEN(zephyr_console), current_speed) + 1)
 
 void
@@ -48,7 +51,6 @@ smlm_zephyr_get(uint8_t *bytes, size_t length)
 			;
 }
 
-/* The driver starts a byte only when the one before it has gone. */
 void
 smlm_zephyr_drain(void)
 {

@@ -4646,8 +4646,8 @@ Run from repo root.
   write to its end, advertising or not.
 * ESP32-S3's core: `make check C=esp32s3 BUILD=DIR` (needs `fetch-esp32s3`, below; without it "not run"
   + the reason) builds the archive with Espressif's clang (`-mcpu=esp32s3`, windowed ABI, `runtime/ports/esp32s3/`)
-  under switch + goto, link check on each; `tail` refused by name (`dispatch_tail_refused`). Runtime alone, no port:
-  its firmware is Zephyr's. Float helpers = libgcc's names (`float_helpers.txt`), given by the chip's ROM at the
+  under switch + goto, link check on each; `tail` refused by name (`dispatch_tail_refused`). No port of its own:
+  its firmware is Zephyr's, its archives `zephyr/archives.cmake`'s. Float helpers = libgcc's names (`float_helpers.txt`), given by the chip's ROM at the
   firmware's link; `SMLM_HELPERS_UNQUALIFIED` holds while no firmware ran the vectors through them. No profile:
   that clang does not read the profiles of a later one (tracker `esp32_s3_runtime_without_profile`).
 * Size report of the runtime: `make runtime-sizes BUILD=DIR` = `tools/size/archives.rb`: bytes of each archive by
@@ -4656,9 +4656,12 @@ Run from repo root.
 * ESP32-S3 (no board): `make fetch-esp32s3 BUILD=DIR` once (Zephyr v4.5.1 +
   `hal_espressif`, Espressif's GCC, clang, QEMU, esptool; 0.75 GB to download, 4 GB
   unpacked; set `ESP32S3` of `tools/zephyr/inputs.rb`), then `make zephyr-esp32s3
-  BUILD=DIR` = `tools/zephyr/esp32s3.rb`: Zephyr's hello_world built
+  BUILD=DIR` = (1) `zephyr-esp32s3-greeting` = `tools/zephyr/esp32s3.rb`: Zephyr's hello_world built
   (`build.rb --inputs esp32s3`) + run in the emulator until its greeting, 60 s
-  -> `BUILD/zephyr-esp32s3/hello_world.{log,serial}`. In the gate as
+  -> `BUILD/zephyr-esp32s3/hello_world.{log,serial}`; (2) the Zephyr port's cases
+  (`ZEPHYR_ESP32S3_CASES`; one build: `zephyr-esp32s3-app`) through
+  `tools/board/zephyr_esp32s3_suite.rb`, expectations = the nRF54L15's suite, logs
+  `BUILD/zephyr-esp32s3/logs`. In the gate as
   `check-zephyr-esp32s3`: not fetched, or a host w/o the vendor's builds
   (FreeBSD) -> "not run: REASON", repeated in the gate's summary. Emulator from
   Ruby: `ZephyrEsp32s3::Emulator` (a `Machine`, `tools/board/machine.rb`: any
@@ -4741,7 +4744,10 @@ Run from repo root.
   engine side = `port.c` + `smlm_zephyr_port.h` (`smlm_zephyr_init`,
   `_init_scripted`, `_post` = post + ring, `_quiesce`, `_quiet`). On a host:
   test `zephyr_clock` = `glue/clock.c` over `host/fake_kernel.h`. Module = `zephyr/module.yml`, `Kconfig`,
-  `CMakeLists.txt` (options it needs, refused by name); application =
+  `CMakeLists.txt` (options it needs, refused by name). By architecture, one directory by
+  Zephyr's name each (`arm`, `xtensa`), never a condition: `glue/ARCH/` (`core.cmake` = its own options +
+  sources, `core.c` = float modes + the words of a fault, contract `glue/zephyr_core.h`),
+  `firmware/ARCH/` (`core.c`, `registers.c`, seeds of its own; `firmware/test_core.h`). Application =
   `firmware/` (prj.conf, 192 KB overlay). Engine: `smlm_zephyr_main` on
   thread `smlmicro`, priority 14 of 15. New thread in the firmware -> its list
   in `test_zephyr.c`. Fault record: reason 2 = stack overrun (kernel's

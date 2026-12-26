@@ -10,8 +10,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/tracing/tracing.h>
 
-#include <cmsis_core.h>
-
+#include "test_core.h"
 #include "test_source.h"
 
 const uint32_t smlm_port_test_ms =
@@ -68,11 +67,6 @@ smlm_zephyr_source_off(void)
 	k_timer_stop(&source);
 }
 
-/* A core without a Secure state has no bit that stops its count there. */
-#ifndef DWT_CTRL_CYCDISS_Msk
-#define	DWT_CTRL_CYCDISS_Msk	0u
-#endif
-
 /* Moves over the engine's steps, being no multiple of what repeats there. */
 #define	DISTURBED_US	97
 
@@ -100,9 +94,7 @@ handler_disturbs(struct k_timer *timer)
 {
 	ARG_UNUSED(timer);
 	if (k_current_get() == smlmicro) {
-		const struct arch_esf *frame =
-		    (const struct arch_esf *)__get_PSP();
-		uintptr_t at = frame->basic.pc;
+		uintptr_t at = smlm_zephyr_interrupted_at();
 
 		(void)atomic_inc(&disturbance.handlers);
 		if (at >= disturbance.from && at < disturbance.to)
@@ -184,22 +176,6 @@ smlm_zephyr_stack_deepest_of(const char *name)
 	return (sought.deepest);
 }
 
-void
-smlm_zephyr_cycles_start(void)
-{
-	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-	DWT->CTRL = (DWT->CTRL & ~DWT_CTRL_CYCDISS_Msk) |
-	    DWT_CTRL_CYCCNTENA_Msk;
-	__DSB();
-	__ISB();
-}
-
-uint32_t
-smlm_zephyr_cycles(void)
-{
-	return (DWT->CYCCNT);
-}
-
 uint32_t
 smlm_zephyr_mask(void)
 {
@@ -246,7 +222,7 @@ void
 sys_trace_idle(void)
 {
 	fell_asleep = k_cycle_get_32();
-	asleep_at = DWT->CYCCNT;
+	asleep_at = smlm_zephyr_cycles();
 }
 
 void
@@ -275,9 +251,9 @@ static bool burden_by_thread;
 static void
 bear(void)
 {
-	uint32_t start = DWT->CYCCNT;
+	uint32_t start = smlm_zephyr_cycles();
 
-	while (DWT->CYCCNT - start < burden_cycles)
+	while (smlm_zephyr_cycles() - start < burden_cycles)
 		;
 }
 

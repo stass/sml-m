@@ -328,6 +328,8 @@ if(SMLM_APP_IMAGES)
 	    "stack bound: undeclared_target: the address of unnamed_call")
 endif()
 include(${PROJECT_SOURCE_DIR}/ports/zephyr/archives.cmake)
+# The evidence of the bound of the engine thread's stack there.
+smlm_stack_ir(smlmicro)
 foreach(seed IN ITEMS high_first cut_time)
 	smlm_nrf54l15_firmware(nrf54l15_seed_${seed} test_port.c clock
 	    seed_${seed} ${smlm_nrf54l15_memory})

@@ -161,28 +161,53 @@ smlm_zephyr_run_end(smlm_run_result_t result, uint32_t status)
 	smlm_zephyr_wait_for_good();
 }
 
-/* A name too long for the line is cut. */
+enum {
+	/* A name, a blank, and a word of eight digits or "missing", ended. */
+	NAMED_BYTES = 48,
+	WORD_BYTES = 9,
+};
+
+/* Writes the name and the blank, and returns where the word goes. */
+static size_t
+name_at(char text[static NAMED_BYTES], const char *name)
+{
+	size_t at = 0;
+
+	/* A name too long for the line is cut. */
+	while (name[at] != '\0' && at < NAMED_BYTES - WORD_BYTES - 1) {
+		text[at] = name[at];
+		at++;
+	}
+	text[at++] = ' ';
+	return (at);
+}
+
 void
 smlm_zephyr_run_value(const char *name, uint32_t value)
 {
 	static const char digits[] = "0123456789abcdef";
-	char text[48];
-	size_t at = 0;
+	char text[NAMED_BYTES];
+	size_t at = name_at(text, name);
 
-	for (const char *c = name; *c != '\0' && at < sizeof(text) - 10; c++)
-		text[at++] = *c;
-	text[at++] = ' ';
 	for (int shift = 28; shift >= 0; shift -= 4)
 		text[at++] = digits[(value >> shift) & 0xfu];
 	text[at] = '\0';
 	smlm_zephyr_run_say(text);
 }
 
-/*
- * The kernel hands its hook no exception number and no security fault status,
- * so the record says that they are missing.  An address register's bytes are
- * meaningful only while its valid bit, 7 of its fault's status byte, is set.
- */
+static void
+say_missing(const char *name)
+{
+	static const char missing[] = "missing";
+	char text[NAMED_BYTES];
+	size_t at = name_at(text, name);
+
+	static_assert(sizeof(missing) <= WORD_BYTES);
+	for (size_t i = 0; i < sizeof(missing); i++)
+		text[at++] = missing[i];
+	smlm_zephyr_run_say(text);
+}
+
 void
 smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
 {
@@ -190,24 +215,13 @@ smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
 	if (smlm_zephyr_run.mid_line)
 		put("\n", 1);
 	smlm_zephyr_run_value("fault reason", fault->reason);
-	smlm_zephyr_run_say("fault exception missing");
-	smlm_zephyr_run_say("fault sfsr missing");
-	if (fault->status) {
-		smlm_zephyr_run_value("fault cfsr", fault->cfsr);
-		smlm_zephyr_run_value("fault hfsr", fault->hfsr);
-		if ((fault->cfsr & 1u << 7) != 0)
-			smlm_zephyr_run_value("fault mmfar", fault->mmfar);
-		if ((fault->cfsr & 1u << 15) != 0)
-			smlm_zephyr_run_value("fault bfar", fault->bfar);
-	} else {
-		smlm_zephyr_run_say("fault status missing");
-	}
-	if (fault->frame) {
-		smlm_zephyr_run_value("fault pc", fault->pc);
-		smlm_zephyr_run_value("fault lr", fault->lr);
-		smlm_zephyr_run_value("fault xpsr", fault->xpsr);
-	} else {
-		smlm_zephyr_run_say("fault frame missing");
+	for (uint32_t i = 0; i < fault->count; i++) {
+		const smlm_zephyr_fault_word_t *word = &fault->words[i];
+
+		if (word->missing)
+			say_missing(word->name);
+		else
+			smlm_zephyr_run_value(word->name, word->value);
 	}
 	end_block(SMLM_RUN_RESULT_FAULTED, 0);
 	smlm_zephyr_drain();

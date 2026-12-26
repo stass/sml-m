@@ -9,7 +9,6 @@
 # asks for it.
 include(${PROJECT_SOURCE_DIR}/ports/scripted/schedules.cmake)
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
-include(${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.cmake)
 set(smlm_zephyr ${CMAKE_CURRENT_LIST_DIR})
 set(smlm_arm_m ${PROJECT_SOURCE_DIR}/ports/arm-m)
 
@@ -156,8 +155,6 @@ target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE
     SMLM_ZEPHYR_SEED_FAULT)
 target_compile_definitions(smlm_zephyr_ready_halts PRIVATE
     SMLM_ZEPHYR_SEED_HALT)
-# The evidence of the bound of the engine thread's stack.
-smlm_stack_ir(smlmicro)
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)
 		smlm_zephyr_port_test(${name} APP ${smlm_arm_m}/test_app.c

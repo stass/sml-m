@@ -153,7 +153,8 @@ module ChokepointCheck
     "zephyr_device" => Rule.new(
       files: "**/*.{c,h,inc,def}",
       pattern: /^[ \t]*\#[ \t]*include[ \t]*[<"]
-                (?<name>(?:[\w.-]+\/)*(?:nrf|soc|cmsis|core_c)\w*(?:\.h|\/[^>"\n]*))/x,
+                (?<name>(?:[\w.-]+\/)*(?:nrf|soc|cmsis|core_c|esp_)\w*(?:\.h|\/[^>"\n]*)|
+                 hal\/\w+\.h)/x,
       verb: "includes",
       guards: "include a device's headers"
     ),

@@ -6,9 +6,10 @@ item(id: :esp32_s3_stack_bound, title: "The checked stack bound does not read Xt
     emulator's firmware gives 1,568 bytes for smlm_run and 2,016 for smlm_load, with indirect
     calls of the load unresolved; the most seen in the shared app test was 2,384 of 8,192.
 
-    Not built with the engine's other needs, for two reasons. No build of the tree makes an
-    Xtensa firmware, so the reader would be code that no gate runs. And the tool is 1,238 lines
-    with Arm's facts inside its walk: an Xtensa reader beside them is a second tool in it.
+    Not built with the engine's other needs: the tool is 1,238 lines with Arm's facts inside its
+    walk, and an Xtensa reader beside them is a second tool in it. Its input is there: make
+    zephyr-esp32s3 builds the port's cases, which run on a stack of 8,192 bytes and say how deep
+    it went (2,400 in the shared app test).
 
     The plan, with the port's first firmware:
     (1) Split first, a commit that changes no result: one object of a core's facts, chosen by

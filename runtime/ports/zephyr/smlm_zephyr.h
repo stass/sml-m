@@ -204,7 +204,8 @@ void	smlm_zephyr_drain(void);
 
 /*
  * The boot as the board tells it: the chip's own word of reset reasons, which
- * the read clears for the next boot, and whether a watchdog runs.
+ * tells of no boot before the last, and whether a watchdog runs that somebody has
+ * to feed.
  */
 typedef struct smlm_zephyr_boot {
 	uint32_t	reset_reasons;
@@ -276,23 +277,22 @@ void	smlm_zephyr_pwm_due(uint32_t output);
 void	smlm_zephyr_pin_changed(uint32_t pin);
 
 /*
- * What the kernel handed its hook for a fatal error: its reason, and each
- * part only where it is present.  frame: the program counter, the link
- * register and the status that the core stacked, absent when the stacking
- * itself failed.  status: the fault status registers as they were before the
- * kernel cleared them.
+ * What the kernel handed its hook for a fatal error: its reason, and the words
+ * of the core's own status and frame, each by its name in the record and in the
+ * record's order.  One that the kernel does not give is missing.
  */
+#define	SMLM_ZEPHYR_FAULT_WORDS	10	/* more than any core has */
+
+typedef struct smlm_zephyr_fault_word {
+	const char	*name;
+	uint32_t	 value;
+	bool		 missing;
+} smlm_zephyr_fault_word_t;
+
 typedef struct smlm_zephyr_fault {
-	uint32_t	reason;
-	bool		frame;
-	uint32_t	pc;
-	uint32_t	lr;
-	uint32_t	xpsr;
-	bool		status;
-	uint32_t	cfsr;
-	uint32_t	hfsr;
-	uint32_t	mmfar;
-	uint32_t	bfar;
+	uint32_t			reason;
+	uint32_t			count;
+	smlm_zephyr_fault_word_t	words[SMLM_ZEPHYR_FAULT_WORDS];
 } smlm_zephyr_fault_t;
 
 /*

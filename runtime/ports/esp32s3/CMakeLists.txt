@@ -2,7 +2,8 @@
 #
 # The build for the ESP32-S3's core, which is a core's and no board's: the
 # runtime archive under each of the two dispatch strategies that the compiler
-# builds for it, with the link check on each, and the refusal of the third.
+# builds for it, with the link check on each, the refusal of the third, and the
+# archives that a Zephyr firmware for the core links.
 # Configured by the top-level Makefile's check-esp32s3 with toolchain.cmake and
 # SMLM_PORT=esp32s3.
 
@@ -35,3 +36,7 @@ set(SMLM_HELPERS_UNQUALIFIED ON)
 set(SMLM_FLOAT_HELPERS ${CMAKE_CURRENT_SOURCE_DIR}/float_helpers.txt)
 set(SMLM_SANITIZE OFF)
 include(${PROJECT_SOURCE_DIR}/test/link_check.cmake)
+
+set(SMLM_APP_IMAGES "" CACHE FILEPATH
+    "The app test's programs, app_images.c as app_images.rb wrote it")
+include(${PROJECT_SOURCE_DIR}/ports/zephyr/archives.cmake)

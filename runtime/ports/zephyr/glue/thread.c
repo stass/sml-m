@@ -15,7 +15,7 @@
 #include <zephyr/kernel/thread_stack.h>
 #include <zephyr/sys/reboot.h>
 
-#include "smlm_zephyr.h"
+#include "zephyr_core.h"
 #ifdef CONFIG_SMLMICRO_READY
 #include "smlm_zephyr_ready.h"
 #endif
@@ -39,12 +39,6 @@ smlm_zephyr_mark(void)
 }
 #endif
 
-/*
- * The modes the engine computes in, in the thread's own floating-point
- * status: to nearest, subnormals kept, NaNs propagated, IEEE half precision.
- */
-#define	SMLM_ZEPHYR_FPSCR_MODES	(0x1fu << 22)
-
 static void
 engine_thread(void *a, void *b, void *c)
 {
@@ -58,8 +52,7 @@ engine_thread(void *a, void *b, void *c)
 	ARG_UNUSED(a);
 	ARG_UNUSED(b);
 	ARG_UNUSED(c);
-	__builtin_arm_set_fpscr(__builtin_arm_get_fpscr() &
-	    ~SMLM_ZEPHYR_FPSCR_MODES);
+	smlm_zephyr_float_modes();
 	smlm_zephyr_main();
 }
 

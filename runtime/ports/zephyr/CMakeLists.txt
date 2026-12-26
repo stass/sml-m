@@ -7,38 +7,49 @@
 #                       own first
 
 if(CONFIG_SMLMICRO)
+	# What of the glue is the architecture's own: its sources, with the
+	# directories of headers that they need, and beside the lists below the
+	# options that it needs, those of which one is enough, and those that it
+	# excludes.
+	set(smlm_core ${CMAKE_CURRENT_SOURCE_DIR}/glue/${ARCH})
+	if(NOT EXISTS ${smlm_core}/core.cmake)
+		message(FATAL_ERROR "SMLMicro has no glue for the architecture "
+		    "${ARCH}")
+	endif()
+	include(${smlm_core}/core.cmake)
 	# The options that the port relies on.  One that a conflict or a
 	# firmware's own configuration changed ends the build here, since
 	# nothing later would show it.
-	foreach(option IN ITEMS MULTITHREADING FPU FPU_SHARING FP_HARDABI ARM_MPU
-	    HW_STACK_PROTECTION EXTRA_EXCEPTION_INFO REBOOT TIMEOUT_64BIT TICKLESS_KERNEL USE_DT_CODE_PARTITION)
+	foreach(option IN ITEMS MULTITHREADING FPU FPU_SHARING REBOOT
+	    TIMEOUT_64BIT TICKLESS_KERNEL USE_DT_CODE_PARTITION LISTS smlm_core_needs)
 		if(NOT CONFIG_${option})
 			message(FATAL_ERROR "SMLMicro needs CONFIG_${option}, "
 			    "which the resolved configuration leaves off")
 		endif()
 	endforeach()
-	# What ends a thread that overruns its stack: the core's limit register, or
-	# on a core without one a guard of the memory protection unit's.
-	if(NOT CONFIG_BUILTIN_STACK_GUARD AND NOT CONFIG_MPU_STACK_GUARD)
-		message(FATAL_ERROR "SMLMicro needs CONFIG_BUILTIN_STACK_GUARD or "
-		    "CONFIG_MPU_STACK_GUARD, and the resolved configuration has "
-		    "neither")
+	set(found)
+	foreach(option IN LISTS smlm_core_needs_one_of)
+		if(CONFIG_${option})
+			list(APPEND found ${option})
+		endif()
+	endforeach()
+	if(smlm_core_needs_one_of AND NOT found)
+		list(JOIN smlm_core_needs_one_of " or CONFIG_" names)
+		message(FATAL_ERROR "SMLMicro needs CONFIG_${names}, and the "
+		    "resolved configuration has none of them")
 	endif()
 	# Each breaks what the port rests on: another writer on the console, or
 	# a thread as low as the engine's; a console that cannot be polled; a
-	# handler that runs while the kernel masks interrupts; a walk of the
-	# faulted stack before the fault is recorded; a core that may not write
-	# the board's registers; a second core, on which a handler could still run
-	# once the port is quiet; a clock that stops in a long sleep; memory of a
-	# thread's stack that its size does not show, and a switch that saves
-	# registers there.
+	# walk of the faulted stack before the fault is recorded; a second core,
+	# on which a handler could still run once the port is quiet; a clock that
+	# stops in a long sleep; memory of a thread's stack that its size does not
+	# show.
 	set(excluded LOG PRINTK BOOT_BANNER)
 	if(CONFIG_SMLMICRO_CONSOLE)
 		list(APPEND excluded UART_ASYNC_API)
 	endif()
-	foreach(option IN LISTS excluded ITEMS ZERO_LATENCY_IRQS
-	    EXCEPTION_STACK_TRACE TRUSTED_EXECUTION_NONSECURE SMP
-	    SYSTEM_CLOCK_SLOPPY_IDLE THREAD_LOCAL_STORAGE USE_SWITCH)
+	foreach(option IN ITEMS EXCEPTION_STACK_TRACE SMP SYSTEM_CLOCK_SLOPPY_IDLE
+	    THREAD_LOCAL_STORAGE LISTS excluded smlm_core_excludes)
 		if(CONFIG_${option})
 			message(FATAL_ERROR "SMLMicro needs CONFIG_${option} off, "
 			    "which the resolved configuration turns on")
@@ -47,7 +58,7 @@ if(CONFIG_SMLMICRO)
 
 	zephyr_library_named(smlmicro_glue)
 	zephyr_library_sources(glue/clock.c glue/fatal.c glue/flash.c
-	    glue/memory.c glue/thread.c)
+	    glue/thread.c ${smlm_core_sources})
 	if(CONFIG_SMLMICRO_CONSOLE)
 		if(NOT CONFIG_UART_CONSOLE)
 			message(FATAL_ERROR "SMLMicro needs CONFIG_UART_CONSOLE, "
@@ -158,15 +169,28 @@ if(CONFIG_SMLMICRO)
 		    ${CMAKE_CURRENT_SOURCE_DIR}/nrf52840dongle)
 	elseif(CONFIG_BOARD_MPS2_AN386)
 		zephyr_library_sources(glue/boards/mps2_an386.c)
+	elseif(CONFIG_SOC_ESP32S3)
+		# A sleep stops the chip's USB device, and the compare-and-swap does
+		# not work on the RAM outside the chip.
+		foreach(option IN ITEMS PM ESP_SPIRAM)
+			if(CONFIG_${option})
+				message(FATAL_ERROR "SMLMicro needs CONFIG_${option} "
+				    "off on the ESP32-S3, which the resolved "
+				    "configuration turns on")
+			endif()
+		endforeach()
+		zephyr_library_sources(glue/boards/esp32s3.c)
 	else()
 		message(FATAL_ERROR "SMLMicro has no board file for "
 		    "${CONFIG_SOC}")
 	endif()
-	# The kernel copies its region for code in RAM at boot, and maps it to be
+	# The start copies the kernel's region for code in RAM out of flash.  Where the
+	# architecture's options ask for memory protection the kernel maps it to be
 	# read and executed and not written.
 	zephyr_linker_sources(RAMFUNC_SECTION glue/loop.ld)
 	zephyr_linker_sources(SECTIONS glue/stack_sizes.ld)
-	zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR})
+	zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}
+	    ${CMAKE_CURRENT_SOURCE_DIR}/glue ${smlm_core_includes})
 
 	if(NOT SMLMICRO_ARCHIVES)
 		message(FATAL_ERROR "Set SMLMICRO_ARCHIVES to the runtime's "
@@ -188,7 +212,4 @@ if(CONFIG_SMLMICRO)
 		zephyr_link_libraries(${name})
 		set(previous ${name})
 	endforeach()
-	# Our archives' enumerated types have the width of an int and Zephyr's
-	# the least that holds them.  No interface between the two has one.
-	zephyr_ld_options(-Wl,--no-enum-size-warning)
 endif()

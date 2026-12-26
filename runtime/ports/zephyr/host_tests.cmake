@@ -375,12 +375,17 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf_crystal.c,firmware/source.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf_crystal.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION
     "glue/thread.c: includes hal/nrf_grtc.h")
+add_test(NAME zephyr_device_chokepoint_seed_esp_refused COMMAND ${smlm_check}
+    zephyr_device ${smlm_seeds} glue/board.c)
+set_tests_properties(zephyr_device_chokepoint_seed_esp_refused PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "glue/chip.c: includes esp_rom_sys.h.*glue/chip_watchdog.c: includes hal/mwdt_ll.h")
 add_test(NAME zephyr_flash_chokepoint COMMAND ${smlm_check} zephyr_flash
     ${PROJECT_SOURCE_DIR}/ports/zephyr firmware/radio.c,glue/slot.c)
 add_test(NAME zephyr_flash_chokepoint_seed_refused COMMAND ${smlm_check}

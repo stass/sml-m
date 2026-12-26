@@ -142,8 +142,9 @@ help:
 	@echo '                           builds (about 2 GB unpacked), which nothing else needs'
 	@echo 'make fetch-esp32s3         download the pinned inputs of the ESP32-S3'"'"'s'
 	@echo '                           builds (about 4 GB unpacked), which nothing else needs'
-	@echo 'make zephyr-esp32s3        build Zephyr'"'"'s greeting for the ESP32-S3 from'
-	@echo '                           them and run it in the emulator'
+	@echo 'make zephyr-esp32s3        build Zephyr'"'"'s greeting and the Zephyr'
+	@echo '                           port'"'"'s cases for the ESP32-S3 from them and'
+	@echo '                           run them in the emulator'
 	@echo 'make runtime-sizes         the runtime'"'"'s bytes by core and strategy, of'
 	@echo '                           the device builds that this BUILD holds'
 	@echo 'make zephyr-app            build one Zephyr application from them'
@@ -682,12 +683,13 @@ check-cortex-m4f: configure-cortex-m4f
 ESP32S3_CLANG_DIR = $(RUBY) -r ./tools/zephyr/inputs.rb \
 	-e 'puts ZephyrInputs::ESP32S3.tools.fetch(:clang).dir(ARGV.first)' '$(abspath $(BUILD))/external'
 
-configure-esp32s3:
+configure-esp32s3: kinds-c app-images
 	clang=$$($(ESP32S3_CLANG_DIR)) && \
 	CC="$$clang/bin/clang" $(CMAKE) -S runtime -B '$(BUILD)/runtime/esp32s3' -G Ninja \
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=esp32s3 \
 	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/esp32s3/toolchain.cmake)' \
-	    '-DSMLM_RUBY:STRING=$(RUBY)'
+	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
+	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
 
 esp32s3: configure-esp32s3
 	$(CMAKE) --build '$(BUILD)/runtime/esp32s3'
@@ -771,11 +773,33 @@ fetch-esp32s3:
 	$(RUBY) tools/fetch/test_fetch.rb
 	$(RUBY) tools/zephyr/inputs.rb esp32s3 '$(abspath $(BUILD))/external'
 
-# Zephyr's own greeting for the ESP32-S3, built from those inputs and run in
-# the vendor's emulator (tools/zephyr/esp32s3.rb).
-zephyr-esp32s3:
+# Zephyr on the ESP32-S3 in the vendor's emulator: Zephyr's own greeting, built from
+# those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in
+# a firmware of its own, functional results alone (tools/board/zephyr_esp32s3_suite.rb).
+ZEPHYR_ESP32S3_CASES = app $(ZEPHYR_SCRIPTS:%=script_%)
+ESP32S3_ARCHIVES = $(abspath $(BUILD))/runtime/esp32s3
+.PHONY: zephyr-esp32s3-greeting zephyr-esp32s3-archives $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%)
+
+zephyr-esp32s3: zephyr-esp32s3-greeting $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%) board-host-smlm
+	$(RUBY) tools/board/zephyr_esp32s3_suite.rb --external '$(abspath $(BUILD))/external' \
+	    --firmware '$(BUILD)/zephyr-esp32s3' --logs '$(BUILD)/zephyr-esp32s3/logs' \
+	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' --cases '$(ZEPHYR_ESP32S3_CASES)'
+
+zephyr-esp32s3-greeting:
 	$(RUBY) tools/zephyr/esp32s3.rb --external '$(abspath $(BUILD))/external' \
 	    --out '$(abspath $(BUILD))/zephyr-esp32s3/hello_world'
+
+zephyr-esp32s3-archives: configure-esp32s3
+	$(CMAKE) --build '$(BUILD)/runtime/esp32s3' --target smlmicro smlm_run_lines \
+	    smlm_trace_readers $(ZEPHYR_ESP32S3_CASES:%=smlm_zephyr_%)
+
+$(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-archives
+	$(RUBY) tools/zephyr/build.rb --inputs esp32s3 --external '$(abspath $(BUILD))/external' \
+	    --board esp32s3_devkitc/esp32s3/procpu/qemu --app runtime/ports/zephyr/firmware \
+	    --module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr-esp32s3/zephyr_$*' \
+	    -- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(patsubst %,$(ESP32S3_ARCHIVES)/%.a,ports/esp32s3/libsmlm_zephyr_$* libsmlm_run_lines libsmlm_trace_readers libsmlmicro))' \
+	    $(ZEPHYR_SEED) $(ZEPHYR_ARENA)
+zephyr-esp32s3-app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=131072
 
 # The builds for the ESP32-S3 as suites of the gate, on a host that fetched their
 # inputs: without them, as where the vendor has no build for the host, a suite

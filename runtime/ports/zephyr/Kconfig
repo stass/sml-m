@@ -2,9 +2,14 @@
 #
 config SMLMICRO
 	bool "SMLMicro engine"
+	imply FPU
+	imply FPU_SHARING
+	imply HW_STACK_PROTECTION
+	imply EXTRA_EXCEPTION_INFO
 	help
 	  Runs the SMLMicro engine on a thread of its own, the lowest above
-	  the kernel's idle thread, and links the runtime's archives.
+	  the kernel's idle thread, and links the runtime's archives.  The
+	  options implied are those of them that the architecture has.
 
 if SMLMICRO
 
@@ -23,6 +28,16 @@ config SMLMICRO_CONSOLE
 	  The glue of the run format's console, over the UART that the board's
 	  devicetree names its console.  Off in a firmware whose board has no line
 	  to anybody.
+
+config SMLMICRO_CONSOLE_UNSENT
+	int "Bytes that the console's UART can hold unsent"
+	depends on SMLMICRO_CONSOLE
+	default 129 if SOC_ESP32S3
+	default 2
+	help
+	  Bytes that the driver has taken and that are not on the line yet, the
+	  one on its way included: a reset waits for them.  The ESP32-S3's UART
+	  has room for 128 beside that one, and the driver fills it.
 
 config SMLMICRO_READY
 	bool "The ready-made firmware, which is given programs over its console"
