@@ -8,10 +8,10 @@
 # toolchain.cmake, SMLM_PORT=rp2040 and the pico-sdk that make fetch
 # verified.
 
-if(NOT SMLM_NO_FPU OR NOT SMLM_PORT_SHARED_WORDS)
+if(NOT SMLM_CORE_SQRT STREQUAL none OR NOT SMLM_PORT_SHARED_WORDS)
 	message(FATAL_ERROR "The RP2040's core has no FPU and no exclusive "
 	    "access: configure with ports/rp2040/toolchain.cmake, which sets "
-	    "SMLM_NO_FPU and SMLM_PORT_SHARED_WORDS")
+	    "SMLM_CORE_SQRT to none and SMLM_PORT_SHARED_WORDS")
 endif()
 
 # The shared words' assertion bites on this core: ring.c compiled without

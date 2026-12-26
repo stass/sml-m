@@ -12,7 +12,7 @@
  * chosen bytes, which covers every exponent, both signs, subnormals,
  * infinities and NaNs; the real root runs on the edges of each exponent and
  * on patterns from a fixed-seed generator.  The float vectors' square roots
- * run through the runtime built this way in test_process_no_fpu.
+ * run through the runtime built this way in test_process_own_sqrt.
  */
 
 #include <stdbool.h>

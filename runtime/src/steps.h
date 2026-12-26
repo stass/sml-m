@@ -3389,7 +3389,7 @@ meaning_fdiv(smlm_hot_t *r, const smlm_operands_t *o,
 meaning_fsqrt(smlm_hot_t *r, const smlm_operands_t *o,
     const uint8_t *end SMLM_UNUSED)
 {
-#ifdef SMLM_NO_FPU
+#ifdef SMLM_OWN_SQRT32
 	set_f32_bits(r->slots, o->a, smlm_soft_sqrt32(r->slots[o->b]));
 #else
 	set_f32(r->slots, o->a, __builtin_sqrtf(f32_at(r->slots, o->b)));
@@ -3464,7 +3464,7 @@ meaning_fdiv64(smlm_hot_t *r, const smlm_operands_t *o,
 meaning_fsqrt64(smlm_hot_t *r, const smlm_operands_t *o,
     const uint8_t *end SMLM_UNUSED)
 {
-#if defined(SMLM_NO_FPU) || defined(SMLM_NO_FPU_DP)
+#ifdef SMLM_OWN_SQRT64
 	set_f64_bits(r->slots, o->a, smlm_soft_sqrt64(pair_at(r->slots, o->b)));
 #else
 	set_f64(r->slots, o->a, __builtin_sqrt(f64_at(r->slots, o->b)));

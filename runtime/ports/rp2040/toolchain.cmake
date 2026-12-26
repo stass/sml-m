@@ -11,7 +11,7 @@
 # Toolchain for Embedded's multilib armv6m_soft_nofp_size).
 #
 # Two facts of the core reach the portable runtime as build options:
-# SMLM_NO_FPU, so the runtime computes square roots itself, and
+# SMLM_CORE_SQRT none, so the runtime computes square roots itself, and
 # SMLM_PORT_SHARED_WORDS, since a 32-bit atomic is not lock-free on a core
 # without exclusive access and the compiler calls __atomic_load_4,
 # __atomic_store_4 and __atomic_exchange_4, which this port supplies.
@@ -37,5 +37,5 @@ string(JOIN " " CMAKE_C_FLAGS_INIT ${CMAKE_ASM_FLAGS_INIT} -ffunction-sections
     -fdata-sections)
 # A device has no program loader for CMake's probes to link against.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-set(SMLM_NO_FPU ON CACHE BOOL "")
+set(SMLM_CORE_SQRT none CACHE STRING "")
 set(SMLM_PORT_SHARED_WORDS ON CACHE BOOL "")

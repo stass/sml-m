@@ -8,11 +8,10 @@
 # top-level Makefile's check-alif-hp with toolchain.cmake and
 # SMLM_PORT=alif-hp.
 
-if(SMLM_NO_FPU OR SMLM_NO_FPU_DP OR SMLM_PORT_SHARED_WORDS)
+if(NOT SMLM_CORE_SQRT STREQUAL double OR SMLM_PORT_SHARED_WORDS)
 	message(FATAL_ERROR "The HP core has an FPU of double precision and "
 	    "exclusive access: configure with ports/alif-hp/toolchain.cmake, "
-	    "which sets none of SMLM_NO_FPU, SMLM_NO_FPU_DP and "
-	    "SMLM_PORT_SHARED_WORDS")
+	    "which sets neither SMLM_CORE_SQRT nor SMLM_PORT_SHARED_WORDS")
 endif()
 
 # The core builds every strategy; one the compiler stops building for it

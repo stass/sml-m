@@ -7,10 +7,10 @@
 # such a core links.  Configured by the top-level Makefile's check-cortex-m4f
 # with toolchain.cmake and SMLM_PORT=cortex-m4f.
 
-if(SMLM_NO_FPU OR NOT SMLM_NO_FPU_DP OR SMLM_PORT_SHARED_WORDS)
+if(NOT SMLM_CORE_SQRT STREQUAL single OR SMLM_PORT_SHARED_WORDS)
 	message(FATAL_ERROR "This core has an FPU of single precision and "
 	    "exclusive access: configure with ports/cortex-m4f/toolchain.cmake, "
-	    "which sets SMLM_NO_FPU_DP alone")
+	    "which sets SMLM_CORE_SQRT to single and not SMLM_PORT_SHARED_WORDS")
 endif()
 
 # The core builds every strategy; one the compiler stops building for it

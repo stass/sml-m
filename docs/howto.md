@@ -3957,8 +3957,8 @@ Run from repo root.
   `-DSMLM_PORT=rp2040`) under `DIR/runtime/rp2040` + link check
   (switch, goto; musttail probe crashes clang's back end -> unoffered) +
   `shared_words_need_port`. Toolchain file sets two core facts as RT
-  options: `SMLM_NO_FPU` (own square root, `src/soft_sqrt.h`; host twin
-  `test_process_no_fpu`, `test_soft_sqrt`) + `SMLM_PORT_SHARED_WORDS`
+  options: `SMLM_CORE_SQRT` `none` (own square roots, `src/soft_sqrt.h`; host twin
+  `test_process_own_sqrt`, `test_soft_sqrt`) + `SMLM_PORT_SHARED_WORDS`
   (assertion in `src/defs.h`: lock-free xor port-supplied
   `__atomic_load_4/store_4/exchange_4`; link check admits those three via
   `link_imports.c`, seed `link_seeds/atomic_update.c`). Float helpers
@@ -4504,9 +4504,9 @@ Run from repo root.
   -> RT archive for `-mcpu=cortex-m33 -mfpu=fpv5-sp-d16
   -mfloat-abi=hard` (`toolchain.cmake`) under `DIR/runtime/nrf54l15` +
   link check under all three strategies (musttail builds here; the port
-  refuses a configure offering fewer). Core fact `SMLM_NO_FPU_DP` (FPU w/o
+  refuses a configure offering fewer). Core fact `SMLM_CORE_SQRT` `single` (FPU w/o
   double precision): FSQRT64 = own `smlm_soft_sqrt64`, FSQRT stays
-  `vsqrt.f32` (`SMLM_NO_FPU` implies both; steps.h tests either).
+  `vsqrt.f32` (`none`: both own, also for an FPU w/o the instruction, as the ESP32-S3's).
   `float_helpers.txt` = the 13 `__aeabi_d*`/`f2d`/`i2d` real helpers;
   qualified on QEMU `mps2-an505` (Cortex-M33 w/ SP FPU, Secure; `an505.ld`:
   code at 0x10000000 where VTOR_S points, stack in SRAM 0x30000000) by

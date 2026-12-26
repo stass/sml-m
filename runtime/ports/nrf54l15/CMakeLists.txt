@@ -6,10 +6,11 @@
 # the archive links, on QEMU.  Configured by the top-level Makefile's
 # check-nrf54l15 with toolchain.cmake and SMLM_PORT=nrf54l15.
 
-if(SMLM_NO_FPU OR NOT SMLM_NO_FPU_DP OR SMLM_PORT_SHARED_WORDS)
+if(NOT SMLM_CORE_SQRT STREQUAL single OR SMLM_PORT_SHARED_WORDS)
 	message(FATAL_ERROR "The nRF54L15's core has an FPU of single "
 	    "precision and exclusive access: configure with "
-	    "ports/nrf54l15/toolchain.cmake, which sets SMLM_NO_FPU_DP alone")
+	    "ports/nrf54l15/toolchain.cmake, which sets SMLM_CORE_SQRT to "
+	    "single and not SMLM_PORT_SHARED_WORDS")
 endif()
 
 # The core builds every strategy; one the compiler stops building for it

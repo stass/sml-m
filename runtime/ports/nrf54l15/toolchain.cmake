@@ -13,8 +13,8 @@
 # multilib armv8m.main_hard_fp_unaligned_size.
 #
 # One fact of the core reaches the portable runtime as a build option:
-# SMLM_NO_FPU_DP, so the runtime computes a real's square root itself.  The
-# core has exclusive access, so the shared words are lock-free atomics.
+# SMLM_CORE_SQRT single, so the runtime computes a real's square root itself.
+# The core has exclusive access, so the shared words are lock-free atomics.
 #
 # Computed goto is the board's default dispatch strategy, the fewest cycles by
 # geometric mean over the programs measured on it, each strategy laid out by
@@ -36,6 +36,6 @@ string(JOIN " " CMAKE_C_FLAGS_INIT ${SMLM_DEVICE_FLAGS} -fstack-size-section)
 set(CMAKE_ASM_FLAGS_INIT "${CMAKE_C_FLAGS_INIT}")
 # A device has no program loader for CMake's probes to link against.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-set(SMLM_NO_FPU_DP ON CACHE BOOL "")
+set(SMLM_CORE_SQRT single CACHE STRING "")
 # RAM is fetched without the cache, so the interpreter's loop runs there.
 set(SMLM_LOOP_IN_RAM ON CACHE BOOL "")

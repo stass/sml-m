@@ -1008,37 +1008,37 @@ endif()
 # The host's own square root, in a library of its own on Linux.
 target_link_libraries(test_soft_sqrt PRIVATE m)
 
-# The runtime as a core with no FPU builds it (SMLM_NO_FPU), its square
-# roots its own: the process vectors, the float vectors among them, run
+# The runtime as a core with no square root instruction builds it, the roots
+# of both formats its own (SMLM_CORE_SQRT none): the process vectors, the float vectors among them, run
 # against it on this host under every strategy, as test_process runs them
 # against the archive with the host's square root.  Its computed-goto loop
 # holds the common steps alone (SMLM_LOOP_IN_RAM), as a core that runs the
 # loop from RAM builds it: the host shows that the steps outside it answer
 # alike, and nothing of where the code lies.  test_soft_sqrt compares
 # the runtime's own square root with this host's correctly rounded one.
-if(NOT SMLM_NO_FPU)
-	smlm_runtime_archive(smlmicro_no_fpu ${SMLM_DISPATCH_DEFINITION}
-	    SMLM_EVERY_DISPATCH SMLM_NO_FPU SMLM_LOOP_IN_RAM)
-	add_executable(test_process_no_fpu test_process.c support.c
+if(NOT SMLM_CORE_SQRT STREQUAL none)
+	smlm_runtime_archive(smlmicro_own_sqrt ${SMLM_DISPATCH_DEFINITION}
+	    SMLM_EVERY_DISPATCH SMLM_OWN_SQRT32 SMLM_OWN_SQRT64 SMLM_LOOP_IN_RAM)
+	add_executable(test_process_own_sqrt test_process.c support.c
 	    strategies.c)
-	target_include_directories(test_process_no_fpu PRIVATE
+	target_include_directories(test_process_own_sqrt PRIVATE
 	    ${PROJECT_SOURCE_DIR}/src)
-	target_link_libraries(test_process_no_fpu PRIVATE smlm_unit
-	    smlmicro_no_fpu smlm_tables smlm_vectors)
-	target_compile_definitions(test_process_no_fpu PRIVATE
+	target_link_libraries(test_process_own_sqrt PRIVATE smlm_unit
+	    smlmicro_own_sqrt smlm_tables smlm_vectors)
+	target_compile_definitions(test_process_own_sqrt PRIVATE
 	    SMLM_EVERY_DISPATCH)
 	if(SMLM_X86_32)
-		target_compile_definitions(test_process_no_fpu PRIVATE
+		target_compile_definitions(test_process_own_sqrt PRIVATE
 		    SMLM_TEST_X87_PRECISION=53)
 	endif()
-	add_test(NAME test_process_no_fpu COMMAND test_process_no_fpu)
+	add_test(NAME test_process_own_sqrt COMMAND test_process_own_sqrt)
 	# The host's reference root of a real, rounded once with SSE2 and
 	# never twice through the x87.
 	if(SMLM_X86_32)
 		target_compile_options(test_soft_sqrt PRIVATE -msse2 -mfpmath=sse)
 	endif()
 	if(SMLM_SANITIZE)
-		set_tests_properties(test_process_no_fpu PROPERTIES
+		set_tests_properties(test_process_own_sqrt PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")
 	endif()
 endif()
@@ -1386,7 +1386,7 @@ if(NOT SMLM_SANITIZE)
 		string(TOUPPER "${strategy}" upper)
 		set(archive smlmicro_profiling_${strategy})
 		smlm_runtime_archive(${archive} SMLM_DISPATCH_IS_${upper}
-		    SMLM_NO_FPU SMLM_LOOP_IN_RAM)
+		    SMLM_OWN_SQRT32 SMLM_OWN_SQRT64 SMLM_LOOP_IN_RAM)
 		target_compile_options(${archive} PRIVATE
 		    -fprofile-instr-generate)
 		add_executable(profile_images_${strategy} engine_runner.c

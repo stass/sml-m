@@ -133,23 +133,28 @@ endif()
 
 # Facts of a device's core that its toolchain file states.  There is no C
 # math library to call, so where the core has no square root instruction
-# the runtime computes the root itself (src/soft_sqrt.h): with no FPU
-# (SMLM_NO_FPU), the root of an f32 and of a real; with an FPU of single
-# precision only (SMLM_NO_FPU_DP), the root of a real alone.  A core
+# the runtime computes the root itself (src/soft_sqrt.h).  SMLM_CORE_SQRT
+# names the widest format that the core has the instruction for: none, for a
+# core with no FPU, or with an FPU that leaves the root to a library; single,
+# and the runtime computes the root of a real alone; double.  A core
 # without exclusive access (SMLM_PORT_SHARED_WORDS)
 # has no lock-free 32-bit atomic, so its port supplies the functions the
 # compiler calls for the shared words instead (src/defs.h).
-option(SMLM_NO_FPU "The core has no FPU: the runtime's own square roots" OFF)
-option(SMLM_NO_FPU_DP
-    "The core's FPU has no double precision: the runtime's own real square root"
-    OFF)
+set(SMLM_CORE_SQRT double CACHE STRING
+    "The widest format whose square root is an instruction of the core")
+set_property(CACHE SMLM_CORE_SQRT PROPERTY STRINGS none single double)
+if(NOT SMLM_CORE_SQRT MATCHES "^(none|single|double)$")
+	message(FATAL_ERROR "SMLM_CORE_SQRT is ${SMLM_CORE_SQRT}; it is the widest "
+	    "format whose square root is an instruction of the core: none, "
+	    "single or double")
+endif()
 option(SMLM_PORT_SHARED_WORDS
     "The port supplies the shared words' access functions" OFF)
-if(SMLM_NO_FPU)
-	list(APPEND SMLM_FREESTANDING -DSMLM_NO_FPU)
+if(SMLM_CORE_SQRT STREQUAL none)
+	list(APPEND SMLM_FREESTANDING -DSMLM_OWN_SQRT32)
 endif()
-if(SMLM_NO_FPU_DP)
-	list(APPEND SMLM_FREESTANDING -DSMLM_NO_FPU_DP)
+if(NOT SMLM_CORE_SQRT STREQUAL double)
+	list(APPEND SMLM_FREESTANDING -DSMLM_OWN_SQRT64)
 endif()
 # clang warns of every such call (-Watomic-alignment); on this build the
 # calls are the design, and the link check bounds them to the three.
