@@ -539,7 +539,7 @@ function(smlm_rp2040_ready name table board)
 	# The stack is a little above its bound, and the arena's floor is the memory
 	# that a program may count on: a build that leaves less is refused.
 	set_target_properties(rp2040_${name} PROPERTIES SMLM_READY_MADE ON
-	    SMLM_STACK_BYTES 3328 SMLM_ARENA_BYTES 166912)
+	    SMLM_STACK_BYTES 3392 SMLM_ARENA_BYTES 166912)
 	smlm_rp2040_bound(rp2040_${name})
 endfunction()
 
@@ -563,6 +563,9 @@ smlm_once_code_test(once_code_rp2040_ready rp2040_ready
     ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
 smlm_rp2040_ready(ready_watched board_kb2040.c "KB2040"
     SMLM_READY_WATCH_PIN=7)
+# What counts the pin's changes is no part of a firmware for programs, which
+# promises them the arena.
+set_target_properties(rp2040_ready_watched PROPERTIES SMLM_ARENA_BYTES 166400)
 smlm_rp2040_ready(ready_seed_fault board_kb2040.c "KB2040"
     SMLM_READY_SEED_FAULT)
 foreach(seed_finding IN ITEMS "reads|console_input: the firmware links"

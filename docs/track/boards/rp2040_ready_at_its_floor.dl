@@ -1,0 +1,12 @@
+item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has under a hundred bytes left above the arena that it promises", severity: :medium) {
+  body(text: """
+    rp2040_ready leaves the arena 167,000 bytes and promises 166,912; its stack is 3392 bytes for
+    a bound of 3328, and of 3336 in the seed that faults. `spawn` and the count of faults took
+    the rest. The next commit that adds code to what a run reaches is refused by the link. So
+    the next row that grows the engine first takes something out: the report of 64 processes
+    keeps 3,592 bytes in SRAM; the USB stack's device task and the runtime's square root of a
+    `real` and its division run from there too; and `rp2040_hot_code_alone_in_ram` has the large
+    answer, 27 KB against longer stops, whose bound has to be derived first.
+  """).
+  idea(name: :report_built_from_the_engine, claim: "The report asked of the engine line by line, in place of a copy of 64 processes, frees over 3 KB on every board with the ready-made firmware, with a report that is still of one moment", verdict: :untested, evidence: "").
+}
