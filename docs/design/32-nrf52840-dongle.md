@@ -2,13 +2,13 @@
 
 ## Decisions every reader needs
 
-- **The board has no debugger and no serial line, so its firmware is one file that its owner loads over USB, and its LEDs are all it says.** Nordic's Programmer application sends the file to the loader that the board is delivered with. The firmware holds one program, runs it from power-up, and shows a failure as a count of red flashes.
+- **The board has no debugger and no serial line, so its firmware is one file that its owner loads over USB, and its LEDs are all it says.** Nordic's Programmer application sends the file to the loader that the board is delivered with. There are two sorts of file. One holds a program, runs it from power-up, and shows a failure as a count of red flashes. The other is the ready-made firmware of section 28: loaded once, it takes programs over the board's own USB from `smlm run`, and says there how they fare.
 - **It runs under Zephyr alone.** There is no bare-metal port of this chip: the glue of section 30, a table of the board's pins and a build of the runtime for the core are all that the board adds.
 - **The core is a Cortex-M4 with an FPU of single precision, and its build belongs to the core and not to the board.** Any other board with such a core links the same archive.
 - **The core has no stack limit register.** What bounds the engine's stack is the bound that the build computes, as everywhere; what catches a mistake in it, or Zephyr's own code, is a guard that the kernel places below the stack with the memory protection unit.
 - **`true` lights an LED that has a name of its own, and the high time of a wave is the time that it is lit.** The board's LEDs are lit by a low pad, and the board's table hides that.
 - **The clock counts 32,768 times a second, so a tick is 30.5 µs.** It is the counter that runs while the chip sleeps, and the only one the kernel uses.
-- **The delivered loader is never written.** The firmware's file has no byte below the application's range or above it, which the build checks, and the firmware writes no flash.
+- **The delivered loader is never written.** The firmware's file has no byte below the application's range or above it, which the build checks, and the firmware writes no flash but a loaded program's range.
 
 ## Context and requirements
 
@@ -81,9 +81,25 @@ The chip's flash begins with Nordic's master boot record and ends with the board
 
 **The configuration memory** (UICR) is beside the flash, and holds the reset pin and the regulator's voltage. Zephyr's devicetree for the board asks for the reset pin and for the NFC pads as GPIOs, each a write at the first boot; the firmware's own devicetree takes both back, since RESET calls the loader on the board as delivered [H56, section 5], so its pin is set, and the table leaves the NFC pads out. One write remains in Zephyr's code: where the regulator's voltage is still the chip's own 1.8 V, too low for the green and the blue LED, the board's start raises it to 3.0 V and resets once [H53, `boards/nordic/nrf52840dongle/board.c`]. It is a write that Nordic's firmware for the board makes too, and without it those LEDs stay dark.
 
+## The ready-made firmware
+
+It is section 28's, with its load mode, over a USB serial device that the firmware itself is. What the board makes different:
+
+**Its file ends below the slot.** The delivered loader keeps the length and a CRC-32 of what it wrote, compares them with the flash at every start, and starts no firmware that differs [H59, `components/libraries/bootloader/nrf_bootloader.c:287-312`; `dfu/nrf_dfu_validation.c:809`]. A file that held the slot's header would therefore make the board refuse its firmware from the first load on. The build refuses a file with a byte in the slot.
+
+**So the firmware itself clears the slot after an installation.** The delivered loader writes a new firmware over the old one and nowhere else [H59, `examples/dfu/open_bootloader/pca10059_usb/config/sdk_config.h:1115`], so an earlier program is still in the slot when a firmware arrives. It then starts the firmware by a reset by software [the same `nrf_bootloader.c:467-476`]. Each reset that this firmware makes leaves a word in a register that such a reset keeps, and there is one function that makes them. So a start that the chip records as a reset by software alone, and that finds no such word, was brought by the loader: the firmware erases the header's unit, unless it is erased, and resets; the start after that is a normal one. No start both writes flash and creates an engine, as section 28 has it. What the rule rests on is the loader's source and not yet the board. Its limit: power that is lost in the moment between the loader's last write and the firmware's first instructions leaves the earlier program, which then runs at the next power-up.
+
+**The mark's place.** Every start passes through the delivered loader, whose variables lie at the bottom of RAM and whose stack lies at its top [H59, `examples/dfu/open_bootloader/pca10059_usb/armgcc/`]. The mark lies behind the engine's arena, and the link holds it at least 32 KiB from each end. That the loader leaves those bytes alone is to be seen on the board; if it does not, a request ends in a plain restart and `smlm` says that nothing answers.
+
+**A failure ends in the load mode.** The firmware runs the chip's watchdog, with a period of eight seconds, in both modes; the counter goes on through a reset by software, and the delivered loader feeds it when it stays [H59, `nrf_bootloader_wdt.c`]. A firmware that hangs or halts is reset, and the start that the watchdog brought is a load mode, in which `smlm run` works. The red flashes are the other firmware's; this one lights nothing of its own.
+
+**The reset button does not start the program.** It opens the delivered loader, as in "What a person sees". To start the program again the board is unplugged and plugged in; `smlm run` needs no button. A firmware can bring that loader up without a hand: the board joins P0.19 to its reset pad, and Nordic's own code drives it low [H59, `components/boards/pca10059.h:87`]. The other way, a value in a retained register, is off in the loader's source [the same `sdk_config.h:199`]. Nothing here uses either.
+
+**What it says on the bus.** The device has Zephyr's numbers for its own samples, 0x2FE3 and 0x0004, with SMLMicro's name in its texts. Zephyr asks that they be used for nothing else [H53, `subsys/usb/device_next/app/Kconfig.cdc_acm_serial:38-49`], so they serve until the owner has numbers of the project's, and no release goes out with them (tracker `usb_numbers_of_smlmicro`). Any board that runs such a sample has them, so they make a port a candidate and no more: `smlm` opens it, listens, and writes to it only once it has said the identity line.
+
 ## What a person sees
 
-The program runs whenever the board gets power. The reset button does not start it again: it calls the delivered loader, which pulses LD2 red without a pause and waits for a file [H56, section 5]; the board then runs its program once it is plugged in anew. A failure ends in red flashes of LD2 too, but in groups with a pause of a second and a half between them, until the board loses power or is reset:
+A firmware that holds its program shows it on the board alone. The program runs whenever the board gets power. The reset button does not start it again: it calls the delivered loader, which pulses LD2 red without a pause and waits for a file [H56, section 5]; the board then runs its program once it is plugged in anew. A failure ends in red flashes of LD2 too, but in groups with a pause of a second and a half between them, until the board loses power or is reset:
 
 | Flashes | What happened |
 |---|---|
@@ -100,10 +116,11 @@ The pattern is made by a loop that needs neither the kernel nor an interrupt, so
 - **The clock's rate**: QEMU's firmware runs its kernel at 32,768 ticks a second too, so the port's cases hold at the board's resolution.
 - **The table**: a host test over a stand-in for Zephyr's GPIO holds the sense of an LED's entry against a contact's, with a seed that forgets it.
 - **The waves**: the host cases of the nRF54L15's outputs pass over this board's table, against a stand-in for the driver of a unit that stops for a level, and count the time that a color is lit. Seeds: a sense forgotten, and no second channel, whose unit the driver then stops for a level.
+- **The ready-made firmware**, on a host: the same source over a stand-in for the glue, with the memory's rules, the registers across a reset and a console that opens and closes. A load, a stop, a start after the watchdog, an installation over a program, and power lost at each write. Seeds: an installation that is not noticed, and a reset of the firmware's own that leaves no word, where a load would clear itself.
 - **The file**: the range check accepts the firmware's file and refuses one with a byte in the loader's range.
 - **Not shown** until the board's owner loads the file: everything that is the chip's, from the loader's start of the firmware to the LEDs.
 
 ## Risks and open questions
 
-- **How the program is changed.** A new program is a new file, built on a workstation. The ready-made firmware of section 28, loaded once and then given programs over the board's own USB, is a later row of the plan.
+- **The delivered loader's version.** Its source was read in one release of Nordic's SDK, and which release a board was delivered with is not known. The check at each start, the reset after an installation and the RAM that it leaves alone are each to be seen on the board (tracker `nrf52840_dongle_usb_programs`).
 - **Time under the radio.** Nothing of section 30's measurements on the nRF54L15 is carried over: this chip's clock is half as fast.
