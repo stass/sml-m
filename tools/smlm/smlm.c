@@ -193,8 +193,9 @@ typedef struct held {
 } held_t;
 
 /*
- * The apps of a run in real time, and for each of their processes, app by app,
- * how many of its ends have been said.
+ * The apps of a run in real time, and for each of their process slots, app by
+ * app and those that no process has begun in too, how many of the ends in it have
+ * been said.
  */
 typedef struct {
 	const smlm_engine_t	*e;
@@ -492,8 +493,8 @@ say_fault(const smlm_engine_t *e, const image_t *image, smlm_app_id_t app,
 
 /*
  * Says each fault that has ended a process since the last call, with its place in
- * the source, or with its image where the image holds no such places; of a process
- * that faulted more than once since, the last.
+ * the source, or with its image where the image holds no such places.  Of the ends
+ * in one slot since then it sees the last alone.
  */
 static void
 say_faults(void *ctx)
@@ -506,18 +507,17 @@ say_faults(void *ctx)
 	for (uint32_t i = 0; i < w->count; i++) {
 		const smlm_app_id_t app = { .number = i + 1 };
 
-		for (uint32_t p = 0; p < smlm_engine_processes(w->e, i);
-		    p++, said++) {
-			if (!smlm_health_process(w->e, app, p, &health))
+		for (uint32_t p = 0; p < smlm_engine_processes(w->e, i); p++) {
+			ends = smlm_engine_ends(w->e, i, p);
+			if (ends == said[p] ||
+			    !smlm_health_process(w->e, app, p, &health))
 				continue;
-			ends = health.restarts +
-			    (health.state != SMLM_PROCESS_LIVE);
-			if (ends == *said)
-				continue;
-			*said = ends;
+			said[p] = ends;
 			if (health.end == SMLM_END_FAULTED)
 				say_fault(w->e, &w->images[i], app, p, &health);
 		}
+		/* An app's processes grow in number, and its slots do not. */
+		said += smlm_engine_slots(w->e, i);
 	}
 }
 
@@ -1144,7 +1144,7 @@ run_images(held_t *h, size_t count, char *const paths[])
 	smlm_config_t cfg;
 	smlm_engine_t *e;
 	watched_t watched;
-	uint32_t processes = 0;
+	uint64_t slots = 0;
 	smlm_posix_t *p;
 	smlm_arena_t arena;
 	smlm_err err;
@@ -1211,9 +1211,9 @@ run_images(held_t *h, size_t count, char *const paths[])
 	}
 
 	for (uint32_t i = 0; i < count; i++)
-		processes += smlm_engine_processes(e, i);
+		slots += smlm_engine_slots(e, i);
 	/* One more, since none of no size is no error. */
-	h->said = calloc((size_t)processes + 1, sizeof(*h->said));
+	h->said = calloc((size_t)slots + 1, sizeof(*h->said));
 	if (h->said == NULL) {
 		fputs(TOOL ": out of memory\n", stderr);
 		return (HOST_EXIT_REFUSED);

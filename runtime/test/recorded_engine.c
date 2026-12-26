@@ -13,12 +13,8 @@
 
 #define	smlm_peers_serve_timer	recorded_serve_timer
 #define	smlm_peers_serve_watch	recorded_serve_watch
-/*
- * Stands in the scope of the engine's one end of a process, for the number of
- * its slot, which the slot does not hold.
- */
-#define	smlm_process_slot_end(slot, end)				\
-	recorded_end(index, (slot), (end))
+#define	smlm_peers_end(peers, slot, end)				\
+	recorded_end((peers), (slot), (end))
 /* Its two uses each have the slot of the process that is called. */
 #define	smlm_interpret(process, quantum, stop)				\
 	(recorded_call(run->e->apps->peers, slot, (quantum)),		\
@@ -56,12 +52,12 @@ static bool	clearing;
 static uint64_t	clearing_since;
 
 static bool
-timed_clear(smlm_process_slot_t *s, uint64_t clock)
+timed_clear(const smlm_peers_t *peers, uint32_t slot, uint64_t clock)
 {
 	if (!clearing)
 		clearing_since = clock;
 	clearing = true;
-	return (smlm_peers_clear(s));
+	return (smlm_peers_clear(peers, slot));
 }
 
 static smlm_after_end_t
@@ -73,7 +69,8 @@ end_since_clearing(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
 	clearing = false;
 	return (smlm_restarts_end(r, how, ran, clock, retired, app_spent));
 }
-#define	smlm_peers_clear(slot)	timed_clear((slot), run->e->clock)
+#define	smlm_peers_clear(peers, slot)					\
+	timed_clear((peers), (slot), run->e->clock)
 #define	smlm_restarts_end	end_since_clearing
 #endif
 #ifdef SMLM_RECORD_SEED_APP_WAIT_FROM_FAULT

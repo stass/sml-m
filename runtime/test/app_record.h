@@ -98,7 +98,7 @@ void		recorded_call(const smlm_peers_t *peers,
     const smlm_code_t *code);
 
 /* Ends the process of the slot numbered slot. */
-void		recorded_end(uint32_t slot, smlm_process_slot_t *s,
+void		recorded_end(const smlm_peers_t *peers, uint32_t slot,
     smlm_call_t end);
 
 #endif /* !SMLM_APP_RECORD_H */

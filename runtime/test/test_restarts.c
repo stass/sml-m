@@ -548,7 +548,7 @@ test_stop_while_clearing(smlm_unit_t *unit)
 	r = smlm_run(h.e, GRANT, SMLM_NEVER);
 	SMLM_CHECK(unit, r.reason == SMLM_RUN_STOP && r.wake == 0);
 	SMLM_CHECK_EQ(unit, r.spent, SMLM_SCHED_TIMER_TRANCHE + SMLM_ISA_POLL);
-	SMLM_CHECK_EQ(unit, slot_at(&h, 0)->starting, SMLM_STARTING_CLEARED +
+	SMLM_CHECK_EQ(unit, slot_at(&h, 0)->starting, SMLM_STARTING_ARGUMENT +
 	    UNITS - SMLM_ISA_POLL / SMLM_SCHED_CLEARING_STEP);
 	host_close(&h);
 }

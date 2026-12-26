@@ -575,6 +575,14 @@ uint32_t	smlm_code_operation_units(const smlm_code_t *code,
 bool		smlm_mailbox_fits(const smlm_class_t *c, const smlm_code_t *code);
 
 /*
+ * The words of the entry's frame that the argument of a process of class c
+ * takes, by its descriptor in code: 0 for a class that starts with the app, and
+ * for a descriptor that code does not have, which smlm_mailbox_fits() refuses.
+ */
+uint32_t	smlm_argument_words(const smlm_class_t *c,
+    const smlm_code_t *code);
+
+/*
  * The root map at pc, one window of it, for a frame whose bound is bound
  * slots: bit j of the result marks slot window * 32 + j, below bound, as a
  * slot that holds a reference live on entry to the instruction at pc.  Zero
@@ -839,7 +847,8 @@ smlm_price_ignores_operands(smlm_isa_opcode_t op)
  * a figure from the admitted tables: the words that the step of a creation
  * writes (smlm_code_creation_words()), or those that an element spans
  * (smlm_code_element_words()).  This is the one price function, but for a
- * receive, whose price the state of the ring sets.  The opcode, the operands
+ * receive, whose price the state of the ring sets, and for a spawn, whose price
+ * that of the slot it waits for does.  The opcode, the operands
  * and the admitted tables give the price of every other kind, so it is one
  * figure per PC.  Admission keeps a count at most MAXSTEP less the cost,
  * spec/isa a creation's cost plus its chunk and an element row's cost plus the
@@ -862,6 +871,8 @@ smlm_price_with(smlm_isa_opcode_t op, const smlm_operands_t *o,
 	case SMLM_ISA_PRICING_TABLE:
 	/* A step of a walk pays for the most units that it may do. */
 	case SMLM_ISA_PRICING_MESSAGE:
+	/* The same, where it does not wait with the walk over. */
+	case SMLM_ISA_PRICING_SPAWN:
 	/* The same, where a record is there to decode. */
 	case SMLM_ISA_PRICING_RECORD:
 		break;

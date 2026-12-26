@@ -56,12 +56,14 @@
 #include "smlm_image.h"
 #include "smlm_isa.h"
 #include "smlmicro.h"
+#include "spawns.h"
 
 /*
  * What admission reads, and the layout of the app's processes: tables, the
  * bytes of the NORMAL block before them; slots, how many slots its classes
  * have, started, how many of them start, services, how many of its classes
- * have one, and timers, how many timer entries its slots have; and end, the
+ * have one, timers, how many timer entries its slots have, and started_timers,
+ * how many of those the started ones have; and end, the
  * bytes of the grant they end at, as reserved.  app is the figures that the
  * plan judged, needs_at where the kinds of the classes' needs lie among the
  * tables, and binding what binds the needs to devices.
@@ -75,8 +77,13 @@ typedef struct load {
 	uint32_t		 started;
 	uint32_t		 services;
 	uint32_t		 timers;
+	uint32_t		 started_timers;
 	/* Of the records of the slots whose class restarts. */
 	size_t			 restart_bytes;
+	/* Of the classes, behind them, 0 where the app spawns none. */
+	size_t			 spawned_bytes;
+	/* Of the words that say which slots can be taken, behind these. */
+	size_t			 open_bytes;
 	/* Of the marks behind them, 0 where no class restarts the whole app. */
 	size_t			 marks_bytes;
 	uint32_t		 tick_hz;
@@ -87,6 +94,17 @@ typedef struct load {
 	smlm_binding_load_t	 binding;
 	smlm_app_layout_t	 end;
 } load_t;
+
+/*
+ * The next slot of a started class, or of a spawned one, in the start of an
+ * app's processes, the timer entries of the slots before it, and where the
+ * entries of all such slots end.
+ */
+typedef struct cursor {
+	uint32_t	next;
+	uint32_t	timers;
+	uint32_t	timers_end;
+} cursor_t;
 
 /*
  * The next class of a layout: the class, the block of each of its processes,
@@ -104,6 +122,8 @@ static smlm_err	admit_into(void *ctx, const smlm_grant_t *grant,
 static bool	place(const load_t *load, uint32_t index,
     smlm_app_layout_t *l, placed_t *out);
 static uint32_t	started_slots(const smlm_class_t *c);
+static uint32_t	spawned_slots(const smlm_class_t *c);
+static size_t	behind_slots(const load_t *load);
 static bool	has_service(const smlm_class_t *c);
 static bool	next_ask(const load_t *load, uint32_t owner, uint32_t need,
     smlm_need_t *stated, smlm_ask_t *ask);
@@ -232,6 +252,21 @@ started_slots(const smlm_class_t *c)
 	return (c->start != 0 ? c->slots : 0);
 }
 
+/* The slots of class c that a program spawns processes into: all, or none. */
+static uint32_t
+spawned_slots(const smlm_class_t *c)
+{
+	return (c->start != 0 ? 0 : c->slots);
+}
+
+/* The bytes of the records that follow the tables of the slots. */
+static size_t
+behind_slots(const load_t *load)
+{
+	return (load->restart_bytes + load->spawned_bytes + load->open_bytes +
+	    load->marks_bytes);
+}
+
 /* Whether class c is a service: one process, which starts with the app. */
 static bool
 has_service(const smlm_class_t *c)
@@ -300,10 +335,12 @@ place(const load_t *load, uint32_t index, smlm_app_layout_t *l, placed_t *out)
 
 /*
  * Starts the processes of the started classes in the blocks plan() laid out in
- * the grant, by the same walk of the class table.  The walk reads each
+ * the grant, and makes those of the spawned classes ready for one to begin in,
+ * by the same walk of the class table.  The walk reads each
  * class again, and writes no block that ends past what the load reserved and
  * no slot past those plan() counted, whatever the bytes of the image have
- * become; and it leaves none of those without its process.
+ * become; and it leaves none of those as it was.  What a spawn reads of its
+ * class is the copy that is judged here.
  */
 static smlm_err
 start_processes(const load_t *load, const smlm_grant_t *grant,
@@ -312,12 +349,17 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 	const smlm_sections_t *sections = &load->sections;
 	uint8_t *base, *normal = grant->normal;
 	uint32_t *services;
-	uint32_t next = 0, timers = 0, needs = 0, restart = 0;
+	cursor_t started = { .timers_end = load->started_timers }, *at;
+	cursor_t spawned = { .next = load->started,
+	    .timers = load->started_timers, .timers_end = load->timers };
+	uint32_t needs = 0, restart = 0, open = 0, slots;
 	size_t restart_bytes = 0;
 	smlm_restart_t stated;
 	uint8_t *records;
 	bool again;
 	const smlm_held_t *held;
+	smlm_process_slot_t *slot;
+	smlm_spawned_t *c;
 	smlm_peers_t *peers;
 	smlm_app_layout_t l;
 	placed_t p;
@@ -325,14 +367,24 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 	if (sections->class_count == 0)
 		return (SMLM_OK);
 	if (!smlm_app_layout(load->tables, load->slots, load->services,
-	    load->timers, load->restart_bytes + load->marks_bytes, &l))
+	    load->timers, behind_slots(load), &l))
 		return (SMLM_ERR_MEMORY);
 	records = normal + l.restarts_at;
 	if (load->marks_bytes != 0) {
-		out->marks = (void *)(records + load->restart_bytes);
+		out->marks = (void *)(records + behind_slots(load) -
+		    load->marks_bytes);
 		__builtin_memset(out->marks, 0, load->marks_bytes);
 	}
 	peers = smlm_app_peers(&l, normal, load->slots);
+	peers->started = load->started;
+	/* The grant's blocks are zero, so no slot can be taken yet. */
+	if (load->spawned_bytes != 0)
+		peers->spawns = (smlm_spawns_t){
+			.classes = (void *)(records + load->restart_bytes),
+			.words = (void *)(records + load->restart_bytes +
+			    load->spawned_bytes),
+			.count = sections->class_count,
+		};
 	if (load->registrations > 0)
 		peers->registrations = load->registrations;
 	services = (void *)(normal + l.services_at);
@@ -363,7 +415,8 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 			return (SMLM_ERR_IMAGE);
 #endif
 #ifndef SMLM_LOADER_SEED_UNBOUNDED_SLOTS
-		if (started_slots(&p.class) > load->started - next)
+		if (started_slots(&p.class) > load->started - started.next ||
+		    spawned_slots(&p.class) > load->slots - spawned.next)
 			return (SMLM_ERR_IMAGE);
 #endif
 		/*
@@ -375,9 +428,18 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 			return (SMLM_ERR_IMAGE);
 #endif
 		again = restarts(load, i, &restart, &stated);
+		slots = p.class.slots;
+		if (p.class.start != 0) {
+			at = &started;
+		} else {
+			at = &spawned;
+			/* One that gained a restart has no record for it. */
+			if (again || p.class.argument == 0)
+				return (SMLM_ERR_IMAGE);
+		}
 #ifndef SMLM_LOADER_SEED_UNBOUNDED_TIMERS
-		if ((uint64_t)started_slots(&p.class) *
-		    smlm_class_timers(&p.class, again) > load->timers - timers)
+		if ((uint64_t)slots * smlm_class_timers(&p.class, again) >
+		    at->timers_end - at->timers)
 			return (SMLM_ERR_IMAGE);
 #endif
 #ifndef SMLM_LOADER_SEED_UNBOUNDED_RESTARTS
@@ -408,13 +470,25 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 		held = NULL;
 		if (p.class.needs != 0) {
 			held = hand_devices(load, &p.class,
-			    needs_of(load, grant) + needs, needs, next);
+			    needs_of(load, grant) + needs, needs, started.next);
 			if (held == NULL)
 				return (SMLM_ERR_IMAGE);
 			needs += p.class.needs;
 		}
-		for (uint32_t s = 0; s < started_slots(&p.class); s++) {
-			peers->slots[next].held = held;
+		c = NULL;
+		if (at == &spawned) {
+			if (peers->spawns.count == 0 || smlm_spawns_words(slots) >
+			    load->open_bytes / sizeof(uint32_t) - open)
+				return (SMLM_ERR_IMAGE);
+			c = &peers->spawns.classes[i];
+			*c = (smlm_spawned_t){ .first = spawned.next,
+			    .slots = slots, .descriptor = p.class.argument - 1,
+			    .words_at = open };
+			open += smlm_spawns_words(slots);
+		}
+		for (uint32_t s = 0; s < slots; s++) {
+			slot = &peers->slots[at->next];
+			slot->held = held;
 			/*
 			 * Admission judged the class, and this judges the
 			 * copy that runs: the mailbox here, the rest in the
@@ -424,23 +498,28 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 			    !smlm_process_block_start(&p.block, base, &p.class,
 			    out->code, peers,
 #ifndef SMLM_LOADER_SEED_ONE_SLOT
-			    next).started)
+			    at->next).started)
 #else
 			    /* Seeded fault: every process is in the first slot. */
 			    0).started)
 #endif
 				return (SMLM_ERR_IMAGE);
-			peers->slots[next].class_index = i;
-			timers += smlm_class_timers(&p.class, again);
-			peers->slots[next].timers_end = timers;
+			slot->class_index = i;
+			at->timers += smlm_class_timers(&p.class, again);
+			slot->timers_end = at->timers;
 			if (again) {
-				peers->slots[next].restarts =
-				    (void *)(records + restart_bytes);
-				smlm_restarts_init(peers->slots[next].restarts,
-				    &stated, load->tick_hz);
+				slot->restarts = (void *)(records + restart_bytes);
+				smlm_restarts_init(slot->restarts, &stated,
+				    load->tick_hz);
 				restart_bytes += smlm_restarts_bytes(stated.limit);
 			}
-			next++;
+			if (c != NULL) {
+				/* Empty until a spawn begins a process there. */
+				slot->process = NULL;
+				slot->starting = 0;
+				smlm_spawns_open(&peers->spawns, c, at->next);
+			}
+			at->next++;
 			base += p.run.stride;
 		}
 		if (!has_service(&p.class))
@@ -449,13 +528,13 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 		if (peers->service_count == load->services)
 			return (SMLM_ERR_IMAGE);
 #ifndef SMLM_LOADER_SEED_SERVICE_BY_CLASS
-		services[peers->service_count++] = next - 1;
+		services[peers->service_count++] = started.next - 1;
 #else
 		/* Seeded fault: a service is taken for the slot of its class. */
 		services[peers->service_count++] = i;
 #endif
 	}
-	return (next == load->started &&
+	return (started.next == load->started && spawned.next == load->slots &&
 	    needs == smlm_class_needs(&load->app) &&
 	    restart == load->app.restart_count &&
 	    peers->service_count == load->services ? SMLM_OK : SMLM_ERR_IMAGE);
@@ -691,7 +770,8 @@ plan(load_t *load, smlm_demand_t *demand)
 	smlm_refusal_t refusal;
 	smlm_class_t c;
 	placed_t p;
-	uint64_t timers = 0, restart_bytes = 0;
+	uint64_t timers = 0, started_timers = 0, restart_bytes = 0;
+	uint64_t open_words = 0;
 	bool app_restarts = false;
 	uint32_t restart = 0;
 	smlm_restart_t stated;
@@ -737,6 +817,11 @@ plan(load_t *load, smlm_demand_t *demand)
 			    (uint64_t)smlm_restarts_bytes(stated.limit);
 		/* Below 2^32 slots of at most 2^16 + 1 entries: below 2^49. */
 		timers += (uint64_t)c.slots * smlm_class_timers(&c, again);
+		started_timers += (uint64_t)started_slots(&c) *
+		    smlm_class_timers(&c, again);
+		/* Fewer than 2^12 words for each of fewer than 2^16 classes. */
+		if (spawned_slots(&c) != 0)
+			open_words += smlm_spawns_words(c.slots);
 		if (c.registrations > load->registrations)
 			load->registrations = c.registrations;
 	}
@@ -750,15 +835,22 @@ plan(load_t *load, smlm_demand_t *demand)
 	if (timers > SMLM_DUE_TIMES_MAX)
 		return (SMLM_ERR_MEMORY);
 	load->timers = (uint32_t)timers;
+	load->started_timers = (uint32_t)started_timers;
+	if (open_words != 0) {
+		load->spawned_bytes = sections->class_count *
+		    sizeof(smlm_spawned_t);
+		load->open_bytes = (size_t)open_words * sizeof(uint32_t);
+	}
 	if (app_restarts)
 		load->marks_bytes = smlm_sched_ready_words(load->slots) *
 		    sizeof(uint32_t);
-	if (restart_bytes > SIZE_MAX - load->marks_bytes)
+	/* All but those of the restarts are below 2^31 bytes together. */
+	if (restart_bytes > SIZE_MAX - load->spawned_bytes - load->open_bytes -
+	    load->marks_bytes)
 		return (SMLM_ERR_MEMORY);
 	load->restart_bytes = (size_t)restart_bytes;
 	if (!smlm_app_layout(load->tables, load->slots, load->services,
-	    load->timers, load->restart_bytes + load->marks_bytes,
-	    &load->end))
+	    load->timers, behind_slots(load), &load->end))
 		return (SMLM_ERR_MEMORY);
 	for (uint32_t i = 0; i < sections->class_count; i++)
 		if (!place(load, i, &load->end, &p))

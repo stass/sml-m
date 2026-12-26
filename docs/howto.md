@@ -28,6 +28,14 @@ M0 in progress (repo + skeletons). Today:
 * The cleanup of an ended process in units, beside sends, replies and due
   times that still name it, and the next process: `spec/mailbox/cleanup.dl`,
   loaded alone; tests `-n '/TestCleanup/'` (a second).
+* A spawn in the runtime: `smlm_peers_spawn` (peers.c; walk, take, wait,
+  commit), `spawns.{h,c}` = which slots of a class can be taken (tree of bits:
+  taken = bit clear; set again by `smlm_peers_end`, unless retired),
+  `slot.taken` = the slot whose cleanup a pending spawn waits for; the argument
+  decoded before the first instruction = `smlm_peers_take_argument`, run by
+  `take_argument` (engine.c) at `SMLM_ISA_ARGUMENT_STEP`; tests + seeds
+  `test_spawns.c` (Q = 512: a cleanup is cut only by a turn that work nearly
+  spends).
 * A spawn: which slot, when it waits = `spec/lifecycle/spawns.dl` (tests in a
   second: `test_spawns.rb`); order of its outcomes = `spawn_outcome` in
   `spec/mailbox/mailbox.dl`; its turns, halts + monitors after an end =
@@ -2768,8 +2776,9 @@ each test's comment names its seed).
   the scheduler by `smlm_sched_give_slots`); no other reserver; an app's
   processes = the slots of its image's process classes (`smlm_class_t`,
   `admission.h`: `start`, `slots`, `memory`), numbered started classes first,
-  in table order, then the spawned ones' empty slots, which the scheduler +
-  engine do not know (count = started); `smlm_app_layout` +
+  in table order, then the spawned ones' empty slots, which the scheduler
+  reaches one spawn at a time (count = highest slot that has held a process,
+  `smlm_sched_reach`; `peers->started` = the started classes' slots); `smlm_app_layout` +
   `smlm_app_layout_class` = the one layout of their slot table, ready words
   + a run of `slots` blocks per class (NORMAL or FAST, as the class names;
   O(classes)), walked by `loader.c` `place()`; each block laid out by

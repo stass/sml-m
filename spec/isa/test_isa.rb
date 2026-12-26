@@ -132,7 +132,7 @@ class TestIsa < Minitest::Test
     m = model
     assert_equal [*0x00..0x0A, *0x0C..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB4, *0xC0..0xDF, *0xE0..0xEC], m.rows(:opcode).map(&:number).sort
     assert_equal({ maxstep: 16, poll: 32, turn_size: 512, trailing_unit_bytes: 2, slot_bits: 32,
-                   region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, origin_words: 3, record_pc_bits: 24,
+                   region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, argument_step: 9, origin_words: 3, record_pc_bits: 24,
                    device_argument_slots: 3, device_result_slots: 2, device_units_max: 13,
                    canonical_nan_f32: 0x7FC00000,
                    canonical_nan_real_high: 0x7FF80000, window_bits_max: 64, window_displacement_max: 1023 },
@@ -1456,25 +1456,39 @@ class TestIsa < Minitest::Test
     }.each { |name, (fn, pc, rule)| assert_refused(sample(name), :timers, [[fn, 1, pc, rule]], [fn, pc, rule]) }
   end
 
-  # A spawn writes its outcome and an address over its class's number, and a
-  # monitor its token over the address it watches; their spans of a message are
-  # those of a send. Neither row has a step in the runtime.
+  # A spawn writes its outcome and an address over its class's number; its span of
+  # an argument is a send's of a message. Its row alone has a second price, which
+  # stands at a kind of its own.
   def test_spawns
     m = model("spawns")
     assert_equal [], refusals(m, :spawns)
     assert_equal [], verifier_breaches(m, :spawns)
-    assert_equal({ "SPAWN" => :passes, "MONITOR" => :passes },
-                 %w[SPAWN MONITOR].to_h { [_1, m.fetch(:balance_effect, mnemonic: _1).effect] })
-    assert_equal %w[MONITOR SPAWN], m.rows(:without_step).map(&:mnemonic).sort
+    assert_equal :passes, m.fetch(:balance_effect, mnemonic: "SPAWN").effect
     assert_equal({ started: 0, no_slot: 1, too_large: 2 }, m.rows(:spawn_outcome).to_h { [_1.name, _1.number] })
     {
       spawn_address_past_frame: [0, 0, :slot_out_of_frame], spawn_argument_past_frame: [0, 0, :slot_out_of_frame],
-      spawn_no_slot_names_one: [1, 12, :unused_field_nonzero], spawn_descriptor_unknown: [0, 0, :descriptor_out_of_range],
-      monitor_address_past_frame: [1, 17, :slot_out_of_frame], monitor_message_past_frame: [0, 5, :slot_out_of_frame],
-      monitor_descriptor_unknown: [0, 5, :descriptor_out_of_range]
+      spawn_no_slot_names_one: [1, 7, :unused_field_nonzero], spawn_descriptor_unknown: [0, 0, :descriptor_out_of_range]
     }.each { |name, (fn, pc, rule)| assert_refused(sample(name), :spawns, [[fn, 1, pc, rule]], [fn, pc, rule]) }
     assert_equal({ "SPAWN" => 4 }, m.rows(:waiting_price).to_h { [_1.mnemonic, _1.fuel] })
+    assert_equal %w[SPAWN], m.rows(:opcode, pricing: :spawn).map(&:mnemonic)
     assert_violates(:waiting_above_its_step, "constant(name: :spawn_wait, value: 4)" => "constant(name: :spawn_wait, value: 13)")
+    assert_violates(:waiting_without_its_kind, "cost: 12, pricing: :spawn" => "cost: 12, pricing: :message")
+    assert_violates(:kind_without_waiting_price,
+                    'waiting_price(mnemonic: "SPAWN", fuel: f) if constant(name: :spawn_wait, value: f).' => "")
+  end
+
+  # A monitor writes its token over the address it watches. Its row has no step in
+  # the runtime.
+  def test_monitors
+    m = model("monitors")
+    assert_equal [], refusals(m, :monitors)
+    assert_equal [], verifier_breaches(m, :monitors)
+    assert_equal :passes, m.fetch(:balance_effect, mnemonic: "MONITOR").effect
+    assert_equal %w[MONITOR], m.rows(:without_step).map(&:mnemonic)
+    {
+      monitor_address_past_frame: [1, 7, :slot_out_of_frame], monitor_message_past_frame: [0, 0, :slot_out_of_frame],
+      monitor_descriptor_unknown: [0, 0, :descriptor_out_of_range]
+    }.each { |name, (fn, pc, rule)| assert_refused(sample(name), :monitors, [[fn, 1, pc, rule]], [fn, pc, rule]) }
   end
 
   # The end kinds are a return, the faults under their own numbers, and an end

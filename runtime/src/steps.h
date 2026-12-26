@@ -4484,6 +4484,49 @@ meaning_watch(smlm_hot_t *r, const smlm_operands_t *o,
 	    &r->slots[o->a]), end));
 }
 
+/*
+ * A step of the spawn by the instruction at pc of a process of the class whose
+ * number is at at, with the argument at message.
+ */
+[[gnu::noinline]] static smlm_spawning_t
+spawn_from(const smlm_process_t *process, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at)
+{
+	return (smlm_peers_spawn(process->peers, process->slot,
+	    process->objects, pc, descriptor, message, at));
+}
+
+/*
+ * SPAWN A,B,d: A, which holds the number of a class, becomes the outcome of a
+ * spawn of one process of it with the argument in the slots from B, and the two
+ * slots after A the process's address.  A walk that goes on and a spawn whose
+ * slot is still in its cleanup leave the PC at the instruction, and the second
+ * gives up the turn as well.
+ */
+[[gnu::always_inline]] static inline smlm_step_next_t
+meaning_spawn(smlm_hot_t *r, const smlm_operands_t *o,
+    const uint8_t *end)
+{
+	switch (spawn_from(r->call->process, pc_of(r, r->at),
+	    smlm_trailing_unit(o), &r->slots[o->b], &r->slots[o->a])) {
+	case SMLM_SPAWNING_DONE:
+		r->at = end;
+		return (SMLM_STEP_GO_ON);
+	case SMLM_SPAWNING_GOES_ON:
+		return (SMLM_STEP_GO_ON);
+	case SMLM_SPAWNING_GIVES_UP:
+#ifndef SMLM_STEPS_SEED_WAIT_KEEPS_TURN
+		return (SMLM_STEP_YIELDED);
+#else
+		/* Seeded fault: a spawn that waits spends its app's turn. */
+		return (SMLM_STEP_GO_ON);
+#endif
+	case SMLM_SPAWNING_BAD_MESSAGE:
+		break;
+	}
+	return (fault(r, SMLM_ISA_FAULT_BAD_MESSAGE));
+}
+
 /* CANCEL A: the registration that the token in A names, if any, is ended. */
 [[gnu::always_inline]] static inline smlm_step_next_t
 meaning_cancel(smlm_hot_t *r, const smlm_operands_t *o,
@@ -4845,6 +4888,24 @@ record_price(const smlm_process_t *process, uint32_t cost, uint32_t descriptor)
 	    cost : 1);
 }
 
+/*
+ * The price of the next step of a spawn by process, whose row costs cost: that
+ * of one look at the slot it took, where the walk of the argument is over and
+ * that slot's cleanup is not done.
+ */
+[[gnu::noinline]] static uint32_t
+spawn_price(const smlm_process_t *process, uint32_t cost)
+{
+#ifndef SMLM_STEPS_SEED_WAIT_AT_FULL_PRICE
+	return (smlm_peers_spawn_waits(process->peers, process->slot) ?
+	    SMLM_ISA_SPAWN_WAIT : cost);
+#else
+	/* Seeded fault: a step that only waits pays for a walk. */
+	(void)process;
+	return (cost);
+#endif
+}
+
 /* Whether op is priced by the record that it takes; folds as collects_at(). */
 static inline bool
 takes_record(smlm_isa_opcode_t op)
@@ -4917,7 +4978,8 @@ creates_array(smlm_isa_opcode_t op)
 /*
  * The price of the next step, of op at the PC with operands *o: that of the
  * phase of a pending collection (phase_price()), that of a receive
- * (record_price()), that of a call on a device (operation_price()), otherwise
+ * (record_price()), that of a spawn (spawn_price()), that of a call on a device
+ * (operation_price()), otherwise
  * smlm_price() of op, its operands and the admitted tables.  The
  * seeded fault SMLM_STEPS_SEED_SEND_BY_CONTENT prices a send by the message in
  * its slots.  An element row whose meaning runs in the step is priced from the
@@ -4936,6 +4998,8 @@ step_price(smlm_layout_t layout, const smlm_hot_t *r, smlm_isa_opcode_t op,
 	if (takes_record(op))
 		return (record_price(r->call->process, smlm_row_cost(op),
 		    smlm_trailing_unit(o)));
+	if (smlm_pricing(op) == SMLM_ISA_PRICING_SPAWN)
+		return (spawn_price(r->call->process, smlm_row_cost(op)));
 	if (smlm_pricing(op) == SMLM_ISA_PRICING_OPERATION)
 		return (operation_price(r->call->process, smlm_row_cost(op),
 		    operation_named(o)));

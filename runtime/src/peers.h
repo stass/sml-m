@@ -36,7 +36,11 @@
  * SMLM_PEERS_SEED_SERIAL_WRAPS, SMLM_PEERS_SEED_HALTED_REACHED,
  * SMLM_PEERS_SEED_CLOSED_FIRST, SMLM_PEERS_SEED_STACK_STAYS,
  * SMLM_PEERS_SEED_DEADLINE_LAST,
- * SMLM_PEERS_SEED_RESTART_IN_WAIT,
+ * SMLM_PEERS_SEED_RESTART_IN_WAIT, SMLM_PEERS_SEED_NO_SLOT_IN_CLEANUP,
+ * SMLM_PEERS_SEED_SLOT_KEPT, SMLM_PEERS_SEED_RETIRED_TAKEN,
+ * SMLM_PEERS_SEED_LOOKS_ANEW, SMLM_PEERS_SEED_SLOT_BEFORE_SIZE,
+ * SMLM_PEERS_SEED_ANY_ARGUMENT, SMLM_PEERS_SEED_ARGUMENT_LEFT_OUT,
+ * SMLM_PEERS_SEED_PACKED_STAYS,
  * SMLM_PEERS_SEED_WAIT_STAYS and SMLM_PEERS_SEED_SERIAL_AFRESH plant a fault
  * that the tests must catch.
  */
@@ -55,6 +59,7 @@
 #include "registrations.h"
 #include "restarts.h"
 #include "scheduler.h"
+#include "spawns.h"
 #include "timers.h"
 #include "watches.h"
 
@@ -95,12 +100,14 @@ struct smlm_inbox {
  * messages, firings and answers that the process never took.  While units are
  * owed, nothing but they changes the mailbox, the registrations or the object
  * memory.  starting is what a live process owes before its first instruction,
- * 0 once it has run one: SMLM_STARTING_CLEARED, and above that the units that
- * clear its stack.  held is the devices of whichever process the slot has, the
- * first of their rows in the engine's record, or NULL.  class_index is the
- * class of a slot whose process the load started, and end_pc the place of the
- * instruction by which the last process ended, in the frame that starts at the
- * word end_base of the stack.
+ * 0 once it has run one: SMLM_STARTING_CLEARED, for a spawned one before that
+ * SMLM_STARTING_ARGUMENT, and above both the units that clear its stack.  held
+ * is the devices of whichever process the slot has, the first of their rows in
+ * the engine's record, or NULL.  class_index is the class of the slot, and
+ * end_pc the place of the instruction by which the last process ended, in the
+ * frame that starts at the word end_base of the stack.  taken is one more than
+ * the number of the slot whose cleanup the pending spawn of its process waits
+ * for, or 0.
  */
 typedef struct smlm_process_slot smlm_process_slot_t;
 
@@ -121,6 +128,7 @@ struct smlm_process_slot {
 	uint32_t	 starting;
 	uint32_t	 discarded;
 	uint32_t	 end_base;
+	uint32_t	 taken;
 	smlm_call_t	 end;
 };
 
@@ -141,8 +149,12 @@ struct smlm_process_slot {
 #define	SMLM_CLEANUP_MEMORY	1u
 #define	SMLM_CLEANUP_RING	2u
 
-/* The stack of a live process that has run nothing is clear. */
+/*
+ * What a live process that has run nothing has left to do when its stack is
+ * clear: nothing, or, for a spawned one, to decode its argument.
+ */
 #define	SMLM_STARTING_CLEARED	1u
+#define	SMLM_STARTING_ARGUMENT	2u
 
 /* The number of the timer entry of the wait that the process in s is in. */
 static inline uint32_t
@@ -167,8 +179,10 @@ static_assert(SMLM_IMAGE_FIRST_GENERATION == 0,
     "a cleared slot has the generation of its first process");
 
 /*
- * The slots of an app, those without a process included, and the slot of each
- * of its services; registrations, the most registration slots of a class of
+ * The slots of an app, those without a process included, of which the first
+ * started are those of the classes that start with it and the others those of
+ * the classes that its program spawns, which are in spawns; the slot of each of
+ * its services; registrations, the most registration slots of a class of
  * the app, at least one; and what the engine sets once the app is loaded: the
  * app's number, the scheduler that wakes a receiver, the engine's clock, its
  * ticks a second, its due times, whose source is the scheduler's source
@@ -182,6 +196,7 @@ struct smlm_peers {
 	smlm_process_slot_t	*slots;
 	const uint32_t		*services;
 	uint32_t		 slot_count;
+	uint32_t		 started;
 	uint32_t		 service_count;
 	uint32_t		 registrations;
 	uint32_t		 app;
@@ -191,6 +206,7 @@ struct smlm_peers {
 	smlm_timers_t		*timers;
 	uint32_t		 timer_source;
 	smlm_watches_t		*watches;
+	smlm_spawns_t		 spawns;
 	uint32_t		 generation;
 	bool			 halted;
 };
@@ -285,27 +301,15 @@ smlm_process_slot_can_begin(const smlm_process_slot_t *s)
 }
 
 /*
- * Ends the process of the slot by the call end, which it keeps, in constant
- * work: no address names the process from here on, and nothing that others send,
- * answer or fire reaches it.  What it held stays until its cleanup, which the
- * slot owes from now on (smlm_peers_clean).
+ * Ends the process of slot slot by the call end, which the slot keeps, in
+ * constant work: no address names the process from here on, and nothing that
+ * others send, answer or fire reaches it.  The slot that its pending spawn took
+ * can be taken by another, and so can its own where a program spawns into it.
+ * What it held stays until its cleanup, which the slot owes from now on
+ * (smlm_peers_clean).
  */
-static inline void
-smlm_process_slot_end(smlm_process_slot_t *s, smlm_call_t end)
-{
-	s->end_pc = smlm_process_pc(s->process).raw;
-	s->end_base = smlm_process_base(s->process).raw;
-	s->process = NULL;
-	s->end = end;
-#ifndef SMLM_PEERS_SEED_GENERATION_KEPT
-	/* Seeded fault: without this, an address reaches the next process. */
-	s->generation++;
-#endif
-	s->starting = 0;
-	s->discarded = 0;
-	s->cleanup = s->inbox == NULL ? SMLM_CLEANUP_MEMORY :
-	    SMLM_CLEANUP_RING + s->inbox->registrations.count;
-}
+void	smlm_peers_end(const smlm_peers_t *peers, uint32_t slot,
+    smlm_call_t end);
 
 /*
  * A unit of the cleanup that slot slot owes, in the memory of an app of code:
@@ -332,11 +336,13 @@ void	smlm_peers_prepare(const smlm_peers_t *peers, uint32_t slot);
 void	smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot);
 
 /*
- * A unit of the start of the live process in s, whose stack is not clear: clears
- * SMLM_SCHED_CLEARING_WORDS words of it, or what is left.  Returns whether more
- * are to be cleared; without, the process can run.
+ * A unit of the start of the live process in slot slot, whose stack is not
+ * clear: clears SMLM_SCHED_CLEARING_WORDS words of it, or what is left.  Returns
+ * whether more are to be cleared; without, the process can run or, where a
+ * program spawned it, decode its argument.
  */
-[[nodiscard]] bool	smlm_peers_clear(smlm_process_slot_t *s);
+[[nodiscard]] bool	smlm_peers_clear(const smlm_peers_t *peers,
+    uint32_t slot);
 
 /*
  * Arms the wait before the restart that slot slot asked for last, its own or
@@ -431,6 +437,50 @@ typedef enum smlm_receipt {
 	/* The ring is empty and the deadline has come: the slots are zero. */
 	SMLM_RECEIPT_TIMED_OUT,
 } smlm_receipt_t;
+
+/* What a step of a spawn came to. */
+typedef enum smlm_spawning {
+	/* The spawn has its outcome. */
+	SMLM_SPAWNING_DONE = 1,
+	/* The walk of the argument is pending: the instruction runs again. */
+	SMLM_SPAWNING_GOES_ON,
+	/* So does it here, in the process's next turn: this one is given up. */
+	SMLM_SPAWNING_GIVES_UP,
+	/* The spawner's fault. */
+	SMLM_SPAWNING_BAD_MESSAGE,
+} smlm_spawning_t;
+
+/*
+ * A step of the spawn by the instruction at pc of the process of slot slot,
+ * whose object memory is objects, with the argument in the slots at message, of
+ * the class whose number is at at.  Its walk is a send's.  The step that ends it
+ * takes the lowest slot of the class that can be taken, or answers that there is
+ * none, and the slot is this spawn's until its process begins or the spawner
+ * ends.  Where the slot is in its cleanup the turn is given up, with nothing
+ * written; else the packed argument goes into the empty ring as its first
+ * record, a process begins in the slot, and at at stand SMLM_ISA_SPAWN_OUTCOME_*
+ * and its address, zeros where none began.  A process that is alone, whose peers
+ * are NULL, has no class to spawn.
+ */
+smlm_spawning_t	smlm_peers_spawn(const smlm_peers_t *peers, uint32_t slot,
+    smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at);
+
+/*
+ * Whether the pending spawn of the process of slot slot, NULL peers and one that
+ * has none pending included, waits for a cleanup that is not done.
+ */
+bool	smlm_peers_spawn_waits(const smlm_peers_t *peers, uint32_t slot);
+
+/*
+ * A step of the decode of its argument by the live process in slot slot, which a
+ * program spawned and whose stack is clear: SMLM_RECEIPT_GOES_ON where more are
+ * to follow, and SMLM_RECEIPT_TAKEN once the argument is in the slots of the
+ * entry's frame and out of the ring, so that the process can run.
+ * SMLM_RECEIPT_NO_ROOM where the heap does not hold it, a fault of the process.
+ */
+smlm_receipt_t	smlm_peers_take_argument(const smlm_peers_t *peers,
+    uint32_t slot);
 
 /*
  * A step of the receive by the instruction at pc of the process in slot slot,

@@ -377,6 +377,14 @@ bool		smlm_sched_give_slots(smlm_sched_t *s, uint32_t app,
     uint32_t count, uint32_t *ready);
 
 /*
+ * Has the rotation of app reach slot, which none of its workers' order changes:
+ * an app's slots that no process has been in are left out of it, and its words
+ * have a clear bit for each.  False, changing nothing, when app is out of range
+ * or was given no slots.
+ */
+bool		smlm_sched_reach(smlm_sched_t *s, uint32_t app, uint32_t slot);
+
+/*
  * The wake functions: the process in slot of app, or the source, has a
  * pending unit.  Nothing is replenished (rule 4),
  * no cursor moves, and a turn in flight is not taken over.  False,

@@ -753,6 +753,7 @@ step_price(const smlm_code_t *code, const smlm_test_instr_t *instr)
 	switch (instr->opcode.pricing) {
 	case SMLM_ISA_PRICING_TABLE:
 	case SMLM_ISA_PRICING_MESSAGE:
+	case SMLM_ISA_PRICING_SPAWN:
 		break;
 	case SMLM_ISA_PRICING_RECORD:
 		require(false, "a row priced by a record has no step");

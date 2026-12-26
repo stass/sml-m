@@ -26,6 +26,7 @@
 #include "smlm_image.h"
 #include "smlm_isa.h"
 #include "smlm_sched.h"
+#include "spawns.h"
 #include "ticks.h"
 #include "walk_units.h"
 
@@ -89,13 +90,20 @@ smlm_peers_whereis(const smlm_peers_t *peers, uint32_t service, uint32_t *to)
 	to[2] = s != NULL ? s->generation : 0;
 }
 
+/* The end of a walk that packs a message and was pending at place, or NULL. */
+static void
+end_walk(smlm_objects_t *objects, const smlm_message_place_t *place)
+{
+	if (place != NULL)
+		smlm_message_walk_end(objects);
+}
+
 /* The end of a send whose walk was pending at place, or NULL. */
 static smlm_sending_t
 send_ends(smlm_objects_t *objects, const smlm_message_place_t *place,
     smlm_sending_t how)
 {
-	if (place != NULL)
-		smlm_message_walk_end(objects);
+	end_walk(objects, place);
 	return (how);
 }
 
@@ -264,6 +272,146 @@ smlm_peers_pending(const smlm_peers_t *peers, uint32_t slot,
 }
 
 /*
+ * Answers the spawn whose class word is at at that no process began, for the
+ * reason outcome.
+ */
+static smlm_spawning_t
+spawns_none(smlm_isa_spawn_outcome_t outcome, uint32_t *at)
+{
+	at[0] = outcome;
+	at[1] = 0;
+	at[2] = 0;
+	return (SMLM_SPAWNING_DONE);
+}
+
+/*
+ * Begins the process of slot to, which a spawn took and which is empty, with the
+ * packed argument of bytes bytes at record in its ring, and writes its address.
+ */
+static smlm_spawning_t
+begin_spawned(const smlm_peers_t *peers, uint32_t to, const uint8_t *record,
+    uint32_t bytes, uint32_t *at)
+{
+#ifndef SMLM_PEERS_SEED_ARGUMENT_LEFT_OUT
+	/*
+	 * Not refused: the ring is empty, and the load judged that it holds the
+	 * class's largest argument.
+	 */
+	if (!smlm_mailbox_append(&peers->slots[to].inbox->mailbox, record, bytes,
+	    (uint16_t)peers->app, *peers->clock))
+		__builtin_trap();
+#else
+	/* Seeded fault: the new process finds an argument of zeros. */
+	static const uint8_t zeros[SMLM_IMAGE_GREATEST_MESSAGE_LIMIT];
+
+	(void)record;
+	(void)smlm_mailbox_append(&peers->slots[to].inbox->mailbox, zeros, bytes,
+	    (uint16_t)peers->app, *peers->clock);
+#endif
+	if (!smlm_sched_reach(peers->sched, peers->app, to))
+		__builtin_trap();
+	smlm_peers_begin(peers, to);
+	at[0] = SMLM_ISA_SPAWN_OUTCOME_STARTED;
+	at[1] = to;
+	at[2] = peers->slots[to].generation;
+	return (SMLM_SPAWNING_DONE);
+}
+
+smlm_spawning_t
+smlm_peers_spawn(const smlm_peers_t *peers, uint32_t slot,
+    smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at)
+{
+	const smlm_owner_t owner = { .kind = SMLM_PENDING_MESSAGE, .pc = pc };
+	const smlm_spawned_t *c = peers == NULL ? NULL :
+	    smlm_spawns_class(&peers->spawns, at[0]);
+	const smlm_message_place_t *place;
+	smlm_message_walk_t walk;
+	smlm_process_slot_t *s;
+	uint32_t bytes, to;
+	uint8_t *record;
+
+#ifndef SMLM_PEERS_SEED_ANY_ARGUMENT
+	/* Seeded fault: without this, a process decodes what is no argument of its. */
+	if (c != NULL && c->descriptor != descriptor)
+		c = NULL;
+#endif
+	if (c == NULL)
+		return (SMLM_SPAWNING_BAD_MESSAGE);
+#ifdef SMLM_PEERS_SEED_SLOT_BEFORE_SIZE
+	/* Seeded fault: no slot is answered for an argument that is too large. */
+	to = smlm_spawns_take(&peers->spawns, c);
+	if (to == SMLM_SPAWNS_NO_SLOT)
+		return (spawns_none(SMLM_ISA_SPAWN_OUTCOME_NO_SLOT, at));
+	smlm_spawns_open(&peers->spawns, c, to);
+#endif
+	s = &peers->slots[slot];
+	record = smlm_objects_packing_room(objects, owner, &place);
+	/* Not reached: no spawn begins while an operation is pending. */
+	if (record == NULL)
+		__builtin_trap();
+#ifdef SMLM_PEERS_SEED_LOOKS_ANEW
+	/* Seeded fault: a spawn that waits takes another slot that is lower. */
+	if (s->taken != 0) {
+		smlm_spawns_open(&peers->spawns, c, s->taken - 1);
+		s->taken = smlm_spawns_take(&peers->spawns, c) + 1;
+	}
+#endif
+	if (s->taken != 0) {
+		/* The walk is over, and its record ends at its place. */
+		to = s->taken - 1;
+		bytes = (uint32_t)(place->to - record);
+	} else {
+		switch (pack_step(objects, descriptor, message, record, place,
+		    &walk, &bytes)) {
+		case SMLM_PACKED:
+			break;
+		case SMLM_PACKING_GOES_ON:
+			smlm_message_walk_keep(objects, owner, &walk.place);
+			return (SMLM_SPAWNING_GOES_ON);
+		case SMLM_PACKING_BAD_MESSAGE:
+			end_walk(objects, place);
+			return (SMLM_SPAWNING_BAD_MESSAGE);
+		case SMLM_PACKING_TOO_LARGE:
+			end_walk(objects, place);
+			return (spawns_none(SMLM_ISA_SPAWN_OUTCOME_TOO_LARGE, at));
+		}
+		to = smlm_spawns_take(&peers->spawns, c);
+#ifdef SMLM_PEERS_SEED_NO_SLOT_IN_CLEANUP
+		/* Seeded fault: a slot whose cleanup is not done is none. */
+		if (to != SMLM_SPAWNS_NO_SLOT && peers->slots[to].cleanup != 0) {
+			smlm_spawns_open(&peers->spawns, c, to);
+			to = SMLM_SPAWNS_NO_SLOT;
+		}
+#endif
+		if (to == SMLM_SPAWNS_NO_SLOT) {
+			end_walk(objects, place);
+			return (spawns_none(SMLM_ISA_SPAWN_OUTCOME_NO_SLOT, at));
+		}
+		if (peers->slots[to].cleanup != 0) {
+			s->taken = to + 1;
+			smlm_message_walk_keep(objects, owner, &walk.place);
+		}
+	}
+	if (peers->slots[to].cleanup != 0)
+		return (SMLM_SPAWNING_GIVES_UP);
+	s->taken = 0;
+#ifndef SMLM_PEERS_SEED_PACKED_STAYS
+	/* Seeded fault: without this, the next spawn sends this one's argument. */
+	end_walk(objects, place);
+#endif
+	return (begin_spawned(peers, to, record, bytes, at));
+}
+
+bool
+smlm_peers_spawn_waits(const smlm_peers_t *peers, uint32_t slot)
+{
+	const uint32_t taken = peers == NULL ? 0 : peers->slots[slot].taken;
+
+	return (taken != 0 && peers->slots[taken - 1].cleanup != 0);
+}
+
+/*
  * A step of the decode of record by the receive of owner, pending at place or,
  * where that is NULL, not begun, into slots; TAKEN once its objects exist.
  */
@@ -389,6 +537,29 @@ smlm_peers_receive(const smlm_peers_t *peers, uint32_t slot,
 	to[figures.slots + 2] = 0;
 	smlm_mailbox_remove(&inbox->mailbox);
 	return (SMLM_RECEIPT_TAKEN);
+}
+
+smlm_receipt_t
+smlm_peers_take_argument(const smlm_peers_t *peers, uint32_t slot)
+{
+	smlm_process_slot_t *s = &peers->slots[slot];
+	const smlm_owner_t owner = { .kind = SMLM_PENDING_RECEIVE,
+	    .pc = smlm_process_pc(s->process).raw };
+	smlm_mailbox_head_t head;
+	smlm_receipt_t receipt;
+
+	/* The argument was in the ring before any other record could be. */
+	if (smlm_mailbox_head(&s->inbox->mailbox, &head) != SMLM_MAILBOX_MESSAGE)
+		__builtin_trap();
+	receipt = decode_step(s->objects, owner,
+	    smlm_decode_walk_place(s->objects, owner), SMLM_RECEIVE_HEAP,
+	    peers->spawns.classes[s->class_index].descriptor, &head.record,
+	    smlm_process_entry_frame(s->process));
+	if (receipt == SMLM_RECEIPT_TAKEN) {
+		smlm_mailbox_remove(&s->inbox->mailbox);
+		s->starting = SMLM_STARTING_CLEARED;
+	}
+	return (receipt);
 }
 
 /* Writes the origin of what a registration delivers to the three words at to. */
@@ -682,6 +853,55 @@ smlm_peers_cancel(const smlm_peers_t *peers, uint32_t slot, uint32_t token)
 #endif
 }
 
+/*
+ * Lets the slots that the end of the process in slot slot frees be taken: the one
+ * that its pending spawn took, whatever that one's cleanup still owes, and its
+ * own if a program spawns into it and it is not retired.
+ */
+static void
+free_slots(const smlm_peers_t *peers, uint32_t slot)
+{
+	const smlm_spawned_t *classes = peers->spawns.classes;
+	smlm_process_slot_t *s = &peers->slots[slot];
+
+#ifndef SMLM_PEERS_SEED_SLOT_KEPT
+	/* Seeded fault: without this, no spawn takes that slot again. */
+	if (s->taken != 0)
+		smlm_spawns_open(&peers->spawns,
+		    &classes[peers->slots[s->taken - 1].class_index],
+		    s->taken - 1);
+#endif
+	s->taken = 0;
+	if (slot < peers->started)
+		return;
+#ifndef SMLM_PEERS_SEED_RETIRED_TAKEN
+	/* Seeded fault: without this, an address is given twice. */
+	if (smlm_process_slot_retired(s))
+		return;
+#endif
+	smlm_spawns_open(&peers->spawns, &classes[s->class_index], slot);
+}
+
+void
+smlm_peers_end(const smlm_peers_t *peers, uint32_t slot, smlm_call_t end)
+{
+	smlm_process_slot_t *s = &peers->slots[slot];
+
+	s->end_pc = smlm_process_pc(s->process).raw;
+	s->end_base = smlm_process_base(s->process).raw;
+	s->process = NULL;
+	s->end = end;
+#ifndef SMLM_PEERS_SEED_GENERATION_KEPT
+	/* Seeded fault: without this, an address reaches the next process. */
+	s->generation++;
+#endif
+	s->starting = 0;
+	s->discarded = 0;
+	s->cleanup = s->inbox == NULL ? SMLM_CLEANUP_MEMORY :
+	    SMLM_CLEANUP_RING + s->inbox->registrations.count;
+	free_slots(peers, slot);
+}
+
 bool
 smlm_peers_clean(const smlm_peers_t *peers, uint32_t slot,
     const smlm_code_t *code)
@@ -781,22 +1001,37 @@ smlm_peers_cancel_restart(const smlm_peers_t *peers, uint32_t slot)
 #endif
 }
 
+/* A process with a clear stack that no program spawned has no argument. */
+static void
+settle_start(const smlm_peers_t *peers, uint32_t slot)
+{
+	smlm_process_slot_t *s = &peers->slots[slot];
+
+	if (s->starting == SMLM_STARTING_ARGUMENT && slot < peers->started)
+		s->starting = SMLM_STARTING_CLEARED;
+}
+
 void
 smlm_peers_prepare(const smlm_peers_t *peers, uint32_t slot)
 {
 	smlm_process_slot_t *s = &peers->slots[slot];
 
+#if !defined(SMLM_SPAWNS_SEED_TAKEN_TWICE) && \
+    !defined(SMLM_PEERS_SEED_RETIRED_TAKEN)
+	/* What the faults of those names meet: a process begins all the same. */
 	if (s->home == NULL || !smlm_process_slot_can_begin(s))
 		__builtin_trap();
+#endif
 	smlm_process_again(s->home);
 	s->process = s->home;
 	/* A stack has fewer than 2^29 words. */
-	s->starting = SMLM_STARTING_CLEARED +
+	s->starting = SMLM_STARTING_ARGUMENT +
 	    (smlm_process_stack_words(s->home) + CLEARING_WORDS - 1) /
 	    CLEARING_WORDS;
 #ifdef SMLM_PEERS_SEED_STACK_STAYS
 	/* Seeded fault: a process finds what its predecessor computed. */
-	s->starting = SMLM_STARTING_CLEARED;
+	s->starting = SMLM_STARTING_ARGUMENT;
+	settle_start(peers, slot);
 #endif
 #ifdef SMLM_PEERS_SEED_SERIAL_AFRESH
 	/* Seeded fault: a kept address names a target of the next process. */
@@ -812,17 +1047,19 @@ smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot)
 }
 
 bool
-smlm_peers_clear(smlm_process_slot_t *s)
+smlm_peers_clear(const smlm_peers_t *peers, uint32_t slot)
 {
+	smlm_process_slot_t *s = &peers->slots[slot];
 	const uint32_t words = smlm_process_stack_words(s->process);
 	uint32_t from, to;
 
 	/* The units that are left clear the words below these. */
 	s->starting--;
-	from = (s->starting - SMLM_STARTING_CLEARED) * CLEARING_WORDS;
+	from = (s->starting - SMLM_STARTING_ARGUMENT) * CLEARING_WORDS;
 	to = words - from < CLEARING_WORDS ? words : from + CLEARING_WORDS;
 	smlm_process_clear_stack(s->process, from, to);
-	return (s->starting > SMLM_STARTING_CLEARED);
+	settle_start(peers, slot);
+	return (s->starting > SMLM_STARTING_ARGUMENT);
 }
 
 bool

@@ -1,0 +1,22 @@
+item(id: :faults_of_reused_slots, title: "What a host says of a fault once a program has begun another process in the slot", severity: :medium) {
+  body(text: """
+    A slot that a program spawns into is reused after a fault, and the health record of a
+    process keeps the last end alone. No program in the language spawns before plan row M8.8b2,
+    which settles this before it lands. Four things show it.
+    (1) `smlm` looks when a run returns, and one run holds many ends (`say_faults`,
+        tools/smlm/smlm.c). Of two faults in one slot between two looks it says the last; of a
+        fault and then a return in one slot it says nothing.
+    (2) `smlm` ends with a failure when a fault ended a process that nothing starts again
+        (`idle_status`). A fault of a spawned process whose slot has since been used again is not
+        seen, so the status is a success. With (1), a run can have a fault, say nothing and
+        succeed. Whether a fault of a worker that its program replaces is a failure of the run is
+        a question for the row that brings the language's `spawn`; that it is said is not.
+    (3) `smlm` adds "It starts again." when the slot holds a live process, which for a spawned
+        class is another process that the program began.
+    (4) The report of the ready-made firmware (runtime/ports/readymade/report.c) compares records:
+        the same fault, twice in one slot of a spawned class between two looks, is one report.
+    A count of the ends by a fault, of each slot or of each app, that the engine keeps and the
+    health record gives, would answer (1), (2) and (4); it is one word more in a public record.
+    The case `smlm_says_faults_of_spawned` (tools/smlm/test/test_smlm.c) then asks for each fault.
+  """).
+}

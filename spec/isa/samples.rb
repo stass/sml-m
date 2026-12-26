@@ -28,11 +28,11 @@ module IsaSamples
 
   # The cases whose programs name message descriptors: the runtime judges them
   # with a schema section, so their vectors are a list of their own.
-  DESCRIPTOR_CASES = %w[messages deadlines timers replies].freeze
+  DESCRIPTOR_CASES = %w[messages deadlines timers replies spawns].freeze
 
   # The cases of rows that the runtime has no step for: their opcodes are
   # undefined in its table, so no vector is made of them.
-  STEPLESS_CASES = %w[spawns].freeze
+  STEPLESS_CASES = %w[monitors].freeze
 
   # The cases whose programs have needs: the runtime judges them against the
   # kinds of the case, so their vectors are a list of their own too.
@@ -74,10 +74,14 @@ module IsaSamples
     spawn_address_past_frame: [[:recode, 0, "6F 04 05 00 00"]],
     spawn_argument_past_frame: [[:recode, 0, "6F 03 05 03 00"]],
     spawn_no_slot_names_one: [[:recode, 0, "6F FD 01 02 00", 1]],
-    spawn_descriptor_unknown: [[:recode, 0, "6F 03 05 09 00"]],
-    monitor_address_past_frame: [[:recode, 5, "EC FF 00 02 00", 1]],
-    monitor_message_past_frame: [[:recode, 5, "EC 04 05 03 00"]],
-    monitor_descriptor_unknown: [[:recode, 5, "EC 04 05 09 00"]]
+    spawn_descriptor_unknown: [[:recode, 0, "6F 03 05 09 00"]]
+  }.freeze
+
+  # The refused forms of a program of the case monitors, as those above.
+  MONITOR_SAMPLES = {
+    monitor_address_past_frame: [[:recode, 0, "EC FF 00 02 00", 1]],
+    monitor_message_past_frame: [[:recode, 0, "EC 04 05 03 00"]],
+    monitor_descriptor_unknown: [[:recode, 0, "EC 04 05 09 00"]]
   }.freeze
 
   # The refused forms of a program of the case timers, as those above.
@@ -432,6 +436,7 @@ module IsaSamples
     **TIMER_SAMPLES.to_h { |name, edits| [name, ["timers", :timers, edits]] },
     **REPLY_SAMPLES.to_h { |name, edits| [name, ["replies", :replies, edits]] },
     **SPAWN_SAMPLES.to_h { |name, edits| [name, ["spawns", :spawns, edits]] },
+    **MONITOR_SAMPLES.to_h { |name, edits| [name, ["monitors", :monitors, edits]] },
     **DEVICE_SAMPLES.to_h { |name, edits| [name, ["devices", :devices, edits]] },
     **SCOPED_CALL_SAMPLES.to_h { |name, edits| [name, ["devices", :scoped_calls, edits]] },
     closure_calls_call_past_frame: ["closure_calls", :closure_calls, [[:recode, 0, "23 02"]]],

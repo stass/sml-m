@@ -1252,14 +1252,31 @@ classes_admitted(const smlm_sections_t *sections, const smlm_code_t *code,
 	for (index = 0; index < sections->class_count; index++) {
 		c = smlm_class_at(sections, index);
 		if (!smlm_class_starts(code, smlm_function_id(c.entry),
-		    smlm_words(c.stack_bytes / SMLM_IMAGE_WORD_BYTES), c.needs,
-		    &entry, &rule)) {
+		    smlm_words(c.stack_bytes / SMLM_IMAGE_WORD_BYTES),
+		    c.needs + smlm_argument_words(&c, code), &entry, &rule)) {
 			*refusal = (smlm_refusal_t){ .kind = SMLM_REFUSAL_CLASS,
 			    .class = { .rule = rule, .class_index = index } };
 			return (false);
 		}
 	}
 	return (true);
+}
+
+uint32_t
+smlm_argument_words(const smlm_class_t *c, const smlm_code_t *code)
+{
+#ifndef SMLM_ADMISSION_SEED_ARGUMENT_UNCOUNTED
+	smlm_message_figures_t figures;
+
+	if (c->argument != 0 &&
+	    smlm_code_message(code, c->argument - 1, &figures))
+		return (figures.slots);
+#else
+	/* Seeded fault: a spawned process's argument lies past its frame. */
+	(void)c;
+	(void)code;
+#endif
+	return (0);
 }
 
 bool

@@ -215,8 +215,18 @@ const smlm_code_t *smlm_engine_app(const smlm_engine_t *e, uint32_t slot);
  */
 const smlm_peers_t *smlm_engine_peers(const smlm_engine_t *e, uint32_t slot);
 
-/* The count of processes started in the app in slot, 0 when it holds none. */
+/*
+ * The count of the process slots that the app in slot has used, 0 when it holds
+ * none: those of the processes that start with it, and up to the last that a
+ * spawn began one in, so it grows while the app runs.  It never passes
+ * smlm_engine_slots(), which a load settles.
+ */
 uint32_t	smlm_engine_processes(const smlm_engine_t *e, uint32_t slot);
+uint32_t	smlm_engine_slots(const smlm_engine_t *e, uint32_t slot);
+
+/* How many processes have ended in slot process, one of the app's in slot. */
+uint32_t	smlm_engine_ends(const smlm_engine_t *e, uint32_t slot,
+    uint32_t process);
 
 /*
  * Whether the process numbered process of the app in slot has ended, and if so

@@ -682,7 +682,9 @@ enum {
 
 /*
  * An app: its state, an SMLM_APP_ constant, and its processes, whose numbers are
- * those below the count, class by class in the order of its image's classes.
+ * those below the count: the processes that start with the app, class by class
+ * in the order of its image's classes, and behind them, in the same order, the
+ * places of those that its program starts, up to the last that has held one.
  * quiet, 1 or 0, says that the engine owes the app nothing: each process that
  * ended is cleaned up, and none of a stopped app has still to be ended.
  */
@@ -697,11 +699,13 @@ struct smlm_app_health {
 /*
  * A process: its class, by its number among the image's; its state, an
  * SMLM_PROCESS_ constant; how often it was started again, with its app or
- * alone; and how its last incarnation that ended did so, an SMLM_END_
- * constant, SMLM_END_NONE where none has: a live process that was never
- * started again, and one that never started or that the engine has still to end
+ * alone, 0 in a place that its program starts processes in; and how its last
+ * incarnation that ended did so, an SMLM_END_ constant, SMLM_END_NONE where none
+ * has: a live process that was never started again, and one that never started or
+ * that the engine has still to end
  * since its app was stopped or is started again.  A live process that was
- * started again keeps the end of the one before it.  Of a fault, its name, a string of the
+ * started again, or that its program began where another had ended, keeps the end
+ * of the one before it.  Of a fault, its name, a string of the
  * runtime's own, and the place in the image's code section of the instruction
  * that faulted; else null and 0.  discarded counts the messages, firings and
  * answers that the incarnation left in its mailbox and nobody will take; it

@@ -214,7 +214,7 @@ test_end_of_a_slot(smlm_unit_t *unit)
 		[1] = { .process = (void *)&first, .inbox = &inbox },
 	};
 	const smlm_peers_t peers = { .slots = slots, .services = services,
-	    .slot_count = 2, .service_count = 1 };
+	    .slot_count = 2, .started = 2, .service_count = 1 };
 	const uint8_t record[4] = { 0 };
 
 	smlm_mailbox_init(&inbox.mailbox, ring, COUNT(ring), 2);
@@ -233,7 +233,7 @@ test_end_of_a_slot(smlm_unit_t *unit)
 	SMLM_CHECK(unit, smlm_peer_at(NULL, 0, 0) == NULL &&
 	    smlm_peer_of_service(NULL, 0) == NULL);
 
-	smlm_process_slot_end(&slots[1],
+	smlm_peers_end(&peers, 1,
 	    (smlm_call_t){ .result = SMLM_ISA_RESULT_RETURNED });
 	SMLM_CHECK(unit, smlm_peer_at(&peers, 1, 0) == NULL);
 	SMLM_CHECK(unit, smlm_peer_at(&peers, 1, 1) == NULL);
@@ -251,7 +251,7 @@ test_end_of_a_slot(smlm_unit_t *unit)
 
 	/* A slot whose generations are spent begins no process again. */
 	slots[1].generation = SMLM_LAST_GENERATION - 1;
-	smlm_process_slot_end(&slots[1],
+	smlm_peers_end(&peers, 1,
 	    (smlm_call_t){ .result = SMLM_ISA_RESULT_RETURNED });
 	slots[1].cleanup = 0;
 	SMLM_CHECK(unit, !smlm_process_slot_can_begin(&slots[1]));

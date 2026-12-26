@@ -475,7 +475,8 @@ engine_changed(const smlm_ready_report_t *r)
 
 	if (r->engine == NULL || !smlm_health_app(r->engine, the_app, &app))
 		return (false);
-	if (app.state != r->state.app.state)
+	if (app.state != r->state.app.state ||
+	    app.processes != r->state.app.processes)
 		return (true);
 	for (uint32_t i = 0; i < listed(r); i++) {
 		was = &r->state.processes[i];

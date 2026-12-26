@@ -280,18 +280,22 @@ flow(name: :opening, falls_through: 1, continues: 1).
 # element of the shape the row names, at most the element bound. :message:
 # the cost, the one price of every step of a message's walk, whatever the value
 # and the outcome: it pays for the walk_units units that a step does at most.
-# SPAWN alone has a second price (waiting_price).
+# :spawn: the cost for a step of the walk of a spawn's argument and for the one
+# that starts the process, and the row's waiting_price for a step that begins
+# with the walk over and finds the slot that the spawn took still in its cleanup.
 # :operation: the cost, which is the crossing's, plus the units that the kind's
 # declaration states for the operation, whatever the driver answers.
-# These six are fixed, but for SPAWN's second price: the opcode, the operands
-# and the admitted tables they name give the price of every step. The state of the process sets
-# the last. :record: the cost, the one price of every step that decodes a part
+# These but for :spawn are fixed: the opcode, the operands and the admitted
+# tables they name give the price of every step. The state of that slot sets the
+# price of a spawn's, and the state of the process that of the last. :record: the cost, the one price of every step that decodes a part
 # of the message at the head of the ring, or of the registration whose marker
 # stands there, as :message is a send's, and the least price, 1, for a step
 # that waits, times out, removes a canceled marker or names another descriptor than its
 # mailbox's, as every one is where there is no mailbox, which is decided
 # before the ring is read. So that price holds
-# only for the state it was asked in.
+# only for the state it was asked in. A spawned process decodes its argument, the
+# first record of its ring, by such steps before its first instruction, each at
+# argument_step.
 # ---------------------------------------------------------------------------
 
 relation pricing(name: symbol).
@@ -300,6 +304,7 @@ pricing(name: :table_plus_count).
 pricing(name: :creation).
 pricing(name: :element).
 pricing(name: :message).
+pricing(name: :spawn).
 pricing(name: :record).
 pricing(name: :operation).
 
@@ -984,7 +989,7 @@ opcode(number: 0x6E, mnemonic: "WATCH", trailing: :descriptor, a: :watched_devic
 # for the next. One that begins with the walk over and finds the slot in its
 # cleanup pays the row's `waiting_price` and any other step its cost, so its
 # price holds only for the state it was asked in, as a receive's does.
-opcode(number: 0x6F, mnemonic: "SPAWN", trailing: :descriptor, a: :spawned_class, b: :message_in, low: 0, high: 0, flow: :seq, faults: 1, cost: 12, pricing: :message, collection_point: 0, resumes: 1, test_only: 0).
+opcode(number: 0x6F, mnemonic: "SPAWN", trailing: :descriptor, a: :spawned_class, b: :message_in, low: 0, high: 0, flow: :seq, faults: 1, cost: 12, pricing: :spawn, collection_point: 0, resumes: 1, test_only: 0).
 
 # MONITOR A,B,d registers a monitor on the process whose address is in the
 # slots A and A + 1: the message in the slots from B is encoded into the lowest
@@ -1132,6 +1137,9 @@ constant(name: :spawn_wait, value: 4).
 # paid for before the step has looked.
 relation waiting_price(mnemonic: opcode, fuel: 1..16) lone per mnemonic.
 waiting_price(mnemonic: "SPAWN", fuel: f) if constant(name: :spawn_wait, value: f).
+# What a spawned process pays for each step that decodes its argument, before its
+# first instruction: a receive's price, whose steps they are.
+constant(name: :argument_step, value: c) if opcode(mnemonic: "RECV", cost: c).
 forbid waiting_above_its_step if
   waiting_price(mnemonic: m, fuel: w), opcode(mnemonic: m, cost: c), w > c.
 
@@ -1152,7 +1160,6 @@ origin_kind(name: :device, number: 3).
 # leaves this list in the change that brings its step and the rules it relies
 # on.
 relation without_step(mnemonic: opcode).
-without_step(mnemonic: "SPAWN").
 without_step(mnemonic: "MONITOR").
 
 # A dispatch strategy that runs a call in one loop holds in it the steps that
@@ -1251,7 +1258,12 @@ message_row(mnemonic: m, pricing: k) if opcode(mnemonic: m, b: o), message_opera
 forbid message_without_descriptor if
   message_row(mnemonic: m), opcode(mnemonic: m, trailing: t), t != :descriptor.
 forbid message_without_its_price if
-  message_row(mnemonic: m, pricing: k), opcode(mnemonic: m, pricing: q), q != k.
+  message_row(mnemonic: m, pricing: k), opcode(mnemonic: m, pricing: q), q != k, q != :spawn.
+# The one row that can wait with its walk over has a kind of its own.
+forbid waiting_without_its_kind if
+  waiting_price(mnemonic: m), opcode(mnemonic: m, pricing: k), k != :spawn.
+forbid kind_without_waiting_price if
+  opcode(mnemonic: m, pricing: :spawn), not waiting_price(mnemonic: m).
 # A receive that waits stays at its PC, as a walk with a step left does, so the
 # row moves its own.
 forbid message_without_resumes if
@@ -1547,6 +1559,7 @@ range(mnemonic: name, low: lo, high: hi) if opcode(mnemonic: name, low: lo, high
 range(mnemonic: name, low: lo, high: hi) if opcode(mnemonic: name, low: lo, high: hi, pricing: :creation).
 range(mnemonic: name, low: lo, high: hi) if opcode(mnemonic: name, low: lo, high: hi, pricing: :element).
 range(mnemonic: name, low: lo, high: hi) if opcode(mnemonic: name, low: lo, high: hi, pricing: :message).
+range(mnemonic: name, low: lo, high: hi) if opcode(mnemonic: name, low: lo, high: hi, pricing: :spawn).
 range(mnemonic: name, low: lo, high: hi) if opcode(mnemonic: name, low: lo, high: hi, pricing: :record).
 range(mnemonic: name, low: lo, high: hi) if opcode(mnemonic: name, low: lo, high: hi, pricing: :operation).
 range(mnemonic: name, low: lo, high: m - c) if

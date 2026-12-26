@@ -169,14 +169,14 @@ untouched(const smlm_arena_t *arena, size_t from)
 }
 
 /*
- * A load of an image of class first and a last class, which is before and
- * becomes after inside the load, is refused with nothing written past its
- * reservation; and the image that keeps its table is then loaded into the same
- * engine.
+ * A load of an image of two classes, which are first and before and become
+ * first_after and after inside the load, is refused with nothing written past
+ * its reservation; and the image that keeps its table is then loaded into the
+ * same engine.
  */
 static void
-check_change_behind(smlm_unit_t *unit, smlm_class_t first, smlm_class_t before,
-    smlm_class_t after)
+check_changes(smlm_unit_t *unit, smlm_class_t first, smlm_class_t first_after,
+    smlm_class_t before, smlm_class_t after)
 {
 	const smlm_port_t port = { .now = now, .alarm = alarm,
 	    .tick_hz = 1000000 };
@@ -196,7 +196,7 @@ check_change_behind(smlm_unit_t *unit, smlm_class_t first, smlm_class_t before,
 	uint8_t *tables;
 
 	image.size = image_of(&first, &before, loaded);
-	SMLM_CHECK(unit, image_of(&first, &after, changed) == image.size);
+	SMLM_CHECK(unit, image_of(&first_after, &after, changed) == image.size);
 	SMLM_CHECK_EQ(unit, smlm_container_read(loaded, image.size,
 	    &container), SMLM_CONTAINER_ACCEPTED);
 	sections = smlm_image_sections(&container);
@@ -229,6 +229,14 @@ check_change_behind(smlm_unit_t *unit, smlm_class_t first, smlm_class_t before,
 		free(arenas[i].base);
 }
 
+/* The same, with a first class that stays as it is. */
+static void
+check_change_behind(smlm_unit_t *unit, smlm_class_t first, smlm_class_t before,
+    smlm_class_t after)
+{
+	check_changes(unit, first, first, before, after);
+}
+
 /* The same, behind a class of one process without a mailbox. */
 static void
 check_change(smlm_unit_t *unit, smlm_class_t before, smlm_class_t after)
@@ -256,20 +264,23 @@ test_grown_fast_class(smlm_unit_t *unit)
  * One large block that becomes many small ones: they fit the bytes reserved
  * for it, and their slots pass the table of slots by more than the rest of the
  * NORMAL reservation, also where a pointer takes four bytes.  The
- * registration slots of a class that a spawn starts leave entries enough for
- * their due times.
+ * registration slots that the first class loses leave entries enough for their
+ * due times.
  */
 static void
 test_split_class(smlm_unit_t *unit)
 {
 	smlm_class_t many = class_in(SMLM_IMAGE_PROCESS_MEMORY_FAST, 1, 64);
-	smlm_class_t first = class_in(SMLM_IMAGE_PROCESS_MEMORY_FAST, 0, 64);
+	smlm_class_t first = class_in(SMLM_IMAGE_PROCESS_MEMORY_FAST, 1, 64);
+	smlm_class_t first_after;
 
 	first.mailbox = 1;
 	first.mailbox_bytes = 2048;
 	first.registrations = 100;
+	first_after = first;
+	first_after.registrations = 0;
 	many.start = many.slots = 80;
-	check_change_behind(unit, first,
+	check_changes(unit, first, first_after,
 	    class_in(SMLM_IMAGE_PROCESS_MEMORY_FAST, 1, 100000), many);
 }
 
@@ -347,21 +358,20 @@ static void
 test_grown_registrations(smlm_unit_t *unit)
 {
 	smlm_class_t before = class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
-	smlm_class_t after, first;
+	smlm_class_t after, first, first_after;
 
 	before.mailbox = 1;
 	before.mailbox_bytes = 512;
 	before.registrations = 1;
-	/* Slots of a class that a spawn starts, whose entries are room enough. */
+	/* The entries that the slots of the first class lose are room enough. */
 	first = before;
-	first.start = 0;
-	first.argument = 1;
-	first.slots = 40;
-	first.registrations = 0;
+	first.start = first.slots = 40;
+	first_after = first;
+	first_after.registrations = 0;
 	after = before;
 	after.registrations = 40;
 	before.stack_bytes += 8192;
-	check_change_behind(unit, first, before, after);
+	check_changes(unit, first, first_after, before, after);
 }
 
 /*

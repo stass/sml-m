@@ -598,7 +598,7 @@ test_sleep_after_restart(smlm_unit_t *unit)
 	peers = smlm_engine_peers(h.e, 0);
 	SMLM_CHECK(unit, run_out(unit, &h, 0, GRANT, &spent) == 6);
 	/* As a stop from outside leaves it, asleep, its cleanup done. */
-	smlm_process_slot_end(&peers->slots[0],
+	smlm_peers_end(peers, 0,
 	    (smlm_call_t){ .result = SMLM_ISA_RESULT_RETURNED });
 	SMLM_CHECK(unit, !smlm_peers_clean(peers, 0,
 	    smlm_engine_app(h.e, 0)));

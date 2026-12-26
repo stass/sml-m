@@ -529,8 +529,10 @@ recorded_serve_watch(const smlm_peers_t *peers, const smlm_held_t *held)
 }
 
 void
-recorded_end(uint32_t slot, smlm_process_slot_t *s, smlm_call_t end)
+recorded_end(const smlm_peers_t *peers, uint32_t slot, smlm_call_t end)
 {
+	const smlm_process_slot_t *s = &peers->slots[slot];
+
 	printf("%" PRIu32 " %" PRIu32 " ", slot, s->generation);
 	if (end.result == SMLM_ISA_RESULT_RETURNED)
 		puts("returned");
@@ -540,5 +542,5 @@ recorded_end(uint32_t slot, smlm_process_slot_t *s, smlm_call_t end)
 		puts("halted");
 	else
 		printf("ended by result %d\n", (int)end.result);
-	smlm_process_slot_end(s, end);
+	smlm_peers_end(peers, slot, end);
 }

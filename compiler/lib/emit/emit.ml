@@ -401,7 +401,7 @@ let destination_opcodes : Core_ir.array_placement -> Isa.opcode list = function
 let allocates (opcode : Isa.opcode) =
   match (Isa.opcode_info opcode).pricing with
   | Pricing_creation -> true
-  | Pricing_element | Pricing_table | Pricing_table_plus_count | Pricing_message | Pricing_record
+  | Pricing_element | Pricing_table | Pricing_table_plus_count | Pricing_message | Pricing_record | Pricing_spawn
   | Pricing_operation -> opcode = Opcode_build || opcode = Opcode_buildr
 
 (* The allocation site of [operation]'s step [opcode], an allocating one:

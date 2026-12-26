@@ -213,7 +213,7 @@ test_nothing_reaches(smlm_unit_t *unit)
 	SMLM_CHECK(unit, run_out(unit, &h, 0, GRANT, &spent) == 5);
 	peers = smlm_engine_peers(h.e, 0);
 	s = slot_at(&h, 0, 0);
-	smlm_process_slot_end(s,
+	smlm_peers_end(peers, 0,
 	    (smlm_call_t){ .result = SMLM_ISA_RESULT_RETURNED });
 	for (uint32_t cleaned = 0; cleaned < 2; cleaned++) {
 		memcpy(at, frame_of(&h, 0), sizeof(at));

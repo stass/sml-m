@@ -614,6 +614,16 @@ smlm_sched_give_slots(smlm_sched_t *s, uint32_t app, uint32_t count,
 }
 
 bool
+smlm_sched_reach(smlm_sched_t *s, uint32_t app, uint32_t slot)
+{
+	if (app >= s->app_count || s->apps[app].slots.ready == NULL)
+		return (false);
+	if (slot >= s->apps[app].slots.count)
+		s->apps[app].slots.count = slot + 1;
+	return (true);
+}
+
+bool
 smlm_sched_wake(smlm_sched_t *s, uint32_t app, uint32_t slot)
 {
 	if (app >= s->app_count || slot >= s->apps[app].slots.count)

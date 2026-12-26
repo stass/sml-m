@@ -736,8 +736,12 @@ test_load_reserves_processes(smlm_unit_t *unit)
 	smlm_block_run_t run;
 	size_t kept;
 
-	/* Each slot, a spawned one's too, has the entry of its wait. */
-	SMLM_CHECK(unit, smlm_app_layout(normal_kept(), 6, 1, 6, 0, &l));
+	/*
+	 * Each slot, a spawned one's too, has the entry of its wait; and an app
+	 * that spawns a class has an entry for each and the bits of its slots.
+	 */
+	SMLM_CHECK(unit, smlm_app_layout(normal_kept(), 6, 1, 6,
+	    3 * sizeof(smlm_spawned_t) + sizeof(uint32_t), &l));
 	for (size_t i = 0; i < 3; i++)
 		SMLM_CHECK(unit, smlm_process_block(&classes[i], 0, &b) &&
 		    smlm_app_layout_class(&l, SMLM_MEMORY_NORMAL, b.bytes,

@@ -77,7 +77,8 @@ struct smlm_process_storage {
  * that is alone: no address names it, and no word it holds names another.  One
  * without object memory is alone whatever it is given.  devices is how many
  * devices the slot holds, whose words, 0 upward, are the first of the entry's
- * frame.
+ * frame; arguments, where there are none, how many words of that frame others
+ * write before the process runs (smlm_process_entry_frame).
  * The object memory is the process's alone, as its stack is, from a
  * successful start until the caller discards the process.  None of what
  * the request names lies in the storage or the stack it lends.
@@ -94,6 +95,7 @@ struct smlm_start {
 	const smlm_peers_t		*peers;
 	uint32_t			 slot;
 	uint32_t			 devices;
+	uint32_t			 arguments;
 };
 
 /*
@@ -104,7 +106,7 @@ struct smlm_start {
  * with the entry ID, and SMLM_ISA_CLASS_RULE_ENTRY_FRAME_EXCEEDS_STACK when
  * the entry function's frame has more slots than the stack words, and
  * SMLM_ISA_CLASS_RULE_ENTRY_ARGUMENTS_EXCEED_FRAME when it has fewer than the
- * devices.  Before
+ * devices or the argument words.  Before
  * them the start refuses an object memory made for other code than the
  * request's (smlm_objects_for), whose shape table the steps would read in
  * place of the one admission judged them against: objects_of_other_code.
@@ -296,6 +298,19 @@ smlm_call_t	smlm_interpret_by(smlm_dispatch_t dispatch,
     const smlm_stop_reader_t *stop, smlm_call_work_t *work,
     smlm_pc_counts_t *pc_counts);
 #endif
+
+/*
+ * Slot 0 of the entry frame of p, which has run nothing and whose stack is
+ * clear: the first of the argument words that its start was given.
+ */
+uint32_t	*smlm_process_entry_frame(smlm_process_t *p);
+
+/*
+ * Ends p, which has run nothing, by fault, where what it starts with has no
+ * room: the result that a call on it returns, with left of the call's fuel.
+ */
+smlm_call_t	smlm_process_fault(smlm_process_t *p, smlm_isa_fault_t fault,
+    smlm_fuel_t left);
 
 /* The saved state of a process. */
 smlm_isa_status_t smlm_process_status(const smlm_process_t *process);

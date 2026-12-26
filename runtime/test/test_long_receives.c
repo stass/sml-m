@@ -446,7 +446,7 @@ test_fires_again(smlm_unit_t *unit)
 static void
 end_process(const fixture_t *f, uint32_t slot)
 {
-	smlm_process_slot_end(&f->peers->slots[slot], (smlm_call_t){
+	smlm_peers_end(f->peers, slot, (smlm_call_t){
 	    .result = SMLM_ISA_RESULT_FAULTED });
 	while (smlm_peers_clean(f->peers, slot, smlm_engine_app(f->e, 0)))
 		continue;

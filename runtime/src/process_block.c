@@ -164,6 +164,7 @@ smlm_process_block_start(const smlm_process_block_t *block, void *base,
 	    .peers = peers,
 	    .slot = slot,
 	    .devices = s->held != NULL ? s->held->devices : 0,
+	    .arguments = smlm_argument_words(c, code),
 	}, base, &s->home);
 	if (!outcome.started)
 		return (outcome);
@@ -237,6 +238,7 @@ smlm_app_peers(const smlm_app_layout_t *l, void *normal, uint32_t slots)
 		.slots = (void *)(at + l->slots_at),
 		.services = (void *)(at + l->services_at),
 		.slot_count = slots,
+		.started = slots,
 		.registrations = 1,
 	};
 	return (peers);

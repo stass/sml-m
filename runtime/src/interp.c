@@ -125,7 +125,7 @@ smlm_process_start(const smlm_start_t *start, smlm_process_storage_t *storage,
 	    !smlm_objects_for(request.objects, request.code))
 		return ((smlm_start_outcome_t){ .objects_of_other_code = true });
 	if (!smlm_class_starts(request.code, request.entry, request.stack_words,
-	    request.devices, &entry, &rule))
+	    request.devices + request.arguments, &entry, &rule))
 		return ((smlm_start_outcome_t){ .refused = rule });
 
 	p = cleared(storage);
@@ -180,6 +180,20 @@ smlm_process_clear_stack(smlm_process_t *p, uint32_t from, uint32_t to)
 #else
 		p->stack[i] = 0;
 #endif
+}
+
+uint32_t *
+smlm_process_entry_frame(smlm_process_t *p)
+{
+	return (p->stack);
+}
+
+smlm_call_t
+smlm_process_fault(smlm_process_t *p, smlm_isa_fault_t fault, smlm_fuel_t left)
+{
+	p->status = SMLM_ISA_STATUS_FAULTED;
+	p->fault = fault;
+	return (ended(p, left));
 }
 
 uint32_t
@@ -833,7 +847,8 @@ interpret(smlm_strategy_t *strategy, smlm_process_t *process,
 
 	/*
 	 * Out of fuel or stopped, the PC names the pending step; after a
-	 * YIELD, the instruction after it; waiting, the receive that found
+	 * YIELD, the instruction after it, or the spawn that gave up its turn;
+	 * waiting, the receive that found
 	 * nothing; at an end, the instruction that ended it.
 	 */
 	process->pc = smlm_code_units(pc_of(&home.hot, home.hot.at));

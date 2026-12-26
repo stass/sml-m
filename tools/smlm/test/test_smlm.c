@@ -55,6 +55,7 @@
 
 #include "blink_images.h"
 #include "container_samples.h"
+#include "exchange_samples.h"
 #include "host_loop.h"
 #include "section_file.h"
 #include "smlm_image.h"
@@ -71,7 +72,7 @@ extern char **environ;
 /* What a spawned smlm did: its wait status and its standard error. */
 typedef struct outcome {
 	int	status;
-	char	err[1024];
+	char	err[8192];
 	size_t	err_bytes;
 	size_t	out_bytes;
 } outcome_t;
@@ -1093,6 +1094,58 @@ smlm_run_ends_with_the_build(smlm_unit_t *unit)
 	dir_close(made, sizeof(made) / sizeof(made[0]));
 }
 
+/*
+ * The faults of the processes that a program starts are said, of each of two
+ * apps, though neither had them when it started: one at least of each slot of an
+ * app whose spawner fills a class of eight slots and then two of them again.
+ */
+static void
+smlm_says_faults_of_spawned(smlm_unit_t *unit)
+{
+	smlm_class_t classes[] = {
+		{ .entry = 0, .stack_bytes = 64, .heap_space_bytes = 64,
+		    SMLM_STARTS(1), .mailbox = SMLM_EXCHANGE_WORD + 1,
+		    .mailbox_bytes = 32 },
+		{ .entry = 1, .stack_bytes = 64, .heap_space_bytes = 64,
+		    .slots = 8, .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL,
+		    .mailbox = SMLM_EXCHANGE_WORD + 1, .mailbox_bytes = 32,
+		    .argument = SMLM_EXCHANGE_WORD + 1 },
+	};
+	uint8_t bytes[SMLM_SAMPLE_MAX];
+	smlm_asm_t code = { .size = 0 };
+	uint32_t functions[2], said = 0;
+	char path[128];
+	const char *at;
+	outcome_t o;
+
+	functions[0] = SMLM_EXCHANGE_FUNCTION(smlm_asm_next_pc(&code), 8);
+	for (uint32_t n = 0; n < 10; n++) {
+		if (n == 8)
+			for (uint32_t i = 0; i < 2; i++)
+				smlm_op_yield(&code);
+		smlm_op_li(&code, 0, 1);
+		smlm_op_spawn(&code, 0, 4, SMLM_EXCHANGE_WORD);
+	}
+	smlm_op_ret(&code, 0, 1);
+	functions[1] = SMLM_EXCHANGE_FUNCTION(smlm_asm_next_pc(&code), 8);
+	smlm_op_fault(&code, SMLM_ISA_FAULT_BOUNDS);
+	dir_open(unit);
+	write_file(unit, "good", bytes, smlm_exchange_image(&(smlm_exchange_t){
+	    .code = code.bytes, .code_bytes = smlm_asm_finish(&code),
+	    .functions = functions, .function_count = 2,
+	    .schemas = smlm_exchange_schemas,
+	    .schema_words = SMLM_EXCHANGE_SCHEMA_WORDS, .classes = classes,
+	    .class_count = 2 }, SMLM_EXCHANGE_LIMIT, bytes, sizeof(bytes)));
+	path_of(path, "good");
+	o = run_smlm(unit, (const char *const[]){ "smlm", path, path, NULL },
+	    false);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_FAILED));
+	for (at = o.err; (at = strstr(at, "Bounds")) != NULL; at++)
+		said++;
+	SMLM_CHECK(unit, said >= 2 * 8);
+	dir_close(files, 6);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(loop_decides),
 	SMLM_UNIT_CASE(exit_statuses),
@@ -1115,6 +1168,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(smlm_refuses_profile),
 	SMLM_UNIT_CASE(smlm_reports_partial_trace),
 	SMLM_UNIT_CASE(smlm_refuses_load),
+	SMLM_UNIT_CASE(smlm_says_faults_of_spawned),
 };
 
 int

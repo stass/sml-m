@@ -1,0 +1,11 @@
+item(id: :zephyr_app_looks_up_no_app, title: "The firmware of one app under Zephyr asks for the health of app 0, which names none", severity: :high) {
+  body(text: """
+    `runs` (runtime/ports/zephyr/app.c) calls `smlm_health_app` with the number 0. The numbers of
+    apps begin at 1 (runtime/include/smlmicro.h), so the call always fails and `runs` is always
+    false. A program that waits for a device alone, with no timer armed, leaves nothing that wakes
+    the engine at a time, and the firmware then calls `smlm_zephyr_app_failed` with
+    `SMLM_ZEPHYR_APP_ENDED` though the program lives. Found by reading; no run has shown it.
+    The fix is the number 1, as runtime/ports/readymade/report.c has it, after a case of a program
+    that waits only for a device, which fails first.
+  """).
+}

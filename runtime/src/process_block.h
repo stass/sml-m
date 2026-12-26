@@ -113,16 +113,17 @@ struct smlm_app_layout {
 
 /*
  * Begins the layout of an app of slots process slots, services services, timers
- * timer entries and restarts bytes of records of restarts, whose tables follow the
- * first at bytes of its NORMAL block.  Returns false, with *l unchanged, when
- * the size passes the target's.
+ * timer entries and restarts bytes of the records of restarts and what stands
+ * behind them, whose tables follow the first at bytes of its NORMAL block.
+ * Returns false, with *l unchanged, when the size passes the target's.
  */
 bool		smlm_app_layout(size_t at, uint32_t slots, uint32_t services,
     uint32_t timers, size_t restarts, smlm_app_layout_t *l);
 
 /*
  * The peers of an app so laid out, in the bytes at normal, which are zero:
- * its slots, each without a process, and no service.
+ * its slots, each without a process and all of classes that start with the app,
+ * and no service.
  */
 smlm_peers_t	*smlm_app_peers(const smlm_app_layout_t *l, void *normal,
     uint32_t slots);
