@@ -1566,6 +1566,7 @@ function(smlm_board_program name table pin test images)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c unused_pads.c
 	    ${PROJECT_SOURCE_DIR}/ports/${table}.c
 	    ${images})

@@ -4,12 +4,13 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* The port's side of the PWM outputs and analog inputs for tests that use none. */
+/* The port's side of what a board's table has beside plain pins, for tests that use none. */
 
 #include <stdlib.h>
 
 #include "analog.h"
 #include "pwm.h"
+#include "temperature.h"
 
 void
 smlm_pwm_release(uint32_t pad)
@@ -51,5 +52,11 @@ uint32_t
 smlm_analog_count(uint32_t input)
 {
 	(void)input;
+	abort();
+}
+
+int32_t
+smlm_temperature_measure(void)
+{
 	abort();
 }

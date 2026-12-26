@@ -157,7 +157,7 @@ let packets () =
   in
   let names = List.map Filename.remove_extension (List.sort compare (Array.to_list (Sys.readdir cases_dir))) in
   let count = List.fold_left (fun sum name -> sum + held name) 0 names in
-  Alcotest.(check int) "the cases" 9 count
+  Alcotest.(check int) "the cases" 12 count
 
 (* {1 What is asked} *)
 
