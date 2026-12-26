@@ -25,6 +25,10 @@ item(id: :soak_fuzzer_output_cut, title: "make soak lost the end of a libFuzzer 
     where the loss is: a file with the summary means the echo lost it, a file without it means
     the fuzzer never wrote it (keep the file, the next run writes over it).
 
+    25 December 2026, FreeBSD at a load of about 80: in runtime/test/test_soak.rb the stand-in of
+    the truncated file, which writes 20,000 lines and ends, had not ended after its 90 s. The
+    same test passed beside it in two other builds, and 40 times of 40 afterwards, in 5 to 6 s.
+
     Other harnesses: soak.rb was the only Open3.popen2e use in tools/ and runtime/test, and the
     one IO.popen use (runtime/test/cbmc/run.rb) only asks cbmc for its version; each proof
     there writes into a log file. tools/board/tool_run.rb reads a board tool's output from an
