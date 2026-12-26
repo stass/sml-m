@@ -80,9 +80,14 @@ typedef struct desk {
 	uint32_t		number;		/* this start's */
 	const char		*identity;	/* the line; NULL: BOARD_IDENTITY */
 	const char		*prints;	/* the program, after each report */
+	const char		*app;		/* its lines; NULL: it runs */
+	const char		*app_later;	/* and once the radio changed */
+	const char *const	*radio;		/* the lines, each a while on */
+	bluetooth_image_t	bluetooth;	/* what the program asks */
 	bool			fails;		/* any program hangs the firmware */
 	bool			deaf;		/* no request is heard */
 	int64_t			due;		/* the next start, line or reset */
+	int64_t			started_at;
 	int			astray;		/* lines but requests outside a loader */
 	bool			line_begins;	/* with the next byte heard */
 	int			loads;		/* starts of the load mode */
@@ -96,6 +101,7 @@ typedef struct desk {
 	desk_event_t		event;
 	size_t			event_at;
 	bool			happened;
+	int64_t			happened_at;
 
 	/* The computer. */
 	int64_t			now;		/* in microseconds */
@@ -114,7 +120,10 @@ typedef struct desk {
 	uint32_t		drawn;		/* the numbers drawn */
 	bool			sent_late;	/* a byte after the interrupt */
 	int			tools;		/* the runs of picotool */
-	char			said[2048];	/* found() and fares() */
+	char			said[2048];	/* found(), fares(), radio() */
+	bool			is_over;	/* ended() was called */
+	char			last[512];	/* radio() behind it */
+	int64_t			unread_at;	/* the words; 0: never */
 	board_outcome_t		outcome;
 } desk_t;
 

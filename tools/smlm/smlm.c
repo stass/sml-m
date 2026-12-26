@@ -974,6 +974,7 @@ take_board_image(run_order_t *order, char *path, board_program_t *program)
 	program->image = file->bytes;
 	program->size = file->size;
 	fault_image_read(&program->faults, file->bytes, file->size);
+	bluetooth_image_read(&program->bluetooth, file->bytes, file->size);
 	return (true);
 }
 

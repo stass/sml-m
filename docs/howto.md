@@ -5017,7 +5017,8 @@ Run from repo root.
   of 250 shows as 252). The page a
   newcomer follows, `docs/first-blink.md`, quotes messages of
   `board_words.c`, `program_words.c`, `new_project.c` and smlmc: change
-  one -> change the page.
+  one -> change the page. `docs/dongle.md` quotes `bluetooth_words.c` too, and the
+  size + identifiers of `examples/rgb_lamp` (`smlmc build --listing`).
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +
@@ -5028,7 +5029,11 @@ Run from repo root.
   project's program, sends nothing; `board_words.c` = every message but
   `program_words.c` = what a report says of the program in the project
   file's words (refusals, faults; rule names shared w/ the firmware:
-  `runtime/src/slot_rules.h`); `board_command.c` = this computer (lock
+  `runtime/src/slot_rules.h`); `bluetooth_words.{h,c}` = what the image asks of the radio (its
+  name) + the words for the report's radio; `board.c` `hear_radio()` waits `RADIO_MS` for it,
+  opening the console anew for each look, before `stay()` listens and behind the host's
+  `ended()`; tests `test_bluetooth_words`, `test_serial_board` `test_radio_*` (`desk.radio` =
+  the states one after another); `board_command.c` = this computer (lock
   `~/.smlm-board/board-rp2040`, shared w/ `tools/board/rp2040.rb`;
   signals; temporary directory); `picotool.{h,c}` = the one builder of
   `picotool` commands (range inside the slot, `--bus --address` of the one

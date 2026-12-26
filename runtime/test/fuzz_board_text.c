@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bluetooth_words.h"
 #include "fuzz_board_text.h"
 #include "picotool.h"
 #include "project.h"
@@ -123,6 +124,28 @@ run_places(const uint8_t *text, size_t size)
 	project_release(&project);
 }
 
+/*
+ * A name is of a program that asks for the radio.  The section lies in a block of
+ * its own, so a read past it is seen.
+ */
+static void
+run_needs(const uint8_t *text, size_t size)
+{
+	bluetooth_image_t image;
+	uint8_t *copy;
+
+	if (size < 2)
+		return;
+	copy = malloc(size - 2 + 1);
+	REQUIRE(copy != NULL);
+	memcpy(copy, text + 2, size - 2);
+	bluetooth_needs_read(&image, copy, size - 2, text[0], text[1] != 0);
+	REQUIRE(image.asks || image.name_untrusted[0] == '\0');
+	REQUIRE(memchr(image.name_untrusted, '\0',
+	    sizeof(image.name_untrusted)) != NULL);
+	free(copy);
+}
+
 int
 LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
@@ -138,6 +161,9 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		break;
 	case SMLM_FUZZ_BOARD_TEXT_PLACES:
 		run_places(data + 1, size - 1);
+		break;
+	case SMLM_FUZZ_BOARD_TEXT_NEEDS:
+		run_needs(data + 1, size - 1);
 		break;
 	case SMLM_FUZZ_BOARD_TEXT_USB:
 	case SMLM_FUZZ_BOARD_TEXT_COUNT:

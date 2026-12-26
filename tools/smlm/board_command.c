@@ -62,11 +62,15 @@ static const int	ending[] = { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
 /* The signal that came, or 0. */
 static volatile sig_atomic_t	caught;
 
-/* What a command holds on this computer: -1 and "" while it does not. */
+/*
+ * What a command holds on this computer: -1 and "" while it does not; and
+ * smlm's exit status, once the command has ended.
+ */
 typedef struct computer {
 	int			lock;
 	int			console;
 	char			directory[PATH_ROOM];
+	int			status;
 	struct sigaction	before[ENDING];
 } computer_t;
 
@@ -251,6 +255,37 @@ fares(void *context, const board_program_t *program,
 	(void)fflush(stdout);
 }
 
+static void
+radio(void *context, const board_program_t *program,
+    const smlm_slot_radio_t *heard, bool ended)
+{
+	(void)context;
+	bluetooth_say(stdout, &program->bluetooth, heard, ended);
+	(void)fflush(stdout);
+}
+
+/* How smlm exits when a command that had the board ended so. */
+static int
+status_of(const board_outcome_t *o)
+{
+	if (o->end == BOARD_RUNS || o->end == BOARD_CLEARED ||
+	    o->end == BOARD_LEFT || (o->end == BOARD_PROGRAM_ENDED &&
+	    !board_has_fault(&o->report)))
+		return (HOST_EXIT_SUCCESS);
+	return (o->changed ? HOST_EXIT_FAILED : HOST_EXIT_REFUSED);
+}
+
+static void
+ended(void *context, const board_outcome_t *outcome)
+{
+	computer_t *const c = context;
+
+	c->status = status_of(outcome);
+	board_say(c->status == HOST_EXIT_SUCCESS ? stdout : stderr, outcome,
+	    SMLM_RELEASE);
+	(void)fflush(stdout);
+}
+
 /* ---- what the command holds --------------------------------------------- */
 
 /*
@@ -369,17 +404,6 @@ hold_board(computer_t *c)
 	return (true);
 }
 
-/* How smlm exits when a command that had the board ended so. */
-static int
-status_of(const board_outcome_t *o)
-{
-	if (o->end == BOARD_RUNS || o->end == BOARD_CLEARED ||
-	    o->end == BOARD_LEFT || (o->end == BOARD_PROGRAM_ENDED &&
-	    !board_has_fault(&o->report)))
-		return (HOST_EXIT_SUCCESS);
-	return (o->changed ? HOST_EXIT_FAILED : HOST_EXIT_REFUSED);
-}
-
 /* The work on the board, with its words; smlm's exit status. */
 static int
 work(computer_t *c, const board_program_t *program)
@@ -404,9 +428,10 @@ work(computer_t *c, const board_program_t *program)
 		.is_read = is_read,
 		.found = found,
 		.fares = fares,
+		.radio = radio,
+		.ended = ended,
 	};
 	board_outcome_t *outcome;
-	int status;
 
 	if (!hold_board(c))
 		return (HOST_EXIT_REFUSED);
@@ -416,11 +441,8 @@ work(computer_t *c, const board_program_t *program)
 		return (HOST_EXIT_REFUSED);
 	}
 	board_write_slot(&host, program, outcome);
-	status = status_of(outcome);
-	board_say(status == HOST_EXIT_SUCCESS ? stdout : stderr, outcome,
-	    SMLM_RELEASE);
 	free(outcome);
-	return (status);
+	return (c->status);
 }
 
 int

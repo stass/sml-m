@@ -1,0 +1,9 @@
+item(id: :smlm_run_fault_during_radio_wait, title: "A fault during smlm run's wait for the radio is told late, or not when the firmware then fails", severity: :low) {
+  body(text: """
+    While smlm run waits for the radio of a project's program (tools/smlm/board.c, hear_radio) it
+    takes only the radio from the reports. A process that faults and starts again meanwhile is told
+    by the next opening of the console, at most seven seconds later. If the board's firmware fails
+    in between, the watchdog brings its loader and that fault is never told; that the board
+    fell back is. One listener for the program and the radio would close it.
+    """).
+}

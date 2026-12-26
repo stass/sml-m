@@ -57,6 +57,10 @@ main(int argc, char **argv)
 	bad |= write_seed(argv[1], "stay", SMLM_FUZZ_SERIAL_BOARD_STAY,
 	    IDENTITY "none\nend\n" LOADED RESULT PRESENT "app running\nend\n"
 	    IDENTITY PRESENT "app stopped\nend\n");
+	bad |= write_seed(argv[1], "radio", SMLM_FUZZ_SERIAL_BOARD_RADIO,
+	    IDENTITY "none\nsilent\nend\n" LOADED RESULT PRESENT
+	    "app running\nsilent\nend\n" IDENTITY PRESENT
+	    "app running\nstarted 3f2a 00000000\nadvertises\nend\n");
 	bad |= write_seed(argv[1], "stop", SMLM_FUZZ_SERIAL_BOARD_STOP,
 	    IDENTITY "foreign\nend\n" OPENING RESULT "none\nend\n");
 	bad |= write_seed(argv[1], "refused", 0, IDENTITY OPENING

@@ -240,6 +240,34 @@ test_refused_device(smlm_unit_t *unit)
 	    "admit what the line asks for (requested_end_refused).\n" NOT_UNTIL));
 }
 
+/* The radio's needs, which name no device of the person's, are left out. */
+static void
+test_running(smlm_unit_t *unit)
+{
+	project_need_t needs[] = {
+	    { 0, "Bluetooth.characteristic", "color", "BLUETOOTH" },
+	    { 2, "Pwm.output", "green", "LD2G" },
+	    { 3, "Pwm.output", "red", "LD2R" },
+	    { 0, "Bluetooth.advertisement", "advertisement", "BLUETOOTH" } };
+	const project_t lamp = { .needs = needs, .need_count = 4 };
+	const project_t beacon = { .needs = needs, .need_count = 1 };
+	FILE *f = tmpfile();
+
+	SMLM_CHECK(unit, f != NULL);
+	board_say_running(f, &lamp);
+	keep(f);
+	SMLM_CHECK(unit, says("Running. green is LD2G, red is LD2R. It starts by "
+	    "itself whenever the board has power.\nCtrl-C ends this command and "
+	    "leaves the program running.\n"));
+	f = tmpfile();
+	SMLM_CHECK(unit, f != NULL);
+	board_say_running(f, &beacon);
+	keep(f);
+	SMLM_CHECK(unit, says("Running. It starts by itself whenever the board "
+	    "has power.\nCtrl-C ends this command and leaves the program "
+	    "running.\n"));
+}
+
 static void
 test_refused_memory(smlm_unit_t *unit)
 {
@@ -276,6 +304,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_find),
 	SMLM_UNIT_CASE(test_places),
 	SMLM_UNIT_CASE(test_refused_device),
+	SMLM_UNIT_CASE(test_running),
 	SMLM_UNIT_CASE(test_refused_memory),
 	SMLM_UNIT_CASE(test_refused_image),
 };

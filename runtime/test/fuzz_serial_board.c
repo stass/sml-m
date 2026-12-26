@@ -208,6 +208,29 @@ fares(void *context, const board_program_t *program,
 	(void)report;
 }
 
+static void
+radio(void *context, const board_program_t *program,
+    const smlm_slot_radio_t *heard, bool ended)
+{
+	FILE *const f = tmpfile();
+
+	(void)context;
+	REQUIRE(f != NULL && program->bluetooth.asks);
+	bluetooth_say(f, &program->bluetooth, heard, ended);
+	check_words(f);
+}
+
+static void
+ended(void *context, const board_outcome_t *outcome)
+{
+	FILE *const f = tmpfile();
+
+	(void)context;
+	REQUIRE(f != NULL);
+	board_say(f, outcome, "0.1");
+	check_words(f);
+}
+
 int
 LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
@@ -216,7 +239,9 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	const uint8_t flags = size == 0 ? 0 : data[0];
 	const board_program_t program = { .image = image,
 	    .size = sizeof(image), .project = (flags &
-	    SMLM_FUZZ_SERIAL_BOARD_STAY) != 0 ? &project : NULL };
+	    SMLM_FUZZ_SERIAL_BOARD_STAY) != 0 ? &project : NULL,
+	    .bluetooth = { .asks = (flags & SMLM_FUZZ_SERIAL_BOARD_RADIO) != 0,
+	    .name_untrusted = "A \x1b[2J lamp" } };
 	board_outcome_t *const outcome = malloc(sizeof(*outcome));
 	uint8_t *const bytes = malloc(size + 1);
 	uint8_t *const said = malloc(size + 1);
@@ -227,8 +252,8 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	    .read_port = read_port, .write_port = write_port,
 	    .close_port = close_port, .draw = draw, .now_ms = now_ms,
 	    .sleep_ms = sleep_ms, .interrupted = interrupted,
-	    .is_read = is_read, .found = found, .fares = fares };
-	FILE *f;
+	    .is_read = is_read, .found = found, .fares = fares,
+	    .radio = radio, .ended = ended };
 
 	REQUIRE(outcome != NULL && bytes != NULL && said != NULL);
 	if (size > 1)
@@ -242,10 +267,6 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	    NULL : &program, outcome);
 	if (outcome->end == BOARD_RUNS || outcome->end == BOARD_CLEARED)
 		REQUIRE(in.wrote && was_given(&in, "result "));
-	f = tmpfile();
-	REQUIRE(f != NULL);
-	board_say(f, outcome, "0.1");
-	check_words(f);
 	free(said);
 	free(bytes);
 	free(outcome);

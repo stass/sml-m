@@ -40,6 +40,16 @@ enum {
 	CONSOLE_READ_MS = 100,
 	/* A console that was lost, or a board gone into its loader. */
 	AGAIN_MS = 3000,
+	/*
+	 * The radio's start behind the program's, with several pauses before a
+	 * refused advertisement is tried again.
+	 */
+	RADIO_MS = 5000,
+	/*
+	 * One opening of the console to hear of the radio: a board that cannot see
+	 * it opened reports at least once in it.
+	 */
+	LOOK_MS = 2 * SMLM_SLOT_REPORT_INTERVAL_MS,
 };
 
 /* A short wait between two looks at the board. */
@@ -664,6 +674,91 @@ follow(board_t *b)
 	}
 }
 
+/* ---- the radio of a program that asks for it ------------------------------- */
+
+/*
+ * Opens the console anew and takes the reports of the board's program, until one
+ * settles the radio, the console is lost or the look is over.  A board that sees
+ * its console opened reports then, and otherwise only a change, so the last report
+ * says what holds.  False, with *report as it was, when none came.
+ */
+static bool
+look_at_radio(board_t *b, smlm_slot_report_t *report)
+{
+	const int64_t ends = board_now(b) + LOOK_MS;
+	smlm_slot_reader_t reader;
+	uint8_t bytes[256];
+	bool heard = false;
+	board_end_t end;
+	int count = 0;
+
+	serial_board_close(b);
+	if (whereabouts(b) != BOARD_RUNS || !open_console(b)) {
+		b->host->sleep_ms(b->host->context, POLL_MS);
+		return (false);
+	}
+	smlm_slot_reader_begin(&reader);
+	while (count != BOARD_CONSOLE_LOST && board_now(b) < ends &&
+	    !is_over(b) && !(heard && bluetooth_is_settled(&report->radio))) {
+		count = read_console(b, bytes, sizeof(bytes));
+		for (int i = 0; i < count; i++) {
+			if (smlm_slot_reader_take(&reader, bytes[i]) !=
+			    SMLM_SLOT_READING_WHOLE)
+				continue;
+			end = board_judge(b, &reader.report);
+			if (end != BOARD_RUNS && end != BOARD_NOT_STARTED &&
+			    end != BOARD_PROGRAM_ENDED)
+				continue;
+			*report = reader.report;
+			heard = true;
+		}
+	}
+	close_console(b);
+	return (heard && count != BOARD_CONSOLE_LOST);
+}
+
+/*
+ * Tells what became of the program's radio, once a report settles it or the wait
+ * for that is over; nothing when the person ends the command before, nor of a
+ * program that has ended when nobody was told so yet: that comes first.  What the
+ * outcome has of the program stays.  That a radio did not start is told only on
+ * the word of a report that came last.
+ */
+static void
+hear_radio(board_t *b)
+{
+#ifdef SMLM_BOARD_SEED_RADIO_UNWAITED
+	/* Seeded fault: one look has the radio's last word. */
+	const int64_t ends = board_now(b);
+#else
+	const int64_t ends = board_now(b) + (b->radio_waited ? 0 : RADIO_MS);
+#endif
+	smlm_slot_report_t report = b->out->report;
+	bool heard = true, ended;
+
+	if (!b->out->program.bluetooth.asks)
+		return;
+	if (!bluetooth_is_settled(&report.radio)) {
+		do {
+			heard = look_at_radio(b, &report);
+			if (is_over(b))
+				return;
+		} while (!(heard && bluetooth_is_settled(&report.radio)) &&
+		    board_now(b) < ends);
+		b->radio_waited = true;
+	}
+#ifndef SMLM_BOARD_SEED_RADIO_STALE
+	/* Seeded fault: without this, a board that went away has said it. */
+	if (!heard)
+		report.radio = (smlm_slot_radio_t){ .state = 0 };
+#endif
+	ended = board_judge(b, &report) == BOARD_PROGRAM_ENDED;
+	if (!ended || b->out->end == BOARD_PROGRAM_ENDED ||
+	    b->out->program.project == NULL)
+		b->host->radio(b->host->context, &b->out->program,
+		    &report.radio, ended);
+}
+
 /*
  * Hears of a program that runs until there is no more to hear.  Each opening
  * of the console brings a report of what holds then, so nothing that still
@@ -672,14 +767,18 @@ follow(board_t *b)
 static void
 stay(board_t *b)
 {
-	bool again = true;
+	bool again;
 
 	b->host->fares(b->host->context, &b->out->program, &b->out->was,
 	    &b->out->report);
+	hear_radio(b);
+	again = open_again(b);
+	/* It was told of the processes, though the console was opened anew. */
 	b->out->was = b->out->report;
-	while (again && open_again(b)) {
+	while (again) {
 		again = follow(b);
 		close_console(b);
+		again = again && open_again(b);
 	}
 #ifdef SMLM_BOARD_SEED_LEAVES_STOPPED
 	/* Seeded fault: the program is taken away with the command. */
@@ -737,5 +836,10 @@ board_write_slot(const board_host_t *host, const board_program_t *program,
 	if (find_the_board(&b) && (b.serial ? serial_board_write(&b) :
 	    usb_board_write(&b)) && out->program.project != NULL)
 		stay(&b);
+	host->ended(host->context, out);
+	/* Of a program that nobody stays with, or that has ended. */
+	if (out->end == BOARD_PROGRAM_ENDED ||
+	    (out->end == BOARD_RUNS && out->program.project == NULL))
+		hear_radio(&b);
 	serial_board_close(&b);
 }

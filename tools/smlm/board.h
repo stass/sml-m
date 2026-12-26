@@ -23,7 +23,10 @@
  *  5. the board is restarted;
  *  6. its firmware's report says what the slot holds and how it fares;
  *  7. a project's program that runs is listened to until it stops, the board
- *     is gone or the person interrupts.  Nothing is sent to the board for it.
+ *     is gone or the person interrupts.  Nothing is sent to the board for it;
+ *  8. of a program that uses the radio, a report of what became of it is waited
+ *     for, at most a stated time: before step 7, and last, once the command has
+ *     said how it ended, of a program that has ended or that has no project.
  *
  * Before each command that changes the board, the board that step 3 identified
  * must be the only one still.  Nothing here says that a program runs, or that
@@ -38,6 +41,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "bluetooth_words.h"
 #include "fault_words.h"
 #include "project.h"
 #include "serial_ports.h"
@@ -54,15 +58,16 @@
 /*
  * A program for a board: its image, of 1 to BOARD_IMAGE_BYTES bytes, that the
  * caller has judged, the project that it was built from, or NULL, and what the
- * image says of a fault.
+ * image says of a fault and asks of the radio.
  */
 typedef struct board_program board_program_t;
 
 struct board_program {
-	const uint8_t	*image;
-	size_t		size;
-	const project_t	*project;
-	fault_image_t	faults;
+	const uint8_t		*image;
+	size_t			size;
+	const project_t		*project;
+	fault_image_t		faults;
+	bluetooth_image_t	bluetooth;
 };
 
 /*
@@ -89,6 +94,7 @@ struct board_port {
  * which may be open at a time.  context is handed to each call.
  */
 typedef struct board_host board_host_t;
+typedef struct board_outcome board_outcome_t;
 
 struct board_host {
 	void		*context;
@@ -133,6 +139,16 @@ struct board_host {
 			    const board_program_t *program,
 			    const smlm_slot_report_t *was,
 			    const smlm_slot_report_t *report);
+	/*
+	 * What became of the radio that the program asks for, state 0 of it being
+	 * that the board did not say; ended says that the program has.
+	 */
+	void		(*radio)(void *context,
+			    const board_program_t *program,
+			    const smlm_slot_radio_t *radio, bool ended);
+	/* How the command ended; only radio() can follow. */
+	void		(*ended)(void *context,
+			    const board_outcome_t *outcome);
 };
 
 /* How a command ended. */
@@ -203,8 +219,6 @@ typedef enum board_end {
  * firmware, and memory_failed that it could not write its memory.  ports are
  * the port_count serial ports on which no board was heard.
  */
-typedef struct board_outcome board_outcome_t;
-
 struct board_outcome {
 	board_end_t		end;
 	bool			stop;

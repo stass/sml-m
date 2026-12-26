@@ -27,6 +27,7 @@ enum {
 	SMLM_FUZZ_SERIAL_BOARD_STAY = 2,	/* smlm run of a project */
 	SMLM_FUZZ_SERIAL_BOARD_REPAIR = 4,	/* each line's check */
 	SMLM_FUZZ_SERIAL_BOARD_LOST = 8,	/* the port goes with the input */
+	SMLM_FUZZ_SERIAL_BOARD_RADIO = 16,	/* the program asks for one */
 };
 
 /* The number that the command draws. */

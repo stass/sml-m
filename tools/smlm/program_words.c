@@ -51,16 +51,35 @@ say_place(FILE *to, const project_t *project, uint32_t line)
 
 /* ---- a program that runs --------------------------------------------------- */
 
+/*
+ * Whether the need is of the radio, which no line of the project file names a
+ * device for.
+ */
+static bool
+is_radio(const project_need_t *need)
+{
+	static const char structure[] = "Bluetooth.";
+
+	return (strncmp(need->kind_untrusted, structure,
+	    sizeof(structure) - 1) == 0);
+}
+
 void
 board_say_running(FILE *to, const project_t *project)
 {
+	bool named = false;
+
 	fputs("Running. ", to);
 	for (size_t i = 0; project != NULL && i < project->need_count; i++) {
+		if (is_radio(&project->needs[i]))
+			continue;
+		fputs(named ? ", " : "", to);
 		put(to, project->needs[i].field_untrusted);
 		fputs(" is ", to);
 		put(to, project->needs[i].asked_untrusted);
-		fputs(i + 1 < project->need_count ? ", " : ". ", to);
+		named = true;
 	}
+	fputs(named ? ". " : "", to);
 	fputs("It starts by itself whenever the board has power.\n", to);
 	if (project != NULL)
 		fputs("Ctrl-C ends this command and leaves the program "

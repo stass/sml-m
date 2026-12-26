@@ -493,6 +493,25 @@ fares(void *context, const board_program_t *program,
 	fclose(f);
 }
 
+/* No board of the model has a radio, and no program here asks for one. */
+static void
+radio(void *context, const board_program_t *program,
+    const smlm_slot_radio_t *heard, bool ended)
+{
+	(void)context;
+	(void)program;
+	(void)heard;
+	(void)ended;
+	abort();
+}
+
+static void
+ended(void *context, const board_outcome_t *outcome)
+{
+	(void)context;
+	(void)outcome;
+}
+
 /* ---- the cases' own steps -------------------------------------------------- */
 
 /* Puts a program in the slot, with the header that the writer makes of it. */
@@ -550,6 +569,8 @@ command(const uint8_t *bytes, size_t size)
 		.is_read = is_read,
 		.found = found,
 		.fares = fares,
+		.radio = radio,
+		.ended = ended,
 	};
 	const board_program_t program = { .image = bytes, .size = size,
 	    .project = model.project };

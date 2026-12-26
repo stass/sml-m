@@ -410,14 +410,19 @@ if(NOT CMAKE_CROSSCOMPILING)
 		    "source for it")
 	endif()
 	add_library(smlm_board STATIC)
-	foreach(source IN ITEMS board.c board_lines.c board_words.c console.c
-	    fault_words.c new_project.c own_path.c picotool.c program_words.c
-	    project.c serial_board.c serial_ports.c source_map.c tool_run.c usb_text.c ${smlm_usb_devices})
+	foreach(source IN ITEMS bluetooth_words.c board.c board_lines.c
+	    board_words.c console.c fault_words.c new_project.c own_path.c
+	    picotool.c program_words.c project.c serial_board.c serial_ports.c
+	    source_map.c tool_run.c usb_text.c ${smlm_usb_devices})
 		target_sources(smlm_board PRIVATE
 		    ${smlm_root}/tools/smlm/${source})
 	endforeach()
 	target_include_directories(smlm_board PUBLIC ${smlm_root}/tools/smlm)
 	target_link_libraries(smlm_board PUBLIC smlm_slot smlm_section_file smlmicro)
+	# An image for a board is judged by the kinds that its firmware has, and
+	# the radio's are among them.
+	smlm_need_kinds("smlm run")
+	target_link_libraries(smlm_board PRIVATE smlm_kinds)
 	if(APPLE)
 		target_link_libraries(smlm_board PUBLIC "-framework IOKit"
 		    "-framework CoreFoundation")
@@ -429,8 +434,6 @@ if(NOT CMAKE_CROSSCOMPILING)
 	target_link_libraries(smlm_board_command PUBLIC smlm_board)
 	target_link_libraries(smlm_board_command PRIVATE smlm_posix smlmicro)
 
-	# An image for a board is judged by the kinds that its firmware has.
-	smlm_need_kinds("smlm run")
 	# smlm, and the same on a computer that has no board, for the tests that
 	# start its commands for one.
 	add_executable(smlm)
@@ -509,6 +512,13 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	target_include_directories(test_source_map PRIVATE test)
 	target_link_libraries(test_source_map PRIVATE smlm_board smlm_unit)
 	add_test(NAME test_source_map COMMAND test_source_map)
+	# What an image asks of the radio, on images laid out here.
+	add_executable(test_bluetooth_words
+	    ${smlm_root}/tools/smlm/test/test_bluetooth_words.c)
+	target_include_directories(test_bluetooth_words PRIVATE src test)
+	target_link_libraries(test_bluetooth_words PRIVATE smlm_board
+	    smlm_container_samples smlm_test_base smlm_kinds smlm_unit)
+	add_test(NAME test_bluetooth_words COMMAND test_bluetooth_words)
 	add_executable(test_board_tools
 	    ${smlm_root}/tools/smlm/test/test_board_tools.c)
 	target_include_directories(test_board_tools PRIVATE test)
@@ -518,8 +528,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "SMLM_FUZZ_BOARD_TEXT_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/board_text\"")
 	add_test(NAME test_board_tools COMMAND test_board_tools)
 	if(SMLM_SANITIZE)
-		set_tests_properties(test_board test_board_tools test_project
-		    test_serial_board PROPERTIES
+		set_tests_properties(test_bluetooth_words test_board
+		    test_board_tools test_project test_serial_board PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")
 	endif()
 
@@ -532,7 +542,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# that an interrupt removes from the board, another image's lines shown,
 	# the line of the code after a fault, a line of the library's shown as the
 	# program's, a chain of calls without an end, a name of the source printed
-	# as it came, and a process that a run started left behind.
+	# as it came, a radio's name printed as it came, and a process that a run
+	# started left behind.
 	foreach(seed_case IN ITEMS
 	    "image_first|board.c|test_board|test_cut_writes|starts != STARTS_DAMAGED"
 	    "any_firmware|board.c|test_board|test_foreign_board|load_image.. is"
@@ -545,6 +556,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "next_run|source_map.c|test_source_map|test_places|source_map_at"
 	    "library_line|source_map.c|test_source_map|test_places|source_map_stop"
 	    "call_after|source_map.c|test_source_map|test_refused|!source_map_read"
+	    "raw_radio_name|bluetooth_words.c|test_bluetooth_words|test_words|says"
 	    "raw_source_name|fault_words.c|test_source_map|test_words|says"
 	    "group_left|tool_run.c|test_board_tools|test_run_ends_all|!left")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
@@ -557,9 +569,10 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		set(name ${test}_seed_${seed})
 		add_executable(${name} ${smlm_root}/tools/smlm/test/${test}.c
 		    ${smlm_root}/tools/smlm/${source})
-		target_include_directories(${name} PRIVATE test)
+		target_include_directories(${name} PRIVATE src test)
 		target_link_libraries(${name} PRIVATE smlm_fuzz_board_text
-		    smlm_board smlm_unit)
+		    smlm_board smlm_container_samples smlm_test_base smlm_kinds
+		    smlm_unit)
 		target_compile_definitions(${name} PRIVATE
 		    SMLM_BOARD_SEED_${seed_macro}
 		    "SMLM_FUZZ_BOARD_TEXT_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/board_text\"")
@@ -576,9 +589,12 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# built and judged alike: a port taken for a board that said nothing, a
 	# loader's line and a report taken without the command's number, a request
 	# without the newline before it, a request to a port that came back and
-	# has not said who the board is, and a failure of the firmware after the
-	# program's start passed over.
+	# has not said who the board is, a failure of the firmware after the
+	# program's start passed over; and, in board.c (SMLM_BOARD_SEED_*), a radio
+	# not waited for, and one called silent of a board that went away.
 	foreach(seed_case IN ITEMS
+	    "radio_unwaited|test_radio_of_image|says"
+	    "radio_stale|test_radio_cut|says_last"
 	    "unheard|test_silent_ports|desk.wrote.0. is [0-9]+, expected 0"
 	    "any_number|test_forged_lines|desk.astray is [0-9]+, expected 0"
 	    "any_report|test_forged_report|desk_holds.NULL, 0."
@@ -593,11 +609,13 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		set(name test_serial_board_seed_${seed})
 		add_executable(${name} ${smlm_desk}
 		    ${smlm_root}/tools/smlm/test/test_serial_board.c
+		    ${smlm_root}/tools/smlm/board.c
 		    ${smlm_root}/tools/smlm/serial_board.c)
 		target_include_directories(${name} PRIVATE test)
 		target_link_libraries(${name} PRIVATE smlm_fuzz_serial_board
 		    smlm_board smlm_loader smlm_unit)
 		target_compile_definitions(${name} PRIVATE
+		    SMLM_BOARD_SEED_${seed_macro}
 		    SMLM_SERIAL_SEED_${seed_macro}
 		    "SMLM_FUZZ_SERIAL_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/serial_board\"")
 		add_test(NAME ${name} COMMAND ${name} ${case})

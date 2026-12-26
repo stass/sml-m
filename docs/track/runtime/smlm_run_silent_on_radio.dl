@@ -6,4 +6,5 @@ item(id: :smlm_run_silent_on_radio, title: "smlm run reads a board's lines of it
     nRF52840 Dongle's ready-made firmware now writes it; no source of tools/smlm looks at it. Until
     then a person sees the lines only by reading the board's serial port.
     """).
+  closed(as: :done, note: "smlm run says under which name a phone finds the board, or after a wait of some five seconds that the radio did not start, and last what the final report gave of the radio of a program that ended (design 28, What smlm run says of the radio).").
 }

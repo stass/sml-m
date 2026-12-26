@@ -1,0 +1,10 @@
+item(id: :radio_silence_without_a_reason, title: "A board whose radio did not start does not say why", severity: :low) {
+  idea(name: :reason_on_the_silent_line, claim: "A closed set of reasons behind the word silent (not asked for, still starting, a part of the table refused, the host failed, the name refused) lets smlm run say what is wrong in place of that the board gives no reason; the three places of start_radio() that give up are where they are known", verdict: :untested, evidence: "None yet: no board has shown a radio that did not start").
+  body(text: """
+    The report's word silent stands for a radio that nothing asked for, one that is starting and one
+    that could not start (spec/slot/README.md). smlm run tells the last from the second by a wait of
+    five seconds, and the person learns only that the board gives no reason. A reason is a change
+    of spec/slot, so of the slot's format, and of the ready-made firmware: worth it with the first
+    failure that a person meets, or with the next change of the format.
+    """).
+}

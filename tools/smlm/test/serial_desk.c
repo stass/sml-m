@@ -27,6 +27,8 @@ enum {
 	AWAY_US = 1500000,
 	WATCHDOG_US = 8000000,
 	INTERVAL_US = SMLM_SLOT_REPORT_INTERVAL_MS * 1000,
+	/* From each state of the radio to its next. */
+	RADIO_US = 700000,
 	NUMBER = 0x5A17C0DE,
 };
 
@@ -54,6 +56,7 @@ static void
 happen(void)
 {
 	desk.happened = true;
+	desk.happened_at = desk.now;
 	switch (desk.event) {
 	case DESK_NOTHING:
 		break;
@@ -200,6 +203,7 @@ start_board(void)
 		desk.due = desk.now + WATCHDOG_US;
 	} else {
 		desk.mode = DESK_NORMAL;
+		desk.started_at = desk.now;
 		smlm_request_reader_begin(&desk.reader,
 		    &desk.board.port.restart, choice.number);
 		desk.due = desk.now;
@@ -212,11 +216,31 @@ identity(void)
 	return (desk.identity != NULL ? desk.identity : BOARD_IDENTITY);
 }
 
+/* The radio's lines now, and in *next when they change, or never. */
+static const char *
+radio_lines(int64_t *next)
+{
+	const char *const *lines = desk.radio;
+
+	*next = INT64_MAX;
+	if (lines == NULL)
+		return ("");
+	for (int64_t at = desk.started_at + RADIO_US; lines[1] != NULL;
+	    at += RADIO_US, lines++) {
+		if (desk.now < at) {
+			*next = at;
+			break;
+		}
+	}
+	return (*lines);
+}
+
 static void
 say_report(void)
 {
 	char line[SMLM_SLOT_ANSWER_LINE_BYTES], digits[3];
 	smlm_slot_program_t program;
+	int64_t next;
 
 	say("\n");
 	if (desk.number != SMLM_SLOT_NO_NUMBER) {
@@ -241,10 +265,14 @@ say_report(void)
 			    program.digest[i]);
 			say(digits);
 		}
-		say(whole_program(&program) ? "\napp running\n" :
-		    "\ndamaged\n");
+		say("\n");
+		say(!whole_program(&program) ? "damaged\n" :
+		    desk.app == NULL ? "app running\n" :
+		    desk.app_later != NULL && desk.now >= desk.started_at +
+		    RADIO_US ? desk.app_later : desk.app);
 		break;
 	}
+	say(radio_lines(&next));
 	say("end\n");
 	if (desk.prints != NULL && whole_program(&program))
 		say(desk.prints);
@@ -254,14 +282,20 @@ say_report(void)
 static void
 work(void)
 {
+	int64_t next;
+
 	switch (desk.mode) {
 	case DESK_OFF:
 		start_board();
 		break;
 	case DESK_NORMAL:
 		say_report();
-		/* A board that sees its port opened says no more until then. */
-		desk.due = desk.leaves ? INT64_MAX :
+		/*
+		 * A board that sees its port opened says no more until then or
+		 * until a change.
+		 */
+		(void)radio_lines(&next);
+		desk.due = desk.leaves ? next :
 		    desk.to_host.busy_until / 1000 + INTERVAL_US;
 		break;
 	case DESK_LOAD:
@@ -486,7 +520,7 @@ static bool
 is_read(void *context)
 {
 	(void)context;
-	return (true);
+	return (desk.unread_at == 0 || desk.now < desk.unread_at);
 }
 
 /* Adds to what the desk's person was told what the words say. */
@@ -533,6 +567,30 @@ fares(void *context, const board_program_t *program,
 	words_close(f, desk.said, sizeof(desk.said));
 }
 
+static void
+radio(void *context, const board_program_t *program,
+    const smlm_slot_radio_t *heard, bool ended)
+{
+	FILE *const f = words_open();
+
+	(void)context;
+	if (f == NULL)
+		return;
+	bluetooth_say(f, &program->bluetooth, heard, ended);
+	if (desk.is_over)
+		words_close(f, desk.last, sizeof(desk.last));
+	else
+		words_close(f, desk.said, sizeof(desk.said));
+}
+
+static void
+ended(void *context, const board_outcome_t *outcome)
+{
+	(void)context;
+	(void)outcome;
+	desk.is_over = true;
+}
+
 const board_host_t	desk_host = {
 	.directory = "/nonexistent",
 	.list = list_devices,
@@ -549,6 +607,8 @@ const board_host_t	desk_host = {
 	.is_read = is_read,
 	.found = found,
 	.fares = fares,
+	.radio = radio,
+	.ended = ended,
 };
 
 /* ---- the desk's own steps --------------------------------------------------------- */
@@ -582,10 +642,11 @@ desk_command(const uint8_t *image, size_t size, const project_t *project,
     char *out, size_t room)
 {
 	const board_program_t program = { .image = image, .size = size,
-	    .project = project };
+	    .project = project, .bluetooth = desk.bluetooth };
 	FILE *f;
 
-	desk.said[0] = '\0';
+	desk.said[0] = desk.last[0] = '\0';
+	desk.is_over = false;
 	board_write_slot(&desk_host, image != NULL ? &program : NULL,
 	    &desk.outcome);
 	for (size_t i = 0; i < DESK_PORTS; i++)

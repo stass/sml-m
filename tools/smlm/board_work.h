@@ -21,6 +21,7 @@
  * device is the one RP2040, as last taken from the list; ran says that a
  * firmware ran on it when the command began.  serial: the board is the one heard
  * on the serial port where instead, open as port, or -1 while it is not.
+ * radio_waited: the radio had its time to start and is not waited for again.
  */
 typedef struct board {
 	const board_host_t	*host;
@@ -32,6 +33,7 @@ typedef struct board {
 	bool			 serial;
 	serial_port_t		 where;
 	int			 port;
+	bool			 radio_waited;
 	uint8_t			 digest[SMLM_SHA256_BYTES];
 	char			 image_path[FILE_PATH];
 	char			 header_path[FILE_PATH];

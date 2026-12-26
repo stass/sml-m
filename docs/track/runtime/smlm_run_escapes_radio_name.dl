@@ -1,0 +1,9 @@
+item(id: :smlm_run_escapes_radio_name, title: "smlm run shows a board's name with letters past ASCII as escaped bytes", severity: :low) {
+  idea(name: :visible_letters_through_the_funnel, claim: "put_untrusted() can pass valid UTF-8 whose characters are visible and turn no text around, and escape the rest, as the rule on text from untrusted sources asks; a table of the invisible and the turning characters settles what it costs", verdict: :untested, evidence: "None yet").
+  body(text: """
+    A project file may state a name with an umlaut, which a phone shows as written, and smlm run
+    writes that letter as two escaped bytes. The funnel of the tools escapes every byte past
+    ASCII (tools/smlm-verify/section_file.h), which is safe and here hides the one thing that the
+    line is for. The same holds of the names in every other message.
+    """).
+}

@@ -622,6 +622,221 @@ test_stay(smlm_unit_t *unit)
 	desk_clear();
 }
 
+/* ---- the radio of a program that asks for it ---------------------------------------------- */
+
+#define	NOT_STARTED	"The board's radio did not start, so no phone finds "	\
+		"the board. The board gives no reason. Unplug it, plug it in "	\
+		"and run this again.\n"
+#define	NOT_SAID	"The board has not said what became of its radio.\n"
+#define	FINDS		"A phone finds the board as \"Color lamp\".\n"
+#define	ADVERTISES	"started 3f2a 00000000\nadvertises\n"
+#define	STOPPED		"app stopped\nprocess 00000000 00000000 stopped "	\
+		"00000000\nreturned\n"
+
+static const char *const	starts[] = { "silent\n",
+	"started 3f2a 00000000\noutstanding\n", ADVERTISES, NULL };
+static const char *const	never[] = { "silent\n", NULL };
+
+/* A desk whose board says these of its radio, for a program that asks for it. */
+static void
+lay_radio(const char *const radio[], bool leaves)
+{
+	lay();
+	desk.radio = radio;
+	desk.leaves = leaves;
+	desk.bluetooth = (bluetooth_image_t){ .asks = true,
+	    .name_untrusted = "Color lamp" };
+}
+
+/* Whether the last words, behind those of the command's end, are these. */
+static bool
+says_last(const char *text)
+{
+	if (strcmp(desk.last, text) == 0)
+		return (true);
+	fprintf(stderr, "said last: %s", desk.last);
+	return (false);
+}
+
+static void
+test_radio_of_image(smlm_unit_t *unit)
+{
+	static const char *const mute[] = { "started 3f2a 00000000\n", NULL };
+	static const struct {
+		const char *const	*radio;
+		const char		*last;
+	} radios[] = {
+		{ starts, FINDS },
+		{ never, NOT_STARTED },
+		{ mute, "The board's radio started, but the board does not "
+		    "advertise, so no phone finds it. Unplug it, plug it in and "
+		    "run this again.\n" },
+		{ NULL, NOT_SAID },
+	};
+
+	for (int i = 0; i < 8; i++) {
+		lay_radio(radios[i / 2].radio, i % 2 != 0);
+		SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+		SMLM_CHECK(unit, says(RUNS) && says_last(radios[i / 2].last));
+		/* The whole command, of which the wait for the radio is 7 s. */
+		SMLM_CHECK(unit, desk.now < 1000000 + 15 * 1000000);
+		desk_clear();
+	}
+	/* A program that asks for no radio. */
+	lay_radio(starts, true);
+	desk.bluetooth.asks = false;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK(unit, says(RUNS) && says_last(""));
+	desk_clear();
+}
+
+/*
+ * A program that ended before the radio started, on a board that serves on; and
+ * what the board's next start says of it changes nothing of how it ended.
+ */
+static void
+test_radio_of_ended(smlm_unit_t *unit)
+{
+	static const char *const connects[] = { "silent\n",
+	    "started 3f2a 00000000\nconnected\noutstanding\n", NULL };
+
+	for (int i = 0; i < 4; i++) {
+		lay_radio(connects, i / 2 != 0);
+		desk.app = STOPPED;
+		desk.bluetooth.name_untrusted[0] = '\0';
+		SMLM_CHECK_EQ(unit, desk_command(image, SMALL, i % 2 != 0 ?
+		    &project : NULL, words, sizeof(words)),
+		    BOARD_PROGRAM_ENDED);
+		SMLM_CHECK(unit, says("The program came to its end. The board is "
+		    "ready.\n"));
+		SMLM_CHECK(unit, says_last("A phone is still connected to the "
+		    "board, whose name is \"SMLMicro-3F2A\", and what it writes "
+		    "reaches no program.\nThe radio has not yet taken the last "
+		    "change of what the board advertises.\n"));
+		desk_clear();
+	}
+	lay_radio(starts, false);
+	desk.app = STOPPED;
+	desk.app_later = "app running\n";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, says("The program came to its end. The board is "
+	    "ready.\n") && says_last(FINDS));
+	desk_clear();
+}
+
+/* How often the text stands in what the desk's person was told. */
+static int
+times_said(const char *text)
+{
+	const char *at = desk.said;
+	int count = 0;
+
+	while ((at = strstr(at, text)) != NULL) {
+		at += strlen(text);
+		count++;
+	}
+	return (count);
+}
+
+/*
+ * A program that runs and is stayed with: one word of its radio, and a fault that
+ * was told before it is not told again.
+ */
+static void
+test_radio_while_running(smlm_unit_t *unit)
+{
+	for (int i = 0; i < 4; i++) {
+		lay_radio(i / 2 == 0 ? starts : never, i % 2 != 0);
+		desk.app = "app running\nprocess 00000000 00000000 live 00000001"
+		    "\nfaulted divide_by_zero 00000010\n";
+		desk.interrupt_at = 30 * 1000000;
+		SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
+		    sizeof(words)), BOARD_LEFT);
+		SMLM_CHECK(unit, says("\nThe program runs on. To stop it: smlm "
+		    "stop\n") && says_last(""));
+		SMLM_CHECK_EQ(unit, times_said("DivideByZero"), 1);
+		SMLM_CHECK_EQ(unit, times_said(FINDS), i / 2 == 0);
+		SMLM_CHECK_EQ(unit, times_said(NOT_STARTED), i / 2 != 0);
+		desk_clear();
+	}
+}
+
+/* A program that ends while its radio is waited for: that is said first. */
+static void
+test_radio_of_ending(smlm_unit_t *unit)
+{
+	for (int leaves = 0; leaves < 2; leaves++) {
+		lay_radio(starts, leaves != 0);
+		desk.app = "app running\n";
+		desk.app_later = STOPPED;
+		SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
+		    sizeof(words)), BOARD_PROGRAM_ENDED);
+		SMLM_CHECK_EQ(unit, times_said("A phone"), 0);
+		SMLM_CHECK(unit, says_last("A phone still finds the board as "
+		    "\"Color lamp\", and what it writes reaches no program.\n"));
+		desk_clear();
+	}
+}
+
+/* The person ends the command, or reads no more, while it waits for the radio. */
+static void
+test_radio_interrupted(smlm_unit_t *unit)
+{
+	int64_t ran;
+
+	lay_radio(never, true);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	ran = desk.now;
+	desk_clear();
+	for (int reads = 0; reads < 2; reads++) {
+		lay_radio(never, true);
+		*(reads ? &desk.interrupt_at : &desk.unread_at) =
+		    ran - 2 * 1000000;
+		SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+		SMLM_CHECK(unit, desk.now < ran - 2 * 1000000 + 200000);
+		SMLM_CHECK(unit, says(RUNS) && says_last(""));
+		desk_clear();
+	}
+}
+
+/*
+ * Each byte in turn is lost on the way of a board that says a change once, and
+ * each is the last before the cable comes out for good: nothing false is said.
+ */
+static void
+test_radio_cut(smlm_unit_t *unit)
+{
+	size_t finds = 0, unsaid = 0, total = 1;
+
+	for (size_t at = 0; at < total; at++) {
+		lay_radio(starts, true);
+		desk.to_host.lose_at = at;
+		desk.to_host.lose_count = 1;
+		if (run(SMALL) == BOARD_RUNS) {
+			SMLM_CHECK(unit, says_last(FINDS));
+			finds++;
+		}
+		total = desk.to_host.carried;
+		desk_clear();
+	}
+	SMLM_CHECK(unit, finds > total / 2);
+	total = 1;
+	for (size_t at = 0; at < total; at++) {
+		lay_radio(never, at % 2 != 0);
+		desk.event = DESK_UNPLUG;
+		desk.event_at = at;
+		/* In its last moments the report was the last there is. */
+		if (run(SMALL) == BOARD_RUNS && desk.unplugged &&
+		    desk.now - desk.happened_at > 200000) {
+			SMLM_CHECK(unit, says_last(NOT_SAID));
+			unsaid++;
+		}
+		total = desk.happened ? at + 2 : at;
+		desk_clear();
+	}
+	SMLM_CHECK(unit, unsaid > 0);
+}
+
 /* ---- the reader ----------------------------------------------------------------------------- */
 
 /* A stream that begins in the middle of a line, and lines past the room. */
@@ -772,6 +987,12 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_cable_words),
 	SMLM_UNIT_CASE(test_interrupted),
 	SMLM_UNIT_CASE(test_stay),
+	SMLM_UNIT_CASE(test_radio_of_image),
+	SMLM_UNIT_CASE(test_radio_of_ended),
+	SMLM_UNIT_CASE(test_radio_while_running),
+	SMLM_UNIT_CASE(test_radio_of_ending),
+	SMLM_UNIT_CASE(test_radio_interrupted),
+	SMLM_UNIT_CASE(test_radio_cut),
 	SMLM_UNIT_CASE(test_reader),
 	SMLM_UNIT_CASE(test_findings_replay),
 	SMLM_UNIT_CASE(test_port_leaves),
