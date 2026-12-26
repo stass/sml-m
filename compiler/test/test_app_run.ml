@@ -22,16 +22,16 @@ let turns = List.map (fun n -> turn n)
 
 let runs name app choices expected =
   Alcotest.test_case name `Quick (fun () ->
-      let run = App_run.run (app ()) choices in
+      let run = App_fixture.run_out (app ()) choices in
       Alcotest.(check (list string)) "the run" expected (App_fixture.text_of run))
 
 (* Every run of the app to its end: each schedule that is ready for more is
    tried with each process that can act. *)
 let every_run app =
   let rec extend reversed =
-    let run = App_run.run app (turns (List.rev reversed)) in
+    let run = App_fixture.run_out app (turns (List.rev reversed)) in
     match run.ending with
-    | Schedule_ended { ready; due = [] } ->
+    | Schedule_ended { ready; due = []; owed = [] } ->
         List.concat_map (fun ({ slot; _ } : Value.address) -> extend (slot :: reversed)) ready
     | Quiet _ -> [ run ]
     | Schedule_ended _ | Sleeps _ | Misfit _ | Evaluation_stopped _ ->
@@ -164,6 +164,7 @@ type seen =
 
 let seen : App_run.event -> seen = function
   | Observed clock -> Clock clock
+  | Started _ | Cleaned _ | Began _ | Halted _ -> Other
   | Fired { count; _ } -> Arrives { from = None; bytes = String.make count '\001' }
   | Signaled _ -> Arrives { from = None; bytes = "\001" }
   | Acted { process; act } -> (
@@ -285,7 +286,7 @@ let arrives name ~ty ~value ~check:holds ~bytes =
           "process 0.0 returns";
           "quiet";
         ]
-        (App_fixture.text_of (App_run.run app (turns [ 0; 0; 0 ]))))
+        (App_fixture.text_of (App_fixture.run_out app (turns [ 0; 0; 0 ]))))
 
 let messages =
   [
@@ -328,7 +329,7 @@ let shared_ref () =
        let val cell = ref 0 in\n\
        (ignore (Service.send (Services.other, cell)); ignore (1 div !cell)) end"
   in
-  match App_run.run app (turns [ 0; 1; 0 ]) with
+  match App_fixture.run_out app (turns [ 0; 1; 0 ]) with
   | exception Internal_error.Stop { what; _ } ->
       Alcotest.(check string)
         "the stop" "Eval: a message that holds a ref, which has no bytes" what
@@ -423,7 +424,7 @@ let places =
 (* ---- A recorded run compared ---- *)
 
 let recorded choices edit whole : App_run.recording =
-  { events = edit (App_run.run (ping_pong ()) choices).events; whole }
+  { events = edit (App_fixture.run_out (ping_pong ()) choices).events; whole }
 
 let compares name ?(app = ping_pong) recording expected =
   Alcotest.test_case name `Quick (fun () ->
@@ -439,7 +440,8 @@ let replaced number act events =
     (fun i (event : App_run.event) : App_run.event ->
       match event with
       | Acted { process; act = _ } when i = number -> Acted { process; act }
-      | Acted _ | Observed _ | Fired _ | Signaled _ -> event)
+      | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ ->
+          event)
     events
 
 let endless = "fun loop () : unit = loop ()\nfun first () = loop ()\nfun second () = ()"
@@ -901,21 +903,22 @@ let raced () =
 
 let every_order app ~last_clock =
   let rec extend clock reversed =
-    let run = App_run.run app (List.rev reversed) in
+    let run = App_fixture.run_out app (List.rev reversed) in
     let later =
       if clock < last_clock then extend (clock + 1) (observe (clock + 1) :: reversed) else []
     in
     match run.ending with
     | Quiet _ -> [ run ]
     | Sleeps _ -> later
-    | Schedule_ended { ready; due } ->
+    | Schedule_ended { ready; due; owed = [] } ->
         List.concat_map (fun process -> extend clock (App_run.Turn { process; supplied = Nothing } :: reversed)) ready
         @ List.concat_map
             (fun ({ owner; token } : App_run.timer) ->
               extend clock (App_run.Fire { process = owner; token } :: reversed))
             due
         @ later
-    | Misfit _ | Evaluation_stopped _ -> Alcotest.fail (App_fixture.ending_text run.ending)
+    | Schedule_ended _ | Misfit _ | Evaluation_stopped _ ->
+        Alcotest.fail (App_fixture.ending_text run.ending)
   in
   extend 0 []
 
@@ -970,7 +973,7 @@ let ticked_late = [ turn 0; observe 5; fire 1; turn 0; turn 0 ]
 
 let compares_time name ?(app = ticking) ?(choices = ticked_late) ?(edit = Fun.id) expected =
   compares name ~app
-    (fun () -> { events = edit (App_run.run (app ()) choices).events; whole = true })
+    (fun () -> { events = edit (App_fixture.run_out (app ()) choices).events; whole = true })
     expected
 
 let with_event number event = List.mapi (fun i old -> if i = number then event else old)
@@ -1021,7 +1024,9 @@ let recorded_times =
       ~choices:[ turn 0 ] "agrees";
     compares_time "a fault Quota that the evaluator does not see"
       ~edit:(fun events ->
-        up_to 1 events @ [ App_run.Acted { process = slot 0; act = Faulted Quota } ])
+        up_to 1 events
+        @ [ App_run.Acted { process = slot 0; act = Faulted Quota };
+            Cleaned { process = slot 0; discarded = 0; begins_at = None } ])
       "agrees as far as the record goes";
     compares_time "a fault Quota of a registration that has a slot"
       ~edit:(fun _ -> [ App_run.Acted { process = slot 0; act = Faulted Quota } ])

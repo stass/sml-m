@@ -32,7 +32,7 @@ let signal device : App_run.choice = Signal { process = slot 0; device }
 
 let gives name app choices expected =
   Alcotest.test_case name `Quick (fun () ->
-      let run = App_run.run app choices in
+      let run = App_fixture.run_out app choices in
       Alcotest.(check (list string)) "the run" expected (App_fixture.text_of run))
 
 (* ---- One operation ---- *)
@@ -409,11 +409,12 @@ let long_operations =
    of the number [at] changed. *)
 let compares name app choices ?(at = 0) ?(change = Fun.id) expected =
   Alcotest.test_case name `Quick (fun () ->
-      let ({ events; _ } : App_run.run) = App_run.run app choices in
+      let ({ events; _ } : App_run.run) = App_fixture.run_out app choices in
       let change i (event : App_run.event) : App_run.event =
         match event with
         | Acted { process; act } when i = at -> Acted { process; act = change act }
-        | Acted _ | Observed _ | Fired _ | Signaled _ -> event
+        | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ ->
+            event
       in
       let verdict = App_run.compare app { events = List.mapi change events; whole = true } in
       Alcotest.(check string) "the verdict" expected (App_run.describe_verdict verdict))

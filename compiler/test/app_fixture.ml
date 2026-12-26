@@ -57,6 +57,19 @@ let app ?(kinds = kinds) ~step_bound (manifest : Manifest.t) text =
       (Match_check.closed closed)
     |> Match_check.closed_program
   in
+  let restarts_of ({ on_fault; on_exit; limit; window_ms } : Container.restart) : Restart_rule.stated =
+    {
+      on_fault =
+        (match on_fault with
+        | Fault_policy_stop -> Stay_ended
+        | Fault_policy_restart -> Restart
+        | Fault_policy_restart_app -> failwith "the evaluator restarts no app");
+      on_return =
+        (match on_exit with Exit_policy_stop -> Stay_ended | Exit_policy_restart -> Restart);
+      limit;
+      window_ms;
+    }
+  in
   let class_of (stated : Manifest.process_class) : App_run.process_class =
     {
       name = stated.name;
@@ -64,6 +77,7 @@ let app ?(kinds = kinds) ~step_bound (manifest : Manifest.t) text =
       start = stated.start;
       slots = stated.slots;
       registrations = Option.value stated.registrations ~default:0;
+      restarts = Option.map restarts_of stated.restart;
     }
   in
   or_fail Eval.describe_stop
@@ -89,15 +103,21 @@ let no_table = (manifest "").app
 let slots_text addresses =
   String.concat ", " (List.map (fun ({ slot; _ } : Value.address) -> string_of_int slot) addresses)
 
+let owed_text : App_run.choice -> string = function
+  | Start { slot; _ } -> Printf.sprintf "start %d" slot
+  | Clean { slot; _ } -> Printf.sprintf "clean %d" slot
+  | Begin { slot; _ } -> Printf.sprintf "begin %d" slot
+  | Halt { slot; _ } -> Printf.sprintf "halt %d" slot
+  | Turn _ | Observe _ | Fire _ | Signal _ -> "no choice that a slot owes"
+
 let ending_text : App_run.ending -> string = function
   | Quiet { waiting = [] } -> "quiet"
   | Quiet { waiting } -> "quiet, waiting: " ^ slots_text waiting
   | Sleeps { waiting; wake } -> Printf.sprintf "until %d, waiting: %s" wake (slots_text waiting)
-  | Schedule_ended { ready; due = [] } -> "ready: " ^ slots_text ready
-  | Schedule_ended { ready; due } ->
-      Printf.sprintf "ready: %s; due: %s" (slots_text ready)
-        (String.concat ", "
-           (List.map (fun ({ token; _ } : App_run.timer) -> string_of_int token) due))
+  | Schedule_ended { ready; due; owed } ->
+      let due = List.map (fun ({ token; _ } : App_run.timer) -> string_of_int token) due in
+      let part name = function [] -> "" | words -> "; " ^ name ^ ": " ^ String.concat ", " words in
+      "ready: " ^ slots_text ready ^ part "due" due ^ part "owed" (List.map owed_text owed)
   | Misfit { choice; misfit } ->
       Printf.sprintf "choice %d: %s" choice
         (match misfit with
@@ -110,9 +130,27 @@ let ending_text : App_run.ending -> string = function
         | Not_a_call -> "not a call"
         | Already_lent -> "already lent"
         | Not_an_opening -> "not an opening"
-        | Not_a_reading -> "not a reading")
+        | Not_a_reading -> "not a reading"
+        | Not_started -> "not started"
+        | App_halted -> "app halted"
+        | Not_owed -> "not owed")
   | Evaluation_stopped { process; stopped } ->
       Printf.sprintf "%s: %s" (slots_text [ process ]) (Eval.describe_stop stopped)
 
+let rec run_out app choices =
+  let run = App_run.run app choices in
+  let is_cleanup = function
+    | App_run.Clean _ -> true
+    | Turn _ | Observe _ | Fire _ | Signal _ | Start _ | Begin _ | Halt _ -> false
+  in
+  match run.ending with
+  | Schedule_ended { owed; _ } when List.exists is_cleanup owed ->
+      run_out app (choices @ List.filter is_cleanup owed)
+  | Schedule_ended _ | Quiet _ | Sleeps _ | Misfit _ | Evaluation_stopped _ -> run
+
 let text_of ({ events; ending } : App_run.run) =
-  List.map App_run.describe_event events @ [ ending_text ending ]
+  let tells : App_run.event -> bool = function
+    | Cleaned { begins_at = None; _ } -> false
+    | Cleaned { begins_at = Some _; _ } | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Began _ | Halted _ -> true
+  in
+  List.map App_run.describe_event (List.filter tells events) @ [ ending_text ending ]

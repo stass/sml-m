@@ -1424,6 +1424,13 @@ each test's comment names its seed).
   held to `spec/mailbox` by `test/test_mailbox.ml` over `mailbox_facts.txt`
   (`mailbox_facts/render.rb`: 70 s, once per change of the spec). All orders of
   a send, a timer, a deadline: `every_order` in `test_app_run.ml`.
+  Ends (M8.4c): each ended process owes `Clean`; a class w/ `restarts` also
+  `Start` (first instruction; time alive counts from it) + `Begin` once the wait is
+  over; a spent allowance -> `Halt` for each live process in slot order, before
+  anything else. `App_run.owed` = the one list of these steps, what `Schedule_ended.owed`
+  gives. `Restart_rule` = history + wait, pure, held to `spec/lifecycle/restarts.dl` by
+  `test/test_restart_rule.ml` over `restart_facts.txt`. Tests:
+  `test/test_app_restart.ml`; elsewhere `App_fixture.run_out` adds the cleanups.
   `basis/process.sml` holds `Time` + `Process` (one hidden structure knows what
   a duration + an instant are); `receiveUntil` = a loop nested in the function, not
   the function calling itself w/ `take`, so that `take` becomes code (test_message_steps

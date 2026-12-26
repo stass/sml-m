@@ -15,7 +15,16 @@
     with a deadline can act again once the clock is there.
 
     Every process that the app starts with exists from the first act on, so
-    its start is no act.  An ended process stays ended.
+    its start is no act.  From its end on nothing reaches a process, and its
+    slot owes a cleanup, which discards what its mailbox held.  Where its class
+    restarts, a wait follows the cleanup, and then the next process of the slot
+    begins at its entry, one generation on: an address of the earlier one is
+    [Closed], and the service names the new one.  Where the restarts of the slot
+    are spent, the app halts for good: its other processes are ended in the order
+    of their slots, before anything else happens, and no process of it begins
+    again.  When a cleanup ends, a wait is over or a process runs its first
+    instruction is the schedule's to say, and all that follows from it is
+    derived.  The evaluator has generations without end, so no slot is retired.
 
     What a run cannot know it does not guess.  The evaluator has no limits, so
     that a mailbox was full, or that a process ended for want of memory, is an
@@ -29,13 +38,15 @@
     numbered from 0, through the classes with [start] above 0 in order and then
     through the others in order, and [start] is at most [slots].  A class with one process
     from the start has a service; services are numbered likewise.  Each process
-    can have [registrations] timers at a time. *)
+    can have [registrations] timers at a time.  [restarts] is what follows an
+    end; without it the processes of the class stay ended. *)
 type process_class = {
   name : string;
   entry : Process_entry.t;
   start : int;
   slots : int;
   registrations : int;
+  restarts : Restart_rule.stated option;
 }
 
 type t
@@ -119,6 +130,20 @@ type event =
       (** a timer of the process was served, for [count] of its due times *)
   | Signaled of { process : Value.address; device : int; token : Mailbox.token }
       (** a device of the process signaled, which fired its watch *)
+  | Started of Value.address
+      (** the first instruction of a process whose class restarts, from which its
+          time alive counts; of another class it is no event *)
+  | Cleaned of {
+      process : Value.address;
+      discarded : int;
+      begins_at : Logical_time.ticks option;
+    }
+      (** the last unit of the cleanup of an ended process: what its mailbox held
+          that nobody received, and when the wait before a restart is over, if one
+          follows *)
+  | Began of Value.address
+      (** the wait of a slot is over and its next process, this one, is live *)
+  | Halted of Value.address  (** the halt of its app ended the process *)
 
 (** [describe_event event] is one line of printable ASCII, whatever a
     recorded event holds. *)
@@ -161,6 +186,15 @@ type choice =
   | Signal of { process : Value.address; device : int }
       (** the driver of the device signals, which it may at any time.  A signal of
           a device without a watch is owed to nobody and is no choice. *)
+  | Start of Value.address  (** the process runs its first instruction *)
+  | Clean of Value.address  (** the cleanup of the ended process is done *)
+  | Begin of Value.address
+      (** the wait before a restart, which is over, is served: this process begins.
+          It and the due timers may come in any order here, as those among
+          themselves. *)
+  | Halt of Value.address
+      (** the halt of the app ends the process.  While it has one to end, no other
+          choice but a reading of the clock fits. *)
 
 (** Why a choice cannot be. *)
 type misfit =
@@ -183,6 +217,10 @@ type misfit =
           another than that of a fill, or room for less than nothing *)
   | Not_a_reading
       (** the clock would go back, or be at its end, where nothing runs *)
+  | Not_started  (** the process has yet to run its first instruction *)
+  | App_halted  (** no process of the app acts again and none is reached *)
+  | Not_owed
+      (** no such start, cleanup, beginning or end by a halt is due to happen *)
 
 type timer = { owner : Value.address; token : Mailbox.token }
 
@@ -192,11 +230,13 @@ type ending =
           no fault, and the end of any app whose processes serve others *)
   | Sleeps of { waiting : Value.address list; wake : Logical_time.ticks }
       (** every process waits or has ended, no timer is due, and at [wake], later
-          than the clock, a deadline comes or a timer is due *)
-  | Schedule_ended of { ready : Value.address list; due : timer list }
-      (** these processes neither wait nor have ended, and these timers are due,
-          one or more of the two together; a choice of a process gives its next
-          act, or [Evaluation_stopped] *)
+          than the clock, a deadline comes, a timer is due or a slot's wait before
+          a restart is over *)
+  | Schedule_ended of { ready : Value.address list; due : timer list; owed : choice list }
+      (** these processes neither wait nor have ended, these timers are due, and
+          each of the choices [owed], which are of [Start], [Clean], [Begin] and
+          [Halt], fits: one or more of the three together; a choice of a process
+          gives its next act, or [Evaluation_stopped] *)
   | Misfit of { choice : int; misfit : misfit }
       (** the schedule is refused at its choice of this number, from 0 *)
   | Evaluation_stopped of { process : Value.address; stopped : Eval.stopped }
@@ -223,6 +263,7 @@ type evaluated =
       (** a value that outlives its region, which a build refuses *)
   | Timer_due of timer
   | Wakes_at of Logical_time.ticks
+  | Owes of choice  (** one of those that [Schedule_ended] gives as owed *)
 
 type verdict =
   | Agrees  (** every act of every process, to the end *)

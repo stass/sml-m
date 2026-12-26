@@ -220,6 +220,17 @@ let head mailbox =
       | None -> Dead_marker mailbox
       | Some (item, left) -> Item (item, with_held mailbox slot left))
 
+(* ---- After an end ---- *)
+
+let undelivered mailbox =
+  let is_message = function Sent _ -> true | Marker _ -> false in
+  let has_fired slot _ = Option.is_some (pending mailbox slot) in
+  List.length (List.filter is_message mailbox.ring)
+  + Slots.cardinal (Slots.filter has_fired mailbox.slots)
+
+let successor { slots; ring = _; last_serial } =
+  { slots = Slots.map (fun slot -> { slot with held = None }) slots; ring = []; last_serial }
+
 (* ---- Text ---- *)
 
 let describe { slots; ring; last_serial = _ } =

@@ -18,14 +18,15 @@ type process_class = {
   start : int;
   slots : int;
   registrations : int;
+  restarts : Restart_rule.stated option;
 }
 
 type t = {
   outcome : Eval.outcome;
   codec : Message_codec.t;
   starts : Eval.start list;  (** the processes the app starts with, by slot *)
-  services : (string * Value.address) list;  (** the process of each service *)
-  registrations : (int * int) list;  (** of the class of each process, by slot *)
+  services : (string * int) list;  (** the slot of each service *)
+  classes : (int * process_class) list;  (** the class of each process, by slot *)
   stride : int;
       (** the numbers that one process slot has in the word of a reply address:
           the registration slots of the class with the most, or 1 *)
@@ -74,7 +75,7 @@ let app program classes ~number ~message_limit ~tick_hz ~step_bound =
   let services =
     List.filter_map
       (fun ({ name; start; _ }, first) ->
-        if start = 1 then Some (name, first_of first) else None)
+        if start = 1 then Some (name, first) else None)
       placed
   in
   let codec = Message_codec.of_program program ~services:(List.map fst services) in
@@ -89,10 +90,10 @@ let app program classes ~number ~message_limit ~tick_hz ~step_bound =
           messages })
   in
   let starts = List.concat_map starts_of placed in
-  let registrations =
+  let class_of_each =
     List.concat_map
-      (fun ({ start; registrations; _ }, first) ->
-        List.init start (fun i -> (first + i, registrations)))
+      (fun (process_class, first) ->
+        List.init process_class.start (fun i -> (first + i, process_class)))
       placed
   in
   let stride =
@@ -104,8 +105,8 @@ let app program classes ~number ~message_limit ~tick_hz ~step_bound =
   | Some stopped -> Error stopped
   | None ->
       Ok
-        { outcome; codec; starts; services; registrations; stride; message_limit; tick_hz;
-          step_bound }
+        { outcome; codec; starts; services; classes = class_of_each; stride; message_limit;
+          tick_hz; step_bound }
 
 (* ---- Acts ---- *)
 
@@ -144,6 +145,14 @@ type event =
   | Observed of Logical_time.ticks
   | Fired of { process : Value.address; token : Mailbox.token; count : int }
   | Signaled of { process : Value.address; device : int; token : Mailbox.token }
+  | Started of Value.address
+  | Cleaned of {
+      process : Value.address;
+      discarded : int;
+      begins_at : Logical_time.ticks option;
+    }
+  | Began of Value.address
+  | Halted of Value.address
 
 type supplied =
   | Nothing
@@ -158,6 +167,10 @@ type choice =
   | Observe of Logical_time.ticks
   | Fire of { process : Value.address; token : Mailbox.token }
   | Signal of { process : Value.address; device : int }
+  | Start of Value.address
+  | Clean of Value.address
+  | Begin of Value.address
+  | Halt of Value.address
 
 type misfit =
   | No_process
@@ -170,6 +183,9 @@ type misfit =
   | Already_lent
   | Not_an_opening
   | Not_a_reading
+  | Not_started
+  | App_halted
+  | Not_owed
 
 (* Whether a process ends with the fault for want of something the evaluator
    has without limit, or by the clock: never by what the program computes. *)
@@ -179,38 +195,70 @@ let is_resource_fault : Eval_types.fault -> bool = function
 
 (* ---- The state between two acts ---- *)
 
+(* Since when a process has been alive, for the restarts of its slot. *)
+type life =
+  | Uncounted  (** its class restarts nothing *)
+  | To_start
+  | Since of Logical_time.ticks
+
 type live = {
   address : Value.address;
   messages : Types.t option;
   next : Eval.process;
   mailbox : Mailbox.t;
   lent : int list;  (** the devices of its open scopes, the innermost first *)
+  life : life;
 }
 
-(* The clock as last observed, and the live processes by slot. *)
-type state = { clock : Logical_time.ticks; processes : live Slots.t }
+(* What a process slot holds.  An empty one is where a process that another starts
+   would live. *)
+type tenant =
+  | Lives of live
+  | Cleaning of { left : Mailbox.t; wait : Logical_time.ticks option }
+      (** the mailbox of the ended process, and the wait of the restart that its
+          end decided *)
+  | Waiting of { mailbox : Mailbox.t; due : Logical_time.ticks }
+      (** the next process begins at [due], with this mailbox *)
+  | Empty
+
+(* [start] is that of the slot's process, or of its last one. *)
+type slot = { start : Eval.start; restarts : Restart_rule.t option; tenant : tenant }
+
+(* The clock as last observed, whether the app has halted, and its slots. *)
+type state = { clock : Logical_time.ticks; halted : bool; tenants : slot Slots.t }
+
+(* The process of [start], live with [mailbox]. *)
+let begun t restarts mailbox (start : Eval.start) =
+  let next = Eval.process t.outcome ~step_bound:t.step_bound start in
+  let { address; messages; _ } : Eval.start = start in
+  let life = if Option.is_some restarts then To_start else Uncounted in
+  { start; restarts; tenant = Lives { address; messages; next; mailbox; lent = []; life } }
 
 let first t =
-  let processes =
-    List.fold_left
-      (fun processes (start : Eval.start) ->
-        let next = Eval.process t.outcome ~step_bound:t.step_bound start in
-        let { address; messages; _ } : Eval.start = start in
-        let registrations = List.assoc address.slot t.registrations in
-        Slots.add address.slot
-          { address; messages; next; mailbox = Mailbox.empty ~registrations; lent = [] }
-          processes)
-      Slots.empty t.starts
+  let slot_of (start : Eval.start) =
+    let slot = start.address.slot in
+    let { registrations; restarts; _ } : process_class = List.assoc slot t.classes in
+    let restarts = Option.map (Restart_rule.make ~hz:t.tick_hz) restarts in
+    (slot, begun t restarts (Mailbox.empty ~registrations) start)
   in
-  { clock = 0; processes }
+  { clock = 0; halted = false; tenants = Slots.of_list (List.map slot_of t.starts) }
+
+let live_in = function
+  | { tenant = Lives live; _ } -> Some live
+  | { tenant = Cleaning _ | Waiting _ | Empty; _ } -> None
+
+let live_in_slot state slot = Option.bind (Slots.find_opt slot state.tenants) live_in
+
+(* The live processes, in the order of their slots. *)
+let lives state = List.filter_map (fun (_, slot) -> live_in slot) (Slots.bindings state.tenants)
 
 let live_at state (address : Value.address) =
-  match Slots.find_opt address.slot state.processes with
+  match live_in_slot state address.slot with
   | Some live when live.address = address -> Some live
   | Some _ | None -> None
 
 let live_of_service t state class_name =
-  Option.bind (List.assoc_opt class_name t.services) (live_at state)
+  Option.bind (List.assoc_opt class_name t.services) (live_in_slot state)
 
 let receiver t state : destination -> live option = function
   | To_process address -> live_at state address
@@ -231,8 +279,11 @@ let waits { clock; _ } { next; mailbox; _ } =
   | Returned | Stopped _ ->
       false
 
-let with_live state live =
-  { state with processes = Slots.add live.address.slot live state.processes }
+let with_tenant state (address : Value.address) tenant =
+  let change = Option.map (fun slot -> { slot with tenant }) in
+  { state with tenants = Slots.update address.slot change state.tenants }
+
+let with_live state live = with_tenant state live.address (Lives live)
 
 let bytes_of t { messages; _ } message =
   match messages with
@@ -288,7 +339,7 @@ let abandon live =
       abandon ()
   | Returned | Stopped _ -> ()
 
-let abandon_all state = Slots.iter (fun _ live -> abandon live) state.processes
+let abandon_all state = List.iter abandon (lives state)
 
 (* ---- One act ---- *)
 
@@ -299,10 +350,48 @@ type answer =
 
 let acted state live act = Happened (Acted { process = live.address; act }, with_live state live)
 
-let ended state live act =
+(* A halt cancels every restart that is pending, so that no process begins again. *)
+let halted state =
+  let without_restart slot =
+    match slot.tenant with
+    | Waiting _ -> { slot with tenant = Empty }
+    | Cleaning { left; wait = _ } -> { slot with tenant = Cleaning { left; wait = None } }
+    | Lives _ | Empty -> slot
+  in
+  { state with halted = true; tenants = Slots.map without_restart state.tenants }
+
+(* The state after an end, and after what the rule of the slot has follow it. *)
+let after_end state live how =
+  let slot = Slots.find live.address.slot state.tenants in
+  let ran =
+    match live.life with
+    | Since start -> state.clock - start
+    | Uncounted -> 0
+    | To_start -> Internal_error.unlocated "App_run: a process that ended before it ran"
+  in
+  let decision, restarts =
+    match slot.restarts with
+    | None -> (Restart_rule.Stays_ended, None)
+    | Some rule ->
+        let decision, rule = Restart_rule.ended rule how ~ran in
+        (decision, Some rule)
+  in
+  let cleaning wait =
+    let tenant = Cleaning { left = live.mailbox; wait } in
+    { state with tenants = Slots.add live.address.slot { slot with restarts; tenant } state.tenants }
+  in
+  match decision with
+  | Stays_ended -> cleaning None
+  | Restarts_after wait -> cleaning (Some wait)
+  | Allowance_spent -> halted (cleaning None)
+
+let returned state live =
   Happened
-    ( Acted { process = live.address; act },
-      { state with processes = Slots.remove live.address.slot state.processes } )
+    (Acted { process = live.address; act = Returned }, after_end state live By_return)
+
+let faulted state live fault =
+  Happened
+    (Acted { process = live.address; act = Faulted fault }, after_end state live By_fault)
 
 let send t state supplied live destination message resume =
   match delivery t state supplied destination message with
@@ -405,7 +494,7 @@ let close_scope state live device (call : Device_kind.call) commit resume =
    to which nothing is. *)
 let stop state supplied live (stopped : Eval.stopped) =
   match (stopped.stop, supplied) with
-  | Fault fault, Nothing -> ended state live (Faulted fault)
+  | Fault fault, Nothing -> faulted state live fault
   | Fault _, Mailbox_full -> Misfits Not_a_send
   | Fault _, Answers _ -> Misfits Not_a_call
   | Fault _, (Lends _ | Lends_room _) -> Misfits Not_an_opening
@@ -415,7 +504,7 @@ let stop state supplied live (stopped : Eval.stopped) =
 
 let cut_short state live fault =
   abandon live;
-  ended state live (Faulted fault)
+  faulted state live fault
 
 (* The act of a registration, or the end of its process where it is none. *)
 let enroll state live resume registered act =
@@ -465,7 +554,7 @@ let reply t state live (address : Value.reply_address) message resume =
         (fun mailbox -> { owner with mailbox })
         (Mailbox.answer owner.mailbox target bytes)
     in
-    match Option.bind (Slots.find_opt slot state.processes) answered with
+    match Option.bind (live_in_slot state slot) answered with
     | None -> refused Closed
     | Some owner ->
         let state = with_live state owner in
@@ -496,10 +585,18 @@ let end_from_outside t state live (fault : Eval_types.fault) =
   | Opens_scope _ | Closes_scope _ | Cancels _ | Returned | Stopped _ ->
       cut_short state live fault
 
-let act t state process supplied =
+(* The process of this address, where it can be reached. *)
+let reached state process =
   match live_at state process with
-  | None -> Misfits No_process
-  | Some live -> (
+  | None -> Error No_process
+  | Some _ when state.halted -> Error App_halted
+  | Some live -> Ok live
+
+let act t state process supplied =
+  match reached state process with
+  | Error misfit -> Misfits misfit
+  | Ok { life = To_start; _ } -> Misfits Not_started
+  | Ok ({ life = Uncounted | Since _; _ } as live) -> (
       match (supplied, live.next) with
       | Resource_fault fault, _ when is_resource_fault fault ->
           end_from_outside t state live fault
@@ -538,7 +635,7 @@ let act t state process supplied =
           look_up t state live class_name resume
       | Nothing, Receives { deadline; closes; resume; abandon = _ } ->
           receive state live deadline closes resume
-      | Nothing, Returned -> ended state live (Returned : act))
+      | Nothing, Returned -> returned state live)
 
 (* A clock never goes back, and nothing runs once it is at its end. *)
 let observe state clock =
@@ -546,9 +643,9 @@ let observe state clock =
   else Happened (Observed clock, { state with clock })
 
 let fire state process token =
-  match live_at state process with
-  | None -> Misfits No_process
-  | Some live -> (
+  match reached state process with
+  | Error misfit -> Misfits misfit
+  | Ok live -> (
       match Mailbox.serve live.mailbox ~clock:state.clock token with
       | None -> Misfits Not_due
       | Some (count, mailbox) ->
@@ -556,19 +653,71 @@ let fire state process token =
 
 (* A signal of a device, which comes when its driver has it come. *)
 let signal state process device =
-  match live_at state process with
-  | None -> Misfits No_process
-  | Some live -> (
+  match reached state process with
+  | Error misfit -> Misfits misfit
+  | Ok live -> (
       match Mailbox.signal live.mailbox ~device with
       | None -> Misfits Not_watched
       | Some (token, mailbox) ->
           Happened (Signaled { process; device; token }, with_live state { live with mailbox }))
+
+(* ---- What an end leaves to do ---- *)
+
+let successor (address : Value.address) = { address with generation = address.generation + 1 }
+
+let halt_process state live () =
+  abandon live;
+  let tenant = Cleaning { left = live.mailbox; wait = None } in
+  Happened (Halted live.address, with_tenant state live.address tenant)
+
+let run_first state live () =
+  Happened (Started live.address, with_live state { live with life = Since state.clock })
+
+let clean state (process : Value.address) left wait () =
+  let begins_at = Option.map (Logical_time.after state.clock) wait in
+  let tenant =
+    match begins_at with
+    | Some due -> Waiting { mailbox = Mailbox.successor left; due }
+    | None -> Empty
+  in
+  Happened
+    ( Cleaned { process; discarded = Mailbox.undelivered left; begins_at },
+      with_tenant state process tenant )
+
+let begin_next t state (process : Value.address) ({ start; restarts; _ } : slot) mailbox () =
+  let slot = begun t restarts mailbox { start with address = process } in
+  Happened (Began process, { state with tenants = Slots.add process.slot slot state.tenants })
+
+(* The starts, cleanups, beginnings and ends by a halt that can happen now, each
+   with what happens.  A halt goes before all others, one process at a time in the
+   order of the slots, whether or not a process has run. *)
+let owed t state =
+  let owed_by (slot : slot) =
+    let last = slot.start.address in
+    match slot.tenant with
+    | Lives ({ life = To_start; address; _ } as live) ->
+        Some (Start address, run_first state live)
+    | Cleaning { left; wait } -> Some (Clean last, clean state last left wait)
+    | Waiting { mailbox; due } when due <= state.clock ->
+        let next = successor last in
+        Some (Begin next, begin_next t state next slot mailbox)
+    | Lives { life = Uncounted | Since _; _ } | Waiting _ | Empty -> None
+  in
+  match lives state with
+  | live :: _ when state.halted -> [ (Halt live.address, halt_process state live) ]
+  | _ -> List.filter_map (fun (_, slot) -> owed_by slot) (Slots.bindings state.tenants)
+
+let settle t state choice =
+  match List.assoc_opt choice (owed t state) with
+  | Some happens -> happens ()
+  | None -> Misfits Not_owed
 
 let step t state = function
   | Turn { process; supplied } -> act t state process supplied
   | Observe clock -> observe state clock
   | Fire { process; token } -> fire state process token
   | Signal { process; device } -> signal state process device
+  | (Start _ | Clean _ | Begin _ | Halt _) as choice -> settle t state choice
 
 (* ---- A run under a schedule ---- *)
 
@@ -577,7 +726,7 @@ type timer = { owner : Value.address; token : Mailbox.token }
 type ending =
   | Quiet of { waiting : Value.address list }
   | Sleeps of { waiting : Value.address list; wake : Logical_time.ticks }
-  | Schedule_ended of { ready : Value.address list; due : timer list }
+  | Schedule_ended of { ready : Value.address list; due : timer list; owed : choice list }
   | Misfit of { choice : int; misfit : misfit }
   | Evaluation_stopped of { process : Value.address; stopped : Eval.stopped }
 
@@ -586,7 +735,7 @@ type run = { events : event list; ending : ending }
 (* What an app can do with no later reading of the clock, or else when it can
    do something again. *)
 type rest =
-  | Can_act of { ready : Value.address list; due : timer list }
+  | Can_act of { ready : Value.address list; due : timer list; owed : choice list }
   | Until of { waiting : Value.address list; wake : Logical_time.ticks }
   | For_ever of { waiting : Value.address list }
 
@@ -606,26 +755,36 @@ let wakes live =
   in
   List.filter_map Fun.id [ deadline; Mailbox.first_due live.mailbox ]
 
-let rest state =
-  let lives = List.map snd (Slots.bindings state.processes) in
-  let waiting, ready = List.partition (waits state) lives in
+(* When a slot's wait before a restart is over. *)
+let wait_over (_, { tenant; _ }) =
+  match tenant with
+  | Waiting { due; _ } when due < Logical_time.time_end -> Some due
+  | Waiting _ | Lives _ | Cleaning _ | Empty -> None
+
+let rest t state =
+  let lives = if state.halted then [] else lives state in
+  let started = List.filter (fun live -> live.life <> To_start) lives in
+  let waiting, ready = List.partition (waits state) started in
   let addresses = List.map (fun live -> live.address) in
   let due_of live =
     List.map
       (fun token -> { owner = live.address; token })
       (Mailbox.due live.mailbox ~clock:state.clock)
   in
-  match (addresses ready, List.concat_map due_of lives) with
-  | [], [] -> (
+  match (addresses ready, List.concat_map due_of lives, List.map fst (owed t state)) with
+  | [], [], [] -> (
       let waiting = addresses waiting in
-      match earliest (List.concat_map wakes lives) with
+      let waits_over = List.filter_map wait_over (Slots.bindings state.tenants) in
+      match earliest (waits_over @ List.concat_map wakes lives) with
       | Some wake -> Until { waiting; wake }
       | None -> For_ever { waiting })
-  | ready, due -> Can_act { ready; due }
+  | ready, due, owed -> Can_act { ready; due; owed }
 
 (* Whom a choice is about, for a stop of its evaluation. *)
 let chosen = function
-  | Turn { process; _ } | Fire { process; _ } | Signal { process; _ } -> process
+  | Turn { process; _ } | Fire { process; _ } | Signal { process; _ }
+  | Start process | Clean process | Begin process | Halt process ->
+      process
   | Observe _ -> Internal_error.unlocated "App_run: an observation that evaluates"
 
 let run t choices =
@@ -636,10 +795,10 @@ let run t choices =
     in
     match choices with
     | [] -> (
-        match rest state with
+        match rest t state with
         | For_ever { waiting } -> ending (Quiet { waiting })
         | Until { waiting; wake } -> ending (Sleeps { waiting; wake })
-        | Can_act { ready; due } -> ending (Schedule_ended { ready; due }))
+        | Can_act { ready; due; owed } -> ending (Schedule_ended { ready; due; owed }))
     | choice :: rest -> (
         match step t state choice with
         | Happened (event, state) -> from state (event :: events) (number + 1) rest
@@ -659,6 +818,7 @@ type evaluated =
   | Stops of Eval.stopped
   | Timer_due of timer
   | Wakes_at of Logical_time.ticks
+  | Owes of choice
 
 type verdict =
   | Agrees
@@ -685,6 +845,10 @@ let choice_of = function
   | Observed clock -> Observe clock
   | Fired { process; token; _ } -> Fire { process; token }
   | Signaled { process; device; _ } -> Signal { process; device }
+  | Started process -> Start process
+  | Cleaned { process; _ } -> Clean process
+  | Began process -> Begin process
+  | Halted process -> Halt process
 
 let registers live =
   match live.next with
@@ -696,7 +860,7 @@ let registers live =
 (* Whether the recorded event ends a process for a reason that the evaluator
    cannot see.  It sees whether a registration is allowed. *)
 let ends_early state = function
-  | Observed _ | Fired _ | Signaled _ -> false
+  | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ -> false
   | Acted { process; act } -> (
       match supplied_at act with
       | Nothing | Answers _ | Lends _ | Lends_room _ | Mailbox_full -> false
@@ -741,11 +905,12 @@ let at_end t state number ~cut ~whole =
   let differs evaluated = Differs { event = number; recorded = None; evaluated } in
   if not whole then (agrees, state)
   else
-    match rest state with
+    match rest t state with
     | For_ever _ -> (agrees, state)
     | Until { wake; _ } -> (differs (Wakes_at wake), state)
     | Can_act { due = timer :: _; _ } -> (differs (Timer_due timer), state)
-    | Can_act { ready; due = [] } ->
+    | Can_act { owed = choice :: _; _ } -> (differs (Owes choice), state)
+    | Can_act { ready; due = []; owed = [] } ->
         let verdict, state = not_quiet t state number None ready in
         (Option.value ~default:agrees verdict, state)
 
@@ -760,7 +925,8 @@ let rec compared t state number ~cut ~whole events =
       let cut = cut || ends_early state recorded in
       let without_supply = function
         | Turn { process; supplied = _ } -> Turn { process; supplied = Nothing }
-        | (Observe _ | Fire _ | Signal _) as choice -> choice
+        | (Observe _ | Fire _ | Signal _ | Start _ | Clean _ | Begin _ | Halt _) as choice ->
+            choice
       in
       let rec against choice =
         match step t state choice with
@@ -772,7 +938,8 @@ let rec compared t state number ~cut ~whole events =
         | Misfits Not_a_send -> against (without_supply choice)
         | Misfits
             ((No_process | Waits | Not_a_resource_fault | Not_due | Not_watched | Not_a_reading
-            | Not_a_call | Already_lent | Not_an_opening) as misfit) ->
+            | Not_a_call | Already_lent | Not_an_opening | Not_started | App_halted
+            | Not_owed) as misfit) ->
             (differs (Cannot_act misfit), state)
         | Gives_no_act stopped ->
             (judged_stop number (Some recorded) (chosen choice) stopped, state)
@@ -870,6 +1037,12 @@ let describe_event = function
       Printf.sprintf "timer %d of %s fires %d times" token (address_text process) count
   | Signaled { process; device; token } ->
       Printf.sprintf "device %d of %s signals its watch %d" device (address_text process) token
+  | Started process -> address_text process ^ " runs its first instruction"
+  | Cleaned { process; discarded; begins_at } ->
+      Printf.sprintf "%s is cleaned up, %d discarded%s" (address_text process) discarded
+        (Option.fold ~none:"" ~some:(Printf.sprintf ", the next begins at %d") begins_at)
+  | Began process -> address_text process ^ " begins"
+  | Halted process -> address_text process ^ " is ended by the halt of its app"
 
 let misfit_text = function
   | No_process -> "the process has ended or never was"
@@ -882,6 +1055,18 @@ let misfit_text = function
   | Already_lent -> "the device has lent its memory already"
   | Not_an_opening -> "the process begins no operation that is lent so much"
   | Not_a_reading -> "the clock has not gone back, nor is it at its end"
+  | Not_started -> "the process has yet to run its first instruction"
+  | App_halted -> "the app has halted"
+  | Not_owed -> "nothing of the kind is due to happen"
+
+(* What is still to happen where the record says that nothing is. *)
+let owed_text = function
+  | Start process -> address_text process ^ " is to run its first instruction"
+  | Clean process -> address_text process ^ " is to be cleaned up"
+  | Begin process -> address_text process ^ " is to begin"
+  | Halt process -> address_text process ^ " is to be ended by the halt of its app"
+  | Turn _ | Observe _ | Fire _ | Signal _ ->
+      Internal_error.unlocated "App_run: a choice that no slot owes"
 
 let describe_verdict = function
   | Agrees -> "agrees"
@@ -902,6 +1087,7 @@ let describe_verdict = function
         | Timer_due { owner; token } ->
             Printf.sprintf "timer %d of %s is due" token (address_text owner)
         | Wakes_at time -> Printf.sprintf "something happens at %d" time
+        | Owes choice -> owed_text choice
         | Stops stopped -> Eval.describe_stop stopped
       in
       Printf.sprintf "differs at event %d: recorded: %s; evaluated: %s" event recorded evaluated

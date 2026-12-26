@@ -245,6 +245,31 @@ let every_kind () =
       "reply_closed"; "reply_ok"; "reserve"; "reserve_by"; "send_ok"; "timeout" ]
     (List.sort String.compare (Hashtbl.fold (fun kind () kinds -> kind :: kinds) kinds []))
 
+(* What an end finds that nobody received: a message, a registration that fired
+   once whatever its count, and a watch; not the place of a canceled one, nor a
+   registration that waits. *)
+let undelivered () =
+  let mailbox = Mailbox.empty ~registrations:4 in
+  let repeating, mailbox = Option.get (Mailbox.register mailbox ~due:1 ~period:(Some 1) "a") in
+  let canceled, mailbox = Option.get (Mailbox.register mailbox ~due:1 ~period:None "b") in
+  let _, mailbox = Option.get (Mailbox.register mailbox ~due:9 ~period:None "c") in
+  let fired token mailbox = snd (Option.get (Mailbox.serve mailbox ~clock:3 token)) in
+  let counts what expected mailbox =
+    Alcotest.check Alcotest.int what expected (Mailbox.undelivered mailbox);
+    mailbox
+  in
+  let mailbox =
+    counts "registrations that wait" 0 mailbox
+    |> fired repeating |> counts "three firings of one timer" 1
+    |> fired canceled |> counts "another timer's" 2
+    |> (fun mailbox -> Mailbox.cancel mailbox canceled) |> counts "a canceled one" 1
+    |> (fun mailbox -> Mailbox.send mailbox "d") |> counts "a message" 2
+    |> (fun mailbox -> snd (Option.get (Mailbox.watch mailbox ~device:0 "e")))
+    |> counts "a watch, which fires as it is set" 3
+  in
+  Alcotest.(check string) "the next process's mailbox" "[] free free free free"
+    (Mailbox.describe (counts "nothing" 0 (Mailbox.successor mailbox)))
+
 let () =
   Alcotest.run "mailbox"
     [
@@ -257,4 +282,5 @@ let () =
             Alcotest.test_case "every scenario" `Quick every_scenario;
             Alcotest.test_case "every kind" `Quick every_kind;
           ] );
+      ("an end", [ Alcotest.test_case "what nobody received" `Quick undelivered ]);
     ]

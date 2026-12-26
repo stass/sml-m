@@ -2,7 +2,8 @@
 ; (Value) and their text (Value_text), scopes keyed by binder
 ; (Binder_map), the types of its answers (Eval_types, type-only), the
 ; evaluator itself (Eval), messages as bytes (Message_codec) and the
-; processes of an app under a schedule (App_run).  Pure: no I/O.
+; processes of an app under a schedule (App_run), with what follows their
+; ends (Restart_rule).  Pure: no I/O.
 
 (library
  (name eval)

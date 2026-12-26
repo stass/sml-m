@@ -294,6 +294,36 @@
  (deps mailbox_facts.txt)
  (libraries exact eval alcotest))
 
+; What the specification of restarts in time decides at each end of a process;
+; test_restart_rule holds the evaluator's rule to it.
+
+(rule
+ (targets restart_facts.txt)
+ (deps
+  restart_facts/render.rb
+  %{workspace_root}/spec/lifecycle/restarts.dl
+  (source_tree %{workspace_root}/tools/strata/lib))
+ (action
+  (with-stdout-to
+   restart_facts.txt
+   (run
+    %{env:RUBY=ruby}
+    -I
+    %{workspace_root}/tools/strata/lib
+    restart_facts/render.rb
+    %{workspace_root}/spec/lifecycle))))
+
+(test
+ (name test_restart_rule)
+ (modules test_restart_rule)
+ (deps restart_facts.txt)
+ (libraries eval alcotest))
+
+(test
+ (name test_app_restart)
+ (modules test_app_restart)
+ (libraries syntax typing eval driver app_testing alcotest))
+
 (test
  (name test_lent_bytes)
  (modules test_lent_bytes)

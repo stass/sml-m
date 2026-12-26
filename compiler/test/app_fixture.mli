@@ -31,5 +31,10 @@ val no_table : Toml_table.t
 (** How a run ended, in a few words that name the slots of its processes. *)
 val ending_text : App_run.ending -> string
 
-(** The events of a run in words, and behind them how it ended. *)
+(** The run of the choices, and behind them the cleanups that its ended processes
+    owe. *)
+val run_out : App_run.t -> App_run.choice list -> App_run.run
+
+(** The events of a run in words, and behind them how it ended.  A cleanup that
+    no restart follows is left out. *)
 val text_of : App_run.run -> string list

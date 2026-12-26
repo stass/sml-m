@@ -61,6 +61,16 @@ val watch : t -> device:int -> string -> (token * t) option
     the device has no watch. *)
 val signal : t -> device:int -> (token * t) option
 
+(** What nobody has received of the mailbox of a process that ended: each message
+    of the ring, and each registration that has fired or was answered, once
+    whatever its count. *)
+val undelivered : t -> int
+
+(** The mailbox with which the next process of the slot begins: empty, every
+    registration slot free.  The tokens and the reply serials go on, so an
+    address of an earlier target never names a later one. *)
+val successor : t -> t
+
 (** The earliest time at which a timer is due, if one ever is. *)
 val first_due : t -> Logical_time.ticks option
 

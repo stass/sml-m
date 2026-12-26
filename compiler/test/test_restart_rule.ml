@@ -1,0 +1,69 @@
+(* The evaluator's restart rule held to what the specification of restarts in
+   time decides at each end that it reaches: restart_facts.txt, whose lines
+   restart_facts/render.rb describes. *)
+
+let lines =
+  List.map (String.split_on_char ' ')
+    (In_channel.with_open_text "restart_facts.txt" In_channel.input_lines)
+
+let limit, window_ms =
+  match lines with
+  | [ "bounds"; limit; window ] :: _ -> (int_of_string limit, int_of_string window)
+  | _ -> failwith "restart_facts.txt states no bounds"
+
+(* A clock of a tick a millisecond, the wait of the specification's first
+   restart. *)
+let rule () =
+  Restart_rule.make ~hz:1000 { on_fault = Restart; on_return = Stay_ended; limit; window_ms }
+
+let decision_text : Restart_rule.decision -> string = function
+  | Stays_ended -> "stays"
+  | Restarts_after wait -> string_of_int wait
+  | Allowance_spent -> "spent"
+
+(* What the last end decides of a slot whose processes ended by a fault when its
+   time alive was each of [times]. *)
+let decided times =
+  let next (rule, before, _) time =
+    let decision, rule = Restart_rule.ended rule By_fault ~ran:(time - before) in
+    (rule, time, decision_text decision)
+  in
+  let _, _, decision = List.fold_left next (rule (), 0, "nothing") times in
+  decision
+
+let every_end () =
+  let ends = List.tl lines in
+  Alcotest.(check bool) "has ends" true (List.length ends > 100);
+  List.iter
+    (function
+      | [ "end"; alive; latest; before; wait ] as line ->
+          let times = List.filter_map int_of_string_opt [ before; latest; alive ] in
+          Alcotest.(check string) (String.concat " " line) wait (decided times)
+      | line -> Alcotest.failf "no end: %s" (String.concat " " line))
+    ends
+
+let policies () =
+  let decided how = decision_text (fst (Restart_rule.ended (rule ()) how ~ran:1)) in
+  Alcotest.(check (list string)) "a fault, a return" [ "1"; "stays" ]
+    [ decided By_fault; decided By_return ]
+
+(* The largest allowance: each wait is twice the one before, and the next end
+   spends it. *)
+let doubles () =
+  let stated : Restart_rule.stated =
+    { on_fault = Restart; on_return = Restart; limit = 16; window_ms = 1 }
+  in
+  let rec waits rule =
+    match Restart_rule.ended rule By_return ~ran:0 with
+    | Restarts_after wait, rule -> wait :: waits rule
+    | (Stays_ended | Allowance_spent), _ -> []
+  in
+  Alcotest.(check (list int)) "the waits" (List.init 16 (fun n -> 33 * (1 lsl n)))
+    (waits (Restart_rule.make ~hz:32_768 stated))
+
+let () =
+  Alcotest.run "restart rule"
+    [ ( "rule",
+        [ Alcotest.test_case "every end of the specification" `Quick every_end;
+          Alcotest.test_case "a policy for each end" `Quick policies;
+          Alcotest.test_case "the wait doubles" `Quick doubles ] ) ]
