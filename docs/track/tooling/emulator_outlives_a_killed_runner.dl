@@ -1,0 +1,10 @@
+item(id: :emulator_outlives_a_killed_runner, title: "An emulated board goes on when the Ruby process that started it is killed outright", severity: :low) {
+  body(text: """
+    Machine (tools/board/machine.rb) ends its emulator in an ensure, which covers an error,
+    SIGINT and SIGTERM, and a run under gtimeout gets SIGTERM first. After SIGKILL of the
+    runner nothing ends QEMU, since the deadline is the runner's alone. Not observed; it
+    follows from the code. Both the cases on mps2-an386 and make zephyr-esp32s3 start their
+    emulators so. A deadline that the emulator itself has, or its end at the end of its
+    standard input, would close it.
+    """).
+}

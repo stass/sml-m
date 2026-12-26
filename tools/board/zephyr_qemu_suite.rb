@@ -5,6 +5,7 @@ require "fileutils"
 require "securerandom"
 require_relative "board_suite"
 require_relative "conversation"
+require_relative "machine"
 require_relative "zephyr_nrf54l15_suite"
 
 # The Zephyr port's cases on QEMU's mps2-an386, a Cortex-M4 with its FPU: each
@@ -48,37 +49,13 @@ module ZephyrQemuSuite
     end
   end
 
-  # QEMU's serial port, as the conversation reads and writes a board's.
-  class Machine
-    def initialize(elf)
-      @io = IO.popen([*QEMU, elf, { err: File::NULL }], "r+b")
-      @io.sync = true
-    end
-
-    # What has arrived within the seconds, or nil once the machine has ended.
-    def read(seconds)
-      return "" unless @io.wait_readable(seconds)
-
-      @io.read_nonblock(4096, exception: false).then { _1 == :wait_readable ? "" : _1 }
-    end
-
-    def write(bytes) = @io.write(bytes)
-
-    def close
-      Process.kill("KILL", @io.pid)
-      @io.close
-    rescue Errno::ESRCH
-      @io.close
-    end
-  end
-
   module_function
 
   def run(elf, seconds, log)
     transcript = BoardRun::Transcript.new
     build = BoardRun.build_of(elf)
     execution = SecureRandom.hex(8)
-    machine = Machine.new(elf)
+    machine = Machine.new([*QEMU, elf])
     heard = Conversation.new(opening: Opening.new(build:, execution:), build:, execution:, transcript:)
                         .hold(machine, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, seconds:)
     BoardRun::Report.heard(heard, execution:, session: Session.new(state: :left))

@@ -4619,6 +4619,20 @@ Run from repo root.
   load) makes the controller stop w/ a kernel oops, gone after the runner's
   reset. A start that opened Bluetooth takes 7 times as long for each flash
   write to its end, advertising or not.
+* ESP32-S3 (no board): `make fetch-esp32s3 BUILD=DIR` once (Zephyr v4.5.1 +
+  `hal_espressif`, Espressif's GCC, clang, QEMU, esptool; 0.75 GB to download, 4 GB
+  unpacked; set `ESP32S3` of `tools/zephyr/inputs.rb`), then `make zephyr-esp32s3
+  BUILD=DIR` = `tools/zephyr/esp32s3.rb`: Zephyr's hello_world built
+  (`build.rb --inputs esp32s3`) + run in the emulator until its greeting, 60 s
+  -> `BUILD/zephyr-esp32s3/hello_world.{log,serial}`. In the gate as
+  `check-zephyr-esp32s3`: not fetched, or a host w/o the vendor's builds
+  (FreeBSD) -> "not run: REASON", repeated in the gate's summary. Emulator from
+  Ruby: `ZephyrEsp32s3::Emulator` (a `Machine`, `tools/board/machine.rb`: any
+  emulator whose stdio = the board's serial port). Traps: on a Mac the emulator is linked to
+  SDL2, which the fetch brings (wheel `pysdl2-dll`; `DYLD_LIBRARY_PATH`), + to
+  Homebrew's pixman + libgcrypt; the ROM's "SHA-256 comparison failed" at each
+  start = an image w/o digest, as Zephyr makes it. Zephyr's build calls
+  `esptool` by name: `tools/zephyr/esptool/` leads its PATH.
 * nRF54L15 console at 1,000,000 baud (design 28, "The rate"; the test firmware
   stays at 115200): Zephyr's async UART API, not `uart_irq_*`, which loses bytes
   beside the radio; start the receiver again on `UART_RX_DISABLED`, since each

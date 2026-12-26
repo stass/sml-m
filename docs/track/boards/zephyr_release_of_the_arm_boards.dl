@@ -1,0 +1,20 @@
+item(id: :zephyr_release_of_the_arm_boards, title: "The Arm boards' Zephyr is 4.5.0 while the ESP32-S3's is 4.5.1, so a host that builds both holds two", severity: :low) {
+  tag(name: :portability).
+  tag(name: :simplify).
+  body(text: """
+    tools/zephyr/inputs.rb pins v4.5.0 for the nRF54L15, the nRF52840 Dongle and the
+    Cortex-M4 of QEMU, and v4.5.1 for the ESP32-S3, whose support in 4.5.0 lacks two
+    corrections. A move of the Arm set to 4.5.1 is one address with its hash and the version:
+    the manifests of the two releases name the same commits for all six modules of the set
+    (they differ in hal_renesas, mcuboot and openthread), and the same Python packages serve.
+    The work is in the evidence. 4.5.1 changes code that these boards run: the kernel's
+    timeouts and timers (kernel/timeout.c, kernel/timer.c), the Bluetooth host's
+    connections, GATT, ATT, L2CAP and pairing, and the controller's Nordic layer (lll.c,
+    cntr.c, hci.c). So the move needs the step sizes and stack bounds of the firmware anew,
+    the cases of make zephyr-qemu, the board suite of the nRF54L15 with its radio cases, the
+    Dongle's two files, and a reading of the lines that designs 24, 30 and 31 cite of 4.5.0.
+    With it the two sets would share Zephyr's archive, and python-packages.txt, whose head
+    names 4.5.0 and make fetch-zephyr alone though both sets install it, can say so: any edit
+    of that file makes every host fetch the packages again, so it waits for this.
+    """).
+}

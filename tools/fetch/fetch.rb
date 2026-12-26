@@ -31,10 +31,10 @@ require "uri"
 module Fetch
   class Error < StandardError; end
 
-  MAX_BYTES = 256 * 1024 * 1024
+  MAX_BYTES = 512 * 1024 * 1024
   XZ_MAGIC = "\xFD7zXZ\0".b
   MAX_REDIRECTS = 5
-  DEADLINE_SECONDS = 600
+  DEADLINE_SECONDS = 1200
 
   # Downloads url into dir unless dir exists; returns dir.
   def self.fetch(url, sha256:, into:)
@@ -57,12 +57,10 @@ module Fetch
   # Checks the open archive against sha256, then unpacks those same bytes
   # into dir.
   def self.install(file, sha256:, into:, work:)
-    file.rewind
-    actual = Digest::SHA256.new.update(file.read).hexdigest
+    actual = digest(file)
     unless actual == sha256.downcase
       raise Error, "the archive's SHA-256 is #{actual}, but the pin is #{sha256}"
     end
-    file.rewind
     form = compression(file)
     staging = File.join(work, "unpack")
     Dir.mkdir(staging)
@@ -70,6 +68,19 @@ module Fetch
       raise Error, "tar could not unpack the archive"
     end
     rename(staging, into)
+  end
+
+  # The SHA-256 of the whole file, read in pieces: an archive may be larger than
+  # what is worth holding in memory.
+  def self.digest(file)
+    file.rewind
+    hash = Digest::SHA256.new
+    while (piece = file.read(1 << 20))
+      hash << piece
+    end
+    hash.hexdigest
+  ensure
+    file.rewind
   end
 
   # tar's option for the archive's compression, by its first bytes: not every

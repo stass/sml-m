@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
+# The program esptool, which Zephyr's build calls by this name to make a boot
+# image: the pinned Python source of it, which PYTHONPATH names, run by the
+# interpreter that the rest of the build uses.
+exec "$ESPTOOL_PYTHON" -P -m esptool "$@"

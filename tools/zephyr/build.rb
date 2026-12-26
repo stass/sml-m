@@ -9,8 +9,10 @@ require_relative "inputs"
 # Builds one Zephyr application from the pinned inputs, offline:
 #
 #   ruby build.rb --external EXTERNAL --board BOARD --app APP --out OUT
-#                 [--module DIR]... [--seconds N] [-- CMAKE_ARGUMENT...]
+#                 [--inputs SET] [--module DIR]... [--seconds N]
+#                 [-- CMAKE_ARGUMENT...]
 #
+# SET is the pinned inputs' for the board (inputs.rb), arm when not given.
 # APP is an application's directory, or zephyr:PATH for one of Zephyr's own.
 # OUT is the build directory; the same build in it again is incremental. Each
 # --module is a Zephyr module beside the pinned ones. Without one of the inputs
@@ -26,14 +28,15 @@ module ZephyrBuild
   SECONDS = 900
   LAST_LINES = 25
 
-  Options = Data.define(:external, :board, :app, :out, :modules, :seconds, :arguments)
+  Options = Data.define(:inputs, :external, :board, :app, :out, :modules, :seconds, :arguments)
 
   module_function
 
   def options(argv)
     split = argv.index("--") || argv.size
-    given = { modules: [], seconds: SECONDS, arguments: argv.drop(split + 1) }
+    given = { inputs: ZephyrInputs::ARM, modules: [], seconds: SECONDS, arguments: argv.drop(split + 1) }
     parser = OptionParser.new do |o|
+      o.on("--inputs SET", ZephyrInputs::SETS) { given[:inputs] = _1 }
       o.on("--external DIR") { given[:external] = File.expand_path(_1) }
       o.on("--board BOARD") { given[:board] = _1 }
       o.on("--app APP") { given[:app] = _1 }
@@ -56,7 +59,7 @@ module ZephyrBuild
     own = options.app.delete_prefix("zephyr:")
     return File.expand_path(options.app) if own == options.app
 
-    File.join(ZephyrInputs::ZEPHYR.dir(options.external), own)
+    File.join(options.inputs.zephyr.dir(options.external), own)
   end
 
   # The caller's variables that Zephyr's build has: where programs, the home
@@ -66,15 +69,27 @@ module ZephyrBuild
 
   # The whole environment of Zephyr's build.
   def environment(options)
-    ENV.slice(*CALLERS).merge(
-      "ZEPHYR_BASE" => ZephyrInputs::ZEPHYR.dir(options.external),
-      "ZEPHYR_TOOLCHAIN_VARIANT" => "gnuarmemb",
-      "GNUARMEMB_TOOLCHAIN_PATH" => ZephyrInputs.toolchain.dir(options.external),
-      "PYTHONPATH" => ZephyrInputs::PACKAGES.dir(options.external),
+    inputs, external = options.inputs, options.external
+    python_path = inputs.packages.map { _1.dir(external) }
+    env = ENV.slice(*CALLERS).merge(
+      "ZEPHYR_BASE" => inputs.zephyr.dir(external),
+      "ZEPHYR_TOOLCHAIN_VARIANT" => inputs.variant,
+      inputs.variant_variable => "#{inputs.toolchain.dir(external)}#{inputs.variant_path}",
       "PYTHONNOUSERSITE" => "1", "PYTHONDONTWRITEBYTECODE" => "1",
       "XDG_CACHE_HOME" => "#{options.out}.cache", "CCACHE_DISABLE" => "1"
     )
+    if (esptool = inputs.tools[:esptool])
+      # Zephyr's build calls the program by its name.
+      env["PATH"] = [ESPTOOL, ENV.fetch("PATH")].join(File::PATH_SEPARATOR)
+      env["ESPTOOL_PYTHON"] = python
+      python_path << esptool.dir(external)
+    end
+    env.merge("PYTHONPATH" => python_path.join(File::PATH_SEPARATOR))
   end
+
+  ESPTOOL = File.join(__dir__, "esptool")
+
+  def python = executable(ZephyrInputs::PACKAGES.python)
 
   # CMake keeps what it was configured with, and Zephyr prefers what was kept,
   # so a build directory serves one configuration: another's is removed. A
@@ -92,11 +107,11 @@ module ZephyrBuild
   end
 
   def configuration(options)
-    modules = ZephyrInputs::MODULES.map { _1.dir(options.external) } + options.modules
+    modules = options.inputs.modules.map { _1.dir(options.external) } + options.modules
     ["cmake", "-G", "Ninja", "-S", application(options), "-B", options.out,
      "-DBOARD=#{options.board}", "-DZEPHYR_MODULES=#{modules.join(';')}",
-     "-DPython3_EXECUTABLE=#{executable(ZephyrInputs::PACKAGES.python)}",
-     "-DBUILD_VERSION=v#{ZephyrInputs::VERSION}", "-DUSE_CCACHE=0", *options.arguments]
+     "-DPython3_EXECUTABLE=#{python}",
+     "-DBUILD_VERSION=v#{options.inputs.version}", "-DUSE_CCACHE=0", *options.arguments]
   end
 
   def executable(name)
@@ -115,11 +130,8 @@ module ZephyrBuild
 
   # The build; returns the firmware's path.
   def build(options)
-    missing = ZephyrInputs.missing(options.external)
-    unless missing.empty?
-      raise Error, "the Zephyr build needs #{missing.join(', ')}, which #{options.external} does not hold: " \
-                   "run make fetch-zephyr first, the one step that uses the network"
-    end
+    absent = options.inputs.absent(options.external)
+    raise Error, absent if absent
     raise Error, "no application at #{application(options)}" unless File.file?(File.join(application(options), "CMakeLists.txt"))
 
     elf = "#{options.out}.elf"
