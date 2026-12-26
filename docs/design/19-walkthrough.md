@@ -107,6 +107,30 @@ $ smlm stop
 Stopped. The board has no program and starts none at power on.
 ```
 
+Of a program that uses the radio it also says under which name a phone finds the board, about a second after the program has started; here of a lamp whose color a phone sets, on the nRF52840 Dongle, whose own LED is three waves:
+
+```
+Running. blue is LD2B, green is LD2G, red is LD2R. It starts by itself whenever the board has power.
+Ctrl-C ends this command and leaves the program running.
+A phone finds the board as "Color lamp".
+```
+
+or, in the last line's place, after some seconds of waiting:
+
+```
+A phone is connected to the board, whose name is "Color lamp".
+The board's radio did not start, so no phone finds the board. The board gives no reason. Unplug it, plug it in and run this again.
+The board's radio started, but the board does not advertise, so no phone finds it. Unplug it, plug it in and run this again.
+The board has not said what became of its radio.
+```
+
+and, last, of a program that has come to its end:
+
+```
+A phone still finds the board as "Color lamp", and what it writes reaches no program.
+The radio has not yet taken the last change of what the board advertises.
+```
+
 What `smlm run` says when it cannot do that:
 
 ```
