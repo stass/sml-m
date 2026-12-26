@@ -1,0 +1,8 @@
+# Broken variant: a spawn begins its process in a slot still in its cleanup.
+#
+# Loaded after spawns.dl. It replaces `answers`.
+#
+# Expected: begun_in_a_slot_in_use alone.
+
+replaced(rule: :answers).
+answers(as: :wait, kind: :commit).

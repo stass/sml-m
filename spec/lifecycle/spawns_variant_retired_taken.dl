@@ -1,0 +1,10 @@
+# Broken variant: a spawn takes an empty slot whose generations are used up,
+# which come round.
+#
+# Loaded after spawns.dl. It replaces what a spawn sees in such a slot.
+#
+# Expected: address_given_twice alone.
+
+replaced(rule: :retired_empty).
+sees(k: :empty, g:, as: :take) if exhausted(g:).
+begins_as(g:, is: 1) if exhausted(g:).

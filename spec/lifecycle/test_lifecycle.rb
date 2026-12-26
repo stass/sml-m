@@ -10,6 +10,7 @@
 require "minitest/autorun"
 require "strata"
 require_relative "test_restarts"
+require_relative "test_spawns"
 
 class TestLifecycle < Minitest::Test
   DIR = __dir__

@@ -1,0 +1,8 @@
+# Broken variant: a slot in its cleanup is no slot to a spawn.
+#
+# Loaded after spawns.dl. It replaces `answers`.
+#
+# Expected: no_slot_beside_a_slot alone.
+
+replaced(rule: :answers).
+answers(as: :wait, kind: :no_slot).

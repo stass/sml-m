@@ -1,0 +1,18 @@
+# Broken variant: a spawn takes the lowest empty slot, and waits for a cleanup
+# only where no slot is empty.
+#
+# Loaded after spawns.dl. It replaces `finds`.
+#
+# Expected: lower_slot_passed alone.
+
+replaced(rule: :finds).
+finds(others:, k1:, g1:, k2:, g2:, slot: 1, as: :take) if
+  bit(i: others), sees(k: k1, g: g1, as: :take), sees(k: k2, g: g2).
+finds(others:, k1:, g1:, k2:, g2:, slot: 2, as: :take) if
+  bit(i: others), sees(k: k1, g: g1, as: a), a != :take, sees(k: k2, g: g2, as: :take).
+finds(others:, k1:, g1:, k2:, g2:, slot: 1, as: :wait) if
+  bit(i: others), sees(k: k1, g: g1, as: :wait), sees(k: k2, g: g2, as: a), a != :take.
+finds(others:, k1:, g1:, k2:, g2:, slot: 2, as: :wait) if
+  bit(i: others), sees(k: k1, g: g1, as: :pass), sees(k: k2, g: g2, as: :wait).
+finds(others:, k1:, g1:, k2:, g2:, slot: 0, as: :pass) if
+  bit(i: others), sees(k: k1, g: g1, as: :pass), sees(k: k2, g: g2, as: :pass).

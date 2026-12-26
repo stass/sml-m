@@ -1,0 +1,8 @@
+# Broken variant: a spawn waits for the cleanup of a slot that its end retired.
+#
+# Loaded after spawns.dl. It replaces what a spawn sees in such a slot.
+#
+# Expected: waits_for_nothing alone.
+
+replaced(rule: :retired_ending).
+sees(k: :ending, g:, as: :wait) if exhausted(g:).
