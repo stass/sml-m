@@ -37,8 +37,6 @@ What is not there yet:
 - serial lines, I2C and SPI on any board;
 - printing, files, storage and networks for programs;
 - a command that loads your own program onto the Nordic or the Alif board;
-- Bluetooth for programs: under Zephyr the radio advertises and accepts no
-  connection, and a program has no way to use it;
 - low-power sleep modes;
 - starting a whole application again after a mistake;
 - a ready way to embed the runtime in a C program: the header
@@ -232,12 +230,14 @@ The program stays on the board and starts again whenever the board has power.
   to be started again: in [examples/restart](examples/restart/restart.sml) an
   LED keeps blinking while another process fails over and over.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
-  KB2040's color LED into a candle.
+  KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
+  color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new
+  Dongle to that lamp.
 
 ## Documents
 
 - [docs/design/](docs/design/README.md): the design, the one normative document, one file per section.
-- [docs/dongle.md](docs/dongle.md): programs on the nRF52840 Dongle, over its USB plug
+- [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
 - [docs/first-blink.md](docs/first-blink.md): from a board in its box to a
   blinking LED, for somebody new to all this.
 - [docs/language/](docs/language): notes for programmers: how to write a process
