@@ -29,6 +29,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "bluetooth_port.h"
 #include "smlm_bluetooth.h"
 #include "smlmicro.h"
 
@@ -59,22 +60,6 @@ typedef struct smlm_characteristic {
 	bool		lent;
 	uint8_t		span[SMLM_BLUETOOTH_VALUE_BYTES];
 } smlm_characteristic_t;
-
-/*
- * The port's side.  None but the lock waits.
- *
- * lock keeps every other context from running a function of a characteristic until
- * unlock.  In between is at most a comparison and a copy of one value, and no call
- * of the port.  Where all three contexts are threads of one core, it is enough to
- * keep the scheduler from switching.
- *
- * wake has the driver's thread look for debts, if it already runs then once more
- * after that.  ring rings the engine's doorbell, and may come when no engine runs.
- */
-void	smlm_bluetooth_lock(void);
-void	smlm_bluetooth_unlock(void);
-void	smlm_bluetooth_wake(void);
-void	smlm_bluetooth_ring(void);
 
 /*
  * The program's side, which the functions of the kind's operations call.
