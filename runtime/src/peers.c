@@ -385,6 +385,12 @@ smlm_peers_spawn(const smlm_peers_t *peers, uint32_t slot,
 		}
 #endif
 		if (to == SMLM_SPAWNS_NO_SLOT) {
+#ifdef SMLM_PEERS_SEED_REFUSED_IN_RING
+			/* Seeded fault: a process of the class finds the argument. */
+			(void)smlm_mailbox_append(&peers->slots[c->first].inbox->
+			    mailbox, record, bytes, (uint16_t)peers->app,
+			    *peers->clock);
+#endif
 			end_walk(objects, place);
 			return (spawns_none(SMLM_ISA_SPAWN_OUTCOME_NO_SLOT, at));
 		}
@@ -555,6 +561,11 @@ smlm_peers_take_argument(const smlm_peers_t *peers, uint32_t slot)
 	    smlm_decode_walk_place(s->objects, owner), SMLM_RECEIVE_HEAP,
 	    peers->spawns.classes[s->class_index].descriptor, &head.record,
 	    smlm_process_entry_frame(s->process));
+#ifdef SMLM_PEERS_SEED_BEGINS_WITHOUT_ROOM
+	/* Seeded fault: a process runs though its heap did not hold the argument. */
+	if (receipt == SMLM_RECEIPT_NO_ROOM)
+		receipt = SMLM_RECEIPT_TAKEN;
+#endif
 	if (receipt == SMLM_RECEIPT_TAKEN) {
 		smlm_mailbox_remove(&s->inbox->mailbox);
 		s->starting = SMLM_STARTING_CLEARED;

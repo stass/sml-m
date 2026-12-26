@@ -53,6 +53,9 @@ typedef struct {
 	uint32_t	limit;
 	smlm_restart_t	restarts[4];
 	uint32_t	restart_count;
+	/* The root maps, two words each; most programs have none. */
+	uint32_t	maps[32];
+	uint32_t	map_count;
 } program_t;
 
 /* Slot a becomes value, in two instructions. */
@@ -199,7 +202,7 @@ image_of(program_t *p, uint8_t *out)
 	    smlm_asm_finish(&p->code), p->functions, p->function_count,
 	    own ? p->schemas : smlm_exchange_schemas,
 	    own ? p->schema_words : SMLM_EXCHANGE_SCHEMA_WORDS, p->classes,
-	    p->class_count, NULL, 0 };
+	    p->class_count, p->maps, p->map_count };
 
 	return (smlm_restarting_exchange_image(&x, p->restarts,
 	    p->restart_count, own ? p->limit : SMLM_EXCHANGE_LIMIT, out,

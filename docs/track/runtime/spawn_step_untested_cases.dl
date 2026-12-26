@@ -11,4 +11,5 @@ item(id: :spawn_step_untested_cases, title: "Cases of the step that spawns which
     Two cuts: one loop for the clearing of a stack and the decoding of an argument, and
     `end_walk` together with `send_ends`.
   """).
+  closed(as: :done, note: "(4) Such an image is loaded, and nothing is refused: the load judges the words of no edge into a function, a refusal here alone would protect nothing that a constant in a listed slot does not reach, and the resolver bounds what a wrong word does; test_maps_against_argument pins it over 168 images. (1) test_app_restarts_in_wait, (2) the seed BEGINS_WITHOUT_ROOM, (3) test_refused_leaves_rings, (5) test_trace_names_slots. Neither cut is made: the two loops share their frame alone, and send_ends saves its four callers a line each.").
 }

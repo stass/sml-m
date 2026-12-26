@@ -13,7 +13,9 @@
 #include "defs.h"
 #include "process_block.h"
 #include "smlm_sched.h"
+#include "smlm_trace.h"
 #include "timed_programs.h"
+#include "trace_reader.h"
 
 /* The spawner's frame: the triples of its spawns, and where it makes others. */
 #define	SLOTS		40u
@@ -203,6 +205,96 @@ test_refused(smlm_unit_t *unit)
 			SMLM_CHECK(unit, answered(&h, 3,
 			    SMLM_ISA_SPAWN_OUTCOME_STARTED, rows[i].slot, 0));
 		}
+		host_close(&h);
+	}
+}
+
+/* Where the program below says that a spawn that is refused comes next. */
+#define	MARK	30u
+
+/* What the ring of each slot is, words of it at most, and what it holds. */
+typedef struct {
+	smlm_mailbox_t	mailbox[3];
+	uint32_t	words[3][64];
+} rings_t;
+
+static void
+rings_of(smlm_unit_t *unit, const host_t *h, rings_t *rings)
+{
+	const smlm_mailbox_t *m;
+
+	memset(rings, 0, sizeof(*rings));
+	SMLM_CHECK_EQ(unit, smlm_engine_slots(h->e, 0), 3);
+	for (uint32_t i = 0; i < 3; i++) {
+		m = &smlm_engine_peers(h->e, 0)->slots[i].inbox->mailbox;
+		SMLM_CHECK(unit, m->words <= COUNT(rings->words[i]));
+		rings->mailbox[i] = *m;
+		memcpy(rings->words[i], m->ring, m->words * sizeof(uint32_t));
+	}
+}
+
+/*
+ * A spawn that is refused, for no slot, for the size of the argument or for its
+ * descriptor, leaves every ring of the app as it was: its spawner's, that of a
+ * process of the class with a message that waits, and that of an empty slot.
+ */
+static void
+test_refused_leaves_rings(smlm_unit_t *unit)
+{
+	static const struct {
+		uint32_t	class_index;
+		uint32_t	descriptor;
+		uint32_t	outcome;	/* STARTED for the fault */
+	} rows[] = {
+		{ 1, WORD, SMLM_ISA_SPAWN_OUTCOME_NO_SLOT },
+		{ 2, BYTES, SMLM_ISA_SPAWN_OUTCOME_TOO_LARGE },
+		{ 2, WORD, SMLM_ISA_SPAWN_OUTCOME_STARTED },
+	};
+
+	for (uint32_t i = 0; i < COUNT(rows); i++) {
+		program_t p = { .code.size = 0 };
+		smlm_result_t r = { .reason = SMLM_RUN_GRANT, .needed = 1 };
+		static rings_t before, after;
+		host_t h;
+
+		spawner(&p);
+		spawn(&p, TRIPLE(2), 1, 5);
+		smlm_op_yield(&p.code);
+		smlm_op_yield(&p.code);
+		smlm_op_mov(&p.code, 20, TRIPLE(2) + 1);
+		smlm_op_mov(&p.code, 21, TRIPLE(2) + 2);
+		word_in(&p, 22, 9);
+		smlm_op_send(&p.code, 20, 22, WORD);
+		zeros_in(&p, 2 * SMLM_EXCHANGE_LIMIT);
+		word_in(&p, TRIPLE(3), rows[i].class_index);
+		word_in(&p, MARK, 1);
+		smlm_op_spawn(&p.code, TRIPLE(3), 0, rows[i].descriptor);
+		smlm_op_ret(&p.code, 0, 1);
+		p.classes[0].heap_space_bytes = 4096;
+		function(&p, 8, WORD, 128);
+		spawned(&p, 1, WORD);
+		sleep_past(&p, 5);
+		smlm_op_ret(&p.code, 0, 1);
+		function(&p, 8, WORD, 64);
+		spawned(&p, 1, BYTES);
+		smlm_op_ret(&p.code, 0, 1);
+		host_open(unit, &h, &p, TICK_HZ, 0);
+		while (frame_of(&h, 0)[MARK] == 0 && r.reason == SMLM_RUN_GRANT)
+			r = smlm_run(h.e, r.needed > 1 ? r.needed : 1,
+			    SMLM_NEVER);
+		rings_of(unit, &h, &before);
+		SMLM_CHECK(unit, before.mailbox[1].messages != 0);
+		while (r.reason == SMLM_RUN_GRANT)
+			r = smlm_run(h.e, r.needed > 1 ? r.needed : 1,
+			    SMLM_NEVER);
+		if (rows[i].outcome == SMLM_ISA_SPAWN_OUTCOME_STARTED)
+			SMLM_CHECK(unit, faulted(&h, 0,
+			    SMLM_ISA_FAULT_BAD_MESSAGE));
+		else
+			SMLM_CHECK(unit, returned(&h, 0) && answered(&h, 3,
+			    (smlm_isa_spawn_outcome_t)rows[i].outcome, 0, 0));
+		rings_of(unit, &h, &after);
+		SMLM_CHECK(unit, memcmp(&after, &before, sizeof(after)) == 0);
 		host_close(&h);
 	}
 }
@@ -491,6 +583,57 @@ test_app_restarts(smlm_unit_t *unit)
 	host_close(&h);
 }
 
+/*
+ * An app that starts again while a spawn waits for a slot's cleanup: the spawn has
+ * begun nothing, and the next processes of the app take the slot as it did.
+ */
+static void
+test_app_restarts_in_wait(smlm_unit_t *unit)
+{
+	const smlm_app_id_t app = { .number = 1 };
+	program_t p = { .code.size = 0 };
+	const smlm_peers_t *peers;
+	smlm_app_health_t health = { .state = SMLM_APP_RUNNING };
+	smlm_result_t r = { .reason = SMLM_RUN_GRANT, .needed = 1 };
+	host_t h;
+
+	spawner(&p);
+	spawn(&p, TRIPLE(0), WORKER, 1);
+	/* One turn is enough for the worker, and too short for its cleanup. */
+	smlm_op_yield(&p.code);
+	spawn(&p, TRIPLE(1), WORKER, 0);
+	smlm_op_ret(&p.code, 0, 1);
+	worker(&p, 1);
+	without_mailbox(&p, SLEEPER_SLOTS);
+	sleep_past(&p, 5);
+	smlm_op_fault(&p.code, SMLM_ISA_FAULT_BOUNDS);
+	p.restarts[p.restart_count++] = (smlm_restart_t){ .class_index = 2,
+	    .on_fault = SMLM_IMAGE_FAULT_POLICY_RESTART_APP,
+	    .on_exit = SMLM_IMAGE_EXIT_POLICY_STOP, .limit = 1,
+	    .window_ms = 1000 };
+	host_open(unit, &h, &p, TICK_HZ, 0);
+	peers = smlm_engine_peers(h.e, 0);
+	/* The started processes come first, so the worker's slot is 2. */
+	while (peers->slots[0].taken == 0 && r.reason == SMLM_RUN_GRANT)
+		r = smlm_run(h.e, r.needed > 1 ? r.needed : 1, SMLM_NEVER);
+	SMLM_CHECK_EQ(unit, peers->slots[0].taken, 3);
+	h.clock = 10;
+	while (health.state == SMLM_APP_RUNNING && r.reason == SMLM_RUN_GRANT) {
+		r = smlm_run(h.e, r.needed > 1 ? r.needed : 1, SMLM_NEVER);
+		SMLM_CHECK(unit, smlm_health_app(h.e, app, &health));
+	}
+	SMLM_CHECK_EQ(unit, health.state, SMLM_APP_RESTARTING);
+	SMLM_CHECK(unit, peers->slots[2].cleanup != 0);
+	SMLM_CHECK_EQ(unit, peers->slots[2].generation, 1);
+	(void)run_through(unit, &h, 10, 0, GRANT);
+	SMLM_CHECK(unit, answered(&h, 0, SMLM_ISA_SPAWN_OUTCOME_STARTED, 2, 1));
+	SMLM_CHECK(unit, answered(&h, 1, SMLM_ISA_SPAWN_OUTCOME_STARTED, 2, 2));
+	SMLM_CHECK_EQ(unit, peers->slots[0].taken, 0);
+	SMLM_CHECK_EQ(unit, smlm_spawns_take(&peers->spawns,
+	    &peers->spawns.classes[WORKER]), 2);
+	host_close(&h);
+}
+
 /* A slot whose generations are spent is never taken again. */
 static void
 test_retired(smlm_unit_t *unit)
@@ -743,6 +886,151 @@ test_argument_past_frame(smlm_unit_t *unit)
 	}
 }
 
+/* A build of 64 bytes, whose root map has the slots of bits. */
+static void
+collection_point(program_t *p, uint32_t bits)
+{
+	word_in(p, 4, 64 * 8);
+	/* The key of a map: the PC, above the three bits of the window. */
+	p->maps[2 * p->map_count] = smlm_asm_next_pc(&p->code) << 3;
+	p->maps[2 * p->map_count++ + 1] = bits;
+	smlm_op_build(&p->code, 4, 0);
+	word_in(p, 7, 64 * 8);
+	smlm_op_putz(&p->code, 7);
+	smlm_op_seal(&p->code, 4);
+}
+
+/*
+ * Nothing holds the root maps of an entry to the descriptor of its argument, as
+ * nothing holds a map to the words that code computes: the load takes an image in
+ * which they disagree, and its processes end by a fault or return.  First the
+ * maps call a word a reference that the descriptor calls none, whatever word it
+ * is; and then they leave out the one that it calls a reference.
+ */
+static void
+test_maps_against_argument(smlm_unit_t *unit)
+{
+	static const uint32_t far[] = { 1, 2, 3, 0x7FFFFFFC, 0x80000000,
+	    0xFFFFFFFC, UINT32_MAX };
+	enum { NEAR = 160, POINTS = 16 };
+	uint32_t refused = 0;
+
+	for (uint32_t i = 0; i <= NEAR + COUNT(far); i++) {
+		const bool left_out = i == NEAR + COUNT(far);
+		program_t p = { .code.size = 0 };
+		uint32_t spent = 0;
+		host_t h;
+
+		spawner(&p);
+		zeros_in(&p, 32);
+		word_in(&p, TRIPLE(2), WORKER);
+		word_in(&p, ARGUMENT, i < NEAR ? 4 * i : left_out ? 0 :
+		    far[i - NEAR]);
+		smlm_op_spawn(&p.code, TRIPLE(2), left_out ? 0 : ARGUMENT,
+		    left_out ? BYTES : WORD);
+		smlm_op_ret(&p.code, 0, 1);
+		function(&p, 12, WORD, 64);
+		spawned(&p, 1, left_out ? BYTES : WORD);
+		for (uint32_t n = 0; n < POINTS; n++)
+			collection_point(&p, left_out ? 0 : 1u << 0);
+		if (left_out)
+			smlm_op_ldw(&p.code, 9, 0, 1, 0);
+		smlm_op_ret(&p.code, 0, 1);
+		host_open(unit, &h, &p, TICK_HZ, 0);
+		(void)run_out(unit, &h, 0, GRANT, &spent);
+		SMLM_CHECK(unit, returned(&h, 0) && answered(&h, 2,
+		    SMLM_ISA_SPAWN_OUTCOME_STARTED, 1, 0));
+		SMLM_CHECK(unit, returned(&h, 1) ||
+		    faulted(&h, 1, SMLM_ISA_FAULT_BOUNDS));
+		refused += !left_out && !returned(&h, 1);
+		host_close(&h);
+	}
+	/* The collector read the word that the map names. */
+	SMLM_CHECK(unit, refused > NEAR / 2);
+}
+
+/* The trace of the run below. */
+static struct {
+	uint8_t	bytes[1 << 16];
+	size_t	count;
+} trace;
+
+static bool
+take(void *ctx SMLM_UNUSED, const void *bytes, size_t count)
+{
+	if (count > sizeof(trace.bytes) - trace.count)
+		return (false);
+	memcpy(trace.bytes + trace.count, bytes, count);
+	trace.count += count;
+	return (true);
+}
+
+static uint64_t
+required(void *ctx SMLM_UNUSED, const uint8_t *init SMLM_UNUSED)
+{
+	return (0);
+}
+
+/*
+ * A trace names the slot of a process that the program began, above the count of
+ * those that started, where one has the turn first and where it passes to one, and
+ * the reader of traces takes it.
+ */
+static void
+test_trace_names_slots(smlm_unit_t *unit)
+{
+	static const smlm_trace_limits_t limits = { .bytes = UINT64_MAX,
+	    .records = UINT64_MAX, .memory = UINT64_MAX, .fuel = UINT64_MAX,
+	    .loads = UINT64_MAX };
+	static const smlm_trace_engine_t engine = {
+	    .cost_profile = SMLM_IMAGE_COST_PROFILE,
+	    .event_bytes = sizeof(smlm_event_t), .required = required };
+	const smlm_config_t cfg = { .apps = 1, .normal_bytes = 1 << 17 };
+	program_t p = { .code.size = 0 };
+	uint32_t dispatched = 0, passed = 0, spent = 0;
+	smlm_trace_reader_t reader;
+	smlm_trace_record_t rec;
+	host_t h;
+	const smlm_port_t port = { .ctx = &h, .now = now, .alarm = alarm,
+	    .trace = take, .tick_hz = TICK_HZ };
+	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
+	smlm_image_t image;
+
+	spawner(&p);
+	spawn(&p, TRIPLE(0), WORKER, 1);
+	spawn(&p, TRIPLE(1), WORKER, 1);
+	smlm_op_ret(&p.code, 0, 1);
+	worker(&p, 2);
+	h = (host_t){ .image = smlm_unit_alloc(IMAGE_MAX) };
+	image = (smlm_image_t){ .bytes = h.image,
+	    .size = image_of(&p, h.image) };
+	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
+	arena.base = h.normal = smlm_unit_alloc(arena.bytes);
+	trace.count = 0;
+	SMLM_CHECK_EQ(unit, smlm_init(&h.e, &arena, 1, &cfg, &port), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_load(h.e, &image, NULL, NULL), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_engine_processes(h.e, 0), 1);
+	(void)run_out(unit, &h, 0, GRANT, &spent);
+
+	smlm_trace_reader_init(&reader, SMLM_TRACE_MODE_TRACE, trace.bytes,
+	    trace.count, &limits, &engine);
+	while (smlm_trace_next(&reader, &rec) == SMLM_TRACE_STATUS_RECORD) {
+		if (rec.kind == SMLM_TRACE_KIND_DISPATCH &&
+		    smlm_trace_field(&rec, SMLM_TRACE_DISPATCH_OWNER_OFFSET,
+		    4) == 0)
+			dispatched |= 1u << smlm_trace_field(&rec,
+			    SMLM_TRACE_DISPATCH_WORKER_OFFSET, 4);
+		else if (rec.kind == SMLM_TRACE_KIND_PASS)
+			passed |= 1u << smlm_trace_field(&rec,
+			    SMLM_TRACE_PASS_WORKER_OFFSET, 4);
+	}
+	SMLM_CHECK_EQ(unit, reader.status, SMLM_TRACE_STATUS_COMPLETE);
+	SMLM_CHECK_EQ(unit, dispatched | passed, 1u << 0 | 1u << 1 | 1u << 2);
+	SMLM_CHECK(unit, passed >> 1 != 0);
+	host_close(&h);
+}
+
 /* The lowest free slot of a class of any size, through each of its levels. */
 static void
 test_slots_of_large_classes(smlm_unit_t *unit)
@@ -775,12 +1063,14 @@ test_slots_of_large_classes(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_spawn),
 	SMLM_UNIT_CASE(test_refused),
+	SMLM_UNIT_CASE(test_refused_leaves_rings),
 	SMLM_UNIT_CASE(test_too_large),
 	SMLM_UNIT_CASE(test_lowest_slot),
 	SMLM_UNIT_CASE(test_slot_kept),
 	SMLM_UNIT_CASE(test_halted),
 	SMLM_UNIT_CASE(test_halted_anywhere),
 	SMLM_UNIT_CASE(test_app_restarts),
+	SMLM_UNIT_CASE(test_app_restarts_in_wait),
 	SMLM_UNIT_CASE(test_retired),
 	SMLM_UNIT_CASE(test_two_spawners),
 	SMLM_UNIT_CASE(test_argument_after_wait),
@@ -788,6 +1078,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_no_room),
 	SMLM_UNIT_CASE(test_faults_counted),
 	SMLM_UNIT_CASE(test_argument_past_frame),
+	SMLM_UNIT_CASE(test_maps_against_argument),
+	SMLM_UNIT_CASE(test_trace_names_slots),
 	SMLM_UNIT_CASE(test_slots_of_large_classes),
 };
 
