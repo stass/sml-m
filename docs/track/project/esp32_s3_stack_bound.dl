@@ -1,9 +1,60 @@
 item(id: :esp32_s3_stack_bound, title: "The checked stack bound does not read Xtensa code", severity: :medium) {
   tag(name: :portability).
   body(text: """
-    tools/check's stack bound reads Arm code alone. For the ESP32-S3 it has to resolve calls made
-    through a literal and callx8, and count the register windows, which spill into space that the
-    frames already hold. A rough sum gives 1,616 bytes for smlm_run and 2,016 for smlm_load, with
-    indirect calls of the load unresolved; the most seen in the shared app test was 2,384 of 8,192.
+    The stack bound (runtime/ports/arm-m/stack_bound.rb, and for a Zephyr thread
+    runtime/ports/zephyr/thread_stack.rb over it) reads Arm code alone. A rough sum over an
+    emulator's firmware gives 1,568 bytes for smlm_run and 2,016 for smlm_load, with indirect
+    calls of the load unresolved; the most seen in the shared app test was 2,384 of 8,192.
+
+    Not built with the engine's other needs, for two reasons. No build of the tree makes an
+    Xtensa firmware, so the reader would be code that no gate runs. And the tool is 1,238 lines
+    with Arm's facts inside its walk: an Xtensa reader beside them is a second tool in it.
+
+    The plan, with the port's first firmware:
+    (1) Split first, a commit that changes no result: one object of a core's facts, chosen by
+    --mcpu, takes out of StackBound the instruction patterns, flow(), the frame read from code,
+    the relocation kinds, the thunks and veneers with their Thumb bit, and the exception frame;
+    out of stack_elf.rb the machine's number and the form of a relocation record (Arm's REL of 8
+    bytes; Xtensa's tables are RELA of 12, refused now); and out of IndirectCalls the question
+    which function addresses a place, which on Arm is the function that holds the relocation.
+    The IR, the target files, the graph, the findings and the report stay as they are, and
+    thread_stack.rb asks the object where it reads StackBound's Arm facts now. Every seed of the
+    Arm ports passes unchanged.
+    (2) The windowed Xtensa core as the second object. Zephyr hosts the engine, so only
+    thread_stack.rb needs it: no vector table, no reset handler, no exception that nests.
+    (3) Frames: each function's one entry instruction gives its frame (the runtime's
+    .stack_sizes agreed on 376 of 377 names, the other a name that two functions share: match by
+    address). An entry less, a second one, or a movsp that is not the compiler's own is a
+    finding. GCC's code, which Zephyr is built of, has entry too, so no sum of pushes is needed.
+    (4) Calls: clang calls through a literal, l32r then callx8 (939 such calls, 46 direct ones in
+    the firmware). A register holds a literal from its l32r to the next write of it in one
+    straight run; a callx whose register holds none is a call through a pointer, which needs a
+    table of the IR or a line of a target file. A call ends what a8 to a15 hold. The word is read from the image: llvm-objdump
+    prints a wrong address for an l32r more than 128 KB away. jx is the computed goto or a
+    switch: it stays in its function, and one that a literal's function address reaches is a
+    jump out.
+    (5) Addresses taken: a literal and a data word have one relocation kind, R_XTENSA_32, and
+    R_XTENSA_SLOT0_OP is an instruction's: one that names a literal, a call or a jump. These are
+    lld's two; what GNU ld leaves in a Zephyr link is to be read, and a kind not classified is
+    refused, also by thread_stack.rb, which skips one now. So a function's
+    address counts as taken unless its word is a literal that every l32r of it gives to a callx
+    alone. Without that every called function would be undeclared_target. A
+    literal lies outside the function that uses it, and can name a section and an offset: the
+    function that addresses a table is the one whose l32r reads the literal, or no table of the
+    IR resolves.
+    (6) Literals lie among the code (639 words of them decode as no instruction, others as
+    a wrong one), so the disassembly is read by function, from start to start plus size.
+    (7) Windows: a callee's overflow puts its caller's a0 to a3 in the 16 bytes below the
+    callee's stack pointer, and a4 to a11 in space the frames already count. So the bound is the
+    deepest path, 16 bytes under it, and Zephyr's one interrupt frame on the thread's stack
+    (_xtensa_irq_bsa_t, the high registers after it, and what the switch to the interrupt stack
+    spills), its size a symbol that the port's glue gives as it gives the guard's.
+    (8) The ROM: a Zephyr firmware can call helpers for doubles there (esp32_s3_rom_doubles),
+    with no code in the image. Such an address takes a declared frame, from a source that can be
+    checked, or is refused; it is never skipped. Linking our own helpers removes the case.
+    (9) Seeds, each refused with its rule: a frame larger than the stack, a recursion, a callx
+    of a loaded pointer that no line names, a function whose address a data word holds, a
+    literal used by a callx and stored too, and a call into the ROM with no declared frame; and one accepted, a call through a literal more than
+    128 KB away, whose callee's frame must appear in the bound.
   """).
 }
