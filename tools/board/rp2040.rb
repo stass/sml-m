@@ -240,7 +240,7 @@ module Rp2040
 
     # ---- commands ---------------------------------------------------------
 
-    def tool(argv, seconds) = @tool.call(argv, seconds, inherit: @held)
+    def tool(argv, seconds, **options) = @tool.call(argv, seconds, inherit: @held, **options)
 
     def run_tool(name, argv)
       outcome = tool(argv, STEP.fetch(name))

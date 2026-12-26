@@ -4613,7 +4613,8 @@ Run from repo root.
   `make board-nrf54l15-ready NRF54L15_CONFIG=` (`tools/board/nrf54l15_ready_suite.rb`, log
   `nrf54l15_ready.log`; one: `--cases`), among them `nrf54l15_ready_{hangs,halts}` = firmwares
   that must come back in the load mode. Traps: the J-Link gives a newly opened port bytes
-  from before, so drop the first; `probe-rs verify` of the ELF fails on a good board,
+  from before, so drop the first (`smlm`: `KEPT_MS`, `serial_board.c`); the runner's
+  `SerialConsole` has the port for itself (`TIOCEXCL`), so close it before starting `smlm`; `probe-rs verify` of the ELF fails on a good board,
   verify the `.hex`; `probe-rs reset --connect-under-reset` = the reset pin, exits 1
   and has reset; its watchdog runs on through a soft reset, into the next
   firmware: the board suites outlast it in a first run (`watchdog_ended?`); the runner by
@@ -5032,8 +5033,9 @@ Run from repo root.
   of 250 shows as 252). The page a
   newcomer follows, `docs/first-blink.md`, quotes messages of
   `board_words.c`, `program_words.c`, `new_project.c` and smlmc: change
-  one -> change the page. `docs/dongle.md` quotes `bluetooth_words.c` too, and the
-  size + identifiers of `examples/rgb_lamp` (`smlmc build --listing`).
+  one -> change the page. `docs/dongle.md` + `docs/nrf54l15.md` quote `bluetooth_words.c`
+  too, and the size + identifiers of `examples/rgb_lamp`, `examples/lamp`
+  (`smlmc build --listing`).
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +

@@ -11,7 +11,7 @@
 #        [--cases NAME,...]
 #
 # DIR of --firmware holds nrf54l15_ready*.hex with the builds beside them, and --images
-# the programs that the build compiled for the board (pdk_*). --loads has the case of
+# the programs that the build compiled, pdk_* for this board alone. --loads has the case of
 # whole loads put each program on the board N times. The firmware is installed through
 # the debug probe, and nothing else goes through it but resets and readings of flash.
 # The verdict of a case is the board's report on the console, not an exit status alone.
@@ -32,10 +32,15 @@ module Nrf54l15Ready
 
   BAUD = "1000000"
   STORAGE = (0x174000...0x17D000).step(0x1000).freeze
+  # What smlm listens for a board, three intervals of the board's report.
+  LISTENS = 3
   SECONDS = { install: 200, reset: 30, read: 60, smlm: 60, hears: 6, fails: 20 }.freeze
-  # The sizes of the programs that are loaded whole and timed, in characters of a text
-  # that each holds.
-  SIZES = [1_000, 10_000, 100_000].freeze
+  # The programs that are loaded whole and timed, by the characters of a text that each
+  # holds, with the most seconds that smlm run takes for one: a command whose request was
+  # lost takes longer, and most that lost an answer do.
+  SIZES = { 1_000 => 2.5, 10_000 => 2.7, 100_000 => 5.0 }.freeze
+  # The program that takes long enough to load to have something done to it meanwhile.
+  LONG = SIZES.keys.last
   # What a computer may do to the line: bytes at another rate, zeros at one so low that
   # each is a break of the line, and bytes that say nothing at the console's own.
   NOISES = [["115200", nil], ["9600", "\0"], [BAUD, nil]].freeze
@@ -155,6 +160,21 @@ module Nrf54l15Ready
       console&.close
     end
 
+    # What the block gives while this program has the port open.
+    def beside_open_console
+      console = SerialConsole.open(@config.console, baud: BAUD)
+      yield
+    ensure
+      console&.close
+    end
+
+    def port_in_use?
+      SerialConsole.open(@config.console, baud: BAUD).close
+      false
+    rescue Errno::EBUSY
+      true
+    end
+
     def report
       hear(SECONDS[:hears]) { Nrf54l15Ready.reports(_1).last } || raise(Failed, "no whole report")
     end
@@ -173,7 +193,10 @@ module Nrf54l15Ready
 
   # The cases, in their order; each raises Failed.
   class Suite
-    CASES = %i[installed five_runs over_a_program stopped resets flash_kept cut_off noise radio whole_loads hangs halts].freeze
+    CASES = %i[installed five_runs over_a_program stopped resets flash_kept cut_off noise radio beside_programs one_holder
+               whole_loads hangs halts].freeze
+    # Programs that wait, never yield, fail at every start, have ended, and use the radio.
+    BESIDE = %w[pdk_blink spin fault pdk_nothing pdk_lamp].freeze
 
     def initialize(board, options)
       @board = board
@@ -228,7 +251,7 @@ module Nrf54l15Ready
     # The command is killed in the middle of the transfer: the board is found in its
     # load mode; a reset ends that with no program; and a whole load goes through.
     def cut_off
-      long = sized(SIZES.last)
+      long = sized(LONG)
       load(image("blink"))
       [2.0, 2.5, 3.0].each do |seconds|
         @board.smlm("run", long, seconds:)
@@ -248,7 +271,7 @@ module Nrf54l15Ready
         load(image("blink"))
         @board.disturb(baud, byte)
         holds(image("blink"), opened_by: "result")
-        @board.smlm("run", sized(SIZES.last), seconds: 2.5)
+        @board.smlm("run", sized(LONG), seconds: 2.5)
         @board.disturb(baud, byte)
         load(image("blink"))
       end
@@ -264,11 +287,41 @@ module Nrf54l15Ready
       expect(@board.report.include?("silent"), "a program without the radio has it on")
     end
 
+    # Beside no program and beside each of them the board says who it is, unasked, and
+    # hears a command at once.
+    def beside_programs
+      stop
+      [nil, *BESIDE].each do |program|
+        put(image_named(program)) if program
+        expect(@board.hear(LISTENS) { |lines| lines.any?(/\A(?:smlmicro|result) .* nRF54L15-PDK\z/) },
+               "beside #{program || 'no program'} the board did not say who it is")
+        expect(load(image("nothing")) <= SIZES.values.first, "beside #{program || 'no program'} smlm had to ask again")
+      end
+    end
+
+    # Whoever has the port open has the board: smlm sends nothing past this program, nor
+    # does this program get the port of an smlm that loads.
+    def one_holder
+      load(image("blink"))
+      run = @board.beside_open_console { @board.smlm("run", image("nothing")) }
+      expect(!run.ok && run.text.include?("is in use by another program"), "smlm took a port that is in use")
+      holds(image("blink"), opened_by: "result")
+      long = sized(LONG)
+      loading = Thread.new { @board.smlm("run", long) }
+      sleep 2 # of the four that it takes
+      refused = @board.port_in_use?
+      expect(loading.value.ok, "smlm run failed beside another program's opening")
+      expect(refused, "a port that smlm loads through was opened")
+      holds(long)
+    end
+
     def whole_loads
-      SIZES.each do |size|
+      SIZES.each do |size, most|
         times = Array.new(@options[:loads]) { load(sized(size)) }.sort
         @notes << format("%d bytes: %d loads, %.2f s at the median, %.2f to %.2f", File.size(sized(size)), times.size,
                          times[times.size / 2], times.first, times.last)
+        late = times.count { _1 > most }
+        expect(late.zero?, "#{late} of #{times.size} loads of #{size} characters took longer than #{most} s")
       end
       stop
     end
@@ -301,6 +354,12 @@ module Nrf54l15Ready
       holds(nil)
     end
 
+    # As load, for a program that may be over, or have failed, once smlm says so.
+    def put(path)
+      @board.smlm("run", path)
+      holds(path)
+    end
+
     # A report names the board and the one program, or none; the one that opens with a
     # command's result is of a start that no reset has followed.
     def holds(path, opened_by: nil)
@@ -317,7 +376,9 @@ module Nrf54l15Ready
 
     def expect(holds, why) = holds || raise(Failed, why)
     def firmware(kind) = File.join(@options[:firmware], "nrf54l15_ready#{kind}.hex")
-    def image(name) = File.join(@options[:images], "pdk_#{name}.img")
+    # The image of a program for this board alone, and of any by its whole name.
+    def image(name) = image_named("pdk_#{name}")
+    def image_named(name) = File.join(@options[:images], "#{name}.img")
 
     def sized(size)
       path = File.join(@options[:logs], "sized_#{size}")

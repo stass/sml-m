@@ -5,8 +5,10 @@ require_relative "board_run"
 require_relative "tool_run"
 
 # The serial console: opened read-write without becoming the controlling
-# terminal (opening asserts DTR), then set raw at BAUD by stty. A write
-# that cannot finish within write_seconds raises IOError.
+# terminal (opening asserts DTR), for this program alone, then set raw at BAUD
+# by stty. A port that another program has open for itself, an smlm or a second
+# runner, raises EBUSY; one held here is refused to them until it is closed. A
+# write that cannot finish within write_seconds raises IOError.
 class SerialConsole
   BAUD = "115200"
   READ_BYTES = 4096
@@ -16,18 +18,23 @@ class SerialConsole
   # does not know there.
   IOSSIOSPEED = 0x80085402
 
-  # tool: what runs stty, ToolRun's run or a caller's own over it.
+  # The request that keeps every other opening out, root's excepted.
+  TIOCEXCL = RUBY_PLATFORM.include?("linux") ? 0x540C : 0x2000740D
+
+  # tool: what runs stty, ToolRun's run or a caller's own over it. stty is
+  # handed the open port, since it could not open the name itself.
   def self.open(path, baud: BAUD, tool: ToolRun.method(:run))
     io = File.open(path, File::RDWR | File::NOCTTY | File::NONBLOCK)
-    flag = RUBY_PLATFORM.include?("linux") ? "-F" : "-f"
+    io.ioctl(TIOCEXCL, 0)
     asked = RUBY_PLATFORM.include?("darwin") ? BAUD : baud
-    outcome = tool.call(["stty", flag, path, asked, "raw", "-echo", "cs8", "-cstopb", "-parenb", "clocal"], 10)
-    unless outcome.ok?
-      io.close
-      raise BoardRun::Refusal, "stty could not set the console #{path} raw at #{baud} baud"
-    end
+    outcome = tool.call(["stty", asked, "raw", "-echo", "cs8", "-cstopb", "-parenb", "clocal"], 10, input: io)
+    raise BoardRun::Refusal, "stty could not set the console #{path} raw at #{baud} baud" unless outcome.ok?
+
     io.ioctl(IOSSIOSPEED, [Integer(baud)].pack("Q")) unless asked == baud
     new(io)
+  rescue SystemCallError, BoardRun::Refusal
+    io&.close
+    raise
   end
 
   def initialize(io, write_seconds: WRITE_SECONDS)

@@ -10,6 +10,7 @@ item(id: :runner_and_smlm_share_a_port, title: "make board and smlm can read the
     block, which it then refuses. Plan row Z1.N17, whose cases start smlm from the runner, settles
     who holds what.
     """).
-  idea(name: :the_port_is_the_lock, claim: "serial_console.rb taking TIOCEXCL makes each of the two refuse a port that the other has, seen with both started on the PDK's port", verdict: :untested,
-    evidence: "Not run: it needs the board. macOS does not enforce it on a pseudo-terminal, so no host test shows it there.").
+  idea(name: :the_port_is_the_lock, claim: "serial_console.rb taking TIOCEXCL makes each of the two refuse a port that the other has, seen with both started on the PDK's port", verdict: :confirmed,
+    evidence: "make board-nrf54l15-ready, case one_holder: smlm run names the port that the runner has as in use by another program and the board's program runs on; the runner's opening of the port that smlm loads through fails with EBUSY and the load ends whole. macOS does not enforce it on a pseudo-terminal, so no host test shows it there.").
+  closed(as: :done, note: "The open port is the lock (design 28, how a board on a serial port is found): the runner opens it for itself alone, hands stty the open port, and closes it before it starts smlm. That a load of a KB2040 listens on the PDK's port for a moment stays: it is refused while the runner has the port, and sends nothing.").
 }

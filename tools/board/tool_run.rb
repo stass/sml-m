@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # One run of a host tool a board runner calls (probe-rs, stty): from an
-# argument vector, never a shell, with stdin closed, under a deadline, and
+# argument vector, never a shell, with stdin empty unless given, under a deadline, and
 # with its output kept up to a bound. A tool still running at its deadline
 # gets SIGTERM, then SIGKILL after a grace period, sent to its process
 # group; so does one still running when the caller is interrupted. The tool
@@ -56,15 +56,15 @@ module ToolRun
   # long as the tool even when the caller is killed. chdir: the directory
   # the tool runs in, the caller's when nil. env: the tool's
   # whole environment, the caller's when nil. copy_to: a file that takes the
-  # whole output, past what is kept too.
-  def run(argv, seconds, inherit: [], chdir: nil, env: nil, copy_to: nil)
+  # whole output, past what is kept too. input: the tool's stdin.
+  def run(argv, seconds, inherit: [], chdir: nil, env: nil, copy_to: nil, input: File::NULL)
     options = inherit.to_h { [_1, _1] }
     options[:chdir] = chdir if chdir
     options[:unsetenv_others] = true if env
     reader, writer = IO.pipe
     begin
       # [program, argv0] keeps a one-element argv away from the shell.
-      pid = Process.spawn(env || {}, [argv[0], argv[0]], *argv[1..], in: File::NULL, out: writer, err: writer, pgroup: true, **options)
+      pid = Process.spawn(env || {}, [argv[0], argv[0]], *argv[1..], in: input, out: writer, err: writer, pgroup: true, **options)
     rescue SystemCallError
       return Outcome.new(argv:, status: nil, timed_out: false, missing: true, output: "".b, truncated: false)
     ensure
