@@ -53,11 +53,6 @@ module Apps
   MEMORY_AT = 20
   ARGUMENT_AT = 32
 
-  # Whether the interpreter has a step for SPAWN.  Without one the verifier
-  # refuses each image that spawns, and the test of the programs that spawn holds
-  # it to that, so that the test fails once the step is there: then this is true.
-  SPAWN_HAS_A_STEP = false
-
   Answer = Data.define(:status, :stdout, :stderr)
 
   module_function
@@ -553,12 +548,6 @@ module Apps
         start = 0
         slots = 2
       TOML
-      unless SPAWN_HAS_A_STEP
-        answer = Apps.run(@smlmc, "build", manifest, source, File.join(@output, "spawn_#{name}.img"))
-        return check("spawn, #{name}, before the interpreter has the step", answer, 3, "",
-                     /\Asmlmc build: internal error: the verifier refused the image: undefined_opcode, /)
-      end
-
       image = built(manifest, source, "spawn_#{name}") or return
       check("spawn, #{name}", Apps.run(tool("smlm"), image), 0, "", "")
     end

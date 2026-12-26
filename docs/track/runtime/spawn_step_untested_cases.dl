@@ -1,0 +1,14 @@
+item(id: :spawn_step_untested_cases, title: "Cases of the step that spawns which no test holds, and two cuts that its review proposed", severity: :medium) {
+  body(text: """
+    Left open by the reviews of SPAWN's step (runtime/src/spawns.c, interp.c, loader.c):
+    (1) an app that restarts while a `spawn` of it waits for a slot's cleanup;
+    (2) no seed shows that `test_no_room` (runtime/test/test_spawns.c) bites;
+    (3) no case asserts that a refused `spawn` leaves every ring as it was;
+    (4) root maps of an entry that disagree with the descriptor of its argument: whether the
+        verifier or the load refuses such an image is not settled. An image is untrusted input,
+        so this one comes first;
+    (5) the readers of traces, given a worker's number above the count that started.
+    Two cuts: one loop for the clearing of a stack and the decoding of an argument, and
+    `end_walk` together with `send_ends`.
+  """).
+}

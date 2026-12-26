@@ -1407,7 +1407,7 @@ each test's comment names its seed).
   which class that is = by the function's binder, never by spelling: refusals w/ the lines
   for the project file `driver/spawns.ml`, number `Mono.spawned_class`; an entry w/ an
   argument other than unit = `Process_entry.Spawned_process`. Tests `test_spawns`; programs
-  that run: `end_to_end/apps.rb` (`SPAWN_HAS_A_STEP`). A mailbox = `Types.builtin`
+  that run: `end_to_end/apps.rb` (`spawning`). A mailbox = `Types.builtin`
   `Mailbox`: no leaf (`Mono.spread_constructed`), no expression makes one,
   `Sendable` refuses it, so no region or locality rule names it. Tests:
   `test/codec_facts/` (runtest: `dump.exe` = figures of `cases.sml` at
