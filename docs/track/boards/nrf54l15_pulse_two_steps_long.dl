@@ -1,0 +1,14 @@
+item(id: :nrf54l15_pulse_two_steps_long, title: "Once a pulse on the nRF54L15-PDK measured 482 steps where its wave has 480", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    runtime/ports/zephyr/test_lights.c, period_sweep, compares each of some 400 pulses with its
+    wave and allows one step of 62.5 ns. In one run of the Zephyr suite one pulse of the wave of
+    100 us and 30 us was 482 steps long, and the case failed; the same firmware then passed ten
+    runs of ten, and radio_lights, which has the same sweep, passed beside it. The width is neither
+    of another wave nor of a wave cut short, so no program would see it. The board's counters ran
+    0.2 to 0.3 % fast in every run, as its internal oscillator does while nothing asks for the
+    crystal.
+  """).
+  idea(name: :clock_step, claim: "The oscillator's rate steps within a pulse, or the source changes under the counters: with the crystal asked for during the sweep a hundred runs have no pulse off by more than a step.", verdict: :untested, evidence: "").
+  idea(name: :two_edges, claim: "The capture of an edge parts from the edge by up to a step each time, so the difference of two parts by two: the tolerance is then two steps.", verdict: :untested, evidence: "").
+}
