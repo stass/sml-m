@@ -172,7 +172,7 @@ The connection to the board was lost. Check the cable, plug the board in and run
 
 ## Processes that a program starts
 
-Three programs for section 12's spawned classes, each with its project file: a worker for each request, a process for each thing that comes and goes, and a worker that its spawner starts again. The names they use for spawning and monitoring are the ones section 12 recommends ("Risks and open questions").
+Three programs for section 12's spawned classes, each with its project file: a worker for each request, a process for each thing that comes and goes, and a worker that its spawner starts again.
 
 ### A drop of light for each press
 
@@ -230,7 +230,7 @@ fun run (button, leds, picture, inbox, down, presses) =
       in
         if down_now andalso not down then
           (* Eight drops fit at a time.  A press beyond that starts none. *)
-          (Process.spawn (Classes.drop, {strip = Process.self inbox, color = shade presses});
+          (Process.spawn (drop, {strip = Process.self inbox, color = shade presses});
            run (button, leds, picture, inbox, down_now, presses + 1))
         else run (button, leds, picture, inbox, down_now, presses)
       end
@@ -256,7 +256,7 @@ start = 0   # none when the board starts: the program starts them
 slots = 8   # at most eight at a time
 ```
 
-`Classes.drop` has the type `({strip : message Process.pid, color : u32}, unit) Process.class`, read off `drop`: its argument, and `unit` for the messages of a process that receives none. The argument tells a drop whom to ask and in which color. `spawn`'s answer is dropped here, as the answers of `send` are: a ninth press while eight drops run gets `Err Process.NoSlot` and starts nothing, and a `Paint` that finds `main`'s mailbox full is one LED that stays as it was. `main` alone touches the strip, and it draws at a tick, so a strip that is busy costs a frame and no paint (section 13). A drop that has reached the end returns, and its place can be taken by the next press at once. The picture is as good as its messages: a `Paint` that was refused is not sent again, so under a load that fills the mailbox an LED can stay lit, and two drops on one LED put each other out. The nine processes share the memory that an app has when its file states none (section 12, "The shared heap").
+`drop` is the function above, and the project file lists it with `start = 0`, so `main` may start processes at it; without the second table the build refuses the `spawn` and says what to add. What a `spawn` of `drop` hands over is read off the function: a record of an address and a color. The argument tells a drop whom to ask and in which color. `spawn`'s answer is dropped here, as the answers of `send` are: a ninth press while eight drops run gets `Err Process.NoSlot` and starts nothing, and a `Paint` that finds `main`'s mailbox full is one LED that stays as it was. `main` alone touches the strip, and it draws at a tick, so a strip that is busy costs a frame and no paint (section 13). A drop that has reached the end returns, and its place can be taken by the next press at once. The picture is as good as its messages: a `Paint` that was refused is not sent again, so under a load that fills the mailbox an LED can stay lit, and two drops on one LED put each other out. The nine processes share the memory that an app has when its file states none (section 12, "The shared heap").
 
 ### A process for each thing that is here
 
@@ -298,7 +298,7 @@ fun hub (here, inbox) =
   case Process.receive inbox of
     Joined thing =>
       if room (thing, here) then
-        (case Process.spawn (Classes.session, ()) of
+        (case Process.spawn (session, ()) of
            Ok pid =>
              (Process.monitor (pid, inbox, Gone thing);
               hub ((thing, pid) :: here, inbox))
@@ -353,7 +353,7 @@ fun careless (from, _) = share from
 (* Starts the job and waits for its end.  After a fault, once more, as long
    as `tries` allows. *)
 fun keep (from, tries, inbox) =
-  case Process.spawn (Classes.careless, from) of
+  case Process.spawn (careless, from) of
     Err _ => ()
   | Ok job =>
       (Process.monitor (job, inbox, Ended);

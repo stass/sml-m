@@ -23,8 +23,7 @@ item(id: :spawn_slot_rule_specs_lag, title: "What the specifications still lack 
         does not start: what a `spawn` reads of the class has to be the copy that was judged.
     (2) Done: the compiler writes the least ring that spec/budget states (`Driver.ring_of`).
     (3) The rows that bring the steps: `spawn_outcome` and `end_kind` among the generated
-        enumerations (tools/gen/tables.rb), and with the names of the language, which wait for
-        spawn_monitor_surface, the kind of origin of a monitor in spec/isa.
+        enumerations (tools/gen/tables.rb), and with the names of the language, the kind of origin of a monitor in spec/isa.
         With SPAWN's step, a kind of pricing of its own in place of `:message`, since its
         `waiting_price` depends on the class's state: the runtime takes a `:message` row's price
         as known before the operands are read (`smlm_price_ignores_operands`). The kind waits

@@ -1,12 +1,7 @@
 item(id: :spawn_monitor_surface, title: "The names by which a program starts a process and learns of its end", severity: :medium) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "A program starts a process as `Process.spawn (Classes.drop, argument)`, where the build makes `Classes.drop`, of the type `Process.class`, from the project file's process `drop`; the answer is the address, `Err Process.NoSlot` or `Err Process.ArgTooLarge`, of the type `Process.spawnError`. It learns of an end by `Process.monitor (address, inbox, message)`, and how the process ended has the type `Process.endKind`. The project file says `start = 0` and `slots = 8` for a process that the program starts. Are these the names and the order? Recommended: yes. The other ways to write it are in this item's body.").
   body(text: """
-    Design 12 ("Spawned classes", "Monitors") states the recommended surface, and section 19 has
-    three whole programs in it. Blocked until the answer: the compiler's part of plan row M8.8b
-    (the structure, the types and the function's name) and of M8.8c. Not blocked: the engine's
-    step, the evaluator's model, the specifications.
+    The owner chose (2), (a) and (i). What was put to the owner:
 
     The same lines in each way. A press starts a drop of light, of which eight fit:
 
@@ -54,5 +49,11 @@ item(id: :spawn_monitor_surface, title: "The names by which a program starts a p
 
     The type of how a process ended is named Process.endKind, with Returned, AlreadyEnded and
     the names of the faults; the word `end` itself is taken by the language.
+  """).
+  closed(as: :done, note: """
+    The owner, 26 December 2026: (2), the function itself, `Process.spawn (drop, x)`, with its
+    limits accepted; (a), `start = 0` with `slots = N`; (i), `Process.monitor (address, inbox,
+    message)`; the answers `Ok`, `Err Process.NoSlot` and `Err Process.ArgTooLarge`. Design 12
+    ("Spawned classes") has the rules of the name, and design 20 the decision.
   """).
 }
