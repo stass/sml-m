@@ -1,0 +1,10 @@
+item(id: :esp32_s3_start_after_low_supply, title: "What an ESP32-S3 board starts after its supply fell", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    A panel that is all white draws more than a USB port gives. A program that shows one at
+    every start, on a supply that is too small, has the chip reset by its own detector again
+    and again, which can come faster than `smlm` gets the port; the buttons reach the loader
+    then, and so does taking the panel's supply off.
+  """).
+  idea(name: :no_program_after_a_low_supply, claim: "A start that the chip's supply detector brought starts no program and says that the supply fell, as after the watchdog; this ends the loop and gives a plain message, if the chip's record tells that reset apart every time. A board with a panel on a weak supply settles it (plan E1.11)", verdict: :untested, evidence: "").
+}

@@ -106,10 +106,9 @@ The refusal is the one of every use (section 13): it carries the name asked and 
 
 **A panel that keeps no picture.** A strip's pixels keep their colors, so a frame is sent once. A panel of plain LEDs behind shift registers, as a HUB75 panel is, keeps nothing: its generator sends the shown frame again and again, and stops only when no unit holds the panel. It is a `ColorLed.strip` all the same, with its pixels counted along the rows from the top left, and the five sentences hold with one reading changed: the frame is the wire's from a `show` until the generator sends the new frame in place of the old one and the program's frame holds the same picture again. So the port keeps two frames, the one that is shown and the one that the program writes, changes them over at the end of a refresh and copies the new one back; each frame still has one writer or one reader. What else differs:
 
-- *The ends.* With `off` the panel goes dark and the generator stops. With `hold` the generator goes on showing the last frame, for as long as the firmware runs. Under both, the next holder's frame is all off.
-- *The start of the apps* sends nothing. A panel that is not sent to must be dark, in a reset of the chip too; where a board's wiring does not make that true, its table has no such entry.
+- *The end.* The entry admits `off` alone: the panel goes dark, the generator stops, and the next holder's frame is all off. A frame that outlived its holder would leave the generator and its storage with no unit that owns them.
+- *The start of the apps* sends nothing. A panel that is not sent to must not stay lit, in a reset of the chip too. What a board's pads do while power comes up is a pulse with a stated bound, shown on the board, and a generator that stops by itself is found within a stated time; where a board gives neither, its table has no such entry (section 33).
 - *The parameters.* The entry admits the one length that is the panel's, and no `order` but the one that a line has when it states none: a panel takes colors on lines and no bytes.
-- *Quiet.* A panel that shows a held frame posts nothing and reads the port's own storage, so its unit is quiet.
 
 The ESP32-S3's port has the first such generator (section 33).
 

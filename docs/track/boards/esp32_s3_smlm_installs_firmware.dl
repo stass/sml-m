@@ -7,19 +7,27 @@ item(id: :esp32_s3_smlm_installs_firmware, title: "Whether smlm installs the rea
     installation. On the ESP32-S3 smlm already speaks the loader in the chip's ROM to load a
     program (design 33), and the same dialogue writes a firmware.
 
+    An installation is held to more than a load, since nothing judges a firmware at a start:
+    the ROM checks only the part of the file that it copies to RAM, and under the emulator it
+    reported a digest that differed and started the firmware all the same.
+
     Yes: a command of its own, smlm install BOARD. It acts on one chip in its loader, names
-    what it is about to erase, erases the header's unit first and writes the firmware's range.
-    The builder of smlm run and smlm stop still takes ranges inside the slot alone, so no
-    other command can write the firmware. A person installs nothing but smlm. The board is
-    named by the person, since the chip cannot say which board it is on, and a wrong name
-    drives the wrong pads.
+    what it is about to erase, compares the whole file with what flash holds, and writes the
+    file's first unit last, so that a cut installation starts no firmware and is installed
+    again. That the ROM starts nothing whose first unit is erased is shown in the emulator
+    before the command is built. The function behind smlm run and smlm stop still derives its
+    commands from the slot's row alone, so no other command can write the firmware. A person
+    installs nothing but smlm. The board is named by the person, since the chip cannot say
+    which board it is on, and a wrong name drives the wrong pads.
 
     No: the board's page names Espressif's esptool and one command line. A person installs
-    Python and that tool for one use, and the tool beside it writes eFuses, which the page
-    then has to warn of.
+    Python and that tool for one use, the tool beside it writes eFuses, which the page then
+    has to warn of, and an installation that was cut has to be repeated before the board is
+    used, since that tool writes the first unit first.
 
-    Either way a person holds BOOT and presses RESET the first time, and programs load the
-    same. Plan row E1.10 waits for the answer; no other row does.
+    Either way a person holds BOOT and presses RESET the first time, and presses RESET once
+    more at the end, since a chip entered by the buttons stays in its loader after a reset
+    over USB. Plan row E1.10 waits for the answer.
     """).
-  asks(question: "May smlm install the ready-made firmware on an ESP32-S3 board, by a command of its own (smlm install BOARD) that names what it erases? Recommended: yes; the code is there for loading programs, and without it a beginner installs Python and esptool for one use.").
+  asks(question: "May smlm install the ready-made firmware on an ESP32-S3 board, by a command of its own (smlm install BOARD) that names what it erases, compares the whole file and writes its first unit last? Recommended: yes; without it a beginner installs Python and esptool for one use, and a cut installation can leave a part of a firmware that starts.").
 }

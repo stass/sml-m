@@ -2,16 +2,22 @@ item(id: :esp32_s3_no_stack_barrier, title: "Zephyr gives the ESP32-S3 neither a
   tag(name: :portability).
   tag(name: :residual).
   body(text: """
-    The Zephyr port relies on both (design 30). On this chip the engine's stack needs its
-    stated bound, with what the register windows spill counted, and a barrier in place of
-    the limit: a region that is checked, or a watchpoint of the core.
+    The Zephyr port relies on both (design 30). On this chip nothing stops a stack that
+    overruns and nothing keeps a store out of code in RAM.
 
-    Design 33 settles it: a band below the bound, as large as the largest frame and one saved
-    context, which the loop compares with its pattern before each feed of the watchdog. What
-    stays open is a residual: an overrun is found after it happened, one deeper than the band
-    is not caught for certain, and a stray store into the loop in RAM faults nowhere. The
-    chip's permission controller and the core's data breakpoint could close it; the first
-    needs registers of the port's own, the second a vector that Zephyr gives to its debugger
-    stub alone (design 33, Alternatives considered).
+    Design 33 states it as a residual and puts nothing in the limit's place. The stack's bound
+    is computed whole, with the routines reached in the chip's ROM counted, and a call that
+    cannot be counted fails the build. Below the bound lies stated headroom, and Zephyr's own
+    check of a thread's unused stack (kernel/thread.c:1266-1308 of v4.5.1) is asked of the
+    engine thread at each decision of the watchdog: a stack that reached the headroom is the
+    firmware's failure. That is a report after the fact. A store that passes the headroom by
+    is not seen, a stray store into the loop in RAM faults nowhere, and a thread of Zephyr's
+    own has what Zephyr gives it.
+
+    What could close it: the chip's permission controller, which refuses a store into a
+    region of internal RAM. It needs registers of the port's own, against design 30's first
+    invariant, and a region placed by the link. The core's data breakpoint cannot: Zephyr
+    gives its exception to its debugger stub alone (design 33, Alternatives considered).
+    A program reaches neither gap: both are errors of native code.
   """).
 }
