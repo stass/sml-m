@@ -1009,16 +1009,19 @@ endif()
 target_link_libraries(test_soft_sqrt PRIVATE m)
 
 # The runtime as a core with no square root instruction builds it, the roots
-# of both formats its own (SMLM_CORE_SQRT none): the process vectors, the float vectors among them, run
-# against it on this host under every strategy, as test_process runs them
-# against the archive with the host's square root.  Its computed-goto loop
-# holds the common steps alone (SMLM_LOOP_IN_RAM), as a core that runs the
-# loop from RAM builds it: the host shows that the steps outside it answer
-# alike, and nothing of where the code lies.  test_soft_sqrt compares
-# the runtime's own square root with this host's correctly rounded one.
+# of both formats its own (SMLM_CORE_SQRT none), and with fuel paid as on a
+# core without a borrow flag (SMLM_NO_BORROW_FLAG): the process vectors, the
+# float vectors among them, run against it on this host under every strategy,
+# as test_process runs them against the archive with the host's square root.
+# Its computed-goto loop holds the common steps alone (SMLM_LOOP_IN_RAM), as a
+# core that runs the loop from RAM builds it: the host shows that the steps
+# outside it answer alike, and nothing of where the code lies.
+# test_soft_sqrt compares the runtime's own square root with this host's
+# correctly rounded one.
 if(NOT SMLM_CORE_SQRT STREQUAL none)
 	smlm_runtime_archive(smlmicro_own_sqrt ${SMLM_DISPATCH_DEFINITION}
-	    SMLM_EVERY_DISPATCH SMLM_OWN_SQRT32 SMLM_OWN_SQRT64 SMLM_LOOP_IN_RAM)
+	    SMLM_EVERY_DISPATCH SMLM_OWN_SQRT32 SMLM_OWN_SQRT64
+	    SMLM_NO_BORROW_FLAG SMLM_LOOP_IN_RAM)
 	add_executable(test_process_own_sqrt test_process.c support.c
 	    strategies.c)
 	target_include_directories(test_process_own_sqrt PRIVATE

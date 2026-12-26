@@ -97,6 +97,22 @@ smlm_fuel_window_open(smlm_fuel_reserve_t *reserve, smlm_fuel_t quantum,
 	return (smlm_fuel_window_fill(reserve, quantum.raw));
 }
 
+#ifdef SMLM_NO_BORROW_FLAG
+/*
+ * ckd_sub() for a core without a borrow flag, which would compute the borrow
+ * into a register and test that.  Such a core has a branch that compares two
+ * values, so a payment is that branch and a subtraction; on a core with the
+ * flag the branch would be one instruction more.  No profile counts it, so a
+ * profile made with ckd_sub() in its place fits the build.
+ */
+[[gnu::always_inline, gnu::no_profile_instrument_function]] static inline bool
+smlm_fuel_compared_sub(uint32_t *left, uint32_t held, uint32_t price)
+{
+	*left = held - price;
+	return (price > held);
+}
+#endif
+
 /*
  * Takes price from the window and returns true, or returns false and takes
  * nothing if the window does not hold it.  The subtraction is its own test: it
@@ -110,8 +126,14 @@ smlm_fuel_window_open(smlm_fuel_reserve_t *reserve, smlm_fuel_t quantum,
 smlm_fuel_window_pay(smlm_fuel_window_t *window, uint32_t price)
 {
 	uint32_t left;
+#ifdef SMLM_NO_BORROW_FLAG
+	const bool dearer = smlm_fuel_compared_sub(&left, window->window_only,
+	    price);
+#else
+	const bool dearer = ckd_sub(&left, window->window_only, price);
+#endif
 
-	if (ckd_sub(&left, window->window_only, price)) [[clang::unlikely]] {
+	if (dearer) [[clang::unlikely]] {
 #ifdef SMLM_FUEL_WINDOW_SEED_FAILED_PAID
 		window->window_only = left;
 #endif

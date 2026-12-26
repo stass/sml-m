@@ -139,7 +139,9 @@ endif()
 # and the runtime computes the root of a real alone; double.  A core
 # without exclusive access (SMLM_PORT_SHARED_WORDS)
 # has no lock-free 32-bit atomic, so its port supplies the functions the
-# compiler calls for the shared words instead (src/defs.h).
+# compiler calls for the shared words instead (src/defs.h).  A core whose
+# subtraction sets no borrow flag (SMLM_NO_BORROW_FLAG) compares a step's fuel
+# before it pays it (src/fuel_window.h).
 set(SMLM_CORE_SQRT double CACHE STRING
     "The widest format whose square root is an instruction of the core")
 set_property(CACHE SMLM_CORE_SQRT PROPERTY STRINGS none single double)
@@ -150,11 +152,15 @@ if(NOT SMLM_CORE_SQRT MATCHES "^(none|single|double)$")
 endif()
 option(SMLM_PORT_SHARED_WORDS
     "The port supplies the shared words' access functions" OFF)
+option(SMLM_NO_BORROW_FLAG "The core's subtraction sets no borrow flag" OFF)
 if(SMLM_CORE_SQRT STREQUAL none)
 	list(APPEND SMLM_FREESTANDING -DSMLM_OWN_SQRT32)
 endif()
 if(NOT SMLM_CORE_SQRT STREQUAL double)
 	list(APPEND SMLM_FREESTANDING -DSMLM_OWN_SQRT64)
+endif()
+if(SMLM_NO_BORROW_FLAG)
+	list(APPEND SMLM_FREESTANDING -DSMLM_NO_BORROW_FLAG)
 endif()
 # clang warns of every such call (-Watomic-alignment); on this build the
 # calls are the design, and the link check bounds them to the three.

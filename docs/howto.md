@@ -5371,6 +5371,9 @@ Run from repo root.
   commit. Shortest way that writes a slot / reads the delta, no call; a run
   agrees (QEMU `-accel tcg,one-insn-per-tb=on -d exec,nochain -dfilter
   <switch_call range>`: one line per instruction).
+  Core w/o a borrow flag (Xtensa, RISC-V): toolchain file sets
+  `SMLM_NO_BORROW_FLAG`, payment = compare + subtract; host twin
+  `test_process_own_sqrt`.
 * Stack bound (M-profile firmwares): `runtime/ports/arm-m/stack_bound.rb`
   (ELF reader `stack_elf.rb`),
   wired by `stack_bound.cmake` (`smlm_stack_bound(<fw> MCPU VECTORS STACK
