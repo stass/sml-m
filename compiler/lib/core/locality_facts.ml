@@ -430,13 +430,12 @@ let through_type st fn rows =
     st.native_rows <- rows fn @ (Row.Fn fn :: st.native_rows)
   end
 
-(* Whether the primitive [named] takes a region, and the marks typing
-   states on its type: one for each component of its parameter that is
+(* Whether the primitive [name] of the type [type_] takes a region, and the marks
+   that typing states on its type: one for each component of its parameter that is
    no region, or one for a parameter of any other type, and one for its
    result.  A primitive marks each such position as a whole. *)
-let primitive_marks named =
-  let refuse () = invalid_arg ("Locality_facts: the marks of " ^ Primitive.name named) in
-  let type_ = (Initial.primitive_scheme named).body in
+let primitive_marks ~name type_ =
+  let refuse () = invalid_arg ("Locality_facts: the marks of " ^ name) in
   let whole marks =
     match Types.marks_view marks with Whole mark -> mark | Per_component _ -> refuse ()
   in
@@ -464,16 +463,16 @@ let primitive_marks named =
    written with dots. *)
 let symbol_of name = String.map (function '.' -> '_' | c -> c) name
 
-(* A direct call of the primitive [named], a native function read
-   through the marks of its type: [operands] holds the operands of each
+(* A direct call of the primitive [name] of the type [declared], a native function
+   read through the marks of that type: [operands] holds the operands of each
    component of its parameter that is no region, in order, each marked
    as its component is, and [region] the region it is passed, exactly
    when its type takes one.  One native function for each primitive and
    type. *)
-let native st place ~tail ~defined ?region named operands =
-  let takes_region, operand_marks, result = primitive_marks named in
+let native_call st place ~tail ~defined ?region ~name declared operands =
+  let takes_region, operand_marks, result = primitive_marks ~name declared in
   if takes_region <> Option.is_some region then
-    invalid_arg ("Locality_facts: the region of " ^ Primitive.name named);
+    invalid_arg ("Locality_facts: the region of " ^ name);
   let marks =
     List.concat
       (List.map2 (fun mark group -> List.map (fun _ -> mark) group) operand_marks operands)
@@ -481,11 +480,19 @@ let native st place ~tail ~defined ?region named operands =
   let arguments = List.concat operands in
   let results = List.map (fun _ -> result) defined in
   let type_ = call_type st ~region:(Option.is_some region) ~marks ~arguments ~results ~defined in
-  let fn = symbol_of (Primitive.name named) ^ "_" ^ type_ in
+  let fn = symbol_of name ^ "_" ^ type_ in
   through_type st fn (fun fn -> [ Row.Native { fn; type_ } ]);
   call st place ~tail
     ~target:(fun call -> Row.Direct { call; callee = fn })
     ~environment:None ~region ~arguments ~defined
+
+let native st place ~tail ~defined ?region named operands =
+  native_call st place ~tail ~defined ?region ~name:(Primitive.name named)
+    (Initial.primitive_scheme named).body operands
+
+(* The type of a spawn whose argument is one component; its marks are those of a
+   spawn at any type. *)
+let spawn_type = Initial.spawn ~argument:Initial.int ~message:Initial.unit
 
 (* Of the primitives on arrays and vectors, the one at the type of the
    object [operand]. *)
@@ -707,6 +714,8 @@ and computation st place ~tail ({ defined; computation = c; span } : Core_ir.bin
   | Message_step Expect -> native Reply_expect [ [] ]
   | Message_step (Reply { target; serial; message = _; value }) ->
       native Reply_send [ [ target; serial ]; value ]
+  | Message_step (Spawn { class_number = _; message = _; value }) ->
+      native_call st place ~tail ~defined ~name:"processSpawn" spawn_type [ value ]
   | Message_step Own_address -> native Process_self [ [] ]
   | Message_step (Service_address service) -> native Service_whereis [ [ service ] ]
   | Read_element { indexed; index; addend = _ } ->

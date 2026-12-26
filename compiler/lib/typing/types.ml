@@ -821,6 +821,22 @@ let reply_error_datatype =
 
 let reply_error = Con { tycon = Datatype reply_error_datatype; args = [] }
 
+(* Why a process was not started. *)
+let spawn_error_datatype =
+  {
+    stamp = -10;
+    name = "spawnError";
+    datatype_arity = 0;
+    constructors =
+      [|
+        { constructor_name = "NoSlot"; has_argument = false };
+        { constructor_name = "ArgTooLarge"; has_argument = false };
+      |];
+    enum = true;
+  }
+
+let spawn_error = Con { tycon = Datatype spawn_error_datatype; args = [] }
+
 (* The kinds of origin by their numbers, which leave no gap. *)
 let origin_kinds =
   List.init Isa.origin_kind_count (fun number ->
@@ -881,6 +897,8 @@ let is_build_error t = is_made build_error_datatype (reveal t)
 let is_send_error t = is_made send_error_datatype (reveal t)
 
 let is_reply_error t = is_made reply_error_datatype (reveal t)
+
+let is_spawn_error t = is_made spawn_error_datatype (reveal t)
 
 let is_origin t = is_made origin_datatype (reveal t)
 

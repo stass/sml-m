@@ -85,10 +85,12 @@ let app ?(kinds = kinds) ~step_bound (manifest : Manifest.t) text =
        (List.map class_of manifest.classes)
        ~number:0 ~message_limit:manifest.max_message_bytes ~tick_hz:1000 ~step_bound)
 
-let manifest text =
-  match Manifest.read ~path:"p.toml" text with
+let manifest_at path text =
+  match Manifest.read ~path text with
   | Ok manifest -> manifest
   | Error text -> failwith text
+
+let manifest = manifest_at "p.toml"
 
 let process_class lines = List.hd (manifest ("[[process]]\n" ^ lines)).classes
 let no_devices = (manifest "").devices

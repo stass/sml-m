@@ -435,7 +435,7 @@ let oracle_main ~basis text =
   let main =
     match Env.find closed.environment "main" with
     | Some (Value { var; scheme = _ }) -> var
-    | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+    | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
         failwith "no value main"
   in
   (closed.typed, main)

@@ -30,6 +30,10 @@ val judged : (unit -> 'a) -> ('a, string) result
 
 (** {1 Places} *)
 
+(** The path of the file of [table], as a refusal shows it; [None] where there is
+    no file. *)
+val path : t -> string option
+
 (** [line table] is the line of the header of [table], where the file has it. *)
 val line : t -> int option
 

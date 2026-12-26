@@ -384,6 +384,10 @@ let leaf_text cx (computation : Core_ir.computation) =
         (Printf.sprintf "reply to target %s of serial %s by descriptor %d"
            (operand_text cx target) (operand_text cx serial) message.descriptor)
         (List.map (operand_text cx) value)
+  | Message_step (Spawn { class_number; message; value }) ->
+      applied
+        (Printf.sprintf "spawn of class %d by descriptor %d" class_number message.descriptor)
+        (List.map (operand_text cx) value)
   | Message_step Own_address -> "own address"
   | Message_step (Service_address service) -> "address of service " ^ operand_text cx service
   | Match _ -> "match"

@@ -13,6 +13,7 @@ type unsupported =
   | Clock_outside_app
       (** a reading of the clock in a program evaluated by itself, where no
           schedule gives the clock a value *)
+  | Spawned_process  (** a process that the program starts, which no schedule has *)
 
 (** A language fault of SMLMicro: spec/isa's list, the type a compiled
     program's fault has (Core_ir.fault), so the two compare without a

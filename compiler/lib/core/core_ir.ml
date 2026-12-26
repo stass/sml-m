@@ -160,6 +160,7 @@ type message_step =
   | Cancel of operand
   | Expect
   | Reply of { target : operand; serial : operand; message : message; value : operand list }
+  | Spawn of { class_number : int; message : message; value : operand list }
   | Own_address
   | Service_address of operand
 
@@ -390,6 +391,10 @@ let device_call (_ : Core_name.authority) ~device ~need ~operation ~arguments ~t
   Message_step (Device_call { device; need; operation; arguments; takes; answers })
 
 let own_address (_ : Core_name.authority) = Message_step Own_address
+
+let spawn (_ : Core_name.authority) ~class_number ~message ~value =
+  Message_step (Spawn { class_number; message; value })
+
 let service_address (_ : Core_name.authority) ~service = Message_step (Service_address service)
 let address_leaves : Core_type.leaf list = [ Integer U32; Integer U32 ]
 let reply_address_leaves : Core_type.leaf list = [ Integer U32; Integer U64 ]
@@ -420,6 +425,7 @@ let message_step_operands = function
   | Watch { device; message = _; value } -> device :: value
   | Cancel token -> [ token ]
   | Reply { target; serial; message = _; value } -> target :: serial :: value
+  | Spawn { class_number = _; message = _; value } -> value
 
 let view_leaves : Core_type.leaf list = [ Owner; Integer I32; Integer I32 ]
 
@@ -697,6 +703,8 @@ let map_operands f computation =
             Timer { duration = f duration; repeats; message; value = fs value }
         | Reply { target; serial; message; value } ->
             Reply { target = f target; serial = f serial; message; value = fs value }
+        | Spawn { class_number; message; value } ->
+            Spawn { class_number; message; value = fs value }
         | Device_call { device; need; operation; arguments; takes; answers } ->
             Device_call
               { device = f device; need; operation; arguments = fs arguments; takes; answers }
@@ -750,7 +758,7 @@ let rec renamed_in ~from ~into block =
       | Build_step (Copy _ | Put _)
       | Message_step
           ( Send _ | Receive_by _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _ | Cancel _ | Expect
-          | Reply _ | Own_address | Service_address _ )
+          | Reply _ | Spawn _ | Own_address | Service_address _ )
       | Scoped_call _ ) as computation ->
         computation
     | Operation _ | Integer_operation _ | Convert _ | Fault _ | Read_ref _ | Write_ref _

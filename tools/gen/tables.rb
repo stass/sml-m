@@ -195,6 +195,7 @@ module Gen
                                                     value: :holds)],
                              without_step: :without_step),
               EnumSource.new(relation: :send_outcome, name: :name, key: :number),
+              EnumSource.new(relation: :spawn_outcome, name: :name, key: :number),
               EnumSource.new(relation: :append_outcome, name: :name, key: :number),
               EnumSource.new(relation: :origin_kind, name: :name, key: :number),
               EnumSource.new(relation: :reason, name: :name, key: :rank),

@@ -386,6 +386,10 @@ type message_step = private
       (** gives a copy of [value], the leaves of [message], to the reply target
           of the address [target] and [serial], and defines its outcome as a
           send does, which is never that of a full mailbox *)
+  | Spawn of { class_number : int; message : message; value : operand list }
+      (** a process of the class [class_number] of the app's class table, handed the
+          message as its argument.  Defines the number of an [Isa.spawn_outcome], then
+          the address of the process, [address_leaves], zeros where none started *)
   | Own_address  (** defines the address of the process, [address_leaves] *)
   | Service_address of operand
       (** defines the option of the address of the process that the service of
@@ -981,6 +985,9 @@ val device_call :
   takes:Core_type.leaf list ->
   answers:Core_type.leaf list ->
   computation
+val spawn :
+  Core_name.authority -> class_number:int -> message:message -> value:operand list -> computation
+
 val service_address : Core_name.authority -> service:operand -> computation
 
 (** The leaves of a process's address: its slot and the slot's generation. *)

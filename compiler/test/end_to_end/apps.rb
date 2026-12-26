@@ -53,6 +53,11 @@ module Apps
   MEMORY_AT = 20
   ARGUMENT_AT = 32
 
+  # Whether the interpreter has a step for SPAWN.  Without one the verifier
+  # refuses each image that spawns, and the test of the programs that spawn holds
+  # it to that, so that the test fails once the step is there: then this is true.
+  SPAWN_HAS_A_STEP = false
+
   Answer = Data.define(:status, :stdout, :stderr)
 
   module_function
@@ -474,6 +479,90 @@ module Apps
       fail("the process that comes back: #{faults}") unless faults == due
     end
 
+    # Processes that a program starts, each program silent where it is right and
+    # ended by a fault where it is not.
+    def programs_that_spawn
+      # Each worker is told what to do and whom to answer.
+      spawning("workers", "work", <<~SML)
+        fun work ({n, whom}, _) = ignore (Process.send (whom, n * n))
+        fun main ((), inbox : int Process.mailbox) =
+          (Process.spawn (work, {n = 3, whom = Process.self inbox});
+           Process.spawn (work, {n = 4, whom = Process.self inbox});
+           if Process.receive inbox + Process.receive inbox = 25 then () else ignore (1 div 0))
+      SML
+      # Two slots hold two live processes, and one that has ended makes room.
+      spawning("slots", "hold", <<~SML)
+        fun hold ((), inbox) = Process.receive inbox
+        fun wrong () = ignore (1 div 0)
+        fun main ((), _) =
+          case (Process.spawn (hold, ()), Process.spawn (hold, ()), Process.spawn (hold, ())) of
+            (Ok first, Ok second, Err Process.NoSlot) =>
+              (Process.send (first, ());
+               Process.sleep (Time.fromMilliseconds 5);
+               case Process.spawn (hold, ()) of
+                 Ok third =>
+                   (Process.send (second, ()); Process.send (third, ());
+                    case Process.send (first, ()) of Err Process.Closed => () | _ => wrong ())
+               | Err _ => wrong ())
+          | _ => wrong ()
+      SML
+      # An argument with text, a vector and an address arrives as it was given.
+      spawning("argument", "compare", <<~SML)
+        fun compare ({text, numbers, whom : bool Process.pid}, _) =
+          ignore (Process.send (whom, text = "a longer text" andalso Vector.sub (numbers, 1) = 7))
+        fun main ((), inbox) =
+          (Process.spawn (compare, {text = "a longer text", numbers = Vector.fromList [5, 7],
+                                    whom = Process.self inbox});
+           if Process.receive inbox then () else ignore (1 div 0))
+      SML
+      # An argument above the app's limit starts nothing, also where no slot is free.
+      spawning("too_large", "read", <<~SML)
+        fun read (text : string, _) = ()
+        fun long (text, n) = if n = 0 then text else long (text ^ text, n - 1)
+        fun main ((), _) =
+          case Process.spawn (read, long ("12345678", 4)) of
+            Err Process.ArgTooLarge => ()
+          | _ => ignore (1 div 0)
+      SML
+      # A class that spawns itself, as often as it has generations of two slots.
+      spawning("chain", "link", <<~SML)
+        fun link ({left, whom : int Process.pid}, _) =
+          if left = 0 then ignore (Process.send (whom, 1))
+          else
+            case Process.spawn (link, {left = left - 1, whom = whom}) of
+              Ok _ => ()
+            | Err _ => ignore (1 div 0)
+        fun main ((), inbox) =
+          (Process.spawn (link, {left = 20, whom = Process.self inbox});
+           ignore (Process.receive inbox))
+      SML
+    end
+
+    # The program [text], whose main starts processes at [entry], of which two fit.
+    def spawning(name, entry, text)
+      source = File.join(@output, "spawn_#{name}.sml")
+      manifest = File.join(@output, "spawn_#{name}.toml")
+      File.write(source, text)
+      File.write(manifest, <<~TOML)
+        #{APP}
+        [[process]]
+        entry = "main"
+
+        [[process]]
+        entry = "#{entry}"
+        start = 0
+        slots = 2
+      TOML
+      unless SPAWN_HAS_A_STEP
+        answer = Apps.run(@smlmc, "build", manifest, source, File.join(@output, "spawn_#{name}.img"))
+        return check("spawn, #{name}, before the interpreter has the step", answer, 3, "",
+                     /\Asmlmc build: internal error: the verifier refused the image: undefined_opcode, /)
+      end
+
+      image = built(manifest, source, "spawn_#{name}") or return
+      check("spawn, #{name}", Apps.run(tool("smlm"), image), 0, "", "")
+    end
+
     # The same program whose careless process restarts the app: the LED begins again
     # with it, a tick after each fault.
     def app_restart
@@ -559,6 +648,7 @@ module Apps
       faults_and_comes_back
       restart_example
       app_restart
+      programs_that_spawn
       several_classes
       table = Apps.class_table_at(bytes)
       large = Apps.sealed(Apps.with_u32(bytes, table + STACK_AT, 1 << 31))

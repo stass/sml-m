@@ -281,6 +281,10 @@ type reference =
   | Named_reference of named
   | Service_reference of { class_name : string }
       (** the service of a process class, of the type Infer gives the class *)
+  | Spawn_reference of { entry : Value_var.t }
+      (** ['a -> ('m pid, spawnError) result]: [Process.spawn (entry, _)], one
+          process of the class whose processes start at the function [entry],
+          handed a copy of the argument.  The parameter is [local]. *)
 
 (** {1 An overload at its type}
 
@@ -340,6 +344,7 @@ type t =
   | Named of named
   | Service of { class_name : string }
       (** a value and no function: the service of the process class *)
+  | Spawn of { entry : Value_var.t }  (** [Spawn_reference] *)
 
 (** Whether only the body of a primitive may reach [named]: the operations
     that a value still being filled needs, an array with an element that

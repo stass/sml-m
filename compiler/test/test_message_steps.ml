@@ -105,6 +105,58 @@ let found =
 
 let goldens =
   [
+    golden "a spawn and its answers"
+      [ class_ "one" "main"; class_ "work" "work" ~start:0 ~slots:2 ]
+      "fun work (n : int, inbox) = ignore (n + Process.receive inbox)\n\
+       fun main ((), _) =\n\
+       case Process.spawn (work, 7) of\n\
+       Ok pid => ignore (Process.send (pid, 1))\n\
+       | Err Process.NoSlot => ()\n\
+       | Err Process.ArgTooLarge => ignore (1 div 0)"
+      [ "main.0:";
+        "  LI r0,1";
+        "  LI r3,7";
+        "  SPAWN r0,r3,0";
+        "  JEQI r0,0,+39";
+        "  JEQI r0,1,+47";
+        "  LI r0,1";
+        "  LI r1,1";
+        "  LI r2,0";
+        "  MOV r3,r0";
+        "  MOV r4,r1";
+        "  MOV r5,r2";
+        "  JEQI r3,0,+45";
+        "  JMP +90";
+        "  LI r3,0";
+        "  MOV r4,r1";
+        "  MOV r5,r2";
+        "  JMP -18";
+        "  LI r0,1";
+        "  LI r1,0";
+        "  LI r2,0";
+        "  MOV r3,r0";
+        "  MOV r4,r1";
+        "  MOV r5,r2";
+        "  JMP -42";
+        "  MOV r0,r4";
+        "  MOV r1,r5";
+        "  LI r2,1";
+        "  SEND r0,r2,0";
+        "  JEQI r0,0,+15";
+        "  JEQI r0,1,+10";
+        "  JEQI r0,2,+5";
+        "  RET r0,0";
+        "  RET r0,0";
+        "  LI r0,1";
+        "  LI r1,0";
+        "  DIV r0,r1";
+        "  RET r0,0";
+        "  JEQI r4,0,-17";
+        "  JMP -19";
+        "work.1:";
+        "  RECV r1,0";
+        "  ADDO r0,r1";
+        "  RET r0,0" ];
     golden "ping-pong" ping_classes ping
       [ "ask.0:";
  "  SELF r0";
@@ -501,7 +553,7 @@ let refusals =
       "@nosuspend fun rest () = Process.sleep (Time.fromSeconds 1)\n\
        fun main ((), _ : int Process.mailbox) = rest ()"
       [ "p.sml:1:1: rest is annotated @nosuspend, but rest -> sleep -> a sleep waits at \
-         basis/process.sml:171:9" ];
+         basis/process.sml:181:9" ];
     refused "a received message that leaves its region" one
       "fun main ((), self : bytes Process.mailbox) =\n\
        ignore (region r limit 512 in Process.receiveIn (r, self) end)"
@@ -541,6 +593,39 @@ let wait_until () =
   Alcotest.(check (list int)) "receives, allocations, calls" [ 1; 0; 0; 0; 0 ]
     (List.map steps [ "RECVBY"; "ALLOC"; "TRYALLOC"; "CALL"; "TAILCALL" ])
 
+(* What a spawn costs its process beside the walk of the step: the number of the
+   class, no allocation and no call, and a copy of each word of the argument that
+   does not stand in the order of the argument. *)
+let spawn_costs () =
+  let steps argument given =
+    let lines =
+      code
+        (built
+           [ class_ "one" "main" ~mailbox_bytes:1024; class_ "work" "work" ~start:0 ~slots:2 ]
+           (Printf.sprintf
+              "fun work (_ : %s, _) = ()\n\
+               fun main ((), self : (%s) Process.mailbox) =\n\
+               let val a = Process.receive self in ignore (Process.spawn (work, %s)) end"
+              argument argument given))
+    in
+    let rec between = function
+      | line :: rest when String.starts_with ~prefix:"  RECV" line -> before rest
+      | _ :: rest -> between rest
+      | [] -> Alcotest.fail "a program that receives nothing"
+    and before = function
+      | line :: _ when String.starts_with ~prefix:"  SPAWN" line -> []
+      | line :: rest -> List.hd (String.split_on_char ' ' (String.trim line)) :: before rest
+      | [] -> Alcotest.fail "a program that spawns nothing"
+    in
+    between lines
+  in
+  let check what = Alcotest.(check (list string)) what in
+  check "a word" [ "LI" ] (steps "int" "a");
+  check "a text of three words" [ "LI" ] (steps "bytes" "a");
+  check "a pair in its order" [ "LI" ] (steps "int * int" "a");
+  check "a pair the other way round" [ "LI"; "MOV"; "MOV" ]
+    (steps "int * int" "case a of (x, y) => (y, x)")
+
 (* What a program pays that keeps the option of a receive with a deadline: of the
    origin, the words of the result in an object of its own, where that of a
    message alone lies in slots.  The object of a message with objects lies in the
@@ -549,7 +634,7 @@ let kept_option () =
   let steps ty receive =
     let text =
       Printf.sprintf
-        "fun main ((), self : %s Process.mailbox) =\n\
+        "fun main ((), self : (%s) Process.mailbox) =\n\
          let val kept = Array.array (1, NONE) val limit = Time.deadline (Time.fromSeconds 1)\n\
          in Array.update (kept, 0, Process.%s (self, limit)); ignore (Array.length kept) end"
         ty receive
@@ -617,6 +702,7 @@ let () =
         [ Alcotest.test_case "the roots across a wait" `Quick roots;
           Alcotest.test_case "the words of the origin" `Quick origin;
           Alcotest.test_case "what a kept option costs" `Quick kept_option;
+          Alcotest.test_case "what a spawn costs" `Quick spawn_costs;
           Alcotest.test_case "a question and its answer" `Quick question;
           Alcotest.test_case "one step for both forms" `Quick same_step;
           Alcotest.test_case "the mailboxes in the image" `Quick mailboxes;

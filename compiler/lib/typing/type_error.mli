@@ -8,6 +8,8 @@
 type role =
   | Applied_function  (** the expression applied must be a function *)
   | Application_argument
+  | Spawned_entry  (** the function that a new process starts at *)
+  | Spawned_messages  (** the messages of a process that starts at a function of its own group *)
   | If_condition
   | If_branches
   | While_condition
@@ -133,6 +135,9 @@ type problem =
       (** a build function anywhere but at the head of a build with its
           builder shape: as a value, given another argument, or applied
           to part of its argument *)
+  | Spawn_misused of { name : string }
+      (** a use of [name], [Process.spawn], but on a pair whose first component
+          names a function *)
   | Bit_layout of Bit_layout_check.finding list
       (** the layout check's findings on a bit pattern, in field order;
           never empty, and the diagnostic is the first's *)

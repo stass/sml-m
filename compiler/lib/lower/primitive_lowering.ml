@@ -57,6 +57,7 @@ type form =
   | Cancel
   | Expect
   | Reply
+  | Spawn of { entry : Value_var.t }
   | Own_address
   | Service_address
   | Service_number of { class_name : string }
@@ -170,6 +171,7 @@ let form : Primitive.t -> form = function
   | Named Reply_expect -> Expect
   | Named Reply_send -> Reply
   | Service { class_name } -> Service_number { class_name }
+  | Spawn { entry } -> Spawn { entry }
   | Named Bytes_limit -> Bytes_limit
   | Named Object_too_large_fault -> Fault Object_too_large
   | Named Bytes_concat -> Body "bytesConcatHeap"

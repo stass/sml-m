@@ -447,7 +447,7 @@ let no_address () =
             Alcotest.(check bool) (Device_kind.spelled call) false
               (carries_an_address domain || carries_an_address range)
         | Variable _ | Tuple _ | Record _ | Constructed _ -> Alcotest.fail "no function")
-    | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+    | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
         Alcotest.fail "not bound as a function"
   in
   List.iter

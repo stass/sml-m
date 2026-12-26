@@ -156,6 +156,7 @@ module Names = Map.Make (String)
 module Var_map = Map.Make (Value_var)
 
 type service = { class_name : string; entry : Ast.long_name }
+type spawn = { entry : Value_var.t; name : Ast.long_name; span : Span.t; messages : Types.t }
 
 (* A process class with a service: the value that names it, the one type of its
    messages, and what has fixed that type.  An entry fixes it where the program
@@ -226,6 +227,10 @@ type cx = {
   mutable body : body;
       (* the structure body whose items are typed, or the program *)
   classes : class_messages list;  (* those with a service *)
+  mutable spawns : spawn list;  (* newest first *)
+  mutable open_spawns : (Span.t * Value_var.t * Types.t) list;
+      (* the entries that this top-level declaration spawned while their types were
+         open, each with its place and the type of the messages of its processes *)
 }
 
 (* A value specification matched with a binder of the structure: a mark
@@ -652,7 +657,7 @@ let check_constructor_names env (datatypes : Ast.datatype_binding Ast.node list)
       | Some (Constructor { con; _ }) ->
           if not (Constructor.redeclarable con) then
             fail constructor.span Initial_constructor_rebound
-      | Some (Value _ | Constructor_value _ | Primitive _ | Build _) | None -> ())
+      | Some (Value _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None -> ())
     constructors;
   check_distinct Duplicate_constructor
     (List.map
@@ -922,6 +927,7 @@ let primitive_type cx span : Primitive.reference -> Types.t = function
   | Named_reference named ->
       instantiate cx span (Initial.primitive_scheme named)
   | Service_reference _ -> Internal_error.at span "a service is named by its value"
+  | Spawn_reference _ -> Internal_error.at span "no name means a spawn of one entry"
 
 (* The Basis's own binder of the function an operator names, never what
    the name means where the operator is written. *)
@@ -934,7 +940,7 @@ let basis_function cx span operator ~structure ~name =
   match declared with
   | Some (Value { var; scheme }) ->
       exp_node (Var var) (instantiate cx span scheme) span
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
       (* The Basis declares every operator's function, so only its own
          source, before that declaration, reaches this. *)
       Internal_error.at span
@@ -964,7 +970,7 @@ let infer_operator cx span operator : pending_exp =
 let new_binder cx env span name =
   (match Env.find env name with
   | Some (Constructor _) -> fail span Constructor_rebound
-  | Some (Value _ | Constructor_value _ | Primitive _ | Build _) | None -> ());
+  | Some (Value _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None -> ());
   Value_var.fresh cx.vars name span
 
 let bind_variable cx env scope span name ty =
@@ -1026,7 +1032,7 @@ let layout_lookup cx env name : Bit_layout_check.scope_name option =
              else layout_type scheme.body);
           constant = Var_map.find_opt var cx.constants;
         }
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) ->
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) ->
       Some { name_type = Other; constant = None }
   | None -> None
 
@@ -1038,7 +1044,7 @@ let layout_var env earlier span name =
   | None -> (
       match Env.find env name with
       | Some (Value { var; _ }) -> var
-      | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+      | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
           Internal_error.at span "an accepted layout reads no variable")
 
 (* The type of a variable in scope that an accepted pin reads, if still
@@ -1049,7 +1055,7 @@ let fix_open cx env span name expected =
   | Some (Value { scheme; _ }) ->
       if open_monomorphic scheme then
         unify cx span Bit_layout_name ~expected ~found:scheme.body
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None -> ()
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None -> ()
 
 (* A size of an accepted layout, whose literals fit [int]. *)
 let bit_size env earlier (size : Ast.size) : Bit_pattern.size =
@@ -1151,7 +1157,7 @@ let applied_constructor cx span env long_name =
       (con, scheme)
   | Some (Constructor_value _) ->
       fail span (Constructor_value_pattern long_name.name)
-  | Some (Value _ | Primitive _ | Build _) | None -> fail span Not_a_constructor
+  | Some (Value _ | Primitive _ | Build _ | Spawn) | None -> fail span Not_a_constructor
 
 (* The fields of a record pattern, each typed by [field], in source
    order. *)
@@ -1315,7 +1321,7 @@ and infer_pat_name cx env scope span long_name =
       pat_node (Pat_con { con; arg = None }) (instantiate cx span scheme) span
   | Some (Constructor_value _) ->
       fail span (Constructor_value_pattern long_name.name)
-  | Some (Value _ | Primitive _ | Build _) | None ->
+  | Some (Value _ | Primitive _ | Build _ | Spawn) | None ->
       if long_name.qualifiers <> [] then fail span Qualified_variable;
       let ty = fresh cx in
       let var = bind_variable cx env scope span long_name.name ty in
@@ -1677,6 +1683,7 @@ let rec infer_exp ?opened cx env (exp : Ast.exp) : pending_exp =
       match lookup cx name_span env long_name with
       | Some (Build destination) ->
           infer_build cx env span ~name:(spelled long_name) destination arg
+      | Some Spawn -> infer_spawn cx env span ~name:(spelled long_name) name_span arg
       | Some (Value _ | Constructor _ | Constructor_value _ | Primitive _)
       | None ->
           infer_application cx env span func arg)
@@ -1801,6 +1808,74 @@ and infer_build cx env span ~name destination (arg : Ast.exp) =
   in
   exp_node (Build { destination = typed; segments }) ty span
 
+(* [name (entry, argument)], where [name] means [Process.spawn]: the types are
+   those of the function [entry], as a process starts at it.  Which class's entry it
+   is waits for the end of the program, where a class's entry is looked up
+   (Process_entry), so the spawn is kept in [cx.spawns]. *)
+and infer_spawn cx env span ~name name_span (arg : Ast.exp) =
+  match arg.desc with
+  | Tuple [ { desc = Name entry_name; span = entry_span }; argument ] -> (
+      match lookup cx entry_span env entry_name with
+      | Some (Value { var; scheme }) ->
+          let started, message = infer_entry cx entry_span var scheme in
+          cx.spawns <-
+            { entry = var; name = entry_name; span = entry_span; messages = message }
+            :: cx.spawns;
+          let ty =
+            Types.open_positions cx.types ~at:name_span ~arguments:1
+              (Initial.spawn ~argument:started ~message)
+          in
+          let spawn = exp_node (Operation (Spawn_reference { entry = var })) ty name_span in
+          infer_apply cx span spawn (infer_exp cx env argument)
+      | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
+          (* The name's own refusal, where it is bound to nothing. *)
+          ignore (infer_name cx env entry_span entry_name);
+          fail entry_span (Spawn_misused { name }))
+  | Tuple _ | Literal _ | Name _ | Operator _ | Selector _ | Sequence _ | List _
+  | Record _ | Let _ | Val_star _ | Apply _ | Infix _ | Constraint _ | Andalso _
+  | Orelse _ | If _ | While _ | Case _ | Fn _ | Region _ | At _ | Bits _ | Parse _ ->
+      fail arg.span (Spawn_misused { name })
+
+(* The types of the argument and of the messages of a process that starts at the
+   function [var] of the type [scheme], named at [span].  A type that the scheme
+   leaves free is the one that a process starts with, or keeps the function from
+   being an entry, which is refused with its class; a function named in its own
+   declaration has a type that is open still, which [settle_open_spawns] closes. *)
+and infer_entry cx span var (scheme : Types.scheme) =
+  let ty =
+    match Process_entry.settled scheme with
+    | Some ty -> ty
+    | None -> instantiate cx span scheme
+  in
+  let message = fresh cx in
+  let expect ~expected ~found = unify cx span Spawned_entry ~expected ~found in
+  let argument =
+    match Types.view ty with
+    | Function { domain; range } -> (
+        expect ~expected:Initial.unit ~found:range;
+        match Types.view domain with
+        | Tuple [ argument; mailbox ] ->
+            expect ~expected:(Initial.mailbox message) ~found:mailbox;
+            argument
+        | Tuple _ | Variable _ | Constructed _ | Record _ | Function _ ->
+            let argument = fresh cx in
+            expect
+              ~expected:(Types.tuple [ argument; Initial.mailbox message ])
+              ~found:domain;
+            argument)
+    | Tuple _ | Variable _ | Constructed _ | Record _ ->
+        let argument = fresh cx in
+        expect
+          ~expected:
+            (open_arrow cx
+               ~domain:(Types.tuple [ argument; Initial.mailbox message ])
+               ~range:Initial.unit)
+          ~found:ty;
+        argument
+  in
+  if scheme.quantified = [] then cx.open_spawns <- (span, var, message) :: cx.open_spawns;
+  (argument, message)
+
 (* The segments of a builder at [span], each term typed as the type its
    field binds in a pattern and each size name as [int] where inference
    has not fixed its type yet.  The layout check reads each name in scope
@@ -1811,7 +1886,7 @@ and infer_builder cx env span ~whole_bytes segments =
   let lookup name =
     match Env.find env name with
     | Some (Value { scheme; _ }) when open_monomorphic scheme -> None
-    | Some (Build _) -> None
+    | Some (Build _ | Spawn) -> None
     | Some (Value _ | Constructor _ | Constructor_value _ | Primitive _) | None
       ->
         layout_lookup cx env name
@@ -1834,6 +1909,7 @@ and infer_builder cx env span ~whole_bytes segments =
             ()
         | Some (Build destination) ->
             fail size.span (Build_function_misused { name; destination })
+        | Some Spawn -> fail size.span (Spawn_misused { name })
         | None -> fail size.span Unbound_name)
     | Size_operation { left; right; _ } ->
         fix_size left;
@@ -1900,6 +1976,7 @@ and infer_name ?(opened = true) cx env span long_name =
       exp_node (Operation primitive) (open_spine ty ~arguments:1) span
   | Some (Build destination) ->
       fail span (Build_function_misused { name = spelled long_name; destination })
+  | Some Spawn -> fail span (Spawn_misused { name = spelled long_name })
   (* The unsigned [fromLarge], [Vector.maxLen], [Time.now], and [compare],
      [sign] and [fromLarge] on floats are refused by leaving them unbound, with a
      diagnostic that names the replacement (tracker
@@ -2168,7 +2245,7 @@ and infer_at cx env span exp region =
       unify cx span At_region ~expected:Types.region
         ~found:(instantiate cx span scheme);
       exp_node (At { exp = placed; region = var }) placed.ty span
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
       fail span (Region (At_not_region region))
 
 and infer_case cx env span subject rules =
@@ -2331,7 +2408,7 @@ and infer_val_binding ~item cx env listed
    typed. *)
 and infer_group cx env span listed functions =
   check_distinct_functions functions;
-  let bound, (members, typed) =
+  let bound, (members, typed, spawned) =
     Types.with_inner_level cx.types (fun () ->
         with_type_variables cx ~listed (group_type_variables functions)
           (fun () ->
@@ -2343,11 +2420,13 @@ and infer_group cx env span listed functions =
                      member_binding member (Types.monomorphic member.member_ty))
                    members)
             in
-            (members, List.map (infer_function cx group_env) members)))
+            let typed = List.map (infer_function cx group_env) members in
+            (members, typed, settle_open_spawns cx members)))
   in
   let member_tys = List.map (fun member -> member.member_ty) members in
   let generalization = close cx span ~generalizable:true member_tys in
   check_type_variables cx bound member_tys;
+  check_spawned_messages (Types.generalized generalization) spawned;
   let bindings =
     List.map
       (fun member ->
@@ -2364,6 +2443,46 @@ and infer_group cx env span listed functions =
       span;
     },
     bindings )
+
+(* No message type of [spawned] is one of [general], the types that their group is
+   general in. *)
+and check_spawned_messages general spawned =
+  List.iter
+    (fun (span, _, message) ->
+      match Types.view message with
+      | Variable variable when List.exists (Types.same_variable variable) general ->
+          fail span
+            (Mismatch
+               { role = Spawned_messages; expected = Initial.unit; found = message;
+                 fixed_by = None })
+      | Variable _ | Tuple _ | Constructed _ | Record _ | Function _ -> ())
+    spawned
+
+(* The messages of a process that a function of this group, or one inside it, starts
+   at one of [members] are unit where the group leaves their type free, as they are
+   for a process that starts there.  Left free, the group would be general in them,
+   and an instance of it for other messages would send those to that process.  They
+   are the spawns that [check_spawned_messages] is given once the group is closed. *)
+and settle_open_spawns cx members =
+  let of_group, others =
+    List.partition
+      (fun (_, var, _) ->
+        List.exists (fun member -> Value_var.equal member.member_var var) members)
+      cx.open_spawns
+  in
+  cx.open_spawns <- others;
+  List.iter
+    (fun (span, _, message) ->
+      match Types.view message with
+      | Variable _ ->
+          (* One that a literal or an operator holds open is a number's and stays, and
+             one that the program names is refused where it stays general. *)
+          ignore
+            (within span
+               (Types.unify cx.types ~at:span ~expected:Initial.unit ~found:message))
+      | Tuple _ | Constructed _ | Record _ | Function _ -> ())
+    of_group;
+  of_group
 
 and member_binding member scheme =
   value_binding member.source.function_name member.member_var scheme
@@ -2485,7 +2604,7 @@ let rec check_visible cx declaration_span (binding : Env.binding) =
         List.iter (check_visible cx declaration_span) (Env.bindings structure)
       end
   | Value_name
-      { entry = Constructor _ | Constructor_value _ | Primitive _ | Build _; _ }
+      { entry = Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn; _ }
   | Type_name _ ->
       ()
 
@@ -2571,7 +2690,7 @@ let hold_binders cx span bindings =
             | Value { var; scheme } when Name_set.mem name body.specified ->
                 Some (hold name var scheme.body)
             | Value _ | Constructor _ | Constructor_value _ | Primitive _
-            | Build _ ->
+            | Build _ | Spawn ->
                 None)
         | Opened structure ->
             Names.iter
@@ -3242,14 +3361,14 @@ let match_constructor cx inner ~shown ~brought
               specified = realized_scheme.body;
               declared = declared.body;
             })
-  | Some (Value _ | Constructor _ | Constructor_value _ | Primitive _ | Build _)
+  | Some (Value _ | Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn)
   | None
     when Option.is_some (Env.find brought constructor) ->
       refused (Hidden_constructor { datatype = datatype (); constructor })
   | Some (Constructor_value { con = found; _ }) when Constructor.equal found con
     ->
       refused (Missing_constructor { datatype = datatype (); constructor })
-  | Some (Value _ | Constructor _ | Constructor_value _ | Primitive _ | Build _)
+  | Some (Value _ | Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn)
     ->
       refused (Other_constructor { datatype = datatype (); constructor })
   | None ->
@@ -3397,6 +3516,7 @@ let seal cx env ~ascription ~structure_name ~structure_span ~held signature
             Internal_error.at span "a signature specifies a primitive"
         | Some (Build destination) ->
             fail span (Build_function_misused { name; destination })
+        | Some Spawn -> fail span (Spawn_misused { name })
         | Some (Value { var; scheme = declared }) ->
             note_service cx span var;
             let declared_arguments = Var_map.find_opt var cx.fun_binders in
@@ -3524,6 +3644,7 @@ let decide (typed : pending_dec) =
 
 let close_top_dec cx span walk =
   cx.kept <- [];
+  cx.open_spawns <- [];
   cx.declared <- [];
   let typed, bindings = walk () in
   settle_pending cx;
@@ -3689,6 +3810,7 @@ type closed = {
   environment : Env.t;
   basis_environment : Env.t;
   binders : Value_var.supply;
+  spawns : spawn list;
 }
 
 (* The structure [Primitive] is the Basis's alone: what the Basis binds
@@ -3699,6 +3821,9 @@ let rec refuse_primitive_export (binding : Env.binding) =
   | Value_name { entry = Primitive (Service_reference { class_name }); name } ->
       Internal_error.unlocated
         (Printf.sprintf "the Basis exports the service of %s as %s" class_name name)
+  | Value_name { entry = Primitive (Spawn_reference _); name } ->
+      Internal_error.unlocated
+        (Printf.sprintf "the Basis exports the spawn of one entry as %s" name)
   | Value_name { entry = Primitive (Named_reference named); name } ->
       Internal_error.unlocated
         (Printf.sprintf "the Basis exports the primitive %s as %s"
@@ -3708,7 +3833,7 @@ let rec refuse_primitive_export (binding : Env.binding) =
         entry =
           Value _ | Constructor _ | Constructor_value _
           | Primitive (Overload_reference _)
-          | Build _;
+          | Build _ | Spawn;
         _;
       }
   | Type_name _ ->
@@ -3728,7 +3853,8 @@ let refuse_messages class_ (found : Process_entry.t) fixed_at =
    takes. *)
 let settle_messages cx environment class_ =
   match Process_entry.declared environment class_.service.entry with
-  | None | Some { form = Unit_function | Other_type; _ } -> class_.entry_messages <- None
+  | None | Some { form = Spawned_process _ | Unit_function | Other_type; _ } ->
+      class_.entry_messages <- None
   | Some ({ var; form = Process { message; devices = _; argument = _ }; _ } as entry) -> (
       let span = Value_var.span var in
       class_.entry_messages <- Some (span, message);
@@ -3749,7 +3875,7 @@ let check_mailbox cx environment class_ =
   match (class_.fixed_at, Process_entry.declared environment class_.service.entry) with
   | None, _ | Some _, (None | Some { form = Process _; _ }) -> ()
   | Some _, Some { var; _ } when is_service cx var -> ()
-  | Some fixed_at, Some ({ form = Unit_function | Other_type; _ } as entry) ->
+  | Some fixed_at, Some ({ form = Spawned_process _ | Unit_function | Other_type; _ } as entry) ->
       refuse_messages class_ entry fixed_at
 
 (* An item of the program itself, which alone can declare an entry. *)
@@ -3848,6 +3974,8 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program
               fixed_at = None;
               used_here = false })
           services;
+      spawns = [];
+      open_spawns = [];
     }
   in
   let own, own_bindings = made_structures cx Initial.basis_environment own_kinds in
@@ -3880,6 +4008,7 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program
     environment;
     basis_environment = after_basis;
     binders = cx.vars;
+    spawns = List.rev cx.spawns;
   }
 
 let app ~basis ~kinds ~services program =

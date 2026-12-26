@@ -964,6 +964,25 @@ let message_step (scratch : scratch) (step : Core_ir.message_step) =
   | Expect -> { nothing with steps = [ at_result Opcode_expect (Immediate 0) ] }
   | Reply { target; serial; message; value } ->
       with_message Isa_types.Opcode_reply [ target; serial ] message value
+  | Spawn { class_number; message; value } ->
+      (* The outcome and the address take the place of the class's number, and three
+         words of results hold no wider argument, so it is read where it stands, or
+         in scratch words where it has several leaves. *)
+      let argument =
+        match value with
+        | [] -> Immediate 0
+        | [ value ] -> from_slot scratch value 0
+        | _ :: _ :: _ ->
+            let first = Scratch scratch.words in
+            List.iter (fun value -> ignore (load scratch value)) value;
+            first
+      in
+      { nothing with
+        scratch = loaded scratch;
+        parts = [ whole layout (u32 (Exact.of_int class_number)) ];
+        steps = [ at_result Isa_types.Opcode_spawn argument ];
+        message = Some { descriptor = message.descriptor; taken = 0 };
+      }
   | Cancel token ->
       let token = from_slot scratch token 0 in
       { nothing with
@@ -1012,7 +1031,8 @@ let awaited : Ssa_ir.operation -> awaited option = function
       Some { message; by_deadline = false }
   | Compute
       ( Message_step
-          ( Send _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _ | Cancel _ | Expect | Reply _ | Own_address
+          ( Send _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _ | Cancel _ | Expect | Reply _
+          | Spawn _ | Own_address
           | Service_address _ )
       | Operation _ | Integer_operation _ | Convert _ | Fault _ | Call _
       | Call_with_environment _ | Call_value _ | Construct _ | New_ref _ | Read_ref _

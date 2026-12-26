@@ -58,6 +58,9 @@ let plain = Types.unmarked
 
 let marked domain range = Types.marked_arrow ~domain ~range
 
+let spawn ~argument ~message =
+  marked (argument, local) (result (pid message) Types.spawn_error, plain)
+
 (* A function type whose tuple parameter has one mark per component. *)
 let marked_tuple components range =
   let types, marks = List.split components in
@@ -149,6 +152,7 @@ let made_constructors datatype =
       constructors Types.origin_kinds
   else if
     Types.is_parse_failure ty || Types.is_send_error ty || Types.is_reply_error ty
+    || Types.is_spawn_error ty
     || Types.is_build_error ty
   then
     List.map (fun con -> (con, Types.monomorphic ty)) constructors
@@ -459,8 +463,8 @@ let environment =
    and [Buffer.buildInto].  [Buffer] also holds the writer type and
    [buildError] with its constructors, [Parse] the reason of the parse form,
    [failure], with its constructors, and [Process] the types of a process's
-   address, of its mailbox and of a registration's token, and [sendError] and
-   [origin] with their constructors, [Reply] the types of a reply target's
+   address, of its mailbox and of a registration's token, [spawn], and [spawnError],
+   [sendError] and [origin] with their constructors, [Reply] the types of a reply target's
    address and token, and [replyError] with its constructors, and
    [Service] the type of a service. *)
 let build_structures =
@@ -489,7 +493,9 @@ let build_structures =
       (builtin_type "pid" Pid :: builtin_type "mailbox" Mailbox
       :: builtin_type "device" Device
       :: Env.abbreviation "token" (Types.monomorphic Types.token)
-      :: datatype "sendError" Types.send_error_datatype Types.send_error
+      :: Env.Value_name { name = "spawn"; entry = Spawn }
+      :: datatype "spawnError" Types.spawn_error_datatype Types.spawn_error
+      @ datatype "sendError" Types.send_error_datatype Types.send_error
       @ datatype "origin" Types.origin_datatype Types.origin);
     structure "Reply"
       (builtin_type "replyTo" Reply_to
@@ -541,6 +547,6 @@ let bindable name =
   let is_constructor =
     match Env.find environment name with
     | Some (Constructor _) -> true
-    | Some (Value _ | Constructor_value _ | Primitive _ | Build _) | None -> false
+    | Some (Value _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None -> false
   in
   Lexer.is_identifier name && not is_constructor

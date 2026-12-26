@@ -107,6 +107,12 @@ val send_error_constructor : Span.t -> Eval_types.refusal -> Constructor.t
 (** The constructor of [replyError] for a refusal, which is not [Full]. *)
 val reply_error_constructor : Span.t -> Eval_types.refusal -> Constructor.t
 
+(** Why a spawn started no process, in the order the reasons are looked for. *)
+type spawn_refusal = Argument_too_large | No_slot
+
+(** The constructor of [spawnError] for a refusal. *)
+val spawn_error_constructor : Span.t -> spawn_refusal -> Constructor.t
+
 (** The constructor of [buildError] for a refusal, likewise. *)
 val build_error_constructor : Span.t -> Writer.refusal -> Constructor.t
 

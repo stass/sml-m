@@ -876,6 +876,11 @@
  (libraries app_testing syntax typing code driver alcotest))
 
 (test
+ (name test_spawns)
+ (modules test_spawns)
+ (libraries app_testing syntax typing basis driver alcotest))
+
+(test
  (name test_message_steps)
  (modules test_message_steps)
  (libraries app_testing syntax typing code tables core ssa emit lower driver alcotest))

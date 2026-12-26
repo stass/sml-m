@@ -134,6 +134,9 @@ type form =
   | Reply
       (** one reply to the target of an address of two leaves, and a match on its
           outcome that gives the [result] *)
+  | Spawn of { entry : Value_var.t }
+      (** one spawn of the class whose processes start at [entry], handed the
+          message, and a match on its outcome that gives the [result] *)
   | Own_address  (** the address of the process *)
   | Service_address  (** the option of the address of a service's process *)
   | Service_number of { class_name : string }

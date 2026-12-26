@@ -15,6 +15,7 @@ type entry =
   | Constructor_value of { con : Constructor.t; scheme : Types.scheme }
   | Primitive of Primitive.reference
   | Build of unit Build_form.destination
+  | Spawn
 
 type t = {
   values : entry Names.t;
@@ -50,7 +51,7 @@ let constructors env =
   List.filter_map
     (function
       | _, Constructor { con; scheme } -> Some (con, scheme)
-      | _, (Value _ | Constructor_value _ | Primitive _ | Build _) -> None)
+      | _, (Value _ | Constructor_value _ | Primitive _ | Build _ | Spawn) -> None)
     (Names.bindings env.values)
 
 let find_structure env path =

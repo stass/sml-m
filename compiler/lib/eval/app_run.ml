@@ -37,7 +37,8 @@ type t = {
 
 let messages_of { name; entry; _ } =
   match entry.form with
-  | Process { message; devices = _; argument = _ } -> Some message
+  | Process { message; devices = _; argument = _ } | Spawned_process { message; argument = _ } ->
+      Some message
   | Unit_function -> None
   | Other_type -> invalid_arg ("App_run.app: no process starts at the entry of class " ^ name)
 
@@ -45,7 +46,9 @@ let messages_of { name; entry; _ } =
 let devices_of { entry; _ } =
   match entry.form with
   | Process { devices = _ :: _ as devices; message = _; argument = _ } -> Some (List.length devices)
-  | Process { devices = []; message = _; argument = _ } | Unit_function | Other_type -> None
+  | Process { devices = []; message = _; argument = _ }
+  | Spawned_process _ | Unit_function | Other_type ->
+      None
 
 (* The first process of a slot. *)
 let first_of slot : Value.address = { slot; generation = 0 }

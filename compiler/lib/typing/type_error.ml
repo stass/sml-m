@@ -5,6 +5,8 @@
 type role =
   | Applied_function
   | Application_argument
+  | Spawned_entry
+  | Spawned_messages
   | If_condition
   | If_branches
   | While_condition
@@ -84,6 +86,7 @@ type problem =
       name : string;
       destination : unit Build_form.destination;
     }
+  | Spawn_misused of { name : string }
   | Bit_layout of Bit_layout_check.finding list
   | Bit_subject_open
   | Literal_out_of_range of Types.integer
@@ -205,6 +208,12 @@ type t = { span : Span.t; problem : problem }
 let role_text = function
   | Applied_function -> "the applied expression, which must be a function"
   | Application_argument -> "the argument of an application"
+  | Spawned_entry ->
+      "the function that a new process starts at, which takes the pair of its argument \
+       and its mailbox and returns ()"
+  | Spawned_messages ->
+      "the messages of a process that this declaration starts, which are of one type, unit \
+       where the program leaves it free: write that type in place of a type variable"
   | If_condition -> "the condition of `if`"
   | If_branches -> "the branches of `if`"
   | While_condition -> "the condition of `while`"
@@ -633,6 +642,11 @@ let problem_text ~here = function
         name
         (Build_form.call name destination ~builder:"<<...>>")
         (Build_form.call name destination ~builder:"<<x:u8>>")
+  | Spawn_misused { name } ->
+      Printf.sprintf
+        "`%s` is not a value: it stands only applied to a pair, whose first part is the \
+         plain name of the function that the new process starts at, as in `%s (drop, x)`"
+        name name
   | Bit_layout [] -> Internal_error.unlocated "a bit layout with no finding"
   | Bit_layout (first :: _) -> Bit_layout_check.text first
   | Bit_subject_open ->

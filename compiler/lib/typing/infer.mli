@@ -3,6 +3,12 @@
     the core forms of the syntax tree and structures without signatures,
     giving the typed tree. *)
 
+(** A [Process.spawn (name, _)] of the program: the function [entry] that [name]
+    names at [span], and the type of the messages of the process as that name
+    shows it.  Whether an app has a class for the function, and one of these
+    messages, is not Infer's to say. *)
+type spawn = { entry : Value_var.t; name : Ast.long_name; span : Span.t; messages : Types.t }
+
 (** A closed program: its typed tree, and the environment it leaves, in
     which an app's entry is looked up (Mono.program).  Private: only [program]
     makes one, so the tree and the environment are of one elaboration. *)
@@ -19,6 +25,7 @@ type closed = private {
   binders : Value_var.supply;
       (** the supply [typed]'s binders came from, so a binder a later
           stage makes for the tree differs from every binder in it *)
+  spawns : spawn list;  (** in the order the program has them *)
 }
 
 (** The Basis: its declarations, and the kinds whose structures are its own.  Those

@@ -54,6 +54,14 @@ val made_constructors : Types.datatype -> (Constructor.t * Types.scheme) list
     its result, which lives there. *)
 val primitive_scheme : Primitive.named -> Types.scheme
 
+(** [mailbox message] is the type of the mailbox of a process that takes
+    messages of the type [message]. *)
+val mailbox : Types.t -> Types.t
+
+(** [spawn ~argument ~message] is the type of [Process.spawn] at an entry whose
+    process takes an [argument] and messages of the type [message]. *)
+val spawn : argument:Types.t -> message:Types.t -> Types.t
+
 (** [service message] is the type of a service whose process takes messages of
     the type [message]. *)
 val service : Types.t -> Types.t

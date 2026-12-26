@@ -277,6 +277,10 @@ val entries : t -> instance list
     that they are handed in. *)
 val needs : t -> Process_entry.device list list
 
+(** [spawned_class t var]: the position, among the entries given, of the first one
+    of spawned processes that start at the function [var]. *)
+val spawned_class : t -> Value_var.t -> int option
+
 val func : instance -> Core_name.func
 
 (** The source function this is an instance of. *)

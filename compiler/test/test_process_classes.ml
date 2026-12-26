@@ -96,12 +96,11 @@ let entries =
            ("2:5", "b", "unit * 'a list mailbox -> unit");
            ("3:5", "c", "unit * 'a -> 'a");
            ("4:5", "d", "unit * 'a -> 'b list") ]);
-    diagnostics "no mailbox, a result, an argument, a curried entry"
-      [ class_ "a" "a"; class_ "b" "b"; class_ "c" "c" ~start:0 ~slots:1; class_ "d" "d" ]
+    diagnostics "no mailbox, a result, a curried entry"
+      [ class_ "a" "a"; class_ "b" "b"; class_ "c" "c" ]
       "fun a ((), n : int) = ()\n\
        fun b ((), _ : int Process.mailbox) = 7\n\
-       fun c (n : int, _ : int Process.mailbox) = ()\n\
-       fun d () (_ : int Process.mailbox) = ()"
+       fun c () (_ : int Process.mailbox) = ()"
       (List.map
          (fun (at, name, ty) ->
            Printf.sprintf
@@ -112,8 +111,7 @@ let entries =
              at name name ty)
          [ ("1:5", "a", "unit * int -> unit");
            ("2:5", "b", "unit * int mailbox -> int");
-           ("3:5", "c", "int * int mailbox -> unit");
-           ("4:5", "d", "unit -> int mailbox -> unit") ]);
+           ("3:5", "c", "unit -> int mailbox -> unit") ]);
     diagnostics "no function of the name" two "val sense = 7"
       [ "process class sensor: its entry sense is not a function that a top-level fun declares";
         "process class log: its entry Log.run names no value" ];

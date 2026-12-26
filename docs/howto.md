@@ -1394,7 +1394,12 @@ each test's comment names its seed).
   `Driver.ring_of` + C `smlm_mailbox_fits`; a spawned class (`start = 0`) also has
   the descriptor of its argument, `Mono.met = Argument` -> `App_messages.argument`,
   whose record the same ring holds, with a mailbox or without one).
-  Goldens: `test_message_steps`. A mailbox = `Types.builtin`
+  Goldens: `test_message_steps`. `Process.spawn (NAME, x)` = `Env.Spawn`, no value:
+  `Infer.infer_spawn` types it by the function NAME finds (`Primitive.Spawn {entry}`);
+  which class that is = by the function's binder, never by spelling: refusals w/ the lines
+  for the project file `driver/spawns.ml`, number `Mono.spawned_class`; an entry w/ an
+  argument other than unit = `Process_entry.Spawned_process`. Tests `test_spawns`; programs
+  that run: `end_to_end/apps.rb` (`SPAWN_HAS_A_STEP`). A mailbox = `Types.builtin`
   `Mailbox`: no leaf (`Mono.spread_constructed`), no expression makes one,
   `Sendable` refuses it, so no region or locality rule names it. Tests:
   `test/codec_facts/` (runtest: `dump.exe` = figures of `cases.sml` at

@@ -15,6 +15,9 @@ val app : ?kinds:Device_kind.structure list -> step_bound:int -> Manifest.t -> s
 (** The project file [text], or [Failure] with why it is refused. *)
 val manifest : string -> Manifest.t
 
+(** The same of the file at a path. *)
+val manifest_at : string -> string -> Manifest.t
+
 (** The class of a file of one [[process]] table with the lines [lines]. *)
 val process_class : string -> Manifest.process_class
 

@@ -162,8 +162,8 @@ let own_effects layout (computation : Core_ir.computation) : effect_ list =
       received Heap_allocation message
   | Message_step (Sleep _) -> [ { kind = Waiting; built = Sleep } ]
   | Message_step
-      ( Send _ | Instant_after _ | Timer _ | Device_call _ | Watch _ | Cancel _ | Expect | Reply _ | Own_address
-      | Service_address _ ) ->
+      ( Send _ | Instant_after _ | Timer _ | Device_call _ | Watch _ | Cancel _ | Expect | Reply _
+      | Spawn _ | Own_address | Service_address _ ) ->
       []
   | Scoped_call { operation; callback = _; device = _; need = _; arguments = _ } ->
       [ { kind = Region_allocation; built = Scope operation } ]

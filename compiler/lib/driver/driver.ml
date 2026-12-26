@@ -183,7 +183,8 @@ let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
     let text = described (Printf.sprintf text shown) in
     Some (at (Value_var.span var) (if is_stated then text else text ^ "; " ^ without))
   in
-  match Process_entry.find closed.environment closed.typed stated.entry with
+  let found = Process_entry.find closed.environment closed.typed stated.entry in
+  match (if stated.start = 0 then Spawns.entry closed found else found) with
   | Ok { form = Process { devices = _ :: _ as devices; message = _; argument = _ }; _ } ->
       let count = List.length devices in
       if count > Image.greatest_needs then
@@ -198,11 +199,26 @@ let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
               and slots = 1")
       else None
   | Ok { form = Process { devices = []; message = _; argument = _ } | Unit_function; _ } -> None
-  | Ok { form = Other_type; var; ty } ->
-      refused var ty
+  | Ok { form = Spawned_process _; _ } when stated.start = 0 -> None
+  | Ok { form = (Spawned_process _ | Other_type) as form; var; ty } ->
+      let expected : (string -> string, unit, string) format =
         "has type %s; expected unit * t mailbox -> unit, where t is the type of the \
          process's messages, or with a record of the devices of the process in the \
          place of unit, each field of the type of a kind of device, such as Pin.output"
+      in
+      refused var ty
+        (match form with
+        | Spawned_process _ ->
+            expected
+            ^^ "; an argument of another type is for a process that the program starts, whose \
+                class states start = 0 and its slots"
+        | Process _ | Unit_function | Other_type -> expected)
+  | Error (Polymorphic { var; ty }) when stated.start = 0 ->
+      refused var ty
+        "has the polymorphic type %s; only the messages and the result may be of a free \
+         type, which is then unit: write the types that the argument leaves free, as in \
+         {count : int}, annotate a mailbox whose messages hold a free type, as in \
+         `mailbox : t Process.mailbox`, and return ()"
   | Error (Polymorphic { var; ty }) ->
       refused var ty
         "has the polymorphic type %s; only the messages and the result may be of a free \
@@ -219,14 +235,15 @@ let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
 let service_of (stated : Manifest.process_class) : Infer.service option =
   if stated.start = 1 then Some { class_name = stated.name; entry = stated.entry } else None
 
-let typed_app ~kinds (classes : Manifest.process_class list) program =
+let typed_app ~kinds (manifest : Manifest.t) program =
+  let classes = manifest.classes in
   let closed =
     typed
       (Infer.app ~basis:(Basis.declarations ()) ~kinds
          ~services:(List.filter_map service_of classes)
          program)
   in
-  match List.filter_map (entry_refusal closed) classes with
+  match Spawns.refusals manifest closed @ List.filter_map (entry_refusal closed) classes with
   | [] -> closed
   | refusals -> refuse_each refusals
 
@@ -266,7 +283,15 @@ let sendable ~message_limit ~on_limit ~class_names mono =
                (match refusal.met with
                | Operation | Registration | Watch _ -> text
                | Mailbox { entry } -> of_class entry "the messages of its mailbox"
-               | Argument { entry } -> of_class entry "the argument of its processes"))
+               | Argument { entry } ->
+                   of_class entry "the argument of its processes"
+                   ^ (match refusal.error.refusal with
+                     | Holds { part; place = _ } when part = Device ->
+                         "; or let the process start with the app, with start = 1 and slots = 1 \
+                          in its class, and take its devices in a record of nothing else"
+                     | Holds _ | Too_many_slots _ | Too_many_objects _ | Too_many_words _
+                     | Beyond_limit _ ->
+                         "")))
            refusals)
 
 (* The instances of a program, or the refusal to make them. *)
@@ -1111,7 +1136,7 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
     List.map (fun (service : Infer.service) -> service.class_name)
       (List.filter_map service_of manifest.classes)
   in
-  prepare_from ~typed:(typed_app ~kinds manifest.classes)
+  prepare_from ~typed:(typed_app ~kinds manifest)
     ~class_names:(List.map (fun (stated : Manifest.process_class) -> stated.name) manifest.classes)
     ~services ~entries ~spawned ~message_limit ~on_limit:(limit_unstated manifest.app) ~classes
     ~settings:(Project_needs.settings manifest ~kinds)

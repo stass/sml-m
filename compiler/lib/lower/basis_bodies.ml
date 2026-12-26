@@ -52,6 +52,7 @@ let scheme : Primitive.t -> Types.scheme = function
   | Named named -> Initial.primitive_scheme named
   | Overloaded _ -> Initial.text_comparison_scheme
   | Service _ -> Internal_error.unlocated "a service, which has no body"
+  | Spawn _ -> Internal_error.unlocated "a spawn, which has no body"
 
 (* The body of [primitive] among the functions [declared]: none if no [fun]
    is named [name]; the internal error if two are, or if the one there
@@ -91,7 +92,7 @@ let resolve basis =
       | Append_views | Bytes_limit
       | Bytes_reserve | Bytes_reserve_in | Bytes_copy | Bytes_put _ | Bytes_seal | Bytes_seal_in
       | Send | Receive _ | Instant_after | Sleep | Device_operation _ | Device_watch | Timer _
-      | Cancel | Expect | Reply | Own_address | Service_address | Service_number _ ->
+      | Cancel | Expect | Reply | Spawn _ | Own_address | Service_address | Service_number _ ->
           None)
     (List.map (fun named : Primitive.t -> Named named) Primitive.all
     @ Primitive.text_comparisons)

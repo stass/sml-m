@@ -23,7 +23,7 @@ let basis_binder (closed : Infer.closed) ~structure name =
   let members = Env.find_structure closed.basis_environment [ structure ] in
   match Option.bind members (fun members -> Env.find members name) with
   | Some (Value { var; _ }) -> Some var
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None -> None
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None -> None
 
 let basis_bindings =
   lazy (List.length (Eval.program (Lazy.force basis_only)).bindings)

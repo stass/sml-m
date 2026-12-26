@@ -40,12 +40,12 @@ let rec walk ~initial prefix env =
     (Env.bindings env)
 
 (* Every value and constructor the Basis [basis] binds, qualified, with
-   its entry.  A build function is neither: it has no value to compare
-   with SML/NJ, which has no builders. *)
+   its entry.  A build function and [Process.spawn] are neither: they have no
+   value to compare with SML/NJ, which has no builders and no processes. *)
 let all_entries basis =
   let comparable (_, entry) =
     match (entry : Env.entry) with
-    | Build _ -> false
+    | Build _ | Spawn -> false
     | Value _ | Constructor _ | Constructor_value _ | Primitive _ -> true
   in
   match Infer.program ~basis [] with
@@ -57,7 +57,7 @@ let all_entries basis =
 
 let is_constructor = function
   | (_, (Env.Constructor _ | Env.Constructor_value _)) -> true
-  | (_, (Env.Value _ | Env.Primitive _ | Env.Build _)) -> false
+  | (_, (Env.Value _ | Env.Primitive _ | Env.Build _ | Env.Spawn)) -> false
 
 (* The values alone: the public bindings. *)
 let entries basis =
@@ -72,7 +72,9 @@ let entry_body (entry : Env.entry) =
       Some scheme.body
   | Primitive (Named_reference named) ->
       Some (Initial.primitive_scheme named).body
-  | Primitive (Overload_reference _ | Service_reference _) | Build _ -> None
+  | Primitive (Overload_reference _ | Service_reference _ | Spawn_reference _)
+  | Build _ | Spawn ->
+      None
 
 let entry_type entry =
   match entry_body entry with
@@ -577,10 +579,10 @@ let rec structure_text path env =
     match b with
     | Value_name { name; entry = Primitive (Named_reference named) } ->
         Printf.sprintf "%sval %s = %s\n" indent name (primitive_value named)
-    | Value_name { entry = Primitive (Service_reference _); _ } ->
+    | Value_name { entry = Primitive (Service_reference _ | Spawn_reference _); _ } ->
         failwith "the SML/NJ oracle cannot write a service, which only an app has"
     | Value_name
-        { entry = Build _ | Constructor _ | Constructor_value _; _ } ->
+        { entry = Build _ | Spawn | Constructor _ | Constructor_value _; _ } ->
         ""
     | Value_name { name; entry = Value _ } ->
         cannot name "a value declared in source, which has no SML text here"

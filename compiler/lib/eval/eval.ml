@@ -800,6 +800,7 @@ let at_build_time : Primitive.t -> build_time = function
       | Bytes_copy_heap | Bytes_copy_in ) ->
       Runs
   | Named (Process_send | Service_send) -> State "sending a message"
+  | Spawn _ -> State "starting a process"
   | Named (Process_receive _) -> State "receiving a message"
   | Named Time_due -> State "reading the clock"
   | Named Process_sleep -> State "a sleep"
@@ -1001,6 +1002,12 @@ let send_error_constructor span refusal =
 
 let reply_error_constructor span refusal =
   constructor_named span Types.reply_error_datatype (refusal_name refusal)
+
+type spawn_refusal = Argument_too_large | No_slot
+
+let spawn_error_constructor span refusal =
+  constructor_named span Types.spawn_error_datatype
+    (match refusal with Argument_too_large -> "ArgTooLarge" | No_slot -> "NoSlot")
 
 let build_error_constructor span (refusal : Writer.refusal) =
   constructor_named span Types.build_error_datatype
@@ -1450,6 +1457,7 @@ let primitive_result run ~apply span (primitive : Primitive.t) arg =
   match primitive with
   | Overloaded overload -> overload_result run span overload arg
   | Named named -> named_result run ~apply span named arg
+  | Spawn _ -> stop_at span (Unsupported Spawned_process)
   | Service _ -> not_a span "a function"
 
 (* Patterns: [matches pat value scope] is [scope] with the binders of [pat]
@@ -1624,7 +1632,7 @@ let rec evaluate run depth env (exp : Typed_tree.exp) : Value.t =
   | Var var -> lookup exp.span var env
   | Con con -> constructor_value run con
   | Operation (Service { class_name }) -> Process (Class { class_name })
-  | Operation ((Overloaded _ | Named _) as primitive) ->
+  | Operation ((Overloaded _ | Named _ | Spawn _) as primitive) ->
       Function
         { func = Primitive_function primitive;
           stamp = stamp run;
@@ -2212,6 +2220,7 @@ let describe_unsupported (unsupported : unsupported) =
       "a region block, which build-time evaluation may not run (open the \
        region in the process that uses it)"
   | Device_outside_app -> "an operation of a device outside an app"
+  | Spawned_process -> "a process that the program starts, which the evaluator does not model"
   | Clock_outside_app ->
       "a reading of the clock outside the processes of an app, where the clock has no value"
 

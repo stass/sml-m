@@ -656,7 +656,12 @@ let needs t =
     (fun { entry; spawned = _ } ->
       match entry.form with
       | Process { devices; message = _; argument = _ } -> devices
-      | Unit_function | Other_type -> [])
+      | Spawned_process _ | Unit_function | Other_type -> [])
+    t.roots
+
+let spawned_class t var =
+  List.find_index
+    (fun { entry; spawned } -> spawned && Value_var.equal entry.var var)
     t.roots
 
 let func instance = instance.func
@@ -899,13 +904,14 @@ let register (program : Typed_tree.program) =
 (* Entries *)
 
 (* The entry [name] of the program [written] holds. *)
-let entry written name =
+let entry written ~spawned name =
   let refused refusal = Error { entry_name = Process_entry.spelled name; refusal } in
   match
     Process_entry.find (Write_back.environment written) (Write_back.typed written) name
   with
   | Ok ({ form = Process _ | Unit_function; _ } as entry) -> Ok entry
-  | Ok { form = Other_type; _ } -> refused Entry_other_type
+  | Ok ({ form = Spawned_process _; _ } as entry) when spawned -> Ok entry
+  | Ok { form = Spawned_process _ | Other_type; _ } -> refused Entry_other_type
   | Error Unbound -> refused Entry_unbound
   | Error Not_function -> refused Entry_not_function
   | Error (Polymorphic _) -> refused Entry_polymorphic
@@ -2388,7 +2394,8 @@ let note_class state position { entry; spawned } instance =
   in
   (match entry.form with
   | Unit_function | Other_type -> ()
-  | Process { message; devices = _; argument = _ } -> note message (Mailbox { entry = position }));
+  | Process { message; devices = _; argument = _ } | Spawned_process { message; argument = _ } ->
+      note message (Mailbox { entry = position }));
   if spawned then note (Process_entry.argument entry) (Argument { entry = position })
 
 (* The instance of the entry at [position]: an entry named twice has one. *)
@@ -2509,11 +2516,13 @@ let collect names written roots giving =
 
 (* Every entry is checked before any walk, the first refused in order
    stopping the build. *)
-let rec roots written = function
+let rec roots written ~is_spawned position = function
   | [] -> Ok []
   | name :: rest ->
-      Result.bind (entry written name) (fun root ->
-          Result.map (List.cons root) (roots written rest))
+      let spawned = is_spawned position in
+      Result.bind (entry written ~spawned name) (fun entry ->
+          Result.map (List.cons { entry; spawned })
+            (roots written ~is_spawned (position + 1) rest))
 
 let settled names written roots giving =
   match collect names written roots giving with
@@ -2521,11 +2530,9 @@ let settled names written roots giving =
   | exception Refused error -> Error (Walk error)
 
 let program ?(spawned = []) names written entries =
-  match roots written entries with
+  match roots written ~is_spawned:(fun position -> List.mem position spawned) 0 entries with
   | Error error -> Error (Entry error)
-  | Ok entries ->
-      let root position entry = { entry; spawned = List.mem position spawned } in
-      settled names written (List.mapi root entries) None
+  | Ok roots -> settled names written roots None
 
 let captures (t : t) = Lazy.force t.captures
 

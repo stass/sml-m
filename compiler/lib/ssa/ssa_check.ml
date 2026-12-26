@@ -714,6 +714,7 @@ let check_instruction cx ~base ~parameters scope (instruction : Ssa_ir.instructi
       (match step with
       | Receive { placement; message = _; origin = _ } -> check_placement scope span placement
       | Send _ | Receive_by _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _ | Cancel _ | Expect | Reply _
+      | Spawn _
       | Own_address
       | Service_address _ ->
           ());

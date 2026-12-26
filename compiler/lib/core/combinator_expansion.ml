@@ -28,7 +28,7 @@ let rec declared (dec : Typed_tree.dec) =
    program declares anything, so no name the program binds hides them;
    of their values, only those a [fun] of the Basis declares expand. *)
 let of_checked checked =
-  let ({ basis; basis_environment; environment = _; typed = _; binders = _ }
+  let ({ basis; basis_environment; environment = _; typed = _; binders = _; spawns = _ }
         : Infer.closed) =
     Match_check.closed_program checked
   in
@@ -47,7 +47,7 @@ let of_checked checked =
                 {
                   entry =
                     ( Value _ | Constructor _ | Constructor_value _ | Primitive _
-                    | Build _ );
+                    | Build _ | Spawn );
                   name = _;
                 }
             | Type_name _ | Structure_name _ | Opened _ ->

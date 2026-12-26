@@ -402,6 +402,9 @@ let line_at { source; _ } steps =
   | File { text; _ } when steps <> [] -> line_of steps text
   | File _ | No_file -> None
 
+let path table =
+  match table.source with File { path; text = _ } -> Some (shown path) | No_file -> None
+
 let line table = line_at table table.at
 
 let line_of_key table key =

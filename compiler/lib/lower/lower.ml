@@ -1064,7 +1064,8 @@ let rec lower_exp ?name:written cx builder (exp : Typed_tree.exp) :
           match primitive with
           | Service { class_name } ->
               [ Constant (service_constant cx.state exp.span class_name) ]
-          | Overloaded _ | Named _ -> Internal_error.at exp.span "a primitive not of a function type"))
+          | Overloaded _ | Named _ | Spawn _ ->
+              Internal_error.at exp.span "a primitive not of a function type"))
   | Fn rules -> (
       match Mono.code_at cx.state.mono cx.place exp.span with
       | Some code ->
@@ -1885,6 +1886,31 @@ and lower_primitive ~name cx builder (exp : Typed_tree.exp) result
                (fun refusal -> ((Isa.send_outcome_info gave).number, refusal))
                (outcome_of gave))
            Isa.send_outcome_list)
+  | Spawn { entry }, value -> (
+      let class_number =
+        match Mono.spawned_class cx.state.mono entry with
+        | Some number -> number
+        | None -> Internal_error.at exp.span "a spawn at a function that no spawned class starts at"
+      in
+      let message = message_of cx exp primitive ~arg_ty in
+      let defined =
+        define cx builder "spawned" exp.span
+          (Integer U32 :: Core_ir.address_leaves)
+          (Core_ir.spawn cx.state.authority ~class_number ~message ~value)
+      in
+      match defined with
+      | [] -> Internal_error.at exp.span "a spawn that gives no outcome"
+      | outcome :: address ->
+          let refused refusal = Some (Eval.spawn_error_constructor exp.span refusal) in
+          let refusal : Isa.spawn_outcome -> Constructor.t option = function
+            | Spawn_outcome_started -> None
+            | Spawn_outcome_no_slot -> refused No_slot
+            | Spawn_outcome_too_large -> refused Argument_too_large
+          in
+          outcome_result ~name ~success:address cx builder exp result outcome
+            (List.map
+               (fun gave -> ((Isa.spawn_outcome_info gave).number, refusal gave))
+               Isa.spawn_outcome_list))
   | Receive { form = Waiting; origin }, [] ->
       lower_receive ~name cx builder exp result primitive ~arg_ty ~origin
         (Core_ir.heap cx.state.authority)
@@ -2163,10 +2189,11 @@ and lower_receive_by ~name cx builder (exp : Typed_tree.exp) result primitive ~a
                          construction ~name ~placed:(Core_ir.heap cx.state.authority) cx builder
                            span result some payload) ] }))
 
-(* The [result] of a send or an append, of type [exp.ty], from the number of its
-   [outcome]: [outcomes] gives each number its step writes the constructor of
-   the error it stands for, or none for a success. *)
-and outcome_result ~name cx builder (exp : Typed_tree.exp) result outcome outcomes =
+(* The [result] of a send, an append or a spawn, of type [exp.ty], which holds
+   [success] where it succeeded, from the number of its [outcome]: [outcomes]
+   gives each number its step writes the constructor of the error it stands for,
+   or none for a success. *)
+and outcome_result ~name ?(success = []) cx builder (exp : Typed_tree.exp) result outcome outcomes =
   let error_ty =
     match Types.revealed_view exp.ty with
     | Constructed { args = [ _; error ]; _ } -> error
@@ -2176,7 +2203,7 @@ and outcome_result ~name cx builder (exp : Typed_tree.exp) result outcome outcom
   let given refusal builder =
     let con, payload =
       match refusal with
-      | None -> (Constructor.ok, [])
+      | None -> (Constructor.ok, success)
       | Some con ->
           (Constructor.err, [ Core_ir.Constant (nullary_constant cx exp.span error_ty con) ])
     in

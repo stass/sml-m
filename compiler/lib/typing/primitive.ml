@@ -103,6 +103,7 @@ type reference =
   | Overload_reference of Overload.t
   | Named_reference of named
   | Service_reference of { class_name : string }
+  | Spawn_reference of { entry : Value_var.t }
 
 type number =
   | Integer_number of Types.integer
@@ -138,6 +139,7 @@ type t =
   | Overloaded of overload
   | Named of named
   | Service of { class_name : string }
+  | Spawn of { entry : Value_var.t }
 
 (* Resolution reads the operand type of a use whose declaration has
    closed.  Typing admitted the use only at a type the overload policy
@@ -260,6 +262,7 @@ let resolve reference ty =
   | Overload_reference overload -> Overloaded (overload_at overload ty)
   | Named_reference named -> Named named
   | Service_reference { class_name } -> Service { class_name }
+  | Spawn_reference { entry } -> Spawn { entry }
 
 let operation : operator -> Infix.operation = function
   | Ring { operation = Add; _ } -> Arithmetic Add
@@ -429,7 +432,7 @@ let registers = function
       | Process_self | Service_send | Service_whereis | Time_due | Process_sleep | Process_cancel | Process_watch
       | Device_operation _
       | Reply_send | Reply_cancel )
-  | Overloaded _ | Service _ ->
+  | Overloaded _ | Service _ | Spawn _ ->
       false
 
 (* The parts of the type of a use of a message operation. *)
@@ -465,6 +468,7 @@ let message_type primitive ty =
     | Constructed _ | Tuple _ | Variable _ | Function _ | Record _ -> unexpected ()
   in
   match primitive with
+  | Spawn _ -> Some (domain ())
   | Named (Process_send | Service_send | Reply_send) -> Some (second_component (domain ()))
   | Named (Process_receive { form = Waiting; origin = _ } | Process_self | Reply_expect) ->
       Some (of_named Mailbox (domain ()))
@@ -621,6 +625,7 @@ let spelling = function
   | Overloaded overload -> Overload.spelling (source overload)
   | Named named -> "Primitive." ^ name named
   | Service { class_name } -> "Services." ^ class_name
+  | Spawn _ -> "Process.spawn"
 
 let bits_type : Types.float_format -> Types.integer = function
   | F32 -> U32

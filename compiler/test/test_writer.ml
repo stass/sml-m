@@ -6,7 +6,7 @@
 let entry_of ~name (closed : Infer.closed) =
   match Env.find closed.environment "main" with
   | Some (Value { var; scheme = _ }) -> var
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
       Alcotest.failf "%s: no value main" name
 
 let closed_of ~name text =

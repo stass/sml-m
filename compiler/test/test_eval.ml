@@ -31,7 +31,7 @@ let with_main text =
   let closed = closed_exn text in
   match Env.find closed.environment "main" with
   | Some (Value { var; scheme = _ }) -> (closed.typed, var)
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
       Alcotest.fail "no value named main"
 
 (* Each binder of the program as "name = value", then the stop, if

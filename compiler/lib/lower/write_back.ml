@@ -604,7 +604,7 @@ type t = {
 }
 
 let program checked =
-  let ({ typed; basis; environment; basis_environment = _; binders }
+  let ({ typed; basis; environment; basis_environment = _; binders; spawns = _ }
         : Infer.closed) =
     Match_check.closed_program checked
   in

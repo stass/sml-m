@@ -20,7 +20,7 @@ let checked ~describe = function
 let main_of environment =
   match Env.find environment "main" with
   | Some (Value { var; scheme = _ }) -> var
-  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _) | None ->
+  | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
       fail "no value main"
 
 let () =

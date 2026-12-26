@@ -291,6 +291,14 @@ val reply_error : t
 
 val is_reply_error : t -> bool
 
+(** [spawn_error_datatype]: [spawnError], why a process was not started,
+    [NoSlot] and [ArgTooLarge] in that order; [spawn_error] is its type. *)
+val spawn_error_datatype : datatype
+
+val spawn_error : t
+
+val is_spawn_error : t -> bool
+
 (** [origin_datatype]: [origin], where a message came from.  It has one
     constructor for each [Isa.origin_kind], at the position that is the kind's
     number, so the words that a receive writes are a value of it as they

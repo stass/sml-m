@@ -85,6 +85,16 @@
    happens.  Let go of a token once its last message has come: after very many
    registrations another can have the same.
 
+   `spawn (f, x)` starts a process at the function `f`, which is called with the
+   pair of a copy of `x` and the new process's mailbox, and is `Ok` of its
+   address.  `f` is the plain name of a function that the project file lists with
+   `start = 0` and with `slots`, the most of its processes at one time; `x` is
+   anything that a message can hold.  `spawn` is `Err NoSlot` where every slot
+   has a live process, and `Err ArgTooLarge` where `x` is longer than the app
+   allows.  A slot is free from the moment its process ends: the `spawn` waits for
+   what is left to clean up there.  The two processes run on without each
+   other, and neither is told when the other ends.
+
    A `'k device` is a device of the board that the process holds, of the kind
    that `'k` stands for: the type of a kind, such as `Pin.output`, is one.  A
    process is handed its devices when it starts; nothing else makes one, and no

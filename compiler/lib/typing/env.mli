@@ -18,6 +18,10 @@ type entry =
   | Build of unit Build_form.destination
       (** a build function, which is no value: it stands only as the head
           of a build, applied to its destination's builder shape *)
+  | Spawn
+      (** [Process.spawn], which is no value: it stands only applied to a pair
+          whose first component names the function that the new process starts
+          at *)
 
 type t
 

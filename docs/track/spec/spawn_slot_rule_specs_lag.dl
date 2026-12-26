@@ -14,16 +14,16 @@ item(id: :spawn_slot_rule_specs_lag, title: "What the specifications still lack 
         `class_argument_unless_spawned`, `argument_descriptor_unknown`, `record_exceeds_mailbox`
         over both), in the compiler, the loader, the process's block and the byte fixtures. A
         spawned class has a ring where its processes receive nothing, and its inbox a
-        descriptor's number that no step can name. Left to the row that brings `spawn`, plan row
-        M8.8b: an entry whose argument is not `unit` (`Process_entry.form` refuses it, and names
-        the argument's type for the rest of the build), with the diagnostic of an argument that
-        cannot be sent, and tests of what only such an argument reaches in the compiler: a ring
-        raised to an argument larger than every message, and the refusal of a stated one that
-        is short for it; and the loader's second reading of a spawned class, whose processes it
+        descriptor's number that no step can name. Done with `Process.spawn` in the compiler
+        (test_spawns): an entry whose argument is not `unit`, and the diagnostic of an
+        argument that cannot be sent, a ring raised to an argument larger than every message,
+        and the refusal of a stated one that is short for it. Left to plan row M8.8b: the
+        loader's second reading of a spawned class, whose processes it
         does not start: what a `spawn` reads of the class has to be the copy that was judged.
     (2) Done: the compiler writes the least ring that spec/budget states (`Driver.ring_of`).
-    (3) The rows that bring the steps: `spawn_outcome` and `end_kind` among the generated
-        enumerations (tools/gen/tables.rb), and with the names of the language, the kind of origin of a monitor in spec/isa.
+    (3) The rows that bring the steps: `end_kind` among the generated enumerations
+        (tools/gen/tables.rb, which has `spawn_outcome`), and with the names of the language,
+        the kind of origin of a monitor in spec/isa.
         With SPAWN's step, a kind of pricing of its own in place of `:message`, since its
         `waiting_price` depends on the class's state: the runtime takes a `:message` row's price
         as known before the operands are read (`smlm_price_ignores_operands`). The kind waits
