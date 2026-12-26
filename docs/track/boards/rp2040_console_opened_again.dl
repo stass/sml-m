@@ -11,5 +11,12 @@ item(id: :rp2040_console_opened_again, title: "On Linux and FreeBSD the RP2040's
     board's report. The commands that restart the board first are not affected, and on macOS
     the board suite passes. The remedy of the Dongle's glue: each message that says that DTR
     is held is an opening. Settled by two commands in a row on a KB2040 at a Linux computer.
+
+    26 December 2026: the remedy is written and passes on a host and in the firmware's build, and is
+    not in the tree: its first run on a KB2040 passed, and the same file loaded again at once left
+    USB for good, with no cause known, as happened once before this change
+    (rp2040_startup_seed_repetitions). Seen on the old firmware with the message that Linux sends
+    while the line is held: no byte in 25 tries, and the whole report after the line fell and
+    rose. It lands once the board suite has passed with it; the board needs BOOT and RST pressed first.
     """).
 }
