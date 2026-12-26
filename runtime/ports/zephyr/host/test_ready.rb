@@ -7,12 +7,12 @@
 # Runs the test of the Zephyr port's ready-made firmware, and its seeds, of which
 # each fails at the check that it is there for.
 #
-#   ruby test_ready.rb DIRECTORY BLINK NOTHING ARENA_BYTES
+#   ruby test_ready.rb DIRECTORY BLINK NOTHING LAMP ARENA_BYTES
 
 require "minitest/autorun"
 require "open3"
 
-PROGRAMS, *ARGUMENTS = ARGV.shift(4)
+PROGRAMS, *ARGUMENTS = ARGV.shift(5)
 
 class TestReady < Minitest::Test
   def run_firmware(name) = Open3.capture2e(File.join(PROGRAMS, name), *ARGUMENTS)

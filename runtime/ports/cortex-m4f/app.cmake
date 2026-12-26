@@ -55,3 +55,4 @@ target_include_directories(smlm_zephyr_dongle_ready PRIVATE ${smlm_zephyr}
     ${PROJECT_SOURCE_DIR}/ports/readymade)
 target_link_libraries(smlm_zephyr_dongle_ready PRIVATE smlmicro smlm_kinds
     smlm_slot)
+smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)

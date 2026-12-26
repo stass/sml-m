@@ -500,6 +500,8 @@ app-images: image-tools
 	    runtime/test/device_apps/dongle/nothing.sml '$(dir $(APP_IMAGES))dongle_nothing.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/dongle/colors.toml \
 	    runtime/test/device_apps/dongle/colors.sml '$(dir $(APP_IMAGES))dongle_colors.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/dongle/lamp.toml \
+	    examples/lamp/lamp.sml '$(dir $(APP_IMAGES))dongle_lamp.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_ready \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
@@ -507,7 +509,7 @@ app-images: image-tools
 	    '$(DONGLE_ARENA)'
 	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' \
 	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
-	    '$(DONGLE_ARENA)'
+	    '$(dir $(APP_IMAGES))dongle_lamp.img' '$(DONGLE_ARENA)'
 	set -e; for board in alif-hp nrf54l15; do \
 	    mkdir -p '$(dir $(APP_IMAGES))'"$$board"; \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/$$board/button.toml" \
@@ -966,8 +968,10 @@ $(DONGLE_PROGRAMS:%=zephyr-dongle-%): zephyr-dongle-%: zephyr-dongle-archives
 zephyr-dongle-ready: zephyr-dongle-archives
 	rm -f '$(BUILD)/zephyr/dongle_ready.hex'
 	$(call zephyr_m4f,nrf52840dongle/nrf52840,runtime/ports/zephyr/firmware/ready,$(abspath $(BUILD))/zephyr/dongle_ready,ports/cortex-m4f/libsmlm_zephyr_dongle_ready libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro) \
-	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c'
-	$(call zephyr_m4f_stack,$(BUILD)/zephyr/dongle_ready,--targets runtime/ports/zephyr/stack_targets_ready.txt)
+	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c' \
+	    '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf)'
+	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/dongle_ready.elf'
+	$(call zephyr_m4f_stack,$(BUILD)/zephyr/dongle_ready,--targets runtime/ports/zephyr/stack_targets_ready.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
 	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex' '$(BUILD)/zephyr/dongle_ready.hex'
 

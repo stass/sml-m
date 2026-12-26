@@ -255,8 +255,8 @@ line_kind(name: :caller, tag: "caller").      # called from here, as the line be
 line_kind(name: :ended, tag: "ended").        # or from outside
 line_kind(name: :more, tag: "more").          # the process slots that the report leaves out
 # Of a firmware with a radio, whatever became of the program:
-line_kind(name: :silent, tag: "silent").            # the radio did not start,
-line_kind(name: :started, tag: "started").          # or it did, with the default name's end and the notifications refused so far
+line_kind(name: :silent, tag: "silent").            # the radio has not started,
+line_kind(name: :started, tag: "started").          # or it has, with the default name's end and the notifications refused so far
 line_kind(name: :advertises, tag: "advertises").    # it advertises,
 line_kind(name: :connected, tag: "connected").      # or a phone is connected
 line_kind(name: :outstanding, tag: "outstanding").  # the radio has not taken the last update of the advertisement

@@ -16,6 +16,7 @@
  * The images of the blink example and of a program that ends at once, both on LD1.
  */
 
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "bluetooth_port.h"
 #include "board.h"
 #include "input.h"
 #include "loader_line.h"
@@ -60,6 +62,7 @@ static struct {
 	uint32_t		cut_at;		/* the one that loses power, or 0 */
 	uint32_t		erases;
 	uint32_t		changes;	/* of LD1's level, in this start */
+	uint32_t		radio_starts;	/* in this start */
 	/* The computer: its command, and what the last whole report said. */
 	goal_t			goal;
 	uint32_t		number;
@@ -69,6 +72,9 @@ static struct {
 	bool			asked;
 	bool			by_watchdog;	/* the load mode said so */
 	bool			result;
+	bool			silent;		/* the radio has not started */
+	bool			radio_started;
+	bool			advertises;
 	bool			none;
 	bool			foreign;
 	bool			present;
@@ -77,7 +83,8 @@ static struct {
 } *world;
 
 static uint8_t blink[MOST_IMAGE_BYTES], nothing[MOST_IMAGE_BYTES];
-static uint32_t blink_bytes, nothing_bytes;
+static uint8_t lamp[MOST_IMAGE_BYTES];
+static uint32_t blink_bytes, nothing_bytes, lamp_bytes;
 alignas(8) static uint8_t arena[MOST_ARENA_BYTES];
 static size_t arena_bytes;
 
@@ -179,13 +186,17 @@ hear(char *text, size_t length)
 	if (result || strncmp(text, "smlmicro ", 9) == 0) {
 		world->result = result;
 		world->none = world->foreign = world->present = false;
-		world->damaged = world->app = false;
+		world->damaged = world->app = world->silent = false;
+		world->radio_started = world->advertises = false;
 	}
 	world->none |= strcmp(text, "none") == 0;
 	world->foreign |= strcmp(text, "foreign") == 0;
 	world->present |= strncmp(text, "present ", 8) == 0;
 	world->damaged |= strcmp(text, "damaged") == 0;
 	world->app |= strncmp(text, "app", 3) == 0;
+	world->silent |= strcmp(text, "silent") == 0;
+	world->radio_started |= strcmp(text, "started abcd 00000000") == 0;
+	world->advertises |= strcmp(text, "advertises") == 0;
 	if (strcmp(text, "end") != 0 || world->goal == LISTEN)
 		return;
 	if (world->result)
@@ -311,6 +322,7 @@ part_of(size_t count)
 static void
 lose_power(void)
 {
+	CHECK(world->radio_starts == 0);
 	if (world->operations != world->cut_at)
 		return;
 	memset(world->mark, 0xA5, sizeof(world->mark));
@@ -455,6 +467,106 @@ smlm_zephyr_temperature(int32_t *temperature)
 	return (false);
 }
 
+/*
+ * The radio's glue: Zephyr takes all that the driver has for it, whose thread runs
+ * once, up to its first wait.
+ */
+static jmp_buf driver_waits;
+
+void
+smlm_zephyr_bluetooth_start(void)
+{
+	CHECK(world->radio_starts == 0);
+	world->radio_starts++;
+	if (setjmp(driver_waits) == 0)
+		smlm_zephyr_bluetooth_main();
+}
+
+void
+smlm_zephyr_bluetooth_wait(uint64_t until_ms)
+{
+	(void)until_ms;
+	longjmp(driver_waits, 1);
+}
+
+void
+smlm_bluetooth_lock(void)
+{
+}
+
+void
+smlm_bluetooth_unlock(void)
+{
+}
+
+void
+smlm_bluetooth_wake(void)
+{
+}
+
+void
+smlm_bluetooth_ring(void)
+{
+	rung = true;
+}
+
+uint64_t
+smlm_zephyr_uptime_ms(void)
+{
+	return (0);
+}
+
+/* What only that thread calls. */
+void
+smlm_zephyr_bluetooth_add(const smlm_zephyr_characteristic_t *characteristic)
+{
+	CHECK(characteristic->begins);
+}
+
+bool
+smlm_zephyr_bluetooth_register(void)
+{
+	return (true);
+}
+
+bool
+smlm_zephyr_bluetooth_enable(uint8_t address_end[2])
+{
+	address_end[0] = 0xAB;
+	address_end[1] = 0xCD;
+	return (true);
+}
+
+bool
+smlm_zephyr_bluetooth_disable(void)
+{
+	return (false);
+}
+
+bool
+smlm_zephyr_bluetooth_name(const uint8_t *name, uint32_t bytes)
+{
+	(void)name;
+	return (bytes > 0);
+}
+
+bool
+smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update)
+{
+	return (update->connectable);
+}
+
+bool
+smlm_zephyr_bluetooth_tell(uint32_t link, uint32_t characteristic,
+    const uint8_t *bytes, uint32_t count)
+{
+	(void)link;
+	(void)characteristic;
+	(void)bytes;
+	(void)count;
+	return (false);
+}
+
 /* ---- the cases ---------------------------------------------------------- */
 
 /* One start of the board, and how it ended. */
@@ -465,7 +577,7 @@ start_board(void)
 	const pid_t pid = fork();
 
 	if (pid == 0) {
-		world->changes = 0;
+		world->changes = world->radio_starts = 0;
 		smlm_zephyr_main();
 	}
 	CHECK(pid > 0);
@@ -529,6 +641,22 @@ test_commands(void)
 	power_up();
 	CHECK(world->none && world->changes == 0);
 	puts("a load, another and a stop");
+}
+
+/* A program that a phone can see has the radio started, and no other start has. */
+static void
+test_radio(void)
+{
+	CHECK(command(LOAD, lamp, lamp_bytes, 0) == SATISFIED);
+	power_up();
+	CHECK(world->app && world->radio_starts == 1);
+	CHECK(world->radio_started && world->advertises && !world->silent);
+	CHECK(command(LOAD, nothing, nothing_bytes, 0) == SATISFIED);
+	power_up();
+	CHECK(world->app && world->silent && world->radio_starts == 0);
+	CHECK(command(STOP, NULL, 0, 0) == SATISFIED);
+	CHECK(world->none && world->silent && world->radio_starts == 0);
+	puts("a program with the radio, and one without");
 }
 
 static void
@@ -607,16 +735,18 @@ read_image(const char *path, uint8_t *image)
 int
 main(int argc, char *argv[])
 {
-	CHECK(argc == 4);
+	CHECK(argc == 5);
 	(void)setvbuf(stdout, NULL, _IONBF, 0);
 	blink_bytes = read_image(argv[1], blink);
 	nothing_bytes = read_image(argv[2], nothing);
-	arena_bytes = strtoul(argv[3], NULL, 10);
+	lamp_bytes = read_image(argv[3], lamp);
+	arena_bytes = strtoul(argv[4], NULL, 10);
 	CHECK(arena_bytes != 0 && arena_bytes <= sizeof(arena));
 	world = mmap(NULL, sizeof(*world), PROT_READ | PROT_WRITE,
 	    MAP_SHARED | MAP_ANON, -1, 0);
 	CHECK(world != MAP_FAILED);
 	test_commands();
+	test_radio();
 	test_watchdog();
 	test_installation();
 	test_cuts();

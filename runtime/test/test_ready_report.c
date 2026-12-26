@@ -166,6 +166,60 @@ says(smlm_ready_report_t *r, const char *text)
 	return (whole_reports(&reader, 0) == 1);
 }
 
+/* A radio as the test has it. */
+static smlm_ready_radio_t radio;
+
+static void
+look_at_radio(smlm_ready_radio_t *now)
+{
+	*now = radio;
+}
+
+/* Every line that a radio can have, behind a report that says nothing else. */
+static void
+test_radio(smlm_unit_t *unit)
+{
+	static const struct {
+		smlm_ready_radio_t	radio;
+		const char		*lines;
+	} row[] = {
+		{ { .advertises = true, .outstanding = true, .refused = 1 },
+		    "silent\n" },
+		{ { .started = true }, "started 0000 00000000\n" },
+		{ { .started = true, .advertises = true, .name_end = 0x3F2A,
+		    .refused = 0x102 },
+		    "started 3f2a 00000102\nadvertises\n" },
+		{ { .started = true, .advertises = true, .outstanding = true },
+		    "started 0000 00000000\nadvertises\noutstanding\n" },
+		{ { .started = true, .connected = true },
+		    "started 0000 00000000\nconnected\n" },
+		{ { .started = true, .connected = true, .outstanding = true },
+		    "started 0000 00000000\nconnected\noutstanding\n" },
+		{ { .started = true, .outstanding = true },
+		    "started 0000 00000000\noutstanding\n" },
+	};
+	const smlm_ready_start_t start = found(SMLM_SLOT_SLOT_STATE_NONE, false);
+	char text[SAID];
+	smlm_ready_report_t r;
+
+	for (size_t i = 0; i < sizeof(row) / sizeof(row[0]); i++) {
+		begin(&r, &start, NULL, SMLM_OK);
+		smlm_ready_report_radio(&r, look_at_radio);
+		radio = row[i].radio;
+		(void)snprintf(text, sizeof(text), "\n" IDENTITY "none\n%send\n",
+		    row[i].lines);
+		SMLM_CHECK(unit, says(&r, text));
+		/* Nothing more is said until the radio is another. */
+		forget();
+		hear(&r, 2 * PAUSE, 1, SAID);
+		SMLM_CHECK(unit, said.count == 0 &&
+		    smlm_ready_report_wake(&r, 2 * PAUSE) == SMLM_NEVER);
+		radio.refused++;
+		hear(&r, 3 * PAUSE, 1, SAID);
+		SMLM_CHECK(unit, said.count > 0);
+	}
+}
+
 static void
 test_no_program(smlm_unit_t *unit)
 {
@@ -433,6 +487,7 @@ test_opening(smlm_unit_t *unit)
 }
 
 static const smlm_unit_case_t cases[] = {
+	SMLM_UNIT_CASE(test_radio),
 	SMLM_UNIT_CASE(test_no_program),
 	SMLM_UNIT_CASE(test_refused),
 	SMLM_UNIT_CASE(test_every_rule),

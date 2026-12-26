@@ -1,0 +1,11 @@
+[devices]
+led = "LD2B"
+
+[bluetooth]
+name = "Dongle lamp"
+
+[bluetooth.service.lamp]
+brightness = { bytes = 1, phone = ["read", "write"] }
+
+[bluetooth.advertisement]
+services = ["lamp"]

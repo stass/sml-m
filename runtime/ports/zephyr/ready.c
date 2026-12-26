@@ -9,7 +9,8 @@
  * start takes one of two ways, decided before anything that can fail: the normal
  * one runs the program in the slot and says on the console how it fares; the
  * load mode has no engine and writes the slot with what the console brings.
- * Nothing on the normal way reaches the slot's writer.
+ * Nothing on the normal way reaches the slot's writer, and nothing in the load mode
+ * starts the radio, beside which flash is not written.
  *
  * The board's delivered loader starts a newly installed firmware by a reset by
  * software, and every reset of this firmware's own leaves a word that such a
@@ -24,6 +25,7 @@
 
 #include <stdatomic.h>
 
+#include "bluetooth.h"
 #include "loader.h"
 #include "pins.h"
 #include "report.h"
@@ -236,6 +238,17 @@ load(const smlm_restart_t *restart, smlm_start_choice_t choice)
 	}
 }
 
+static void
+look_at_radio(smlm_ready_radio_t *now)
+{
+	*now = (smlm_ready_radio_t){ .started = smlm_bluetooth_started(),
+	    .advertises = smlm_bluetooth_advertises(),
+	    .connected = smlm_bluetooth_connected(),
+	    .outstanding = smlm_bluetooth_outstanding(),
+	    .refused = smlm_bluetooth_refused(),
+	    .name_end = smlm_bluetooth_address_number() };
+}
+
 /* Writes what the console has room for, one report at most. */
 static void
 say(smlm_ready_report_t *report, uint64_t now)
@@ -301,8 +314,11 @@ run(const smlm_restart_t *restart, uint32_t number)
 	}
 	smlm_ready_report_begin(&report, opening, &config,
 	    smlm_zephyr_tick_hz / 2, &start, engine, err);
+	smlm_ready_report_radio(&report, look_at_radio);
 	if (err != SMLM_OK)
 		engine = NULL;
+	else
+		smlm_bluetooth_start();
 	for (;;) {
 #ifdef SMLM_ZEPHYR_SEED_FAULT
 		if (smlm_zephyr_now() > smlm_zephyr_tick_hz)

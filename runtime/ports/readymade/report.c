@@ -342,6 +342,40 @@ line_after(smlm_ready_report_t *r)
 	return (false);
 }
 
+/*
+ * The line of the radio after the last one, of whatever the report says before them; or
+ * false for none.
+ */
+static bool
+radio_line(smlm_ready_report_t *r)
+{
+	const smlm_ready_radio_t *radio = &r->state.radio;
+	const smlm_slot_line_kind_t last = r->last;
+
+	if (r->look_at_radio == NULL || last == SMLM_SLOT_LINE_KIND_SILENT ||
+	    last == SMLM_SLOT_LINE_KIND_OUTSTANDING)
+		return (false);
+	if (last == SMLM_SLOT_LINE_KIND_STARTED && radio->advertises) {
+		plain_line(r, SMLM_SLOT_LINE_KIND_ADVERTISES);
+	} else if (last == SMLM_SLOT_LINE_KIND_STARTED && radio->connected) {
+		plain_line(r, SMLM_SLOT_LINE_KIND_CONNECTED);
+	} else if (last == SMLM_SLOT_LINE_KIND_STARTED ||
+	    last == SMLM_SLOT_LINE_KIND_ADVERTISES ||
+	    last == SMLM_SLOT_LINE_KIND_CONNECTED) {
+		if (!radio->outstanding)
+			return (false);
+		plain_line(r, SMLM_SLOT_LINE_KIND_OUTSTANDING);
+	} else if (!radio->started) {
+		plain_line(r, SMLM_SLOT_LINE_KIND_SILENT);
+	} else {
+		begin(r, SMLM_SLOT_LINE_KIND_STARTED);
+		put(r, ' ');
+		put_hex(r, radio->name_end, 4);
+		add_word(r, radio->refused);
+	}
+	return (true);
+}
+
 /* Makes the next line; false after the closing one, which ends the report. */
 static bool
 next_line(smlm_ready_report_t *r)
@@ -349,7 +383,7 @@ next_line(smlm_ready_report_t *r)
 	if (r->last == SMLM_SLOT_LINE_KIND_CLOSE)
 		return (false);
 	r->sent = r->length = 0;
-	if (!line_after(r))
+	if (!line_after(r) && !radio_line(r))
 		plain_line(r, SMLM_SLOT_LINE_KIND_CLOSE);
 	put(r, '\n');
 	return (true);
@@ -382,10 +416,15 @@ listed(const smlm_ready_report_t *r)
 /* The one app of this firmware. */
 static const smlm_app_id_t the_app = { .number = 1 };
 
-/* Reads what the engine says now of the app and the processes listed. */
+/*
+ * Reads what the radio and the engine say now, of the app and the processes
+ * listed.
+ */
 static void
 look(smlm_ready_report_t *r)
 {
+	if (r->look_at_radio != NULL)
+		r->look_at_radio(&r->state.radio);
 	if (r->engine == NULL)
 		return;
 	(void)smlm_health_app(r->engine, the_app, &r->state.app);
@@ -397,9 +436,24 @@ look(smlm_ready_report_t *r)
 	}
 }
 
+static bool
+radio_changed(const smlm_ready_report_t *r)
+{
+	const smlm_ready_radio_t *was = &r->state.radio;
+	smlm_ready_radio_t is;
+
+	if (r->look_at_radio == NULL)
+		return (false);
+	r->look_at_radio(&is);
+	return (is.started != was->started || is.advertises != was->advertises ||
+	    is.connected != was->connected ||
+	    is.outstanding != was->outstanding || is.refused != was->refused ||
+	    is.name_end != was->name_end);
+}
+
 /* Whether the engine says anything else now than the last report. */
 static bool
-changed(const smlm_ready_report_t *r)
+engine_changed(const smlm_ready_report_t *r)
 {
 	const smlm_process_health_t *was;
 	smlm_process_health_t is;
@@ -418,6 +472,18 @@ changed(const smlm_ready_report_t *r)
 			return (true);
 	}
 	return (false);
+}
+
+static bool
+changed(const smlm_ready_report_t *r)
+{
+	return (engine_changed(r) || radio_changed(r));
+}
+
+void
+smlm_ready_report_radio(smlm_ready_report_t *r, smlm_ready_look_at_radio_t *look)
+{
+	r->look_at_radio = look;
 }
 
 void

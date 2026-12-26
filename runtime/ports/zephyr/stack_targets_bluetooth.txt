@@ -1,0 +1,14 @@
+# Beside stack_targets.txt, for a firmware with the radio's driver: the functions of
+# its two kinds of devices, their resets and their configurations, on the engine
+# thread, and what a report asks of the radio.
+call_device: count_writes
+open_scope: advertise_open read_open write_open
+close_scope: smlm_advertisement_accept smlm_advertisement_discard smlm_characteristic_returned smlm_characteristic_replace smlm_characteristic_discard
+reset_tranche: smlm_advertisement_reset smlm_characteristic_reset
+smlm_reset_devices: smlm_advertisement_reset smlm_characteristic_reset
+configure_devices: smlm_bluetooth_advertisement_configure smlm_bluetooth_characteristic_configure
+smlm_start: smlm_bluetooth_advertisement_configure smlm_bluetooth_characteristic_configure
+smlm_ready_report_next: look_at_radio
+changed: look_at_radio
+# Zephyr's work queue tells of a connection's storage, on a stack of its own.
+recycled_work_handler: smlm_zephyr_bluetooth_free

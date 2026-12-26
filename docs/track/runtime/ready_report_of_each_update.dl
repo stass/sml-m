@@ -1,0 +1,10 @@
+item(id: :ready_report_of_each_update, title: "A program that advertises often makes the ready-made firmware report as often as it may", severity: :low) {
+  tag(name: :simplify).
+  idea(name: :only_a_lasting_update, claim: "A report is worth writing for an outstanding update only once it has stayed so for a report's pause: the radio takes most within milliseconds, and the broadcaster's reading of each second is then no cause of two reports; the broadcaster of design 31 under smlm run, with its reports counted, settles it", verdict: :untested, evidence: "").
+  body(text: """
+    A change of any line of the radio is cause for a report, at most two in a second. An update of
+    the advertisement is outstanding from the program's call until the radio has taken it, so a
+    program that advertises each second can be reported twice for it, once with the line and once
+    without. Nothing floods, and nothing is wrong in what is said.
+    """).
+}

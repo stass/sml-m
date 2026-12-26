@@ -1,0 +1,12 @@
+item(id: :radio_controller_assertion_stops_board, title: "A peer that provokes an assertion of Zephyr's radio controller stops the board", severity: :medium) {
+  tag(name: :security).
+  idea(name: :without_development_assertions, claim: "With CONFIG_BT_CTLR_ASSERT_DEBUG off the firmware goes on where such a check fails, as the option's help says of these checks alone, and what a peer can still provoke is an assertion that guards the controller's state; reading which checks of each sort depend on a received packet settles whether to turn it off", verdict: :untested, evidence: "").
+  body(text: """
+    The controller's checks end in a halt of the system, where the watchdog brings the ready-made
+    firmware into its load mode. The program then stands still until someone loads one or takes the
+    power away. Zephyr v4.5.0 has the development checks on unless told otherwise (option
+    BT_CTLR_ASSERT_DEBUG, subsys/bluetooth/controller/Kconfig line 1213), and the firmware's
+    configuration leaves them so. No packet is known that reaches one. A handler of ours for the
+    controller's failure could instead start the program again.
+    """).
+}

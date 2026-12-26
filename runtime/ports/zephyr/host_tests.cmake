@@ -149,13 +149,18 @@ foreach(name IN ITEMS zephyr_ready zephyr_ready_seed_not_installed
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
+	    ${smlm_zephyr_dir}/bluetooth.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/nrf52840dongle ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_compile_definitions(${name} PRIVATE
-	    "SMLM_READY_BOARD=\"nRF52840-Dongle\"" "SMLM_READY_RELEASE=\"0.1\"")
-	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_slot)
+	    "SMLM_READY_BOARD=\"nRF52840-Dongle\"" "SMLM_READY_RELEASE=\"0.1\""
+	    SMLM_ZEPHYR_BLUETOOTH)
+	target_link_libraries(${name} PRIVATE smlm_advertisement smlmicro
+	    smlm_tables smlm_kinds smlm_slot)
 endforeach()
 target_compile_definitions(zephyr_ready_seed_not_installed PRIVATE
     SMLM_ZEPHYR_SEED_NOT_INSTALLED)

@@ -25,6 +25,25 @@
 #include "start.h"
 
 /*
+ * What a firmware with a radio says of it: whether it has started, and of a started one
+ * whether it advertises or a phone is connected, whether an update of the
+ * advertisement is outstanding, how many attempts to tell a phone were refused, and the
+ * number in whose four digits the default name ends.
+ */
+typedef struct smlm_ready_radio smlm_ready_radio_t;
+
+struct smlm_ready_radio {
+	bool		started;
+	bool		advertises;
+	bool		connected;
+	bool		outstanding;
+	uint32_t	refused;
+	uint32_t	name_end;
+};
+
+typedef void smlm_ready_look_at_radio_t(smlm_ready_radio_t *now);
+
+/*
  * What a report states, read once before its first line.  load is the kind of
  * the line that says what became of a present slot's image: damaged, refused or
  * app.
@@ -42,12 +61,14 @@ struct smlm_ready_state {
 	uint32_t		callers[SMLM_SLOT_REPORT_PROCESSES]
 				    [SMLM_HEALTH_CALLERS];
 	uint8_t			caller_counts[SMLM_SLOT_REPORT_PROCESSES];
+	smlm_ready_radio_t	radio;
 };
 
 /*
  * The firmware's side of the console.  identity is the line that opens each
  * report, a string: the identity line, or the line of a command's result in its
  * place.  The tables are the engine's.  engine is null unless its app was admitted.
+ * look_at_radio is null for a firmware without a radio.
  * opening is the opening of the console that is served, 0 while it is closed.
  * While telling, last is the kind of the report's last line, index how many
  * processes or entries of the board's table are behind it and names how many of
@@ -61,6 +82,7 @@ struct smlm_ready_report {
 	const smlm_kind_t	*kinds;
 	const smlm_board_t	*board;
 	const smlm_engine_t	*engine;
+	smlm_ready_look_at_radio_t *look_at_radio;
 	uint64_t		 again;		/* no report of a change before */
 	uint64_t		 pause;		/* ticks between two of them */
 	uint32_t		 opening;
@@ -84,6 +106,10 @@ void	smlm_ready_report_begin(smlm_ready_report_t *r, const char *identity,
     const smlm_config_t *config, uint64_t pause,
     const smlm_ready_start_t *start, const smlm_engine_t *engine,
     smlm_err err);
+
+/* Has the reports say of a radio what look answers, before the first of them. */
+void	smlm_ready_report_radio(smlm_ready_report_t *r,
+	    smlm_ready_look_at_radio_t *look);
 
 /*
  * The bytes to write now, and in *count how many, or null for none: at the time

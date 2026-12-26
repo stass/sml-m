@@ -1,0 +1,12 @@
+item(id: :nrf52840_dongle_radio, title: "The nRF52840 Dongle's radio has not been seen on the board", severity: :medium) {
+  serves(criterion: "inputs for Z1").
+  body(text: """
+    The ready-made firmware has the radio, proved on a host and by its build. What a load
+    shows: a program with [bluetooth] (runtime/test/device_apps/dongle/lamp.toml with
+    examples/lamp/lamp.sml) is loaded by smlm run; the report says started and
+    advertises; a phone finds "Dongle lamp", connects, and sets how bright LD2 shines blue, a byte from
+    0 to 255 written to brightness; the report says connected; after the phone has left the board is
+    found again; a load while a phone is connected still works. The chip's controller and its host are
+    Zephyr's and run on many such boards; beside our engine and the USB console they have not run.
+    """).
+}

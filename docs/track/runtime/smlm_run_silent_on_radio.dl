@@ -1,0 +1,9 @@
+item(id: :smlm_run_silent_on_radio, title: "smlm run reads a board's lines of its radio and says nothing of them", severity: :low) {
+  body(text: """
+    Design 28 has smlm run say, once the program has stopped, what the final report gave of the
+    radio: whether it started, advertises or has a phone connected, what was outstanding, and that
+    the firmware goes on serving. The reader keeps all of that (runtime/src/slot_report.c), and the
+    nRF52840 Dongle's ready-made firmware now writes it; no source of tools/smlm looks at it. Until
+    then a person sees the lines only by reading the board's serial port.
+    """).
+}

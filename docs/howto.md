@@ -4174,7 +4174,8 @@ Run from repo root.
   tells; then the devices can be bound + the radio started again (host case `test_given_up`).
   Configuration: options on/off = lists in `zephyr/CMakeLists.txt`, nine of them turned the other way by `make
   zephyr-nrf54l15-bluetooth` (a new one that Kconfig can turn alone: add `turned_X` to the Makefile); Zephyr's own services in the linked ELF vs `spec/bluetooth`'s `kept`:
-  `zephyr/own_services.rb ELF`.
+  `zephyr/own_services.rb ELF`. For a report: `smlm_bluetooth_{started,advertises,connected,...}` ->
+  `smlm_ready_report_radio`. Indirect calls: `stack_targets_bluetooth.txt`.
   Board case `advertises` (`test_advertises.c`: no receiver needed; threads, quiet, second engine, full table).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions of the port,
@@ -4598,7 +4599,8 @@ Run from repo root.
   `zephyr/ready.c`, its glue `smlm_zephyr_ready.h` = `glue/{slot,usb,watchdog}.c` +
   `glue/boards/nrf52840.c` (why the board started, the one restart); project
   `zephyr/firmware/ready/`; new indirect call on the engine thread ->
-  `stack_targets_ready.txt`. Host test `host/test_ready.c` (one process per start; w/
+  `stack_targets_ready.txt`. Has the radio (`firmware/bluetooth.conf` + `smlm_bluetooth_start()` in
+  `run`, never in `load`). Host test `host/test_ready.c` (one process per start; w/
   its seeds: `host/test_ready.rb`, in `make app-images`); `glue/usb.c` over a fake class:
   `host/test_usb.c` (ctest `zephyr_usb`). Its loader w/o the button: port at 1200 baud
   (`stty -f /dev/cu.usbmodemNNNN 1200`) -> `smlm_zephyr_open_loader` in the board's
