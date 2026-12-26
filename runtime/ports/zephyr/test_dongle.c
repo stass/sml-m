@@ -7,20 +7,23 @@
 /*
  * The code of the nRF52840 Dongle's firmware (app.c), with its table, its arena and
  * its program, on a machine of the same core that has none of its pads: the glue's
- * pins and channels are here.  Either program passes the run, one by the changes of
- * LD1 and the other by one fade of LD2.  A failure that the board would flash fails
- * the run.
+ * pins and channels are here.  Each program passes the run: one by the changes of
+ * LD1 at its own times; one by one fade of LD2; and one, which waits for the button
+ * and for nothing else, by the changes of LD1 that follow the button's.  A failure
+ * that the board would flash fails the run.
  */
 
 #include "app.h"
 #include "board.h"
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_run.h"
+#include "test_source.h"
 
 /* The firmware's code, whose name app.c's build changed. */
 [[noreturn]] void	smlm_zephyr_app_main(void);
 
-enum { CHANGES = 9, FADE_STEPS = 250 };
+/* The program with the button follows five changes of it, and then ends. */
+enum { CHANGES = 9, FOLLOWED = 1 + 5, FADE_STEPS = 250 };
 
 /* A quarter of a second, and how much later the engine may serve it. */
 #define	QUARTER		(smlm_zephyr_tick_hz / 4)
@@ -36,6 +39,13 @@ static uint64_t last;
 /* What LD2 did: the waves of its red, and the steps of the last that were lit. */
 static uint32_t waves, lit = UINT32_MAX;
 static uint64_t first;
+
+/*
+ * The button is held down at first, and changes a quarter of a second after each
+ * asking, in a handler while the engine's thread waits.
+ */
+static _Atomic bool button_high;
+static uint32_t button_pin = UINT32_MAX;
 
 void
 smlm_zephyr_main(void)
@@ -63,7 +73,7 @@ smlm_zephyr_pin_drive(uint32_t pin, bool high)
 	    (changed != 0 && (took < QUARTER || took > QUARTER + LATE)))
 		smlm_zephyr_run_end(SMLM_RUN_RESULT_FAILED, changed);
 	last = now;
-	if (++changed == CHANGES)
+	if (++changed == (button_pin == UINT32_MAX ? CHANGES : FOLLOWED))
 		smlm_zephyr_run_end(SMLM_RUN_RESULT_PASSED, 0);
 }
 
@@ -123,20 +133,32 @@ bool
 smlm_zephyr_pin_high(uint32_t pin)
 {
 	(void)pin;
-	return (false);
+	return (button_high);
+}
+
+/* In the kernel timer's handler, as a pin's interrupt comes. */
+static void
+button_changes(void)
+{
+	button_high = !button_high;
+	smlm_zephyr_pin_changed(button_pin);
 }
 
 void
 smlm_zephyr_pin_ask(uint32_t pin, bool high)
 {
-	(void)pin;
-	(void)high;
+	if (high == button_high)
+		smlm_zephyr_run_end(SMLM_RUN_RESULT_FAILED, pin);
+	button_pin = pin;
+	smlm_zephyr_source_at(smlm_zephyr_now() + QUARTER, false,
+	    button_changes);
 }
 
 void
 smlm_zephyr_pin_forget(uint32_t pin)
 {
 	(void)pin;
+	smlm_zephyr_source_off();
 }
 
 bool

@@ -8,4 +8,5 @@ item(id: :zephyr_app_looks_up_no_app, title: "The firmware of one app under Zeph
     The fix is the number 1, as runtime/ports/readymade/report.c has it, after a case of a program
     that waits only for a device, which fails first.
   """).
+  closed(as: :done, note: "The number is 1. The case on_dongle_button of make zephyr-qemu, a program that waits for a button alone, flashed 2 before and passes.").
 }

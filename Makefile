@@ -506,6 +506,8 @@ app-images: image-tools
 	    runtime/test/device_apps/dongle/nothing.sml '$(dir $(APP_IMAGES))dongle_nothing.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/dongle/colors.toml \
 	    runtime/test/device_apps/dongle/colors.sml '$(dir $(APP_IMAGES))dongle_colors.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/dongle/button.toml \
+	    $(READY_APPS)/button.sml '$(dir $(APP_IMAGES))dongle_button.img'
 	'$(abspath $(BUILD))/bin/smlmc' build examples/rgb_lamp/rgb_lamp.toml \
 	    examples/rgb_lamp/rgb_lamp.sml '$(dir $(APP_IMAGES))dongle_rgb_lamp.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/blink.toml \
@@ -964,7 +966,7 @@ board-nrf54l15: check-nrf54l15 board-host-smlm
 # every byte is checked to lie in the firmware's range of flash before the file is
 # put there.  The check states the range itself, so a devicetree that moved it is
 # refused.
-ZEPHYR_QEMU_CASES = app on_dongle_blink on_dongle_colors fault stack loop_store data_run clock wake post float \
+ZEPHYR_QEMU_CASES = app on_dongle_blink on_dongle_colors on_dongle_button fault stack loop_store data_run clock wake post float \
 	$(ZEPHYR_SCRIPTS:%=script_%) seed_registers seed_helper seed_thread \
 	seed_priority seed_idle seed_window seed_alarm seed_post \
 	seed_unprotected_loop_store seed_unprotected_data_run
@@ -989,7 +991,7 @@ $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%): zephyr-qemu-%: zephyr-m4f-archives
 zephyr-qemu-seed_unprotected_loop_store zephyr-qemu-seed_unprotected_data_run: \
     ZEPHYR_SEED = -DSMLM_SEED=unprotected
 zephyr-qemu-app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=131072
-zephyr-qemu-on_dongle_blink zephyr-qemu-on_dongle_colors: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=$(DONGLE_ARENA)
+zephyr-qemu-on_dongle_blink zephyr-qemu-on_dongle_colors zephyr-qemu-on_dongle_button: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=$(DONGLE_ARENA)
 
 zephyr-qemu: $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) board-host-smlm
 	$(RUBY) tools/board/zephyr_qemu_suite.rb --firmware '$(BUILD)/zephyr-qemu' \

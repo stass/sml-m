@@ -14,7 +14,7 @@ set(smlm_dongle_sources ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 set(smlm_app_sources ${smlm_zephyr}/app.c ${smlm_zephyr}/app_image.c
     ${smlm_dongle_sources})
-foreach(program IN ITEMS blink colors)
+foreach(program IN ITEMS blink colors button)
 	add_library(smlm_zephyr_dongle_${program} STATIC EXCLUDE_FROM_ALL
 	    ${smlm_app_sources} ${smlm_zephyr}/port.c)
 	# The same code in a test on QEMU's machine, whose main the run's frame calls.
