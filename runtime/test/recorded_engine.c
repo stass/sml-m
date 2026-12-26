@@ -29,12 +29,12 @@
 /* Seeded fault: a slot has one restart fewer than its class states. */
 static smlm_after_end_t
 short_allowance(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
-    uint64_t clock, bool retired)
+    uint64_t clock, bool retired, bool app_spent)
 {
 	smlm_after_end_t after;
 
 	r->limit--;
-	after = smlm_restarts_end(r, how, ran, clock, retired);
+	after = smlm_restarts_end(r, how, ran, clock, retired, app_spent);
 	r->limit++;
 	return (after);
 }
@@ -59,12 +59,12 @@ timed_clear(smlm_process_slot_t *s, uint64_t clock)
 
 static smlm_after_end_t
 end_since_clearing(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
-    uint64_t clock, bool retired)
+    uint64_t clock, bool retired, bool app_spent)
 {
 	if (clearing)
 		r->since = clearing_since;
 	clearing = false;
-	return (smlm_restarts_end(r, how, ran, clock, retired));
+	return (smlm_restarts_end(r, how, ran, clock, retired, app_spent));
 }
 #define	smlm_peers_clear(slot)	timed_clear((slot), run->e->clock)
 #define	smlm_restarts_end	end_since_clearing
