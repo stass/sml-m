@@ -163,7 +163,7 @@ class TestIsa < Minitest::Test
     forms = m.rows(:opcode).map do |row|
       [[row.a, row.b].count { _1 != :none }, kinds.fetch(row.trailing), m.fetch(:length, mnemonic: row.mnemonic).bytes]
     end
-    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 11, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 20,
+    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 11, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 22,
                    [2, 3, 6] => 16, [2, 4, 7] => 4 }, forms.tally)
   end
 
