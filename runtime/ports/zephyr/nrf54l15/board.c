@@ -21,7 +21,8 @@
  * flag.
  *
  * P1.12 is the converter's input too, whose full scale is the board's supply as it is
- * delivered, 1.8 V.  The chip's temperature is no pad's.
+ * delivered, 1.8 V.  The chip's temperature is no pad's, nor is the radio, which the
+ * table of a firmware with the radio's driver has.
  *
  * Left out: P0.00 to P0.03 and P1.06 and P1.07, the lines of two serial ports to
  * the debugger, which drives some of them; and what no contact reaches as the board
@@ -31,6 +32,7 @@
 
 #include "analog.h"
 #include "board.h"
+#include "board_radio.h"
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
@@ -119,6 +121,7 @@ enum {
 	INPUTS(SMLM_INPUT_NUMBER)
 	ANALOG(SMLM_ANALOG_NUMBER)
 	THERMOMETER,
+	RADIO,
 	CONSOLE
 };
 
@@ -128,6 +131,7 @@ static const smlm_unit_t units[] = {
 	INPUTS(SMLM_INPUT_UNIT)
 	ANALOG(ANALOG_UNIT)
 	[THERMOMETER] = { .pin_count = 0 },
+	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 	[CONSOLE] = { .pins = console_pins,
 	    .pin_count = SMLM_PIN_COUNT(console_pins), .firmware = 1 },
 };
@@ -141,6 +145,7 @@ static const smlm_device_t devices[] = {
 	BUTTONS(BUTTON_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER)
+	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 	SMLM_PIN_ENTRY_OF(CONSOLE, "P1.04", 1 * 32 + 4)
 	SMLM_PIN_ENTRY_OF(CONSOLE, "P1.05", 1 * 32 + 5)
 };

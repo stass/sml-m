@@ -46,7 +46,9 @@ bool	smlm_zephyr_post(uint32_t queue, const smlm_event_t *event);
  * alarm is stopped and the engine forgotten, after which no post reaches it.
  * No other context is then inside the port: on the one core each runs above
  * the engine thread and leaves the port without waiting.  The clock counts on
- * and the idle still waits.  quiet tells whether the port is so.
+ * and the idle still waits.  quiet tells whether the port is so: at once, but in a
+ * firmware with the radio's driver, whose thread takes the time that Zephyr does to end
+ * the radio and then rings the doorbell.
  */
 void	smlm_zephyr_quiesce(void);
 bool	smlm_zephyr_quiet(void);

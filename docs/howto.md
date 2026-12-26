@@ -4148,8 +4148,9 @@ Run from repo root.
   driver yet (tracker `bus_that_never_reports`).
 * **The radio driver** (Zephyr; design 31, 30): `ports/zephyr/bluetooth.{h,c}` over
   `glue/bluetooth.c`. A board's table takes `SMLM_BLUETOOTH_CHARACTERISTIC_ENTRY(unit)` +
-  `SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(unit)`, only w/ the unit's check beside them (none lists
-  them yet); firmware: `smlm_bluetooth_start()` after `smlm_start()`, before the first run. The thread `smlmicro_bluetooth` (just above the engine's) runs
+  `SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(unit)`, only w/ the unit's check beside them: `zephyr/board_radio.h`, by
+  `SMLM_ZEPHYR_BLUETOOTH`, which `smlm_zephyr_with_bluetooth(ARCHIVE)` (`archives.cmake`) defines + adds the
+  driver; firmware: `smlm_bluetooth_start()` after `smlm_start()`, before the first run. The thread `smlmicro_bluetooth` (just above the engine's) runs
   `smlm_zephyr_bluetooth_main` = the only caller of Zephyr's host; the default name is made there, since
   the address is known only after `bt_enable`. Lock = the scheduler held (one core, no meta-IRQ
   threads: build check). Whether to start or to update = Zephyr's `-EAGAIN`, no flag of ours.
@@ -4167,7 +4168,14 @@ Run from repo root.
   `host/radio_script.{h,c}` + `host/fake_bluetooth.h`: the driver's thread is a host thread that
   takes turns w/ the test, Zephyr's threads run within `phone_*`; `meanwhile` = what they do at the
   driver's nth unlock; a process per case, `BIN test_NAME`; seeds `zephyr_bluetooth_*`.
-  Board case `advertises` (`test_advertises.c`: no receiver needed).
+  Its end: `smlm_zephyr_quiesce()` -> `smlm_bluetooth_quiesce()` asks, the driver's thread `retire`s
+  (glue `disable`: `bt_disable`, wait for the connection's storage, then an own item through the
+  system work queue = behind Zephyr's `recycled` call, table back), `smlm_zephyr_quiet()`
+  tells; then the devices can be bound + the radio started again (host case `test_given_up`).
+  Configuration: options on/off = lists in `zephyr/CMakeLists.txt`, nine of them turned the other way by `make
+  zephyr-nrf54l15-bluetooth` (a new one that Kconfig can turn alone: add `turned_X` to the Makefile); Zephyr's own services in the linked ELF vs `spec/bluetooth`'s `kept`:
+  `zephyr/own_services.rb ELF`.
+  Board case `advertises` (`test_advertises.c`: no receiver needed; threads, quiet, second engine, full table).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions of the port,
   `smlm_color_led_{store,off,start,ring}`, and one report from its handler,

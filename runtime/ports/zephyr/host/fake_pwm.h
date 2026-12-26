@@ -18,10 +18,6 @@
 
 #include "fake_kernel.h"
 
-struct k_work {
-	void	(*handler)(struct k_work *work);
-};
-
 struct k_work_delayable {
 	struct k_work	work;
 	bool		scheduled;

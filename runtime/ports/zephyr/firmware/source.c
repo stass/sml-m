@@ -6,6 +6,7 @@
 
 /* The test firmware's source of work and its finer clock (test_source.h). */
 
+#include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/tracing/tracing.h>
 
@@ -144,13 +145,43 @@ smlm_zephyr_disturb_off(void)
 }
 
 /* The kernel fills a stack with one byte before its thread starts. */
-uint32_t
-smlm_zephyr_stack_deepest(void)
+static uint32_t
+deepest(const struct k_thread *thread)
 {
 	size_t unused = 0;
 
-	(void)k_thread_stack_space_get(smlmicro, &unused);
-	return ((uint32_t)(smlmicro->stack_info.size - unused));
+	(void)k_thread_stack_space_get(thread, &unused);
+	return ((uint32_t)(thread->stack_info.size - unused));
+}
+
+uint32_t
+smlm_zephyr_stack_deepest(void)
+{
+	return (deepest(smlmicro));
+}
+
+struct sought {
+	const char	*name;
+	uint32_t	 deepest;
+};
+
+static void
+look_for(const struct k_thread *thread, void *data)
+{
+	struct sought *sought = data;
+	const char *name = k_thread_name_get((k_tid_t)thread);
+
+	if (name != NULL && strcmp(name, sought->name) == 0)
+		sought->deepest = deepest(thread);
+}
+
+uint32_t
+smlm_zephyr_stack_deepest_of(const char *name)
+{
+	struct sought sought = { .name = name };
+
+	k_thread_foreach_unlocked(look_for, &sought);
+	return (sought.deepest);
 }
 
 void

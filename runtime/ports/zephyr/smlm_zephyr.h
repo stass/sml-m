@@ -90,10 +90,12 @@ uint32_t	smlm_zephyr_analog_count(uint32_t input);
 
 /*
  * The radio driver's thread, lower than every thread of Zephyr's and just above the
- * engine's.  start, called once and on the engine thread, has it run
+ * engine's.  start, on the engine thread and while none lives, has one run
  * smlm_zephyr_bluetooth_main.  It is woken by smlm_bluetooth_wake
  * (bluetooth_port.h).
  */
+#define	SMLM_ZEPHYR_BLUETOOTH_THREAD	"smlmicro_bluetooth"
+
 void	smlm_zephyr_bluetooth_start(void);
 
 /*
@@ -101,9 +103,13 @@ void	smlm_zephyr_bluetooth_start(void);
  * false where that failed; it gives the last two bytes of the board's address, in
  * the order in which an address is written.  wait sleeps until the thread was
  * woken since it last slept, or uptime_ms has reached a time, which UINT64_MAX
- * never is.
+ * never is.  disable ends the host with all that it does, waits until it has given a
+ * phone's connection back, and has it forget the table, whatever of these there was;
+ * behind it no thread of Zephyr's calls the driver.  False where the host did not end,
+ * which can be asked again.
  */
 bool		smlm_zephyr_bluetooth_enable(uint8_t address_end[2]);
+bool		smlm_zephyr_bluetooth_disable(void);
 uint64_t	smlm_zephyr_uptime_ms(void);
 void		smlm_zephyr_bluetooth_wait(uint64_t until_ms);
 
@@ -235,7 +241,7 @@ void	smlm_zephyr_threads(void (*see)(const char *name, int32_t priority,
 /* The alarm's time has come: from the kernel's clock interrupt, or alarm. */
 void	smlm_zephyr_alarm_fired(void);
 
-/* What the radio driver's thread runs, which ends if this returns. */
+/* What the radio driver's thread runs, which ends when this returns. */
 void	smlm_zephyr_bluetooth_main(void);
 
 /*

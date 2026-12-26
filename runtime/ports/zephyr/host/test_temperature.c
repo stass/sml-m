@@ -245,6 +245,13 @@ test_failed(void)
 	CHECK(read_temperature() == 105000);
 }
 
+/* No pin of this test changes. */
+void
+smlm_zephyr_doorbell_ring(void)
+{
+	abort();
+}
+
 int
 main(void)
 {

@@ -14,7 +14,7 @@
  * engine's wakes it.  Zephyr's own threads are above both: what a phone does runs
  * within the call of the test that has it done, whichever of the two that
  * interrupts, and the driver's thread looks for work behind it.  Each case is a
- * process of its own, as the driver is started once in a boot.
+ * process of its own.
  */
 
 #ifndef SMLM_RADIO_SCRIPT_H
@@ -82,9 +82,12 @@ typedef struct {
 	uint32_t	holds;		/* before the step so far away, or 0 */
 	uint32_t	refuses_service;	/* the one so far away, or 0 */
 	bool		refuses_name;
+	uint32_t	refuses_end;	/* of the host: so many times */
 	bool		sending_waits;	/* for a buffer: the next, held */
 	bool		refuses_sending;
 	bool		keeps_storage;	/* of a phone that leaves */
+	bool		recycles_late;	/* the call waits in the work queue */
+	bool		recycled_waits;
 	/* What is on the air, and how it came there. */
 	bool		ready;
 	bool		advertises;
@@ -156,6 +159,9 @@ bool	on_air(const smlm_advertisement_packets_t *packets);
 
 /* Configures the next place of a characteristic as the engine does. */
 void	bind_characteristic(const int64_t parameters[], const uint8_t strings[]);
+
+/* The places are free again, for another engine, and hold nothing. */
+void	unbind_characteristics(void);
 
 /* The operations of a characteristic, by its place. */
 void		program_writes(uint32_t place, const uint8_t *bytes,

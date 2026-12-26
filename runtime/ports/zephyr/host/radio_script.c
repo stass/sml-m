@@ -41,7 +41,8 @@ static bool in_zephyr;
 static bool
 on_driver_thread(void)
 {
-	return (driver.started && pthread_equal(pthread_self(), driver.thread));
+	return (driver.started && !driver.ended &&
+	    pthread_equal(pthread_self(), driver.thread));
 }
 
 /* The engine's thread runs until it hands the turn back. */
@@ -97,12 +98,34 @@ run_thread(void *argument)
 	return (NULL);
 }
 
-/* Above the engine's thread and below each of Zephyr's, and not before now. */
+/* Above the engine's thread and below each of Zephyr's, and one at a time. */
+k_tid_t
+k_thread_create(struct k_thread *thread, k_thread_stack_t *stack, size_t bytes,
+    k_thread_entry_t *entry, void *a, void *b, void *c, int priority,
+    uint32_t options, k_timeout_t delay)
+{
+	CHECK(!on_driver_thread() && (!driver.started || driver.ended));
+	CHECK(priority == K_LOWEST_APPLICATION_THREAD_PRIO - 1);
+	CHECK(stack != NULL && bytes == CONFIG_SMLMICRO_BLUETOOTH_STACK_BYTES);
+	CHECK(a == NULL && b == NULL && c == NULL && options == 0 &&
+	    delay.ticks == -1);
+	if (driver.started)
+		CHECK(pthread_join(driver.thread, NULL) == 0);
+	*thread = (struct k_thread){ .entry = entry, .priority = priority };
+	return (thread);
+}
+
+int
+k_thread_name_set(k_tid_t thread, const char *name)
+{
+	CHECK(thread->entry != NULL && name[0] != '\0');
+	return (0);
+}
+
 void
 k_thread_start(k_tid_t thread)
 {
-	CHECK(!driver.started && thread->delay_ms == SYS_FOREVER_MS);
-	CHECK(thread->priority == K_LOWEST_APPLICATION_THREAD_PRIO - 1);
+	driver.ended = driver.sleeps = false;
 	CHECK(pthread_create(&driver.thread, NULL, run_thread, thread) == 0);
 	driver.started = true;
 	let_driver_run();
@@ -193,6 +216,8 @@ struct bt_conn {
 };
 static struct bt_conn connection;
 
+static void	end_link(void);
+
 static void
 call_that_waits(void)
 {
@@ -211,6 +236,43 @@ bt_enable(bt_ready_cb_t ready)
 		return (zephyr.enable_error);
 	zephyr.ready = true;
 	return (0);
+}
+
+/*
+ * The advertising ends, and a link, of which Zephyr's threads tell behind this call or,
+ * where the test has them keep the storage, later.
+ */
+int
+bt_disable(void)
+{
+	call_that_waits();
+	if (!zephyr.ready)
+		return (-EALREADY);
+	if (zephyr.refuses_end > 0) {
+		zephyr.refuses_end--;
+		return (-EIO);
+	}
+	zephyr.ready = false;
+	in_zephyr = true;
+	if (zephyr.advertises &&
+	    (zephyr.param.options & BT_LE_ADV_OPT_CONN) != 0)
+		bt_conn_unref(&connection);
+	zephyr.advertises = false;
+	if (connection.connected)
+		end_link();
+	in_zephyr = false;
+	return (0);
+}
+
+void
+bt_conn_foreach(enum bt_conn_type type,
+    void (*func)(struct bt_conn *conn, void *data), void *data)
+{
+	CHECK(type == BT_CONN_TYPE_LE);
+	if (connection.holds == 0)
+		return;
+	func(bt_conn_ref(&connection), data);
+	bt_conn_unref(&connection);
 }
 
 void
@@ -242,17 +304,55 @@ bt_conn_ref(struct bt_conn *conn)
 }
 
 /* What the last hold gives back is told in a thread of Zephyr's. */
-void
-bt_conn_unref(struct bt_conn *conn)
+static void
+tell_recycled(void)
 {
 	const bool within = in_zephyr;
 
-	CHECK(conn == &connection && conn->holds > 0);
-	if (--conn->holds > 0)
-		return;
 	in_zephyr = true;
 	bt_conn_cb_phone_callbacks.recycled();
 	in_zephyr = within;
+}
+
+/* The work queue, where the call for a connection's storage may wait before an item. */
+static struct k_work *submitted;
+
+int
+k_work_submit(struct k_work *work)
+{
+	submitted = work;
+	return (1);
+}
+
+bool
+k_work_flush(struct k_work *work, struct k_work_sync *sync)
+{
+	const bool waits = submitted == work;
+
+	(void)sync;
+	check(!in_zephyr, "a callback that waits", __LINE__);
+	CHECK(on_driver_thread() && scheduler_held == 0);
+	if (!waits)
+		return (false);
+	if (zephyr.recycled_waits) {
+		zephyr.recycled_waits = false;
+		tell_recycled();
+	}
+	submitted = NULL;
+	work->handler(work);
+	return (true);
+}
+
+void
+bt_conn_unref(struct bt_conn *conn)
+{
+	CHECK(conn == &connection && conn->holds > 0);
+	if (--conn->holds > 0)
+		return;
+	if (zephyr.recycles_late)
+		zephyr.recycled_waits = true;
+	else
+		tell_recycled();
 }
 
 /* One step, before which the fake can hold the caller, and which it can refuse. */
@@ -363,6 +463,25 @@ bt_gatt_service_register(struct bt_gatt_service *svc)
 		row->handle = (uint16_t)(20 + zephyr.row_count);
 		zephyr.rows[zephyr.row_count++] = row;
 	}
+	return (0);
+}
+
+/* Only once no phone's request can be on its way to a row. */
+int
+bt_gatt_service_unregister(struct bt_gatt_service *svc)
+{
+	uint32_t at = 0;
+
+	call_that_waits();
+	check(!zephyr.ready && connection.holds == 0,
+	    "a table taken from under a phone", __LINE__);
+	while (at < zephyr.row_count && zephyr.rows[at] != svc->attrs)
+		at++;
+	CHECK(at + svc->attr_count <= zephyr.row_count);
+	zephyr.services--;
+	zephyr.row_count -= (uint32_t)svc->attr_count;
+	memmove(&zephyr.rows[at], &zephyr.rows[at + svc->attr_count],
+	    (zephyr.row_count - at) * sizeof(zephyr.rows[0]));
 	return (0);
 }
 
@@ -616,11 +735,9 @@ phone_comes_and_is_gone(void)
  * Every subscription that the driver was told of ends first, with its slot, and the
  * storage is given back last.
  */
-void
-phone_leaves(void)
+static void
+end_link(void)
 {
-	CHECK(connection.connected);
-	in_zephyr = true;
 	connection.connected = false;
 	for (uint32_t i = 0; i < zephyr.row_count; i++) {
 		const struct bt_gatt_attr *row = zephyr.rows[i];
@@ -636,6 +753,14 @@ phone_leaves(void)
 	bt_conn_cb_phone_callbacks.disconnected(&connection, 0x13);
 	if (!zephyr.keeps_storage)
 		bt_conn_unref(&connection);
+}
+
+void
+phone_leaves(void)
+{
+	CHECK(connection.connected);
+	in_zephyr = true;
+	end_link();
 	leave_zephyr();
 }
 
@@ -779,11 +904,25 @@ state_of(uint32_t place)
 	    (size_t)place * characteristic_entry.place_bytes);
 }
 
+static uint32_t places;
+
+void
+unbind_characteristics(void)
+{
+	static const uint8_t nothing[sizeof(smlm_bluetooth_characteristic_t)];
+	static const smlm_ready_t unset;
+
+	for (uint32_t i = 0; i < characteristic_entry.places; i++) {
+		CHECK(memcmp(state_of(i), nothing, sizeof(nothing)) == 0);
+		CHECK(memcmp(&characteristic_entry.ready[i], &unset,
+		    sizeof(unset)) == 0);
+	}
+	places = 0;
+}
+
 void
 bind_characteristic(const int64_t parameters[], const uint8_t strings[])
 {
-	static uint32_t places;
-
 	characteristic_entry.configure(state_of(places++), parameters, strings,
 	    characteristic_entry.ends[0]);
 }

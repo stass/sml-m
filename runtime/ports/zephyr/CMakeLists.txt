@@ -87,25 +87,36 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_BLUETOOTH)
 		# Its calls are those of Zephyr's one plain advertiser and not of the
 		# extended ones, under the address that the controller reads from the
-		# chip.  With an identity from the settings the host's start would end
-		# before it has one.
-		if(NOT CONFIG_BT_BROADCASTER OR NOT CONFIG_BT_HCI_VS OR
-		    CONFIG_BT_EXT_ADV OR CONFIG_BT_SETTINGS)
-			message(FATAL_ERROR "SMLMicro's Bluetooth needs "
-			    "CONFIG_BT_BROADCASTER and CONFIG_BT_HCI_VS on, and "
-			    "CONFIG_BT_EXT_ADV and CONFIG_BT_SETTINGS off")
-		endif()
-		# A phone connects, and finds a table and a name that are made while
-		# the firmware runs.  The driver knows one phone at a time: Zephyr
-		# does not say whose a changed subscription is.
-		if(NOT CONFIG_BT_PERIPHERAL OR NOT CONFIG_BT_GATT_DYNAMIC_DB OR
-		    NOT CONFIG_BT_DEVICE_NAME_DYNAMIC OR
-		    NOT CONFIG_BT_MAX_CONN EQUAL 1 OR
+		# chip.  A phone connects, and finds a table and a name that are made
+		# while the firmware runs, the characteristic that says that a table can
+		# change, and the table's digest.
+		foreach(option IN ITEMS BROADCASTER HCI_VS PERIPHERAL DEVICE_NAME_DYNAMIC
+		    GATT_SERVICE_CHANGED GATT_DYNAMIC_DB GATT_CACHING)
+			if(NOT CONFIG_BT_${option})
+				message(FATAL_ERROR "SMLMicro's Bluetooth needs "
+				    "CONFIG_BT_${option}, which the resolved "
+				    "configuration leaves off")
+			endif()
+		endforeach()
+		# With an identity from the settings the host's start would end before
+		# it has one.  Nothing is paired and nothing kept of a phone, which
+		# writes neither the name nor what the board looks like; and the board
+		# looks for no other.
+		foreach(option IN ITEMS EXT_ADV SETTINGS SMP DEVICE_NAME_GATT_WRITABLE
+		    DEVICE_APPEARANCE_GATT_WRITABLE CENTRAL OBSERVER)
+			if(CONFIG_BT_${option})
+				message(FATAL_ERROR "SMLMicro's Bluetooth excludes "
+				    "CONFIG_BT_${option}, which the resolved "
+				    "configuration turns on")
+			endif()
+		endforeach()
+		# The driver knows one phone at a time: Zephyr does not say whose a
+		# changed subscription is.
+		if(NOT CONFIG_BT_MAX_CONN EQUAL 1 OR
 		    CONFIG_BT_DEVICE_NAME_MAX LESS 29)
 			message(FATAL_ERROR "SMLMicro's Bluetooth needs "
-			    "CONFIG_BT_PERIPHERAL, CONFIG_BT_GATT_DYNAMIC_DB and "
-			    "CONFIG_BT_DEVICE_NAME_DYNAMIC on, CONFIG_BT_MAX_CONN "
-			    "at 1 and CONFIG_BT_DEVICE_NAME_MAX at 29 or more")
+			    "CONFIG_BT_MAX_CONN at 1 and CONFIG_BT_DEVICE_NAME_MAX "
+			    "at 29 or more")
 		endif()
 		# A thread of this sort runs past a scheduler that is held.
 		if(CONFIG_NUM_METAIRQ_PRIORITIES GREATER 0)

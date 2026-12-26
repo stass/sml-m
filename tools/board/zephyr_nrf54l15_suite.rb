@@ -121,6 +121,7 @@ module ZephyrNrf54l15Suite
     broken("a report that rings no doorbell", "pins_unrung", failed_by(/\Afollows: woken late/)),
     bounded("analog", seconds: 60),
     plain("advertises"),
+    broken("a port called quiet with the radio on", "advertises_quiet_at_once", failed_by(/\Aquiet: the radio is on/)),
     bounded("temperature", seconds: 60),
     seed("a converter connected to another pad", "input", failed_by(/\Arails: (ground|the supply) read as/)),
     seed("a thread at the engine's priority", "thread", failed_by(/\Athread not in the list: seed/)),

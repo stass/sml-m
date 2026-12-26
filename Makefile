@@ -52,7 +52,8 @@ ZEPHYR_CASES = app fault stack loop_store data_run clock wake post tick float \
 	$(ZEPHYR_SCRIPTS:%=script_%) seed_registers seed_helper \
 	seed_unprotected_loop_store seed_unprotected_data_run \
 	seed_thread seed_priority seed_idle seed_window seed_alarm seed_post \
-	advertises $(ZEPHYR_DEVICES)
+	$(ZEPHYR_BLUETOOTH) $(ZEPHYR_DEVICES)
+ZEPHYR_BLUETOOTH = advertises advertises_quiet_at_once
 ZEPHYR_PINS = pins radio_pins pins_change_untold pins_reset_keeps pins_unrung
 ZEPHYR_LIGHTS = lights radio_lights lights_exchanged lights_level_short lights_period_at_once
 ZEPHYR_ANALOG = analog radio_analog seed_input
@@ -724,7 +725,7 @@ zephyr-app:
 # for each case, as $(BUILD)/zephyr/zephyr_<case>.elf for the board's runner:
 # the archives of the bare-metal port's build, linked by Zephyr's.
 zephyr-nrf54l15: $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused \
-    zephyr-nrf54l15-unnamed zephyr-nrf54l15-flash
+    zephyr-nrf54l15-unnamed zephyr-nrf54l15-flash zephyr-nrf54l15-bluetooth
 
 zephyr-nrf54l15-archives: configure-nrf54l15
 	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro \
@@ -734,7 +735,7 @@ zephyr-nrf54l15-archives: configure-nrf54l15
 # The firmware of case $(1), named zephyr_$(2).
 zephyr_firmware = $(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware \
 	--module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr/zephyr_$(2)' \
-	-- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_$(1) libsmlm_run_lines libsmlm_trace_readers $(if $(filter advertises $(ZEPHYR_DEVICES),$(1)),libsmlm_kinds) libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))'
+	-- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_$(1) libsmlm_run_lines libsmlm_trace_readers $(if $(filter $(ZEPHYR_BLUETOOTH) $(ZEPHYR_DEVICES),$(1)),libsmlm_kinds) libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))'
 
 $(ZEPHYR_CASES:%=zephyr-nrf54l15-%): zephyr-nrf54l15-%: zephyr-nrf54l15-archives
 	$(call zephyr_firmware,$*,$*) $(ZEPHYR_SEED) $(ZEPHYR_ARENA) $(ZEPHYR_CONF)
@@ -743,8 +744,8 @@ $(ZEPHYR_CASES:%=zephyr-nrf54l15-%): zephyr-nrf54l15-%: zephyr-nrf54l15-archives
 # The firmware of the lights, of the pins, of the analog input and of the temperature has
 # the drivers of the board's table beside the rest, the radio's has Zephyr's Bluetooth, and
 # that of what programs advertise has the radio driver over it.
-ZEPHYR_CONFS = $(strip $(if $(filter $(ZEPHYR_DEVICES),$*),table.conf) \
-    $(if $(filter advertises,$*),bluetooth.conf) \
+ZEPHYR_CONFS = $(strip $(if $(filter $(ZEPHYR_BLUETOOTH) $(ZEPHYR_DEVICES),$*),table.conf) \
+    $(if $(filter $(ZEPHYR_BLUETOOTH),$*),bluetooth.conf) \
     $(if $(filter radio_%,$*),radio.conf))
 ZEPHYR_CONF = $(if $(ZEPHYR_CONFS),'-DEXTRA_CONF_FILE=$(subst $(space),;,$(ZEPHYR_CONFS))')
 
@@ -804,6 +805,33 @@ zephyr-nrf54l15-app zephyr-nrf54l15-radio_app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_
 zephyr-nrf54l15-refused: zephyr-nrf54l15-archives
 	$(call zephyr_firmware,fault,refused) -DCONFIG_HW_STACK_PROTECTION=n 2>&1 | \
 	    grep 'SMLMicro needs CONFIG_HW_STACK_PROTECTION,'
+
+# The radio's configuration, as the firmware that advertises has it: what Zephyr's own
+# services hold, with a seed that adds one more, and options that the port states turned
+# the other way, each of which fails the build and is named.
+ZEPHYR_TURNED = SMP SETTINGS DEVICE_NAME_GATT_WRITABLE DEVICE_APPEARANCE_GATT_WRITABLE \
+	OBSERVER CENTRAL GATT_CACHING GATT_SERVICE_CHANGED DEVICE_NAME_DYNAMIC
+.PHONY: zephyr-nrf54l15-bluetooth $(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%)
+zephyr-nrf54l15-bluetooth: zephyr-nrf54l15-advertises $(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%)
+	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/zephyr_advertises.elf'
+	$(call zephyr_firmware,advertises,another_service) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf' \
+	    -DCONFIG_BT_DIS=y
+	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/zephyr_another_service.elf' 2>&1 | \
+	    grep 'service 180A is not kept from an image'
+turned_SMP = -DCONFIG_BT_SMP=y
+turned_SETTINGS = -DCONFIG_BT_SETTINGS=y -DCONFIG_SETTINGS=y -DCONFIG_SETTINGS_NONE=y
+turned_DEVICE_NAME_GATT_WRITABLE = -DCONFIG_BT_DEVICE_NAME_GATT_WRITABLE=y
+turned_DEVICE_APPEARANCE_GATT_WRITABLE = -DCONFIG_BT_DEVICE_APPEARANCE_DYNAMIC=y \
+	-DCONFIG_BT_DEVICE_APPEARANCE_GATT_WRITABLE=y
+turned_OBSERVER = -DCONFIG_BT_OBSERVER=y
+turned_CENTRAL = -DCONFIG_BT_CENTRAL=y
+turned_GATT_CACHING = -DCONFIG_BT_GATT_CACHING=n
+turned_GATT_SERVICE_CHANGED = -DCONFIG_BT_GATT_SERVICE_CHANGED=n -DCONFIG_BT_GATT_DYNAMIC_DB=n \
+	-DCONFIG_BT_GATT_CACHING=n
+turned_DEVICE_NAME_DYNAMIC = -DCONFIG_BT_DEVICE_NAME_DYNAMIC=n
+$(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%): zephyr-nrf54l15-turned-%: zephyr-nrf54l15-archives
+	$(call zephyr_firmware,advertises,turned_$*) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf' \
+	    $(turned_$*) 2>&1 | grep "SMLMicro's Bluetooth .* CONFIG_BT_$*,"
 
 # The seeds of the three ranges of flash, none of which links: a firmware that
 # goes on into the range of a loaded program, an image placed in the storage, and

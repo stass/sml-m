@@ -15,6 +15,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef SMLM_ZEPHYR_BLUETOOTH
+#include "bluetooth.h"
+#endif
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_port.h"
 
@@ -91,12 +94,19 @@ void
 smlm_zephyr_quiesce(void)
 {
 	smlm_zephyr_alarm(SMLM_NEVER);
+#ifdef SMLM_ZEPHYR_BLUETOOTH
+	smlm_bluetooth_quiesce();
+#endif
 	atomic_store_explicit(&served, NULL, memory_order_release);
 }
 
 bool
 smlm_zephyr_quiet(void)
 {
+#ifdef SMLM_ZEPHYR_BLUETOOTH
+	if (!smlm_bluetooth_quiet())
+		return (false);
+#endif
 	return (atomic_load_explicit(&served, memory_order_relaxed) == NULL &&
 	    !smlm_zephyr_alarm_set());
 }

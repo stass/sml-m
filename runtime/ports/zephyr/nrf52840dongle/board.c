@@ -17,7 +17,8 @@
  * Each color of LD2 is a level or a wave, whose high time is the time that it is
  * lit.  Both kinds go through the PWM channel that the devicetree gives the pad,
  * which holds it dark while it makes no wave: before the first set, and after an
- * end of release.  LD1 is a plain pin.  The chip's temperature is no pad's.
+ * end of release.  LD1 is a plain pin.  The chip's temperature is no pad's, nor is
+ * the radio, which the table of a firmware with the radio's driver has.
  *
  * Left out: 0.09 and 0.10, the NFC antenna's until the chip's configuration says
  * otherwise; the reset button's and the four that the board joins to it, which
@@ -28,6 +29,7 @@
  */
 
 #include "board.h"
+#include "board_radio.h"
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
@@ -97,14 +99,16 @@ enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	COLORS(SMLM_PWM_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
-	THERMOMETER
+	THERMOMETER,
+	RADIO
 };
 
 static const smlm_unit_t units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	COLORS(SMLM_ZEPHYR_PWM_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
-	[THERMOMETER] = { .pin_count = 0 }
+	[THERMOMETER] = { .pin_count = 0 },
+	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
 
 static const smlm_device_t devices[] = {
@@ -113,6 +117,7 @@ static const smlm_device_t devices[] = {
 	CONTACTS(SMLM_INPUT_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER)
+	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };
 
 const smlm_board_t smlm_board = {

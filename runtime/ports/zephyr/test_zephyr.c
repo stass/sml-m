@@ -26,13 +26,11 @@
 #ifdef SMLM_ZEPHYR_CASE_APP
 #include "port_test.h"
 #include "test_source.h"
+#include "test_threads.h"
 #define	SMLM_ZEPHYR_CASE_WRITES_VALUES
 
 /* The threads of the firmware; main has ended unless it holds a radio. */
-static const struct {
-	const char	*name;
-	int32_t		 priority;
-} threads[] = {
+static const smlm_zephyr_listed_thread_t threads[] = {
 	{ "idle", 15 },
 	{ SMLM_ZEPHYR_THREAD, 14 },
 	{ SMLM_ZEPHYR_TEST_THREAD, SMLM_ZEPHYR_TEST_PRIORITY },
@@ -48,56 +46,12 @@ static const struct {
 #endif
 };
 
-enum { THREADS = sizeof(threads) / sizeof(threads[0]) };
-
-static bool
-same(const char *a, const char *b)
-{
-	while (*a != '\0' && *a == *b) {
-		a++;
-		b++;
-	}
-	return (*a == *b);
-}
-
-/* How many threads were seen, and how many of them the list has. */
-struct count {
-	uint32_t	seen;
-	uint32_t	listed;
-};
-
-static void
-see(const char *name, int32_t priority, void *context)
-{
-	struct count *count = context;
-	uint32_t before = count->listed;
-
-	count->seen++;
-	for (size_t i = 0; i < THREADS; i++)
-		if (same(name, threads[i].name) &&
-		    priority == threads[i].priority)
-			count->listed++;
-	smlm_port_test_value("thread", name, (uint32_t)priority);
-	if (count->listed == before)
-		smlm_port_test_fail("thread not in the list", name,
-		    (uint32_t)priority);
-}
-
-static bool
-test_threads(void)
-{
-	struct count count = { 0 };
-
-	smlm_zephyr_threads(see, &count);
-	if (count.seen != THREADS || count.listed != THREADS)
-		return (smlm_port_test_fail("threads", "seen", count.seen));
-	return (true);
-}
-
 static bool
 run_case(void)
 {
-	return (smlm_port_test_report("threads", test_threads()) &&
+	return (smlm_port_test_report("threads",
+	    smlm_zephyr_test_threads(threads,
+	    sizeof(threads) / sizeof(threads[0]))) &&
 	    smlm_port_test_run());
 }
 #endif

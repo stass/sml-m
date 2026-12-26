@@ -48,6 +48,16 @@ struct k_timer {
 	int64_t	at;
 };
 
+/* An item of the system's work queue, and what waits for one. */
+struct k_work {
+	void	(*handler)(struct k_work *work);
+};
+struct k_work_sync {
+	bool	unused;
+};
+
+#define	K_WORK_DEFINE(name, function)	\
+	struct k_work name = { .handler = (function) }
 #define	K_SEM_DEFINE(name, initial, most)	\
 	struct k_sem name = { .count = (initial), .limit = (most) }
 #define	K_TIMER_DEFINE(name, handler, stopped)	\
@@ -56,23 +66,26 @@ struct k_timer {
 /* In milliseconds, a part of a tick being a whole one. */
 #define	K_TIMEOUT_ABS_MS(t)	K_TIMEOUT_ABS_TICKS(			\
 	((int64_t)(t) * CONFIG_SYS_CLOCK_TICKS_PER_SEC + 999) / 1000)
-#define	SYS_FOREVER_MS		(-1)
 
-/* A thread, which with a delay for good runs only once it is started. */
+typedef void	k_thread_entry_t(void *a, void *b, void *c);
+
+/* A thread, whose stack is the host's own. */
 struct k_thread {
-	void	(*entry)(void *a, void *b, void *c);
-	int	priority;
-	int	delay_ms;
+	k_thread_entry_t	*entry;
+	int			 priority;
 };
 typedef struct k_thread *k_tid_t;
+typedef uint8_t	k_thread_stack_t;
 
 /* The kernel's idle thread has the priority behind it. */
 #define	K_LOWEST_APPLICATION_THREAD_PRIO	14
-#define	K_THREAD_DEFINE(name, bytes, runs, a, b, c, at, options, delay)	\
-	static struct k_thread name##_thread = { .entry = (runs),	\
-	    .priority = (at), .delay_ms = (delay) };			\
-	static const k_tid_t name = &name##_thread
+#define	K_THREAD_STACK_DEFINE(name, bytes)	k_thread_stack_t name[bytes]
+#define	K_THREAD_STACK_SIZEOF(name)		sizeof(name)
 
+k_tid_t	k_thread_create(struct k_thread *thread, k_thread_stack_t *stack,
+	    size_t bytes, k_thread_entry_t *entry, void *a, void *b, void *c,
+	    int priority, uint32_t options, k_timeout_t delay);
+int	k_thread_name_set(k_tid_t thread, const char *name);
 void	k_thread_start(k_tid_t thread);
 void	k_sched_lock(void);
 void	k_sched_unlock(void);
@@ -81,6 +94,8 @@ int64_t	k_uptime_get(void);
 int64_t	k_uptime_ticks(void);
 void	k_sem_give(struct k_sem *sem);
 int	k_sem_take(struct k_sem *sem, k_timeout_t timeout);
+int	k_work_submit(struct k_work *work);
+bool	k_work_flush(struct k_work *work, struct k_work_sync *sync);
 void	k_timer_start(struct k_timer *timer, k_timeout_t at,
 	    k_timeout_t period);
 void	k_timer_stop(struct k_timer *timer);

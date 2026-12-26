@@ -130,6 +130,15 @@ smlm_zephyr_span_t	smlm_zephyr_storage_span(void);
 /* The most bytes of the engine thread's stack that were ever written. */
 uint32_t	smlm_zephyr_stack_deepest(void);
 
+/* The same of the thread with that name, or 0 where there is none. */
+uint32_t	smlm_zephyr_stack_deepest_of(const char *name);
+
+/*
+ * The digest that a phone reads of the table of services, 16 bytes; false where Zephyr
+ * has no row for it.
+ */
+bool	smlm_zephyr_table_digest(uint8_t digest[16]);
+
 /*
  * The core's own cycle counter, which wraps at 32 bits, and its start.  A sleep
  * of the core can lose it: start it again behind one.

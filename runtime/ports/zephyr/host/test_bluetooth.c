@@ -108,6 +108,8 @@ test_board(uint32_t which)
 
 	start(board);
 	CHECK(smlm_bluetooth_started() && !smlm_bluetooth_outstanding());
+	CHECK(smlm_bluetooth_advertises() && !smlm_bluetooth_connected());
+	CHECK(smlm_bluetooth_address_number() == 0x3F2A);
 	CHECK(on_air(&board->empty));
 	CHECK(zephyr.starts == 1 && zephyr.updates == 0);
 	/* What a phone that has connected reads as the name. */
@@ -173,7 +175,7 @@ test_radio_does_not_start(uint32_t which)
 	zephyr.enable_error = which == 0 ? -EIO : 0;
 	zephyr.refuses_name = which != 0;
 	start(vector("porch"));
-	CHECK(driver.ended && !smlm_bluetooth_started());
+	CHECK(driver.sleeps && !smlm_bluetooth_started());
 	advertise(older, sizeof(older));
 	reset();
 	advertise_newer();
@@ -330,6 +332,7 @@ test_progress(uint32_t which)
 		CHECK(smlm_bluetooth_started() && !zephyr.advertises);
 		CHECK(zephyr.starts == tries && zephyr.updates == 0);
 		CHECK(smlm_bluetooth_outstanding() && driver.sleeps);
+		CHECK(!smlm_bluetooth_advertises());
 		if (tries == 3)
 			zephyr.refuses = 0;
 		pass(pause_ticks);

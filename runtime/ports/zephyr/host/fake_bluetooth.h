@@ -61,6 +61,7 @@ typedef void	(*bt_ready_cb_t)(int error);
 
 /* Each but bt_id_get waits for the controller. */
 int	bt_enable(bt_ready_cb_t ready);
+int	bt_disable(void);
 void	bt_id_get(bt_addr_le_t *addresses, size_t *count);
 int	bt_le_adv_start(const struct bt_le_adv_param *param,
 	    const struct bt_data *ad, size_t ad_len, const struct bt_data *sd,
@@ -116,6 +117,11 @@ struct bt_conn_info {
 	enum bt_conn_state	state;
 };
 
+enum bt_conn_type { BT_CONN_TYPE_LE = 1 };
+
+/* Holds each connection whose storage is out while func has it. */
+void		bt_conn_foreach(enum bt_conn_type type,
+		    void (*func)(struct bt_conn *conn, void *data), void *data);
 int		bt_conn_get_info(const struct bt_conn *conn,
 		    struct bt_conn_info *info);
 
@@ -194,6 +200,7 @@ struct bt_gatt_ccc_managed_user_data {
 };
 
 int	bt_gatt_service_register(struct bt_gatt_service *svc);
+int	bt_gatt_service_unregister(struct bt_gatt_service *svc);
 
 /* Hands over each row of a type, the host's own among them. */
 #define	BT_ATT_FIRST_ATTRIBUTE_HANDLE	0x0001

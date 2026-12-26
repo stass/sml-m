@@ -58,12 +58,6 @@ smlm_zephyr_pin_forget(uint32_t pin)
 }
 
 void
-smlm_zephyr_doorbell_ring(void)
-{
-	abort();
-}
-
-void
 smlm_pwm_release(uint32_t pad)
 {
 	(void)pad;

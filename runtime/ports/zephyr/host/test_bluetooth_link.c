@@ -242,18 +242,24 @@ test_table(uint32_t which)
 	CHECK(zephyr.services == services);
 }
 
+static const smlm_bluetooth_board_t *
+board_of(const char *name)
+{
+	const smlm_bluetooth_board_t *board = smlm_bluetooth_check_vector;
+
+	while (strcmp(board->name, name) != 0)
+		board++;
+	return (board);
+}
+
 /* Where Zephyr refuses a service, the first or a later one, none is served. */
 static void
 test_table_refused(uint32_t which)
 {
-	const smlm_bluetooth_board_t *board = smlm_bluetooth_check_vector;
-
-	while (strcmp(board->name, "two_apps") != 0)
-		board++;
-	bind_all(board);
+	bind_all(board_of("two_apps"));
 	zephyr.refuses_service = which + 1;
 	smlm_bluetooth_start();
-	CHECK(driver.ended && !zephyr.ready && !smlm_bluetooth_started());
+	CHECK(driver.sleeps && !zephyr.ready && !smlm_bluetooth_started());
 	/* The program's side is storage. */
 	writes(1, "8");
 	CHECK(holds(1, "8") && program_counts(1) == 0);
@@ -652,7 +658,92 @@ test_phone_beside_engine(uint32_t unused)
 	CHECK(program_counts(0) == 6 && holds(0, "x"));
 }
 
+/* ---- the port made quiet ---- */
+
+/* What the driver's thread is in the middle of when it is to retire. */
+enum { SENDING, STORAGE_KEPT, RECYCLED_LATE, ADVERTISING, OUTSTANDING, NOT_ENDED, NOT_STARTED,
+	PART_REFUSED, NEVER_BEGUN, GIVEN_UP };
+
+/* An engine that has the radio, up to that point. */
+static void
+begin_first(uint32_t point)
+{
+	if (point == PART_REFUSED) {
+		zephyr.refuses_service = 2;
+		bind_all(board_of("two_apps"));
+		smlm_bluetooth_start();
+		CHECK(driver.sleeps && zephyr.services == 1);
+		return;
+	}
+	if (point <= RECYCLED_LATE) {
+		meet();
+		phone_subscribes(0, true);
+		CHECK(phone_sets(1, "x") == 0);
+		zephyr.sending_waits = point == SENDING;
+		zephyr.keeps_storage = point == STORAGE_KEPT;
+		zephyr.recycles_late = point == RECYCLED_LATE;
+		writes(0, "a");
+		CHECK(smlm_bluetooth_connected() && !smlm_bluetooth_advertises());
+		return;
+	}
+	offer(0, SMLM_BLUETOOTH_VALUE_BYTES, READS | WRITES | LISTENS);
+	zephyr.enable_error = point == NOT_STARTED ? -1 : 0;
+	zephyr.refuses = point == OUTSTANDING ? ADVERTISEMENT : 0;
+	zephyr.refuses_end = point == NOT_ENDED;
+	if (point != NEVER_BEGUN)
+		smlm_bluetooth_start();
+}
+
+/*
+ * The firmware gives an engine up and has another one, with another service.  Nothing
+ * of the radio's is left behind for it, and the driver's thread keeps the first's
+ * devices only until it has said that the port is quiet.  To ask for that again, before
+ * it is or after, changes nothing.
+ */
+static void
+test_given_up(uint32_t point)
+{
+	const bool waits = point == SENDING || point == STORAGE_KEPT ||
+	    point == NOT_ENDED;
+	uint32_t rung;
+
+	begin_first(point);
+	rung = rings;
+	smlm_bluetooth_quiesce();
+	CHECK(smlm_bluetooth_quiet() == !waits);
+	if (waits) {
+		smlm_bluetooth_quiesce();
+		CHECK(rings == rung && !smlm_bluetooth_quiet());
+	}
+	if (point == SENDING)
+		let_driver_run();
+	if (point == STORAGE_KEPT)
+		storage_given_back();
+	if (point == NOT_ENDED)
+		pass(pause_ticks);
+	CHECK(smlm_bluetooth_quiet() && !smlm_bluetooth_started());
+	CHECK(point == NEVER_BEGUN || (driver.ended && rings == rung + 1));
+	CHECK(!zephyr.recycled_waits);
+	CHECK(!zephyr.ready && !zephyr.advertises && phone_connected() == 0);
+	CHECK(zephyr.row_count == 0 && zephyr.services == 0);
+	CHECK(!smlm_bluetooth_outstanding() && smlm_bluetooth_refused() == 0);
+
+	smlm_bluetooth_quiesce();
+	unbind_characteristics();
+	zephyr = (zephyr_t){ 0 };
+	offer(7, 2, READS | WRITES);
+	smlm_bluetooth_start();
+	CHECK(smlm_bluetooth_started() && smlm_bluetooth_advertises());
+	CHECK(zephyr.starts == 1 && zephyr.services == 1);
+	phone_comes();
+	CHECK(phone_finds(0, "F") && program_counts(0) == 0);
+	CHECK(phone_sets(0, "y") == 0 && holds(0, "y"));
+	phone_leaves();
+	CHECK(zephyr.advertises && smlm_bluetooth_advertises());
+}
+
 static const case_t cases[] = {
+	{ "test_given_up", test_given_up, GIVEN_UP },
 	{ "test_table", test_table, COUNT(smlm_bluetooth_check_vector) },
 	{ "test_table_refused", test_table_refused, 3 },
 	{ "test_reads", test_reads, COUNT(smlm_phone_read) },

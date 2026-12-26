@@ -19,9 +19,6 @@
 #include "fake_kernel.h"
 
 #define	CONFIG_SMLMICRO_TEMPERATURE_STACK_BYTES	512
-#define	K_LOWEST_APPLICATION_THREAD_PRIO	14
-#define	K_THREAD_STACK_DEFINE(name, bytes)	uint8_t name[bytes]
-#define	K_THREAD_STACK_SIZEOF(name)		sizeof(name)
 
 /* The time that a thread counts itself, in microseconds. */
 void	k_busy_wait(uint32_t us);

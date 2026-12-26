@@ -77,15 +77,19 @@ endforeach()
 foreach(name IN ITEMS wake seed_idle seed_window seed_post radio_wake)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/test_wake.c)
 endforeach()
-# The radio driver.
-smlm_zephyr_port_test(advertises TEST ${smlm_zephyr}/test_advertises.c
-    ${smlm_zephyr}/bluetooth.c ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
-    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
-    ${PROJECT_SOURCE_DIR}/ports/bluetooth/identifier.c
-    ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
-target_include_directories(smlm_zephyr_advertises PRIVATE
-    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
-target_link_libraries(smlm_zephyr_advertises PRIVATE smlm_kinds)
+# The radio's driver, for an archive whose board's table lists the radio.
+function(smlm_zephyr_with_bluetooth target)
+	target_sources(${target} PRIVATE ${smlm_zephyr}/bluetooth.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/identifier.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_BLUETOOTH)
+	target_include_directories(${target} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth ${PROJECT_SOURCE_DIR}/src)
+	target_link_libraries(${target} PRIVATE smlm_kinds)
+endfunction()
 foreach(name IN ITEMS radio_sleep radio_seed_domain)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/measure/test_sleep.c)
 endforeach()
@@ -126,6 +130,7 @@ smlm_stack_ir(smlmicro)
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)
 		smlm_zephyr_port_test(${name} APP ${smlm_arm_m}/test_app.c
+		    ${smlm_zephyr}/test_threads.c
 		    ${SMLM_APP_IMAGES})
 	endforeach()
 	get_filename_component(images ${SMLM_APP_IMAGES} DIRECTORY)
@@ -186,6 +191,15 @@ if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS temperature radio_temperature)
 		smlm_zephyr_device_test(${name} test_temperature.c ""
 		    ${smlm_zephyr}/test_costs.c)
+	endforeach()
+	# The radio's driver, by the board's table with all of its devices.  The seed: a
+	# port that is called quiet at once, with the radio still on.
+	foreach(name IN ITEMS advertises advertises_quiet_at_once)
+		string(REPLACE advertises SMLM_ZEPHYR_SEED seed ${name})
+		string(TOUPPER ${seed} seed)
+		smlm_zephyr_device_test(${name} test_advertises.c ${seed}
+		    ${smlm_zephyr}/test_threads.c)
+		smlm_zephyr_with_bluetooth(smlm_zephyr_${name})
 	endforeach()
 	# Each starts the radio itself, behind what it takes without one.
 	foreach(name IN ITEMS stop masked seed_hold)

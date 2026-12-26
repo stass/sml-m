@@ -207,8 +207,9 @@ set_tests_properties(zephyr_analog_seed_asks_again PROPERTIES
 # form nobody reads; a sending of the value in place of its copy; one whose end
 # settles a newer change; one to a link that has ended; a start tried beside a phone;
 # one tried before the connection's storage is free; none behind a phone; none behind
-# one that was gone before Zephyr told of it; and a phone's slot that outlives its
-# link.
+# one that was gone before Zephyr told of it; a phone's slot that outlives its link;
+# a port called quiet while the driver's thread still sends; and one called quiet
+# before Zephyr's last call for a phone.
 find_package(Threads REQUIRED)
 function(smlm_zephyr_bluetooth_test name source)
 	add_executable(${name} ${smlm_zephyr_dir}/host/${source}.c
@@ -226,6 +227,26 @@ smlm_zephyr_bluetooth_test(zephyr_bluetooth test_bluetooth)
 add_test(NAME zephyr_bluetooth COMMAND zephyr_bluetooth)
 smlm_zephyr_bluetooth_test(zephyr_bluetooth_link test_bluetooth_link)
 add_test(NAME zephyr_bluetooth_link COMMAND zephyr_bluetooth_link)
+# The radio in each board's table.
+foreach(board IN ITEMS nrf54l15 nrf52840dongle)
+	set(name zephyr_radio_${board})
+	smlm_zephyr_bluetooth_test(${name} test_board_radio)
+	target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/no_pads.c
+	    ${smlm_zephyr_dir}/${board}/board.c ${smlm_zephyr_dir}/pins.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${smlm_zephyr_no_temperature})
+	if(board STREQUAL "nrf54l15")
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/analog.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c)
+	endif()
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}/${board}
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/src)
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_BLUETOOTH)
+	add_test(NAME ${name} COMMAND ${name})
+endforeach()
 foreach(row IN ITEMS
     "ZEPHYR_SEED_ENGINE_ENABLES|test_board|called by the engine's thread"
     "ZEPHYR_SEED_HOLDS|test_board|a wait with the scheduler held"
@@ -238,7 +259,7 @@ foreach(row IN ITEMS
     "ADVERTISEMENT_SEED_NO_PAUSE|test_refused|calls without an end"
     "ADVERTISEMENT_SEED_REFUSED_SETTLES|test_refused|bluetooth_outstanding"
     "ZEPHYR_SEED_PLACE_UNREAD|test_table|bytes.0. ==|link"
-    "ZEPHYR_SEED_SERVES_A_PART|test_table_refused|driver.ended|link"
+    "ZEPHYR_SEED_SERVES_A_PART|test_table_refused|driver.sleeps|link"
     "ZEPHYR_SEED_CALLBACK_WAITS|test_phone_beside_engine|a callback that waits|link"
     "ZEPHYR_SEED_FLAGS_UNREAD|test_writes|error_of.asked->answer.|link"
     "ZEPHYR_SEED_SENDS_VALUE|test_changed_while_sending|zephyr.told.0.|link"
@@ -248,7 +269,9 @@ foreach(row IN ITEMS
     "ZEPHYR_SEED_FREE_TOO_EARLY|test_storage_kept|zephyr.starts == 1|link"
     "ZEPHYR_SEED_STAYS_SILENT|test_connected|zephyr.starts == 2|link"
     "ZEPHYR_SEED_GONE_UNSEEN|test_gone_before_told|zephyr.advertises|link"
-    "ZEPHYR_SEED_SLOT_KEPT|test_leaves_nothing_behind|phone_asks|link")
+    "ZEPHYR_SEED_SLOT_KEPT|test_leaves_nothing_behind|phone_asks|link"
+    "ZEPHYR_SEED_QUIET_AT_ONCE|test_given_up|bluetooth_quiet|link"
+    "ZEPHYR_SEED_RECYCLED_LATE|test_given_up|recycled_waits|link")
 	string(REPLACE "|" ";" row "${row}")
 	list(GET row 0 seed)
 	list(GET row 1 case)

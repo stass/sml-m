@@ -101,21 +101,42 @@ smlm_device_configure_t		smlm_bluetooth_advertisement_configure;
 
 /*
  * Starts the radio, or nothing on a board none of whose devices was configured.  To
- * be called once, behind the engine's start and before its first run, and never
+ * be called once for each engine, behind its start and before its first run, and never
  * waits.  A radio that does not start, as where Zephyr refuses a part of the
  * table, changes nothing for a program.
  */
 void	smlm_bluetooth_start(void);
 
 /*
- * For a report: whether the radio has started, with Zephyr's host and
- * the board's name; whether an update of the
- * advertising is outstanding, as from the start of the radio until Zephyr has taken
- * the first, and never on a board none of whose devices was configured; and how many
- * attempts to tell a phone Zephyr has refused, each of which was dropped.
+ * The radio's share of making the port quiet, for an engine that is run no more,
+ * whether or not the radio was started for it.  The driver's thread ends what it
+ * sends, stops the advertising, drops a phone's link, takes the table back and
+ * forgets the devices, then rings the engine's doorbell and ends.  quiet tells whether
+ * it has: from then on nothing of the radio's reaches what the devices were bound to,
+ * and they can be configured and the radio started again.
+ */
+void	smlm_bluetooth_quiesce(void);
+bool	smlm_bluetooth_quiet(void);
+
+/*
+ * For a report:
+ * - whether the radio has started, with Zephyr's host and the board's name;
+ * - whether the board advertises;
+ * - whether a phone has the one connection, which it has until Zephyr has the
+ *   connection's storage back, and for that moment also where the connection failed;
+ *   in the moments between a connection and the advertising neither holds;
+ * - whether an update of the advertising is outstanding, as from the start of the radio
+ *   until Zephyr has taken the first, and never on a board none of whose devices was
+ *   configured;
+ * - how many attempts to tell a phone Zephyr has refused, each of which was dropped;
+ * - the last two bytes of a started radio's address, which a default name shows, as a
+ *   number.
  */
 bool		smlm_bluetooth_started(void);
+bool		smlm_bluetooth_advertises(void);
+bool		smlm_bluetooth_connected(void);
 bool		smlm_bluetooth_outstanding(void);
 uint32_t	smlm_bluetooth_refused(void);
+uint32_t	smlm_bluetooth_address_number(void);
 
 #endif /* !SMLM_ZEPHYR_BLUETOOTH_H */

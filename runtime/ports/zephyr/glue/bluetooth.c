@@ -36,9 +36,8 @@ bluetooth_thread(void *a, void *b, void *c)
 	smlm_zephyr_bluetooth_main();
 }
 
-K_THREAD_DEFINE(smlmicro_bluetooth, CONFIG_SMLMICRO_BLUETOOTH_STACK_BYTES,
-    bluetooth_thread, NULL, NULL, NULL, K_LOWEST_APPLICATION_THREAD_PRIO - 1, 0,
-    SYS_FOREVER_MS);
+static K_THREAD_STACK_DEFINE(stack, CONFIG_SMLMICRO_BLUETOOTH_STACK_BYTES);
+static struct k_thread thread;
 
 void
 smlm_zephyr_bluetooth_start(void)
@@ -47,7 +46,11 @@ smlm_zephyr_bluetooth_start(void)
 	/* Seeded fault: the engine thread waits for Zephyr's host. */
 	(void)bt_enable(NULL);
 #endif
-	k_thread_start(smlmicro_bluetooth);
+	(void)k_thread_create(&thread, stack, K_THREAD_STACK_SIZEOF(stack),
+	    bluetooth_thread, NULL, NULL, NULL,
+	    K_LOWEST_APPLICATION_THREAD_PRIO - 1, 0, K_FOREVER);
+	(void)k_thread_name_set(&thread, SMLM_ZEPHYR_BLUETOOTH_THREAD);
+	k_thread_start(&thread);
 }
 
 /*
@@ -208,6 +211,7 @@ static struct {
 	struct bt_gatt_attr	rows[ROWS_MOST * SMLM_ZEPHYR_CHARACTERISTICS];
 	struct bt_gatt_service	services[SMLM_ZEPHYR_CHARACTERISTICS];
 	struct characteristic	characteristics[SMLM_ZEPHYR_CHARACTERISTICS];
+	bool			registered[SMLM_ZEPHYR_CHARACTERISTICS];
 	uint32_t		row_count;
 	uint32_t		service_count;
 	uint32_t		count;
@@ -380,7 +384,9 @@ bool
 smlm_zephyr_bluetooth_register(void)
 {
 	for (uint32_t i = 0; i < table.service_count; i++) {
-		if (bt_gatt_service_register(&table.services[i]) != 0) {
+		if (bt_gatt_service_register(&table.services[i]) == 0) {
+			table.registered[i] = true;
+		} else {
 #ifndef SMLM_ZEPHYR_SEED_SERVES_A_PART
 			/* Seeded fault: without this, the rest is served. */
 			return (false);
@@ -388,6 +394,16 @@ smlm_zephyr_bluetooth_register(void)
 		}
 	}
 	return (true);
+}
+
+/* A service that Zephyr has cannot be refused back. */
+static void
+take_table_back(void)
+{
+	for (uint32_t i = 0; i < table.service_count; i++)
+		if (table.registered[i])
+			(void)bt_gatt_service_unregister(&table.services[i]);
+	memset(&table, 0, sizeof(table));
 }
 
 /* ---- a phone's link ---- */
@@ -491,4 +507,50 @@ smlm_zephyr_bluetooth_tell(uint32_t number, uint32_t characteristic,
 	    (uint16_t)count) != 0 && is_connected(connection);
 	bt_conn_unref(connection);
 	return (!refused);
+}
+
+static void
+count_connection(struct bt_conn *connection, void *count)
+{
+	ARG_UNUSED(connection);
+	(*(uint32_t *)count)++;
+}
+
+static void
+do_nothing(struct k_work *last)
+{
+	ARG_UNUSED(last);
+}
+
+static K_WORK_DEFINE(last_work, do_nothing);
+
+/*
+ * The host's end returns before it has told of a phone's, which the system's work queue
+ * does behind it.  The storage of the connection comes back last.  Its recycled is then
+ * in that queue, called or not, so an item put behind it is done after the call.  A
+ * host that was never started, or did not start, has nothing to end.
+ */
+bool
+smlm_zephyr_bluetooth_disable(void)
+{
+	int error = bt_disable();
+	struct k_work_sync sync;
+	uint32_t connections;
+
+	if (error != 0 && error != -EALREADY)
+		return (false);
+	for (;;) {
+		connections = 0;
+		bt_conn_foreach(BT_CONN_TYPE_LE, count_connection, &connections);
+		if (connections == 0)
+			break;
+		(void)k_sem_take(&work, K_FOREVER);
+	}
+#ifndef SMLM_ZEPHYR_SEED_RECYCLED_LATE
+	/* Seeded fault: without this, the last callback can come behind the end. */
+	(void)k_work_submit(&last_work);
+#endif
+	(void)k_work_flush(&last_work, &sync);
+	take_table_back();
+	return (true);
 }
