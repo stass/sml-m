@@ -4207,9 +4207,11 @@ Run from repo root.
   (`rainbow` for `ColorLed.strip`).
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
   a project each (`smlm run` in its directory); `examples_built` in
-  `compiler/test/end_to_end/apps.rb` builds every one. The six of Bluetooth are the blocks of
-  design 31, byte for byte: change both. `end_to_end/desk.rb` holds them equal, runs them on
-  `app_runner_switch` + judges its lines; a seed = one change of a program's text.
+  `compiler/test/end_to_end/apps.rb` builds every one. Six of Bluetooth are the blocks of
+  design 31, byte for byte: change both. `end_to_end/desk.rb` holds them equal, runs them
+  and `rgb_lamp` (a light of three PWM pins; `docs/dongle.md` follows it, also the image of the
+  Dongle's host test) on `app_runner_switch` + judges its lines; a seed = one change of a
+  program's text.
 * **Needs bound at load** (`runtime/src/bound.c` = the record of rows, room for
   what can be bound at one time: `smlm_bound_room`, + the judgment; `loader.c` `bind_needs` asks need by
   need; `smlm_bound_drop` takes a refused app's back): policy's binding, else

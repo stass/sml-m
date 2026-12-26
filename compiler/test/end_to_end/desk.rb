@@ -2,8 +2,8 @@
 
 # desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK
 #
-# The Bluetooth programs of EXAMPLES on a desk.  Each is the project file and the
-# program that DESIGN prints, to the byte, and is built and run by RUNNER
+# The Bluetooth programs of EXAMPLES on a desk.  All but rgb_lamp are the project file
+# and the program that DESIGN prints, to the byte, and each is built and run by RUNNER
 # (runtime/test/app_runner.c), whose phone writes a value as long as its line lets
 # it be, one of no bytes, one of one byte, and two behind one message
 # (runner_bluetooth.h).  The lines that RUNNER prints must say what the program is
@@ -219,5 +219,19 @@ desk.caught("no watch of the strip", "color_lamp",
 desk.caught("a frame after a refused color", "color_lamp",
             program: { "Err _ => () )" => "Err _ => ignore (ColorLed.show strip) )" }, &draws_the_latest)
 
+# Each wave of the light follows its byte of each color of three bytes: 0 blue, 1
+# color, 2 green, 3 red.
+follows_three_bytes = lambda do |acts|
+  read = acts.lent(1)
+  colors = read.select { |value| value.size == 3 }
+  shown = [3, 2, 0].map { |light| acts.calls(light, 0) }
+  expected = [0, 1, 2].map { |byte| colors.map { |color| [[255 * 4000, color[byte] * 4000], [0]] } }
+  if colors.empty? || read.count { |value| value.size != 3 } < 2 then "the phone wrote #{read}"
+  elsif shown != expected then "of #{read} the light shows #{shown}"
+  end
+end
+desk.holds("rgb_lamp", &follows_three_bytes)
+desk.caught("red and green exchanged", "rgb_lamp", program: { "<<r:u8, g:u8," => "<<g:u8, r:u8," }, &follows_three_bytes)
+
 exit 1 if desk.failures.positive?
-puts "desk: six programs do on a desk what they are for, and five changed ones do not"
+puts "desk: seven programs do on a desk what they are for, and six changed ones do not"
