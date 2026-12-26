@@ -4,9 +4,9 @@ item(id: :nrf52840_dongle_usb_programs, title: "What the nRF52840 Dongle's ready
     Seen on the board, from an arm64 Mac: smlm run loads a program of 268 or 408 bytes in 3.6 s, five
     times out of five, one after another; the report names the program and says that it runs;
     smlm stop, twice, leaves none; the same firmware installed again leaves no program. LD2 fades
-    as colors.sml says.
-    Still to be seen: the program starts again after the board is unplugged and plugged in, and
-    after smlm stop none does; the port when the computer slept; a program near the greatest
+    as colors.sml says, and again by itself after the board was unplugged and plugged in.
+    Still to be seen: no program starts after smlm stop and a new plugging in; the port when the
+    computer slept; a program near the greatest
     size; how long an erase of flash stops the processor beside the USB traffic.
 
     The delivered loader can be opened without the button by driving P0.19 low, which the board
