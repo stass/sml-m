@@ -1,0 +1,8 @@
+# Broken variant: the due entry of an app's wait starts the app though the host
+# has stopped it since.
+#
+# Loaded after restarts.dl. It adds to `starts`.
+#
+# Expected: stopped_app_starts alone.
+
+starts(p: :stopped).

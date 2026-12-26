@@ -17,12 +17,14 @@ class TestRestarts < Minitest::Test
   LIMITS = Strata::Limits.new(rows: 500_000, steps: 10_000_000)
 
   BREAKS = {
+    app_unarmed: %i[app_waits_for_ever],
     halt_leaves_entry: %i[entry_without_wait],
     halt_passes_waiting: %i[waits_in_a_halted_app],
     history_cleared: %i[allowance_passed wait_does_not_grow],
     history_for_ever: %i[stopped_within_allowance],
-    served_early: %i[begins_early],
+    served_early: %i[app_begins_early begins_early],
     stack_kept: %i[used_stack],
+    stopped_app_starts: %i[stopped_app_starts],
     unarmed: %i[waits_for_ever],
     wait_constant: %i[wait_does_not_grow],
     wall_clock: %i[allowance_passed wait_does_not_grow],
@@ -42,7 +44,7 @@ class TestRestarts < Minitest::Test
   end
 
   def id(row)
-    "#{row.k} #{row.p} " + %i[n a i j w d z e y u v x].map { row.public_send(_1) }.join
+    "#{row.k} #{row.p} " + %i[n a i j w d z e y u v x f l].map { row.public_send(_1) }.join
   end
 
   # A process that runs, faults at once and is cleaned up.
@@ -70,8 +72,15 @@ class TestRestarts < Minitest::Test
   def test_a_halt_cancels_the_wait_and_keeps_its_charge
     canceled = walk(*FAULTS, :halt)
     assert_equal [:empty, 9, 0], [canceled.k, canceled.d, canceled.i]
-    again = walk(*FAULTS, :halt, :start, :clear, *FAULTS)
-    assert_equal [:waiting, 2], [again.k, again.d]
+    again = walk(*FAULTS, :halt, :last, :tick, :start, :clear, *FAULTS)
+    assert_equal [:waiting, 3], [again.k, again.d]
+  end
+
+  def test_a_stop_leaves_an_entry_that_does_nothing
+    stopped = walk(*FAULTS, :halt, :last, :stop, :tick)
+    assert_equal [:stopped, 1, 1], [stopped.p, stopped.f, stopped.n]
+    passed = walk(*FAULTS, :halt, :last, :stop, :tick, :pass)
+    assert_equal [:empty, :stopped, 9], [passed.k, passed.p, passed.f]
   end
 
   def test_each_variant_breaks_what_is_named_for_it

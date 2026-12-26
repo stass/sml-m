@@ -5,8 +5,10 @@
 #
 # One slot of a class that faults, is cleaned up, waits and begins again, by a
 # clock that counts the time in which it runs apart from all other time. Its
-# app halts at most once, as it does for the restart of the app, and starts
-# again. A wait ends at any moment after its due time has come.
+# app halts at most once, for the restart of the app, which another slot asked
+# for: it waits in turn, from the cleanup that leaves every slot empty, and
+# starts again, unless the host stops it meanwhile. A wait ends at any moment
+# after its due time has come.
 
 # The decisions a variant replaces.
 relation replaced(rule: symbol).
@@ -36,7 +38,10 @@ kind(name: :fault).
 kind(name: :cleanup).
 kind(name: :begin).
 kind(name: :halt).
+kind(name: :last).
+kind(name: :stop).
 kind(name: :start).
+kind(name: :pass).
 
 # begun: a process lives there and its stack is still to be cleared; cleared:
 # it has not run an instruction; runs; ending: its cleanup is owed; waiting: it
@@ -67,18 +72,21 @@ app_state(name: :stopped).
 #   y u v   ghosts: the time in which it truly ran, and the two times of that
 #           which the history must hold
 #   x       ghost: 1 once the app has halted for its restart
+#   f       the entry of the app's wait, at the slot that asked for its restart
+#   l       ghost: the first instant at which the app may start again
 relation st(id: string, k: slot_state, p: app_state, n: 0..9, a: 0..9, i: 0..9, j: 0..9,
-            w: 0..2, d: 0..9, z: 0..1, e: 0..9, y: 0..9, u: 0..9, v: 0..9, x: 0..1) lone per id.
+            w: 0..2, d: 0..9, z: 0..1, e: 0..9, y: 0..9, u: 0..9, v: 0..9, x: 0..1, f: 0..9, l: 0..9) lone per id.
 relation next(from: string, kind: kind, k: slot_state, p: app_state, n: 0..9, a: 0..9,
-              i: 0..9, j: 0..9, w: 0..2, d: 0..9, z: 0..1, e: 0..9, y: 0..9, u: 0..9, v: 0..9, x: 0..1).
+              i: 0..9, j: 0..9, w: 0..2, d: 0..9, z: 0..1, e: 0..9, y: 0..9, u: 0..9, v: 0..9, x: 0..1, f: 0..9, l: 0..9).
 
 st(id: cat(string(k), " ", string(p), " ", string(n), string(a), string(i), string(j), string(w),
-           string(d), string(z), string(e), string(y), string(u), string(v), string(x)),
-   k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:) if
-  next(k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:).
+           string(d), string(z), string(e), string(y), string(u), string(v), string(x),
+           string(f), string(l)),
+   k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l:) if
+  next(k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l:).
 
 next(from: "", kind: :start, k: :cleared, p: :running, n: 0, a: 0, i: o, j: o, w: 0, d: o,
-     z: 0, e: o, y: 0, u: o, v: o, x: 0) if never(t: o).
+     z: 0, e: o, y: 0, u: o, v: o, x: 0, f: o, l: o) if never(t: o).
 
 # --- the decisions ----------------------------------------------------------
 
@@ -113,6 +121,10 @@ keeps(h:, is: h) if instant(t: h), not replaced(rule: :keeps).
 relation arms(due: 0..9, is: 0..9) lone per due.
 arms(due:, is: due) if time(t: due), not replaced(rule: :arms).
 
+# The entry that the last cleanup of an app that is to start again arms.
+relation arms_app(due: 0..9, is: 0..9) lone per due.
+arms_app(due:, is: due) if time(t: due), not replaced(rule: :arms_app).
+
 # How long before its due time an entry can be served: no time.
 relation early(by: 0..1) one.
 early(by: 0) if not replaced(rule: :early).
@@ -136,43 +148,62 @@ clears(z: 1, is: 0) if not replaced(rule: :clears).
 
 # --- the steps --------------------------------------------------------------
 
-next(from: s, kind: :tick, k:, p:, n: n + 1, a: a + b, i:, j:, w:, d:, z:, e:, y: y + r, u:, v:, x:) if
-  st(id: s, k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:), alive(k:, by: b),
+next(from: s, kind: :tick, k:, p:, n: n + 1, a: a + b, i:, j:, w:, d:, z:, e:, y: y + r, u:, v:, x:, f:, l:) if
+  st(id: s, k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l:), alive(k:, by: b),
   runs(k:, by: r), bounds(end: m), n < m, a + b <= m.
-next(from: s, kind: :clear, k: :cleared, p:, n:, a:, i:, j:, w:, d:, z: r, e:, y:, u:, v:, x:) if
-  st(id: s, k: :begun, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:), clears(z:, is: r).
-next(from: s, kind: :first, k: :runs, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:) if
-  st(id: s, k: :cleared, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:).
+next(from: s, kind: :clear, k: :cleared, p:, n:, a:, i:, j:, w:, d:, z: r, e:, y:, u:, v:, x:, f:, l:) if
+  st(id: s, k: :begun, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l:), clears(z:, is: r).
+next(from: s, kind: :first, k: :runs, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l:) if
+  st(id: s, k: :cleared, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l:).
 
 # The end, in one step with its decision: a restart within the allowance is
 # charged, and one past it stops the app.
 relation asked(id: string, c: 0..2).
 asked(id:, c: g + h) if
   st(id:, k: :runs, a:, i:, j:), recent(a:, h: i, c: g), recent(a:, h: j, c: h).
-next(from: s, kind: :fault, k: :ending, p:, n:, a:, i: a, j: i, w:, d:, z: 1, e:, y:, u: y, v: u, x:) if
-  st(id: s, k: :runs, p:, n:, a:, i:, d:, e:, y:, u:, x:), asked(id: s, c:), bounds(limit: m), c < m,
+next(from: s, kind: :fault, k: :ending, p:, n:, a:, i: a, j: i, w:, d:, z: 1, e:, y:, u: y, v: u, x:, f:, l:) if
+  st(id: s, k: :runs, p:, n:, a:, i:, d:, e:, y:, u:, x:, f:, l:), asked(id: s, c:), bounds(limit: m), c < m,
   wait(c:, w:).
-next(from: s, kind: :fault, k: :ending, p: :stopped, n:, a:, i:, j:, w: 0, d:, z: 1, e:, y:, u:, v:, x:) if
-  st(id: s, k: :runs, n:, a:, i:, j:, d:, e:, y:, u:, v:, x:), asked(id: s, c:), bounds(limit: m), c >= m.
+next(from: s, kind: :fault, k: :ending, p: :stopped, n:, a:, i:, j:, w: 0, d:, z: 1, e:, y:, u:, v:, x:, f:, l:) if
+  st(id: s, k: :runs, n:, a:, i:, j:, d:, e:, y:, u:, v:, x:, f:, l:), asked(id: s, c:), bounds(limit: m), c >= m.
 
 # The last unit of the cleanup: the wait starts with it, in a running app.
-next(from: s, kind: :cleanup, k: :waiting, p: :running, n:, a:, i:, j:, w: 0, d: r, z:, e: n + w, y:, u:, v:, x:) if
-  st(id: s, k: :ending, p: :running, n:, a:, i:, j:, w:, z:, y:, u:, v:, x:), w > 0,
+next(from: s, kind: :cleanup, k: :waiting, p: :running, n:, a:, i:, j:, w: 0, d: r, z:, e: n + w, y:, u:, v:, x:, f:, l:) if
+  st(id: s, k: :ending, p: :running, n:, a:, i:, j:, w:, z:, y:, u:, v:, x:, f:, l:), w > 0,
   t = n + w, arms(due: t, is: r).
-next(from: s, kind: :cleanup, k: :empty, p:, n:, a:, i:, j:, w: 0, d:, z:, e:, y:, u:, v:, x:) if
-  st(id: s, k: :ending, p:, n:, a:, i:, j:, d:, z:, e:, y:, u:, v:, x:), p != :running.
+next(from: s, kind: :cleanup, k: :empty, p:, n:, a:, i:, j:, w: 0, d:, z:, e:, y:, u:, v:, x:, f:, l:) if
+  st(id: s, k: :ending, p:, n:, a:, i:, j:, d:, z:, e:, y:, u:, v:, x:, f:, l:), p != :running.
 
 # The due entry is taken out and a process begins.
-next(from: s, kind: :begin, k: :begun, p: :running, n:, a:, i: g, j: h, w:, d: o, z:, e: o, y:, u:, v:, x:) if
-  st(id: s, k: :waiting, p: :running, n:, a:, i:, j:, w:, d:, z:, y:, u:, v:, x:), early(by: b),
+next(from: s, kind: :begin, k: :begun, p: :running, n:, a:, i: g, j: h, w:, d: o, z:, e: o, y:, u:, v:, x:, f:, l:) if
+  st(id: s, k: :waiting, p: :running, n:, a:, i:, j:, w:, d:, z:, y:, u:, v:, x:, f:, l:), early(by: b),
   d <= n + b, never(t: o), keeps(h: i, is: g), keeps(h: j, is: h).
 
 # The app halts, to be started again once its slot is empty.
-next(from: s, kind: :halt, k: r, p: :restarting, n:, a:, i:, j:, w: 0, d: g, z:, e: o, y:, u:, v:, x: 1) if
-  st(id: s, k:, p: :running, n:, a:, i:, j:, d:, z:, y:, u:, v:, x: 0), halted(k:, is: r),
+next(from: s, kind: :halt, k: r, p: :restarting, n:, a:, i:, j:, w: 0, d: g, z:, e: o, y:, u:, v:, x: 1, f:, l:) if
+  st(id: s, k:, p: :running, n:, a:, i:, j:, d:, z:, y:, u:, v:, x: 0, f:, l:), halted(k:, is: r),
   takes_out(was: d, is: g), never(t: o).
-next(from: s, kind: :start, k: :begun, p: :running, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:) if
-  st(id: s, k: :empty, p: :restarting, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:).
+
+# The cleanup of the slot that asked, which leaves every slot of the app empty,
+# starts the app's wait.
+next(from: s, kind: :last, k: :empty, p: :restarting, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f: r, l: t) if
+  st(id: s, k: :empty, p: :restarting, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f: o, l: o), never(t: o),
+  wait(c: 0, w: m), t = n + m, arms_app(due: t, is: r).
+
+# The host stops the app while its restart is pending. The entry stays.
+next(from: s, kind: :stop, k:, p: :stopped, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l: o) if
+  st(id: s, k:, p: :restarting, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:), never(t: o).
+
+# The app's due entry is taken out: the app starts again, or, where it does not
+# wait for that any more, nothing happens.
+relation starts(p: app_state).
+starts(p: :restarting).
+next(from: s, kind: :start, k: :begun, p: :running, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f: o, l: o) if
+  st(id: s, k: :empty, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:), early(by: b), f <= n + b,
+  never(t: o), f < o, starts(p:).
+next(from: s, kind: :pass, k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f: o, l:) if
+  st(id: s, k:, p:, n:, a:, i:, j:, w:, d:, z:, e:, y:, u:, v:, x:, f:, l:), early(by: b), f <= n + b,
+  never(t: o), f < o, not starts(p:).
 
 # --- the constraints --------------------------------------------------------
 
@@ -191,6 +222,8 @@ forbid stopped_within_allowance if
 # restart came second within the window waits twice as long.
 forbid begins_early if
   next(from: s, kind: :begin), st(id: s, k: :waiting, n:, e:), n < e.
+forbid app_begins_early if
+  next(from: s, kind: :start), st(id: s, p: :restarting, n:, l:), n < l.
 forbid wait_does_not_grow if
   next(from: s, kind: :fault, p: :running, w: 1), st(id: s, y:, u: h), h <= y, bounds(window: m), y - h < m.
 
@@ -208,3 +241,10 @@ forbid waits_for_ever if st(k: :waiting, p: :running, d: o), never(t: o).
 
 # No instruction runs on what an earlier process left in the stack.
 forbid used_stack if st(k: :runs, z: 1).
+
+# The app's wait has its entry too.
+forbid app_waits_for_ever if st(p: :restarting, f: o, l:), never(t: o), l < o.
+
+# An app that the host has stopped starts no more, though the entry of its wait
+# comes due.
+forbid stopped_app_starts if next(from: s, kind: :start), st(id: s, p: :stopped).
