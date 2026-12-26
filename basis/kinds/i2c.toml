@@ -1,0 +1,28 @@
+# The kind of a part on an I2C bus, named by the part's address.
+
+structure = "I2c"
+
+# One exchange with the part: the bytes that a program sends, and then as many
+# back as it asks for.  Both take time, so exchange starts one and answer takes
+# what came of it.
+[kind.device]
+ends = ["cancel"]
+default_end = "cancel"
+parameters = { address = { type = "u8", least = 0x08, greatest = 0x77 } }
+identity = ["address"]
+
+[kind.device.operations]
+
+# Lends the room for the bytes to send; its argument is the count of bytes wanted
+# back.  Ok: the exchange is accepted and will have one outcome, not that it is
+# done.  Busy: the last one is not taken yet or not over at the bus, or the device
+# is lent already.  TooLarge: more is wanted back than the device has room for, or
+# less than nothing.  Unavailable: the bus is stuck, and waiting helps nobody.
+exchange = { form = "fill", arguments = ["i32"], price = 1, errors = { Busy = [], TooLarge = [], Unavailable = [] } }
+
+# Lends the reply, just as many bytes as were wanted, and takes it whole.  Empty:
+# there is no outcome to take.  NoAnswer: the part did not acknowledge its address
+# or a byte.  Timeout: nothing was heard in time, and what the part did is not
+# known.  Unavailable: the bus itself failed.  The watch tells of an outcome, and of a bus
+# that lets go behind a timeout.
+answer = { form = "take", price = 1, errors = { Empty = [], NoAnswer = [], Timeout = [], Unavailable = [] } }

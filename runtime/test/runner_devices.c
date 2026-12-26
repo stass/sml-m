@@ -17,7 +17,7 @@
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
 #define	COLOR_LED_STRIP_ID						\
 	{ 0xbd, 0xc7, 0xae, 0x49, 0x32, 0x27, 0x8f, 0xd1 }
-#define	I2C_DEVICE_ID	{ 0x59, 0x21, 0xf2, 0x7a, 0xb1, 0x70, 0x45, 0x0a }
+#define	I2C_DEVICE_ID	{ 0x9a, 0x6c, 0x72, 0x44, 0xcf, 0x53, 0x89, 0xde }
 #define	PIN_INPUT_ID	{ 0x94, 0xe3, 0x7c, 0xae, 0x53, 0x34, 0x67, 0xdb }
 #define	PIN_OUTPUT_ID	{ 0x0e, 0xff, 0x75, 0x3d, 0xb2, 0x15, 0xf5, 0x22 }
 #define	PWM_OUTPUT_ID	{ 0x4c, 0x63, 0xee, 0x04, 0x09, 0x62, 0xaf, 0xcc }
@@ -28,9 +28,10 @@
 	{ 0xed, 0x6e, 0xa5, 0x32, 0x2d, 0x27, 0x79, 0xd7 }
 #define	TEMPERATURE_SENSOR_ID						\
 	{ 0x4f, 0xb0, 0x8e, 0x44, 0x23, 0xbd, 0x6c, 0x32 }
+#define	TAG_ID		{ 0x81, 0xab, 0xf0, 0x07, 0x19, 0x3d, 0x9e, 0xa9 }
 
 enum { ANALOG_INPUT, COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT,
-	PWM_OUTPUT, PROBE, STREAM_READER, STREAM_WRITER,
+	PWM_OUTPUT, PROBE, STREAM_READER, STREAM_WRITER, TAG,
 	TEMPERATURE_SENSOR, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
@@ -71,6 +72,11 @@ enum { INPUT_PARAMETERS = 1 };
 static const smlm_parameter_t input_parameters[INPUT_PARAMETERS] = {
 	{ .least = 0, .greatest = 2 } };
 
+/* A part's address. */
+enum { BUS_PARAMETERS = 1 };
+static const smlm_parameter_t bus_parameters[BUS_PARAMETERS] = {
+	{ .least = 0x08, .greatest = 0x77, .identity = 1 } };
+
 static const smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = { .operations = analog_operations,
 	    .operation_count = 2, .end_count = 1,
@@ -80,7 +86,8 @@ static const smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	    .parameter_count = STRIP_PARAMETERS, .end_count = 2,
 	    .identification = COLOR_LED_STRIP_ID },
 	[I2C_DEVICE] = { .operations = runner_bus_operations,
-	    .operation_count = 3, .end_count = 1,
+	    .operation_count = 2, .parameters = bus_parameters,
+	    .parameter_count = BUS_PARAMETERS, .end_count = 1,
 	    .identification = I2C_DEVICE_ID },
 	[PIN_INPUT] = { .operations = input_operations, .operation_count = 1,
 	    .parameters = input_parameters,
@@ -98,6 +105,8 @@ static const smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[STREAM_WRITER] = { .operations = runner_writer_operations,
 	    .operation_count = 1, .end_count = 2,
 	    .identification = STREAM_WRITER_ID },
+	[TAG] = { .operations = runner_tag_operations, .operation_count = 1,
+	    .end_count = 1, .identification = TAG_ID },
 	[TEMPERATURE_SENSOR] = { .operations = temperature_operations,
 	    .operation_count = 1, .end_count = 1,
 	    .identification = TEMPERATURE_SENSOR_ID } };
@@ -397,12 +406,17 @@ static const smlm_range_t strip_admits[STRIP_PARAMETERS] = { { 0, 0 },
 static const int64_t input_values[INPUT_PARAMETERS] = { 2 };
 static const smlm_range_t input_admits[INPUT_PARAMETERS] = { { 2, 2 } };
 
+/* A sensor of temperature here. */
+static const int64_t bus_values[BUS_PARAMETERS] = { 0x48 };
+static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 } };
+
 /* What the binding of a kind states, and what an entry of it admits. */
 static const struct {
 	const int64_t		*values;
 	const smlm_range_t	*admits;
 } runner_parameters[RUNNER_KINDS] = {
 	[COLOR_LED_STRIP] = { strip_values, strip_admits },
+	[I2C_DEVICE] = { bus_values, bus_admits },
 	[PIN_INPUT] = { input_values, input_admits },
 };
 
@@ -425,12 +439,12 @@ static smlm_device_call_t *const *const runner_calls[RUNNER_KINDS] = {
 	[PIN_INPUT] = input_calls, [PIN_OUTPUT] = pin_calls,
 	[I2C_DEVICE] = runner_bus_calls, [PWM_OUTPUT] = pwm_calls,
 	[PROBE] = probe_calls, [STREAM_READER] = runner_reader_calls,
-	[STREAM_WRITER] = runner_writer_calls,
+	[STREAM_WRITER] = runner_writer_calls, [TAG] = runner_tag_calls,
 	[TEMPERATURE_SENSOR] = temperature_calls };
 static const smlm_scope_t *const runner_scopes[RUNNER_KINDS] = {
 	[I2C_DEVICE] = runner_bus_scopes, [PROBE] = probe_scopes,
 	[STREAM_READER] = runner_reader_scopes,
-	[STREAM_WRITER] = runner_writer_scopes };
+	[STREAM_WRITER] = runner_writer_scopes, [TAG] = runner_tag_scopes };
 
 static uint32_t
 class_needs(const smlm_sections_t *sections, uint32_t index)

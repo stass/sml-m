@@ -116,7 +116,7 @@ let answer ?(callback = "fn _ => 1") () =
     (Printf.sprintf
        "case I2c.answer (d, %s) of Ok n => n\n\
         | Err I2c.Answer.Empty => 100 | Err I2c.Answer.NoAnswer => 101\n\
-        | Err I2c.Answer.Timeout => 102"
+        | Err I2c.Answer.Timeout => 102 | Err I2c.Answer.Unavailable => 103"
        callback)
 
 let took_whole name ~callback number =
@@ -140,15 +140,18 @@ let answers =
       (opens 0 "" "declined (2)" :: told 101);
     gives "a timeout" (answer ()) [ declines 3 []; goes; goes ]
       (opens 0 "" "declined (3)" :: told 102);
-    gives "a case that the operation lacks" (answer ()) [ declines 4 []; goes ]
-      [ opens 0 "" "declined (4)"; "process 0.0 ends with the fault Unreachable"; "quiet" ];
+    gives "a bus that failed" (answer ()) [ declines 4 []; goes; goes ]
+      (opens 0 "" "declined (4)" :: told 103);
+    gives "a case that the operation lacks" (answer ()) [ declines 5 []; goes ]
+      [ opens 0 "" "declined (5)"; "process 0.0 ends with the fault Unreachable"; "quiet" ];
   ]
 
 (* What an exchange comes to whose callback builds [callback]. *)
 let exchange callback =
   once ~kind:"I2c.device"
     (Printf.sprintf
-       "case I2c.exchange (d, 0w2, fn w => %s) of Ok () => 0 | Err I2c.Exchange.Busy => 100\n\
+       "case I2c.exchange (d, 2, fn w => %s) of Ok () => 0 | Err I2c.Exchange.Busy => 100\n\
+        | Err I2c.Exchange.TooLarge => 103 | Err I2c.Exchange.Unavailable => 104\n\
         | Err (I2c.Exchange.Callback Buffer.TooLarge) => 101\n\
         | Err (I2c.Exchange.Callback Buffer.Full) => 102"
        callback)
@@ -172,6 +175,10 @@ let fills =
       102;
     filled "a value above the room" ~callback:"Buffer.buildInto (w, <<1:u32le>>)" "sends nothing"
       101;
+    gives "a start that asks for too much" (exchange "Ok ()") [ declines 2 []; goes; goes ]
+      (opens 1 "2" "declined (2)" :: told 103);
+    gives "a start on a bus that is stuck" (exchange "Ok ()") [ declines 3 []; goes; goes ]
+      (opens 1 "2" "declined (3)" :: told 104);
     gives "a start that is declined" (exchange "Ok ()") [ declines 1 []; goes; goes ]
       (opens 1 "2" "declined (1)" :: told 100);
     gives "a driver that lends no room" (exchange "Buffer.buildInto (w, <<1:u8>>)")
@@ -299,7 +306,7 @@ let confined =
       (lends "abc") [ whole_three ] "stored into a ref";
     stops "a writer returned in an error"
       (kept_reader
-         "case I2c.exchange (d, 0w2, fn w => Err w) of Err (I2c.Exchange.Callback _) => 1 | _ => 0")
+         "case I2c.exchange (d, 2, fn w => Err w) of Err (I2c.Exchange.Callback _) => 1 | _ => 0")
       (room 3) [ lent_room ] "a value of the memory that I2c.device.exchange lends";
     gives "a copy leaves the callback"
       (kept_reader
@@ -321,14 +328,14 @@ let sensor =
    Buffer.buildInto (w, <<0xA5:u8, code:u8, value:i16be>>)))\n\
    fun run (self, thermo, line) : unit =\n\
    ( case Process.receive self of\n\
-   Tick => (case I2c.exchange (thermo, 0w2, registerZero) of\n\
-   Ok () => () | Err I2c.Exchange.Busy => () | Err _ => report (line, 0w3, 0))\n\
+   Tick => (case I2c.exchange (thermo, 2, registerZero) of\n\
+   Ok () => () | Err I2c.Exchange.Busy => () | Err _ => report (line, 3, 0))\n\
    | Answered => (case I2c.answer (thermo, celsius) of\n\
    Err I2c.Answer.Empty => ()\n\
-   | Ok (SOME raw) => report (line, 0w0, raw)\n\
-   | Err I2c.Answer.Timeout => report (line, 0w1, 0)\n\
-   | Err I2c.Answer.NoAnswer => report (line, 0w2, 0)\n\
-   | Ok NONE => report (line, 0w3, 0))\n\
+   | Ok (SOME raw) => report (line, 0, raw)\n\
+   | Err I2c.Answer.Timeout => report (line, 1, 0)\n\
+   | Err I2c.Answer.NoAnswer => report (line, 2, 0)\n\
+   | _ => report (line, 3, 0))\n\
    ; run (self, thermo, line) )\n\
    fun main ({thermo : I2c.device, line : Stream.writer}, self) =\n\
    ( ignore (Process.sendEvery (self, Time.fromSeconds 1, Tick))\n\

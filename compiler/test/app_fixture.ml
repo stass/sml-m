@@ -26,18 +26,17 @@ let probe =
    stringEqual = { form = \"call\", price = 0 }\n\
    take = { form = \"take\", price = 1, errors = { Empty = [] } }\n"
 
-let i2c =
-  "structure = \"I2c\"\n\
+(* A take whose refusal carries a word, which no kind of the release has. *)
+let tag =
+  "structure = \"Tag\"\n\
    [kind.device]\n\
-   ends = [\"cancel\"]\n\
-   default_end = \"cancel\"\n\
+   ends = [\"off\"]\n\
+   default_end = \"off\"\n\
    [kind.device.operations]\n\
-   answer = { form = \"take\", price = 1, errors = { Empty = [], NoAnswer = [], Timeout = [] } }\n\
-   exchange = { form = \"fill\", arguments = [\"u8\"], price = 1, errors = { Busy = [] } }\n\
    identify = { form = \"take\", price = 1, errors = { Refused = [\"u32\"] } }\n"
 
 let kinds =
-  match Kinds.with_product [ ("i2c.toml", i2c); ("probe.toml", probe) ] with
+  match Kinds.with_product [ ("probe.toml", probe); ("tag.toml", tag) ] with
   | Ok kinds -> kinds
   | Error reason -> failwith reason
 
@@ -81,7 +80,7 @@ let process_class lines = List.hd (manifest ("[[process]]\n" ^ lines)).classes
 let no_devices = (manifest "").devices
 
 let devices bound =
-  let line (field, entry) = Printf.sprintf "%s = \"%s\"\n" field entry in
+  let line (field, entry) = Printf.sprintf "%s = %s\n" field entry in
   (manifest ("[devices]\n" ^ String.concat "" (List.map line bound))).devices
 
 let no_table = (manifest "").app

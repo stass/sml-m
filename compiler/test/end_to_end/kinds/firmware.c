@@ -82,6 +82,7 @@ test_table(void)
 		    .scopes = smlm_kinds_fakescopes_Bluetooth_advertisement },
 		{ DEVICE(Bluetooth_characteristic),
 		    .scopes = smlm_kinds_fakescopes_Bluetooth_characteristic },
+		{ DEVICE(I2c_device), .scopes = smlm_kinds_fakescopes_I2c_device },
 		{ DEVICE(Pin_input) },
 		{ DEVICE(ColorLed_strip) },
 		{ DEVICE(Pin_output) },

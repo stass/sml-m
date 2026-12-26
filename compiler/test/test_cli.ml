@@ -411,7 +411,8 @@ let kinds_written () =
       "out/smlm_kinds.table" ] in
   let released =
     [ "out/smlm_kind_Analog_input.h"; "out/smlm_kind_Bluetooth_advertisement.h";
-      "out/smlm_kind_Bluetooth_characteristic.h"; "out/smlm_kind_ColorLed_strip.h"; "out/smlm_kind_Pin_input.h";
+      "out/smlm_kind_Bluetooth_characteristic.h"; "out/smlm_kind_ColorLed_strip.h"; "out/smlm_kind_I2c_device.h";
+      "out/smlm_kind_Pin_input.h";
       "out/smlm_kind_Pin_output.h"; "out/smlm_kind_Pwm_output.h"; "out/smlm_kind_Stream_reader.h";
       "out/smlm_kind_Stream_writer.h"; "out/smlm_kind_Temperature_sensor.h" ]
   in

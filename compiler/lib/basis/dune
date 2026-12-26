@@ -55,6 +55,7 @@
    %{workspace_root}/basis/kinds/analog.toml
    %{workspace_root}/basis/kinds/bluetooth.toml
    %{workspace_root}/basis/kinds/color_led.toml
+   %{workspace_root}/basis/kinds/i2c.toml
    %{workspace_root}/basis/kinds/pin.toml
    %{workspace_root}/basis/kinds/pwm.toml
    %{workspace_root}/basis/kinds/stream.toml

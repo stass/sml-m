@@ -209,7 +209,8 @@ let release () =
     "the kinds, each with its identification"
     [ ("Analog.input", "22766d49608026a1"); ("Bluetooth.advertisement", "160d4280a83055e4");
       ("Bluetooth.characteristic", "19f7aa76f689300a");
-      ("ColorLed.strip", "bdc7ae4932278fd1"); ("Pin.input", "94e37cae533467db");
+      ("ColorLed.strip", "bdc7ae4932278fd1"); ("I2c.device", "9a6c7244cf5389de");
+      ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
       ("Pwm.output", "4c63ee040962afcc"); ("Stream.reader", "a2279cf9b349aebc");
       ("Stream.writer", "ed6ea5322d2779d7"); ("Temperature.sensor", "4fb08e4423bd6c32") ]
@@ -415,7 +416,7 @@ let of_a_build () =
   in
   let door = swapped "\"Bus\"" "\"Door\"" in
   let released_with_both =
-    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "Pin"; "Pwm"; "Stream"; "Temperature" ]
+    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "I2c"; "Pin"; "Pwm"; "Stream"; "Temperature" ]
   in
   check "with a product's" (Ok released_with_both) [ ("d.toml", door); ("b.toml", bus) ];
   check "in the other order" (Ok released_with_both)

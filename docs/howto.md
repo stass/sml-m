@@ -1457,8 +1457,8 @@ each test's comment names its seed).
   (`Already_lent`). A long operation = a fill, a `Signal`, a take. Tests +
   kinds `Stream`/`I2c`: `test/test_lent_bytes.ml` (`App_fixture.app ~kinds`). A
   runner's record has both acts as the lines `opened` + `closed`
-  (`runtime/test/runner_streams.h`: a reader, a writer, an I2C bus of the tests, each w/
-  a fixed script); programs: `App_programs.lent`.
+  (`runtime/test/runner_streams.h`: a reader, a writer, a part on an I2C bus, a tag of the tests, each w/
+  a fixed script); programs: `App_programs.lent` (`~parts` = the fields that need an address).
   A step that places operands at a run of results = `Slots.place_run
   ~shared`.
 * Scoped calls in the core program: `Core_ir.Scoped_call` = status, word, leaves of
@@ -4079,7 +4079,7 @@ Run from repo root.
   neighbor (`test_silent_part`). A device's state = `smlm_bus_client_t`, one for each place
   of the entry, whose functions a kind's scopes call: `lend_room`, `accept` (w/ the
   time), `discard`, `lend_reply`, `taken`, `reset`; answers = `SMLM_BUS_*`, which
-  the kind maps to its cases. Native code = a client w/ `told`. States + names =
+  the kind maps to its cases (I2C's = `ports/bus/i2c_driver.c`). Native code = a client w/ `told`. States + names =
   `spec/ownership`, whose every row `runtime/test/test_bus.c` checks
   (`tools/gen/bus_vectors.rb`); new state or event: spec first. Seeds =
   `SMLM_BUS_SEED_*`.
@@ -4105,6 +4105,19 @@ Run from repo root.
   `runtime/test/bluetooth_bindings.h`). `runtime/test/bluetooth_check.c` makes images of
   them, loads them over the desk's table; fuzz target `fuzz_bluetooth_check`; seeds
   `SMLM_BLUETOOTH_CHECK_SEED_*` (`WITHOUT=n` = rule n not asked).
+* **I2C** (`I2c.device`, `basis/kinds/i2c.toml`; design 13 "An exchange on I2C"):
+  `ports/bus/i2c.h` = a controller's contract; the one driver `i2c_driver.c` =
+  operations -> the bus's functions, `SMLM_BUS_*` -> cases. A port adds
+  its controller (`smlm_bus_driver_t`; reports `SMLM_I2C_NO_ANSWER` / `SMLM_I2C_FAILED`) +
+  `smlm_i2c_now`; an entry = one for a bus, a place for each part, state =
+  `smlm_bus_client_t`, reset = `smlm_bus_reset`, `part` = the address, set by the
+  binding. `runtime/test/i2c_cases.{h,c}` = what every controller is held to, over a
+  `smlm_i2c_t` of functions that play the wire of two parts (`at_work`, `finish`,
+  `wait`, `settle`; freestanding); `i2c_parts.c` runs them over the driver w/ a
+  controller of the test and over the generated fake (`test_i2c`); seeds
+  `test_i2c_seed_*` = `SMLM_I2C_SEED_*`, some `SMLM_BUS_SEED_*`,
+  `TEST_I2C_SEED_SHORT_REPLY`. `I2c.Exchange.Unavailable`: declared, answered by no
+  driver yet (tracker `bus_that_never_reports`).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions of the port,
   `smlm_color_led_{store,off,start,ring}`, and one report from its handler,

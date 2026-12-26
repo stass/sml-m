@@ -23,12 +23,18 @@ let class_ ?(start = 1) ?(ring = 128) ?(heap = 4096) ?(mailbox = true) ?registra
   }
 
 (* [devices] are the entries' fields of a device, each bound to an entry of a
-   board that no test has: the runners take any. *)
-let program ?(limit = 64) ?(settled = []) ?(shows = []) ?(devices = []) name classes text =
+   board that no test has: the runners take any.  Those in [parts] are parts on an
+   I2C bus. *)
+let program ?(limit = 64) ?(settled = []) ?(shows = []) ?(devices = []) ?(parts = []) name classes
+    text =
+  let entry n field =
+    if List.mem field parts then Printf.sprintf "{ at = \"D%d\", address = 0x48 }" n
+    else Printf.sprintf "\"D%d\"" n
+  in
   let devices =
     match devices with
     | [] -> App_fixture.no_devices
-    | _ :: _ -> App_fixture.devices (List.mapi (fun n field -> (field, Printf.sprintf "D%d" n)) devices)
+    | _ :: _ -> App_fixture.devices (List.mapi (fun n field -> (field, entry n field)) devices)
   in
   { name; text; settled; shows;
     manifest = { max_message_bytes = limit; classes; devices; app = App_fixture.no_table } }
@@ -1168,42 +1174,44 @@ let telemetry =
      ( ignore (Process.watch (rx, self, Arrived))\n\
      ; loop (self, rx, Services.out, Stream.room rx, Counter.create ()) )"
 
-(* A sensor read at each tick of a clock, and a report of each reading. *)
+(* A sensor read at each tick of a clock, and a report of each reading, up to a
+   count of messages. *)
 let sensor =
-  program "a sensor and its reports" ~devices:[ "thermo"; "line" ]
+  program "a sensor and its reports" ~devices:[ "thermo"; "line" ] ~parts:[ "thermo" ]
     [ class_ "main" "main" ~registrations:2 ]
     ~shows:
-      [ "sends 00"; "is lent 01 90"; "sends a5 00 01 90"; "is declined (3)"; "is declined (1)";
-        "is lent 01"; "process 0.0 returns" ]
+      [ "sends 00"; "is lent 01 90"; "sends a5 00 01 90"; "is declined (3)";
+        "is lent 01"; "is declined (2)"; "sends a5 02 00 00"; "is declined (4)"; "is declined (1)";
+        "process 0.0 returns" ]
     "datatype msg = Tick | Answered\n\
      fun registerZero w = Buffer.buildInto (w, <<0:u8>>)\n\
      fun celsius (reply : bytes) = case reply of <<raw:i16be>> => SOME raw | _ => NONE\n\
      fun report (line, code, value) =\n\
      ignore (Stream.send (line, fn w =>\n\
      Buffer.buildInto (w, <<0xA5:u8, code:u8, value:i16be>>)))\n\
-     fun run (self, thermo, line, ticks) : unit =\n\
-     if ticks = 0 then () else\n\
-     case Process.receive self of\n\
-     Tick => (case I2c.exchange (thermo, 0w2, registerZero) of\n\
-     Ok () => () | Err I2c.Exchange.Busy => () | Err _ => report (line, 0w3, 0)\n\
-     ; run (self, thermo, line, ticks - 1))\n\
+     fun run (self, thermo, line, messages) : unit =\n\
+     if messages = 0 then () else\n\
+     ( case Process.receive self of\n\
+     Tick => (case I2c.exchange (thermo, 2, registerZero) of\n\
+     Ok () => () | Err I2c.Exchange.Busy => () | Err _ => report (line, 3, 0))\n\
      | Answered => (case I2c.answer (thermo, celsius) of\n\
      Err I2c.Answer.Empty => ()\n\
-     | Ok (SOME raw) => report (line, 0w0, raw)\n\
-     | Err I2c.Answer.Timeout => report (line, 0w1, 0)\n\
-     | Err I2c.Answer.NoAnswer => report (line, 0w2, 0)\n\
-     | Ok NONE => report (line, 0w3, 0)\n\
-     ; run (self, thermo, line, ticks))\n\
+     | Ok (SOME raw) => report (line, 0, raw)\n\
+     | Err I2c.Answer.Timeout => report (line, 1, 0)\n\
+     | Err I2c.Answer.NoAnswer => report (line, 2, 0)\n\
+     | _ => report (line, 3, 0))\n\
+     ; run (self, thermo, line, messages - 1) )\n\
      fun main ({thermo : I2c.device, line : Stream.writer}, self) =\n\
-     ( ignore (Process.sendEvery (self, Time.fromMilliseconds 20, Tick))\n\
-     ; ignore (Process.watch (thermo, self, Answered))\n\
-     ; run (self, thermo, line, 6) )"
+     ( Process.sendEvery (self, Time.fromMilliseconds 20, Tick)\n\
+     ; Process.watch (thermo, self, Answered)\n\
+     ; run (self, thermo, line, 14) )"
 
 (* [body] is of type int, and is sent to the process itself; [devices] are the
    fields that it is handed, each with its kind. *)
 let lends name ~devices ~shows ?(declarations = "") body =
   let field (name, kind) = name ^ " : " ^ kind in
-  program name ~settled:[ 0 ] ~devices:(List.map fst devices)
+  let parts = List.filter (fun (_, kind) -> kind = "I2c.device") devices in
+  program name ~settled:[ 0 ] ~devices:(List.map fst devices) ~parts:(List.map fst parts)
     [ class_ "main" "main" ]
     ~shows
     (Printf.sprintf
@@ -1238,7 +1246,7 @@ let lent =
        a + List.length b + c + e + String.size s + List.length f + g + 3\n\
        | _ => 100\n\
        val none = total ()\n\
-       val _ = I2c.exchange (d, 0w2, fn w => Buffer.buildInto (w, <<0:u8>>))\n\
+       val _ = I2c.exchange (d, 2, fn w => Buffer.buildInto (w, <<0:u8>>))\n\
        in total () - none + 100 end";
     lends "a value of the heap, and a refusal behind it" ~devices:[ ("d", "Stream.reader") ]
       ~shows:[ "is declined (2 0)"; "is declined (4 3)"; "is declined (1 0)"; "process 0.0 returns" ]
@@ -1254,20 +1262,27 @@ let lent =
     lends "references that a refusal leaves unmade" ~devices:[ ("d", "I2c.device") ]
       ~shows:[ "is declined (3)"; "is declined (2)"; "is lent 01 90"; "is lent 01" ]
       "let fun ask 0 = [] | ask n =\n\
-       (ignore (I2c.exchange (d, 0w1, fn w => Buffer.buildInto (w, <<n:i32le>>)));\n\
+       (ignore (I2c.exchange (d, 1, fn w => Buffer.buildInto (w, <<n:i32le>>)));\n\
        case I2c.answer (d, fn reply => (Bytes.copyHeap reply, [n, n])) of\n\
        Ok (copy, ns) => (Bytes.length copy + List.length ns) :: ask (n - 1)\n\
        | Err I2c.Answer.Empty => ask (n - 1)\n\
        | Err I2c.Answer.NoAnswer => 40 :: ask (n - 1)\n\
-       | Err I2c.Answer.Timeout => 20 :: ask (n - 1))\n\
-       in List.foldl (op +) 0 (ask 5) end";
-    lends "a refusal's word where a reference would come back" ~devices:[ ("d", "I2c.device") ]
+       | Err I2c.Answer.Timeout => 20 :: ask (n - 1)\n\
+       | Err I2c.Answer.Unavailable => 10 :: ask (n - 1))\n\
+       in List.foldl (op +) 0 (ask 6) end";
+    lends "counts of a reply that no part has room for" ~devices:[ ("d", "I2c.device") ]
+      ~shows:[ "is declined (2)"; "is lent room for 4 bytes"; sends 212 ]
+      "let fun ask count = case I2c.exchange (d, count, fn _ => Ok ()) of Ok () => 2\n\
+       | Err I2c.Exchange.TooLarge => 70 | Err I2c.Exchange.Busy => 0\n\
+       | Err I2c.Exchange.Unavailable => 0 | Err (I2c.Exchange.Callback ()) => 0\n\
+       in ask 5 + ask ~1 + ask (~2147483647 - 1) + ask 4 end";
+    lends "a refusal's word where a reference would come back" ~devices:[ ("d", "Tag.device") ]
       ~shows:[ "is lent 6c 6d 37 35"; "is declined (1 2147483637)"; "process 0.0 returns" ]
       "let fun ask (0, names, total) = total + List.foldl (fn (name, k) => k + Bytes.length name) 0 names\n\
        | ask (n, names, total) =\n\
-       case I2c.identify (d, Bytes.copyHeap) of\n\
+       case Tag.identify (d, Bytes.copyHeap) of\n\
        Ok name => ask (n - 1, name :: names, total)\n\
-       | Err (I2c.Identify.Refused k) =>\n\
+       | Err (Tag.Identify.Refused k) =>\n\
        ask (n - 1, Bytes.copyHeap (Bytes.fromList [0w1, 0w2]) :: names, total + U32.toInt (k - 0w2147483600))\n\
        in ask (6, [], 0) end";
     lends "one operation inside another, and one on the device that is lent"

@@ -21,14 +21,16 @@ const smlm_operation_t runner_writer_operations[] = {
 const smlm_operation_t runner_bus_operations[] = {
 	{ .results = 1, .form = SMLM_FORM_TAKE, .units = 1 },	/* answer */
 	{ .arguments = 1, .results = 1, .form = SMLM_FORM_FILL,
-	    .units = 1 },					/* exchange */
+	    .units = 1 } };					/* exchange */
+const smlm_operation_t runner_tag_operations[] = {
 	{ .results = 2, .form = SMLM_FORM_TAKE, .units = 1 } };	/* identify */
 
 /* The number of each error case, one more than its place in name order. */
 enum { TAKE_CLOSED = 1, TAKE_EMPTY, TAKE_FAILED, TAKE_LOST };
 enum { SEND_BUSY = 1, SEND_CLOSED, SEND_FAILED };
-enum { ANSWER_EMPTY = 1, ANSWER_NO_ANSWER, ANSWER_TIMEOUT };
-enum { EXCHANGE_BUSY = 1 };
+enum { ANSWER_EMPTY = 1, ANSWER_NO_ANSWER, ANSWER_TIMEOUT,
+	ANSWER_UNAVAILABLE };
+enum { EXCHANGE_BUSY = 1, EXCHANGE_TOO_LARGE };
 enum { IDENTIFY_REFUSED = 1 };
 
 static uint64_t
@@ -241,7 +243,10 @@ typedef struct {
 
 static const outcome_t outcomes[] = { { 0, 2, { 0x01, 0x90 } },
 	{ ANSWER_TIMEOUT, 0, { 0 } }, { 0, 1, { 0x01 } },
-	{ ANSWER_NO_ANSWER, 0, { 0 } } };
+	{ ANSWER_NO_ANSWER, 0, { 0 } }, { ANSWER_UNAVAILABLE, 0, { 0 } } };
+
+/* The most bytes that go either way. */
+enum { BUS_ROOM = 4 };
 
 /* dropped is 1 where an outcome waits for its take. */
 static uint64_t
@@ -249,15 +254,19 @@ exchange_open(void *state, uint32_t count, uint32_t b, uint32_t c,
     smlm_lent_t *lent)
 {
 	runner_device_state_t *device = state;
+	uint32_t status = EXCHANGE_BUSY;
 
 	(void)b;
 	(void)c;
 	print_act(device, "opened", 1);
-	printf(" %" PRIu32, count);
-	if (!device->out && device->dropped == 0)
-		return (lend_room(device, 4, lent));
-	printf(" = declined %d\n", EXCHANGE_BUSY);
-	return (EXCHANGE_BUSY);
+	printf(" %" PRId32, (int32_t)count);
+	if (!device->out && device->dropped == 0) {
+		if (count <= BUS_ROOM)
+			return (lend_room(device, BUS_ROOM, lent));
+		status = EXCHANGE_TOO_LARGE;
+	}
+	printf(" = declined %" PRIu32 "\n", status);
+	return (status);
 }
 
 static void
@@ -332,7 +341,7 @@ identify_open(void *state, uint32_t a, uint32_t b, uint32_t c,
 	(void)a;
 	(void)b;
 	(void)c;
-	print_act(device, "opened", 2);
+	print_act(device, "opened", 0);
 	if (device->out || device->serial++ % 2 != 0) {
 		printf(" = declined %d %d\n", IDENTIFY_REFUSED, REFUSED_WITH);
 		return (words(IDENTIFY_REFUSED, REFUSED_WITH));
@@ -350,7 +359,7 @@ identify_close(void *state, uint32_t count)
 
 	(void)count;
 	device->out = false;
-	print_act(device, "closed", 2);
+	print_act(device, "closed", 0);
 	puts(" whole");
 }
 
@@ -368,7 +377,8 @@ never(void *state, uint32_t a, uint32_t b, uint32_t c)
 
 smlm_device_call_t *const runner_reader_calls[] = { reader_room, never };
 smlm_device_call_t *const runner_writer_calls[] = { never };
-smlm_device_call_t *const runner_bus_calls[] = { never, never, never };
+smlm_device_call_t *const runner_bus_calls[] = { never, never };
+smlm_device_call_t *const runner_tag_calls[] = { never };
 const smlm_scope_t runner_reader_scopes[] = { { .open = NULL },
 	{ .open = take_open, .close = take_close } };
 const smlm_scope_t runner_writer_scopes[] = { { .open = send_open,
@@ -376,5 +386,6 @@ const smlm_scope_t runner_writer_scopes[] = { { .open = send_open,
 const smlm_scope_t runner_bus_scopes[] = {
 	{ .open = answer_open, .close = answer_close },
 	{ .open = exchange_open, .close = exchange_close,
-	    .discard = exchange_discard },
+	    .discard = exchange_discard } };
+const smlm_scope_t runner_tag_scopes[] = {
 	{ .open = identify_open, .close = identify_close } };

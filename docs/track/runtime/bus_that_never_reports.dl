@@ -8,6 +8,9 @@ item(id: :bus_that_never_reports, title: "A bus whose driver never reports leave
     that waiting is useless. To build with the first controller (plan row M9b.8c, whose board case it
     is): a bound on the wait behind an abort, an answer of its own for every client of the bus, and the
     device's state for the health report, which no interface asks a driver for yet
-    (device_state_after_app_stop). spec/ownership and spec/tla/Device.tla have no such state either.
+    (device_state_after_app_stop). A part on an I2C bus has the case for it,
+    I2c.Exchange.Unavailable, which no driver answers and no conformance case
+    (runtime/test/i2c_cases.c) asks for until then. spec/ownership and spec/tla/Device.tla have no
+    such state either.
     """).
 }
