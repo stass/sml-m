@@ -52,15 +52,15 @@ let file classes devices =
   devices ^ app ^ String.concat "" (List.map (fun (name, _) -> process name) classes)
 
 let asked ?(classes = [ ("blink", [ pin "led" ]) ]) devices =
-  Result.bind (Manifest.read ~path:"blink.toml" (file classes devices)) (fun (manifest : Manifest.t) ->
-      let given (stated : Manifest.process_class) (name, devices) = (name, stated.table, devices) in
-      Device_table.requests manifest.devices ~kinds (List.map2 given manifest.classes classes))
+  Result.bind (Manifest.read ~path:"blink.toml" (file classes devices)) (fun manifest ->
+      Project_needs.requests manifest ~kinds (List.map snd classes))
 
 let table lines = "[devices]\n" ^ lines ^ "\n"
 
 (* {1 What is asked} *)
 
-let request device values : Container.request = { device; values; end_policy = 1 }
+let request device numbers : Container.request =
+  { device; values = List.map (fun number -> Container.Number number) numbers; end_policy = 1 }
 
 let asks () =
   let is what ?classes lines expected =
@@ -188,7 +188,7 @@ let refusals =
        of the two" );
     ( "a field of two classes", Some [ ("a", [ pin "led" ]); ("b", [ pin "led" ]) ], table "led = \"D7\"",
       "13:1: [[process]] the entries of the classes a and b both take a device led: each class needs \
-       an entry of its own, whose field has a name of its own, so that each has a line in [devices]" );
+       an entry of its own, whose field has a name of its own, so that each has a line of its own" );
     ("an empty name", None, table "led = \"\"", "2:1: [devices] led" ^ no_name "" ^ led_line);
     ( "a name with a control character", None, table "led = \"D7\\u001b[2J\"",
       "2:1: [devices] led" ^ no_name "D7\\027[2J" ^ led_line );
@@ -234,7 +234,12 @@ let answered lines =
     device <> "" && String.length device <= 31
     && String.for_all (fun c -> c > ' ' && is_printable c) device
     &&
-    match (field, values) with
+    let numbers =
+      List.concat_map (function Container.Number number -> [ number ] | Text _ -> []) values
+    in
+    List.length numbers = List.length values
+    &&
+    match (field, numbers) with
     | "led", [] -> end_policy >= 1 && end_policy <= 4
     | "x", [ address; fast; offset; pull ] ->
         end_policy = 1 && address >= 8 && address <= 119 && (fast = 0 || fast = 1) && offset >= -128

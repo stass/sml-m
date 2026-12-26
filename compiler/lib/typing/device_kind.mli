@@ -50,6 +50,10 @@ type structure = { structure : string; basis : bool; kinds : t list }
 (** The kind of the name, with its structure's, that one of the structures declares. *)
 val named : structure list -> string -> t
 
+(** [end_number kind word] is the number by which a request asks for that end
+    policy of [kind], if it is one: it counts from 1, in the order of [ends]. *)
+val end_number : t -> string -> int option
+
 (** The words that an operation's arguments cross in, and those of its answer:
     a status where it can fail, and the widest of its results and of what a case
     carries. *)

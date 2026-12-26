@@ -6,7 +6,9 @@
     completed from the lines builds the same image, as long as it is within
     [Toml_table.max_bytes], which some eight classes with these comments are.  A key that the class has no
     use for, the ring of a mailbox that nothing names or the allowance of a class
-    that never restarts, is a comment that says so. *)
+    that never restarts, is a comment that says so.  Behind the classes stands the
+    table [bluetooth] of a file that states it, with the identifier of each
+    service, each characteristic and the data, and whether the build derived it. *)
 
 (** [chain depth] is the functions whose frames stand at that depth, as the
     listing names them, those in the middle of a long chain only counted. *)

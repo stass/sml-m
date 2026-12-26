@@ -47,7 +47,7 @@ let image_with_code () =
       [ { code = code "LI r0,3\nNOP\n"; last_slot = 0; root_maps = [] };
         { code = code "LI r1,1\n"; last_slot = 1; root_maps = [] } ]
   in
-  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~classes:[] in
+  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~settings:[] ~classes:[] in
   let code = sections.code_section and table = sections.function_table in
   let directory_end = header_bytes + (7 * record_bytes) in
   let table_at = (directory_end + String.length code + 3) / 4 * 4 in
@@ -88,7 +88,7 @@ let image_with_code () =
 let largest_sections_fit () =
   let full = String.make Image.max_code_bytes '\000' in
   let sections = written [ { code = full; last_slot = 255; root_maps = [] } ] in
-  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~classes:[] in
+  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~settings:[] ~classes:[] in
   Alcotest.(check int) "total" (String.length image) (u32 image 8)
 
 let crc_check_value () =

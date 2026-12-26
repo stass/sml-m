@@ -25,13 +25,14 @@ val of_top : Toml_table.t -> t
     states it. *)
 val line : t -> string -> int option
 
-(** [requests table ~kinds classes] is what the image asks for each device that
-    [classes] take, by the name of its field, or why the table is refused, as
-    [Toml_table.read] says it.  [classes] are the process classes in the file's order,
-    each its name, its table and the devices that its entry takes, whose kinds
-    [kinds] declare. *)
-val requests :
-  t ->
-  kinds:Device_kind.structure list ->
-  (string * Toml_table.t * Process_entry.device list) list ->
-  ((string * Container.request) list, string) result
+(** Whether the file states a line for the device of that field. *)
+val states : t -> string -> bool
+
+(** [refuse_misplaced table field ~kind ~header ~line] refuses a line for the device
+    of [field], if there is one: a device of its [kind] is stated by [line] under
+    [header]. *)
+val refuse_misplaced : t -> string -> kind:string -> header:string -> line:string -> unit
+
+(** [requests table taken] is what the image asks for each device of [taken], by the
+    name of its field.  A refusal ends the [Toml_table.judged] around it. *)
+val requests : t -> Taken_device.t list -> (string * Container.request) list

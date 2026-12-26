@@ -1,0 +1,13 @@
+item(id: :bluetooth_service_without_characteristic, title: "A service without a characteristic builds, and the board has no such service", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    [bluetooth.service.lamp] with no characteristic under it, or with its id alone, is accepted and
+    changes nothing on the board: a service is what its characteristics have in common (design 31).
+    The build refuses only a list of the advertisement that names it, since the board would refuse
+    that. The listing shows the service with its identifier as if it were served. Options: (a) as it
+    is; (b) refuse the table, "has no characteristic: add one, or remove the table", which refuses
+    more than design 31 states; (c) a warning of the build. Recommended: (b), since a table without
+    effect is a line left out by mistake. The same choice for name = "", which now asks for the
+    board's own name as a file without the line does.
+    """).
+}

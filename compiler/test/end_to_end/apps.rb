@@ -261,6 +261,61 @@ module Apps
             /refused: need_kind_unknown/, "")
     end
 
+    # What smlm-inspect shows of the lamp of bluetooth/: the strings of its
+    # characteristic, a pin without one, and the name as the app's setting.
+    LAMP_NEEDS = <<~TEXT
+      needs: 3
+      need 0: class 0 "brightness", kind HEX
+        asks "BLUETOOTH", end policy 1
+        value 0: 1
+        value 1: 10 bytes 6272696768746e657373
+        value 2: 0 bytes
+        value 3: 16 bytes c329853705375a12836bd7fdfc04564a
+        value 4: 0
+        value 5: 0
+        value 6: 1
+        value 7: 16 bytes 321630de24e15ba1918fd611654781c7
+        value 8: 1
+      need 1: class 0 "led", kind HEX
+        asks "LED1", end policy 4
+      need 2: setting "advertisement", kind HEX
+        asks "BLUETOOTH", end policy 1
+        value 0: 0
+        value 1: 0 bytes
+        value 2: 0 bytes
+        value 3: 7 bytes 4d79206c616d70
+    TEXT
+    LAMP_PLACES = <<~TEXT
+      need 8 Bluetooth.characteristic brightness BLUETOOTH
+      need 2 Pin.output led LED1
+      need 4 Bluetooth.advertisement advertisement BLUETOOTH
+    TEXT
+
+    # A lamp with a characteristic and a name: the verifier admits what the build
+    # writes, the image holds what the lines state and the build derives, and the
+    # listing's tables make the same image as the lines.  A name alone is a setting
+    # of a program that takes no device.
+    def bluetooth_built
+      lamp = File.expand_path("bluetooth/lamp", __dir__)
+      image, places, listing = %w[img places txt].map { File.join(@output, "bluetooth.#{_1}") }
+      check("bluetooth: a build",
+            Apps.run(@smlmc, "build", "--listing", listing, "--places", places, "#{lamp}.toml", "#{lamp}.sml",
+                     image), 0, "", "")
+      shown = Apps.run(tool("smlm-inspect"), image).stdout.gsub(/(?<=kind )\h{16}$/, "HEX")
+      fail("bluetooth: smlm-inspect shows #{shown}") unless shown.start_with?(LAMP_NEEDS)
+      placed = File.read(places)
+      fail("bluetooth: the places are #{placed}") unless placed.start_with?(LAMP_PLACES)
+      manifest = File.join(@output, "bluetooth_listed.toml")
+      tables = File.read(listing)[/\Aproject file\n(.*?)^slots$/m, 1]
+      File.write(manifest, "[devices]\nled = \"LED1\"\n#{tables}")
+      listed = built(manifest, "#{lamp}.sml", "bluetooth_listed") or return
+      fail("bluetooth: another image of the listing's tables") unless FileUtils.identical?(image, listed)
+      File.write(manifest, "[bluetooth]\nname = \"Porch\"\n")
+      named = built(manifest, File.join(File.dirname(lamp), "nothing.sml"), "bluetooth_named") or return
+      shown = Apps.run(tool("smlm-inspect"), named).stdout
+      fail("a name alone: smlm-inspect shows #{shown}") unless shown.start_with?("needs: 1\nneed 0: setting ")
+    end
+
     # Every program of examples/, each a directory of one project, is built as a
     # person builds it, without a word of the compiler's.
     def examples_built
@@ -470,6 +525,7 @@ module Apps
       several_entries
       mailboxes_unused
       device_app_built
+      bluetooth_built
       examples_built
       programs_that_need_the_share
       smallest_project_file

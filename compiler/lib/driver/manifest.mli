@@ -77,6 +77,7 @@ type t = {
           derived *)
   classes : process_class list;  (** in the order the manifest lists them *)
   devices : Device_table.t;
+  bluetooth : Bluetooth_lines.t;
   app : Toml_table.t;  (** the [app] table *)
 }
 

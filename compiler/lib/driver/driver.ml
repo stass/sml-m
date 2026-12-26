@@ -490,6 +490,7 @@ type t = {
   messages : string;  (* what the listing says of the descriptors *)
   message_limit : int;
   classes : Container.process_class list;
+  settings : Container.need list;
   depths : Call_depth.depth list;  (* of the calls of each class *)
   warnings : string list;
   manifest : Manifest.t;
@@ -756,6 +757,7 @@ type prepared = {
   services : string list;
   message_limit : int;
   classes : App_messages.t -> Emit.program -> Call_depth.t -> int list -> sized list;
+  settings : Container.need list;
   manifest : Manifest.t;
   expansion : Combinator_expansion.t;
   accepted : Locality_check.accepted;
@@ -770,7 +772,7 @@ type prepared = {
    either as a stage does.  The program as written is lowered and put to every
    check here, whatever the options, so no choice changes a verdict on the
    source. *)
-let prepare_from ~typed ~class_names ~services ~entries ~message_limit ~on_limit ~classes ~manifest
+let prepare_from ~typed ~class_names ~services ~entries ~message_limit ~on_limit ~classes ~settings ~manifest
     ~path text =
   let names, authority = Core_name.program_names () in
   let elaborated = checked (typed (parsed ~path text)) in
@@ -783,12 +785,12 @@ let prepare_from ~typed ~class_names ~services ~entries ~message_limit ~on_limit
   let (_ : Emit.program -> Call_depth.t -> int list -> sized list) = classes messages in
   let expansion = Combinator_expansion.of_checked elaborated in
   let accepted = lowered authority expansion ~services messages mono in
-  { names; mono; sendable; messages; services; message_limit; classes; manifest; expansion;
+  { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; expansion;
     accepted }
 
 (* The build of a prepared program with [options]. *)
 let built options
-    { names; mono; sendable; messages; services; message_limit; classes; manifest; expansion;
+    { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; expansion;
       accepted } =
   let written = lazy (source options names mono messages accepted) in
   let coded =
@@ -831,6 +833,7 @@ let built options
       message_limit;
       classes = List.map (fun { built; _ } -> built) classes;
       depths = List.map (fun { depth; _ } -> depth) classes;
+      settings;
       warnings = List.concat_map (fun { cautions; _ } -> cautions) classes;
       manifest;
       services;
@@ -1031,13 +1034,7 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
             (List.combine manifest.classes taken))
     in
     let requests =
-      match
-        Device_table.requests manifest.devices ~kinds
-          (List.map2
-             (fun (stated : Manifest.process_class) devices ->
-               (stated.name, stated.table, devices))
-             manifest.classes taken)
-      with
+      match Project_needs.requests manifest ~kinds taken with
       | Ok requests -> requests
       | Error reason -> refuse reason
     in
@@ -1066,6 +1063,7 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
   prepare_from ~typed:(typed_app ~kinds manifest.classes)
     ~class_names:(List.map (fun (stated : Manifest.process_class) -> stated.name) manifest.classes)
     ~services ~entries ~message_limit ~on_limit:(limit_unstated manifest.app) ~classes
+    ~settings:(Project_needs.settings manifest ~kinds)
     ~manifest ~path text
 
 let app options ~kinds ~manifest ~path text =
@@ -1081,8 +1079,10 @@ let depths t = t.depths
 let warnings t = t.warnings
 let gives_code t = t.gives_code
 
-let device_kinds ~kinds ({ classes; _ } : t) =
-  let needs = List.concat_map (fun ({ needs; _ } : Container.process_class) -> needs) classes in
+let device_kinds ~kinds ({ classes; settings; _ } : t) =
+  let needs =
+    List.concat_map (fun ({ needs; _ } : Container.process_class) -> needs) classes @ settings
+  in
   let needed ({ identification; _ } : Device_kind.t) =
     List.exists (fun ({ kind; _ } : Container.need) -> String.equal kind identification) needs
   in
@@ -1149,14 +1149,14 @@ let debug_section t =
 let image ?(debug = false) t = caught (fun () ->
     let debug = if debug then debug_section t else None in
     Container.write ?debug t.sections t.shapes ~schemas:t.schemas ~constants:t.constants
-    ~message_limit:t.message_limit ~classes:t.classes)
+    ~message_limit:t.message_limit ~settings:t.settings ~classes:t.classes)
 
 let places ~kinds t =
   let name_of (need : Container.need) =
     let is_its ({ identification; _ } : Device_kind.t) = String.equal need.kind identification in
     (List.find is_its (device_kinds ~kinds t)).name
   in
-  Project_places.text t.manifest ~name_of t.classes
+  Project_places.text t.manifest ~name_of ~settings:t.settings t.classes
 
 let listing (t : t) =
   caught (fun () ->

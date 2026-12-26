@@ -342,7 +342,7 @@ check-end-to-end: stage-smlmc
 	  compiler/test/end_to_end/root_map_fault.exe \
 	  compiler/test/kind_samples.exe compiler/test/layout_facts/shape_image.exe
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
-	    smlmicro smlm smlm_no_boards engine_runner engine_runner_collects \
+	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
 	    app_runner_switch bench_runner_switch
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \

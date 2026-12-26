@@ -108,4 +108,5 @@ let text (manifest : Manifest.t) classes =
   ^ number manifest.app "max_message_bytes" manifest.max_message_bytes
   ^ String.concat ""
       (List.map2 (class_table ~sharing:(Shared_heap.slots manifest.classes)) manifest.classes classes)
+  ^ Bluetooth_needs.listing manifest.bluetooth
   ^ "\n"

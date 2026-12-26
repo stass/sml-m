@@ -1,6 +1,7 @@
 item(id: :identifier_hash_in_the_compiler, title: "The compiler needs SHA-1 for a derived Bluetooth identifier", severity: :medium) {
   serves(criterion: "inputs for Z1").
   tag(name: :design).
+  closed(as: :done, note: "A function of the compiler, Sha1, held to the vectors of FIPS 180-4 and of RFC 9562, A.4; the identifiers over it are held to every pair of spec/bluetooth/cases/identifiers.dl (test_bluetooth_lines).").
   body(text: """
     Design 31 derives an identifier by RFC 9562, 5.5, which is SHA-1 over the namespace and the
     text of spec/bluetooth. OCaml's standard library has MD5 and BLAKE2 and no SHA-1, and the

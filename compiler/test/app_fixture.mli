@@ -20,6 +20,7 @@ val process_class : string -> Manifest.process_class
 
 (** The devices table and the [app] table of an empty project file. *)
 val no_devices : Device_table.t
+val no_bluetooth : Bluetooth_lines.t
 
 (** The devices table that gives each field the value beside it, in TOML: the name
     of a board's entry, or a table with it. *)

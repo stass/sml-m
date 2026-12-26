@@ -9,11 +9,16 @@
 (** What an image asks for a need that policy leaves open: the board's name of a
     device, 1 to 31 printable characters without a space; the value of each
     parameter of its kind, in the order of their names; and an end policy, one
-    more than its place in the order of the names of its kind's. *)
-type request = { device : string; values : int list; end_policy : int }
+    more than its place in the order of the names of its kind's.  A parameter is a
+    number, or a string of any bytes, [Image.greatest_string_bytes] at most. *)
+type value = Number of int | Text of string
+
+type request = { device : string; values : value list; end_policy : int }
 
 (** A device that a process is handed: the identification of its kind, the
-    name of the field that has it, and the request that it carries, if any. *)
+    name of the field that has it, and the request that it carries, if any.  Or a
+    setting of the app, a device that is configured and that no process is handed,
+    whose name is the one that policy binds it by. *)
 type need = { kind : string; name : string; request : request option }
 
 (** A class's mailbox: the number of its message descriptor, the bytes of its
@@ -48,7 +53,7 @@ type process_class = {
   needs : need list;  (** the devices its process is handed, in their order *)
 }
 
-(** [write ?debug sections shapes ~schemas ~constants ~message_limit ~classes] is the
+(** [write ?debug sections shapes ~schemas ~constants ~message_limit ~settings ~classes] is the
     image holding them: the header of version 1, one directory record for each
     present kind in the order of their IDs, and the sections in that order,
     each at the first aligned offset after the one before it, with zero
@@ -56,7 +61,8 @@ type process_class = {
     section, the function table and the root-map table are [sections], the shape
     section [shapes], the schema section [schemas], the constant section
     [constants], and the quota section [message_limit], the most bytes a
-    message of the app encodes to, then the table of [classes]; the
+    message of the app encodes to, then the table of [classes] and [settings], of
+    which an image without one says nothing; the
     optional debug section is [debug] (Debug_section.write), or is left out.
     The header counts [classes].
 
@@ -66,7 +72,7 @@ type process_class = {
     bug here. *)
 val write : ?debug:string -> Code_sections.t -> Shape_section.t ->
   schemas:Schema_section.t -> constants:string ->
-  message_limit:int -> classes:process_class list -> string
+  message_limit:int -> settings:need list -> classes:process_class list -> string
 
 (** [crc32 bytes] is the IEEE reflected CRC-32 of [bytes], the checksum of
     the header's CRC field. *)

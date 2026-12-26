@@ -473,7 +473,7 @@ let stack_of_the_manifest () =
   in
   let app calls =
     let manifest : Manifest.t =
-      { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; app = App_fixture.no_table; classes = [ {
+      { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; app = App_fixture.no_table; classes = [ {
         name = "app";
         entry = { qualifiers = []; name = "main" };
         start = 1;

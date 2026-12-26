@@ -118,6 +118,19 @@ let texts table key =
   | exception Otoml.Type_error _ ->
     refuse_key table key " is not an array of strings"
 
+let numbers_or_none table key =
+  match Otoml.get_array (fun value -> Otoml.get_integer value) (member table key) with
+  | numbers -> Some numbers
+  | exception Otoml.Type_error _ -> None
+
+let listed = function
+  | [] -> ""
+  | [ item ] -> item
+  | items ->
+    let before = List.filteri (fun at _ -> at < List.length items - 1) items in
+    let last = List.nth items (List.length items - 1) in
+    String.concat ", " before ^ " and " ^ last
+
 let absent parent ~header = { parent with header; at = []; members = [] }
 
 let without table key =
@@ -176,6 +189,28 @@ let is_blank c = c = ' ' || c = '\t'
 let is_bare_key_byte = function
   | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' -> true
   | _ -> false
+
+let spelled_text text =
+  let spelled at =
+    let decoded = String.get_utf_8_uchar text at in
+    let character = Uchar.utf_decode_uchar decoded in
+    let code = Uchar.to_int character in
+    ( Uchar.utf_decode_length decoded,
+      if code = Char.code '"' || code = Char.code '\\' then Printf.sprintf "\\%c" (Char.chr code)
+      else if code >= 0x20 && code < 0x7F then String.make 1 (Char.chr code)
+      else if code <= 0xFFFF then Printf.sprintf "\\u%04X" code
+      else Printf.sprintf "\\U%08X" code )
+  in
+  let rec from at =
+    if at >= String.length text then []
+    else
+      let length, written = spelled at in
+      written :: from (at + length)
+  in
+  "\"" ^ String.concat "" (from 0) ^ "\""
+
+let spelled_key key =
+  if key <> "" && String.for_all is_bare_key_byte key then key else spelled_text key
 
 (* Whether a word stands at the column [column] of [line], from 1, where a value
    does: text whose quotes were left out. *)

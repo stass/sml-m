@@ -37,7 +37,8 @@ type restart = {
   window_ms : int;
 }
 
-type request = { device : string; values : int list; end_policy : int }
+type value = Number of int | Text of string
+type request = { device : string; values : value list; end_policy : int }
 type need = { kind : string; name : string; request : request option }
 
 type process_class = {
@@ -53,7 +54,8 @@ type process_class = {
   needs : need list;
 }
 
-(* A request as its bytes: the header, the values and the name. *)
+(* A request as its bytes: the header, the values, the name and the bytes of the
+   values that are strings. *)
 let request_text { device; values; end_policy } =
   if
     String.length device = 0
@@ -67,19 +69,29 @@ let request_text { device; values; end_policy } =
   put head ~base:0 Image.device_request_value_count (List.length values);
   put head ~base:0 Image.device_request_end_policy end_policy;
   put head ~base:0 Image.device_request_name_bytes (String.length device);
-  let value number =
+  let halves ~low ~high =
     let bytes = Bytes.make Image.request_value_size '\000' in
-    put bytes ~base:0 Image.request_value_low (number land 0xffff_ffff);
-    put bytes ~base:0 Image.request_value_high ((number asr 32) land 0xffff_ffff);
+    put bytes ~base:0 Image.request_value_low low;
+    put bytes ~base:0 Image.request_value_high high;
     Bytes.to_string bytes
   in
-  Bytes.to_string head ^ String.concat "" (List.map value values) ^ device
+  let value = function
+    | Number number ->
+      halves ~low:(number land 0xffff_ffff) ~high:((number asr 32) land 0xffff_ffff)
+    | Text text when String.length text <= Image.greatest_string_bytes ->
+      halves ~low:(String.length text) ~high:Image.string_value
+    | Text _ -> invalid_arg "Container: a string of more bytes than a request holds"
+  in
+  let bytes = function Number _ -> "" | Text text -> text in
+  String.concat ""
+    ((Bytes.to_string head :: List.map value values) @ (device :: List.map bytes values))
 
 (* The quota section: the message limit and the count of restarts, then the
-   table of process classes, the table of restarts and the table of the needs of
-   the classes, each one entry after another, then the names of the needs, and
+   table of process classes, the table of restarts, the count of the settings where
+   there are any, and the table of the needs, those of the classes and then the
+   settings, each table one entry after another, then the names of the needs, and
    last their requests. *)
-let quota_section ~message_limit classes =
+let quota_section ~message_limit ~settings classes =
   let restarts =
     List.concat
       (List.mapi
@@ -88,8 +100,9 @@ let quota_section ~message_limit classes =
          classes)
   in
   let restarts_at = Image.app_quota_size + (List.length classes * Image.process_class_size) in
-  let needs = List.concat_map (fun { needs; _ } -> needs) classes in
-  let needs_at = restarts_at + (List.length restarts * Image.class_restart_size) in
+  let needs = List.concat_map (fun { needs; _ } -> needs) classes @ settings in
+  let settings_at = restarts_at + (List.length restarts * Image.class_restart_size) in
+  let needs_at = settings_at + if settings = [] then 0 else Image.app_settings_size in
   let names_at = needs_at + (List.length needs * Image.process_need_size) in
   let names = String.concat "" (List.map (fun { name; _ } -> name) needs) in
   let request_of { request; _ } = Option.fold ~none:"" ~some:request_text request in
@@ -127,6 +140,8 @@ let quota_section ~message_limit classes =
       put Image.class_restart_restart_limit limit;
       put Image.class_restart_restart_window_ms window_ms)
     restarts;
+  if settings <> [] then
+    put section ~base:settings_at Image.app_settings_count (List.length settings);
   Bytes.blit_string names 0 section names_at (String.length names);
   Bytes.blit_string asked 0 section requests_at (String.length asked);
   let ends texts =
@@ -151,7 +166,7 @@ let quota_section ~message_limit classes =
 (* The bytes of the section of [kind], or [None] for the optional kind,
    which the image leaves out. *)
 let contents ~debug (sections : Code_sections.t) (shapes : Shape_section.t) (schemas : Schema_section.t)
-    constants ~message_limit classes
+    constants ~message_limit ~settings classes
     (kind : Image.section_kind) =
   match kind with
   | Code -> Some sections.code_section
@@ -159,7 +174,7 @@ let contents ~debug (sections : Code_sections.t) (shapes : Shape_section.t) (sch
   | Shapes -> Some (shapes :> string)
   | Root_maps -> Some sections.root_map_table
   | Constants -> Some constants
-  | Needs_quotas_and_process_classes -> Some (quota_section ~message_limit classes)
+  | Needs_quotas_and_process_classes -> Some (quota_section ~message_limit ~settings classes)
   | Message_schemas -> Some (schemas :> string)
   | Debug_metadata -> debug
 
@@ -175,14 +190,14 @@ let placed present ~after =
       (start + String.length bytes, (kind, start, bytes)))
     after present
 
-let header image ~total ~count ~classes =
+let header image ~total ~count ~classes ~settings =
   let put = put image ~base:0 in
   put Image.header_magic Image.magic;
   put Image.header_major Image.major_version;
   put Image.header_minor Image.minor_version;
   put Image.header_header_bytes Image.header_size;
   put Image.header_total_bytes total;
-  put Image.header_required_features 0;
+  put Image.header_required_features (if settings = [] then 0 else Image.settings_feature);
   put Image.header_directory_offset Image.header_size;
   put Image.header_section_count count;
   put Image.header_cost_profile Image.cost_profile;
@@ -200,13 +215,13 @@ let section image index (kind, start, bytes) =
   put Image.directory_record_bytes (String.length bytes);
   Bytes.blit_string bytes 0 image start (String.length bytes)
 
-let write ?debug sections shapes ~schemas ~constants ~message_limit ~classes =
+let write ?debug sections shapes ~schemas ~constants ~message_limit ~settings ~classes =
   let present =
     List.filter_map
       (fun kind ->
         Option.map
           (fun bytes -> (kind, bytes))
-          (contents ~debug sections shapes schemas constants ~message_limit classes kind))
+          (contents ~debug sections shapes schemas constants ~message_limit ~settings classes kind))
       Image.section_kind_list
   in
   let count = List.length present in
@@ -216,7 +231,7 @@ let write ?debug sections shapes ~schemas ~constants ~message_limit ~classes =
   let last_end, records = placed present ~after:directory_end in
   let total = aligned last_end in
   let image = Bytes.make total '\000' in
-  header image ~total ~count ~classes:(List.length classes);
+  header image ~total ~count ~classes:(List.length classes) ~settings;
   List.iteri (section image) records;
   put image ~base:0 Image.header_crc32 (crc32_of_bytes image);
   Bytes.to_string image

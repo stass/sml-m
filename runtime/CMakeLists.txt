@@ -374,9 +374,17 @@ if(NOT CMAKE_CROSSCOMPILING)
 	    PUBLIC ${smlm_root}/tools/smlm-inspect PRIVATE src)
 	target_link_libraries(smlm_schema_text PRIVATE smlm_tables)
 
+	# Its reader of the section on needs, a library of its own as well.
+	add_library(smlm_needs_text STATIC
+	    ${smlm_root}/tools/smlm-inspect/needs_text.c)
+	target_include_directories(smlm_needs_text
+	    PUBLIC ${smlm_root}/tools/smlm-inspect PRIVATE src)
+	target_link_libraries(smlm_needs_text PRIVATE smlm_section_file
+	    smlm_tables)
+
 	add_executable(smlm-inspect ${smlm_root}/tools/smlm-inspect/smlm-inspect.c)
 	target_include_directories(smlm-inspect PRIVATE src)
-	target_link_libraries(smlm-inspect PRIVATE smlm_schema_text
+	target_link_libraries(smlm-inspect PRIVATE smlm_schema_text smlm_needs_text
 	    smlm_section_file smlmicro smlm_tables)
 
 	# smlm, which runs images on this host over the runtime and the POSIX

@@ -52,7 +52,19 @@ val refuse_key : t -> string -> ('a, unit, string, 'b) format4 -> 'a
 (** [shown text] is [text] as a refusal shows it. *)
 val shown : string -> string
 
+(** [listed items] is [items] as a refusal lists them: a, b and c. *)
+val listed : string list -> string
+
 (** {1 Keys} *)
+
+(** [spelled_text text] is the string of TOML that is [text], in its quotes and in
+    printable ASCII whatever [text] holds; a byte that is no UTF-8 is spelled as
+    U+FFFD. *)
+val spelled_text : string -> string
+
+(** [spelled_key key] is [key] as a file spells it: one that is more than letters,
+    digits, underscores and dashes stands in quotes. *)
+val spelled_key : string -> string
 
 (** The keys of a table, as they are spelled. *)
 val keys : t -> string list
@@ -79,6 +91,9 @@ val between : t -> string -> least:int -> most:int -> int
 
 (** An array of strings. *)
 val texts : t -> string -> string list
+
+(** An array of integers; [None] for another value. *)
+val numbers_or_none : t -> string -> int list option
 
 (** {1 What a table leaves out} *)
 

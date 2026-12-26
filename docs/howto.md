@@ -74,7 +74,7 @@ M0 in progress (repo + skeletons). Today:
   admission.c, judges the size). Settings (needs owned by the app): last
   entries of the table of needs, counted ahead of it under the header's feature
   bit `settings_feature`; policy names them by `SMLM_OWNER_APP`. A kind declares
-  them by `type = "bytes"`, `setting = true`; no line of `[devices]` states a string. `need_count` =
+  them by `type = "bytes"`, `setting = true`; no line of `[devices]` states a string. Writer: `Container` (`Text`, `~settings`); `smlm-inspect IMAGE` shows both, names in quotes. `need_count` =
   all needs, `smlm_class_needs` = those an instruction or a process has. In the
   record (bound.c) a device's strings follow its values in whole values
   (`device_values`, `smlm_held_strings`), and a row w/ `devices` 0 = a setting (`smlm_held_setting`).
@@ -192,7 +192,8 @@ M0 in progress (repo + skeletons). Today:
   `Layout.shapes ~messages`, `with_singletons` for `Constant_section.place`:
   shapes + singletons only a message names; `Driver.descriptors` = none until
   an operation takes a message; listing part `Message_listing`; read back by
-  `tools/smlm-inspect` (`schema_text.h`, fuzz target `fuzz_schemas.c`);
+  `tools/smlm-inspect` (`schema_text.h`, fuzz target `fuzz_schemas.c`; needs + settings
+  `needs_text.h`, `fuzz_needs.c`);
   admitted by `runtime/src/schemas.c` (one forward pass per growth of a
   counted object; its pass record = `SMLM_SCHEMAS_SCRATCH_BYTES` of the
   working memory of a load whose image has the section); rules =
@@ -285,6 +286,14 @@ M0 in progress (repo + skeletons). Today:
   `Driver.app` against the entries' devices + kinds -> each need's request; the
   key words `at`, `end` = `Kind.name_key`, `Kind.end_key`. Tests
   `test/test_device_table.ml` (each refusal by its whole text; hostile tables).
+  `[bluetooth]`: `Bluetooth_lines` (`Manifest.read`: the lines alone, each held to
+  `spec/bluetooth`) -> `Bluetooth_needs` (against what the entries take: requests, the
+  setting, the listing's part); `Project_needs` = the one place that divides an app's devices
+  between the two tables (by kind name). Identifiers `Bluetooth_identifier` (over `Sha1`), the
+  packet whose size is the fit `Bluetooth_advertisement`; both held to `spec/bluetooth/cases` by
+  `test/test_bluetooth_lines.ml`, whose first argument is that directory. A new parameter of the
+  two kinds = a case of `of_characteristic` / `of_advertisement` (missing: internal error on every
+  build that has such a line). Whole program: `test/end_to_end/bluetooth/` (`Suite#bluetooth_built`).
   C of the kinds: `smlmc kinds [--kinds FILE]... DIRECTORY` (`Kinds_c.files`,
   pure; `Cli.kinds`; written all or none by `Smlmc.all_files`): a header per
   kind, `smlm_kinds.{h,c}` (the table), `smlm_kinds_fake.{h,c}` (adapters of

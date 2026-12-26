@@ -78,6 +78,7 @@ let manifest text =
 
 let process_class lines = List.hd (manifest ("[[process]]\n" ^ lines)).classes
 let no_devices = (manifest "").devices
+let no_bluetooth = (manifest "").bluetooth
 
 let devices bound =
   let line (field, entry) = Printf.sprintf "%s = %s\n" field entry in

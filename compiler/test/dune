@@ -859,6 +859,15 @@
 
 
 (test
+ (name test_bluetooth_lines)
+ (modules test_bluetooth_lines)
+ (deps
+  (glob_files %{workspace_root}/spec/bluetooth/cases/*.dl))
+ (action
+  (run %{test} %{workspace_root}/spec/bluetooth/cases))
+ (libraries tables syntax typing code basis driver str alcotest qcheck-core qcheck-alcotest))
+
+(test
  (name test_device_table)
  (modules test_device_table)
  (libraries tables syntax typing code driver alcotest qcheck-core qcheck-alcotest))

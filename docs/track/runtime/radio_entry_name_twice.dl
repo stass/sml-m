@@ -1,0 +1,12 @@
+item(id: :radio_entry_name_twice, title: "The board's name of its radio and the most lines of a service are written by hand in two places", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    BLUETOOTH, the entry that every need of [bluetooth] asks for, is text in the compiler
+    (bluetooth_needs.ml) and in the desk's table of devices (runtime/ports/posix/board_desk.c), and
+    will be in the board's: were they to differ, every such app would be refused at its load.
+    Likewise 256, the lines of one service that a request can number, is in bluetooth_lines.ml and
+    follows from the type of the kind's parameter place (basis/kinds/bluetooth.toml). Make the name
+    a text_constant of spec/bluetooth and the count a constant, which test_kind.ml then holds the
+    declaration to as it holds the other bounds. Before Z1.N8g, which writes the board's table.
+    """).
+}

@@ -5,15 +5,6 @@ open Toml_table
 (* The top level of the file. *)
 type t = Toml_table.t
 
-(* A device that an entry takes: the field that has it, its kind, and the name
-   and the [[process]] table of the class. *)
-type taken = {
-  field : string;
-  kind : Device_kind.t;
-  process_class : string;
-  process : Toml_table.t;
-}
-
 let key = "devices"
 let header = "[devices]"
 
@@ -30,24 +21,6 @@ let of_top top =
   top
 
 (* {1 What a refusal says to write} *)
-
-let listed = function
-  | [] -> ""
-  | [ item ] -> item
-  | items ->
-    let before = List.filteri (fun at _ -> at < List.length items - 1) items in
-    let last = List.nth items (List.length items - 1) in
-    String.concat ", " before ^ " and " ^ last
-
-(* A field as a key of TOML.  A name of letters with a prime, or one of symbols,
-   stands in quotes there. *)
-let spelled_key field =
-  let is_bare = function
-    | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '-' -> true
-    | _ -> false
-  in
-  if String.for_all is_bare field then field
-  else "\"" ^ String.concat "\\\\" (String.split_on_char '\\' field) ^ "\""
 
 (* What a line shows for a parameter: a number that it admits, or the
    parameter's own name in capitals, in whose place one of its words goes. *)
@@ -68,7 +41,7 @@ let choice ({ parameter; values; _ } : Device_kind.parameter) =
 let is_required ({ default; _ } : Device_kind.parameter) = default = None
 
 (* The line of a device, with each parameter that has no default. *)
-let line { field; kind; _ } =
+let line { Taken_device.field; kind; _ } =
   let required = List.filter is_required kind.parameters in
   let stated (parameter : Device_kind.parameter) =
     Printf.sprintf ", %s = %s" parameter.parameter (shown_value parameter)
@@ -111,7 +84,7 @@ let name_at table key taken =
 
 (* Refuses the first parameter that has neither a default nor, as [is_stated]
    says of its name, a value in the line of the device. *)
-let refuse_unstated table ({ field; kind; _ } as taken) ~is_stated =
+let refuse_unstated table ({ Taken_device.field; kind; _ } as taken) ~is_stated =
   let is_missing (parameter : Device_kind.parameter) =
     is_required parameter && not (is_stated parameter.parameter)
   in
@@ -136,10 +109,8 @@ let refuse_unknown stated (kind : Device_kind.t) =
 
 (* The number of what the device does when the app ends, which counts from 1:
    what its line states or, where that states nothing, the kind's default. *)
-let end_policy stated ({ ends; default_end; name; _ } : Device_kind.t) =
-  let numbered word =
-    Option.map succ (List.find_index (String.equal word) ends)
-  in
+let end_policy stated ({ ends; default_end; name; _ } as kind : Device_kind.t) =
+  let numbered = Device_kind.end_number kind in
   match stated with
   | Some stated when states stated Kind.end_key -> (
     match Option.bind (text_or_none stated Kind.end_key) numbered with
@@ -151,7 +122,7 @@ let end_policy stated ({ ends; default_end; name; _ } : Device_kind.t) =
   | Some _ | None -> Option.get (numbered default_end)
 
 (* What the line of a device asks for: the name alone, or a table. *)
-let request table ({ field; kind; _ } as taken) : Container.request =
+let request table ({ Taken_device.field; kind; _ } as taken) : Container.request =
   let device, stated =
     match Toml_table.table table field ~header:(header ^ " " ^ shown field) with
     | None ->
@@ -174,37 +145,16 @@ let request table ({ field; kind; _ } as taken) : Container.request =
       Kind.value_at stated parameter values
     | Some _ | None -> Option.get default
   in
-  let values = List.map value kind.parameters in
+  let values = List.map (fun of_kind -> Container.Number (value of_kind)) kind.parameters in
   { device; values; end_policy = end_policy stated kind }
 
 (* {1 The table} *)
 
-(* Applies [judge] to each item and those before it, the nearest first. *)
-let each_with_earlier judge items =
-  let judged earlier item =
-    judge earlier item;
-    item :: earlier
-  in
-  let (_ : _ list) = List.fold_left judged [] items in
-  ()
-
-let refuse_shared_field =
-  each_with_earlier (fun earlier { field; process; process_class; _ } ->
-      let has_field other = String.equal other.field field in
-      Option.iter
-        (fun other ->
-          refuse process
-            "the entries of the classes %s and %s both take a device %s: each \
-             class needs an entry of its own, whose field has a name of its \
-             own, so that each has a line in %s"
-            other.process_class process_class field header)
-        (List.find_opt has_field earlier))
-
 let refuse_untaken table taken =
   let is_taken key =
-    List.exists (fun { field; _ } -> String.equal field key) taken
+    List.exists (fun { Taken_device.field; _ } -> String.equal field key) taken
   in
-  let told { field; kind; _ } = Printf.sprintf "%s (%s)" field kind.name in
+  let told { Taken_device.field; kind; _ } = Printf.sprintf "%s (%s)" field kind.name in
   List.iter
     (fun key ->
       if not (is_taken key) then
@@ -217,7 +167,7 @@ let refuse_untaken table taken =
             (listed (List.map told taken)))
     (keys table)
 
-let refuse_unnamed table ({ field; _ } as taken) =
+let refuse_unnamed table ({ Taken_device.field; _ } as taken) =
   if not (states table field) then
     refuse table "has no line for %s, which the program takes: add %s" field
       (line taken)
@@ -235,36 +185,25 @@ let identity (kind : Device_kind.t) (request : Container.request) =
 (* A name, the kind it is used as and the identity tell one device of the board
    from another. *)
 let refuse_repeated table =
-  each_with_earlier
-    (fun earlier ({ field; kind; _ }, (request : Container.request)) ->
-      let is_same (other, (asked : Container.request)) =
+  Taken_device.each_with_earlier
+    (fun earlier ({ Taken_device.field; kind; _ }, (request : Container.request)) ->
+      let is_same ((other : Taken_device.t), (asked : Container.request)) =
         String.equal asked.device request.device
         && String.equal other.kind.name kind.name
         && identity kind asked = identity kind request
       in
       let others = List.map (fun name -> "another " ^ name) kind.identity in
       Option.iter
-        (fun (other, _) ->
+        (fun ((other : Taken_device.t), _) ->
           refuse_key table field
             ": %s has the device \"%s\" already: write %s for one of the two"
             other.field request.device
             (String.concat " or " ("another name" :: others)))
         (List.find_opt is_same earlier))
 
-(* The devices that [classes] take. *)
-let taken_by classes ~kinds =
-  List.concat
-    (List.map
-       (fun (process_class, process, devices) ->
-         List.map
-           (fun ({ field; kind } : Process_entry.device) ->
-             { field; kind = Device_kind.named kinds kind; process_class; process })
-           devices)
-       classes)
-
 (* A line has no way to state a string of bytes, and no default stands for one.
    So no device that is asked for has a parameter of that form. *)
-let refuse_string { field; kind; process_class; process } =
+let refuse_string { Taken_device.field; kind; process_class; process } =
   Option.iter
     (fun ({ parameter; _ } : Device_kind.parameter) ->
       refuse process
@@ -282,26 +221,36 @@ let requests_of table taken =
     List.map
       (fun key ->
         let device =
-          List.find (fun { field; _ } -> String.equal field key) taken
+          List.find (fun { Taken_device.field; _ } -> String.equal field key) taken
         in
         (device, request table device))
       (keys table)
   in
   refuse_repeated table asked;
-  List.map (fun ({ field; _ }, request) -> (field, request)) asked
+  List.map (fun ({ Taken_device.field; _ }, request) -> (field, request)) asked
 
-let requests top ~kinds classes =
-  judged (fun () ->
-      let taken = taken_by classes ~kinds in
-      List.iter refuse_string taken;
-      refuse_shared_field taken;
-      match (table_of top, taken) with
-      | Some table, _ -> requests_of table taken
-      | None, [] -> []
-      | None, ({ process; process_class; field; _ } as first) :: _ ->
-        let table = absent top ~header in
-        refuse process "the entry of the class %s takes a device %s, and %s: %s"
-          process_class field (without table field) (adding table (line first)))
+let requests top taken =
+  List.iter refuse_string taken;
+  match (table_of top, taken) with
+  | Some table, _ -> requests_of table taken
+  | None, [] -> []
+  | None, ({ process; process_class; field; _ } as first) :: _ ->
+    let table = absent top ~header in
+    refuse process "the entry of the class %s takes a device %s, and %s: %s"
+      process_class field (without table field) (adding table (line first))
+
+let refuse_misplaced top field ~kind ~header ~line =
+  Option.iter
+    (fun table ->
+      if Toml_table.states table field then
+        refuse_key table field ": a %s is stated under %s: write %s there, and remove this line" kind
+          header line)
+    (table_of top)
+
+let states top field =
+  match table_of top with
+  | Some table -> Toml_table.states table field
+  | None -> false
 
 let line top field =
   Option.bind (table_of top) (fun table -> Toml_table.line_of_key table field)

@@ -42,6 +42,9 @@ let named structures kind =
     (fun ({ name; _ } : t) -> String.equal name kind)
     (List.concat_map (fun { kinds; _ } -> kinds) structures)
 
+let end_number { ends; _ } word =
+  Option.map succ (List.find_index (String.equal word) ends)
+
 let scalar_words = function
   | Bool -> 1
   | Integer integer ->

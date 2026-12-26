@@ -24,6 +24,7 @@ type t = {
   max_message_bytes : int;
   classes : process_class list;
   devices : Device_table.t;
+  bluetooth : Bluetooth_lines.t;
   app : Toml_table.t;
 }
 
@@ -271,11 +272,13 @@ let app_table top =
     | None -> refuse_key top "app" " is not an %s table" header
 
 let judged top =
-  takes_only top [ "app"; "process"; Device_table.key ] ~file ~idle:idle_tables;
+  takes_only top [ "app"; "process"; Device_table.key; Bluetooth_lines.key ] ~file ~idle:idle_tables;
   let app = app_table top in
   let max_message_bytes = max_message_bytes app in
-  { max_message_bytes; classes = processes (class_tables top); devices = Device_table.of_top top;
-    app }
+  let classes = processes (class_tables top) in
+  let devices = Device_table.of_top top in
+  { max_message_bytes; classes; devices;
+    bluetooth = Bluetooth_lines.of_top top ~is_device:(Device_table.states devices); app }
 
 let read = Toml_table.read judged
 let none = judged Toml_table.none

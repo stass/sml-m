@@ -1864,6 +1864,15 @@ target_link_libraries(test_schema_text PRIVATE smlm_fuzz_schemas)
 target_compile_definitions(test_schema_text PRIVATE
     "SMLM_FUZZ_SCHEMAS_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/schemas\""
     "SMLM_SCHEMAS_EVERY_HEX=\"${smlm_root}/spec/bytes/schemas_every.hex\"")
+# The fuzz target of the reader of the section on needs (fuzz_needs.h), for
+# test_needs_text and for fuzz_needs_seeds, which writes its seed corpus.
+add_library(smlm_fuzz_needs STATIC fuzz_needs.c)
+target_include_directories(smlm_fuzz_needs PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(smlm_fuzz_needs PUBLIC smlm_needs_text smlm_tables)
+target_link_libraries(test_needs_text PRIVATE smlm_fuzz_needs)
+add_executable(fuzz_needs_seeds fuzz_needs_seeds.c)
+target_link_libraries(fuzz_needs_seeds PRIVATE smlm_fuzz_needs)
 # smlm-inspect run as a program.
 add_test(NAME smlm_inspect_tool COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/inspect_tool.rb $<TARGET_FILE:smlm-inspect>
@@ -3567,6 +3576,10 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_schemas PRIVATE smlm_schema_text)
 	target_link_options(fuzz_schemas PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_needs fuzz_needs.c)
+	target_link_libraries(fuzz_needs PRIVATE smlm_needs_text smlm_tables)
+	target_link_options(fuzz_needs PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_tables fuzz_tables.c fuzz_tables_entry.c)
 	target_include_directories(fuzz_tables PRIVATE
 	    ${PROJECT_SOURCE_DIR}/src)
@@ -3614,6 +3627,7 @@ if(SMLM_FUZZER)
 	        --fuzz board_text:$<TARGET_FILE:fuzz_board_text>:$<TARGET_FILE:fuzz_board_text_seeds>
 	        --fuzz serial_board:$<TARGET_FILE:fuzz_serial_board>:$<TARGET_FILE:fuzz_serial_board_seeds>
 	        --fuzz schemas:$<TARGET_FILE:fuzz_schemas>:$<TARGET_FILE:fuzz_schemas_seeds>
+	        --fuzz needs:$<TARGET_FILE:fuzz_needs>:$<TARGET_FILE:fuzz_needs_seeds>
 	        --fuzz tables:$<TARGET_FILE:fuzz_tables>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_tables_seeds
 	        --fuzz messages:$<TARGET_FILE:fuzz_messages>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_messages_seeds
 	        --fuzz decode:$<TARGET_FILE:fuzz_decode>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_decode_seeds
@@ -3628,7 +3642,8 @@ if(SMLM_FUZZER)
 	    fuzz_slot fuzz_slot_seeds fuzz_loader fuzz_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds
 	    fuzz_serial_board fuzz_serial_board_seeds
-	    fuzz_schemas fuzz_schemas_seeds fuzz_tables
+	    fuzz_schemas fuzz_schemas_seeds fuzz_needs fuzz_needs_seeds
+	    fuzz_tables
 	    fuzz_messages fuzz_decode fuzz_characteristic
 	    fuzz_characteristic_seeds fuzz_bluetooth_check
 	    fuzz_bluetooth_check_seeds test_schedules)
