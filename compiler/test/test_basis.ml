@@ -604,7 +604,10 @@ let expected_types =
       "Time.reached : Time.instant -> bool";
       "Service.send : 'a service * local 'a -> (unit, sendError) result";
       "Service.whereis : 'a service -> 'a pid option";
-      "Bluetooth.count : Bluetooth.characteristic -> int" ]
+      "Bluetooth.count : Bluetooth.characteristic -> int";
+      "Bluetooth.read : Bluetooth.characteristic -> bytes";
+      "Bluetooth.write : Bluetooth.characteristic * bytes -> (unit, error) result";
+      "Bluetooth.advertise : Bluetooth.advertisement * bytes -> (unit, error) result" ]
 
 let after_dot line =
   let name_end = Option.value (String.index_opt line ' ') ~default:(String.length line) in

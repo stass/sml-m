@@ -345,8 +345,9 @@ let library_over_a_kind () =
     "fun main ({lamp} : {lamp : Lamp.light}) = Pin.set (lamp, true)\n"
 
 (* What a program has of Bluetooth: the two types, which are devices that it may
-   watch, and [count].  What the kind lends is no program's: the names are refused,
-   and are bound where the made structure is handed to the program as any other. *)
+   watch, [count], and calls that copy whole values.  What the kind lends is no
+   program's: a name of it is refused, or is another function, and is the kind's
+   where the made structure is handed to the program as any other. *)
 let bluetooth () =
   let typed kinds text =
     Result.bind
@@ -367,6 +368,12 @@ let bluetooth () =
     \  {button : Bluetooth.characteristic, led : Pin.output, data : Bluetooth.advertisement}, inbox) =\n\
     \  (ignore (Process.watch (button, inbox, Pressed));\n\
     \   case Process.receive inbox of Pressed => Pin.set (led, pressed button))\n";
+  is released "the calls" (Ok ())
+    "fun kept (c : Bluetooth.characteristic, d : Bluetooth.advertisement) =\n\
+    \  let val value : bytes = Bluetooth.read c in\n\
+    \    case (Bluetooth.write (c, value), Bluetooth.advertise (d, value)) of\n\
+    \      (Err Bluetooth.TooLong, _) => NONE | (_, Err Bluetooth.TooLong) => NONE | (Ok (), Ok ()) => SOME value\n\
+    \  end\n";
   is released "the other kind"
     (Error
        "p.sml:1:80: type mismatch in the argument of an application: expected \
@@ -381,9 +388,14 @@ let bluetooth () =
       is made_visible (text ^ ", unhidden") (Ok ()) text)
     [ ("val e = Bluetooth.Read.Empty\n", "p.sml:1:9: this structure name is not bound");
       ("fun first c = Bluetooth.read (c, fn view => U8.toInt (Bytes.sub (view, 0)))\n",
-       "p.sml:1:15: this name is not bound");
-      ("fun empty c = Bluetooth.write (c, fn _ => Ok ())\n", "p.sml:1:15: this name is not bound");
-      ("fun silent d = Bluetooth.advertise (d, fn _ => Ok ())\n", "p.sml:1:16: this name is not bound") ]
+       "p.sml:1:30: type mismatch in the argument of an application: expected \
+        Bluetooth.characteristic, found 'a * (bytes -> int)");
+      ("fun empty c = Bluetooth.write (c, fn _ => Ok ())\n",
+       "p.sml:1:31: type mismatch in the argument of an application: expected \
+        Bluetooth.characteristic * bytes, found Bluetooth.characteristic * ('a -> (unit, 'b) result)");
+      ("fun silent d = Bluetooth.advertise (d, fn _ => Ok ())\n",
+       "p.sml:1:36: type mismatch in the argument of an application: expected \
+        Bluetooth.advertisement * bytes, found Bluetooth.advertisement * ('a -> (unit, 'b) result)") ]
 
 (* What the Basis does not declare no program sees, the structure included. *)
 let made_structure_hidden () =

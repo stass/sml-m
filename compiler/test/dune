@@ -265,7 +265,7 @@
 (library
  (name app_testing)
  (wrapped false)
- (modules app_fixture)
+ (modules app_fixture off_switches)
  (libraries syntax typing basis eval driver))
 
 ; The tables of time and tokens and the steps of a mailbox that the
@@ -709,6 +709,7 @@
   ref_programs
   loop_programs vector_programs)
  (libraries
+  app_testing
   basis
   syntax
   typing
@@ -855,7 +856,7 @@
 (executable
  (name app_differential)
  (modules app_differential app_programs app_gen)
- (libraries tables eval typing driver host app_testing))
+ (libraries tables code eval typing driver host app_testing))
 
 
 (test

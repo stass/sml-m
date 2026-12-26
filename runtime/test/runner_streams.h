@@ -40,4 +40,16 @@ extern smlm_device_call_t *const runner_tag_calls[];
 extern const smlm_scope_t runner_reader_scopes[], runner_writer_scopes[],
     runner_bus_scopes[], runner_tag_scopes[];
 
+/*
+ * What the lines are made of: the start of one of the device's, which says what
+ * happened to an operation; the end of one with bytes, behind how; and the line of
+ * an opening without an argument that answered as a driver does.
+ */
+void	runner_print_act(const runner_device_state_t *device, const char *act,
+	    uint32_t operation);
+void	runner_print_bytes(const char *how, const uint8_t *bytes,
+	    uint32_t count);
+void	runner_print_opening(const runner_device_state_t *device,
+	    uint32_t operation, uint64_t answer, const smlm_lent_t *lent);
+
 #endif /* !SMLM_RUNNER_STREAMS_H */

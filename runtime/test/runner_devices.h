@@ -6,11 +6,12 @@
 
 /*
  * The devices of the runners: one for each need of the image, bound to it, so
- * an app runs with as many as it asks for.  Their driver keeps little and has no
- * clock: a strip's frame is on the wire until a call is refused for it, a button is
- * pressed or let go behind each of its first five reads, and an operation without a
- * result or an argument asks a probe for its signal.  It prints
- * each call,
+ * an app runs with as many as it asks for, but for those of Bluetooth, which the
+ * image's requests bind and check as on a board (runner_bluetooth.h).  Their
+ * driver keeps little and has no clock: a strip's frame is on the wire until a call
+ * is refused for it, a button is pressed or let go behind each of its first five
+ * reads, and an operation without a result or an argument asks a probe for its
+ * signal.  It prints each call,
  *
  *	S G called DEVICE OPERATION ARGUMENTS = ANSWERS
  *
@@ -30,7 +31,7 @@
 #include "admission.h"
 #include "smlmicro.h"
 
-enum { RUNNER_DEVICES = 64 };
+enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2 };
 
 typedef struct {
 	uint32_t	slot;		/* of the holder */
@@ -45,7 +46,9 @@ typedef struct {
 } runner_device_state_t;
 
 typedef struct {
-	smlm_device_t		devices[RUNNER_DEVICES];
+	/* The bound ones, and behind them those that a request may name. */
+	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_BLUETOOTH_ENTRIES];
+	uint32_t		entries[RUNNER_BLUETOOTH_ENTRIES];
 	smlm_board_t		board;
 	char			names[RUNNER_DEVICES][12];
 	runner_device_state_t	states[RUNNER_DEVICES];

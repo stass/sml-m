@@ -641,38 +641,6 @@ let primitive_structure () =
       ^ "end\n"
   | None -> failwith "the compiler binds no structure Primitive for the Basis"
 
-(* The SML text of what the Basis sees of a kind whose structure is its own, so
-   that the Basis loads: SML/NJ has no device, and the classification leaves out
-   what stands over one.  The type of a device is [unit], and an operation is a
-   function of any type that has no answer. *)
-let own_kind_structure ({ structure; kinds; basis = _ } : Device_kind.structure) =
-  let scalar : Device_kind.scalar -> string = function
-    | Bool -> "bool"
-    | Integer integer -> Types.integer_name integer
-  in
-  let case ({ case; carries } : Device_kind.error_case) =
-    if carries = [] then case
-    else case ^ " of " ^ String.concat " * " (List.map scalar carries)
-  in
-  let operation ({ called = { operation; form; errors; _ }; _ } : Device_kind.call) =
-    let cases = List.map case errors in
-    let parameter, cases =
-      if form = Fill then ("'e ", cases @ [ Kind_structure.callback_case ^ " of 'e" ])
-      else ("", cases)
-    in
-    (if errors = [] then ""
-     else
-       Printf.sprintf "structure %s = struct datatype %serror = %s end\n"
-         (Kind_structure.error_structure operation) parameter (String.concat " | " cases))
-    ^ Printf.sprintf "fun %s _ = raise Fail \"no device\"\n" operation
-  in
-  let type_of ({ name; _ } : Device_kind.t) =
-    Printf.sprintf "type %s = unit\n" (List.nth (String.split_on_char '.' name) 1)
-  in
-  Printf.sprintf "structure %s = struct\n%s%send\n" structure
-    (String.concat "" (List.map operation (List.concat_map Device_kind.calls kinds)))
-    (String.concat "" (List.map type_of kinds))
-
 (* Running SML/NJ *)
 
 let output_limit = 32 * 1024 * 1024
@@ -899,26 +867,32 @@ let cases_file entries cases =
   in
   String.concat "" (declarations 0 cases)
 
-(* The files of a comparison, in the order SML/NJ loads them, and the
-   answers they must give, in order.  Every file but the last ends with
-   its load mark, which SML/NJ writes only once every declaration before
-   it has loaded, since it stops at a file's first error; the last
-   file's cases are answers of their own. *)
+(* The file of the Basis that declares a structure over a kind of its own is named
+   for the structure. *)
+let over_a_kind path =
+  List.exists
+    (fun ({ structure; _ } : Device_kind.structure) ->
+      Filename.basename path = String.lowercase_ascii structure ^ ".sml")
+    (Basis.declarations ()).own_kinds
+
+(* The files of a comparison, in the order SML/NJ loads them, without those of
+   the Basis over a kind of device, and the answers they must give, in order.
+   Every file but the last ends with its load mark, which SML/NJ writes only once
+   every declaration before it has loaded, since it stops at a file's first error;
+   the last file's cases are answers of their own. *)
 let comparison_files sources entries cases =
   let marked =
     [
       ("frame.sml", frame_structure);
       ("shim.sml", sources.shim);
       ("primitive.sml", primitive_structure ());
-      ( "own_kinds.sml",
-        String.concat "" (List.map own_kind_structure (Basis.declarations ()).own_kinds) );
       ("oracle.sml", sources.oracle);
       ("unbound.sml", unbound_file entries);
     ]
-    @ List.mapi
-        (fun i (path, text) ->
-          (Printf.sprintf "basis%02d-%s" i (Filename.basename path), text))
-        sources.basis
+    @ (List.mapi (fun i (path, text) -> (i, path, text)) sources.basis
+      |> List.filter_map (fun (i, path, text) ->
+             if over_a_kind path then None
+             else Some (Printf.sprintf "basis%02d-%s" i (Filename.basename path), text)))
     @ [ ("pairings.sml", pairings_file entries) ]
   in
   let mark (name, text) =

@@ -1,0 +1,22 @@
+[bluetooth]
+name = "A phone's peer"
+
+[bluetooth.advertisement]
+data = { bytes = 3 }
+
+[bluetooth.service.peer]
+value = { bytes = 3, phone = ["read", "write"], first = [7] }
+
+[app]
+max_message_bytes = 48
+
+[[process]]
+name = "phone"
+entry = "main"
+start = 1
+stack_bytes = 1024
+heap_space_bytes = 1024
+scratch_bytes = 1024
+mailbox_bytes = 128
+registrations = 1
+on_fault = "stop"

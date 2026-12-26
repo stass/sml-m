@@ -11,8 +11,10 @@
 #include <string.h>
 
 #include "devices.h"
+#include "runner_bluetooth.h"
 #include "runner_devices.h"
 #include "runner_streams.h"
+#include "smlm_kinds.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
 #define	COLOR_LED_STRIP_ID						\
@@ -30,9 +32,10 @@
 	{ 0x4f, 0xb0, 0x8e, 0x44, 0x23, 0xbd, 0x6c, 0x32 }
 #define	TAG_ID		{ 0x81, 0xab, 0xf0, 0x07, 0x19, 0x3d, 0x9e, 0xa9 }
 
-enum { ANALOG_INPUT, COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT,
-	PWM_OUTPUT, PROBE, STREAM_READER, STREAM_WRITER, TAG,
-	TEMPERATURE_SENSOR, RUNNER_KINDS };
+enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
+	COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
+	PROBE, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR,
+	RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
 static const smlm_operation_t analog_operations[] = {
@@ -77,7 +80,8 @@ enum { BUS_PARAMETERS = 1 };
 static const smlm_parameter_t bus_parameters[BUS_PARAMETERS] = {
 	{ .least = 0x08, .greatest = 0x77, .identity = 1 } };
 
-static const smlm_kind_t runner_kinds[RUNNER_KINDS] = {
+/* Those of Bluetooth are the release's own rows, copied when devices are made. */
+static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = { .operations = analog_operations,
 	    .operation_count = 2, .end_count = 1,
 	    .identification = ANALOG_INPUT_ID },
@@ -381,7 +385,12 @@ configure(void *state, const int64_t parameters[],
 
 /* What every entry here admits: the first end policy of its kind. */
 static const uint8_t first_end[] = { 1 };
-static const smlm_unit_t one_unit;
+
+/* The radio's lines are judged together, as a board judges them. */
+enum { PLAIN_UNIT, RADIO_UNIT, RUNNER_UNITS };
+static const smlm_unit_t runner_units[RUNNER_UNITS] = {
+	[RADIO_UNIT] = { .check = runner_bluetooth_check } };
+
 /* A chip that warms by 0.625 degrees a reading, from 1.25 below zero on. */
 static uint64_t
 temperature_read(void *state, uint32_t a, uint32_t b, uint32_t c)
@@ -452,48 +461,71 @@ class_needs(const smlm_sections_t *sections, uint32_t index)
 	return (smlm_class_at(sections, index).needs);
 }
 
-/* The figures of the image that say where its needs stand. */
-static smlm_app_figures_t
-figures_of(const smlm_sections_t *sections)
+/* The entries of Bluetooth, behind the others, which requests may name. */
+static void
+add_bluetooth(runner_devices_t *d, uint32_t at)
 {
-	smlm_app_figures_t app = { .names_bytes = UINT32_MAX };
-
-	app.restart_count = smlm_load_le(sections->quotas +
-	    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_OFFSET,
-	    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_SIZE);
-	for (uint32_t i = 0; i < sections->class_count; i++)
-		app.need_count += class_needs(sections, i);
-	return (app);
+	for (uint32_t i = 0; i < RUNNER_BLUETOOTH_ENTRIES; i++) {
+		d->devices[at + i] = runner_bluetooth[i];
+		/* An entry's kind is a row of the table that is configured. */
+		d->devices[at + i].kind = smlm_kind_identified(runner_kinds,
+		    RUNNER_KINDS, runner_bluetooth[i].kind->identification);
+		d->devices[at + i].unit = RADIO_UNIT;
+		d->entries[i] = at + i;
+	}
 }
 
 bool
 runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
     smlm_config_t *cfg)
 {
-	const smlm_app_figures_t app = figures_of(sections);
-	uint32_t slot = 0, at = 0;
+	smlm_sections_t judged = *sections;
+	smlm_app_figures_t app;
+	smlm_refusal_t refusal;
+	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0;
 
-	/* A setting has no driver here. */
-	if (sections->settings || app.need_count > RUNNER_DEVICES)
+	runner_kinds[BLUETOOTH_ADVERTISEMENT] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_advertisement];
+	runner_kinds[BLUETOOTH_CHARACTERISTIC] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_characteristic];
+	judged.kinds = runner_kinds;
+	judged.kind_count = RUNNER_KINDS;
+	if (!smlm_quotas_stated(&judged, &app, &refusal) ||
+	    app.need_count > RUNNER_DEVICES)
 		return (false);
 	for (uint32_t c = 0; c < sections->class_count; c++) {
 		for (uint32_t place = 0; place < class_needs(sections, c);
-		    place++, at++) {
+		    place++, need_at++) {
 			const smlm_need_t need =
-			    smlm_need_at(sections, &app, at);
+			    smlm_need_at(sections, &app, need_at);
 			const smlm_kind_t *kind = smlm_kind_identified(
 			    runner_kinds, RUNNER_KINDS, need.kind);
+			const runner_device_state_t held = { .slot = slot,
+			    .place = place };
 			uint32_t of;
 
 			if (kind == NULL ||
 			    need.name_bytes >= sizeof(d->fields[at]))
 				return (false);
 			of = (uint32_t)(kind - runner_kinds);
+			/* These are bound by their requests, in this order. */
+			if (of == BLUETOOTH_CHARACTERISTIC) {
+				if (characteristics ==
+				    SMLM_BLUETOOTH_CHARACTERISTIC_PLACES)
+					return (false);
+				runner_characteristics[characteristics++].device =
+				    held;
+				continue;
+			}
+			if (of == BLUETOOTH_ADVERTISEMENT) {
+				runner_advertisement.device = held;
+				continue;
+			}
 			memset(d->fields[at], 0, sizeof(d->fields[at]));
 			memcpy(d->fields[at], need.name, need.name_bytes);
 			d->ready[at] = (smlm_ready_t){ 0 };
-			d->states[at] = (runner_device_state_t){ .slot = slot,
-			    .place = place, .ready = &d->ready[at] };
+			d->states[at] = held;
+			d->states[at].ready = &d->ready[at];
 			d->devices[at] = (smlm_device_t){ .kind = kind,
 			    .calls = runner_calls[of],
 			    .scopes = runner_scopes[of],
@@ -509,18 +541,22 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .parameters = runner_parameters[of].values,
 			    .parameter_count = kind->parameter_count,
 			    .device = at, .end = 1 };
+			at++;
 		}
 		if (smlm_class_at(sections, c).start > 0)
 			slot += smlm_class_at(sections, c).slots;
 	}
-	if (at == 0)
+	if (app.need_count == 0)
 		return (true);
+	add_bluetooth(d, at);
 	cfg->kinds = runner_kinds;
 	cfg->kind_count = RUNNER_KINDS;
-	d->board = (smlm_board_t){ .devices = d->devices, .units = &one_unit,
-	    .device_count = at, .unit_count = 1 };
+	d->board = (smlm_board_t){ .devices = d->devices, .units = runner_units,
+	    .device_count = at + RUNNER_BLUETOOTH_ENTRIES,
+	    .unit_count = RUNNER_UNITS };
 	cfg->board = &d->board;
-	d->policy = (smlm_policy_t){ .bindings = d->bindings,
-	    .binding_count = at };
+	d->policy = (smlm_policy_t){ .bindings = at == 0 ? NULL : d->bindings,
+	    .binding_count = at, .entries = d->entries,
+	    .entry_count = RUNNER_BLUETOOTH_ENTRIES };
 	return (true);
 }

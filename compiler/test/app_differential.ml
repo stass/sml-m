@@ -236,18 +236,20 @@ let image_file work_dir image =
   Out_channel.with_open_bin path (fun channel -> Out_channel.output_string channel image);
   path
 
-let recorded ~runners ~image classes ({ runner; fuel; options; pace } : run) =
+let output_of ~runners ~image ({ runner; fuel; options; pace } : run) =
   match
     Spawn.run
       ~program:(Filename.concat runners runner)
       ~arguments:[ image; string_of_int fuel; string_of_int options; string_of_int pace ]
       ~environment:[] ~output_limit:4_000_000 ~seconds:60.
   with
-  | Ok { ending = Exited 0; output; truncated = false } -> record_of classes output
+  | Ok { ending = Exited 0; output; truncated = false } -> output
   | Ok { ending = Timed_out; _ } -> fail "the runner did not end"
   | Ok { ending = Exited _ | Signaled _; output; _ } ->
       fail "the runner failed: %s" (String.escaped output)
   | Error reason -> fail "the runner cannot start: %s" reason
+
+let recorded ~runners ~image classes run = record_of classes (output_of ~runners ~image run)
 
 (* ---- What must hold of a record ---- *)
 
@@ -371,15 +373,21 @@ let orders_of_blocks =
 
 type built = Image of string | Not_built of string
 
+(* The compiled app and its image, or why the build refuses it. *)
+let compiled options manifest text =
+  let answer = function
+    | Ok _ as made -> made
+    | Error (Driver.Refused texts) -> Error (String.concat "; " texts)
+    | Error (Internal text) -> fail "internal error: %s" text
+  in
+  Result.bind
+    (answer (Driver.app options ~kinds:App_fixture.kinds ~manifest ~path:"p.sml" text))
+    (fun built -> Result.map (fun image -> (built, image)) (answer (Driver.image built)))
+
 let build options (program : App_programs.t) =
-  match Driver.app options ~kinds:App_fixture.kinds ~manifest:program.manifest ~path:"p.sml" program.text with
-  | Error (Refused texts) -> Not_built (String.concat "; " texts)
-  | Error (Internal text) -> fail "internal error: %s" text
-  | Ok built -> (
-      match Driver.image built with
-      | Ok image -> Image image
-      | Error (Refused texts) -> Not_built (String.concat "; " texts)
-      | Error (Internal text) -> fail "internal error: %s" text)
+  match compiled options program.manifest program.text with
+  | Ok (_, image) -> Image image
+  | Error text -> Not_built text
 
 let evaluated program =
   App_fixture.app ~step_bound:Eval.step_bound program.App_programs.manifest program.App_programs.text
@@ -442,6 +450,99 @@ let run_program ?runs:stated ~runners ~work_dir ~builds tally (program : App_pro
     builds
 
 let says tally part = List.exists (contains ~part) tally.said
+
+(* ---- What Bluetooth's calls cost ---- *)
+
+(* What a program starts at each call: allocations in the heap, those in a region,
+   and copies of a value of bytes. *)
+type cost = { heap : int; region : int; copies : int }
+
+let in_the_heap : Isa.opcode list = [ Opcode_build; Opcode_reserve; Opcode_alloc; Opcode_allocn ]
+let in_a_region : Isa.opcode list = [ Opcode_buildr; Opcode_allocr; Opcode_allocrn; Opcode_tryallocrn ]
+
+let peer =
+  "[bluetooth.advertisement]\ndata = { bytes = 3 }\n\
+   [bluetooth.service.peer]\nvalue = { bytes = 3, phone = [\"read\"], first = [7, 8] }\n\
+   [app]\nmax_message_bytes = 48\n\
+   [[process]]\nname = \"main\"\nentry = \"main\"\nstart = 1\nstack_bytes = 2048\n\
+   heap_space_bytes = 4096\nscratch_bytes = 1024\nmailbox_bytes = 64\n"
+
+(* What the instructions of the image do that a process started, in a run of
+   [text]. *)
+let started ~runners ~work_dir options text =
+  let manifest =
+    match Manifest.read ~path:"peer.toml" peer with Ok manifest -> manifest | Error text -> fail "%s" text
+  in
+  let built, image =
+    match compiled options manifest text with
+    | Ok (built, image) -> (built, image_file work_dir image)
+    | Error text -> fail "not built: %s" text
+  in
+  let code = (Driver.sections built).code_section in
+  let count cost line =
+    match String.split_on_char ' ' line with
+    | [ "started"; pc; times ] -> (
+        let times = int_of_string times in
+        match Instruction.decode code ~pc:(int_of_string pc) with
+        | Error _ -> fail "an instruction that was started does not decode, at %s" pc
+        | Ok { opcode; _ } ->
+            let of_these opcodes = if List.mem opcode opcodes then times else 0 in
+            { heap = cost.heap + of_these in_the_heap;
+              region = cost.region + of_these in_a_region;
+              copies = cost.copies + of_these [ Opcode_putv ] })
+    | [ "0"; "0"; "faulted"; fault ] -> fail "it faulted: %s" fault
+    | _ -> cost
+  in
+  let output =
+    output_of ~runners ~image { runner = "app_runner_counts"; fuel = whole_grant; options = 0; pace = 0 }
+  in
+  List.fold_left count { heap = 0; region = 0; copies = 0 } (String.split_on_char '\n' output)
+
+(* The cost of one [call], from the difference between more and fewer. *)
+let cost_of ~runners ~work_dir options call =
+  let calls times =
+    started ~runners ~work_dir options
+      (Printf.sprintf
+         "fun go (_, _, _, 0) = ()\n\
+         \  | go (value, data, bytes, left) = (ignore (%s); go (value, data, bytes, left - 1))\n\
+          fun main ({value, data} : {value : Bluetooth.characteristic, data : Bluetooth.advertisement},\n\
+         \  _ : unit Process.mailbox) =\n\
+         \  go (value, data, Bytes.buildHeap <<1:u8, 2:u8, 3:u8>>, %d)\n"
+         call times)
+  in
+  let fewer = calls 10 and more = calls 20 in
+  let each more fewer =
+    if (more - fewer) mod 10 <> 0 then fail "calls of %s cost different amounts" call;
+    (more - fewer) / 10
+  in
+  { heap = each more.heap fewer.heap;
+    region = each more.region fewer.region;
+    copies = each more.copies fewer.copies }
+
+(* A read is one allocation and one copy into it; a write and an advertise copy the
+   caller's bytes once into the driver's room and allocate their closure in a
+   region; a count does neither.  The compiler's choices change nothing of it. *)
+let bluetooth_costs =
+  let filled = { heap = 0; region = 1; copies = 1 } in
+  [ ("Bluetooth.read value", { heap = 1; region = 0; copies = 1 });
+    ("Bluetooth.write (value, bytes)", filled);
+    ("Bluetooth.advertise (data, bytes)", filled);
+    ("Bluetooth.count value", { heap = 0; region = 0; copies = 0 }) ]
+
+let bluetooth_costs_hold ~runners ~work_dir =
+  let builds = (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ] in
+  let held (name, options) (call, stated) =
+    let found = cost_of ~runners ~work_dir options call in
+    if found <> stated then
+      fail "%s, %s: %d allocations in the heap, %d in a region, %d copies; stated are %d, %d and %d"
+        call name found.heap found.region found.copies stated.heap stated.region stated.copies
+  in
+  List.iter (fun build -> List.iter (held build) bluetooth_costs) builds;
+  (* A seeded fault: a read that copies what it was given once more. *)
+  let twice = cost_of ~runners ~work_dir Driver.chosen "Bytes.copyHeap (Bluetooth.read value)" in
+  if twice <> { heap = 2; region = 0; copies = 2 } then fail "a read that allocates twice is not counted so";
+  Printf.printf "app_differential: the costs of %d calls of Bluetooth hold in %d builds\n"
+    (List.length bluetooth_costs) (List.length builds)
 
 (* ---- The seeded faults ---- *)
 
@@ -546,6 +647,7 @@ let () =
         run_program ~runs:every_grant ~runners ~work_dir ~builds:[ List.hd builds ] tally program
       with Failed text -> failed (program.name ^ " under every grant") text)
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
+  (try bluetooth_costs_hold ~runners ~work_dir with Failed text -> failed "costs" text);
   let state = Random.State.make [| seed |] in
   let built = ref 0 and refused = ref 0 and exchanging = ref 0 in
   for number = 1 to generated_programs do

@@ -50,9 +50,10 @@
  * watch's; removed is a receive that found a canceled registration's place.
  * TICKS are the instant made, or when a timer that was registered is due.  W is the word a look-up writes before the
  * address, 1 when a process was found.
- * The last line is "quiet" when no process can act again, or "cut" when the
- * runs reached the most fuel that a program may take.  Exits as engine_start.h
- * states, 0 for both of these.
+ * The runner that counts then says of each instruction how often it was started
+ * (counted_interp.h).  The last line is "quiet" when no process can act again,
+ * or "cut" when the runs reached the most fuel that a program may take.  Exits as
+ * engine_start.h states, 0 for both of these.
  */
 
 #include <inttypes.h>
@@ -60,6 +61,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef SMLM_RUNNER_COUNTS
+#include "counted_interp.h"
+#endif
 #include "engine.h"
 #include "engine_start.h"
 #include "smlmicro.h"
@@ -102,6 +106,9 @@ run(const section_file_t *file, uint32_t fuel, uint32_t options,
 		puts("a step costs more than FUEL");
 		return (RUNNER_FAILED);
 	}
+#ifdef SMLM_RUNNER_COUNTS
+	print_starts();
+#endif
 	puts(more ? "cut" : "quiet");
 	return (0);
 }

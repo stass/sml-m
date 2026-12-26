@@ -39,21 +39,34 @@ words(uint32_t first, uint32_t second)
 	return ((uint64_t)second << 32 | first);
 }
 
-static void
-print_act(const runner_device_state_t *device, const char *act,
+void
+runner_print_act(const runner_device_state_t *device, const char *act,
     uint32_t operation)
 {
 	printf("%" PRIu32 " 0 %s %" PRIu32 " %" PRIu32, device->slot, act,
 	    device->place, operation);
 }
 
-static void
-print_bytes(const char *how, const uint8_t *bytes, uint32_t count)
+void
+runner_print_bytes(const char *how, const uint8_t *bytes, uint32_t count)
 {
 	printf(" %s ", how);
 	for (uint32_t i = 0; i < count; i++)
 		printf("%02x", bytes[i]);
 	puts(count == 0 ? "-" : "");
+}
+
+void
+runner_print_opening(const runner_device_state_t *device, uint32_t operation,
+    uint64_t answer, const smlm_lent_t *lent)
+{
+	runner_print_act(device, "opened", operation);
+	if (answer != 0)
+		printf(" = declined %" PRIu64 "\n", answer);
+	else if (lent->room != NULL)
+		printf(" = room %" PRIu32 "\n", lent->length);
+	else
+		runner_print_bytes("= lent", lent->bytes, lent->length);
 }
 
 /* What a reader meets, in this order; the end stays. */
@@ -107,7 +120,7 @@ take_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
 	(void)a;
 	(void)b;
 	(void)c;
-	print_act(device, "opened", 1);
+	runner_print_act(device, "opened", 1);
 	if (device->out)
 		return (take_declined(device, TAKE_EMPTY, 0));
 	arrives(device);
@@ -115,7 +128,7 @@ take_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
 		device->out = true;
 		*lent = (smlm_lent_t){ .bytes = device->held,
 			.length = device->held_count };
-		print_bytes("= lent", device->held, device->held_count);
+		runner_print_bytes("= lent", device->held, device->held_count);
 		return (0);
 	}
 	next = &arrivals[device->serial];
@@ -143,7 +156,7 @@ take_close(void *state, uint32_t count)
 {
 	runner_device_state_t *device = state;
 
-	print_act(device, "closed", 1);
+	runner_print_act(device, "closed", 1);
 	printf(" prefix %" PRIu32 "\n", count);
 	device->out = false;
 	device->held_count -= count;
@@ -163,7 +176,7 @@ reader_room(void *state, uint32_t a, uint32_t b, uint32_t c)
 	(void)a;
 	(void)b;
 	(void)c;
-	print_act(state, "called", 0);
+	runner_print_act(state, "called", 0);
 	printf(" = %zu\n", sizeof(((runner_device_state_t *)state)->held));
 	return (sizeof(((runner_device_state_t *)state)->held));
 }
@@ -188,15 +201,15 @@ static void
 close_fill(runner_device_state_t *device, uint32_t operation, uint32_t count)
 {
 	device->out = false;
-	print_act(device, "closed", operation);
-	print_bytes("sent", device->held, count);
+	runner_print_act(device, "closed", operation);
+	runner_print_bytes("sent", device->held, count);
 }
 
 static void
 discard_fill(runner_device_state_t *device, uint32_t operation)
 {
 	device->out = false;
-	print_act(device, "closed", operation);
+	runner_print_act(device, "closed", operation);
 	puts(" nothing");
 }
 
@@ -209,7 +222,7 @@ send_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
 	(void)a;
 	(void)b;
 	(void)c;
-	print_act(device, "opened", 0);
+	runner_print_act(device, "opened", 0);
 	if (device->serial == sizeof(rooms))
 		status = device->place == 1 ? SEND_FAILED : SEND_CLOSED;
 	else if (device->out || rooms[device->serial++] == NO_ROOM)
@@ -258,7 +271,7 @@ exchange_open(void *state, uint32_t count, uint32_t b, uint32_t c,
 
 	(void)b;
 	(void)c;
-	print_act(device, "opened", 1);
+	runner_print_act(device, "opened", 1);
 	printf(" %" PRId32, (int32_t)count);
 	if (!device->out && device->dropped == 0) {
 		if (count <= BUS_ROOM)
@@ -296,14 +309,14 @@ answer_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
 	(void)a;
 	(void)b;
 	(void)c;
-	print_act(device, "opened", 0);
+	runner_print_act(device, "opened", 0);
 	if (device->out || device->dropped == 0)
 		status = ANSWER_EMPTY;
 	if (status == 0) {
 		device->out = true;
 		*lent = (smlm_lent_t){ .bytes = outcome->reply,
 			.length = outcome->count };
-		print_bytes("= lent", outcome->reply, outcome->count);
+		runner_print_bytes("= lent", outcome->reply, outcome->count);
 		return (0);
 	}
 	if (status != ANSWER_EMPTY) {
@@ -323,7 +336,7 @@ answer_close(void *state, uint32_t count)
 	device->out = false;
 	device->dropped = 0;
 	device->serial++;
-	print_act(device, "closed", 0);
+	runner_print_act(device, "closed", 0);
 	puts(" whole");
 }
 
@@ -341,14 +354,14 @@ identify_open(void *state, uint32_t a, uint32_t b, uint32_t c,
 	(void)a;
 	(void)b;
 	(void)c;
-	print_act(device, "opened", 0);
+	runner_print_act(device, "opened", 0);
 	if (device->out || device->serial++ % 2 != 0) {
 		printf(" = declined %d %d\n", IDENTIFY_REFUSED, REFUSED_WITH);
 		return (words(IDENTIFY_REFUSED, REFUSED_WITH));
 	}
 	device->out = true;
 	*lent = (smlm_lent_t){ .bytes = name, .length = sizeof(name) };
-	print_bytes("= lent", name, sizeof(name));
+	runner_print_bytes("= lent", name, sizeof(name));
 	return (0);
 }
 
@@ -359,7 +372,7 @@ identify_close(void *state, uint32_t count)
 
 	(void)count;
 	device->out = false;
-	print_act(device, "closed", 0);
+	runner_print_act(device, "closed", 0);
 	puts(" whole");
 }
 
@@ -370,7 +383,7 @@ never(void *state, uint32_t a, uint32_t b, uint32_t c)
 	(void)a;
 	(void)b;
 	(void)c;
-	print_act(state, "called", UINT32_MAX);
+	runner_print_act(state, "called", UINT32_MAX);
 	puts(" = a scoped operation was called");
 	return (0);
 }

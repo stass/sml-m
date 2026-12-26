@@ -146,7 +146,8 @@ val same_answer : untrusted -> untrusted -> bool
 
 (** What a comparison loads: the texts of smlnj/shim.sml and
     smlnj/oracle.sml, and the Basis files (each path and text, as
-    [Basis_text.files] holds them). *)
+    [Basis_text.files] holds them).  A file over a kind of device is not
+    loaded: SML/NJ has no device, and none of its bindings is compared. *)
 type sources = { shim : string; oracle : string; basis : (string * string) list }
 
 (** [sources ~directory ~basis] reads the shim and the oracle from
