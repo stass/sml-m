@@ -4127,6 +4127,19 @@ Run from repo root.
   `test_i2c_seed_*` = `SMLM_I2C_SEED_*`, some `SMLM_BUS_SEED_*`,
   `TEST_I2C_SEED_SHORT_REPLY`. `I2c.Exchange.Unavailable`: declared, answered by no
   driver yet (tracker `bus_that_never_reports`).
+* **The radio driver** (Zephyr; design 31, 30): `ports/zephyr/bluetooth.{h,c}` over
+  `glue/bluetooth.c`. A board's table takes `SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(unit)`, only w/
+  the unit's check beside it (none lists it yet); a characteristic's configure calls
+  `smlm_bluetooth_serves(service)`; firmware: `smlm_bluetooth_start()` after `smlm_start()`, before
+  the first run. The thread `smlmicro_bluetooth` (just above the engine's) runs
+  `smlm_zephyr_bluetooth_main` = the only caller of Zephyr's host; the default name is made there, since
+  the address is known only after `bt_enable`. Lock = the scheduler held (one core, no meta-IRQ
+  threads: build check). Whether to start or to update = Zephyr's `-EAGAIN`, no flag of ours.
+  Always the identity option: else a broadcaster gets a new address per start. Firmware option
+  `CONFIG_SMLMICRO_BLUETOOTH` (`firmware/bluetooth.conf`). Host test `host/test_bluetooth.c`
+  (ctest `zephyr_bluetooth`; `host/fake_bluetooth.h`; the driver's thread is a host thread that
+  takes turns w/ the test; a process per case, `BIN test_NAME`); seeds `zephyr_bluetooth_*`.
+  Board case `advertises` (`test_advertises.c`: no receiver needed).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions of the port,
   `smlm_color_led_{store,off,start,ring}`, and one report from its handler,

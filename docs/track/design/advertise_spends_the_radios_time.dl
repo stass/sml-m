@@ -1,0 +1,6 @@
+item(id: :advertise_spends_the_radios_time, title: "A program that advertises without a pause spends the radio stack's time outside its fuel", severity: :medium) {
+  body(text: "An accepted update of the advertisement is followed at once by the next, so a program that alternates two values in a loop has the radio driver's thread and Zephyr's host and controller, all above the engine, make two commands for each call of price 1. That time comes from every app and is bounded only by the controller's answers; design 31's table of what can be spent has what a person in radio range does and not this. The board advertises every 100 to 150 ms, so most such updates never reach the air. Either a least time between two updates, of about one interval, as the pause after a refused one is kept (advertisement.c, not_before), which delays a reset's withdrawal by as much; or the cost stated in design 31.").
+  serves(criterion: "inputs for Z1").
+  tag(name: :design).
+  idea(name: :least_time_between_updates, claim: "One interval of advertising between two updates bounds what a program can spend and loses no value that would have been sent; the engine's share with a program that advertises in a loop, measured on the board with and without it, settles whether it is needed", verdict: :untested, evidence: "").
+}

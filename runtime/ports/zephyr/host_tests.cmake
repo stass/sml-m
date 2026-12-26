@@ -130,6 +130,48 @@ set_tests_properties(zephyr_analog_seed_waits PROPERTIES
     PASS_REGULAR_EXPRESSION "a wait for good")
 set_tests_properties(zephyr_analog_seed_asks_again PROPERTIES
     PASS_REGULAR_EXPRESSION "asked beside another")
+
+# The radio driver's advertising, from its entry in a board's table to Zephyr's
+# Bluetooth host.  The seeds of the driver and its glue: the host called by the
+# engine's thread; the scheduler held while a call waits; an address drawn at each
+# start; and a refused start that waits for the program.  Those of the advertisement
+# itself: a name cut short; a list always marked complete; an update for each call;
+# an update's end that settles what a reset made outstanding; no pause; and a
+# refused update that counts as taken.
+find_package(Threads REQUIRED)
+function(smlm_zephyr_bluetooth_test name)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_bluetooth.c
+	    ${smlm_zephyr_dir}/glue/bluetooth.c ${smlm_zephyr_dir}/bluetooth.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/host)
+	target_link_libraries(${name} PRIVATE smlm_advertisement_vectors
+	    smlm_advertisement smlmicro smlm_tables smlm_kinds Threads::Threads)
+endfunction()
+smlm_zephyr_bluetooth_test(zephyr_bluetooth)
+add_test(NAME zephyr_bluetooth COMMAND zephyr_bluetooth)
+foreach(row IN ITEMS
+    "ZEPHYR_SEED_ENGINE_ENABLES|test_board|called by the engine's thread"
+    "ZEPHYR_SEED_HOLDS|test_board|a wait with the scheduler held"
+    "ZEPHYR_SEED_DRAWN_ADDRESS|test_board|an address of its own"
+    "ZEPHYR_SEED_WAITS_FOR_ENGINE|test_progress|zephyr.starts == tries"
+    "ADVERTISEMENT_SEED_NAME_CUT|test_board|on_air..board->empty"
+    "ADVERTISEMENT_SEED_ALWAYS_COMPLETE|test_board|on_air..board->empty"
+    "ADVERTISEMENT_SEED_EVERY_CALL|test_advertise|zephyr.updates == 1"
+    "ADVERTISEMENT_SEED_END_SETTLES|test_change_under_way|on_air"
+    "ADVERTISEMENT_SEED_NO_PAUSE|test_refused|calls without an end"
+    "ADVERTISEMENT_SEED_REFUSED_SETTLES|test_refused|bluetooth_outstanding")
+	string(REPLACE "|" ";" row "${row}")
+	list(GET row 0 seed)
+	list(GET row 1 case)
+	list(GET row 2 text)
+	string(TOLOWER "zephyr_bluetooth_${seed}" name)
+	smlm_zephyr_bluetooth_test(${name})
+	target_compile_definitions(${name} PRIVATE SMLM_${seed})
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL ${case}: .*${text}")
+endforeach()
+
 set(smlm_check ${SMLM_RUBY} ${PROJECT_SOURCE_DIR}/test/chokepoint_check.rb)
 set(smlm_seeds ${PROJECT_SOURCE_DIR}/test/chokepoint_seeds/zephyr)
 add_test(NAME zephyr_chokepoint COMMAND ${smlm_check} zephyr

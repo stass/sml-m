@@ -88,6 +88,44 @@ void	smlm_zephyr_pin_forget(uint32_t pin);
  */
 uint32_t	smlm_zephyr_analog_count(uint32_t input);
 
+/*
+ * The radio driver's thread, lower than every thread of Zephyr's and just above the
+ * engine's.  start, called once and on the engine thread, has it run
+ * smlm_zephyr_bluetooth_main.  It is woken by smlm_bluetooth_wake
+ * (bluetooth_port.h).
+ */
+void	smlm_zephyr_bluetooth_start(void);
+
+/*
+ * What that thread alone calls.  enable starts Zephyr's Bluetooth host and answers
+ * false where that failed; it gives the last two bytes of the board's address, in
+ * the order in which an address is written.  wait sleeps until the thread was
+ * woken since it last slept, or uptime_ms has reached a time, which UINT64_MAX
+ * never is.
+ */
+bool		smlm_zephyr_bluetooth_enable(uint8_t address_end[2]);
+uint64_t	smlm_zephyr_uptime_ms(void);
+void		smlm_zephyr_bluetooth_wait(uint64_t until_ms);
+
+/*
+ * An update of the advertising: both packets, each a row of whole fields in at most
+ * 31 bytes; the interval, in units of 625 microseconds; and whether a phone may
+ * connect.  advertise hands it to Zephyr, which copies it, and starts to advertise
+ * where the board does not.  It waits for the controller, and answers whether all
+ * of the update was taken; of one that was not, a part may be on the air.
+ */
+typedef struct smlm_zephyr_advertising {
+	const uint8_t	*advertisement;
+	const uint8_t	*scan_answer;
+	uint32_t	 advertisement_bytes;
+	uint32_t	 scan_answer_bytes;
+	uint32_t	 interval_least;
+	uint32_t	 interval_most;
+	bool		 connectable;
+} smlm_zephyr_advertising_t;
+
+bool	smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update);
+
 /* The range that Zephyr's link reserves for the arenas, of undefined bytes. */
 typedef struct smlm_zephyr_range {
 	uint8_t	*base;
@@ -145,6 +183,9 @@ void	smlm_zephyr_threads(void (*see)(const char *name, int32_t priority,
 
 /* The alarm's time has come: from the kernel's clock interrupt, or alarm. */
 void	smlm_zephyr_alarm_fired(void);
+
+/* What the radio driver's thread runs, which ends if this returns. */
+void	smlm_zephyr_bluetooth_main(void);
 
 /* The time of smlm_zephyr_pwm_later, in a thread of the kernel's. */
 void	smlm_zephyr_pwm_due(uint32_t output);

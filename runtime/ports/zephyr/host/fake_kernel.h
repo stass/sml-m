@@ -5,9 +5,9 @@
  */
 
 /*
- * As much of a kernel as the port's clock calls, for its test on a host: a
- * count of ticks that moves only while a thread waits, one semaphore and one
- * timer.  The names and what they do are the kernel's own, so that the clock
+ * As much of a kernel as the port's glue calls, for its tests on a host: a
+ * count of ticks that moves only while a thread waits, semaphores, a timer and a
+ * thread.  The names and what they do are the kernel's own, so that the glue
  * is compiled unchanged; nothing here is Zephyr's code.
  *
  * A timer's handler and the test's publisher run where an interrupt would:
@@ -50,6 +50,31 @@ struct k_timer {
 #define	K_TIMER_DEFINE(name, handler, stopped)	\
 	struct k_timer name = { .expired = (handler) }
 
+/* In milliseconds, a part of a tick being a whole one. */
+#define	K_TIMEOUT_ABS_MS(t)	K_TIMEOUT_ABS_TICKS(			\
+	((int64_t)(t) * CONFIG_SYS_CLOCK_TICKS_PER_SEC + 999) / 1000)
+#define	SYS_FOREVER_MS		(-1)
+
+/* A thread, which with a delay for good runs only once it is started. */
+struct k_thread {
+	void	(*entry)(void *a, void *b, void *c);
+	int	priority;
+	int	delay_ms;
+};
+typedef struct k_thread *k_tid_t;
+
+/* The kernel's idle thread has the priority behind it. */
+#define	K_LOWEST_APPLICATION_THREAD_PRIO	14
+#define	K_THREAD_DEFINE(name, bytes, runs, a, b, c, at, options, delay)	\
+	static struct k_thread name##_thread = { .entry = (runs),	\
+	    .priority = (at), .delay_ms = (delay) };			\
+	static const k_tid_t name = &name##_thread
+
+void	k_thread_start(k_tid_t thread);
+void	k_sched_lock(void);
+void	k_sched_unlock(void);
+
+int64_t	k_uptime_get(void);
 int64_t	k_uptime_ticks(void);
 void	k_sem_give(struct k_sem *sem);
 int	k_sem_take(struct k_sem *sem, k_timeout_t timeout);

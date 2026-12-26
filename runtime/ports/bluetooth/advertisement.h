@@ -49,8 +49,10 @@ typedef struct smlm_advertisement {
 /*
  * Begins with no data wanted and an update outstanding, the one with which the
  * board starts to advertise.  No other context uses the advertisement yet.
- * The lines, which a check admitted, are complete before any other function is
- * called; they and what they point to stay as they are from then on.
+ * The lines are those that a check admitted.  The engine's side reads the most
+ * bytes of the data there, which are stated by now, and smlm_advertisement_take
+ * alone the rest, which is complete before its first call.  They and what they
+ * point to stay as they are from then on.
  */
 void	smlm_advertisement_begin(smlm_advertisement_t *advertisement,
 	    const smlm_advertisement_lines_t *lines);

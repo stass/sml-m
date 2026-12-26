@@ -51,4 +51,16 @@ config SMLMICRO_ANALOG
 	  zephyr,user lists.  The converter is the glue's alone: a read waits
 	  for whatever another thread has asked of it.
 
+config SMLMICRO_BLUETOOTH
+	bool "What programs advertise over Bluetooth"
+	depends on BT
+	help
+	  The radio driver's thread, which starts Zephyr's Bluetooth host and is
+	  the only one that calls it.
+
+config SMLMICRO_BLUETOOTH_STACK_BYTES
+	int "Bytes of the stack of the radio driver's thread"
+	depends on SMLMICRO_BLUETOOTH
+	default 2048
+
 endif

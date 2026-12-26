@@ -52,7 +52,7 @@ ZEPHYR_CASES = app fault stack loop_store data_run clock wake post tick float \
 	$(ZEPHYR_SCRIPTS:%=script_%) seed_registers seed_helper \
 	seed_unprotected_loop_store seed_unprotected_data_run \
 	seed_thread seed_priority seed_idle seed_window seed_alarm seed_post \
-	$(ZEPHYR_DEVICES)
+	advertises $(ZEPHYR_DEVICES)
 ZEPHYR_PINS = pins radio_pins pins_change_untold pins_reset_keeps pins_unrung
 ZEPHYR_LIGHTS = lights radio_lights lights_exchanged lights_level_short lights_period_at_once
 ZEPHYR_ANALOG = analog radio_analog seed_input
@@ -722,15 +722,17 @@ zephyr-nrf54l15-archives: configure-nrf54l15
 # The firmware of case $(1), named zephyr_$(2).
 zephyr_firmware = $(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware \
 	--module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr/zephyr_$(2)' \
-	-- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_$(1) libsmlm_run_lines libsmlm_trace_readers $(if $(filter $(ZEPHYR_DEVICES),$(1)),libsmlm_kinds) libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))'
+	-- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_$(1) libsmlm_run_lines libsmlm_trace_readers $(if $(filter advertises $(ZEPHYR_DEVICES),$(1)),libsmlm_kinds) libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))'
 
 $(ZEPHYR_CASES:%=zephyr-nrf54l15-%): zephyr-nrf54l15-%: zephyr-nrf54l15-archives
 	$(call zephyr_firmware,$*,$*) $(ZEPHYR_SEED) $(ZEPHYR_ARENA) $(ZEPHYR_CONF)
 	$(if $(filter app float lights pins analog radio_app radio_float radio_lights radio_pins radio_analog,$*),$(call zephyr_stack,$*))
 
 # The firmware of the lights, of the pins and of the analog input has the drivers of the board's table
-# beside the rest, and the radio's has Zephyr's Bluetooth.
+# beside the rest, the radio's has Zephyr's Bluetooth, and that of what programs
+# advertise has the radio driver over it.
 ZEPHYR_CONFS = $(strip $(if $(filter $(ZEPHYR_DEVICES),$*),table.conf) \
+    $(if $(filter advertises,$*),bluetooth.conf) \
     $(if $(filter radio_%,$*),radio.conf))
 ZEPHYR_CONF = $(if $(ZEPHYR_CONFS),'-DEXTRA_CONF_FILE=$(subst $(space),;,$(ZEPHYR_CONFS))')
 

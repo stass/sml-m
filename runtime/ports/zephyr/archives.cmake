@@ -77,6 +77,13 @@ endforeach()
 foreach(name IN ITEMS wake seed_idle seed_window seed_post radio_wake)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/test_wake.c)
 endforeach()
+# The radio driver.
+smlm_zephyr_port_test(advertises TEST ${smlm_zephyr}/test_advertises.c
+    ${smlm_zephyr}/bluetooth.c ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
+target_include_directories(smlm_zephyr_advertises PRIVATE
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+target_link_libraries(smlm_zephyr_advertises PRIVATE smlm_kinds)
 foreach(name IN ITEMS radio_sleep radio_seed_domain)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/measure/test_sleep.c)
 endforeach()

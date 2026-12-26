@@ -67,6 +67,26 @@ if(CONFIG_SMLMICRO)
 		endif()
 		zephyr_library_sources(glue/analog.c)
 	endif()
+	if(CONFIG_SMLMICRO_BLUETOOTH)
+		# Its calls are those of Zephyr's one plain advertiser and not of the
+		# extended ones, under the address that the controller reads from the
+		# chip.  With an identity from the settings the host's start would end
+		# before it has one.
+		if(NOT CONFIG_BT_BROADCASTER OR NOT CONFIG_BT_HCI_VS OR
+		    CONFIG_BT_EXT_ADV OR CONFIG_BT_SETTINGS)
+			message(FATAL_ERROR "SMLMicro's Bluetooth needs "
+			    "CONFIG_BT_BROADCASTER and CONFIG_BT_HCI_VS on, and "
+			    "CONFIG_BT_EXT_ADV and CONFIG_BT_SETTINGS off")
+		endif()
+		# A thread of this sort runs past a scheduler that is held.
+		if(CONFIG_NUM_METAIRQ_PRIORITIES GREATER 0)
+			message(FATAL_ERROR "SMLMicro's Bluetooth needs "
+			    "CONFIG_NUM_METAIRQ_PRIORITIES to be 0")
+		endif()
+		zephyr_library_sources(glue/bluetooth.c)
+		zephyr_library_include_directories(
+		    ${CMAKE_CURRENT_SOURCE_DIR}/../bluetooth)
+	endif()
 	if(CONFIG_SOC_NRF54L15)
 		if(NOT CONFIG_NRF_SYS_EVENT)
 			message(FATAL_ERROR "SMLMicro needs CONFIG_NRF_SYS_EVENT "

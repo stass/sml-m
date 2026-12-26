@@ -119,6 +119,7 @@ module ZephyrNrf54l15Suite
     broken("an input's end that leaves its asking", "pins_reset_keeps", failed_by(/\Asignals: asked after the end/)),
     broken("a report that rings no doorbell", "pins_unrung", failed_by(/\Afollows: woken late/)),
     bounded("analog", seconds: 60),
+    plain("advertises"),
     seed("a converter connected to another pad", "input", failed_by(/\Arails: (ground|the supply) read as/)),
     seed("a thread at the engine's priority", "thread", failed_by(/\Athread not in the list: seed/)),
     seed("the engine at another priority", "priority", failed_by(/\Athread not in the list: smlmicro/))
