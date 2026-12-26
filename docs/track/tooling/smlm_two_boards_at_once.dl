@@ -1,0 +1,13 @@
+item(id: :smlm_two_boards_at_once, title: "smlm run for one board keeps every other board of the computer from being loaded", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    smlm run stays while its program runs and holds the host's one lock for a board, so with
+    several boards on a desk a second smlm run or stop, for another board, is refused until the
+    first ends. The lock is there since picotool's commands and the consoles were once told apart
+    by a count alone; each command now names one device. To settle: what still needs one holder on
+    a computer (the runner of make board counts devices and refuses a second one; the search opens
+    every board's console, which takes it from the smlm that stays), and whether the lock can be of
+    a board's place on the USB instead. Until then: Ctrl-C ends the first and leaves its program
+    running.
+    """).
+}

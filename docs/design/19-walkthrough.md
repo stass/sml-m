@@ -135,7 +135,6 @@ What `smlm run` says when it cannot do that:
 
 ```
 No board found. Plug one in with a cable that carries data. If it does not run SMLMicro yet, hold BOOTSEL while you plug it in.
-2 boards found. Unplug all but one.
 This board does not run SMLMicro yet. Hold BOOTSEL, plug it in, and drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto the drive that appears.
 The board is in its loader and holds no SMLMicro. Drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto its drive, RPI-RP2.
 The board did not go into its loader. Hold BOOTSEL, plug it in, and run this again.
@@ -151,6 +150,33 @@ The program on the board is damaged. Run it again.
 The board runs SMLMicro 0.1 and this smlm builds for 0.2. Drag the file for your board, such as smlmicro-0.2-kb2040.uf2, onto the board, or use smlm 0.1.
 The board went back to its loader instead of starting. If no button was held, SMLMicro itself failed: please report it.
 picotool is missing. Get it with: brew install picotool
+```
+
+With several boards on the desk, `smlm run` and `smlm stop` ask which one is meant (section 28, "Which board"):
+
+```
+$ smlm run
+3 boards found:
+  1. /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
+  2. /dev/cu.usbmodem0010: nRF54L15-PDK running SMLMicro 0.1
+  3. USB place 20-2.3: RP2040 in its loader
+Which one? Type its number, or only Return to change none: 1
+Found a KB2040 running SMLMicro 0.1.
+$ smlm stop --board nrf
+Found a nRF54L15-PDK running SMLMicro 0.1.
+Stopped. The board has no program and starts none at power on.
+$ smlm run < /dev/null
+3 boards found:
+  /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
+  /dev/cu.usbmodem0010: nRF54L15-PDK running SMLMicro 0.1
+  USB place 20-2.3: RP2040 in its loader
+Name the one you mean: --board and a part of its name, its port or its USB place. Nothing was written.
+$ smlm run --board pico
+No board fits "pico". These are attached:
+  /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
+  /dev/cu.usbmodem0010: nRF54L15-PDK running SMLMicro 0.1
+  USB place 20-2.3: RP2040 in its loader
+Nothing was written.
 ```
 
 A board that is loaded over its serial port, as the nRF54L15's is, needs no `picotool`; about its port `smlm run` says:
