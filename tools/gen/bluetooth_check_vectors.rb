@@ -4,8 +4,8 @@
 
 # The vectors of a board's own check of its radio, as a C header of test data:
 # of every case of spec/bluetooth that binds something of the radio, and of
-# every edit of a case in its samples, the bindings and the verdict that the
-# specification derives.
+# every edit of a case in its samples, the bindings, the verdict that the
+# specification derives and the rows of the table.
 #
 #   ruby tools/gen/bluetooth_check_vectors.rb DIR   smlm_bluetooth_check_vectors.h
 #
@@ -79,6 +79,15 @@ module Gen
       C
     end
 
+    # The rows of the table in their order, as an array of C, or null for none.
+    def rows(model)
+      rows = model.rows(:table_row).sort_by(&:at)
+      return "NULL" if rows.empty?
+
+      lines = rows.map { |row| "\t{ SMLM_BLUETOOTH_ROW_KIND_#{row.row.upcase}, #{row.binding} },\n" }
+      "(const smlm_stated_row_t[]){\n#{lines.join}    }"
+    end
+
     def vector(name, model)
       loads = model.rows(:app).sort_by(&:load).map(&:name)
       bindings = model.rows(:binding).sort_by(&:index)
@@ -89,7 +98,8 @@ module Gen
             .rule = #{rule}, .binding = #{verdict ? verdict.binding : 0},
             .bindings = (const smlm_stated_binding_t[]){
         #{bindings.map { binding(model, _1, loads) }.join.gsub(/^\t/, '').chomp}
-            } },
+            },
+            .row_count = #{model.rows(:table_row).size}, .rows = #{rows(model)} },
       C
     end
 

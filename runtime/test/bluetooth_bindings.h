@@ -12,6 +12,7 @@
 #ifndef SMLM_BLUETOOTH_BINDINGS_H
 #define	SMLM_BLUETOOTH_BINDINGS_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "smlm_bluetooth.h"
@@ -42,10 +43,17 @@ typedef struct {
 	smlm_stated_value_t values[SMLM_STATED_VALUES];
 } smlm_stated_binding_t;
 
+/* A row of the table that a phone finds, and the binding that it is of. */
+typedef struct {
+	smlm_bluetooth_row_kind_t	kind;
+	uint32_t			binding;
+} smlm_stated_row_t;
+
 /*
  * The bindings of a board, in the order of the loads and within an app of its
  * needs, the last app being the one that is judged; the number of the rule by
- * which the check refuses it, or 0; and the binding that it names.
+ * which the check refuses it, or 0; the binding that it names; and the rows of the
+ * table that the bindings make.
  */
 typedef struct {
 	const char	*name;
@@ -54,6 +62,8 @@ typedef struct {
 	uint32_t	 apps;
 	uint32_t	 rule;
 	uint32_t	 binding;
+	const smlm_stated_row_t *rows;		/* null for none */
+	uint32_t	 row_count;
 } smlm_bluetooth_board_t;
 
 /*

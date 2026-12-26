@@ -15,11 +15,13 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 
 #include "fake_kernel.h"
 
 #define	CONFIG_SMLMICRO_BLUETOOTH_STACK_BYTES	2048
 #define	BT_GAP_ADV_MAX_ADV_DATA_LEN		31
+#define	CONFIG_BT_DEVICE_NAME_MAX		29
 
 /* An address, its last byte first. */
 typedef struct {
@@ -66,4 +68,161 @@ int	bt_le_adv_start(const struct bt_le_adv_param *param,
 int	bt_le_adv_update_data(const struct bt_data *ad, size_t ad_len,
 	    const struct bt_data *sd, size_t sd_len);
 
+/* The name's bytes, which a zero byte ends, are copied. */
+int	bt_set_name(const char *name);
+
+/* ---- identifiers, each by a pointer to its form ---- */
+
+#define	BT_UUID_SIZE_128	16
+
+enum { BT_UUID_TYPE_16, BT_UUID_TYPE_32, BT_UUID_TYPE_128 };
+
+struct bt_uuid {
+	uint8_t	type;
+};
+
+struct bt_uuid_16 {
+	struct bt_uuid	uuid;
+	uint16_t	val;
+};
+
+/* The last byte first. */
+struct bt_uuid_128 {
+	struct bt_uuid	uuid;
+	uint8_t		val[BT_UUID_SIZE_128];
+};
+
+#define	BT_UUID_INIT_16(value)	\
+	{ .uuid = { BT_UUID_TYPE_16 }, .val = (value) }
+
+#define	BT_UUID_GATT_PRIMARY_VAL	0x2800
+#define	BT_UUID_GATT_CHRC_VAL		0x2803
+#define	BT_UUID_GATT_CUD_VAL		0x2901
+#define	BT_UUID_GATT_CCC_VAL		0x2902
+
+/* ---- a connection, whose storage is free once nobody holds it ---- */
+
+struct bt_conn;
+
+struct bt_conn	*bt_conn_ref(struct bt_conn *conn);
+void		bt_conn_unref(struct bt_conn *conn);
+
+enum bt_conn_state {
+	BT_CONN_STATE_DISCONNECTED,
+	BT_CONN_STATE_CONNECTED
+};
+
+struct bt_conn_info {
+	enum bt_conn_state	state;
+};
+
+int		bt_conn_get_info(const struct bt_conn *conn,
+		    struct bt_conn_info *info);
+
+struct bt_conn_cb {
+	void	(*connected)(struct bt_conn *conn, uint8_t err);
+	void	(*disconnected)(struct bt_conn *conn, uint8_t reason);
+	void	(*recycled)(void);
+};
+
+/* The driver's, which the test calls. */
+extern const struct bt_conn_cb	bt_conn_cb_phone_callbacks;
+#define	BT_CONN_CB_DEFINE(name)	const struct bt_conn_cb bt_conn_cb_##name
+
+/* ---- the table: a phone's requests reach the functions of its rows ---- */
+
+#define	BT_GATT_ERR(error)	(-(error))
+
+enum {
+	BT_GATT_PERM_READ = 1 << 0,
+	BT_GATT_PERM_WRITE = 1 << 1
+};
+enum {
+	BT_GATT_CHRC_READ = 0x02,
+	BT_GATT_CHRC_WRITE = 0x08,
+	BT_GATT_CHRC_NOTIFY = 0x10
+};
+enum {
+	BT_GATT_WRITE_FLAG_PREPARE = 1 << 0,
+	BT_GATT_WRITE_FLAG_CMD = 1 << 1,
+	BT_GATT_WRITE_FLAG_EXECUTE = 1 << 2
+};
+#define	BT_GATT_CCC_NOTIFY	0x0001
+
+struct bt_gatt_attr {
+	const struct bt_uuid	*uuid;
+	ssize_t			(*read)(struct bt_conn *conn,
+				    const struct bt_gatt_attr *attr, void *buf,
+				    uint16_t len, uint16_t offset);
+	ssize_t			(*write)(struct bt_conn *conn,
+				    const struct bt_gatt_attr *attr,
+				    const void *buf, uint16_t len,
+				    uint16_t offset, uint8_t flags);
+	void			*user_data;
+	uint16_t		 handle;	/* 0 until it is registered */
+	uint16_t		 perm;
+};
+
+struct bt_gatt_service {
+	struct bt_gatt_attr	*attrs;
+	size_t			 attr_count;
+};
+
+struct bt_gatt_chrc {
+	const struct bt_uuid	*uuid;
+	uint16_t		 value_handle;	/* 0 for that of the next row */
+	uint8_t			 properties;
+};
+
+/*
+ * What phones wrote into the row: a slot for each that the host has room for, free
+ * while its address is all zeros; and what the driver was told last.
+ */
+#define	BT_GATT_CCC_MAX	1
+
+struct bt_gatt_ccc_cfg {
+	uint8_t		id;
+	bt_addr_le_t	peer;
+	uint16_t	value;
+};
+
+struct bt_gatt_ccc_managed_user_data {
+	struct bt_gatt_ccc_cfg cfg[BT_GATT_CCC_MAX];
+	uint16_t	value;
+	void		(*cfg_changed)(const struct bt_gatt_attr *attr,
+			    uint16_t value);
+};
+
+int	bt_gatt_service_register(struct bt_gatt_service *svc);
+
+/* Hands over each row of a type, the host's own among them. */
+#define	BT_ATT_FIRST_ATTRIBUTE_HANDLE	0x0001
+#define	BT_ATT_LAST_ATTRIBUTE_HANDLE	0xFFFF
+enum { BT_GATT_ITER_STOP, BT_GATT_ITER_CONTINUE };
+
+typedef uint8_t	bt_gatt_attr_func_t(const struct bt_gatt_attr *attr,
+		    uint16_t handle, void *user_data);
+void	bt_gatt_foreach_attr_type(uint16_t start_handle, uint16_t end_handle,
+	    const struct bt_uuid *uuid, const void *attr_data,
+	    uint16_t num_matches, bt_gatt_attr_func_t *func, void *user_data);
+
+int	bt_gatt_notify(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+	    const void *data, uint16_t len);
+ssize_t	bt_gatt_attr_read(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+	    void *buf, uint16_t buf_len, uint16_t offset, const void *value,
+	    uint16_t value_len);
+ssize_t	bt_gatt_attr_read_service(struct bt_conn *conn,
+	    const struct bt_gatt_attr *attr, void *buf, uint16_t len,
+	    uint16_t offset);
+ssize_t	bt_gatt_attr_read_chrc(struct bt_conn *conn,
+	    const struct bt_gatt_attr *attr, void *buf, uint16_t len,
+	    uint16_t offset);
+ssize_t	bt_gatt_attr_read_ccc(struct bt_conn *conn,
+	    const struct bt_gatt_attr *attr, void *buf, uint16_t len,
+	    uint16_t offset);
+ssize_t	bt_gatt_attr_write_ccc(struct bt_conn *conn,
+	    const struct bt_gatt_attr *attr, const void *buf, uint16_t len,
+	    uint16_t offset, uint8_t flags);
+
 #endif /* SMLM_FAKE_BLUETOOTH_H */
+

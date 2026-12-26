@@ -1,0 +1,680 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * The radio driver's link, from its entry in a board's table to a fake of Zephyr's
+ * Bluetooth host: the table that a phone finds of every board of the specification;
+ * what each of its requests is answered and does; what it is told of the program's
+ * changes; and the advertising, which ends as a phone comes and starts again once
+ * its connection's storage is free.  The driver's thread is held inside of a sending
+ * or of an update, or interrupted at each of its steps, while a phone, the program
+ * or a reset does something.
+ */
+
+#include <string.h>
+
+#include "radio_script.h"
+#include "smlm_advertisement_vectors.h"
+#include "smlm_bluetooth_check_vectors.h"
+#include "smlm_phone_vectors.h"
+
+enum { READS = 1, WRITES = 2, LISTENS = 4 };
+
+/* The ticks of a pause before a refused update is tried again. */
+static const int64_t pause_ticks = (int64_t)SMLM_BLUETOOTH_UPDATE_PAUSE_MS *
+    CONFIG_SYS_CLOCK_TICKS_PER_SEC / 1000;
+
+/* Configures a characteristic of the one service, with a first value of a byte. */
+static void
+offer(uint32_t place, uint32_t most, uint32_t rights)
+{
+	const int64_t parameters[SMLM_KINDS_PARAMETERS_Bluetooth_characteristic] = {
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_bytes] = most,
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_first] = 1,
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_identifier] =
+		    SMLM_BLUETOOTH_IDENTIFIER_BYTES,
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_notify] =
+		    (rights & LISTENS) != 0,
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_place] = place,
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_read] =
+		    (rights & READS) != 0,
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_service] =
+		    SMLM_BLUETOOTH_IDENTIFIER_BYTES,
+		[SMLM_KINDS_PARAMETER_Bluetooth_characteristic_write] =
+		    (rights & WRITES) != 0,
+	};
+	const uint8_t strings[1 + 2 * SMLM_BLUETOOTH_IDENTIFIER_BYTES] = { 'F',
+	    0xC0, (uint8_t)place, [1 + SMLM_BLUETOOTH_IDENTIFIER_BYTES] = 0x50 };
+
+	bind_characteristic(parameters, strings);
+}
+
+/* Two characteristics that a phone may read, write and listen to, and a phone. */
+static void
+meet(void)
+{
+	offer(0, SMLM_BLUETOOTH_VALUE_BYTES, READS | WRITES | LISTENS);
+	offer(1, SMLM_BLUETOOTH_VALUE_BYTES, READS | WRITES | LISTENS);
+	smlm_bluetooth_start();
+	phone_comes();
+}
+
+static void
+writes(uint32_t place, const char *text)
+{
+	program_writes(place, (const uint8_t *)text, (uint32_t)strlen(text));
+}
+
+static bool
+holds(uint32_t place, const char *text)
+{
+	uint8_t bytes[SMLM_BLUETOOTH_VALUE_BYTES];
+	const uint32_t count = program_reads(place, bytes);
+
+	return (count == strlen(text) && memcmp(bytes, text, count) == 0);
+}
+
+static uint32_t
+phone_sets(uint32_t characteristic, const char *text)
+{
+	return (phone_writes(row_of(characteristic, 0), (const uint8_t *)text,
+	    (uint32_t)strlen(text), 0, 0));
+}
+
+static bool
+phone_finds(uint32_t characteristic, const char *text)
+{
+	uint8_t bytes[SMLM_BLUETOOTH_VALUE_BYTES + 2];
+	uint32_t count;
+
+	return (phone_reads(row_of(characteristic, 0), 0, bytes, sizeof(bytes),
+	    &count) == 0 && count == strlen(text) &&
+	    memcmp(bytes, text, count) == 0);
+}
+
+/* Whether the nth that was told, from 0, is this and the last one. */
+static bool
+told_last(uint32_t nth, uint32_t phone, uint32_t characteristic, const char *text)
+{
+	return (zephyr.told_count == nth + 1 && zephyr.told[nth].phone == phone &&
+	    zephyr.told[nth].characteristic == characteristic &&
+	    zephyr.told[nth].count == strlen(text) &&
+	    memcmp(zephyr.told[nth].bytes, text, strlen(text)) == 0);
+}
+
+/* ---- the table ---- */
+
+static const smlm_stated_value_t *
+stated(const smlm_bluetooth_board_t *board, uint32_t binding, uint32_t parameter)
+{
+	return (&board->bindings[binding].values[parameter]);
+}
+
+#define	STATED(name)	stated(board, stands->binding,			\
+	    SMLM_KINDS_PARAMETER_Bluetooth_characteristic_##name)
+
+/*
+ * Whether an identifier is these 16 bytes, in two where Bluetooth has it so: behind
+ * two zeros, and before the bytes that all of its own end with.
+ */
+static bool
+identifies(const struct bt_uuid *uuid, const uint8_t *bytes)
+{
+	static const uint8_t end[12] = { 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00,
+	    0x80, 0x5F, 0x9B, 0x34, 0xFB };
+
+	if (bytes[0] == 0 && bytes[1] == 0 &&
+	    memcmp(&bytes[4], end, sizeof(end)) == 0)
+		return (short_identifier(uuid) ==
+		    (uint32_t)(bytes[2] << 8 | bytes[3]));
+	CHECK(uuid->type == BT_UUID_TYPE_128);
+	for (uint32_t i = 0; i < BT_UUID_SIZE_128; i++)
+		if (((const struct bt_uuid_128 *)uuid)->val[i] !=
+		    bytes[BT_UUID_SIZE_128 - 1 - i])
+			return (false);
+	return (true);
+}
+
+/* What a phone reads of a row that is no value. */
+static uint32_t
+reading(const struct bt_gatt_attr *row, uint8_t bytes[static 64])
+{
+	uint32_t count;
+
+	CHECK(row->write == NULL ||
+	    short_identifier(row->uuid) == BT_UUID_GATT_CCC_VAL);
+	CHECK(phone_reads(row, 0, bytes, 64, &count) == 0);
+	return (count);
+}
+
+static void
+check_row(const smlm_bluetooth_board_t *board, const smlm_stated_row_t *stands,
+    const struct bt_gatt_attr *row)
+{
+	const bool reads = STATED(read)->number != 0;
+	const bool writes = STATED(write)->number != 0;
+	const bool listens = STATED(notify)->number != 0;
+	const uint32_t number = short_identifier(row->uuid);
+	uint8_t bytes[64];
+	uint32_t count;
+
+	switch (stands->kind) {
+	case SMLM_BLUETOOTH_ROW_KIND_SERVICE:
+		CHECK(number == 0x2800);
+		CHECK(identifies(row->user_data, STATED(service)->bytes));
+		(void)reading(row, bytes);
+		break;
+	case SMLM_BLUETOOTH_ROW_KIND_DECLARATION:
+		CHECK(number == 0x2803 && reading(row, bytes) >= 5);
+		CHECK(bytes[0] == ((reads ? 0x02 : 0) | (writes ? 0x08 : 0) |
+		    (listens ? 0x10 : 0)));
+		CHECK(bytes[1] == (uint8_t)(row->handle + 1));
+		break;
+	case SMLM_BLUETOOTH_ROW_KIND_VALUE:
+		CHECK(identifies(row->uuid, STATED(identifier)->bytes));
+		CHECK(((row->perm & BT_GATT_PERM_READ) != 0) == reads);
+		CHECK(((row->perm & BT_GATT_PERM_WRITE) != 0) == writes);
+		if (!reads)
+			break;
+		CHECK(phone_reads(row, 0, bytes, sizeof(bytes), &count) == 0);
+		CHECK(count == STATED(first)->number);
+		CHECK(count == 0 || memcmp(bytes, STATED(first)->bytes, count) == 0);
+		break;
+	case SMLM_BLUETOOTH_ROW_KIND_SUBSCRIPTION:
+		CHECK(number == 0x2902 && reading(row, bytes) == 2);
+		CHECK(bytes[0] == 0 && bytes[1] == 0);
+		break;
+	case SMLM_BLUETOOTH_ROW_KIND_DESCRIPTION:
+		CHECK(number == 0x2901);
+		count = reading(row, bytes);
+		CHECK(count == STATED(description)->number);
+		CHECK(count == 0 ||
+		    memcmp(bytes, STATED(description)->bytes, count) == 0);
+		break;
+	}
+}
+
+/* Configures the bindings of a board, of which the engine tells no app. */
+static void
+bind_all(const smlm_bluetooth_board_t *board)
+{
+	static const smlm_device_t advertisement =
+	    SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(0);
+
+	for (uint32_t i = 0; i < board->count; i++) {
+		int64_t values[SMLM_STATED_VALUES];
+		uint8_t strings[SMLM_STATED_BYTES];
+
+		memset(strings, 0xEE, sizeof(strings));
+		(void)smlm_stated_lay(&board->bindings[i], values, strings);
+		if (board->bindings[i].kind ==
+		    SMLM_KINDS_KIND_Bluetooth_characteristic)
+			bind_characteristic(values, strings);
+		else
+			advertisement.configure(advertisement.state, values,
+			    strings, advertisement.ends[0]);
+	}
+}
+
+/* Every board that a check admits: its rows, in their order and with their bytes. */
+static void
+test_table(uint32_t which)
+{
+	const smlm_bluetooth_board_t *board = &smlm_bluetooth_check_vector[which];
+	uint32_t services = 0;
+
+	if (board->rule != 0)
+		return;
+	bind_all(board);
+	smlm_bluetooth_start();
+	CHECK(smlm_bluetooth_started() && zephyr.advertises);
+	CHECK(zephyr.row_count == board->row_count);
+	if (board->row_count == 0)
+		return;
+	phone_comes();
+	for (uint32_t i = 0; i < board->row_count; i++) {
+		services += board->rows[i].kind == SMLM_BLUETOOTH_ROW_KIND_SERVICE;
+		check_row(board, &board->rows[i], zephyr.rows[i]);
+	}
+	CHECK(zephyr.services == services);
+}
+
+/* Where Zephyr refuses a service, the first or a later one, none is served. */
+static void
+test_table_refused(uint32_t which)
+{
+	const smlm_bluetooth_board_t *board = smlm_bluetooth_check_vector;
+
+	while (strcmp(board->name, "two_apps") != 0)
+		board++;
+	bind_all(board);
+	zephyr.refuses_service = which + 1;
+	smlm_bluetooth_start();
+	CHECK(driver.ended && !zephyr.ready && !smlm_bluetooth_started());
+	/* The program's side is storage. */
+	writes(1, "8");
+	CHECK(holds(1, "8") && program_counts(1) == 0);
+}
+
+/* ---- a phone's requests ---- */
+
+/* What Bluetooth calls the answer: an error, or 0. */
+static uint32_t
+error_of(smlm_bluetooth_answer_t answer)
+{
+	smlm_bluetooth_answer_info_t info;
+
+	CHECK(smlm_bluetooth_answer_lookup(answer, &info));
+	return (info.code);
+}
+
+static void
+test_reads(uint32_t which)
+{
+	static const uint8_t value[] = "ABCDEFGHIJKLMNOPQRST";
+	const smlm_phone_read_t *asked = &smlm_phone_read[which];
+	uint8_t bytes[SMLM_BLUETOOTH_VALUE_BYTES + 2];
+	const struct bt_gatt_attr *row;
+	uint32_t count;
+
+	offer(0, SMLM_BLUETOOTH_VALUE_BYTES, asked->allowed ? READS : WRITES);
+	smlm_bluetooth_start();
+	program_writes(0, value, asked->held);
+	phone_comes();
+	row = row_of(0, 0);
+	CHECK(phone_reads(row, asked->offset, bytes, sizeof(bytes), &count) ==
+	    error_of(asked->answer));
+	if (asked->answer != SMLM_BLUETOOTH_ANSWER_SERVED)
+		return;
+	CHECK(count == asked->held - asked->offset);
+	CHECK(memcmp(bytes, &value[asked->offset], count) == 0);
+	/* A phone has no more bytes than it has room for. */
+	if (count > 0) {
+		CHECK(phone_reads(row, asked->offset, bytes, count - 1,
+		    &count) == 0);
+		CHECK(count == asked->held - asked->offset - 1);
+	}
+	/* The greatest offset that it can ask for lies behind every value. */
+	CHECK(phone_reads(row, UINT16_MAX, bytes, sizeof(bytes), &count) ==
+	    error_of(SMLM_BLUETOOTH_ANSWER_OFFSET_PAST_END));
+}
+
+/* A write that is not served leaves no trace; both parts of one in parts. */
+static void
+test_writes(uint32_t which)
+{
+	static const uint8_t value[] = "abcdefghijklmnopqrst";
+	const smlm_phone_write_t *asked =
+	    &smlm_phone_write[which % COUNT(smlm_phone_write)];
+	const uint8_t part = which < COUNT(smlm_phone_write) ?
+	    BT_GATT_WRITE_FLAG_PREPARE : BT_GATT_WRITE_FLAG_EXECUTE;
+	const bool served = asked->answer == SMLM_BLUETOOTH_ANSWER_SERVED;
+	const uint8_t flags = (uint8_t)((asked->asks ? 0 : BT_GATT_WRITE_FLAG_CMD) |
+	    (asked->whole ? 0 : part));
+	uint8_t bytes[SMLM_BLUETOOTH_VALUE_BYTES];
+
+	offer(0, asked->most, asked->allowed ? WRITES : READS);
+	smlm_bluetooth_start();
+	phone_comes();
+	CHECK(phone_writes(row_of(0, 0), value, asked->bytes, asked->offset,
+	    flags) == error_of(asked->answer));
+	CHECK(rings == served && smlm_bluetooth_written[0].signaled == served);
+	CHECK(program_counts(0) == served);
+	if (!served) {
+		CHECK(holds(0, "F"));
+		return;
+	}
+	CHECK(program_reads(0, bytes) == asked->bytes);
+	CHECK(memcmp(bytes, value, asked->bytes) == 0);
+}
+
+/* ---- telling ---- */
+
+static void
+test_told(uint32_t unused)
+{
+	(void)unused;
+	meet();
+	writes(0, "a");
+	CHECK(zephyr.told_count == 0);
+	phone_subscribes(0, true);
+	CHECK(zephyr.told_count == 0);
+
+	/* Each change once; the bytes that are there already, never. */
+	writes(0, "b");
+	CHECK(told_last(0, 1, 0, "b"));
+	writes(0, "b");
+	CHECK(zephyr.told_count == 1);
+	writes(0, "");
+	CHECK(told_last(1, 1, 0, ""));
+	writes(0, "ABCDEFGHIJKLMNOPQRST");
+	CHECK(told_last(2, 1, 0, "ABCDEFGHIJKLMNOPQRST"));
+
+	/* Nothing of a characteristic that the phone does not listen to. */
+	writes(1, "c");
+	CHECK(zephyr.told_count == 3);
+	phone_subscribes(1, true);
+	writes(1, "d");
+	CHECK(told_last(3, 1, 1, "d"));
+
+	/* Its own write is told to nobody, and neither is a reset. */
+	CHECK(phone_sets(1, "e") == 0);
+	program_ends(1);
+	CHECK(zephyr.told_count == 4 && holds(1, "F"));
+	phone_subscribes(0, false);
+	writes(0, "f");
+	CHECK(zephyr.told_count == 4 && smlm_bluetooth_refused() == 0);
+}
+
+/* An attempt that Zephyr refuses is counted and dropped; the next change is told. */
+static void
+test_told_refused(uint32_t unused)
+{
+	(void)unused;
+	meet();
+	phone_subscribes(0, true);
+	zephyr.refuses_sending = true;
+	writes(0, "a");
+	writes(0, "b");
+	CHECK(smlm_bluetooth_refused() == 2);
+	zephyr.refuses_sending = false;
+	writes(0, "b");
+	pass(3 * pause_ticks);
+	CHECK(zephyr.told_count == 0 && smlm_bluetooth_refused() == 2);
+	writes(0, "c");
+	CHECK(told_last(0, 1, 0, "c"));
+}
+
+/* What happens to a characteristic while a sending of its value waits. */
+static void
+test_changed_while_sending(uint32_t which)
+{
+	meet();
+	phone_subscribes(0, true);
+	zephyr.sending_waits = true;
+	writes(0, "taken");
+	CHECK(zephyr.held && zephyr.told_count == 0);
+	switch (which) {
+	case 0:
+		program_ends(0);
+		break;
+	case 1:
+		CHECK(phone_sets(0, "phone") == 0);
+		break;
+	case 2:
+		/* Of a burst the last is told. */
+		writes(0, "older");
+		writes(0, "newer");
+		break;
+	case 3:
+		/* The phone's write is over a change that nobody has taken. */
+		writes(0, "older");
+		CHECK(phone_sets(0, "phone") == 0);
+		break;
+	}
+	let_driver_run();
+	CHECK(!zephyr.held && zephyr.told_count >= 1);
+	CHECK(zephyr.told[0].count == 5 &&
+	    memcmp(zephyr.told[0].bytes, "taken", 5) == 0);
+	if (which == 2)
+		CHECK(told_last(1, 1, 0, "newer"));
+	else
+		CHECK(zephyr.told_count == 1);
+	writes(0, "next");
+	CHECK(told_last(which == 2 ? 2 : 1, 1, 0, "next"));
+	CHECK(smlm_bluetooth_refused() == 0);
+}
+
+/* A second phone is owed nothing until it listens and a value changes. */
+static void
+second_phone(void)
+{
+	const uint32_t told = zephyr.told_count;
+
+	CHECK(zephyr.starts == 2);
+	phone_comes();
+	CHECK(phone_connected() == 2 && zephyr.told_count == told);
+	writes(0, "unheard");
+	phone_subscribes(0, true);
+	CHECK(zephyr.told_count == told && phone_finds(0, "unheard"));
+	writes(0, "heard");
+	CHECK(told_last(told, 2, 0, "heard"));
+}
+
+/*
+ * The phone leaves while a sending to it waits, with changes that are owed to it
+ * still.  They go to nobody, and the board can be found again once the sending has
+ * given the connection back.
+ */
+static void
+test_leaves_while_sending(uint32_t unused)
+{
+	(void)unused;
+	meet();
+	phone_subscribes(0, true);
+	phone_subscribes(1, true);
+	zephyr.sending_waits = true;
+	writes(0, "a");
+	writes(0, "b");
+	writes(1, "c");
+	phone_leaves();
+	CHECK(zephyr.held && !zephyr.advertises && zephyr.starts == 1);
+	let_driver_run();
+	CHECK(zephyr.told_count == 0 && smlm_bluetooth_refused() == 0);
+	CHECK(zephyr.advertises);
+	second_phone();
+}
+
+/* The phone leaves at each point at which it can interrupt the driver's thread. */
+static void
+test_leaves_at_each_step(uint32_t which)
+{
+	meet();
+	phone_subscribes(0, true);
+	meanwhile = (meanwhile_t){ .act = phone_leaves, .n = which + 1 };
+	writes(0, "a");
+	if (meanwhile.n > 0) {
+		meanwhile.n = 0;
+		phone_leaves();
+	}
+	CHECK(zephyr.told_count <= 1 && smlm_bluetooth_refused() == 0);
+	CHECK(zephyr.advertises);
+	second_phone();
+}
+
+/*
+ * Whatever a phone wrote into the rows in which it subscribes, bits that mean nothing
+ * among them, the next one can subscribe there; one row is Zephyr's own.
+ */
+static void
+test_leaves_nothing_behind(uint32_t which)
+{
+	static const uint8_t left[][2] = { { 0, 0 }, { 1, 1 }, { 4, 4 }, { 1, 4 },
+	    { 5, 5 }, { 0x80, 0x80 } };
+	static const uint8_t meaningless[2] = { 4 };
+
+	meet();
+	CHECK(phone_asks(0, left[which][0]) == 0);
+	CHECK(phone_asks(0, left[which][1]) == 0);
+	CHECK(phone_writes(&host_row, meaningless, 2, 0, 0) == 0);
+	phone_leaves();
+	second_phone();
+	CHECK(phone_writes(&host_row, meaningless, 2, 0, 0) == 0);
+}
+
+/* ---- the advertising beside a phone ---- */
+
+static const uint8_t reading_of[] = { 0xB1 };
+
+/* A board that is found by a phone and advertises data. */
+static const smlm_advertisement_vector_t *
+advertising_board(void)
+{
+	const smlm_advertisement_vector_t *board = smlm_advertisement_vector;
+
+	while (strcmp(board->name, "porch") != 0)
+		board++;
+	offer(0, 1, READS);
+	bind_advertisement(&board->lines);
+	return (board);
+}
+
+/* While a phone is connected nothing is tried, for however long it stays. */
+static void
+test_connected(uint32_t changes)
+{
+	smlm_advertisement_packets_t before;
+	uint32_t calls;
+
+	(void)advertising_board();
+	smlm_bluetooth_start();
+	CHECK((zephyr.param.options & BT_LE_ADV_OPT_CONN) != 0);
+	before = zephyr.air;
+	phone_comes();
+	calls = zephyr.calls;
+	CHECK(!smlm_bluetooth_outstanding());
+	if (changes != 0) {
+		advertise(reading_of, sizeof(reading_of));
+		CHECK(smlm_bluetooth_outstanding());
+	}
+	for (uint32_t i = 0; i < 5; i++)
+		pass(pause_ticks);
+	CHECK(zephyr.calls == calls && driver.sleeps && driver.wakes_at == -1);
+
+	memset(&zephyr.air, 0, sizeof(zephyr.air));
+	phone_leaves();
+	CHECK(zephyr.starts == 2 && zephyr.advertises);
+	CHECK(!smlm_bluetooth_outstanding());
+	CHECK(on_air(&before) == (changes == 0));
+	phone_comes();
+	phone_leaves();
+	CHECK(zephyr.starts == 3 && zephyr.advertises);
+}
+
+/* A phone has left, and Zephyr has its connection's storage in use for a while. */
+static void
+test_storage_kept(uint32_t unused)
+{
+	(void)unused;
+	meet();
+	zephyr.keeps_storage = true;
+	phone_leaves();
+	pass(5 * pause_ticks);
+	CHECK(zephyr.starts == 1 && !zephyr.advertises);
+	storage_given_back();
+	CHECK(zephyr.starts == 2 && zephyr.advertises);
+}
+
+/* The board can be found again behind a phone that left before Zephyr told of it. */
+static void
+test_gone_before_told(uint32_t unused)
+{
+	(void)unused;
+	offer(0, SMLM_BLUETOOTH_VALUE_BYTES, READS | LISTENS);
+	smlm_bluetooth_start();
+	phone_comes_and_is_gone();
+	CHECK(zephyr.advertises && !smlm_bluetooth_outstanding());
+	second_phone();
+}
+
+/* The start behind a phone, refused at a step, is tried again after the pause. */
+static void
+test_start_refused_behind_phone(uint32_t which)
+{
+	(void)advertising_board();
+	smlm_bluetooth_start();
+	phone_comes();
+	zephyr.refuses = which + 1;
+	phone_leaves();
+	CHECK(!zephyr.advertises && zephyr.starts == 2);
+	CHECK(smlm_bluetooth_outstanding());
+	zephyr.refuses = 0;
+	pass(pause_ticks - 1);
+	CHECK(zephyr.starts == 2);
+	pass(1);
+	CHECK(zephyr.starts == 3 && zephyr.advertises);
+	CHECK(!smlm_bluetooth_outstanding());
+}
+
+/* A phone comes, and stays or leaves, with Zephyr before each step of an update. */
+static void
+test_comes_while_updating(uint32_t which)
+{
+	const bool stays = which % 2 == 0;
+	uint32_t starts;
+
+	(void)advertising_board();
+	smlm_bluetooth_start();
+	zephyr.holds = which / 2 + 1;
+	advertise(reading_of, sizeof(reading_of));
+	CHECK(zephyr.held);
+	phone_comes();
+	if (!stays)
+		phone_leaves();
+	let_driver_run();
+	starts = zephyr.starts;
+	pass(5 * pause_ticks);
+	CHECK(zephyr.starts == starts && zephyr.advertises == !stays);
+	if (stays)
+		phone_leaves();
+	CHECK(zephyr.advertises && !smlm_bluetooth_outstanding());
+	/* Of what is advertised only the reading has this byte. */
+	CHECK(memchr(zephyr.air.advertisement.bytes, reading_of[0],
+	    zephyr.air.advertisement.count) != NULL);
+}
+
+/*
+ * The engine's thread is held from the start on: a phone comes, reads, writes,
+ * listens and leaves, each of its callbacks returns, and what Zephyr runs behind
+ * them runs, which gives the connection back and has the board advertise.
+ */
+static void
+test_phone_beside_engine(uint32_t unused)
+{
+	(void)unused;
+	meet();
+	for (uint32_t phones = 1; phones <= 3; phones++) {
+		CHECK(phone_connected() == phones);
+		CHECK(phone_finds(0, phones == 1 ? "F" : "x"));
+		CHECK(phone_sets(0, "older") == 0 && phone_sets(0, "x") == 0);
+		CHECK(phone_finds(0, "x"));
+		phone_subscribes(1, true);
+		phone_leaves();
+		CHECK(zephyr.advertises && zephyr.starts == phones + 1);
+		if (phones < 3)
+			phone_comes();
+	}
+	/* What the engine then finds: one signal, and every write counted. */
+	CHECK(smlm_bluetooth_written[0].signaled == 1);
+	CHECK(program_counts(0) == 6 && holds(0, "x"));
+}
+
+static const case_t cases[] = {
+	{ "test_table", test_table, COUNT(smlm_bluetooth_check_vector) },
+	{ "test_table_refused", test_table_refused, 3 },
+	{ "test_reads", test_reads, COUNT(smlm_phone_read) },
+	{ "test_writes", test_writes, 2 * COUNT(smlm_phone_write) },
+	{ "test_told", test_told, 1 },
+	{ "test_told_refused", test_told_refused, 1 },
+	{ "test_changed_while_sending", test_changed_while_sending, 4 },
+	{ "test_leaves_while_sending", test_leaves_while_sending, 1 },
+	{ "test_leaves_at_each_step", test_leaves_at_each_step, 12 },
+	{ "test_leaves_nothing_behind", test_leaves_nothing_behind, 6 },
+	{ "test_connected", test_connected, 2 },
+	{ "test_gone_before_told", test_gone_before_told, 1 },
+	{ "test_storage_kept", test_storage_kept, 1 },
+	{ "test_start_refused_behind_phone", test_start_refused_behind_phone,
+	    ENABLE },
+	{ "test_comes_while_updating", test_comes_while_updating,
+	    2 * SCAN_ANSWER },
+	{ "test_phone_beside_engine", test_phone_beside_engine, 1 },
+};
+
+int
+main(int argc, char *argv[])
+{
+	return (run_cases(cases, COUNT(cases), argc, argv));
+}

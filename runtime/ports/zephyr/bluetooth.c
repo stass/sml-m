@@ -9,9 +9,15 @@
 #include <stdatomic.h>
 
 #include "bluetooth.h"
+#include "identifier.h"
 #include "smlm_zephyr.h"
 
 #define	ADVERTISEMENT(name)	SMLM_KINDS_PARAMETER_Bluetooth_advertisement_##name
+#define	CHARACTERISTIC(name)	SMLM_KINDS_PARAMETER_Bluetooth_characteristic_##name
+#define	WHOLE(kind, name)						\
+	[SMLM_KINDS_PARAMETER_##kind##_##name] = {			\
+	    SMLM_KINDS_LEAST_##kind##_##name,				\
+	    SMLM_KINDS_GREATEST_##kind##_##name }
 
 /*
  * What the bindings state.  The engine's thread writes it before the driver's
@@ -36,18 +42,25 @@ static struct {
 
 static atomic_bool started;
 
+/* Attempts to tell a phone that Zephyr refused: the driver's thread counts. */
+static atomic_uint_least32_t refused;
+
+/* Copies the first string of a row and answers where the next one begins. */
+static const uint8_t *
+copy_string(uint8_t *to, const uint8_t *strings, uint32_t bytes)
+{
+	__builtin_memcpy(to, strings, bytes);
+	return (strings + bytes);
+}
+
 /* ---- the advertisement's device ---- */
 
 smlm_advertisement_t smlm_bluetooth_advertisement;
 
-#define	WHOLE(name)							\
-	[ADVERTISEMENT(name)] = {					\
-	    SMLM_KINDS_LEAST_Bluetooth_advertisement_##name,		\
-	    SMLM_KINDS_GREATEST_Bluetooth_advertisement_##name }
-
 const smlm_range_t smlm_bluetooth_advertisement_admits[
     SMLM_KINDS_PARAMETERS_Bluetooth_advertisement] = {
-	WHOLE(bytes), WHOLE(key), WHOLE(listed), WHOLE(name),
+	WHOLE(Bluetooth_advertisement, bytes), WHOLE(Bluetooth_advertisement, key),
+	WHOLE(Bluetooth_advertisement, listed), WHOLE(Bluetooth_advertisement, name),
 };
 
 const uint8_t smlm_bluetooth_advertisement_ends[
@@ -80,14 +93,6 @@ smlm_kinds_scopes_Bluetooth_advertisement_t
 	},
 };
 
-/* Copies the first string of a row and answers where the next one begins. */
-static const uint8_t *
-copy_string(uint8_t *to, const uint8_t *strings, uint32_t bytes)
-{
-	__builtin_memcpy(to, strings, bytes);
-	return (strings + bytes);
-}
-
 /* The strings stand in the order of their parameters. */
 static_assert(ADVERTISEMENT(key) < ADVERTISEMENT(listed) &&
     ADVERTISEMENT(listed) < ADVERTISEMENT(name));
@@ -117,12 +122,164 @@ smlm_bluetooth_advertisement_configure(void *state, const int64_t parameters[],
 	stated.bound = true;
 }
 
-void
-smlm_bluetooth_serves(const uint8_t *service)
+/* ---- the characteristics' devices ---- */
+
+smlm_bluetooth_characteristic_t
+    smlm_bluetooth_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
+smlm_ready_t smlm_bluetooth_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
+
+const smlm_range_t smlm_bluetooth_characteristic_admits[
+    SMLM_KINDS_PARAMETERS_Bluetooth_characteristic] = {
+	WHOLE(Bluetooth_characteristic, bytes),
+	WHOLE(Bluetooth_characteristic, description),
+	WHOLE(Bluetooth_characteristic, first),
+	WHOLE(Bluetooth_characteristic, identifier),
+	WHOLE(Bluetooth_characteristic, notify),
+	WHOLE(Bluetooth_characteristic, place),
+	WHOLE(Bluetooth_characteristic, read),
+	WHOLE(Bluetooth_characteristic, service),
+	WHOLE(Bluetooth_characteristic, write),
+};
+
+const uint8_t smlm_bluetooth_characteristic_ends[
+    SMLM_KINDS_ENDS_Bluetooth_characteristic] = {
+	SMLM_KINDS_END_Bluetooth_characteristic_reset,
+};
+
+static uint64_t
+count_writes(void *state, uint32_t first, uint32_t second, uint32_t third)
 {
-	stated.services[stated.lines.service_count++] = service;
+	(void)first;
+	(void)second;
+	(void)third;
+	return (smlm_characteristic_count(state));
+}
+
+static uint64_t
+read_open(void *state, uint32_t first, uint32_t second, uint32_t third,
+    smlm_lent_t *lent)
+{
+	(void)first;
+	(void)second;
+	(void)third;
+	return (smlm_characteristic_lend_value(state, lent) ? 0 :
+	    SMLM_KINDS_ERROR_Bluetooth_characteristic_read_Empty);
+}
+
+static uint64_t
+write_open(void *state, uint32_t first, uint32_t second, uint32_t third,
+    smlm_lent_t *lent)
+{
+	(void)first;
+	(void)second;
+	(void)third;
+	return (smlm_characteristic_lend_room(state, lent) ? 0 :
+	    SMLM_KINDS_ERROR_Bluetooth_characteristic_write_Busy);
+}
+
+/* A take has no way out but its close, which the engine calls. */
+smlm_kinds_calls_Bluetooth_characteristic_t
+    smlm_bluetooth_characteristic_calls = {
+	[SMLM_KINDS_OPERATION_Bluetooth_characteristic_count] = count_writes,
+};
+
+smlm_kinds_scopes_Bluetooth_characteristic_t
+    smlm_bluetooth_characteristic_scopes = {
+	[SMLM_KINDS_OPERATION_Bluetooth_characteristic_read] = {
+		.open = read_open,
+		.close = smlm_characteristic_returned,
+	},
+	[SMLM_KINDS_OPERATION_Bluetooth_characteristic_write] = {
+		.open = write_open,
+		.close = smlm_characteristic_replace,
+		.discard = smlm_characteristic_discard,
+	},
+};
+
+/*
+ * The characteristics in the order of the table, which is also Zephyr's number of
+ * each.  The configuration makes it, and nothing changes it afterwards.
+ */
+static smlm_bluetooth_characteristic_t
+    *table[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
+
+static_assert(SMLM_BLUETOOTH_CHARACTERISTIC_PLACES ==
+    SMLM_ZEPHYR_CHARACTERISTICS);
+
+static bool
+same_service(const smlm_bluetooth_characteristic_t *a,
+    const smlm_bluetooth_characteristic_t *b)
+{
+	return (__builtin_memcmp(a->service, b->service,
+	    sizeof(a->service)) == 0);
+}
+
+/*
+ * Puts the next characteristic into the table: the first of its service behind all
+ * others, and any other behind those of its service whose place is no greater.
+ */
+static void
+put_in_table(smlm_bluetooth_characteristic_t *next)
+{
+	const uint32_t count = stated.lines.service_count;
+	uint32_t at = count;
+
+	while (at > 0 && !same_service(table[at - 1], next))
+		at--;
+	if (at == 0)
+		at = count;
+#ifndef SMLM_ZEPHYR_SEED_PLACE_UNREAD
+	/* Seeded fault: without this, the bindings' order stands. */
+	while (at > 0 && same_service(table[at - 1], next) &&
+	    table[at - 1]->place > next->place)
+		at--;
+#endif
+	for (uint32_t i = count; i > at; i--)
+		table[i] = table[i - 1];
+	table[at] = next;
+	stated.services[count] = next->service;
+	stated.lines.service_count = count + 1;
+}
+
+/* The strings stand in the order of their parameters. */
+static_assert(CHARACTERISTIC(description) < CHARACTERISTIC(first) &&
+    CHARACTERISTIC(first) < CHARACTERISTIC(identifier) &&
+    CHARACTERISTIC(identifier) < CHARACTERISTIC(service));
+
+/* A place has room for the most that the kind has of each. */
+static_assert(SMLM_KINDS_GREATEST_Bluetooth_characteristic_description <=
+    SMLM_BLUETOOTH_DESCRIPTION_BYTES &&
+    SMLM_KINDS_GREATEST_Bluetooth_characteristic_first <=
+    SMLM_BLUETOOTH_VALUE_BYTES &&
+    SMLM_KINDS_GREATEST_Bluetooth_characteristic_bytes <=
+    SMLM_BLUETOOTH_VALUE_BYTES);
+
+void
+smlm_bluetooth_characteristic_configure(void *state, const int64_t parameters[],
+    const uint8_t strings[], uint32_t end)
+{
+	smlm_bluetooth_characteristic_t *c = state;
+	smlm_characteristic_t *store = &c->store;
+
+	(void)end;
+	c->description_bytes = (uint32_t)parameters[CHARACTERISTIC(description)];
+	c->place = (uint32_t)parameters[CHARACTERISTIC(place)];
+	store->most = (uint32_t)parameters[CHARACTERISTIC(bytes)];
+	store->phone_reads = parameters[CHARACTERISTIC(read)] != 0;
+	store->phone_writes = parameters[CHARACTERISTIC(write)] != 0;
+	store->phone_listens = parameters[CHARACTERISTIC(notify)] != 0;
+	store->first.length = (uint32_t)parameters[CHARACTERISTIC(first)];
+	store->ready = &smlm_bluetooth_written[c - smlm_bluetooth_characteristics];
+	strings = copy_string(c->description, strings, c->description_bytes);
+	strings = copy_string(store->first.bytes, strings, store->first.length);
+	strings = copy_string(c->identifier, strings, sizeof(c->identifier));
+	copy_string(c->service, strings, sizeof(c->service));
+	smlm_characteristic_reset(store);
+	put_in_table(c);
 	stated.bound = true;
 }
+
+/* ---- the radio's start, and what a report says of it ---- */
 
 void
 smlm_bluetooth_start(void)
@@ -146,7 +303,114 @@ smlm_bluetooth_outstanding(void)
 	    smlm_advertisement_outstanding(&smlm_bluetooth_advertisement));
 }
 
+uint32_t
+smlm_bluetooth_refused(void)
+{
+	return (atomic_load_explicit(&refused, memory_order_relaxed));
+}
+
+/* ---- a phone, in Zephyr's threads ---- */
+
+/*
+ * Under the lock: whether a phone has the one connection, whose storage it keeps
+ * for a while after it has left; and whether that storage was given back since the
+ * driver's thread last looked.  Advertising that a phone can connect to has it too,
+ * so none is under way that began before.
+ */
+static struct {
+	bool	connected;
+	bool	gave_back;
+} phone;
+
+void
+smlm_zephyr_bluetooth_connected(void)
+{
+	smlm_bluetooth_lock();
+	phone.connected = true;
+	smlm_bluetooth_unlock();
+}
+
+void
+smlm_zephyr_bluetooth_free(void)
+{
+	smlm_bluetooth_lock();
+#ifndef SMLM_ZEPHYR_SEED_GONE_UNSEEN
+	phone.gave_back = true;
+#else
+	/* Seeded fault: only a phone that the driver saw ends the advertising. */
+	phone.gave_back = phone.connected;
+#endif
+	phone.connected = false;
+	smlm_bluetooth_unlock();
+	smlm_bluetooth_wake();
+}
+
+/* Bluetooth's number of an answer, which has one for each. */
+static uint32_t
+number_of(smlm_bluetooth_answer_t answer)
+{
+	smlm_bluetooth_answer_info_t info = { 0 };
+
+	(void)smlm_bluetooth_answer_lookup(answer, &info);
+	return (info.code);
+}
+
+uint32_t
+smlm_zephyr_bluetooth_read(uint32_t characteristic, uint32_t offset,
+    uint8_t *bytes, uint32_t room, uint32_t *count)
+{
+	return (number_of(smlm_characteristic_phone_read(
+	    &table[characteristic]->store, offset, bytes, room, count)));
+}
+
+uint32_t
+smlm_zephyr_bluetooth_write(uint32_t characteristic, uint32_t offset,
+    const uint8_t *bytes, uint32_t count, bool asks, bool part)
+{
+	const smlm_characteristic_write_t write = {
+		.bytes = bytes,
+		.count = count,
+		.offset = offset,
+		.asks = asks,
+		.part = part,
+	};
+
+	return (number_of(smlm_characteristic_phone_write(
+	    &table[characteristic]->store, &write)));
+}
+
+void
+smlm_zephyr_bluetooth_listens(uint32_t characteristic, uint32_t link)
+{
+	smlm_characteristic_phone_listens(&table[characteristic]->store, link);
+}
+
 /* ---- the driver's thread ---- */
+
+/* Has Zephyr take the table, and answers whether it took all of it. */
+static bool
+serve_table(void)
+{
+	for (uint32_t i = 0; i < stated.lines.service_count; i++) {
+		const smlm_bluetooth_characteristic_t *c = table[i];
+		const smlm_zephyr_characteristic_t rows = {
+			.service = c->service,
+			.identifier = c->identifier,
+			.description = c->description,
+			.description_bytes = c->description_bytes,
+			.service_is_short = smlm_bluetooth_is_short(c->service),
+			.identifier_is_short =
+			    smlm_bluetooth_is_short(c->identifier),
+			.begins = i == 0 || !same_service(table[i - 1], c),
+			.reads = c->store.phone_reads,
+			.writes = c->store.phone_writes,
+			.listens = c->store.phone_listens,
+		};
+
+		smlm_zephyr_bluetooth_add(&rows);
+	}
+	return (smlm_zephyr_bluetooth_register());
+}
 
 /* The name of a board whose bindings state none: its address tells it apart. */
 static void
@@ -187,28 +451,110 @@ hand_over(const smlm_advertisement_packets_t *packets)
 	    smlm_zephyr_bluetooth_advertise(&update));
 }
 
+/*
+ * Tells the phone of each change that is owed to it.  A change that comes meanwhile
+ * wakes the thread again.
+ */
+static void
+send_debts(void)
+{
+	static smlm_characteristic_sending_t sending;
+
+	for (uint32_t i = 0; i < stated.lines.service_count; i++) {
+		const uint8_t *bytes = sending.value.bytes;
+
+		if (!smlm_characteristic_take_debt(&table[i]->store, &sending))
+			continue;
+#ifdef SMLM_ZEPHYR_SEED_SENDS_VALUE
+		/* Seeded fault: what is sent is the value, not the copy. */
+		bytes = table[i]->store.value.bytes;
+#endif
+		if (!smlm_zephyr_bluetooth_tell(sending.listener, i, bytes,
+		    sending.value.length))
+			atomic_fetch_add_explicit(&refused, 1,
+			    memory_order_relaxed);
+#ifdef SMLM_ZEPHYR_SEED_END_SETTLES
+		/* Seeded fault: the end of a sending settles what is owed by then. */
+		(void)smlm_characteristic_take_debt(&table[i]->store, &sending);
+#endif
+	}
+}
+
+/*
+ * Whether the board may advertise now, which it does until a phone connects.  Once
+ * the phone's connection has given its storage back, the advertising is to start
+ * again.
+ */
+static bool
+may_advertise(void)
+{
+	bool may, ended;
+
+	smlm_bluetooth_lock();
+#ifndef SMLM_ZEPHYR_SEED_TRIES_BESIDE_PHONE
+	/* Seeded fault: without this, a start is tried beside a phone. */
+	may = !phone.connected;
+#else
+	may = true;
+#endif
+	ended = phone.gave_back;
+	phone.gave_back = false;
+	smlm_bluetooth_unlock();
+#ifdef SMLM_ZEPHYR_SEED_STAYS_SILENT
+	/* Seeded fault: nothing starts the advertising again. */
+	ended = false;
+#endif
+	if (ended)
+		smlm_advertisement_stopped(&smlm_bluetooth_advertisement);
+	return (may);
+}
+
+/*
+ * Hands Zephyr what is wanted of the advertisement until nothing is due, and
+ * answers when to look again.
+ */
+static uint64_t
+update_advertising(void)
+{
+	const smlm_advertisement_packets_t *packets;
+	uint64_t again = SMLM_NEVER;
+
+	while (may_advertise()) {
+		bool taken;
+
+		packets = smlm_advertisement_take(&smlm_bluetooth_advertisement,
+		    smlm_zephyr_uptime_ms(), &again);
+		if (packets == NULL)
+			break;
+		taken = hand_over(packets);
+		smlm_advertisement_ended(&smlm_bluetooth_advertisement, taken,
+		    smlm_zephyr_uptime_ms());
+	}
+	return (again);
+}
+
+/*
+ * The table is Zephyr's before its host starts, and the name before a phone can
+ * connect.
+ */
 void
 smlm_zephyr_bluetooth_main(void)
 {
-	const smlm_advertisement_packets_t *packets;
 	uint8_t address_end[2];
 	uint64_t again;
 
+	if (!serve_table())
+		return;
 	if (!smlm_zephyr_bluetooth_enable(address_end))
 		return;
 	if (stated.lines.name_bytes == 0)
 		make_default_name(address_end);
+	if (!smlm_zephyr_bluetooth_name(stated.name, stated.lines.name_bytes))
+		return;
 	atomic_store_explicit(&started, true, memory_order_release);
 	for (;;) {
-		packets = smlm_advertisement_take(&smlm_bluetooth_advertisement,
-		    smlm_zephyr_uptime_ms(), &again);
-		if (packets != NULL) {
-			bool taken = hand_over(packets);
-
-			smlm_advertisement_ended(&smlm_bluetooth_advertisement,
-			    taken, smlm_zephyr_uptime_ms());
-			continue;
-		}
+		send_debts();
+		again = update_advertising();
 #ifdef SMLM_ZEPHYR_SEED_WAITS_FOR_ENGINE
 		/* Seeded fault: a refused update waits for the program's next. */
 		again = SMLM_NEVER;

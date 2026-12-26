@@ -111,9 +111,9 @@ phone_write(smlm_characteristic_t *c, model_t *m, input_t *in)
 	    offset == 0 && count <= c->most;
 	bool right;
 
-	c->ready.signaled = 0;
+	c->ready->signaled = 0;
 	right = stores == (smlm_characteristic_phone_write(c, &write) ==
-	    SMLM_BLUETOOTH_ANSWER_SERVED) && stores == (c->ready.signaled != 0);
+	    SMLM_BLUETOOTH_ANSWER_SERVED) && stores == (c->ready->signaled != 0);
 	if (stores) {
 		set(m, bytes, count);
 		if (m->writes < SMLM_BLUETOOTH_COUNT_MOST)
@@ -186,7 +186,9 @@ smlm_fuzz_characteristic(const uint8_t *data, size_t size)
 	input_t in = { data, size };
 	const uint32_t most = 1 + byte_of(&in) % SMLM_BLUETOOTH_VALUE_BYTES;
 	const uint32_t rights = byte_of(&in);
-	smlm_characteristic_t c = { .most = most, .phone_reads = (rights & 1) != 0,
+	smlm_ready_t written = { 0 };
+	smlm_characteristic_t c = { .most = most, .ready = &written,
+	    .phone_reads = (rights & 1) != 0,
 	    .phone_writes = (rights & 2) != 0, .phone_listens = (rights & 4) != 0 };
 	model_t m = { 0 };
 	model_t at_lending = { 0 };

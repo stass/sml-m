@@ -4137,17 +4137,26 @@ Run from repo root.
   `TEST_I2C_SEED_SHORT_REPLY`. `I2c.Exchange.Unavailable`: declared, answered by no
   driver yet (tracker `bus_that_never_reports`).
 * **The radio driver** (Zephyr; design 31, 30): `ports/zephyr/bluetooth.{h,c}` over
-  `glue/bluetooth.c`. A board's table takes `SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(unit)`, only w/
-  the unit's check beside it (none lists it yet); a characteristic's configure calls
-  `smlm_bluetooth_serves(service)`; firmware: `smlm_bluetooth_start()` after `smlm_start()`, before
-  the first run. The thread `smlmicro_bluetooth` (just above the engine's) runs
+  `glue/bluetooth.c`. A board's table takes `SMLM_BLUETOOTH_CHARACTERISTIC_ENTRY(unit)` +
+  `SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(unit)`, only w/ the unit's check beside them (none lists
+  them yet); firmware: `smlm_bluetooth_start()` after `smlm_start()`, before the first run. The thread `smlmicro_bluetooth` (just above the engine's) runs
   `smlm_zephyr_bluetooth_main` = the only caller of Zephyr's host; the default name is made there, since
   the address is known only after `bt_enable`. Lock = the scheduler held (one core, no meta-IRQ
   threads: build check). Whether to start or to update = Zephyr's `-EAGAIN`, no flag of ours.
   Always the identity option: else a broadcaster gets a new address per start. Firmware option
-  `CONFIG_SMLMICRO_BLUETOOTH` (`firmware/bluetooth.conf`). Host test `host/test_bluetooth.c`
-  (ctest `zephyr_bluetooth`; `host/fake_bluetooth.h`; the driver's thread is a host thread that
-  takes turns w/ the test; a process per case, `BIN test_NAME`); seeds `zephyr_bluetooth_*`.
+  `CONFIG_SMLMICRO_BLUETOOTH` (`firmware/bluetooth.conf`).
+  The link: configure puts each characteristic into `table[]` (order = `spec/bluetooth`'s
+  `stands_before`; its index = Zephyr's number of it); the thread: `serve_table` (glue `add` +
+  `register`, before `bt_enable`; one refused = the radio stays off), then per wake `send_debts`,
+  `update_advertising` (none while `phone.connected`: from `connected` to Zephyr's `recycled`).
+  A phone's callbacks (Zephyr's threads) -> `smlm_zephyr_bluetooth_{read,write,listens}` -> the
+  store; what a phone is answered = `smlm_bluetooth_answer_lookup`'s `code`, never the enum's number.
+  Trap: Zephyr's subscription notice names no connection -> `CONFIG_BT_MAX_CONN=1`, a build check.
+  Host tests `host/test_bluetooth.c` (advertising), `host/test_bluetooth_link.c` (table, requests,
+  telling, a phone that comes + leaves) (ctest `zephyr_bluetooth`, `zephyr_bluetooth_link`) over
+  `host/radio_script.{h,c}` + `host/fake_bluetooth.h`: the driver's thread is a host thread that
+  takes turns w/ the test, Zephyr's threads run within `phone_*`; `meanwhile` = what they do at the
+  driver's nth unlock; a process per case, `BIN test_NAME`; seeds `zephyr_bluetooth_*`.
   Board case `advertises` (`test_advertises.c`: no receiver needed).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions of the port,

@@ -160,7 +160,7 @@ smlm_characteristic_phone_write(smlm_characteristic_t *c,
 		c->writes++;
 	c->owed = false;
 	smlm_bluetooth_unlock();
-	smlm_device_ready(&c->ready);
+	smlm_device_ready(c->ready);
 	smlm_bluetooth_ring();
 	return (answer);
 }

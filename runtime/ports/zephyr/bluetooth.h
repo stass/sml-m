@@ -7,8 +7,10 @@
 /*
  * The radio driver of the Zephyr port: what the engine's thread has of it.  The
  * devices of a board's radio are configured with all others; then
- * smlm_bluetooth_start has the driver's thread start Zephyr's Bluetooth host and
- * advertise, and hand Zephyr from then on whatever the program advertises.
+ * smlm_bluetooth_start has the driver's thread register the table that the
+ * characteristics make, start Zephyr's Bluetooth host and advertise.  From then on
+ * Zephyr serves a phone from the characteristics in its own threads, and the
+ * driver's hands it whatever the program advertises and owes the phone.
  */
 
 #ifndef SMLM_ZEPHYR_BLUETOOTH_H
@@ -18,15 +20,36 @@
 #include <stdint.h>
 
 #include "advertisement.h"
+#include "characteristic.h"
 #include "smlm_kind_Bluetooth_advertisement.h"
+#include "smlm_kind_Bluetooth_characteristic.h"
 #include "smlm_kinds.h"
 #include "smlmicro.h"
 
 /*
- * The entry of the advertisement in a board's table, for the radio's unit there.
- * The driver relies on that unit's check: what it is configured with fits both
- * packets, its text is text and its identifiers are whole.
+ * The entries of the two kinds in a board's table, for the radio's unit there.  The
+ * driver relies on that unit's check: what it is configured with fits both packets,
+ * its text is text, and an identifier is one that its place may have.
  */
+#define	SMLM_BLUETOOTH_CHARACTERISTIC_ENTRY(radio)			\
+	{								\
+		.kind = &smlm_kinds_table[				\
+		    SMLM_KINDS_KIND_Bluetooth_characteristic],		\
+		.calls = smlm_bluetooth_characteristic_calls,		\
+		.scopes = smlm_bluetooth_characteristic_scopes,		\
+		.reset = smlm_characteristic_reset,			\
+		.configure = smlm_bluetooth_characteristic_configure,	\
+		.state = smlm_bluetooth_characteristics,		\
+		.ready = smlm_bluetooth_written,			\
+		.name = "BLUETOOTH",					\
+		.admits = smlm_bluetooth_characteristic_admits,		\
+		.ends = smlm_bluetooth_characteristic_ends,		\
+		.end_count = SMLM_KINDS_ENDS_Bluetooth_characteristic,	\
+		.unit = (radio),					\
+		.places = SMLM_BLUETOOTH_CHARACTERISTIC_PLACES,		\
+		.place_bytes = sizeof(smlm_bluetooth_characteristic_t),	\
+	}
+
 #define	SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(radio)			\
 	{								\
 		.kind = &smlm_kinds_table[				\
@@ -44,6 +67,29 @@
 		.places = SMLM_BLUETOOTH_ADVERTISEMENT_PLACES,		\
 	}
 
+/*
+ * A place of a characteristic: what programs and phones do with it, first, so that
+ * the device's state is that too; and its rows of the table as the binding has them.
+ */
+typedef struct smlm_bluetooth_characteristic {
+	smlm_characteristic_t	store;
+	uint8_t			service[SMLM_BLUETOOTH_IDENTIFIER_BYTES];
+	uint8_t			identifier[SMLM_BLUETOOTH_IDENTIFIER_BYTES];
+	uint8_t			description[SMLM_BLUETOOTH_DESCRIPTION_BYTES];
+	uint32_t		description_bytes;
+	uint32_t		place;		/* among those of its service */
+} smlm_bluetooth_characteristic_t;
+
+extern smlm_bluetooth_characteristic_t	smlm_bluetooth_characteristics[];
+extern smlm_ready_t		smlm_bluetooth_written[];
+extern const smlm_range_t	smlm_bluetooth_characteristic_admits[];
+extern const uint8_t		smlm_bluetooth_characteristic_ends[];
+extern smlm_kinds_calls_Bluetooth_characteristic_t
+				smlm_bluetooth_characteristic_calls;
+extern smlm_kinds_scopes_Bluetooth_characteristic_t
+				smlm_bluetooth_characteristic_scopes;
+smlm_device_configure_t		smlm_bluetooth_characteristic_configure;
+
 extern smlm_advertisement_t	smlm_bluetooth_advertisement;
 extern const smlm_range_t	smlm_bluetooth_advertisement_admits[];
 extern const uint8_t		smlm_bluetooth_advertisement_ends[];
@@ -54,26 +100,22 @@ extern smlm_kinds_scopes_Bluetooth_advertisement_t
 smlm_device_configure_t		smlm_bluetooth_advertisement_configure;
 
 /*
- * Says, at the configuration of a characteristic, which service it is of: the 16
- * bytes stay as they are from then on.  A board that serves one can be connected to.
- * It is called once for each, and a board's table has at most
- * SMLM_BLUETOOTH_CHARACTERISTIC_PLACES of them.
- */
-void	smlm_bluetooth_serves(const uint8_t *service);
-
-/*
  * Starts the radio, or nothing on a board none of whose devices was configured.  To
  * be called once, behind the engine's start and before its first run, and never
- * waits.  A radio that does not start changes nothing for a program.
+ * waits.  A radio that does not start, as where Zephyr refuses a part of the
+ * table, changes nothing for a program.
  */
 void	smlm_bluetooth_start(void);
 
 /*
- * For a report: whether Zephyr's host has started, and whether an update of the
+ * For a report: whether the radio has started, with Zephyr's host and
+ * the board's name; whether an update of the
  * advertising is outstanding, as from the start of the radio until Zephyr has taken
- * the first; never on a board none of whose devices was configured.
+ * the first, and never on a board none of whose devices was configured; and how many
+ * attempts to tell a phone Zephyr has refused, each of which was dropped.
  */
-bool	smlm_bluetooth_started(void);
-bool	smlm_bluetooth_outstanding(void);
+bool		smlm_bluetooth_started(void);
+bool		smlm_bluetooth_outstanding(void);
+uint32_t	smlm_bluetooth_refused(void);
 
 #endif /* !SMLM_ZEPHYR_BLUETOOTH_H */

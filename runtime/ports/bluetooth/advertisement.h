@@ -81,15 +81,17 @@ smlm_device_reset_t	smlm_advertisement_reset;
  * radio's stack, which can wait, and reports once by smlm_advertisement_ended
  * whether the stack took all of them; then it takes again.  With no update due
  * the answer is null, and the thread waits to be woken, or until *again, which
- * is SMLM_NEVER unless a refused update is to be tried again.  Where the radio
- * stopped and starts to advertise anew with nothing changed, the packets of the
- * last update are still what is wanted.
+ * is SMLM_NEVER unless a refused update is to be tried again.
+ *
+ * smlm_advertisement_stopped says, between two updates, that the board no longer
+ * advertises: whatever the stack took before, an update is outstanding.
  */
 const smlm_advertisement_packets_t	*smlm_advertisement_take(
 				    smlm_advertisement_t *advertisement,
 				    uint64_t now, uint64_t *again);
 void	smlm_advertisement_ended(smlm_advertisement_t *advertisement,
 	    bool taken, uint64_t now);
+void	smlm_advertisement_stopped(smlm_advertisement_t *advertisement);
 
 /* Whether an update is outstanding, for a report, in any context. */
 bool	smlm_advertisement_outstanding(smlm_advertisement_t *advertisement);

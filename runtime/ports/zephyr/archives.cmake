@@ -80,6 +80,7 @@ endforeach()
 # The radio driver.
 smlm_zephyr_port_test(advertises TEST ${smlm_zephyr}/test_advertises.c
     ${smlm_zephyr}/bluetooth.c ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/identifier.c
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
 target_include_directories(smlm_zephyr_advertises PRIVATE

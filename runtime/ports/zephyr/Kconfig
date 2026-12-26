@@ -81,11 +81,11 @@ config SMLMICRO_ANALOG
 	  for whatever another thread has asked of it.
 
 config SMLMICRO_BLUETOOTH
-	bool "What programs advertise over Bluetooth"
+	bool "What programs offer and advertise over Bluetooth"
 	depends on BT
 	help
-	  The radio driver's thread, which starts Zephyr's Bluetooth host and is
-	  the only one that calls it.
+	  The radio driver: its thread, which starts Zephyr's Bluetooth host and
+	  is the only one that calls it, and the table of what a phone finds.
 
 config SMLMICRO_BLUETOOTH_STACK_BYTES
 	int "Bytes of the stack of the radio driver's thread"

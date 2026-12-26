@@ -19,10 +19,13 @@
 #define	SMLM_FAKE_KERNEL_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define	CONFIG_SYS_CLOCK_TICKS_PER_SEC	31250
 #define	ARG_UNUSED(x)			((void)(x))
+#define	CONTAINER_OF(member, type, field)	\
+	((type *)(void *)((char *)(member) - offsetof(type, field)))
 
 /* A wait: none, for good, or until a tick, which is held as -2 - tick. */
 typedef struct {

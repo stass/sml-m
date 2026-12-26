@@ -50,7 +50,7 @@ typedef struct smlm_characteristic {
 	bool		phone_writes;
 	bool		phone_listens;
 	smlm_characteristic_value_t first;	/* of at most most bytes */
-	smlm_ready_t	ready;
+	smlm_ready_t	*ready;		/* that of the device's place */
 
 	smlm_characteristic_value_t value;
 	uint32_t	writes;		/* the phone's, not yet counted */

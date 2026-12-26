@@ -95,6 +95,18 @@ if(CONFIG_SMLMICRO)
 			    "CONFIG_BT_BROADCASTER and CONFIG_BT_HCI_VS on, and "
 			    "CONFIG_BT_EXT_ADV and CONFIG_BT_SETTINGS off")
 		endif()
+		# A phone connects, and finds a table and a name that are made while
+		# the firmware runs.  The driver knows one phone at a time: Zephyr
+		# does not say whose a changed subscription is.
+		if(NOT CONFIG_BT_PERIPHERAL OR NOT CONFIG_BT_GATT_DYNAMIC_DB OR
+		    NOT CONFIG_BT_DEVICE_NAME_DYNAMIC OR
+		    NOT CONFIG_BT_MAX_CONN EQUAL 1 OR
+		    CONFIG_BT_DEVICE_NAME_MAX LESS 29)
+			message(FATAL_ERROR "SMLMicro's Bluetooth needs "
+			    "CONFIG_BT_PERIPHERAL, CONFIG_BT_GATT_DYNAMIC_DB and "
+			    "CONFIG_BT_DEVICE_NAME_DYNAMIC on, CONFIG_BT_MAX_CONN "
+			    "at 1 and CONFIG_BT_DEVICE_NAME_MAX at 29 or more")
+		endif()
 		# A thread of this sort runs past a scheduler that is held.
 		if(CONFIG_NUM_METAIRQ_PRIORITIES GREATER 0)
 			message(FATAL_ERROR "SMLMicro's Bluetooth needs "

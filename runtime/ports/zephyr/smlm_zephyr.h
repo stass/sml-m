@@ -127,6 +127,50 @@ typedef struct smlm_zephyr_advertising {
 bool	smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update);
 
 /*
+ * The table that a phone finds, which that thread makes before Zephyr's host
+ * starts.  Each add puts the rows of one characteristic behind all others: that of
+ * its service, where it is the first of one; its declaration, its value, that in
+ * which a phone subscribes, where it may; and its description.  The characteristics
+ * are numbered from 0 as they are added.  An identifier is 16 bytes in the order in
+ * which it is written, and one with a short form is served in that; the description
+ * stays as it is from then on.  register has Zephyr take the whole table and answers
+ * false where it refused a part: its host is not to be started then.
+ */
+#define	SMLM_ZEPHYR_CHARACTERISTICS	16	/* the most in the table */
+
+typedef struct smlm_zephyr_characteristic {
+	const uint8_t	*service;
+	const uint8_t	*identifier;
+	const uint8_t	*description;
+	uint32_t	 description_bytes;
+	bool		 service_is_short;
+	bool		 identifier_is_short;
+	bool		 begins;	/* its service */
+	bool		 reads;		/* what a phone may do */
+	bool		 writes;
+	bool		 listens;
+} smlm_zephyr_characteristic_t;
+
+void	smlm_zephyr_bluetooth_add(
+	    const smlm_zephyr_characteristic_t *characteristic);
+bool	smlm_zephyr_bluetooth_register(void);
+
+/*
+ * The name that a phone reads once it is connected, of bytes that are not zero; it
+ * is given behind enable, and refused where Zephyr has no room for it.
+ */
+bool	smlm_zephyr_bluetooth_name(const uint8_t *name, uint32_t bytes);
+
+/*
+ * Tells the phone of a link the value of a characteristic, which it copies.  It
+ * waits until Zephyr has a buffer, and the phone can leave meanwhile.  False where
+ * Zephyr refused; where the link ends before the value is on its way, nothing is
+ * sent to anybody and nothing refused.
+ */
+bool	smlm_zephyr_bluetooth_tell(uint32_t link, uint32_t characteristic,
+	    const uint8_t *bytes, uint32_t count);
+
+/*
  * The chip's temperature, in thousandths of a degree Celsius: one measurement,
  * for whose time the call holds the processor.  False for one that has not ended
  * then, or failed, and at once until it has ended.
@@ -193,6 +237,31 @@ void	smlm_zephyr_alarm_fired(void);
 
 /* What the radio driver's thread runs, which ends if this returns. */
 void	smlm_zephyr_bluetooth_main(void);
+
+/*
+ * A phone's side, in threads of Zephyr's, which none of these keeps waiting: a phone
+ * has connected, if only to be gone already; and the storage of the one connection
+ * is free, without which the board cannot advertise.  The latter follows every phone
+ * and every start of the advertising that failed once it had that storage.
+ */
+void	smlm_zephyr_bluetooth_connected(void);
+void	smlm_zephyr_bluetooth_free(void);
+
+/*
+ * A phone's requests of a characteristic, whatever they ask, each answered with
+ * Bluetooth's number of an error or 0.  A read puts at most room bytes from an offset
+ * on, and their count, where it answers 0.  A write asks for an answer or not, and is
+ * whole or a part of one.  listens says to which link the value's changes are told
+ * from now on, or 0 for none.
+ */
+uint32_t	smlm_zephyr_bluetooth_read(uint32_t characteristic,
+		    uint32_t offset, uint8_t *bytes, uint32_t room,
+		    uint32_t *count);
+uint32_t	smlm_zephyr_bluetooth_write(uint32_t characteristic,
+		    uint32_t offset, const uint8_t *bytes, uint32_t count,
+		    bool asks, bool part);
+void		smlm_zephyr_bluetooth_listens(uint32_t characteristic,
+		    uint32_t link);
 
 /* The time of smlm_zephyr_pwm_later, in a thread of the kernel's. */
 void	smlm_zephyr_pwm_due(uint32_t output);

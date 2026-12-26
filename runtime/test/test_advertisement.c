@@ -491,6 +491,33 @@ test_thread_at_each_step(smlm_unit_t *unit)
 }
 
 /*
+ * A board that no longer advertises has an update outstanding whatever the radio
+ * took before, and one that was refused keeps its pause.
+ */
+static void
+test_stopped(smlm_unit_t *unit)
+{
+	const smlm_advertisement_vector_t *v = vector("porch");
+
+	start(v);
+	advertise(older, sizeof(older));
+	run_thread(0);
+	SMLM_CHECK(unit, !smlm_advertisement_outstanding(&advertisement));
+	smlm_advertisement_stopped(&advertisement);
+	SMLM_CHECK(unit, smlm_advertisement_outstanding(&advertisement));
+	radio.refuses = 1;
+	SMLM_CHECK(unit, run_thread(0) == SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
+	SMLM_CHECK_EQ(unit, radio.updates, 2);
+	smlm_advertisement_stopped(&advertisement);
+	SMLM_CHECK(unit, run_thread(0) == SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
+	SMLM_CHECK_EQ(unit, radio.updates, 2);
+	radio.refuses = 0;
+	run_thread(SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
+	SMLM_CHECK_EQ(unit, radio.updates, 3);
+	SMLM_CHECK(unit, !smlm_advertisement_outstanding(&advertisement));
+}
+
+/*
  * An update that is refused, at either step, stays outstanding and is tried
  * again whole after the pause, whatever is wanted meanwhile.
  */
@@ -574,6 +601,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_burst),
 	SMLM_UNIT_CASE(test_changes_at_each_step),
 	SMLM_UNIT_CASE(test_thread_at_each_step),
+	SMLM_UNIT_CASE(test_stopped),
 	SMLM_UNIT_CASE(test_refused),
 	SMLM_UNIT_CASE(test_refused_for_good),
 };

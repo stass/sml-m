@@ -37,8 +37,8 @@ SEEDS = {
   },
   # The program is told before there is anything to find.
   "signal_first" => {
-    "smlm_bluetooth_lock();\n\t#{STORE}" => "smlm_device_ready(&c->ready);\n\tsmlm_bluetooth_lock();\n\t#{STORE}",
-    "smlm_bluetooth_unlock();\n\tsmlm_device_ready(&c->ready);" => "smlm_bluetooth_unlock();"
+    "smlm_bluetooth_lock();\n\t#{STORE}" => "smlm_device_ready(c->ready);\n\tsmlm_bluetooth_lock();\n\t#{STORE}",
+    "smlm_bluetooth_unlock();\n\tsmlm_device_ready(c->ready);" => "smlm_bluetooth_unlock();"
   },
   # A count that goes on past its bound.
   "count_unbounded" => { "if (c->writes < SMLM_BLUETOOTH_COUNT_MOST)" => "if (true)" },

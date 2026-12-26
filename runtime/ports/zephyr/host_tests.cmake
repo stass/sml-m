@@ -186,24 +186,37 @@ set_tests_properties(zephyr_analog_seed_waits PROPERTIES
 set_tests_properties(zephyr_analog_seed_asks_again PROPERTIES
     PASS_REGULAR_EXPRESSION "asked beside another")
 
-# The radio driver's advertising, from its entry in a board's table to Zephyr's
-# Bluetooth host.  The seeds of the driver and its glue: the host called by the
-# engine's thread; the scheduler held while a call waits; an address drawn at each
-# start; and a refused start that waits for the program.  Those of the advertisement
-# itself: a name cut short; a list always marked complete; an update for each call;
-# an update's end that settles what a reset made outstanding; no pause; and a
-# refused update that counts as taken.
+# The radio driver, from its entries in a board's table to Zephyr's Bluetooth host:
+# its advertising (test_bluetooth), and a phone's link (test_bluetooth_link).  The
+# seeds of the driver and its glue: the host called by the engine's thread; the
+# scheduler held while a call waits; an address drawn at each start; and a refused
+# start that waits for the program.  Those of the advertisement itself: a name cut
+# short; a list always marked complete; an update for each call; an update's end that
+# settles what a reset made outstanding; no pause; and a refused update that counts as
+# taken.  Those of the link: rows in the order of the bindings; the rest of a table of
+# which Zephyr refused a part; a phone's write that waits for the engine; one whose
+# form nobody reads; a sending of the value in place of its copy; one whose end
+# settles a newer change; one to a link that has ended; a start tried beside a phone;
+# one tried before the connection's storage is free; none behind a phone; none behind
+# one that was gone before Zephyr told of it; and a phone's slot that outlives its
+# link.
 find_package(Threads REQUIRED)
-function(smlm_zephyr_bluetooth_test name)
-	add_executable(${name} ${smlm_zephyr_dir}/host/test_bluetooth.c
-	    ${smlm_zephyr_dir}/glue/bluetooth.c ${smlm_zephyr_dir}/bluetooth.c)
+function(smlm_zephyr_bluetooth_test name source)
+	add_executable(${name} ${smlm_zephyr_dir}/host/${source}.c
+	    ${smlm_zephyr_dir}/host/radio_script.c
+	    ${smlm_zephyr_dir}/glue/bluetooth.c ${smlm_zephyr_dir}/bluetooth.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+	    ${PROJECT_SOURCE_DIR}/test/bluetooth_bindings.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host)
 	target_link_libraries(${name} PRIVATE smlm_advertisement_vectors
+	    smlm_bluetooth_check_vectors smlm_phone_vectors
 	    smlm_advertisement smlmicro smlm_tables smlm_kinds Threads::Threads)
 endfunction()
-smlm_zephyr_bluetooth_test(zephyr_bluetooth)
+smlm_zephyr_bluetooth_test(zephyr_bluetooth test_bluetooth)
 add_test(NAME zephyr_bluetooth COMMAND zephyr_bluetooth)
+smlm_zephyr_bluetooth_test(zephyr_bluetooth_link test_bluetooth_link)
+add_test(NAME zephyr_bluetooth_link COMMAND zephyr_bluetooth_link)
 foreach(row IN ITEMS
     "ZEPHYR_SEED_ENGINE_ENABLES|test_board|called by the engine's thread"
     "ZEPHYR_SEED_HOLDS|test_board|a wait with the scheduler held"
@@ -214,13 +227,29 @@ foreach(row IN ITEMS
     "ADVERTISEMENT_SEED_EVERY_CALL|test_advertise|zephyr.updates == 1"
     "ADVERTISEMENT_SEED_END_SETTLES|test_change_under_way|on_air"
     "ADVERTISEMENT_SEED_NO_PAUSE|test_refused|calls without an end"
-    "ADVERTISEMENT_SEED_REFUSED_SETTLES|test_refused|bluetooth_outstanding")
+    "ADVERTISEMENT_SEED_REFUSED_SETTLES|test_refused|bluetooth_outstanding"
+    "ZEPHYR_SEED_PLACE_UNREAD|test_table|bytes.0. ==|link"
+    "ZEPHYR_SEED_SERVES_A_PART|test_table_refused|driver.ended|link"
+    "ZEPHYR_SEED_CALLBACK_WAITS|test_phone_beside_engine|a callback that waits|link"
+    "ZEPHYR_SEED_FLAGS_UNREAD|test_writes|error_of.asked->answer.|link"
+    "ZEPHYR_SEED_SENDS_VALUE|test_changed_while_sending|zephyr.told.0.|link"
+    "ZEPHYR_SEED_END_SETTLES|test_changed_while_sending|told_last.1|link"
+    "ZEPHYR_SEED_ANY_LINK|test_leaves_at_each_step|a connection that is gone|link"
+    "ZEPHYR_SEED_TRIES_BESIDE_PHONE|test_connected|zephyr.calls == calls|link"
+    "ZEPHYR_SEED_FREE_TOO_EARLY|test_storage_kept|zephyr.starts == 1|link"
+    "ZEPHYR_SEED_STAYS_SILENT|test_connected|zephyr.starts == 2|link"
+    "ZEPHYR_SEED_GONE_UNSEEN|test_gone_before_told|zephyr.advertises|link"
+    "ZEPHYR_SEED_SLOT_KEPT|test_leaves_nothing_behind|phone_asks|link")
 	string(REPLACE "|" ";" row "${row}")
 	list(GET row 0 seed)
 	list(GET row 1 case)
 	list(GET row 2 text)
+	set(source test_bluetooth)
+	if(row MATCHES ";link$")
+		set(source test_bluetooth_link)
+	endif()
 	string(TOLOWER "zephyr_bluetooth_${seed}" name)
-	smlm_zephyr_bluetooth_test(${name})
+	smlm_zephyr_bluetooth_test(${name} ${source})
 	target_compile_definitions(${name} PRIVATE SMLM_${seed})
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES

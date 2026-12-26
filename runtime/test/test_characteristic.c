@@ -46,6 +46,7 @@ count_copy(void *to, const void *from, size_t bytes)
 enum { MOST = 4, LINK = 5, NEXT_LINK = 6 };
 
 static smlm_characteristic_t characteristic;
+static smlm_ready_t written;
 static smlm_characteristic_t *const c = &characteristic;
 static smlm_characteristic_script_t *const script = &smlm_characteristic_script;
 
@@ -56,6 +57,8 @@ renew(uint32_t most)
 	memset(c, 0, sizeof(*c));
 	smlm_characteristic_script_watch(c);
 	c->most = most;
+	c->ready = &written;
+	written.signaled = 0;
 	c->phone_reads = c->phone_writes = c->phone_listens = true;
 	c->first = (smlm_characteristic_value_t){ .length = 1, .bytes = "F" };
 	smlm_characteristic_reset(c);
@@ -178,7 +181,7 @@ test_writes(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, value->length, served ? w->bytes : 1);
 		SMLM_CHECK(unit, memcmp(value->bytes, served ? bytes :
 		    c->first.bytes, value->length) == 0);
-		SMLM_CHECK_EQ(unit, c->ready.signaled, served);
+		SMLM_CHECK_EQ(unit, c->ready->signaled, served);
 		SMLM_CHECK_EQ(unit, script->rings, served);
 		SMLM_CHECK_EQ(unit, smlm_characteristic_count(c), served);
 		SMLM_CHECK(unit, !script->broken);
@@ -192,7 +195,7 @@ test_listens(smlm_unit_t *unit)
 	renew(MOST);
 	smlm_characteristic_phone_listens(c, LINK);
 	SMLM_CHECK_EQ(unit, smlm_characteristic_count(c), 0);
-	SMLM_CHECK_EQ(unit, c->ready.signaled, 0);
+	SMLM_CHECK_EQ(unit, c->ready->signaled, 0);
 	SMLM_CHECK(unit, now_is("F"));
 
 	renew(MOST);
@@ -253,7 +256,7 @@ test_span(smlm_unit_t *unit)
 	SMLM_CHECK(unit, smlm_characteristic_lend_value(c, &lent));
 	SMLM_CHECK_EQ(unit, lent.length, 0);
 	smlm_characteristic_returned(c, 0);
-	SMLM_CHECK_EQ(unit, c->ready.signaled, 0);
+	SMLM_CHECK_EQ(unit, c->ready->signaled, 0);
 	SMLM_CHECK(unit, !script->broken);
 }
 
@@ -576,10 +579,10 @@ observe(void)
 {
 	smlm_lent_t lent;
 
-	if (other.running || c->ready.signaled == 0)
+	if (other.running || c->ready->signaled == 0)
 		return;
 	other.running = true;
-	c->ready.signaled = 0;
+	c->ready->signaled = 0;
 	found.writes += smlm_characteristic_count(c);
 	(void)smlm_characteristic_lend_value(c, &lent);
 	put(&found.value, lent.bytes, lent.length);

@@ -151,6 +151,14 @@ smlm_advertisement_ended(smlm_advertisement_t *a, bool taken, uint64_t now)
 #endif
 }
 
+void
+smlm_advertisement_stopped(smlm_advertisement_t *a)
+{
+	smlm_bluetooth_lock();
+	a->taken = false;
+	smlm_bluetooth_unlock();
+}
+
 bool
 smlm_advertisement_outstanding(smlm_advertisement_t *a)
 {
