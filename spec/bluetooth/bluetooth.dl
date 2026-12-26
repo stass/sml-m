@@ -576,24 +576,21 @@ kept_number(number: n) if
   row_kind(identifier: n), kept(first: f, last: l, service: 1, characteristic: 1), f <= n, n <= l.
 
 # Services stand in the order of the first binding of each. A service's
-# characteristics stand in the order of the loads, within an app of their
-# places, and of equal places of the bindings.
+# characteristics stand in the order of their places, whichever apps they are
+# of, and of equal places in that of the bindings.
 relation service_first(service: string, binding: binding) lone per service.
-relation standing(binding: characteristic, service: integer, load: integer, place: integer) lone per binding.
+relation standing(binding: characteristic, service: integer, place: integer) lone per binding.
 relation stands_before(binding: characteristic, other: characteristic).
 
 service_first(service: s, binding: b) if service(identifier: s), b = min(c) { characteristic(binding: c, service: s) }.
-standing(binding: b, service: f, load: l, place: p) if
-  characteristic(binding: b, service: s, place: p), service_first(service: s, binding: f),
-  binding(index: b, app: a), app(name: a, load: l).
+standing(binding: b, service: f, place: p) if
+  characteristic(binding: b, service: s, place: p), service_first(service: s, binding: f).
 stands_before(binding: c, other: b) if
   standing(binding: b, service: f), standing(binding: c, service: g), g < f.
 stands_before(binding: c, other: b) if
-  standing(binding: b, service: f, load: l), standing(binding: c, service: f, load: m), m < l.
+  standing(binding: b, service: f, place: p), standing(binding: c, service: f, place: q), q < p.
 stands_before(binding: c, other: b) if
-  standing(binding: b, service: f, load: l, place: p), standing(binding: c, service: f, load: l, place: q), q < p.
-stands_before(binding: c, other: b) if
-  standing(binding: b, service: f, load: l, place: p), standing(binding: c, service: f, load: l, place: p), c < b.
+  standing(binding: b, service: f, place: p), standing(binding: c, service: f, place: p), c < b.
 
 relation has_row(binding: characteristic, row: row_kind).
 

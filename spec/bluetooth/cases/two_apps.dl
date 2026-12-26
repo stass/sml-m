@@ -1,7 +1,7 @@
 # Two apps whose characteristics policy puts into one service. The second is
-# the one that is judged. In the table a service's rows come together: first
-# those of the app that loaded first, in the order of their places, whatever
-# the order of the bindings.
+# the one that is judged. In the table a service's rows come together, in the
+# order of their places: the second app's characteristic stands before one of
+# the first's, and behind the one that has its place and was bound earlier.
 
 app(name: :lamp, load: 1).
 app(name: :dimmer, load: 2).
@@ -49,12 +49,12 @@ expected_row(at: 1, row: :declaration, binding: 2).
 expected_row(at: 2, row: :value, binding: 2).
 expected_row(at: 3, row: :subscription, binding: 2).
 expected_row(at: 4, row: :description, binding: 2).
-expected_row(at: 5, row: :declaration, binding: 0).
-expected_row(at: 6, row: :value, binding: 0).
-expected_row(at: 7, row: :description, binding: 0).
-expected_row(at: 8, row: :declaration, binding: 4).
-expected_row(at: 9, row: :value, binding: 4).
-expected_row(at: 10, row: :description, binding: 4).
+expected_row(at: 5, row: :declaration, binding: 4).
+expected_row(at: 6, row: :value, binding: 4).
+expected_row(at: 7, row: :description, binding: 4).
+expected_row(at: 8, row: :declaration, binding: 0).
+expected_row(at: 9, row: :value, binding: 0).
+expected_row(at: 10, row: :description, binding: 0).
 expected_row(at: 11, row: :service, binding: 1).
 expected_row(at: 12, row: :declaration, binding: 1).
 expected_row(at: 13, row: :value, binding: 1).

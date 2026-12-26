@@ -109,9 +109,9 @@ class TestBluetooth < Minitest::Test
                             { battery: :empty, beacon: :now, sensor: :empty }.transform_values { [[:packet_differs, :scan_answer, _1]] }],
     company_as_written: [[["cat(substr(k, 3, 2), substr(k, 1, 2), b)", "cat(k, b)"]],
                          %i[beacon maker].to_h { |board| [board, %i[full now].map { [:packet_differs, :advertisement, _1] }] }],
-    order_of_bindings: [[["load: l, place: q), q < p.", "load: l, place: q), q < p, p < q."],
-                         ["load: l, place: p), c < b.", "load: l), c < b, p >= 0."]],
-                        { two_apps: (0..7).map { [:table_differs, _1] } }],
+    order_of_bindings: [[["service: f, place: q), q < p.", "service: f, place: q), q < p, p < q."],
+                         ["service: f, place: p), c < b.", "service: f), c < b, p >= 0."]],
+                        { two_apps: (0..10).map { [:table_differs, _1] } }],
     length_before_offset: [[["allowed: 1, offset: o), o != 0.", "allowed: 1, offset: o, bytes: n, most: m), o != 0, n <= m."],
                             ["offset: 0, bytes: n, most: m), n > m.", "bytes: n, most: m), n > m."]],
                            { requests: [%i[answer_differs write_long_from_offset]] }]
