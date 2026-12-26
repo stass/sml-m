@@ -28,7 +28,7 @@ let crc32 text = crc32_of_bytes (Bytes.of_string text)
 let put image ~base field value =
   Image_word.put image ~writer:"Container.write" ~base field value
 
-type mailbox = { descriptor : int; bytes : int; registrations : int }
+type mailbox = { descriptor : int; registrations : int }
 
 type restart = {
   on_fault : Image.fault_policy;
@@ -50,6 +50,8 @@ type process_class = {
   heap_space_bytes : int;
   scratch_bytes : int;
   mailbox : mailbox option;
+  argument : int option;
+  mailbox_bytes : int;
   restart : restart option;
   needs : need list;
 }
@@ -114,7 +116,7 @@ let quota_section ~message_limit ~settings classes =
   put section ~base:0 Image.app_quota_restart_count (List.length restarts);
   List.iteri
     (fun index { entry; start; slots; memory; stack_bytes; heap_space_bytes; scratch_bytes; mailbox;
-           restart = _; needs } ->
+           argument; mailbox_bytes; restart = _; needs } ->
       let put = put section ~base:(Image.app_quota_size + (index * Image.process_class_size)) in
       put Image.process_class_entry entry;
       put Image.process_class_stack_bytes stack_bytes;
@@ -125,11 +127,12 @@ let quota_section ~message_limit ~settings classes =
       put Image.process_class_needs (List.length needs);
       put Image.process_class_memory (Image.process_memory_info memory).id;
       Option.iter
-        (fun { descriptor; bytes; registrations } ->
+        (fun { descriptor; registrations } ->
           put Image.process_class_mailbox (descriptor + 1);
-          put Image.process_class_mailbox_bytes bytes;
           put Image.process_class_registrations registrations)
-        mailbox)
+        mailbox;
+      Option.iter (fun descriptor -> put Image.process_class_argument (descriptor + 1)) argument;
+      put Image.process_class_mailbox_bytes mailbox_bytes)
     classes;
   List.iteri
     (fun index (class_index, { on_fault; on_exit; limit; window_ms }) ->

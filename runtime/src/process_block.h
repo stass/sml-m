@@ -43,8 +43,9 @@ static_assert(SMLM_MARK_STACK_ENTRIES * 2 * SMLM_IMAGE_WORD_BYTES >=
  * storage of its object memory, the record of its mailbox, its stack, the
  * block of its object memory, laid out as memory says, the ring of its
  * mailbox, and its registration slots, each with room for a message of
- * message_limit bytes.  A class without a mailbox has neither its record nor
- * its ring, and one without registrations ends with the ring.
+ * message_limit bytes.  A class whose processes are handed neither messages nor
+ * an argument has neither the record nor the ring, and one without registrations
+ * ends with the ring.
  */
 typedef struct smlm_process_block smlm_process_block_t;
 
@@ -59,7 +60,7 @@ struct smlm_process_block {
 	smlm_words_t		stack_words;
 	uint32_t		memory_words;
 	uint32_t		scratch_bytes;
-	uint32_t		ring_words;	/* 0 without a mailbox */
+	uint32_t		ring_words;	/* 0 for a class without a ring */
 	uint32_t		message_limit;
 	smlm_block_layout_t	memory;
 };

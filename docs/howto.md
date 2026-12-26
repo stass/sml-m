@@ -1389,9 +1389,12 @@ each test's comment names its seed).
   with functions as code has its own (`App_messages.check` again: a descriptor names
   the program's own datatype instances). A
   receive defines its message, then `Core_ir.origin_leaves`. The class's mailbox
-  = `Driver.mailbox_of` (key `mailbox_bytes`: required once an operation names
-  the type, accepted and unused before that; key `registrations` = a marker
-  each beside the largest record, in `Driver.mailbox_of` + C `smlm_mailbox_fits`). Goldens: `test_message_steps`. A mailbox = `Types.builtin`
+  = `Driver.ring_of` (key `mailbox_bytes`: in a started class unused until an
+  operation names the type; key `registrations` = a marker each beside the largest record, in
+  `Driver.ring_of` + C `smlm_mailbox_fits`; a spawned class (`start = 0`) also has
+  the descriptor of its argument, `Mono.met = Argument` -> `App_messages.argument`,
+  whose record the same ring holds, with a mailbox or without one).
+  Goldens: `test_message_steps`. A mailbox = `Types.builtin`
   `Mailbox`: no leaf (`Mono.spread_constructed`), no expression makes one,
   `Sendable` refuses it, so no region or locality rule names it. Tests:
   `test/codec_facts/` (runtest: `dump.exe` = figures of `cases.sml` at
@@ -1416,7 +1419,8 @@ each test's comment names its seed).
   each service is an ordinary `Value` binder, its definition the primitive
   `Primitive.Service` before the program's items (`service_definitions`),
   `Value.Process (Class _)` in the evaluator, resolved by `App_run` at each send; a mailbox's messages reach `App_messages` as `Mono.met =
-  Mailbox`, checked, not numbered. Test: `test/test_process_classes.ml`;
+  Mailbox`, checked, not numbered; a spawned class's argument as `Argument`,
+  numbered. Test: `test/test_process_classes.ml`;
   `mailboxes_unused` in `test/end_to_end/apps.rb`.
 * **Processes in the evaluator** (M8.4a): `App_run` (lib/eval) = an app under a
   schedule (`run`: a list of choices, one act each: send, receive, return or
@@ -1472,7 +1476,7 @@ each test's comment names its seed).
   that says whether it repeats, message = one run from the token's slot
   (`Select.message_step`, shared w/ the sends); `processCancel` = `Cancel` = CANCEL.
   `processWatch` = `Core_ir.Watch` = WATCH, the same w/ the device's word for the
-  duration. Key `registrations` left out (`Driver.mailbox_of`): the default where an
+  duration. Key `registrations` left out (`Driver.ring_of`): the default where an
   operation registers the class's message type (`Mono.met` `Registration` ->
   `App_messages.Used {registers}`), + one for each device of the class of a kind that
   is watched w/ that type (`Watch {kind}` -> `watched`); by type, so a class that only
@@ -5524,7 +5528,7 @@ Run from repo root.
   bench/X/X.sml x.img` (manifest = `compiler/lib/driver/manifest.ml` over `lib/kind/toml_table.ml` (the one TOML reader: bound, refusals w/ line), otoml:
   every key may be left out (empty file = one class `main`; no file = `Manifest.none`, the same image, refusals say there is no file); defaults = `class_default` in
   `spec/budget/budget.dl` -> generated `Budget`, `smlm_budget.h`; ring + registrations left out: settled in
-  `Driver.mailbox_of`; heap left out: `Shared_heap` (equal share of `default_memory_bytes` for every slot that states none, after every other size; a program
+  `Driver.ring_of`; heap left out: `Shared_heap` (equal share of `default_memory_bytes` for every slot that states none, after every other size; a program
   built with no project file has 84,480 to 89,084 bytes, so a test that needs a small heap states it; the bench + differential runners give 4 MiB whatever the image says); refusal for a key left out: `Toml_table.refuse_without`; listing's first part = `project_listing.ml`, its
   tables copy into the file; tests `test/test_left_out.ml`, `apps.rb` `smallest_project_file`, `programs_that_need_the_share`; writes the class table + the table of restarts,
   whose image `smlm_load` refuses as unsupported;

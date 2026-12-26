@@ -93,8 +93,12 @@ let states_table ?source ?(limit = 200) manifest ~count table =
          (List.init (((String.length image.contents - bytes) / 4) + 1) (fun word -> 4 * word)))
   | Nothing | File _ | Files _ -> Alcotest.failf "no image to write: %s" outcome.stderr
 
+(* A class without a mailbox.  A spawned one has the argument that the app's one
+   descriptor is, of a unit, and the ring for it. *)
 let row ~entry ~stack ~start ~slots ~memory =
-  little_endian [ entry; stack; 4096; 64; start lor (slots lsl 16); memory; 0; 0 ]
+  let ring, argument = if start = 0 then (12, 1) else (0, 0) in
+  little_endian
+    [ entry; stack; 4096; 64; start lor (slots lsl 16); memory; 0; ring; argument ]
 
 let app_states_its_class () =
   states_table manifest ~count:1 (row ~entry:0 ~stack:1024 ~start:1 ~slots:1 ~memory:2)
@@ -105,7 +109,7 @@ let app_states_its_registrations () =
   states_table
     ~source:"fun main ((), self : int Process.mailbox) = ignore (Process.receive self)\n"
     (manifest ^ "mailbox_bytes = 28\nregistrations = 3\n") ~count:1
-    (little_endian [ 0; 1024; 4096; 64; 1 lor (1 lsl 16); 2 lor (3 lsl 16); 1; 28 ])
+    (little_endian [ 0; 1024; 4096; 64; 1 lor (1 lsl 16); 2 lor (3 lsl 16); 1; 28; 0 ])
 
 (* The second and the third of four classes restart, each with figures of its
    own at an end of their range; the bounds of the last, which stops, are in no
@@ -492,7 +496,8 @@ let default_class (depth : Call_depth.depth) : Container.process_class =
   let stack_bytes =
     if Option.is_none depth.unbounded then 4 * depth.words else Budget.default_stack_bytes
   in
-  { entry = 0; start = 1; slots = 1; memory = Normal; mailbox = None; restart = None;
+  { entry = 0; start = 1; slots = 1; memory = Normal; mailbox = None; argument = None;
+    mailbox_bytes = 0; restart = None;
     stack_bytes;
     heap_space_bytes = Budget.default_memory_bytes - Budget.default_scratch_bytes - stack_bytes;
     scratch_bytes = Budget.default_scratch_bytes; needs = [] }

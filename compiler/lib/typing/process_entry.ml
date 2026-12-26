@@ -1,7 +1,7 @@
 type device = { field : string; kind : string }
 
 type form =
-  | Process of { devices : device list; message : Types.t }
+  | Process of { argument : Types.t; devices : device list; message : Types.t }
   | Unit_function
   | Other_type
 type t = { var : Value_var.t; ty : Types.t; form : form }
@@ -57,7 +57,7 @@ let form ty =
         match Types.view domain with
         | Tuple [ argument; mailbox ] when is_unit range -> (
             match (devices_of argument, messages_of mailbox) with
-            | Some devices, Some message -> Process { devices; message }
+            | Some devices, Some message -> Process { argument; devices; message }
             | None, _ | _, None -> Other_type)
         | Tuple _ | Variable _ | Record _ | Function _ | Constructed _ -> Other_type)
   | Variable _ | Tuple _ | Record _ | Constructed _ -> Other_type
@@ -150,6 +150,12 @@ let find environment program name =
           Ok { var; ty = scheme.body; form = Other_type }
       | Some _, None -> Error (Polymorphic { var; ty = scheme.body })
       | Some _, Some ty -> Ok { var; ty; form = form ty })
+
+let argument { form; var = _; ty = _ } =
+  match form with
+  | Process { argument; devices = _; message = _ } -> argument
+  | Unit_function -> unit
+  | Other_type -> invalid_arg "Process_entry.argument: no process starts at the entry"
 
 let process_type ~message =
   Types.arrow ~domain:(Types.tuple [ unit; mailbox_of message ]) ~range:unit

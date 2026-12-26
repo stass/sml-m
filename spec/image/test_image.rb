@@ -1071,7 +1071,10 @@ class TestImage < Minitest::Test
   # ---- part 8: the quota section ----------------------------------------------
 
   CLASS_KIND = 6
-  GOOD_CLASS = { entry: 0, stack_bytes: 64, heap_space_bytes: 4096, scratch_bytes: 0, start: 1, slots: 1, memory: 2, registrations: 0, mailbox: 0, mailbox_bytes: 0 }.freeze
+  GOOD_CLASS = { entry: 0, stack_bytes: 64, heap_space_bytes: 4096, scratch_bytes: 0, start: 1, slots: 1, memory: 2, registrations: 0, mailbox: 0, mailbox_bytes: 0, argument: 0 }.freeze
+  # A class whose processes take no message and a `unit`, which descriptor 0
+  # is: a ring of 12 bytes, for the record of a message without bytes.
+  SPAWNED = GOOD_CLASS.merge(start: 0, argument: 1, mailbox_bytes: 12).freeze
 
   # cases/base.dl with a quota section of `bytes` that holds the message
   # limit and `classes`, `count` of them counted by the header.
@@ -1082,14 +1085,15 @@ class TestImage < Minitest::Test
   # the values that are strings, by their places. `settings` lists the [kind, name]
   # pairs of the settings and `setting_count` the count that the section states of
   # them, null for an image without the feature. The table of kinds holds KINDS.
+  # `largest` are the figures of the image's descriptors, one of unit alone.
   KINDS = %w[0011223344556677 8899aabbccddeeff].freeze
 
   def class_text(classes, restarts = [], needs: {}, ends: {}, requests: {}, count: classes.size, restart_count: restarts.size,
-                 bytes: nil, limit: 64, settings: [], setting_count: settings.empty? ? nil : settings.size)
+                 bytes: nil, limit: 64, settings: [], setting_count: settings.empty? ? nil : settings.size, largest: [0])
     entries = needs.sort.flat_map(&:last) + settings
     name_ends = entries.each_index.map { |x| ends.fetch(x, entries[..x].sum { |_, name| name.bytesize }) }
     asked, requests_end = request_rows(entries.size, requests)
-    bytes ||= 4 + (32 * classes.size) + (12 * restarts.size) + (16 * entries.size) + (name_ends.last || 0) + requests_end + (setting_count ? 4 : 0)
+    bytes ||= 4 + (36 * classes.size) + (12 * restarts.size) + (16 * entries.size) + (name_ends.last || 0) + requests_end + (setting_count ? 4 : 0)
     rows = classes.each_with_index.map do |c, x|
       "class_entry(image: :classes, index: #{x}, #{c.map { |k, v| "#{k}: #{v}" }.join(", ")})."
     end
@@ -1102,6 +1106,8 @@ class TestImage < Minitest::Test
     end
     rows += asked
     rows << "setting_count(image: :classes, count: #{setting_count})." if setting_count
+    rows << "descriptor_count(image: :classes, count: #{largest.size})."
+    rows += largest.each_with_index.map { |n, d| "descriptor_largest(image: :classes, number: #{d}, bytes: #{n})." }
     rows += KINDS.map { "known_kind(identification: #{_1.inspect})." }
     <<~DL
       image(id: :classes) {
@@ -1144,14 +1150,14 @@ class TestImage < Minitest::Test
   # A case that states an entry past the count, or leaves one out, is no case.
   def test_class_case_rules
     text = class_text([GOOD_CLASS])
-    needy = class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 57, requests: { 0 => ["D7"] })
+    needy = class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 61, requests: { 0 => ["D7"] })
     { class_entry_outside_count: text.sub("index: 0, entry", "index: 1, entry"),
       class_entry_not_stated: text.sub(/^class_entry.*$/, ""),
       message_limit_not_stated: text.sub(/^message_limit.*$/, ""),
       restart_count_not_stated: text.sub(/^restart_count.*$/, ""),
       class_needs_outside_count: "#{text}class_needs(image: :classes, index: 1, needs: 0).\n",
       need_entry_outside_count: needy.sub("need_entry(image: :classes, index: 0", "need_entry(image: :classes, index: 1"),
-      need_entry_not_stated: class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 52).sub(/^need_entry.*$/, ""),
+      need_entry_not_stated: class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 56).sub(/^need_entry.*$/, ""),
       need_request_outside_count: "#{needy}need_request(image: :classes, index: 1, request_end: 6, value_count: 0, end_policy: 1, name_bytes: 0).",
       request_name_not_stated: needy.sub(/^request_name_byte.*$/, "") }.each do |rule, broken|
       assert_equal [rule], PROGRAM.database(text: broken, name: "c").check.findings.map { summary(_1)[1] }, rule
@@ -1172,6 +1178,9 @@ class TestImage < Minitest::Test
     assert_equal [], endpoint_refusal(65_536, [:mailbox, 0, 65_535], [:route, 65_535, 1])
     assert_equal [[:mailbox_descriptor_unknown, 1]], endpoint_refusal(2, [:mailbox, 0, 1], [:mailbox, 1, 2], [:mailbox, 2, 3])
     assert_equal [[:route_descriptor_unknown, 3]], endpoint_refusal(2, [:mailbox, 0, 1], [:route, 3, 2])
+    assert_equal [], endpoint_refusal(2, [:argument, 0, 1], [:argument, 1, 0])
+    assert_equal [[:argument_descriptor_unknown, 1]], endpoint_refusal(2, [:argument, 0, 1], [:argument, 1, 2], [:route, 0, 2])
+    assert_equal [[:mailbox_descriptor_unknown, 1]], endpoint_refusal(2, [:argument, 0, 2], [:mailbox, 1, 2])
     assert_equal [[:mailbox_descriptor_unknown, 0]], endpoint_refusal(0, [:route, 0, 0], [:mailbox, 0, 0])
   end
 
@@ -1192,9 +1201,7 @@ class TestImage < Minitest::Test
   # The first refusal of an image with descriptors whose figures `largest`
   # are these, under a message limit, by the rules on mailboxes.
   def mailbox_refusal(classes, largest, limit: 256)
-    facts = largest.each_with_index.map { |n, d| "descriptor_largest(image: :classes, number: #{d}, bytes: #{n})." }
-    text = [class_text(classes, limit:), "descriptor_count(image: :classes, count: #{largest.size}).", *facts].join("\n")
-    PROGRAM.database(text:, name: "mailboxes").check!.rows(:first_endpoint_refusal).map { [_1.rule, _1.index] }
+    PROGRAM.database(text: class_text(classes, limit:, largest:), name: "mailboxes").check!.rows(:first_endpoint_refusal).map { [_1.rule, _1.index] }
   end
 
   # A mailbox names a descriptor of its image and holds the largest record of
@@ -1215,6 +1222,24 @@ class TestImage < Minitest::Test
     assert_equal [], mailbox_refusal([mailed(0, 76)], [508], limit: 64)
     assert_equal [[:record_exceeds_mailbox, 0]], mailbox_refusal([mailed(0, 72)], [508], limit: 64)
     assert_equal [], mailbox_refusal([mailed(0, 76)], [64], limit: 65)
+  end
+
+  # The argument of a spawned class arrives in the ring too, with a mailbox or
+  # without one: its descriptor is the image's, and its largest record fits
+  # beside the markers.
+  # Seeded failures: a rule that reads the mailbox alone admits each ring that
+  # is short for the argument, and one that adds the two records refuses the
+  # rings that hold the larger.
+  def test_ring_holds_the_argument_of_a_spawned_class
+    spawned = ->(argument, bytes, **others) { SPAWNED.merge(argument: argument + 1, mailbox_bytes: bytes, **others) }
+    assert_equal [], mailbox_refusal([spawned[0, 12], spawned[1, 80], spawned[1, 80, mailbox: 1], spawned[0, 80, mailbox: 2],
+                                      spawned[1, 88, mailbox: 1, registrations: 2]], [0, 65])
+    [spawned[0, 8], spawned[1, 76], spawned[1, 76, mailbox: 1], spawned[1, 84, mailbox: 1, registrations: 2]].each do |short|
+      assert_equal [[:record_exceeds_mailbox, 1]], mailbox_refusal([SPAWNED, short], [0, 65]), short
+    end
+    assert_equal [[:argument_descriptor_unknown, 1]], mailbox_refusal([SPAWNED, spawned[2, 80]], [0, 65])
+    assert_equal [[:argument_descriptor_unknown, 0]], mailbox_refusal([SPAWNED], [])
+    assert_equal [], mailbox_refusal([spawned[0, 76]], [508], limit: 64)
   end
 
   # Beside the largest record, a ring holds a marker of one word for each
@@ -1240,16 +1265,26 @@ class TestImage < Minitest::Test
   # process and 65,535 registrations pass, one slot more does not.
   def test_slot_identities_fit_a_word
     wide = mailed(0, 80, registrations: 65_535)
-    many = GOOD_CLASS.merge(start: 0, slots: 65_535)
+    many = SPAWNED.merge(slots: 65_535)
     refusal = lambda do |*classes|
-      text = [class_text(classes), "descriptor_count(image: :classes, count: 1).", "descriptor_largest(image: :classes, number: 0, bytes: 0)."].join("\n")
-      PROGRAM.database(text:, name: "identities").check!.rows(:first_quota_refusal).map(&:rule)
+      PROGRAM.database(text: class_text(classes), name: "identities").check!.rows(:first_quota_refusal).map(&:rule)
     end
     assert_equal [], refusal.call(many, many, many)
-    assert_equal [], refusal.call(many, wide.merge(start: 0, slots: 2))
-    assert_equal [], refusal.call(many, mailed(0, 131_088, registrations: 32_768, start: 0, slots: 2), many)
-    assert_equal [:slot_identities_exceed_word], refusal.call(many, wide.merge(start: 0, slots: 3))
+    assert_equal [], refusal.call(many, wide.merge(start: 0, slots: 2, argument: 1))
+    assert_equal [], refusal.call(many, mailed(0, 131_088, registrations: 32_768, start: 0, slots: 2, argument: 1), many)
+    assert_equal [:slot_identities_exceed_word], refusal.call(many, wide.merge(start: 0, slots: 3, argument: 1))
     assert_equal [:slot_identities_exceed_word], refusal.call(many, wide, many)
+  end
+
+  # A spawned class states its argument, one of `unit` too, and a started one
+  # has none, each rule broken alone.
+  def test_argument_of_spawned_classes_alone
+    assert_equal [[], [], true], class_verdict([GOOD_CLASS, SPAWNED, SPAWNED.merge(mailbox: 1, registrations: 1)])
+    [SPAWNED.merge(argument: 0, mailbox: 1), GOOD_CLASS.merge(argument: 1, mailbox_bytes: 12)].each do |wrong|
+      assert_equal [[:class_argument_unless_spawned, 1], [:class_argument_unless_spawned], false], class_verdict([GOOD_CLASS, wrong]), wrong
+    end
+    assert_equal [[:class_mailbox_incomplete, 1], [:class_mailbox_incomplete], false],
+                 class_verdict([GOOD_CLASS, SPAWNED.merge(mailbox_bytes: 0)])
   end
 
   # A ring and its descriptor are stated together, the ring in whole words.
@@ -1261,15 +1296,15 @@ class TestImage < Minitest::Test
   end
 
   def test_mailbox_without_its_largest_message_is_no_case
-    text = [class_text([mailed(0, 80)]), "descriptor_count(image: :classes, count: 1)."].join("\n")
-    assert_equal [:mailbox_largest_not_stated], PROGRAM.database(text:, name: "largest").check.findings.map(&:label)
+    text = class_text([mailed(0, 80)]).sub(/^descriptor_largest.*$/, "")
+    assert_equal [:ring_largest_not_stated], PROGRAM.database(text:, name: "largest").check.findings.map(&:label)
   end
 
   # Slots run through the started classes and then the spawned ones, each in the
   # table's order, and services through the classes of one started process.
   # Seeded failure: slots in the table's order alone put class 3 at 6.
   def test_numbers_of_slots_and_services
-    classes = [{ start: 2, slots: 2 }, {}, { start: 0, slots: 3 }, {}, { start: 0, slots: 1 }].map { GOOD_CLASS.merge(_1) }
+    classes = [{ start: 2, slots: 2 }, {}, SPAWNED.merge(slots: 3), {}, SPAWNED].map { GOOD_CLASS.merge(_1) }
     m = PROGRAM.database(text: class_text(classes), name: "numbers").check!
     assert_equal [[0, 0], [1, 2], [2, 4], [3, 3], [4, 7]], m.rows(:class_first_slot).map { [_1.index, _1.slot] }.sort
     assert_equal [[1, 0], [3, 1]], m.rows(:class_service).map { [_1.index, _1.service] }.sort
@@ -1292,21 +1327,22 @@ class TestImage < Minitest::Test
   def test_quota_rules
     assert_equal [[1, :quota_section_size, :section], [2, :message_limit_out_of_range, :section],
                   [3, :class_size_misaligned, :class], [4, :class_size_zero, :class],
-                  [5, :class_slots_zero, :class], [6, :class_started_and_spawned, :class], [7, :class_memory_unknown, :class], [8, :class_mailbox_incomplete, :class],
-                  [9, :class_registrations_without_mailbox, :class], [10, :slot_identities_exceed_word, :section],
-                  [11, :restart_class_unknown, :restart], [12, :restart_classes_not_ascending, :restart],
-                  [13, :restart_policy_unknown, :restart], [14, :restart_never, :restart],
-                  [15, :spawned_class_restarts, :restart], [16, :restart_limit_out_of_range, :restart],
-                  [17, :restart_window_zero, :restart], [18, :class_needs_too_many, :class],
-                  [19, :class_needs_without_one_process, :class], [20, :settings_out_of_range, :section],
-                  [21, :need_name_empty, :need], [22, :need_name_repeated, :need], [23, :request_size, :need],
-                  [24, :request_name_length, :need], [25, :request_name_character, :need], [26, :need_kind_unknown, :need]],
+                  [5, :class_slots_zero, :class], [6, :class_started_and_spawned, :class],
+                  [7, :class_argument_unless_spawned, :class], [8, :class_memory_unknown, :class], [9, :class_mailbox_incomplete, :class],
+                  [10, :class_registrations_without_mailbox, :class], [11, :slot_identities_exceed_word, :section],
+                  [12, :restart_class_unknown, :restart], [13, :restart_classes_not_ascending, :restart],
+                  [14, :restart_policy_unknown, :restart], [15, :restart_never, :restart],
+                  [16, :spawned_class_restarts, :restart], [17, :restart_limit_out_of_range, :restart],
+                  [18, :restart_window_zero, :restart], [19, :class_needs_too_many, :class],
+                  [20, :class_needs_without_one_process, :class], [21, :settings_out_of_range, :section],
+                  [22, :need_name_empty, :need], [23, :need_name_repeated, :need], [24, :request_size, :need],
+                  [25, :request_name_length, :need], [26, :request_name_character, :need], [27, :need_kind_unknown, :need]],
                  db.check!.rows(:quota_rule).sort_by(&:rank).map { [_1.rank, _1.name, _1.place] }
   end
 
   def test_class_tables_admitted
     [[], [GOOD_CLASS], [GOOD_CLASS, GOOD_CLASS.merge(entry: 7, scratch_bytes: 4)],
-     [GOOD_CLASS.merge(start: 65_535, slots: 65_535, memory: 1), GOOD_CLASS.merge(start: 0, slots: 3)]].each do |classes|
+     [GOOD_CLASS.merge(start: 65_535, slots: 65_535, memory: 1), SPAWNED.merge(slots: 3)]].each do |classes|
       assert_equal [[], [], true], class_verdict(classes)
     end
   end
@@ -1314,10 +1350,10 @@ class TestImage < Minitest::Test
   def test_quota_section_size
     [3, 12, 14, 16].each do |short|
       assert_equal [[:quota_section_size], [:quota_section_size], false],
-                   class_verdict([GOOD_CLASS], needs: { 0 => [[KINDS[0], "led"]] }, bytes: 36 + short), short
+                   class_verdict([GOOD_CLASS], needs: { 0 => [[KINDS[0], "led"]] }, bytes: 40 + short), short
     end
-    [{ count: 0 }, { count: 2 }, { bytes: 24 }, { bytes: 27 }, { bytes: 32 }, { bytes: 4 }, { bytes: 0 },
-     { restart_count: 1 }, { bytes: 48 }].each do |fault|
+    [{ count: 0 }, { count: 2 }, { bytes: 24 }, { bytes: 27 }, { bytes: 36 }, { bytes: 4 }, { bytes: 0 },
+     { restart_count: 1 }, { bytes: 52 }].each do |fault|
       assert_equal [[:quota_section_size], [:quota_section_size], false], class_verdict([GOOD_CLASS], **fault), fault
     end
   end
@@ -1329,7 +1365,7 @@ class TestImage < Minitest::Test
     [0, 257, 65_535].each do |limit|
       assert_equal [[:message_limit_out_of_range], [:message_limit_out_of_range], false], class_verdict([], limit:), limit
       assert_equal [[:message_limit_out_of_range], %i[class_slots_zero message_limit_out_of_range], false],
-                   class_verdict([GOOD_CLASS.merge(start: 0, slots: 0)], limit:), limit
+                   class_verdict([SPAWNED.merge(slots: 0)], limit:), limit
     end
   end
 
@@ -1357,7 +1393,7 @@ class TestImage < Minitest::Test
   GOOD_RESTART = { class_index: 0, on_fault: 2, on_exit: 1, restart_limit: 1, restart_window_ms: 1 }.freeze
 
   def test_restarts_admitted
-    classes = [GOOD_CLASS, GOOD_CLASS.merge(start: 0, slots: 2), GOOD_CLASS]
+    classes = [GOOD_CLASS, SPAWNED.merge(slots: 2), GOOD_CLASS]
     [[GOOD_RESTART], [GOOD_RESTART.merge(on_fault: 1, on_exit: 2), GOOD_RESTART.merge(class_index: 2, on_fault: 3)],
      [GOOD_RESTART.merge(class_index: 2, on_exit: 2, restart_limit: 16, restart_window_ms: 4_294_967_295)]].each do |restarts|
       assert_equal [[], [], true], class_verdict(classes, restarts)
@@ -1371,7 +1407,7 @@ class TestImage < Minitest::Test
     pair = [[KINDS[0], "led"], [KINDS[1], "line"]]
     [{ 0 => pair }, { 0 => pair, 2 => [[KINDS[0], "led"]] },
      { 2 => Array.new(12) { [KINDS[0], "f#{_1}"] } }].each do |needs|
-      classes = [GOOD_CLASS, GOOD_CLASS.merge(start: 0, slots: 2), GOOD_CLASS]
+      classes = [GOOD_CLASS, SPAWNED.merge(slots: 2), GOOD_CLASS]
       assert_equal [[], [], true], class_verdict(classes, [GOOD_RESTART], needs:)
     end
     m = PROGRAM.database(text: class_text([GOOD_CLASS, GOOD_CLASS], needs: { 0 => pair, 1 => pair }), name: "n").check!
@@ -1383,9 +1419,8 @@ class TestImage < Minitest::Test
   def test_need_rules
     led, line = [KINDS[0], "led"], [KINDS[1], "line"]
     two = GOOD_CLASS.merge(start: 2, slots: 2)
-    spawned = GOOD_CLASS.merge(start: 0)
     [[GOOD_CLASS, Array.new(13) { [KINDS[0], "f#{_1}"] }, {}, :class_needs_too_many, 1],
-     [two, [led], {}, :class_needs_without_one_process, 1], [spawned, [led], {}, :class_needs_without_one_process, 1],
+     [two, [led], {}, :class_needs_without_one_process, 1], [SPAWNED, [led], {}, :class_needs_without_one_process, 1],
      [GOOD_CLASS, [led, line], { 2 => 6 }, :need_name_empty, 2], [GOOD_CLASS, [led, line], { 2 => 5 }, :need_name_empty, 1],
      [GOOD_CLASS, [led, line, [KINDS[0], "pin"]], { 1 => 255 }, :need_name_empty, 1],
      [GOOD_CLASS, [led, line, led], {}, :need_name_repeated, 3],
@@ -1473,7 +1508,7 @@ class TestImage < Minitest::Test
     assert_equal [[:settings_out_of_range], [:settings_out_of_range], false], class_verdict([GOOD_CLASS], needs:, settings: many)
     assert_equal [[:need_name_repeated, 3], [:need_name_repeated], false],
                  class_verdict([GOOD_CLASS], needs:, settings: [name, led, name])
-    whole = 4 + 32 + 4 + (2 * 16) + 7
+    whole = 4 + 36 + 4 + (2 * 16) + 7
     [whole - 4, whole - 1, whole + 1].each do |bytes|
       assert_equal [[:quota_section_size], [:quota_section_size], false],
                    class_verdict([GOOD_CLASS], needs:, settings: [name], bytes:), bytes
@@ -1484,7 +1519,7 @@ class TestImage < Minitest::Test
   # restart of class 1.
   # Seeded failure: a range that ends one past the greatest limit admits 17.
   def test_restart_rules
-    classes = [GOOD_CLASS, GOOD_CLASS, GOOD_CLASS, GOOD_CLASS.merge(start: 0)]
+    classes = [GOOD_CLASS, GOOD_CLASS, GOOD_CLASS, SPAWNED]
     { { class_index: 4 } => :restart_class_unknown, { class_index: 1 } => :restart_classes_not_ascending,
       { class_index: 0 } => :restart_classes_not_ascending, { on_fault: 0 } => :restart_policy_unknown,
       { on_fault: 4 } => :restart_policy_unknown, { on_exit: 0 } => :restart_policy_unknown,
@@ -1511,7 +1546,7 @@ class TestImage < Minitest::Test
 
   # The figures of the processes, each in the second of two classes.
   def test_class_processes
-    { { start: 0, slots: 0 } => :class_slots_zero, { slots: 2 } => :class_started_and_spawned,
+    { SPAWNED.merge(slots: 0) => :class_slots_zero, { slots: 2 } => :class_started_and_spawned,
       { start: 2 } => :class_started_and_spawned, { memory: 0 } => :class_memory_unknown,
       { memory: 3 } => :class_memory_unknown }.each do |fault, rule|
       assert_equal [[rule, 1], [rule], false],

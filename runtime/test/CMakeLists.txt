@@ -3334,8 +3334,10 @@ smlm_deadline_seeds(test_settings
     "ENGINE_SEED_RESET_OF_SETTINGS|test_settings_bound"
     "BOUND_SEED_NOT_GIVEN_BACK|test_check_after_refusal")
 # A request whose name may hold any byte, and one the lengths of whose strings
-# are summed in 32 bits.
+# are summed in 32 bits; and a ring that need not hold the argument of a spawned
+# process.
 smlm_deadline_seeds(test_admission
+    "ADMISSION_SEED_ARGUMENT_UNHELD|test_mailboxes"
     "ADMISSION_SEED_NARROW_STRINGS|test_needs"
     "ADMISSION_SEED_REQUEST_NAME_ANY_BYTE|test_needs")
 

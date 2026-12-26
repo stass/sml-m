@@ -313,7 +313,13 @@ struct smlm_class {
 	uint32_t	memory;
 	/* One more than the descriptor's number, or zero without a mailbox. */
 	uint32_t	mailbox;
+	/* Of the ring, 0 for a class with neither a mailbox nor an argument. */
 	uint32_t	mailbox_bytes;
+	/*
+	 * One more than the number of the descriptor of what a spawn hands a
+	 * process, or zero for a started class.
+	 */
+	uint32_t	argument;
 	/* Registration slots of a process, a marker of the ring for each. */
 	uint32_t	registrations;
 	uint32_t	needs;
@@ -562,8 +568,9 @@ uint32_t	smlm_code_operation_units(const smlm_code_t *code,
     uint32_t need, uint32_t operation);
 
 /*
- * Whether class c has no mailbox at all, or one of a descriptor of code whose
- * ring holds the largest record.
+ * Whether class c has no ring, or one that holds the largest record of its
+ * mailbox and the largest of its argument, as far as it has them, each of a
+ * descriptor of code.
  */
 bool		smlm_mailbox_fits(const smlm_class_t *c, const smlm_code_t *code);
 

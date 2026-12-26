@@ -51,6 +51,7 @@ module Apps
   STACK_AT = 4
   COUNTS_AT = 16
   MEMORY_AT = 20
+  ARGUMENT_AT = 32
 
   Answer = Data.define(:status, :stdout, :stderr)
 
@@ -565,7 +566,7 @@ module Apps
       { [0, 9999] => "entry_function_missing, process class 0", [STACK_AT, 4] => "entry_frame_exceeds_stack, process class 0",
         [STACK_AT, 6] => "class_size_misaligned, process class 0", [8, 0] => "class_size_zero, process class 0",
         [COUNTS_AT, 1] => "class_slots_zero, process class 0", [COUNTS_AT, 1 | 2 << 16] => "class_started_and_spawned, process class 0",
-        [MEMORY_AT, 3] => "class_memory_unknown, process class 0" }.each do |(at, value), rule|
+        [MEMORY_AT, 3] => "class_memory_unknown, process class 0", [ARGUMENT_AT, 1] => "class_argument_unless_spawned, process class 0" }.each do |(at, value), rule|
         broken = written("broken", Apps.sealed(Apps.with_u32(bytes, table + at, value)))
         check("a class with #{value} at #{at}", Apps.run(tool("smlm-verify"), "app", broken), 1, /refused: #{rule}/, "")
         check("smlm on it", Apps.run(tool("smlm"), broken), REFUSED, "", /refused: #{rule}/)

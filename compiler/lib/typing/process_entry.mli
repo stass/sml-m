@@ -16,9 +16,10 @@ val kind_of : Types.t -> string option
 
 (** What an entry's type makes of it. *)
 type form =
-  | Process of { devices : device list; message : Types.t }
-      (** [unit * message Process.mailbox -> unit], [message] as the program
-          writes it outside the entry's structure, its seals kept *)
+  | Process of { argument : Types.t; devices : device list; message : Types.t }
+      (** [argument * message Process.mailbox -> unit], both types as the
+          program writes them outside the entry's structure, their seals kept:
+          [argument] is a unit, or the record of the [devices] *)
   | Unit_function  (** [unit -> t] *)
   | Other_type
 
@@ -48,6 +49,11 @@ val declared : Env.t -> Ast.long_name -> t option
 (** [find environment program name] is the entry [name] in the environment
     that [program] leaves, a binder being of one elaboration. *)
 val find : Env.t -> Typed_tree.program -> Ast.long_name -> (t, refusal) result
+
+(** [argument entry], of an entry whose form is not [Other_type], is the type of
+    what a process at it is handed beside its mailbox, a unit where it takes no
+    mailbox. *)
+val argument : t -> Types.t
 
 (** [process_type ~message] is the type of a class's entry whose mailbox
     has messages of the type [message]. *)

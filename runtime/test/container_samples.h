@@ -24,6 +24,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "admission.h"
 #include "container.h"
@@ -126,6 +127,32 @@ size_t	smlm_sample_program(const uint8_t *code, size_t code_bytes,
 /* The figures of a class that starts n processes in NORMAL memory. */
 #define	SMLM_STARTS(n)							\
 	.start = (n), .slots = (n), .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL
+/*
+ * The figures of n slots into which a program spawns, whose processes take no
+ * message and an argument without bytes, that of descriptor 0.
+ */
+#define	SMLM_SPAWNED(n)							\
+	.slots = (n), .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL,	\
+	.mailbox_bytes = SMLM_IMAGE_RECORD_FRAMING_BYTES, .argument = 1
+
+/* The words of a class's entry in the table of process classes. */
+#define	SMLM_SAMPLE_CLASS_WORDS						\
+	(SMLM_IMAGE_PROCESS_CLASS_SIZE / SMLM_IMAGE_WORD_BYTES)
+
+/* The entry of class c, for every test that writes an image. */
+static inline void
+smlm_sample_class(const smlm_class_t *c,
+    uint32_t out[SMLM_SAMPLE_CLASS_WORDS])
+{
+	const uint32_t words[] = { c->entry, c->stack_bytes,
+	    c->heap_space_bytes, c->scratch_bytes, c->start | c->slots << 16,
+	    c->memory | c->needs << 8 | c->registrations << 16, c->mailbox,
+	    c->mailbox_bytes, c->argument };
+
+	static_assert(sizeof(words) == SMLM_IMAGE_PROCESS_CLASS_SIZE,
+	    "the words are the whole entry");
+	memcpy(out, words, sizeof(words));
+}
 
 /* The most process classes smlm_sample_app() lays out. */
 #define	SMLM_SAMPLE_CLASSES	4
@@ -140,7 +167,8 @@ size_t	smlm_sample_app(const uint8_t *code, size_t code_bytes,
 
 /*
  * The same image again with the schema_words words at schemas as its schema
- * section, or an empty one for a null schemas.
+ * section, or an empty one for a null schemas, which has the descriptor of a
+ * message without bytes where a class of the app is spawned.
  */
 size_t	smlm_sample_messaging_app(const uint8_t *code, size_t code_bytes,
     const uint8_t *table, size_t table_bytes, const smlm_class_t *classes,

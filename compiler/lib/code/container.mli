@@ -21,10 +21,10 @@ type request = { device : string; values : value list; end_policy : int }
     whose name is the one that policy binds it by. *)
 type need = { kind : string; name : string; request : request option }
 
-(** A class's mailbox: the number of its message descriptor, the bytes of its
-    ring, and the registration slots of each process, whose markers the ring
-    has room for beside its messages. *)
-type mailbox = { descriptor : int; bytes : int; registrations : int }
+(** A class's mailbox: the number of its message descriptor, and the registration
+    slots of each process, whose markers the ring has room for beside its
+    messages. *)
+type mailbox = { descriptor : int; registrations : int }
 
 (** What follows an end of a class's processes, for a class that restarts:
     after a fault and after a return, at most [limit] restarts of a process
@@ -49,6 +49,12 @@ type process_class = {
   heap_space_bytes : int;
   scratch_bytes : int;
   mailbox : mailbox option;
+  argument : int option;
+      (** the number of the descriptor of what a spawn hands a process, [None] for
+          a class that starts with the app *)
+  mailbox_bytes : int;
+      (** of the ring, in which the messages and the argument arrive: 0 for a
+          class with neither *)
   restart : restart option;  (** [None] for a class whose processes stay ended *)
   needs : need list;  (** the devices its process is handed, in their order *)
 }

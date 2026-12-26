@@ -426,8 +426,9 @@ put_needs(const smlm_sample_need_t *needs, size_t count, uint8_t *out)
 
 /*
  * The one writer of an app's image: its classes, with their needs or none, and
- * its schemas or none; the first class restarts unless restart_limit is 0.  The
- * last needs are its settings, which a null settings says it does not count.
+ * its schemas or none, or that of an argument without bytes where a class is
+ * spawned and none are given; the first class restarts unless restart_limit is
+ * 0.  The last needs are its settings, which a null settings says it does not count.
  */
 static size_t
 sample_app(const uint8_t *code, size_t code_bytes,
@@ -442,6 +443,8 @@ sample_app(const uint8_t *code, size_t code_bytes,
 	    SMLM_IMAGE_CLASS_RESTART_SIZE + SMLM_IMAGE_APP_SETTINGS_SIZE +
 	    SMLM_SAMPLE_NEEDS * SMLM_IMAGE_PROCESS_NEED_SIZE +
 	    SMLM_SAMPLE_NAMES];
+	/* The head and the record of one descriptor, whose table is empty. */
+	static const uint32_t unit_schemas[] = { 1, 4, 0, 0 };
 	smlm_sample_t s;
 	size_t at, need_count = 0, need_bytes;
 
@@ -451,19 +454,18 @@ sample_app(const uint8_t *code, size_t code_bytes,
 	memcpy(quotas, smlm_least_quotas, sizeof(smlm_least_quotas));
 	at = sizeof(smlm_least_quotas);
 	for (size_t i = 0; i < count; i++) {
-		const uint32_t words[] = { classes[i].entry,
-		    classes[i].stack_bytes, classes[i].heap_space_bytes,
-		    classes[i].scratch_bytes,
-		    classes[i].start | classes[i].slots << 16,
-		    classes[i].memory | classes[i].needs << 8 |
-		    classes[i].registrations << 16,
-		    classes[i].mailbox,
-		    classes[i].mailbox_bytes };
+		uint32_t words[SMLM_SAMPLE_CLASS_WORDS];
 
-		for (size_t w = 0; w < sizeof(words) / sizeof(words[0]); w++)
+		smlm_sample_class(&classes[i], words);
+		for (size_t w = 0; w < SMLM_SAMPLE_CLASS_WORDS; w++)
 			for (int shift = 0; shift < 32; shift += 8)
 				quotas[at++] = (uint8_t)(words[w] >> shift);
 		need_count += classes[i].needs;
+		if (schemas == NULL && classes[i].argument != 0) {
+			schemas = unit_schemas;
+			schema_words = sizeof(unit_schemas) /
+			    sizeof(unit_schemas[0]);
+		}
 	}
 	if (restart_limit != 0) {
 		const uint32_t on_fault =

@@ -98,6 +98,22 @@ noting_app(char first, uint8_t image[SMLM_SAMPLE_MAX])
 	    table, sizeof(table), &class, 1, needs, 1, 0, image));
 }
 
+/* An app of a class that starts and of one into whose slots a program spawns. */
+static size_t
+spawning_app(uint8_t image[SMLM_SAMPLE_MAX])
+{
+	const smlm_class_t classes[] = {
+		{ .stack_bytes = 64, .heap_space_bytes = 64, SMLM_STARTS(1) },
+		{ .stack_bytes = 64, .heap_space_bytes = 64, SMLM_SPAWNED(3) },
+	};
+	const uint8_t table[] = { 0, 0, 0, 15 };
+	smlm_asm_t code = { .size = 0 };
+
+	smlm_op_ret(&code, 0, 0);
+	return (smlm_sample_app(code.bytes, smlm_asm_finish(&code), table,
+	    sizeof(table), classes, 2, image));
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -144,6 +160,9 @@ main(int argc, char *argv[])
 	}
 	size = smlm_fixture_hex(SMLM_DEVICES_EVERY_HEX, image, sizeof(image));
 	if (size == 0 || !write_seed(argv[1], "devices_every", image, size))
+		return (1);
+	size = spawning_app(image);
+	if (size == 0 || !write_seed(argv[1], "spawns", image, size))
 		return (1);
 	size = asking_app("D7", image);
 	if (size == 0 || !write_seed(argv[1], "asks", image, size))

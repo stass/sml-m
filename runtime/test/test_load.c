@@ -589,7 +589,21 @@ test_load_class_refusals(smlm_unit_t *unit)
 		{ { { 0, SMLM_APP_STACK, 64, 0,
 		    COUNTS(65535, 65535, NORMAL) } }, 1, SMLM_ERR_MEMORY },
 		{ { good, { 0, SMLM_APP_STACK, 64, 0,
-		    COUNTS(0, 65535, NORMAL) } }, 2, SMLM_ERR_MEMORY },
+		    SMLM_SPAWNED(65535) } }, 2, SMLM_ERR_MEMORY },
+		/*
+		 * A spawned class without an argument, or without a ring for
+		 * it; one past the descriptors; and a started class with one.
+		 */
+		{ { good, { 0, SMLM_APP_STACK, 64, 0,
+		    COUNTS(0, 1, NORMAL) } }, 2, SMLM_ERR_IMAGE },
+		{ { good, { 0, SMLM_APP_STACK, 64, 0,
+		    COUNTS(0, 1, NORMAL), .argument = 1 } }, 2, SMLM_ERR_IMAGE },
+		{ { good, { 0, SMLM_APP_STACK, 64, 0,
+		    COUNTS(0, 1, NORMAL), .argument = 2, .mailbox_bytes = 12 } },
+		    2, SMLM_ERR_IMAGE },
+		{ { good, { 0, SMLM_APP_STACK, 64, 0,
+		    COUNTS(1, 1, NORMAL), .argument = 1, .mailbox_bytes = 12 } },
+		    2, SMLM_ERR_IMAGE },
 		/* The engine has no share of FAST. */
 		{ { { 0, SMLM_APP_STACK, 64, 0,
 		    COUNTS(1, 1, FAST) } }, 1, SMLM_ERR_MEMORY },
@@ -600,8 +614,11 @@ test_load_class_refusals(smlm_unit_t *unit)
 	smlm_config_t cfg = small_config();
 	image_t image;
 
-	/* Room for the blocks of two good classes. */
-	cfg.normal_bytes += 8192;
+	/*
+	 * Room for the blocks of two good classes, and for what the pass over
+	 * the schema of an argument needs.
+	 */
+	cfg.normal_bytes += 16384;
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
 		image = app(cases[i].classes, cases[i].count);
 		check_fails(unit, cfg, 0, &image, cases[i].want);
@@ -665,16 +682,22 @@ test_fast_share(smlm_unit_t *unit)
 		    .start = 2, .slots = 2,
 		    .memory = SMLM_IMAGE_PROCESS_MEMORY_FAST },
 		{ .stack_bytes = SMLM_APP_STACK, .heap_space_bytes = 64,
-		    .slots = 1, .memory = SMLM_IMAGE_PROCESS_MEMORY_FAST },
+		    .slots = 1, .memory = SMLM_IMAGE_PROCESS_MEMORY_FAST,
+		    .mailbox_bytes = 12, .argument = 1 },
 	};
 	image_t image = app(classes, 2);
 	smlm_config_t cfg = small_config();
-	smlm_process_block_t b;
+	smlm_process_block_t b, ringed;
 	fixture_t f;
 
-	SMLM_CHECK(unit, smlm_process_block(&classes[0], 0, &b));
+	SMLM_CHECK(unit, smlm_process_block(&classes[0], 0, &b) &&
+	    smlm_process_block(&classes[1], 0, &ringed));
+	/* The ring that an argument arrives in is a part of the block. */
+	SMLM_CHECK(unit, b.ring_words == 0 && ringed.ring_words == 3 &&
+	    ringed.bytes >= b.bytes + 12);
 	cfg.normal_bytes += 8192;
-	cfg.fast_bytes = (uint32_t)(3 * round_up(b.bytes));
+	cfg.fast_bytes = (uint32_t)(2 * round_up(b.bytes) +
+	    round_up(ringed.bytes));
 	fixture_init(unit, &f, cfg);
 	SMLM_CHECK_EQ(unit, load(&f, &image), SMLM_OK);
 	SMLM_CHECK_EQ(unit, smlm_engine_processes(f.e, 0), 2);
@@ -700,9 +723,11 @@ test_load_reserves_processes(smlm_unit_t *unit)
 		{ .stack_bytes = SMLM_APP_STACK + 4, .heap_space_bytes = 4,
 		    SMLM_STARTS(2) },
 		{ .stack_bytes = SMLM_APP_STACK, .heap_space_bytes = 64,
-		    .slots = 3, .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL },
+		    SMLM_SPAWNED(3) },
 	};
 	image_t image = app(classes, 3);
+	smlm_container_t container;
+	smlm_sections_t sections;
 	smlm_app_layout_t l;
 	smlm_config_t cfg = small_config();
 	smlm_process_block_t b;
@@ -718,7 +743,11 @@ test_load_reserves_processes(smlm_unit_t *unit)
 		    smlm_app_layout_class(&l, SMLM_MEMORY_NORMAL, b.bytes,
 		    classes[i].slots, &run));
 	kept = round_up(l.normal);
-	cfg.normal_bytes = (uint32_t)(2 * kept + scratch(SMALL));
+	SMLM_CHECK_EQ(unit, smlm_container_read(image.bytes, image.size,
+	    &container), SMLM_CONTAINER_ACCEPTED);
+	sections = smlm_image_sections(&container);
+	cfg.normal_bytes = (uint32_t)(2 * kept +
+	    round_up(smlm_admission_scratch_bytes(&sections)));
 	copy = smlm_unit_alloc(image.size);
 	memcpy(copy, image.bytes, image.size);
 	fixture_init(unit, &f, cfg);

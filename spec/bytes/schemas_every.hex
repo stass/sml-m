@@ -1,11 +1,12 @@
 # The image of every word that the table of a message descriptor may have:
-# a container of version 1 with no code, four shapes, one constant and two
-# descriptors. compiler/test/test_schema_section.ml writes it, test_bytes.rb
-# decodes it, and runtime/test/test_schema_text.c reads its schema section.
+# a container of version 1 with no code, four shapes, one constant, two
+# descriptors and three process classes, which name them.
+# compiler/test/test_schema_section.ml writes it, test_bytes.rb decodes it, and
+# runtime/test/test_schema_text.c reads its schema section.
 
 # The header.
-53 4D 4C 4D 01 1D 20 00 38 01 00 00 00 00 00 00
-20 00 00 00 07 00 03 00 00 00 01 00 6B 4A 7F FD
+53 4D 4C 4D 01 1E 20 00 A4 01 00 00 00 00 00 00
+20 00 00 00 07 00 03 00 03 00 01 00 11 D1 FC 0E
 
 # The directory, a record a line.
 01 00 00 00 74 00 00 00 00 00 00 00
@@ -13,8 +14,8 @@
 03 00 00 00 74 00 00 00 28 00 00 00
 04 00 00 00 9C 00 00 00 04 00 00 00
 05 00 00 00 A0 00 00 00 94 00 00 00
-06 00 00 00 34 01 00 00 04 00 00 00
-07 00 00 00 38 01 00 00 00 00 00 00
+06 00 00 00 34 01 00 00 70 00 00 00
+07 00 00 00 A4 01 00 00 00 00 00 00
 
 # The shapes: the count, two words for each, a bitmap word.
 04 00 00 00
@@ -72,5 +73,21 @@ CC 00 00 00
 01 00 04 00
 45 00 11 00
 
-# The quota section: the message limit, 64 bytes, and no process class.
+# The quota section: the message limit, 64 bytes, and no restart.
 40 00 00 00
+
+# The process classes. One that starts with the app: its mailbox has
+# descriptor 1, a ring of 88 bytes and three registrations.
+00 00 00 00 00 01 00 00 00 04 00 00 40 00 00 00
+02 00 02 00 01 00 03 00 02 00 00 00 58 00 00 00
+00 00 00 00
+# One that a program spawns and that takes no message: its argument has
+# descriptor 0, in a ring of 20 bytes.
+00 00 00 00 00 01 00 00 00 04 00 00 40 00 00 00
+00 00 05 00 02 00 00 00 00 00 00 00 14 00 00 00
+01 00 00 00
+# One that a program spawns, with a mailbox and an argument, both of
+# descriptor 1.
+00 00 00 00 00 01 00 00 00 04 00 00 40 00 00 00
+00 00 05 00 02 00 03 00 02 00 00 00 58 00 00 00
+02 00 00 00

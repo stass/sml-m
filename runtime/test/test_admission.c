@@ -1110,34 +1110,37 @@ test_class_rules(smlm_unit_t *unit)
 #define	SLOTS(start, slots)	((start) | UINT32_C(slots) << 16)
 #define	ONE			SLOTS(1, 1)
 	const struct {
-		/* Six words a class; the two of its mailbox are zero. */
+		/*
+		 * Six words a class, which has no mailbox.  A spawned one has
+		 * an argument without bytes, and the ring for it.
+		 */
 		uint32_t	 words[12];
 		uint32_t	 count;
 		size_t		 bytes;
 		smlm_refusal_t	 want;
 	} samples[] = {
-		{ { 0, 1024, 4, 0, ONE, 2 }, 0, 32,
+		{ { 0, 1024, 4, 0, ONE, 2 }, 0, 36,
 		    TABLE(QUOTA_SECTION_SIZE, false, 0) },
-		{ { 0, 1024, 4, 0, ONE, 2 }, 2, 32,
+		{ { 0, 1024, 4, 0, ONE, 2 }, 2, 36,
 		    TABLE(QUOTA_SECTION_SIZE, false, 0) },
-		{ { 0, 1024, 4, 0, ONE, 2 }, 1, 31,
+		{ { 0, 1024, 4, 0, ONE, 2 }, 1, 35,
 		    TABLE(QUOTA_SECTION_SIZE, false, 0) },
-		{ { 0, 0, 4, 0, ONE, 2, 0, 1024, 6, 0, ONE, 2 }, 2, 64,
+		{ { 0, 0, 4, 0, ONE, 2, 0, 1024, 6, 0, ONE, 2 }, 2, 72,
 		    TABLE(CLASS_SIZE_MISALIGNED, true, 1) },
-		{ { 0, 1024, 4, 0, 0, 2, 0, 1024, 0, 0, ONE, 2 }, 2, 64,
+		{ { 0, 1024, 4, 0, 0, 2, 0, 1024, 0, 0, ONE, 2 }, 2, 72,
 		    TABLE(CLASS_SIZE_ZERO, true, 1) },
-		{ { 0, 1024, 4, 0, SLOTS(1, 2), 2, 0, 1024, 4, 0, 0, 2 }, 2, 64,
+		{ { 0, 1024, 4, 0, SLOTS(1, 2), 2, 0, 1024, 4, 0, 0, 2 }, 2, 72,
 		    TABLE(CLASS_SLOTS_ZERO, true, 1) },
 		{ { 0, 1024, 4, 0, ONE, 3, 0, 1024, 4, 0, SLOTS(1, 2), 2 }, 2,
-		    64, TABLE(CLASS_STARTED_AND_SPAWNED, true, 1) },
+		    72, TABLE(CLASS_STARTED_AND_SPAWNED, true, 1) },
 		{ { 0, 1024, 4, 0, SLOTS(0, 65535), 1, 0, 1024, 4, 0, ONE, 3 },
-		    2, 64, TABLE(CLASS_MEMORY_UNKNOWN, true, 1) },
-		{ { 0, 1024, 4, 0, ONE, 0 }, 1, 32,
+		    2, 72, TABLE(CLASS_MEMORY_UNKNOWN, true, 1) },
+		{ { 0, 1024, 4, 0, ONE, 0 }, 1, 36,
 		    TABLE(CLASS_MEMORY_UNKNOWN, true, 0) },
 		/* The class rules hold for a spawned class too. */
 		{ { 0, 1024, 4, 0, ONE, 2, UINT32_MAX, 4, 4, 0, SLOTS(0, 1), 1 },
-		    2, 64, CLASS(ENTRY_FUNCTION_MISSING, 1) },
-		{ { 0, 4, 4, 0, ONE, 2 }, 1, 32,
+		    2, 72, CLASS(ENTRY_FUNCTION_MISSING, 1) },
+		{ { 0, 4, 4, 0, ONE, 2 }, 1, 36,
 		    CLASS(ENTRY_FRAME_EXCEEDS_STACK, 0) },
 	};
 #undef ONE
@@ -1145,16 +1148,18 @@ test_class_rules(smlm_unit_t *unit)
 #undef CLASS
 #undef TABLE
 	const smlm_vector_t *v = smlm_vector_named("isa/golden/golden");
+	/* One descriptor, of a message without bytes. */
+	const uint32_t schemas[] = { 1, 4, 0, 0 };
 	smlm_code_storage_t storage;
 	const smlm_code_t *code;
 	smlm_refusal_t refusal;
 	smlm_sections_t sections;
 	uint8_t quotas[SMLM_IMAGE_APP_QUOTA_SIZE +
 	    2 * SMLM_IMAGE_PROCESS_CLASS_SIZE], bad_table[4] = { 1, 0, 0, 0 };
-	uint8_t *scratch;
+	uint8_t *scratch, *class;
 	size_t scratch_bytes;
 
-	scratch_bytes = vector_scratch(v, 0);
+	scratch_bytes = vector_scratch(v, sizeof(schemas));
 	scratch = smlm_unit_alloc(scratch_bytes);
 	for (size_t i = 0; i < sizeof(samples) / sizeof(samples[0]); i++) {
 		memset(quotas, 0, sizeof(quotas));
@@ -1163,9 +1168,20 @@ test_class_rules(smlm_unit_t *unit)
 			quotas[SMLM_IMAGE_APP_QUOTA_SIZE + b / 24 *
 			    SMLM_IMAGE_PROCESS_CLASS_SIZE + b % 24] =
 			    (uint8_t)(samples[i].words[b / 4] >> 8 * (b % 4));
+		for (size_t c = 0; c < 2; c++) {
+			if ((samples[i].words[6 * c + 4] & 0xFFFF) != 0)
+				continue;
+			class = quotas + SMLM_IMAGE_APP_QUOTA_SIZE +
+			    c * SMLM_IMAGE_PROCESS_CLASS_SIZE;
+			class[SMLM_IMAGE_PROCESS_CLASS_ARGUMENT_OFFSET] = 1;
+			class[SMLM_IMAGE_PROCESS_CLASS_MAILBOX_BYTES_OFFSET] =
+			    SMLM_IMAGE_RECORD_FRAMING_BYTES;
+		}
 		sections = (smlm_sections_t){ .table = v->table,
 		    .table_bytes = v->table_bytes, .code = v->code,
-		    .code_bytes = v->code_bytes, .quotas = quotas,
+		    .code_bytes = v->code_bytes,
+		    .schemas = (const uint8_t *)schemas,
+		    .schemas_bytes = sizeof(schemas), .quotas = quotas,
 		    .quotas_bytes = SMLM_IMAGE_APP_QUOTA_SIZE +
 		    samples[i].bytes,
 		    .class_count = samples[i].count };
@@ -1251,45 +1267,74 @@ test_message_limit(smlm_unit_t *unit)
  * for each of the class's registrations, which no class without a mailbox has.
  * The section holds the descriptor of a u32, whose record is 16 bytes, and that
  * of a byte string, of up to 508 bytes, of which the message limit lets 64
- * through.
+ * through.  The argument of a spawned class, which such a class has and no
+ * other, is held to the image's descriptors and to the ring as a message is.
  */
 static void
 test_mailboxes(smlm_unit_t *unit)
 {
 	const uint32_t good = SMLM_IMAGE_ENDPOINT_RULE_COUNT + 1;
+/* A spawned class; its argument is of the descriptor argument - 1. */
+#define	SPAWNED(mailbox, bytes, registrations, argument, kind, rule)	\
+	{ (mailbox), (bytes), (registrations), (kind), (rule), 0, (argument) }
 	const struct {
 		uint32_t mailbox, bytes, registrations;
 		smlm_refusal_kind_t kind;
 		uint32_t rule;
+		uint32_t start, argument;
 	} samples[] = {
-		{ 0, 0, 0, 0, good },
-		{ 1, 16, 0, 0, good },
-		{ 1, 20, 1, 0, good },
-		{ 1, 262156, 65535, 0, good },
+		{ 0, 0, 0, 0, good, 1, 0 },
+		{ 1, 16, 0, 0, good, 1, 0 },
+		{ 1, 20, 1, 0, good, 1, 0 },
+		{ 1, 262156, 65535, 0, good, 1, 0 },
 		{ 1, 12, 0, SMLM_REFUSAL_ENDPOINT,
-		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX },
-		{ 2, 76, 0, 0, good },
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX, 1, 0 },
+		{ 2, 76, 0, 0, good, 1, 0 },
 		{ 2, 72, 0, SMLM_REFUSAL_ENDPOINT,
-		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX },
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX, 1, 0 },
 		{ 1, 16, 1, SMLM_REFUSAL_ENDPOINT,
-		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX },
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX, 1, 0 },
 		{ 1, 20, 2, SMLM_REFUSAL_ENDPOINT,
-		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX },
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX, 1, 0 },
 		{ 1, 262152, 65535, SMLM_REFUSAL_ENDPOINT,
-		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX },
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX, 1, 0 },
 		{ 3, 16, 0, SMLM_REFUSAL_ENDPOINT,
-		    SMLM_IMAGE_ENDPOINT_RULE_MAILBOX_DESCRIPTOR_UNKNOWN },
+		    SMLM_IMAGE_ENDPOINT_RULE_MAILBOX_DESCRIPTOR_UNKNOWN, 1, 0 },
 		{ UINT32_MAX, 16, 0, SMLM_REFUSAL_ENDPOINT,
-		    SMLM_IMAGE_ENDPOINT_RULE_MAILBOX_DESCRIPTOR_UNKNOWN },
+		    SMLM_IMAGE_ENDPOINT_RULE_MAILBOX_DESCRIPTOR_UNKNOWN, 1, 0 },
 		{ 1, 0, 0, SMLM_REFUSAL_QUOTA,
-		    SMLM_IMAGE_QUOTA_RULE_CLASS_MAILBOX_INCOMPLETE },
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_MAILBOX_INCOMPLETE, 1, 0 },
 		{ 0, 16, 0, SMLM_REFUSAL_QUOTA,
-		    SMLM_IMAGE_QUOTA_RULE_CLASS_MAILBOX_INCOMPLETE },
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_MAILBOX_INCOMPLETE, 1, 0 },
 		{ 1, 18, 0, SMLM_REFUSAL_QUOTA,
-		    SMLM_IMAGE_QUOTA_RULE_CLASS_SIZE_MISALIGNED },
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_SIZE_MISALIGNED, 1, 0 },
 		{ 0, 0, 1, SMLM_REFUSAL_QUOTA,
-		    SMLM_IMAGE_QUOTA_RULE_CLASS_REGISTRATIONS_WITHOUT_MAILBOX },
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_REGISTRATIONS_WITHOUT_MAILBOX,
+		    1, 0 },
+		SPAWNED(0, 16, 0, 1, 0, good),
+		SPAWNED(0, 76, 0, 2, 0, good),
+		SPAWNED(1, 76, 0, 2, 0, good),
+		SPAWNED(2, 80, 1, 1, 0, good),
+		SPAWNED(1, 16, 0, 0, SMLM_REFUSAL_QUOTA,
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_ARGUMENT_UNLESS_SPAWNED),
+		{ 1, 16, 0, SMLM_REFUSAL_QUOTA,
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_ARGUMENT_UNLESS_SPAWNED, 1, 1 },
+		SPAWNED(0, 0, 0, 1, SMLM_REFUSAL_QUOTA,
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_MAILBOX_INCOMPLETE),
+		SPAWNED(0, 20, 1, 1, SMLM_REFUSAL_QUOTA,
+		    SMLM_IMAGE_QUOTA_RULE_CLASS_REGISTRATIONS_WITHOUT_MAILBOX),
+		SPAWNED(0, 16, 0, 3, SMLM_REFUSAL_ENDPOINT,
+		    SMLM_IMAGE_ENDPOINT_RULE_ARGUMENT_DESCRIPTOR_UNKNOWN),
+		SPAWNED(1, 16, 0, UINT32_MAX, SMLM_REFUSAL_ENDPOINT,
+		    SMLM_IMAGE_ENDPOINT_RULE_ARGUMENT_DESCRIPTOR_UNKNOWN),
+		SPAWNED(0, 12, 0, 1, SMLM_REFUSAL_ENDPOINT,
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX),
+		SPAWNED(1, 72, 0, 2, SMLM_REFUSAL_ENDPOINT,
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX),
+		SPAWNED(1, 76, 1, 2, SMLM_REFUSAL_ENDPOINT,
+		    SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX),
 	};
+#undef	SPAWNED
 	/* The head, the two records, and their tables of one leaf each. */
 	const uint32_t schemas[] = { 2, 7, 1, 4 | 4 << 16,
 	    8, 3 | 1 << 8 | 18 << 16, 4 | 508 << 16,
@@ -1297,7 +1342,7 @@ test_mailboxes(smlm_unit_t *unit)
 	    SMLM_IMAGE_RUN_KIND_LEAF | SMLM_IMAGE_TABLE_LEAF_BYTES << 16 };
 	const smlm_vector_t *v = smlm_vector_named("isa/golden/golden");
 	uint32_t quotas[] = { 64, 0, 1024, 4096, 0, 1 | 1 << 16,
-	    SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, 0 };
+	    SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, 0, 0 };
 	smlm_code_storage_t storage;
 	const smlm_code_t *code;
 	smlm_refusal_t refusal;
@@ -1310,6 +1355,8 @@ test_mailboxes(smlm_unit_t *unit)
 	for (size_t i = 0; i < sizeof(samples) / sizeof(samples[0]); i++) {
 		quotas[7] = samples[i].mailbox;
 		quotas[8] = samples[i].bytes;
+		quotas[9] = samples[i].argument;
+		quotas[5] = samples[i].start | 1 << 16;
 		quotas[6] = SMLM_IMAGE_PROCESS_MEMORY_NORMAL |
 		    samples[i].registrations << 16;
 		sections = (smlm_sections_t){ .table = v->table,
@@ -1359,7 +1406,8 @@ test_slot_identities(smlm_unit_t *unit)
 		const uint32_t *registrations = samples[i].registrations;
 #define	SPAWNED(slots, registrations)					\
 	0, 64, 64, 0, (uint32_t)(slots) << 16,				\
-	SMLM_IMAGE_PROCESS_MEMORY_NORMAL | (registrations) << 16, 1, 1 << 20
+	SMLM_IMAGE_PROCESS_MEMORY_NORMAL | (registrations) << 16, 1,	\
+	1 << 20, 1
 		const uint32_t quotas[] = { 64,
 		    SPAWNED(65535, registrations[0]),
 		    SPAWNED(samples[i].slots, registrations[1]),
@@ -1422,7 +1470,8 @@ test_restarts(smlm_unit_t *unit)
 		    SMLM_IMAGE_QUOTA_RULE_RESTART_WINDOW_ZERO },
 	};
 #define	CLASS(start) 0, 64, 64, 0, (start) | 1 << 16,			\
-	SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, 0
+	SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, (start) != 0 ? 0 : 12,	\
+	(start) == 0
 	uint32_t quotas[] = { 64 | 2 << 16, CLASS(1), CLASS(1), CLASS(1),
 	    CLASS(0), ENDS(0, 2, 2), 2, 3, 0, 0, 0 };
 #undef	CLASS
@@ -1474,11 +1523,11 @@ test_restarts(smlm_unit_t *unit)
 static void
 test_needs(smlm_unit_t *unit)
 {
-	enum { TWO = 57, NEEDS = 80, NAMES = 128, REQUEST = 138, SIZE = 152 };
+	enum { TWO = 61, NEEDS = 88, NAMES = 136, REQUEST = 146, SIZE = 160 };
 #define	CLASS(needs)							\
 	0, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0,	\
 	SMLM_IMAGE_PROCESS_MEMORY_NORMAL, (needs), 0, 0,		\
-	0, 0, 0, 0, 0, 0, 0, 0
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 #define	NEED(end, asked)						\
 	1, 2, 3, 4, 5, 6, 7, 8, (end), 0, 0, 0, (asked), 0, 0, 0
 	static const uint8_t good[SIZE] = { 64, 0, 1, 0, CLASS(1), CLASS(2),
@@ -1585,18 +1634,24 @@ test_needs(smlm_unit_t *unit)
 	}
 	sections.quotas = quotas;
 
+#define	SECOND	(SMLM_IMAGE_APP_QUOTA_SIZE + SMLM_IMAGE_PROCESS_CLASS_SIZE)
 	/* The rules on a class: two processes, none, and too many needs. */
 	sections.quotas_bytes = SIZE;
 	for (uint8_t start = 0; start <= 2; start += 2) {
 		memcpy(quotas, good, SIZE);
-		quotas[4 + 32 + 16] = start;
-		quotas[4 + 32 + 18] = 2;
+		quotas[SECOND + SMLM_IMAGE_PROCESS_CLASS_START_OFFSET] = start;
+		quotas[SECOND + SMLM_IMAGE_PROCESS_CLASS_SLOTS_OFFSET] = 2;
+		quotas[SECOND + SMLM_IMAGE_PROCESS_CLASS_ARGUMENT_OFFSET] =
+		    start == 0;
+		quotas[SECOND + SMLM_IMAGE_PROCESS_CLASS_MAILBOX_BYTES_OFFSET] =
+		    start == 0 ? SMLM_IMAGE_RECORD_FRAMING_BYTES : 0;
 		/* The restart goes to class 0, which starts one process. */
 		SMLM_CHECK(unit, !smlm_quotas_stated(&sections, &app,
 		    &refusal) && refusal.quota.names_class &&
 		    refusal.quota.class_index == 1 && refusal.quota.rule ==
 		    SMLM_IMAGE_QUOTA_RULE_CLASS_NEEDS_WITHOUT_ONE_PROCESS);
 	}
+#undef	SECOND
 
 	/* Every shorter section, each count of needs, and a longer section. */
 	memcpy(quotas, good, SIZE);
@@ -1720,7 +1775,7 @@ test_needs(smlm_unit_t *unit)
 static void
 test_most_needs(smlm_unit_t *unit)
 {
-	enum { MOST = SMLM_IMAGE_GREATEST_NEEDS, HEAD = 36 };
+	enum { MOST = SMLM_IMAGE_GREATEST_NEEDS, HEAD = 40 };
 	uint8_t quotas[HEAD + (MOST + 1) * 17] = { 64, 0, 0, 0,
 	    [4 + 4] = 64, [4 + 8] = 64, [4 + 16] = 1, [4 + 18] = 1,
 	    [4 + 20] = SMLM_IMAGE_PROCESS_MEMORY_NORMAL };

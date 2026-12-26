@@ -23,31 +23,26 @@ write_image(const smlm_exchange_t *p, const uint32_t *shapes,
     uint32_t shape_words, const smlm_restart_t *restarts, uint32_t restart_count,
     uint32_t limit, uint8_t *out, size_t room)
 {
-	uint32_t quotas[1 + 4 * 8 + 4 * 3] = { limit | restart_count << 16 };
+	uint32_t quotas[1 + 4 * SMLM_SAMPLE_CLASS_WORDS + 4 * 3] = { limit | restart_count << 16 };
 	smlm_sample_t s = smlm_sample_image(p->code, p->code_bytes,
 	    (const uint8_t *)p->functions, p->function_count * 4,
 	    (const uint8_t *)shapes, shape_words * 4, NULL, 0);
+	uint32_t *entry = &quotas[1];
 	uint32_t at;
 
 	if (p->class_count > 4 || restart_count > 4)
 		abort();
 	for (uint32_t i = 0; i < p->class_count; i++) {
-		const smlm_class_t *c = &p->classes[i];
-		const uint32_t words[8] = { c->entry, c->stack_bytes,
-		    c->heap_space_bytes, c->scratch_bytes,
-		    c->start | c->slots << 16,
-		    c->memory | c->registrations << 16, c->mailbox,
-		    c->mailbox_bytes };
-
-		memcpy(&quotas[1 + 8 * i], words, sizeof(words));
+		smlm_sample_class(&p->classes[i], entry);
+		entry += SMLM_SAMPLE_CLASS_WORDS;
 	}
 	for (uint32_t i = 0; i < restart_count; i++) {
 		const smlm_restart_t *r = &restarts[i];
 		const uint32_t words[3] = { r->class_index | r->on_fault << 16 |
 		    r->on_exit << 24, r->limit, r->window_ms };
 
-		memcpy(&quotas[1 + 8 * p->class_count + 3 * i], words,
-		    sizeof(words));
+		memcpy(entry, words, sizeof(words));
+		entry += 3;
 	}
 	s.process_classes = (uint16_t)p->class_count;
 	at = s.records[0].offset;
@@ -57,8 +52,7 @@ write_image(const smlm_exchange_t *p, const uint32_t *shapes,
 		if (record->kind ==
 		    SMLM_IMAGE_SECTION_KIND_NEEDS_QUOTAS_AND_PROCESS_CLASSES) {
 			record->contents = (const uint8_t *)quotas;
-			record->bytes = (1 + 8 * p->class_count +
-			    3 * restart_count) * 4;
+			record->bytes = (uint32_t)(entry - quotas) * 4;
 		} else if (record->kind ==
 		    SMLM_IMAGE_SECTION_KIND_MESSAGE_SCHEMAS) {
 			record->contents = (const uint8_t *)p->schemas;

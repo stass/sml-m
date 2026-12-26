@@ -125,12 +125,26 @@ let every_word () =
       };
     ]
   in
+  (* A class that starts with the app, whose mailbox takes messages of the
+     second descriptor, one that a program spawns, whose argument is of the
+     first and which takes no message, and one that has both. *)
+  let started : Container.process_class =
+    { entry = 0; start = 2; slots = 2; memory = Fast; stack_bytes = 256; heap_space_bytes = 1024;
+      scratch_bytes = 64; mailbox = Some { descriptor = 1; registrations = 3 }; argument = None;
+      mailbox_bytes = 88; restart = None; needs = [] }
+  in
+  let spawned =
+    { started with start = 0; slots = 5; memory = Normal; mailbox = None; argument = Some 0;
+      mailbox_bytes = 20 }
+  in
+  let answering = { spawned with mailbox = started.mailbox; argument = Some 1; mailbox_bytes = 88 } in
   let image () =
     Container.write
       (Result.get_ok (Code_sections.write []))
       (Result.get_ok (Shape_section.write shapes))
       ~schemas:(Schema_section.write descriptors)
-      ~constants:(Bytes.to_string singleton) ~message_limit:64 ~settings:[] ~classes:[]
+      ~constants:(Bytes.to_string singleton) ~message_limit:64 ~settings:[]
+      ~classes:[ started; spawned; answering ]
   in
   let hex text = List.map (fun c -> Printf.sprintf "%02X" (Char.code c)) (List.of_seq (String.to_seq text)) in
   let fixture =

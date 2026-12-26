@@ -6,7 +6,8 @@ module Type_set = Set.Make (Closed_type)
 
 type t = {
   settled : Mono.t;
-  checked : Sendable.t Type_map.t;
+  operated : Type_set.t;  (* the types that an operation names *)
+  checked : Sendable.t Type_map.t;  (* those and the arguments of spawned processes *)
   descriptors : Descriptors.t;
 }
 
@@ -36,22 +37,29 @@ let check settled ~limit =
   let messages = Mono.messages settled in
   match List.fold_left add (Type_map.empty, []) messages with
   | answers, [] ->
-      let operated =
+      let sent_by (wanted : Mono.met -> bool) =
         List.filter_map
-          (fun (message : Mono.message) ->
-            match message.met with
-            | Operation | Registration | Watch _ -> Some message.sent
-            | Mailbox _ -> None)
+          (fun ({ met; sent; _ } : Mono.message) -> if wanted met then Some sent else None)
           messages
         |> Type_set.of_list
       in
+      let operated =
+        sent_by (function
+          | Operation | Registration | Watch _ -> true
+          | Mailbox _ | Argument _ -> false)
+      in
+      let described =
+        sent_by (function
+          | Operation | Registration | Watch _ | Argument _ -> true
+          | Mailbox _ -> false)
+      in
       let checked =
         Type_map.filter_map
-          (fun ty answer -> if Type_set.mem ty operated then Result.to_option answer else None)
+          (fun ty answer -> if Type_set.mem ty described then Result.to_option answer else None)
           answers
       in
       let sendable = List.map snd (Type_map.bindings checked) in
-      Ok { settled; checked; descriptors = Descriptors.number ~limit sendable }
+      Ok { settled; operated; checked; descriptors = Descriptors.number ~limit sendable }
   | _, (_ :: _ as refusals) -> Error (List.rev refusals)
 
 type numbered = { number : int; figures : Sendable.figures }
@@ -68,14 +76,15 @@ let mailbox t ~entry =
   let is_entry's (message : Mono.message) =
     match message.met with
     | Mailbox mailbox -> mailbox.entry = entry
-    | Operation | Registration | Watch _ -> false
+    | Operation | Registration | Watch _ | Argument _ -> false
   in
   let messages = Mono.messages t.settled in
   match List.find_opt is_entry's messages with
   | None -> No_mailbox
-  | Some { sent; _ } -> (
+  | Some { sent; _ } when not (Type_set.mem sent t.operated) -> Never_used
+  | Some { sent; sent_at = _; operation; _ } -> (
       match Type_map.find_opt sent t.checked with
-      | None -> Never_used
+      | None -> Internal_error.at operation "an operation's message without its answer"
       | Some message ->
           let met =
             List.filter_map
@@ -85,10 +94,21 @@ let mailbox t ~entry =
           in
           let kind : Mono.met -> string option = function
             | Watch { kind } -> kind
-            | Operation | Registration | Mailbox _ -> None
+            | Operation | Registration | Mailbox _ | Argument _ -> None
           in
           let watched = List.sort_uniq String.compare (List.filter_map kind met) in
           Used { message = numbered t message; registers = List.mem Mono.Registration met; watched })
+
+let argument t ~entry =
+  List.find_map
+    (fun ({ met; sent; operation; _ } : Mono.message) ->
+      match met with
+      | Argument argument when argument.entry = entry -> (
+          match Type_map.find_opt sent t.checked with
+          | Some message -> Some (numbered t message)
+          | None -> Internal_error.at operation "an argument without its answer")
+      | Argument _ | Operation | Registration | Watch _ | Mailbox _ -> None)
+    (Mono.messages t.settled)
 
 let describe { error; path; met = _ } = Mono.with_path (Sendable.describe error) path
 let descriptors t = t.descriptors

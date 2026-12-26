@@ -11,8 +11,8 @@ item(id: :step_descriptor_within_image, title: "The rows of the messaging instru
     decodes is compared with, by what it addresses: `spawn` the argument of its class, a
     registration its own mailbox), `compared_with`, two images with one form and two numberings that bind, the forbidden
     sample of a send that names the receiver's number, and the variant step_other_image;
-    spec/image part 9, the descriptor of each route and of each class's mailbox, a number of the
-    image's own schema section.
+    spec/image part 9, the descriptor of each route, of each class's mailbox and of the argument
+    of each spawned class, a number of the image's own schema section.
     spec/isa states the comparison and the fault BadMessage, number 11, for SEND, SENDS, RECV and
     RECVR, in their contracts, before the row writes a word.
     The steps compare (runtime/src/peers.c, `inbox_of`), and a seed that does not is caught.
@@ -25,8 +25,7 @@ item(id: :step_descriptor_within_image, title: "The rows of the messaging instru
     argument decoded as `string`, its text unchecked.
     The load judges the mailbox of a class again only where it
     starts its processes, so M8.8 judges a spawned class's in the copy that it keeps.
-    (2) spec/image part 9 names no descriptor for the argument of a spawned class: a third
-    `endpoint_list` member, with its rule and forbidden sample, before M8.8b. (3) The numbers' fields in the quota section, with the rest
+    (2) The numbers' fields in the quota section, with the rest
     of its layout (quota_section_rules_in_image_spec), and with the list of routes the rule that
     each route has one number: spec/image checks that for the mailboxes, whose classes it counts.
   """).

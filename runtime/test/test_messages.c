@@ -143,7 +143,8 @@ test_addresses(smlm_unit_t *unit)
 		{ .stack_bytes = 80, .heap_space_bytes = 64, SMLM_STARTS(2) },
 		{ .stack_bytes = 80, .heap_space_bytes = 64, SMLM_STARTS(1) },
 		{ .stack_bytes = 80, .heap_space_bytes = 64, .slots = 1,
-		    .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL },
+		    .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL,
+		    .argument = 1, .mailbox_bytes = 16 },
 		{ .stack_bytes = 80, .heap_space_bytes = 64, SMLM_STARTS(1),
 		    .mailbox = 1, .mailbox_bytes = 64 },
 	};

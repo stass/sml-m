@@ -133,9 +133,11 @@ type value_instance
     variables from.  Or the first refusal: the first entry refused, in
     the order given, before any walk; else the first refusal in the order
     of the work list.  An entry is looked up only in the program it
-    settles, so no entry can name a binder of another elaboration. *)
+    settles, so no entry can name a binder of another elaboration.  [spawned],
+    none where it is left out, are the positions of the entries at which spawns
+    start processes and the app starts none. *)
 val program :
-  Core_name.supply -> Write_back.t -> Ast.long_name list -> (t, error) result
+  ?spawned:int list -> Core_name.supply -> Write_back.t -> Ast.long_name list -> (t, error) result
 
 (** {1 Functions as code}
 
@@ -410,18 +412,21 @@ val constant :
 (** What a message type was met at: a message operation, one that registers a
     delivery of the message to the process itself, one that sets the watch of a
     device of the kind [kind], [None] where the program leaves that open and so
-    has no such device, or the mailbox that the entry at the position [entry] of
-    those [program] was given takes. *)
+    has no such device, the mailbox that the entry at the position [entry] of
+    those [program] was given takes, or the argument that a spawn hands a process
+    at that entry. *)
 type met =
   | Operation
   | Registration
   | Watch of { kind : string option }
   | Mailbox of { entry : int }
+  | Argument of { entry : int }
 
 (** A message operation in the code the entries reach: the use at [operation],
     applied or as a value, met at [sent_at], sends a message of the type
     [sent].  An operation has one for each type its instances send.  The
-    mailbox of an entry has one at the entry's name. *)
+    mailbox of an entry has one at the entry's name, and so has the argument of
+    one whose processes are spawned. *)
 type message = private {
   operation : Span.t;
   sent : Closed_type.t;

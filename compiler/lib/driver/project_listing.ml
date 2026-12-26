@@ -21,12 +21,13 @@ let on_exit : Image.exit_policy -> string = function
   | Exit_policy_stop -> "stop"
   | Exit_policy_restart -> "restart"
 
-let mailbox table : Container.mailbox option -> string list = function
-  | Some { bytes; registrations; descriptor = _ } ->
-      [ number table "mailbox_bytes" bytes; number table "registrations" registrations ]
-  | None ->
-      let reason = "no operation of the program uses a mailbox of the class" in
-      [ unused "mailbox_bytes" reason; unused "registrations" reason ]
+let ring table ({ mailbox; mailbox_bytes; _ } : Container.process_class) =
+  let reason = "no operation of the program uses a mailbox of the class" in
+  [ (if mailbox_bytes > 0 then number table "mailbox_bytes" mailbox_bytes
+     else unused "mailbox_bytes" reason);
+    (match mailbox with
+    | Some { registrations; descriptor = _ } -> number table "registrations" registrations
+    | None -> unused "registrations" reason) ]
 
 let ends table : Container.restart option -> string list = function
   | Some restart ->
@@ -101,7 +102,7 @@ let class_table ~sharing (stated : Manifest.process_class) ((built : Container.p
        stack table depth built.stack_bytes;
        heap table ~sharing built.heap_space_bytes;
        number table "scratch_bytes" built.scratch_bytes ]
-    @ mailbox table built.mailbox @ ends table built.restart)
+    @ ring table built @ ends table built.restart)
 
 let text (manifest : Manifest.t) classes =
   "project file\n[app]\n"

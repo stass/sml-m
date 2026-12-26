@@ -69,7 +69,7 @@ constant(name: :first_generation, value: 0).
 # new digest. A digest restated beside the old version passes, so the two
 # stand on one line, where such an edit shows.
 relation instruction_set(minor: 0..255, table: string) one.
-instruction_set(minor: 29, table: "3df5e5291ae57bb6824359b45eacfb6e9d936595334c7b054cd8f41a2dfbce64").
+instruction_set(minor: 30, table: "3df5e5291ae57bb6824359b45eacfb6e9d936595334c7b054cd8f41a2dfbce64").
 
 # A fixed-size record layout: the header and the directory record.
 relation layout(name: symbol, bytes: integer) lone per name.
@@ -1134,8 +1134,10 @@ first_figure_refusal(image: i, rule: x) if
 # requests that some of the needs carry, one after another too. The count of
 # settings stands ahead of the table of needs, in an image that sets
 # `settings_feature` and in no other. The section holds nothing else, so its
-# size is that of the seven. A class is started, with `start` processes that start when the app does and no
-# further slot, or spawned, with `start` zero and at least one slot. Every
+# size is that of the seven. A class is started, with `start` processes that
+# start when the app does and no further slot, or spawned, with `start` zero
+# and at least one slot; a spawned class has the descriptor of what a `spawn`
+# hands its process, `unit` like any other, and a started one has none. Every
 # figure is in the image, as the project file states it or, for a key that
 # was left out, as the build wrote it (spec/budget, `process` and
 # `class_default`): nothing here tells the two apart, and no reader of an
@@ -1147,7 +1149,7 @@ layout(name: :app_quota, bytes: 4) {
   field(name: :restart_count, offset: 2, size: 2, type: :u16, meaning: "Entries of the table of restarts.").
 }
 
-layout(name: :process_class, bytes: 32) {
+layout(name: :process_class, bytes: 36) {
   field(name: :entry, offset: 0, size: 4, type: :u32, meaning: "Function ID of the entry function.").
   field(name: :stack_bytes, offset: 4, size: 4, type: :u32, meaning: "Bytes of the frame stack.").
   field(name: :heap_space_bytes, offset: 8, size: 4, type: :u32, meaning: "Bytes of the heap, the word at offset zero that null names included.").
@@ -1158,7 +1160,8 @@ layout(name: :process_class, bytes: 32) {
   field(name: :needs, offset: 21, size: 1, type: :u8, meaning: "Devices its process is handed: its entries of the table of needs, in the order of its argument words.").
   field(name: :registrations, offset: 22, size: 2, type: :u16, meaning: "Registration slots of each process, each with room for its marker set aside in the ring; zero for a class without a mailbox.").
   field(name: :mailbox, offset: 24, size: 4, type: :u32, meaning: "The mailbox: one more than the number of its message descriptor, or zero for a class without one.").
-  field(name: :mailbox_bytes, offset: 28, size: 4, type: :u32, meaning: "Bytes of the mailbox ring of each process, zero for a class without a mailbox.").
+  field(name: :mailbox_bytes, offset: 28, size: 4, type: :u32, meaning: "Bytes of the mailbox ring of each process, zero for a class with neither a mailbox nor an argument.").
+  field(name: :argument, offset: 32, size: 4, type: :u32, meaning: "The argument of a spawned class, which arrives in the ring: one more than the number of its message descriptor, or zero for a started class.").
 }
 
 # What follows an end of a class's processes, for a class that restarts. A
@@ -1261,7 +1264,7 @@ process_memory(name: :normal, id: 2).
 # stated_figures): tried before anything is reserved, in the order of
 # `rank`, one on a class, a restart or a need at the least entry that breaks it. The entry function and its
 # frame are the body's (spec/isa, class_rule).
-relation quota_rule(name: symbol, rank: 1..26, place: place)
+relation quota_rule(name: symbol, rank: 1..27, place: place)
   lone per name, lone per rank.
 quota_rule(name: :quota_section_size,       rank: 1, place: :section).
 quota_rule(name: :message_limit_out_of_range, rank: 2, place: :section).
@@ -1269,26 +1272,27 @@ quota_rule(name: :class_size_misaligned,  rank: 3, place: :class).
 quota_rule(name: :class_size_zero,        rank: 4, place: :class).
 quota_rule(name: :class_slots_zero,       rank: 5, place: :class).
 quota_rule(name: :class_started_and_spawned, rank: 6, place: :class).
-quota_rule(name: :class_memory_unknown,   rank: 7, place: :class).
-quota_rule(name: :class_mailbox_incomplete, rank: 8, place: :class). # a descriptor with no ring, or a ring with no descriptor
-quota_rule(name: :class_registrations_without_mailbox, rank: 9, place: :class).
-quota_rule(name: :slot_identities_exceed_word, rank: 10, place: :section).
-quota_rule(name: :restart_class_unknown,    rank: 11, place: :restart).
-quota_rule(name: :restart_classes_not_ascending, rank: 12, place: :restart).
-quota_rule(name: :restart_policy_unknown,   rank: 13, place: :restart).
-quota_rule(name: :restart_never,            rank: 14, place: :restart). # an entry that stops after a fault and after a return
-quota_rule(name: :spawned_class_restarts,   rank: 15, place: :restart).
-quota_rule(name: :restart_limit_out_of_range, rank: 16, place: :restart).
-quota_rule(name: :restart_window_zero,      rank: 17, place: :restart).
-quota_rule(name: :class_needs_too_many,     rank: 18, place: :class).
-quota_rule(name: :class_needs_without_one_process, rank: 19, place: :class). # a device has one holder, which starts with the app
-quota_rule(name: :settings_out_of_range,    rank: 20, place: :section). # a count of none, which the feature bit says there are, or past greatest_needs
-quota_rule(name: :need_name_empty,          rank: 21, place: :need). # a name that ends where it starts, before that, or past the names
-quota_rule(name: :need_name_repeated,       rank: 22, place: :need).
-quota_rule(name: :request_size,             rank: 23, place: :need). # not its header, values, name and strings, or past the requests
-quota_rule(name: :request_name_length,      rank: 24, place: :need).
-quota_rule(name: :request_name_character,   rank: 25, place: :need).
-quota_rule(name: :need_kind_unknown,        rank: 26, place: :need). # the table of kinds has none of the identification
+quota_rule(name: :class_argument_unless_spawned, rank: 7, place: :class). # a spawned class without an argument, or a started one with one
+quota_rule(name: :class_memory_unknown,   rank: 8, place: :class).
+quota_rule(name: :class_mailbox_incomplete, rank: 9, place: :class). # a descriptor with no ring, a message's or an argument's, or a ring with neither
+quota_rule(name: :class_registrations_without_mailbox, rank: 10, place: :class).
+quota_rule(name: :slot_identities_exceed_word, rank: 11, place: :section).
+quota_rule(name: :restart_class_unknown,    rank: 12, place: :restart).
+quota_rule(name: :restart_classes_not_ascending, rank: 13, place: :restart).
+quota_rule(name: :restart_policy_unknown,   rank: 14, place: :restart).
+quota_rule(name: :restart_never,            rank: 15, place: :restart). # an entry that stops after a fault and after a return
+quota_rule(name: :spawned_class_restarts,   rank: 16, place: :restart).
+quota_rule(name: :restart_limit_out_of_range, rank: 17, place: :restart).
+quota_rule(name: :restart_window_zero,      rank: 18, place: :restart).
+quota_rule(name: :class_needs_too_many,     rank: 19, place: :class).
+quota_rule(name: :class_needs_without_one_process, rank: 20, place: :class). # a device has one holder, which starts with the app
+quota_rule(name: :settings_out_of_range,    rank: 21, place: :section). # a count of none, which the feature bit says there are, or past greatest_needs
+quota_rule(name: :need_name_empty,          rank: 22, place: :need). # a name that ends where it starts, before that, or past the names
+quota_rule(name: :need_name_repeated,       rank: 23, place: :need).
+quota_rule(name: :request_size,             rank: 24, place: :need). # not its header, values, name and strings, or past the requests
+quota_rule(name: :request_name_length,      rank: 25, place: :need).
+quota_rule(name: :request_name_character,   rank: 26, place: :need).
+quota_rule(name: :need_kind_unknown,        rank: 27, place: :need). # the table of kinds has none of the identification
 
 # What a case states: the header's count of classes, the message limit, the
 # count of restarts, and the entries of both tables by index.
@@ -1312,7 +1316,8 @@ relation class_entry(image: image, index: 0..65535, entry: 0..4294967295,
                      stack_bytes: 0..4294967295, heap_space_bytes: 0..4294967295,
                      scratch_bytes: 0..4294967295, start: 0..65535,
                      slots: 0..65535, memory: 0..255, registrations: 0..65535,
-                     mailbox: 0..4294967295, mailbox_bytes: 0..4294967295)
+                     mailbox: 0..4294967295, mailbox_bytes: 0..4294967295,
+                     argument: 0..4294967295)
   lone per (image, index).
 forbid class_entry_outside_count if
   class_entry(image: i, index: x), class_count(image: i, count: c), x >= c,
@@ -1434,12 +1439,18 @@ quota_breach_at(image: i, rule: :class_slots_zero, index: x) if
   class_entry(image: i, index: x, slots: 0).
 quota_breach_at(image: i, rule: :class_started_and_spawned, index: x) if
   class_entry(image: i, index: x, start: s, slots: n), s > 0, n != s.
+quota_breach_at(image: i, rule: :class_argument_unless_spawned, index: x) if
+  class_entry(image: i, index: x, start: 0, argument: 0).
+quota_breach_at(image: i, rule: :class_argument_unless_spawned, index: x) if
+  class_entry(image: i, index: x, start: s, argument: a), s > 0, a > 0.
 quota_breach_at(image: i, rule: :class_memory_unknown, index: x) if
   class_entry(image: i, index: x, memory: m), not process_memory(id: m).
 quota_breach_at(image: i, rule: :class_mailbox_incomplete, index: x) if
-  class_entry(image: i, index: x, mailbox: 0, mailbox_bytes: b), b != 0.
+  class_entry(image: i, index: x, mailbox: 0, argument: 0, mailbox_bytes: b), b != 0.
 quota_breach_at(image: i, rule: :class_mailbox_incomplete, index: x) if
   class_entry(image: i, index: x, mailbox: d, mailbox_bytes: 0), d != 0.
+quota_breach_at(image: i, rule: :class_mailbox_incomplete, index: x) if
+  class_entry(image: i, index: x, argument: d, mailbox_bytes: 0), d != 0.
 # A registration delivers its message into the mailbox of its process.
 quota_breach_at(image: i, rule: :class_registrations_without_mailbox, index: x) if
   class_entry(image: i, index: x, registrations: g, mailbox: 0), g > 0.
@@ -1567,48 +1578,59 @@ class_service(image: i, index: x, service: n) if
 # ---------------------------------------------------------------------------
 # Part 9: the descriptors of an image's endpoints. The schema section numbers
 # the image's message descriptors from zero. The quota section names one for
-# each route the image sends on, by the route's index, and one for the
-# mailbox of each process class, by the class's. A number means something
+# each route the image sends on, by the route's index, and for each process
+# class, by its index, one for its mailbox and one for the argument that a
+# `spawn` hands its process. A number means something
 # only in its own image: these are the numbers the engine compares with the
 # one a message step names (spec/budget, `compared_with`), and no field
 # states a number of the image on the other side of a route.
 # ---------------------------------------------------------------------------
 
-# The two lists, each with the rule that holds its numbers.
+# The three lists, each with the rule that holds its numbers.
 relation endpoint_list(name: symbol, rule: endpoint_rule) lone per name, lone per rule.
-endpoint_list(name: :mailbox, rule: :mailbox_descriptor_unknown).
-endpoint_list(name: :route,   rule: :route_descriptor_unknown).
+endpoint_list(name: :mailbox,  rule: :mailbox_descriptor_unknown).
+endpoint_list(name: :argument, rule: :argument_descriptor_unknown).
+endpoint_list(name: :route,    rule: :route_descriptor_unknown).
 
 # The rules on the lists, tried in the order of `rank` once the schemas have
 # passed, since the count of descriptors is theirs (`rule_part`,
-# derived_figures). Without the first and the last a step could be compared
-# with a number that no descriptor of the image has. Without the second a
+# derived_figures). Without those on a number a step could be compared with
+# one that no descriptor of the image has. Without `record_exceeds_mailbox` a
 # message that is not too large would find no room in an empty ring, and its
-# sender would be told to retry for ever.
-relation endpoint_rule(name: symbol, rank: 1..3, place: place) lone per name, lone per rank.
-endpoint_rule(name: :mailbox_descriptor_unknown, rank: 1, place: :class).
-endpoint_rule(name: :record_exceeds_mailbox,     rank: 2, place: :class).
-endpoint_rule(name: :route_descriptor_unknown,   rank: 3, place: :section).
+# sender would be told to retry for ever; an argument would find none in the
+# ring of a slot that a `spawn` has taken, where nothing refuses it any more.
+relation endpoint_rule(name: symbol, rank: 1..4, place: place) lone per name, lone per rank.
+endpoint_rule(name: :mailbox_descriptor_unknown,  rank: 1, place: :class).
+endpoint_rule(name: :argument_descriptor_unknown, rank: 2, place: :class).
+endpoint_rule(name: :record_exceeds_mailbox,      rank: 3, place: :class). # the message's or the argument's
+endpoint_rule(name: :route_descriptor_unknown,    rank: 4, place: :section).
 
 # What a case states: the count of an image's descriptors, the figure
 # `largest` of each where a mailbox needs it, and the number each route's
-# entry holds. A mailbox's is its class's.
+# entry holds. A mailbox's and an argument's are their class's.
 relation descriptor_count(image: image, count: 0..65536) lone per image.
 relation descriptor_largest(image: image, number: 0..65535, bytes: 0..65535) lone per (image, number).
 relation endpoint_descriptor(image: image, list: endpoint_list, index: 0..65535, number: 0..4294967295)
   lone per (image, list, index).
 endpoint_descriptor(image: i, list: :mailbox, index: x, number: d - 1) if
   class_entry(image: i, index: x, mailbox: d), d > 0, classes_admitted(image: i).
+endpoint_descriptor(image: i, list: :argument, index: x, number: d - 1) if
+  class_entry(image: i, index: x, argument: d), d > 0, classes_admitted(image: i).
 
-# A mailbox of a known descriptor whose figure `largest` the case leaves out
+# The descriptors whose records arrive in the ring of a class.
+relation ring_descriptor(image: image, index: 0..65535, number: 0..4294967295).
+ring_descriptor(image: i, index: x, number: d) if
+  class_entry(image: i, index: x), endpoint_descriptor(image: i, list: l, index: x, number: d), l != :route.
+
+# A known descriptor of a ring whose figure `largest` the case leaves out
 # would be judged by one rule less.
-forbid mailbox_largest_not_stated if
-  class_entry(image: i, index: x), endpoint_descriptor(image: i, list: :mailbox, index: x, number: d),
+forbid ring_largest_not_stated if
+  ring_descriptor(image: i, index: x, number: d),
   descriptor_count(image: i, count: c), d < c, not descriptor_largest(image: i, number: d).
 
-# The most bytes of a message that can enter a mailbox: the figure or the
-# app's message limit, whichever is less. The figure counts what a decode
-# could hold, and no send passes the limit.
+# The most bytes of a message, or of an argument, that can enter a ring: the
+# figure or the app's message limit, whichever is less. The figure counts what
+# a decode could hold, and no send and no `spawn` passes the limit.
 relation largest_message(image: image, number: 0..65535, bytes: integer) lone per (image, number).
 largest_message(image: i, number: d, bytes: n) if
   descriptor_largest(image: i, number: d, bytes: e), message_limit(image: i, bytes: m), n = min(m, e).
@@ -1617,12 +1639,12 @@ relation endpoint_breach_at(image: image, rule: endpoint_rule, index: integer).
 endpoint_breach_at(image: i, rule: r, index: x) if
   endpoint_descriptor(image: i, list: l, index: x, number: d), endpoint_list(name: l, rule: r),
   descriptor_count(image: i, count: c), d >= c.
-# The ring holds the largest record that can enter it, framed and padded,
-# beside the markers of the class's registrations, whose room no message takes
-# (spec/budget, mailbox_capacity).
+# The ring holds the largest record that can enter it, a message's or an
+# argument's, framed and padded, beside the markers of the class's
+# registrations, whose room no message takes (spec/budget, mailbox_capacity).
 endpoint_breach_at(image: i, rule: :record_exceeds_mailbox, index: x) if
   class_entry(image: i, index: x, registrations: g, mailbox_bytes: b),
-  endpoint_descriptor(image: i, list: :mailbox, index: x, number: d), largest_message(image: i, number: d, bytes: n),
+  ring_descriptor(image: i, index: x, number: d), largest_message(image: i, number: d, bytes: n),
   constant(name: :record_framing_bytes, value: f), constant(name: :marker_bytes, value: k),
   bound(id: :word_bytes, n: w), f + w * ((n + w - 1) / w) + k * g > b.
 forbid endpoint_without_descriptor_count if
@@ -1803,7 +1825,7 @@ forbid names_cannot_hold_shape if
 forbid operand_cannot_hold_constant if
   bound(id: :image_reference_bit, n: r), bound(id: :word_bytes, n: z),
   word_field(name: :operand, width: w), shl(1, w) * z < shl(1, r).
-# Every number a mailbox or a route may state is a descriptor's (part 9).
+# Every number a mailbox, an argument or a route may state is a descriptor's (part 9).
 constant(name: :max_descriptors, value: shl(1, 8 * s)) if scalar(type: :u16, size: s).
 
 # The rules on the section. A reader makes one forward pass, over the records

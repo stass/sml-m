@@ -17,9 +17,7 @@ let process_class (stated : Manifest.process_class) (built : Container.process_c
       size "stack_bytes" built.stack_bytes;
       size "heap_space_bytes" built.heap_space_bytes;
       size "scratch_bytes" built.scratch_bytes;
-      Option.fold ~none:""
-        ~some:(fun (mailbox : Container.mailbox) -> size "mailbox_bytes" mailbox.bytes)
-        built.mailbox ]
+      (if built.mailbox_bytes > 0 then size "mailbox_bytes" built.mailbox_bytes else "") ]
 
 let text (manifest : Manifest.t) ~name_of ~settings classes =
   let of_field ({ name; _ } : Container.need) =

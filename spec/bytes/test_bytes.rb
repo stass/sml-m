@@ -215,6 +215,22 @@ class TestBytes < Minitest::Test
     entry(id: :m_d1_r_1_c2_1, run: :m_d1_r_1_c2, ord: 1, type: :u16).
   FACTS
 
+  # The three classes of the fixture: one that starts with the app, one that is
+  # spawned and takes no message, and one that is spawned and does.
+  CLASSES_EVERY = [
+    { start: 2, slots: 2, memory: 1, registrations: 3, mailbox: 2, mailbox_bytes: 88, argument: 0 },
+    { start: 0, slots: 5, memory: 2, registrations: 0, mailbox: 0, mailbox_bytes: 20, argument: 1 },
+    { start: 0, slots: 5, memory: 2, registrations: 3, mailbox: 2, mailbox_bytes: 88, argument: 2 }
+  ].map { { entry: 0, stack_bytes: 256, heap_space_bytes: 1024, scratch_bytes: 64, needs: 0 }.merge(_1) }.freeze
+
+  # The table of process classes behind the figures of the app, which it ends.
+  def classes_of(model, image, quotas)
+    size = model.rows(:layout).to_h { [_1.name, _1.bytes] }
+    count = decode(model, :header, image, 0).fetch(:process_class_count)
+    assert_equal size[:app_quota] + (count * size[:process_class]), quotas.bytesize
+    Array.new(count) { decode(model, :process_class, quotas.bytes, size[:app_quota] + (_1 * size[:process_class])) }
+  end
+
   # The image's schema section, read by the decoder of schema_decoder.rb: the
   # facts above, line for line, which spec/codec admits under the message
   # limit that the image states, the figures among them.
@@ -233,7 +249,8 @@ class TestBytes < Minitest::Test
     assert_equal SCHEMAS_EVERY, facts.sort
     # The quota section opens with the message limit, a u32.
     quotas = section.call("Needs, quotas and process classes")
-    assert_equal [64], quotas.unpack("V*")
+    assert_equal 64, quotas.unpack1("V")
+    assert_equal CLASSES_EVERY, classes_of(model, bytes, quotas)
     codec = Strata.program(files: [File.join(DIR, "..", "codec", "codec.dl")])
     text = "app(id: :m, limit: #{quotas.unpack1("V")}).\n#{facts.join("\n")}\n"
     assert_empty codec.database(text: [text], name: ["schemas_every"]).check.findings.map(&:to_s)
@@ -261,8 +278,9 @@ class TestBytes < Minitest::Test
     end
     quotas = section.call("Needs, quotas and process classes")
     size = model.rows(:layout).to_h { [_1.name, _1.bytes] }
-    counts = [0, 1].map { decode(model, :process_class, quotas, size[:app_quota] + (_1 * size[:process_class])).fetch(:needs) }
-    assert_equal [2, 1], counts
+    classes = [0, 1].map { decode(model, :process_class, quotas, size[:app_quota] + (_1 * size[:process_class])) }
+    assert_equal [2, 1], classes.map { _1.fetch(:needs) }
+    assert_equal [[1, 0]] * 2, classes.map { _1.values_at(:start, :argument) }
     at = size[:app_quota] + (2 * size[:process_class])
     needs = Array.new(3) { decode(model, :process_need, quotas, at + (_1 * size[:process_need])) }
     names = quotas[(at + (3 * size[:process_need]))..]

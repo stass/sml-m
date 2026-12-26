@@ -164,7 +164,7 @@ static bool	size_stated(const smlm_sections_t *sections,
     smlm_app_figures_t *app);
 static uint32_t	name_end(const smlm_sections_t *sections,
     const smlm_app_figures_t *app, uint32_t index);
-static bool	mailboxes_admitted(const smlm_sections_t *sections,
+static bool	rings_admitted(const smlm_sections_t *sections,
     const smlm_code_t *code, smlm_refusal_t *refusal);
 static uint32_t	constant_word(const smlm_code_t *code, uint32_t at);
 static bool	constants_admitted(const smlm_sections_t *sections,
@@ -346,7 +346,7 @@ smlm_admit(smlm_isa_role_t role, const smlm_sections_t *sections, void *scratch,
 
 	if (!root_maps_admitted(sections, &candidate, refusal) ||
 	    !classes_admitted(sections, &candidate, refusal) ||
-	    !mailboxes_admitted(sections, &candidate, refusal))
+	    !rings_admitted(sections, &candidate, refusal))
 		return (SMLM_REFUSED);
 
 	*code = store(storage, &candidate);
@@ -698,11 +698,14 @@ class_breaks(const smlm_class_t *c, smlm_image_quota_rule_t rule)
 		return (c->slots == 0);
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_STARTED_AND_SPAWNED:
 		return (c->start != 0 && c->start != c->slots);
+	case SMLM_IMAGE_QUOTA_RULE_CLASS_ARGUMENT_UNLESS_SPAWNED:
+		return ((c->start == 0) != (c->argument != 0));
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_MEMORY_UNKNOWN:
 		return (c->memory != SMLM_IMAGE_PROCESS_MEMORY_FAST &&
 		    c->memory != SMLM_IMAGE_PROCESS_MEMORY_NORMAL);
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_MAILBOX_INCOMPLETE:
-		return ((c->mailbox == 0) != (c->mailbox_bytes == 0));
+		return ((c->mailbox == 0 && c->argument == 0) !=
+		    (c->mailbox_bytes == 0));
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_REGISTRATIONS_WITHOUT_MAILBOX:
 		return (c->mailbox == 0 && c->registrations != 0);
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_NEEDS_TOO_MANY:
@@ -730,6 +733,7 @@ restart_breaks(const smlm_sections_t *sections, uint32_t index,
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SIZE_ZERO:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SLOTS_ZERO:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_STARTED_AND_SPAWNED:
+	case SMLM_IMAGE_QUOTA_RULE_CLASS_ARGUMENT_UNLESS_SPAWNED:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_MEMORY_UNKNOWN:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_MAILBOX_INCOMPLETE:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_REGISTRATIONS_WITHOUT_MAILBOX:
@@ -1137,51 +1141,80 @@ smlm_class_at(const smlm_sections_t *sections, uint32_t index)
 	    SMLM_IMAGE_PROCESS_CLASS_MAILBOX_OFFSET, SMLM_IMAGE_WORD_BYTES),
 	    .mailbox_bytes = smlm_load_le(at +
 	    SMLM_IMAGE_PROCESS_CLASS_MAILBOX_BYTES_OFFSET,
-	    SMLM_IMAGE_WORD_BYTES) });
+	    SMLM_IMAGE_WORD_BYTES),
+	    .argument = smlm_load_le(at +
+	    SMLM_IMAGE_PROCESS_CLASS_ARGUMENT_OFFSET, SMLM_IMAGE_WORD_BYTES) });
 }
 
-bool
-smlm_mailbox_fits(const smlm_class_t *c, const smlm_code_t *code)
+/*
+ * Whether the ring of class c holds the largest record of descriptor number of
+ * code beside the markers of the class's registrations.
+ */
+static bool
+ring_holds(const smlm_class_t *c, const smlm_code_t *code, uint32_t number)
 {
 	smlm_message_figures_t message;
 
-	if (c->mailbox == 0)
-		return (c->mailbox_bytes == 0 && c->registrations == 0);
 	/*
 	 * The largest message and the registrations are u16, so the sum does
 	 * not wrap.
 	 */
-	return (smlm_code_message(code, c->mailbox - 1, &message) &&
+	return (smlm_code_message(code, number, &message) &&
 	    SMLM_IMAGE_RECORD_FRAMING_BYTES +
 	    (message.largest + SMLM_IMAGE_WORD_BYTES - 1) /
 	    SMLM_IMAGE_WORD_BYTES * SMLM_IMAGE_WORD_BYTES +
 	    c->registrations * SMLM_IMAGE_MARKER_BYTES <= c->mailbox_bytes);
 }
 
+bool
+smlm_mailbox_fits(const smlm_class_t *c, const smlm_code_t *code)
+{
+	if (c->mailbox == 0 && c->registrations != 0)
+		return (false);
+	if (c->mailbox == 0 && c->argument == 0)
+		return (c->mailbox_bytes == 0);
+#ifdef SMLM_ADMISSION_SEED_ARGUMENT_UNHELD
+	/* Seeded fault: a ring is held to the messages of its mailbox alone. */
+	if (c->argument != 0)
+		return (c->mailbox == 0 ||
+		    ring_holds(c, code, c->mailbox - 1));
+#endif
+	return ((c->mailbox == 0 || ring_holds(c, code, c->mailbox - 1)) &&
+	    (c->argument == 0 || ring_holds(c, code, c->argument - 1)));
+}
+
 /*
- * Whether class c breaks rule, one of those on a mailbox, once the schemas
- * of code are admitted.
+ * Whether class c breaks rule, one of those on what its ring takes, once the
+ * schemas of code are admitted.
  */
 static bool
-mailbox_breaks(const smlm_class_t *c, const smlm_code_t *code,
+ring_breaks(const smlm_class_t *c, const smlm_code_t *code,
     smlm_image_endpoint_rule_t rule)
 {
 	smlm_message_figures_t message;
 
-	if (c->mailbox == 0 ||
-	    rule == SMLM_IMAGE_ENDPOINT_RULE_ROUTE_DESCRIPTOR_UNKNOWN)
+	switch (rule) {
+	case SMLM_IMAGE_ENDPOINT_RULE_ROUTE_DESCRIPTOR_UNKNOWN:
 		return (false);
-	if (rule == SMLM_IMAGE_ENDPOINT_RULE_MAILBOX_DESCRIPTOR_UNKNOWN)
-		return (!smlm_code_message(code, c->mailbox - 1, &message));
-	return (!smlm_mailbox_fits(c, code));
+	case SMLM_IMAGE_ENDPOINT_RULE_MAILBOX_DESCRIPTOR_UNKNOWN:
+		return (c->mailbox != 0 &&
+		    !smlm_code_message(code, c->mailbox - 1, &message));
+	case SMLM_IMAGE_ENDPOINT_RULE_ARGUMENT_DESCRIPTOR_UNKNOWN:
+		return (c->argument != 0 &&
+		    !smlm_code_message(code, c->argument - 1, &message));
+	case SMLM_IMAGE_ENDPOINT_RULE_RECORD_EXCEEDS_MAILBOX:
+		return (!smlm_mailbox_fits(c, code));
+	}
+	/* A rule this build does not know is broken. */
+	return (true);
 }
 
 /*
- * The rules on the mailboxes of the classes, by rank, each at the least class
- * that breaks it.
+ * The rules on the rings of the classes, by rank, each at the least class that
+ * breaks it.
  */
 static bool
-mailboxes_admitted(const smlm_sections_t *sections, const smlm_code_t *code,
+rings_admitted(const smlm_sections_t *sections, const smlm_code_t *code,
     smlm_refusal_t *refusal)
 {
 	uint32_t index, rule;
@@ -1190,7 +1223,7 @@ mailboxes_admitted(const smlm_sections_t *sections, const smlm_code_t *code,
 	for (rule = 1; rule <= SMLM_IMAGE_ENDPOINT_RULE_COUNT; rule++) {
 		for (index = 0; index < sections->class_count; index++) {
 			c = smlm_class_at(sections, index);
-			if (!mailbox_breaks(&c, code,
+			if (!ring_breaks(&c, code,
 			    (smlm_image_endpoint_rule_t)rule))
 				continue;
 			*refusal = (smlm_refusal_t){

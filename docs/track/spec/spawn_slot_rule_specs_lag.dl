@@ -9,25 +9,19 @@ item(id: :spawn_slot_rule_specs_lag, title: "What the specifications still lack 
     search); Sched.tla (a `spawn` that answers as a yield) and Spawn.tla (turns, halts, a monitor
     made after the end); spec/isa's rows SPAWN and MONITOR, without a step, `spawn_wait`,
     `spawn_outcome` and `end_kind`.
-    Left, before plan row M8.8b:
-    (1) spec/image and what reads it, in one commit, since the entry of the class table grows by a
-        word: `argument`, one more than the number of the descriptor of the class's argument, zero
-        for a started class (see `step_descriptor_within_image`). Its rules: a spawned class has
-        an argument and a started one none; a ring stands with a mailbox or an argument and with
-        neither is refused, so a spawned class whose processes receive nothing has a ring without
-        a mailbox descriptor; the argument's number is one of the image's descriptors; and the
-        ring holds the argument's largest record beside the markers, as it does the message's
-        (`record_exceeds_mailbox`, one rule over both lists of part 9). `unit` is an argument like
-        any other, so each spawned class that the build accepts now has one.
-        Compiler: the argument's type stands with the entry of a spawned class (Process_entry), is
-        noted as a message of its own kind in Mono, so that App_messages gives it a descriptor
-        without making a mailbox of the same type a used one, and mailbox_of raises the default
-        ring to it and refuses a stated one below it. Runtime: `smlm_mailbox_fits`,
-        `mailbox_breaks` and the quota rules in admission.c; process_block.c reserves the inbox and
-        the ring by `mailbox_bytes`, where `mailbox` decides now, and a ring without a mailbox gets
-        a descriptor's number that no step can name. The test images with a class of `start = 0`
-        (test_run.c, test_load.c, changed_classes.c, test_admission.c) gain an argument.
-    (2) spec/budget states the least ring (`class_default`); the compiler follows it with (1).
+    Point by point:
+    (1) Done: the class table's entry has the word `argument` (spec/image, `process_class`,
+        `class_argument_unless_spawned`, `argument_descriptor_unknown`, `record_exceeds_mailbox`
+        over both), in the compiler, the loader, the process's block and the byte fixtures. A
+        spawned class has a ring where its processes receive nothing, and its inbox a
+        descriptor's number that no step can name. Left to the row that brings `spawn`, plan row
+        M8.8b: an entry whose argument is not `unit` (`Process_entry.form` refuses it, and names
+        the argument's type for the rest of the build), with the diagnostic of an argument that
+        cannot be sent, and tests of what only such an argument reaches in the compiler: a ring
+        raised to an argument larger than every message, and the refusal of a stated one that
+        is short for it; and the loader's second reading of a spawned class, whose processes it
+        does not start: what a `spawn` reads of the class has to be the copy that was judged.
+    (2) Done: the compiler writes the least ring that spec/budget states (`Driver.ring_of`).
     (3) The rows that bring the steps: `spawn_outcome` and `end_kind` among the generated
         enumerations (tools/gen/tables.rb), and with the names of the language, which wait for
         spawn_monitor_surface, the kind of origin of a monitor in spec/isa.

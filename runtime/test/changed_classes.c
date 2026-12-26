@@ -110,14 +110,18 @@ alarm(void *ctx SMLM_UNUSED, uint64_t at SMLM_UNUSED)
 {
 }
 
-/* A class of one slot in memory, started or not, with the least heap. */
+/*
+ * A class of one slot in memory with the least heap: started, or spawned with
+ * an argument of the descriptor of the image.
+ */
 static smlm_class_t
 class_in(smlm_image_process_memory_t memory, uint32_t start,
     uint32_t stack_bytes)
 {
 	return ((smlm_class_t){ .stack_bytes = stack_bytes,
 	    .heap_space_bytes = 64, .start = start, .slots = 1,
-	    .memory = memory });
+	    .memory = memory, .mailbox_bytes = start == 0 ? 16 : 0,
+	    .argument = start == 0 });
 }
 
 /* The schema section of one descriptor, of a u32. */
@@ -132,8 +136,7 @@ static const uint32_t schemas[] = { 1,
 static uint32_t history[2];
 
 /*
- * Writes the image of one instruction and two classes to out, with the
- * descriptor if either has registration slots.
+ * Writes the image of one instruction, the descriptor and two classes to out.
  */
 static size_t
 image_of(const smlm_class_t *first, const smlm_class_t *last,
@@ -150,9 +153,7 @@ image_of(const smlm_class_t *first, const smlm_class_t *last,
 		    history[out == changed], out));
 	return (smlm_sample_messaging_app(p.bytes, smlm_asm_finish(&p),
 	    table, sizeof(table), classes, 2,
-	    first->registrations != 0 || last->registrations != 0 ?
-	    schemas : NULL,
-	    sizeof(schemas) / sizeof(schemas[0]), out));
+	    schemas, sizeof(schemas) / sizeof(schemas[0]), out));
 }
 
 /* Whether the bytes from from to the end of an arena are untouched. */
@@ -281,10 +282,11 @@ test_changed_start(smlm_unit_t *unit)
 {
 	const smlm_class_t spawned =
 	    class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, 64);
-	const smlm_class_t started =
-	    class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
+	smlm_class_t started = class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
 
 	check_change(unit, spawned, started);
+	/* Its block holds what the ring of the argument takes. */
+	started.stack_bytes += 1024;
 	check_change(unit, started, spawned);
 }
 
@@ -316,6 +318,27 @@ test_new_mailbox(smlm_unit_t *unit)
 }
 
 /*
+ * A started class that gains a ring without a mailbox, and loses more of its
+ * stack than that takes: with nothing that arrives in it, for an argument of a
+ * descriptor that the image has not, and a word short of the argument's record.
+ */
+static void
+test_new_ring(smlm_unit_t *unit)
+{
+	static const struct {
+		uint32_t	argument, bytes;
+	} rings[] = { { 0, 4 }, { 99, 16 }, { 1, 12 } };
+	smlm_class_t after = class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
+
+	for (size_t i = 0; i < sizeof(rings) / sizeof(rings[0]); i++) {
+		after.argument = rings[i].argument;
+		after.mailbox_bytes = rings[i].bytes;
+		check_change(unit, class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1,
+		    1024), after);
+	}
+}
+
+/*
  * A class that gains registration slots, in a ring that held the markers of so
  * many from the start, and loses more of its stack than they take: its bytes
  * fit, but the slots of the app are more than were judged.
@@ -332,6 +355,7 @@ test_grown_registrations(smlm_unit_t *unit)
 	/* Slots of a class that a spawn starts, whose entries are room enough. */
 	first = before;
 	first.start = 0;
+	first.argument = 1;
 	first.slots = 40;
 	first.registrations = 0;
 	after = before;
@@ -675,6 +699,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_changed_start),
 	SMLM_UNIT_CASE(test_new_services),
 	SMLM_UNIT_CASE(test_new_mailbox),
+	SMLM_UNIT_CASE(test_new_ring),
 	SMLM_UNIT_CASE(test_grown_registrations),
 	SMLM_UNIT_CASE(test_grown_limit),
 	SMLM_UNIT_CASE(test_grown_timers),

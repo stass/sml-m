@@ -59,9 +59,11 @@
 #include "watches.h"
 
 /*
- * The mailbox of a process whose class has one: its ring, its registration
+ * The mailbox of a process whose class has a ring: the ring, its registration
  * slots, whose markers the ring holds, and the number of the message descriptor
- * that every record in the ring and every message in a slot follows.
+ * that every record in the ring and every message in a slot follows, but for the
+ * argument of a spawned process; past those that a step can name where the
+ * processes of the class take no message.
  */
 typedef struct smlm_inbox smlm_inbox_t;
 

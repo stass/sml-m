@@ -59,9 +59,8 @@ smlm_process_block(const smlm_class_t *c, uint32_t message_limit,
 	const size_t objects_at = sizeof(smlm_process_storage_t);
 	const size_t inbox_at = objects_at + sizeof(smlm_objects_storage_t);
 	const size_t stack_at = inbox_at +
-	    (c->mailbox != 0 ? sizeof(smlm_inbox_t) : 0);
-	const uint32_t ring = c->mailbox != 0 ?
-	    c->mailbox_bytes / SMLM_IMAGE_WORD_BYTES : 0;
+	    (c->mailbox_bytes != 0 ? sizeof(smlm_inbox_t) : 0);
+	const uint32_t ring = c->mailbox_bytes / SMLM_IMAGE_WORD_BYTES;
 #ifdef SMLM_STRESS_COLLECT
 	const uint32_t shift = heap > 0 ? SMLM_SHIFT_ROOM(heap) : 0;
 #else
@@ -141,8 +140,12 @@ smlm_process_block_start(const smlm_process_block_t *block, void *base,
 		__builtin_trap();
 	smlm_objects_collect_always(objects);
 #endif
-	if (c->mailbox != 0) {
+	if (c->mailbox_bytes != 0) {
 		inbox = (void *)(at + block->inbox_at);
+		/*
+		 * For a ring that takes an argument alone the number wraps to
+		 * one that no step can name: its descriptors are u16.
+		 */
 		*inbox = (smlm_inbox_t){ .descriptor = c->mailbox - 1 };
 		smlm_mailbox_init(&inbox->mailbox, (void *)(at + block->ring_at),
 		    block->ring_words, c->registrations);

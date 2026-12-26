@@ -267,31 +267,61 @@ let origin () =
        (String.starts_with ~prefix:"RECV")
        (List.map String.trim (code (built ~options one text))))
 
-(* The mailbox and the ring of each class entry of the image. *)
-let mailboxes () =
+(* The figures [fields] of each class entry of the image of [text]. *)
+let class_entries classes text fields =
   let image =
-    match Driver.image (built ping_classes ping) with
+    match Driver.image (built classes text) with
     | Ok image -> image
     | Error _ -> Alcotest.fail "no image"
   in
   let word at = Int32.to_int (String.get_int32_le image at) in
   let entry found index =
     let base = found + (index * Image.process_class_size) in
-    (word (base + Image.process_class_mailbox.offset),
-     word (base + Image.process_class_mailbox_bytes.offset))
+    List.map (fun (field : Image.field) -> word (base + field.offset)) fields
   in
-  (* The table is where the three entries' stacks, heaps and rings stand. *)
+  (* The table is where the entries' stacks, heaps and rings stand. *)
   let rec table at =
     if word (at + 4) = 1024 && word (at + 8) = 1024
        && word (at + Image.process_class_size + 4) = 1024 then at
     else table (at + 4)
   in
-  let found = table 0 in
-  let entries = List.init (List.length ping_classes) (entry found) in
-  Alcotest.(check (list int)) "the rings" [ ring; 0; ring ]
-    (List.map snd entries);
-  (* One more than the descriptor that each class's receive names. *)
-  Alcotest.(check (list int)) "the descriptors" [ 2; 0; 1 ] (List.map fst entries)
+  List.init (List.length classes) (entry (table 0))
+
+(* One more than the descriptor that each class's receive names, and the ring. *)
+let mailboxes () =
+  Alcotest.(check (list (list int))) "the mailboxes" [ [ 2; ring ]; [ 0; 0 ]; [ 1; ring ] ]
+    (class_entries ping_classes ping
+       Image.[ process_class_mailbox; process_class_mailbox_bytes ])
+
+(* A spawned class states its argument, a unit here, which takes room in the ring:
+   beside messages that are larger, and alone where the processes take no message,
+   in the least ring or in a stated one.  The argument is of the type of [idle]'s
+   messages, which no operation names, so the class has no mailbox all the same. *)
+let arguments () =
+  let text =
+    "fun main ((), self : int Process.mailbox) = ignore (Process.receive self)\n\
+     fun worker ((), self : int Process.mailbox) = ignore (Process.receive self)\n\
+     fun idle ((), _ : unit Process.mailbox) = ()\n\
+     fun plain () = ()"
+  in
+  let spawned = class_ ~start:0 in
+  let entries classes =
+    class_entries classes text
+      Image.[ process_class_mailbox; process_class_argument; process_class_mailbox_bytes ]
+  in
+  let least = Image.record_framing_bytes in
+  Alcotest.(check (list (list int))) "the arguments"
+    [ [ 2; 0; 512 ]; [ 2; 1; 512 ]; [ 0; 1; least ]; [ 0; 1; least ]; [ 0; 1; 40 ] ]
+    (entries
+       [ class_ "main" "main"; spawned ~slots:3 "worker" "worker"; spawned "idle" "idle";
+         spawned "plain" "plain"; spawned ~mailbox_bytes:40 "roomy" "plain" ]);
+  match build [ class_ "main" "main"; spawned ~mailbox_bytes:8 "idle" "idle" ] text with
+  | Ok _ -> Alcotest.fail "a ring that is short for the argument was built"
+  | Error texts ->
+      Alcotest.(check (list string)) "the refusal"
+        [ "p.toml:9:1: [[process]] mailbox_bytes is 8, and the class needs 12, for the argument of a \
+           spawned process" ]
+        texts
 
 (* The same build twice, and with each optional choice off. *)
 let both_ways () =
@@ -590,6 +620,7 @@ let () =
           Alcotest.test_case "a question and its answer" `Quick question;
           Alcotest.test_case "one step for both forms" `Quick same_step;
           Alcotest.test_case "the mailboxes in the image" `Quick mailboxes;
+          Alcotest.test_case "the arguments in the image" `Quick arguments;
           Alcotest.test_case "with choices off, and twice" `Quick both_ways;
           Alcotest.test_case "functions as code" `Quick as_code;
           Alcotest.test_case "the datatypes of functions as code" `Quick own_datatypes;

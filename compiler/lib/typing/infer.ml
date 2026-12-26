@@ -3729,7 +3729,7 @@ let refuse_messages class_ (found : Process_entry.t) fixed_at =
 let settle_messages cx environment class_ =
   match Process_entry.declared environment class_.service.entry with
   | None | Some { form = Unit_function | Other_type; _ } -> class_.entry_messages <- None
-  | Some ({ var; form = Process { message; devices = _ }; _ } as entry) -> (
+  | Some ({ var; form = Process { message; devices = _; argument = _ }; _ } as entry) -> (
       let span = Value_var.span var in
       class_.entry_messages <- Some (span, message);
       match class_.fixed_at with

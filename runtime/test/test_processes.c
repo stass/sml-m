@@ -961,6 +961,35 @@ test_refused_load(smlm_unit_t *unit)
 	free(p);
 }
 
+/*
+ * The ring of a class whose processes are handed an argument and no message:
+ * the process has it, empty and with no registration slot, and no number that a
+ * step can name is that of a mailbox of the process.
+ */
+static void
+test_ring_of_an_argument(smlm_unit_t *unit)
+{
+	const member_t members[] = { { .class = { .entry = SPIN,
+	    .stack_bytes = 4 * FRAME, .heap_space_bytes = 4, .mailbox_bytes = 16,
+	    .argument = 1 }, .memory = SMLM_MEMORY_NORMAL } };
+	program_t *p = program();
+	const crew_t c = crew_of(p, members, 1);
+	const smlm_config_t cfg = config_of(&c, 1, 0);
+	const smlm_peers_t *peers;
+	const smlm_inbox_t *inbox;
+	host_t h;
+
+	host_open(unit, &h, cfg, false);
+	SMLM_CHECK_EQ(unit, load(&h, &c), SMLM_OK);
+	peers = smlm_engine_peers(h.e, 0);
+	inbox = peers->slots[0].inbox;
+	SMLM_CHECK(unit, inbox != NULL && inbox->registrations.count == 0 &&
+	    smlm_mailbox_empty(&inbox->mailbox));
+	SMLM_CHECK(unit, inbox != NULL && inbox->descriptor > UINT16_MAX);
+	host_close(&h);
+	free(p);
+}
+
 #ifdef SMLM_SHORT_TURNS
 /* An app's columns of a state of spec/sched, as the engine's books are. */
 typedef struct {
@@ -1139,6 +1168,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_each_as_alone),
 	SMLM_UNIT_CASE(test_block_limits),
 	SMLM_UNIT_CASE(test_refused_load),
+	SMLM_UNIT_CASE(test_ring_of_an_argument),
 };
 
 int

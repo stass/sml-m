@@ -545,6 +545,7 @@ type met =
   | Registration
   | Watch of { kind : string option }
   | Mailbox of { entry : int }
+  | Argument of { entry : int }
 
 type message = {
   operation : Span.t;
@@ -567,7 +568,8 @@ module Message_set = Set.Make (struct
               | Operation -> (-3, None)
               | Registration -> (-2, None)
               | Watch { kind } -> (-1, kind)
-              | Mailbox { entry } -> (entry, None)
+              | Mailbox { entry } -> (2 * entry, None)
+              | Argument { entry } -> ((2 * entry) + 1, None)
             in
             let place, kind = rank met and place', kind' = rank met' in
             match Int.compare place place' with
@@ -612,6 +614,9 @@ type state = {
   mutable messages_met : Message_set.t;  (* of [messages] *)
 }
 
+(* An entry, and whether its processes are spawned. *)
+type root = { entry : Process_entry.t; spawned : bool }
+
 type t = {
   settled_registry : registry;
   settled_datatypes : datatype_instance Datatype_map.t;
@@ -627,7 +632,7 @@ type t = {
   supply : Core_name.supply;  (* the instances' names came from *)
   written : Write_back.t;  (* the program settled *)
   settled_constants : constant Constant_table.t;
-  roots : Process_entry.t list;
+  roots : root list;
   captures : Captures.t Lazy.t;  (* of the program as written *)
   settled_parameters : Code_parameter.t list Var_map.t;
   settled_codes : given_code Code_map.t;
@@ -648,9 +653,9 @@ let entries t = t.entries
 
 let needs t =
   List.map
-    (fun (root : Process_entry.t) ->
-      match root.form with
-      | Process { devices; message = _ } -> devices
+    (fun { entry; spawned = _ } ->
+      match entry.form with
+      | Process { devices; message = _; argument = _ } -> devices
       | Unit_function | Other_type -> [])
     t.roots
 
@@ -2369,23 +2374,25 @@ let root_key state info ({ var; ty; form = _ } : Process_entry.t) =
   in
   { Function_key.var; inside = None; arguments; codes = [] }
 
-(* The messages of the mailbox that the entry at [position] is handed, checked
-   whether or not an operation of the program uses it: the type is that of the
-   process class. *)
-let note_mailbox state position (entry : Process_entry.t) instance =
-  match entry.form with
+(* The messages of the mailbox that the entry at [position] is handed, and the
+   argument of one whose processes are spawned, checked whether or not an
+   operation of the program uses them: the types are those of the process class. *)
+let note_class state position { entry; spawned } instance =
+  let note =
+    note_message
+      { state;
+        place = function_place instance;
+        from = Function_node instance;
+        code = { in_function = entry.var; inner = None } }
+      (Value_var.span entry.var)
+  in
+  (match entry.form with
   | Unit_function | Other_type -> ()
-  | Process { message; devices = _ } ->
-      note_message
-        { state;
-          place = function_place instance;
-          from = Function_node instance;
-          code = { in_function = entry.var; inner = None } }
-        (Value_var.span entry.var) message
-        (Mailbox { entry = position })
+  | Process { message; devices = _; argument = _ } -> note message (Mailbox { entry = position }));
+  if spawned then note (Process_entry.argument entry) (Argument { entry = position })
 
 (* The instance of the entry at [position]: an entry named twice has one. *)
-let make_root state position (entry : Process_entry.t) =
+let make_root state position ({ entry; spawned = _ } as root) =
   let var = entry.var in
   let span = Value_var.span var in
   let info = function_info state.registry span var in
@@ -2398,7 +2405,7 @@ let make_root state position (entry : Process_entry.t) =
     | Some instance -> instance
     | None -> make_function state Root span call
   in
-  note_mailbox state position entry instance;
+  note_class state position root instance;
   instance
 
 (* The value instances of each [val] at each place it is declared in, in
@@ -2513,10 +2520,12 @@ let settled names written roots giving =
   | t -> Ok t
   | exception Refused error -> Error (Walk error)
 
-let program names written entries =
+let program ?(spawned = []) names written entries =
   match roots written entries with
   | Error error -> Error (Entry error)
-  | Ok roots -> settled names written roots None
+  | Ok entries ->
+      let root position entry = { entry; spawned = List.mem position spawned } in
+      settled names written (List.mapi root entries) None
 
 let captures (t : t) = Lazy.force t.captures
 

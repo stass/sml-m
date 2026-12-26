@@ -184,7 +184,7 @@ let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
     Some (at (Value_var.span var) (if is_stated then text else text ^ "; " ^ without))
   in
   match Process_entry.find closed.environment closed.typed stated.entry with
-  | Ok { form = Process { devices = _ :: _ as devices; message = _ }; _ } ->
+  | Ok { form = Process { devices = _ :: _ as devices; message = _; argument = _ }; _ } ->
       let count = List.length devices in
       if count > Image.greatest_needs then
         Some
@@ -197,7 +197,7 @@ let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
              "takes devices, which one process holds at a time, so the class states start = 1 \
               and slots = 1")
       else None
-  | Ok { form = Process { devices = []; message = _ } | Unit_function; _ } -> None
+  | Ok { form = Process { devices = []; message = _; argument = _ } | Unit_function; _ } -> None
   | Ok { form = Other_type; var; ty } ->
       refused var ty
         "has type %s; expected unit * t mailbox -> unit, where t is the type of the \
@@ -242,7 +242,8 @@ let written checked =
   | Error stopped -> refuse (Eval.describe_stop stopped)
 
 (* The messages the program sends, with their descriptors, checked under the
-   app's limit, as are those of each entry's mailbox.  [class_names] gives the
+   app's limit, as are those of each entry's mailbox and the argument of each
+   spawned class.  [class_names] gives the
    process class of each entry, in order, and [on_limit] what a refusal adds
    where another limit could admit the type. *)
 let sendable ~message_limit ~on_limit ~class_names mono =
@@ -253,14 +254,19 @@ let sendable ~message_limit ~on_limit ~class_names mono =
         (List.map
            (fun (refusal : App_messages.refusal) ->
              let text = App_messages.describe refusal ^ on_limit refusal.error.refusal in
+             let of_class entry what =
+               let owner =
+                 match List.nth_opt class_names entry with
+                 | Some name -> "process class " ^ name
+                 | None -> "the entry"
+               in
+               Printf.sprintf "%s: %s: %s" owner what text
+             in
              at refusal.error.span
                (match refusal.met with
                | Operation | Registration | Watch _ -> text
-               | Mailbox { entry } -> (
-                   match List.nth_opt class_names entry with
-                   | Some name ->
-                       Printf.sprintf "process class %s: the messages of its mailbox: %s" name text
-                   | None -> "the messages of the entry's mailbox: " ^ text)))
+               | Mailbox { entry } -> of_class entry "the messages of its mailbox"
+               | Argument { entry } -> of_class entry "the argument of its processes"))
            refusals)
 
 (* The instances of a program, or the refusal to make them. *)
@@ -764,7 +770,8 @@ type prepared = {
 }
 
 (* The program [text], as [typed] types it, prepared to be built from
-   [entries], those of the process classes [class_names], its messages under
+   [entries], those of the process classes [class_names], of which the ones at the
+   positions [spawned] start no process with the app, its messages under
    [message_limit], its services those of the classes [services] in the order
    of their numbers.  [manifest] is what they were read from.  [classes] gives,
    of the messages of the program, the process classes of an emitted program
@@ -772,11 +779,11 @@ type prepared = {
    either as a stage does.  The program as written is lowered and put to every
    check here, whatever the options, so no choice changes a verdict on the
    source. *)
-let prepare_from ~typed ~class_names ~services ~entries ~message_limit ~on_limit ~classes ~settings ~manifest
+let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit ~on_limit ~classes ~settings ~manifest
     ~path text =
   let names, authority = Core_name.program_names () in
   let elaborated = checked (typed (parsed ~path text)) in
-  let mono = settled (Mono.program names (written elaborated) entries) in
+  let mono = settled (Mono.program ~spawned names (written elaborated) entries) in
   let classes = classes mono in
   let sendable = sendable ~message_limit ~on_limit ~class_names in
   let messages = sendable mono in
@@ -880,25 +887,62 @@ let limit_unstated (app : Toml_table.t) (refusal : Sendable.refusal) =
       so limit (stating (Printf.sprintf "FIGURE, below %d, where a smaller one admits it" limit))
   | Beyond_limit _ | Holds _ | Too_many_slots _ | Too_many_objects _ -> ""
 
-(* The mailbox of the class at the position [entry]: the descriptor of its
-   messages, and the ring and registrations that its table states or the
-   defaults.  A ring holds the largest message that a send under
-   [message_limit] lets through and a marker for each registration: a default
-   that does not is raised, a stated one refused.  A mailbox that no operation
-   of the program uses takes no memory: no process sends to it.  A class has
-   registrations by default where the program registers a message of its type, and
-   one more for each of its [devices] whose watch the program sets with one, since
-   a device has one watch however often it is set.  With it, the count of those. *)
-let mailbox_of messages ~message_limit entry (stated : Manifest.process_class)
-    (devices : Process_entry.device list) : Container.mailbox option * int =
+(* The ring of a class: the mailbox and the argument of a spawned process, which
+   arrive in it, its bytes, and how many watches of its devices the program sets. *)
+type ring = {
+  mailbox : Container.mailbox option;
+  argument : int option;
+  mailbox_bytes : int;
+  watches : int;
+}
+
+(* The bytes of the largest record of a message of [figures] that [message_limit]
+   lets through. *)
+let record_bytes ~message_limit (figures : Sendable.figures) =
+  let largest = min figures.largest message_limit in
+  Image.record_framing_bytes
+  + (Image.word_bytes * ((largest + Image.word_bytes - 1) / Image.word_bytes))
+
+(* The ring of the class at the position [entry]: the descriptors of its messages
+   and, for a spawned class, of its argument, and the bytes and registrations that
+   its table states or the defaults.  A ring holds the largest message and the
+   largest argument that get past [message_limit], one of them at a time, beside a
+   marker for each registration: a default that does not is raised, a stated one
+   refused.  A mailbox that no operation of the program uses takes no memory, since
+   no process sends to it, and a spawned class with none has the least ring for its
+   argument.  A class has registrations by default where the program registers a
+   message of its type, and one more for each of its [devices] whose watch the
+   program sets with one, since a device has one watch however often it is set. *)
+let ring_of messages ~message_limit entry (stated : Manifest.process_class)
+    (devices : Process_entry.device list) =
   let refuse_key key format = Toml_table.refuse_key stated.table key format in
+  let argument = App_messages.argument messages ~entry in
+  let for_argument =
+    Option.fold ~none:0
+      ~some:(fun ({ figures; _ } : App_messages.numbered) -> record_bytes ~message_limit figures)
+      argument
+  in
+  let argument =
+    Option.map (fun ({ number; figures = _ } : App_messages.numbered) -> number) argument
+  in
   match (App_messages.mailbox messages ~entry, stated.mailbox_bytes, stated.registrations) with
-  | No_mailbox, None, Some registrations when registrations > 0 ->
+  | No_mailbox, Some _, _ when Option.is_none argument ->
+      refuse_key "mailbox_bytes" ": the entry of the class takes no mailbox"
+  | No_mailbox, _, Some registrations when registrations > 0 ->
       refuse_key "registrations"
         ": the entry of the class takes no mailbox, which a registration delivers to"
-  | No_mailbox, Some _, _ ->
-      refuse_key "mailbox_bytes" ": the entry of the class takes no mailbox"
-  | (No_mailbox | Never_used), _, _ -> (None, 0)
+  | (No_mailbox | Never_used), stated_bytes, _ ->
+      let mailbox_bytes =
+        match stated_bytes with
+        | Some bytes when Option.is_some argument ->
+            if bytes >= for_argument then bytes
+            else
+              refuse_key "mailbox_bytes"
+                " is %d, and the class needs %d, for the argument of a spawned process" bytes
+                for_argument
+        | Some _ | None -> for_argument
+      in
+      { mailbox = None; argument; mailbox_bytes; watches = 0 }
   | Used { message = { number; figures }; registers; watched }, stated_bytes, stated_registrations
     ->
       let watches =
@@ -909,25 +953,24 @@ let mailbox_of messages ~message_limit entry (stated : Manifest.process_class)
         Option.value stated_registrations
           ~default:((if registers then Budget.default_registrations else 0) + watches)
       in
-      let largest = min figures.largest message_limit in
-      let least =
-        Image.record_framing_bytes + (Image.word_bytes * ((largest + Image.word_bytes - 1) / Image.word_bytes))
-        + (Image.marker_bytes * registrations)
+      let for_message = record_bytes ~message_limit figures in
+      let least = max for_message for_argument + (Image.marker_bytes * registrations) in
+      let largest =
+        if for_argument > for_message then "the largest argument of a spawned process"
+        else "its largest message"
       in
-      let of_bytes bytes : Container.mailbox option * int =
-        (Some { descriptor = number; bytes; registrations }, watches)
+      let of_bytes mailbox_bytes =
+        { mailbox = Some { descriptor = number; registrations }; argument; mailbox_bytes; watches }
       in
       (match stated_bytes with
       | None -> of_bytes (max least Budget.default_mailbox_bytes)
       | Some bytes when bytes >= least -> of_bytes bytes
       | Some bytes when registrations = 0 ->
-          refuse_key "mailbox_bytes" " is %d, and the mailbox needs %d, for its largest message"
-            bytes least
+          refuse_key "mailbox_bytes" " is %d, and the mailbox needs %d, for %s" bytes least largest
       | Some bytes ->
           refuse_key "mailbox_bytes"
-            " is %d, and the mailbox needs %d, for its largest message and the markers of %d \
-             registrations%s"
-            bytes least registrations
+            " is %d, and the mailbox needs %d, for %s and the markers of %d registrations%s" bytes
+            least largest registrations
             (if Option.is_some stated_registrations then ""
              else
                Printf.sprintf
@@ -947,9 +990,8 @@ let stack_of (stated : Manifest.process_class) (depth : Call_depth.depth) =
   | None, Some _ -> max Budget.default_stack_bytes (bytes_of depth)
 
 (* What a slot of a class takes beside its heap. *)
-let beside_heap (stated : Manifest.process_class) mailbox depth =
-  let ring = Option.fold ~none:0 ~some:(fun (m : Container.mailbox) -> m.bytes) mailbox in
-  stack_of stated depth + stated.scratch_bytes + ring
+let beside_heap (stated : Manifest.process_class) { mailbox_bytes; _ } depth =
+  stack_of stated depth + stated.scratch_bytes + mailbox_bytes
 
 (* What to say of a stated stack that the deepest calls do not fit.  It is no
    refusal: the program may never make those calls. *)
@@ -994,7 +1036,7 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
     { kind = (Device_kind.named kinds kind).identification; name = field;
       request = Some (List.assoc field requests) }
   in
-  let class_of (emitted : Emit.program) (stated : Manifest.process_class) (mailbox, watches) needs entry depth
+  let class_of (emitted : Emit.program) (stated : Manifest.process_class) ring needs entry depth
       ~shared_heap =
     let frame = Image.word_bytes * ((List.nth emitted.functions entry).code.last_slot + 1) in
     (match stated.stack_bytes with
@@ -1010,7 +1052,9 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
         start = stated.start;
         slots = stated.slots;
         memory = stated.memory;
-        mailbox;
+        mailbox = ring.mailbox;
+        argument = ring.argument;
+        mailbox_bytes = ring.mailbox_bytes;
         restart = stated.restart;
         stack_bytes = stack_of stated depth;
         heap_space_bytes = Option.value stated.heap_space_bytes ~default:shared_heap;
@@ -1020,17 +1064,24 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
     in
     { built;
       depth;
-      cautions = List.filter_map Fun.id [ short_stack stated depth; few_registrations stated ~watches ]
+      cautions = List.filter_map Fun.id [ short_stack stated depth; few_registrations stated ~watches:ring.watches ]
     }
   in
   let entries = List.map (fun (stated : Manifest.process_class) -> stated.entry) manifest.classes in
+  let spawned =
+    List.concat
+      (List.mapi
+         (fun position (stated : Manifest.process_class) ->
+           if stated.start = 0 then [ position ] else [])
+         manifest.classes)
+  in
   let message_limit = manifest.max_message_bytes in
   let classes mono messages =
     let taken = Mono.needs mono in
-    let mailboxes =
+    let rings =
       placed (fun () ->
           List.mapi
-            (fun entry (stated, devices) -> mailbox_of messages ~message_limit entry stated devices)
+            (fun entry (stated, devices) -> ring_of messages ~message_limit entry stated devices)
             (List.combine manifest.classes taken))
     in
     let requests =
@@ -1038,22 +1089,22 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
       | Ok requests -> requests
       | Error reason -> refuse reason
     in
-    let given = List.combine mailboxes (List.map (List.map (need_of requests)) taken) in
+    let given = List.combine rings (List.map (List.map (need_of requests)) taken) in
     fun emitted depths ids ->
       let classes =
         List.map2
-          (fun (stated, (mailbox, needs)) id -> (stated, mailbox, needs, id, Call_depth.from depths id))
+          (fun (stated, (ring, needs)) id -> (stated, ring, needs, id, Call_depth.from depths id))
           (List.combine manifest.classes given) ids
       in
       let shared_heap =
         Shared_heap.bytes
           (List.map
-             (fun (stated, (mailbox, _), _, _, depth) -> (stated, beside_heap stated mailbox depth))
+             (fun (stated, ring, _, _, depth) -> (stated, beside_heap stated ring depth))
              classes)
       in
       List.map
-        (fun (stated, mailbox, needs, id, depth) ->
-          class_of emitted stated mailbox needs id depth ~shared_heap)
+        (fun (stated, ring, needs, id, depth) ->
+          class_of emitted stated ring needs id depth ~shared_heap)
         classes
   in
   let services =
@@ -1062,7 +1113,7 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
   in
   prepare_from ~typed:(typed_app ~kinds manifest.classes)
     ~class_names:(List.map (fun (stated : Manifest.process_class) -> stated.name) manifest.classes)
-    ~services ~entries ~message_limit ~on_limit:(limit_unstated manifest.app) ~classes
+    ~services ~entries ~spawned ~message_limit ~on_limit:(limit_unstated manifest.app) ~classes
     ~settings:(Project_needs.settings manifest ~kinds)
     ~manifest ~path text
 

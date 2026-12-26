@@ -380,24 +380,29 @@ test_classes_of_slots(smlm_unit_t *unit)
 	const uint8_t *arena;
 	const uint32_t *stack;
 	smlm_container_t container;
-	smlm_process_block_t b;
+	smlm_process_block_t b, spawned;
 	smlm_sections_t sections;
 	smlm_demand_t demand;
 	smlm_call_t end;
-	size_t stride;
+	size_t stride, spawned_bytes;
 	fixture_t f;
 	image_t image;
 
 	/* A spawned class of three slots, then two classes of processes. */
-	classes[0].start = 0;
-	classes[0].slots = 3;
+	classes[0] = (smlm_class_t){ .entry = entry,
+	    .stack_bytes = classes[1].stack_bytes,
+	    .heap_space_bytes = classes[1].heap_space_bytes,
+	    .scratch_bytes = classes[1].scratch_bytes, SMLM_SPAWNED(3) };
 	classes[0].memory = SMLM_IMAGE_PROCESS_MEMORY_FAST;
 	classes[1].start = classes[1].slots = 2;
 	classes[2].start = classes[2].slots = 3;
 	classes[2].memory = SMLM_IMAGE_PROCESS_MEMORY_FAST;
-	SMLM_CHECK(unit, smlm_process_block(&classes[0], 0, &b));
+	SMLM_CHECK(unit, smlm_process_block(&classes[0], 0, &spawned) &&
+	    smlm_process_block(&classes[2], 0, &b));
 	stride = (b.bytes + SMLM_ARENA_ALIGN - 1) / SMLM_ARENA_ALIGN *
 	    SMLM_ARENA_ALIGN;
+	spawned_bytes = 3 * ((spawned.bytes + SMLM_ARENA_ALIGN - 1) /
+	    SMLM_ARENA_ALIGN * SMLM_ARENA_ALIGN);
 
 	fixture_init(unit, &f, 0);
 	image = app_image_with(7, classes, 3);
@@ -405,7 +410,7 @@ test_classes_of_slots(smlm_unit_t *unit)
 	    &container), SMLM_CONTAINER_ACCEPTED);
 	sections = smlm_image_sections(&container);
 	SMLM_CHECK_EQ(unit, smlm_load_demand(&sections, &demand), SMLM_OK);
-	SMLM_CHECK(unit, demand.fast == 6 * stride);
+	SMLM_CHECK(unit, demand.fast == spawned_bytes + 3 * stride);
 	SMLM_CHECK_EQ(unit, load(&f, &image), SMLM_OK);
 	SMLM_CHECK_EQ(unit, smlm_engine_processes(f.e, 0), 5);
 	SMLM_CHECK(unit, tells(&f, SMLM_APP_ADMITTED, SMLM_PROCESS_LIVE));
@@ -418,7 +423,7 @@ test_classes_of_slots(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_run(f.e, 1000, SMLM_NEVER).reason,
 	    SMLM_RUN_IDLE);
 	/* The blocks of the spawned class are the first of the FAST arena. */
-	arena = f.fast + 3 * stride + b.stack_at;
+	arena = f.fast + spawned_bytes + b.stack_at;
 	for (uint32_t p = 0; p < 5; p++) {
 		SMLM_CHECK(unit, smlm_engine_ended(f.e, 0, p, &end, &stack));
 		SMLM_CHECK(unit, end.result == SMLM_ISA_RESULT_RETURNED &&
@@ -448,8 +453,9 @@ test_spawned_alone(smlm_unit_t *unit)
 	fixture_t f;
 	image_t image;
 
-	c.start = 0;
-	c.slots = 2;
+	c = (smlm_class_t){ .entry = c.entry, .stack_bytes = c.stack_bytes,
+	    .heap_space_bytes = c.heap_space_bytes,
+	    .scratch_bytes = c.scratch_bytes, SMLM_SPAWNED(2) };
 	fixture_init(unit, &f, 0);
 	image = app_image_with(7, &c, 1);
 	SMLM_CHECK_EQ(unit, load(&f, &image), SMLM_OK);
