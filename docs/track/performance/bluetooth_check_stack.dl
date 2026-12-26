@@ -1,0 +1,9 @@
+item(id: :bluetooth_check_stack, title: "The radio's check keeps every binding on the stack of the load", severity: :low) {
+  body(text: """
+    smlm_bluetooth_check (runtime/ports/bluetooth/check.c) copies the 17 bindings that a board has
+    places for, so that each is found once in the record. On a Cortex-M33 its frame is 744 bytes with
+    -Os, of which the bindings are 544, and its code with that of the packets is 2.6 KB. No firmware
+    links it yet.
+    """).
+  idea(name: :smaller_bindings, claim: "The check is not on the deepest path of the engine's thread in the firmware that lists the radio, so its frame costs no RAM; the stack bound of that firmware settles it. If it is, keep of each binding its two pointers, its app and three flags, 16 bytes in place of 32", verdict: :untested, evidence: "").
+}

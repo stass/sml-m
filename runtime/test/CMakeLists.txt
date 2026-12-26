@@ -218,7 +218,8 @@ target_link_libraries(smlm_support PRIVATE smlm_test_base smlmicro_counting
 set(smlm_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/vectors)
 set(smlm_vectors_outputs ${smlm_vectors_dir}/smlm_admission_vectors.h
     ${smlm_vectors_dir}/smlm_process_vectors.h)
-file(GLOB smlm_samples CONFIGURE_DEPENDS ${smlm_root}/spec/*/samples.rb
+file(GLOB smlm_samples CONFIGURE_DEPENDS ${smlm_root}/spec/image/samples.rb
+    ${smlm_root}/spec/isa/samples.rb
     ${smlm_root}/spec/isa/float_vectors.rb
     ${smlm_root}/spec/isa/instruction_layout.rb
     ${smlm_root}/spec/isa/float_vectors.txt)
@@ -411,9 +412,34 @@ target_include_directories(smlm_advertisement_vectors INTERFACE
 add_library(smlm_advertisement INTERFACE)
 target_sources(smlm_advertisement INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/identifier.c
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
 target_include_directories(smlm_advertisement INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+# A board's own check of its radio, sources of the ports too; and what the
+# specification says of every board that it admits or refuses.
+add_library(smlm_bluetooth_check INTERFACE)
+target_sources(smlm_bluetooth_check INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/identifier.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
+target_include_directories(smlm_bluetooth_check INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth ${PROJECT_SOURCE_DIR}/src)
+set(smlm_bluetooth_check_vectors_dir
+    ${CMAKE_CURRENT_BINARY_DIR}/gen/bluetooth_check)
+add_custom_command(
+    OUTPUT ${smlm_bluetooth_check_vectors_dir}/smlm_bluetooth_check_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/bluetooth_check_vectors.rb
+        ${smlm_bluetooth_check_vectors_dir}
+    DEPENDS ${smlm_root}/tools/gen/bluetooth_check_vectors.rb
+        ${smlm_root}/tools/gen/gen.rb ${smlm_root}/spec/bluetooth/bluetooth.dl
+        ${smlm_root}/spec/bluetooth/samples.rb ${smlm_bluetooth_cases}
+    COMMENT "Generating the vectors of spec/bluetooth's check"
+    VERBATIM)
+add_library(smlm_bluetooth_check_vectors INTERFACE
+    ${smlm_bluetooth_check_vectors_dir}/smlm_bluetooth_check_vectors.h)
+target_include_directories(smlm_bluetooth_check_vectors INTERFACE
+    ${smlm_bluetooth_check_vectors_dir} ${CMAKE_CURRENT_SOURCE_DIR})
 add_library(smlm_sched_traces INTERFACE
     ${smlm_traces_dir}/smlm_sched_traces.h)
 target_include_directories(smlm_sched_traces INTERFACE ${smlm_traces_dir})
@@ -1529,6 +1555,7 @@ function(smlm_desk_fakes name table)
 		    ${smlm_root}/runtime/fake/smlm_fake.c)
 		target_include_directories(${name} PRIVATE
 		    ${smlm_root}/runtime/fake)
+		target_link_libraries(${name} PRIVATE smlm_bluetooth_check)
 	endif()
 endfunction()
 function(smlm_board_program name table pin test images)
@@ -1605,6 +1632,67 @@ foreach(seed IN ITEMS "" ONE_STATE)
 endforeach()
 set_tests_properties(test_desk_seed_one_state PROPERTIES
     PASS_REGULAR_EXPRESSION "FAIL test_places_apart")
+# The board's check of its radio (ports/bluetooth/check.c) over the desk's table,
+# with its fuzz target (fuzz_bluetooth_check.h), whose corpus
+# fuzz_bluetooth_check_seeds writes; and the seeded faults, each of which passes
+# only if the named board is judged otherwise: a rule that is not asked, by its
+# number in the specification; and a kept identifier looked for in its short form
+# alone.
+add_library(smlm_fuzz_bluetooth_check INTERFACE)
+target_sources(smlm_fuzz_bluetooth_check INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fuzz_bluetooth_check.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/bluetooth_bindings.c)
+target_link_libraries(smlm_fuzz_bluetooth_check INTERFACE
+    smlm_bluetooth_check smlm_kinds smlm_tables smlmicro)
+add_executable(fuzz_bluetooth_check_seeds fuzz_bluetooth_check_seeds.c)
+target_link_libraries(fuzz_bluetooth_check_seeds PRIVATE
+    smlm_fuzz_bluetooth_check smlm_bluetooth_check_vectors)
+foreach(row IN ITEMS "" "WITHOUT=1|characteristic_as_declaration"
+    "WITHOUT=2|phone_may_nothing" "WITHOUT=3|first_too_long"
+    "WITHOUT=4|description_not_text" "WITHOUT=5|name_not_text"
+    "WITHOUT=6|name_with_zero" "WITHOUT=7|key_of_no_form"
+    "WITHOUT=8|data_without_holder" "WITHOUT=9|holder_without_data"
+    "WITHOUT=10|list_cut" "WITHOUT=11|listed_twice"
+    "WITHOUT=12|listed_unstated" "WITHOUT=13|request_into_a_service"
+    "WITHOUT=14|one_byte_too_long"
+    "SHORT_ALONE|characteristic_as_declaration")
+	set(name test_bluetooth_check)
+	if(row)
+		string(REPLACE "|" ";" row "${row}")
+		list(GET row 0 seed)
+		list(GET row 1 board)
+		string(TOLOWER "_seed_${seed}" suffix)
+		string(REPLACE "=" "_" suffix "${suffix}")
+		string(APPEND name "${suffix}")
+	endif()
+	add_executable(${name} bluetooth_check.c
+	    ${PROJECT_SOURCE_DIR}/ports/posix/board_desk.c
+	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c)
+	smlm_desk_fakes(${name} posix/board_desk)
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
+	target_link_libraries(${name} PRIVATE smlm_test_base
+	    smlm_container_samples smlm_fuzz_bluetooth_check
+	    smlm_bluetooth_check_vectors)
+	set(case)
+	if(row)
+		set(case test_boards)
+	endif()
+	target_compile_definitions(${name} PRIVATE
+	    "SMLM_FUZZ_BLUETOOTH_CHECK_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/bluetooth_check\"")
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+	if(row)
+		target_compile_definitions(${name} PRIVATE
+		    SMLM_BLUETOOTH_CHECK_SEED_${seed})
+		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+		    "FAIL test_boards: .*bluetooth_check\\.c:[0-9]+: ${board}")
+	endif()
+endforeach()
 # The driver of input pins over a pin that changes at any point of its calls.  The
 # seeds: a change behind the look that nothing is asked about, and an end that
 # leaves its asking.
@@ -3475,6 +3563,11 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_characteristic PRIVATE smlmicro smlm_tables)
 	target_link_options(fuzz_characteristic PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_bluetooth_check)
+	target_link_libraries(fuzz_bluetooth_check PRIVATE
+	    smlm_fuzz_bluetooth_check)
+	target_link_options(fuzz_bluetooth_check PRIVATE -fsanitize=fuzzer)
+
 	add_custom_target(soak
 	    COMMAND ${CMAKE_COMMAND} -E env ${sanitizer_env}
 	        ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/soak.rb
@@ -3492,6 +3585,7 @@ if(SMLM_FUZZER)
 	        --fuzz messages:$<TARGET_FILE:fuzz_messages>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_messages_seeds
 	        --fuzz decode:$<TARGET_FILE:fuzz_decode>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_decode_seeds
 	        --fuzz characteristic:$<TARGET_FILE:fuzz_characteristic>:$<TARGET_FILE:fuzz_characteristic_seeds>
+	        --fuzz bluetooth_check:$<TARGET_FILE:fuzz_bluetooth_check>:$<TARGET_FILE:fuzz_bluetooth_check_seeds>
 	        --schedules $<TARGET_FILE:test_schedules>
 	        --dir ${CMAKE_CURRENT_BINARY_DIR}/soak
 	    USES_TERMINAL VERBATIM)
@@ -3503,7 +3597,8 @@ if(SMLM_FUZZER)
 	    fuzz_serial_board fuzz_serial_board_seeds
 	    fuzz_schemas fuzz_schemas_seeds fuzz_tables
 	    fuzz_messages fuzz_decode fuzz_characteristic
-	    fuzz_characteristic_seeds test_schedules)
+	    fuzz_characteristic_seeds fuzz_bluetooth_check
+	    fuzz_bluetooth_check_seeds test_schedules)
 endif()
 
 # interp.h declares smlm_interpret_by and the strategies only with

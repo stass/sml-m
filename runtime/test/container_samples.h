@@ -29,7 +29,7 @@
 #include "container.h"
 
 /* Room for every sample: a header, 33 records and a few sections. */
-#define	SMLM_SAMPLE_MAX		1024
+#define	SMLM_SAMPLE_MAX		2048
 #define	SMLM_SAMPLE_RECORDS	33
 
 typedef struct smlm_sample_record smlm_sample_record_t;
@@ -174,7 +174,7 @@ struct smlm_sample_need {
  * smlm_sample_devices_app() lays out.
  */
 #define	SMLM_SAMPLE_NEEDS	16
-#define	SMLM_SAMPLE_NAMES	320
+#define	SMLM_SAMPLE_NAMES	1024
 
 /*
  * smlm_sample_app() with the needs that its classes count, class by class, at

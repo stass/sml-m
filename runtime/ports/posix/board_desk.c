@@ -10,6 +10,7 @@
  * chip's thermometer and the radio, which occupy no pin of any board, are fakes.
  */
 
+#include "check.h"
 #include "desk.h"
 #include "pins.h"
 #include "smlm_kinds_fake.h"
@@ -46,7 +47,7 @@ enum {
 static const smlm_unit_t units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	[THERMOMETER] = { .pin_count = 0 },
-	[RADIO] = { .pin_count = 0 }
+	[RADIO] = { .check = smlm_bluetooth_check }
 };
 
 smlm_fake_t smlm_desk_temperature;

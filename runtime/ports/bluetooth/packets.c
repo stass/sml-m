@@ -12,6 +12,7 @@
  * length, so nothing counts a field's bytes beside those that were put.
  */
 
+#include "identifier.h"
 #include "packets.h"
 
 /* Counts a byte, and keeps it where the packet has room. */
@@ -59,35 +60,11 @@ close_field(smlm_advertisement_packet_t *p, uint32_t at)
 		p->bytes[at] = (uint8_t)(p->count - at - 1);
 }
 
-/* Whether the bytes are those that lower-case hexadecimal digits write. */
-static bool
-are_digits(const uint8_t *bytes, const char *digits)
-{
-	static const char digit[] = "0123456789abcdef";
-
-	for (uint32_t i = 0; digits[2 * i] != '\0'; i++) {
-		if (digits[2 * i] != digit[bytes[i] >> 4] ||
-		    digits[2 * i + 1] != digit[bytes[i] & 0xF])
-			return (false);
-	}
-	return (true);
-}
-
-/*
- * Whether an identifier has a short form, its third and fourth bytes, in which
- * it then goes out.
- */
-static bool
-is_short(const uint8_t *identifier)
-{
-	return (identifier[0] == 0 && identifier[1] == 0 &&
-	    are_digits(&identifier[4], SMLM_BLUETOOTH_BASE_END));
-}
-
+/* An identifier goes out in its short form where it has one. */
 static void
 put_identifier(smlm_advertisement_packet_t *p, const uint8_t *identifier)
 {
-	if (is_short(identifier))
+	if (smlm_bluetooth_is_short(identifier))
 		put_number(p, &identifier[2], SMLM_BLUETOOTH_SHORT_BYTES);
 	else
 		put_number(p, identifier, SMLM_BLUETOOTH_IDENTIFIER_BYTES);
@@ -122,7 +99,7 @@ static bool
 is_complete(const smlm_advertisement_lines_t *lines, bool of_short)
 {
 	for (uint32_t i = 0; i < lines->service_count; i++) {
-		if (is_short(lines->services[i]) == of_short &&
+		if (smlm_bluetooth_is_short(lines->services[i]) == of_short &&
 		    !is_listed(lines, lines->services[i]))
 			return (false);
 	}
@@ -158,7 +135,7 @@ put_list(smlm_advertisement_packet_t *p,
 	for (uint32_t i = 0; i < listed_count(lines); i++) {
 		const uint8_t *identifier = listed_at(lines, i);
 
-		if (is_short(identifier) != of_short)
+		if (smlm_bluetooth_is_short(identifier) != of_short)
 			continue;
 		if (empty)
 			opened = open_field(p, list_field(lines, of_short));
@@ -197,7 +174,7 @@ put_data(smlm_advertisement_packet_t *p,
 		at = open_field(p, SMLM_BLUETOOTH_PACKET_FIELD_DATA_OF_COMPANY);
 		put_number(p, lines->key, lines->key_bytes);
 	} else if (lines->key_bytes == SMLM_BLUETOOTH_IDENTIFIER_BYTES) {
-		at = open_field(p, is_short(lines->key) ?
+		at = open_field(p, smlm_bluetooth_is_short(lines->key) ?
 		    SMLM_BLUETOOTH_PACKET_FIELD_DATA_OF_SHORT :
 		    SMLM_BLUETOOTH_PACKET_FIELD_DATA_OF_LONG);
 		put_identifier(p, lines->key);

@@ -1,0 +1,10 @@
+item(id: :unit_check_rule_unnamed, title: "What a unit's check refuses is told to a person as a number", severity: :low) {
+  body(text: """
+    A refusal by a unit's check reads "BLUETOOTH cannot have it as it is stated, by its rule 13"
+    (runtime/src/refusal_text.c). The board's report carries the number alone, and spec/bluetooth has a
+    name for each (smlm_bluetooth_check_rule_lookup). smlmc refuses most of these with the line of
+    the project file, so a person meets the number where only the board can judge: a service of two
+    apps, or a list that names a service of an app that was left out. Say the rule in words where
+    the host prints the refusal, which knows the table of the board it speaks to.
+    """).
+}

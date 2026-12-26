@@ -4094,6 +4094,17 @@ Run from repo root.
   Vectors = every case of `spec/bluetooth/cases` (`tools/gen/advertisement_vectors.rb`);
   `runtime/test/test_advertisement.c` interrupts at every lock + every step of an update.
   Seeds = `SMLM_ADVERTISEMENT_SEED_*`.
+* **The board's own check of the radio** (design 31, "The board judges the whole"):
+  `ports/bluetooth/check.{h,c}` = `smlm_bluetooth_check`, the `check` of the unit whose
+  entries are the two kinds, on every port: a board's table names it
+  (`[RADIO] = { .check = smlm_bluetooth_check }`, as `posix/board_desk.c`) and links
+  `check.c`, `identifier.c`, `packets.c`. Answers = `check_rule` numbers of `spec/bluetooth`,
+  one `case` each in `breaks`; `identifier.h` = whether an identifier has a short form, one
+  home. Vectors = every case + every `REFUSED`, `SEVERAL`, `ADMITTED` board of `spec/bluetooth/samples.rb` w/ the
+  specification's verdict (`tools/gen/bluetooth_check_vectors.rb`, types
+  `runtime/test/bluetooth_bindings.h`). `runtime/test/bluetooth_check.c` makes images of
+  them, loads them over the desk's table; fuzz target `fuzz_bluetooth_check`; seeds
+  `SMLM_BLUETOOTH_CHECK_SEED_*` (`WITHOUT=n` = rule n not asked).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions of the port,
   `smlm_color_led_{store,off,start,ring}`, and one report from its handler,
@@ -4893,7 +4904,8 @@ Run from repo root.
   a new combination: write a case, read `packet_of` / `table_row` /
   `verdict` of the checked model. Identifiers in an image: 16 bytes as
   written, high first; on the air low first. New check rule: `check_rule` +
-  `breaks` + a `REFUSED` sample in `test_bluetooth.rb`. Run
+  `breaks` + a `REFUSED` sample in `spec/bluetooth/samples.rb` (every clause needs one), then its
+  `case` in `ports/bluetooth/check.c`, which does not compile without, + a seed row. Run
   `ruby -I tools/strata/lib spec/bluetooth/test_bluetooth.rb` (10 s).
   A characteristic's state (value, first value, writes, debt, lent span) =
   `ports/bluetooth/characteristic.{h,c}`, one for every port, nothing of the radio stack:

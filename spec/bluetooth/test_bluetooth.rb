@@ -11,12 +11,11 @@
 
 require "minitest/autorun"
 require "digest"
-require "strata"
+require_relative "samples"
 
 class TestBluetooth < Minitest::Test
-  DIR = __dir__
-  RULES = File.read(File.join(DIR, "bluetooth.dl"))
-  CASES = Dir[File.join(DIR, "cases", "*.dl")].to_h { [File.basename(_1, ".dl").to_sym, File.read(_1)] }.freeze
+  include BluetoothSamples
+
   PROGRAM = Strata.program(text: RULES)
 
   # The bindings that name what a finding is about, per constraint.
@@ -25,53 +24,6 @@ class TestBluetooth < Minitest::Test
     derived_not_by_name: %i[i], kept_nothing: %i[k], not_loaded: %i[b], case_disordered: %i[b],
     default_name_long: [], case_advertises: [], packet_differs: %i[p m], refused: %i[r b], row_not_kept: %i[r],
     table_differs: %i[i], answer_differs: %i[r], answer_not_one: %i[r]
-  }.freeze
-
-  BASE = "00001000800000805f9b34fb"
-  LAMP = "321630de24e15ba1918fd611654781c7"
-  BRIGHTNESS = "c329853705375a12836bd7fdfc04564a"
-  READING = "d72681eb1c235315a7be7a7596be08c5"
-  BATTERY = "0000180f#{BASE}".freeze
-
-  def self.characteristic_under(digits) = [:lamp, [["identifier: \"#{BRIGHTNESS}\"", "identifier: \"0000#{digits}#{BASE}\""]]]
-  def self.service_under(digits) = [:lamp, [["service: \"#{LAMP}\"", "service: \"0000#{digits}#{BASE}\""]]]
-
-  # Bindings that the board's check refuses: the case, its edits, and what
-  # refuses them, of which no other rule is one.
-  REFUSED = {
-    characteristic_as_declaration: [*characteristic_under("2803"), [[:identifier_kept, 0]]],
-    characteristic_as_subscription: [*characteristic_under("2902"), [[:identifier_kept, 0]]],
-    characteristic_as_unassigned_descriptor: [*characteristic_under("29ff"), [[:identifier_kept, 0]]],
-    characteristic_as_board_name: [*characteristic_under("2a00"), [[:identifier_kept, 0]]],
-    characteristic_as_table_digest: [*characteristic_under("2b2a"), [[:identifier_kept, 0]]],
-    service_as_primary_service: [*service_under("2800"), [[:identifier_kept, 0]]],
-    service_of_the_board: [*service_under("1800"), [[:identifier_kept, 0]]],
-    service_of_the_table: [*service_under("1801"), [[:identifier_kept, 0]]],
-    data_under_own_service: [:porch, [["key: \"#{READING}\"", "key: \"00001800#{BASE}\""]], [[:identifier_kept, 0]]],
-    phone_may_nothing: [:button, [["allows(binding: 0, right: :write).\n", ""]], [[:phone_may_nothing, 0]]],
-    first_too_long: [:battery, [['first: "64"', 'first: "6464"']], [[:first_too_long, 0]]],
-    description_not_text: [:battery, [['description: "6c6576656c"', 'description: "c36576656c"'],
-                           [/\z/, "not_utf8(bytes: \"c36576656c\").\n"]],
-                           [[:description_not_text, 0]]],
-    name_not_text: [:lamp, [['name: "4d79206c616d70"', 'name: "4d79206c616dc3"'],
-                    [/\z/, "not_utf8(bytes: \"4d79206c616dc3\").\n"]],
-                    [[:name_not_text, 1]]],
-    name_with_zero: [:lamp, [['name: "4d79206c616d70"', 'name: "4d79006c616d70"']], [[:name_with_zero, 1]]],
-    key_of_no_form: [:porch, [["key: \"#{READING}\"", 'key: "005900"']], [[:data_misstated, 0]]],
-    data_without_key: [:porch, [["key: \"#{READING}\"", 'key: ""']], [[:data_misstated, 0]]],
-    key_without_data: [:porch, [["bytes: 2)", "bytes: 0)"], ["setting: 0).", "setting: 1)."]], [[:data_misstated, 0]]],
-    data_without_holder: [:porch, [["setting: 0).", "setting: 1)."]], [[:data_without_holder, 0]]],
-    holder_without_data: [:lamp, [["index: 1, app: :lamp, policy: 0, setting: 1", "index: 1, app: :lamp, policy: 0, setting: 0"]],
-                          [[:holder_without_data, 1]]],
-    list_cut: [:maker, [["listed: \"#{LAMP}\"", "listed: \"#{LAMP}#{LAMP[0, 16]}\""]], [[:list_cut, 1]]],
-    listed_twice: [:both_widths, [["listed: \"59225a5f741b5585ad204b3ec0ac2f06", "listed: \"#{BATTERY}"]],
-                   [[:listed_twice, 4]]],
-    listed_unstated: [:porch, [['listed: ""', "listed: \"#{BATTERY}\""]], [[:listed_unstated, 0]]],
-    request_into_a_service: [:two_apps, [["index: 4, app: :dimmer, policy: 1", "index: 4, app: :dimmer, policy: 0"]],
-                             [[:service_of_two_apps, 4]]],
-    policy_into_a_requested_service: [:two_apps, [["index: 2, app: :lamp, policy: 1", "index: 2, app: :lamp, policy: 0"]],
-                                      [[:service_of_two_apps, 4]]],
-    one_byte_too_long: [:maker, [["bytes: 6)", "bytes: 7)"]], [[:packet_too_long, 1]]]
   }.freeze
 
   # Each other constraint's samples: the case, or nil, the edits of it or of
@@ -94,7 +46,7 @@ class TestBluetooth < Minitest::Test
                          [[:kept_nothing, :address_resolution]]],
     row_not_kept: [nil, [["position: 4, identifier: 0x2901", "position: 4, identifier: 0x2A01"]],
                    [[:row_not_kept, :description]]],
-    service_not_whole: [*service_under("180f").then { |(name, edits)| [name, edits.map { |(from, to)| [from, to.sub(/fb"$/, '"')] }] },
+    service_not_whole: [*BluetoothSamples.service_under("180f").then { |(name, edits)| [name, edits.map { |(from, to)| [from, to.sub(/fb"$/, '"')] }] },
                         [[:not_loaded, 0]]],
     characteristic_not_whole: [:lamp, [["identifier: \"#{BRIGHTNESS}\"", 'identifier: "2803"']], [[:not_loaded, 0]]],
     value_of_nothing: [:lamp, [["bytes: 1,", "bytes: 0,"]], [[:not_loaded, 0]]],
@@ -165,26 +117,6 @@ class TestBluetooth < Minitest::Test
                            { requests: [%i[answer_differs write_long_from_offset]] }]
   }.freeze
 
-  def edited(text, rules, edits)
-    edits.reduce([text, rules]) do |(facts, spec), (from, to)|
-      next [facts + to, spec] if from == /\z/
-
-      places = facts.scan(from).size + spec.scan(from).size
-      raise "#{from.inspect} stands #{places} times" unless places == 1
-
-      [facts.sub(from) { to }, spec.sub(from) { to }]
-    end
-  end
-
-  # The case without what it expects and has advertised, which its edits
-  # would break too.
-  def bare(name)
-    return "" unless name
-    return CASES.fetch(name) if %i[identifiers requests].include?(name)
-
-    CASES.fetch(name).gsub(/^(expected_\w+|advertised|address_end)\(.*\n/, "")
-  end
-
   def database(facts, rules = RULES)
     program = rules.equal?(RULES) ? PROGRAM : Strata.program(text: rules)
     program.database(text: facts)
@@ -225,6 +157,10 @@ class TestBluetooth < Minitest::Test
     end
   end
 
+  ADMITTED.each do |name, (from, edits)|
+    define_method("test_admitted_#{name}") { assert_empty sample(from, edits).first }
+  end
+
   SAMPLES.each do |name, (from, edits, expected)|
     define_method("test_sample_#{name}") { assert_equal expected.sort_by(&:to_s), sample(from, edits).first }
   end
@@ -259,16 +195,13 @@ class TestBluetooth < Minitest::Test
     end
   end
 
-  # Of several faults the answer is the first rule's first binding.
   def test_verdict
-    facts, = edited(bare(:both_widths), "", [["listed: \"59225a5f741b5585ad204b3ec0ac2f06", "listed: \"#{BATTERY}"],
-                                             ["allows(binding: 1, right: :read).\n", ""],
-                                             ["allows(binding: 0, right: :read).\n", ""]])
-    model = PROGRAM.database(text: facts)
-    assert_equal %i[listed_twice phone_may_nothing],
-                 findings(model).map { _1[1] }.uniq.sort
-    unrefused = Strata.program(text: RULES.sub(/^forbid refused .*$/, "")).database(text: facts).check!
-    assert_equal [[:phone_may_nothing, 0]], unrefused.rows(:verdict).map { [_1.rule, _1.binding] }
+    unrefused = Strata.program(text: RULES.sub(/^forbid refused .*$/, ""))
+    SEVERAL.each_value do |(from, edits, faults, answer)|
+      assert_equal faults.map { [:refused, *_1] }.sort_by(&:to_s), sample(from, edits).first
+      model = unrefused.database(text: edited(bare(from), "", edits).first).check!
+      assert_equal [answer], model.rows(:verdict).map { [_1.rule, _1.binding] }
+    end
   end
 
   # An identifier by the names, as anybody computes it: the first 16 bytes of
