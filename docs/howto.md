@@ -1436,8 +1436,9 @@ each test's comment names its seed).
   a send, a timer, a deadline: `every_order` in `test_app_run.ml`.
   Ends (M8.4c): each ended process owes `Clean`; a class w/ `restarts` also
   `Start` (first instruction; time alive counts from it) + `Begin` once the wait is
-  over; a spent allowance -> `Halt` for each live process in slot order, before
-  anything else. `App_run.owed` = the one list of these steps, what `Schedule_ended.owed`
+  over; a spent allowance or `Restart_app` -> `Halt` for each live process in slot order,
+  before anything else; a restart of the app then waits from the last `Clean` on and is one
+  choice, `Restart` (event `Restarted`, all slots); `Stop` = the host's. `App_run.owed` = the one list of these steps, what `Schedule_ended.owed`
   gives. `Restart_rule` = history + wait, pure, held to `spec/lifecycle/restarts.dl` by
   `test/test_restart_rule.ml` over `restart_facts.txt`. Tests:
   `test/test_app_restart.ml`; elsewhere `App_fixture.run_out` adds the cleanups.
@@ -1525,7 +1526,8 @@ each test's comment names its seed).
   `S G canceled TOKEN`, of replies `S G expected WORD SERIAL TOKEN`, `S G reply WORD SERIAL
   ANSWER`, `S G answer TOKEN BYTES`, `fired S G TOKEN COUNT` (`smlm_peers_serve_timer`), `S G tick
   TOKEN MISSED BYTES`, `S G removed`; of ends `S G cleaned COUNT [TICKS]` (after every end),
-  `S G begun`, `S G started` (class that restarts), `S G halted`; a program that leaves a repeating timer to a
+  `S G begun`, `S G started` (class that restarts), `S G halted`, of the app `restarted DUE S G ...`
+  (`recorded_restart`) + `stopped` (5th argument STOP = clock value; `stopped_runs`); a program that leaves a repeating timer to a
   process that never ends is `cut`, which fails: cancel it or return; a program w/ "Time." in its text
   runs `paced_runs` too, and `orders` names the order of answer, deadline and turn.
   The programs of `docs/language/waiting.md` run too: `App_programs.of_note` joins

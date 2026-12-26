@@ -413,7 +413,8 @@ let compares name app choices ?(at = 0) ?(change = Fun.id) expected =
       let change i (event : App_run.event) : App_run.event =
         match event with
         | Acted { process; act } when i = at -> Acted { process; act = change act }
-        | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ ->
+        | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _
+        | Restarted _ | Stopped_by_host ->
             event
       in
       let verdict = App_run.compare app { events = List.mapi change events; whole = true } in

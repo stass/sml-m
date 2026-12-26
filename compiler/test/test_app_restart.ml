@@ -10,10 +10,11 @@ let app manifest text () =
 let class_ ?(more = "") name =
   Printf.sprintf "[[process]]\nname = \"%s\"\nentry = \"%s\"\nstart = 1\n%s\n" name name more
 
-let restarting ?(on = "on_fault") ?(limit = 2) ?(more = "") name =
+let restarting ?(on = "on_fault") ?(policy = "restart") ?(limit = 2) ?(more = "") name =
   class_ name
     ~more:
-      (Printf.sprintf "%s = \"restart\"\nrestart_limit = %d\nrestart_window_ms = 10\n%s" on limit more)
+      (Printf.sprintf "%s = \"%s\"\nrestart_limit = %d\nrestart_window_ms = 10\n%s" on policy limit
+         more)
 
 let process ?(at = 0) slot : Value.address = { slot; generation = at }
 
@@ -301,6 +302,130 @@ let halts =
         "process 1.1 is cleaned up, 0 discarded"; "quiet" ];
   ]
 
+(* ---- A restart of the whole app ---- *)
+
+(* [asks] has its app restart; beside it is a process that waits, one that restarts
+   by itself and one whose first process returns, and stays ended. *)
+let of_app =
+  app
+    (class_ "waits"
+    ^ restarting "asks" ~policy:"restart-app"
+    ^ restarting "itself" ^ class_ "once")
+    "fun waits ((), self : int Process.mailbox) = ignore (Process.receive self)\n\
+     fun asks () = ignore (1 div 0)\nfun itself () = ignore (1 div 0)\nfun once () = ()"
+
+(* The app's halt, once slots 2 and 3 have ended, to the wait that starts at 5. *)
+let until_the_wait =
+  [ turn 3; clean 3; start 2; turn 2; clean 2; start 1; turn 1; observe 3; halt 0; clean 0;
+    observe 5; clean 1 ]
+
+let waiting_so_far =
+  [ "process 3.0 returns"; "process 3.0 is cleaned up, 0 discarded";
+    "process 2.0 runs its first instruction"; "process 2.0 " ^ faulted;
+    "process 2.0 is cleaned up, 0 discarded, the next begins at 1";
+    "process 1.0 runs its first instruction"; "process 1.0 " ^ faulted; "the clock is read: 3";
+    "process 0.0 is ended by the halt of its app"; "process 0.0 is cleaned up, 0 discarded";
+    "the clock is read: 5"; "process 1.0 is cleaned up, 0 discarded" ]
+
+let again = "the app, due at 6, starts again with process 0.1, process 1.1, process 2.1, process 3.1"
+let started_again = until_the_wait @ [ observe 6; Restart ]
+let started_so_far = waiting_so_far @ [ "the clock is read: 6"; again ]
+
+(* The same app from one restart to the next, its processes of generation [at]: the
+   clock is [cleaned] at the last cleanup, and the wait after it is over at [due]. *)
+let next_restart ~at ~cleaned:clock ~due =
+  [ start 1 ~at; turn 1 ~at; halt 0 ~at; halt 2 ~at; halt 3 ~at; clean 0 ~at; clean 1 ~at; clean 2 ~at;
+    observe clock; clean 3 ~at; observe due; Restart ]
+
+let restarts_of_app =
+  [
+    runs "the wait starts at the cleanup that leaves every slot empty" of_app until_the_wait
+      (waiting_so_far @ [ "until 6, waiting: " ]);
+    runs "no wait has begun before the last cleanup" of_app
+      (List.filteri (fun i _ -> i < 11) until_the_wait @ [ observe 50; Restart ])
+      (List.filteri (fun i _ -> i < 11) waiting_so_far
+      @ [ "the clock is read: 50"; "choice 12: not owed" ]);
+    runs "the app does not start before its wait is over" of_app (until_the_wait @ [ Restart ])
+      (waiting_so_far @ [ "choice 12: not owed" ]);
+    runs "a wait of a slot that the halt canceled never ends" of_app
+      (until_the_wait @ [ begins 2 ~at:1 ])
+      (waiting_so_far @ [ "choice 12: not owed" ]);
+    runs "every slot begins, one whose process had ended among them" of_app started_again
+      (started_so_far @ [ "ready: 3; owed: start 1, start 2" ]);
+    (* The restart that the halt canceled counts for slot 2, and no other does. *)
+    runs "a canceled restart stays charged, and the app's is charged to the slot that asked" of_app
+      (started_again @ [ start 2 ~at:1; turn 2 ~at:1; clean 2 ~at:1 ])
+      (started_so_far
+      @ [ "process 2.1 runs its first instruction"; "process 2.1 " ^ faulted;
+          "process 2.1 is cleaned up, 0 discarded, the next begins at 8"; "ready: 3; owed: start 1" ]);
+    runs "a slot is not charged for the restart that another asked for"
+      (app
+         (restarting "asks" ~policy:"restart-app" ^ restarting "itself")
+         "fun asks () = ignore (1 div 0)\nfun itself () = ignore (1 div 0)")
+      [ start 0; turn 0; halt 1; clean 0; clean 1; observe 1; Restart; start 1 ~at:1; turn 1 ~at:1;
+        clean 1 ~at:1 ]
+      [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
+        "process 1.0 is ended by the halt of its app"; "process 0.0 is cleaned up, 0 discarded";
+        "process 1.0 is cleaned up, 0 discarded"; "the clock is read: 1";
+        "the app, due at 1, starts again with process 0.1, process 1.1";
+        "process 1.1 runs its first instruction"; "process 1.1 " ^ faulted;
+        "process 1.1 is cleaned up, 0 discarded, the next begins at 2"; "ready: ; owed: start 0" ];
+    Alcotest.test_case "the wait doubles, and then the app halts for good" `Quick (fun () ->
+        let past_two =
+          started_again
+          @ next_restart ~at:1 ~cleaned:9 ~due:11
+          @ [ start 1 ~at:2; turn 1 ~at:2; halt 0 ~at:2; halt 2 ~at:2; halt 3 ~at:2; clean 0 ~at:2;
+              clean 1 ~at:2; clean 2 ~at:2; clean 3 ~at:2 ]
+        in
+        let tells line = String.starts_with ~prefix:"the app" line || line = "quiet" in
+        Alcotest.(check (list string))
+          "the restarts and the ending"
+          [ again;
+            "the app, due at 11, starts again with process 0.2, process 1.2, process 2.2, process 3.2";
+            "quiet" ]
+          (List.filter tells (text_of (App_run.run (of_app ()) past_two))));
+    (* Slot 0 has one restart in 10 ms: alive for 6 until the halt, and for 4 more. *)
+    runs "a process that a halt ends was alive until then"
+      (app
+         (restarting ~limit:1 "often" ^ restarting "asks" ~policy:"restart-app")
+         "fun often () = ignore (1 div 0)\nfun asks () = ignore (1 div 0)")
+      [ start 0; turn 0; clean 0; observe 1; begins 0 ~at:1; start 0 ~at:1; start 1; observe 7;
+        turn 1; halt 0 ~at:1; clean 0 ~at:1; clean 1; observe 8; Restart; start 0 ~at:2; observe 12;
+        turn 0 ~at:2; clean 0 ~at:2 ]
+      [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
+        "process 0.0 is cleaned up, 0 discarded, the next begins at 1"; "the clock is read: 1";
+        "process 0.1 begins"; "process 0.1 runs its first instruction";
+        "process 1.0 runs its first instruction"; "the clock is read: 7"; "process 1.0 " ^ faulted;
+        "process 0.1 is ended by the halt of its app"; "process 0.1 is cleaned up, 0 discarded";
+        "process 1.0 is cleaned up, 0 discarded"; "the clock is read: 8";
+        "the app, due at 8, starts again with process 0.2, process 1.1";
+        "process 0.2 runs its first instruction"; "the clock is read: 12"; "process 0.2 " ^ faulted;
+        "process 0.2 is cleaned up, 0 discarded, the next begins at 13"; "ready: ; owed: start 1" ];
+  ]
+
+let stopped = "the host stops the app"
+
+let stops =
+  [
+    runs "a stop cancels the restart of an app that waits" of_app
+      (until_the_wait @ [ Stop; observe 9; Restart ])
+      (waiting_so_far @ [ stopped; "the clock is read: 9"; "choice 14: not owed" ]);
+    runs "and of one whose halt is under way, which goes on" of_app
+      [ start 1; turn 1; halt 0; Stop; halt 2; halt 3; clean 0; clean 1; clean 2; clean 3 ]
+      [ "process 1.0 runs its first instruction"; "process 1.0 " ^ faulted;
+        "process 0.0 is ended by the halt of its app"; stopped;
+        "process 2.0 is ended by the halt of its app"; "process 3.0 is ended by the halt of its app";
+        "process 0.0 is cleaned up, 0 discarded"; "process 1.0 is cleaned up, 0 discarded";
+        "process 2.0 is cleaned up, 0 discarded"; "process 3.0 is cleaned up, 0 discarded"; "quiet" ];
+    runs "a stop halts an app that runs, and cancels the restart of a slot" fails
+      [ start 0; turn 0; clean 0; Stop ]
+      [ "process 0.0 runs its first instruction"; "process 0.0 " ^ faulted;
+        "process 0.0 is cleaned up, 0 discarded, the next begins at 1"; stopped; "quiet" ];
+    runs "a stop of an app that has halted changes nothing" fails [ Stop; Stop; halt 0; Stop; clean 0 ]
+      [ stopped; stopped; "process 0.0 is ended by the halt of its app"; stopped;
+        "process 0.0 is cleaned up, 0 discarded"; "quiet" ];
+  ]
+
 (* ---- Every order ---- *)
 
 (* A server that ends at its first message, whatever it is, and has one restart;
@@ -369,7 +494,7 @@ let check_kept (run : App_run.run) =
     | Began process ->
         Alcotest.(check int) "the next generation" (!server_generation + 1) process.generation;
         server_generation := process.generation
-    | Observed _ | Signaled _ | Started _ | Cleaned _ | Halted _ -> ()
+    | Observed _ | Signaled _ | Started _ | Cleaned _ | Halted _ | Restarted _ | Stopped_by_host -> ()
   in
   List.iter step run.events
 
@@ -465,6 +590,35 @@ let quiet_too_early name choices expected =
        ^ ": recorded: nothing happens again; evaluated: " ^ expected)
         (App_run.describe_verdict (App_run.compare app { events; whole = true })))
 
+(* The verdict on a record of [of_app] up to its wait to start again, and then [events]. *)
+let compares_restart name ?(whole = false) events expected =
+  Alcotest.test_case name `Quick (fun () ->
+      let app = of_app () in
+      let recorded = (App_run.run app until_the_wait).events in
+      Alcotest.(check string)
+        "the verdict" expected
+        (App_run.describe_verdict (App_run.compare app { events = recorded @ events; whole })))
+
+let restarted ?(processes = [ 0; 1; 2; 3 ]) due : App_run.event =
+  Restarted { due; processes = List.map (process ~at:1) processes }
+
+let compared_restarts =
+  [
+    compares_restart "the same restart of the app" [ Observed 6; restarted 6 ]
+      "agrees as far as the record goes";
+    compares_restart "a wait from the fault on" [ Observed 6; restarted 1 ]
+      ("differs at event 13: recorded: the app, due at 1, starts again with process 0.1, process \
+        1.1, process 2.1, process 3.1; evaluated: " ^ again);
+    compares_restart "a slot that is left out"
+      [ Observed 6; restarted 6 ~processes:[ 0; 1; 2 ] ]
+      ("differs at event 13: recorded: the app, due at 6, starts again with process 0.1, process \
+        1.1, process 2.1; evaluated: " ^ again);
+    compares_restart "an app that never starts again" ~whole:true []
+      "differs at event 12: recorded: nothing happens again; evaluated: something happens at 6";
+    compares_restart "a due restart of the app" ~whole:true [ Observed 6 ]
+      "differs at event 13: recorded: nothing happens again; evaluated: the app is to start again";
+  ]
+
 let too_early =
   [
     quiet_too_early "before the first instruction" [] "process 0.0 is to run its first instruction";
@@ -478,6 +632,6 @@ let too_early =
 let () =
   Alcotest.run "app restart"
     [ ("one slot", one_slot); ("refused", refused); ("others", others); ("mailboxes", mailboxes);
-      ("halts", halts);
+      ("halts", halts); ("restarts of the app", restarts_of_app); ("stops", stops);
       ("orders", [ Alcotest.test_case "an end against a send, a timer and an answer" `Quick every_order ]);
-      ("a recorded run", compared @ [ resource_fault ]); ("a record that is quiet too early", too_early) ]
+      ("a recorded run", compared @ [ resource_fault ] @ compared_restarts); ("a record that is quiet too early", too_early) ]

@@ -437,6 +437,9 @@ recorded_cancel(const smlm_peers_t *peers, uint32_t slot, uint32_t token)
 	}
 }
 
+/* When the timer entry served last was due. */
+static uint64_t	served_due;
+
 bool
 recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot, uint32_t number)
 {
@@ -446,6 +449,7 @@ recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot, uint32_t number)
 	uint32_t before = 0;
 	bool app_waited;
 
+	served_due = smlm_timers_due(peers->timers, peers->app, number);
 	if (smlm_peer_live(peers, slot) != NULL &&
 	    number != smlm_slot_wait_entry(s)) {
 		registration = &s->inbox->registrations.slots[number -
@@ -460,6 +464,17 @@ recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot, uint32_t number)
 	if (waits && s->process != NULL)
 		printf("%" PRIu32 " %" PRIu32 " begun\n", slot, s->generation);
 	return (app_waited);
+}
+
+void
+recorded_restart(const smlm_peers_t *peers)
+{
+	printf("restarted %" PRIu64, served_due);
+	for (uint32_t i = 0; i < peers->slot_count; i++)
+		if (peers->slots[i].process != NULL)
+			printf(" %" PRIu32 " %" PRIu32, i,
+			    peers->slots[i].generation);
+	fputc('\n', stdout);
 }
 
 void

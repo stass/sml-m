@@ -63,7 +63,7 @@ let app ?(kinds = kinds) ~step_bound (manifest : Manifest.t) text =
         (match on_fault with
         | Fault_policy_stop -> Stay_ended
         | Fault_policy_restart -> Restart
-        | Fault_policy_restart_app -> failwith "the evaluator restarts no app");
+        | Fault_policy_restart_app -> Restart_app);
       on_return =
         (match on_exit with Exit_policy_stop -> Stay_ended | Exit_policy_restart -> Restart);
       limit;
@@ -108,7 +108,8 @@ let owed_text : App_run.choice -> string = function
   | Clean { slot; _ } -> Printf.sprintf "clean %d" slot
   | Begin { slot; _ } -> Printf.sprintf "begin %d" slot
   | Halt { slot; _ } -> Printf.sprintf "halt %d" slot
-  | Turn _ | Observe _ | Fire _ | Signal _ -> "no choice that a slot owes"
+  | Restart -> "restart"
+  | Turn _ | Observe _ | Fire _ | Signal _ | Stop -> "no choice that is owed"
 
 let ending_text : App_run.ending -> string = function
   | Quiet { waiting = [] } -> "quiet"
@@ -141,7 +142,7 @@ let rec run_out app choices =
   let run = App_run.run app choices in
   let is_cleanup = function
     | App_run.Clean _ -> true
-    | Turn _ | Observe _ | Fire _ | Signal _ | Start _ | Begin _ | Halt _ -> false
+    | Turn _ | Observe _ | Fire _ | Signal _ | Start _ | Begin _ | Halt _ | Restart | Stop -> false
   in
   match run.ending with
   | Schedule_ended { owed; _ } when List.exists is_cleanup owed ->
@@ -151,6 +152,8 @@ let rec run_out app choices =
 let text_of ({ events; ending } : App_run.run) =
   let tells : App_run.event -> bool = function
     | Cleaned { begins_at = None; _ } -> false
-    | Cleaned { begins_at = Some _; _ } | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Began _ | Halted _ -> true
+    | Cleaned { begins_at = Some _; _ } | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Began _ | Halted _
+    | Restarted _ | Stopped_by_host ->
+        true
   in
   List.map App_run.describe_event (List.filter tells events) @ [ ending_text ending ]

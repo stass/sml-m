@@ -153,6 +153,8 @@ type event =
     }
   | Began of Value.address
   | Halted of Value.address
+  | Restarted of { due : Logical_time.ticks; processes : Value.address list }
+  | Stopped_by_host
 
 type supplied =
   | Nothing
@@ -171,6 +173,8 @@ type choice =
   | Clean of Value.address
   | Begin of Value.address
   | Halt of Value.address
+  | Restart
+  | Stop
 
 type misfit =
   | No_process
@@ -210,22 +214,28 @@ type live = {
   life : life;
 }
 
-(* What a process slot holds.  An empty one is where a process that another starts
-   would live. *)
+(* What a process slot holds. *)
 type tenant =
   | Lives of live
   | Cleaning of { left : Mailbox.t; wait : Logical_time.ticks option }
-      (** the mailbox of the ended process, and the wait of the restart that its
-          end decided *)
-  | Waiting of { mailbox : Mailbox.t; due : Logical_time.ticks }
-      (** the next process begins at [due], with this mailbox *)
-  | Empty
+      (** the mailbox of the ended process, and the wait of the slot's own restart
+          that its end decided *)
+  | Empty of { mailbox : Mailbox.t; begins_at : Logical_time.ticks option }
+      (** the next process has this mailbox, and begins at that time where the slot
+          waits to restart *)
 
 (* [start] is that of the slot's process, or of its last one. *)
 type slot = { start : Eval.start; restarts : Restart_rule.t option; tenant : tenant }
 
-(* The clock as last observed, whether the app has halted, and its slots. *)
-type state = { clock : Logical_time.ticks; halted : bool; tenants : slot Slots.t }
+type app_state =
+  | Runs
+  | Halted_for_good
+  | Restarting of { wait : Logical_time.ticks; due : Logical_time.ticks option }
+      (** it has halted and starts again at [due], [wait] after the cleanup that left
+          every slot empty; none before that one *)
+
+(* The clock as last observed, the state of the app and its slots. *)
+type state = { clock : Logical_time.ticks; app : app_state; tenants : slot Slots.t }
 
 (* The process of [start], live with [mailbox]. *)
 let begun t restarts mailbox (start : Eval.start) =
@@ -241,11 +251,11 @@ let first t =
     let restarts = Option.map (Restart_rule.make ~hz:t.tick_hz) restarts in
     (slot, begun t restarts (Mailbox.empty ~registrations) start)
   in
-  { clock = 0; halted = false; tenants = Slots.of_list (List.map slot_of t.starts) }
+  { clock = 0; app = Runs; tenants = Slots.of_list (List.map slot_of t.starts) }
 
 let live_in = function
   | { tenant = Lives live; _ } -> Some live
-  | { tenant = Cleaning _ | Waiting _ | Empty; _ } -> None
+  | { tenant = Cleaning _ | Empty _; _ } -> None
 
 let live_in_slot state slot = Option.bind (Slots.find_opt slot state.tenants) live_in
 
@@ -350,30 +360,31 @@ type answer =
 
 let acted state live act = Happened (Acted { process = live.address; act }, with_live state live)
 
-(* A halt cancels every restart that is pending, so that no process begins again. *)
-let halted state =
+(* A halt cancels the restart that each slot has pending, so that no process begins
+   by itself.  A stop of an app that has halted already goes through here too, and
+   leaves the ends that the first halt still owes as they are. *)
+let halted state app =
   let without_restart slot =
     match slot.tenant with
-    | Waiting _ -> { slot with tenant = Empty }
+    | Empty { mailbox; begins_at = _ } ->
+        { slot with tenant = Empty { mailbox; begins_at = None } }
     | Cleaning { left; wait = _ } -> { slot with tenant = Cleaning { left; wait = None } }
-    | Lives _ | Empty -> slot
+    | Lives _ -> slot
   in
-  { state with halted = true; tenants = Slots.map without_restart state.tenants }
+  { state with app; tenants = Slots.map without_restart state.tenants }
+
+(* How long a process has been alive, as far as its slot counts that. *)
+let time_alive state live =
+  match live.life with Since start -> state.clock - start | Uncounted | To_start -> 0
 
 (* The state after an end, and after what the rule of the slot has follow it. *)
 let after_end state live how =
   let slot = Slots.find live.address.slot state.tenants in
-  let ran =
-    match live.life with
-    | Since start -> state.clock - start
-    | Uncounted -> 0
-    | To_start -> Internal_error.unlocated "App_run: a process that ended before it ran"
-  in
   let decision, restarts =
     match slot.restarts with
     | None -> (Restart_rule.Stays_ended, None)
     | Some rule ->
-        let decision, rule = Restart_rule.ended rule how ~ran in
+        let decision, rule = Restart_rule.ended rule how ~ran:(time_alive state live) in
         (decision, Some rule)
   in
   let cleaning wait =
@@ -383,7 +394,8 @@ let after_end state live how =
   match decision with
   | Stays_ended -> cleaning None
   | Restarts_after wait -> cleaning (Some wait)
-  | Allowance_spent -> halted (cleaning None)
+  | App_restarts_after wait -> halted (cleaning None) (Restarting { wait; due = None })
+  | Allowance_spent -> halted (cleaning None) Halted_for_good
 
 let returned state live =
   Happened
@@ -589,7 +601,7 @@ let end_from_outside t state live (fault : Eval_types.fault) =
 let reached state process =
   match live_at state process with
   | None -> Error No_process
-  | Some _ when state.halted -> Error App_halted
+  | Some _ when state.app <> Runs -> Error App_halted
   | Some live -> Ok live
 
 let act t state process supplied =
@@ -667,30 +679,63 @@ let successor (address : Value.address) = { address with generation = address.ge
 
 let halt_process state live () =
   abandon live;
-  let tenant = Cleaning { left = live.mailbox; wait = None } in
-  Happened (Halted live.address, with_tenant state live.address tenant)
+  let ended (slot : slot) =
+    let halted = Restart_rule.halted ~ran:(time_alive state live) in
+    { slot with
+      restarts = Option.map halted slot.restarts;
+      tenant = Cleaning { left = live.mailbox; wait = None } }
+  in
+  let tenants = Slots.update live.address.slot (Option.map ended) state.tenants in
+  Happened (Halted live.address, { state with tenants })
 
 let run_first state live () =
   Happened (Started live.address, with_live state { live with life = Since state.clock })
 
+(* The wait of an app that is to start again begins with the cleanup that leaves
+   every slot empty. *)
+let wait_when_empty state =
+  let is_empty _ slot =
+    match slot.tenant with Empty _ -> true | Lives _ | Cleaning _ -> false
+  in
+  match state.app with
+  | Restarting { wait; due = None } when Slots.for_all is_empty state.tenants ->
+      let due = Some (Logical_time.after state.clock wait) in
+      { state with app = Restarting { wait; due } }
+  | Restarting _ | Runs | Halted_for_good -> state
+
 let clean state (process : Value.address) left wait () =
   let begins_at = Option.map (Logical_time.after state.clock) wait in
-  let tenant =
-    match begins_at with
-    | Some due -> Waiting { mailbox = Mailbox.successor left; due }
-    | None -> Empty
-  in
+  let tenant = Empty { mailbox = Mailbox.successor left; begins_at } in
   Happened
     ( Cleaned { process; discarded = Mailbox.undelivered left; begins_at },
-      with_tenant state process tenant )
+      wait_when_empty (with_tenant state process tenant) )
 
-let begin_next t state (process : Value.address) ({ start; restarts; _ } : slot) mailbox () =
-  let slot = begun t restarts mailbox { start with address = process } in
+(* The slot with its next process, live, and the address of that. *)
+let with_next t ({ start; restarts; _ } : slot) mailbox =
+  let address = successor start.address in
+  (address, begun t restarts mailbox { start with address })
+
+let begin_next t state slot mailbox () =
+  let process, slot = with_next t slot mailbox in
   Happened (Began process, { state with tenants = Slots.add process.slot slot state.tenants })
 
-(* The starts, cleanups, beginnings and ends by a halt that can happen now, each
-   with what happens.  A halt goes before all others, one process at a time in the
-   order of the slots, whether or not a process has run. *)
+(* One change: a process of each slot is live from it on, and none before. *)
+let restart_app t state due () =
+  let next (_, slot) =
+    match slot.tenant with
+    | Empty { mailbox; begins_at = _ } -> with_next t slot mailbox
+    | Lives _ | Cleaning _ ->
+        Internal_error.unlocated "App_run: an app that starts with a slot in use"
+  in
+  let begun = List.map next (Slots.bindings state.tenants) in
+  let tenants =
+    Slots.of_list (List.map (fun ((process : Value.address), slot) -> (process.slot, slot)) begun)
+  in
+  Happened (Restarted { due; processes = List.map fst begun }, { state with app = Runs; tenants })
+
+(* The starts, cleanups, beginnings, ends by a halt and restart of the app that can
+   happen now, each with what happens.  A halt goes before all others, one process at
+   a time in the order of the slots, whether or not a process has run. *)
 let owed t state =
   let owed_by (slot : slot) =
     let last = slot.start.address in
@@ -698,14 +743,17 @@ let owed t state =
     | Lives ({ life = To_start; address; _ } as live) ->
         Some (Start address, run_first state live)
     | Cleaning { left; wait } -> Some (Clean last, clean state last left wait)
-    | Waiting { mailbox; due } when due <= state.clock ->
-        let next = successor last in
-        Some (Begin next, begin_next t state next slot mailbox)
-    | Lives { life = Uncounted | Since _; _ } | Waiting _ | Empty -> None
+    | Empty { mailbox; begins_at = Some due } when due <= state.clock ->
+        Some (Begin (successor last), begin_next t state slot mailbox)
+    | Lives { life = Uncounted | Since _; _ } | Empty _ -> None
   in
-  match lives state with
-  | live :: _ when state.halted -> [ (Halt live.address, halt_process state live) ]
-  | _ -> List.filter_map (fun (_, slot) -> owed_by slot) (Slots.bindings state.tenants)
+  match (state.app, lives state) with
+  | (Halted_for_good | Restarting _), live :: _ ->
+      [ (Halt live.address, halt_process state live) ]
+  | Restarting { due = Some due; _ }, [] when due <= state.clock ->
+      [ (Restart, restart_app t state due) ]
+  | (Runs | Halted_for_good | Restarting _), _ ->
+      List.filter_map (fun (_, slot) -> owed_by slot) (Slots.bindings state.tenants)
 
 let settle t state choice =
   match List.assoc_opt choice (owed t state) with
@@ -717,7 +765,8 @@ let step t state = function
   | Observe clock -> observe state clock
   | Fire { process; token } -> fire state process token
   | Signal { process; device } -> signal state process device
-  | (Start _ | Clean _ | Begin _ | Halt _) as choice -> settle t state choice
+  | Stop -> Happened (Stopped_by_host, halted state Halted_for_good)
+  | (Start _ | Clean _ | Begin _ | Halt _ | Restart) as choice -> settle t state choice
 
 (* ---- A run under a schedule ---- *)
 
@@ -755,14 +804,18 @@ let wakes live =
   in
   List.filter_map Fun.id [ deadline; Mailbox.first_due live.mailbox ]
 
-(* When a slot's wait before a restart is over. *)
-let wait_over (_, { tenant; _ }) =
-  match tenant with
-  | Waiting { due; _ } when due < Logical_time.time_end -> Some due
-  | Waiting _ | Lives _ | Cleaning _ | Empty -> None
+(* When the waits before a restart are over: those of the slots, or the app's. *)
+let waits_over { app; tenants; _ } =
+  let of_slot (_, { tenant; _ }) =
+    match tenant with Empty { begins_at; _ } -> begins_at | Lives _ | Cleaning _ -> None
+  in
+  let of_app = match app with Restarting { due; _ } -> due | Runs | Halted_for_good -> None in
+  List.filter
+    (fun due -> due < Logical_time.time_end)
+    (Option.to_list of_app @ List.filter_map of_slot (Slots.bindings tenants))
 
 let rest t state =
-  let lives = if state.halted then [] else lives state in
+  let lives = if state.app = Runs then lives state else [] in
   let started = List.filter (fun live -> live.life <> To_start) lives in
   let waiting, ready = List.partition (waits state) started in
   let addresses = List.map (fun live -> live.address) in
@@ -774,8 +827,7 @@ let rest t state =
   match (addresses ready, List.concat_map due_of lives, List.map fst (owed t state)) with
   | [], [], [] -> (
       let waiting = addresses waiting in
-      let waits_over = List.filter_map wait_over (Slots.bindings state.tenants) in
-      match earliest (waits_over @ List.concat_map wakes lives) with
+      match earliest (waits_over state @ List.concat_map wakes lives) with
       | Some wake -> Until { waiting; wake }
       | None -> For_ever { waiting })
   | ready, due, owed -> Can_act { ready; due; owed }
@@ -785,7 +837,8 @@ let chosen = function
   | Turn { process; _ } | Fire { process; _ } | Signal { process; _ }
   | Start process | Clean process | Begin process | Halt process ->
       process
-  | Observe _ -> Internal_error.unlocated "App_run: an observation that evaluates"
+  | Observe _ | Restart | Stop ->
+      Internal_error.unlocated "App_run: a choice of no process that evaluates"
 
 let run t choices =
   let rec from state events number choices =
@@ -849,6 +902,8 @@ let choice_of = function
   | Cleaned { process; _ } -> Clean process
   | Began process -> Begin process
   | Halted process -> Halt process
+  | Restarted _ -> Restart
+  | Stopped_by_host -> Stop
 
 let registers live =
   match live.next with
@@ -860,7 +915,9 @@ let registers live =
 (* Whether the recorded event ends a process for a reason that the evaluator
    cannot see.  It sees whether a registration is allowed. *)
 let ends_early state = function
-  | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ -> false
+  | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _
+  | Stopped_by_host ->
+      false
   | Acted { process; act } -> (
       match supplied_at act with
       | Nothing | Answers _ | Lends _ | Lends_room _ | Mailbox_full -> false
@@ -925,7 +982,8 @@ let rec compared t state number ~cut ~whole events =
       let cut = cut || ends_early state recorded in
       let without_supply = function
         | Turn { process; supplied = _ } -> Turn { process; supplied = Nothing }
-        | (Observe _ | Fire _ | Signal _ | Start _ | Clean _ | Begin _ | Halt _) as choice ->
+        | (Observe _ | Fire _ | Signal _ | Start _ | Clean _ | Begin _ | Halt _ | Restart | Stop)
+          as choice ->
             choice
       in
       let rec against choice =
@@ -1043,6 +1101,10 @@ let describe_event = function
         (Option.fold ~none:"" ~some:(Printf.sprintf ", the next begins at %d") begins_at)
   | Began process -> address_text process ^ " begins"
   | Halted process -> address_text process ^ " is ended by the halt of its app"
+  | Restarted { due; processes } ->
+      Printf.sprintf "the app, due at %d, starts again with %s" due
+        (String.concat ", " (List.map address_text processes))
+  | Stopped_by_host -> "the host stops the app"
 
 let misfit_text = function
   | No_process -> "the process has ended or never was"
@@ -1065,7 +1127,8 @@ let owed_text = function
   | Clean process -> address_text process ^ " is to be cleaned up"
   | Begin process -> address_text process ^ " is to begin"
   | Halt process -> address_text process ^ " is to be ended by the halt of its app"
-  | Turn _ | Observe _ | Fire _ | Signal _ ->
+  | Restart -> "the app is to start again"
+  | Turn _ | Observe _ | Fire _ | Signal _ | Stop ->
       Internal_error.unlocated "App_run: a choice that no slot owes"
 
 let describe_verdict = function

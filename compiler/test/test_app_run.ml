@@ -164,7 +164,7 @@ type seen =
 
 let seen : App_run.event -> seen = function
   | Observed clock -> Clock clock
-  | Started _ | Cleaned _ | Began _ | Halted _ -> Other
+  | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _ | Stopped_by_host -> Other
   | Fired { count; _ } -> Arrives { from = None; bytes = String.make count '\001' }
   | Signaled _ -> Arrives { from = None; bytes = "\001" }
   | Acted { process; act } -> (
@@ -440,7 +440,8 @@ let replaced number act events =
     (fun i (event : App_run.event) : App_run.event ->
       match event with
       | Acted { process; act = _ } when i = number -> Acted { process; act }
-      | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ ->
+      | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _
+      | Restarted _ | Stopped_by_host ->
           event)
     events
 

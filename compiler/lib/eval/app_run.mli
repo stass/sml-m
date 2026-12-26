@@ -19,12 +19,16 @@
     slot owes a cleanup, which discards what its mailbox held.  Where its class
     restarts, a wait follows the cleanup, and then the next process of the slot
     begins at its entry, one generation on: an address of the earlier one is
-    [Closed], and the service names the new one.  Where the restarts of the slot
-    are spent, the app halts for good: its other processes are ended in the order
-    of their slots, before anything else happens, and no process of it begins
-    again.  When a cleanup ends, a wait is over or a process runs its first
-    instruction is the schedule's to say, and all that follows from it is
-    derived.  The evaluator has generations without end, so no slot is retired.
+    [Closed], and the service names the new one.  Where the class restarts the app,
+    or the restarts of the slot are spent, the app halts: its other processes are
+    ended in the order of their slots, before anything else happens, and no slot
+    begins its next process by itself.  In the second case, and where the host stops
+    the app, that is for good.  An app that restarts waits from the cleanup on that
+    leaves every slot empty; then the next process of every slot is live in one
+    change, that of a slot whose last process had ended before the halt too.  When a
+    cleanup ends, a wait is over or a process runs its first instruction is the
+    schedule's to say, and all that follows from it is derived.  The evaluator has
+    generations without end, so no slot is retired.
 
     What a run cannot know it does not guess.  The evaluator has no limits, so
     that a mailbox was full, or that a process ended for want of memory, is an
@@ -144,6 +148,10 @@ type event =
   | Began of Value.address
       (** the wait of a slot is over and its next process, this one, is live *)
   | Halted of Value.address  (** the halt of its app ended the process *)
+  | Restarted of { due : Logical_time.ticks; processes : Value.address list }
+      (** the wait of the app, which was over at [due], is served: these processes, one
+          of each slot in the order of the slots, are live *)
+  | Stopped_by_host  (** the host stopped the app, for good *)
 
 (** [describe_event event] is one line of printable ASCII, whatever a
     recorded event holds. *)
@@ -194,7 +202,11 @@ type choice =
           themselves. *)
   | Halt of Value.address
       (** the halt of the app ends the process.  While it has one to end, no other
-          choice but a reading of the clock fits. *)
+          choice but a reading of the clock and a stop fits. *)
+  | Restart  (** the wait of the app, which is over, is served *)
+  | Stop
+      (** the host stops the app, which it may at any time.  A restart of the app that is
+          pending never comes; an app that has halted for good stays as it is. *)
 
 (** Why a choice cannot be. *)
 type misfit =
@@ -218,9 +230,11 @@ type misfit =
   | Not_a_reading
       (** the clock would go back, or be at its end, where nothing runs *)
   | Not_started  (** the process has yet to run its first instruction *)
-  | App_halted  (** no process of the app acts again and none is reached *)
+  | App_halted
+      (** the app has halted: this process never acts again, and nothing reaches it *)
   | Not_owed
-      (** no such start, cleanup, beginning or end by a halt is due to happen *)
+      (** no such start, cleanup, beginning, end by a halt or restart of the app is due to
+          happen *)
 
 type timer = { owner : Value.address; token : Mailbox.token }
 
@@ -230,12 +244,12 @@ type ending =
           no fault, and the end of any app whose processes serve others *)
   | Sleeps of { waiting : Value.address list; wake : Logical_time.ticks }
       (** every process waits or has ended, no timer is due, and at [wake], later
-          than the clock, a deadline comes, a timer is due or a slot's wait before
-          a restart is over *)
+          than the clock, a deadline comes, a timer is due or a wait before a restart is
+          over, a slot's or the app's *)
   | Schedule_ended of { ready : Value.address list; due : timer list; owed : choice list }
       (** these processes neither wait nor have ended, these timers are due, and
-          each of the choices [owed], which are of [Start], [Clean], [Begin] and
-          [Halt], fits: one or more of the three together; a choice of a process
+          each of the choices [owed], which are of [Start], [Clean], [Begin], [Halt] and
+          [Restart], fits: one or more of the three together; a choice of a process
           gives its next act, or [Evaluation_stopped] *)
   | Misfit of { choice : int; misfit : misfit }
       (** the schedule is refused at its choice of this number, from 0 *)

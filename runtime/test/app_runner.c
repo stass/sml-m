@@ -9,18 +9,19 @@
  * did that another process can tell (app_record.h), for the comparison of a
  * compiled app with the evaluator:
  *
- *	app_runner IMAGE FUEL OPTIONS [PACE]
+ *	app_runner IMAGE FUEL OPTIONS [PACE [STOP]]
  *
  * FUEL is the grant of each run and OPTIONS the configuration's option bits,
  * both decimal.  PACE is the count of ticks that the clock moves on by at each
  * reading, 0 where it is absent; when no process can act before a time that one
- * waits for, the clock moves to it.  A reading that moves the clock is the line
- * "clock" and its value, and a timer that is served the line "fired", its
- * process's slot and generation, its token and the count of its due times that it
- * was served for.  A device that signals its process, whose watch then fires, is
- * the line "signaled", its process's slot and generation, its place among those
- * of the process and the watch's token.  Each act is a line, which starts with
- * the slot and the generation of the process that acted:
+ * waits for, the clock moves to it.  From the clock value STOP on, if it is
+ * there, the host stops the app before the next run.  A reading that moves the
+ * clock is the line "clock" and its value, and a timer that is served the line
+ * "fired", its process's slot and generation, its token and the count of its due
+ * times that it was served for.  A device that signals its process, whose watch
+ * then fires, is the line "signaled", its process's slot and generation, its
+ * place among those of the process and the watch's token.  Each act is a line,
+ * which starts with the slot and the generation of the process that acted:
  *
  *	S G send process S G ANSWER
  *	S G send service N ANSWER
@@ -46,11 +47,16 @@
  *	S G cleaned COUNT TICKS
  *	S G begun
  *	S G started
+ *	restarted TICKS S G ...
+ *	stopped
  *
  * A process that is halted was ended by the halt of its app.  Cleaned is the last
  * unit of a cleanup, which discarded COUNT messages and firings and, where a
  * restart follows, begins the next process at TICKS; begun is that beginning; and
- * started is the first instruction of a process whose class restarts.
+ * started is the first instruction of a process whose class restarts.  Restarted
+ * is the start of the app again, whose wait was over at TICKS, with the slot and
+ * the generation of each process that is live from it on, and stopped is the
+ * host's stop of the app.
  * WORD and SERIAL are the address of a reply target.  ANSWER is the bytes of the
  * message as the receiver's ring or the target has them; "full"
  * and the count of the bytes that found no room; closed; or too_large.  BYTES are
@@ -81,6 +87,9 @@
 /* The fuel after which a program counts as one that does not end. */
 #define	FUEL_BOUND	50000000u
 
+/* When the host stops the app; SMLM_NEVER once it has, or where it does not. */
+static uint64_t	stop_at = SMLM_NEVER;
+
 static void
 print_reading(uint64_t now)
 {
@@ -90,6 +99,9 @@ print_reading(uint64_t now)
 		printf("clock %" PRIu64 "\n", now);
 	last = now;
 }
+
+/* The one app of the engine. */
+static const smlm_app_id_t	the_app = { .number = 1 };
 
 static int
 run(const section_file_t *file, uint32_t fuel, uint32_t options,
@@ -106,6 +118,12 @@ run(const section_file_t *file, uint32_t fuel, uint32_t options,
 	if (status != 0)
 		return (status);
 	do {
+		if (clock->now >= stop_at) {
+			stop_at = SMLM_NEVER;
+			puts("stopped");
+			if (smlm_stop(started.engine, the_app) != SMLM_OK)
+				abort();
+		}
 		more = engine_run_on(started.engine, clock, fuel, &r);
 		spent += r.spent;
 	} while (more && spent < FUEL_BOUND);
@@ -125,5 +143,15 @@ run(const section_file_t *file, uint32_t fuel, uint32_t options,
 int
 main(int argc, char *argv[])
 {
+	char *end;
+
+	if (argc == 6) {
+		stop_at = strtoull(argv[5], &end, 10);
+		if (end == argv[5] || *end != '\0') {
+			fputs("app_runner: STOP is no number\n", stderr);
+			return (RUNNER_FAILED);
+		}
+		argc--;
+	}
 	return (engine_runner_main("app_runner", argc, argv, run));
 }

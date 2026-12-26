@@ -932,6 +932,54 @@ let restarts =
         [ "process 0.2 is cleaned up, 0 discarded, the next begins at";
           "process 1.2 ends with the fault" ]
       "fun fails () = ignore (1 div 0)";
+    program "a restart of the app beside a timer, a kept address and an ended process"
+      [ restarting ~on_fault:Fault_policy_restart_app ~limit:2 (class_ "fails" "fails" ~mailbox:false);
+        class_ "holder" "holder" ~registrations:1; class_ "worker" "worker";
+        class_ "once" "once" ~mailbox:false ]
+      ~shows:
+        [ "starts again with process 0.1, process 1.1, process 2.1, process 3.1";
+          "process 1.1 looks up Services.worker: process 2.1"; "timer 2 of process 1.1 fires";
+          "process 1.2 sends 09 00 00 00 to process 2.2"; "process 3.2 returns" ]
+      "fun fails () = (Process.sleep (Time.fromMilliseconds 5); ignore (1 div 0))\n\
+       fun pass (self : int Process.mailbox, worker) =\n\
+       (ignore (Process.send (worker, Process.receive self)); pass (self, worker))\n\
+       fun holder ((), self : int Process.mailbox) =\n\
+       case Service.whereis Services.worker of\n\
+       NONE => ()\n\
+       | SOME worker =>\n\
+       let val _ = Process.sendEvery (self, Time.fromMilliseconds 2, 9) in pass (self, worker) end\n\
+       fun worker ((), self : int Process.mailbox) = (ignore (Process.receive self); worker ((), self))\n\
+       fun once () = ()";
+    program "a service used across a restart of the app"
+      [ class_ "client" "client";
+        restarting ~on_fault:Fault_policy_restart_app ~limit:2 (class_ "worker" "worker") ]
+      ~shows:
+        [ "process 1.0 is cleaned up, 2 discarded"; "process 0.1 sends 05 00 00 00 to Services.worker";
+          "process 1.2 receives 05 00 00 00"; "process 0.2 is ended by the halt of its app" ]
+      (teller
+     ^ "fun worker ((), self : int Process.mailbox) =\n\
+        (ignore (1 div Process.receive self); worker ((), self))\n\
+        fun client ((), self : int Process.mailbox) =\n\
+        (tell (3, [5, 5]); app (fn n => ignore (Service.send (Services.worker, n))) [0, 6, 7];\n\
+        ignore (Process.receive self))");
+    (* The other slot's waits tell what its history holds. *)
+    program "restarts of the app until the allowance is spent, beside a slot that restarts"
+      [ restarting ~limit:5 (class_ "often" "often" ~mailbox:false);
+        restarting ~on_fault:Fault_policy_restart_app ~limit:2 (class_ "fails" "fails" ~mailbox:false) ]
+      ~shows:
+        [ "starts again with process 0.2, process 1.1"; "starts again with process 0.4, process 1.2";
+          "process 1.2 is cleaned up, 0 discarded" ]
+      "fun after n = (Process.sleep (Time.fromMilliseconds n); ignore (1 div 0))\n\
+       fun often () = after 3\n\
+       fun fails () = after 6";
+    (* Only with the time until the halt has the first restart left the window. *)
+    program "a process that a halt ends was alive until then"
+      [ restarting ~limit:1 ~window_ms:6 (class_ "slow" "slow" ~mailbox:false);
+        restarting ~on_fault:Fault_policy_restart_app ~limit:1 (class_ "fails" "fails" ~mailbox:false) ]
+      ~shows:[ "process 0.2 is cleaned up, 0 discarded, the next begins at"; "process 0.3 begins" ]
+      "fun after n = (Process.sleep (Time.fromMilliseconds n); ignore (1 div 0))\n\
+       fun slow () = after 4\n\
+       fun fails () = after 9";
   ]
 
 (* ---- Replies ---- *)

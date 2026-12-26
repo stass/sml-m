@@ -69,9 +69,18 @@ uint64_t	recorded_instant(const smlm_peers_t *peers, uint32_t slot,
 void		recorded_cancel(const smlm_peers_t *peers, uint32_t slot,
     uint32_t token);
 
-/* Of a timer that is served, its firing; of a receive's deadline, nothing. */
+/*
+ * Of a timer that is served, its firing; of the wait of a slot that restarts, the
+ * beginning; of a receive's deadline and of the app's own wait, nothing.
+ */
 bool		recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot,
     uint32_t number);
+
+/*
+ * The start of the app again, whose wait was the entry served last: a process of
+ * each slot is live.
+ */
+void		recorded_restart(const smlm_peers_t *peers);
 
 /* A signal that fires the watch of the device in the row held. */
 void		recorded_serve_watch(const smlm_peers_t *peers,

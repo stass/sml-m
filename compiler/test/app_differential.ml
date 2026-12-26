@@ -85,6 +85,7 @@ let act_of_line classes line =
     | _ -> None
   in
   match String.split_on_char ' ' line with
+  | [ "stopped" ] -> { event = Stopped_by_host; found_no_room = None }
   | [ "clock"; value ] -> { event = Observed (number value); found_no_room = None }
   | [ "fired"; slot; generation; token; count ] ->
       { event =
@@ -109,6 +110,14 @@ let act_of_line classes line =
         | _ -> bad ()
       in
       { event; found_no_room = None }
+  | "restarted" :: due :: processes ->
+      let rec addresses = function
+        | slot :: generation :: rest -> address slot generation :: addresses rest
+        | [] -> []
+        | [ _ ] -> bad ()
+      in
+      { event = Restarted { due = number due; processes = addresses processes };
+        found_no_room = None }
   | slot :: generation :: words ->
       let act =
         match words with
@@ -203,23 +212,28 @@ let record_of classes output =
 
 (* ---- One run ---- *)
 
-(* [pace] is the ticks that each reading of the clock moves it on by. *)
-type run = { runner : string; fuel : int; options : int; pace : int }
+(* [pace] is the ticks that each reading of the clock moves it on by, and [stop] the
+   clock value from which the host stops the app. *)
+type run = { runner : string; fuel : int; options : int; pace : int; stop : int option }
 
-let run_text { runner; fuel; options; pace } =
-  Printf.sprintf "%s %d %d %d" runner fuel options pace
+let a_run ?(options = 0) ?(pace = 0) ?stop runner ~fuel = { runner; fuel; options; pace; stop }
+
+let arguments_of { fuel; options; pace; stop; _ } =
+  List.map string_of_int ([ fuel; options; pace ] @ Option.to_list stop)
+
+let run_text run = String.concat " " (run.runner :: arguments_of run)
 let single_step = 1
 let whole_grant = 1_000_000
 
 let runs =
   [
-    { runner = "app_runner_switch"; fuel = whole_grant; options = 0; pace = 0 };
-    { runner = "app_runner_switch"; fuel = 499; options = single_step; pace = 0 };
-    { runner = "app_runner_goto"; fuel = 1009; options = 0; pace = 0 };
-    { runner = "app_runner_tail"; fuel = 211; options = 0; pace = 0 };
-    { runner = "app_runner_tail"; fuel = whole_grant; options = single_step; pace = 0 };
-    { runner = "app_runner_collects"; fuel = whole_grant; options = 0; pace = 0 };
-    { runner = "app_runner_collects"; fuel = 307; options = 0; pace = 0 };
+    a_run "app_runner_switch" ~fuel:whole_grant;
+    a_run ~options:single_step "app_runner_switch" ~fuel:499;
+    a_run "app_runner_goto" ~fuel:1009;
+    a_run "app_runner_tail" ~fuel:211;
+    a_run ~options:single_step "app_runner_tail" ~fuel:whole_grant;
+    a_run "app_runner_collects" ~fuel:whole_grant;
+    a_run "app_runner_collects" ~fuel:307;
   ]
 
 (* What a program that reads the clock runs under too: the clock moves while the
@@ -228,32 +242,38 @@ let paced_runs =
   List.concat_map
     (fun pace ->
       List.map
-        (fun fuel -> { runner = "app_runner_switch"; fuel; options = 0; pace })
+        (fun fuel -> a_run ~pace "app_runner_switch" ~fuel)
         [ 17; 29; 43; 67; 101; 151 ])
     [ 1; 2; 5 ]
   @ [
-      { runner = "app_runner_goto"; fuel = 37; options = 0; pace = 1 };
-      { runner = "app_runner_tail"; fuel = 53; options = single_step; pace = 1 };
-      { runner = "app_runner_collects"; fuel = 41; options = 0; pace = 1 };
-      { runner = "app_runner_collects"; fuel = 97; options = 0; pace = 3 };
+      a_run ~pace:1 "app_runner_goto" ~fuel:37;
+      a_run ~options:single_step ~pace:1 "app_runner_tail" ~fuel:53;
+      a_run ~pace:1 "app_runner_collects" ~fuel:41;
+      a_run ~pace:3 "app_runner_collects" ~fuel:97;
     ]
 
 (* The grants of which some end before each step of a short program: from the
    cost of its dearest step on. *)
 let every_grant =
   List.init 64 (fun more ->
-      { runner = "app_runner_switch"; fuel = 12 + more; options = 0; pace = 0 })
+      a_run "app_runner_switch" ~fuel:(12 + more))
+
+(* The host stops the app at one moment after another: while it runs, in the midst of
+   a halt, while it waits to start again and once it has halted for good. *)
+let stopped_runs =
+  List.init 48 (fun ticks ->
+      a_run ~pace:1 ~stop:ticks "app_runner_switch" ~fuel:43)
 
 let image_file work_dir image =
   let path = Filename.concat work_dir "app.img" in
   Out_channel.with_open_bin path (fun channel -> Out_channel.output_string channel image);
   path
 
-let output_of ~runners ~image ({ runner; fuel; options; pace } : run) =
+let output_of ~runners ~image run =
   match
     Spawn.run
-      ~program:(Filename.concat runners runner)
-      ~arguments:[ image; string_of_int fuel; string_of_int options; string_of_int pace ]
+      ~program:(Filename.concat runners run.runner)
+      ~arguments:(image :: arguments_of run)
       ~environment:[] ~output_limit:4_000_000 ~seconds:60.
   with
   | Ok { ending = Exited 0; output; truncated = false } -> output
@@ -318,7 +338,9 @@ let mailboxes_hold ({ manifest = { classes; _ }; _ } : App_programs.t) lines =
       match event with
       | Acted { process; act } -> step index process act found_no_room
       | Halted process -> Queue.clear queues.(process.slot)
-      | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ -> ())
+      | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Restarted _
+      | Stopped_by_host ->
+          ())
     lines
 
 (* What the process of a slot does and is told, without the moments of what follows
@@ -328,7 +350,8 @@ let acts_of slot (events : App_run.event list) =
     (function
       | App_run.Acted { process; _ } | Fired { process; _ } | Signaled { process; _ } ->
           process.slot = slot
-      | Observed _ | Started _ | Cleaned _ | Began _ | Halted _ -> false)
+      | Observed _ | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _ | Stopped_by_host ->
+          false)
     events
 
 (* What became of each answer that the process of slot 0 waited for with a
@@ -359,10 +382,40 @@ let orders (events : App_run.event list) =
     match event with
     | Observed clock -> (clock, limit, arrived, said)
     | Acted { process; act } -> acted state process.slot act
-    | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ -> state
+    | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _
+    | Stopped_by_host ->
+        state
   in
   let _, _, _, said = List.fold_left step (0, 0, None, []) events in
   said
+
+(* Said of a run in which the host stops the app while nothing but its wait before it
+   starts again is left: the last halt had ended every process, and time alone
+   goes on. *)
+let stopped_in_the_wait = "the host stops an app that waits to start again"
+
+let at_the_stop app (events : App_run.event list) =
+  let is_stop event = event = App_run.Stopped_by_host in
+  let rec before = function
+    | event :: rest when not (is_stop event) -> event :: before rest
+    | _ :: _ | [] -> []
+  in
+  let has_halted halted : App_run.event -> bool = function
+    | Halted _ -> true
+    | Restarted _ -> false
+    | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _
+    | Stopped_by_host ->
+        halted
+  in
+  let events_before = before events in
+  let halted = List.fold_left has_halted false events_before in
+  if not (halted && List.exists is_stop events) then []
+  else
+    match App_run.compare app { events = events_before; whole = true } with
+    | Differs { evaluated = Wakes_at _; _ } -> [ stopped_in_the_wait ]
+    | Differs { evaluated = Has _ | Cannot_act _ | Stops _ | Timer_due _ | Owes _; _ }
+    | Agrees | Agrees_as_prefix | Undecided _ ->
+        []
 
 (* ---- One program ---- *)
 
@@ -450,6 +503,7 @@ let run_program ?runs:stated ~runners ~work_dir ~builds tally (program : App_pro
     tally.said <-
       List.map App_run.describe_event events
       @ (if reads_the_clock program then orders events else [])
+      @ at_the_stop (Lazy.force app) events
       @ tally.said
   in
   List.iter
@@ -510,7 +564,7 @@ let started ~runners ~work_dir options text =
     | _ -> cost
   in
   let output =
-    output_of ~runners ~image { runner = "app_runner_counts"; fuel = whole_grant; options = 0; pace = 0 }
+    output_of ~runners ~image (a_run "app_runner_counts" ~fuel:whole_grant)
   in
   List.fold_left count { heap = 0; region = 0; copies = 0 } (String.split_on_char '\n' output)
 
@@ -568,22 +622,32 @@ let seeds =
     "exact_refused"; "outcome_unwritten"; "token_kept"; "firing_lost"; "canceled_live";
     "timeout_leaves_target"; "any_serial"; "watch_owes_nothing";
     "ring_stays"; "discards_uncounted"; "serial_afresh"; "wait_constant"; "allowance_short";
-    "wall_clock"; "alive_from_beginning" ]
+    "wall_clock"; "alive_from_beginning"; "charged_to_all"; "app_wait_from_fault";
+    "stop_keeps_restart" ]
 
 (* The first program whose comparison finds the runner's fault, and what it
-   finds.  One that the fault keeps from its end says nothing. *)
+   finds.  One that the fault keeps from its end says nothing, and neither does a
+   run in which the runner without the fault differs too. *)
 let caught ~runners ~work_dir seed programs =
   let runner = "app_runner_seed_" ^ seed in
-  let still = { runner; fuel = whole_grant; options = 0; pace = 0 } in
-  let paced = List.map (fun run -> { run with runner }) paced_runs in
-  let differs (program : App_programs.t) image run =
+  let still = a_run runner ~fuel:whole_grant in
+  let seeded = List.map (fun run -> { run with runner }) in
+  let paced = seeded paced_runs and stopped = seeded stopped_runs in
+  let differs (program : App_programs.t) app image run =
     match recorded ~runners ~image program.manifest.classes run with
     | exception Failed _ -> None
     | { whole = false; _ } -> None
     | record -> (
-        match judged program (evaluated program) record with
+        match judged program (Lazy.force app) record with
         | () -> None
-        | exception Failed text -> Some (program.name ^ ": " ^ text))
+        | exception Failed text ->
+            let sound = { run with runner = "app_runner_switch" } in
+            (try
+               judged program (Lazy.force app)
+                 (recorded ~runners ~image program.manifest.classes sound)
+             with Failed text ->
+               fail "%s, without the fault, %s: %s" program.name (run_text sound) text);
+            Some (program.name ^ ": " ^ text))
   in
   List.find_map
     (fun (program : App_programs.t) ->
@@ -591,8 +655,10 @@ let caught ~runners ~work_dir seed programs =
       | Not_built _ -> None
       | Image bytes ->
           let image = image_file work_dir bytes in
-          List.find_map (differs program image)
-            (still :: (if reads_the_clock program then paced else [])))
+          let app = lazy (evaluated program) in
+          List.find_map (differs program app image)
+            ((still :: (if reads_the_clock program then paced else []))
+            @ if List.memq program App_programs.restarts then stopped else []))
     programs
 
 (* ---- All ---- *)
@@ -666,6 +732,13 @@ let () =
       with Failed text -> failed (program.name ^ " under every grant") text)
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
   (try bluetooth_costs_hold ~runners ~work_dir with Failed text -> failed "costs" text);
+  let stopped = { runs = 0; events = 0; said = [] } in
+  List.iter
+    (fun (program : App_programs.t) ->
+      try run_program ~runs:stopped_runs ~runners ~work_dir ~builds:[ List.hd builds ] stopped program
+      with Failed text -> failed (program.name ^ ", stopped") text)
+    App_programs.restarts;
+  if not (says stopped stopped_in_the_wait) then failed "stopped runs" "none stops an app that waits";
   let state = Random.State.make [| seed |] in
   let built = ref 0 and refused = ref 0 and exchanging = ref 0 in
   for number = 1 to generated_programs do
@@ -689,7 +762,7 @@ let () =
   List.iter
     (fun seed ->
       match caught ~runners ~work_dir seed written with
-      | Some what -> Printf.printf "app_differential: seed %s caught by %s\n" seed what
+      | Some what -> Printf.printf "app_differential: seed %s caught by %s\n%!" seed what
       | None -> failed ("seed " ^ seed) "not caught"
       | exception Failed text -> failed ("seed " ^ seed) text)
     seeds;

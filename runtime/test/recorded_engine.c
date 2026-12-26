@@ -25,6 +25,13 @@
 	smlm_interpret((process), (quantum), (stop)))
 #define	smlm_peers_clean(peers, slot, code)				\
 	recorded_clean((peers), (slot), (code))
+/*
+ * Its one use is the start of an app again, whose record is called a there and
+ * has every process prepared.
+ */
+#define	smlm_sched_wake_marked(sched, app, marks, count)		\
+	(recorded_restart(a->peers),					\
+	smlm_sched_wake_marked((sched), (app), (marks), (count)))
 #ifdef SMLM_RECORD_SEED_ALLOWANCE_SHORT
 /* Seeded fault: a slot has one restart fewer than its class states. */
 static smlm_after_end_t
@@ -68,6 +75,36 @@ end_since_clearing(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
 }
 #define	smlm_peers_clear(slot)	timed_clear((slot), run->e->clock)
 #define	smlm_restarts_end	end_since_clearing
+#endif
+#ifdef SMLM_RECORD_SEED_APP_WAIT_FROM_FAULT
+/*
+ * Seeded fault: the wait of an app that starts again counts from the fault that
+ * asked for it, and not from the last cleanup.
+ */
+static uint64_t	faulted_at;
+
+static smlm_after_end_t
+timed_end(smlm_restarts_t *r, smlm_end_kind_t how, bool ran, uint64_t clock,
+    bool retired, bool app_spent)
+{
+	if (how == SMLM_END_KIND_FAULT)
+		faulted_at = clock;
+	return (smlm_restarts_end(r, how, ran, clock, retired, app_spent));
+}
+
+static void
+wait_from_fault(const smlm_peers_t *peers, uint32_t slot)
+{
+	const smlm_process_slot_t *s = &peers->slots[slot];
+	const uint64_t due = faulted_at + s->restarts->wait;
+
+	smlm_peers_wait_to_restart(peers, slot);
+	/* A due time is later than the clock. */
+	smlm_peers_set_timer(peers, smlm_slot_restart_entry(s),
+	    due > *peers->clock ? due : *peers->clock + 1);
+}
+#define	smlm_restarts_end		timed_end
+#define	smlm_peers_wait_to_restart	wait_from_fault
 #endif
 
 #include "engine.c"
