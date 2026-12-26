@@ -413,10 +413,109 @@ test_pieces(smlm_unit_t *unit)
 	}
 }
 
+/* Hears a report's lines up to the one that starts with text. */
+static void
+hear_until(smlm_ready_report_t *r, uint64_t now, const char *text)
+{
+	const char *bytes = "";
+	size_t count = 0;
+
+	while (strncmp(bytes, text, strlen(text)) != 0) {
+		smlm_ready_report_took(r, count);
+		bytes = smlm_ready_report_next(r, now, 1, &count);
+		if (bytes == NULL)
+			abort();
+		memcpy(said.bytes + said.count, bytes, count);
+		said.count += count;
+		said.bytes[said.count] = '\0';
+	}
+	smlm_ready_report_took(r, count);
+}
+
 /*
- * What a report says is read before its first line: a change while the console
- * has no room is in the next one, which comes after the pause; and what does not
- * change is said once.
+ * A process is read when its line is made, and all its lines are of that moment:
+ * a change before is in them, and a change behind them is in the next report.
+ * How many there are is read before the first line.
+ */
+static void
+test_change_within(smlm_unit_t *unit)
+{
+	const smlm_ready_start_t start = found(SMLM_SLOT_SLOT_STATE_PRESENT,
+	    true);
+	smlm_engine_t e = three();
+	smlm_ready_report_t r;
+
+	begin(&r, &start, &e, SMLM_OK);
+	hear_until(&r, 0, "app running");
+	e.processes[0].restarts = 7;
+	hear_until(&r, 0, "process 00000002");
+	SMLM_CHECK(unit, strstr(said.bytes,
+	    "process 00000000 00000001 live 00000007 00000000\n") != NULL);
+	/* Between the lines of a process: another has ended in its slot. */
+	e.processes[2].end = SMLM_END_RETURNED;
+	e.processes[2].restarts = 1;
+	e.processes[3] = e.processes[0];
+	e.app.processes = 4;
+	forget();
+	hear(&r, 0, 1, SAID);
+	SMLM_CHECK(unit, strcmp(said.bytes, "faulted divide_by_zero 00001234\n"
+	    "caller 00000040\nend\n") == 0);
+	SMLM_CHECK(unit, smlm_ready_report_wake(&r, 0) == PAUSE);
+	forget();
+	hear(&r, PAUSE, 1, SAID);
+	SMLM_CHECK(unit, strstr(said.bytes,
+	    "process 00000002 00000002 stopped 00000001 00000001\nreturned\n"
+	    "process 00000003 00000001 live 00000007 00000000\nend\n") != NULL);
+	SMLM_CHECK(unit, smlm_ready_report_wake(&r, PAUSE) == SMLM_NEVER);
+}
+
+/* Whatever changes of one process, the first or the last listed, is a report. */
+static void
+test_each_change(smlm_unit_t *unit)
+{
+	static const smlm_process_health_t changes[] = {
+		{ .state = SMLM_PROCESS_RESTARTING, .end = SMLM_END_RETURNED,
+		    .restarts = 1, .faults = 1 },
+		{ .state = SMLM_PROCESS_STOPPED, .end = SMLM_END_STOPPED,
+		    .restarts = 1, .faults = 1 },
+		{ .state = SMLM_PROCESS_STOPPED, .end = SMLM_END_RETURNED,
+		    .restarts = 2, .faults = 1 },
+		{ .state = SMLM_PROCESS_STOPPED, .end = SMLM_END_RETURNED,
+		    .restarts = 1, .faults = 2 },
+	};
+	static const uint32_t places[] = { 0, SMLM_SLOT_REPORT_PROCESSES - 1 };
+	const smlm_ready_start_t start = found(SMLM_SLOT_SLOT_STATE_PRESENT,
+	    true);
+	smlm_ready_report_t r;
+	smlm_engine_t e;
+
+	for (size_t i = 0; i < sizeof(changes) / sizeof(changes[0]); i++) {
+		for (size_t k = 0; k < sizeof(places) / sizeof(places[0]); k++) {
+			e = (smlm_engine_t){ .app = {
+			    .state = SMLM_APP_RUNNING, .processes = PROCESSES } };
+			for (uint32_t p = 0; p < PROCESSES; p++)
+				e.processes[p] = (smlm_process_health_t){
+				    .state = SMLM_PROCESS_STOPPED,
+				    .end = SMLM_END_RETURNED, .restarts = 1,
+				    .faults = 1 };
+			begin(&r, &start, &e, SMLM_OK);
+			hear(&r, 0, 1, SAID);
+			SMLM_CHECK(unit,
+			    smlm_ready_report_wake(&r, 0) == SMLM_NEVER);
+			e.processes[places[k]] = changes[i];
+			SMLM_CHECK(unit,
+			    smlm_ready_report_wake(&r, 0) == PAUSE);
+			hear(&r, PAUSE, 1, SAID);
+			SMLM_CHECK(unit,
+			    smlm_ready_report_wake(&r, PAUSE) == SMLM_NEVER);
+		}
+	}
+}
+
+/*
+ * The app's state is read before the first line: a change of it while the console
+ * has no room is in the next report, which comes after the pause; and what does
+ * not change is said once.
  */
 static void
 test_change(smlm_unit_t *unit)
@@ -436,8 +535,6 @@ test_change(smlm_unit_t *unit)
 	SMLM_CHECK(unit, smlm_ready_report_next(&r, 1, 1, &count) == bytes);
 	SMLM_CHECK(unit, smlm_ready_report_wake(&r, 1) > 1);
 	SMLM_CHECK(unit, smlm_ready_report_wake(&r, 1) < PAUSE);
-	e.processes[0] = (smlm_process_health_t){ .class_index = 1,
-	    .state = SMLM_PROCESS_STOPPED, .end = SMLM_END_RETURNED };
 	e.app.state = SMLM_APP_STOPPED;
 	hear(&r, 1, 1, SAID);
 	SMLM_CHECK(unit, strcmp(said.bytes, PRESENT THREE) == 0);
@@ -502,6 +599,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_names),
 	SMLM_UNIT_CASE(test_processes),
 	SMLM_UNIT_CASE(test_pieces),
+	SMLM_UNIT_CASE(test_change_within),
+	SMLM_UNIT_CASE(test_each_change),
 	SMLM_UNIT_CASE(test_change),
 	SMLM_UNIT_CASE(test_opening),
 };

@@ -12,7 +12,8 @@
 # So no code between two polls of a stop is fetched from flash.
 #
 # With --write it writes two parts of a memory script, which name the input
-# section of each such function and constant of the firmware's archives.
+# section of each such function, and of each such constant of the firmware's
+# archives.
 # They come from a link that places all code in RAM, and serve every
 # firmware of the port; the stack bound refuses one that runs any of the
 # functions while an engine runs (running_from_flash).  With --placed it refuses a
@@ -28,9 +29,9 @@
 # flash and read there as an image's bytes are: no graph of calls shows it, and
 # nothing refuses it.
 #
-# Not seen: the code of the firmware's own objects and of the run-time library,
-# which stays in RAM, a function that shares its input section with one that runs,
-# and the text that the linker merges.
+# Not seen: the constants of the firmware's own objects and the code of the
+# run-time library, which stay in RAM, a function that shares its input section
+# with one that runs, and the text that the linker merges.
 #
 # The map is the linker's, of the same link.  Every input is untrusted, as in the
 # stack bound.
@@ -44,31 +45,37 @@
 require_relative "stack_bound"
 
 module OnceCode
-  # An input section as the linker placed it: the object of an archive it came
-  # from, its name, and its addresses.
+  # An input section as the linker placed it: the object it came from, as a
+  # memory script names it, with a colon before one of an archive; its name, and
+  # its addresses.
   Input = Data.define(:object, :name, :start, :size) do
     def cover?(address) = address >= start && address < start + size
     def constant? = name.start_with?(".rodata.")
-    def pattern = "*:#{object}(#{name})"
+    def archived? = object.start_with?(":")
+    def pattern = "*#{object}(#{name})"
   end
 
   # A line of the map: address, load address, size, alignment, and for an input
   # section its archive, object and name, here a function's or a constant's.
   LINE = /\A\s*(\h+)\s+\h+\s+(\h+)\s+\d+\s+(\S+)\(([\w.+-]+)\):\((\.(?:text|rodata)\.[\w.$]+)\)\s*\z/
 
+  # The same for a function of an object that is in no archive.
+  OWN = /\A\s*(\h+)\s+\h+\s+(\h+)\s+\d+\s+\S*(\/[\w.+-]+):\((\.text\.[\w.$]+)\)\s*\z/
+
   # The same for a section that holds the functions of a whole object.
   WHOLE = /\A\s*\h+\s+\h+\s+(\h+)\s+\d+\s+(\S+)\(([\w.+-]+)\):\(\.text\)\s*\z/
 
-  # The sections of one function or constant each that the map places from
-  # archives other than the run-time library's.
+  # The sections of one function each that the map places, and of one constant each
+  # from archives, but for the run-time library's.
   def self.inputs(map, library)
     found = map.each_line.filter_map do |line|
-      match = line.match(LINE) or next
-      next if library.include?(match[3]) || match[2].to_i(16).zero?
+      match = line.match(LINE) || line.match(OWN) or next
+      start, size, *archive, object, name = match.captures
+      next if library.include?(archive.first) || size.to_i(16).zero?
 
-      Input.new(object: match[4], name: match[5], start: match[1].to_i(16), size: match[2].to_i(16))
+      Input.new(object: archive.empty? ? object : ":#{object}", name:, start: start.to_i(16), size: size.to_i(16))
     end
-    raise StackBound::Error, "the map places no function of an archive" if found.empty?
+    raise StackBound::Error, "the map places no function of an archive" if found.none?(&:archived?)
 
     whole = map.each_line.filter_map { |line| line.match(WHOLE) }.find { |m| m[1].to_i(16).positive? && !library.include?(m[2]) }
     raise StackBound::Error, "#{whole[3]} has one section for all its functions: a build directory configured with other flags?" if whole

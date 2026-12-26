@@ -1,7 +1,8 @@
 item(id: :ready_report_read_as_written, title: "The ready-made firmware's report holds a copy of 64 processes", severity: :low) {
   tag(name: :simplify).
   idea(name: :read_as_written, claim: "Reading each process's health when its line is made, not all of them when the report begins, frees 2880 of the report's 3272 bytes of SRAM on the RP2040 and the nRF54L15; the tests of the report and a decision whether its lines may be of different moments settle it",
-       verdict: :untested, evidence: "").
+       verdict: :implemented, evidence: "3,008 of the report's 3,592 bytes on the RP2040").
+  closed(as: :done, note: "A process is read when its line is made; design 28 says what of a report is of one moment. Of what was said the firmware keeps one byte a process and one sum of the counts.").
   body(text: """
     runtime/ports/readymade/report.h: the size is derived, 64 processes of the format
     (report_processes) with 28 bytes of health, 4 callers and their count each, 129 bytes of a

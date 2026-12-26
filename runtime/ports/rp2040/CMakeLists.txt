@@ -552,10 +552,13 @@ set_target_properties(rp2040_ready_in_ram PROPERTIES SMLM_ALL_IN_RAM ON
 smlm_once_code(rp2040_ready_in_ram ${smlm_rp2040_image}
     ${smlm_rp2040_running} WRITE ${smlm_rp2040_once}/once_code.ld
     WRITE_CONSTANTS ${smlm_rp2040_once}/once_constants.ld)
+# The check finds in that link a function of the firmware's own and one of an
+# archive's.
 smlm_once_code_test(once_code_rp2040_ready_in_ram rp2040_ready_in_ram
     ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
 set_tests_properties(once_code_rp2040_ready_in_ram PROPERTIES
-    PASS_REGULAR_EXPRESSION "once_in_ram: nothing that runs reaches")
+    PASS_REGULAR_EXPRESSION
+    "once_in_ram: nothing that runs reaches [*]/ready[.]c[.]obj.*once_in_ram: nothing that runs reaches [*]:")
 
 smlm_rp2040_ready(ready_pico board_pico.c "Raspberry Pi Pico")
 smlm_rp2040_ready(ready board_kb2040.c "KB2040")

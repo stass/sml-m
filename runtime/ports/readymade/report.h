@@ -44,9 +44,9 @@ struct smlm_ready_radio {
 typedef void smlm_ready_look_at_radio_t(smlm_ready_radio_t *now);
 
 /*
- * What a report states, read once before its first line.  load is the kind of
- * the line that says what became of a present slot's image: damaged, refused or
- * app.
+ * What a report states that is read before its first line; each process is read
+ * when its line is made.  load is the kind of the line that says what became of
+ * a present slot's image: damaged, refused or app.
  */
 typedef struct smlm_ready_state smlm_ready_state_t;
 
@@ -57,11 +57,29 @@ struct smlm_ready_state {
 	const char		*rule;		/* of a refusal */
 	smlm_device_refusal_t	refusal;
 	smlm_app_health_t	app;
-	smlm_process_health_t	processes[SMLM_SLOT_REPORT_PROCESSES];
-	uint32_t		callers[SMLM_SLOT_REPORT_PROCESSES]
-				    [SMLM_HEALTH_CALLERS];
-	uint8_t			caller_counts[SMLM_SLOT_REPORT_PROCESSES];
 	smlm_ready_radio_t	radio;
+};
+
+/* The process whose lines are being made, of one moment. */
+typedef struct smlm_ready_process smlm_ready_process_t;
+
+struct smlm_ready_process {
+	smlm_process_health_t	health;
+	uint32_t		callers[SMLM_HEALTH_CALLERS];
+	uint32_t		caller_count;
+};
+
+/*
+ * What the last report said of the processes, for telling whether it still
+ * holds: of each its state and the kind of its last end, in one byte, and the
+ * sum of the restarts and the faults of all.  Neither count ever falls, so the
+ * sum is the same only while each of them is.
+ */
+typedef struct smlm_ready_told smlm_ready_told_t;
+
+struct smlm_ready_told {
+	uint64_t		counts;
+	uint8_t			ways[SMLM_SLOT_REPORT_PROCESSES];
 };
 
 /*
@@ -72,8 +90,9 @@ struct smlm_ready_state {
  * opening is the opening of the console that is served, 0 while it is closed.
  * While telling, last is the kind of the report's last line, index how many
  * processes or entries of the board's table are behind it and names how many of
- * those were named; callers how many callers of the last process are; and line
- * has the bytes, from sent to length, that the console has not taken.
+ * those were named; process the last of the processes and callers how many of
+ * its callers were said; and line has the bytes, from sent to length, that the
+ * console has not taken.
  */
 typedef struct smlm_ready_report smlm_ready_report_t;
 
@@ -95,6 +114,8 @@ struct smlm_ready_report {
 	uint32_t		 length;
 	char			 line[SMLM_SLOT_ANSWER_LINE_BYTES];
 	smlm_ready_state_t	 state;
+	smlm_ready_process_t	 process;
+	smlm_ready_told_t	 told;
 };
 
 /*

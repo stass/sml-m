@@ -2323,8 +2323,8 @@ endforeach()
 # over the engine, and test_ready_report over an engine of its own, with the table
 # of each board that has the firmware.  Their seeds: an image taken whatever its
 # digest; the name that an image asked for among the lines; a new opening of the
-# console unseen while a report goes on; a report of every change; and a state
-# read within a report.
+# console unseen while a report goes on; a report of every change; and a process
+# read again between two of its lines.
 function(smlm_ready_test name test)
 	if(NOT TARGET ${name})
 		add_executable(${name} ${test}.c)
@@ -2366,7 +2366,7 @@ foreach(seed_case IN ITEMS "digest|test_ready_start|test_damaged"
     "asked_name|test_ready_report|test_names"
     "opening|test_ready_report|test_opening"
     "no_pause|test_ready_report|test_change"
-    "late_look|test_ready_report|test_change")
+    "late_look|test_ready_report|test_change_within")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 test)

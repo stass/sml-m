@@ -4952,7 +4952,8 @@ Run from repo root.
   `arm-m/once_code.rb` (`smlm_once_code`, in stack_bound.cmake) reads
   `rp2040_ready_in_ram.elf` + its map and writes
   `ports/rp2040/once/once_{code,constants}.ld` in the build dir, which `rp2040.ld`
-  includes in `.load`, `.load_constants`: the functions of our archives that neither
+  includes in `.load`, `.load_constants`: the functions of our archives and of the
+  firmware's own objects (`ready.c`) that neither
   `smlm_run`, the idle nor a handler reaches (but `smlm_trace_*`: `SPARED`), and the
   constants no running code holds the address of. A board's table (`board_*.c`) lies in flash by
   name in `rp2040.ld` (`devices`, `units`, their literals): keep those names in a new one. New running code needs nothing.

@@ -176,6 +176,65 @@ process_word(uint32_t state)
 	return (info.name);
 }
 
+/* ---- the processes ------------------------------------------------------- */
+
+/* The one app of this firmware. */
+static const smlm_app_id_t the_app = { .number = 1 };
+
+/* How many of the app's processes a report lists. */
+static uint32_t
+listed(const smlm_ready_report_t *r)
+{
+	return (r->state.app.processes < SMLM_SLOT_REPORT_PROCESSES ?
+	    r->state.app.processes : SMLM_SLOT_REPORT_PROCESSES);
+}
+
+static_assert(SMLM_PROCESS_RESTARTING < 16 && SMLM_END_STOPPED < 16,
+    "a process's state and the kind of its end share a byte");
+
+/* A process's state and the kind of its last end. */
+static uint8_t
+way_of(const smlm_process_health_t *p)
+{
+	return ((uint8_t)(p->state << 4 | p->end));
+}
+
+static uint64_t
+counts_of(const smlm_process_health_t *p)
+{
+	return ((uint64_t)p->restarts + p->faults);
+}
+
+/* Reads the next process, and notes what its lines are to say. */
+static void
+read_process(smlm_ready_report_t *r)
+{
+	smlm_ready_process_t *p = &r->process;
+
+	(void)smlm_health_process(r->engine, the_app, r->index, &p->health);
+	p->caller_count = smlm_health_callers(r->engine, the_app, r->index,
+	    p->callers);
+	r->told.ways[r->index] = way_of(&p->health);
+	r->told.counts += counts_of(&p->health);
+	r->callers = 0;
+}
+
+/* Whether the engine says of a process what the last report did not. */
+static bool
+processes_changed(const smlm_ready_report_t *r)
+{
+	smlm_process_health_t is;
+	uint64_t counts = 0;
+
+	for (uint32_t i = 0; i < listed(r); i++) {
+		(void)smlm_health_process(r->engine, the_app, i, &is);
+		if (way_of(&is) != r->told.ways[i])
+			return (true);
+		counts += counts_of(&is);
+	}
+	return (counts != r->told.counts);
+}
+
 /* ---- the report --------------------------------------------------------- */
 
 /* The next name of the need's kind that the board can give, or none. */
@@ -230,7 +289,7 @@ after_need(smlm_ready_report_t *r)
 static bool
 process_line(smlm_ready_report_t *r)
 {
-	const smlm_process_health_t *p = &r->state.processes[r->index];
+	const smlm_process_health_t *p = &r->process.health;
 
 	if (r->index == r->state.app.processes)
 		return (false);
@@ -239,6 +298,7 @@ process_line(smlm_ready_report_t *r)
 		    r->state.app.processes - r->index);
 		return (true);
 	}
+	read_process(r);
 	begin(r, SMLM_SLOT_LINE_KIND_PROCESS);
 	add_word(r, r->index);
 	add_word(r, p->class_index);
@@ -253,12 +313,10 @@ process_line(smlm_ready_report_t *r)
 static bool
 after_fault(smlm_ready_report_t *r)
 {
-	const uint32_t process = r->index - 1;
-
-	if (r->callers == r->state.caller_counts[process])
+	if (r->callers == r->process.caller_count)
 		return (process_line(r));
 	word_line(r, SMLM_SLOT_LINE_KIND_CALLER,
-	    r->state.callers[process][r->callers++]);
+	    r->process.callers[r->callers++]);
 	return (true);
 }
 
@@ -266,8 +324,13 @@ after_fault(smlm_ready_report_t *r)
 static bool
 after_process(smlm_ready_report_t *r)
 {
-	const smlm_process_health_t *p = &r->state.processes[r->index - 1];
+	const smlm_process_health_t *p = &r->process.health;
 
+#ifdef SMLM_READYMADE_SEED_LATE_LOOK
+	/* Seeded fault: a process is read again between two of its lines. */
+	(void)smlm_health_process(r->engine, the_app, r->index - 1,
+	    &r->process.health);
+#endif
 	if (p->end == SMLM_END_RETURNED) {
 		plain_line(r, SMLM_SLOT_LINE_KIND_RETURNED);
 		return (true);
@@ -276,7 +339,6 @@ after_process(smlm_ready_report_t *r)
 		begin(r, SMLM_SLOT_LINE_KIND_FAULTED);
 		add_name(r, p->fault);
 		add_word(r, p->fault_at);
-		r->callers = 0;
 		return (true);
 	}
 	return (process_line(r));
@@ -416,39 +478,20 @@ open_report(smlm_ready_report_t *r)
 	put_text(r, r->identity);
 	r->last = SMLM_SLOT_LINE_KIND_IDENTITY;
 	r->index = r->names = 0;
+	r->told.counts = 0;
 	r->telling = true;
 }
 
 /* ---- the state ---------------------------------------------------------- */
 
-static uint32_t
-listed(const smlm_ready_report_t *r)
-{
-	return (r->state.app.processes < SMLM_SLOT_REPORT_PROCESSES ?
-	    r->state.app.processes : SMLM_SLOT_REPORT_PROCESSES);
-}
-
-/* The one app of this firmware. */
-static const smlm_app_id_t the_app = { .number = 1 };
-
-/*
- * Reads what the radio and the engine say now, of the app and the processes
- * listed.
- */
+/* Reads what the radio says now, and the engine of the app. */
 static void
 look(smlm_ready_report_t *r)
 {
 	if (r->look_at_radio != NULL)
 		r->look_at_radio(&r->state.radio);
-	if (r->engine == NULL)
-		return;
-	(void)smlm_health_app(r->engine, the_app, &r->state.app);
-	for (uint32_t i = 0; i < listed(r); i++) {
-		(void)smlm_health_process(r->engine, the_app, i,
-		    &r->state.processes[i]);
-		r->state.caller_counts[i] = (uint8_t)smlm_health_callers(
-		    r->engine, the_app, i, r->state.callers[i]);
-	}
+	if (r->engine != NULL)
+		(void)smlm_health_app(r->engine, the_app, &r->state.app);
 }
 
 static bool
@@ -470,24 +513,12 @@ radio_changed(const smlm_ready_report_t *r)
 static bool
 engine_changed(const smlm_ready_report_t *r)
 {
-	const smlm_process_health_t *was;
-	smlm_process_health_t is;
 	smlm_app_health_t app;
 
 	if (r->engine == NULL || !smlm_health_app(r->engine, the_app, &app))
 		return (false);
-	if (app.state != r->state.app.state ||
-	    app.processes != r->state.app.processes)
-		return (true);
-	for (uint32_t i = 0; i < listed(r); i++) {
-		was = &r->state.processes[i];
-		if (smlm_health_process(r->engine, the_app, i, &is) &&
-		    (is.state != was->state || is.end != was->end ||
-		    is.restarts != was->restarts ||
-		    is.faults != was->faults))
-			return (true);
-	}
-	return (false);
+	return (app.state != r->state.app.state ||
+	    app.processes != r->state.app.processes || processes_changed(r));
 }
 
 static bool
@@ -560,10 +591,6 @@ smlm_ready_report_next(smlm_ready_report_t *r, uint64_t now, uint32_t opening,
 		r->again = now + r->pause;
 		open_report(r);
 	}
-#ifdef SMLM_READYMADE_SEED_LATE_LOOK
-	/* Seeded fault: the state is read again within a report. */
-	look(r);
-#endif
 	if (r->sent == r->length && !next_line(r)) {
 		r->telling = false;
 		return (NULL);
