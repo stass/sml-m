@@ -1,0 +1,21 @@
+item(id: :esp32_s3_flash_size_from_the_board_row, title: "smlm takes the size of an ESP32-S3 board's flash from the board's row, not from the flash part", severity: :low) {
+  tag(name: :portability).
+  tag(name: :residual).
+  body(text: """
+    The ROM's loader has to be told how large the flash is. The vendor's tool asks the flash
+    part for its identity by moving the chip's SPI block register by register; design 33
+    keeps that authority out of smlm, whose writes of registers are three named operations.
+    smlm tells the loader the size that spec/slot states for the board that the identity
+    line names, and the firmware checks at each start that its slot lies within the size
+    that the part's identity states; one that does not fit starts no program and says so.
+
+    Left open: a chip that carries the firmware of a board with more flash, loaded before
+    anyone has read that report. A write can then pass the end of its flash and fall on its
+    own firmware. Consequence: that board's firmware is damaged and is installed again;
+    nothing is written that cannot be undone, and no other board is touched.
+
+    What would close it: the identity asked by smlm as a named operation, with the SPI
+    block's registers saved and put back. Declined for the hazard of a wrong command sent
+    to the flash part, whose status holds bits that are set once.
+  """).
+}

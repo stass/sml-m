@@ -8,10 +8,17 @@ item(id: :esp32_s3_panel_pulse_at_power_up, title: "The Matrix Portal S3 enables
     cannot hold against. A panel that has power then lights whatever pair of rows its latch
     holds, for that long.
 
-    Design 33 states it as a limit and design 29 asks for a pulse with a stated bound. To do
+    Design 34 states it as a limit and design 29 asks for a pulse with a stated bound. To do
     on a board (plan E1.9): the pad's waveform while power comes up, with the panel fed by
-    the board and by a supply of its own, and what the panel shows. A pulse far longer than
-    the datasheet's figure, or one that repeats, means that the board's table offers no
-    HUB75 entry until hardware gates the line.
+    the board's terminals, and what the panel shows. A pulse far longer than the datasheet's
+    figure, or one that repeats, means that the board's table offers no HUB75 entry until
+    hardware gates the line.
+
+    The promise of a dark panel is for one supply, the board's terminals feeding the panel.
+    The pull-up lies on the chip's side of the level shifter, so with the board unpowered
+    and the panel on a supply of its own nothing of the board's holds the panel's enable
+    input (net OE). Design 34 promises nothing of that wiring and the board's page says so.
+    Measured on the same day, for that sentence and required of nothing: the enable line at
+    the panel's input in that state, and what the panel shows.
   """).
 }

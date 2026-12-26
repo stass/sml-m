@@ -1,0 +1,26 @@
+item(id: :esp32_s3_cut_installation, title: "What an installation of the ESP32-S3's firmware leaves when it is cut inside its last write", severity: :medium) {
+  tag(name: :portability).
+  tag(name: :residual).
+  body(text: """
+    Nothing judges a firmware at a start: the chip's ROM checks only the part of the file
+    that it copies to RAM, and under the emulator it reported a digest that differed and
+    started the firmware all the same. Design 33 therefore promises of an installation that
+    was cut only its repair: the chip's loader does not depend on flash, the lines or BOOT
+    with RESET reach it, and the same installation run again writes the whole file.
+
+    An installer of ours erases the file's first unit first and writes it last, so a cut
+    before that last write leaves a first unit that the ROM does not start. Open is a cut
+    inside the last write: the unit then holds the file's header and the beginning of the
+    code that the ROM copies to RAM, written in part. Whether the ROM starts such a unit,
+    and what runs then, is not known. With Espressif's tool, which writes the first unit
+    first, the whole installation is such a window.
+
+    Consequence: a board whose installation was cut may run a part of a firmware until it
+    is installed again, with its pads driven by code that nobody wrote; the page says to
+    run the installation again before the board is used.
+
+    To do: in the emulator, first units cut after each write of the installer's last step,
+    with what the ROM does of each recorded; then cuts on the board (plan E1.10).
+  """).
+  idea(name: :rom_refuses_a_first_unit_written_in_part, claim: "The ROM's checksum over the segments that it copies to RAM refuses every first unit that the installer's last write left in part, so that no cut installation starts; first units cut at each block under the emulator settle it", verdict: :untested, evidence: "").
+}

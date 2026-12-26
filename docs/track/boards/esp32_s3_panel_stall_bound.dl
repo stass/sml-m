@@ -1,0 +1,17 @@
+item(id: :esp32_s3_panel_stall_bound, title: "A pair of rows of the HUB75 panel can stand lit for seconds when the DMA list stops by itself", severity: :low) {
+  tag(name: :portability).
+  tag(name: :residual).
+  body(text: """
+    No hardware of the ESP32-S3 turns the panel dark when the list of transfers stands
+    still. Design 34 has the loop ask the driver once in each quarter of the watchdog's
+    limit whether a list has ended, and feed the watchdog only on an answer that is no
+    failure. Counted from the moment the list stopped, a row stands lit for at most half
+    the limit while the loop runs and for the limit and a quarter more where the loop hangs
+    as well: 4 and 10 seconds with the limit of 8 seconds. An error that the DMA reports
+    turns the panel dark at once.
+
+    Not known: whether a pair of rows at full current for that long harms the panel, and
+    whether a list ever stops without an error.
+  """).
+  idea(name: :panel_look_from_a_timer, claim: "A look at the DMA's status from a timer of the kernel's, several times a second, cuts the time that a row stands lit after a stall to the timer's period, at the cost of a second periodic path in the driver; worth building only if the panel's data or a test on the board shows that seconds of one lit pair of rows harm it (plan E1.11)", verdict: :untested, evidence: "").
+}

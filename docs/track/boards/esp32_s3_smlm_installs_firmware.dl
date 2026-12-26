@@ -7,27 +7,31 @@ item(id: :esp32_s3_smlm_installs_firmware, title: "Whether smlm installs the rea
     installation. On the ESP32-S3 smlm already speaks the loader in the chip's ROM to load a
     program (design 33), and the same dialogue writes a firmware.
 
-    An installation is held to more than a load, since nothing judges a firmware at a start:
-    the ROM checks only the part of the file that it copies to RAM, and under the emulator it
-    reported a digest that differed and started the firmware all the same.
+    Nothing judges a firmware at a start: the ROM checks only the part of the file that it
+    copies to RAM, and under the emulator it reported a digest that differed and started the
+    firmware all the same. So design 33 promises of an installation that was cut only its
+    repair, whoever installs: the chip's loader is reached whatever flash holds, and the
+    same installation run again writes the whole file.
 
-    Yes: a command of its own, smlm install BOARD. It acts on one chip in its loader, names
-    what it is about to erase, compares the whole file with what flash holds, and writes the
-    file's first unit last, so that a cut installation starts no firmware and is installed
-    again. That the ROM starts nothing whose first unit is erased is shown in the emulator
-    before the command is built. The function behind smlm run and smlm stop still derives its
-    commands from the slot's row alone, so no other command can write the firmware. A person
-    installs nothing but smlm. The board is named by the person, since the chip cannot say
-    which board it is on, and a wrong name drives the wrong pads.
+    Yes: a command of its own, smlm install BOARD. It acts on one chip in its loader, on
+    one open port, and names what it is about to erase. It erases the file's first unit
+    first and writes it last, compares what it wrote before that last write, and compares
+    the whole file after it. A cut before the last write leaves a first unit that the ROM
+    does not start, which is shown in the emulator before the command is built; a cut
+    inside the last write is open (esp32_s3_cut_installation). The function behind smlm run
+    and smlm stop still derives its commands from the slot's row alone, so no other command
+    can write the firmware. A person installs nothing but smlm. The board is named by the
+    person, since the chip cannot say which board it is on, and a wrong name drives the
+    wrong pads.
 
     No: the board's page names Espressif's esptool and one command line. A person installs
     Python and that tool for one use, the tool beside it writes eFuses, which the page then
-    has to warn of, and an installation that was cut has to be repeated before the board is
-    used, since that tool writes the first unit first.
+    has to warn of, and that tool writes the first unit first, so a cut anywhere in the
+    installation can leave a part of a firmware that the ROM starts.
 
     Either way a person holds BOOT and presses RESET the first time, and presses RESET once
     more at the end, since a chip entered by the buttons stays in its loader after a reset
     over USB. Plan row E1.10 waits for the answer.
     """).
-  asks(question: "May smlm install the ready-made firmware on an ESP32-S3 board, by a command of its own (smlm install BOARD) that names what it erases, compares the whole file and writes its first unit last? Recommended: yes; without it a beginner installs Python and esptool for one use, and a cut installation can leave a part of a firmware that starts.").
+  asks(question: "May smlm install the ready-made firmware on an ESP32-S3 board, by a command of its own (smlm install BOARD) that names what it erases, writes the file's first unit last and compares the whole file? Either way an installation that was cut is repaired by running it again, and nothing more is promised of it. Recommended: yes; without it a beginner installs Python and esptool for one use, and a cut anywhere in the installation, not only in its last write, can leave a part of a firmware that starts.").
 }

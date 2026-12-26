@@ -44,6 +44,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [31 Bluetooth for programs: services, characteristics and the advertisement](31-bluetooth.md)
 - [32 nRF52840 Dongle](32-nrf52840-dongle.md)
 - [33 ESP32-S3](33-esp32-s3.md)
+- [34 A HUB75 panel on the ESP32-S3](34-hub75-panel.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)
@@ -92,6 +93,7 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 | 31 | Bluetooth for programs: services, characteristics and the advertisement |
 | 32 | nRF52840 Dongle |
 | 33 | ESP32-S3 |
+| 34 | A HUB75 panel on the ESP32-S3 |
 | A–C | Changes from draft 0.1, prior art, references |
 
 ## 2 Goals and scope

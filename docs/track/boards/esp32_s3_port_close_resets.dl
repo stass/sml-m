@@ -1,13 +1,24 @@
-item(id: :esp32_s3_port_close_resets, title: "What the ESP32-S3's USB serial port does when it is opened, closed and reset", severity: :low) {
+item(id: :esp32_s3_port_close_resets, title: "What the ESP32-S3's USB serial port does when it is opened, closed and reset", severity: :medium) {
   tag(name: :portability).
   body(text: """
     The chip's own USB serial port turns DTR and RTS into resets. A host that opens or closes
     the port may move them, so `smlm run` could stop the program that it has started. Settled
     on a board, on macOS, Linux and FreeBSD.
 
-    Also recorded there, and required by nothing (design 33, Who answers decides): whether the
-    port stays or leaves the bus at a reset by the lines, at a reset by the firmware's
-    watchdog and at a press of RESET, on each system. `smlm` goes by who answers after a
-    reset and takes either.
+    Also settled there: whether the port stays or leaves the bus at a reset by the lines, at
+    a reset by the firmware's watchdog and at a press of RESET, on each system. The result of
+    a command rests on it (design 28, The result of a command through the ESP32-S3's loader):
+    a command keeps one open port from its first erase on, and takes a start only from a
+    report behind the loader's last answer on that port. The vendor's tool provides for a
+    port that stays through the lines' reset and for one that leaves.
+
+    Consequence where a system drops the port at a load's last reset: every `smlm run` there
+    ends by saying that the program was written and its start was not seen, though the
+    program runs, and the first hour of design 28 fails on that system. Nothing wrong is
+    reported. The evidence of a start then has to outlive the port, by one of the two ideas
+    below, and the choice is a change of design 28.
   """).
+  idea(name: :port_stays_through_the_lines_reset, claim: "On macOS, Linux and FreeBSD the open serial port of the ESP32-S3's own USB device stays usable through a reset by its control lines, and hands over the firmware's first report behind the loader's last answer; a hundred loads on each system settle it (plan E1.9)", verdict: :untested, evidence: "").
+  idea(name: :load_number_in_the_header, claim: "A number that smlm draws for each load, written into the slot's header and repeated in the firmware's report, proves a start on a port that came back, and no program can know it; it costs a field in every chip's header and a line in every report. Needed only if a system drops the port", verdict: :untested, evidence: "").
+  idea(name: :usb_serial_number_names_the_chip, claim: "The chip's USB device states a serial number of its own to the host, the same in the ROM's loader and under the firmware, so a port that came back can be tied to the chip that was written without a change of the header; the board's descriptor read on each system settles it. Not read from a pinned source", verdict: :untested, evidence: "").
 }
