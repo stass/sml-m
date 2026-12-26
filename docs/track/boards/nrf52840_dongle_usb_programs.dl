@@ -11,9 +11,10 @@ item(id: :nrf52840_dongle_usb_programs, title: "What the nRF52840 Dongle's ready
 
     The delivered loader without the button, by the port set to 1200 baud: a trial build that drove
     P0.19 low opened it each time, within 2 s; the value 0xB1 in GPREGRET does nothing there.
-    Still to be seen, of the ready-made firmware: stty from macOS and from Linux opens the loader;
-    the program starts again when the board is then unplugged and plugged in; a firmware installed
-    after it leaves no program; it works in the load mode too, and beside a program that never
-    yields.
+    The ready-made firmware does the same: stty from macOS opened the loader four times out of
+    four, a firmware installed after it left no program, and smlm run then loaded one.
+    Still to be seen: stty from Linux; the program starts again when the board is unplugged and
+    plugged in after a visit to the loader without an installation; the request in the load mode,
+    and beside a program that never yields.
     """).
 }

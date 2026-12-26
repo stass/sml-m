@@ -1,12 +1,16 @@
-item(id: :nrf52840_dongle_radio, title: "The nRF52840 Dongle's radio has not been seen on the board", severity: :medium) {
+item(id: :nrf52840_dongle_radio, title: "What the nRF52840 Dongle's radio has yet to show on the board", severity: :medium) {
   serves(criterion: "inputs for Z1").
   body(text: """
-    The ready-made firmware has the radio, proved on a host and by its build. What a load
-    shows: a program with [bluetooth] (runtime/test/device_apps/dongle/lamp.toml with
-    examples/lamp/lamp.sml) is loaded by smlm run; the report says started and
-    advertises; a phone finds "Dongle lamp", connects, and sets how bright LD2 shines blue, a byte from
-    0 to 255 written to brightness; the report says connected; after the phone has left the board is
-    found again; a load while a phone is connected still works. The chip's controller and its host are
-    Zephyr's and run on many such boards; beside our engine and the USB console they have not run.
+    Seen on the board on 26 December 2026, with the Bluetooth of an arm64 Mac as the peer: the lamp of
+    one byte (runtime/test/device_apps/dongle/lamp.toml with examples/lamp/lamp.sml) is loaded
+    by smlm run, reports started and advertises, and is found under its name with its service; a
+    read before any write gives no bytes; 00, ff and 28 are written and read back; two bytes
+    are refused for their length; the value is there after a new connection. A second program,
+    three waves on LD2 from a characteristic of three bytes, is loaded over it, takes its own
+    name, and four colors are written and read back. The report said connected while the peer was,
+    and once more right after it had left; a second after another leaving it said advertises.
+    Still to be seen: the light itself, by a person; a phone as the peer; a load while a peer is
+    connected; an advertisement updated by the program; a link held for hours beside the USB
+    console; that the watchdog does not fire with the radio busy.
     """).
 }
