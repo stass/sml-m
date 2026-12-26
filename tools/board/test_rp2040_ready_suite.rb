@@ -63,12 +63,12 @@ class TestRp2040ReadySuite < Minitest::Test
 
   def test_a_program_that_needs_the_share_ends_without_a_fault
     name = "smlm run, words in a shared heap"
-    assert_nil wrong(name, [digest("words"), *R::STOPPED, "returned", "end"])
-    refute_nil wrong(name, [digest("words"), *R::STOPPED, "faulted heap_limit 00000008", "end"])
+    assert_nil wrong(name, [digest("words"), *R.stopped(0), "returned", "end"])
+    refute_nil wrong(name, [digest("words"), *R.stopped(1), "faulted heap_limit 00000008", "end"])
   end
 
   def test_a_fault_has_its_name_and_a_place
-    lines = [digest("fault"), *R::STOPPED, "faulted divide_by_zero 00000008", "end"]
+    lines = [digest("fault"), *R.stopped(1), "faulted divide_by_zero 00000008", "end"]
     assert_nil wrong("a program that faults at every start", lines)
     assert_match(/it says/, wrong("a program that faults at every start", lines - [lines[3]]))
   end

@@ -162,7 +162,6 @@ module Rp2040Ready
   end
 
   LIVE = "process 00000000 00000000 live 00000000 00000000"
-  # What a report says of a program whose one process has ended, by a fault or not.
 
   # The last lines of a program whose one process has ended, faults times by a fault.
   def stopped(faults) = ["app stopped", format("process 00000000 00000000 stopped 00000000 %08x", faults)]
