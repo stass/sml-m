@@ -124,10 +124,6 @@ target_compile_definitions(zephyr_dongle_seed_lit_high PRIVATE
 set_tests_properties(zephyr_dongle_seed_lit_high PROPERTIES
     PASS_REGULAR_EXPRESSION "pads.pad. == on")
 
-# The analog input, from the board's table to Zephyr's interface.  The seeds: a
-# driver that shifts a count into the scale where it should spread it, a glue that
-# waits for the converter for good, and one that asks for a conversion beside one
-# that has not ended.
 # The ready-made firmware, whose test make check runs with the images that the
 # checkout's compiler makes.
 foreach(name IN ITEMS zephyr_ready zephyr_ready_seed_not_installed
@@ -135,10 +131,12 @@ foreach(name IN ITEMS zephyr_ready zephyr_ready_seed_not_installed
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_ready.c
 	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/port.c
 	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/pwm.c
+	    ${smlm_zephyr_dir}/temperature.c
 	    ${smlm_zephyr_dir}/nrf52840dongle/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
@@ -155,6 +153,10 @@ target_compile_definitions(zephyr_ready_seed_not_installed PRIVATE
 target_compile_definitions(zephyr_ready_seed_no_word PRIVATE
     SMLM_ZEPHYR_SEED_NO_WORD)
 
+# The analog input, from the board's table to Zephyr's interface.  The seeds: a
+# driver that shifts a count into the scale where it should spread it, a glue that
+# waits for the converter for good, and one that asks for a conversion beside one
+# that has not ended.
 function(smlm_zephyr_analog_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_analog.c
 	    ${smlm_zephyr_dir}/glue/analog.c ${smlm_zephyr_dir}/analog.c
