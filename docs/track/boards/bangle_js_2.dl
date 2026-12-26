@@ -9,5 +9,15 @@ item(id: :bangle_js_2, title: "Support for the Bangle.js 2 watch", severity: :lo
     firmware and its loader can always be put back without opening the case. Nothing is loaded on the
     watch before the last is certain. The screen and the sensors need design (a kind for a screen,
     SPI, I2C). After 0.1.
+
+    Read on 25 December 2026 from its maker's site (espruino.com, Bangle.js2, Bangle.js2 Technical)
+    and source (github.com/espruino/Espruino, master, unpinned; to pin before anything is built):
+    firmware is updated over Bluetooth alone, by a loader of its own that a long press of the button
+    opens and that Nordic's phone app writes to; it takes files signed with a key that lies in that
+    source (boards/BANGLEJS2.py, DFU_PRIVATE_KEY). Not verified: that the loader's Bluetooth is that
+    of Nordic's SoftDevice at the start of flash. If so, a firmware of ours keeps both the SoftDevice
+    and the loader, or the way back over Bluetooth is lost. The middle two of the four contacts on
+    the back are SWDIO and SWDCLK and reach the data wires of its USB cable, so that a debug probe
+    puts everything back without opening the case.
     """).
 }
