@@ -49,11 +49,12 @@ BUILD_ASSERT(DARK_CHANNEL_IS(2, SMLM_ZEPHYR_LD2_BLUE), "the blue PWM channel");
 
 #ifdef CONFIG_SMLMICRO_READY
 /*
- * A register that keeps its value over a reset by software.  The delivered loader
- * goes by it where its bits 7 to 3 are 10101 and leaves it alone elsewhere.
+ * Says that the reset is the firmware's own, in RAM that the board's delivered loader
+ * leaves alone (mark.ld).  The chip's own register for such a word, GPREGRET2, comes
+ * through that loader without it.  After a start by power the words are any.
  */
-#define	KEPT		1	/* GPREGRET2 */
-#define	OUR_RESET	0x5C
+uint32_t smlm_zephyr_own_reset[2] __noinit;
+#define	OWN_RESET	0x5C3A96E1u
 
 smlm_zephyr_start_t
 smlm_zephyr_board_start(void)
@@ -64,10 +65,11 @@ smlm_zephyr_board_start(void)
 	    NRF_POWER_RESETREAS_LOCKUP_MASK;
 	const uint32_t named = NRF_POWER_RESETREAS_RESETPIN_MASK |
 	    failure | NRF_POWER_RESETREAS_SREQ_MASK;
-	const bool ours = nrf_power_gpregret_get(NRF_POWER, KEPT) == OUR_RESET;
+	const bool ours = smlm_zephyr_own_reset[0] == OWN_RESET &&
+	    smlm_zephyr_own_reset[1] == ~OWN_RESET;
 
 	nrf_power_resetreas_clear(NRF_POWER, reasons);
-	nrf_power_gpregret_set(NRF_POWER, KEPT, 0);
+	smlm_zephyr_own_reset[0] = 0;
 	/* The chip records no reason for a start by power. */
 	return ((smlm_zephyr_start_t){ .power = reasons == 0,
 	    .pin = (reasons & NRF_POWER_RESETREAS_RESETPIN_MASK) != 0,
@@ -79,7 +81,9 @@ smlm_zephyr_board_start(void)
 void
 smlm_zephyr_restart(void)
 {
-	nrf_power_gpregret_set(NRF_POWER, KEPT, OUR_RESET);
+	smlm_zephyr_own_reset[0] = OWN_RESET;
+	smlm_zephyr_own_reset[1] = ~OWN_RESET;
+	__DSB();
 	smlm_zephyr_reset_now();
 }
 #endif

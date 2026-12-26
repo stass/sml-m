@@ -1,19 +1,19 @@
-item(id: :nrf52840_dongle_usb_programs, title: "The nRF52840 Dongle's ready-made firmware has not run on the board", severity: :high) {
+item(id: :nrf52840_dongle_usb_programs, title: "What the nRF52840 Dongle's ready-made firmware has yet to show on the board", severity: :medium) {
   needs(on: :nrf52840_dongle_first_load).
   body(text: """
-    Design 32 rests the ready-made firmware on the source of the Dongle's delivered loader in
-    nRF5 SDK 17.1.0, which may not be the release that the board has. To be seen on the board,
-    in this order: the firmware loads and shows a serial port with the numbers 2FE3:0004;
-    smlm run loads blink, which shows that the loader leaves the mark in RAM alone; the program
-    starts again after the board is unplugged and plugged in, which shows that the loader takes
-    the firmware beside a slot that has changed; smlm stop, then the same, and nothing runs;
-    a program again, then RESET and the same firmware file again, after which the report says
-    that there is no program. Also unmeasured: the time of a load over USB, and how long an
-    erase of flash stops the processor beside the USB traffic.
+    Seen on the board, from an arm64 Mac: smlm run loads a program of 268 or 408 bytes in 3.6 s, five
+    times out of five, one after another; the report names the program and says that it runs;
+    smlm stop, twice, leaves none; the same firmware installed again leaves no program. LD2 fades
+    as colors.sml says.
+    Still to be seen: the program starts again after the board is unplugged and plugged in, and
+    after smlm stop none does; the port when the computer slept; a program near the greatest
+    size; how long an erase of flash stops the processor beside the USB traffic.
 
     The delivered loader can be opened without the button by driving P0.19 low, which the board
     joins to its reset pad: Nordic's own trigger does so (nRF5 SDK, components/boards/
     pca10059.h, BSP_SELF_PINRESET_PIN). The value 0xB1 in GPREGRET is off in the loader's
     configuration there (NRF_BL_DFU_ENTER_METHOD_GPREGRET 0).
+    Tried on the board: 0xB1 does nothing; P0.19, driven low by a trial build when a computer set the
+    port to 1200 baud, opened the loader each time, within 2 s.
     """).
 }

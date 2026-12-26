@@ -1,9 +1,9 @@
 item(id: :nrf52840_dongle_first_load, title: "The nRF52840 Dongle's firmware has not run on the board", severity: :high) {
-  asks(question: "Please plug the nRF52840 Dongle in, press its RESET button so that LD2 pulses red, and load smlmicro-dongle-blink.hex with Nordic's Programmer application. Does the green LED LD1 blink twice a second after the load, and again after the board is unplugged and plugged in? If the red LED flashes in groups instead, how many flashes between two pauses?").
   body(text: """
     The firmware is built and its cases pass on QEMU's Cortex-M4, which has none of the chip's own
     parts. What a load shows: that the delivered loader starts the firmware, that the kernel's clock
     runs, and the board's table. One red flash is a refused program, two a program that ended, three
     a failed firmware; no light at all is a start that never came to our code.
     """).
+  closed(as: :done, note: "The ready-made firmware starts from the delivered loader, answers over USB and runs blink and colors.").
 }
