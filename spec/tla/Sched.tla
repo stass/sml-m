@@ -646,11 +646,13 @@ StepUnit ==
               /\ callSt' = "go"
               /\ UNCHANGED <<st, rowed, mq, halted, hvisit>>
          [] u.e = "spawn" ->
-              \* A spawn into a free slot of the app, or NoSlot.  The new
-              \* process starts by clearing its stack, in units of its slot
-              \* drawn from the cleanup's costs, in its app's turns; it runs
-              \* no instruction before the clearing is paid (StepUnit needs
-              \* "live").
+              \* A spawn into a free slot of the app, or NoSlot.  Where no slot
+              \* is free and one is in its cleanup, the step answers as a yield
+              \* does and the spawn is still pending.
+              \* The new process starts by clearing its stack, in units of its
+              \* slot drawn from the cleanup's costs, in its app's turns; it
+              \* runs no instruction before the clearing is paid (StepUnit
+              \* needs "live").
               /\ \E q \in {x \in AppProcs(a) : st[x] = "free"} \cup {0} :
                    \E v \in LiveUnits(p) :
                      \E v2 \in (IF q = 0 THEN {NoUnit} ELSE CleanUnits) :
@@ -658,7 +660,9 @@ StepUnit ==
                                                      ELSE IF w = q THEN v2
                                                      ELSE pend[w]]
                        /\ st' = IF q = 0 THEN st ELSE [st EXCEPT ![q] = "start"]
-              /\ callSt' = "go"
+              /\ callSt' = IF /\ {x \in AppProcs(a) : st[x] = "free"} = {}
+                               /\ \E x \in AppProcs(a) : st[x] = "ended"
+                            THEN "yield" ELSE "go"
               /\ UNCHANGED <<rowed, mq, halted, hvisit, sadm>>
          [] u.e = "wait" ->
               /\ st'   = [st EXCEPT ![p] = "wait"]

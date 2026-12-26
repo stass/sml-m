@@ -1,0 +1,9 @@
+# Broken variant: the search of a cleanup fires a monitor whose watcher has ended.
+#
+# Loaded after monitor.dl. It replaces what the search does with one.
+#
+# Expected: ended_watcher_fired alone.
+
+replaced(rule: :m_watcher_lives).
+m_fires(id: s, m: 2, n: 0, d: x) if mst(id: s, w: 1, g:, x:, l: 0, m: 1, n: g).
+m_fires(id: s, m: 1, n:, d:) if mst(id: s, w: 1, g:, l: 0, m: 1, n:, d:), n != g.

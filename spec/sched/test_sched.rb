@@ -479,6 +479,16 @@ class TestSched < Minitest::Test
     assert_equal %i[cursor_past_last cursor_past_last], labels(db)
   end
 
+  # The units of a cleanup, by what the app and the process hold: the search
+  # goes through the registration slots of the app in groups, a full or a partial
+  # one a unit, and the ring takes one though it is empty.
+  def test_cleanup_units
+    figures = { [0, 0, 0, 0] => 1, [0, 0, 1, 0] => 2, [1, 0, 0, 0] => 2, [8, 4, 1, 0] => 7, [9, 4, 1, 8] => 8, [16, 0, 1, 9] => 5 }
+    text = figures.keys.map { |w, s, b, n| "cleanup_case(watches: #{w}, slots: #{s}, mailbox: #{b}, records: #{n})." }.join("\n")
+    units = database(program, "review_cap17").with(text:).check!(limits: LIMITS).rows(:cleanup_units)
+    assert_equal figures, units.to_h { [[_1.watches, _1.slots, _1.mailbox, _1.records], _1.units] }
+  end
+
   def test_variant_collector_step_over_maxstep
     db = database(variant("variant_collector_step_over_maxstep"), "review_cap17")
     assert_equal %i[config_collector_step], labels(db)

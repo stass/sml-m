@@ -1,0 +1,11 @@
+# Broken variant: a spawn tests its class word against the length of the table of
+# classes alone, so it takes an empty slot of a class that starts with the app.
+#
+# Loaded after mailbox.dl. It replaces what a class word that may not be spawned
+# does.
+#
+# Expected: spawn_decided_wrongly alone.
+
+replaced(rule: :spawn_class_word).
+spawn_holds(kind: :spawn_fault, names: :no_class, size:, check:, gives:) if
+  spawns(names: :no_class, size:, check:, gives:).

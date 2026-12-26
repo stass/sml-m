@@ -1,0 +1,11 @@
+# Broken variant: a registration does not look its slot up in its own app, so a
+# monitor waits on a slot whose cleanups never search it.
+#
+# Loaded after monitor.dl. It replaces what a registration finds of a word that names no incarnation.
+#
+# Expected: monitor_never_fires alone.
+
+replaced(rule: :m_no_such_incarnation).
+m_registers(w:, g:, word: 0, m: 1, n: 0, d: 0) if m_slot(w:), m_generation(g:).
+m_registers(w:, g:, word: v, m: 2, n: 0, d: 3) if
+  m_slot(w:), m_generation(g:), m_word(v:), v > 0, v != g.

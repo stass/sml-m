@@ -6,7 +6,7 @@ OpenBDB project (its `specs/tla/run.sh`): the parallel checks, the cache and
 the timing report are that runner's design. `Sched.tla` is the scheduler model, `SchedPair.tla` its
 pair module and `Window.tla` the window module (see "The scheduler model" below); `export_trace.rb` writes the
 exported traces. `Device.tla` is the ownership model of devices and `Watch.tla`
-its companion for signals; `DeviceRuns.tla` and `WatchRuns.tla` hold their
+its companion for signals; `Spawn.tla` has the spawns of one app in turns; `DeviceRuns.tla` and `WatchRuns.tla` hold their
 executions and `Execution.tla` the vocabulary they share (see "The device
 model"). `Loader.tla` is the model of the firmware that is loaded over its serial port
 (see "The loader model"). The ring model will be added here.
@@ -240,7 +240,9 @@ armed for the run's deadline, and set at the port until it has fired. There is
 no liveness property for the stop flag: every run ends with its grant, so "a
 request makes the run return" cannot fail; `StopWithinPoll` states the bound.
 
-**Abstractions.** A device is a count of its slot. A halt tranche visits one
+**Abstractions.** A step of a `spawn` that finds no free slot and one in its
+cleanup answers `"yield"`, as a `YIELD` does, and its next step is drawn anew;
+which slot it waits for is the spawn module's. A device is a count of its slot. A halt tranche visits one
 slot. A request is visible when it is made (the port's publication delay is no
 fuel). A call pays unit by unit; that an interpreter that pays a run of steps
 at once polls and answers alike is the window module's subject. Costs are drawn
@@ -480,6 +482,43 @@ owed delivery waits for at most one of each other device; `Delivered`: a device
 that keeps signaling holds back no other that signaled once. Serving the first
 owed device of the table instead breaks both. `Sched.tla` has this source as any
 other, one that is ready while it has work.
+
+### The spawn module
+
+`Spawn.tla` has one app whose processes spawn into a class, in turns: the slots
+take turns in slot order by the cursor of the scheduler model, a turn is any
+number of units up to a bound, and a halt's visits go first. It holds what
+`spec/lifecycle`'s `spawns.dl` leaves to time: which slot a `spawn` takes and
+what it answers are that file's rule, stated here as `Lowest`. A keeper spawns a
+process, monitors it and spawns it again once the monitor's message has come.
+The order of a monitor's message and an accepted reply is the ring's, and
+`spec/mailbox`'s scenario `monitor_overtakes_reply` explores it whole.
+
+| Property | Rule | Configurations |
+|---|---|---|
+| `NoSlotIsTrue` | `NoSlot` only where every slot of the class holds a live process | good: `Spawn`, `Spawn_keeper`, `Spawn_self`; `broken_refuses_cleanup` |
+| `KeeperFindsASlot` | A program that spawns again at each end it is told of never meets `NoSlot` | good: `Spawn_keeper`; `broken_keeper_refused` |
+| `OnceForEachUnit` | A `spawn` gives up its turn at most once for each unit that the cleanup of the slot it waits for owes | good: all three; `broken_goes_on`: the step does not end the turn |
+| `HaltedStepsNot` | A `spawn` pending when its app is halted starts nothing | good: all three; `broken_halted_runs` |
+| `EndLearned` | A watcher learns of the end, a monitor made after it included | good: `Spawn_keeper`; `broken_late_monitor` |
+| `HaltedRests` | A halted app comes to rest with every slot empty | good: all three |
+| `SpawnAnswered` | A pending `spawn` is answered, or its process ends | good: `Spawn`, `Spawn_keeper`; fails in `Spawn_passed_by` |
+
+**Finding: a pending `spawn` can wait for ever.** `Spawn_passed_by.cfg` expects
+`SpawnAnswered` to fail, and it is the design's rule that fails and no broken
+one. A class of four slots spawns itself, with spawners in slots 2 and 4 and
+processes that end soon in slots 1 and 3. In the cycle slot 4's `spawn` gives up
+its turn for slot 3; slot 1's process ends, and slot 1 is now the lowest; slot 3
+is clean and stands empty while slot 4 waits for slot 1; slot 1 is clean, and
+slot 2, whose turn is next, takes slot 1 and then slot 3; slot 3's process ends
+before slot 4's turn. No rule is broken in any step: each turn that slot 4 gives
+up is for a unit that is owed, and the slot it waits for is taken by another
+`spawn` each time. The model ends a turn wherever it likes; under the turns of
+the engine, where an ended slot keeps its turn for its cleanup, the cycle needs
+processes that end with nearly all of their turn's credit spent. It takes slots that other processes empty on both sides of
+the `spawn` that passes: where every such slot of the class stands together in
+slot order no layout of up to five slots and three spawners fails. Tracker item
+`spawn_passed_by_for_ever`.
 
 ## The device model
 

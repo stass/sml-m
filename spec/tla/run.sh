@@ -335,6 +335,15 @@ SchedPair             SchedPair_broken_stop_ends_turn.cfg  VIOLATION:SameSequenc
 SchedPair             SchedPair_witness_reached.cfg        VIOLATION:PairReached                      plain  always
 SchedPair             SchedPair_broken_credit_by_left.cfg  VIOLATION:SameSequence                     plain  always
 SchedPair             SchedPair_broken_entry_acts.cfg      VIOLATION:SameAtSameSpend                  plain  always
+Spawn                 Spawn.cfg                            PASS                                       plain  always
+Spawn                 Spawn_keeper.cfg                     PASS                                       plain  always
+Spawn                 Spawn_self.cfg                       PASS                                       plain  always
+Spawn                 Spawn_passed_by.cfg                  LIVENESS:SpawnAnswered                     plain  always
+Spawn                 Spawn_broken_refuses_cleanup.cfg     VIOLATION:NoSlotIsTrue                     plain  always
+Spawn                 Spawn_broken_keeper_refused.cfg      VIOLATION:KeeperFindsASlot                 plain  always
+Spawn                 Spawn_broken_goes_on.cfg             VIOLATION:OnceForEachUnit                  plain  always
+Spawn                 Spawn_broken_halted_runs.cfg         VIOLATION:HaltedStepsNot                   plain  always
+Spawn                 Spawn_broken_late_monitor.cfg        LIVENESS:EndLearned                        plain  always
 DeviceSource          DeviceSource.cfg                     PASS                                       plain  always
 DeviceSource          DeviceSource_broken_first.cfg        VIOLATION:OnceEach                         plain  always
 DeviceSource          DeviceSource_broken_first_served.cfg LIVENESS:Delivered                         plain  always

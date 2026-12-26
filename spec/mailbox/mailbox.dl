@@ -526,6 +526,76 @@ reply_outcome(waits: y, size: z, check: c, kind: v) if
   r = min(k) { reply_holds(kind: u, waits: y, size: z, check: c), reply_order(kind: u, rank: k) },
   reply_order(kind: v, rank: r).
 
+# ---------------------------------------------------------------------------
+# The decision of a spawn: a table over what a step of one can meet, which
+# reads no state of the ring.
+# ---------------------------------------------------------------------------
+
+# How a step of a spawn ends its spawn, or leaves it pending: a fault of the
+# spawner, ArgTooLarge, NoSlot, the turn given up, the process started.
+relation spawn_kind(name: symbol).
+spawn_kind(name: :spawn_fault).
+spawn_kind(name: :spawn_too_large).
+spawn_kind(name: :spawn_no_slot).
+spawn_kind(name: :spawn_give_up).
+spawn_kind(name: :spawn_ok).
+
+# What the class word names in the step's own image: a class that the program
+# spawns, one whose processes start with the app, or none. Only the first may
+# be spawned, though a slot of the second may stand empty.
+relation class_word(names: symbol, spawned: 0..1) lone per names.
+class_word(names: :spawned_class, spawned: 1).
+class_word(names: :started_class, spawned: 0).
+class_word(names: :no_class,      spawned: 0).
+
+# What the class gives the step: a slot to take now, one whose cleanup it waits
+# for, or none. The lifecycle states which.
+relation class_gives(name: symbol).
+class_gives(name: :take).
+class_gives(name: :wait).
+class_gives(name: :none).
+
+# What a spawn can meet. The argument is given as the value of a send is, place
+# 0 of its checks being the descriptor, which is compared with that of the
+# class's argument; it stays in its app, so the app's limit is the one.
+relation spawns(names: symbol, size: 1..3, check: 0..4, gives: symbol).
+spawns(names: w, size: z, check: c, gives: f) if
+  class_word(names: w), attempt(size: z, check: c), class_gives(name: f).
+
+# When each outcome holds, whatever else does.
+relation spawn_holds(kind: spawn_kind, names: symbol, size: 1..3, check: 0..4, gives: symbol).
+spawn_holds(kind: :spawn_fault, names: w, size:, check:, gives:) if
+  spawns(names: w, size:, check:, gives:), class_word(names: w, spawned: 0),
+  not replaced(rule: :spawn_class_word).
+spawn_holds(kind: :spawn_fault, names:, size: z, check: c, gives:) if
+  spawns(names:, size: z, check: c, gives:), walked(sender: :inside, size: z, units: n), c <= n,
+  not replaced(rule: :spawn_checks).
+spawn_holds(kind: :spawn_too_large, names:, size: z, check:, gives:) if
+  spawns(names:, size: z, check:, gives:), held_to(sender: :inside, limit: l), z > l.
+spawn_holds(kind: :spawn_no_slot, names:, size:, check:, gives: :none) if
+  spawns(names:, size:, check:, gives: :none).
+spawn_holds(kind: :spawn_give_up, names:, size:, check:, gives: :wait) if
+  spawns(names:, size:, check:, gives: :wait).
+spawn_holds(kind: :spawn_ok, names:, size:, check:, gives: :take) if
+  spawns(names:, size:, check:, gives: :take).
+
+# The first of these that holds decides. The last three are what the class
+# gives, so one of them holds; they are looked at in the step that ends the
+# walk and in each after it, while the others decide during the walk.
+relation spawn_order(kind: spawn_kind, rank: 1..5) lone per kind, lone per rank.
+spawn_order(kind: :spawn_fault,     rank: 1) if not replaced(rule: :spawn_order).
+spawn_order(kind: :spawn_too_large, rank: 2) if not replaced(rule: :spawn_order).
+spawn_order(kind: :spawn_no_slot,   rank: 3) if not replaced(rule: :spawn_order).
+spawn_order(kind: :spawn_give_up,   rank: 4) if not replaced(rule: :spawn_order).
+spawn_order(kind: :spawn_ok,        rank: 5) if not replaced(rule: :spawn_order).
+
+relation spawn_outcome(names: symbol, size: 1..3, check: 0..4, gives: symbol, kind: spawn_kind)
+  lone per (names, size, check, gives).
+spawn_outcome(names: w, size: z, check: c, gives: f, kind: v) if
+  spawns(names: w, size: z, check: c, gives: f),
+  r = min(k) { spawn_holds(kind: u, names: w, size: z, check: c, gives: f), spawn_order(kind: u, rank: k) },
+  spawn_order(kind: v, rank: r).
+
 # "The step that finds the ring empty at or after the deadline closes the
 # named target and returns NONE, as one transition."
 # close is 1 when the step closes the target in slot i, 0 when it closes
@@ -961,6 +1031,32 @@ paid(live:, sender:, size:, check:, fits:) if
   charged(live:, sender:, size:, check:, fits:, steps: k), reached(live:, sender:, size:, check:, fits:, units: n), k >= n.
 forbid send_unpriced if
   outcome(live: y, sender: a, size: z, check: c, fits: f, kind: v), not paid(live: y, sender: a, size: z, check: c, fits: f).
+
+# A spawn looks at its class only for an argument that is sound and within the
+# limit, and what it answers then is what the class gives. An argument above
+# the limit is ArgTooLarge whatever the class gives, and a word that names no
+# spawned class is a fault whatever the argument.
+relation spawn_wrong(kind: spawn_kind, names: symbol, size: 1..3, check: 0..4, gives: symbol).
+spawn_wrong(kind: v, names: w, size:, check:, gives:) if
+  spawn_outcome(kind: v, names: w, size:, check:, gives:), class_word(names: w, spawned: 0), v != :spawn_fault.
+spawn_wrong(kind: :spawn_fault, names: w, size: z, check: c, gives:) if
+  spawn_outcome(kind: :spawn_fault, names: w, size: z, check: c, gives:),
+  class_word(names: w, spawned: 1), largest(n: l), c > min(z, l).
+spawn_wrong(kind: v, names:, size: z, check: c, gives:) if
+  spawn_outcome(kind: v, names:, size: z, check: c, gives:), largest(n: l), c <= min(z, l),
+  v != :spawn_fault.
+spawn_wrong(kind: v, names:, size: z, check:, gives:) if
+  spawn_outcome(kind: v, names:, size: z, check:, gives:), oversize(n: z),
+  v != :spawn_fault, v != :spawn_too_large.
+spawn_wrong(kind: :spawn_too_large, names:, size: z, check:, gives:) if
+  spawn_outcome(kind: :spawn_too_large, names:, size: z, check:, gives:), size(n: z).
+spawn_wrong(kind: :spawn_no_slot, names:, size:, check:, gives: f) if
+  spawn_outcome(kind: :spawn_no_slot, names:, size:, check:, gives: f), f != :none.
+spawn_wrong(kind: :spawn_give_up, names:, size:, check:, gives: f) if
+  spawn_outcome(kind: :spawn_give_up, names:, size:, check:, gives: f), f != :wait.
+spawn_wrong(kind: :spawn_ok, names:, size:, check:, gives: f) if
+  spawn_outcome(kind: :spawn_ok, names:, size:, check:, gives: f), f != :take.
+forbid spawn_decided_wrongly if spawn_wrong(kind:, names:, size:, check:, gives:).
 
 # "The message is in the receiver's mailbox, once": every accepted message
 # not yet delivered or discarded is in the ring exactly once, and the ring

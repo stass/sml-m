@@ -1,0 +1,10 @@
+# Broken variant: a spawn does not compare its descriptor with that of the
+# class's argument, so the process that starts decodes a record of another type.
+#
+# Loaded after mailbox.dl. It replaces the checks of a spawn's argument.
+#
+# Expected: spawn_decided_wrongly alone.
+
+replaced(rule: :spawn_checks).
+spawn_holds(kind: :spawn_fault, names:, size: z, check: c, gives:) if
+  spawns(names:, size: z, check: c, gives:), walked(sender: :inside, size: z, units: n), c > 0, c <= n.

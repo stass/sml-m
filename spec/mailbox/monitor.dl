@@ -3,9 +3,11 @@
 # with mailbox.dl; its relations start with `m` and share nothing with the
 # ring's but `replaced`.
 #
-# The watcher holds the pid of the watched slot's first incarnation, so
-# every monitor it makes watches that incarnation; the watched slot ends,
-# is cleaned up and restarts once.
+# The watched slot is of the watcher's app. Two processes live in it, one after
+# the other, and the second can end as the first does. The cleanup of an ended
+# one is seen in the unit that finds the watcher's monitor and in the last,
+# which leaves the slot empty. The watcher can end too, and its own cleanup
+# then clears its monitor.
 
 # The end kinds a delivery can carry: the incarnation returned, ended by a
 # fault (one stands for every row of the fault table), or had already ended
@@ -23,53 +25,86 @@ m_ending(code: 2).
 relation m_kind(name: symbol).
 m_kind(name: :monitor).
 m_kind(name: :end).
-m_kind(name: :cleanup).
+m_kind(name: :search).
+m_kind(name: :clean).
 m_kind(name: :restart).
 m_kind(name: :receive).
+m_kind(name: :watcher_end).
+m_kind(name: :forget).
+
+# The word that a watcher passes for an address: 1 or 2 the watched slot with
+# the first or the second generation, 0 a slot that its app does not have. A
+# compiled program holds only addresses it was given; a hand-built image passes
+# any word, the second generation before the slot has reached it among them.
+relation m_word(v: 0..2).
+m_word(v: 0).
+m_word(v: 1).
+m_word(v: 2).
 
 # A reachable state. The id writes out the columns in order:
 #
-#   w g x   the watched slot: w 0 live, 1 detached (cleanup pending), 2
-#           cleaned up; g its incarnation, 1 or 2; x the end kind the slot
-#           keeps from its detachment until its next incarnation, 0 none
-#   m d     the watcher's monitor slot: m 0 free, 1 registered and waiting,
-#           2 pending; d the end kind written into it when it fired
-relation mst(id: string, w: 0..2, g: 1..2, x: 0..2, m: 0..2, d: 0..3) lone per id.
+#   w g x   the watched slot: w 0 live, 1 detached with the search for its
+#           monitors owed, 2 searched with the rest of its cleanup owed, 3
+#           empty; g its incarnation, 1 or 2; x the end kind the slot keeps
+#           from its detachment until its next incarnation, 0 none
+#   l       1 while the watcher lives
+#   m n d   the watcher's monitor slot: m 0 free, 1 registered and waiting,
+#           2 pending; n the generation it waits for the end of; d the end kind
+#           written into it when it fired
+relation mst(id: string, w: 0..3, g: 1..2, x: 0..2, l: 0..1, m: 0..2, n: 0..2, d: 0..3) lone per id.
 
-# One row per transition, with the end kind a delivery hands over (ended).
-relation mnext(from: string, kind: m_kind, ended: 0..3,
-               w: 0..2, g: 1..2, x: 0..2, m: 0..2, d: 0..3).
+# One row per transition, with the word of a registration (0 on every other
+# step) and the end kind a delivery hands over (ended).
+relation mnext(from: string, kind: m_kind, word: 0..2, ended: 0..3,
+               w: 0..3, g: 1..2, x: 0..2, l: 0..1, m: 0..2, n: 0..2, d: 0..3).
 
-relation mstep(from: string, kind: m_kind, ended: 0..3, to: string).
+relation mstep(from: string, kind: m_kind, word: 0..2, ended: 0..3, to: string).
 
 relation mstart(id: string).
-mstart(id: "010-00").
+mstart(id: "010-1-000").
 
-mst(id: s, w: 0, g: 1, x: 0, m: 0, d: 0) if mstart(id: s).
-mst(id: cat(hex(w, 1), hex(g, 1), hex(x, 1), "-", hex(m, 1), hex(d, 1)), w:, g:, x:, m:, d:) if
-  mnext(w:, g:, x:, m:, d:).
+mst(id: s, w: 0, g: 1, x: 0, l: 1, m: 0, n: 0, d: 0) if mstart(id: s).
+mst(id: cat(hex(w, 1), hex(g, 1), hex(x, 1), "-", hex(l, 1), "-", hex(m, 1), hex(n, 1), hex(d, 1)),
+    w:, g:, x:, l:, m:, n:, d:) if
+  mnext(w:, g:, x:, l:, m:, n:, d:).
 
-mstep(from:, kind:, ended:, to: t) if
-  mnext(from:, kind:, ended:, w:, g:, x:, m:, d:), mst(id: t, w:, g:, x:, m:, d:).
+mstep(from:, kind:, word:, ended:, to: t) if
+  mnext(from:, kind:, word:, ended:, w:, g:, x:, l:, m:, n:, d:),
+  mst(id: t, w:, g:, x:, l:, m:, n:, d:).
 
 # --- the decisions a variant may replace -----------------------------------
 
-# A monitor made while its incarnation is live waits; one made after the
-# incarnation has detached "fires at registration with AlreadyEnded, whether
-# or not its cleanup has run". m and d are the monitor slot after it.
-relation m_registers(id: string, m: 1..2, d: 0..3).
-m_registers(id: s, m: 1, d: 0) if mst(id: s, w: 0, g: 1), not replaced(rule: :m_registers).
-m_registers(id: s, m: 2, d: 3) if mst(id: s, w: u), u > 0, not replaced(rule: :m_registers).
-m_registers(id: s, m: 2, d: 3) if mst(id: s, g: 2), not replaced(rule: :m_registers).
+# A monitor waits only where the word names a slot of the app that holds a live
+# incarnation of exactly that generation. For any other word it fires at the
+# registration with AlreadyEnded, whether or not a cleanup has run. m, n and d
+# are the monitor slot after it.
+relation m_registers(w: 0..3, g: 1..2, word: m_word, m: 1..2, n: 0..2, d: 0..3) lone per (w, g, word).
+m_registers(w: 0, g:, word: g, m: 1, n: g, d: 0) if m_generation(g:).
+m_registers(w:, g:, word: v, m: 2, n: 0, d: 3) if
+  m_slot(w:), m_generation(g:), m_word(v:), v != g, not replaced(rule: :m_no_such_incarnation).
+m_registers(w:, g:, word: g, m: 2, n: 0, d: 3) if
+  m_slot(w:), w > 0, m_generation(g:), not replaced(rule: :m_ended_incarnation).
 
-# "The cleanup writes it into each monitor it fires": the cleanup of the
-# watched incarnation fires a monitor that waits on it, and leaves a
-# pending one as it was ("since it fires once the cleanup does not fire it
-# again").
-relation m_fires(id: string, m: 0..2, d: 0..3).
-m_fires(id: s, m: 2, d: x) if mst(id: s, w: 1, g: 1, x:, m: 1), not replaced(rule: :m_fires).
-m_fires(id: s, m:, d:) if mst(id: s, w: 1, m:, d:), m != 1, not replaced(rule: :m_fires).
-m_fires(id: s, m:, d:) if mst(id: s, w: 1, g: 2, m:, d:), not replaced(rule: :m_fires).
+relation m_slot(w: 0..3).
+m_slot(w: 0).
+m_slot(w: 1).
+m_slot(w: 2).
+m_slot(w: 3).
+relation m_generation(g: 1..2).
+m_generation(g: 1).
+m_generation(g: 2).
+
+# The search of the watched incarnation's cleanup fires a monitor that waits for
+# exactly it and whose watcher lives, writing the end kind into it, and leaves
+# every other as it was: a pending one too, since it fires once.
+relation m_fires(id: string, m: 0..2, n: 0..2, d: 0..3).
+m_fires(id: s, m: 2, n: 0, d: x) if
+  mst(id: s, w: 1, g:, x:, l: 1, m: 1, n: g), not replaced(rule: :m_fires).
+m_fires(id: s, m: 1, n:, d:) if mst(id: s, w: 1, g:, l: 1, m: 1, n:, d:), n != g.
+m_fires(id: s, m: 1, n:, d:) if
+  mst(id: s, w: 1, l: 0, m: 1, n:, d:), not replaced(rule: :m_watcher_lives).
+m_fires(id: s, m:, n:, d:) if
+  mst(id: s, w: 1, m:, n:, d:), m != 1, not replaced(rule: :m_fires).
 
 # The end kind a delivery hands over: the one written at the firing.
 relation m_delivers(id: string, ended: 0..3).
@@ -77,65 +112,79 @@ m_delivers(id: s, ended: d) if mst(id: s, m: 2, d:), d > 0, not replaced(rule: :
 
 # --- the steps --------------------------------------------------------------
 
-# The watcher monitors the first incarnation. It may monitor again after a
-# delivery.
-mnext(from: s, kind: :monitor, ended: 0, w:, g:, x:, m:, d:) if
-  mst(id: s, w:, g:, x:, m: 0), m_registers(id: s, m:, d:).
+# The watcher registers a monitor. It may do so again after a delivery.
+mnext(from: s, kind: :monitor, word: v, ended: 0, w:, g:, x:, l: 1, m:, n:, d:) if
+  mst(id: s, w:, g:, x:, l: 1, m: 0), m_registers(w:, g:, word: v, m:, n:, d:).
 
 # The detachment keeps the end kind in the process slot.
-mnext(from: s, kind: :end, ended: 0, w: 1, g:, x: k, m:, d:) if
-  mst(id: s, w: 0, g:, m:, d:), m_ending(code: k).
+mnext(from: s, kind: :end, word: 0, ended: 0, w: 1, g:, x: k, l:, m:, n:, d:) if
+  mst(id: s, w: 0, g:, l:, m:, n:, d:), m_ending(code: k).
 
-# The cleanup of the watched incarnation fires the monitors on it.
-mnext(from: s, kind: :cleanup, ended: 0, w: 2, g:, x:, m:, d:) if
-  mst(id: s, w: 1, g:, x:), m_fires(id: s, m:, d:).
+# The units of the cleanup: the search, and the last.
+mnext(from: s, kind: :search, word: 0, ended: 0, w: 2, g:, x:, l:, m:, n:, d:) if
+  mst(id: s, w: 1, g:, x:, l:), m_fires(id: s, m:, n:, d:).
+mnext(from: s, kind: :clean, word: 0, ended: 0, w: 3, g:, x:, l:, m:, n:, d:) if
+  mst(id: s, w: 2, g:, x:, l:, m:, n:, d:).
 
-# One restart: the next incarnation clears the kept end kind.
-mnext(from: s, kind: :restart, ended: 0, w: 0, g: 2, x: 0, m:, d:) if
-  mst(id: s, w: 2, g: 1, m:, d:).
+# One restart, or a spawn into the slot: the next incarnation clears the kept
+# end kind.
+mnext(from: s, kind: :restart, word: 0, ended: 0, w: 0, g: 2, x: 0, l:, m:, n:, d:) if
+  mst(id: s, w: 3, g: 1, l:, m:, n:, d:).
 
 # The watcher's receive takes the monitor's marker: the delivery carries the
 # end kind, and the monitor, which fires once, is released.
-mnext(from: s, kind: :receive, ended: k, w:, g:, x:, m: 0, d: 0) if
-  mst(id: s, w:, g:, x:), m_delivers(id: s, ended: k).
+mnext(from: s, kind: :receive, word: 0, ended: k, w:, g:, x:, l: 1, m: 0, n: 0, d: 0) if
+  mst(id: s, w:, g:, x:, l: 1), m_delivers(id: s, ended: k).
+
+# The watcher ends. Its registration stands until a unit of its own cleanup
+# clears it.
+mnext(from: s, kind: :watcher_end, word: 0, ended: 0, w:, g:, x:, l: 0, m:, n:, d:) if
+  mst(id: s, w:, g:, x:, l: 1, m:, n:, d:).
+mnext(from: s, kind: :forget, word: 0, ended: 0, w:, g:, x:, l: 0, m: 0, n: 0, d: 0) if
+  mst(id: s, w:, g:, x:, l: 0, m:), m > 0.
 
 # --- the accounting ---------------------------------------------------------
 
-# m_ended(id, k): on some path to the state, the first incarnation ended
-# with k.
-relation m_ended(id: string, k: 1..2).
-m_ended(id: t, k:) if mstep(from: s, kind: :end, to: t), mst(id: s, g: 1), mst(id: t, x: k).
-m_ended(id: t, k:) if m_ended(id: s, k:), mstep(from: s, to: t).
-
-# m_cleaned(id): on some path to the state, the first incarnation's cleanup
-# has run.
-relation m_cleaned(id: string).
-m_cleaned(id: t) if mstep(from: s, kind: :cleanup, to: t), mst(id: s, g: 1).
-m_cleaned(id: t) if m_cleaned(id: s), mstep(from: s, to: t).
+# m_searched(id, g): on some path to the state, the search for the monitors on
+# incarnation g has run.
+relation m_searched(id: string, g: 1..2).
+m_searched(id: t, g:) if mstep(from: s, kind: :search, to: t), mst(id: s, g:).
+m_searched(id: t, g:) if m_searched(id: s, g:), mstep(from: s, to: t).
 
 # m_owes(id, k): on some path to the state, the current monitor owes the end
-# kind k: AlreadyEnded when it was made after the incarnation ended, else
-# how the incarnation ended, 0 while it is live.
+# kind k: how the incarnation it names ended, 0 while that one lives, and
+# AlreadyEnded where its word named no live one.
 relation m_owes(id: string, k: 0..3).
-m_owes(id: t, k: 3) if mstep(from: s, kind: :monitor, to: t), m_ended(id: s).
-m_owes(id: t, k: 0) if mstep(from: s, kind: :monitor, to: t), mst(id: s, w: 0, g: 1).
+m_owes(id: t, k: 0) if
+  mstep(from: s, kind: :monitor, word: v, to: t), mst(id: s, w: 0, g: v).
+m_owes(id: t, k: 3) if
+  mstep(from: s, kind: :monitor, word: v, to: t), mst(id: s, w:, g: v), w > 0.
+m_owes(id: t, k: 3) if
+  mstep(from: s, kind: :monitor, word: v, to: t), mst(id: s, g:), g != v.
+m_owes(id: t, k:) if m_owes(id: s, k: 0), mstep(from: s, kind: :end, to: t), mst(id: t, x: k).
+m_owes(id: t, k:) if m_owes(id: s, k:), k > 0, mstep(from: s, kind: :end, to: t).
 m_owes(id: t, k:) if
-  m_owes(id: s, k: 0), mstep(from: s, kind: :end, to: t), mst(id: s, g: 1), mst(id: t, x: k).
-m_owes(id: t, k:) if m_owes(id: s, k:), mstep(from: s, kind: v, to: t), v != :receive, v != :end.
-m_owes(id: t, k:) if m_owes(id: s, k:), mstep(from: s, kind: :end, to: t), k > 0.
-m_owes(id: t, k:) if m_owes(id: s, k:), mstep(from: s, kind: :end, to: t), mst(id: s, g: 2).
+  m_owes(id: s, k:), mstep(from: s, kind: v, to: t), v != :receive, v != :end, v != :forget.
 
 # --- the constraints --------------------------------------------------------
 
-# "A monitor's delivery carries, in the ended field of its origin, the end
-# kind of the incarnation it watched": how it ended, or AlreadyEnded for a
-# monitor made after it ended. Judged on what the delivery hands over.
+# A monitor's delivery carries, in the ended field of its origin, how the
+# incarnation it watched ended, or AlreadyEnded for a monitor whose word named
+# no live one. Judged on what the delivery hands over.
 relation m_wrong_end(owed: 0..3, ended: 0..3).
 m_wrong_end(owed: k, ended: d) if mstep(from: s, kind: :receive, ended: d), m_owes(id: s, k:), k != d.
 forbid end_kind_wrong if m_wrong_end(owed:, ended:).
 
-# Every monitor on an ended incarnation fires: none still waits once the
-# incarnation's cleanup has run.
+# No monitor of a live watcher waits for an end that will not come: of an
+# incarnation whose monitors have been searched for, or of no slot of the app.
 relation m_lost(state: string).
-m_lost(state: s) if mst(id: s, m: 1), m_cleaned(id: s).
+m_lost(state: s) if mst(id: s, l: 1, m: 1, n:), m_searched(id: s, g: n).
+m_lost(state: s) if mst(id: s, l: 1, m: 1, n: 0).
 forbid monitor_never_fires if m_lost(state:).
+
+# A search changes nothing of a watcher that has ended: no path but its own
+# cleanup reaches its registrations.
+relation m_reached(state: string).
+m_reached(state: s) if
+  mstep(from: s, kind: :search, to: t), mst(id: s, l: 0, m: u), mst(id: t, m: v), u != v.
+forbid ended_watcher_fired if m_reached(state:).

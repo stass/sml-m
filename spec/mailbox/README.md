@@ -1,6 +1,6 @@
 # Mailbox
 
-An executable model of one process slot's mailbox: its ring of whole records, its registration slots, its reply targets, its reply serial across incarnations, and a monitor's end kind, from [design section 12](../../docs/design/12-applications-and-processes.md): "Decisions every reader needs", "Messages", "Arrival order", "Events are messages" (with "How a watched process ended"), "Replies", the invariants table, "Failure and supervision" and "Verification". The model explores every interleaving of sends, firings, replies, registrations, cancellations, reservations, receives, timeouts, the detachment, the cleanup and the restart inside small bounds, and checks nineteen constraints on what it reaches. The outcomes of an ordinary send are a table of their own, stated once over what a send can meet and read by the steps.
+An executable model of one process slot's mailbox: its ring of whole records, its registration slots, its reply targets, its reply serial across incarnations, and a monitor's end kind, from [design section 12](../../docs/design/12-applications-and-processes.md): "Decisions every reader needs", "Messages", "Arrival order", "Events are messages" (with "How a watched process ended"), "Replies", the invariants table, "Failure and supervision" and "Verification". The model explores every interleaving of sends, firings, replies, registrations, cancellations, reservations, receives, timeouts, the detachment, the cleanup and the restart inside small bounds, and checks twenty-one constraints on what it reaches. The outcomes of an ordinary send are a table of their own, stated once over what a send can meet and read by the steps; those of a reply and of a `spawn` are tables too.
 
 ```sh
 ruby -I tools/strata/lib spec/mailbox/test_mailbox.rb
@@ -10,15 +10,15 @@ ruby -I tools/strata/lib spec/mailbox/test_mailbox.rb
 
 | File | Content |
 |---|---|
-| `mailbox.dl` | The ring, its registration slots and reply targets, and the process slot's serial: bounds, the decisions a variant may replace, the steps the design states, the table of an ordinary send's outcomes, the accounting and seventeen constraints. |
-| `monitor.dl` | A monitor and the watched slot: the end kind a monitor's delivery carries; two constraints. Loaded with `mailbox.dl`; its relations start with `m`. |
+| `mailbox.dl` | The ring, its registration slots and reply targets, and the process slot's serial: bounds, the decisions a variant may replace, the steps the design states, the tables of an ordinary send's outcomes, of a reply's and of a `spawn`'s, the accounting and eighteen constraints. |
+| `monitor.dl` | A monitor and the watched slot: what a registration's word names, what the cleanup's search fires and the end kind a monitor's delivery carries; three constraints. Loaded with `mailbox.dl`; its relations start with `m`. |
 | `timer.dl` | The tables of a registration's time and tokens, loaded alone: the ticks of a duration, a timer served late, a receive with a deadline, the words that name a registration; thirteen constraints. |
 | `walk.dl` | Two sends and a receive of two steps each, to a process that ends and restarts, loaded alone; seven constraints. |
 | `walk_variant_*.dl` | The five variants of `walk.dl`. |
 | `cleanup.dl` | The cleanup of an ended process in its units, beside the peers and the timers that still name it, and the process that begins in the slot after it, loaded alone; six constraints. |
 | `cleanup_variant_*.dl` | The nine variants of `cleanup.dl`. |
 | `timer_cases.dl`, `timer_variant_*.dl` | The cases and small runs of `timer.dl`, and its twelve variants. |
-| `variant_*.dl` | Thirty variants, each with one broken rule. Each is loaded after both files and replaces or adds the rules it names. |
+| `variant_*.dl` | Thirty-six variants, each with one broken rule. Each is loaded after both files and replaces or adds the rules it names. |
 | `cases/bounds.dl` | The bounds. Every test loads it; alone it is the exhaustive exploration. |
 | `cases/<scenario>.dl` | A script: which event each arrival is, and the serial width where the scenario needs two serials. Loaded with `bounds.dl`. |
 | `test_mailbox.rb` | Asserts that the design has no finding on the bounds and on every scenario, walks each scenario through the steps the design takes, and asserts the complete findings of every variant on its scenarios. |
@@ -55,7 +55,7 @@ One receiving process slot. Its ring is a queue of whole records, three characte
 
 A receive with nothing live in the ring, after the dead markers at its head are gone, has no step: it waits, with its room reserved.
 
-`monitor.dl` models one watcher's monitor slot and the watched process slot, whose first incarnation the watcher's `pid` names. Steps: `monitor` (registers: waits while the incarnation is live, fires at once with `AlreadyEnded` once it has detached, cleaned up or not), `end` (the detachment, keeping a return or a fault as the slot's end kind), `cleanup` (fires a monitor waiting on the incarnation with the kept end kind, and leaves a pending one as it was), `restart` (one, clearing the kept end kind) and `receive` (the delivery, carrying the end kind written at the firing).
+`monitor.dl` models one watcher's monitor slot and the watched process slot, in which two incarnations live one after the other. Steps: `monitor` (registers with a word: a generation of the slot, or a slot that the app does not have; it waits only where the word names the live incarnation, and fires at once with `AlreadyEnded` for every other, one whose cleanup is under way or done and a generation that the slot has not reached among them), `end` (the detachment, keeping a return or a fault as the slot's end kind), `search` (the units of the cleanup that look for monitors: it fires one that waits for exactly the ended incarnation and whose watcher lives, with the kept end kind, and leaves every other as it was), `clean` (the last unit, which leaves the slot empty), `restart` (one, by a restart or a `spawn`, clearing the kept end kind), `receive` (the delivery, carrying the end kind written at the firing; it can come before the cleanup is done), `watcher_end` and `forget` (the unit of the watcher's own cleanup that clears its monitor). That a cleanup fires a monitor of its own incarnation alone holds twice over: a monitor waits only for the slot's live incarnation, and the search compares the generation; `late_monitor_waits` shows that the second stands without the first.
 
 The decisions a variant replaces are small relations of their own, each guarded by `not replaced(rule: ...)`: `held_to`, `walked`, `send_order`, `charged`, `fits`, `placed`, `room`, `takes`, `after_take`, `released`, `reported`, `discarded`, `issue` (the serial `Reply.expect` issues), `retires`, `accepts` (the target a reply reaches), `reply_refusal`, `on_timeout`, `restarted_serial`, and in `monitor.dl` `m_registers`, `m_fires` and `m_delivers`; three steps are guarded the same way, `send_full`, `drop_dead` and `cancel`. The mechanism negates no relation computed from the states, so the states are computed in one stratum: a target that is not waiting is stated positively (`not_waiting`).
 
@@ -127,6 +127,20 @@ A check that fails beyond the limit is never made, so such a value is `TooLarge`
 
 `reply_outcome` does the same for a reply from three facts, whether its target is waiting, the size of the value and the place of its first failed check: a fault, then `TooLarge`, then `Closed`, so the target decides last. The states take from it only what a sound value meets (`reply_refusal`).
 
+## The outcomes of a spawn
+
+`spawn_outcome` gives a step of a `spawn` one outcome from four facts: what its class word names in the step's own image, the size of the argument's encoding, the place of its first failed check, and what the class gives, which `spec/lifecycle`'s `spawns.dl` states (`sees`, `finds`). It reads no state, 108 rows on the bounds. `spawn_order` is the order; the first outcome of it that `spawn_holds` decides.
+
+| Rank | Outcome | Holds when |
+|---|---|---|
+| 1 | `spawn_fault` | The word names no class of the image or one that starts with the app, the step's descriptor is not that of the class's argument (place 0), or a check fails in the units that the walk reads: `BadMessage`. |
+| 2 | `spawn_too_large` | The size is above the app's limit: `ArgTooLarge`. |
+| 3 | `spawn_no_slot` | No slot of the class can be taken: `NoSlot`. |
+| 4 | `spawn_give_up` | The slot to take is still in its cleanup: the step gives up the turn and the `spawn` stays pending. |
+| 5 | `spawn_ok` | The slot to take is empty: the commit. |
+
+The first two are decided before a slot is looked at, for good; the last three in the step that ends the walk and in each after it, anew. A step that gives up the turn starts at the third again, since the argument is packed.
+
 ## What is abstracted away
 
 - **Units, not bytes.** The ring is a queue of records sized in units: a message takes one or two, a marker one, and the message area is the ring's size less one marker for every configured slot. Record framing, padding and the message limit are `spec/budget`'s. Ring positions are not modeled: a send fits when the units it adds fit, wherever the head stands, which section 12 ("Arrival order") guarantees by continuing a record that reaches the ring's end at its start, so positions add nothing to check here (Findings 4). The codec is `spec/codec`'s and the figures `spec/layout`'s.
@@ -136,13 +150,13 @@ A check that fails beyond the limit is never made, so such a value is `TooLarge`
 - **Tokens and generations** are not in the ring's model but in `timer.dl`: a token never leaves its incarnation, and a stale one acts only on a later registration of that incarnation, which the model's registrations cover. A receive with a deadline names its target by serial, which no other target of the slot shares.
 - **Restarts.** A process restart and an app restart are one step: the mailbox sees the same thing, a cleaned slot that begins again with its serial. Re-admission, which starts the serial afresh when no address survives, is not modeled. The restart rule, backoff and escalations are `spec/lifecycle`'s.
 - **A heap receive only.** A region receive tests its ceiling in the step that takes the message; the model checks the heap form's reservation.
-- **The cleanup's bounded steps** are one step, and the removal of a dead marker is one step with no price; who pays for a step is `spec/budget`'s and the runtime's counting tests'. A firing is produced by one step of the model (a reply by `reply_ok`, an immediate `AlreadyEnded` by `monitor`, a watched end by `cleanup`), which is where the design charges it.
-- **Monitors** watch one incarnation; the fault table's rows are one `fault` kind, and a monitor of the restarted incarnation is not made.
+- **The cleanup's bounded steps** are one step in `mailbox.dl`, and in `monitor.dl` two, the search and the last, and the removal of a dead marker is one step with no price; who pays for a step is `spec/budget`'s and the runtime's counting tests'. A firing is produced by one step of the model (a reply by `reply_ok`, an immediate `AlreadyEnded` by `monitor`, a watched end by `search`), which is where the design charges it.
+- **Monitors** watch one incarnation; the fault table's rows are one `fault` kind, and the search is one step, whatever the units it takes (`spec/sched` prices them), and one watcher has one monitor, since two are two registrations that share nothing.
 - **Arrival times** and the health interface's oldest-item age are not modeled.
 
 ## Constraints
 
-Each constraint states a rule of section 12, quoted in its comment. The accounting relations follow every path from the steps alone: `queued` (accepted messages not delivered), `owed` (firings taken in and not handed over), `passes` (takeovers that passed a waiting message), `spent` (a once registration delivered and its slot not registered since), `drains` (the owner's receive steps empty the ring), `used` (a reply target answered or ended), `exhausted` (the serial was exhausted), and in `monitor.dl` `m_ended`, `m_cleaned` and `m_owes` (the end kind the current monitor owes).
+Each constraint states a rule of section 12, quoted in its comment. The accounting relations follow every path from the steps alone: `queued` (accepted messages not delivered), `owed` (firings taken in and not handed over), `passes` (takeovers that passed a waiting message), `spent` (a once registration delivered and its slot not registered since), `drains` (the owner's receive steps empty the ring), `used` (a reply target answered or ended), `exhausted` (the serial was exhausted), and in `monitor.dl` `m_searched` (an incarnation's monitors have been searched for) and `m_owes` (the end kind the current monitor owes).
 
 | Constraint | Rule | Design | Broken variants |
 |---|---|---|---|
@@ -163,14 +177,16 @@ Each constraint states a rule of section 12, quoted in its comment. The accounti
 | `reply_not_waiting` | A reply is accepted only by a target that has been neither answered nor ended (canceled, delivered, timed out, owner detached), so a kept address never reaches a later target and no timeout is reported for a target whose reply was accepted. | Replies | `reply_merges`: a second reply merges into a pending one; `cancel_keeps_target`; `serial_wraps`; `serial_per_incarnation`; `any_kind_accepts`: a registration of another kind accepts a reply; `timeout_two_steps`: the timeout leaves its target waiting. |
 | `reply_refused_wrongly` | A reply above the limit is `TooLarge` whatever the target's state; a reply within it to a waiting target is not refused. | Replies, the refusal order | `target_checked_first`; `reply_charged_to_area`: a reply to a full message area returns `Full`. |
 | `retired_restarted` | No restart follows the exhaustion of the serial. | Replies, "A reply identity is never reused" | `exhaustion_not_retired`. |
-| `end_kind_wrong` | A monitor's delivery carries how the incarnation it watched ended, or `AlreadyEnded` when it was made after the detachment. | How a watched process ended | `kind_read_at_delivery`: the end kind is read from the watched slot at delivery; `cleanup_refires`: the cleanup fires a monitor it finds pending. |
-| `monitor_never_fires` | No monitor still waits once the incarnation it watches has been cleaned up. | How a watched process ended | `late_monitor_waits`: a monitor made after the cleanup waits. |
+| `end_kind_wrong` | A monitor's delivery carries how the incarnation it watched ended, or `AlreadyEnded` when its word named no live one. | Monitors; How a watched process ended | `kind_read_at_delivery`: the end kind is read from the watched slot at delivery; `cleanup_refires`: the cleanup fires a monitor it finds pending; `watches_unreached`: a monitor waits on a generation that the slot has not reached, and a later end fires it. |
+| `monitor_never_fires` | No monitor of a live watcher waits for an end that will not come. | Monitors; How a watched process ended | `late_monitor_waits`: a monitor made after the search waits; `watches_other_app`: a monitor waits on a slot that its app does not have. |
+| `ended_watcher_fired` | The search changes nothing of a watcher that has ended. | Monitors; Failure and supervision | `fires_ended_watcher`. |
+| `spawn_decided_wrongly` | A word that names no spawned class faults, and so does a wrong descriptor or a check that fails within the limit; an argument above the limit is `ArgTooLarge` whatever the class gives; a sound one within it gets what the class gives. | Spawned classes, "The outcomes come in one order" | `spawn_slot_first`: the slots are looked at before the size; `spawn_started_class`: the word is tested against the length of the table of classes alone; `spawn_descriptor_unread`: the descriptor is not compared. |
 
 Each variant fires its constraint and no other on the scenarios paired with it below, and the test asserts the complete findings there (`test_each_variant_fires_its_constraint_alone_on_its_scenarios`): the exact list, or, where a variant fails in many states, its label, the number of findings and a property every finding has. Variants are run on their scenarios and not on the exhaustive bounds, which only the design is: that keeps the suite to minutes. The monitor's variants run beside the smallest ring script, `monitor_only`, and see the monitor's whole exploration.
 
 ## Bounds and results
 
-`cases/bounds.dl`: a message area of two units and two slots, so a ring of four; messages of one and two units, a reply of three above the limit; at most three arrivals on a path; a count that saturates at 3; one serial (a scenario may set two). The design reaches 5,946 states and 48,022 steps of the ring and 34 states and 63 steps of the monitor with no finding, in about a minute on the Mac; the whole suite takes four minutes or more, by the load of the host. Every kind of step occurs, firings merge to the saturation, the ring is exactly full (two units of messages and both markers), a dead marker is taken over at the head and behind a message, by a firing and by a reply, a message is passed once by a takeover, a timeout closes a waiting target, the serial is exhausted and its slot retired, and a cleanup discards three items.
+`cases/bounds.dl`: a message area of two units and two slots, so a ring of four; messages of one and two units, a reply of three above the limit; at most three arrivals on a path; a count that saturates at 3; one serial (a scenario may set two). The design reaches 5,946 states and 48,022 steps of the ring and 119 states and 295 steps of the monitor with no finding, in about a minute on the Mac; the whole suite takes four minutes or more, by the load of the host. Every kind of step occurs, firings merge to the saturation, the ring is exactly full (two units of messages and both markers), a dead marker is taken over at the head and behind a message, by a firing and by a reply, a message is passed once by a takeover, a timeout closes a waiting target, the serial is exhausted and its slot retired, and a cleanup discards three items.
 
 ## Scenarios
 
@@ -197,7 +213,7 @@ Each variant fires its constraint and no other on the scenarios paired with it b
 | `monitor_overtakes_reply` | A server replies and ends. The monitor of it, whose registration slot had a canceled registration's marker in the ring, is delivered at that marker's place, ahead of the reply. The client's next receive names its target with a deadline already due and delivers the reply; no step returns `NONE` while a reply is accepted, and with none accepted the same receive closes the target. A client that cancels its target at the monitor discards the reply. Slot 1 stands for the monitor's slot: its script fires it once for each registration. | `firing_moves_marker` |
 | `kept_address` | With two serials, an address kept while its owner exhausts the serial: the third `Reply.expect` faults, the slot stays retired, the kept address is `Closed`; an address kept across a restart is `Closed` when the next incarnation opens a target in the same registration slot. | `serial_wraps`, `serial_per_incarnation`, `exhaustion_not_retired` |
 | `reply_or_timeout` | A receive with a deadline names the target; the reply, placed at every boundary of the client's steps, is either delivered or refused after a timeout that closed the target. | `timeout_two_steps` |
-| `monitor_only` | The smallest ring script; the monitor's cases are walks in its exhaustive exploration: a return, a fault, `AlreadyEnded` after the cleanup, a monitor made between the detachment and the cleanup that the cleanup leaves as it was, and a restart between the firing and the delivery. | `kind_read_at_delivery`, `cleanup_refires`, `late_monitor_waits` |
+| `monitor_only` | The smallest ring script; the monitor's cases are walks in its exhaustive exploration: a return, a fault, `AlreadyEnded` after the cleanup, a monitor made between the detachment and the search that the search leaves as it was, a delivery before the cleanup is done, a restart between the firing and the delivery, a word that names no incarnation, and a watcher that ends before the search. The table of a `spawn`'s outcomes is read here too. | `kind_read_at_delivery`, `cleanup_refires`, `late_monitor_waits`, `watches_unreached`, `watches_other_app`, `fires_ended_watcher`, `spawn_slot_first`, `spawn_started_class`, `spawn_descriptor_unread` |
 
 ## Verdicts on two G6 ideas
 

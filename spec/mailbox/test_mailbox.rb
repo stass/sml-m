@@ -49,13 +49,13 @@ class TestMailbox < Minitest::Test
   def model(scenario = nil) = database(:design, scenario).check!(limits: LIMITS)
 
   START = "00-[]-00-0000-000000-00-0"
-  MSTART = "010-00"
+  MSTART = "010-1-000"
 
   # The size of the exhaustive exploration: the ring's and the monitor's.
   STATES = 5946
   STEPS = 48_022
-  MSTATES = 34
-  MSTEPS = 63
+  MSTATES = 119
+  MSTEPS = 295
 
   # Follows one step of each given kind (with its source slot, 0 for none)
   # from the initial state, asserting that exactly one such step leaves each
@@ -70,13 +70,14 @@ class TestMailbox < Minitest::Test
     end
   end
 
-  # The same for the monitor: a move is a kind, or [:end, code] for an end.
+  # The same for the monitor: a move is a kind, [:end, code] for an end or
+  # [:monitor, word] for a registration.
   def mwalk(model, *moves)
     state = MSTART
-    moves.map do |kind, code|
+    moves.map do |kind, with|
       steps = model.rows(:mstep, from: state, kind:)
-      steps = steps.select { model.fetch(:mst, id: _1.to).x == code } if code
-      assert_equal 1, steps.size, "#{kind} #{code} from #{state}"
+      steps = steps.select { (kind == :end ? model.fetch(:mst, id: _1.to).x : _1.word) == with } if with
+      assert_equal 1, steps.size, "#{kind} #{with} from #{state}"
       state = steps.first.to
       steps.first
     end
@@ -445,27 +446,76 @@ class TestMailbox < Minitest::Test
   # ---- Monitors ---------------------------------------------------------------
 
   # A monitor delivers how its incarnation ended: a return, a fault,
-  # AlreadyEnded when made after the detachment (before or after the
-  # cleanup, which then fires nothing more), and the end it fired with when
-  # the watched slot restarted before the delivery.
+  # AlreadyEnded when made after the detachment (before the search of the
+  # cleanup, which then fires nothing more, or after it), and the end it fired
+  # with when the watched slot restarted before the delivery.
   def test_monitor_delivers_the_end_kind
     model = model()
     ended = ->(*moves) { mwalk(model, *moves).last.ended }
-    assert_equal 1, ended.([:monitor], [:end, 1], [:cleanup], [:receive])
-    assert_equal 2, ended.([:monitor], [:end, 2], [:cleanup], [:receive])
-    assert_equal 3, ended.([:end, 2], [:cleanup], [:monitor], [:receive])
-    early = mwalk(model, [:end, 2], [:monitor], [:cleanup])
-    assert_equal [2, 3], [model.fetch(:mst, id: early.last.to).m, model.fetch(:mst, id: early.last.to).d]
-    assert_equal 3, ended.([:end, 2], [:monitor], [:cleanup], [:receive])
-    assert_equal 1, ended.([:monitor], [:end, 1], [:cleanup], [:restart], [:receive])
+    made = [:monitor, 1]
+    assert_equal 1, ended.(made, [:end, 1], [:search], [:clean], [:receive])
+    assert_equal 2, ended.(made, [:end, 2], [:search], [:clean], [:receive])
+    assert_equal 3, ended.([:end, 2], [:search], made, [:receive])
+    assert_equal 3, ended.([:end, 2], [:search], [:clean], made, [:receive])
+    early = model.fetch(:mst, id: mwalk(model, [:end, 2], made, [:search]).last.to)
+    assert_equal [2, 3], [early.m, early.d]
+    assert_equal 3, ended.([:end, 2], made, [:search], [:receive])
+    assert_equal 1, ended.(made, [:end, 1], [:search], [:clean], [:restart], [:receive])
+  end
+
+  # The firing comes with the search, so a delivery can come before the slot is
+  # empty and another process begins in it.
+  def test_monitor_can_be_delivered_before_the_cleanup_is_done
+    delivered = mwalk(model(), [:monitor, 1], [:end, 1], [:search], [:receive]).last
+    assert_equal [1, 2], [delivered.ended, model.fetch(:mst, id: delivered.to).w]
+  end
+
+  # A word for a slot that the app does not have, or for a generation that the
+  # slot has not reached, fires at once, and the later end delivers nothing.
+  def test_monitor_of_no_incarnation_fires_once
+    second = [[:end, 1], [:search], [:clean], [:restart], [:end, 2], [:search]]
+    [0, 2].each do |word|
+      steps = mwalk(model(), [:monitor, word], [:receive], *second)
+      assert_equal 3, steps[1].ended, word
+      assert_equal 0, model.fetch(:mst, id: steps.last.to).m, word
+    end
+    assert_equal 2, mwalk(model(), *second.first(4), [:monitor, 2], [:end, 2], [:search], [:receive]).last.ended
+  end
+
+  # A watcher that ends before the search is fired nothing, and its own cleanup
+  # clears what it had.
+  def test_monitor_of_an_ended_watcher_is_not_fired
+    steps = mwalk(model(), [:monitor, 1], [:end, 1], [:watcher_end], [:search], [:forget])
+    assert_equal [1, 0], steps.last(2).map { model.fetch(:mst, id: _1.to).m }
   end
 
   # A monitor fires in the step that produces its firing: the registering
-  # step for AlreadyEnded, the watched incarnation's cleanup for an end.
-  def test_monitor_fires_only_at_registration_or_cleanup
+  # step for AlreadyEnded, the search of the watched incarnation's cleanup for
+  # an end.
+  def test_monitor_fires_only_at_registration_or_search
     model = model()
     firings = model.rows(:mstep).select { model.fetch(:mst, id: _1.from).m != 2 && model.fetch(:mst, id: _1.to).m == 2 }
-    assert_equal %i[cleanup monitor], firings.map(&:kind).uniq.sort
+    assert_equal %i[monitor search], firings.map(&:kind).uniq.sort
+  end
+
+  # ---- A spawn ----------------------------------------------------------------
+
+  # What decides a spawn: the class word, then a wrong descriptor (place 0) or a
+  # check that fails within the limit of two units, then the size, then what the
+  # class gives.
+  def test_spawn_outcomes
+    table = model("monitor_only").rows(:spawn_outcome).to_h { [[_1.names, _1.size, _1.check, _1.gives], _1.kind] }
+    gives = { take: :spawn_ok, wait: :spawn_give_up, none: :spawn_no_slot }
+    expected = %i[spawned_class started_class no_class].product([1, 2, 3], gives.keys).flat_map do |names, size, given|
+      (0..size + 1).map do |check|
+        kind = if names != :spawned_class || check <= [size, 2].min then :spawn_fault
+               elsif size > 2 then :spawn_too_large
+               else gives.fetch(given)
+               end
+        [[names, size, check, given], kind]
+      end
+    end
+    assert_equal expected.to_h, table
   end
 
   # ---- The variants: exact findings on their scenarios ---------------------
@@ -512,6 +562,9 @@ class TestMailbox < Minitest::Test
       send_walks_whole: {
         "send_refusals" => [[:inside, 3, 3], [:route_above, 3, 3], [:route_below, 2, 2], [:route_below, 3, 2], [:route_below, 3, 3]].map do |sender, size, check|
           [:send_decided_wrongly, { kind: :send_fault, live: 1, sender:, size:, check: }]
+        end + %i[take wait none].map do |gives|
+          # A spawn takes the same walk.
+          [:spawn_decided_wrongly, { kind: :spawn_fault, names: :spawned_class, size: 3, check: 3, gives: }]
         end
       },
       refusals_free: { "send_refusals" => model("send_refusals").rows(:outcome).reject { _1.kind == :send_ok }.map { [:send_unpriced, { y: _1.live, a: _1.sender, z: _1.size, c: _1.check, f: _1.fits, v: _1.kind }] } },
@@ -524,7 +577,15 @@ class TestMailbox < Minitest::Test
       wrong_record_removed: { "messages_in_order" => [:message_unaccounted, 114, ->(b) { [[1, 1], [2, 0]].include?([b[:stamp], b[:copies]]) }] },
       kind_read_at_delivery: { "monitor_only" => [[1, 0], [1, 2], [2, 0], [2, 1]].map { |owed, ended| [:end_kind_wrong, { owed:, ended: }] } },
       cleanup_refires: { "monitor_only" => [[3, 1], [3, 2]].map { |owed, ended| [:end_kind_wrong, { owed:, ended: }] } },
-      late_monitor_waits: { "monitor_only" => %w[020 121 122 211 212 221 222].map { [:monitor_never_fires, { state: "#{_1}-10" }] } }
+      late_monitor_waits: { "monitor_only" => [:monitor_never_fires, 15, ->(b) { b[:state].match?(/-1-1[12]0$/) }] },
+      watches_unreached: { "monitor_only" => [1, 2].map { [:end_kind_wrong, { owed: 3, ended: _1 }] } },
+      # A monitor that waits for the end of no incarnation.
+      watches_other_app: { "monitor_only" => [:monitor_never_fires, 14, ->(b) { b[:state].end_with?("-1-100") }] },
+      fires_ended_watcher: { "monitor_only" => %w[111-0-110 112-0-110 121-0-120 122-0-120].map { [:ended_watcher_fired, { state: _1 }] } },
+      # An argument above the limit answers what the class gives, but for a slot that is free.
+      spawn_slot_first: { "monitor_only" => [:spawn_decided_wrongly, 4, ->(b) { b[:size] == 3 && b[:gives] != :take }] },
+      spawn_descriptor_unread: { "monitor_only" => [:spawn_decided_wrongly, 9, ->(b) { b[:check].zero? && b[:names] == :spawned_class }] },
+      spawn_started_class: { "monitor_only" => [:spawn_decided_wrongly, 12, ->(b) { b[:names] == :started_class }] }
     }
   end
 
@@ -548,7 +609,7 @@ class TestMailbox < Minitest::Test
   # A constraint that has never fired proves nothing.
   def test_every_constraint_fires_on_some_variant
     labels = [SPEC, MONITOR].flat_map { File.read(_1).scan(/^forbid (\w+)/).flatten }.map(&:to_sym)
-    assert_equal 19, labels.size
+    assert_equal 21, labels.size
     fired = expected_findings.values.flat_map(&:values).flat_map { _1.first.is_a?(Symbol) ? [_1.first] : _1.map(&:first) }
     assert_equal labels.sort, fired.uniq.sort
   end

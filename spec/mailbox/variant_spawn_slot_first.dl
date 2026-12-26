@@ -1,0 +1,13 @@
+# Broken variant: a spawn looks for a slot before it knows the size of its
+# argument, so one that can never fit is NoSlot, or waits.
+#
+# Loaded after mailbox.dl. It replaces `spawn_order`.
+#
+# Expected: spawn_decided_wrongly alone.
+
+replaced(rule: :spawn_order).
+spawn_order(kind: :spawn_fault,     rank: 1).
+spawn_order(kind: :spawn_no_slot,   rank: 2).
+spawn_order(kind: :spawn_give_up,   rank: 3).
+spawn_order(kind: :spawn_too_large, rank: 4).
+spawn_order(kind: :spawn_ok,        rank: 5).

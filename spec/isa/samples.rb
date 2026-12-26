@@ -30,6 +30,10 @@ module IsaSamples
   # with a schema section, so their vectors are a list of their own.
   DESCRIPTOR_CASES = %w[messages deadlines timers replies].freeze
 
+  # The cases of rows that the runtime has no step for: their opcodes are
+  # undefined in its table, so no vector is made of them.
+  STEPLESS_CASES = %w[spawns].freeze
+
   # The cases whose programs have needs: the runtime judges them against the
   # kinds of the case, so their vectors are a list of their own too.
   DEVICE_CASES = %w[devices].freeze
@@ -63,6 +67,17 @@ module IsaSamples
     sleep_instant_past_frame: [[:recode, 8, "6D FF", 1]],
     receive_by_descriptor_unknown: [[:recode, 3, "66 01 04 00"]],
     receive_by_reservation_short: [[:recode, 0, "34 11 00", 2]]
+  }.freeze
+
+  # The refused forms of a program of the case spawns, as those above.
+  SPAWN_SAMPLES = {
+    spawn_address_past_frame: [[:recode, 0, "6F 04 05 00 00"]],
+    spawn_argument_past_frame: [[:recode, 0, "6F 03 05 03 00"]],
+    spawn_no_slot_names_one: [[:recode, 0, "6F FD 01 02 00", 1]],
+    spawn_descriptor_unknown: [[:recode, 0, "6F 03 05 09 00"]],
+    monitor_address_past_frame: [[:recode, 5, "EC FF 00 02 00", 1]],
+    monitor_message_past_frame: [[:recode, 5, "EC 04 05 03 00"]],
+    monitor_descriptor_unknown: [[:recode, 5, "EC 04 05 09 00"]]
   }.freeze
 
   # The refused forms of a program of the case timers, as those above.
@@ -416,6 +431,7 @@ module IsaSamples
     **DEADLINE_SAMPLES.to_h { |name, edits| [name, ["deadlines", :deadlines, edits]] },
     **TIMER_SAMPLES.to_h { |name, edits| [name, ["timers", :timers, edits]] },
     **REPLY_SAMPLES.to_h { |name, edits| [name, ["replies", :replies, edits]] },
+    **SPAWN_SAMPLES.to_h { |name, edits| [name, ["spawns", :spawns, edits]] },
     **DEVICE_SAMPLES.to_h { |name, edits| [name, ["devices", :devices, edits]] },
     **SCOPED_CALL_SAMPLES.to_h { |name, edits| [name, ["devices", :scoped_calls, edits]] },
     closure_calls_call_past_frame: ["closure_calls", :closure_calls, [[:recode, 0, "23 02"]]],

@@ -1072,13 +1072,28 @@ constant(name: :reset_tranche, value: 4).
 constant(name: :halt_tranche, value: 4).
 # @end halt_figures
 
-# The cleanup of an ended process is units of its slot at one price: one clears
-# a registration slot, one takes up to cleanup_records records out of the ring,
-# and the last resets the object memory.
+# The cleanup of an ended process is units of its slot at one price: one looks
+# for monitors on the process in up to cleanup_watches registration slots of its
+# app and fires those that it finds, one clears a registration slot of the
+# process, one takes up to cleanup_records records out of the ring, and the last
+# resets the object memory.
 # @section cleanup_figures
 constant(name: :cleanup_step, value: 4).
+constant(name: :cleanup_watches, value: 8).
 constant(name: :cleanup_records, value: 8).
 # @end cleanup_figures
+
+# The units that the cleanup of a process takes, where its app has `watches`
+# registration slots, the process `slots` of them, and `records` records stand
+# in its ring; `mailbox` is 1 where it has a ring. A spawn that waits for the
+# slot gives up its turn at most once for each of them that is left.
+relation cleanup_case(watches: 0..64, slots: 0..64, mailbox: 0..1, records: 0..64).
+relation cleanup_units(watches: 0..64, slots: 0..64, mailbox: 0..1, records: 0..64, units: 1..255)
+  lone per (watches, slots, mailbox, records).
+cleanup_units(watches: w, slots: s, mailbox: b, records: n, units: u) if
+  cleanup_case(watches: w, slots: s, mailbox: b, records: n),
+  constant(name: :cleanup_watches, value: k), constant(name: :cleanup_records, value: r),
+  u = (w + k - 1) / k + s + max(b, (n + r - 1) / r) + 1.
 
 # A process that begins where another has ended clears the stack that it left, in
 # units of its slot at one price for clearing_words words each, the last unit for

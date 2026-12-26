@@ -166,6 +166,12 @@ operand(name: :message_by,   reads: 3, writes: 4, immediate: 0, counted: 0).
 operand(name: :timer_request, reads: 3, writes: 1, immediate: 0, counted: 0).
 # The A of the watch of a device: the device's word, whose slot takes the token.
 operand(name: :watched_device, reads: 1, writes: 1, immediate: 0, counted: 0).
+# The A of a spawn: the number of the class, whose slot takes the outcome, and
+# after it the new process's address in two slots.
+operand(name: :spawned_class, reads: 1, writes: 3, immediate: 0, counted: 0).
+# The A of a monitor: the address of the process to watch, a slot and a
+# generation, of which the first slot takes the token.
+operand(name: :watched_process, reads: 2, writes: 1, immediate: 0, counted: 0).
 # What the opening of a reply target gives: the target's address in three
 # slots, then its token.
 operand(name: :target_out,    reads: 0, writes: 4, immediate: 0, counted: 0).
@@ -274,10 +280,11 @@ flow(name: :opening, falls_through: 1, continues: 1).
 # element of the shape the row names, at most the element bound. :message:
 # the cost, the one price of every step of a message's walk, whatever the value
 # and the outcome: it pays for the walk_units units that a step does at most.
+# SPAWN alone has a second price (waiting_price).
 # :operation: the cost, which is the crossing's, plus the units that the kind's
 # declaration states for the operation, whatever the driver answers.
-# These six are fixed: the opcode, the operands and the admitted tables they
-# name give the price of every step. The state of the process sets
+# These six are fixed, but for SPAWN's second price: the opcode, the operands
+# and the admitted tables they name give the price of every step. The state of the process sets
 # the last. :record: the cost, the one price of every step that decodes a part
 # of the message at the head of the ring, or of the registration whose marker
 # stands there, as :message is a send's, and the least price, 1, for a step
@@ -957,6 +964,37 @@ opcode(number: 0x6D, mnemonic: "SLEEP", trailing: :none, a: :read_pair, b: :none
 # as TIMER, but that Quota for want of a slot is only for a first watch.
 opcode(number: 0x6E, mnemonic: "WATCH", trailing: :descriptor, a: :watched_device, b: :message_in, low: 0, high: 0, flow: :seq, faults: 1, cost: 12, pricing: :message, collection_point: 0, resumes: 1, test_only: 0).
 
+# SPAWN A,B,d starts a process of the class whose number is in slot A, of the
+# class table of the program's own image, with the argument in the slots from B,
+# which its walk packs as a send's does. It writes a `spawn_outcome` to A and
+# to the two slots after it the new process's address, or zeros where it
+# started none, and decides in this order, before it writes: BadMessage where
+# the number names no class that the program spawns, where the descriptor is not
+# that of the class's argument, and then for a value that fails a check of the
+# walk; too_large above the app's limit. Both are tested before a slot of the
+# class is looked at. Then, in the step that ends the walk and in each after
+# it, by the lowest slot of the class that holds no live process and is not
+# retired: no_slot where there is none; where its cleanup is not done, the step
+# ends the call as YIELD does with the PC where it was, and the next step looks
+# the class up anew; and otherwise started, with the packed record copied into
+# the empty slot's ring as its first. A spawn between two steps holds no slot.
+# A step that gives up the turn writes nothing, so the class's number stays in A
+# for the next. One that begins with the walk over and finds the slot in its
+# cleanup pays the row's `waiting_price` and any other step its cost, so its
+# price holds only for the state it was asked in, as a receive's does.
+opcode(number: 0x6F, mnemonic: "SPAWN", trailing: :descriptor, a: :spawned_class, b: :message_in, low: 0, high: 0, flow: :seq, faults: 1, cost: 12, pricing: :message, collection_point: 0, resumes: 1, test_only: 0).
+
+# MONITOR A,B,d registers a monitor on the process whose address is in the
+# slots A and A + 1: the message in the slots from B is encoded into the lowest
+# free registration slot, as TIMER's is, and delivered to the process that runs
+# the step once the one that it names has ended. The registration waits only
+# where the slot is one of the program's own app and holds a live process of
+# exactly that generation; every other word fires it in the step that registers
+# it, and no later end does. It writes the token to A and decides as TIMER does.
+# The delivery's origin is the token and the `end_kind` of the process watched.
+# CANCEL ends it.
+opcode(number: 0xEC, mnemonic: "MONITOR", trailing: :descriptor, a: :watched_process, b: :message_in, low: 0, high: 0, flow: :seq, faults: 1, cost: 12, pricing: :message, collection_point: 0, resumes: 1, test_only: 0).
+
 # DEVICE A,B,n,k calls operation k of the kind that need n of the image states,
 # on the device whose word is in slot B, which stays there. The word is the
 # device's place among those of the process that runs the step, so an image
@@ -1075,6 +1113,26 @@ send_outcome(name: :full,      number: 1).
 send_outcome(name: :closed,    number: 2).
 send_outcome(name: :too_large, number: 3).
 
+# The outcome of a spawn in slot A: zero for a process started, else one more
+# than the number of the refusal among the two that a program can be given.
+relation spawn_outcome(name: symbol, number: 0..2) lone per name, lone per number.
+spawn_outcome(name: :started,   number: 0).
+spawn_outcome(name: :no_slot,   number: 1).
+spawn_outcome(name: :too_large, number: 2).
+
+# What a step pays that finds the slot of its spawn still in its cleanup, once
+# its argument is packed: the lookup of the slot, and nothing of a walk. It is
+# provisional until a board measures it.
+constant(name: :spawn_wait, value: 4).
+
+# The rows with a second price, for a step that gives up the turn with its walk
+# over. Such a price depends on the state of the class, so none of these rows is
+# paid for before the step has looked.
+relation waiting_price(mnemonic: opcode, fuel: 1..16) lone per mnemonic.
+waiting_price(mnemonic: "SPAWN", fuel: f) if constant(name: :spawn_wait, value: f).
+forbid waiting_above_its_step if
+  waiting_price(mnemonic: m, fuel: w), opcode(mnemonic: m, cost: c), w > c.
+
 # Where a delivered message came from, the first of the origin's three words.
 # The language's `origin` is a datatype whose constructors have these numbers, so
 # the three words are a value of it as they stand; hence a kind's further words
@@ -1092,6 +1150,8 @@ origin_kind(name: :device, number: 3).
 # leaves this list in the change that brings its step and the rules it relies
 # on.
 relation without_step(mnemonic: opcode).
+without_step(mnemonic: "SPAWN").
+without_step(mnemonic: "MONITOR").
 
 # A dispatch strategy that runs a call in one loop holds in it the steps that
 # `loop_step` names. Any other step stands outside: the loop hands it to a
@@ -1559,6 +1619,7 @@ family_range(family: :floats, lo: 0x80, hi: 0xAF).
 family_range(family: :compare_branch, lo: 0xB0, hi: 0xBF).
 family_range(family: :integers, lo: 0xC0, hi: 0xDF).
 family_range(family: :memory, lo: 0xE0, hi: 0xEB).
+family_range(family: :processes, lo: 0xEC, hi: 0xEF).
 
 # Two ranges overlap when the one that starts later starts inside the other.
 forbid families_overlap if
@@ -1633,6 +1694,15 @@ fault(name: :loan_expired,     number: 8).
 fault(name: :quota,            number: 9).
 fault(name: :unreachable,      number: 10).
 fault(name: :bad_message,      number: 11).
+
+# How a process that a monitor watched ended: it returned, by the fault of that
+# number, or it had ended before the monitor was made. The numbers run from zero
+# without a gap, as the faults' do from one, since they are the constructors of
+# one enumeration.
+relation end_kind(name: symbol, number: 0..255) lone per name, lone per number.
+end_kind(name: :returned, number: 0).
+end_kind(name: f, number: n) if fault(name: f, number: n).
+end_kind(name: :already_ended, number: m + 1) if m = max(n) { fault(number: n) }.
 forbid fault_number_gap if fault(number: n), n > 1, m = n - 1, not fault(number: m).
 # FAULT's range is exactly the numbers of the faults: from 1 to their count,
 # which the rule above makes the highest number.

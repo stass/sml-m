@@ -1,0 +1,11 @@
+# Broken variant: a registration does not compare the generation, so a monitor
+# waits on one that the slot has not reached, and a later end fires it.
+#
+# Loaded after monitor.dl. It replaces what a registration finds of a word that names no incarnation.
+#
+# Expected: end_kind_wrong alone.
+
+replaced(rule: :m_no_such_incarnation).
+m_registers(w:, g: 1, word: 2, m: 1, n: 2, d: 0) if m_slot(w:).
+m_registers(w:, g: 2, word: 1, m: 2, n: 0, d: 3) if m_slot(w:).
+m_registers(w:, g:, word: 0, m: 2, n: 0, d: 3) if m_slot(w:), m_generation(g:).

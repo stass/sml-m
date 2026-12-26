@@ -28,9 +28,15 @@ M0 in progress (repo + skeletons). Today:
 * The cleanup of an ended process in units, beside sends, replies and due
   times that still name it, and the next process: `spec/mailbox/cleanup.dl`,
   loaded alone; tests `-n '/TestCleanup/'` (a second).
+* A spawn: which slot, when it waits = `spec/lifecycle/spawns.dl` (tests in a
+  second: `test_spawns.rb`); order of its outcomes = `spawn_outcome` in
+  `spec/mailbox/mailbox.dl`; its turns, halts + monitors after an end =
+  `spec/tla/Spawn.tla`; its row = SPAWN in spec/isa. What a monitor's word
+  names, what the cleanup's search fires = `spec/mailbox/monitor.dl` (loaded w/
+  mailbox.dl; its tests `-n '/monitor/'`).
 * Row in spec/isa before its step: `without_step` (isa.dl); C table omits it
   (`EnumSource without_step:`, tools/gen), so a load refuses it as undefined;
-  no runtime vector of its cases (leave them out of the lists of
+  no runtime vector of its cases (list them in `STEPLESS_CASES`,
   spec/isa/samples.rb). Step lands -> case to `PROGRAM_CASES`,
   `DESCRIPTOR_CASES` or `DEVICE_CASES`; a case that also
   has a row w/o step -> split it first.
@@ -3683,7 +3689,8 @@ each test's comment names its seed).
 * `spec/tla/`: `run.sh` runner; `Sched.tla` scheduler model + `SchedPair.tla`
   pair module + `Window.tla` one call's windows, polls + stops +
   `DeviceSource.tla` order of the devices' service source (README
-  "The scheduler model"); `Device.tla` ownership of devices (unit, scopes,
+  "The scheduler model") + `Spawn.tla` spawns of one app in turns (README
+  "The spawn module"); `Device.tla` ownership of devices (unit, scopes,
   resets, engine given up) + `Watch.tla` signals; `DeviceRuns.tla`,
   `WatchRuns.tla` scripted executions over `Execution.tla` (README "The
   device model"; new execution = script + `.cfg` + `run.sh` row);

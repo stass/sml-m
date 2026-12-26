@@ -18,8 +18,10 @@ item(id: :step_descriptor_within_image, title: "The rows of the messaging instru
     The steps compare (runtime/src/peers.c, `inbox_of`), and a seed that does not is caught.
     TIMER states the same comparison, with its own process's mailbox.
     REPLY states and makes it with the mailbox of the process slot that its address names.
-    Left: (1) the rows of `spawn`
-    (M8.8) and of a route (M8.3f), each with its comparison. An omitted comparison is a `bytes`
+    SPAWN states it with the argument of the class that its word names, before a slot is looked
+    at, and MONITOR as TIMER does; neither has a step yet.
+    Left: (1) the steps of SPAWN and MONITOR (M8.8b, M8.8c), and the row of a route (M8.3f) with
+    its comparison. An omitted comparison is a `bytes`
     argument decoded as `string`, its text unchecked.
     The load judges the mailbox of a class again only where it
     starts its processes, so M8.8 judges a spawned class's in the copy that it keeps.
