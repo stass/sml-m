@@ -1,10 +1,10 @@
 item(id: :spawn_passed_by_for_ever, title: "A pending spawn can wait for ever while other spawns of its class are answered", severity: :medium) {
   tag(name: :design).
   body(text: """
-    Design 12 ("Spawned classes") has a pending `spawn` look its class up anew in each step, give
-    up its turn where the lowest slot that can be taken is in its cleanup, and hold nothing. Each
-    wait ends within the units of one cleanup, and nothing says that the `spawn` is answered.
-    Spawn.tla finds that it need not be (spec/tla, Spawn_passed_by.cfg, `SpawnAnswered`).
+    A `spawn` that holds nothing while it waits, looks its class up anew in each step and gives up
+    its turn where the lowest slot that can be taken is in its cleanup waits each time within the
+    units of one cleanup, and need not be answered (spec/tla, Spawn_broken_looks_anew.cfg,
+    `SpawnAnswered`).
     The case: a class of four slots that spawns itself. Slots 2 and 4 hold processes that spawn;
     slots 1 and 3 hold short ones. Turns go 1, 2, 3, 4. The cycle:
       3's process ends. 4 looks: 1 and 2 are live, 3 is in its cleanup, so it gives up its turn.
@@ -28,11 +28,13 @@ item(id: :spawn_passed_by_for_ever, title: "A pending spawn can wait for ever wh
     round of the slots, so that a spawner has its turn between two of them; which needs a class
     that spawns itself. Spawners of other classes are safe: when one takes the highest slot that
     is still in use, the next one looks before any slot has had a turn.
-    To decide before plan row M8.8b, whose step it changes. Recommended: spawn_line. The other
-    way is to keep the rule and say in design 12 and to users that a class which spawns itself
-    can keep one of its spawners waiting.
+    Decided: a `spawn` takes its slot at its first look and keeps it (design 12, "Spawned
+    classes"). A line of the waiting `spawn`s ends the wait too; the slot that is kept adds less,
+    and its bound is the units of one cleanup.
   """).
   idea(name: :spawn_line, claim: "Spawns of one class are answered in the order in which they first gave up a turn: a step of a `spawn` that can take a slot, or would wait for one, gives up its turn while a live process has an earlier `spawn` of the class pending; `NoSlot` is answered at once as now. The order is a number kept with the pending operation, so a spawner that ends leaves nothing behind, and `NoSlot` and the address keep their meaning. Its costs: a counter for each class, finding the earliest pending `spawn` in each step, and a bound on the turns given up that adds the waits of the earlier ones. Settled by SpawnAnswered over the 59 layouts.", verdict: :confirmed, evidence: "SpawnAnswered holds in all 59 with the rule added to a copy of Spawn.tla (TLC 1.8.0); its cost in the engine is not measured").
+  idea(name: :slot_kept_from_the_first_look, claim: "A `spawn` takes the lowest slot that can be taken in the step that ends its walk, keeps it until it commits or its process ends, and other spawns pass a slot that is taken. Settled by SpawnAnswered with a halt at any time, over all 74 layouts of a class of three to five slots with two or three spawners and at most six slots in the app.", verdict: :implemented, evidence: "SpawnAnswered, HaltedRests, NoSlotIsTrue, TakenByOne and OnceForEachUnit hold in all 74, with a cleanup of two units and turns of up to three (Spawn.tla, TLC 1.8.0)").
   idea(name: :commit_ends_the_turn, claim: "A `spawn` that is answered an address ends its turn, as one that waits does, so every other spawner looks between two spawns of one process; no state is added. Settled by SpawnAnswered over the same layouts.", verdict: :refuted, evidence: "holds with two spawners and fails in 3 of the 59 layouts, each with three").
-  idea(name: :waits_for_one_slot, claim: "A pending `spawn` keeps to the slot that it first waited for, until another takes it. Settled by SpawnAnswered over the same layouts.", verdict: :refuted, evidence: "fails in 37 of the 59 layouts, among them layouts that the rule of the design answers").
+  idea(name: :waits_for_one_slot, claim: "A pending `spawn` keeps to the slot that it first waited for, until another takes it. Settled by SpawnAnswered over the same layouts.", verdict: :refuted, evidence: "fails in 37 of the 59 layouts, among them layouts that a spawn which looks anew is answered in").
+  closed(as: :done, note: "Design 12: a spawn takes its slot at its first look and keeps it. spec/lifecycle's spawns.dl and spec/tla's Spawn.tla state the rule, each with the earlier one as a broken variant.").
 }

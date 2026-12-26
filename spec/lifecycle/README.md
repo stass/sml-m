@@ -19,7 +19,7 @@ ruby -I tools/strata/lib spec/lifecycle/test_lifecycle.rb
 | `restarts_variant_*.dl` | Eleven broken variants of it. |
 | `test_restarts.rb` | Asserts the complete findings of `restarts.dl` and of each of its variants, and where a few runs of it lead. |
 | `spawns.dl` | The slot that a `spawn` takes and when it stays pending, loaded alone ("The slot of a spawn"). |
-| `spawns_variant_*.dl` | Eight broken variants of it. |
+| `spawns_variant_*.dl` | Eleven broken variants of it. |
 | `test_spawns.rb` | Asserts the complete findings of `spawns.dl` and of each of its variants, and where a few runs of it lead. |
 
 The model relies on one fact of `spec/budget` and does not restate it: a spawned class asks for no restart (`spawned_class_restarts`). Here the policy relation `on` takes only a started slot, so a spawned slot has no policy row and its decision is `stop`.
@@ -160,17 +160,21 @@ Each passes under the design; the test asserts the step it ends at and the app's
 
 ## The slot of a spawn
 
-`spawns.dl` explores what `lifecycle.dl` makes one step: a `spawn` that has packed its argument looks its class up in each step, and takes a slot, gives up its turn or answers `NoSlot` (design 12, "Spawned classes"). The class has two slots, a cleanup of two units and two processes for each slot, after which the slot is retired. Three processes can each have a `spawn` pending: one that the app started and those in the two slots, since the class spawns itself; and each can end at any time. `sees` states what one slot is to a `spawn`, `finds` that the lowest slot it does not pass decides, and `answers` the outcome. `spec/mailbox` states the order of all the outcomes, the fault and `ArgTooLarge` before these three.
+`spawns.dl` explores what `lifecycle.dl` makes one step: a `spawn` that has packed its argument takes the lowest slot of its class that can be taken, or answers `NoSlot`, and keeps that slot: it begins a process there at once, or gives up its turn until the slot's cleanup is done (design 12, "Spawned classes"). The class has two slots, a cleanup of two units and two processes for each slot, after which the slot is retired. Three processes can each have a `spawn` pending: one that the app started and those in the two slots, since the class spawns itself; and each can end at any time, which is more than an engine has: there a halt alone ends a process whose `spawn` is pending. `sees` states what one slot is to the first look of a `spawn`, `finds` that the lowest slot it does not pass decides, `keeps` what the slot is to each later step, `gives_back` what an end does with it, and `answers` the outcome. `spec/mailbox` states the order of all the outcomes, the fault and `ArgTooLarge` before these three.
 
 | Constraint | Rule | Broken variants |
 |---|---|---|
-| `no_slot_beside_a_slot` | `NoSlot` only where each slot holds a live process or is retired, whatever a cleanup still owes and whoever else has a `spawn` pending | `refuses_cleanup`: `NoSlot` for a slot in its cleanup; `pending_reserves`: a pending `spawn` holds the slots it may take |
-| `lower_slot_passed` | The slot taken, or waited for, is the lowest that can be taken | `lowest_empty`: the lowest empty slot, ahead of a lower one in its cleanup; `waits_for_the_last`: the highest slot in its cleanup is waited for |
+| `no_slot_beside_a_slot` | `NoSlot` only where each slot holds a live process, is retired or is taken by another pending `spawn`, whatever a cleanup still owes | `refuses_cleanup`: `NoSlot` for a slot in its cleanup |
+| `lower_slot_passed` | The slot taken is the lowest that can be taken | `lowest_empty`: the lowest empty slot, ahead of a lower one in its cleanup; `waits_for_the_last`: the highest slot in its cleanup |
+| `slot_exchanged` | A `spawn` that took a slot waits for that one and begins in it | `looks_anew`: each step looks the class up anew |
+| `spawn_unanswered` | Each step of a `spawn` has an answer | `stuck_in_cleanup`: none where the slot that it took is still in its cleanup |
+| `slot_taken_twice` | One pending `spawn` at most has taken a slot | `taken_twice` |
+| `slot_taken_by_nobody` | A slot is taken only while the process of the `spawn` lives | `kept_after_end`: the end of the spawner leaves it taken |
 | `begun_in_a_slot_in_use` | A process begins only in an empty slot: none lives in it and the last cleanup is done | `begins_early`: in a slot in its cleanup; `live_taken` |
 | `address_given_twice` | No process begins in a retired slot | `retired_taken` |
-| `waits_for_nothing` | A turn is given up only for a slot that can be taken once it is clean: a slot is retired from the end that retired it, not from its last unit | `waits_for_retired` |
+| `waits_for_nothing` | A slot in its cleanup is taken only if a process can begin there once it is clean: a slot is retired from the end that retired it, not from its last unit | `waits_for_retired` |
 
-The runs that the test walks: a lower slot in its cleanup beside an empty one; a lower slot that ends while a `spawn` waits for a higher one, and is then the one it waits for; two pending `spawn`s and one slot, where either commits and the other answers `NoSlot`; a spawner that ends with its `spawn` pending; and a class whose slots are all retired. The exploration has 333 states and 1,200 steps. That a pending `spawn` is answered in the end, and after how many turns, is a matter of turns, which `spec/tla`'s `Spawn` holds.
+The runs that the test walks: a lower slot in its cleanup beside an empty one; a lower slot that ends, and is clean first, while a `spawn` waits for the higher one that it took; two `spawn`s and one slot, where the second answers `NoSlot` at once; a slot that is clean and still taken, which another `spawn` passes; a spawner that ends with its `spawn` pending, whose slot the next one takes; and a class whose slots are all retired. The exploration has 221 states and 690 steps. That a pending `spawn` is answered in the end, and after how many turns, is a matter of turns, which `spec/tla`'s `Spawn` holds.
 
 ## What is abstracted
 

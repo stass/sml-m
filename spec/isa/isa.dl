@@ -972,12 +972,14 @@ opcode(number: 0x6E, mnemonic: "WATCH", trailing: :descriptor, a: :watched_devic
 # the number names no class that the program spawns, where the descriptor is not
 # that of the class's argument, and then for a value that fails a check of the
 # walk; too_large above the app's limit. Both are tested before a slot of the
-# class is looked at. Then, in the step that ends the walk and in each after
-# it, by the lowest slot of the class that holds no live process and is not
-# retired: no_slot where there is none; where its cleanup is not done, the step
-# ends the call as YIELD does with the PC where it was, and the next step looks
-# the class up anew; and otherwise started, with the packed record copied into
-# the empty slot's ring as its first. A spawn between two steps holds no slot.
+# class is looked at. Then the step that ends the walk takes the lowest slot of
+# the class that holds no live process, is not retired and is not taken by
+# another spawn: no_slot where there is none, in this step or never. Where the
+# slot's cleanup is not done, the step ends the call as YIELD does with the PC
+# where it was, and the next step looks at that slot alone; and otherwise
+# started, with the packed record copied into the empty slot's ring as its
+# first. The slot stays taken between two steps, until the spawn starts its
+# process there or the process that spawns ends.
 # A step that gives up the turn writes nothing, so the class's number stays in A
 # for the next. One that begins with the walk over and finds the slot in its
 # cleanup pays the row's `waiting_price` and any other step its cost, so its
@@ -1121,12 +1123,12 @@ spawn_outcome(name: :no_slot,   number: 1).
 spawn_outcome(name: :too_large, number: 2).
 
 # What a step pays that finds the slot of its spawn still in its cleanup, once
-# its argument is packed: the lookup of the slot, and nothing of a walk. It is
+# its argument is packed: one look at that slot, and nothing of a walk. It is
 # provisional until a board measures it.
 constant(name: :spawn_wait, value: 4).
 
 # The rows with a second price, for a step that gives up the turn with its walk
-# over. Such a price depends on the state of the class, so none of these rows is
+# over. Such a price depends on the state of a slot, so none of these rows is
 # paid for before the step has looked.
 relation waiting_price(mnemonic: opcode, fuel: 1..16) lone per mnemonic.
 waiting_price(mnemonic: "SPAWN", fuel: f) if constant(name: :spawn_wait, value: f).

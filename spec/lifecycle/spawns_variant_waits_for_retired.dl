@@ -5,4 +5,4 @@
 # Expected: waits_for_nothing alone.
 
 replaced(rule: :retired_ending).
-sees(k: :ending, g:, as: :wait) if exhausted(g:).
+sees(k: :ending, g:, taken: 0, as: :wait) if exhausted(g:).

@@ -1,26 +1,33 @@
-item(id: :spawn_slot_rule_specs_lag, title: "The specifications and the scheduler's models state the earlier rule for a spawn and a slot in its cleanup", severity: :medium) {
+item(id: :spawn_slot_rule_specs_lag, title: "What the specifications still lack of design 12's spawned classes", severity: :medium) {
   tag(name: :spec).
   body(text: """
-    Design 12 ("Spawned classes") states that a `spawn` takes the lowest slot of its class that
-    holds no live process and is not retired; that where the cleanup of that slot is not done
-    the `spawn` stays pending and its step gives up the turn, as a `YIELD` does, until the
-    slot's own turns have finished it; that nothing is reserved for a pending `spawn`; and
-    that `NoSlot` is returned only where no slot can be taken. The specifications state the
-    rule before it, under which a `spawn` takes an empty slot or answers `NoSlot`.
-    Aligned: spec/lifecycle's spawns.dl (the slot, the wait, `NoSlot`, two slots, a cleanup of
-    two units, three spawners); spec/mailbox's `spawn_outcome` (the order of the outcomes) and
-    monitor.dl (words that name no incarnation, a watcher that has ended, a firing before the
-    last unit); spec/sched's `cleanup_watches` and `cleanup_units` (the units of the search);
-    Sched.tla (a `spawn` that answers as a yield) and Spawn.tla (turns, halts, a monitor made
-    after the end); spec/isa's rows SPAWN and MONITOR, without a step, `spawn_wait`,
-    `spawn_outcome` and `end_kind`. What the rule leaves open is spawn_passed_by_for_ever.
+    Design 12 ("Spawned classes") states which slot a `spawn` takes, when it waits and what
+    `NoSlot` means. Aligned: spec/lifecycle's spawns.dl (the slot taken at the first look, the
+    wait, `NoSlot`, a spawner that ends); spec/mailbox's `spawn_outcome` (the order of the
+    outcomes) and monitor.dl (words that name no incarnation, a watcher that has ended, a firing
+    before the last unit); spec/sched's `cleanup_watches` and `cleanup_units` (the units of the
+    search); Sched.tla (a `spawn` that answers as a yield) and Spawn.tla (turns, halts, a monitor
+    made after the end); spec/isa's rows SPAWN and MONITOR, without a step, `spawn_wait`,
+    `spawn_outcome` and `end_kind`.
     Left, before plan row M8.8b:
-    (1) spec/image: the number of the descriptor of a spawned class's argument, a field of the
-        class table's entry (see `step_descriptor_within_image`), and a ring without the
-        descriptor of a mailbox for a class with such an argument. The entry's layout changes,
-        so the compiler's writer, the loader and the byte fixtures change in the same commit.
-    (2) spec/budget: the least ring of a spawned class whose mailbox no operation names holds
-        its argument; the default count of registrations covers a class that monitors.
+    (1) spec/image and what reads it, in one commit, since the entry of the class table grows by a
+        word: `argument`, one more than the number of the descriptor of the class's argument, zero
+        for a started class (see `step_descriptor_within_image`). Its rules: a spawned class has
+        an argument and a started one none; a ring stands with a mailbox or an argument and with
+        neither is refused, so a spawned class whose processes receive nothing has a ring without
+        a mailbox descriptor; the argument's number is one of the image's descriptors; and the
+        ring holds the argument's largest record beside the markers, as it does the message's
+        (`record_exceeds_mailbox`, one rule over both lists of part 9). `unit` is an argument like
+        any other, so each spawned class that the build accepts now has one.
+        Compiler: the argument's type stands with the entry of a spawned class (Process_entry), is
+        noted as a message of its own kind in Mono, so that App_messages gives it a descriptor
+        without making a mailbox of the same type a used one, and mailbox_of raises the default
+        ring to it and refuses a stated one below it. Runtime: `smlm_mailbox_fits`,
+        `mailbox_breaks` and the quota rules in admission.c; process_block.c reserves the inbox and
+        the ring by `mailbox_bytes`, where `mailbox` decides now, and a ring without a mailbox gets
+        a descriptor's number that no step can name. The test images with a class of `start = 0`
+        (test_run.c, test_load.c, changed_classes.c, test_admission.c) gain an argument.
+    (2) spec/budget states the least ring (`class_default`); the compiler follows it with (1).
     (3) The rows that bring the steps: `spawn_outcome` and `end_kind` among the generated
         enumerations (tools/gen/tables.rb), and with the names of the language, which wait for
         spawn_monitor_surface, the kind of origin of a monitor in spec/isa.
@@ -29,8 +36,9 @@ item(id: :spawn_slot_rule_specs_lag, title: "The specifications and the schedule
         as known before the operands are read (`smlm_price_ignores_operands`). The kind waits
         for that row because the runtime and its tests switch on every kind.
     (4) Sections 5, 17 and 18 take `NoSlot` from the recorded run as an outcome that depends
-        on a resource. Under the new rule it follows from the live and the retired slots,
-        which the evaluator models, so the comparison can check it. Until then the cases of
+        on a resource. It follows from the live, the retired and the taken slots. The evaluator
+        models the first two; for the third the record has to place the end of a `spawn`'s walk,
+        where it takes its slot, as well as its commit. Until then the cases of
         design 12's "Verification" state their answers themselves.
     (5) Design 17 records the last unit of a cleanup for the evaluator. A monitor fires in an
         earlier unit and can be delivered before the cleanup is done
@@ -39,5 +47,5 @@ item(id: :spawn_slot_rule_specs_lag, title: "The specifications and the schedule
     The cleanup's own model (spec/mailbox, cleanup.dl) keeps its rule: a process begins only
     in a slot that the last unit has left empty.
   """).
-  idea(name: :evaluator_derives_noslot, claim: "With NoSlot a function of the live and the retired slots, the evaluator can compute it and the comparison check it, in place of taking it from the recorded run. Settled by a differential run over the spawn cases of design 12 with the seed that answers NoSlot for a slot in its cleanup: the comparison catches it.", verdict: :untested, evidence: "").
+  idea(name: :evaluator_derives_noslot, claim: "NoSlot is a function of the live, the retired and the taken slots, so the evaluator can compute it from a record that places the end of a spawn's walk as well as its commit, and the comparison check it, in place of taking it from the recorded run. Settled by a differential run over the spawn cases of design 12 with the seed that answers NoSlot for a slot in its cleanup: the comparison catches it.", verdict: :untested, evidence: "").
 }

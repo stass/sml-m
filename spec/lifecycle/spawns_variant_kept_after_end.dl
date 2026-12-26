@@ -1,0 +1,10 @@
+# Broken variant: the slot that a pending spawn took stays taken when its
+# process ends.
+#
+# Loaded after spawns.dl. It replaces `gives_back`.
+#
+# Expected: slot_taken_by_nobody alone.
+
+replaced(rule: :gives_back).
+gives_back(took: 1, left: 1).
+gives_back(took: 2, left: 2).

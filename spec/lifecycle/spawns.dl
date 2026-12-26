@@ -6,7 +6,8 @@
 # two units and generations of a few values, so that a slot is retired soon.
 # Three processes can spawn into the class: one that the app started, and the
 # process of each slot, since the class spawns itself. What a spawn decides
-# before it looks at a slot reads none, so a spawn is seen here from there on.
+# before it looks at a slot reads none, so its first step here is the one that
+# ends its walk. That step takes the spawn's slot, which every later step keeps.
 
 # The decisions a variant replaces.
 relation replaced(rule: symbol).
@@ -37,36 +38,50 @@ relation bit(i: 0..1).
 bit(i: 0).
 bit(i: 1).
 
-# What one slot of the class is to a spawn: one that it takes now, one whose
-# cleanup it waits for, or one that it passes. g is the generation of the
-# process in the slot, or where none lives that of the next, so a slot is
-# retired from the end that exhausts it, its cleanup done or not.
+# What one slot of the class is to the first look of a spawn: one that it takes
+# and begins in, one that it takes and whose cleanup it waits for, or one that it
+# passes. g is the generation of the process in the slot, or where none lives
+# that of the next, so a slot is retired from the end that exhausts it, its
+# cleanup done or not. taken is 1 where another pending spawn took the slot.
 relation look(name: symbol).
 look(name: :take).
 look(name: :wait).
 look(name: :pass).
 
-relation sees(k: slot_state, g: generation, as: look) lone per (k, g).
-sees(k: :live, g:, as: :pass) if generation(g:), not replaced(rule: :live).
-sees(k: :empty, g:, as: :take) if generation(g:), not exhausted(g:).
-sees(k: :ending, g:, as: :wait) if generation(g:), not exhausted(g:).
-sees(k: :empty, g:, as: :pass) if exhausted(g:), not replaced(rule: :retired_empty).
-sees(k: :ending, g:, as: :pass) if exhausted(g:), not replaced(rule: :retired_ending).
+relation sees(k: slot_state, g: generation, taken: 0..1, as: look) lone per (k, g, taken).
+sees(k: :live, g:, taken: t, as: :pass) if generation(g:), bit(i: t), not replaced(rule: :live).
+sees(k: :empty, g:, taken: 0, as: :take) if generation(g:), not exhausted(g:).
+sees(k: :ending, g:, taken: 0, as: :wait) if generation(g:), not exhausted(g:).
+sees(k: :empty, g:, taken: 0, as: :pass) if exhausted(g:), not replaced(rule: :retired_empty).
+sees(k: :ending, g:, taken: 0, as: :pass) if exhausted(g:), not replaced(rule: :retired_ending).
+sees(k:, g:, taken: 1, as: :pass) if
+  slot_state(name: k), k != :live, generation(g:), not replaced(rule: :taken).
 
-# The lowest slot that a spawn does not pass decides, and slot 0 stands for
-# none. `others` is 1 where a second spawn into the class is pending, which
-# changes nothing: a pending spawn holds no slot.
-relation finds(others: 0..1, k1: slot_state, g1: generation, k2: slot_state, g2: generation,
-               slot: 0..2, as: look) lone per (others, k1, g1, k2, g2).
-finds(others:, k1:, g1:, k2:, g2:, slot: 1, as: a) if
-  heeds(others:), sees(k: k1, g: g1, as: a), a != :pass, sees(k: k2, g: g2).
-finds(others:, k1:, g1:, k2:, g2:, slot: 2, as: a) if
-  heeds(others:), sees(k: k1, g: g1, as: :pass), sees(k: k2, g: g2, as: a), a != :pass.
-finds(others:, k1:, g1:, k2:, g2:, slot: 0, as: :pass) if
-  heeds(others:), sees(k: k1, g: g1, as: :pass), sees(k: k2, g: g2, as: :pass).
+# The lowest slot that a first look does not pass decides, and slot 0 stands for
+# none.
+relation finds(k1: slot_state, g1: generation, t1: 0..1, k2: slot_state, g2: generation, t2: 0..1,
+               slot: 0..2, as: look) lone per (k1, g1, t1, k2, g2, t2).
+finds(k1:, g1:, t1:, k2:, g2:, t2:, slot: 1, as: a) if
+  sees(k: k1, g: g1, taken: t1, as: a), a != :pass, sees(k: k2, g: g2, taken: t2),
+  not replaced(rule: :finds).
+finds(k1:, g1:, t1:, k2:, g2:, t2:, slot: 2, as: a) if
+  sees(k: k1, g: g1, taken: t1, as: :pass), sees(k: k2, g: g2, taken: t2, as: a), a != :pass,
+  not replaced(rule: :finds).
+finds(k1:, g1:, t1:, k2:, g2:, t2:, slot: 0, as: :pass) if
+  sees(k: k1, g: g1, taken: t1, as: :pass), sees(k: k2, g: g2, taken: t2, as: :pass),
+  not replaced(rule: :finds).
 
-relation heeds(others: 0..1).
-heeds(others: o) if bit(i: o), not replaced(rule: :finds).
+# What the slot that a spawn took is to each later step of it. Its generation is
+# not read again: only an end uses one up, and no process lives in the slot.
+relation keeps(k: slot_state, as: look) lone per k.
+keeps(k: :empty, as: :take) if not replaced(rule: :keeps).
+keeps(k: :ending, as: :wait) if not replaced(rule: :keeps).
+
+# A step that looks at the whole class, by the slot that its spawn took: the
+# first step alone, whose spawn took none. A relation, so that a variant can have
+# later steps look at the class as well.
+relation first_look(took: 0..2).
+first_look(took: 0).
 
 # How a step of a spawn answers: the slot taken, the turn given up, or no slot.
 relation answers(as: look, kind: kind) lone per as.
@@ -80,9 +95,8 @@ begins_as(g:, is: g) if generation(g:), not exhausted(g:).
 
 # --- the states -------------------------------------------------------------
 
-# Who takes a step: the started process, 0, or a slot of the class.
+# A step is taken by the started process, 0, or by a slot of the class.
 relation kind(name: symbol).
-kind(name: :ask).
 kind(name: :commit).
 kind(name: :give_up).
 kind(name: :no_slot).
@@ -91,19 +105,19 @@ kind(name: :unit).
 
 # A reachable state. The id writes out the columns in order:
 #
-#   l p     the started process: l 1 while it lives, p 1 while a spawn of it is
-#           pending
+#   l p     the started process: l 1 while it lives, p the slot that its pending
+#           spawn took, or 0
 #   k u g q each slot, suffixed by its number: its state, the units that its
-#           cleanup owes, its generation, and 1 while a spawn of its process is
-#           pending
-relation st(id: string, l: 0..1, p: 0..1,
-            k1: slot_state, u1: 0..2, g1: generation, q1: 0..1,
-            k2: slot_state, u2: 0..2, g2: generation, q2: 0..1) lone per id.
+#           cleanup owes, its generation, and the slot that the pending spawn of
+#           its process took, or 0
+relation st(id: string, l: 0..1, p: 0..2,
+            k1: slot_state, u1: 0..2, g1: generation, q1: 0..2,
+            k2: slot_state, u2: 0..2, g2: generation, q2: 0..2) lone per id.
 # A transition: its kind, who takes it and, for a step of a spawn, the slot
 # that it finds.
-relation next(from: string, kind: kind, by: 0..2, slot: 0..2, l: 0..1, p: 0..1,
-              k1: slot_state, u1: 0..2, g1: generation, q1: 0..1,
-              k2: slot_state, u2: 0..2, g2: generation, q2: 0..1).
+relation next(from: string, kind: kind, by: 0..2, slot: 0..2, l: 0..1, p: 0..2,
+              k1: slot_state, u1: 0..2, g1: generation, q1: 0..2,
+              k2: slot_state, u2: 0..2, g2: generation, q2: 0..2).
 relation step(from: string, kind: kind, by: 0..2, slot: 0..2, to: string).
 
 st(id: "start", l: 1, p: 0, k1: :empty, u1: 0, g1: 1, q1: 0, k2: :empty, u2: 0, g2: 1, q2: 0).
@@ -117,52 +131,83 @@ step(from:, kind:, by:, slot:, to: s) if
 
 # --- the steps of a spawn ---------------------------------------------------
 
-# A live process that has no spawn pending begins one.
-next(from: s, kind: :ask, by: 0, slot: 0, l: 1, p: 1, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:) if
-  st(id: s, l: 1, p: 0, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:).
-next(from: s, kind: :ask, by: 1, slot: 0, l:, p:, k1:, u1:, g1:, q1: 1, k2:, u2:, g2:, q2:) if
-  st(id: s, l:, p:, k1:, u1:, g1:, q1: 0, k2:, u2:, g2:, q2:), k1 = :live.
-next(from: s, kind: :ask, by: 2, slot: 0, l:, p:, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2: 1) if
-  st(id: s, l:, p:, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2: 0), k2 = :live.
+# Whether one of two spawns took slot 1, and whether one took slot 2, by the
+# slots that they took.
+relation is_slot(took: 0..2, slot: 1..2, is: 0..1) lone per (took, slot).
+is_slot(took: 0, slot: 1, is: 0).
+is_slot(took: 0, slot: 2, is: 0).
+is_slot(took: 1, slot: 1, is: 1).
+is_slot(took: 1, slot: 2, is: 0).
+is_slot(took: 2, slot: 1, is: 0).
+is_slot(took: 2, slot: 2, is: 1).
 
-# A step of a pending spawn, and what is left pending after it: p, q1 and q2
-# are those of the others, whose spawns no step but their own ends.
-relation asks(id: string, by: 0..2, others: 0..1, p: 0..1, q1: 0..1, q2: 0..1).
-asks(id:, by: 0, others: max(q1, q2), p: 0, q1:, q2:) if st(id:, p: 1, q1:, q2:).
-asks(id:, by: 1, others: max(p, q2), p:, q1: 0, q2:) if st(id:, p:, q1: 1, q2:).
-asks(id:, by: 2, others: max(p, q1), p:, q1:, q2: 0) if st(id:, p:, q1:, q2: 1).
+relation taken(a: 0..2, b: 0..2, t1: 0..1, t2: 0..1) lone per (a, b).
+taken(a:, b:, t1: max(a1, b1), t2: max(a2, b2)) if
+  is_slot(took: a, slot: 1, is: a1), is_slot(took: a, slot: 2, is: a2),
+  is_slot(took: b, slot: 1, is: b1), is_slot(took: b, slot: 2, is: b2).
 
-# Each step looks the class up anew.
-relation looks(id: string, by: 0..2, slot: 0..2, kind: kind).
+# A live process may step in a spawn: the slot that its pending spawn took, or 0
+# where the step is the first of one, and the slots that other spawns took.
+relation asks(id: string, by: 0..2, took: 0..2, t1: 0..1, t2: 0..1) lone per (id, by).
+asks(id:, by: 0, took: p, t1:, t2:) if st(id:, l: 1, p:, q1:, q2:), taken(a: q1, b: q2, t1:, t2:).
+asks(id:, by: 1, took: q1, t1:, t2:) if st(id:, p:, k1: :live, q1:, q2:), taken(a: p, b: q2, t1:, t2:).
+asks(id:, by: 2, took: q2, t1:, t2:) if st(id:, p:, q1:, k2: :live, q2:), taken(a: p, b: q1, t1:, t2:).
+
+# The slot that the step looks at, and its answer.
+relation looks(id: string, by: 0..2, slot: 0..2, kind: kind) lone per (id, by).
 looks(id:, by:, slot:, kind:) if
-  asks(id:, by:, others:), st(id:, k1:, g1:, k2:, g2:),
-  finds(others:, k1:, g1:, k2:, g2:, slot:, as: a), answers(as: a, kind:).
+  asks(id:, by:, took: o, t1:, t2:), first_look(took: o), st(id:, k1:, g1:, k2:, g2:),
+  finds(k1:, g1:, t1:, k2:, g2:, t2:, slot:, as: a), answers(as: a, kind:).
+looks(id:, by:, slot: 1, kind:) if
+  asks(id:, by:, took: 1), st(id:, k1:), keeps(k: k1, as: a), answers(as: a, kind:).
+looks(id:, by:, slot: 2, kind:) if
+  asks(id:, by:, took: 2), st(id:, k2:), keeps(k: k2, as: a), answers(as: a, kind:).
+
+# What the spawns have taken after the step: that of the process that steps
+# holds the slot it waits for and nothing otherwise, and the others keep theirs.
+relation holds(kind: kind, slot: 0..2, took: 0..2) lone per (kind, slot).
+holds(kind: :commit, slot: 1, took: 0).
+holds(kind: :commit, slot: 2, took: 0).
+holds(kind: :give_up, slot: 1, took: 1).
+holds(kind: :give_up, slot: 2, took: 2).
+holds(kind: :no_slot, slot: 0, took: 0).
+holds(kind: :no_slot, slot: 1, took: 0).
+holds(kind: :no_slot, slot: 2, took: 0).
+
+relation spawns(id: string, by: 0..2, slot: 0..2, kind: kind, p: 0..2, q1: 0..2, q2: 0..2) lone per (id, by).
+spawns(id:, by: 0, slot:, kind:, p: t, q1:, q2:) if
+  looks(id:, by: 0, slot:, kind:), holds(kind:, slot:, took: t), st(id:, q1:, q2:).
+spawns(id:, by: 1, slot:, kind:, p:, q1: t, q2:) if
+  looks(id:, by: 1, slot:, kind:), holds(kind:, slot:, took: t), st(id:, p:, q2:).
+spawns(id:, by: 2, slot:, kind:, p:, q1:, q2: t) if
+  looks(id:, by: 2, slot:, kind:), holds(kind:, slot:, took: t), st(id:, p:, q1:).
 
 next(from: s, kind: :commit, by:, slot: 1, l:, p:, k1: :live, u1: 0, g1: g, q1: 0, k2:, u2:, g2:, q2:) if
-  looks(id: s, by:, slot: 1, kind: :commit), asks(id: s, by:, p:, q2:),
-  st(id: s, l:, g1:, k2:, u2:, g2:), begins_as(g: g1, is: g).
+  spawns(id: s, by:, slot: 1, kind: :commit, p:, q2:), st(id: s, l:, g1:, k2:, u2:, g2:), begins_as(g: g1, is: g).
 next(from: s, kind: :commit, by:, slot: 2, l:, p:, k1:, u1:, g1:, q1:, k2: :live, u2: 0, g2: g, q2: 0) if
-  looks(id: s, by:, slot: 2, kind: :commit), asks(id: s, by:, p:, q1:),
-  st(id: s, l:, k1:, u1:, g1:, g2:), begins_as(g: g2, is: g).
-
-next(from: s, kind: :give_up, by:, slot:, l:, p:, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:) if
-  looks(id: s, by:, slot:, kind: :give_up), st(id: s, l:, p:, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:).
-next(from: s, kind: :no_slot, by:, slot:, l:, p:, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:) if
-  looks(id: s, by:, slot:, kind: :no_slot), asks(id: s, by:, p:, q1:, q2:),
-  st(id: s, l:, k1:, u1:, g1:, k2:, u2:, g2:).
+  spawns(id: s, by:, slot: 2, kind: :commit, p:, q1:), st(id: s, l:, k1:, u1:, g1:, g2:), begins_as(g: g2, is: g).
+next(from: s, kind:, by:, slot:, l:, p:, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:) if
+  spawns(id: s, by:, slot:, kind:, p:, q1:, q2:), kind != :commit, st(id: s, l:, k1:, u1:, g1:, k2:, u2:, g2:).
 
 # --- ends and cleanups ------------------------------------------------------
 
-# A process ends at any time, a spawn of it pending or not: by its own step, or
-# from outside.
-next(from: s, kind: :end, by: 0, slot: 0, l: 0, p: 0, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:) if
-  st(id: s, l: 1, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:).
-next(from: s, kind: :end, by: 1, slot: 0, l:, p:, k1: :ending, u1: u, g1: g1 + 1, q1: 0, k2:, u2:, g2:, q2:) if
-  st(id: s, l:, p:, k1: :live, g1:, k2:, u2:, g2:, q2:), cleanup_units(u:).
-next(from: s, kind: :end, by: 2, slot: 0, l:, p:, k1:, u1:, g1:, q1:, k2: :ending, u2: u, g2: g2 + 1, q2: 0) if
-  st(id: s, l:, p:, k1:, u1:, g1:, q1:, k2: :live, g2:), cleanup_units(u:).
+# A process ends at any time, a spawn of it pending or not, and gives back the
+# slot that the spawn took. That is more ends than an engine has, where only a
+# halt ends a process whose spawn is pending.
+relation gives_back(took: 0..2, left: 0..2) lone per took.
+gives_back(took: 0, left: 0).
+gives_back(took: 1, left: 0) if not replaced(rule: :gives_back).
+gives_back(took: 2, left: 0) if not replaced(rule: :gives_back).
 
-# A unit of a cleanup, in the slot's own turns. The last leaves the slot empty.
+next(from: s, kind: :end, by: 0, slot: 0, l: 0, p: t, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:) if
+  st(id: s, l: 1, p:, k1:, u1:, g1:, q1:, k2:, u2:, g2:, q2:), gives_back(took: p, left: t).
+next(from: s, kind: :end, by: 1, slot: 0, l:, p:, k1: :ending, u1: u, g1: g1 + 1, q1: t, k2:, u2:, g2:, q2:) if
+  st(id: s, l:, p:, k1: :live, g1:, q1:, k2:, u2:, g2:, q2:), cleanup_units(u:), gives_back(took: q1, left: t).
+next(from: s, kind: :end, by: 2, slot: 0, l:, p:, k1:, u1:, g1:, q1:, k2: :ending, u2: u, g2: g2 + 1, q2: t) if
+  st(id: s, l:, p:, k1:, u1:, g1:, q1:, k2: :live, g2:, q2:), cleanup_units(u:), gives_back(took: q2, left: t).
+
+# A unit of a cleanup, in the slot's own turns. The last leaves the slot empty,
+# and taken where a spawn took it: only that spawn begins a process there.
 relation after_unit(u: 1..2, left: 0..1, k: slot_state) lone per u.
 after_unit(u: 2, left: 1, k: :ending).
 after_unit(u: 1, left: 0, k: :empty).
@@ -179,19 +224,41 @@ relation slot_of(id: string, slot: 1..2, k: slot_state, u: 0..2, g: generation).
 slot_of(id:, slot: 1, k:, u:, g:) if st(id:, k1: k, u1: u, g1: g).
 slot_of(id:, slot: 2, k:, u:, g:) if st(id:, k2: k, u2: u, g2: g).
 
-# A slot that can be taken holds no live process and is not retired.
-relation can_be_taken(id: string, slot: 1..2).
-can_be_taken(id:, slot:) if slot_of(id:, slot:, k:, g:), k != :live, not exhausted(g:).
+# A slot that a first look of a process can take holds no live process, is not
+# retired and is not taken by another spawn.
+relation can_be_taken(id: string, by: 0..2, slot: 1..2).
+can_be_taken(id:, by:, slot: 1) if
+  asks(id:, by:, t1: 0), slot_of(id:, slot: 1, k:, g:), k != :live, not exhausted(g:).
+can_be_taken(id:, by:, slot: 2) if
+  asks(id:, by:, t2: 0), slot_of(id:, slot: 2, k:, g:), k != :live, not exhausted(g:).
+
+# A slot and a process whose spawn took it.
+relation took(id: string, by: 0..2, slot: 1..2).
+took(id:, by: 0, slot: p) if st(id:, p:), p != 0.
+took(id:, by: 1, slot: q1) if st(id:, q1:), q1 != 0.
+took(id:, by: 2, slot: q2) if st(id:, q2:), q2 != 0.
 
 # No slot is the answer only where none can be taken, however far a cleanup has
-# come and whoever else has a spawn pending.
-forbid no_slot_beside_a_slot if step(from: s, kind: :no_slot), can_be_taken(id: s).
+# come.
+forbid no_slot_beside_a_slot if step(from: s, kind: :no_slot, by:), can_be_taken(id: s, by:).
 
-# A spawn takes the lowest slot that can be taken, and waits for no higher one.
+# A spawn takes the lowest slot that can be taken, its cleanup done or not.
 forbid lower_slot_passed if
-  step(from: s, kind: :commit, slot: i), can_be_taken(id: s, slot: j), j < i.
+  step(from: s, kind: :commit, by:, slot: i), asks(id: s, by:, took: 0), can_be_taken(id: s, by:, slot: j), j < i.
 forbid lower_slot_passed if
-  step(from: s, kind: :give_up, slot: i), can_be_taken(id: s, slot: j), j < i.
+  step(from: s, kind: :give_up, by:, slot: i), asks(id: s, by:, took: 0), can_be_taken(id: s, by:, slot: j), j < i.
+
+# Each step of a spawn has an answer, so none is stuck.
+forbid spawn_unanswered if asks(id:, by:), not looks(id:, by:).
+
+# A spawn that took a slot waits for it and begins in it, and finds no other.
+forbid slot_exchanged if
+  step(from: s, kind:, by:, slot: i), answers(kind:), took(id: s, by:, slot: j), i != j.
+
+# A slot is taken by one spawn at most, and only while the process of that spawn
+# lives.
+forbid slot_taken_twice if took(id:, by: a, slot:), took(id:, by: b, slot:), a < b.
+forbid slot_taken_by_nobody if took(id:, by:), not asks(id:, by:).
 
 # A process begins only in an empty slot: none lives in it, and the cleanup of
 # the last one is done.
@@ -202,6 +269,7 @@ forbid begun_in_a_slot_in_use if
 forbid address_given_twice if
   step(from: s, kind: :commit, slot: i), slot_of(id: s, slot: i, g:), exhausted(g:).
 
-# A turn is given up only for a slot that can be taken once it is clean.
+# A spawn takes a slot in its cleanup only if a process can begin there once it
+# is clean.
 forbid waits_for_nothing if
-  step(from: s, kind: :give_up, slot: i), not can_be_taken(id: s, slot: i).
+  step(from: s, kind: :give_up, by:, slot: i), asks(id: s, by:, took: 0), slot_of(id: s, slot: i, g:), exhausted(g:).

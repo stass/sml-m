@@ -129,7 +129,7 @@ A check that fails beyond the limit is never made, so such a value is `TooLarge`
 
 ## The outcomes of a spawn
 
-`spawn_outcome` gives a step of a `spawn` one outcome from four facts: what its class word names in the step's own image, the size of the argument's encoding, the place of its first failed check, and what the class gives, which `spec/lifecycle`'s `spawns.dl` states (`sees`, `finds`). It reads no state, 108 rows on the bounds. `spawn_order` is the order; the first outcome of it that `spawn_holds` decides.
+`spawn_outcome` gives a step of a `spawn` one outcome from four facts: what its class word names in the step's own image, the size of the argument's encoding, the place of its first failed check, and what the class gives, which `spec/lifecycle`'s `spawns.dl` states (`sees` and `finds` in the step that ends the walk, `keeps` in each after it). It reads no state, 108 rows on the bounds. `spawn_order` is the order; the first outcome of it that `spawn_holds` decides.
 
 | Rank | Outcome | Holds when |
 |---|---|---|
@@ -139,7 +139,7 @@ A check that fails beyond the limit is never made, so such a value is `TooLarge`
 | 4 | `spawn_give_up` | The slot to take is still in its cleanup: the step gives up the turn and the `spawn` stays pending. |
 | 5 | `spawn_ok` | The slot to take is empty: the commit. |
 
-The first two are decided before a slot is looked at, for good; the last three in the step that ends the walk and in each after it, anew. A step that gives up the turn starts at the third again, since the argument is packed.
+The first two are decided before a slot is looked at, for good; the last three in the step that ends the walk, which takes the slot. A step after one that gave up the turn meets the last two alone, for that slot, since the argument is packed and the slot taken.
 
 ## What is abstracted away
 

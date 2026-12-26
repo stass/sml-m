@@ -5,5 +5,6 @@
 # Expected: begun_in_a_slot_in_use alone.
 
 replaced(rule: :live).
-sees(k: :live, g:, as: :take) if generation(g:), not exhausted(g:).
-sees(k: :live, g:, as: :pass) if exhausted(g:).
+sees(k: :live, g:, taken: 0, as: :take) if generation(g:), not exhausted(g:).
+sees(k: :live, g:, taken: 0, as: :pass) if exhausted(g:).
+sees(k: :live, g:, taken: 1, as: :pass) if generation(g:).

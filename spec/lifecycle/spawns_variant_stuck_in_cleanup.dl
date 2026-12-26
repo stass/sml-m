@@ -1,0 +1,9 @@
+# Broken variant: a later step of a spawn has no answer where the slot that the
+# spawn took is still in its cleanup.
+#
+# Loaded after spawns.dl. It replaces `keeps`.
+#
+# Expected: spawn_unanswered alone.
+
+replaced(rule: :keeps).
+keeps(k: :empty, as: :take).

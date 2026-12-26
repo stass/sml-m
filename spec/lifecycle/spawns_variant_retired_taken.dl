@@ -6,5 +6,5 @@
 # Expected: address_given_twice alone.
 
 replaced(rule: :retired_empty).
-sees(k: :empty, g:, as: :take) if exhausted(g:).
+sees(k: :empty, g:, taken: 0, as: :take) if exhausted(g:).
 begins_as(g:, is: 1) if exhausted(g:).

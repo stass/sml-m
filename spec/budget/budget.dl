@@ -374,8 +374,11 @@ relation route(id: symbol, app: app, name: symbol)
 # `slots` is what `start` states, `memory` is `normal`, `on_fault` and
 # `on_exit` are `stop`. The ring is the least that holds the class's largest
 # message and the markers of its registrations where that is more than the
-# default. A class whose mailbox no operation names has no ring, and one whose
-# message type no registration has has 0 registrations.
+# default, and for a spawned class it holds the largest argument too. Where no
+# operation names the mailbox of a class, a started one has no ring and a
+# spawned one the least that holds its argument. A class whose message type no
+# registration has, neither a timer, a monitor, a watch nor a reply target, has 0
+# registrations.
 #
 # A heap has no figure of its own: every slot whose class leaves its heap out
 # has an equal share of default_memory_bytes, what the sizes of the app's

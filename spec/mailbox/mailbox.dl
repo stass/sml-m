@@ -580,8 +580,9 @@ spawn_holds(kind: :spawn_ok, names:, size:, check:, gives: :take) if
   spawns(names:, size:, check:, gives: :take).
 
 # The first of these that holds decides. The last three are what the class
-# gives, so one of them holds; they are looked at in the step that ends the
-# walk and in each after it, while the others decide during the walk.
+# gives, so one of them holds in the step that ends the walk, while the others
+# decide during it. A step after that one meets the last two alone, for the slot
+# that the spawn took.
 relation spawn_order(kind: spawn_kind, rank: 1..5) lone per kind, lone per rank.
 spawn_order(kind: :spawn_fault,     rank: 1) if not replaced(rule: :spawn_order).
 spawn_order(kind: :spawn_too_large, rank: 2) if not replaced(rule: :spawn_order).

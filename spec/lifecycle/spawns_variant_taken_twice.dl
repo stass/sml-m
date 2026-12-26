@@ -1,0 +1,10 @@
+# Broken variant: a spawn takes a slot that another pending spawn took.
+#
+# Loaded after spawns.dl. It replaces what a spawn sees in such a slot, and the
+# later of the two waits where the other has begun a process.
+#
+# Expected: slot_taken_twice alone.
+
+replaced(rule: :taken).
+sees(k:, g:, taken: 1, as: a) if sees(k:, g:, taken: 0, as: a), k != :live.
+keeps(k: :live, as: :wait).

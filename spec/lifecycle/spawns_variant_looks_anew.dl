@@ -1,0 +1,9 @@
+# Broken variant: every step of a spawn looks the class up anew.
+#
+# Loaded after spawns.dl. It replaces `keeps`.
+#
+# Expected: slot_exchanged alone.
+
+replaced(rule: :keeps).
+first_look(took: 1).
+first_look(took: 2).
