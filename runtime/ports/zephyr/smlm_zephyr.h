@@ -126,6 +126,13 @@ typedef struct smlm_zephyr_advertising {
 
 bool	smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update);
 
+/*
+ * The chip's temperature, in thousandths of a degree Celsius: one measurement,
+ * for whose time the call holds the processor.  False for one that has not ended
+ * then, or failed, and at once until it has ended.
+ */
+bool	smlm_zephyr_temperature(int32_t *temperature);
+
 /* The range that Zephyr's link reserves for the arenas, of undefined bytes. */
 typedef struct smlm_zephyr_range {
 	uint8_t	*base;

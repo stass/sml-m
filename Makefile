@@ -56,7 +56,8 @@ ZEPHYR_CASES = app fault stack loop_store data_run clock wake post tick float \
 ZEPHYR_PINS = pins radio_pins pins_change_untold pins_reset_keeps pins_unrung
 ZEPHYR_LIGHTS = lights radio_lights lights_exchanged lights_level_short lights_period_at_once
 ZEPHYR_ANALOG = analog radio_analog seed_input
-ZEPHYR_DEVICES = $(ZEPHYR_LIGHTS) $(ZEPHYR_PINS) $(ZEPHYR_ANALOG)
+ZEPHYR_TEMPERATURE = temperature radio_temperature
+ZEPHYR_DEVICES = $(ZEPHYR_LIGHTS) $(ZEPHYR_PINS) $(ZEPHYR_ANALOG) $(ZEPHYR_TEMPERATURE)
 ZEPHYR_CASES += $(addprefix radio_,app fault clock wake post tick float \
 	$(filter-out script_seed_changed,$(ZEPHYR_SCRIPTS:%=script_%)) \
 	stop masked seed_lock seed_hold seed_settings)
@@ -505,6 +506,8 @@ app-images: image-tools
 	    $(READY_APPS)/button.sml '$(dir $(APP_IMAGES))pdk_button.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/knob.toml \
 	    runtime/test/device_apps/knob.sml '$(dir $(APP_IMAGES))pdk_knob.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/warm.toml \
+	    runtime/test/device_apps/warm.sml '$(dir $(APP_IMAGES))pdk_warm.img'
 	set -e; for program in busy_alone busy_turns; do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/busy/$$program.toml" \
 	    runtime/test/device_apps/busy/busy.sml '$(dir $(APP_IMAGES))'"$$program.img"; done
@@ -726,11 +729,11 @@ zephyr_firmware = $(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware \
 
 $(ZEPHYR_CASES:%=zephyr-nrf54l15-%): zephyr-nrf54l15-%: zephyr-nrf54l15-archives
 	$(call zephyr_firmware,$*,$*) $(ZEPHYR_SEED) $(ZEPHYR_ARENA) $(ZEPHYR_CONF)
-	$(if $(filter app float lights pins analog radio_app radio_float radio_lights radio_pins radio_analog,$*),$(call zephyr_stack,$*))
+	$(if $(filter app float lights pins analog temperature radio_app radio_float radio_lights radio_pins radio_analog radio_temperature,$*),$(call zephyr_stack,$*))
 
-# The firmware of the lights, of the pins and of the analog input has the drivers of the board's table
-# beside the rest, the radio's has Zephyr's Bluetooth, and that of what programs
-# advertise has the radio driver over it.
+# The firmware of the lights, of the pins, of the analog input and of the temperature has
+# the drivers of the board's table beside the rest, the radio's has Zephyr's Bluetooth, and
+# that of what programs advertise has the radio driver over it.
 ZEPHYR_CONFS = $(strip $(if $(filter $(ZEPHYR_DEVICES),$*),table.conf) \
     $(if $(filter advertises,$*),bluetooth.conf) \
     $(if $(filter radio_%,$*),radio.conf))

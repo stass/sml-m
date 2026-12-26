@@ -3,7 +3,8 @@
 structure = "Temperature"
 
 # read measures and answers the temperature of the chip, which its own work warms,
-# in thousandths of a degree Celsius.
+# in thousandths of a degree Celsius: the least i32, which is no temperature, where
+# the sensor does not answer in its time.
 [kind.sensor]
 ends = ["release"]
 default_end = "release"

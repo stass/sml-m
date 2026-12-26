@@ -138,3 +138,10 @@ smlm_zephyr_pin_forget(uint32_t pin)
 {
 	(void)pin;
 }
+
+bool
+smlm_zephyr_temperature(int32_t *temperature)
+{
+	(void)temperature;
+	return (false);
+}

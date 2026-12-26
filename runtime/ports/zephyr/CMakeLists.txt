@@ -57,14 +57,17 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_PINS)
 		zephyr_library_sources(glue/pins.c)
 	endif()
-	if(CONFIG_SMLMICRO_ANALOG)
+	if(CONFIG_SMLMICRO_ANALOG OR CONFIG_SMLMICRO_TEMPERATURE)
 		# A wait by the clock could run out while a handler of the radio's
-		# keeps the converter's out.
+		# keeps the converter's or the sensor's out.
 		if(NOT CONFIG_SOC_FAMILY_NORDIC_NRF OR
 		    NOT CONFIG_ARCH_HAS_CUSTOM_BUSY_WAIT)
-			message(FATAL_ERROR "SMLMicro has analog inputs only where "
-			    "k_busy_wait counts the processor's instructions")
+			message(FATAL_ERROR "SMLMicro has analog inputs and the "
+			    "chip's temperature only where k_busy_wait counts the "
+			    "processor's instructions")
 		endif()
+	endif()
+	if(CONFIG_SMLMICRO_ANALOG)
 		zephyr_library_sources(glue/analog.c)
 	endif()
 	if(CONFIG_SMLMICRO_BLUETOOTH)
@@ -86,6 +89,9 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/bluetooth.c)
 		zephyr_library_include_directories(
 		    ${CMAKE_CURRENT_SOURCE_DIR}/../bluetooth)
+	endif()
+	if(CONFIG_SMLMICRO_TEMPERATURE)
+		zephyr_library_sources(glue/temperature.c glue/boards/nrf_crystal.c)
 	endif()
 	if(CONFIG_SOC_NRF54L15)
 		if(NOT CONFIG_NRF_SYS_EVENT)

@@ -66,19 +66,20 @@ first_life: restart
 # (smlm_device_reset_t) and configurations (smlm_device_configure_t), behind the table of devices that smlm_init is handed.
 # A driver that joins a firmware is named on these lines, or the bound refuses
 # the addresses it takes.
-call_device: pin_set input_read pwm_set analog_read analog_microvolts strip_set strip_show strip_length
+call_device: pin_set input_read pwm_set analog_read analog_microvolts temperature_read strip_set strip_show strip_length
 set_entry: pin_set
 read_pin: input_read
 set_wave: pwm_set
 convert: analog_read analog_microvolts
+read_sensor: temperature_read
 call_strip: strip_set strip_show
 # The two functions of a scoped operation (smlm_scope_t): no driver lends bytes.
 open_scope:
 close_scope:
-reset_tranche: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_reset smlm_color_led_reset
-configure_devices: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_color_led_configure
-smlm_start: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_color_led_configure
-smlm_reset_devices: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_reset smlm_color_led_reset
+reset_tranche: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_reset smlm_temperature_reset smlm_color_led_reset
+configure_devices: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_temperature_configure smlm_color_led_configure
+smlm_start: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_temperature_configure smlm_color_led_configure
+smlm_reset_devices: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_reset smlm_temperature_reset smlm_color_led_reset
 
 # The check of a unit (smlm_unit_check_t), a board's radio's, and the function
 # that it calls back for each binding.

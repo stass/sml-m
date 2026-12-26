@@ -320,8 +320,11 @@ test_table(void)
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
 		const smlm_device_t *entry = &smlm_board.devices[i];
 		bool light;
-		const uint32_t pad = pad_of(entry->name, &light);
+		uint32_t pad;
 
+		if (smlm_board.units[entry->unit].pin_count == 0)
+			continue;
+		pad = pad_of(entry->name, &light);
 		CHECK(pad < SMLM_ZEPHYR_PADS);
 		CHECK(smlm_board.units[entry->unit].pins[0] == pad);
 		if (entry->kind == output) {

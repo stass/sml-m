@@ -17,6 +17,14 @@
 		ports = <&gpio0 &gpio1 &gpio2>;
 		io-channels = <&adc 0>;
 	};
+
+	aliases {
+		die-temp0 = &temp;
+	};
+};
+
+&temp {
+	status = "okay";
 };
 
 /*

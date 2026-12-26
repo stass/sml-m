@@ -21,7 +21,8 @@ function(smlm_zephyr_pwm_test name board)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${smlm_zephyr_dir}/${board}/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c)
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${smlm_zephyr_no_temperature})
 	if(board STREQUAL "nrf54l15")
 		target_sources(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
@@ -42,6 +43,9 @@ function(smlm_zephyr_pwm_test name board)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 set(smlm_zephyr_dir ${CMAKE_CURRENT_LIST_DIR})
+# For a test that links a board's table and reads no temperature.
+set(smlm_zephyr_no_temperature ${smlm_zephyr_dir}/host/no_temperature.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c)
 smlm_zephyr_pwm_test(zephyr_pwm nrf54l15)
 smlm_zephyr_pwm_test(zephyr_pwm_seed_passed_on nrf54l15 SMLM_PWM_SEED_PASSED_ON)
 smlm_zephyr_pwm_test(zephyr_pwm_seed_not_still nrf54l15
@@ -70,7 +74,8 @@ add_executable(zephyr_pins ${smlm_zephyr_dir}/host/test_pins.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c ${smlm_zephyr_dir}/analog.c)
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c ${smlm_zephyr_dir}/analog.c
+    ${smlm_zephyr_no_temperature})
 target_include_directories(zephyr_pins PRIVATE ${smlm_zephyr_dir}
     ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/nrf54l15
     ${PROJECT_SOURCE_DIR}/ports/pins)
@@ -87,7 +92,8 @@ foreach(name IN ITEMS zephyr_dongle zephyr_dongle_seed_lit_high)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
+	    ${smlm_zephyr_no_temperature})
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/nrf52840dongle ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
@@ -110,7 +116,8 @@ function(smlm_zephyr_analog_test name)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c)
+	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+	    ${smlm_zephyr_no_temperature})
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/nrf54l15
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/src
@@ -172,6 +179,43 @@ foreach(row IN ITEMS
 	    PASS_REGULAR_EXPRESSION "FAIL ${case}: .*${text}")
 endforeach()
 
+# The chip's temperature, from each board's table to Zephyr's interface.  The seeds:
+# a driver that answers hundredths of a degree, a glue that waits for the sensor for
+# good, and one that asks for a measurement beside one that has not ended.
+function(smlm_zephyr_temperature_test name board)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_temperature.c
+	    ${smlm_zephyr_dir}/host/no_pads.c ${smlm_zephyr_dir}/glue/temperature.c
+	    ${smlm_zephyr_dir}/temperature.c ${smlm_zephyr_dir}/pins.c
+	    ${smlm_zephyr_dir}/${board}/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c)
+	if(board STREQUAL "nrf54l15")
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/analog.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c)
+	endif()
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/${board}
+	    ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_zephyr_temperature_test(zephyr_temperature nrf54l15)
+smlm_zephyr_temperature_test(zephyr_dongle_temperature nrf52840dongle)
+smlm_zephyr_temperature_test(zephyr_temperature_seed_hundredths nrf54l15
+    SMLM_TEMPERATURE_SEED_HUNDREDTHS)
+smlm_zephyr_temperature_test(zephyr_temperature_seed_waits nrf54l15
+    SMLM_ZEPHYR_SEED_WAITS_FOR_GOOD)
+smlm_zephyr_temperature_test(zephyr_temperature_seed_asks_again nrf54l15
+    SMLM_ZEPHYR_SEED_ASKS_AGAIN)
+set_tests_properties(zephyr_temperature_seed_hundredths PROPERTIES
+    PASS_REGULAR_EXPRESSION "read_temperature.. == quarters")
+set_tests_properties(zephyr_temperature_seed_waits PROPERTIES
+    PASS_REGULAR_EXPRESSION "a wait for good")
+set_tests_properties(zephyr_temperature_seed_asks_again PROPERTIES
+    PASS_REGULAR_EXPRESSION "asked beside another")
 set(smlm_check ${SMLM_RUBY} ${PROJECT_SOURCE_DIR}/test/chokepoint_check.rb)
 set(smlm_seeds ${PROJECT_SOURCE_DIR}/test/chokepoint_seeds/zephyr)
 add_test(NAME zephyr_chokepoint COMMAND ${smlm_check} zephyr
@@ -184,7 +228,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,firmware/source.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/seed_input.c,firmware/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf_crystal.c,firmware/source.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

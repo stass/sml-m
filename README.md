@@ -244,6 +244,7 @@ The program stays on the board and starts again whenever the board has power.
   [regions and locality](docs/language/locality.md),
   [reading a button](docs/language/buttons.md),
   [reading a voltage](docs/language/analog.md),
+  [reading the chip's temperature](docs/language/temperature.md),
   [being told by a device](docs/language/watching.md), and
   [what a pin does when the app ends](docs/language/devices.md).
 - [docs/implementation-plan.md](docs/implementation-plan.md): milestones,

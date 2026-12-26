@@ -24,6 +24,7 @@ target_sources(app PRIVATE source.c registers.c)
 target_sources_ifdef(CONFIG_PWM app PRIVATE pad.c)
 target_sources_ifdef(CONFIG_SMLMICRO_PINS app PRIVATE pads.c)
 target_sources_ifdef(CONFIG_SMLMICRO_ANALOG app PRIVATE converter.c)
+target_sources_ifdef(CONFIG_SMLMICRO_TEMPERATURE app PRIVATE thermometer.c)
 # The records that the bound of the engine thread's stack reads; what is loaded
 # is the same without them.
 zephyr_ld_options(-Wl,--emit-relocs)

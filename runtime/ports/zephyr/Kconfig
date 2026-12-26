@@ -63,4 +63,17 @@ config SMLMICRO_BLUETOOTH_STACK_BYTES
 	depends on SMLMICRO_BLUETOOTH
 	default 2048
 
+config SMLMICRO_TEMPERATURE
+	bool "The chip's temperature for programs"
+	select SENSOR
+	help
+	  The glue of the board's table's temperature sensor, over the sensor
+	  that the devicetree gives the alias die-temp0.  On a chip of Nordic's
+	  the crystal of the fast clock then runs from boot on.
+
+config SMLMICRO_TEMPERATURE_STACK_BYTES
+	int "Bytes of the stack of the temperature's thread"
+	depends on SMLMICRO_TEMPERATURE
+	default 512
+
 endif

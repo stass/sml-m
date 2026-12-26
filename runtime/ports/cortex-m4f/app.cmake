@@ -4,11 +4,12 @@
 # runtime: the port, the board's table with its drivers, and one program.
 get_filename_component(smlm_app_images ${SMLM_APP_IMAGES} DIRECTORY)
 set(smlm_app_sources ${smlm_zephyr}/app.c ${smlm_zephyr}/app_image.c
-    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c
+    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/temperature.c
     ${smlm_zephyr}/nrf52840dongle/board.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 foreach(program IN ITEMS blink colors)
 	add_library(smlm_zephyr_dongle_${program} STATIC EXCLUDE_FROM_ALL

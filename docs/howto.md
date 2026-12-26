@@ -4030,7 +4030,16 @@ Run from repo root.
   `seed_input` (`test_analog.c`; `firmware/converter.c`: the supply inside the chip,
   the converter's interrupt off, an interrupt probe). Trap: the nRF54L15's converter
   makes 10 bits of one look; 12 asked for come in steps of 4 and never reach 4095.
-  A compiled program to its end on the board: `test_to_end.h`.
+  A compiled program to its end on the board: `test_to_end.h`; a call's cycles held to
+  its price: `test_costs.h`.
+  `Temperature.sensor`: `ports/pins/temperature_driver.c` over `smlm_temperature_measure`
+  (`SMLM_TEMPERATURE_NONE` = no answer in time). Zephyr: `glue/temperature.c` (own work
+  queue at priority 13 makes Zephyr's unbounded `sensor_sample_fetch`; the read = submit,
+  counted `k_busy_wait`, one look), alias `die-temp0`, `CONFIG_SMLMICRO_TEMPERATURE`;
+  `glue/boards/nrf_crystal.c` holds the crystal from boot (w/o it each fetch starts it,
+  0.6 ms). Host test `zephyr_temperature` (both boards' tables, `host/fake_sensor.h`);
+  tests that link a table and read none: `host/no_temperature.c`, `host/no_pads.c`. Board
+  cases `temperature`, `radio_temperature` (`firmware/thermometer.c`).
 * **Streams** (`Stream.reader`, `Stream.writer`, `basis/kinds/stream.toml`; design 13
   "A stream"): `runtime/test/stream_cases.{h,c}` = what every driver of either is held
   to, freestanding, over its `smlm_device_t` + a `smlm_stream_t` of functions that play

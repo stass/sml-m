@@ -137,12 +137,14 @@ if(SMLM_APP_IMAGES)
 	function(smlm_zephyr_device_test name test seed)
 		smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/${test}
 		    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
+		    ${smlm_zephyr}/temperature.c
 		    ${smlm_zephyr}/test_to_end.c
 		    ${smlm_zephyr}/nrf54l15/board.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c ${ARGN})
+		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c ${ARGN})
 		target_include_directories(smlm_zephyr_${name} PRIVATE
 		    ${smlm_zephyr}/nrf54l15 ${PROJECT_SOURCE_DIR}/ports/pins)
 		target_compile_options(smlm_zephyr_${name} PRIVATE
@@ -175,7 +177,13 @@ if(SMLM_APP_IMAGES)
 	# The analog input, with a program that dims LED1 by it.  The seed is in the
 	# firmware around it: a converter connected to another pad.
 	foreach(name IN ITEMS analog radio_analog seed_input)
-		smlm_zephyr_device_test(${name} test_analog.c "")
+		smlm_zephyr_device_test(${name} test_analog.c ""
+		    ${smlm_zephyr}/test_costs.c)
+	endforeach()
+	# The chip's temperature, with a program that lights LED1 by it.
+	foreach(name IN ITEMS temperature radio_temperature)
+		smlm_zephyr_device_test(${name} test_temperature.c ""
+		    ${smlm_zephyr}/test_costs.c)
 	endforeach()
 	# Each starts the radio itself, behind what it takes without one.
 	foreach(name IN ITEMS stop masked seed_hold)

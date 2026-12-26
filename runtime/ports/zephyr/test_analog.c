@@ -24,6 +24,7 @@
 #include "pwm.h"
 #include "smlm_zephyr.h"
 #include "test_converter.h"
+#include "test_costs.h"
 #include "test_pad.h"
 #include "test_pads.h"
 #include "test_source.h"
@@ -47,26 +48,15 @@ enum {
 	PULLED_LOW_MOST = 100000,
 	PULLED_HIGH_LEAST = 1600000,
 	SETTLED_US = 200,
-	CALLS = 2000,
-	/* The timer of LED1's edges, in cycles of the core. */
 	STEPS_A_US = SMLM_ZEPHYR_PWM_STEPS_A_US,
-	CYCLES_A_STEP = SMLM_ZEPHYR_TEST_CYCLES_PER_US / STEPS_A_US,
+	CYCLES_A_STEP = SMLM_ZEPHYR_CYCLES_A_STEP,
 	/*
-	 * What a read is paid with: four units of fuel, each worth what this read makes
-	 * of it in this firmware.  The interpreter's own part of the step is not in what
-	 * is held to it.
+	 * What a read is paid with: four units of fuel, each worth what this read
+	 * makes of it.
 	 */
 	PAID_CYCLES = 4 * 1950,
-	/* What a handler of the kernel's, some sixty times a second, adds to one. */
-	HANDLER_CYCLES = 2500,
-	/* One read of so many may have a handler in it. */
-	FEW = 50,
 	/* A call while a conversion outlasts the one before. */
 	AT_ONCE_US = 10,
-	/* The steps from one probe to the next, a multiple of nothing in a read. */
-	PROBE_STEPS = 1201,
-	/* What a program's converter may keep the radio's interrupts out. */
-	KEPT_OUT_US = 10,
 };
 
 alignas(8) static const uint8_t knob_image[] = {
@@ -305,80 +295,25 @@ test_stopped(void)
 	return (true);
 }
 
-/* What reads took, in the timer's steps. */
-typedef struct times {
-	uint32_t	least;
-	uint32_t	most;
-	uint32_t	sum;
-	/* How many took more than they are paid with. */
-	uint32_t	above;
-} times_t;
-
 static bool
-time_reads(bool cached, times_t *times)
+read_supply(void)
 {
-	uint32_t answer;
+	const uint32_t part = read();
 
-	*times = (times_t){ .least = UINT32_MAX };
-	for (uint32_t i = 0; i < CALLS; i++) {
-		uint32_t steps;
-
-		if (!cached)
-			smlm_zephyr_cache_empty();
-		steps = steps_of(&answer);
-		if (answer < UINT16_MAX - MARGIN)
-			return (fail("one of many reads", answer));
-		if (steps > times->most)
-			times->most = steps;
-		if (steps < times->least)
-			times->least = steps;
-		times->sum += steps;
-		times->above += steps * CYCLES_A_STEP > PAID_CYCLES;
-	}
-	smlm_port_test_value(current, cached ? "a read at the least, cycles" :
-	    "with no code cached, cycles", times->least * CYCLES_A_STEP);
-	smlm_port_test_value(current, "in the mean, cycles",
-	    times->sum / CALLS * CYCLES_A_STEP);
-	smlm_port_test_value(current, "at the longest, cycles",
-	    times->most * CYCLES_A_STEP);
-	return (true);
+	return (part >= UINT16_MAX - MARGIN || fail("one of many reads", part));
 }
 
-/*
- * What a read takes, whole, held to what it is paid with, and with no code cached
- * too.  Few have a handler in them, and those alone may take more: without a radio
- * by one handler of the kernel's.  The probe then falls everywhere into the reads and their handlers.
- */
 static bool
 test_costs(void)
 {
-	times_t cached, emptied;
-	uint32_t behind, probes;
+	bool held;
 
 	claim();
 	wire();
 	hold(true);
-	if (!time_reads(true, &cached) || !time_reads(false, &emptied))
-		return (false);
-	smlm_zephyr_probe_start(PROBE_STEPS);
-	for (uint32_t i = 0; i < 10 * CALLS; i++)
-		if (read() < UINT16_MAX - MARGIN)
-			return (fail("one of many beside the probe", i));
-	behind = smlm_zephyr_probe_stop(&probes);
+	held = smlm_zephyr_test_costs(current, PAID_CYCLES, read_supply);
 	unwire();
-	smlm_port_test_value(current, "an interrupt kept out, cycles",
-	    behind * CYCLES_A_STEP);
-	if (probes < CALLS)
-		return (fail("too few probes", probes));
-#ifndef SMLM_ZEPHYR_RADIO
-	if (behind > KEPT_OUT_US * STEPS_A_US)
-		return (fail("an interrupt kept out, steps", behind));
-	if (emptied.most * CYCLES_A_STEP > PAID_CYCLES + HANDLER_CYCLES)
-		return (fail("above the price and a handler, cycles",
-		    emptied.most * CYCLES_A_STEP));
-#endif
-	return (emptied.above <= CALLS / FEW ||
-	    fail("above the price, reads", emptied.above));
+	return (held);
 }
 
 static bool turned_up;

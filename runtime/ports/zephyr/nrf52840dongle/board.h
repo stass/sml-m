@@ -29,6 +29,12 @@ enum {
 	SMLM_ZEPHYR_PWM_OUTPUTS = 3,
 };
 
+/*
+ * What a call gives the chip's temperature sensor.  A measurement takes 36
+ * microseconds as the datasheet has it, which states no most.
+ */
+enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
+
 /* Whether a pad is a PWM channel's, and which. */
 static inline bool
 smlm_zephyr_has_channel(uint32_t pad)
