@@ -411,6 +411,7 @@ Do not add these to the rows above; they contain them.
 * One scheduler decision per answer: cycles.
 * The first test at the call: nRF54L15 and RP2040.
 * Per-program best and worst for: fuel paying by one subtraction (best), object fast paths, fuel by step only, Alif tail-call default.
+* The lookup of an opcode's row is inlined into every step whatever the compiler would choose, so the row is a constant there. Code only, no cycles: ESP32-S3, where Espressif's compiler left the call, the engine 488 to 142 KB and `interp.c` 381 to 35 KB; the `switch` archives of the Arm ports 10 KB less (RP2040 8.2%, nRF54L15 6.9%, Alif 7.3%), the others within 0.12%, their loops the same instructions. Found by laying the two cores' builds side by side, function by function.
 * RP2040 figures for most changes. In part 2 only the byte code form, computed goto, the layout by a profile, the code kept in flash, turns in place, field steps, elements of two bytes with counted loops, and the collector have one.
 
 # Part 3. Tried and not applied, largest first

@@ -85,7 +85,14 @@ module Gen
     end
 
     # The lookup takes the key column's value when the enumeration has one
-    # (an opcode's number, as decoded), otherwise the enumeration itself.
+    # (an opcode's number, as decoded), otherwise the enumeration itself. The
+    # lookup of a byte-keyed one is always inlined, for the opcodes' sake: each
+    # step of the interpreter asks for its own row, which is a constant only
+    # where the switch is folded into the step. A compiler that leaves the call
+    # builds an engine several times the size, whose steps look their rows up
+    # as they run. The other byte-keyed enumerations are small. A build that
+    # does not optimize folds nothing, and each step would carry the whole
+    # switch, so there the lookup stays a function.
     def lookup(tables, enum, prefix)
       type = prefix + enum.name
       name = enum.name.snake
@@ -110,7 +117,8 @@ module Gen
       signature = signature("#{type.snake}_lookup",
                             ["#{param.type} #{param.name}",
                              "#{type.snake}_info_t *info"])
-      comment([what]) + <<~C
+      inline = "#ifdef __OPTIMIZE__\n[[gnu::always_inline]]\n#endif\n" if byte_keyed?(enum)
+      comment([what]) + inline.to_s + <<~C
         static inline bool
         #{signature}
         {

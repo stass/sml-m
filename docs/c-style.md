@@ -35,7 +35,7 @@ Imported code keeps upstream style. No formatter.
   cost property rests on inlining (interp: `take_step()`, `step()`,
   `step_end()`, `cold_step()`, `cold_meaning()`, the meanings + cold legs (inlined once `step()` is, so
   not at -O0), `charge()`, `after()`,
-  `check_point()`, the switch strategy's dispatch, so each dispatch's
+  `check_point()`, the generated `smlm_isa_opcode_lookup()`, so a step's row is a constant (not at -O0, where nothing folds + each step would carry the whole switch: 12 GB for one sanitizer compile of interp.c, not 8.5), the switch strategy's dispatch, so each dispatch's
   mode is a constant; object memory `object_access.h`: the resolver's near
   leg `resolve_word()` + `placed_in()`, `starts()`, `accepts()`, `writable_of()`,
   `payload_word()`, `near_load_field()`, `near_load_tag()`, `heap_store_field()`,

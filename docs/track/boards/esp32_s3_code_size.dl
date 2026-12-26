@@ -9,4 +9,5 @@ item(id: :esp32_s3_code_size, title: "The engine's code on the ESP32-S3 is five 
     for the Cortex-M33, and interp.c 33,187 in place of 157,881. An always_inline from the
     generator (tools/gen/c.rb) holds that for every compiler.
   """).
+  closed(as: :done, note: "tools/gen/c.rb writes the opcode lookup always inline. Espressif's clang 22.1.4 with no flag of its own, computed goto: the archive 488,203 to 142,242 bytes, interp.c 381,102 to 35,140; with the flag that raised the threshold it was 140,190, and 1.4 percent fewer instructions executed in five programs under the emulator, from another order of inlining. On Arm the loops did not change: the switch archives lose 10 KB, the others at most 144 bytes, and the Cortex-M0+'s computed goto gains 20 bytes in the loader").
 }

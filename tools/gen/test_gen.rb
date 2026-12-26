@@ -291,6 +291,31 @@ class TestGen < Minitest::Test
     end
   end
 
+  # A step's row of the opcode table is a constant of the step, also under a
+  # compiler that inlines nothing of its own accord.
+  def test_the_row_of_a_constant_opcode_leaves_no_lookup
+    Dir.mktmpdir do |tmp|
+      generate("c", "#{tmp}/gen")
+      File.write("#{tmp}/cost.c", <<~C)
+        #include "smlm_isa.h"
+
+        int cost_of_mov(void);
+
+        int
+        cost_of_mov(void)
+        {
+        \tsmlm_isa_opcode_info_t info = { .cost = 0 };
+
+        \t(void)smlm_isa_opcode_lookup(SMLM_ISA_OPCODE_MOV, &info);
+        \treturn (info.cost);
+        }
+      C
+      run!(CC, *C_FLAGS, "-O2", "-fno-inline",
+           "-I", "gen", "-S", "cost.c", chdir: tmp)
+      refute_includes File.read("#{tmp}/cost.s"), "opcode_lookup"
+    end
+  end
+
   # A program printing what the headers say, in the lines of `expected`.
   # Each lookup is tried over the whole range of its key column (one past
   # the stated keys for an unbounded column, one past the members for an

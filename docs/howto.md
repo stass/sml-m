@@ -5356,7 +5356,8 @@ Run from repo root.
   `step_code_<strategy>`, optimized builds only): >= 1 `subs` + `blo` (or IT
   blocks on `hs` up to the jump to the next step: NOP) w/ the window in a register
   per opcode, no price compared and then subtracted, no
-  call for an opcode's row or price, on each strategy's archive; nrf54l15's switch loop: next opcode's load falls
+  call for an opcode's row or price (the generated lookup is always inline: Espressif's clang leaves
+  the call otherwise, an engine 3x the size), on each strategy's archive; nrf54l15's switch loop: next opcode's load falls
   through to `tbh`. Fails for switch/goto -> usually the hot state's address
   went to a function compiled out of line, which puts slots, PC and window in
   memory for every step (slot base + PC + window loaded from adjacent `[sp,
