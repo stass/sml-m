@@ -1,11 +1,19 @@
-item(id: :board_first_run_no_ready, title: "nRF54L15 suite: the first case once ended with no ready line, though its load verified", severity: :low) {
+item(id: :board_first_run_no_ready, title: "nRF54L15 suites: a case now and then ends with no ready line, though its load verified", severity: :low) {
   body(text: """
     One suite in ten saved ones (tree 4d5e42ed): the first case, `pass`, ended `no_ready` with
     nothing received, its programming verified. The next case ran the same image without a load
     and passed, as did the 49 after it. Another tool had used the board and its probe before.
     Not explained: whether the board did not start after the load, or started and its first
     lines were lost on the host's side.
+
+    26 December 2026, tree 68a98eb9f, the Zephyr suite: radio_wake, in the middle of it, ended so once;
+    12 of 12 repeats passed. The console had received seven lines, all of a fault that another
+    firmware (the seed whose clock masks too long) had reported in a session before this suite,
+    and nothing of the board's own start. So the debug chip gave bytes that it had kept, as it
+    does to smlm (design 28, "what a bridge kept"), which drops them.
     """).
   idea(name: :no_ready_probe_state, claim: "The PC, the reset reason and the UART bytes sent, read before the next reset, tell a board that did not start from lines lost on the way",
+       verdict: :untested, evidence: "").
+  idea(name: :runner_drops_kept_bytes, claim: "The runner's console, which drops what the bridge gives before the board is reset, as smlm does, sees every ready line in a hundred runs with a session of another firmware between; without it some are lost",
        verdict: :untested, evidence: "").
 }
