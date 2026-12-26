@@ -106,7 +106,7 @@ say_ports(FILE *to, const board_outcome_t *o)
 		}
 	}
 	if (silent)
-		fputs("Press the board's reset button and run this again. If a "
+		fputs("Unplug the board, plug it in and run this again. If a "
 		    "serial terminal is open, close it first. A new board needs "
 		    "SMLMicro installed before its first program.\n", to);
 }
@@ -122,7 +122,9 @@ say_devices(FILE *to, const board_outcome_t *o)
 		fputs(o->changed ? "The board was unplugged. " :
 		    "No board found. Plug one in with a cable that carries "
 		    "data. If it does not run SMLMicro yet, hold BOOTSEL "
-		    "while you plug it in.\n", to);
+		    "while you plug it in. An nRF52840 Dongle whose light "
+		    "pulses red is in its own loader: unplug it and plug it "
+		    "in.\n", to);
 	else
 		fprintf(to, "%zu boards found. Unplug all but one.%s",
 		    o->devices, o->changed ? " " : "\n");
@@ -248,7 +250,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    "Nothing was written.\n", to);
 		return;
 	case BOARD_NO_ANSWER:
-		fputs("The board does not answer. Press its reset button and run "
+		fputs("The board does not answer. Unplug it, plug it in and run "
 		    "this again. If that does not help, install SMLMicro on it "
 		    "again. Nothing was written.\n", to);
 		return;

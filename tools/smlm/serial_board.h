@@ -18,8 +18,11 @@
  *  5. A report with the number says the result.
  *
  * A frame that is refused or not answered in time starts the command over with
- * the request, a few times.  The port stays open, so everything goes to the
- * board that was heard.
+ * the request, a few times.  A bridge's port stays open, so everything goes to the
+ * board that was heard.  A board that is its own port takes it from the bus at each
+ * reset: the only one of its kind is then opened as it comes back, and nothing is
+ * written to it before it has said that it is SMLMicro's; no frame goes to a loader
+ * that lacks the command's number.
  */
 
 #ifndef SMLM_SERIAL_BOARD_H

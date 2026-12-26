@@ -575,13 +575,15 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# The seeded faults of a load over a serial port (SMLM_SERIAL_SEED_*),
 	# built and judged alike: a port taken for a board that said nothing, a
 	# loader's line and a report taken without the command's number, a request
-	# without the newline before it, and a failure of the firmware after the
+	# without the newline before it, a request to a port that came back and
+	# has not said who the board is, and a failure of the firmware after the
 	# program's start passed over.
 	foreach(seed_case IN ITEMS
 	    "unheard|test_silent_ports|desk.wrote.0. is [0-9]+, expected 0"
 	    "any_number|test_forged_lines|desk.astray is [0-9]+, expected 0"
 	    "any_report|test_forged_report|desk_holds.NULL, 0."
 	    "no_newline|test_half_a_line|desk.now < "
+	    "returned_unheard|test_port_returns_as_another|desk.wrote_unheard is [0-9]+, expected 0"
 	    "failure_unheard|test_failing_program|run.SMALL. is [0-9]+, expected [0-9]+")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)

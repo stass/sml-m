@@ -237,6 +237,7 @@ The program stays on the board and starts again whenever the board has power.
 ## Documents
 
 - [docs/design/](docs/design/README.md): the design, the one normative document, one file per section.
+- [docs/dongle.md](docs/dongle.md): programs on the nRF52840 Dongle, over its USB plug
 - [docs/first-blink.md](docs/first-blink.md): from a board in its box to a
   blinking LED, for somebody new to all this.
 - [docs/language/](docs/language): notes for programmers: how to write a process

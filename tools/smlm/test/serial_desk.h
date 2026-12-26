@@ -105,6 +105,10 @@ typedef struct desk {
 	bool			open[DESK_PORTS];
 	int			wrote[DESK_PORTS];
 	bool			unplugged;
+	bool			leaves;		/* the port, at each reset */
+	int			returns;	/* of the port */
+	bool			swapped;	/* another device came back */
+	int			wrote_unheard;	/* to it */
 	int64_t			back_at;	/* 0: never */
 	int64_t			interrupt_at;	/* 0: never */
 	uint32_t		drawn;		/* the numbers drawn */

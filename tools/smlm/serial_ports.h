@@ -6,7 +6,7 @@
 
 /*
  * The serial ports of this computer behind which a board could be that is
- * loaded over its console: those of the USB bridges of one table, as the
+ * loaded over its console: those of the USB devices of one table, as the
  * operating system lists them.  Reading the list opens and touches no device.
  * Which board is behind a port, if any, only the port itself says.
  */
@@ -22,9 +22,11 @@
 #define	SERIAL_PORT_PATH	128
 
 /*
- * A bridge that carries a board's console.  port says which of its serial ports
- * does, from 0 in the order of their interfaces' numbers; baud is the console's
- * rate, and capacity the longest image that the slot of the board's chip holds.
+ * A bridge that carries a board's console, or a board that is its own.  port says
+ * which of its serial ports does, from 0 in the order of their interfaces'
+ * numbers; baud is the console's rate, and capacity the longest image that the slot
+ * of the board's chip holds.  leaves: the port is the board's own, so it goes from
+ * the bus at each of its resets and comes back as another attachment.
  */
 typedef struct serial_bridge serial_bridge_t;
 
@@ -32,6 +34,7 @@ struct serial_bridge {
 	uint16_t	vendor;
 	uint16_t	product;
 	uint8_t		port;
+	bool		leaves;
 	uint32_t	baud;
 	uint32_t	capacity;
 };

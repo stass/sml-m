@@ -35,6 +35,12 @@ enum {
 	TRIES = 5,
 	/* The board's watchdog, and a start after it. */
 	WATCHDOG_MS = 8000 + 1000,
+	/*
+	 * What each wait for a reset is longer by where the port goes with the
+	 * board: the board's own loader and its start, the computer's work on
+	 * the device that comes back, and an opening line's interval.
+	 */
+	RETURN_MS = 6000,
 };
 
 /* ---- the port ------------------------------------------------------------ */
@@ -247,7 +253,8 @@ serial_board_find(board_t *b, size_t others)
  * earlier one, so the program may have been started, and the watchdog of a board
  * that hangs on it has come by watched.  until is the end of the try.  said is
  * the line that was taken last.  bytes holds what the port gave, of which at
- * were taken.  Through all of it out->end is what is known should nothing more
+ * were taken.  unheard: the port came back, and nothing on it has said yet who
+ * the board is.  Through all of it out->end is what is known should nothing more
  * come.
  */
 typedef struct talk {
@@ -262,6 +269,7 @@ typedef struct talk {
 	uint8_t			 bytes[256];
 	size_t			 at;
 	size_t			 count;
+	bool			 unheard;
 } talk_t;
 
 /* What a step led to: the next step, another try, or the command's end. */
@@ -279,6 +287,39 @@ over(talk_t *t, board_end_t end)
 	return (STEP_OVER);
 }
 
+/* What a wait for a reset of the board is longer by. */
+static int
+return_ms(const talk_t *t)
+{
+	return (t->b->where.bridge->leaves ? RETURN_MS : 0);
+}
+
+/*
+ * The port went away.  A board that takes its own along is waited for until then
+ * and opened, once it is the only one of its kind; what it said before is over.
+ */
+static step_t
+come_back(talk_t *t, int64_t until)
+{
+	board_t *const b = t->b;
+
+	serial_board_close(b);
+	if (!b->where.bridge->leaves)
+		return (over(t, BOARD_PORT_LOST));
+	while (!serial_board_attached(b) || !serial_board_open(b)) {
+		if (b->host->interrupted(b->host->context))
+			return (over(t, BOARD_INTERRUPTED));
+		if (board_now(b) >= until)
+			return (STEP_AGAIN);
+		b->host->sleep_ms(b->host->context, POLL_MS);
+	}
+	board_lines_begin(&t->lines);
+	smlm_slot_reader_begin(&t->reports);
+	t->at = t->count = 0;
+	t->unheard = true;
+	return (STEP_ON);
+}
+
 /* Reads what has come by then: again when nothing has. */
 static step_t
 read_more(talk_t *t, int64_t until)
@@ -291,10 +332,12 @@ read_more(talk_t *t, int64_t until)
 		return (over(t, BOARD_INTERRUPTED));
 	if (left <= 0)
 		return (STEP_AGAIN);
+	if (t->b->port == -1)
+		return (come_back(t, until));
 	count = host->read_port(host->context, t->b->port, t->bytes,
 	    sizeof(t->bytes), left < POLL_MS ? (int)left : POLL_MS);
 	if (count == BOARD_CONSOLE_LOST)
-		return (over(t, BOARD_PORT_LOST));
+		return (come_back(t, until));
 	t->at = 0;
 	t->count = (size_t)count;
 	return (STEP_ON);
@@ -321,6 +364,44 @@ take_report(talk_t *t)
 }
 
 /*
+ * Reads on to the next line of a board that no whole report ended: true with the
+ * line in t->said.  False where the command goes on otherwise, as *step says: it is
+ * over, by a report of its result or by the firmware's failure at the program's
+ * start, or it is to be begun again, since the time ended.
+ */
+static bool
+next_line(talk_t *t, int64_t until, step_t *step)
+{
+	uint8_t byte;
+
+	for (*step = STEP_ON; *step == STEP_ON;) {
+		if (t->at == t->count) {
+			*step = read_more(t, until);
+			continue;
+		}
+		byte = t->bytes[t->at++];
+		if (smlm_slot_reader_take(&t->reports, byte) ==
+		    SMLM_SLOT_READING_WHOLE)
+			*step = take_report(t);
+		if (*step != STEP_ON ||
+		    !board_lines_take(&t->lines, byte, &t->said))
+			continue;
+#ifndef SMLM_SERIAL_SEED_FAILURE_UNHEARD
+		/* Seeded fault: without this, the same program is loaded again. */
+		if (t->said.by_watchdog &&
+		    t->said.number == SMLM_SLOT_NO_NUMBER && t->started) {
+			*step = over(t, BOARD_BACK_IN_LOADER);
+			continue;
+		}
+#endif
+		if (t->said.names_board)
+			t->unheard = false;
+		return (true);
+	}
+	return (false);
+}
+
+/*
  * Waits for the loader's line of that kind, with that offset, or with kind 0
  * for a report of the result alone.  A report of the result ends the command
  * whatever is waited for.  A refusal, unless of a frame that an earlier try sent,
@@ -331,30 +412,10 @@ wait_for(talk_t *t, smlm_slot_loader_line_t kind, uint32_t offset, int ms)
 {
 	const int64_t ends = board_now(t->b) + ms;
 	const int64_t until = ends < t->until ? ends : t->until;
-	board_said_t *const said = &t->said;
-	step_t step = STEP_ON;
-	uint8_t byte;
+	const board_said_t *const said = &t->said;
+	step_t step;
 
-	while (step == STEP_ON) {
-		if (t->at == t->count) {
-			step = read_more(t, until);
-			continue;
-		}
-		byte = t->bytes[t->at++];
-		if (smlm_slot_reader_take(&t->reports, byte) ==
-		    SMLM_SLOT_READING_WHOLE) {
-			step = take_report(t);
-			if (step == STEP_OVER)
-				return (step);
-		}
-		if (!board_lines_take(&t->lines, byte, said))
-			continue;
-#ifndef SMLM_SERIAL_SEED_FAILURE_UNHEARD
-		/* Seeded fault: without this, the same program is loaded again. */
-		if (said->by_watchdog && said->number == SMLM_SLOT_NO_NUMBER &&
-		    t->started)
-			return (over(t, BOARD_BACK_IN_LOADER));
-#endif
+	while (next_line(t, until, &step)) {
 #ifndef SMLM_SERIAL_SEED_ANY_NUMBER
 		/* Seeded fault: without this, any loader's line is taken. */
 		if (said->number != t->number)
@@ -371,6 +432,30 @@ wait_for(talk_t *t, smlm_slot_loader_line_t kind, uint32_t offset, int ms)
 			return (STEP_ON);
 	}
 	return (step);
+}
+
+/*
+ * Waits, where the port went away since the last try, until it is back and the
+ * board on it has said who it is.  One that does not come back was unplugged.
+ */
+static step_t
+wait_for_name(talk_t *t)
+{
+	const int64_t until = board_now(t->b) + LISTEN_MS + return_ms(t);
+	step_t step = STEP_ON;
+
+#ifdef SMLM_SERIAL_SEED_RETURNED_UNHEARD
+	/* Seeded fault: a port that came back is written to without a word. */
+	t->unheard = false;
+#endif
+	while ((t->b->port == -1 || t->unheard) && next_line(t, until, &step)) {
+		/* The report of the command's result is read to its end. */
+		if (t->said.kind == SMLM_SLOT_LOADER_LINE_RESULT &&
+		    t->said.number == t->number)
+			t->unheard = true;
+	}
+	return (step == STEP_AGAIN && t->b->port == -1 ?
+	    over(t, BOARD_PORT_LOST) : step);
 }
 
 /*
@@ -405,8 +490,13 @@ send(talk_t *t, smlm_loader_line_t line)
 		    BOARD_WRITE_FAILED;
 	}
 	o->in_loader = !o->changed;
-	return (host->write_port(host->context, t->b->port, bytes, count) ?
-	    STEP_ON : over(t, BOARD_PORT_LOST));
+	if (host->write_port(host->context, t->b->port, bytes, count))
+		return (STEP_ON);
+	if (!t->b->where.bridge->leaves)
+		return (over(t, BOARD_PORT_LOST));
+	/* The board was reset, and its port went with it. */
+	serial_board_close(t->b);
+	return (STEP_AGAIN);
 }
 
 /* Sends the line and waits for the answer that fits it. */
@@ -446,9 +536,9 @@ send_program(talk_t *t)
 	if (step != STEP_ON)
 		return (step);
 	t->started = true;
-	t->watched = board_now(b) + WATCHDOG_MS;
+	t->watched = board_now(b) + WATCHDOG_MS + return_ms(t);
 	return (ask(t, (smlm_loader_line_t){ .kind = SMLM_SLOT_LOADER_LINE_END },
-	    (smlm_slot_loader_line_t)0, 0, RESULT_MS));
+	    (smlm_slot_loader_line_t)0, 0, RESULT_MS + return_ms(t)));
 }
 
 /*
@@ -461,10 +551,13 @@ try_once(talk_t *t)
 	board_outcome_t *const o = t->b->out;
 	step_t step;
 
-	t->until = board_now(t->b) + TRY_MS;
+	step = wait_for_name(t);
+	if (step != STEP_ON)
+		return (step);
+	t->until = board_now(t->b) + TRY_MS + return_ms(t);
 	step = ask(t, (smlm_loader_line_t){ .kind =
 	    SMLM_SLOT_LOADER_LINE_REQUEST }, SMLM_SLOT_LOADER_LINE_OPENING, 0,
-	    OPENING_MS);
+	    OPENING_MS + return_ms(t));
 	if (step != STEP_ON)
 		return (step);
 	o->identity = t->said.identity;
@@ -474,7 +567,7 @@ try_once(talk_t *t)
 		return (send_program(t));
 	return (ask(t, (smlm_loader_line_t){ .kind =
 	    SMLM_SLOT_LOADER_LINE_CLEAR }, (smlm_slot_loader_line_t)0, 0,
-	    RESULT_MS));
+	    RESULT_MS + return_ms(t)));
 }
 
 bool
@@ -500,7 +593,7 @@ serial_board_write(board_t *b)
 	if (step == STEP_AGAIN && talk.started) {
 		talk.until = talk.watched;
 		(void)wait_for(&talk, (smlm_slot_loader_line_t)0, 0,
-		    WATCHDOG_MS);
+		    WATCHDOG_MS + return_ms(&talk));
 	}
 	return (o->end == BOARD_RUNS || o->end == BOARD_CLEARED);
 }

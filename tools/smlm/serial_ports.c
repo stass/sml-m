@@ -22,6 +22,14 @@ static const serial_bridge_t	bridges[] = {
 	{ .vendor = 0x1366, .product = 0x1069, .port = 1,
 	    .baud = SMLM_SLOT_NRF54L15_CONSOLE_BAUD,
 	    .capacity = SMLM_SLOT_NRF54L15_CAPACITY },
+	/*
+	 * The nRF52840 Dongle, whose console is a USB device of its firmware's
+	 * own.  The numbers are those that Zephyr has for its samples, so any
+	 * board that runs one has them as well.
+	 */
+	{ .vendor = 0x2FE3, .product = 0x0004, .port = 0, .leaves = true,
+	    .baud = SMLM_SLOT_NRF52840_CONSOLE_BAUD,
+	    .capacity = SMLM_SLOT_NRF52840_CAPACITY },
 };
 
 const serial_bridge_t *

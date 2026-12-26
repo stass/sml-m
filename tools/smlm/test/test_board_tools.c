@@ -330,6 +330,10 @@ test_bridge_ports(smlm_unit_t *unit)
 
 	SMLM_CHECK(unit, bridge != NULL);
 	SMLM_CHECK(unit, serial_bridge_of(0x1366, 0x1020) == NULL);
+	/* A bridge stays as its board is reset, and a board of its own goes. */
+	SMLM_CHECK(unit, !bridge->leaves);
+	SMLM_CHECK(unit, serial_bridge_of(0x2FE3, 0x0004) != NULL &&
+	    serial_bridge_of(0x2FE3, 0x0004)->leaves);
 	SMLM_CHECK(unit, serial_bridge_of(USB_VENDOR, 0x1069) == NULL);
 	serial_device_add(&device, 3, "/dev/second");
 	serial_ports_add(&ports, 9, bridge, &device);

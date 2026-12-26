@@ -721,7 +721,8 @@ test_board_count(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_ONE);
 	SMLM_CHECK(unit, says("No board found. Plug one in with a cable that "
 	    "carries data. If it does not run SMLMicro yet, hold BOOTSEL "
-	    "while you plug it in.\n"));
+	    "while you plug it in. An nRF52840 Dongle whose light pulses red "
+	    "is in its own loader: unplug it and plug it in.\n"));
 
 	begin();
 	model.others = 1;

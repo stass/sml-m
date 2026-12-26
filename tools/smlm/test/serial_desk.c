@@ -23,6 +23,8 @@ enum {
 	BYTE_NS = 1000000000 / (SMLM_SLOT_NRF54L15_CONSOLE_BAUD / 10),
 	/* A start, from the reset to the first line. */
 	START_US = 50000,
+	/* A port that goes with its board, until the computer has it again. */
+	AWAY_US = 1500000,
 	WATCHDOG_US = 8000000,
 	INTERVAL_US = SMLM_SLOT_REPORT_INTERVAL_MS * 1000,
 	NUMBER = 0x5A17C0DE,
@@ -31,6 +33,8 @@ enum {
 desk_t	desk;
 
 static const serial_bridge_t	bridge = { .port = 1,
+	.baud = SMLM_SLOT_NRF54L15_CONSOLE_BAUD, .capacity = BOARD_CAPACITY };
+static const serial_bridge_t	own_port = { .port = 0, .leaves = true,
 	.baud = SMLM_SLOT_NRF54L15_CONSOLE_BAUD, .capacity = BOARD_CAPACITY };
 
 uint32_t
@@ -61,6 +65,8 @@ happen(void)
 		break;
 	case DESK_UNPLUG:
 		desk.unplugged = true;
+		if (desk.leaves)
+			desk.back_at = 0;
 		break;
 	case DESK_HANG:
 		desk.mode = DESK_HUNG;
@@ -127,6 +133,12 @@ reset_board(smlm_reset_record_t record)
 	desk.record = record;
 	desk.mode = DESK_OFF;
 	desk.due = desk.now + START_US;
+	if (!desk.leaves)
+		return;
+	/* What was under way is lost with the port. */
+	desk.unplugged = true;
+	desk.back_at = desk.now + AWAY_US;
+	desk.to_board.count = desk.to_host.count = 0;
 }
 
 /* What the loader or the reader of a request has asked for and said. */
@@ -248,7 +260,9 @@ work(void)
 		break;
 	case DESK_NORMAL:
 		say_report();
-		desk.due = desk.to_host.busy_until / 1000 + INTERVAL_US;
+		/* A board that sees its port opened says no more until then. */
+		desk.due = desk.leaves ? INT64_MAX :
+		    desk.to_host.busy_until / 1000 + INTERVAL_US;
 		break;
 	case DESK_LOAD:
 		pass(NULL, 0);
@@ -333,11 +347,13 @@ list_ports(void *context, serial_ports_t *out)
 	*out = (serial_ports_t){ .count = 0 };
 	if (desk.unplugged && (desk.back_at == 0 || desk.now < desk.back_at))
 		return (true);
+	if (desk.unplugged)
+		desk.returns++;
 	desk.unplugged = false;
 	out->count = desk.port_count;
 	for (size_t i = 0; i < desk.port_count; i++) {
-		out->items[i].attachment = 70 + i + (desk.happened ? 10 : 0);
-		out->items[i].bridge = &bridge;
+		out->items[i].attachment = 70 + i + 10 * (size_t)desk.returns;
+		out->items[i].bridge = desk.leaves ? &own_port : &bridge;
 		snprintf(out->items[i].path_untrusted, SERIAL_PORT_PATH,
 		    "/dev/cu.port%zu", i);
 	}
@@ -366,6 +382,11 @@ open_port(void *context, const serial_port_t *port, board_port_t *out)
 		return (-1);
 	}
 	desk.open[number] = true;
+	/* Nobody read what the board said before its port was open. */
+	if (desk.leaves)
+		desk.to_host.count = 0;
+	if (desk.leaves && desk.mode == DESK_NORMAL)
+		desk.due = desk.now;
 	return ((int)number);
 }
 
@@ -381,6 +402,10 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 	(void)context;
 	if (!desk.open[port])
 		abort();
+	if (desk.swapped && desk.returns != 0) {
+		desk.now = until;
+		return (0);
+	}
 	if (desk.ports[port] != DESK_BOARD) {
 		desk.now = until;
 		memcpy(bytes, text, strlen(text));
@@ -406,6 +431,8 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 	if (!desk.open[port])
 		abort();
 	desk.wrote[port] += (int)count;
+	if (desk.swapped && desk.returns != 0)
+		desk.wrote_unheard += (int)count;
 	if (desk.interrupt_at != 0 && desk.now >= desk.interrupt_at)
 		desk.sent_late = true;
 	if (desk.unplugged)

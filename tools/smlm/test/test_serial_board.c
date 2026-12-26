@@ -142,7 +142,7 @@ test_silent_ports(smlm_unit_t *unit)
 	    "SMLMicro.\n"
 	    "The serial port /dev/cu.port1 is there, and nothing on it says "
 	    "SMLMicro.\n"
-	    "Press the board's reset button and run this again. If a serial "
+	    "Unplug the board, plug it in and run this again. If a serial "
 	    "terminal is open, close it first. A new board needs SMLMicro "
 	    "installed before its first program.\n"));
 	SMLM_CHECK_EQ(unit, desk.tools, 0);
@@ -187,7 +187,8 @@ test_board_count(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
 	SMLM_CHECK(unit, says("No board found. Plug one in with a cable that "
 	    "carries data. If it does not run SMLMicro yet, hold BOOTSEL while "
-	    "you plug it in.\n"));
+	    "you plug it in. An nRF52840 Dongle whose light pulses red is in "
+	    "its own loader: unplug it and plug it in.\n"));
 
 	/* Two on serial ports, and one there beside an RP2040. */
 	desk.port_count = 2;
@@ -538,7 +539,7 @@ test_no_answer(smlm_unit_t *unit)
 	lay();
 	desk.deaf = true;
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NO_ANSWER);
-	SMLM_CHECK(unit, says("The board does not answer. Press its reset button "
+	SMLM_CHECK(unit, says("The board does not answer. Unplug it, plug it in "
 	    "and run this again. If that does not help, install SMLMicro on it "
 	    "again. Nothing was written.\n"
 	    "If the board's earlier program does not run, unplug the board and "
@@ -674,6 +675,82 @@ test_findings_replay(smlm_unit_t *unit)
 	(void)closedir(d);
 }
 
+/* A board that is its own port, which goes at each reset and comes back. */
+static void
+test_port_leaves(smlm_unit_t *unit)
+{
+	static const desk_event_t events[] = { DESK_NOTHING, DESK_RESET,
+	    DESK_POWER, DESK_HANG };
+	size_t loads = 0;
+
+	lay();
+	desk.leaves = true;
+	SMLM_CHECK_EQ(unit, run(KB_10), BOARD_RUNS);
+	SMLM_CHECK(unit, ended_right(BOARD_RUNS, KB_10));
+	SMLM_CHECK(unit, says(RUNS));
+	SMLM_CHECK_EQ(unit, desk.loads, 1);
+	SMLM_CHECK_EQ(unit, desk.returns, 2);
+	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
+	SMLM_CHECK(unit, desk_holds(NULL, 0) && desk.board.broken == NULL);
+	desk_clear();
+	for (size_t e = 0; e < sizeof(events) / sizeof(events[0]); e++)
+		for (size_t at = 0;; at += 7) {
+			board_end_t end;
+
+			lay();
+			desk.leaves = true;
+			desk.event = events[e];
+			desk.event_at = at;
+			end = run(SMALL);
+			/* It may go before it was heard, and is then not there. */
+			if (desk.wrote[0] == 0)
+				SMLM_CHECK_EQ(unit, end, BOARD_NOT_ONE);
+			else if (events[e] != DESK_HANG || end !=
+			    BOARD_BACK_IN_LOADER)	/* the program's start */
+				SMLM_CHECK_EQ(unit, end, BOARD_RUNS);
+			SMLM_CHECK(unit, ended_right(end, SMALL));
+			/* A board that hangs hears the frame that was on its way. */
+			SMLM_CHECK(unit, desk.astray == 0 ||
+			    events[e] == DESK_HANG);
+			desk_clear();
+			loads++;
+			if (!desk.happened)
+				break;
+		}
+	printf("%zu loads with a reset, a loss of power or a hang\n", loads);
+
+	/* A program that hangs the firmware is not loaded again. */
+	lay();
+	desk.leaves = true;
+	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
+	desk.fails = true;
+	desk.loads = 0;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_BACK_IN_LOADER);
+	SMLM_CHECK_EQ(unit, desk.loads, 2);
+	desk_clear();
+}
+
+/* What comes back is no board of ours, or nothing does. */
+static void
+test_port_returns_as_another(smlm_unit_t *unit)
+{
+	lay();
+	desk.leaves = desk.swapped = true;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NO_ANSWER);
+	SMLM_CHECK(unit, desk.returns != 0);
+	SMLM_CHECK_EQ(unit, desk.wrote_unheard, 0);
+	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
+	desk_clear();
+
+	lay();
+	desk.leaves = true;
+	desk.event = DESK_UNPLUG;
+	desk.event_at = 400;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_PORT_LOST);
+	SMLM_CHECK(unit, ended_right(BOARD_PORT_LOST, SMALL));
+	desk_clear();
+}
+
 static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_load),
 	SMLM_UNIT_CASE(test_stop),
@@ -697,6 +774,8 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_stay),
 	SMLM_UNIT_CASE(test_reader),
 	SMLM_UNIT_CASE(test_findings_replay),
+	SMLM_UNIT_CASE(test_port_leaves),
+	SMLM_UNIT_CASE(test_port_returns_as_another),
 };
 
 int
