@@ -71,12 +71,16 @@ smlm_zephyr_board_start(void)
 
 	nrf_power_resetreas_clear(NRF_POWER, reasons);
 	smlm_zephyr_own_reset[0] = 0;
-	/* The chip records no reason for a start by power. */
+	/*
+	 * The chip records no reason for a start by power.  The delivered loader starts
+	 * a firmware that it has written by a reset by software alone.
+	 */
 	return ((smlm_zephyr_start_t){ .power = reasons == 0,
 	    .pin = (reasons & NRF_POWER_RESETREAS_RESETPIN_MASK) != 0,
 	    .watchdog = (reasons & failure) != 0,
 	    .software = (reasons & NRF_POWER_RESETREAS_SREQ_MASK) != 0,
-	    .other = (reasons & ~named) != 0, .ours = ours });
+	    .other = (reasons & ~named) != 0,
+	    .installed = reasons == NRF_POWER_RESETREAS_SREQ_MASK && !ours });
 }
 
 void

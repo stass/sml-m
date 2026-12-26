@@ -31,6 +31,26 @@ foreach(seed_case IN ITEMS "" "_seed_held_line|smlm_zephyr_usb_opening.. == 2"
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: ${seed_case}")
 	endif()
 endforeach()
+# The console over a UART.  The seeds: a reception that an error ends for good, and
+# an interval that wakes nobody.
+foreach(seed_case IN ITEMS "" "_seed_deaf|listening" "_seed_interval_unrung|rings == 1")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name zephyr_uart${seed})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_uart.c
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/uart.c)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/host)
+	target_compile_definitions(${name} PRIVATE CONFIG_SOC_NRF54L15 SMLM_FAKE_UART)
+	target_link_libraries(${name} PRIVATE smlm_slot)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		string(TOUPPER "SMLM_ZEPHYR${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "line [0-9]+: ${seed_case}")
+	endif()
+endforeach()
 # The outputs, from each board's table to Zephyr's interface.  The seeds: a high
 # time above the period passed on; a start that does not wait until the unit is
 # still; a new period written under a wave; a light's sense forgotten; and a unit
@@ -133,15 +153,16 @@ target_compile_definitions(zephyr_dongle_seed_lit_high PRIVATE
 set_tests_properties(zephyr_dongle_seed_lit_high PROPERTIES
     PASS_REGULAR_EXPRESSION "pads.pad. == on")
 
-# The ready-made firmware, whose test make check runs with the images that the
-# checkout's compiler makes.
-foreach(name IN ITEMS zephyr_ready zephyr_ready_seed_not_installed
-    zephyr_ready_seed_no_word)
+# The ready-made firmware of each board, whose test make check runs with the images
+# that the checkout's compiler makes.  The seeds, of the Dongle's: no start is taken
+# for an installation's; and a restart of the firmware's own leaves no word.
+function(smlm_zephyr_ready_test name board chip board_name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_ready.c
-	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/port.c
+	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/serve.c
+	    ${smlm_zephyr_dir}/port.c
 	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/pwm.c
 	    ${smlm_zephyr_dir}/temperature.c
-	    ${smlm_zephyr_dir}/nrf52840dongle/board.c
+	    ${smlm_zephyr_dir}/${board}/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
@@ -154,19 +175,29 @@ foreach(name IN ITEMS zephyr_ready zephyr_ready_seed_not_installed
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c)
+	if(board STREQUAL "nrf54l15")
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/analog.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c)
+	endif()
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
-	    ${smlm_zephyr_dir}/nrf52840dongle ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${smlm_zephyr_dir}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
-	target_compile_definitions(${name} PRIVATE
-	    "SMLM_READY_BOARD=\"nRF52840-Dongle\"" "SMLM_READY_RELEASE=\"0.1\""
-	    SMLM_ZEPHYR_BLUETOOTH)
+	target_compile_definitions(${name} PRIVATE ${chip}
+	    "SMLM_READY_BOARD=\"${board_name}\"" "SMLM_READY_RELEASE=\"0.1\""
+	    SMLM_ZEPHYR_BLUETOOTH ${ARGN})
 	target_link_libraries(${name} PRIVATE smlm_advertisement smlmicro
 	    smlm_tables smlm_kinds smlm_slot)
+endfunction()
+foreach(seed IN ITEMS "" _seed_not_installed _seed_no_word)
+	string(TOUPPER "${seed}" definition)
+	if(seed)
+		set(definition SMLM_ZEPHYR${definition})
+	endif()
+	smlm_zephyr_ready_test(zephyr_ready${seed} nrf52840dongle
+	    CONFIG_SOC_NRF52840 nRF52840-Dongle ${definition})
 endforeach()
-target_compile_definitions(zephyr_ready_seed_not_installed PRIVATE
-    SMLM_ZEPHYR_SEED_NOT_INSTALLED)
-target_compile_definitions(zephyr_ready_seed_no_word PRIVATE
-    SMLM_ZEPHYR_SEED_NO_WORD)
+smlm_zephyr_ready_test(zephyr_ready_nrf54l15 nrf54l15 CONFIG_SOC_NRF54L15
+    nRF54L15-PDK)
 
 # The analog input, from the board's table to Zephyr's interface.  The seeds: a
 # driver that shifts a count into the scale where it should spread it, a glue that

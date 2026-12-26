@@ -4599,10 +4599,25 @@ Run from repo root.
   Ready-made firmware (programs over its own USB; user page `docs/dongle.md`): `make
   zephyr-dongle-ready` -> `BUILD/zephyr/dongle_ready.hex`; loop + both modes
   `zephyr/ready.c`, its glue `smlm_zephyr_ready.h` = `glue/{slot,usb,watchdog}.c` +
-  `glue/boards/nrf52840.c` (why the board started, the one restart); project
+  `glue/boards/nrf52840.c` (why the board started, the one restart); normal mode
+  `zephyr/serve.c` (engine, radio, report), start decision + load mode `ready.c`, the only
+  caller of the slot's writer (rule `zephyr_slot`); project
   `zephyr/firmware/ready/`; new indirect call on the engine thread ->
   `stack_targets_ready.txt`. Has the radio (`firmware/bluetooth.conf` + `smlm_bluetooth_start()` in
-  `run`, never in `load`). Host test `host/test_ready.c` (one process per start; w/
+  `smlm_ready_serve`, never in `load`).
+  Same firmware on the nRF54L15-PDK: `make zephyr-nrf54l15-ready` ->
+  `BUILD/zephyr/nrf54l15_ready.hex` (w/ the slot's empty header unit,
+  `tools/zephyr/empty_slot.rb`), install: `probe-rs download --binary-format hex` + `probe-rs
+  reset`; its glue `glue/uart.c` (`CONFIG_SMLMICRO_READY_UART`; ctest `zephyr_uart`),
+  `glue/boards/nrf54l15.c`, chip figures `glue/chip_slot.h`, `stack_targets_ready_uart.txt`. Cases:
+  `make board-nrf54l15-ready NRF54L15_CONFIG=` (`tools/board/nrf54l15_ready_suite.rb`, log
+  `nrf54l15_ready.log`; one: `--cases`), among them `nrf54l15_ready_{hangs,halts}` = firmwares
+  that must come back in the load mode. Traps: the J-Link gives a newly opened port bytes
+  from before, so drop the first; `probe-rs verify` of the ELF fails on a good board,
+  verify the `.hex`; `probe-rs reset --connect-under-reset` = the reset pin, exits 1
+  and has reset; its watchdog runs on through a soft reset, into the next
+  firmware: the board suites outlast it in a first run (`watchdog_ended?`); the runner by
+  hand (`nrf54l15.rb`) says `watchdog_running` once and passes 8 s later. Host test `host/test_ready.c` (one process per start; w/
   its seeds: `host/test_ready.rb`, in `make app-images`); `glue/usb.c` over a fake class:
   `host/test_usb.c` (ctest `zephyr_usb`). Its loader w/o the button: port at 1200 baud
   (`stty -f /dev/cu.usbmodemNNNN 1200`) -> `smlm_zephyr_open_loader` in the board's

@@ -12,15 +12,21 @@ class SerialConsole
   READ_BYTES = 4096
   WRITE_SECONDS = 2
 
+  # The request of a Mac's serial driver that sets any rate, for those that stty
+  # does not know there.
+  IOSSIOSPEED = 0x80085402
+
   # tool: what runs stty, ToolRun's run or a caller's own over it.
-  def self.open(path, tool: ToolRun.method(:run))
+  def self.open(path, baud: BAUD, tool: ToolRun.method(:run))
     io = File.open(path, File::RDWR | File::NOCTTY | File::NONBLOCK)
     flag = RUBY_PLATFORM.include?("linux") ? "-F" : "-f"
-    outcome = tool.call(["stty", flag, path, BAUD, "raw", "-echo", "cs8", "-cstopb", "-parenb", "clocal"], 10)
+    asked = RUBY_PLATFORM.include?("darwin") ? BAUD : baud
+    outcome = tool.call(["stty", flag, path, asked, "raw", "-echo", "cs8", "-cstopb", "-parenb", "clocal"], 10)
     unless outcome.ok?
       io.close
-      raise BoardRun::Refusal, "stty could not set the console #{path} raw at #{BAUD} baud"
+      raise BoardRun::Refusal, "stty could not set the console #{path} raw at #{baud} baud"
     end
+    io.ioctl(IOSSIOSPEED, [Integer(baud)].pack("Q")) unless asked == baud
     new(io)
   end
 

@@ -32,9 +32,13 @@ if(CONFIG_SMLMICRO)
 	# once the port is quiet; a clock that stops in a long sleep; memory of a
 	# thread's stack that its size does not show, and a switch that saves
 	# registers there.
-	foreach(option IN ITEMS LOG PRINTK BOOT_BANNER UART_ASYNC_API
-	    ZERO_LATENCY_IRQS EXCEPTION_STACK_TRACE TRUSTED_EXECUTION_NONSECURE
-	    SMP SYSTEM_CLOCK_SLOPPY_IDLE THREAD_LOCAL_STORAGE USE_SWITCH)
+	set(excluded LOG PRINTK BOOT_BANNER)
+	if(CONFIG_SMLMICRO_CONSOLE)
+		list(APPEND excluded UART_ASYNC_API)
+	endif()
+	foreach(option IN LISTS excluded ITEMS ZERO_LATENCY_IRQS
+	    EXCEPTION_STACK_TRACE TRUSTED_EXECUTION_NONSECURE SMP
+	    SYSTEM_CLOCK_SLOPPY_IDLE THREAD_LOCAL_STORAGE USE_SWITCH)
 		if(CONFIG_${option})
 			message(FATAL_ERROR "SMLMicro needs CONFIG_${option} off, "
 			    "which the resolved configuration turns on")
@@ -55,18 +59,28 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/pwm.c)
 	endif()
 	if(CONFIG_SMLMICRO_READY)
-		if(NOT CONFIG_SOC_NRF52840 OR NOT SMLMICRO_SLOT_INCLUDE)
-			message(FATAL_ERROR "SMLMicro has the ready-made firmware "
-			    "for the nRF52840, and needs SMLMICRO_SLOT_INCLUDE, the "
-			    "directory of the generated smlm_slot.h")
+		if(NOT SMLMICRO_SLOT_INCLUDE)
+			message(FATAL_ERROR "SMLMicro's ready-made firmware needs "
+			    "SMLMICRO_SLOT_INCLUDE, the directory of the generated "
+			    "smlm_slot.h")
 		endif()
-		zephyr_library_sources(glue/slot.c glue/usb.c glue/watchdog.c)
+		zephyr_library_sources(glue/slot.c glue/watchdog.c)
+		set(of_the_slot glue/slot.c)
+		if(CONFIG_SMLMICRO_READY_UART)
+			zephyr_library_sources(glue/uart.c)
+			list(APPEND of_the_slot glue/uart.c)
+		else()
+			zephyr_library_sources(glue/usb.c)
+		endif()
 		# The generated header is of the runtime's language, not Zephyr's.
-		set_property(SOURCE glue/slot.c APPEND PROPERTY COMPILE_OPTIONS
+		set_property(SOURCE ${of_the_slot} APPEND PROPERTY COMPILE_OPTIONS
 		    -std=gnu2x)
-		set_property(SOURCE glue/slot.c APPEND PROPERTY INCLUDE_DIRECTORIES
-		    ${SMLMICRO_SLOT_INCLUDE})
-		zephyr_linker_sources(SECTIONS glue/mark.ld)
+		set_property(SOURCE ${of_the_slot} APPEND PROPERTY
+		    INCLUDE_DIRECTORIES ${SMLMICRO_SLOT_INCLUDE})
+		# The Dongle's delivered loader has RAM of its own at a restart.
+		if(CONFIG_SOC_NRF52840)
+			zephyr_linker_sources(SECTIONS glue/mark.ld)
+		endif()
 	endif()
 	if(CONFIG_SMLMICRO_PINS)
 		zephyr_library_sources(glue/pins.c)

@@ -1,0 +1,137 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * The normal mode of the ready-made firmware: the engine with the program in the
+ * slot, the radio that the program asked for, and the report on the console, which is
+ * read for the one line that asks for the load mode.
+ *
+ * Seeds: a second after the start, SMLM_ZEPHYR_SEED_FAULT has the loop hang and
+ * SMLM_ZEPHYR_SEED_HALT has the processor fault.
+ */
+
+#include "bluetooth.h"
+#include "loader.h"
+#include "pins.h"
+#include "report.h"
+#include "serve.h"
+#include "smlm_kinds.h"
+#include "smlm_zephyr.h"
+#include "smlm_zephyr_port.h"
+#include "smlm_zephyr_ready.h"
+#include "start.h"
+
+/* The fuel of a pass, some milliseconds of a program that spins. */
+enum { GRANT = 100000 };
+
+static smlm_request_reader_t	reader;
+
+void
+smlm_ready_serve_received(const uint8_t *bytes, size_t count)
+{
+	smlm_request_reader_take(&reader, bytes, count);
+}
+
+static void
+look_at_radio(smlm_ready_radio_t *now)
+{
+	*now = (smlm_ready_radio_t){ .started = smlm_bluetooth_started(),
+	    .advertises = smlm_bluetooth_advertises(),
+	    .connected = smlm_bluetooth_connected(),
+	    .outstanding = smlm_bluetooth_outstanding(),
+	    .refused = smlm_bluetooth_refused(),
+	    .name_end = smlm_bluetooth_address_number() };
+}
+
+/* Writes what the console has room for, one report at most. */
+static void
+say(smlm_ready_report_t *report, uint64_t now)
+{
+	const uint32_t opening = smlm_zephyr_usb_opening();
+	const char *bytes;
+	size_t count, taken;
+
+	do {
+		bytes = smlm_ready_report_next(report, now, opening, &count);
+		if (bytes == NULL)
+			return;
+		taken = smlm_zephyr_usb_offer(opening, (const uint8_t *)bytes,
+		    count);
+		smlm_ready_report_took(report, taken);
+	} while (taken == count);
+}
+
+/* The engine for the program in the slot, with all the memory that is left. */
+static smlm_engine_t *
+engine_of(const smlm_zephyr_range_t *range, const smlm_config_t *config)
+{
+	const smlm_arena_t arena = { .base = range->base, .bytes = range->bytes,
+	    .memory_class = SMLM_MEMORY_NORMAL };
+	smlm_engine_t *engine;
+
+	if (smlm_zephyr_init(&engine, &arena, 1, config) != SMLM_OK)
+		smlm_ready_fail();
+	return (engine);
+}
+
+[[noreturn]] void
+smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
+{
+	static smlm_ready_report_t report;
+	static char result[SMLM_SLOT_ANSWER_LINE_BYTES];
+	const smlm_zephyr_slot_t slot = smlm_zephyr_slot();
+	const smlm_zephyr_range_t arena = smlm_zephyr_arena();
+	const char *opening = smlm_ready_identity;
+	smlm_engine_t *engine = NULL;
+	smlm_err err = SMLM_OK;
+	smlm_ready_start_t start;
+	smlm_config_t config;
+	uint64_t now, wake, later;
+
+	if (number != SMLM_SLOT_NO_NUMBER) {
+		if (!smlm_loader_result_line(smlm_ready_identity, number,
+		    result))
+			smlm_ready_fail();
+		opening = result;
+	}
+	smlm_request_reader_begin(&reader, restart, number);
+	smlm_zephyr_usb_start();
+	if (!smlm_ready_config(arena.bytes, smlm_kinds_table,
+	    SMLM_KINDS_COUNT, &smlm_board, &config))
+		smlm_ready_fail();
+	start = smlm_ready_start(slot.base, slot.unit_bytes,
+	    slot.base + slot.unit_bytes, slot.capacity);
+	smlm_zephyr_watchdog_feed();
+	if (start.image.bytes != NULL) {
+		engine = engine_of(&arena, &config);
+		err = smlm_ready_load(engine, &start.image);
+	}
+	smlm_ready_report_begin(&report, opening, &config,
+	    smlm_zephyr_tick_hz / 2, &start, engine, err);
+	smlm_ready_report_radio(&report, look_at_radio);
+	if (err != SMLM_OK)
+		engine = NULL;
+	else
+		smlm_bluetooth_start();
+	for (;;) {
+#ifdef SMLM_ZEPHYR_SEED_FAULT
+		if (smlm_zephyr_now() > smlm_zephyr_tick_hz)
+			smlm_ready_fail();
+#endif
+#ifdef SMLM_ZEPHYR_SEED_HALT
+		if (smlm_zephyr_now() > smlm_zephyr_tick_hz)
+			__builtin_trap();
+#endif
+		smlm_zephyr_watchdog_feed();
+		smlm_zephyr_doorbell_clear();
+		wake = engine == NULL ? SMLM_NEVER :
+		    smlm_run(engine, GRANT, SMLM_NEVER).wake;
+		now = smlm_zephyr_now();
+		say(&report, now);
+		later = smlm_ready_report_wake(&report, now);
+		smlm_ready_idle(later < wake ? later : wake);
+	}
+}

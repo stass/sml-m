@@ -42,6 +42,7 @@ endforeach()
 # the slot holds, and its load mode.
 add_library(smlm_zephyr_dongle_ready STATIC EXCLUDE_FROM_ALL
     ${smlm_dongle_sources} ${smlm_zephyr}/port.c ${smlm_zephyr}/ready.c
+    ${smlm_zephyr}/serve.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c)

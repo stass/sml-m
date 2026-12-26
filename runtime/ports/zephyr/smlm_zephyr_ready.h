@@ -7,8 +7,8 @@
 /*
  * What the ready-made firmware needs of a board under Zephyr beside
  * smlm_zephyr.h: why the board started, a restart, the loader that installs the
- * firmware, the slot of a loaded program, a watchdog, and a console that is a USB
- * device of the firmware's own.
+ * firmware, the slot of a loaded program, a watchdog, and the console: a USB device
+ * of the firmware's own, or a serial line to a chip that is one.
  */
 
 #ifndef SMLM_ZEPHYR_READY_H
@@ -24,8 +24,8 @@
 
 /*
  * Every reason that the chip recorded for its resets since the last call, which
- * clears them.  watchdog is that, or a core that locked up; ours says that
- * smlm_zephyr_restart made the last one.
+ * clears them.  watchdog is that, or a core that locked up; installed says that a
+ * loader of the board's has just put the firmware there and started it.
  */
 typedef struct smlm_zephyr_start {
 	bool	power;
@@ -33,7 +33,7 @@ typedef struct smlm_zephyr_start {
 	bool	watchdog;
 	bool	software;
 	bool	other;
-	bool	ours;
+	bool	installed;
 } smlm_zephyr_start_t;
 
 smlm_zephyr_start_t	smlm_zephyr_board_start(void);
@@ -44,6 +44,7 @@ smlm_zephyr_start_t	smlm_zephyr_board_start(void);
 /*
  * Has the board start the loader that installs its firmware.  From a thread of the
  * kernel's, whatever the engine does.  It returns where the reset takes a moment.
+ * Only a console over USB asks for it, and a board with another has none.
  */
 void	smlm_zephyr_open_loader(void);
 
@@ -52,11 +53,20 @@ void	smlm_zephyr_open_loader(void);
 uint8_t	*smlm_zephyr_mark(void);
 
 /*
- * The slot's range, its header's unit first.  erase erases the unit at offset, a
- * multiple of its size; write writes count bytes, whole blocks, at a block's
- * offset.  Each returns once it has taken hold, or false when it failed.
+ * The slot, at base: the header's unit, and capacity bytes for the image behind it.
+ * erase erases the unit at offset, a multiple of its size, which a memory with
+ * erase_first needs before it is written; write writes count bytes, whole blocks, at a
+ * block's offset.  Each returns once it has taken hold, or false when it failed.
  */
-smlm_zephyr_range_t	smlm_zephyr_slot(void);
+typedef struct smlm_zephyr_slot {
+	const uint8_t	*base;
+	uint32_t	 unit_bytes;
+	uint32_t	 block_bytes;
+	uint32_t	 capacity;
+	bool		 erase_first;
+} smlm_zephyr_slot_t;
+
+smlm_zephyr_slot_t	smlm_zephyr_slot(void);
 bool	smlm_zephyr_slot_erase(uint32_t offset);
 bool	smlm_zephyr_slot_write(uint32_t offset, const uint8_t *bytes,
 	    size_t count);
@@ -70,13 +80,13 @@ bool	smlm_zephyr_watchdog_start(void);
 void	smlm_zephyr_watchdog_feed(void);
 
 /*
- * The USB console.  start has the device brought up, in a thread of the
- * kernel's, whose failure is the firmware's.  opening counts how often a program
- * on the computer opened it, and is 0 while none has it open; each change rings
- * the doorbell.  offer takes up to count bytes for the opening that the caller
- * goes by and gives how many: none for one that is over.  The doorbell rings when
- * there is room again.  A computer that sets the console to 1200 baud has the board
- * open its loader.
+ * The console, whatever carries it to the computer.  start has it brought up, whose
+ * failure is the firmware's.  opening counts how often a program on the computer opened
+ * it, and is 0 while none has it open; a serial line does not see that, and counts one
+ * opening at each interval of the report.  Each change rings the doorbell.  offer
+ * takes up to count bytes for the opening that the caller goes by and gives how many:
+ * none for one that is over.  The doorbell rings when there is room again.  A computer
+ * that sets a console over USB to 1200 baud has the board open its loader.
  */
 void		smlm_zephyr_usb_start(void);
 uint32_t	smlm_zephyr_usb_opening(void);
@@ -85,7 +95,10 @@ size_t		smlm_zephyr_usb_offer(uint32_t opening, const uint8_t *bytes,
 
 /* ---- what the glue calls ---- */
 
-/* The console's next bytes, in a thread of the kernel's above the engine's. */
+/*
+ * The console's next bytes, in a thread of the kernel's above the engine's or in a
+ * handler.
+ */
 void	smlm_zephyr_usb_received(const uint8_t *bytes, size_t count);
 
 #endif /* !SMLM_ZEPHYR_READY_H */

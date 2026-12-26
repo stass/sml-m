@@ -142,9 +142,12 @@ help:
 	@echo 'make zephyr-nrf54l15       the Zephyr port'"'"'s test firmware for the'
 	@echo '                           nRF54L15 (ARM_TOOLCHAIN= too)'
 	@echo 'make zephyr-qemu           its cases on a Cortex-M4 under QEMU'
+	@echo 'make zephyr-nrf54l15-ready the ready-made firmware of the nRF54L15-PDK,'
+	@echo '                           a .hex (ARM_TOOLCHAIN= too)'
 	@echo 'make zephyr-dongle         the nRF52840 Dongle'"'"'s firmware, a .hex'
 	@echo '                           for each program, to load over its USB'
 	@echo 'make board-zephyr-nrf54l15 its cases on the board (NRF54L15_CONFIG=)'
+	@echo 'make board-nrf54l15-ready  the cases of its ready-made firmware there'
 	@echo 'make board                 the board cases on the boards configured'
 	@echo '                           (NRF54L15_CONFIG=, ALIF_HP_CONFIG=,'
 	@echo '                           RP2040_CONFIG= their files; ARM_TOOLCHAIN= as check-nrf54l15)'
@@ -200,11 +203,13 @@ check-runner:
 	$(RUBY) tools/board/test_run_format.rb
 	$(RUBY) tools/zephyr/test_build.rb
 	$(RUBY) tools/zephyr/test_hex_range.rb
+	$(RUBY) tools/zephyr/test_empty_slot.rb
 	$(RUBY) tools/board/test_measurements.rb
 	$(RUBY) tools/board/test_program_figures.rb
 	$(RUBY) tools/board/test_programs.rb
 	$(RUBY) tools/board/test_nrf54l15.rb
 	$(RUBY) tools/board/test_nrf54l15_suite.rb
+	$(RUBY) tools/board/test_nrf54l15_ready_suite.rb
 	$(RUBY) tools/board/test_rp2040.rb
 	$(RUBY) tools/board/test_rp2040_suite.rb
 	$(RUBY) tools/board/test_rp2040_ready_suite.rb
@@ -502,14 +507,22 @@ app-images: image-tools
 	    runtime/test/device_apps/dongle/colors.sml '$(dir $(APP_IMAGES))dongle_colors.img'
 	'$(abspath $(BUILD))/bin/smlmc' build examples/rgb_lamp/rgb_lamp.toml \
 	    examples/rgb_lamp/rgb_lamp.sml '$(dir $(APP_IMAGES))dongle_rgb_lamp.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/blink.toml \
+	    examples/blink/blink.sml '$(dir $(APP_IMAGES))pdk_blink.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/nothing.toml \
+	    runtime/test/device_apps/dongle/nothing.sml '$(dir $(APP_IMAGES))pdk_nothing.img'
+	'$(abspath $(BUILD))/bin/smlmc' build examples/lamp/lamp.toml \
+	    examples/lamp/lamp.sml '$(dir $(APP_IMAGES))pdk_lamp.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_ready \
+	    zephyr_ready_nrf54l15 \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
 	    '$(DONGLE_ARENA)'
-	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' \
+	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' '$(DONGLE_ARENA)' \
 	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
-	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(DONGLE_ARENA)'
+	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(dir $(APP_IMAGES))pdk_blink.img' \
+	    '$(dir $(APP_IMAGES))pdk_nothing.img' '$(dir $(APP_IMAGES))pdk_lamp.img'
 	set -e; for board in alif-hp nrf54l15; do \
 	    mkdir -p '$(dir $(APP_IMAGES))'"$$board"; \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/$$board/button.toml" \
@@ -727,7 +740,8 @@ zephyr-app:
 # for each case, as $(BUILD)/zephyr/zephyr_<case>.elf for the board's runner:
 # the archives of the bare-metal port's build, linked by Zephyr's.
 zephyr-nrf54l15: $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused \
-    zephyr-nrf54l15-unnamed zephyr-nrf54l15-flash zephyr-nrf54l15-bluetooth
+    zephyr-nrf54l15-unnamed zephyr-nrf54l15-flash zephyr-nrf54l15-bluetooth \
+    zephyr-nrf54l15-ready
 
 zephyr-nrf54l15-archives: configure-nrf54l15
 	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro \
@@ -834,6 +848,32 @@ turned_DEVICE_NAME_DYNAMIC = -DCONFIG_BT_DEVICE_NAME_DYNAMIC=n
 $(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%): zephyr-nrf54l15-turned-%: zephyr-nrf54l15-archives
 	$(call zephyr_firmware,advertises,turned_$*) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf' \
 	    $(turned_$*) 2>&1 | grep "SMLMicro's Bluetooth .* CONFIG_BT_$*,"
+
+# The ready-made firmware of the nRF54L15-PDK, as $(BUILD)/zephyr/nrf54l15_ready.hex,
+# with the header's unit of the app slot empty; and beside it one whose loop hangs
+# and one whose processor faults, for the board alone.  The check of the file states
+# the range itself, so a devicetree that moved the firmware is refused.
+NRF54L15_READY = nrf54l15_ready nrf54l15_ready_hangs nrf54l15_ready_halts
+.PHONY: zephyr-nrf54l15-ready zephyr-nrf54l15-ready-archives $(NRF54L15_READY:%=zephyr-%)
+zephyr-nrf54l15-ready: $(NRF54L15_READY:%=zephyr-%)
+	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/nrf54l15_ready.elf'
+	$(call thread_stack,$(BUILD)/zephyr/nrf54l15_ready,cortex-m33,v8-m.main+fp/hard,nrf54l15,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
+
+zephyr-nrf54l15-ready-archives: configure-nrf54l15
+	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_kinds smlm_slot \
+	    smlm_run_lines $(NRF54L15_READY:nrf54l15_%=smlm_zephyr_%) smlmicro_stack_ir
+
+$(NRF54L15_READY:%=zephyr-%): zephyr-%: zephyr-nrf54l15-ready-archives
+	rm -f '$(BUILD)/zephyr/$*.hex'
+	$(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware/ready --module runtime/ports/zephyr \
+	    --out '$(abspath $(BUILD))/zephyr/$*' -- \
+	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_$(*:nrf54l15_%=%) libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
+	    '-DSMLMICRO_SLOT_INCLUDE=$(abspath $(BUILD))/runtime/nrf54l15/gen/c' \
+	    '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf)'
+	$(RUBY) tools/zephyr/empty_slot.rb NRF54L15 '$(BUILD)/runtime/nrf54l15/gen/c/smlm_slot.h' \
+	    '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*/installs.hex'
+	$(RUBY) tools/zephyr/hex_range.rb 0 0xC3000 '$(BUILD)/zephyr/$*/installs.hex'
+	cp -f '$(BUILD)/zephyr/$*/installs.hex' '$(BUILD)/zephyr/$*.hex'
 
 # The seeds of the three ranges of flash, none of which links: a firmware that
 # goes on into the range of a loaded program, an image placed in the storage, and
@@ -987,6 +1027,18 @@ board-zephyr-nrf54l15: zephyr-nrf54l15 board-host-smlm
 	    --firmware '$(BUILD)/zephyr' \
 	    --logs '$(BOARD_LOGS)' \
 	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm'
+
+# The cases of the ready-made firmware on the same board, whose programs smlm puts
+# there over the serial port.  READY_LOADS is how often each size is loaded whole.
+READY_LOADS ?= 3
+.PHONY: board-nrf54l15-ready
+board-nrf54l15-ready: zephyr-nrf54l15-ready board-host-smlm
+	mkdir -p '$(BOARD_LOGS)'
+	$(RUBY) tools/board/nrf54l15_ready_suite.rb --config '$(NRF54L15_CONFIG)' \
+	    --firmware '$(BUILD)/zephyr' --logs '$(BOARD_LOGS)' \
+	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' \
+	    --smlmc '$(abspath $(BUILD))/bin/smlmc' --images '$(dir $(APP_IMAGES))' \
+	    --loads '$(READY_LOADS)'
 
 # The board cases on the Alif DevKit that ALIF_HP_CONFIG names (probe,
 # bridge, J-Link program, qualification record), over the port's firmware

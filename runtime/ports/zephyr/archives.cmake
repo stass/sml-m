@@ -126,6 +126,38 @@ if(SMLM_BENCH_PROGRAMS)
 		    ${SMLM_CMSIS}/CMSIS/Core/Include)
 	endforeach()
 endif()
+# The ready-made firmware of the nRF54L15-PDK, and two that fail a second after the
+# start of their normal mode: one whose loop hangs and one whose processor faults.
+foreach(name IN ITEMS ready ready_hangs ready_halts)
+	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
+	    ${smlm_zephyr}/ready.c ${smlm_zephyr}/serve.c ${smlm_zephyr}/port.c
+	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
+	    ${smlm_zephyr}/temperature.c ${smlm_zephyr}/nrf54l15/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
+	    -ffunction-sections -fdata-sections)
+	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_PINS=75
+	    "SMLM_READY_BOARD=\"nRF54L15-PDK\""
+	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"")
+	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
+	    ${smlm_zephyr}/nrf54l15 ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/readymade)
+	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
+	    smlm_slot)
+	smlm_zephyr_with_bluetooth(smlm_zephyr_${name})
+endforeach()
+target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE
+    SMLM_ZEPHYR_SEED_FAULT)
+target_compile_definitions(smlm_zephyr_ready_halts PRIVATE
+    SMLM_ZEPHYR_SEED_HALT)
 # The evidence of the bound of the engine thread's stack.
 smlm_stack_ir(smlmicro)
 if(SMLM_APP_IMAGES)

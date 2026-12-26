@@ -17,5 +17,10 @@ item(id: :zephyr_firmware_watchdog, title: "The Nordic board's Zephyr firmware s
     watchdog is then proved for the firmware that only advertises, its limit held above design
     24's stop while advertising and the broadcaster as its program, and its cases are run again
     under a connection when one holds (plan row Z1.N9a).
+    The ready-made firmware (Z1.N16) has option 2 on the nRF54L15: a loop that hangs and a
+    processor that faults each bring its load mode 8 seconds later, and the limit is held to
+    the 127 us of the longest stop while advertising. Still Z1.N9a's: the watchdog in the
+    firmware that is built with its program, an engine thread that is starved, an idle hour,
+    the two seeds, and the longest stop with a connection, for which no peer is at hand.
     """).
 }

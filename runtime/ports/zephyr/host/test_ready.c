@@ -5,15 +5,17 @@
  */
 
 /*
- * The ready-made firmware of the nRF52840 Dongle on a host, over a stand-in for
- * its glue: flash that takes a write only where it was erased, what a reset
- * keeps and what it loses, a watchdog, and a console with a computer at its other
- * end.  Every start is a process of its own, as a start of the chip has memory
- * of its own; what outlives one is in the world that the processes share.
+ * The ready-made firmware of each board on a host, over a stand-in for its glue: the
+ * chip's flash, what a reset keeps and what it loses, a watchdog, and a console with a
+ * computer at its other end.  The nRF52840's flash takes a write only where it was
+ * erased, and the nRF54L15's any whole block.  Every start is a process of its own, as
+ * a start of the chip has memory of its own; what outlives one is in the world that
+ * the processes share.
  *
- *   test_ready BLINK NOTHING ARENA_BYTES
+ *   test_ready BLINK NOTHING LAMP ARENA_BYTES
  *
- * The images of the blink example and of a program that ends at once, both on LD1.
+ * The images of the blink example and of a program that ends at once, both on the
+ * board's first plain LED, and of one that a phone can see.
  */
 
 #include <setjmp.h>
@@ -26,6 +28,7 @@
 
 #include "bluetooth_port.h"
 #include "board.h"
+#include "glue/chip_slot.h"
 #include "input.h"
 #include "loader_line.h"
 #include "pins.h"
@@ -37,8 +40,8 @@
 #include "smlm_zephyr_ready.h"
 
 enum {
-	UNIT = SMLM_SLOT_NRF52840_ERASE_BYTES,
-	SLOT_BYTES = UNIT + SMLM_SLOT_NRF52840_CAPACITY,
+	UNIT = CHIP_SLOT(ERASE_BYTES),
+	SLOT_BYTES = UNIT + CHIP_SLOT(CAPACITY),
 	MOST_IMAGE_BYTES = 65536,
 	MOST_ARENA_BYTES = 262144,
 	LINE_BYTES = 256,
@@ -49,6 +52,12 @@ enum {
 	UNPOWERED,
 	SATISFIED,
 };
+
+#ifdef CONFIG_SOC_NRF52840
+#define	LED	SMLM_ZEPHYR_LD1
+#else
+#define	LED	(2 * 32 + 9)	/* LED0 */
+#endif
 
 typedef enum goal { LISTEN, LOAD, STOP } goal_t;
 
@@ -61,7 +70,7 @@ static struct {
 	uint32_t		operations;	/* on flash, of the command */
 	uint32_t		cut_at;		/* the one that loses power, or 0 */
 	uint32_t		erases;
-	uint32_t		changes;	/* of LD1's level, in this start */
+	uint32_t		changes;	/* of LED's level, in this start */
 	uint32_t		radio_starts;	/* in this start */
 	/* The computer: its command, and what the last whole report said. */
 	goal_t			goal;
@@ -291,10 +300,10 @@ smlm_zephyr_board_start(void)
 void
 smlm_zephyr_restart(void)
 {
-	world->start = (smlm_zephyr_start_t){ .software = true, .ours = true };
+	world->start = (smlm_zephyr_start_t){ .software = true };
 #ifdef SMLM_ZEPHYR_SEED_NO_WORD
 	/* Seeded fault: a reset of the firmware's own that leaves no word. */
-	world->start.ours = false;
+	world->start.installed = true;
 #endif
 	_exit(RESTARTED);
 }
@@ -305,11 +314,12 @@ smlm_zephyr_mark(void)
 	return (world->mark);
 }
 
-smlm_zephyr_range_t
+smlm_zephyr_slot_t
 smlm_zephyr_slot(void)
 {
-	return ((smlm_zephyr_range_t){ .base = world->slot,
-	    .bytes = sizeof(world->slot) });
+	return ((smlm_zephyr_slot_t){ .base = world->slot, .unit_bytes = UNIT,
+	    .block_bytes = CHIP_SLOT(WRITE_BYTES),
+	    .capacity = CHIP_SLOT(CAPACITY), .erase_first = CHIP_ERASES_FIRST });
 }
 
 /* Of the operation that loses power, half takes hold, and memory is lost. */
@@ -343,10 +353,10 @@ smlm_zephyr_slot_erase(uint32_t offset)
 bool
 smlm_zephyr_slot_write(uint32_t offset, const uint8_t *bytes, size_t count)
 {
-	CHECK(offset % SMLM_SLOT_NRF52840_WRITE_BYTES == 0 &&
-	    count % SMLM_SLOT_NRF52840_WRITE_BYTES == 0 &&
+	CHECK(offset % CHIP_SLOT(WRITE_BYTES) == 0 &&
+	    count % CHIP_SLOT(WRITE_BYTES) == 0 &&
 	    offset < SLOT_BYTES && count <= SLOT_BYTES - offset);
-	for (size_t i = 0; i < count; i++)
+	for (size_t i = 0; CHIP_ERASES_FIRST && i < count; i++)
 		CHECK(world->slot[offset + i] == SMLM_SLOT_ERASED_BYTE);
 	memcpy(world->slot + offset, bytes, part_of(count));
 	lose_power();
@@ -405,7 +415,7 @@ void
 smlm_zephyr_pin_drive(uint32_t pin, bool high)
 {
 	(void)high;
-	if (pin == SMLM_ZEPHYR_LD1)
+	if (pin == LED)
 		world->changes++;
 }
 
@@ -459,6 +469,15 @@ smlm_zephyr_pin_forget(uint32_t pin)
 {
 	(void)pin;
 }
+
+#ifdef CONFIG_SOC_NRF54L15
+uint32_t
+smlm_zephyr_analog_count(uint32_t input)
+{
+	(void)input;
+	return (0);
+}
+#endif
 
 bool
 smlm_zephyr_temperature(int32_t *temperature)
@@ -671,17 +690,20 @@ test_watchdog(void)
 	puts("a failure, and a load after it");
 }
 
+#ifdef CONFIG_SOC_NRF52840
 /* The delivered loader's start of a firmware that it has just written. */
 static void
 test_installation(void)
 {
 	CHECK(command(LOAD, blink, blink_bytes, 0) == SATISFIED);
-	world->start = (smlm_zephyr_start_t){ .software = true };
+	world->start = (smlm_zephyr_start_t){ .software = true,
+	    .installed = true };
 	world->erases = 0;
 	CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED);
 	CHECK(world->none && world->changes == 0);
 	CHECK(world->starts == 2 && world->erases == 1);
-	world->start = (smlm_zephyr_start_t){ .software = true };
+	world->start = (smlm_zephyr_start_t){ .software = true,
+	    .installed = true };
 	CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED);
 	CHECK(world->none && world->starts == 1 && world->erases == 1);
 	/* Other starts leave the program: by the pin, and by power. */
@@ -690,6 +712,7 @@ test_installation(void)
 	CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED && world->app);
 	puts("an installation over a program");
 }
+#endif
 
 /* Power lost in each operation on flash: a program runs whole or not at all. */
 static void
@@ -714,7 +737,8 @@ test_cuts(void)
 		earlier += world->app && holds(nothing, nothing_bytes);
 		later += world->app && holds(blink, blink_bytes);
 	} while (cut < 1000);
-	CHECK(ended == SATISFIED && cut > 4);
+	/* The old header goes, the image comes, and its header. */
+	CHECK(ended == SATISFIED && cut > 3);
 	printf("power lost in each of %u operations: %u earlier, %u later\n",
 	    (unsigned)(cut - 1), (unsigned)earlier, (unsigned)later);
 }
@@ -748,7 +772,9 @@ main(int argc, char *argv[])
 	test_commands();
 	test_radio();
 	test_watchdog();
+#ifdef CONFIG_SOC_NRF52840
 	test_installation();
+#endif
 	test_cuts();
 	return (0);
 }

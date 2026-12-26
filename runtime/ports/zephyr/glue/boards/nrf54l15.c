@@ -20,10 +20,14 @@
 #include <nrfx_saadc.h>
 #endif
 #include <zephyr/init.h>
+#include <zephyr/kernel.h>
 
 #include "board.h"
 #include "channel_pad.h"
 #include "smlm_zephyr.h"
+#ifdef CONFIG_SMLMICRO_READY
+#include "smlm_zephyr_ready.h"
+#endif
 
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/adc.h>
@@ -125,3 +129,36 @@ smlm_zephyr_board_reset_ready(void)
 {
 	return (nrf_sys_event_request_global_constlat() == 0);
 }
+
+#ifdef CONFIG_SMLMICRO_READY
+smlm_zephyr_start_t
+smlm_zephyr_board_start(void)
+{
+	const uint32_t reasons = nrf_reset_resetreas_get(NRF_RESET);
+	/* A core that locks up is reset at once, before the watchdog would. */
+	const uint32_t failure = NRF_RESET_RESETREAS_DOG0_MASK |
+	    NRF_RESET_RESETREAS_DOG1_MASK | NRF_RESET_RESETREAS_LOCKUP_MASK;
+	const uint32_t named = NRF_RESET_RESETREAS_RESETPIN_MASK | failure |
+	    NRF_RESET_RESETREAS_SREQ_MASK;
+
+	nrf_reset_resetreas_clear(NRF_RESET, reasons);
+	/*
+	 * The chip records no reason for a start by power.  No loader installs the
+	 * firmware, whose file empties the slot itself.
+	 */
+	return ((smlm_zephyr_start_t){ .power = reasons == 0,
+	    .pin = (reasons & NRF_RESET_RESETREAS_RESETPIN_MASK) != 0,
+	    .watchdog = (reasons & failure) != 0,
+	    .software = (reasons & NRF_RESET_RESETREAS_SREQ_MASK) != 0,
+	    .other = (reasons & ~named) != 0, .installed = false });
+}
+
+/* Without constant latency the firmware ends as at any failure of its own. */
+void
+smlm_zephyr_restart(void)
+{
+	if (!smlm_zephyr_board_reset_ready())
+		k_panic();
+	smlm_zephyr_reset_now();
+}
+#endif

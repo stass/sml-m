@@ -25,20 +25,34 @@ config SMLMICRO_CONSOLE
 	  to anybody.
 
 config SMLMICRO_READY
-	bool "The ready-made firmware, which is given programs over USB"
+	bool "The ready-made firmware, which is given programs over its console"
 	select FLASH
 	select FLASH_MAP
 	select WATCHDOG
 	select SERIAL
+	help
+	  The glue of the slot of a loaded program, of the watchdog and of the
+	  console, which the devicetree names smlm_console.  The slot is
+	  slot1_partition.
+
+if SMLMICRO_READY
+
+choice
+	prompt "What the console is"
+
+config SMLMICRO_READY_USB
+	bool "A USB serial device of the firmware's own"
 	select UART_INTERRUPT_DRIVEN
 	select UART_LINE_CTRL
 	select USB_DEVICE_STACK_NEXT
-	help
-	  The glue of the slot of a loaded program, of the watchdog and of a
-	  console that is a USB serial device, which the devicetree names
-	  smlm_console.  The slot is slot1_partition.
 
-if SMLMICRO_READY
+config SMLMICRO_READY_UART
+	bool "A UART to a chip of the board's that is one"
+	select UART_ASYNC_API
+
+endchoice
+
+if SMLMICRO_READY_USB
 
 config SMLMICRO_USB_VENDOR
 	hex "The USB vendor number of the console"
@@ -50,6 +64,8 @@ config SMLMICRO_USB_VENDOR
 config SMLMICRO_USB_PRODUCT
 	hex "The USB product number of the console"
 	default 0x0004
+
+endif
 
 endif
 

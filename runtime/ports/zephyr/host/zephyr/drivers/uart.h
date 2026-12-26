@@ -4,6 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* What the USB console includes in its host test (fake_usb.h). */
+/* What a console includes in its host test: the UART's (fake_uart.h) or USB's. */
 
+#ifdef SMLM_FAKE_UART
+#include "../../fake_uart.h"
+#else
 #include "../../fake_usb.h"
+#endif

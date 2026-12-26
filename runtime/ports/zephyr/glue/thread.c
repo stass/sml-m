@@ -26,9 +26,9 @@ static uint8_t smlm_zephyr_arena_bytes[CONFIG_SMLMICRO_ARENA_BYTES]
 
 #ifdef CONFIG_SMLMICRO_READY
 /*
- * What one start leaves for the next, which a loader of the board may run
- * between: the link (mark.ld) holds it away from both ends of RAM, where such a
- * loader has its variables and its stack.
+ * What one start leaves for the next.  Where the board's loader runs between the two,
+ * the link holds it away from both ends of RAM, at which that loader has its variables
+ * and its stack.
  */
 uint8_t smlm_zephyr_mark_at[SMLM_ZEPHYR_MARK_BYTES] __noinit __aligned(4);
 

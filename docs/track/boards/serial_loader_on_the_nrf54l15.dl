@@ -20,10 +20,13 @@ item(id: :serial_loader_on_the_nrf54l15, title: "What the load mode rests on tha
     (records:measurements/2026-12-25-serial-loader-on-the-nrf54l15-corrections.md@ef5202f).
     Open: that Linux and FreeBSD list the bridge, to be read from each host's list with the
     board attached; that smlm's own opening of the port (Z1.N16a) sets 1,000,000 baud on the
-    debug chip on each of the three, macOS through the request that Z1.N15's scripts made, and
-    that lines arrive whole from Linux and FreeBSD at that rate; that a request
-    arrives whole beside a running engine, which masks interrupts for up to 15 us; and what a
-    loss of power amid a write leaves, where resets alone were tried.
+    debug chip on Linux and FreeBSD, and that lines arrive whole from there at that rate; and
+    what a loss of power amid a write leaves, where resets alone were tried. From macOS smlm's
+    own opening sets the rate, and the ready-made firmware (Z1.N16) is loaded beside a
+    running engine and an advertising radio (make board-nrf54l15-ready).
+    Unproved for want of a peer: that a load beside a connected phone gets its request
+    through, and that the phone finds the next program's table. Undone for want of a hand at
+    the board: a power cycle behind a load, a stop and a cut, where the reset pin was tried.
 
     A residual of finding the board (design 28, what smlm learns): the bridge's USB identity
     does not say which board is behind it, so smlm opens the serial port of any board with the

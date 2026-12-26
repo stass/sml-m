@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/* The board as the port's test firmware has it, and the console. */
+#include "../../boards/nrf54l15dk_nrf54l15_cpuapp.overlay"
+
+/ {
+	chosen {
+		/delete-property/ zephyr,console;
+		/delete-property/ zephyr,shell-uart;
+		/delete-property/ zephyr,uart-mcumgr;
+		/delete-property/ zephyr,bt-mon-uart;
+		/delete-property/ zephyr,bt-c2h-uart;
+	};
+};
+
+/* The line to the debug chip, at the most that it carries. */
+smlm_console: &uart20 {
+	current-speed = <1000000>;
+};
+
+/* The debug chip's other line, which this firmware leaves silent. */
+&uart30 {
+	status = "disabled";
+};
+
+/* The watchdog that the board's file names, and leaves off. */
+&wdt31 {
+	status = "okay";
+};

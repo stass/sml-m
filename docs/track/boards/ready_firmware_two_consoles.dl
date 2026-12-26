@@ -1,0 +1,12 @@
+item(id: :ready_firmware_two_consoles, title: "What the ready-made firmware's second board left to tidy", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    The interface of the firmware's console (runtime/ports/zephyr/smlm_zephyr_ready.h) is named
+    smlm_zephyr_usb_* after its first implementation, glue/usb.c, and glue/uart.c, which has no
+    USB, implements the same four functions: rename them smlm_zephyr_console_*, a mechanical
+    change over usb.c, uart.c, ready.c, serve.c and three host tests.
+    Unmeasured: the share of the processor that a storm of errors on the UART takes from the
+    engine, each error being a stop and a start of the reception in the handler. Three
+    seconds of one leave the program running and the board loadable (the board case noise).
+    """).
+}
