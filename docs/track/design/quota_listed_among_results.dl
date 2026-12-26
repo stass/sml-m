@@ -1,0 +1,15 @@
+item(id: :quota_listed_among_results, title: "Design 12 lists Quota among the results a program receives, and it is a fault", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 12, "Manifest", "When a size does not suffice": "`Full`, `Quota`, `TooLarge` and
+    `ArgTooLarge` are results that the program itself receives, and no tool prints a line for
+    them". "Failure handling" and basis/process.sml make `Quota` a fault of the process. The
+    paragraph should place `Quota` with the faults and say what the tool that reports it adds.
+    `Quota` has several causes: no registration free, a monitor's included; a registration's
+    message above the app's limit; a reply serial at its end; a count of scopes at its end.
+    The tool names the key `registrations`, the image's figure and one to try only where the
+    fault's record says that no registration was free, and otherwise names the cause it
+    knows or says that it does not know it.
+    Found while writing the spawn and monitor design.
+  """).
+}

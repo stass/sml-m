@@ -87,7 +87,7 @@ The interpreter is a function of the process, of the quantum and of what its pol
 |---|---|---|
 | Out of fuel, with the fuel needed | The pending step costs more than the fuel that is left | Ready, and exactly as the last committed step left it. The fuel needed is the cost of the pending step, from 1 to `MAXSTEP`. |
 | Stopped | A poll at a draw found the stop flag set | Ready, and exactly as the last committed step left it, with nothing paid ahead. No need is reported: the pending step fits what the call has left. |
-| Yielded | A `YIELD` committed | Ready, with the PC after the `YIELD` |
+| Yielded | A `YIELD` committed, or a step of a `spawn` found the slot it takes still in its cleanup (section 12) | Ready, with the PC after the `YIELD`, or at the `spawn`, whose next step looks again |
 | Halted, with a value | A `HALT` committed | Ended. The PC stays at the `HALT`. |
 | Faulted, with the fault | The pending step was paid for and could not commit | Ended. The PC stays at the faulting instruction, and the slots and the region state are as they were before it. |
 

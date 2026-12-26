@@ -169,3 +169,209 @@ The connection to the board was lost. Check the cable, plug the board in and run
 ```
 
 `smlm run` builds the app, writes it into the board's app slot through the board's USB connector and restarts the board, which then starts the program at every power on; moving the LED to D9 is one edited line and the same command. The firmware judges the pin's name at each start and reports the refusal in numbers, and `smlm` words it from the project file and the names the board gave. A fault is reported the same way, as a code offset that `smlm` turns into a file and a line from the image it built. The project file is those two lines: every size of the app is written by the build, and a size that runs out is reported with the key that states it (section 12, "Manifest"). The lines are examples; the slot, the firmware and what each command does are section 28's.
+
+## Processes that a program starts
+
+Three programs for section 12's spawned classes, each with its project file: a worker for each request, a process for each thing that comes and goes, and a worker that its spawner starts again. The names they use for spawning and monitoring are the ones section 12 recommends ("Risks and open questions").
+
+### A drop of light for each press
+
+A strip of thirty color LEDs and a button on a KB2040. Each press sends a drop of light down the strip, and a second press sends a second drop while the first is still on its way. Every drop is a process of its own that knows one thing, where it is. The strip belongs to `main`, which keeps the picture, so a drop asks `main` to paint.
+
+```sml
+(* Each press of the button sends a drop of light down a strip of 30 color LEDs.
+   Every drop is a process of its own, so several run down together. *)
+
+datatype message = Changed | Rested | Tick | Paint of {index : int, color : u32}
+
+(* One drop: light an LED, wait, put it out, and on to the next, to the end. *)
+fun fall (strip, color, index) =
+  if index = 30 then ()
+  else
+    (Process.send (strip, Paint {index = index, color = color});
+     Process.sleep (Time.fromMilliseconds 40);
+     Process.send (strip, Paint {index = index, color = Color.rgb (0, 0, 0)});
+     fall (strip, color, index + 1))
+
+fun drop ({strip, color}, _) = fall (strip, color, 0)
+
+(* Red, green, blue, and red again. *)
+fun shade n =
+  case n mod 3 of
+    0 => Color.rgb (60, 0, 0)
+  | 1 => Color.rgb (0, 60, 0)
+  | _ => Color.rgb (0, 0, 60)
+
+(* Hands the whole picture to the strip. *)
+fun draw (leds, picture, index) =
+  if index = 30 then ignore (ColorLed.show leds)
+  else
+    case ColorLed.set (leds, index, Array.sub (picture, index)) of
+      Ok () => draw (leds, picture, index + 1)
+    | Err _ => ()    (* the last picture is still on the wire: this one is skipped *)
+
+(* Keeps the picture that the drops paint, shows it at each tick, and starts a
+   drop at each press.  A button bounces, so a change only starts a timer, and
+   the pin is read when it rests. *)
+fun run (button, leds, picture, inbox, down, presses) =
+  case Process.receive inbox of
+    Paint {index, color} =>
+      (Array.update (picture, index, color);
+       run (button, leds, picture, inbox, down, presses))
+  | Tick =>
+      (draw (leds, picture, 0);
+       run (button, leds, picture, inbox, down, presses))
+  | Changed =>
+      (Process.sendAfter (inbox, Time.fromMilliseconds 20, Rested);
+       run (button, leds, picture, inbox, down, presses))
+  | Rested =>
+      let
+        val down_now = not (Pin.read button)
+      in
+        if down_now andalso not down then
+          (* Eight drops fit at a time.  A press beyond that starts none. *)
+          (Process.spawn (Classes.drop, {strip = Process.self inbox, color = shade presses});
+           run (button, leds, picture, inbox, down_now, presses + 1))
+        else run (button, leds, picture, inbox, down_now, presses)
+      end
+
+fun main ({button : Pin.input, leds : ColorLed.strip}, inbox) =
+  (Process.watch (button, inbox, Changed);
+   Process.sendEvery (inbox, Time.fromMilliseconds 20, Tick);
+   run (button, leds, Array.array (30, Color.rgb (0, 0, 0)), inbox, false, 0))
+```
+
+
+```toml
+[devices]
+button = { at = "BOOT", pull = "up" }
+leds = { at = "D7", pixels = 30 }
+
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "drop"
+start = 0   # none when the board starts: the program starts them
+slots = 8   # at most eight at a time
+```
+
+`Classes.drop` has the type `({strip : message Process.pid, color : u32}, unit) Process.class`, read off `drop`: its argument, and `unit` for the messages of a process that receives none. The argument tells a drop whom to ask and in which color. `spawn`'s answer is dropped here, as the answers of `send` are: a ninth press while eight drops run gets `Err Process.NoSlot` and starts nothing, and a `Paint` that finds `main`'s mailbox full is one LED that stays as it was. `main` alone touches the strip, and it draws at a tick, so a strip that is busy costs a frame and no paint (section 13). A drop that has reached the end returns, and its place can be taken by the next press at once. The picture is as good as its messages: a `Paint` that was refused is not sent again, so under a load that fills the mailbox an LED can stay lit, and two drops on one LED put each other out. The nine processes share the memory that an app has when its file states none (section 12, "The shared heap").
+
+### A process for each thing that is here
+
+Things join, send values and leave, each under a number. While a thing is here it has a process of its own, which adds up what the thing sends. `main` keeps the list of who is here, and a monitor on each process takes a thing off the list when its process has ended, whether it was told to stop or its total ran over. A process named `things` plays the things, as a radio or a serial line would bring them.
+
+```sml
+(* Things come and go.  While one is here, a process of its own adds up
+   what it sends. *)
+
+datatype event = Joined of int | Value of int * int | Left of int | Gone of int
+datatype order = Add of int | Stop
+
+fun count (total, inbox) =
+  case Process.receive inbox of
+    Add n => count (total + n, inbox)
+  | Stop => ()
+
+fun session ((), inbox) = count (0, inbox)
+
+fun find (thing : int, []) = NONE
+  | find (thing, (number, pid) :: rest) =
+      if number = thing then SOME pid else find (thing, rest)
+
+fun without (thing : int, here) =
+  List.filter (fn (number, _) => number <> thing) here
+
+fun tell (thing, here, order) =
+  case find (thing, here) of
+    SOME pid => ignore (Process.send (pid, order))
+  | NONE => ()
+
+(* Four fit, and a thing is on the list once. *)
+fun room (thing, here) =
+  case find (thing, here) of
+    SOME _ => false
+  | NONE => List.length here < 4
+
+fun hub (here, inbox) =
+  case Process.receive inbox of
+    Joined thing =>
+      if room (thing, here) then
+        (case Process.spawn (Classes.session, ()) of
+           Ok pid =>
+             (Process.monitor (pid, inbox, Gone thing);
+              hub ((thing, pid) :: here, inbox))
+         | Err _ => hub (here, inbox))
+      else hub (here, inbox)
+  | Value (thing, n) => (tell (thing, here, Add n); hub (here, inbox))
+  | Left thing => (tell (thing, here, Stop); hub (here, inbox))
+  | Gone thing => hub (without (thing, here), inbox)
+
+fun main ((), inbox) = hub ([], inbox)
+
+fun things ((), _) =
+  (Service.send (Services.main, Joined 1);
+   Service.send (Services.main, Value (1, 5));
+   Service.send (Services.main, Joined 2);
+   Service.send (Services.main, Value (2, 7));
+   Service.send (Services.main, Left 1);
+   ignore (Service.send (Services.main, Value (2, 1))))
+```
+
+
+```toml
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "things"
+
+[[process]]
+entry = "session"
+start = 0
+slots = 4
+```
+
+`Gone thing` is a message of `main`'s own type that `main` wrote when it began to watch: it says which thing, and it arrives once, when that thing's process has ended, however it ended. The list is what bounds the program. A thing stays on it until `main` has taken its `Gone`, and that long its monitor holds one of `main`'s registrations; so `main` takes a thing only while fewer than four are listed, and never one that is listed already. Its file states no `registrations`, which gives it four. A watcher that spawned first and counted afterwards would stop with `Quota` at a fifth monitor, made while the message of an earlier one still waited. With fewer than four listed, fewer than four sessions are live, so the `spawn` gets a slot; its `Err` arm is there because a slot can be used up after a very long time (section 12). `tell` lets a refused send pass: a value sent to a process that has just ended is answered `Closed` and lost, and a `Stop` that found a full mailbox would leave its thing listed until it left again. When the script ends, thing 2 is on the list with a total of 8, and its process waits.
+
+### A job that is started again
+
+A process that starts with the app can be started again by the project file's `on_fault = "restart"`. A spawned one is started again by the process that spawned it, which has kept what it gave it. Here `careless` counts down from the number it is given and divides by each, so it faults when it reaches zero. `main` starts it, waits for its end, and starts it again after a fault, three times in all.
+
+```sml
+datatype message = Ended
+
+(* Counts down from `left` and divides by each.  Nobody can divide by 0. *)
+fun share left =
+  (Process.sleep (Time.fromMilliseconds 1000);
+   ignore (60 div left);
+   share (left - 1))
+
+fun careless (from, _) = share from
+
+(* Starts the job and waits for its end.  After a fault, once more, as long
+   as `tries` allows. *)
+fun keep (from, tries, inbox) =
+  case Process.spawn (Classes.careless, from) of
+    Err _ => ()
+  | Ok job =>
+      (Process.monitor (job, inbox, Ended);
+       case Process.receiveFrom inbox of
+         {message = Ended, origin = Process.Monitor {ended = Process.Returned, ...}} => ()
+       | _ => if tries > 1 then keep (from, tries - 1, inbox) else ())
+
+fun main ((), inbox) = keep (3, 3, inbox)
+```
+
+```toml
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "careless"
+start = 0
+slots = 1
+```
+
+`receiveFrom` gives the message with its origin, and a monitor's origin says how the process ended: `Process.Returned`, the fault that ended it, here `Process.DivideByZero`, or `Process.AlreadyEnded` where the process had ended before the monitor was made. The second arm takes every other end, so `main` also starts the job again where it cannot tell how it ended. One slot is enough: the slot of the job that faulted can be taken when `main` hears of its end, and the `spawn` waits the moment that its cleanup still needs. Each fault of `careless` is reported as the fault of any process is (section 17), and since a process of the app last ended by a fault, a host reports the run as failed although `main` returned (section 21).

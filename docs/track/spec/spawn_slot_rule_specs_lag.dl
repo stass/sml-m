@@ -1,0 +1,42 @@
+item(id: :spawn_slot_rule_specs_lag, title: "The specifications and the scheduler's models state the earlier rule for a spawn and a slot in its cleanup", severity: :medium) {
+  tag(name: :spec).
+  body(text: """
+    Design 12 ("Spawned classes") states that a `spawn` takes the lowest slot of its class that
+    holds no live process and is not retired; that where the cleanup of that slot is not done
+    the `spawn` stays pending and its step gives up the turn, as a `YIELD` does, until the
+    slot's own turns have finished it; that nothing is reserved for a pending `spawn`; and
+    that `NoSlot` is returned only where no slot can be taken. The specifications state the
+    rule before it, under which a `spawn` takes an empty slot or answers `NoSlot`.
+    To align, before plan row M8.8b:
+    (1) spec/lifecycle models one spawned slot, a started spawner and a cleanup of one step,
+        so it cannot tell the lowest slot from another, a wait from a refusal, or a spawn by a
+        spawned process. It needs a class of two slots, a cleanup of two units, a second
+        spawner, and broken variants: `NoSlot` for a slot in its cleanup; the lowest empty
+        slot taken; a slot reserved by a pending spawn.
+    (2) spec/mailbox has no table of `spawn`'s outcomes: the fault, `ArgTooLarge`, then at
+        each step `NoSlot`, the turn given up or the commit.
+    (3) spec/sched and spec/tla (Sched.tla): a step of a `spawn` that answers as a `YIELD`
+        does with the PC unchanged, and its price; that the spawner gives up its turn at most
+        once for each unit of the cleanup it waits for; the units of the search for monitors
+        in a cleanup, which neither states (see `monitor_search_when_watched`).
+    (4) spec/isa: the row of the `spawn` step, with that answer; spec/image: the class's
+        argument descriptor that the step is held to (see `step_descriptor_within_image`).
+    (5) spec/budget: the default count of registrations allows for monitors as for timers;
+        a spawned class has a ring for its argument where no operation names its mailbox,
+        which the build leaves out today and spec/image refuses without a mailbox
+        descriptor.
+    (6) spec/mailbox, monitor.dl: a monitor on a slot outside the app or on a generation not
+        yet reached fires at once with `AlreadyEnded`; a cleanup fires only monitors that
+        wait for exactly the ended incarnation and whose watcher is live.
+    (7) Sections 5, 17 and 18 take `NoSlot` from the recorded run as an outcome that depends
+        on a resource. Under the new rule it follows from the live and the retired slots,
+        which the evaluator models, so the comparison can check it. Until then the cases of
+        design 12's "Verification" state their answers themselves.
+    (8) Design 17 records the last unit of a cleanup for the evaluator. A monitor fires in an
+        earlier unit and can be delivered before the cleanup is done, so the record needs the
+        order of those firings among sends, cancellations and deliveries.
+    The cleanup's own model (spec/mailbox, cleanup.dl) keeps its rule: a process begins only
+    in a slot that the last unit has left empty.
+  """).
+  idea(name: :evaluator_derives_noslot, claim: "With NoSlot a function of the live and the retired slots, the evaluator can compute it and the comparison check it, in place of taking it from the recorded run. Settled by a differential run over the spawn cases of design 12 with the seed that answers NoSlot for a slot in its cleanup: the comparison catches it.", verdict: :untested, evidence: "").
+}

@@ -8,7 +8,11 @@ item(id: :spawned_generation_exhaustion, title: "A busy spawned slot exhausts it
     condition, so a restarted app runs with that much less spawn capacity until re-admission
     (design 12, "Risks and open questions"). Found by the consultation at
     records:reviews/2026-12-18-opus-max-lifecycle-cases.md@e6207b6.
-    """).
+        Design 12 ("Spawned classes") has a spawn take the lowest slot that can be taken, so a class
+    of eight slots that runs one short job at a time wears out its first slot while seven are
+    scarcely used; slots taken in rotation would make the first retirement eight times later
+    and cost a cursor for each class. Decide with the width of the generation.
+  """).
   idea(name: :wide_generation, claim: "a 64-bit process generation, as the reply serial has, removes the loss for any plausible uptime; settled by the cost in section 13's identity table (the width of a pid and of every identity tuple that carries the generation) against design 13's stated figures", verdict: :untested, evidence: "").
   idea(name: :planning_figure, claim: "a planning report figure (days to exhaustion of the busiest spawned class at its declared spawn rate) plus a published limitation suffices; settled if no example or plan workload reaches exhaustion within a stated service life", verdict: :untested, evidence: "").
 }

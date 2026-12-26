@@ -1,0 +1,58 @@
+item(id: :spawn_monitor_surface, title: "The names by which a program starts a process and learns of its end", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "A program starts a process as `Process.spawn (Classes.drop, argument)`, where the build makes `Classes.drop`, of the type `Process.class`, from the project file's process `drop`; the answer is the address, `Err Process.NoSlot` or `Err Process.ArgTooLarge`, of the type `Process.spawnError`. It learns of an end by `Process.monitor (address, inbox, message)`, and how the process ended has the type `Process.endKind`. The project file says `start = 0` and `slots = 8` for a process that the program starts. Are these the names and the order? Recommended: yes. The other ways to write it are in this item's body.").
+  body(text: """
+    Design 12 ("Spawned classes", "Monitors") states the recommended surface, and section 19 has
+    three whole programs in it. Blocked until the answer: the compiler's part of plan row M8.8b
+    (the structure, the types and the function's name) and of M8.8c. Not blocked: the engine's
+    step, the evaluator's model, the specifications.
+
+    The same lines in each way. A press starts a drop of light, of which eight fit:
+
+    (1) A name of the build's making, and one function. Recommended.
+          case Process.spawn (Classes.drop, {strip = Process.self inbox, color = red}) of
+            Ok drop => ...
+          | Err Process.NoSlot => ...
+          | Err Process.ArgTooLarge => ...
+        It is the shape of Services.log with Service.send. What cannot be started has no name
+        under Classes, so the mistake is caught where it is written. To an Erlang programmer it
+        reads as spawn(Module, Function, Args). It differs from that in four ways, each
+        visible in the lines: only a process of the project file can be started, what it is
+        handed must be something a message can hold, the answer is a result, and the result
+        can be NoSlot or ArgTooLarge.
+    (2) The function itself.
+          Process.spawn (drop, {strip = ..., color = red})
+        What an Erlang programmer types first, as spawn(Fun). It promises that any function can
+        be started; only the ones in the project file can, a function built at run time never,
+        and two processes of one function with different sizes could not be told apart.
+    (3) A function for each process.
+          Spawn.drop {strip = ..., color = red}
+        The shortest. Nothing in Erlang looks like it, so it promises nothing wrong. The build
+        then makes functions where it makes constants elsewhere, and a function that starts
+        whatever it is given cannot be written.
+
+    The word Classes: the tools' messages call a [[process]] table a class already. The other
+    candidate is Workers, which fits a job and not a connection. Whichever it is, a program
+    may not have a structure of its own under that name, as it may have none named Services:
+    one more name that every program gives up.
+
+    The project file, for a process that the program starts:
+    (a) start = 0 and slots = 8, the keys the file has. Recommended.
+    (b) one key, spawn = 8, which would stand for both; a second way to say the same thing,
+        unless slots is then refused beside it.
+
+    Learning of an end:
+    (i)  Process.monitor (address, inbox, Ended 7), the thing watched first, as Process.watch
+         has it; the program chooses the message, as for a timer, and Process.cancel ends it.
+         Recommended. An Erlang programmer expects a 'DOWN' message with the address and the
+         reason: here the message is the program's own, and the reason comes with
+         Process.receiveFrom. Where the process had ended before the monitor was made, the
+         reason is AlreadyEnded and the real one is not told.
+    (ii) Process.monitor (inbox, address, Ended 7), the mailbox first, as Process.sendAfter
+         has it.
+
+    The type of how a process ended is named Process.endKind, with Returned, AlreadyEnded and
+    the names of the faults; the word `end` itself is taken by the language.
+  """).
+}
