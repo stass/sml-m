@@ -808,6 +808,7 @@ let at_build_time : Primitive.t -> build_time = function
   | Named Process_cancel -> State "canceling a timer"
   | Named (Device_operation _) -> State "an operation of a device"
   | Named Process_watch -> State "watching a device"
+  | Named Process_monitor -> State "monitoring a process"
   | Named Reply_expect -> State "opening a reply target"
   | Named Reply_send -> State "sending a reply"
   | Named Reply_cancel -> State "canceling a reply target"
@@ -1330,6 +1331,7 @@ let named_result run ~apply span (named : Primitive.named) arg : Value.t =
   | Process_sleep -> sleep_past run span (integer_of span arg)
   | Device_operation call -> call_device run ~apply span call arg
   | Process_watch -> watch run span arg
+  | Process_monitor -> stop_at span (Unsupported Monitored_process)
   | Process_send_after -> register run span ~repeats:false arg
   | Process_send_every -> register run span ~repeats:true arg
   | Process_cancel | Reply_cancel ->
@@ -2221,6 +2223,7 @@ let describe_unsupported (unsupported : unsupported) =
        region in the process that uses it)"
   | Device_outside_app -> "an operation of a device outside an app"
   | Spawned_process -> "a process that the program starts, which the evaluator does not model"
+  | Monitored_process -> "a monitor of a process, which the evaluator does not model"
   | Clock_outside_app ->
       "a reading of the clock outside the processes of an app, where the clock has no value"
 

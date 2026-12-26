@@ -39,12 +39,12 @@ draws at an event watches the device.**
 
 Each watch needs one of the process's `registrations`. A project file that does not
 mention them gets one for each device that the process could watch, beside those for its
-timers and answers. One that states fewer is told at the build, since a process that
+timers, monitors and answers. One that states fewer is told at the build, since a process that
 watches them all would stop with the fault `Quota`:
 
 ```
 lamp.toml:7:1: [[process]] registrations is 1, and the class is handed 2 of a kind of device
 that the program watches, each watch taking one: a process that watches them all stops with
-Quota; write registrations = 2, and one more for each timer and reply target, or remove the
+Quota; write registrations = 2, and one more for each timer, monitor and reply target, or remove the
 line and the build writes it
 ```

@@ -498,6 +498,7 @@ let primitive_value (named : Primitive.named) =
   | Process_send | Process_receive _ | Process_self | Service_send
   | Service_whereis | Time_due | Process_sleep | Process_send_after | Process_send_every
   | Process_cancel | Reply_expect | Reply_send | Reply_cancel | Process_watch
+  | Process_monitor
   | Device_operation _ ->
       "Shim.processOnly"
   | Bytes_concat -> "NJ.Word8Vector.concat"

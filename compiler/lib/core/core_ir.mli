@@ -375,6 +375,12 @@ type message_step = private
           device, and ends the watch that the device had; defines the token of
           the registration, a [u32]; it faults with Quota as [Timer] does, but
           for want of a free one only where the device had none *)
+  | Monitor of { slot : operand; generation : operand; message : message; value : operand list }
+      (** registers a monitor of the process of this address,
+          [address_leaves]: a copy of [value], the leaves of [message], is
+          delivered to the process itself once that one has ended, and at once
+          where it has already; defines the token of the registration, a [u32];
+          it faults with Quota as [Timer] does *)
   | Cancel of operand
       (** ends the registration whose token this [u32] is, if it is one, and
           defines nothing *)
@@ -965,6 +971,10 @@ val timer :
 
 val watch :
   Core_name.authority -> device:operand -> message:message -> value:operand list -> computation
+
+val monitor :
+  Core_name.authority ->
+  slot:operand -> generation:operand -> message:message -> value:operand list -> computation
 
 val cancel : Core_name.authority -> token:operand -> computation
 val expect : Core_name.authority -> computation

@@ -1000,8 +1000,8 @@ let ring_of messages ~message_limit entry (stated : Manifest.process_class)
              else
                Printf.sprintf
                  ", as many as a class has that states none: write mailbox_bytes = %d, or add \
-                  registrations = COUNT, the most timers, reply targets and watches of devices \
-                  that a process of it holds at once"
+                  registrations = COUNT, the most timers, monitors, reply targets and watches of \
+                  devices that a process of it holds at once"
                  least))
 
 let bytes_of (depth : Call_depth.depth) = Image.word_bytes * depth.words
@@ -1047,7 +1047,7 @@ let few_registrations (stated : Manifest.process_class) ~watches =
             Toml_table.refuse_key stated.table key
               " is %d, and the class is handed %d of a kind of device that the program watches, \
                each watch taking one: a process that watches them all stops with Quota; write %s = \
-               %d, and one more for each timer and reply target, or remove the line and the build \
+               %d, and one more for each timer, monitor and reply target, or remove the line and the build \
                writes it"
               registrations watches key watches)
       with

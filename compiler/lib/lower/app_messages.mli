@@ -31,8 +31,8 @@ type numbered = { number : int; figures : Sendable.figures }
 (** The mailbox of the entry at the position [entry]: none, where the entry takes
     none; one whose message type no operation of the program names, so no
     process sends to it or receives from it, and it names no descriptor; or one
-    with the descriptor of [message].  [registers]: the program registers a timer
-    or a reply target for a message of this type, which only a process with such
+    with the descriptor of [message].  [registers]: the program registers a timer,
+    a monitor or a reply target for a message of this type, which only a process with such
     a mailbox can do.  [watched] are the kinds of the devices whose watch it sets
     with one, in the order of their names.  The process that does either may be
     of another class whose messages have the same type. *)

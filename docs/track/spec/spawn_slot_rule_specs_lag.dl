@@ -7,8 +7,7 @@ item(id: :spawn_slot_rule_specs_lag, title: "What the specifications still lack 
     outcomes) and monitor.dl (words that name no incarnation, a watcher that has ended, a firing
     before the last unit); spec/sched's `cleanup_watches` and `cleanup_units` (the units of the
     search); Sched.tla (a `spawn` that answers as a yield) and Spawn.tla (turns, halts, a monitor
-    made after the end); spec/isa's rows SPAWN, whose step the runtime has, and MONITOR, without
-    one, `spawn_wait`, `spawn_outcome` and `end_kind`.
+    made after the end); spec/isa's rows SPAWN and MONITOR, whose steps the runtime has, `spawn_wait`, `spawn_outcome` and `end_kind`.
     Point by point:
     (1) Done: the class table's entry has the word `argument` (spec/image, `process_class`,
         `class_argument_unless_spawned`, `argument_descriptor_unknown`, `record_exceeds_mailbox`
@@ -21,15 +20,15 @@ item(id: :spawn_slot_rule_specs_lag, title: "What the specifications still lack 
         of a stated one that is short for it.
     (2) Done: the compiler writes the least ring that spec/budget states (`Driver.ring_of`).
     (3) Done for SPAWN: `spawn_outcome` among the generated enumerations, and the kind of pricing
-        `:spawn` for its two prices. Left to the row that brings MONITOR's step: `end_kind`
-        among the enumerations (tools/gen/tables.rb), and the kind of origin of a monitor in
-        spec/isa.
+        `:spawn` for its two prices. Done for MONITOR: `end_kind` among the generated
+        enumerations, and the monitor's kind of origin in spec/isa.
     (4) Sections 5, 17 and 18 take `NoSlot` from the recorded run as an outcome that depends
         on a resource. It follows from the live, the retired and the taken slots. The evaluator
         models the first two; for the third the record has to place the end of a `spawn`'s walk,
         where it takes its slot, as well as its commit. Until then the cases of
         design 12's "Verification" state their answers themselves.
-    (5) Design 17 records the last unit of a cleanup for the evaluator. A monitor fires in an
+    (5) The evaluator refuses a program that monitors, as one that spawns, in a sentence.
+        Design 17 records the last unit of a cleanup for the evaluator. A monitor fires in an
         earlier unit and can be delivered before the cleanup is done
         (`test_monitor_can_be_delivered_before_the_cleanup_is_done`), so the record needs the
         order of those firings among sends, cancellations and deliveries.

@@ -81,6 +81,7 @@ type named =
   | Process_send_after
   | Process_send_every
   | Process_watch
+  | Process_monitor
   | Device_operation of Device_kind.call
   | Process_cancel
   | Reply_expect
@@ -360,6 +361,7 @@ let all =
       Bytes_put_last 7; Bytes_put_last 8;
       Bytes_reserve; Bytes_reserve_in; Bytes_copy; Bytes_seal; Bytes_seal_in;
       Process_send; Process_self; Time_due; Process_sleep; Process_send_after; Process_send_every; Process_cancel; Process_watch;
+      Process_monitor;
       Reply_expect; Reply_send; Reply_cancel;
       Service_send; Service_whereis ]
   @ receives
@@ -409,11 +411,12 @@ let body_only = function
   | Integer_to_float _ | Float_to_integer _ | Process_send
   | Process_receive _ | Process_self | Service_send | Service_whereis
   | Time_due | Process_sleep | Process_send_after | Process_send_every | Process_cancel
-  | Reply_expect | Reply_send | Reply_cancel | Process_watch | Device_operation _ ->
+  | Reply_expect | Reply_send | Reply_cancel | Process_watch | Process_monitor
+  | Device_operation _ ->
       false
 
 let registers = function
-  | Named (Process_send_after | Process_send_every | Reply_expect) -> true
+  | Named (Process_send_after | Process_send_every | Process_monitor | Reply_expect) -> true
   | Named
       ( Array_zeroed | Array_zeroed_in | Freeze | Bytes_reserve | Bytes_reserve_in
       | Bytes_copy | Bytes_put_u8 | Bytes_put_char | Bytes_put_last _ | Bytes_seal
@@ -477,7 +480,7 @@ let message_type primitive ty =
       ( Process_receive { form = Until_instant | Closing_target; origin = _ }
       | Process_send_after | Process_send_every ) ->
       Some (of_named Mailbox (first_component (domain ())))
-  | Named (Process_receive { form = Into_region; origin = _ } | Process_watch) ->
+  | Named (Process_receive { form = Into_region; origin = _ } | Process_watch | Process_monitor) ->
       Some (of_named Mailbox (second_component (domain ())))
   | Overloaded _
   | Named
@@ -602,6 +605,7 @@ let name = function
   | Process_send_every -> "processSendEvery"
   | Process_cancel -> "processCancel"
   | Process_watch -> "processWatch"
+  | Process_monitor -> "processMonitor"
   | Device_operation call -> Device_kind.spelled call
   | Reply_expect -> "replyExpect"
   | Reply_send -> "replySend"

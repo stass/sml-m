@@ -126,6 +126,9 @@ type form =
   | Device_watch
       (** one registration, the watch of a device, which delivers the message to
           the process itself and gives its token *)
+  | Monitor
+      (** one registration, which delivers the message to the process itself once
+          the process of the address has ended, and gives its token *)
   | Timer of { repeats : bool }
       (** one registration of a timer that delivers the message to the process
           itself, which gives its token *)

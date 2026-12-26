@@ -516,7 +516,7 @@ let few () =
       Alcotest.(check string) "the warning"
         "p.toml:11:1: [[process]] registrations is 1, and the class is handed 3 of a kind of device \
          that the program watches, each watch taking one: a process that watches them all stops with \
-         Quota; write registrations = 3, and one more for each timer and reply target, or remove \
+         Quota; write registrations = 3, and one more for each timer, monitor and reply target, or remove \
          the line and the build writes it"
         text
   | texts -> Alcotest.failf "%d warnings" (List.length texts)

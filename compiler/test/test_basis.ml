@@ -589,6 +589,7 @@ let expected_types =
       "Process.sendAfter : 'a mailbox * Time.duration * 'a -> token";
       "Process.sendEvery : 'a mailbox * Time.duration * 'a -> token";
       "Process.watch : 'a device * 'b mailbox * local 'b -> token";
+      "Process.monitor : 'a pid * 'b mailbox * local 'b -> token";
       "Process.cancel : token -> unit";
       "Reply.expect : 'a mailbox -> {replyTo : 'a replyTo, token : Reply.token}";
       "Reply.send : 'a replyTo * local 'a -> (unit, replyError) result";

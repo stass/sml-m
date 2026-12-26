@@ -523,13 +523,13 @@ let refusals =
        fun three ((), self : int Process.mailbox) = ignore (Process.receive self)"
       [ "p.toml:9:1: [[process]] mailbox_bytes is 16, and the mailbox needs 32, for its largest \
          message and the markers of 4 registrations, as many as a class has that states none: \
-         write mailbox_bytes = 32, or add registrations = COUNT, the most timers, reply \
+         write mailbox_bytes = 32, or add registrations = COUNT, the most timers, monitors, reply \
          targets and watches of devices that a process of it holds at once" ];
     refused "registrations not stated where the program opens a target" (main ~mailbox_bytes:16 ())
       "fun main ((), self : int Process.mailbox) = ignore (Reply.expect self)"
       [ "p.toml:9:1: [[process]] mailbox_bytes is 16, and the mailbox needs 32, for its largest \
          message and the markers of 4 registrations, as many as a class has that states none: \
-         write mailbox_bytes = 32, or add registrations = COUNT, the most timers, reply \
+         write mailbox_bytes = 32, or add registrations = COUNT, the most timers, monitors, reply \
          targets and watches of devices that a process of it holds at once" ];
     refused "a cancellation alone" (main ~mailbox_bytes:16 ())
       "fun main ((), self : int Process.mailbox) =\n\
@@ -553,7 +553,7 @@ let refusals =
       "@nosuspend fun rest () = Process.sleep (Time.fromSeconds 1)\n\
        fun main ((), _ : int Process.mailbox) = rest ()"
       [ "p.sml:1:1: rest is annotated @nosuspend, but rest -> sleep -> a sleep waits at \
-         basis/process.sml:181:9" ];
+         basis/process.sml:196:9" ];
     refused "a received message that leaves its region" one
       "fun main ((), self : bytes Process.mailbox) =\n\
        ignore (region r limit 512 in Process.receiveIn (r, self) end)"
@@ -625,6 +625,29 @@ let spawn_costs () =
   check "a pair in its order" [ "LI" ] (steps "int * int" "a");
   check "a pair the other way round" [ "LI"; "MOV"; "MOV" ]
     (steps "int * int" "case a of (x, y) => (y, x)")
+
+(* A monitor is one step, and where the program has no other registration the
+   class that receives its message has the registrations of one with a timer. *)
+let monitor_steps () =
+  let built =
+    built
+      [ class_ "one" "main"; class_ "work" "work" ~start:0 ~slots:2 ]
+      "fun work (n : int, _) = ignore n\n\
+       fun main ((), self : int Process.mailbox) =\n\
+       case Process.spawn (work, 7) of\n\
+       Ok job => (Process.monitor (job, self, 5); ignore (Process.receive self))\n\
+       | Err _ => ()"
+  in
+  let named name = List.filter (String.starts_with ~prefix:("  " ^ name)) (code built) in
+  Alcotest.(check (list string)) "the step" [ "  MONITOR r0,r2,0" ] (named "MONITOR");
+  Alcotest.(check (list string)) "no allocation, no call" [] (named "ALLOC" @ named "CALL");
+  let listing =
+    match Driver.listing built with
+    | Ok text -> String.split_on_char '\n' text
+    | Error _ -> Alcotest.fail "no listing"
+  in
+  Alcotest.(check (list string)) "the registrations" [ "registrations = 4                # default" ]
+    (List.filter (String.starts_with ~prefix:"registrations") listing)
 
 (* What a program pays that keeps the option of a receive with a deadline: of the
    origin, the words of the result in an object of its own, where that of a
@@ -703,6 +726,7 @@ let () =
           Alcotest.test_case "the words of the origin" `Quick origin;
           Alcotest.test_case "what a kept option costs" `Quick kept_option;
           Alcotest.test_case "what a spawn costs" `Quick spawn_costs;
+          Alcotest.test_case "a monitor" `Quick monitor_steps;
           Alcotest.test_case "a question and its answer" `Quick question;
           Alcotest.test_case "one step for both forms" `Quick same_step;
           Alcotest.test_case "the mailboxes in the image" `Quick mailboxes;

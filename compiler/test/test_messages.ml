@@ -108,7 +108,7 @@ let timers =
     accepted "a cancellation" (box ^ "fn t => Process.cancel t\n");
     refused "a function in a timer's message"
       "fn (b : (int -> int) Process.mailbox) => Process.sendAfter (b, Time.fromSeconds 1, fn n => n)"
-      "basis/process.sml:184:7: a value of type int -> int cannot be a message: it holds a function; send the data the function would be applied to or a constructor that \
+      "basis/process.sml:199:7: a value of type int -> int cannot be a message: it holds a function; send the data the function would be applied to or a constructor that \
        names what to do, and let the receiver apply its own function; \
        instantiation path: main.0 -> sendAfter.1 (used at m.sml:4:56)";
     refused "a token sent" "fn (p : Process.token Process.pid, t) => Process.send (p, t)"
@@ -145,6 +145,30 @@ let timers =
        mailbox * Time.duration * int, found int mailbox * Time.duration * bool";
     accepted "tokens compared"
       (box ^ "fn (a : Process.token, b, c : Reply.token, d) => a = b andalso c <> d\n");
+    accepted "a process whose messages have another type watched"
+      (box
+     ^ "fn (job : string Process.pid) =>\n\
+        let val token : Process.token = Process.monitor (job, box (), 7) in Process.cancel token end\n");
+    accepted "every way in which a process ends"
+      (box ^ "fn (ended : Process.endKind) => case ended of\n\
+       Process.Returned => 0 | Process.Overflow => 1 | Process.DivideByZero => 2\n\
+       | Process.Bounds => 3 | Process.RegionLimit => 4 | Process.HeapLimit => 5\n\
+       | Process.ObjectTooLarge => 6 | Process.StackLimit => 7 | Process.LoanExpired => 8\n\
+       | Process.Quota => 9 | Process.Unreachable => 10 | Process.BadMessage => 11\n\
+       | Process.AlreadyEnded => 12\n");
+    refused "a monitor whose mailbox comes first" "fn (job : int Process.pid) => Process.monitor (box (), job, 1)"
+      "m.sml:4:61: type mismatch in the argument of an application: expected 'a pid * 'b \
+       mailbox * 'b, found int mailbox * int pid * int";
+    refused "a monitor's message of another type"
+      "fn (job : bool Process.pid) => Process.monitor (job, box (), true)"
+      "m.sml:4:62: type mismatch in the argument of an application: expected bool pid * int \
+       mailbox * int, found bool pid * int mailbox * bool";
+    refused "a function in a monitor's message"
+      "fn (job : bool Process.pid, m : (int -> int) Process.mailbox) => Process.monitor (job, m, \
+       fn n => n)"
+      "m.sml:4:80: a value of type int -> int cannot be a message: it holds a function; send \
+       the data the function would be applied to or a constructor that names what to do, and \
+       let the receiver apply its own function; instantiation path: main.0";
     refused "a timer's token compared with a target's"
       "fn (a : Process.token, b : Reply.token) => a = b"
       "m.sml:4:58: type mismatch in the argument of an application: expected token * \
@@ -198,10 +222,10 @@ let timers =
     refused "a deadline made at build time" "1\nval limit = Time.deadline (Time.fromSeconds 1)"
       "unsupported: reading the clock, which build-time evaluation may not run (create \
        the state in the process that uses it; for a table, a vector built by \
-       Vector.tabulate or Vector.fromList) at basis/process.sml:148:29, in the \
+       Vector.tabulate or Vector.fromList) at basis/process.sml:163:29, in the \
        declaration at m.sml:5:1";
     refused "a negative duration made at build time" "1\nval back = Time.fromSeconds ~5"
-      "fault Overflow at basis/process.sml:212:40, in the declaration at m.sml:5:1";
+      "fault Overflow at basis/process.sml:228:40, in the declaration at m.sml:5:1";
     refused "the time of day" "Time.now ()"
       "m.sml:4:15: this name is not bound; `Time.now` is not offered, since SML's \
        reads the calendar and `Time` counts on the engine's clock: write \

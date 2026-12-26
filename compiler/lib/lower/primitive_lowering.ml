@@ -53,6 +53,7 @@ type form =
   | Sleep
   | Device_operation of Device_kind.call
   | Device_watch
+  | Monitor
   | Timer of { repeats : bool }
   | Cancel
   | Expect
@@ -165,6 +166,7 @@ let form : Primitive.t -> form = function
   | Named Process_sleep -> Sleep
   | Named (Device_operation call) -> Device_operation call
   | Named Process_watch -> Device_watch
+  | Named Process_monitor -> Monitor
   | Named Process_send_after -> Timer { repeats = false }
   | Named Process_send_every -> Timer { repeats = true }
   | Named (Process_cancel | Reply_cancel) -> Cancel

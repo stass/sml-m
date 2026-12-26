@@ -385,6 +385,12 @@ let primitive_scheme : Primitive.named -> Types.scheme = function
              marked_tuple
                [ (device_of k, plain); (mailbox a, plain); (a, local) ]
                (Types.token, plain)))
+  | Process_monitor ->
+      Types.generic_scheme ~arity:2
+        (two_variables (fun a m ->
+             marked_tuple
+               [ (pid a, plain); (mailbox m, plain); (m, local) ]
+               (Types.token, plain)))
   | Device_operation call -> device_operation call
   | Reply_expect ->
       Types.generic_scheme ~arity:1

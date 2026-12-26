@@ -474,8 +474,8 @@ module Apps
       fail("the process that comes back: #{faults}") unless faults == due
     end
 
-    # Processes that a program starts, each program silent where it is right and
-    # ended by a fault where it is not.
+    # Processes that a program starts.  Each program ends with `right` where it is
+    # right (`spawning`): one that waits for ever would be silent.
     def programs_that_spawn
       # Each worker is told what to do and whom to answer.
       spawning("workers", "work", <<~SML)
@@ -483,12 +483,11 @@ module Apps
         fun main ((), inbox : int Process.mailbox) =
           (Process.spawn (work, {n = 3, whom = Process.self inbox});
            Process.spawn (work, {n = 4, whom = Process.self inbox});
-           if Process.receive inbox + Process.receive inbox = 25 then () else ignore (1 div 0))
+           if Process.receive inbox + Process.receive inbox = 25 then right () else wrong ())
       SML
       # Two slots hold two live processes, and one that has ended makes room.
       spawning("slots", "hold", <<~SML)
         fun hold ((), inbox) = Process.receive inbox
-        fun wrong () = ignore (1 div 0)
         fun main ((), _) =
           case (Process.spawn (hold, ()), Process.spawn (hold, ()), Process.spawn (hold, ())) of
             (Ok first, Ok second, Err Process.NoSlot) =>
@@ -497,7 +496,7 @@ module Apps
                case Process.spawn (hold, ()) of
                  Ok third =>
                    (Process.send (second, ()); Process.send (third, ());
-                    case Process.send (first, ()) of Err Process.Closed => () | _ => wrong ())
+                    case Process.send (first, ()) of Err Process.Closed => right () | _ => wrong ())
                | Err _ => wrong ())
           | _ => wrong ()
       SML
@@ -508,7 +507,7 @@ module Apps
         fun main ((), inbox) =
           (Process.spawn (compare, {text = "a longer text", numbers = Vector.fromList [5, 7],
                                     whom = Process.self inbox});
-           if Process.receive inbox then () else ignore (1 div 0))
+           if Process.receive inbox then right () else wrong ())
       SML
       # An argument above the app's limit starts nothing, also where no slot is free.
       spawning("too_large", "read", <<~SML)
@@ -516,8 +515,8 @@ module Apps
         fun long (text, n) = if n = 0 then text else long (text ^ text, n - 1)
         fun main ((), _) =
           case Process.spawn (read, long ("12345678", 4)) of
-            Err Process.ArgTooLarge => ()
-          | _ => ignore (1 div 0)
+            Err Process.ArgTooLarge => right ()
+          | _ => wrong ()
       SML
       # A class that spawns itself, as often as it has generations of two slots.
       spawning("chain", "link", <<~SML)
@@ -526,18 +525,200 @@ module Apps
           else
             case Process.spawn (link, {left = left - 1, whom = whom}) of
               Ok _ => ()
-            | Err _ => ignore (1 div 0)
+            | Err _ => wrong ()
         fun main ((), inbox) =
           (Process.spawn (link, {left = 20, whom = Process.self inbox});
-           ignore (Process.receive inbox))
+           if Process.receive inbox = 1 then right () else wrong ())
       SML
     end
 
-    # The program [text], whose main starts processes at [entry], of which two fit.
-    def spawning(name, entry, text)
+    # Programs that learn of the ends of the processes that they start, and end
+    # with `right` as those above do.
+    def programs_that_monitor
+      # The news of an end carries the message and the way of the end.
+      spawning("told", "work", <<~SML, faults: %w[DivideByZero Bounds])
+        fun work (n, _) = ignore (12 div n)
+        fun main ((), inbox) =
+          case (Process.spawn (work, 3), Process.spawn (work, 0)) of
+            (Ok good, Ok bad) =>
+              let
+                val first = Process.monitor (good, inbox, "good")
+                val second = Process.monitor (bad, inbox, "bad")
+                fun news (0, seen) = seen
+                  | news (left, seen) =
+                      case Process.receiveFrom inbox of
+                        {message, origin = Process.Monitor {ended, token}} =>
+                          if message = "good" andalso ended = Process.Returned andalso token = first
+                          then news (left - 1, seen + 1)
+                          else if message = "bad" andalso ended = Process.DivideByZero
+                                  andalso token = second
+                          then news (left - 1, seen + 2)
+                          else 100
+                      | _ => 100
+              in if news (2, 0) = 3 then right () else wrong () end
+          | _ => wrong ()
+      SML
+      # A process that had ended is told of too, and once: the timer comes next.
+      spawning("late", "work", <<~SML)
+        fun work ((), _) = ()
+        fun main ((), inbox) =
+          case Process.spawn (work, ()) of
+            Err _ => wrong ()
+          | Ok job =>
+              (Process.sleep (Time.fromMilliseconds 5);
+               Process.monitor (job, inbox, 1);
+               Process.sendAfter (inbox, Time.fromMilliseconds 5, 2);
+               case (Process.receiveFrom inbox, Process.receive inbox) of
+                 ({message = 1, origin = Process.Monitor {ended = Process.AlreadyEnded, ...}}, 2) => right ()
+               | _ => wrong ())
+      SML
+      # One that is canceled tells nothing, also where its message waits already, and
+      # another on the same process does.
+      spawning("canceled", "work", <<~SML)
+        fun work ((), _) = ()
+        fun main ((), inbox) =
+          case Process.spawn (work, ()) of
+            Err _ => wrong ()
+          | Ok job =>
+              let val token = Process.monitor (job, inbox, 1) in
+                Process.monitor (job, inbox, 2);
+                Process.sleep (Time.fromMilliseconds 5);
+                Process.cancel token;
+                Process.sendAfter (inbox, Time.fromMilliseconds 1, 3);
+                case (Process.receiveFrom inbox, Process.receive inbox) of
+                  ({message = 2, origin = Process.Monitor {ended = Process.Returned, ...}}, 3) =>
+                    right ()
+                | _ => wrong ()
+              end
+      SML
+      # A class of one slot has room for the next worker whenever the watcher has
+      # been told of the end of the last.
+      spawning("hundred", "work", <<~SML, slots: 1)
+        fun work (n : int, _) = ignore n
+        fun again (n, inbox) =
+          if n = 0 then right ()
+          else
+            case Process.spawn (work, n) of
+              Ok job =>
+                (Process.monitor (job, inbox, n);
+                 if Process.receive inbox = n then again (n - 1, inbox) else wrong ())
+            | Err _ => wrong ()
+        fun main ((), inbox) = again (100, inbox)
+      SML
+      # Workers that end once the one that started them has, and not before: each
+      # watches the address in its argument.
+      spawning("orphans", "work", <<~SML, faults: %w[Bounds Bounds])
+        datatype news = Gone
+        fun work (boss : int Process.pid, inbox) =
+          (Process.monitor (boss, inbox, Gone);
+           Process.send (boss, 1);
+           case Process.receiveFrom inbox of
+             {message = Gone, origin = Process.Monitor {ended = Process.Returned, ...}} => right ()
+           | _ => wrong ())
+        fun main ((), inbox) =
+          (Process.spawn (work, Process.self inbox);
+           Process.spawn (work, Process.self inbox);
+           ignore (Process.receive inbox + Process.receive inbox))
+      SML
+      thing_for_each
+      job_again
+    end
+
+    # A process for each thing that is here, which is on the list of the main one
+    # until that is told of its end: of the two that come, the one that stays.
+    def thing_for_each
+      spawning("things", "session", <<~SML, slots: 4)
+        datatype event = Joined of int | Value of int * int | Left of int | Gone of int | Done
+        datatype order = Add of int | Stop
+
+        fun count (total, inbox) =
+          case Process.receive inbox of
+            Add n => count (total + n, inbox)
+          | Stop => ()
+
+        fun session ((), inbox) = count (0, inbox)
+
+        fun find (thing : int, []) = NONE
+          | find (thing, (number, pid) :: rest) =
+              if number = thing then SOME pid else find (thing, rest)
+
+        fun without (thing : int, here) =
+          List.filter (fn (number, _) => number <> thing) here
+
+        fun tell (thing, here, order) =
+          case find (thing, here) of
+            SOME pid => ignore (Process.send (pid, order))
+          | NONE => ()
+
+        fun room (thing, here) =
+          case find (thing, here) of
+            SOME _ => false
+          | NONE => List.length here < 4
+
+        fun hub (here, inbox) =
+          case Process.receive inbox of
+            Joined thing =>
+              if room (thing, here) then
+                (case Process.spawn (session, ()) of
+                   Ok pid =>
+                     (Process.monitor (pid, inbox, Gone thing);
+                      hub ((thing, pid) :: here, inbox))
+                 | Err _ => hub (here, inbox))
+              else hub (here, inbox)
+          | Value (thing, n) => (tell (thing, here, Add n); hub (here, inbox))
+          | Left thing => (tell (thing, here, Stop); hub (here, inbox))
+          | Gone thing => hub (without (thing, here), inbox)
+          | Done => List.map (fn (number, _) => number) here
+
+        fun main ((), inbox) =
+          let
+            val self = Process.self inbox
+            fun say event = ignore (Process.send (self, event))
+          in
+            say (Joined 1); say (Value (1, 5)); say (Joined 2); say (Value (2, 7));
+            say (Left 1); say (Value (2, 1));
+            Process.sendAfter (inbox, Time.fromMilliseconds 2, Done);
+            case hub ([], inbox) of [2] => right () | _ => wrong ()
+          end
+      SML
+    end
+
+    # A job that faults is started again by the process that watches it, three times
+    # in all, and each of its faults is said.  A pause is a millisecond.
+    def job_again
+      spawning("job", "careless", <<~SML, slots: 1, faults: %w[DivideByZero] * 3 + %w[Bounds])
+        datatype message = Ended
+
+        fun share left =
+          (Process.sleep (Time.fromMilliseconds 1);
+           ignore (60 div left);
+           share (left - 1))
+
+        fun careless (from, _) = share from
+
+        fun keep (from, tries, inbox) =
+          case Process.spawn (careless, from) of
+            Err _ => wrong ()
+          | Ok job =>
+              (Process.monitor (job, inbox, Ended);
+               case Process.receiveFrom inbox of
+                 {message = Ended, origin = Process.Monitor {ended = Process.Returned, ...}} => wrong ()
+               | _ => if tries > 1 then keep (from, tries - 1, inbox) else right ())
+
+        fun main ((), inbox) = keep (3, 3, inbox)
+      SML
+    end
+
+    # The program [text], whose main starts processes at [entry], of which [slots]
+    # fit.  A run of it reports [faults] and no other, in any order: that of `right`
+    # is how the program says that it came to its end and found what it should.
+    def spawning(name, entry, text, slots: 2, faults: %w[Bounds])
       source = File.join(@output, "spawn_#{name}.sml")
       manifest = File.join(@output, "spawn_#{name}.toml")
-      File.write(source, text)
+      File.write(source, <<~SML + text)
+        fun right () = ignore (Vector.sub (Vector.fromList [1], 1))
+        fun wrong () = ignore (1 div 0)
+      SML
       File.write(manifest, <<~TOML)
         #{APP}
         [[process]]
@@ -546,10 +727,14 @@ module Apps
         [[process]]
         entry = "#{entry}"
         start = 0
-        slots = 2
+        slots = #{slots}
       TOML
       image = built(manifest, source, "spawn_#{name}") or return
-      check("spawn, #{name}", Apps.run(tool("smlm"), image), 0, "", "")
+      answer = Apps.run(tool("smlm"), image)
+      said = answer.stderr.scan(/ stopped: .*\((\w+)\), at /).flatten
+      return if answer.status == 123 && answer.stdout.empty? && said.sort == faults.sort
+
+      fail("spawn, #{name}: #{answer.inspect}")
     end
 
     # The same program whose careless process restarts the app: the LED begins again
@@ -638,6 +823,7 @@ module Apps
       restart_example
       app_restart
       programs_that_spawn
+      programs_that_monitor
       several_classes
       table = Apps.class_table_at(bytes)
       large = Apps.sealed(Apps.with_u32(bytes, table + STACK_AT, 1 << 31))

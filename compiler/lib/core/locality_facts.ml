@@ -710,6 +710,8 @@ and computation st place ~tail ({ defined; computation = c; span } : Core_ir.bin
         [ []; [ duration ]; value ]
   | Message_step (Watch { device; message = _; value }) ->
       native Process_watch [ [ device ]; []; value ]
+  | Message_step (Monitor { slot; generation; message = _; value }) ->
+      native Process_monitor [ [ slot; generation ]; []; value ]
   | Message_step (Cancel token) -> native Process_cancel [ [ token ] ]
   | Message_step Expect -> native Reply_expect [ [] ]
   | Message_step (Reply { target; serial; message = _; value }) ->

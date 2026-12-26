@@ -25,4 +25,10 @@ item(id: :monitor_end_reason, title: "A monitor message does not say how the pro
     and `noproc` for a process already gone.
     Record: records:reviews/2026-12-17-opus-audit-runtime.md@153ee9d, finding 7.
     """).
+  closed(as: :done, note: """
+    The kinds are `end_kind` of spec/isa, a constructor each of `Process.endKind`, and a firing
+    carries its own in the origin `Monitor {ended, token}`, two words. The cases of the
+    verification are in spec/mailbox (monitor.dl), runtime/test/test_monitors.c and the end-to-end
+    programs that monitor.
+    """).
 }

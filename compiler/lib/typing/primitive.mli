@@ -232,6 +232,10 @@ type named =
   | Process_watch
       (** ['k device * 'a mailbox * 'a -> token]: a copy of the message arrives
           when an operation of the device is worth another attempt *)
+  | Process_monitor
+      (** ['a pid * 'm mailbox * 'm -> token]: [Process.monitor], a copy of the
+          message delivered to the process itself once the process of the address
+          has ended *)
   | Device_operation of Device_kind.call
       (** an operation of a kind of device, as its driver answers it
           (Initial.primitive_scheme); not one of [all], which are the same for
@@ -354,7 +358,7 @@ type t =
 val body_only : named -> bool
 
 (** Whether a primitive registers a delivery of a message to the process itself,
-    as often as it is applied: a timer or a reply target, and not a watch, of
+    as often as it is applied: a timer, a monitor or a reply target, and not a watch, of
     which a device has one. *)
 val registers : t -> bool
 

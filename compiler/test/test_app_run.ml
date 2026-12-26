@@ -75,6 +75,13 @@ let looked_up () =
 
 let schedules =
   [
+    runs "a monitor, which the evaluator does not model"
+      (fun () ->
+        app [ class_ "one" ]
+          "fun one ((), self) = ignore (Process.monitor (Process.self self, self, 1))")
+      (turns [ 0 ])
+      [ "0: unsupported: a monitor of a process, which the evaluator does not model at p.sml:1:30, \
+         in the declaration at p.sml:1:5" ];
     runs "a service looked up, and after its process has ended" looked_up
       (turns [ 0; 0; 0; 0; 1; 1; 0; 0; 0 ])
       [ "process 0.0 looks up Services.other: process 1.0";

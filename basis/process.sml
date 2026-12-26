@@ -52,8 +52,9 @@
    does not say which of its processes did; a process that wants an answer puts
    its own address in the message.  It is `Timer {token, missed}` for one that a
    timer of `sendAfter` or `sendEvery` delivered, with the token that they gave,
-   `Reply {token}` for an answer, with the token that `Reply.expect` gave, and
-   `Device {token}` for a device's signal, with its watch's.  `=` compares two.
+   `Reply {token}` for an answer, with the token that `Reply.expect` gave,
+   `Device {token}` for a device's signal, with its watch's, and
+   `Monitor {ended, token}` for the end of a process.  `=` compares two tokens.
    `missed` counts the further times that the timer came due while its message
    waited, all of which this one message stands for.  An origin that
    `receiveFromIn` gives stays in the region; what it holds, taken out by a
@@ -93,7 +94,21 @@
    has a live process, and `Err ArgTooLarge` where `x` is longer than the app
    allows.  A slot is free from the moment its process ends: the `spawn` waits for
    what is left to clean up there.  The two processes run on without each
-   other, and neither is told when the other ends.
+   other, and neither is told when the other ends, unless it asks to be:
+
+   `monitor (pid, mailbox, message)` has a copy of the message arrive in the
+   process's own mailbox once the process of the address has ended, and never
+   again.  The message is what the program will want to know then, such as which
+   process it was.  `receiveFrom` says beside it, in the `ended` of its origin, how
+   the process ended, an `endKind`: `Returned`, or `AlreadyEnded` where that was
+   before the call, the message arriving then too, or the fault, one of
+   `Overflow`, `DivideByZero`, `Bounds`, `RegionLimit`, `HeapLimit`,
+   `ObjectTooLarge`, `StackLimit`, `LoanExpired`, `Quota`, `Unreachable` and
+   `BadMessage`.  It says that the process has ended, and not that everything it
+   sent has been taken: an answer that it sent can still stand behind the news in
+   the mailbox.  A monitor holds a registration until its message is taken or
+   `cancel token`, and ends the process as a timer does where none is free or the
+   message is too long.  A process that monitors itself is told nothing.
 
    A `'k device` is a device of the board that the process holds, of the kind
    that `'k` stands for: the type of a kind, such as `Pin.output`, is one.  A
@@ -106,7 +121,7 @@
    as a timer does, until `cancel token`, and ends the process as a timer does
    where none is free or the message is too long; a class whose project file
    states no `registrations` has one for each of its devices of a kind that the
-   program watches, beside those for timers and reply targets.
+   program watches, beside those for timers, monitors and reply targets.
 
    `Reply.expect mailbox` opens a reply target, the place of one answer to this
    process: `replyTo`, which goes to another process of the app in the question,
@@ -185,6 +200,7 @@ in
     fun sendEvery (mailbox, period, message) =
       Primitive.processSendEvery (mailbox, Time.microseconds period, message)
     val watch = Primitive.processWatch
+    val monitor = Primitive.processMonitor
     val cancel = Primitive.processCancel
   end
 
