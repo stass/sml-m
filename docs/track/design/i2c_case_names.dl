@@ -1,0 +1,27 @@
+item(id: :i2c_case_names, title: "The case names of I2c.exchange and I2c.answer that no program of the design printed", severity: :medium) {
+  tag(name: :design).
+  asks(question: "I2c.exchange answers Err I2c.Exchange.TooLarge where a program asks for more bytes back than the board's I2C entry has room for, or for a negative count. Is TooLarge the name you want? Recommended: yes.").
+  body(text: """
+    Design 13 prints Busy, Unavailable, Empty, NoAnswer and Timeout for the two operations. Its rule
+    that a start which asks for too many bytes is refused at its opening needs one more case,
+    for which it had no name. The build has TooLarge; another choice is a small edit of
+    basis/kinds/i2c.toml, runtime/ports/bus/i2c_driver.c, the tests and design 13:
+
+      case I2c.exchange (thermo, 200, registerZero) of
+        Ok () => ()
+      | Err I2c.Exchange.Busy => ()         (* wait for the watch's message *)
+      | Err I2c.Exchange.TooLarge => ...    (* 200 bytes never fit: ask for less *)
+      | Err I2c.Exchange.Unavailable => ... (* the bus is stuck *)
+      | Err (I2c.Exchange.Callback e) => ...
+
+    Options.
+    (1) TooLarge, the word of design 4's list for expected failures, which Buffer.TooLarge and a
+        message's sendError have for the same thing. Recommended.
+    (2) TooLong, as the bus's own answer is called in C.
+    (3) No case of its own, Busy: a program that waits for the watch's message then waits for ever.
+    (4) A fault, as a count above what a take lent is one: a program built for one board would fault on
+        another whose entry has less room.
+    The count is an int, as the design's program writes it (2, not 0w2), and one below zero is
+    TooLarge as well.
+  """).
+}
