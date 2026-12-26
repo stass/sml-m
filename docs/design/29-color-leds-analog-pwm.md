@@ -112,18 +112,19 @@ The refusal is the one of every use (section 13): it carries the name asked and 
 
 The ESP32-S3's port has the first such generator (section 34).
 
-**The line between the library and a port.** The library is portable C beside the pin driver's, and owns everything that a program or a project file can tell: the kind's functions, the test of the index, the order of a pixel's bytes and whether it has four, whose the frame is and when it changes hands, the ends, the signal, the rows of which a board's table is made, and the datasheet's timing as named constants of its header. A port owns the frame's storage, in the form that its block sends, and supplies four things:
+**The line between the library and a port.** The library is portable C beside the pin driver's, and owns everything that a program or a project file can tell: the kind's functions, the test of the index, the order of a pixel's bytes and whether it has four, whose the frame is and when it changes hands, the ends, the signal, the rows of which a board's table is made, and the datasheet's timing as named constants of its header. A port owns the frame's storage, in the form that its block sends, and supplies five things:
 
 | A port supplies | Its contract |
 |---|---|
 | Store a pixel | Given a place in the frame and the pixel's bytes in wire order, keeps them in the port's own form, whatever the core's byte order. Constant work. Called from `set` alone, while the frame is the program's |
 | Turn the frame off | Every pixel off when it returns, whatever the length, within the price of a reset. Called from a configuration, a reset and a report, never while a frame is out |
 | Start a frame | Takes the pad, whoever drove it, and begins to put the frame's first *n* pixels of three or four bytes on it with the header's timing, with no work of the processor for a bit or a pixel, and returns at once. The storage is the block's from here to the report, coherent with the caches |
-| Report an end | One call of the library for each start, from the port's handler, when the last bit has left the block, not when the DMA channel has ended, and the line has been low for the latch time. The handler runs on the engine's core and interrupts the engine's thread; a port where it cannot must exclude the two itself |
+| Go dark | Makes the LEDs dark, with the frame all off, at the start of the apps and at an end `off`. LEDs that keep their colors are sent that frame, whose end is reported as a start's is; a generator that sends its frame again and again stops instead, and answers that the LEDs are dark at its return and no report follows |
+| Report an end | One call of the library for each frame that is out, from the port's handler, when the last bit has left the block, not when the DMA channel has ended, and the line has been low for the latch time. The handler runs on the engine's core and interrupts the engine's thread; a port where it cannot must exclude the two itself |
 
 A pad is released by the pin driver's function, which every port has. The port's timing is held to the header's constants where it is computed, by a static assertion on the port's divider. On the RP2040 the frame is a word for each pixel, which the DMA channel hands to the state machine, and a pixel's store is one write. On the nRF54L15 the store expands a pixel into the bits that its PWM unit or SPI sends, 9 to 48 bytes for a pixel, which is why the store, and not the start, is where a port's form is made: an expansion at the start would be work of the strip's length in one step, and a second copy of the frame.
 
-**What whoever supports a board writes.** For a board of a chip whose port has a generator: a row for each pad in the board's table, the length of the frame, and a row for the board's own LED with its order; some 10 to 15 lines of C. For a chip without one: the four functions above with their handler, some 200 lines on the RP2040 and about 200 where a pixel is expanded. The library is some 150 lines, the declaration 15 and `Color` 40, and none of them changes for a board or a chip. A port that is a guest of an operating system and owns no hardware writes the four once over that system's SPI interface, for all of its boards (section 30, "Lights and analog inputs").
+**What whoever supports a board writes.** For a board of a chip whose port has a generator: a row for each pad in the board's table, the length of the frame, and a row for the board's own LED with its order; some 10 to 15 lines of C. For a chip without one: the functions above with their handler, some 200 lines on the RP2040 and about 200 where a pixel is expanded. The library is some 150 lines, the declaration 15 and `Color` 40, and none of them changes for a board or a chip. A port that is a guest of an operating system and owns no hardware writes them once over that system's SPI interface, for all of its boards (section 30, "Lights and analog inputs").
 
 ### Analog inputs
 
@@ -255,7 +256,7 @@ Each check is seeded with the first break its row names, and must fail.
 
 ## Interfaces
 
-The declarations are `basis/kinds/color_led.toml`, `analog.toml` and `pwm.toml`, each the one source of its kind's operations, parameters and ends (section 13, "Declarations"); the tables above state what a program sees of them. `Color` is `basis/color.sml`. The library's header beside the pin driver's declares a port's four functions, the rows of a board's table and the timing constants. Nothing is added to `spec/isa`, `spec/image` or `include/smlmicro.h`.
+The declarations are `basis/kinds/color_led.toml`, `analog.toml` and `pwm.toml`, each the one source of its kind's operations, parameters and ends (section 13, "Declarations"); the tables above state what a program sees of them. `Color` is `basis/color.sml`. The library's header beside the pin driver's declares a port's functions, the rows of a board's table and the timing constants. Nothing is added to `spec/isa`, `spec/image` or `include/smlmicro.h`.
 
 ## Concurrency and failure
 
@@ -322,4 +323,4 @@ Storage is the port's, outside the arenas (section 13): on the KB2040 4 KiB for 
 - **The latch time** rests on one datasheet (tracker `color_led_latch_time`).
 - **One external strip** beside the board's own LED, which the owner accepted for 0.1 on 24 December 2026, and **one output for each counter**, are limits of 0.1 that the refusals name (trackers `color_led_second_strip`, `unit_wide_parameters`).
 - **A panel that keeps no picture** is stated for one generator, the ESP32-S3's (section 34). A second port of that sort may ask for the change of frames and the copy to be stated more generally.
-- **The nRF54L15's and the Alif's generators** are not designed beyond the port's four functions. Sections 24 and 25 choose their blocks when their rows are reached, and state there what a block bounds: the longest frame that one transfer of the nRF54L15's PWM unit sends, and the pads that its PWM units reach.
+- **The nRF54L15's and the Alif's generators** are not designed beyond the port's functions. Sections 24 and 25 choose their blocks when their rows are reached, and state there what a block bounds: the longest frame that one transfer of the nRF54L15's PWM unit sends, and the pads that its PWM units reach.

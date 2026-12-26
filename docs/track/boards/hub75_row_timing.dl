@@ -1,0 +1,17 @@
+item(id: :hub75_row_timing, title: "How long the HUB75 panel's rows are lit and dark is computed, not seen on a panel", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The panel's driver states, in clocks of the block, how long a row is lit in a pass of a
+    plane (60 of a row's 66 clocks, and 30 and 15 in the passes of the two lowest planes) and
+    how long the LEDs are off before the latch and after the change of the address (2 and 3
+    clocks: 200 and 300 ns at 10 MHz). The numbers are chosen so that the planes' weights are
+    exact; no panel has shown them. Off for too short a time, a row shows a shadow of its
+    neighbor; too long, and light is lost.
+
+    Also computed: 8 planes, 65 transfers in a refresh, 145 refreshes a second at 10 MHz, and
+    the time of the two passes over a frame that the driver makes (the colors cleared in a
+    reset, 8,448 halfwords, and the copy in the handler).
+    To do on the board (plan E1.11, E1.12): a picture of single lit rows and columns, for
+    shadows; a ramp of each color, for steps out of order; the two times.
+  """).
+}

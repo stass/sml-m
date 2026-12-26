@@ -124,7 +124,7 @@ Section 29's kinds need nothing that invariant 1 does not already give: **each i
 |---|---|---|
 | `Pwm.output` | PWM: a period and a pulse, in nanoseconds, for one channel | Section 29's refusals, its rule that an output has its counter to itself, and the ends |
 | `Analog.input` | ADC: one conversion of one channel | The two scales, by the full scale that the board's table states |
-| `ColorLed.strip` | SPI: a transfer that returns at once and calls back when it has ended | Section 29's library, whose four port functions are written once for this port |
+| `ColorLed.strip` | SPI: a transfer that returns at once and calls back when it has ended | Section 29's library, whose port functions are written once for this port |
 | `Temperature.sensor` | Sensor: the temperature of the die | The unit |
 
 **A PWM output.** Zephyr's call takes a period and a pulse, and tells neither the longest period nor how it rounds, which section 29's `Range` rests on. So the port rounds both itself to counts that Zephyr's driver takes as they are, from the counter's greatest count and dividers, which stand beside the board's table. A unit of the nRF54L15 has one period for all of its channels [H53, `drivers/pwm/pwm_nrfx.c:107-143`], which is the case section 29's rule of one output to a counter is for, so the firmware's devicetree connects one channel of each unit. A pad that the devicetree gives to a channel is that channel's from the firmware's start. Two things follow. A level on such a pad, which is `Pin.output` under the same name, goes through the channel as a high time of 0 or of the whole period, both of which section 29 makes exact; the load's rule that a pad has one unit keeps the two kinds from meeting. And where section 29 says that a pad is not driven, before the first `set` and after an end of `release`, the pad is in the state in which Zephyr's driver leaves a channel that makes no wave, a level that the board's table states for the entry.
@@ -149,7 +149,7 @@ The devicetree gives each input a channel of the converter with its gain, refere
 
 *The crystal.* The datasheet states the sensor's accuracy for the chip's crystal, and Zephyr's driver asks for the crystal at each measurement and gives it back, a start of which takes many times the measurement (section 24). So a firmware that serves the temperature asks for the crystal at boot and keeps it, which costs current for as long as the chip has power; a firmware that has no use for the kind is built without it. That request is the one part of this driver that is written for a maker's chips, and is in the board's files.
 
-**A color strip.** The generator of section 29 is an SPI controller of the devicetree whose data line alone is connected to a pad. Section 29's four port functions are written once over Zephyr's SPI interface and serve every board whose controller transfers from memory without the processor:
+**A color strip.** The generator of section 29 is an SPI controller of the devicetree whose data line alone is connected to a pad. Section 29's port functions are written once over Zephyr's SPI interface and serve every board whose controller transfers from memory without the processor:
 
 - *Store a pixel* expands it into the bytes that the controller sends, several of its bits for one bit of the wire. The frame is in that form and there is no other.
 - *Start a frame* is one transfer of the frame's first *n* pixels, which returns at once [H53, `include/zephyr/drivers/spi.h:1234`; `drivers/spi/spi_nrfx_spim.c:188`].
