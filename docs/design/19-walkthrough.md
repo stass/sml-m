@@ -158,13 +158,13 @@ A board that is loaded over its serial port, as the nRF54L15's is, needs no `pic
 ```
 No board found.
 The serial port /dev/cu.usbmodem1 is there, and nothing on it says SMLMicro.
-Press the board's reset button and run this again. If a serial terminal is open, close it first. A new board needs SMLMicro installed before its first program.
+Unplug the board, plug it in and run this again. If a serial terminal is open, close it first. A new board needs SMLMicro installed before its first program.
 ```
 
 or, of the port, that it `is in use by another program, such as a serial terminal. Close that program and run this again.`, and later
 
 ```
-The board does not answer. Press its reset button and run this again. If that does not help, install SMLMicro on it again. Nothing was written.
+The board does not answer. Unplug it, plug it in and run this again. If that does not help, install SMLMicro on it again. Nothing was written.
 The connection to the board was lost. Check the cable, plug the board in and run this again. What the board holds is not known until it reports: run this again.
 ```
 
