@@ -1,0 +1,9 @@
+item(id: :spawn_shared_type_message, title: "A spawned entry whose argument and messages share one type can be refused with an unhelpful message", severity: :low) {
+  body(text: """
+    Found in review of the compiler's spawn. Where the argument and the messages of a spawned
+    entry are one type variable, the messages are settled as unit and the argument with them, so
+    a spawn that gives it a number is refused with "expected unit, found int". The refusal is
+    right and nothing wrong is accepted; the message should name the entry's declaration and say
+    that its argument and its messages have one type there, with a negative test of the wording.
+    """).
+}
