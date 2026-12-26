@@ -24,8 +24,12 @@ enum {
 	FEW = 50,
 	/* The steps from one probe to the next, a multiple of nothing in a call. */
 	PROBE_STEPS = 1201,
-	/* What a call may keep the radio's interrupts out. */
-	KEPT_OUT_US = 10,
+	/*
+	 * What a call may keep the radio's interrupts out: a small part of the 145
+	 * microseconds that the radio leaves its handler, and above what the place
+	 * of the same code in flash changes.
+	 */
+	KEPT_OUT_US = 20,
 };
 
 /* What calls took, in the timer's steps. */

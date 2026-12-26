@@ -13,5 +13,10 @@ item(id: :chip_temperature_read_cost, title: "A temperature read under Zephyr do
     pricing rule. Going by the registers changes design 30's first decision, that the port claims
     no peripheral, for this one block, which nothing else in the firmware may then use.
     Recommended: go by the registers.
+
+    The longest that a read kept an interrupt out, on the nRF54L15-PDK in three batches of the
+    Zephyr suite: 1120, 1256 and 1352 cycles at 128 MHz (8.8, 9.8 and 10.6 microseconds), the
+    last two with the same functions 108 bytes further on in flash. The radio leaves its
+    handler 145 microseconds.
     """).
 }
