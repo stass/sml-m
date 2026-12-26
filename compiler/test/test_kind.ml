@@ -180,7 +180,7 @@ let release () =
       ("Stream.writer", "ed6ea5322d2779d7") ]
     (List.concat_map
        (fun (declared : Kind.structure) -> List.map stated declared.kinds)
-       (Kinds.release ()))
+       (Basis.kinds ()))
 
 (* [count] operations, as short as a text can declare them. *)
 let many_operations count =
@@ -418,7 +418,7 @@ let basis_structures_taken () =
     List.iter
       (fun ({ structure; basis; _ } : Kind.structure) ->
         Alcotest.(check bool) (structure ^ " is the Basis's own") basis (List.mem structure names))
-      (Kinds.release ());
+      (Basis.kinds ());
     List.iter
       (fun name ->
         Alcotest.(check bool) name true
@@ -430,9 +430,9 @@ let basis_structures_taken () =
 let one_identification () =
   let bus = read bus in
   Alcotest.(check bool) "apart" true
-    (Kinds.same_identification (bus :: Kinds.release ()) = None);
+    (Kinds.same_identification (bus :: Basis.kinds ()) = None);
   let forged = { bus with kinds = List.map (fun kind -> { kind with Kind.name = "Door.lock" }) bus.kinds } in
-  match Kinds.same_identification ((forged :: Kinds.release ()) @ [ bus ]) with
+  match Kinds.same_identification ((forged :: Basis.kinds ()) @ [ bus ]) with
   | Some (a, b) ->
     Alcotest.(check (list string)) "both" [ "Bus.device"; "Door.lock" ] (List.sort compare [ a.name; b.name ])
   | None -> Alcotest.fail "not found"

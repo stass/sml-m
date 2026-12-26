@@ -9,7 +9,7 @@
  (name basis)
  (wrapped false)
  (modules basis basis_text kinds_text)
- (libraries syntax typing))
+ (libraries syntax typing kind))
 
 (executable
  (name embed)

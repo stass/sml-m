@@ -15,4 +15,4 @@ val seed : int
     argument, the same on every run.
     [Error] names each paired binding whose type has a part the
     generator has no samples or printer for. *)
-val cases : Ast.program -> Smlnj_oracle.entry list -> (Smlnj_oracle.case list, string list) result
+val cases : Infer.basis -> Smlnj_oracle.entry list -> (Smlnj_oracle.case list, string list) result

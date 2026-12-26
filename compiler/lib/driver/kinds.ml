@@ -2,14 +2,6 @@
 
 let max_files = 16
 
-let release () =
-  List.map
-    (fun (path, text) ->
-      match Kind.read ~path text with
-      | Ok structure -> structure
-      | Error reason -> Internal_error.unlocated ("refused: " ^ reason))
-    Kinds_text.files
-
 let same_identification structures =
   Kind.alike
     (fun { Kind.identification; _ } -> identification)
@@ -33,12 +25,12 @@ let with_product files =
     let path = Source_text.escaped_path (Source_text.path path) in
     raise (Refused (path ^ ": " ^ reason))
   in
-  let release = release () in
+  let release = Basis.kinds () in
   let owned_by owner names = 
     List.map (fun name -> (Kind.folded name, (owner, name))) names
   in
   let taken =
-    owned_by "the Basis" (structures_of (Basis.declarations ()))
+    owned_by "the Basis" (structures_of (Basis.declarations ()).items)
     @ owned_by "every app" [ Infer.services_structure ]
     @ owned_by "this smlmc's release"
         (List.map (fun { Kind.structure; _ } -> structure) release)

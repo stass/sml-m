@@ -612,13 +612,13 @@ let after_dot line =
   | None -> line
 
 let basis_types () =
-  match Basis_fixture.infer [] with
+  match Basis_fixture.closed [] with
   | Error error -> Alcotest.fail (Type_error.describe error)
-  | Ok typed ->
+  | Ok { basis; _ } ->
       Alcotest.(check (list string))
         "types"
         (List.map after_dot expected_types)
-        (List.concat_map typed_binders typed)
+        (List.concat_map typed_binders basis)
 
 (* Each binder of the program as "name = value", then the stop, if any. *)
 let run_program ?step_bound program =
@@ -1931,7 +1931,7 @@ let typing_cases =
 (* The Basis cannot re-export the structure [Primitive]: a Basis that
    opens it is a defect of the compiler, refused while it elaborates. *)
 let reexport_refused () =
-  match Infer.program ~basis:(parse_exn "open Primitive") [] with
+  match Infer.program ~basis:(Infer.kindless (parse_exn "open Primitive")) [] with
   | Ok _ | Error _ -> Alcotest.fail "a Basis opening Primitive was accepted"
   | exception Internal_error.Stop _ -> ()
 

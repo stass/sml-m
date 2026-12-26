@@ -879,7 +879,7 @@ let parse_exn text =
   | Ok program -> program
   | Error error -> Alcotest.fail (Parse.describe error)
 
-let typed ?(basis = []) text =
+let typed ?(basis = Infer.kindless []) text =
   match Infer.program ~basis text with
   | Error error -> Error (Type_error.describe error)
   | Ok closed -> (
@@ -2268,7 +2268,7 @@ let refused_at_allocation captures program =
    the code agree, the region stack holds, but the closure the verdict
    read captures an [int]. *)
 let region_value_captured () =
-  let names, captures, ssa = held_exn ~basis:(parse_exn "val ! = Primitive.deref") size_later in
+  let names, captures, ssa = held_exn ~basis:(Infer.kindless (parse_exn "val ! = Primitive.deref")) size_later in
   let code, allocated = the_allocation ssa in
   let held =
     match List.map var_of allocated with
@@ -2568,7 +2568,7 @@ let () =
           Alcotest.test_case "a jump to closure code's entry" `Quick
             closure_entry_jumped_to;
           Alcotest.test_case "sizeLater as written" `Quick (fun () ->
-              ignore (held_exn ~basis:(parse_exn "val ! = Primitive.deref") size_later));
+              ignore (held_exn ~basis:(Infer.kindless (parse_exn "val ! = Primitive.deref")) size_later));
           Alcotest.test_case "a region value captured in place of its length"
             `Quick region_value_captured;
           Alcotest.test_case "a capture added to a fn that lists none" `Quick

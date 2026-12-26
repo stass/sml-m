@@ -1,0 +1,7 @@
+; What a TOML text states: a table of it, and the declaration of a structure's
+; kinds of device.
+
+(library
+ (name kind)
+ (wrapped false)
+ (libraries syntax typing tables otoml))

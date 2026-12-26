@@ -2317,7 +2317,7 @@ let rec value_names (dec : Typed_tree.dec) =
    program's in source order, a structure's body in its place and none
    for an alias; a declaration inside [let] is no top-level one. *)
 let evaluation_order () =
-  let basis = parse_exn "structure B = struct val z = 0 end" in
+  let basis = Infer.kindless (parse_exn "structure B = struct val z = 0 end") in
   let program =
     parse_exn
       "val a = B.z structure S = struct val b = 2 local val c = 3 in fun d () \
@@ -2342,7 +2342,7 @@ let open_bound () =
   let opens = String.concat " " (List.init 10_001 (fun _ -> "open A")) in
   let text = "structure A = struct " ^ names ^ " end " ^ opens in
   let refusal =
-    match Infer.program ~basis:[] (parse_exn text) with
+    match Infer.program ~basis:(Infer.kindless []) (parse_exn text) with
     | Ok _ -> "typed"
     | Error error -> Type_error.describe error
   in
@@ -2382,9 +2382,10 @@ let alias_paths () =
 (* The program sees what the Basis declares, and may shadow it. *)
 let basis_scope () =
   let basis =
-    parse_exn
-      "structure Option = struct fun isSome x = case x of SOME _ => true | \
-       NONE => false end"
+    Infer.kindless
+      (parse_exn
+         "structure Option = struct fun isSome x = case x of SOME _ => true | \
+          NONE => false end")
   in
   let program =
     parse_exn

@@ -55,7 +55,8 @@ let test_planted () =
       \  local fun hidden x = x in fun shown x = hidden x end\n\
        end\n"
   in
-  let basis = Basis.declarations () @ planted in
+  let basis = Basis.declarations () in
+  let basis = { basis with items = basis.items @ planted } in
   Alcotest.(check (list string))
     "findings"
     [

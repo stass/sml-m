@@ -21,7 +21,7 @@ type binding = { name : string; ty : string }
     a [local] excluded, in order of name; constructors are values of
     their datatypes and not listed.  [Error] when [basis] does not
     elaborate. *)
-val public_bindings : Ast.program -> (binding list, string) result
+val public_bindings : Infer.basis -> (binding list, string) result
 
 (** {1 The classification} *)
 
@@ -67,7 +67,7 @@ val read_classification : string -> (entry list, string list) result
     is not that of the binding it names, and a [same] entry naming a
     binding that is neither paired nor excluded; empty when the classification
     is complete. *)
-val check : Ast.program -> entry list -> string list
+val check : Infer.basis -> entry list -> string list
 
 (** The Basis's public values, each with its type ([None] for an
     overloaded operator), and its constructors with theirs. *)
@@ -76,7 +76,7 @@ type typed = {
   constructors : (string * Types.t) list;
 }
 
-val typed_bindings : Ast.program -> (typed, string) result
+val typed_bindings : Infer.basis -> (typed, string) result
 
 (** {1 Running SML/NJ} *)
 

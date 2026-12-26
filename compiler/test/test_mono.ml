@@ -22,7 +22,7 @@ let checked_exn ?basis text =
   let closed =
     match basis with
     | None -> Basis_fixture.closed (parse_exn text)
-    | Some basis -> Infer.program ~basis:(parse_exn basis) (parse_exn text)
+    | Some basis -> Infer.program ~basis:(Infer.kindless (parse_exn basis)) (parse_exn text)
   in
   match closed with
   | Error error -> Alcotest.fail (Type_error.describe error)

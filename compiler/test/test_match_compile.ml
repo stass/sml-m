@@ -26,7 +26,7 @@ let checked_exn ?(basis = false) text =
   let closed =
     match
       if basis then Basis_fixture.closed (parse_exn text)
-      else Infer.program ~basis:[] (parse_exn text)
+      else Infer.program ~basis:(Infer.kindless []) (parse_exn text)
     with
     | Ok closed -> closed
     | Error error -> Alcotest.fail (Type_error.describe error)
@@ -1278,7 +1278,7 @@ let compare_programs { lowered = source; names; takings } (compiled : Core_ir.pr
   !problem
 
 let generated_typed (generated : Program_gen.t) =
-  match Infer.program ~basis:[] generated.program with
+  match Infer.program ~basis:(Infer.kindless []) generated.program with
   | Error error -> QCheck2.Test.fail_report (Type_error.describe error)
   | Ok closed -> (
       match Match_check.closed closed with

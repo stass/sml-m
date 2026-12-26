@@ -1072,7 +1072,7 @@ let app options ~kinds ~manifest ~path text =
   caught (fun () -> built options (prepare ~kinds ~manifest ~path text))
 
 let prepared ~path text =
-  caught (fun () -> prepare ~kinds:(Kinds.release ()) ~manifest:Manifest.none ~path text)
+  caught (fun () -> prepare ~kinds:(Basis.kinds ()) ~manifest:Manifest.none ~path text)
 
 let build options prepared = caught (fun () -> built options prepared)
 let program options ~path text = Result.bind (prepared ~path text) (build options)

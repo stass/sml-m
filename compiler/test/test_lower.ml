@@ -21,7 +21,7 @@ let checked_exn ?(basis = false) text =
   let closed =
     match
       if basis then Basis_fixture.closed program
-      else Infer.program ~basis:[] program
+      else Infer.program ~basis:(Infer.kindless []) program
     with
     | Ok closed -> closed
     | Error error -> Alcotest.fail (Type_error.describe error)
@@ -2179,13 +2179,16 @@ let builder_body_hidden () =
 
 (* The texts of the Basis's files, [vector.sml]'s through [change]. *)
 let basis_with change =
-  List.concat_map
-    (fun (file, text) ->
-      let text = if file = "basis/vector.sml" then change text else text in
-      match Parse.program ~path:file text with
-      | Ok program -> program
-      | Error error -> Alcotest.fail (Parse.describe error))
-    Basis_text.files
+  let items =
+    List.concat_map
+      (fun (file, text) ->
+        let text = if file = "basis/vector.sml" then change text else text in
+        match Parse.program ~path:file text with
+        | Ok program -> program
+        | Error error -> Alcotest.fail (Parse.describe error))
+      Basis_text.files
+  in
+  { (Basis.declarations ()) with items }
 
 (* [Internal_error.Stop]'s text when [f ()] stops with it. *)
 let internal_error f =
@@ -2267,7 +2270,8 @@ let builder_scheme_checked () =
 let body_only_reachability () =
   List.iter
     (fun (primitive, added, path) ->
-      let basis = Basis.declarations () @ parse_exn added in
+      let basis = Basis.declarations () in
+      let basis = { basis with items = basis.items @ parse_exn added } in
       let what =
         internal_error (fun () -> ignore (Infer.program ~basis (parse_exn "")))
       in
@@ -3175,7 +3179,7 @@ let deterministic () =
 (* Generated programs *)
 
 let generated_closed (generated : Program_gen.t) =
-  match Infer.program ~basis:[] generated.program with
+  match Infer.program ~basis:(Infer.kindless []) generated.program with
   | Error error -> QCheck2.Test.fail_report (Type_error.describe error)
   | Ok closed -> (
       match Match_check.closed closed with

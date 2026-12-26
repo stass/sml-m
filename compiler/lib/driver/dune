@@ -6,4 +6,4 @@
 (library
  (name driver)
  (wrapped false)
- (libraries syntax typing basis eval core lower ssa emit code tables otoml))
+ (libraries syntax typing kind basis eval core lower ssa emit code tables))

@@ -3982,13 +3982,16 @@ let seeded_basis ~file ~sound ~seeded =
         String.sub text 0 i ^ seeded
         ^ String.sub text (i + length) (String.length text - i - length)
   in
-  List.concat_map
-    (fun (path, text) ->
-      let text = if Filename.basename path = file then seed text else text in
-      match Parse.program ~path text with
-      | Ok declarations -> declarations
-      | Error error -> failwith (Parse.describe error))
-    Basis_text.files
+  let items =
+    List.concat_map
+      (fun (path, text) ->
+        let text = if Filename.basename path = file then seed text else text in
+        match Parse.program ~path text with
+        | Ok declarations -> declarations
+        | Error error -> failwith (Parse.describe error))
+      Basis_text.files
+  in
+  { (Basis.declarations ()) with items }
 
 (* The seeded faults of [Color.dim], on the evaluator: it scales the white part
    alone, or loses the correction of its division by 255.  Each program that dims

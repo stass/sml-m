@@ -7,7 +7,7 @@
 
 let typed ?(basis = false) text =
   let closed =
-    if basis then Basis_fixture.closed text else Infer.program ~basis:[] text
+    if basis then Basis_fixture.closed text else Infer.program ~basis:(Infer.kindless []) text
   in
   match closed with
   | Error error -> Error (Type_error.describe error)

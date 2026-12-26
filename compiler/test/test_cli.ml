@@ -160,7 +160,7 @@ let app_states_its_message_limit () =
   in
   let source = "fun main () = 7\n" in
   listed "the app's limit"
-    (Driver.app Driver.chosen ~kinds:(Kinds.release ()) ~path:"p.sml" source
+    (Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~path:"p.sml" source
        ~manifest:(Result.get_ok (Manifest.read ~path:"M" manifest)))
     "message limit 200 bytes\n";
   listed "no project file"
@@ -322,7 +322,7 @@ let manifests_refused () =
     { read with classes }
   in
   let source = "fun main () = 7\n" in
-  (match Driver.app Driver.chosen ~kinds:(Kinds.release ()) ~path:"p.sml" source
+  (match Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~path:"p.sml" source
            ~manifest:(with_stack 0) with
    | Error (Refused messages) ->
      Alcotest.(check (list string)) "a stack below the entry's frame"
@@ -339,7 +339,7 @@ let manifests_refused () =
   in
   let built options stack_bytes =
     match
-      Driver.app options ~kinds:(Kinds.release ()) ~path:"p.sml" held
+      Driver.app options ~kinds:(Basis.kinds ()) ~path:"p.sml" held
         ~manifest:(with_stack stack_bytes)
     with
     | Ok _ -> true

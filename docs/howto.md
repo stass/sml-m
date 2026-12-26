@@ -270,12 +270,12 @@ M0 in progress (repo + skeletons). Today:
   `main`, self tail call `Jump_to_entry`, `Heuristic` columns), each
   refusal `Refused` (program) or `Internal` (a validator /
   `Internal_error`); `Driver.max_path_bytes` bounds the source path.
-  Kinds of device: `Kind.read` (`kind.ml`) = one TOML declaration ->
+  Kinds of device: `Kind.read` (`lib/kind/`, below `lib/basis/`, w/ `Toml_table`) = one TOML declaration ->
   canonical form (every list in name order: place = the number of an
   operation / error case / parameter / end policy / word of a closed list) +
   identification (`told` = the text digested: no range, default, identity, setting;
-  what is not in it changes no identification); `Kinds` = the release's +
-  a product's (`smlmc build --kinds FILE`, judged; the program is not told of
+  what is not in it changes no identification); `Basis.kinds ()` = the release's;
+  `Kinds` = those + a product's (`smlmc build --kinds FILE`, judged; the program is not told of
   them). Tests `test/test_kind.ml` (one change / one fault at a time),
   `test/fuzz_kind.ml`, random declarations `test/kind_gen.ml`.
   Every TOML text = `Toml_table.read ~path`; refusal = `FILE:LINE:COLUMN: ...`
@@ -1080,7 +1080,8 @@ each test's comment names its seed).
   `lib/basis/` (lib `basis`) embeds it: `Embed` (build exe) writes
   `Basis_text` from the files the dune rule lists, in that order (= the
   elaboration order; new file -> list it there); `Basis.declarations ()`
-  parses once, each file under its name `basis/NAME`. `Kinds_text` = the
+  parses once, each file under its name `basis/NAME`; an `Infer.basis` = `items` +
+  `own_kinds` (tests: `{ basis with items = ... }`, `Infer.kindless items`). `Kinds_text` = the
   declarations of `basis/kinds/*.toml`, embedded alike (new file -> list it
   there). Native operations = `val name = Primitive.member` in
   Basis source (`char.sml`, `integer.sml`); a fault = apply
@@ -1521,8 +1522,8 @@ each test's comment names its seed).
   its declaration (a kind of the release only): made before the Basis's items, in
   their environment alone (`made_structures`, infer.ml), so `basis/NAME.sml`
   declares `structure NAME` over the made one of that name + a program has only
-  that. A Basis w/ such a file is typed by `Infer.app ~kinds`; `Infer.program`
-  hands it no kind (tracker `basis_and_its_own_kinds`). `Process_entry.form` = the devices of an
+  that. `Infer.basis` holds such kinds, `own_kinds`; `~kinds` = the build's, whose own
+  ones add nothing. `Process_entry.form` = the devices of an
   entry, `Mono.needs` = the image's needs; `Core_ir.Device_call` -> `DEVICE`.
   Runners' devices: `runtime/test/runner_devices.c`, kinds of tests
   `App_fixture.kinds` (a changed declaration = new identification bytes there).
@@ -5333,7 +5334,7 @@ Run from repo root.
      failed or read not clean; the chip may have been reset: read the log
      it names.
 * **Build an app and run it on the engine**: `smlmc build bench/X/app.toml
-  bench/X/X.sml x.img` (manifest = `compiler/lib/driver/manifest.ml` over `toml_table.ml` (the one TOML reader: bound, refusals w/ line), otoml:
+  bench/X/X.sml x.img` (manifest = `compiler/lib/driver/manifest.ml` over `lib/kind/toml_table.ml` (the one TOML reader: bound, refusals w/ line), otoml:
   every key may be left out (empty file = one class `main`; no file = `Manifest.none`, the same image, refusals say there is no file); defaults = `class_default` in
   `spec/budget/budget.dl` -> generated `Budget`, `smlm_budget.h`; ring + registrations left out: settled in
   `Driver.mailbox_of`; heap left out: `Shared_heap` (equal share of `default_memory_bytes` for every slot that states none, after every other size; a program

@@ -1,5 +1,6 @@
 item(id: :basis_and_its_own_kinds, title: "The Basis and the kinds it stands over are two arguments that each caller pairs", severity: :medium) {
   tag(name: :simplify).
+  closed(as: :done, note: "Infer.basis is the Basis's items and the kinds that are its own; Basis.declarations () makes it, and Kind and Toml_table moved to a library below the Basis. ~kinds of Infer.app is still every kind of the build: those that are the Basis's own add nothing there, so none of its four callers has to part the list, where one that forgot would hand programs the hidden operations.").
   body(text: """
     Once a file of the Basis declares a structure over a kind of its own (basis = true in the
     kind's declaration), Basis.declarations () is typed only beside that kind. Driver hands

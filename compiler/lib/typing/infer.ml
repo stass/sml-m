@@ -3679,6 +3679,10 @@ let rec infer_item cx env (dec : Ast.dec) =
   | Open _ ->
       close_top_dec cx dec.span (fun () -> walk_item cx env dec)
 
+type basis = { own_kinds : Device_kind.structure list; items : Ast.program }
+
+let kindless items = { own_kinds = []; items }
+
 type closed = {
   typed : Typed_tree.program;
   basis : Typed_tree.program;
@@ -3815,7 +3819,7 @@ let made_structures cx env kinds =
    environment the Basis was elaborated in.  An operator inside the Basis looks
    its function up among the Basis items before it, and in the program among all
    of them. *)
-let infer_program ~basis ~kinds ~services program =
+let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program =
   let types = Types.start () in
   let vars = Value_var.supply () in
   let cx =
@@ -3846,9 +3850,6 @@ let infer_program ~basis ~kinds ~services program =
           services;
     }
   in
-  let own_kinds, kinds =
-    List.partition (fun ({ basis; _ } : Device_kind.structure) -> basis) kinds
-  in
   let own, own_bindings = made_structures cx Initial.basis_environment own_kinds in
   let basis, basis_bindings =
     sequence
@@ -3856,13 +3857,14 @@ let infer_program ~basis ~kinds ~services program =
         cx.fixed <- env;
         infer_item cx env item)
       (Env.extend Initial.basis_environment own_bindings)
-      basis
+      items
   in
   List.iter refuse_primitive_export basis_bindings;
   let basis = List.concat basis in
   Body_only_check.check basis basis_bindings;
   let after_basis = Env.extend Initial.environment basis_bindings in
-  let made, kinds_bindings = made_structures cx after_basis kinds in
+  let of_programs = List.filter (fun ({ basis; _ } : Device_kind.structure) -> not basis) kinds in
+  let made, kinds_bindings = made_structures cx after_basis of_programs in
   let before_program = Env.extend after_basis kinds_bindings in
   cx.fixed <- before_program;
   let program, bindings =

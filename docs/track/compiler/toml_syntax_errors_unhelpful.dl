@@ -6,7 +6,7 @@ item(id: :toml_syntax_errors_unhelpful, title: "Some project files that are not 
     are refused with the line inside the text and none at its start, and a malformed text with a
     string of three quotes has no place at all, since the library counts no line inside such a
     string. smlmc adds a hint for text without its quotes and for a key that stands twice
-    (compiler/lib/driver/toml_table.ml). Better messages and positions belong in the library:
+    (compiler/lib/kind/toml_table.ml). Better messages and positions belong in the library:
     offer them upstream, or keep our own copy of it (toml_inline_table_extended is another reason).
     """).
 }

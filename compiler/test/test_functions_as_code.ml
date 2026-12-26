@@ -1408,13 +1408,13 @@ let refused_by_the_stack () =
     } ] }
   in
   falls_back
-    ~app:(fun options text -> Driver.app options ~kinds:(Kinds.release ()) ~manifest ~path:"t" text)
+    ~app:(fun options text -> Driver.app options ~kinds:(Basis.kinds ()) ~manifest ~path:"t" text)
     text "stack_bytes is 128";
   Alcotest.(check bool)
     "with room, compiled with code" true
     (Driver.gives_code
        (made
-          (Driver.app given ~kinds:(Kinds.release ())
+          (Driver.app given ~kinds:(Basis.kinds ())
              ~manifest:
                { manifest with
                  classes =

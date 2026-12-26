@@ -21,14 +21,22 @@ type closed = private {
           stage makes for the tree differs from every binder in it *)
 }
 
-(** [program ~basis ast] is the closed program the Basis's declarations
-    [basis] and the program's [ast] make, or the first type error in their
-    order.  The Basis is elaborated first, in the environment the compiler
-    declares (Initial), and the program in the environment the Basis
-    leaves; the typed tree holds the Basis's declarations, then the
-    program's.  [basis] is Basis.declarations for every program a user
-    writes. *)
-val program : basis:Ast.program -> Ast.program -> (closed, Type_error.t) result
+(** The Basis: its declarations, and the kinds whose structures are its own.  Those
+    structures (Kind_structure) are made for [items] alone, which see each under
+    its name and may declare their own of that name: a program has what [items]
+    bind and no more. *)
+type basis = { own_kinds : Device_kind.structure list; items : Ast.program }
+
+(** The Basis of these declarations that has no kind of its own. *)
+val kindless : Ast.program -> basis
+
+(** [program ~basis ast] is the closed program that [basis] and the program's
+    [ast] make, or the first type error in their order.  The Basis is elaborated
+    first, in the environment the compiler declares (Initial), and the program in
+    the environment the Basis leaves; the typed tree holds the structures of the
+    Basis's own kinds, the Basis's declarations, then the program's.  [basis] is
+    Basis.declarations for every program a user writes. *)
+val program : basis:basis -> Ast.program -> (closed, Type_error.t) result
 
 (** The name of the structure of an app's services, which no kind of device may
     have for its own. *)
@@ -39,9 +47,8 @@ type service = { class_name : string; entry : Ast.long_name }
 
 (** [app ~basis ~kinds ~services ast] is [program ~basis ast] where the program
     has the structure of each of [kinds] (Kind_structure) beside those of the
-    Basis, whose names are others.  The structure of a kind that is the Basis's
-    own is made for [basis] alone, which sees it under its name and may declare
-    its own of that name: the program has what the Basis binds and no more.  The
+    Basis, whose names are others.  [kinds] may be all that a build knows: one
+    that says that it is the Basis's own adds nothing, since [basis] has it.  The
     program can read [Services.NAME], for each of [services], of type
     ['a service].  The ['a] is one type, that of the messages of the mailbox which the class's
     entry takes, unit where the entry leaves it free.  What names it first
@@ -52,7 +59,7 @@ type service = { class_name : string; entry : Ast.long_name }
     that the program lacks is left to Process_entry.  A top-level structure
     [Services] of the program is refused, also where [services] is empty. *)
 val app :
-  basis:Ast.program ->
+  basis:basis ->
   kinds:Device_kind.structure list ->
   services:service list ->
   Ast.program ->

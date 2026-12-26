@@ -315,8 +315,9 @@ let over_lamp =
 (* [text] typed after the Basis and [added] to it, or what it is refused with. *)
 let over_a_kind ?(added = over_lamp) text =
   let parsed text = Result.get_ok (Parse.program ~path:"p.sml" text) in
+  let { Infer.own_kinds; items } = Basis.declarations () in
   Infer.app
-    ~basis:(Basis.declarations () @ parsed added)
+    ~basis:{ own_kinds = lamp :: own_kinds; items = items @ parsed added }
     ~kinds:(lamp :: App_fixture.kinds) ~services:[] (parsed text)
   |> Result.map_error Type_error.describe
 
@@ -367,13 +368,18 @@ let rec carries_an_address ty =
       | "result" -> List.exists carries_an_address args
       | _ -> true)
 
+(* The operations of a kind that is the Basis's own are looked at too, where its
+   made structure is handed to the program as any other kind's. *)
 let no_address () =
+  let kinds =
+    List.map (fun structure -> { structure with Device_kind.basis = false }) App_fixture.kinds
+  in
   let closed =
     match Parse.program ~path:"p.sml" "" with
     | Error _ -> Alcotest.fail "the empty program"
     | Ok program -> (
         match
-          Infer.app ~basis:(Basis.declarations ()) ~kinds:App_fixture.kinds ~services:[] program
+          Infer.app ~basis:(Basis.declarations ()) ~kinds ~services:[] program
         with
         | Ok closed -> closed
         | Error error -> Alcotest.fail (Type_error.describe error))
@@ -394,7 +400,7 @@ let no_address () =
   List.iter
     (fun ({ kinds; _ } : Device_kind.structure) ->
       List.iter (fun kind -> List.iter check (Device_kind.calls kind)) kinds)
-    App_fixture.kinds
+    kinds
 
 (* What the project file states goes into the image of the need, once. *)
 let requested () =
