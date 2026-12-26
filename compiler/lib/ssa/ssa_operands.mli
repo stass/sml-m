@@ -17,3 +17,13 @@ val instruction :
     it, but for an exit, whose arguments no pass changes. *)
 val terminator :
   (Core_ir.operand -> Core_ir.operand) -> Ssa_ir.terminator -> Ssa_ir.terminator
+
+(** The scoped call that an instruction is, with what it defines. *)
+val scoped_call :
+  Ssa_ir.instruction -> (Core_ir.scoped_call * Core_name.var Core_ir.scoped_results) option
+
+(** How many of the instructions of a block stand before one that a pass adds at
+    its end: all of them, but for a scoped call that is the last, since what its
+    callback returned is defined only where the block's switch follows it at
+    once. *)
+val end_of_block : Ssa_ir.instruction list -> int

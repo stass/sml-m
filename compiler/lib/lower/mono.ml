@@ -351,6 +351,14 @@ let function_place instance = Function_place instance
 
 let value_place value = Value_place value
 
+let reached_at place =
+  let origin =
+    match place with
+    | Function_place instance -> instance.reached_from
+    | Value_place value -> value.value_reached_from
+  in
+  match origin with Root -> None | Use { from = _; at } -> Some at
+
 let place_assignment = function
   | Function_place instance -> instance.assignment
   | Value_place value -> value.value_assignment

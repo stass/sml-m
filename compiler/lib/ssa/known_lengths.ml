@@ -130,7 +130,13 @@ let moved_out ~comes_back (blocks : Ssa_ir.block array) =
   in
   Array.mapi
     (fun label (block : Ssa_ir.block) ->
-      { block with instructions = block.instructions @ List.rev moved.(label) })
+      let at = Ssa_operands.end_of_block block.instructions in
+      {
+        block with
+        instructions =
+          List.take at block.instructions @ List.rev moved.(label)
+          @ List.drop at block.instructions;
+      })
     kept
 
 (* Reading once *)

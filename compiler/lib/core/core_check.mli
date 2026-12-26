@@ -168,6 +168,12 @@ val operand_and_result_types :
   Core_ir.computation ->
   (Core_type.leaf list * Core_type.leaf list, string) result option
 
+(** [scoped_interface operation callback]: the type of the callback of a
+    scoped call of [operation], a function value of the type [callback], or
+    what of the scoped interface it breaks ([Scoped_interface]). *)
+val scoped_interface :
+  Device_kind.call -> Core_type.leaf -> (Core_type.function_type, string) result
+
 (** [put_fault ~type_of ~value ~width]: what keeps the low [width] bits of
     [value] from being written to an open build, which takes what a field of
     a build takes and a character's byte. *)

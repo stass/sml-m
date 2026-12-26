@@ -57,12 +57,6 @@ let refused ?start body reason () =
 let entry parameters body = Printf.sprintf "fun main (%s, self : msg Process.mailbox) : unit = %s" parameters body
 let with_probe = entry "{d : Probe.device}"
 
-let no_scope operation =
-  Printf.sprintf
-    "Probe.device.%s is not compiled yet: the compiler makes no code for an operation whose \
-     driver lends memory to a callback"
-    operation
-
 let waits operation path =
   Printf.sprintf "may be the callback of Probe.device.%s, which must not wait, but %s" operation path
 
@@ -90,21 +84,24 @@ let admits =
           "(Process.cancel (told (d, self)); ignore (told (led, self)))" );
     ("an empty list of devices at top level", "val none : Pin.output list = []\n" ^ with_probe "()");
     ("no devices", entry "()" "()");
-    ("an operation named as a function of the Basis", with_probe "Probe.stringEqual d") ]
-
-let refusals =
-  [ ( "a take",
-      with_probe "ignore (Probe.take (d, fn read => Bytes.length read))",
-      no_scope "take" );
-    ( "a prefix",
-      with_probe "ignore (Probe.part (d, fn read => Bytes.length read))",
-      no_scope "part" );
+    ("an operation named as a function of the Basis", with_probe "Probe.stringEqual d");
+    ("a take", with_probe "ignore (Probe.take (d, fn read => Bytes.length read))");
+    ("a prefix", with_probe "ignore (Probe.part (d, fn read => Bytes.length read))");
     ( "a fill",
       with_probe
         "case Probe.send (d, 0w1, fn w => Buffer.buildInto (w, <<1:u8>>)) of\n\
-         Ok () => () | Err Probe.Send.Busy => () | Err (Probe.Send.Callback _) => ()",
-      no_scope "send" );
-    ( "a prefix whose callback counts nothing",
+         Ok () => () | Err Probe.Send.Busy => () | Err (Probe.Send.Callback _) => ()" );
+    ( "a function of the callback's type that no operation is given",
+      "fun pause (_ : local bytes) = (Process.sleep (Time.fromSeconds 1); 1)\n\
+       fun run (f : local bytes -> int) = f (Bytes.buildHeap <<1:u8>>)\n"
+      ^ with_probe "(ignore (run pause); ignore (Probe.part (d, fn _ => 1)))" );
+    ( "a wait before the operation and after it",
+      with_probe
+        "(ignore (Process.receive self); ignore (Probe.take (d, fn _ => 1)); \
+         Process.sleep (Time.fromSeconds 1))" ) ]
+
+let refusals =
+  [ ( "a prefix whose callback counts nothing",
       with_probe "ignore (Probe.part (d, fn _ => ()))",
       "type mismatch" );
     ( "a watch of something that is no device",
@@ -166,22 +163,12 @@ let refusals =
       "fun chosen () = fn (_ : local bytes) => (Process.sleep (Time.fromSeconds 1); 1)\n"
       ^ with_probe "ignore (Probe.part (d, chosen ()))",
       waits "part" "fn -> sleep -> a sleep waits at " );
-    ( "a function of the callback's type that no operation is given",
-      "fun pause (_ : local bytes) = (Process.sleep (Time.fromSeconds 1); 1)\n\
-       fun run (f : local bytes -> int) = f (Bytes.buildHeap <<1:u8>>)\n"
-      ^ with_probe "(ignore (run pause); ignore (Probe.part (d, fn _ => 1)))",
-      no_scope "part" );
-    ( "a wait before the operation and after it",
-      with_probe
-        "(ignore (Process.receive self); ignore (Probe.take (d, fn _ => 1)); \
-         Process.sleep (Time.fromSeconds 1))",
-      no_scope "take" );
     ( "a scoped call in a function that allocates nothing",
       "@noalloc\nfun f d = ignore (Probe.take (d, fn _ => 1))\n" ^ with_probe "f d",
       "the scoped call Probe.device.take allocates in a region" );
     ( "a kind that no class is handed",
       "fun f (p, on) = Pin.set (p, on)\n" ^ with_probe "List.app (fn p => f (p, true)) []",
-      "Pin.output.set can never run: no process class of the app is handed a device" ) ]
+      "p.sml:2:17: Pin.output.set can never run: no process class of the app is handed a device" ) ]
 
 (* A function that takes a function, in the ways one can call what it is given,
    as its declarations and a call of it that gives it [f]. *)
@@ -268,7 +255,7 @@ let given_functions =
          ("quiet is annotated @nosuspend, but quiet -> " ^ to_wait)) ]
   and accepted way declares here elsewhere =
     [ ("a callback whose function that does not is " ^ way,
-       refused (as_callback declares here elsewhere) (no_scope "take"));
+       admitted (as_callback declares here elsewhere));
       ("an annotated function whose function that does not is " ^ way,
        admitted (as_annotated declares here elsewhere)) ]
   in

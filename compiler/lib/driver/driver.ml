@@ -363,19 +363,8 @@ let validated_ssa stage (verdict : (Ssa_check.t, Ssa_check.failure) result) =
    held to [captures], those of the core program the locality verdict
    read, and the layout of its objects. *)
 let ssa options layout names captures decided =
-  let form =
-    match Ssa_build.program Jump_to_entry names decided with
-    | Ok form -> form
-    | Error { operation; span } ->
-        refuse
-          (at span
-             (Device_kind.spelled operation
-             ^ " is not compiled yet: the compiler makes no code for an operation whose driver \
-                lends memory to a callback, only for one of the form call"))
-  in
   let built =
-    validated_ssa ""
-      (Ssa_check.check captures form)
+    validated_ssa "" (Ssa_check.check captures (Ssa_build.program Jump_to_entry names decided))
   in
   let folded =
     validated_ssa "after switch folding: " (Switch_folding.program options.switches built)

@@ -1899,7 +1899,11 @@ and lower_primitive ~name cx builder (exp : Typed_tree.exp) result
         deadline
   | Device_operation ({ called; kind; number } as call), device :: arguments -> (
       match (List.find_index (String.equal kind) cx.state.processes.needs, called.form) with
-      | None, _ -> refuse (Kind_not_handed call) exp.span
+      | None, _ ->
+          (* The operation stands in the structure made of its kind, which is in no
+             file, and its function was made for the program's use of it. *)
+          refuse (Kind_not_handed call)
+            (Option.value (Mono.reached_at cx.place) ~default:exp.span)
       | Some need, Call ->
           let takes = Core_ir.device_arguments called in
           let answers =

@@ -26,11 +26,6 @@ let at line =
     stop = { line; column = 2 } }
 let names, authority = Core_name.program_names ()
 
-(* The SSA form of a program that makes no scoped call. *)
-let built_exn self names checked =
-  match Ssa_build.program self names checked with
-  | Ok ssa -> ssa
-  | Error { operation; _ } -> invalid_arg (Device_kind.spelled operation ^ " has no SSA form")
 let datatypes = Core_type.supply ()
 let u32 n = Core_ir.Constant (Integer { integer = U32; value = Exact.of_int n })
 let i32 n = Core_ir.Constant (Integer { integer = I32; value = Exact.of_int n })
@@ -961,7 +956,7 @@ let built_and_folded ?(program_names = Core_name.program_names ()) self
     if List.equal String.equal (verdicts checked) (verdicts decided) then Ok ()
     else Error "One_continuation: match compilation changed a verdict"
   in
-  let ssa = built_exn self names decided in
+  let ssa = Ssa_build.program self names decided in
   (* [refused stage failure] names the program [stage] gave Ssa_check: the
      SSA form, or the folding of that form, which is listed. *)
   let refused stage (failure : Ssa_check.failure) =
@@ -1342,7 +1337,7 @@ let chain_against_label_order () =
   match Core_check.check program with
   | Error failure -> Alcotest.fail failure.what
   | Ok checked -> (
-      let ssa = built_exn Jump_to_entry names checked in
+      let ssa = Ssa_build.program Jump_to_entry names checked in
       match (Ssa_check.check Ssa_check.no_captures ssa, ssa.functions) with
       | Error failure, _ -> Alcotest.fail failure.what
       | Ok _, [ func ] ->

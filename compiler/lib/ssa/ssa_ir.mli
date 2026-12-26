@@ -21,9 +21,10 @@ type label = int
 (** What an instruction does.  [Compute] is one leaf computation of the
     core IR: an operation, an integer operation, a conversion, a direct
     call (with an environment where its callee is closure code), a closure
-    allocation ([Fn]), a call through a function value, a constructor or
-    an operation on an object (Ssa_check refuses a match, a decision, a
-    region block or a fault here: a fault is a terminator).  [Enter_region]
+    allocation ([Fn]), a call through a function value, a scoped call, a
+    constructor or an operation on an object (Ssa_check refuses a match, a
+    decision, a region block or a fault here: a fault is a terminator).
+    [Enter_region]
     opens [region] with a ceiling of [limit] bytes, which is from then on
     the innermost open region (it reads the limit's operand where the
     program computes the limit), and [Leave_region] leaves [region], the

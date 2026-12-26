@@ -5,20 +5,6 @@
 
 (* ---- The devices and the apps ---- *)
 
-let i2c =
-  "structure = \"I2c\"\n\
-   [kind.device]\n\
-   ends = [\"cancel\"]\n\
-   default_end = \"cancel\"\n\
-   [kind.device.operations]\n\
-   answer = { form = \"take\", price = 1, errors = { Empty = [], NoAnswer = [], Timeout = [] } }\n\
-   exchange = { form = \"fill\", arguments = [\"u8\"], price = 1, errors = { Busy = [] } }\n"
-
-let kinds =
-  match Kinds.with_product [ ("i2c.toml", i2c) ] with
-  | Ok kinds -> kinds
-  | Error reason -> failwith reason
-
 let class_of name =
   App_fixture.process_class
     (Printf.sprintf
@@ -27,7 +13,7 @@ let class_of name =
        name name)
 
 let app ?(classes = [ "main" ]) ?(step_bound = Eval.step_bound) text =
-  App_fixture.app ~kinds ~step_bound
+  App_fixture.app ~step_bound
     { max_message_bytes = 64; classes = List.map class_of classes;
       devices = App_fixture.no_devices; app = App_fixture.no_table }
     text

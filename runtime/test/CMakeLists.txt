@@ -1300,9 +1300,11 @@ foreach(seed IN ITEMS "" slot_kept field_kept scratch_kept)
 		    ENVIRONMENT "${sanitizer_env}")
 	endif()
 endforeach()
-add_executable(engine_runner engine_runner.c engine_start.c runner_devices.c)
+add_executable(engine_runner engine_runner.c engine_start.c runner_devices.c
+    runner_streams.c)
 target_link_libraries(engine_runner PRIVATE smlmicro)
-add_executable(engine_runner_collects engine_runner.c engine_start.c runner_devices.c)
+add_executable(engine_runner_collects engine_runner.c engine_start.c
+    runner_devices.c runner_streams.c)
 target_link_libraries(engine_runner_collects PRIVATE smlmicro_collects)
 foreach(name engine_runner engine_runner_collects)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -1323,7 +1325,7 @@ if(NOT SMLM_SANITIZE)
 		target_compile_options(${archive} PRIVATE
 		    -fprofile-instr-generate)
 		add_executable(profile_images_${strategy} engine_runner.c
-		    engine_start.c runner_devices.c)
+		    engine_start.c runner_devices.c runner_streams.c)
 		target_link_libraries(profile_images_${strategy} PRIVATE
 		    smlm_section_file)
 		target_compile_definitions(profile_images_${strategy} PRIVATE
@@ -1384,8 +1386,8 @@ add_custom_target(bench_tracer_tests DEPENDS ${bench_tracers} traced_images)
 # archive's.  The comparison must catch the fault that each seed plants.
 add_custom_target(app_runners)
 function(smlm_app_runner name archive)
-	add_executable(${name} app_runner.c engine_start.c runner_devices.c app_record.c
-	    recorded_engine.c recorded_interp.c runner_start.c)
+	add_executable(${name} app_runner.c engine_start.c runner_devices.c
+	    runner_streams.c app_record.c recorded_engine.c recorded_interp.c runner_start.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
 	target_compile_definitions(${name} PRIVATE ${ARGN}
 	    ${SMLM_TAIL_DEFINITION})

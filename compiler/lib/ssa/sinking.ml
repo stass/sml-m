@@ -54,6 +54,9 @@ type block = {
   place : Place.t;
 }
 
+let end_of block =
+  Ssa_operands.end_of_block (List.map (fun { instruction; _ } -> instruction) block.steps)
+
 (* Points that collect *)
 
 (* Whether [operation] may collect: a selection with a collection point, its
@@ -366,7 +369,7 @@ let route cx ~home work =
   let at_end = Label_set.filter (fun label -> not (passes_on awaited label)) ends in
   let places =
     Label_set.fold
-      (fun label places -> Label_map.add label (List.length cx.blocks.(label).steps) places)
+      (fun label places -> Label_map.add label (end_of cx.blocks.(label)) places)
       at_end
       (Label_map.filter_map
          (fun label stop -> if Label_set.mem label awaited then stop else None)
@@ -428,7 +431,7 @@ let route_apart cx ~home work =
     | Some 0 when leaves_first label -> Above
     | Some at -> here label at
     | None -> (
-        let last () = here label (List.length cx.blocks.(label).steps) in
+        let last () = here label (end_of cx.blocks.(label)) in
         let below =
           List.filter (fun child -> Label_set.mem child live) cx.children.(label)
           |> List.map from

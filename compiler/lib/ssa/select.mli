@@ -199,14 +199,26 @@ val assigned : Layout.t -> Ssa_ir.operation -> Slots_ir.instruction -> selection
     word, for a call through a function value (the value, as CALLC and
     TAILCALLC take it) or a direct call with an environment (the
     environment, as closure code finds its closure in slot 0), none for a
-    direct call; then [arguments].  The bound on a call's argument words
-    counts [arguments] alone. *)
+    direct call; then [arguments].  A scoped call's is its callback, then the
+    driver's arguments; its device is not in the window.  The bound on a call's
+    argument words counts [arguments] alone. *)
 type window = { closure : Core_ir.operand option; arguments : Core_ir.operand list }
 
 (** [call_window operation] is the window of a call of any kind; none
     for an operation that is no call, a region's entry and exit
     included. *)
 val call_window : Ssa_ir.operation -> window option
+
+(** Where a call's results come back: each leaf with its slot counted from the
+    record's.  A call's are above the record, and of a scoped call the status is
+    in the record's own slot, what the callback returned above it, and the word
+    of a refusal in a slot past that, copied there from the first above the
+    record, where the driver's answer has it. *)
+val call_results : Layout.t -> Ssa_ir.instruction -> (Core_name.var * int) list
+
+(** The slots that a call takes, its record's the first: those of what its window
+    holds, of its results, and those that its steps name. *)
+val call_slots : Layout.t -> Ssa_ir.instruction -> int
 
 (** [tail_call_window terminator] is the span of a tail call of any kind;
     none for a terminator that is no tail call. *)

@@ -12,17 +12,23 @@
 
 #include "devices.h"
 #include "runner_devices.h"
+#include "runner_streams.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
 #define	COLOR_LED_STRIP_ID						\
 	{ 0xbd, 0xc7, 0xae, 0x49, 0x32, 0x27, 0x8f, 0xd1 }
+#define	I2C_DEVICE_ID	{ 0x59, 0x21, 0xf2, 0x7a, 0xb1, 0x70, 0x45, 0x0a }
 #define	PIN_INPUT_ID	{ 0x94, 0xe3, 0x7c, 0xae, 0x53, 0x34, 0x67, 0xdb }
 #define	PIN_OUTPUT_ID	{ 0x0e, 0xff, 0x75, 0x3d, 0xb2, 0x15, 0xf5, 0x22 }
 #define	PWM_OUTPUT_ID	{ 0x4c, 0x63, 0xee, 0x04, 0x09, 0x62, 0xaf, 0xcc }
 #define	PROBE_ID	{ 0x71, 0xcb, 0x84, 0x6b, 0x72, 0xfb, 0x54, 0x9f }
+#define	STREAM_READER_ID						\
+	{ 0xa2, 0x27, 0x9c, 0xf9, 0xb3, 0x49, 0xae, 0xbc }
+#define	STREAM_WRITER_ID						\
+	{ 0xed, 0x6e, 0xa5, 0x32, 0x2d, 0x27, 0x79, 0xd7 }
 
-enum { ANALOG_INPUT, COLOR_LED_STRIP, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT, PROBE,
-	RUNNER_KINDS };
+enum { ANALOG_INPUT, COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT,
+	PWM_OUTPUT, PROBE, STREAM_READER, STREAM_WRITER, RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
 static const smlm_operation_t analog_operations[] = {
@@ -67,6 +73,9 @@ static const smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	    .operation_count = 3, .parameters = strip_parameters,
 	    .parameter_count = STRIP_PARAMETERS, .end_count = 2,
 	    .identification = COLOR_LED_STRIP_ID },
+	[I2C_DEVICE] = { .operations = runner_bus_operations,
+	    .operation_count = 3, .end_count = 1,
+	    .identification = I2C_DEVICE_ID },
 	[PIN_INPUT] = { .operations = input_operations, .operation_count = 1,
 	    .parameters = input_parameters,
 	    .parameter_count = INPUT_PARAMETERS, .end_count = 1,
@@ -76,7 +85,13 @@ static const smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[PWM_OUTPUT] = { .operations = pwm_operations, .operation_count = 1,
 	    .end_count = 4, .identification = PWM_OUTPUT_ID },
 	[PROBE] = { .operations = probe_operations, .operation_count = 8,
-	    .end_count = 1, .identification = PROBE_ID } };
+	    .end_count = 1, .identification = PROBE_ID },
+	[STREAM_READER] = { .operations = runner_reader_operations,
+	    .operation_count = 2, .end_count = 1,
+	    .identification = STREAM_READER_ID },
+	[STREAM_WRITER] = { .operations = runner_writer_operations,
+	    .operation_count = 1, .end_count = 2,
+	    .identification = STREAM_WRITER_ID } };
 
 static uint64_t
 words(uint32_t first, uint32_t second)
@@ -331,7 +346,9 @@ discard_never(void *state)
 static void
 reset(void *state)
 {
-	(void)state;
+	runner_device_state_t *device = state;
+
+	device->out = false;
 }
 
 static void
@@ -381,8 +398,13 @@ static const smlm_scope_t probe_scopes[] = { [1] = NEVER_LENDS,
 static smlm_device_call_t *const *const runner_calls[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = analog_calls, [COLOR_LED_STRIP] = strip_calls,
 	[PIN_INPUT] = input_calls, [PIN_OUTPUT] = pin_calls,
-	[PWM_OUTPUT] = pwm_calls,
-	[PROBE] = probe_calls };
+	[I2C_DEVICE] = runner_bus_calls, [PWM_OUTPUT] = pwm_calls,
+	[PROBE] = probe_calls, [STREAM_READER] = runner_reader_calls,
+	[STREAM_WRITER] = runner_writer_calls };
+static const smlm_scope_t *const runner_scopes[RUNNER_KINDS] = {
+	[I2C_DEVICE] = runner_bus_scopes, [PROBE] = probe_scopes,
+	[STREAM_READER] = runner_reader_scopes,
+	[STREAM_WRITER] = runner_writer_scopes };
 
 static uint32_t
 class_needs(const smlm_sections_t *sections, uint32_t index)
@@ -434,7 +456,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .place = place, .ready = &d->ready[at] };
 			d->devices[at] = (smlm_device_t){ .kind = kind,
 			    .calls = runner_calls[of],
-			    .scopes = of == PROBE ? probe_scopes : NULL,
+			    .scopes = runner_scopes[of],
 			    .reset = reset, .configure = configure,
 			    .state = &d->states[at], .ready = &d->ready[at],
 			    .name = d->names[at],

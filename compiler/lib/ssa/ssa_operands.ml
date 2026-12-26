@@ -13,6 +13,25 @@ let of_terminator (terminator : Ssa_ir.terminator) =
   | Tail_call_value { callee; arguments } -> callee :: arguments
   | Fault _ -> []
 
+let scoped_call (instruction : Ssa_ir.instruction) =
+  match instruction.operation with
+  | Compute computation -> (
+      match computation with
+      | Scoped_call call ->
+          Some (call, Core_ir.scoped_results (Place.span instruction.place) instruction.defined)
+      | Operation _ | Integer_operation _ | Convert _ | Fault _ | Call _ | Call_with_environment _
+      | Fn _ | Call_value _ | Construct _ | New_ref _ | Read_ref _ | Write_ref _ | New_array _
+      | New_zeroed_array _ | Freeze _ | Read_element _ | Write_element _ | Length _
+      | Load_window _ | Reverse_bytes _ | Check_field _ | Build _ | Build_step _ | Message_step _
+      | Match _ | Decide _ | Region_block _ ->
+          None)
+  | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _ -> None
+
+let end_of_block instructions =
+  match List.rev instructions with
+  | last :: before when Option.is_some (scoped_call last) -> List.length before
+  | _ :: _ | [] -> List.length instructions
+
 let instruction operand (instruction : Ssa_ir.instruction) =
   match instruction.operation with
   | Compute computation ->

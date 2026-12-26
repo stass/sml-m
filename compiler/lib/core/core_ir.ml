@@ -94,6 +94,8 @@ type call_value = {
   arguments : operand list;
 }
 
+type 'a scoped_results = { status : 'a; word : 'a; returned : 'a list }
+
 type construct = { constructor : constructor; placement : placement; payload : operand list }
 
 type new_ref = { placement : placement; contents : operand list }
@@ -323,6 +325,10 @@ let fn (_ : Core_name.authority) ~code ~placement ~captures = Fn { code; placeme
 
 let call_value (_ : Core_name.authority) ~callee ~applied ~region ~arguments =
   Call_value { callee; applied; region; arguments }
+
+let scoped_results span = function
+  | status :: word :: returned -> { status; word; returned }
+  | [] | [ _ ] -> Internal_error.at span "a scoped call defines no status and word"
 
 let scoped_call (_ : Core_name.authority) ~operation ~need ~device ~arguments ~callback =
   Scoped_call { operation; need; device; arguments; callback }

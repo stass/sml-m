@@ -53,6 +53,12 @@ let instruction names firsts buffer
         | Element_copied -> " element_copied"
         | Constant_added -> " constant added")
         (scratch_text scratch) collects
+  | Scoped_call { record; device; moves; roots; word } ->
+      List.iter (move names buffer) moves;
+      Printf.bprintf buffer "    let %s = %s record %d device %d%s roots %s\n" defined computation
+        record device
+        (Option.fold ~none:"" ~some:(Printf.sprintf " word %d") word)
+        (slot_set roots)
   | Call { record; moves; roots } ->
       List.iter (move names buffer) moves;
       Printf.bprintf buffer "    let %s = %s record %d roots %s\n" defined

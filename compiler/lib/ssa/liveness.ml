@@ -43,6 +43,8 @@ let operands span ~parameters (operation : Ssa_ir.operation) =
   | Build build -> Core_ir.build_operands build
   | Build_step step -> Core_ir.build_step_operands step
   | Message_step step -> Core_ir.message_step_operands step
+  | Scoped_call { device; _ } ->
+      device :: Select.window_operands (Option.get (Select.call_window operation))
   | Call _ | Call_value _ | Call_with_environment _ ->
       Select.window_operands (Option.get (Select.call_window operation))
   | Fn { captures; _ } -> captures
@@ -56,7 +58,7 @@ let operands span ~parameters (operation : Ssa_ir.operation) =
   | Read_element { indexed; index; addend = _ } -> [ indexed; index ]
   | Write_element { array; index; addend = _; value } -> array :: index :: value
   | Length indexed -> [ indexed ]
-  | Fault _ | Match _ | Decide _ | Region_block _ | Scoped_call _ ->
+  | Fault _ | Match _ | Decide _ | Region_block _ ->
       Internal_error.at span
         "liveness met an instruction that is not a leaf computation")
 

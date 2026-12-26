@@ -740,6 +740,13 @@ let check_instruction cx ~base ~parameters scope (instruction : Ssa_ir.instructi
       gives
         (value_call cx scope span callee ~passes:(fun ~takes:_ -> region)
            arguments)
+  | Scoped_call { operation; need = _; device; arguments; callback } -> (
+      leaves cx scope span ~what:"the operands of the scoped call"
+        (Integer U32 :: Core_ir.device_arguments operation.called)
+        (device :: arguments);
+      match Core_check.scoped_interface operation (operand_type cx scope span callback) with
+      | Error what -> fail Operand_type span what
+      | Ok interface -> gives (Integer U32 :: Integer U32 :: interface.results))
   | Fn { code; placement; captures } ->
       check_placement scope span placement;
       gives [ closure cx scope span code captures ]
@@ -792,15 +799,21 @@ let check_instruction cx ~base ~parameters scope (instruction : Ssa_ir.instructi
   | Length indexed ->
       ignore (elements cx scope span ~writable:false indexed);
       check_gives span ~defined:instruction.defined [ Core_check.index_type ]
-  | Match _ | Decide _ | Fault _ | Region_block _ | Scoped_call _ ->
+  | Match _ | Decide _ | Fault _ | Region_block _ ->
       fail Leaf_computation span
         "a match, a decision, a fault or a region block is not an \
          instruction"));
   (* its operands are read where [scope] is seen and its definitions made
-     where it has run: a leave's in the scope it returns to *)
+     where it has run: a leave's in the scope it returns to, and what a callback
+     returned only in the block that [returned_where] names *)
+  let defined =
+    match Ssa_operands.scoped_call instruction with
+    | Some (_, { status; word; returned = _ }) -> [ status; word ]
+    | None -> instruction.defined
+  in
   List.fold_left (define cx span)
     { scope with regions = region_step ~base scope.regions instruction }
-    instruction.defined
+    defined
 
 (* Terminators *)
 
@@ -1178,20 +1191,60 @@ let check_exits (blocks : Ssa_ir.block array) =
         (successors block.terminator))
     blocks
 
-(* [tested_cases blocks]: for each block that one edge alone enters, a
-   constructor case of a switch on a variable, that variable and the
-   constructor: the case's constructor built the variable's object in the
-   block and wherever the block dominates.  The entry is entered by a
+(* The count of the edges that enter each block.  The entry is entered by a
    call too. *)
-let tested_cases (blocks : Ssa_ir.block array) =
+let entries (blocks : Ssa_ir.block array) =
   let entered = Array.make (Array.length blocks) 0 in
-  let tested = Array.make (Array.length blocks) None in
   entered.(0) <- 1;
   Array.iter
     (fun (block : Ssa_ir.block) ->
       List.iter
         (fun target -> entered.(target) <- entered.(target) + 1)
-        (successors block.terminator);
+        (successors block.terminator))
+    blocks;
+  entered
+
+(* [returned_where entered blocks]: for each block, what the callback of a
+   scoped call returned that is defined there and wherever the block
+   dominates.  The call is the last instruction of a block that switches on
+   its status, and the block is entered by the case of status 0 alone, so the
+   values are never live where the driver declined, nor at a collection
+   between the call and the switch: their slots hold other words there. *)
+let returned_where entered (blocks : Ssa_ir.block array) =
+  let found = Array.make (Array.length blocks) [] in
+  let lent = Core_ir.Integer { integer = U32; value = Exact.zero } in
+  let where_lent (case : Ssa_ir.case) =
+    match case with
+    | Value_case { value; target }
+      when Core_tree.same_constant value lent && entered.(target) = 1 ->
+        Some target
+    | Value_case _ | Constructor_case _ -> None
+  in
+  let of_call status returned (terminator : Ssa_ir.terminator) =
+    match terminator with
+    | Switch { subject; cases; default = _ } ->
+        if Core_tree.same_operand subject (Var status) then
+          Option.iter (fun target -> found.(target) <- returned) (List.find_map where_lent cases)
+    | Compare_branch _ | Jump _ | Exit _ | Return _ | Tail_call _
+    | Tail_call_with_environment _ | Tail_call_value _ | Fault _ ->
+        ()
+  in
+  Array.iter
+    (fun (block : Ssa_ir.block) ->
+      match Option.bind (List.nth_opt (List.rev block.instructions) 0) Ssa_operands.scoped_call with
+      | Some (_, { status; word = _; returned }) -> of_call status returned block.terminator
+      | None -> ())
+    blocks;
+  found
+
+(* [tested_cases entered blocks]: for each block that one edge alone enters, a
+   constructor case of a switch on a variable, that variable and the
+   constructor: the case's constructor built the variable's object in the
+   block and wherever the block dominates. *)
+let tested_cases entered (blocks : Ssa_ir.block array) =
+  let tested = Array.make (Array.length blocks) None in
+  Array.iter
+    (fun (block : Ssa_ir.block) ->
       match block.terminator with
       | Switch { subject = Var subject; cases; default = _ } ->
           List.iter
@@ -1217,7 +1270,9 @@ let check_function cx (func : Ssa_ir.func) =
   check_exits blocks;
   let stacks = region_stacks func blocks in
   check_open_builds blocks;
-  let tested = tested_cases blocks in
+  let entered = entries blocks in
+  let tested = tested_cases entered blocks in
+  let returned = returned_where entered blocks in
   let base = Option.to_list func.region in
   let children = Array.make (Array.length blocks) [] in
   List.iter
@@ -1236,7 +1291,7 @@ let check_function cx (func : Ssa_ir.func) =
             | Some (subject, constructor) -> Var_map.add_to_list subject constructor scope.built
             | None -> scope.built);
         }
-        block.parameters
+        (block.parameters @ returned.(label))
     in
     let scope =
       List.fold_left

@@ -119,6 +119,8 @@ let operands ~parameters (operation : Ssa_ir.operation) =
   | Call { arguments; _ } -> arguments
   | Call_value { callee; arguments; _ } -> callee :: arguments
   | Call_with_environment { environment; arguments; _ } -> environment :: arguments
+  | Scoped_call { device; callback; arguments; operation = _; need = _ } ->
+      device :: callback :: arguments
   | Fn { captures; _ } -> captures
   | Construct { payload; _ } -> payload
   | New_ref { contents; _ } -> contents
@@ -130,7 +132,7 @@ let operands ~parameters (operation : Ssa_ir.operation) =
   | Read_element { indexed; index; addend = _ } -> [ indexed; index ]
   | Write_element { array; index; addend = _; value } -> array :: index :: value
   | Length indexed -> [ indexed ]
-  | Fault _ | Match _ | Decide _ | Region_block _ | Scoped_call _ -> [])
+  | Fault _ | Match _ | Decide _ | Region_block _ -> [])
 
 (* Liveness, by walking up from each use *)
 
@@ -233,6 +235,10 @@ let words fx var =
   | Some first ->
       Int_set.of_list (List.init (width fx var) (fun offset -> first + offset))
 
+(* What is live behind an instruction and before it. *)
+let live_across fx label index (instruction : Ssa_ir.instruction) =
+  Var_set.diff fx.before.(label).(index + 1) (Var_set.of_list instruction.defined)
+
 let set_words fx vars =
   Var_set.fold (fun var words_so_far -> Int_set.union (words fx var) words_so_far) vars
     Int_set.empty
@@ -317,7 +323,9 @@ let all_moves fx =
   let moves = ref [] in
   iter_instructions fx (fun _ _ _ (instruction : Slots_ir.instruction) ->
       match instruction with
-      | Call { moves = instruction_moves; _ } | Compute { moves = instruction_moves; _ } ->
+      | Call { moves = instruction_moves; _ }
+      | Scoped_call { moves = instruction_moves; _ }
+      | Compute { moves = instruction_moves; _ } ->
           moves := instruction_moves @ !moves);
   iter_terminators fx (fun _ _ (terminator : Slots_ir.terminator) ->
       match terminator with
@@ -336,7 +344,7 @@ let all_scratch fx =
       match instruction with
       | Compute { scratch = Some scratch; _ } ->
           found := (Printf.sprintf "instruction %d of block %d" index label, scratch) :: !found
-      | Compute { scratch = None; _ } | Call _ -> ());
+      | Compute { scratch = None; _ } | Call _ | Scoped_call _ -> ());
   iter_terminators fx (fun label _ (terminator : Slots_ir.terminator) ->
       match terminator with
       | Switch { branches = _; scratch = Some scratch } ->
@@ -362,7 +370,8 @@ let allocation_kind words = Printf.sprintf "an allocation reserving %d words" wo
 
 let instruction_kind layout (instruction : Ssa_ir.instruction) =
   match Select.computation layout instruction.operation with
-  | By_convention -> "a call"
+  | By_convention ->
+      if Option.is_some (Ssa_operands.scoped_call instruction) then "a scoped call" else "a call"
   | Selected selection -> (
       match Select.reserved selection with
       | Some words -> allocation_kind words
@@ -373,6 +382,7 @@ let assigned_kind (instruction : Slots_ir.instruction) =
   | Compute { reservation = Some { words; _ }; _ } -> allocation_kind words
   | Compute { reservation = None; _ } -> "a computation"
   | Call _ -> "a call"
+  | Scoped_call _ -> "a scoped call"
 
 let terminator_kind (terminator : Ssa_ir.terminator) =
   match terminator with
@@ -406,7 +416,7 @@ let shape_of_block fx label (block : Ssa_ir.block) =
           expected found;
       let offered =
         match slots with
-        | Slots_ir.Call _ | Compute { form = Chosen; _ } -> true
+        | Slots_ir.Call _ | Scoped_call _ | Compute { form = Chosen; _ } -> true
         | Compute { form = Constant_added; _ } ->
             Option.is_some (Select.added_constant instruction.operation)
         | Compute { form = Exchanged; _ } -> (
@@ -502,14 +512,10 @@ let frame_bound fx (values : Slots_ir.value list) =
             (fun (first, words) -> in_frame fx "the words a step writes" first words)
             (written_run fx instruction slots result))
         instruction.defined;
-      match (slots, call_parts instruction.operation) with
-      | Call { record; _ }, Some arguments ->
-          let window =
-            max (total_width fx arguments)
-              (Layout.count fx.layout (List.map Core_name.var_type instruction.defined))
-          in
-          in_frame fx "a call's record and window" record (1 + window)
-      | (Call _ | Compute _), _ -> ());
+      match slots with
+      | Call { record; _ } | Scoped_call { record; _ } ->
+          in_frame fx "a call's record and window" record (Select.call_slots fx.layout instruction)
+      | Compute _ -> ());
   iter_terminators fx (fun _ _ (terminator : Slots_ir.terminator) ->
       match terminator with
       | Return { first; words; _ } | Tail_call { first; words; _ } ->
@@ -640,7 +646,7 @@ let no_clobber fx =
                  (Int_set.diff
                     (set_words fx (Var_set.union across read))
                     (scratch_in_place fx selection scratch)))
-      | Call _ -> ());
+      | Call _ | Scoped_call _ -> ());
   (* What is live before a terminator: what is live after it and what it
      reads. *)
   let clear label (block : Ssa_ir.block) what scratch =
@@ -742,11 +748,8 @@ let call_window fx =
     (fun label index (instruction : Ssa_ir.instruction) (slots : Slots_ir.instruction) ->
       match slots with
       | Compute _ -> ()
-      | Call { record; _ } ->
-          let across =
-            Var_set.diff fx.before.(label).(index + 1)
-              (Var_set.of_list instruction.defined)
-          in
+      | Call { record; _ } | Scoped_call { record; _ } ->
+          let across = live_across fx label index instruction in
           let above =
             Int_set.filter (fun slot -> slot >= record) (set_words fx across)
           in
@@ -755,16 +758,14 @@ let call_window fx =
               "slots %s live across the call of instruction %d of block %d are at or \
                above its record slot %d"
               (text_of_words above) index label record;
-          ignore
-            (List.fold_left
-               (fun expected result ->
-                 (match Var_map.find_opt result fx.first with
-                 | Some first when first <> expected ->
-                     failf fx Call_window "the call's result %s is at slot %d, not %d"
-                       (Core_name.var_text result) first expected
-                 | Some _ | None -> ());
-                 expected + width fx result)
-               (record + 1) instruction.defined))
+          List.iter
+            (fun (result, offset) ->
+              match Var_map.find_opt result fx.first with
+              | Some first when first <> record + offset ->
+                  failf fx Call_window "the call's result %s is at slot %d, not %d"
+                    (Core_name.var_text result) first (record + offset)
+              | Some _ | None -> ())
+            (Select.call_results fx.layout instruction))
 
 (* Result runs *)
 
@@ -788,7 +789,7 @@ let result_run fx =
                  | None, expected -> expected)
                None defined)
       (* a leave's results each take their own place, as parameters do *)
-      | Compute _, Leave_region _, _ | Compute _, _, ([] | [ _ ]) | Call _, _, _ -> ())
+      | Compute _, Leave_region _, _ | Compute _, _, ([] | [ _ ]) | (Call _ | Scoped_call _), _, _ -> ())
 
 (* Simultaneous placements *)
 
@@ -866,7 +867,7 @@ let kept_after fx kept (instruction : Ssa_ir.instruction) (slots : Slots_ir.inst
       without (Int_set.union moved (scratch_slots scratch)) kept
       |> Int_map.union (fun _ word _ -> Some word) (Int_map.of_list run)
       |> without results
-  | (Compute _ | Call _), (Compute _ | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _),
+  | (Compute _ | Call _ | Scoped_call _), (Compute _ | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _),
     (Selected _ | By_convention) ->
       Int_map.empty
 
@@ -883,7 +884,7 @@ let holding fx label index kept (slots : Slots_ir.instruction) =
               Option.map (fun first -> Original (first + word)) (Var_map.find_opt var fx.first)
           | Word_of _ -> None)
         kept
-  | Compute { reservation = Some _; _ } | Call _ -> Int_map.empty
+  | Compute { reservation = Some _; _ } | Call _ | Scoped_call _ -> Int_map.empty
 
 (* A computation's moves place its selection's parts at its result's
    place and its scratch constants in its scratch words, as one
@@ -959,10 +960,7 @@ let simultaneous fx =
       kept := kept_after fx !kept instruction slots;
       match (slots, call_parts instruction.operation) with
       | Call { record; moves; _ }, Some arguments ->
-          let across =
-            Var_set.diff fx.before.(label).(index + 1)
-              (Var_set.of_list instruction.defined)
-          in
+          let across = live_across fx label index instruction in
           placement fx
             (Printf.sprintf "the moves of the call of instruction %d of block %d" index
                label)
@@ -979,7 +977,33 @@ let simultaneous fx =
               compute_placement fx label index instruction
                 (Select.assigned fx.layout instruction.operation slots)
                 ~holding moves scratch)
-      | (Call _ | Compute _), _ -> ());
+      | Scoped_call { record; device; moves; roots = _; word }, Some window -> (
+          match Ssa_operands.scoped_call instruction with
+          | None -> ()
+          | Some ({ device = operand; _ }, { word = refused_with; _ }) ->
+              let kept =
+                Var_set.union
+                  (Var_set.of_list (vars [ operand ]))
+                  (live_across fx label index instruction)
+              in
+              placement fx
+                (Printf.sprintf "the moves of the scoped call of instruction %d of block %d" index
+                   label)
+                ~preserve:(set_words fx kept)
+                ~wanted:
+                  (wanted_from fx device [ operand ] @ wanted_from fx (record + 1) window)
+                moves;
+              let copied =
+                if Var_set.mem refused_with fx.before.(label).(index + 1) then
+                  Option.bind (Var_map.find_opt refused_with fx.first) (fun home ->
+                      if home = record + 1 then None else Some home)
+                else None
+              in
+              if not (Option.equal Int.equal copied word) then
+                failf fx Simultaneous
+                  "the word of the scoped call of instruction %d of block %d is not copied to its slot"
+                  index label)
+      | (Call _ | Scoped_call _ | Compute _), _ -> ());
   iter_terminators fx (fun label (block : Ssa_ir.block) (slots : Slots_ir.terminator) ->
       match (block.terminator, slots) with
       | (Jump { target; arguments } | Exit { target; arguments }), Jump { moves } ->
@@ -1041,9 +1065,7 @@ let same_map fx what expected found =
    The result's own slots hold the parts then, not its value. *)
 let step_map fx label index (instruction : Ssa_ir.instruction) selection
     (scratch : Slots_ir.scratch option) =
-  let across =
-    Var_set.diff fx.before.(label).(index + 1) (Var_set.of_list instruction.defined)
-  in
+  let across = live_across fx label index instruction in
   if not (Select.collects_first selection) then
     failf fx Root_maps "instruction %d of block %d collects in a step after its first" index label;
   let placed =
@@ -1072,7 +1094,7 @@ let root_maps fx =
   iter_instructions fx (fun label index instruction (slots : Slots_ir.instruction) ->
       let what = Printf.sprintf "instruction %d of block %d" index label in
       (match slots with
-      | Compute { reservation = None; _ } | Call _ -> ()
+      | Compute { reservation = None; _ } | Call _ | Scoped_call _ -> ()
       | Compute { reservation = Some { roots; _ }; _ } ->
           same_map fx what (reference_slots fx fx.before.(label).(index)) roots);
       let collects =
@@ -1089,11 +1111,11 @@ let root_maps fx =
           failf fx Root_maps "%s collects in a step but has no root map for it" what
       | Compute { step_roots = Some _; _ }, None ->
           failf fx Root_maps "%s has a root map for a step but none of its steps collects" what
-      | Compute { step_roots = None; _ }, None | Call _, (Some _ | None) -> ());
+      | Compute { step_roots = None; _ }, None | (Call _ | Scoped_call _), (Some _ | None) -> ());
   iter_instructions fx (fun label index _ (slots : Slots_ir.instruction) ->
       match slots with
       | Compute _ -> ()
-      | Call { roots; _ } ->
+      | Call { roots; _ } | Scoped_call { roots; _ } ->
           same_map fx
             (Printf.sprintf "the continuation of instruction %d of block %d" index
                label)

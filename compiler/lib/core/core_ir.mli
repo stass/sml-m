@@ -215,6 +215,10 @@ type scoped_call = private {
   callback : operand;
 }
 
+(** What a scoped call defines: [status], [word], and the leaves that the
+    callback [returned]. *)
+type 'a scoped_results = { status : 'a; word : 'a; returned : 'a list }
+
 type construct = private {
   constructor : constructor;
   placement : placement;
@@ -881,6 +885,10 @@ val call_value :
 
 (** The leaves of the arguments that an operation of a device takes. *)
 val device_arguments : Device_kind.operation -> Core_type.leaf list
+
+(** [scoped_results span defined] is what the scoped call at [span] that
+    defines [defined] defines. *)
+val scoped_results : Span.t -> 'a list -> 'a scoped_results
 
 val scoped_call :
   Core_name.authority ->

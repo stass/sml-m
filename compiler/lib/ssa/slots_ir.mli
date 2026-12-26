@@ -71,6 +71,20 @@ type instruction =
           first where the call passes one (Select.window_operands); its
           results come back in those slots; [roots] is the reference slots
           live at its continuation, ascending *)
+  | Scoped_call of {
+      record : int;
+      device : int;
+      moves : move list;
+      roots : int list;
+      word : int option;
+    }
+      (** a scoped call, whose slots begin at [record], where its status comes:
+          the device is in slot [device], and [moves], in the order they run,
+          place the callback's closure and the driver's arguments from
+          [record] + 1 upward.  What the callback returned, or the word that
+          comes with a refusal, comes back from [record] + 1 upward, so where
+          the word is read in another slot, it is copied behind the call to the
+          slot [word].  [roots] is that of a call *)
 
 (** Whether a test and its branch are one instruction, where the
     compare-and-branch instructions compute the test, or two. *)

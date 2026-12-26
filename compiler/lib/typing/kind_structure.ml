@@ -98,34 +98,33 @@ let body_of_call operation answer =
       in
       case_of answer (List.map rule_of (success :: failures operation) @ [ no_other_status ])
 
-(* The answer of a scope has a third part, what the callback returned. *)
+let returned = "what the callback returned"
+
+(* The answer of a scope has a third part, what the callback returned.  It is no
+   value where the driver declined, so no rule looks into it: [accepted] does, once
+   the status is known. *)
 let body_of_scope operation ~accepted answer =
-  let accepted_rule (returned, result) =
-    rule (pat_tuple [ pat_word 0; wildcard; returned ]) result
-  in
   let failure_rule { status; word; result } =
     rule (pat_tuple [ pat_word status; word; wildcard ]) result
   in
   case_of answer
-    (List.map accepted_rule accepted
-    @ List.map failure_rule (failures operation)
+    ((rule (pat_tuple [ pat_word 0; wildcard; bound returned ]) accepted
+     :: List.map failure_rule (failures operation))
     @ [ no_other_status ])
-
-let returned = "what the callback returned"
 
 let body ({ called; _ } as call) =
   let answer = apply_primitive (Device_operation call) (var given) in
   match called.form with
   | Call -> body_of_call called answer
   | Take | Take_prefix ->
-      body_of_scope called answer
-        ~accepted:[ (bound returned, construct (name "Ok") (var returned)) ]
+      body_of_scope called answer ~accepted:(construct (name "Ok") (var returned))
   | Fill ->
       let callback = construct (case_name called callback_case) (var returned) in
       body_of_scope called answer
         ~accepted:
-          [ (deconstruct "Ok" wildcard, construct (name "Ok") (tuple []));
-            (deconstruct "Err" (bound returned), construct (name "Err") callback) ]
+          (case_of (var returned)
+             [ rule (deconstruct "Ok" wildcard) (construct (name "Ok") (tuple []));
+               rule (deconstruct "Err" (bound returned)) (construct (name "Err") callback) ])
 
 let function_of ({ called; _ } as call) =
   let clause =

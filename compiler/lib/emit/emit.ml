@@ -554,6 +554,39 @@ let call cx (instruction : Ssa_ir.instruction) ~record placements roots =
   | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _ ->
       Internal_error.at (Place.span instruction.place) "emission met a call slot of no call"
 
+(* A scoped call: its moves, then its three instructions, between which nothing
+   stands; the root map lands at the third, where the callback returns.  An
+   opening that is declined goes on past the third, so the word of the refusal is
+   copied there, whether or not it is one. *)
+let scoped_call cx (instruction : Ssa_ir.instruction) ~record ~device placements roots word =
+  let at = instruction.place in
+  let need, number =
+    match Ssa_operands.scoped_call instruction with
+    | Some ({ need; operation; _ }, _) -> (need, operation.number)
+    | None -> Internal_error.at (Place.span at) "emission met the slots of a scoped call of none"
+  in
+  let step opcode =
+    add cx ~at
+      (made opcode (function
+        | Slot_a -> record
+        | Slot_b -> device
+        | Need -> need
+        | Operation -> number
+        | (Immediate | Constant | Delta | Function | Shape | Descriptor | Word_index | Index_slot
+          | Addend | Width | Displacement) as operand ->
+            operand_not_given operand))
+  in
+  moves cx ~at placements;
+  step Opcode_open;
+  put cx ~at (Site (Closure Closure_call));
+  step Opcode_callc;
+  put cx ~at (Root_map { slots = roots; record = Some record });
+  step Opcode_close;
+  Option.iter
+    (fun word ->
+      moves cx ~at [ { Slots_ir.destination = word; source = Slot (record + 1) } ])
+    word
+
 let write_instruction cx (instruction : Ssa_ir.instruction)
     (slots : Slots_ir.instruction) =
   match slots with
@@ -562,6 +595,8 @@ let write_instruction cx (instruction : Ssa_ir.instruction)
         (Select.assigned cx.layout instruction.operation slots)
         reservation moves scratch step_roots
   | Call { record; moves; roots } -> call cx instruction ~record moves roots
+  | Scoped_call { record; device; moves; roots; word } ->
+      scoped_call cx instruction ~record ~device moves roots word
 
 (* Edges *)
 
@@ -1426,7 +1461,7 @@ let reserve_limit = (Instruction.range Constant).high
 let role cx (instruction : Ssa_ir.instruction) (slots : Slots_ir.instruction) :
     Reservations.role =
   match slots with
-  | Call _ -> Ends
+  | Call _ | Scoped_call _ -> Ends
   | Compute { reservation; _ } -> (
       let selection = Select.assigned cx.layout instruction.operation slots in
       let takes_message =
@@ -1490,8 +1525,8 @@ let grouped ~span ~before roles ~after (slots : Slots_ir.instruction list) =
       | Compute ({ reservation = Some reservation; _ } as compute), Some words ->
           Slots_ir.Compute { compute with reservation = Some { reservation with words } }
       | Compute compute, None -> Compute { compute with reservation = None }
-      | Call _, None -> slot
-      | (Compute { reservation = None; _ } | Call _), Some _ ->
+      | (Call _ | Scoped_call _), None -> slot
+      | (Compute { reservation = None; _ } | Call _ | Scoped_call _), Some _ ->
           Internal_error.at span "emission placed a reservation before no allocation")
     slots counts
 

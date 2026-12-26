@@ -1,7 +1,8 @@
 (** App_fixture: the app of a source text as the evaluator runs it. *)
 
-(** The kinds of device of a release, and one that the tests declare, a
-    [Probe.device], whose calls have every sort of answer. *)
+(** The kinds of device of a release, and two that the tests declare: a
+    [Probe.device], whose calls have every sort of answer, and an [I2c.device],
+    with a long operation: a fill that starts it and a take of its outcome. *)
 val kinds : Device_kind.structure list
 
 (** [app ?kinds ~step_bound manifest text] is the app of the program [text] with the
@@ -19,6 +20,10 @@ val process_class : string -> Manifest.process_class
 
 (** The devices table and the [app] table of an empty project file. *)
 val no_devices : Device_table.t
+
+(** The devices table that binds each field to the entry of a board that is named
+    beside it. *)
+val devices : (string * string) list -> Device_table.t
 
 val no_table : Toml_table.t
 

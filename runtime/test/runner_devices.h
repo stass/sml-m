@@ -16,8 +16,9 @@
  *
  * for the device in that place among those of the process in slot S, of
  * generation G, with a number for each argument and for each part of the
- * answer, a number of a signed type with its sign.  Its kinds are a release's and
- * the kind that the differential test of apps declares.
+ * answer, a number of a signed type with its sign; the devices that lend memory
+ * have lines of their own (runner_streams.h).  Its kinds are a release's and
+ * those that the differential test of apps declares.
  */
 
 #ifndef SMLM_RUNNER_DEVICES_H
@@ -35,7 +36,11 @@ typedef struct {
 	uint32_t	slot;		/* of the holder */
 	uint32_t	place;		/* among the holder's devices */
 	uint32_t	serial;		/* the conversions or reads so far */
-	bool		out;		/* a strip's frame is on the wire */
+	bool		out;		/* a strip's frame is on the wire, or
+					 * memory is lent */
+	uint8_t		held[64];	/* what is lent, or the room */
+	uint32_t	held_count;
+	uint32_t	dropped;	/* bytes lost, or outcomes not taken */
 	smlm_ready_t	*ready;
 } runner_device_state_t;
 

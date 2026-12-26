@@ -1002,30 +1002,37 @@ let is_one_datatype : Core_type.leaf list -> bool = function
 (* The type of the callback of a scoped call of [operation], held to what the
    operation lends and closes with and to the three properties that keep what is
    lent inside the call. *)
-let scoped_interface span (operation : Device_kind.call) (callback : Core_type.leaf) =
+let scoped_interface (operation : Device_kind.call) (callback : Core_type.leaf) =
+  let ( let* ) = Result.bind in
   let broken what =
-    fail Scoped_interface span
-      (Printf.sprintf "the callback of %s %s" (Device_kind.spelled operation) what)
+    Error (Printf.sprintf "the callback of %s %s" (Device_kind.spelled operation) what)
   in
+  let holds condition what = if condition then Ok () else broken what in
   let equal = List.equal Core_type.equal in
   match callback with
   | Function interface ->
-      let lent, closes =
+      let* lent, closes =
         match operation.called.form with
-        | Take -> (Core_ir.view_leaves, fun _ -> true)
-        | Take_prefix -> (Core_ir.view_leaves, equal [ index_type ])
-        | Fill -> ([ Core_type.Writer ], is_one_datatype)
+        | Take -> Ok (Core_ir.view_leaves, fun _ -> true)
+        | Take_prefix -> Ok (Core_ir.view_leaves, equal [ index_type ])
+        | Fill -> Ok ([ Core_type.Writer ], is_one_datatype)
         | Call -> broken "is of an operation that lends nothing"
       in
-      if not (equal interface.parameters lent) then broken "takes other leaves than are lent";
-      if not (closes interface.results) then broken "gives what its close does not read";
+      let* () = holds (equal interface.parameters lent) "takes other leaves than are lent" in
+      let* () = holds (closes interface.results) "gives what its close does not read" in
       let marked_as mark leaf (given : Core_type.mark) = given = mark || not (Core_type.borrows leaf) in
-      if not (List.for_all2 (marked_as Local) interface.parameters interface.marks.parameter_marks)
-      then broken "may keep what is lent: a parameter is not local";
-      if not (List.for_all2 (marked_as Plain) interface.results interface.marks.result_marks) then
-        broken "may give back what is lent: a result is local";
-      if interface.passes_region then broken "takes a region, and the scope's has no name";
-      interface
+      let* () =
+        holds
+          (List.for_all2 (marked_as Local) interface.parameters interface.marks.parameter_marks)
+          "may keep what is lent: a parameter is not local"
+      in
+      let* () =
+        holds
+          (List.for_all2 (marked_as Plain) interface.results interface.marks.result_marks)
+          "may give back what is lent: a result is local"
+      in
+      let* () = holds (not interface.passes_region) "takes a region, and the scope's has no name" in
+      Ok interface
   | Integer _ | Float _ | Bool | Char | Datatype _ | Ref _ | Array _ | Vector _ | Owner | Writer ->
       broken "is no function value"
 
@@ -1179,8 +1186,10 @@ and check_computation cx scope span ~result_types
       check_operands cx scope span ~what:"the operands of the scoped call"
         (Integer U32 :: Core_ir.device_arguments operation.called)
         (device :: arguments);
-      let interface = scoped_interface span operation (operand_type cx scope span callback) in
-      check_gives span ~result_types (Integer U32 :: Integer U32 :: interface.results)
+      (match scoped_interface operation (operand_type cx scope span callback) with
+      | Error what -> fail Scoped_interface span what
+      | Ok interface ->
+          check_gives span ~result_types (Integer U32 :: Integer U32 :: interface.results))
   | Construct { constructor; placement; payload } ->
       check_placement scope span ~what:"the constructor" placement;
       let payload_types = constructor_payload cx span constructor in

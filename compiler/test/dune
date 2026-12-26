@@ -525,6 +525,11 @@
   qcheck-alcotest))
 
 (test
+ (name test_scoped_calls)
+ (modules test_scoped_calls)
+ (libraries syntax typing exact core ssa alcotest))
+
+(test
  (name test_loops)
  (modules test_loops)
  (libraries syntax core ssa alcotest))

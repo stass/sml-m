@@ -1232,8 +1232,8 @@ let leaf ~exchanged ~copied layout (computation : Core_ir.computation) =
       Selected { nothing with scratch = loaded scratch; steps = [ put_step value width ] }
   | Build_step (Seal { placement = _ }) -> Selected { nothing with steps = [ seal_step ] }
   | Message_step step -> Selected (message_step scratch step)
-  | Call _ | Call_value _ | Call_with_environment _ -> By_convention
-  | Fault _ | Match _ | Decide _ | Region_block _ | Scoped_call _ ->
+  | Call _ | Call_value _ | Call_with_environment _ | Scoped_call _ -> By_convention
+  | Fault _ | Match _ | Decide _ | Region_block _ ->
       Internal_error.unlocated "selection met a computation that is not a leaf"
 
 (* A region's entry is ENTER, which reads the region's limit, a 32-bit
@@ -1401,7 +1401,7 @@ let computation ?(form = Slots_ir.Chosen) layout (operation : Ssa_ir.operation) 
 let assigned layout operation (slots : Slots_ir.instruction) =
   match slots with
   | Compute { form; _ } -> computation ~form layout operation
-  | Call _ -> computation layout operation
+  | Call _ | Scoped_call _ -> computation layout operation
 
 type window = { closure : Core_ir.operand option; arguments : Core_ir.operand list }
 
@@ -1412,16 +1412,56 @@ let leaf_window (computation : Core_ir.computation) =
       Some { closure = Some callee; arguments }
   | Call_with_environment { environment; arguments; _ } ->
       Some { closure = Some environment; arguments }
+  | Scoped_call { callback; arguments; operation = _; need = _; device = _ } ->
+      Some { closure = Some callback; arguments }
   | Operation _ | Integer_operation _ | Convert _ | Construct _ | New_ref _ | Read_ref _
   | Write_ref _ | New_array _ | New_zeroed_array _ | Freeze _ | Read_element _
   | Write_element _ | Length _
-  | Load_window _ | Reverse_bytes _ | Check_field _ | Build _ | Build_step _ | Message_step _ | Fn _ | Fault _ | Match _ | Decide _ | Region_block _ | Scoped_call _ ->
+  | Load_window _ | Reverse_bytes _ | Check_field _ | Build _ | Build_step _ | Message_step _ | Fn _ | Fault _ | Match _ | Decide _ | Region_block _ ->
       None
 
 let call_window (operation : Ssa_ir.operation) =
   match operation with
   | Compute computation -> leaf_window computation
   | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _ -> None
+
+let window_operands window = Option.to_list window.closure @ window.arguments
+
+(* The slots that the step [opcode] reads or writes from its A. *)
+let a_slots opcode =
+  let role = Isa.operand_info (Isa.opcode_info opcode).a in
+  max role.reads role.writes
+
+(* Each of [leaves] with its first word counted from [first]. *)
+let run_from layout first leaves =
+  let next, placed =
+    List.fold_left_map
+      (fun first leaf -> (first + Layout.count layout [ Core_name.var_type leaf ], (leaf, first)))
+      first leaves
+  in
+  (placed, next)
+
+(* What the slots of a call hold, but for its record. *)
+let call_results layout (instruction : Ssa_ir.instruction) =
+  match Ssa_operands.scoped_call instruction with
+  | Some (_, { status; word; returned }) ->
+      let placed, past = run_from layout 1 returned in
+      ((status, 0) :: placed) @ [ (word, past) ]
+  | None ->
+      fst (run_from layout 1 instruction.defined)
+
+let call_slots layout (instruction : Ssa_ir.instruction) =
+  let window = Option.fold ~none:[] ~some:window_operands (call_window instruction.operation) in
+  let named =
+    match Ssa_operands.scoped_call instruction with
+    | Some _ -> max (a_slots Opcode_open) (a_slots Opcode_close)
+    | None -> 1
+  in
+  List.fold_left
+    (fun slots (result, offset) ->
+      max slots (offset + Layout.count layout [ Core_name.var_type result ]))
+    (max named (1 + Layout.count layout (List.map operand_leaf window)))
+    (call_results layout instruction)
 
 let tail_call_window (terminator : Ssa_ir.terminator) =
   match terminator with
@@ -1430,8 +1470,6 @@ let tail_call_window (terminator : Ssa_ir.terminator) =
   | Tail_call_with_environment { environment; arguments; _ } ->
       Some { closure = Some environment; arguments }
   | Jump _ | Exit _ | Switch _ | Compare_branch _ | Return _ | Fault _ -> None
-
-let window_operands window = Option.to_list window.closure @ window.arguments
 
 (* A load of one word reads its object's reference before it writes its
    result, so the word may replace the reference. *)

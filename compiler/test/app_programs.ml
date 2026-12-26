@@ -22,9 +22,16 @@ let class_ ?(start = 1) ?(ring = 128) ?(heap = 4096) ?(mailbox = true) ?registra
     restart = None; table = App_fixture.no_table;
   }
 
-let program ?(limit = 64) ?(settled = []) ?(shows = []) name classes text =
+(* [devices] are the entries' fields of a device, each bound to an entry of a
+   board that no test has: the runners take any. *)
+let program ?(limit = 64) ?(settled = []) ?(shows = []) ?(devices = []) name classes text =
+  let devices =
+    match devices with
+    | [] -> App_fixture.no_devices
+    | _ :: _ -> App_fixture.devices (List.mapi (fun n field -> (field, Printf.sprintf "D%d" n)) devices)
+  in
   { name; text; settled; shows;
-    manifest = { max_message_bytes = limit; classes; devices = App_fixture.no_devices; app = App_fixture.no_table } }
+    manifest = { max_message_bytes = limit; classes; devices; app = App_fixture.no_table } }
 
 (* ---- Messages of one type, there and back ---- *)
 
@@ -1059,6 +1066,249 @@ let kinds =
     kind "string option option" [ "NONE"; "SOME NONE"; "SOME (SOME \"deep\")" ];
     kind "bytes * u16 vector"
       [ "(Bytes.slice (Bytes.fromList [1, 2, 3, 4], 1, 2), Vector.fromList [1, 2, 515])" ];
+  ]
+
+(* ---- Memory that a driver lends ---- *)
+
+(* A line copied to another, a run of bytes at a time, until it ends. *)
+let copied_line =
+  program "a line copied to another" ~settled:[ 0 ] ~devices:[ "rx"; "tx" ]
+    [ class_ "main" "main" ~registrations:2 ]
+    ~shows:
+      [ "is lent 00 a7 21 00 04 9c ff"; "is lent room for 3 bytes"; "sends nothing"; "takes 0 bytes";
+        "takes 7 bytes"; "is declined (4 "; "process 0.0 returns" ]
+    "datatype msg = Arrived | Room\n\
+     fun pass (tx, input : local bytes) =\n\
+     region r limit 32 in\n\
+     case Stream.send (tx, (fn w => Buffer.buildInto (w, <<input:bytes>>)) at r) of\n\
+     Ok () => Bytes.length input\n\
+     | Err Stream.Send.Busy => 0\n\
+     | Err (Stream.Send.Callback _) => 0\n\
+     | Err Stream.Send.Closed => 0\n\
+     | Err Stream.Send.Failed => 0\n\
+     end\n\
+     fun copy (rx, tx) =\n\
+     case Stream.take (rx, fn input => pass (tx, input)) of\n\
+     Ok _ => true\n\
+     | Err Stream.Take.Empty => true\n\
+     | Err (Stream.Take.Lost n) => n > 0w0\n\
+     | Err Stream.Take.Closed => false\n\
+     | Err Stream.Take.Failed => false\n\
+     fun run (rx, tx, self) : unit =\n\
+     (ignore (Process.receive self); if copy (rx, tx) then run (rx, tx, self) else ())\n\
+     fun main ({rx : Stream.reader, tx : Stream.writer}, self : msg Process.mailbox) =\n\
+     (ignore (Process.watch (rx, self, Arrived)); ignore (Process.watch (tx, self, Room));\n\
+     run (rx, tx, self))"
+
+(* A parser of telemetry whose functions allocate nothing on the heap: it takes
+   apart the frames in place, counts their values in a region and sends another
+   process a summary of each. *)
+let telemetry =
+  program "a parser of telemetry without the heap" ~settled:[ 0 ] ~devices:[ "rx" ]
+    [ class_ "main" "main" ~registrations:1; class_ "out" "report" ]
+    ~shows:
+      [ "takes 1 bytes"; "takes 0 bytes"; "takes 10 bytes";
+        "sends 01 02 00 00 00 9c ff to Services.out";
+        "sends 03 02 00 00 00 05 00 to Services.out"; "is declined (4 " ]
+    "datatype msg = Arrived | Stop\n\
+     datatype report = Summary of {flags : u8, t : i16, peak : u32}\n\
+     structure Counter = struct\n\
+     type counter = u32 ref\n\
+     fun create () : counter = ref 0w0\n\
+     @noheap\n\
+     fun record (count : counter) n = count := !count + n\n\
+     end\n\
+     structure Histogram = struct\n\
+     @noheap\n\
+     fun fill (bins : local u32 array, data : local bytes) =\n\
+     let fun from i =\n\
+     if i >= Bytes.length data then ()\n\
+     else\n\
+     let val bin = U8.toInt (Bytes.sub (data, i)) mod Array.length bins\n\
+     in Array.update (bins, bin, Array.sub (bins, bin) + 0w1); from (i + 1) end\n\
+     in from 0 end\n\
+     @noheap\n\
+     fun maximum (bins : local u32 array) =\n\
+     let fun from (i, most) =\n\
+     if i >= Array.length bins then most else from (i + 1, U32.max (most, Array.sub (bins, i)))\n\
+     in from (0, 0w0) end\n\
+     end\n\
+     @noheap @nosuspend\n\
+     fun consume (input, out, room, drops) =\n\
+     parse input with\n\
+     <<0xA7:u8, 1:u3, flags:u5, n:u16be, t:i16le,\n\
+     data:bytes(n max 512)>> of\n\
+     Done bits =>\n\
+     region r limit 128 in\n\
+     let\n\
+     val bins = Array.newIn (r, 16, 0w0 : u32)\n\
+     val _ = Histogram.fill (bins, data)\n\
+     val peak = Histogram.maximum bins\n\
+     val _ =\n\
+     case Service.send (out, Summary {flags = flags, t = t, peak = peak}) of\n\
+     Ok () => ()\n\
+     | Err _ => Counter.record drops 0w1\n\
+     in bits div 8 end\n\
+     end\n\
+     | Need k => if (k + 7) div 8 <= room - Bytes.length input then 0 else 1\n\
+     | Bad (_, _) => 1\n\
+     @noheap\n\
+     fun loop (self, rx, out, room, drops) =\n\
+     case Process.receive self of\n\
+     Stop => ()\n\
+     | Arrived =>\n\
+     ( region r limit 192 in\n\
+     ignore (Stream.take (rx,\n\
+     (fn input => consume (input, out, room, drops)) at r))\n\
+     end\n\
+     ; loop (self, rx, out, room, drops) )\n\
+     fun report ((), self : report Process.mailbox) : unit =\n\
+     (ignore (Process.receive self); report ((), self))\n\
+     fun main ({rx : Stream.reader}, self) =\n\
+     ( ignore (Process.watch (rx, self, Arrived))\n\
+     ; loop (self, rx, Services.out, Stream.room rx, Counter.create ()) )"
+
+(* A sensor read at each tick of a clock, and a report of each reading. *)
+let sensor =
+  program "a sensor and its reports" ~devices:[ "thermo"; "line" ]
+    [ class_ "main" "main" ~registrations:2 ]
+    ~shows:
+      [ "sends 00"; "is lent 01 90"; "sends a5 00 01 90"; "is declined (3)"; "is declined (1)";
+        "is lent 01"; "process 0.0 returns" ]
+    "datatype msg = Tick | Answered\n\
+     fun registerZero w = Buffer.buildInto (w, <<0:u8>>)\n\
+     fun celsius (reply : bytes) = case reply of <<raw:i16be>> => SOME raw | _ => NONE\n\
+     fun report (line, code, value) =\n\
+     ignore (Stream.send (line, fn w =>\n\
+     Buffer.buildInto (w, <<0xA5:u8, code:u8, value:i16be>>)))\n\
+     fun run (self, thermo, line, ticks) : unit =\n\
+     if ticks = 0 then () else\n\
+     case Process.receive self of\n\
+     Tick => (case I2c.exchange (thermo, 0w2, registerZero) of\n\
+     Ok () => () | Err I2c.Exchange.Busy => () | Err _ => report (line, 0w3, 0)\n\
+     ; run (self, thermo, line, ticks - 1))\n\
+     | Answered => (case I2c.answer (thermo, celsius) of\n\
+     Err I2c.Answer.Empty => ()\n\
+     | Ok (SOME raw) => report (line, 0w0, raw)\n\
+     | Err I2c.Answer.Timeout => report (line, 0w1, 0)\n\
+     | Err I2c.Answer.NoAnswer => report (line, 0w2, 0)\n\
+     | Ok NONE => report (line, 0w3, 0)\n\
+     ; run (self, thermo, line, ticks))\n\
+     fun main ({thermo : I2c.device, line : Stream.writer}, self) =\n\
+     ( ignore (Process.sendEvery (self, Time.fromMilliseconds 20, Tick))\n\
+     ; ignore (Process.watch (thermo, self, Answered))\n\
+     ; run (self, thermo, line, 6) )"
+
+(* [body] is of type int, and is sent to the process itself; [devices] are the
+   fields that it is handed, each with its kind. *)
+let lends name ~devices ~shows ?(declarations = "") body =
+  let field (name, kind) = name ^ " : " ^ kind in
+  program name ~settled:[ 0 ] ~devices:(List.map fst devices)
+    [ class_ "main" "main" ]
+    ~shows
+    (Printf.sprintf
+       "%s\n\
+        fun main ({%s}, self : int Process.mailbox) : unit =\n\
+        let fun tell (n : int) = ignore (Process.send (Process.self self, n))\n\
+        in tell (%s) end"
+       declarations (String.concat ", " (List.map field devices)) body)
+
+let sends number = Printf.sprintf "sends %02x 00 00 00 to process 0.0" number
+
+(* What a callback returns crosses the close whatever its type: in slots, as an
+   object of the heap, and as one that a value too wide for the slots is. *)
+let lent =
+  [
+    copied_line; telemetry; sensor;
+    lends "a callback's error too wide for a return's slots" ~devices:[ ("d", "Stream.writer") ]
+      ~declarations:
+        "datatype why = Short of {a : int, b : i64, c : int, d : i64, e : int, f : i64} | Odd of string"
+      ~shows:[ "sends nothing"; sends 21; "process 0.0 returns" ]
+      "case Stream.send (d, fn w =>\n\
+       case Buffer.buildInto (w, <<7:u8>>) of\n\
+       Ok () => Err (Short {a = 1, b = 2, c = 3, d = 4, e = 5, f = 6}) | Err _ => Err (Odd \"none\")) of\n\
+       Err (Stream.Send.Callback (Short {a, b, c, d, e, f})) =>\n\
+       a + I64.toInt b + c + I64.toInt d + e + I64.toInt f\n\
+       | Err (Stream.Send.Callback (Odd s)) => String.size s | _ => 0";
+    lends "a callback's value too wide for a return's slots" ~devices:[ ("d", "I2c.device") ]
+      ~shows:[ "takes it whole"; sends 22; "is declined (1)" ]
+      "let fun wide (n, reply) = (n, [n], Bytes.length reply, SOME n, \"ab\", [n, n], 0.5, n)\n\
+       fun total () = case I2c.answer (d, fn reply => wide (4, reply)) of\n\
+       Ok (a, b, c, SOME e, s, f, _, g) =>\n\
+       a + List.length b + c + e + String.size s + List.length f + g + 3\n\
+       | _ => 100\n\
+       val none = total ()\n\
+       val _ = I2c.exchange (d, 0w2, fn w => Buffer.buildInto (w, <<0:u8>>))\n\
+       in total () - none + 100 end";
+    lends "a value of the heap, and a refusal behind it" ~devices:[ ("d", "Stream.reader") ]
+      ~shows:[ "is declined (2 0)"; "is declined (4 3)"; "is declined (1 0)"; "process 0.0 returns" ]
+      "let val last = ref [\"none\"]\n\
+       fun next (n, total) =\n\
+       case Stream.take (d, fn input =>\n\
+       (last := (case !last of a :: _ => [String.str #\"x\" ^ a] | [] => []); Bytes.length input)) of\n\
+       Ok m => next (n + 1, total + m)\n\
+       | Err Stream.Take.Empty => next (n, total + List.length (!last))\n\
+       | Err (Stream.Take.Lost k) => next (n, total + U32.toInt k)\n\
+       | Err _ => total + n + List.foldl (fn (s, k) => k + String.size s) 0 (!last)\n\
+       in next (0, 0) end";
+    lends "references that a refusal leaves unmade" ~devices:[ ("d", "I2c.device") ]
+      ~shows:[ "is declined (3)"; "is declined (2)"; "is lent 01 90"; "is lent 01" ]
+      "let fun ask 0 = [] | ask n =\n\
+       (ignore (I2c.exchange (d, 0w1, fn w => Buffer.buildInto (w, <<n:i32le>>)));\n\
+       case I2c.answer (d, fn reply => (Bytes.copyHeap reply, [n, n])) of\n\
+       Ok (copy, ns) => (Bytes.length copy + List.length ns) :: ask (n - 1)\n\
+       | Err I2c.Answer.Empty => ask (n - 1)\n\
+       | Err I2c.Answer.NoAnswer => 40 :: ask (n - 1)\n\
+       | Err I2c.Answer.Timeout => 20 :: ask (n - 1))\n\
+       in List.foldl (op +) 0 (ask 5) end";
+    lends "a refusal's word where a reference would come back" ~devices:[ ("d", "I2c.device") ]
+      ~shows:[ "is lent 6c 6d 37 35"; "is declined (1 2147483637)"; "process 0.0 returns" ]
+      "let fun ask (0, names, total) = total + List.foldl (fn (name, k) => k + Bytes.length name) 0 names\n\
+       | ask (n, names, total) =\n\
+       case I2c.identify (d, Bytes.copyHeap) of\n\
+       Ok name => ask (n - 1, name :: names, total)\n\
+       | Err (I2c.Identify.Refused k) =>\n\
+       ask (n - 1, Bytes.copyHeap (Bytes.fromList [0w1, 0w2]) :: names, total + U32.toInt (k - 0w2147483600))\n\
+       in ask (6, [], 0) end";
+    lends "one operation inside another, and one on the device that is lent"
+      ~devices:[ ("rx", "Stream.reader"); ("tx", "Stream.writer") ]
+      ~shows:[ "sends 07 00 a7 21 00 04 9c ff"; "is declined (2 0)"; "is declined (1)" ]
+      "case Stream.send (tx, fn w =>\n\
+       region r limit 64 in\n\
+       case Stream.take (rx, (fn input =>\n\
+       (ignore (Stream.take (rx, fn _ => 1)); ignore (Stream.send (tx, fn _ => Ok ()));\n\
+       case Buffer.buildInto (w, <<7:u8, input:bytes>>) of Ok () => Bytes.length input | _ => 0)) at r) of\n\
+       Ok _ => Ok () | Err _ => Err ()\n\
+       end) of Ok () => 1 | Err _ => 2";
+    lends "a callback that a function is given" ~devices:[ ("rx", "Stream.reader"); ("second", "Stream.reader") ]
+      ~declarations:
+        "fun taken (d, f : local (local bytes -> int)) =\n\
+         case Stream.take (d, f) of Ok n => n | Err _ => 50\n\
+         fun pick n = if n > 0 then (fn (input : local bytes) => 1) else (fn input => Bytes.length input)"
+      ~shows:[ "takes 1 bytes"; "takes 7 bytes"; "takes 13 bytes" ]
+      "let val a = taken (rx, pick 1) val b = taken (second, pick 0)\n\
+       in a + b + taken (rx, pick (a - 1)) end";
+    lends "work made before an operation and used behind some of its outcomes"
+      ~devices:[ ("d", "Stream.reader") ]
+      ~declarations:
+        "fun summed (n, x, acc) = if n = 0 then acc else summed (n - 1, x, acc + x)\n\
+         fun next (d, a, b) =\n\
+         let val x = a * b + 7 val p = SOME (a + 1, [b]) in\n\
+         case Stream.take (d, fn input => Bytes.length input) of\n\
+         Ok n => summed (n, x, 0)\n\
+         | Err Stream.Take.Empty => x\n\
+         | Err (Stream.Take.Lost k) =>\n\
+         (case p of SOME (c, l) => c + List.length l + U32.toInt k | NONE => 0)\n\
+         | Err _ => a end"
+      ~shows:[ "is declined (2 0)"; "is declined (4 3)"; "is declined (1 0)" ]
+      "let fun all (0, total) = total | all (n, total) = all (n - 1, total + next (d, n, total mod 9))\n\
+       in all (8, 0) mod 100 end";
+    lends "a count above what is lent" ~devices:[ ("d", "Stream.reader") ]
+      ~shows:[ "is lent 00 a7 21 00 04 9c ff"; "ends with the fault Bounds" ]
+      "case Stream.take (d, fn input => Bytes.length input + 1) of Ok n => n | Err _ => 0";
+    lends "a fault inside a callback" ~devices:[ ("d", "Stream.writer") ]
+      ~shows:[ "is lent room for 16 bytes"; "ends with the fault DivideByZero" ]
+      "case Stream.send (d, fn w => (tell (1 div (Bytes.length (Bytes.buildHeap <<>>))); Ok ())) of Ok () => 1 | _ => 0";
   ]
 
 (* ---- The programs of the notes for programmers ---- *)

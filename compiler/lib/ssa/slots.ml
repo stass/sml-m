@@ -867,6 +867,21 @@ let over_limit span what ~limit words =
 let over_argument_limit cx span what (window : Select.window) =
   over_limit span what ~limit:Call_limits.max_argument_words
     (total_width cx.layout window.arguments)
+
+(* Gives the results of the call [instruction] the slots that they come back in,
+   where its record is at [record]. *)
+let take_call_slots cx (instruction : Ssa_ir.instruction) ~record =
+  if record + Select.call_slots cx.layout instruction > max_frame then raise (Refused Frame_full);
+  List.iter
+    (fun (result, offset) -> if width cx.layout result > 0 then pin cx result (record + offset))
+    (Select.call_results cx.layout instruction)
+
+(* The moves that place [window] above [record]. *)
+let window_moves cx span ~record window =
+  List.mapi
+    (fun offset source -> { Slots_ir.destination = record + 1 + offset; source })
+    (List.concat_map (sources cx span) (Select.window_operands window))
+
 (* A call: its record slot is above every
    value live across it, its results are defined from the slot above the
    record upward, and its arguments are placed there. *)
@@ -876,31 +891,47 @@ let place_call cx (instruction : Ssa_ir.instruction) ~live_after window :
   over_argument_limit cx span "a call's arguments" window;
   over_limit span "a call's results" ~limit:Call_limits.max_result_words
     (Layout.count cx.layout (List.map Core_name.var_type instruction.defined));
-  let arguments = Select.window_operands window in
   let across = Var_set.diff live_after (Var_set.of_list instruction.defined) in
   let record = record_slot cx across in
-  let window =
-    max (total_width cx.layout arguments)
-      (Layout.count cx.layout (List.map Core_name.var_type instruction.defined))
-  in
-  if record + 1 + window > max_frame then raise (Refused Frame_full);
-  ignore
-    (List.fold_left
-       (fun first result ->
-         let width = width cx.layout result in
-         if width > 0 then pin cx result first;
-         first + width)
-       (record + 1) instruction.defined);
-  let moves =
-    List.mapi
-      (fun offset source -> { Slots_ir.destination = record + 1 + offset; source })
-      (List.concat_map (sources cx span) arguments)
-  in
+  take_call_slots cx instruction ~record;
   Call
     {
       record;
-      moves = placement ~preserve:(words cx across) moves;
+      moves = placement ~preserve:(words cx across) (window_moves cx span ~record window);
       roots = reference_slots cx live_after;
+    }
+
+(* A scoped call: placed as a call, but that its device is read where it lies,
+   so its slot is below the record too. *)
+let place_scoped_call cx (instruction : Ssa_ir.instruction) ~live_after ~device window :
+    Slots_ir.instruction =
+  let span = Place.span instruction.place in
+  let { Core_ir.word; returned; status = _ } = Core_ir.scoped_results span instruction.defined in
+  over_argument_limit cx span "a scoped call's arguments" window;
+  over_limit span "a callback's results" ~limit:Call_limits.max_result_words
+    (Layout.count cx.layout (List.map Core_name.var_type returned));
+  let kept =
+    Var_set.union (var_set [ device ])
+      (Var_set.diff live_after (Var_set.of_list instruction.defined))
+  in
+  let record = record_slot cx kept in
+  take_call_slots cx instruction ~record;
+  let device =
+    match sources cx span device with
+    | [ Slot slot ] -> slot
+    | [ Constant_word _ ] | [] | _ :: _ :: _ ->
+        Internal_error.at span "a device that is no value of one word"
+  in
+  Scoped_call
+    {
+      record;
+      device;
+      moves = placement ~preserve:(words cx kept) (window_moves cx span ~record window);
+      roots = reference_slots cx live_after;
+      word =
+        (if Var_set.mem word live_after then
+           Option.bind (slot cx word) (fun home -> if home = record + 1 then None else Some home)
+         else None);
     }
 
 (* A region's leave gives its block's parameters as the values it
@@ -972,12 +1003,15 @@ let place_instruction cx label index (instruction : Ssa_ir.instruction) :
   | Compute (Call _ | Call_value _ | Call_with_environment _) ->
       place_call cx instruction ~live_after
         (Option.get (Select.call_window instruction.operation))
+  | Compute (Scoped_call { device; _ }) ->
+      place_scoped_call cx instruction ~live_after ~device
+        (Option.get (Select.call_window instruction.operation))
   | Compute
       ( Fn _ | Operation _ | Integer_operation _ | Convert _ | Construct _
       | New_ref _ | Read_ref _ | Write_ref _ | New_array _ | New_zeroed_array _
       | Freeze _ | Read_element _ | Write_element _ | Length _
       | Load_window _ | Reverse_bytes _ | Check_field _ | Build _ | Build_step _ | Message_step _ | Fault _
-      | Match _ | Decide _ | Region_block _ | Scoped_call _ )
+      | Match _ | Decide _ | Region_block _ )
   | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ -> (
       (* A run of operands is placed before the results where no part is
          placed at a result: an operand can keep its slot in the run, and
@@ -1039,7 +1073,7 @@ let keep_words cx (instruction : Ssa_ir.instruction) (slots : Slots_ir.instructi
       | Some _ | None -> forget (scratch_slots scratch));
       forget (result_words cx instruction selection)
   | ( (Coalesce | Keep_moves), (Compute _ | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _),
-      (Compute _ | Call _), (Selected _ | By_convention) ) ->
+      (Compute _ | Call _ | Scoped_call _), (Selected _ | By_convention) ) ->
       cx.kept <- Int_map.empty
 
 let place_block cx label =
@@ -1192,8 +1226,8 @@ let frame layout (values : Slots_ir.value list) (code : Ssa_ir.block array)
           | Compute { moves; scratch; _ } ->
               reach_scratch scratch;
               reach_moves moves
-          | Call { record; moves; _ } ->
-              reach (record + 1);
+          | Call { record; moves; _ } | Scoped_call { record; moves; _ } ->
+              reach (record + Select.call_slots layout computed);
               reach_moves moves)
         code.(label).instructions block.instructions;
       match block.terminator with
@@ -1246,7 +1280,7 @@ let use_sites coalescing layout blocks order live_after =
   in
   let add_instruction label index (instruction : Ssa_ir.instruction) =
     match instruction.operation with
-    | Compute (Call _ | Call_value _ | Call_with_environment _) ->
+    | Compute (Call _ | Call_value _ | Call_with_environment _ | Scoped_call _) ->
         let across =
           Var_set.diff live_after.(label).(index)
             (Var_set.of_list instruction.defined)
@@ -1259,7 +1293,7 @@ let use_sites coalescing layout blocks order live_after =
         | New_ref _ | Read_ref _ | Write_ref _ | New_array _
         | New_zeroed_array _ | Freeze _ | Read_element _ | Write_element _
         | Length _
-        | Load_window _ | Reverse_bytes _ | Check_field _ | Build _ | Build_step _ | Message_step _ | Fault _ | Match _ | Decide _ | Region_block _ | Scoped_call _ )
+        | Load_window _ | Reverse_bytes _ | Check_field _ | Build _ | Build_step _ | Message_step _ | Fault _ | Match _ | Decide _ | Region_block _ )
     | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _ ->
         add_run instruction
   in

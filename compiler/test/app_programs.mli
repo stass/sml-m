@@ -56,6 +56,12 @@ val replies : t list
 (** The messages of each kind of type. *)
 val kinds : t list
 
+(** Programs whose driver lends memory for a callback, [copied_line] among them,
+    which copies one stream to another. *)
+val lent : t list
+
+val copied_line : t
+
 (** [of_note note]: the whole programs that a note for programmers shows, [note]
     its Markdown text.  The [sml] blocks under one heading are one program, in
     order.  [Failure] where the headings with programs are not the ones known

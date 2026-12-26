@@ -65,12 +65,14 @@ let moves layout =
 
 let assigned layout (instruction : Ssa_ir.instruction) (slots : Slots_ir.instruction) =
   let own =
-    match Select.assigned layout instruction.operation slots with
-    | Selected selection -> own_steps selection
-    | By_convention -> 1
+    match (Select.assigned layout instruction.operation slots, slots) with
+    | Selected selection, _ -> own_steps selection
+    | By_convention, Scoped_call { word; _ } -> 3 + Bool.to_int (Option.is_some word)
+    | By_convention, (Compute _ | Call _) -> 1
   in
   match slots with
-  | Compute { moves = before; _ } | Call { moves = before; _ } -> own + moves layout before
+  | Compute { moves = before; _ } | Call { moves = before; _ } | Scoped_call { moves = before; _ } ->
+      own + moves layout before
 
 let block layout (block : Ssa_ir.block) (slots : Slots_ir.block) =
   let leaving =

@@ -1454,10 +1454,10 @@ each test's comment names its seed).
   region of its own (`Eval.within_region`, scope `Lent_by`); a count outside what was
   lent = `Bounds`, no `Closed`; a device lent already can only decline
   (`Already_lent`). A long operation = a fill, a `Signal`, a take. Tests +
-  kinds `Stream`/`I2c`: `test/test_lent_bytes.ml` (`App_fixture.app ~kinds`). Compiled
-  code: `Lower` makes a `Core_ir.Scoped_call`, which the checks of the core program
-  judge, and `Ssa_build` refuses (its error, said by `Driver.ssa`); a runner's
-  record has no line for either act (`app_differential.ml`).
+  kinds `Stream`/`I2c`: `test/test_lent_bytes.ml` (`App_fixture.app ~kinds`). A
+  runner's record has both acts as the lines `opened` + `closed`
+  (`runtime/test/runner_streams.h`: a reader, a writer, an I2C bus of the tests, each w/
+  a fixed script); programs: `App_programs.lent`.
   A step that places operands at a run of results = `Slots.place_run
   ~shared`.
 * Scoped calls in the core program: `Core_ir.Scoped_call` = status, word, leaves of
@@ -1467,6 +1467,14 @@ each test's comment names its seed).
   a native named after the operation (dots -> `_`); `Effect_summary` gives it
   `Region_allocation` and refuses every waiting closure code of the callback's type
   (`Callback_of`, at the function; tests: `test_devices.ml` "a callback that ...").
+* Scoped calls behind the core program: `Compute (Scoped_call _)` = one SSA instruction,
+  last of its block, whose switch on the status alone leads to what the callback
+  returned (`Ssa_check.returned_where`; elsewhere = a dominance failure;
+  `Ssa_operands.scoped_call` = the call + its results). `Select.call_window` = callback +
+  arguments, `call_results` + `call_slots` = where results come back, for every call;
+  `Slots_ir.Scoped_call` = record, device's slot, slot the refusal's word is copied to;
+  `Emit.scoped_call` = OPEN, CALLC, root map, CLOSE, copy. Tests: `test_scoped_calls.ml`
+  (hand-made programs + faults of both checkers).
 * Reply targets in the compiler (`Reply` in `basis/process.sml`): types
   `Types.Reply_to` (leaves u32 word, u64 serial) + `reply_token` (own type, one u32
   leaf; `=` on both token types = `Equal_integer U32` via `Primitive.kind`);

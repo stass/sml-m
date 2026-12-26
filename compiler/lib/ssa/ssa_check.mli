@@ -13,7 +13,10 @@ type invariant =
   | Dominance
       (** a use is the value its definition made, and the definition
           dominates it: earlier in the use's block, or in a block that
-          dominates the use's *)
+          dominates the use's.  What the callback of a scoped call returned
+          is defined only where the driver lent: in the block that the case
+          of status 0 alone enters, of the switch on the call's status that
+          ends the block whose last instruction the call is *)
   | Declared
       (** every function, datatype instance, constructor and block named
           is one the program declares, and every function has an entry *)

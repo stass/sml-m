@@ -70,6 +70,15 @@ let act_of_line classes line =
     | _ -> bad ()
   in
   let sent_to destination answer = App_run.Sent { destination; sent = sent answer } in
+  (* What crossed at an operation of a device, and what its driver answered. *)
+  let split_at_equals crossed =
+    let rec split arguments = function
+      | "=" :: answers -> (List.rev arguments, answers)
+      | argument :: rest -> split (argument :: arguments) rest
+      | [] -> bad ()
+    in
+    split [] crossed
+  in
   let no_room = function
     | "send" :: act -> (
         match List.rev act with bytes :: "full" :: _ -> Some (number bytes) | _ -> None)
@@ -124,16 +133,35 @@ let act_of_line classes line =
         | [ "gave_up" ] -> Gave_up
         | [ "slept" ] -> Slept
         | "called" :: device :: operation :: crossed ->
-            let rec split arguments = function
-              | "=" :: answers -> (List.rev arguments, answers)
-              | argument :: rest -> split (argument :: arguments) rest
-              | [] -> bad ()
-            in
-            let arguments, answers = split [] crossed in
+            let arguments, answers = split_at_equals crossed in
             let numbers = List.map integer in
             Called
               { device = number device; operation = number operation;
                 arguments = numbers arguments; answers = numbers answers }
+        | "opened" :: device :: operation :: crossed ->
+            let arguments, answers = split_at_equals crossed in
+            let opening : Eval_types.opening =
+              match answers with
+              | [ "lent"; hex ] -> (
+                  match bytes_of_hex hex with Some bytes -> Lent (Bytes bytes) | None -> bad ())
+              | [ "room"; count ] -> Lent (Room (number count))
+              | "declined" :: parts -> Declined (List.map integer parts)
+              | _ -> bad ()
+            in
+            Opened
+              { device = number device; operation = number operation;
+                arguments = List.map integer arguments; opening }
+        | "closed" :: device :: operation :: how ->
+            let commit : Eval_types.commit =
+              match how with
+              | [ "whole" ] -> Took_whole
+              | [ "prefix"; count ] -> Took_prefix (number count)
+              | [ "sent"; hex ] -> (
+                  match bytes_of_hex hex with Some bytes -> Sent_bytes bytes | None -> bad ())
+              | [ "nothing" ] -> Sent_nothing
+              | _ -> bad ()
+            in
+            Closed { device = number device; operation = number operation; commit }
         | [ "instant"; ticks ] -> Made_instant (number ticks)
         | [ "whereis"; named; "none" ] ->
             Looked_up { class_name = service named; found = None }
@@ -494,7 +522,7 @@ let () =
   let total = { runs = 0; events = 0; said = [] } in
   let written =
     App_programs.written @ App_programs.timed @ App_programs.timers
-    @ App_programs.origins @ App_programs.replies @ App_programs.kinds
+    @ App_programs.origins @ App_programs.replies @ App_programs.kinds @ App_programs.lent
     @ App_programs.of_note (read_file note) @ List.concat_map of_directory directories
   in
   List.iter
@@ -517,7 +545,7 @@ let () =
         let tally = { runs = 0; events = 0; said = [] } in
         run_program ~runs:every_grant ~runners ~work_dir ~builds:[ List.hd builds ] tally program
       with Failed text -> failed (program.name ^ " under every grant") text)
-    [ App_programs.ping_pong; App_programs.answers_of_two ];
+    [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
   let state = Random.State.make [| seed |] in
   let built = ref 0 and refused = ref 0 and exchanging = ref 0 in
   for number = 1 to generated_programs do

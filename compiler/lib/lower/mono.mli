@@ -308,6 +308,9 @@ val function_place : instance -> place
 
 val value_place : value_instance -> place
 
+(** Where the use stands that made the instance of a place; an entry has none. *)
+val reached_at : place -> Span.t option
+
 (** [code_at t place span]: the code of the function that the expression at
     [span] gives at [place], where the call it is written in gives it as
     code: a function, or the name of a parameter that holds one and is passed

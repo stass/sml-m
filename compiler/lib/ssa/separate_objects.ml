@@ -241,11 +241,14 @@ let read_program t (program : Ssa_ir.program) =
     | Call_value { arguments; _ } ->
         List.iter (goes_anywhere t) arguments;
         List.iter (fun var -> goes_anywhere t (Var var)) defined
+    | Scoped_call _ ->
+        (* What is lent holds no object of the program's. *)
+        List.iter (fun var -> goes_anywhere t (Var var)) defined
     | Operation _ | Integer_operation _ | Convert _ | Fault _ | New_zeroed_array _ | Length _
     | Load_window _ | Reverse_bytes _ | Check_field _ | Build _ | Build_step _ | Message_step _ ->
         (* What refers to no ref or array, or is new. *)
         ()
-    | Match _ | Decide _ | Region_block _ | Scoped_call _ ->
+    | Match _ | Decide _ | Region_block _ ->
         Internal_error.unlocated "a computation of the core program in the SSA form"
   in
   let func (func : Ssa_ir.func) =

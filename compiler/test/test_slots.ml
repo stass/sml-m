@@ -91,7 +91,7 @@ let moves_of_block (block : Slots_ir.block) =
     List.concat_map
       (fun (instruction : Slots_ir.instruction) ->
         match instruction with
-        | Call { moves; _ } -> moves
+        | Call { moves; _ } | Scoped_call { moves; _ } -> moves
         | Compute _ -> [])
       block.instructions
   in
@@ -115,7 +115,7 @@ let compute_moves (func : Slots_ir.func) =
         (fun (instruction : Slots_ir.instruction) ->
           match instruction with
           | Compute { moves; _ } -> moves
-          | Call _ -> [])
+          | Call _ | Scoped_call _ -> [])
         block.instructions)
     func.blocks
 
@@ -139,7 +139,7 @@ let scratch_words (func : Slots_ir.func) =
           (fun total (instruction : Slots_ir.instruction) ->
             match instruction with
             | Compute { scratch; _ } -> total + words scratch
-            | Call _ -> total)
+            | Call _ | Scoped_call _ -> total)
           total block.instructions
       in
       match block.terminator with
@@ -349,7 +349,7 @@ let map_region_moves (ssa : Ssa_ir.func) ~exit ~leave (f : Slots_ir.func) =
                   match (instruction.operation, slots) with
                   | Leave_region _, Compute compute ->
                       Slots_ir.Compute { compute with moves = leave compute.moves }
-                  | (Compute _ | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _), (Compute _ | Call _) -> slots)
+                  | (Compute _ | Load_field _ | Read_flat _ | Write_flat _ | Enter_region _ | Leave_region _), (Compute _ | Call _ | Scoped_call _) -> slots)
                 block.instructions assigned.instructions;
           })
         ssa.blocks f.blocks;
@@ -594,7 +594,7 @@ let root_maps () =
           (fun (instruction : Slots_ir.instruction) ->
             match instruction with
             | Compute _ -> None
-            | Call { roots; _ } -> Some roots)
+            | Call { roots; _ } | Scoped_call { roots; _ } -> Some roots)
           block.instructions)
       g.blocks
   in
@@ -626,7 +626,7 @@ let dead_parameter_roots () =
           (fun (instruction : Slots_ir.instruction) ->
             match instruction with
             | Compute _ -> None
-            | Call { roots; _ } -> Some roots)
+            | Call { roots; _ } | Scoped_call { roots; _ } -> Some roots)
           block.instructions)
       main.blocks
   in
@@ -663,7 +663,7 @@ let reservations () =
           (fun (instruction : Slots_ir.instruction) ->
             match instruction with
             | Compute { reservation = Some { words; roots }; _ } -> Some (words, roots)
-            | Compute { reservation = None; _ } | Call _ -> None)
+            | Compute { reservation = None; _ } | Call _ | Scoped_call _ -> None)
           block.instructions)
       f.blocks
   in
@@ -792,7 +792,7 @@ let change_scratch change =
       | Compute { form; reservation; moves; scratch = Some scratch; step_roots } ->
           let moves, scratch = change moves scratch in
           Compute { form; reservation; moves; scratch = Some scratch; step_roots }
-      | Compute { scratch = None; _ } | Call _ -> instruction)
+      | Compute { scratch = None; _ } | Call _ | Scoped_call _ -> instruction)
 
 let is_load (move : Slots_ir.move) =
   match move.source with Constant_word _ -> true | Slot _ -> false
@@ -906,7 +906,7 @@ let constant_added_in_place () =
             match instruction with
             | Compute { form; scratch; moves; _ } ->
                 if form = Constant_added then Some (scratch = None && moves = []) else None
-            | Call _ -> None)
+            | Call _ | Scoped_call _ -> None)
           block.instructions)
       f.blocks
   in
@@ -920,7 +920,7 @@ let add_constants =
   map_instructions (fun (instruction : Slots_ir.instruction) ->
       match instruction with
       | Compute compute -> Compute { compute with form = Constant_added }
-      | Call _ -> instruction)
+      | Call _ | Scoped_call _ -> instruction)
 
 (* The array and the index of an element's read lie side by side as the
    function's parameters, so the read copies neither, though both live on;
@@ -1089,7 +1089,7 @@ let maps_before_sharing (f : Slots_ir.func) =
       (fun (block : Slots_ir.block) ->
         List.filter_map
           (fun (instruction : Slots_ir.instruction) ->
-            match instruction with Call { roots; _ } -> Some roots | Compute _ -> None)
+            match instruction with Call { roots; _ } -> Some roots | Compute _ | Scoped_call _ -> None)
           block.instructions)
       (function_named apart "f").blocks
     |> ref
@@ -1100,14 +1100,14 @@ let maps_before_sharing (f : Slots_ir.func) =
       | Call call, roots :: rest ->
           before := rest;
           Call { call with roots }
-      | (Call _ | Compute _), _ -> instruction)
+      | (Call _ | Scoped_call _ | Compute _), _ -> instruction)
     f
 
 let exchange_all =
   map_instructions (fun (instruction : Slots_ir.instruction) ->
       match instruction with
       | Compute compute -> Compute { compute with form = Exchanged }
-      | Call _ -> instruction)
+      | Call _ | Scoped_call _ -> instruction)
 
 let forbidden_sharing =
   [
@@ -1169,7 +1169,7 @@ let swap_constructor_loads =
               moves
           in
           Call { record; moves; roots }
-      | Compute _ -> instruction)
+      | Compute _ | Scoped_call _ -> instruction)
 
 let forbidden_constants =
   [
@@ -1323,7 +1323,7 @@ let step_roots_of (func : Slots_ir.func) =
         (fun (instruction : Slots_ir.instruction) ->
           match instruction with
           | Compute { step_roots; _ } -> step_roots
-          | Call _ -> None)
+          | Call _ | Scoped_call _ -> None)
         block.instructions)
     func.blocks
 
@@ -1401,7 +1401,7 @@ let without_copied_owner func =
       match instruction with
       | Compute ({ step_roots = Some roots; scratch = Some { first; words = _ }; _ } as compute) ->
           Compute { compute with step_roots = Some (List.filter (fun root -> root <> first) roots) }
-      | Compute _ | Call _ -> instruction)
+      | Compute _ | Call _ | Scoped_call _ -> instruction)
     func
 
 let change_step_roots change func =
@@ -1410,7 +1410,7 @@ let change_step_roots change func =
       match instruction with
       | Compute compute when Option.is_some compute.step_roots ->
           Compute { compute with step_roots = change func compute.step_roots }
-      | Compute _ | Call _ -> instruction)
+      | Compute _ | Call _ | Scoped_call _ -> instruction)
     func
 
 let without_slot slot = Option.map (List.filter (fun root -> root <> slot))
@@ -1591,7 +1591,7 @@ let forbidden =
           | Call call ->
               Call
                 { call with moves = { destination = 0; source = Slot 2 } :: call.moves }
-          | Compute _ -> instruction) );
+          | Compute _ | Scoped_call _ -> instruction) );
     ( "a value live across a call at its record slot",
       Call_window,
       in_place_text,
@@ -1599,7 +1599,7 @@ let forbidden =
       map_instructions (fun (instruction : Slots_ir.instruction) ->
           match instruction with
           | Call call -> Call { call with record = 0 }
-          | Compute _ -> instruction) );
+          | Compute _ | Scoped_call _ -> instruction) );
     ( "an allocation without its reservation",
       Shape,
       list_text,
@@ -1607,7 +1607,7 @@ let forbidden =
       map_instructions (fun (instruction : Slots_ir.instruction) ->
           match instruction with
           | Compute compute -> Compute { compute with reservation = None }
-          | Call _ -> instruction) );
+          | Call _ | Scoped_call _ -> instruction) );
     ( "a reservation of a word too few",
       Shape,
       list_text,
@@ -1616,7 +1616,7 @@ let forbidden =
           match instruction with
           | Compute ({ reservation = Some reservation; _ } as compute) ->
               Compute { compute with reservation = Some { reservation with words = reservation.words - 1 } }
-          | Compute { reservation = None; _ } | Call _ -> instruction) );
+          | Compute { reservation = None; _ } | Call _ | Scoped_call _ -> instruction) );
     ( "a reservation's root map missing a live reference",
       Root_maps,
       list_text,
@@ -1625,7 +1625,7 @@ let forbidden =
           match instruction with
           | Compute ({ reservation = Some reservation; _ } as compute) ->
               Compute { compute with reservation = Some { reservation with roots = [] } }
-          | Compute { reservation = None; _ } | Call _ -> instruction) );
+          | Compute { reservation = None; _ } | Call _ | Scoped_call _ -> instruction) );
     ( "a root map missing a live reference",
       Root_maps,
       nullable_text,
@@ -1633,7 +1633,7 @@ let forbidden =
       map_instructions (fun (instruction : Slots_ir.instruction) ->
           match instruction with
           | Call call -> Call { call with roots = [] }
-          | Compute _ -> instruction) );
+          | Compute _ | Scoped_call _ -> instruction) );
     ( "a constructor's tag not loaded",
       Simultaneous,
       flat_text,
@@ -1659,7 +1659,7 @@ let forbidden =
                   scratch;
                   step_roots;
                 }
-          | Call _ -> instruction) );
+          | Call _ | Scoped_call _ -> instruction) );
     ( "a tag's scratch word over a live value",
       No_clobber,
       flat_text,
@@ -1771,7 +1771,7 @@ let added_constant_across_a_call () =
       (fun (block : Slots_ir.block) ->
         List.filter_map
           (fun (instruction : Slots_ir.instruction) ->
-            match instruction with Call { record; _ } -> Some record | Compute _ -> None)
+            match instruction with Call { record; _ } -> Some record | Compute _ | Scoped_call _ -> None)
           block.instructions)
       deep.blocks
     |> List.fold_left max 0
