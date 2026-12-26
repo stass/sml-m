@@ -19,5 +19,19 @@ item(id: :bangle_js_2, title: "Support for the Bangle.js 2 watch", severity: :lo
     and the loader, or the way back over Bluetooth is lost. The middle two of the four contacts on
     the back are SWDIO and SWDCLK and reach the data wires of its USB cable, so that a debug probe
     puts everything back without opening the case.
+
+    Read from pinned sources on the same day, nothing tried on a watch: an update of the
+    application writes 0x26000 to 0xF3FFF alone, so SoftDevice and loader stay, and firmware can
+    start above them (CircuitPython is published for this watch so; Zephyr has the same layout for
+    other boards). The loader checks signature, hash, hardware number and version: a package of
+    ours says version 255 exactly, since after a higher one the loader refuses Espruino's own. It
+    starts a watchdog of 5 s before the application and looks at the button at each reset, so a
+    firmware that hangs comes back to it. Two ways lose the watch: a firmware that feeds that
+    watchdog while the button is held, and one that writes UICR, the loader or the SoftDevice,
+    which only a probe repairs. So one function feeds, and not while the button is held; the
+    chip's access control closes both ranges first thing; and a build check refuses a write of
+    UICR, which the access control does not cover. Zephyr's board files of the nRF52840 Dongle
+    write UICR at start: they do not serve here. Zephyr v4.5.0 has drivers for the screen and the
+    touch panel, none for the accelerometer, compass and heart rate sensor.
     """).
 }
