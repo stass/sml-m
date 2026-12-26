@@ -59,6 +59,26 @@ class TestNrf54l15Suite < Minitest::Test
     result
   end
 
+  # ---- the watchdog of the firmware before ----------------------------------
+
+  # A run that ended so behind ready lines with these watchdogs.
+  def run_behind(outcome, *watchdogs)
+    shown = watchdogs.map do |running|
+      line = RunFormat.line(:ready, build: BUILD, reasons: Nrf54l15::SOFT_RESET, watchdog: running, token: "0" * 16)
+      TargetText.new(line.chomp)
+    end
+    ended = report(outcome, [], result: "passed").with(shown:)
+    -> { ended }
+  end
+
+  def test_a_watchdog_left_running_is_outlasted
+    quietly do
+      assert S.watchdog_ended?(run_behind(:passed, "0", "0"))
+      assert S.watchdog_ended?(run_behind(:watchdog_running, "1", "1", "0"))
+      refute S.watchdog_ended?(run_behind(:watchdog_running, "1", "1"))
+    end
+  end
+
   # ---- the scripted mode ----------------------------------------------------
 
   TRACE = ["\x01\x02\x03".b, "\xff\x00".b].freeze

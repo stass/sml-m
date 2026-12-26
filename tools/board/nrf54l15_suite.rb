@@ -272,10 +272,29 @@ module Nrf54l15Suite
     on_board(CASES, **suite_options(argv, "nrf54l15_suite.rb")) ? 0 : 1
   end
 
+  # Above the longest period of a watchdog that a firmware of ours starts, 8 s.
+  WATCHDOG_SECONDS = 12
+
+  # The firmware that was on the board before the suite may have a watchdog, which goes
+  # on through every reset by software and so into the first case. One run whose own
+  # result does not count outlasts it: a run that finds a watchdog has no result and
+  # listens to its deadline, so it sees the reset by which the watchdog ends.
+  def watchdog_ended?(run)
+    report = run.call
+    return true unless report.outcome == :watchdog_running
+
+    why = watchdog(report)
+    puts "a watchdog of the firmware before ran on, #{why ? "and does still: #{why}" : 'and has ended'}"
+    why.nil?
+  end
+
   # The cases run in order on the board config names, each its firmware
   # PREFIX_<case>.elf; whether each was as expected.
   def on_board(cases, config:, firmware:, logs:, smlm: nil, prefix: "nrf54l15")
     config = Nrf54l15.config(BoardRun.config_text(config))
+    before = Nrf54l15::Run.new(config:, elf: File.join(firmware, "#{prefix}_clock.elf"), logs:, deadline: WATCHDOG_SECONDS)
+    return false unless watchdog_ended?(before)
+
     reports = {}
     failures = cases.count do |c|
       elf = File.join(firmware, "#{prefix}_#{c.firmware}.elf")

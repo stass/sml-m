@@ -6,5 +6,13 @@ item(id: :nrf54l15_watchdog_start_path, title: "A start path on the nRF54L15 for
     M9c's health scenarios start one; before they run on this board, the runner needs a start
     path that a running watchdog cannot interrupt, such as a full reset before the load, or the
     watchdog configured to pause while the core is halted.
+    The ready-made firmware runs one of 8 seconds that pauses so. It still counts while the
+    debugger's flash routine runs: behind it a bare-metal test firmware's first ready line
+    reported the watchdog's reset (reasons 00000004), which had come during the load or
+    right after it, and a larger one's found the watchdog running. Every load over the
+    ready-made firmware verified all the same, some 30 of them, one of 18 seconds each time
+    it was installed again. The board suites begin with a run that outlasts such a watchdog;
+    whether a reset amid the flash routine can spoil a load is not shown, and the runner's
+    verify would refuse it.
     """).
 }
