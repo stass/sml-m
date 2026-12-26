@@ -1,0 +1,11 @@
+item(id: :runtime_size_report_lines, title: "The size report of the runtime lacks the lines that the design names", severity: :low) {
+  body(text: """
+    make runtime-sizes (tools/size/archives.rb) states the bytes of each device build's archives,
+    by port and dispatch strategy, with the interpreter's part. Design 16 ("Flash") and design 9
+    also ask for the linked size against the 64 KiB target, the float helper routines in bytes on
+    a line of their own (the tool counts them), the reference kernels on a line of their own, of
+    which none exists yet, and the text of five rows of the step family. Those need the linker
+    map of a firmware (plan M2.8). The plan's table of commands has make gate run the size
+    report; it does not, since the report needs every device build in one directory.
+  """).
+}

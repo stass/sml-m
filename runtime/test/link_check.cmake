@@ -31,12 +31,16 @@ if(NOT SMLM_SANITIZE)
 
 	# What a build adds to the check: the list of floating-point helpers
 	# that a build for a core without hardware for a float format names in
-	# SMLM_FLOAT_HELPERS before it includes this file, and, where the port
-	# supplies the shared words' access functions, the seed of a fourth
+	# SMLM_FLOAT_HELPERS before it includes this file, with
+	# SMLM_HELPERS_UNQUALIFIED where it qualifies none of them, and, where the
+	# port supplies the shared words' access functions, the seed of a fourth
 	# atomic function.
 	set(link_extra_env)
 	if(SMLM_FLOAT_HELPERS)
 		list(APPEND link_extra_env "SMLM_FLOAT_HELPERS=${SMLM_FLOAT_HELPERS}")
+	endif()
+	if(SMLM_HELPERS_UNQUALIFIED)
+		list(APPEND link_extra_env "SMLM_HELPERS_UNQUALIFIED=1")
 	endif()
 	if(SMLM_PORT_SHARED_WORDS)
 		add_library(link_seed_atomic_update STATIC
@@ -47,6 +51,9 @@ if(NOT SMLM_SANITIZE)
 		    "SMLM_SEED_ATOMIC_UPDATE=$<TARGET_FILE:link_seed_atomic_update>")
 	endif()
 
+	# A device build also lists its archives, a line for each with its strategy
+	# and its path, for the size report (tools/size/archives.rb).
+	set(archives_list)
 	foreach(strategy IN LISTS smlm_dispatch_offered)
 		set(archive smlmicro)
 		if(NOT strategy STREQUAL SMLM_DISPATCH)
@@ -55,6 +62,8 @@ if(NOT SMLM_SANITIZE)
 			smlm_runtime_archive(${archive}
 			    SMLM_DISPATCH_IS_${upper})
 		endif()
+		string(APPEND archives_list
+		    "${strategy} $<TARGET_FILE:${archive}>\n")
 		add_test(NAME link_check_${strategy} COMMAND ${SMLM_RUBY}
 		    ${CMAKE_CURRENT_LIST_DIR}/link_check.rb)
 		set(link_env "OBJDUMP=${CMAKE_OBJDUMP};SMLM_RUNTIME=$<TARGET_FILE:${archive}>;SMLM_IMPORTS=$<TARGET_FILE:link_imports>;SMLM_SEED_STATIC_STATE=$<TARGET_FILE:link_seed_static_state>;SMLM_SEED_THREAD_STATE=$<TARGET_FILE:link_seed_thread_state>;SMLM_SEED_UNPREFIXED_GLOBAL=$<TARGET_FILE:link_seed_unprefixed_global>;SMLM_SEED_UNLISTED_IMPORT=$<TARGET_FILE:link_seed_unlisted_import>")
@@ -62,4 +71,8 @@ if(NOT SMLM_SANITIZE)
 		set_tests_properties(link_check_${strategy} PROPERTIES
 		    ENVIRONMENT "${link_env}")
 	endforeach()
+	if(SMLM_PORT)
+		file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/runtime_archives.txt
+		    CONTENT "${archives_list}")
+	endif()
 endif()

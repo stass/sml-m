@@ -4635,6 +4635,15 @@ Run from repo root.
   load) makes the controller stop w/ a kernel oops, gone after the runner's
   reset. A start that opened Bluetooth takes 7 times as long for each flash
   write to its end, advertising or not.
+* ESP32-S3's core: `make check C=esp32s3 BUILD=DIR` (needs `fetch-esp32s3`, below; without it "not run"
+  + the reason) builds the archive with Espressif's clang (`-mcpu=esp32s3`, windowed ABI, `runtime/ports/esp32s3/`)
+  under switch + goto, link check on each; `tail` refused by name (`dispatch_tail_refused`). Runtime alone, no port:
+  its firmware is Zephyr's. Float helpers = libgcc's names (`float_helpers.txt`), given by the chip's ROM at the
+  firmware's link; `SMLM_HELPERS_UNQUALIFIED` holds while no firmware ran the vectors through them. No profile:
+  that clang does not read the profiles of a later one (tracker `esp32_s3_runtime_without_profile`).
+* Size report of the runtime: `make runtime-sizes BUILD=DIR` = `tools/size/archives.rb`: bytes of each archive by
+  port + strategy, w/ the interpreter's part, of the device builds configured in DIR (`runtime_archives.txt`,
+  written by `link_check.cmake`), each brought up to date first; a port not configured there is named so.
 * ESP32-S3 (no board): `make fetch-esp32s3 BUILD=DIR` once (Zephyr v4.5.1 +
   `hal_espressif`, Espressif's GCC, clang, QEMU, esptool; 0.75 GB to download, 4 GB
   unpacked; set `ESP32S3` of `tools/zephyr/inputs.rb`), then `make zephyr-esp32s3

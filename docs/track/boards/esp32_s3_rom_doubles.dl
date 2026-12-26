@@ -7,6 +7,9 @@ item(id: :esp32_s3_rom_doubles, title: "The ESP32-S3's arithmetic on doubles com
     Design 33 holds the vectors to the ROM: they run under the emulator, whose ROM is the
     chip's image, and on the board in every run of make board; the record names the ROM's
     revision, and a routine that fails is replaced by the runtime's own (plan E1.3).
+    Until then runtime/ports/esp32s3 lists the 14 helpers as unqualified and says so with
+    SMLM_HELPERS_UNQUALIFIED, which lets the link check of its archive pass. Nothing else
+    stops a firmware from linking that archive, so none ships before the flag is gone.
 
     The same routines have frames of their own that the linked firmware does not hold, so
     the stack's bound reads them from the ROM's image, and a routine that it cannot count

@@ -1,0 +1,12 @@
+item(id: :esp32_s3_runtime_without_profile, title: "The ESP32-S3's runtime is not laid out by a profile", severity: :low) {
+  tag(name: :portability).
+  idea(name: :profile_from_an_older_clang, claim: "Profiles made by a clang no later than Espressif's 22.1.4 lay out this core's archive, and its loop executes fewer instructions and misses the cache less; the tuning programs on the first board, with and without, settle it",
+       verdict: :untested, evidence: "").
+  body(text: """
+    The other device builds are laid out by a profile that make runtime-profile makes with the
+    host's clang (runtime/cmake/profile.cmake). Espressif's clang 22.1.4 refuses one of LLVM 23:
+    "unsupported instrumentation profile format version". So runtime/ports/esp32s3 names no
+    strategy in SMLM_PROFILED. A build step that makes the profile for this core with another
+    clang is worth its cost only with a gain measured on a board (plan E1.12).
+  """).
+}

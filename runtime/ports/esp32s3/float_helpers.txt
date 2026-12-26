@@ -1,0 +1,25 @@
+# The floating-point helpers that the runtime archive references as
+# toolchain.cmake builds it for the ESP32-S3's core, whose FPU has single
+# precision and no division: each operation on a real, the conversions to and
+# from one, and the division of an f32.  The link check admits these and no other.  The archive
+# is linked with none of them: a firmware's link gives them, and a firmware of
+# Zephyr's takes them from the chip's ROM.
+#
+# One helper per line, then its qualification: "qualified" with the run that
+# passed the float vectors through them as a firmware links them, or
+# "unqualified" while no such run exists.  No firmware with float steps ships
+# while a helper that it links is unqualified.
+__adddf3	unqualified
+__divdf3	unqualified
+__divsf3	unqualified
+__eqdf2	unqualified
+__extendsfdf2	unqualified
+__fixdfsi	unqualified
+__floatsidf	unqualified
+__gedf2	unqualified
+__gtdf2	unqualified
+__ledf2	unqualified
+__ltdf2	unqualified
+__muldf3	unqualified
+__subdf3	unqualified
+__truncdfsf2	unqualified

@@ -18,7 +18,7 @@ CBMC ?= cbmc
 # Suites that make gate runs: every suite that exists so far.
 GATE = check-comments check-ascii check-region-authority check-jlink-starts spec check-gen check-runner check-bench check-compiler check-runtime check-isa-search check-avoidable-work check-cbmc \
 	check-end-to-end check-differential check-bench-programs check-smlnj check-smlnj-status \
-	check-qemu check-rp2040 check-nrf54l15 check-cortex-m4f check-alif-hp check-zephyr-esp32s3
+	check-qemu check-rp2040 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3
 
 # A gate host whose platform has no SML/NJ release at the minimum version sets
 # SMLNJ_NOT_RUN to the reason on make's command line: check-smlnj then compares nothing and
@@ -71,7 +71,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2040 build-rp2040 firmware configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 check-zephyr-esp32s3 zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -107,6 +107,9 @@ help:
 	@echo '                           cortex-m4f for the runtime built for a'
 	@echo '                           Cortex-M4 with its FPU, as the nRF52840'
 	@echo '                           has (needs what check C=qemu does);'
+	@echo '                           esp32s3 for the runtime built for the'
+	@echo '                           ESP32-S3 and its link check (needs what'
+	@echo '                           make fetch-esp32s3 fetches);'
 	@echo '                           nrf54l15 for the runtime built for the'
 	@echo '                           Cortex-M33 and its link check, and the'
 	@echo '                           port firmware built and link-checked,'
@@ -141,6 +144,8 @@ help:
 	@echo '                           builds (about 4 GB unpacked), which nothing else needs'
 	@echo 'make zephyr-esp32s3        build Zephyr'"'"'s greeting for the ESP32-S3 from'
 	@echo '                           them and run it in the emulator'
+	@echo 'make runtime-sizes         the runtime'"'"'s bytes by core and strategy, of'
+	@echo '                           the device builds that this BUILD holds'
 	@echo 'make zephyr-app            build one Zephyr application from them'
 	@echo '                           (ZEPHYR_APP=, ZEPHYR_BOARD=)'
 	@echo 'make zephyr-nrf54l15       the Zephyr port'"'"'s test firmware for the'
@@ -208,6 +213,7 @@ check-runner:
 	$(RUBY) tools/zephyr/test_build.rb
 	$(RUBY) tools/zephyr/test_hex_range.rb
 	$(RUBY) tools/zephyr/test_empty_slot.rb
+	$(RUBY) tools/size/test_archives.rb
 	$(RUBY) tools/board/test_measurements.rb
 	$(RUBY) tools/board/test_program_figures.rb
 	$(RUBY) tools/board/test_programs.rb
@@ -457,9 +463,7 @@ gate: $(GATE)
 ifneq ($(SMLNJ_DECLARED),)
 	@printf 'make gate: not run: check-smlnj: %s\n' "$$SMLNJ_NOT_RUN"
 endif
-ifneq ($(filter check-zephyr-esp32s3,$(GATE)),)
-	@sed 's/^/make gate: not run: check-zephyr-esp32s3: /' '$(ESP32S3_NOT_RUN)'
-endif
+	@$(foreach suite,$(filter $(ESP32S3_SUITES),$(GATE)),sed 's/^/make gate: not run: $(suite): /' '$(call esp32s3_not_run,$(suite))' &&) true
 
 check-runtime: $(RUNTIME_BUILDS:%=check-runtime-%)
 
@@ -671,6 +675,32 @@ check-cortex-m4f: configure-cortex-m4f
 	$(CTEST) --test-dir '$(BUILD)/runtime/cortex-m4f' --output-on-failure \
 	    --no-tests=error --timeout 120
 
+# The build for the ESP32-S3's core (runtime/ports/esp32s3): the runtime archive
+# under each of the two dispatch strategies that the compiler builds for it, with
+# the link check on each, and the refusal of the third.  Espressif's clang is one
+# of the inputs of make fetch-esp32s3.
+ESP32S3_CLANG_DIR = $(RUBY) -r ./tools/zephyr/inputs.rb \
+	-e 'puts ZephyrInputs::ESP32S3.tools.fetch(:clang).dir(ARGV.first)' '$(abspath $(BUILD))/external'
+
+configure-esp32s3:
+	clang=$$($(ESP32S3_CLANG_DIR)) && \
+	CC="$$clang/bin/clang" $(CMAKE) -S runtime -B '$(BUILD)/runtime/esp32s3' -G Ninja \
+	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=esp32s3 \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/esp32s3/toolchain.cmake)' \
+	    '-DSMLM_RUBY:STRING=$(RUBY)'
+
+esp32s3: configure-esp32s3
+	$(CMAKE) --build '$(BUILD)/runtime/esp32s3'
+	$(CTEST) --test-dir '$(BUILD)/runtime/esp32s3' --output-on-failure \
+	    --no-tests=error --timeout 120
+
+# The size report of the runtime: the bytes of each archive of the device builds
+# that $(BUILD) holds, brought up to date first, by core and dispatch strategy,
+# with a port that is not configured there named so (tools/size/archives.rb).
+# CC is a clang with LLVM's tools beside it.
+runtime-sizes:
+	$(RUBY) tools/size/archives.rb "$$($(CC) -print-prog-name=llvm-size)" '$(BUILD)/runtime'
+
 # The Alif DevKit's HP core build (runtime/ports/alif-hp): the runtime
 # archive built for the Cortex-M55-HP by CC with toolchain.cmake, its
 # scalar FPU of both precisions and no MVE instruction, under each of the
@@ -747,16 +777,18 @@ zephyr-esp32s3:
 	$(RUBY) tools/zephyr/esp32s3.rb --external '$(abspath $(BUILD))/external' \
 	    --out '$(abspath $(BUILD))/zephyr-esp32s3/hello_world'
 
-# The same as a suite of the gate, on a host that fetched them: without them,
-# as where the vendor has no build for the host, it says that it did not run and
-# why, and make gate's summary repeats it.
-ESP32S3_NOT_RUN = $(BUILD)/zephyr-esp32s3/not_run.txt
-check-zephyr-esp32s3:
-	mkdir -p '$(BUILD)/zephyr-esp32s3'
-	$(RUBY) tools/zephyr/inputs.rb --absent esp32s3 '$(abspath $(BUILD))/external' > '$(ESP32S3_NOT_RUN)'
-	@if test -s '$(ESP32S3_NOT_RUN)'; then \
-	    sed 's/^/check-zephyr-esp32s3: not run: /' '$(ESP32S3_NOT_RUN)'; \
-	else $(MAKE) zephyr-esp32s3; fi
+# The builds for the ESP32-S3 as suites of the gate, on a host that fetched their
+# inputs: without them, as where the vendor has no build for the host, a suite
+# says that it did not run and why, and make gate's summary repeats it.
+ESP32S3_SUITES = check-esp32s3 check-zephyr-esp32s3
+esp32s3_not_run = $(BUILD)/esp32s3/$(1).not_run
+
+$(ESP32S3_SUITES): check-%:
+	mkdir -p '$(BUILD)/esp32s3'
+	$(RUBY) tools/zephyr/inputs.rb --absent esp32s3 '$(abspath $(BUILD))/external' > '$(call esp32s3_not_run,$@)'
+	@if test -s '$(call esp32s3_not_run,$@)'; then \
+	    sed 's/^/$@: not run: /' '$(call esp32s3_not_run,$@)'; \
+	else $(MAKE) $*; fi
 
 # One Zephyr application, by default Zephyr's own greeting, built from
 # those inputs into $(BUILD)/zephyr, offline (tools/zephyr/build.rb).
