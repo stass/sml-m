@@ -80,6 +80,8 @@ chip(name: :rp2040, flash_base: 0x10000000, flash_bytes: 2097152, erase_bytes: 4
      erase: :command, write_bytes: 256, slot_offset: 1048576, capacity: 262144).
 chip(name: :nrf54l15, flash_base: 0, flash_bytes: 1560576, erase_bytes: 4096,
      erase: :fill, write_bytes: 16, slot_offset: 794624, capacity: 262144).
+chip(name: :nrf52840, flash_base: 0, flash_bytes: 1048576, erase_bytes: 4096,
+     erase: :command, write_bytes: 4, slot_offset: 483328, capacity: 262144).
 
 # On a chip with a loader of its own the identity line lies in the
 # firmware's flash too: the bytes that the chip fixes at the start of a
@@ -91,11 +93,16 @@ identity_place(chip: :rp2040, start_bytes: 448, identity_offset: 512).
 
 # Ranges of a chip's flash that belong to something else: on the nRF54L15
 # the first partitions of Zephyr's map, where the firmware is linked, and
-# its storage partition.
+# its storage partition; on the nRF52840 of the Dongle the same, the master
+# boot record below the firmware counted with it, and at the end the loader
+# that the board is delivered with.
 relation kept_range(chip: symbol, name: symbol, offset: integer, bytes: integer) lone per (chip, name).
 
 kept_range(chip: :nrf54l15, name: :firmware, offset: 0, bytes: 794624).
 kept_range(chip: :nrf54l15, name: :storage, offset: 1523712, bytes: 36864).
+kept_range(chip: :nrf52840, name: :firmware, offset: 0, bytes: 483328).
+kept_range(chip: :nrf52840, name: :storage, offset: 901120, bytes: 16384).
+kept_range(chip: :nrf52840, name: :loader, offset: 917504, bytes: 131072).
 
 # A chip's figures for the C: absolute addresses and byte counts, and the
 # rate that loader.dl states.

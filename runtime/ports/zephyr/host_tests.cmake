@@ -10,6 +10,25 @@ add_executable(zephyr_clock ${CMAKE_CURRENT_LIST_DIR}/host/test_clock.c
 target_include_directories(zephyr_clock PRIVATE ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/host)
 add_test(NAME zephyr_clock COMMAND zephyr_clock)
+# The console over USB.  The seeds: a second opening of a line that stayed held
+# missed, a class that takes nothing asked without end, and one asked no more.
+foreach(seed_case IN ITEMS "" "_seed_held_line|smlm_zephyr_usb_opening.. == 2"
+    "_seed_asks_on|a callback without end" "_seed_asks_no_more|got_only.much.")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name zephyr_usb${seed})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_usb.c
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/usb.c)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/host)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		string(TOUPPER "SMLM_ZEPHYR${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "line [0-9]+: ${seed_case}")
+	endif()
+endforeach()
 # The outputs, from each board's table to Zephyr's interface.  The seeds: a high
 # time above the period passed on; a start that does not wait until the unit is
 # still; a new period written under a wave; a light's sense forgotten; and a unit
@@ -109,6 +128,33 @@ set_tests_properties(zephyr_dongle_seed_lit_high PROPERTIES
 # driver that shifts a count into the scale where it should spread it, a glue that
 # waits for the converter for good, and one that asks for a conversion beside one
 # that has not ended.
+# The ready-made firmware, whose test make check runs with the images that the
+# checkout's compiler makes.
+foreach(name IN ITEMS zephyr_ready zephyr_ready_seed_not_installed
+    zephyr_ready_seed_no_word)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_ready.c
+	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/port.c
+	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/pwm.c
+	    ${smlm_zephyr_dir}/nrf52840dongle/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/nrf52840dongle ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/readymade)
+	target_compile_definitions(${name} PRIVATE
+	    "SMLM_READY_BOARD=\"nRF52840-Dongle\"" "SMLM_READY_RELEASE=\"0.1\"")
+	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_slot)
+endforeach()
+target_compile_definitions(zephyr_ready_seed_not_installed PRIVATE
+    SMLM_ZEPHYR_SEED_NOT_INSTALLED)
+target_compile_definitions(zephyr_ready_seed_no_word PRIVATE
+    SMLM_ZEPHYR_SEED_NO_WORD)
+
 function(smlm_zephyr_analog_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_analog.c
 	    ${smlm_zephyr_dir}/glue/analog.c ${smlm_zephyr_dir}/analog.c
@@ -228,15 +274,22 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf_crystal.c,firmware/source.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf_crystal.c,firmware/source.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION
     "glue/thread.c: includes hal/nrf_grtc.h")
 add_test(NAME zephyr_flash_chokepoint COMMAND ${smlm_check} zephyr_flash
-    ${PROJECT_SOURCE_DIR}/ports/zephyr firmware/radio.c)
+    ${PROJECT_SOURCE_DIR}/ports/zephyr firmware/radio.c,glue/slot.c)
 add_test(NAME zephyr_flash_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_flash ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_flash_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION "glue/store.c: names flash_area_write")
+add_test(NAME zephyr_slot_chokepoint COMMAND ${smlm_check} zephyr_slot
+    ${PROJECT_SOURCE_DIR}/ports/zephyr
+    ready.c,smlm_zephyr_ready.h,glue/slot.c,glue/thread.c,host/test_ready.c)
+add_test(NAME zephyr_slot_chokepoint_seed_refused COMMAND ${smlm_check}
+    zephyr_slot ${smlm_seeds} glue/board.c)
+set_tests_properties(zephyr_slot_chokepoint_seed_refused PROPERTIES
+    PASS_REGULAR_EXPRESSION "glue/store.c: names smlm_zephyr_slot_write")

@@ -494,9 +494,13 @@ app-images: image-tools
 	    runtime/test/device_apps/dongle/nothing.sml '$(dir $(APP_IMAGES))dongle_nothing.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/dongle/colors.toml \
 	    runtime/test/device_apps/dongle/colors.sml '$(dir $(APP_IMAGES))dongle_colors.img'
-	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_ready \
+	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
+	    '$(DONGLE_ARENA)'
+	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' \
+	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
 	    '$(DONGLE_ARENA)'
 	set -e; for board in alif-hp nrf54l15; do \
 	    mkdir -p '$(dir $(APP_IMAGES))'"$$board"; \
@@ -879,7 +883,8 @@ board-nrf54l15: check-nrf54l15 board-host-smlm
 
 # The Zephyr port on a Cortex-M4 with its FPU: the port's cases in firmware for
 # QEMU's mps2-an386, run there, functional results alone; and the firmware of the
-# nRF52840 Dongle with each of its programs, as $(BUILD)/zephyr/dongle_PROGRAM.hex, whose
+# nRF52840 Dongle with each of its programs, as $(BUILD)/zephyr/dongle_PROGRAM.hex, and
+# the ready-made firmware, dongle_ready.hex, whose
 # every byte is checked to lie in the firmware's range of flash before the file is
 # put there.  The check states the range itself, so a devicetree that moved it is
 # refused.
@@ -915,8 +920,8 @@ zephyr-qemu: $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) board-host-smlm
 	    --logs '$(BUILD)/zephyr-qemu/logs' --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' \
 	    --cases '$(ZEPHYR_QEMU_CASES)'
 
-.PHONY: zephyr-dongle-archives $(DONGLE_PROGRAMS:%=zephyr-dongle-%)
-zephyr-dongle: $(DONGLE_PROGRAMS:%=zephyr-dongle-%)
+.PHONY: zephyr-dongle-archives zephyr-dongle-ready $(DONGLE_PROGRAMS:%=zephyr-dongle-%)
+zephyr-dongle: $(DONGLE_PROGRAMS:%=zephyr-dongle-%) zephyr-dongle-ready
 
 $(DONGLE_PROGRAMS:%=zephyr-dongle-%): zephyr-dongle-%: zephyr-dongle-archives
 	rm -f '$(BUILD)/zephyr/dongle_$*.hex'
@@ -925,9 +930,17 @@ $(DONGLE_PROGRAMS:%=zephyr-dongle-%): zephyr-dongle-%: zephyr-dongle-archives
 	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/dongle_$*/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/dongle_$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/dongle_$*.hex'
 
+zephyr-dongle-ready: zephyr-dongle-archives
+	rm -f '$(BUILD)/zephyr/dongle_ready.hex'
+	$(call zephyr_m4f,nrf52840dongle/nrf52840,runtime/ports/zephyr/firmware/ready,$(abspath $(BUILD))/zephyr/dongle_ready,ports/cortex-m4f/libsmlm_zephyr_dongle_ready libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro) \
+	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c'
+	$(call zephyr_m4f_stack,$(BUILD)/zephyr/dongle_ready,--targets runtime/ports/zephyr/stack_targets_ready.txt)
+	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex' '$(BUILD)/zephyr/dongle_ready.hex'
+
 zephyr-dongle-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds smlm_slot \
-	    $(DONGLE_PROGRAMS:%=smlm_zephyr_dongle_%) smlmicro_stack_ir
+	    smlm_run_lines smlm_zephyr_dongle_ready $(DONGLE_PROGRAMS:%=smlm_zephyr_dongle_%) smlmicro_stack_ir
 
 # The Zephyr port's cases on the same board, from the firmware that
 # zephyr-nrf54l15 builds.

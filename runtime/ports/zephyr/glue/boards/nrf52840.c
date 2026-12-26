@@ -12,6 +12,11 @@
 
 #include "board.h"
 #include "channel_pad.h"
+#ifdef CONFIG_SMLMICRO_READY
+#include <hal/nrf_power.h>
+
+#include "smlm_zephyr_ready.h"
+#endif
 
 /*
  * A tick is one of the counter that counts while the chip sleeps: a faster
@@ -40,4 +45,41 @@ BUILD_ASSERT(DT_PROP_LEN(DT_PATH(zephyr_user), pwms) ==
 BUILD_ASSERT(DARK_CHANNEL_IS(0, SMLM_ZEPHYR_LD2_RED), "the red PWM channel");
 BUILD_ASSERT(DARK_CHANNEL_IS(1, SMLM_ZEPHYR_LD2_GREEN), "the green PWM channel");
 BUILD_ASSERT(DARK_CHANNEL_IS(2, SMLM_ZEPHYR_LD2_BLUE), "the blue PWM channel");
+#endif
+
+#ifdef CONFIG_SMLMICRO_READY
+/*
+ * A register that keeps its value over a reset by software.  The delivered loader
+ * goes by it where its bits 7 to 3 are 10101 and leaves it alone elsewhere.
+ */
+#define	KEPT		1	/* GPREGRET2 */
+#define	OUR_RESET	0x5C
+
+smlm_zephyr_start_t
+smlm_zephyr_board_start(void)
+{
+	const uint32_t reasons = nrf_power_resetreas_get(NRF_POWER);
+	/* A core that locks up is reset at once, before the watchdog would. */
+	const uint32_t failure = NRF_POWER_RESETREAS_DOG_MASK |
+	    NRF_POWER_RESETREAS_LOCKUP_MASK;
+	const uint32_t named = NRF_POWER_RESETREAS_RESETPIN_MASK |
+	    failure | NRF_POWER_RESETREAS_SREQ_MASK;
+	const bool ours = nrf_power_gpregret_get(NRF_POWER, KEPT) == OUR_RESET;
+
+	nrf_power_resetreas_clear(NRF_POWER, reasons);
+	nrf_power_gpregret_set(NRF_POWER, KEPT, 0);
+	/* The chip records no reason for a start by power. */
+	return ((smlm_zephyr_start_t){ .power = reasons == 0,
+	    .pin = (reasons & NRF_POWER_RESETREAS_RESETPIN_MASK) != 0,
+	    .watchdog = (reasons & failure) != 0,
+	    .software = (reasons & NRF_POWER_RESETREAS_SREQ_MASK) != 0,
+	    .other = (reasons & ~named) != 0, .ours = ours });
+}
+
+void
+smlm_zephyr_restart(void)
+{
+	nrf_power_gpregret_set(NRF_POWER, KEPT, OUR_RESET);
+	smlm_zephyr_reset_now();
+}
 #endif

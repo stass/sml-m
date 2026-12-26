@@ -20,10 +20,13 @@ loader_constant(name: :report_interval_ms, value: 1000).  # from the end of one 
 loader_constant(name: :load_deadline_ms, value: 120000).  # the life of a load mode that was asked for
 
 # The chips whose boards load over their serial port, and the rate of that
-# port, which the firmware and the computer both set.
+# port, which the firmware and the computer both set. The nRF52840's port is a
+# USB device of the firmware's own, where the computer sets a rate and nothing
+# goes by it.
 relation serial_chip(chip: symbol, baud: 1..0xFFFFFFFF) lone per chip.
 
 serial_chip(chip: :nrf54l15, baud: 1000000).
+serial_chip(chip: :nrf52840, baud: 115200).
 
 chip_figure(chip: c, name: "_console_baud", value: r) if serial_chip(chip: c, baud: r).
 
@@ -190,6 +193,8 @@ forbid data_not_groups if loader_constant(name: :data_bytes, value: b), q = b / 
 # The characters of the largest load, each frame with its answer, and the
 # time that they take at the port's rate, ten bits a character. Half
 # of the deadline is for the turns of the line, the memory and lost frames.
+# A port that is a USB device does not wait for its rate: its time is what a
+# wire of that rate would take, which the deadline allows for as well.
 relation load_wire(chip: symbol, characters: integer, ms: integer) lone per chip.
 
 load_wire(chip: c, characters: n, ms: t) if

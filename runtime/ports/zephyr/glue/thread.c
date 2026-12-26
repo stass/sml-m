@@ -16,10 +16,28 @@
 #include <zephyr/sys/reboot.h>
 
 #include "smlm_zephyr.h"
+#ifdef CONFIG_SMLMICRO_READY
+#include "smlm_zephyr_ready.h"
+#endif
 
 /* Undefined at boot: the engine clears what it hands out. */
 static uint8_t smlm_zephyr_arena_bytes[CONFIG_SMLMICRO_ARENA_BYTES]
     __noinit __aligned(8);
+
+#ifdef CONFIG_SMLMICRO_READY
+/*
+ * What one start leaves for the next, which a loader of the board may run
+ * between: the link (mark.ld) holds it away from both ends of RAM, where such a
+ * loader has its variables and its stack.
+ */
+uint8_t smlm_zephyr_mark_at[SMLM_ZEPHYR_MARK_BYTES] __noinit __aligned(4);
+
+uint8_t *
+smlm_zephyr_mark(void)
+{
+	return (smlm_zephyr_mark_at);
+}
+#endif
 
 /*
  * The modes the engine computes in, in the thread's own floating-point

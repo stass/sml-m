@@ -1,0 +1,12 @@
+# Beside stack_targets.txt, for the ready-made firmware: Zephyr's drivers of the
+# GPIO ports, the flash, the watchdog and the USB serial device.
+smlm_zephyr_watchdog_start: wdt_nrf_install_timeout wdt_nrf_setup wdt_nrf_feed
+smlm_zephyr_watchdog_feed: wdt_nrf_feed
+flash_area_erase: flash_nrf_erase
+flash_area_write: flash_nrf_write
+z_impl_uart_irq_tx_enable.constprop.0: cdc_acm_irq_tx_enable
+# What the firmware hands its loader, and the restart that its reader of a
+# request is handed.
+smlm_loader_begin: now_ms
+smlm_loader_pass: restart_board erase_unit write_blocks read_bytes receive send now_ms
+smlm_restart_with_mark: restart_board

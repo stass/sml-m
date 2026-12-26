@@ -54,6 +54,20 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_PWM)
 		zephyr_library_sources(glue/pwm.c)
 	endif()
+	if(CONFIG_SMLMICRO_READY)
+		if(NOT CONFIG_SOC_NRF52840 OR NOT SMLMICRO_SLOT_INCLUDE)
+			message(FATAL_ERROR "SMLMicro has the ready-made firmware "
+			    "for the nRF52840, and needs SMLMICRO_SLOT_INCLUDE, the "
+			    "directory of the generated smlm_slot.h")
+		endif()
+		zephyr_library_sources(glue/slot.c glue/usb.c glue/watchdog.c)
+		# The generated header is of the runtime's language, not Zephyr's.
+		set_property(SOURCE glue/slot.c APPEND PROPERTY COMPILE_OPTIONS
+		    -std=gnu2x)
+		set_property(SOURCE glue/slot.c APPEND PROPERTY INCLUDE_DIRECTORIES
+		    ${SMLMICRO_SLOT_INCLUDE})
+		zephyr_linker_sources(SECTIONS glue/mark.ld)
+	endif()
 	if(CONFIG_SMLMICRO_PINS)
 		zephyr_library_sources(glue/pins.c)
 	endif()

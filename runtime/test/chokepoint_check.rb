@@ -164,6 +164,12 @@ module ChokepointCheck
       verb: "names",
       guards: "reach Zephyr's flash interface"
     ),
+    "zephyr_slot" => Rule.new(
+      files: "**/*.{c,h,inc,def}",
+      pattern: /\b(?<name>smlm_zephyr_slot_(?:erase|write)|smlm_zephyr_mark)(?=[ \t]*\()/,
+      verb: "names",
+      guards: "write a loaded program's slot or the mark of a load"
+    ),
     "shape_table" => Rule.new(
       files: OPENING_FILES,
       pattern: defining("ADMISSION"),

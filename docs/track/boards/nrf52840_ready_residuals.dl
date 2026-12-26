@@ -1,0 +1,11 @@
+item(id: :nrf52840_ready_residuals, title: "What the review of the Dongle's ready-made firmware left", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    The stack of the kernel's work queue carries USB's start, its serial class and the reader
+    of a request in 4,096 bytes, and no build computes its bound as it does the engine
+    thread's. The watchdog's period stands in tools/smlm/serial_board.c (WATCHDOG_MS) and in
+    runtime/ports/zephyr/smlm_zephyr_ready.h: it belongs in spec/slot, as the load mode's
+    deadline does. The firmware's range stands in the Makefile's check on purpose, so that a
+    devicetree that moved it is refused, and could come from spec/slot's kept ranges.
+    """).
+}

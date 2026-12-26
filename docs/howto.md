@@ -4564,6 +4564,16 @@ Run from repo root.
   needs an arena over 96 KB, or it is refused: `CONFIG_SMLMICRO_ARENA_BYTES`.
   Host test `host/test_app.c` (ctest `zephyr_dongle`: table; with the images: in
   `make app-images`).
+  Ready-made firmware (programs over its own USB; user page `docs/dongle.md`): `make
+  zephyr-dongle-ready` -> `BUILD/zephyr/dongle_ready.hex`; loop + both modes
+  `zephyr/ready.c`, its glue `smlm_zephyr_ready.h` = `glue/{slot,usb,watchdog}.c` +
+  `glue/boards/nrf52840.c` (why the board started, the one restart); project
+  `zephyr/firmware/ready/`; new indirect call on the engine thread ->
+  `stack_targets_ready.txt`. Host test `host/test_ready.c` (one process per start; w/
+  its seeds: `host/test_ready.rb`, in `make app-images`); `glue/usb.c` over a fake class:
+  `host/test_usb.c` (ctest `zephyr_usb`). Trap: Nordic's loader
+  compares its firmware's CRC at each start, so nothing in the file's range may
+  ever be written; RESET = that loader, not a restart.
 * The Zephyr port's cases on a Cortex-M4 without a board: `make -j5 zephyr-qemu`
   (`ZEPHYR_QEMU_CASES`; one build: `zephyr-qemu-clock`; suite
   `tools/board/zephyr_qemu_suite.rb`, logs `BUILD/zephyr-qemu/logs`). Its kernel
@@ -4992,11 +5002,12 @@ Run from repo root.
   the RP2040's read only, or a port at its board's rate;
   `usb_devices_{macos,linux,freebsd}.c` = the list (IOKit, sysfs, sysctl
   `dev.umass|umodem.N`; `usb_text.c` reads the last).
-  Board on a serial port (nRF54L15): `serial_board.{h,c}` = listening,
+  Board on a serial port (nRF54L15; nRF52840 Dongle, whose port `leaves` w/ each
+  reset: `come_back`, `wait_for_name`): `serial_board.{h,c}` = listening,
   request, frames, starting over, over `board_host_t`'s port calls
   (`board_work.h` = the command shared w/ `board.c`; `stay()` is common);
   a rate without a case in `speed_of` (`console.c`) is refused on Linux
-  (`test_port_rate` opens at the one bridge's rate: a second one w/ another
+  (`test_port_rate` opens at the nRF54L15 bridge's rate: a bridge w/ another
   rate joins it). A pseudo-terminal takes 1,000,000 baud on macOS + Linux; FreeBSD's answers
   success and stays at 115,200;
   `board_lines.{h,c}` = reader of single lines (who the board is, the
