@@ -40,11 +40,11 @@ module ZephyrNrf54l15Suite
     end
   end
 
-  # Faulted, with the kernel's reason.
-  def faulted(reason)
+  # Faulted, with one of the kernel's reasons.
+  def faulted(*reasons)
     lambda do |report, _context|
       S.outcome(:faulted).call(report) ||
-        (S.word(report, "fault reason") == reason ? nil : "not the kernel's reason #{reason}")
+        (reasons.include?(S.word(report, "fault reason")) ? nil : "not the kernel's reason #{reasons.join(' or ')}")
     end
   end
 
@@ -85,7 +85,8 @@ module ZephyrNrf54l15Suite
     *S::SCRIPTS.map { |name, *ends| S.plain_case("scripted #{name}, on air", "radio_script_#{name}", S.script(name, *ends)) },
     plain("radio_masked", seconds: 90), plain("radio_stop", seconds: 320),
     S.plain_case("an undefined instruction, on air", "radio_fault", faulted(0x24)),
-    S.plain_case("seed: a clock that masks interrupts for longer than the radio allows", "radio_seed_lock", faulted(3), seconds: 10),
+    # Whichever of the controller's checks sees the delay first: an oops or an undefined instruction.
+    S.plain_case("seed: a clock that masks interrupts for longer than the radio allows", "radio_seed_lock", faulted(3, 0x24), seconds: 10),
     S.plain_case("seed: a clock that leaves the radio too little", "radio_seed_hold",
                  failed_by(/\Amasked: longer than the radio allows/), seconds: 90),
     S.plain_case("seed: settings in a loaded program's range", "radio_seed_settings",
