@@ -4241,8 +4241,8 @@ Run from repo root.
   `smlm_ready_report_radio`. Indirect calls: `stack_targets_bluetooth.txt`.
   Board case `advertises` (`test_advertises.c`: no receiver needed; threads, quiet, second engine, full table).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
-  `ports/pins/color_led.{h,c}` over four functions of the port,
-  `smlm_color_led_{store,off,start,ring}`, and one report from its handler,
+  `ports/pins/color_led.{h,c}` over five functions of the port,
+  `smlm_color_led_{store,off,start,darken,ring}`, and one report from its handler,
   `smlm_color_led_ended`; signals its watch (`refused` -> `tell`) once the frame is the
   program's, only after a refused set or show; `color_led.h` has the contract, the timing constants and
   the board's rows (`SMLM_COLOR_LED_UNIT`, `SMLM_COLOR_LED_ENTRY`: a unit = pad +
@@ -4252,6 +4252,15 @@ Run from repo root.
   with such an LED links too; seeds = edits of the driver's text
   (`color_led_seeds.rb`). Rename an operation: the toml, the driver's table and the
   test's `set`/`show`.
+  HUB75 panel of 64x32 = such a strip: `ports/pins/hub75.{h,c}` gives `color_led.c` its
+  port functions (all but `ring`) over a chip's block, eight `smlm_hub75_block_*` of
+  `hub75.h` (none written yet); two frames, the order of the 65 transfers = `plane_at`,
+  a row's light = `FIRST_LIT`, `LIT`. The chip's handler -> `smlm_hub75_interrupted`; whoever
+  runs the engine asks `smlm_hub75_look`; fatal hook = `smlm_hub75_dark`; board:
+  `SMLM_HUB75_PANEL`, `SMLM_HUB75_ENTRY`. Tests: `runtime/test/test_hub75.c` over
+  `hub75_stand_in.{h,c}` (DMA that follows the links, panel that shifts, latches and adds up
+  light); seeds `hub75_seeds.rb`. A new source with textual seeds: a table handed to
+  `runtime/test/seeded_source.rb`.
   RP2040: `rp2040/color_led.c` = a PIO0 machine + the DMA channel of its number
   per generator, program ours, interrupt PIO0_IRQ_<machine> on only while a frame is
   out (= `smlm_rp2040_quiet` false; `init` refuses); a board declares one with

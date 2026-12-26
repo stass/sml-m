@@ -5,14 +5,15 @@
  */
 
 /*
- * Color LEDs on every port: the one driver of the kind ColorLed.strip, the three
+ * Color LEDs on every port: the one driver of the kind ColorLed.strip, the
  * functions that a port gives it and the report that it takes, and the rows of
  * which a board's table is made.
  *
  * What makes the signal is a generator, which serves one strip at a time and has
- * one frame, the colors of the strip's pixels in the form that the port's block
+ * a frame, the colors of the strip's pixels in the form that the port's block
  * sends.  The frame is the program's or the wire's: the driver changes it only
- * while no frame is out, and the block reads it only from a start to its report.
+ * while no frame is out, and the block reads it only from a start to its report.  A
+ * block that goes on sending after the report reads a second frame, the port's own.
  */
 
 #ifndef SMLM_COLOR_LED_H
@@ -71,7 +72,7 @@ typedef struct smlm_color_led_strip {
 } smlm_color_led_strip_t;
 
 /*
- * The port's side.  None of the four waits, and none is called while a frame of
+ * The port's side.  None of these waits, and none is called while a frame of
  * the generator is out.
  *
  * smlm_color_led_store keeps the pixel at place, from 0: its bytes are those of
@@ -85,10 +86,18 @@ typedef struct smlm_color_led_strip {
  * frame's first pixels, each of bytes bytes, 3 or 4, with no work of the
  * processor for a bit or a pixel.  Once the last bit is out and the line has been
  * low for the latch time, and not before, the port's handler calls
- * smlm_color_led_ended once.  The handler interrupts the engine's thread, on its
- * core.  smlm_color_led_ended may start the next frame before it returns, so the
- * handler has done with its interrupt by then; where it starts none, the generator
- * is quiet from its return.
+ * smlm_color_led_ended once.  LEDs that keep no color are sent the frame again and
+ * again, and the call comes once it is sent in place of the one before and the
+ * storage that is the program's holds the same pixels.  The handler interrupts the
+ * engine's thread, on its core.  smlm_color_led_ended may start the next frame
+ * before it returns, so the handler has done with its interrupt by then; where it
+ * starts none, the generator is quiet from its return.
+ *
+ * smlm_color_led_darken makes the LEDs dark, with the frame all off, and answers
+ * whether a frame is out for it.  LEDs that keep their colors are sent the frame, as
+ * smlm_color_led_start does with the same arguments, and it is out until its report.
+ * Those that keep none are no longer sent any: they are dark at the return, and no
+ * report follows.
  *
  * smlm_color_led_ring rings the port's doorbell, from the handler or the engine's
  * thread.
@@ -100,6 +109,8 @@ void		smlm_color_led_store(const smlm_color_led_port_t *port,
 		    uint32_t place, uint32_t wire);
 void		smlm_color_led_off(const smlm_color_led_port_t *port);
 void		smlm_color_led_start(smlm_color_led_generator_t *generator,
+		    uint32_t pin, uint32_t pixels, uint32_t bytes);
+bool		smlm_color_led_darken(smlm_color_led_generator_t *generator,
 		    uint32_t pin, uint32_t pixels, uint32_t bytes);
 void		smlm_color_led_ring(void);
 void		smlm_color_led_ended(smlm_color_led_generator_t *generator);
@@ -130,6 +141,16 @@ extern const uint8_t	smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip];
  */
 #define	SMLM_COLOR_LED_ENTRY(in, printed, pad, by, least_order,		\
 	    greatest_order)						\
+	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, least_order,	\
+	    greatest_order, 1, smlm_color_led_every_end,		\
+	    SMLM_KINDS_ENDS_ColorLed_strip)
+
+/*
+ * The same of a generator that asks for more: the least pixels, and the count end
+ * policies that it admits, of the array policies.
+ */
+#define	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, least_order,	\
+	    greatest_order, least_pixels, policies, count)		\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip],	\
 	    .calls = smlm_color_led_calls, .reset = smlm_color_led_reset, \
 	    .state = &(smlm_color_led_strip_t){				\
@@ -140,9 +161,8 @@ extern const uint8_t	smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip];
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = {		\
 		    (least_order), (greatest_order) },			\
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = {	\
-		    1, by##_pixels } },					\
-	    .ends = smlm_color_led_every_end,				\
-	    .end_count = SMLM_KINDS_ENDS_ColorLed_strip,		\
+		    (least_pixels), by##_pixels } },			\
+	    .ends = (policies), .end_count = (count),			\
 	    .unit = (in), .places = 1 },
 
 #endif /* !SMLM_COLOR_LED_H */

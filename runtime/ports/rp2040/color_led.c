@@ -189,6 +189,15 @@ smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
 	    DMA_CH0_CTRL_TRIG_EN_BITS;
 }
 
+/* The LEDs keep their colors, so they are sent the frame. */
+bool
+smlm_color_led_darken(smlm_color_led_generator_t *generator, uint32_t pin,
+    uint32_t pixels, uint32_t bytes)
+{
+	smlm_color_led_start(generator, pin, pixels, bytes);
+	return (true);
+}
+
 /*
  * The machine's interrupt, whose line is on only while a frame is out.  A line
  * that stayed pending after its flag was cleared is no second end.

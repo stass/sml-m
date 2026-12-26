@@ -56,6 +56,14 @@ smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
 	smlm_pin_drive(pin, false);
 }
 
+bool
+smlm_color_led_darken(smlm_color_led_generator_t *generator, uint32_t pin,
+    uint32_t pixels, uint32_t bytes)
+{
+	smlm_color_led_start(generator, pin, pixels, bytes);
+	return (true);
+}
+
 void
 smlm_color_led_ring(void)
 {

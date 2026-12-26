@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# frozen_string_literal: true
+
+# hub75_seeds.rb SOURCE OUT NAME
+#
+# Writes the driver of a HUB75 panel with the fault NAME to OUT, for the test that
+# must fail over it.
+
+require_relative "seeded_source"
+
+SEEDS = {
+  # A new list that still leads to the frame that the program gets.
+  "left_open" => { "atomic_store(&frame->list[LAST].next, frame->list);\n" => "\n" },
+  # The old list pointed at the new one while that still leads back.
+  "stores_exchanged" => {
+    "atomic_store(&frame->list[LAST].next, frame->list);\n" => "\n",
+    "atomic_store(&shown_frame(panel)->list[LAST].next, frame->list);" =>
+      "atomic_store(&shown_frame(panel)->list[LAST].next, frame->list);\n\t" \
+      "atomic_store(&frame->list[LAST].next, frame->list);"
+  },
+  # The proof taken from the first end after a show.
+  "first_end" => { "if (last == &drawn_frame(panel)->list[LAST])" => "if (atomic_load(&panel->generator->frame) != 0)" },
+  "copied_twice" => {
+    "memcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));" =>
+      "for (int i = 0; i < 2; i++)\n\t\tmemcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));"
+  },
+  # A list that stops while its rows are lit.
+  "stopped_lit" => {
+    "smlm_hub75_block_dark();\n\tsmlm_hub75_block_stop();" => "smlm_hub75_block_stop();\n\tsmlm_hub75_block_dark();"
+  },
+  # A look that finds every list well.
+  "no_look" => { "return (atomic_exchange(&panel->alive, 0) != 0);" => "return (true);" },
+  "judged_at_once" => { "atomic_store(&panel->alive, 1);\n\t\tatomic_store(&panel->running, 1);" =>
+    "atomic_store(&panel->running, 1);" },
+  # The line given to the words while the panel holds rows of an earlier holder.
+  "lit_at_once" => { "smlm_hub75_block_report(true);" => "smlm_hub75_block_report(true);\n\tsmlm_hub75_block_light();" },
+  # A plane's first row lit as if it were of that plane.
+  "row_of_its_plane" => { "latched = plane_at((place + LAST) % SMLM_HUB75_TRANSFERS);" => "(void)0;" }
+}.freeze
+
+SeededSource.write(SEEDS, ARGV)

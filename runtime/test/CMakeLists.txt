@@ -2264,7 +2264,7 @@ foreach(seed_case IN ITEMS "long_write_cut|test_writes"
 		    COMMAND ${SMLM_RUBY}
 		        ${CMAKE_CURRENT_SOURCE_DIR}/characteristic_seeds.rb
 		        ${driver} ${seeded} ${seed}
-		    DEPENDS ${driver} characteristic_seeds.rb VERBATIM)
+		    DEPENDS ${driver} characteristic_seeds.rb seeded_source.rb VERBATIM)
 		smlm_characteristic_test(${name} ${seeded})
 		target_sources(${name} PRIVATE ${seeded})
 		set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
@@ -2307,13 +2307,56 @@ foreach(seed_case IN ITEMS "set_through|test_frame" "show_through|test_frame"
 	add_custom_command(OUTPUT ${seeded}
 	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/color_led_seeds.rb
 	        ${driver} ${seeded} ${seed}
-	    DEPENDS ${driver} color_led_seeds.rb VERBATIM)
+	    DEPENDS ${driver} color_led_seeds.rb seeded_source.rb VERBATIM)
 	smlm_color_led_test(${name} ${seeded})
 	target_sources(${name} PRIVATE ${seeded})
 	set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*test_color_led\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# The driver of a HUB75 panel (ports/pins/hub75.c) under the driver of color LEDs
+# and over a stand-in of the block and the panel, and its seeded faults, each
+# written by hub75_seeds.rb, which passes only if the named case fails.
+function(smlm_hub75_test name source)
+	if(NOT TARGET ${name})
+		add_executable(${name} test_hub75.c)
+	endif()
+	target_sources(${name} PRIVATE hub75_stand_in.c
+	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c)
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
+	target_compile_definitions(${name} PRIVATE SMLM_HUB75_SOURCE="${source}"
+	    SMLM_COLOR_LED_SOURCE="${PROJECT_SOURCE_DIR}/ports/pins/color_led.c")
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds)
+endfunction()
+set(driver ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
+smlm_hub75_test(test_hub75 ${driver})
+foreach(seed_case IN ITEMS "left_open|test_shows"
+    "stores_exchanged|test_shows" "first_end|test_shows"
+    "copied_twice|test_counts" "stopped_lit|test_fatal" "no_look|test_look"
+    "judged_at_once|test_look_at_new_list" "lit_at_once|test_start"
+    "row_of_its_plane|test_start")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(name test_hub75_seed_${seed})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/hub75_${seed}.c)
+	add_custom_command(OUTPUT ${seeded}
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/hub75_seeds.rb
+	        ${driver} ${seeded} ${seed}
+	    DEPENDS ${driver} hub75_seeds.rb seeded_source.rb VERBATIM)
+	smlm_hub75_test(${name} ${seeded})
+	target_sources(${name} PRIVATE ${seeded})
+	set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_hub75\\.c:[0-9]+")
 	if(SMLM_SANITIZE)
 		set_tests_properties(${name} PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")

@@ -56,12 +56,26 @@ wire_of(uint32_t color, uint32_t order)
 	return (green << 24 | red << 16 | blue << 8 | white);
 }
 
-/* Hands the frame to the wire, for SHOWN or DARK. */
-static void
-send(smlm_color_led_generator_t *g, uint32_t frame)
+/* The bytes of a pixel on the wire. */
+static uint32_t
+bytes_of(const smlm_color_led_generator_t *g)
 {
+	return (has_white(g->order) ? 4 : 3);
+}
+
+/*
+ * Turns every pixel off and makes the strip dark.  Returns whether a frame is out
+ * for that, which is then a frame, SHOWN or DARK; otherwise it is the program's.
+ */
+static bool
+darken(smlm_color_led_generator_t *g, uint32_t frame)
+{
+	smlm_color_led_off(g->port);
 	atomic_store(&g->frame, frame);
-	smlm_color_led_start(g, g->pin, g->pixels, has_white(g->order) ? 4 : 3);
+	if (smlm_color_led_darken(g, g->pin, g->pixels, bytes_of(g)))
+		return (true);
+	atomic_store(&g->frame, PROGRAMS);
+	return (false);
 }
 
 /*
@@ -98,11 +112,14 @@ refuse(smlm_color_led_generator_t *g, uint32_t status)
 static void
 settle(smlm_color_led_generator_t *g)
 {
-	smlm_color_led_off(g->port);
-	if (g->end == SMLM_KINDS_END_ColorLed_strip_off)
-		send(g, DARK);
-	else
-		atomic_store(&g->ending, 0);
+	if (g->end == SMLM_KINDS_END_ColorLed_strip_off) {
+		if (darken(g, DARK))
+			return;
+		smlm_pin_release(g->pin);
+	} else {
+		smlm_color_led_off(g->port);
+	}
+	atomic_store(&g->ending, 0);
 }
 
 static uint64_t
@@ -129,7 +146,8 @@ strip_show(void *state, uint32_t first, uint32_t second, uint32_t third)
 	(void)third;
 	if (atomic_load(&g->frame) != PROGRAMS)
 		return (refuse(g, SMLM_KINDS_ERROR_ColorLed_strip_show_Busy));
-	send(g, SHOWN);
+	atomic_store(&g->frame, SHOWN);
+	smlm_color_led_start(g, g->pin, g->pixels, bytes_of(g));
 	return (0);
 }
 
@@ -159,8 +177,7 @@ smlm_color_led_configure(void *state, const int64_t parameters[],
 	g->order = (uint32_t)
 	    parameters[SMLM_KINDS_PARAMETER_ColorLed_strip_order];
 	g->end = end;
-	smlm_color_led_off(g->port);
-	send(g, SHOWN);
+	(void)darken(g, SHOWN);
 }
 
 void

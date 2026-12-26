@@ -1,0 +1,287 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * The driver of a HUB75 panel: hub75.h.
+ *
+ * While the columns of a pair of rows are shifted in, the LEDs show the pair that the
+ * panel latched before it.  So in the time of a transfer's first pair they show the
+ * last one of the transfer before, and must be lit as long as that one's plane asks.
+ * A plane has its words once, for all of its places in the list, so all of these must
+ * follow planes that are lit for the same time.
+ */
+
+#include <string.h>
+
+#include "hub75.h"
+
+enum {
+	/* The color lines of a half. */
+	COLORS = SMLM_HUB75_RED | SMLM_HUB75_GREEN | SMLM_HUB75_BLUE,
+	LAST = SMLM_HUB75_TRANSFERS - 1,
+
+	/*
+	 * The clocks of a row in which the LEDs are lit, from FIRST_LIT on: a
+	 * multiple of four, for the two planes that are lit for less.  The LEDs are
+	 * off for a while before the latch, which comes with the last column, and
+	 * after the address has changed behind it.
+	 */
+	FIRST_LIT = 1,
+	LIT = 60,
+	LATCHED = SMLM_HUB75_COLUMNS - 1,
+	WHOLE = 2,			/* the lowest plane that is lit for all LIT */
+};
+static_assert(LIT % (1 << WHOLE) == 0, "each plane's time in whole clocks");
+static_assert(FIRST_LIT + LIT < LATCHED, "dark before the latch");
+
+const uint8_t smlm_hub75_ends[1] = { SMLM_KINDS_END_ColorLed_strip_off };
+
+/*
+ * The plane of the transfer at place.  The two planes that are lit for less are each
+ * followed by one that is sent once, and every other plane by one that is lit for
+ * all LIT.  The planes that are sent more than once lie evenly between each other,
+ * twice in the same order.
+ */
+static uint32_t
+plane_at(uint32_t place)
+{
+	static const uint8_t once[SMLM_HUB75_ONCE] = { 1, 0, 2 };
+	enum { REST = (SMLM_HUB75_TRANSFERS - SMLM_HUB75_ONCE) / 2 };
+
+	if (place < SMLM_HUB75_ONCE)
+		return (once[place]);
+	return (SMLM_HUB75_PLANES - 1 -
+	    (uint32_t)__builtin_ctz((place - SMLM_HUB75_ONCE) % REST + 1));
+}
+
+/*
+ * How long the LEDs are lit while the columns of pair are shifted in.  Any place of
+ * the plane tells what it follows.
+ */
+static uint32_t
+lit_clocks(uint32_t plane, uint32_t pair)
+{
+	uint32_t latched = plane;	/* the plane that the LEDs show */
+	uint32_t place = 0;
+
+	if (pair == 0) {
+		while (plane_at(place) != plane)
+			place++;
+		latched = plane_at((place + LAST) % SMLM_HUB75_TRANSFERS);
+	}
+	return (latched < WHOLE ? LIT >> (WHOLE - latched) : LIT);
+}
+
+/* Writes the words of a plane with no color. */
+static void
+build_plane(uint16_t words[SMLM_HUB75_PAIRS][SMLM_HUB75_CLOCKS], uint32_t plane)
+{
+	for (uint32_t pair = 0; pair < SMLM_HUB75_PAIRS; pair++) {
+		const uint32_t lit = lit_clocks(plane, pair);
+		const uint32_t before =
+		    (pair + SMLM_HUB75_PAIRS - 1) % SMLM_HUB75_PAIRS;
+
+		for (uint32_t clock = 0; clock < SMLM_HUB75_CLOCKS; clock++) {
+			uint32_t word = SMLM_HUB75_DARK;
+
+			if (clock >= FIRST_LIT && clock < FIRST_LIT + lit)
+				word = 0;
+			if (clock == LATCHED)
+				word |= SMLM_HUB75_LATCH;
+			word |= (clock <= LATCHED ? before : pair) <<
+			    SMLM_HUB75_ADDRESS_SHIFT;
+			words[pair][clock] = (uint16_t)word;
+		}
+	}
+}
+
+/* Writes what no show changes: a frame's words but for the colors, and its list. */
+static void
+build(smlm_hub75_frame_t *frame)
+{
+	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++)
+		build_plane(frame->words[plane], plane);
+	for (uint32_t place = 0; place <= LAST; place++) {
+		smlm_hub75_transfer_t *const transfer = &frame->list[place];
+
+		transfer->control = smlm_hub75_block_control(
+		    sizeof(frame->words[0]), place == LAST);
+		transfer->words = frame->words[plane_at(place)][0];
+		atomic_store(&transfer->next,
+		    &frame->list[(place + 1) % SMLM_HUB75_TRANSFERS]);
+	}
+}
+
+/* The frame that the program writes. */
+static smlm_hub75_frame_t *
+drawn_frame(smlm_hub75_t *panel)
+{
+	return (&panel->frames[atomic_load(&panel->drawn)]);
+}
+
+/* The other one, which the block sends if it sends any. */
+static smlm_hub75_frame_t *
+shown_frame(smlm_hub75_t *panel)
+{
+	return (&panel->frames[1 - atomic_load(&panel->drawn)]);
+}
+
+/* A bit of each color in each plane; the bytes are green, red and blue. */
+void
+smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
+    uint32_t wire)
+{
+	smlm_hub75_frame_t *const frame = drawn_frame(port->panel);
+	const uint32_t row = place / SMLM_HUB75_COLUMNS;
+	const uint32_t column = place % SMLM_HUB75_COLUMNS;
+	const uint32_t half = row < SMLM_HUB75_PAIRS ? 0 : SMLM_HUB75_LOWER_SHIFT;
+
+	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++) {
+		uint16_t *const word =
+		    &frame->words[plane][row % SMLM_HUB75_PAIRS][column];
+		const uint32_t bits =
+		    (wire >> 16 >> plane & 1) * SMLM_HUB75_RED |
+		    (wire >> 24 >> plane & 1) * SMLM_HUB75_GREEN |
+		    (wire >> 8 >> plane & 1) * SMLM_HUB75_BLUE;
+
+		*word = (uint16_t)(
+		    (*word & ~((uint32_t)COLORS << half)) | bits << half);
+	}
+}
+
+void
+smlm_color_led_off(const smlm_color_led_port_t *port)
+{
+	smlm_hub75_frame_t *const frame = drawn_frame(port->panel);
+	const uint32_t colors = COLORS | COLORS << SMLM_HUB75_LOWER_SHIFT;
+
+	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++)
+		for (uint32_t pair = 0; pair < SMLM_HUB75_PAIRS; pair++)
+			for (uint32_t i = 0; i < SMLM_HUB75_CLOCKS; i++)
+				frame->words[plane][pair][i] &= (uint16_t)~colors;
+}
+
+/*
+ * The two stores of a show.  The program's list still leads to the shown one, from
+ * the show before, so it is closed on itself first: the DMA that came to it by the
+ * second store could otherwise go back to the frame that the program gets.
+ */
+static void
+link_lists(smlm_hub75_t *panel)
+{
+	smlm_hub75_frame_t *const frame = drawn_frame(panel);
+
+	atomic_store(&frame->list[LAST].next, frame->list);
+	atomic_store(&shown_frame(panel)->list[LAST].next, frame->list);
+}
+
+void
+smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
+    uint32_t pixels, uint32_t bytes)
+{
+	smlm_hub75_t *const panel = generator->port->panel;
+
+	(void)pin;
+	(void)pixels;
+	(void)bytes;
+	panel->generator = generator;
+	link_lists(panel);
+	if (atomic_load(&panel->running) == 0) {
+		/* A new list has until the look after the next one to end. */
+		atomic_store(&panel->alive, 1);
+		atomic_store(&panel->running, 1);
+		smlm_hub75_block_start(drawn_frame(panel)->list);
+	}
+	smlm_hub75_block_report(true);
+}
+
+/*
+ * The one way to stop: with the line still low, a pair of rows would stay lit.  A
+ * proof that came between the steps would give the line away again.
+ */
+void
+smlm_hub75_dark(void)
+{
+	smlm_hub75_block_report(false);
+	smlm_hub75_block_dark();
+	smlm_hub75_block_stop();
+}
+
+bool
+smlm_color_led_darken(smlm_color_led_generator_t *generator, uint32_t pin,
+    uint32_t pixels, uint32_t bytes)
+{
+	smlm_hub75_t *const panel = generator->port->panel;
+
+	(void)pin;
+	(void)pixels;
+	(void)bytes;
+	smlm_hub75_dark();
+	atomic_store(&panel->running, 0);
+	if (!panel->built) {
+		build(&panel->frames[0]);
+		build(&panel->frames[1]);
+		panel->built = true;
+	}
+	return (false);
+}
+
+/*
+ * The DMA is in the new list, which leads to itself alone: the shown frame becomes
+ * the program's, with the same picture, and no more ends are of interest.  The line is
+ * the block's from the first such proof on, since the panel has no row of an earlier
+ * holder any more, unless a holder's end has waited for the proof and stopped the
+ * list.
+ */
+static void
+change_frames(smlm_hub75_t *panel)
+{
+	smlm_hub75_frame_t *const shown = shown_frame(panel);
+
+	smlm_hub75_block_report(false);
+	memcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));
+	atomic_store(&panel->drawn, 1 - atomic_load(&panel->drawn));
+	smlm_color_led_ended(panel->generator);
+	if (atomic_load(&panel->running) != 0)
+		smlm_hub75_block_light();
+}
+
+void
+smlm_hub75_interrupted(smlm_hub75_t *panel)
+{
+	const smlm_hub75_transfer_t *last;
+
+	/* The list is still to run, so the next looks find that it does not. */
+	if (smlm_hub75_block_failed()) {
+		smlm_hub75_dark();
+		return;
+	}
+	last = smlm_hub75_block_ended();
+	if (last == NULL)
+		return;
+	atomic_store(&panel->alive, 1);
+	/*
+	 * The DMA reads a link before it needs it, so the first list that ends after
+	 * a show may be the old one, and go round once more.  Only the program's
+	 * list is proof, and only a show sends it.
+	 */
+	if (last == &drawn_frame(panel)->list[LAST])
+		change_frames(panel);
+}
+
+/*
+ * A report that the look takes is lost to the handler, which has the next one, a
+ * refresh later.
+ */
+bool
+smlm_hub75_look(smlm_hub75_t *panel)
+{
+	if (atomic_load(&panel->running) == 0)
+		return (true);
+	if (smlm_hub75_block_ended() != NULL)
+		atomic_store(&panel->alive, 1);
+	return (atomic_exchange(&panel->alive, 0) != 0);
+}

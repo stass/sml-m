@@ -2,8 +2,9 @@
 # frozen_string_literal: true
 
 # Writes a characteristic's source with one fault planted in it, for the case that
-# finds the fault: ruby characteristic_seeds.rb SOURCE OUT SEED.  A text to be
-# replaced that does not stand in the source once is an error.
+# finds the fault: ruby characteristic_seeds.rb SOURCE OUT SEED.
+
+require_relative "seeded_source"
 
 STORE = "keep(&c->value, write->bytes, write->count);"
 SPLIT = "\n\tsmlm_bluetooth_unlock();\n\tsmlm_bluetooth_lock();"
@@ -56,11 +57,4 @@ SEEDS = {
   "copied_twice" => { STORE => "#{STORE}\n\t#{STORE}" }
 }.freeze
 
-source, out, name = ARGV
-text = File.read(source)
-SEEDS.fetch(name).each do |from, to|
-  raise "#{name}: the source has #{text.scan(from).size} times: #{from}" unless text.scan(from).one?
-
-  text = text.sub(from) { to }
-end
-File.write(out, text)
+SeededSource.write(SEEDS, ARGV)

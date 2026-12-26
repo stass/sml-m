@@ -3,7 +3,9 @@
 # color_led_seeds.rb SOURCE OUT NAME
 #
 # Writes the driver of color LEDs with the fault NAME to OUT, for the test that
-# must fail over it.  An edit whose text the driver no longer has once is refused.
+# must fail over it.
+
+require_relative "seeded_source"
 
 SEEDS = {
   # A store of a pixel while the frame is on the wire.
@@ -16,12 +18,10 @@ SEEDS = {
   "greatest_length" => { "index >= g->pixels" => "index >= 65535" },
   # An end under hold that leaves its frame to the next holder.
   "frame_kept" => {
-    "settle(smlm_color_led_generator_t *g)\n{\n\tsmlm_color_led_off" =>
-      "settle(smlm_color_led_generator_t *g)\n{\n\t" \
-      "if (g->end == SMLM_KINDS_END_ColorLed_strip_off)\n\t\tsmlm_color_led_off"
+    "} else {\n\t\tsmlm_color_led_off(g->port);" => "} else {"
   },
   # An end that sends no dark frame, whatever the policy.
-  "end_skipped" => { "if (g->end == SMLM_KINDS_END_ColorLed_strip_off)\n\t\tsend" => "if (false)\n\t\tsend" },
+  "end_skipped" => { "if (darken(g, DARK))" => "if (false)" },
   # A reset that looks for a frame before it leaves its mark.
   "looks_first" => {
     "atomic_store(&g->ending, 1);" =>
@@ -42,11 +42,4 @@ SEEDS = {
   }
 }.freeze
 
-source, out, name = ARGV
-text = File.read(source)
-SEEDS.fetch(name).each do |from, to|
-  raise "#{name}: the driver has #{text.scan(from).size} times: #{from}" unless text.scan(from).one?
-
-  text = text.sub(from) { to }
-end
-File.write(out, text)
+SeededSource.write(SEEDS, ARGV)

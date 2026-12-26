@@ -54,6 +54,16 @@ interrupted(void)
 #define	smlm_color_led_start(generator, pin, pixels, bytes)		\
 	(smlm_color_led_start((generator), (pin), (pixels), (bytes)),	\
 	interrupted())
+static bool
+darken_and_interrupt(smlm_color_led_generator_t *generator, uint32_t pin,
+    uint32_t pixels, uint32_t bytes)
+{
+	const bool out = smlm_color_led_darken(generator, pin, pixels, bytes);
+
+	interrupted();
+	return (out);
+}
+#define	smlm_color_led_darken	darken_and_interrupt
 
 #include SMLM_COLOR_LED_SOURCE
 
