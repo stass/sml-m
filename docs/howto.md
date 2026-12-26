@@ -4083,6 +4083,17 @@ Run from repo root.
   `spec/ownership`, whose every row `runtime/test/test_bus.c` checks
   (`tools/gen/bus_vectors.rb`); new state or event: spec first. Seeds =
   `SMLM_BUS_SEED_*`.
+* **The advertisement** (design 31): `ports/bluetooth/packets.{h,c}` = the one calculation of
+  both packets (`smlm_advertisement_lay`: `smlm_advertisement_lines_t`, what the bindings state, + the data;
+  a count above `SMLM_BLUETOOTH_PACKET_BYTES` = does not fit, so a check measures w/ it too);
+  `ports/bluetooth/advertisement.{h,c}` = what is wanted, handed over, outstanding, + the pause
+  after a refusal. Engine side: `lend_room`, `accept`, `discard`, `reset`. The driver's thread:
+  `take` -> hand to the stack -> `ended`, until `take` answers null; then wait for `wake` or
+  `*again` (ms). The port's side =
+  `ports/bluetooth/bluetooth_port.h` (lock, unlock, wake), one for all of that directory. The caller supplies the default name.
+  Vectors = every case of `spec/bluetooth/cases` (`tools/gen/advertisement_vectors.rb`);
+  `runtime/test/test_advertisement.c` interrupts at every lock + every step of an update.
+  Seeds = `SMLM_ADVERTISEMENT_SEED_*`.
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions of the port,
   `smlm_color_led_{store,off,start,ring}`, and one report from its handler,

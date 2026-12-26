@@ -1,0 +1,11 @@
+item(id: :short_identifier_base_as_text, title: "The end of a short identifier's long form reaches C as text, not as bytes", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    spec/bluetooth states the last 12 bytes of a short identifier's long form as hexadecimal digits,
+    and tools/gen renders them as a string (SMLM_BLUETOOTH_BASE_END), so the packets' calculation
+    compares bytes with digits (are_digits in runtime/ports/bluetooth/packets.c). The board's own
+    check and the table of a radio's driver ask the same question of an identifier. With the first
+    of them: render a text constant of bytes as an array in C, so that the question is one memcmp,
+    and give it one home for the three.
+    """).
+}

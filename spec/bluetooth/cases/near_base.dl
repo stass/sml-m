@@ -1,0 +1,13 @@
+# An identifier that differs from the long form of a short one in its last
+# byte alone is no short one, and goes out whole.
+
+app(name: :beacon, load: 1).
+
+binding(index: 0, app: :beacon, policy: 0, setting: 0).
+advertisement(binding: 0, name: "506f726368",  # Porch
+              listed: "", key: "0000180f00001000800000805f9b34fa", bytes: 1).
+
+advertised(bytes: "63").
+expected_packet(packet: :advertisement, moment: :empty, bytes: "020104").
+expected_packet(packet: :advertisement, moment: :full, bytes: "0201041221fa349b5f80000080001000000f18000000").
+expected_packet(packet: :advertisement, moment: :now, bytes: "0201041221fa349b5f80000080001000000f18000063").

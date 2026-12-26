@@ -390,6 +390,30 @@ target_include_directories(smlm_bus_vectors INTERFACE ${smlm_bus_vectors_dir})
 add_library(smlm_bus INTERFACE)
 target_sources(smlm_bus INTERFACE ${PROJECT_SOURCE_DIR}/ports/bus/bus.c)
 target_include_directories(smlm_bus INTERFACE ${PROJECT_SOURCE_DIR}/ports/bus)
+# The packets that the specification of Bluetooth makes of each of its boards,
+# for test_advertisement; and the advertisement itself, sources of the ports.
+set(smlm_advertisement_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/advertisement)
+file(GLOB smlm_bluetooth_cases CONFIGURE_DEPENDS
+    ${smlm_root}/spec/bluetooth/cases/*.dl)
+add_custom_command(
+    OUTPUT ${smlm_advertisement_vectors_dir}/smlm_advertisement_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/advertisement_vectors.rb
+        ${smlm_advertisement_vectors_dir}
+    DEPENDS ${smlm_root}/tools/gen/advertisement_vectors.rb
+        ${smlm_root}/tools/gen/gen.rb ${smlm_root}/spec/bluetooth/bluetooth.dl
+        ${smlm_bluetooth_cases}
+    COMMENT "Generating the vectors of spec/bluetooth's packets"
+    VERBATIM)
+add_library(smlm_advertisement_vectors INTERFACE
+    ${smlm_advertisement_vectors_dir}/smlm_advertisement_vectors.h)
+target_include_directories(smlm_advertisement_vectors INTERFACE
+    ${smlm_advertisement_vectors_dir})
+add_library(smlm_advertisement INTERFACE)
+target_sources(smlm_advertisement INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
+target_include_directories(smlm_advertisement INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
 add_library(smlm_sched_traces INTERFACE
     ${smlm_traces_dir}/smlm_sched_traces.h)
 target_include_directories(smlm_sched_traces INTERFACE ${smlm_traces_dir})
@@ -431,6 +455,8 @@ target_link_libraries(test_settings PRIVATE smlm_container_samples)
 target_link_libraries(test_scoped_ends PRIVATE smlm_container_samples
     smlm_device_traces smlm_bus)
 target_link_libraries(test_bus PRIVATE smlm_bus_vectors smlm_bus)
+target_link_libraries(test_advertisement PRIVATE smlm_advertisement_vectors
+    smlm_advertisement)
 target_link_libraries(test_timers PRIVATE smlm_timer_vectors
     smlm_container_samples)
 target_link_libraries(test_sched_replay PRIVATE smlm_sched_traces)
@@ -3069,6 +3095,35 @@ foreach(row IN ITEMS "QUIET_UNTESTED|test_scoped_ends|test_model_traces"
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*${source}\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# The seeded faults of the advertisement (ports/bluetooth/packets.c and
+# advertisement.c), each of which passes only if the named case fails: a list
+# always marked complete; a name cut short; an update for each call; one whose
+# packets are not those of the thread's copy; an update's end that settles what a
+# reset made outstanding; a refused update tried again without the pause; and one
+# that counts as taken.
+foreach(row IN ITEMS "ALWAYS_COMPLETE|test_packets" "NAME_CUT|test_packets"
+    "EVERY_CALL|test_burst" "NO_COPY|test_changes_at_each_step"
+    "END_SETTLES|test_changes_at_each_step"
+    "NO_PAUSE|test_refused" "NO_PAUSE|test_refused_for_good"
+    "REFUSED_SETTLES|test_refused")
+	string(REPLACE "|" ";" row "${row}")
+	list(GET row 0 seed)
+	list(GET row 1 case)
+	string(TOLOWER "test_advertisement_seed_${seed}_${case}" name)
+	add_executable(${name} test_advertisement.c)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_ADVERTISEMENT_SEED_${seed})
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_tables
+	    smlm_advertisement_vectors smlm_advertisement smlmicro)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_advertisement\\.c:[0-9]+")
 	if(SMLM_SANITIZE)
 		set_tests_properties(${name} PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")

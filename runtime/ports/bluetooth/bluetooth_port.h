@@ -1,0 +1,30 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * What a port gives the code that keeps a board's side of Bluetooth: one lock
+ * among the engine's thread, the radio stack's contexts and the driver's
+ * thread, and a wake of the last.  None but the lock waits.
+ */
+
+#ifndef SMLM_BLUETOOTH_PORT_H
+#define	SMLM_BLUETOOTH_PORT_H
+
+/*
+ * Keeps every other context from running a function of that code until unlock.
+ * In between is at most a comparison and a copy of one value or of the data,
+ * and no call of the port.
+ */
+void	smlm_bluetooth_lock(void);
+void	smlm_bluetooth_unlock(void);
+
+/*
+ * Has the driver's thread look for work, if it already runs then once more
+ * after that.
+ */
+void	smlm_bluetooth_wake(void);
+
+#endif /* !SMLM_BLUETOOTH_PORT_H */

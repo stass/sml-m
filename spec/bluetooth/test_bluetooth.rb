@@ -150,13 +150,13 @@ class TestBluetooth < Minitest::Test
                              list_of_another_app: [%i[packet_differs advertisement empty]] }],
     empty_data_field_at_start: [[["data_at(moment: :now, bytes: b)",
                                   "data_at(moment: :empty, bytes: \"\") if advertisement(key: k), k != \"\".\ndata_at(moment: :now, bytes: b)"]],
-                                %i[both_widths porch].to_h { [_1, [[:packet_differs, :advertisement, :empty]]] }],
+                                %i[beacon both_widths brim near_base porch].to_h { [_1, [[:packet_differs, :advertisement, :empty]]] }],
     broadcaster_that_is_found: [[["sort(name: :broadcaster, flags: 0x04)", "sort(name: :broadcaster, flags: 0x06)"]],
-                                { porch: %i[empty full now].map { [:packet_differs, :advertisement, _1] } }],
+                                %i[beacon near_base porch].to_h { |board| [board, %i[empty full now].map { [:packet_differs, :advertisement, _1] }] }],
     address_in_lower_case: [[["upper(hex(a, 4))", "hex(a, 4)"]],
-                            %i[battery sensor].to_h { [_1, [[:packet_differs, :scan_answer, :empty]]] }],
+                            { battery: :empty, beacon: :now, sensor: :empty }.transform_values { [[:packet_differs, :scan_answer, _1]] }],
     company_as_written: [[["cat(substr(k, 3, 2), substr(k, 1, 2), b)", "cat(k, b)"]],
-                         { maker: %i[full now].map { [:packet_differs, :advertisement, _1] } }],
+                         %i[beacon maker].to_h { |board| [board, %i[full now].map { [:packet_differs, :advertisement, _1] }] }],
     order_of_bindings: [[["load: l, place: q), q < p.", "load: l, place: q), q < p, p < q."],
                          ["load: l, place: p), c < b.", "load: l), c < b, p >= 0."]],
                         { two_apps: (0..7).map { [:table_differs, _1] } }],
@@ -294,7 +294,8 @@ class TestBluetooth < Minitest::Test
   # A case states no identifier but one that the names give, one that
   # Bluetooth assigned, or the one of 32 bits.
   def test_cases_state_derived_or_short_identifiers
-    derived = database(CASES.fetch(:identifiers)).check!.rows(:derived).map(&:identifier) << "1234180f#{BASE}"
+    stated = ["1234180f#{BASE}", BATTERY.sub(/b\z/, "a")]
+    derived = database(CASES.fetch(:identifiers)).check!.rows(:derived).map(&:identifier) + stated
     CASES.each do |name, facts|
       next if name == :identifiers
 

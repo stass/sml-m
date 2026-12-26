@@ -1,0 +1,14 @@
+# A maker's beacon that nobody connects to: the most data that a board can
+# have, under the maker's number, and the default name.
+
+app(name: :beacon, load: 1).
+
+binding(index: 0, app: :beacon, policy: 0, setting: 0).
+advertisement(binding: 0, name: "", listed: "", key: "0059", bytes: 24).
+
+address_end(value: 0x3F2A).
+advertised(bytes: "0102030405060708090a0b0c0d0e0f101112131415161718").
+expected_packet(packet: :advertisement, moment: :empty, bytes: "020104").
+expected_packet(packet: :advertisement, moment: :full, bytes: "0201041bff5900000000000000000000000000000000000000000000000000").
+expected_packet(packet: :advertisement, moment: :now, bytes: "0201041bff59000102030405060708090a0b0c0d0e0f101112131415161718").
+expected_packet(packet: :scan_answer, moment: :now, bytes: "0e09534d4c4d6963726f2d33463241").

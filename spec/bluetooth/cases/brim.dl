@@ -1,0 +1,29 @@
+# Both packets filled to their last byte: the greatest name; and a list of
+# the one short service, complete though a long one is left out of it, beside
+# data under an identifier of the person's own. The program advertises no
+# bytes, which sends the field with its identifier.
+
+app(name: :hall, load: 1).
+
+binding(index: 0, app: :hall, policy: 0, setting: 0).
+characteristic(binding: 0, service: "0000180f00001000800000805f9b34fb",
+               identifier: "00002a1900001000800000805f9b34fb", bytes: 1, first: "64",
+               description: "6c6576656c", place: 0).  # level
+allows(binding: 0, right: :read).
+
+binding(index: 1, app: :hall, policy: 0, setting: 0).
+characteristic(binding: 1, service: "321630de24e15ba1918fd611654781c7",
+               identifier: "c329853705375a12836bd7fdfc04564a", bytes: 1, first: "",
+               description: "6272696768746e657373", place: 0).  # brightness
+allows(binding: 1, right: :write).
+
+binding(index: 2, app: :hall, policy: 0, setting: 0).
+advertisement(binding: 2, name: "546865726d6f6d65746572206f6620746865206e6f7274682068616c6c",  # Thermometer of the north hall
+              listed: "0000180f00001000800000805f9b34fb",
+              key: "d72681eb1c235315a7be7a7596be08c5", bytes: 6).
+
+advertised(bytes: "").
+expected_packet(packet: :advertisement, moment: :empty, bytes: "02010603030f18").
+expected_packet(packet: :advertisement, moment: :full, bytes: "0201061721c508be96757abea71553231ceb8126d700000000000003030f18").
+expected_packet(packet: :advertisement, moment: :now, bytes: "0201061121c508be96757abea71553231ceb8126d703030f18").
+expected_packet(packet: :scan_answer, moment: :now, bytes: "1e09546865726d6f6d65746572206f6620746865206e6f7274682068616c6c").
