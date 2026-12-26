@@ -3,5 +3,11 @@ item(id: :esp32_s3_atomics_at_start, title: "The ESP32-S3's compare-and-swap fau
   body(text: """
     Under the emulator s32c1i faulted until the start code wrote ATOMCTL. What the chip's ROM and
     Zephyr's start leave there is not verified; the engine posts events through atomics.
+
+    Under Espressif's QEMU 9.2.2-20261109, started by the chip's own ROM, an application of Zephyr
+    v4.5.1 finds 0x15 there in main(), and a compare-and-swap on a word in internal RAM succeeds.
+    The linked firmware holds no instruction that writes the register, so the value is from
+    before it: the ROM's start or the emulator's reset. Left: the engine's posting cases in the
+    emulator (plan E1.3), and the value on a chip (plan E1.9).
   """).
 }
