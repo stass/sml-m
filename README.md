@@ -18,7 +18,9 @@ What works today:
 - applications of several processes that send each other messages and wait for
   answers, with timers and deadlines;
 - `Process.sleep`, which pauses one process while the others go on;
-- starting a process again after it stopped at a mistake.
+- starting a process again after it stopped at a mistake;
+- Bluetooth on Nordic's boards: a program offers values that a phone reads and
+  writes, or tells everybody nearby a reading.
 
 | Where | What works there |
 |---|---|
@@ -26,8 +28,8 @@ What works today:
 | QEMU `mps3-an547` | the tests; no devices |
 | Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, PWM, analog inputs |
 | Raspberry Pi Pico (RP2040) | built like the KB2040's firmware, without the color LED; not tried on a Pico |
-| Nordic nRF54L15-PDK (Cortex-M33) | input and output pins, its four buttons among them, in test firmware only |
-| the same board under Zephyr | test firmware only; input and output pins, its four buttons among them, and two LEDs as PWM; the runtime runs beside a Bluetooth radio that advertises |
+| Nordic nRF52840 Dongle (Cortex-M4) | your own programs, loaded over USB with `smlm run`; input and output pins, the light LD1 among them, the color light as PWM, the chip's temperature, Bluetooth, tried with a laptop |
+| Nordic nRF54L15-PDK (Cortex-M33) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its four buttons among them, two LEDs as PWM, an analog input, the chip's temperature, Bluetooth, to which nobody has connected yet |
 | Alif Ensemble DevKit (Cortex-M55) | input and output pins, in test firmware only |
 
 What is not there yet:
@@ -36,14 +38,15 @@ What is not there yet:
   repository;
 - serial lines, I2C and SPI on any board;
 - printing, files, storage and networks for programs;
-- a command that loads your own program onto the Nordic or the Alif board;
+- a command that loads your own program onto the Alif board;
 - low-power sleep modes;
 - starting a whole application again after a mistake;
 - a ready way to embed the runtime in a C program: the header
   [`smlmicro.h`](runtime/include/smlmicro.h) exists, but there is no example
   or package.
 
-To see an LED blink on a board, start at [Blink an LED](docs/first-blink.md).
+To see an LED blink on a board, start at [Blink an LED](docs/first-blink.md) with a
+KB2040, and with one of Nordic's boards at [its own page](#documents).
 
 ## Features
 
@@ -209,7 +212,8 @@ which pin of the board that is:
 led = "D7"
 ```
 
-With SMLMicro's firmware on a KB2040 ([how](docs/first-blink.md)):
+With SMLMicro's firmware on a KB2040 ([how](docs/first-blink.md)), and with another
+name of a pin on the [Dongle](docs/dongle.md) and the [nRF54L15-PDK](docs/nrf54l15.md):
 
 ```sh
 smlm new blink    # makes a directory blink with this program and project file
@@ -222,7 +226,9 @@ The program stays on the board and starts again whenever the board has power.
 
 - **Other devices.** On the KB2040 a project file can also name the color LED
   (`ColorLed.strip`), a pin that makes a PWM wave (`Pwm.output`) and a pin that
-  measures a voltage ([`Analog.input`](docs/language/analog.md)).
+  measures a voltage ([`Analog.input`](docs/language/analog.md)). On Nordic's boards
+  it can name the [chip's temperature](docs/language/temperature.md) and values for a
+  phone.
 - **A device can say when it is ready.** With
   [`Process.watch`](docs/language/watching.md) a program gets a message when an
   operation that a busy color LED refused is worth another attempt.
@@ -240,6 +246,8 @@ The program stays on the board and starts again whenever the board has power.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
 - [docs/first-blink.md](docs/first-blink.md): from a board in its box to a
   blinking LED, for somebody new to all this.
+- [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
+  Bluetooth among them.
 - [docs/language/](docs/language): notes for programmers: how to write a process
   that [waits in several steps](docs/language/waiting.md),
   [regions and locality](docs/language/locality.md),
