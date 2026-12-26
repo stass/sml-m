@@ -98,8 +98,11 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 	port_input_t *const in = context;
 	size_t count = 0;
 
-	REQUIRE(port == 3 && wait_ms > 0);
+	REQUIRE(port == 3 && wait_ms >= 0);
 	REQUIRE(in->now < LONGEST_MS);
+	/* This port kept nothing from before it was opened. */
+	if (wait_ms == 0)
+		return (0);
 	while (count < room && in->given < in->size &&
 	    in->bytes[in->given] != 0)
 		bytes[count++] = in->bytes[in->given++];

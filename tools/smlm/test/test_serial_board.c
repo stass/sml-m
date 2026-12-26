@@ -149,6 +149,23 @@ test_silent_ports(smlm_unit_t *unit)
 	desk_clear();
 }
 
+/* What a bridge kept from before its port was opened says nothing of now. */
+static void
+test_kept_words(smlm_unit_t *unit)
+{
+	lay();
+	desk.ports[0] = DESK_KEPT;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
+	/* Nor when it is read only after others had their turn. */
+	desk.port_count = 4;
+	desk.ports[0] = desk.ports[1] = desk.ports[2] = DESK_SILENT;
+	desk.ports[3] = DESK_KEPT;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, desk.wrote[3], 0);
+	desk_clear();
+}
+
 static void
 test_closed_ports(smlm_unit_t *unit)
 {
@@ -1005,6 +1022,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_load),
 	SMLM_UNIT_CASE(test_stop),
 	SMLM_UNIT_CASE(test_silent_ports),
+	SMLM_UNIT_CASE(test_kept_words),
 	SMLM_UNIT_CASE(test_closed_ports),
 	SMLM_UNIT_CASE(test_board_count),
 	SMLM_UNIT_CASE(test_unfit),

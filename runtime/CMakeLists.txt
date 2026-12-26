@@ -586,7 +586,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	endforeach()
 
 	# The seeded faults of a load over a serial port (SMLM_SERIAL_SEED_*),
-	# built and judged alike: a port taken for a board that said nothing, a
+	# built and judged alike: a port taken for a board that said nothing, one
+	# taken for a board by words kept from before its opening, a
 	# loader's line and a report taken without the command's number, a request
 	# without the newline before it, a request to a port that came back and
 	# has not said who the board is, a failure of the firmware after the
@@ -596,6 +597,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "radio_unwaited|test_radio_of_image|says"
 	    "radio_stale|test_radio_cut|says_last"
 	    "unheard|test_silent_ports|desk.wrote.0. is [0-9]+, expected 0"
+	    "kept_heard|test_kept_words|run.SMALL. is [0-9]+, expected [0-9]+"
 	    "any_number|test_forged_lines|desk.astray is [0-9]+, expected 0"
 	    "any_report|test_forged_report|desk_holds.NULL, 0."
 	    "no_newline|test_half_a_line|desk.now < "

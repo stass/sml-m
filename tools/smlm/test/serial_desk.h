@@ -41,12 +41,13 @@ typedef enum desk_port {
 	DESK_SILENT,		/* nothing that speaks */
 	DESK_TEXT,		/* another firmware's text */
 	DESK_ANOTHER,		/* a second board, which only says who it is */
+	DESK_KEPT,		/* a board's word kept from before, then nothing */
 	DESK_HELD,		/* a port that another program holds */
 	DESK_FORBIDDEN,		/* a port of a group that the person is not in */
 	DESK_RATELESS,		/* a port that does not take the rate */
 } desk_port_t;
 
-#define	DESK_PORTS	3
+#define	DESK_PORTS	4
 #define	DESK_WIRE	8192
 
 /* Bytes under way, each with the time in microseconds when it is there. */
@@ -109,6 +110,7 @@ typedef struct desk {
 	size_t			port_count;
 	desk_port_t		ports[DESK_PORTS];
 	bool			open[DESK_PORTS];
+	bool			gave[DESK_PORTS];	/* what a DESK_KEPT kept */
 	int			wrote[DESK_PORTS];
 	bool			unplugged;
 	bool			leaves;		/* the port, at each reset */

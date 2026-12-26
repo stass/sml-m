@@ -416,6 +416,7 @@ open_port(void *context, const serial_port_t *port, board_port_t *out)
 		return (-1);
 	}
 	desk.open[number] = true;
+	desk.gave[number] = false;
 	desk.opens++;
 	/* Nobody read what the board said before its port was open. */
 	if (desk.leaves)
@@ -440,6 +441,11 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 	if (desk.swapped && desk.returns != 0) {
 		desk.now = until;
 		return (0);
+	}
+	if (desk.ports[port] == DESK_KEPT && !desk.gave[port]) {
+		desk.gave[port] = true;
+		memcpy(bytes, "\n" BOARD_IDENTITY, sizeof(BOARD_IDENTITY));
+		return ((int)sizeof(BOARD_IDENTITY));
 	}
 	if (desk.ports[port] != DESK_BOARD) {
 		desk.now = until;

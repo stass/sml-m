@@ -21,6 +21,18 @@ enum {
 	LISTEN_MS = 3 * SMLM_SLOT_REPORT_INTERVAL_MS,
 	/* Of that, on one port before the next has its turn. */
 	TURN_MS = 20,
+	/*
+	 * A bridge gives at its port's opening what it kept while nobody had the
+	 * port, and a line sent to the board in the first moments can be lost.
+	 * What it kept is there by then, and no longer than this.
+	 */
+	KEPT_MS = 50,
+#ifdef SMLM_SERIAL_SEED_KEPT_HEARD
+	/* Seeded fault: a board's old word is taken for its answer. */
+	KEPT_BYTES = 0,
+#else
+	KEPT_BYTES = 65536,
+#endif
 	/* The list of ports, while one of them is being attached. */
 	SETTLE_MS = 5000,
 	POLL_MS = 100,
@@ -107,6 +119,34 @@ typedef struct listener {
 	smlm_slot_identity_t	identity;
 	board_lines_t		lines;
 } listener_t;
+
+/*
+ * Drops what the bridges kept from before their ports were opened, so that what
+ * is heard from here on was said since.  A board's own port keeps nothing, and its
+ * report comes at the opening.  The bound is one of bytes, not of time: it holds
+ * however long this program is kept from running.
+ */
+static void
+drop_kept(const board_t *b, const serial_ports_t *ports, const listener_t *all)
+{
+	uint8_t bytes[256];
+
+	if (ports->count > 0)
+		b->host->sleep_ms(b->host->context, KEPT_MS);
+	for (size_t i = 0; i < ports->count; i++) {
+		if (all[i].port == -1 || ports->items[i].bridge->leaves)
+			continue;
+		for (size_t dropped = 0; dropped < KEPT_BYTES;) {
+			const int count = b->host->read_port(b->host->context,
+			    all[i].port, bytes, sizeof(bytes), 0);
+
+			/* Listening finds a port that went away. */
+			if (count <= 0)
+				break;
+			dropped += (size_t)count;
+		}
+	}
+}
 
 /* Listens to the port for one turn. */
 static void
@@ -232,6 +272,7 @@ serial_board_find(board_t *b, size_t others)
 		all[i].identity.format = SMLM_SLOT_FORMAT;
 #endif
 	}
+	drop_kept(b, &ports, all);
 	listened = listen_to_all(b, all, ports.count);
 	heard = count_heard(o, &ports, all, &found);
 	o->devices = others + heard;
