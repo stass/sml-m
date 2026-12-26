@@ -8,7 +8,7 @@ item(id: :bangle_js_2, title: "Support for the Bangle.js 2 watch", severity: :lo
     has a driver for the screen, how firmware gets onto it over Bluetooth, and whether its own
     firmware and its loader can always be put back without opening the case. Nothing is loaded on the
     watch before the last is certain. The screen and the sensors need design (a kind for a screen,
-    SPI, I2C). After 0.1.
+    SPI, I2C).
 
     Read on 25 December 2026 from its maker's site (espruino.com, Bangle.js2, Bangle.js2 Technical)
     and source (github.com/espruino/Espruino, master, unpinned; to pin before anything is built):
@@ -33,5 +33,9 @@ item(id: :bangle_js_2, title: "Support for the Bangle.js 2 watch", severity: :lo
     UICR, which the access control does not cover. Zephyr's board files of the nRF52840 Dongle
     write UICR at start: they do not serve here. Zephyr v4.5.0 has drivers for the screen and the
     touch panel, none for the accelerometer, compass and heart rate sensor.
+
+    Decided by the owner on 25 December 2026: work starts now, beside 0.1, and firmware may be
+    loaded without a debug probe, once Espruino's own has been put over itself as a rehearsal of
+    the way back.
     """).
 }
