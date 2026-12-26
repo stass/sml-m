@@ -154,7 +154,8 @@ board_say_faults(FILE *to, const board_program_t *program,
 
 		if (fresh > kept)
 			fault_say_unknown(to, program->project, &(fault_told_t){
-			    .process = p->slot, .class_number = p->class_number },
+			    .process = p->slot, .class_number = p->class_number,
+			    .started_again = started_again(p) },
 			    fresh - kept);
 		if (kept != 0 && fresh != 0)
 			say_fault(to, program, p);

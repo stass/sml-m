@@ -1238,7 +1238,9 @@ smlm_says_faults_of_restarted(smlm_unit_t *unit)
 		    false);
 		SMLM_CHECK(unit, exited(&o, HOST_EXIT_SUCCESS));
 		SMLM_CHECK_EQ(unit, faults_said(o.err), 1);
-		SMLM_CHECK(unit, strstr(o.err, " It starts again.") != NULL);
+		/* The second run may have ended too before anyone looked. */
+		SMLM_CHECK(unit, strstr(o.err, " It starts again.") != NULL ||
+		    strstr(o.err, " it has started again since.") != NULL);
 	}
 	dir_close(files, 6);
 }

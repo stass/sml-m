@@ -529,7 +529,9 @@ say_faults(void *ctx)
 			if (fresh > kept)
 				fault_say_unknown(stderr, NULL, &(fault_told_t){
 				    .image_untrusted = w->images[i].path,
-				    .process = p }, fresh - kept);
+				    .process = p,
+				    .started_again = started_again(&health) },
+				    fresh - kept);
 			if (kept != 0)
 				say_fault(w->e, &w->images[i], app, p, &health);
 		}

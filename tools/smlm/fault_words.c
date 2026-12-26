@@ -164,7 +164,8 @@ fault_say_unknown(FILE *to, const project_t *project, const fault_told_t *fault,
 	else
 		fprintf(to, " stopped by a fault %" PRIu32 " times. Nothing more "
 		    "is known of these", count);
-	fputs(": another process had begun in its place.\n", to);
+	fputs(fault->started_again ? ": it has started again since.\n" :
+	    ": another process had begun in its place.\n", to);
 }
 
 void

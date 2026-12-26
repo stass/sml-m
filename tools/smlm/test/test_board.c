@@ -988,7 +988,8 @@ test_stay_faults(smlm_unit_t *unit)
 	    "ready.\n"));
 }
 
-/* What a report says of a fault that nothing in the last end shows. */static void
+/* What a report says of a fault that nothing in the last end shows. */
+static void
 test_restarted_returns(smlm_unit_t *unit)
 {
 	/* The engine started the process again, which then returned. */
@@ -1000,7 +1001,7 @@ test_restarted_returns(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
 	SMLM_CHECK(unit, says(
 	    "The process worker stopped by a fault once. Nothing more is "
-	    "known of it: another process had begun in its place.\n"
+	    "known of it: it has started again since.\n"
 	    "The program came to its end. The board is ready.\n"));
 
 	/* Another fault with no more counted is one of a board that began anew. */

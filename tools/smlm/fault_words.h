@@ -38,7 +38,8 @@ typedef struct fault_image {
 /*
  * A fault: its name, the process and its class, and the places in the code.
  * image_untrusted is the image's file, to be named where no line of the source
- * is, or NULL.
+ * is, or NULL.  started_again says that the engine has started the process again
+ * since; only fault_say_unknown reads it.
  */
 typedef struct fault_told {
 	const char	*image_untrusted;
@@ -48,6 +49,7 @@ typedef struct fault_told {
 	uint32_t	offset;
 	const uint32_t	*callers;
 	uint32_t	caller_count;
+	bool		started_again;
 } fault_told_t;
 
 /* Reads the size bytes at image, which no refusal is expected of. */
@@ -71,8 +73,9 @@ void	fault_say_more(FILE *to, const fault_image_t *image,
 
 /*
  * Says in one line that faults ended count processes of the slot of which nothing
- * else is known, since another process had begun there before anyone looked.  Of
- * fault it reads whose they are.
+ * else is known, since another process had begun there, or the same one had started
+ * again and ended, before anyone looked.  Of fault it reads whose they are and
+ * started_again.
  */
 void	fault_say_unknown(FILE *to, const project_t *project,
     const fault_told_t *fault, uint32_t count);
