@@ -37,5 +37,9 @@ item(id: :bangle_js_2, title: "Support for the Bangle.js 2 watch", severity: :lo
     Decided by the owner on 25 December 2026: work starts now, beside 0.1, and firmware may be
     loaded without a debug probe, once Espruino's own has been put over itself as a rehearsal of
     the way back.
+    Confirmed on 26 December 2026, after a review that asked for a probe before any firmware of ours:
+    the owner goes on without one. The order stays: the loader identified, its entry practiced five
+    times, the watchdog seen under Espruino, Espruino put over itself, and then a program that
+    writes no flash and never feeds the watchdog. What feeds it or writes flash is asked again.
     """).
 }
