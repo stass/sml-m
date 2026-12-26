@@ -60,8 +60,8 @@
  * Its exit statuses are host_loop.h's.  It ends with HOST_EXIT_REFUSED and one
  * diagnostic, having
  * run nothing, at any refusal of steps 1 to 4; with HOST_EXIT_SUCCESS when
- * the engine is idle with nothing outstanding and no process has ended by
- * a fault; with HOST_EXIT_FAILED when one has, naming it; with
+ * the engine is idle with nothing outstanding and no fault has ended a process
+ * that the engine did not start again; with HOST_EXIT_FAILED when one has; with
  * HOST_EXIT_ENDED when a
  * run finds the end of the engine's time; and by the signal itself, its
  * default action restored and the signal raised again once the port is
@@ -194,8 +194,8 @@ typedef struct held {
 
 /*
  * The apps of a run in real time, and for each of their process slots, app by
- * app and those that no process has begun in too, how many of the ends in it have
- * been said.
+ * app and those that no process has begun in too, how many of the faults in it
+ * have been said.
  */
 typedef struct {
 	const smlm_engine_t	*e;
@@ -485,7 +485,9 @@ say_fault(const smlm_engine_t *e, const image_t *image, smlm_app_id_t app,
 
 	fault_image_read(&lines, image->file.bytes, image->file.size);
 	fault_say(stderr, &lines, NULL, &fault);
-	if (health->state != SMLM_PROCESS_STOPPED)
+	/* A live process that was never started again is one that the program began. */
+	if (health->state == SMLM_PROCESS_RESTARTING ||
+	    (health->state == SMLM_PROCESS_LIVE && health->restarts != 0))
 		fputs(" It starts again.", stderr);
 	fputc('\n', stderr);
 	fault_say_more(stderr, &lines, NULL, &fault);
@@ -493,8 +495,9 @@ say_fault(const smlm_engine_t *e, const image_t *image, smlm_app_id_t app,
 
 /*
  * Says each fault that has ended a process since the last call, with its place in
- * the source, or with its image where the image holds no such places.  Of the ends
- * in one slot since then it sees the last alone.
+ * the source, or with its image where the image holds no such places.  Of the
+ * faults in one slot since then the engine keeps the last, if no other end came
+ * after it, and the count of all.
  */
 static void
 say_faults(void *ctx)
@@ -502,18 +505,23 @@ say_faults(void *ctx)
 	const watched_t *w = ctx;
 	smlm_process_health_t health;
 	uint32_t *said = w->said;
-	uint32_t ends;
+	uint32_t fresh, kept;
 
 	for (uint32_t i = 0; i < w->count; i++) {
 		const smlm_app_id_t app = { .number = i + 1 };
 
 		for (uint32_t p = 0; p < smlm_engine_processes(w->e, i); p++) {
-			ends = smlm_engine_ends(w->e, i, p);
-			if (ends == said[p] ||
-			    !smlm_health_process(w->e, app, p, &health))
+			if (!smlm_health_process(w->e, app, p, &health) ||
+			    health.faults == said[p])
 				continue;
-			said[p] = ends;
-			if (health.end == SMLM_END_FAULTED)
+			fresh = health.faults - said[p];
+			said[p] = health.faults;
+			kept = health.end == SMLM_END_FAULTED;
+			if (fresh > kept)
+				fault_say_unknown(stderr, NULL, &(fault_told_t){
+				    .image_untrusted = w->images[i].path,
+				    .process = p }, fresh - kept);
+			if (kept != 0)
 				say_fault(w->e, &w->images[i], app, p, &health);
 		}
 		/* An app's processes grow in number, and its slots do not. */
@@ -523,7 +531,8 @@ say_faults(void *ctx)
 
 /*
  * The status of an engine that has gone idle: HOST_EXIT_FAILED when a fault ended
- * a process that nothing starts again, or an app was stopped because a process had
+ * a process that the engine did not start again, as it starts none that a program
+ * began, or an app was stopped because a process had
  * spent its restarts, which is said here, and HOST_EXIT_SUCCESS otherwise.
  */
 static int
@@ -545,8 +554,9 @@ idle_status(const watched_t *w)
 		}
 		for (uint32_t p = 0; p < smlm_engine_processes(w->e, i); p++)
 			if (smlm_health_process(w->e, app, p, &health) &&
-			    health.end == SMLM_END_FAULTED &&
-			    health.state == SMLM_PROCESS_STOPPED)
+			    health.faults != 0 && (health.restarts == 0 ||
+			    (health.end == SMLM_END_FAULTED &&
+			    health.state == SMLM_PROCESS_STOPPED)))
 				status = HOST_EXIT_FAILED;
 	}
 	return (status);

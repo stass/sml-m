@@ -161,15 +161,17 @@ module Rp2040Ready
     end
   end
 
-  LIVE = "process 00000000 00000000 live 00000000"
+  LIVE = "process 00000000 00000000 live 00000000 00000000"
   # What a report says of a program whose one process has ended, by a fault or not.
-  STOPPED = ["app stopped", "process 00000000 00000000 stopped 00000000"].freeze
+
+  # The last lines of a program whose one process has ended, faults times by a fault.
+  def stopped(faults) = ["app stopped", format("process 00000000 00000000 stopped 00000000 %08x", faults)]
 
   def faults(image)
     lambda do |lines, _|
       return "no whole report: #{lines.inspect}" unless lines && lines.last == "end"
 
-      lines[1, 3] == [present(image), *STOPPED] && lines[4..]&.join("\n")&.match?(/\Afaulted divide_by_zero \h{8}\nend\z/) ? nil :
+      lines[1, 3] == [present(image), *stopped(1)] && lines[4..]&.join("\n")&.match?(/\Afaulted divide_by_zero \h{8}\nend\z/) ? nil :
         "it says #{lines.inspect}"
     end
   end
@@ -187,7 +189,7 @@ module Rp2040Ready
     ending = { "numbers" => "numbers in a shared heap", "words" => "words in a shared heap",
                "event" => "a color sent while the LED is busy" }.map do |name, does|
       Case.new(name: "smlm run, #{does}", smlm: [["run", path[name]], /^The program came to its end\. The board is ready\.$/, true],
-               expect: says(present(File.binread(path[name])), *STOPPED, "returned"))
+               expect: says(present(File.binread(path[name])), *stopped(0), "returned"))
     end
     [
       Case.new(name: "no program", firmware: "ready", slot: slot.empty, expect: empty),

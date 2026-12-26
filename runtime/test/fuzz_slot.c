@@ -99,9 +99,11 @@ process_state_word(smlm_slot_process_state_t state)
 static void
 put_process(writer_t *w, const smlm_slot_process_t *process)
 {
-	put(w, "process %08" PRIx32 " %08" PRIx32 " %s %08" PRIx32 "\n",
+	put(w, "process %08" PRIx32 " %08" PRIx32 " %s %08" PRIx32 " %08" PRIx32
+	    "\n",
 	    process->slot, process->class_number,
-	    process_state_word(process->state), process->restarts);
+	    process_state_word(process->state), process->restarts,
+	    process->faults);
 	if (process->end == SMLM_SLOT_LINE_KIND_RETURNED)
 		put(w, "returned\n");
 	else if (process->end == SMLM_SLOT_LINE_KIND_FAULTED) {

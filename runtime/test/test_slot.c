@@ -300,11 +300,11 @@ test_report_processes(smlm_unit_t *unit)
 	const smlm_slot_process_t *process = &report->processes[1];
 
 	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app escalated\n"
-	    "process 00000000 00000003 live 00000000\n"
-	    "process 00000001 00000004 stopped 00000005\n"
+	    "process 00000000 00000003 live 00000000 00000000\n"
+	    "process 00000001 00000004 stopped 00000005 00000001\n"
 	    "faulted divide_by_zero 0000001c\ncaller 00000024\ncaller 00000008\n"
-	    "process 00000002 00000004 stopped 00000000\nreturned\n"
-	    "process 00000003 00000004 stopped 00000000\nended\n"
+	    "process 00000002 00000004 stopped 00000000 00000000\nreturned\n"
+	    "process 00000003 00000004 stopped 00000000 00000000\nended\n"
 	    "end\n"), SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, report->load, SMLM_SLOT_LINE_KIND_APP);
 	SMLM_CHECK_EQ(unit, report->app, SMLM_SLOT_APP_STATE_ESCALATED);
@@ -325,15 +325,15 @@ test_report_processes(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, report->processes[3].end,
 	    SMLM_SLOT_LINE_KIND_ENDED);
 	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
-	    "process 00000000 00000000 stopped 00000000\n"
+	    "process 00000000 00000000 stopped 00000000 00000001\n"
 	    "faulted bounds 0000001c\ncaller 00000001\ncaller 00000002\n"
 	    "caller 00000003\ncaller 00000004\ncaller 00000005\nend\n"));
 	/* No slot stands twice, and none is left out of a report with room. */
 	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
-	    "process 00000001 00000000 live 00000000\n"
-	    "process 00000001 00000000 live 00000000\nend\n"));
+	    "process 00000001 00000000 live 00000000 00000000\n"
+	    "process 00000001 00000000 live 00000000 00000000\nend\n"));
 	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
-	    "process 00000000 00000000 live 00000000\nmore 00000005\n"
+	    "process 00000000 00000000 live 00000000 00000000\nmore 00000005\n"
 	    "end\n"));
 }
 
@@ -438,7 +438,7 @@ add_processes(char *text, size_t length, unsigned count)
 	for (unsigned slot = 0; slot < count; slot++)
 		length += (size_t)snprintf(text + length,
 		    SMLM_FUZZ_SLOT_TEXT - length,
-		    "process %08x 00000000 live 00000000\nended\n", slot);
+		    "process %08x 00000000 live 00000000 00000000\nended\n", slot);
 	return (length);
 }
 
@@ -506,7 +506,7 @@ static void
 test_fuzz_promises(smlm_unit_t *unit)
 {
 	const char *report = PRESENT "app running\n"
-	    "process 00000000 00000003 live 00000000\n"
+	    "process 00000000 00000003 live 00000000 00000001\n"
 	    "faulted bounds 0000001c\nend\n"
 	    PRESENT "refused in_use\nneed 00000002\nname GP0\nend\n"
 	    IDENTITY "none\nstarted 3f2a 00000001\nadvertises\noutstanding\n"

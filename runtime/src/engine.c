@@ -1137,6 +1137,7 @@ smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app,
 	else if (smlm_peer_live(e->apps[slot].peers, process) == NULL)
 		out->state = SMLM_PROCESS_STOPPED;
 	out->restarts = restarts_of(e->apps[slot].peers, s);
+	out->faults = s->faults;
 	/* The first of the slot has not ended yet, or its app's halt has to end it. */
 	if (!has_ended(e, slot, process) && (s->generation == 0 ||
 	    out->state != SMLM_PROCESS_LIVE))
@@ -1250,12 +1251,6 @@ smlm_engine_slots(const smlm_engine_t *e, uint32_t slot)
 	const smlm_peers_t *peers = smlm_engine_peers(e, slot);
 
 	return (peers != NULL ? peers->slot_count : 0);
-}
-
-uint32_t
-smlm_engine_ends(const smlm_engine_t *e, uint32_t slot, uint32_t process)
-{
-	return (e->apps[slot].peers->slots[process].generation);
 }
 
 bool

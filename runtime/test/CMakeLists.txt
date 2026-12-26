@@ -3108,8 +3108,8 @@ smlm_deadline_seeds(test_ends ${end_seeds})
 # ended; one whose generations are spent; a lower one that a spawn changes to; a
 # slot looked for before the size of the argument; a descriptor that is not the
 # class's; an argument left out of the ring, or left behind in the spawner; a wait
-# that keeps the turn, or that pays for a walk; and an argument that a load does
-# not hold to the entry's frame.
+# that keeps the turn, or that pays for a walk; an argument that a load does
+# not hold to the entry's frame; and a fault that a later end in its slot hides.
 set(spawn_seeds
     "PEERS_SEED_NO_SLOT_IN_CLEANUP|test_lowest_slot"
     "SPAWNS_SEED_TAKEN_TWICE|test_spawn"
@@ -3123,7 +3123,8 @@ set(spawn_seeds
     "PEERS_SEED_PACKED_STAYS|test_argument_after_wait"
     "STEPS_SEED_WAIT_KEEPS_TURN|test_lowest_slot"
     "STEPS_SEED_WAIT_AT_FULL_PRICE|test_lowest_slot"
-    "ADMISSION_SEED_ARGUMENT_UNCOUNTED|test_argument_past_frame")
+    "ADMISSION_SEED_ARGUMENT_UNCOUNTED|test_argument_past_frame"
+    "PEERS_SEED_FAULT_UNCOUNTED|test_faults_counted")
 smlm_deadline_seeds(test_spawns ${spawn_seeds})
 # And so do restarts (test_restarts.c): a wait that does not grow; a history that a
 # restart clears, or that runs by the clock; a slot without identities that waits;

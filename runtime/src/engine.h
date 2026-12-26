@@ -224,10 +224,6 @@ const smlm_peers_t *smlm_engine_peers(const smlm_engine_t *e, uint32_t slot);
 uint32_t	smlm_engine_processes(const smlm_engine_t *e, uint32_t slot);
 uint32_t	smlm_engine_slots(const smlm_engine_t *e, uint32_t slot);
 
-/* How many processes have ended in slot process, one of the app's in slot. */
-uint32_t	smlm_engine_ends(const smlm_engine_t *e, uint32_t slot,
-    uint32_t process);
-
 /*
  * Whether the process numbered process of the app in slot has ended, and if so
  * the call of the interpreter that ended it in *end and its stack in *stack,

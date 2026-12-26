@@ -248,7 +248,7 @@ line_kind(name: :holder, tag: "holder").      # the need that holds the device a
 line_kind(name: :reserved, tag: "reserved").  # the firmware holds the device
 line_kind(name: :name, tag: "name").          # a name that the board has for the need's kind
 line_kind(name: :app, tag: "app").            # the image was admitted
-line_kind(name: :process, tag: "process").    # a process slot, the number of its class, its state and restarts
+line_kind(name: :process, tag: "process").    # a process slot, the number of its class, its state, its restarts, and the processes that a fault has ended in it
 line_kind(name: :returned, tag: "returned").  # how that process last ended: by returning,
 line_kind(name: :faulted, tag: "faulted").    # by a fault, at this code offset,
 line_kind(name: :caller, tag: "caller").      # called from here, as the line before it says of whom,
@@ -278,6 +278,7 @@ field_of(kind: :process, position: 1, name: :slot, form: :word).
 field_of(kind: :process, position: 2, name: :class, form: :word).
 field_of(kind: :process, position: 3, name: :state, form: :process_state).
 field_of(kind: :process, position: 4, name: :restarts, form: :word).
+field_of(kind: :process, position: 5, name: :faults, form: :word).
 field_of(kind: :faulted, position: 1, name: :fault, form: :name).
 field_of(kind: :faulted, position: 2, name: :offset, form: :word).
 field_of(kind: :caller, position: 1, name: :offset, form: :word).

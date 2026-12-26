@@ -69,4 +69,12 @@ void	fault_say(FILE *to, const fault_image_t *image,
 void	fault_say_more(FILE *to, const fault_image_t *image,
     const project_t *project, const fault_told_t *fault);
 
+/*
+ * Says in one line that faults ended count processes of the slot of which nothing
+ * else is known, since another process had begun there before anyone looked.  Of
+ * fault it reads whose they are.
+ */
+void	fault_say_unknown(FILE *to, const project_t *project,
+    const fault_told_t *fault, uint32_t count);
+
 #endif /* !SMLM_FAULT_WORDS_H */

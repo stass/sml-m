@@ -648,7 +648,7 @@ test_stay(smlm_unit_t *unit)
 #define	FINDS		"A phone finds the board as \"Color lamp\".\n"
 #define	ADVERTISES	"started 3f2a 00000000\nadvertises\n"
 #define	STOPPED		"app stopped\nprocess 00000000 00000000 stopped "	\
-		"00000000\nreturned\n"
+		"00000000 00000000\nreturned\n"
 
 static const char *const	starts[] = { "silent\n",
 	"started 3f2a 00000000\noutstanding\n", ADVERTISES, NULL };
@@ -799,8 +799,9 @@ test_radio_while_running(smlm_unit_t *unit)
 {
 	for (int i = 0; i < 4; i++) {
 		lay_radio(i / 2 == 0 ? starts : never, i % 2 != 0);
-		desk.app = "app running\nprocess 00000000 00000000 live 00000001"
-		    "\nfaulted divide_by_zero 00000010\n";
+		desk.app = "app running\n"
+		    "process 00000000 00000000 live 00000001 00000001\n"
+		    "faulted divide_by_zero 00000010\n";
 		desk.interrupt_at = 30 * 1000000;
 		SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
 		    sizeof(words)), BOARD_LEFT);

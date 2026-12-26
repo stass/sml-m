@@ -936,12 +936,12 @@ test_stay_faults(smlm_unit_t *unit)
 	model.project = &stay_project;
 	model.interrupt_at = 60000;
 	model.says = "\n" IDENTITY "present @\napp running\n"
-	    "process 00000000 00000000 live 00000000\n"
-	    "process 00000001 00000001 live 00000001\n"
+	    "process 00000000 00000000 live 00000000 00000000\n"
+	    "process 00000001 00000001 live 00000001 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
 	model.later = "\n" IDENTITY "present @\napp running\n"
-	    "process 00000000 00000000 live 00000000\n"
-	    "process 00000001 00000001 stopped 00000001\n"
+	    "process 00000000 00000000 live 00000000 00000000\n"
+	    "process 00000001 00000001 stopped 00000001 00000002\n"
 	    "faulted heap_limit 00000020\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
 	SMLM_CHECK(unit, heard(STAY_RUNNING
@@ -955,12 +955,12 @@ test_stay_faults(smlm_unit_t *unit)
 	model.project = &stay_project;
 	model.interrupt_at = 60000;
 	model.says = "\n" IDENTITY "present @\napp running\n"
-	    "process 00000000 00000000 live 00000000\n"
-	    "process 00000001 00000001 restarting 00000000\n"
+	    "process 00000000 00000000 live 00000000 00000000\n"
+	    "process 00000001 00000001 restarting 00000000 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
 	model.later = "\n" IDENTITY "present @\napp running\n"
-	    "process 00000000 00000000 live 00000000\n"
-	    "process 00000001 00000001 live 00000001\n"
+	    "process 00000000 00000000 live 00000000 00000000\n"
+	    "process 00000001 00000001 live 00000001 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
 	SMLM_CHECK(unit, heard(STAY_RUNNING
@@ -970,7 +970,7 @@ test_stay_faults(smlm_unit_t *unit)
 	begin();
 	model.project = &stay_project;
 	model.later = "\n" IDENTITY "present @\napp stopped\n"
-	    "process 00000000 00000000 stopped 00000000\n"
+	    "process 00000000 00000000 stopped 00000000 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
 	SMLM_CHECK(unit, heard(STAY_RUNNING));
@@ -982,10 +982,51 @@ test_stay_faults(smlm_unit_t *unit)
 	begin();
 	model.project = &stay_project;
 	model.later = "\n" IDENTITY "present @\napp stopped\n"
-	    "process 00000000 00000000 stopped 00000000\nreturned\nend\n";
+	    "process 00000000 00000000 stopped 00000000 00000000\nreturned\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
 	SMLM_CHECK(unit, says("The program came to its end. The board is "
 	    "ready.\n"));
+}
+
+/*
+ * Of the faults in a slot whose program begins the next process there itself, the
+ * one that the board still has is said whole and the others by their count; none
+ * is said to start again, and one alone means that the program did not fare well.
+ */
+static void
+test_spawned_faults(smlm_unit_t *unit)
+{
+	begin();
+	model.project = &stay_project;
+	model.says = "\n" IDENTITY "present @\napp running\n"
+	    "process 00000001 00000001 live 00000000 00000001\n"
+	    "faulted divide_by_zero 00000010\nend\n";
+	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	    "process 00000001 00000001 stopped 00000000 00000004\n"
+	    "faulted divide_by_zero 00000010\nend\n";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, heard(STAY_RUNNING
+	    "The process worker stopped: it divided by zero (DivideByZero), at "
+	    "code offset 16.\n" NO_LINES));
+	SMLM_CHECK(unit, says(
+	    "The process worker stopped by a fault 2 times of which nothing "
+	    "else is known: another had begun in its place each time.\n"
+	    "The process worker stopped: it divided by zero (DivideByZero), at "
+	    "code offset 16.\n" NO_LINES
+	    "The program stopped. The board is ready: fix the program and run "
+	    "it again.\n"));
+
+	begin();
+	model.project = &stay_project;
+	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	    "process 00000001 00000001 stopped 00000000 00000001\nreturned\n"
+	    "end\n";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, says(
+	    "The process worker stopped by a fault once of which nothing else "
+	    "is known: another had begun in its place.\n"
+	    "The program stopped. The board is ready: fix the program and run "
+	    "it again.\n"));
 }
 
 /* A board that goes away ends the command with a line, and with no command. */
@@ -1026,7 +1067,7 @@ test_unplugged(smlm_unit_t *unit)
 }
 
 #define	STAY_FAULT	"\n" IDENTITY "present @\napp running\n"		\
-	"process 00000000 00000000 stopped 00000000\n"			\
+	"process 00000000 00000000 stopped 00000000 00000001\n"		\
 	"faulted divide_by_zero 00000010\nend\n"
 #define	STAY_FAULTED	"The process main stopped: it divided by zero "		\
 	"(DivideByZero), at code offset 16.\n" NO_LINES
@@ -1121,7 +1162,7 @@ test_reports(smlm_unit_t *unit)
 		    "The board holds the program and has not said that it "
 		    "runs.\n" },
 		{ IDENTITY "present @\napp escalated\n"
-		    "process 00000000 00000001 stopped 00000004\n"
+		    "process 00000000 00000001 stopped 00000004 00000001\n"
 		    "faulted Div 0000001c\nend\n", BOARD_PROGRAM_ENDED,
 		    "The process 0 stopped: it ended by the fault Div, at "
 		    "code offset 28.\n" NO_LINES
@@ -1250,6 +1291,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_interrupted),
 	SMLM_UNIT_CASE(test_left_running),
 	SMLM_UNIT_CASE(test_stay_faults),
+	SMLM_UNIT_CASE(test_spawned_faults),
 	SMLM_UNIT_CASE(test_unplugged),
 	SMLM_UNIT_CASE(test_reset),
 	SMLM_UNIT_CASE(test_garbled_report),

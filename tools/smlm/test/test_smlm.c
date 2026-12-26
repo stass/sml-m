@@ -1095,54 +1095,97 @@ smlm_run_ends_with_the_build(smlm_unit_t *unit)
 }
 
 /*
- * The faults of the processes that a program starts are said, of each of two
- * apps, though neither had them when it started: one at least of each slot of an
- * app whose spawner fills a class of eight slots and then two of them again.
+ * Writes the image good, whose first process spawns count others into a class of
+ * slots slots, and gives up two turns behind each number of spawns that fills it.
+ * Of a spawned process an argument other than 0 is a fault, and each of the first
+ * faults spawns has 1.
  */
 static void
-smlm_says_faults_of_spawned(smlm_unit_t *unit)
+write_spawner(smlm_unit_t *unit, uint32_t slots, uint32_t count, uint32_t faults)
 {
 	smlm_class_t classes[] = {
 		{ .entry = 0, .stack_bytes = 64, .heap_space_bytes = 64,
 		    SMLM_STARTS(1), .mailbox = SMLM_EXCHANGE_WORD + 1,
 		    .mailbox_bytes = 32 },
 		{ .entry = 1, .stack_bytes = 64, .heap_space_bytes = 64,
-		    .slots = 8, .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL,
+		    .slots = slots, .memory = SMLM_IMAGE_PROCESS_MEMORY_NORMAL,
 		    .mailbox = SMLM_EXCHANGE_WORD + 1, .mailbox_bytes = 32,
 		    .argument = SMLM_EXCHANGE_WORD + 1 },
 	};
 	uint8_t bytes[SMLM_SAMPLE_MAX];
 	smlm_asm_t code = { .size = 0 };
-	uint32_t functions[2], said = 0;
-	char path[128];
-	const char *at;
-	outcome_t o;
+	smlm_label_t fault = smlm_asm_label(&code);
+	uint32_t functions[2];
 
 	functions[0] = SMLM_EXCHANGE_FUNCTION(smlm_asm_next_pc(&code), 8);
-	for (uint32_t n = 0; n < 10; n++) {
-		if (n == 8)
+	for (uint32_t n = 0; n < count; n++) {
+		if (n != 0 && n % slots == 0)
 			for (uint32_t i = 0; i < 2; i++)
 				smlm_op_yield(&code);
 		smlm_op_li(&code, 0, 1);
+		smlm_op_li(&code, 4, n < faults);
 		smlm_op_spawn(&code, 0, 4, SMLM_EXCHANGE_WORD);
 	}
 	smlm_op_ret(&code, 0, 1);
 	functions[1] = SMLM_EXCHANGE_FUNCTION(smlm_asm_next_pc(&code), 8);
+	smlm_op_jnz(&code, 0, fault);
+	smlm_op_ret(&code, 0, 1);
+	smlm_asm_place(&code, fault);
 	smlm_op_fault(&code, SMLM_ISA_FAULT_BOUNDS);
-	dir_open(unit);
 	write_file(unit, "good", bytes, smlm_exchange_image(&(smlm_exchange_t){
 	    .code = code.bytes, .code_bytes = smlm_asm_finish(&code),
 	    .functions = functions, .function_count = 2,
 	    .schemas = smlm_exchange_schemas,
 	    .schema_words = SMLM_EXCHANGE_SCHEMA_WORDS, .classes = classes,
 	    .class_count = 2 }, SMLM_EXCHANGE_LIMIT, bytes, sizeof(bytes)));
+}
+
+/* How many faults the text tells of: each said whole, and those that are counted. */
+static uint32_t
+faults_said(const char *text)
+{
+	static const char counted[] = " stopped by a fault ";
+	const char *at;
+	uint32_t said = 0;
+
+	for (at = text; (at = strstr(at, "(Bounds)")) != NULL; at++)
+		said++;
+	for (at = text; (at = strstr(at, counted)) != NULL; at++)
+		said += strncmp(at + strlen(counted), "once", 4) == 0 ? 1 :
+		    (uint32_t)strtoul(at + strlen(counted), NULL, 10);
+	return (said);
+}
+
+/*
+ * Every fault of the processes that a program starts is said, of each of two
+ * apps, also where the program has begun another in the slot since, and none of
+ * them starts again.
+ */
+static void
+smlm_says_faults_of_spawned(smlm_unit_t *unit)
+{
+	char path[128];
+	outcome_t o;
+
+	dir_open(unit);
 	path_of(path, "good");
+	write_spawner(unit, 8, 10, 10);
 	o = run_smlm(unit, (const char *const[]){ "smlm", path, path, NULL },
 	    false);
 	SMLM_CHECK(unit, exited(&o, HOST_EXIT_FAILED));
-	for (at = o.err; (at = strstr(at, "Bounds")) != NULL; at++)
-		said++;
-	SMLM_CHECK(unit, said >= 2 * 8);
+	SMLM_CHECK_EQ(unit, faults_said(o.err), 2 * 10);
+	SMLM_CHECK(unit, strstr(o.err, "again") == NULL);
+
+	/* Another process has returned in the place of the one that faulted. */
+	write_spawner(unit, 1, 2, 1);
+	o = run_smlm(unit, (const char *const[]){ "smlm", path, NULL }, false);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_FAILED));
+	SMLM_CHECK_EQ(unit, faults_said(o.err), 1);
+
+	write_spawner(unit, 1, 2, 0);
+	o = run_smlm(unit, (const char *const[]){ "smlm", path, NULL }, false);
+	SMLM_CHECK(unit, exited(&o, HOST_EXIT_SUCCESS));
+	SMLM_CHECK(unit, strlen(o.err) == 0);
 	dir_close(files, 6);
 }
 

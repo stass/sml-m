@@ -355,13 +355,14 @@ three(void)
 		    .end = SMLM_END_RETURNED },
 		{ .class_index = 2, .state = SMLM_PROCESS_STOPPED,
 		    .end = SMLM_END_FAULTED, .fault = "divide_by_zero",
-		    .fault_at = 0x1234 },
+		    .fault_at = 0x1234, .faults = 1 },
 	    } });
 }
 
-#define	THREE	"app running\nprocess 00000000 00000001 live 00000000\n" \
-	"process 00000001 00000001 stopped 00000000\nreturned\n"	\
-	"process 00000002 00000002 stopped 00000000\n"			\
+#define	THREE	"app running\n"						\
+	"process 00000000 00000001 live 00000000 00000000\n"		\
+	"process 00000001 00000001 stopped 00000000 00000000\nreturned\n" \
+	"process 00000002 00000002 stopped 00000000 00000001\n"		\
 	"faulted divide_by_zero 00001234\ncaller 00000040\nend\n"
 
 static void
@@ -384,7 +385,8 @@ test_processes(smlm_unit_t *unit)
 	for (uint32_t i = 0; i < PROCESSES; i++)
 		e.processes[i] = (smlm_process_health_t){
 		    .state = SMLM_PROCESS_STOPPED, .end = SMLM_END_FAULTED,
-		    .fault = "object_too_large", .fault_at = i };
+		    .fault = "object_too_large", .fault_at = i,
+		    .faults = 1 };
 	begin(&r, &start, &e, SMLM_OK);
 	hear(&r, 0, 1, SAID);
 	SMLM_CHECK_EQ(unit, whole_reports(&reader, 0), 1);
@@ -450,6 +452,12 @@ test_change(smlm_unit_t *unit)
 	forget();
 	hear(&r, 10 * PAUSE, 1, SAID);
 	SMLM_CHECK(unit, said.count == 0);
+	/* The same fault again, of another process in the slot. */
+	e.processes[2].faults++;
+	SMLM_CHECK(unit, smlm_ready_report_wake(&r, 10 * PAUSE) <= 10 * PAUSE);
+	hear(&r, 10 * PAUSE, 1, SAID);
+	SMLM_CHECK(unit, strstr(said.bytes, "process 00000002 00000002 stopped "
+	    "00000000 00000002\nfaulted divide_by_zero 00001234\n") != NULL);
 }
 
 /*

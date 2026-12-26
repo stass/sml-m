@@ -1,0 +1,12 @@
+item(id: :fault_place_after_a_return, title: "The place of a fault is gone once a later process in its slot has returned", severity: :low) {
+  body(text: """
+    The engine keeps one end for each process slot, the last. A program that spawns a worker
+    for each request into few slots, one of which faults, has often begun and ended another in
+    that slot before its host looks. The host then says that there was a fault, and not where: of
+    a program of seven workers in one slot, two of which divide by zero, `smlm` says
+    \"the process 1 stopped by a fault 2 times of which nothing else is known\". Who looks for the
+    line has to give the class more slots or make the program wait.
+    """).
+  idea(name: :last_fault_kept, claim: "an end that is no fault leaves the slot's last fault, its name and its place, as they are, so the host says the last fault whole whatever came after it: the words are there already, and a returned process leaves them unused; the report of a board needs the fault's line behind returned too; settled by the program above and the bytes of a slot",
+       verdict: :untested, evidence: "").
+}

@@ -244,6 +244,7 @@ process_line(smlm_ready_report_t *r)
 	add_word(r, p->class_index);
 	add_name(r, process_word(p->state));
 	add_word(r, p->restarts);
+	add_word(r, p->faults);
 	r->index++;
 	return (true);
 }
@@ -482,8 +483,8 @@ engine_changed(const smlm_ready_report_t *r)
 		was = &r->state.processes[i];
 		if (smlm_health_process(r->engine, the_app, i, &is) &&
 		    (is.state != was->state || is.end != was->end ||
-		    is.restarts != was->restarts || is.fault != was->fault ||
-		    is.fault_at != was->fault_at))
+		    is.restarts != was->restarts ||
+		    is.faults != was->faults))
 			return (true);
 	}
 	return (false);

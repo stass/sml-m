@@ -19,4 +19,5 @@ item(id: :faults_of_reused_slots, title: "What a host says of a fault once a pro
     health record gives, would answer (1), (2) and (4); it is one word more in a public record.
     The case `smlm_says_faults_of_spawned` (tools/smlm/test/test_smlm.c) then asks for each fault.
   """).
+  closed(as: :done, note: "The health record counts, for each slot, the processes that a fault has ended in it. smlm and the board's report say every fault, one whole and those whose record is gone by their count, and a fault of a spawned process fails the run.").
 }

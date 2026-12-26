@@ -5161,7 +5161,8 @@ Run from repo root.
   identity line at its place, the slot header's unit erased (`.slot_header`
   in `rp2040.ld`), no console input, no waiting writer; any
   other firmware w/ `smlm_ready_start` is refused. App's state for a host:
-  `smlm_health_app`, `smlm_health_process`. Host tests `test_ready_start`,
+  `smlm_health_app`, `smlm_health_process` (`faults` = ends by a fault in the slot,
+  also of processes that others have followed there; `end` = the last alone). Host tests `test_ready_start`,
   `test_ready_report[_pico]`, seeds `*_seed_*`. Board cases:
   `tools/board/rp2040_ready_suite.rb` (last part of `make board
   RP2040_CONFIG=`; programs `runtime/test/device_apps/ready/`, built by

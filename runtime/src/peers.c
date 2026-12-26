@@ -891,6 +891,10 @@ smlm_peers_end(const smlm_peers_t *peers, uint32_t slot, smlm_call_t end)
 	s->end_base = smlm_process_base(s->process).raw;
 	s->process = NULL;
 	s->end = end;
+#ifndef SMLM_PEERS_SEED_FAULT_UNCOUNTED
+	/* Seeded fault: without this, a later end in the slot hides a fault. */
+	s->faults += end.result == SMLM_ISA_RESULT_FAULTED;
+#endif
 #ifndef SMLM_PEERS_SEED_GENERATION_KEPT
 	/* Seeded fault: without this, an address reaches the next process. */
 	s->generation++;

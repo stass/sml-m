@@ -710,7 +710,9 @@ struct smlm_app_health {
  * that faulted; else null and 0.  discarded counts the messages, firings and
  * answers that the incarnation left in its mailbox and nobody will take; it
  * grows while the process is cleaned up, in the turns of its app after the
- * end, and is final then.
+ * end, and is final then.  faults counts the processes that a fault has ended in
+ * this place since the load, so it tells a second fault from the first, and of one
+ * whose record a later end has replaced that there was one.
  */
 typedef struct smlm_process_health smlm_process_health_t;
 
@@ -721,7 +723,8 @@ struct smlm_process_health {
 	uint32_t	 restarts;
 	uint32_t	 end;
 	uint32_t	 fault_at;
-	uint32_t	 discarded;	/* with it, no padding on any target */
+	uint32_t	 discarded;
+	uint32_t	 faults;
 };
 
 /*
@@ -791,8 +794,8 @@ SMLM_LAYOUT_CHECK(policy_count,
 SMLM_LAYOUT_CHECK(policy_size, sizeof(smlm_policy_t) == 2 * SMLM_PTR + 8);
 SMLM_LAYOUT_CHECK(name_size, sizeof(smlm_name_t) == 36);
 SMLM_LAYOUT_CHECK(refusal_size, sizeof(smlm_device_refusal_t) == 156);
-SMLM_LAYOUT_CHECK(process_health_size,
-    sizeof(smlm_process_health_t) == SMLM_PTR + 24);
+SMLM_LAYOUT_CHECK(process_health_size, sizeof(smlm_process_health_t) ==
+    (SMLM_PTR + 28 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
 SMLM_LAYOUT_CHECK(port_now, offsetof(smlm_port_t, now) == SMLM_PTR);
 SMLM_LAYOUT_CHECK(port_poll, offsetof(smlm_port_t, poll) == 4 * SMLM_PTR);
 SMLM_LAYOUT_CHECK(port_tick_hz,

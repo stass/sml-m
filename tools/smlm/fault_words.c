@@ -139,6 +139,33 @@ say_library(FILE *to, const source_stop_t *stop)
 	}
 }
 
+/* "smlm: blink.img: t", or "T" where the project names whose the fault was. */
+static void
+say_image(FILE *to, const fault_told_t *fault)
+{
+	if (fault->image_untrusted == NULL) {
+		fputc('T', to);
+		return;
+	}
+	fputs("smlm: ", to);
+	put_untrusted(to, (untrusted_text_t){ fault->image_untrusted });
+	fputs(": t", to);
+}
+
+void
+fault_say_unknown(FILE *to, const project_t *project, const fault_told_t *fault,
+    uint32_t count)
+{
+	say_image(to, fault);
+	say_who(to, project, fault);
+	if (count == 1)
+		fputs(" stopped by a fault once", to);
+	else
+		fprintf(to, " stopped by a fault %" PRIu32 " times", count);
+	fprintf(to, " of which nothing else is known: another had begun in its "
+	    "place%s.\n", count == 1 ? "" : " each time");
+}
+
 void
 fault_say(FILE *to, const fault_image_t *image, const project_t *project,
     const fault_told_t *fault)
@@ -151,12 +178,8 @@ fault_say(FILE *to, const fault_image_t *image, const project_t *project,
 	if (stop.has_own) {
 		put_name(to, stop.own.file);
 		fprintf(to, ":%" PRIu32 ": t", stop.own.line);
-	} else if (fault->image_untrusted != NULL) {
-		fputs("smlm: ", to);
-		put_untrusted(to, (untrusted_text_t){ fault->image_untrusted });
-		fputs(": t", to);
 	} else {
-		fputc('T', to);
+		say_image(to, fault);
 	}
 	say_who(to, project, fault);
 	fputs(" stopped: ", to);

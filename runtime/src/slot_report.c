@@ -298,6 +298,7 @@ add_process(smlm_slot_report_t *report, const value_t *values)
 		.state = (smlm_slot_process_state_t)
 		    values[SMLM_SLOT_LINE_FIELD_PROCESS_STATE].number,
 		.restarts = values[SMLM_SLOT_LINE_FIELD_PROCESS_RESTARTS].number,
+		.faults = values[SMLM_SLOT_LINE_FIELD_PROCESS_FAULTS].number,
 	};
 	return (true);
 }

@@ -48,7 +48,7 @@ main(int argc, char **argv)
 	const char *refused = PRESENT "refused in_use\nneed 00000002\n"
 	    "name GP0\nname GP1\nend\n";
 	const char *runs = PRESENT "app running\n"
-	    "process 00000000 00000003 live 00000000\n"
+	    "process 00000000 00000003 live 00000000 00000001\n"
 	    "faulted divide_by_zero 0000001c\ncaller 00000024\nend\n";
 	uint8_t header[SMLM_SLOT_HEADER_SIZE + 4];
 	int failed = 0;

@@ -272,7 +272,10 @@ void	board_say_fares(FILE *to, const board_program_t *program,
 void	board_say_refusal(FILE *to, const project_t *project,
     const smlm_slot_report_t *report, bool serial, const char *release);
 
-/* Whether a program that stopped did so otherwise than by returning. */
+/*
+ * Whether a program that stopped did so otherwise than by returning, or had a fault
+ * after which the engine started nothing again.
+ */
 bool	board_has_fault(const smlm_slot_report_t *report);
 
 /* That the board and this smlm are of two releases, and what to do. */

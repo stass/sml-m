@@ -40,7 +40,7 @@
  * SMLM_PEERS_SEED_SLOT_KEPT, SMLM_PEERS_SEED_RETIRED_TAKEN,
  * SMLM_PEERS_SEED_LOOKS_ANEW, SMLM_PEERS_SEED_SLOT_BEFORE_SIZE,
  * SMLM_PEERS_SEED_ANY_ARGUMENT, SMLM_PEERS_SEED_ARGUMENT_LEFT_OUT,
- * SMLM_PEERS_SEED_PACKED_STAYS,
+ * SMLM_PEERS_SEED_PACKED_STAYS, SMLM_PEERS_SEED_FAULT_UNCOUNTED,
  * SMLM_PEERS_SEED_WAIT_STAYS and SMLM_PEERS_SEED_SERIAL_AFRESH plant a fault
  * that the tests must catch.
  */
@@ -107,7 +107,8 @@ struct smlm_inbox {
  * end_pc the place of the instruction by which the last process ended, in the
  * frame that starts at the word end_base of the stack.  taken is one more than
  * the number of the slot whose cleanup the pending spawn of its process waits
- * for, or 0.
+ * for, or 0.  faults counts the slot's ends by a fault, which are fewer than the
+ * generations.
  */
 typedef struct smlm_process_slot smlm_process_slot_t;
 
@@ -119,6 +120,7 @@ struct smlm_process_slot {
 	smlm_inbox_t	*inbox;
 	smlm_objects_t	*objects;
 	const smlm_held_t	*held;
+	uint32_t	 faults;	/* here it fills a word of padding on Arm */
 	uint64_t	 serial;
 	uint32_t	 generation;
 	uint32_t	 timers_end;

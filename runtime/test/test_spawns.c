@@ -682,6 +682,47 @@ test_no_room(smlm_unit_t *unit)
 	host_close(&h);
 }
 
+/*
+ * One slot has a process that returns, two that fault and one that returns: its
+ * health has the last end and the count of the faults.
+ */
+static void
+test_faults_counted(smlm_unit_t *unit)
+{
+	static const uint32_t faulting[] = { 0, 1, 1, 0 };
+	program_t p = { .code.size = 0 };
+	smlm_label_t fault = smlm_asm_label(&p.code);
+	smlm_process_health_t health = { .state = 0 };
+	uint32_t spent = 0;
+	host_t h;
+
+	spawner(&p);
+	for (uint32_t n = 0; n < COUNT(faulting); n++) {
+		spawn(&p, TRIPLE(n), WORKER, faulting[n]);
+		smlm_op_yield(&p.code);
+		smlm_op_yield(&p.code);
+	}
+	smlm_op_ret(&p.code, 0, 1);
+	function(&p, 8, WORD, 64);
+	spawned(&p, 1, WORD);
+	smlm_op_jnz(&p.code, 0, fault);
+	smlm_op_ret(&p.code, 0, 1);
+	smlm_asm_place(&p.code, fault);
+	smlm_op_fault(&p.code, SMLM_ISA_FAULT_BOUNDS);
+	host_open(unit, &h, &p, TICK_HZ, 0);
+	(void)run_out(unit, &h, 0, GRANT, &spent);
+	SMLM_CHECK(unit, answered(&h, 3, SMLM_ISA_SPAWN_OUTCOME_STARTED, 1, 3));
+	SMLM_CHECK(unit, smlm_health_process(h.e, (smlm_app_id_t){ .number = 1 },
+	    1, &health));
+	SMLM_CHECK_EQ(unit, health.end, SMLM_END_RETURNED);
+	SMLM_CHECK_EQ(unit, health.faults, 2);
+	SMLM_CHECK_EQ(unit, health.restarts, 0);
+	SMLM_CHECK(unit, smlm_health_process(h.e, (smlm_app_id_t){ .number = 1 },
+	    0, &health));
+	SMLM_CHECK_EQ(unit, health.faults, 0);
+	host_close(&h);
+}
+
 /* A load refuses a class whose entry has fewer slots than its argument. */
 static void
 test_argument_past_frame(smlm_unit_t *unit)
@@ -745,6 +786,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_argument_after_wait),
 	SMLM_UNIT_CASE(test_long_argument),
 	SMLM_UNIT_CASE(test_no_room),
+	SMLM_UNIT_CASE(test_faults_counted),
 	SMLM_UNIT_CASE(test_argument_past_frame),
 	SMLM_UNIT_CASE(test_slots_of_large_classes),
 };
