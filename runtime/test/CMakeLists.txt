@@ -2014,6 +2014,78 @@ foreach(seed_case IN ITEMS
 	endif()
 endforeach()
 
+# A Bluetooth characteristic (ports/bluetooth/characteristic.c) over a port that
+# the test scripts, with its fuzz target (fuzz_characteristic.h), whose corpus
+# fuzz_characteristic_seeds writes; the requests that spec/bluetooth answers; and
+# its seeded faults, each written by characteristic_seeds.rb, which passes only if
+# the named case fails.
+set(smlm_phone_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/phone)
+add_custom_command(
+    OUTPUT ${smlm_phone_vectors_dir}/smlm_phone_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/phone_vectors.rb
+        ${smlm_phone_vectors_dir}
+    DEPENDS ${smlm_root}/tools/gen/phone_vectors.rb ${smlm_root}/tools/gen/gen.rb
+        ${smlm_root}/spec/bluetooth/bluetooth.dl
+        ${smlm_root}/spec/bluetooth/cases/requests.dl
+    COMMENT "Generating the phone's requests of spec/bluetooth"
+    VERBATIM)
+add_library(smlm_phone_vectors INTERFACE
+    ${smlm_phone_vectors_dir}/smlm_phone_vectors.h)
+target_include_directories(smlm_phone_vectors INTERFACE ${smlm_phone_vectors_dir})
+function(smlm_characteristic_test name source)
+	if(NOT TARGET ${name})
+		add_executable(${name} test_characteristic.c)
+	endif()
+	target_sources(${name} PRIVATE characteristic_script.c
+	    fuzz_characteristic.c)
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+	target_compile_definitions(${name} PRIVATE
+	    SMLM_CHARACTERISTIC_SOURCE="${source}"
+	    "SMLM_FUZZ_CHARACTERISTIC_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/characteristic\"")
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables
+	    smlm_phone_vectors)
+endfunction()
+set(driver ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c)
+smlm_characteristic_test(test_characteristic ${driver})
+add_executable(fuzz_characteristic_seeds fuzz_characteristic_seeds.c
+    fuzz_characteristic.c characteristic_script.c ${driver})
+target_include_directories(fuzz_characteristic_seeds PRIVATE
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+target_link_libraries(fuzz_characteristic_seeds PRIVATE smlmicro smlm_tables)
+foreach(seed_case IN ITEMS "long_write_cut|test_writes"
+    "long_write_cut|test_fuzz_corpus" "value_lent|test_interrupted"
+    "value_lent|test_fuzz_corpus" "count_in_two_steps|test_interrupted"
+    "reset_in_two_steps|test_interrupted" "debt_in_two_steps|test_interrupted"
+    "write_in_two_steps|test_interrupted" "count_unlocked|test_count"
+    "listener_unlocked|test_telling" "signal_first|test_signal" "count_unbounded|test_count"
+    "value_over_reset|test_reset" "always_told|test_telling"
+    "debt_over_phone|test_telling" "debt_over_reset|test_reset"
+    "debt_over_link|test_links" "copied_twice|test_copies")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 case)
+	set(name test_characteristic_seed_${seed})
+	if(NOT TARGET ${name})
+		set(seeded ${CMAKE_CURRENT_BINARY_DIR}/characteristic_${seed}.c)
+		add_custom_command(OUTPUT ${seeded}
+		    COMMAND ${SMLM_RUBY}
+		        ${CMAKE_CURRENT_SOURCE_DIR}/characteristic_seeds.rb
+		        ${driver} ${seeded} ${seed}
+		    DEPENDS ${driver} characteristic_seeds.rb VERBATIM)
+		smlm_characteristic_test(${name} ${seeded})
+		target_sources(${name} PRIVATE ${seeded})
+		set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
+	endif()
+	add_test(NAME ${name}_in_${case} COMMAND ${name} ${case})
+	set_tests_properties(${name}_in_${case} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*test_characteristic\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name}_in_${case} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
 # The driver of color LEDs (ports/pins/color_led.c) over a port that the test
 # scripts, and its seeded faults, each written by color_led_seeds.rb, which passes
 # only if the named case fails.
@@ -3340,6 +3412,14 @@ if(SMLM_FUZZER)
 	    smlm_tables)
 	target_link_options(fuzz_decode PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_characteristic fuzz_characteristic.c
+	    characteristic_script.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c)
+	target_include_directories(fuzz_characteristic PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+	target_link_libraries(fuzz_characteristic PRIVATE smlmicro smlm_tables)
+	target_link_options(fuzz_characteristic PRIVATE -fsanitize=fuzzer)
+
 	add_custom_target(soak
 	    COMMAND ${CMAKE_COMMAND} -E env ${sanitizer_env}
 	        ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/soak.rb
@@ -3356,6 +3436,7 @@ if(SMLM_FUZZER)
 	        --fuzz tables:$<TARGET_FILE:fuzz_tables>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_tables_seeds
 	        --fuzz messages:$<TARGET_FILE:fuzz_messages>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_messages_seeds
 	        --fuzz decode:$<TARGET_FILE:fuzz_decode>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_decode_seeds
+	        --fuzz characteristic:$<TARGET_FILE:fuzz_characteristic>:$<TARGET_FILE:fuzz_characteristic_seeds>
 	        --schedules $<TARGET_FILE:test_schedules>
 	        --dir ${CMAKE_CURRENT_BINARY_DIR}/soak
 	    USES_TERMINAL VERBATIM)
@@ -3366,7 +3447,8 @@ if(SMLM_FUZZER)
 	    fuzz_board_text fuzz_board_text_seeds
 	    fuzz_serial_board fuzz_serial_board_seeds
 	    fuzz_schemas fuzz_schemas_seeds fuzz_tables
-	    fuzz_messages fuzz_decode test_schedules)
+	    fuzz_messages fuzz_decode fuzz_characteristic
+	    fuzz_characteristic_seeds test_schedules)
 endif()
 
 # interp.h declares smlm_interpret_by and the strategies only with

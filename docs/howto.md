@@ -4884,6 +4884,18 @@ Run from repo root.
   written, high first; on the air low first. New check rule: `check_rule` +
   `breaks` + a `REFUSED` sample in `test_bluetooth.rb`. Run
   `ruby -I tools/strata/lib spec/bluetooth/test_bluetooth.rb` (10 s).
+  A characteristic's state (value, first value, writes, debt, lent span) =
+  `ports/bluetooth/characteristic.{h,c}`, one for every port, nothing of the radio stack:
+  the program's side (`lend_value`/`returned`, `lend_room`/`replace`/`discard`, `count`,
+  `reset`), the phone's (`phone_read`, `phone_write`, `phone_listens` w/ a link's number),
+  the driver's thread's (`take_debt` -> its own copy). The port gives
+  `smlm_bluetooth_{lock,unlock,wake,ring}`; one effect = one stretch under the lock, port calls
+  after it; the script hides the state while the lock is free (a test looks at `guarded`). Test `runtime/test/test_characteristic.c`: `test_interrupted` runs each action
+  at each step of each other context's (a new function = an `action_t`) and compares with
+  one before + one after; `test_copies`; port = `characteristic_script.{h,c}`; answers =
+  `spec/bluetooth/cases/requests.dl` by `tools/gen/phone_vectors.rb`; seeds = edits of the
+  source (`characteristic_seeds.rb`). Fuzz target `fuzz_characteristic` in `make soak`,
+  findings `runtime/test/fuzz/characteristic/`.
 * `smlm new NAME` (a first project): `tools/smlm/new_project.{h,c}` writes
   `NAME/NAME.sml` + `NAME/NAME.toml`, the bytes of
   `examples/blink/blink.{sml,toml}` put in by `#embed` (a change of
