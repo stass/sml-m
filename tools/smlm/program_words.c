@@ -88,6 +88,16 @@ board_say_running(FILE *to, const project_t *project)
 
 /* ---- faults ---------------------------------------------------------------- */
 
+/*
+ * Whether the engine has started a process of the slot again, or its app, which it
+ * never does in a slot that the program begins processes in.
+ */
+static bool
+started_again(const smlm_slot_process_t *p)
+{
+	return (p->restarts != 0);
+}
+
 static void
 say_fault(FILE *to, const board_program_t *program, const smlm_slot_process_t *p)
 {
@@ -98,20 +108,38 @@ say_fault(FILE *to, const board_program_t *program, const smlm_slot_process_t *p
 
 	fault_say(to, &program->faults, program->project, &fault);
 	if (p->state == SMLM_SLOT_PROCESS_STATE_RESTARTING ||
-	    (p->state == SMLM_SLOT_PROCESS_STATE_LIVE && p->restarts != 0))
+	    (p->state == SMLM_SLOT_PROCESS_STATE_LIVE && started_again(p)))
 		fprintf(to, " It starts again; %" PRIu32 " so far.",
 		    p->restarts);
 	fputc('\n', to);
 	fault_say_more(to, &program->faults, program->project, &fault);
 }
 
-/* How many of the slot's faults the earlier report counts. */
-static uint32_t
-counted(const smlm_slot_report_t *was, uint32_t slot)
+/*
+ * Whether the slot's record in a report cannot follow its record in the earlier
+ * one, so that the board has begun anew between them: a count that falls, or
+ * another last fault with no more faults than before.
+ */
+static bool
+began_anew(const smlm_slot_process_t *was, const smlm_slot_process_t *is)
 {
-	for (uint32_t i = 0; i < was->process_count; i++)
-		if (was->processes[i].slot == slot)
-			return (was->processes[i].faults);
+	return (is->faults < was->faults || is->restarts < was->restarts ||
+	    (is->faults == was->faults && is->end == SMLM_SLOT_LINE_KIND_FAULTED &&
+	    (was->end != SMLM_SLOT_LINE_KIND_FAULTED ||
+	    is->offset != was->offset ||
+	    strcmp(is->fault.untrusted, was->fault.untrusted) != 0)));
+}
+
+/* How many of the faults that p counts the earlier report counted. */
+static uint32_t
+counted(const smlm_slot_report_t *was, const smlm_slot_process_t *p)
+{
+	for (uint32_t i = 0; i < was->process_count; i++) {
+		const smlm_slot_process_t *const q = &was->processes[i];
+
+		if (q->slot == p->slot)
+			return (began_anew(q, p) ? 0 : q->faults);
+	}
 	return (0);
 }
 
@@ -121,11 +149,8 @@ board_say_faults(FILE *to, const board_program_t *program,
 {
 	for (uint32_t i = 0; i < report->process_count; i++) {
 		const smlm_slot_process_t *const p = &report->processes[i];
-		const uint32_t said = counted(was, p->slot);
+		const uint32_t fresh = p->faults - counted(was, p);
 		const uint32_t kept = p->end == SMLM_SLOT_LINE_KIND_FAULTED;
-
-		/* A board that has begun anew counts from nothing. */
-		const uint32_t fresh = p->faults - (p->faults >= said ? said : 0);
 
 		if (fresh > kept)
 			fault_say_unknown(to, program->project, &(fault_told_t){
@@ -152,9 +177,8 @@ board_has_fault(const smlm_slot_report_t *report)
 	for (uint32_t i = 0; i < report->process_count; i++) {
 		const smlm_slot_process_t *const p = &report->processes[i];
 
-		/* The engine starts none again that the program began. */
 		if (p->end != SMLM_SLOT_LINE_KIND_RETURNED ||
-		    (p->faults != 0 && p->restarts == 0))
+		    (p->faults != 0 && !started_again(p)))
 			return (true);
 	}
 	return (report->app == SMLM_SLOT_APP_STATE_ESCALATED ||

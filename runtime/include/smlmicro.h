@@ -711,8 +711,7 @@ struct smlm_app_health {
  * answers that the incarnation left in its mailbox and nobody will take; it
  * grows while the process is cleaned up, in the turns of its app after the
  * end, and is final then.  faults counts the processes that a fault has ended in
- * this place since the load, so it tells a second fault from the first, and of one
- * whose record a later end has replaced that there was one.
+ * this place since the load, those among them that another end has followed.
  */
 typedef struct smlm_process_health smlm_process_health_t;
 

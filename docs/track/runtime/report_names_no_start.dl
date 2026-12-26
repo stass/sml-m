@@ -1,0 +1,11 @@
+item(id: :report_names_no_start, title: "A board's report does not say which start of the board it is of", severity: :low) {
+  body(text: """
+    `smlm run` compares the counts of a report with those of the one before (board_say_faults,
+    tools/smlm/program_words.c), which holds within one start of the board. It learns of a new start
+    from a console that was away, from the number of a report, and from counts that cannot
+    follow. A second reset by hand of a board on a serial bridge shows none of these: the same
+    fault at the same place, counted as often as before, is then not said a second time, and of
+    more faults than before only the difference is. A number of the start in the report, or one
+    drawn at each start, would make it a fact that nothing has to infer.
+  """).
+}

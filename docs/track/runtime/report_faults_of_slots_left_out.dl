@@ -1,0 +1,9 @@
+item(id: :report_faults_of_slots_left_out, title: "A fault in a process slot past the report's bound is not said", severity: :low) {
+  body(text: """
+    The ready-made firmware reports the first 64 process slots of an app and the count of the
+    others (runtime/ports/readymade/report.c). A fault in a later slot causes no report, and
+    `smlm run` says of the program at its end that it stopped and has to be fixed, for no reason
+    given, also where no process faulted. A count of the faults in the slots left out, beside their
+    number in the line `more`, would settle both.
+  """).
+}

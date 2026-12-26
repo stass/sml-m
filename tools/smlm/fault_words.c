@@ -159,11 +159,12 @@ fault_say_unknown(FILE *to, const project_t *project, const fault_told_t *fault,
 	say_image(to, fault);
 	say_who(to, project, fault);
 	if (count == 1)
-		fputs(" stopped by a fault once", to);
+		fputs(" stopped by a fault once. Nothing more is known of it",
+		    to);
 	else
-		fprintf(to, " stopped by a fault %" PRIu32 " times", count);
-	fprintf(to, " of which nothing else is known: another had begun in its "
-	    "place%s.\n", count == 1 ? "" : " each time");
+		fprintf(to, " stopped by a fault %" PRIu32 " times. Nothing more "
+		    "is known of these", count);
+	fputs(": another process had begun in its place.\n", to);
 }
 
 void

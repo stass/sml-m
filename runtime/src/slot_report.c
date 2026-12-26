@@ -314,7 +314,10 @@ add_name(smlm_slot_report_t *report, const value_t *values)
 	return (true);
 }
 
-/* Says of the last process how it ended; false when there is none. */
+/*
+ * Says of the last process how it ended; false when there is none, or for a fault
+ * where its slot counts none.
+ */
 static bool
 end_process(smlm_slot_report_t *report, const line_t *line)
 {
@@ -326,6 +329,8 @@ end_process(smlm_slot_report_t *report, const line_t *line)
 	process = &report->processes[report->process_count - 1];
 	process->end = line->kind;
 	if (line->kind == SMLM_SLOT_LINE_KIND_FAULTED) {
+		if (process->faults == 0)
+			return (false);
 		process->fault =
 		    text_of(&values[SMLM_SLOT_LINE_FIELD_FAULTED_FAULT]);
 		process->offset =

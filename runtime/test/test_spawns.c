@@ -933,6 +933,7 @@ test_maps_against_argument(smlm_unit_t *unit)
 		spawned(&p, 1, left_out ? BYTES : WORD);
 		for (uint32_t n = 0; n < POINTS; n++)
 			collection_point(&p, left_out ? 0 : 1u << 0);
+		/* Reached only through a collection: the builds pass the heap. */
 		if (left_out)
 			smlm_op_ldw(&p.code, 9, 0, 1, 0);
 		smlm_op_ret(&p.code, 0, 1);

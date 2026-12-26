@@ -328,6 +328,10 @@ test_report_processes(smlm_unit_t *unit)
 	    "process 00000000 00000000 stopped 00000000 00000001\n"
 	    "faulted bounds 0000001c\ncaller 00000001\ncaller 00000002\n"
 	    "caller 00000003\ncaller 00000004\ncaller 00000005\nend\n"));
+	/* A fault is one of those that its slot counts. */
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
+	    "process 00000000 00000000 stopped 00000000 00000000\n"
+	    "faulted bounds 0000001c\nend\n"));
 	/* No slot stands twice, and none is left out of a report with room. */
 	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
 	    "process 00000001 00000000 live 00000000 00000000\n"

@@ -988,6 +988,39 @@ test_stay_faults(smlm_unit_t *unit)
 	    "ready.\n"));
 }
 
+/* What a report says of a fault that nothing in the last end shows. */static void
+test_restarted_returns(smlm_unit_t *unit)
+{
+	/* The engine started the process again, which then returned. */
+	begin();
+	model.project = &stay_project;
+	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	    "process 00000001 00000001 stopped 00000001 00000001\nreturned\n"
+	    "end\n";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, says(
+	    "The process worker stopped by a fault once. Nothing more is "
+	    "known of it: another process had begun in its place.\n"
+	    "The program came to its end. The board is ready.\n"));
+
+	/* Another fault with no more counted is one of a board that began anew. */
+	begin();
+	model.project = &stay_project;
+	model.interrupt_at = 60000;
+	model.says = "\n" IDENTITY "present @\napp running\n"
+	    "process 00000001 00000001 live 00000000 00000001\n"
+	    "faulted divide_by_zero 00000010\nend\n";
+	model.later = "\n" IDENTITY "present @\napp running\n"
+	    "process 00000001 00000001 live 00000000 00000001\n"
+	    "faulted heap_limit 00000020\nend\n";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
+	SMLM_CHECK(unit, heard(STAY_RUNNING
+	    "The process worker stopped: it divided by zero (DivideByZero), at "
+	    "code offset 16.\n" NO_LINES
+	    "The process worker stopped: it ran out of heap (HeapLimit), at "
+	    "code offset 32.\n" NO_LINES));
+}
+
 /*
  * Of the faults in a slot whose program begins the next process there itself, the
  * one that the board still has is said whole and the others by their count; none
@@ -1009,8 +1042,8 @@ test_spawned_faults(smlm_unit_t *unit)
 	    "The process worker stopped: it divided by zero (DivideByZero), at "
 	    "code offset 16.\n" NO_LINES));
 	SMLM_CHECK(unit, says(
-	    "The process worker stopped by a fault 2 times of which nothing "
-	    "else is known: another had begun in its place each time.\n"
+	    "The process worker stopped by a fault 2 times. Nothing more is "
+	    "known of these: another process had begun in its place.\n"
 	    "The process worker stopped: it divided by zero (DivideByZero), at "
 	    "code offset 16.\n" NO_LINES
 	    "The program stopped. The board is ready: fix the program and run "
@@ -1023,8 +1056,8 @@ test_spawned_faults(smlm_unit_t *unit)
 	    "end\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
 	SMLM_CHECK(unit, says(
-	    "The process worker stopped by a fault once of which nothing else "
-	    "is known: another had begun in its place.\n"
+	    "The process worker stopped by a fault once. Nothing more is "
+	    "known of it: another process had begun in its place.\n"
 	    "The program stopped. The board is ready: fix the program and run "
 	    "it again.\n"));
 }
@@ -1291,6 +1324,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_interrupted),
 	SMLM_UNIT_CASE(test_left_running),
 	SMLM_UNIT_CASE(test_stay_faults),
+	SMLM_UNIT_CASE(test_restarted_returns),
 	SMLM_UNIT_CASE(test_spawned_faults),
 	SMLM_UNIT_CASE(test_unplugged),
 	SMLM_UNIT_CASE(test_reset),

@@ -470,6 +470,16 @@ say_load_refusal(const char *path, smlm_err err)
 	}
 }
 
+/*
+ * Whether the engine has started a process of the slot again, or its app, which it
+ * never does in a slot that the program begins processes in.
+ */
+static bool
+started_again(const smlm_process_health_t *health)
+{
+	return (health->restarts != 0);
+}
+
 /* Says which process a fault ended and where. */
 static void
 say_fault(const smlm_engine_t *e, const image_t *image, smlm_app_id_t app,
@@ -485,9 +495,8 @@ say_fault(const smlm_engine_t *e, const image_t *image, smlm_app_id_t app,
 
 	fault_image_read(&lines, image->file.bytes, image->file.size);
 	fault_say(stderr, &lines, NULL, &fault);
-	/* A live process that was never started again is one that the program began. */
 	if (health->state == SMLM_PROCESS_RESTARTING ||
-	    (health->state == SMLM_PROCESS_LIVE && health->restarts != 0))
+	    (health->state == SMLM_PROCESS_LIVE && started_again(health)))
 		fputs(" It starts again.", stderr);
 	fputc('\n', stderr);
 	fault_say_more(stderr, &lines, NULL, &fault);
@@ -554,7 +563,7 @@ idle_status(const watched_t *w)
 		}
 		for (uint32_t p = 0; p < smlm_engine_processes(w->e, i); p++)
 			if (smlm_health_process(w->e, app, p, &health) &&
-			    health.faults != 0 && (health.restarts == 0 ||
+			    health.faults != 0 && (!started_again(&health) ||
 			    (health.end == SMLM_END_FAULTED &&
 			    health.state == SMLM_PROCESS_STOPPED)))
 				status = HOST_EXIT_FAILED;

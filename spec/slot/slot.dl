@@ -343,7 +343,8 @@ forbid line_bound_short if longest(kind: k, bytes: b), constant(name: :line_byte
 # report wherever it stands. On the console a newline goes before it, which
 # ends a line that was cut there; so an empty line opens nothing and says
 # nothing. Process lines stand in the order of their slots, and more
-# follows only when they are report_processes. A caller line gives the place
+# follows only when they are report_processes. A faulted line stands only
+# behind a process line that counts a fault. A caller line gives the place
 # where a caller of the faulted code would have gone on, the innermost first,
 # and one that repeats the line before it is left out, as of a recursion.
 

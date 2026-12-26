@@ -1140,6 +1140,38 @@ write_spawner(smlm_unit_t *unit, uint32_t slots, uint32_t count, uint32_t faults
 	    .class_count = 2 }, SMLM_EXCHANGE_LIMIT, bytes, sizeof(bytes)));
 }
 
+/*
+ * Writes the image good of one process that ends by a fault in the first of its
+ * slot's generations and returns in the second, which policy starts.
+ */
+static void
+write_comes_back(smlm_unit_t *unit, uint32_t policy)
+{
+	const smlm_class_t class = { .entry = 0, .stack_bytes = 64,
+	    .heap_space_bytes = 64, SMLM_STARTS(1),
+	    .mailbox = SMLM_EXCHANGE_WORD + 1, .mailbox_bytes = 32 };
+	const smlm_restart_t restart = { .class_index = 0, .on_fault = policy,
+	    .on_exit = SMLM_IMAGE_EXIT_POLICY_STOP, .limit = 1,
+	    .window_ms = 1000 };
+	uint8_t bytes[SMLM_SAMPLE_MAX];
+	smlm_asm_t code = { .size = 0 };
+	smlm_label_t second = smlm_asm_label(&code);
+	uint32_t function = SMLM_EXCHANGE_FUNCTION(smlm_asm_next_pc(&code), 8);
+
+	smlm_op_self(&code, 0);
+	smlm_op_jnz(&code, 1, second);
+	smlm_op_fault(&code, SMLM_ISA_FAULT_BOUNDS);
+	smlm_asm_place(&code, second);
+	smlm_op_ret(&code, 0, 1);
+	write_file(unit, "good", bytes, smlm_restarting_exchange_image(
+	    &(smlm_exchange_t){ .code = code.bytes,
+	    .code_bytes = smlm_asm_finish(&code), .functions = &function,
+	    .function_count = 1, .schemas = smlm_exchange_schemas,
+	    .schema_words = SMLM_EXCHANGE_SCHEMA_WORDS, .classes = &class,
+	    .class_count = 1 }, &restart, 1, SMLM_EXCHANGE_LIMIT, bytes,
+	    sizeof(bytes)));
+}
+
 /* How many faults the text tells of: each said whole, and those that are counted. */
 static uint32_t
 faults_said(const char *text)
@@ -1189,6 +1221,28 @@ smlm_says_faults_of_spawned(smlm_unit_t *unit)
 	dir_close(files, 6);
 }
 
+/* A fault after which the engine starts the process again is said, and no failure. */
+static void
+smlm_says_faults_of_restarted(smlm_unit_t *unit)
+{
+	static const uint32_t policies[] = { SMLM_IMAGE_FAULT_POLICY_RESTART,
+	    SMLM_IMAGE_FAULT_POLICY_RESTART_APP };
+	char path[128];
+	outcome_t o;
+
+	dir_open(unit);
+	path_of(path, "good");
+	for (uint32_t i = 0; i < 2; i++) {
+		write_comes_back(unit, policies[i]);
+		o = run_smlm(unit, (const char *const[]){ "smlm", path, NULL },
+		    false);
+		SMLM_CHECK(unit, exited(&o, HOST_EXIT_SUCCESS));
+		SMLM_CHECK_EQ(unit, faults_said(o.err), 1);
+		SMLM_CHECK(unit, strstr(o.err, " It starts again.") != NULL);
+	}
+	dir_close(files, 6);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(loop_decides),
 	SMLM_UNIT_CASE(exit_statuses),
@@ -1212,6 +1266,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(smlm_reports_partial_trace),
 	SMLM_UNIT_CASE(smlm_refuses_load),
 	SMLM_UNIT_CASE(smlm_says_faults_of_spawned),
+	SMLM_UNIT_CASE(smlm_says_faults_of_restarted),
 };
 
 int

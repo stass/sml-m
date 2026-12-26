@@ -45,7 +45,8 @@ static uint64_t first;
  * asking, in a handler while the engine's thread waits.
  */
 static _Atomic bool button_high;
-static uint32_t button_pin = UINT32_MAX;
+static bool has_button;
+static uint32_t button_pin;
 
 void
 smlm_zephyr_main(void)
@@ -73,7 +74,7 @@ smlm_zephyr_pin_drive(uint32_t pin, bool high)
 	    (changed != 0 && (took < QUARTER || took > QUARTER + LATE)))
 		smlm_zephyr_run_end(SMLM_RUN_RESULT_FAILED, changed);
 	last = now;
-	if (++changed == (button_pin == UINT32_MAX ? CHANGES : FOLLOWED))
+	if (++changed == (has_button ? FOLLOWED : CHANGES))
 		smlm_zephyr_run_end(SMLM_RUN_RESULT_PASSED, 0);
 }
 
@@ -149,6 +150,7 @@ smlm_zephyr_pin_ask(uint32_t pin, bool high)
 {
 	if (high == button_high)
 		smlm_zephyr_run_end(SMLM_RUN_RESULT_FAILED, pin);
+	has_button = true;
 	button_pin = pin;
 	smlm_zephyr_source_at(smlm_zephyr_now() + QUARTER, false,
 	    button_changes);
