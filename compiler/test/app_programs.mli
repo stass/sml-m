@@ -46,6 +46,12 @@ val timers : t list
     message of each layout by each form. *)
 val origins : t list
 
+(** The programs whose processes end and are started again: after a fault, after a
+    return, beside clients that keep an address or use a service, with a mailbox, a
+    timer or a reply target that the end finds in use, and until the allowance is
+    spent or for ever. *)
+val restarts : t list
+
 (** A question that two processes answer, and one that its process answers
     itself. *)
 val answers_of_two : t

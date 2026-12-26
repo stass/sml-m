@@ -1514,7 +1514,8 @@ each test's comment names its seed).
   lines `clock N`, `S G instant N`, `S G gave_up`, `S G slept`; of timers `S G registered TOKEN DUE`,
   `S G canceled TOKEN`, of replies `S G expected WORD SERIAL TOKEN`, `S G reply WORD SERIAL
   ANSWER`, `S G answer TOKEN BYTES`, `fired S G TOKEN COUNT` (`smlm_peers_serve_timer`), `S G tick
-  TOKEN MISSED BYTES`, `S G removed`; a program that leaves a repeating timer to a
+  TOKEN MISSED BYTES`, `S G removed`; of ends `S G cleaned COUNT [TICKS]` (after every end),
+  `S G begun`, `S G started` (class that restarts), `S G halted`; a program that leaves a repeating timer to a
   process that never ends is `cut`, which fails: cancel it or return; a program w/ "Time." in its text
   runs `paced_runs` too, and `orders` names the order of answer, deadline and turn.
   The programs of `docs/language/waiting.md` run too: `App_programs.of_note` joins
@@ -1527,7 +1528,9 @@ each test's comment names its seed).
   the steps + `peers.c`: `recorded_interp.c`/`recorded_engine.c` `#include` the
   runtime's source w/ the calls renamed, so any strategy or stress archive
   records unchanged. Seeds: `app_runner_seed_*` (`SMLM_PEERS_SEED_*`,
-  `SMLM_CODEC_SEED_*`). A string that is no UTF-8: a changed image,
+  `SMLM_CODEC_SEED_*`; `SMLM_RECORD_SEED_*` = planted in `recorded_engine.c`, no
+  runtime source changed). Programs that restart = `App_programs.restarts`; one must
+  end `quiet`: its allowance spent or its last process waiting. A string that is no UTF-8: a changed image,
   `text_sent_unchecked` in `end_to_end/apps.rb`.
 * Devices: `Device_kind` = facts of a declaration (`Kind` reads the text into
   it); `Kind_structure.declaration` = the made structure as an `Ast` declaration,

@@ -442,6 +442,7 @@ recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot, uint32_t number)
 {
 	const smlm_process_slot_t *s = &peers->slots[slot];
 	const smlm_registration_t *registration = NULL;
+	const bool waits = s->process == NULL;
 	uint32_t before = 0;
 
 	if (s->process != NULL && number != smlm_slot_wait_entry(s)) {
@@ -454,6 +455,46 @@ recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot, uint32_t number)
 		printf("fired %" PRIu32 " %" PRIu32 " %" PRIu32 " %" PRIu32
 		    "\n", slot, s->generation, registration->token,
 		    registration->firings - before);
+	if (waits && s->process != NULL)
+		printf("%" PRIu32 " %" PRIu32 " begun\n", slot, s->generation);
+}
+
+void
+recorded_call(const smlm_peers_t *peers, const smlm_process_slot_t *s,
+    smlm_fuel_t fuel)
+{
+	/* The generation of the last process of each slot that ran, and one. */
+	static uint32_t *ran;
+	const uint32_t slot = (uint32_t)(s - peers->slots);
+
+	if (fuel.raw == 0 || s->restarts == NULL)
+		return;
+	if (ran == NULL)
+		ran = calloc(peers->slot_count, sizeof(*ran));
+	if (ran == NULL)
+		abort();
+	if (ran[slot] == s->generation + 1)
+		return;
+	ran[slot] = s->generation + 1;
+	print_actor(peers, slot);
+	puts("started");
+}
+
+bool
+recorded_clean(const smlm_peers_t *peers, uint32_t slot, const smlm_code_t *code)
+{
+	const smlm_process_slot_t *s = &peers->slots[slot];
+
+	if (smlm_peers_clean(peers, slot, code))
+		return (true);
+	/* The end has advanced the generation. */
+	printf("%" PRIu32 " %" PRIu32 " cleaned %" PRIu32, slot,
+	    s->generation - 1, s->discarded);
+	if (s->restarts != NULL && s->restarts->state == SMLM_RESTART_WAITING)
+		printf(" %" PRIu64, smlm_timers_due(peers->timers, peers->app,
+		    smlm_slot_restart_entry(s)));
+	fputc('\n', stdout);
+	return (false);
 }
 
 void
@@ -477,6 +518,8 @@ recorded_end(uint32_t slot, smlm_process_slot_t *s, smlm_call_t end)
 		puts("returned");
 	else if (end.result == SMLM_ISA_RESULT_FAULTED)
 		printf("faulted %s\n", runner_fault_name(end.fault));
+	else if (end.result == SMLM_ISA_RESULT_STOPPED)
+		puts("halted");
 	else
 		printf("ended by result %d\n", (int)end.result);
 	smlm_process_slot_end(s, end);

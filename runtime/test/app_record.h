@@ -77,6 +77,17 @@ void		recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot,
 void		recorded_serve_watch(const smlm_peers_t *peers,
     const smlm_held_t *held);
 
+/*
+ * A call of the process of s, an app's slot, with fuel: its first instruction is
+ * a line where its class restarts, since its time alive counts from it.
+ */
+void		recorded_call(const smlm_peers_t *peers,
+    const smlm_process_slot_t *s, smlm_fuel_t fuel);
+
+/* A unit of the cleanup of the slot numbered slot; the last is a line. */
+[[nodiscard]] bool	recorded_clean(const smlm_peers_t *peers, uint32_t slot,
+    const smlm_code_t *code);
+
 /* Ends the process of the slot numbered slot. */
 void		recorded_end(uint32_t slot, smlm_process_slot_t *s,
     smlm_call_t end);

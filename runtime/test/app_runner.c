@@ -41,7 +41,16 @@
  *	S G whereis N W S G
  *	S G returned
  *	S G faulted NAME
+ *	S G halted
+ *	S G cleaned COUNT
+ *	S G cleaned COUNT TICKS
+ *	S G begun
+ *	S G started
  *
+ * A process that is halted was ended by the halt of its app.  Cleaned is the last
+ * unit of a cleanup, which discarded COUNT messages and firings and, where a
+ * restart follows, begins the next process at TICKS; begun is that beginning; and
+ * started is the first instruction of a process whose class restarts.
  * WORD and SERIAL are the address of a reply target.  ANSWER is the bytes of the
  * message as the receiver's ring or the target has them; "full"
  * and the count of the bytes that found no room; closed; or too_large.  BYTES are

@@ -822,9 +822,122 @@ let origins =
       ~ty:"word" ~value:"if n = 2 then Said (\"two\", n) else Counted (n, 2, 3, n)";
   ]
 
+(* ---- Ends and restarts ---- *)
+
+let restarting ?(on_fault : Image.fault_policy = Fault_policy_restart)
+    ?(on_exit : Image.exit_policy = Exit_policy_stop) ~limit
+    ?(window_ms = 1000) (stated : Manifest.process_class) : Manifest.process_class =
+  { stated with restart = Some { on_fault; on_exit; limit; window_ms } }
+
+(* A client that sends each of [numbers] to the service [worker], whatever becomes of
+   it, and waits with [pause] milliseconds between them. *)
+let teller =
+  "fun ms n = Time.fromMilliseconds n\n\
+   fun tell (_, []) = ()\n\
+   | tell (pause, n :: rest) =\n\
+   (ignore (Service.send (Services.worker, n : int)); Process.sleep (ms pause); tell (pause, rest))\n"
+
+let restarts =
+  [
+    program "faults until the allowance is spent"
+      [ restarting ~limit:4 (class_ "fails" "fails" ~mailbox:false);
+        class_ "waits" "waits"; class_ "works" "works" ~mailbox:false ]
+      ~shows:
+        [ "process 0.3 is cleaned up, 0 discarded, the next begins at"; "process 0.4 ends with the fault";
+          "process 1.0 is ended by the halt of its app"; "process 2.0 is ended by the halt of its app" ]
+      "fun fails () = ignore (1 div 0)\n\
+       fun waits ((), self : int Process.mailbox) = ignore (Process.receive self)\n\
+       fun works () = (Process.sleep (Time.fromMilliseconds 7); works ())";
+    program "returns, and serves again"
+      [ class_ "client" "client" ~mailbox:false;
+        restarting ~on_fault:Fault_policy_stop ~on_exit:Exit_policy_restart ~limit:5
+          (class_ "worker" "worker") ]
+      ~shows:[ "process 1.0 returns"; "process 1.2 receives"; "process 1.3 begins" ]
+      (teller
+     ^ "fun worker ((), self : int Process.mailbox) = ignore (Process.receive self)\n\
+        fun client () = tell (20, [1, 2, 3])");
+    program "an address kept across a restart, and the service"
+      [ class_ "client" "client"; restarting ~limit:3 (class_ "worker" "worker") ]
+      ~shows:
+        [ "process 0.0 is refused a send to process 1.0: Closed"; "process 1.1 receives 07 00 00 00";
+          "process 0.0 looks up Services.worker: process 1.1" ]
+      "fun worker ((), self : int Process.mailbox) =\n\
+       (ignore (1 div Process.receive self); worker ((), self))\n\
+       fun later NONE = 0 | later (SOME _) = 1\n\
+       fun client ((), self : int Process.mailbox) =\n\
+       case Service.whereis Services.worker of\n\
+       NONE => ()\n\
+       | SOME first =>\n\
+       (ignore (Process.send (first, 0));\n\
+       ignore (Process.send (first, 5));\n\
+       Process.sleep (Time.fromMilliseconds 9);\n\
+       ignore (Process.send (first, 6));\n\
+       ignore (Process.send (Process.self self, later (Service.whereis Services.worker)));\n\
+       ignore (Service.send (Services.worker, 7)))";
+    program "messages that an ended process leaves"
+      [ class_ "client" "client" ~mailbox:false;
+        restarting ~limit:3 (class_ "worker" "worker" ~ring:256) ]
+      ~shows:[ "process 1.0 is cleaned up, 13 discarded"; "process 1.1 receives 63 00 00 00" ]
+      "fun worker ((), self : int Process.mailbox) =\n\
+       (Process.sleep (Time.fromMilliseconds 5); ignore (1 div (Process.receive self - 1));\n\
+       worker ((), self))\n\
+       fun send (14 : int) = () | send n = (ignore (Service.send (Services.worker, 1)); send (n + 1))\n\
+       fun client () =\n\
+       (send 0; Process.sleep (Time.fromMilliseconds 40); ignore (Service.send (Services.worker, 99)))";
+    program "a timer and a reply target that an end leaves"
+      [ restarting ~limit:2 (class_ "client" "client" ~registrations:2); class_ "server" "server" ]
+      ~shows:
+        [ "process 1.0 is refused an answer to reply target"; "process 0.1 registers timer";
+          "process 0.2 is cleaned up" ]
+      "fun server ((), self : (int * int Reply.replyTo) Process.mailbox) : unit =\n\
+       let val (n, back) = Process.receive self\n\
+       in Process.sleep (Time.fromMilliseconds 6); ignore (Reply.send (back, n)); server ((), self) end\n\
+       fun client ((), self : int Process.mailbox) =\n\
+       let val _ = Process.sendEvery (self, Time.fromMilliseconds 2, 9)\n\
+       val {replyTo, ...} = Reply.expect self\n\
+       in ignore (Service.send (Services.server, (1, replyTo)));\n\
+       ignore (Process.receive self); ignore (1 div (Process.receive self - 9)) end";
+    program "a window that passes"
+      [ class_ "counter" "counter"; restarting ~limit:2 ~window_ms:6 (class_ "worker" "worker") ]
+      ~shows:[ "process 1.5 returns" ]
+      "fun counter ((), self : int Process.pid Process.mailbox) : unit =\n\
+       let fun answer n = (ignore (Process.send (Process.receive self, n)); if n = 0 then () else answer (n - 1))\n\
+       in answer 5 end\n\
+       fun worker ((), self : int Process.mailbox) =\n\
+       (ignore (Service.send (Services.counter, Process.self self));\n\
+       case Process.receive self of\n\
+       0 => ()\n\
+       | _ => (Process.sleep (Time.fromMilliseconds 3); ignore (1 div 0)))";
+    (* The stack is long to clear, and time passes meanwhile; the counter bounds
+       the restarts of a runtime that counts it. *)
+    program "a process that begins long before it runs"
+      [ class_ "counter" "counter";
+        { (restarting ~limit:2 ~window_ms:40 (class_ "worker" "worker")) with stack_bytes = Some 16384 } ]
+      ~shows:[ "process 0.0 is ended by the halt of its app" ]
+      "fun counter ((), self : int Process.pid Process.mailbox) : unit =\n\
+       let fun answer n = (ignore (Process.send (Process.receive self, n)); if n = 0 then () else answer (n - 1))\n\
+       in answer 5 end\n\
+       fun worker ((), self : int Process.mailbox) =\n\
+       (ignore (Service.send (Services.counter, Process.self self));\n\
+       case Process.receive self of 0 => Process.sleep (Time.fromMilliseconds 0) | _ => ignore (1 div 0))";
+    program "a halt ends a process that has yet to run"
+      [ restarting ~limit:1 (class_ "first" "fails" ~mailbox:false);
+        restarting ~limit:1 (class_ "second" "fails" ~mailbox:false) ]
+      ~shows:[ "process 1.1 is ended by the halt of its app" ]
+      "fun fails () = ignore (1 div 0)";
+    program "a halt while another slot waits to restart"
+      [ restarting ~limit:8 (class_ "often" "fails" ~mailbox:false);
+        restarting ~limit:2 (class_ "seldom" "fails" ~mailbox:false) ]
+      ~shows:
+        [ "process 0.2 is cleaned up, 0 discarded, the next begins at";
+          "process 1.2 ends with the fault" ]
+      "fun fails () = ignore (1 div 0)";
+  ]
+
 (* ---- Replies ---- *)
 
 (* What a program learns of its replies goes to a log, whose bytes are compared. *)
+
 let logs =
   "fun log ((), self : int Process.mailbox) : unit = (ignore (Process.receive self); log ((), self))\n\
    fun tell n = ignore (Service.send (Services.log, n))\n\

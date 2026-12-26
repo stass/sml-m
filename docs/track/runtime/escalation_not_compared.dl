@@ -1,0 +1,10 @@
+item(id: :escalation_not_compared, title: "The comparison does not see that an app halted by a spent allowance is reported so", severity: :low) {
+  body(text: """
+    App_run derives that a spent allowance halts the app, and a recorded run shows it by the ends
+    of the other processes and by restarts that do not come. An app of one process shows nothing:
+    a process that stays ended and one whose allowance is spent leave the same record. That the
+    health report says escalated is tested in the runtime alone (test_slot.c). The app runner could
+    print it before quiet, and App_run could compare it with its own halt.
+    """).
+  tag(name: :tooling).
+}

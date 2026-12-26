@@ -485,13 +485,13 @@ module Apps
       File.write(manifest, [APP, process("p", start: 1, rest: "mailbox_bytes = 128")].join("\n"))
       image = built(manifest, source, "text") or return
       check("a text sent", Apps.run(tool("test/app_runner_switch"), image, "1000", "0"), 0,
-            "0 0 send process 0 0 0400000074657874\n0 0 receive 0400000074657874\n0 0 returned\nquiet\n", "")
+            "0 0 send process 0 0 0400000074657874\n0 0 receive 0400000074657874\n0 0 returned\n0 0 cleaned 0\nquiet\n", "")
       bytes = File.binread(image)
       return fail("a text sent: the image holds it other than once") unless bytes.scan("text").size == 1
 
       changed = written("changed_text", Apps.sealed(bytes.sub("text", "te\xFFt".b)))
       check("a text that is no UTF-8", Apps.run(tool("test/app_runner_switch"), changed, "1000", "0"), 0,
-            "0 0 faulted bad_message\nquiet\n", "")
+            "0 0 faulted bad_message\n0 0 cleaned 0\nquiet\n", "")
     end
 
     # Classes of several processes in both memories beside a spawned one: all

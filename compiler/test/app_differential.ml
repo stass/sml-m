@@ -96,6 +96,19 @@ let act_of_line classes line =
           Signaled
             { process = address slot generation; device = number device; token = number token };
         found_no_room = None }
+  | slot :: generation :: (([ "started" ] | [ "begun" ] | [ "halted" ] | "cleaned" :: _) as what) ->
+      let process = address slot generation in
+      let event : App_run.event =
+        match what with
+        | [ "started" ] -> Started process
+        | [ "begun" ] -> Began process
+        | [ "halted" ] -> Halted process
+        | [ "cleaned"; count ] -> Cleaned { process; discarded = number count; begins_at = None }
+        | [ "cleaned"; count; ticks ] ->
+            Cleaned { process; discarded = number count; begins_at = Some (number ticks) }
+        | _ -> bad ()
+      in
+      { event; found_no_room = None }
   | slot :: generation :: words ->
       let act =
         match words with
@@ -304,15 +317,18 @@ let mailboxes_hold ({ manifest = { classes; _ }; _ } : App_programs.t) lines =
     (fun index { event; found_no_room } ->
       match event with
       | Acted { process; act } -> step index process act found_no_room
-      | Observed _ | Fired _ | Signaled _ -> ())
+      | Halted process -> Queue.clear queues.(process.slot)
+      | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ -> ())
     lines
 
+(* What the process of a slot does and is told, without the moments of what follows
+   its end, which a schedule moves. *)
 let acts_of slot (events : App_run.event list) =
   List.filter
     (function
       | App_run.Acted { process; _ } | Fired { process; _ } | Signaled { process; _ } ->
           process.slot = slot
-      | Observed _ -> false)
+      | Observed _ | Started _ | Cleaned _ | Began _ | Halted _ -> false)
     events
 
 (* What became of each answer that the process of slot 0 waited for with a
@@ -343,7 +359,7 @@ let orders (events : App_run.event list) =
     match event with
     | Observed clock -> (clock, limit, arrived, said)
     | Acted { process; act } -> acted state process.slot act
-    | Fired _ | Signaled _ -> state
+    | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ -> state
   in
   let _, _, _, said = List.fold_left step (0, 0, None, []) events in
   said
@@ -550,7 +566,9 @@ let seeds =
   [ "outcomes_exchanged"; "fields_exchanged"; "no_wake"; "origin_over_message";
     "origin_parts_exchanged";
     "exact_refused"; "outcome_unwritten"; "token_kept"; "firing_lost"; "canceled_live";
-    "timeout_leaves_target"; "any_serial"; "watch_owes_nothing" ]
+    "timeout_leaves_target"; "any_serial"; "watch_owes_nothing";
+    "ring_stays"; "discards_uncounted"; "serial_afresh"; "wait_constant"; "allowance_short";
+    "wall_clock"; "alive_from_beginning" ]
 
 (* The first program whose comparison finds the runner's fault, and what it
    finds.  One that the fault keeps from its end says nothing. *)
@@ -623,7 +641,7 @@ let () =
   let total = { runs = 0; events = 0; said = [] } in
   let written =
     App_programs.written @ App_programs.timed @ App_programs.timers
-    @ App_programs.origins @ App_programs.replies @ App_programs.kinds @ App_programs.lent
+    @ App_programs.origins @ App_programs.restarts @ App_programs.replies @ App_programs.kinds @ App_programs.lent
     @ App_programs.of_note (read_file note) @ List.concat_map of_directory directories
   in
   List.iter
