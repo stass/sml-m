@@ -691,6 +691,41 @@ test_radio_of_image(smlm_unit_t *unit)
 }
 
 /*
+ * What the radio costs a command, by the desk's clock and the openings of the
+ * port: nothing where the program asks for none, whatever the board says of its
+ * own, and the end is known no later where it asks.
+ */
+static void
+test_radio_costs(smlm_unit_t *unit)
+{
+	static const size_t sizes[] = { 268, 664, 964, 1884 };
+	int64_t began, over_at;
+	int opens;
+
+	for (int i = 0; i < 8; i++) {
+		lay_radio(starts, i % 2 != 0);
+		desk.bluetooth.asks = false;
+		began = desk.now;
+		SMLM_CHECK_EQ(unit, run(sizes[i / 2]), BOARD_RUNS);
+		SMLM_CHECK_EQ(unit, desk.now, desk.over_at);
+		over_at = desk.over_at;
+		opens = desk.opens;
+		/* Each reset of a port that leaves with its board is an opening. */
+		SMLM_CHECK_EQ(unit, opens, i % 2 != 0 ? 3 : 1);
+		printf("%zu bytes: %.2f s, %d openings", sizes[i / 2],
+		    (double)(over_at - began) / 1000000, opens);
+		desk_clear();
+
+		lay_radio(starts, i % 2 != 0);
+		SMLM_CHECK_EQ(unit, run(sizes[i / 2]), BOARD_RUNS);
+		SMLM_CHECK_EQ(unit, desk.over_at, over_at);
+		printf("; with a radio %.2f s, %d openings\n",
+		    (double)(desk.now - began) / 1000000, desk.opens);
+		desk_clear();
+	}
+}
+
+/*
  * A program that ended before the radio started, on a board that serves on; and
  * what the board's next start says of it changes nothing of how it ended.
  */
@@ -988,6 +1023,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_interrupted),
 	SMLM_UNIT_CASE(test_stay),
 	SMLM_UNIT_CASE(test_radio_of_image),
+	SMLM_UNIT_CASE(test_radio_costs),
 	SMLM_UNIT_CASE(test_radio_of_ended),
 	SMLM_UNIT_CASE(test_radio_while_running),
 	SMLM_UNIT_CASE(test_radio_of_ending),

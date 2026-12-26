@@ -122,6 +122,8 @@ typedef struct desk {
 	int			tools;		/* the runs of picotool */
 	char			said[2048];	/* found(), fares(), radio() */
 	bool			is_over;	/* ended() was called */
+	int64_t			over_at;	/* then */
+	int			opens;		/* of any port */
 	char			last[512];	/* radio() behind it */
 	int64_t			unread_at;	/* the words; 0: never */
 	board_outcome_t		outcome;

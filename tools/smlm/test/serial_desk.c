@@ -416,6 +416,7 @@ open_port(void *context, const serial_port_t *port, board_port_t *out)
 		return (-1);
 	}
 	desk.open[number] = true;
+	desk.opens++;
 	/* Nobody read what the board said before its port was open. */
 	if (desk.leaves)
 		desk.to_host.count = 0;
@@ -589,6 +590,7 @@ ended(void *context, const board_outcome_t *outcome)
 	(void)context;
 	(void)outcome;
 	desk.is_over = true;
+	desk.over_at = desk.now;
 }
 
 const board_host_t	desk_host = {
