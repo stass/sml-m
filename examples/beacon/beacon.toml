@@ -1,0 +1,8 @@
+[devices]
+sensor = "TEMPERATURE"
+
+[bluetooth]
+name = "Porch"
+
+[bluetooth.advertisement]
+reading = { bytes = 2 }

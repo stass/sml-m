@@ -1,0 +1,223 @@
+# frozen_string_literal: true
+
+# desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK
+#
+# The Bluetooth programs of EXAMPLES on a desk.  Each is the project file and the
+# program that DESIGN prints, to the byte, and is built and run by RUNNER
+# (runtime/test/app_runner.c), whose phone writes a value as long as its line lets
+# it be, one of no bytes, one of one byte, and two behind one message
+# (runner_bluetooth.h).  The lines that RUNNER prints must say what the program is
+# for, and none that a process faulted.  A seeded fault is a program or a project file with one change, which must
+# be found out by the same words.
+#
+# Prints a line for each failure and exits 1 if there was any.
+
+require "fileutils"
+require "open3"
+require "timeout"
+
+class Desk
+  # Programs that never end are read as far as this.
+  LINES = 3000
+  NO_RUN = "it was not run"
+  SECONDS = 60
+
+  attr_reader :failures
+
+  def initialize(smlmc:, runner:, examples:, work:)
+    @smlmc = smlmc
+    @runner = runner
+    @examples = examples
+    @work = work
+    @failures = 0
+    FileUtils.mkdir_p(work)
+  end
+
+  # Every pair of blocks of the design's overview is an example, as it stands.
+  def as_printed(design)
+    blocks = File.read(design)[/^## Overview\n(.*?)^### The project file/m, 1].scan(/^```(toml|sml)\n(.*?)^```/m)
+    printed = blocks.each_slice(2).map { |(_, toml), (_, sml)| [toml, sml] }
+    shipped = Dir.glob(File.join(@examples, "*/*.sml")).map { |path| [File.read(path.sub(/sml\z/, "toml")), File.read(path)] }
+    return if printed.size == 6 && (printed - shipped).empty?
+
+    wrong("the examples", "of the #{printed.size} programs that the design prints, #{(printed - shipped).size} differ")
+  end
+
+  # What the acts of an example say against it, which must be nothing.
+  def holds(name, project: nil, &)
+    said = against(name, project:, program: nil, &)
+    wrong(name, said) if said
+  end
+
+  # The same of an example with one change, which must be something.
+  def caught(what, name, program:, project: nil, &)
+    said = against(name, project:, program:, &)
+    return if said && !said.start_with?(NO_RUN)
+
+    wrong("#{name}, #{what}", said || "not found out")
+  end
+
+  private
+
+  def wrong(what, message)
+    @failures += 1
+    puts "#{what}: #{message}"
+  end
+
+  def against(name, project:, program:)
+    acts, refused = acts_of(name, project, program)
+    refused ? "#{NO_RUN}: #{refused}" : acts.fault || yield(acts)
+  end
+
+  def acts_of(name, project, program)
+    toml, sml = %w[toml sml].zip([project, program]).map do |kind, change|
+      text = File.read(File.join(@examples, name, "#{name}.#{kind}"))
+      path = File.join(@work, "#{name}.#{kind}")
+      change&.each { |from, to| text.sub!(from) { to } or abort "desk.rb: #{name}.#{kind} has no #{from}" }
+      File.write(path, text)
+      path
+    end
+    image = File.join(@work, "#{name}.img")
+    message, status = Open3.capture2e(@smlmc, "build", toml, sml, image, stdin_data: "")
+    return [nil, message] unless status.success? && message.empty?
+
+    lines, whole = run(image)
+    whole ? [Acts.new(lines), nil] : [nil, "the runner ends with #{lines.last}"]
+  end
+
+  # The lines of a run, and whether it was read as far as LINES or ended as a run
+  # does.
+  def run(image)
+    output = IO.popen([@runner, image, "1000000", "0"], in: File::NULL)
+    lines = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(LINES) }
+    output.close
+    [lines, lines.size == LINES || ($?.success? && %w[quiet cut].include?(lines.last))]
+  rescue Timeout::Error
+    Process.kill(:KILL, output.pid)
+    output.close
+    [["nothing for #{SECONDS} seconds"], false]
+  end
+end
+
+# What a run did at the devices, which are numbered as the runner prints them: by
+# their fields' names, in order.
+class Acts
+  def initialize(lines)
+    @lines = lines
+  end
+
+  # What says that a process faulted, or nil.
+  def fault = @lines.find { |line| line.match?(/\A\d+ \d+ faulted /) }
+
+  # The numbers of each call of an operation: its arguments, then its answers.
+  def calls(device, operation)
+    found(/\A0 0 called #{device} #{operation}((?: -?\d+)*) =((?: -?\d+)*)\z/) do |sides|
+      sides.map { |text| text.split.map(&:to_i) }
+    end
+  end
+
+  # The bytes that a device lent, or those that it took.
+  def lent(device) = found(/\A0 0 opened #{device} \d+ = lent (\S+)\z/) { |(hex)| bytes(hex) }
+  def sent(device) = found(/\A0 0 closed #{device} \d+ sent (\S+)\z/) { |(hex)| bytes(hex) }
+
+  # What a device lent and the calls of another, in the order in which they came:
+  # [:lent, BYTES] and [OPERATION, ARGUMENTS, ANSWERS].
+  def lent_and_called(lender, called)
+    @lines.filter_map do |line|
+      case line
+      when /\A0 0 opened #{lender} \d+ = lent (\S+)\z/ then [:lent, bytes($1)]
+      when /\A0 0 called #{called} (\d+)((?: \d+)*) = (\d+)\z/ then [$1.to_i, $2.split.map(&:to_i), $3.to_i]
+      end
+    end
+  end
+
+  private
+
+  def found(pattern) = @lines.filter_map { |line| pattern.match(line)&.captures }.map { |captures| yield captures }
+  def bytes(hex) = hex == "-" ? [] : [hex].pack("H*").bytes
+end
+
+abort "usage: desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK" unless ARGV.size == 5
+smlmc, runner, examples, design, work = ARGV
+desk = Desk.new(smlmc:, runner:, examples:, work:)
+desk.as_printed(design)
+
+# The light follows each value of one byte and no other: 0 brightness, 1 led.
+follows_one_byte = lambda do |acts|
+  read = acts.lent(0)
+  expected = read.select { |value| value.size == 1 }.map { |(level)| [[255 * 4000, level * 4000], [0]] }
+  if read.first != [] then "the first value read is #{read.first}"
+  elsif expected.empty? || read.count([]) < 2 then "the phone wrote #{read}"
+  elsif acts.calls(1, 0) != expected then "of #{read} the light shows #{acts.calls(1, 0)}"
+  end
+end
+three_bytes = { "bytes = 1" => "bytes = 3" }
+desk.holds("lamp", &follows_one_byte)
+desk.holds("lamp", project: three_bytes) do |acts|
+  acts.lent(0).any? { |value| value.size == 3 } ? follows_one_byte.call(acts) : "no value of three bytes"
+end
+desk.caught("the first byte of any value", "lamp", project: three_bytes,
+            program: { "<<n:u8>>" => "<<n:u8, _:bytes>>" }, &follows_one_byte)
+
+# The light is on after an odd number of presses: 0 button, 1 led.
+counts_presses = lambda do |acts|
+  counts = acts.calls(0, 0).map { |_, (count)| count }
+  lights = acts.calls(1, 0).map { |(on), _| on }
+  presses = 0
+  expected = counts.map { |count| (presses += count) % 2 }
+  if counts != [0, 1, 1, 1, 2] then "the counts are #{counts}"
+  elsif lights != expected then "the light is #{lights} for #{counts}"
+  end
+end
+desk.holds("remote", &counts_presses)
+desk.caught("one press for each message", "remote", program: { "presses mod 2 = 1" => "presses > 0" }, &counts_presses)
+
+desk.holds("battery") do |acts|
+  levels = acts.sent(0)
+  "the levels are #{levels.first(105)}" unless levels.size > 101 && levels == (1..levels.size).map { |minute| [[100 - minute, 0].max] }
+end
+
+# Each reading goes out in hundredths of a degree, as two bytes, the low one first.
+sends_readings = lambda do |sensor, to, acts|
+  readings = acts.calls(sensor, 0).map { |_, (reading)| (reading / 10).clamp(-32_768, 32_767) }
+  sent = acts.sent(to).map { |bytes| bytes.pack("C*").unpack1("s<") }
+  "of #{readings.first(5)} it sent #{sent.first(5)}" unless sent.size > 5 && sent == readings.first(sent.size)
+end
+desk.holds("thermometer") { |acts| sends_readings.call(0, 1, acts) }
+desk.caught("a fault after its first readings", "thermometer",
+            program: { "    Tick =>\n      let" => "    Tick =>\n      if Temperature.read sensor > 5000 then General.unreachable () else let" }) { nil }
+desk.holds("beacon") { |acts| sends_readings.call(1, 0, acts) }
+
+# Every color that was set is the latest, no frame is sent after a refused one, and
+# the last frame is the last color, though the strip refused it once: 0 color, 1
+# strip, whose operations are 1 set and 2 show.
+draws_the_latest = lambda do |acts|
+  latest = drawn = shown = nil
+  refused = 0
+  wrong = acts.lent_and_called(0, 1).filter_map do |act, given, answer|
+    case act
+    when :lent
+      latest = (given[0] << 16) | (given[1] << 8) | given[2] if given.size == 3
+      nil
+    when 1
+      drawn = answer.zero? ? latest : nil
+      refused += 1 unless answer.zero?
+      "it sets #{given} where the latest color is #{latest}" unless given == [0, latest]
+    when 2
+      shown = drawn if drawn
+      "it shows after a refused color" unless drawn
+    end
+  end
+  if wrong.any? then wrong.first
+  elsif refused.zero? then "no color was refused"
+  elsif shown != latest then "it ends at #{shown} where the latest color is #{latest}"
+  end
+end
+desk.holds("color_lamp", &draws_the_latest)
+desk.caught("no watch of the strip", "color_lamp",
+            program: { "  ; Process.watch (strip, inbox, Changed)\n" => "" }, &draws_the_latest)
+desk.caught("a frame after a refused color", "color_lamp",
+            program: { "Err _ => () )" => "Err _ => ignore (ColorLed.show strip) )" }, &draws_the_latest)
+
+exit 1 if desk.failures.positive?
+puts "desk: six programs do on a desk what they are for, and five changed ones do not"

@@ -337,6 +337,8 @@ stage-smlmc: kinds-c
 # Then the programs of compiler/test/end_to_end/apps.rb, built with their
 # manifests and run through smlm_load, compared with the private runner.
 # Then smlm run on projects, and smlm new, whose program is built and run.
+# Then the Bluetooth programs of examples/, built and run on a desk
+# (compiler/test/end_to_end/desk.rb).
 check-end-to-end: stage-smlmc
 	RUBY='$(RUBY)' $(DUNE) build --root . \
 	  --build-dir '$(abspath $(BUILD))/compiler' \
@@ -371,6 +373,9 @@ check-end-to-end: stage-smlmc
 	    '$(abspath $(BUILD))/kinds' 40 1
 	$(RUBY) compiler/test/end_to_end/apps.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' bench '$(abspath $(BUILD))/apps'
+	$(RUBY) compiler/test/end_to_end/desk.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test/app_runner_switch' examples \
+	    docs/design/31-bluetooth.md '$(abspath $(BUILD))/desk'
 
 # The differential test: the generator's programs on the
 # evaluator and, compiled, on the differential test runner of the plain

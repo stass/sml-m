@@ -1,0 +1,3 @@
+[bluetooth.service.battery]
+id = "180F"
+level = { id = "2A19", bytes = 1, phone = ["read"], first = [100] }

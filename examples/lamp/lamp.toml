@@ -1,0 +1,8 @@
+[devices]
+led = "LED1"
+
+[bluetooth]
+name = "My lamp"
+
+[bluetooth.service.lamp]
+brightness = { bytes = 1, phone = ["read", "write"] }

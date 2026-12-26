@@ -1,0 +1,5 @@
+[devices]
+sensor = "TEMPERATURE"
+
+[bluetooth.service.thermometer]
+temperature = { bytes = 2, phone = ["read", "notify"] }

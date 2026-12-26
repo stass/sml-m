@@ -1535,7 +1535,14 @@ each test's comment names its seed).
   ones add nothing. `Process_entry.form` = the devices of an
   entry, `Mono.needs` = the image's needs; `Core_ir.Device_call` -> `DEVICE`.
   Runners' devices: `runtime/test/runner_devices.c`, kinds of tests
-  `App_fixture.kinds` (a changed declaration = new identification bytes there).
+  `App_fixture.kinds` (a changed declaration = new identification bytes there). Bluetooth's =
+  `runtime/test/runner_bluetooth.{h,c}`: the image's requests bind them (settings too), over the
+  store of `ports/bluetooth/`, w/ a phone that writes a fixed list, a step behind each `read` or
+  `count` (greatest length, none, one byte, two at once); program `device_apps/phone.sml`.
+  What a call of an operation costs: `app_runner_counts` prints `started PC COUNT` for each
+  instruction (`counted_interp.c`), and `cost_of` in `app_differential.ml` takes the
+  difference of two counts of calls in every build of `Off_switches` (`test/off_switches.ml`, the
+  off switches of both differential tests; a new option goes there).
 * `Locality_facts` (lib/core; M6.5c) = the validated core program as
   spec/locality's facts (`print layout checked`: text, one flat row per
   line; the schema's relations, plain OCaml `Row`, no generator: only
@@ -4055,8 +4062,8 @@ Run from repo root.
   Bluetooth's structure = the Basis's own, `basis/bluetooth.sml` over the made one:
   what it does not pass on no program names. Bounds = `spec/bluetooth`'s, held by
   `test_kind.ml`. Another kind of the Basis's own: `basis = true` + a file of `basis/`,
-  its bindings in `test_basis.ml` + `smlnj/classification` (`own_kinds.sml` = the stand-in
-  that SML/NJ loads), its hidden names in `test_devices.ml`.
+  its bindings in `test_basis.ml` + `smlnj/classification` (as `added`: SML/NJ does
+  not load that file), its hidden names in `test_devices.ml`.
   The desk's table (`posix/board_desk.c`) has `TEMPERATURE` + `BLUETOOTH` (both kinds,
   one unit w/o a pin): the thermometer = the generated fake, which a test scripts;
   `BLUETOOTH` = the store + the advertised data of `ports/bluetooth/`, no script: a test
@@ -4191,7 +4198,9 @@ Run from repo root.
   (`rainbow` for `ColorLed.strip`).
 * Examples for a reader who does not know the language: `examples/NAME/NAME.{sml,toml}`,
   a project each (`smlm run` in its directory); `examples_built` in
-  `compiler/test/end_to_end/apps.rb` builds every one.
+  `compiler/test/end_to_end/apps.rb` builds every one. The six of Bluetooth are the blocks of
+  design 31, byte for byte: change both. `end_to_end/desk.rb` holds them equal, runs them on
+  `app_runner_switch` + judges its lines; a seed = one change of a program's text.
 * **Needs bound at load** (`runtime/src/bound.c` = the record of rows, room for
   what can be bound at one time: `smlm_bound_room`, + the judgment; `loader.c` `bind_needs` asks need by
   need; `smlm_bound_drop` takes a refused app's back): policy's binding, else
