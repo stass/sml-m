@@ -19,10 +19,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "advertisement.h"
-#include "characteristic.h"
-#include "smlm_kind_Bluetooth_advertisement.h"
-#include "smlm_kind_Bluetooth_characteristic.h"
+#include "bluetooth_devices.h"
 #include "smlm_kinds.h"
 #include "smlmicro.h"
 
@@ -35,15 +32,15 @@
 	{								\
 		.kind = &smlm_kinds_table[				\
 		    SMLM_KINDS_KIND_Bluetooth_characteristic],		\
-		.calls = smlm_bluetooth_characteristic_calls,		\
-		.scopes = smlm_bluetooth_characteristic_scopes,		\
+		.calls = smlm_characteristic_calls,			\
+		.scopes = smlm_characteristic_scopes,			\
 		.reset = smlm_characteristic_reset,			\
 		.configure = smlm_bluetooth_characteristic_configure,	\
 		.state = smlm_bluetooth_characteristics,		\
 		.ready = smlm_bluetooth_written,			\
 		.name = "BLUETOOTH",					\
-		.admits = smlm_bluetooth_characteristic_admits,		\
-		.ends = smlm_bluetooth_characteristic_ends,		\
+		.admits = smlm_characteristic_admits,			\
+		.ends = smlm_characteristic_ends,			\
 		.end_count = SMLM_KINDS_ENDS_Bluetooth_characteristic,	\
 		.unit = (radio),					\
 		.places = SMLM_BLUETOOTH_CHARACTERISTIC_PLACES,		\
@@ -54,14 +51,14 @@
 	{								\
 		.kind = &smlm_kinds_table[				\
 		    SMLM_KINDS_KIND_Bluetooth_advertisement],		\
-		.calls = smlm_bluetooth_advertisement_calls,		\
-		.scopes = smlm_bluetooth_advertisement_scopes,		\
+		.calls = smlm_advertisement_calls,			\
+		.scopes = smlm_advertisement_scopes,			\
 		.reset = smlm_advertisement_reset,			\
 		.configure = smlm_bluetooth_advertisement_configure,	\
 		.state = &smlm_bluetooth_advertisement,			\
 		.name = "BLUETOOTH",					\
-		.admits = smlm_bluetooth_advertisement_admits,		\
-		.ends = smlm_bluetooth_advertisement_ends,		\
+		.admits = smlm_advertisement_admits,			\
+		.ends = smlm_advertisement_ends,			\
 		.end_count = SMLM_KINDS_ENDS_Bluetooth_advertisement,	\
 		.unit = (radio),					\
 		.places = SMLM_BLUETOOTH_ADVERTISEMENT_PLACES,		\
@@ -82,21 +79,9 @@ typedef struct smlm_bluetooth_characteristic {
 
 extern smlm_bluetooth_characteristic_t	smlm_bluetooth_characteristics[];
 extern smlm_ready_t		smlm_bluetooth_written[];
-extern const smlm_range_t	smlm_bluetooth_characteristic_admits[];
-extern const uint8_t		smlm_bluetooth_characteristic_ends[];
-extern smlm_kinds_calls_Bluetooth_characteristic_t
-				smlm_bluetooth_characteristic_calls;
-extern smlm_kinds_scopes_Bluetooth_characteristic_t
-				smlm_bluetooth_characteristic_scopes;
 smlm_device_configure_t		smlm_bluetooth_characteristic_configure;
 
 extern smlm_advertisement_t	smlm_bluetooth_advertisement;
-extern const smlm_range_t	smlm_bluetooth_advertisement_admits[];
-extern const uint8_t		smlm_bluetooth_advertisement_ends[];
-extern smlm_kinds_calls_Bluetooth_advertisement_t
-				smlm_bluetooth_advertisement_calls;
-extern smlm_kinds_scopes_Bluetooth_advertisement_t
-				smlm_bluetooth_advertisement_scopes;
 smlm_device_configure_t		smlm_bluetooth_advertisement_configure;
 
 /*

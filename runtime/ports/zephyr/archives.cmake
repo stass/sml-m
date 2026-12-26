@@ -81,6 +81,7 @@ endforeach()
 function(smlm_zephyr_with_bluetooth target)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/bluetooth.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/identifier.c

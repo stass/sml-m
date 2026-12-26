@@ -151,6 +151,7 @@ foreach(name IN ITEMS zephyr_ready zephyr_ready_seed_not_installed
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
 	    ${smlm_zephyr_dir}/bluetooth.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
@@ -220,6 +221,7 @@ function(smlm_zephyr_bluetooth_test name source)
 	add_executable(${name} ${smlm_zephyr_dir}/host/${source}.c
 	    ${smlm_zephyr_dir}/host/radio_script.c
 	    ${smlm_zephyr_dir}/glue/bluetooth.c ${smlm_zephyr_dir}/bluetooth.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
 	    ${PROJECT_SOURCE_DIR}/test/bluetooth_bindings.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}

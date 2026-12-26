@@ -14,10 +14,6 @@
 
 #define	ADVERTISEMENT(name)	SMLM_KINDS_PARAMETER_Bluetooth_advertisement_##name
 #define	CHARACTERISTIC(name)	SMLM_KINDS_PARAMETER_Bluetooth_characteristic_##name
-#define	WHOLE(kind, name)						\
-	[SMLM_KINDS_PARAMETER_##kind##_##name] = {			\
-	    SMLM_KINDS_LEAST_##kind##_##name,				\
-	    SMLM_KINDS_GREATEST_##kind##_##name }
 
 /*
  * What the bindings state.  The engine's thread writes it before the driver's
@@ -60,42 +56,6 @@ copy_string(uint8_t *to, const uint8_t *strings, uint32_t bytes)
 
 smlm_advertisement_t smlm_bluetooth_advertisement;
 
-const smlm_range_t smlm_bluetooth_advertisement_admits[
-    SMLM_KINDS_PARAMETERS_Bluetooth_advertisement] = {
-	WHOLE(Bluetooth_advertisement, bytes), WHOLE(Bluetooth_advertisement, key),
-	WHOLE(Bluetooth_advertisement, listed), WHOLE(Bluetooth_advertisement, name),
-};
-
-const uint8_t smlm_bluetooth_advertisement_ends[
-    SMLM_KINDS_ENDS_Bluetooth_advertisement] = {
-	SMLM_KINDS_END_Bluetooth_advertisement_withdraw,
-};
-
-static uint64_t
-advertise_open(void *state, uint32_t first, uint32_t second, uint32_t third,
-    smlm_lent_t *lent)
-{
-	(void)first;
-	(void)second;
-	(void)third;
-	return (smlm_advertisement_lend_room(state, lent) ? 0 :
-	    SMLM_KINDS_ERROR_Bluetooth_advertisement_advertise_Busy);
-}
-
-/* The kind has no call: its one operation lends. */
-smlm_kinds_calls_Bluetooth_advertisement_t smlm_bluetooth_advertisement_calls = {
-	[SMLM_KINDS_OPERATION_Bluetooth_advertisement_advertise] = NULL,
-};
-
-smlm_kinds_scopes_Bluetooth_advertisement_t
-    smlm_bluetooth_advertisement_scopes = {
-	[SMLM_KINDS_OPERATION_Bluetooth_advertisement_advertise] = {
-		.open = advertise_open,
-		.close = smlm_advertisement_accept,
-		.discard = smlm_advertisement_discard,
-	},
-};
-
 /* The strings stand in the order of their parameters. */
 static_assert(ADVERTISEMENT(key) < ADVERTISEMENT(listed) &&
     ADVERTISEMENT(listed) < ADVERTISEMENT(name));
@@ -104,8 +64,7 @@ static_assert(ADVERTISEMENT(key) < ADVERTISEMENT(listed) &&
 #define	MOST(name)	SMLM_KINDS_GREATEST_Bluetooth_advertisement_##name
 static_assert(MOST(key) <= sizeof(stated.key) &&
     MOST(listed) <= sizeof(stated.listed) &&
-    MOST(name) <= sizeof(stated.name) &&
-    MOST(bytes) <= SMLM_BLUETOOTH_DATA_BYTES);
+    MOST(name) <= sizeof(stated.name));
 
 void
 smlm_bluetooth_advertisement_configure(void *state, const int64_t parameters[],
@@ -130,74 +89,6 @@ smlm_bluetooth_advertisement_configure(void *state, const int64_t parameters[],
 smlm_bluetooth_characteristic_t
     smlm_bluetooth_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_ready_t smlm_bluetooth_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
-
-const smlm_range_t smlm_bluetooth_characteristic_admits[
-    SMLM_KINDS_PARAMETERS_Bluetooth_characteristic] = {
-	WHOLE(Bluetooth_characteristic, bytes),
-	WHOLE(Bluetooth_characteristic, description),
-	WHOLE(Bluetooth_characteristic, first),
-	WHOLE(Bluetooth_characteristic, identifier),
-	WHOLE(Bluetooth_characteristic, notify),
-	WHOLE(Bluetooth_characteristic, place),
-	WHOLE(Bluetooth_characteristic, read),
-	WHOLE(Bluetooth_characteristic, service),
-	WHOLE(Bluetooth_characteristic, write),
-};
-
-const uint8_t smlm_bluetooth_characteristic_ends[
-    SMLM_KINDS_ENDS_Bluetooth_characteristic] = {
-	SMLM_KINDS_END_Bluetooth_characteristic_reset,
-};
-
-static uint64_t
-count_writes(void *state, uint32_t first, uint32_t second, uint32_t third)
-{
-	(void)first;
-	(void)second;
-	(void)third;
-	return (smlm_characteristic_count(state));
-}
-
-static uint64_t
-read_open(void *state, uint32_t first, uint32_t second, uint32_t third,
-    smlm_lent_t *lent)
-{
-	(void)first;
-	(void)second;
-	(void)third;
-	return (smlm_characteristic_lend_value(state, lent) ? 0 :
-	    SMLM_KINDS_ERROR_Bluetooth_characteristic_read_Empty);
-}
-
-static uint64_t
-write_open(void *state, uint32_t first, uint32_t second, uint32_t third,
-    smlm_lent_t *lent)
-{
-	(void)first;
-	(void)second;
-	(void)third;
-	return (smlm_characteristic_lend_room(state, lent) ? 0 :
-	    SMLM_KINDS_ERROR_Bluetooth_characteristic_write_Busy);
-}
-
-/* A take has no way out but its close, which the engine calls. */
-smlm_kinds_calls_Bluetooth_characteristic_t
-    smlm_bluetooth_characteristic_calls = {
-	[SMLM_KINDS_OPERATION_Bluetooth_characteristic_count] = count_writes,
-};
-
-smlm_kinds_scopes_Bluetooth_characteristic_t
-    smlm_bluetooth_characteristic_scopes = {
-	[SMLM_KINDS_OPERATION_Bluetooth_characteristic_read] = {
-		.open = read_open,
-		.close = smlm_characteristic_returned,
-	},
-	[SMLM_KINDS_OPERATION_Bluetooth_characteristic_write] = {
-		.open = write_open,
-		.close = smlm_characteristic_replace,
-		.discard = smlm_characteristic_discard,
-	},
-};
 
 /* What the driver's thread tells a phone at the moment. */
 static smlm_characteristic_sending_t sending;
@@ -252,35 +143,26 @@ static_assert(CHARACTERISTIC(description) < CHARACTERISTIC(first) &&
     CHARACTERISTIC(first) < CHARACTERISTIC(identifier) &&
     CHARACTERISTIC(identifier) < CHARACTERISTIC(service));
 
-/* A place has room for the most that the kind has of each. */
+/* A place has room for the longest description of the kind. */
 static_assert(SMLM_KINDS_GREATEST_Bluetooth_characteristic_description <=
-    SMLM_BLUETOOTH_DESCRIPTION_BYTES &&
-    SMLM_KINDS_GREATEST_Bluetooth_characteristic_first <=
-    SMLM_BLUETOOTH_VALUE_BYTES &&
-    SMLM_KINDS_GREATEST_Bluetooth_characteristic_bytes <=
-    SMLM_BLUETOOTH_VALUE_BYTES);
+    SMLM_BLUETOOTH_DESCRIPTION_BYTES);
 
 void
 smlm_bluetooth_characteristic_configure(void *state, const int64_t parameters[],
     const uint8_t strings[], uint32_t end)
 {
 	smlm_bluetooth_characteristic_t *c = state;
-	smlm_characteristic_t *store = &c->store;
 
 	(void)end;
+	smlm_characteristic_configure(&c->store,
+	    &smlm_bluetooth_written[c - smlm_bluetooth_characteristics],
+	    parameters, strings);
 	c->description_bytes = (uint32_t)parameters[CHARACTERISTIC(description)];
 	c->place = (uint32_t)parameters[CHARACTERISTIC(place)];
-	store->most = (uint32_t)parameters[CHARACTERISTIC(bytes)];
-	store->phone_reads = parameters[CHARACTERISTIC(read)] != 0;
-	store->phone_writes = parameters[CHARACTERISTIC(write)] != 0;
-	store->phone_listens = parameters[CHARACTERISTIC(notify)] != 0;
-	store->first.length = (uint32_t)parameters[CHARACTERISTIC(first)];
-	store->ready = &smlm_bluetooth_written[c - smlm_bluetooth_characteristics];
 	strings = copy_string(c->description, strings, c->description_bytes);
-	strings = copy_string(store->first.bytes, strings, store->first.length);
+	strings += c->store.first.length;
 	strings = copy_string(c->identifier, strings, sizeof(c->identifier));
 	copy_string(c->service, strings, sizeof(c->service));
-	smlm_characteristic_reset(store);
 	put_in_table(c);
 	stated.bound = true;
 }

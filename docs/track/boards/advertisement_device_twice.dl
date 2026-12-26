@@ -7,4 +7,5 @@ item(id: :advertisement_device_twice, title: "The functions of the advertisement
     under names of its own, written before that file. The port can name the shared ones and drop
     its own, some 40 lines; its configure stays, which keeps the lines of the radio's packets.
     """).
+  closed(as: :done, note: "The Zephyr port's entries name the shared calls, scopes, ranges and end policies, and its configure of a characteristic calls the shared one. It keeps its configure of the advertisement, and of a characteristic what only a phone sees: the identifiers, the description and the place.").
 }
