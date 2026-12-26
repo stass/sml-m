@@ -3,6 +3,22 @@
 /* The board as the firmware that holds a program has it, and the console. */
 #include "../../app/boards/nrf52840dongle_nrf52840.overlay"
 
+/*
+ * The board's file has a USB serial device of its own, which would be the first of
+ * two: the firmware's console is the only one.
+ */
+/delete-node/ &board_cdc_acm_uart;
+
+/ {
+	chosen {
+		/delete-property/ zephyr,console;
+		/delete-property/ zephyr,shell-uart;
+		/delete-property/ zephyr,uart-mcumgr;
+		/delete-property/ zephyr,bt-mon-uart;
+		/delete-property/ zephyr,bt-c2h-uart;
+	};
+};
+
 &zephyr_udc0 {
 	smlm_console: smlm_console {
 		compatible = "zephyr,cdc-acm-uart";

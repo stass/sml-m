@@ -26,6 +26,10 @@
 /* The most that a computer's port gives an unconfigured device, in 2 mA. */
 #define	MOST_POWER	50
 
+/* The class numbers its devices in the devicetree's order. */
+BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(zephyr_cdc_acm_uart) == 1,
+    "cdc_acm_0 is the console only where no other USB serial device is");
+
 static const struct device *const console = DEVICE_DT_GET(CONSOLE);
 
 USBD_DEVICE_DEFINE(smlm_usb, DEVICE_DT_GET(DT_NODELABEL(zephyr_udc0)),
