@@ -1,0 +1,13 @@
+[devices]
+red = "LD2R"
+green = "LD2G"
+blue = "LD2B"
+
+[bluetooth]
+name = "Color lamp"
+
+[bluetooth.service.lamp]
+color = { bytes = 3, phone = ["read", "write"] }
+
+[bluetooth.advertisement]
+services = ["lamp"]

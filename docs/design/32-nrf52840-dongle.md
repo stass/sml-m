@@ -135,5 +135,5 @@ The pattern is made by a loop that needs neither the kernel nor an interrupt, so
 ## Risks and open questions
 
 - **The delivered loader's version.** Its source was read in one release of Nordic's SDK, and which release a board was delivered with is not known. The check at each start, the reset after an installation and the RAM that it leaves alone are each to be seen on the board (tracker `nrf52840_dongle_usb_programs`).
-- **The radio on this board** has been linked and not seen: that a phone finds the board, connects and stays connected, beside the USB traffic (tracker `nrf52840_dongle_radio`).
+- **The radio on this board** has served a laptop, which found the board, connected more than once, and read and wrote a characteristic of two programs, each loaded over USB. Not seen: a phone, a connection that lasts, the watchdog and the stop of a program with a connection held, and an update of the advertised data beside one (tracker `nrf52840_dongle_radio`).
 - **Time under the radio.** Nothing of section 30's measurements on the nRF54L15 is carried over: this chip's clock is half as fast.
