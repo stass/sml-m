@@ -1,0 +1,9 @@
+item(id: :esp32_s3_stack_bound, title: "The checked stack bound does not read Xtensa code", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    tools/check's stack bound reads Arm code alone. For the ESP32-S3 it has to resolve calls made
+    through a literal and callx8, and count the register windows, which spill into space that the
+    frames already hold. A rough sum gives 1,616 bytes for smlm_run and 2,016 for smlm_load, with
+    indirect calls of the load unresolved; the most seen in the shared app test was 2,384 of 8,192.
+  """).
+}

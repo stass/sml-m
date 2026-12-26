@@ -1,0 +1,9 @@
+item(id: :fuel_payment_without_borrow, title: "Paying fuel costs six instructions a step on a core without a borrow flag", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    smlm_fuel_window_pay subtracts with ckd_sub. Xtensa has no borrow flag, and each step spends
+    six instructions there; a comparison first and a plain subtraction after it cut the
+    instructions executed by 9 to 20 percent in four programs under an emulator. What it does to
+    the Cortex-M builds is not measured: the change stays only if none of them loses.
+  """).
+}

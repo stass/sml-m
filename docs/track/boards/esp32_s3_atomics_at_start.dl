@@ -1,0 +1,7 @@
+item(id: :esp32_s3_atomics_at_start, title: "The ESP32-S3's compare-and-swap faults until ATOMCTL is set", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    Under the emulator s32c1i faulted until the start code wrote ATOMCTL. What the chip's ROM and
+    Zephyr's start leave there is not verified; the engine posts events through atomics.
+  """).
+}

@@ -1,8 +1,12 @@
-item(id: :esp32_s3_code_size, title: "The engine's code on the ESP32-S3 looks large", severity: :low) {
+item(id: :esp32_s3_code_size, title: "The engine's code on the ESP32-S3 is five times too large where the opcode lookup is not inlined", severity: :low) {
   tag(name: :portability).
   body(text: """
     233 KB of code of the engine alone in a Zephyr firmware, built by Espressif's clang 22.1.4
     with computed goto and the windowed ABI. To be laid beside the Cortex-M33's build, function
     by function, before the interpreter's loop is given a place in internal RAM.
+    The cause is found: this clang does not inline smlm_isa_opcode_lookup into the steps, which
+    then look rows up at run time. With it inlined the archive is 140,190 bytes, beside 145,964
+    for the Cortex-M33, and interp.c 33,187 in place of 157,881. An always_inline from the
+    generator (tools/gen/c.rb) holds that for every compiler.
   """).
 }

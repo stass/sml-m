@@ -18,5 +18,5 @@ item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on a board that driv
     processor time, at 10.5 KB for a frame of 5 bits a color. Heaps and the interpreter's loop
     belong in internal RAM. Never written by us: any eFuse, and the registers of sleep power.
   """).
-  idea(name: :runtime_on_xtensa_clang, claim: "Espressif's clang builds the runtime for the ESP32-S3 without a change to runtime/src, and programs with messages, timers and collections run under an emulator of the chip as they do on a host", verdict: :untested, evidence: "").
+  idea(name: :runtime_on_xtensa_clang, claim: "Espressif's clang builds the runtime for the ESP32-S3 without a change to runtime/src, and programs with messages, timers and collections run under an emulator of the chip as they do on a host", verdict: :confirmed, evidence: "Espressif's clang 22.1.4 and its QEMU 9.2.2-20261109, 26 December 2026: runtime/src unchanged; the switch and the computed goto strategy pass the tests of the engine, faults, the host loop and posting, the shared app test (messages, timers, collections, spawned processes) and five scripted schedules with traces as on a host. It needs SMLM_NO_FPU and a flag that inlines the opcode lookup. An emulator, not a chip").
 }
