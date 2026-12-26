@@ -473,6 +473,31 @@ module Apps
       fail("the process that comes back: #{faults}") unless faults == due
     end
 
+    # The same program whose careless process restarts the app: the LED begins again
+    # with it, a tick after each fault.
+    def app_restart
+      example = File.expand_path("../../../examples/restart/restart", __dir__)
+      manifest = File.join(@output, "app_restart.toml")
+      File.write(manifest, File.read("#{example}.toml").sub('on_fault = "restart"', 'on_fault = "restart-app"'))
+      image = built(manifest, "#{example}.sml", "app_restart") or return
+      now = 0
+      changes, faults = [], []
+      IO.popen([tool("test/app_runner_switch"), image, "1000", "0"]) do |lines|
+        lines.each_line do |line|
+          case line
+          when /\Aclock (\d+)$/ then now = Integer($1)
+          when /\A0 0 called \d+ \d+ (\d+)/ then changes << [now, Integer($1)]
+          when /\A(\d+ \d+) faulted (\w+)$/ then faults << [now, $1, $2]
+          end
+          break if faults.size == 4
+        end
+      end
+      due = Array.new(4) { |life| Array.new(16) { |i| [4009 * life + 252 * i, (i + 1) % 2] } }.flatten(1)
+      fail("the LED of an app that restarts: #{changes}") unless changes == due
+      due = Array.new(4) { |i| [4008 + 4009 * i, "1 #{i}", "divide_by_zero"] }
+      fail("the process that restarts its app: #{faults}") unless faults == due
+    end
+
     # A string that is no UTF-8, which only a changed image holds, ends the
     # process that sends it and never enters a mailbox.
     def text_sent_unchecked
@@ -505,8 +530,7 @@ module Apps
       restarts = process("again", start: 1, rest: "restart_limit = 3\nrestart_window_ms = 1000")
       again = of_classes("again", started, restarts.sub('on_fault = "stop"', 'on_fault = "restart-app"')) or return
       check("a class that restarts its app: smlm-verify", Apps.run(tool("smlm-verify"), "app", again), 0, "admitted\n", "")
-      check("a class that restarts its app", Apps.run(tool("smlm"), again), REFUSED, "",
-            /not loaded \(unsupported\): a fault of a process class restarts the whole app/)
+      check("a class that restarts its app", Apps.run(tool("smlm"), again), 0, "", "")
       short = of_classes("short", spawned, started, process("small", start: 1, heap: 16)) or return
       check("the third process short of heap", Apps.run(tool("smlm"), short), FAULTED, "",
             /\Asmlm: #{short}: the process 2 stopped: it ran out of heap \(HeapLimit\), at code offset \d+\.\n/)
@@ -533,6 +557,7 @@ module Apps
       text_sent_unchecked
       faults_and_comes_back
       restart_example
+      app_restart
       several_classes
       table = Apps.class_table_at(bytes)
       large = Apps.sealed(Apps.with_u32(bytes, table + STACK_AT, 1 << 31))

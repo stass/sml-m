@@ -901,34 +901,65 @@ test_load_reserves_mailboxes(smlm_unit_t *unit)
 }
 
 /*
- * A class whose fault restarts the whole app, which nothing here does, is refused
- * as unsupported once the section's rules have passed, and an entry of the table
- * of restarts that breaks one is no image; both give the reservation back.
+ * A class whose fault restarts the whole app loads, with a word of marks behind
+ * its history, and an entry of the table of restarts that breaks a rule is no
+ * image, which gives the reservation back.
  */
 static void
-test_load_refuses_restarts(smlm_unit_t *unit)
+test_load_restarts(smlm_unit_t *unit)
 {
 	const smlm_class_t class = { .stack_bytes = 1024,
 	    .heap_space_bytes = 256, SMLM_STARTS(1) };
-	uint32_t restart[] = {
-	    SMLM_IMAGE_FAULT_POLICY_RESTART_APP << 16 |
-	    SMLM_IMAGE_EXIT_POLICY_STOP << 24, 16, 1000 };
-	const size_t words = sizeof(restart) / sizeof(restart[0]);
+	static const struct {
+		uint32_t	on_fault;
+		uint32_t	limit;
+	} rows[] = { { SMLM_IMAGE_FAULT_POLICY_RESTART, 16 },
+	    { SMLM_IMAGE_FAULT_POLICY_RESTART_APP, 16 },
+	    { SMLM_IMAGE_FAULT_POLICY_RESTART_APP, 17 } };
 	image_t plain = app(&class, 1), image;
+	smlm_config_t cfg = small_config();
+	smlm_sections_t sections;
+	smlm_process_block_t block;
+	smlm_block_run_t run;
+	smlm_app_layout_t l;
+	smlm_demand_t demand;
+	smlm_container_t c;
+	fixture_t f;
 	size_t at;
 
-	for (int broken = 0; broken < 2; broken++) {
-		if (broken)
-			restart[1] = 17;
+	SMLM_CHECK(unit, smlm_process_block(&class, 0, &block));
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		const uint32_t restart[] = { rows[i].on_fault << 16 |
+		    SMLM_IMAGE_EXIT_POLICY_STOP << 24, rows[i].limit, 1000 };
+
 		image = with_words(&plain,
 		    SMLM_IMAGE_SECTION_KIND_NEEDS_QUOTAS_AND_PROCESS_CLASSES,
-		    restart, words, &at);
+		    restart, sizeof(restart) / sizeof(restart[0]), &at);
 		image.bytes[at - SMLM_IMAGE_PROCESS_CLASS_SIZE -
 		    SMLM_IMAGE_APP_QUOTA_SIZE +
 		    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_OFFSET] = 1;
 		recount(&image, 1);
-		check_fails(unit, small_config(), 0, &image,
-		    broken ? SMLM_ERR_IMAGE : SMLM_ERR_UNSUPPORTED);
+		if (i == 2) {
+			check_fails(unit, small_config(), 0, &image,
+			    SMLM_ERR_IMAGE);
+		} else {
+			SMLM_CHECK_EQ(unit, smlm_container_read(image.bytes,
+			    image.size, &c), SMLM_CONTAINER_ACCEPTED);
+			sections = smlm_image_sections(&c);
+			SMLM_CHECK_EQ(unit, smlm_load_demand(&sections,
+			    &demand), SMLM_OK);
+			SMLM_CHECK(unit, smlm_app_layout(normal_kept(), 1, 1,
+			    smlm_class_timers(&class, true),
+			    smlm_restarts_bytes(rows[i].limit) +
+			    i * sizeof(uint32_t), &l) &&
+			    smlm_app_layout_class(&l, SMLM_MEMORY_NORMAL,
+			    block.bytes, 1, &run) && demand.normal == l.normal);
+			cfg.normal_bytes = (uint32_t)(round_up(
+			    demand.normal) + round_up(demand.scratch));
+			fixture_init(unit, &f, cfg);
+			SMLM_CHECK_EQ(unit, load(&f, &image), SMLM_OK);
+			fixture_free(&f);
+		}
 		free(image.bytes);
 	}
 	free(plain.bytes);
@@ -1025,7 +1056,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_load_constants),
 	SMLM_UNIT_CASE(test_load_judges_schemas),
 	SMLM_UNIT_CASE(test_load_reserves_mailboxes),
-	SMLM_UNIT_CASE(test_load_refuses_restarts),
+	SMLM_UNIT_CASE(test_load_restarts),
 	SMLM_UNIT_CASE(test_load_refuses_arguments),
 	SMLM_UNIT_CASE(test_load_refuses_fast_overlap),
 };

@@ -437,26 +437,29 @@ recorded_cancel(const smlm_peers_t *peers, uint32_t slot, uint32_t token)
 	}
 }
 
-void
+bool
 recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot, uint32_t number)
 {
 	const smlm_process_slot_t *s = &peers->slots[slot];
 	const smlm_registration_t *registration = NULL;
 	const bool waits = s->process == NULL;
 	uint32_t before = 0;
+	bool app_waited;
 
-	if (s->process != NULL && number != smlm_slot_wait_entry(s)) {
+	if (smlm_peer_live(peers, slot) != NULL &&
+	    number != smlm_slot_wait_entry(s)) {
 		registration = &s->inbox->registrations.slots[number -
 		    first_registration_timer(s)];
 		before = registration->firings;
 	}
-	smlm_peers_serve_timer(peers, slot, number);
+	app_waited = smlm_peers_serve_timer(peers, slot, number);
 	if (registration != NULL)
 		printf("fired %" PRIu32 " %" PRIu32 " %" PRIu32 " %" PRIu32
 		    "\n", slot, s->generation, registration->token,
 		    registration->firings - before);
 	if (waits && s->process != NULL)
 		printf("%" PRIu32 " %" PRIu32 " begun\n", slot, s->generation);
+	return (app_waited);
 }
 
 void

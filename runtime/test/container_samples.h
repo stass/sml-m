@@ -195,6 +195,9 @@ size_t	smlm_sample_settings_app(const uint8_t *code, size_t code_bytes,
     size_t count, const smlm_sample_need_t *needs, uint32_t settings,
     uint32_t restart_limit, uint8_t out[SMLM_SAMPLE_MAX]);
 
+/* Added to the limit of a class: a fault of it restarts the whole app. */
+#define	SMLM_SAMPLE_RESTARTS_APP	0x100u
+
 /*
  * The same whose first class restarts after a fault and a return, at most limit
  * times in a second.

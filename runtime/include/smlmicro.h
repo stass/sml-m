@@ -646,11 +646,18 @@ enum {
 	/* The app is loaded, and smlm_start() has not been called. */
 	SMLM_APP_ADMITTED = 1,
 	SMLM_APP_RUNNING,
+	/*
+	 * A process has faulted whose class has the whole app started again:
+	 * its processes are ended and cleaned up, and after a wait all start
+	 * together.
+	 */
+	SMLM_APP_RESTARTING,
 	/* smlm_stop() has stopped it, or each of its processes has ended. */
 	SMLM_APP_STOPPED,
 	/*
 	 * The engine has stopped it: a process ended that was to be started
-	 * again and had been as often as its class allows.
+	 * again, alone or with its app, and had been as often as its class
+	 * allows, or one that was needed for it could not be started any more.
 	 */
 	SMLM_APP_ESCALATED,
 };
@@ -660,7 +667,7 @@ enum {
 	SMLM_PROCESS_LIVE = 1,
 	/* It has ended or its app is stopped: it runs no more. */
 	SMLM_PROCESS_STOPPED,
-	/* It has ended and is started again after a wait. */
+	/* It has ended, or is ended with its app, and starts again after a wait. */
 	SMLM_PROCESS_RESTARTING,
 };
 
@@ -689,16 +696,17 @@ struct smlm_app_health {
 
 /*
  * A process: its class, by its number among the image's; its state, an
- * SMLM_PROCESS_ constant; how often it was started again; and how its last
- * incarnation that ended did so, an SMLM_END_ constant, SMLM_END_NONE where none
- * has: a live process that was never started again, and one of a stopped app that
- * the engine has still to end or that never started.  A process that was started
- * again keeps the end of the one before it until its own.  Of a fault, its name,
- * a string of the runtime's own, and the place in the image's code section of the
- * instruction that faulted; else null and 0.  discarded counts the
- * messages, firings and answers that the incarnation left in its mailbox and
- * nobody will take; it grows while the process is cleaned up, in the turns of
- * its app after the end, and is final then.
+ * SMLM_PROCESS_ constant; how often it was started again, with its app or
+ * alone; and how its last incarnation that ended did so, an SMLM_END_
+ * constant, SMLM_END_NONE where none has: a live process that was never
+ * started again, and one that never started or that the engine has still to end
+ * since its app was stopped or is started again.  A live process that was
+ * started again keeps the end of the one before it.  Of a fault, its name, a string of the
+ * runtime's own, and the place in the image's code section of the instruction
+ * that faulted; else null and 0.  discarded counts the messages, firings and
+ * answers that the incarnation left in its mailbox and nobody will take; it
+ * grows while the process is cleaned up, in the turns of its app after the
+ * end, and is final then.
  */
 typedef struct smlm_process_health smlm_process_health_t;
 

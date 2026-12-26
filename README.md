@@ -40,7 +40,6 @@ What is not there yet:
 - printing, files, storage and networks for programs;
 - a command that loads your own program onto the Alif board;
 - low-power sleep modes;
-- starting a whole application again after a mistake;
 - a ready way to embed the runtime in a C program: the header
   [`smlmicro.h`](runtime/include/smlmicro.h) exists, but there is no example
   or package.

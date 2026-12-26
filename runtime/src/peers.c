@@ -67,8 +67,8 @@ static bool	answer(const smlm_peers_t *peers, const uint32_t *at,
     const uint8_t *record, uint32_t bytes);
 static void	write_origin(const smlm_firing_t *firing, uint32_t *to);
 static uint32_t	first_timer(const smlm_process_slot_t *s);
-static void	wait_to_restart(const smlm_peers_t *peers, uint32_t slot);
-static void	end_wait(const smlm_peers_t *peers, uint32_t slot);
+static void	settle_restart(const smlm_peers_t *peers, uint32_t slot);
+static bool	end_wait(const smlm_peers_t *peers, uint32_t slot);
 static uint64_t	fire_timer(const smlm_peers_t *peers, smlm_inbox_t *inbox,
     uint32_t registration, uint64_t due);
 
@@ -700,7 +700,7 @@ smlm_peers_clean(const smlm_peers_t *peers, uint32_t slot,
 		(void)code;
 #endif
 		s->cleanup = 0;
-		wait_to_restart(peers, slot);
+		settle_restart(peers, slot);
 		return (false);
 	case SMLM_CLEANUP_RING:
 		discarded = smlm_mailbox_discard(&s->inbox->mailbox,
@@ -736,11 +736,9 @@ smlm_peers_clean(const smlm_peers_t *peers, uint32_t slot,
 
 /* What the end of a cleanup makes of the restart that the end decided, if any. */
 static void
-wait_to_restart(const smlm_peers_t *peers, uint32_t slot)
+settle_restart(const smlm_peers_t *peers, uint32_t slot)
 {
-	const smlm_process_slot_t *s = &peers->slots[slot];
-	smlm_restarts_t *r = s->restarts;
-	uint32_t entry;
+	smlm_restarts_t *r = peers->slots[slot].restarts;
 
 	if (!smlm_restarts_pending(r))
 		return;
@@ -749,13 +747,23 @@ wait_to_restart(const smlm_peers_t *peers, uint32_t slot)
 		return;
 	}
 	r->state = SMLM_RESTART_WAITING;
+	smlm_peers_wait_to_restart(peers, slot);
+}
+
+void
+smlm_peers_wait_to_restart(const smlm_peers_t *peers, uint32_t slot)
+{
+	const smlm_process_slot_t *s = &peers->slots[slot];
+	uint32_t entry;
+
 #ifndef SMLM_PEERS_SEED_RESTART_IN_WAIT
 	entry = smlm_slot_restart_entry(s);
 #else
 	/* Seeded fault: the restart takes the entry of its process's waits. */
 	entry = smlm_slot_wait_entry(s);
 #endif
-	smlm_peers_set_timer(peers, entry, smlm_instant(*peers->clock, r->wait));
+	smlm_peers_set_timer(peers, entry, smlm_instant(*peers->clock,
+	    s->restarts->wait));
 }
 
 void
@@ -774,7 +782,7 @@ smlm_peers_cancel_restart(const smlm_peers_t *peers, uint32_t slot)
 }
 
 void
-smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot)
+smlm_peers_prepare(const smlm_peers_t *peers, uint32_t slot)
 {
 	smlm_process_slot_t *s = &peers->slots[slot];
 
@@ -794,6 +802,12 @@ smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot)
 	/* Seeded fault: a kept address names a target of the next process. */
 	s->serial = 0;
 #endif
+}
+
+void
+smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot)
+{
+	smlm_peers_prepare(peers, slot);
 	(void)smlm_sched_wake(peers->sched, peers->app, slot);
 }
 
@@ -928,7 +942,7 @@ answer(const smlm_peers_t *peers, const uint32_t *at, const uint8_t *record,
 	return (true);
 }
 
-void
+bool
 smlm_peers_serve_timer(const smlm_peers_t *peers, uint32_t slot,
     uint32_t number)
 {
@@ -936,10 +950,8 @@ smlm_peers_serve_timer(const smlm_peers_t *peers, uint32_t slot,
 	const uint64_t due = smlm_timers_due(peers->timers, peers->app, number);
 	uint64_t next = SMLM_DUE_NEVER;
 
-	if (s->restarts != NULL && number == smlm_slot_restart_entry(s)) {
-		end_wait(peers, slot);
-		return;
-	}
+	if (s->restarts != NULL && number == smlm_slot_restart_entry(s))
+		return (end_wait(peers, slot));
 	s = smlm_peer_live(peers, slot);
 	if (s == NULL) {
 #ifdef SMLM_PEERS_SEED_ENDED_REPEATS
@@ -947,7 +959,7 @@ smlm_peers_serve_timer(const smlm_peers_t *peers, uint32_t slot,
 		next = *peers->clock + 1;
 #endif
 		smlm_peers_set_timer(peers, number, next);
-		return;
+		return (false);
 	}
 	if (number != smlm_slot_wait_entry(s))
 		next = fire_timer(peers, s->inbox, number - first_timer(s), due);
@@ -955,17 +967,20 @@ smlm_peers_serve_timer(const smlm_peers_t *peers, uint32_t slot,
 #ifdef SMLM_PEERS_SEED_FIRING_WAKES_NOBODY
 	/* Seeded fault: a process that waits sleeps through its timer. */
 	if (number != smlm_slot_wait_entry(s))
-		return;
+		return (false);
 #endif
 	(void)smlm_sched_wake(peers->sched, peers->app, slot);
+	return (false);
 }
 
 /*
- * The wait of slot slot is over, whose entry is due: the process begins.  The
- * entry is there only while the slot waits, and a halt takes it out before the
- * source of timers has another turn.
+ * The wait at the entry of slot slot's restarts is over, whose due time has
+ * come: the process begins.  The entry is there only while the slot waits, and
+ * a halt takes it out before the source of timers has another turn, so in an
+ * app that has halted it is that of the app's own wait, which is left to the
+ * caller: true then.
  */
-static void
+static bool
 end_wait(const smlm_peers_t *peers, uint32_t slot)
 {
 	const smlm_process_slot_t *s = &peers->slots[slot];
@@ -973,12 +988,15 @@ end_wait(const smlm_peers_t *peers, uint32_t slot)
 
 	smlm_peers_set_timer(peers, smlm_slot_restart_entry(s),
 	    SMLM_DUE_NEVER);
-	if (peers->halted || r->state != SMLM_RESTART_WAITING)
+	if (peers->halted)
+		return (true);
+	if (r->state != SMLM_RESTART_WAITING)
 		__builtin_trap();
 	r->state = SMLM_RESTART_NONE;
 	if (r->begun < UINT32_MAX)
 		r->begun++;
 	smlm_peers_begin(peers, slot);
+	return (false);
 }
 
 /*

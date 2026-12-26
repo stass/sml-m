@@ -48,6 +48,16 @@ M0 in progress (repo + skeletons). Today:
   test: `p.restarts` of `timed_programs.h`, `smlm_sample_restarting_app`. Test
   `test_restarts.c`; model `spec/lifecycle/restarts.dl`; example `examples/restart`,
   run in logical time by `apps.rb` `restart_example`.
+* Restart of a whole app (`on_fault = "restart-app"`): `end_process` halts it with
+  `restarting` set; `leave_empty` (engine.c), called once for each slot by its halt
+  tranche or its last cleanup unit, prepares the slot's next process + marks its
+  ready bit in the app's spare words (`marks`); the last arms the app's wait at the
+  asker's restart entry; `start_again` swaps the words (`smlm_sched_wake_marked`).
+  So in a halted app a visited slot has `process != NULL` though its last one has
+  ended: ask `has_ended`, `smlm_peer_live`, never the pointer. A new cause of a
+  halt for good clears `restarting`. Tests `test_restarts.c` `test_app_*`,
+  `test_devices.c` `test_app_restarts` (`SMLM_SAMPLE_RESTARTS_APP`), `apps.rb`
+  `app_restart`.
 * An app's processes as a step reaches them = `runtime/src/peers.h`
   (`smlm_peers_t`: slots w/ generation + `smlm_inbox_t`, slot of each service;
   `smlm_peer_at`, `smlm_peer_of_service` = the only way from a word to a

@@ -446,10 +446,6 @@ say_load_refusal(const char *path, smlm_err err)
 				    (smlm_image_section_kind_t)kind));
 				denied = true;
 			}
-		/* What is refused beside a section is a restart of the app. */
-		if (!denied)
-			fputs("a fault of a process class restarts the whole app, "
-			    "which this build does not do", stderr);
 		fputc('\n', stderr);
 		return;
 	case SMLM_ERR_IMAGE:

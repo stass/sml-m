@@ -73,32 +73,32 @@ struct smlm_inbox {
 
 /*
  * What the engine keeps of a process outside its block: the process while it
- * has steps to run, NULL once it has ended, by the call end; home, where every
- * process of the slot has its record; its stack, whose
- * words stay as the end left them; its mailbox, in its block, or NULL; and the
- * generation, which counts the ends of the slot's processes, so that no
- * address of an ended one names what the slot holds later.  serial is the last
- * that a reply target of the slot was given, by whichever of its processes, and
- * nothing sets it back: so no two targets of a slot share one, and once the
- * serials are spent the slot opens no further target.  timers_end is one
- * past the number of its last timer entry in the app: those of its registrations
- * come first, then that of the wait that its process is in, a receive's deadline
- * or a sleep (smlm_slot_wait_entry), and then, in a slot with restarts, NULL for
- * a class that never does, that of the wait before a restart, which is armed only
- * while the slot is empty and waits (smlm_slot_restart_entry).
- * objects is the object memory in its block, or NULL before its first process.
- * cleanup is the units that the cleanup of its last process still owes, 0 once
- * the slot is empty, and discarded what that cleanup has counted, saturating:
- * the messages, firings and answers that the process never took.  While units
- * are owed, nothing but they changes the mailbox, the registrations or the
- * object memory.
- * starting is what a live process owes before its first instruction, 0 once it
- * has run one: SMLM_STARTING_CLEARED, and above that the units that clear its
- * stack.
- * held is the devices of whichever process the slot has, the first of their rows
- * in the engine's record, or NULL.  class_index is the class of a slot whose
- * process the load started, and end_pc the place of the instruction by which the
- * last process ended, in the frame that starts at the word end_base of the stack.
+ * has steps to run, NULL once it has ended, by the call end, until the next
+ * one is prepared (smlm_peers_prepare); home, where every process of the slot
+ * has its record; its stack, whose words stay as the end left them; its
+ * mailbox, in its block, or NULL; and the generation, which counts the ends of
+ * the slot's processes, so that no address of an ended one names what the slot
+ * holds later.  serial is the last that a reply target of the slot was given,
+ * by whichever of its processes, and nothing sets it back: so no two targets
+ * of a slot share one, and once the serials are spent the slot opens no
+ * further target.  timers_end is one past the number of its last timer entry
+ * in the app: those of its registrations come first, then that of the wait
+ * that its process is in, a receive's deadline or a sleep
+ * (smlm_slot_wait_entry), and then, in a slot with restarts, NULL for a class
+ * that never does, that of the wait before a restart, which is armed only
+ * while the slot is empty and waits (smlm_slot_restart_entry).  objects is the
+ * object memory in its block, or NULL before its first process.  cleanup is
+ * the units that the cleanup of its last process still owes, 0 once the slot
+ * is empty, and discarded what that cleanup has counted, saturating: the
+ * messages, firings and answers that the process never took.  While units are
+ * owed, nothing but they changes the mailbox, the registrations or the object
+ * memory.  starting is what a live process owes before its first instruction,
+ * 0 once it has run one: SMLM_STARTING_CLEARED, and above that the units that
+ * clear its stack.  held is the devices of whichever process the slot has, the
+ * first of their rows in the engine's record, or NULL.  class_index is the
+ * class of a slot whose process the load started, and end_pc the place of the
+ * instruction by which the last process ended, in the frame that starts at the
+ * word end_base of the stack.
  */
 typedef struct smlm_process_slot smlm_process_slot_t;
 
@@ -125,7 +125,10 @@ struct smlm_process_slot {
 /* The serials of a slot are those from 1 to this. */
 #define	SMLM_LAST_SERIAL	UINT64_MAX
 
-/* No process has this generation: a slot that has come to it is retired. */
+/*
+ * No process has this generation: a slot that has come to it is retired.  And
+ * no app starts with it.
+ */
 #define	SMLM_LAST_GENERATION	UINT32_MAX
 
 /*
@@ -168,8 +171,9 @@ static_assert(SMLM_IMAGE_FIRST_GENERATION == 0,
  * app's number, the scheduler that wakes a receiver, the engine's clock, its
  * ticks a second, its due times, whose source is the scheduler's source
  * timer_source, and the watches of the engine's devices.  halted says that the
- * app has halted, for good: no process of it runs from then on and nothing
- * reaches one, though the engine ends them one after another.
+ * app has halted: no process of it runs from then on and nothing reaches one,
+ * though the engine ends them one after another, until the app starts again.
+ * generation counts the halts of an app that had started.
  */
 struct smlm_peers {
 	alignas(smlm_process_slot_t)
@@ -185,6 +189,7 @@ struct smlm_peers {
 	smlm_timers_t		*timers;
 	uint32_t		 timer_source;
 	smlm_watches_t		*watches;
+	uint32_t		 generation;
 	bool			 halted;
 };
 
@@ -302,24 +307,26 @@ smlm_process_slot_end(smlm_process_slot_t *s, smlm_call_t end)
 
 /*
  * A unit of the cleanup that slot slot owes, in the memory of an app of code:
- * it clears one registration slot and takes its due time out, or removes at most
- * SMLM_SCHED_CLEANUP_RECORDS records of the ring, or resets the object memory.
- * The last one arms the wait of a slot whose restart is decided, in an app that
- * has not halted, and drops the restart in one that has.  Returns whether the
- * slot owes more; without, a process can begin in it with nothing of an earlier
- * one: its generation, its serial and the tokens of its
- * registration slots go on, and its stack is as the end left it.
+ * it clears one registration slot and takes its due time out, or removes at
+ * most SMLM_SCHED_CLEANUP_RECORDS records of the ring, or resets the object
+ * memory.  The last one arms the wait of a slot whose restart is decided, in
+ * an app that has not halted, and drops the slot's own restart in one that
+ * has.  Returns whether the slot owes more; without, a process can begin in it
+ * with nothing of an earlier one: its generation, its serial and the tokens of
+ * its registration slots go on, and its stack is as the end left it.
  */
 [[nodiscard]] bool	smlm_peers_clean(const smlm_peers_t *peers,
     uint32_t slot, const smlm_code_t *code);
 
 /*
- * Begins the next process in slot slot, in which one may
- * (smlm_process_slot_can_begin), and wakes it, in constant work: everything that
- * finds a process finds this one from here on, and its first units are those of
- * smlm_peers_clear().  It takes over the cleanup's object memory, ring and
- * registration slots as they are.
+ * Prepares the next process in slot slot, in which one may begin
+ * (smlm_process_slot_can_begin), in constant work: everything that finds a
+ * process finds this one from here on, or, in an app that has halted, from its
+ * start on, and its first units are those of smlm_peers_clear().  It takes
+ * over the cleanup's object memory, ring and registration slots as they are.
+ * smlm_peers_begin() wakes it as well, in an app that has not halted.
  */
+void	smlm_peers_prepare(const smlm_peers_t *peers, uint32_t slot);
 void	smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot);
 
 /*
@@ -328,6 +335,12 @@ void	smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot);
  * are to be cleared; without, the process can run.
  */
 [[nodiscard]] bool	smlm_peers_clear(smlm_process_slot_t *s);
+
+/*
+ * Arms the wait before the restart that slot slot asked for last, its own or
+ * its app's, from the engine's clock on, at the slot's entry for that.
+ */
+void	smlm_peers_wait_to_restart(const smlm_peers_t *peers, uint32_t slot);
 
 /*
  * Drops the restart that slot slot, without a process and of an app that has
@@ -539,16 +552,17 @@ void		smlm_peers_lent(const smlm_peers_t *peers,
     const uint32_t *message, uint32_t *at);
 
 /*
- * Serves timer entry number of the app, which is due and belongs to the process
- * slot slot, in constant work and one arming.  That of a wait is taken out.  A
- * timer fires once with the count of its due times that the clock has reached,
- * and its entry goes to the first later one, or out where it fires once.
- * Either wakes the process; where that has ended or its app has halted, the
- * entry is taken out and nothing else happens.  The end of the wait before a
- * restart begins the process.
+ * Serves timer entry number of the app, which is due and belongs to the
+ * process slot slot, in constant work and one arming.  That of a wait is taken
+ * out.  A timer fires once with the count of its due times that the clock has
+ * reached, and its entry goes to the first later one, or out where it fires
+ * once.  Either wakes the process; where that has ended or its app has halted,
+ * the entry is taken out and nothing else happens.  The end of the wait before
+ * a restart begins the process and, in an app that has halted, is that of the
+ * app's own wait: true then, for the engine, which starts the app.
  */
-void	smlm_peers_serve_timer(const smlm_peers_t *peers, uint32_t slot,
-    uint32_t number);
+[[nodiscard]] bool	smlm_peers_serve_timer(const smlm_peers_t *peers,
+    uint32_t slot, uint32_t number);
 
 /*
  * Whether the engine's clock is later than instant, any word pair, for the

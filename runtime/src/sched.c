@@ -623,6 +623,24 @@ smlm_sched_wake(smlm_sched_t *s, uint32_t app, uint32_t slot)
 }
 
 bool
+smlm_sched_wake_marked(smlm_sched_t *s, uint32_t app, uint32_t **ready,
+    uint32_t count)
+{
+	smlm_sched_rotation_t *r;
+	uint32_t *had;
+
+	if (app >= s->app_count || s->apps[app].slots.ready_count != 0)
+		return (false);
+	r = &s->apps[app].slots;
+	had = r->ready;
+	r->ready = *ready;
+	r->ready_count = count;
+	s->ready_count += count;
+	*ready = had;
+	return (true);
+}
+
+bool
 smlm_sched_wake_source(smlm_sched_t *s, uint32_t source)
 {
 	if (source >= s->service->sources.count)

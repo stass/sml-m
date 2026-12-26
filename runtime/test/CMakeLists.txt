@@ -2769,6 +2769,7 @@ foreach(seed_case IN ITEMS "|"
     "SMLM_LOADER_SEED_LIMIT_CHANGES|test_grown_limit"
     "SMLM_LOADER_SEED_UNBOUNDED_TIMERS|test_grown_timers"
     "SMLM_LOADER_SEED_UNBOUNDED_RESTARTS|test_grown_history"
+    "SMLM_LOADER_SEED_MARKS_ABSENT|test_changed_policy"
     "SMLM_LOADER_SEED_DEVICE_OF_TWO_SLOTS|test_changed_holders"
     "SMLM_LOADER_SEED_SETTING_TRUSTED|test_changed_settings"
     "SMLM_BOUND_SEED_BINDING_SERVES_TWO|test_needs_alike")
@@ -3103,7 +3104,10 @@ smlm_deadline_seeds(test_ends ${end_seeds})
 # restart clears, or that runs by the clock; a slot without identities that waits;
 # a stack that keeps what the last process computed; and a wait that a halt
 # passes, or whose due time it leaves; a process's wait in its place, and it in
-# that of a process's wait; and a clearing that no poll divides.
+# that of a process's wait; and a clearing that no poll divides.  Of the restart
+# of an app: one that a spent app or a slot that its halt retires does not prevent;
+# one that a stop leaves pending; a wait that starts before the last cleanup; and
+# one that is charged to every slot.
 set(restart_seeds
     "RESTARTS_SEED_WAIT_CONSTANT|test_comes_back"
     "RESTARTS_SEED_HISTORY_CLEARED|test_comes_back|test_window"
@@ -3116,7 +3120,12 @@ set(restart_seeds
     "PEERS_SEED_DEADLINE_LAST|test_deadline|test_sleeps_and_restarts"
     "PEERS_SEED_RESTART_IN_WAIT|test_sleeps_and_restarts|test_due_together"
     "ENGINE_SEED_CLEARING_UNPOLLED|test_stop_while_clearing"
-    "ENGINE_SEED_HALT_PASSES_WAITING|test_halt_cancels")
+    "ENGINE_SEED_HALT_PASSES_WAITING|test_halt_cancels|test_app_restart_cancels_waits"
+    "RESTARTS_SEED_SPENT_APP_BEGINS|test_app_retired"
+    "ENGINE_SEED_LOST_BEGINS|test_app_retired"
+    "ENGINE_SEED_STOP_KEEPS_RESTART|test_stop_cancels_app_restart"
+    "ENGINE_SEED_WAIT_FROM_FIRST_EMPTY|test_app_comes_back"
+    "ENGINE_SEED_CHARGED_TO_ALL|test_app_restart_cancels_waits")
 smlm_deadline_seeds(test_restarts ${restart_seeds})
 
 # Calls on devices (test_devices.c): over the archives of test_messages, one for

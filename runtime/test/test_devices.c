@@ -1215,6 +1215,56 @@ test_restarts(smlm_unit_t *unit)
 }
 
 /*
+ * A holder's fault restarts its app: each device of the app is reset once for
+ * each halt, those of the process that the halt ends behind the first one's,
+ * before anything starts, and each life finds its devices as the first did.
+ */
+static void
+test_app_restarts(smlm_unit_t *unit)
+{
+	static const smlm_binding_t bindings[] = { BIND("a", 0, RELAY),
+	    BIND("b", 0, LED), BIND("a", 1, HEATER) };
+	static const uint32_t in_order[] = { RELAY, LED, HEATER, RELAY, LED,
+	    HEATER, RELAY, LED, HEATER };
+	smlm_app_health_t health;
+	smlm_result_t r;
+	host_t h;
+	app_t a;
+
+	a = (app_t){ .needs = { { .kind = PIN_BYTES, .field = "a" },
+	    { .kind = PIN_BYTES, .field = "b" },
+	    { .kind = SLOW_BYTES, .field = "a" } } };
+	a.restart_limit = SMLM_SAMPLE_RESTARTS_APP | 3;
+	enter(&a, 2);
+	smlm_op_li(&a.code, 0, 9);
+	smlm_op_device(&a.code, 4, 1, 1, 0);
+	smlm_op_li(&a.code, 0, 0);
+	smlm_op_divu(&a.code, 0, 0);
+	smlm_op_ret(&a.code, 0, 0);
+	enter(&a, 1);
+	smlm_op_ret(&a.code, 0, 0);
+	finish(unit, &a);
+	host_open(unit, &h);
+	SMLM_CHECK_EQ(unit, load(&h, &a, bindings, 3), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	r = smlm_run(h.e, GRANT, SMLM_NEVER);
+	for (uint32_t i = 1; i <= 3; i++) {
+		SMLM_CHECK(unit, r.reason == SMLM_RUN_IDLE &&
+		    smlm_health_app(h.e, (smlm_app_id_t){ .number = 1 },
+		    &health) && health.state == SMLM_APP_RESTARTING);
+		SMLM_CHECK_EQ(unit, resets(in_order, 3 * i), 3 * i);
+		SMLM_CHECK_EQ(unit, reset_count, 3 * i);
+		SMLM_CHECK_EQ(unit, drivers[LED].calls, i);
+		SMLM_CHECK(unit, smlm_engine_mandatory(h.e, 0) ==
+		    i * (3 * START + 2 * SMLM_SCHED_HALT_TRANCHE));
+		r = restarted(unit, &h, r.wake, GRANT);
+	}
+	SMLM_CHECK(unit, reset_count == 12 && drivers[LED].calls == 4 &&
+	    r.wake == SMLM_NEVER);
+	free(h.normal);
+}
+
+/*
  * A device that stays busy after its reset holds up neither another app nor the
  * next process in its holder's slot, which is told so by the operation; the
  * end of that one resets it again, busy as it is.
@@ -1812,6 +1862,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_end_without_fuel),
 	SMLM_UNIT_CASE(test_books_unmoved),
 	SMLM_UNIT_CASE(test_restarts),
+	SMLM_UNIT_CASE(test_app_restarts),
 	SMLM_UNIT_CASE(test_busy_after_reset),
 	SMLM_UNIT_CASE(test_many_devices),
 	SMLM_UNIT_CASE(test_stop_between_resets),

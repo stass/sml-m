@@ -138,15 +138,29 @@ rule_of(smlm_err err, uint32_t rule)
 	}
 }
 
+static smlm_slot_app_state_t
+app_state(uint32_t state)
+{
+	switch (state) {
+	case SMLM_APP_ADMITTED:
+		return (SMLM_SLOT_APP_STATE_ADMITTED);
+	case SMLM_APP_RUNNING:
+		return (SMLM_SLOT_APP_STATE_RUNNING);
+	case SMLM_APP_RESTARTING:
+		return (SMLM_SLOT_APP_STATE_RESTARTING);
+	case SMLM_APP_ESCALATED:
+		return (SMLM_SLOT_APP_STATE_ESCALATED);
+	default:
+		return (SMLM_SLOT_APP_STATE_STOPPED);
+	}
+}
+
 static const char *
 app_word(uint32_t state)
 {
 	smlm_slot_app_state_info_t info = { .name = "" };
 
-	(void)smlm_slot_app_state_lookup(state == SMLM_APP_ADMITTED ?
-	    SMLM_SLOT_APP_STATE_ADMITTED : state == SMLM_APP_RUNNING ?
-	    SMLM_SLOT_APP_STATE_RUNNING : state == SMLM_APP_ESCALATED ?
-	    SMLM_SLOT_APP_STATE_ESCALATED : SMLM_SLOT_APP_STATE_STOPPED, &info);
+	(void)smlm_slot_app_state_lookup(app_state(state), &info);
 	return (info.name);
 }
 

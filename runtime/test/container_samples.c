@@ -466,8 +466,13 @@ sample_app(const uint8_t *code, size_t code_bytes,
 		need_count += classes[i].needs;
 	}
 	if (restart_limit != 0) {
-		const uint32_t words[] = { SMLM_IMAGE_FAULT_POLICY_RESTART << 16 |
-		    SMLM_IMAGE_EXIT_POLICY_RESTART << 24, restart_limit, 1000 };
+		const uint32_t on_fault =
+		    (restart_limit & SMLM_SAMPLE_RESTARTS_APP) != 0 ?
+		    SMLM_IMAGE_FAULT_POLICY_RESTART_APP :
+		    SMLM_IMAGE_FAULT_POLICY_RESTART;
+		const uint32_t words[] = { on_fault << 16 |
+		    SMLM_IMAGE_EXIT_POLICY_RESTART << 24,
+		    restart_limit & ~SMLM_SAMPLE_RESTARTS_APP, 1000 };
 
 		quotas[SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_OFFSET] = 1;
 		for (size_t w = 0; w < sizeof(words) / sizeof(words[0]); w++)

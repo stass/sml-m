@@ -1,0 +1,16 @@
+item(id: :app_generation_has_no_reader, title: "An app's generation decides nothing that a slot's generation does not", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    Design 10 "Activation and restart" and spec/lifecycle give an app a generation that every halt
+    advances, and decide a halt that takes it to its last value as a stop. The engine keeps it
+    (smlm_peers_t) and the health report counts the app's restarts by it, but no identity holds
+    it: a pid, a token and a due time are bound to the process slot. And it cannot come to its
+    last value first: each halt that an app restart follows ends a process in the slot that
+    asked, and each start is followed by an end in every started slot before the next, so every
+    started slot's generation is at least the app's. The retirement of a slot therefore stops
+    the app no later than the app's own last generation would. To decide: drop the rule with
+    lifecycle's last_generation_runs, near_last and generation_exhausted, and keep a plain,
+    saturating count of the app's restarts; or name what will read it (a route's binding, the
+    crash record of design 17).
+  """).
+}

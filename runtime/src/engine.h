@@ -102,9 +102,7 @@ smlm_err	smlm_load_demand(const smlm_sections_t *sections,
 /*
  * What a load of this build offers, the one statement of it: an image with a
  * byte in a section that smlm_loads_section() denies is SMLM_ERR_UNSUPPORTED,
- * never loaded without the part that reads it.  So is one with a class that
- * restarts, whatever its sections: nothing here starts an ended process
- * again.  A tool that explains the
+ * never loaded without the part that reads it.  A tool that explains the
  * refusal asks here.
  */
 bool		smlm_loads_section(smlm_image_section_kind_t kind);
@@ -123,16 +121,16 @@ struct smlm_grant {
 };
 
 /*
- * What a load admits into its app slot: the admitted code, which lies in
- * the blocks of its grant or in the image; and the app's processes, count
- * of the slots of peers, each with its process started, with the words of
- * their ready bits at ready and the due times of their timer entries, none
- * armed, in timers, all in the blocks; the engine sets in peers what
- * is its own.  The empty slots of spawned
- * classes follow the count, with room for their bits, and the engine reads
- * none.  An app whose image has no started class has a count of 0.  held is what
- * the load took of the record of devices, which counts once the slot is filled, or
- * NULL.
+ * What a load admits into its app slot: the admitted code, which lies in the
+ * blocks of its grant or in the image; and the app's processes, count of the
+ * slots of peers, each with its process started, with the words of their ready
+ * bits at ready, as many words at marks, all clear, where a class restarts the
+ * whole app, else NULL, and the due times of their timer entries, none armed,
+ * in timers, all in the blocks; the engine sets in peers what is its own.  The
+ * empty slots of spawned classes follow the count, with room for their bits,
+ * and the engine reads none.  An app whose image has no started class has a
+ * count of 0.  held is what the load took of the record of devices, which
+ * counts once the slot is filled, or NULL.
  */
 typedef struct smlm_admitted smlm_admitted_t;
 
@@ -140,6 +138,7 @@ struct smlm_admitted {
 	const smlm_code_t	*code;
 	smlm_peers_t		*peers;
 	uint32_t		*ready;
+	uint32_t		*marks;
 	smlm_due_times_t	 timers;
 	const smlm_binding_load_t *held;
 	uint32_t		 count;

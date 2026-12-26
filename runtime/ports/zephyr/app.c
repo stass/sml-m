@@ -34,7 +34,8 @@ runs(const smlm_engine_t *engine)
 	smlm_app_health_t app;
 
 	return (smlm_health_app(engine, (smlm_app_id_t){ 0 }, &app) &&
-	    app.state == SMLM_APP_RUNNING);
+	    (app.state == SMLM_APP_RUNNING ||
+	    app.state == SMLM_APP_RESTARTING));
 }
 
 void

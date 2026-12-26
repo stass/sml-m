@@ -67,14 +67,22 @@ is(const host_t *h, uint32_t process, uint32_t state, uint32_t restarts,
 	    p.end == end && (p.fault != NULL) == (end == SMLM_END_FAULTED));
 }
 
-/* The first class restarts, at most limit times in a window. */
+/* The class restarts, at most limit times in a window. */
+static void
+restarts_at(program_t *p, uint32_t class_index, uint32_t on_fault,
+    uint32_t on_exit, uint32_t limit, uint32_t window_ms)
+{
+	p->restarts[p->restart_count++] = (smlm_restart_t){
+	    .class_index = class_index, .on_fault = on_fault,
+	    .on_exit = on_exit, .limit = limit, .window_ms = window_ms };
+}
+
+/* The same of the first class. */
 static void
 restarts(program_t *p, uint32_t on_fault, uint32_t on_exit, uint32_t limit,
     uint32_t window_ms)
 {
-	p->restarts[p->restart_count++] = (smlm_restart_t){
-	    .on_fault = on_fault, .on_exit = on_exit, .limit = limit,
-	    .window_ms = window_ms };
+	restarts_at(p, 0, on_fault, on_exit, limit, window_ms);
 }
 
 /* A division by zero, which ends the process. */
@@ -574,7 +582,365 @@ test_other_app(smlm_unit_t *unit)
 	host_close(&h);
 }
 
+/* The visits of the app's halts so far, and whether nothing is left to clean. */
+static uint64_t
+visits(const host_t *h)
+{
+	return (smlm_engine_mandatory(h->e, 0) / SMLM_SCHED_HALT_TRANCHE);
+}
+
+static bool
+quiet(const host_t *h)
+{
+	smlm_app_health_t health;
+
+	return (smlm_health_app(h->e, (smlm_app_id_t){ .number = 1 },
+	    &health) && health.quiet);
+}
+
+/* Whether a process of generation of the slot is reached by its address. */
+static bool
+reached(const host_t *h, uint32_t process, uint32_t generation)
+{
+	return (smlm_peer_at(smlm_engine_peers(h->e, 0), process,
+	    generation) != NULL);
+}
+
+/*
+ * A process whose fault restarts its app, twice at most, behind one with a
+ * timer of a day and one that has returned: the app waits from its last
+ * cleanup, one tranche makes all three live and ready with nothing of the
+ * earlier processes, and the third fault stops the app.
+ */
+static void
+test_app_comes_back(smlm_unit_t *unit)
+{
+	const smlm_app_id_t app = { .number = 1 };
+	uint32_t callers[SMLM_HEALTH_CALLERS], spent = 0, next = 1;
+	const smlm_peers_t *peers;
+	program_t p = { 0 };
+	smlm_call_t end;
+	const uint32_t *stack;
+	smlm_result_t r;
+	uint64_t wake;
+	host_t h;
+
+	registering(&p, 12, 1);
+	timer(&p, 0, 4, DAY_US, true, 1);
+	receive(&p, 0);
+	smlm_op_ret(&p.code, 0, 1);
+	function(&p, 12, WORD, 64);
+	smlm_op_ret(&p.code, 0, 1);
+	function(&p, 12, WORD, 64);
+	p.classes[2].stack_bytes = STACK_WORDS * 4;
+	fault(&p);
+	restarts_at(&p, 2, ON(RESTART_APP, STOP), 2, 1000);
+	host_open(unit, &h, &p, MS_HZ, 0);
+	peers = smlm_engine_peers(h.e, 0);
+
+	/* The slot that returned is empty, and the app's wait has not begun. */
+	while (visits(&h) < 3)
+		next = smlm_run(h.e, next, SMLM_NEVER).needed;
+	SMLM_CHECK(unit, slot_at(&h, 1)->cleanup == 0 && !quiet(&h) &&
+	    restart_due(&h, 2) == SMLM_DUE_NEVER);
+	/* The clock stands at 0 until the last cleanup: the wait ends at 1. */
+	wake = run_out(unit, &h, 0, GRANT, &spent);
+	SMLM_CHECK(unit, wake == 1);
+	SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_RESTARTING);
+	SMLM_CHECK(unit, quiet(&h) && visits(&h) == 3);
+	SMLM_CHECK(unit, is(&h, 2, SMLM_PROCESS_RESTARTING, 0,
+	    SMLM_END_FAULTED));
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_RESTARTING, 0,
+	    SMLM_END_STOPPED));
+	SMLM_CHECK(unit, is(&h, 1, SMLM_PROCESS_RESTARTING, 0,
+	    SMLM_END_RETURNED));
+	SMLM_CHECK(unit, smlm_engine_ended(h.e, 0, 2, &end, &stack) &&
+	    end.result == SMLM_ISA_RESULT_FAULTED);
+	for (uint32_t i = 0; i < 3; i++)
+		SMLM_CHECK(unit, !reached(&h, i, 0) && !reached(&h, i, 1) &&
+		    smlm_peer_of_service(peers, i) == NULL);
+	/* The day's timer has gone. */
+	SMLM_CHECK(unit, smlm_timers_due(peers->timers, 0, 0) ==
+	    SMLM_DUE_NEVER);
+
+	h.clock = 1;
+	r = smlm_run(h.e, SMLM_SCHED_TIMER_TRANCHE, SMLM_NEVER);
+	SMLM_CHECK_EQ(unit, r.spent, SMLM_SCHED_TIMER_TRANCHE);
+	SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_RUNNING);
+	SMLM_CHECK_EQ(unit,
+	    smlm_engine_scheduler(h.e)->apps[0].slots.ready_count, 3);
+	for (uint32_t i = 0; i < 3; i++)
+		SMLM_CHECK(unit, !reached(&h, i, 0) && reached(&h, i, 1) &&
+		    smlm_peer_of_service(peers, i) == slot_at(&h, i) &&
+		    slot_at(&h, i)->starting > SMLM_STARTING_CLEARED);
+	SMLM_CHECK(unit, is(&h, 2, SMLM_PROCESS_LIVE, 1, SMLM_END_FAULTED));
+	SMLM_CHECK(unit, !smlm_engine_ended(h.e, 0, 2, &end, &stack));
+	SMLM_CHECK_EQ(unit, smlm_health_callers(h.e, app, 2, callers), 0);
+
+	wake = run_out(unit, &h, 1, GRANT, &spent);
+	SMLM_CHECK(unit, wake == 3);
+	SMLM_CHECK(unit, visits(&h) == 6);
+	SMLM_CHECK(unit, is(&h, 1, SMLM_PROCESS_RESTARTING, 1,
+	    SMLM_END_RETURNED));
+	SMLM_CHECK_EQ(unit, slot_at(&h, 2)->restarts->held, 2);
+	SMLM_CHECK(unit, run_out(unit, &h, wake, GRANT, &spent) == SMLM_NEVER);
+	SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_ESCALATED);
+	SMLM_CHECK(unit, quiet(&h) && visits(&h) == 9);
+	SMLM_CHECK(unit, is(&h, 2, SMLM_PROCESS_STOPPED, 2,
+	    SMLM_END_FAULTED));
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_STOPPED, 2,
+	    SMLM_END_STOPPED));
+	SMLM_CHECK(unit, smlm_engine_served(h.e, 0) ==
+	    2 * SMLM_SCHED_TIMER_TRANCHE);
+	host_close(&h);
+}
+
+/*
+ * A stop of an app that is to start again: in the middle of its halt, during
+ * the cleanups, during the wait and once it has started.  It never starts
+ * again, no slot is visited twice for one halt, and the entry of its wait does
+ * nothing.
+ */
+static void
+test_stop_cancels_app_restart(smlm_unit_t *unit)
+{
+	const smlm_app_id_t app = { .number = 1 };
+	uint32_t spent = 0, next;
+	uint64_t wake;
+
+	for (int when = 0; when < 4; when++) {
+		program_t p = { 0 };
+		host_t h;
+
+		function(&p, 12, WORD, 64);
+		p.classes[0].stack_bytes = STACK_WORDS * 4;
+		fault(&p);
+		bystander(&p);
+		restarts(&p, ON(RESTART_APP, STOP), 3, 1000);
+		host_open(unit, &h, &p, MS_HZ, 0);
+		next = 1;
+		if (when < 2) {
+			while (visits(&h) < (when == 0 ? 1 : 2))
+				next = smlm_run(h.e, next, SMLM_NEVER).needed;
+			SMLM_CHECK(unit, slot_at(&h, 0)->cleanup != 0 &&
+			    !quiet(&h));
+		} else {
+			wake = run_out(unit, &h, 0, GRANT, &spent);
+			SMLM_CHECK(unit, wake == 1);
+		}
+		if (when == 3) {
+			h.clock = 1;
+			(void)smlm_run(h.e, SMLM_SCHED_TIMER_TRANCHE,
+			    SMLM_NEVER);
+		}
+		SMLM_CHECK_EQ(unit, app_state(&h), when < 3 ?
+		    SMLM_APP_RESTARTING : SMLM_APP_RUNNING);
+		SMLM_CHECK_EQ(unit, smlm_stop(h.e, app), SMLM_OK);
+		SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_STOPPED);
+		SMLM_CHECK(unit, run_out(unit, &h, h.clock, GRANT, &spent) ==
+		    (when == 2 ? 1 : SMLM_NEVER));
+		SMLM_CHECK(unit, run_out(unit, &h, 100, GRANT, &spent) ==
+		    SMLM_NEVER);
+		SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_STOPPED);
+		SMLM_CHECK(unit, quiet(&h) && visits(&h) == (when < 3 ? 2 : 4));
+		SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_STOPPED, when == 3,
+		    when == 3 ? SMLM_END_STOPPED : SMLM_END_FAULTED));
+		SMLM_CHECK(unit, is(&h, 1, SMLM_PROCESS_STOPPED, when == 3,
+		    SMLM_END_STOPPED));
+		SMLM_CHECK(unit, !reached(&h, 0, 1) && !reached(&h, 1, 1));
+		host_close(&h);
+	}
+}
+
+/*
+ * A process that restarts by itself waits when another one's fault restarts
+ * the app: its wait goes with the halt and stays charged, its next process
+ * begins with the app's, and nothing happens in its next wait at the end of
+ * the first.
+ */
+static void
+test_app_restart_cancels_waits(smlm_unit_t *unit)
+{
+	uint32_t spent = 0;
+	program_t p = { 0 };
+	uint64_t wake = 0;
+	host_t h;
+
+	/* It comes back at 1, 3 and 7, and would again at 15. */
+	function(&p, 12, WORD, 64);
+	fault(&p);
+	function(&p, 12, WORD, 64);
+	sleep_past(&p, 9500);
+	fault(&p);
+	restarts_at(&p, 0, ON(RESTART, STOP), 16, 1000);
+	restarts_at(&p, 1, ON(RESTART_APP, STOP), 3, 1000);
+	host_open(unit, &h, &p, MS_HZ, 0);
+	while (app_state(&h) == SMLM_APP_RUNNING && h.clock < 15)
+		wake = run_out(unit, &h, wake, GRANT, &spent);
+	SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_RESTARTING);
+	SMLM_CHECK(unit, wake == h.clock + 1);
+	SMLM_CHECK_EQ(unit, slot_at(&h, 0)->restarts->held, 4);
+	SMLM_CHECK_EQ(unit, slot_at(&h, 0)->restarts->state,
+	    SMLM_RESTART_NONE);
+	SMLM_CHECK(unit, restart_due(&h, 0) == SMLM_DUE_NEVER);
+	SMLM_CHECK(unit, restart_due(&h, 1) == wake);
+
+	(void)run_out(unit, &h, wake, GRANT, &spent);
+	SMLM_CHECK(unit, h.clock < 15);
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_RESTARTING, 4,
+	    SMLM_END_FAULTED));
+	SMLM_CHECK_EQ(unit, slot_at(&h, 0)->restarts->held, 5);
+	SMLM_CHECK(unit, restart_due(&h, 0) == wake + 16);
+	(void)run_out(unit, &h, 15, GRANT, &spent);
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_RESTARTING, 4,
+	    SMLM_END_FAULTED));
+	host_close(&h);
+}
+
+/*
+ * An app that is to start again needs every slot: the fault asks for no
+ * restart once another slot is retired, a slot that the halt retires cancels
+ * one, and one whose halt takes the app's generation to its last is none.
+ */
+static void
+test_app_retired(smlm_unit_t *unit)
+{
+	uint32_t *generation, spent = 0;
+	uint64_t wake;
+
+	for (int how = 0; how < 4; how++) {
+		program_t p = { 0 };
+		host_t h;
+
+		function(&p, 12, WORD, 64);
+		sleep_past(&p, 1000);
+		fault(&p);
+		function(&p, 12, WORD, 64);
+		if (how == 1)
+			receive(&p, 0);
+		smlm_op_ret(&p.code, 0, 1);
+		restarts(&p, ON(RESTART_APP, STOP), 3, 1000);
+		host_open(unit, &h, &p, MS_HZ, 0);
+		if (how < 2)
+			slot_at(&h, 1)->generation = SMLM_LAST_GENERATION - 1;
+		generation = (uint32_t *)(uintptr_t)
+		    &smlm_engine_peers(h.e, 0)->generation;
+		if (how >= 2)
+			*generation = SMLM_LAST_GENERATION - (how == 2 ? 1 : 2);
+		wake = 0;
+		for (int i = 0; i < 4 && wake != SMLM_NEVER; i++)
+			wake = run_out(unit, &h, wake, GRANT, &spent);
+		SMLM_CHECK(unit, wake == SMLM_NEVER);
+		SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_ESCALATED);
+		SMLM_CHECK_EQ(unit, slot_at(&h, 0)->restarts->held, how == 1 ||
+		    how == 3);
+		SMLM_CHECK(unit, quiet(&h));
+		/* The halt before the last is the last that a start follows. */
+		SMLM_CHECK(unit, how < 2 ||
+		    *generation == SMLM_LAST_GENERATION);
+		SMLM_CHECK_EQ(unit, slot_at(&h, 0)->generation, 1 + (how == 3));
+		host_close(&h);
+	}
+}
+
+/*
+ * The host stops the first app while the halt of the second is under way for its
+ * restart: each halt visits its own slots, for its own app's account, and the
+ * second app alone starts again.
+ */
+static void
+test_app_restart_beside_a_stop(smlm_unit_t *unit)
+{
+	const smlm_app_id_t first = { .number = 1 }, second = { .number = 2 };
+	const smlm_sched_t *sched;
+	program_t p[2] = { 0 };
+	smlm_app_health_t health;
+	uint32_t spent = 0, next = 1;
+	bool loaded;
+	host_t h;
+
+	bystander(&p[0]);
+	function(&p[1], 12, WORD, 64);
+	fault(&p[1]);
+	bystander(&p[1]);
+	restarts(&p[1], ON(RESTART_APP, STOP), 3, 1000);
+	hosts_load(unit, &h, p, 2, MS_HZ, (smlm_config_t){ 0 }, &loaded);
+	SMLM_CHECK(unit, loaded);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	while (smlm_engine_mandatory(h.e, 1) == 0)
+		next = smlm_run(h.e, next, SMLM_NEVER).needed;
+	SMLM_CHECK_EQ(unit, smlm_stop(h.e, first), SMLM_OK);
+	SMLM_CHECK(unit, run_out(unit, &h, 0, GRANT, &spent) == 1);
+	SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_STOPPED);
+	SMLM_CHECK(unit, smlm_health_app(h.e, second, &health) &&
+	    health.state == SMLM_APP_RESTARTING);
+	SMLM_CHECK(unit, visits(&h) == 1 && smlm_engine_mandatory(h.e, 1) ==
+	    2 * SMLM_SCHED_HALT_TRANCHE);
+
+	h.clock = 1;
+	(void)smlm_run(h.e, SMLM_SCHED_TIMER_TRANCHE, SMLM_NEVER);
+	sched = smlm_engine_scheduler(h.e);
+	SMLM_CHECK(unit, sched->apps[0].slots.ready_count == 0 &&
+	    sched->apps[1].slots.ready_count == 2 && sched->ready_count == 2);
+	SMLM_CHECK(unit, run_out(unit, &h, 1, GRANT, &spent) == 3);
+	SMLM_CHECK_EQ(unit, app_state(&h), SMLM_APP_STOPPED);
+	SMLM_CHECK(unit, visits(&h) == 1 && smlm_engine_mandatory(h.e, 1) ==
+	    4 * SMLM_SCHED_HALT_TRANCHE);
+	host_close(&h);
+}
+
+/* An app of 33 slots fits, but where each heap has room to be shifted. */
+#ifndef SMLM_STRESS_COLLECT
+#define	CREW_MOST	32u
+#else
+#define	CREW_MOST	1u
+#endif
+
+/*
+ * The one tranche that starts an app of two slots starts one of 33, whose bits
+ * take two words, and every one of them runs.
+ */
+static void
+test_app_starts_in_one_tranche(smlm_unit_t *unit)
+{
+	uint32_t spent = 0;
+
+	for (uint32_t crew = 1; crew <= CREW_MOST; crew += 31) {
+		program_t p = { 0 };
+		smlm_result_t r;
+		host_t h;
+
+		function(&p, 12, WORD, 64);
+		fault(&p);
+		bystander(&p);
+		p.classes[1].slots = crew;
+		p.classes[1].start = crew;
+		p.classes[1].heap_space_bytes = 64;
+		p.classes[1].scratch_bytes = 0;
+		restarts(&p, ON(RESTART_APP, STOP), 3, 1000);
+		host_open(unit, &h, &p, MS_HZ, 0);
+		SMLM_CHECK(unit, run_out(unit, &h, 0, GRANT, &spent) == 1);
+		SMLM_CHECK(unit, visits(&h) == crew + 1);
+		h.clock = 1;
+		r = smlm_run(h.e, SMLM_SCHED_TIMER_TRANCHE, SMLM_NEVER);
+		SMLM_CHECK_EQ(unit, r.spent, SMLM_SCHED_TIMER_TRANCHE);
+		SMLM_CHECK_EQ(unit,
+		    smlm_engine_scheduler(h.e)->apps[0].slots.ready_count,
+		    crew + 1);
+		SMLM_CHECK(unit, reached(&h, crew, 1));
+		SMLM_CHECK(unit, run_out(unit, &h, 1, GRANT, &spent) == 3);
+		SMLM_CHECK(unit, visits(&h) == 2 * (crew + 1));
+		host_close(&h);
+	}
+}
+
 static const smlm_unit_case_t cases[] = {
+	SMLM_UNIT_CASE(test_app_comes_back),
+	SMLM_UNIT_CASE(test_stop_cancels_app_restart),
+	SMLM_UNIT_CASE(test_app_restart_cancels_waits),
+	SMLM_UNIT_CASE(test_app_retired),
+	SMLM_UNIT_CASE(test_app_restart_beside_a_stop),
+	SMLM_UNIT_CASE(test_app_starts_in_one_tranche),
 	SMLM_UNIT_CASE(test_comes_back),
 	SMLM_UNIT_CASE(test_window),
 	SMLM_UNIT_CASE(test_begins_clean),

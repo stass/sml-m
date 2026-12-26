@@ -70,7 +70,7 @@ void		recorded_cancel(const smlm_peers_t *peers, uint32_t slot,
     uint32_t token);
 
 /* Of a timer that is served, its firing; of a receive's deadline, nothing. */
-void		recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot,
+bool		recorded_serve_timer(const smlm_peers_t *peers, uint32_t slot,
     uint32_t number);
 
 /* A signal that fires the watch of the device in the row held. */

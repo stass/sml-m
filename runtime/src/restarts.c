@@ -23,6 +23,7 @@ static_assert(sizeof(smlm_restarts_t) % alignof(smlm_restarts_t) == 0 &&
     alignof(smlm_restarts_t) == alignof(uint64_t),
     "a record follows the history of the one before it aligned");
 
+static smlm_after_end_t	after_fault(uint32_t policy);
 static uint32_t	within_window(const smlm_restarts_t *r);
 static void	charge(smlm_restarts_t *r);
 
@@ -35,9 +36,24 @@ smlm_restarts_init(smlm_restarts_t *r, const smlm_restart_t *stated,
 		    tick_hz),
 		.first_wait = (uint32_t)smlm_ticks(US_PER_MS, tick_hz),
 		.limit = stated->limit,
-		.on_fault = stated->on_fault == SMLM_IMAGE_FAULT_POLICY_RESTART,
-		.on_exit = stated->on_exit == SMLM_IMAGE_EXIT_POLICY_RESTART,
+		.on_fault = after_fault(stated->on_fault),
+		.on_exit = stated->on_exit == SMLM_IMAGE_EXIT_POLICY_RESTART ?
+		    SMLM_AFTER_END_RESTART : SMLM_AFTER_END_NOTHING,
 	};
+}
+
+/* What a policy of the image asks for after a fault. */
+static smlm_after_end_t
+after_fault(uint32_t policy)
+{
+	switch (policy) {
+	case SMLM_IMAGE_FAULT_POLICY_RESTART:
+		return (SMLM_AFTER_END_RESTART);
+	case SMLM_IMAGE_FAULT_POLICY_RESTART_APP:
+		return (SMLM_AFTER_END_APP_RESTART);
+	default:
+		return (SMLM_AFTER_END_NOTHING);
+	}
 }
 
 /* The restarts held that are less than a window of time alive ago. */
@@ -64,8 +80,11 @@ charge(smlm_restarts_t *r)
 
 smlm_after_end_t
 smlm_restarts_end(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
-    uint64_t clock, bool retired)
+    uint64_t clock, bool retired, bool app_spent)
 {
+	const smlm_after_end_t asked = how == SMLM_END_KIND_FAULT ?
+	    r->on_fault : r->on_exit;
+
 #ifdef SMLM_RESTARTS_SEED_WALL_CLOCK
 	/* Seeded fault: a wait takes the restarts before it out of the window. */
 	ran = true;
@@ -74,8 +93,7 @@ smlm_restarts_end(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
 #endif
 	if (ran)
 		r->alive += clock - r->since;
-	if (how == SMLM_END_KIND_HALT ||
-	    !(how == SMLM_END_KIND_FAULT ? r->on_fault : r->on_exit))
+	if (how == SMLM_END_KIND_HALT || asked == SMLM_AFTER_END_NOTHING)
 		return (SMLM_AFTER_END_NOTHING);
 
 	r->held = within_window(r);
@@ -90,6 +108,13 @@ smlm_restarts_end(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
 #else
 	(void)retired;
 #endif
+#ifndef SMLM_RESTARTS_SEED_SPENT_APP_BEGINS
+	/* Seeded fault: without this, an app waits for a retired slot. */
+	if (asked == SMLM_AFTER_END_APP_RESTART && app_spent)
+		return (SMLM_AFTER_END_ESCALATION);
+#else
+	(void)app_spent;
+#endif
 	if (r->held == r->limit)
 		return (SMLM_AFTER_END_ESCALATION);
 #ifndef SMLM_RESTARTS_SEED_WAIT_CONSTANT
@@ -99,6 +124,7 @@ smlm_restarts_end(smlm_restarts_t *r, smlm_end_kind_t how, bool ran,
 	r->wait = r->first_wait;
 #endif
 	charge(r);
-	r->state = SMLM_RESTART_DECIDED;
-	return (SMLM_AFTER_END_RESTART);
+	if (asked == SMLM_AFTER_END_RESTART)
+		r->state = SMLM_RESTART_DECIDED;
+	return (asked);
 }

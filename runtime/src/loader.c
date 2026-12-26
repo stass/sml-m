@@ -77,6 +77,8 @@ typedef struct load {
 	uint32_t		 timers;
 	/* Of the records of the slots whose class restarts. */
 	size_t			 restart_bytes;
+	/* Of the marks behind them, 0 where no class restarts the whole app. */
+	size_t			 marks_bytes;
 	uint32_t		 tick_hz;
 	/* The most registration slots of a process of any class. */
 	uint32_t		 registrations;
@@ -125,7 +127,8 @@ static smlm_err	load_image(smlm_engine_t *e, const smlm_image_t *image,
 static const smlm_kind_t **needs_of(const load_t *load,
     const smlm_grant_t *grant);
 static smlm_err	plan(load_t *load, smlm_demand_t *demand);
-static bool	supported(const smlm_restart_t *stated);
+static bool	sound(const smlm_restart_t *stated);
+static bool	restarts_app(const smlm_restart_t *stated);
 static bool	restarts(const load_t *load, uint32_t index, uint32_t *next,
     smlm_restart_t *stated);
 static size_t	round_up(size_t bytes);
@@ -237,17 +240,21 @@ has_service(const smlm_class_t *c)
 }
 
 /*
- * Whether the engine does what stated asks for: it restarts a process and not
- * the whole app.  The figures are judged again with it, since the bytes that the
- * rules passed may have changed.
+ * Whether the figures of stated are ones that a record is made for: they are
+ * judged again, since the bytes that the rules passed may have changed.
  */
 static bool
-supported(const smlm_restart_t *stated)
+sound(const smlm_restart_t *stated)
 {
-	return (stated->on_fault != SMLM_IMAGE_FAULT_POLICY_RESTART_APP &&
-	    stated->window_ms != 0 &&
+	return (stated->window_ms != 0 &&
 	    stated->limit >= SMLM_IMAGE_LEAST_RESTART_LIMIT &&
 	    stated->limit <= SMLM_IMAGE_GREATEST_RESTART_LIMIT);
+}
+
+static bool
+restarts_app(const smlm_restart_t *stated)
+{
+	return (stated->on_fault == SMLM_IMAGE_FAULT_POLICY_RESTART_APP);
 }
 
 /*
@@ -318,9 +325,13 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 	if (sections->class_count == 0)
 		return (SMLM_OK);
 	if (!smlm_app_layout(load->tables, load->slots, load->services,
-	    load->timers, load->restart_bytes, &l))
+	    load->timers, load->restart_bytes + load->marks_bytes, &l))
 		return (SMLM_ERR_MEMORY);
 	records = normal + l.restarts_at;
+	if (load->marks_bytes != 0) {
+		out->marks = (void *)(records + load->restart_bytes);
+		__builtin_memset(out->marks, 0, load->marks_bytes);
+	}
 	peers = smlm_app_peers(&l, normal, load->slots);
 	if (load->registrations > 0)
 		peers->registrations = load->registrations;
@@ -371,9 +382,14 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 #endif
 #ifndef SMLM_LOADER_SEED_UNBOUNDED_RESTARTS
 		/* Seeded fault: without this, a longer history leaves its table. */
-		if (again && (!supported(&stated) ||
+		if (again && (!sound(&stated) ||
 		    started_slots(&p.class) * (uint64_t)smlm_restarts_bytes(
 		    stated.limit) > load->restart_bytes - restart_bytes))
+			return (SMLM_ERR_IMAGE);
+#endif
+#ifndef SMLM_LOADER_SEED_MARKS_ABSENT
+		/* Seeded fault: without this, an app restarts with no marks. */
+		if (again && restarts_app(&stated) && load->marks_bytes == 0)
 			return (SMLM_ERR_IMAGE);
 #endif
 		/* A class that gained needs reads no row past those bound. */
@@ -676,6 +692,7 @@ plan(load_t *load, smlm_demand_t *demand)
 	smlm_class_t c;
 	placed_t p;
 	uint64_t timers = 0, restart_bytes = 0;
+	bool app_restarts = false;
 	uint32_t restart = 0;
 	smlm_restart_t stated;
 	bool again;
@@ -711,8 +728,9 @@ plan(load_t *load, smlm_demand_t *demand)
 		load->started += started_slots(&c);
 		load->services += has_service(&c);
 		again = restarts(load, i, &restart, &stated);
-		if (again && !supported(&stated))
-			return (SMLM_ERR_UNSUPPORTED);
+		if (again && !sound(&stated))
+			return (SMLM_ERR_IMAGE);
+		app_restarts |= again && restarts_app(&stated);
 		/* At most 16 restarts of each of fewer than 2^32 slots. */
 		if (again)
 			restart_bytes += started_slots(&c) *
@@ -732,11 +750,15 @@ plan(load_t *load, smlm_demand_t *demand)
 	if (timers > SMLM_DUE_TIMES_MAX)
 		return (SMLM_ERR_MEMORY);
 	load->timers = (uint32_t)timers;
-	if (restart_bytes > SIZE_MAX)
+	if (app_restarts)
+		load->marks_bytes = smlm_sched_ready_words(load->slots) *
+		    sizeof(uint32_t);
+	if (restart_bytes > SIZE_MAX - load->marks_bytes)
 		return (SMLM_ERR_MEMORY);
 	load->restart_bytes = (size_t)restart_bytes;
 	if (!smlm_app_layout(load->tables, load->slots, load->services,
-	    load->timers, load->restart_bytes, &load->end))
+	    load->timers, load->restart_bytes + load->marks_bytes,
+	    &load->end))
 		return (SMLM_ERR_MEMORY);
 	for (uint32_t i = 0; i < sections->class_count; i++)
 		if (!place(load, i, &load->end, &p))

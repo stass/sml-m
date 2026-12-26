@@ -1,4 +1,5 @@
 item(id: :canceled_restart_wait, title: "A process restart wait canceled by a halt must never act later", severity: :low) {
+  closed(as: :done, note: "The app restart's entry stands at the restart position of the slot that asked, armed by the cleanup that leaves every slot empty, and does nothing in an app that a stop has halted for good; spec/lifecycle/restarts.dl has it with the variants app_unarmed and stopped_app_starts. Runtime tests: test_app_restart_cancels_waits (a second wait outlasts the instant of the first) and test_stop_cancels_app_restart. One entry for each slot and position makes an arming that adds one impossible, so the seeded faults are a halt that passes the waiting slot and a stop that keeps the restart.").
   tag(name: :spec).
   body(text: """
     Design 12 "A stop overrides a restart": a halt cancels every pending process restart, and a

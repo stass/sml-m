@@ -1,4 +1,5 @@
 item(id: :load_comment_denies_restarts, title: "A comment of the loader's header says no class that restarts loads", severity: :low) {
+  closed(as: :done, note: "The loader refuses no restart any more, and the comment speaks of sections alone.").
   body(text: """
     The comment above smlm_loads_section in runtime/src/engine.h says that an image with a class that restarts is refused since
     nothing starts an ended process again. The loader accepts the restart of a process and refuses only the restart of the whole app

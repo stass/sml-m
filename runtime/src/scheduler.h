@@ -83,8 +83,9 @@ struct smlm_sched_config {
  * ready.  smlm_sched_init() takes the count and ready that the host passes,
  * and smlm_sched_give_slots() sets those of an app that began with none; both
  * clear the rest.  ready_count is the number of bits set: after that the wake
- * functions, smlm_sched_rest_source() and the worker's waiting answer are its
- * only writers.
+ * functions, of which smlm_sched_wake_marked() exchanges the words,
+ * smlm_sched_rest_source() and the worker's waiting answer are its only
+ * writers.
  */
 struct smlm_sched_rotation {
 	uint32_t	 count;		/* workers */
@@ -383,6 +384,23 @@ bool		smlm_sched_give_slots(smlm_sched_t *s, uint32_t app,
  */
 bool		smlm_sched_wake(smlm_sched_t *s, uint32_t app, uint32_t slot);
 bool		smlm_sched_wake_source(smlm_sched_t *s, uint32_t source);
+
+/* Marks slot, below the count that ready has words for, to be woken below. */
+static inline void
+smlm_sched_mark(uint32_t *ready, uint32_t slot)
+{
+	ready[slot / 32] |= 1u << (slot % 32);
+}
+
+/*
+ * Wakes the count slots of app that are marked in *ready, together and in
+ * constant work: the words, as many as smlm_sched_give_slots() took for the
+ * app, become the app's, and *ready the ones that it had, all clear.  False,
+ * changing nothing, when app is out of range or a slot of it has a pending
+ * unit.
+ */
+bool		smlm_sched_wake_marked(smlm_sched_t *s, uint32_t app,
+    uint32_t **ready, uint32_t count);
 
 /*
  * The source has no pending unit left, whether a unit of another worker or its

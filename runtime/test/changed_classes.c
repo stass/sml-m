@@ -391,6 +391,18 @@ test_grown_history(smlm_unit_t *unit)
 	history[0] = history[1] = 0;
 }
 
+/* A class that restarts its app when none was to: the app has no marks. */
+static void
+test_changed_policy(smlm_unit_t *unit)
+{
+	const smlm_class_t c = class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
+
+	history[0] = SMLM_IMAGE_LEAST_RESTART_LIMIT;
+	history[1] = history[0] | SMLM_SAMPLE_RESTARTS_APP;
+	check_change(unit, c, c);
+	history[0] = history[1] = 0;
+}
+
 /*
  * Where the count of the needs of class index stands in the loaded image, whose
  * quota section holds the message limit and then the classes.
@@ -667,6 +679,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_grown_limit),
 	SMLM_UNIT_CASE(test_grown_timers),
 	SMLM_UNIT_CASE(test_grown_history),
+	SMLM_UNIT_CASE(test_changed_policy),
 	SMLM_UNIT_CASE(test_changed_needs),
 	SMLM_UNIT_CASE(test_needs_alike),
 	SMLM_UNIT_CASE(test_changed_holders),

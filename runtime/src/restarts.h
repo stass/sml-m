@@ -6,7 +6,8 @@
 
 /*
  * The restarts of a process slot: whether another process begins after an end,
- * how long the slot waits before that, and when the slot has had its share.
+ * or its whole app begins again, how long the slot or the app waits before
+ * that, and when the slot has had its share.
  *
  * A slot's allowance is limit restarts in any window of its time alive, which is
  * the time that its processes have run, from the first instruction of each to its
@@ -44,12 +45,31 @@ typedef enum smlm_restart_state : uint8_t {
 	SMLM_RESTART_WAITING,
 } smlm_restart_state_t;
 
+/* What follows an end, and what a class asks to follow one. */
+typedef enum smlm_after_end : uint8_t {
+	/* Nothing: the class stops after such an end. */
+	SMLM_AFTER_END_NOTHING = 1,
+	/* A restart of the slot, decided and charged to the history. */
+	SMLM_AFTER_END_RESTART,
+	/* A restart of the whole app, charged to this slot's history alone. */
+	SMLM_AFTER_END_APP_RESTART,
+	/*
+	 * No restart though the class asks for one, since the slot has had its
+	 * allowance or what is to begin again can not: the app is to be
+	 * stopped.
+	 */
+	SMLM_AFTER_END_ESCALATION,
+} smlm_after_end_t;
+
 /*
  * The restarts of one slot of a class that restarts, for the life of its app.
  * times holds the time alive at each of the last held restarts, the latest
- * first; alive is the time alive of the processes that have ended, and since the
- * clock value at the first instruction of the one that lives.  All of these are
- * ticks.  begun counts the processes that followed another, saturating.
+ * first; alive is the time alive of the processes that have ended, and since
+ * the clock value at the first instruction of the one that lives.  All of
+ * these are ticks.  begun counts the processes that followed another by the
+ * slot's own restarts, saturating.  on_fault and on_exit are what the class
+ * asks for, never an escalation, and wait is as long whether the slot waits or
+ * its app.
  */
 typedef struct smlm_restarts smlm_restarts_t;
 
@@ -62,8 +82,8 @@ struct smlm_restarts {
 	uint32_t		limit;
 	uint32_t		held;		/* at most limit */
 	uint32_t		begun;
-	bool			on_fault;
-	bool			on_exit;
+	smlm_after_end_t	on_fault;
+	smlm_after_end_t	on_exit;
 	smlm_restart_state_t	state;
 	uint64_t		times[];	/* limit of them */
 };
@@ -83,19 +103,6 @@ smlm_restarts_bytes(uint32_t limit)
 void	smlm_restarts_init(smlm_restarts_t *r, const smlm_restart_t *stated,
     uint32_t tick_hz);
 
-/* What follows an end. */
-typedef enum smlm_after_end {
-	/* Nothing: the class stops after such an end. */
-	SMLM_AFTER_END_NOTHING = 1,
-	/* A restart, decided and charged to the history. */
-	SMLM_AFTER_END_RESTART,
-	/*
-	 * No restart though the class asks for one, since the slot has had its
-	 * allowance or can hold no further process: its app is to be stopped.
-	 */
-	SMLM_AFTER_END_ESCALATION,
-} smlm_after_end_t;
-
 /* How a process ended, as far as what follows it goes. */
 typedef enum smlm_end_kind {
 	SMLM_END_KIND_EXIT = 1,
@@ -107,10 +114,12 @@ typedef enum smlm_end_kind {
 /*
  * Records the end, at the clock value clock, of the slot's process, which had
  * run an instruction if ran, and decides what follows.  retired says that no
- * process can begin in the slot any more.
+ * process can begin in the slot any more, and app_spent that its app can not
+ * start again.
  */
 smlm_after_end_t	smlm_restarts_end(smlm_restarts_t *r,
-    smlm_end_kind_t how, bool ran, uint64_t clock, bool retired);
+    smlm_end_kind_t how, bool ran, uint64_t clock, bool retired,
+    bool app_spent);
 
 /* Whether a process is to begin in the slot, whose app has not halted. */
 static inline bool

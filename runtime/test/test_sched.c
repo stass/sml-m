@@ -1294,6 +1294,35 @@ test_one_call_a_turn(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, h.calls, 1);
 }
 
+/*
+ * Marked slots wake together: the app takes their words for its own, which are
+ * given back clear, but no app that is not there and none with a ready slot does.
+ */
+static void
+test_wake_marked(smlm_unit_t *unit)
+{
+	uint32_t ready = 0, source_ready = 0, marked = 0, *marks = &marked;
+	smlm_sched_app_t app = { .weight = 1,
+	    .slots = { .count = 3, .ready = &ready } };
+	smlm_sched_service_t svc = {
+	    .sources = { .count = 1, .ready = &source_ready } };
+	const smlm_sched_config_t cfg = { .quantum = 128, .maxstep = 16 };
+	smlm_sched_t s;
+
+	SMLM_CHECK(unit, smlm_sched_init(&s, &cfg, &app, 1, &svc));
+	SMLM_CHECK(unit, smlm_sched_wake_source(&s, 0));
+	smlm_sched_mark(marks, 0);
+	smlm_sched_mark(marks, 2);
+	SMLM_CHECK(unit, !smlm_sched_wake_marked(&s, 1, &marks, 2) &&
+	    marks == &marked && s.ready_count == 1);
+	SMLM_CHECK(unit, smlm_sched_wake_marked(&s, 0, &marks, 2));
+	SMLM_CHECK(unit, marks == &ready && ready == 0 &&
+	    app.slots.ready == &marked && marked == 5);
+	SMLM_CHECK(unit, app.slots.ready_count == 2 && s.ready_count == 3);
+	SMLM_CHECK(unit, !smlm_sched_wake_marked(&s, 0, &marks, 2) &&
+	    marks == &ready && s.ready_count == 3);
+}
+
 /* What smlm_sched_init() and smlm_sched_wake() refuse. */
 static void
 test_refusals(smlm_unit_t *unit)
@@ -1669,6 +1698,7 @@ static const smlm_unit_case_t cases[] = {
 #ifdef SMLM_SCHED_COUNTED
 	SMLM_UNIT_CASE(test_work_of_a_turns_end),
 #endif
+	SMLM_UNIT_CASE(test_wake_marked),
 	SMLM_UNIT_CASE(test_refusals),
 };
 
