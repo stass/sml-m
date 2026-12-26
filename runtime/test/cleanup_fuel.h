@@ -18,9 +18,11 @@
 #define	CLEANUP_ALONE		SMLM_SCHED_CLEANUP_STEP
 
 /*
- * That of one with a mailbox and slots registration slots, which left fewer
- * records in its ring than one unit takes out.
+ * That of one with a mailbox and slots registration slots, of the all that its
+ * app has, which left fewer records in its ring than one unit takes out.
  */
-#define	CLEANUP_FUEL(slots)	(((slots) + 2u) * SMLM_SCHED_CLEANUP_STEP)
+#define	CLEANUP_FUEL(slots, all)					\
+	(((slots) + 2u + ((all) + SMLM_SCHED_CLEANUP_WATCHES - 1u) /	\
+	    SMLM_SCHED_CLEANUP_WATCHES) * SMLM_SCHED_CLEANUP_STEP)
 
 #endif /* !CLEANUP_FUEL_H */

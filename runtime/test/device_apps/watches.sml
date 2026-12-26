@@ -27,6 +27,7 @@ fun watched (device, inbox : msg Process.mailbox, message) =
     | {origin = Process.Timer _, ...} => wrong "a timer's message"
     | {origin = Process.Peer _, ...} => wrong "a process's message"
     | {origin = Process.Reply _, ...} => wrong "an answer"
+    | {origin = Process.Monitor _, ...} => wrong "the end of a process"
   end
 
 fun expect (inbox, message) =

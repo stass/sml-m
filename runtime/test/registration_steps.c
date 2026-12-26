@@ -244,7 +244,7 @@ deliver(process_t *p, const char *step)
 	    p->set.slots[head.slot].arrival != arrival ||
 	    firing.token != p->token[head.slot] ||
 	    count_of(firing.missed + 1) != digit(step, 3) ||
-	    firing.reply != p->set.slots[head.slot].target ||
+	    firing.kind != p->set.slots[head.slot].kind ||
 	    !is_filled(&firing.record, units, units))
 		return (false);
 	smlm_registrations_take(&p->set, &p->mailbox, head.slot);
@@ -352,7 +352,7 @@ write_state(const process_t *p, char *to, const char *end)
 			    s->firings != 0 ? 2 : 1, count_of(s->firings),
 			    (s->bytes + SMLM_IMAGE_RECORD_FRAMING_BYTES) / 4 /
 			    UNIT_WORDS, s->firings != 0 ? (int)s->arrival : 0,
-			    s->target);
+			    s->kind == SMLM_REGISTRATION_TARGET);
 	}
 }
 

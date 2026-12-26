@@ -299,6 +299,20 @@ val spawn_error : t
 
 val is_spawn_error : t -> bool
 
+(** [spelled name] is a name of [spec/isa] as a program and a message to its
+    writer have it, each word capitalized and the underscores dropped. *)
+val spelled : string -> string
+
+(** [end_kind_datatype]: [endKind], how a process that a monitor watched ended.
+    It has one constructor for each [Isa.end_kind], at the position that is the
+    kind's number, so the word that a receive writes is a value of it as it
+    stands; [end_kind] is its type. *)
+val end_kind_datatype : datatype
+
+val end_kind : t
+
+val is_end_kind : t -> bool
+
 (** [origin_datatype]: [origin], where a message came from.  It has one
     constructor for each [Isa.origin_kind], at the position that is the kind's
     number, so the words that a receive writes are a value of it as they

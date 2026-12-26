@@ -121,13 +121,7 @@ let integer_operation_name (operation : Core_ir.integer_operation) =
   | Shift_right_arithmetic -> "ashr"
   | Low_product -> "mull"
 
-(* SMLMicro spells each fault as spec/isa names it, each word capitalized
-   and the underscores dropped. *)
-let fault_name (fault : Core_ir.fault) =
-  (Isa.fault_info fault).name
-  |> String.split_on_char '_'
-  |> List.map String.capitalize_ascii
-  |> String.concat ""
+let fault_name (fault : Core_ir.fault) = Types.spelled (Isa.fault_info fault).name
 
 let view_text (view : Core_ir.view_type) =
   match view with Bytes_view -> "bytes" | Bits_view -> "bits"

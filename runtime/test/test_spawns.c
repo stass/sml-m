@@ -27,7 +27,7 @@
  * their cleanup is longer than a turn, so a spawn can wait for several.
  */
 #define	WORKER		1u
-#define	REGISTRATIONS	200u
+#define	REGISTRATIONS	140u
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 

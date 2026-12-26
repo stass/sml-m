@@ -4484,6 +4484,29 @@ meaning_watch(smlm_hot_t *r, const smlm_operands_t *o,
 	    &r->slots[o->a]), end));
 }
 
+/* MONITOR for the process, in a step of its walk, as enroll_timer(). */
+[[gnu::noinline]] static smlm_enrollment_t
+enroll_monitor(const smlm_process_t *process, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at)
+{
+	return (smlm_peers_monitor(process->peers, process->slot,
+	    process->objects, pc, descriptor, message, at));
+}
+
+/*
+ * MONITOR A,B,d: the pair A, which holds the address of a process, becomes in its
+ * first slot the token of a monitor, which delivers the message in the slots from
+ * B to the process itself once that one has ended.
+ */
+[[gnu::always_inline]] static inline smlm_step_next_t
+meaning_monitor(smlm_hot_t *r, const smlm_operands_t *o,
+    const uint8_t *end)
+{
+	return (end_enrolling(r, enroll_monitor(r->call->process,
+	    pc_of(r, r->at), smlm_trailing_unit(o), &r->slots[o->b],
+	    &r->slots[o->a]), end));
+}
+
 /*
  * A step of the spawn by the instruction at pc of a process of the class whose
  * number is at at, with the argument at message.

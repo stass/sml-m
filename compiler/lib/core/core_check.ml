@@ -354,15 +354,30 @@ let origin_defined = function
 
 (* Whether what the program reads of an origin is the datatype whose values the
    words of a receive are. *)
-let reads_origins declaration : Core_type.leaf option -> bool = function
+let reads_origins declaration : Core_type.leaf option -> bool =
+  let payloads datatype =
+    List.map
+      (fun (constructor : Core_ir.constructor_declaration) -> constructor.payload_types)
+      (declaration datatype).Core_ir.constructors
+  in
+  let pairwise same wanted found =
+    List.compare_lengths wanted found = 0 && List.for_all2 same wanted found
+  in
+  let is_part (part : Core_ir.origin_part) (leaf : Core_type.leaf) =
+    match (part, leaf) with
+    | Number number, _ -> Core_type.equal number leaf
+    | How_it_ended, Datatype datatype ->
+        let kinds = payloads datatype in
+        List.length kinds = Isa.end_kind_count && List.for_all List.is_empty kinds
+    | ( How_it_ended,
+        ( Integer _ | Float _ | Bool | Char | Ref _ | Array _ | Vector _ | Owner | Writer
+        | Function _ ) ) ->
+        false
+  in
+  function
   | None -> true
   | Some (Datatype datatype) ->
-      List.equal
-        (List.equal Core_type.equal)
-        (List.map
-           (fun (constructor : Core_ir.constructor_declaration) -> constructor.payload_types)
-           (declaration datatype).Core_ir.constructors)
-        Core_ir.origin_payloads
+      pairwise (pairwise is_part) Core_ir.origin_payloads (payloads datatype)
   | Some
       ( Integer _ | Float _ | Bool | Char | Ref _ | Array _ | Vector _ | Owner | Writer
       | Function _ ) ->

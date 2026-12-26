@@ -852,7 +852,8 @@ forbid refusal_outside_the_builders if
 # peer's message the identity of the sending app and zero follow it, and for a
 # timer's the count of firings that the delivery stands for beyond the first, at
 # most the greatest int, and the timer's token; for a watch's its token and zero
-# follow it. RECVR A,d is RECV with the
+# follow it, and for a monitor's how the process ended, an `end_kind`, and its
+# token. RECVR A,d is RECV with the
 # objects in the innermost region. Both decide in this order. BadMessage, where
 # d is not the descriptor of the process's own mailbox or it has none, before
 # the ring is read. With the ring empty the step writes nothing: the process waits at
@@ -998,7 +999,7 @@ opcode(number: 0x6F, mnemonic: "SPAWN", trailing: :descriptor, a: :spawned_class
 # where the slot is one of the program's own app and holds a live process of
 # exactly that generation; every other word fires it in the step that registers
 # it, and no later end does. It writes the token to A and decides as TIMER does.
-# The delivery's origin is the token and the `end_kind` of the process watched.
+# The delivery's origin is the `end_kind` of the process watched and the token.
 # CANCEL ends it.
 opcode(number: 0xEC, mnemonic: "MONITOR", trailing: :descriptor, a: :watched_process, b: :message_in, low: 0, high: 0, flow: :seq, faults: 1, cost: 12, pricing: :message, collection_point: 0, resumes: 1, test_only: 0).
 
@@ -1148,11 +1149,12 @@ forbid waiting_above_its_step if
 # the three words are a value of it as they stand; hence a kind's further words
 # follow in the label order of its constructor's record, and those it does not
 # have are zero.
-relation origin_kind(name: symbol, number: 0..3) lone per name, lone per number.
+relation origin_kind(name: symbol, number: 0..4) lone per name, lone per number.
 origin_kind(name: :peer,  number: 0).
 origin_kind(name: :timer, number: 1).
 origin_kind(name: :reply, number: 2).
 origin_kind(name: :device, number: 3).
+origin_kind(name: :monitor, number: 4).
 
 # The rows that the interpreter has no step for yet. The runtime's table is
 # generated without them, so their opcodes are undefined there and admission
@@ -1160,7 +1162,6 @@ origin_kind(name: :device, number: 3).
 # leaves this list in the change that brings its step and the rules it relies
 # on.
 relation without_step(mnemonic: opcode).
-without_step(mnemonic: "MONITOR").
 
 # A dispatch strategy that runs a call in one loop holds in it the steps that
 # `loop_step` names. Any other step stands outside: the loop hands it to a

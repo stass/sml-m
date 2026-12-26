@@ -1447,7 +1447,7 @@ class TestIsa < Minitest::Test
     assert_equal [], verifier_breaches(m, :timers)
     assert_equal({ "TIMER" => :passes, "CANCEL" => :passes, "WATCH" => :passes },
                  %w[TIMER CANCEL WATCH].to_h { [_1, m.fetch(:balance_effect, mnemonic: _1).effect] })
-    assert_equal({ peer: 0, timer: 1, reply: 2, device: 3 }, m.rows(:origin_kind).to_h { [_1.name, _1.number] })
+    assert_equal({ peer: 0, timer: 1, reply: 2, device: 3, monitor: 4 }, m.rows(:origin_kind).to_h { [_1.name, _1.number] })
     {
       timer_request_past_frame: [1, 9, :slot_out_of_frame], timer_message_past_frame: [0, 0, :slot_out_of_frame],
       timer_no_slot_names_one: [1, 9, :unused_field_nonzero], timer_descriptor_unknown: [0, 0, :descriptor_out_of_range],
@@ -1477,14 +1477,13 @@ class TestIsa < Minitest::Test
                     'waiting_price(mnemonic: "SPAWN", fuel: f) if constant(name: :spawn_wait, value: f).' => "")
   end
 
-  # A monitor writes its token over the address it watches. Its row has no step in
-  # the runtime.
+  # A monitor writes its token over the address it watches.
   def test_monitors
     m = model("monitors")
     assert_equal [], refusals(m, :monitors)
     assert_equal [], verifier_breaches(m, :monitors)
     assert_equal :passes, m.fetch(:balance_effect, mnemonic: "MONITOR").effect
-    assert_equal %w[MONITOR], m.rows(:without_step).map(&:mnemonic)
+    assert_equal [], m.rows(:without_step).map(&:mnemonic)
     {
       monitor_address_past_frame: [1, 7, :slot_out_of_frame], monitor_message_past_frame: [0, 0, :slot_out_of_frame],
       monitor_descriptor_unknown: [0, 0, :descriptor_out_of_range]

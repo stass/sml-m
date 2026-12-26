@@ -111,7 +111,8 @@ test_next_begins_clean(smlm_unit_t *unit)
 }
 
 /*
- * What a cleanup costs: a unit for each registration slot, one for each
+ * What a cleanup costs: a unit for each SMLM_SCHED_CLEANUP_WATCHES registration
+ * slots of the app, one for each registration slot of its own, one for each
  * SMLM_SCHED_CLEANUP_RECORDS records or part of them, and one for the memory,
  * whatever the heap; no unit removes more, each is paid by itself, and the app
  * whose process ended pays for them all.
@@ -170,11 +171,13 @@ test_units(smlm_unit_t *unit)
 #ifdef SMLM_TIMERS_COUNTED
 			/* Four entries of the app, two apps: at most an arming. */
 			SMLM_CHECK(unit, smlm_timers_work.matches <= 3 &&
-			    (smlm_timers_work.matches != 0) == (units <= 3));
-			SMLM_CHECK_EQ(unit, smlm_timers_work.probes, 0);
+			    (smlm_timers_work.matches != 0) ==
+			    (units > 1 && units <= 4));
+			/* The search looks one process up, all there is. */
+			SMLM_CHECK_EQ(unit, smlm_timers_work.probes, units == 1);
 #endif
 		} while (r.reason == SMLM_RUN_GRANT && units < 100);
-		SMLM_CHECK_EQ(unit, units, 3 + in_ring + 1);
+		SMLM_CHECK_EQ(unit, units, 1 + 3 + in_ring + 1);
 		SMLM_CHECK(unit, is_clean(s) && s->discarded == messages[i]);
 		SMLM_CHECK(unit, r.reason == SMLM_RUN_IDLE &&
 		    r.wake == SMLM_NEVER);
@@ -230,7 +233,7 @@ test_nothing_reaches(smlm_unit_t *unit)
 				units++;
 		}
 	}
-	SMLM_CHECK_EQ(unit, units, 4);
+	SMLM_CHECK_EQ(unit, units, 5);
 	SMLM_CHECK(unit, is_clean(s) && s->discarded == 0);
 	host_close(&h);
 }
@@ -278,7 +281,8 @@ test_counts(smlm_unit_t *unit)
 static void
 test_stop_between_units(smlm_unit_t *unit)
 {
-	enum { SLOTS = 20, RETURN = 4 };
+	/* Of the units, the search of the app's registration slots takes 3. */
+	enum { SLOTS = 20, UNITS = SLOTS + 2 + 3, RETURN = 4 };
 	program_t p = { .code.size = 0 };
 	const smlm_process_slot_t *s;
 	smlm_result_t r;
@@ -293,11 +297,11 @@ test_stop_between_units(smlm_unit_t *unit)
 	r = smlm_run(h.e, GRANT, SMLM_NEVER);
 	SMLM_CHECK(unit, r.reason == SMLM_RUN_STOP && r.wake == 0);
 	SMLM_CHECK_EQ(unit, r.spent, RETURN + SMLM_ISA_POLL);
-	SMLM_CHECK_EQ(unit, s->cleanup, SLOTS + 2 - SMLM_ISA_POLL / STEP);
+	SMLM_CHECK_EQ(unit, s->cleanup, UNITS - SMLM_ISA_POLL / STEP);
 	h.stop_at = 0;
 	r = smlm_run(h.e, GRANT, SMLM_NEVER);
 	SMLM_CHECK(unit, r.reason == SMLM_RUN_IDLE && is_clean(s));
-	SMLM_CHECK_EQ(unit, r.spent, (SLOTS + 2) * STEP - SMLM_ISA_POLL);
+	SMLM_CHECK_EQ(unit, r.spent, UNITS * STEP - SMLM_ISA_POLL);
 	host_close(&h);
 }
 

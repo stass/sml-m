@@ -225,6 +225,7 @@ fill(void *ctx, const smlm_grant_t *grant, smlm_admitted_t *out)
 		timers += smlm_class_timers(&c->members[i].class, false);
 		out->peers->slots[i].timers_end = timers;
 	}
+	smlm_peers_number_registrations(out->peers);
 	return (c->fail);
 }
 

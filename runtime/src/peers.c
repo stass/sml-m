@@ -46,6 +46,7 @@ enum { RESERVED = 4 };	/* words */
 #else
 #define	RECORDS_OF_A_UNIT	((uint32_t)SMLM_SCHED_CLEANUP_RECORDS)
 #endif
+#define	WATCHES_OF_A_UNIT	((uint32_t)SMLM_SCHED_CLEANUP_WATCHES)
 #define	CLEARING_WORDS		((uint32_t)SMLM_SCHED_CLEARING_WORDS)
 
 static smlm_inbox_t	*inbox_of(const smlm_process_slot_t *s,
@@ -55,10 +56,20 @@ static smlm_enrollment_t	enroll(const smlm_peers_t *peers,
     uint32_t *at);
 static smlm_enrollment_t	enroll_step(const smlm_peers_t *peers,
     uint32_t slot, smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
-    const uint32_t *message, const smlm_held_t *device, uint32_t *at);
+    const uint32_t *message, smlm_registration_kind_t kind,
+    const smlm_held_t *device, uint32_t *at);
 static smlm_enrollment_t	enroll_watch(const smlm_peers_t *peers,
     const smlm_process_slot_t *s, const smlm_held_t *device,
     const uint8_t *record, uint32_t bytes, uint32_t *at);
+static smlm_enrollment_t	enroll_monitor(const smlm_peers_t *peers,
+    const smlm_process_slot_t *s, const uint8_t *record, uint32_t bytes,
+    uint32_t *at);
+static uint32_t	owed_of_its_own(const smlm_process_slot_t *s);
+static uint32_t	watched_units(const smlm_peers_t *peers);
+static void	tell_watchers(const smlm_peers_t *peers, uint32_t slot,
+    uint32_t unit);
+static uint32_t	slot_past(const smlm_peers_t *peers, uint32_t count,
+    size_t ends, uint32_t number);
 static void	rest_watches(const smlm_peers_t *peers);
 static void	unlink_source(const smlm_peers_t *peers,
     const smlm_process_slot_t *s, uint32_t registration);
@@ -577,17 +588,24 @@ smlm_peers_take_argument(const smlm_peers_t *peers, uint32_t slot)
 static void
 write_origin(const smlm_firing_t *firing, uint32_t *to)
 {
-	if (firing->reply) {
+	switch (firing->kind) {
+	case SMLM_REGISTRATION_TARGET:
 		to[0] = SMLM_ISA_ORIGIN_KIND_REPLY;
 		to[1] = firing->token;
 		to[2] = 0;
 		return;
-	}
-	if (firing->watch) {
+	case SMLM_REGISTRATION_WATCH:
 		to[0] = SMLM_ISA_ORIGIN_KIND_DEVICE;
 		to[1] = firing->token;
 		to[2] = 0;
 		return;
+	case SMLM_REGISTRATION_MONITOR:
+		to[0] = SMLM_ISA_ORIGIN_KIND_MONITOR;
+		to[1] = firing->ended;
+		to[2] = firing->token;
+		return;
+	case SMLM_REGISTRATION_TIMER:
+		break;
 	}
 	to[0] = SMLM_ISA_ORIGIN_KIND_TIMER;
 #ifndef SMLM_PEERS_SEED_ORIGIN_PARTS_EXCHANGED
@@ -660,8 +678,17 @@ smlm_peers_timer(const smlm_peers_t *peers, uint32_t slot,
     smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
     const uint32_t *message, uint32_t *at)
 {
-	return (enroll_step(peers, slot, objects, pc, descriptor, message, NULL,
-	    at));
+	return (enroll_step(peers, slot, objects, pc, descriptor, message,
+	    SMLM_REGISTRATION_TIMER, NULL, at));
+}
+
+smlm_enrollment_t
+smlm_peers_monitor(const smlm_peers_t *peers, uint32_t slot,
+    smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at)
+{
+	return (enroll_step(peers, slot, objects, pc, descriptor, message,
+	    SMLM_REGISTRATION_MONITOR, NULL, at));
 }
 
 smlm_enrollment_t
@@ -678,18 +705,18 @@ smlm_peers_watch(const smlm_peers_t *peers, uint32_t slot,
 #endif
 	if (device == NULL)
 		return (SMLM_ENROLLING_NO_DEVICE);
-	return (enroll_step(peers, slot, objects, pc, descriptor, message, device,
-	    at));
+	return (enroll_step(peers, slot, objects, pc, descriptor, message,
+	    SMLM_REGISTRATION_WATCH, device, at));
 }
 
 /*
- * A step of the walk of a registration's message, whose last one registers: a
- * timer, or the watch of device where that is not NULL.
+ * A step of the walk of a registration's message, whose last one registers what
+ * kind says: a timer, a monitor or the watch of device, NULL for the others.
  */
 static smlm_enrollment_t
 enroll_step(const smlm_peers_t *peers, uint32_t slot, smlm_objects_t *objects,
     uint32_t pc, uint32_t descriptor, const uint32_t *message,
-    const smlm_held_t *device, uint32_t *at)
+    smlm_registration_kind_t kind, const smlm_held_t *device, uint32_t *at)
 {
 	const smlm_owner_t owner = { .kind = SMLM_PENDING_MESSAGE, .pc = pc };
 	const smlm_process_slot_t *s = peers == NULL ? NULL :
@@ -710,8 +737,12 @@ enroll_step(const smlm_peers_t *peers, uint32_t slot, smlm_objects_t *objects,
 	switch (pack_step(objects, descriptor, message, record, place, &walk,
 	    &bytes)) {
 	case SMLM_PACKED:
-		how = device == NULL ? enroll(peers, s, record, bytes, at) :
-		    enroll_watch(peers, s, device, record, bytes, at);
+		if (kind == SMLM_REGISTRATION_WATCH)
+			how = enroll_watch(peers, s, device, record, bytes, at);
+		else if (kind == SMLM_REGISTRATION_MONITOR)
+			how = enroll_monitor(peers, s, record, bytes, at);
+		else
+			how = enroll(peers, s, record, bytes, at);
 		break;
 	case SMLM_PACKING_GOES_ON:
 		smlm_message_walk_keep(objects, owner, &walk.place);
@@ -777,6 +808,37 @@ enroll_watch(const smlm_peers_t *peers, const smlm_process_slot_t *s,
 	/* Seeded fault: without this, what came before the watch is missed. */
 	(void)smlm_registrations_fire(r, &s->inbox->mailbox, registration, 1,
 	    *peers->clock);
+#endif
+	at[0] = smlm_registrations_token(r, registration);
+	return (SMLM_ENROLLED);
+}
+
+/*
+ * Registers a monitor of the process in s, with the finished record, on the one
+ * whose address is at at, where its token goes; or finds no slot.
+ */
+static smlm_enrollment_t
+enroll_monitor(const smlm_peers_t *peers, const smlm_process_slot_t *s,
+    const uint8_t *record, uint32_t bytes, uint32_t *at)
+{
+	const smlm_address_t watched = { .slot = at[0], .generation = at[1] };
+	smlm_registrations_t *r = &s->inbox->registrations;
+	const uint32_t registration = smlm_registrations_monitor(r, watched,
+	    record, bytes);
+
+	if (registration == SMLM_REGISTRATION_NONE)
+		return (SMLM_ENROLLING_QUOTA);
+#ifndef SMLM_PEERS_SEED_LATE_MONITOR_WAITS
+	/*
+	 * No end of that process is to come.  Seeded fault: without this, the
+	 * monitor waits for it, or for a process that has yet to begin.
+	 */
+	if (smlm_peer_at(peers, watched.slot, watched.generation) == NULL &&
+	    !smlm_registrations_tell(r, &s->inbox->mailbox, registration, watched,
+	    SMLM_ISA_END_KIND_ALREADY_ENDED, *peers->clock))
+		__builtin_trap();
+#else
+	(void)peers;
 #endif
 	at[0] = smlm_registrations_token(r, registration);
 	return (SMLM_ENROLLED);
@@ -912,9 +974,87 @@ smlm_peers_end(const smlm_peers_t *peers, uint32_t slot, smlm_call_t end)
 #endif
 	s->starting = 0;
 	s->discarded = 0;
-	s->cleanup = s->inbox == NULL ? SMLM_CLEANUP_MEMORY :
-	    SMLM_CLEANUP_RING + s->inbox->registrations.count;
+	s->cleanup = owed_of_its_own(s) + watched_units(peers);
 	free_slots(peers, slot);
+}
+
+/* The units of the cleanup of the process in s that search for no monitor. */
+static uint32_t
+owed_of_its_own(const smlm_process_slot_t *s)
+{
+	return (s->inbox == NULL ? SMLM_CLEANUP_MEMORY :
+	    SMLM_CLEANUP_RING + s->inbox->registrations.count);
+}
+
+/* The units that visit every registration slot of the app. */
+static uint32_t
+watched_units(const smlm_peers_t *peers)
+{
+	const uint32_t slots =
+	    peers->slots[peers->slot_count - 1].registrations_end;
+
+#ifdef SMLM_PEERS_SEED_FIRST_WATCHES_ONLY
+	/* Seeded fault: the search ends with its first unit. */
+	return (slots != 0);
+#endif
+	return (slots / WATCHES_OF_A_UNIT + (slots % WATCHES_OF_A_UNIT != 0));
+}
+
+/*
+ * Fires the monitors on the process that slot slot had last, among the
+ * registration slots of the app that unit unit of the search visits, from 0, and
+ * wakes their processes.
+ */
+static void
+tell_watchers(const smlm_peers_t *peers, uint32_t slot, uint32_t unit)
+{
+	const smlm_process_slot_t *s = &peers->slots[slot], *watcher;
+	const uint32_t all =
+	    peers->slots[peers->slot_count - 1].registrations_end;
+	const uint32_t from = unit * WATCHES_OF_A_UNIT;
+	const uint32_t to = all - from < WATCHES_OF_A_UNIT ? all :
+	    from + WATCHES_OF_A_UNIT;
+	const smlm_address_t ended = { .slot = slot,
+	    .generation = s->generation - 1 };
+	const smlm_isa_end_kind_t how =
+	    s->end.result == SMLM_ISA_RESULT_FAULTED ?
+	    (smlm_isa_end_kind_t)s->end.fault : SMLM_ISA_END_KIND_RETURNED;
+	uint32_t at = 0, first;
+
+	for (uint32_t number = from; number < to; number++) {
+#ifdef SMLM_PEERS_SEED_FIRST_WATCHER_ONLY
+		/* Seeded fault: a unit visits one process. */
+		if (number != from &&
+		    number == peers->slots[at].registrations_end)
+			break;
+#endif
+		if (number == from ||
+		    number == peers->slots[at].registrations_end)
+			at = slot_past(peers, peers->slot_count,
+			    offsetof(smlm_process_slot_t, registrations_end),
+			    number);
+		watcher = &peers->slots[at];
+		first = watcher->registrations_end -
+		    watcher->inbox->registrations.count;
+#ifndef SMLM_PEERS_SEED_ENDED_WATCHER_TOLD
+		/* Seeded fault: without this, an ended process is told. */
+		if (smlm_peer_live(peers, at) == NULL)
+			continue;
+#endif
+		if (!smlm_registrations_tell(&watcher->inbox->registrations,
+		    &watcher->inbox->mailbox, number - first, ended, how,
+		    *peers->clock))
+			continue;
+#ifndef SMLM_PEERS_SEED_TOLD_WAKES_NOBODY
+		/* Seeded fault: without this, a watcher sleeps through the end. */
+#ifdef SMLM_PEERS_SEED_FIRST_SLOT_WOKEN
+		/* Seeded fault: the app's first process is woken. */
+		(void)smlm_sched_wake(peers->sched, peers->app, 0);
+#else
+		(void)smlm_sched_wake(peers->sched, peers->app, at);
+#endif
+#endif
+	}
 }
 
 bool
@@ -922,8 +1062,15 @@ smlm_peers_clean(const smlm_peers_t *peers, uint32_t slot,
     const smlm_code_t *code)
 {
 	smlm_process_slot_t *s = &peers->slots[slot];
+	const uint32_t own = owed_of_its_own(s);
 	uint32_t registration, discarded = 0;
 
+	if (s->cleanup > own) {
+		s->cleanup--;
+		tell_watchers(peers, slot,
+		    watched_units(peers) - 1 - (s->cleanup - own));
+		return (true);
+	}
 	switch (s->cleanup) {
 	case 0:
 		__builtin_trap();
@@ -1375,18 +1522,46 @@ smlm_peers_remove_deadline(const smlm_peers_t *peers, uint32_t slot)
 	    SMLM_DUE_NEVER);
 }
 
+void
+smlm_peers_number_registrations(const smlm_peers_t *peers)
+{
+	smlm_process_slot_t *s;
+	uint32_t end = 0;
+
+	for (uint32_t i = 0; i < peers->slot_count; i++) {
+		s = &peers->slots[i];
+		/* Each has a timer entry too, whose numbers fit a word. */
+		if (s->inbox != NULL)
+			end += s->inbox->registrations.count;
+		s->registrations_end = end;
+	}
+}
+
 uint32_t
 smlm_peers_timer_slot(const smlm_peers_t *peers, uint32_t count, uint32_t number)
 {
-	uint32_t low = 0, high = count, middle;
+	return (slot_past(peers, count,
+	    offsetof(smlm_process_slot_t, timers_end), number));
+}
 
-	/* The first slot whose entries end past number. */
+/*
+ * The first of the first count slots of which the word at the offset ends, which
+ * never falls from a slot to the next, is past number.
+ */
+static uint32_t
+slot_past(const smlm_peers_t *peers, uint32_t count, size_t ends,
+    uint32_t number)
+{
+	uint32_t low = 0, high = count, middle, end;
+
 	while (low < high) {
 #ifdef SMLM_TIMERS_COUNTED
 		smlm_timers_work.probes++;
 #endif
 		middle = low + (high - low) / 2;
-		if (peers->slots[middle].timers_end > number)
+		__builtin_memcpy(&end, (const uint8_t *)&peers->slots[middle] +
+		    ends, sizeof(end));
+		if (end > number)
 			high = middle;
 		else
 			low = middle + 1;

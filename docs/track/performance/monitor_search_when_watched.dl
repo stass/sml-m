@@ -1,8 +1,14 @@
-item(id: :monitor_search_when_watched, title: "Search for monitors only when a process is watched", severity: :low) {
+item(id: :monitor_search_when_watched, title: "Every end of a process searches its app's registration slots for monitors", severity: :low) {
   tag(name: :hypothesis).
-  idea(name: :watched_flag, claim: "A per-process watched flag lets the end of an unwatched process skip the scan of its app's slots; M8's teardown cost with and without it settles whether it pays",
-       verdict: :untested, evidence: "").
   body(text: """
-    Under the retired G6 note (669bcae:docs/gates/g6-messaging.md) a process's end scans its app's registration slots for monitors that watch it.
+    The cleanup of a process begins with a unit of 4 fuel for each eight registration slots of its
+    app, also where nobody ever monitored it: an app of 100 processes with eight registrations each
+    pays 100 units at every end, and a `spawn` or a restart that waits for the slot waits as long.
+    One unit fires up to eight monitors and looks up each process that it visits by halves of the
+    app's slots (at most as many looks as the bits of their count, counted in test_monitors.c,
+    test_later_watchers).
     """).
+  idea(name: :watched_flag, claim: "A flag of the slot, set when a monitor of its live process is registered and cleared at that process's end, lets the end of an unwatched process owe no search; a canceled monitor leaves it set, which costs one search. A process's end on a board with and without it, in an app of many registrations, settles whether it pays. Section 12's cost and spec/sched's `cleanup_units` change first.",
+       verdict: :untested, evidence: "").
+  idea(name: :worst_search_unit_measured, claim: "A search unit that fires eight monitors of eight processes fits its 4 fuel on each board, as a tranche of one watch does; settled by the cycles of that unit in an app of 64 processes with one registration each, and `cleanup_watches` goes down where it does not", verdict: :untested, evidence: "").
 }

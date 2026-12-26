@@ -1001,9 +1001,13 @@ val reply_address_leaves : Core_type.leaf list
     where the message came from. *)
 val origin_words : Core_type.leaf list
 
+(** A word that a receive writes after the kind of an origin: a number, or how a
+    process ended, which is a value of the datatype of [Isa.end_kind]'s kinds. *)
+type origin_part = Number of Core_type.leaf | How_it_ended
+
 (** The payload of each constructor of the datatype of origins, in the order of
     the constructors: the words that a receive writes after the kind's number. *)
-val origin_payloads : Core_type.leaf list list
+val origin_payloads : origin_part list list
 
 (** The operands of a step on mailboxes and addresses, in order. *)
 val message_step_operands : message_step -> operand list

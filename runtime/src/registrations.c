@@ -18,6 +18,8 @@
 
 static_assert(sizeof(smlm_registration_t) == 32,
     "the state of a slot takes 32 bytes on every target");
+static_assert(SMLM_ISA_END_KIND_ALREADY_ENDED <= UINT8_MAX,
+    "a slot holds how a process ended");
 static_assert(SMLM_IMAGE_GREATEST_MESSAGE_LIMIT <=
     UINT16_MAX - SMLM_IMAGE_WORD_BYTES, "a slot holds the length of a message");
 
@@ -25,7 +27,9 @@ static uint32_t	room_of(uint32_t limit);
 static uint32_t	stride_of(const smlm_registrations_t *r);
 static uint32_t	next_token(const smlm_registrations_t *r, uint32_t token);
 static uint32_t	named(const smlm_registrations_t *r, uint32_t token);
-static void	issue(smlm_registrations_t *r, uint32_t slot);
+static void	issue(smlm_registrations_t *r, uint32_t slot,
+    smlm_registration_kind_t kind, uint32_t with, uint32_t bytes,
+    uint64_t period);
 static uint8_t	*message_of(const smlm_registrations_t *r, uint32_t slot);
 static uint32_t	winner(const smlm_registrations_t *r, uint32_t node);
 static uint32_t	lowest_free(const smlm_registrations_t *r);
@@ -73,17 +77,11 @@ smlm_registrations_open(smlm_registrations_t *r, uint32_t bytes,
     uint64_t period)
 {
 	const uint32_t slot = lowest_free(r);
-	smlm_registration_t *s;
 
 	/* Not reached: an offer gave the place of the message. */
 	if (slot == SMLM_REGISTRATION_NONE || bytes > r->room)
 		__builtin_trap();
-	s = &r->slots[slot];
-	s->period = period;
-	s->bytes = (uint16_t)bytes;
-	s->target = false;
-	s->watched = 0;
-	issue(r, slot);
+	issue(r, slot, SMLM_REGISTRATION_TIMER, 0, bytes, period);
 	return (slot);
 }
 
@@ -91,10 +89,8 @@ uint32_t
 smlm_registrations_watch(smlm_registrations_t *r, uint32_t slot,
     uint32_t device, const uint8_t *record, uint32_t bytes)
 {
-	smlm_registration_t *s;
-
-	/* Not reached: a process has at most 255 devices. */
-	if (device >= UINT8_MAX)
+	/* Not reached: a process counts its devices in a byte. */
+	if (device > UINT8_MAX)
 		__builtin_trap();
 	if (bytes > r->room)
 		return (SMLM_REGISTRATION_NONE);
@@ -107,31 +103,60 @@ smlm_registrations_watch(smlm_registrations_t *r, uint32_t slot,
 		slot = lowest_free(r);
 	if (slot == SMLM_REGISTRATION_NONE)
 		return (slot);
-	s = &r->slots[slot];
 	__builtin_memcpy(message_of(r, slot), record, bytes);
-	s->period = 0;
-	s->bytes = (uint16_t)bytes;
-	s->target = false;
-	s->watched = (uint8_t)(device + 1);
-	issue(r, slot);
+	issue(r, slot, SMLM_REGISTRATION_WATCH, device, bytes, 0);
 	return (slot);
+}
+
+uint32_t
+smlm_registrations_monitor(smlm_registrations_t *r, smlm_address_t process,
+    const uint8_t *record, uint32_t bytes)
+{
+	const uint32_t slot = lowest_free(r);
+
+	if (slot == SMLM_REGISTRATION_NONE || bytes > r->room)
+		return (SMLM_REGISTRATION_NONE);
+	__builtin_memcpy(message_of(r, slot), record, bytes);
+	r->slots[slot].process = process;
+	issue(r, slot, SMLM_REGISTRATION_MONITOR, 0, bytes, 0);
+	return (slot);
+}
+
+bool
+smlm_registrations_tell(smlm_registrations_t *r, smlm_mailbox_t *m,
+    uint32_t slot, smlm_address_t process, smlm_isa_end_kind_t how,
+    uint64_t arrival)
+{
+	smlm_registration_t *s = &r->slots[slot];
+
+	if (!s->open || s->kind != SMLM_REGISTRATION_MONITOR)
+		return (false);
+#ifndef SMLM_REGISTRATIONS_SEED_TOLD_AGAIN
+	/* Seeded fault: without this, an arrival passes for an address. */
+	if (s->firings != 0)
+		return (false);
+#endif
+#ifndef SMLM_REGISTRATIONS_SEED_ANY_END
+	/* Seeded fault: without this, any end of the app fires every monitor. */
+	if (s->process.slot != process.slot ||
+	    s->process.generation != process.generation)
+		return (false);
+#else
+	(void)process;
+#endif
+	s->with = (uint8_t)how;
+	return (smlm_registrations_fire(r, m, slot, 1, arrival));
 }
 
 uint32_t
 smlm_registrations_expect(smlm_registrations_t *r, uint64_t serial)
 {
 	const uint32_t slot = lowest_free(r);
-	smlm_registration_t *s;
 
 	if (slot == SMLM_REGISTRATION_NONE)
 		return (slot);
-	s = &r->slots[slot];
-	s->period = 0;
-	s->bytes = 0;
-	s->target = true;
-	s->watched = 0;
-	s->serial = serial;
-	issue(r, slot);
+	r->slots[slot].serial = serial;
+	issue(r, slot, SMLM_REGISTRATION_TARGET, 0, 0, 0);
 	return (slot);
 }
 
@@ -149,7 +174,7 @@ smlm_registrations_answer(smlm_registrations_t *r, smlm_mailbox_t *m,
 		return (false);
 #ifndef SMLM_REGISTRATIONS_SEED_ANY_KIND
 	/* Seeded fault: without this, a late reply fires a timer. */
-	if (!s->target)
+	if (s->kind != SMLM_REGISTRATION_TARGET)
 		return (false);
 #endif
 #ifndef SMLM_REGISTRATIONS_SEED_ANSWERED_WAITS
@@ -218,7 +243,7 @@ smlm_registrations_close(smlm_registrations_t *r, uint32_t token)
 		return;
 #ifndef SMLM_REGISTRATIONS_SEED_CLOSES_ANY
 	/* Seeded fault: without this, a timeout ends a timer. */
-	if (!r->slots[slot].target)
+	if (r->slots[slot].kind != SMLM_REGISTRATION_TARGET)
 		return;
 #endif
 	end(r, slot);
@@ -258,8 +283,9 @@ smlm_registrations_firing(const smlm_registrations_t *r, uint32_t slot,
 	    },
 	    .token = s->token,
 	    .missed = s->firings - 1,
-	    .reply = s->target,
-	    .watch = s->watched != 0,
+	    .kind = (smlm_registration_kind_t)s->kind,
+	    .ended = s->kind == SMLM_REGISTRATION_MONITOR ?
+		(smlm_isa_end_kind_t)s->with : SMLM_ISA_END_KIND_RETURNED,
 	};
 	return (true);
 }
@@ -281,7 +307,7 @@ smlm_registrations_take(smlm_registrations_t *r, smlm_mailbox_t *m,
 	s->firings = 0;
 #ifndef SMLM_REGISTRATIONS_SEED_ONCE_STAYS
 	/* Seeded fault: without this, a slot that fired once is never free. */
-	if (pending && s->period == 0 && s->watched == 0)
+	if (pending && s->period == 0 && s->kind != SMLM_REGISTRATION_WATCH)
 		end(r, slot);
 #else
 	(void)pending;
@@ -330,12 +356,20 @@ named(const smlm_registrations_t *r, uint32_t token)
 	    r->slots[slot].token == token ? slot : SMLM_REGISTRATION_NONE);
 }
 
-/* Takes slot, which is free, and gives it its next token. */
+/*
+ * Takes slot, which is free, for a registration of the kind, with the word that
+ * it keeps for that and the bytes of its message, and gives it its next token.
+ */
 static void
-issue(smlm_registrations_t *r, uint32_t slot)
+issue(smlm_registrations_t *r, uint32_t slot, smlm_registration_kind_t kind,
+    uint32_t with, uint32_t bytes, uint64_t period)
 {
 	smlm_registration_t *s = &r->slots[slot];
 
+	s->period = period;
+	s->bytes = (uint16_t)bytes;
+	s->kind = (uint8_t)kind;
+	s->with = (uint8_t)with;
 	s->token = next_token(r, s->token);
 	s->open = true;
 	play(r, slot);

@@ -30,7 +30,8 @@ static uint32_t		service_named;
  * The bytes of a message, which its ring or its registration may overwrite once
  * it is taken.  Where a registration delivers it, token is that one's, missed
  * counts the firings that the message stands for beyond the first, answers says
- * that it answers a reply target, and signals that a device's watch gave it.
+ * that it answers a reply target, signals that a device's watch gave it, and
+ * tells that it is a monitor's, of a process that ended as ended says.
  */
 typedef struct message_copy message_copy_t;
 struct message_copy {
@@ -38,9 +39,11 @@ struct message_copy {
 	uint32_t	count;
 	bool		fired;
 	bool		answers;
+	bool		tells;
 	bool		signals;
 	uint32_t	token;
 	uint32_t	missed;
+	uint32_t	ended;
 };
 
 static void
@@ -206,7 +209,9 @@ waiting_message(const smlm_peers_t *peers, uint32_t slot)
 	    &firing)) {
 		copy_record(&firing.record, &copy);
 		copy.fired = true;
-		copy.answers = firing.reply;
+		copy.answers = firing.kind == SMLM_REGISTRATION_TARGET;
+		copy.tells = firing.kind == SMLM_REGISTRATION_MONITOR;
+		copy.ended = firing.ended;
 		copy.signals = smlm_registrations_watched(&inbox->registrations,
 		    head.slot) != SMLM_REGISTRATION_NONE;
 		copy.token = firing.token;
@@ -230,6 +235,9 @@ print_receipt(const smlm_peers_t *peers, uint32_t slot,
 			printf("answer %" PRIu32 " ", message->token);
 		else if (message->signals)
 			printf("signal %" PRIu32 " ", message->token);
+		else if (message->tells)
+			printf("ended %" PRIu32 " %" PRIu32 " ",
+			    message->token, message->ended);
 		else if (message->fired)
 			printf("tick %" PRIu32 " %" PRIu32 " ", message->token,
 			    message->missed);

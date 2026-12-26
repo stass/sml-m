@@ -123,7 +123,7 @@ test_once(smlm_unit_t *unit)
 		SMLM_CHECK(unit, run_out(unit, &h, due, GRANT, &spent) ==
 		    SMLM_NEVER);
 		SMLM_CHECK_EQ(unit, spent, TRANCHE + TAKE_PRICE + RET_PRICE +
-		    CLEANUP_FUEL(2));
+		    CLEANUP_FUEL(2, 2));
 		SMLM_CHECK(unit, returned(&h, 0));
 		SMLM_CHECK(unit, frame_of(&h, 0)[0] == token &&
 		    memcmp(&frame_of(&h, 0)[4], want, sizeof(want)) == 0);
@@ -607,7 +607,7 @@ test_marker_before_room(smlm_unit_t *unit)
 			    slots[0].process != NULL);
 		SMLM_CHECK_EQ(unit, spent, 4 * CONSTANT + TIMER_PRICE + 4 +
 		    TRANCHE + CANCEL_PRICE + LEAST_PRICE * (2 - wrong) +
-		    wrong * CLEANUP_FUEL(1));
+		    wrong * CLEANUP_FUEL(1, 1));
 		host_close(&h);
 	}
 }

@@ -546,7 +546,7 @@ test_prices(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, frame_of(&h, 0)[0], canceled != 0 ? CLOSED :
 		    SENT);
 		SMLM_CHECK_EQ(unit, spent, EXPECT_PRICE + 3 * canceled +
-		    REPLY_PRICE + 4 + CLEANUP_FUEL(1));
+		    REPLY_PRICE + 4 + CLEANUP_FUEL(1, 1));
 		host_close(&h);
 	}
 }

@@ -27,12 +27,14 @@ module Gen
     end
 
     # Enumerations sharing a constructor name: their constructors carry the
-    # type's name as a prefix (Operand_none, Trailing_none).
+    # type's name as a prefix (Operand_none, Trailing_none). One that repeats
+    # another's members always does, and leaves the other's as they are.
     def clashing(enums)
-      names = enums.flat_map { |enum| enum.members.map { _1.name.snake }.uniq }
+      repeating, others = enums.partition(&:repeats)
+      names = others.flat_map { |enum| enum.members.map { _1.name.snake }.uniq }
       shared = names.tally.select { |_, n| n > 1 }.keys
-      enums.select { |e| e.members.any? { shared.include?(_1.name.snake) } }
-           .map(&:name)
+      (repeating + others.select { |e| e.members.any? { shared.include?(_1.name.snake) } })
+        .map(&:name)
     end
 
     def constructor(cx, enum, member)

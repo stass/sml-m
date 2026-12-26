@@ -343,7 +343,7 @@ waits(const host_t *h, uint32_t p)
  * before it began.
  */
 #define	PING_PONG_STEPS	(10 * (7 + 7) + 2 + 1 + 10 + 10 +		\
-    CLEANUP_FUEL(0) / SMLM_SCHED_CLEANUP_STEP)
+    CLEANUP_FUEL(0, 0) / SMLM_SCHED_CLEANUP_STEP)
 
 /*
  * Two processes that send a number back and forth: the first sends it to the
@@ -581,7 +581,7 @@ test_registrations_delivered(smlm_unit_t *unit)
 		    1, 1000, 0));
 		if (i == 1) {
 			SMLM_CHECK_EQ(unit, run_out(unit, &h, GRANT),
-			    WAIT_PRICE + CLEANUP_FUEL(2));
+			    WAIT_PRICE + CLEANUP_FUEL(2, 2));
 			SMLM_CHECK(unit, faulted(&h, 0,
 			    SMLM_ISA_FAULT_BAD_MESSAGE));
 			host_close(&h);
@@ -589,7 +589,7 @@ test_registrations_delivered(smlm_unit_t *unit)
 		}
 		/* The two receives, the RET of one word, and the cleanup. */
 		SMLM_CHECK_EQ(unit, run_out(unit, &h, GRANT),
-		    2 * TAKE_PRICE + 3 + 1 + CLEANUP_FUEL(2));
+		    2 * TAKE_PRICE + 3 + 1 + CLEANUP_FUEL(2, 2));
 		SMLM_CHECK(unit, returned(&h, 0, (const uint32_t[]){
 		    0x05060708, SMLM_ISA_ORIGIN_KIND_TIMER, 1000, again,
 		    0x01020304, SMLM_ISA_ORIGIN_KIND_TIMER, 0, once }, 8));
@@ -744,7 +744,7 @@ static void
 test_faults(smlm_unit_t *unit)
 {
 	/* What the other process pays, for its YIELD and its RET. */
-#define	OTHER_FUEL	(4 + CLEANUP_FUEL(0) + CLEANUP_ALONE)
+#define	OTHER_FUEL	(4 + CLEANUP_FUEL(0, 0) + CLEANUP_ALONE)
 	static const struct {
 		void		 (*write)(smlm_asm_t *p);
 		smlm_isa_fault_t fault;

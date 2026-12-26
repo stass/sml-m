@@ -402,11 +402,14 @@ let reply_address_leaves : Core_type.leaf list = [ Integer U32; Integer U64 ]
 let origin_words : Core_type.leaf list =
   List.init Isa.origin_words (fun _ : Core_type.leaf -> Integer U32)
 
-let origin_payloads : Core_type.leaf list list =
-  let payload : Isa.origin_kind -> Core_type.leaf list = function
-    | Origin_kind_peer -> [ Integer U16 ]
-    | Origin_kind_timer -> [ Integer I32; Integer U32 ]
-    | Origin_kind_reply | Origin_kind_device -> [ Integer U32 ]
+type origin_part = Number of Core_type.leaf | How_it_ended
+
+let origin_payloads =
+  let payload : Isa.origin_kind -> origin_part list = function
+    | Origin_kind_peer -> [ Number (Integer U16) ]
+    | Origin_kind_timer -> [ Number (Integer I32); Number (Integer U32) ]
+    | Origin_kind_reply | Origin_kind_device -> [ Number (Integer U32) ]
+    | Origin_kind_monitor -> [ How_it_ended; Number (Integer U32) ]
   in
   List.map payload Types.origin_kinds
 

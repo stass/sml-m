@@ -534,6 +534,7 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 		services[peers->service_count++] = i;
 #endif
 	}
+	smlm_peers_number_registrations(peers);
 	return (started.next == load->started && spawned.next == load->slots &&
 	    needs == smlm_class_needs(&load->app) &&
 	    restart == load->app.restart_count &&

@@ -1,0 +1,9 @@
+item(id: :slots_numbered_twice, title: "A process slot numbers its registrations and its timer entries, each with a search", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    `registrations_end` and `timers_end` (runtime/src/peers.h) both count an app's registration slots
+    through its processes, the second with the entries of waits and restarts between them, and
+    `slot_past` finds a slot by either, reading the field at an offset.
+    """).
+  idea(name: :search_by_timer_entries, claim: "The cleanup's search for monitors that counts by the timer entries needs neither `registrations_end` nor the numbering after the load nor the offset, for one or two entries more of each process to visit; `cleanup_units` of spec/sched and test_ends' counts settle the cost", verdict: :untested, evidence: "").
+}

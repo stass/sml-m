@@ -68,8 +68,13 @@ module Gen
   # whether the runtime runs it (EnumSource without_step).
   Member = Data.define(:name, :key, :cells, :runs)
   # An enumerated relation. key is the Column whose value a member encodes
-  # (an opcode's number), or nil when members are only distinct.
-  Enum = Data.define(:name, :key, :columns, :members)
+  # (an opcode's number), or nil when members are only distinct. repeats:
+  # whether its members are another enumeration's and more (EnumSource).
+  Enum = Data.define(:name, :key, :columns, :members, :repeats) do
+    def initialize(name:, key:, columns:, members:, repeats: false)
+      super
+    end
+  end
   Constant = Data.define(:name, :value, :hex)
   # size is nil for the bytes a record carries, whose count the record
   # gives; max_carry is the most such bytes a layout's record holds, or nil
@@ -111,8 +116,12 @@ module Gen
   # (JoinColumn).
   # without_step: a relation that names the members the runtime does not run
   # yet, which its own table leaves out.
-  EnumSource = Data.define(:relation, :name, :key, :of_layouts, :sets, :joins, :without_step) do
-    def initialize(relation:, name:, key: nil, of_layouts: false, sets: [], joins: [], without_step: nil)
+  # repeats: whether its members are those of another enumeration and more, as
+  # the ends of a process are its faults and two others. Of the two it alone
+  # carries a prefix in OCaml.
+  EnumSource = Data.define(:relation, :name, :key, :of_layouts, :sets, :joins, :without_step, :repeats) do
+    def initialize(relation:, name:, key: nil, of_layouts: false, sets: [], joins: [], without_step: nil,
+                   repeats: false)
       super
     end
   end
@@ -198,6 +207,7 @@ module Gen
               EnumSource.new(relation: :append_outcome, name: :name, key: :number),
               EnumSource.new(relation: :spawn_outcome, name: :name, key: :number),
               EnumSource.new(relation: :origin_kind, name: :name, key: :number),
+              EnumSource.new(relation: :end_kind, name: :name, key: :number, repeats: true),
               EnumSource.new(relation: :reason, name: :name, key: :rank),
               EnumSource.new(relation: :verifier_rule, name: :name),
               EnumSource.new(relation: :class_rule, name: :name, key: :rank),
@@ -424,7 +434,7 @@ module Gen
                    cells: row.values.map { cell(_1, origin:) })
       end
       key = source.key && columns[names.index(source.key)]
-      Enum.new(name: Name.of(source.relation), key:, columns:, members:)
+      Enum.new(name: Name.of(source.relation), key:, columns:, members:, repeats: source.repeats)
     end
 
     # The columns an enumeration whose members name layouts gains: the

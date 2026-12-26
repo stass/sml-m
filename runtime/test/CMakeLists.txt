@@ -1863,6 +1863,7 @@ target_link_libraries(test_replies PRIVATE smlm_container_samples)
 target_link_libraries(test_ends PRIVATE smlm_container_samples)
 target_link_libraries(test_spawns PRIVATE smlm_container_samples
     smlm_trace_readers)
+target_link_libraries(test_monitors PRIVATE smlm_container_samples)
 target_link_libraries(test_restarts PRIVATE smlm_container_samples)
 target_link_libraries(test_turn PRIVATE smlm_container_samples)
 target_compile_definitions(test_container PRIVATE
@@ -3042,7 +3043,7 @@ foreach(row IN LISTS deadline_variants)
 	string(REPLACE "|" ";" row "${row}")
 	list(POP_FRONT row suffix archive definition)
 	foreach(source IN ITEMS test_deadlines test_own_timers test_replies
-	    test_ends test_restarts test_spawns)
+	    test_ends test_restarts test_spawns test_monitors)
 		smlm_deadline_test(${source}_${suffix} ${source} ${archive}
 		    ${definition})
 		smlm_deadline_case(${source}_${suffix} ${source}
@@ -3134,6 +3135,23 @@ set(spawn_seeds
     "PEERS_SEED_REFUSED_IN_RING|test_refused_leaves_rings"
     "PEERS_SEED_BEGINS_WITHOUT_ROOM|test_no_room")
 smlm_deadline_seeds(test_spawns ${spawn_seeds})
+# And so do monitors (test_monitors.c): one that waits for an end that is past, or
+# for a process that has yet to begin; one that the cleanup tells again; any end
+# that tells every monitor; a watcher that sleeps through the end; one that has
+# ended and is told; a search that stops short; a unit of it that visits one
+# process, or wakes another than the watcher; and one that a cancellation leaves.
+set(monitor_seeds
+    "PEERS_SEED_LATE_MONITOR_WAITS|test_after_end|test_no_later_process"
+    "REGISTRATIONS_SEED_TOLD_AGAIN|test_after_end"
+    "REGISTRATIONS_SEED_ANY_END|test_each_its_own"
+    "PEERS_SEED_TOLD_WAKES_NOBODY|test_told"
+    "PEERS_SEED_ENDED_WATCHER_TOLD|test_watcher_ends_first"
+    "PEERS_SEED_FIRST_WATCHES_ONLY|test_told|test_units"
+    "PEERS_SEED_FIRST_WATCHER_ONLY|test_later_watchers"
+    "PEERS_SEED_FIRST_SLOT_WOKEN|test_later_watchers"
+    "PEERS_SEED_REGISTRATIONS_STAY|test_app_restarts"
+    "REGISTRATIONS_SEED_CANCELED_LIVE|test_canceled")
+smlm_deadline_seeds(test_monitors ${monitor_seeds})
 # And so do restarts (test_restarts.c): a wait that does not grow; a history that a
 # restart clears, or that runs by the clock; a slot without identities that waits;
 # a stack that keeps what the last process computed; and a wait that a halt

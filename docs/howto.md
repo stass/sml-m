@@ -42,10 +42,22 @@ M0 in progress (repo + skeletons). Today:
   `spec/tla/Spawn.tla`; its row = SPAWN in spec/isa. What a monitor's word
   names, what the cleanup's search fires = `spec/mailbox/monitor.dl` (loaded w/
   mailbox.dl; its tests `-n '/monitor/'`).
+* A monitor in the runtime: `smlm_peers_monitor` (peers.c; TIMER's walk,
+  `enroll_step`; fires at once where the pair names no live process), told by the
+  first units of the cleanup (`tell_watchers`: SMLM_SCHED_CLEANUP_WATCHES
+  registration slots of the app each, numbered through its processes by
+  `registrations_end`, set at load); one funnel for both =
+  `smlm_registrations_tell` (registrations.c: only a monitor that waits for exactly
+  that address). End kind = spec/isa `end_kind` (`SMLM_ISA_END_KIND_*`), made
+  from the slot's kept `end`. Tests + seeds `test_monitors.c`; units of a
+  cleanup in a fuel count = `CLEANUP_FUEL(own slots, all of the app)`.
+* An enumeration whose members repeat another's (`end_kind` = the faults + two):
+  `EnumSource repeats:` (tools/gen/tables.rb), so the other's OCaml
+  constructors stay without a prefix.
 * Row in spec/isa before its step: `without_step` (isa.dl); C table omits it
   (`EnumSource without_step:`, tools/gen), so a load refuses it as undefined;
   no runtime vector of its cases (list them in `STEPLESS_CASES`,
-  spec/isa/samples.rb). Step lands -> case to `PROGRAM_CASES`,
+  spec/isa/samples.rb). None now. Step lands -> case to `PROGRAM_CASES`,
   `DESCRIPTOR_CASES` or `DEVICE_CASES`; a case that also
   has a row w/o step -> split it first.
 * Case that names message descriptors: `IsaSamples::DESCRIPTOR_CASES`; its

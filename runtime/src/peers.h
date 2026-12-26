@@ -42,8 +42,11 @@
  * SMLM_PEERS_SEED_ANY_ARGUMENT, SMLM_PEERS_SEED_ARGUMENT_LEFT_OUT,
  * SMLM_PEERS_SEED_PACKED_STAYS, SMLM_PEERS_SEED_FAULT_UNCOUNTED,
  * SMLM_PEERS_SEED_REFUSED_IN_RING, SMLM_PEERS_SEED_BEGINS_WITHOUT_ROOM,
- * SMLM_PEERS_SEED_WAIT_STAYS and SMLM_PEERS_SEED_SERIAL_AFRESH plant a fault
- * that the tests must catch.
+ * SMLM_PEERS_SEED_WAIT_STAYS, SMLM_PEERS_SEED_SERIAL_AFRESH,
+ * SMLM_PEERS_SEED_LATE_MONITOR_WAITS, SMLM_PEERS_SEED_ENDED_WATCHER_TOLD,
+ * SMLM_PEERS_SEED_TOLD_WAKES_NOBODY, SMLM_PEERS_SEED_FIRST_WATCHES_ONLY,
+ * SMLM_PEERS_SEED_FIRST_WATCHER_ONLY and SMLM_PEERS_SEED_FIRST_SLOT_WOKEN plant
+ * a fault that the tests must catch.
  */
 
 #ifndef SMLM_PEERS_H
@@ -94,7 +97,9 @@ struct smlm_inbox {
  * that its process is in, a receive's deadline or a sleep
  * (smlm_slot_wait_entry), and then, in a slot with restarts, NULL for a class
  * that never does, that of the wait before a restart, which is armed only
- * while the slot is empty and waits (smlm_slot_restart_entry).  objects is the
+ * while the slot is empty and waits (smlm_slot_restart_entry).
+ * registrations_end is one past the number of its last registration slot in the
+ * app, which the search for monitors counts by.  objects is the
  * object memory in its block, or NULL before its first process.  cleanup is
  * the units that the cleanup of its last process still owes, 0 once the slot
  * is empty, and discarded what that cleanup has counted, saturating: the
@@ -121,7 +126,8 @@ struct smlm_process_slot {
 	smlm_inbox_t	*inbox;
 	smlm_objects_t	*objects;
 	const smlm_held_t	*held;
-	uint32_t	 faults;	/* here it fills a word of padding on Arm */
+	uint32_t	 faults;
+	uint32_t	 registrations_end;
 	uint64_t	 serial;
 	uint32_t	 generation;
 	uint32_t	 timers_end;
@@ -147,7 +153,9 @@ struct smlm_process_slot {
 /*
  * What a slot owes of a cleanup, from the last unit down: one for the object
  * memory, and before it, where there is a mailbox, one or more for its ring, and
- * before them one for each registration slot, the last slot first.
+ * before them one for each registration slot, the last slot first.  Before all
+ * of these stand those that search the registration slots of the app in their
+ * order, SMLM_SCHED_CLEANUP_WATCHES in each, for monitors on the process.
  */
 #define	SMLM_CLEANUP_MEMORY	1u
 #define	SMLM_CLEANUP_RING	2u
@@ -316,13 +324,16 @@ void	smlm_peers_end(const smlm_peers_t *peers, uint32_t slot,
 
 /*
  * A unit of the cleanup that slot slot owes, in the memory of an app of code:
- * it clears one registration slot and takes its due time out, or removes at
- * most SMLM_SCHED_CLEANUP_RECORDS records of the ring, or resets the object
- * memory.  The last one arms the wait of a slot whose restart is decided, in
- * an app that has not halted, and drops the slot's own restart in one that
- * has.  Returns whether the slot owes more; without, a process can begin in it
- * with nothing of an earlier one: its generation, its serial and the tokens of
- * its registration slots go on, and its stack is as the end left it.
+ * it fires the monitors that wait for the end of the process that the slot had,
+ * in SMLM_SCHED_CLEANUP_WATCHES registration slots of the app at most, of
+ * processes that live, which it wakes; or it clears one registration slot and
+ * takes its due time out, or removes at most SMLM_SCHED_CLEANUP_RECORDS records
+ * of the ring, or resets the object memory.  The last one arms the wait of a
+ * slot whose restart is decided, in an app that has not halted, and drops the
+ * slot's own restart in one that has.  Returns whether the slot owes more;
+ * without, a process can begin in it with nothing of an earlier one: its
+ * generation, its serial and the tokens of its registration slots go on, and its
+ * stack is as the end left it.
  */
 [[nodiscard]] bool	smlm_peers_clean(const smlm_peers_t *peers,
     uint32_t slot, const smlm_code_t *code);
@@ -518,8 +529,8 @@ smlm_receipt_t	smlm_peers_take_argument(const smlm_peers_t *peers,
     uint32_t *at);
 
 /*
- * What a step of the registration of a timer or a watch did; its tests come in
- * this order.
+ * What a step of the registration of a timer, a watch or a monitor did; its
+ * tests come in this order.
  */
 typedef enum smlm_enrollment {
 	/* The process has no device of the word: of a watch alone. */
@@ -558,6 +569,19 @@ typedef enum smlm_enrollment {
  * takes, or else takes a free slot, and writes the token to *at.
  */
 [[nodiscard]] smlm_enrollment_t	smlm_peers_watch(const smlm_peers_t *peers,
+    uint32_t slot, smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at);
+
+/*
+ * A step of the instruction at pc that registers a monitor of the process in
+ * slot slot on the one whose address is in the two words at at, any words: the
+ * message in the slots at message is delivered to the process itself once that
+ * one has ended.  The walk is a timer's.  The last step alone changes anything
+ * else: it takes a free slot and writes the token to *at; and where the words
+ * are the address of no live process of the app, it fires the monitor, which
+ * then waits for nothing.
+ */
+[[nodiscard]] smlm_enrollment_t	smlm_peers_monitor(const smlm_peers_t *peers,
     uint32_t slot, smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
     const uint32_t *message, uint32_t *at);
 
@@ -661,6 +685,12 @@ void	smlm_peers_arm_deadline(const smlm_peers_t *peers, uint32_t slot,
  * nothing from here on.  One comparison where none is armed.
  */
 void	smlm_peers_remove_deadline(const smlm_peers_t *peers, uint32_t slot);
+
+/*
+ * Numbers the registration slots of the app through its slots, each with its
+ * mailbox, for the search for monitors.
+ */
+void	smlm_peers_number_registrations(const smlm_peers_t *peers);
 
 /* The slot, below count, whose process has timer entry number of the app. */
 uint32_t	smlm_peers_timer_slot(const smlm_peers_t *peers, uint32_t count,

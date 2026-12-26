@@ -703,6 +703,7 @@ let taken_with_origin ?(declarations = "") ?(limit = 64) ?(ring = 192) ~ty ~valu
         | said (Process.Timer {missed, token}) = (tell missed; Process.cancel token)\n\
         | said (Process.Reply {token}) = Reply.cancel token\n\
         | said (Process.Device {token}) = Process.cancel token\n\
+        | said (Process.Monitor {token, ...}) = Process.cancel token\n\
         fun again message = ignore (Process.send (me, message))\n\
         val _ = Process.sendEvery (self, Time.fromMilliseconds 2, value 1)\n\
         val {message, origin} = Process.receiveFrom self\n\
@@ -785,6 +786,7 @@ let origins =
         {message, origin = Process.Peer _} => take (counted, left)\n\
         | {message, origin = Process.Reply _} => take (counted, left)\n\
         | {message, origin = Process.Device _} => take (counted, left)\n\
+        | {message, origin = Process.Monitor _} => take (counted, left)\n\
         | {message, origin = Process.Timer {token, missed}} =>\n\
         (tell (10 * message + missed);\n\
         if message = 1 andalso counted > 7 then (Process.cancel token; take (counted + missed, left - 1))\n\

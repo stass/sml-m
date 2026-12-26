@@ -152,7 +152,7 @@ let made_constructors datatype =
       constructors Types.origin_kinds
   else if
     Types.is_parse_failure ty || Types.is_send_error ty || Types.is_reply_error ty
-    || Types.is_spawn_error ty
+    || Types.is_spawn_error ty || Types.is_end_kind ty
     || Types.is_build_error ty
   then
     List.map (fun con -> (con, Types.monomorphic ty)) constructors
@@ -464,7 +464,7 @@ let environment =
    [buildError] with its constructors, [Parse] the reason of the parse form,
    [failure], with its constructors, and [Process] the types of a process's
    address, of its mailbox and of a registration's token, [spawn], and [spawnError],
-   [sendError] and [origin] with their constructors, [Reply] the types of a reply target's
+   [endKind], [sendError] and [origin] with their constructors, [Reply] the types of a reply target's
    address and token, and [replyError] with its constructors, and
    [Service] the type of a service. *)
 let build_structures =
@@ -495,6 +495,7 @@ let build_structures =
       :: Env.abbreviation "token" (Types.monomorphic Types.token)
       :: Env.Value_name { name = "spawn"; entry = Spawn }
       :: datatype "spawnError" Types.spawn_error_datatype Types.spawn_error
+      @ datatype "endKind" Types.end_kind_datatype Types.end_kind
       @ datatype "sendError" Types.send_error_datatype Types.send_error
       @ datatype "origin" Types.origin_datatype Types.origin);
     structure "Reply"

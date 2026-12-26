@@ -837,6 +837,27 @@ let spawn_error_datatype =
 
 let spawn_error = Con { tycon = Datatype spawn_error_datatype; args = [] }
 
+let spelled name =
+  String.split_on_char '_' name |> List.map String.capitalize_ascii |> String.concat ""
+
+(* How a process ended, by the numbers that a delivery carries, which leave no
+   gap. *)
+let end_kind_datatype =
+  {
+    stamp = -11;
+    name = "endKind";
+    datatype_arity = 0;
+    constructors =
+      Array.init Isa.end_kind_count (fun number ->
+          match Isa.end_kind_of_number number with
+          | Some kind ->
+              { constructor_name = spelled (Isa.end_kind_info kind).name; has_argument = false }
+          | None -> Internal_error.unlocated "a number below their count that no end kind has");
+    enum = true;
+  }
+
+let end_kind = Con { tycon = Datatype end_kind_datatype; args = [] }
+
 (* The kinds of origin by their numbers, which leave no gap. *)
 let origin_kinds =
   List.init Isa.origin_kind_count (fun number ->
@@ -861,6 +882,7 @@ let origin_datatype =
                | Origin_kind_timer -> "Timer"
                | Origin_kind_reply -> "Reply"
                | Origin_kind_device -> "Device"
+               | Origin_kind_monitor -> "Monitor"
              in
              { constructor_name; has_argument = true })
            origin_kinds);
@@ -876,6 +898,7 @@ let origin_argument : Isa.origin_kind -> t =
   | Origin_kind_timer -> record [ ("missed", integer I32); ("token", token) ]
   | Origin_kind_reply -> record [ ("token", reply_token) ]
   | Origin_kind_device -> record [ ("token", token) ]
+  | Origin_kind_monitor -> record [ ("ended", end_kind); ("token", token) ]
 
 (* [t] is the datatype [datatype], one the compiler makes. *)
 let is_made datatype t =
@@ -899,6 +922,8 @@ let is_send_error t = is_made send_error_datatype (reveal t)
 let is_reply_error t = is_made reply_error_datatype (reveal t)
 
 let is_spawn_error t = is_made spawn_error_datatype (reveal t)
+
+let is_end_kind t = is_made end_kind_datatype (reveal t)
 
 let is_origin t = is_made origin_datatype (reveal t)
 

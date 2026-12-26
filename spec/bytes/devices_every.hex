@@ -3,8 +3,8 @@
 # is complete. Little-endian; the bytes alone state the values.
 
 # The header.
-53 4D 4C 4D 01 1F 20 00 2C 01 00 00 00 00 00 00
-20 00 00 00 07 00 03 00 02 00 01 00 73 91 7F B5
+53 4D 4C 4D 01 20 20 00 2C 01 00 00 00 00 00 00
+20 00 00 00 07 00 03 00 02 00 01 00 49 40 5A F7
 
 # The directory, a record a line.
 01 00 00 00 74 00 00 00 12 00 00 00

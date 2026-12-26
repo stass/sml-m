@@ -35,6 +35,9 @@
  * A watch of a device fires again and again too, but at no time of its own, and
  * keeps the device's word for whoever ends it.
  *
+ * A monitor keeps the address of the process whose end it waits for.  That end
+ * alone fires it, once, and it delivers how the process ended.
+ *
  * Nothing here reads a clock, wakes a process or knows when a registration is
  * due.
  *
@@ -42,8 +45,9 @@
  * SMLM_REGISTRATIONS_SEED_ONCE_STAYS, SMLM_REGISTRATIONS_SEED_DEAD_STAYS,
  * SMLM_REGISTRATIONS_SEED_CANCELED_LIVE, SMLM_REGISTRATIONS_SEED_ANY_SERIAL,
  * SMLM_REGISTRATIONS_SEED_ANY_KIND, SMLM_REGISTRATIONS_SEED_ANSWERED_WAITS,
- * SMLM_REGISTRATIONS_SEED_CLOSES_ANY and SMLM_REGISTRATIONS_SEED_AGE_OF_MESSAGES
- * plant a fault that the tests must catch.
+ * SMLM_REGISTRATIONS_SEED_CLOSES_ANY, SMLM_REGISTRATIONS_SEED_AGE_OF_MESSAGES,
+ * SMLM_REGISTRATIONS_SEED_TOLD_AGAIN and SMLM_REGISTRATIONS_SEED_ANY_END plant a
+ * fault that the tests must catch.
  */
 
 #ifndef SMLM_REGISTRATIONS_H
@@ -55,6 +59,7 @@
 
 #include "mailbox.h"
 #include "message_decode.h"
+#include "smlm_isa.h"
 
 typedef struct smlm_firing smlm_firing_t;
 typedef struct smlm_registration smlm_registration_t;
@@ -66,15 +71,31 @@ typedef struct smlm_registrations smlm_registrations_t;
 /* The firings that a delivery stands for at most: one beyond an int. */
 #define SMLM_FIRINGS_MAX	(UINT32_C(1) << 31)
 
+/* What fires a registration. */
+typedef enum smlm_registration_kind {
+	SMLM_REGISTRATION_TIMER = 1,
+	SMLM_REGISTRATION_WATCH,
+	SMLM_REGISTRATION_TARGET,
+	SMLM_REGISTRATION_MONITOR,
+} smlm_registration_kind_t;
+
+/* The address of a process: its slot and the slot's generation, any words. */
+typedef struct smlm_address {
+	uint32_t	slot;
+	uint32_t	generation;
+} smlm_address_t;
+
 /*
  * A slot.  token is the last that it issued, its own number before the first.
  * firings counts those that no delivery has taken, so the registration is
  * pending while it is not zero, and arrival is then the time of the first.
+ * kind and with are those of the last registration, ended or not.
  */
 struct smlm_registration {
 	union {
 		uint64_t	arrival;
 		uint64_t	serial;		/* of a target that waits */
+		smlm_address_t	process;	/* of a monitor that waits */
 	};
 	uint64_t	period;		/* 0 where it fires once */
 	uint32_t	token;
@@ -83,8 +104,8 @@ struct smlm_registration {
 	uint16_t	lowest;		/* the winner of its match */
 	bool		open;		/* it holds a registration */
 	bool		marked;		/* its marker is in the ring */
-	bool		target;		/* it is a reply target */
-	uint8_t		watched;	/* one more than a watch's device, or 0 */
+	uint8_t		kind;		/* smlm_registration_kind_t, or 0 */
+	uint8_t		with;		/* a watch's device, a monitor's end */
 };
 
 /*
@@ -130,7 +151,7 @@ uint32_t	smlm_registrations_open(smlm_registrations_t *r, uint32_t bytes,
 
 /*
  * Makes the bytes bytes at record a registration that fires until it is ended:
- * the watch of the device of word device, below 255.  It goes into slot, whose
+ * the watch of the device of word device, at most 255.  It goes into slot, whose
  * registration it ends, or for SMLM_REGISTRATION_NONE into the lowest free one.
  * Returns its slot, whose token is then the registration's, or
  * SMLM_REGISTRATION_NONE, changing nothing, where every slot is taken or the
@@ -147,9 +168,27 @@ uint32_t	smlm_registrations_open(smlm_registrations_t *r, uint32_t bytes,
 static inline uint32_t
 smlm_registrations_watched(const smlm_registrations_t *r, uint32_t slot)
 {
-	return (r->slots[slot].watched != 0 ? r->slots[slot].watched - 1u :
-	    SMLM_REGISTRATION_NONE);
+	return (r->slots[slot].kind == SMLM_REGISTRATION_WATCH ?
+	    r->slots[slot].with : SMLM_REGISTRATION_NONE);
 }
+
+/*
+ * Makes the bytes bytes at record a registration that waits for the end of the
+ * process of that address, in the lowest free slot.  Returns its slot, whose
+ * token is then the registration's, or SMLM_REGISTRATION_NONE, changing nothing,
+ * where every slot is taken or the message is larger than a slot holds.
+ */
+[[nodiscard]] uint32_t	smlm_registrations_monitor(smlm_registrations_t *r,
+    smlm_address_t process, const uint8_t *record, uint32_t bytes);
+
+/*
+ * Tells the monitor that waits in slot, below count, for the end of the process
+ * of that address how it ended: it fires as smlm_registrations_fire() does, once.
+ * Returns false, changing nothing, where no such monitor waits there.
+ */
+[[nodiscard]] bool	smlm_registrations_tell(smlm_registrations_t *r,
+    smlm_mailbox_t *m, uint32_t slot, smlm_address_t process,
+    smlm_isa_end_kind_t how, uint64_t arrival);
 
 /*
  * Opens a reply target in the lowest free slot, which waits for the reply that
@@ -197,15 +236,15 @@ uint32_t	smlm_registrations_cancel(smlm_registrations_t *r,
 /*
  * What a pending registration delivers: its message, whose bytes are the
  * slot's own, good until the slot is taken again, its token, how many firings
- * the delivery stands for beyond the first, at most the greatest int, and
- * whether it is the answer to a reply target or a watch's.
+ * the delivery stands for beyond the first, at most the greatest int, what
+ * fired it, and for a monitor how the process ended.
  */
 struct smlm_firing {
 	smlm_record_t	record;
 	uint32_t	token;
 	uint32_t	missed;
-	bool		reply;
-	bool		watch;
+	smlm_registration_kind_t	kind;
+	smlm_isa_end_kind_t	ended;
 };
 
 /*
