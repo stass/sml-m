@@ -4058,9 +4058,12 @@ Run from repo root.
   its bindings in `test_basis.ml` + `smlnj/classification` (`own_kinds.sml` = the stand-in
   that SML/NJ loads), its hidden names in `test_devices.ml`.
   The desk's table (`posix/board_desk.c`) has `TEMPERATURE` + `BLUETOOTH` (both kinds,
-  one unit w/o a pin) over the generated fakes, which a test scripts through
-  `posix/desk.h`; `runtime/test/desk.c`. Who links the table links the fakes
-  (`smlm_desk_fakes`, `runtime/test/CMakeLists.txt`).
+  one unit w/o a pin): the thermometer = the generated fake, which a test scripts;
+  `BLUETOOTH` = the store + the advertised data of `ports/bluetooth/`, no script: a test
+  plays the phone + the radio (`posix/desk.h`; `runtime/test/desk.c`). Who links the table
+  links these (`smlm_desk_devices`, `runtime/test/CMakeLists.txt`). An entry of either kind on
+  a board = the functions + tables of `ports/bluetooth/bluetooth_devices.h` over the store;
+  the entry's `ready` = one array, a flag per place, not a member of each state.
   **To add a kind of the release:** `basis/kinds/NAME.toml`, listed in
   `compiler/lib/basis/dune`; its identification in `test_kind.ml` (printed by the
   failing test), its header in `test_cli.ml`; a fake of it in

@@ -416,6 +416,12 @@ target_sources(smlm_advertisement INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c)
 target_include_directories(smlm_advertisement INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/bluetooth)
+# The devices of both kinds over what a board keeps for them (bluetooth_devices.h).
+add_library(smlm_bluetooth_devices INTERFACE)
+target_sources(smlm_bluetooth_devices INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c)
+target_link_libraries(smlm_bluetooth_devices INTERFACE smlm_advertisement)
 # A board's own check of its radio, sources of the ports too; and what the
 # specification says of every board that it admits or refuses.
 add_library(smlm_bluetooth_check INTERFACE)
@@ -1548,14 +1554,16 @@ function(smlm_color_leds_on_host name table)
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 	endif()
 endfunction()
-# The desk's table has fakes for what is no pin.
-function(smlm_desk_fakes name table)
+# What the desk's table has for what is no pin: a fake, and a board's own code for
+# what its radio keeps.
+function(smlm_desk_devices name table)
 	if(table STREQUAL "posix/board_desk")
 		target_sources(${name} PRIVATE ${SMLM_KINDS}/smlm_kinds_fake.c
 		    ${smlm_root}/runtime/fake/smlm_fake.c)
 		target_include_directories(${name} PRIVATE
 		    ${smlm_root}/runtime/fake)
-		target_link_libraries(${name} PRIVATE smlm_bluetooth_check)
+		target_link_libraries(${name} PRIVATE smlm_bluetooth_check
+		    smlm_bluetooth_devices)
 	endif()
 endfunction()
 function(smlm_board_program name table pin test images)
@@ -1571,7 +1579,7 @@ function(smlm_board_program name table pin test images)
 	    ${PROJECT_SOURCE_DIR}/ports/${table}.c
 	    ${images})
 	smlm_color_leds_on_host(${name} ${table})
-	smlm_desk_fakes(${name} ${table})
+	smlm_desk_devices(${name} ${table})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/posix ${PROJECT_SOURCE_DIR}/ports/zephyr)
@@ -1621,7 +1629,7 @@ foreach(seed IN ITEMS "" ONE_STATE)
 	    ${PROJECT_SOURCE_DIR}/ports/posix/board_desk.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c)
-	smlm_desk_fakes(${name} posix/board_desk)
+	smlm_desk_devices(${name} posix/board_desk)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
 	if(seed)
@@ -1670,7 +1678,7 @@ foreach(row IN ITEMS "" "WITHOUT=1|characteristic_as_declaration"
 	    ${PROJECT_SOURCE_DIR}/ports/posix/board_desk.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c)
-	smlm_desk_fakes(${name} posix/board_desk)
+	smlm_desk_devices(${name} posix/board_desk)
 	target_include_directories(${name} PRIVATE
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
 	target_link_libraries(${name} PRIVATE smlm_test_base

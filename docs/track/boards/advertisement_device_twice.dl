@@ -1,0 +1,10 @@
+item(id: :advertisement_device_twice, title: "The functions of the advertisement's device are written in two files", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    runtime/ports/bluetooth/bluetooth_devices.c has what a board's table states of an entry of
+    Bluetooth.characteristic and of Bluetooth.advertisement: the calls, the scopes, what each
+    parameter admits and the end policy. The Zephyr port's bluetooth.c has the advertisement's
+    under names of its own, written before that file. The port can name the shared ones and drop
+    its own, some 40 lines; its configure stays, which keeps the lines of the radio's packets.
+    """).
+}

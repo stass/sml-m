@@ -48,17 +48,39 @@ alarm_at(void *ctx SMLM_UNUSED, uint64_t at SMLM_UNUSED)
 static const smlm_port_t port = { .now = now, .alarm = alarm_at,
     .tick_hz = 1000000 };
 
-/* The engine, and how often it has called a driver of the radio. */
+/* The engine. */
 typedef struct {
 	smlm_engine_t	*e;
 	uint8_t		*normal;
-	uint32_t	 called;
 } host_t;
 
-static void
-count(void *ctx, const smlm_fake_event_t *event SMLM_UNUSED)
+/*
+ * How many devices of the radio the engine has configured or reset.  Both change
+ * what the desk keeps for a device, which host_open() fills with a byte that
+ * neither leaves everywhere.
+ */
+enum { UNTOUCHED = 0xa5 };
+
+static bool
+touched(const void *kept, size_t bytes)
 {
-	(*(uint32_t *)ctx)++;
+	for (size_t at = 0; at < bytes; at++)
+		if (((const uint8_t *)kept)[at] != UNTOUCHED)
+			return (true);
+	return (false);
+}
+
+static uint32_t
+devices_touched(void)
+{
+	uint32_t count = touched(&smlm_desk_advertisement,
+	    sizeof(smlm_desk_advertisement)) ? 1 : 0;
+
+	for (uint32_t i = 0; i < COUNT(smlm_desk_characteristics); i++)
+		if (touched(&smlm_desk_characteristics[i],
+		    sizeof(smlm_desk_characteristics[i])))
+			count++;
+	return (count);
 }
 
 static void
@@ -67,13 +89,12 @@ host_open(smlm_unit_t *unit, host_t *h)
 	const smlm_config_t cfg = { .apps = APPS, .normal_bytes = 1u << 15,
 	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
 	    .board = &smlm_board };
-	const smlm_fake_t fake = { .log = count, .ctx = &h->called };
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 
-	h->called = 0;
-	for (uint32_t i = 0; i < COUNT(smlm_desk_characteristics); i++)
-		smlm_desk_characteristics[i] = fake;
-	smlm_desk_advertisement = fake;
+	memset(smlm_desk_characteristics, UNTOUCHED,
+	    sizeof(smlm_desk_characteristics));
+	memset(&smlm_desk_advertisement, UNTOUCHED,
+	    sizeof(smlm_desk_advertisement));
 	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
 	arena.base = h->normal = smlm_unit_alloc(arena.bytes);
 	SMLM_CHECK_EQ(unit, smlm_init(&h->e, &arena, 1, &cfg, &port), SMLM_OK);
@@ -244,10 +265,10 @@ judged_as_specified(host_t *h, const smlm_bluetooth_board_t *board)
 			return (false);
 		first += needs;
 	}
-	if (h->called != 0)
+	if (devices_touched() != 0)
 		return (false);
 	return (held == 0 ||
-	    (smlm_start(h->e) == SMLM_OK && h->called == held));
+	    (smlm_start(h->e) == SMLM_OK && devices_touched() == held));
 }
 
 static void
@@ -313,9 +334,9 @@ test_app_left_out(smlm_unit_t *unit)
 	    1));
 	SMLM_CHECK_EQ(unit, load(&h, out, 1), SMLM_OK);
 	SMLM_CHECK_EQ(unit, load(&h, &lists, 1), SMLM_OK);
-	SMLM_CHECK_EQ(unit, h.called, 0);
+	SMLM_CHECK_EQ(unit, devices_touched(), 0);
 	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
-	SMLM_CHECK_EQ(unit, h.called, 3);
+	SMLM_CHECK_EQ(unit, devices_touched(), 3);
 	free(h.normal);
 }
 

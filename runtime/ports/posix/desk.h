@@ -5,26 +5,37 @@
  */
 
 /*
- * What a desk has in the place of a chip's parts: a fake for each device of its
- * table that is no pin.  A test gives one a script and a log before the engine
- * starts (smlm_fake.h); without a script a thermometer reads 0, no phone has
- * written, and what lends declines.
+ * What a desk has in the place of a chip's parts, for each device of its table
+ * that is no pin, and runs without a test's doing anything: a program that is
+ * tried there finds what it would find on a board that nobody has touched.
+ *
+ * The thermometer is a fake, to which a test gives a script and a log before the
+ * engine starts (smlm_fake.h); without a script it reads 0.
+ *
+ * A characteristic and the advertised data are kept by the code that keeps them on
+ * a board, and there is no phone and no radio.  A test plays both, on the engine's
+ * thread between two runs: it writes and reads through the phone's side of
+ * characteristic.h, and finds what the program advertises in the advertisement's
+ * wanted data.  The desk knows nothing else of what a board would advertise, so no
+ * packet is made of it.
  */
 
 #ifndef SMLM_DESK_H
 #define	SMLM_DESK_H
 
+#include "advertisement.h"
+#include "characteristic.h"
 #include "smlm_bluetooth.h"
 #include "smlm_fake.h"
 
 extern smlm_fake_t	smlm_desk_temperature;
 
 /* One for each place, in the order in which an app's needs take them. */
-extern smlm_fake_t
+extern smlm_characteristic_t
 	smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 extern smlm_ready_t
 	smlm_desk_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 
-extern smlm_fake_t	smlm_desk_advertisement;
+extern smlm_advertisement_t	smlm_desk_advertisement;
 
 #endif /* !SMLM_DESK_H */

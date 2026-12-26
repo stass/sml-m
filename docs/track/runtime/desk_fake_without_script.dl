@@ -8,4 +8,5 @@ item(id: :desk_fake_without_script, title: "A desk's characteristic without a sc
     Plan row Z1.N7g, which writes read, decides before it: a fake of these kinds that keeps the
     value, the count and the data as the store of a board does, or a script for every run.
     """).
+  closed(as: :done, note: "The desk's BLUETOOTH is the store of a board, ports/bluetooth, with nobody behind it: a program tried without a phone reads the first value, or no bytes, and counts no write. The other choice, a script for every run, would have kept the value and the count twice and refused nothing that a board refuses. TEMPERATURE stays the generated fake, a call that answers 0 without a script.").
 }
