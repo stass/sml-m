@@ -5,12 +5,10 @@
  * -fno-stack-size-section, so the firmware holds no frame size for it.
  */
 
-#include <stdint.h>
-
-uint32_t	smlm_nrf54l15_seed_unrecorded(uint32_t);
+#include "seed_stack.h"
 
 uint32_t
-smlm_nrf54l15_seed_unrecorded(uint32_t n)
+smlm_seed_unrecorded(uint32_t n)
 {
 	return (n * 3 + 1);
 }

@@ -111,8 +111,8 @@ set(smlm_nrf54l15_stack_bound MCPU ${SMLM_CORE_MCPU} VECTORS smlm_nrf54l15_vecto
 # with nothing implicit (the builtins give the run-time ABI helpers, the port
 # library memcpy, memmove and memset by words, the C library memcmp), by the
 # memory script and the sections script, which check every placement, and
-# checked by the stack bound, whose evidence is the IR of the runtime the port library links, and
-# of the program itself where it dispatches (seed_steps.c).
+# checked by the stack bound, whose evidence is the IR of the runtime the port
+# library links, and of the program itself for the bound's own seeds (seed_main.c).
 # Its build identifier is the first word of the SHA-256 of its name, written
 # beside the ELF as ELF.build for the board runner.
 function(smlm_nrf54l15_firmware name source case port memory)
@@ -133,7 +133,7 @@ function(smlm_nrf54l15_firmware name source case port memory)
 	set_target_properties(${name} PROPERTIES SUFFIX .elf LINK_DEPENDS
 	    "${memory};${CMAKE_CURRENT_SOURCE_DIR}/nrf54l15_sections.ld")
 	get_target_property(evidence smlm_nrf54l15_${port} SMLM_RUNTIME)
-	if(source STREQUAL seed_steps.c)
+	if(seed_main.c IN_LIST source)
 		list(APPEND evidence ${name})
 	endif()
 	smlm_stack_bound(${name} ${smlm_nrf54l15_stack_bound} IR ${evidence})
@@ -416,9 +416,11 @@ add_test(NAME nrf54l15_seed_key_push COMMAND ${CMAKE_COMMAND}
 set_tests_properties(nrf54l15_seed_key_push PROPERTIES
     PASS_REGULAR_EXPRESSION "lies in the key management unit's push area")
 
-# The stack bound's seeds (seed_stack.c), each built only by its test,
+# The stack bound's seeds (arm-m/seed_stack.c), each built only by its test,
 # which expects the bound's refusal for its rule.
-add_library(smlm_nrf54l15_seed_unrecorded STATIC seed_stack_unrecorded.c)
+set(smlm_seeds ${PROJECT_SOURCE_DIR}/ports/arm-m)
+add_library(smlm_nrf54l15_seed_unrecorded STATIC
+    ${smlm_seeds}/seed_stack_unrecorded.c)
 target_compile_options(smlm_nrf54l15_seed_unrecorded PRIVATE
     ${SMLM_FREESTANDING} -fno-stack-size-section)
 set_target_properties(smlm_nrf54l15_seed_unrecorded PROPERTIES
@@ -429,8 +431,8 @@ foreach(row IN ITEMS recursion missing_stack_record undeclared_indirect
 	string(REGEX REPLACE "^.*\\|" "" refused ${row})
 	string(REGEX REPLACE "\\|.*$" "" rule ${row})
 	set(seed nrf54l15_seed_stack_${rule})
-	smlm_nrf54l15_firmware(${seed} seed_stack.c pass plain
-	    ${smlm_nrf54l15_memory} SMLM_NRF54L15_SEED_STACK_${rule})
+	smlm_nrf54l15_firmware(${seed} "seed_main.c;${smlm_seeds}/seed_stack.c"
+	    pass plain ${smlm_nrf54l15_memory} SMLM_SEED_STACK_${rule})
 	target_link_libraries(${seed} PRIVATE smlm_nrf54l15_seed_unrecorded)
 	set_target_properties(${seed} ${seed}_stack PROPERTIES
 	    EXCLUDE_FROM_ALL ON)
@@ -440,7 +442,7 @@ foreach(row IN ITEMS recursion missing_stack_record undeclared_indirect
 	    PASS_REGULAR_EXPRESSION "stack bound: ${refused}: ")
 endforeach()
 
-# The stack bound's seeds of dispatch (seed_steps.c): the unplanted firmware
+# The stack bound's seeds of dispatch (arm-m/seed_steps.c): the unplanted firmware
 # is accepted, and each fault is refused for its own reason, which names the
 # function it is planted in.
 set(smlm_steps_none "")
@@ -476,8 +478,8 @@ foreach(fault IN ITEMS none kept_frame unmarked held_elsewhere entry_read
     declared_step aliased_step branched_step unknown_call goto_anywhere
     label_held)
 	set(seed nrf54l15_seed_steps_${fault})
-	smlm_nrf54l15_firmware(${seed} seed_steps.c pass plain
-	    ${smlm_nrf54l15_memory} SMLM_NRF54L15_SEED_STEPS_${fault})
+	smlm_nrf54l15_firmware(${seed} "seed_main.c;${smlm_seeds}/seed_steps.c"
+	    pass plain ${smlm_nrf54l15_memory} SMLM_SEED_STEPS_${fault})
 	set_target_properties(${seed} ${seed}_stack PROPERTIES
 	    EXCLUDE_FROM_ALL ON)
 	add_test(NAME ${seed} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
