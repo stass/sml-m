@@ -14,9 +14,10 @@ item(id: :budget_spec_lags_devices, title: "spec/budget lags design 13 and 16: t
     does not admit (SMLM_RULE_BINDING_REFUSED) has no counterpart in the spec.
     Design 13 ("A place's storage") and 16 put a device's row and its place in the reservation of
     the app that binds it. The ledger has neither, nor the values by which a place's size follows
-    a counted parameter, the padding of each place, the refusal of a row that does not fit with
-    its position in the order, or the table's refusals (a place of another class than normal, a
-    size by a parameter that the kind lacks): a planning report can admit an app with a strip of
-    512 pixels at a heap at which the loader refuses it. Plan row W2.2.
+    a counted parameter, the padding of each place, the refusal of a row that finds no room, at
+    one position with its need named, or the table's refusal of a size by a parameter that the
+    kind lacks: a planning report can admit an app with a strip of 512 pixels at a heap at which
+    the loader refuses it. The size of a binding is one function of its entry and its values,
+    which the ledger shares with the loader. Plan row W2.2.
     """).
 }

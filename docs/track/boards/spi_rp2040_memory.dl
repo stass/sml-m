@@ -25,7 +25,7 @@ item(id: :spi_rp2040_memory, title: "An SPI bus does not fit under the RP2040's 
     room, 312 bytes, with the program that names the part, so (a) costs every other program the
     controller's code and the bus's state alone, about 1.1 KB computed. The KB2040's arena lies 8
     bytes above the floor (link map, commit 1c683ca7e), so the bus fits under 163 KiB only behind
-    plan row W2.6, which gives the arena the strips' frames, 2,060 bytes, or W2.3, which gives
+    plan row W2.8, which gives the arena the strips' frames, 2,060 bytes, or W2.6, which gives
     it the record of what is bound, about 3.1 KB computed. W1.5 measures.
   """).
 }

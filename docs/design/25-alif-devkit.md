@@ -114,6 +114,8 @@ The regions hold in the HardFault and NMI handlers too, which the architecture l
 
 The caches do not serve tightly coupled memory, so they matter only to what a configuration places in bulk SRAM or MRAM. They are enabled in every configuration, so one startup serves all; each measurement record states their state, and one record of the default placement with the caches off beside on shows what they cost where nothing is cached. MVE is enabled at startup, and nothing uses it until section 15's conditions for an override hold; this board is where that section's preservation test runs.
 
+**A start behind another** (section 14, "Quiescence"). Which blocks of this chip follow memory by themselves, and what each way of starting again resets of them, is unread: of the maker's public documents the chapter on resets was not read, and whether a reset that the HP core asks for resets its peripherals is not known. Until this section says, from those documents (plan row W2.4), no place of a kind moves into the arena on this board; where they do not say that a reset stops such a block, the startup stops it before the arena is first written.
+
 ### Placement
 
 | Memory | Holds | Why |

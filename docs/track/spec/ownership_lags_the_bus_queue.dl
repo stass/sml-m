@@ -1,0 +1,15 @@
+item(id: :ownership_lags_the_bus_queue, title: "spec/ownership and the device model give turns round by place and do not say how long a unit knows a client", severity: :low) {
+  tag(name: :spec).
+  body(text: """
+    Design 13 ("The driver's side", "A place's storage") has the transaction unit know a client
+    from the acceptance of an operation to its report and no longer, in one queue through the
+    slots, and give turns in the order of acceptance; a unit is quiet when it holds no address
+    of a place, and design 14 ("Quiescence") hands an engine's arenas on only when every unit
+    is. spec/ownership (README, "The other clients of the unit") and spec/tla/Device.tla give
+    the turn to the next waiting client in cyclic order behind the one that had it last, and
+    say nothing of what a unit still knows of its clients. Plan row W2.2 changes the rule of
+    order, keeps OneTurnEach and the fixed_order configurations that fail it, and adds a
+    broken variant in which a unit keeps a client behind its report; W2.5 then builds the
+    queue in runtime/ports/bus/bus.c.
+  """).
+}

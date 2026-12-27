@@ -164,6 +164,8 @@ It is section 24's, with this chip's peripheral: a UART with DMA to the interfac
 
 **A failure ends in the load mode**, by the watchdog of eight seconds, as on both other boards. The firmware shows nothing by itself: the board's lights are the LEDs, which only a program scans, and the lights of the interface chip.
 
+**A start behind another** (section 14, "Quiescence"). The nRF52833's product specification, with its table of what each source of a reset resets, is not at hand in a pinned copy, so what stops a peripheral that transfers by its own pointer into RAM when the board starts again, by its button through the interface chip, its watchdog or a reset by software, is unread (plan row W2.4). Until this section says, no place of a kind moves into the arena on this board; where the specification does not say that a reset stops such a block, the start stops it before the arena is first written.
+
 ## Security
 
 Whoever holds the cable may install any firmware, by the makers' design, and may load any program, by section 28's decision. Neither is more than on the nRF54L15-PDK. The image, the header and the frames are judged by the same code as there. The table offers no pad that reaches the interface chip or the speaker. The bus inside the board does reach the interface chip, which would erase its own flash and sleep on command, and there the entry's range of addresses is what keeps programs from it ("The I2C buses"). The range is the table's and is judged by the loader, so no program and no project file can widen it.

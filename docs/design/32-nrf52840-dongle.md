@@ -109,6 +109,8 @@ It is section 28's, with its load mode, over a USB serial device that the firmwa
 
 **What it says on the bus.** The device has Zephyr's numbers for its own samples, 0x2FE3 and 0x0004, with SMLMicro's name in its texts. Zephyr asks that they be used for nothing else [H53, `subsys/usb/device_next/app/Kconfig.cdc_acm_serial:38-49`], so they serve until the owner has numbers of the project's, and no release goes out with them (tracker `usb_numbers_of_smlmicro`). Any board that runs such a sample has them, so they make a port a candidate and no more: `smlm` opens it, listens, and writes to it only once it has said the identity line.
 
+**A start behind another** (section 14, "Quiescence"). The chip's product specification, with its table of what each source of a reset resets, is not at hand in a pinned copy, so what stops a peripheral that transfers by its own pointer into RAM when the dongle starts again, by its button, its watchdog, a reset by software or the delivered loader, is unread (plan row W2.4). Until this section says, no place of a kind moves into the arena on this board; where the specification does not say that a reset stops such a block, the start stops it before the arena is first written.
+
 ## What a person sees
 
 A firmware that holds its program shows it on the board alone. The program runs whenever the board gets power. The reset button does not start it again: it calls the delivered loader, which pulses LD2 red without a pause and waits for a file [H56, section 5]; the board then runs its program once it is plugged in anew. A failure ends in red flashes of LD2 too, but in groups with a pause of a second and a half between them, until the board loses power or is reset:

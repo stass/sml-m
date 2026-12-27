@@ -1,11 +1,12 @@
 item(id: :device_memory_follows_the_program, title: "No kind of device, no driver and no library costs a program memory unless the program names it", severity: :medium) {
   tag(name: :design).
+  asks(question: "Do you accept what stays with every program for a kind that the firmware has: on the KB2040 about 4.7 KB of the drivers' code in SRAM and 380 bytes of their data, and about 1 KB more with SPI, as computed? Recommended: yes, with rp2040_hot_code_alone_in_ram to lower it.").
   body(text: """
     The owner's words, 27 December 2026: "maybe we make it so if you don't include/use SPI lib,
     memory isn't taken", and "likewise for other libraries/drivers". Design 13, "A place's
     storage", is the rule: what a driver keeps for one device is reserved by the load that binds
     the device, from the memory of the app that asked, and no driver's C declares it. Plan
-    section W2 converts the kinds that exist; SPI is built so from W1.3, which needs W2.4 and W2.5.
+    section W2 converts the kinds that exist; SPI is built so from W1.3, which needs W2.5 and W2.7.
     Stated exactly: a program pays in arena bytes for the devices that it names and for no other.
     What a firmware is built with (code in SRAM, a unit's state, the ready flags, its own units)
     is the firmware's, paid by its promise and listed for each driver; no threshold decides it.
@@ -22,7 +23,7 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
       strips and the board's LED: moves 2,060 (the frames); stays 88 and 1,057 of code in SRAM;
       I2C: moves 352 (four slots of 56, four rooms of 32); stays 108 and 2,074 of code;
       input pins: stays 120 (30 ready flags) and 257 of code;
-      output pins: moves 30; stays 144 of code;
+      output pins: 30 that go, since the reset is handed the end; stays 144 of code;
       PWM: moves 30; stays 64 (the counters) and 952 of code;
       analog: moves 8; stays 215 of code;
       SPI, computed: 312 for each part named; stays about 90 and under 1,000 of code.
@@ -40,18 +41,33 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     temperature 901; input flags 168; pins 66. The Zephyr boards' arenas are arrays of a fixed
     size, so a row there raises the figure by what it freed.
     Not measured: the RP2350's boards, the panel's planes among them, and the Alif board.
-    The record of these figures is owed to the records repo with plan row W2.1.
+    The record of these figures is owed to the records repo with plan row W2.1. Design 23 names
+    the categories and no bytes of a link, so until that record the figures stand here alone.
     The record of what is bound is the largest single cost: on the KB2040 50 rows of 52 bytes and
     65 values of 8, about 3.1 KB, computed from the board's table and the row's layout and not
-    measured. Design 13 reserves a row with its binding; W2.3 builds that and W2.1 measures.
+    measured. Design 13 reserves a row with its binding; W2.6 builds that and W2.1 measures.
     Estimates, not measurements: the KB2040's arena behind the conversion, 169,400 bytes, which
     assumes that code, static data and the link's padding stay as they are; and SPI's cost.
     A floor alone proves too little, since a new static room hides behind what a row freed: each
     row compares three figures, the RAM outside the arena, the engine's tables in it and what is
     left to a program (design 13, "Verification").
     The public header states that a device's state lies outside every arena, and smlm_init
-    refuses one inside; both lag behind design 13 until W2.11, and W2.2 brings spec/budget and
+    refuses one inside; both lag behind design 13 until W2.13, and W2.2 brings spec/budget and
     spec/ownership to the same statement.
+    The header also has a host call smlm_reset_devices last of all (include/smlmicro.h, at its
+    declaration); design 14 puts the port's quiesce behind the resets, and W2.3 brings the
+    comment along.
+    The engine's table of the deliveries owed to watches has a bit for each row that the board's
+    table could give (runtime/src/engine.c, smlm_watches_words), so it is sized by the board as
+    the record is. Design 13 keeps the mark in the device's row; W2.6 builds that.
+    Waiting on the owner: what stays with every program for a kind that the firmware has. On the
+    KB2040 that is about 4.7 KB of the drivers' code in SRAM and 380 bytes of their data, and
+    with SPI about 1 KB of code and 90 bytes more, as computed above: 3% of the arena, whatever
+    a program names. Alternatives: a driver's code loaded on demand, which needs relocatable
+    firmware code, a format and a loader; ready-made firmwares with fewer kinds, of which a
+    person must then choose one by what a program names; or code moved to flash by
+    rp2040_hot_code_alone_in_ram, which lowers it for every kind by one derivation.
+    Recommended: accept it, and let rp2040_hot_code_alone_in_ram lower it.
   """).
   idea(name: :rooms_in_the_app, claim: "Rooms taken from the app's reservation give a program that names no bus at least 768 bytes back on the RP2040, for less code in RAM than that; a build of the SPI driver both ways and its link maps settle it", verdict: :untested, evidence: "").
   idea(name: :record_rows_by_load, claim: "The record of what is bound, sized by the board's table, takes about 3.1 KB of the KB2040's arena from a program that names nothing (50 rows of 52 bytes and 65 values of 8, computed); reserving a binding's row with its place gives it back. The engine's tables under each ready-made board's table against a table of one entry settle it", verdict: :untested, evidence: "").

@@ -13,9 +13,11 @@ item(id: :rp2350_panel_dma_outlives_quiet, title: "The RP2 port can call the mac
     Today the two frames are static storage of the firmware, so no memory of a program or of
     a later engine is read. Design 13 makes them the panel's place in an arena, and then a
     port that answers quiet here would let the DMA send another engine's memory to the panel:
-    plan row W2.9 mends the port first and moves the frames behind that. Design 34,
+    plan row W2.3 mends the port by itself, whatever holds the frames: the port's quiesce, which
+    a host calls once behind smlm_reset_devices, stops the block, and quiet reads both channels
+    at rest. Plan row W2.11 moves the frames behind that. Design 34,
     "Concurrency and failure", and design 14, "Quiescence", state the rule.
-    Done when the port calls the machine quiet only behind the block's confirmed stop, with a
+    Done when the port's quiesce stops the block and its quiet reads the channels at rest, with a
     test that gives an engine up while a show awaits its proof, on a host over the block's
     model and on the board, and a seed that leaves the DMA running.
   """).
