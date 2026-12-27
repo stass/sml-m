@@ -6,7 +6,7 @@
 - **Its 128 KB of RAM decide everything else.** A program that states no memory of its own takes about 100 KB where a board has them, and Zephyr's Bluetooth takes about 30. They do not fit together, so beside the radio such a program runs with the heap that the board has left, about 66 KB of 84 (section 12, "What a board gives a shared heap"). The board has two firmwares: one without the radio, in which such a program has all of its heap, and one with it.
 - **A firmware is a file that a person drags onto the board's drive.** The second chip erases the whole flash and writes it. No tool is needed, and nothing of ours can shut that way.
 - **A pin has the name of the board's published pinout**, `P0` to `P20`, and a button the letter beside it, `A` or `B`.
-- **The 25 LEDs are not offered.** They are a matrix that somebody has to scan, for which no kind of device exists (tracker `microbit_leds`).
+- **The 25 LEDs are ten pads**, five rows and five columns, and the table offers them as that. What makes a screen of them is a library in the language: a process of the program that scans the rows ("The LEDs").
 
 ## Context and requirements
 
@@ -31,13 +31,36 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **A button's pad is no output**, though it is a contact: a press would join a high pad to ground. A button has two names, its letter and its contact's, on one pad, so a program that asks for both is refused as for any pad asked for twice.
 
-**The columns of the LEDs are safe to use.** An LED lights only between a row and a column. No entry of the table is a row, and the firmware drives none, so no level on a column lights anything.
+**The columns of the LEDs are safe to use.** An LED lights only between a row and a column, and the firmware drives no row. So no level on a column lights anything in a program that asks for no row.
 
 **The antenna's pads** become pins by a word of the chip's configuration memory, which the first start after an installation writes before it resets once. The Dongle leaves such pads out, because there nothing erases that memory; here the interface chip erases it with the flash at each installation, and the makers' own programs write the same word.
 
 **The chip's temperature** is `TEMPERATURE` (section 29), by the same sensor and driver as on the Dongle. Zephyr reads the same sensor every few seconds to correct the slow clock. A program whose read meets that one is told that there is no reading.
 
-**Left out**: the LEDs, the logo, the speaker, the microphone and the sensors; and waves and analog inputs, which the chip makes on most of these pads and which this table does not have yet (tracker `microbit_waves_and_analog`).
+**Left out**: the logo, the speaker, the microphone and the sensors; and waves and analog inputs, which the chip makes on most of these pads and which this table does not have yet (tracker `microbit_waves_and_analog`).
+
+## The LEDs
+
+An LED stands between each of five rows and each of five columns, and is lit while its row is high and its column low. Each column has a resistor of 105 ohms, and a row none [H80, the V2.0.0 schematic, page 2]. The rows are pads 0.21, 0.22, 0.15, 0.24 and 0.19, which nothing else uses, and the columns are the pads of `P4`, `P7`, `P3`, `P6` and `P10`, in that order.
+
+**The table offers the pads and no screen.** They are the outputs `ROW1` to `ROW5` from the top and `COL1` to `COL5` from the left, the names that CircuitPython gives them. That is the owner's decision of 26 December 2026: the base is the raw pads, and what makes a screen of them is a library.
+
+**One pad has one holder, whatever its name.** `COL1` and `P4` are two entries on one pad, as a button's two are, so a program that asks for both is refused at its load, with both names said.
+
+**A row is driven with the chip's greater strength.** It feeds up to five LEDs at a time, more than the ordinary strength gives, and a pad that gives less makes a full row darker than one with a single LED. With the greater strength some of that difference is left. Zephyr's own driver of these LEDs does the same [H53, `drivers/display/display_nrf_led_matrix.c:476`]. Which pads are strong is stated in the firmware's devicetree, beside its ports.
+
+**A row that nobody drives is dark**, and nobody drives one unless a program does or asked for it:
+
+- *From the reset on* the chip drives no pad, and the firmware none of these.
+- *At a load* each device that the program asks for is let go before the program runs.
+- *When the holder ends*, by its return, a fault, a stop or a halt, the engine resets each of its devices (section 13, "Ends"), which lets the pads go. The end policy `release` is the default, and the library's project file states no other. A program that asks for `hold` or `high` on a row gets that, and the row can stay lit: the first of two exceptions.
+- *When the firmware itself fails*, the second, nothing moves the pads until the watchdog resets the chip, within eight seconds, and the row that was lit then stays lit for so long.
+
+**The library is a structure of the program**, `LedGrid` in the `heart` example, with no C. A picture is one word, a bit for each LED, which a program draws from strings, changes by LEDs and hands over whole in a message. A process holds the ten pins and shows one row for 3 ms, which is 66 pictures a second. Its timer repeats from when it was due and not from when it was served, so the rhythm does not drift; what remains is that a turn comes late by the turn of the engine that another process is having. In each turn it lets the row go dark, sets the columns and then lights the next row, so no LED shows what is meant for another row. A program that shows a picture while the mailbox is full waits a millisecond and tries again, so the last picture arrives while the process runs, and once it has ended `show` does nothing. A new picture is taken between two rows, so for one pass of 15 ms the upper rows can still be the old picture's.
+
+A program that uses it repeats its text, the ten lines of pins and the lines of its process, since a build takes one source file and one project file (tracker `library_in_a_program`).
+
+**Rejected**: a kind of device for the LEDs with a scan in the firmware, by a timer above the engine. It would be steady whatever the program does, but it is a kind, a driver and a board's timer for one part of one board. It comes back if the board shows that the process flickers beside one that computes (tracker `microbit_leds`). Also rejected: levels of brightness, which need a wave within a row's turn that no process can make.
 
 ## The clock
 
@@ -73,6 +96,7 @@ Of the examples in the repository:
 
 | Example | Runs |
 |---|---|
+| `heart` | In both, as it is |
 | `blink`, `restart` | In both, with `led = "P0"` and an LED wired there |
 | `remote`, `thermometer`, `beacon`, `battery` | With the radio |
 | `button`, `candle`, `color_lamp` | No: they need a strip of color LEDs, whose driver this port does not have |
@@ -103,7 +127,7 @@ It is section 24's, with this chip's peripheral: a UART with DMA to the interfac
 
 **Why the board started** is read from the chip's record, as on the Dongle, and no start is taken for an installation's. The button on the back, and an installation's end, reset the chip through its debug port [H81, `source/family/nordic/target_reset_nrf52.c:27`]. Which reason the chip records for that is not known. It does not matter: a start is the load mode only after the watchdog, or by the mark that a load leaves with a reset by software, and every other start runs the program.
 
-**A failure ends in the load mode**, by the watchdog of eight seconds, as on both other boards. The firmware shows nothing by itself: the board's lights are the LEDs, which nothing scans, and the lights of the interface chip.
+**A failure ends in the load mode**, by the watchdog of eight seconds, as on both other boards. The firmware shows nothing by itself: the board's lights are the LEDs, which only a program scans, and the lights of the interface chip.
 
 ## Security
 
@@ -112,9 +136,10 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 ## Verification
 
 - **The table**, on a host: each name against the pad of the published pinout; an output's levels and ends; the pulls that each input admits; and no output at a button.
+- **The LEDs**, on a host: the image of `heart` runs over the board's table, and the test looks at the pads as an eye does. One row is lit at a time and each in its turn, for 3 ms within a third; no column changes while a row is lit; and what the passes show is the text and then the heart, while a process computes beside them.
 - **The firmware without the radio**, on a host, by the ready-made firmware's test: loads, a stop, the watchdog, power lost at each write, and a program that asks for the radio refused.
 - **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena of each firmware, beside a larger table, at every run of `make zephyr-qemu`: in the larger it has its share, and in the smaller a grant, which the check prints and holds to the largest heap that fits. `blink` with nothing stated runs in an arena that its demand at the least heap just fills, by the loader's own statement, and is refused for memory in one that is a word short of that. The check lists the examples and the test programs that the smaller arena refuses and the larger admits. Seed: a loader that reserves every shared heap at its share; the program is refused in the smaller arena.
-- **The builds**: the bound of the engine's stack, the range of each file, the slot's place and size, the pads of the ports and the console's timer are each checked.
+- **The builds**: the bound of the engine's stack, the range of each file, the slot's place and size, the pads of the ports and the console's timer are each checked. That `strong-gpios` names the rows' pads is checked nowhere, since no build has both the devicetree and the table: a pad left out there makes a row that is darker when full.
 - **On the board alone**: everything that is the chip's and the interface chip's. Tracker `microbit_first_run` has the list.
 
 ## Risks and open questions

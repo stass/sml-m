@@ -7,7 +7,8 @@
 /*
  * The micro:bit V2's table on a host: each name reaches the pad that the board's
  * published pinout gives it, an output drives that pad to its level and an end leaves
- * it so, and an input admits the pulls that the board's own resistors leave of use.
+ * it so, and an input admits the pulls that the board's own resistors leave of use.  The
+ * LEDs' rows and columns are outputs alone, and each column is a contact's pad too.
  */
 
 #include <stdio.h>
@@ -21,8 +22,11 @@
 
 typedef enum pad { PAD_FREE, PAD_LOW, PAD_HIGH, PAD_INPUT } pad_t;
 
-/* What holds a contact: nothing, a resistor to the supply, or that and a button. */
-typedef enum held { LOOSE, HIGH, BUTTON } held_t;
+/*
+ * What holds a contact: nothing, a resistor to the supply, or that and a button; or no
+ * contact but a line of the LEDs.
+ */
+typedef enum held { LOOSE, HIGH, BUTTON, LEDS } held_t;
 
 static const struct {
 	const char	*name;
@@ -36,6 +40,10 @@ static const struct {
 	{ "P12", 12, LOOSE }, { "P13", 17, LOOSE }, { "P14", 1, LOOSE },
 	{ "P15", 13, LOOSE }, { "P16", 32 + 2, LOOSE }, { "P19", 26, HIGH },
 	{ "P20", 32 + 0, HIGH }, { "A", 14, BUTTON }, { "B", 23, BUTTON },
+	{ "ROW1", 21, LEDS }, { "ROW2", 22, LEDS }, { "ROW3", 15, LEDS },
+	{ "ROW4", 24, LEDS }, { "ROW5", 19, LEDS }, { "COL1", 28, LEDS },
+	{ "COL2", 11, LEDS }, { "COL3", 31, LEDS }, { "COL4", 32 + 5, LEDS },
+	{ "COL5", 30, LEDS },
 };
 
 enum { CONTACTS = sizeof(contacts) / sizeof(contacts[0]) };
@@ -167,7 +175,7 @@ main(void)
 	}
 	/* A button would short an output that is high to ground. */
 	for (uint32_t i = 0; i < CONTACTS; i++) {
-		CHECK(inputs[i] == 1);
+		CHECK(inputs[i] == (contacts[i].held == LEDS ? 0 : 1));
 		CHECK(outputs[i] == (contacts[i].held == BUTTON ? 0 : 1));
 	}
 	puts("the table");

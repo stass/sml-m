@@ -7,8 +7,9 @@
 /*
  * The plain pins, from the board's table to Zephyr's GPIO interface (glue/pins.c):
  * what a pin was before leaves no trace, no output shows a level that was not
- * asked for, a read is followed by one report of the other level at most, and a
- * pin that no entry holds is nobody's here.  The fake's driver does with a pin
+ * asked for, a strong pin is driven strongly and no other is, a read is followed
+ * by one report of the other level at most, and a pin that no entry holds is
+ * nobody's here.  The fake's driver does with a pin
  * what the real one does: it leaves alone a pin given up that it never had, and
  * interrupts for as long as an enabled level is there.
  */
@@ -33,6 +34,7 @@ typedef struct pin {
 	bool		input;
 	bool		output;
 	bool		out;
+	bool		strong;
 	gpio_flags_t	pull;
 	gpio_flags_t	asked;
 	bool		world;
@@ -142,6 +144,7 @@ gpio_pin_configure(const struct device *port, uint8_t place, gpio_flags_t flags)
 	pin->had = flags != GPIO_DISCONNECTED;
 	pin->output = (flags & GPIO_OUTPUT) != 0;
 	pin->input = (flags & GPIO_INPUT) != 0;
+	pin->strong = (flags & SMLM_FAKE_STRONG) != 0;
 	pin->pull = flags & (GPIO_PULL_UP | GPIO_PULL_DOWN);
 	if (!pin->had)
 		pin->asked = 0;
@@ -202,10 +205,18 @@ test_output(void)
 		(void)led->calls[SMLM_KINDS_OPERATION_Pin_output_set](led->state,
 		    i % 2 == 0, 0, 0);
 		CHECK(pin->output && pin->out == (i % 2 == 0));
+		CHECK(pin->strong && "a strong pin is driven so");
 		CHECK(smlm_zephyr_pin_high(2 * 32 + 9) == (i % 2 == 0));
 	}
 	led->reset(led->state);
-	CHECK(!pin->output && !pin->input);
+	CHECK(!pin->output && !pin->input && !pin->strong);
+	/* The same place of another port, and another place of the same port. */
+	smlm_zephyr_pin_drive(1 * 32 + 9, true);
+	smlm_zephyr_pin_drive(2 * 32 + 8, true);
+	CHECK(at(1 * 32 + 9)->output && !at(1 * 32 + 9)->strong);
+	CHECK(at(2 * 32 + 8)->output && !at(2 * 32 + 8)->strong);
+	smlm_zephyr_pin_release(1 * 32 + 9);
+	smlm_zephyr_pin_release(2 * 32 + 8);
 }
 
 static bool

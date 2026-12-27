@@ -118,5 +118,6 @@ struct device {
 #define	DT_PATH(node)		node
 #define	DT_FOREACH_PROP_ELEM(node, property, each)	\
 	SMLM_FAKE_EACH_##property(node, each)
+#define	DT_NODE_HAS_PROP(node, property)	SMLM_FAKE_HAS_##property
 
 #endif /* SMLM_FAKE_KERNEL_H */

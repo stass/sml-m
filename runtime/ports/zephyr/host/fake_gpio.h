@@ -20,15 +20,31 @@
 
 #define	BIT(n)		(1u << (n))
 
-/* The devicetree: a node that lists three ports, the last without interrupts. */
+/*
+ * The devicetree: a node that lists three ports, the last without interrupts, and one
+ * strong pin, 9 of the last port.
+ */
 enum { SMLM_FAKE_PORTS = 3 };
 extern const struct device	smlm_fake_ports[SMLM_FAKE_PORTS];
 #define	SMLM_FAKE_EACH_ports(node, each)	\
 	each(node, ports, 0) each(node, ports, 1) each(node, ports, 2)
+#define	SMLM_FAKE_HAS_strong_gpios	1
+#define	SMLM_FAKE_EACH_strong_gpios(node, each)	each(node, strong_gpios, 0)
+#define	GPIO_DT_SPEC_GET_BY_IDX(node, property, n)			\
+	{ .port = &smlm_fake_ports[2], .pin = 9, .dt_flags = SMLM_FAKE_STRONG }
 #define	DT_PHANDLE_BY_IDX(node, property, n)	n
 #define	DEVICE_DT_GET(n)	&smlm_fake_ports[n]
 
 typedef uint32_t	gpio_flags_t;
+
+struct gpio_dt_spec {
+	const struct device	*port;
+	uint8_t			 pin;
+	uint16_t		 dt_flags;
+};
+
+/* A flag of the chip's, which means nothing to the kernel. */
+#define	SMLM_FAKE_STRONG	(1u << 9)
 
 #define	GPIO_DISCONNECTED	0u
 #define	GPIO_PULL_UP		(1u << 4)

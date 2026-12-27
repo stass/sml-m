@@ -14,6 +14,9 @@
  * back, which the callback does.  A port without interrupts refuses both, and its
  * pins are read alone.
  *
+ * A pin that has to feed more than the chip's ordinary strength gives stands in the
+ * property strong-gpios of the same node, with the chip's flags for it.
+ *
  * Zephyr's driver keeps nothing else out while it configures a pin, so what the
  * firmware uses itself of these ports it configures before the engine runs.
  */
@@ -32,8 +35,32 @@ static const struct device *const ports[] = {
 	DT_FOREACH_PROP_ELEM(DT_PATH(zephyr_user), ports, PORT)
 };
 
+#if DT_NODE_HAS_PROP(DT_PATH(zephyr_user), strong_gpios)
+#define	STRONG(node, property, n)	GPIO_DT_SPEC_GET_BY_IDX(node, property, n),
+
+static const struct gpio_dt_spec strong[] = {
+	DT_FOREACH_PROP_ELEM(DT_PATH(zephyr_user), strong_gpios, STRONG)
+};
+#endif
+
 /* What the driver calls for a port's pins, those alone that were claimed. */
 static struct gpio_callback reports[ARRAY_SIZE(ports)];
+
+/* The flags of a pin that is strong, or none. */
+static gpio_flags_t
+strength(uint32_t pin)
+{
+#if DT_NODE_HAS_PROP(DT_PATH(zephyr_user), strong_gpios)
+	for (size_t i = 0; i < ARRAY_SIZE(strong); i++) {
+		if (strong[i].port == ports[pin / PINS_A_PORT] &&
+		    strong[i].pin == pin % PINS_A_PORT)
+			return (strong[i].dt_flags);
+	}
+#else
+	ARG_UNUSED(pin);
+#endif
+	return (0);
+}
 
 /*
  * The driver refuses flags that it does not know, and is given none.  It does not
@@ -93,7 +120,7 @@ smlm_zephyr_pin_release(uint32_t pin)
 void
 smlm_zephyr_pin_drive(uint32_t pin, bool high)
 {
-	configure_pin(pin, GPIO_INPUT |
+	configure_pin(pin, GPIO_INPUT | strength(pin) |
 	    (high ? GPIO_OUTPUT_HIGH : GPIO_OUTPUT_LOW));
 }
 

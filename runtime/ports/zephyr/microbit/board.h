@@ -21,7 +21,7 @@ enum { SMLM_ZEPHYR_PADS = 1 * 32 + 10 };
  */
 enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
 
-/* No pad is a PWM channel's, and none is an LED's that has a name. */
+/* No pad is a PWM channel's, and none lights an LED by itself. */
 static inline bool
 smlm_zephyr_has_channel(uint32_t pad)
 {

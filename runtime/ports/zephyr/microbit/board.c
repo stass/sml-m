@@ -15,13 +15,15 @@
  * output.  P19 and P20 have resistors of the board's that hold them high, against
  * which the pad's pull down reads nothing, so theirs leaves it out.
  *
- * P3, P4, P6, P7 and P10 are the columns of the LEDs too, whose rows nothing drives:
- * the LEDs stay dark whatever a program does with them.  The chip's temperature is no
- * pad's, nor is the radio, which the table of a firmware with the radio's driver has.
+ * The LEDs have no pad each: the one in row y and column x is lit while ROWy is high and
+ * COLx is low, counted from 1 at the top left.  With no row driven none is lit, whatever
+ * the columns are.  Each column is a contact too, P3, P4, P6, P7 or P10, under two names
+ * as a button is.  The chip's temperature is no pad's, nor is the radio, which the table
+ * of a firmware with the radio's driver has.
  *
- * Left out: P17 and P18, which are the supply; the rows of the LEDs, the logo, the
- * speaker, the microphone and the two sensors, which no contact reaches; and the two
- * lines to the interface chip, which are the console.
+ * Left out: P17 and P18, which are the supply; the logo, the speaker, the microphone and
+ * the two sensors, which no contact reaches; and the two lines to the interface chip,
+ * which are the console.
  */
 
 #include "board.h"
@@ -52,14 +54,26 @@
 	ROW(P19, "P19", 0 * 32 + 26)	\
 	ROW(P20, "P20", 1 * 32 + 0)
 
+#define	LEDS(ROW)	\
+	ROW(ROW1, "ROW1", 0 * 32 + 21)	\
+	ROW(ROW2, "ROW2", 0 * 32 + 22)	\
+	ROW(ROW3, "ROW3", 0 * 32 + 15)	\
+	ROW(ROW4, "ROW4", 0 * 32 + 24)	\
+	ROW(ROW5, "ROW5", 0 * 32 + 19)	\
+	ROW(COL1, "COL1", 0 * 32 + 28)	\
+	ROW(COL2, "COL2", 0 * 32 + 11)	\
+	ROW(COL3, "COL3", 0 * 32 + 31)	\
+	ROW(COL4, "COL4", 1 * 32 + 5)	\
+	ROW(COL5, "COL5", 0 * 32 + 30)
+
 #define	BUTTONS(ROW)	\
 	ROW(A, "A", 0 * 32 + 14)	\
 	ROW(P5, "P5", 0 * 32 + 14)	\
 	ROW(B, "B", 0 * 32 + 23)	\
 	ROW(P11, "P11", 0 * 32 + 23)
 
-#define	OUTPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)
-#define	INPUTS(ROW)	OUTPUTS(ROW)	BUTTONS(ROW)
+#define	OUTPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	LEDS(ROW)
+#define	INPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	BUTTONS(ROW)
 
 static const smlm_range_t pull_up_or_none[SMLM_KINDS_PARAMETERS_Pin_input] = {
 	[SMLM_KINDS_PARAMETER_Pin_input_pull] = {
