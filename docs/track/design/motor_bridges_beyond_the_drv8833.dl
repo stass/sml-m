@@ -1,0 +1,16 @@
+item(id: :motor_bridges_beyond_the_drv8833, title: "The library motor is written for one bridge", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 37 writes motor for Texas Instruments' DRV8833, whose data sheet makes a state of
+    the motor of each combination of its two inputs, keeps a dead time of its own and pulls an
+    open input low, so that a change of direction through two PWM outputs that do not change
+    together needs no pause. The catalog names two more bridges that people have, the L298N
+    and the TB6612. Wanted: each one's data sheet from its maker, fetched and pinned, read for
+    what both inputs high and both low do, for a dead time, for what an open input reads, and
+    for the wiring of its enable or PWM line, which the DRV8833 does not have; then a line of
+    the guide for each that fits and a refusal in words for each that does not. Open beside it:
+    Robot.stop lets the motors coast, which is also what the end of the process does, and
+    whether a robot wants a brake, both inputs high, is not decided. The DRV8833's own run is
+    plan L1.5.
+  """).
+}

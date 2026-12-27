@@ -1,15 +1,18 @@
 item(id: :color_moves_to_a_library, title: "Color's effects are a library's and stand in the Basis", severity: :medium) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Shall Color.dim and Color.wheel leave the Basis for the library strip, while Color.rgb and Color.rgbw stay there? Recommended: yes. The alternative moves all four into a library color, and every program of colors then has the line libraries = [\"color\"].").
   body(text: """
-    Design 37's rule puts into the Basis nothing that knows a part, a pace or what a color looks
-    like to a person. Color.rgb and Color.rgbw make the u32 that the kind takes, so they are the
-    makers of a kind's value and stay: a program of plain colors names no library. Color.dim and
-    Color.wheel are effects and go to the library strip, beside fill and the candle's flicker.
-    Moving the two costs one line in the rainbow, the candle and the flames, and the edits of
-    design 29, docs/language, basis/color.sml and the differential tests of the two functions
-    (plan L1.4). ColorLed, a kind, and Bluetooth.read, write and advertise, the surface of a
-    kind, stay where they are. The outside review of design 37 recommends the same.
+    The question was whether Color.dim and Color.wheel leave the Basis for the library strip
+    while Color.rgb and Color.rgbw stay, or all four move into a library color. Both simplicity
+    reviews of design 37 advised against either: the four are arithmetic on the u32 that the
+    kind takes, know no strip, no pin and no pace, and cost no byte where they are not used; a
+    move gives one value two places to look and the first rainbow on a board's own LED a line
+    of libraries, and costs a plan row with the edits of design 29, the examples and the
+    differential tests.
+  """).
+  closed(as: :done, note: """
+    The owner's answer of 26 December 2026: Color stays whole in the Basis, rgb, rgbw, dim and
+    wheel. Design 37, "The layers", states the rule: arithmetic on a kind's value stands with
+    the kind, and a library begins where a part or a pace is known. Plan L1 has no row for a
+    move.
   """).
 }

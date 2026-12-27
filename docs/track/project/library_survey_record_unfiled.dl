@@ -8,5 +8,11 @@ item(id: :library_survey_record_unfiled, title: "The survey behind design 37 is 
     each image admitted by smlm-verify, none run. programs-1 holds the programs as the review
     read them. Wanted: the directory filed as research/2026-12-26-libraries-and-layers and the
     review under reviews, and design 37's "Costs" citing the record by path and commit.
+    With them: the two simplicity reviews of 26 December 2026 (scratch directory libraries-1,
+    opus-simplicity.md and astra-simplicity.md); the button's program of design 37 with a
+    draft of the library, built by the same compiler to 372 bytes and admitted by smlm-verify
+    (scratch directory libraries-design-2, programs); and the two files behind references F18
+    and F19 of appendix C with Arduino's sketch-build-process.md (source directories drv8833
+    and library-search-order, each with its PROVENANCE.txt).
   """).
 }

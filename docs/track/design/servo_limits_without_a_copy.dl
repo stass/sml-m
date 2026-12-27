@@ -1,0 +1,14 @@
+item(id: :servo_limits_without_a_copy, title: "A servo of other pulse limits needs a copy of the library", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    A simplicity review of design 37 asked for a way to state a servo's own pulse limits
+    without a copy of the library servo.
+  """).
+  closed(as: :dropped, note: """
+    The copy into the project is the way that design 37 has for a changed library, and the
+    servo's is two numbers of some ten lines. A second way would be limits in every call, or a
+    value that start makes, which the vocabulary keeps for a part that must be asked or told
+    something first. Servo.width is the pure function that a program with its own arithmetic
+    replaces by one line of Pwm.set.
+  """).
+}

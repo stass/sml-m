@@ -1,0 +1,26 @@
+item(id: :library_first_hour_traps, title: "What a beginner meets in the first hour with a library", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Two simplicity reviews of design 37 listed what a newcomer stumbles over. Design 37 answers
+    the line in the wrong place, the structure used without its line, and Motor used beside a
+    line that names robot alone. The rest is for the guide docs/language/libraries.md, each
+    with the library whose row of plan L1 lands it, and for two diagnostics:
+    - servo is three things, the library's name, the structure Servo and a field of the
+      entry's record, and nothing ties them: the first page shows a second servo named arm,
+      set by the same Servo.set;
+    - a library is copied as its directory; a copied servo.sml beside the program is no
+      library, and a copied robot.toml there makes smlm run find two projects;
+    - smlm new NAME inside a project makes a directory that is a project, which the build then
+      takes for the library NAME and refuses for having no structure of the name: the refusal
+      should say that the directory looks like a project; and smlm run inside a copied library
+      builds a program without main;
+    - two pads of one PWM counter are refused at load, and neighboring pads are how a person
+      wires a motor: the robot's page shows the pads that work and the load's message;
+    - a second [[process]] table takes away the main class that a file without tables has:
+      the tune's page shows both tables;
+    - a call that sleeps holds up everything else in its process: the tune that plays to its
+      end comes before the tune beside a button, and shows that a press does not cut it short;
+    - Unreachable at a library's line tells a beginner little: each library's page names the
+      call, the range and what the board must have.
+  """).
+}

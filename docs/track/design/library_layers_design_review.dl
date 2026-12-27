@@ -4,12 +4,19 @@ item(id: :library_layers_design_review, title: "Design 37, libraries and layers,
     Section 37 was written from a survey of 17 systems and from programs that build with
     today's compiler, their libraries written out before the program in one file. Its outside
     review, with a security pass, is answered in the section; no second outside round is
-    planned. Still to come before row L1.2, which is a large new mechanism: the simplicity
-    review, and the owner's answers (library_project_line, library_vocabulary_names,
-    color_moves_to_a_library, library_process_seen, library_scope_of_first_release). Section 36
-    still says that the 25 LEDs are not offered, and section 29 that the colors' arithmetic is
-    one structure of the Basis: both follow once the answers are in. The review's text lies in
-    the scratch directory and is not yet in the records repository
+    planned. Row L1.2 is a large new mechanism, so a simplicity review came before it.
+  """).
+  closed(as: :done, note: """
+    Two simplicity reviews, each with a security pass, read the section on 26 December 2026
+    and are answered in it: a library gives the structure of its name alone, the shipped
+    libraries are text inside the compiler, the listing alone tells of a project's library in
+    a shipped one's place, the button has a state and a pure step, each function of the first
+    six says what its return means, and the motor is written for a bridge whose data sheet was
+    read. The owner's answers are in (library_project_line, library_process_seen,
+    library_scope_of_first_release, library_vocabulary_names, color_moves_to_a_library). What
+    was not taken: project_library_of_a_shipped_name_refused, servo_limits_without_a_copy,
+    library_name_letter_case_on_hosts, which stays open, library_first_hour_traps and
+    motor_bridges_beyond_the_drv8833. The reviews' texts lie in the scratch directory
     (library_survey_record_unfiled).
   """).
 }

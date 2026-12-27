@@ -1,0 +1,18 @@
+item(id: :project_library_of_a_shipped_name_refused, title: "A project's library of a shipped name is taken, not refused", severity: :medium) {
+  tag(name: :design).
+  body(text: """
+    A simplicity review of design 37 asked for a refusal where a project's directory holds a
+    library of a shipped library's name, with both places and the remedy of another name: a
+    program names robot, somebody copies a directory motor into the project, and the unchanged
+    shipped robot then drives through other motor code with no word of it.
+  """).
+  closed(as: :dropped, note: """
+    Design 37 keeps the project's library before the shipped one ("How a library enters a
+    program", "Alternatives considered"). A library's name is its structure's, so a changed
+    copy under another name would need that name in every line of the program that uses it,
+    and a changed motor a copy of robot as well; a release that ships a new library would stop
+    every project that has one of its name; and Arduino and Python put a person's own first.
+    Against a directory that got there by accident stands that the source must declare the
+    structure of its name and fit every use; the listing gives each library's place.
+  """).
+}

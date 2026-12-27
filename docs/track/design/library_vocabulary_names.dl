@@ -1,7 +1,5 @@
 item(id: :library_vocabulary_names, title: "The words that every library uses", severity: :medium) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Are these the words of every library: start to wake a part, the quantity's name (acceleration, temperature, distance) or read for a reading, set for an output, readings as whole numbers in the units of design 37 (thousandths of g and of a degree, millimeters, degrees, percent), and the three failures NoAnswer, Bus and Unexpected of one type Registers.error for parts that are read through registers? Recommended: yes.").
   body(text: """
     Design 37, "The vocabulary". A program reads
     case Mpu6050.start imu of Ok sensor => ... | Err _ => ...
@@ -13,5 +11,11 @@ item(id: :library_vocabulary_names, title: "The words that every library uses", 
     software; an error type for each library, whose errors then do not pass on in one let.
     The names cost nothing to change before the first library lands and a rename of every
     library after it.
+  """).
+  closed(as: :done, note: """
+    The owner's answer of 26 December 2026: yes to start, to set for an output, to read or the
+    quantity's name for a reading, and to whole numbers in fixed units. The three cases of
+    Registers.error, NoAnswer, Bus and Unexpected, and the functions of the first six libraries
+    in design 37's table were not put to the owner one by one and stand as the design has them.
   """).
 }

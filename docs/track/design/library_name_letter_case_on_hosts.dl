@@ -1,12 +1,14 @@
 item(id: :library_name_letter_case_on_hosts, title: "A project's directory Servo stands in for the library servo on one host and not on another", severity: :low) {
   tag(name: :design).
   body(text: """
-    Design 37 looks for the directory NAME of a library in the project's own directory first,
-    and a name is lower-case. On a file system that does not tell letter cases apart, as a
-    Mac's usually is, a directory Servo of the project is found for the name servo and stands
-    in for the shipped library; on Linux and FreeBSD it is not found and the shipped one is
-    used, so one project builds two images. Wanted with plan L1.2: the directory's own
-    spelling compared with the name, and a refusal that says so, with a test on a host of each
-    sort.
+    Design 37 opens a library's file NAME/NAME.sml in the project's own directory first, and
+    a name is lower-case. On a file system that does not tell letter cases apart, as a Mac's
+    usually is, a project's Servo/Servo.sml is found for the name servo and stands in for the
+    shipped library; on Linux and FreeBSD it is not found and the shipped one is used, so one
+    project builds two images, against design 37's invariant that the image is the same on
+    every host. A simplicity review advised to state the lower-case name in the guide and
+    close this; it stays open for that invariant. Wanted with plan L1.2: the spelling that the
+    directory and the file have on the disk compared with the name, and a refusal that says so,
+    with a test on a host of each sort.
   """).
 }
