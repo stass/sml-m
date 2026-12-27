@@ -69,6 +69,8 @@ size_t	smlm_shaped_exchange_image(const smlm_exchange_t *p,
 #define	SMLM_EXCHANGE_BYTES		1	/* a byte string */
 #define	SMLM_EXCHANGE_BYTES_WORDS	18	/* the most words of objects of one */
 #define	SMLM_EXCHANGE_LIMIT		64
+/* The least heap of an app in which a class shares. */
+#define	SMLM_EXCHANGE_LEAST_HEAP	64
 #define	SMLM_EXCHANGE_SCHEMA_WORDS	9
 
 extern const uint32_t smlm_exchange_schemas[SMLM_EXCHANGE_SCHEMA_WORDS];

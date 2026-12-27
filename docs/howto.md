@@ -2899,6 +2899,14 @@ each test's comment names its seed).
   over the archive that collects at every collection point; the loader's walk
   = `test_several_classes`, `test_classes_of_slots` (test_run),
   `test_slots_times_block`, `test_fast_share` (test_load) +
+  `test_given_heap.c` (the heap a load gives sharing classes: `loader.c`
+  `settle()` = search over `lay_out()` + `smlm_engine_holds()`, the funnel's own
+  test; result `given_heap_bytes` in `smlm_app_health`; a demand asked w/o an
+  engine = at the share; trap: arenas go in units of `SMLM_ARENA_ALIGN`, heaps in
+  words, so several heaps have one demand; trap: `smlm_load` -> `smlm_engine_load`
+  -> `admit_into` -> `smlm_admit` = the deepest stack path of the RP2040's
+  ready-made firmware, 16 bytes under its stack: read `rp2040_ready.stack` after
+  a change to a frame there) +
   `changed_classes.c`; seeds `test_processes_{process_block,engine}_seed_*`,
   `test_{run,load}_{loader,process_block}_seed_*`;
   worker doubles pay by `double_fuel.h` (window, own poll, STOPPED; written

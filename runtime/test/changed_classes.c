@@ -23,6 +23,7 @@
 #include "container_samples.h"
 #include "defs.h"
 #include "engine.h"
+#include "process_block.h"
 #include "sample_devices.h"
 #include "smlm_image.h"
 #include "smlm_isa.h"
@@ -97,6 +98,20 @@ meddling_kind_identified(const smlm_kind_t kinds[], uint32_t count,
 	if (change_kinds != 0 && --change_kinds == 0)
 		memcpy(loaded, changed, sizeof(loaded));
 	return (kind);
+}
+
+/* How often the loader has laid the app out, a pass over its classes each. */
+static uint32_t layouts;
+
+bool	counted_app_layout(size_t at, uint32_t slots, uint32_t services,
+	    uint32_t timers, size_t restarts, smlm_app_layout_t *l);
+
+bool
+counted_app_layout(size_t at, uint32_t slots, uint32_t services,
+    uint32_t timers, size_t restarts, smlm_app_layout_t *l)
+{
+	layouts++;
+	return (smlm_app_layout(at, slots, services, timers, restarts, l));
 }
 
 static uint64_t
@@ -285,6 +300,48 @@ test_grown_share(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_init(&e, &arena, 1, &cfg, &port), SMLM_OK);
 	SMLM_CHECK_EQ(unit, smlm_load(e, &image, NULL, NULL), SMLM_OK);
 	free(arena.base);
+}
+
+/*
+ * A load that holds the share states its demand once, and one that does not at
+ * most once for each bit of the share's count of words, and once each for the
+ * share, the least heap and the figure it settles on; a load that succeeds lays
+ * the app out once more, to start its processes.
+ */
+static void
+test_layouts_counted(smlm_unit_t *unit)
+{
+	static const struct {
+		uint32_t	share;
+		uint32_t	room;
+		uint32_t	most;
+	} rows[] = { { 84480, 1u << 18, 2 }, { 84480, 1u << 16, 15 + 4 },
+	    { UINT32_MAX - 3, 1u << 16, 30 + 4 } };
+	const smlm_port_t port = { .now = now, .alarm = alarm,
+	    .tick_hz = 1000000 };
+	smlm_class_t class = class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
+	smlm_image_t image = { .bytes = loaded };
+	smlm_engine_t *e;
+
+	class.shares_heap = true;
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		const smlm_config_t cfg = { .apps = 1,
+		    .normal_bytes = rows[i].room };
+		smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
+
+		class.heap_space_bytes = rows[i].share;
+		image.size = image_of(&class, &class, loaded);
+		SMLM_CHECK(unit, image_of(&class, &class, changed) ==
+		    image.size);
+		SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
+		arena.base = smlm_unit_alloc(arena.bytes);
+		SMLM_CHECK_EQ(unit, smlm_init(&e, &arena, 1, &cfg, &port),
+		    SMLM_OK);
+		layouts = 0;
+		SMLM_CHECK_EQ(unit, smlm_load(e, &image, NULL, NULL), SMLM_OK);
+		SMLM_CHECK(unit, layouts >= 2 && layouts <= rows[i].most);
+		free(arena.base);
+	}
 }
 
 /* A class that comes to share a heap, in an app whose range was not judged. */
@@ -744,6 +801,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_grown_class),
 	SMLM_UNIT_CASE(test_grown_fast_class),
 	SMLM_UNIT_CASE(test_grown_share),
+	SMLM_UNIT_CASE(test_layouts_counted),
 	SMLM_UNIT_CASE(test_new_share),
 	SMLM_UNIT_CASE(test_split_class),
 	SMLM_UNIT_CASE(test_changed_start),

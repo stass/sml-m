@@ -91,7 +91,9 @@ struct smlm_demand {
 /*
  * What smlm_load() asks of the arenas for the sections of an image, set in
  * *out: the loader's one statement of it, which a host also reads to size the
- * shares of its configuration for the images it will load.  Returns SMLM_OK,
+ * shares of its configuration for the images it will load.  A class that shares
+ * a heap counts with the whole of its share, which a load gives where that much
+ * is left.  Returns SMLM_OK,
  * or the error a load of the image gives for its class table: SMLM_ERR_IMAGE
  * when it breaks a rule, and SMLM_ERR_MEMORY for a process block, or for all of
  * them together, too large for any arena.
@@ -130,7 +132,8 @@ struct smlm_grant {
  * empty slots of spawned classes follow the count, with room for their bits,
  * and the engine reads none.  An app whose image has no started class has a
  * count of 0.  held is what the load took of the record of devices, which
- * counts once the slot is filled, or NULL.
+ * counts once the slot is filled, or NULL.  given_heap_bytes is the heap of
+ * each slot of a class that shares one, 0 where none does.
  */
 typedef struct smlm_admitted smlm_admitted_t;
 
@@ -142,6 +145,7 @@ struct smlm_admitted {
 	smlm_due_times_t	 timers;
 	const smlm_binding_load_t *held;
 	uint32_t		 count;
+	uint32_t		 given_heap_bytes;
 };
 
 /*
@@ -153,11 +157,18 @@ typedef smlm_err smlm_fill_t(void *ctx, const smlm_grant_t *grant,
     smlm_admitted_t *out);
 
 /*
+ * Whether what the engine has left holds demand: the funnel's own test, which a
+ * load also asks before it settles on a demand.
+ */
+bool		smlm_engine_holds(const smlm_engine_t *e,
+    const smlm_demand_t *demand);
+
+/*
  * The one funnel of reservation.  Refuses with SMLM_ERR_UNSUPPORTED once
  * smlm_start() has activated the apps, with SMLM_ERR_APPS when every
  * app slot holds an app, and with SMLM_ERR_MEMORY when the demand passes
- * what a class has left of its share of the configuration; then takes the
- * whole demand, clears it, and calls fill on it.  When fill fails it gives
+ * what a class has left of its share of the configuration; then rounds the
+ * demand up in place, takes the whole of it, clears it, and calls fill on it.  When fill fails it gives
  * back everything it took, fills no slot and returns fill's error, and a
  * fill that succeeds without setting the code fails the same way, as
  * SMLM_ERR_IMAGE; otherwise it keeps the two blocks, gives back the
@@ -165,7 +176,7 @@ typedef smlm_err smlm_fill_t(void *ctx, const smlm_grant_t *grant,
  * nothing runs before smlm_start() activates it.  A failed call leaves the
  * engine as it found it.
  */
-smlm_err	smlm_engine_load(smlm_engine_t *e, const smlm_demand_t *demand,
+smlm_err	smlm_engine_load(smlm_engine_t *e, smlm_demand_t *demand,
     smlm_fill_t *fill, void *ctx);
 
 /*

@@ -120,7 +120,8 @@ typedef struct smlm_space smlm_space_t;
  * scheduler's (smlm_sched_wake_marked) that an app has where a class restarts
  * it.  lost says that a slot of the app is retired, so that it cannot start
  * again.  escalated says that it halted for good because a process or the app
- * could not be started again.
+ * could not be started again.  given_heap_bytes is what its load gave each slot
+ * of a class that shares a heap.
  */
 struct smlm_app_slot {
 	const smlm_code_t	*code;
@@ -131,6 +132,7 @@ struct smlm_app_slot {
 	uint32_t		 visited;
 	uint32_t		 empty;
 	uint32_t		 asker;
+	uint32_t		 given_heap_bytes;
 	bool			 restarting;
 	bool			 lost;
 	bool			 escalated;
@@ -902,13 +904,39 @@ smlm_engine_takes_app(const smlm_engine_t *e)
 	return (free_slot(e) == e->config.apps ? SMLM_ERR_APPS : SMLM_OK);
 }
 
+/*
+ * Whether what e has left holds demand, which then becomes whole units of
+ * SMLM_ARENA_ALIGN: what it takes.
+ */
+static bool
+holds(const smlm_engine_t *e, smlm_demand_t *demand)
+{
+	const size_t room = e->room[SMLM_MEMORY_NORMAL - 1];
+	uint64_t fast = 0, kept = 0, scratch = 0;
+
+	if (!grow(&fast, demand->fast, e->room[SMLM_MEMORY_FAST - 1]) ||
+	    !grow(&kept, demand->normal, room) ||
+	    !grow(&scratch, demand->scratch, room - (size_t)kept))
+		return (false);
+	*demand = (smlm_demand_t){ .fast = (size_t)fast,
+	    .normal = (size_t)kept, .scratch = (size_t)scratch };
+	return (true);
+}
+
+bool
+smlm_engine_holds(const smlm_engine_t *e, const smlm_demand_t *demand)
+{
+	smlm_demand_t whole = *demand;
+
+	return (holds(e, &whole));
+}
+
 smlm_err
-smlm_engine_load(smlm_engine_t *e, const smlm_demand_t *demand,
+smlm_engine_load(smlm_engine_t *e, smlm_demand_t *demand,
     smlm_fill_t *fill, void *ctx)
 {
 	smlm_space_t *fast_space, *normal_space;
 	smlm_admitted_t admitted;
-	uint64_t fast, kept, scratch;
 	size_t fast_mark, normal_mark, slot;
 	smlm_grant_t grant;
 	smlm_err err;
@@ -918,14 +946,7 @@ smlm_engine_load(smlm_engine_t *e, const smlm_demand_t *demand,
 		return (err);
 	/* The whole demand is checked before anything is taken. */
 	slot = free_slot(e);
-	fast = 0;
-	kept = 0;
-	scratch = 0;
-	if (!grow(&fast, demand->fast, e->room[SMLM_MEMORY_FAST - 1]) ||
-	    !grow(&kept, demand->normal, e->room[SMLM_MEMORY_NORMAL - 1]))
-		return (SMLM_ERR_MEMORY);
-	if (!grow(&scratch, demand->scratch,
-	    e->room[SMLM_MEMORY_NORMAL - 1] - (size_t)kept))
+	if (!holds(e, demand))
 		return (SMLM_ERR_MEMORY);
 
 	/*
@@ -938,9 +959,9 @@ smlm_engine_load(smlm_engine_t *e, const smlm_demand_t *demand,
 	normal_space = space_of(e, SMLM_MEMORY_NORMAL);
 	fast_mark = fast_space->used;
 	normal_mark = normal_space->used;
-	grant.normal = take(normal_space, (size_t)kept);
-	grant.fast = take(fast_space, (size_t)fast);
-	grant.scratch = take(normal_space, (size_t)scratch);
+	grant.normal = take(normal_space, demand->normal);
+	grant.fast = take(fast_space, demand->fast);
+	grant.scratch = take(normal_space, demand->scratch);
 	admitted = (smlm_admitted_t){ .code = NULL };
 	if (grant.normal != NULL && grant.fast != NULL && grant.scratch != NULL)
 		err = fill(ctx, &grant, &admitted);
@@ -960,12 +981,13 @@ smlm_engine_load(smlm_engine_t *e, const smlm_demand_t *demand,
 #endif
 		return (err);
 	}
-	normal_space->used -= (size_t)scratch;
-	e->room[SMLM_MEMORY_FAST - 1] -= (size_t)fast;
-	e->room[SMLM_MEMORY_NORMAL - 1] -= (size_t)kept;
+	normal_space->used -= demand->scratch;
+	e->room[SMLM_MEMORY_FAST - 1] -= demand->fast;
+	e->room[SMLM_MEMORY_NORMAL - 1] -= demand->normal;
 	e->apps[slot].code = admitted.code;
 	e->apps[slot].peers = admitted.peers;
 	e->apps[slot].marks = admitted.marks;
+	e->apps[slot].given_heap_bytes = admitted.given_heap_bytes;
 	if (admitted.peers != NULL) {
 		admitted.peers->app = (uint32_t)slot;
 		admitted.peers->sched = &e->sched;
@@ -1088,6 +1110,7 @@ smlm_health_app(const smlm_engine_t *e, smlm_app_id_t app,
 	if (smlm_engine_app(e, slot) == NULL)
 		return (false);
 	health.processes = smlm_engine_processes(e, slot);
+	health.given_heap_bytes = e->apps[slot].given_heap_bytes;
 	peers = e->apps[slot].peers;
 	if (e->started || (peers != NULL && peers->halted))
 		health.state = e->apps[slot].escalated ? SMLM_APP_ESCALATED :

@@ -9,7 +9,9 @@
  * statement and with the core's own sizes of the runtime's structures: a program
  * of one process, and one of as many processes as share the default memory, each
  * fit beside the engine's tables in the smallest arena that a release's
- * firmware gives.  A board's figures are printed, the time of a load among them.
+ * firmware gives.  In an arena that is short, the program of one process has the
+ * heap that is left, and in one that does not hold the least it is refused.  A
+ * board's figures are printed, the time of a load among them.
  */
 
 #include <stddef.h>
@@ -38,6 +40,9 @@
 
 enum {
 	SMALLEST_ARENA = 128 * 1024,
+	/* Too little for a program at its share, and for one at the least heap. */
+	SHORT_ROOM = 64 * 1024,
+	NO_ROOM = 8 * 1024,
 	/* A class of the default sizes at the least heap: its block. */
 	LEAST_CLASS = 16072,
 	/* A load clears what it takes, before the board's first process runs. */
@@ -145,6 +150,55 @@ least_class(void)
 	    (uint32_t)block.bytes));
 }
 
+/*
+ * The load of the program of one process with room for less than it takes at its
+ * share: its heap gives way by as much as is missing at the most, since the maps
+ * of a smaller heap are smaller too.
+ */
+static bool
+gives_way(const program_t *program, smlm_config_t config)
+{
+	const smlm_image_t image = { .bytes = program->image,
+	    .size = program->bytes };
+	smlm_app_health_t health = { .given_heap_bytes = 0 };
+	smlm_container_t container;
+	smlm_sections_t sections;
+	smlm_app_id_t app;
+	smlm_demand_t demand;
+	smlm_engine_t *engine;
+	size_t share, missing;
+	smlm_err err;
+
+	if (smlm_container_read(program->image, program->bytes, &container) !=
+	    SMLM_CONTAINER_ACCEPTED)
+		return (smlm_port_test_fail(program->name, "container", 0));
+	sections = smlm_image_sections(&container);
+	if (smlm_load_demand(&sections, &demand) != SMLM_OK)
+		return (smlm_port_test_fail(program->name, "demand", 0));
+	share = smlm_class_at(&sections, 0).heap_space_bytes;
+	missing = round_up(demand.normal) + round_up(demand.scratch) -
+	    SHORT_ROOM;
+	config.normal_bytes = SHORT_ROOM;
+	engine = smlm_port_test_engine(&config);
+	if (engine == NULL || smlm_load(engine, &image, NULL, &app) != SMLM_OK ||
+	    !smlm_health_app(engine, app, &health))
+		return (smlm_port_test_fail(program->name, "short load", 0));
+	smlm_port_test_quiesce();
+	smlm_port_test_value(program->name, "given", health.given_heap_bytes);
+	if (health.given_heap_bytes >= share ||
+	    health.given_heap_bytes < share - missing)
+		return (smlm_port_test_fail(program->name, "given",
+		    health.given_heap_bytes));
+	config.normal_bytes = NO_ROOM;
+	engine = smlm_port_test_engine(&config);
+	if (engine == NULL)
+		return (false);
+	err = smlm_load(engine, &image, NULL, NULL);
+	smlm_port_test_quiesce();
+	return (err == SMLM_ERR_MEMORY ||
+	    smlm_port_test_fail(program->name, "no room", (uint32_t)err));
+}
+
 /* Nothing here turns the device on; the port's vector table names it. */
 void
 smlm_port_test_device_irq(void)
@@ -167,5 +221,6 @@ smlm_port_test_run(void)
 		ok = smlm_port_test_report(programs[i].name,
 		    fits(&programs[i], &config) &&
 		    loads(&programs[i], &config)) && ok;
-	return (ok);
+	return (smlm_port_test_report("short room",
+	    gives_way(&programs[0], config)) && ok);
 }

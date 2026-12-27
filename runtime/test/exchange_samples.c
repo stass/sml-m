@@ -36,6 +36,12 @@ write_image(const smlm_exchange_t *p, const uint32_t *shapes,
 	for (uint32_t i = 0; i < p->class_count; i++) {
 		smlm_sample_class(&p->classes[i], entry);
 		entry += SMLM_SAMPLE_CLASS_WORDS;
+		if (p->classes[i].shares_heap) {
+			quotas[SMLM_IMAGE_APP_QUOTA_SHARED_HEAP_BYTES_OFFSET /
+			    SMLM_IMAGE_WORD_BYTES] = p->classes[i].heap_space_bytes;
+			quotas[SMLM_IMAGE_APP_QUOTA_LEAST_HEAP_BYTES_OFFSET /
+			    SMLM_IMAGE_WORD_BYTES] = SMLM_EXCHANGE_LEAST_HEAP;
+		}
 	}
 	for (uint32_t i = 0; i < restart_count; i++) {
 		const smlm_restart_t *r = &restarts[i];

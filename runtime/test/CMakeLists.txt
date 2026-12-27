@@ -1922,6 +1922,7 @@ target_link_libraries(test_spawns PRIVATE smlm_container_samples
     smlm_trace_readers)
 target_link_libraries(test_monitors PRIVATE smlm_container_samples)
 target_link_libraries(test_restarts PRIVATE smlm_container_samples)
+target_link_libraries(test_given_heap PRIVATE smlm_container_samples)
 target_link_libraries(test_turn PRIVATE smlm_container_samples)
 target_compile_definitions(test_container PRIVATE
     "SMLM_FUZZ_CONTAINER_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/container\""
@@ -2895,7 +2896,8 @@ endforeach()
 
 # An image whose bytes change inside a load (changed_classes.c): the loader
 # with its calls of admission and of the judgment of the quotas renamed to the
-# test's, which change the class table and the needs.  It passes as it is, and a
+# test's, which change the class table and the needs, and of the layout of an app
+# to one that counts them.  It passes as it is, and a
 # case of it fails without each of the loader's bounds on the second walk.
 foreach(seed_case IN ITEMS "|"
     "SMLM_LOADER_SEED_UNBOUNDED_NORMAL|test_grown_class"
@@ -2928,7 +2930,8 @@ foreach(seed_case IN ITEMS "|"
 	target_compile_definitions(${name}_loader PRIVATE
 	    smlm_admit=meddling_admit
 	    smlm_quotas_stated=meddling_quotas_stated
-	    smlm_kind_identified=meddling_kind_identified ${seed})
+	    smlm_kind_identified=meddling_kind_identified
+	    smlm_app_layout=counted_app_layout ${seed})
 	add_executable(${name} changed_classes.c
 	    $<TARGET_OBJECTS:${name}_loader>)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -3263,6 +3266,24 @@ set(spawn_seeds
     "PEERS_SEED_REFUSED_IN_RING|test_refused_leaves_rings"
     "PEERS_SEED_BEGINS_WITHOUT_ROOM|test_no_room")
 smlm_deadline_seeds(test_spawns ${spawn_seeds})
+# The heap that a load gives the classes that share one (test_given_heap.c), over
+# the archive whose blocks are larger, and with these faults: one that ends a word
+# short of the most that fits; one that fits only without the load's working
+# memory, which the reservation then refuses; one below the least heap; a share
+# too large for any block that refuses the app; a stated heap that gets the given
+# one; processes started at the share; and a refused load that keeps its blocks.
+smlm_deadline_test(test_given_heap_collects test_given_heap smlmicro_collects
+    SMLM_STRESS_COLLECT)
+smlm_deadline_case(test_given_heap_collects test_given_heap
+    test_given_heap_collects "")
+smlm_deadline_seeds(test_given_heap
+    "LOADER_SEED_HEAP_WORD_SHORT|test_every_room"
+    "LOADER_SEED_WORKING_MEMORY_LEFT_OUT|test_every_room"
+    "LOADER_SEED_NO_LEAST_HEAP|test_every_room"
+    "LOADER_SEED_HUGE_SHARE_REFUSED|test_huge_share"
+    "LOADER_SEED_STATED_HEAP_CHANGED|test_every_room"
+    "LOADER_SEED_SHARE_READ_AGAIN|test_every_room"
+    "ENGINE_SEED_KEEP_MARKS|test_same_after_refusals")
 # And so do monitors (test_monitors.c): one that waits for an end that is past, or
 # for a process that has yet to begin; one that the cleanup tells again; any end
 # that tells every monitor; a watcher that sleeps through the end; one that has

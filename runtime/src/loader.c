@@ -34,6 +34,10 @@
  * slots an image has is its own statement, bounded by the engine's shares
  * before the load does work for each.
  *
+ * A class that shares a heap states no size of its own: the app's figures bound
+ * it, and the load gives each slot of such a class one figure, the greatest
+ * between the bounds with which the engine holds the whole load.
+ *
  * The slots of the started classes come first, class by class in the order of
  * the table, and those of the spawned ones follow in the same way: the
  * scheduler learns of the first alone, so an empty slot is in none of its
@@ -63,8 +67,9 @@
  * bytes of the NORMAL block before them; slots, how many slots its classes
  * have, started, how many of them start, services, how many of its classes
  * have one, timers, how many timer entries its slots have, and started_timers,
- * how many of those the started ones have; and end, the
- * bytes of the grant they end at, as reserved.  app is the figures that the
+ * how many of those the started ones have; heap, the heap of each slot of a
+ * class that shares one; and end, the bytes of the grant they end at, as
+ * reserved.  app is the figures that the
  * plan judged, needs_at where the kinds of the classes' needs lie among the
  * tables, and binding what binds the needs to devices.
  */
@@ -89,6 +94,7 @@ typedef struct load {
 	uint32_t		 tick_hz;
 	/* The most registration slots of a process of any class. */
 	uint32_t		 registrations;
+	uint32_t		 heap;
 	smlm_app_figures_t	 app;
 	size_t			 needs_at;
 	smlm_binding_load_t	 binding;
@@ -146,7 +152,12 @@ static smlm_err	load_image(smlm_engine_t *e, const smlm_image_t *image,
     load_t *load, smlm_device_refusal_t *refusal);
 static const smlm_kind_t **needs_of(const load_t *load,
     const smlm_grant_t *grant);
-static smlm_err	plan(load_t *load, smlm_demand_t *demand);
+static smlm_err	plan(load_t *load);
+static bool	lay_out(load_t *load, uint32_t heap, smlm_demand_t *demand);
+static bool	fits(const smlm_engine_t *e, load_t *load, uint32_t heap,
+    smlm_demand_t *demand);
+static bool	settle(const smlm_engine_t *e, load_t *load,
+    smlm_demand_t *demand);
 static bool	sound(const smlm_restart_t *stated);
 static bool	restarts_app(const smlm_restart_t *stated);
 static bool	restarts(const load_t *load, uint32_t index, uint32_t *next,
@@ -312,8 +323,8 @@ restarts(const load_t *load, uint32_t index, uint32_t *next,
 
 /*
  * Lays out the blocks of class index of the load after those l holds, in the
- * memory class it names.  A class that shares a heap has the share that was
- * judged.  False when a block, or the layout with them, is too large for any
+ * memory class it names.  A class that shares a heap has the one that the load
+ * gives.  False when a block, or the layout with them, is too large for any
  * arena, and for a class that shares where none did when that was judged.
  */
 static bool
@@ -321,10 +332,15 @@ place(const load_t *load, uint32_t index, smlm_app_layout_t *l, placed_t *out)
 {
 	out->class = smlm_class_at(&load->sections, index);
 	if (out->class.shares_heap) {
-		if (load->app.shared_heap_bytes == 0)
+		if (load->heap == 0)
 			return (false);
-		out->class.heap_space_bytes = load->app.shared_heap_bytes;
+		out->class.heap_space_bytes = load->heap;
 	}
+#ifdef SMLM_LOADER_SEED_STATED_HEAP_CHANGED
+	/* Seeded fault: a class that states its heap gets the shared one. */
+	if (load->heap != 0)
+		out->class.heap_space_bytes = load->heap;
+#endif
 #ifndef SMLM_LOADER_SEED_MEMORY_IGNORED
 	out->memory = out->class.memory == SMLM_IMAGE_PROCESS_MEMORY_FAST ?
 	    SMLM_MEMORY_FAST : SMLM_MEMORY_NORMAL;
@@ -340,7 +356,7 @@ place(const load_t *load, uint32_t index, smlm_app_layout_t *l, placed_t *out)
 }
 
 /*
- * Starts the processes of the started classes in the blocks plan() laid out in
+ * Starts the processes of the started classes in the blocks lay_out() placed in
  * the grant, and makes those of the spawned classes ready for one to begin in,
  * by the same walk of the class table.  The walk reads each
  * class again, and writes no block that ends past what the load reserved and
@@ -394,6 +410,7 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 	if (load->registrations > 0)
 		peers->registrations = load->registrations;
 	services = (void *)(normal + l.services_at);
+	out->given_heap_bytes = load->heap;
 	out->peers = peers;
 	out->ready = (void *)(normal + l.ready_at);
 	out->timers = smlm_due_times(normal + l.timers_at, load->timers);
@@ -766,17 +783,13 @@ hand_devices(const load_t *load, const smlm_class_t *c,
 	return (held);
 }
 
-/*
- * Judges the class table, counts its slots and lays out the blocks of each
- * class, and states in *demand what the whole load takes.
- */
+/* Judges the class table and counts what the load takes beside the blocks. */
 static smlm_err
-plan(load_t *load, smlm_demand_t *demand)
+plan(load_t *load)
 {
 	const smlm_sections_t *sections = &load->sections;
 	smlm_refusal_t refusal;
 	smlm_class_t c;
-	placed_t p;
 	uint64_t timers = 0, started_timers = 0, restart_bytes = 0;
 	uint64_t open_words = 0;
 	bool app_restarts = false;
@@ -792,22 +805,18 @@ plan(load_t *load, smlm_demand_t *demand)
 	 * constant section below 2^31 bytes, and zero for a section too large
 	 * to admit.
 	 */
-	*demand = (smlm_demand_t){
-		.normal = round_up(sizeof(smlm_code_storage_t)) +
-		    smlm_admission_start_words(sections->constants_bytes) *
-		    sizeof(uint32_t),
-		.scratch = smlm_admission_scratch_bytes(sections),
-	};
-	load->scratch = demand->scratch;
+	load->tables = round_up(sizeof(smlm_code_storage_t)) +
+	    smlm_admission_start_words(sections->constants_bytes) *
+	    sizeof(uint32_t);
+	load->scratch = smlm_admission_scratch_bytes(sections);
 	if (sections->class_count == 0)
 		return (SMLM_OK);
 	if (smlm_class_needs(&load->app) != 0) {
-		load->needs_at = round_up(demand->normal);
+		load->needs_at = round_up(load->tables);
 		/* At most 2^24 needs. */
-		demand->normal = load->needs_at +
+		load->tables = load->needs_at +
 		    smlm_class_needs(&load->app) * sizeof(smlm_kind_t *);
 	}
-	load->tables = demand->normal;
 	/* Fewer than 2^16 classes of fewer than 2^16 slots: below 2^32. */
 	for (uint32_t i = 0; i < sections->class_count; i++) {
 		c = smlm_class_at(sections, i);
@@ -856,23 +865,108 @@ plan(load_t *load, smlm_demand_t *demand)
 	    load->marks_bytes)
 		return (SMLM_ERR_MEMORY);
 	load->restart_bytes = (size_t)restart_bytes;
+	return (SMLM_OK);
+}
+
+/*
+ * Lays out the blocks of the planned load with heap as the heap of each slot
+ * that shares one, and states in *demand what the whole load then takes, which
+ * never falls as heap grows.  False when that is too large for any arena.
+ */
+static bool
+lay_out(load_t *load, uint32_t heap, smlm_demand_t *demand)
+{
+	const uint32_t classes = load->sections.class_count;
+	placed_t p;
+
+	load->heap = heap;
+	*demand = (smlm_demand_t){ .normal = load->tables,
+	    .scratch = load->scratch };
+	if (classes == 0)
+		return (true);
 	if (!smlm_app_layout(load->tables, load->slots, load->services,
 	    load->timers, behind_slots(load), &load->end))
-		return (SMLM_ERR_MEMORY);
-	for (uint32_t i = 0; i < sections->class_count; i++)
+		return (false);
+	for (uint32_t i = 0; i < classes; i++)
 		if (!place(load, i, &load->end, &p))
-			return (SMLM_ERR_MEMORY);
+			return (false);
 	demand->normal = load->end.normal;
 	demand->fast = load->end.fast;
-	return (SMLM_OK);
+	return (true);
+}
+
+/* Whether e holds the load with heap for each slot that shares one. */
+static bool
+fits(const smlm_engine_t *e, load_t *load, uint32_t heap,
+    smlm_demand_t *demand)
+{
+#ifndef SMLM_LOADER_SEED_WORKING_MEMORY_LEFT_OUT
+	return (lay_out(load, heap, demand) && smlm_engine_holds(e, demand));
+#else
+	/* Seeded fault: the reservation refuses what this chose. */
+	smlm_demand_t kept;
+
+	if (!lay_out(load, heap, demand))
+		return (false);
+	kept = *demand;
+	kept.scratch = 0;
+	return (smlm_engine_holds(e, &kept));
+#endif
+}
+
+/*
+ * Lays out the load with the greatest heap of the image's range with which e
+ * holds it; false where e does not hold it with the least.  The two figures were
+ * judged: whole words, the least at most the share, and both 0 where no class
+ * shares.
+ */
+static bool
+settle(const smlm_engine_t *e, load_t *load, smlm_demand_t *demand)
+{
+#ifndef SMLM_LOADER_SEED_NO_LEAST_HEAP
+	uint32_t held = load->app.least_heap_bytes;
+#else
+	/* Seeded fault: a load gives less than the image can live with. */
+	uint32_t held = SMLM_IMAGE_WORD_BYTES;
+#endif
+	uint32_t refused = load->app.shared_heap_bytes, heap;
+#ifndef SMLM_LOADER_SEED_HEAP_WORD_SHORT
+	const uint32_t apart = SMLM_IMAGE_WORD_BYTES;
+#else
+	/* Seeded fault: the search ends a word early. */
+	const uint32_t apart = 2 * SMLM_IMAGE_WORD_BYTES;
+#endif
+
+#ifdef SMLM_LOADER_SEED_HUGE_SHARE_REFUSED
+	/* Seeded fault: a share past the layout's limit is taken for a refusal. */
+	if (!lay_out(load, refused, demand))
+		return (false);
+#endif
+	if (fits(e, load, refused, demand))
+		return (true);
+	if (!fits(e, load, held, demand))
+		return (false);
+	while (refused - held > apart) {
+		heap = held + (refused - held) / (2 * SMLM_IMAGE_WORD_BYTES) *
+		    SMLM_IMAGE_WORD_BYTES;
+		if (fits(e, load, heap, demand))
+			held = heap;
+		else
+			refused = heap;
+	}
+	/* The figure tried last may be one that did not fit. */
+	return (lay_out(load, held, demand));
 }
 
 smlm_err
 smlm_load_demand(const smlm_sections_t *sections, smlm_demand_t *out)
 {
 	load_t load = { .sections = *sections };
+	smlm_err err = plan(&load);
 
-	return (plan(&load, out));
+	if (err == SMLM_OK && !lay_out(&load, load.app.shared_heap_bytes, out))
+		err = SMLM_ERR_MEMORY;
+	return (err);
 }
 
 /* The load of image, whose policy stands; *refusal is set by a device's rule. */
@@ -905,7 +999,7 @@ load_image(smlm_engine_t *e, const smlm_image_t *image, load_t *load,
 	load->sections = smlm_image_sections(&container);
 	load->sections.kinds = smlm_engine_kinds(e, &load->sections.kind_count);
 	load->tick_hz = smlm_engine_tick_hz(e);
-	err = plan(load, &demand);
+	err = plan(load);
 	if (err == SMLM_OK)
 		err = check_bindings(load, refusal);
 	if (err == SMLM_OK)
@@ -914,6 +1008,12 @@ load_image(smlm_engine_t *e, const smlm_image_t *image, load_t *load,
 		err = bind_needs(load, refusal);
 	if (err == SMLM_OK)
 		err = check_units(load, refusal);
+	if (err == SMLM_OK && !settle(e, load, &demand))
+		err = SMLM_ERR_MEMORY;
+#ifdef SMLM_LOADER_SEED_SHARE_READ_AGAIN
+	/* Seeded fault: the processes are started at the share. */
+	load->heap = load->app.shared_heap_bytes;
+#endif
 	if (err == SMLM_OK)
 		err = smlm_engine_load(e, &demand, admit_into, load);
 	return (err);

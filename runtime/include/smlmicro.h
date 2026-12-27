@@ -687,6 +687,8 @@ enum {
  * places of those that its program starts, up to the last that has held one.
  * quiet, 1 or 0, says that the engine owes the app nothing: each process that
  * ended is cleaned up, and none of a stopped app has still to be ended.
+ * given_heap_bytes is the heap that the load gave each process whose class
+ * states none, and 0 in an app whose classes all state theirs.
  */
 typedef struct smlm_app_health smlm_app_health_t;
 
@@ -694,6 +696,7 @@ struct smlm_app_health {
 	uint32_t	state;
 	uint32_t	processes;
 	uint32_t	quiet;
+	uint32_t	given_heap_bytes;
 };
 
 /*
@@ -793,6 +796,7 @@ SMLM_LAYOUT_CHECK(policy_count,
 SMLM_LAYOUT_CHECK(policy_size, sizeof(smlm_policy_t) == 2 * SMLM_PTR + 8);
 SMLM_LAYOUT_CHECK(name_size, sizeof(smlm_name_t) == 36);
 SMLM_LAYOUT_CHECK(refusal_size, sizeof(smlm_device_refusal_t) == 156);
+SMLM_LAYOUT_CHECK(app_health_size, sizeof(smlm_app_health_t) == 16);
 SMLM_LAYOUT_CHECK(process_health_size, sizeof(smlm_process_health_t) ==
     (SMLM_PTR + 28 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
 SMLM_LAYOUT_CHECK(port_now, offsetof(smlm_port_t, now) == SMLM_PTR);
@@ -875,8 +879,11 @@ smlm_err	smlm_verify(const void *image, size_t bytes, void *scratch,
  * Validates an app's image against policy and reserves everything it needs;
  * starts nothing.  A load that fails gives back everything it took.  An
  * app has a process for each process class of its image, which gets its stack
- * and its object memory in the sizes the class states, and what does not fit
- * the NORMAL share is SMLM_ERR_MEMORY.  This build takes one image, and an
+ * and its object memory in the sizes the class states.  A class that states no
+ * heap gets one between the two bounds of its image, the largest with which
+ * the app fits: smlm_health_app() says how much.  What does not fit the
+ * shares, with that heap at its least, is SMLM_ERR_MEMORY.  This build takes one
+ * image, and an
  * image that needs a part this build does not load is SMLM_ERR_UNSUPPORTED, as
  * is a load after smlm_start().  A load that succeeds writes the app's identity
  * to *out, unless out is null.  Each need of the image is bound to a device of

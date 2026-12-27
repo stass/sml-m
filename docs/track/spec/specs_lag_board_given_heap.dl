@@ -19,7 +19,7 @@ item(id: :specs_lag_board_given_heap, title: "spec/budget, spec/slot and spec/tr
     spec/trace (with trace_load_replay): an input record of a load with the entry's number and
     the grant, written at the capacity phase of an entry with a shared heap; the reader's
     grammar places at most one after the entry's storage record; a replay takes it as given.
-    The figure's name in the health, the report and the trace is to differ from `grant`, which
-    the trace uses for a run's fuel and policy for what it allows.
+    The figure's name in the report and the trace is to follow the health's, given_heap_bytes,
+    and not `grant`, which the trace uses for a run's fuel and policy for what it allows.
     """).
 }
