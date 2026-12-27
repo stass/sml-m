@@ -10,7 +10,10 @@ item(id: :microbit_leds, title: "The micro:bit V2's 25 LEDs need a scan that no 
     for this board that does the scan with a timer and a PWM unit (nordic,nrf-led-matrix). The
     LEDs have one color and are no ColorLed.strip, so the word for programs is open.
     Until then a program shows nothing on the board alone, and a first blink needs an LED at a ring.
+    The owner's direction, 26 December 2026: the base gives the raw pads, and what makes a screen of
+    them is a library in the language. So the board's table names the five rows and five columns,
+    as CircuitPython's does, and a process of the library scans them. A scan in the firmware comes
+    only if the board shows that the process flickers beside one that computes.
   """).
-  asks(question: "What do programs get for the micro:bit's 25 LEDs? (a) A kind of its own for a small matrix of one color, designed as the panel's was: recommended, since the LEDs are what the board is known for. (b) The five rows as plain outputs beside the columns, now, so that a program lights one LED or scans by itself: cheap, but a program that waits or computes makes it flicker, and the names go again when (a) comes. (c) Nothing in 0.1.").
   tag(name: :design).
 }
