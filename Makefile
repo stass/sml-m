@@ -230,7 +230,8 @@ check-gen:
 # The board runners' host side: the run reader and writers
 # (tools/board/run_format.rb, from spec/run), their funnel for target output,
 # each runner's cases with its debugger and the board stood in for, the
-# replay of each reader's fuzz findings, and the board suite's own checks.
+# replay of each reader's fuzz findings, and the board suite's own checks; and what
+# of the stack bound no firmware shows.
 check-runner:
 	$(RUBY) tools/board/test_run_format.rb
 	$(RUBY) tools/zephyr/test_build.rb
@@ -238,6 +239,7 @@ check-runner:
 	$(RUBY) tools/zephyr/test_empty_slot.rb
 	$(RUBY) tools/size/test_archives.rb
 	$(RUBY) tools/archive/test_archive.rb
+	$(RUBY) runtime/ports/arm-m/test_stack_bound.rb
 	$(RUBY) tools/board/test_measurements.rb
 	$(RUBY) tools/board/test_program_figures.rb
 	$(RUBY) tools/board/test_programs.rb

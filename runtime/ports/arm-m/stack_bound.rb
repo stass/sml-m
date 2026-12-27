@@ -794,7 +794,7 @@ module StackBound
     raise Error, "#{priorities} has #{bytes.size} priorities for #{entries.lines.size} lines" if bytes.size != entries.lines.size
 
     of = entries.lines.zip(bytes).group_by(&:first).transform_values { |pairs| pairs.map(&:last).uniq }
-    others = [nil, entries.stack_top & ~1, entries.reset, *entries.exceptions]
+    others = [nil, entries.reset, *entries.exceptions]
     of.select { |start, found| found.one? && !others.include?(start) }.keys.group_by { |start| of[start] }.values
   end
 

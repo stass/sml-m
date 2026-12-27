@@ -1,4 +1,5 @@
 item(id: :stack_bound_stack_top_as_handler, title: "The stack bound takes an interrupt's handler that starts at the stack's top for an exception's", severity: :low) {
+  closed(as: :done, note: "The stack pointer is a field of its own beside the handlers; test_stack_bound.rb has the case. The panel's handler of rp2350_interstate75w_generators is in its priority's group again.").
   body(text: """
     `levels` of runtime/ports/arm-m/stack_bound.rb counts the first word of the vector table, the
     initial stack pointer, among the exceptions' handlers. On the RP2040 and the RP2350 the code
