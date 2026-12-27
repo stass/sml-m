@@ -5021,6 +5021,12 @@ Run from repo root.
   (`llvm-objcopy -O binary`) of every ELF against the base's, never `cmp` of ELFs
   (debug info has lines + paths). A moved toolchain file: delete `DIR/runtime/<port>`,
   CMake keeps the old path.
+* RP2350 by hand, from SRAM: `picotool load -x X.elf`, nothing goes to flash when every
+  load address is SRAM's. Traps: watchdog armed before anything that could hang, else a
+  hang needs a hand; switching a hub's port may not cut a board's power; the converter's reset
+  waits for its clock; on Hazard3 the ROM's table holds jumps, so its lookup is
+  0x7dfa, not 0x7df8; an image w/o a stated heap wants 100 KB of the engine's memory;
+  no console: `picotool info -d` shows the reboot's second parameter.
 * RP2040 firmware (`runtime/ports/rp2040/`, in `check-rp2040`, build only):
   `startup.c` (3 phases: flash-resident watchdog rule + crystal, copy to
   SRAM, then SDK clocks/PLL + MPU guard), `rp2040.ld` (stage 2, vectors,

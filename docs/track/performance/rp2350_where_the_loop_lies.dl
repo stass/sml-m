@@ -1,0 +1,16 @@
+item(id: :rp2350_where_the_loop_lies, title: "Where the interpreter's loop lies in the RP2350's memory", severity: :low) {
+  tag(name: :hypothesis).
+  tag(name: :portability).
+  body(text: """
+    On the Pico 2 at 150 MHz, Cortex-M33, goto, everything in SRAM, seven measured programs take
+    16.5 to 19.9 cycles for a unit of fuel. The runtime outside of the loop compiled for speed
+    instead of size changes no program by more than 0.3 percent and adds 8 KB, so size it is, as
+    on the RP2040. The figures wait for the records (rp2350_evidence_into_records).
+    """).
+  idea(name: :loop_in_the_pinned_cache,
+       claim: "The loop in the flash's cache of 16 KB, pinned as memory, saves cycles, since its fetches then leave the port and the banks of SRAM to the loads; settled on the Pico 2 by the same programs with the loop in either place",
+       verdict: :confirmed, evidence: "0.4 to 3.3 percent fewer cycles in each of seven programs (richards 1.9, bounce 0.4, list 3.3, queens 2.9, towers 2.9, binary-trees 1.1, a fire of 64 by 32 LEDs 2.5). Not worth taking: the loop needs 10.7 KB of the 16 KB, and images are read in place from the flash behind that cache, which the measurement did not have, its images lying in SRAM.").
+  idea(name: :loop_and_data_in_different_halves,
+       claim: "The loop in one of SRAM's two striped halves and the stack, the heap and the constants in the other save part of what the pinned cache saves and cost no memory; settled on the Pico 2 by the same programs with the linker script's order changed",
+       verdict: :untested, evidence: "").
+}

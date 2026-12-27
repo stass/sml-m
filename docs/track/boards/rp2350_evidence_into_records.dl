@@ -20,6 +20,11 @@ item(id: :rp2350_evidence_into_records, title: "What was read from the RP2350 bo
     for the RISC-V set and beside it for the Cortex-M33: 127,489 and 137,751 under computed
     goto, 127,818 and 135,438 under the switch, 146,711 and 156,085 under tail calls.
 
+    And the first firmwares on the Pico 2, a probe from SRAM alone in the M33 mode (source: commit
+    51e84eccf of a branch that is not landed, which goes into the record): the app test, the float
+    vectors, the ways back to the loader, the stack limit, and seven programs in cycles by strategy
+    and by where the loop lies, with the compiler and the flags of each.
+
     To file: these as records, with the tools' versions and the sources' SHA-256, the two
     archives of the ROM's source among them (design references H77 and H78), and design 35's
     "Evidence, and its limit" changed to cite them. Plan row P1.4 adds the first board's own.

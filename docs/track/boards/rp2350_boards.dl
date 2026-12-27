@@ -16,7 +16,21 @@ item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, f
     flash is not among them: plan row P1.5 writes it first, after the model of plan row P1.3b
     has passed (rp2350_lollipop_block_loop_a2) and with the owner's leave.
 
-    No firmware of ours has run on the chip. Read and not shown, each with the row that shows it:
+    A probe of the M33 mode that runs from SRAM alone has run on the Pico 2 of revision A2, with nothing written to its flash. Seen
+    there, 26 December 2026: the shared app test and the 523 float vectors pass under all three
+    strategies; the system clock is 150 MHz by the counter; the core's cycle counter exists and
+    agrees with its SysTick; the stack limit register faults at the start of SRAM, and in
+    the middle of the stack with no word below it changed. The probe's source and figures wait
+    for the records (rp2350_evidence_into_records). The runtime with the console, the tests
+    and the measurement takes 127 KB of code. Compiled programs take 3 to 7 percent fewer cycles
+    than on the nRF54L15 by goto, which is the fastest of the three but on bounce, where tail
+    calls take 0.3 percent less. The converter's reset never reports its end while the converter
+    has no clock. The register that names the reason of the chip's last reset keeps "power-on"
+    through every reset by the watchdog that leaves the oscillators, so a firmware tells a
+    watchdog's reset by the watchdog's own reason register. The probe's notes in the watchdog's
+    scratch registers 0 and 1 passed through the ROM, picotool and a watchdog's reset.
+
+    Read and not shown, each with the row that shows it:
     that a mark of ours in the watchdog's scratch register 4 passes through the ROM, and that
     the choice of cores survives a watchdog's reset, read from the datasheet and from the ROM's
     source of revisions A2 and A4 (P1.4b, P1.5, P1.14); that a board's flash part reads right at
@@ -24,8 +38,7 @@ item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, f
     one DMA channel copies into the other, and what the panel's enable line does through a
     reset (P1.9); the arena, about 420 KiB in the M33 mode by computation from the RP2040's
     firmware (P1.3); the ROM's time before the firmware and the second pass of the ROM in the
-    RISC-V mode (P1.7, P1.14); whether the M33 has its trace unit's count of cycles, which the
-    datasheet lists and a field of the unit denies (P1.7).
+    RISC-V mode (P1.7, P1.14).
 
     The runtime for Hazard3's instruction set has run on QEMU's 32-bit RISC-V machine alone
     (plan row P1.11 makes that a check): the shared test of compiled programs and the float
@@ -34,10 +47,6 @@ item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, f
     Not shown by it, and left to P1.13 and P1.14: the core's own interrupt controller with the
     nesting of four priorities, the core's fault on an unaligned access, which QEMU carries out
     instead, and the ROM's start of a RISC-V file.
-
-    Moves with P1.2: the nRF54L15's core build, its helper list and qualification, the stack limit
-    register and the FPU's modes go to places that both ports use; the nRF54L15's division of RAM
-    stays that port's.
 
     On 24 December 2026 the owner asked about the Pimoroni Pico LiPo 2 XL W and held it not very
     useful then. That board's radio hangs on a wireless module that needs a driver and the

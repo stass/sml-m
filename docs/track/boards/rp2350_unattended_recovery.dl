@@ -7,9 +7,15 @@ item(id: :rp2350_unattended_recovery, title: "An RP2350 firmware that hangs befo
     with no hand, by design 23's rule. Before the arming, in the port's first instructions, and
     after an installation that was cut, only BOOT held at a reset is promised; on revision A2
     that too depends on the flash (rp2350_lollipop_block_loop_a2). The boards hang on a USB hub
-    of the development Mac whose ports can be switched off and on, and a hand is there only
-    sometimes. The RP2040's items rp2040_unattended_recovery and rp2040_test_load_to_sram have
+    of the development Mac whose ports can be switched off and on, but switching one does not cut
+    the Pico 2's power, and a hand is there only sometimes. The RP2040's items rp2040_unattended_recovery and rp2040_test_load_to_sram have
     the same question for that chip.
+
+    Shown on the Pico 2, flash empty, with a firmware in SRAM that arms the watchdog of 8 s first:
+    a hang with interrupts on or masked is back in the loader after 9.2 s; an undefined
+    instruction and a stack over its limit after 1.1 s, by the fault handler's reset; a byte on
+    the console after half a second, also while the program hangs with interrupts on; and 1200
+    baud. Both sets of what the watchdog resets work, with the oscillators and without them.
 
     What is different here: a chip whose flash holds no firmware enters the loader by itself at
     every power-up, and the Pico 2 is empty. Plan row P1.4 therefore runs the first firmware
@@ -23,11 +29,17 @@ item(id: :rp2350_unattended_recovery, title: "An RP2350 firmware that hangs befo
     """).
   idea(name: :sram_load_over_empty_flash,
        claim: "A test firmware that picotool loads into SRAM and starts, on a board whose flash is empty, runs the port's start but for the ROM's reading of flash, and when it hangs before the watchdog is armed, switching the hub's port off and on returns the board to its loader with no hand; settled on the Pico 2 by a firmware built to hang in its first instruction, ten times (plan row P1.4)",
-       verdict: :untested, evidence: "").
+       verdict: :refuted, evidence: "Switching the hub's port does not cut the power of the Pico 2, so it cures no hang. The rest of the claim holds: picotool loads and starts a firmware in SRAM, and one that has armed the watchdog came back every time.").
   idea(name: :rule_in_the_definitions_page,
        claim: "With the image definition, the reset entry and the whole of the watchdog rule's code in the first page of the file, an installation that was cut after that page arms the watchdog before it reaches code that is missing, so it ends in the loader with no hand; settled by a file cut after each page on the Interstate 75 W, which reaches the loader each time, and by the size of the rule's code against a page",
        verdict: :untested, evidence: "").
   idea(name: :rom_hash_of_the_firmware,
        claim: "A hash of the firmware in its image definition, which the ROM checks before it starts it (datasheet 5.1.8), leaves a cut installation in the loader with no hand, at the cost of the ROM's hash of the whole firmware at every start; settled by the ROM's time before the firmware with and without it on a board, and by what a load map in the block asks of the file's maker",
+       verdict: :untested, evidence: "").
+  idea(name: :every_watchdog_reset_asks_for_the_loader,
+       claim: "A firmware that puts into the watchdog's scratch registers 2 to 7, when it arms the watchdog, what the ROM's own reboot into its loader puts there comes back in the loader after any reset by the watchdog, whatever the flash holds and with no mark that a next start must read; read from the ROM's source (varm_apis.c, the reboot), settled on a board whose flash holds a firmware by a hang and by a fault",
+       verdict: :untested, evidence: "").
+  idea(name: :flash_registers_shut_to_the_firmware,
+       claim: "A firmware that takes the flash's interface, its cache's control, its pads and the one-time memory from both cores and from DMA in the chip's access control, early in its start, faults on any access to them and still reaches the loader by the ROM's reboot and by the watchdog, so that no error of ours writes the flash or a fuse where the firmware has no such business; settled on the Pico 2 by a load of one such register, which must end in the fault's note, and by the ways back",
        verdict: :untested, evidence: "").
 }
