@@ -124,3 +124,8 @@ val refuse_without : t -> string -> line:string -> ('a, unit, string, 'b) format
 val table : t -> string -> header:string -> t option
 
 val tables : t -> string -> header:string -> t list option
+
+(** [inner_table_with key top] is the first table beneath the top level, at any
+    depth and in arrays and braces too, that states [key].  A refusal calls it by
+    the header that a file would give it. *)
+val inner_table_with : string -> t -> t option

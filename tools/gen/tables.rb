@@ -101,10 +101,10 @@ module Gen
   # Where a specification's tables are. path: its file; uses: files of
   # facts it shares with another specification, which its program loads
   # before path; constants: a relation of (name, value) rows, or several;
-  # texts: one whose values are strings, for a specification read in C
-  # alone; enums: relations whose rows become an enumeration, named by the `name` column
-  # and encoded by the `key` column, and, with of_layouts, whose members name
-  # layouts; layouts: the shape of the spec's `layout` and `field` relations,
+  # texts: one whose values are strings; enums: relations whose rows become an
+  # enumeration, named by the `name` column and encoded by the `key` column,
+  # and, with of_layouts, whose members name layouts; layouts: the shape of the
+  # spec's `layout` and `field` relations,
   # :sized (each layout states its bytes and each field its offset and size),
   # :indexed (fields are numbered and typed, and the spec derives `offset`,
   # `fixed_bytes`, `carry` and `max_carry`, and names the codes of an
@@ -297,6 +297,14 @@ module Gen
     Source.new(
       spec: :budget, path: "spec/budget/budget.dl", uses: [], section: "defaults",
       constants: :class_default, enums: [], layouts: false
+    ),
+    # The key that names libraries, the form of a name and the most libraries
+    # of a build: the compiler alone reads a project file.
+    Source.new(
+      spec: :library, path: "spec/budget/library.dl", uses: [], languages: %w[ocaml],
+      constants: :library_bound, texts: :library_text,
+      enums: [EnumSource.new(relation: :name_character, name: :sort)],
+      layouts: false
     ),
     # The app slot: the ready-made firmware reads its header and writes the
     # report's lines; smlm writes the header and reads the lines. With it the

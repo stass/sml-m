@@ -1,0 +1,95 @@
+# SMLMicro budget: the libraries that a project file names. Checked alone: it
+# reads no other file of this specification, and the ledger none of it.
+#
+# A project file, a program's or a library's, may state one key above its
+# tables: libraries, a list of names, as libraries = ["servo", "strip"]. A
+# library is a directory of such a name. The name's form is judged before any
+# file is opened, and no name of that form is a path: it can hold neither a
+# separator nor a parent.
+#
+# The facts are what one build reads: its project files, with the names and the
+# keys that they state.
+
+# ---------------------------------------------------------------------------
+# The form of a name, and the bound.
+# ---------------------------------------------------------------------------
+
+# The characters of a name, by their sort. Any may stand in it, and one whose
+# sort `begins` is its first.
+relation name_character(sort: symbol, characters: string, begins: 0..1)
+  lone per sort, lone per characters.
+name_character(sort: :letter, characters: "abcdefghijklmnopqrstuvwxyz", begins: 1).
+name_character(sort: :digit, characters: "0123456789", begins: 0).
+
+# The most libraries of one build, whoever names them. The names of one file and
+# the bytes of one source have no bound here: each is within what the file that
+# holds it may have.
+relation library_bound(name: symbol, value: integer) lone per name.
+library_bound(name: :most_libraries, value: 64).
+
+# The key, as a file spells it.
+relation library_text(name: symbol, value: string) lone per name.
+library_text(name: :key, value: "libraries").
+
+# ---------------------------------------------------------------------------
+# What a build reads.
+# ---------------------------------------------------------------------------
+
+relation file_owner(id: symbol).
+file_owner(id: :program).
+file_owner(id: :library).
+
+relation project_file(id: symbol, owner: file_owner) lone per id.
+
+# A key or a table at the top level of a file, and a key inside a table, which
+# is known by its header. A line that follows a header is the table's: the
+# grammar of the file gives it to no other.
+relation file_key(file: project_file, key: string).
+relation table_key(file: project_file, table: string, key: string).
+
+# A name in the list of a file. One that the list holds twice is named once.
+relation library_named(file: project_file, name: string).
+
+# A library of the build: one, however many files name it.
+relation library(name: string).
+library(name: n) if library_named(name: n).
+
+# ---------------------------------------------------------------------------
+# The rules.
+# ---------------------------------------------------------------------------
+
+# The characters of a name, one by one.
+relation character_at(name: string, at: integer, character: string)
+  lone per (name, at).
+character_at(name: n, at: 1, character: substr(n, 1, 1)) if library(name: n), n != "".
+character_at(name: n, at: p + 1, character: substr(n, p + 1, 1)) if
+  character_at(name: n, at: p), p < length(n).
+
+relation allowed_at(name: string, at: integer).
+allowed_at(name: n, at: p) if
+  character_at(name: n, at: p, character: c), name_character(characters: s), index(s, c) > 0.
+
+relation name_begins(name: string).
+name_begins(name: n) if
+  character_at(name: n, at: 1, character: c), name_character(characters: s, begins: 1), index(s, c) > 0.
+
+# An empty name begins with nothing.
+forbid library_name_begins_otherwise if
+  library_named(file: f, name: n), not name_begins(name: n).
+
+forbid library_name_character if
+  library_named(file: f, name: n), character_at(name: n, at: p, character: c),
+  not allowed_at(name: n, at: p).
+
+forbid too_many_libraries if
+  n = count { library(name: l) }, library_bound(name: :most_libraries, value: m), n > m.
+
+# The list that stands below a header is a key of that table, where nothing
+# would read it.
+forbid libraries_inside_a_table if
+  table_key(file: f, table: t, key: k), library_text(name: :key, value: k).
+
+# A library's project file holds that key alone: a process and a pin are
+# declared in the program's.
+forbid key_in_a_library_file if
+  project_file(id: f, owner: :library), file_key(file: f, key: k), not library_text(name: :key, value: k).

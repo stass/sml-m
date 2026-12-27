@@ -1490,4 +1490,94 @@ class BudgetTest < Minitest::Test
   def halts(db)
     db.check!.rows(:halt_ledger).to_h { [_1.app, _1.to_h.except(:app)] }
   end
+
+  # --- The libraries a project file names -----------------------------------
+
+  LIBRARY = File.join(DIR, "library.dl")
+  LIBRARY_PROGRAM = Strata.program(files: [LIBRARY])
+
+  # What the build of a tilt sensor with a strip reads: the program's file, and
+  # that of a library of it, which names two more. Two files name registers.
+  LIBRARIES = <<~FACTS
+    project_file(id: :app, owner: :program).
+    file_key(file: :app, key: "libraries").
+    file_key(file: :app, key: "process").
+    file_key(file: :app, key: "devices").
+    table_key(file: :app, table: "[[process]]", key: "entry").
+    table_key(file: :app, table: "[devices]", key: "sensor").
+    library_named(file: :app, name: "mpu6050").
+    library_named(file: :app, name: "registers").
+    project_file(id: :mpu6050, owner: :library).
+    file_key(file: :mpu6050, key: "libraries").
+    library_named(file: :mpu6050, name: "registers").
+    library_named(file: :mpu6050, name: "strip").
+  FACTS
+
+  # The complete findings of that build with the facts beside it.
+  def library_findings(facts = "")
+    findings(LIBRARY_PROGRAM.database(text: LIBRARIES + facts, name: "libraries"))
+  end
+
+  # The findings where the program names one library more.
+  def named(name) = library_findings("library_named(file: :app, name: #{name.inspect}).\n")
+
+  def test_a_build_with_libraries_has_no_findings
+    assert_equal [], library_findings
+    assert_equal [], named("a")
+    assert_equal [], named("z09a")
+  end
+
+  def test_library_name_begins_otherwise
+    ["", "2servo"].each do |name|
+      assert_equal [[:library_name_begins_otherwise, { f: :app, n: name }]], named(name)
+    end
+  end
+
+  def test_library_name_character
+    { "my/servo" => { 3 => "/" }, "servo.sml" => { 6 => "." }, "seRvo" => { 3 => "R" }, "a\\b" => { 2 => "\\" },
+      "my_servo" => { 3 => "_" }, "servo " => { 6 => " " }, "servo\n" => { 6 => "\n" }, "s\u00e9rvo" => { 2 => "\u00e9" },
+      "a/../b" => { 2 => "/", 3 => ".", 4 => ".", 5 => "/" } }.each do |name, faults|
+      expected = faults.map { |at, character| [:library_name_character, { f: :app, n: name, p: at, c: character }] }
+      assert_equal expected, named(name)
+    end
+  end
+
+  # A parent and a place from the root break both rules on the characters.
+  def test_a_library_name_that_climbs
+    { "../servo" => { 1 => ".", 2 => ".", 3 => "/" }, ".." => { 1 => ".", 2 => "." }, "/servo" => { 1 => "/" } }.each do |name, faults|
+      expected = [[:library_name_begins_otherwise, { f: :app, n: name }]]
+      expected += faults.map { |at, character| [:library_name_character, { f: :app, n: name, p: at, c: character }] }
+      assert_equal expected, named(name)
+    end
+  end
+
+  # The build has three libraries, one of them named by two files.
+  def test_too_many_libraries
+    names = ->(count) { (4..count).map { "library_named(file: :app, name: \"l#{_1}\").\n" }.join }
+    assert_equal [], library_findings(names.(64))
+    assert_equal [[:too_many_libraries, { n: 65, m: 64 }]], library_findings(names.(65))
+  end
+
+  # The line written under a header, in the table that a file states last too.
+  def test_libraries_inside_a_table
+    ["[devices]", "[[process]]"].each do |table|
+      assert_equal [[:libraries_inside_a_table, { f: :app, t: table, k: "libraries" }]],
+                   library_findings("table_key(file: :app, table: #{table.inspect}, key: \"libraries\").\n")
+    end
+  end
+
+  # Another key, a table that a program's file has, and one that no file has.
+  def test_key_in_a_library_file
+    %w[process devices app Libraries].each do |key|
+      assert_equal [[:key_in_a_library_file, { f: :mpu6050, k: key }]],
+                   library_findings("file_key(file: :mpu6050, key: #{key.inspect}).\n")
+    end
+  end
+
+  # Every constraint of library.dl is held by the test above that has its name.
+  def test_every_constraint_on_libraries_is_tested
+    File.read(LIBRARY).scan(/^forbid ([a-z0-9_]+)/).flatten.each do |label|
+      assert_respond_to self, :"test_#{label}"
+    end
+  end
 end

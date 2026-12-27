@@ -238,6 +238,24 @@ let manifests_refused () =
        "app.toml:15:1: [[process]] stack_bytes is not a whole number of 4-byte words from 4 to 4294967292 bytes");
       ("[app]\nid = \"a\"\n" ^ process_table, "app.toml:2:1: [app] id: nothing in this smlmc acts on the key, so it is refused");
       ("[board]\n" ^ manifest, "app.toml:1:1: board: a manifest has no such key");
+      ("libraries = [\"servo\"]\n" ^ manifest,
+       "app.toml:1:1: libraries: nothing in this smlmc acts on the key, so it is refused");
+      ("libraries = []\n" ^ manifest,
+       "app.toml:1:1: libraries: nothing in this smlmc acts on the key, so it is refused");
+      ("[devices]\nlibraries = [\"servo\"]\n" ^ manifest,
+       "app.toml:2:1: [devices] libraries is a key of the top of the file alone: put this line above every table");
+      ("[devices.led]\nlibraries = [\"servo\"]\n",
+       "app.toml:2:1: [devices.led] libraries is a key of the top of the file alone: put this line above every table");
+      (manifest ^ "libraries = [\"servo\"]\n[board]\n",
+       "app.toml:11:1: [[process]] libraries is a key of the top of the file alone: put this line above every table");
+      ("libraries = [\"servo\"]\n" ^ manifest ^ "\n[devices]\nled = { name = \"LED\", libraries = [] }\n",
+       "app.toml:14:23: [devices.led] libraries is a key of the top of the file alone: put this line above every table");
+      (class_table ~name:"a" ~entry:"a" ~start:1 4 ^ class_table ~name:"b" ~entry:"b" ~start:1 4 ^ "libraries = []\n",
+       "app.toml:17:1: [[process]] libraries is a key of the top of the file alone: put this line above every table");
+      ("[devices]\nled = [[1, { libraries = [] }]]\n",
+       "app.toml:2:14: [[devices.led]] libraries is a key of the top of the file alone: put this line above every table");
+      ("[\"\\u001b[2J\"]\nlibraries = []\n",
+       "app.toml:2:1: [\"\\u001B[2J\"] libraries is a key of the top of the file alone: put this line above every table");
       (manifest ^ "mailbox_bytes = 6\n",
        "app.toml:11:1: [[process]] mailbox_bytes is not a whole number of 4-byte words from 4 to 4294967292 bytes");
       (manifest ^ "mailbox_bytes = 4294967296\n",
@@ -459,6 +477,7 @@ let any_manifest_answered () =
       ("a = \"\"\"x\"", "M:1:1: not TOML: ") ];
   answered ("a = " ^ String.make (Toml_table.max_bytes - 4) '[');
   answered (String.concat "." (List.init (Toml_table.max_bytes / 2) (fun _ -> "a")));
+  answered ("[" ^ String.concat "." (List.init ((Toml_table.max_bytes / 2) - 1) (fun _ -> "a")) ^ "]");
   let words =
     [| "["; "]"; "[["; "]]"; "{"; "}"; "="; "."; ","; "\n"; "\""; "\"\"\""; "'"; "'''"; "\\";
        "#"; "process"; "name"; "entry"; "start"; "slots"; "memory"; "\"fast\""; "stack_bytes"; "a"; "0x"; "1"; "-"; "1e9";

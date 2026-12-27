@@ -43,7 +43,7 @@ let process_keys =
     "mailbox_bytes"; "registrations"; "on_fault"; "on_exit"; "restart_limit"; "restart_window_ms" ]
 
 (* The tables and keys of a manifest that nothing here acts on. *)
-let idle_tables = [ "route" ]
+let idle_top_keys = [ Library.key; "route" ]
 let idle_app_keys =
   [ "id"; "abi"; "weight"; "pending_io"; "fuel_per_period"; "imports"; "pool_blocks" ]
 
@@ -271,8 +271,20 @@ let app_table top =
     | Some app -> app
     | None -> refuse_key top "app" " is not an %s table" header
 
+(* A line that follows the header of a table is that table's, so the list of
+   libraries written below one would be a key of a table that has none. *)
+let refuse_libraries_inside_a_table top =
+  Option.iter
+    (fun table ->
+      refuse_key table Library.key
+        " is a key of the top of the file alone: put this line above every table")
+    (inner_table_with Library.key top)
+
 let judged top =
-  takes_only top [ "app"; "process"; Device_table.key; Bluetooth_lines.key ] ~file ~idle:idle_tables;
+  refuse_libraries_inside_a_table top;
+  takes_only top
+    [ "app"; "process"; Device_table.key; Bluetooth_lines.key ]
+    ~file ~idle:idle_top_keys;
   let app = app_table top in
   let max_message_bytes = max_message_bytes app in
   let classes = processes (class_tables top) in

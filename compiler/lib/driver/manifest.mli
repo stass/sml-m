@@ -49,7 +49,8 @@
 
     Every other table and key is refused by its name, so nothing a manifest
     asks for is dropped in silence: the refusal tells a key of the format that
-    nothing here acts on from one that no manifest has. *)
+    nothing here acts on, such as [libraries], from one that no manifest has.
+    [libraries] belongs above every table and is refused inside one. *)
 
 type process_class = {
   name : string;

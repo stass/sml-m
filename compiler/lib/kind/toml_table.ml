@@ -212,6 +212,31 @@ let spelled_text text =
 let spelled_key key =
   if key <> "" && String.for_all is_bare_key_byte key then key else spelled_text key
 
+(* The way to a table is carried from its last step to its first, and its header
+   is made for the table that is found alone: a hostile text nests deep. *)
+let inner_table_with key top =
+  let rec first_in steps = function
+    | Otoml.TomlTable members | Otoml.TomlInlineTable members ->
+      if List.mem_assoc key members then Some (steps, members)
+      else List.find_map (fun (name, value) -> first_in (Key name :: steps) value) members
+    | Otoml.TomlArray items | Otoml.TomlTableArray items ->
+      Seq.find_map
+        (fun (index, item) -> first_in (Item index :: steps) item)
+        (Seq.mapi (fun index item -> (index, item)) (List.to_seq items))
+    | Otoml.TomlString _ | Otoml.TomlInteger _ | Otoml.TomlFloat _ | Otoml.TomlBoolean _
+    | Otoml.TomlOffsetDateTime _ | Otoml.TomlLocalDateTime _ | Otoml.TomlLocalDate _
+    | Otoml.TomlLocalTime _ -> None
+  in
+  let header steps =
+    let names = List.filter_map (function Key name -> Some (spelled_key name) | Item _ -> None) in
+    let path = String.concat "." (names (List.rev steps)) in
+    match steps with
+    | Item _ :: _ -> "[[" ^ path ^ "]]"
+    | Key _ :: _ | [] -> "[" ^ path ^ "]"
+  in
+  List.find_map (fun (name, value) -> first_in [ Key name ] value) top.members
+  |> Option.map (fun (steps, members) -> { top with header = header steps; at = List.rev steps; members })
+
 (* Whether a word stands at the column [column] of [line], from 1, where a value
    does: text whose quotes were left out. *)
 let is_unquoted line column =

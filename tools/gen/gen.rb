@@ -5,7 +5,8 @@
 # The table generator: renders the tables of spec/isa, spec/image,
 # spec/trace, spec/codec, spec/budget, spec/bluetooth, spec/sched, spec/run
 # and spec/slot (SOURCES in tables.rb) for one language into a directory it
-# owns; spec/sched, spec/run and spec/slot only in C.
+# owns; spec/sched, spec/run and spec/slot only in C, and
+# spec/budget/library.dl only in OCaml.
 #
 #   ruby tools/gen/gen.rb c DIR       smlm_isa.h, smlm_image.h, smlm_trace.h,
 #                                     smlm_codec.h, smlm_sched.h, smlm_run.h,
@@ -19,6 +20,8 @@
 #                                     trace_types.mli, trace.mli, trace.ml and
 #                                     codec_types.mli, codec.mli, codec.ml and
 #                                     budget_types.mli, budget.mli, budget.ml and
+#                                     library_types.mli, library.mli, library.ml
+#                                     (spec/budget/library.dl) and
 #                                     bluetooth_types.mli, bluetooth.mli,
 #                                     bluetooth.ml
 #

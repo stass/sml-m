@@ -1,6 +1,7 @@
 ; The instruction, image, trace and message tables and the figures of a build's
 ; defaults (Isa, Image, Trace, Codec, Budget and their type-only interfaces),
-; and what Bluetooth's lines are held to (Bluetooth), generated from spec/isa,
+; and what a project file's libraries and Bluetooth's lines are held to
+; (Library and Bluetooth), generated from spec/isa,
 ; spec/image, spec/trace, spec/codec, spec/budget and spec/bluetooth by
 ; tools/gen/gen.rb.
 ; The generator owns the directory it writes and deletes any other file in
@@ -14,7 +15,7 @@
  (name tables)
  (wrapped false)
  (modules_without_implementation isa_types image_types trace_types codec_types budget_types
-  bluetooth_types))
+  library_types bluetooth_types))
 
 (rule
  (targets
@@ -33,6 +34,9 @@
   budget_types.mli
   budget.mli
   budget.ml
+  library_types.mli
+  library.mli
+  library.ml
   bluetooth_types.mli
   bluetooth.mli
   bluetooth.ml)
@@ -61,6 +65,9 @@
     gen/budget_types.mli
     gen/budget.mli
     gen/budget.ml
+    gen/library_types.mli
+    gen/library.mli
+    gen/library.ml
     gen/bluetooth_types.mli
     gen/bluetooth.mli
     gen/bluetooth.ml

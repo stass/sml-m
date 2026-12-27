@@ -13,7 +13,9 @@ M0 in progress (repo + skeletons). Today:
 * `docs/brief-template.md`: brief form for every item handed over.
 * `docs/optimizations.md`: how optimizations are found (recipes) + every one
   in the tree w/ measured gain, worst program, source; those not kept, w/ reason.
-* Libraries (design 37; nothing built, plan L1): layers = kind / Basis / library
+* `spec/budget/library.dl`: the key `libraries`, name form, bound -> generated
+  OCaml `Library`; `Manifest` refuses the key (plan L1.2 reads it).
+* Libraries (design 37; plan L1): layers = kind / Basis / library
   (framework = a library handed functions). Library = dir `NAME/` w/ `NAME.sml`
   (+ `NAME.toml` holding `libraries = [...]` only), named by `libraries = [...]`
   in the project file; gives the one structure of its name (`servo` ->
