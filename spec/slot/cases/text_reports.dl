@@ -1,0 +1,113 @@
+# Reports of an app with a text queue, as those of reports.dl: the whole ones use
+# every pair that a text line stands in, and each other one has a line out of its
+# place.
+
+# A queue that has held nothing: the count, which is 0.
+report(id: :says_nothing_yet, whole: 1).
+said(report: :says_nothing_yet, at: 1, kind: :identity).
+said(report: :says_nothing_yet, at: 2, kind: :present).
+said(report: :says_nothing_yet, at: 3, kind: :app).
+said(report: :says_nothing_yet, at: 4, kind: :count).
+said(report: :says_nothing_yet, at: 5, kind: :process).
+said(report: :says_nothing_yet, at: 6, kind: :close).
+
+report(id: :three_lines, whole: 1).
+said(report: :three_lines, at: 1, kind: :identity).
+said(report: :three_lines, at: 2, kind: :present).
+said(report: :three_lines, at: 3, kind: :app).
+said(report: :three_lines, at: 4, kind: :text).
+said(report: :three_lines, at: 5, kind: :text).
+said(report: :three_lines, at: 6, kind: :text).
+said(report: :three_lines, at: 7, kind: :count).
+said(report: :three_lines, at: 8, kind: :process).
+said(report: :three_lines, at: 9, kind: :close).
+
+report(id: :last_line_above_its_fault, whole: 1).
+said(report: :last_line_above_its_fault, at: 1, kind: :identity).
+said(report: :last_line_above_its_fault, at: 2, kind: :present).
+said(report: :last_line_above_its_fault, at: 3, kind: :app).
+said(report: :last_line_above_its_fault, at: 4, kind: :text).
+said(report: :last_line_above_its_fault, at: 5, kind: :count).
+said(report: :last_line_above_its_fault, at: 6, kind: :process).
+said(report: :last_line_above_its_fault, at: 7, kind: :faulted).
+said(report: :last_line_above_its_fault, at: 8, kind: :caller).
+said(report: :last_line_above_its_fault, at: 9, kind: :close).
+
+report(id: :ended_without_a_process_line, whole: 1).
+said(report: :ended_without_a_process_line, at: 1, kind: :identity).
+said(report: :ended_without_a_process_line, at: 2, kind: :present).
+said(report: :ended_without_a_process_line, at: 3, kind: :app).
+said(report: :ended_without_a_process_line, at: 4, kind: :text).
+said(report: :ended_without_a_process_line, at: 5, kind: :count).
+said(report: :ended_without_a_process_line, at: 6, kind: :close).
+
+report(id: :text_with_a_radio, whole: 1).
+said(report: :text_with_a_radio, at: 1, kind: :identity).
+said(report: :text_with_a_radio, at: 2, kind: :present).
+said(report: :text_with_a_radio, at: 3, kind: :app).
+said(report: :text_with_a_radio, at: 4, kind: :text).
+said(report: :text_with_a_radio, at: 5, kind: :count).
+said(report: :text_with_a_radio, at: 6, kind: :started).
+said(report: :text_with_a_radio, at: 7, kind: :advertises).
+said(report: :text_with_a_radio, at: 8, kind: :close).
+
+report(id: :text_with_a_silent_radio, whole: 1).
+said(report: :text_with_a_silent_radio, at: 1, kind: :identity).
+said(report: :text_with_a_silent_radio, at: 2, kind: :present).
+said(report: :text_with_a_silent_radio, at: 3, kind: :app).
+said(report: :text_with_a_silent_radio, at: 4, kind: :count).
+said(report: :text_with_a_silent_radio, at: 5, kind: :silent).
+said(report: :text_with_a_silent_radio, at: 6, kind: :close).
+
+# The order that would show a fault above the last line said before it.
+report(id: :fault_above_the_text, whole: 0).
+said(report: :fault_above_the_text, at: 1, kind: :identity).
+said(report: :fault_above_the_text, at: 2, kind: :present).
+said(report: :fault_above_the_text, at: 3, kind: :app).
+said(report: :fault_above_the_text, at: 4, kind: :process).
+said(report: :fault_above_the_text, at: 5, kind: :faulted).
+said(report: :fault_above_the_text, at: 6, kind: :text).
+said(report: :fault_above_the_text, at: 7, kind: :count).
+said(report: :fault_above_the_text, at: 8, kind: :close).
+
+report(id: :text_without_count, whole: 0).
+said(report: :text_without_count, at: 1, kind: :identity).
+said(report: :text_without_count, at: 2, kind: :present).
+said(report: :text_without_count, at: 3, kind: :app).
+said(report: :text_without_count, at: 4, kind: :text).
+said(report: :text_without_count, at: 5, kind: :process).
+said(report: :text_without_count, at: 6, kind: :close).
+
+report(id: :count_twice, whole: 0).
+said(report: :count_twice, at: 1, kind: :identity).
+said(report: :count_twice, at: 2, kind: :present).
+said(report: :count_twice, at: 3, kind: :app).
+said(report: :count_twice, at: 4, kind: :count).
+said(report: :count_twice, at: 5, kind: :count).
+said(report: :count_twice, at: 6, kind: :process).
+said(report: :count_twice, at: 7, kind: :close).
+
+report(id: :text_behind_the_count, whole: 0).
+said(report: :text_behind_the_count, at: 1, kind: :identity).
+said(report: :text_behind_the_count, at: 2, kind: :present).
+said(report: :text_behind_the_count, at: 3, kind: :app).
+said(report: :text_behind_the_count, at: 4, kind: :count).
+said(report: :text_behind_the_count, at: 5, kind: :text).
+said(report: :text_behind_the_count, at: 6, kind: :process).
+said(report: :text_behind_the_count, at: 7, kind: :close).
+
+report(id: :text_of_no_app, whole: 0).
+said(report: :text_of_no_app, at: 1, kind: :identity).
+said(report: :text_of_no_app, at: 2, kind: :present).
+said(report: :text_of_no_app, at: 3, kind: :text).
+said(report: :text_of_no_app, at: 4, kind: :count).
+said(report: :text_of_no_app, at: 5, kind: :app).
+said(report: :text_of_no_app, at: 6, kind: :close).
+
+report(id: :text_of_a_damaged_image, whole: 0).
+said(report: :text_of_a_damaged_image, at: 1, kind: :identity).
+said(report: :text_of_a_damaged_image, at: 2, kind: :present).
+said(report: :text_of_a_damaged_image, at: 3, kind: :damaged).
+said(report: :text_of_a_damaged_image, at: 4, kind: :text).
+said(report: :text_of_a_damaged_image, at: 5, kind: :count).
+said(report: :text_of_a_damaged_image, at: 6, kind: :close).

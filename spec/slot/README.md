@@ -1,8 +1,8 @@
 # spec/slot
 
-The app slot of a board's flash and what the ready-made firmware says about it: the slot's place and capacity on each chip, the header in the slot's first erase unit, the states that unit puts the slot in, the place of the identity line in the firmware's flash, and the lines of the firmware's report with the order they stand in; and, for a board whose chip has no loader of its own, the lines that load it over its serial port, the states of its load mode and the mark that brings a start into it. Run with `ruby -I tools/strata/lib spec/slot/test_slot.rb`.
+The app slot of a board's flash and what the ready-made firmware says about it: the slot's place and capacity on each chip, the header in the slot's first erase unit, the states that unit puts the slot in, the place of the identity line in the firmware's flash, and the lines of the firmware's report with the order they stand in; and, for a board whose chip has no loader of its own, the lines that load it over its serial port, the states of its load mode and the mark that brings a start into it; and the lines that carry what a program says. Run with `ruby -I tools/strata/lib spec/slot/test_slot.rb`.
 
-The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cases are `cases/arrivals.dl`; the cases of the header's unit are `cases/units.dl` and those of a report's order `cases/reports.dl`. Design 28 keeps the contract: who writes the slot and in which order, what the firmware does with each state, and what `smlm` tells a person. `tools/gen/gen.rb` renders the tables into `smlm_slot.h`, for the firmware and for `smlm`: the constants, the header's offsets and its one writer (`smlm_slot_put_header`), and the lines with their fields, forms and order; and of `loader.dl` the loader's constants, its lines, the mark's layout and kinds, and the reasons of a reset. The readers over them are `runtime/src/slot_header.c`, `runtime/src/slot_report.c` and `runtime/src/loader_line.c`. The states, the refusals and the starts are not tables of the firmware: `tools/gen/loader_vectors.rb` renders them as test data, which the C must agree with.
+The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cases are `cases/arrivals.dl`; the cases of the header's unit are `cases/units.dl` and those of a report's order `cases/reports.dl`. `text.dl` over both, with `program_text.dl` of `spec/isa`, has what a program says (design 39); its cases are `cases/text_reports.dl` and `cases/text_lines.dl`, and the texts that its test cuts. **No generated table is made from `text.dl`**: a firmware and an `smlm` built from the tables have the format and the request of the two other files, and know no text line. They change together, when `text.dl` becomes a source of the tables, with the next number of the format and `request_byte` in the request. Design 28 keeps the contract: who writes the slot and in which order, what the firmware does with each state, and what `smlm` tells a person. `tools/gen/gen.rb` renders the tables into `smlm_slot.h`, for the firmware and for `smlm`: the constants, the header's offsets and its one writer (`smlm_slot_put_header`), and the lines with their fields, forms and order; and of `loader.dl` the loader's constants, its lines, the mark's layout and kinds, and the reasons of a reset. The readers over them are `runtime/src/slot_header.c`, `runtime/src/slot_report.c` and `runtime/src/loader_line.c`. The states, the refusals and the starts are not tables of the firmware: `tools/gen/loader_vectors.rb` renders them as test data, which the C must agree with.
 
 ## Relations and the design they come from
 
@@ -52,6 +52,29 @@ The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cas
 | `verdict_differs`, `verdict_not_one` | A case's frame judged otherwise than it states, or by two rules |
 | `start_not_one`, `mark_after_other_reset`, `load_mode_unasked`, `watchdog_starts_normal` | A start that goes no way or two; a mark taken after a loss of power or a reset by hand; a load mode that nothing asked for; a failure that starts the program again |
 
+Of `text.dl`, with the design's section 39:
+
+| Relation | Content | Design 39 |
+|---|---|---|
+| the rows of `line_kind`, `alphabet`, `form` and `field_of`; `text_mark`, `of_program`, `text_room` | The text line and the bare count: check, number, slot, and a text with the mark that says whether it is whole | "The wire" |
+| `printable`, `named_escape`, `spelling`, `console_byte` | The one spelling of every byte, and the bytes that the console carries | "The wire" |
+| `request_byte`, `request_bytes` | The byte ahead of the request's tag, and the request's length with it and its reader's room | "The wire", "What stops an echoed request" |
+| `said_text`, `said_byte`, `looks_back`, `begins_near`, `cut_falls`, `record_shows`, `line_fits`, `line_shows`, `mark_of` | Where a record and a line cut a text | "Records, the queue and numbers", "What the ready-made firmware does" |
+| the rows of `follow` and `repeated`, `report_texts` | The place of the lines in a report of an app with a queue, and the most records that a queue holds | "What the ready-made firmware does" |
+| `report_share`, `longest_report`, `report_wire` | The most bytes of a report, and their time at the rate of each port | "Costs" |
+| `heard`, `believed`, `expects`, `says`, `shows` | What a reader takes from the lines that it reads, and what it says is missing | "The wire", "What `smlm` shows" |
+
+| Rule | What it refuses |
+|---|---|
+| `text_unchecked`, `text_unnumbered` | A line of what a program says without its check or its number at their places |
+| `text_line_not_the_room`, `plain_record_cut` | A text line that is not the longest the port's reader holds; a line that would cut a record of plain text |
+| `spelling_off_the_line`, `spelling_begins_another` | A spelling with a byte that is no printable ASCII; one that a reader could take for the beginning of another |
+| `request_byte_on_the_console`, `request_byte_near_the_console` | A byte of the request that the board sends, or that one changed bit makes of one that it sends |
+| `shown_differs` | A text cut elsewhere than its case states: within a character, short of the bound, or too far back in bytes that are no characters |
+| `rest_believed` | A reader that takes what stands before the first newline for a line |
+| `text_line_over_its_record`, `report_share_unstated` | A line longer than the bound of a report counts it; a line of a report that the bound leaves out |
+| `words_differ`, `words_unexpected`, `text_unaccounted` | A loss or a start that a reader does not say, or says wrongly; texts that are neither shown nor said to be lost |
+
 The tests break each rule by an edit of the specification, listing everything the edit breaks, and plant three faults in the decision (a length that nothing bounds, a unit called erased for its header's bytes alone, an erased unit that is foreign as well) and two in the order (a damaged image that runs, a second name refused). The cases use every pair of lines that the order allows, those of a radio's line behind every line that may end a report made from the other cases, and the names of the rules and faults that other specifications state are held to the field that carries them.
 
 ## What is abstracted
@@ -82,6 +105,12 @@ A unit's bytes are what the decision looks at: the header's fields, and whether 
 - **A data frame may be shorter than the most,** if it is whole write blocks or ends the image: the loader keeps no part of a block between frames.
 - **The refusal `memory` has no case,** since a frame's fields do not decide it.
 - **The console's rate is a column of `serial_chip`:** the nRF54L15's board is qualified at 1,000,000 baud (design 28, "The rate"), and the deadline is held against that rate. The board's test firmware, through which nothing is loaded, has a rate of its own. The nRF52840's board has a USB console, which carries no rate: its row states the number that `smlm` sets, the usual one, and the deadline is held against it although USB is faster. The nRF52833's board has a serial line at the usual rate, which is not measured. A second board with the nRF54L15 and another rate would give the relation a board's column.
+- **The count is said in every report of an app with a text queue,** also where it is 0, so a report without it is one of an app without a queue, and no reader asks the image.
+- **A line shows a mark ahead of its text,** `=` or `+`, so an empty text and one that begins or ends with spaces read as they are, and a plain terminal shows which lines were cut.
+- **The request's byte is 0x95.** Printable ASCII and the newline leave the control bytes and the upper half. Each control byte is one bit away from a printable one; a byte whose two upper bits are 10 and whose third is 0 is two bits away from all of them.
+- **A byte of a text has one spelling,** so a reader refuses `\x41` and every escape that it does not know: such a line was not made by the firmware's encoder.
+- **The longest report is a bound.** It counts lines that exclude each other, and four bytes of line for each byte of a full queue's ring, which `text_line_over_its_record` shows to be enough for texts of every length: 14,230 bytes, 1.24 s at 115,200 baud. `smlm` waits longer than that for a report; a reader that begins to listen within one can need the rest of it, the interval and the next (tracker `listen_time_with_texts`).
+- **A reader expects 0 first,** so whoever listens late is told how many texts were said before.
 
 ## Findings
 
@@ -98,3 +127,6 @@ A unit's bytes are what the decision looks at: the header's fields, and whether 
 11. **Several reasons for one reset.** Design 28 sent a start after the watchdog's reset to the load mode and said nothing of one that the chip records beside another reason. Resolved: a loss of power and the reset pin come first, then the watchdog, then software alone; design 28 says so.
 12. **A begin erased the whole image.** Design 28 had begin erase the image's units on a memory that needs it, up to 64 of them before its answer, which outlasts a watchdog on a memory that is slow to erase. Resolved: a data frame erases a unit just before its first bytes; design 28 says so.
 13. **An answer that found no room was lost.** Design 28 repeated the opening line at an interval and said nothing of an answer due while that line goes out; dropped, as the model may do with any answer, it would cost the transfer about once in seventy frames at the slowest rate. Resolved: the last answer waits for the line before it; design 28 says so.
+14. **A record's bound was to follow from its line.** Design 39 derived it from the console's line, which has room for 117 bytes of plain text, so a change of a field on the wire would have changed what a program can say on a computer. Resolved: the bound is a figure of its own, 100, and this specification refuses a line without room for it; design 39 says so.
+15. **An app that has said nothing.** Design 39 had every report state the count, and the probe left out a count of 0, which a reader could not tell from an app without a queue. Resolved: the count is always said; design 39 says so.
+16. **The writer's cut.** Design 39 said that a text cut by its escapes is marked, and not where it is cut. Resolved: between two characters, as the record's; design 39 says so.

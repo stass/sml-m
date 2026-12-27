@@ -5,7 +5,8 @@
 #
 #   ruby -I tools/strata/lib spec/slot/test_slot.rb
 #
-# TestLoader has the loader over a serial port, loader.dl.
+# TestLoader has the loader over a serial port, loader.dl, and TestText the
+# lines of what a program says, text.dl.
 #
 # Every case asserts its complete list of findings. A forbidden sample is
 # the specification with a few edits, refused by the rule it breaks and any
@@ -370,5 +371,203 @@ class TestLoader < Minitest::Test
     assert_equal [[:nrf52833, 44], [:nrf52840, 44], [:nrf54l15, 48]], model.rows(:header_write).map { [_1.chip, _1.bytes] }
     assert_equal [[:nrf52833, 254_040, 22_052], [:nrf52840, 396_140, 34_387], [:nrf54l15, 396_140, 3_961]],
                  model.rows(:load_wire).map { [_1.chip, _1.characters, _1.ms] }.sort
+  end
+end
+
+class TestText < Minitest::Test
+  DIR = __dir__
+  FILES = [File.join(DIR, "..", "isa", "program_text.dl"), File.join(DIR, "slot.dl"), File.join(DIR, "loader.dl")].freeze
+  TEXT = File.read(File.join(DIR, "text.dl"))
+  CASES = %w[text_reports text_lines].map { File.join(DIR, "cases", "#{_1}.dl") }.freeze
+
+  # The bindings that name what a finding is about, per constraint.
+  KEYS = {
+    text_unchecked: %i[k], text_unnumbered: %i[k], text_line_not_the_room: %i[b],
+    plain_record_cut: %i[r], spelling_off_the_line: %i[v c], spelling_begins_another: %i[v w],
+    request_byte_on_the_console: %i[v], request_byte_near_the_console: %i[c],
+    shown_differs: %i[t], rest_believed: %i[l], text_line_over_its_record: %i[b], report_share_unstated: %i[k],
+    words_differ: %i[l i], words_unexpected: %i[l i], text_unaccounted: %i[l],
+    # Those of slot.dl that an edit of text.dl breaks.
+    text_not_last: %i[k], field_gap: %i[k p], whole_differs: %i[r]
+  }.freeze
+
+  # As in TestSlot: each rule's sample, and everything its edits break.
+  SAMPLES = {
+    text_unchecked: [[["field_of(kind: :count, position: 1, name: :check, form: :word)", "field_of(kind: :count, position: 1, name: :sum, form: :word)"]],
+                     [[:text_unchecked, :count]]],
+    text_unnumbered: [[["field_of(kind: :count, position: 2, name: :number, form: :count)", "field_of(kind: :count, position: 2, name: :number, form: :word)"]],
+                      [[:text_unnumbered, :count]]],
+    text_line_not_the_room: [[["least: 1, most: 118", "least: 1, most: 117"]], [[:text_line_not_the_room, 158]]],
+    plain_record_cut: [[["least: 1, most: 118", "least: 1, most: 100"]], [[:plain_record_cut, 99], [:text_line_not_the_room, 141]]],
+    spelling_off_the_line: [[['"0123456789abcdef"', "\"0123456789abcde\u00e9\""]],
+                            ((0..31).to_a + (127..255).to_a).select { _1 % 16 == 15 || _1 >= 240 }.map { [:spelling_off_the_line, _1, "\u00e9"] }],
+    spelling_begins_another: [[["not named_escape(value: v).\nspelling(value: v, text: s) if named_escape(value: v, char: c)",
+                                "v != 10.\nspelling(value: v, text: s) if named_escape(value: v, char: c), v = 10"]],
+                              [0, *(1..9), *(11..31), *(127..255), 10].map { [:spelling_begins_another, 92, _1] }],
+    request_byte_on_the_console: [[["request_byte(value: 149).", "request_byte(value: 10)."]],
+                                  [[:request_byte_on_the_console, 10], [:request_byte_near_the_console, 42], [:request_byte_near_the_console, 74]]],
+    request_byte_near_the_console: [[["request_byte(value: 149).", "request_byte(value: 21)."]],
+                                    [[:request_byte_near_the_console, 53], [:request_byte_near_the_console, 85]]],
+    text_line_over_its_record: [[["form(name: :count, alphabet: :hex, least: 16, most: 16)", "form(name: :count, alphabet: :hex, least: 24, most: 24)"],
+                                 ["least: 1, most: 118", "least: 1, most: 110"]], [[:text_line_over_its_record, 159]]],
+    report_share_unstated: [[["repeated(kind: :text, bound: :report_texts).", "repeated(kind: :text, bound: :report_texts).\nrepeated(kind: :app, bound: :report_texts)."]],
+                            [[:report_share_unstated, :app]]],
+    text_in_the_middle: [[["position: 3, name: :slot, form: :word", "position: 5, name: :slot, form: :word"]],
+                         [[:field_gap, :text, 4], [:text_not_last, :text]]]
+  }.freeze
+
+  # Faults of the order, of the cut and of a reader, and the cases that then
+  # differ. The texts are those of TEXTS.
+  CASE_FAULTS = {
+    "a record cut within a character" =>
+      [["n > b, cut_falls(text: t, wanted: b, at: e).", "n > b, cut_falls(text: t, wanted: b), e = b."],
+       %i[four_at_97 three_at_98 two_at_99 no_character four_that_begin_none ends_in_none].map { [:shown_differs, _1] }],
+    "a search for a character one byte too far" =>
+      [["looks_back(bytes: 3).", "looks_back(bytes: 3).\nlooks_back(bytes: 4)."],
+       [%i[shown_differs four_that_begin_none], %i[shown_differs no_character]]],
+    "a cut that never falls where it is wanted" =>
+      [["looks_back(bytes: 0).\n", ""],
+       %i[one_over starts_at_the_bound backslashes controls].map { [:shown_differs, _1] }],
+    "a line of eight bytes more than its room" => [["a <= r, b <= w }", "a <= r, b <= w + 8 }"], %i[accents backslashes controls no_character].map { [:shown_differs, _1] }],
+    "a report that says a fault first" =>
+      [["follow(from: :text, to: :count).\n", "follow(from: :text, to: :count).\nfollow(from: :faulted, to: :text).\n"],
+       [%i[whole_differs fault_above_the_text]]],
+    "a reader that skips the check" =>
+      [["heard(listener: l, at: i, sound: 1), i > 1.", "heard(listener: l, at: i), i > 1."],
+       [[:words_unexpected, :cut_by_an_opening, 7], [:words_differ, :changed_on_the_wire, 4],
+        [:words_differ, :joined_by_a_loss, 3], [:words_unexpected, :damaged_count, 3], [:words_unexpected, :damaged_count, 4],
+        [:words_unexpected, :joined_by_a_loss, 2]]],
+    "a reader that takes its first bytes for a line" =>
+      [["heard(listener: l, at: i, sound: 1), i > 1.", "heard(listener: l, at: i, sound: 1)."],
+       [[:rest_believed, :begins_in_a_text], [:rest_believed, :begins_in_a_text_that_spells_a_text],
+        [:words_differ, :begins_in_a_text_that_spells_a_text, 2], [:words_unexpected, :begins_in_a_text_that_spells_a_text, 1]]],
+    "a reader that takes a count for a text" =>
+      [["number: n) if heard(listener: l, at: i, kind: :count,", "number: n + 1) if heard(listener: l, at: i, kind: :count,"],
+       [*%i[changed_on_the_wire cut_by_an_opening damaged_count refused_as_the_last].map { [:text_unaccounted, _1] },
+        [:words_unexpected, :from_the_start, 5]]],
+    "a reader that forgets what it missed of a new start" =>
+      [["lost: n, again: 1)", "lost: n - n, again: 1)"], [[:words_differ, :started_again_and_missed, 4]]]
+  }.freeze
+
+  # The texts whose cut the specification decides: the text, the bytes of it that
+  # a record and a line show, and the mark.
+  TEXTS = {
+    empty: ["", 0, 0, :whole],
+    at_the_bound: ["a" * 100, 100, 100, :whole],
+    one_over: ["a" * 101, 100, 100, :cut],
+    two_at_99: ["#{"a" * 99}\u00b0", 99, 99, :cut],
+    starts_at_the_bound: ["#{"a" * 100}\u00b0", 100, 100, :cut],
+    three_at_98: ["#{"a" * 98}\u20ac and more", 98, 98, :cut],
+    four_at_97: ["#{"a" * 97}\u{1f600}", 97, 97, :cut],
+    ends_at_the_bound: ["#{"a" * 98}\u00b0", 100, 100, :whole],
+    newlines: ["\n" * 58, 58, 58, :whole],
+    controls: ["\e" * 30, 30, 29, :cut],
+    accents: ["\u00b0" * 50, 100, 28, :cut],
+    backslashes: ["\\" * 100, 100, 58, :cut],
+    # No characters: neither cut looks further back than three bytes.
+    no_character: ["\x80" * 120, 97, 26, :cut],
+    four_that_begin_none: ["#{"a" * 97}#{"\x80" * 4}", 97, 97, :cut],
+    ends_in_none: ["#{"a" * 99}\x80\x80", 98, 98, :cut]
+  }.freeze
+
+  # A byte as the line spells it, written apart from the rules.
+  def spell(byte)
+    return "\\n" if byte == 10
+    return "\\\\" if byte == 92
+
+    byte.between?(32, 126) ? byte.chr : format("\\x%02x", byte)
+  end
+
+  def text_rows
+    TEXTS.map do |id, (text, record, line, mark)|
+      rows = text.bytes.each_with_index.map do |byte, at|
+        "said_byte(text: :#{id}, at: #{at}, begins: #{byte.between?(0x80, 0xbf) ? 0 : 1}, spelled: #{spell(byte).size})."
+      end
+      ["said_text(id: :#{id}, bytes: #{text.bytesize}).", *rows,
+       "expected_line(text: :#{id}, record: #{record}, line: #{line}, mark: :#{mark})."].join("\n")
+    end.join("\n")
+  end
+
+  def program(edits = [])
+    text = edits.reduce(TEXT) do |rules, (from, to)|
+      raise "#{from.inspect} is not once in text.dl" unless rules.scan(from).size == 1
+
+      rules.sub(from) { to }
+    end
+    Strata.program(files: FILES, text:, name: "text.dl")
+  end
+
+  def cases(edits = []) = program(edits).database(files: CASES).with(text: text_rows, name: "texts")
+
+  def findings(database)
+    database.check.findings.map do |finding|
+      next finding.inspect unless finding.is_a?(Strata::Violation)
+
+      [finding.label, *KEYS.fetch(finding.label).map { finding.bindings[_1] }]
+    end.uniq.sort_by(&:to_s)
+  end
+
+  def model = @model ||= cases.check!
+
+  def test_text_has_no_findings
+    assert_empty findings(program.database)
+    assert_empty findings(cases)
+  end
+
+  SAMPLES.each do |name, (edits, expected)|
+    define_method("test_refused_#{name}") do
+      assert_equal expected.sort_by(&:to_s), findings(program(edits).database)
+    end
+  end
+
+  CASE_FAULTS.each do |name, (edit, expected)|
+    define_method("test_#{name.tr(" ", "_")}") do
+      assert_equal expected.sort_by(&:to_s), findings(cases([edit]))
+    end
+  end
+
+  def test_every_rule_is_broken
+    broken = (SAMPLES.values + CASE_FAULTS.values).flat_map(&:last).map(&:first).uniq
+    declared = TEXT.scan(/^forbid (\w+)/).flatten.uniq.map(&:to_sym)
+    assert_equal declared.sort, (broken & declared).sort
+  end
+
+  # Every pair that a text line stands in has a whole report.
+  def test_every_pair_is_used
+    whole = model.rows(:report, whole: 1).map(&:id)
+    used = whole.flat_map { |id| model.rows(:said, report: id).sort_by(&:at).map(&:kind).each_cons(2).to_a }
+    pairs = model.rows(:follow).map { [_1.from, _1.to] }.select { _1.intersect?(%i[text count]) }
+    assert_empty pairs - used
+  end
+
+  # Every byte has the spelling written here, all of them are printable, and a
+  # line is read back as the bytes that it was made of.
+  def test_spellings
+    assert_equal (0..255).map { spell(_1) }, model.rows(:spelling).sort_by(&:value).map(&:text)
+    bytes = (0..255).to_a.reverse
+    text = bytes.map { spell(_1) }.join
+    assert_match(/\A[ -~]*\z/, text)
+    read = text.scan(/\\n|\\\\|\\x\h\h|[^\\]/).map { |s| s == "\\n" ? 10 : s == "\\\\" ? 92 : s.start_with?("\\x") ? s[2..].hex : s.ord }
+    assert_equal bytes, read
+  end
+
+  # The longest lines, spelled out from their fields.
+  def test_longest_lines
+    { text: ["text", "0123456789abcdef", "00000001", "+#{"a" * 117}"], count: ["count", "0123456789abcdef"] }.each do |kind, (tag, *fields)|
+      line = [tag, format("%08x", Zlib.crc32([tag, *fields].join(" "))), *fields].join(" ")
+      assert_equal model.fetch(:longest, kind:).bytes, "#{line}\n".bytesize, kind
+    end
+  end
+
+  # The longest report: a newline, the line of a result, one line of each kind
+  # that is said once, 64 processes that faulted with four callers each, and a
+  # full queue of texts that are all escapes.
+  def test_figures
+    assert_equal 42, model.fetch(:constant, name: :report_texts).value
+    once = %i[present app count more silent started advertises connected outstanding close].sum { model.fetch(:longest, kind: _1).bytes }
+    process = %i[process faulted].sum { model.fetch(:longest, kind: _1).bytes } + (4 * model.fetch(:longest, kind: :caller).bytes)
+    assert_equal 1 + 132 + once + (64 * process) + (4 * 512), model.rows(:longest_report).first.bytes
+    assert_equal [[:nrf52833, 1236], [:nrf52840, 1236], [:nrf54l15, 143]], model.rows(:report_wire).map { [_1.chip, _1.ms] }.sort
+    assert_equal [[24, 25]], model.rows(:request_bytes).map { [_1.line, _1.room] }
   end
 end

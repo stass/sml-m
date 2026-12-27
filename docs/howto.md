@@ -97,10 +97,15 @@ M0 in progress (repo + skeletons). Today:
 * An enumeration whose members repeat another's (`end_kind` = the faults + two):
   `EnumSource repeats:` (tools/gen/tables.rb), so the other's OCaml
   constructors stay without a prefix.
+* What a program says (design 39): figures `spec/isa/program_text.dl` (loaded by
+  isa, image, budget, slot: add it to any new `files:` list of these programs);
+  instruction LOG; image `app_text` + `text_feature`; console lines, cuts, reader,
+  request byte `spec/slot/text.dl`, in NO generated table until the firmware
+  writes them (add it to the slot row of `SOURCES`, tools/gen/tables.rb).
 * Row in spec/isa before its step: `without_step` (isa.dl); C table omits it
   (`EnumSource without_step:`, tools/gen), so a load refuses it as undefined;
   no runtime vector of its cases (list them in `STEPLESS_CASES`,
-  spec/isa/samples.rb). None now. Step lands -> case to `PROGRAM_CASES`,
+  spec/isa/samples.rb). Now: LOG. Step lands -> case to `PROGRAM_CASES`,
   `DESCRIPTOR_CASES` or `DEVICE_CASES`; a case that also
   has a row w/o step -> split it first.
 * Case that names message descriptors: `IsaSamples::DESCRIPTOR_CASES`; its

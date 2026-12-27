@@ -1,0 +1,369 @@
+# spec/slot, what a program says: the lines that carry it on the console, the
+# spelling of a text in them, where a text is cut, their place in a report, what
+# a reader believes, and the byte that keeps an echo of them from being a
+# request. It is read together with program_text.dl of spec/isa, slot.dl and
+# loader.dl.
+#
+# The generated tables are made without this file. So the number `format` of
+# slot.dl and the request's form of loader.dl are those of a firmware and an
+# smlm that know neither these lines nor the byte.
+
+# ---------------------------------------------------------------- the lines
+#
+# text: one record, with the slot of the process that said it. count: that the
+# program has said so many texts, whatever became of them. The number of either
+# is the count of the texts said before it. Both stand in a report where the
+# order lets them, and anywhere between two reports.
+
+line_kind(name: :text, tag: "text").
+line_kind(name: :count, tag: "count").
+
+alphabet(name: :escaped).  # a text_mark, then a text by its spellings, to the line's end
+holds_spaces(alphabet: :escaped).
+
+form(name: :count, alphabet: :hex, least: 16, most: 16).       # a 64-bit count
+form(name: :said, alphabet: :escaped, least: 1, most: 118).    # the rest of the longest line of the port
+
+field_of(kind: :text, position: 1, name: :check, form: :word).  # as loader.dl's: the CRC-32 of the line's other bytes
+field_of(kind: :text, position: 2, name: :number, form: :count).
+field_of(kind: :text, position: 3, name: :slot, form: :word).
+field_of(kind: :text, position: 4, name: :said, form: :said).
+field_of(kind: :count, position: 1, name: :check, form: :word).
+field_of(kind: :count, position: 2, name: :number, form: :count).
+
+relation text_mark(name: symbol, char: string) lone per name, lone per char.
+
+text_mark(name: :whole, char: "=").
+text_mark(name: :cut, char: "+").    # the program said more than the line shows
+
+# The kinds of this file: each has its check and its number at one place.
+relation of_program(kind: line_kind).
+
+of_program(kind: :text).
+of_program(kind: :count).
+
+forbid text_unchecked if of_program(kind: k), not field_of(kind: k, position: 1, name: :check, form: :word).
+forbid text_unnumbered if of_program(kind: k), not field_of(kind: k, position: 2, name: :number, form: :count).
+
+# A longest text line fills the reader's room but for the byte that would tell a
+# cut line, and what is left beside the mark holds the longest record of plain
+# text, so the line cuts none of those.
+relation text_room(bytes: integer) one.
+
+text_room(bytes: m - 1) if form(name: :said, most: m).
+
+forbid text_line_not_the_room if
+  longest(kind: :text, bytes: b), loader_constant(name: :answer_line_bytes, value: m), b != m - 1.
+forbid plain_record_cut if
+  text_figure(name: :shown_bytes, value: n), text_room(bytes: r), n > r.
+
+# ---------------------------------------------------------------- the spelling
+#
+# Every byte has one spelling: printable ASCII is itself, but for the backslash,
+# which begins every other one. A reader refuses a line with any other.
+
+relation byte_value(value: 0..255).
+
+byte_value(value: 0).
+byte_value(value: j) if byte_value(value: i), j = i + 1, j <= 255.
+
+relation printable_run(from: integer, text: string) one.
+
+printable_run(from: 32, text: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~").
+
+relation printable(value: byte_value, char: string) lone per value, lone per char.
+
+printable(value: v, char: c) if
+  printable_run(from: f, text: t), byte_value(value: v), v >= f, v - f < length(t), c = substr(t, v - f + 1, 1).
+
+relation named_escape(value: byte_value, char: string) lone per value, lone per char.
+
+named_escape(value: 92, char: "\\").
+named_escape(value: 10, char: "n").   # a newline
+
+relation hex_digits(text: string) one.
+
+hex_digits(text: "0123456789abcdef").
+
+relation spelling(value: byte_value, text: string) one per value, in byte_value(value).
+
+spelling(value: v, text: c) if printable(value: v, char: c), not named_escape(value: v).
+spelling(value: v, text: s) if named_escape(value: v, char: c), s = cat("\\", c).
+spelling(value: v, text: s) if
+  byte_value(value: v), not printable(value: v), not named_escape(value: v), hex_digits(text: d),
+  s = cat("\\x", substr(d, v / 16 + 1, 1), substr(d, v mod 16 + 1, 1)).
+
+relation spelled_char(value: byte_value, at: 1..4, char: string) lone per (value, at).
+
+spelled_char(value: v, at: i, char: c) if spelling(value: v, text: s), tag_position(at: i), i <= length(s), c = substr(s, i, 1).
+
+# The bytes that a line to the computer is made of: all that the firmware puts
+# on its console.
+relation console_byte(value: byte_value).
+
+console_byte(value: v) if printable(value: v).
+console_byte(value: 10).
+
+forbid spelling_off_the_line if spelled_char(value: v, char: c), not printable(char: c).
+# No spelling is the beginning of another's, so the bytes are read off in one way.
+forbid spelling_begins_another if
+  spelling(value: v, text: s), spelling(value: w, text: t), v != w, tag_position(at: n), n <= length(t), s = substr(t, 1, n).
+
+# ---------------------------------------------------------------- the request
+#
+# The first byte of the line that asks for the load mode, ahead of its tag and
+# under its check. No line to the computer holds it, so whatever a terminal
+# sends back of the console, from wherever on and with whatever lost, is no
+# request. It differs from each byte of the console in two bits at least, so one
+# changed bit of an echo does not make it either.
+
+relation request_byte(value: byte_value) one.
+
+request_byte(value: 149).
+
+forbid request_byte_on_the_console if request_byte(value: v), console_byte(value: v).
+
+relation one_bit(mask: integer).
+
+one_bit(mask: 1).
+one_bit(mask: n) if one_bit(mask: m), n = 2 * m, n < 256.
+
+forbid request_byte_near_the_console if
+  request_byte(value: v), console_byte(value: c), one_bit(mask: m), bxor(v, c) = m.
+
+# The longest request, and the room of the reader that takes it alone.
+relation request_bytes(line: integer, room: integer) one.
+
+request_bytes(line: b + 1, room: b + 2) if loader_longest(line: :request, bytes: b).
+
+# ---------------------------------------------------------------- where a text is cut
+#
+# A record shows a text whole up to its bound, and of a longer one what lies
+# ahead of the cut, for which the byte behind the bound is kept too. The line cuts
+# once more where the spellings do not fit it. Either cut has the mark.
+#
+# Both go by one rule, for every text, since an image can say bytes that are no
+# characters. A byte begins a character unless its two highest bits are 10, as in
+# each byte of a UTF-8 character but its first. A cut that is wanted ahead of some
+# byte falls ahead of that one or of one of the three before it, the last of the
+# four that begins a character; where none of them does, ahead of the first.
+
+relation said_text(id: symbol, bytes: integer) lone per id.
+# spelled: the bytes that its spelling takes.
+relation said_byte(text: said_text, at: integer, begins: 0..1, spelled: 1..4) lone per (text, at).
+
+relation looks_back(bytes: integer).
+
+looks_back(bytes: 0).
+looks_back(bytes: 1).
+looks_back(bytes: 2).
+looks_back(bytes: 3).
+
+relation begins_near(text: symbol, wanted: integer, at: integer).
+
+begins_near(text: t, wanted: p, at: a) if
+  said_byte(text: t, at: p), looks_back(bytes: d), a = p - d, said_byte(text: t, at: a, begins: 1).
+
+# Where a cut falls that is wanted ahead of a byte.
+relation cut_falls(text: symbol, wanted: integer, at: integer) lone per (text, wanted).
+
+cut_falls(text: t, wanted: p, at: b) if
+  begins_near(text: t, wanted: p), b = max(a) { begins_near(text: t, wanted: p, at: a) }.
+cut_falls(text: t, wanted: p, at: p - m) if
+  said_byte(text: t, at: p), not begins_near(text: t, wanted: p), m = max(d) { looks_back(bytes: d) }.
+
+relation record_shows(text: symbol, bytes: integer) lone per text.
+
+record_shows(text: t, bytes: n) if said_text(id: t, bytes: n), text_figure(name: :shown_bytes, value: b), n <= b.
+record_shows(text: t, bytes: e) if
+  said_text(id: t, bytes: n), text_figure(name: :shown_bytes, value: b), n > b, cut_falls(text: t, wanted: b, at: e).
+
+relation spelled_to(text: symbol, at: integer, bytes: integer) lone per (text, at).
+
+spelled_to(text: t, at: 0, bytes: 0) if said_text(id: t).
+spelled_to(text: t, at: a + 1, bytes: b + s) if
+  spelled_to(text: t, at: a, bytes: b), said_byte(text: t, at: a, spelled: s).
+
+# The most bytes of a text's record whose spellings the line has room for.
+relation line_fits(text: symbol, bytes: integer) lone per text.
+
+line_fits(text: t, bytes: e) if
+  record_shows(text: t, bytes: r), text_room(bytes: w), e = max(a) { spelled_to(text: t, at: a, bytes: b), a <= r, b <= w }.
+
+relation line_shows(text: symbol, bytes: integer, mark: symbol) lone per text.
+
+line_shows(text: t, bytes: r, mark: m) if
+  line_fits(text: t, bytes: r), record_shows(text: t, bytes: r), mark_of(text: t, shown: r, mark: m).
+line_shows(text: t, bytes: e, mark: m) if
+  line_fits(text: t, bytes: f), record_shows(text: t, bytes: r), f < r,
+  cut_falls(text: t, wanted: f, at: e), mark_of(text: t, shown: e, mark: m).
+
+relation mark_of(text: symbol, shown: integer, mark: symbol) lone per (text, shown).
+
+mark_of(text: t, shown: n, mark: :whole) if said_text(id: t, bytes: n).
+mark_of(text: t, shown: a, mark: :cut) if spelled_to(text: t, at: a), said_text(id: t, bytes: n), a < n.
+
+relation expected_line(text: said_text, record: integer, line: integer, mark: symbol) lone per text.
+
+forbid shown_differs if
+  expected_line(text: t, record: r, line: l, mark: m), not shown_as(text: t, record: r, line: l, mark: m).
+
+relation shown_as(text: symbol, record: integer, line: integer, mark: symbol) lone per text.
+
+shown_as(text: t, record: r, line: l, mark: m) if
+  record_shows(text: t, bytes: r), line_shows(text: t, bytes: l, mark: m).
+
+# ---------------------------------------------------------------- the place in a report
+#
+# Behind the app's line the report of an app with a text queue says each record
+# that the queue held when the report began, then the count of the texts said
+# by then, and goes on as any report of an app. So what a process said last stands
+# above the line of its fault, and a report that says no count is of an app
+# without a queue.
+
+follow(from: :app, to: :text).
+follow(from: :app, to: :count).
+follow(from: :text, to: :text).
+follow(from: :text, to: :count).
+follow(from: :count, to: k) if follow(from: :app, to: k), not of_program(kind: k).
+
+# No image states a larger ring, and no record takes less of it than what it has
+# beside its text.
+constant(name: :report_texts, value: q / f) if
+  text_figure(name: :queue_bytes, value: q), text_figure(name: :framing_bytes, value: f).
+
+repeated(kind: :text, bound: :report_texts).
+
+# ---------------------------------------------------------------- the longest report
+
+# The kinds of a report that has an app's line.
+relation leads_to(from: line_kind, to: line_kind).
+
+leads_to(from: a, to: b) if follow(from: a, to: b).
+leads_to(from: a, to: c) if leads_to(from: a, to: b), follow(from: b, to: c).
+
+relation beside_app(kind: line_kind).
+
+beside_app(kind: :app).
+beside_app(kind: k) if leads_to(from: :app, to: k).
+beside_app(kind: k) if leads_to(from: k, to: :app).
+
+# The lines that say a process's end: a report has one of them for a process.
+relation says_end(kind: line_kind).
+
+says_end(kind: k) if follow(from: :process, to: k), follow(from: k, to: :process), k != :process.
+
+relation longest_end(bytes: integer) one.
+
+longest_end(bytes: b) if b = max(n) { says_end(kind: k), longest(kind: k, bytes: n) }.
+
+relation longest_spelling(bytes: integer) one.
+
+longest_spelling(bytes: b) if b = max(i) { spelled_char(at: i) }.
+
+# A text line is no longer than so many bytes for each that its record takes of
+# the ring. So all of a full queue is that many times the ring, however long its
+# texts are.
+forbid text_line_over_its_record if
+  longest(kind: :text, bytes: b), text_room(bytes: r), longest_spelling(bytes: s),
+  text_figure(name: :framing_bytes, value: f), b - r > s * f.
+
+# The most bytes that the lines of each kind have in one report of an app. Of two
+# lines that exclude each other both are counted, so no report is longer, and
+# the longest is not as long.
+relation report_share(kind: line_kind, bytes: integer) lone per kind.
+
+report_share(kind: k, bytes: b) if
+  beside_app(kind: k), longest(kind: k, bytes: b), not repeated(kind: k), not says_end(kind: k), not opening(kind: k).
+report_share(kind: k, bytes: max(b, c)) if
+  opening(kind: k), longest(kind: k, bytes: b), opens_report(line: l, as: k), loader_longest(line: l, bytes: c).
+report_share(kind: :process, bytes: p * (b + e)) if
+  constant(name: :report_processes, value: p), longest(kind: :process, bytes: b), longest_end(bytes: e).
+report_share(kind: :caller, bytes: p * c * b) if
+  constant(name: :report_processes, value: p), constant(name: :report_callers, value: c),
+  longest(kind: :caller, bytes: b).
+report_share(kind: :text, bytes: s * q) if
+  longest_spelling(bytes: s), text_figure(name: :queue_bytes, value: q).
+
+forbid report_share_unstated if beside_app(kind: k), not says_end(kind: k), not report_share(kind: k).
+
+# With the newline ahead of it.
+relation longest_report(bytes: integer) one.
+
+longest_report(bytes: b + 1) if b = sum(n) { report_share(bytes: n) }.
+
+# The time that it takes at the rate of each port, ten bits a character: what
+# smlm waits for a report to be whole is above it.
+relation report_wire(chip: symbol, ms: integer) lone per chip.
+
+report_wire(chip: c, ms: (b * 10000 + r - 1) / r) if serial_chip(chip: c, baud: r), longest_report(bytes: b).
+
+# ---------------------------------------------------------------- what a reader believes
+#
+# A reader counts a line only behind a newline that it read itself: what stands
+# before the first is the rest of a line that began before it listened, and of
+# a program's text at worst. Of the lines of this file it then counts those
+# whose check holds and whose fields have their forms.
+#
+# A case: a reader, and the lines that it reads; at 1 is what stands before the
+# first newline. sound: its check holds, where it has one, and its fields have
+# their forms. number is 0 for a line without one.
+
+relation listener(id: symbol).
+relation heard(listener: listener, at: 1..32, kind: line_kind, number: integer, sound: 0..1)
+  lone per (listener, at).
+
+relation believed(listener: symbol, at: integer).
+
+believed(listener: l, at: i) if heard(listener: l, at: i, sound: 1), i > 1.
+
+# No reader believes what stands before the first newline, whatever a program
+# wrote there.
+forbid rest_believed if believed(listener: l, at: 1).
+
+# The number that the next text has if none was lost. A program's first is 0, so
+# whoever listens later learns how much was said before.
+relation expects(listener: symbol, at: integer, number: integer) lone per (listener, at).
+
+expects(listener: l, at: 1, number: 0) if listener(id: l).
+expects(listener: l, at: i + 1, number: n + 1) if heard(listener: l, at: i, kind: :text, number: n), believed(listener: l, at: i).
+expects(listener: l, at: i + 1, number: n) if heard(listener: l, at: i, kind: :count, number: n), believed(listener: l, at: i).
+expects(listener: l, at: i + 1, number: n) if
+  heard(listener: l, at: i), expects(listener: l, at: i, number: n), not states_number(listener: l, at: i).
+
+relation states_number(listener: symbol, at: integer).
+
+states_number(listener: l, at: i) if believed(listener: l, at: i), heard(listener: l, at: i, kind: k), of_program(kind: k).
+
+# What the reader says ahead of a line that states a number: how many texts did
+# not arrive, and at a lower number than expected that the program started again,
+# whose texts it then counts from 0.
+relation says(listener: symbol, at: integer, lost: integer, again: 0..1) lone per (listener, at).
+
+says(listener: l, at: i, lost: n - e, again: 0) if
+  states_number(listener: l, at: i), heard(listener: l, at: i, number: n), expects(listener: l, at: i, number: e), n >= e.
+says(listener: l, at: i, lost: n, again: 1) if
+  states_number(listener: l, at: i), heard(listener: l, at: i, number: n), expects(listener: l, at: i, number: e), n < e.
+
+relation shows(listener: symbol, at: integer, number: integer) lone per (listener, at).
+
+shows(listener: l, at: i, number: n) if believed(listener: l, at: i), heard(listener: l, at: i, kind: :text, number: n).
+
+# A case states each loss and each start that the reader says, and no other.
+relation expected_words(listener: listener, at: integer, lost: integer, again: 0..1) lone per (listener, at).
+
+forbid words_differ if
+  expected_words(listener: l, at: i, lost: n, again: g), not says(listener: l, at: i, lost: n, again: g).
+forbid words_unexpected if says(listener: l, at: i, lost: n), n > 0, not expected_words(listener: l, at: i).
+forbid words_unexpected if says(listener: l, at: i, again: 1), not expected_words(listener: l, at: i).
+
+# In one start the texts shown and those said to be lost are all that the
+# program had said by the last number read.
+relation started_again(listener: symbol).
+
+started_again(listener: l) if says(listener: l, again: 1).
+
+forbid text_unaccounted if
+  listener(id: l), not started_again(listener: l),
+  s = count { shows(listener: l) }, m = sum(n) { says(listener: l, lost: n) },
+  i = max(j) { expects(listener: l, at: j) }, expects(listener: l, at: i, number: e), s + m != e.

@@ -15,5 +15,5 @@ item(id: :text_specs_lag, title: "The specifications and designs 14, 16 and 19 l
     19's walkthrough the lines that smlm run shows. Plan row F1.13 aligns the specifications,
     after the measurement.
     """).
-  needs(on: :text_step_cost_on_rp2040).
+  closed(as: :done, note: "spec/isa has LOG and the rule text_without_queue, spec/image the queue's ring under a feature bit, spec/budget its figure and its line, spec/slot/text.dl the lines, the cuts, the request's byte, the longest report and the reader; designs 14, 16 and 19 follow design 39.").
 }

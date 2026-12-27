@@ -1,0 +1,112 @@
+# What readers hear, and the words that each says of it ahead of a line: how many
+# texts did not arrive, and that the program started again.
+
+# All of what the program said; a count between two texts takes none.
+listener(id: :from_the_start).
+heard(listener: :from_the_start, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :from_the_start, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :from_the_start, at: 3, kind: :text, number: 1, sound: 1).
+heard(listener: :from_the_start, at: 4, kind: :count, number: 2, sound: 1).
+heard(listener: :from_the_start, at: 5, kind: :text, number: 2, sound: 1).
+
+# The queue kept 0, 1, 5 and 6.
+listener(id: :refused_in_the_queue).
+heard(listener: :refused_in_the_queue, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :refused_in_the_queue, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :refused_in_the_queue, at: 3, kind: :text, number: 1, sound: 1).
+heard(listener: :refused_in_the_queue, at: 4, kind: :text, number: 5, sound: 1).
+heard(listener: :refused_in_the_queue, at: 5, kind: :text, number: 6, sound: 1).
+expected_words(listener: :refused_in_the_queue, at: 4, lost: 3, again: 0).
+
+# And here nothing followed those refused but the count.
+listener(id: :refused_as_the_last).
+heard(listener: :refused_as_the_last, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :refused_as_the_last, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :refused_as_the_last, at: 3, kind: :text, number: 1, sound: 1).
+heard(listener: :refused_as_the_last, at: 4, kind: :count, number: 9, sound: 1).
+expected_words(listener: :refused_as_the_last, at: 4, lost: 7, again: 0).
+
+# Whoever listens late learns how much was said before.
+listener(id: :listens_late).
+heard(listener: :listens_late, at: 1, kind: :process, number: 0, sound: 0).
+heard(listener: :listens_late, at: 2, kind: :text, number: 40, sound: 1).
+heard(listener: :listens_late, at: 3, kind: :text, number: 41, sound: 1).
+expected_words(listener: :listens_late, at: 2, lost: 40, again: 0).
+
+# An opening of the console cut the line of 1, which is said again whole.
+listener(id: :cut_by_an_opening).
+heard(listener: :cut_by_an_opening, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :cut_by_an_opening, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :cut_by_an_opening, at: 3, kind: :text, number: 1, sound: 0).
+heard(listener: :cut_by_an_opening, at: 4, kind: :identity, number: 0, sound: 1).
+heard(listener: :cut_by_an_opening, at: 5, kind: :present, number: 0, sound: 1).
+heard(listener: :cut_by_an_opening, at: 6, kind: :app, number: 0, sound: 1).
+heard(listener: :cut_by_an_opening, at: 7, kind: :text, number: 1, sound: 1).
+heard(listener: :cut_by_an_opening, at: 8, kind: :count, number: 2, sound: 1).
+heard(listener: :cut_by_an_opening, at: 9, kind: :process, number: 0, sound: 1).
+heard(listener: :cut_by_an_opening, at: 10, kind: :close, number: 0, sound: 1).
+
+# A changed byte: the next number says that one is missing.
+listener(id: :changed_on_the_wire).
+heard(listener: :changed_on_the_wire, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :changed_on_the_wire, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :changed_on_the_wire, at: 3, kind: :text, number: 1, sound: 0).
+heard(listener: :changed_on_the_wire, at: 4, kind: :text, number: 2, sound: 1).
+heard(listener: :changed_on_the_wire, at: 5, kind: :count, number: 3, sound: 1).
+expected_words(listener: :changed_on_the_wire, at: 4, lost: 1, again: 0).
+
+# The newline between 3 and 4 was lost, so neither is believed.
+listener(id: :joined_by_a_loss).
+heard(listener: :joined_by_a_loss, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :joined_by_a_loss, at: 2, kind: :text, number: 3, sound: 0).
+heard(listener: :joined_by_a_loss, at: 3, kind: :text, number: 5, sound: 1).
+expected_words(listener: :joined_by_a_loss, at: 3, lost: 5, again: 0).
+
+# A count whose check fails says nothing.
+listener(id: :damaged_count).
+heard(listener: :damaged_count, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :damaged_count, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :damaged_count, at: 3, kind: :count, number: 9, sound: 0).
+heard(listener: :damaged_count, at: 4, kind: :count, number: 1, sound: 1).
+
+# The rest of the program's first text reads as an identity line, and is not believed.
+listener(id: :begins_in_a_text).
+heard(listener: :begins_in_a_text, at: 1, kind: :identity, number: 0, sound: 1).
+heard(listener: :begins_in_a_text, at: 2, kind: :text, number: 1, sound: 1).
+expected_words(listener: :begins_in_a_text, at: 2, lost: 1, again: 0).
+
+# The same of one that spells a text line, its check right.
+listener(id: :begins_in_a_text_that_spells_a_text).
+heard(listener: :begins_in_a_text_that_spells_a_text, at: 1, kind: :text, number: 7, sound: 1).
+heard(listener: :begins_in_a_text_that_spells_a_text, at: 2, kind: :text, number: 1, sound: 1).
+expected_words(listener: :begins_in_a_text_that_spells_a_text, at: 2, lost: 1, again: 0).
+
+# A number that falls: another start, of which nothing is missing.
+listener(id: :started_again).
+heard(listener: :started_again, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :started_again, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :started_again, at: 3, kind: :text, number: 8, sound: 1).
+heard(listener: :started_again, at: 4, kind: :text, number: 0, sound: 1).
+heard(listener: :started_again, at: 5, kind: :text, number: 1, sound: 1).
+expected_words(listener: :started_again, at: 3, lost: 7, again: 0).
+expected_words(listener: :started_again, at: 4, lost: 0, again: 1).
+
+# And one whose first two were missed, and its last.
+listener(id: :started_again_and_missed).
+heard(listener: :started_again_and_missed, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :started_again_and_missed, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :started_again_and_missed, at: 3, kind: :text, number: 8, sound: 1).
+heard(listener: :started_again_and_missed, at: 4, kind: :text, number: 2, sound: 1).
+heard(listener: :started_again_and_missed, at: 5, kind: :count, number: 4, sound: 1).
+expected_words(listener: :started_again_and_missed, at: 3, lost: 7, again: 0).
+expected_words(listener: :started_again_and_missed, at: 4, lost: 2, again: 1).
+expected_words(listener: :started_again_and_missed, at: 5, lost: 1, again: 0).
+
+# A new start that has said nothing yet.
+listener(id: :started_again_silent).
+heard(listener: :started_again_silent, at: 1, kind: :close, number: 0, sound: 0).
+heard(listener: :started_again_silent, at: 2, kind: :text, number: 0, sound: 1).
+heard(listener: :started_again_silent, at: 3, kind: :text, number: 8, sound: 1).
+heard(listener: :started_again_silent, at: 4, kind: :count, number: 0, sound: 1).
+expected_words(listener: :started_again_silent, at: 3, lost: 7, again: 0).
+expected_words(listener: :started_again_silent, at: 4, lost: 0, again: 1).

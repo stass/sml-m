@@ -207,7 +207,7 @@ alphabet(name: :printable).  # any printable ASCII byte, spaces included, to the
 alphabet(name: :state).      # the name of a member of the field's closed set
 
 # least, most: the characters a field of the form has.
-relation form(name: symbol, alphabet: alphabet, least: 1..64, most: 1..64) lone per name.
+relation form(name: symbol, alphabet: alphabet, least: 1..128, most: 1..128) lone per name.
 
 form(name: :word, alphabet: :hex, least: 8, most: 8).             # a 32-bit value
 form(name: :name_end, alphabet: :hex, least: 4, most: 4).         # the four digits in which a board's default name ends
@@ -329,9 +329,13 @@ forbid tag_not_letters if line_kind(tag: t), length(t) < 1.
 
 forbid field_gap if field_of(kind: k, position: p), p > 1, q = p - 1, not field_of(kind: k, position: q).
 
-# Only text holds spaces, so it runs to the line's end.
+# A field that can hold a space runs to the line's end.
+relation holds_spaces(alphabet: alphabet).
+
+holds_spaces(alphabet: :printable).
+
 forbid text_not_last if
-  field_of(kind: k, position: p, form: f), form(name: f, alphabet: :printable), q = p + 1,
+  field_of(kind: k, position: p, form: f), form(name: f, alphabet: a), holds_spaces(alphabet: a), q = p + 1,
   field_of(kind: k, position: q).
 
 # The longest line of each kind: the tag, each field with the space before
@@ -343,8 +347,14 @@ longest(kind: k, bytes: b) if
   n = count { field_of(kind: k) }, b = length(t) + s + n + 1.
 
 # A reader that holds line_bytes less one of a longer line holds more than
-# any line of the format, so it needs no mark that the line was cut.
-forbid line_bound_short if longest(kind: k, bytes: b), constant(name: :line_bytes, value: m), b >= m.
+# any line of the format, so it needs no mark that the line was cut. A line
+# with a check is one of loader.dl's length.
+relation checked_line(kind: line_kind).
+
+checked_line(kind: k) if field_of(kind: k, position: 1, name: :check).
+
+forbid line_bound_short if
+  longest(kind: k, bytes: b), not checked_line(kind: k), constant(name: :line_bytes, value: m), b >= m.
 
 # ---------------------------------------------------------------- the report
 #
@@ -461,7 +471,7 @@ line_order(id: i, from: a, to: b) if
   follow(from: a, to: b), i = symbol(cat(string(a), "_", string(b))).
 
 # The kinds that may stand more than once, and the constant that bounds how
-# often. The reader has a place for each.
+# often.
 relation repeated(kind: line_kind, bound: symbol) lone per kind.
 
 repeated(kind: :process, bound: :report_processes).
