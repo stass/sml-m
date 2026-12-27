@@ -163,15 +163,16 @@ typedef struct {
  * The mandatory queue's work: the halts under way, of which halting is the
  * first app, or the count of the app slots without one; and, behind them, the
  * resets that ended processes owe, one for each device.  The processes stand in
- * the order of their ends: first is the first row of the one at the front, of
- * whose resets started are done, or NULL, and last that of the one at the back.
+ * the order of their ends: first is the first row of the one at the front, or
+ * NULL, next that of its devices whose reset is next, and last the first row of
+ * the one at the back.
  * No other unit runs while any of this is left, so no process is in the queue
  * twice: the next one in its slot begins after its resets.
  */
 typedef struct {
 	uint32_t	 halting;
-	uint32_t	 started;
 	smlm_held_t	*first;
+	smlm_held_t	*next;
 	smlm_held_t	*last;
 } mandatory_t;
 
@@ -192,6 +193,8 @@ struct smlm_engine {
 	 * more than these, so no space's used passes its bytes.
 	 */
 	size_t			 room[CLASSES];
+	/* Lent of NORMAL to the load that is being decided, behind used. */
+	size_t			 lent;
 	smlm_app_slot_t		*apps;
 	/* The rings of the config.queues queues, ring_bytes apart. */
 	uint8_t			*rings;
@@ -296,11 +299,10 @@ bool
 smlm_engine_layout(const smlm_config_t *cfg, size_t limit, smlm_layout_t *out)
 {
 	uint64_t apps_at, books, books_at, dma, fast, normal, normal_and_fast;
-	uint64_t firsts, firsts_at, owed_at, ring_bytes, rings, rings_at;
+	uint64_t firsts, firsts_at, ring_bytes, rings, rings_at;
 	uint64_t sources_at;
 	uint64_t table, tables_end, timers, timers_at;
-	uint64_t rows_at, values_at;
-	uint32_t rows, sources, values;
+	uint32_t sources;
 
 	apps_at = 0;
 	fast = 0;
@@ -312,6 +314,12 @@ smlm_engine_layout(const smlm_config_t *cfg, size_t limit, smlm_layout_t *out)
 	tables_end = apps_at;
 	if (!grow(&tables_end, table, limit))
 		return (false);
+#ifdef SMLM_ENGINE_SEED_ROOM_OF_TABLE
+	/* Seeded fault: the tables have a row for each entry of the board's. */
+	if (cfg->board != NULL && !grow(&tables_end,
+	    (uint64_t)cfg->board->device_count * sizeof(smlm_held_t), limit))
+		return (false);
+#endif
 	if (ckd_mul(&books, (uint64_t)cfg->apps, sizeof(smlm_sched_app_t)))
 		return (false);
 	books_at = tables_end;
@@ -320,13 +328,7 @@ smlm_engine_layout(const smlm_config_t *cfg, size_t limit, smlm_layout_t *out)
 	if (ckd_add(&sources, cfg->queues, ENGINE_SOURCES))
 		return (false);
 	sources_at = tables_end;
-	/* A count of 32 bits times the size of a row is below 2^64. */
-	if (!smlm_bound_room(cfg->board, &rows, &values))
-		return (false);
-	owed_at = sources_at + (uint64_t)smlm_sched_ready_words(sources) *
-	    sizeof(uint32_t);
-	if (!grow(&tables_end, ((uint64_t)smlm_sched_ready_words(sources) +
-	    smlm_watches_words(rows)) *
+	if (!grow(&tables_end, (uint64_t)smlm_sched_ready_words(sources) *
 	    sizeof(uint32_t), limit))
 		return (false);
 	if (ckd_mul(&timers, (uint64_t)cfg->apps, sizeof(smlm_due_times_t)) ||
@@ -338,12 +340,6 @@ smlm_engine_layout(const smlm_config_t *cfg, size_t limit, smlm_layout_t *out)
 		return (false);
 	firsts_at = tables_end;
 	if (!grow(&tables_end, firsts, limit))
-		return (false);
-	rows_at = tables_end;
-	if (!grow(&tables_end, (uint64_t)rows * sizeof(smlm_held_t), limit))
-		return (false);
-	values_at = tables_end;
-	if (!grow(&tables_end, (uint64_t)values * sizeof(int64_t), limit))
 		return (false);
 	ring_bytes = 0;
 	if (cfg->queues != 0)
@@ -365,11 +361,8 @@ smlm_engine_layout(const smlm_config_t *cfg, size_t limit, smlm_layout_t *out)
 		.apps_at = (size_t)apps_at,
 		.books_at = (size_t)books_at,
 		.sources_at = (size_t)sources_at,
-		.owed_at = (size_t)owed_at,
 		.timers_at = (size_t)timers_at,
 		.firsts_at = (size_t)firsts_at,
-		.rows_at = (size_t)rows_at,
-		.values_at = (size_t)values_at,
 		.rings_at = (size_t)rings_at,
 		.ring_bytes = (size_t)ring_bytes,
 		.tables_end = (size_t)tables_end,
@@ -386,8 +379,7 @@ smlm_required(const smlm_config_t *cfg, smlm_memory_class cls)
 {
 	smlm_layout_t layout;
 
-	if (cfg == NULL || !smlm_device_tables_whole(cfg) ||
-	    !smlm_engine_layout(cfg, SIZE_MAX, &layout))
+	if (cfg == NULL || !smlm_engine_layout(cfg, SIZE_MAX, &layout))
 		return (SIZE_MAX);
 	switch (cls) {
 	case SMLM_MEMORY_FAST:
@@ -748,13 +740,8 @@ smlm_init(smlm_engine_t **out, const smlm_arena_t arenas[], size_t count,
 	e->room[SMLM_MEMORY_NORMAL - 1] = config.normal_bytes;
 	e->room[SMLM_MEMORY_DMA - 1] = config.dma_bytes;
 	e->apps = (void *)(base + layout.apps_at);
-	/* Zeroed with the tables above, so no app holds a device. */
-	e->bound = (smlm_bound_t){ .board = config.board,
-	    .rows = (void *)(base + layout.rows_at),
-	    .values = (void *)(base + layout.values_at) };
-	/* Zeroed too, so nothing is owed. */
+	e->bound = (smlm_bound_t){ .board = config.board };
 	e->watches = (smlm_watches_t){ .bound = &e->bound,
-	    .owed = (void *)(base + layout.owed_at),
 	    .source = watch_source(e) };
 	/* Zeroed as well, so every ring is empty. */
 	e->rings = base + layout.rings_at;
@@ -871,6 +858,29 @@ take(smlm_space_t *space, size_t bytes)
 	return (at);
 }
 
+void *
+smlm_engine_lend(smlm_engine_t *e, size_t bytes)
+{
+	const smlm_space_t *space = space_of(e, SMLM_MEMORY_NORMAL);
+	uint8_t *at;
+
+#ifndef SMLM_ENGINE_SEED_LENT_UNCHECKED
+	/* Seeded fault: without this, a row lies past what the class has left. */
+	if (bytes > e->room[SMLM_MEMORY_NORMAL - 1] - e->lent)
+		return (NULL);
+#endif
+	/* As in take(), not reached: the room never passes what is free. */
+	if (bytes > space->bytes - space->used - e->lent)
+		return (NULL);
+	at = space->base + space->used + e->lent;
+#ifndef SMLM_ENGINE_SEED_LENT_UNCLEARED
+	/* Seeded fault: without this, a row holds what lay there. */
+	__builtin_memset(at, 0, bytes);
+#endif
+	e->lent += bytes;
+	return (at);
+}
+
 /* The first slot without an app, or the count of the slots. */
 static size_t
 free_slot(const smlm_engine_t *e)
@@ -914,11 +924,13 @@ holds(const smlm_engine_t *e, smlm_demand_t *demand)
 	const size_t room = e->room[SMLM_MEMORY_NORMAL - 1];
 	uint64_t fast = 0, kept = 0, scratch = 0;
 
+	/* The rows are whole units already, as they were lent. */
 	if (!grow(&fast, demand->fast, e->room[SMLM_MEMORY_FAST - 1]) ||
-	    !grow(&kept, demand->normal, room) ||
-	    !grow(&scratch, demand->scratch, room - (size_t)kept))
+	    demand->rows > room ||
+	    !grow(&kept, demand->normal, room - demand->rows) ||
+	    !grow(&scratch, demand->scratch, room - demand->rows - (size_t)kept))
 		return (false);
-	*demand = (smlm_demand_t){ .fast = (size_t)fast,
+	*demand = (smlm_demand_t){ .rows = demand->rows, .fast = (size_t)fast,
 	    .normal = (size_t)kept, .scratch = (size_t)scratch };
 	return (true);
 }
@@ -959,6 +971,13 @@ smlm_engine_load(smlm_engine_t *e, smlm_demand_t *demand,
 	normal_space = space_of(e, SMLM_MEMORY_NORMAL);
 	fast_mark = fast_space->used;
 	normal_mark = normal_space->used;
+#ifndef SMLM_ENGINE_SEED_ROWS_UNASSERTED
+	/* The rows stand where they were lent, and no others are there. */
+	if (demand->rows != e->lent)
+		__builtin_trap();
+#endif
+	normal_space->used += demand->rows;
+	e->lent = 0;
 	grant.normal = take(normal_space, demand->normal);
 	grant.fast = take(fast_space, demand->fast);
 	grant.scratch = take(normal_space, demand->scratch);
@@ -983,7 +1002,7 @@ smlm_engine_load(smlm_engine_t *e, smlm_demand_t *demand,
 	}
 	normal_space->used -= demand->scratch;
 	e->room[SMLM_MEMORY_FAST - 1] -= demand->fast;
-	e->room[SMLM_MEMORY_NORMAL - 1] -= demand->normal;
+	e->room[SMLM_MEMORY_NORMAL - 1] -= demand->rows + demand->normal;
 	e->apps[slot].code = admitted.code;
 	e->apps[slot].peers = admitted.peers;
 	e->apps[slot].marks = admitted.marks;
@@ -1045,6 +1064,10 @@ void
 smlm_engine_refused(smlm_engine_t *e, const smlm_device_refusal_t *refusal)
 {
 	e->refusal = *refusal;
+#ifndef SMLM_ENGINE_SEED_LENT_KEPT
+	/* Seeded fault: without this, the next load's rows lie behind these. */
+	e->lent = 0;
+#endif
 }
 
 void
@@ -1215,20 +1238,15 @@ smlm_health_callers(const smlm_engine_t *e, smlm_app_id_t app,
 static void
 configure_devices(const smlm_engine_t *e)
 {
-	const smlm_held_t *held;
-
-	for (uint32_t i = 0; i < e->bound.count; i++) {
-		held = &e->bound.rows[i];
-		held->entry->configure(held->state, held->parameters,
+	for (const smlm_held_t *held = e->bound.first; held != NULL;
+	    held = held->after)
+		held->entry->configure(held->state, smlm_held_values(held),
 		    smlm_held_strings(held), held->end);
-	}
 }
 
 void
 smlm_reset_devices(const smlm_engine_t *e)
 {
-	const smlm_held_t *held;
-
 	/* Before the start no device is configured, so none has a reset due. */
 	if (!e->started)
 		return;
@@ -1239,8 +1257,8 @@ smlm_reset_devices(const smlm_engine_t *e)
 		    e->config.board->devices[d].state);
 	return;
 #endif
-	for (uint32_t i = 0; i < e->bound.count; i++) {
-		held = &e->bound.rows[i];
+	for (const smlm_held_t *held = e->bound.first; held != NULL;
+	    held = held->after) {
 #ifdef SMLM_ENGINE_SEED_RESET_OF_LENDERS
 		/* Seeded fault: a device that has never lent is left as it is. */
 		if (held->lent.length == 0)
@@ -1848,29 +1866,29 @@ serve_source(run_t *run, uint32_t source, smlm_fuel_t quantum)
 }
 
 /*
- * Owes the reset of each of the devices from held on, whose holder, a process of
- * app, has just ended, behind those of the processes that ended before it.
+ * Owes the reset of each of the devices of a process, whose first row is row and
+ * which, a process of app, has just ended, behind those of the processes that
+ * ended before it.
  */
 static void
-owe_resets(smlm_engine_t *e, uint32_t app, const smlm_held_t *held)
+owe_resets(smlm_engine_t *e, uint32_t app, smlm_held_t *row)
 {
 	mandatory_t *m = &e->mandatory;
-	smlm_held_t *row = &e->bound.rows[held - e->bound.rows];
 
 #ifdef SMLM_ENGINE_SEED_RESET_OF_FIRST_HOLDER
 	/* Seeded fault: a device is reset for the first holder alone. */
 	if (e->apps[app].mandatory >=
-	    (uint64_t)held->devices * SMLM_SCHED_RESET_TRANCHE)
+	    (uint64_t)row->devices * SMLM_SCHED_RESET_TRANCHE)
 		return;
 #else
 	(void)app;
 #endif
 #ifdef SMLM_ENGINE_SEED_RESET_OF_SETTINGS
 	/* Seeded fault: the end of a process resets the settings of its app. */
-	for (uint32_t i = 0; i < e->bound.count; i++)
-		if (e->bound.rows[i].app == app &&
-		    smlm_held_setting(&e->bound.rows[i]))
-			e->bound.rows[i].entry->reset(e->bound.rows[i].state);
+	for (const smlm_held_t *held = e->bound.first; held != NULL;
+	    held = held->after)
+		if (held->app == app && smlm_held_setting(held))
+			held->entry->reset(held->state);
 #endif
 #ifdef SMLM_ENGINE_SEED_END_FORGOTTEN
 	/* Seeded fault: an end takes the place of what is owed already. */
@@ -1879,14 +1897,14 @@ owe_resets(smlm_engine_t *e, uint32_t app, const smlm_held_t *held)
 #ifdef SMLM_ENGINE_SEED_END_IN_FRONT
 	/* Seeded fault: an end goes ahead of what is owed already. */
 	row->next = m->first;
-	m->started = 0;
+	m->next = row;
 	m->first = row;
 	return;
 #endif
 	row->next = NULL;
 	if (m->first == NULL) {
 		m->first = row;
-		m->started = 0;
+		m->next = row;
 	} else {
 		m->last->next = row;
 	}
@@ -1924,8 +1942,8 @@ end_process(smlm_engine_t *e, uint32_t app, uint32_t index, smlm_call_t end)
 	for (smlm_innermost_t scope; slot->objects != NULL &&
 	    smlm_scope_innermost(slot->objects, &scope) == SMLM_REGION_DONE;
 	    smlm_scope_close(slot->objects))
-		slot->held[scope.device].entry->reset(
-		    slot->held[scope.device].state);
+		slot->held[scope.device]->entry->reset(
+		    slot->held[scope.device]->state);
 #endif
 	smlm_peers_end(peers, index, end);
 #ifdef SMLM_ENGINE_SEED_OTHER_END
@@ -1934,7 +1952,7 @@ end_process(smlm_engine_t *e, uint32_t app, uint32_t index, smlm_call_t end)
 	peers->slots->end = end;
 #endif
 	if (slot->held != NULL)
-		owe_resets(e, app, slot->held);
+		owe_resets(e, app, slot->held[0]);
 	/* The app can start without a slot that a program spawns into. */
 	if (index < peers->started && smlm_process_slot_retired(slot))
 		a->lost = true;
@@ -2031,8 +2049,8 @@ halt_tranche(run_t *run)
 #ifdef SMLM_ENGINE_SEED_RESET_TWICE
 	/* Seeded fault: the visit starts a reset that the end owes as well. */
 	if (e->apps[app].peers->slots[index].held != NULL)
-		e->apps[app].peers->slots[index].held->entry->reset(
-		    e->apps[app].peers->slots[index].held->state);
+		e->apps[app].peers->slots[index].held[0]->entry->reset(
+		    e->apps[app].peers->slots[index].held[0]->state);
 #endif
 }
 
@@ -2047,11 +2065,14 @@ reset_tranche(run_t *run)
 {
 	smlm_engine_t *e = run->e;
 	mandatory_t *m = &e->mandatory;
-	const smlm_held_t *device = &m->first[m->started++];
+	const smlm_held_t *device = m->next;
 
-	if (m->started == m->first->devices) {
+	/* The last of a process says that no row of it follows. */
+	if (device->devices == 1) {
 		m->first = m->first->next;
-		m->started = 0;
+		m->next = m->first;
+	} else {
+		m->next = device->after;
 	}
 #ifdef SMLM_ENGINE_SEED_ONE_RESET
 	/* Seeded fault: a holder's end resets the first of its devices. */

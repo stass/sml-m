@@ -1,4 +1,4 @@
-item(id: :policy_pad_of_app_left_out, title: "No image shows that a binding of policy keeps its pad where its app is left out", severity: :low) {
+item(id: :policy_pad_of_app_left_out, title: "No image shows that a binding of policy keeps its pad or its entry where its app is left out", severity: :low) {
   tag(name: :spec).
   needs(on: :load_stopgap_residuals).
   body(text: """
@@ -6,5 +6,8 @@ item(id: :policy_pad_of_app_left_out, title: "No image shows that a binding of p
     select. spec/budget has it (test_a_pad_of_an_app_that_is_left_out). smlm_load takes one app
     with its policy, so what the bindings of a refused app hold is given back with it, for pads as
     for entries, and no hand-assembled image can show the case until a load takes a selection.
+    Policy's claims are then read in the selection's copy (design 13, "Load and replay"); a load
+    of one app reads them in the policy that the host handed it, and re-judges each value that it
+    copies. spec/budget has the case of a claim (test_an_app_refused_for_a_row_takes_no_memory).
     """).
 }

@@ -64,6 +64,7 @@ typedef struct {
 	smlm_binding_t		bindings[RUNNER_DEVICES];
 	char			fields[RUNNER_DEVICES][64];
 	smlm_policy_t		policy;
+	uint32_t		need_count;	/* of the image, settings too */
 } runner_devices_t;
 
 /*

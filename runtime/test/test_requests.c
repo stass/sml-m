@@ -13,6 +13,8 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "assembly.h"
 #include "bound.h"
@@ -172,21 +174,31 @@ typedef struct {
 	size_t		 tables, bytes;
 } host_t;
 
+enum { ROOM = 1 << 15, MARGIN = 1 << 10 };
+
+/* An engine whose loads share room bytes of an arena that holds more. */
 static void
-host_open(smlm_unit_t *unit, host_t *h)
+host_open_with(smlm_unit_t *unit, host_t *h, uint32_t room)
 {
-	const smlm_config_t cfg = { .apps = 3, .normal_bytes = 1u << 15,
+	const smlm_config_t cfg = { .apps = 3, .normal_bytes = room,
 	    .kinds = kinds, .kind_count = KINDS, .board = &board };
 	smlm_config_t none = cfg;
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 
 	memset(states, 0, sizeof(states));
 	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
+	arena.bytes += MARGIN;
 	arena.base = h->normal = smlm_unit_alloc(arena.bytes);
 	SMLM_CHECK_EQ(unit, smlm_init(&h->e, &arena, 1, &cfg, &port), SMLM_OK);
 	h->bytes = arena.bytes;
 	none.normal_bytes = 0;
 	h->tables = smlm_required(&none, SMLM_MEMORY_NORMAL);
+}
+
+static void
+host_open(smlm_unit_t *unit, host_t *h)
+{
+	host_open_with(unit, h, ROOM);
 }
 
 /* An app of one class, whose process holds needs and returns at once. */
@@ -593,25 +605,186 @@ test_names_escaped(smlm_unit_t *unit)
 	free(h.normal);
 }
 
+/* -------------------------------------------------------------------- rows */
+
+/* The engine's tables are the same whatever the board lists. */
+static void
+test_tables_of_any_board(smlm_unit_t *unit)
+{
+	const smlm_board_t one = { .devices = entries, .units = units,
+	    .device_count = 1, .unit_count = UNITS, .pin_count = 6 };
+	const smlm_board_t *const boards[] = { NULL, &one, &board };
+	smlm_config_t cfg = { .apps = 3, .kinds = kinds, .kind_count = KINDS };
+	const size_t tables = smlm_required(&cfg, SMLM_MEMORY_NORMAL);
+
+	SMLM_CHECK(unit, tables != SIZE_MAX);
+	for (size_t i = 0; i < COUNT(boards); i++) {
+		cfg.board = boards[i];
+		SMLM_CHECK(unit,
+		    smlm_required(&cfg, SMLM_MEMORY_NORMAL) == tables);
+	}
+}
+
+/* Finds the least room with which an app of the first count of weather loads. */
+static void
+least_room(smlm_unit_t *unit, uint32_t count, size_t *out)
+{
+	uint32_t refused = 0, taken = ROOM / SMLM_ARENA_ALIGN, room;
+	smlm_err err;
+	host_t h;
+	app_t a;
+
+	app_of(unit, &a, weather, count);
+	while (taken - refused > 1) {
+		room = refused + (taken - refused) / 2;
+		host_open_with(unit, &h, room * SMLM_ARENA_ALIGN);
+		err = load(&h, &a, &any);
+		free(h.normal);
+		SMLM_CHECK(unit, err == SMLM_OK || err == SMLM_ERR_MEMORY);
+		if (err == SMLM_OK)
+			taken = room;
+		else
+			refused = room;
+	}
+	*out = taken * SMLM_ARENA_ALIGN;
+}
+
 /*
- * The record has room for what can be bound at one time: the bus's three places and
- * not D2, which has its pin; one of A0 and D14, which are one; and every place of the
- * units that have no pin.
+ * An app pays for each device that it names, its row and the two addresses by
+ * which its process finds it and its kind, and for no other.
  */
 static void
-test_room(smlm_unit_t *unit)
+test_each_need_adds_its_row(smlm_unit_t *unit)
 {
-	uint32_t rows, values;
+	const int64_t part[] = { 72, 0 };
+	const size_t added[] = { smlm_binding_bytes(&entries[I2C0], part),
+		smlm_binding_bytes(&entries[RX], NULL),
+		smlm_binding_bytes(&entries[CLOCK], NULL) };
+	size_t before = 0, with_it = 0;
 
-	SMLM_CHECK(unit, smlm_bound_room(&board, &rows, &values));
-	SMLM_CHECK_EQ(unit, rows, 3 + 1 + 1 + 1 + 1 + 2 + 3);
-	SMLM_CHECK_EQ(unit, values, (2 * 2 + 1) + 2);
-	SMLM_CHECK(unit, smlm_bound_room(NULL, &rows, &values));
-	SMLM_CHECK_EQ(unit, rows, 0);
+	SMLM_CHECK(unit, added[0] == sizeof(smlm_held_t) + sizeof(part) &&
+	    added[1] == sizeof(smlm_held_t));
+	least_room(unit, 1, &before);
+	for (uint32_t i = 1; i < COUNT(weather); i++) {
+		least_room(unit, i + 1, &with_it);
+		SMLM_CHECK(unit, with_it - before ==
+		    added[i] + 2 * sizeof(void *));
+		before = with_it;
+	}
+}
+
+/*
+ * A need whose row finds no room refuses its app for memory, whatever else its
+ * request would break, and leaves what is free as it was; with the room, the
+ * request is judged.
+ */
+static void
+test_row_finds_no_room(smlm_unit_t *unit)
+{
+	const smlm_sample_need_t needs[][2] = {
+		{ ASK(PIN_ID, "led", "D7", 4),
+		    ASK_PART(PART_ID, "thermo", 2, 7, 0) },
+		{ ASK(PIN_ID, "led", "D7", 4), ASK(PIN_ID, "fan", "D9", 4) },
+		{ ASK(PIN_ID, "led", "D7", 4),
+		    ASK_PART(PART_ID, "thermo", 1, 72) },
+		{ ASK(PIN_ID, "led", "D7", 4), ASK(PIN_ID, "fan", "D7", 4) } };
+	const uint32_t rules[] = { SMLM_RULE_REQUESTED_VALUE_REFUSED,
+		SMLM_RULE_REQUEST_FINDS_NO_ENTRY,
+		SMLM_RULE_REQUESTED_VALUE_REFUSED,
+		SMLM_RULE_REQUESTED_PLACES_TAKEN };
+	const int64_t values[] = { 7, 0 };
+	const uint32_t pin = (uint32_t)smlm_binding_bytes(&entries[D7], NULL);
+	const uint32_t part = (uint32_t)smlm_binding_bytes(&entries[I2C0],
+	    values);
+	const smlm_binding_t binding = { .field = "led", .end = 4,
+	    .device = D7 };
+	const smlm_policy_t policy = { .bindings = &binding,
+	    .binding_count = 1, .entry_count = SMLM_EVERY_ENTRY };
+	const smlm_device_refusal_t none = { .rule = SMLM_RULE_NONE };
+	smlm_device_refusal_t r;
+	const void *front;
+	host_t h;
+	app_t a;
+
+	for (size_t i = 0; i < COUNT(needs); i++) {
+		const uint32_t whole = pin + (i % 2 == 0 ? part : pin);
+
+		app_of(unit, &a, needs[i], 2);
+		for (uint32_t shorter = 0; shorter <= 1; shorter++) {
+			const bool lacks = shorter != 0 && i != 1;
+
+			host_open_with(unit, &h, whole -
+			    shorter * SMLM_ARENA_ALIGN);
+			front = smlm_engine_lend(h.e, SMLM_ARENA_ALIGN);
+			smlm_engine_refused(h.e, &none);
+			SMLM_CHECK_EQ(unit, load(&h, &a, &any), lacks ?
+			    SMLM_ERR_MEMORY : SMLM_ERR_CATALOG);
+			r = refusal_of(&h);
+			SMLM_CHECK_EQ(unit, r.need, 1);
+			SMLM_CHECK_EQ(unit, r.rule, lacks ?
+			    SMLM_RULE_ROW_FINDS_NO_ROOM : rules[i]);
+			if (lacks && i == 0)
+				SMLM_CHECK(unit, r.entry == I2C0 &&
+				    r.kind == PART &&
+				    r.holder == SMLM_HOLDER_NONE &&
+				    strcmp(line_of(&r).text, "lamp: thermo = "
+				    "\"I2C0\": there is no memory left for it") ==
+				    0);
+			SMLM_CHECK(unit, smlm_engine_lend(h.e,
+			    SMLM_ARENA_ALIGN) == front);
+			SMLM_CHECK(unit,
+			    smlm_engine_bound(h.e)->first == NULL);
+			free(h.normal);
+		}
+	}
+	/* A need that policy binds has a row as every other. */
+	app_of(unit, &a, needs[0], 1);
+	for (uint32_t shorter = 0; shorter <= 1; shorter++) {
+		host_open_with(unit, &h, pin - shorter * SMLM_ARENA_ALIGN);
+		SMLM_CHECK_EQ(unit, load(&h, &a, &policy), SMLM_ERR_MEMORY);
+		SMLM_CHECK_EQ(unit, refusal_of(&h).rule, shorter != 0 ?
+		    SMLM_RULE_ROW_FINDS_NO_ROOM : SMLM_RULE_NONE);
+		free(h.normal);
+	}
+}
+
+static smlm_err
+fill_nothing(void *ctx SMLM_UNUSED, const smlm_grant_t *grant SMLM_UNUSED,
+    smlm_admitted_t *out SMLM_UNUSED)
+{
+	return (SMLM_ERR_IMAGE);
+}
+
+/* A reservation that states other rows than those lent ends the engine. */
+static void
+test_rows_taken_are_those_lent(smlm_unit_t *unit)
+{
+	smlm_demand_t demand = { .rows = SMLM_ARENA_ALIGN };
+	int status = 0;
+	host_t h;
+	pid_t child;
+
+	host_open(unit, &h);
+	SMLM_CHECK(unit, smlm_engine_lend(h.e, SMLM_ARENA_ALIGN) != NULL);
+	SMLM_CHECK_EQ(unit, smlm_engine_load(h.e, &demand, fill_nothing, NULL),
+	    SMLM_ERR_IMAGE);
+	SMLM_CHECK(unit, smlm_engine_lend(h.e, 2 * SMLM_ARENA_ALIGN) != NULL);
+	child = fork();
+	SMLM_CHECK(unit, child != -1);
+	if (child == 0) {
+		(void)smlm_engine_load(h.e, &demand, fill_nothing, NULL);
+		_exit(0);
+	}
+	SMLM_CHECK(unit, waitpid(child, &status, 0) == child);
+	SMLM_CHECK(unit, !WIFEXITED(status) || WEXITSTATUS(status) != 0);
+	free(h.normal);
 }
 
 static const smlm_unit_case_t cases[] = {
-	SMLM_UNIT_CASE(test_room),
+	SMLM_UNIT_CASE(test_tables_of_any_board),
+	SMLM_UNIT_CASE(test_each_need_adds_its_row),
+	SMLM_UNIT_CASE(test_row_finds_no_room),
+	SMLM_UNIT_CASE(test_rows_taken_are_those_lent),
 	SMLM_UNIT_CASE(test_requests_refused),
 	SMLM_UNIT_CASE(test_requests_of_apps),
 	SMLM_UNIT_CASE(test_absent_kind),

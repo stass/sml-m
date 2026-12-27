@@ -416,13 +416,13 @@ void		smlm_objects_bind(smlm_objects_t *objects,
     const smlm_code_t *copy, smlm_regions_t *regions);
 
 /*
- * Gives objects, just bound, the devices of its process: the rows that the
- * words which name them count, the first at devices, or null for none.  They
+ * Gives objects, just bound, the devices of its process: the row of each word
+ * that names one, by its number in devices, or null for none.  They
  * stay as long as objects is used, and a loan descriptor's bytes are what the
  * row of its device says is lent.
  */
 void		smlm_objects_devices(smlm_objects_t *objects,
-    const smlm_held_t *devices);
+    smlm_held_t *const devices[]);
 
 /*
  * What the resolver or a creation found: the object's space, the word

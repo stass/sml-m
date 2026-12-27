@@ -3530,11 +3530,11 @@ endforeach()
 # What the needs of an app are bound to at a load (test_requests.c), and the
 # seeded faults: two units on one pin; two needs with one device; two devices with
 # one address; the firmware's unit handed out; a request looked up in the whole
-# table; the image's count of values for the kind's; the values of a kind that has
-# no room for them forgotten; a refused load that keeps
-# what it took; the policy's bindings held against no request; an end policy of
-# the kind for one of the entry's; units without a pin counted as if they shared
-# one; and an image's name put on a terminal as it is.
+# table; the image's count of values for the kind's; the policy's bindings held
+# against no request; an end policy of the kind for one of the entry's; an
+# image's name put on a terminal as it is; and of the rows, one for each entry of
+# the board among the engine's tables, one past the room of its class, the room of
+# a refused load's kept, and others taken than were lent.
 set(request_seeds
     "BOUND_SEED_PIN_OF_TWO_UNITS|test_requests_refused|test_requests_of_apps|test_policy_first"
     "BOUND_SEED_PLACE_OF_TWO|test_requests_refused|test_requests_of_apps"
@@ -3542,9 +3542,10 @@ set(request_seeds
     "BOUND_SEED_FIRMWARE_UNIT|test_requests_refused"
     "BOUND_SEED_NAMES_ANY_ENTRY|test_requests_refused|test_policy_first"
     "BOUND_SEED_COUNT_OF_IMAGE|test_requests_refused"
-    "BOUND_SEED_FORGETS_ANY_KIND|test_absent_kind"
-    "BOUND_SEED_NO_PIN|test_room"
-    "BOUND_SEED_NOT_GIVEN_BACK|test_requests_of_apps"
+    "ENGINE_SEED_ROOM_OF_TABLE|test_tables_of_any_board"
+    "ENGINE_SEED_LENT_UNCHECKED|test_row_finds_no_room"
+    "ENGINE_SEED_LENT_KEPT|test_row_finds_no_room"
+    "ENGINE_SEED_ROWS_UNASSERTED|test_rows_taken_are_those_lent"
     "BOUND_SEED_POLICY_COMES_LATER|test_policy_first"
     "DEVICES_SEED_END_OF_KIND|test_requests_refused"
     "REFUSAL_SEED_UNESCAPED|test_names_escaped")
@@ -3562,15 +3563,14 @@ smlm_deadline_seeds(test_pads
 # Strings of bytes, settings and the check of a unit (test_settings.c), and the
 # seeded faults: a string of any length; an identity compared by its length; a
 # binding of every need of its name; a setting of any kind; the settings of an app
-# reset when a process of it ends; and an app that the check refused left in
-# the record, which the next app is judged beside.
+# reset when a process of it ends; and a row lent as it lay in the arena.
 smlm_deadline_seeds(test_settings
     "DEVICES_SEED_ANY_LENGTH|test_strings_refused"
     "BOUND_SEED_IDENTITY_OF_LENGTH|test_identity_of_strings"
     "BOUND_SEED_ANY_OWNER|test_settings_by_owner"
     "LOADER_SEED_ANY_SETTING|test_settings_refused"
     "ENGINE_SEED_RESET_OF_SETTINGS|test_settings_bound"
-    "BOUND_SEED_NOT_GIVEN_BACK|test_check_after_refusal")
+    "ENGINE_SEED_LENT_UNCLEARED|test_row_is_cleared")
 # A request whose name may hold any byte, and one the lengths of whose strings
 # are summed in 32 bits; and a ring that need not hold the argument of a spawned
 # process.

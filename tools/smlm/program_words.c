@@ -275,6 +275,8 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 			fputs(" (a pair is its data pad, then its clock pad)",
 			    to);
 		say_names(to, report);
+	} else if (is_rule(report, SMLM_SLOT_RULE_MEMORY)) {
+		fputs("the board has no memory left for it.", to);
 	} else {
 		fputs("the board does not admit what the line asks for (", to);
 		put(to, report->rule.untrusted);

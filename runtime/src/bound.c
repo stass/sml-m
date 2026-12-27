@@ -15,6 +15,7 @@
 
 #include "bound.h"
 #include "devices.h"
+#include "engine.h"
 #include "load.h"
 #include "smlm_image.h"
 #include "smlmicro.h"
@@ -46,6 +47,22 @@ typedef struct {
 	uint32_t	 index;
 	uint32_t	 string;
 } identity_t;
+
+/*
+ * A walk over what a device is compared with, in this order: the rows that
+ * count, the first bindings of the policy, and the rows of the load that its
+ * requests took, since one that a binding took stands among the bindings.  row is
+ * the next one, the need-th of its app; binding the next of the bindings; and own
+ * says that the rows are the load's.
+ */
+typedef struct {
+	const smlm_binding_load_t	*load;
+	const smlm_held_t		*row;
+	uint32_t			 need;
+	uint32_t			 bindings;
+	uint32_t			 binding;
+	bool				 own;
+} walk_t;
 
 /* What is in force at a unit: the devices that count and those of the load. */
 typedef struct {
@@ -83,25 +100,26 @@ static bool		 contend(const smlm_board_t *board, const bound_t *a,
 static bool		 at_identity(identity_t *walk);
 static bool		 same_identity(const bound_t *a, const bound_t *b);
 static bool		 has_strings(const smlm_kind_t *kind);
-static uint32_t		 device_values(const smlm_device_t *entry);
-static void		 copy_strings(const smlm_kind_t *kind, int64_t values[],
-    const uint8_t *from);
-static bool		 bound_at(const smlm_binding_load_t *load,
-    uint32_t bindings, uint32_t at, bound_t *out);
-static uint32_t		 bound_count(const smlm_binding_load_t *load,
+static const smlm_board_t *board_of(const smlm_binding_load_t *load);
+static uint32_t		 app_of(const smlm_binding_load_t *load);
+static uint32_t		 rows_before(const smlm_binding_load_t *load,
+    const smlm_held_t *held);
+static uint32_t		 string_bytes(const smlm_kind_t *kind,
+    const int64_t values[]);
+static size_t		 round_up(size_t bytes);
+static smlm_held_t	*lend_row(const smlm_binding_load_t *load,
+    const smlm_device_t *entry, smlm_device_refusal_t *refusal);
+static bool		 lend_strings(const smlm_binding_load_t *load,
+    const smlm_device_t *entry, const int64_t values[],
+    smlm_device_refusal_t *refusal);
+static walk_t		 walk_of(const smlm_binding_load_t *load,
     uint32_t bindings);
+static bool		 next_bound(walk_t *walk, bound_t *out);
 static uint32_t		 places_taken(const smlm_binding_load_t *load,
     uint32_t bindings, const smlm_device_t *entry);
 static use_t		 use_of(const smlm_binding_load_t *load,
     uint32_t bindings, const bound_t *candidate, const smlm_device_t **at,
     bound_t *holder);
-static bool		 unit_room(const smlm_board_t *board, uint32_t unit,
-    uint32_t *rows, uint32_t *values);
-static bool		 same_first_pin(const smlm_unit_t *a,
-    const smlm_unit_t *b);
-static bool		 leads(const smlm_board_t *board, uint32_t unit);
-static bool		 pin_room(const smlm_board_t *board, uint32_t first,
-    uint32_t *rows, uint32_t *values);
 static bool		 may_name(const smlm_policy_t *policy, uint32_t device);
 static bool		 pads_stand(const smlm_board_t *board,
     const smlm_kind_t *kind, const int64_t values[]);
@@ -111,7 +129,7 @@ static const smlm_device_t *asked_entry(const smlm_binding_load_t *load,
 static const smlm_binding_t *binding_of(const smlm_policy_t *policy,
     const smlm_ask_t *ask);
 static void		 take_row(smlm_binding_load_t *load, const smlm_ask_t *ask,
-    const bound_t *candidate, uint32_t place, uint32_t end, uint32_t binding);
+    uint32_t place, smlm_held_t *row);
 static bool		 bind_by_policy(smlm_binding_load_t *load,
     const smlm_ask_t *ask, const smlm_binding_t *b,
     smlm_device_refusal_t *refusal);
@@ -125,18 +143,51 @@ static bool		 find_pads(const smlm_binding_load_t *load,
 static bool		 pads_end(const smlm_board_t *board,
     const smlm_kind_t *kind, const int64_t values[],
     smlm_device_refusal_t *refusal);
-static uint32_t		 row_in_force(const in_force_t *of, uint32_t index);
+static const smlm_held_t *next_row(const smlm_binding_load_t *load,
+    const smlm_held_t *row);
+static const smlm_held_t *row_in_force(const in_force_t *of, uint32_t index);
 static uint32_t		 count_in_force(const in_force_t *of);
 static void		 binding_in_force(const void *of, uint32_t index,
     smlm_unit_binding_t *out);
 static bool		 bind_to_entry(smlm_binding_load_t *load,
-    const smlm_ask_t *ask, const smlm_device_t *entry, int64_t values[],
+    const smlm_ask_t *ask, const smlm_device_t *entry,
     smlm_device_refusal_t *refusal);
 static bool		 bind_by_request(smlm_binding_load_t *load,
     const smlm_ask_t *ask, smlm_device_refusal_t *refusal);
 static void		 refuse(smlm_device_refusal_t *refusal, uint32_t rule,
     const smlm_board_t *board, const smlm_device_t *entry,
     const bound_t *holder);
+
+static const smlm_board_t *
+board_of(const smlm_binding_load_t *load)
+{
+	return (smlm_engine_bound(load->engine)->board);
+}
+
+/*
+ * The number that the load's app gets, which no row that counts has.  It is the
+ * engine's next one, so this holds only until the engine has taken the app.
+ */
+static uint32_t
+app_of(const smlm_binding_load_t *load)
+{
+	return (smlm_engine_apps(load->engine));
+}
+
+/*
+ * How many rows of the load stand before held, one of them, which is the number
+ * of its need; or all of them for NULL, the number of the need that is next.
+ */
+static uint32_t
+rows_before(const smlm_binding_load_t *load, const smlm_held_t *held)
+{
+	uint32_t count = 0;
+
+	for (const smlm_held_t *row = load->first; row != held;
+	    row = row->after)
+		count++;
+	return (count);
+}
 
 /* Whether kind has a parameter that is a string of bytes. */
 static bool
@@ -149,27 +200,88 @@ has_strings(const smlm_kind_t *kind)
 }
 
 /*
- * The values that the record keeps for a device of entry: its parameters, and
- * as many as hold its strings at their greatest lengths.  Both are bounded by
- * the table's checks, far below 2^16.
+ * The bytes of the strings among values, those of a device of kind.  A length
+ * that no entry admits, which is refused as soon as the values are judged, adds
+ * none, so the sum is far below 2^32.
  */
 static uint32_t
-device_values(const smlm_device_t *entry)
+string_bytes(const smlm_kind_t *kind, const int64_t values[])
 {
-	const smlm_kind_t *kind = entry->kind;
-	const uint32_t size = sizeof(int64_t);
 	uint32_t bytes = 0;
 
 	for (uint32_t i = 0; i < kind->parameter_count; i++)
-		if (kind->parameters[i].sort == SMLM_SORT_STRING)
-			bytes += (uint32_t)entry->admits[i].greatest;
-	return (kind->parameter_count + (bytes + size - 1) / size);
+		if (kind->parameters[i].sort == SMLM_SORT_STRING &&
+		    values[i] >= 0 &&
+		    values[i] <= SMLM_IMAGE_GREATEST_STRING_BYTES)
+			bytes += (uint32_t)values[i];
+	return (bytes);
+}
+
+/* bytes rounded up to SMLM_ARENA_ALIGN; bytes is far below SIZE_MAX. */
+static size_t
+round_up(size_t bytes)
+{
+	return ((bytes + SMLM_ARENA_ALIGN - 1) & ~(size_t)(SMLM_ARENA_ALIGN - 1));
+}
+
+size_t
+smlm_binding_bytes(const smlm_device_t *entry, const int64_t values[])
+{
+	const smlm_kind_t *kind = entry->kind;
+
+	return (sizeof(smlm_held_t) + kind->parameter_count * sizeof(int64_t) +
+	    round_up(string_bytes(kind, values)));
+}
+
+size_t
+smlm_binding_load_bytes(const smlm_binding_load_t *load)
+{
+	size_t bytes = 0;
+
+	/* The funnel lent each of them, so the sum fits an arena. */
+	for (const smlm_held_t *row = load->first; row != NULL;
+	    row = row->after)
+		bytes += smlm_binding_bytes(row->entry, smlm_held_values(row));
+	return (bytes);
 }
 
 /*
- * Copies the strings of a device of kind behind its values, which the entry
- * admits, so there is room.
+ * The load's next row, which says that it is of entry and nothing else yet, with
+ * room up to the end of its values; or NULL with *refusal complete.
  */
+static smlm_held_t *
+lend_row(const smlm_binding_load_t *load, const smlm_device_t *entry,
+    smlm_device_refusal_t *refusal)
+{
+	smlm_held_t *row = smlm_engine_lend(load->engine, sizeof(smlm_held_t) +
+	    entry->kind->parameter_count * sizeof(int64_t));
+
+	if (row == NULL)
+		refuse(refusal, SMLM_RULE_ROW_FINDS_NO_ROOM, board_of(load),
+		    entry, NULL);
+	else
+		row->entry = entry;
+	return (row);
+}
+
+/*
+ * Whether the row that was lent last has room for the strings among values,
+ * which the funnel lends behind it; else false with *refusal complete.
+ */
+static bool
+lend_strings(const smlm_binding_load_t *load, const smlm_device_t *entry,
+    const int64_t values[], smlm_device_refusal_t *refusal)
+{
+	const uint32_t bytes = string_bytes(entry->kind, values);
+
+	if (bytes == 0 || smlm_engine_lend(load->engine, round_up(bytes)) != NULL)
+		return (true);
+	refuse(refusal, SMLM_RULE_ROW_FINDS_NO_ROOM, board_of(load), entry,
+	    NULL);
+	return (false);
+}
+
+/* Copies the strings of a device of kind behind its values, in their room. */
 static void
 copy_strings(const smlm_kind_t *kind, int64_t values[], const uint8_t *from)
 {
@@ -188,109 +300,8 @@ smlm_held_strings(const smlm_held_t *held)
 {
 	const smlm_kind_t *kind = held->entry->kind;
 
-	return (has_strings(kind) ?
-	    (const uint8_t *)&held->parameters[kind->parameter_count] : NULL);
-}
-
-/*
- * The rows and the values of every place under the unit; false for more than a
- * count holds.
- */
-static bool
-unit_room(const smlm_board_t *board, uint32_t unit, uint32_t *rows,
-    uint32_t *values)
-{
-	const smlm_device_t *device;
-	uint32_t taken;
-
-	*rows = 0;
-	*values = 0;
-	for (uint32_t i = 0; i < board->device_count; i++) {
-		device = &board->devices[i];
-		if (device->unit == unit &&
-		    (ckd_add(rows, *rows, device->places) ||
-		    ckd_mul(&taken, device->places, device_values(device)) ||
-		    ckd_add(values, *values, taken)))
-			return (false);
-	}
-	return (true);
-}
-
-/* Whether both units have a pin, and the same one first. */
-static bool
-same_first_pin(const smlm_unit_t *a, const smlm_unit_t *b)
-{
-#ifdef SMLM_BOUND_SEED_NO_PIN
-	/* Seeded fault: units without a pin exclude each other too. */
-	if (a->pin_count == 0 && b->pin_count == 0)
-		return (true);
-#endif
-	return (a->pin_count != 0 && b->pin_count != 0 &&
-	    a->pins[0] == b->pins[0]);
-}
-
-/* Whether no unit before this one has its first pin. */
-static bool
-leads(const smlm_board_t *board, uint32_t unit)
-{
-	for (uint32_t i = 0; i < unit; i++)
-		if (same_first_pin(&board->units[i], &board->units[unit]))
-			return (false);
-	return (true);
-}
-
-/*
- * The most rows, and the most values, that one unit needs of those with the first
- * pin of the unit first, itself among them; it is the first of them.
- */
-static bool
-pin_room(const smlm_board_t *board, uint32_t first, uint32_t *rows,
-    uint32_t *values)
-{
-	uint32_t unit_rows, unit_values;
-
-	if (!unit_room(board, first, rows, values))
-		return (false);
-	for (uint32_t i = first + 1; i < board->unit_count; i++) {
-		if (!same_first_pin(&board->units[i], &board->units[first]))
-			continue;
-		if (!unit_room(board, i, &unit_rows, &unit_values))
-			return (false);
-		if (unit_rows > *rows)
-			*rows = unit_rows;
-		if (unit_values > *values)
-			*values = unit_values;
-	}
-	return (true);
-}
-
-/*
- * A pin has one unit, so of the units that share their first pin one alone is
- * bound.  A unit without a pin shares none.
- */
-bool
-smlm_bound_room(const smlm_board_t *board, uint32_t *rows, uint32_t *values)
-{
-	uint32_t most = 0, one, pin_rows, pin_values;
-
-	*rows = 0;
-	*values = 0;
-	if (board == NULL)
-		return (true);
-	for (uint32_t i = 0; i < board->device_count; i++) {
-		one = device_values(&board->devices[i]);
-		if (one > most)
-			most = one;
-	}
-	for (uint32_t i = 0; i < board->unit_count; i++) {
-		if (!leads(board, i))
-			continue;
-		if (!pin_room(board, i, &pin_rows, &pin_values) ||
-		    ckd_add(rows, *rows, pin_rows) ||
-		    ckd_add(values, *values, pin_values))
-			return (false);
-	}
-	return (!ckd_add(values, *values, most));
+	return (has_strings(kind) ? (const uint8_t *)
+	    &smlm_held_values(held)[kind->parameter_count] : NULL);
 }
 
 /* The start of a name that is longer than a copy holds, whose bytes say so. */
@@ -470,32 +481,27 @@ same_identity(const bound_t *a, const bound_t *b)
 	}
 }
 
-/*
- * How many there are to compare a device with: the rows that count, the first
- * bindings of the policy, and the rows of this load.
- */
-static uint32_t
-bound_count(const smlm_binding_load_t *load, uint32_t bindings)
+/* The walk over the record beside the first bindings of the load's policy. */
+static walk_t
+walk_of(const smlm_binding_load_t *load, uint32_t bindings)
 {
-	return (load->bound->count + bindings + load->rows);
+	return ((walk_t){ .load = load,
+	    .row = smlm_engine_bound(load->engine)->first,
+	    .bindings = bindings });
 }
 
-/*
- * The one of them at at, or false for a row of this load that a binding of the
- * policy bound, which stands among the bindings already.
- */
+/* Moves walk on by one device, which is *out, or returns false at its end. */
 static bool
-bound_at(const smlm_binding_load_t *load, uint32_t bindings, uint32_t at,
-    bound_t *out)
+next_bound(walk_t *walk, bound_t *out)
 {
-	const smlm_bound_t *bound = load->bound;
+	const smlm_binding_load_t *load = walk->load;
 	const smlm_binding_t *binding;
 	const smlm_held_t *row;
-	uint32_t need;
 
-	if (at >= bound->count && at - bound->count < bindings) {
-		binding = &load->policy->bindings[at - bound->count];
-		*out = (bound_t){ .entry = &bound->board->devices[binding->device],
+	if (walk->row == NULL && walk->binding < walk->bindings) {
+		binding = &load->policy->bindings[walk->binding++];
+		*out = (bound_t){
+		    .entry = &board_of(load)->devices[binding->device],
 		    .parameters = binding->parameters,
 		    .strings = binding->strings,
 		    .setting = binding->owner == SMLM_OWNER_APP,
@@ -504,23 +510,28 @@ bound_at(const smlm_binding_load_t *load, uint32_t bindings, uint32_t at,
 		    .holder = SMLM_HOLDER_THIS_APP, .need = SMLM_NONE };
 		return (true);
 	}
-	if (at >= bound->count) {
-		need = at - bound->count - bindings;
-		row = &bound->rows[bound->count + need];
-		if (row->binding != 0)
-			return (false);
-	} else {
-		row = &bound->rows[at];
-		need = 0;
-		while (need < at && bound->rows[at - need - 1].app == row->app)
-			need++;
+	if (walk->row == NULL && !walk->own) {
+		walk->own = true;
+		walk->row = load->first;
 	}
-	*out = (bound_t){ .entry = row->entry, .parameters = row->parameters,
+	while (walk->own && walk->row != NULL && walk->row->binding != 0) {
+		walk->row = walk->row->after;
+		walk->need++;
+	}
+	row = walk->row;
+	if (row == NULL)
+		return (false);
+	*out = (bound_t){ .entry = row->entry,
+	    .parameters = smlm_held_values(row),
 	    .strings = smlm_held_strings(row),
 	    .setting = smlm_held_setting(row),
-	    .field = row->field, .field_bytes = row->field_bytes, .need = need,
-	    .holder = at < bound->count ? SMLM_HOLDER_APP : SMLM_HOLDER_THIS_APP,
-	    .app = at < bound->count ? row->app : 0 };
+	    .field = row->field, .field_bytes = row->field_bytes,
+	    .need = walk->need,
+	    .holder = walk->own ? SMLM_HOLDER_THIS_APP : SMLM_HOLDER_APP,
+	    .app = walk->own ? 0 : row->app };
+	walk->row = row->after;
+	walk->need = row->after != NULL && row->after->app == row->app ?
+	    walk->need + 1 : 0;
 	return (true);
 }
 
@@ -533,12 +544,12 @@ static uint32_t
 places_taken(const smlm_binding_load_t *load, uint32_t bindings,
     const smlm_device_t *entry)
 {
+	walk_t walk = walk_of(load, bindings);
 	uint32_t taken = 0;
 	bound_t other;
 
-	for (uint32_t i = 0; i < bound_count(load, bindings); i++)
-		if (bound_at(load, bindings, i, &other) && other.entry == entry)
-			taken++;
+	while (next_bound(&walk, &other))
+		taken += other.entry == entry;
 	return (taken);
 }
 
@@ -552,11 +563,11 @@ static use_t
 use_of(const smlm_binding_load_t *load, uint32_t bindings,
     const bound_t *candidate, const smlm_device_t **at, bound_t *holder)
 {
-	const smlm_board_t *board = load->bound->board;
-	const uint32_t count = bound_count(load, bindings);
+	const smlm_board_t *board = board_of(load);
 	const uint32_t things = candidate->entry->kind->parameter_count + 1;
 	meeting_t meeting;
 	bound_t other;
+	walk_t walk;
 
 	for (uint32_t i = 0; i < things; i++) {
 		*at = thing_at(board, candidate, i);
@@ -570,9 +581,8 @@ use_of(const smlm_binding_load_t *load, uint32_t bindings,
 	(void)meeting;
 	(void)contend;
 #else
-	for (uint32_t i = 0; i < count; i++)
-		if (bound_at(load, bindings, i, &other) &&
-		    contend(board, candidate, &other, &meeting)) {
+	for (walk = walk_of(load, bindings); next_bound(&walk, &other);)
+		if (contend(board, candidate, &other, &meeting)) {
 			*at = meeting.first;
 			*holder = other;
 			holder->entry = meeting.second;
@@ -590,9 +600,8 @@ use_of(const smlm_binding_load_t *load, uint32_t bindings,
 	/* Seeded fault: without this, two needs hold one device. */
 	if (places_taken(load, bindings, candidate->entry) >=
 	    candidate->entry->places)
-		for (uint32_t i = 0; i < count; i++)
-			if (bound_at(load, bindings, i, &other) &&
-			    other.entry == candidate->entry) {
+		for (walk = walk_of(load, bindings); next_bound(&walk, &other);)
+			if (other.entry == candidate->entry) {
 				*holder = other;
 				return (PLACES_TAKEN);
 			}
@@ -601,9 +610,8 @@ use_of(const smlm_binding_load_t *load, uint32_t bindings,
 	/* Seeded fault: two devices have one address. */
 	(void)same_identity;
 #else
-	for (uint32_t i = 0; i < count; i++)
-		if (bound_at(load, bindings, i, &other) &&
-		    other.entry->unit == candidate->entry->unit &&
+	for (walk = walk_of(load, bindings); next_bound(&walk, &other);)
+		if (other.entry->unit == candidate->entry->unit &&
 		    same_identity(&other, candidate)) {
 			*holder = other;
 			return (IDENTITY_IN_USE);
@@ -643,7 +651,7 @@ smlm_policy_stands(const smlm_binding_load_t *load,
 		[PLACES_TAKEN] = SMLM_RULE_PLACES_EXCEEDED,
 		[IDENTITY_IN_USE] = SMLM_RULE_IDENTITY_BOUND_TWICE,
 	};
-	const smlm_board_t *board = load->bound->board;
+	const smlm_board_t *board = board_of(load);
 	const smlm_policy_t *policy = load->policy;
 	const uint32_t entries = board == NULL ? 0 : board->device_count;
 	const smlm_binding_t *b;
@@ -750,7 +758,7 @@ static const smlm_device_t *
 asked_entry(const smlm_binding_load_t *load, const smlm_kind_t *kind,
     const smlm_name_t *name, uint32_t rule, smlm_device_refusal_t *refusal)
 {
-	const smlm_board_t *board = load->bound->board;
+	const smlm_board_t *board = board_of(load);
 	const uint32_t entries = board == NULL ? 0 : board->device_count;
 	const smlm_device_t *entry = NULL;
 
@@ -794,31 +802,35 @@ binding_of(const smlm_policy_t *policy, const smlm_ask_t *ask)
 	return (NULL);
 }
 
-/* Gives the next row of the load to candidate at place, with its end policy. */
+/*
+ * Makes row, which has its entry, its values, its end policy and its binding, the
+ * load's next: that of the need asked, at place of the entry.
+ */
 static void
-take_row(smlm_binding_load_t *load, const smlm_ask_t *ask,
-    const bound_t *candidate, uint32_t place, uint32_t end, uint32_t binding)
+take_row(smlm_binding_load_t *load, const smlm_ask_t *ask, uint32_t place,
+    smlm_held_t *row)
 {
-	const smlm_device_t *entry = candidate->entry;
-	smlm_bound_t *bound = load->bound;
+	const smlm_device_t *entry = row->entry;
 
-	bound->rows[bound->count + load->rows++] = (smlm_held_t){
+	*row = (smlm_held_t){
 		.entry = entry,
 		/* The table's checks bound the product. */
 		.state = place == 0 ? entry->state :
 		    (uint8_t *)entry->state + (size_t)place * entry->place_bytes,
 		.ready = entry->ready == NULL ? NULL : &entry->ready[place],
-		.parameters = candidate->parameters,
 		.field = ask->field,
-		.place = (uint16_t)place,
-		.end = (uint8_t)end,
+		.end = row->end,
 		.field_bytes = (uint8_t)(ask->field_bytes <= SMLM_NAME_BYTES_MAX ?
 		    ask->field_bytes : SMLM_NAME_BYTES_MAX + 1),
-		.binding = binding,
-		.app = load->app,
-		.policy = binding != 0,
+		.binding = row->binding,
+		.app = app_of(load),
+		.policy = row->binding != 0,
 	};
-	load->values += device_values(entry);
+	if (load->last == NULL)
+		load->first = row;
+	else
+		load->last->after = row;
+	load->last = row;
 }
 
 /* Binds the need asked by b, which stands already and is not judged again. */
@@ -826,53 +838,54 @@ static bool
 bind_by_policy(smlm_binding_load_t *load, const smlm_ask_t *ask,
     const smlm_binding_t *b, smlm_device_refusal_t *refusal)
 {
-	const smlm_board_t *board = load->bound->board;
+	const smlm_board_t *board = board_of(load);
 	const uint32_t before = (uint32_t)(b - load->policy->bindings);
 	/* Without the rows of this load, which its requests came to later. */
-	const smlm_binding_load_t first = { .bound = load->bound,
+	const smlm_binding_load_t first = { .engine = load->engine,
 	    .policy = load->policy };
-	int64_t *values = &load->bound->values[load->bound->value_count +
-	    load->values];
-	bound_t candidate = { .entry = &board->devices[b->device],
-	    .parameters = values };
+	const smlm_device_t *entry = &board->devices[b->device];
+	smlm_held_t *row;
+	int64_t *values;
 
-	if (candidate.entry->kind != ask->kind) {
+	if (entry->kind != ask->kind) {
 		refuse(refusal, SMLM_RULE_BINDING_OF_ANOTHER_KIND, board,
-		    candidate.entry, NULL);
+		    entry, NULL);
 		return (false);
 	}
 #ifndef SMLM_BOUND_SEED_BINDING_SERVES_TWO
 	/*
 	 * Two needs have one name only in an image that has changed since it was
-	 * judged.  Seeded fault: without this, both are of one place, and the
-	 * record grows past the table's.
+	 * judged.  Seeded fault: without this, both are of one place.
 	 */
-	for (uint32_t i = 0; i < load->rows; i++)
-		if (load->bound->rows[load->bound->count + i].binding ==
-		    before + 1) {
+	for (row = load->first; row != NULL; row = row->after)
+		if (row->binding == before + 1) {
 			refuse(refusal, SMLM_RULE_BINDING_WITHOUT_NEED, board,
-			    candidate.entry, NULL);
+			    entry, NULL);
 			return (false);
 		}
 #endif
-	for (uint32_t i = 0; i < b->parameter_count; i++)
+	row = lend_row(load, entry, refusal);
+	if (row == NULL)
+		return (false);
+	row->end = (uint8_t)b->end;
+	row->binding = before + 1;
+	values = (void *)(row + 1);
+	for (uint32_t i = 0; i < ask->kind->parameter_count; i++)
 		values[i] = b->parameters[i];
+	if (!lend_strings(load, entry, values, refusal))
+		return (false);
 	/*
 	 * The host may have changed them since.  A length bounds a copy, and a
 	 * driver takes a pad for one of the table.  That each pad has one holder
 	 * rests on the host's leaving the policy as it was judged.
 	 */
-	if (smlm_device_value_refused(candidate.entry, values) != SMLM_NONE ||
+	if (smlm_device_value_refused(entry, values) != SMLM_NONE ||
 	    !pads_stand(board, ask->kind, values)) {
-		for (uint32_t i = 0; i < b->parameter_count; i++)
-			values[i] = 0;
-		refuse(refusal, SMLM_RULE_BINDING_REFUSED, board,
-		    candidate.entry, NULL);
+		refuse(refusal, SMLM_RULE_BINDING_REFUSED, board, entry, NULL);
 		return (false);
 	}
 	copy_strings(ask->kind, values, b->strings);
-	take_row(load, ask, &candidate,
-	    places_taken(&first, before, candidate.entry), b->end, before + 1);
+	take_row(load, ask, places_taken(&first, before, entry), row);
 	return (true);
 }
 
@@ -916,10 +929,10 @@ pad_name_whole(const uint8_t *name, uint32_t bytes)
 }
 
 /*
- * Copies what a request states to values, which have room for a device of
- * entry: its values, each judged as it was copied, and then its strings.  The
- * name of a pad is judged and not copied, and the pad's value is still the length
- * of its name, in whose place find_pads() puts the pad.  Returns the first
+ * Judges values, which were read from a request for a device of entry, and copies
+ * the strings of it behind them, whose room is that of the lengths among them.
+ * The name of a pad is judged and not copied, and the pad's value is still the
+ * length of its name, in whose place find_pads() puts the pad.  Returns the first
  * parameter that the entry does not admit, or SMLM_NONE.  The lengths are held to
  * the bytes that the request has, since the image may have changed.
  */
@@ -932,9 +945,6 @@ asked_values(const smlm_ask_t *ask, const smlm_device_t *entry,
 	const uint8_t *from = ask->strings;
 	uint32_t left = ask->strings_bytes, bytes, value;
 
-	for (uint32_t i = 0; i < kind->parameter_count; i++)
-		values[i] = i < ask->value_count ? value_at(ask, i) :
-		    kind->parameters[i].least;
 	value = smlm_device_value_refused(entry, values);
 	if (value != SMLM_NONE)
 		return (value);
@@ -983,7 +993,7 @@ find_pads(const smlm_binding_load_t *load, const smlm_ask_t *ask,
 			    name.bytes)) {
 				refusal->value = i;
 				refuse(refusal, SMLM_RULE_REQUESTED_VALUE_REFUSED,
-				    load->bound->board, entry, NULL);
+				    board_of(load), entry, NULL);
 				return (false);
 			}
 			pad = asked_entry(load, kind->parameters[i].pad, &name,
@@ -993,7 +1003,7 @@ find_pads(const smlm_binding_load_t *load, const smlm_ask_t *ask,
 				refusal->value = i;
 				return (false);
 			}
-			values[i] = pad - load->bound->board->devices;
+			values[i] = pad - board_of(load)->devices;
 		}
 		from += bytes;
 	}
@@ -1026,12 +1036,12 @@ pads_end(const smlm_board_t *board, const smlm_kind_t *kind,
 }
 
 /*
- * Binds the need asked to entry, by its request, whose values go to values: the
- * record has room there for those of one device more than it holds.
+ * Binds the need asked to entry, by its request, each of whose values is read
+ * once, into the row.
  */
 static bool
 bind_to_entry(smlm_binding_load_t *load, const smlm_ask_t *ask,
-    const smlm_device_t *entry, int64_t values[], smlm_device_refusal_t *refusal)
+    const smlm_device_t *entry, smlm_device_refusal_t *refusal)
 {
 	static const uint32_t rules[] = {
 		[FIRMWARE_UNIT] = SMLM_RULE_FIRMWARE_UNIT_REQUESTED,
@@ -1039,7 +1049,7 @@ bind_to_entry(smlm_binding_load_t *load, const smlm_ask_t *ask,
 		[PLACES_TAKEN] = SMLM_RULE_REQUESTED_PLACES_TAKEN,
 		[IDENTITY_IN_USE] = SMLM_RULE_REQUESTED_IDENTITY_IN_USE,
 	};
-	const smlm_board_t *board = load->bound->board;
+	const smlm_board_t *board = board_of(load);
 	const uint32_t bindings =
 #ifndef SMLM_BOUND_SEED_POLICY_COMES_LATER
 	    load->policy->binding_count;
@@ -1048,25 +1058,40 @@ bind_to_entry(smlm_binding_load_t *load, const smlm_ask_t *ask,
 	    0;
 #endif
 	const smlm_kind_t *kind = ask->kind;
-	const bound_t candidate = { .entry = entry, .parameters = values,
-	    .strings = (const uint8_t *)&values[kind->parameter_count],
+	bound_t candidate = { .entry = entry,
 	    .field = ask->field, .field_bytes = ask->field_bytes,
-	    .holder = SMLM_HOLDER_THIS_APP, .need = load->rows,
+	    .holder = SMLM_HOLDER_THIS_APP, .need = refusal->need,
 	    .setting = ask->owner == SMLM_OWNER_APP };
 	const smlm_device_t *at;
+	smlm_held_t *row;
+	int64_t *values;
 	uint32_t value;
 	bound_t holder;
 	use_t use;
 
+	row = lend_row(load, entry, refusal);
+	if (row == NULL)
+		return (false);
+	values = (void *)(row + 1);
+	for (uint32_t i = 0; i < kind->parameter_count && i < ask->value_count;
+	    i++)
+		values[i] = value_at(ask, i);
+	if (!lend_strings(load, entry, values, refusal))
+		return (false);
 #ifndef SMLM_BOUND_SEED_COUNT_OF_IMAGE
-	/* Seeded fault: without this, the image says how many values there are. */
 	if (ask->value_count != kind->parameter_count) {
 		refusal->value = SMLM_NONE;
 		refuse(refusal, SMLM_RULE_REQUESTED_VALUE_REFUSED, board, entry,
 		    NULL);
 		return (false);
 	}
+#else
+	/* Seeded fault: the image says how many values there are. */
+	for (uint32_t i = ask->value_count; i < kind->parameter_count; i++)
+		values[i] = kind->parameters[i].least;
 #endif
+	candidate.parameters = values;
+	candidate.strings = (const uint8_t *)&values[kind->parameter_count];
 	value = asked_values(ask, entry, values);
 	if (value != SMLM_NONE) {
 		refusal->value = value;
@@ -1087,39 +1112,22 @@ bind_to_entry(smlm_binding_load_t *load, const smlm_ask_t *ask,
 		refuse(refusal, rules[use], board, at, &holder);
 		return (false);
 	}
-	take_row(load, ask, &candidate, places_taken(load, bindings, entry),
-	    ask->end, 0);
+	row->end = (uint8_t)ask->end;
+	take_row(load, ask, places_taken(load, bindings, entry), row);
 	return (true);
 }
 
-/* Binds the need asked by its request; of one that is refused no value stays. */
+/* Binds the need asked by its request. */
 static bool
 bind_by_request(smlm_binding_load_t *load, const smlm_ask_t *ask,
     smlm_device_refusal_t *refusal)
 {
-	int64_t *values = &load->bound->values[load->bound->value_count +
-	    load->values];
 	const smlm_device_t *entry;
-	uint32_t count;
 
 	copy_name(&refusal->asked, ask->name, ask->name_bytes);
 	entry = asked_entry(load, ask->kind, &refusal->asked,
 	    SMLM_RULE_REQUEST_FINDS_NO_ENTRY, refusal);
-	if (entry != NULL && bind_to_entry(load, ask, entry, values, refusal))
-		return (true);
-	/*
-	 * A kind of no entry here has no value, and the record has no room for
-	 * them.  Seeded fault: they are forgotten all the same, past the record's
-	 * end.
-	 */
-#ifndef SMLM_BOUND_SEED_FORGETS_ANY_KIND
-	count = entry == NULL ? 0 : device_values(entry);
-#else
-	count = ask->kind->parameter_count;
-#endif
-	for (uint32_t i = 0; i < count; i++)
-		values[i] = 0;
-	return (false);
+	return (entry != NULL && bind_to_entry(load, ask, entry, refusal));
 }
 
 bool
@@ -1128,14 +1136,14 @@ smlm_need_binds(smlm_binding_load_t *load, const smlm_ask_t *ask,
 {
 	const smlm_binding_t *binding = binding_of(load->policy, ask);
 
-	*refusal = (smlm_device_refusal_t){ .need = load->rows,
+	*refusal = (smlm_device_refusal_t){ .need = rows_before(load, NULL),
 	    .setting = ask->owner == SMLM_OWNER_APP };
 	copy_name(&refusal->field, ask->field, ask->field_bytes);
 	if (binding != NULL)
 		return (bind_by_policy(load, ask, binding, refusal));
 	if (ask->has_request)
 		return (bind_by_request(load, ask, refusal));
-	refuse(refusal, SMLM_RULE_NEED_UNBOUND, load->bound->board, NULL, NULL);
+	refuse(refusal, SMLM_RULE_NEED_UNBOUND, board_of(load), NULL, NULL);
 	return (false);
 }
 
@@ -1149,26 +1157,40 @@ smlm_need_refused(const smlm_ask_t *ask, uint32_t need, uint32_t rule,
 	refuse(refusal, rule, NULL, NULL, NULL);
 }
 
+/*
+ * The row behind row in the record as it is with the load, the first one for
+ * NULL, or NULL behind the last.
+ */
+static const smlm_held_t *
+next_row(const smlm_binding_load_t *load, const smlm_held_t *row)
+{
+	const smlm_held_t *next = row == NULL ?
+	    smlm_engine_bound(load->engine)->first : row->after;
+
+	if (next != NULL || (row != NULL && row->app == app_of(load)))
+		return (next);
+	return (load->first);
+}
+
 /* The row of the device in force at index, below the count of them. */
-static uint32_t
+static const smlm_held_t *
 row_in_force(const in_force_t *of, uint32_t index)
 {
-	const smlm_held_t *rows = of->load->bound->rows;
-	uint32_t row = 0;
+	const smlm_held_t *row = next_row(of->load, NULL);
 
-	while (rows[row].entry->unit != of->unit || index-- != 0)
-		row++;
+	while (row->entry->unit != of->unit || index-- != 0)
+		row = next_row(of->load, row);
 	return (row);
 }
 
 static uint32_t
 count_in_force(const in_force_t *of)
 {
-	const smlm_bound_t *bound = of->load->bound;
 	uint32_t count = 0;
 
-	for (uint32_t row = 0; row < bound->count + of->load->rows; row++)
-		count += bound->rows[row].entry->unit == of->unit;
+	for (const smlm_held_t *row = next_row(of->load, NULL); row != NULL;
+	    row = next_row(of->load, row))
+		count += row->entry->unit == of->unit;
 	return (count);
 }
 
@@ -1176,13 +1198,11 @@ count_in_force(const in_force_t *of)
 static void
 binding_in_force(const void *of, uint32_t index, smlm_unit_binding_t *out)
 {
-	const in_force_t *in_force = of;
-	const smlm_held_t *held =
-	    &in_force->load->bound->rows[row_in_force(in_force, index)];
+	const smlm_held_t *held = row_in_force(of, index);
 
 	*out = (smlm_unit_binding_t){ .entry = held->entry,
 	    .parameters = held->entry->kind->parameter_count == 0 ? NULL :
-	    held->parameters,
+	    smlm_held_values(held),
 	    .strings = smlm_held_strings(held), .end = held->end,
 	    .app = held->app, .policy = held->policy,
 	    .setting = smlm_held_setting(held) };
@@ -1191,13 +1211,12 @@ binding_in_force(const void *of, uint32_t index, smlm_unit_binding_t *out)
 bool
 smlm_units_fit(const smlm_binding_load_t *load, smlm_device_refusal_t *refusal)
 {
-	const smlm_bound_t *bound = load->bound;
-	const smlm_board_t *board = bound->board;
+	const smlm_board_t *board = board_of(load);
 	const uint32_t units = board == NULL ? 0 : board->unit_count;
 	in_force_t of = { .load = load };
 	smlm_unit_bindings_t bindings = { .at = binding_in_force, .of = &of };
-	const smlm_held_t *held;
-	uint32_t answer, index, last, row;
+	const smlm_held_t *held, *last;
+	uint32_t answer, index;
 
 	for (of.unit = 0; of.unit < units; of.unit++) {
 		bindings.count = count_in_force(&of);
@@ -1207,7 +1226,7 @@ smlm_units_fit(const smlm_binding_load_t *load, smlm_device_refusal_t *refusal)
 		 * The rows of the load are the last ones, if it has any here.
 		 */
 		last = row_in_force(&of, bindings.count - 1);
-		if (last < bound->count)
+		if (last->app != app_of(load))
 			continue;
 		index = bindings.count - 1;
 		answer = board->units[of.unit].check(&bindings, &index);
@@ -1216,11 +1235,11 @@ smlm_units_fit(const smlm_binding_load_t *load, smlm_device_refusal_t *refusal)
 		/*
 		 * One that names no binding of the load is taken for the last.
 		 */
-		row = index < bindings.count ? row_in_force(&of, index) : last;
-		if (row < bound->count)
-			row = last;
-		held = &bound->rows[row];
-		*refusal = (smlm_device_refusal_t){ .need = row - bound->count,
+		held = index < bindings.count ? row_in_force(&of, index) : last;
+		if (held->app != app_of(load))
+			held = last;
+		*refusal = (smlm_device_refusal_t){
+		    .need = rows_before(load, held),
 		    .setting = smlm_held_setting(held), .check = answer };
 		copy_name(&refusal->field, held->field, held->field_bytes);
 		refuse(refusal, SMLM_RULE_UNIT_CHECK_REFUSED, board,
@@ -1235,7 +1254,7 @@ smlm_binding_refused(const smlm_binding_load_t *load, uint32_t binding,
     uint32_t rule, smlm_device_refusal_t *refusal)
 {
 	const smlm_binding_t *b = &load->policy->bindings[binding];
-	const smlm_board_t *board = load->bound->board;
+	const smlm_board_t *board = board_of(load);
 
 	*refusal = (smlm_device_refusal_t){ .need = binding,
 	    .setting = b->owner == SMLM_OWNER_APP };
@@ -1247,24 +1266,13 @@ smlm_binding_refused(const smlm_binding_load_t *load, uint32_t binding,
 void
 smlm_bound_commit(const smlm_binding_load_t *load)
 {
-	smlm_bound_t *bound = load->bound;
+	smlm_bound_t *bound = smlm_engine_bound(load->engine);
 
-	bound->count += load->rows;
-	bound->value_count += load->values;
-}
-
-void
-smlm_bound_drop(const smlm_binding_load_t *load)
-{
-	smlm_bound_t *bound = load->bound;
-
-#ifdef SMLM_BOUND_SEED_NOT_GIVEN_BACK
-	/* Seeded fault: a refused load keeps what its requests took. */
-	smlm_bound_commit(load);
-	return;
-#endif
-	for (uint32_t i = 0; i < load->rows; i++)
-		bound->rows[bound->count + i] = (smlm_held_t){ .entry = NULL };
-	for (uint32_t i = load->values; i-- > 0;)
-		bound->values[bound->value_count + i] = 0;
+	if (load->first == NULL)
+		return;
+	if (bound->last == NULL)
+		bound->first = load->first;
+	else
+		bound->last->after = load->first;
+	bound->last = load->last;
 }

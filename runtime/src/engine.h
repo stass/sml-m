@@ -51,11 +51,8 @@ struct smlm_layout {
 	size_t	apps_at;	/* offset of the app table in NORMAL */
 	size_t	books_at;	/* offset of the apps' books in NORMAL */
 	size_t	sources_at;	/* offset of the sources' ready bits in NORMAL */
-	size_t	owed_at;	/* offset of the bits of the watches, behind them */
 	size_t	timers_at;	/* offset of the apps' timer records in NORMAL */
 	size_t	firsts_at;	/* offset of their first due times in NORMAL */
-	size_t	rows_at;	/* offset of the rows of what is bound */
-	size_t	values_at;	/* offset of the parameters of what is bound */
 	size_t	rings_at;	/* offset of the first queue's ring in NORMAL */
 	size_t	ring_bytes;	/* the bytes of each ring; 0 without queues */
 	size_t	tables_end;	/* offset of NORMAL's first free byte */
@@ -76,13 +73,15 @@ bool		smlm_engine_layout(const smlm_config_t *cfg, size_t limit,
 
 /*
  * What one load asks of the arenas, in bytes, which the funnel rounds up
- * to SMLM_ARENA_ALIGN: a block it keeps in FAST and one in NORMAL, and
+ * to SMLM_ARENA_ALIGN: the rows of its devices in NORMAL, in the room that the
+ * funnel lent them; a block it keeps in FAST and one in NORMAL; and
  * admission's working memory in NORMAL, which it holds for the call alone.
  * The block in FAST is for the processes of the classes that name it.
  */
 typedef struct smlm_demand smlm_demand_t;
 
 struct smlm_demand {
+	size_t	rows;
 	size_t	fast;
 	size_t	normal;
 	size_t	scratch;
@@ -93,7 +92,8 @@ struct smlm_demand {
  * *out: the loader's one statement of it, which a host also reads to size the
  * shares of its configuration for the images it will load.  A class that shares
  * a heap counts with the whole of its share, which a load gives where that much
- * is left.  Returns SMLM_OK,
+ * is left.  Its needs count for nothing: which entry each gets is a load's to
+ * decide, and smlm_binding_bytes() says what that takes.  Returns SMLM_OK,
  * or the error a load of the image gives for its class table: SMLM_ERR_IMAGE
  * when it breaks a rule, and SMLM_ERR_MEMORY for a process block, or for all of
  * them together, too large for any arena.
@@ -164,11 +164,21 @@ bool		smlm_engine_holds(const smlm_engine_t *e,
     const smlm_demand_t *demand);
 
 /*
+ * Lends a load that is being decided bytes more, a multiple of
+ * SMLM_ARENA_ALIGN, cleared, at the front of what is free in NORMAL behind what
+ * it was lent before; or NULL where what the class has left does not hold them
+ * all.  No mark moves: smlm_engine_load() keeps the whole as it stands, and
+ * smlm_engine_refused() ends the lending.
+ */
+void		*smlm_engine_lend(smlm_engine_t *e, size_t bytes);
+
+/*
  * The one funnel of reservation.  Refuses with SMLM_ERR_UNSUPPORTED once
  * smlm_start() has activated the apps, with SMLM_ERR_APPS when every
  * app slot holds an app, and with SMLM_ERR_MEMORY when the demand passes
  * what a class has left of its share of the configuration; then rounds the
- * demand up in place, takes the whole of it, clears it, and calls fill on it.  When fill fails it gives
+ * demand up in place, takes the whole of it, clears all of it but the rows, which
+ * must be all that it has lent, and calls fill on it.  When fill fails it gives
  * back everything it took, fills no slot and returns fill's error, and a
  * fill that succeeds without setting the code fails the same way, as
  * SMLM_ERR_IMAGE; otherwise it keeps the two blocks, gives back the
@@ -204,7 +214,10 @@ uint32_t	smlm_engine_apps(const smlm_engine_t *e);
  */
 smlm_err	smlm_engine_takes_app(const smlm_engine_t *e);
 
-/* Keeps what smlm_health() reports of the load that was refused last. */
+/*
+ * Keeps what smlm_health() reports of the load that was refused last, and takes
+ * back what the load was lent.
+ */
 void		smlm_engine_refused(smlm_engine_t *e,
     const smlm_device_refusal_t *refusal);
 

@@ -539,7 +539,7 @@ smlm_objects_bind(smlm_objects_t *objects, const smlm_code_t *copy,
 }
 
 void
-smlm_objects_devices(smlm_objects_t *objects, const smlm_held_t *devices)
+smlm_objects_devices(smlm_objects_t *objects, smlm_held_t *const devices[])
 {
 	objects->devices = devices;
 }
@@ -1258,9 +1258,9 @@ lent_to(const smlm_objects_t *objects, uint32_t mark)
 {
 #ifdef SMLM_OBJECT_SEED_ROOM_OF_FIRST
 	/* Seeded fault: every writer writes the first device's room. */
-	return (&objects->devices[0 * mark].lent);
+	return (&objects->devices[0 * mark]->lent);
 #else
-	return (&objects->devices[objects->regions->scopes[mark] - 1u].lent);
+	return (&objects->devices[objects->regions->scopes[mark] - 1u]->lent);
 #endif
 }
 

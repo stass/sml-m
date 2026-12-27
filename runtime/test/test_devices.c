@@ -1015,8 +1015,8 @@ test_first_frame(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_run(h.e, GRANT, SMLM_NEVER).reason,
 	    SMLM_RUN_IDLE);
 	SMLM_CHECK(unit, slot_of(&h, 0)->process == NULL &&
-	    slot_of(&h, 0)->held->devices == 2 &&
-	    slot_of(&h, 0)->held[1].entry == &devices[SENSOR]);
+	    slot_of(&h, 0)->held[0]->devices == 2 &&
+	    slot_of(&h, 0)->held[1]->entry == &devices[SENSOR]);
 	free(h.normal);
 }
 

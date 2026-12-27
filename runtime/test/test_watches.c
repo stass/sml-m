@@ -563,9 +563,8 @@ test_model_traces(smlm_unit_t *unit)
 /* ----------------------------------------------------------------- order */
 
 /*
- * The record of more devices than a word has bits, all signaling: each is
- * served once before any is served again, in the record's order from behind
- * the last.
+ * The record of many devices, all signaling: each is served once before any is
+ * served again, in the record's order from behind the last.
  */
 static void
 test_order(smlm_unit_t *unit)
@@ -573,14 +572,13 @@ test_order(smlm_unit_t *unit)
 	enum { ROWS = 70 };
 	static smlm_ready_t flags[ROWS];
 	static smlm_held_t rows[ROWS];
-	const smlm_bound_t bound = { .rows = rows, .count = ROWS };
-	uint32_t owed[3] = { 0 };
-	smlm_watches_t w = { .bound = &bound, .owed = owed };
+	const smlm_bound_t bound = { .first = rows, .last = &rows[ROWS - 1] };
+	smlm_watches_t w = { .bound = &bound };
 
-	SMLM_CHECK_EQ(unit, smlm_watches_words(ROWS), COUNT(owed));
 	for (uint32_t i = 0; i < ROWS; i++) {
 		/* One device never signals. */
-		rows[i] = (smlm_held_t){ .ready = i == 5 ? NULL : &flags[i] };
+		rows[i] = (smlm_held_t){ .ready = i == 5 ? NULL : &flags[i],
+		    .after = i + 1 < ROWS ? &rows[i + 1] : NULL };
 		flags[i] = (smlm_ready_t){ .signaled = 1 };
 	}
 	/* A signal that nobody watches is taken and owed to nobody. */
@@ -782,7 +780,7 @@ test_ended_while_owed(smlm_unit_t *unit)
 		host_open(unit, &h, &a);
 		s = slot_of(&h, 0);
 		/* The signal that is owed when the first watch ends. */
-		while (s->held[0].watch == 0)
+		while (s->held[0]->watch == 0)
 			grant = smlm_run(h.e, grant, SMLM_NEVER).needed;
 		smlm_device_ready(&ready[FIRST]);
 		for (uint32_t steps = 0; steps < 20; steps++) {
@@ -814,7 +812,7 @@ test_stopped_while_owed(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_stop(h.e, h.app), SMLM_OK);
 	SMLM_CHECK(unit, rest(unit, &h, GRANT) == SMLM_NEVER);
 	SMLM_CHECK(unit, ready_with_work(&h));
-	SMLM_CHECK_EQ(unit, slot_of(&h, 0)->held[0].watch, 0);
+	SMLM_CHECK_EQ(unit, slot_of(&h, 0)->held[0]->watch, 0);
 	SMLM_CHECK_EQ(unit, drivers[FIRST].attempts, 2);
 	SMLM_CHECK_EQ(unit, drivers[FIRST].resets, 1);
 	free(h.normal);
@@ -845,11 +843,11 @@ test_word_of_no_device(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, s->end.fault, SMLM_ISA_FAULT_BOUNDS);
 	SMLM_CHECK(unit, s->inbox->registrations.slots[0].open);
 	SMLM_CHECK(unit, !s->inbox->registrations.slots[1].open);
-	SMLM_CHECK_EQ(unit, s->held[0].watch, 1);
+	SMLM_CHECK_EQ(unit, s->held[0]->watch, 1);
 	(void)rest(unit, &h, GRANT);
-	SMLM_CHECK_EQ(unit, s->held[0].watch, 0);
+	SMLM_CHECK_EQ(unit, s->held[0]->watch, 0);
 	/* The other process's watch is its own. */
-	SMLM_CHECK_EQ(unit, slot_of(&h, 1)->held[0].watch, 1);
+	SMLM_CHECK_EQ(unit, slot_of(&h, 1)->held[0]->watch, 1);
 	smlm_device_ready(&ready[SECOND]);
 	(void)rest(unit, &h, GRANT);
 	SMLM_CHECK_EQ(unit, drivers[SECOND].attempts, 2);

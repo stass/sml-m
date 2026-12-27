@@ -92,6 +92,8 @@ enum {
 	SMLM_RULE_NEED_UNBOUND,
 	/* No entry has the name and the kind, or policy lets no request name it. */
 	SMLM_RULE_REQUEST_FINDS_NO_ENTRY,
+	/* What is left of NORMAL does not hold the need's row: ERR_MEMORY. */
+	SMLM_RULE_ROW_FINDS_NO_ROOM,
 	SMLM_RULE_REQUESTED_VALUE_REFUSED,
 	/* The same of a pad that a parameter names, and of the pad's kind. */
 	SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY,
@@ -863,7 +865,9 @@ struct smlm_app_id {
  * SMLM_ARENA_ALIGN.  SIZE_MAX for a null cfg, a class that is not defined, a
  * configuration whose size or sum of sizes overflows.  The NORMAL figure
  * holds the engine's tables, a ring of queue_records events for each queue
- * among them.  smlm_size_arenas() gives what each arena must hold.
+ * among them, and is the same whatever the board's table lists: a device takes
+ * its bytes of normal_bytes, when a load binds it.  smlm_size_arenas() gives
+ * what each arena must hold.
  */
 size_t		smlm_required(const smlm_config_t *cfg, smlm_memory_class cls);
 
@@ -910,9 +914,9 @@ smlm_err	smlm_verify(const void *image, size_t bytes, void *scratch,
  * is a load after smlm_start().  A load that succeeds writes the app's identity
  * to *out, unless out is null.  Each need of the image is bound to a device of
  * its kind, by policy or else by the image's request, or the load is
- * SMLM_ERR_CATALOG and smlm_health()
- * says why.  A pin has one unit among all that is bound, and a device one holder;
- * a null policy binds nothing and lets no request through.
+ * SMLM_ERR_CATALOG, and SMLM_ERR_MEMORY where a need finds no room; of both
+ * smlm_health() says why.  A pin has one unit among all that is bound, and a
+ * device one holder; a null policy binds nothing and lets no request through.
  */
 smlm_err	smlm_load(smlm_engine_t *e, const smlm_image_t *image,
     const smlm_policy_t *policy, smlm_app_id_t *out);

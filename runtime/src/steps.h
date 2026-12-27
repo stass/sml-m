@@ -4719,7 +4719,7 @@ open_scope(const smlm_process_t *process, smlm_objects_t *objects,
 {
 	const smlm_kind_t *kind = smlm_code_need_kind(process->code,
 	    named & UINT16_MAX);
-	const smlm_held_t *device = smlm_peer_device(process->peers,
+	smlm_held_t *device = smlm_peer_device(process->peers,
 	    process->slot, word);
 	const smlm_operation_t *operation = &kind->operations[named >> 16];
 	const uint32_t count = operation->arguments;
@@ -4763,7 +4763,7 @@ open_scope(const smlm_process_t *process, smlm_objects_t *objects,
 	if (scope == SMLM_SCOPE_WRITER && lent.room == NULL)
 		return (OPENING_BOUNDS);
 	lent = lent_kept(lent, scope);
-	smlm_peers_lent(process->peers, device, lent);
+	smlm_peers_lent(device, lent);
 	if (scope == SMLM_SCOPE_WRITER) {
 		number = smlm_writer_open(objects, word);
 		a[2] = (uint32_t)number;

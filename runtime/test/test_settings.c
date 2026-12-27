@@ -218,6 +218,7 @@ host_open(smlm_unit_t *unit, host_t *h)
 	memset(&checked, 0, sizeof(checked));
 	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
 	arena.base = h->normal = smlm_unit_alloc(arena.bytes);
+	memset(h->normal, 0xa5, arena.bytes);
 	SMLM_CHECK_EQ(unit, smlm_init(&h->e, &arena, 1, &cfg, &port), SMLM_OK);
 	none.normal_bytes = 0;
 	h->tables = smlm_required(&none, SMLM_MEMORY_NORMAL);
@@ -447,10 +448,8 @@ test_lengths_grown(smlm_unit_t *unit)
 	static const uint8_t values[3 * SMLM_IMAGE_REQUEST_VALUE_SIZE] = { 7, 0,
 	    0, 0, 0, 0, 0, 0, 2, 0, 0, 0, SMLM_IMAGE_STRING_VALUE, 0, 0, 0,
 	    3, 0, 0, 0, SMLM_IMAGE_STRING_VALUE };
-	smlm_held_t rows[1] = { 0 };
-	int64_t record[8] = { 0 };
-	smlm_bound_t bound = { .board = &board, .rows = rows,
-	    .values = record };
+	const smlm_device_refusal_t none = { .rule = SMLM_RULE_NONE };
+	host_t h;
 	smlm_ask_t ask = { .kind = &kinds[ROW], .field = (const uint8_t *)"a",
 	    .field_bytes = 1, .values = values, .value_count = 3,
 	    .name = (const uint8_t *)"TABLE", .name_bytes = 5, .end = 1,
@@ -458,8 +457,10 @@ test_lengths_grown(smlm_unit_t *unit)
 	smlm_device_refusal_t r;
 	uint8_t *bytes;
 
+	host_open(unit, &h);
 	for (uint32_t have = 0; have <= 5; have++) {
-		smlm_binding_load_t one = { .bound = &bound, .policy = &any };
+		smlm_binding_load_t one = { .engine = h.e,
+		    .policy = &any };
 
 		bytes = smlm_unit_alloc(have);
 		memset(bytes, 'x', have);
@@ -470,8 +471,10 @@ test_lengths_grown(smlm_unit_t *unit)
 		if (have < 5)
 			SMLM_CHECK(unit, r.value == (have < 2 ? 1 : 2) &&
 			    r.rule == SMLM_RULE_REQUESTED_VALUE_REFUSED);
+		smlm_engine_refused(h.e, &none);
 		free(bytes);
 	}
+	free(h.normal);
 }
 
 /*
@@ -517,15 +520,40 @@ test_identity_of_strings(smlm_unit_t *unit)
 	free(h.normal);
 }
 
-/* A string counts at its entry's greatest length, in whole values. */
+/* A row holds a string at the length that its binding states, in whole values. */
 static void
-test_room(smlm_unit_t *unit)
+test_row_bytes(smlm_unit_t *unit)
 {
-	uint32_t rows, values;
+	const int64_t row[] = { 7, 5, 4 }, short_row[] = { 7, 0, 2 };
+	const int64_t eight[] = { 8 };
+	const size_t values = 3 * sizeof(int64_t);
 
-	SMLM_CHECK(unit, smlm_bound_room(&board, &rows, &values));
-	SMLM_CHECK_EQ(unit, rows, 3 + 1 + 1 + 1);
-	SMLM_CHECK_EQ(unit, values, 3 * (3 + 2) + (1 + 1) + (1 + 1) + (3 + 2));
+	SMLM_CHECK(unit, smlm_binding_bytes(&entries[TABLE], row) ==
+	    sizeof(smlm_held_t) + values + 16);
+	SMLM_CHECK(unit, smlm_binding_bytes(&entries[TABLE], short_row) ==
+	    sizeof(smlm_held_t) + values + 8);
+	SMLM_CHECK(unit, smlm_binding_bytes(&entries[NAME], eight) ==
+	    sizeof(smlm_held_t) + sizeof(int64_t) + 8);
+	SMLM_CHECK(unit, smlm_binding_bytes(&entries[D1], NULL) ==
+	    sizeof(smlm_held_t));
+}
+
+/* No byte of a row holds what lay there, behind a string either. */
+static void
+test_row_is_cleared(smlm_unit_t *unit)
+{
+	const smlm_sample_need_t name = ASK_TEXT(LABEL_ID, "key", "NAME", 3,
+	    "abc");
+	const smlm_held_t *held;
+	host_t h;
+	app_t a;
+
+	host_open(unit, &h);
+	app_of(unit, &a, &name, 0, 1);
+	SMLM_CHECK_EQ(unit, load(&h, &a, &any), SMLM_OK);
+	held = smlm_engine_bound(h.e)->first;
+	SMLM_CHECK(unit, memcmp(smlm_held_strings(held), "abc\0\0\0\0", 8) == 0);
+	free(h.normal);
 }
 
 /* ---------------------------------------------------------------- settings */
@@ -554,8 +582,8 @@ test_settings_bound(smlm_unit_t *unit)
 		    memcmp(states[LABEL_AT].strings, "lamp", 4) == 0);
 		SMLM_CHECK_EQ(unit, states[LED_AT].configured, fields);
 		if (fields != 0) {
-			held = smlm_engine_peers(h.e, 0)->slots[0].held;
-			SMLM_CHECK(unit, held->devices == 1 &&
+			held = smlm_engine_peers(h.e, 0)->slots[0].held[0];
+			SMLM_CHECK(unit, held->devices == 1 && held->after != NULL &&
 			    held->entry == &entries[D1]);
 		}
 		SMLM_CHECK_EQ(unit, smlm_run(h.e, 10000, SMLM_NEVER).reason,
@@ -819,7 +847,8 @@ test_check_of_others(smlm_unit_t *unit)
 }
 
 static const smlm_unit_case_t cases[] = {
-	SMLM_UNIT_CASE(test_room),
+	SMLM_UNIT_CASE(test_row_bytes),
+	SMLM_UNIT_CASE(test_row_is_cleared),
 	SMLM_UNIT_CASE(test_strings_reach_the_driver),
 	SMLM_UNIT_CASE(test_strings_refused),
 	SMLM_UNIT_CASE(test_lengths_grown),

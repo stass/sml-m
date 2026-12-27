@@ -162,7 +162,7 @@ M0 in progress (repo + skeletons). Today:
   them by `type = "bytes"`, `setting = true`; no line of `[devices]` states a string. Writer: `Container` (`Text`, `~settings`); `smlm-inspect IMAGE` shows both, names in quotes. `need_count` =
   all needs, `smlm_class_needs` = those an instruction or a process has. In the
   record (bound.c) a device's strings follow its values in whole values
-  (`device_values`, `smlm_held_strings`), and a row w/ `devices` 0 = a setting (`smlm_held_setting`).
+  (`smlm_held_values`, `smlm_held_strings`), and a row w/ `devices` 0 = a setting (`smlm_held_setting`).
   A unit's `check`: `smlm_units_fit`, after every need is bound. Tests
   `runtime/test/test_settings.c`; image writer `smlm_sample_settings_app`.
   A pad (`SMLM_SORT_PAD`): in a request its printed name, a string like any other;
@@ -216,7 +216,7 @@ M0 in progress (repo + skeletons). Today:
   collects nothing by itself: RESERVE before it does
 * Watch of a device (WATCH) = `smlm_peers_watch` (TIMER's walk, `enroll_step`;
   the last step sets the watch + fires it), peers.c. Which device signaled +
-  whose turn = `watches.c` (a bit per row of `smlm_bound_t`, one word search);
+  whose turn = `watches.c` (`owed` in the device's row, a walk from the one served last);
   row keeps process slot + registration slot (`smlm_held_t`), registration its
   device's word (`watched`), `unlink_source` = the one end of both. A driver
   signals: publish, `smlm_device_ready(&flag)`, ring the port's bell; flag =
@@ -4432,9 +4432,13 @@ Run from repo root.
   `zephyr_microbit HEART.img ARENA_BYTES heart` (in `make app-images`) runs the image over the
   board's table + judges what the pads show, the text first. A library's
   entry that never returns: `library_grid.toml` ends the app by `on_exit = "restart"` past its limit.
-* **Needs bound at load** (`runtime/src/bound.c` = the record of rows, room for
-  what can be bound at one time: `smlm_bound_room`, + the judgment; `loader.c` `bind_needs` asks need by
-  need; `smlm_bound_drop` takes a refused app's back): policy's binding, else
+* **Needs bound at load** (`runtime/src/bound.c` = the record of rows, a list
+  through the apps' reservations, + the judgment; `loader.c` `bind_needs` asks need by
+  need): a row's room = `smlm_engine_lend` (front of what NORMAL has left, no mark moves;
+  `smlm_engine_load` keeps it, traps unless `demand.rows` = all that was lent;
+  `smlm_engine_refused` ends the lending), its bytes = `smlm_binding_bytes(entry, values)`, which a host that
+  sizes `normal_bytes` adds to `smlm_load_demand`; `slot->held[word]` = a table of row addresses among the app's tables, as rows differ
+  in size. Refused for a row = `SMLM_ERR_MEMORY` + `SMLM_RULE_ROW_FINDS_NO_ROOM`. Policy's binding, else
   the image's request where `smlm_policy_t.entries` lets it (`SMLM_EVERY_ENTRY`
   = the ready-made firmware's). Refusal = `smlm_health`'s `refusal`; its line =
   `smlm_refusal_put` (`refusal_text.c`, the one escape of an image's names).

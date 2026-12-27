@@ -57,9 +57,9 @@ static smlm_enrollment_t	enroll(const smlm_peers_t *peers,
 static smlm_enrollment_t	enroll_step(const smlm_peers_t *peers,
     uint32_t slot, smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
     const uint32_t *message, smlm_registration_kind_t kind,
-    const smlm_held_t *device, uint32_t *at);
+    smlm_held_t *device, uint32_t *at);
 static smlm_enrollment_t	enroll_watch(const smlm_peers_t *peers,
-    const smlm_process_slot_t *s, const smlm_held_t *device,
+    const smlm_process_slot_t *s, smlm_held_t *device,
     const uint8_t *record, uint32_t bytes, uint32_t *at);
 static smlm_enrollment_t	enroll_monitor(const smlm_peers_t *peers,
     const smlm_process_slot_t *s, const uint8_t *record, uint32_t bytes,
@@ -696,12 +696,13 @@ smlm_peers_watch(const smlm_peers_t *peers, uint32_t slot,
     smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
     const uint32_t *message, uint32_t *at)
 {
-	const smlm_held_t *device = smlm_peer_device(peers, slot, at[0]);
+	smlm_held_t *device = smlm_peer_device(peers, slot, at[0]);
 
 #ifdef SMLM_PEERS_SEED_WATCH_IN_TABLE
 	/* Seeded fault: the word is looked up in the engine's record. */
-	if (at[0] < peers->watches->bound->count)
-		device = &peers->watches->bound->rows[at[0]];
+	device = peers->watches->bound->first;
+	for (uint32_t i = 0; device != NULL && i < at[0]; i++)
+		device = device->after;
 #endif
 	if (device == NULL)
 		return (SMLM_ENROLLING_NO_DEVICE);
@@ -716,7 +717,7 @@ smlm_peers_watch(const smlm_peers_t *peers, uint32_t slot,
 static smlm_enrollment_t
 enroll_step(const smlm_peers_t *peers, uint32_t slot, smlm_objects_t *objects,
     uint32_t pc, uint32_t descriptor, const uint32_t *message,
-    smlm_registration_kind_t kind, const smlm_held_t *device, uint32_t *at)
+    smlm_registration_kind_t kind, smlm_held_t *device, uint32_t *at)
 {
 	const smlm_owner_t owner = { .kind = SMLM_PENDING_MESSAGE, .pc = pc };
 	const smlm_process_slot_t *s = peers == NULL ? NULL :
@@ -792,13 +793,13 @@ enroll(const smlm_peers_t *peers, const smlm_process_slot_t *s,
  */
 static smlm_enrollment_t
 enroll_watch(const smlm_peers_t *peers, const smlm_process_slot_t *s,
-    const smlm_held_t *device, const uint8_t *record, uint32_t bytes,
+    smlm_held_t *device, const uint8_t *record, uint32_t bytes,
     uint32_t *at)
 {
 	smlm_registrations_t *r = &s->inbox->registrations;
 	const uint32_t registration = smlm_registrations_watch(r,
 	    device->watch != 0 ? device->watch - 1u : SMLM_REGISTRATION_NONE,
-	    (uint32_t)(device - s->held), record, bytes);
+	    (uint32_t)(s->held[0]->devices - device->devices), record, bytes);
 
 	if (registration == SMLM_REGISTRATION_NONE)
 		return (SMLM_ENROLLING_QUOTA);
@@ -845,18 +846,14 @@ enroll_monitor(const smlm_peers_t *peers, const smlm_process_slot_t *s,
 }
 
 void
-smlm_peers_lent(const smlm_peers_t *peers, const smlm_held_t *device,
-    smlm_lent_t lent)
+smlm_peers_lent(smlm_held_t *device, smlm_lent_t lent)
 {
-	smlm_held_t *rows = peers->watches->bound->rows;
-
 #ifdef SMLM_PEERS_SEED_LENT_COPIED
 	/* Seeded fault: the engine copies short loans, which nothing reads. */
-	if (lent.bytes != NULL && lent.length <= sizeof(rows->copy))
-		__builtin_memcpy(rows[device - rows].copy, lent.bytes,
-		    lent.length);
+	if (lent.bytes != NULL && lent.length <= sizeof(device->copy))
+		__builtin_memcpy(device->copy, lent.bytes, lent.length);
 #endif
-	rows[device - rows].lent = lent;
+	device->lent = lent;
 }
 
 /* Leaves the source of the devices' signals ready only while one is owed. */
@@ -891,7 +888,7 @@ unlink_source(const smlm_peers_t *peers, const smlm_process_slot_t *s,
 	/* Seeded fault: a signal fires what the slot holds next. */
 	return;
 #endif
-	smlm_watches_end(peers->watches, &s->held[device], registration);
+	smlm_watches_end(peers->watches, s->held[device], registration);
 	rest_watches(peers);
 }
 

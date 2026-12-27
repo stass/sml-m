@@ -48,13 +48,15 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     (46); input flags 168; pins 66. The Zephyr boards' arenas are arrays of a fixed
     size, so a row there raises the figure by what it freed.
     Not measured: the Alif board, which has no ready-made firmware.
-    The record of what is bound is the largest single cost: the tables of every firmware are 736
-    bytes under a table of one entry, so on the KB2040 it takes 3,072 and on the
-    micro:bit with the radio 5,848. Design 13 reserves a row with its binding; W2.6 builds that.
-    Until then a build with a kind left out differs in the second figure too, by the rows and
-    values of that kind.
+    The record of what is bound was the largest single cost, 3,072 bytes on the KB2040. A row
+    lies with its binding now, and the engine's tables are 672 bytes on each board of the RP2
+    port, whatever the table: left to a program are 167,168 on the KB2040 and the Feather,
+    167,232 on the Pico and the Pico W, 445,472 on the Pico 2, 448,432 on the Interstate 75 W
+    and 408,248 with its panel's test firmware. The Zephyr boards' are not measured with it. A
+    program pays 56 bytes for each device that it names, 8 for each value of its binding, its
+    strings, and 4 in each class that needs it, on a 32-bit core.
     The floor of 163 KiB (166,912) that design 23 promises to a program that names no device is
-    the arena's, not the program's: the engine's tables come out of it, 736 bytes at the least.
+    the arena's, not the program's: the engine's tables come out of it, 672 bytes on those boards.
     W2.13, which raises the floors, says which of the two is promised.
     Estimates, not measurements: SPI's cost, and the KB2040's arena behind the conversion,
     169,500 bytes, which assumes that code, static data and the link's padding stay as they are.
@@ -67,9 +69,6 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     The header also has a host call smlm_reset_devices last of all (include/smlmicro.h, at its
     declaration); design 14 puts the port's quiesce behind the resets, and W2.3 brings the
     comment along.
-    The engine's table of the deliveries owed to watches has a bit for each row that the board's
-    table could give (runtime/src/engine.c, smlm_watches_words), so it is sized by the board as
-    the record is. Design 13 keeps the mark in the device's row; W2.6 builds that.
     Waiting on the owner: what stays with every program for a kind that the firmware has. On the
     KB2040 that is about 4.7 KB of the drivers' code in SRAM and 380 bytes of their data, and
     with SPI about 1 KB of code and 90 bytes more, as computed above: 3% of the arena, whatever
@@ -80,6 +79,6 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     Recommended: accept it, and let rp2040_hot_code_alone_in_ram lower it.
   """).
   idea(name: :rooms_in_the_app, claim: "Rooms taken from the app's reservation give a program that names no bus at least 768 bytes back on the RP2040, for less code in RAM than that; a build of the SPI driver both ways and its link maps settle it", verdict: :untested, evidence: "").
-  idea(name: :record_rows_by_load, claim: "The record of what is bound, sized by the board's table, takes about 3.1 KB of the KB2040's arena from a program that names nothing (50 rows of 52 bytes and 65 values of 8, computed); reserving a binding's row with its place gives it back. The engine's tables under each ready-made board's table against a table of one entry settle it", verdict: :confirmed, evidence: "Sources of 163fc3fad, each firmware's own start on QEMU: 736 bytes under a table of one entry on every board, and 3,808 on the KB2040, 4,592 on the Pico, 4,472 on the Pico 2, 1,064 on the Interstate 75 W, 5,632 on the nRF54L15-PDK, 6,584 on the micro:bit with the radio; W2.6 builds it").
+  idea(name: :record_rows_by_load, claim: "The record of what is bound, sized by the board's table, takes about 3.1 KB of the KB2040's arena from a program that names nothing (50 rows of 52 bytes and 65 values of 8, computed); reserving a binding's row with its place gives it back. The engine's tables under each ready-made board's table against a table of one entry settle it", verdict: :implemented, evidence: "Sources of 163fc3fad, each firmware's own start on QEMU: 736 bytes under a table of one entry on every board, and 3,808 on the KB2040, 4,592 on the Pico, 4,472 on the Pico 2, 1,064 on the Interstate 75 W, 5,632 on the nRF54L15-PDK, 6,584 on the micro:bit with the radio. With a row in its app's reservation, against 5d23085f2: 672 on every board of the RP2 port, and 3,376 bytes more for a program on the KB2040, 4,160 on the Pico, 4,048 on the Pico 2, 640 on the Interstate 75 W, 240 to 248 of them code in SRAM that went").
   idea(name: :bluetooth_table_as_places, claim: "The table of attributes and the worker's stack of the Zephyr boards' Bluetooth, 5,416 bytes, can be made for the program that names a characteristic; design 31 read for what Zephyr's host keeps an address of settles it", verdict: :untested, evidence: "").
 }

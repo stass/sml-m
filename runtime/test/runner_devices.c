@@ -597,6 +597,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 		if (smlm_class_at(sections, c).start > 0)
 			slot += smlm_class_at(sections, c).slots;
 	}
+	d->need_count = app.need_count;
 	if (app.need_count == 0)
 		return (true);
 	add_bluetooth(d, at);

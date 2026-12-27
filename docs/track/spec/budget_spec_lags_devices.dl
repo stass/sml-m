@@ -11,6 +11,7 @@ item(id: :budget_spec_lags_devices, title: "spec/budget lags design 13 and 16: t
     slot can have in a period, and nothing for marks; B counts one flag read for each device. Of the
     values that a request or a binding states the cases give numbers, lengths of strings and pads,
     and neither words nor how many there are, nor an end policy. The runtime's rule on a binding that its entry
-    does not admit (SMLM_RULE_BINDING_REFUSED) has no counterpart in the spec.
+    does not admit (SMLM_RULE_BINDING_REFUSED) has no counterpart in the spec. The addresses that
+    an app's tables keep for each need of a class, of its kind and of its row, are in no line.
     """).
 }

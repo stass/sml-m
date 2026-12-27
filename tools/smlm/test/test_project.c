@@ -257,6 +257,10 @@ test_refused_device(smlm_unit_t *unit)
 	    "need 00000000\nreserved\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:2: led = \"D7\": the board's firmware "
 	    "uses it itself. Take another.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal(PLACES, "refused memory\nneed 00000001\n",
+	    "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:5: lamp = \"D7\": the board has no "
+	    "memory left for it.\n" NOT_UNTIL));
 	SMLM_CHECK(unit, refusal(PLACES, "refused requested_end_refused\n"
 	    "need 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:2: led = \"D7\": the board does not "

@@ -299,7 +299,7 @@ struct smlm_objects {
 	pending_t		 pending;
 	build_t			 build;
 	/* The rows of its devices, in the order of the words that name them. */
-	const smlm_held_t	*devices;
+	smlm_held_t *const	*devices;
 	/* The collector's working memory (smlm_block_layout_t). */
 	uint32_t		 mark_at;
 	uint32_t		 blocks_at;
@@ -839,7 +839,7 @@ owner_extent(const smlm_objects_t *objects, uint32_t word, extent_t *extent)
 #ifdef SMLM_OBJECT_SEED_LENT_BY_FIRST
 		count = 0;
 #endif
-		lent = &objects->devices[count].lent;
+		lent = &objects->devices[count]->lent;
 		*extent = (extent_t){ .bytes = lent->bytes,
 		    .bits = 8 * (uint64_t)lent->length };
 	}

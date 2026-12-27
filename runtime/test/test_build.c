@@ -1722,6 +1722,7 @@ typedef struct lent lent_t;
 
 struct lent {
 	smlm_held_t	 device;
+	smlm_held_t	*devices[1];
 	uint64_t	 number;
 	uint32_t	 capacity;
 	uint8_t		 bytes[MARGIN + LENT_BYTES + MARGIN];
@@ -1734,7 +1735,8 @@ lend(smlm_unit_t *unit, fixture_t *f, lent_t *lent, uint32_t capacity)
 	lent->capacity = capacity;
 	lent->device = (smlm_held_t){ .lent = { .room = lent->bytes + MARGIN,
 	    .length = capacity } };
-	smlm_objects_devices(f->objects, &lent->device);
+	lent->devices[0] = &lent->device;
+	smlm_objects_devices(f->objects, lent->devices);
 	SMLM_CHECK(unit, smlm_scope_ready(f->objects, SMLM_SCOPE_WRITER) ==
 	    SMLM_REGION_DONE);
 	lent->number = smlm_writer_open(f->objects, 0);
@@ -1903,9 +1905,10 @@ test_append_writers(smlm_unit_t *unit)
 {
 	fixture_t *f = interface_fixture(unit, 0);
 	uint8_t outer[4] = { 0 }, inner[2] = { 0 };
-	const smlm_held_t devices[] = {
+	smlm_held_t rows[] = {
 		{ .lent = { .room = outer, .length = sizeof(outer) } },
 		{ .lent = { .room = inner, .length = sizeof(inner) } } };
+	smlm_held_t *const devices[] = { &rows[0], &rows[1] };
 	smlm_innermost_t scope;
 	uint64_t first, second, third;
 
@@ -2041,7 +2044,7 @@ test_step_append_names(smlm_unit_t *unit)
 		bool cut = c % 2 != 0;
 		fixture_t *f = smlm_unit_alloc(sizeof(*f));
 		uint8_t bytes[WRITERS][2];
-		smlm_held_t devices[WRITERS];
+		smlm_held_t rows[WRITERS], *devices[WRITERS];
 		smlm_process_t *process;
 		smlm_call_work_t work;
 		smlm_call_t call;
@@ -2066,8 +2069,9 @@ test_step_append_names(smlm_unit_t *unit)
 		process = start(unit, f, f->objects);
 		smlm_objects_devices(f->objects, devices);
 		for (uint32_t w = 0; w < WRITERS; w++) {
-			devices[w] = (smlm_held_t){ .lent = { .room = bytes[w],
+			rows[w] = (smlm_held_t){ .lent = { .room = bytes[w],
 			    .length = 2 } };
+			devices[w] = &rows[w];
 			SMLM_CHECK(unit, smlm_scope_ready(f->objects,
 			    SMLM_SCOPE_WRITER) == SMLM_REGION_DONE &&
 			    smlm_writer_open(f->objects, w) == w);

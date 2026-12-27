@@ -292,6 +292,9 @@ put_reason(line_t *l)
 	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY:
 		put_missing(l);
 		break;
+	case SMLM_RULE_ROW_FINDS_NO_ROOM:
+		put(l, "there is no memory left for it");
+		break;
 	case SMLM_RULE_REQUESTED_VALUE_REFUSED:
 		if (r->value == SMLM_NONE) {
 			put(l, "it does not state as many values as ");

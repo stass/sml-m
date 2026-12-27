@@ -111,6 +111,8 @@ rule_of(smlm_err err, uint32_t rule)
 		return ("need_unbound");
 	case SMLM_RULE_REQUEST_FINDS_NO_ENTRY:
 		return (SMLM_SLOT_RULE_NO_SUCH_DEVICE);
+	case SMLM_RULE_ROW_FINDS_NO_ROOM:
+		return (SMLM_SLOT_RULE_MEMORY);
 	case SMLM_RULE_REQUESTED_VALUE_REFUSED:
 		return ("requested_value_refused");
 	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY:

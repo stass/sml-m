@@ -655,8 +655,9 @@ recorded_serve_watch(const smlm_peers_t *peers, const smlm_held_t *held)
 	const smlm_process_slot_t *s = &peers->slots[held->process];
 
 	if (s->process != NULL)
-		printf("signaled %" PRIu32 " %" PRIu32 " %td %" PRIu32 "\n",
-		    (uint32_t)held->process, s->generation, held - s->held,
+		printf("signaled %" PRIu32 " %" PRIu32 " %d %" PRIu32 "\n",
+		    (uint32_t)held->process, s->generation,
+		    s->held[0]->devices - held->devices,
 		    smlm_registrations_token(&s->inbox->registrations,
 		    held->watch - 1u));
 	smlm_peers_serve_watch(peers, held);

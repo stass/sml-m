@@ -70,40 +70,30 @@ taken(smlm_ready_t *ready)
 	return (true);
 }
 
-/* The bit of a row in its word of the deliveries owed. */
-static uint32_t
-bit_of(uint32_t row)
-{
-	return (UINT32_C(1) << row % 32);
-}
-
-/* Owes nothing to the watch of row any more. */
+/* Owes nothing to the watch of held any more. */
 static void
-drop(smlm_watches_t *w, uint32_t row)
+drop(smlm_watches_t *w, smlm_held_t *held)
 {
-	if ((w->owed[row / 32] & bit_of(row)) == 0)
+	if (!held->owed)
 		return;
-	w->owed[row / 32] &= ~bit_of(row);
+	held->owed = false;
 	w->count--;
 }
 
 bool
 smlm_watches_observe(smlm_watches_t *w)
 {
-	const smlm_held_t *held;
-
-	for (uint32_t row = 0; row < w->bound->count; row++) {
-		held = &w->bound->rows[row];
+	for (smlm_held_t *held = w->bound->first; held != NULL;
+	    held = held->after) {
 		if (held->ready == NULL)
 			continue;
 		INTERRUPT();
 		if (!taken(held->ready))
 			continue;
 		INTERRUPT();
-		if (held->watch == 0 ||
-		    (w->owed[row / 32] & bit_of(row)) != 0)
+		if (held->watch == 0 || held->owed)
 			continue;
-		w->owed[row / 32] |= bit_of(row);
+		held->owed = true;
 		w->count++;
 	}
 	INTERRUPT();
@@ -113,48 +103,35 @@ smlm_watches_observe(smlm_watches_t *w)
 const smlm_held_t *
 smlm_watches_take(smlm_watches_t *w)
 {
-	const uint32_t rows = w->bound->count;
-	uint32_t word, bits, row;
+	const smlm_held_t *served = w->served;
+	smlm_held_t *held = served == NULL ? NULL : served->after;
 
 	/* Not reached: the source is ready only while a delivery is owed. */
 	if (w->count == 0)
 		__builtin_trap();
 #ifdef SMLM_WATCHES_SEED_FIRST_ALWAYS
 	/* Seeded fault: the first device that is owed one is served. */
-	w->after = 0;
+	held = NULL;
 #endif
-	if (w->after >= rows)
-		w->after = 0;
-	word = w->after / 32;
-	bits = w->owed[word] & -bit_of(w->after);
-	while (bits == 0) {
-		word = (word + 1) % smlm_watches_words(rows);
-		bits = w->owed[word];
-	}
-	row = word * 32 + (uint32_t)__builtin_ctz(bits);
-	drop(w, row);
-	w->after = row + 1;
-	return (&w->bound->rows[row]);
+	while (held == NULL || !held->owed)
+		held = held == NULL ? w->bound->first : held->after;
+	drop(w, held);
+	w->served = held;
+	return (held);
 }
 
 void
-smlm_watches_set(smlm_watches_t *w, const smlm_held_t *held,
-    uint32_t registration)
+smlm_watches_set(smlm_watches_t *w, smlm_held_t *held, uint32_t registration)
 {
-	const uint32_t row = (uint32_t)(held - w->bound->rows);
-
-	drop(w, row);
-	w->bound->rows[row].watch = (uint16_t)(registration + 1);
+	drop(w, held);
+	held->watch = (uint16_t)(registration + 1);
 }
 
 void
-smlm_watches_end(smlm_watches_t *w, const smlm_held_t *held,
-    uint32_t registration)
+smlm_watches_end(smlm_watches_t *w, smlm_held_t *held, uint32_t registration)
 {
-	const uint32_t row = (uint32_t)(held - w->bound->rows);
-
 	if (held->watch != registration + 1)
 		return;
-	drop(w, row);
-	w->bound->rows[row].watch = 0;
+	drop(w, held);
+	held->watch = 0;
 }

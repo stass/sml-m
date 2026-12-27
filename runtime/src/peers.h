@@ -108,8 +108,8 @@ struct smlm_inbox {
  * memory.  starting is what a live process owes before its first instruction,
  * 0 once it has run one: SMLM_STARTING_CLEARED, for a spawned one before that
  * SMLM_STARTING_ARGUMENT, and above both the units that clear its stack.  held
- * is the devices of whichever process the slot has, the first of their rows in
- * the engine's record, or NULL.  class_index is the class of the slot, and
+ * is the devices of whichever process the slot has, the row of each by the word
+ * that names it, or NULL.  class_index is the class of the slot, and
  * end_pc the place of the instruction by which the last process ended, in the
  * frame that starts at the word end_base of the stack.  taken is one more than
  * the number of the slot whose cleanup the pending spawn of its process waits
@@ -125,7 +125,7 @@ struct smlm_process_slot {
 	const uint32_t	*stack;
 	smlm_inbox_t	*inbox;
 	smlm_objects_t	*objects;
-	const smlm_held_t	*held;
+	smlm_held_t *const	*held;
 	uint32_t	 faults;
 	uint32_t	 registrations_end;
 	uint64_t	 serial;
@@ -265,10 +265,10 @@ smlm_peer_at(const smlm_peers_t *peers, uint32_t slot, uint32_t generation)
  * The device that word names to the process in slot slot, or NULL for a word
  * past its devices and for a process that is alone, whose peers are NULL.
  */
-static inline const smlm_held_t *
+static inline smlm_held_t *
 smlm_peer_device(const smlm_peers_t *peers, uint32_t slot, uint32_t word)
 {
-	const smlm_held_t *held;
+	smlm_held_t *const *held;
 
 	if (peers == NULL)
 		return (NULL);
@@ -276,11 +276,11 @@ smlm_peer_device(const smlm_peers_t *peers, uint32_t slot, uint32_t word)
 #ifdef SMLM_PEERS_SEED_ANY_DEVICE
 	/* Seeded fault: a word past the devices names one of them. */
 	if (held != NULL)
-		word %= held->devices;
+		word %= held[0]->devices;
 #endif
-	if (held == NULL || word >= held->devices)
+	if (held == NULL || word >= held[0]->devices)
 		return (NULL);
-	return (&held[word]);
+	return (held[word]);
 }
 
 /* The slot of the live process of the service, or NULL. */
@@ -603,8 +603,7 @@ void	smlm_peers_cancel(const smlm_peers_t *peers, uint32_t slot,
     uint32_t token);
 
 /* Keeps what the driver of device, a row of the record, has lent. */
-void		smlm_peers_lent(const smlm_peers_t *peers,
-    const smlm_held_t *device, smlm_lent_t lent);
+void		smlm_peers_lent(smlm_held_t *device, smlm_lent_t lent);
 
 /*
  * Opens a reply target of the process in slot slot: writes its address to the

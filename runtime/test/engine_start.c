@@ -14,6 +14,7 @@
 #include "engine.h"
 #include "engine_start.h"
 #include "runner_devices.h"
+#include "smlm_isa.h"
 #include "smlmicro.h"
 #include "section_file.h"
 
@@ -43,6 +44,27 @@ not_loaded(smlm_err err)
 {
 	printf("not loaded: error %d\n", (int)err);
 	return (RUNNER_REFUSED);
+}
+
+/*
+ * No device of board takes more of an arena than this when it is bound: a string
+ * counts at the greatest length that its entry admits.
+ */
+static size_t
+most_of_a_binding(const smlm_board_t *board)
+{
+	int64_t values[SMLM_ISA_OPERAND_VALUES];
+	const smlm_device_t *entry;
+	size_t bytes, most = 0;
+
+	for (uint32_t i = 0; board != NULL && i < board->device_count; i++) {
+		entry = &board->devices[i];
+		for (uint32_t p = 0; p < entry->kind->parameter_count; p++)
+			values[p] = entry->admits[p].greatest;
+		bytes = smlm_binding_bytes(entry, values);
+		most = bytes > most ? bytes : most;
+	}
+	return (most);
 }
 
 int
@@ -79,7 +101,8 @@ engine_start(const section_file_t *file, uint32_t options,
 	if (demand.normal > UINT32_MAX / 2 || demand.fast > UINT32_MAX / 2)
 		return (RUNNER_FAILED);
 	cfg.fast_bytes = (uint32_t)demand.fast + SMLM_ARENA_ALIGN;
-	cfg.normal_bytes = (uint32_t)(demand.normal + demand.scratch) +
+	cfg.normal_bytes = (uint32_t)(demand.normal + demand.scratch +
+	    devices.need_count * most_of_a_binding(cfg.board)) +
 	    2 * SMLM_ARENA_ALIGN;
 	if (smlm_size_arenas(&arena, 1, &cfg) != SMLM_OK)
 		return (RUNNER_FAILED);

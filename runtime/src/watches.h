@@ -13,7 +13,7 @@
  * finds set, in one exchange, and only then owes the device's watch a
  * delivery, if there is one: so a signal is either found by this observation
  * or left for the next, and those that come before one is found are one.  A
- * delivery owed is a bit, which a second signal finds set.
+ * delivery owed is a mark in the device's row, which a second signal finds set.
  *
  * The deliveries are served in the order of the record of what is bound, round
  * and round from behind the device served last, so a device that signals
@@ -34,26 +34,16 @@
 #include "bound.h"
 
 /*
- * The deliveries owed to the watches of the devices of bound: a bit for each
- * row that counts, in smlm_watches_words() words at owed, which begin at zero,
- * and how many of them are set.  after is the row behind the one served last,
- * and source the number of the scheduler's source that serves them.  An owed
- * device has a watch.
+ * The deliveries owed to the watches of the devices of bound: how many of its
+ * rows are marked so, the row served last, or null, and the number of the
+ * scheduler's source that serves them.  An owed device has a watch.
  */
 typedef struct smlm_watches {
 	const smlm_bound_t	*bound;
-	uint32_t		*owed;
+	const smlm_held_t	*served;
 	uint32_t		 count;
-	uint32_t		 after;
 	uint32_t		 source;
 } smlm_watches_t;
-
-/* The words that hold a bit for each of rows rows. */
-static inline uint32_t
-smlm_watches_words(uint32_t rows)
-{
-	return (rows / 32 + (rows % 32 != 0));
-}
 
 /*
  * Clears the ready flag of each device that is bound, and owes a delivery to
@@ -69,14 +59,14 @@ smlm_watches_words(uint32_t rows)
  * its process, in place of the one that it had, if any, to which nothing is
  * owed any more.
  */
-void	smlm_watches_set(smlm_watches_t *w, const smlm_held_t *held,
+void	smlm_watches_set(smlm_watches_t *w, smlm_held_t *held,
 	    uint32_t registration);
 
 /*
  * Ends the watch of the device of row held, if that is the one in registration
  * slot registration, with what is owed to it.
  */
-void	smlm_watches_end(smlm_watches_t *w, const smlm_held_t *held,
+void	smlm_watches_end(smlm_watches_t *w, smlm_held_t *held,
 	    uint32_t registration);
 
 #endif /* !SMLM_WATCHES_H */

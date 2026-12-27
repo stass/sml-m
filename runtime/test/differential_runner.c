@@ -204,6 +204,7 @@ typedef struct end {
 
 typedef struct block {
 	smlm_held_t	 device;	/* whose driver lends the block */
+	smlm_held_t	*devices[1];	/* the one that the process has */
 	uint8_t		*storage;	/* MARGIN, capacity and MARGIN bytes */
 	uint32_t	 capacity;
 	uint32_t	 count;
@@ -311,7 +312,8 @@ lend(smlm_objects_t *objects, block_t *block, uint32_t *stack)
 	memset(block->storage, UNWRITTEN, (size_t)block->capacity + 2 * MARGIN);
 	block->device = (smlm_held_t){ .lent = {
 	    .room = block->storage + MARGIN, .length = block->capacity } };
-	smlm_objects_devices(objects, &block->device);
+	block->devices[0] = &block->device;
+	smlm_objects_devices(objects, block->devices);
 	if (smlm_scope_ready(objects, SMLM_SCOPE_WRITER) != SMLM_REGION_DONE) {
 		fputs(TOOL ": the writer was refused\n", stderr);
 		exit(STATUS_USAGE);
