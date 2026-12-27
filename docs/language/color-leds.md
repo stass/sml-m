@@ -72,6 +72,8 @@ tick again; one that draws only when something happens uses the library or
 
 * One strip at a time, beside the board's own color LED. For a second one, wire it
   behind the first and count the LEDs of both.
+* A Pimoroni Interstate 75 W drives a HUB75 panel of 64 by 32 LEDs as a strip of 2048,
+  at `HUB75`, in test firmware only. The library `strip` has drawn on it.
 * If red and green are exchanged, the strip wants its colors in another order: add
   `order = "rgb"`. A strip that has a white LED in each pixel takes `"grbw"` or
   `"rgbw"`.

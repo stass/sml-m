@@ -5,7 +5,7 @@ angle. `motor` drives a motor both ways through a DRV8833, a small chip that peo
 this. `robot` drives two such motors. You name a library in the first line of your project
 file, and there is nothing to download.
 
-Nobody has run `motor` and `robot` with a real DRV8833 yet. They were tested against a
+Nobody has run `servo`, `motor` or `robot` on a board yet. They were tested against a
 stand-in for the pins on a computer. Try yours with the wheels off the ground.
 
 The wiring here is for a board whose pins give 3.3 V, such as the KB2040, a Raspberry Pi Pico

@@ -20,24 +20,30 @@ What works today:
 - `Process.sleep`, which pauses one process while the others go on;
 - starting a process again after it stopped at a mistake;
 - Bluetooth on Nordic's boards: a program offers values that a phone reads and
-  writes, or tells everybody nearby a reading.
+  writes, or tells everybody nearby a reading;
+- sensors on two wires ([I2C](docs/language/i2c.md)): on the micro:bit V2, and
+  on the boards with an RP2040, where no part has been tried yet.
 
 | Where | What works there |
 |---|---|
 | macOS, Linux, FreeBSD | `smlm` runs programs; a pin is only simulated |
 | QEMU `mps3-an547` | the tests; no devices |
-| Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs |
-| Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet; the lines of this firmware that tell the two apart have not run on either |
-| Adafruit Feather RP2040 DVI (RP2040) | the same, with the color LED and the red LED; nothing on its DVI connector; not tried yet |
+| Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, I2C (no part tried yet) |
+| Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet. Tried on a Pico W; not yet on a Pico |
+| Adafruit Feather RP2040 DVI (RP2040) | the same, with the color LED and the red LED; nothing on its DVI connector. [examples/sparks](examples/sparks/sparks.sml) runs on it |
 | Nordic nRF52840 Dongle (Cortex-M4) | your own programs, loaded over USB with `smlm run`; input and output pins, the light LD1 among them, the color light as PWM, the chip's temperature, Bluetooth, tried with a laptop |
 | Nordic nRF54L15-PDK (Cortex-M33) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its four buttons among them, two LEDs as PWM, an analog input, the chip's temperature, Bluetooth, to which nobody has connected yet |
+| BBC micro:bit V2 (nRF52833, Cortex-M4) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, the chip's temperature; Bluetooth, with a second firmware. Confirmed on a board: loading a program, the LEDs and the motion sensor; the rest of this row is not yet |
+| Pimoroni Interstate 75 W (RP2350, Cortex-M33) | your own programs, loaded with `smlm run`, drawing on a panel of 64 by 32 color LEDs, with a test firmware only; [examples/flames](examples/flames/flames.sml) and the library `strip` run on it |
+| Raspberry Pi Pico 2 (RP2350) | test programs that run from its memory; no firmware has been installed on one |
 | Alif Ensemble DevKit (Cortex-M55) | input and output pins, in test firmware only |
 
 What is not there yet:
 
 - a release or a download: you build `smlm` and the firmware from this
   repository;
-- serial lines, I2C and SPI on any board;
+- serial lines and SPI on any board, and I2C on any board but the micro:bit V2
+  and those with an RP2040;
 - printing, files, storage and networks for programs;
 - a command that loads your own program onto the Alif board;
 - low-power sleep modes;
@@ -46,7 +52,7 @@ What is not there yet:
   or package.
 
 To see an LED blink on a board, start at [Blink an LED](docs/first-blink.md) with a
-KB2040, and with one of Nordic's boards at [its own page](#documents).
+KB2040, and with one of Nordic's boards or a micro:bit at [its own page](#documents).
 
 ## Features
 
@@ -213,7 +219,8 @@ led = "D7"
 ```
 
 With SMLMicro's firmware on a KB2040 ([how](docs/first-blink.md)), and with another
-name of a pin on the [Dongle](docs/dongle.md) and the [nRF54L15-PDK](docs/nrf54l15.md):
+name of a pin on the [Dongle](docs/dongle.md), the [nRF54L15-PDK](docs/nrf54l15.md) and
+the [micro:bit](docs/microbit.md):
 
 ```sh
 smlm new blink    # makes a directory blink with this program and project file
@@ -243,12 +250,13 @@ The program stays on the board and starts again whenever the board has power.
 - **A servo is one line away.** With `libraries = ["servo"]` in its project file,
   [examples/knob](examples/knob/knob.sml) turns a servo as far as a knob is
   turned. With `robot`, [examples/robot](examples/robot/robot.sml) drives two motors
-  while something moves; it was tried without a board so far.
+  while something moves. Neither library has run on a board yet.
   [Servos, motors and a robot](docs/language/motors.md) has the wiring.
 - **A tune, a rainbow, a press of a button.** The libraries `tone`, `strip` and `button`
   do what [examples/tune](examples/tune/tune.sml),
   [examples/rainbow](examples/rainbow/rainbow.sml) and
-  [examples/button](examples/button/button.sml) show, each in a few lines.
+  [examples/button](examples/button/button.sml) show, each in a few lines. `strip` has
+  run on a panel; `tone` and `button` have not run on a board yet.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new
@@ -260,8 +268,7 @@ The program stays on the board and starts again whenever the board has power.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
 - [docs/first-blink.md](docs/first-blink.md): from a board in its box to a
   blinking LED, for somebody new to all this.
-- [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2, not yet tried
-  on a board.
+- [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
   Bluetooth among them.
 - [docs/language/](docs/language): notes for programmers: how to write a process

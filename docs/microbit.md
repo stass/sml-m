@@ -5,8 +5,12 @@ nothing about the language. The board gets SMLMicro's firmware once, by a file t
 onto its drive. After that `smlm run` loads a program over the same cable, `smlm stop` removes
 it, and the program starts whenever the board gets power.
 
-What was tried and what was not: the firmware was built and tested on computers. **Nobody has
-run it on a micro:bit yet.**
+What was tried and what was not: on one micro:bit V2 and a Mac, `microbit_ready.hex` dragged
+onto the drive, programs loaded with `smlm` over the cable, the heart on the 25 LEDs, and the
+motion sensor, which answered thousands of questions; the marble runs. Nothing else on this
+page is confirmed on a board yet: not which way the marble rolls, not
+`microbit_bluetooth.hex`, not the two wires at the edge, `P20` and `P19`, and not the pins of
+the edge and the buttons.
 
 It is for the V2, which has a speaker and a gold logo on the front. The V1 has too little
 memory.
@@ -20,7 +24,7 @@ memory.
 | File | For |
 |---|---|
 | `microbit_ready.hex` | Programs without Bluetooth. Start with this one |
-| `microbit_bluetooth.hex` | Programs with Bluetooth, which have to say how much memory they want |
+| `microbit_bluetooth.hex` | Programs with Bluetooth, which have less memory for their data |
 
 There is no download yet, so these are made from a copy of this repository, with the tools that
 [the Dongle's page](dongle.md#what-you-need) names. In the copy, on a Mac:
@@ -90,7 +94,8 @@ smlm run
 ```
 
 A dot lights in the middle. Tilt the board, and it rolls to the edge that is lowest; hold the
-board level, and it stays where it is.
+board level, and it stays where it is. Which way it rolls is not yet confirmed on a board: if
+it climbs instead, please report it.
 
 The sensor is a part on two wires inside the board. The project file names them `SENSORS`, and
 the sensor by its address:
@@ -138,23 +143,30 @@ The LED blinks.
 
 ## Programs with Bluetooth
 
-Bluetooth takes about a quarter of the board's memory. With `microbit_bluetooth.hex` a program
-has to say how large its heap is, or it is refused, and `smlm` names the size that was too large.
-Add this to the project file:
+Bluetooth takes about a quarter of the board's memory, so with `microbit_bluetooth.hex` a
+program has less for its data. A project file that says nothing about memory still works for
+a program of up to about four processes: the board shares what it has among those that state
+no heap, and gives none more than usual. Where one gets less than usual, `smlm run` says how
+much it usually gets, how much this board has, and that the program stops if it ever needs
+more.
+
+`examples/thermometer`, `beacon` and `battery` run as they are, and `remote` needs `led = "P0"`.
+Anybody nearby can connect to the board and use what the program offers. `examples/heart` runs
+there too.
+
+A size that the project file states is given exactly or not at all. A program that states more
+than the board has is refused, and `smlm` says which line to make smaller. A program of more
+than about four processes that states nothing can be refused too: there is no room for 8 KB of
+heap each, the least that the board gives by itself. State smaller heaps, one `[[process]]`
+table for each process, for example:
 
 ```toml
 [[process]]
-heap_space_bytes = 49152
+entry = "main"
+heap_space_bytes = 4096
 ```
 
-`examples/thermometer`, `beacon` and `battery` then need nothing else, and `remote` needs
-`led = "P0"`. Anybody nearby can connect to the board and use what the program offers.
-
-`examples/heart` runs there too. It has a `[[process]]` table for each process already: write the
-line into the last two of them, with 16384.
-
-With `microbit_ready.hex` most programs need no such line. One with many processes may, and
-`smlm` says so in the same way.
+`microbit_ready.hex` has room for more processes, but not for any number.
 
 ## When it does not work
 

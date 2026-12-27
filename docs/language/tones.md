@@ -1,7 +1,8 @@
 # Playing a tune
 
 A small speaker sounds when a pin goes high and low many times a second. The library
-`tone` makes any pin with a PWM wave do that, at a pitch that you say in hertz.
+`tone` makes any pin with a PWM wave do that, at a pitch that you say in hertz. Nobody has
+run it on a board yet.
 
 Take a **passive piezo** buzzer and put it between `D9` and `GND`. Read
 [what to wire](#what-to-wire) first: another small black buzzer has a coil inside, and must

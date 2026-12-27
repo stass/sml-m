@@ -7,6 +7,9 @@ and each has a number, its address, that its maker gave it.
 [`examples/tilt`](../../examples/tilt/tilt.sml) reads an MPU6050, a sensor of motion, and
 makes an LED brighter the more the sensor is tilted.
 
+So far only the motion sensor inside a micro:bit V2 has been read. No part has been tried on
+the bus of an RP2040, or on the micro:bit's bus at the edge.
+
 ## Wiring
 
 On a Raspberry Pi Pico, with an MPU6050 on a small board of its own:

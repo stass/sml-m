@@ -10,7 +10,8 @@ project file the order of your part with `order`:
 panel = { at = "HUB75", pixels = 2048, order = "rbg" }
 ```
 
-Your program stays as it is.
+Your program stays as it is. (A panel at `HUB75` is offered by a test firmware of the
+Interstate 75 W only.)
 
 ## Find the order with three bars
 

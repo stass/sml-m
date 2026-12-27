@@ -59,7 +59,8 @@ again, and once more as you let go. SMLMicro shows your program what the pin doe
 hides nothing. The LED above is not bothered. A program that does something at **each
 press** would do it several times.
 
-The library `button` knows about it. Name it above the tables of the project file:
+The library `button` knows about it; it has not run on a board yet. Name it above the tables
+of the project file:
 
 ```toml
 libraries = ["button"]

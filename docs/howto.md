@@ -4807,7 +4807,8 @@ Run from repo root.
   `zephyr/archives.cmake`, as the nRF54L15's.
 * micro:bit V2: `make zephyr-microbit BUILD=DIR` (needs fetch-zephyr, ARM_TOOLCHAIN) ->
   `BUILD/zephyr/microbit_ready.hex` (no radio, arena 110 KiB) + `microbit_bluetooth.hex` (80 KiB:
-  a program states `heap_space_bytes` there or is refused); user page `docs/microbit.md`.
+  processes that state no heap share less, from about five processes on they state heaps under
+  the least heap); user page `docs/microbit.md`.
   Table `zephyr/microbit/`, start + asserts `zephyr/glue/boards/nrf52833.c`, reset reasons
   shared w/ the Dongle `glue/boards/nrf52_start.h`, conf + overlay
   `firmware/ready/boards/bbc_microbit_v2_nrf52833.*`, archives
@@ -4825,8 +4826,8 @@ Run from repo root.
   checked before the file is put there by `tools/zephyr/hex_range.rb`. Code `zephyr/app.c` (one program, no
   console), table `zephyr/nrf52840dongle/`, project `zephyr/firmware/app/`
   (`flashes.c` = red flashes: 1 refused, 2 ended, 3 firmware failed). Its programs
-  (`DONGLE_PROGRAMS`): `runtime/test/device_apps/dongle/`. A program that states no memory
-  needs an arena over 96 KB, or it is refused: `CONFIG_SMLMICRO_ARENA_BYTES`.
+  (`DONGLE_PROGRAMS`): `runtime/test/device_apps/dongle/`. Arena:
+  `CONFIG_SMLMICRO_ARENA_BYTES`; heaps that are not stated share what is left of it.
   Host test `host/test_app.c` (ctest `zephyr_dongle`: table; with the images: in
   `make app-images`).
   Ready-made firmware (programs over its own USB; user page `docs/dongle.md`): `make
