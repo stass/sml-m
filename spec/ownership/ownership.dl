@@ -12,6 +12,7 @@
 
 relation altered(st: client, on: event).
 relation altered_opening(form: form, st: client, span: span).
+relation altered_queue(st: client, on: event).
 
 relation design_rule(id: symbol).
 design_rule(id: :every_end).   # an end resets every device of the holder
@@ -115,6 +116,32 @@ request(id: :abort).
 relation asks(st: client, on: event, what: request).
 asks(st:, on: :turn, what: :start) if step(st:, on: :turn).
 asks(st: :running, on:, what: :abort) if step(st: :running, on:), not report(on:).
+
+# The unit keeps one queue of the clients that it knows, in the order of
+# acceptance, and gives the free turn to the first. A client joins it with an
+# accepted start. It leaves it with the report of its operation, whatever else has
+# answered that before, and where no turn has come with what ends the wait.
+relation move(id: symbol).
+move(id: :joins).
+move(id: :leaves).
+relation queue(st: client, on: event, move: move).
+relation moves(st: client, on: event, move: move).
+moves(st:, on:, move:) if queue(st:, on:, move:), not altered_queue(st:, on:).
+
+queue(st: :idle, on: :accept, move: :joins).
+queue(st: :waiting, on: :expire, move: :leaves).
+queue(st: :waiting, on: :reset, move: :leaves).
+queue(st:, on:, move: :leaves) if at_hardware(st:), report(on:).
+
+# Whether the unit knows a client, at every state that its events lead to.
+relation knowledge(id: symbol).
+knowledge(id: :yes).
+knowledge(id: :no).
+relation known(st: client, known: knowledge).
+known(st: :idle, known: :no).
+known(st: to, known: :yes) if known(st:), step(st:, on:, to:), moves(st:, on:, move: :joins).
+known(st: to, known: :no) if known(st:), step(st:, on:, to:), moves(st:, on:, move: :leaves).
+known(st: to, known:) if known(st:, known:), step(st:, on:, to:), not moves(st:, on:).
 
 # When the device signals: an outcome is there, or the hardware has become
 # quiet. The program's own takes and starts signal nothing, and neither does a
@@ -245,6 +272,21 @@ forbid freed_at_work if
   step(st:, on:, to:), at_hardware(st:), not at_hardware(st: to), not report(on:).
 forbid at_work_unturned if
   step(st:, on:, to:), not at_hardware(st:), at_hardware(st: to), on != :turn.
+
+# The unit knows a client while it has work of it, and no longer: one that waits
+# gets its turn, the report of one at the hardware finds its place, and a unit
+# whose queue is empty holds the address of no place.
+relation has_work(st: client).
+has_work(st: :waiting).
+has_work(st:) if at_hardware(st:).
+forbid known_without_work if known(st:, known: :yes), not has_work(st:).
+forbid work_unknown if known(st:, known: :no), has_work(st:).
+
+# A client joins from a state without work and leaves from one with work, each with
+# a step: one that joined twice would stand in the queue behind itself.
+forbid moved_wrongly if moves(st:, on:), not step(st:, on:).
+forbid moved_wrongly if moves(st:, move: :joins), has_work(st:).
+forbid moved_wrongly if moves(st:, move: :leaves), client(id: st), not has_work(st:).
 
 relation finished(st: client, on: event).    # the hardware did what was asked
 finished(st: :running, on: :reply).

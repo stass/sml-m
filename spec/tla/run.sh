@@ -373,6 +373,7 @@ Device                Device_broken_expiry_trusted.cfg     VIOLATION:OutcomeIsOw
 Device                Device_broken_fixed_order.cfg        VIOLATION:OneTurnEach                      plain  always
 Device                Device_broken_fixed_order_served.cfg LIVENESS:Served                            plain  always
 Device                Device_broken_hint_is_answer.cfg     VIOLATION:LentIsThere                      plain  always
+Device                Device_broken_kept_behind_report.cfg VIOLATION:KnowsTheUnfinished               plain  always
 Device                Device_broken_late_reply_kept.cfg    VIOLATION:OneOutcome                       plain  always
 Device                Device_broken_lends_unit_storage.cfg VIOLATION:LentIsPrivate                    plain  always
 Device                Device_broken_outcome_over_reset.cfg VIOLATION:NothingInherited                 plain  always
@@ -385,6 +386,7 @@ Device                Device_broken_reuse_at_once.cfg      VIOLATION:ReuseAfterQ
 Device                Device_broken_reuse_expiry.cfg       VIOLATION:ReuseAfterQuiet                  plain  always
 Device                Device_broken_reuse_native.cfg       VIOLATION:ReuseAfterQuiet                  plain  always
 Device                Device_broken_reuse_signal.cfg       VIOLATION:ReuseAfterQuiet                  plain  always
+Device                Device_broken_round_by_place.cfg     VIOLATION:InOrder                          plain  always
 Device                Device_broken_span_over_reset.cfg    VIOLATION:LentIsOpen                       plain  always
 Device                Device_broken_turn_at_opening.cfg    VIOLATION:TurnIsAccepted                   plain  always
 Device                Device_broken_unit_freed_at_timeout.cfg VIOLATION:OnlyTheTurnActs                  plain  always
@@ -395,6 +397,7 @@ DeviceRuns            DeviceRuns_ends_in_a_call.cfg        VIOLATION:Unfinished 
 DeviceRuns            DeviceRuns_ends_in_nested.cfg        VIOLATION:Unfinished                       scenario always
 DeviceRuns            DeviceRuns_ends_twice.cfg            VIOLATION:Unfinished                       scenario always
 DeviceRuns            DeviceRuns_given_up.cfg              VIOLATION:Unfinished                       scenario always
+DeviceRuns            DeviceRuns_in_order.cfg              VIOLATION:Unfinished                       scenario always
 DeviceRuns            DeviceRuns_late_report.cfg           VIOLATION:Unfinished                       scenario always
 DeviceRuns            DeviceRuns_old_work_first.cfg        VIOLATION:Unfinished                       scenario always
 DeviceRuns            DeviceRuns_broken_accepted_early.cfg VIOLATION:OutcomeIsOwn                     fault  always

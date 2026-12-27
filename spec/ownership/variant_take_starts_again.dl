@@ -1,5 +1,5 @@
 # Broken variant: the take of an error starts the operation again.
-# Expected: work_not_accepted.
+# Expected: work_not_accepted, work_unknown.
 
 altered(st: :failed, on: :take).
 step(st: :failed, on: :take, to: :waiting).

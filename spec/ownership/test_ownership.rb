@@ -9,9 +9,9 @@ require "strata"
 class TestOwnership < Minitest::Test
   DIR = __dir__
 
-  def self.database(*variants)
+  def self.database(*variants, text: "")
     files = ["ownership.dl", *variants].map { File.join(DIR, _1) }
-    Strata.program(files: files).database(text: "")
+    Strata.program(files:, text:).database(text: "")
   end
 
   def model = @@model ||= self.class.database.check!
@@ -51,6 +51,13 @@ class TestOwnership < Minitest::Test
                  rows(:asks)
   end
 
+  # An answer at the hardware moves nothing: the report does.
+  def test_when_the_unit_knows_a_client
+    assert_equal [%i[failed no], %i[idle no], %i[leaving yes], %i[replied no], %i[running yes],
+                  %i[timed_out yes], %i[waiting yes]], rows(:known)
+    assert_empty rows(:moves).select { |st, on, _| st == :running && %i[expire reset].include?(on) }
+  end
+
   def test_when_a_device_signals
     expected = [%i[waiting expire], %i[running reply], %i[running fail], %i[running expire],
                 %i[timed_out reply], %i[timed_out fail], %i[leaving reply], %i[leaving fail]]
@@ -73,30 +80,33 @@ class TestOwnership < Minitest::Test
   # -- broken variants: each fires the constraints it names, and no other ----
 
   VARIANTS = {
-    "bound_from_turn" => %i[time_ignored],
+    "bound_from_turn" => %i[moved_wrongly time_ignored],
     "event_twice" => %i[stated_twice],
     "event_unstated" => %i[passed_over unstated],
     "failure_dropped" => %i[outcome_lost],
     "failure_lent" => %i[not_a_reply],
-    "freed_at_timeout" => %i[freed_at_work],
+    "forgotten_at_timeout" => %i[work_unknown],
+    "freed_at_timeout" => %i[freed_at_work known_without_work],
+    "joins_with_its_turn" => %i[moved_wrongly],
+    "kept_behind_report" => %i[known_without_work],
     "late_reply_kept" => %i[inherited not_a_reply second_outcome],
     "late_reply_over_timeout" => %i[not_a_reply],
     "lent_before_quiet" => %i[lent_not_private not_closable],
     "opening_twice" => %i[stated_twice],
     "opening_unstated" => %i[unstated],
     "outcome_over_reset" => %i[inherited],
-    "report_not_enough" => %i[report_not_last],
+    "report_not_enough" => %i[report_not_last work_unknown],
     "reset_passed_over" => %i[passed_over],
     "reset_with_scope_only" => %i[inherited],
     "span_over_reset" => %i[lent_not_private not_closable span_left_lent],
-    "start_forgotten" => %i[work_not_accepted],
+    "start_forgotten" => %i[known_without_work work_not_accepted],
     "take_leaves_outcome" => %i[outcome_not_taken],
     "take_not_closed" => %i[not_closable],
-    "take_starts_again" => %i[work_not_accepted],
+    "take_starts_again" => %i[work_not_accepted work_unknown],
     "timeout_forgotten" => %i[outcome_lost],
     "timeout_not_taken" => %i[passed_over],
     "turn_not_taken" => %i[turn_not_given],
-    "waits_for_no_report" => %i[at_work_unturned]
+    "waits_for_no_report" => %i[at_work_unturned work_unknown]
   }.freeze
 
   VARIANTS.each do |name, labels|
@@ -120,10 +130,19 @@ class TestOwnership < Minitest::Test
       wrong = (states - [to]).map { "step(st: :#{st}, on: :#{on}, to: :#{_1})." }
       [*wrong, "stays(st: :#{st}, on: :#{on}, why: :empty)."].each do |entry|
         text = "altered(st: :#{st}, on: :#{on}). #{entry}"
-        database = Strata.program(files: [File.join(DIR, "ownership.dl")], text: text).database(text: "")
-        refute_empty database.check.findings, entry
+        refute_empty self.class.database(text:).check.findings, entry
       end
     end
+  end
+
+  # So with the moves of the queue: each one left out and each one added.
+  def test_every_wrong_move_of_the_queue_is_found
+    moves = rows(:moves)
+    assert_equal 9, moves.size
+    left_out = moves.map { |st, on, _| "altered_queue(st: :#{st}, on: :#{on})." }
+    every = rows(:client).flatten.product(rows(:event).flatten, %i[joins leaves])
+    added = (every - moves).map { |st, on, move| "moves(st: :#{st}, on: :#{on}, move: :#{move})." }
+    [*left_out, *added].each { |text| refute_empty self.class.database(text:).check.findings, text }
   end
 
   # The names are closed domains: a rule that misspells one is refused when the

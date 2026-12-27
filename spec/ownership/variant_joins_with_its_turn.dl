@@ -1,0 +1,4 @@
+# Broken variant: a client joins the queue once more when it gets the turn.
+# Expected: moved_wrongly.
+
+moves(st: :waiting, on: :turn, move: :joins).

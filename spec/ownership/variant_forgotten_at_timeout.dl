@@ -1,0 +1,4 @@
+# Broken variant: a client leaves the queue at its timeout, before the report.
+# Expected: work_unknown.
+
+moves(st: :running, on: :expire, move: :leaves).

@@ -46,7 +46,8 @@ ASSUME /\ Slots \subseteq {1, 2} /\ (Stream => 1 \in Slots)
             "reset_dropped",
             "reset_with_scope_only", "abort_forgotten", "drain_failure_kept",
             "turn_at_opening", "lends_unit_storage", "hint_is_answer",
-            "bound_from_turn", "fixed_order", "quiet_unsignaled",
+            "bound_from_turn", "fixed_order", "round_by_place",
+            "kept_behind_report", "quiet_unsignaled",
             "own_change_awaited",
             "reuse_at_once", "reuse_native", "reuse_signal", "reuse_expiry"}
 
@@ -77,7 +78,8 @@ vars    == <<engine, proc, open, owed, lent, unit, stream, live, tick,
 (*             answered or discarded, aborted, and not yet quiet           *)
 (*   out[c]    "none", or the outcome kept: "reply" or "timeout"           *)
 (*   turn      the client the hardware works for, or 0                     *)
-(*   last      the client that had the turn last                           *)
+(*   queue     the clients the unit knows, in the order of acceptance: the *)
+(*             one that has the turn and those that wait for it            *)
 (* and for the properties alone:                                           *)
 (*   id[c]     tells an operation of c from an older one still about       *)
 (*   mine[c]   the operation or outcome is of the present incarnation      *)
@@ -85,15 +87,18 @@ vars    == <<engine, proc, open, owed, lent, unit, stream, live, tick,
 (*   true[c]   the outcome came from the operation it is given as          *)
 (*   passed[c] the clients that had the turn while c waited; `twice` when  *)
 (*             one of them had it twice                                    *)
+(*   ahead[c]  the clients that waited when c was accepted and still do    *)
+(*   last      the client that had the turn last, for one fault alone      *)
 (***************************************************************************)
 Unit0 == [op     |-> [c \in Clients |-> "none"],
           out    |-> [c \in Clients |-> "none"],
-          turn   |-> 0, last |-> 0,
+          turn   |-> 0, queue |-> <<>>, last |-> 0,
           id     |-> [c \in Clients |-> 0],
           mine   |-> [c \in Clients |-> TRUE],
           given  |-> [c \in Clients |-> 0],
           true   |-> [c \in Clients |-> TRUE],
-          passed |-> [c \in Clients |-> {}], twice |-> FALSE]
+          passed |-> [c \in Clients |-> {}], twice |-> FALSE,
+          ahead  |-> [c \in Clients |-> {}]]
 
 Transfer(u, c) == [c |-> c, id |-> u.id[c]]
 
@@ -104,26 +109,36 @@ Tidy(u, c) ==
                    !.given[c] = 0, !.true[c] = TRUE]
     ELSE u
 
-\* Clients take turns in one cyclic order, from the one after the last.
+\* The unit forgets a client: its place is no address that the unit holds.
+Forget(u, c) ==
+    [u EXCEPT !.queue = SelectSeq(@, LAMBDA x : x # c),
+              !.ahead = [x \in Clients |-> IF x = c THEN {} ELSE @[x] \ {c}]]
+
+\* The turn goes to the client that was accepted first of those that wait.
 Distance(c, last) == (c - last + 2) % 3
 NextClient(u) ==
     LET W == {c \in Clients : u.op[c] = "waiting"}
-    IN  IF Fault = "fixed_order"
-        THEN CHOOSE c \in W : \A x \in W : c >= x
-        ELSE CHOOSE c \in W : \A x \in W :
-                 Distance(c, u.last) <= Distance(x, u.last)
+        waits(c) == c \in W
+    IN  CASE Fault = "fixed_order" -> CHOOSE c \in W : \A x \in W : c >= x
+          [] Fault = "round_by_place" ->
+                 CHOOSE c \in W : \A x \in W :
+                     Distance(c, u.last) <= Distance(x, u.last)
+          [] OTHER -> Head(SelectSeq(u.queue, waits))
 
 Waits(u) == {c \in Counted : u.op[c] = "waiting"}
 
-\* The turn, when it is free, goes to the next waiting client.
+\* The turn, when it is free, goes to the next client.
 GiveTurn(u) ==
     IF u.turn # 0 \/ \A c \in Clients : u.op[c] # "waiting" THEN u
     ELSE LET c == NextClient(u)
              others == Waits(u) \ {c}
-         IN  [u EXCEPT !.turn = c, !.last = c, !.op[c] = "running",
+         IN  [u EXCEPT !.turn = c, !.op[c] = "running",
+                       !.last = IF Fault = "round_by_place" THEN c ELSE 0,
                        !.passed = [x \in Clients |->
                            IF x \in others THEN @[x] \cup {c}
                            ELSE IF x = c THEN {} ELSE @[x]],
+                       !.ahead = [x \in Clients |->
+                           IF x = c THEN @[x] ELSE @[x] \ {c}],
                        !.twice = @ \/ \E x \in others : c \in u.passed[x]]
 
 \* The transfer that the step to u gave the turn and started, if any.
@@ -134,7 +149,8 @@ Started(u) ==
 
 Accept(u, c) ==
     LET used == {x.id : x \in {y \in live \cup tick : y.c = c}}
-    IN  GiveTurn([u EXCEPT !.op[c] = "waiting",
+    IN  GiveTurn([u EXCEPT !.op[c] = "waiting", !.queue = Append(@, c),
+                           !.ahead[c] = {x \in Clients : u.op[x] = "waiting"},
                            !.id[c] = IF 0 \in used THEN 1 ELSE 0,
                            !.passed[c] = IF c \in Counted /\ u.turn # 0
                                          THEN {u.turn} ELSE {}])
@@ -151,7 +167,8 @@ Free(u) == [u EXCEPT !.turn = 0]
 \* The hardware reports that it has finished or that an abort is done.
 Reported(u, x) ==
     LET c == u.turn
-        quiet == [Free(u) EXCEPT !.op[c] = "none"]
+        done == IF Fault = "kept_behind_report" THEN u ELSE Forget(u, c)
+        quiet == [Free(done) EXCEPT !.op[c] = "none"]
     IN  CASE c = 0 -> u
           [] c # 0 /\ u.op[c] = "running" ->
                GiveTurn(Tidy(Deposit(quiet, c, "reply", x), c))
@@ -166,9 +183,10 @@ Reported(u, x) ==
 Expired(u, x) ==
     LET c == x.c
         told == Deposit(u, c, "timeout", x)
-    IN  IF u.op[c] = "waiting" THEN Tidy([told EXCEPT !.op[c] = "none"], c)
+    IN  IF u.op[c] = "waiting"
+        THEN Tidy([Forget(told, c) EXCEPT !.op[c] = "none"], c)
         ELSE IF Fault = "unit_freed_at_timeout"
-        THEN GiveTurn([Free(told) EXCEPT !.op[c] = "none"])
+        THEN GiveTurn([Free(Forget(told, c)) EXCEPT !.op[c] = "none"])
         ELSE [told EXCEPT !.op[c] = "leaving"]
 
 \* The reset of a client: the outcome is discarded, a waiting operation
@@ -176,11 +194,12 @@ Expired(u, x) ==
 \* the state behind a timeout that was taken, so the unit has no state for a
 \* reset at work, and a second reset finds nothing to do.
 Cleared(u, c) ==
-    Tidy([u EXCEPT !.out[c] = IF Fault = "outcome_over_reset" THEN @
-                              ELSE "none",
-                   !.op[c] = CASE @ = "waiting" -> "none"
-                               [] @ = "running" -> "leaving"
-                               [] OTHER -> @], c)
+    LET left == IF u.op[c] = "waiting" THEN Forget(u, c) ELSE u
+    IN  Tidy([left EXCEPT
+                  !.out[c] = IF Fault = "outcome_over_reset" THEN @ ELSE "none",
+                  !.op[c] = CASE @ = "waiting" -> "none"
+                              [] @ = "running" -> "leaving"
+                              [] OTHER -> @], c)
 
 (***************************************************************************)
 (* The stream: frames accepted and not yet sent, whether sending failed,   *)
@@ -355,13 +374,13 @@ Restart(p) ==
                    want, late>>
 
 \* The host uses the storage again for another engine.  Quiet is a fact of
-\* the whole unit: no device's work, no native client's, no timer set or
-\* its handler behind, no context still to signal.
-NativeQuiet == \A c \in Clients : unit.op[c] = "none"
+\* the whole unit: it knows no client, a device's or native, no timer is set
+\* or its handler behind, no context is still to signal.
+KnowsNobody == unit.queue = <<>>
 CanReuse ==
     \/ Fault = "reuse_at_once"
     \/ /\ \A d \in Devices : Usable(d)
-       /\ Fault = "reuse_native" \/ NativeQuiet
+       /\ Fault = "reuse_native" \/ KnowsNobody
        /\ Fault = "reuse_signal" \/ pend = {}
        /\ Fault = "reuse_expiry" \/ tick = {}
 
@@ -559,6 +578,18 @@ TurnIsAccepted == unit.turn # 0 => unit.op[unit.turn] \in {"running", "leaving"}
 
 \* A waiting client waits for at most one operation of each other client.
 OneTurnEach == ~unit.twice
+
+\* Turns go in the order of acceptance: no client gets the turn while one waits
+\* that was accepted before it.
+InOrder == unit.turn # 0 => unit.ahead[unit.turn] = {}
+
+\* The unit knows a client from the acceptance of its operation to the report
+\* of it, or to the end of a wait that no turn followed, and no longer.  So a
+\* unit that knows nobody holds no address of a place.
+KnowsTheUnfinished ==
+    /\ \A c \in Clients :
+           (unit.op[c] # "none") <=> \E i \in DOMAIN unit.queue : unit.queue[i] = c
+    /\ \A i, j \in DOMAIN unit.queue : unit.queue[i] = unit.queue[j] => i = j
 
 \* The storage was used again only when nothing could touch it.
 ReuseAfterQuiet == ~late

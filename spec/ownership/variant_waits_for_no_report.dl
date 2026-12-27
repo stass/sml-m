@@ -1,5 +1,5 @@
 # Broken variant: a reset waits for the report of an operation that never started.
-# Expected: at_work_unturned.
+# Expected: at_work_unturned, work_unknown.
 
 altered(st: :waiting, on: :reset).
 step(st: :waiting, on: :reset, to: :leaving).

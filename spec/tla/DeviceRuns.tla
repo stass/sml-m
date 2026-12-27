@@ -71,6 +71,14 @@ CallbackKept == <<
     Takes(2, "Reply"), Taken(2), Opens(2, "Room"), Sends(2),
     Sends(1), Reports(2, "running"), Reports(1, "running")>>
 
+\* Two clients wait behind the first: native code, accepted before the other
+\* device, goes before it.
+InOrderOfAcceptance == <<
+    Opens(1, "Room"), Sends(1), Opens(2, "Room"), NativeSends, Sends(2),
+    Reports(1, "running"), Flags(1), Reports(3, "running"), Flags(3),
+    Reports(2, "running"), Flags(2), Takes(2, "Reply"), Taken(2),
+    Takes(1, "Reply"), Taken(1)>>
+
 \* A timeout at the hardware while the other device waits: the bus passes on
 \* at the late report, and an expiry left behind answers nothing.
 LateReport == <<

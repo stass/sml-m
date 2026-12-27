@@ -1,0 +1,4 @@
+# Broken variant: the unit goes on knowing a client whose operation has reported.
+# Expected: known_without_work.
+
+altered_queue(st: :running, on: :reply).

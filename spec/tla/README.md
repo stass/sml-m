@@ -531,7 +531,9 @@ claim that quiet replaces transfer identities.
 one transaction unit; native code is its third client. In some configurations
 slot 1 holds a stream too, so that its callbacks nest. The unit is a pure state
 with functions (`Accept`, `Reported`, `Expired`, `Cleared`); every action is one
-crossing, one tranche or one context of the driver.
+crossing, one tranche or one context of the driver. Its `queue` holds the clients
+it knows in the order of acceptance, the one at the hardware before those that
+wait, and the turn goes to the first of these.
 
 | Actions | Who |
 |---|---|
@@ -568,6 +570,8 @@ end and no failure: the cases of every stream's driver
 | `LentIsThere` | A lent reply exists: no message is taken for an answer | `hint_is_answer` |
 | `TurnIsAccepted` | The bus is held by an accepted operation, never by a callback | `turn_at_opening` |
 | `OneTurnEach` | A waiting client waits for at most one operation of each other client | `fixed_order` |
+| `InOrder` | No client gets the turn while one waits that was accepted before it | `round_by_place`: the order of the places, from the one that had the turn last |
+| `KnowsTheUnfinished` | The unit knows a client from the acceptance of its operation to the report, or to the end of a wait that no turn followed, and no longer, so that a unit that knows nobody holds no address of a place | `kept_behind_report` |
 | `ReuseAfterQuiet` | Storage is used again only when nothing can touch it | `reuse_at_once`, `reuse_native`, `reuse_signal`, `reuse_expiry` |
 | `Told` (`Device`) | A program that was refused and waits has a signal on its way once it would be answered | `quiet_unsignaled`, `own_change_awaited` |
 | `Recovers` | A device whose reset is owed accepts work again | `abort_forgotten` |
@@ -608,12 +612,12 @@ others too: a transfer beside a later operation (`unit_freed_at_timeout`,
 
 | Config | Contains | Distinct states |
 |---|---|---|
-| `Device.cfg` | Both slots, native code, the timer, the engine given up: all safety properties but the three below | 851,538 |
-| `Device_nested.cfg` | Slot 1 with the stream, native code: the same properties with nested callbacks | 164,314 |
-| `Device_told.cfg` | Slot 1 with the stream, native code: `Told` for both devices | 890,542 |
-| `Device_turns.cfg`, `Device_served.cfg` | Both slots and native code, no timer | 17,113 and 4,697 |
-| `Device_recovers.cfg`, `Device_retires.cfg`, `Device_answered.cfg` | Slot 1 and native code, the first with the stream | 164,314, 6,656 and 4,309 |
-| `Device_deep.cfg`, `Device_recovers_deep.cfg` | `spec-deep`: everything at once; `Recovers` with both slots | 20,840,454 and 851,538 |
+| `Device.cfg` | Both slots, native code, the timer, the engine given up: all safety properties but `OneTurnEach` and `Told` | 811,088 |
+| `Device_nested.cfg` | Slot 1 with the stream, native code: the same properties with nested callbacks | 144,312 |
+| `Device_told.cfg` | Slot 1 with the stream, native code: `Told` for both devices | 786,600 |
+| `Device_turns.cfg`, `Device_served.cfg` | Both slots and native code, no timer | 14,880 and 3,568 |
+| `Device_recovers.cfg`, `Device_retires.cfg`, `Device_answered.cfg` | Slot 1 and native code, the first with the stream | 144,312, 5,856 and 3,788 |
+| `Device_deep.cfg`, `Device_recovers_deep.cfg` | `spec-deep`: everything at once; `Recovers` with both slots | 19,762,576 and 811,088 |
 | `Watch.cfg`, `Watch_send.cfg`, `Watch_attempts.cfg`, `Watch_rests.cfg` | A reader and a writer; a reader's progress | below 3,000 each |
 
 Operations are not counted, so a configuration covers runs of any length. An
@@ -637,6 +641,7 @@ its first line the setup, then each step with its parameters.
 | `DeviceRuns_old_work_first` | A timeout, a restart, a start refused as `Busy`, the old completion, a start accepted |
 | `DeviceRuns_broken_accepted_early` | The same with the start accepted early: the old report becomes the new operation's reply |
 | `DeviceRuns_callback_kept` | A callback kept while the other device and native code use the bus |
+| `DeviceRuns_in_order` | Two clients that wait behind a third: native code, accepted first, goes before the device whose place comes next |
 | `DeviceRuns_late_report` | A timeout at the hardware while the other device waits, and an expiry left behind that answers nothing |
 | `DeviceRuns_ends_twice` | An outcome not taken at an end; a restart and a second end while the reset is at work |
 | `DeviceRuns_given_up` | The engine given up with a scope open, a device not quiet and a native operation behind it |
