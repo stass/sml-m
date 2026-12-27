@@ -150,6 +150,7 @@ smlm_rp2040_reset(void)
 [[BOOT, noreturn]] void
 smlm_rp2040_force_reset(void)
 {
+	smlm_chip_before_reset();
 	hw_set_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_TRIGGER_BITS);
 	for (;;)
 		;

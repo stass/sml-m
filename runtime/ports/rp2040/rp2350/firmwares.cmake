@@ -24,10 +24,10 @@ function(smlm_rp2350_console_over start)
 	    smlm_rp2040_${start} smlm_rp2040_console)
 endfunction()
 
-# The panel of the Interstate 75 W is dark while GPIO 13 is high, which its firmwares
-# hold from their first phase on; and each start with the seed of a hang while the
-# clocks are set up, and the plain one with that of a counter without its tick.
-set(smlm_rp2350_panel_dark SMLM_RP2350_HELD_HIGH=13)
+# The firmwares of the Interstate 75 W turn its panel dark in their first phase; and each
+# start with the seed of a hang while the clocks are set up, and the plain one with that
+# of a counter that stands.
+set(smlm_rp2350_panel_dark SMLM_RP2350_PANEL)
 smlm_rp2040_start(panel_dark ${smlm_rp2350_panel_dark})
 smlm_rp2040_start(clocks_hang SMLM_RP2040_SEED_CLOCKS_HANG)
 smlm_rp2040_start(panel_dark_clocks_hang ${smlm_rp2350_panel_dark}
@@ -81,6 +81,19 @@ foreach(place_port IN ITEMS "sram|SRAM|"
 	smlm_rp2350_case(rp2350_${board}_clocks_hang ${place}
 	    ${start}clocks_hang_console facts)
 endforeach()
+
+# The panel of the Interstate 75 W (test_panel.c), whose fixed picture stands until the
+# run deadline: time for a host to start its run, and for that run.
+foreach(case IN ITEMS picture picture_hang)
+	set(name rp2350_interstate75w_${case})
+	smlm_rp2350_link(${name} rp2350/test_panel.c panel_dark_console 110000000
+	    SMLM_RP2350_CASE_${case})
+	target_sources(${name} PRIVATE rp2350/hub75_block.c)
+	target_include_directories(${name} SYSTEM PRIVATE
+	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include)
+	smlm_rp2040_bound(${name})
+endforeach()
+
 # The seeds: an overrun on a stack whose limit is not set, after which the words
 # below have changed; a start that sets no limit, which the facts say; and two that only
 # the watchdog ends, a fault before the console and a counter that stands.

@@ -5034,11 +5034,16 @@ Run from repo root.
     (target property `SMLM_IN_SRAM`). `.stack` = region of its own, else lld joins it to
     the vector table in one segment and the SRAM file begins with zeros;
   * its firmwares: `rp2350/firmwares.cmake` (`rp2350_sram_CASE` for a board whose flash
-    stays unwritten, `rp2350_interstate75w_CASE` in flash with the panel's GPIO 13 high from
-    phase 1); cases in `test_start.c`, fault record = `arm-m/fault.c`, written w/ interrupts
+    stays unwritten, `rp2350_interstate75w_CASE` in flash with the panel dark from phase
+    1); cases in `test_start.c`, fault record = `arm-m/fault.c`, written w/ interrupts
     masked (`smlm_core_serves_none` -> the console's write polls USB + feeds nothing, so
     the watchdog bounds a record that nobody takes); seeds that only the watchdog ends:
     `rp2350_sram_seed_early_fault`, `rp2350_sram_seed_no_counter`;
+  * panel of the Interstate 75 W: lines + the row that clears its latches = `rp2350/panel_lines.h`
+    (startup sends it before the watchdog rule's decision, `SMLM_RP2350_PANEL`); block =
+    `rp2350/hub75_block.[ch]` (PIO1, DMA channels 2 + 3; a list = 65 planes + a link that writes
+    the reading channel's place); `rp2350_interstate75w_picture[_hang]` = `test_panel.c`, one
+    fixed picture; runner's deadline >= 120 s;
   * `image_definition.rb ELF` = our reading of the ROM's block; `test_chip.c` on
     `mps2-an505` = maps of both packages + order of the arming's writes, register macros
     redefined to a look at a stand-in in RAM;

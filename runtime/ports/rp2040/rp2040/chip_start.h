@@ -141,6 +141,12 @@ smlm_chip_enter_loader(uint32_t reason)
 	enter_bootsel();
 }
 
+/* What a reset that the firmware forces needs before it: nothing on this chip. */
+[[gnu::always_inline]] static inline void
+smlm_chip_before_reset(void)
+{
+}
+
 /*
  * What the watchdog rule needs before its decision: the crystal, which the ROM's
  * reboot waits for unbounded with the watchdog disarmed.  Starts it with the

@@ -18,6 +18,7 @@
 #include "pico.h"
 #include "hardware/platform_defs.h"
 #include "hardware/regs/intctrl.h"
+#include "hardware/structs/io_bank0.h"
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/sio.h"
 #include "hardware/structs/timer.h"
@@ -81,6 +82,17 @@ static inline void
 smlm_chip_leave_pad(uint32_t pad)
 {
 	SMLM_CHIP_WRITE_PAD(oe_clr, pad);
+}
+
+/*
+ * Gives a pad to a block, by the pad's number for that, with the pad's settings those
+ * of rest.
+ */
+[[gnu::always_inline]] static inline void
+smlm_chip_connect_pad(uint32_t pad, uint32_t function)
+{
+	io_bank0_hw->io[pad].ctrl = function << IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
+	pads_bank0_hw->io[pad] = SMLM_CHIP_PAD_REST;
 }
 
 /* The levels of all pads whose input is on, a bit for each. */

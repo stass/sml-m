@@ -31,6 +31,7 @@
 #include "hardware/structs/xosc.h"
 
 #include "chip_registers.h"
+#include "panel_lines.h"
 #include "rp2040.h"
 #include "start_record.h"
 #include "timer.h"
@@ -65,12 +66,12 @@
 
 /*
  * What phase 3 takes into reset and out again: the timer; the user GPIOs and
- * their pads; the PWM block and the converter, which run nothing then; and
- * the DMA and the programmable I/O block of the color LEDs' generators.  A
- * firmware that holds a pad high from its first phase leaves the pads and
- * their bank as they are.
+ * their pads; the PWM block and the converter, which run nothing then; the
+ * DMA; and the programmable I/O blocks of the color LEDs' generators and of a
+ * panel.  A firmware of a board with a panel holds the panel dark from its
+ * first phase on, and leaves the pads and their bank as they are.
  */
-#ifndef SMLM_RP2350_HELD_HIGH
+#ifndef SMLM_RP2350_PANEL
 #define PAD_BLOCKS	(RESETS_RESET_IO_BANK0_BITS |			\
 	RESETS_RESET_PADS_BANK0_BITS)
 #else
@@ -78,7 +79,8 @@
 #endif
 #define SMLM_CHIP_PERIPHERALS	(RESETS_RESET_TIMER0_BITS |		\
 	RESETS_RESET_DMA_BITS | RESETS_RESET_PIO0_BITS |		\
-	RESETS_RESET_PWM_BITS | RESETS_RESET_ADC_BITS | PAD_BLOCKS)
+	RESETS_RESET_PIO1_BITS | RESETS_RESET_PWM_BITS |			\
+	RESETS_RESET_ADC_BITS | PAD_BLOCKS)
 
 /*
  * The lines' entries of the vector table, from line 0 on, with other for each
@@ -192,35 +194,37 @@ smlm_chip_enter_loader([[maybe_unused]] uint32_t reason)
 	enter_bootsel();
 }
 
-/* A pad at rest, connected to its bank and the processor's. */
-static inline void
-rest_pad(uint32_t pad)
+/*
+ * Before a reset that the firmware forces: a pad may keep through it what it was, so
+ * a panel is dark.
+ */
+[[gnu::always_inline]] static inline void
+smlm_chip_before_reset(void)
 {
-	io_bank0_hw->io[pad].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0 <<
-	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
-	pads_bank0_hw->io[pad] = SMLM_CHIP_PAD_REST;
+#ifdef SMLM_RP2350_PANEL
+	smlm_panel_hold_dark();
+#endif
 }
 
 /*
  * What the watchdog rule needs before its decision: nothing on this chip,
- * whose ROM waits for no crystal.  A firmware that holds a pad high does so
- * from here on, before its decision, so that the pad is high in a start that
- * ends in the loader too.  The level is there before the pad is connected,
- * and the wait is for blocks that nothing holds in reset.
+ * whose ROM waits for no crystal.  A firmware of a board with a panel turns the
+ * panel dark here, so that it is dark in a start that ends in the loader too:
+ * there the pads are no firmware's, but the panel has no lit row to show.  The
+ * wait is for blocks that nothing holds in reset.
  */
 [[SMLM_CHIP_BOOT]] static void
 smlm_chip_before_decision(void)
 {
-#ifdef SMLM_RP2350_HELD_HIGH
+#ifdef SMLM_RP2350_PANEL
 	const uint32_t blocks = RESETS_RESET_IO_BANK0_BITS |
 	    RESETS_RESET_PADS_BANK0_BITS;
 
 	hw_clear_bits(&resets_hw->reset, blocks);
 	while (~resets_hw->reset_done & blocks)
 		;
-	smlm_chip_set_pad(SMLM_RP2350_HELD_HIGH, true);
-	smlm_chip_drive_pad(SMLM_RP2350_HELD_HIGH);
-	rest_pad(SMLM_RP2350_HELD_HIGH);
+	smlm_panel_hold_dark();
+	smlm_panel_latch_row(SMLM_PANEL_NO_COLUMN);
 #endif
 }
 
@@ -314,12 +318,13 @@ static void
 smlm_chip_rest_pads(void)
 {
 	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++) {
-#ifdef SMLM_RP2350_HELD_HIGH
-		if (pad == SMLM_RP2350_HELD_HIGH)
+#ifdef SMLM_RP2350_PANEL
+		if (pad == SMLM_PANEL_DARK)
 			continue;
 #endif
 		smlm_chip_leave_pad(pad);
-		rest_pad(pad);
+		smlm_chip_connect_pad(pad,
+		    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0);
 	}
 }
 
