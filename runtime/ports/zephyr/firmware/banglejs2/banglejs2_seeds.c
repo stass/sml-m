@@ -25,6 +25,7 @@ void	seed_erase_configuration(void);
 void	seed_enable_writes(void);
 void	seed_deepest_sleep(void);
 void	seed_deepest_sleep_by_argument(void);
+void	seed_clock_source(void);
 void	seed_controller_by_sum(void);
 void	seed_controller_in_a_table(void);
 void	seed_bluetooth_stack(void);
@@ -98,6 +99,12 @@ seed_deepest_sleep_by_argument(void)
 {
 	switch_the_chip_off(NRF_POWER);
 	__NOP();
+}
+
+void
+seed_clock_source(void)
+{
+	NRF_CLOCK->LFCLKSRC = CLOCK_LFCLKSRC_SRC_RC;
 }
 
 /* The address comes from another peripheral's, as a compiler may make it. */

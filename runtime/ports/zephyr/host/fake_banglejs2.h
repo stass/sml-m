@@ -6,9 +6,9 @@
 
 /*
  * As much of the nRF52840's registers and of the maker's names for them as the
- * Bangle.js 2's first code and its feeder use, as plain memory, for their test on a
- * host.  The names are the maker's own, so that the code is compiled unchanged; nothing
- * here is the maker's code.
+ * Bangle.js 2's own code uses, as plain memory, for its test on a host.  The names are
+ * the maker's own, so that the code is compiled unchanged; nothing here is the maker's
+ * code.
  */
 
 #ifndef SMLM_FAKE_BANGLEJS2_H
@@ -44,14 +44,24 @@ typedef struct {
 	uint32_t	PIN_CNF[SMLM_FAKE_PADS];
 } NRF_GPIO_Type;
 
+typedef struct {
+	uint32_t	TASKS_LFCLKSTART;
+	uint32_t	EVENTS_LFCLKSTARTED;
+	uint32_t	INTENSET;
+	uint32_t	LFCLKSTAT;
+	uint32_t	LFCLKSRC;
+} NRF_CLOCK_Type;
+
 /* The test sees each use of the registers before it happens. */
 #define	NRF_WDT	(smlm_fake_watchdog())
 #define	NRF_ACL	(smlm_fake_access_control())
 #define	NRF_P0	(smlm_fake_pads())
+#define	NRF_CLOCK	(smlm_fake_clock())
 
 NRF_WDT_Type	*smlm_fake_watchdog(void);
 NRF_ACL_Type	*smlm_fake_access_control(void);
 NRF_GPIO_Type	*smlm_fake_pads(void);
+NRF_CLOCK_Type	*smlm_fake_clock(void);
 
 #define	WDT_RUNSTATUS_RUNSTATUS_Running	1u
 #define	WDT_CONFIG_SLEEP_Pos		0u
@@ -74,6 +84,11 @@ NRF_GPIO_Type	*smlm_fake_pads(void);
 #define	GPIO_PIN_CNF_PULL_Pos		2u
 #define	GPIO_PIN_CNF_PULL_Msk		(3u << GPIO_PIN_CNF_PULL_Pos)
 #define	GPIO_PIN_CNF_PULL_Pullup	3u
+
+#define	CLOCK_LFCLKSTAT_STATE_Msk	(1u << 16)
+#define	CLOCK_LFCLKSTAT_SRC_Xtal	1u
+#define	CLOCK_LFCLKSRC_SRC_RC		0u
+#define	CLOCK_INTENSET_LFCLKSTARTED_Msk	(1u << 1)
 
 void		__disable_irq(void);
 uint32_t	__get_PRIMASK(void);

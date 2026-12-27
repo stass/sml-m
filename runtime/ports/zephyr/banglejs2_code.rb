@@ -16,6 +16,7 @@
 #     any register but those that each is for;
 #   * a write of the watchdog's reload register more or less often than COUNT;
 #   * an access to the register that switches the chip off;
+#   * a write of the slow clock's source, since the watchdog keeps that clock running;
 #   * a call to the maker's Bluetooth stack, which is an instruction svc.
 #
 # An address is found by following the constants that each register can hold, over every
@@ -23,9 +24,9 @@
 # constant is lost that goes through memory, comes back from a function, goes into one
 # that is called through a pointer, or is one of more than MOST_VALUES in one place. So
 # the flash controller and the watchdog are refused where their address is formed or
-# kept; the switch, whose base many drivers use, is refused where it is used, and a use
-# behind such a loss is not seen. This holds the firmware's own build to its rules;
-# code that means to hide an address from it can.
+# kept; the switch and the clock's source, whose base many drivers use, are refused
+# where they are used, and a use behind such a loss is not seen. This holds the
+# firmware's own build to its rules; code that means to hide an address from it can.
 
 require "open3"
 require "optparse"
@@ -47,6 +48,7 @@ module Banglejs2Code
   LAST_REGIONS = 0x4001E860...0x4001E880
   RELOAD = 0x40010600
   SWITCH_OFF = 0x40000500
+  CLOCK_SOURCE = 0x40000518
   # The supervisor calls of Zephyr's own, by number.
   ZEPHYR_CALLS = 0..3
 
@@ -297,6 +299,7 @@ module Banglejs2Code
     function, store = instruction.function, instruction.name.start_with?("st")
     reached.filter_map do |address|
       next "#{function}: an access to the register that switches the chip off" if address == SWITCH_OFF
+      next "#{function}: a write of the slow clock's source" if store && address == CLOCK_SOURCE
       next "#{function}: an access whose address is not read" if address == :unknown && ADMITTED.key?(function)
 
       block = address.is_a?(Integer) && block_of(address) or next

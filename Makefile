@@ -1424,17 +1424,16 @@ $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
 
 # The trial firmwares of the Bangle.js 2, each checked as linked: smallest, without Zephyr,
 # and never_feeds and feeds, which feeds the watchdog for a minute.  The file that a
-# package is made from, banglejs2_smallest.bin, is put there behind the checks.  The other
-# two have none: Zephyr's start writes the source of the slow clock while the loader's
-# watchdog keeps that clock running, which the chip forbids.  And what the
+# package is made from, banglejs2_NAME.bin, is put there behind the checks.  And what the
 # checks have to refuse, by the finding that names it: in the smallest program each
-# function of banglejs2_seeds.c, and under Zephyr what a devicetree can ask for.
+# function of banglejs2_seeds.c, and under Zephyr what a devicetree can ask for and
+# Nordic's driver of the slow clock as it ships.
 BANGLEJS2_APP = runtime/ports/zephyr/firmware/banglejs2
 BANGLEJS2_FEEDS = 48
 BANGLEJS2_HAL = $(wildcard $(abspath $(BUILD))/external/hal_nordic-*)/nrfx/bsp/stable
 BANGLEJS2_CMSIS = $(wildcard $(abspath $(BUILD))/external/cmsis_6-*)/CMSIS/Core/Include
 BANGLEJS2_SEEDS = feed second_feed watchdog_period erase_page erase_all erase_configuration \
-	enable_writes deepest_sleep deepest_sleep_by_argument controller_by_sum \
+	enable_writes deepest_sleep deepest_sleep_by_argument clock_source controller_by_sum \
 	controller_in_a_table bluetooth_stack early_call
 banglejs2_seed_feed = 1 writes of the watchdog's reload register, not 0
 banglejs2_seed_second_feed = 2 writes of the watchdog's reload register, not 1
@@ -1445,6 +1444,7 @@ banglejs2_seed_erase_configuration = seed_erase_configuration: a write to the fl
 banglejs2_seed_enable_writes = seed_enable_writes: a write to the flash controller at 4001E504
 banglejs2_seed_deepest_sleep = seed_deepest_sleep: an access to the register that switches the chip off
 banglejs2_seed_deepest_sleep_by_argument = switch_the_chip_off: an access to the register that switches the chip off
+banglejs2_seed_clock_source = seed_clock_source: a write of the slow clock's source
 banglejs2_seed_controller_by_sum = seed_controller_by_sum: the address of the flash controller
 banglejs2_seed_controller_in_a_table = the address of the flash controller stands at
 banglejs2_seed_bluetooth_stack = seed_bluetooth_stack: a call to the Bluetooth stack
@@ -1462,24 +1462,28 @@ banglejs2_smallest = '$(ZEPHYR_GCC)/bin/arm-none-eabi-gcc' -mcpu=cortex-m4 -mthu
 banglejs2_code = $(RUBY) runtime/ports/zephyr/banglejs2_code.rb --objdump '$(dir $(CC))llvm-objdump' \
 	--feeds $(2) '$(BUILD)/zephyr/banglejs2_$(1).elf'
 banglejs2_tree = $(RUBY) runtime/ports/zephyr/banglejs2_tree.rb '$(BUILD)/zephyr/banglejs2_$(1)/zephyr/zephyr.dts'
+# The file is of 32 KiB at the least, as a package holds.
+banglejs2_file = '$(ZEPHYR_GCC)/bin/arm-none-eabi-objcopy' -O binary --gap-fill 0xff --pad-to 0x2e000 \
+	'$(BUILD)/zephyr/banglejs2_$(1).elf' '$(BUILD)/zephyr/banglejs2_$(1).bin'
 .PHONY: zephyr-banglejs2 zephyr-banglejs2-smallest zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds \
 	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%)
 zephyr-banglejs2: zephyr-banglejs2-smallest zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds \
 	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%)
 
-# The file is of 32 KiB, the least that a package holds.
 zephyr-banglejs2-smallest:
 	mkdir -p '$(BUILD)/zephyr'
 	rm -f '$(BUILD)/zephyr/banglejs2_smallest.bin'
 	$(call banglejs2_smallest,smallest)
 	$(call banglejs2_code,smallest,0)
-	'$(ZEPHYR_GCC)/bin/arm-none-eabi-objcopy' -O binary --gap-fill 0xff --pad-to 0x2e000 \
-	    '$(BUILD)/zephyr/banglejs2_smallest.elf' '$(BUILD)/zephyr/banglejs2_smallest.bin'
+	$(call banglejs2_file,smallest)
 
 zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds: zephyr-banglejs2-%:
+	mkdir -p '$(BUILD)/zephyr'
+	rm -f '$(BUILD)/zephyr/banglejs2_$*.bin'
 	$(call banglejs2_zephyr,$*) -DCONFIG_BANGLEJS2_FEEDS=$(if $(filter feeds,$*),$(BANGLEJS2_FEEDS),0)
 	$(call banglejs2_code,$*,$(if $(filter feeds,$*),1,0))
 	$(call banglejs2_tree,$*)
+	$(call banglejs2_file,$*)
 
 $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%): zephyr-banglejs2-seed-%:
 	mkdir -p '$(BUILD)/zephyr'
@@ -1498,6 +1502,9 @@ zephyr-banglejs2-refused:
 	$(call banglejs2_code,asks_reset_pin,0) 2>&1 | grep -F 'soc_reset_hook: a write to the flash controller'
 	$(call banglejs2_tree,asks_reset_pin) 2>&1 | grep -F "lamp-gpios has the button's pad"
 	$(call banglejs2_tree,asks_reset_pin) 2>&1 | grep -F 'the slow clock is "xtal"'
+	$(call banglejs2_zephyr,shipped_clock) -DSMLMICRO_BANGLEJS2_SEED_CLOCK=ON
+	$(call banglejs2_code,shipped_clock,0) 2>&1 | \
+	    grep -F "nrfx_clock_lfclk_init: a write of the slow clock's source"
 
 zephyr-dongle-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds smlm_slot \

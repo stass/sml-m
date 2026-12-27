@@ -4870,14 +4870,16 @@ Run from repo root.
   firmware w/o the radio's driver = no `smlm_zephyr_with_bluetooth` (`serve.c` then has none).
   Flash driver's lines of the stack bound: `stack_targets_flash_{nvmc,rram}.txt`, by chip.
 * Bangle.js 2: `make zephyr-banglejs2 BUILD=DIR` (needs fetch-zephyr; one: `-smallest`, `-never_feeds`,
-  `-feeds`, `-seed-NAME`, `-refused`) -> trial firmwares w/o the engine: `BUILD/zephyr/banglejs2_smallest.bin`
-  (32 KiB, for a package; loaded only once the owner is asked) and `banglejs2_{never_feeds,feeds}.elf`, not
-  to be loaded until the start leaves a running slow clock alone (plan J1.3). Board of our
+  `-feeds`, `-seed-NAME`, `-refused`) -> trial firmwares w/o the engine: `BUILD/zephyr/banglejs2_{smallest,never_feeds,feeds}.bin`
+  (>= 32 KiB, for a package; loaded only once the owner is asked, in the plan's order: J1.5's cases on the
+  Dongle come before the watch). Board of our
   own `zephyr/boards/banglejs2/` (`board_root` of `zephyr/module.yml`), nothing from Zephyr's file for
   another board; slow clock = `k32src` of its `&lfclk` (the Kconfig choice `K32SRC_*` is dead w/ the
   driver of v4.5.0 and falls back to the crystal w/o an error). First code of every start
   `glue/boards/banglejs2_start.c` (Zephyr's `soc_early_reset_hook`, selected by the board), the one
-  feeder of the loader's watchdog `banglejs2_feed.c`, both in every firmware of the board; ctest
+  feeder of the loader's watchdog `banglejs2_feed.c`, the start of the slow clock `banglejs2_clock.c`
+  (nothing writes the clock's source; replaces nrfx's `nrfx_clock_lfclk_start`, whose file is compiled behind
+  `banglejs2_clock_driver.h`, `-include`), all three in every firmware of the board; ctest
   `zephyr_banglejs2` over `host/fake_banglejs2.h`. Checks of each linked file + resolved devicetree:
   `zephyr/banglejs2_{code,tree}.rb`; a new trial firmware or the ready-made one runs both. Programs +
   seeds `zephyr/firmware/banglejs2/`.

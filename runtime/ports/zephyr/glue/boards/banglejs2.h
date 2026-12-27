@@ -39,4 +39,11 @@ void	soc_early_reset_hook(void);
  */
 void	smlm_banglejs2_feed(void);
 
+/*
+ * Starts the slow clock, which the watchdog and the kernel count, by the name under
+ * which Zephyr's driver calls it.  A clock that runs already goes on, and the source is
+ * not written.  Waits for nothing.
+ */
+void	nrfx_clock_lfclk_start(void);
+
 #endif /* !SMLM_ZEPHYR_BANGLEJS2_H */

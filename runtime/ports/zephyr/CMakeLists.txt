@@ -7,12 +7,21 @@
 #                       own first
 
 # Every firmware of this board, with the engine or without, begins with the board's
-# first code and feeds the watchdog by the board's one feeder.
+# first code, feeds the watchdog by the board's one feeder and never writes the source of
+# the slow clock.  SMLMICRO_BANGLEJS2_SEED_CLOCK leaves the clock to Nordic's driver as it
+# ships, which does.
 if(CONFIG_BOARD_BANGLEJS2)
 	zephyr_library_named(smlmicro_banglejs2)
 	zephyr_library_sources(glue/boards/banglejs2_start.c
 	    glue/boards/banglejs2_feed.c)
 	zephyr_include_directories(glue/boards)
+	if(NOT SMLMICRO_BANGLEJS2_SEED_CLOCK)
+		zephyr_library_sources(glue/boards/banglejs2_clock.c)
+		set_property(SOURCE
+		    ${ZEPHYR_HAL_NORDIC_MODULE_DIR}/nrfx/drivers/src/nrfx_clock_lfclk.c
+		    TARGET_DIRECTORY nrfx APPEND PROPERTY COMPILE_OPTIONS
+		    "-include;${CMAKE_CURRENT_LIST_DIR}/glue/boards/banglejs2_clock_driver.h")
+	endif()
 endif()
 
 if(CONFIG_SMLMICRO)

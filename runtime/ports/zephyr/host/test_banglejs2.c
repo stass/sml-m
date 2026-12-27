@@ -5,9 +5,10 @@
  */
 
 /*
- * The Bangle.js 2's first code (glue/boards/banglejs2_start.c) and its feeder of the
- * watchdog (banglejs2_feed.c) over the chip's registers as plain memory.  A region of
- * the access control takes no write once it has been set, as the chip's.
+ * The Bangle.js 2's first code (glue/boards/banglejs2_start.c), its feeder of the
+ * watchdog (banglejs2_feed.c) and its start of the slow clock (banglejs2_clock.c) over
+ * the chip's registers as plain memory.  A region of the access control takes no write
+ * once it has been set, as the chip's.
  */
 
 #include <setjmp.h>
@@ -36,6 +37,7 @@ static struct {
 	NRF_WDT_Type	watchdog;
 	NRF_ACL_Type	access;
 	NRF_GPIO_Type	pads;
+	NRF_CLOCK_Type	clock;
 	/* The regions that a loader has set, a bit for each, and what they hold. */
 	uint32_t	taken;
 	NRF_ACL_Type	kept;
@@ -281,6 +283,42 @@ test_feed(void)
 	CHECK(feeds(BUTTON_INPUT, true, true));
 }
 
+/* Nothing of the clock is used behind its start. */
+NRF_CLOCK_Type *
+smlm_fake_clock(void)
+{
+	CHECK(chip.clock.TASKS_LFCLKSTART == 0);
+	return (&chip.clock);
+}
+
+/* A start with what a loader left of the clock's state, over a pattern as the source. */
+static void
+start_slow_clock(uint32_t state)
+{
+	memset(&chip, 0, sizeof(chip));
+	chip.clock.LFCLKSTAT = state;
+	chip.clock.LFCLKSRC = PATTERN;
+	chip.clock.EVENTS_LFCLKSTARTED = 1;
+	nrfx_clock_lfclk_start();
+	CHECK(chip.clock.TASKS_LFCLKSTART == 1);
+	CHECK(chip.clock.EVENTS_LFCLKSTARTED == 0);
+	CHECK(chip.clock.INTENSET == CLOCK_INTENSET_LFCLKSTARTED_Msk);
+	CHECK(chip.clock.LFCLKSTAT == state);
+	CHECK(chip.clock.LFCLKSRC == PATTERN);
+}
+
+/*
+ * The clock runs from the chip's oscillator or from the crystal, or the watchdog alone
+ * keeps it running, whose state may then read as at rest.
+ */
+static void
+test_slow_clock(void)
+{
+	start_slow_clock(CLOCK_LFCLKSTAT_STATE_Msk);
+	start_slow_clock(CLOCK_LFCLKSTAT_STATE_Msk | CLOCK_LFCLKSTAT_SRC_Xtal);
+	start_slow_clock(0);
+}
+
 int
 main(void)
 {
@@ -288,5 +326,6 @@ main(void)
 	test_other_watchdogs();
 	test_regions_of_a_loader();
 	test_feed();
+	test_slow_clock();
 	return (0);
 }
