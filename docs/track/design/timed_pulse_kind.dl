@@ -1,0 +1,11 @@
+item(id: :timed_pulse_kind, title: "No kind for pulses timed in and out by microseconds", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    Distance by ultrasound (HC-SR04), DHT11 and DHT22, infrared remotes and 433 MHz senders send
+    and answer in pulses of microseconds, which a process cannot time by itself. Six of 175
+    common parts; HX711 and PS/2 need a clocked form, and Zephyr drives the HX711 by SPI and
+    1-Wire by a UART, so those may need no kind of their own. Wanted: a kind that sends a list of
+    levels and times and records one, by a capture block or a state machine. After 0.1.
+    (records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a)
+  """).
+}

@@ -1,0 +1,12 @@
+item(id: :spi_kind, title: "No kind for SPI, which 31 common parts need", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    Of 175 parts that the libraries of CircuitPython, MicroPython, Espruino and Arduino serve,
+    31 need SPI: 11 displays by controller, SD cards, serial flash, LoRa and other radios, card
+    readers, LED drivers, thermocouples, converters. 369 of 661 CircuitPython boards name its
+    pins. It opens more parts than any other new kind, after an I2C controller on the boards,
+    which opens 84. Wanted: a design in the shape of section 13's I2C, over the same unit of
+    transactions, with the lent buffer of a stream for long transfers. After 0.1.
+    (records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a)
+  """).
+}

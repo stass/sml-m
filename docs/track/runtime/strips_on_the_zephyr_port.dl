@@ -1,0 +1,9 @@
+item(id: :strips_on_the_zephyr_port, title: "No strip of color LEDs on the boards of the Zephyr port", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    346 of 871 boards carry a WS2812 or its like, the most common part after a plain LED and a
+    button, and ColorLed has a driver on the RP2040 alone. Zephyr sends the signal by SPI, I2S or
+    its I2C block; the port needs the few functions of ports/pins/color_led.h over one of them.
+    (records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a)
+  """).
+}
