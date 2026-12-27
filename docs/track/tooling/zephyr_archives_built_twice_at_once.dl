@@ -1,0 +1,10 @@
+item(id: :zephyr_archives_built_twice_at_once, title: "make -j zephyr-nrf54l15 runs two builds in one directory", severity: :low) {
+  body(text: """
+    With make -j3 the targets of the Zephyr firmwares' archives each start ninja in the same
+    directory, runtime/nrf54l15 of the build. Both then run the generators, and the one that renames
+    its file second finds it gone: "gen.rb: No such file or directory @ rb_file_s_rename" on
+    smlm_sched.h.tmp, and the target fails. Without -j it builds. Wanted: one target that builds
+    all archives of that directory, on which the others stand.
+  """).
+  tag(name: :simplify).
+}
