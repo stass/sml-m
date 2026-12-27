@@ -253,7 +253,8 @@ typedef enum board_end {
 
 	/* The board that was settled on is not there any more. */
 	BOARD_GONE,		/* nothing is at its place */
-	BOARD_EXCHANGED,	/* another attachment, or another name */
+	BOARD_EXCHANGED,	/* another attachment */
+	BOARD_OTHER_NAME,	/* its loader names another: identity */
 
 	/* The board is not one that this smlm can write. */
 	BOARD_FOREIGN,		/* it runs another firmware */

@@ -1,0 +1,14 @@
+item(id: :board_fit_counted_on_heard_names, title: "That --board fits one board alone is counted on names heard without a check", severity: :medium) {
+  tag(name: :tooling).
+  body(text: """
+    smlm takes the one board that --board NAME fits, and its loader's name has to fit too before
+    anything is changed. How many boards fit is counted over the names heard on the consoles,
+    in lines without a check. With two boards on bridges that both fit, one damaged line leaves
+    one of them out, so smlm takes the other instead of refusing with the list of both. The
+    board that is changed has the name that was asked for, but the person may have meant the
+    other, which a program that prints an identity line of its own can bring about as well. Asking
+    every loader would stop the program of each board that is not meant. A port or a place
+    names one board whatever was heard.
+    """).
+  idea(name: :identity_line_with_a_check, claim: "A check in the firmware's repeated identity line, as the loader's opening line has, removes the damaged names at the choice for a few bytes of a report; settled by test_serial_board with two fitting boards and random losses", verdict: :untested, evidence: "").
+}

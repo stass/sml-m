@@ -1159,22 +1159,37 @@ test_another_board(smlm_unit_t *unit)
 	add_other(USB_PRODUCT_LOADER, NULL);
 	model.answer = 1;
 	memcpy(model.identity, "smlmicro 00000001 0.1 Pico\n\xff", 28);
-	SMLM_CHECK_EQ(unit, load_image(), BOARD_EXCHANGED);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_OTHER_NAME);
+	SMLM_CHECK(unit, says("The board's loader says that it is Pico, and "
+	    "that is not the name that it was chosen by. Nothing was written. "
+	    "Run this again.\n"));
 	SMLM_CHECK(unit, slot_untouched() && !model.touched);
 	SMLM_CHECK_EQ(unit, model.next_product, USB_PRODUCT_RUNNING);
+
+	/* Nor is one whose console gave the name that --board asks for. */
+	for (int stops = 0; stops < 2; stops++) {
+		begin();
+		model.which = "pico";
+		model.says = "\nsmlmicro 00000001 0.1 Pico\nnone\nend\n";
+		SMLM_CHECK_EQ(unit, stops ? stop() : load_image(),
+		    BOARD_OTHER_NAME);
+		SMLM_CHECK(unit, slot_untouched());
+		SMLM_CHECK_EQ(unit, model.changes, 0);
+	}
 
 	/* A firmware of two boards has the words that their names share. */
 	for (int same = 0; same < 2; same++) {
 		begin();
 		add_other(USB_PRODUCT_LOADER, NULL);
 		model.answer = 1;
+		model.which = same ? "040 w" : NULL;
 		model.says = same ?
 		    "\nsmlmicro 00000001 0.1 KB2040 W\npresent @\n"
 		    "app running 00000000\nend\n" :
 		    "\nsmlmicro 00000001 0.1 KB20405\npresent @\n"
 		    "app running 00000000\nend\n";
 		SMLM_CHECK_EQ(unit, load_image(),
-		    same ? BOARD_RUNS : BOARD_EXCHANGED);
+		    same ? BOARD_RUNS : BOARD_OTHER_NAME);
 	}
 }
 

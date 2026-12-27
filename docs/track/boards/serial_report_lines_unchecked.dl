@@ -6,7 +6,10 @@ item(id: :serial_report_lines_unchecked, title: "A report's lines behind the fir
     byte damaged on the wire can so make smlm say that the board holds another program than the
     one written, or name a wrong line of a fault, until the next report, a second later. In
     test_serial_board's random losses no such report ever said that a program runs or is gone when
-    it was not. The bridge's USB side has checks of its own; the UART between the chips has none.
+    it was not. The identity
+    line heard while a board is looked for has no check either: a damaged digit of its format
+    makes smlm refuse the board as another release's before anything is sent
+    (serial_board_write), and the next run is right. The bridge's USB side has checks of its own; the UART between the chips has none.
     """).
   idea(name: :failure_heard_twice, claim: "Taking a report that names a failure only when the next one says the same removes every wrong failure of test_random_losses, at a cost of one report interval for a real one", verdict: :untested,
     evidence: "Not run: worth it only if the board's wire damages bytes, and in 1,000 lines of 159 characters from the board at 115200 and at 1,000,000 baud none was damaged; records:measurements/2026-12-25-serial-loader-on-the-nrf54l15.md@7bceb90").

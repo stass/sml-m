@@ -28,4 +28,21 @@
  */
 bool	board_find(board_t *b);
 
+/*
+ * Whether the board whose loader gives this identity is the one that was
+ * chosen.  Every command asks it before the first byte that changes a board: the
+ * name heard at the choice came in a line without a check, and the loader's is
+ * sure.
+ *
+ *  - A board on USB, or whose port leaves with it, has to have the name that
+ *    was heard, if one was: another can have taken its place in a reset.
+ *  - A bridge's port stays open, and letters can be lost on the wire behind it.
+ *    So the loader's name is held to what the person chose by: it has to have
+ *    the part of a name that --board gives, or be the name that the list showed.
+ *    A board chosen by its port or its place, or as the only one, is the one on
+ *    that port, whatever its name.
+ */
+bool	board_is_confirmed(const board_t *b,
+	    const smlm_slot_identity_t *identity);
+
 #endif /* !SMLM_BOARD_FIND_H */

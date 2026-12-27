@@ -5405,8 +5405,8 @@ Run from repo root.
   (`board_seen_t` in the outcome), `--board`, the choice; `board_ask.{h,c}` = the
   question at a terminal (`test_board_tools` `test_ask`, a pseudo-terminal). From then on the
   board = what is at its USB place (`usb_device_t.place`, `serial_port_t.place`;
-  `at_place`, `serial_board_attached`), its name compared w/ the loader's
-  (`board_is_named`). A new way to attach a board joins `gather()`; a USB product number
+  `at_place`, `serial_board_attached`), what it was chosen by compared w/
+  the loader's name before the first change (`board_is_confirmed`, every way to load). A new way to attach a board joins `gather()`; a USB product number
   that is no board -> `add_other()`. While the person thinks `watch()` looks whether the
   boards are the listed ones still. Tests w/ several: `test_board` `lay_several`,
   `test_serial_board` `test_several`.

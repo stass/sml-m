@@ -309,25 +309,6 @@ give_back(board_t *b)
 	o->tool = tool;
 }
 
-bool
-board_is_named(const board_t *b, const smlm_slot_identity_t *identity)
-{
-#ifdef SMLM_BOARD_SEED_ANY_NAME
-	/* Seeded fault: whatever board came back is the chosen one. */
-	(void)b;
-	(void)identity;
-	return (true);
-#else
-	const char *const heard = b->chosen->identity.board.untrusted;
-	const size_t length = strlen(identity->board.untrusted);
-
-	/* A firmware of two boards has in flash the words that their names share. */
-	return (b->chosen->kind != BOARD_KIND_NAMED ||
-	    (strncmp(heard, identity->board.untrusted, length) == 0 &&
-	    (heard[length] == '\0' || heard[length] == ' ')));
-#endif
-}
-
 static bool
 identify(board_t *b)
 {
@@ -350,10 +331,10 @@ identify(board_t *b)
 #endif
 	if (!known)
 		return (board_fail(b, b->ran ? BOARD_FOREIGN : BOARD_EMPTY_LOADER));
+	if (!board_is_confirmed(b, identity))
+		return (board_fail(b, BOARD_OTHER_NAME));
 	if (identity->format != SMLM_SLOT_FORMAT)
 		return (board_fail(b, BOARD_OTHER_FORMAT));
-	if (!board_is_named(b, identity))
-		return (board_fail(b, BOARD_EXCHANGED));
 	b->host->found(b->host->context, identity, false);
 	return (true);
 }

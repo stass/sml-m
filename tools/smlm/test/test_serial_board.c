@@ -316,7 +316,85 @@ test_leaves_beside_another(smlm_unit_t *unit)
 	lay();
 	desk.leaves = true;
 	desk.board.port.identity = "smlmicro 00000001 0.1.0 Other board\n";
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_EXCHANGED);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
+	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
+	desk_clear();
+}
+
+/* The bytes of a request, with the newline before it. */
+static int
+request_bytes(void)
+{
+	const smlm_loader_line_t line = { .kind = SMLM_SLOT_LOADER_LINE_REQUEST,
+	    .number = 1 };
+	uint8_t bytes[SMLM_SLOT_FRAME_LINE_BYTES];
+
+	return (1 + (int)smlm_loader_line_write(&line, bytes, sizeof(bytes)));
+}
+
+/* The board on port 0 is heard as this one, and its loader says who it is. */
+static void
+lay_misheard(const char *identity, const char *which)
+{
+	lay();
+	desk.identity = identity;
+	desk.which = which;
+	desk.port_count = 2;
+	desk.ports[1] = DESK_SILENT;
+}
+
+/*
+ * What the person chose by a name is changed only where the loader's line, which
+ * has a check, has that name; the line heard before can be damaged.
+ */
+static void
+test_misheard_name(smlm_unit_t *unit)
+{
+	static const char other[] = "smlmicro 00000001 0.1.0 Other board\n";
+	static const char cut[] = "smlmicro 00000001 0.1.0 Som board, rev 2\n";
+	static const char *const fitting[] = { "BOARD, rev", "cu.port0", "0-1.0",
+	    NULL };
+
+	/* The request alone went out, and nothing that changes the slot. */
+	for (int stops = 0; stops < 2; stops++) {
+		lay_misheard(other, "other");
+		SMLM_CHECK_EQ(unit, stops ? stop() : run(SMALL),
+		    BOARD_OTHER_NAME);
+		SMLM_CHECK_EQ(unit, desk.wrote[0], request_bytes());
+		SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
+		SMLM_CHECK(unit, says("The board's loader says that it is Some board, "
+		    "rev 2, and that is not the name that it was chosen by. "
+		    "Nothing was written. Run this again.\n"
+		    "If the board's earlier program does not run, unplug the board "
+		    "and plug it in.\n"));
+		desk_clear();
+	}
+
+	/* A person at a terminal chose by the whole name in the list. */
+	for (int lost = 0; lost < 2; lost++) {
+		lay_misheard(lost ? cut : other, NULL);
+		desk.ports[1] = DESK_ANOTHER;
+		desk.answer = 0;
+		SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
+		SMLM_CHECK_EQ(unit, desk.wrote[0], request_bytes());
+		SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
+		desk_clear();
+	}
+
+	/* A lost letter refuses no board that was named, or is the only one. */
+	for (size_t i = 0; i < sizeof(fitting) / sizeof(fitting[0]); i++) {
+		lay_misheard(cut, fitting[i]);
+		SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+		SMLM_CHECK(unit, ended_right(BOARD_RUNS, SMALL));
+		desk_clear();
+	}
+
+	/* A port that leaves can bring another board that the name fits as well. */
+	lay();
+	desk.leaves = true;
+	desk.which = "board";
+	desk.board.port.identity = other;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
 	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
 	desk_clear();
 }
@@ -1137,7 +1215,7 @@ test_port_returns_as_another(smlm_unit_t *unit)
 	/* Another board of SMLMicro's says its name, and is asked nothing. */
 	lay();
 	desk.leaves = desk.renamed = true;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_EXCHANGED);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
 	SMLM_CHECK_EQ(unit, desk.wrote_unheard, 0);
 	desk_clear();
 
@@ -1159,6 +1237,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_board_count),
 	SMLM_UNIT_CASE(test_several),
 	SMLM_UNIT_CASE(test_leaves_beside_another),
+	SMLM_UNIT_CASE(test_misheard_name),
 	SMLM_UNIT_CASE(test_unfit),
 	SMLM_UNIT_CASE(test_cut_everywhere),
 	SMLM_UNIT_CASE(test_events_everywhere),

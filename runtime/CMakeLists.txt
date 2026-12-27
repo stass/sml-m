@@ -597,7 +597,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "more_to_try|fault_words.c|test_source_map|test_short_board|says_of"
 	    "any_place|board.c|test_board|test_several|load_image.. is"
 	    "named_as_port|board_find.c|test_board|test_false_name|load_image.. is"
-	    "any_name|board.c|test_board|test_another_board|load_image.. is"
+	    "any_name|board_find.c|test_board|test_another_board|load_image.. is"
 	    "group_left|tool_run.c|test_board_tools|test_run_ends_all|!left")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)
@@ -632,8 +632,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# without the newline before it, a request to a port that came back and
 	# has not said who the board is, a failure of the firmware after the
 	# program's start passed over, and a port that came back taken for the board's
-	# wherever it is; and, in board.c (SMLM_BOARD_SEED_*), a radio
-	# not waited for, and one called silent of a board that went away.
+	# wherever it is; and, in board.c and board_find.c (SMLM_BOARD_SEED_*), a
+	# radio not waited for, one called silent of a board that went away, and the
+	# name in the loader's line not held to the one that was asked for.
 	foreach(seed_case IN ITEMS
 	    "radio_unwaited|test_radio_of_image|says"
 	    "radio_stale|test_radio_cut|says_last"
@@ -644,6 +645,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "no_newline|test_half_a_line|desk.now < "
 	    "returned_unheard|test_port_returns_as_another|desk.wrote_unheard is [0-9]+, expected 0"
 	    "any_place|test_leaves_beside_another|run.SMALL. is [0-9]+, expected"
+	    "any_name|test_misheard_name|stops . stop.. : run.SMALL. is [0-9]+, expected"
 	    "failure_unheard|test_failing_program|run.SMALL. is [0-9]+, expected [0-9]+")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)

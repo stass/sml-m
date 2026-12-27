@@ -323,6 +323,16 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		fputs("The board was unplugged or restarted in between. ", to);
 		say_unknown(to, o);
 		return;
+	case BOARD_OTHER_NAME:
+		fputs("The board's loader says that it is ", to);
+		put(to, o->identity.board.untrusted);
+		fputs(", and that is not the name that it was chosen by. ",
+		    to);
+		if (o->changed)
+			say_unknown(to, o);
+		else
+			fputs("Nothing was written. Run this again.\n", to);
+		return;
 	case BOARD_FOREIGN:
 		fputs("This board does not run SMLMicro yet. Hold BOOTSEL, "
 		    "plug it in, and drag ", to);

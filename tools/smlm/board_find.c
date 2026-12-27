@@ -534,8 +534,13 @@ choose(board_t *b, search_t *s, size_t *chosen)
 	*chosen = 0;
 	if (o->board_count == 0)
 		return (board_fail(b, none(o)));
+	b->choice = BOARD_BY_PLACE;
 	if (o->board_count == 1 && o->which == NULL)
 		return (true);
+	if (o->which == NULL)
+		b->choice = BOARD_BY_LIST;
+	else if (!is_place(o->which) && !is_port(o->which))
+		b->choice = BOARD_BY_NAME;
 	return (hear_names(b, s) && (o->which != NULL ?
 	    choose_named(b, chosen) : choose_asked(b, s, chosen)));
 }
@@ -588,4 +593,44 @@ board_find(board_t *b)
 		take(b, &s, chosen);
 	close_ports(b, &s);
 	return (found);
+}
+
+/* ---- the confirmation ------------------------------------------------------------ */
+
+/* Whether the board gave that name when it was found, if it gave one. */
+static bool
+is_name_heard(const board_t *b, const char *name)
+{
+	const char *const heard = b->chosen->identity.board.untrusted;
+	const size_t length = strlen(name);
+
+	if (b->chosen->kind != BOARD_KIND_NAMED)
+		return (true);
+	if (strncmp(heard, name, length) != 0)
+		return (false);
+	/* The flash of a firmware for two boards has the words of both names. */
+	return (heard[length] == '\0' || (!b->serial && heard[length] == ' '));
+}
+
+bool
+board_is_confirmed(const board_t *b, const smlm_slot_identity_t *identity)
+{
+	const char *const name = identity->board.untrusted;
+
+#ifdef SMLM_BOARD_SEED_ANY_NAME
+	/* Seeded fault: whatever board answers is the chosen one. */
+	return (true);
+#endif
+	/* USB checks what it carries, and a reset can bring another board. */
+	if (!b->serial || b->where.bridge->leaves)
+		return (is_name_heard(b, name));
+	switch (b->choice) {
+	case BOARD_BY_PLACE:
+		return (true);
+	case BOARD_BY_NAME:
+		return (has_part(name, b->out->which));
+	case BOARD_BY_LIST:
+		return (is_name_heard(b, name));
+	}
+	return (false);
 }

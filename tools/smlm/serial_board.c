@@ -8,6 +8,7 @@
 
 #include <string.h>
 
+#include "board_find.h"
 #include "board_lines.h"
 #include "loader_line.h"
 #include "serial_board.h"
@@ -126,6 +127,18 @@ over(talk_t *t, board_end_t end)
 	return (STEP_OVER);
 }
 
+/*
+ * Takes the identity from the last line, which has one, for the outcome's.  The
+ * command is over if it is not that of the board that was chosen.
+ */
+static step_t
+confirm(talk_t *t)
+{
+	t->b->out->identity = t->said.identity;
+	return (board_is_confirmed(t->b, &t->said.identity) ? STEP_ON :
+	    over(t, BOARD_OTHER_NAME));
+}
+
 /* What a wait for a reset of the board is longer by. */
 static int
 return_ms(const talk_t *t)
@@ -235,13 +248,12 @@ next_line(talk_t *t, int64_t until, step_t *step)
 			continue;
 		}
 #endif
-		if (t->said.names_board && t->unheard &&
-		    !board_is_named(t->b, &t->said.identity)) {
-			*step = over(t, BOARD_EXCHANGED);
-			continue;
-		}
-		if (t->said.names_board)
+		if (t->said.names_board && t->unheard) {
+			*step = confirm(t);
+			if (*step != STEP_ON)
+				continue;
 			t->unheard = false;
+		}
 		return (true);
 	}
 	return (false);
@@ -408,12 +420,11 @@ try_once(talk_t *t)
 	    OPENING_MS + return_ms(t));
 	if (step != STEP_ON)
 		return (step);
-	o->identity = t->said.identity;
+	step = confirm(t);
+	if (step != STEP_ON)
+		return (step);
 	if (o->identity.format != SMLM_SLOT_FORMAT)
 		return (over(t, BOARD_OTHER_FORMAT));
-	/* An open bridge is the board, and its line can have lost a letter. */
-	if (t->b->where.bridge->leaves && !board_is_named(t->b, &o->identity))
-		return (over(t, BOARD_EXCHANGED));
 	if (t->b->image != NULL)
 		return (send_program(t));
 	return (ask(t, (smlm_loader_line_t){ .kind =

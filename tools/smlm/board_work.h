@@ -17,8 +17,16 @@
 
 #define	FILE_PATH	1024
 
+/* By what the command's board was chosen. */
+typedef enum board_choice {
+	BOARD_BY_PLACE,		/* its port or its place, or it is the only one */
+	BOARD_BY_NAME,		/* the part of a name that --board gives */
+	BOARD_BY_LIST,		/* a person who saw the list of names */
+} board_choice_t;
+
 /*
- * chosen is the command's board among the outcome's, once it is settled on.
+ * chosen is the command's board among the outcome's, once it is settled on, and
+ * choice says by what.
  * device is that chip on USB, as last taken from the list; ran says that a firmware
  * ran on it when the command began.  serial: the board is the one heard on the
  * serial port where instead, open as port, or -1 while it is not.
@@ -30,6 +38,7 @@ typedef struct board {
 	size_t			 size;
 	board_outcome_t		*out;
 	const board_seen_t	*chosen;
+	board_choice_t		 choice;
 	usb_device_t		 device;
 	bool			 ran;
 	bool			 serial;
@@ -60,13 +69,6 @@ bool		board_pause(board_t *b, int ms);
 
 /* The settled list of devices; false, with the end said, when none comes. */
 bool		board_list(board_t *b, usb_devices_t *out);
-
-/*
- * Whether the board that a loader names is the chosen one, as far as that one
- * had said its name.
- */
-bool		board_is_named(const board_t *b,
-		    const smlm_slot_identity_t *identity);
 
 /*
  * One more byte of the board's reports, as smlm_slot_reader_take() has it.  A report

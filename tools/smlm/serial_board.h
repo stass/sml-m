@@ -12,7 +12,8 @@
  *     and is open.
  *  2. The command draws a number, which every line that it sends carries, and
  *     acts on no line of a loader and no report without it.
- *  3. The request brings the board into its loader, whose opening line answers.
+ *  3. The request brings the board into its loader, whose opening line answers
+ *     and has to name the board that was chosen (board_is_confirmed()).
  *  4. A clear, or begin, the image's frames in turn and end, each sent once the
  *     one before is answered; the board then restarts by itself.
  *  5. A report with the number says the result.
