@@ -339,8 +339,16 @@ switch_call(smlm_home_t *home)
 #define	GOTO_LABEL(opcode, name)	&&step_##name,
 #define	GOTO_NONE(byte)			&&no_opcode,
 
-/* Jumps to the label of the opcode byte at the PC. */
-#define	GOTO_NEXT	goto *steps[*h.at]
+/*
+ * Jumps to the label of the opcode byte at the PC.  The asm statement emits
+ * nothing.  To clang it may change the PC, so every step brings the PC up to
+ * date in one register before the jump, whose code clang joins for all steps
+ * and copies back to each.  Without it the copies are longer: they move the PC
+ * between two registers and may make the address of the table again.  A block
+ * and not a loop that runs once, because a loop is a branch that the profile
+ * would have no count for.
+ */
+#define	GOTO_NEXT	{ __asm__ ("" : "+r"(h.at)); goto *steps[*h.at]; }
 
 /*
  * Whether goto_call() and its table lie apart from the other code and

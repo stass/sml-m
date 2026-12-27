@@ -5511,6 +5511,9 @@ Run from repo root.
   #..]` in each step; look for the `bl` handed that frame offset): pass the
   function what it needs, or always inline it. For tail -> the swiftcall
   probe failed (`smlm_tail_swift_builds` in `CMakeCache.txt`).
+  goto's sizes grown by 3-4 at once -> the steps move the PC between two
+  registers again, which the asm statement of `GOTO_NEXT` prevents (the one
+  inline assembly of `src/` + `include/`: test `inline_asm_chokepoint`).
   Step size: machine instructions of MOV, ADDOI, JNZ (taken), LDF, entry to
   the jump to the next step, +-1 of `SMLM_STEP_SIZES_<strategy>` in
   `runtime/ports/an547/CMakeLists.txt`; seeds `step_size_seed_<strategy>`. A

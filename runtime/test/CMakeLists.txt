@@ -3565,6 +3565,19 @@ set_tests_properties(trace_record_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION
     "src/builds_record.c: names smlm_trace_build_")
 
+# The sources that every port shares hold one statement of inline assembly, an
+# empty one, in the computed-goto loop.  The check refuses its seed
+# tree's step that asks the core for a barrier, and a second statement in the
+# loop's own source.
+add_test(NAME inline_asm_chokepoint COMMAND ${SMLM_RUBY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb inline_asm
+    ${PROJECT_SOURCE_DIR} src/interp.c)
+add_test(NAME inline_asm_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb inline_asm
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_seeds/inline_asm src/interp.c)
+set_tests_properties(inline_asm_chokepoint_seed_refused PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "src/barrier.h: holds __asm__.*may hold inline assembly 1 times, not 2")
 # Only the window's module changes the window of a call and the reserve
 # behind it, only that module and the engine poll, only the engine names its
 # stop flag, and only a poll loads a flag through a reader, at one place: each

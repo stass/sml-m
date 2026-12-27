@@ -29,8 +29,8 @@ include(${PROJECT_SOURCE_DIR}/test/link_check.cmake)
 set(SMLM_STRAIGHT_DISPATCH 1)
 set(SMLM_STEP_SIZES_switch MOV=14 ADDOI=20 JNZ=15 LDF=37)
 set(SMLM_STEP_SIZES_tail MOV=11 ADDOI=14 JNZ=12 LDF=35)
-set(SMLM_STEP_SIZES_goto LI=12 MOV=13 ADD=15 SUB=15 AND=15 SHR=14 ADDOI=16
-    JNZ=15 JMP=10 JEQ=19 JLT=19 JEQI=18 JLTI=18 LDF=37)
+set(SMLM_STEP_SIZES_goto LI=9 MOV=10 ADD=12 SUB=12 AND=12 SHR=11 ADDOI=13
+    JNZ=10 JMP=7 JEQ=14 JLT=14 JEQI=13 JLTI=13 LDF=36)
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/step_code.cmake)
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/qualify_float_helpers.cmake)
 smlm_qualify_float_helpers(MACHINE mps2-an386

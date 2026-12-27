@@ -38,6 +38,9 @@ item(id: :step_code_one_payment_short, title: "The nRF54L15's step-code check fa
     MOD64. The rest of MOD64 is out of line for that reason (`floored_rest`), which gives the sizes
     of before; with the quotient of DIV64 out of line beside it the register is lost again. So the
     goto loop on that core has nothing to spare, and of the other three BUILD is rare work.
+
+    The figures of goto here are of its loop before an asm statement kept the ends of its steps
+    apart, which frees a register; what it has to spare since is not counted.
   """).
   idea(name: :operand_registers_of_the_loop, claim: "Which registers clang gives the operands and the PC in the switch loop moves the nRF54L15 by some percent while every form that step_code checks holds; a loop whose operands stay in low registers wins back the 1 to 2% of queens that moving the creations out of line cost; settled by cycles of the tuning programs on that board over three link layouts, with the wide instructions of switch_call counted", verdict: :untested, evidence: "").
   idea(name: :payment_of_each_entry, claim: "A walk from the entry of each opcode to its jump that requires a payment on the way names the step that lost it and leaves no room for the draws to hide one, which the total does; settled by the check doing so for goto and switch on the three Thumb-2 ports, with NOP and MOV paying from the stack refused on the M33 too", verdict: :untested, evidence: "").

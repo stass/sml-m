@@ -6,4 +6,5 @@ item(id: :nrf52840_loop_and_dispatch, title: "The nRF52840's dispatch strategy, 
     board has no debugger, so the figures need a way out of it: the console over its USB, or a probe
     on the pads of its back.
     """).
+  idea(name: :field_read_builds_the_table_address, claim: "Under goto on the Cortex-M4 the common case of LDF is the one common step that still makes the address of the label table and moves the PC between registers, three of its 36 instructions, since a helper that its rare case calls leaves neither in place; with the rare case out of line LDF takes 33, and programs that read many fields lose at least 2% of their cycles; the step-code test and a run on the chip settle it", verdict: :untested, evidence: "").
 }

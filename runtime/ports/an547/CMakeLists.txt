@@ -203,6 +203,6 @@ include(${PROJECT_SOURCE_DIR}/test/link_check.cmake)
 # The machine instructions of a copy of a slot, an addition of a constant, a
 # branch on zero and a field read, each with its jump to the next step.
 set(SMLM_STEP_SIZES_switch MOV=14 ADDOI=20 JNZ=15 LDF=37)
-set(SMLM_STEP_SIZES_goto MOV=13 ADDOI=16 JNZ=15 LDF=37)
+set(SMLM_STEP_SIZES_goto MOV=10 ADDOI=13 JNZ=10 LDF=36)
 set(SMLM_STEP_SIZES_tail MOV=11 ADDOI=14 JNZ=12 LDF=35)
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/step_code.cmake)

@@ -79,6 +79,12 @@
 # makes once.  stop_poll: only the window's module, in a draw, and the engine,
 # between calls, poll.
 #
+# inline_asm: only the interpreter's computed-goto loop (runtime/src/interp.c)
+# holds inline assembly among the sources that every port shares, one
+# statement: an instruction there would tie the runtime to a core.  Review
+# sees that the one statement stays empty.  The plain word asm counts only
+# where a statement can follow it, since comments use it too.
+#
 # What the check sees is names: a source that reads a field at a literal
 # offset, includes a source that defines the macro (#include "object.c"), or
 # defines it through a variable or a shell or Ruby harness passes it, and
@@ -109,6 +115,13 @@ module ChokepointCheck
   end
 
   RULES = {
+    "inline_asm" => Rule.new(
+      files: "{src,include}/**/*.{c,h,inc,def}",
+      pattern: /\b(?<name>__asm__|__asm|asm(?=\s*(?:(?:__)?(?:volatile|inline)|goto\b|\())\b)/,
+      verb: "holds",
+      guards: "hold inline assembly",
+      times: 1
+    ),
     "container" => Rule.new(
       files: "**/*.{c,h,inc,def}",
       pattern: /(?<name>\bSMLM_IMAGE_(?:HEADER|DIRECTORY_RECORD)_[A-Z0-9_]+)/,
