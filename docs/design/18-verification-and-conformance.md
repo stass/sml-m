@@ -42,7 +42,7 @@ Each kind of check establishes something different, and none stands in for anoth
 
 | Check | Establishes | Does not establish |
 |---|---|---|
-| Evaluator against VM | Language results and faults on executed paths | Resource outcomes such as `Full` and `NoSlot`, which are inputs to the evaluator; the meaning of what both sides share, the Basis source and the front end's reading of the program, which the independent implementation below checks |
+| Evaluator against VM | Language results and faults on executed paths | Resource outcomes such as `Full`, which are inputs to the evaluator; the meaning of what both sides share, the Basis source and the front end's reading of the program, which the independent implementation below checks |
 | Basis and evaluator against SML/NJ | That each Basis function section 4 gives SML's meaning has it, callback order included, and that the evaluator reads the language SMLMicro shares with SML as SML does | Anything SML lacks, functions SMLMicro adds or gives another meaning, and the pattern of a NaN; see "An independent implementation of SML" below |
 | Resource checks | Sizes, copies, quotas and admission, against `spec/layout` and `spec/budget` | Timing |
 | Protocol models against C traces | That the C follows the modeled transitions | Properties that the model leaves out |
