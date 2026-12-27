@@ -153,8 +153,7 @@ bus_open(void)
 		clients[i] = (smlm_bus_client_t){ .bus = &bus,
 		    .bytes = bytes[i], .ready = &flags[i], .size = ROOM,
 		    .part = i };
-	bus = (smlm_bus_t){ .driver = &controller, .clients = clients,
-	    .client_count = CLIENTS, .turn_bound = UINT32_MAX,
+	bus = (smlm_bus_t){ .driver = &controller, .turn_bound = UINT32_MAX,
 	    .answer_bound = UINT32_MAX };
 }
 

@@ -12,5 +12,5 @@ item(id: :ownership_lags_the_bus_queue, title: "spec/ownership and the device mo
     broken variant in which a unit keeps a client behind its report; W2.5 then builds the
     queue in runtime/ports/bus/bus.c.
   """).
-  closed(as: :done, note: "Device.tla gives turns in the order of acceptance (InOrder) and says how long the unit knows a client (KnowsTheUnfinished), as spec/ownership's queue does. The runtime's unit still goes round by place: DeviceRuns_in_order and the queue's moves reach its tests with plan row W2.5.").
+  closed(as: :done, note: "Device.tla gives turns in the order of acceptance (InOrder) and says how long the unit knows a client (KnowsTheUnfinished), as spec/ownership's queue does. The runtime's unit keeps that queue, and its tests take the queue's moves and DeviceRuns_in_order from them.").
 }

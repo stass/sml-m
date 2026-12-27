@@ -298,8 +298,6 @@ smlm_zephyr_i2c_configure(void *state, const int64_t parameters[],
 	client->size = SMLM_ZEPHYR_I2C_ROOM;
 	work->bus = (smlm_bus_t){
 		.driver = &driver,
-		.clients = smlm_zephyr_i2c_parts[bus],
-		.client_count = SMLM_ZEPHYR_I2C_PARTS,
 		.turn_bound = ticks_of(TURN_US),
 		.answer_bound = SMLM_ZEPHYR_I2C_PARTS *
 		    (ticks_of(TURN_US) + ticks_of(STOP_US))

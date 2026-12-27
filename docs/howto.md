@@ -4275,10 +4275,10 @@ Run from repo root.
   of the entry, whose functions a kind's scopes call: `lend_room`, `accept` (w/ the
   time), `discard`, `lend_reply`, `taken`, `reset`; answers = `SMLM_BUS_*`, which
   the kind maps to its cases (I2C's = `ports/bus/i2c_driver.c`). Native code = a client w/ `told`. States + names =
-  `spec/ownership`, whose every step + opening `runtime/test/test_bus.c` checks
-  (`tools/gen/bus_vectors.rb`), not yet its queue (`moves`): spec + model give turns in
-  the order of acceptance, bus.c still by place, so `DeviceRuns_in_order` is not among
-  `smlm_device_rows`; new state or event: spec first. A controller whose
+  `spec/ownership`, whose every step, opening + move of the queue `runtime/test/test_bus.c`
+  checks (`tools/gen/bus_vectors.rb`); new state or event: spec first. The unit knows only the
+  clients of its queue (`first`, linked by `next`): `join` at an acceptance, `leave` at the
+  report or what ends a wait; the first is the one at the hardware, an empty queue = quiet. A controller whose
   every transfer ends by itself (`abort` + `alarm` do nothing, bounds above any wait) =
   `test_bus_finish.c`, which moves a transfer byte by byte. Seeds = `SMLM_BUS_SEED_*`.
 * **The advertisement** (design 31): `ports/bluetooth/packets.{h,c}` = the one calculation of

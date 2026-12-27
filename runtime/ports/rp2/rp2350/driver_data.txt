@@ -8,7 +8,7 @@
 color_leds      48  board_interstate75w.c:led_generator*
 color_leds       8  color_led.c
 i2c              0  bus.c
-i2c            460  i2c.c
+i2c            452  i2c.c
 i2c              0  i2c_driver.c
 inputs           0  input.c
 inputs         120  input_driver.c

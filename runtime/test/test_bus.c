@@ -107,9 +107,20 @@ bus_open(void)
 		clients[i] = (smlm_bus_client_t){ .bus = &bus,
 		    .bytes = bytes[i], .ready = &flags[i], .size = BYTES,
 		    .part = i };
-	bus = (smlm_bus_t){ .driver = &driver, .clients = clients,
-	    .client_count = CLIENTS, .turn_bound = BOUND,
+	bus = (smlm_bus_t){ .driver = &driver, .turn_bound = BOUND,
 	    .answer_bound = BOUND };
+}
+
+/* Whether the client is among the first of the queue, as many as there are. */
+static bool
+in_queue(uint32_t client)
+{
+	const smlm_bus_client_t *c = bus.first;
+
+	for (uint32_t i = 0; i < CLIENTS && c != NULL; i++, c = c->next)
+		if (c == &clients[client])
+			return (true);
+	return (false);
 }
 
 /* Starts an operation of the client at a time: what its opening answers. */
@@ -144,7 +155,7 @@ take(uint32_t client)
 /*
  * Brings the last client to a state.  Where the hardware is quiet for it, the
  * first is at work and the second waits, so that a report is not the last
- * client's; and where it is not, both wait.
+ * client's and gives it no turn; and where it is not, both wait behind it.
  */
 static void
 lead(smlm_bus_state_t state)
@@ -152,8 +163,10 @@ lead(smlm_bus_state_t state)
 	const bool first = state != SMLM_BUS_WAITING;
 
 	bus_open();
-	if (!first)
+	if (!first) {
 		(void)submit(FIRST, 1);
+		(void)submit(SECOND, 1);
+	}
 	if (state != SMLM_BUS_IDLE)
 		(void)submit(THIRD, 0);
 	if (state == SMLM_BUS_REPLIED)
@@ -164,9 +177,10 @@ lead(smlm_bus_state_t state)
 		smlm_bus_expired(&bus, DUE);
 	if (state == SMLM_BUS_LEAVING)
 		(void)take(THIRD);
-	if (first)
+	if (first) {
 		(void)submit(FIRST, 1);
-	(void)submit(SECOND, 1);
+		(void)submit(SECOND, 1);
+	}
 	flags[THIRD].signaled = 0;
 	seen.starts[THIRD] = seen.aborts = 0;
 }
@@ -219,8 +233,10 @@ test_steps(smlm_unit_t *unit)
 	    SMLM_BUS_STATES * (SMLM_BUS_ON_TURN + 1));
 	for (uint32_t i = 0; i < COUNT(smlm_bus_step); i++) {
 		const smlm_bus_step_t *s = &smlm_bus_step[i];
+		bool known;
 
 		lead(s->state);
+		known = in_queue(THIRD);
 		SMLM_CHECK_EQ(unit, clients[THIRD].state, s->state);
 		happen(s->on, s->state);
 		SMLM_CHECK_EQ(unit, clients[THIRD].state, s->to);
@@ -228,6 +244,9 @@ test_steps(smlm_unit_t *unit)
 		    s->asks == SMLM_BUS_ASKS_START);
 		SMLM_CHECK_EQ(unit, seen.aborts, s->asks == SMLM_BUS_ASKS_ABORT);
 		SMLM_CHECK_EQ(unit, flags[THIRD].signaled, s->signals);
+		SMLM_CHECK_EQ(unit, s->moves, known == in_queue(THIRD) ?
+		    SMLM_BUS_MOVES_NOTHING : known ? SMLM_BUS_MOVES_LEAVES :
+		    SMLM_BUS_MOVES_JOINS);
 		SMLM_CHECK(unit, !seen.broken);
 	}
 }
@@ -270,20 +289,75 @@ test_openings(smlm_unit_t *unit)
 
 /* ------------------------------------------------- one client and another */
 
-/* Clients that always have the next operation ready take turns. */
+/*
+ * Clients that always have the next operation ready take turns in the order of
+ * acceptance, whatever their places are.
+ */
 static void
 test_turns(smlm_unit_t *unit)
 {
-	bus_open();
-	for (uint32_t i = 0; i < CLIENTS; i++)
-		SMLM_CHECK_EQ(unit, submit(i, 0), SMLM_BUS_LENT);
-	for (uint32_t i = 0; i < 3 * CLIENTS; i++) {
-		SMLM_CHECK_EQ(unit, seen.at_work, i % CLIENTS);
-		smlm_bus_report(&bus, 0, 0, 0);
-		SMLM_CHECK_EQ(unit, take(i % CLIENTS), SMLM_BUS_LENT);
-		SMLM_CHECK_EQ(unit, submit(i % CLIENTS, 0), SMLM_BUS_LENT);
+	static const uint32_t orders[][CLIENTS] = { { FIRST, SECOND, THIRD },
+		{ THIRD, SECOND, FIRST } };
+
+	for (uint32_t o = 0; o < COUNT(orders); o++) {
+		const uint32_t *order = orders[o];
+
+		bus_open();
+		for (uint32_t i = 0; i < CLIENTS; i++)
+			SMLM_CHECK_EQ(unit, submit(order[i], 0), SMLM_BUS_LENT);
+		for (uint32_t i = 0; i < 3 * CLIENTS; i++) {
+			const uint32_t client = order[i % CLIENTS];
+
+			SMLM_CHECK_EQ(unit, seen.at_work, client);
+			smlm_bus_report(&bus, 0, 0, 0);
+			SMLM_CHECK_EQ(unit, take(client), SMLM_BUS_LENT);
+			SMLM_CHECK_EQ(unit, submit(client, 0), SMLM_BUS_LENT);
+		}
+		SMLM_CHECK(unit, !seen.broken);
 	}
-	SMLM_CHECK(unit, !seen.broken);
+}
+
+/*
+ * A client that waits leaves the queue with what ends its wait, from the middle
+ * or the end, and has its next turn behind the one that waited with it.  One at
+ * the hardware stays there until the report, whatever ends its operation
+ * before, and nobody else starts.
+ */
+static void
+test_queue(smlm_unit_t *unit)
+{
+	/* The client whose operation ends, by its time or by a reset. */
+	for (uint32_t i = 0; i < 2 * CLIENTS; i++) {
+		const uint32_t ends = i / 2;
+		const uint32_t other = ends == SECOND ? THIRD : SECOND;
+		const bool at_work = ends == FIRST;
+		const bool timed = i % 2 == 0;
+
+		bus_open();
+		for (uint32_t c = 0; c < CLIENTS; c++)
+			SMLM_CHECK_EQ(unit, submit(c, c == ends ? 0 : 1),
+			    SMLM_BUS_LENT);
+		if (timed)
+			smlm_bus_expired(&bus, DUE);
+		else
+			smlm_bus_reset(&clients[ends]);
+		SMLM_CHECK_EQ(unit, in_queue(ends), at_work);
+		SMLM_CHECK_EQ(unit, take(ends),
+		    timed ? SMLM_BUS_TIMEOUT : SMLM_BUS_EMPTY);
+		SMLM_CHECK_EQ(unit, submit(ends, 1),
+		    at_work ? SMLM_BUS_BUSY : SMLM_BUS_LENT);
+		SMLM_CHECK_EQ(unit, seen.starts[other], 0);
+
+		smlm_bus_report(&bus, 0, 0, 1);
+		SMLM_CHECK(unit, !in_queue(FIRST));
+		SMLM_CHECK_EQ(unit, seen.at_work, other);
+		smlm_bus_report(&bus, 0, 0, 1);
+		SMLM_CHECK_EQ(unit, seen.at_work, at_work ? THIRD : ends);
+		SMLM_CHECK(unit, !smlm_bus_quiet(&bus));
+		smlm_bus_report(&bus, 0, 0, 1);
+		SMLM_CHECK(unit, smlm_bus_quiet(&bus) && bus.first == NULL);
+		SMLM_CHECK(unit, !seen.broken);
+	}
 }
 
 /*
@@ -365,10 +439,13 @@ test_late_reports(smlm_unit_t *unit)
 
 	/* What waited beyond its time does not start behind a report. */
 	SMLM_CHECK_EQ(unit, submit(SECOND, BOUND), SMLM_BUS_LENT);
+	SMLM_CHECK_EQ(unit, submit(THIRD, BOUND), SMLM_BUS_LENT);
 	smlm_bus_report(&bus, 0, 0, 2 * BOUND);
 	SMLM_CHECK_EQ(unit, seen.starts[SECOND], 1);
+	SMLM_CHECK_EQ(unit, seen.starts[THIRD], 0);
 	SMLM_CHECK_EQ(unit, take(FIRST), SMLM_BUS_LENT);
 	SMLM_CHECK_EQ(unit, take(SECOND), SMLM_BUS_TIMEOUT);
+	SMLM_CHECK_EQ(unit, take(THIRD), SMLM_BUS_TIMEOUT);
 	SMLM_CHECK(unit, smlm_bus_quiet(&bus) && !seen.broken);
 }
 
@@ -383,7 +460,6 @@ test_silent_part(smlm_unit_t *unit)
 	uint64_t now = 0;
 
 	bus_open();
-	bus.client_count = 2;
 	bus.turn_bound = TURN;
 	bus.answer_bound = 2 * (TURN + ABORT);
 	SMLM_CHECK_EQ(unit, submit(FIRST, now), SMLM_BUS_LENT);
@@ -542,6 +618,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_steps),
 	SMLM_UNIT_CASE(test_openings),
 	SMLM_UNIT_CASE(test_turns),
+	SMLM_UNIT_CASE(test_queue),
 	SMLM_UNIT_CASE(test_deadlines),
 	SMLM_UNIT_CASE(test_late_reports),
 	SMLM_UNIT_CASE(test_silent_part),

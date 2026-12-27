@@ -3,8 +3,8 @@
 # frozen_string_literal: true
 
 # The vectors of a shared bus, as a C header of test data: what spec/ownership
-# says that each event does to a client of the bus, whatever state it is in, and
-# what each opening answers there.
+# says that each event does to a client of the bus and to the bus's queue, whatever
+# state the client is in, and what each opening answers there.
 #
 #   ruby tools/gen/bus_vectors.rb DIR   smlm_bus_vectors.h
 #
@@ -36,13 +36,16 @@ module Gen
     # Every event in every state; one that is passed over leaves the state.
     def steps(model)
       asks = model.rows(:asks).to_h { [[_1.st, _1.on], _1.what] }
+      moves = model.rows(:moves).to_h { [[_1.st, _1.on], _1.move] }
       signals = model.rows(:signals).map { [_1.st, _1.on] }
       changes = model.rows(:step).map { [_1.st, _1.on, _1.to] }
       kept = model.rows(:stays).map { [_1.st, _1.on, _1.st] }
       (changes + kept).sort.map do |st, on, to|
         asked = asks.fetch([st, on], :nothing)
+        moved = moves.fetch([st, on], :nothing)
         "{ #{state(st)}, SMLM_BUS_ON_#{on.upcase}, #{state(to)}, " \
-          "SMLM_BUS_ASKS_#{asked.upcase}, #{signals.include?([st, on])} }"
+          "SMLM_BUS_ASKS_#{asked.upcase}, SMLM_BUS_MOVES_#{moved.upcase}, " \
+          "#{signals.include?([st, on])} }"
       end
     end
 
@@ -74,12 +77,19 @@ module Gen
         \t#{names(model, :request, 'ASKS_').join(",\n\t")},
         } smlm_bus_asks_t;
 
+        /* Whether the client joins or leaves the queue of the bus in a step. */
+        typedef enum {
+        \tSMLM_BUS_MOVES_NOTHING,
+        \t#{names(model, :move, 'MOVES_').join(",\n\t")},
+        } smlm_bus_moves_t;
+
         /* What an event does to a client, and whether the client is signaled. */
         typedef struct {
         \tsmlm_bus_state_t\tstate;
         \tsmlm_bus_event_t\ton;
         \tsmlm_bus_state_t\tto;
         \tsmlm_bus_asks_t\t\tasks;
+        \tsmlm_bus_moves_t\tmoves;
         \tbool\t\t\tsignals;
         } smlm_bus_step_t;
 

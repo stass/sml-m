@@ -351,7 +351,7 @@ target_include_directories(smlm_watch_traces INTERFACE ${smlm_watch_traces_dir})
 set(smlm_device_rows DeviceRuns_callback_kept DeviceRuns_ends_beside
     DeviceRuns_ends_at_work DeviceRuns_ends_in_a_call
     DeviceRuns_ends_in_nested DeviceRuns_ends_twice DeviceRuns_given_up
-    DeviceRuns_late_report DeviceRuns_old_work_first)
+    DeviceRuns_in_order DeviceRuns_late_report DeviceRuns_old_work_first)
 list(TRANSFORM smlm_device_rows APPEND .cfg OUTPUT_VARIABLE smlm_device_cfgs)
 list(TRANSFORM smlm_device_cfgs PREPEND ${smlm_root}/spec/tla/)
 set(smlm_device_traces_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/device_traces)
@@ -3461,17 +3461,21 @@ smlm_deadline_seeds(test_scoped_ends ${scoped_end_seeds})
 
 # The seeded faults of the bus that clients share (ports/bus/bus.c), each of which
 # passes only if the named case fails: room lent while the hardware is not quiet; a
-# reset that leaves a lent span lent; an expiry that answers whatever it finds; turns
-# in a fixed order; and a turn that ends with the answer's bound alone.  The first
-# three fail the model's executions.  Two more are planted in test_bus_finish.c
+# reset that leaves a lent span lent; an expiry that answers whatever it finds; the
+# client of the lowest place first; a waiting client that its reset leaves in the
+# queue; one at the hardware that leaves it at its timeout, before the report; and a
+# turn that ends with the answer's bound alone.  Those that fail the model's
+# executions too are planted there as well.  Two more are planted in test_bus_finish.c
 # itself: a controller whose abort cuts a transfer that would end by itself, and a
 # holder's end that leaves its waiting exchange in line.
 foreach(row IN ITEMS "QUIET_UNTESTED|test_scoped_ends|test_model_traces"
     "SPAN_OVER_RESET|test_scoped_ends|test_model_traces"
     "EXPIRY_TRUSTED|test_scoped_ends|test_model_traces"
+    "LOWEST_FIRST|test_scoped_ends|test_model_traces"
     "QUIET_UNTESTED|test_bus|test_openings"
     "SPAN_OVER_RESET|test_bus|test_reset"
-    "EXPIRY_TRUSTED|test_bus|test_steps" "FIXED_ORDER|test_bus|test_turns"
+    "EXPIRY_TRUSTED|test_bus|test_steps" "LOWEST_FIRST|test_bus|test_turns"
+    "WAITING_STAYS|test_bus|test_queue" "GONE_AT_TIMEOUT|test_bus|test_queue"
     "TURN_UNBOUNDED|test_bus|test_silent_part"
     "QUIET_UNTESTED|test_bus_finish|test_end_on_the_wire"
     "ABORT_CUTS|test_bus_finish|test_end_on_the_wire"

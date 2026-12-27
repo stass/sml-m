@@ -303,8 +303,7 @@ renew(void)
 		    i * device->place_bytes, address, NULL,
 		    SMLM_KINDS_END_I2c_device_cancel);
 	}
-	bus = (smlm_bus_t){ .driver = &controller, .clients = clients,
-	    .client_count = I2C_PARTS, .turn_bound = TURN,
+	bus = (smlm_bus_t){ .driver = &controller, .turn_bound = TURN,
 	    .answer_bound = ROUND };
 }
 

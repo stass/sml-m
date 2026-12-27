@@ -87,11 +87,11 @@ answer_open(void *state, uint32_t first, uint32_t second, uint32_t third,
 	}
 }
 
-/* The turn is the reported transfer's until the bus has the report. */
+/* The transfer is of the first in the queue until the bus has the report. */
 void
 smlm_i2c_report(smlm_bus_t *bus, uint32_t error, uint64_t now)
 {
-	const uint32_t arrived = bus->clients[bus->last].wanted;
+	const uint32_t arrived = bus->first->wanted;
 
 	smlm_bus_report(bus, error, error == 0 ? arrived : 0, now);
 }

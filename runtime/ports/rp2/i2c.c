@@ -75,8 +75,6 @@ static struct {
 } work = {
 	.bus = {
 		.driver = &driver,
-		.clients = smlm_rp2_i2c_parts,
-		.client_count = SMLM_RP2_I2C_PARTS,
 		.turn_bound = TURN_US,
 		.answer_bound = ANSWER_US
 	},

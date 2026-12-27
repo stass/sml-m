@@ -401,8 +401,7 @@ bus_open(void)
 		    .bytes = spans[c - 1], .ready = &flags[c - 1],
 		    .told = c == NATIVE ? tell_native : NULL,
 		    .size = sizeof(bytes), .part = c };
-	bus = (smlm_bus_t){ .driver = &driver, .clients = clients,
-	    .client_count = CLIENTS, .turn_bound = BOUND,
+	bus = (smlm_bus_t){ .driver = &driver, .turn_bound = BOUND,
 	    .answer_bound = BOUND };
 	memset(flags, 0, sizeof(flags));
 	bus_time = at_work = 0;
@@ -766,6 +765,9 @@ transfer_ends(uint32_t client, bool running)
 {
 	EXPECT(at_work == client);
 	EXPECT(aborted == !running);
+	/* The case has failed and goes on; the bus is owed no such report. */
+	if (at_work == 0)
+		return;
 	at_work = 0;
 	smlm_bus_report(&bus, 0, sizeof(bytes), bus_time);
 }

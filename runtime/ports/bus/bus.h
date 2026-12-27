@@ -13,12 +13,12 @@
  * It has one operation at a time: what it sends is written into the client's
  * own bytes, and what comes back is read there.  Accepting it is what puts it
  * in line for the bus, never the writing before, so a client that dawdles
- * over its bytes delays nobody.  Clients take turns, each waiting for at most
- * one operation of every other.  An accepted operation has one outcome within
- * the bus's bounds, which is kept until it is taken or the client is reset.
- * Nothing starts on the hardware before it has reported the end of the
- * operation before, also where that one has been answered or its holder is
- * gone.
+ * over its bytes delays nobody.  Clients have their turns in the order of
+ * acceptance, each waiting for at most one operation of every other.  An
+ * accepted operation has one outcome within the bus's bounds, which is kept
+ * until it is taken or the client is reset.  Nothing starts on the hardware
+ * before it has reported the end of the operation before, also where that one
+ * has been answered or its holder is gone.
  */
 
 #ifndef SMLM_BUS_H
@@ -70,7 +70,8 @@ typedef enum smlm_bus_state {
  * A client.  A board states the first group; part is the driver's, which says
  * where on the bus the client's operations go, and does not change while one
  * is accepted.  A driver reads the second group from a start to its report,
- * and the rest is the bus's alone.
+ * and the rest is the bus's alone, which looks at a client only in a call that
+ * is handed it or while the client is in its queue.
  *
  * told is for native code, and null for a device: it is called with the
  * answer of each operation, SMLM_BUS_LENT with a reply of count bytes, which
@@ -91,30 +92,31 @@ struct smlm_bus_client {
 	uint32_t	 wanted;	/* bytes to receive, at most size */
 
 	uint64_t	 deadline;
+	smlm_bus_client_t *next;	/* the one behind it in the queue */
 	uint32_t	 error;		/* of FAILED and TIMED_OUT */
 	smlm_bus_state_t state;
 	bool		 lent;
 };
 
 /*
- * A bus: its driver, its clients and two bounds in ticks, which a board
- * states.  last is the place of the client that had the turn last, and has it
- * still while the hardware is not quiet.
+ * A bus: its driver and two bounds in ticks, which a board states, and the
+ * queue of the clients that wait or are at the hardware, linked by next in the
+ * order of acceptance.  first is the one at the hardware.  Where the bus is
+ * quiet it is null, and the bus knows no client.  Behind the bounds a board
+ * leaves a bus cleared.
  *
  * turn_bound is the longest that an operation is at the hardware before it is
  * aborted, and answer_bound the longest from its acceptance to its answer,
- * the wait for the turn included.  With answer_bound at least client_count
- * times the sum of turn_bound and the time from there to the report of the
- * abort, every operation has its whole time at the hardware, whatever the
- * parts of the other clients do.
+ * the wait for the turn included.  With answer_bound at least as many times the
+ * sum of turn_bound and the time from there to the report of the abort as the
+ * bus has clients, every operation has its whole time at the hardware, whatever
+ * the parts of the other clients do.
  */
 struct smlm_bus {
 	const smlm_bus_driver_t	*driver;
-	smlm_bus_client_t	*clients;
-	uint32_t		 client_count;	/* at least 1 */
 	uint32_t		 turn_bound;
 	uint32_t		 answer_bound;
-	uint32_t		 last;
+	smlm_bus_client_t	*first;
 };
 
 /*
@@ -188,7 +190,8 @@ smlm_device_reset_t	smlm_bus_reset;
  * behind them can lie what an earlier holder left.  The context that calls
  * it, or smlm_bus_expired, rings the port's doorbell afterwards.  The next
  * operation may have been started when it returns, so the driver has done
- * with its interrupt before it calls.
+ * with its interrupt before it calls.  A report without a start is the driver's
+ * fault, which the bus does not check for.
  */
 void	smlm_bus_report(smlm_bus_t *bus, uint32_t error, uint32_t count,
 	    uint64_t now);
