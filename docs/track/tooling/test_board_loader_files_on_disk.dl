@@ -1,0 +1,12 @@
+item(id: :test_board_loader_files_on_disk, title: "test_board writes the files of each command into a directory of /tmp", severity: :low) {
+  body(text: """
+    Each command that the test runs makes a directory of /tmp, and smlm's code writes the
+    image, the header and the board's identification there, which the model of picotool
+    reads and writes by name. The test took 0.2 seconds with some 240 commands, but on a host
+    whose /tmp shares a busy file system each of these files can wait for what others write, as the
+    files of its words did before they went to memory. These cannot go to memory in the same way:
+    picotool is given paths. Worth a change only if the test is seen to be slow: one directory
+    for the whole test would leave out most of the work.
+  """).
+  tag(name: :simplify).
+}

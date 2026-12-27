@@ -6,4 +6,5 @@ item(id: :soak_reader_deadline_under_load, title: "The soak reader's own test fa
     Wanted: a stand-in whose end depends on no deadline, or a deadline of its own that no load meets.
   """).
   tag(name: :simplify).
+  closed(as: :done, note: "The stand-in made 20,000 unbuffered writes to a file, which slow down beside processes that write much to the same ZFS pool: 1.52 s beside 40 of them, 0.06 s without. That this took the 60 s of the report is probable, not shown: they were not reached again. The stand-in for the truncated file now makes one write, the loud one 1,001, and the reader gives neither a deadline.").
 }

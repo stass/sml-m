@@ -131,6 +131,16 @@ static char	words[2048];
 static uint8_t	image[3 * ERASE_BYTES + 77];
 static uint8_t	earlier[2 * ERASE_BYTES];
 
+/*
+ * A file for words, in memory: a test opens hundreds of them, and in a
+ * directory for temporary files each would wait for all that others do there.
+ */
+static FILE *
+words_open(void)
+{
+	return (fmemopen(NULL, sizeof(words), "w+"));
+}
+
 /* ---- the stand-in for the firmware --------------------------------------- */
 
 /* The program that the board starts, which its firmware decides as it does. */
@@ -477,7 +487,7 @@ static int
 choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
     void *watched)
 {
-	FILE *const f = tmpfile();
+	FILE *const f = words_open();
 
 	(void)context;
 	model.questions++;
@@ -576,7 +586,7 @@ fares(void *context, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
 	const size_t used = strlen(model.heard);
-	FILE *const f = tmpfile();
+	FILE *const f = words_open();
 
 	(void)context;
 	if (f == NULL)
@@ -690,7 +700,7 @@ command(const uint8_t *bytes, size_t size)
 	(void)rmdir(model.directory);
 
 	memset(words, 0, sizeof(words));
-	f = tmpfile();
+	f = words_open();
 	if (f != NULL) {
 		board_say(f, &outcome, "0.2");
 		rewind(f);
@@ -1779,7 +1789,7 @@ static void
 test_found_words(smlm_unit_t *unit)
 {
 	smlm_slot_identity_t identity = { .format = 1 };
-	FILE *const f = tmpfile();
+	FILE *const f = words_open();
 
 	SMLM_CHECK(unit, f != NULL);
 	strcpy(identity.board.untrusted, "KB\\2040");

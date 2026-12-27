@@ -508,7 +508,11 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	add_executable(test_board ${smlm_root}/tools/smlm/test/test_board.c)
 	target_include_directories(test_board PRIVATE test)
 	target_link_libraries(test_board PRIVATE smlm_board smlm_unit)
-	add_test(NAME test_board COMMAND test_board)
+	# This test and the next keep the files of their words in memory.  TMPDIR
+	# names no directory, so a tmpfile() in one fails it (but not with glibc, whose
+	# tmpfile() ignores TMPDIR).
+	add_test(NAME test_board COMMAND ${CMAKE_COMMAND} -E env
+	    TMPDIR=/nonexistent $<TARGET_FILE:test_board>)
 	# The same over a serial port: a desk whose board is the ready-made
 	# firmware's load mode, behind two wires.
 	set(smlm_desk ${smlm_root}/tools/smlm/test/serial_desk.c
@@ -520,9 +524,6 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    smlm_board smlm_loader smlm_unit)
 	target_compile_definitions(test_serial_board PRIVATE
 	    "SMLM_FUZZ_SERIAL_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/serial_board\"")
-	# The test keeps its files in memory.  TMPDIR names no directory, so a
-	# tmpfile() in it fails the test (but not with glibc, whose tmpfile()
-	# ignores TMPDIR).
 	add_test(NAME test_serial_board COMMAND ${CMAKE_COMMAND} -E env
 	    TMPDIR=/nonexistent $<TARGET_FILE:test_serial_board>)
 	add_executable(test_project ${smlm_root}/tools/smlm/test/test_project.c)

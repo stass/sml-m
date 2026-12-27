@@ -283,11 +283,11 @@ module Soak
   end
 
   # Runs argv, never through a shell, with its output in the file log, and
-  # kills it once deadline seconds have passed; then echoes the file.  A
-  # file, not a pipe: what the program wrote is there whether or not anything
-  # read it in time.  Both streams share one open file, so their lines stay
-  # in the order written.  The output is read as bytes, so no byte a program
-  # writes can stop the run.
+  # kills it once deadline seconds have passed (nil: never); then echoes the
+  # file.  A file, not a pipe: what the program wrote is there whether or not
+  # anything read it in time.  Both streams share one open file, so their lines
+  # stay in the order written.  The output is read as bytes, so no byte a
+  # program writes can stop the run.
   def run(argv, log:, deadline:, env: {})
     puts "$ #{Shellwords.join(argv)}", "  output: #{log}"
     program = [argv.first, argv.first]
