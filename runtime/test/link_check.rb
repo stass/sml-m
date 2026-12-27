@@ -41,7 +41,9 @@
 # asserting on the sections themselves.
 #
 # CTest runs this file with OBJDUMP and archives in the environment:
-# SMLM_RUNTIME, the runtime, which must break no rule; SMLM_IMPORTS, the
+# SMLM_RUNTIME, the runtime, which must break no rule, or, where
+# SMLM_HELPERS_UNQUALIFIED says that the build qualifies none of its helpers,
+# unqualified_helper alone and by each of them; SMLM_IMPORTS, the
 # archive of link_imports.c built with the runtime's flags; and one seed
 # archive per fault (link_seeds/), each breaking one rule alone, which proves
 # the rule bites.
@@ -222,6 +224,9 @@ end
 
 class TestLinkCheck < Minitest::Test
   HELPERS = ENV.key?("SMLM_FLOAT_HELPERS") ? LinkCheck.helpers(ENV.fetch("SMLM_FLOAT_HELPERS")) : []
+  # A build that qualifies none of its helpers says so, and the rule on them is
+  # then all that its archive breaks, by each of them.
+  UNQUALIFIED = ENV.key?("SMLM_HELPERS_UNQUALIFIED") ? HELPERS.map { [:unqualified_helper, _1.name] } : []
 
   def findings(variable, helpers: [])
     LinkCheck.findings(ENV.fetch(variable), objdump: ENV.fetch("OBJDUMP"),
@@ -232,19 +237,19 @@ class TestLinkCheck < Minitest::Test
     findings(variable, helpers:).map { |finding| [finding.rule, finding.symbol] }
   end
 
-  def test_runtime_breaks_no_rule
-    assert_equal [], rules_broken("SMLM_RUNTIME", helpers: HELPERS)
+  def test_runtime_breaks_no_rule_but_the_declared
+    assert_equal UNQUALIFIED, rules_broken("SMLM_RUNTIME", helpers: HELPERS)
   end
 
   # A helper the list names that the runtime does not reference.
   def test_extra_helper_breaks_unused_helper
     unreferenced = LinkCheck::Helper.new("__aeabi_unreferenced", true)
-    assert_equal [[:unused_helper, "__aeabi_unreferenced"]],
+    assert_equal [[:unused_helper, "__aeabi_unreferenced"], *UNQUALIFIED],
                  rules_broken("SMLM_RUNTIME", helpers: HELPERS + [unreferenced])
   end
 
   # The build's own list with its first helper marked unqualified.
-  unless HELPERS.empty?
+  if HELPERS.any?(&:qualified)
     def test_unqualified_helper_breaks_unqualified_helper
       Dir.mktmpdir do |dir|
         path = File.join(dir, "helpers.txt")
