@@ -5285,6 +5285,13 @@ Run from repo root.
   file w/ a gap needs whole sectors. Board case: `rp2040_ready_suite.rb`
   loads the file w/ `picotool`; the drive RPI-RP2 does not mount on the
   Mac the board hangs on (its mount is refused).
+* RP2350 revision A2 hangs on some lists of blocks in flash, BOOT held too:
+  `tools/board/rp2350_rom_search.rb` = model of its ROM's search (rules by
+  ROM file + line in its head); `ruby tools/board/rp2350_installation.rb
+  FILE.uf2 [EARLIER.uf2 ...]` = every cut state of an installation over it,
+  exit 1 on a hang or a file the ROM does not take. Run on every new RP2350 firmware file before an A2
+  board's flash is written. Tests `test_rp2350_{rom_search,installation}.rb`
+  (`check-runner`); flash contents in `rp2350_flash_cases.rb`.
 * Soak: `make soak CC=<clang w/ libFuzzer> BUILD=DIR` (Mac: Homebrew
   `/usr/local/opt/llvm/bin/clang`; FreeBSD: `clang23`; Apple clang
   refused at configure; CC change -> remove `DIR/runtime/soak`).
