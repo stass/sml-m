@@ -305,5 +305,45 @@ desk.caught("the last note left sounding", "tune",
 desk.caught("notes that nothing holds", "tune",
             library: { "tone" => { "Int.max (0, length)" => "Int.min (0, length)" } }, &plays_once)
 
+# The runner's button bounces, up and down by turns, and is held from the sixth look
+# on, so a second look in a row finds it down at the seventh.  The light goes on there
+# and stays.
+# 0 button, 1 lamp.
+switches = lambda do |acts|
+  looks = acts.calls(0, 0).map { |_, (level)| level }
+  lit = acts.calls(1, 0).map { |(on), _| on == 1 }
+  if looks.first(8) != [1, 0, 1, 0, 1, 0, 0, 0] then "the looks are #{looks.first(8)}"
+  elsif lit.size < 20 || lit.index(true) != 6 || !lit.drop(6).all? then "the light is on at #{lit.first(20)}"
+  end
+end
+an_edge = { "button" => { "step (Up, true) = Closing" => "step (Up, true) = Pressed",
+                         "step (Pressed, false) = Opening" => "step (Pressed, false) = Up" } }
+desk.holds("switch", &switches)
+desk.caught("each contact a press", "switch", library: an_edge, &switches)
+desk.caught("the level turned", "switch",
+            library: { "button" => { "not (Pin.read button)" => "Pin.read button" } }, &switches)
+
+# The one press draws one picture: 0 button, 1 led.
+lights_up = lambda do |acts|
+  frames = acts.frames(1)
+  "it shows #{frames.first(5)}" unless frames == [[0x00283C] * PIXELS]
+end
+desk.holds("button", &lights_up)
+desk.caught("each contact a press", "button", library: an_edge, &lights_up)
+
+# The first process looks at the button while the second plays.
+plays_beside = lambda do |acts|
+  looks = acts.timed_calls(0, 0).map(&:first)
+  longest = looks.each_cons(2).map { |from, to| to - from }.max
+  if longest.nil? || longest > 20 then "between two looks pass #{longest}"
+  else switches.call(acts) || chime.call(acts.timed_calls(0, 0, process: 1))
+  end
+end
+desk.holds("melody", &plays_beside)
+desk.caught("the tune in the process of the button", "melody",
+            project: { "\n[[process]]\nentry = \"music\"\n" => "" },
+            program: { "lamp : Pin.output}, _) =\n" => "lamp : Pin.output, speaker : Pwm.output}, _) =\n  play speaker before\n" },
+            &plays_beside)
+
 exit 1 if desk.failures.positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"

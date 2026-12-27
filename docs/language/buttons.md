@@ -55,13 +55,56 @@ Never put more on a pin than the board's own supply gives, 3.3 V on most boards.
 ## One press, several changes
 
 The metal of a button bounces: for some milliseconds after a press it closes and opens
-again. SMLMicro shows your program what the pin does and hides nothing. An LED that
-follows the button is not bothered. A program that **counts** presses would count too
-many, so it waits until the button has come to rest: at `Changed` it asks for a message
-to itself 20 ms later, and reads the pin then.
-[`examples/button`](../../examples/button/button.sml) does that in a few lines.
+again, and once more as you let go. SMLMicro shows your program what the pin does and
+hides nothing. The LED above is not bothered. A program that does something at **each
+press** would do it several times.
 
-A press that is over within those 20 ms is then missed, which takes a very quick finger.
+The library `button` knows about it. Name it above the tables of the project file:
+
+```toml
+libraries = ["button"]
+
+[devices]
+button = { at = "D5", pull = "up" }
+lamp = "D7"
+```
+
+In this program, [`examples/switch`](../../examples/switch/switch.sml), each press
+switches the lamp once, however the metal bounces and however long you hold the button:
+
+```sml
+fun run (button, lamp, state, lit) =
+  let
+    val state = Button.step (state, Button.down button)
+    val lit = if Button.pressed state then not lit else lit
+  in
+    Pin.set (lamp, lit);
+    Process.sleep (Time.fromMilliseconds 10);
+    run (button, lamp, state, lit)
+  end
+
+fun main ({button : Pin.input, lamp : Pin.output}, _) =
+  run (button, lamp, Button.released, false)
+```
+
+* The program looks at the button a hundred times a second. `Button.step` takes the state
+  so far and what this look found, and gives the next state. The first state is
+  `Button.released`.
+* The button counts as down once two looks in a row have found it down. In the state of
+  that look, and in no other, `Button.pressed` is `true`. A press that no two
+  looks in a row find is missed: one shorter than about 20 ms, which takes a very quick
+  finger, or a longer one where a turn of the loop has more work to do.
+* The library keeps nothing: the program hands the state from look to look. Two buttons are
+  two states.
+* `Button.down` is for a button between its pin and ground. For one to the supply, write
+  `Pin.read button` in its place.
+
+So there are two ways, and what the program does decides:
+
+| The program | Way |
+|---|---|
+| does something as long as the button is held, or follows a switch | `Process.watch`, and `Pin.read` at each message. It uses no time while nothing happens |
+| does something once for each press | `Button.step`, at each turn of a loop that sleeps for 10 ms. The same loop can read a knob or a second button |
 
 ## Which boards
 
@@ -96,7 +139,7 @@ The KB2040's own button, printed `BOOT`, is one that your program can read, with
 `button = { at = "BOOT", pull = "up" }`. The boards allow their buttons no other pull. If you
 hold `BOOT` down while the board starts, the board waits for new firmware instead of running
 your program. [`examples/button`](../../examples/button/button.sml) is written for this
-board: each press lights its own color LED or puts it out.
+board and needs no wire: each press lights its own color LED or puts it out.
 
 The Nordic board prints `BUTTON 0` to `BUTTON 3` beside its four. In the project file they
 have no space, and the pull is `"up"` here too:

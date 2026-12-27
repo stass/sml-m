@@ -243,9 +243,10 @@ The program stays on the board and starts again whenever the board has power.
 - **A servo is one line away.** With `libraries = ["servo"]` in its project file,
   [examples/knob](examples/knob/knob.sml) turns a servo as far as a knob is
   turned.
-- **A tune and a rainbow.** The libraries `tone` and `strip` do what
-  [examples/tune](examples/tune/tune.sml) and
-  [examples/rainbow](examples/rainbow/rainbow.sml) show, each in a few lines.
+- **A tune, a rainbow, a press of a button.** The libraries `tone`, `strip` and `button`
+  do what [examples/tune](examples/tune/tune.sml),
+  [examples/rainbow](examples/rainbow/rainbow.sml) and
+  [examples/button](examples/button/button.sml) show, each in a few lines.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new

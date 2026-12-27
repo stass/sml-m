@@ -1,7 +1,6 @@
 # The button is named as the board prints it, the LED as the board's pinout does.
+libraries = ["button", "strip"]
+
 [devices]
 button = { at = "BOOT", pull = "up" }  # held high until a press joins it to ground
 led = "NEOPIXEL"
-
-[[process]]
-entry = "main"

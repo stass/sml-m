@@ -349,6 +349,29 @@ let pulses_of_a_servo =
   "fun is (degrees, width) = if Servo.width degrees = width then () else General.unreachable ()\n\
    val () = List.app is [(~1, 500000), (0, 500000), (90, 1500000), (180, 2500000), (181, 2500000)]\n"
 
+(* Of each row of looks at a button, 1 where it is down, the looks that make a press,
+   counted from 1. *)
+let presses_of_a_button =
+  "fun presses (state, number, looks) =\n\
+  \  case looks of\n\
+  \    [] => []\n\
+  \  | look :: rest =>\n\
+  \      let val state = Button.step (state, look = 1)\n\
+  \      in if Button.pressed state then number :: presses (state, number + 1, rest)\n\
+  \         else presses (state, number + 1, rest) end\n\
+   fun is (looks, expected) =\n\
+  \  case List.collate Int.compare (presses (Button.released, 1, looks), expected) of\n\
+  \    EQUAL => ()\n\
+  \  | _ => General.unreachable ()\n\
+   val () = List.app is\n\
+  \  [ ([1, 0, 1, 0, 1, 1, 1, 1], [6])   (* it bounces as it closes *)\n\
+  \  , ([0, 1, 1, 1, 1, 1, 1, 1], [3])   (* held *)\n\
+  \  , ([1, 1, 0, 1, 0, 1, 0, 0], [2])   (* it bounces as it is let go *)\n\
+  \  , ([1, 1, 0, 1, 1, 0, 1, 1], [2])   (* one look alone finds it up *)\n\
+  \  , ([1, 1, 0, 0, 1, 1, 0, 0], [2, 6])\n\
+  \  , ([1, 1, 1], [2])                  (* down from the first look *)\n\
+  \  , ([0, 1, 0, 0, 1, 0, 0], []) ]     (* shorter than two looks *)\n"
+
 let colors_of_a_rainbow =
   "fun is (step, pixel, color) =\n\
   \  if Strip.rainbow step pixel = color then () else General.unreachable ()\n\
@@ -501,6 +524,12 @@ let () =
       ( "shipped",
         [ case "the pulses of a servo"
             (holds_and_catches "servo" pulses_of_a_servo ("most = 2500000", "most = 2400000"));
+          case "the presses of a button"
+            (holds_and_catches "button" presses_of_a_button
+               ("step (Up, true) = Closing", "step (Up, true) = Pressed"));
+          case "a bounce at the release"
+            (holds_and_catches "button" presses_of_a_button
+               ("step (Pressed, false) = Opening", "step (Pressed, false) = Up"));
           case "the colors of a rainbow"
             (holds_and_catches "strip" colors_of_a_rainbow ("8 * pixel", "9 * pixel"));
           case "a strip that sends" a_strip_that_sends;

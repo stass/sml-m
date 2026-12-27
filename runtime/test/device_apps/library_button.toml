@@ -1,0 +1,9 @@
+libraries = ["button"]
+
+[devices]
+button = { at = "D7", pull = "up" }
+led = "D5"
+
+[[process]]
+entry = "main"
+heap_space_bytes = 2048

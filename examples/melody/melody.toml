@@ -1,0 +1,16 @@
+# On the KB2040: a passive piezo buzzer between D9 and GND, a button between D5 and
+# GND, and an LED with its resistor between D7 and GND.  A magnetic buzzer or a
+# loudspeaker has a coil, which draws more than a pin gives, and needs an amplifier.
+libraries = ["button", "tone"]
+
+[devices]
+button = { at = "D5", pull = "up" }
+lamp = "D7"
+speaker = { at = "D9", end = "low" }
+
+# One table for each process: the function that it starts in.
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "music"

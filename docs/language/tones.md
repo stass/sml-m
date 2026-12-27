@@ -37,6 +37,23 @@ This is [`examples/tune`](../../examples/tune/tune.sml), the chime of a clock at
   `Tone.set (speaker, 0)` is silence.
 * A pitch goes from 20 to 20,000 hertz. One below or above is held to these.
 
+## A tune while the program does something else
+
+Give the tune a process of its own. [`examples/melody`](../../examples/melody/melody.sml)
+plays its tune over and over in one process, and in another each press of a button
+switches a lamp, also in the middle of a note. Its project file has a table for each:
+
+```toml
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "music"
+```
+
+A program that writes one such table writes them all: without the first, `main` would not
+start.
+
 ## What to wire
 
 * A passive piezo buzzer goes straight between the pin and ground. An active one, which
