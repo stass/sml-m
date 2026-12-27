@@ -1,53 +1,17 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The build for a 32-bit RISC-V core, which is a core's and no board's: the
-# runtime archive under each dispatch strategy with the link check on each, and
-# firmware for QEMU's virt machine that runs the ports' shared tests, over each
-# strategy.  Configured by the top-level Makefile's check-riscv32 with
-# toolchain.cmake and SMLM_PORT=riscv32.  QEMU tests architecture, never timing;
-# and it carries out a load or a store that is not aligned, on which the core
-# that toolchain.cmake names faults.
+# The tests of the Hazard3 on an emulated machine: the runtime archive as the
+# core's directory builds and checks it (hazard3/core.cmake), and firmware for
+# QEMU's virt machine that runs the ports' shared tests, over each strategy.
+# Configured by the top-level Makefile's check-riscv32 with toolchain.cmake and
+# SMLM_PORT=riscv32.  QEMU tests architecture, never timing; it has no model of the
+# chip; and it carries out a load or a store that is not aligned, on which the core
+# faults.
 
-if(NOT SMLM_CORE_SQRT STREQUAL none OR NOT SMLM_NO_BORROW_FLAG
-    OR SMLM_PORT_SHARED_WORDS)
-	message(FATAL_ERROR "This core has no square root instruction and no "
-	    "borrow flag, and has atomic instructions: configure with "
-	    "ports/riscv32/toolchain.cmake, which sets SMLM_CORE_SQRT to none "
-	    "and SMLM_NO_BORROW_FLAG, and not SMLM_PORT_SHARED_WORDS")
-endif()
-if(NOT smlm_dispatch_offered STREQUAL "switch;goto;tail")
-	message(FATAL_ERROR "${CMAKE_C_COMPILER} builds the dispatch strategies "
-	    "${smlm_dispatch_offered} for this core, where all three are expected")
-endif()
+include(${PROJECT_SOURCE_DIR}/ports/${SMLM_CORE}/core.cmake)
 
 find_program(SMLM_LLD NAMES ld.lld REQUIRED)
 find_program(SMLM_QEMU NAMES qemu-system-riscv32 REQUIRED)
-
-# The floating-point helpers this archive references, which the link check admits
-# and no other.
-set(SMLM_HELPERS_UNQUALIFIED ON)
-set(SMLM_FLOAT_HELPERS ${CMAKE_CURRENT_SOURCE_DIR}/float_helpers.txt)
-set(SMLM_SANITIZE OFF)
-include(${PROJECT_SOURCE_DIR}/test/link_check.cmake)
-
-# The helper routines that the archive leaves to a firmware's link, from the
-# source of compiler-rt's builtins, whose code for this core is the portable C.
-set(SMLM_BUILTINS "" CACHE PATH
-    "The builtins of LLVM's source: compiler-rt/lib/builtins")
-if(NOT EXISTS "${SMLM_BUILTINS}/adddf3.c")
-	message(FATAL_ERROR "The firmware links the helper routines that it "
-	    "compiles from LLVM's source: set SMLM_BUILTINS to its "
-	    "compiler-rt/lib/builtins (make fetch-riscv32 fetches it)")
-endif()
-add_library(smlm_virt_builtins STATIC)
-foreach(source IN ITEMS adddf3 addsf3 comparedf2 comparesf2 divdf3 divdi3 divsf3
-    extendsfdf2 fixdfsi fixsfsi floatsidf floatsisf fp_mode moddi3 muldf3 mulsf3
-    subdf3 subsf3 truncdfsf2 udivdi3 udivmoddi4 umoddi3)
-	target_sources(smlm_virt_builtins PRIVATE ${SMLM_BUILTINS}/${source}.c)
-endforeach()
-# Outside code: neither the runtime's warnings nor its language.
-set_property(TARGET smlm_virt_builtins PROPERTY COMPILE_OPTIONS
-    -ffreestanding -ffunction-sections -w)
 
 set(SMLM_APP_IMAGES "" CACHE FILEPATH
     "The app test's programs, app_images.c as app_images.rb wrote it")
@@ -63,12 +27,13 @@ include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
 set(shared ${PROJECT_SOURCE_DIR}/ports/arm-m)
 set(shared_test port_test_virt.c ${shared}/port_test.c)
 
-# The machine: one core of the instruction set that toolchain.cmake names, with
-# a protection unit of the size and the grain that it has there, entered where
-# the firmware is loaded.
-set(cpu rv32i m=on a=on zicsr=on zifencei=on zba=on zbb=on zbs=on zbkb=on zca=on
-    zcb=on zcmp=on mmu=off pmp=on num-pmp-regions=8 pmp-granularity=32)
-list(JOIN cpu "," cpu)
+# The machine: one core of the instruction set that the compiler is given, with a
+# protection unit of the size and the grain that the Hazard3 has in the RP2350,
+# entered where the firmware is loaded.
+list(TRANSFORM SMLM_CORE_EXTENSIONS APPEND =on OUTPUT_VARIABLE extensions)
+list(JOIN extensions "," extensions)
+set(cpu "rv32i,m=on,a=on,${extensions},mmu=off")
+string(APPEND cpu ",pmp=on,num-pmp-regions=8,pmp-granularity=32")
 set(machine --qemu ${SMLM_QEMU} --machine virt --argument=-cpu
     --argument=${cpu} --argument=-bios --argument=none)
 
@@ -76,17 +41,18 @@ set(machine --qemu ${SMLM_QEMU} --machine virt --argument=-cpu
 # takes nothing implicitly, and the linker script asserts the runtime's writable
 # sections empty.
 function(smlm_virt_firmware name strategy)
-	add_executable(${name} startup.c clock.c memory.c ${ARGN})
+	add_executable(${name} startup.c clock.c ${SMLM_CORE_SOURCES} ${ARGN})
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING})
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
-	    ${shared} ${smlm_scripted} ${smlm_float_step_dir}
+	    ${PROJECT_SOURCE_DIR}/ports/${SMLM_CORE} ${shared}
+	    ${smlm_scripted} ${smlm_float_step_dir}
 	    ${PROJECT_SOURCE_DIR}/src)
 	set(runtime smlmicro)
 	if(NOT strategy STREQUAL SMLM_DISPATCH)
 		set(runtime smlmicro_${strategy})
 	endif()
 	target_link_libraries(${name} PRIVATE ${runtime} smlm_trace_readers
-	    smlm_run_lines smlm_tables smlm_virt_builtins)
+	    smlm_run_lines smlm_tables smlm_hazard3_builtins)
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
 	    -Wl,-T,${CMAKE_CURRENT_SOURCE_DIR}/virt.ld -Wl,--gc-sections
 	    -Wl,-Map,$<TARGET_FILE:${name}>.map)
@@ -145,7 +111,7 @@ smlm_virt_firmware(virt_stack ${SMLM_DISPATCH} test_stack.c)
 smlm_virt_test(virt_stack 3 "fault: cause 00000007 at [0-9a-f]+ value 808f")
 smlm_virt_firmware(virt_stack_seed_unlocked_guard ${SMLM_DISPATCH} test_stack.c)
 target_compile_definitions(virt_stack_seed_unlocked_guard PRIVATE
-    SMLM_VIRT_SEED_UNLOCKED_GUARD)
+    SMLM_HAZARD3_SEED_UNLOCKED_GUARD)
 smlm_virt_test(virt_stack_seed_unlocked_guard 1
     "stack: written below its end")
 

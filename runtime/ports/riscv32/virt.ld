@@ -23,6 +23,10 @@ SMLM_VIRT_TRAP_STACK_BYTES = 1K;
 SMLM_VIRT_FAST_BYTES = 512K;
 
 smlm_virt_guard_start = ORIGIN(GUARD);
+smlm_virt_guard_end = ORIGIN(GUARD) + LENGTH(GUARD);
+ASSERT((LENGTH(GUARD) & (LENGTH(GUARD) - 1)) == 0 && LENGTH(GUARD) >= 32 &&
+    ORIGIN(GUARD) % LENGTH(GUARD) == 0,
+    "the closed range is no region of the protection unit")
 
 ENTRY(smlm_virt_reset)
 

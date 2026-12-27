@@ -13,10 +13,7 @@
  * cannot fault again on that stack.  An interrupt's entry is the compiler's, on
  * the stack of what it interrupts, and no interrupt nests.
  *
- * Reset first closes the range below the stack: a region of the memory
- * protection unit with no permission, locked, which is what applies it to
- * machine mode, where all of the firmware runs.  A frame that crosses the end
- * of the stack faults at its first store instead of writing below it.
+ * Reset first closes the range below the stack, by the core's guard.
  *
  * Every exception, and an interrupt that the port does not enable, writes what
  * happened to the console and ends the run with SMLM_VIRT_EXIT_FAULT.
@@ -25,9 +22,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "guard.h"
 #include "virt.h"
 
 extern uint8_t smlm_virt_guard_start[];
+extern uint8_t smlm_virt_guard_end[];
 extern uint32_t smlm_virt_data_load[];
 extern uint32_t smlm_virt_data_start[];
 extern uint32_t smlm_virt_data_end[];
@@ -48,9 +47,6 @@ enum {
 	UART_STATUS_EMPTY = 1u << 5,
 	FINISHER_PASS = 0x5555,
 	FINISHER_FAIL = 0x3333,
-	GUARD_BYTES = 1u << 20,		/* virt.ld leaves as much */
-	PMP_NAPOT = 3u << 3,
-	PMP_LOCK = 1u << 7,
 };
 
 [[noreturn]] void	smlm_virt_start(void);
@@ -93,28 +89,11 @@ __asm__ (
 "	j	smlm_virt_start\n"
 "	.text\n");
 
-/*
- * The seed SMLM_VIRT_SEED_UNLOCKED_GUARD leaves the region to the modes that
- * the firmware never runs in.
- */
-static void
-close_guard(void)
-{
-	uint32_t region = (uint32_t)(uintptr_t)smlm_virt_guard_start >> 2 |
-	    (GUARD_BYTES / 8 - 1);
-	uint32_t closed = PMP_NAPOT | PMP_LOCK;
-
-#ifdef SMLM_VIRT_SEED_UNLOCKED_GUARD
-	closed = PMP_NAPOT;
-#endif
-	__asm__ volatile ("csrw pmpaddr0, %0" : : "r"(region));
-	__asm__ volatile ("csrw pmpcfg0, %0" : : "r"(closed));
-}
-
 void
 smlm_virt_start(void)
 {
-	close_guard();
+	smlm_hazard3_close(smlm_virt_guard_start,
+	    (size_t)(smlm_virt_guard_end - smlm_virt_guard_start));
 	for (uint32_t *from = smlm_virt_data_load, *to = smlm_virt_data_start;
 	    to < smlm_virt_data_end; )
 		*to++ = *from++;

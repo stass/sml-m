@@ -26,7 +26,7 @@ endforeach()
 # word that is not aligned.
 set(smlm_memory_names words aligned_words)
 set(smlm_memory_sources ${CMAKE_CURRENT_LIST_DIR}/memory.c
-    ${CMAKE_CURRENT_LIST_DIR}/../riscv32/memory.c)
+    ${CMAKE_CURRENT_LIST_DIR}/../hazard3/memory.c)
 foreach(words memory IN ZIP_LISTS smlm_memory_names smlm_memory_sources)
 	foreach(variant IN ITEMS plain SEED_FORWARD_ONLY)
 		set(name memory_by_${words}_${variant})

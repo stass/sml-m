@@ -4762,10 +4762,13 @@ Run from repo root.
   firmware's link, qualified by the Zephyr port's case `float` there (says the ROM's revision). No profile:
   that clang does not read the profiles of a later one (tracker `esp32_s3_runtime_without_profile`).
   Its tests `esp32s3_seed_stack_<fault>` = the stack bound's Xtensa reader over `seed_stack.S`.
-* 32-bit RISC-V core (Hazard3's instruction set, no FPU; no board): `make fetch-riscv32 BUILD=DIR` once (LLVM's
+* Hazard3 (32-bit RISC-V, no FPU; no board): core dir `runtime/ports/hazard3/` = `options.cmake`
+  (flags, for toolchain files), `core.cmake` (link check, compiler-rt's helpers from LLVM's source =
+  `smlm_hazard3_builtins`), `memory.c` (by aligned words), `guard.h` (the locked PMP region below the stack);
+  its machine under QEMU = `runtime/ports/riscv32/`. `make fetch-riscv32 BUILD=DIR` once (LLVM's
   source for compiler-rt's helpers; 180 MB to download, its builtins alone unpacked), then `make check C=riscv32
   BUILD=DIR`: the archive under all three strategies + link check; on QEMU's `virt` machine
-  (`runtime/ports/riscv32/`) the ports' shared app test + the float vectors under each strategy, loop, post, the
+  the ports' shared app test + the float vectors under each strategy, loop, post, the
   engine's alarm, the scripted schedules, the stack's guard (a locked PMP region). Not fetched -> "not run" + the
   reason. Traps: QEMU carries out a misaligned load or store, the core faults on it, so a pass says nothing about
   alignment (tracker `riscv32_alignment_unseen`); a region w/o the lock bit does not hold in machine mode; `mie`'s

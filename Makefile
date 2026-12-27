@@ -785,12 +785,13 @@ esp32s3: configure-esp32s3
 	$(CTEST) --test-dir '$(BUILD)/runtime/esp32s3' --output-on-failure \
 	    --no-tests=error --timeout 120
 
-# The build for a 32-bit RISC-V core (runtime/ports/riscv32): the runtime archive
-# under the three dispatch strategies with the link check on each, and the ports'
-# shared tests, the float vectors, the stack's guard and the scripted mode under
-# QEMU.  The helper routines that the archive calls are compiler-rt's, compiled
-# from the source that make fetch-riscv32 fetches: without it the suite says that
-# it did not run and why, and make gate's summary repeats it.
+# The build for the Hazard3, a 32-bit RISC-V core (runtime/ports/hazard3), and its
+# tests on QEMU's RISC-V machine (runtime/ports/riscv32): the runtime archive under the
+# three dispatch strategies with the link check on each, and the ports' shared tests,
+# the float vectors, the stack's guard and the scripted mode.  The helper routines
+# that the archive calls are compiler-rt's, compiled from the source that make
+# fetch-riscv32 fetches: without it the suite says that it did not run and why, and
+# make gate's summary repeats it.
 LLVM_VERSION = 23.1.0
 LLVM_SHA256 = ab1f0e3ec52448c33e8782eaf0422504b87c7b016b22514653ee0d8fcee479ff
 LLVM_SOURCE = $(abspath $(BUILD))/external/llvm-builtins-$(LLVM_SHA256)
