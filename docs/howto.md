@@ -4316,7 +4316,10 @@ Run from repo root.
   design 31, byte for byte: change both. `end_to_end/desk.rb` holds them equal, runs them
   and `rgb_lamp` (a light of three PWM pins; `docs/dongle.md` follows it, also the image of the
   Dongle's host test) on `app_runner_switch` + judges its lines; a seed = one change of a
-  program's text.
+  program's text. `heart` = the micro:bit V2's 25 LEDs: structure `LedGrid` (a picture = a u32,
+  bit y * 5 + x; font = a sheet of strings, evaluated in the build) + the process `led_grid` that
+  scans the rows; host test `zephyr_microbit HEART.img ARENA_BYTES` (in `make app-images`) runs
+  the image over the board's table + judges what the pads show; a seed = one change of its text.
 * **Needs bound at load** (`runtime/src/bound.c` = the record of rows, room for
   what can be bound at one time: `smlm_bound_room`, + the judgment; `loader.c` `bind_needs` asks need by
   need; `smlm_bound_drop` takes a refused app's back): policy's binding, else
@@ -4745,7 +4748,8 @@ Run from repo root.
   `firmware/ready/boards/bbc_microbit_v2_nrf52833.*`, archives
   `cortex-m4f/app.cmake` (`smlm_zephyr_m4f_ready`). Arenas + the radio build's work queue stack:
   `MICROBIT_*` in the Makefile, at most what the link takes. Zephyr's file for the board
-  leaves `ARM_MPU` off + names sensors' drivers: both set in ours. Host tests: ctest
+  leaves `ARM_MPU` off + names sensors' drivers: both set in ours. A pad that needs the chip's
+  greater drive strength: `strong-gpios` of the overlay's `zephyr,user` (`glue/pins.c`). Host tests: ctest
   `zephyr_microbit` (table), `zephyr_ready_microbit` (in `make app-images`). A ready-made
   firmware w/o the radio's driver = no `smlm_zephyr_with_bluetooth` (`serve.c` then has none).
   Flash driver's lines of the stack bound: `stack_targets_flash_{nvmc,rram}.txt`, by chip.

@@ -1,0 +1,24 @@
+item(id: :library_in_a_program, title: "A library reaches a program only by copying its text, its pins and its processes", severity: :medium) {
+  body(text: """
+    smlmc build takes one source file and one project file, so nothing but the Basis is shared.
+    A program that uses LedGrid (the heart example, for the micro:bit V2's LEDs) repeats some 170
+    lines of source, ten lines of [devices] and a [[process]] table of four lines. Some 25 libraries
+    for parts are expected, each with a source and most with a line for a pin or a bus.
+    A proposal, the input of a design of its own: a library is a directory of a project's shape,
+    NAME.sml and NAME.toml, and a project file says libraries = ["led_grid"]. The build elaborates
+    the library's source before the program's, each under its own file name in diagnostics, and
+    puts the library's [devices] lines and [[process]] tables before the project's; a key that
+    both have is refused with both places.
+    Not proposed: LedGrid in the Basis, which would carry one board's screen; a directive in the
+    source that includes a file, which leaves the project file's lines.
+    What the first library met on the way:
+    - A structure behind an opaque signature cannot hold both an entry and a use of that entry's
+      service: inside, the use fixes the messages' type, and outside the entry has the abstract
+      one, so the entry is refused, also where the signature shows the datatype. LedGrid has a
+      transparent signature for that reason, so its picture is seen to be a u32.
+    - The name of the process, led_grid, is in the library's text (Services.led_grid) and in the
+      project file, and the two have to agree.
+    - A library's process states its heap, or it takes an equal share of the default memory.
+  """).
+  tag(name: :design).
+}

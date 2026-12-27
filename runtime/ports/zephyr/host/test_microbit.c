@@ -9,18 +9,29 @@
  * published pinout gives it, an output drives that pad to its level and an end leaves
  * it so, and an input admits the pulls that the board's own resistors leave of use.  The
  * LEDs' rows and columns are outputs alone, and each column is a contact's pad too.
+ *
+ *   test_microbit [HEART ARENA_BYTES]
+ *
+ * With the image of the heart example, and the bytes of the arena that a firmware has,
+ * the program runs over the same pads, and the test looks at the LEDs as an eye does: a
+ * picture is what two passes over the rows show alike.  Beside it a process computes
+ * without rest, so the clock here moves at each reading.
  */
 
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "app.h"
+#include "app_image.h"
 #include "board.h"
 #include "input.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
+#include "smlm_zephyr_port.h"
 
-typedef enum pad { PAD_FREE, PAD_LOW, PAD_HIGH, PAD_INPUT } pad_t;
+typedef enum pad { PAD_UNKNOWN, PAD_FREE, PAD_LOW, PAD_HIGH, PAD_INPUT } pad_t;
 
 /*
  * What holds a contact: nothing, a resistor to the supply, or that and a button; or no
@@ -50,6 +61,59 @@ enum { CONTACTS = sizeof(contacts) / sizeof(contacts[0]) };
 
 static pad_t pads[SMLM_ZEPHYR_PADS];
 
+enum {
+	SIDE = 5,
+	IMAGE_BYTES = 65536,
+	MOST_ARENA_BYTES = 262144,
+	/* What a row's turn of 3 ms may last, in ticks. */
+	LEAST_TURN = 65,
+	GREATEST_TURN = 131,
+	/* 3 ms in whole ticks, rounded up, the timer's own period. */
+	PERIOD = 99,
+	/* The whole run takes 7 s: in 20 something has stopped. */
+	LAST_TICK = 20 * 32768,
+};
+
+static const uint32_t rows[SIDE] = { 21, 22, 15, 24, 19 };
+static const uint32_t columns[SIDE] = { 28, 11, 31, 32 + 5, 30 };
+
+/* What goes by: the n-th picture, from 0, has the place n at its right edge. */
+static const char *const greeting[SIDE] = {
+	"#..#.####.#....#.....##..#.....",
+	"#..#.#....#....#....#..#.#.....",
+	"####.###..#....#....#..#.#.....",
+	"#..#.#....#....#....#..#.......",
+	"#..#.####.####.####..##..#.....",
+};
+
+/* The two hearts, row after row from the top, as they come by turns behind it. */
+static const char *const hearts[2] = {
+	".#.#.##########.###...#..",
+	"......#.#..###...#.......",
+};
+enum { HEARTS_SEEN = 6 };
+
+/* The LEDs: the row that is lit or SIDE, since when, and what the passes showed. */
+static struct {
+	uint32_t	row, next;
+	uint64_t	since, first;
+	uint32_t	turns;
+	char		pass[SIDE * SIDE + 1], before[SIDE * SIDE + 1];
+	char		seen[SIDE * SIDE + 1];
+	uint32_t	pictures;
+} screen;
+
+const uint32_t smlm_zephyr_tick_hz = 32768;
+
+static uint64_t now, alarm_at = UINT64_MAX;
+static jmp_buf ended;
+static bool runs;
+
+alignas(8) static uint8_t image[IMAGE_BYTES];
+static size_t image_bytes;
+alignas(8) static uint8_t arena[MOST_ARENA_BYTES];
+static size_t arena_bytes;
+
 #define	CHECK(condition)	check((condition), #condition, __LINE__)
 
 static void
@@ -61,7 +125,126 @@ check(bool condition, const char *text, int line)
 	exit(1);
 }
 
+/* ---- the LEDs ---- */
+
+/* The next picture that an eye sees: a column of the text, or then a heart. */
+static void
+see_picture(void)
+{
+	const size_t columns_seen = strlen(greeting[0]);
+	const uint32_t n = screen.pictures++;
+
+	memcpy(screen.seen, screen.pass, sizeof(screen.seen));
+	if (n >= columns_seen) {
+		CHECK(strcmp(screen.seen, hearts[(n - columns_seen) % 2]) == 0);
+		if (n + 1 == columns_seen + HEARTS_SEEN)
+			longjmp(ended, 1);
+		return;
+	}
+	for (uint32_t y = 0; y < SIDE; y++)
+		for (uint32_t x = 0; x < SIDE; x++)
+			CHECK(screen.seen[y * SIDE + x] == (n + x + 1 < SIDE ?
+			    '.' : greeting[y][n + x + 1 - SIDE]));
+}
+
+static void
+light_row(uint32_t y)
+{
+	CHECK(screen.row == SIDE && "one row is lit at a time");
+	CHECK(y == screen.next && "each row has its turn");
+	if (screen.turns == 0) {
+		screen.first = now;
+	} else {
+		const uint64_t due = screen.first +
+		    (uint64_t)screen.turns * PERIOD;
+
+		CHECK(now - screen.since >= LEAST_TURN &&
+		    now - screen.since <= GREATEST_TURN);
+		CHECK(now + PERIOD / 3 >= due && now <= due + PERIOD / 3 &&
+		    "the turns do not drift");
+	}
+	screen.turns++;
+	screen.since = now;
+	screen.row = y;
+	screen.next = (y + 1) % SIDE;
+	for (uint32_t x = 0; x < SIDE; x++)
+		screen.pass[y * SIDE + x] = pads[columns[x]] == PAD_LOW ?
+		    '#' : '.';
+	if (y + 1 < SIDE)
+		return;
+	if (strcmp(screen.pass, screen.before) == 0 &&
+	    strcmp(screen.pass, screen.seen) != 0)
+		see_picture();
+	memcpy(screen.before, screen.pass, sizeof(screen.before));
+}
+
+static void
+watch_leds(uint32_t pin, bool high)
+{
+	for (uint32_t i = 0; i < SIDE; i++) {
+		if (pin == columns[i])
+			CHECK(screen.row == SIDE &&
+			    "no row is lit while the columns change");
+		if (pin != rows[i])
+			continue;
+		if (high)
+			light_row(i);
+		else if (screen.row == i)
+			screen.row = SIDE;
+	}
+}
+
 /* ---- the glue ---- */
+
+/* No reading finds the time of the one before, though no process waits. */
+uint64_t
+smlm_zephyr_now(void)
+{
+	CHECK(now < LAST_TICK && "the pictures go on");
+	return (++now);
+}
+
+void
+smlm_zephyr_alarm(uint64_t at)
+{
+	alarm_at = at;
+}
+
+bool
+smlm_zephyr_alarm_set(void)
+{
+	return (alarm_at != UINT64_MAX);
+}
+
+void
+smlm_zephyr_doorbell_clear(void)
+{
+}
+
+void
+smlm_zephyr_idle_until(uint64_t wake)
+{
+	CHECK(wake == 0 && "a process computes");
+}
+
+smlm_zephyr_range_t
+smlm_zephyr_arena(void)
+{
+	return ((smlm_zephyr_range_t){ .base = arena, .bytes = arena_bytes });
+}
+
+smlm_image_t
+smlm_zephyr_app_image(void)
+{
+	return ((smlm_image_t){ .bytes = image, .size = image_bytes });
+}
+
+void
+smlm_zephyr_app_failed(uint32_t flashes)
+{
+	fprintf(stderr, "the program failed: %u\n", (unsigned int)flashes);
+	exit(1);
+}
 
 void
 smlm_zephyr_pin_release(uint32_t pin)
@@ -72,7 +255,10 @@ smlm_zephyr_pin_release(uint32_t pin)
 void
 smlm_zephyr_pin_drive(uint32_t pin, bool high)
 {
+	CHECK(pads[pin] != PAD_UNKNOWN && "a pad is released before it is driven");
 	pads[pin] = high ? PAD_HIGH : PAD_LOW;
+	if (runs)
+		watch_leds(pin, high);
 }
 
 void
@@ -148,8 +334,8 @@ test_input(const smlm_device_t *entry, held_t held)
 	    SMLM_KINDS_WORD_Pin_input_pull_up));
 }
 
-int
-main(void)
+static void
+test_table(void)
 {
 	uint32_t outputs[CONTACTS] = { 0 }, inputs[CONTACTS] = { 0 };
 
@@ -179,5 +365,37 @@ main(void)
 		CHECK(outputs[i] == (contacts[i].held == BUTTON ? 0 : 1));
 	}
 	puts("the table");
+}
+
+static void
+test_heart(const char *path)
+{
+	FILE *file = fopen(path, "rb");
+
+	CHECK(file != NULL);
+	image_bytes = fread(image, 1, sizeof(image), file);
+	CHECK(image_bytes > 0 && image_bytes < sizeof(image));
+	fclose(file);
+	memset(pads, 0, sizeof(pads));
+	memset(screen.pass, '.', SIDE * SIDE);
+	memset(screen.seen, '.', SIDE * SIDE);
+	screen.row = SIDE;
+	screen.next = 1;	/* the first turn is the second row's */
+	runs = true;
+	if (setjmp(ended) == 0)
+		smlm_zephyr_main();
+	puts("the heart");
+}
+
+int
+main(int argc, char *argv[])
+{
+	test_table();
+	if (argc == 1)
+		return (0);
+	CHECK(argc == 3);
+	arena_bytes = strtoul(argv[2], NULL, 10);
+	CHECK(arena_bytes > 0 && arena_bytes <= sizeof(arena));
+	test_heart(argv[1]);
 	return (0);
 }

@@ -547,12 +547,16 @@ app-images: image-tools
 	    runtime/test/device_apps/dongle/nothing.sml '$(dir $(APP_IMAGES))microbit_nothing.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/microbit/remote.toml \
 	    examples/remote/remote.sml '$(dir $(APP_IMAGES))microbit_remote.img'
-	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_ready \
+	'$(abspath $(BUILD))/bin/smlmc' build examples/heart/heart.toml \
+	    examples/heart/heart.sml '$(dir $(APP_IMAGES))microbit_heart.img'
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
 	    '$(DONGLE_ARENA)'
+	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_heart.img' \
+	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))"
 	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' '$(DONGLE_ARENA)' \
 	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
 	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(dir $(APP_IMAGES))pdk_blink.img' \

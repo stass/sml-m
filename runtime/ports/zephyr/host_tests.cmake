@@ -153,15 +153,20 @@ target_compile_definitions(zephyr_dongle_seed_lit_high PRIVATE
 set_tests_properties(zephyr_dongle_seed_lit_high PROPERTIES
     PASS_REGULAR_EXPRESSION "pads.pad. == on")
 
-# The micro:bit V2's table.
+# The micro:bit V2's table, and the heart on its LEDs, whose image is the compiler's, so
+# make app-images runs that part.
 add_executable(zephyr_microbit ${smlm_zephyr_dir}/host/test_microbit.c
+    ${smlm_zephyr_dir}/app.c ${smlm_zephyr_dir}/port.c
     ${smlm_zephyr_dir}/host/no_channels.c ${smlm_zephyr_dir}/pins.c
     ${smlm_zephyr_dir}/microbit/board.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c ${smlm_zephyr_no_temperature})
+    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c ${smlm_zephyr_no_temperature})
 target_include_directories(zephyr_microbit PRIVATE ${smlm_zephyr_dir}
-    ${smlm_zephyr_dir}/microbit ${PROJECT_SOURCE_DIR}/ports/pins)
-target_link_libraries(zephyr_microbit PRIVATE smlmicro smlm_tables smlm_kinds)
+    ${smlm_zephyr_dir}/microbit ${PROJECT_SOURCE_DIR}/ports/pins
+    ${PROJECT_SOURCE_DIR}/ports/readymade)
+target_link_libraries(zephyr_microbit PRIVATE smlmicro smlm_tables smlm_kinds
+    smlm_slot)
 add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
 
 # The ready-made firmware of each board, whose test make check runs with the images
