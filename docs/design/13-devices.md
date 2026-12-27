@@ -165,11 +165,13 @@ A reader's one end policy is `drop`, which discards what its holder had not take
 | `I2c.Exchange.TooLarge` | `count` is above the device's room, or below zero | Asks for less: waiting changes nothing. The room is a figure of the board's entry |
 | `I2c.Exchange.Unavailable` | The bus cannot become quiet ("Ends") | Gives the part up: the host recovers the bus |
 | `I2c.Answer.Empty` | There is no outcome to take | Waits for the watch's message |
-| `I2c.Answer.NoAnswer` | The part did not acknowledge its address or a byte sent to it. Of the bytes sent it may have used some | Tries again, or reports a part that is missing |
-| `I2c.Answer.Timeout` | No end was heard within the bus's bound, and what the part did is unknown. | Tries again at once. That can meet `Busy` until the bus lets go, which the watch then tells; where the bus has let go already, or the exchange never started, no message is owed |
-| `I2c.Answer.Unavailable` | The bus failed and not the part: a line held low that does not come free, another controller that won it, an error of the controller itself | Tries again, or reports the bus |
+| `I2c.Answer.NoAnswer` | The part did not acknowledge its address or a byte sent to it. Of the bytes sent it may have used some | Tries again if the exchange may be done twice, or reports a part that is missing |
+| `I2c.Answer.Timeout` | No end was heard within the bus's bound, and what the part did is unknown. | Tries again at once if the exchange may be done twice, as below. That can meet `Busy` until the bus lets go, which the watch then tells; where the bus has let go already, or the exchange never started, no message is owed |
+| `I2c.Answer.Unavailable` | The bus failed and not the part: a line held low that does not come free, another controller that won it, an error of the controller itself | Tries again if the exchange may be done twice, or reports the bus |
 
 A reply has just as many bytes as were asked for, so a parser of a fixed form meets no short one; a controller that has fewer reports a failure of the bus. An outcome is taken once, a failure by the opening that answers it, and the device is then free for the next start, but behind a `Timeout`.
+
+Behind `Timeout`, `NoAnswer` and `Unavailable` a program sends again only what the part may do twice, such as a reading of a register or a setting written whole. The part may have acted on the first exchange, so a write that steps a motor would step it twice, and a second reading of a queue would lose what the first one took. Such a program first asks the part where it stands, or reports the failure.
 
 ### An input pin
 

@@ -80,3 +80,8 @@ register.
 | `I2c.Answer.Timeout` | A part held the clock for longer than 50 ms |
 | `I2c.Answer.Unavailable` | A wire is held low: it touches ground, or a part does not let go of it. A part that a restart of the board cut off in the middle of a byte is not told as this: the board frees it by itself, and the question then goes out |
 | `I2c.Exchange.Busy` | The last question has no answer yet, or its answer was not taken |
+
+After `Timeout`, `NoAnswer` or `Unavailable` nobody knows what the part did, and it may have
+done all that it was asked. So send again only what may be done twice: asking for a register, or
+setting one to a value. A write that steps a motor would step it twice, and a second read of a
+part's queue would lose what the first one took out.

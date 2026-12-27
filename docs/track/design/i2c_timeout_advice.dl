@@ -5,4 +5,5 @@ item(id: :i2c_timeout_advice, title: "The advice to try again at once after an I
     queue, then happens twice. Wanted: the words that only what may be sent twice is sent again,
     there and in docs/language/i2c.md.
   """).
+  closed(as: :done, note: "Design 13 and docs/language/i2c.md say it of the three answers behind which a part may have acted, Timeout, NoAnswer and Unavailable: only what may be done twice is sent again.").
 }
