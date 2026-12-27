@@ -1,0 +1,19 @@
+item(id: :hub75_color_order, title: "A panel whose colors are wired in another order cannot be named in the project file", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    A 64x32 HUB75 panel on hand has green and blue swapped: under another system's driver a fire
+    whose blue was 0 at every pixel looked red with bits of blue, and orange once the driver was
+    told that the panel's order is red, blue, green. Geometry and refresh were right without a
+    start command.
+
+    runtime/ports/pins/hub75.h's SMLM_HUB75_ENTRY admits the one order grb, which for a panel
+    says nothing of its wires, and basis/kinds/color_led.toml has no word rbg. So such a panel
+    shows wrong colors and its owner has nothing to change but the program.
+
+    Wanted: `order` in the panel's line of the project file, as for a strip, with the words that
+    panels need, rgb where the line states none, and rbg among them. The driver puts the
+    colors on the socket's lines by it when it makes the bit planes, at no cost per frame for the
+    common order. A test compares the light of a stand-in panel for each order. The user's page
+    says how to find the order: a picture of three bars, red, green and blue.
+  """).
+}
