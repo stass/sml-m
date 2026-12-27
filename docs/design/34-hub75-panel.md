@@ -27,7 +27,7 @@ The driver is ours, written to Zephyr's driver model over the register helpers o
 
 A program for a strip panel runs on this one with `at = "HUB75"` and 2,048 pixels in its line of the project file; pixel *i* is column *i* mod 64 of row *i* div 64, from the top left. The driver has two frames, each with a list of its own: the one that the DMA reads and the one that the program writes. What it does for section 29's functions:
 
-- *Store a pixel* sets or clears one bit of each color in each plane. Constant work.
+- *Store a pixel* sets or clears one bit of each of the three color lines in each plane. The bytes come in the order that the line of the project file states, the first for the line that the socket names red, then green and blue. Constant work.
 - *Start a frame* makes two stores, in this order, as the library that this follows does [H66, `src/platforms/esp32s3/gdma_lcd_parallel16.cpp:485-490`]: the end of the program's frame's list is pointed at that list's own beginning, and then the end of the shown list is pointed at it. The first store is what the handover rests on: that list still ends in the other frame's, from the `show` that replaced it, and left so the DMA would come back to the frame that the program writes. The change falls at the end of a refresh, so no refresh mixes two pictures. Where no list runs, the new one is started, with the enable line still high: until the first rows are sent the panel holds a pair of an earlier holder's, so the block has the line only from the proof on.
 - *Report an end* waits for proof that the DMA has left the old frame. The DMA reads a link before it needs it, so the first end of a list after a `show` may still be the old frame's, and proves nothing. The proof is the DMA's report of an ended list that names a transfer of the new frame [H60, 3.4.7]. The DMA is then in a list that leads to itself alone, so nothing that it can reach leads to the old frame. Then the driver copies the new picture into the old frame, which is the program's from then on. Until then `set` and `show` answer `Busy`: at most three refreshes, one more where the loop's look ("Dark without a holder") takes the report that would have been the proof, and the copy.
 - *Turn the frame off* clears the colors of the program's frame.
@@ -70,13 +70,13 @@ The driver's handler runs on the engine's core and posts as section 30 says, for
 
 ## Security
 
-Through the panel a program can show any picture and ask for a frame at every refresh, which the refresh paces. It cannot write outside its frame, name a transfer or a pad, or leave the panel lit behind it; the entry refuses another length, order or end. A full white panel draws more than a USB port gives, and a program can show one at every start. That is the supply's, and `Color.dim` holds no hostile program to less (section 29); what the chip does when its supply falls is section 33's.
+Through the panel a program can show any picture and ask for a frame at every refresh, which the refresh paces. It cannot write outside its frame, name a transfer or a pad, or leave the panel lit behind it; the entry refuses another length or end, and an order with white. A full white panel draws more than a USB port gives, and a program can show one at every start. That is the supply's, and `Color.dim` holds no hostile program to less (section 29); what the chip does when its supply falls is section 33's.
 
 ## Verification
 
 The rows of "Invariants" name their cases and seeds. Beside them:
 
-- **On a host**: section 29's cases through the driver, and a counting test that holds a `set` to eight words and a `show` to one copy of a frame. Seed: a `show` that copies twice.
+- **On a host**: section 29's cases through the driver, and a panel wired in each of the six orders, whose light is the picture's under that order and under no other, and under no stated order for the common one; and a counting test that holds a `set` to eight words and a `show` to one copy of a frame. Seeds: a `show` that copies twice; two color lines exchanged.
 - **On the board alone**: the picture and its refresh rate; the enable line's waveform while power comes up, on the one supply; a dark panel after `off`, a reset and a fatal error; a list halted by a test build, dark within the bound; thirty frames a second of the flames. The enable line at the panel's input is also measured with the board unpowered and the panel on a supply of its own. That record is for the page's sentence, and nothing is required of it.
 
 ## Costs
