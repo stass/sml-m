@@ -586,9 +586,8 @@ let nothing = { heap = 0; region = 0; copies = 0; messages = 0 }
 let in_the_heap : Isa.opcode list = [ Opcode_build; Opcode_reserve; Opcode_alloc; Opcode_allocn ]
 let in_a_region : Isa.opcode list = [ Opcode_buildr; Opcode_allocr; Opcode_allocrn; Opcode_tryallocrn ]
 
-(* A send is counted by its own line of the record: its instruction is not among those
-   that were started where a turn ends in front of it. *)
-let as_messages : Isa.opcode list = [ Opcode_reply; Opcode_spawn; Opcode_timer; Opcode_watch ]
+let as_messages : Isa.opcode list =
+  [ Opcode_send; Opcode_sends; Opcode_reply; Opcode_spawn; Opcode_timer; Opcode_watch ]
 
 (* The project file of the programs that call Bluetooth, and that of those that call
    a library. *)
@@ -611,17 +610,23 @@ let screen =
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n\
    [[process]]\nname = \"screen\"\nentry = \"takes\"\nheap_space_bytes = 1024\n"
 
-(* What the instructions of the image do that a process started, in a run of
-   [text] with the project file [project]. *)
-let started ~runners ~work_dir ~project options text =
+(* What the compiler built of [text] with the project file [project], and the lines
+   that the counting runner prints of its image. *)
+let counted_run ~runners ~work_dir ~project options text =
   let manifest =
     match Manifest.read ~path:"p.toml" project with Ok manifest -> manifest | Error text -> fail "%s" text
   in
-  let built, image =
-    match compiled options manifest text with
-    | Ok (built, image) -> (built, image_file work_dir image)
-    | Error text -> fail "not built: %s" text
-  in
+  match compiled options manifest text with
+  | Error text -> fail "not built: %s" text
+  | Ok (built, image) ->
+      let image = image_file work_dir image in
+      let output = output_of ~runners ~image (a_run "app_runner_counts" ~fuel:whole_grant) in
+      (built, String.split_on_char '\n' output)
+
+(* What the instructions of the image do that a process started, in a run of
+   [text] with the project file [project]. *)
+let started ~runners ~work_dir ~project options text =
+  let built, lines = counted_run ~runners ~work_dir ~project options text in
   let code = (Driver.sections built).code_section in
   let count cost line =
     match String.split_on_char ' ' line with
@@ -635,14 +640,10 @@ let started ~runners ~work_dir ~project options text =
               region = cost.region + of_these in_a_region;
               copies = cost.copies + of_these [ Opcode_putv ];
               messages = cost.messages + of_these as_messages })
-    | "0" :: "0" :: "send" :: _ -> { cost with messages = cost.messages + 1 }
     | [ "0"; "0"; "faulted"; fault ] -> fail "it faulted: %s" fault
     | _ -> cost
   in
-  let output =
-    output_of ~runners ~image (a_run "app_runner_counts" ~fuel:whole_grant)
-  in
-  List.fold_left count nothing (String.split_on_char '\n' output)
+  List.fold_left count nothing lines
 
 (* The cost of one call, from the difference between more and fewer in a run of
    [program], which makes as many as it is told. *)
@@ -721,6 +722,22 @@ let costs_hold ~runners ~work_dir ~project ~program costs =
   List.iter (fun build -> List.iter (held build) costs) builds_that_cost;
   Printf.printf "app_differential: the costs of %d calls, %s among them, hold in %d builds\n" (List.length costs)
     (fst (List.hd costs)) (List.length builds_that_cost)
+
+(* A process that ends within an instruction, here one that allocates past its heap's
+   limit, hides nothing that the next one in its slot starts: of four that run after
+   each other, each starts the first instruction of the code. *)
+let restarts_are_counted ~runners ~work_dir =
+  let project =
+    "[[process]]\nentry = \"fills\"\nheap_space_bytes = 512\non_fault = \"restart\"\n\
+     restart_limit = 3\nrestart_window_ms = 1000\n"
+  and text =
+    "fun grow (0, l) = l\n\
+    \  | grow (n, l) = grow (n - 1, n :: l)\n\
+     fun fills () = ignore (List.length (grow (1000, [])))\n"
+  in
+  let _, lines = counted_run ~runners ~work_dir ~project Driver.chosen text in
+  if not (List.mem "0 3 faulted heap_limit" lines && List.mem "started 0 4" lines) then
+    fail "the starts of a process that is begun again are not counted: %s" (String.concat "; " lines)
 
 (* The costs that are stated, and the seeded faults: a read that copies what it was
    given once more, and beside a library's call an allocation, which is a reserve and an
@@ -865,6 +882,7 @@ let () =
       with Failed text -> failed (program.name ^ " under every grant") text)
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
   (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
+  (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
   let stopped = { runs = 0; events = 0; said = [] } in
   List.iter
     (fun (program : App_programs.t) ->

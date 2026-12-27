@@ -271,14 +271,15 @@ static_assert(sizeof(((smlm_call_work_t){}).step_checks) >
  * once, at its first paid step; a step that resumes it, as a later step of
  * a collection or a construction it owns does, and a step too dear to run
  * count nothing.  resuming is the interpreter's record of whether the
- * process's next paid step resumes the instruction at its PC.  For
- * completed runs of one program with the same inputs and outcome, the
- * counts are the same under every dispatch strategy, payment and schedule;
- * for a correctly compiled program, also under the stress mode that
- * collects at every collection point.  The caller owns the whole and keeps
- * it across the calls of a run, zeroed at its start.  started, unless NULL,
- * is called with the PC of each instruction counted and the slots of its
- * function, before the instruction changes anything.
+ * process's next paid step resumes the instruction at its PC, so processes
+ * that share counts have an smlm_pc_counts_t each.  For completed runs of one
+ * program with the same inputs and outcome, the counts are the same under
+ * every dispatch strategy, payment and schedule; for a correctly compiled
+ * program, also under the stress mode that collects at every collection point.
+ * The caller owns the whole and keeps it across the calls of a run, zeroed at
+ * its start.  started, unless NULL, is called with the PC of each instruction
+ * counted and the slots of its function, before the instruction changes
+ * anything.
  */
 struct smlm_pc_counts {
 	uint64_t	*counts;

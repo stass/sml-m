@@ -1656,7 +1656,8 @@ each test's comment names its seed).
   store of `ports/bluetooth/`, w/ a phone that writes a fixed list, a step behind each `read` or
   `count` (greatest length, none, one byte, two at once); program `device_apps/phone.sml`.
   What a call of an operation costs: `app_runner_counts` prints `started PC COUNT` for each
-  instruction (`counted_interp.c`), and `cost_of` in `app_differential.ml` takes the
+  instruction, over all processes and restarts (`counted_interp.c`; an instruction in steps
+  counts once, by a record of each process), and `cost_of` in `app_differential.ml` takes the
   difference of two counts of calls in every build of `Off_switches` (`test/off_switches.ml`, the
   off switches of both differential tests; a new option goes there).
 * `Locality_facts` (lib/core; M6.5c) = the validated core program as

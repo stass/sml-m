@@ -9,4 +9,5 @@ item(id: :counting_runner_misses_a_put_off_send, title: "The runner that counts 
     would be missed in the same way.
   """).
   tag(name: :tooling).
+  closed(as: :done, note: "The runner kept for all processes together whether the next step resumes an instruction. A receiver whose turn ended in its wait left that set, so the first instruction of the sender's next turn, the send, was taken for a resumed one and not counted; the wait then counted twice. Each process has its own record now, cleared when its slot begins again: a restart after a fault within an instruction missed its first instruction in the same way. Of the 618 runs behind the stated costs one was wrong, 20 calls of Grid.show with every off switch: 19 sends for 20, 3 sleeps for 2. No stated cost changes, and the costs count sends by their instruction as they do all else.").
 }
