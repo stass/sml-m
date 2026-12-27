@@ -487,6 +487,7 @@ target_link_libraries(test_settings PRIVATE smlm_container_samples)
 target_link_libraries(test_scoped_ends PRIVATE smlm_container_samples
     smlm_device_traces smlm_bus)
 target_link_libraries(test_bus PRIVATE smlm_bus_vectors smlm_bus)
+target_link_libraries(test_bus_finish PRIVATE smlm_bus)
 target_link_libraries(test_advertisement PRIVATE smlm_advertisement_vectors
     smlm_advertisement)
 target_link_libraries(test_timers PRIVATE smlm_timer_vectors
@@ -3455,14 +3456,19 @@ smlm_deadline_seeds(test_scoped_ends ${scoped_end_seeds})
 # passes only if the named case fails: room lent while the hardware is not quiet; a
 # reset that leaves a lent span lent; an expiry that answers whatever it finds; turns
 # in a fixed order; and a turn that ends with the answer's bound alone.  The first
-# three fail the model's executions.
+# three fail the model's executions.  Two more are planted in test_bus_finish.c
+# itself: a controller whose abort cuts a transfer that would end by itself, and a
+# holder's end that leaves its waiting exchange in line.
 foreach(row IN ITEMS "QUIET_UNTESTED|test_scoped_ends|test_model_traces"
     "SPAN_OVER_RESET|test_scoped_ends|test_model_traces"
     "EXPIRY_TRUSTED|test_scoped_ends|test_model_traces"
     "QUIET_UNTESTED|test_bus|test_openings"
     "SPAN_OVER_RESET|test_bus|test_reset"
     "EXPIRY_TRUSTED|test_bus|test_steps" "FIXED_ORDER|test_bus|test_turns"
-    "TURN_UNBOUNDED|test_bus|test_silent_part")
+    "TURN_UNBOUNDED|test_bus|test_silent_part"
+    "QUIET_UNTESTED|test_bus_finish|test_end_on_the_wire"
+    "ABORT_CUTS|test_bus_finish|test_end_on_the_wire"
+    "WAITING_KEPT|test_bus_finish|test_end_while_one_waits")
 	string(REPLACE "|" ";" row "${row}")
 	list(POP_FRONT row seed source case)
 	string(TOLOWER "${source}_seed_bus_${seed}" name)

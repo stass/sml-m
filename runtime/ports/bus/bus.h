@@ -128,7 +128,10 @@ struct smlm_bus {
  * client's bytes any more.
  *
  * abort asks the driver to end the operation that it is at, whose report may
- * be on its way already.  It is called at most once for a start.
+ * be on its way already.  It is called at most once for a start.  A driver
+ * whose every transfer ends by itself may do nothing there, and the transfer
+ * runs to its report.  Where, besides, no operation can last as long as the
+ * bus's bounds, its wait for the turn included, alarm may do nothing too.
  *
  * alarm sets the timer of the bus, in place of what it was set to: once the
  * clock reaches at, which may be past, the port calls smlm_bus_expired with
@@ -165,7 +168,8 @@ struct smlm_bus_driver {
  * code calls the two.
  *
  * smlm_bus_reset ends all that the holder of a device has there: what it is
- * lent, an outcome, an operation that waits, and by an abort one that runs.
+ * lent, an outcome and an operation that waits.  For one that runs it asks for
+ * the abort, and the client is busy until the report.
  */
 uint32_t		smlm_bus_lend_room(smlm_bus_client_t *client,
 			    uint32_t wanted, smlm_lent_t *lent);

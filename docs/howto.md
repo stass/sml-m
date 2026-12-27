@@ -31,13 +31,13 @@ M0 in progress (repo + skeletons). Today:
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
-* SPI (design 38; nothing built, plan W1): kind `Spi.device` = I2C's two
+* SPI (design 38, plan W1; none of the kind built): kind `Spi.device` = I2C's two
   operations over the bus unit (`ports/bus`), write then read; the bus's driver
   moves the select, a required parameter of type `pad` w/ one holder (design
   13, "A parameter that names a pad"; not in `spec/image`/`spec/budget` yet).
   A transfer ends by itself: no deadline, abort, recovery or failed bus; the
-  unit is used unchanged (driver ignores abort, no timer; first row W1.1
-  proves it). End policy `finish`. A turn that does not end = failure of the
+  unit is used unchanged (driver ignores abort, no timer:
+  `runtime/test/test_bus_finish.c`). End policy `finish`. A turn that does not end = failure of the
   firmware -> the port's feed forces the reset. RP2040 controller, fastest rate (no
   receive overrun) + memory: design 23, "Devices" and its risks. Open owner
   qs: `spi_names`, `spi_rp2040_memory`, `spi_parts_unverified`.
@@ -4243,8 +4243,9 @@ Run from repo root.
   time), `discard`, `lend_reply`, `taken`, `reset`; answers = `SMLM_BUS_*`, which
   the kind maps to its cases (I2C's = `ports/bus/i2c_driver.c`). Native code = a client w/ `told`. States + names =
   `spec/ownership`, whose every row `runtime/test/test_bus.c` checks
-  (`tools/gen/bus_vectors.rb`); new state or event: spec first. Seeds =
-  `SMLM_BUS_SEED_*`.
+  (`tools/gen/bus_vectors.rb`); new state or event: spec first. A controller whose
+  every transfer ends by itself (`abort` + `alarm` do nothing, bounds above any wait) =
+  `test_bus_finish.c`, which moves a transfer byte by byte. Seeds = `SMLM_BUS_SEED_*`.
 * **The advertisement** (design 31): `ports/bluetooth/packets.{h,c}` = the one calculation of
   both packets (`smlm_advertisement_lay`: `smlm_advertisement_lines_t`, what the bindings state, + the data;
   a count above `SMLM_BLUETOOTH_PACKET_BYTES` = does not fit, so a check measures w/ it too);
