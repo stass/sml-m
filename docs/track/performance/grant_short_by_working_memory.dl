@@ -1,0 +1,12 @@
+item(id: :grant_short_by_working_memory, title: "A shared heap's grant is short by the load's working memory, which is given back after the load", severity: :low) {
+  tag(name: :hypothesis).
+  idea(name: :grant_without_the_working_memory, claim: "On a board whose arena is short, placing the load's working memory where the heap will be, or granting after it is returned, gives a program of one process up to an eighth of its code's bytes more heap; settled by the grant with and without it for the largest example in the micro:bit's arena of 80 KiB",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 12 ("A shared heap at a load") judges whether a heap fits by the reservation's own
+    test, which counts admission's working memory while the load holds it: 512 bytes for an
+    image whose largest function has 4 KiB, never more than an eighth of the code. Those bytes
+    are free once the load has ended and no heap has them. Small beside a grant of 66 KB;
+    it matters on a board of 16 KB, if at all.
+    """).
+}

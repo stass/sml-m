@@ -107,6 +107,20 @@ $ smlm stop
 Stopped. The board has no program and starts none at power on.
 ```
 
+On a board that has less room than the program's heap would take, the same program runs with the heap that the board has left, and `smlm` says so (section 12, "What a board gives a shared heap"). Here on a BBC micro:bit V2 with its radio, with an example of a figure; no line of the file gives a single process more there, so none is named:
+
+```
+$ smlm run
+Running. led is P0.
+The board gave the program a heap of 69952 bytes, all it had left. With room it is 88480.
+$ smlm run                           # with a list that grows at every tick
+Running. led is P0.
+The board gave the program a heap of 69952 bytes, all it had left. With room it is 88480.
+blink.sml:6: the process main stopped: it ran out of heap (HeapLimit).
+Its heap is 69952 bytes, all that this board had left. With room it is 88480. No line of blink.toml gives it more on this board.
+The program stopped. The board is ready: fix the program and run it again.
+```
+
 Of a program that uses the radio it also says under which name a phone finds the board, about a second after the program has started; here of a lamp whose color a phone sets, on the nRF52840 Dongle, whose own LED is three waves:
 
 ```

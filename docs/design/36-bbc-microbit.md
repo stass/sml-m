@@ -3,7 +3,7 @@
 ## Decisions every reader needs
 
 - **The board is the nRF52840 Dongle's core with the nRF54L15-PDK's way in.** It runs under Zephyr alone (section 30), links the archive for the Cortex-M4F (section 32), and is loaded by `smlm run` over the serial port of its second chip (section 28).
-- **Its 128 KB of RAM decide everything else.** A program that states no memory of its own takes about 100 KB, and Zephyr's Bluetooth takes about 30. They do not fit together, so the board has two firmwares: one without the radio, in which such a program runs, and one with it, in which a program states its heap.
+- **Its 128 KB of RAM decide everything else.** A program that states no memory of its own takes about 100 KB where a board has them, and Zephyr's Bluetooth takes about 30. They do not fit together, so beside the radio such a program runs with the heap that the board has left, about 66 KB of 84 (section 12, "What a board gives a shared heap"). The board has two firmwares: one without the radio, in which such a program has all of its heap, and one with it.
 - **A firmware is a file that a person drags onto the board's drive.** The second chip erases the whole flash and writes it. No tool is needed, and nothing of ours can shut that way.
 - **A pin has the name of the board's published pinout**, `P0` to `P20`, and a button the letter beside it, `A` or `B`.
 - **The 25 LEDs are not offered.** They are a matrix that somebody has to scan, for which no kind of device exists (tracker `microbit_leds`).
@@ -55,13 +55,17 @@ A firmware is linked with a fixed arena for the engine, as large as the link let
 | Flash of the firmware | 166 | 274 |
 | A program's image, at most | 164 | 164 |
 
-**What fits the 110 KiB.** A program of one process that states no size reserves 99,784 bytes and the engine's tables some 2 KB (section 16), which fits. The largest program that states none, with nine processes, needs about 116 KB and does not.
+A program that states no size is given, for each heap, its share or what the arena has left (section 12, "What a board gives a shared heap"). The figures below follow from the sizes of section 16 and are replaced by the loader's own once the check on QEMU prints them ("Verification").
 
-**What fits the 80 KiB.** No program that states no size. A process with a stated heap of 48 KiB does.
+**In the 110 KiB.** A program of one process that states no size reserves 99,784 bytes and the engine's tables some 2 KB (section 16), which fits: it has its whole share, 84,480 bytes of heap. The largest program that states none, with nine processes, needs about 116 KB at its shares and gets about 7.5 KB a heap in place of 8,192.
 
-**The smallest useful share** is small: `blink` runs in an arena of 8 KiB when it states a stack of 1 KB and a heap of 2 KB. So it is the default that does not fit beside the radio, not programs.
+**In the 80 KiB.** A program of one process gets a heap of about 66 KB, and each of nine about 4.4 KB. `smlm run` says so when the program starts.
 
-**A program that does not fit is refused at its load**, and `smlm run` names the largest size in the project file, with the line where a smaller one goes (section 17). Nothing on the board changes but the slot.
+**A stated heap** is reserved as stated or refused: the firmware without the radio admits one of up to about 94 KB for a program of one process, and the one with it up to about 66 KB.
+
+**The least that runs** is small: `blink` runs in an arena of 8 KiB with a stack of 1 KB and a heap of 2 KB, which is the floor (section 16).
+
+**A program that does not fit is refused at its load**, which for a program that leaves its heaps out happens only where the arena does not hold them at the floor; `smlm run` names the largest size in the project file, with the line where a smaller one goes (section 28). Nothing on the board changes but the slot.
 
 **Which firmware is on the board** a program finds out by its needs. In the firmware without the radio, a program that asks for `BLUETOOTH` is refused as for any name that the board does not have.
 
@@ -69,12 +73,14 @@ Of the examples in the repository:
 
 | Example | Runs |
 |---|---|
-| `blink`, `restart` | In both, with `led = "P0"` and an LED wired there; with the radio, also with a stated heap |
-| `remote`, `thermometer`, `beacon`, `battery` | With the radio and a stated heap |
+| `blink`, `restart` | In both, with `led = "P0"` and an LED wired there |
+| `remote`, `thermometer`, `beacon`, `battery` | With the radio |
 | `button`, `candle`, `color_lamp` | No: they need a strip of color LEDs, whose driver this port does not have |
 | `lamp`, `rgb_lamp` | No: they need a wave |
 
-**Rejected**: one firmware with the radio alone, which refuses every first program that a person writes; one without it alone, which keeps Bluetooth from a board that has it; and a smaller default for all boards, which takes a heap away from programs on boards that have the room. A default that is a share of what the board has, settled when the program is loaded, would serve every board, and changes the image and the loader. It is the owner's to weigh (tracker `microbit_default_memory`).
+**What the firmware without the radio is for.** The firmware with the radio runs every program that the other runs, with less heap. What the other adds is 18 KB of heap for a program of one process that states nothing, a stated heap of up to about 94 KB where the radio leaves 66, and 108 KiB less flash, which no program sees. It costs a second file to build, test and offer, and a person's choice between two files before the first program. So it earns its place only for a program that needs more than 66 KB of heap and no radio. Whether one file, with the radio, is enough for this board is the owner's to decide (tracker `microbit_one_firmware`); both are built until then.
+
+**Rejected**: one firmware without the radio alone, which keeps Bluetooth from a board that has it; and a smaller default for all boards, which takes a heap away from programs on boards that have the room.
 
 ## Flash and installation
 
@@ -107,7 +113,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 
 - **The table**, on a host: each name against the pad of the published pinout; an output's levels and ends; the pulls that each input admits; and no output at a button.
 - **The firmware without the radio**, on a host, by the ready-made firmware's test: loads, a stop, the watchdog, power lost at each write, and a program that asks for the radio refused.
-- **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena that the firmware without the radio has, and one with a stated heap in the other's, each beside a larger table, at every run of `make zephyr-qemu`.
+- **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena of each firmware, beside a larger table, at every run of `make zephyr-qemu`: in the larger it has its share, and in the smaller a grant, which the check prints and holds to the largest heap that fits. `blink` with nothing stated runs in an arena of 8 KiB, and is refused for memory in one that is a word short of what its floor needs. Seed: a loader that reserves every shared heap at its share; the program is refused in the smaller arena.
 - **The builds**: the bound of the engine's stack, the range of each file, the slot's place and size, the pads of the ports and the console's timer are each checked.
 - **On the board alone**: everything that is the chip's and the interface chip's. Tracker `microbit_first_run` has the list.
 

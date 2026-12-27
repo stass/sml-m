@@ -1,0 +1,12 @@
+item(id: :small_board_grant_on_a_host, title: "A person cannot try on a host what a small board would give a program that states no heap", severity: :low) {
+  idea(name: :host_arena_of_a_stated_size, claim: "Running an image on a host in an arena of a stated size, as a board of that size would load it, shows a program's behavior under a smaller grant without the board; settled by whether anyone asks for it once boards under 128 KiB are offered",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 12 ("What a board gives a shared heap"): a host makes its arena for what its images
+    take at their shares, so a grant under the share happens only on a device or in a test that
+    makes an engine with a chosen arena. A program that leaves its heap out can therefore run to
+    its end on a host and end with HeapLimit on a micro:bit beside its radio. No option of smlm
+    is designed for it: it would be a new option, and the runtime's tests and the check on QEMU
+    cover the loader.
+    """).
+}

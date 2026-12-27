@@ -1,0 +1,24 @@
+item(id: :specs_lag_board_given_heap, title: "spec/image, spec/budget and spec/slot state every heap as one figure, and design 12 a share and a floor of which the load grants the most that fits", severity: :medium) {
+  tag(name: :spec).
+  body(text: """
+    Design 12 ("What a board gives a shared heap"), design 10 ("Process classes") and design 28
+    ("What the firmware says"). Align once, with the plan rows named:
+    spec/image (F1.7g): the app's figures gain the shared heap's share and floor; a class entry
+    says that its heap is the shared one and then holds no heap; one rule refuses a class that
+    shares while the two are not a floor of at least one word and a share of at least the floor,
+    both in whole words, in place of class_size_zero for a heap; a forbidden sample for each way
+    of breaking it; the comment that no reader of an image supplies or changes a figure names
+    the exception.
+    spec/budget (F1.7g, F1.7h): the floor as a class_default beside default_memory_bytes and
+    least_heap_space_bytes; shared_heap stays the build's share; a relation for the grant of
+    each app in the load's order, defined by the ledger's own demand (the grant fits, and the
+    next word does not or the grant is the share), with the ledger's heap of a sharing process
+    at the grant; a finding for a grant under its share; cases of one process in arenas that
+    hold the share, less than it and less than the floor needs, and of two sharing apps in both
+    orders; a broken sample for a grant a word short and for one made in the catalog's order.
+    A ceiling on heap_space_bytes is held against the share.
+    spec/slot (F1.7i): the app's line gains the grant, in bytes, zero for an app that states
+    every heap; its cases.
+    spec/trace is not touched: the init record holds the room of each memory class already.
+    """).
+}

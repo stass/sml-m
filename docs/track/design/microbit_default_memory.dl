@@ -12,6 +12,12 @@ item(id: :microbit_default_memory, title: "Beside the micro:bit V2's radio no pr
     or what the board has left, shared out at load; a stated size counts exactly; smlm says what
     the board gave when it is less. So the image says that a heap was left out, and the loader
     shares: a change of the image, the loader and the report, on every board.
+    Designed in design 12 ("What a board gives a shared heap"): the image states of a heap that
+    was left out its share and a floor, and the load gives the most between them that fits; a
+    board with room and every host give the share. Plan rows F1.7g to F1.7j build it; the specs
+    that lag are in specs_lag_board_given_heap, the floor's figure in
+    shared_heap_floor_unmeasured, and whether the micro:bit keeps two firmwares in
+    microbit_one_firmware.
   """).
   tag(name: :design).
 }

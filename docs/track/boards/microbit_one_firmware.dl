@@ -1,0 +1,20 @@
+item(id: :microbit_one_firmware, title: "Whether the micro:bit V2 keeps a firmware without Bluetooth once a program runs beside the radio as it is", severity: :low) {
+  tag(name: :question).
+  body(text: """
+    Design 36 has two firmwares because no program that stated no memory ran in the 80 KiB that
+    the radio leaves. With design 12 ("What a board gives a shared heap") such a program runs
+    there with the heap that is left, about 66 KB for one process where a board with room gives
+    84 (computed; plan row F1.7j measures it).
+
+    One firmware, with Bluetooth (recommended): one file to drag, no choice before the first
+    program, half the builds and board tests of this board. A program without the radio has
+    18 KB less heap unstated, and a stated heap of at most about 66 KB.
+
+    Both, as now: the firmware without the radio gives a program of one process its whole 84 KB
+    unstated and admits a stated heap of up to about 94 KB. It costs the second file in every
+    release, its tests, and a line on the board's page that says which to take.
+
+    Design 36 builds both until this is answered.
+    """).
+  asks(question: "Is the BBC micro:bit V2 offered with one firmware, the one with Bluetooth, now that a program that states no memory runs in it with about 66 KB of heap in place of 84? Recommended: yes, one file; the build without the radio stays a test configuration.").
+}
