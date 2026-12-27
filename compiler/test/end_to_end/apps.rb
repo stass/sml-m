@@ -474,6 +474,47 @@ module Apps
       fail("the process that comes back: #{faults}") unless faults == due
     end
 
+    # examples/sparks in logical time: a spark that is well made says 44 times how
+    # bright it is and returns, and every fifth ends by its mistake after half of
+    # that, whatever the others do.  Four burn at most, and a fifth that is due
+    # meanwhile is not lit.
+    def sparks_example
+      example = File.expand_path("../../../examples/sparks/sparks", __dir__)
+      image = built("#{example}.toml", "#{example}.sml", "sparks") or return
+      sparks, glows = {}, Hash.new(0)
+      ends, most, refused = [], 0, 0
+      IO.popen([tool("test/app_runner_switch"), image, "1000", "0"]) do |lines|
+        lines.each_line do |line|
+          case line
+          when /\A0 0 spawned 1 (\d+ \d+) \h{24}(\h{8})$/ then sparks[$1] = [$2].pack("H*").unpack1("l<")
+          when "0 0 spawned 1 no_slot\n" then refused += 1
+          when /\A(\d+ \d+) send process 0 0 \h+$/ then glows[$1] += 1
+          when /\A(?!0 )(\d+ \d+) (returned|faulted divide_by_zero)$/ then ends << [sparks.delete($1), glows[$1], $2]
+          end
+          most = [most, sparks.size].max
+          break if ends.size == 20
+        end
+      end
+      due = ends.map { |number, *| number % 5 == 4 ? [number, 23, "faulted divide_by_zero"] : [number, 44, "returned"] }
+      fail("the sparks end so: #{ends}") unless ends == due && ends.map(&:first).minmax == [0, 19]
+      fail("#{most} sparks at once, #{refused} not lit") unless most == 4 && refused.positive?
+    end
+
+    # Each program of the walkthrough's section on processes that a program starts,
+    # built with the project file that stands beside it.
+    def walkthrough_built
+      text = File.read(File.expand_path("../../../docs/design/19-walkthrough.md", __dir__))
+      section = text[/^## Processes that a program starts\n(.*?)(?=^## |\z)/m, 1].to_s
+      programs = section.scan(/^### .*?^```sml\n(.*?)^```$.*?^```toml\n(.*?)^```$/m)
+      fail("#{programs.size} programs that start processes in the walkthrough") unless programs.size == 3
+      programs.each_with_index do |(source, manifest), i|
+        paths = %w[sml toml].map { File.join(@output, "walkthrough_#{i}.#{_1}") }
+        File.write(paths[0], source)
+        File.write(paths[1], manifest)
+        built(paths[1], paths[0], "walkthrough_#{i}")
+      end
+    end
+
     # Processes that a program starts.  Each program ends with `right` where it is
     # right (`spawning`): one that waits for ever would be silent.
     def programs_that_spawn
@@ -605,6 +646,21 @@ module Apps
             | Err _ => wrong ()
         fun main ((), inbox) = again (100, inbox)
       SML
+      # Each fault of the processes that one slot has in turn is said, one whole
+      # after another, since the pause lets smlm look between them.
+      spawning("again", "work", <<~SML, slots: 1, faults: %w[DivideByZero] * 3 + %w[Bounds])
+        datatype message = Ended
+        fun work (n, _) = (Process.sleep (Time.fromMilliseconds 1); ignore (12 div n))
+        fun keep (tries, inbox) =
+          if tries = 0 then right ()
+          else
+            case Process.spawn (work, 0) of
+              Err _ => wrong ()
+            | Ok job =>
+                (Process.monitor (job, inbox, Ended);
+                 case Process.receive inbox of Ended => keep (tries - 1, inbox))
+        fun main ((), inbox) = keep (3, inbox)
+      SML
       # Workers that end once the one that started them has, and not before: each
       # watches the address in its argument.
       spawning("orphans", "work", <<~SML, faults: %w[Bounds Bounds])
@@ -619,93 +675,6 @@ module Apps
           (Process.spawn (work, Process.self inbox);
            Process.spawn (work, Process.self inbox);
            ignore (Process.receive inbox + Process.receive inbox))
-      SML
-      thing_for_each
-      job_again
-    end
-
-    # A process for each thing that is here, which is on the list of the main one
-    # until that is told of its end: of the two that come, the one that stays.
-    def thing_for_each
-      spawning("things", "session", <<~SML, slots: 4)
-        datatype event = Joined of int | Value of int * int | Left of int | Gone of int | Done
-        datatype order = Add of int | Stop
-
-        fun count (total, inbox) =
-          case Process.receive inbox of
-            Add n => count (total + n, inbox)
-          | Stop => ()
-
-        fun session ((), inbox) = count (0, inbox)
-
-        fun find (thing : int, []) = NONE
-          | find (thing, (number, pid) :: rest) =
-              if number = thing then SOME pid else find (thing, rest)
-
-        fun without (thing : int, here) =
-          List.filter (fn (number, _) => number <> thing) here
-
-        fun tell (thing, here, order) =
-          case find (thing, here) of
-            SOME pid => ignore (Process.send (pid, order))
-          | NONE => ()
-
-        fun room (thing, here) =
-          case find (thing, here) of
-            SOME _ => false
-          | NONE => List.length here < 4
-
-        fun hub (here, inbox) =
-          case Process.receive inbox of
-            Joined thing =>
-              if room (thing, here) then
-                (case Process.spawn (session, ()) of
-                   Ok pid =>
-                     (Process.monitor (pid, inbox, Gone thing);
-                      hub ((thing, pid) :: here, inbox))
-                 | Err _ => hub (here, inbox))
-              else hub (here, inbox)
-          | Value (thing, n) => (tell (thing, here, Add n); hub (here, inbox))
-          | Left thing => (tell (thing, here, Stop); hub (here, inbox))
-          | Gone thing => hub (without (thing, here), inbox)
-          | Done => List.map (fn (number, _) => number) here
-
-        fun main ((), inbox) =
-          let
-            val self = Process.self inbox
-            fun say event = ignore (Process.send (self, event))
-          in
-            say (Joined 1); say (Value (1, 5)); say (Joined 2); say (Value (2, 7));
-            say (Left 1); say (Value (2, 1));
-            Process.sendAfter (inbox, Time.fromMilliseconds 2, Done);
-            case hub ([], inbox) of [2] => right () | _ => wrong ()
-          end
-      SML
-    end
-
-    # A job that faults is started again by the process that watches it, three times
-    # in all, and each of its faults is said.  A pause is a millisecond.
-    def job_again
-      spawning("job", "careless", <<~SML, slots: 1, faults: %w[DivideByZero] * 3 + %w[Bounds])
-        datatype message = Ended
-
-        fun share left =
-          (Process.sleep (Time.fromMilliseconds 1);
-           ignore (60 div left);
-           share (left - 1))
-
-        fun careless (from, _) = share from
-
-        fun keep (from, tries, inbox) =
-          case Process.spawn (careless, from) of
-            Err _ => wrong ()
-          | Ok job =>
-              (Process.monitor (job, inbox, Ended);
-               case Process.receiveFrom inbox of
-                 {message = Ended, origin = Process.Monitor {ended = Process.Returned, ...}} => wrong ()
-               | _ => if tries > 1 then keep (from, tries - 1, inbox) else right ())
-
-        fun main ((), inbox) = keep (3, 3, inbox)
       SML
     end
 
@@ -815,12 +784,14 @@ module Apps
       device_app_built
       bluetooth_built
       examples_built
+      walkthrough_built
       programs_that_need_the_share
       smallest_project_file
       derived_stacks
       text_sent_unchecked
       faults_and_comes_back
       restart_example
+      sparks_example
       app_restart
       programs_that_spawn
       programs_that_monitor

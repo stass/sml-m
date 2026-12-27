@@ -236,6 +236,10 @@ The program stays on the board and starts again whenever the board has power.
 - **A mistake does not end everything.** The project file can ask for a process
   to be started again: in [examples/restart](examples/restart/restart.sml) an
   LED keeps blinking while another process fails over and over.
+- **Processes can be started as work comes.** In
+  [examples/sparks](examples/sparks/sparks.sml) a new spark is lit on a color LED
+  every half second. Each is a process of its own, four burn at most, and one
+  that fails goes out alone.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new

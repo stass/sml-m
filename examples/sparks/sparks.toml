@@ -1,0 +1,15 @@
+# The LED is named as the board's pinout names it.
+[devices]
+led = "NEOPIXEL"
+
+# main starts with the board.  It waits for the time of the next spark and for
+# the end of each that burns.
+[[process]]
+entry = "main"
+registrations = 8   # a timer, four sparks, and room for ends not yet read
+
+# A spark starts when main spawns it.
+[[process]]
+entry = "spark"
+start = 0   # none when the board starts
+slots = 4   # at most four at once
