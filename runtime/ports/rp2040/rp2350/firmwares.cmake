@@ -116,32 +116,34 @@ smlm_rp2350_case(rp2350_sram_seed_early_fault SRAM console fault
     SMLM_FAULT_CASE_undefined SMLM_RP2350_SEED_EARLY_FAULT)
 smlm_rp2350_case(rp2350_sram_seed_no_counter SRAM no_counter_console facts)
 
+# A ready-made firmware of a board, with a list of its own of what runs once: the
+# boards have different drivers, and a function that a driver of one board runs in an
+# interrupt may be called by the start alone in the firmware of another.
+function(smlm_rp2350_ready name tables board)
+	smlm_rp2040_derive_once(${name} "${tables}" "${board}" ${ARGN})
+	smlm_rp2040_ready(${name} "${tables}" "${board}" ${ARGN})
+	set_target_properties(rp2350_${name} PROPERTIES SMLM_ONCE_LIST ${name})
+	smlm_rp2350_definition(rp2350_${name}_in_ram)
+	smlm_rp2350_definition(rp2350_${name})
+	smlm_rp2040_once_test(${name})
+endfunction()
+
 # The ready-made firmwares.  The Interstate 75 W's start turns the panel dark.  A test
 # build of it, which says so in its identity line and has a file of its own name, offers the
-# panel to programs too; it has every driver, so its link gives the list of what runs once,
-# and its two frames leave the arena less than the chip's floor.  The other two keep in SRAM
-# what only a driver that they lack runs.
+# panel to programs too; its two frames leave the arena less than the chip's floor.
 set(SMLM_READY_ENGINE panel_dark_engine)
-set(smlm_rp2350_panel_test rp2350/board_interstate75w.c ${smlm_rp2350_hub75})
-smlm_rp2040_derive_once("${smlm_rp2350_panel_test}" "Interstate 75 W panel test"
+smlm_rp2350_ready(ready_interstate75w_panel_test
+    "rp2350/board_interstate75w.c;${smlm_rp2350_hub75}" "Interstate 75 W panel test"
     SMLM_READY_PANEL)
-smlm_rp2040_ready(ready_interstate75w_panel_test "${smlm_rp2350_panel_test}"
-    "Interstate 75 W panel test" SMLM_READY_PANEL)
 set_target_properties(rp2350_ready_interstate75w_panel_test PROPERTIES
     SMLM_ARENA_BYTES 393216)
-smlm_rp2040_ready(ready_interstate75w rp2350/board_interstate75w.c
+smlm_rp2350_ready(ready_interstate75w rp2350/board_interstate75w.c
     "Interstate 75 W")
 unset(SMLM_READY_ENGINE)
-smlm_rp2040_ready(ready_pico2 rp2350/board_pico2.c "Raspberry Pi Pico 2")
-foreach(name IN ITEMS ready_in_ram ready_pico2 ready_interstate75w
-    ready_interstate75w_panel_test)
-	smlm_rp2350_definition(rp2350_${name})
-endforeach()
-smlm_once_code_test(once_code_rp2350_ready_interstate75w_panel_test
-    rp2350_ready_interstate75w_panel_test ${smlm_rp2040_image}
-    ${smlm_rp2040_running} PLACED .boot,.load)
-smlm_rp2040_once_test(ready_pico2)
+smlm_rp2350_ready(ready_pico2 rp2350/board_pico2.c "Raspberry Pi Pico 2")
 smlm_rp2040_handler_seeds(rp2350/board_pico2.c "Raspberry Pi Pico 2")
+set_target_properties(rp2350_ready_seed_priority_apart
+    rp2350_ready_seed_kinds_in_handler PROPERTIES SMLM_ONCE_LIST ready_pico2)
 
 # What the checks refuse: a stack below its bound; a call from the first phase into
 # code that is not in SRAM yet; an image in SRAM that puts bytes into flash; and an

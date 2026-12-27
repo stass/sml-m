@@ -22,8 +22,10 @@ set(SMLM_CHIP_ENGINE_SEEDS passed_unseen lap_unseen sleep_unbounded engine_hang
     exchange_probed exchange_unmasked fast_pulses short_latch)
 # The stack of the ready-made firmware, a little above its bound, and the memory
 # that a program may count on.
-set(SMLM_CHIP_READY_STACK 3008)
+set(SMLM_CHIP_READY_STACK 3024)
 set(SMLM_CHIP_READY_ARENA 166912)
+# The one list of what runs once: the boards' firmwares have the same drivers.
+set(SMLM_CHIP_ONCE_LIST ready)
 
 # The stage 2: the boot ROM copies the first 256 bytes of flash into SRAM
 # and runs them only when their CRC-32 holds; they set up the flash for

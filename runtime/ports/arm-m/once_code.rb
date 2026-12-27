@@ -14,8 +14,8 @@
 # With --write it writes two parts of a memory script, which name the input
 # section of each such function, and of each such constant of the firmware's
 # archives.
-# They come from a link that places all code in RAM, and serve every
-# firmware of the port; the stack bound refuses one that runs any of the
+# They come from a link that places all code in RAM, and serve the
+# firmwares that the port gives them to; the stack bound refuses one that runs any of the
 # functions while an engine runs (running_from_flash).  With --placed it refuses a
 # firmware that has such a function outside the sections named:
 #

@@ -9,4 +9,5 @@ item(id: :rp2350_once_code_by_board, title: "No check says which start-only code
     bounds it. That such code runs from flash is no risk: the stack bound refuses it in each.
     It ends for the Pico 2 once its table has the color LEDs' strips; then the check can take both.
   """).
+  closed(as: :done, note: "Each ready-made firmware of the RP2350 has a list of its own, derived from a link of its own, and is checked against it: the Pico 2 no longer keeps in SRAM the I2C bus's configuration and the clearing of memory, 502 bytes.").
 }

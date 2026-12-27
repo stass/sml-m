@@ -2905,7 +2905,7 @@ each test's comment names its seed).
   engine = at the share; trap: arenas go in units of `SMLM_ARENA_ALIGN`, heaps in
   words, so several heaps have one demand; trap: `smlm_load` -> `smlm_engine_load`
   -> `admit_into` -> `smlm_admit` = the deepest stack path of the RP2040's
-  ready-made firmware, 16 bytes under its stack: read `rp2040_ready.stack` after
+  ready-made firmware, 8 bytes under its stack: read `rp2040_ready.stack` after
   a change to a frame there) +
   `changed_classes.c`; seeds `test_processes_{process_block,engine}_seed_*`,
   `test_{run,load}_{loader,process_block}_seed_*`;
@@ -5073,7 +5073,7 @@ Run from repo root.
   * a ready-made firmware over another start (panel dark): `SMLM_READY_ENGINE` before
     `smlm_rp2040_ready`. `SMLM_READY_PANEL` = the Interstate's table w/ `HUB75`; each feed of
     the watchdog = a look (`smlm_rp2350_panel_feeds`, by `smlm_chip_feeds`): test build
-    `rp2350_ready_interstate75w_panel_test`, whose link gives the list of what runs once;
+    `rp2350_ready_interstate75w_panel_test`;
     file: `make firmware-rp2350-panel-test`, never in a release (`rp2350_panel_lit_in_the_loader`);
   * panel of the Interstate 75 W: lines + the row that clears its latches = `rp2350/panel_lines.h`
     (startup sends it before the watchdog rule's decision, `SMLM_RP2350_PANEL`); block =
@@ -5158,7 +5158,7 @@ Run from repo root.
 * What runs from flash on the RP2040 is derived, never declared:
   `arm-m/once_code.rb` (`smlm_once_code`, in stack_bound.cmake) reads
   `rp2040_ready_in_ram.elf` + its map and writes
-  `ports/rp2040/once/once_{code,constants}.ld` in the build dir, which `rp2040.ld`
+  `ports/rp2040/once/ready/once_{code,constants}.ld` in the build dir, which `rp2040.ld`
   includes in `.load`, `.load_constants`: the functions of our archives and of the
   firmware's own objects (`ready.c`) that neither
   `smlm_run`, the idle nor a handler reaches (but `smlm_trace_*`: `SPARED`), and the
@@ -5173,8 +5173,12 @@ Run from repo root.
   two runs (`pass` of ready.c, the report) may lie in flash; code between two polls
   may not. Runtime = profile of goto (`make runtime-profile` first), `-Os` but
   interp.c. "leave the arena less than its floor" at link: running code grew;
-  `SMLM_ARENA_BYTES` in `smlm_rp2040_ready`. Stack 3328 there, bound beside it in
-  `rp2040_ready.stack`.
+  `SMLM_ARENA_BYTES` in `smlm_rp2040_ready`. Its stack = `SMLM_CHIP_READY_STACK`
+  (`CHIP/chip.cmake`), bound in `rp2040_ready.stack`. RP2350: a list for each ready-made
+  firmware (`smlm_rp2350_ready`: `rp2350_NAME_in_ram.elf` -> `once/NAME/`, property
+  `SMLM_ONCE_LIST`), as its boards have different drivers; every other firmware takes
+  `SMLM_CHIP_ONCE_LIST`. The stack bound counts one handler of each priority; a line
+  left out of `priorities.c` has the engine alarm's, and the bound may not show it.
 * KB2040 runner (`tools/board/rp2040.rb`, one run; macOS): `make board
   RP2040_CONFIG=FILE BUILD=DIR ...` = `check-rp2040`, then
   `rp2040_suite.rb` (some 6 min; stops at a board that needs a

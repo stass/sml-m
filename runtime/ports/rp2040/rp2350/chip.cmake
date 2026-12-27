@@ -23,10 +23,14 @@ set(SMLM_CHIP_START_SEEDS guard_off boot_call)
 set(SMLM_CHIP_DRIVERS rp2350/board_pico2.c color_led.c)
 set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS)
-# The stack of the ready-made firmware, a little above its bound, and the memory
+# The stack of the ready-made firmwares, a little above their bound, and the memory
 # that a program may count on.
-set(SMLM_CHIP_READY_STACK 4800)
+set(SMLM_CHIP_READY_STACK 3520)
 set(SMLM_CHIP_READY_ARENA 430080)
+# The list of what runs once for a firmware that names no other, a test's: that of the
+# firmware with the most drivers.  The stack bound refuses one that runs a function of
+# the list while an engine runs.
+set(SMLM_CHIP_ONCE_LIST ready_interstate75w_panel_test)
 
 # What the port asks of pico-sdk for this chip alone, the last for the panel's block.
 set(SMLM_CHIP_SDK_INCLUDES

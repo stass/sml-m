@@ -216,8 +216,9 @@ endforeach()
 # for the runner.  Its stack is 4 KB unless its SMLM_STACK_BYTES property
 # says otherwise.  Its link leaves the engine's arena at least 128 KiB, or
 # what its SMLM_ARENA_BYTES property says.  What runs once stays in flash, as the
-# port's list names it, unless its SMLM_ALL_IN_RAM property is set; the board's table
-# does in every link.  With its SMLM_IN_SRAM property set the whole image lies in SRAM,
+# list names it that its SMLM_ONCE_LIST property says, the chip's SMLM_CHIP_ONCE_LIST
+# by default, unless its SMLM_ALL_IN_RAM property is set; the board's table does in
+# every link.  With its SMLM_IN_SRAM property set the whole image lies in SRAM,
 # on a chip that has a map for it.  Its link
 # check runs as a test; its stack bound is smlm_rp2040_bound's.
 set(smlm_rp2040_once ${CMAKE_CURRENT_BINARY_DIR}/once)
@@ -225,10 +226,10 @@ set(smlm_rp2040_once_none ${CMAKE_CURRENT_BINARY_DIR}/once_none)
 foreach(part IN ITEMS once_code once_constants)
 	file(CONFIGURE OUTPUT ${smlm_rp2040_once_none}/${part}.ld CONTENT "")
 endforeach()
-file(MAKE_DIRECTORY ${smlm_rp2040_once})
 function(smlm_rp2040_link name source port deadline_us)
 	string(SHA256 build ${name})
 	string(SUBSTRING ${build} 0 8 build)
+	set(once ${smlm_rp2040_once}/$<TARGET_PROPERTY:${name},SMLM_ONCE_LIST>)
 	add_executable(${name} ${source})
 	smlm_chip_image(${name})
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING})
@@ -238,7 +239,7 @@ function(smlm_rp2040_link name source port deadline_us)
 	    ${SMLM_ARM_RUNTIMES}/lib/libc.a
 	    ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
-	    -Wl,-L,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ALL_IN_RAM>>,${smlm_rp2040_once_none},${smlm_rp2040_once}>
+	    -Wl,-L,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ALL_IN_RAM>>,${smlm_rp2040_once_none},${once}>
 	    -Wl,-T,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_IN_SRAM>>,${SMLM_CHIP_SRAM_MAP},${SMLM_CHIP_MAP}>
 	    -Wl,--gc-sections
 	    -Wl,--orphan-handling=error
@@ -246,7 +247,8 @@ function(smlm_rp2040_link name source port deadline_us)
 	    -Wl,--defsym=SMLM_RP2040_STACK_BYTES=$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_STACK_BYTES>>,$<TARGET_PROPERTY:${name},SMLM_STACK_BYTES>,4096>
 	    -Wl,--defsym=SMLM_RP2040_ARENA_BYTES=$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ARENA_BYTES>>,$<TARGET_PROPERTY:${name},SMLM_ARENA_BYTES>,131072>)
 	set_target_properties(${name} PROPERTIES SUFFIX .elf
-	    LINK_DEPENDS "${SMLM_CHIP_MAP};${SMLM_CHIP_SRAM_MAP};${smlm_rp2040_once}/once_code.ld;${smlm_rp2040_once}/once_constants.ld")
+	    SMLM_ONCE_LIST ${SMLM_CHIP_ONCE_LIST}
+	    LINK_DEPENDS "${SMLM_CHIP_MAP};${SMLM_CHIP_SRAM_MAP};${once}/once_code.ld;${once}/once_constants.ld")
 	file(GENERATE OUTPUT $<TARGET_FILE:${name}>.build CONTENT "${build}\n")
 	add_test(NAME firmware_check_${name} COMMAND ${SMLM_RUBY}
 	    ${CMAKE_CURRENT_SOURCE_DIR}/firmware_check.rb
@@ -319,17 +321,19 @@ function(smlm_rp2040_ready name tables board)
 	smlm_rp2040_bound(${SMLM_CHIP}_${name})
 endfunction()
 
-# The link of a ready-made firmware with all its code in RAM, from which the
-# build derives what every firmware of the port leaves in flash; it is no firmware
-# for a board.
-function(smlm_rp2040_derive_once tables board)
-	smlm_rp2040_ready(ready_in_ram "${tables}" "${board}" ${ARGN})
-	set(name ${SMLM_CHIP}_ready_in_ram)
+# The list called list of what a firmware leaves in flash, which the build derives
+# from the link of a ready-made firmware with all its code in RAM; that link is no
+# firmware for a board.
+function(smlm_rp2040_derive_once list tables board)
+	smlm_rp2040_ready(${list}_in_ram "${tables}" "${board}" ${ARGN})
+	set(name ${SMLM_CHIP}_${list}_in_ram)
+	set(once ${smlm_rp2040_once}/${list})
+	file(MAKE_DIRECTORY ${once})
 	set_target_properties(${name} PROPERTIES SMLM_ALL_IN_RAM ON
 	    SMLM_ARENA_BYTES 8 LINK_DEPENDS ${SMLM_CHIP_MAP})
 	smlm_once_code(${name} ${smlm_rp2040_image}
-	    ${smlm_rp2040_running} WRITE ${smlm_rp2040_once}/once_code.ld
-	    WRITE_CONSTANTS ${smlm_rp2040_once}/once_constants.ld)
+	    ${smlm_rp2040_running} WRITE ${once}/once_code.ld
+	    WRITE_CONSTANTS ${once}/once_constants.ld)
 	# The check finds in that link a function of the firmware's own and one of
 	# an archive's.
 	smlm_once_code_test(once_code_${name} ${name}
@@ -588,7 +592,7 @@ set(smlm_rp2040_picos_name "Raspberry Pi Pico")
 # link check, one that reads the console, one that waits for a reader, one without an
 # identity line, one that reaches the slot, one that keeps the slot's header, and a
 # test firmware that has the start decision.
-smlm_rp2040_derive_once("${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
+smlm_rp2040_derive_once(ready "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
     SMLM_READY_PICOS)
 
 smlm_rp2040_ready(ready_pico "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"

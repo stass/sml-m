@@ -1,0 +1,12 @@
+item(id: :stack_bound_stack_top_as_handler, title: "The stack bound takes an interrupt's handler that starts at the stack's top for an exception's", severity: :low) {
+  body(text: """
+    `levels` of runtime/ports/arm-m/stack_bound.rb counts the first word of the vector table, the
+    initial stack pointer, among the exceptions' handlers. On the RP2040 and the RP2350 the code
+    starts at the stack's top, so an interrupt's handler that is the first function there is
+    left out of its priority's group, and its depth is added to that of the group's deepest. In
+    `rp2350_interstate75w_generators` the panel's handler stands there: 1,772 bytes for 1,472. The
+    error is only upward, but a change of link order alone could so refuse a ready-made firmware,
+    whose stack is 8 or 16 bytes above its bound. The word is to be left out, with a case in the
+    stack bound's tests.
+  """).
+}
