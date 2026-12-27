@@ -111,7 +111,7 @@ says:
 
 ```
 Built blink, 976 bytes.
-Found a KB2040 running SMLMicro 0.1.
+Found: KB2040 running SMLMicro 0.1.
 Running. led is D7. It starts by itself whenever the board has power.
 Ctrl-C ends this command and leaves the program running.
 ```

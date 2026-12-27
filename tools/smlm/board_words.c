@@ -251,7 +251,7 @@ say_may_start(FILE *to, const board_outcome_t *o)
 void
 board_say_found(FILE *to, const smlm_slot_identity_t *identity, bool failed)
 {
-	fputs("Found a ", to);
+	fputs("Found: ", to);
 	put(to, identity->board.untrusted);
 	fputs(failed ? " with SMLMicro " : " running SMLMicro ", to);
 	put(to, identity->version.untrusted);

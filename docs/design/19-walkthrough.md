@@ -80,7 +80,7 @@ To put it on your board: cd blink && smlm run
 $ cd blink
 $ smlm run
 Built blink, 972 bytes.
-Found a KB2040 running SMLMicro 0.1.
+Found: KB2040 running SMLMicro 0.1.
 Running. led is D7. It starts by itself whenever the board has power.
 Ctrl-C ends this command and leaves the program running.
 ^C
@@ -183,9 +183,9 @@ $ smlm run
   2. /dev/cu.usbmodem0010: nRF54L15-PDK running SMLMicro 0.1
   3. USB place 20-2.3: RP2040 in its loader
 Which one? Type its number, or only Return to change none: 1
-Found a KB2040 running SMLMicro 0.1.
+Found: KB2040 running SMLMicro 0.1.
 $ smlm stop --board nrf
-Found a nRF54L15-PDK running SMLMicro 0.1.
+Found: nRF54L15-PDK running SMLMicro 0.1.
 Stopped. The board has no program and starts none at power on.
 $ smlm run < /dev/null
 3 boards found:

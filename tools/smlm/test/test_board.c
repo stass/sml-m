@@ -1789,7 +1789,7 @@ test_found_words(smlm_unit_t *unit)
 	memset(words, 0, sizeof(words));
 	(void)fread(words, 1, sizeof(words) - 1, f);
 	fclose(f);
-	SMLM_CHECK(unit, says("Found a KB\\\\2040 running SMLMicro "
+	SMLM_CHECK(unit, says("Found: KB\\\\2040 running SMLMicro "
 	    "0.1\\x1b.\n"));
 }
 

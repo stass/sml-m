@@ -31,7 +31,7 @@ enum {
 	RANDOM_LOADS = 3000,
 };
 
-#define	FOUND	"Found a Some board, rev 2 running SMLMicro 0.1.0.\n"
+#define	FOUND	"Found: Some board, rev 2 running SMLMicro 0.1.0.\n"
 #define	RUNS	"Running. It starts by itself whenever the board has power.\n"
 #define	UNKNOWN	"What the board holds is not known until it reports: run "	\
 		"this again.\n"
@@ -603,7 +603,7 @@ test_failing_program(smlm_unit_t *unit)
 	    "another program.\n"));
 	/* The board that waits is found, and stopped or loaded as usual. */
 	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
-	SMLM_CHECK(unit, strcmp(desk.said, "Found a Some board, rev 2 with "
+	SMLM_CHECK(unit, strcmp(desk.said, "Found: Some board, rev 2 with "
 	    "SMLMicro 0.1.0, which failed there and waits for a program: please "
 	    "report it.\n") == 0);
 	desk_clear();
