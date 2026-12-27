@@ -8,7 +8,7 @@
    code, and every fault, stop or refusal reported there, names the Basis
    file rather than reading as a place in the program. *)
 let parse (path, text) =
-  match Parse.program ~path text with
+  match Parse.source ~file:(Source_text.owned_path Basis path) text with
   | Ok declarations -> declarations
   | Error error ->
       Internal_error.unlocated

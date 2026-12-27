@@ -1209,14 +1209,16 @@ let stop t ~pc ~continuations =
   in
   found origins pc @ List.concat_map (found calls) continuations
 
-(* A file of the program is named without its directories, one of the Basis by
-   the path that the compiler gives it. *)
+(* A file of the program is named without its directories, one of the Basis or of
+   a library by the path that the compiler gives it, which is one wherever the
+   library lies. *)
 let rec debug_place place : Debug_section.place =
   let { Place.span; written_in; reached_by; entered_at = _ } = place in
   let path = Source_text.escaped_path span.file in
   let source, file =
-    if List.mem_assoc path Basis_text.files then (Image_types.Library, path)
-    else (Image_types.Program, Filename.basename path)
+    match Source_text.owner span.file with
+    | Basis | Library _ -> (Image_types.Library, path)
+    | Program -> (Image_types.Program, Filename.basename path)
   in
   { file; source; func = Core_name.func_name written_in; line = span.start.line;
     column = span.start.column; entered_at = Option.map debug_place reached_by }

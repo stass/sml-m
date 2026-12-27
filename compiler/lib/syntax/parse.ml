@@ -150,9 +150,9 @@ and offer lexbuf ~previous checkpoint =
         ~current:(token, lexeme_span lexbuf)
         (I.offer checkpoint supplied)
 
-let parse ~path text =
+let parse ~file text =
   let lexbuf = Lexing.from_string text in
-  Lexing.set_filename lexbuf path;
+  Lexing.set_filename lexbuf (Source_text.carried file);
   offer lexbuf ~previous:None (Parser.Incremental.program lexbuf.lex_curr_p)
 
 let check_nesting program =
@@ -160,21 +160,22 @@ let check_nesting program =
   | None -> ()
   | Some span -> fail span Too_deep
 
-(* [path] becomes the lexer's file name, which every span the lexer and the
-   grammar make carries, and [file] is the same string for the spans Parse
-   makes itself: every span of the file shares the one value. *)
-let read ~path text =
-  let file = Source_text.path path in
+(* The lexer's file name carries [file] to every span that the lexer and the
+   grammar make, beside those that Parse makes itself: every span of the file
+   shares the one value. *)
+let read ~file text =
   check_size file text;
   check_utf_8 file text;
-  let program = parse ~path text in
+  let program = parse ~file text in
   check_nesting program;
   program
 
-let program ~path text =
-  match read ~path text with
+let source ~file text =
+  match read ~file text with
   | program -> Ok program
   | exception Failed error -> Error error
+
+let program ~path text = source ~file:(Source_text.path path) text
 
 let refused_text : Lexer.refused -> string = function
   | Raise ->

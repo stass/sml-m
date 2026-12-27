@@ -12,11 +12,14 @@ val max_source_bytes : int
     every recursive walk of the tree. *)
 val max_nesting : int
 
-(** [program ~path text] is the declarations [text] spells, or the first
-    error in it; every span of either names the file [path], as given
-    (Source_text.path).  [text] and [path] are untrusted: any strings get
-    an answer.  Nothing here bounds [path], which each diagnostic copies
-    escaped: the reader that supplies it does (Driver.max_path_bytes). *)
+(** [source ~file text] is the declarations [text] spells, or the first error
+    in it; every span of either names [file].  [text] and the name of [file] are
+    untrusted: any strings get an answer.  Nothing here bounds the name, which
+    each diagnostic copies escaped: the reader that supplies it does
+    (Driver.max_path_bytes). *)
+val source : file:Source_text.path -> string -> (Ast.program, error) result
+
+(** [program ~path text] is [source] for the file [path] of the program. *)
 val program : path:string -> string -> (Ast.program, error) result
 
 (** [describe error] is one line of text that says where and what, without

@@ -1,8 +1,9 @@
 (** Env: the environment, what each value name, type name and structure
-    name in scope means.  The three are separate name spaces, as in SML: a
-    value, a type and a structure may have one name.  A structure means the
-    environment its body made, what its declarations bound and nothing of
-    the scope around it. *)
+    name in scope means, and what each signature name does.  The four are
+    separate name spaces, as in SML: a value, a type, a structure and a
+    signature may have one name.  A structure means the environment its body
+    made, what its declarations bound and nothing of the scope around it.  It
+    declares no signature, so opening one brings none. *)
 
 type entry =
   | Value of { var : Value_var.t; scheme : Types.scheme }
@@ -35,11 +36,16 @@ type t
     among them, since no name binds it (Initial). *)
 type type_meaning = { definition : Types.scheme; constructors : t }
 
+(** A signature as written: its specifications, elaborated in the environment
+    [written_in] of its declaration at each ascription. *)
+type signature = { written_in : t; specifications : Ast.specification Ast.node list }
+
 (** One name a declaration or pattern binds. *)
 type binding =
   | Value_name of { name : string; entry : entry }
   | Type_name of { name : string; meaning : type_meaning }
   | Structure_name of { name : string; structure : t }
+  | Signature_name of { name : string; signature : signature }
   | Opened of t
       (** every name a structure binds, as [open] adds them, each
           shadowing a binding of its name in its name space *)
@@ -69,15 +75,19 @@ val constructors : t -> (Constructor.t * Types.scheme) list
     [A] declares.  The empty path names [env] itself. *)
 val find_structure : t -> string list -> t option
 
+(** [find_signature env name] is the signature that [name] means in [env], if it
+    is bound. *)
+val find_signature : t -> string -> signature option
+
 (** [extend env bindings] is [env] with [bindings] added in order, each
     shadowing an earlier binding of its name in its name space. *)
 val extend : t -> binding list -> t
 
 (** [bindings env] is what [env] binds, one binding per name, each
-    value, type and structure name in order of name: [extend empty
+    value, type, structure and signature name in order of name: [extend empty
     (bindings env)] binds what [env] does. *)
 val bindings : t -> binding list
 
-(** [size env] is how many names [env] binds, in all three name spaces:
-    the work of opening it. *)
+(** [size env] is how many names opening [env] brings, those of its values,
+    types and structures: the work of opening it. *)
 val size : t -> int

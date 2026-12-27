@@ -9,7 +9,8 @@ type position = { line : int; column : int }
 type t = { file : Source_text.path; start : position; stop : position }
 
 (** [of_lexing (start, stop)] is the span between two positions that the
-    lexer recorded, in the file the lexer's [pos_fname] names. *)
+    lexer recorded, in the file the lexer's [pos_fname] carries
+    (Source_text.of_carried). *)
 val of_lexing : Lexing.position * Lexing.position -> t
 
 (** [equal a b] is true when [a] and [b] are the same place: the same
@@ -24,7 +25,8 @@ val compare : t -> t -> int
 val contains : t -> t -> bool
 
 (** [describe span] names where the span starts, as "FILE:L:C", the file's
-    name escaped (Source_text.escaped_path). *)
+    name escaped (Source_text.escaped_path), and for a file of a library where
+    the library lies. *)
 val describe : t -> string
 
 (** [describe_from ~here there] is [there] said from a report at [here]:

@@ -1,10 +1,10 @@
-(* Env: the environment, three maps from a name to its meaning, one each
-   for values, types and structures, as SML keeps the name spaces apart.
+(* Env: the environment, four maps from a name to its meaning, one each for
+   values, types, structures and signatures, as SML keeps the name spaces apart.
    A structure's meaning is the environment its body made: what its
    declarations bound, and nothing of the scope around it.  Opening one
    merges its maps into the scope's, so an [open] costs its structure's
    size once and keeps no copy of its names.  Entry points: [find],
-   [find_type], [find_structure], [abbreviation], [constructor_scope],
+   [find_type], [find_structure], [find_signature], [abbreviation], [constructor_scope],
    [constructors], [extend], [bindings], [size].  Callers: Initial, Infer. *)
 
 module Names = Map.Make (String)
@@ -21,18 +21,21 @@ type t = {
   values : entry Names.t;
   types : type_meaning Names.t;
   structures : t Names.t;
+  signatures : signature Names.t;
 }
 
 and type_meaning = { definition : Types.scheme; constructors : t }
+and signature = { written_in : t; specifications : Ast.specification Ast.node list }
 
 type binding =
   | Value_name of { name : string; entry : entry }
   | Type_name of { name : string; meaning : type_meaning }
   | Structure_name of { name : string; structure : t }
+  | Signature_name of { name : string; signature : signature }
   | Opened of t
 
 let empty =
-  { values = Names.empty; types = Names.empty; structures = Names.empty }
+  { values = Names.empty; types = Names.empty; structures = Names.empty; signatures = Names.empty }
 
 let find env name = Names.find_opt name env.values
 
@@ -62,6 +65,8 @@ let find_structure env path =
     (Some env)
     path
 
+let find_signature env name = Names.find_opt name env.signatures
+
 let add env = function
   | Value_name { name; entry } ->
       { env with values = Names.add name entry env.values }
@@ -69,9 +74,11 @@ let add env = function
       { env with types = Names.add name meaning env.types }
   | Structure_name { name; structure } ->
       { env with structures = Names.add name structure env.structures }
+  | Signature_name { name; signature } ->
+      { env with signatures = Names.add name signature env.signatures }
   | Opened structure ->
       let opened _ _ inner = Some inner in
-      {
+      { env with
         values = Names.union opened env.values structure.values;
         types = Names.union opened env.types structure.types;
         structures = Names.union opened env.structures structure.structures;
@@ -88,6 +95,9 @@ let bindings env =
   @ List.map
       (fun (name, structure) -> Structure_name { name; structure })
       (Names.bindings env.structures)
+  @ List.map
+      (fun (name, signature) -> Signature_name { name; signature })
+      (Names.bindings env.signatures)
 
 let size env =
   Names.cardinal env.values + Names.cardinal env.types

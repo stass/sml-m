@@ -2740,7 +2740,13 @@ let signature_cases =
     ( "signature S = sig datatype c = R | G end \
        structure A :> S = struct datatype c = R | G end structure B :> S = A \
        val b = B.R = B.G",
-      [ "bool" ] ) ]
+      [ "bool" ] );
+    (* A signature means what the names in it meant where it was declared, those of
+       other signatures among them. *)
+    ( "signature S = sig val x : int end signature U = sig include S end \
+       signature S = sig val y : bool end \
+       structure A : U = struct val x = 1 end val a = A.x",
+      [ "int"; "int" ] ) ]
 
 let signature_error_cases =
   [ ( "structure M :> S = struct end",

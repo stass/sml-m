@@ -203,9 +203,6 @@ type cx = {
       (* the type variables the value declarations around the current
          point bind, each the rigid variable an annotation's ['name]
          stands for *)
-  mutable signatures : signature Names.t;
-      (* the signatures declared so far: signatures are declared only at
-         the top level, in a name space of their own *)
   mutable fun_binders : int Var_map.t;
       (* the binders of [fun] declarations, each with the number of
          arguments it is declared with: a diagnostic tells them apart from
@@ -259,13 +256,6 @@ and held = {
   held_ty : Types.t;
   item : Span.t;
   closed_before : bool;
-}
-
-(* A signature as written: its specifications, elaborated in
-   [written_in] at each ascription. *)
-and signature = {
-  written_in : Env.t;
-  specifications : Ast.specification Ast.node list;
 }
 
 (* What a signature specifies, elaborated for one ascription: a value
@@ -1495,7 +1485,7 @@ let check_distinct_names span (bindings : Env.binding list) =
          | Type_name { name; _ }
          | Structure_name { name; _ } ->
              [ (name, span) ]
-         | Opened _ -> [])
+         | Signature_name _ | Opened _ -> [])
        bindings)
 
 let check_distinct_functions functions =
@@ -2605,7 +2595,7 @@ let rec check_visible cx declaration_span (binding : Env.binding) =
       end
   | Value_name
       { entry = Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn; _ }
-  | Type_name _ ->
+  | Type_name _ | Signature_name _ ->
       ()
 
 (* The marks the unifications since the last close met, solved, those
@@ -2698,7 +2688,7 @@ let hold_binders cx span bindings =
                 if Option.is_some (Env.find structure name) then shadow name)
               body.binders;
             None
-        | Structure_name _ | Type_name _ -> None)
+        | Structure_name _ | Type_name _ | Signature_name _ -> None)
       bindings
   in
   (* A later binding of the same item, in a [local]'s visible part, can
@@ -3016,13 +3006,14 @@ let specify_replication cx (client, realized) span { Ast.replica; original } =
 
 (* The specifications a signature expression holds, with the
    environments they are elaborated in: written in place, [envs]; named,
-   the one where that signature was declared, for both. *)
-let signature_specifications cx envs
+   the one where that signature was declared, for both.  The two of [envs]
+   bind the same signatures, since no specification declares one. *)
+let signature_specifications ((client, _) as envs)
     (signature : Ast.signature_expression Ast.node) =
   match signature.desc with
   | Sig specifications -> (envs, specifications)
   | Signature_name name -> (
-      match Names.find_opt name cx.signatures with
+      match Env.find_signature client name with
       | Some { written_in; specifications } ->
           ((written_in, written_in), specifications)
       | None -> fail signature.span Unbound_signature)
@@ -3054,7 +3045,7 @@ let rec elaborate_specifications cx envs ~realize
           ([ specify_replication cx envs spec.span replication ], None)
       | Structure_spec { spec_structure; spec_signature } ->
           let inner_envs, inner =
-            signature_specifications cx envs spec_signature
+            signature_specifications envs spec_signature
           in
           let specified, (client_scope, realized_scope) =
             elaborate_specifications cx inner_envs
@@ -3071,7 +3062,7 @@ let rec elaborate_specifications cx envs ~realize
                 } ],
             None )
       | Include_spec included ->
-          let inner_envs, inner = signature_specifications cx envs included in
+          let inner_envs, inner = signature_specifications envs included in
           let specified, _ =
             elaborate_specifications cx inner_envs ~realize inner
           in
@@ -3096,22 +3087,22 @@ let rec elaborate_specifications cx envs ~realize
    signature name is refused when the body is matched, after its items.
    Each signature read is charged one step of the work bound: a chain of
    them is refused where it is declared, before it is read here. *)
-let specified_values cx ascription =
-  let rec values names (signature : Ast.signature_expression Ast.node) =
+let specified_values cx env ascription =
+  let rec values env names (signature : Ast.signature_expression Ast.node) =
     within signature.span (Types.charge cx.types 1);
-    let specifications =
+    let env, specifications =
       match signature.desc with
-      | Sig specifications -> specifications
+      | Sig specifications -> (env, specifications)
       | Signature_name name -> (
-          match Names.find_opt name cx.signatures with
-          | Some { specifications; _ } -> specifications
-          | None -> [])
+          match Env.find_signature env name with
+          | Some { written_in; specifications } -> (written_in, specifications)
+          | None -> (env, []))
     in
     List.fold_left
       (fun names (specification : Ast.specification Ast.node) ->
         match specification.desc with
         | Val_spec { value_name; value_ty = _ } -> Name_set.add value_name names
-        | Include_spec included -> values names included
+        | Include_spec included -> values env names included
         | Type_spec _ | Datatype_spec _ | Datatype_replication_spec _
         | Structure_spec _ ->
             names)
@@ -3119,7 +3110,7 @@ let specified_values cx ascription =
   in
   match ascription with
   | None -> Name_set.empty
-  | Some (_, signature) -> values Name_set.empty signature
+  | Some (_, signature) -> values env Name_set.empty signature
 
 (* The types of a signature checked where it is declared, the same for
    both environments: each abstract type a new one, whose representation
@@ -3166,22 +3157,15 @@ let declare_signatures cx env (bindings : Ast.signature_binding Ast.node list)
        (fun (binding : Ast.signature_binding Ast.node) ->
          (binding.desc.signature_name, binding.span))
        bindings);
-  let declared =
-    List.map
-      (fun (binding : Ast.signature_binding Ast.node) ->
-        let ((written_in, _) as envs), specifications =
-          signature_specifications cx (env, env) binding.desc.signature_body
-        in
-        ignore
-          (elaborate_specifications cx envs ~realize:(unrealized cx)
-             specifications);
-        (binding.desc.signature_name, { written_in; specifications }))
-      bindings
-  in
-  List.iter
-    (fun (name, signature) ->
-      cx.signatures <- Names.add name signature cx.signatures)
-    declared
+  List.map
+    (fun (binding : Ast.signature_binding Ast.node) ->
+      let ((written_in, _) as envs), specifications =
+        signature_specifications (env, env) binding.desc.signature_body
+      in
+      ignore (elaborate_specifications cx envs ~realize:(unrealized cx) specifications);
+      Env.Signature_name
+        { name = binding.desc.signature_name; signature = { written_in; specifications } })
+    bindings
 
 (* One rigid variable for each variable a specification's scheme
    quantifies, named as written: no unification solves one, so the
@@ -3387,7 +3371,7 @@ let match_constructor cx inner ~shown ~brought
 let seal cx env ~ascription ~structure_name ~structure_span ~held signature
     structure =
   let envs, specifications =
-    signature_specifications cx (env, env) signature
+    signature_specifications (env, env) signature
   in
   let structure_inside ~path inner span name =
     match Env.find_structure inner [ name ] with
@@ -3685,7 +3669,7 @@ let infer_structure ~item cx env (binding : Ast.structure_binding Ast.node) =
     match binding.desc.structure_body with
     | Struct decs ->
         cx.body <-
-          { specified = specified_values cx binding.desc.ascription;
+          { specified = specified_values cx env binding.desc.ascription;
             binders = Names.empty };
         let body, bindings = item_sequence ~item cx env decs in
         let held = cx.body.binders in
@@ -3793,9 +3777,7 @@ let rec infer_item cx env (dec : Ast.dec) =
       close_marks cx dec.span ~held:[];
       structures
   | Signature bindings ->
-      close_top_dec cx dec.span (fun () ->
-          declare_signatures cx env bindings;
-          ([], []))
+      close_top_dec cx dec.span (fun () -> ([], declare_signatures cx env bindings))
   | Val _ | Fun _ | Type _ | Datatype _ | Datatype_replication _ | Local _
   | Open _ ->
       close_top_dec cx dec.span (fun () -> walk_item cx env dec)
@@ -3836,7 +3818,7 @@ let rec refuse_primitive_export (binding : Env.binding) =
           | Build _ | Spawn;
         _;
       }
-  | Type_name _ ->
+  | Type_name _ | Signature_name _ ->
       ()
   | Structure_name { structure; name = _ } | Opened structure ->
       List.iter refuse_primitive_export (Env.bindings structure)
@@ -3958,7 +3940,6 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program
       declared = [];
       fixed = Initial.environment;
       type_variables = Names.empty;
-      signatures = Names.empty;
       fun_binders = Var_map.empty;
       aliases = Var_map.empty;
       constants = Var_map.empty;

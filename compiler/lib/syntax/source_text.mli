@@ -61,20 +61,41 @@ val ordinal : character -> int
     255. *)
 val of_ordinal : int -> character option
 
-(** The name of a source file, as the build was given it: a path from the
-    command line or a manifest, or "basis/NAME" for a file of the Basis.
-    It is kept as given, never made absolute, so a diagnostic names the
-    same file on every machine.  Any bytes, UTF-8 or not. *)
+(** Whose a source is.  A library is the project's own or one that ships inside
+    the compiler. *)
+type library_place = Project | Shipped
+
+type owner = Program | Basis | Library of library_place
+
+(** The name of a source file and whose the source is.  The name is that which the
+    build was given: a path from the command line, "basis/NAME" for a file of the
+    Basis, or "NAME/NAME.sml" for a library's.  It is kept as given, never made
+    absolute, so a diagnostic names the same file on every machine.  Any bytes,
+    UTF-8 or not.  The owner is no part of the name, and none follows from it: a
+    program's file may have the name of a library's. *)
 type path
 
+(** The path of a file of the program, or of what stands in the place of one. *)
 val path : string -> path
 
-(** [escaped_path p] is [p] escaped as [escaped] escapes a byte: printable
-    ASCII. *)
+val owned_path : owner -> string -> path
+
+val owner : path -> owner
+
+(** [carried p] is [p] as a lexer carries it, in the file name of its positions,
+    and [of_carried (carried p)] is [p].  Any other string is a path too, by its
+    owner's mark or else as a program's. *)
+val carried : path -> string
+
+val of_carried : string -> path
+
+(** [escaped_path p] is the name of [p] escaped as [escaped] escapes a byte:
+    printable ASCII. *)
 val escaped_path : path -> string
 
-(** [equal_path a b] is true when [a] and [b] are the same bytes. *)
+(** [equal_path a b] is true when [a] and [b] are one file: the same name and
+    owner. *)
 val equal_path : path -> path -> bool
 
-(** A total order of paths, by their bytes. *)
+(** A total order of paths, by the bytes of their names, then by their owners. *)
 val compare_path : path -> path -> int

@@ -18,7 +18,7 @@ let position_of_lexing (lexing : Lexing.position) =
   { line = lexing.pos_lnum; column = lexing.pos_cnum - lexing.pos_bol + 1 }
 
 let of_lexing ((start : Lexing.position), stop) =
-  { file = Source_text.path start.pos_fname;
+  { file = Source_text.of_carried start.pos_fname;
     start = position_of_lexing start;
     stop = position_of_lexing stop }
 
@@ -50,12 +50,20 @@ let compare a b =
       | order -> order)
   | order -> order
 
+(* A library's file is named alike wherever it lies, so its place is said. *)
+let place_word file =
+  match Source_text.owner file with
+  | Program | Basis -> ""
+  | Library Project -> " (library of the project)"
+  | Library Shipped -> " (library shipped with smlmc)"
+
 let describe span =
   Printf.sprintf
-    "%s:%d:%d"
+    "%s:%d:%d%s"
     (Source_text.escaped_path span.file)
     span.start.line
     span.start.column
+    (place_word span.file)
 
 let describe_from ~here there =
   if Source_text.equal_path there.file here.file then

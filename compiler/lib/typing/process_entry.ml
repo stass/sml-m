@@ -187,12 +187,12 @@ let path environment var =
             when Option.fold ~none:false ~some:(Value_var.equal var)
                    (binder structure { qualifiers = []; name }) ->
               Some { qualifiers; name }
-          | Value_name _ | Type_name _ | Structure_name _ | Opened _ -> None
+          | Value_name _ | Type_name _ | Structure_name _ | Signature_name _ | Opened _ -> None
         in
         let inner : Env.binding -> _ = function
           | Structure_name { name; structure } -> Some (qualifiers @ [ name ], structure)
           | Opened structure -> Some (qualifiers, structure)
-          | Value_name _ | Type_name _ -> None
+          | Value_name _ | Type_name _ | Signature_name _ -> None
         in
         match List.find_map named bindings with
         | Some _ as found -> found

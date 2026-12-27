@@ -24,7 +24,7 @@ let rec walk ~initial prefix env =
   List.concat_map
     (fun (b : Env.binding) ->
       match b with
-      | Type_name _ -> []
+      | Type_name _ | Signature_name _ -> []
       | Value_name { name; entry } ->
           if inherited name entry then [] else [ (qualified name, entry) ]
       | Structure_name { name; structure } ->
@@ -612,6 +612,7 @@ let rec structure_text path env =
         Printf.sprintf "%sstructure %s = struct\n%s%send\n" indent name
           (structure_text (name :: path) structure)
           indent
+    | Signature_name _ -> ""
     | Opened _ ->
         failwith
           (Printf.sprintf
@@ -631,7 +632,7 @@ let rec structure_text path env =
         | Variable _ | Function _ | Tuple _ | Record _ ->
             false)
     | Structure_name { structure; name = _ } -> List.exists names_types (Env.bindings structure)
-    | Value_name _ | Opened _ -> false
+    | Value_name _ | Signature_name _ | Opened _ -> false
   in
   let last, first = List.partition names_types (Env.bindings env) in
   String.concat "" (List.map binding (first @ last))

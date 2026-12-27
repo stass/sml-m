@@ -50,7 +50,7 @@ let of_checked checked =
                     | Build _ | Spawn );
                   name = _;
                 }
-            | Type_name _ | Structure_name _ | Opened _ ->
+            | Type_name _ | Structure_name _ | Signature_name _ | Opened _ ->
                 None)
           (Env.bindings structure)
   in

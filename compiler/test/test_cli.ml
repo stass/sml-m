@@ -171,6 +171,19 @@ let app_states_its_message_limit () =
     (Driver.program Driver.chosen ~path:"p.sml" source)
     "message limit 64 bytes\n"
 
+(* Whose a source is follows from what reads it, never from its name. *)
+let a_program_may_have_the_name_of_a_basis_file () =
+  let image path =
+    let source = "fun main () = List.length [1, 2]\n" in
+    match
+      Result.bind (Driver.program Driver.chosen ~path source) (Driver.image ~debug:true)
+    with
+    | Ok image -> image
+    | Error _ -> Alcotest.failf "%s: not built" path
+  in
+  Alcotest.(check bool) "the same image" true
+    (String.equal (image "basis/list.sml") (image "programs/list.sml"))
+
 let class_table ?(rest = "") ~name ~entry ~start stack =
   Printf.sprintf
     "[[process]]\nname = %S\nentry = %S\nstart = %d\nstack_bytes = %d\n\
@@ -1812,6 +1825,8 @@ let () =
           Alcotest.test_case "an app states its class" `Quick app_states_its_class;
           Alcotest.test_case "an app states its message limit" `Quick app_states_its_message_limit;
           Alcotest.test_case "an app states its classes" `Quick app_states_its_classes;
+          Alcotest.test_case "a program may have the name of a Basis file" `Quick
+            a_program_may_have_the_name_of_a_basis_file;
           Alcotest.test_case "an app states its registrations" `Quick app_states_its_registrations;
           Alcotest.test_case "an app states its restarts" `Quick app_states_its_restarts;
           Alcotest.test_case "registrations told apart" `Quick registrations_told_apart;

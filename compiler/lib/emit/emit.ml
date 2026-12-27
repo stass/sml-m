@@ -1701,7 +1701,7 @@ let add_number buffer n =
   Buffer.add_char buffer ','
 
 let add_span buffer (span : Span.t) =
-  let path = Source_text.escaped_path span.file in
+  let path = Source_text.carried span.file in
   add_number buffer (String.length path);
   Buffer.add_string buffer path;
   List.iter (add_number buffer)

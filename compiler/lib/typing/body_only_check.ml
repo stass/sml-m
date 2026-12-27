@@ -126,7 +126,7 @@ let rec visible_values qualifier (binding : Env.binding) =
   | Value_name { name; entry = Value { var; _ } } -> [ (qualifier ^ name, var) ]
   | Value_name
       { entry = Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn; _ }
-  | Type_name _ ->
+  | Type_name _ | Signature_name _ ->
       []
   | Structure_name { name; structure } ->
       List.concat_map (visible_values (qualifier ^ name ^ ".")) (Env.bindings structure)

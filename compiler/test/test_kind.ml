@@ -451,7 +451,7 @@ let basis_structures_taken () =
         (fun (binding : Env.binding) ->
           match binding with
           | Structure_name { name; structure = _ } -> Some name
-          | Value_name _ | Type_name _ | Opened _ -> None)
+          | Value_name _ | Type_name _ | Signature_name _ | Opened _ -> None)
         (Env.bindings closed.basis_environment)
     in
     Alcotest.(check bool) "Process is one" true (List.mem "Process" names);
