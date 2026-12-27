@@ -1,5 +1,4 @@
 item(id: :spi_names, title: "The names of SPI's surface wait for the owner", severity: :medium) {
-  tag(name: :question).
   body(text: """
     Design 38 recommends one surface, in I2C's shape, and plan row W1.2 waits for the answer.
     In a program: the structure Spi with the kind Spi.device; the operations
@@ -21,6 +20,6 @@ item(id: :spi_names, title: "The names of SPI's surface wait for the owner", sev
     second name would hide that); cs or chip_select for select; baudrate, frequency or speed
     for rate. Spi.exchange drops what the part sends while the program's bytes go out, which
     some who know SPI do not expect of the word: its page leads with write, then read.
+    The owner approved the names as written on 27 December 2026.
   """).
-  asks(question: "These are the words that a program and a project file would use for SPI. In a program: Spi.device for a part, Spi.exchange to send it bytes and ask for some back, Spi.answer to take the reply, and four errors, Spi.Exchange.Busy (not now: wait), Spi.Exchange.TooLarge (ask for less), Spi.Answer.Empty (no reply yet) and Spi.Answer.Unavailable (the board's SPI hardware reported a failure). In the project file: at = \"SPI\" for the bus, select for the pin that picks the part, rate for the fastest clock in hertz (1 MHz where left out) and mode for the clock's mode from the part's datasheet (0 where left out). And two words that only the writer of a driver meets: finish and pad. Every word but select, rate, mode, finish and pad is I2C's. Approve? Recommended: yes, as written.").
 }

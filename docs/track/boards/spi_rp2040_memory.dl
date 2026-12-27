@@ -1,5 +1,4 @@
 item(id: :spi_rp2040_memory, title: "An SPI bus does not fit under the RP2040's promise of 163 KiB to programs", severity: :medium) {
-  tag(name: :question).
   body(text: """
     The ready-made firmware's arena lies under 1 KiB above the 163 KiB that it promises to
     programs (design 23, "The size of what stays"), so an SPI bus of any size moves the promise.
@@ -21,6 +20,6 @@ item(id: :spi_rp2040_memory, title: "An SPI bus does not fit under the RP2040's 
     rounded up, which save 0.4 KB and leave the same promise of 161 KiB. Weighed and not
     offered: rooms that share the edge strip's frame, which saves 2 KiB and never lets a strip
     and SPI be bound together; and waiting for rp2040_hot_code_alone_in_ram.
+    The owner chose (a), small, on 27 December 2026.
   """).
-  asks(question: "SPI on the RP2040 boards takes memory that is promised to programs today (163 KiB). (a) Small: three SPI parts at a time and 256 bytes in one exchange; programs keep 161 KiB. A knob, a card reader and a small display work together; a full picture of a 320 by 240 color display goes out in 600 pieces, three to four pictures a second, and one part keeps the others waiting for about 50 ms at the most. (b) Large: four parts and 1,024 bytes in one exchange; programs keep 157 KiB; the picture goes out in 150 pieces, five to six a second, and the longest wait is about 200 ms. All figures are computed, none measured. Which? Recommended: (a).").
 }

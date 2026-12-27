@@ -21,7 +21,7 @@ The design is judged by section 13's case, someone who wires a part, writes its 
 
 ### The surface
 
-The names are the owner's to approve. This program asks a knob on an MCP3008 for its position, fifty times a second, and makes an LED as bright as the knob is turned up.
+This program asks a knob on an MCP3008 for its position, fifty times a second, and makes an LED as bright as the knob is turned up.
 
 ```toml
 [devices]
@@ -211,16 +211,16 @@ The check is one comparison in each pass of the firmware's loop. **The counting 
 
 ## Risks and open questions
 
-**For the owner**, each also an `asks` of its tracker item:
+**Decided by the owner**, the options kept with their reasons:
 
-1. **The names** (tracker `spi_names`): the words that a program and a project file would use for SPI. Recommended:
+1. **The names** (tracker `spi_names`): the words that a program and a project file use for SPI. Approved:
    - in a program, `Spi.device` for a part, `Spi.exchange` to send it bytes and ask for some back, `Spi.answer` to take the reply, and four errors: `Spi.Exchange.Busy` (not now: wait), `Spi.Exchange.TooLarge` (ask for less), `Spi.Answer.Empty` (no reply yet) and `Spi.Answer.Unavailable` (the board's SPI hardware reported a failure);
    - in the project file, `at = "SPI"` for the bus, `select` for the pin that picks the part, `rate` for the fastest clock in hertz and `mode` for the clock's mode from the part's datasheet, with 1,000,000 and 0 where the two are left out;
    - two words that only the writer of a driver meets: `finish`, for "an exchange on the wire is finished when its program stops", and `pad`, for a setting that names a pin of the board.
 
    The other words are I2C's.
 2. **The memory on the RP2040's boards** (tracker `spi_rp2040_memory`; section 23 has the figures, computed). SPI takes memory that the ready-made firmware promises to programs today, 163 KiB.
-   - *Small, recommended:* three SPI parts at a time and 256 bytes in one exchange. Programs keep 161 KiB. A knob, a card reader and a small display work together. A full picture of a color display of 320 by 240 pixels goes out in 600 pieces, three to four a second, and one part keeps the others waiting for about 50 ms.
+   - *Small, chosen:* three SPI parts at a time and 256 bytes in one exchange. Programs keep 161 KiB. A knob, a card reader and a small display work together. A full picture of a color display of 320 by 240 pixels goes out in 600 pieces, three to four a second, and one part keeps the others waiting for about 50 ms.
    - *Large:* four parts and 1,024 bytes in one exchange. Programs keep 157 KiB. The picture goes out in 150 pieces, five to six a second, and the longest wait is about 200 ms.
 
 **Open beside those:** all but three of the 31 parts are placed by their libraries, and the SD card's specification is unread, since its publisher asks a reader to accept a license first, which is the owner's to answer when a card's library is wanted (tracker `spi_parts_unverified`). Unmeasured on the RP2040: that no byte is lost at the fastest rate, the bytes of SRAM, and the time between two exchanges of a run (tracker `spi_unmeasured`). Other controllers are read with their ports, each for what could keep a transfer of it from its end. `spec/image` and `spec/budget` have no parameter of the type `pad` (tracker `spi_specs_lag`).
