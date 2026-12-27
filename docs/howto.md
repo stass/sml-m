@@ -2955,9 +2955,10 @@ each test's comment names its seed).
   test; result `given_heap_bytes` in `smlm_app_health`; a demand asked w/o an
   engine = at the share; trap: arenas go in units of `SMLM_ARENA_ALIGN`, heaps in
   words, so several heaps have one demand; trap: `smlm_load` -> `smlm_engine_load`
-  -> `admit_into` -> `smlm_admit` = the deepest stack path of the RP2040's
-  ready-made firmware, 8 bytes under its stack: read `rp2040_ready.stack` after
-  a change to a frame there) +
+  -> `admit_into` -> `smlm_admit` = the deepest stack path of the ready-made
+  firmwares, + `SMLM_CHIP_READY_STACK` = their greatest bound: what runs before or after
+  admission stays out of those frames (`judge_image`, `start_processes`, never
+  inlined); read `rp2040_ready.stack` after a change to a frame there) +
   `changed_classes.c`; seeds `test_processes_{process_block,engine}_seed_*`,
   `test_{run,load}_{loader,process_block}_seed_*`;
   worker doubles pay by `double_fuel.h` (window, own poll, STOPPED; written
@@ -5270,7 +5271,9 @@ Run from repo root.
   may not. Runtime = profile of goto (`make runtime-profile` first), `-Os` but
   interp.c. "leave the arena less than its floor" at link: running code grew;
   `SMLM_ARENA_BYTES` in `smlm_rp2_ready`. Its stack = `SMLM_CHIP_READY_STACK`
-  (`CHIP/chip.cmake`), bound in `rp2040_ready.stack`. RP2350: a list for each ready-made
+  (`CHIP/chip.cmake`), = the greatest bound of the ready-made firmwares + their
+  variants (`X.stack`), so a deeper frame = `stack_below_bound`: look first for
+  frames that no moment needs together, then raise it. RP2350: a list for each ready-made
   firmware (`smlm_rp2350_ready`: `rp2350_NAME_in_ram.elf` -> `once/NAME/`, property
   `SMLM_ONCE_LIST`), as its boards have different drivers; every other firmware takes
   `SMLM_CHIP_ONCE_LIST`. The stack bound counts one handler of each priority; a line

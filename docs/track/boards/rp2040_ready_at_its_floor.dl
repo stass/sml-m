@@ -1,20 +1,25 @@
-item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has under a hundred bytes left above the arena that it promises", severity: :medium) {
+item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has under a kilobyte left above the arena that it promises", severity: :medium) {
   body(text: """
-    Read from the linked firmwares at 98e314eb3: they promise 166,912 bytes. The KB2040's and
-    the Feather's leave the arena 166,920, 8 above it, and the Pico's 166,984, 72 above it, with
-    a stack of 3,024 bytes for a bound of 3,016. The deepest path is the load of an image
-    (`smlm_load`, `smlm_engine_load`, `admit_into`, `smlm_admit`), whose frames keep the figures
-    of the app: the two of a shared heap made the bound 24 bytes more. The I2C bus, 56 bytes of
-    it for an exchange that begins behind a held data line, and the smaller form of the
-    computed-goto loop, 272 bytes, took what the report's copy had freed. The next commit that
-    adds a few instructions to what a run reaches is refused by the link; the step of Log.line
-    is one (`text_step_cost_on_rp2040`). What could give, smallest loss first: the load's frames
-    apart, 440 bytes for no loss (`load_frames_on_one_another`); two parts on the I2C bus in
-    place of four, 184 bytes, read from a link; the runtime's square root of a `real` and the
-    division, about 2,400 bytes of code that would wait for flash, so that the stops' bound has
-    to be derived anew; and `rp2040_hot_code_alone_in_ram` has the large answer, 27 KB against
-    longer stops.
+    Read from the linked firmwares: they promise 166,912 bytes. The KB2040's and the Feather's
+    leave the arena 167,600, 688 above it, and the Pico's 167,664, 752 above it, with a stack of
+    2,448 bytes for a bound of 2,440, and 2,448 in the variant that watches a pin. The deepest
+    path is the load of an image (`smlm_load`, `smlm_engine_load`, `admit_into`, `smlm_admit`),
+    whose frames keep the figures of the app, and 48 bytes under it that of a run that collects.
+    A commit that adds more than the margin to what a run reaches is refused by the link; the
+    step of Log.line takes 272 of it (`text_step_cost_on_rp2040`). What could give, smallest loss
+    first: the steps of admission apart, 48 bytes for no loss (the idea below); two parts on the
+    I2C bus in place of four, 184 bytes, read from a link; the runtime's square root of a `real`
+    and the division, about 2,400 bytes of code that would wait for flash, so that the stops'
+    bound has to be derived anew; and `rp2040_hot_code_alone_in_ram` has the large answer, 27 KB
+    against longer stops.
+    The other large frames of the two paths, of the KB2040's link, hold what is in use under them:
+    a run's `smlm_sched_run` 248 (112 of them registers), `smlm_collection_step` 176 (68 the
+    collection's state), `smlm_run` 160, `goto_call` and `create_at` 144 each; the load's
+    `smlm_load` 456, of which its record is 232 and the refusal that it reports 156.
   """).
   idea(name: :report_built_from_the_engine, claim: "The report asked of the engine line by line, in place of a copy of 64 processes, frees over 3 KB on every board with the ready-made firmware", verdict: :confirmed,
        evidence: "The report takes 584 bytes for 3,592: SRAM falls by 3,008 bytes on the RP2040 and the nRF54L15 and by 3,072 on the nRF52840 Dongle. What it says of each process is of one moment, and no longer the whole report: no reader rests on that.").
+  idea(name: :admission_steps_apart, claim: "With the passes over the functions in a function of their own, and that one and the judgments of the shapes, the constants, the classes and the rings never inlined into smlm_admit, the stack bound falls further on every board and the code does not grow", verdict: :confirmed,
+       evidence: "Linked with the load's frames apart: 2,440 -> 2,392 (RP2040, where a run is then the deepest), 2,952 -> 2,808 (Pico 2), 2,368 -> 2,336 (RP2350, RISC-V). smlm_admit's frame falls from 400 bytes to 192 on the RP2040, and admission.c by 116 bytes of code. No test ran with it. Not taken: five functions of the security boundary for 48 bytes where bytes are short.").
+  idea(name: :refusal_written_in_place, claim: "A load that writes what a device's rule refused straight into the engine's record, in place of a copy of 156 bytes in smlm_load's frame, takes up to as much off the load's path; it gains the RP2040 at most 48 bytes, where a run is the next deepest", verdict: :untested, evidence: "").
 }

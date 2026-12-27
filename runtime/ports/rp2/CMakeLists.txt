@@ -339,8 +339,9 @@ function(smlm_rp2_ready name tables board)
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_sources(${SMLM_CHIP}_${name} PRIVATE ${tables})
 	target_link_libraries(${SMLM_CHIP}_${name} PRIVATE smlm_readymade)
-	# The stack is a little above its bound, and the arena's floor is the memory
-	# that a program may count on: a build that leaves less is refused.
+	# The stack is no more than the greatest bound of the chip's ready-made firmwares,
+	# and the arena's floor is the memory that a program may count on: a build that
+	# goes deeper or leaves less is refused.
 	set_target_properties(${SMLM_CHIP}_${name} PROPERTIES SMLM_READY_MADE ON
 	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK}
 	    SMLM_ARENA_BYTES ${SMLM_CHIP_READY_ARENA})

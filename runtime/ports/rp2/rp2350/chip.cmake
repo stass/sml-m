@@ -29,11 +29,12 @@ set(SMLM_CHIP_START_SEEDS guard_off boot_call)
 set(SMLM_CHIP_DRIVERS rp2350/board_pico2.c color_led.c)
 set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS)
-# The stack of the ready-made firmwares, a little above their bound, and the memory
-# that a program may count on.
-set(SMLM_CHIP_READY_STACK 3520)
+# The stack of the ready-made firmwares, no more than the greatest bound among them, so
+# that the check of the stack's bound refuses a build whose deepest path grew, as by a
+# frame that lies there for nothing; and the memory that a program may count on.
+set(SMLM_CHIP_READY_STACK 2952)
 if(SMLM_CORE STREQUAL "hazard3")
-	set(SMLM_CHIP_READY_STACK 2960)
+	set(SMLM_CHIP_READY_STACK 2368)
 endif()
 set(SMLM_CHIP_READY_ARENA 430080)
 # The list of what runs once for a firmware that names no other, a test's: that of the

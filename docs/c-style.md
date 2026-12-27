@@ -59,6 +59,11 @@ Imported code keeps upstream style. No formatter.
   `[[clang::unlikely]]`: on the rare side of such a branch, or of one every
   end of a turn runs (`sched.c`), where a board's cycles w/ + w/o it show
   that it pays; a mark that changes no cycles goes.
+* `[[gnu::noinline]]` outside the interpreter: a step that runs before or after a
+  deeper one + keeps a large frame, where the caller would keep it under that one
+  (`loader.c` `judge_image()`, `start_processes()`; rp2 `ready.c` `begin()`); the
+  stated stack of a chip's ready-made firmwares = their greatest bound, so an undone one
+  that deepens the deepest path is refused (`stack_below_bound`; `begin()`: on the RP2040).
 * C23 avoided: `<stdbit.h>` (a C library header; no library checked ships
   it, RT sees compiler headers only); `_BitInt` (GCC 14 lacks it on Arm32,
   Xtensa, RISC-V, so never in host-compiled code; no RT consumer);

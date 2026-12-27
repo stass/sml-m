@@ -1,4 +1,4 @@
-item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes the RP2040's ready-made firmwares 200 to 264 bytes below the arena they promise", severity: :high) {
+item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes 272 bytes of the RP2040's arena, and its cycles on a board are not known", severity: :high) {
   body(text: """
     Measured with a probe of design 39 linked into the firmwares, at 98e314eb3, under design
     23's placement rule as it stands
@@ -18,6 +18,10 @@ item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes the RP204
     below) by Arm's table of the core's instruction times, 710 of them the copy, against at
     least 2,541 that a unit of fuel is worth on this chip; the least step takes 256. In seven
     tuning programs no opcode's step takes a cycle more. No board ran any of it.
+    The first of the ways out below is taken (load_frames_on_one_another), with more bytes than
+    it was measured with: the KB2040's and the Feather's arenas are 167,600 and the Pico's
+    167,664, so with the step's 264 bytes and the 8 of static RAM they stay 416 and 480 above
+    the promise, computed from the two links and less the 8 of the stack's bound.
     What could give the bytes, the least loss first, each measured by a link of the KB2040's:
       1. the load's frames apart (load_frames_on_one_another): 432 bytes of the stack, no loss.
          With it and 2 the firmwares link at the promise and leave the arena 256 (Pico 320)
@@ -30,8 +34,7 @@ item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes the RP204
          3 the KB2040's is still 64 short and the Pico's exactly at the promise; the time of the
          step with a cold cache is not known.
       5. two places on the I2C bus in place of four: 184 bytes.
-    Recommended: 1, which stands without this feature, then 2 and 3.
-    Still to do: the choice; and on a board the cycles of the longest append and of the loop's
+    Still to do: whether 2 and 3 are wanted beside 1; and on a board the cycles of the longest append and of the loop's
     other steps.
     """).
   idea(name: :step_in_ram_keeps_the_promise, claim: "With the step in RAM by the placement rule, calling the mailbox's append that is there already, the KB2040's, the Feather's and the Pico's ready-made firmwares leave at least the arena they promise, gain no word of static RAM, keep the stack's bound within the stack, and no other step of the loop gains a cycle",

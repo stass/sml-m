@@ -181,8 +181,13 @@ pass(smlm_engine_t *engine)
 	smlm_rp2_idle_until(later < wake ? later : wake);
 }
 
-void
-smlm_rp2_main(void)
+/*
+ * Loads the program in the slot, if it holds one, and prepares the reports; null
+ * where none runs.  Never inlined: a caller that took it in would keep its frame
+ * under every run.
+ */
+[[gnu::noinline]] static smlm_engine_t *
+begin(void)
 {
 	const uint8_t *const header =
 	    (const uint8_t *)SMLM_CHIP_SLOT(HEADER_ADDRESS);
@@ -194,11 +199,6 @@ smlm_rp2_main(void)
 	smlm_config_t config;
 	here_t here;
 
-	smlm_chip_record_value(0);
-	smlm_rp2_console_init();
-#ifdef SMLM_READY_SEED_READS
-	smlm_rp2_console_discard();
-#endif
 	start = smlm_ready_start(header, SMLM_CHIP_SLOT(ERASE_BYTES), image,
 	    SMLM_CHIP_SLOT(CAPACITY));
 	smlm_rp2_feed();
@@ -215,8 +215,20 @@ smlm_rp2_main(void)
 	}
 	smlm_ready_report_begin(&report, here.identity, &config, PAUSE_US, &start,
 	    engine, err);
-	if (err != SMLM_OK)
-		engine = NULL;
+	return (err == SMLM_OK ? engine : NULL);
+}
+
+void
+smlm_rp2_main(void)
+{
+	smlm_engine_t *engine;
+
+	smlm_chip_record_value(0);
+	smlm_rp2_console_init();
+#ifdef SMLM_READY_SEED_READS
+	smlm_rp2_console_discard();
+#endif
+	engine = begin();
 	for (;;)
 		pass(engine);
 }

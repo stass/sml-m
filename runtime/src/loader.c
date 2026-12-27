@@ -42,6 +42,11 @@
  * the table, and those of the spawned ones follow in the same way: the
  * scheduler learns of the first alone, so an empty slot is in none of its
  * searches.
+ *
+ * A load is the deepest that many a firmware's stack goes, and its three parts,
+ * the judgment of the image, admission and the start of the processes, run one
+ * after another.  So the first and the last are never inlined: a caller that
+ * took one in would keep its frame under admission's.
  */
 
 #include <stdbool.h>
@@ -74,6 +79,7 @@
  * tables, and binding what binds the needs to devices.
  */
 typedef struct load {
+	/* The start map and the needs are lent once the blocks are granted. */
 	smlm_sections_t		 sections;
 	/* The bytes of working memory asked of the engine for admission. */
 	size_t			 scratch;
@@ -148,8 +154,8 @@ static smlm_err	check_units(const load_t *load,
 static const smlm_held_t *hand_devices(const load_t *load,
     const smlm_class_t *c, const smlm_kind_t *const kinds[], uint32_t first,
     uint32_t process);
-static smlm_err	load_image(smlm_engine_t *e, const smlm_image_t *image,
-    load_t *load, smlm_device_refusal_t *refusal);
+static smlm_err	judge_image(const smlm_engine_t *e, const smlm_image_t *image,
+    load_t *load, smlm_demand_t *demand, smlm_device_refusal_t *refusal);
 static const smlm_kind_t **needs_of(const load_t *load,
     const smlm_grant_t *grant);
 static smlm_err	plan(load_t *load);
@@ -211,19 +217,18 @@ needs_of(const load_t *load, const smlm_grant_t *grant)
 static smlm_err
 admit_into(void *ctx, const smlm_grant_t *grant, smlm_admitted_t *out)
 {
-	const load_t *load = ctx;
+	load_t *load = ctx;
+	smlm_sections_t *sections = &load->sections;
 	smlm_refusal_t refusal;
-	smlm_sections_t sections;
 
 	/* The start map follows the admitted code in the NORMAL block. */
-	sections = load->sections;
-	sections.starts = (uint32_t *)(void *)((uint8_t *)grant->normal +
+	sections->starts = (uint32_t *)(void *)((uint8_t *)grant->normal +
 	    round_up(sizeof(smlm_code_storage_t)));
-	sections.start_words =
-	    smlm_admission_start_words(sections.constants_bytes);
-	sections.needs = needs_of(load, grant);
-	sections.need_room = smlm_class_needs(&load->app);
-	switch (smlm_admit(SMLM_ISA_ROLE_APP, &sections, grant->scratch,
+	sections->start_words =
+	    smlm_admission_start_words(sections->constants_bytes);
+	sections->needs = needs_of(load, grant);
+	sections->need_room = smlm_class_needs(&load->app);
+	switch (smlm_admit(SMLM_ISA_ROLE_APP, sections, grant->scratch,
 	    load->scratch, grant->normal, &out->code, &refusal)) {
 	case SMLM_ADMITTED:
 #ifndef SMLM_LOADER_SEED_LIMIT_CHANGES
@@ -364,7 +369,7 @@ place(const load_t *load, uint32_t index, smlm_app_layout_t *l, placed_t *out)
  * become; and it leaves none of those as it was.  What a spawn reads of its
  * class is the copy that is judged here.
  */
-static smlm_err
+[[gnu::noinline]] static smlm_err
 start_processes(const load_t *load, const smlm_grant_t *grant,
     smlm_admitted_t *out)
 {
@@ -969,13 +974,15 @@ smlm_load_demand(const smlm_sections_t *sections, smlm_demand_t *out)
 	return (err);
 }
 
-/* The load of image, whose policy stands; *refusal is set by a device's rule. */
-static smlm_err
-load_image(smlm_engine_t *e, const smlm_image_t *image, load_t *load,
-    smlm_device_refusal_t *refusal)
+/*
+ * Plans the load of image, whose policy stands, binds its needs and states in
+ * *demand what it takes of e; *refusal is set by a device's rule.
+ */
+[[gnu::noinline]] static smlm_err
+judge_image(const smlm_engine_t *e, const smlm_image_t *image, load_t *load,
+    smlm_demand_t *demand, smlm_device_refusal_t *refusal)
 {
 	smlm_container_t container;
-	smlm_demand_t demand;
 	smlm_image_t bytes;
 	smlm_err err;
 
@@ -1008,14 +1015,12 @@ load_image(smlm_engine_t *e, const smlm_image_t *image, load_t *load,
 		err = bind_needs(load, refusal);
 	if (err == SMLM_OK)
 		err = check_units(load, refusal);
-	if (err == SMLM_OK && !settle(e, load, &demand))
+	if (err == SMLM_OK && !settle(e, load, demand))
 		err = SMLM_ERR_MEMORY;
 #ifdef SMLM_LOADER_SEED_SHARE_READ_AGAIN
 	/* Seeded fault: the processes are started at the share. */
 	load->heap = load->app.shared_heap_bytes;
 #endif
-	if (err == SMLM_OK)
-		err = smlm_engine_load(e, &demand, admit_into, load);
 	return (err);
 }
 
@@ -1028,13 +1033,16 @@ smlm_load(smlm_engine_t *e, const smlm_image_t *image,
 	load_t load = { .binding = { .bound = smlm_engine_bound(e),
 	    .policy = policy != NULL ? policy : &nothing,
 	    .app = smlm_engine_apps(e) } };
+	smlm_demand_t demand;
 	smlm_err err;
 
 	err = smlm_engine_takes_app(e);
 	if (err == SMLM_OK && !smlm_policy_stands(&load.binding, &refusal))
 		err = SMLM_ERR_CATALOG;
 	if (err == SMLM_OK)
-		err = load_image(e, image, &load, &refusal);
+		err = judge_image(e, image, &load, &demand, &refusal);
+	if (err == SMLM_OK)
+		err = smlm_engine_load(e, &demand, admit_into, &load);
 	if (err != SMLM_OK) {
 		smlm_bound_drop(&load.binding);
 		/* What an earlier need left of a decision that passed is none. */
