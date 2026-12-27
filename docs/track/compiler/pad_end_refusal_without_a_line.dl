@@ -1,0 +1,8 @@
+item(id: :pad_end_refusal_without_a_line, title: "Two refusals of a declaration's parameters say less than they could", severity: :low) {
+  body(text: """
+    From the review of smlmc's reading of a parameter that names a pad. The refusal of an end that
+    a pad cannot have names neither the file nor the line of the declaration. And a parameter that
+    is itself called name gets a hint with NAME in it twice, which a parameter of words got before.
+    Only a writer of a device kind meets either.
+    """).
+}
