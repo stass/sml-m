@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* Where the program that runs lies on this computer. */
+/* Where the program that runs lies on this computer, and what is beside it. */
 
 #ifndef SMLM_OWN_PATH_H
 #define SMLM_OWN_PATH_H
@@ -18,5 +18,12 @@
  * when the system does not tell it or it does not fit.
  */
 bool	own_path(char *path, size_t room);
+
+/*
+ * The path of the program called name in the directory of this program's own
+ * file, where an installation has its programs side by side.  False when there
+ * is no such program, the path does not fit, or name is itself a path.
+ */
+bool	program_beside(char *path, size_t room, const char *name);
 
 #endif /* !SMLM_OWN_PATH_H */

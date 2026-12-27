@@ -120,18 +120,8 @@ project_find(project_t *project, FILE *to)
 static void
 compiler_path(char path[static PROJECT_PATH_BYTES])
 {
-	char *slash;
-
-	if (own_path(path, PROJECT_PATH_BYTES)) {
-		slash = strrchr(path, '/');
-		if (slash != NULL && (size_t)(slash + 1 - path) +
-		    sizeof(COMPILER) <= PROJECT_PATH_BYTES) {
-			memcpy(slash + 1, COMPILER, sizeof(COMPILER));
-			if (is_file(path) && access(path, X_OK) == 0)
-				return;
-		}
-	}
-	memcpy(path, COMPILER, sizeof(COMPILER));
+	if (!program_beside(path, PROJECT_PATH_BYTES, COMPILER))
+		memcpy(path, COMPILER, sizeof(COMPILER));
 }
 
 /* The name as an argument, which must not be taken for an option. */

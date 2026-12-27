@@ -37,10 +37,11 @@ struct tool_output {
 };
 
 /*
- * Runs argv[0], which PATH finds, with the arguments argv, which ends with
- * NULL, its standard input empty.  It inherits the descriptors that do not
- * close on exec.  interrupted is asked between short waits, and tells that
- * the run is to end.  The caller does not ignore SIGCHLD.
+ * Runs argv[0] with the arguments argv, which ends with NULL, its standard
+ * input empty.  A name without a directory is the program of that name beside
+ * this one, and where there is none, the one that PATH finds.  It inherits the
+ * descriptors that do not close on exec.  interrupted is asked between short
+ * waits, and tells that the run is to end.  The caller does not ignore SIGCHLD.
  */
 tool_end_t	tool_run(char *const argv[], unsigned seconds,
     int (*interrupted)(void), tool_output_t *out);

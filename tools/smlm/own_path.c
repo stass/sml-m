@@ -18,6 +18,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #if defined(__APPLE__)
@@ -61,4 +63,20 @@ own_path(char *path, size_t room)
 		return (false);
 	length = snprintf(path, room, "%s", resolved);
 	return (length > 0 && (size_t)length < room);
+}
+
+bool
+program_beside(char *path, size_t room, const char *name)
+{
+	char own[PATH_MAX];
+	struct stat status;
+	int length;
+
+	if (strchr(name, '/') != NULL || !own_path(own, sizeof(own)))
+		return (false);
+	*(strrchr(own, '/') + 1) = '\0';
+	length = snprintf(path, room, "%s%s", own, name);
+	return (length > 0 && (size_t)length < room &&
+	    stat(path, &status) == 0 && S_ISREG(status.st_mode) &&
+	    access(path, X_OK) == 0);
 }

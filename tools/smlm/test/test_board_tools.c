@@ -153,6 +153,24 @@ test_run(smlm_unit_t *unit)
 	    "0099999\n", 8) == 0);
 }
 
+/*
+ * A bare name is the program beside this one, which here is this one itself and
+ * no directory of PATH has; a name that is not there is PATH's.
+ */
+static void
+test_run_beside(smlm_unit_t *unit)
+{
+	char as[] = "--as", say[] = "say", word[] = "here", none[] = "false";
+	char *const slash = strrchr(self, '/');
+	char *argv[] = { slash == NULL ? self : slash + 1, as, say, word, NULL };
+
+	SMLM_CHECK_EQ(unit, tool_run(argv, 20, never, &output), TOOL_DONE);
+	SMLM_CHECK(unit, output.length == strlen("[here]") &&
+	    memcmp(output.untrusted, "[here]", output.length) == 0);
+	SMLM_CHECK_EQ(unit, tool_run((char *[]){ none, NULL }, 20, never,
+	    &output), TOOL_FAILED);
+}
+
 /* Whatever ends the run, no process of it is left. */
 static void
 test_run_ends_all(smlm_unit_t *unit)
@@ -682,6 +700,7 @@ test_sha256(smlm_unit_t *unit)
 
 static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_run),
+	SMLM_UNIT_CASE(test_run_beside),
 	SMLM_UNIT_CASE(test_run_ends_all),
 	SMLM_UNIT_CASE(test_run_openly),
 	SMLM_UNIT_CASE(test_console),

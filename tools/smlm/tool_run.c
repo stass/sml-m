@@ -10,6 +10,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
@@ -20,6 +21,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "own_path.h"
 #include "tool_run.h"
 
 extern char **environ;
@@ -78,6 +80,9 @@ start(pid_t *pid, char *const argv[], int output)
 {
 	posix_spawn_file_actions_t files;
 	posix_spawnattr_t attributes;
+	char beside[PATH_MAX];
+	const char *const program =
+	    program_beside(beside, sizeof(beside), argv[0]) ? beside : argv[0];
 	int rc;
 
 	rc = posix_spawn_file_actions_init(&files);
@@ -99,7 +104,7 @@ start(pid_t *pid, char *const argv[], int output)
 	    POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF)) == 0 &&
 	    (rc = give_signals(&attributes)) == 0 &&
 	    (rc = posix_spawnattr_setpgroup(&attributes, 0)) == 0)
-		rc = posix_spawnp(pid, argv[0], &files, &attributes, argv,
+		rc = posix_spawnp(pid, program, &files, &attributes, argv,
 		    environ);
 	(void)posix_spawnattr_destroy(&attributes);
 	(void)posix_spawn_file_actions_destroy(&files);
