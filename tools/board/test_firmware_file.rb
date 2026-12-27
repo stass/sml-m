@@ -57,6 +57,13 @@ class TestFirmwareFile < Minitest::Test
   def test_a_wrong_count = assert_includes(findings(file(pages, count: 47)), "block 0 states 47 blocks of 48")
   def test_a_wrong_family = assert_includes(findings(file(pages, family: 0xe48bff57)), "block 0 is for the family 0xe48bff57")
 
+  def test_a_board_of_another_chip
+    line = "smlmicro 00000001 0.1 KB2040\n"
+    assert_equal %w[0.1 kb2040], FirmwareFile.release_and_board(line, "rp2040")
+    wrong = assert_raises(FirmwareFile::Refused) { FirmwareFile.release_and_board(line, "rp2350") }
+    assert_equal "the firmware names no board of the RP2350 that has a file", wrong.message
+  end
+
   def test_the_family_of_each_chip
     arm = 0xe48bff59
     assert_empty findings(file(pages, family: arm), chip: "rp2350")

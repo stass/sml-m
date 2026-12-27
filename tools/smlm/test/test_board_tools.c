@@ -442,6 +442,8 @@ test_ask(smlm_unit_t *unit)
 	const int terminal = posix_openpt(O_RDWR | O_NOCTTY);
 	int person, looks = INT_MAX;
 
+	outcome.boards[0].chip = board_chip_of(USB_PRODUCT_LOADER);
+	outcome.boards[1].chip = board_chip_of(USB_PRODUCT_RP2350_LOADER);
 	for (size_t i = 0; i < sizeof(answers) / sizeof(answers[0]); i++) {
 		int chosen = INT_MAX;
 
@@ -452,7 +454,7 @@ test_ask(smlm_unit_t *unit)
 	}
 	SMLM_CHECK(unit, strstr(shown, "2 boards found:\r\n"
 	    "  1. USB place 20-1: RP2040 in its loader\r\n"
-	    "  2. USB place 20-2: RP2040 in its loader\r\n"
+	    "  2. USB place 20-2: RP2350 in its loader\r\n"
 	    "Which one? Type its number, or only Return to change none: ") !=
 	    NULL);
 

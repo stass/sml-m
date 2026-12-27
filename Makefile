@@ -69,7 +69,7 @@ space = $(empty) $(empty)
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
-	check-cbmc check-qemu check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
+	check-cbmc check-qemu check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware firmware-rp2350 configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
@@ -132,6 +132,8 @@ help:
 	@echo '                           in $$(BUILD)/firmware'
 	@echo '                           (needs what check C=rp2040 does, and'
 	@echo '                           picotool: PICOTOOL= names it)'
+	@echo 'make firmware-rp2350       the same for a Raspberry Pi Pico 2, in'
+	@echo '                           $$(BUILD)/firmware-rp2350'
 	@echo 'make fetch                 download the pinned external inputs and'
 	@echo '                           check their hashes (the one step that'
 	@echo '                           uses the network)'
@@ -671,6 +673,16 @@ firmware: build-rp2040
 	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready.elf' \
 	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready_pico.elf' \
 	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready_feather_dvi.elf'
+
+# The same for the RP2350's boards, in a directory of its own, and each file laid by a
+# model of the chip's boot ROM over an erased flash, cut at every step.
+firmware-rp2350: build-rp2350
+	$(RUBY) tools/board/firmware_file.rb --chip rp2350 --picotool '$(PICOTOOL)' \
+	    --slot '$(BUILD)/runtime/rp2350/gen/c/smlm_slot.h' \
+	    --out '$(BUILD)/firmware-rp2350' \
+	    '$(BUILD)/runtime/rp2350/ports/rp2040/rp2350_ready_pico2.elf'
+	for file in '$(BUILD)'/firmware-rp2350/*.uf2; do \
+	    $(RUBY) tools/board/rp2350_installation.rb "$$file" || exit 1; done
 
 # The nRF54L15's build (runtime/ports/nrf54l15): the runtime archive built
 # for the Cortex-M33 by CC with toolchain.cmake, an Armv8-M Mainline core

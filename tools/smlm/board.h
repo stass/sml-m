@@ -8,10 +8,10 @@
  * What smlm does to a board: it puts a program into the app slot of a board
  * attached to this computer, or removes the one there, hears from the
  * board's firmware what became of it, and for a project's program stays to hear
- * how it fares.  A board is an RP2040 on USB, or one behind a serial port whose
- * firmware said so while smlm listened; serial_board.h has the steps of a load
- * over such a port.  Those of an RP2040, each ending the command at its first
- * failure:
+ * how it fares.  A board is an RP2040 or an RP2350 on USB, or one behind a serial
+ * port whose firmware said so while smlm listened; serial_board.h has the steps of a
+ * load over such a port.  Those of a chip on USB, each ending the command at its
+ * first failure:
  *
  *  1. it is the only board, or the one of several that the person named
  *     (board_find.h); picotool is there and new enough;
@@ -89,27 +89,46 @@ struct board_port {
 	char		group_untrusted[32];
 };
 
+/*
+ * A chip that smlm loads through picotool: its name; its products on USB, in its
+ * loader and with a firmware whose console can take it there; the drive that its
+ * loader shows; and the word for one of its boards in the name of a firmware's file.
+ */
+typedef struct board_chip board_chip_t;
+
+struct board_chip {
+	const char	*name;
+	uint16_t	loader;
+	uint16_t	running;
+	const char	*drive;
+	const char	*example;
+};
+
+/* The chip whose product that is, or NULL. */
+const board_chip_t	*board_chip_of(uint16_t product);
+
 /* What a board that is attached lets a person know of it. */
 typedef enum board_kind {
 	BOARD_KIND_NAMED,	/* it said who it is: identity */
 	BOARD_KIND_UNNAMED,	/* it runs something and did not say what */
-	BOARD_KIND_LOADER,	/* an RP2040 in its loader */
+	BOARD_KIND_LOADER,	/* a chip in its loader */
 
-	/* These two smlm cannot load, so they are no choice. */
-	BOARD_KIND_RP2350,	/* one in its loader */
-	BOARD_KIND_OTHER,	/* one that runs what has no way to a loader */
+	/* This one smlm cannot load, so it is no choice. */
+	BOARD_KIND_OTHER,	/* it runs what has no way to a loader */
 } board_kind_t;
 
 /*
  * A board on this computer, as a person tells it from others.  port is its serial
  * port, whose path is "" where it has none or none was looked for; place is as in
- * usb_devices.h.  failed: it waits in its loader since its firmware
- * failed.  fits: it is one that the command's --board names.
+ * usb_devices.h.  chip is that of a board on USB, and NULL of any other.  failed: it
+ * waits in its loader since its firmware failed.  fits: it is one that the command's
+ * --board names.
  */
 typedef struct board_seen board_seen_t;
 
 struct board_seen {
 	board_kind_t		kind;
+	const board_chip_t	*chip;
 	smlm_slot_identity_t	identity;
 	bool			failed;
 	bool			fits;
@@ -277,7 +296,8 @@ typedef enum board_end {
  * what the slot holds is known only from a report.  in_loader: a board that ran
  * was taken into its loader and may be there still.  tool is how the picotool
  * command that ended the work ended, and reason what it said last.  was is the
- * report that fares() was handed last, all zero before the first.
+ * report that fares() was handed last, all zero before the first.  chip is that of
+ * the board settled on, and NULL before that and for one on a serial port.
  *
  * serial: the board is on a serial port, and its slot holds capacity bytes;
  * loader_waits says that its loader was heard waiting after a failure of the
@@ -295,6 +315,7 @@ struct board_outcome {
 	bool			in_loader;
 	smlm_slot_identity_t	identity;
 	board_program_t		program;
+	const board_chip_t	*chip;
 	smlm_slot_report_t	was;
 	smlm_slot_report_t	report;
 	tool_end_t		tool;
@@ -349,11 +370,12 @@ void	board_say_fares(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 
 /*
- * Why the board refused the program; release is this smlm's own, and serial says
- * that the board is on a serial port.
+ * Why the board refused the program; release is this smlm's own, and chip the board's,
+ * NULL for one on a serial port.
  */
 void	board_say_refusal(FILE *to, const project_t *project,
-    const smlm_slot_report_t *report, bool serial, const char *release);
+    const smlm_slot_report_t *report, const board_chip_t *chip,
+    const char *release);
 
 /*
  * Whether a program that stopped did so otherwise than by returning, or had a fault
@@ -361,9 +383,9 @@ void	board_say_refusal(FILE *to, const project_t *project,
  */
 bool	board_has_fault(const smlm_slot_report_t *report);
 
-/* That the board and this smlm are of two releases, and what to do. */
+/* That the board and this smlm are of two releases, and what to do; chip as above. */
 void	board_say_releases(FILE *to, const smlm_slot_identity_t *identity,
-    bool serial, const char *release);
+    const board_chip_t *chip, const char *release);
 
 /* Writes the outcome in words, release being this smlm's own version. */
 void	board_say(FILE *to, const board_outcome_t *outcome,

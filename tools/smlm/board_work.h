@@ -19,7 +19,7 @@
 
 /*
  * chosen is the command's board among the outcome's, once it is settled on.
- * device is that RP2040, as last taken from the list; ran says that a firmware
+ * device is that chip on USB, as last taken from the list; ran says that a firmware
  * ran on it when the command began.  serial: the board is the one heard on the
  * serial port where instead, open as port, or -1 while it is not.
  * radio_waited: the radio had its time to start and is not waited for again.

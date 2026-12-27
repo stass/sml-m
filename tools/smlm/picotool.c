@@ -14,6 +14,15 @@
 #include "picotool.h"
 #include "smlm_slot.h"
 
+/* One slot for both chips, so that a command is the same for either. */
+static_assert(
+    SMLM_SLOT_RP2040_IDENTITY_ADDRESS == SMLM_SLOT_RP2350_IDENTITY_ADDRESS &&
+    SMLM_SLOT_RP2040_HEADER_ADDRESS == SMLM_SLOT_RP2350_HEADER_ADDRESS &&
+    SMLM_SLOT_RP2040_IMAGE_ADDRESS == SMLM_SLOT_RP2350_IMAGE_ADDRESS &&
+    SMLM_SLOT_RP2040_ERASE_BYTES == SMLM_SLOT_RP2350_ERASE_BYTES &&
+    SMLM_SLOT_RP2040_CAPACITY == SMLM_SLOT_RP2350_CAPACITY,
+    "the chips' slots are at one place");
+
 /* The end of the slot, past the last byte of the longest image. */
 #define	SLOT_END	(SMLM_SLOT_RP2040_IMAGE_ADDRESS + \
 			    SMLM_SLOT_RP2040_CAPACITY)
@@ -145,6 +154,10 @@ picotool_command(picotool_command_t *out, picotool_act_t act,
 		    add_write(c, device, SMLM_SLOT_RP2040_HEADER_ADDRESS,
 		    path, size, 15));
 	case PICOTOOL_RESTART:
+#ifdef SMLM_BOARD_SEED_NAMES_OTP
+		/* Seeded fault: a command of the memory that is written once. */
+		return (begin(c, "otp", 10) && add_device(c, device));
+#endif
 		return (begin(c, "reboot", 10) && add_device(c, device));
 	}
 	return (false);

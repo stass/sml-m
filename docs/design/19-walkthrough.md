@@ -150,7 +150,7 @@ What `smlm run` says when it cannot do that:
 ```
 No board found. Plug one in with a cable that carries data. If it does not run SMLMicro yet, hold BOOTSEL while you plug it in.
 This board does not run SMLMicro yet. Hold BOOTSEL, plug it in, and drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto the drive that appears.
-The board is in its loader and holds no SMLMicro. Drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto its drive, RPI-RP2.
+The board is in its loader and holds no SMLMicro. Drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto its drive, RPI-RP2. A file for a board of another chip than the RP2040 does nothing there.
 The board did not go into its loader. Hold BOOTSEL, plug it in, and run this again.
 The write did not finish. What the board holds is not known until it reports: run this again.
 blink.toml:2: led = "D7": lamp has D7 already, on line 3. Give each its own.

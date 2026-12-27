@@ -17,14 +17,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Raspberry Pi's, of the RP2040's loader and of pico-sdk's console. */
+/* Raspberry Pi's, of its chips' loaders and of pico-sdk's console. */
 #define	USB_VENDOR		0x2E8A
 /* The RP2040 in its loader. */
 #define	USB_PRODUCT_LOADER	0x0003
 /* An RP2040 whose firmware has pico-sdk's console, as SMLMicro's has. */
 #define	USB_PRODUCT_RUNNING	0x000A
-/* The RP2350 in its loader. */
-#define	USB_PRODUCT_RP2350	0x000F
+/* The RP2350 in its loader, and with pico-sdk's console. */
+#define	USB_PRODUCT_RP2350_LOADER	0x000F
+#define	USB_PRODUCT_RP2350_RUNNING	0x0009
 /* What is no board of a person's program: debug probes and the two of a hub. */
 #define	USB_PRODUCT_PICOPROBE	0x0004
 #define	USB_PRODUCT_PROBE	0x000C

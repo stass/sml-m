@@ -201,8 +201,8 @@ refusal(const char *places, const char *lines, const char *release)
 	for (const char *c = text; *c != '\0'; c++)
 		whole = smlm_slot_reader_take(&reader, (uint8_t)*c) ==
 		    SMLM_SLOT_READING_WHOLE;
-	board_say_refusal(f, places != NULL ? &project : NULL, &reader.report, false,
-	    release);
+	board_say_refusal(f, places != NULL ? &project : NULL, &reader.report,
+	    board_chip_of(USB_PRODUCT_LOADER), release);
 	keep(f);
 	project_release(&project);
 	return (whole);

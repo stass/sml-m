@@ -39,18 +39,22 @@ module FirmwareFile
   PAGE = 256
   SECTOR = 4096
   PAGES = SECTOR / PAGE
-  # The family of a chip's files, and picotool's name of it.
-  CHIPS = { "rp2040" => [0xE48BFF56, "rp2040"], "rp2350" => [0xE48BFF59, "rp2350-arm-s"] }.freeze
+  # The family of a chip's files, picotool's name of it, and the chip's boards, each
+  # by the name in its firmware's identity line with the word that its file has.
+  CHIPS = {
+    "rp2040" => [0xE48BFF56, "rp2040", {
+      "KB2040" => "kb2040",
+      "Raspberry Pi Pico" => "pico",
+      "Feather RP2040 DVI" => "feather-rp2040-dvi",
+    }],
+    "rp2350" => [0xE48BFF59, "rp2350-arm-s", {
+      "Raspberry Pi Pico 2" => "pico2",
+    }],
+  }.freeze
   FAMILY_PRESENT = 0x2000      # the one flag: the family's field holds one
   STARTS = [0x0A324655, 0x9E5D5157].freeze
   END_MARK = 0x0AB16F30
   FLASH = (0x10000000...0x10800000)
-  BOARDS = {
-    "KB2040" => "kb2040",
-    "Raspberry Pi Pico" => "pico",
-    "Feather RP2040 DVI" => "feather-rp2040-dvi",
-    "Raspberry Pi Pico 2" => "pico2",
-  }.freeze
   SECONDS = 20
 
   Refused = Class.new(StandardError)
@@ -123,11 +127,12 @@ module FirmwareFile
     elf.segments.select { _1.filesz.positive? }.map { [_1.paddr, flash[_1.paddr - FLASH.begin, _1.filesz]] }
   end
 
-  # The release and the board's word in the file's name, from the identity line.
-  def release_and_board(elf, slot)
-    line = elf.loaded(FLASH)[slot.identity_address - FLASH.begin, slot.line_bytes]
+  # The release and the board's word in the file's name, from the identity line. The
+  # board is one of the chip: another chip's firmware would get the wrong family.
+  def release_and_board(line, chip)
     release, board = line.match(/\Asmlmicro \h{8} (\d+(?:\.\d+)+) ([ -~]+)\n/)&.captures
-    word = BOARDS[board] or raise Refused, "the firmware names no board that has a file"
+    *, boards = CHIPS.fetch(chip)
+    word = boards[board] or raise Refused, "the firmware names no board of the #{chip.upcase} that has a file"
     [release, word]
   end
 
@@ -140,9 +145,10 @@ module FirmwareFile
 
   # The path of the file made of the firmware at path.
   def make(picotool, path, slot, out, chip)
-    family, name = CHIPS.fetch(chip)
+    family, name, = CHIPS.fetch(chip)
     elf = ElfImage.new(File.binread(path))
-    release, board = release_and_board(elf, slot)
+    line = elf.loaded(FLASH)[slot.identity_address - FLASH.begin, slot.line_bytes]
+    release, board = release_and_board(line, chip)
     to = File.join(out, "smlmicro-#{release}-#{board}.uf2")
     Dir.mktmpdir("firmware", out) do |dir|
       made = File.join(dir, "made.uf2")

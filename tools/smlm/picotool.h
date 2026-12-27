@@ -7,7 +7,8 @@
 /*
  * The commands that smlm gives picotool, and the readers of what it answers.
  * picotool_command() is the only maker of such a command: every one that
- * erases or writes names an explicit range inside the RP2040's app slot, and
+ * erases or writes names an explicit range inside the chip's app slot, none names the
+ * memory that is written once, and
  * every one that touches a device names that device alone.
  */
 

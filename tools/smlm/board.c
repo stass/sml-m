@@ -280,7 +280,7 @@ enter_loader(board_t *b)
 		return (true);
 	if (!ask_restart(b, PICOTOOL_ENTER_LOADER, &came))
 		return (false);
-	if (came && b->device.product == USB_PRODUCT_LOADER)
+	if (came && b->device.product == b->out->chip->loader)
 		return (true);
 	if (came || is_the_board(b))
 		return (board_fail(b, BOARD_NO_LOADER));
@@ -427,7 +427,7 @@ restart(board_t *b)
 		return (false);
 	if (!came)
 		return (board_fail(b, BOARD_NO_RESTART));
-	return (b->device.product != USB_PRODUCT_LOADER ||
+	return (b->device.product != b->out->chip->loader ||
 	    board_fail(b, BOARD_BACK_IN_LOADER));
 }
 
@@ -530,7 +530,7 @@ hear(board_t *b)
 			return (false);
 		there = at_place(b, &devices);
 		if (there != NULL) {
-			if (there->product == USB_PRODUCT_LOADER)
+			if (there->product == b->out->chip->loader)
 				return (board_fail(b, BOARD_BACK_IN_LOADER));
 			if (there->attachment != b->device.attachment)
 				return (board_fail(b, BOARD_EXCHANGED));
@@ -566,13 +566,13 @@ whereabouts(board_t *b)
 	if (!b->host->list(b->host->context, &devices))
 		return (BOARD_LOST);
 	there = at_place(b, &devices);
-	if (there != NULL && there->product == USB_PRODUCT_LOADER)
+	if (there != NULL && there->product == b->out->chip->loader)
 		return (BOARD_FELL_BACK);
 	if (there != NULL && there->attachment == b->device.attachment)
 		return (BOARD_RUNS);
 	/* It is off the bus, so its processes' ends are new ones from here on. */
 	b->out->was.process_count = 0;
-	if (there == NULL || there->product != USB_PRODUCT_RUNNING)
+	if (there == NULL || there->product != b->out->chip->running)
 		return (BOARD_UNPLUGGED);
 	b->device = *there;
 	return (BOARD_RUNS);
@@ -814,7 +814,7 @@ stay(board_t *b)
 #endif
 }
 
-/* The whole command for an RP2040. */
+/* The whole command for a chip on USB. */
 static bool
 usb_board_write(board_t *b)
 {
@@ -822,7 +822,7 @@ usb_board_write(board_t *b)
 	    identify(b) && write_slot(b) && restart(b) && hear(b);
 
 	if (b->ran && !b->out->changed &&
-	    b->device.product == USB_PRODUCT_LOADER)
+	    b->device.product == b->out->chip->loader)
 		give_back(b);
 	return (done);
 }

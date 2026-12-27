@@ -329,18 +329,19 @@ save(char *const argv[])
 static tool_end_t
 restart(char *const argv[])
 {
-	const bool loader = model.device.product == USB_PRODUCT_LOADER;
+	const board_chip_t *const chip = board_chip_of(model.device.product);
+	const bool loader = model.device.product == chip->loader;
 
 	if (after(argv, "-u") == NULL) {
 		if (!loader)
 			return (TOOL_FAILED);
-		restart_into(model.never_starts ? USB_PRODUCT_LOADER :
-		    USB_PRODUCT_RUNNING);
+		restart_into(model.never_starts ? chip->loader :
+		    chip->running);
 		return (TOOL_DONE);
 	}
 	if (loader || model.keeps_running)
 		return (TOOL_FAILED);
-	restart_into(USB_PRODUCT_LOADER);
+	restart_into(chip->loader);
 	return (model.hangs_obeyed ? TOOL_STOPPED : TOOL_DONE);
 }
 
@@ -755,6 +756,68 @@ test_load_from_loader(smlm_unit_t *unit)
 	SMLM_CHECK(unit, !model.strayed);
 }
 
+/* An RP2350 under its own two products, running and in its loader. */
+static void
+test_rp2350(smlm_unit_t *unit)
+{
+	begin();
+	model.device.product = model.next_product = USB_PRODUCT_RP2350_RUNNING;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
+	SMLM_CHECK(unit, model.was_found && !model.strayed);
+	SMLM_CHECK(unit, memcmp(model.slot + ERASE_BYTES, image,
+	    sizeof(image)) == 0);
+
+	begin();
+	model.device.product = model.next_product = USB_PRODUCT_RP2350_LOADER;
+	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
+	SMLM_CHECK_EQ(unit, model.next_product, USB_PRODUCT_RP2350_RUNNING);
+
+	/* It is told from another chip in its loader by its name. */
+	begin();
+	model.device.product = model.next_product = USB_PRODUCT_RP2350_LOADER;
+	add_other(USB_PRODUCT_LOADER, NULL);
+	model.which = "rp2350";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, !model.touched);
+
+	/* One whose firmware falls back is seen in its loader. */
+	begin();
+	model.device.product = model.next_product = USB_PRODUCT_RP2350_RUNNING;
+	model.never_starts = true;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_BACK_IN_LOADER);
+
+	/* An RP2040's file that was dropped on the drive left nothing there. */
+	begin();
+	memset(model.identity, SMLM_SLOT_ERASED_BYTE, sizeof(model.identity));
+	model.device.product = model.next_product = USB_PRODUCT_RP2350_LOADER;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_EMPTY_LOADER);
+	SMLM_CHECK(unit, says("The board is in its loader and holds no "
+	    "SMLMicro. Drag the file for your board, such as "
+	    "smlmicro-0.2-pico2.uf2, onto its drive, RP2350. A file for a "
+	    "board of another chip than the RP2350 does nothing there.\n"));
+	SMLM_CHECK(unit, slot_untouched());
+
+	/* Its SMLMicro is of another format: the file named is one of its chip. */
+	begin();
+	memcpy(model.identity, "smlmicro 00000002", 17);
+	model.device.product = model.next_product = USB_PRODUCT_RP2350_RUNNING;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_OTHER_FORMAT);
+	SMLM_CHECK(unit, strstr(words, "such as smlmicro-0.2-pico2.uf2, onto the "
+	    "board") != NULL);
+
+	/* It runs what is not SMLMicro's, and goes back to it. */
+	begin();
+	memset(model.identity, 0x5a, sizeof(model.identity));
+	model.device.product = model.next_product = USB_PRODUCT_RP2350_RUNNING;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_FOREIGN);
+	SMLM_CHECK(unit, says("This board does not run SMLMicro yet. Hold "
+	    "BOOTSEL, plug it in, and drag the file for your board, such as "
+	    "smlmicro-0.2-pico2.uf2, onto the drive that appears.\n"));
+	SMLM_CHECK(unit, slot_untouched());
+	SMLM_CHECK_EQ(unit, model.next_product, USB_PRODUCT_RP2350_RUNNING);
+}
+
 static void
 test_stop(smlm_unit_t *unit)
 {
@@ -855,7 +918,10 @@ test_board_gone(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, model.commands, 0);
 }
 
-/* A KB2040, another, one in its loader, one that is silent, and a Pico 2. */
+/*
+ * A KB2040, another, one in its loader, one that is silent, a Pico 2 in its loader,
+ * and a board that runs MicroPython.
+ */
 static void
 lay_several(void)
 {
@@ -863,19 +929,21 @@ lay_several(void)
 	add_other(USB_PRODUCT_RUNNING, "\n" IDENTITY "none\nend\n");
 	add_other(USB_PRODUCT_LOADER, NULL);
 	add_other(USB_PRODUCT_RUNNING, "uart:~$ \n");
-	add_other(USB_PRODUCT_RP2350, NULL);
+	add_other(USB_PRODUCT_RP2350_LOADER, NULL);
+	add_other(0x0005, NULL);
 	add_other(USB_PRODUCT_PROBE, NULL);
 	add_other(USB_PRODUCT_HUB, NULL);
 }
 
-#define	SEVERAL(one, two, three, four)					\
+#define	SEVERAL(one, two, three, four, five)				\
 	"  " one "/dev/cu.usbmodem9-1: KB2040 running SMLMicro 0.1\n"		\
 	"  " two "USB place 9-2: RP2040 in its loader\n"			\
 	"  " three "/dev/cu.usbmodem9-3: a board that did not say what it "	\
 	"runs\n"								\
-	"  " four "/dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n"	\
+	"  " four "USB place 9-4: RP2350 in its loader\n"			\
+	"  " five "/dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n"	\
 	"smlm cannot load these as they are:\n"				\
-	"  USB place 9-4: RP2350 in its loader\n"
+	"  USB place 9-5: a board that runs something else\n"
 
 /* Without a person nothing is taken; with one, the board of the answer. */
 static void
@@ -883,7 +951,7 @@ test_several(smlm_unit_t *unit)
 {
 	lay_several();
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_SEVERAL);
-	SMLM_CHECK(unit, says("4 boards found:\n" SEVERAL("", "", "", "")
+	SMLM_CHECK(unit, says("5 boards found:\n" SEVERAL("", "", "", "", "")
 	    "Name the one you mean: --board and a part of its name, its port "
 	    "or its USB place. Nothing was written.\n"));
 	SMLM_CHECK_EQ(unit, model.commands, 0);
@@ -896,17 +964,17 @@ test_several(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, model.commands, 0);
 
 	lay_several();
-	model.answer = 3;
+	model.answer = 4;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
 	SMLM_CHECK_EQ(unit, model.questions, 1);
 	SMLM_CHECK(unit, strcmp(model.question,
-	    SEVERAL("1. ", "2. ", "3. ", "4. ")) == 0);
+	    SEVERAL("1. ", "2. ", "3. ", "4. ", "5. ")) == 0);
 	SMLM_CHECK(unit, !model.touched && !model.strayed);
 	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
 
 	/* One board is no question, whatever else is attached. */
 	begin();
-	add_other(USB_PRODUCT_RP2350, NULL);
+	add_other(0x0005, NULL);
 	add_other(USB_PRODUCT_HUB_3, NULL);
 	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
 	SMLM_CHECK_EQ(unit, model.questions, 0);
@@ -956,7 +1024,7 @@ test_named(smlm_unit_t *unit)
 	model.which = "usbmodem2-1\x1b[31m";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
 	SMLM_CHECK(unit, says("No board fits \"usbmodem2-1\\x1b[31m\". These "
-	    "are attached:\n" SEVERAL("", "", "", "")
+	    "are attached:\n" SEVERAL("", "", "", "", "")
 	    "Nothing was written.\n"));
 
 	/* One name among several, in any case; and the same with one board. */
@@ -1003,7 +1071,7 @@ static void
 test_changed_while_asked(smlm_unit_t *unit)
 {
 	lay_several();
-	model.answer = 3;
+	model.answer = 4;
 	model.thinks_ms = 1000;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_CHANGED);
 	SMLM_CHECK(unit, says("A board of the list was unplugged or restarted "
@@ -1011,7 +1079,7 @@ test_changed_while_asked(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, model.commands, 0);
 
 	lay_several();
-	model.answer = 3;
+	model.answer = 4;
 	model.replaced = true;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_CHANGED);
 	SMLM_CHECK_EQ(unit, model.commands, 0);
@@ -1104,12 +1172,12 @@ test_no_choice(smlm_unit_t *unit)
 {
 	begin();
 	model.listed_from = INT64_MAX;
-	add_other(USB_PRODUCT_RP2350, NULL);
 	add_other(0x0005, NULL);
+	add_other(0x1005, NULL);
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_NONE);
 	SMLM_CHECK(unit, says("No board found.\n"
 	    "smlm cannot load these as they are:\n"
-	    "  USB place 9-1: RP2350 in its loader\n"
+	    "  USB place 9-1: a board that runs something else\n"
 	    "  USB place 9-2: a board that runs something else\n"));
 	SMLM_CHECK_EQ(unit, model.commands, 0);
 
@@ -1144,7 +1212,8 @@ test_foreign_board(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, stop(), BOARD_EMPTY_LOADER);
 	SMLM_CHECK(unit, says("The board is in its loader and holds no "
 	    "SMLMicro. Drag the file for your board, such as "
-	    "smlmicro-0.2-kb2040.uf2, onto its drive, RPI-RP2.\n"));
+	    "smlmicro-0.2-kb2040.uf2, onto its drive, RPI-RP2. A file for a "
+	    "board of another chip than the RP2040 does nothing there.\n"));
 	SMLM_CHECK(unit, slot_untouched());
 	SMLM_CHECK_EQ(unit, model.next_product, USB_PRODUCT_LOADER);
 
@@ -1622,6 +1691,33 @@ test_found_words(smlm_unit_t *unit)
 	    "0.1\\x1b.\n"));
 }
 
+/* No command but these: picotool also writes the memory that is written once. */
+static void
+test_command_names(smlm_unit_t *unit)
+{
+	static const struct {
+		picotool_act_t	act;
+		const char	*name;
+	} made[] = {
+		{ PICOTOOL_VERSION, "version" },
+		{ PICOTOOL_ENTER_LOADER, "reboot" },
+		{ PICOTOOL_READ_IDENTITY, "save" },
+		{ PICOTOOL_ERASE_HEADER, "erase" },
+		{ PICOTOOL_WRITE_IMAGE, "load" },
+		{ PICOTOOL_WRITE_HEADER, "load" },
+		{ PICOTOOL_RESTART, "reboot" },
+	};
+	const usb_device_t device = { .bus = 2, .address = 5,
+	    .product = USB_PRODUCT_RP2350_LOADER };
+	picotool_command_t c;
+
+	for (size_t i = 0; i < sizeof(made) / sizeof(made[0]); i++) {
+		SMLM_CHECK(unit, picotool_command(&c, made[i].act, &device,
+		    "/x", 1));
+		SMLM_CHECK(unit, strcmp(c.argv[1], made[i].name) == 0);
+	}
+}
+
 /* Every command that changes a board lies in the slot, or is not made. */
 static void
 test_command_ranges(smlm_unit_t *unit)
@@ -1662,6 +1758,7 @@ test_command_ranges(smlm_unit_t *unit)
 static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_load),
 	SMLM_UNIT_CASE(test_load_from_loader),
+	SMLM_UNIT_CASE(test_rp2350),
 	SMLM_UNIT_CASE(test_stop),
 	SMLM_UNIT_CASE(test_cut_writes),
 	SMLM_UNIT_CASE(test_cut_stop),
@@ -1689,6 +1786,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_reports),
 	SMLM_UNIT_CASE(test_back_in_loader),
 	SMLM_UNIT_CASE(test_found_words),
+	SMLM_UNIT_CASE(test_command_names),
 	SMLM_UNIT_CASE(test_command_ranges),
 };
 

@@ -31,7 +31,7 @@ enum {
 	/* The list of ports, while one of them is being attached. */
 	SETTLE_MS = 5000,
 	POLL_MS = 100,
-	/* An RP2040's report, which it makes as its console is opened. */
+	/* A chip's report on USB, which it makes as its console is opened. */
 	NAME_MS = 1500,
 };
 
@@ -179,6 +179,24 @@ close_ports(const board_t *b, search_t *s)
 
 /* ---- the boards there are ---------------------------------------------------- */
 
+const board_chip_t *
+board_chip_of(uint16_t product)
+{
+	static const board_chip_t chips[] = {
+		{ .name = "RP2040", .loader = USB_PRODUCT_LOADER,
+		    .running = USB_PRODUCT_RUNNING, .drive = "RPI-RP2",
+		    .example = "kb2040" },
+		{ .name = "RP2350", .loader = USB_PRODUCT_RP2350_LOADER,
+		    .running = USB_PRODUCT_RP2350_RUNNING, .drive = "RP2350",
+		    .example = "pico2" },
+	};
+
+	for (size_t i = 0; i < sizeof(chips) / sizeof(chips[0]); i++)
+		if (product == chips[i].loader || product == chips[i].running)
+			return (&chips[i]);
+	return (NULL);
+}
+
 static void
 add_board(board_t *b, search_t *s, bool serial, size_t at,
     const board_seen_t *seen)
@@ -194,12 +212,13 @@ static void
 add_device(board_t *b, search_t *s, size_t at)
 {
 	const usb_device_t *const device = &s->devices.items[at];
-	board_seen_t seen = { .kind = BOARD_KIND_UNNAMED };
+	board_seen_t seen = { .kind = BOARD_KIND_UNNAMED,
+	    .chip = board_chip_of(device->product) };
 
-	if (device->product == USB_PRODUCT_LOADER)
-		seen.kind = BOARD_KIND_LOADER;
-	else if (device->product != USB_PRODUCT_RUNNING)
+	if (seen.chip == NULL)
 		return;
+	if (device->product == seen.chip->loader)
+		seen.kind = BOARD_KIND_LOADER;
 	memcpy(seen.place, device->place, USB_PLACE);
 	add_board(b, s, false, at, &seen);
 }
@@ -233,18 +252,16 @@ add_other(board_outcome_t *o, const usb_device_t *device)
 {
 	board_seen_t *const seen = &o->others[o->other_count];
 
+	if (board_chip_of(device->product) != NULL)
+		return;
 	switch (device->product) {
-	case USB_PRODUCT_LOADER:
-	case USB_PRODUCT_RUNNING:
 	case USB_PRODUCT_PICOPROBE:
 	case USB_PRODUCT_PROBE:
 	case USB_PRODUCT_HUB:
 	case USB_PRODUCT_HUB_3:
 		return;
 	}
-	*seen = (board_seen_t){ .kind =
-	    device->product == USB_PRODUCT_RP2350 ? BOARD_KIND_RP2350 :
-	    BOARD_KIND_OTHER };
+	*seen = (board_seen_t){ .kind = BOARD_KIND_OTHER };
 	memcpy(seen->place, device->place, USB_PLACE);
 	o->other_count++;
 }
@@ -290,7 +307,7 @@ read_name(board_t *b, board_seen_t *seen)
 }
 
 /*
- * Has each RP2040 that runs say its name, which SMLMicro's firmware does as its
+ * Has each chip on USB that runs say its name, which SMLMicro's firmware does as its
  * console is opened.  Nothing is sent, and one that says nothing stays unnamed.
  * False when the person interrupted.
  */
@@ -405,7 +422,7 @@ is_named(const board_seen_t *seen, const char *which)
 		    strcmp(port + start, which) == 0));
 	return (has_part(seen->kind == BOARD_KIND_NAMED ?
 	    seen->identity.board.untrusted :
-	    seen->kind == BOARD_KIND_LOADER ? "RP2040" : "", which));
+	    seen->kind == BOARD_KIND_LOADER ? seen->chip->name : "", which));
 }
 
 static bool
@@ -531,9 +548,10 @@ take(board_t *b, search_t *s, size_t chosen)
 	const size_t at = s->from[chosen].at;
 
 	b->chosen = &o->boards[chosen];
+	o->chip = b->chosen->chip;
 	if (!s->from[chosen].serial) {
 		b->device = s->devices.items[at];
-		b->ran = b->device.product != USB_PRODUCT_LOADER;
+		b->ran = b->device.product != o->chip->loader;
 		return;
 	}
 	b->serial = o->serial = true;

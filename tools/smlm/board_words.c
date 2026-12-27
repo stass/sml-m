@@ -35,10 +35,10 @@ put(FILE *to, const char *text)
 
 /* The file to drag, with the release it is of. */
 static void
-say_file(FILE *to, const char *release)
+say_file(FILE *to, const char *release, const char *example)
 {
 	fprintf(to, "the file for your board, such as "
-	    "smlmicro-%s-kb2040.uf2,", release);
+	    "smlmicro-%s-%s.uf2,", release, example);
 }
 
 /* What the person knows of the slot after a command that changed it. */
@@ -127,10 +127,7 @@ say_seen(FILE *to, const board_seen_t *seen)
 		    "a board that did not say what it runs\n", to);
 		break;
 	case BOARD_KIND_LOADER:
-		fputs("RP2040 in its loader\n", to);
-		break;
-	case BOARD_KIND_RP2350:
-		fputs("RP2350 in its loader\n", to);
+		fprintf(to, "%s in its loader\n", seen->chip->name);
 		break;
 	case BOARD_KIND_OTHER:
 		fputs("a board that runs something else\n", to);
@@ -226,17 +223,17 @@ say_unfit(FILE *to, const board_outcome_t *o)
 
 void
 board_say_releases(FILE *to, const smlm_slot_identity_t *identity,
-    bool serial, const char *release)
+    const board_chip_t *chip, const char *release)
 {
 	fputs("The board runs SMLMicro ", to);
 	put(to, identity->version.untrusted);
 	fprintf(to, " and this smlm builds for %s. ", release);
-	if (serial) {
+	if (chip == NULL) {
 		fprintf(to, "Install SMLMicro %s on the board as you did the "
 		    "first time, or use smlm ", release);
 	} else {
 		fputs("Drag ", to);
-		say_file(to, release);
+		say_file(to, release, chip->example);
 		fputs(" onto the board, or use smlm ", to);
 	}
 	put(to, identity->version.untrusted);
@@ -328,17 +325,20 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 	case BOARD_FOREIGN:
 		fputs("This board does not run SMLMicro yet. Hold BOOTSEL, "
 		    "plug it in, and drag ", to);
-		say_file(to, release);
+		say_file(to, release, o->chip != NULL ? o->chip->example :
+		    "kb2040");
 		fputs(" onto the drive that appears.\n", to);
 		return;
 	case BOARD_EMPTY_LOADER:
 		fputs("The board is in its loader and holds no SMLMicro. "
 		    "Drag ", to);
-		say_file(to, release);
-		fputs(" onto its drive, RPI-RP2.\n", to);
+		say_file(to, release, o->chip->example);
+		fprintf(to, " onto its drive, %s. A file for a board of "
+		    "another chip than the %s does nothing there.\n",
+		    o->chip->drive, o->chip->name);
 		return;
 	case BOARD_OTHER_FORMAT:
-		board_say_releases(to, &o->identity, o->serial, release);
+		board_say_releases(to, &o->identity, o->chip, release);
 		say_may_start(to, o);
 		return;
 	case BOARD_NO_LOADER:
@@ -423,7 +423,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		return;
 	case BOARD_REFUSED:
 		board_say_refusal(to, o->program.project, &o->report,
-		    o->serial, release);
+		    o->chip, release);
 		return;
 	case BOARD_NOT_STARTED:
 		fputs("The board holds the program and has not said that it "

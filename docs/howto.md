@@ -5295,6 +5295,7 @@ Run from repo root.
   the RP2040's read only, or a port at its board's rate;
   `usb_devices_{macos,linux,freebsd}.c` = the list (IOKit, sysfs, sysctl
   `dev.umass|umodem.N`; `usb_text.c` reads the last).
+  A chip on USB = `board_chip_t` (`board_chip_of`, `board_find.c`: products, drive).
   Which board: `board_find.{h,c}` = lists + listens on every port, names
   (`board_seen_t` in the outcome), `--board`, the choice; `board_ask.{h,c}` = the
   question at a terminal (`test_board_tools` `test_ask`, a pseudo-terminal). From then on the
@@ -5366,8 +5367,8 @@ Run from repo root.
   RP2040_CONFIG=`; programs `runtime/test/device_apps/ready/`, built by
   `make app-images`); leaves the slot empty. New board: its table, a
   `smlm_rp2040_ready` line, a `test_ready_report_*` over the table, its name
-  in `BOARDS` of `tools/board/firmware_file.rb` + its ELF under `firmware`
-  in the Makefile.
+  among its chip's in `CHIPS` of `tools/board/firmware_file.rb` + its ELF under
+  `firmware` or `firmware-rp2350` in the Makefile.
 * Files to drag onto a board: `make firmware BUILD=DIR` (inputs as
   `check-rp2040`; `PICOTOOL=` if not on `PATH`) ->
   `DIR/firmware/smlmicro-RELEASE-{kb2040,pico,feather-rp2040-dvi}.uf2`.
@@ -5377,6 +5378,8 @@ Run from repo root.
   file w/ a gap needs whole sectors. Board case: `rp2040_ready_suite.rb`
   loads the file w/ `picotool`; the drive RPI-RP2 does not mount on the
   Mac the board hangs on (its mount is refused).
+  RP2350: `make firmware-rp2350 BUILD=DIR` -> `DIR/firmware-rp2350/`, each file also
+  through `rp2350_installation.rb`.
 * RP2350 revision A2 hangs on some lists of blocks in flash, BOOT held too:
   `tools/board/rp2350_rom_search.rb` = model of its ROM's search (rules by
   ROM file + line in its head); `ruby tools/board/rp2350_installation.rb

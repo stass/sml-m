@@ -554,7 +554,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# with one, compiled in ahead of the library's, and passes only if the
 	# named case fails on the named check: the image written before the
 	# header's erase, any firmware taken for SMLMicro, a range outside the
-	# slot, a board's text printed as it came, the need after the refused one
+	# slot, a command of the memory that is written once, a board's text printed as
+	# it came, the need after the refused one
 	# taken for its line, a name of a project printed as it came, a program
 	# that an interrupt removes from the board, another image's lines shown,
 	# the line of the code after a fault, a line of the library's shown as the
@@ -567,6 +568,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "image_first|board.c|test_board|test_cut_writes|starts != STARTS_DAMAGED"
 	    "any_firmware|board.c|test_board|test_foreign_board|load_image.. is"
 	    "any_range|picotool.c|test_board|test_command_ranges|!picotool_command"
+	    "names_otp|picotool.c|test_board|test_command_names|strcmp"
 	    "raw_text|board_words.c|test_board|test_found_words|says"
 	    "raw_name|program_words.c|test_project|test_refused_device|says"
 	    "next_need|program_words.c|test_project|test_refused_device|says"

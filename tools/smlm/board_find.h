@@ -11,7 +11,7 @@
  *     opened and listened to; a port on which SMLMicro says who the board is has
  *     a board.  Nothing is written.
  *  2. With one board, and no --board, that is it.
- *  3. Otherwise each RP2040 that runs is heard as well, for its name.
+ *  3. Otherwise each chip on USB that runs is heard as well, for its name.
  *  4. The board is the one that --board names, or else the one that the person
  *     chooses who is asked.
  */
