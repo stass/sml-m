@@ -1,0 +1,9 @@
+item(id: :stack_bound_simplicity, title: "The stack bound's rules are past the size that asks for a simplicity pass", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    runtime/ports/arm-m/stack_bound.rb has 1,033 lines, and three readers of a core's code stand
+    beside it: thumb_code.rb, zephyr/xtensa_code.rb and hazard3/riscv_code.rb. The rules serve
+    every core, so arm-m is no longer their place. To ask in the pass: what of the rules no
+    firmware needs, what two readers do alike, and a directory of their own.
+  """).
+}
