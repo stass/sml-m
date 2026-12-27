@@ -4,8 +4,10 @@
 # Runs one firmware ELF on a QEMU machine, mps3-an547 unless --machine
 # names another, and reports what it did.
 #
-#   ruby qemu_run.rb [--qemu PROGRAM] [--machine NAME] [--timeout SECONDS]
-#                    [--log FILE] [--expect-status N] ELF
+#   ruby qemu_run.rb [--qemu PROGRAM] [--machine NAME] [--argument=ARGUMENT]...
+#                    [--timeout SECONDS] [--log FILE] [--expect-status N] ELF
+#
+# Each --argument is one more of QEMU's own, in the order given.
 #
 # The firmware writes to the first serial port or through semihosting,
 # which QEMU connects to this program's pipe, and ends the run through
@@ -43,8 +45,8 @@ module QemuRun
     end.join
   end
 
-  def command(qemu, elf, machine: "mps3-an547")
-    [qemu, "-machine", machine, "-nographic", "-monitor", "none",
+  def command(qemu, elf, machine: "mps3-an547", arguments: [])
+    [qemu, "-machine", machine, *arguments, "-nographic", "-monitor", "none",
      "-serial", "stdio", "-semihosting-config", "enable=on,target=native",
      "-kernel", elf]
   end
@@ -106,14 +108,16 @@ module QemuRun
   def main(args)
     qemu = "qemu-system-arm"
     machine = "mps3-an547"
+    arguments = []
     timeout = 60
     log_path = nil
     expected = nil
     OptionParser.new do |o|
       o.banner = "usage: qemu_run.rb [--qemu PROGRAM] [--machine NAME] " \
-                 "[--timeout SECONDS] [--log FILE] [--expect-status N] ELF"
+                 "[--argument=ARGUMENT]... [--timeout SECONDS] [--log FILE] [--expect-status N] ELF"
       o.on("--qemu PROGRAM") { |v| qemu = v }
       o.on("--machine NAME") { |v| machine = v }
+      o.on("--argument ARGUMENT") { |v| arguments << v }
       o.on("--timeout SECONDS", Integer) { |v| timeout = v }
       o.on("--log FILE") { |v| log_path = v }
       o.on("--expect-status N", Integer) { |v| expected = v }
@@ -122,7 +126,7 @@ module QemuRun
     abort("qemu_run.rb: the timeout must be positive") unless timeout.positive?
 
     log = log_path && File.open(log_path, "w")
-    status = run(command(qemu, args[0], machine:), timeout, $stdout, log)
+    status = run(command(qemu, args[0], machine:, arguments:), timeout, $stdout, log)
     log&.close
     code = report(status, timeout)
     return code if expected.nil?

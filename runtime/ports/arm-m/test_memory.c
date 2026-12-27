@@ -15,14 +15,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* The functions of the file under names of their own. */
+/* The functions of the file under names of their own: this directory's, or the
+ * one that the build names. */
 #define	memcpy	words_memcpy
 #define	memmove	words_memmove
 #define	memset	words_memset
-#include "memory.c"
+#define	memcmp	words_memcmp
+#ifndef SMLM_MEMORY_SOURCE
+#define	SMLM_MEMORY_SOURCE	"memory.c"
+#endif
+#include SMLM_MEMORY_SOURCE
 #undef memcpy
 #undef memmove
 #undef memset
+#undef memcmp
 
 enum { LONGEST = 70, ROOM = 4 * LONGEST };
 
@@ -115,9 +121,37 @@ tight(size_t offset, size_t bytes)
 	free(to);
 }
 
+#ifdef SMLM_MEMORY_COMPARES
+/* Equal ranges, and at each place a byte that is the least, or the greatest. */
+static void
+compare(size_t bytes)
+{
+	const bytes_t a = counted();
+
+	if (words_memcmp(a.at, counted().at, bytes) != 0)
+		exit(EXIT_FAILURE);
+	for (size_t i = 0; i < bytes; i++) {
+		bytes_t low = a, high = a;
+
+		low.at[i] = 0x7f;
+		high.at[i] = 0x80;
+		/* What follows the difference says nothing. */
+		low.at[i + 1] = 0xff;
+		high.at[i + 1] = 0;
+		if (words_memcmp(low.at, high.at, bytes) >= 0 ||
+		    words_memcmp(high.at, low.at, bytes) <= 0)
+			exit(EXIT_FAILURE);
+	}
+}
+#endif
+
 int
 main(void)
 {
+#ifdef SMLM_MEMORY_COMPARES
+	for (size_t bytes = 0; bytes <= LONGEST; bytes++)
+		compare(bytes);
+#endif
 	for (size_t bytes = 0; bytes <= LONGEST; bytes++) {
 		for (size_t offset = 1; offset <= 4; offset++)
 			tight(offset, bytes);

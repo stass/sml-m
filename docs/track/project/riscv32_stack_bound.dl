@@ -1,0 +1,32 @@
+item(id: :riscv32_stack_bound, title: "The checked stack bound does not read RISC-V code", severity: :medium) {
+  tag(name: :portability).
+  needs(on: :esp32_s3_stack_bound).
+  body(text: """
+    The stack bound (runtime/ports/arm-m/stack_bound.rb) reads Arm code alone. A rough sum over
+    the app test's firmware for a 32-bit RISC-V core gives 1,200 bytes for smlm_load and 448
+    for smlm_run over direct calls, with 48 indirect calls unresolved; the interrupt entry,
+    which clang writes, takes 80. The split of a core's facts out of the tool comes first, as
+    esp32_s3_stack_bound plans it; this core is the easier second one. Its facts, read from
+    that firmware (clang and lld 23.1.7, linked with --emit-relocs):
+    (1) Frames: a function takes its frame by cm.push, by an addition to sp, or by both (some 50 of
+    460 functions). The sum agrees with .stack_sizes in all but three names: two that two
+    functions share, and the code of a weak function that another replaced, which has no
+    symbol. cm.popret, cm.popretz and ret return; clang adds to sp nowhere else.
+    (2) Calls: lld turns every call it can reach into one jal (862, each with its relocation),
+    and a jump out of a function is a tail call (67). A callee more than 1 MB away keeps its
+    auipc and jalr, as each call between flash and code in RAM will: the pair names its callee
+    by its relocation, and there is no veneer. Any other jalr is a call through a
+    pointer, and a jr with another register than ra the jump of a switch, of computed goto or of a
+    tail call through a pointer: 48 and 178.
+    (3) Addresses: a function's is formed by lui and addi (R_RISCV_HI20 with a LO12) or lies in a
+    data word (R_RISCV_32); a PCREL_LO12 names the auipc's label, not the function. lld leaves
+    R_RISCV_NONE (126,527) and R_RISCV_RELAX where it relaxed, which count for nothing. A kind not
+    classified is refused.
+    (4) The words of a switch's table and of the label table are R_RISCV_32 into the function
+    that jumps through them, and lie in .rodata: no word of data stands among the code.
+    (5) An exception's entry sets the stack pointer to a stack of its own and stores nothing
+    before, so its frames count on that stack alone.
+    Seeds: those of the Arm ports; a function whose address a data word holds and no line names;
+    a frame in two parts, of which one alone is read; and a call by auipc and jalr.
+  """).
+}

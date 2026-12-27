@@ -1,0 +1,12 @@
+item(id: :riscv32_helpers_by_themselves, title: "The helper routines of the 32-bit RISC-V build pass the float vectors through the steps alone", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The 523 vectors of the float steps end bit for bit as specified under each dispatch strategy, over
+    compiler-rt's builtins compiled from LLVM 23.1.0's source. The Arm ports also apply each
+    helper to its vectors by itself (runtime/ports/arm-m/qualify_float_helpers.cmake), and
+    only that marks a helper qualified in float_helpers.txt. Its generator and its firmware know
+    Arm's names (__aeabi_dadd) and comparisons that return 1 or 0; here they are libgcc's names
+    (__adddf3), and a comparison returns a number whose sign answers. Both change before a
+    firmware for a board with this core ships.
+  """).
+}

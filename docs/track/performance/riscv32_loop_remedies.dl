@@ -1,0 +1,28 @@
+item(id: :riscv32_loop_remedies, title: "The interpreter executes more instructions on a 32-bit RISC-V core than on a Cortex-M33", severity: :medium) {
+  tag(name: :portability).
+  idea(name: :tail_carries_table_on_riscv, claim: "On RISC-V, whose own calling convention passes eight arguments in registers, the address of the table of step functions as one more argument (TAIL_CARRIES_TABLE of runtime/src/interp.c) takes two instructions out of every step under tail calls; the instructions of five programs settle it",
+       verdict: :confirmed, evidence: "Instructions executed: 6.2 percent fewer under tail calls by geometric mean of five programs, 3.9 percent fewer than computed goto executes without goto_pc_in_two_registers and 0.9 percent more than with it. Not in the tree").
+  idea(name: :default_strategy_on_riscv, claim: "With the best form of each strategy, one of computed goto and tail calls takes fewer cycles on a Hazard3, and is the default there; make measure on the first board with one settles it", verdict: :untested, evidence: "Their counts of instructions differ by one percent").
+  idea(name: :fuel_by_subtraction_on_riscv, claim: "On RISC-V the subtraction with ckd_sub, or a test of the sign of the difference, costs no more instructions than the comparison ahead of the subtraction that SMLM_NO_BORROW_FLAG chooses; the instructions of five programs settle it",
+       verdict: :refuted, evidence: "The subtraction costs 2.7 percent more instructions by geometric mean, the sign 2.6 percent more, under computed goto; under tail calls the sign costs 2.2 percent more. The comparison with a price of one is a branch on zero, which needs no constant").
+  body(text: """
+    Measured on richards, binary-trees, queens, sha1 and partial-sums, each run to its end
+    with the same fuel on both cores, archives without a profile, clang 23.1.7: under
+    QEMU 11.1.2, by the count of instructions retired on RISC-V and by the clock of one
+    instruction a tick on the Cortex-M33. Beside the M33's computed goto (1.000) the M33
+    executes 1.066 under switch and 0.962 under tail calls, and RISC-V 1.171 under
+    computed goto, 1.284 under switch and 1.199 under tail calls. No figure is a time.
+
+    What the core lacks, in the order of what it costs a step:
+    (1) A load by a scaled index: an operand's slot and the table of the next step take an
+    address computation and a load each, 9.6 percent of all instructions executed.
+    (2) A load that is not aligned: an operand of 16 bits takes four instructions where the
+    M33 has one, and one of 32 bits more.
+    (3) Flags: a checked addition takes four instructions, on the M33 two.
+    (4) Floating point: of the five programs' instructions a fifth lies in the helpers for a
+    real's sum and product, nearly all in partial-sums, which executes 1.40 times the M33's. A sum of
+    reals takes 106 instructions, a product 82, a quotient 156, on the average of its calls.
+    None of (1) to (3) has a remedy in the step's own code; the two ideas are what the
+    dispatch and the payment give.
+  """).
+}

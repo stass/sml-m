@@ -4661,6 +4661,16 @@ Run from repo root.
   its firmware is Zephyr's, its archives `zephyr/archives.cmake`'s. Float helpers = libgcc's names (`float_helpers.txt`), given by the chip's ROM at the
   firmware's link, qualified by the Zephyr port's case `float` there (says the ROM's revision). No profile:
   that clang does not read the profiles of a later one (tracker `esp32_s3_runtime_without_profile`).
+* 32-bit RISC-V core (Hazard3's instruction set, no FPU; no board): `make fetch-riscv32 BUILD=DIR` once (LLVM's
+  source for compiler-rt's helpers; 180 MB to download, its builtins alone unpacked), then `make check C=riscv32
+  BUILD=DIR`: the archive under all three strategies + link check; on QEMU's `virt` machine
+  (`runtime/ports/riscv32/`) the ports' shared app test + the float vectors under each strategy, loop, post, the
+  engine's alarm, the scripted schedules, the stack's guard (a locked PMP region). Not fetched -> "not run" + the
+  reason. Traps: QEMU carries out a misaligned load or store, the core faults on it, so a pass says nothing about
+  alignment (tracker `riscv32_alignment_unseen`); a region w/o the lock bit does not hold in machine mode; `mie`'s
+  timer bit has to be on for `wfi` to end; a test of an interrupt inside a turn needs `-icount`, since the host
+  delivers it later than the turn ends. More of QEMU's options for one machine: `--argument=` of `qemu_run.rb` +
+  `script_check.rb`.
 * Size report of the runtime: `make runtime-sizes BUILD=DIR` = `tools/size/archives.rb`: bytes of each archive by
   port + strategy, w/ the interpreter's part, of the device builds configured in DIR (`runtime_archives.txt`,
   written by `link_check.cmake`), each brought up to date first; a port not configured there is named so.

@@ -18,7 +18,7 @@ CBMC ?= cbmc
 # Suites that make gate runs: every suite that exists so far.
 GATE = check-comments check-ascii check-region-authority check-jlink-starts spec check-gen check-runner check-bench check-compiler check-runtime check-isa-search check-avoidable-work check-cbmc \
 	check-end-to-end check-differential check-bench-programs check-smlnj check-smlnj-status \
-	check-qemu check-rp2040 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3
+	check-qemu check-rp2040 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3 check-riscv32
 
 # A gate host whose platform has no SML/NJ release at the minimum version sets
 # SMLNJ_NOT_RUN to the reason on make's command line: check-smlnj then compares nothing and
@@ -71,7 +71,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2040 build-rp2040 firmware configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -110,6 +110,9 @@ help:
 	@echo '                           esp32s3 for the runtime built for the'
 	@echo '                           ESP32-S3 and its link check (needs what'
 	@echo '                           make fetch-esp32s3 fetches);'
+	@echo '                           riscv32 for the runtime built for a'
+	@echo '                           RISC-V core and its tests under QEMU'
+	@echo '                           (needs what make fetch-riscv32 fetches);'
 	@echo '                           nrf54l15 for the runtime built for the'
 	@echo '                           Cortex-M33 and its link check, and the'
 	@echo '                           port firmware built and link-checked,'
@@ -143,6 +146,8 @@ help:
 	@echo '                           builds (about 2 GB unpacked), which nothing else needs'
 	@echo 'make fetch-esp32s3         download the pinned inputs of the ESP32-S3'"'"'s'
 	@echo '                           builds (about 4 GB unpacked), which nothing else needs'
+	@echo 'make fetch-riscv32         download LLVM'"'"'s source, for the helper routines'
+	@echo '                           of the RISC-V build (180 MB, 2 MB unpacked)'
 	@echo 'make zephyr-esp32s3        build Zephyr'"'"'s greeting and the Zephyr'
 	@echo '                           port'"'"'s cases for the ESP32-S3 from them and'
 	@echo '                           run them in the emulator'
@@ -466,7 +471,7 @@ gate: $(GATE)
 ifneq ($(SMLNJ_DECLARED),)
 	@printf 'make gate: not run: check-smlnj: %s\n' "$$SMLNJ_NOT_RUN"
 endif
-	@$(foreach suite,$(filter $(ESP32S3_SUITES),$(GATE)),sed 's/^/make gate: not run: $(suite): /' '$(call esp32s3_not_run,$(suite))' &&) true
+	@$(foreach suite,$(GATE),{ test ! -s '$(call suite_not_run,$(suite))' || sed 's/^/make gate: not run: $(suite): /' '$(call suite_not_run,$(suite))'; } &&) true
 
 check-runtime: $(RUNTIME_BUILDS:%=check-runtime-%)
 
@@ -701,6 +706,40 @@ esp32s3: configure-esp32s3
 	$(CTEST) --test-dir '$(BUILD)/runtime/esp32s3' --output-on-failure \
 	    --no-tests=error --timeout 120
 
+# The build for a 32-bit RISC-V core (runtime/ports/riscv32): the runtime archive
+# under the three dispatch strategies with the link check on each, and the ports'
+# shared tests, the float vectors, the stack's guard and the scripted mode under
+# QEMU.  The helper routines that the archive calls are compiler-rt's, compiled
+# from the source that make fetch-riscv32 fetches: without it the suite says that
+# it did not run and why, and make gate's summary repeats it.
+LLVM_VERSION = 23.1.0
+LLVM_SHA256 = ab1f0e3ec52448c33e8782eaf0422504b87c7b016b22514653ee0d8fcee479ff
+LLVM_SOURCE = $(abspath $(BUILD))/external/llvm-builtins-$(LLVM_SHA256)
+
+riscv32: kinds-c app-images
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target smlm
+	$(CMAKE) -S runtime -B '$(BUILD)/runtime/riscv32' -G Ninja \
+	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=riscv32 \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/riscv32/toolchain.cmake)' \
+	    '-DSMLM_BUILTINS=$(LLVM_SOURCE)/compiler-rt/lib/builtins' \
+	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
+	    '-DSMLM_HOST_SMLM=$(abspath $(BUILD))/runtime/plain/smlm' \
+	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
+	$(CMAKE) --build '$(BUILD)/runtime/riscv32'
+	$(CTEST) --test-dir '$(BUILD)/runtime/riscv32' --output-on-failure \
+	    --no-tests=error --timeout 120
+
+ifneq ($(wildcard $(LLVM_SOURCE)),)
+check-riscv32: riscv32
+	mkdir -p '$(BUILD)/not_run'
+	: > '$(call suite_not_run,$@)'
+else
+check-riscv32:
+	mkdir -p '$(BUILD)/not_run'
+	echo "LLVM's source is not fetched: make fetch-riscv32 BUILD=$(BUILD)" > '$(call suite_not_run,$@)'
+	@sed 's/^/$@: not run: /' '$(call suite_not_run,$@)'
+endif
+
 # The size report of the runtime: the bytes of each archive of the device builds
 # that $(BUILD) holds, brought up to date first, by core and dispatch strategy,
 # with a port that is not configured there named so (tools/size/archives.rb).
@@ -778,6 +817,16 @@ fetch-esp32s3:
 	$(RUBY) tools/fetch/test_fetch.rb
 	$(RUBY) tools/zephyr/inputs.rb esp32s3 '$(abspath $(BUILD))/external'
 
+# The source of the helper routines of the RISC-V build, from LLVM's release: a
+# step of its own, since its archive is larger than all of make fetch's.
+fetch-riscv32:
+	$(RUBY) tools/fetch/test_fetch.rb
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://github.com/llvm/llvm-project/releases/download/llvmorg-$(LLVM_VERSION)/llvm-project-$(LLVM_VERSION).src.tar.xz' \
+	    '$(LLVM_SHA256)' '$(LLVM_SOURCE)' \
+	    'llvm-project-$(LLVM_VERSION).src/compiler-rt/lib/builtins' \
+	    'llvm-project-$(LLVM_VERSION).src/compiler-rt/LICENSE.TXT'
+
 # Zephyr on the ESP32-S3 in the vendor's emulator: Zephyr's own greeting, built from
 # those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in
 # a firmware of its own, functional results alone (tools/board/zephyr_esp32s3_suite.rb).
@@ -812,13 +861,13 @@ zephyr-esp32s3-app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=131072
 # inputs: without them, as where the vendor has no build for the host, a suite
 # says that it did not run and why, and make gate's summary repeats it.
 ESP32S3_SUITES = check-esp32s3 check-zephyr-esp32s3
-esp32s3_not_run = $(BUILD)/esp32s3/$(1).not_run
+suite_not_run = $(BUILD)/not_run/$(1)
 
 $(ESP32S3_SUITES): check-%:
-	mkdir -p '$(BUILD)/esp32s3'
-	$(RUBY) tools/zephyr/inputs.rb --absent esp32s3 '$(abspath $(BUILD))/external' > '$(call esp32s3_not_run,$@)'
-	@if test -s '$(call esp32s3_not_run,$@)'; then \
-	    sed 's/^/$@: not run: /' '$(call esp32s3_not_run,$@)'; \
+	mkdir -p '$(BUILD)/not_run'
+	$(RUBY) tools/zephyr/inputs.rb --absent esp32s3 '$(abspath $(BUILD))/external' > '$(call suite_not_run,$@)'
+	@if test -s '$(call suite_not_run,$@)'; then \
+	    sed 's/^/$@: not run: /' '$(call suite_not_run,$@)'; \
 	else $(MAKE) $*; fi
 
 # One Zephyr application, by default Zephyr's own greeting, built from

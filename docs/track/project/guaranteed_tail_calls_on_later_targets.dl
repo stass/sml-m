@@ -2,6 +2,8 @@ item(id: :guaranteed_tail_calls_on_later_targets, title: "Whether the later targ
   tag(name: :portability).
   idea(name: :musttail_fails_on_esp32_s3, claim: "The ESP32-S3's compilers (esp-clang and Espressif's Xtensa GCC) refuse or do not honor musttail for the tail calls the tail-call dispatch strategy makes; a compiled probe with each settles it",
        verdict: :confirmed, evidence: "Espressif's clang 22.1.4 (esp-22.1.4_20260825) refuses musttail for Xtensa (tail call is not implemented) and does not know preserve_none there, 26 December 2026. Its GCC was not asked: the runtime is built with clang alone").
+  idea(name: :musttail_on_riscv32, claim: "clang builds the tail-call strategy for a 32-bit RISC-V core with every such call a jump, and the runtime passes its tests under it; the runtime's archive and its tests under an emulator settle it",
+       verdict: :confirmed, evidence: "clang 23.1.7 for the RP2350's instruction set, 26 December 2026: the app test and the float vectors pass under tail calls on QEMU 11.1.2 (make check C=riscv32). It refuses preserve_none and swiftcall for the target, so the steps have its own convention. The ESP32-P4 itself was not asked").
   body(text: """
     The owner reports (2026-12-16) that musttail does not work on the ESP32-S3; that is owner
     evidence, not yet reproduced here. The design makes the tail-call dispatch strategy optional

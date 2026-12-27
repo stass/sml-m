@@ -1,0 +1,35 @@
+# The floating-point helpers that the runtime archive references as
+# toolchain.cmake builds it for a RISC-V core with no FPU: every operation on an
+# f32 and a real, each comparison, and the conversions.  The link check admits
+# these and no other.  A firmware links them from compiler-rt's builtins, which
+# the port's build compiles from LLVM's source.
+#
+# One helper per line, then its qualification: "qualified" with the run that
+# passed the float vectors through them as a firmware links them, or
+# "unqualified" while no such run exists.  The vectors run here through the float
+# steps (the test float_steps), not through each helper by itself, so none is
+# marked qualified.
+__adddf3	unqualified
+__addsf3	unqualified
+__divdf3	unqualified
+__divsf3	unqualified
+__eqdf2	unqualified
+__eqsf2	unqualified
+__extendsfdf2	unqualified
+__fixdfsi	unqualified
+__fixsfsi	unqualified
+__floatsidf	unqualified
+__floatsisf	unqualified
+__gedf2	unqualified
+__gesf2	unqualified
+__gtdf2	unqualified
+__gtsf2	unqualified
+__ledf2	unqualified
+__lesf2	unqualified
+__ltdf2	unqualified
+__ltsf2	unqualified
+__muldf3	unqualified
+__mulsf3	unqualified
+__subdf3	unqualified
+__subsf3	unqualified
+__truncdfsf2	unqualified

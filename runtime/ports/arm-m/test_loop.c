@@ -95,11 +95,11 @@ test_idle_closes_the_race(void)
 	uint32_t before = recorded(), masked;
 
 	smlm_port_test_doorbell_clear();
-	__asm__ volatile ("cpsid i" : : : "memory");
+	smlm_port_test_mask();
 	smlm_port_test_device_at(smlm_port_test_now());
 	smlm_port_test_idle_until(SMLM_NEVER);
 	masked = recorded();
-	__asm__ volatile ("cpsie i\n\tisb" : : : "memory");
+	smlm_port_test_unmask();
 	if (smlm_port_test_idle_keeps_mask && masked != before)
 		return (smlm_port_test_fail(name, "handler ran while masked",
 		    0));

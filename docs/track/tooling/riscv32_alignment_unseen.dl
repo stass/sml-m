@@ -1,0 +1,14 @@
+item(id: :riscv32_alignment_unseen, title: "No test shows a load that is not aligned on the 32-bit RISC-V core", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    A Hazard3 faults on a load or a store that is not aligned; QEMU carries it out and says
+    nothing, so the tests of make check C=riscv32 would pass with one in the runtime. Checked
+    once by a plugin of QEMU 11.1.2 that looks at every access (it named a seeded one): none
+    in the app test under each strategy (74 to 76 million accesses), nor in the float vectors, the
+    loop, the post and the follow schedule. What holds the rule meanwhile: clang assumes
+    aligned access for this target and takes a packed word apart, UBSan checks the alignment of
+    each pointer in the host tests, and the Cortex-M0+ of the RP2040 faults alike. A lasting
+    check is the plugin, some 30 lines of C against qemu-plugin.h and glib in a suite that can
+    say it did not run, or a board with the core.
+  """).
+}

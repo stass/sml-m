@@ -17,6 +17,8 @@ class TestFetch < Minitest::Test
       top = File.join(root, "input-1.0")
       Dir.mkdir(top)
       File.write(File.join(top, "file.h"), "#define X 1\n")
+      Dir.mkdir(File.join(top, "part"))
+      File.write(File.join(top, "part/other.h"), "#define Y 2\n")
       archive = File.join(root, "input.tar.gz")
       assert system("tar", "-c", form, "-f", archive, "-C", root, "input-1.0")
       work = File.join(root, "work")
@@ -42,6 +44,28 @@ class TestFetch < Minitest::Test
       dir = File.join(root, "input-#{sha256}")
       Fetch.install(file, sha256: sha256, into: dir, work: work)
       assert_equal "#define X 1\n", File.read(File.join(dir, "file.h"))
+    end
+  end
+
+  def test_named_paths_alone_are_unpacked
+    with_archive do |root, file, sha256, work|
+      dir = File.join(root, "input-#{sha256}")
+      Fetch.install(file, sha256: sha256, into: dir, work: work, members: ["input-1.0/part"])
+      assert_equal ["part"], Dir.children(dir)
+      assert_equal "#define Y 2\n", File.read(File.join(dir, "part/other.h"))
+    end
+  end
+
+  # The second would be an option of tar, had it a chance.
+  def test_path_that_the_archive_lacks_is_refused
+    ["input-1.0/none", "--exclude=*"].each do |path|
+      with_archive do |root, file, sha256, work|
+        dir = File.join(root, "input-#{sha256}")
+        assert_raises(Fetch::Error) do
+          capture_subprocess_io { Fetch.install(file, sha256: sha256, into: dir, work: work, members: [path]) }
+        end
+        refute File.exist?(dir)
+      end
     end
   end
 

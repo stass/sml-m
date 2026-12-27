@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# Replays one schedule on the AN547 firmware under QEMU and with smlm on
-# this host, and checks that both wrote the same trace, byte for byte.
+# Replays one schedule on a firmware under QEMU, on the AN547 unless --machine
+# names another machine, and with smlm on this host, and checks that both
+# wrote the same trace, byte for byte.
 #
 #   ruby script_check.rb --smlm SMLM --schedule FILE --log FILE
 #                        --expect-status N --expect-smlm-status M
-#                        [--qemu PROGRAM] [--timeout SECONDS] ELF
+#                        [--qemu PROGRAM] [--machine NAME]
+#                        [--argument=ARGUMENT]... [--timeout SECONDS] ELF
 #
 # ELF is a firmware that replays FILE (test_script.c).  It runs through
 # qemu_run.rb's runner, with its deadline, its output escaped into the log;
@@ -49,9 +51,11 @@ module ScriptCheck
   end
 
   def parse(args)
-    o = { qemu: "qemu-system-arm", timeout: 60 }
+    o = { qemu: "qemu-system-arm", machine: "mps3-an547", arguments: [], timeout: 60 }
     OptionParser.new do |p|
       p.on("--qemu PROGRAM") { |v| o[:qemu] = v }
+      p.on("--machine NAME") { |v| o[:machine] = v }
+      p.on("--argument ARGUMENT") { |v| o[:arguments] << v }
       p.on("--timeout SECONDS", Integer) { |v| o[:timeout] = v }
       p.on("--smlm SMLM") { |v| o[:smlm] = v }
       p.on("--schedule FILE") { |v| o[:schedule] = v }
@@ -68,8 +72,8 @@ module ScriptCheck
   def main(args)
     o = parse(args)
     log = File.open(o[:log], "w")
-    status = QemuRun.run(QemuRun.command(o[:qemu], o[:elf]), o[:timeout],
-                         $stdout, log)
+    command = QemuRun.command(o[:qemu], o[:elf], machine: o[:machine], arguments: o[:arguments])
+    status = QemuRun.run(command, o[:timeout], $stdout, log)
     log.close
     code = QemuRun.report(status, o[:timeout])
     text = File.read(o[:log])

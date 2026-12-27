@@ -76,18 +76,23 @@ module LinkCheck
   # Mach-O: address, seven flag columns, section, the size on ELF only, an ELF
   # visibility mark, name. The flag columns are scope (l, g, u, !), weak (w),
   # three that do not matter here, debugging (d) and kind (F, f, O).
+  # RISC-V keeps its local labels, whose names end in a space.
   SYMBOL_LINE = /\A\h+[ ](?<scope>.)(?<weak>.)...(?<debugging>.)(?<kind>.)[ ]
                  (?<section>\S+)\s+(?:\h+\s+)?
-                 (?:\.(?:hidden|internal|protected)\s+)?(?<name>\S+)\z/x
+                 (?:\.(?:hidden|internal|protected)\s+)?(?<name>\S+)[ ]?\z/x
   MEMBER_LINE = /file format (?<format>\S+)/
   TABLE_LINE = "SYMBOL TABLE:"
   UNDEFINED = "*UND*"
   ABSOLUTE = "*ABS*"
   KINDS = { "F" => :function, "f" => :file, "O" => :object }.freeze
 
-  # Arm ELF marks where code and data start ($a, $t, $x, $d); LLVM objdump
-  # lists these marks, GNU objdump hides them.
-  MAPPING_SYMBOL = /\A\$[adtx](\.|\z)/
+  # Arm and RISC-V ELF mark where code and data start ($a, $t, $x, $d; RISC-V may
+  # name an instruction set after its $x); LLVM objdump lists these marks, GNU
+  # objdump hides them.
+  MAPPING_SYMBOL = /\A\$(?:[adtx](?:\.|\z)|xrv)/
+
+  # Notes for a debugger, which are never loaded: RISC-V has labels in them.
+  DEBUGGING_SECTION = /\A\.debug_/
 
   # An intrinsic of LLVM's own, which no code calls by name.  It is written
   # among the symbols of an archive built by a profile, whose notes for the
@@ -178,13 +183,14 @@ module LinkCheck
     end
   end
 
-  # A symbol, or nil for an absolute symbol or a mapping symbol. A line that
-  # does not parse is an error: a dump in another layout must not pass as
-  # clean.
+  # A symbol, or nil for an absolute symbol, a mapping symbol or a label among
+  # a debugger's notes. A line that does not parse is an error: a dump in
+  # another layout must not pass as clean.
   def self.entry(line, format)
     m = SYMBOL_LINE.match(line)
     raise Error, "unrecognized symbol line: #{line}" if m.nil?
     return nil if m[:section] == ABSOLUTE
+    return nil if format == :elf && m[:section].match?(DEBUGGING_SECTION)
     return nil if format == :elf && m[:name].match?(MAPPING_SYMBOL)
     return nil if m[:section] == UNDEFINED && m[:name].start_with?(INTRINSIC)
 

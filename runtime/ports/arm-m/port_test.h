@@ -5,7 +5,7 @@
  */
 
 /*
- * The tests every M-profile port runs over its own clock, doorbell, idle
+ * The tests every bare-metal port runs over its own clock, doorbell, idle
  * and posting: the host loop's (test_loop.c) and posting's (test_post.c),
  * each a firmware of the port over an engine with nothing loaded; and the
  * compiled programs' (test_app.c), loaded and run by the engine, and the
@@ -106,6 +106,27 @@ void		smlm_port_test_pin_spoil(uint32_t pin, bool high);
  * does not drive it has such pins, and names them.
  */
 bool		smlm_port_test_pin_unreadable(uint32_t pin);
+
+/* Masks every interrupt, and lifts the mask. */
+static inline void
+smlm_port_test_mask(void)
+{
+#ifdef __riscv
+	__asm__ volatile ("csrci mstatus, 8" : : : "memory");
+#else
+	__asm__ volatile ("cpsid i" : : : "memory");
+#endif
+}
+
+static inline void
+smlm_port_test_unmask(void)
+{
+#ifdef __riscv
+	__asm__ volatile ("csrsi mstatus, 8" : : : "memory");
+#else
+	__asm__ volatile ("cpsie i\n\tisb" : : : "memory");
+#endif
+}
 
 /* Writes a line of the test's own text. */
 void		smlm_port_test_say(const char *line);
