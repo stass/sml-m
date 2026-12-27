@@ -5242,7 +5242,7 @@ Run from repo root.
   through a pointer: `arm-m/stack_targets.txt`. Linker script takes no orphan section. On
   the host: `ioreg -r -c IOUSBHostDevice -n SMLMicro -l`
   -> `IOCalloutDevice`; ready line comes when the console is opened; leave
-  w/ `picotool reboot -f -u`.
+  w/ `picotool reboot -u -f`.
 * What runs from flash on the RP2040 is derived, never declared:
   `arm-m/once_code.rb` (`smlm_once_code`, in stack_bound.cmake) reads
   `rp2040_ready_in_ram.elf` + its map and writes

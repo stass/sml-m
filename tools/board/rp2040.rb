@@ -284,7 +284,7 @@ module Rp2040
     # what the list shows.
     def ask
       @transcript.say "asking for BOOTSEL"
-      command(:reboot, "reboot", "-f", "-u")
+      command(:reboot, "reboot", "-u", "-f")
     end
 
     def clear_witness

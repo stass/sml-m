@@ -173,7 +173,7 @@ class TestRp2040 < Minitest::Test
 
   LOAD = ["load", "-v", "-x"].freeze
   ELF = ["-t", "elf"].freeze # whatever the file's name ends in
-  REBOOT = ["reboot", "-f", "-u"].freeze
+  REBOOT = ["reboot", "-u", "-f"].freeze
 
   # ---- results and the way back ----------------------------------------------
 
