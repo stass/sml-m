@@ -1,11 +1,14 @@
 item(id: :library_scope_of_first_release, title: "Which libraries the first release holds", severity: :medium) {
-  tag(name: :question).
-  asks(question: "Shall 0.1 hold the libraries' mechanism and these libraries: servo, motor, robot, tone, button, strip, and with the first I2C controller registers and mpu6050, and with the micro:bit grid, once its scan has been measured there? Recommended: yes; the rest of the catalog's 25 after 0.1.").
   body(text: """
     Plan L1 has a row for each. The mechanism is rows L1.1 to L1.3, one of size M; the six
     libraries that need nothing new are rows of size S; mpu6050 serves the plan's F1.11, the
     light that reacts to motion; grid waits for the micro:bit. Left for later by this answer:
     the other libraries of the catalog (records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a),
     a settings library, frameworks, and fetching a library.
+  """).
+  closed(as: :done, note: """
+    The owner's answer of 26 December 2026: as recommended; servo, motor, robot, tone,
+    button and strip first, then the motion sensor and the micro:bit's screen. Plan L1 has a
+    row for each.
   """).
 }

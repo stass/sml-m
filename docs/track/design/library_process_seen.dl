@@ -1,7 +1,5 @@
 item(id: :library_process_seen, title: "Whether a library may bring a process and pins behind its name alone", severity: :medium) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Shall every process and every device line stand in the program's own project file, with a library supplying the function that the process runs and an example to copy? Recommended: yes. The alternative: a library's own project file brings its process and its device lines, so that the program's file says only libraries = [\"grid\"].").
   body(text: """
     Design 37 is written with the recommended form ("When a library has a process", and the
     first of its "Alternatives considered"). With it, the heart on the micro:bit's 25 LEDs has
@@ -17,5 +15,9 @@ item(id: :library_process_seen, title: "Whether a library may bring a process an
     the origin of each class and line in the listing, in smlm run and in diagnostics; and most
     of one plan row of size M. The outside review of design 37 recommends the form without it
     for 0.1.
+  """).
+  closed(as: :done, note: """
+    The owner's answer of 26 December 2026: libraries bring functions, and every process and
+    pin stands in the program's own project file.
   """).
 }

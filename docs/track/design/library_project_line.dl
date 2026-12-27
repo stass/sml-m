@@ -1,7 +1,5 @@
 item(id: :library_project_line, title: "The line by which a project file names its libraries", severity: :medium) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Shall a project file name its libraries in one line, libraries = [\"servo\", \"grid\"], before its tables? Recommended: yes. The alternative is a table for each, [library.servo].").
   body(text: """
     Design 37, "How a library enters a program". With the one line, a servo's project is
     
@@ -17,5 +15,9 @@ item(id: :library_project_line, title: "The line by which a project file names i
     [library.mpu6050], one table more to read in each, and a library could later have keys of
     its own there. Nothing of 0.1 needs such keys: every pin is a line of the program's own
     [devices] table.
+  """).
+  closed(as: :done, note: """
+    The owner's answer of 26 December 2026: the one line, libraries = [...], before the
+    tables.
   """).
 }
