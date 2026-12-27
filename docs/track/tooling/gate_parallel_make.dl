@@ -4,6 +4,10 @@ item(id: :gate_parallel_make, title: "make -j gate starts dune and ninja twice o
     dune on $(BUILD)/compiler, and several drive ninja in $(BUILD)/runtime/plain, with no order
     between them, so make -j gate can run two at once on one directory. The serial make gate
     every host runs is not affected. Fix: .NOTPARALLEL in the Makefile (each suite is parallel
-    inside), or the shared builds as prerequisites. Found by review, not observed.
+    inside), or the shared builds as prerequisites.
+
+    Observed outside the gate: make -j4 zephyr-nrf54l15 runs ninja for zephyr-nrf54l15-archives
+    and for zephyr-nrf54l15-ready-archives at once in runtime/nrf54l15, and one lost
+    libsmlm_kinds.a. Each of the two made alone first, make -j then passes.
     """).
 }
