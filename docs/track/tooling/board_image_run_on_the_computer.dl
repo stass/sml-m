@@ -1,0 +1,10 @@
+item(id: :board_image_run_on_the_computer, title: "smlm says need_kind_unknown of a board's program run on the computer", severity: :low) {
+  body(text: """
+    A person who types smlm blink.img, for the image of a program with a pin, reads
+    "smlm: blink.img: refused: need_kind_unknown, need 0". The words are the loader's rule and
+    do not say that a computer has no pins, or that smlm run puts the program on a board.
+    README.md says that on a computer "a pin is only simulated", which smlm does not do for such an
+    image: only the test runners have the stand-in devices.
+    Fix: words for this refusal that name the need and the two ways on, and the README's line.
+    """).
+}

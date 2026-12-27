@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# frozen_string_literal: true
+
+require "open3"
+
+# What keeps an archive from being made: a part that is missing.
+Refused = Class.new(StandardError)
+
+# What is wrong with the tree of an archive, each finding a line.
+module Findings
+  # Where macOS itself has its libraries.
+  SYSTEM = %w[/usr/lib/ /System/Library/].freeze
+  BESIDE = "@rpath/"
+  # A block of a UF2 file: its length, where its bytes for the board begin, and how
+  # many they are.
+  UF2_BLOCK = 512
+  UF2_HEAD = 32
+  UF2_BYTES = 256
+  # The ways a page names another file: a link, a link's address on a line of its
+  # own, and the HTML of a link or a picture.
+  LINKS = [/\]\(([^)#\s]+)/, /^ *\[[^\]]+\]: *([^#\s]+)/, /(?:href|src)="([^"#]+)"/].freeze
+  # In dune's description, a part of the compiler: its names, the packages that it
+  # is linked with, and the parts.
+  STANZA = /\(names\s+\(([^)]*)\)\).*?\(external_deps\s+(\(.*?\))\)\s+\(internal_deps\s+(\(.*?\))\)\)/m
+
+  module_function
+
+  # The files that hold one of marks, texts or patterns.
+  def traces(tree, marks)
+    files(tree).flat_map do |name|
+      bytes = held(File.join(tree, name))
+      marks.filter_map do |mark|
+        at = bytes.index(mark.is_a?(Regexp) ? mark : mark.b) or next
+        around = bytes.byteslice([at - 20, 0].max, 100).scan(/[\x20-\x7e]+/n).max_by(&:size)
+        "#{name} names this machine or its user: #{around}"
+      end
+    end
+  end
+
+  # A file's bytes; those of a UF2 file are what its blocks bring to the board, one
+  # after the other, since a text can go on from one block to the next.
+  def held(path)
+    bytes = File.binread(path)
+    return bytes unless path.end_with?(".uf2")
+
+    (0...bytes.bytesize).step(UF2_BLOCK).map { bytes.byteslice(_1 + UF2_HEAD, UF2_BYTES) }.join
+  end
+
+  # The links of the pages to files that the archive does not have.
+  def links(tree)
+    files(tree).grep(/\.md\z/).flat_map do |name|
+      page = File.read(File.join(tree, name))
+      LINKS.flat_map { page.scan(_1) }.flatten.uniq.filter_map do |target|
+        next if target.match?(/\A[a-z]+:/)
+
+        path = File.join(File.dirname(name), target)
+        "#{name} links to #{target}, which is not in the archive" unless within?(tree, path)
+      end
+    end
+  end
+
+  # The packages that program is linked with by dune's description, itself or through a
+  # part of ours, and that known does not have.  dune leaves out a part that is linked
+  # with nothing, and does not say what a package itself is linked with.
+  def packages(description, program, known)
+    parts = description.scan(STANZA).each_with_object(Hash.new([[], []])) do |(names, *linked), all|
+      names.split.each { |name| all[name] = linked.map { |text| text.scan(/\(([^\s()]+) required\)/).flatten } }
+    end
+    return ["dune does not describe #{program}"] unless parts.key?(program)
+
+    seen = [program]
+    seen.each { |name| seen.concat(parts[name].last - seen) }
+    (seen.flat_map { parts[_1].first }.uniq - known)
+      .map { "#{program} is linked with #{_1}, whose notice the archive does not have" }
+  end
+
+  # Of a program or a library: what it loads from elsewhere, and that it was built for
+  # a later system than the archive is for.
+  def program(tree, name, system:)
+    path = File.join(tree, name)
+    foreign = loaded(otool("-L", path)).reject { from_system?(_1) || beside?(tree, _1) }
+    foreign.map { "#{name} loads #{_1}, which is not in the archive" } + newer(path, system:, name:)
+  end
+
+  def newer(path, system:, name: path) = late(name, built_for(otool("-l", path)), system:)
+
+  # What is wrong with a file that was built for the versions built.
+  def late(name, built, system:)
+    return ["#{name} does not say which macOS it was built for"] if built.empty?
+
+    latest = built.max_by { Gem::Version.new(_1) }
+    return [] unless Gem::Version.new(latest) > Gem::Version.new(system)
+
+    ["#{name} was built for macOS #{latest}, and the archive is for #{system}"]
+  end
+
+  # The libraries in otool -L's answer, whose first line is the file itself.
+  def loaded(answer) = answer.lines.drop(1).map { _1.strip.sub(/ \(compatibility version .*\z/, "") }
+
+  # The versions in otool -l's answer, one for each object.
+  def built_for(answer) = answer.scan(/^\s+minos (\S+)$/).flatten.uniq
+
+  def from_system?(library) = SYSTEM.any? { library.start_with?(_1) }
+
+  def beside?(tree, library)
+    library.start_with?(BESIDE) && within?(tree, File.join("lib", library.delete_prefix(BESIDE)))
+  end
+
+  # Whether path, relative to tree, names a file or a directory in it, by the very
+  # letters: a file system may take capital and small ones for the same.
+  def within?(tree, path)
+    root = File.expand_path(tree)
+    wanted = File.expand_path(path, root)
+    files(tree).any? { |name| "#{root}/#{name}".then { _1 == wanted || _1.start_with?("#{wanted}/") } }
+  end
+
+  def files(tree) = Dir.glob("**/*", File::FNM_DOTMATCH, base: tree).select { File.file?(File.join(tree, _1)) }.sort
+
+  def otool(option, path)
+    out, err, status = Open3.capture3("otool", option, path)
+    raise Refused, "otool cannot read #{path}: #{err.strip}" unless status.success?
+
+    out
+  end
+end

@@ -1,0 +1,36 @@
+item(id: :macos_download_refused, title: "macOS refuses the programs of a downloaded archive", severity: :high) {
+  tag(name: :question).
+  tag(name: :tooling).
+  body(text: """
+    The owner decided on 17 December 2026 that the macOS binaries are not signed or notarized
+    ("we ship code", host_release_packaging). What that does to a beginner was not known then.
+
+    Seen on macOS 26.6 with a picotool of ours: a browser marks a file that it downloads
+    (com.apple.quarantine), and tar in the terminal gives the mark to every file that it
+    unpacks, the programs and the library included. Gatekeeper's own test then says of the
+    program "rejected, no usable signature". It was not started by hand, since that opens a window on
+    the owner's screen. A file fetched with curl has no mark, and what comes out of it has none.
+
+    What Apple says: since macOS 15 a Control-click no longer lets such a program through; a
+    person has to open System Settings, Privacy & Security (developer.apple.com/news/?id=saqachfa,
+    6 August 2024), and press Open Anyway, which is there for about an hour after the program was
+    refused, and give the login password; and that doing so "is the most common way that a Mac
+    gets infected with malware" (support.apple.com/guide/mac-help/mh40616, read 27 December 2026).
+    The archive has four programs and a library, and each may be refused by itself (not tried).
+
+    Options:
+    (A) Sign with a Developer ID and have Apple notarize. It needs the owner's paid developer
+        account. Nobody meets a refusal. A ticket cannot be attached to a tar file, only to
+        an app, a disk image or a package (developer.apple.com, "Notarizing macOS software before
+        distribution"), so the first start asks Apple over the network, or the download becomes a
+        package. Notarized programs run under the hardened runtime, which loads no library
+        that another signed, so picotool needs an exception for a person's own libusb.
+    (B) Stay unsigned, and let the download page give a curl and a tar command for the terminal,
+        where the first page works anyway. No refusal, no account. Whoever clicks the link in a
+        browser all the same meets the refusal, so the page has to say that too.
+    (C) Stay unsigned with a link to click, and describe the way through System Settings.
+        Up to five refusals before the first LED.
+    Example: with B a person types curl -LO URL and tar -xzf FILE, then smlm new blink.
+    """).
+  asks(question: "How does a person get the unsigned macOS archive past Gatekeeper: sign and notarize with your developer account (A), a curl command on the download page (B), or System Settings (C)? Recommended: B for 0.1, and A once people who do not use a terminal are to have it.").
+}

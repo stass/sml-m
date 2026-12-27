@@ -1,0 +1,35 @@
+# SMLMicro
+
+This directory has what you need to put programs of your own on a small board, such
+as a Raspberry Pi Pico. It was made from commit @COMMIT@ and is no release: names,
+commands and files can still change.
+
+**Start at [Blink an LED](docs/first-blink.md).** It takes you from a board in its box
+to a blinking LED.
+
+It runs on macOS @SYSTEM@ or later, on a Mac with the processor @MACHINE@ (`uname -m`
+says which yours has). Nothing has to be installed: put this directory where you
+like, and open a terminal in it. So that the terminal finds the programs, type this
+in every new window, in this directory:
+
+```sh
+export PATH="$PWD/bin:$PATH"
+```
+
+| Here | What it is |
+|---|---|
+| `bin/` | `smlm`, which runs your program, on a board or here; `smlmc`, the compiler, and `smlm-verify`, which checks what it makes; `picotool`, which `smlm` uses to reach a board |
+| `firmware/` | the file for each board, which puts SMLMicro on it once, and `SHA256SUMS` |
+| `examples/` | programs to try and to change |
+| [`docs/language/`](docs/language/devices.md) | pages about pins, lights, buttons, tones, sensors and waiting |
+| `libraries/` | the source of the libraries that a project file can name |
+| `basis/` | the source of the modules that every program has, such as `Process` |
+| `licenses/`, `NOTICE`, `LICENSE` | who holds what, and what you pass on with a product |
+
+To see that the files for the boards are whole, type
+`(cd firmware && shasum -a 256 -c SHA256SUMS)`.
+
+`picotool` loads the library libusb from `lib/`. That library is under the LGPL: you may
+change it and use your own. Its source is in `source/libusb/`, and
+`source/libusb/CMakeLists.txt` says how to build it; put the result in the place of
+`lib/libusb-1.0.0.dylib`.

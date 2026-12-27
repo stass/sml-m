@@ -10,5 +10,5 @@ item(id: :picotool_in_the_archive, title: "The release archive carries picotool 
     commands in smlm over the host's own USB interface, which is more code of ours. Example:
     with the first, brew install smlmicro is all a person installs.
     """).
-  asks(question: "May the 0.1 archive carry picotool with libusb (LGPL) as a separate program that smlm starts? Recommended: yes; the alternative is a second install step for every beginner.").
+  closed(as: :done, note: "Decided by the owner on 26 December 2026: smlm relies on picotool for the Pico boards and the download carries it, a separate program with libusb as a shared library that a person can replace. libusb's license is LGPL-2.1-or-later by its COPYING and sources. make archive builds both from pinned sources and packs libusb's source and license beside them; smlm starts the picotool beside itself.").
 }

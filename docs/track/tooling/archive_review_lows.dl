@@ -1,0 +1,10 @@
+item(id: :archive_review_lows, title: "What the review of make archive left", severity: :low) {
+  body(text: """
+    (1) A make archive that fails before its last step, as when the compiler does not compile,
+    leaves the earlier archive of a changed tree, which has the same name, and make check-archive
+    then tries that one. (2) The check for the user's name refuses falsely where the account is
+    called by an ordinary word, such as runner in continuous integration (plan M10.4). (3) The
+    packages that a package of OCaml's brings with it are not compared with the notices: dune's
+    description does not name them; ocamlfind query -recursive does.
+    """).
+}

@@ -11,8 +11,9 @@ LED wired to it.
   data. Some cables only charge.
 - An LED, a resistor between 220 and 1000 ohms, a breadboard and two wires.
 - A terminal, and an editor for plain text.
-- The program `smlm`, the file `smlmicro-0.1-kb2040.uf2` for the board, and the
-  program `picotool`, which `smlm` uses to reach the board.
+- SMLMicro's directory for your computer, which so far has to be a Mac with macOS 26 or
+  later. In it are the program `smlm`, the program `picotool`, which `smlm` uses to reach
+  the board, and the file `firmware/smlmicro-0.1-kb2040.uf2` for the board.
 
 Two other files are for other boards with the same chip:
 
@@ -29,37 +30,42 @@ On a Pico and on the Feather the name `LED` is the board's own LED, for which no
 has to be wired. A Pico W has an LED too, but the chip for its radio holds it, so a
 program cannot light it: `smlm run` then says that the board has no such pin.
 
-There is no download yet, so for now the first two are made from a copy of this
-repository. That step, and only that one, is for somebody who has built programs from
-source before: if you have not, ask such a person to do it for you. It takes the tools
-under [Building and checking](../README.md#building-and-checking), the
+**If you read this in SMLMicro's directory**, you have everything. Open a terminal in
+that directory, the one with `bin` and `firmware` in it. So that the terminal finds `smlm`
+and `picotool`, type this there, in every new window; without it you get `command not
+found: smlm`:
+
+```sh
+export PATH="$PWD/bin:$PATH"
+```
+
+**If you do not have the directory**: there is no download yet, so for now it is made from
+a copy of this repository. That step, and only that one, is for somebody who has built
+programs from source before: if you have not, ask such a person to do it for you, on a Mac
+with the same kind of processor as yours. It takes the tools under "Building and checking" in the
+repository's README, the
 [Arm Toolchain for Embedded](https://github.com/arm/arm-toolchain/releases) (here in
 `~/toolchains/ATfE-23.1.0`), and, in the copy of the repository:
 
 ```sh
 brew install picotool
 eval $(opam env)
-make fetch BUILD="$HOME/smlmicro"
-make firmware BUILD="$HOME/smlmicro" CC="$(brew --prefix llvm)/bin/clang" \
+make fetch fetch-archive BUILD="$HOME/smlmicro-build"
+make archive BUILD="$HOME/smlmicro-build" CC="$(brew --prefix llvm)/bin/clang" \
     ARM_TOOLCHAIN="$HOME/toolchains/ATfE-23.1.0"
 ```
 
-This makes the file for the board in `smlmicro/firmware` in your home directory, and
-`smlm` in `smlmicro/bin`. So that your terminal finds `smlm`, type this in every new
-terminal window; without it you get `command not found: smlm`:
-
-```sh
-export PATH="$HOME/smlmicro/bin:$PATH"
-```
+The last line that this prints ends in the name of a file, `smlmicro-...tar.gz`. Open that
+file in Finder, or unpack it with `tar -xzf`: out comes the directory. Put it where you like.
 
 ## 1. Put SMLMicro on the board, once
 
 1. Unplug the board. Hold its button BOOT down, plug the board in, and let go. The board
    now waits for a file.
-2. In the terminal, type:
+2. In the terminal, in SMLMicro's directory, type:
 
 ```sh
-picotool load -v -x ~/smlmicro/firmware/smlmicro-0.1-kb2040.uf2
+picotool load -v -x firmware/smlmicro-0.1-kb2040.uf2
 ```
 
 It ends by saying that the board was restarted.

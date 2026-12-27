@@ -1,0 +1,16 @@
+item(id: :archive_oldest_macos, title: "The macOS archive runs only on the build machine's macOS or later", severity: :medium) {
+  tag(name: :tooling).
+  body(text: """
+    OCaml's runtime is linked into smlmc, and Homebrew builds it for the macOS of the machine,
+    so the archive is for macOS 26 or later (ARCHIVE_MACOS in the Makefile, which make archive
+    checks against libasmrun.a). Whoever has macOS 14 or 15 cannot use it. Every other part is
+    compiled by make archive and takes an older target as it is told, though none was tried on
+    an older system.
+    make archive looks at the objects of libasmrun.a alone: libunixnat.a, menhirLib.a and otoml.a
+    are linked into smlmc as well, and have to be looked at once the version is lowered.
+    Fix: build OCaml and menhirLib from source in an opam switch with
+    MACOSX_DEPLOYMENT_TARGET=14.0 for the release's builds (plan M10.4, in continuous
+    integration), lower ARCHIVE_MACOS, compile with -Werror=unguarded-availability, and run
+    make check-archive on a machine with that system.
+    """).
+}

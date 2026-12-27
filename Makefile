@@ -69,9 +69,9 @@ space = $(empty) $(empty)
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
-	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware firmware-rp2350 firmware-rp2350-panel-test configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
+	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware archive check-archive firmware-rp2350 firmware-rp2350-panel-test configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts fetch fetch-archive fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -134,6 +134,12 @@ help:
 	@echo '                           in $$(BUILD)/firmware'
 	@echo '                           (needs what check C=rp2040 does, and'
 	@echo '                           picotool: PICOTOOL= names it)'
+	@echo 'make archive               what a person downloads, for this Mac:'
+	@echo '                           $$(BUILD)/archive/smlmicro-COMMIT-....tar.gz'
+	@echo '                           (needs what make firmware does, and what'
+	@echo '                           make fetch-archive fetches)'
+	@echo 'make check-archive         that archive unpacked and used with an'
+	@echo '                           empty environment'
 	@echo 'make firmware-rp2350       the same for a Raspberry Pi Pico 2 and'
 	@echo '                           an Interstate 75 W, in'
 	@echo '                           $$(BUILD)/firmware-rp2350;'
@@ -231,6 +237,7 @@ check-runner:
 	$(RUBY) tools/zephyr/test_hex_range.rb
 	$(RUBY) tools/zephyr/test_empty_slot.rb
 	$(RUBY) tools/size/test_archives.rb
+	$(RUBY) tools/archive/test_archive.rb
 	$(RUBY) tools/board/test_measurements.rb
 	$(RUBY) tools/board/test_program_figures.rb
 	$(RUBY) tools/board/test_programs.rb
@@ -690,6 +697,60 @@ firmware: build-rp2040
 	    '$(BUILD)/runtime/rp2040/ports/rp2/rp2040_ready_pico.elf' \
 	    '$(BUILD)/runtime/rp2040/ports/rp2/rp2040_ready_feather_dvi.elf'
 
+# What a person downloads, for the platform of this machine (tools/archive/archive.rb),
+# as $(ARCHIVES)/$(ARCHIVE).tar.gz: programs built for it alone, the firmware's files,
+# the libraries, the examples and the pages.  It takes the inputs of make fetch and
+# make fetch-archive.  The programs are those of the plain build without its debugging
+# text, which holds this machine's paths.  picotool is C++, which the system's own
+# compiler builds with the system's own library; the prefix goes into it, and /usr is
+# one that no machine has for itself.  Flags and inputs of the caller's environment
+# do not reach the programs that are not ours.
+#
+# ARCHIVE_MACOS is the oldest macOS that the archive is for: no older than the one that
+# OCaml's runtime on this machine was built for, which is linked into smlmc.
+ARCHIVE_MACOS = 26.0
+ARCHIVES = $(abspath $(BUILD))/archive
+ARCHIVE_COMMIT = $(shell git rev-parse --short=12 HEAD)$(if $(shell git status --porcelain),+changes)
+ARCHIVE = smlmicro-$(ARCHIVE_COMMIT)-macos-$(shell uname -m)
+ARCHIVE_ENV = MACOSX_DEPLOYMENT_TARGET=$(ARCHIVE_MACOS)
+ARCHIVE_ENV_OTHERS = env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PICO_MBEDTLS_PATH $(ARCHIVE_ENV)
+
+archive: firmware
+	mkdir -p '$(ARCHIVES)'
+	RUBY='$(RUBY)' $(ARCHIVE_ENV) $(DUNE) build --root . \
+	  --build-dir '$(ARCHIVES)/compiler' compiler/bin/smlmc.exe
+	$(ARCHIVE_ENV) $(CMAKE) -S runtime -B '$(ARCHIVES)/runtime' -G Ninja \
+	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)' $(RUNTIME_FLAGS_plain) \
+	    '-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG'
+	$(CMAKE) --build '$(ARCHIVES)/runtime' --target smlm smlm-verify
+	$(ARCHIVE_ENV_OTHERS) $(CMAKE) --fresh -S tools/archive/libusb -B '$(ARCHIVES)/libusb' -G Ninja \
+	    -DCMAKE_BUILD_TYPE=Release '-DLIBUSB_SOURCE=$(LIBUSB_SOURCE)'
+	$(CMAKE) --build '$(ARCHIVES)/libusb'
+	$(ARCHIVE_ENV_OTHERS) CC=/usr/bin/cc CXX=/usr/bin/c++ $(CMAKE) --fresh -S '$(PICOTOOL_SOURCE)' \
+	    -B '$(ARCHIVES)/picotool' -G Ninja -DCMAKE_BUILD_TYPE=Release \
+	    '-DPICO_SDK_PATH=$(PICO_SDK)' '-DLIBUSB_INCLUDE_DIR=$(LIBUSB_SOURCE)/libusb' \
+	    '-DLIBUSB_LIBRARIES=$(ARCHIVES)/libusb/libusb-1.0.0.dylib' -DCMAKE_INSTALL_PREFIX=/usr \
+	    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=@loader_path/../lib
+	$(CMAKE) --build '$(ARCHIVES)/picotool'
+	$(DUNE) describe external-lib-deps --root . --build-dir '$(ARCHIVES)/compiler' \
+	    > '$(ARCHIVES)/packages.txt'
+	$(RUBY) tools/archive/archive.rb --commit '$(ARCHIVE_COMMIT)' --machine "$$(uname -m)" \
+	    --epoch "$$(git log -1 --format=%ct)" --system $(ARCHIVE_MACOS) \
+	    --program 'bin/smlmc=$(ARCHIVES)/compiler/default/compiler/bin/smlmc.exe' \
+	    --program 'bin/smlm=$(ARCHIVES)/runtime/smlm' \
+	    --program 'bin/smlm-verify=$(ARCHIVES)/runtime/smlm-verify' \
+	    --program 'bin/picotool=$(ARCHIVES)/picotool/picotool' \
+	    --program 'lib/libusb-1.0.0.dylib=$(ARCHIVES)/libusb/libusb-1.0.0.dylib' \
+	    --packages '$(ARCHIVES)/packages.txt' --toolchain '$(ARM_TOOLCHAIN)' \
+	    --ocaml "$$($(DUNE) exec --root . --build-dir '$(ARCHIVES)/compiler' -- ocamlc -where)" \
+	    --build '$(abspath $(BUILD))'
+
+# The archive as a person has it, after make archive: unpacked and used with an
+# environment that has the system's directories alone.
+check-archive:
+	$(RUBY) tools/archive/check_unpacked.rb '$(ARCHIVES)/$(ARCHIVE).tar.gz' \
+	    '$(abspath $(BUILD))/firmware' '$(ARCHIVES)'
+
 # The same for the RP2350's boards, in a directory of its own, and each file laid by a
 # model of the chip's boot ROM over an erased flash, cut at every step.
 firmware-rp2350: FILES = pico2 interstate75w
@@ -871,6 +932,13 @@ CMSIS_VERSION = 6.4.0
 CMSIS_SHA256 = 3f8ccae0c7f8ec2e1db2b671ddd1f5d97f5b42558ca7b15fff337c43d813fa02
 CMSIS = $(abspath $(BUILD))/external/cmsis-$(CMSIS_SHA256)
 
+PICOTOOL_VERSION = 2.3.1
+PICOTOOL_SHA256 = 07946d294ab5c474b610660c53c5d94216e4ab13555de075ed521f98afc4f44c
+PICOTOOL_SOURCE = $(abspath $(BUILD))/external/picotool-$(PICOTOOL_SHA256)
+LIBUSB_VERSION = 1.0.30
+LIBUSB_SHA256 = 2ae28adb0bb9558c86135c4e1c11b320b0805461e207a64a6e520a114094bf07
+LIBUSB_SOURCE = $(abspath $(BUILD))/external/libusb-$(LIBUSB_SHA256)
+
 fetch:
 	$(RUBY) tools/fetch/test_fetch.rb
 	$(RUBY) tools/fetch/fetch.rb \
@@ -896,6 +964,17 @@ fetch-zephyr:
 fetch-esp32s3:
 	$(RUBY) tools/fetch/test_fetch.rb
 	$(RUBY) tools/zephyr/inputs.rb esp32s3 '$(abspath $(BUILD))/external'
+
+# The sources of the programs that the archive carries and that are not ours: a step
+# of its own, since nothing else needs them.
+fetch-archive:
+	$(RUBY) tools/fetch/test_fetch.rb
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://github.com/raspberrypi/picotool/archive/refs/tags/$(PICOTOOL_VERSION).tar.gz' \
+	    '$(PICOTOOL_SHA256)' '$(PICOTOOL_SOURCE)'
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://github.com/libusb/libusb/archive/refs/tags/v$(LIBUSB_VERSION).tar.gz' \
+	    '$(LIBUSB_SHA256)' '$(LIBUSB_SOURCE)'
 
 # The source of the helper routines of the RISC-V build, from LLVM's release: a
 # step of its own, since its archive is larger than all of make fetch's.

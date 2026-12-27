@@ -5381,7 +5381,8 @@ Run from repo root.
   signals; temporary directory); `picotool.{h,c}` = the one builder of
   `picotool` commands (range inside the slot, `--bus --address` of the one
   device) + readers of its output; `tool_run.{h,c}` = any run of another
-  program (argv, deadline, its group killed); `console.{h,c}` = serial:
+  program (argv, deadline, its group killed; a bare name = the program beside smlm,
+  `program_beside()` of `own_path.c`, else `PATH`'s); `console.{h,c}` = serial:
   the RP2040's read only, or a port at its board's rate;
   `usb_devices_{macos,linux,freebsd}.c` = the list (IOKit, sysfs, sysctl
   `dev.umass|umodem.N`; `usb_text.c` reads the last).
@@ -5462,6 +5463,19 @@ Run from repo root.
   `smlm_rp2_ready` line, a `test_ready_report_*` over the table, its name
   among its chip's in `CHIPS` of `tools/board/firmware_file.rb` + its ELF under
   `firmware` or `firmware-rp2350` in the Makefile.
+* The archive a person downloads (design 21 "The archive"; macOS only so far): `make fetch
+  fetch-archive`, then `make archive` (inputs as `make firmware`) ->
+  `DIR/archive/smlmicro-COMMIT-macos-MACHINE.tar.gz`; a changed tree says `+changes`.
+  `tools/archive/archive.rb` = what goes in (`TREE`, `PARTS` = others' parts + their
+  licenses: a new library in `firmware/` or `bin/` needs its row there); `findings.rb` = what
+  refuses it (this machine's paths, foreign libraries, a later macOS, dead links);
+  `notices.rb`; `tar_file.rb` = same files, same bytes; seeds `test_archive.rb`
+  (`check-runner`). `make check-archive` = it unpacked, in an empty environment: after a
+  change of what it holds or of how programs find each other, + before a release; not in the
+  gate. Trap: it tries `smlm run` w/o a board only on a computer w/ nothing on its USB,
+  since the real `smlm` would load whatever board is there; else it prints `not run`.
+  Trap: a page under `docs/language/` that links outside the archive fails `make archive`.
+  `ARCHIVE_MACOS` >= what OCaml's `libasmrun.a` was built for (Homebrew: the build machine's).
 * Files to drag onto a board: `make firmware BUILD=DIR` (inputs as
   `check-rp2040`; `PICOTOOL=` if not on `PATH`) ->
   `DIR/firmware/smlmicro-RELEASE-{kb2040,pico,feather-rp2040-dvi}.uf2`.

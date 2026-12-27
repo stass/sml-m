@@ -1,0 +1,16 @@
+item(id: :firmware_says_0_1_before_the_release, title: "The firmware of every commit calls itself 0.1", severity: :medium) {
+  tag(name: :question).
+  tag(name: :tooling).
+  body(text: """
+    The archive is named by its commit and says that it is no release. The files in it are called
+    smlmicro-0.1-pico.uf2 and the like, and a board says "SMLMicro 0.1": the version of
+    runtime/CMakeLists.txt, which every build has had since the first one. So two boards with
+    the firmware of different commits say the same, and a file made before the release looks like
+    the release's. smlm compares the slot's format and the image's versions, not this name, so nothing
+    is loaded wrongly by it.
+    Options: (A) every build but the release's says 0.1-dev; (B) the commit follows, as
+    0.1-dev+bcf269975, which tells two boards apart and changes every firmware with every commit;
+    (C) leave it as it is until the release. The page docs/first-blink.md has the names either way.
+    """).
+  asks(question: "What does a firmware call itself before the release: 0.1-dev (A), 0.1-dev with the commit (B), or 0.1 as now (C)? Recommended: A, since an archive can now reach other people before the release does.").
+}
