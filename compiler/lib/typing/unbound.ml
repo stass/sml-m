@@ -1,5 +1,6 @@
 (* Unbound: a name that nothing in scope has, and what the text says to help:
-   the name that was probably meant.  Entry points: [of_path], [text].  Callers:
+   the name that was probably meant, or how SMLMicro writes what another language calls
+   so.  Entry points: [of_path], [text].  Callers:
    Infer (raises it), Type_error (prints it).
 
    Every kind of name takes the one way through here: a value, a constructor, a type,
@@ -13,12 +14,14 @@
 type hint = {
   near : string list;  (* names of the same place, spelled nearly alike *)
   elsewhere : string list;  (* structures of the scope that have the name itself *)
+  instead : string list;  (* what stands for a name that a structure lacks *)
   holds : string list;  (* every name of the structure, when they are few *)
+  habit : Other_language.t option;  (* what the name means in another language *)
 }
 
 type t = { space : Env.space; within : string list; name : string; hint : hint }
 
-let no_hint = { near = []; elsewhere = []; holds = [] }
+let no_hint = { near = []; elsewhere = []; instead = []; holds = []; habit = None }
 
 (* The names of a structure that a text lists whole. *)
 let few_names = 12
@@ -39,22 +42,52 @@ let having ~scope space name =
     |> Env.without_second_names |> List.map fst
   else []
 
+(* The constructors of the scope that [name], written behind a structure that lacks it,
+   spells but for capitals: `SOME` for `Option.Some`. *)
+let constructors_outside ~scope name =
+  match name.[0] with
+  | 'A' .. 'Z' ->
+      let same other =
+        String.equal (String.lowercase_ascii name) (String.lowercase_ascii other)
+      in
+      List.filter same (Env.names scope Constructors)
+  | _ -> []
+
+(* The names that the structure [within] has for the number of its parts, where [name]
+   is another name for that. *)
+let counts ~within ~names name =
+  let is_count other = List.exists (String.equal other) (Other_language.names_of_count name) in
+  List.map
+    (fun count -> String.concat "." (List.rev (count :: within)))
+    (List.filter is_count names)
+
 let hint ~scope ~inside space ~within name =
   let names = Env.names inside space in
   let near = Near_name.nearest ~name names in
   let are_few structures = List.compare_length_with structures few_structures <= 0 in
   match (within, near.names) with
   | [], _ when near.only_capitals -> { no_hint with near = near.names }
-  | [], [] -> { no_hint with elsewhere = having ~scope space name }
+  | [], [] ->
+      let habit = match space with
+        | Env.Values -> Other_language.of_name name
+        | Constructors | Types | Structures | Signatures -> None
+      in
+      { no_hint with elsewhere = having ~scope space name; habit }
   | [], (_ :: _ as near) ->
       let elsewhere = having ~scope space name in
       { no_hint with near; elsewhere = (if are_few elsewhere then elsewhere else []) }
   | _ :: _, (_ :: _ as near) -> { no_hint with near }
-  | _ :: _, [] ->
+  | _ :: _, [] -> (
+      let holds = if List.compare_length_with names few_names <= 0 then names else [] in
       let elsewhere = having ~scope space name in
-      { near = [];
-        elsewhere = (if are_few elsewhere then elsewhere else []);
-        holds = (if List.compare_length_with names few_names <= 0 then names else []) }
+      match (space, counts ~within ~names name, elsewhere) with
+      | Values, (_ :: _ as counts), _ ->
+          (* the names listed whole have it among them *)
+          { no_hint with instead = (if List.is_empty holds then counts else []); holds }
+      | (Values | Constructors), _, [] ->
+          { no_hint with instead = constructors_outside ~scope name; holds }
+      | (Values | Constructors | Types | Structures | Signatures), _, _ ->
+          { no_hint with elsewhere = (if are_few elsewhere then elsewhere else []); holds })
 
 let of_path ~scope space path =
   (* [within] is the structures walked so far, the innermost first. *)
@@ -118,12 +151,20 @@ let holds_text = function
       Printf.sprintf "; it has %s"
         (Prose.joined ~last:"and" (List.map (fun name -> quoted (Types.printed_name name)) names))
 
+let instead_text = function
+  | [] -> ""
+  | names ->
+      let written name = quoted (Types.printed_name name) in
+      Printf.sprintf "; there is %s" (Prose.joined ~last:"and" (List.map written names))
+
 let hint_text { within; name; hint; space = _ } =
   match (hint, within) with
-  | { near = _ :: _ as near; elsewhere; holds = _ }, _ -> near_text ~within ~name near elsewhere
-  | { near = []; elsewhere = []; holds = [] }, [] when is_word name ->
+  | { near = _ :: _ as near; elsewhere; _ }, _ -> near_text ~within ~name near elsewhere
+  | { elsewhere = []; habit = Some habit; _ }, _ -> "; " ^ Other_language.text habit
+  | { elsewhere = []; holds = []; _ }, [] when is_word name ->
       ": a name is declared above the place that uses it"
-  | { near = []; elsewhere; holds }, _ -> holds_text holds ^ elsewhere_text ~name elsewhere
+  | { elsewhere; instead; holds; _ }, _ ->
+      holds_text holds ^ instead_text instead ^ elsewhere_text ~name elsewhere
 
 let text ~line_to_add t =
   let line =

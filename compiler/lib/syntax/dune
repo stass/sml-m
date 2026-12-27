@@ -3,10 +3,12 @@
 ; annotations (Annotation), the contents of string and character literals
 ; (Source_text), the syntax tree (Ast), the lexer (Lexer, from
 ; lexer.mll), the grammar (Parser, from parser.mly), the core forms it
-; refuses (Grammar_refusal), the nesting bound (Nesting), the entry point
-; (Parse), the printer (Pretty) and the marked line of a place that a
-; diagnostic shows (Excerpt); and, as the lowest library, the
-; compiler's one internal-error funnel (Internal_error).  Pure: no I/O.
+; refuses (Grammar_refusal), the nesting bound (Nesting), what other
+; languages spell otherwise (Other_language), what was probably meant at an
+; error (Syntax_help), the entry point (Parse), the printer (Pretty) and the
+; marked line of a place that a diagnostic shows (Excerpt); and, as the lowest
+; library, the compiler's one internal-error funnel (Internal_error).  Pure: no
+; I/O.
 
 (library
  (name syntax)

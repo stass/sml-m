@@ -7,7 +7,9 @@
    Menhir's incremental interface so that a lexical problem and a syntax
    error take the same path; and the nesting bound ([check_nesting]), so
    that every later walk of the tree has a bounded depth.  A failed step
-   raises the module's one exception, [Failed], caught in [program].
+   raises the module's one exception, [Failed], caught in [source]; where the
+   third step failed, Syntax_help reads the text once more for what was
+   probably meant.
 
    Bounds: the text is at most [max_source_bytes]; the lexer and the
    parser's table engine run in time and memory linear in it, without
@@ -23,7 +25,9 @@ type problem = Parse_types.problem
 
 type error = Parse_types.error
 
-exception Failed of error
+(* The first error, and whether the grammar would take some tokens in place of what
+   stands there, as Syntax_help asks: never at an error that is not the grammar's. *)
+exception Failed of { error : error; takes : Parser.token list -> bool }
 
 module I = Parser.MenhirInterpreter
 
@@ -37,7 +41,8 @@ let max_source_bytes = 1 lsl 20
    limit. *)
 let max_nesting = 1000
 
-let fail span problem = raise (Failed { Parse_types.span; problem })
+let fail ?(takes = fun _ -> false) span problem =
+  raise (Failed { error = { span; problem; help = None }; takes })
 
 let point file position = { Span.file; start = position; stop = position }
 
@@ -87,63 +92,24 @@ let annotation_follows lexbuf =
   | Token token -> token = Parser.FUN || Option.is_some (annotation_of token)
   | Problem _ -> false
 
-(* The brackets that open, each with the one that closes it. *)
-let brackets =
-  Parser.[ (LPAREN, RPAREN); (LBRACKET, RBRACKET); (LBRACE, RBRACE) ]
-
-type bracket = { opener : Parser.token; closer : Parser.token; opened_at : Span.t }
-
-(* The brackets read so far: those open, the innermost first, and those that
-   nothing closes, since a closing bracket of another kind closed one around them. *)
-type nesting = { opened : bracket list; unclosed : bracket list }
-
-(* [nesting] once [token] is read at [span], or [None] at a closing bracket that
-   closes nothing.  So a bracket is passed once only, when what closes one around it
-   takes it from the list, and a whole text is read in time linear in it. *)
-let after_token nesting token span =
-  let rec close inside = function
-    | [] -> None
-    | bracket :: around ->
-        if bracket.closer = token then
-          Some { opened = around; unclosed = List.rev_append inside nesting.unclosed }
-        else close (bracket :: inside) around
+(* Whether the parser [awaiting] a token would take all of [tokens], one after the
+   other.  What the grammar builds of them is dropped; a form that it refuses while it
+   tries them, which even [I.acceptable] lets out, is not taken. *)
+let takes awaiting tokens =
+  let position = Lexing.dummy_pos in
+  let rec from awaiting = function
+    | [] -> true
+    | [ last ] -> I.acceptable awaiting last position
+    | first :: rest -> settle rest (I.offer awaiting (first, position, position))
+  and settle rest checkpoint =
+    match checkpoint with
+    | I.InputNeeded _ -> from checkpoint rest
+    | I.Shifting _ | I.AboutToReduce _ -> settle rest (I.resume checkpoint)
+    | I.HandlingError _ | I.Rejected | I.Accepted _ -> false
   in
-  match List.assoc_opt token brackets with
-  | Some closer ->
-      Some { nesting with opened = { opener = token; closer; opened_at = span } :: nesting.opened }
-  | None ->
-      if List.exists (fun (_, closer) -> closer = token) brackets then close [] nesting.opened
-      else Some nesting
-
-(* The bracket whose closing one is missing at an error at [span], if one is: the
-   innermost open there of a kind of which one is never closed in the whole [text].
-   Where each is closed after all, as in `[1; 2]`, the mistake is another, and where a
-   closing bracket closes nothing, none is known. *)
-let missing_bracket ~(span : Span.t) text =
-  let lexbuf = Lexing.from_string text in
-  Lexing.set_filename lexbuf (Source_text.carried span.file);
-  let rec read ~opened_here nesting =
-    match Lexer.token lexbuf with
-    | Problem _ -> None
-    | Token token ->
-        let at = lexeme_span lexbuf in
-        let opened_here = if Span.compare at span <= 0 then nesting.opened else opened_here in
-        if token = Parser.EOF then Some (opened_here, nesting.opened @ nesting.unclosed)
-        else Option.bind (after_token nesting token at) (read ~opened_here)
-  in
-  let missing (opened_here, unclosed) =
-    let is_never_closed (_, closer) =
-      List.exists
-        (fun bracket -> bracket.closer = closer && Span.compare bracket.opened_at span < 0)
-        unclosed
-    in
-    let kinds = List.filter is_never_closed brackets in
-    List.find_opt (fun { opener; _ } -> List.mem_assoc opener kinds) opened_here
-  in
-  Option.bind (read ~opened_here:[] { opened = []; unclosed = [] }) missing
-  |> Option.map (fun { opener; closer; opened_at } ->
-         { Parse_types.opener = Lexer.token_kind opener; closer = Lexer.token_kind closer;
-           opened_at })
+  match from awaiting tokens with
+  | is_taken -> is_taken
+  | exception Grammar_refusal.Refused _ -> false
 
 (* A syntax error at the token [current], offered after [previous].  An
    annotation and `fun` start a declaration in the same places, and after
@@ -156,8 +122,8 @@ let missing_bracket ~(span : Span.t) text =
    words (`at`, `region`, `parse`, and `with`, which SML reserves for the
    `abstype` that SMLMicro leaves out) says what the word is for, since a
    program ported from SML meets it where it names a value, constructor or
-   type. *)
-let syntax_error ~text lexbuf ~previous ~current =
+   type.  [awaiting] is the parser before that token. *)
+let syntax_error lexbuf ~awaiting ~previous ~current =
   let token, span = current in
   let misplaced =
     match (annotation_of token, previous) with
@@ -179,25 +145,24 @@ let syntax_error ~text lexbuf ~previous ~current =
   match (misplaced, reserved_word) with
   | Some (annotation, span), _ -> fail span (Misplaced_annotation annotation)
   | None, Some word -> fail span (Reserved_word word)
-  | None, None ->
-      fail span
-        (Unexpected { kind = Lexer.token_kind token; open_bracket = missing_bracket ~span text })
+  | None, None -> fail ~takes:(takes awaiting) span (Unexpected (Lexer.token_kind token))
 
 (* The parser between tokens: it runs until it needs the next token, takes
    the whole text, or meets a token it cannot take, which is [current];
-   [previous] is the token offered before [current], if any. *)
-let rec drive ~text lexbuf ~previous ~current checkpoint =
+   [previous] is the token offered before [current], if any, and [awaiting] the
+   parser that needed [current]. *)
+let rec drive lexbuf ~awaiting ~previous ~current checkpoint =
   match checkpoint with
-  | I.InputNeeded _ -> offer ~text lexbuf ~previous:(Some current) checkpoint
+  | I.InputNeeded _ -> offer lexbuf ~previous:(Some current) checkpoint
   | I.Shifting _ | I.AboutToReduce _ ->
       (match I.resume checkpoint with
-      | resumed -> drive ~text lexbuf ~previous ~current resumed
+      | resumed -> drive lexbuf ~awaiting ~previous ~current resumed
       | exception Grammar_refusal.Refused (span, form) ->
           fail span (Refused_form form))
-  | I.HandlingError _ | I.Rejected -> syntax_error ~text lexbuf ~previous ~current
+  | I.HandlingError _ | I.Rejected -> syntax_error lexbuf ~awaiting ~previous ~current
   | I.Accepted program -> program
 
-and offer ~text lexbuf ~previous checkpoint =
+and offer lexbuf ~previous checkpoint =
   match Lexer.token lexbuf with
   | Problem problem -> fail (lexeme_span lexbuf) (Lexical problem)
   | Token token ->
@@ -205,8 +170,8 @@ and offer ~text lexbuf ~previous checkpoint =
         (token, Lexing.lexeme_start_p lexbuf, Lexing.lexeme_end_p lexbuf)
       in
       drive
-        ~text
         lexbuf
+        ~awaiting:checkpoint
         ~previous
         ~current:(token, lexeme_span lexbuf)
         (I.offer checkpoint supplied)
@@ -214,7 +179,7 @@ and offer ~text lexbuf ~previous checkpoint =
 let parse ~file text =
   let lexbuf = Lexing.from_string text in
   Lexing.set_filename lexbuf (Source_text.carried file);
-  offer ~text lexbuf ~previous:None (Parser.Incremental.program lexbuf.lex_curr_p)
+  offer lexbuf ~previous:None (Parser.Incremental.program lexbuf.lex_curr_p)
 
 let check_nesting program =
   match Nesting.beyond ~limit:max_nesting program with
@@ -227,14 +192,18 @@ let check_nesting program =
 let read ~file text =
   check_size file text;
   check_utf_8 file text;
-  let program = parse ~file text in
-  check_nesting program;
-  program
+  match parse ~file text with
+  | program ->
+      check_nesting program;
+      program
+  | exception Failed { error; takes } ->
+      let help = Syntax_help.at error text ~takes in
+      raise (Failed { error = { error with help }; takes })
 
 let source ~file text =
   match read ~file text with
   | program -> Ok program
-  | exception Failed error -> Error error
+  | exception Failed { error; takes = _ } -> Error error
 
 let program ~path text = source ~file:(Source_text.path path) text
 
@@ -463,17 +432,8 @@ let problem_text ~here : problem -> string = function
       Printf.sprintf "a source larger than %d bytes" max_source_bytes
   | Invalid_utf_8 -> "a byte that is not UTF-8 text"
   | Lexical problem -> lexical_text problem
-  | Unexpected { kind; open_bracket } ->
-      let missing =
-        match open_bracket with
-        | None -> ""
-        | Some { opener; closer; opened_at } ->
-            Printf.sprintf ": a %s is missing, for the %s at %s is still open"
-              (Lexer.describe_kind closer)
-              (Lexer.describe_kind opener)
-              (Span.describe_from ~here opened_at)
-      in
-      Printf.sprintf "syntax error: %s is not expected here%s" (Lexer.describe_kind kind) missing
+  | Unexpected kind ->
+      Printf.sprintf "syntax error: %s is not expected here" (Lexer.describe_kind kind)
   | Misplaced_annotation annotation ->
       Printf.sprintf
         "`%s` is an effect annotation, which stands only before `fun`; to \
@@ -497,5 +457,15 @@ let problem_text ~here : problem -> string = function
   | Refused_form form -> refused_form_text ~here form
   | Too_deep -> Printf.sprintf "nested more than %d deep" max_nesting
 
-let describe ({ span; problem } : error) =
+let help_text ~here : Parse_types.help -> string = function
+  | Missing_closer { opener; closer; opened_at } ->
+      Printf.sprintf ": %s %s is missing, for the %s at %s is still open"
+        (if closer = Lexer.token_kind Parser.END then "an" else "a")
+        (Lexer.describe_kind closer)
+        (Lexer.describe_kind opener)
+        (Span.describe_from ~here opened_at)
+  | Written_otherwise habit -> "; " ^ Other_language.text habit
+
+let describe ({ span; problem; help } : error) =
   Span.describe span ^ ": " ^ problem_text ~here:span problem
+  ^ Option.fold ~none:"" ~some:(help_text ~here:span) help

@@ -5,16 +5,15 @@
     another use. *)
 type reserved_word = At_word | Region_word | Parse_word | With_word
 
-(** A bracket that is still open where its closing one should have come. *)
+(** A bracket, or a word that `end` closes, that is still open where its closing one
+    should have come. *)
 type open_bracket = { opener : Lexer.token_kind; closer : Lexer.token_kind; opened_at : Span.t }
 
 type problem =
   | Source_too_large  (** above Parse.max_source_bytes *)
   | Invalid_utf_8  (** the span is the first byte that is not *)
   | Lexical of Lexer.problem
-  | Unexpected of { kind : Lexer.token_kind; open_bracket : open_bracket option }
-      (** a syntax error at a token of this kind, and the bracket whose closing one
-          is missing before it, where one is *)
+  | Unexpected of Lexer.token_kind  (** a syntax error at a token of this kind *)
   | Misplaced_annotation of Annotation.t
       (** an annotation that does not stand before `fun` *)
   | Reserved_word of reserved_word
@@ -24,4 +23,9 @@ type problem =
       (** an SML core form that SMLMicro leaves out *)
   | Too_deep  (** a node nested deeper than Parse.max_nesting *)
 
-type error = { span : Span.t; problem : problem }
+(** What was probably meant at an error. *)
+type help =
+  | Missing_closer of open_bracket  (** the bracket is never closed *)
+  | Written_otherwise of Other_language.t
+
+type error = { span : Span.t; problem : problem; help : help option }

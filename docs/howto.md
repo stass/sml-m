@@ -650,8 +650,16 @@ each test's comment names its seed).
   incremental API, nesting bound 1000; a syntax error at or right after
   an annotation = misplaced annotation, reported at it; `Unexpected`
   holds `Lexer.token_kind`, never the token, so `describe` can quote no
-  source text: `test/negative/unexpected_*.ml`; and the open bracket whose
-  closing one the whole text lacks, `Parse.missing_bracket`),
+  source text: `test/negative/unexpected_*.ml`),
+  `Syntax_help` (`error.help`, from the tokens of the text read once more after
+  an error: open bracket or `let`/`struct`/`region` whose closing one the whole
+  text lacks, a foreign comment around the error, a foreign spelling at it;
+  whether an expression, pattern or type stood there = ask the grammar's state
+  (`takes`, `Parse.takes`), never a list of the words before; matches on
+  `spelling`, since a wildcard over `Parser.token` is fragile), `Other_language` (the one closed table of what C, Python,
+  JavaScript spell otherwise + its texts; also `Unbound`'s; a new entry only
+  where its text is true in every program that can meet it, + a golden in
+  `test_first_mistakes.ml`),
   `Pretty` (tree -> text that parses back; every infix operand
   parenthesized), `Excerpt` (the source line of a place, marked: the one
   funnel for a source's text; Cli prints it after a diagnostic's one line,
@@ -991,7 +999,7 @@ each test's comment names its seed).
   declaration, so eval + compiler refuse alike; Mono's cap still bounds
   regular datatypes that multiply instances), `Type_error` (problems +
   text; never source text), `Unbound` (a name w/o meaning, any name space:
-  near names by `Near_name`'s strict rule, structures that have it),
+  near names by `Near_name`'s strict rule, structures that have it, `Other_language`),
   `Clash` (two types that differ: how the expected one is written, the
   Basis's conversions found by type), `Infer` (entry `program ~basis` -> `closed`
   = typed tree + env the program leaves (required;

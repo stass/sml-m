@@ -5,6 +5,7 @@
 type role =
   | Applied_function
   | Application_argument
+  | Read_ref
   | Spawned_entry
   | Spawned_messages
   | If_condition
@@ -210,6 +211,7 @@ type t = { span : Span.t; problem : problem }
 let role_text = function
   | Applied_function -> "the applied expression, which must be a function"
   | Application_argument -> "the argument of a function"
+  | Read_ref -> "the argument of `!`, which reads what a `ref` holds"
   | Spawned_entry ->
       "the function that a new process starts at, which takes the pair of its argument \
        and its mailbox and returns ()"
@@ -436,7 +438,10 @@ let number_of ty =
   | Constructed { tycon; _ } -> Clash.number tycon
   | Variable _ | Function _ | Tuple _ | Record _ -> Clash.Not_a_number
 
-(* Where the other division would apply, or what replaces [abs] on an
+let is_builtin builtin ty =
+  Option.fold ~none:false ~some:(Types.same_tycon (Builtin builtin)) (Types.constant ty)
+
+(* Where the other division would apply, how strings are joined, or what replaces [abs] on an
    unsigned type. *)
 let overload_hint (overload : Overload.t) ty =
   match (overload, number_of ty) with
@@ -444,6 +449,7 @@ let overload_hint (overload : Overload.t) ty =
       "; `div` divides integers"
   | Operator (Arithmetic (Floor_divide | Floor_modulo)), Float_number ->
       "; `/` divides floats"
+  | Operator (Arithmetic Add), Not_a_number when is_builtin String ty -> "; " ^ Other_language.text Joined_strings
   | Absolute, Integer_number ->
       "; an unsigned value is its own absolute value: use the value itself"
   | ( ( Operator
@@ -575,8 +581,11 @@ let problem_text ~line_to_add ~here = function
       let advice =
         match fixed_note ~here fixed_by with
         | "" ->
-            Clash.between ~expected ~found
-            |> Option.fold ~none:"" ~some:(Clash.advice ~conversions)
+            if role = Read_ref && is_builtin Bool found then
+              "; " ^ Other_language.text Negation
+            else
+              Clash.between ~expected ~found
+              |> Option.fold ~none:"" ~some:(Clash.advice ~conversions)
         | note -> note
       in
       let expected, found = two_types expected found in

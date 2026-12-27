@@ -1,17 +1,36 @@
 item(id: :first_mistakes_left_unsaid, title: "Slips whose text could say more to a newcomer", severity: :low) {
   body(text: """
     Found by the review of the diagnostics for a newcomer's first mistakes (Type_error, Unbound,
-    Clash, Parse). None of these texts is wrong but the first:
+    Clash, Parse, Syntax_help). None of these texts is wrong but the first two:
     - Clash looks for conversions in the structures that the Basis and the kinds leave, so a program
       with a structure `Time` or `Real` of its own is told of `Time.fromSeconds`, which its own may
       lack. Typing's `unify` has no scope at hand to look in.
-    - `==`, `!=`, `&&`, `||` and `%` are named as unbound and nothing more, though `=`, `<>`,
-      `andalso`, `orelse` and `mod` are what is meant. Whether the compiler keeps a list of other
-      languages' operators is to be decided: design 8 has help follow from the program alone.
-    - `String.length` is told only that `String` has no `length`; `size` is what is meant.
-    - `Option.Some y` in a pattern is told that `Option` has no constructor `Some`, and not of `SOME`,
-      which is in the scope: a name behind a structure is sought near only inside it.
-    - `let ... in ...` without its `end` gets no such word as an open parenthesis does.
+    - `NULL` is told "did you mean `null`?", the list function, where `NONE` is meant; `null` itself
+      is that function, and its type clashes somewhere else.
     - At the end of the text a blank line is not shown, where the line of the open bracket would help.
+    Spellings of C, Python and JavaScript that get no text of their own (Other_language), and why:
+    - Two meanings: `++` and `--` count, but append and subtract lists in Erlang and Haskell; `/=`
+      divides, but is "not equal" there; `&` joins bits, but takes an address in C; `**` is a power,
+      but two dereferences in C.
+    - Runs that the lexer reads as one name though two were meant: `x=-1` is `=-`, `x>-1` is `>-`.
+      A structure may have such a name, and `<-` is an operator elsewhere.
+    - `!x` where the type of `x` is not known yet: `x` becomes a ref, and the clash comes at its use.
+    - `x = 1 # a comment` behind code: `#a` selects a field, so typing meets an application and not
+      a syntax error; `#a comment` without a blank after the `#` for the same reason.
+    - `a and b` outside parentheses: `and` begins the next declaration, and the error is at the
+      token after `b`.
+    - `def f(x):`, `var x = 1`, `x = 1`, `for ...` at the top level: read as a bare expression, whose
+      text names `val _ = e` and not `val x = e` or `fun f x = e`.
+    - `fun f(x) { return x; }` and `fun main ({led Pin.output}, _)` are one shape to the grammar, a
+      record pattern, so a body in braces right after the parameters gets no text; behind `=`,
+      `then`, `else`, `do`, `=>` or a condition it does.
+    - `-f x`: `~f x` would be the negative of `f`; `~(f x)` is meant. `{in = 2, out = 3}`: that `in`
+      is a reserved word is not said. `{a = 1; b = 2}`: nor that a `,` stands between fields.
+    - `bytes(-1)` as a size and `{-1 = 2}` as a field are told of `~1`, which is refused there next.
+    - A `/*` inside a comment after `//` of an earlier line counts as open, so an error further down
+      is told how a comment is written: true, but not its cause.
+    - `None =>` and `True =>` in a pattern bind a name, and only the rule
+      after them is told to be redundant.
+    - `c ? a : b`, `elif`, `x => e`, `fn x -> e`, `[i]` as an index, `''` and `'two words'`.
     """).
 }

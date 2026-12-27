@@ -1650,6 +1650,18 @@ let constrained span (exp : pending_exp) =
 
 (* [opened] reaches a bare name only, never a name inside [exp]
    (infer_name). *)
+(* Whether a name of the meaning [meaning] is the Basis's `!`. *)
+let reads_ref cx (meaning : Env.entry option) =
+  match (meaning, Env.find cx.fixed "!") with
+  | Some (Value { var; _ }), Some (Value { var = basis; _ }) -> Value_var.equal var basis
+  | ( ( None
+      | Some
+          ( Value _ | Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn ) ),
+      ( None
+      | Some
+          ( Value _ | Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn ) ) ) ->
+      false
+
 let rec infer_exp ?opened cx env (exp : Ast.exp) : pending_exp =
   let span = exp.span in
   match exp.desc with
@@ -1684,10 +1696,15 @@ let rec infer_exp ?opened cx env (exp : Ast.exp) : pending_exp =
       | Some (Build destination) ->
           infer_build cx env span ~name:(spelled long_name) destination arg
       | Some Spawn -> infer_spawn cx env span ~name:(spelled long_name) name_span arg
-      | Some (Value _ | Constructor _ | Constructor_value _ | Primitive _)
-      | None ->
-          infer_application cx env span func arg)
-  | Apply { func; arg } -> infer_application cx env span func arg
+      | (Some (Value _ | Constructor _ | Constructor_value _ | Primitive _) | None) as meaning ->
+          let func = infer_exp cx env func in
+          let role : Type_error.role =
+            if reads_ref cx meaning then Read_ref else Application_argument
+          in
+          infer_apply cx span ~role func (infer_exp cx env arg))
+  | Apply { func; arg } ->
+      let func = infer_exp cx env func in
+      infer_apply cx span func (infer_exp cx env arg)
   | Infix { operator; left; right } ->
       infer_infix cx env span operator left right
   | Andalso { left; right } ->
@@ -1750,11 +1767,6 @@ and infer_parse cx env span subject (layout : unit Ast.segment list Ast.node)
     (Parse
        { subject; layout; used; on_done; need; on_need; reason; offset; on_bad })
     result span
-
-and infer_application cx env span func arg =
-  let func = infer_exp cx env func in
-  let arg = infer_exp cx env arg in
-  infer_apply cx span func arg
 
 (* A build: [name], as written, means [destination], and [arg] must be its
    builder shape, the region or writer first where the destination takes
@@ -2170,7 +2182,8 @@ and is_no_function ty =
 
 (* Application: the function's type is [domain -> range], and the
    argument's type is [domain]. *)
-and infer_apply cx span (func : pending_exp) (arg : pending_exp) =
+and infer_apply cx span ?(role = Type_error.Application_argument) (func : pending_exp)
+    (arg : pending_exp) =
   if is_no_function func.ty then
     fail func.span (Not_a_function { found = func.ty; argument = arg.span });
   let domain = fresh cx in
@@ -2178,7 +2191,7 @@ and infer_apply cx span (func : pending_exp) (arg : pending_exp) =
   unify cx func.span Applied_function
     ~expected:(open_arrow cx ~domain ~range)
     ~found:func.ty;
-  unify cx arg.span Application_argument ~expected:domain ~found:arg.ty;
+  unify cx arg.span role ~expected:domain ~found:arg.ty;
   exp_node (Apply { func; arg }) range span
 
 (* [a op b] applies the operator to the pair [(a, b)]. *)

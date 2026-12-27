@@ -92,9 +92,6 @@ let mistakes =
       "fun main sett = set 1\n",
       "p.sml:1:17: there is no name `set` here: did you mean `sett`, `ColorLed.set`, `Pin.set` or \
        `Pwm.set`?" );
-    ( "an operator of another language, for which no function is offered",
-      "fun main x = x == 1\n",
-      "p.sml:1:16: there is no name `==` here" );
     ( "a misspelled constructor",
       "fun smoe x = x fun main x = case x of Smoe y => y | NONE => 1\n",
       "p.sml:1:39: there is no constructor `Smoe` here: did you mean `SOME`?" );
@@ -139,6 +136,198 @@ let mistakes =
       slip ~again:"blink led))" (),
       "p.sml:5:14: syntax error: `)` is not expected here" ) ]
 
+(* What a person who knows C, Python or JavaScript types first, and what those
+   languages leave unsure. *)
+let equality = "equality is written `=`"
+let inequality = "inequality is written `<>`"
+let both = "`andalso` joins two conditions that must both hold"
+let either = "`orelse` joins two conditions of which one must hold"
+let changed = "`:=` changes what a `ref` holds, as in `r := !r + 1`"
+let comment = "a comment is written `(* ... *)`"
+let comment_or_quotient = comment ^ ", and `div` divides integers"
+let negative = "the sign of a negative number is `~`, as in `~1`"
+
+let block =
+  "`{` opens a record, as in `{x = 1}`; expressions one after another stand in parentheses, as \
+   in `(a; b)`"
+
+let declared = "a declaration opens with `val` or `fun`, as in `let val x = 1 in x + 1 end`"
+let quotes = "a string stands in double quotes, as `\"a\"`, and a character is written `#\"a\"`"
+let unbound at name = Printf.sprintf "p.sml:%s: there is no name `%s` here" at name
+let unexpected at token = Printf.sprintf "p.sml:%s: syntax error: %s is not expected here" at token
+
+let top_level =
+  "p.sml:1:1: SMLMicro has no bare top-level expression: write `val _ = e`"
+
+let other_languages =
+  let operator name help = (name, "fun main x = x " ^ name ^ " 1\n", unbound "1:16" name ^ help) in
+  [ operator "==" ("; " ^ equality); operator "===" ("; " ^ equality);
+    operator "!=" ("; " ^ inequality); operator "!==" ("; " ^ inequality);
+    operator "&&" ("; " ^ both); operator "||" ("; " ^ either); operator "or" ("; " ^ either);
+    operator "%" "; `mod` gives the remainder of dividing two integers";
+    operator "+=" ("; " ^ changed); operator "-=" ("; " ^ changed);
+    operator "*=" ("; " ^ changed); operator "//" ("; " ^ comment_or_quotient);
+    (* two meanings, or a run that is two operators *)
+    operator "++" ""; operator "--" ""; operator "/=" ""; operator "**" ""; operator "&" "";
+    operator "=-" "";
+    ( "return", "fun main x = return x\n",
+      unbound "1:14" "return" ^ "; a function gives the value of its body, with no word for it" );
+    ( "a structure's `return`",
+      "structure P = struct fun return x = x end\nfun main x = return x\n",
+      unbound "2:14" "return" ^ "; there is `P.return`" );
+    ( "a name of the program's own",
+      "fun == (a, b) = a + b\nfun main x = == (x, true)\n",
+      "p.sml:2:17: type mismatch in the argument of a function: expected int * int, found int * \
+       bool" );
+    ("a type `==`", "fun main x = case x of == y => 1\n",
+      "p.sml:1:24: there is no constructor `==` here");
+    ( "`!` of a bool", "fun main () = if !(1 = 2) then 1 else 2\n",
+      "p.sml:1:20: type mismatch in the argument of `!`, which reads what a `ref` holds: expected \
+       'a ref, found bool; `not` gives the opposite of a bool" );
+    ( "`!` of a number", "fun main () = !5\n",
+      "p.sml:1:16: type mismatch in the argument of `!`, which reads what a `ref` holds: expected \
+       'a ref, found int" );
+    ( "a program's own `!`", "fun ! x = not x\nfun main () = !5\n",
+      "p.sml:2:16: type mismatch in the argument of a function: expected bool, found int; a bool \
+       is `true` or `false`, or what a comparison gives, as `n > 0` does" );
+    ( "`and` of two conditions", "fun main (a, b) = if (a and b) then 1 else 2\n",
+      unexpected "1:25" "`and`" ^ "; `and` joins declarations, and " ^ both );
+    ( "`and` after `if`", "fun main (a, b) = if a = 1 and b then 1 else 2\n",
+      unexpected "1:28" "`and`" ^ "; `and` joins declarations, and " ^ both );
+    ( "`and` after a declaration that ended", "fun f (x) = 1;\nand g (x) = 2\n",
+      unexpected "2:1" "`and`" );
+    ( "`and` after a replication", "val b = (1 = 2) datatype t = datatype u and v = A\n",
+      unexpected "1:41" "`and`" );
+    ( "`and` in a parenthesis left open", "fun main () = (1 and x = 2\n",
+      unexpected "1:18" "`and`" ^ ": a `)` is missing, for the `(` at 1:15 is still open" );
+    ( "`and` in a pattern", "fun main (x and y) = 1\n", unexpected "1:13" "`and`" );
+    ( "`and` after an operator", "fun f x = x andalso\nand main y = 1\n",
+      unexpected "2:1" "`and`" );
+    ( "a program's own `!` of a ref", "fun ! r = r := 1\nfun main () = !true\n",
+      "p.sml:2:16: type mismatch in the argument of a function: expected int ref, found bool" );
+    ( "strings added", "fun main x = \"a\" + x\n",
+      "p.sml:1:14: `+` does not apply to string; `^` joins strings" );
+    ( "strings subtracted", "fun main x = \"a\" - x\n",
+      "p.sml:1:14: `-` does not apply to string" );
+    ("a negative number", "fun main x = x * -1\n", unexpected "1:18" "`-`" ^ "; " ^ negative);
+    ("a negative number in a pair", "val x = (1,-1)\n", unexpected "1:12" "`-`" ^ "; " ^ negative);
+    ("a minus that ends the text", "val x = -", unexpected "1:9" "`-`");
+    ("a minus before a blank", "- val x = 1\n", unexpected "1:1" "`-`");
+    ("a negative number in a pattern", "fun main x = case x of -1 => 1 | _ => 2\n",
+      unexpected "1:24" "`-`" ^ "; " ^ negative);
+    ("a negative name behind an operator", "fun main (x, y) = x * -y\n",
+      unexpected "1:23" "`-`" ^ "; " ^ negative);
+    ("a minus before a function", "fun main x = -size x\n", unexpected "1:14" "`-`");
+    ("a minus before a type", "type t = -int\n", unexpected "1:10" "`-`");
+    ("a string in single quotes", "val x = 'on'\n",
+      unexpected "1:9" "a type variable" ^ "; " ^ quotes);
+    ("a type variable in a wrong place", "val x = 'a\n", unexpected "1:9" "a type variable");
+    ("a name without `val`", "let x = 1\n", unexpected "1:5" "an identifier" ^ "; " ^ declared);
+    ("a pair without `val`", "let (x, y) = (1, 2)\n", unexpected "1:5" "`(`" ^ "; " ^ declared);
+    ("a unit without `val`", "fun main () = let _ = 1 in 2 end\n",
+      unexpected "1:19" "`_`" ^ "; " ^ declared) ]
+
+let braces_and_comments =
+  [ ("a block", "fun main x = {\n  x\n}\n", unexpected "3:1" "`}`" ^ "; " ^ block);
+    ( "a block after a condition", "fun main x = if (x) { r := 1; } else ()\n",
+      unexpected "1:25" "`:=`" ^ "; " ^ block );
+    ( "a body that begins with a structure's name", "fun main x = {\n  Pin.set (x, true)\n}\n",
+      unexpected "2:3" "a qualified identifier" ^ "; " ^ block );
+    ( "a function's body as a block, which is read as a pattern", "fun main(x) { return x; }\n",
+      unexpected "1:22" "an identifier" );
+    ("a wrong separator in a pattern", "fun main ({led; button}, _) = ()\n",
+      unexpected "1:15" "`;`");
+    ("a brace left out of a pattern", "fun main ({led) = (Pin.set led; ())\n",
+      unexpected "1:15" "`)`" ^ ": a `}` is missing, for the `{` at 1:11 is still open");
+    ("a reserved word for a field's name", "val p = {in = 2, out = 3}\n",
+      unexpected "1:10" "`in`");
+    ("a field as another language writes it", "val x = {a: 1}\n",
+      unexpected "1:11" "`:`" ^ "; " ^ block);
+    ( "a colon left out of a pattern", "fun main ({led Pin.output}, _) = ()\n",
+      unexpected "1:16" "a qualified identifier" );
+    ("a colon left out of a type", "type t = {a int; b int}\n", unexpected "1:13" "an identifier");
+    ( "a colon left out of a type behind a value", "val x = 1 : {a int}\n",
+      unexpected "1:16" "an identifier" );
+    ("a parenthesis too many after an empty record", "val x = f {} )\n", unexpected "1:14" "`)`");
+    ("`then` left out after an empty record", "fun f x = if {} else 1\n",
+      unexpected "1:17" "`else`");
+    ("a wrong separator in a record", "val x = {a = 1; b = 2}\n", unexpected "1:15" "`;`");
+    ("a comment before a program", "// Blink the LED.\nval x = 1\n",
+      "p.sml:1:17: a character that starts no token; " ^ comment);
+    ("a comment without a stop", "// Blink the LED\nval x = 1\n", top_level ^ "; " ^ comment);
+    ("a long comment", "/* Blink, slowly */\nval x = 1\n",
+      top_level ^ "; " ^ comment);
+    ("a comment of Python", "# Blink the LED: slowly.\nval x = 1\n",
+      "p.sml:1:24: a character that starts no token; " ^ comment);
+    ("a word that is refused in a comment", "// raise the flag\nval x = 1\n",
+      "p.sml:1:4: SMLMicro has no exceptions, so no `raise`: return `Err` or `NONE` for an \
+       expected failure, and apply `General.unreachable ()` in a branch that cannot happen; "
+      ^ comment);
+    ("a comment behind a declaration", "val x = 1 // one\nval y = 2\n",
+      unbound "1:11" "//" ^ "; " ^ comment_or_quotient);
+    ("a comment with a comma behind a declaration", "val x = 1 // one, or so\nval y = 2\n",
+      unexpected "1:17" "`,`" ^ "; " ^ comment_or_quotient);
+    ("a comment of several lines", "val x = 1\n/* Returns\n * (x, -1)\n */\n",
+      unexpected "3:8" "`-`" ^ "; " ^ comment);
+    ("a comment of several lines that ended", "val x = 1\n/* one\n * two */\nval y = )\n",
+      unexpected "4:9" "`)`");
+    ("a comment on an earlier line", "val x = 1 // one\nval y = )\n", unexpected "2:9" "`)`");
+    ("a comment after the error", "val x = ) // one\n", unexpected "1:9" "`)`");
+    ("two slashes in a string", "val x = (\"//\", ))\n", unexpected "1:16" "`)`");
+    ("a program's own `//`", "fun // (a, b) = a div b\nval x = // (4, 2))\n",
+      unexpected "2:18" "`)`");
+    ("a field that is selected", "#1 (2, 3)\n", top_level);
+    ("a field selected within a line", "val x = # a r )\n", unexpected "1:15" "`)`") ]
+
+let ends =
+  [ ("`let` without `end`", "fun f x = let val y = 1 in y\n\nfun main () = ()\n",
+      unexpected "3:1" "`fun`" ^ ": an `end` is missing, for the `let` at 1:11 is still open");
+    ("`let` without `end` in a parenthesis", "val x = (let val y = 1 in y)\n",
+      unexpected "1:28" "`)`" ^ ": an `end` is missing, for the `let` at 1:10 is still open");
+    ("`struct` without `end`", "structure S = struct val x = 1\n",
+      unexpected "2:1" "the end of the text"
+      ^ ": an `end` is missing, for the `struct` at 1:15 is still open");
+    ("a region without `end`", "fun f x = region r limit 256 in x\nfun main () = ()\n",
+      unexpected "2:1" "`fun`" ^ ": an `end` is missing, for the `region` at 1:11 is still open");
+    ("the type `region`, which nothing closes",
+      "fun f (r : region, limit : int) = let val a = 1, b = 2 in a end\n",
+      unexpected "1:48" "`,`");
+    ("a slip inside a `let` that is closed, in a structure that is not",
+      "structure S = struct\nfun f x = let val a = 1, b = 2 in a end\n",
+      unexpected "2:24" "`,`");
+    ("a slip in a structure that is closed, after a signature that is not",
+      "signature S = sig val a : int\nstructure T : S = struct val a = = 1 end\n",
+      unexpected "2:17" "`=`" ^ ": an `end` is missing, for the `sig` at 1:15 is still open");
+    ("a slip in a form that its `end` would refuse",
+      "structure S = struct\n  val a = 1\n  val* b = 2, c = 3\n", unexpected "3:13" "`,`");
+    ("a slip in an arm that its parenthesis would refuse",
+      "fun f b = (parse b with <<a:u8>> of Foo y => 1 ->\n", unexpected "1:48" "`->`");
+    ("`let` without `in`", "fun f x = let val y = 1 y end\nval z = )\n",
+      unexpected "1:27" "`end`");
+    ("an `end` too many", "val x = 1 end\n", unexpected "1:11" "`end`") ]
+
+let behind_structures =
+  [ ("the length of a string", "fun main x = String.length x\n",
+      "p.sml:1:14: `String` has no `length`; there is `String.size`");
+    ("the size of a list", "fun main x = List.size x\n",
+      "p.sml:1:14: `List` has no `size`; there is `List.length`");
+    ("a length of a structure whose size may be another thing",
+      "structure Box = struct val size = (3, 4) val a = 1 end\nval x = Box.length\n",
+      "p.sml:2:9: `Box` has no `length`; it has `a` and `size`");
+    ("a length of a structure that measures nothing",
+      "structure S = struct val a = 1 end\nval x = S.length\n",
+      "p.sml:2:9: `S` has no `length`; it has `a`");
+    ("a constructor behind a structure",
+      "fun main x = case x of Option.Some y => y | _ => 1\n",
+      "p.sml:1:24: `Option` has no constructor `Some`; there is `SOME`");
+    ("a constructor that another structure has",
+      "structure Shape = struct datatype t = Circle end\nstructure Other = struct val a = 1 end\n\
+       datatype d = CIRCLE\nval x = Other.Circle\n",
+      "p.sml:4:9: `Other` has no `Circle`; it has `a`; there is `Shape.Circle`");
+    ("a constructor's name without its capital behind a structure",
+      "datatype d = On\nstructure S = struct val a = 1 end\nval x = S.on\n",
+      "p.sml:3:9: `S` has no `on`; it has `a`") ]
+
 let near =
   [ ("slep", [ "sleep" ], [ "sleep" ]);
     ("ture", [ "true"; "false" ], [ "true" ]);
@@ -163,6 +352,42 @@ let near =
     ("pina", [ "pinab"; "pinac"; "pinad"; "pinae" ], []);
     (String.make 33 'a', [ String.make 34 'a' ], []); ("", [ "a" ], []) ]
 
+(* Every token at the end of every form left open: whatever the grammar makes of what
+   the help asks it, the answer is a text. *)
+let every_error () =
+  let opened =
+    [ ""; "val x = "; "val x = ("; "val x = (1"; "val x = [1"; "val x = {"; "val x = {a";
+      "val x = {a = 1"; "val x = {}"; "fun f "; "fun f ({a"; "fun f x if x"; "fun f x = let ";
+      "fun f x = let val y = 1"; "fun f x = let val y = 1 in y"; "fun f x = let val* y = x";
+      "fun f x = let val* y = x in y"; "structure S = struct val a = 1";
+      "structure S = struct val* b = 2"; "structure S = struct 1"; "local val* b = 2";
+      "signature S = sig val a : int"; "type t = {a"; "datatype t = A"; "fun f x = case x of 1";
+      "fun f x = (case x of 1 => 2"; "fun f b = (parse b with <<a:u8>> of Foo y => 1";
+      "fun f b = (parse b with <<a:u8>> of Done n => 1";
+      "fun f b = (parse b with <<a:u8>> of Done (a, b) => 1";
+      "fun f x = region r limit 8 in x"; "fun f x = (region r max 8 in x"; "val x = (fn y => y";
+      "val x = ((op +) (1"; "val x = (a at b"; "val x = (<<1:u8"; "datatype 'a t = datatype u" ]
+  and tokens =
+    [ "("; ")"; "["; "]"; "{"; "}"; ","; ";"; ":"; ":>"; "="; "=>"; "->"; "|"; "-1"; "- "; "+"; "::";
+      "#"; "_"; "..."; "'a"; "'a'"; "\"s\""; "1"; "x"; "S.x"; "and"; "andalso"; "as"; "at"; "case";
+      "datatype"; "do"; "else"; "end"; "fn"; "fun"; "if"; "in"; "include"; "let"; "local"; "of";
+      "op"; "open"; "orelse"; "parse"; "rec"; "region"; "sig"; "signature"; "struct"; "structure";
+      "then"; "type"; "val"; "val*"; "while"; "with"; "withtype"; "<<"; ">>"; "// "; "/*"; "@noalloc" ]
+  in
+  List.iter
+    (fun opened ->
+      List.iter
+        (fun token ->
+          match Parse.program ~path:"p.sml" (opened ^ " " ^ token) with
+          | Ok _ -> ()
+          | Error error ->
+              Alcotest.(check bool)
+                (opened ^ " " ^ token)
+                true
+                (String.starts_with ~prefix:"p.sml:1:" (Parse.describe error)))
+        tokens)
+    opened
+
 (* A source of the largest size is refused in time linear in it: each of these takes
    hours, or minutes, where a bracket or a name is sought anew for each other. *)
 let large_sources () =
@@ -183,6 +408,7 @@ let large_sources () =
     ^ " end "
     ^ numbered 20_000 (Printf.sprintf "structure C%d = B")
     ^ " val x = nothing");
+  is_refused "comments of another language" ("val x = " ^ many "// " ^ ")");
   is_refused "brackets of two kinds" ("val x = " ^ opened ^ other ^ "then" ^ many "]")
 
 let () =
@@ -192,8 +418,9 @@ let () =
           (fun (name, text, expected) ->
             Alcotest.test_case name `Quick (fun () ->
                 Alcotest.(check string) text expected (told text)))
-          mistakes
-        @ [ Alcotest.test_case "large sources" `Quick large_sources ] );
+          (mistakes @ other_languages @ braces_and_comments @ ends @ behind_structures)
+        @ [ Alcotest.test_case "every error" `Quick every_error;
+            Alcotest.test_case "large sources" `Quick large_sources ] );
       ( "near names",
         List.map
           (fun (name, candidates, expected) ->

@@ -563,7 +563,8 @@ let error_cases =
     ( "fun same (a : int array, b) = a = b",
       "test.sml:1:31: `=` does not apply to arrays, which have no \
        identity comparison; compare their elements with `Array.collate`" );
-    ( "val b = \"a\" + \"b\"", "test.sml:1:9: `+` does not apply to string" );
+    ( "val b = \"a\" + \"b\"",
+      "test.sml:1:9: `+` does not apply to string; `^` joins strings" );
     ( "val b = (\"a\", 1) = (\"a\", 1)",
       "test.sml:1:9: `=` does not apply to tuples; compare their components" );
     ( "val b = [\"a\"] = [\"a\"]",
