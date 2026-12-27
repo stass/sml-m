@@ -11,7 +11,7 @@ require_relative "rp2040_ready_suite"
 
 class TestRp2040ReadySuite < Minitest::Test
   R = Rp2040Ready
-  IDENTITY = "smlmicro 00000001 0.1 KB2040"
+  IDENTITY = "smlmicro 00000001 0.1-dev KB2040"
   HEADER = <<~TEXT
     #define	SMLM_SLOT_ERASED_BYTE			0xFF
     #define	SMLM_SLOT_FORMAT			0x01

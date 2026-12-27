@@ -5444,7 +5444,11 @@ Run from repo root.
   looks like a hang;
   fuzz target `fuzz_serial_board` (whole command over a port's bytes),
   findings `runtime/test/fuzz/serial_board/`.
-  smlm's release = `project(VERSION)` in `runtime/CMakeLists.txt`. New
+  Version (`0.1-dev` until the release) = `SMLM_RELEASE` in `runtime/CMakeLists.txt`,
+  the one place: `smlm`'s words, each firmware's identity line, and from that line the
+  names of the files to drag, derive from it. A release takes `-dev` off there; the pages
+  quote it (`git grep -n '0\.1-dev' docs`), change them in the same commit;
+  the commit after it sets the next version, w/ `-dev`. New
   end: `board_end_t`, `board_say()`, a case in `test_board`. Tests:
   `test_board` (modeled flash, firmware + `picotool`; seeds
   `test_board_seed_*`), `test_project` (files, places, each refusal's whole

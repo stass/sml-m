@@ -9,7 +9,13 @@
 
 # 3.20: ctest --test-dir, which the Makefile uses.
 cmake_minimum_required(VERSION 3.20)
-project(smlmicro VERSION 0.1 LANGUAGES C)
+project(smlmicro LANGUAGES C)
+
+# The version that this tree calls itself, in its one place: the ready-made
+# firmware's identity line has it, from which the name of a firmware's file is
+# made, and smlm says it.  -dev stands in every build but the release's.  It is
+# a text to read: what must agree is compared by the numbers of the formats.
+set(SMLM_RELEASE 0.1-dev)
 
 set(SMLM_KINDS "" CACHE PATH
     "The directory of the C that smlmc kinds wrote, for a board's table")
@@ -448,7 +454,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 	add_library(smlm_board_command STATIC
 	    ${smlm_root}/tools/smlm/board_command.c)
 	target_compile_definitions(smlm_board_command PRIVATE
-	    SMLM_RELEASE="${PROJECT_VERSION}")
+	    SMLM_RELEASE="${SMLM_RELEASE}")
 	target_link_libraries(smlm_board_command PUBLIC smlm_board)
 	target_link_libraries(smlm_board_command PRIVATE smlm_posix smlmicro)
 

@@ -1,0 +1,14 @@
+item(id: :same_name_of_unlike_builds, title: "smlm's words for a board with an older build's firmware are wrong before the release", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    Every build before the release has one name, 0.1-dev, and two sentences of smlm rest on the
+    names of unlike builds being unlike. A board that refuses the image (rule image or unsupported)
+    under an equal name gets, from say_unfit of tools/smlm/program_words.c: "The board does not run
+    what this smlm put on it, though both are of SMLMicro 0.1-dev. Please report it". And a board
+    whose slot has another format gets, from board_say_releases of tools/smlm/board_words.c: "The
+    board runs SMLMicro 0.1-dev and this smlm builds for 0.1-dev", with the advice to use smlm
+    0.1-dev. The cure in both is the file that came with this smlm. Nothing is loaded wrongly, and
+    a release's name is of one build. Smallest cure: board_say_releases has words for equal names,
+    the file that came with this smlm, and say_unfit calls it where the name ends in -dev.
+    """).
+}

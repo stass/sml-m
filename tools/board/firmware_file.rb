@@ -139,7 +139,8 @@ module FirmwareFile
   # The release and the board's word in the file's name, from the identity line. The
   # board is one of the chip: another chip's firmware would get the wrong family.
   def release_and_board(line, chip)
-    release, board = line.match(/\Asmlmicro \h{8} (\d+(?:\.\d+)+) ([ -~]+)\n/)&.captures
+    release, board = line.match(/\Asmlmicro \h{8} (\d+(?:\.\d+)+(?:-dev)?) ([ -~]+)\n/)&.captures
+    release or raise Refused, "the firmware's identity line has no version such as 0.1 or 0.1-dev: #{TargetText.new(line[/\A.*/])}"
     *, boards = CHIPS.fetch(chip)
     word = boards[board] or raise Refused, "the firmware names no board of the #{chip.upcase} that has a file"
     [release, word]

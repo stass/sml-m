@@ -988,7 +988,7 @@ M10 repeats on the candidate build what M9d.9 and the board checkpoints already 
 | M10.6 | Documents: the language reference, the embedding guide for firmware, with the TrustZone reference deployment, and for host programs, with the POSIX port library and the threading rules of design §21; the `smlm` guide, with its command line, grants and exit statuses; the guide to kinds, board tables and drivers, with the Zephyr unit as its worked example. | L |
 | M10.7 | Judge the shared figures again by the overhead rule over the records of every measured board (design §16): each price the least at which its steps fit at R0 on a measured board, and the chunk sizes by their share, with the boards' tables for `POLL` and Q put before the owner once more; restate each board's R0, R and stop bound in its section. Then freeze `spec/isa`, image version 1 and the cost profile with its number. | S |
 | M10.8 | Write the measurement report and review the evidence of every release gate against it. | M |
-| M10.9 | Tag 0.1. | S |
+| M10.9 | Take `-dev` off the version in its one place and in the pages that quote it, build the release's files from that commit, and tag it 0.1; the next commit sets the version that follows, with `-dev`. | S |
 
 ### E1 · ESP32-S3: the Matrix Portal S3 with a panel
 

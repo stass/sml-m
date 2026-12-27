@@ -336,7 +336,7 @@ function(smlm_rp2_ready name tables board)
 	endif()
 	smlm_rp2_link(${SMLM_CHIP}_${name} ready.c ${engine} SMLM_NEVER
 	    "SMLM_READY_BOARD=\"${board}\""
-	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"" ${ARGN})
+	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_sources(${SMLM_CHIP}_${name} PRIVATE ${tables})
 	target_link_libraries(${SMLM_CHIP}_${name} PRIVATE smlm_readymade)
 	# The stack is a little above its bound, and the arena's floor is the memory
@@ -382,7 +382,7 @@ endfunction()
 function(smlm_rp2_ready_overfull name engine tables board)
 	smlm_rp2_link(${name} ready.c ${engine} SMLM_NEVER
 	    "SMLM_READY_BOARD=\"${board}\""
-	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"" ${ARGN})
+	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_sources(${name} PRIVATE ${tables})
 	target_link_libraries(${name} PRIVATE smlm_readymade)
 	set_target_properties(${name} PROPERTIES SMLM_READY_MADE ON
@@ -671,7 +671,7 @@ target_sources(rp2040_ready_seed_reaches_slot PRIVATE seed_reaches_slot.c)
 # One with an interrupt that runs what the list leaves in flash, for the stack
 # bound.
 smlm_rp2_link(rp2040_ready_seed_rechecks ready.c engine SMLM_NEVER
-    "SMLM_READY_BOARD=\"KB2040\"" "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\""
+    "SMLM_READY_BOARD=\"KB2040\"" "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
     SMLM_READY_SEED_RECHECKS)
 target_link_libraries(rp2040_ready_seed_rechecks PRIVATE smlm_readymade)
 set_target_properties(rp2040_ready_seed_rechecks PROPERTIES SMLM_READY_MADE ON)
@@ -680,7 +680,7 @@ smlm_rp2_bound(rp2040_ready_seed_rechecks
 smlm_rp2_handler_seeds(board_kb2040.c "KB2040")
 smlm_rp2_link(rp2040_seed_app_slot ready.c engine SMLM_NEVER
     "SMLM_READY_BOARD=\"KB2040\""
-    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"")
+    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"")
 target_link_libraries(rp2040_seed_app_slot PRIVATE smlm_readymade)
 set_tests_properties(firmware_check_rp2040_seed_app_slot PROPERTIES
     PASS_REGULAR_EXPRESSION "app_slot: the firmware links smlm_ready_start")

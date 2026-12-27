@@ -137,7 +137,7 @@ module Rp2040Ready
 
   def match?(want, lines) = want.size == lines.size && want.zip(lines).all? { |line, said| line === said }
 
-  IDENTITY = /\Asmlmicro 00000001 [0-9.]+ KB2040\z/
+  IDENTITY = /\Asmlmicro 00000001 \S+ KB2040\z/
 
   def present(image) = "present #{Digest::SHA256.hexdigest(image)}"
   def both(*checks) = ->(lines, witness) { checks.filter_map { _1.call(lines, witness) }.first }

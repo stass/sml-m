@@ -13,14 +13,14 @@ LED wired to it.
 - A terminal, and an editor for plain text.
 - SMLMicro's directory for your computer, which so far has to be a Mac with macOS 26 or
   later. In it are the program `smlm`, the program `picotool`, which `smlm` uses to reach
-  the board, and the file `firmware/smlmicro-0.1-kb2040.uf2` for the board.
+  the board, and the file `firmware/smlmicro-0.1-dev-kb2040.uf2` for the board.
 
 Two other files are for other boards with the same chip:
 
 | Board | File | A pin for the LED |
 |---|---|---|
-| Raspberry Pi Pico or Pico W | `smlmicro-0.1-pico.uf2` | `GP7` |
-| Adafruit Feather RP2040 DVI | `smlmicro-0.1-feather-rp2040-dvi.uf2` | `9` |
+| Raspberry Pi Pico or Pico W | `smlmicro-0.1-dev-pico.uf2` | `GP7` |
+| Adafruit Feather RP2040 DVI | `smlmicro-0.1-dev-feather-rp2040-dvi.uf2` | `9` |
 
 With one of them, take its file in step 1, and its pin wherever this page says `D7`:
 wire the LED there, and before the first `smlm run` open `blink.toml`, which step 3
@@ -65,13 +65,13 @@ file in Finder, or unpack it with `tar -xzf`: out comes the directory. Put it wh
 2. In the terminal, in SMLMicro's directory, type:
 
 ```sh
-picotool load -v -x firmware/smlmicro-0.1-kb2040.uf2
+picotool load -v -x firmware/smlmicro-0.1-dev-kb2040.uf2
 ```
 
 It ends by saying that the board was restarted.
 
 **Without picotool:** while the board waits, it also shows itself as a drive named `RPI-RP2`,
-and dragging `smlmicro-0.1-kb2040.uf2` onto that drive is meant to do the same. We have not
+and dragging `smlmicro-0.1-dev-kb2040.uf2` onto that drive is meant to do the same. We have not
 seen that work yet. On our Mac the drive was refused and went away at once, with nothing
 copied, so a drive that is gone does not yet mean success.
 
@@ -117,7 +117,7 @@ says:
 
 ```
 Built blink, 976 bytes.
-Found: KB2040 running SMLMicro 0.1.
+Found: KB2040 running SMLMicro 0.1-dev.
 Running. led is D7. It starts by itself whenever the board has power.
 Ctrl-C ends this command and leaves the program running.
 ```
@@ -225,7 +225,7 @@ them and ask which one you mean:
 
 ```
 2 boards found:
-  1. /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
+  1. /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1-dev
   2. USB place 20-2.3: RP2040 in its loader
 Which one? Type its number, or only Return to change none:
 ```

@@ -50,7 +50,7 @@ function(smlm_zephyr_m4f_ready name board pads board_name)
 	    -ffunction-sections -fdata-sections)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_PINS=${pads}
 	    "SMLM_READY_BOARD=\"${board_name}\""
-	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"")
+	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"")
 	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
 	    ${smlm_zephyr}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)

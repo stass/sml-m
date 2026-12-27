@@ -161,7 +161,7 @@ foreach(name IN ITEMS ready ready_hangs ready_halts)
 	    -ffunction-sections -fdata-sections)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_PINS=75
 	    "SMLM_READY_BOARD=\"nRF54L15-PDK\""
-	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"")
+	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"")
 	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
 	    ${smlm_zephyr}/nrf54l15 ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)

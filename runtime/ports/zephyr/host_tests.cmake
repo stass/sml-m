@@ -237,7 +237,8 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    ${smlm_zephyr_dir}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_compile_definitions(${name} PRIVATE ${chip}
-	    "SMLM_READY_BOARD=\"${board_name}\"" "SMLM_READY_RELEASE=\"0.1\""
+	    "SMLM_READY_BOARD=\"${board_name}\""
+	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
 	    ${ARGN})
 	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds
 	    smlm_slot)

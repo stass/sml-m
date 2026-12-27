@@ -1,4 +1,5 @@
 item(id: :firmware_says_0_1_before_the_release, title: "The firmware of every commit calls itself 0.1", severity: :medium) {
+  closed(as: :done, note: "Every build says 0.1-dev: SMLM_RELEASE in runtime/CMakeLists.txt is the one place, and the release takes -dev off there (plan M10.9).").
   tag(name: :tooling).
   body(text: """
     The archive is named by its commit and says that it is no release. The files in it are called
