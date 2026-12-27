@@ -1,0 +1,8 @@
+item(id: :syntax_help_leftovers, title: "Two small costs of the help at a syntax error", severity: :low) {
+  body(text: """
+    `-(f) x` is answered with the text on a minus before a number, though no number stands there.
+    A source of 1 MiB of `(` takes 400 MB at its peak, by one run on a Mac, against 185 MB before
+    Syntax_help; it stays linear in the source. Closes when the first has a text that is true of
+    it, or none, with a golden, and the second is either less or accepted with the reason.
+  """).
+}
