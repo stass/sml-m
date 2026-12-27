@@ -1,19 +1,18 @@
 item(id: :bangle_package_signed_with_the_makers_key, title: "Signing the Bangle.js 2's firmware with its maker's published key", severity: :medium) {
   tag(name: :design).
   tag(name: :question).
-  asks(question: "The Bangle.js 2's loader takes only packages signed with a key that its maker publishes in Espruino's source (MPL-2.0). May the build fetch that source as a pinned input outside the tree and sign with the key from there, and may a release offer the signed package for download? (a) Both, recommended. (b) Fetch and sign for our own loads; a release offers no package, and its page says how a person builds one. (c) Neither until the maker has been asked.").
+  asks(question: "The watch's loader installs only firmware that is signed with one key, and the watch's maker publishes that key so that others' firmware can be installed. May our build sign with it? It would read the key from the maker's pinned source each time it builds, and the key would not be put in our tree. Recommended: yes.").
   body(text: """
-    The loader checks a signature over the package's fields (design 40, "The package"). The key
-    is targets/nrf5x_dfu/dfu_private_key.pem of Espruino at commit 1bc4ba13, SHA-256 9ff2a21c...,
-    and the file beside it says that it is shared so that anyone can upload their own firmware.
-    Nothing of the file enters our tree in any choice: the fetch step takes Espruino's archive
-    as it takes Zephyr, and the tool reads the key from the build's directory of pinned inputs.
-    A package holds our firmware, its fields and a signature of 64 bytes; it holds neither the
-    key nor any text of Espruino's, so offering one copies nothing under MPL-2.0. What is the
-    owner's: that the project signs with a key that is another project's, and puts a file for
-    another maker's product on its download page. CircuitPython publishes such a package for
-    this watch, with the same fields.
-    Without (a) or (b) nothing of ours can be loaded onto the watch at all, and plan row J1.1
-    cannot fetch its input.
+    The loader checks a signature over the package's fields (design 40, "The layout and the
+    package"). The key is targets/nrf5x_dfu/dfu_private_key.pem of Espruino at commit 1bc4ba13,
+    SHA-256 9ff2a21c..., under MPL-2.0, and the file beside it says that it is shared so that
+    anyone can upload their own firmware. The fetch step takes Espruino's archive as it takes
+    Zephyr, and the tool reads the key from the build's directory of pinned inputs. A package
+    holds our firmware, its fields and a signature of 64 bytes; it holds neither the key nor
+    any text of Espruino's. CircuitPython publishes a package for this watch that is signed so.
+    What is the owner's: that the project signs with a key that is another project's.
+    With no: nothing of ours can be loaded onto the watch at all, and plan row J1.1 cannot
+    fetch its input. No release names the watch, so whether a release offers a signed package
+    is no question yet.
     """).
 }

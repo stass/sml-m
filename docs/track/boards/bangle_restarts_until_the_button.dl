@@ -1,15 +1,15 @@
 item(id: :bangle_restarts_until_the_button, title: "A Bangle.js 2 whose firmware fails at every start restarts until the button is held", severity: :low) {
   tag(name: :residual).
-  needs(on: :bangle_first_contact).
+  closed(as: :superseded, note: "Design 40 keeps a loaded program in RAM for the one start that its load ended, so a program that brings the firmware down is gone with the restart it caused, and the firmware's own program runs. What is left is a firmware of ours that fails at every start, or whose first code finds a watchdog that it does not know: it restarts without end, through the maker's loader each time, on the battery. Design 40 says that cost and the remedy by hand, the button held and let go when the loader's bar shows, and takes no mechanism for a watch that is no product (owner, 27 December 2026).").
   body(text: """
     On a board with a cable the start after the watchdog's reset is a load mode, so a failure
     costs one start (design 28). On the watch that start would open loading to whoever is near,
-    so it is a normal one (design 40, "Only the button opens the load mode"): a program that
-    brings the firmware down at each start does so every few seconds, with a buzz each time,
-    until a person holds the button, and uses the battery meanwhile. Nothing is written.
+    so it is a normal one. While a program was to be kept in flash, one that brought the
+    firmware down at each start would have done so every few seconds until a person held the
+    button.
     """).
   idea(name: :count_of_starts_in_ram,
        claim: "A count of failed starts in RAM that passes both the maker's loader and the watchdog's reset would let the third such start run no program. Settled by reading, on a watch, a word in the middle of RAM after a watchdog's reset through the loader 2v25, a hundred times.",
        verdict: :untested,
-       evidence: "The specification lets RAM be corrupted by a watchdog's reset, and the loader's link claims all RAM above the Bluetooth stack's part.").
+       evidence: "The specification lets RAM be corrupted by a watchdog's reset, and the loader's link claims all RAM above the Bluetooth stack's part. Not needed while no program outlives a restart; what RAM passes the loader is read anyway, for the mark and the slot (bangle_first_contact).").
 }

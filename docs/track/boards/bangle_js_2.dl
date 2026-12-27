@@ -43,8 +43,13 @@ item(id: :bangle_js_2, title: "Support for the Bangle.js 2 watch", severity: :lo
     writes no flash and never feeds the watchdog. What feeds it or writes flash is asked again.
     Said by the owner on 27 December 2026: "do what you can do without the watch". Design 40 has
     the firmware as far as sources carry it, and plan J1 the rows, each with what it needs:
-    nothing, the nRF52840 Dongle, or the watch. Three questions are with the owner:
-    bangle_who_may_load_and_listen, bangle_package_signed_with_the_makers_key and
-    bangle_bluetooth_helper_of_smlm. What only the watch shows is bangle_first_contact.
+    nothing, the nRF52840 Dongle, or the watch.
+    Said by the owner on 27 December 2026, of loading by anybody in range in a mode that the
+    button opened: "That's fine, it's not any kind of production thing"; and: "We are not
+    building production watch fw". So design 40 holds one thing, that the watch is not lost:
+    its firmware has no writer of flash, a loaded program lives in RAM for one start, and
+    loading has no pairing. One question is with the owner still,
+    bangle_package_signed_with_the_makers_key. What only the watch shows is
+    bangle_first_contact.
     """).
 }

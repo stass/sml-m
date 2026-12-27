@@ -1,0 +1,14 @@
+item(id: :bangle_program_kept_in_flash, title: "A program that outlives a restart on the Bangle.js 2", severity: :low) {
+  tag(name: :design).
+  needs(on: :bangle_first_contact).
+  body(text: """
+    Design 40's first firmware has no writer of flash: a loaded program lives in RAM for the
+    one start that its load ended, and every other start runs the program that is linked into
+    the firmware. Keeping a program needs a slot in flash, and with it a flash driver, which is
+    a reference to the flash controller in every start; a range that the access control leaves
+    open; a bound on what a neighbor can make the firmware erase in a load start; and a rule
+    for what an installation by the maker's loader leaves in the slot. That is a design of its
+    own with a review of its own, after the watch has run for a while (design 40,
+    "Alternatives considered"); it gets a plan row then.
+    """).
+}
