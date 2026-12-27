@@ -48,7 +48,7 @@ endif
 
 .DELETE_ON_ERROR:
 # The cases of the Zephyr port's test firmware.
-ZEPHYR_CASES = app fault stack loop_store data_run clock wake post tick float \
+ZEPHYR_CASES = app fault stack loop_store data_run clock wake post tick float starts starts_once \
 	$(ZEPHYR_SCRIPTS:%=script_%) seed_registers seed_helper \
 	seed_unprotected_loop_store seed_unprotected_data_run \
 	seed_thread seed_priority seed_idle seed_window seed_alarm seed_post \
@@ -1132,6 +1132,8 @@ ZEPHYR_CONF = $(if $(ZEPHYR_CONFS),'-DEXTRA_CONF_FILE=$(subst $(space),;,$(ZEPHY
 ZEPHYR_SEED = $(patsubst seed_%,-DSMLM_SEED=%,$(filter seed_%,$*))
 zephyr-nrf54l15-seed_unprotected_loop_store zephyr-nrf54l15-seed_unprotected_data_run: \
     ZEPHYR_SEED = -DSMLM_SEED=unprotected
+zephyr-nrf54l15-starts: ZEPHYR_SEED = -DSMLM_COUNTS_STARTS=ON
+zephyr-nrf54l15-starts_once: ZEPHYR_SEED = -DSMLM_COUNTS_STARTS=ON -DSMLM_STARTS_ONCE=ON
 zephyr-nrf54l15-radio_seed_lock: ZEPHYR_SEED = -DSMLM_SEED=lock
 zephyr-nrf54l15-radio_seed_hold: ZEPHYR_SEED = -DSMLM_SEED=hold
 

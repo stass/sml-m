@@ -8,7 +8,7 @@
  * What the nRF54L15 needs beside Zephyr: the writes that an erratum and the
  * converter ask for and Zephyr does not make, the chip's own word of reset reasons, which the
  * runner reads, and the hold of constant latency for a reset by software.
- * The one source of the port that includes a device header.
+ * What comes before static storage is written is in nrf54l15_start.c.
  */
 
 #include <errno.h>

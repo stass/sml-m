@@ -1,0 +1,13 @@
+item(id: :nrf54l15_gpregret_of_an_application, title: "An application that keeps its own value in the nRF54L15's GPREGRET loses it to the port's start", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    The port's first code of a start (runtime/ports/zephyr/glue/boards/nrf54l15_start.c)
+    writes a mark into both GPREGRET registers behind each soft reset, and the next start
+    clears them. No firmware of ours uses them otherwise. An application that takes the port
+    as a Zephyr module and turns on Zephyr's retained memory over them (a boot mode, for one)
+    loses its value without a word. Under MCUboot in its swap mode the first start of a new
+    image resets before it can confirm itself; that the swap is then undone is inferred, not
+    tried. Either refuse both configurations in the module's CMakeLists.txt, as it refuses
+    others, or say it where the module's use is described.
+    """).
+}

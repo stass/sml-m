@@ -17,6 +17,8 @@
 # `domain` takes back what the board's file does for its silicon, and `input` has the
 # converter connected to another pad.  A part or a seed that an architecture has
 # of its own is in the directory by its name.
+# SMLM_COUNTS_STARTS counts each start of the chip; its seed SMLM_STARTS_ONCE calls the
+# maker's start in the place of the port's.
 cmake_minimum_required(VERSION 3.28)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(smlmicro_test)
@@ -60,6 +62,13 @@ if(SMLM_SEED STREQUAL "reach")
 	zephyr_ld_options(-Wl,--undefined=smlm_seed_reach)
 elseif(SMLM_SEED STREQUAL "storage")
 	zephyr_linker_sources(SECTIONS seed_storage.ld)
+endif()
+if(SMLM_COUNTS_STARTS)
+	target_sources(app PRIVATE starts.c)
+	zephyr_ld_options(-Wl,--wrap=soc_reset_hook)
+	if(SMLM_STARTS_ONCE)
+		target_compile_definitions(app PRIVATE SMLM_STARTS_ONCE)
+	endif()
 endif()
 if(CONFIG_SMLMICRO_TEST_RADIO)
 	target_sources(app PRIVATE radio.c)

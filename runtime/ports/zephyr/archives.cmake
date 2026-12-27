@@ -115,6 +115,10 @@ foreach(name IN ITEMS float seed_registers seed_helper seed_modes radio_float)
 	target_include_directories(smlm_zephyr_${name} PRIVATE
 	    ${smlm_float_step_dir})
 endforeach()
+# How often the board starts behind one reset, which the firmware counts.
+foreach(name IN ITEMS starts starts_once)
+	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/test_starts.c)
+endforeach()
 # For a core that limits no stack.
 foreach(name IN ITEMS headroom seed_headroom)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/test_headroom.c)

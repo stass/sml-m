@@ -164,7 +164,8 @@ if(CONFIG_SMLMICRO)
 			    "on the nRF54L15, which the resolved configuration "
 			    "leaves off")
 		endif()
-		zephyr_library_sources(glue/boards/nrf54l15.c)
+		zephyr_library_sources(glue/boards/nrf54l15.c
+		    glue/boards/nrf54l15_start.c)
 		zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nrf54l15)
 	elseif(CONFIG_SOC_NRF52840)
 		zephyr_library_sources(glue/boards/nrf52840.c)

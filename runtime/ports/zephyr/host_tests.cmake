@@ -51,6 +51,27 @@ foreach(seed_case IN ITEMS "" "_seed_deaf|listening" "_seed_interval_unrung|ring
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: ${seed_case}")
 	endif()
 endforeach()
+# The first code of the nRF54L15's start, over a model of the chip.  The seeds: the
+# maker's start before the reasons are read, a mark never written, one never cleared,
+# one not read back, and a reset before the chip is in constant latency.
+foreach(seed_case IN ITEMS "" "_seed_system_init_first|chip.resets == .partial"
+    "_seed_mark_forgotten|chip.resets == 1" "_seed_mark_kept|chip.resets == 1"
+    "_seed_not_read_back|resets without an end"
+    "_seed_not_awaited|chip.power.CONSTLATSTAT")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name nrf54l15_start${seed})
+	add_executable(zephyr_${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_nrf54l15_start.c
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/boards/nrf54l15_start.c)
+	target_include_directories(zephyr_${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/host)
+	add_test(NAME zephyr_${name} COMMAND zephyr_${name})
+	if(seed)
+		string(TOUPPER "SMLM_NRF54L15${seed}" seed)
+		target_compile_definitions(zephyr_${name} PRIVATE ${seed})
+		set_tests_properties(zephyr_${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "line [0-9]+: .*${seed_case}")
+	endif()
+endforeach()
 # The outputs, from each board's table to Zephyr's interface.  The seeds: a high
 # time above the period passed on; a start that does not wait until the unit is
 # still; a new period written under a wave; a light's sense forgotten; and a unit
@@ -433,7 +454,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

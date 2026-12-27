@@ -102,6 +102,8 @@ module ZephyrNrf54l15Suite
   ].freeze
 
   CASES = [
+    plain("starts"),
+    broken("a start without its second reset", "starts_once", failed_by(/\Astarts: this life 00000001\z/)),
     plain("clock"), plain("wake"), plain("post"), plain("tick"), bounded("app", seconds: S::APP_SECONDS),
     bounded("float", seconds: 60),
     *S::SCRIPTS.map { |name, *ends| S.plain_case("scripted #{name}", "script_#{name}", S.script(name, *ends)) },

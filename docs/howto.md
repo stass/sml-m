@@ -4976,6 +4976,12 @@ Run from repo root.
   renames a target: `zephyr-nrf54l15-unnamed` is its seed. Cycles of the tuning programs:
   `make zephyr-nrf54l15-programs`, then the runner on `zephyr_programs.elf` and, for
   bare metal, `runtime/nrf54l15-programs/ports/nrf54l15/nrf54l15_programs_goto.elf`.
+  nRF54L15 start: `glue/boards/nrf54l15_start.c` = Zephyr's `soc_reset_hook` (calls
+  `SystemInit`), one more reset behind each soft one + lockup, mark in GPREGRET; ctest
+  `zephyr_nrf54l15_start` (+ seeds) over `host/fake_nrf54l15_start.h`; board case `starts`
+  (`firmware/starts.c` counts by `--wrap`; its "last life" is garbage right after a load;
+  seed `starts_once`).
+  Trap: a debugger's reset-and-halt sees two starts.
 * nRF54L15 runner (`tools/board/nrf54l15.rb`, one run; `--config FILE
   --elf ELF --logs DIR [--deadline S]`, default 20 s from the reset):
   config = three lines `probe VID:PID:SERIAL`, `device <16 hex>` (FICR
