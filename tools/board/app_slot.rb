@@ -3,18 +3,19 @@
 
 require "digest"
 
-# The RP2040's app slot: its figures, from the text of the generated header, and the
-# bytes a writer puts there.
+# The app slot of a chip with a ROM loader, the RP2040 unless another is named: its
+# figures, from the text of the generated header, and the bytes a writer puts there.
 class AppSlot
-  def initialize(text)
+  def initialize(text, chip: "RP2040")
+    @chip = chip
     @numbers = text.scan(/^#define\s+SMLM_SLOT_(\w+)\s+(0x\h+|\d+)$/).to_h { |name, value| [name, Integer(value)] }
   end
 
-  def header_address = @numbers.fetch("RP2040_HEADER_ADDRESS")
-  def image_address = @numbers.fetch("RP2040_IMAGE_ADDRESS")
-  def identity_address = @numbers.fetch("RP2040_IDENTITY_ADDRESS")
-  def capacity = @numbers.fetch("RP2040_CAPACITY")
-  def unit = @numbers.fetch("RP2040_ERASE_BYTES")
+  def header_address = @numbers.fetch("#{@chip}_HEADER_ADDRESS")
+  def image_address = @numbers.fetch("#{@chip}_IMAGE_ADDRESS")
+  def identity_address = @numbers.fetch("#{@chip}_IDENTITY_ADDRESS")
+  def capacity = @numbers.fetch("#{@chip}_CAPACITY")
+  def unit = @numbers.fetch("#{@chip}_ERASE_BYTES")
   def line_bytes = @numbers.fetch("LINE_BYTES")
 
   def header(image, length: image.bytesize)

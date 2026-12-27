@@ -11,8 +11,7 @@
 
 #include <stdint.h>
 
-#include "hardware/structs/sio.h"
-
+#include "chip_registers.h"
 #include "rp2040.h"
 
 /*
@@ -20,14 +19,14 @@
  * microsecond after the call, so that what was just written has reached the pad
  * and come back.
  */
-static inline uint32_t
+static inline smlm_chip_levels_t
 smlm_rp2040_pin_levels(void)
 {
 	const uint64_t from = smlm_rp2040_now_us();
 
 	while (smlm_rp2040_now_us() < from + 2)
 		continue;
-	return (sio_hw->gpio_in);
+	return (smlm_chip_pad_levels());
 }
 
 #endif /* !SMLM_RP2040_PIN_LEVEL_H */

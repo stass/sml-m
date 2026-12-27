@@ -2,11 +2,28 @@
 #
 # The RP2040's part of the port's build (../CMakeLists.txt), which includes the
 # chip's file of this name: the map of a firmware's memory (SMLM_CHIP_MAP), the pads
-# that a pin driver counts (SMLM_CHIP_PADS), and what begins a firmware in flash,
-# by smlm_chip_image.
+# that a pin driver counts (SMLM_CHIP_PADS), what the port's libraries are made of on this
+# chip, and what begins a firmware in flash, by smlm_chip_image.
 
 set(SMLM_CHIP_MAP ${CMAKE_CURRENT_LIST_DIR}/rp2040.ld)
 set(SMLM_CHIP_PADS 30)
+
+# The seeds of the start: phase 1 hanging after arming, before the crystal's start;
+# the guard set up with the MPU left disabled; and, refused by the link check, phase
+# 1 calling code that is not in SRAM yet and reset linked into SRAM.
+set(SMLM_CHIP_START_SEEDS early_hang guard_off boot_call reset_in_sram)
+# What the engine takes beside the pins, the board's table that most test firmwares
+# have, and the seeds of the engine and the drivers.
+set(SMLM_CHIP_DRIVERS pwm.c analog.c color_led.c board_kb2040.c)
+set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
+set(SMLM_CHIP_ENGINE_SEEDS passed_unseen lap_unseen sleep_unbounded engine_hang
+    exchange_probed exchange_unmasked fast_pulses short_latch)
+# The stack of the ready-made firmware, a little above its bound, and the memory
+# that a program may count on.
+set(SMLM_CHIP_READY_STACK 3392)
+set(SMLM_CHIP_READY_ARENA 166912)
 
 # The stage 2: the boot ROM copies the first 256 bytes of flash into SRAM
 # and runs them only when their CRC-32 holds; they set up the flash for

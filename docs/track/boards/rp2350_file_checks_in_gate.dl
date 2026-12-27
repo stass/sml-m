@@ -1,0 +1,14 @@
+item(id: :rp2350_file_checks_in_gate, title: "No check of the gate makes an RP2350 firmware's UF2 file or runs the installation model over it", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    check-rp2350 reads the image definition of every linked firmware, but the file that a person
+    drags onto a board is made and read by hand: tools/board/firmware_file.rb --chip rp2350 for a
+    ready-made firmware, picotool alone for a test firmware, whose family then only picotool's
+    report shows, and tools/board/rp2350_installation.rb over either. A picotool that puts a page
+    for any address first by default, or a link that moves the image, would leave the gate green
+    and give a file that can hang an A2 board's loader. Before make firmware makes the RP2350's
+    files: a check that converts the ready-made firmware and one test firmware, and runs the
+    model over an erased flash; the gate then needs picotool, or the port's own writer of the
+    format, where the build has only a reader today.
+    """).
+}

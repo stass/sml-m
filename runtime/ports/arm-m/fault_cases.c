@@ -112,6 +112,18 @@ smlm_fault_provoke(void)
 	smlm_fault_lines();
 }
 
+#elif defined(SMLM_FAULT_CASE_main_stack)
+
+void
+smlm_fault_provoke(void)
+{
+	__asm__ volatile (
+	    "1:\n\t"
+	    "sub sp, sp, #32\n\t"
+	    "str r0, [sp]\n\t"
+	    "b 1b");
+}
+
 #elif defined(SMLM_FAULT_CASE_loop_store) || defined(SMLM_FAULT_CASE_data_run)
 
 enum { COPIED_WORDS = 4, ANSWER = 42 };

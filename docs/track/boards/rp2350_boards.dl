@@ -36,9 +36,15 @@ item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, f
     source of revisions A2 and A4 (P1.4b, P1.5, P1.14); that a board's flash part reads right at
     the clock that the ROM leaves it (P1.4b); that the panel's list goes around by a link that
     one DMA channel copies into the other, and what the panel's enable line does through a
-    reset (P1.9); the arena, about 420 KiB in the M33 mode by computation from the RP2040's
-    firmware (P1.3); the ROM's time before the firmware and the second pass of the ROM in the
+    reset (P1.9); the ROM's time before the firmware and the second pass of the ROM in the
     RISC-V mode (P1.7, P1.14).
+
+    Built and not run (P1.3): the port's start for the M33 from SRAM and from flash. The Pico 2's
+    ready-made firmware with pins alone leaves an arena of 436 KiB; the link's floor of 420 KiB
+    is provisional until the RISC-V mode and the panel are linked (P1.13, P1.10). The ready-made
+    firmware has no run deadline, so on a board where it runs and its USB does not come up
+    nothing but BOOT held at a reset leads back to the loader: P1.5 writes it to the Pico 2 only
+    after rp2350_sram_facts, whose start and console are the same, has talked on that board.
 
     The runtime for Hazard3's instruction set has run on QEMU's 32-bit RISC-V machine alone
     (plan row P1.11 makes that a check): the shared test of compiled programs and the float

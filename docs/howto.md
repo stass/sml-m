@@ -5025,6 +5025,25 @@ Run from repo root.
   * `core.h` (interrupt lines, exceptions of the vector table, stack guard),
     `core.cmake` (float helpers + qualification, link check), `options.cmake`:
     in `ports/<core>/`.
+  RP2350 (`make check C=rp2350`, needs what `C=rp2040` does; build + QEMU, no board):
+  * one map template `rp2350.ld.in`, two scripts of it: image in flash, or in SRAM
+    (target property `SMLM_IN_SRAM`). `.stack` = region of its own, else lld joins it to
+    the vector table in one segment and the SRAM file begins with zeros;
+  * its firmwares: `rp2350/firmwares.cmake` (`rp2350_sram_CASE` for a board whose flash
+    stays unwritten, `rp2350_interstate75w_CASE` in flash with the panel's GPIO 13 high from
+    phase 1); cases in `test_start.c`, fault record = `arm-m/fault.c`, written w/ interrupts
+    masked (`smlm_core_serves_none` -> the console's write polls USB + feeds nothing, so
+    the watchdog bounds a record that nobody takes); seeds that only the watchdog ends:
+    `rp2350_sram_seed_early_fault`, `rp2350_sram_seed_no_counter`;
+  * `image_definition.rb ELF` = our reading of the ROM's block; `test_chip.c` on
+    `mps2-an505` = maps of both packages + order of the arming's writes, register macros
+    redefined to a look at a stand-in in RAM;
+  * traps: ROM's reboot uses a coprocessor -> CPACR untouched until the start's decision;
+    include `pico.h` before pico-sdk's `platform_defs.h`, else the package reads as the larger;
+    a call of an absent weak function links as `bl` to the next instruction (the stack
+    bound takes it as nothing); USB product 0x0009, loader 0x000f;
+  * file: `firmware_file.rb --chip rp2350`, or `picotool uf2 convert X.elf X.uf2 --family
+    rp2350-arm-s`; then `rp2350_installation.rb` before an A2 board's flash is written.
   A board's file names its chip: `SMLM_RP2040_BOARD_ON(RP2040);`, refused on another
   (`rp2040_other_chip_refused`). A move of code between them: `static inline` in the
   header, functions in the old order -> same bytes; compare loaded bytes

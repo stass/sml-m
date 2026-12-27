@@ -90,6 +90,9 @@ static_assert(TIMER_IRQ_0 + SMLM_RP2040_ALARM_ENGINE == 0 &&
     IO_IRQ_BANK0 == 13,
     "the handlers' places in the table");
 
+/* A fault's entry: the forced reset. */
+#define SMLM_CHIP_FAULT_ENTRY	smlm_rp2040_force_reset
+
 /* The witness, in the bank the linker script gives it: no start clears it. */
 [[gnu::section(".witness")]] volatile smlm_rp2040_witness_t
     smlm_rp2040_witness;
@@ -202,6 +205,18 @@ smlm_chip_start_clocks(void)
 	clocks_hw->sleep_en0 = CLOCKS_SLEEP_EN0_BITS;
 	clocks_hw->sleep_en1 = CLOCKS_SLEEP_EN1_BITS;
 	watchdog_hw->tick = WATCHDOG_TICK_ENABLE_BITS | TICK_CYCLES;
+}
+
+/* The counter has the watchdog's own tick on this chip: they stand together. */
+static inline void
+smlm_chip_see_counter(void)
+{
+}
+
+/* The reset of the pads and their bank leaves them at rest on this chip. */
+static inline void
+smlm_chip_rest_pads(void)
+{
 }
 
 #endif

@@ -115,6 +115,22 @@ enum { SMLM_CORE_EXCEPTIONS = 16 };
 	(fault), (fault), (fault), (fault), (fault), (fault),	/* 8 to 13 */ \
 	(own), (fault)						/* 14, 15 */
 
+/*
+ * A start's first act and what it does before the first code that may use a line:
+ * nothing on this core.  The start's own code has set the vector table, every line
+ * is off after a reset, and the guard goes up last (smlm_core_start_guard).
+ */
+[[gnu::always_inline]] static inline void
+smlm_core_begin([[maybe_unused]] const void *lowest,
+    [[maybe_unused]] const smlm_core_vector_t *vectors)
+{
+}
+
+static inline void
+smlm_core_prepare(void)
+{
+}
+
 /* Armv6-M's attributes of a region: execute never; access bits 0, none. */
 #define SMLM_CORE_NO_EXECUTE	(1u << 28)
 
@@ -141,6 +157,13 @@ smlm_core_start_guard(uintptr_t bottom)
 	    M0PLUS_MPU_CTRL_HFNMIENA_BITS | M0PLUS_MPU_CTRL_ENABLE_BITS;
 #endif
 	__asm__ volatile ("dsb\n\tisb" : : : "memory");
+}
+
+/* Whether no interrupt is served, where the console is written then: never here. */
+static inline bool
+smlm_core_serves_none(void)
+{
+	return (false);
 }
 
 /*

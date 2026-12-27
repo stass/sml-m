@@ -5,9 +5,9 @@
  */
 
 /*
- * The RP2040's input pins (input.h): a pin is its GPIO.
+ * The input pins of the port's chips (input.h): a pin is its GPIO.
  *
- * The datasheet gives the bank's interrupts (2.19.3, 2.19.6.1): each GPIO has four
+ * The chip's datasheet gives the bank's interrupts: each GPIO has four
  * bits of a register that enables them for the first processor, of which this uses
  * the two of a level.  A level is not latched, so what was gone before the handler
  * looked is not reported, and one that is there when it is enabled interrupts at
@@ -18,8 +18,8 @@
 #include "hardware/regs/intctrl.h"
 #include "hardware/structs/io_bank0.h"
 #include "hardware/structs/pads_bank0.h"
-#include "hardware/structs/sio.h"
 
+#include "chip_registers.h"
 #include "core.h"
 #include "input.h"
 #include "rp2040.h"
@@ -53,7 +53,7 @@ void
 smlm_input_claim(uint32_t pin, uint32_t pull)
 {
 	smlm_input_forget(pin);
-	sio_hw->gpio_oe_clr = 1u << pin;
+	smlm_chip_leave_pad(pin);
 	/* The processor's pin, with none of the register's overrides. */
 	io_bank0_hw->io[pin].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0 <<
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
@@ -66,7 +66,7 @@ smlm_input_claim(uint32_t pin, uint32_t pull)
 bool
 smlm_input_level(uint32_t pin)
 {
-	return ((sio_hw->gpio_in >> pin & 1u) != 0);
+	return ((smlm_chip_pad_levels() >> pin & 1u) != 0);
 }
 
 void

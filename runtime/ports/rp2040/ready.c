@@ -150,10 +150,10 @@ void
 smlm_rp2040_device_irq(void)
 {
 	(void)smlm_ready_start(
-	    (const uint8_t *)SMLM_SLOT_RP2040_HEADER_ADDRESS,
-	    SMLM_SLOT_RP2040_ERASE_BYTES,
-	    (const uint8_t *)SMLM_SLOT_RP2040_IMAGE_ADDRESS,
-	    SMLM_SLOT_RP2040_CAPACITY);
+	    (const uint8_t *)SMLM_CHIP_SLOT(HEADER_ADDRESS),
+	    SMLM_CHIP_SLOT(ERASE_BYTES),
+	    (const uint8_t *)SMLM_CHIP_SLOT(IMAGE_ADDRESS),
+	    SMLM_CHIP_SLOT(CAPACITY));
 }
 #endif
 
@@ -185,22 +185,22 @@ void
 smlm_rp2040_main(void)
 {
 	const uint8_t *const header =
-	    (const uint8_t *)SMLM_SLOT_RP2040_HEADER_ADDRESS;
+	    (const uint8_t *)SMLM_CHIP_SLOT(HEADER_ADDRESS);
 	const uint8_t *const image =
-	    (const uint8_t *)SMLM_SLOT_RP2040_IMAGE_ADDRESS;
+	    (const uint8_t *)SMLM_CHIP_SLOT(IMAGE_ADDRESS);
 	smlm_engine_t *engine = NULL;
 	smlm_err err = SMLM_OK;
 	smlm_ready_start_t start;
 	smlm_config_t config;
 	here_t here;
 
-	smlm_rp2040_witness.value = 0;
+	smlm_chip_record_value(0);
 	smlm_rp2040_console_init();
 #ifdef SMLM_READY_SEED_READS
 	smlm_rp2040_console_discard();
 #endif
-	start = smlm_ready_start(header, SMLM_SLOT_RP2040_ERASE_BYTES, image,
-	    SMLM_SLOT_RP2040_CAPACITY);
+	start = smlm_ready_start(header, SMLM_CHIP_SLOT(ERASE_BYTES), image,
+	    SMLM_CHIP_SLOT(CAPACITY));
 	smlm_rp2040_feed();
 	here = find_board();
 	if (!smlm_ready_config(smlm_rp2040_arena().bytes, smlm_kinds_table,

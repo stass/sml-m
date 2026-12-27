@@ -79,6 +79,8 @@ relation chip(name: symbol, flash_base: 0x00..0xFFFFFFFF, flash_bytes: integer, 
 
 chip(name: :rp2040, flash_base: 0x10000000, flash_bytes: 2097152, erase_bytes: 4096,
      erase: :command, write_bytes: 256, slot_offset: 1048576, capacity: 262144).
+chip(name: :rp2350, flash_base: 0x10000000, flash_bytes: 4194304, erase_bytes: 4096,
+     erase: :command, write_bytes: 256, slot_offset: 1048576, capacity: 262144).
 chip(name: :nrf54l15, flash_base: 0, flash_bytes: 1560576, erase_bytes: 4096,
      erase: :fill, write_bytes: 16, slot_offset: 794624, capacity: 262144).
 chip(name: :nrf52840, flash_base: 0, flash_bytes: 1048576, erase_bytes: 4096,
@@ -89,10 +91,12 @@ chip(name: :nrf52833, flash_base: 0, flash_bytes: 524288, erase_bytes: 4096,
 # On a chip with a loader of its own the identity line lies in the
 # firmware's flash too: the bytes that the chip fixes at the start of a
 # firmware (on the RP2040 the second-stage loader's 256 and the vector
-# table's 192), and where the line stands.
+# table's 192; on the RP2350 the vector table's 272 and the image definition's
+# 20), and where the line stands.
 relation identity_place(chip: symbol, start_bytes: integer, identity_offset: integer) lone per chip.
 
 identity_place(chip: :rp2040, start_bytes: 448, identity_offset: 512).
+identity_place(chip: :rp2350, start_bytes: 292, identity_offset: 512).
 
 # Ranges of a chip's flash that belong to something else: on the nRF54L15
 # the first partitions of Zephyr's map, where the firmware is linked, and

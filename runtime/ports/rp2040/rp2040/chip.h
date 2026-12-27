@@ -30,4 +30,10 @@ enum {
 /* The PWM counter of a pad. */
 #define SMLM_CHIP_PWM_COUNTER_OF(pad)	((pad) / 2 % SMLM_CHIP_PWM_COUNTERS)
 
+/* A figure of the app slot of the chip, by its name in the slot's header. */
+#define SMLM_CHIP_SLOT(figure)	SMLM_SLOT_RP2040_##figure
+
+/* The console's USB product, pico-sdk's for a firmware of the chip. */
+#define SMLM_CHIP_USB_PRODUCT	0x000a
+
 #endif

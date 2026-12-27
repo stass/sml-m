@@ -59,7 +59,7 @@ enum {
 
 /* The identity of pico-sdk's USB console, which picotool looks for. */
 #define VENDOR_ID	0x2e8a
-#define PRODUCT_ID	0x000a
+#define PRODUCT_ID	SMLM_CHIP_USB_PRODUCT
 
 #define LANGUAGE_US_ENGLISH	0x0409
 
@@ -383,7 +383,15 @@ smlm_rp2040_console_write(const char *bytes, size_t length)
 		irq_set_enabled(USBCTRL_IRQ, true);
 		bytes += taken;
 		length -= taken;
-		smlm_rp2040_feed();
+		/*
+		 * As a fault's record is written, which may be before the
+		 * console or the counter has started: so it feeds nothing,
+		 * and the watchdog bounds it.
+		 */
+		if (smlm_core_serves_none())
+			smlm_rp2040_usb();
+		else
+			smlm_rp2040_feed();
 	}
 }
 

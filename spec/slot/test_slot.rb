@@ -34,24 +34,28 @@ class TestSlot < Minitest::Test
     state_line_out_of_place: %i[k], second_line_no_state: %i[k], identity_start_long: %i[f]
   }.freeze
 
+  # The RP2040's rows, but for the figures that a sample changes.
+  RP2040 = "flash_bytes: 2097152, erase_bytes: 4096,\n     erase: :command, write_bytes: 256, "
+  RP2040_LINE = "identity_place(chip: :rp2040, start_bytes: 448, "
+
   # Each rule's sample: the edits of the specification that break it, and
   # everything the edits break.
   SAMPLES = {
     header_gap: [[["header_field(position: 4", "header_field(position: 5"]], [[:header_gap, :digest]]],
-    slot_unaligned: [[["slot_offset: 1048576", "slot_offset: 1048577"]], [[:slot_unaligned, :rp2040]]],
-    capacity_unaligned: [[["slot_offset: 1048576, capacity: 262144)", "slot_offset: 1048576, capacity: 262143)"]], [[:capacity_unaligned, :rp2040]]],
-    capacity_empty: [[["slot_offset: 1048576, capacity: 262144)", "slot_offset: 1048576, capacity: 0)"]], [[:capacity_empty, :rp2040]]],
+    slot_unaligned: [[["#{RP2040}slot_offset: 1048576", "#{RP2040}slot_offset: 1048577"]], [[:slot_unaligned, :rp2040]]],
+    capacity_unaligned: [[["#{RP2040}slot_offset: 1048576, capacity: 262144)", "#{RP2040}slot_offset: 1048576, capacity: 262143)"]], [[:capacity_unaligned, :rp2040]]],
+    capacity_empty: [[["#{RP2040}slot_offset: 1048576, capacity: 262144)", "#{RP2040}slot_offset: 1048576, capacity: 0)"]], [[:capacity_empty, :rp2040]]],
     slot_past_flash: [[["flash_bytes: 2097152", "flash_bytes: 1310720"]], [[:slot_past_flash, :rp2040]]],
     header_past_unit: [[["name: :digest, size: 32", "name: :digest, size: 5000"], ["size: 1..32", "size: 1..5000"]],
-                       %i[nrf52833 nrf52840 nrf54l15 rp2040].map { [:header_past_unit, _1] }],
+                       %i[nrf52833 nrf52840 nrf54l15 rp2040 rp2350].map { [:header_past_unit, _1] }],
     unit_not_blocks: [[["write_bytes: 16,", "write_bytes: 24,"]], [[:unit_not_blocks, :nrf54l15]]],
     slot_over_storage: [[["name: :storage, offset: 1523712", "name: :storage, offset: 1048576"]],
                         [[:slot_over_kept, :nrf54l15, :storage]]],
     slot_over_firmware: [[["name: :firmware, offset: 0, bytes: 794624", "name: :firmware, offset: 0, bytes: 794625"]],
                          [[:slot_over_kept, :nrf54l15, :firmware]]],
-    identity_over_start: [[["identity_offset: 512", "identity_offset: 256"]], [[:identity_over_start, :rp2040]]],
-    identity_past_unit: [[["identity_offset: 512", "identity_offset: 3969"]], [[:identity_past_unit, :rp2040]]],
-    slot_over_identity: [[["slot_offset: 1048576", "slot_offset: 0"]], [[:slot_over_identity, :rp2040]]],
+    identity_over_start: [[["#{RP2040_LINE}identity_offset: 512", "#{RP2040_LINE}identity_offset: 256"]], [[:identity_over_start, :rp2040]]],
+    identity_past_unit: [[["#{RP2040_LINE}identity_offset: 512", "#{RP2040_LINE}identity_offset: 3969"]], [[:identity_past_unit, :rp2040]]],
+    slot_over_identity: [[["#{RP2040}slot_offset: 1048576", "#{RP2040}slot_offset: 0"]], [[:slot_over_identity, :rp2040]]],
     magic_reads_erased: [[["value: 0x744C6D73", "value: 0xFFFFFFFF"]], [[:magic_reads_erased]]],
     number_not_fixed: [[["alphabet: :hex, least: 8", "alphabet: :hex, least: 1"]], [[:number_not_fixed, :word]]],
     state_word_long: [[["app_state(name: :escalated)", "app_state(name: :escalated_stop)"]],

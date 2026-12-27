@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# The link check of an RP2040 firmware, run on its linked ELF.  Its rules, beside
+# The link check of a firmware of the port, run on its linked ELF.  Its rules, beside
 # the stack bound that the M-profile ports share (stack_bound.rb):
 #
 # no_flash_routine  The firmware links no flash routine: no symbol of
@@ -14,7 +14,11 @@
 #   SRAM, so the reset and HardFault vectors name code in .boot, and code
 #   in .boot calls only code in .boot, the boot ROM, and the entry of phase
 #   3, which runs after the copy.  A call through one of the linker's thunks
-#   counts as a call of its target.
+#   counts as a call of its target.  HardFault may name the entry of a fault's
+#   record too, which only a test firmware links: a fault before the copy then
+#   runs what SRAM holds, and the watchdog is all that ends it.
+#
+# one_memory  An image that begins in SRAM puts nothing into flash.
 #
 # helper_origin  Every run-time ABI helper the firmware holds, and every
 #   other name the run-time library defines, the memory functions aside,
@@ -42,14 +46,15 @@
 # console_input, console_waits  The firmware links no function that reads what
 #   the console received, and not the writer that waits for a reader.
 #
-#   ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY [SLOT]
+#   ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY CHIP [SLOT]
 #
 # OBJDUMP and NM are llvm-objdump and llvm-nm, MAP the linker's map of the
-# firmware and LIBRARY the qualified run-time library as the link named it.  Findings go to standard error, one
+# firmware and LIBRARY the qualified run-time library as the link named it.
+# CHIP is the chip's name in the slot's header.  Findings go to standard error, one
 # per line, with exit 1.
 module FirmwareCheck
   # The linker's range-extension thunk names its target.
-  THUNK = /\A__Thumbv6M\w*LongThunk_(.+)\z/
+  THUNK = /\A__Thumbv[67]\w*?LongThunk_(.+)\z/i
   FLASH_ROUTINE = /(\A|_)flash_|\Arom_(func|funcs|data|table)_lookup\z/
   HELPER = /\A(__wrap_)?__aeabi_/
   MEMORY = /\A(__aeabi_)?mem/
@@ -60,6 +65,7 @@ module FirmwareCheck
   VECTORS = ".vectors"
   BOOT = ".boot"
   PHASE_THREE = "phase_three"
+  FAULT_RECORD = "smlm_hard_fault"
 
   # A function of the disassembly: the functions it calls by name, and the
   # section that holds it.
@@ -110,9 +116,9 @@ module FirmwareCheck
 
   # The vectors that run before the copy, reset and HardFault, when the
   # code they name is not in .boot.
-  def self.boot_vectors(functions, entries)
+  def self.boot_vectors(functions, entries, slot)
     { "reset" => entries[0], "HardFault" => entries[2] }.filter_map do |vector, name|
-      next if functions[name]&.section == BOOT
+      next if functions[name]&.section == BOOT || (vector == "HardFault" && name == FAULT_RECORD && !slot)
 
       "boot_calls: the #{vector} vector names #{name}, which is not in #{BOOT}"
     end
@@ -156,13 +162,17 @@ module FirmwareCheck
 
   # The ranges of flash that the ELF's loadable segments fill.
   def self.flash_ranges(objdump, elf)
-    lines = run(objdump, "-p", elf).lines
-    ranges = lines.each_cons(2).filter_map do |first, second|
+    run(objdump, "-p", elf).lines.each_cons(2).filter_map do |first, second|
       address = Integer(first[/\A\s*LOAD\b.*\bpaddr (0x\h+)/, 1] || next, 16)
       size = Integer(second[/\bfilesz (0x\h+)/, 1], 16)
       address...(address + size) if size.positive? && FLASH.cover?(address)
     end
-    ranges.empty? ? abort("firmware_check.rb: #{elf} puts nothing into flash") : ranges
+  end
+
+  def self.one_memory(objdump, elf)
+    start, = section(objdump, elf, VECTORS)
+    stray = FLASH.cover?(start) ? [] : flash_ranges(objdump, elf)
+    stray.map { format("one_memory: an image in SRAM puts bytes at 0x%x", _1.begin) }
   end
 
   # The bytes of a section, and the address of the first.
@@ -171,19 +181,19 @@ module FirmwareCheck
     [rows.first && Integer(rows.first[1], 16), rows.map { [_1[2].delete(" ")].pack("H*") }.join]
   end
 
-  def self.ready_made(objdump, elf, names, slot)
+  def self.ready_made(objdump, elf, names, slot, chip)
     findings = []
-    header = slot.fetch("RP2040_HEADER_ADDRESS")
-    unit = header...(header + slot.fetch("RP2040_ERASE_BYTES"))
+    header = slot.fetch("#{chip}_HEADER_ADDRESS")
+    unit = header...(header + slot.fetch("#{chip}_ERASE_BYTES"))
     over, own = flash_ranges(objdump, elf).partition { _1 == unit }
-    ends = own.map(&:end).max
+    ends = own.map(&:end).max or abort "firmware_check.rb: #{elf} puts nothing into flash"
     findings << format("reaches_slot: the firmware ends at 0x%x, past the slot at 0x%x", ends, header) if ends > header
     unless over.one? && section(objdump, elf, ".slot_header") == [header, slot.fetch("ERASED_BYTE").chr * unit.size]
       findings << "slot_header: the firmware does not erase the slot's header"
     end
     at, bytes = section(objdump, elf, ".identity")
     line = bytes[/\A[ -~]+\n/] || ""
-    unless at == slot.fetch("RP2040_IDENTITY_ADDRESS") && line.start_with?("#{slot.fetch('IDENTITY_START')} ") &&
+    unless at == slot.fetch("#{chip}_IDENTITY_ADDRESS") && line.start_with?("#{slot.fetch('IDENTITY_START')} ") &&
            line.size < slot.fetch("LINE_BYTES")
       findings << "identity_place: no identity line of the format at its place"
     end
@@ -192,21 +202,22 @@ module FirmwareCheck
     findings
   end
 
-  def self.slot_findings(objdump, elf, names, slot)
-    return ready_made(objdump, elf, names, slot_constants(slot)) if slot
+  def self.slot_findings(objdump, elf, names, chip, slot)
+    return ready_made(objdump, elf, names, slot_constants(slot), chip.upcase) if slot
 
     names.grep(START_DECISION).map { "app_slot: the firmware links #{_1}" }
   end
 
-  def self.check(objdump, nm, elf, map, library, slot = nil)
+  def self.check(objdump, nm, elf, map, library, chip, slot = nil)
     findings = all_names(nm, elf).grep(FLASH_ROUTINE).uniq.map do |name|
       "no_flash_routine: the firmware links #{name}"
     end
     functions = functions(objdump, elf)
     by_address = symbols(nm, elf).select { |name, _, type| type.match?(/[TtWw]/) && functions.key?(name) }
                                  .to_h { |name, address, _| [address, name] }
-    findings + boot_calls(functions) + boot_vectors(functions, vectors(objdump, elf, by_address)) +
-      helper_origins(nm, elf, map, library) + slot_findings(objdump, elf, all_names(nm, elf).uniq, slot)
+    findings + boot_calls(functions) + boot_vectors(functions, vectors(objdump, elf, by_address), slot) +
+      one_memory(objdump, elf) + helper_origins(nm, elf, map, library) +
+      slot_findings(objdump, elf, all_names(nm, elf).uniq, chip, slot)
   end
 
   def self.run(*argv)
@@ -218,7 +229,7 @@ module FirmwareCheck
   def self.main(argv)
     # The build passes an empty word for a firmware without a slot.
     argv = argv.reject(&:empty?)
-    abort "usage: ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY [SLOT]" unless [5, 6].include?(argv.size)
+    abort "usage: ruby firmware_check.rb OBJDUMP NM FIRMWARE MAP LIBRARY CHIP [SLOT]" unless [6, 7].include?(argv.size)
     findings = check(*argv)
     findings.each { |finding| warn "#{argv[2]}: #{finding}" }
     exit(findings.empty? ? 0 : 1)

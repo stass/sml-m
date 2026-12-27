@@ -26,6 +26,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "semihost.h"
 #include "smlm_float_helper_vectors.h"
 
 /*
@@ -166,32 +167,6 @@ apply(const smlm_helper_vector_t *v)
 	__builtin_trap();
 }
 
-/* Semihosting's operations, by the M-profile trap BKPT 0xAB. */
-enum {
-	SYS_WRITE0 = 0x04,
-	SYS_EXIT_EXTENDED = 0x20,
-	ADP_APPLICATION_EXIT = 0x20026,
-};
-
-static void
-semihost(uint32_t operation, const void *argument)
-{
-	register uint32_t op __asm__("r0") = operation;
-	register const void *arg __asm__("r1") = argument;
-
-	__asm__ volatile ("bkpt 0xab" : "+r"(op) : "r"(arg) : "memory");
-}
-
-[[noreturn]] static void
-finish(uint32_t status)
-{
-	const uint32_t block[2] = { ADP_APPLICATION_EXIT, status };
-
-	semihost(SYS_EXIT_EXTENDED, block);
-	for (;;)
-		;
-}
-
 /* A line being built: at most LINE - 2 characters, then a newline and a NUL. */
 enum { LINE = 128 };
 typedef struct {
@@ -234,7 +209,7 @@ write_line(line_t *l)
 {
 	l->text[l->length++] = '\n';
 	l->text[l->length] = '\0';
-	semihost(SYS_WRITE0, l->text);
+	smlm_semihost_write(l->text);
 	l->length = 0;
 }
 
@@ -317,7 +292,7 @@ smlm_qualify_reset(void)
 		write_line(&l);
 		all = all && failed[h] == 0;
 	}
-	finish(all ? 0 : 1);
+	smlm_semihost_finish(all ? 0 : 1);
 }
 
 /* Any other exception: a fault in a helper or here. */
@@ -329,7 +304,7 @@ smlm_qualify_fault(void)
 	l.length = 0;
 	put_text(&l, "fault");
 	write_line(&l);
-	finish(2);
+	smlm_semihost_finish(2);
 }
 
 typedef void (*vector_t)(void);

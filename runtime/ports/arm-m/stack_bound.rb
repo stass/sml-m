@@ -419,11 +419,15 @@ module StackBound
   # that frame.  A table branch over the table behind it (tbb, tbh from pc) is
   # a switch, whose targets the compiler placed in the function; on Armv6-M,
   # which has neither, the switch adds twice an entry of the table to pc.
+  BL_BYTES = 4
   Flow = Data.define(:calls, :jumps, :shares, :register, :derived_frame, :findings)
 
   # Armv6-M has no branch longer than 2 KB but bl, so a bl to a place inside
   # its own function, not its start, is a jump there.  Its compiled code moves
   # sp by constants alone, so any other write of sp is refused.
+  #
+  # A Thumb-2 link turns the call of a weak function that it lacks into a bl to
+  # the next instruction, so nothing is entered.
   #
   # A function of ours enters another only at its start.  The run-time
   # library's assembly shares code by branching into the middle of other
@@ -445,6 +449,7 @@ module StackBound
         to = target(insn)
         own = to >= function.start && to < function.finish
         next if own && (insn.mnemonic.match?(BRANCH) || (armv6m && to != function.start))
+        next if own && to == insn.address + BL_BYTES
 
         callee = locate.call(to)
         if callee.nil? || (callee.start != to && !derive)

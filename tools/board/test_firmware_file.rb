@@ -32,7 +32,7 @@ class TestFirmwareFile < Minitest::Test
     end.join
   end
 
-  def findings(bytes) = FirmwareFile.findings(bytes, RANGES, SLOT)
+  def findings(bytes, chip: "rp2040") = FirmwareFile.findings(bytes, RANGES, SLOT, FirmwareFile::CHIPS.fetch(chip).first)
 
   def test_a_sound_file = assert_empty(findings(file(pages)))
 
@@ -56,6 +56,14 @@ class TestFirmwareFile < Minitest::Test
 
   def test_a_wrong_count = assert_includes(findings(file(pages, count: 47)), "block 0 states 47 blocks of 48")
   def test_a_wrong_family = assert_includes(findings(file(pages, family: 0xe48bff57)), "block 0 is for the family 0xe48bff57")
+
+  def test_the_family_of_each_chip
+    arm = 0xe48bff59
+    assert_empty findings(file(pages, family: arm), chip: "rp2350")
+    assert_includes findings(file(pages, family: arm)), "block 0 is for the family 0xe48bff59"
+    # The other kind of the RP2350's cores.
+    assert_includes findings(file(pages, family: arm + 1), chip: "rp2350"), "block 0 is for the family 0xe48bff5a"
+  end
 
   # The loader would erase the header's unit with the firmware's last sector's number.
   def test_a_sector_that_is_not_whole

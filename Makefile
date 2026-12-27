@@ -18,7 +18,7 @@ CBMC ?= cbmc
 # Suites that make gate runs: every suite that exists so far.
 GATE = check-comments check-ascii check-region-authority check-jlink-starts spec check-gen check-runner check-bench check-compiler check-runtime check-isa-search check-avoidable-work check-cbmc \
 	check-end-to-end check-differential check-bench-programs check-smlnj check-smlnj-status \
-	check-qemu check-rp2040 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3 check-riscv32
+	check-qemu check-rp2040 check-rp2350 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3 check-riscv32
 
 # A gate host whose platform has no SML/NJ release at the minimum version sets
 # SMLNJ_NOT_RUN to the reason on make's command line: check-smlnj then compares nothing and
@@ -69,7 +69,7 @@ space = $(empty) $(empty)
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
-	check-cbmc check-qemu check-rp2040 build-rp2040 firmware configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
+	check-cbmc check-qemu check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
@@ -104,6 +104,8 @@ help:
 	@echo '                           Cortex-M0+ and its link check, and the'
 	@echo '                           stage 2, which need ARM_TOOLCHAIN= too'
 	@echo '                           and pico-sdk from make fetch,'
+	@echo '                           rp2350 for the same of the RP2350 on its'
+	@echo '                           Arm cores (needs what check C=rp2040 does),'
 	@echo '                           cortex-m4f for the runtime built for a'
 	@echo '                           Cortex-M4 with its FPU, as the nRF52840'
 	@echo '                           has (needs what check C=qemu does);'
@@ -596,7 +598,7 @@ check-qemu: kinds-c app-images
 	$(CTEST) --test-dir '$(BUILD)/runtime/an547' --output-on-failure \
 	    --no-tests=error --timeout 120
 
-# The RP2040's build (runtime/ports/rp2040): the runtime archive built for
+# The RP2040's build (runtime/ports/rp2040, over the chip's directory in it): the runtime archive built for
 # the Cortex-M0+ by CC with the chip's toolchain.cmake, an Armv6-M core with no FPU
 # and no exclusive access, and the link check on it, which admits the
 # floating-point helpers of the multilib's run-time library that the port's
@@ -610,24 +612,45 @@ check-qemu: kinds-c app-images
 # those are present, and pico-sdk and TinyUSB from make fetch.
 ARM_MULTILIB_RP2040 = lib/clang-runtimes/arm-none-eabi/armv6m_soft_nofp_size
 
-build-rp2040: kinds-c app-images runtime-profile
-	@test -n '$(ARM_TOOLCHAIN)' || { echo 'the RP2040 build: set ARM_TOOLCHAIN to the root of Arm Toolchain for Embedded 23.1.0' >&2; exit 2; }
-	@test -f '$(ARM_TOOLCHAIN)/$(ARM_MULTILIB_RP2040)/lib/libclang_rt.builtins.a' || { echo 'the RP2040 build: $(ARM_TOOLCHAIN) has no multilib armv6m_soft_nofp_size' >&2; exit 2; }
-	@test -d '$(PICO_SDK)' || { echo 'the RP2040 build: pico-sdk $(PICO_SDK_VERSION) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
-	@test -d '$(TINYUSB)' || { echo 'the RP2040 build: TinyUSB $(TINYUSB_COMMIT) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
-	$(RUBY) tools/fetch/test_fetch.rb
-	$(CMAKE) -S runtime -B '$(BUILD)/runtime/rp2040' -G Ninja \
+# $(call build_rp_chip,CHIP,name of the chip,its multilib): the build of the port
+# for a chip.
+define build_rp_chip
+	@test -n '$(ARM_TOOLCHAIN)' || { echo 'the $(2) build: set ARM_TOOLCHAIN to the root of Arm Toolchain for Embedded 23.1.0' >&2; exit 2; }
+	@test -f '$(ARM_TOOLCHAIN)/$(3)/lib/libclang_rt.builtins.a' || { echo 'the $(2) build: $(ARM_TOOLCHAIN) has no multilib $(notdir $(3))' >&2; exit 2; }
+	@test -d '$(PICO_SDK)' || { echo 'the $(2) build: pico-sdk $(PICO_SDK_VERSION) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
+	@test -d '$(TINYUSB)' || { echo 'the $(2) build: TinyUSB $(TINYUSB_COMMIT) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
+	$(CMAKE) -S runtime -B '$(BUILD)/runtime/$(1)' -G Ninja \
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=rp2040 \
-	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2040/rp2040/toolchain.cmake)' \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2040/$(1)/toolchain.cmake)' \
 	    '-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' \
 	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
 	    '-DSMLM_PROFILE=$(PROFILE)' \
-	    '-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(ARM_MULTILIB_RP2040)' \
+	    '-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(3)' \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
-	$(CMAKE) --build '$(BUILD)/runtime/rp2040'
+	$(CMAKE) --build '$(BUILD)/runtime/$(1)'
+endef
+
+build-rp2040: kinds-c app-images runtime-profile
+	$(RUBY) tools/fetch/test_fetch.rb
+	$(call build_rp_chip,rp2040,RP2040,$(ARM_MULTILIB_RP2040))
 
 check-rp2040: build-rp2040
 	$(CTEST) --test-dir '$(BUILD)/runtime/rp2040' --output-on-failure \
+	    --no-tests=error --timeout 120
+
+# The RP2350's build of the same port on its Arm cores (runtime/ports/rp2040/rp2350):
+# the archive for the Cortex-M33 with that core's checks; the test firmwares of the
+# start, in SRAM alone and in flash, and a board's ready-made one, built and checked
+# only, never run here, with the image definition read from each; and on QEMU's
+# mps2-an505 machine the chip's maps and the order of the arming's writes.  It needs
+# what check-rp2040 does.
+ARM_MULTILIB_RP2350 = lib/clang-runtimes/arm-none-eabi/armv8m.main_hard_fp_unaligned_size
+
+build-rp2350: kinds-c app-images runtime-profile
+	$(call build_rp_chip,rp2350,RP2350,$(ARM_MULTILIB_RP2350))
+
+check-rp2350: build-rp2350
+	$(CTEST) --test-dir '$(BUILD)/runtime/rp2350' --output-on-failure \
 	    --no-tests=error --timeout 120
 
 # The files that a person drags onto a board in its loader to put SMLMicro on it,
@@ -638,7 +661,7 @@ check-rp2040: build-rp2040
 PICOTOOL ?= picotool
 
 firmware: build-rp2040
-	$(RUBY) tools/board/firmware_file.rb --picotool '$(PICOTOOL)' \
+	$(RUBY) tools/board/firmware_file.rb --chip rp2040 --picotool '$(PICOTOOL)' \
 	    --slot '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h' \
 	    --out '$(BUILD)/firmware' \
 	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready.elf' \

@@ -70,7 +70,7 @@ A unit's bytes are what the decision looks at: the header's fields, and whether 
 - **The default name's end is four digits,** the number whose upper-case digits the name shows (`spec/bluetooth`), and stands with `started`, since the name is only on the air then.
 - **`more` counts at least one process,** and stands only after `report_processes` of them.
 - **A process is `live` whether it runs or waits.** Which of the two changes at every turn, and each change would be cause for a report.
-- **The capacity is 256 KiB at 1 MiB** on the RP2040: four times the largest image expected, inside the Pico's 2 MiB, with 1 MiB below it for the firmware.
+- **The capacity is 256 KiB at 1 MiB** on the RP2040: four times the largest image expected, inside the Pico's 2 MiB, with 1 MiB below it for the firmware. The RP2350's is the same, in 4 MiB, and one for both kinds of its cores.
 
 - **The capacity is 256 KiB at 0xC2000** on the nRF54L15, the start of the second image partition of Zephyr's map, which ends at 0x174000, where the storage partition begins. The storage partition and the range below the slot are `kept_range`.
 - **A chip added leaves `format` as it is.** What a writer of this format knows of the other chips still holds.

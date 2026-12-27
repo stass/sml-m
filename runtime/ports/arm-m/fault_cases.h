@@ -19,6 +19,8 @@
  *                intact.  Built with SMLM_FAULT_SEED_NO_STACK_LIMIT, the
  *                limit register is cleared instead, and the overrun writes
  *                over the guard and returns;
+ *   main_stack   the main stack itself lowered past its limit, a word stored
+ *                at each step, which must fault at the limit;
  *   loop_store   a word stored into the code that runs from RAM, once a
  *                function there has run; the record names its address;
  *   data_run     that function's code copied into data and called there.

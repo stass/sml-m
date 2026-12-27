@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The RP2350's firmwares, which ../CMakeLists.txt includes with what it defines:
+# those of the start, in SRAM alone for a board whose flash is not to be written and
+# in flash for the Interstate 75 W; the ready-made firmware of the Pico 2, with its
+# checks; and the seeds of the checks.
+
+# The image definition, read here from the linked file (image_definition.rb).
+function(smlm_rp2350_link name source port deadline_us)
+	smlm_rp2040_link(${name} ${source} ${port} ${deadline_us} ${ARGN})
+	smlm_rp2350_definition(${name})
+endfunction()
+function(smlm_rp2350_definition name)
+	add_test(NAME image_definition_${name} COMMAND ${SMLM_RUBY}
+	    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/image_definition.rb
+	    $<TARGET_FILE:${name}>)
+endfunction()
+
+# The console over another start than the plain one, whose link takes the start's
+# library from here first.
+function(smlm_rp2350_console_over start)
+	add_library(smlm_rp2040_${start}_console INTERFACE)
+	target_link_libraries(smlm_rp2040_${start}_console INTERFACE
+	    smlm_rp2040_${start} smlm_rp2040_console)
+endfunction()
+
+# The panel of the Interstate 75 W is dark while GPIO 13 is high, which its firmwares
+# hold from their first phase on; and each start with the seed of a hang while the
+# clocks are set up, and the plain one with that of a counter without its tick.
+set(smlm_rp2350_panel_dark SMLM_RP2350_HELD_HIGH=13)
+smlm_rp2040_start(panel_dark ${smlm_rp2350_panel_dark})
+smlm_rp2040_start(clocks_hang SMLM_RP2040_SEED_CLOCKS_HANG)
+smlm_rp2040_start(panel_dark_clocks_hang ${smlm_rp2350_panel_dark}
+    SMLM_RP2040_SEED_CLOCKS_HANG)
+smlm_rp2040_start(no_counter SMLM_RP2350_SEED_NO_COUNTER)
+foreach(start IN ITEMS panel_dark clocks_hang panel_dark_clocks_hang no_counter
+    guard_off boot_call)
+	smlm_rp2350_console_over(${start})
+endforeach()
+
+# A firmware of the start for one case (test_start.c), name, in SRAM or in FLASH, over
+# the console that port names.  A case of a fault links the shared record of it, which
+# has a stack of its own.  The run deadline leaves the runner its time.
+function(smlm_rp2350_case name place port case)
+	smlm_rp2350_link(${name} rp2350/test_start.c ${port} 60000000
+	    SMLM_RP2350_CASE_${case} ${ARGN})
+	if(place STREQUAL "SRAM")
+		set_target_properties(${name} PROPERTIES SMLM_IN_SRAM ON)
+	endif()
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m)
+	if(NOT case STREQUAL "fault")
+		smlm_rp2040_bound(${name})
+		return()
+	endif()
+	target_sources(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m/fault.c
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m/fault_cases.c)
+	target_include_directories(${name} SYSTEM PRIVATE
+	    ${SMLM_PICO_SDK}/src/rp2_common/cmsis/stub/CMSIS/Core/Include
+	    ${SMLM_PICO_SDK}/src/rp2_common/cmsis/stub/CMSIS/Device/RP2350)
+	smlm_stack_bound(${name} ${smlm_rp2040_image} ${smlm_rp2040_stack}
+	    SWITCH smlm_hard_fault,smlm_rp2350_fault_stack_limit,smlm_rp2350_fault_stack_top)
+endfunction()
+
+# Each case for a board whose flash is not to be written, and for the Interstate.
+foreach(place_port IN ITEMS "sram|SRAM|"
+    "interstate75w|FLASH|panel_dark_")
+	string(REPLACE "|" ";" place_port "${place_port}")
+	list(GET place_port 0 board)
+	list(GET place_port 1 place)
+	list(GET place_port 2 start)
+	foreach(case IN ITEMS facts hang hang_masked)
+		smlm_rp2350_case(rp2350_${board}_${case} ${place} ${start}console
+		    ${case})
+	endforeach()
+	foreach(case IN ITEMS undefined stack_limit main_stack)
+		smlm_rp2350_case(rp2350_${board}_${case} ${place} ${start}console
+		    fault SMLM_FAULT_CASE_${case})
+	endforeach()
+	smlm_rp2350_case(rp2350_${board}_clocks_hang ${place}
+	    ${start}clocks_hang_console facts)
+endforeach()
+# The seeds: an overrun on a stack whose limit is not set, after which the words
+# below have changed; a start that sets no limit, which the facts say; and two that only
+# the watchdog ends, a fault before the console and a counter that stands.
+smlm_rp2350_case(rp2350_sram_seed_no_stack_limit SRAM console fault
+    SMLM_FAULT_CASE_stack_limit SMLM_FAULT_SEED_NO_STACK_LIMIT)
+smlm_rp2350_case(rp2350_sram_seed_guard_off SRAM guard_off_console facts)
+smlm_rp2350_case(rp2350_sram_seed_early_fault SRAM console fault
+    SMLM_FAULT_CASE_undefined SMLM_RP2350_SEED_EARLY_FAULT)
+smlm_rp2350_case(rp2350_sram_seed_no_counter SRAM no_counter_console facts)
+
+# The ready-made firmware of the Pico 2, whose link gives the list of what runs once.
+smlm_rp2040_derive_once(rp2350/board_pico2.c "Raspberry Pi Pico 2")
+smlm_rp2040_ready(ready_pico2 rp2350/board_pico2.c "Raspberry Pi Pico 2")
+foreach(name IN ITEMS ready_in_ram ready_pico2)
+	smlm_rp2350_definition(rp2350_${name})
+endforeach()
+smlm_once_code_test(once_code_rp2350_ready_pico2 rp2350_ready_pico2
+    ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
+
+# What the checks refuse: a stack below its bound; a call from the first phase into
+# code that is not in SRAM yet; an image in SRAM that puts bytes into flash; and an
+# image definition that links to where no block is, one for the other cores, and a
+# second opening mark.
+smlm_rp2350_link(rp2350_seed_small_stack rp2350/test_start.c console 60000000
+    SMLM_RP2350_CASE_hang)
+set_target_properties(rp2350_seed_small_stack PROPERTIES SMLM_STACK_BYTES 256)
+smlm_rp2040_bound(rp2350_seed_small_stack "stack_below_bound: the main stack")
+smlm_rp2040_link(rp2350_seed_boot_call rp2350/test_start.c boot_call_console
+    60000000 SMLM_RP2350_CASE_hang)
+set_tests_properties(firmware_check_rp2350_seed_boot_call PROPERTIES
+    PASS_REGULAR_EXPRESSION "boot_calls: smlm_rp2040_reset calls")
+smlm_rp2040_link(rp2350_seed_flash_bytes rp2350/test_start.c console 60000000
+    SMLM_RP2350_CASE_hang SMLM_RP2350_SEED_FLASH_BYTES)
+set_target_properties(rp2350_seed_flash_bytes PROPERTIES SMLM_IN_SRAM ON)
+set_tests_properties(firmware_check_rp2350_seed_flash_bytes PROPERTIES
+    PASS_REGULAR_EXPRESSION "one_memory: an image in SRAM puts bytes at 0x10100000")
+foreach(seed_finding IN ITEMS "links_elsewhere|the block links to 0x"
+    "other_cores|the block is no executable for the Arm cores"
+    "second_mark|the word that opens a block stands at")
+	string(REPLACE "|" ";" seed_finding "${seed_finding}")
+	list(GET seed_finding 0 seed)
+	list(GET seed_finding 1 finding)
+	string(TOUPPER ${seed} definition)
+	smlm_rp2350_link(rp2350_seed_${seed} rp2350/test_start.c console 60000000
+	    SMLM_RP2350_CASE_hang SMLM_RP2350_SEED_${definition})
+	set_tests_properties(image_definition_rp2350_seed_${seed} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "${finding}")
+endforeach()
+
+# The chip's maps and the order of the arming's writes (test_chip.c), for each of the
+# two packages, on the QEMU machine that qualifies the core's floating-point helpers;
+# with the seeds of a watchdog armed before the power manager's clock is switched and,
+# under the pads of the larger package, of the RP2040's map of PWM counters.
+foreach(test IN ITEMS "chip||" "chip_larger||SMLM_RP2350B"
+    "chip_seed_powman_late|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
+    "chip_seed_rp2040_counters|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS")
+	string(REPLACE "|" ";" test "${test}")
+	list(POP_FRONT test name finding)
+	set(name rp2350_test_${name})
+	add_executable(${name} rp2350/test_chip.c)
+	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING})
+	target_compile_definitions(${name} PRIVATE ${test})
+	target_include_directories(${name} SYSTEM PRIVATE ${smlm_rp2040_includes}
+	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pwm/include)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+	    ${smlm_chip_dir} ${smlm_core_dir} ${PROJECT_SOURCE_DIR}/ports/arm-m
+	    ${PROJECT_SOURCE_DIR}/include)
+	target_link_libraries(${name} PRIVATE smlm_run_lines)
+	set(scripts ${smlm_core_dir}/an505.ld
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m/qualify_float_helpers.ld)
+	list(JOIN scripts ",-T," flags)
+	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
+	    -Wl,-T,${flags} -Wl,--gc-sections)
+	set_target_properties(${name} PROPERTIES SUFFIX .elf
+	    LINK_DEPENDS "${scripts}")
+	add_test(NAME qemu_${name} COMMAND ${SMLM_RUBY}
+	    ${PROJECT_SOURCE_DIR}/ports/an547/qemu_run.rb
+	    --qemu ${SMLM_QEMU} --machine mps2-an505 --timeout 60
+	    --log ${CMAKE_CURRENT_BINARY_DIR}/${name}.log
+	    $<TARGET_FILE:${name}>)
+	if(finding)
+		set_tests_properties(qemu_${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "${finding}")
+	endif()
+endforeach()

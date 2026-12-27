@@ -83,6 +83,13 @@ smlm_chip_record_start(uint32_t reason, uint32_t early_left)
 	smlm_rp2040_witness.early_left = early_left;
 }
 
+/* Records a firmware's own result. */
+static inline void
+smlm_chip_record_value(uint32_t value)
+{
+	smlm_rp2040_witness.value = value;
+}
+
 /* Records a firmware's progress mark, with the timer's reading after it. */
 static inline void
 smlm_chip_record_progress(uint32_t mark)
