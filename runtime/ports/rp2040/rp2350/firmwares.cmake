@@ -91,8 +91,24 @@ foreach(case IN ITEMS picture picture_hang)
 	target_sources(${name} PRIVATE rp2350/hub75_block.c)
 	target_include_directories(${name} SYSTEM PRIVATE
 	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/ports/pins)
 	smlm_rp2040_bound(${name})
 endforeach()
+
+# The panel and the board's color LED together, each through the driver that programs
+# use (test_generators.c), over the engine's part of the port for the pins and the
+# doorbell.
+add_library(smlm_rp2040_panel_dark_engine INTERFACE)
+target_link_libraries(smlm_rp2040_panel_dark_engine INTERFACE
+    smlm_rp2040_panel_dark smlm_rp2040_engine)
+set(name rp2350_interstate75w_generators)
+smlm_rp2350_link(${name} rp2350/test_generators.c panel_dark_engine 60000000)
+target_sources(${name} PRIVATE color_led.c rp2350/hub75_block.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
+target_include_directories(${name} SYSTEM PRIVATE
+    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include)
+smlm_rp2040_bound(${name})
 
 # The seeds: an overrun on a stack whose limit is not set, after which the words
 # below have changed; a start that sets no limit, which the facts say; and two that only
@@ -143,24 +159,30 @@ foreach(seed_finding IN ITEMS "links_elsewhere|the block links to 0x"
 	    PASS_REGULAR_EXPRESSION "${finding}")
 endforeach()
 
-# The chip's maps and the order of the arming's writes (test_chip.c), for each of the
-# two packages, on the QEMU machine that qualifies the core's floating-point helpers;
-# with the seeds of a watchdog armed before the power manager's clock is switched and,
-# under the pads of the larger package, of the RP2040's map of PWM counters.
-foreach(test IN ITEMS "chip||" "chip_larger||SMLM_RP2350B"
-    "chip_seed_powman_late|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
-    "chip_seed_rp2040_counters|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS")
+# Tests on the QEMU machine that qualifies the core's floating-point helpers, each with
+# its seeds: the chip's maps and the order of the arming's writes (test_chip.c), for each
+# of the two packages, with a watchdog armed before the power manager's clock is switched
+# and, under the pads of the larger package, the RP2040's map of PWM counters; and the
+# panel's list and stop (test_hub75_block.c), with a stop that does not wait until both
+# channels rest and one that looks only once.
+foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
+    "chip_seed_powman_late|chip|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
+    "chip_seed_rp2040_counters|chip|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS"
+    "hub75_block|hub75_block||"
+    "hub75_block_seed_stop_unconfirmed|hub75_block|moves after the stop|SMLM_HUB75_SEED_STOP_UNCONFIRMED"
+    "hub75_block_seed_one_pass|hub75_block|moves after the stop|SMLM_HUB75_SEED_ONE_PASS")
 	string(REPLACE "|" ";" test "${test}")
-	list(POP_FRONT test name finding)
+	list(POP_FRONT test name source finding)
 	set(name rp2350_test_${name})
-	add_executable(${name} rp2350/test_chip.c)
+	add_executable(${name} rp2350/test_${source}.c)
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING})
 	target_compile_definitions(${name} PRIVATE ${test})
 	target_include_directories(${name} SYSTEM PRIVATE ${smlm_rp2040_includes}
+	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include
 	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pwm/include)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 	    ${smlm_chip_dir} ${smlm_core_dir} ${PROJECT_SOURCE_DIR}/ports/arm-m
-	    ${PROJECT_SOURCE_DIR}/include)
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/include)
 	target_link_libraries(${name} PRIVATE smlm_run_lines)
 	set(scripts ${smlm_core_dir}/an505.ld
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m/qualify_float_helpers.ld)

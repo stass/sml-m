@@ -51,21 +51,26 @@ interrupted(void)
 #define	atomic_store(word, value)					\
 	(interrupted(),							\
 	atomic_store_explicit((word), (value), memory_order_seq_cst))
-#define	smlm_color_led_start(generator, pin, pixels, bytes)		\
-	(smlm_color_led_start((generator), (pin), (pixels), (bytes)),	\
-	interrupted())
-static bool
-darken_and_interrupt(smlm_color_led_generator_t *generator, uint32_t pin,
-    uint32_t pixels, uint32_t bytes)
+
+#include SMLM_COLOR_LED_SOURCE
+
+/* The scripted generator's functions, with a frame that may end as one returns. */
+static void
+start_and_interrupt(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	const bool out = smlm_color_led_darken(generator, pin, pixels, bytes);
+	smlm_rp2040_generator_functions.start(generator, bytes);
+	interrupted();
+}
+
+static bool
+darken_and_interrupt(smlm_color_led_generator_t *generator, uint32_t bytes)
+{
+	const bool out = smlm_rp2040_generator_functions.darken(generator,
+	    bytes);
 
 	interrupted();
 	return (out);
 }
-#define	smlm_color_led_darken	darken_and_interrupt
-
-#include SMLM_COLOR_LED_SOURCE
 
 enum {
 	PAD = 5,
@@ -79,6 +84,7 @@ enum {
 	GRB = SMLM_KINDS_WORD_ColorLed_strip_order_grb,
 };
 
+static smlm_color_led_functions_t functions;
 static smlm_color_led_generator_t generator;
 static smlm_color_led_strip_t strip = { &generator, PAD, GRB };
 static smlm_color_led_script_t *const port = &smlm_color_led_script;
@@ -109,7 +115,10 @@ configure(uint32_t order, uint32_t end)
 	};
 
 	memset(port, 0, sizeof(*port));
-	memset(&generator, 0, sizeof(generator));
+	functions = smlm_rp2040_generator_functions;
+	functions.start = start_and_interrupt;
+	functions.darken = darken_and_interrupt;
+	generator = (smlm_color_led_generator_t){ .functions = &functions };
 	/* What a chip that lost no power may have left. */
 	memset(port->frame, 0xff, sizeof(port->frame));
 	smlm_color_led_configure(&strip, parameters, NULL, end);

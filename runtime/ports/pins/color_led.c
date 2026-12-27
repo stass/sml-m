@@ -81,9 +81,9 @@ bytes_of(const smlm_color_led_generator_t *g)
 static bool
 darken(smlm_color_led_generator_t *g, uint32_t frame)
 {
-	smlm_color_led_off(g->port);
+	g->functions->off(g);
 	atomic_store(&g->frame, frame);
-	if (smlm_color_led_darken(g, g->pin, g->pixels, bytes_of(g)))
+	if (g->functions->darken(g, bytes_of(g)))
 		return (true);
 	atomic_store(&g->frame, PROGRAMS);
 	return (false);
@@ -127,9 +127,8 @@ settle(smlm_color_led_generator_t *g)
 	if (g->end == SMLM_KINDS_END_ColorLed_strip_off) {
 		if (darken(g, DARK))
 			return;
-		smlm_pin_release(g->pin);
 	} else {
-		smlm_color_led_off(g->port);
+		g->functions->off(g);
 	}
 	atomic_store(&g->ending, 0);
 }
@@ -144,7 +143,7 @@ strip_set(void *state, uint32_t index, uint32_t color, uint32_t third)
 		return (refuse(g, SMLM_KINDS_ERROR_ColorLed_strip_set_Busy));
 	if (index >= g->pixels)		/* one below 0 among them */
 		return (SMLM_KINDS_ERROR_ColorLed_strip_set_Range);
-	smlm_color_led_store(g->port, index, wire_of(color, g->order));
+	g->functions->store(g, index, wire_of(color, g->order));
 	return (0);
 }
 
@@ -159,7 +158,7 @@ strip_show(void *state, uint32_t first, uint32_t second, uint32_t third)
 	if (atomic_load(&g->frame) != PROGRAMS)
 		return (refuse(g, SMLM_KINDS_ERROR_ColorLed_strip_show_Busy));
 	atomic_store(&g->frame, SHOWN);
-	smlm_color_led_start(g, g->pin, g->pixels, bytes_of(g));
+	g->functions->start(g, bytes_of(g));
 	return (0);
 }
 

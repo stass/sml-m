@@ -23,4 +23,11 @@ item(id: :color_led_two_generators_one_firmware, title: "A strip's generator and
     refusing a low enable line with no list running through the library's end and reset, with
     the release left in as the seed.
     """).
+  closed(as: :done, note: """
+    A generator names the functions of its kind (smlm_color_led_functions_t) and its port's
+    part, and the library releases no pad of a generator that stopped. The RP2350's firmware
+    rp2350_interstate75w_generators has both kinds, through the driver that programs use; the
+    panel's test over the two channels refuses a low enable line after an end, with the
+    release left in as its seed.
+  """).
 }

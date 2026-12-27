@@ -87,14 +87,20 @@
  * that nothing enables.  The timer's first and third alarms are the engine's
  * and a test device's, the PWM block's interrupt the PWM outputs', the USB
  * controller's the console's, the first programmable I/O block's two the ends
- * of the color LEDs' frames, and the GPIO bank's the input pins'.  The second
- * alarm ends the idle's sleep, where its handler never runs.
+ * of the color LEDs' frames, the DMA's first a panel's where there is one, and
+ * the GPIO bank's the input pins'.  The second alarm ends the idle's sleep,
+ * where its handler never runs.
  */
+#ifdef SMLM_RP2350_PANEL
+#define PANEL_VECTOR(other)	smlm_rp2350_panel
+#else
+#define PANEL_VECTOR(other)	(other)
+#endif
 #define SMLM_CHIP_LINE_VECTORS(other)					\
 	smlm_rp2040_alarm_irq, (other), smlm_rp2040_device_irq,	/* 0 to 2 */ \
 	(other), (other), (other), (other), (other),		/* 3 to 7 */ \
 	smlm_rp2040_pwm_irq,					/* 8 */	\
-	(other), (other), (other), (other), (other),		/* 9 to 13 */ \
+	(other), PANEL_VECTOR(other), (other), (other), (other),	/* 9 to 13 */ \
 	smlm_rp2040_usb,					/* 14 */ \
 	smlm_rp2040_generator_0, smlm_rp2040_generator_1,	/* 15, 16 */ \
 	(other), (other), (other), (other),			/* 17 to 20 */ \
@@ -106,9 +112,18 @@
 	(other), (other), (other), (other), (other), (other)	/* 46 to 51 */
 static_assert(TIMER0_IRQ_0 + SMLM_RP2040_ALARM_ENGINE == 0 &&
     TIMER0_IRQ_0 + SMLM_RP2040_ALARM_DEVICE == 2 && PWM_IRQ_WRAP_0 == 8 &&
-    USBCTRL_IRQ == 14 && PIO0_IRQ_0 == 15 && PIO0_IRQ_1 == 16 &&
+    DMA_IRQ_0 == 10 && USBCTRL_IRQ == 14 && PIO0_IRQ_0 == 15 && PIO0_IRQ_1 == 16 &&
     IO_IRQ_BANK0 == 21 && NUM_IRQS == 52,
     "the handlers' places in the table");
+
+/* The panel's DMA in a firmware that has no handler for it. */
+#ifdef SMLM_RP2350_PANEL
+[[gnu::weak]] void
+smlm_rp2350_panel(void)
+{
+	smlm_rp2040_force_reset();
+}
+#endif
 
 uint32_t smlm_rp2350_reset_reason;
 
@@ -196,13 +211,19 @@ smlm_chip_enter_loader([[maybe_unused]] uint32_t reason)
 
 /*
  * Before a reset that the firmware forces: a pad may keep through it what it was, so
- * a panel is dark.
+ * a panel is dark, and no handler gives it light again.  A fault so early that the
+ * pads' blocks are still in reset leaves them.
  */
 [[gnu::always_inline]] static inline void
 smlm_chip_before_reset(void)
 {
 #ifdef SMLM_RP2350_PANEL
-	smlm_panel_hold_dark();
+	const uint32_t blocks = RESETS_RESET_IO_BANK0_BITS |
+	    RESETS_RESET_PADS_BANK0_BITS;
+
+	__asm__ volatile ("cpsid i");
+	if ((~resets_hw->reset_done & blocks) == 0)
+		smlm_panel_hold_dark();
 #endif
 }
 

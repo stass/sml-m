@@ -143,8 +143,8 @@ smlm_rp2040_reset(void)
 }
 
 /*
- * Forces the watchdog's reset at once and touches nothing else: the mark
- * stays, so the next start enters BOOTSEL.  In flash, so that it serves a
+ * Forces the watchdog's reset at once, after what the chip needs before it, and
+ * touches nothing else: the mark stays, so the next start enters BOOTSEL.  In flash, so that it serves a
  * fault in phase 1 too.
  */
 [[BOOT, noreturn]] void

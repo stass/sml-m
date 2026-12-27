@@ -6,9 +6,10 @@
 
 /*
  * A stand-in on a host for the block that sends a HUB75 panel's frames, for its DMA
- * and for the panel (hub75.h).  The DMA follows the links as they stand in memory
- * when it reads them, which is before it needs them, and reports an end late.  The
- * panel shifts, latches and lights as its lines say, and the light of each LED is
+ * and for the panel (hub75_block.h).  The DMA is one of two, each with the list of its
+ * kind of chip: one that follows links (hub75_linked.c), and one of two channels
+ * (hub75_channels.c).  It reads the links as they stand in memory, and reports an end
+ * late.  The panel shifts, latches and lights as its lines say, and the light of each LED is
  * added up over a refresh.
  */
 
@@ -20,7 +21,10 @@
 
 #include "hub75.h"
 
-/* The most links that the DMA reads ahead. */
+/* The pad of the line that turns the LEDs off. */
+#define	SMLM_HUB75_STAND_IN_PAD		14
+
+/* The most that a test gives for how far the DMA has read ahead. */
 #define	SMLM_HUB75_STAND_IN_AHEAD	3
 
 /* The light of a color's least step in a refresh, in clocks. */
@@ -32,7 +36,10 @@ typedef struct smlm_hub75_light {
 } smlm_hub75_light_t;
 
 typedef struct smlm_hub75_stand_in {
-	/* The test's: how far the DMA reads ahead and how late it reports. */
+	/*
+	 * The test's: how far the DMA has read ahead at the end of a list, in links or
+	 * in words of the next transfer, and how late it reports.
+	 */
 	uint32_t			 ahead;
 	uint32_t			 late;		/* transfers */
 	/* The color, from red on, that the panel lights by each of its color lines. */
@@ -52,7 +59,6 @@ typedef struct smlm_hub75_stand_in {
 
 	/* What is seen of the block. */
 	bool				 running;
-	bool				 released;	/* the pads */
 	bool				 lit;		/* the words have the line */
 	uint32_t			 ends;		/* of lists */
 	uint32_t			 lights;	/* the line given away */
@@ -79,7 +85,38 @@ void	smlm_hub75_stand_in_run(uint32_t count);
 /* The list stands still from now on, by itself: with an error, or with none. */
 void	smlm_hub75_stand_in_halt(bool error);
 
+/* Whether nothing is sent and the panel's own line keeps the LEDs off. */
+bool	smlm_hub75_stand_in_is_dark(void);
+
 /* Whether the DMA reads frame or can still come to it by the links as they are. */
 bool	smlm_hub75_stand_in_reaches(const smlm_hub75_frame_t *frame);
+
+/*
+ * What each DMA has of its own.  Its error interrupts always, or only with the reports of
+ * ends; and it may be so late with a report that another end falls into it.
+ */
+extern const bool	smlm_hub75_dma_errors_interrupt;
+extern const bool	smlm_hub75_dma_reports_merge;
+
+/* Sets the line of the pad as a reset of the chip, or a stop, leaves it. */
+void	smlm_hub75_dma_rest_line(void);
+bool	smlm_hub75_dma_line_is_high(void);
+
+/* Starts at list; has the words of the plane that is sent now. */
+void	smlm_hub75_dma_start(const smlm_hub75_list_t *list);
+const uint16_t *smlm_hub75_dma_words(void);
+
+/* Goes on past the plane, and says whether its list has ended with it. */
+bool	smlm_hub75_dma_advance(void);
+
+/* Whether the DMA is known to be in list, at a report of an end. */
+bool	smlm_hub75_dma_is_in(const smlm_hub75_list_t *list);
+
+/*
+ * Calls visit with the words of each plane that the DMA sends or can still come to by
+ * the links as they are, until it answers true, and returns that.
+ */
+bool	smlm_hub75_dma_visit(bool (*visit)(const uint16_t *words, const void *context),
+	    const void *context);
 
 #endif /* !SMLM_HUB75_STAND_IN_H */

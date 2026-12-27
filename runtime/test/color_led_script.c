@@ -12,13 +12,13 @@
 
 smlm_color_led_script_t smlm_color_led_script;
 
-void
-smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
+static void
+script_store(const smlm_color_led_generator_t *generator, uint32_t place,
     uint32_t wire)
 {
 	smlm_color_led_script_t *const s = &smlm_color_led_script;
 
-	(void)port;
+	(void)generator;
 	s->stores++;
 	if (s->out != NULL || place >= SMLM_COLOR_LED_SCRIPT_PIXELS)
 		s->forbidden++;
@@ -26,12 +26,12 @@ smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
 		s->frame[place] = wire;
 }
 
-void
-smlm_color_led_off(const smlm_color_led_port_t *port)
+static void
+script_off(const smlm_color_led_generator_t *generator)
 {
 	smlm_color_led_script_t *const s = &smlm_color_led_script;
 
-	(void)port;
+	(void)generator;
 	s->offs++;
 	if (s->out != NULL)
 		s->forbidden++;
@@ -39,30 +39,33 @@ smlm_color_led_off(const smlm_color_led_port_t *port)
 		memset(s->frame, 0, sizeof(s->frame));
 }
 
-void
-smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
-    uint32_t pixels, uint32_t bytes)
+static void
+script_start(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
 	smlm_color_led_script_t *const s = &smlm_color_led_script;
 
 	s->starts++;
-	if (s->out != NULL || pixels > SMLM_COLOR_LED_SCRIPT_PIXELS)
+	if (s->out != NULL || generator->pixels > SMLM_COLOR_LED_SCRIPT_PIXELS)
 		s->forbidden++;
 	s->out = generator;
-	s->pin = pin;
-	s->pixels = pixels;
+	s->pin = generator->pin;
+	s->pixels = generator->pixels;
 	s->bytes = bytes;
 	memcpy(s->sent, s->frame, sizeof(s->sent));
-	smlm_pin_drive(pin, false);
+	smlm_pin_drive(generator->pin, false);
 }
 
-bool
-smlm_color_led_darken(smlm_color_led_generator_t *generator, uint32_t pin,
-    uint32_t pixels, uint32_t bytes)
+static bool
+script_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	smlm_color_led_start(generator, pin, pixels, bytes);
+	script_start(generator, bytes);
 	return (true);
 }
+
+const smlm_color_led_functions_t smlm_rp2040_generator_functions = {
+	.store = script_store, .off = script_off,
+	.start = script_start, .darken = script_darken,
+};
 
 void
 smlm_color_led_ring(void)

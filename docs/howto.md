@@ -4269,8 +4269,9 @@ Run from repo root.
   `smlm_ready_report_radio`. Indirect calls: `stack_targets_bluetooth.txt`.
   Board case `advertises` (`test_advertises.c`: no receiver needed; threads, quiet, second engine, full table).
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
-  `ports/pins/color_led.{h,c}` over five functions of the port,
-  `smlm_color_led_{store,off,start,darken,ring}`, and one report from its handler,
+  `ports/pins/color_led.{h,c}` over four functions that each generator names
+  (`smlm_color_led_functions_t`: store, off, start, darken; their names + callers in
+  `arm-m/stack_targets.txt`), the port's `smlm_color_led_ring`, and one report from its handler,
   `smlm_color_led_ended`; signals its watch (`refused` -> `tell`) once the frame is the
   program's, only after a refused set or show; `color_led.h` has the contract, the timing constants and
   the board's rows (`SMLM_COLOR_LED_UNIT`, `SMLM_COLOR_LED_ENTRY`: a unit = pad +
@@ -4284,13 +4285,15 @@ Run from repo root.
   Trap: a word's number = its place in the toml's list (not alphabetical) and an entry
   admits a run of it, so where a word stands decides what entries can admit; a word added
   or moved -> new identification (`test_kind.ml`), and old images are refused.
-  HUB75 panel of 64x32 = such a strip: `ports/pins/hub75.{h,c}` gives `color_led.c` its
-  port functions (all but `ring`) over a chip's block, eight `smlm_hub75_block_*` of
-  `hub75.h` (none written yet); two frames, the order of the 65 transfers = `plane_at`,
+  HUB75 panel of 64x32 = such a strip: `ports/pins/hub75.{h,c}` = its generator's
+  functions over a chip's block, nine `smlm_hub75_block_*` of `ports/pins/hub75_block.h`,
+  and the port's form of a list, `hub75_list.h` (RP2350: `ports/rp2040/rp2350/`; on a host
+  the linked one, `runtime/test/hub75_linked/`); two frames, the order of the 65 transfers = `plane_at`,
   a row's light = `FIRST_LIT`, `LIT`. The chip's handler -> `smlm_hub75_interrupted`; whoever
   runs the engine asks `smlm_hub75_look`; fatal hook = `smlm_hub75_dark`; board:
   `SMLM_HUB75_PANEL`, `SMLM_HUB75_ENTRY`. Tests: `runtime/test/test_hub75.c` over
-  `hub75_stand_in.{h,c}` (DMA that follows the links, panel that shifts, latches and adds up
+  `hub75_stand_in.{h,c}` with one of two DMAs (`hub75_linked.c`, `test_hub75`;
+  `hub75_channels.c`, `test_hub75_channels`; panel that shifts, latches and adds up
   light by the `wires` of its panel); seeds `hub75_seeds.rb`. A new source with textual seeds: a table handed to
   `runtime/test/seeded_source.rb`.
   RP2040: `rp2040/color_led.c` = a PIO0 machine + the DMA channel of its number
@@ -5043,7 +5046,10 @@ Run from repo root.
     (startup sends it before the watchdog rule's decision, `SMLM_RP2350_PANEL`); block =
     `rp2350/hub75_block.[ch]` (PIO1, DMA channels 2 + 3; a list = 65 planes + a link that writes
     the reading channel's place); `rp2350_interstate75w_picture[_hang]` = `test_panel.c`, one
-    fixed picture; runner's deadline >= 120 s;
+    fixed picture; runner's deadline >= 120 s; `rp2350_interstate75w_generators` = panel +
+    color LED through the drivers, no engine; `test_hub75_block.c` = the block's own code over
+    two channels modeled on QEMU (its loops, a stop at every step), macros `hw_set_bits`
+    redefined after pico-sdk's headers;
   * `image_definition.rb ELF` = our reading of the ROM's block; `test_chip.c` on
     `mps2-an505` = maps of both packages + order of the arming's writes, register macros
     redefined to a look at a stand-in in RAM;

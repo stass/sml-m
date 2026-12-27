@@ -2349,37 +2349,60 @@ foreach(seed_case IN ITEMS "set_through|test_frame" "show_through|test_frame"
 endforeach()
 
 # The driver of a HUB75 panel (ports/pins/hub75.c) under the driver of color LEDs
-# and over a stand-in of the block and the panel, and its seeded faults, each
-# written by hub75_seeds.rb, which passes only if the named case fails.
-function(smlm_hub75_test name source)
+# and over a stand-in of the block and the panel, for each DMA that the stand-in has,
+# with the list of its chip: one that follows links, and the RP2350's two channels.  Its
+# seeded faults, and one of the driver of color LEDs, are each written by
+# hub75_seeds.rb or color_led_seeds.rb, for a test that passes only if the named case
+# fails.
+function(smlm_hub75_test name dma library source)
 	if(NOT TARGET ${name})
 		add_executable(${name} test_hub75.c)
 	endif()
-	target_sources(${name} PRIVATE hub75_stand_in.c
+	if(dma STREQUAL "linked")
+		set(list ${CMAKE_CURRENT_SOURCE_DIR}/hub75_linked)
+	else()
+		set(list ${PROJECT_SOURCE_DIR}/ports/rp2040/rp2350)
+	endif()
+	target_sources(${name} PRIVATE hub75_stand_in.c hub75_${dma}.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c)
-	target_include_directories(${name} PRIVATE
+	target_include_directories(${name} PRIVATE ${list}
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/posix)
 	target_compile_definitions(${name} PRIVATE SMLM_HUB75_SOURCE="${source}"
-	    SMLM_COLOR_LED_SOURCE="${PROJECT_SOURCE_DIR}/ports/pins/color_led.c")
+	    SMLM_COLOR_LED_SOURCE="${library}")
 	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_kinds)
 endfunction()
+set(library ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(driver ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
-smlm_hub75_test(test_hub75 ${driver})
-foreach(seed_case IN ITEMS "left_open|test_shows"
-    "stores_exchanged|test_shows" "first_end|test_shows"
-    "copied_twice|test_counts" "stopped_lit|test_fatal" "no_look|test_look"
-    "judged_at_once|test_look_at_new_list" "lit_at_once|test_start"
-    "row_of_its_plane|test_start" "exchanged|test_orders")
+smlm_hub75_test(test_hub75 linked ${library} ${driver})
+smlm_hub75_test(test_hub75_channels channels ${library} ${driver})
+foreach(seed_case IN ITEMS "linked|left_open|test_shows"
+    "linked|stores_exchanged|test_shows" "linked|first_end|test_shows"
+    "linked|copied_twice|test_counts" "linked|stopped_lit|test_fatal"
+    "linked|stopped_reporting|test_fatal"
+    "linked|no_look|test_look" "linked|judged_at_once|test_look_at_new_list"
+    "linked|lit_at_once|test_start" "linked|row_of_its_plane|test_start"
+    "linked|exchanged|test_orders" "channels|left_open|test_shows"
+    "channels|first_end|test_shows" "channels|stopped_released|test_end")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
-	list(GET seed_case 0 seed)
-	list(GET seed_case 1 case)
-	set(name test_hub75_seed_${seed})
-	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/hub75_${seed}.c)
+	list(GET seed_case 0 dma)
+	list(GET seed_case 1 seed)
+	list(GET seed_case 2 case)
+	set(name test_hub75_${dma}_seed_${seed})
+	set(seeded ${CMAKE_CURRENT_BINARY_DIR}/hub75_${dma}_${seed}.c)
+	if(seed STREQUAL "stopped_released")
+		set(seeds color_led_seeds.rb)
+		set(source ${library})
+		set(sources ${seeded} ${driver})
+	else()
+		set(seeds hub75_seeds.rb)
+		set(source ${driver})
+		set(sources ${library} ${seeded})
+	endif()
 	add_custom_command(OUTPUT ${seeded}
-	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/hub75_seeds.rb
-	        ${driver} ${seeded} ${seed}
-	    DEPENDS ${driver} hub75_seeds.rb seeded_source.rb VERBATIM)
-	smlm_hub75_test(${name} ${seeded})
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/${seeds}
+	        ${source} ${seeded} ${seed}
+	    DEPENDS ${source} ${seeds} seeded_source.rb VERBATIM)
+	smlm_hub75_test(${name} ${dma} ${sources})
 	target_sources(${name} PRIVATE ${seeded})
 	set_source_files_properties(${seeded} PROPERTIES HEADER_FILE_ONLY ON)
 	add_test(NAME ${name} COMMAND ${name} ${case})

@@ -23,11 +23,13 @@
 /* The most pixels of a frame, whose bits a halfword counts, 32 for a pixel. */
 #define	SMLM_RP2040_FRAME_PIXELS_MAX	2048
 
-struct smlm_color_led_port {
+typedef struct smlm_rp2040_generator {
 	uint32_t	 machine;	/* below SMLM_RP2040_GENERATORS */
 	uint32_t	 pixels;
 	volatile uint32_t *words;	/* the frame's head, then a pixel each */
-};
+} smlm_rp2040_generator_t;
+
+extern const smlm_color_led_functions_t	smlm_rp2040_generator_functions;
 
 /* The generator name on machine, with a frame of count pixels. */
 #define	SMLM_RP2040_GENERATOR(name, number, count)			\
@@ -37,9 +39,11 @@ struct smlm_color_led_port {
 	enum { name##_pixels = (count) };				\
 	static volatile uint32_t name##_words[1 + name##_pixels];	\
 	/* Named, so that the board's table goes to flash without it. */ \
-	static const smlm_color_led_port_t name##_port = {		\
+	static const smlm_rp2040_generator_t name##_port = {		\
 		.machine = (number), .pixels = name##_pixels,		\
 		.words = name##_words };				\
-	static smlm_color_led_generator_t name = { .port = &name##_port }
+	static smlm_color_led_generator_t name = {			\
+		.functions = &smlm_rp2040_generator_functions,		\
+		.port = &name##_port }
 
 #endif /* !SMLM_RP2040_GENERATOR_H */

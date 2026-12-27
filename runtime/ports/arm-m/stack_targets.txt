@@ -73,6 +73,13 @@ set_wave: pwm_set
 convert: analog_read analog_microvolts
 read_sensor: temperature_read
 call_strip: strip_set strip_show
+# The functions of a color LED's generator (smlm_color_led_functions_t): a strip's and
+# a panel's.
+strip_set: wire_store panel_store
+strip_show: wire_start panel_start
+darken: wire_off wire_darken panel_off panel_darken
+settle: wire_off wire_darken panel_off panel_darken
+smlm_color_led_configure: wire_off wire_darken panel_off panel_darken
 # The two functions of a scoped operation (smlm_scope_t): no driver lends bytes.
 open_scope:
 close_scope:

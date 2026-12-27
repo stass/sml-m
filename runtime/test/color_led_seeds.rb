@@ -20,10 +20,12 @@ SEEDS = {
   "greatest_length" => { "index >= g->pixels" => "index >= 65535" },
   # An end under hold that leaves its frame to the next holder.
   "frame_kept" => {
-    "} else {\n\t\tsmlm_color_led_off(g->port);" => "} else {"
+    "} else {\n\t\tg->functions->off(g);" => "} else {"
   },
   # An end that sends no dark frame, whatever the policy.
   "end_skipped" => { "if (darken(g, DARK))" => "if (false)" },
+  # The pad of a generator that stopped released, which is that generator's to leave.
+  "stopped_released" => { "if (darken(g, DARK))\n\t\t\treturn;" => "if (darken(g, DARK))\n\t\t\treturn;\n\t\tsmlm_pin_release(g->pin);" },
   # A reset that looks for a frame before it leaves its mark.
   "looks_first" => {
     "atomic_store(&g->ending, 1);" =>

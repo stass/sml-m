@@ -5,7 +5,8 @@
  */
 
 /*
- * The chip's block that sends a HUB75 panel's frames: hub75_block.h.
+ * The chip's block that sends a HUB75 panel's frames (hub75_block.h): a state machine of
+ * the second programmable I/O block, and two DMA channels (hub75_list.h).
  *
  * The datasheet gives the state machine's instructions (11.4) and registers (11.7), and
  * the DMA's lists (12.6.9.2), its chains (12.6.3.2), its reports (12.6.3.3) and the
@@ -21,6 +22,7 @@
 #include "hardware/structs/pio.h"
 #include "hardware/sync.h"
 
+#include "core.h"
 #include "hub75_block.h"
 #include "panel_lines.h"
 #include "rp2040.h"
@@ -65,6 +67,14 @@ static_assert(SYS_CLK_HZ / (LOW_CYCLES + HIGH_CYCLES) == SMLM_HUB75_CLOCK_HZ,
 			CONTROL(IRQ_QUIET) | NO_ERRORS)
 static_assert(sizeof(smlm_hub75_transfer_t) == 1u << 4, "the ring's bytes");
 
+static_assert(SMLM_HUB75_RED == 1 << SMLM_PANEL_RED &&
+    SMLM_HUB75_ADDRESS_SHIFT == SMLM_PANEL_ADDRESS &&
+    SMLM_HUB75_LATCH == 1 << SMLM_PANEL_LATCH &&
+    SMLM_HUB75_DARK == 1 << SMLM_PANEL_DARK, "bit i is the line on pad i");
+
+/* The most readings of a stop, some hundred times what a transfer in flight takes. */
+#define	REST_LIMIT	1000u
+
 /* A place in memory, as a register of the DMA has it. */
 static uint32_t
 address(const volatile void *place)
@@ -76,7 +86,7 @@ static_assert(sizeof(smlm_hub75_transfer_t) == 4 * sizeof(uint32_t) &&
     offsetof(dma_channel_hw_t, ctrl_trig) == 3 * sizeof(uint32_t),
     "a transfer is the channel's four registers, the last of which triggers");
 
-/* The end of a plane is not reported. */
+/* The end of a plane is not reported, and that of the link is. */
 void
 smlm_hub75_block_plane(smlm_hub75_list_t *list, uint32_t place,
     const uint16_t *words)
@@ -91,17 +101,17 @@ smlm_hub75_block_plane(smlm_hub75_list_t *list, uint32_t place,
 		    PACED_BY(DREQ_PIO1_TX0 + MACHINE) | THEN(READING) |
 		    CONTROL(IRQ_QUIET),
 	};
-}
-
-void
-smlm_hub75_block_link(smlm_hub75_list_t *list, const smlm_hub75_list_t *next)
-{
 	list->link = (smlm_hub75_transfer_t){
 		.from = &list->next,
 		.to = &dma_hw->ch[READING].read_addr,
 		.count = 1,
 		.control = CONTROL(EN) | WORDS | UNPACED | THEN(READING),
 	};
+}
+
+void
+smlm_hub75_block_link(smlm_hub75_list_t *list, const smlm_hub75_list_t *next)
+{
 	atomic_store(&list->next, next->planes);
 }
 
@@ -145,12 +155,16 @@ smlm_hub75_block_start(const smlm_hub75_list_t *list)
 	smlm_panel_hold_dark();
 	start_machine();
 	dma_hw->ch[SENDING].al1_ctrl = SENDS_NONE;
+	/* Any write: the channel counts the queue's room from its start again. */
+	dma_debug_hw->ch[SENDING].dbg_ctdreq = 0;
 	/* The lists and their words are in memory before the DMA reads them. */
 	__dmb();
 	reading->read_addr = address(list->planes);
 	reading->write_addr = address(&dma_hw->ch[SENDING].read_addr);
 	reading->transfer_count = sizeof(smlm_hub75_transfer_t) / sizeof(uint32_t);
 	reading->ctrl_trig = READS | CONTROL(EN);
+	smlm_rp2040_set_priority(DMA_IRQ_0, SMLM_RP2040_LOWEST_PRIORITY);
+	smlm_core_line_on(DMA_IRQ_0);
 }
 
 void
@@ -182,10 +196,18 @@ rest_channels(void)
 		dma_hw->ch[READING].al1_ctrl = READS;
 		dma_hw->ch[SENDING].al1_ctrl = SENDS_NONE;
 		dma_hw->abort = BOTH;
+#ifdef SMLM_HUB75_SEED_STOP_UNCONFIRMED
+		/* The seed: a stop that returns while a channel may be busy. */
+		return (0);
+#endif
 		do {
-			if (++readings > SMLM_HUB75_REST_LIMIT)
+			if (++readings > REST_LIMIT)
 				smlm_rp2040_force_reset();
 		} while ((dma_hw->abort & BOTH) != 0);
+#ifdef SMLM_HUB75_SEED_ONE_PASS
+		/* The seed: a sending channel that was turned on again. */
+		return (readings);
+#endif
 	} while (((dma_hw->ch[READING].al1_ctrl | dma_hw->ch[SENDING].al1_ctrl) &
 	    (CONTROL(EN) | CONTROL(BUSY))) != 0);
 	return (readings);
@@ -203,6 +225,7 @@ smlm_hub75_block_stop(void)
 	/* A change of how the queues are joined empties them. */
 	hw_xor_bits(&sm->shiftctrl, PIO_SM0_SHIFTCTRL_FJOIN_RX_BITS);
 	hw_xor_bits(&sm->shiftctrl, PIO_SM0_SHIFTCTRL_FJOIN_RX_BITS);
+	smlm_core_line_off(DMA_IRQ_0);
 	dma_hw->intr = BOTH;
 	for (uint32_t pad = 0; pad < SMLM_PANEL_DARK; pad++) {
 		smlm_chip_leave_pad(pad);
@@ -210,6 +233,19 @@ smlm_hub75_block_stop(void)
 		    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0);
 	}
 	return (readings);
+}
+
+/*
+ * A channel's one interrupt is for an end and for an error, so an error interrupts only
+ * with the reports; without them the look finds a list that stands still.
+ */
+void
+smlm_hub75_block_report(bool interrupts)
+{
+	if (interrupts)
+		hw_set_bits(&dma_hw->inte0, BOTH);
+	else
+		hw_clear_bits(&dma_hw->inte0, BOTH);
 }
 
 /*
@@ -222,14 +258,15 @@ smlm_hub75_block_ended(const smlm_hub75_list_t *list)
 {
 	uint32_t place;
 
-	if ((dma_hw->intr & 1u << SENDING) == 0)
+	if (smlm_hub75_block_failed() || (dma_hw->intr & 1u << SENDING) == 0)
 		return (SMLM_HUB75_NO_END);
 	dma_hw->intr = 1u << SENDING;
 	place = dma_hw->ch[READING].read_addr;
 	return (place > address(list->planes) && place <= address(&list->link) ?
-	    SMLM_HUB75_END_INTO : SMLM_HUB75_END);
+	    SMLM_HUB75_END_IN : SMLM_HUB75_END);
 }
 
+/* The record stays until a stop or a start clears it. */
 bool
 smlm_hub75_block_failed(void)
 {

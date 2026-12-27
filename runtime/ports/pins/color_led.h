@@ -6,8 +6,8 @@
 
 /*
  * Color LEDs on every port: the one driver of the kind ColorLed.strip, the
- * functions that a port gives it and the report that it takes, and the rows of
- * which a board's table is made.
+ * functions that a port gives it for each kind of generator and the report that
+ * it takes, and the rows of which a board's table is made.
  *
  * What makes the signal is a generator, which serves one strip at a time and has
  * a frame, the colors of the strip's pixels in the form that the port's block
@@ -44,17 +44,52 @@
 	((made) >= (wanted) - SMLM_COLOR_LED_TOLERANCE_NS &&		\
 	(made) <= (wanted) + SMLM_COLOR_LED_TOLERANCE_NS)
 
-/* A port's part of a generator, its block and its frame, which the port defines. */
-typedef struct smlm_color_led_port smlm_color_led_port_t;
+typedef struct smlm_color_led_generator smlm_color_led_generator_t;
 
 /*
- * A generator, of which a board states the port alone.  The driver keeps the rest
+ * What a port gives the driver for a kind of generator.  None of these waits, and none
+ * is called while a frame of the generator is out.
+ *
+ * store keeps the pixel at place, from 0: its bytes are those of wire from the high
+ * one down, in the order in which they are sent, and the lowest is 0 for a pixel of
+ * three.
+ *
+ * off turns each pixel of the whole frame off, within the price of a reset.
+ *
+ * start takes the generator's pad from whoever drove it and sends the frame's first
+ * pixels, as many as the strip has, each of bytes bytes, 3 or 4, with no work of the processor for a bit or a pixel.
+ * Once the last bit is out and the line has been low for the latch time, and not
+ * before, the port's handler calls smlm_color_led_ended once.  LEDs that keep no color
+ * are sent the frame again and again, and the call comes once it is sent in place of
+ * the one before and the storage that is the program's holds the same pixels.  The
+ * handler interrupts the engine's thread, on its core.  smlm_color_led_ended may
+ * start the next frame before it returns, so the handler has done with its interrupt
+ * by then; where it starts none, the generator is quiet from its return.
+ *
+ * darken makes the LEDs dark, with the frame all off, and answers whether a frame is
+ * out for it.  LEDs that keep their colors are sent the frame, as start does with the
+ * same arguments, and it is out until its report; the driver releases the pad then,
+ * where the strip has ended.  Those that keep none are no longer sent any: they are
+ * dark at the return, no report follows, and the pads are as their board needs them.
+ */
+typedef struct smlm_color_led_functions {
+	void	(*store)(const smlm_color_led_generator_t *generator,
+		    uint32_t place, uint32_t wire);
+	void	(*off)(const smlm_color_led_generator_t *generator);
+	void	(*start)(smlm_color_led_generator_t *generator, uint32_t bytes);
+	bool	(*darken)(smlm_color_led_generator_t *generator, uint32_t bytes);
+} smlm_color_led_functions_t;
+
+/*
+ * A generator, of which a board states the functions that serve it and its port's
+ * part, its block and its frame, which they alone read.  The driver keeps the rest
  * for the strip that is configured, whose state is so the generator's.  A handler
  * and the engine's thread share the atomic words, and the others do not change
  * after the configuration.  ready is the flag of the strip that is configured.
  */
-typedef struct smlm_color_led_generator {
-	const smlm_color_led_port_t	*port;
+struct smlm_color_led_generator {
+	const smlm_color_led_functions_t *functions;
+	const void			*port;
 	uint32_t			 pin;
 	uint32_t			 pixels;	/* the strip's */
 	uint32_t			 order;		/* a word but default */
@@ -63,7 +98,7 @@ typedef struct smlm_color_led_generator {
 	_Atomic(uint32_t)		 ending;	/* 1 while a reset is due */
 	_Atomic(uint32_t)		 refused;	/* 1 while it owes a signal */
 	smlm_ready_t			 ready;
-} smlm_color_led_generator_t;
+};
 
 /*
  * A strip's place: the pad, the generator that serves it, and the order of colors
@@ -76,46 +111,12 @@ typedef struct smlm_color_led_strip {
 } smlm_color_led_strip_t;
 
 /*
- * The port's side.  None of these waits, and none is called while a frame of
- * the generator is out.
- *
- * smlm_color_led_store keeps the pixel at place, from 0: its bytes are those of
- * wire from the high one down, in the order in which they are sent, and the
- * lowest is 0 for a pixel of three.
- *
- * smlm_color_led_off turns each pixel of the whole frame off, within the price of
- * a reset.
- *
- * smlm_color_led_start takes the pad pin from whoever drove it and sends the
- * frame's first pixels, each of bytes bytes, 3 or 4, with no work of the
- * processor for a bit or a pixel.  Once the last bit is out and the line has been
- * low for the latch time, and not before, the port's handler calls
- * smlm_color_led_ended once.  LEDs that keep no color are sent the frame again and
- * again, and the call comes once it is sent in place of the one before and the
- * storage that is the program's holds the same pixels.  The handler interrupts the
- * engine's thread, on its core.  smlm_color_led_ended may start the next frame
- * before it returns, so the handler has done with its interrupt by then; where it
- * starts none, the generator is quiet from its return.
- *
- * smlm_color_led_darken makes the LEDs dark, with the frame all off, and answers
- * whether a frame is out for it.  LEDs that keep their colors are sent the frame, as
- * smlm_color_led_start does with the same arguments, and it is out until its report.
- * Those that keep none are no longer sent any: they are dark at the return, and no
- * report follows.
- *
- * smlm_color_led_ring rings the port's doorbell, from the handler or the engine's
- * thread.
+ * smlm_color_led_ended is the report of a frame that was out.  smlm_color_led_ring is
+ * the port's, and rings its doorbell, from the handler or the engine's thread.
  *
  * A configuration comes with no frame out: a host that gives an engine up waits
  * until its generators are quiet before it starts another.
  */
-void		smlm_color_led_store(const smlm_color_led_port_t *port,
-		    uint32_t place, uint32_t wire);
-void		smlm_color_led_off(const smlm_color_led_port_t *port);
-void		smlm_color_led_start(smlm_color_led_generator_t *generator,
-		    uint32_t pin, uint32_t pixels, uint32_t bytes);
-bool		smlm_color_led_darken(smlm_color_led_generator_t *generator,
-		    uint32_t pin, uint32_t pixels, uint32_t bytes);
 void		smlm_color_led_ring(void);
 void		smlm_color_led_ended(smlm_color_led_generator_t *generator);
 

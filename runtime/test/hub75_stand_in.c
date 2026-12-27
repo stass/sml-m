@@ -9,24 +9,19 @@
 #include <string.h>
 
 #include "hub75_stand_in.h"
-
-enum {
-	WORDS = SMLM_HUB75_PAIRS * SMLM_HUB75_CLOCKS,
-	ENDS_LIST = 1 << 16,		/* in a transfer's control, over its bytes */
-};
+#include "pins.h"
 
 smlm_hub75_stand_in_t smlm_hub75_stand_in;
 static smlm_hub75_stand_in_t *const s = &smlm_hub75_stand_in;
 
-/* The DMA: the transfer that it sends, and those whose links it has read. */
+/* The report of an end, which takes a while, and the DMA's error. */
 static struct {
-	const smlm_hub75_transfer_t	*fetched[1 + SMLM_HUB75_STAND_IN_AHEAD];
-	const smlm_hub75_transfer_t	*owed;		/* an end to report */
-	uint32_t			 owed_in;
-	const smlm_hub75_transfer_t	*reported;	/* and not taken */
-	bool				 reports;
-	bool				 failed;
-	bool				 halted;
+	bool		owed;		/* an end to report */
+	uint32_t	owed_in;	/* transfers */
+	bool		reported;	/* and not taken */
+	bool		reports;
+	bool		failed;
+	bool		halted;
 } dma;
 
 /*
@@ -114,39 +109,19 @@ clock_word(uint32_t word)
 }
 
 static void
-send(const smlm_hub75_transfer_t *transfer)
+send(const uint16_t *words)
 {
-	if ((transfer->control & (ENDS_LIST - 1)) != WORDS * sizeof(uint16_t))
-		s->refused++;
-	for (uint32_t i = 0; i < WORDS; i++)
-		clock_word(transfer->words[i]);
+	for (uint32_t i = 0; i < SMLM_HUB75_PLANE_WORDS; i++)
+		clock_word(words[i]);
 	if (!s->lit)
 		panel.whole = false;
-}
-
-/* The DMA reads the link of the transfer at place, for the next one. */
-static void
-fetch_after(uint32_t place)
-{
-	dma.fetched[place + 1] = atomic_load(&dma.fetched[place]->next);
-}
-
-/* Goes on to the next transfer, whose link was read before or is read now. */
-static void
-advance(void)
-{
-	if (s->ahead == 0)
-		fetch_after(0);
-	memmove(&dma.fetched[0], &dma.fetched[1],
-	    sizeof(dma.fetched) - sizeof(dma.fetched[0]));
-	if (s->ahead != 0)
-		fetch_after(s->ahead - 1);
 }
 
 static void
 interrupt(void)
 {
-	if (s->handling || (!dma.failed && !(dma.reports && dma.reported != NULL)))
+	if (s->handling || !(dma.failed || dma.reported) ||
+	    !(dma.reports || (dma.failed && smlm_hub75_dma_errors_interrupt)))
 		return;
 	s->interrupts++;
 	s->handling = true;
@@ -158,21 +133,19 @@ void
 smlm_hub75_stand_in_run(uint32_t count)
 {
 	for (; count != 0 && s->running && !dma.halted; count--) {
-		const smlm_hub75_transfer_t *const sent = dma.fetched[0];
-
-		send(sent);
-		advance();
-		if ((sent->control & ENDS_LIST) != 0) {
+		send(smlm_hub75_dma_words());
+		if (dma.owed && dma.owed_in != 0)
+			dma.owed_in--;
+		if (smlm_hub75_dma_advance()) {
 			s->ends++;
 			panel.refresh++;
-			dma.owed = sent;
-			dma.owed_in = s->late;
-		} else if (dma.owed_in != 0) {
-			dma.owed_in--;
+			if (!dma.owed)
+				dma.owed_in = s->late;
+			dma.owed = true;
 		}
-		if (dma.owed != NULL && dma.owed_in == 0) {
-			dma.reported = dma.owed;
-			dma.owed = NULL;
+		if (dma.owed && dma.owed_in == 0) {
+			dma.reported = true;
+			dma.owed = false;
 		}
 		interrupt();
 	}
@@ -186,33 +159,25 @@ smlm_hub75_stand_in_halt(bool error)
 	interrupt();
 }
 
-/* Whether a transfer sends one of the planes of frame. */
 static bool
-sends(const smlm_hub75_transfer_t *transfer, const smlm_hub75_frame_t *frame)
+is_plane_of(const uint16_t *words, const void *frame)
 {
-	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++)
-		if (transfer->words == frame->words[plane][0])
-			return (true);
-	return (false);
+	const uint16_t *const first = ((const smlm_hub75_frame_t *)frame)->words[0][0];
+
+	return (words >= first &&
+	    words < first + SMLM_HUB75_PLANES * SMLM_HUB75_PLANE_WORDS);
 }
 
 bool
 smlm_hub75_stand_in_reaches(const smlm_hub75_frame_t *frame)
 {
-	const smlm_hub75_transfer_t *at;
+	return (s->running && smlm_hub75_dma_visit(is_plane_of, frame));
+}
 
-	if (!s->running)
-		return (false);
-	for (uint32_t i = 0; i <= s->ahead; i++) {
-		at = dma.fetched[i];
-		/* Two lists, so no way is longer than both. */
-		for (uint32_t n = 0; n <= 2 * SMLM_HUB75_TRANSFERS; n++) {
-			if (sends(at, frame))
-				return (true);
-			at = atomic_load(&at->next);
-		}
-	}
-	return (false);
+bool
+smlm_hub75_stand_in_is_dark(void)
+{
+	return (!s->running && !s->lit && smlm_hub75_dma_line_is_high());
 }
 
 void
@@ -225,32 +190,22 @@ smlm_hub75_stand_in_reset(smlm_hub75_t *of)
 	for (uint32_t line = 0; line < 3; line++)
 		s->wires[line] = line;
 	s->panel = of;
-	s->released = true;
-}
-
-uint32_t
-smlm_hub75_block_control(uint32_t bytes, bool last)
-{
-	return (bytes | (last ? ENDS_LIST : 0));
+	smlm_hub75_dma_rest_line();
 }
 
 void
-smlm_hub75_block_start(const smlm_hub75_transfer_t *first)
+smlm_hub75_block_start(const smlm_hub75_list_t *list)
 {
-	if (s->running)
+	if (s->running || dma.reports)
 		s->refused++;
 	memset(&dma, 0, sizeof(dma));
-	dma.fetched[0] = first;
-	for (uint32_t i = 0; i < s->ahead; i++)
-		fetch_after(i);
+	smlm_hub75_dma_start(list);
 	panel.latched_of = 0;
 	panel.refresh = 1;
 	panel.clocks = 0;
 	memset(&panel.light, 0, sizeof(panel.light));
-	/* For the library to release. */
-	smlm_pin_drive(s->panel->generator->pin, true);
+	smlm_pin_drive(SMLM_HUB75_STAND_IN_PAD, true);
 	s->running = true;
-	s->released = false;
 	s->lit = false;
 }
 
@@ -269,14 +224,15 @@ smlm_hub75_block_dark(void)
 	s->lit = false;
 }
 
-void
+uint32_t
 smlm_hub75_block_stop(void)
 {
-	if (s->running && s->lit)
+	if ((s->running && s->lit) || dma.reports)
 		s->refused++;
 	s->running = false;
-	s->released = true;
+	smlm_hub75_dma_rest_line();
 	memset(&dma, 0, sizeof(dma));
+	return (0);
 }
 
 void
@@ -286,22 +242,19 @@ smlm_hub75_block_report(bool interrupts)
 	interrupt();
 }
 
-const smlm_hub75_transfer_t *
-smlm_hub75_block_ended(void)
+smlm_hub75_end_t
+smlm_hub75_block_ended(const smlm_hub75_list_t *list)
 {
-	const smlm_hub75_transfer_t *const last = dma.reported;
-
-	dma.reported = NULL;
-	return (last);
+	if (dma.failed || !dma.reported)
+		return (SMLM_HUB75_NO_END);
+	dma.reported = false;
+	return (smlm_hub75_dma_is_in(list) ? SMLM_HUB75_END_IN : SMLM_HUB75_END);
 }
 
 bool
 smlm_hub75_block_failed(void)
 {
-	const bool failed = dma.failed;
-
-	dma.failed = false;
-	return (failed);
+	return (dma.failed);
 }
 
 void

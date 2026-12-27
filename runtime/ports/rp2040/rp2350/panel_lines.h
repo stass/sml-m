@@ -33,7 +33,13 @@ enum {
 	SMLM_PANEL_COLUMNS = 64,
 };
 
-/* How long a level of a line stands: at least 100 ns, at the 150 MHz of the fastest clock. */
+/*
+ * The handler of the panel's DMA, the board's; a stray interrupt, which forces the reset,
+ * in a firmware that has none.
+ */
+void	smlm_rp2350_panel(void);
+
+/* How long a level of a line stands: 100 ns at 150 MHz, the fastest clock. */
 #define	SMLM_PANEL_SETTLE_CYCLES	16u
 
 /*

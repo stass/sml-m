@@ -5,7 +5,7 @@
  */
 
 /*
- * The RP2040's generators of a color LED's signal (generator.h): each a state
+ * The port's generators of a color LED's signal (generator.h): each a state
  * machine of the first programmable I/O block, which a DMA channel hands the
  * frame, and which raises the generator's interrupt once the frame is out and
  * the line has rested.  A pixel is a word, its first byte highest.
@@ -24,6 +24,7 @@
 #include "hardware/structs/pio.h"
 #include "hardware/sync.h"
 
+#include "chip_registers.h"
 #include "core.h"
 #include "generator.h"
 #include "rp2040.h"
@@ -36,7 +37,7 @@
  */
 enum {
 #ifndef SMLM_RP2040_SEED_FAST_PULSES
-	DIVIDER = 10,
+	DIVIDER = SYS_CLK_HZ / 12500000,
 #else
 	/* Seeded fault: a 1 that is high for less than its least time. */
 	DIVIDER = 8,
@@ -111,16 +112,24 @@ static_assert(sizeof(program) == (LAST + 1) * sizeof(program[0]),
 /* The generator whose frame each machine sends. */
 static smlm_color_led_generator_t *sending[SMLM_RP2040_GENERATORS];
 
-void
-smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
-    uint32_t wire)
+static const smlm_rp2040_generator_t *
+port_of(const smlm_color_led_generator_t *generator)
 {
-	port->words[1 + place] = wire;
+	return (generator->port);
 }
 
-void
-smlm_color_led_off(const smlm_color_led_port_t *port)
+static void
+wire_store(const smlm_color_led_generator_t *generator, uint32_t place,
+    uint32_t wire)
 {
+	port_of(generator)->words[1 + place] = wire;
+}
+
+static void
+wire_off(const smlm_color_led_generator_t *generator)
+{
+	const smlm_rp2040_generator_t *const port = port_of(generator);
+
 	for (uint32_t i = 1; i <= port->pixels; i++)
 		port->words[i] = 0;
 }
@@ -154,21 +163,21 @@ prepare(uint32_t machine, uint32_t pin, uint32_t bits)
 	sm->instr = SET(PINS, 0);
 	sm->instr = SET(DIRECTIONS, 1);
 	sm->instr = JUMP(FRAME);
-	pads_bank0_hw->io[pin] = PADS_BANK0_GPIO0_RESET;
+	pads_bank0_hw->io[pin] = SMLM_CHIP_PAD_REST;
 	io_bank0_hw->io[pin].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PIO0_0 <<
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
 	hw_set_bits(&pio0_hw->ctrl, MACHINE(machine));
 }
 
-void
-smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
-    uint32_t pixels, uint32_t bytes)
+static void
+wire_start(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	const smlm_color_led_port_t *const port = generator->port;
+	const smlm_rp2040_generator_t *const port = port_of(generator);
 	const uint32_t machine = port->machine;
+	const uint32_t pixels = generator->pixels;
 	dma_channel_hw_t *const channel = &dma_hw->ch[machine];
 
-	prepare(machine, pin, 8 * bytes);
+	prepare(machine, generator->pin, 8 * bytes);
 	sending[machine] = generator;
 	pio0_hw->irq = 1u << machine;
 	pio0_hw->irq_ctrl[machine].inte = PIO_IRQ0_INTE_SM0_BITS << machine;
@@ -190,13 +199,17 @@ smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
 }
 
 /* The LEDs keep their colors, so they are sent the frame. */
-bool
-smlm_color_led_darken(smlm_color_led_generator_t *generator, uint32_t pin,
-    uint32_t pixels, uint32_t bytes)
+static bool
+wire_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	smlm_color_led_start(generator, pin, pixels, bytes);
+	wire_start(generator, bytes);
 	return (true);
 }
+
+const smlm_color_led_functions_t smlm_rp2040_generator_functions = {
+	.store = wire_store, .off = wire_off,
+	.start = wire_start, .darken = wire_darken,
+};
 
 /*
  * The machine's interrupt, whose line is on only while a frame is out.  A line

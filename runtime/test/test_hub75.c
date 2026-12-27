@@ -48,12 +48,15 @@ static void	copy(void *to, const void *from, size_t size);
 
 #undef memcpy
 #define	memcpy	copy
+#define	smlm_hub75_block_link(list, next)				\
+	(interrupted(), smlm_hub75_block_link((list), (next)))
 #include SMLM_COLOR_LED_SOURCE
 #include SMLM_HUB75_SOURCE
 #undef memcpy
+#undef smlm_hub75_block_link
 
 enum {
-	PAD = 14,
+	PAD = SMLM_HUB75_STAND_IN_PAD,
 	OK = 0,
 	SET_BUSY = SMLM_KINDS_ERROR_ColorLed_strip_set_Busy,
 	SET_RANGE = SMLM_KINDS_ERROR_ColorLed_strip_set_Range,
@@ -175,7 +178,8 @@ configure_order(uint32_t ahead, uint32_t late, uint32_t order)
 	memset(drawing, 0, sizeof(drawing));
 	memset(pictures, 0, sizeof(pictures));
 	memset(panel, 0, sizeof(*panel));
-	generator = (smlm_color_led_generator_t){ .port = &generator_port };
+	generator = (smlm_color_led_generator_t){
+	    .functions = &smlm_hub75_functions, .port = &generator_port };
 	smlm_hub75_stand_in_reset(panel);
 	block->ahead = ahead;
 	block->late = late;
@@ -216,13 +220,6 @@ check_sound(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, copies_refused, 0);
 }
 
-/* Dark as no unit's: nothing sent, the line high and the pads released. */
-static bool
-is_dark(void)
-{
-	return (!block->running && !block->lit && block->released);
-}
-
 /*
  * The apps' start sends nothing, and the frame is the program's at once.  The first
  * show lights the panel with its picture, whatever the panel's latch held.
@@ -231,12 +228,12 @@ static void
 test_start(smlm_unit_t *unit)
 {
 	configure(1, 0);
-	SMLM_CHECK(unit, is_dark());
+	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 	SMLM_CHECK_EQ(unit, (uint32_t)smlm_color_led_calls[
 	    SMLM_KINDS_OPERATION_ColorLed_strip_length](table[0].state, 0, 0, 0),
 	    SMLM_HUB75_PIXELS);
 	draw(unit, 1, 1);
-	SMLM_CHECK(unit, is_dark());
+	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 	SMLM_CHECK_EQ(unit, show(), OK);
 	SMLM_CHECK(unit, block->running && !block->lit);
 	smlm_hub75_stand_in_run(SETTLED);
@@ -352,7 +349,9 @@ transfers_until_free(void)
 static void
 test_shows(smlm_unit_t *unit)
 {
-	static const uint32_t lates[] = { 0, 40 };
+	/* The later ones longer than a refresh or two, so that ends merge. */
+	static const uint32_t lates[] = { 0, 40, 70, 140 };
+	const size_t late_count = smlm_hub75_dma_reports_merge ? 4 : 2;
 	/* Around the end of a list, where links are read, and in its middle. */
 	static const uint32_t places[] = { 0, 30, 61, 62, 63, 64 };
 	/* Within a list, and over the whole of the old one or of both. */
@@ -360,7 +359,7 @@ test_shows(smlm_unit_t *unit)
 	enum { ACCESSES = 9 };
 
 	for (uint32_t ahead = 0; ahead <= SMLM_HUB75_STAND_IN_AHEAD; ahead++)
-	for (size_t l = 0; l < sizeof(lates) / sizeof(lates[0]); l++)
+	for (size_t l = 0; l < late_count; l++)
 	for (uint32_t at = 0; at <= ACCESSES; at++) {
 		configure(ahead, lates[l]);
 		for (uint32_t i = 1; i < 6; i++) {
@@ -462,12 +461,11 @@ test_end(smlm_unit_t *unit)
 			smlm_color_led_reset(table[0].state);
 			accesses = 0;
 			if (runs[r] == SETTLED)
-				SMLM_CHECK(unit, is_dark());
+				SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 			else if (block->running)
 				SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
 			smlm_hub75_stand_in_run(SETTLED);
-			SMLM_CHECK(unit, is_dark());
-			SMLM_CHECK(unit, !smlm_posix_pin_driven(PAD));
+			SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 			SMLM_CHECK(unit, smlm_hub75_look(panel));
 			SMLM_CHECK(unit, smlm_hub75_look(panel));
 			check_sound(unit);
@@ -489,7 +487,7 @@ test_end_before_light(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, show(), OK);
 	smlm_color_led_reset(table[0].state);
 	smlm_hub75_stand_in_run(SETTLED);
-	SMLM_CHECK(unit, is_dark());
+	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 	SMLM_CHECK_EQ(unit, block->lights, 0);
 	check_sound(unit);
 }
@@ -550,7 +548,7 @@ test_look(smlm_unit_t *unit)
 	SMLM_CHECK(unit, !smlm_hub75_look(panel));
 	SMLM_CHECK(unit, block->lit);
 	smlm_hub75_dark();
-	SMLM_CHECK(unit, is_dark());
+	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 	check_sound(unit);
 }
 
@@ -627,8 +625,9 @@ test_look_takes_proof(smlm_unit_t *unit)
 }
 
 /*
- * An error of the DMA turns the panel dark at once, during a change of frames too,
- * and the looks find the list stopped.  A holder's end after it is a new start.
+ * An error of the DMA turns the panel dark at once where it interrupts, during a change
+ * of frames for either DMA, and the looks find the list stopped.  A holder's end after
+ * it is a new start.
  */
 static void
 test_error(smlm_unit_t *unit)
@@ -638,9 +637,12 @@ test_error(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, show(), OK);
 		smlm_hub75_stand_in_run(run);
 		smlm_hub75_stand_in_halt(true);
-		SMLM_CHECK(unit, is_dark());
+		SMLM_CHECK_EQ(unit, smlm_hub75_stand_in_is_dark(),
+		    run == 0 || smlm_hub75_dma_errors_interrupt);
 		(void)smlm_hub75_look(panel);
 		SMLM_CHECK(unit, !smlm_hub75_look(panel));
+		smlm_hub75_dark();
+		SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 		check_sound(unit);
 	}
 	smlm_color_led_reset(table[0].state);
@@ -659,7 +661,7 @@ test_fatal(smlm_unit_t *unit)
 {
 	configure(1, 0);
 	smlm_hub75_dark();
-	SMLM_CHECK(unit, is_dark());
+	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 	for (uint32_t run = 0; run < 3 * ALL_TRANSFERS; run += 16) {
 		configure(1, 0);
 		SMLM_CHECK_EQ(unit, show(), OK);
@@ -667,7 +669,7 @@ test_fatal(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, show(), OK);
 		smlm_hub75_stand_in_run(run);
 		smlm_hub75_dark();
-		SMLM_CHECK(unit, is_dark());
+		SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 		check_sound(unit);
 	}
 }

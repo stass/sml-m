@@ -21,7 +21,6 @@
 enum {
 	/* The color lines of a half. */
 	COLORS = SMLM_HUB75_RED | SMLM_HUB75_GREEN | SMLM_HUB75_BLUE,
-	LAST = SMLM_HUB75_TRANSFERS - 1,
 
 	/*
 	 * The clocks of a row in which the LEDs are lit, from FIRST_LIT on: a
@@ -70,7 +69,8 @@ lit_clocks(uint32_t plane, uint32_t pair)
 	if (pair == 0) {
 		while (plane_at(place) != plane)
 			place++;
-		latched = plane_at((place + LAST) % SMLM_HUB75_TRANSFERS);
+		latched = plane_at((place + SMLM_HUB75_TRANSFERS - 1) %
+		    SMLM_HUB75_TRANSFERS);
 	}
 	return (latched < WHOLE ? LIT >> (WHOLE - latched) : LIT);
 }
@@ -104,15 +104,9 @@ build(smlm_hub75_frame_t *frame)
 {
 	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++)
 		build_plane(frame->words[plane], plane);
-	for (uint32_t place = 0; place <= LAST; place++) {
-		smlm_hub75_transfer_t *const transfer = &frame->list[place];
-
-		transfer->control = smlm_hub75_block_control(
-		    sizeof(frame->words[0]), place == LAST);
-		transfer->words = frame->words[plane_at(place)][0];
-		atomic_store(&transfer->next,
-		    &frame->list[(place + 1) % SMLM_HUB75_TRANSFERS]);
-	}
+	for (uint32_t place = 0; place < SMLM_HUB75_TRANSFERS; place++)
+		smlm_hub75_block_plane(&frame->list, place,
+		    frame->words[plane_at(place)][0]);
 }
 
 /* The frame that the program writes. */
@@ -129,12 +123,20 @@ shown_frame(smlm_hub75_t *panel)
 	return (&panel->frames[1 - atomic_load(&panel->drawn)]);
 }
 
+static smlm_hub75_t *
+panel_of(const smlm_color_led_generator_t *generator)
+{
+	const smlm_hub75_port_t *const port = generator->port;
+
+	return (port->panel);
+}
+
 /* A bit of each color line in each plane; the first byte is the red line's. */
-void
-smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
+static void
+panel_store(const smlm_color_led_generator_t *generator, uint32_t place,
     uint32_t wire)
 {
-	smlm_hub75_frame_t *const frame = drawn_frame(port->panel);
+	smlm_hub75_frame_t *const frame = drawn_frame(panel_of(generator));
 	const uint32_t row = place / SMLM_HUB75_COLUMNS;
 	const uint32_t column = place % SMLM_HUB75_COLUMNS;
 	const uint32_t half = row < SMLM_HUB75_PAIRS ? 0 : SMLM_HUB75_LOWER_SHIFT;
@@ -152,10 +154,10 @@ smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
 	}
 }
 
-void
-smlm_color_led_off(const smlm_color_led_port_t *port)
+static void
+panel_off(const smlm_color_led_generator_t *generator)
 {
-	smlm_hub75_frame_t *const frame = drawn_frame(port->panel);
+	smlm_hub75_frame_t *const frame = drawn_frame(panel_of(generator));
 	const uint32_t colors = COLORS | COLORS << SMLM_HUB75_LOWER_SHIFT;
 
 	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++)
@@ -174,18 +176,15 @@ link_lists(smlm_hub75_t *panel)
 {
 	smlm_hub75_frame_t *const frame = drawn_frame(panel);
 
-	atomic_store(&frame->list[LAST].next, frame->list);
-	atomic_store(&shown_frame(panel)->list[LAST].next, frame->list);
+	smlm_hub75_block_link(&frame->list, &frame->list);
+	smlm_hub75_block_link(&shown_frame(panel)->list, &frame->list);
 }
 
-void
-smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
-    uint32_t pixels, uint32_t bytes)
+static void
+panel_start(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	smlm_hub75_t *const panel = generator->port->panel;
+	smlm_hub75_t *const panel = panel_of(generator);
 
-	(void)pin;
-	(void)pixels;
 	(void)bytes;
 	panel->generator = generator;
 	link_lists(panel);
@@ -193,7 +192,7 @@ smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
 		/* A new list has until the look after the next one to end. */
 		atomic_store(&panel->alive, 1);
 		atomic_store(&panel->running, 1);
-		smlm_hub75_block_start(drawn_frame(panel)->list);
+		smlm_hub75_block_start(&drawn_frame(panel)->list);
 	}
 	smlm_hub75_block_report(true);
 }
@@ -207,17 +206,14 @@ smlm_hub75_dark(void)
 {
 	smlm_hub75_block_report(false);
 	smlm_hub75_block_dark();
-	smlm_hub75_block_stop();
+	(void)smlm_hub75_block_stop();
 }
 
-bool
-smlm_color_led_darken(smlm_color_led_generator_t *generator, uint32_t pin,
-    uint32_t pixels, uint32_t bytes)
+static bool
+panel_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	smlm_hub75_t *const panel = generator->port->panel;
+	smlm_hub75_t *const panel = panel_of(generator);
 
-	(void)pin;
-	(void)pixels;
 	(void)bytes;
 	smlm_hub75_dark();
 	atomic_store(&panel->running, 0);
@@ -228,6 +224,11 @@ smlm_color_led_darken(smlm_color_led_generator_t *generator, uint32_t pin,
 	}
 	return (false);
 }
+
+const smlm_color_led_functions_t smlm_hub75_functions = {
+	.store = panel_store, .off = panel_off,
+	.start = panel_start, .darken = panel_darken,
+};
 
 /*
  * The DMA is in the new list, which leads to itself alone: the shown frame becomes
@@ -252,23 +253,23 @@ change_frames(smlm_hub75_t *panel)
 void
 smlm_hub75_interrupted(smlm_hub75_t *panel)
 {
-	const smlm_hub75_transfer_t *last;
+	smlm_hub75_end_t end;
 
 	/* The list is still to run, so the next looks find that it does not. */
 	if (smlm_hub75_block_failed()) {
 		smlm_hub75_dark();
 		return;
 	}
-	last = smlm_hub75_block_ended();
-	if (last == NULL)
+	end = smlm_hub75_block_ended(&drawn_frame(panel)->list);
+	if (end == SMLM_HUB75_NO_END)
 		return;
 	atomic_store(&panel->alive, 1);
 	/*
-	 * The DMA reads a link before it needs it, so the first list that ends after
-	 * a show may be the old one, and go round once more.  Only the program's
-	 * list is proof, and only a show sends it.
+	 * The first list that ends after a show may be the old one, and go round once
+	 * more, where the DMA had read its link before.  Only the program's list is
+	 * proof, and only a show sends it.
 	 */
-	if (last == &drawn_frame(panel)->list[LAST])
+	if (end == SMLM_HUB75_END_IN)
 		change_frames(panel);
 }
 
@@ -281,7 +282,8 @@ smlm_hub75_look(smlm_hub75_t *panel)
 {
 	if (atomic_load(&panel->running) == 0)
 		return (true);
-	if (smlm_hub75_block_ended() != NULL)
+	if (smlm_hub75_block_ended(&drawn_frame(panel)->list) !=
+	    SMLM_HUB75_NO_END)
 		atomic_store(&panel->alive, 1);
 	return (atomic_exchange(&panel->alive, 0) != 0);
 }

@@ -47,19 +47,18 @@
 const uint64_t smlm_rp2040_run_deadline_us = SMLM_RP2040_RUN_DEADLINE_US;
 
 enum {
-	COLUMNS = SMLM_PANEL_COLUMNS,
-	ROWS = 32,
-	PAIRS = ROWS / 2,
-	CLOCKS = COLUMNS + 2,
+	COLUMNS = SMLM_HUB75_COLUMNS,
+	ROWS = SMLM_HUB75_ROWS,
+	PAIRS = SMLM_HUB75_PAIRS,
+	CLOCKS = SMLM_HUB75_CLOCKS,
 	LATCHED = COLUMNS - 1,	/* the clock of the latch, the last column's */
 	LIT = 8,		/* clocks, from the second on */
 	CORNER = 4,		/* the side of a corner's square */
 	CHANNELS = 2,		/* of the block */
 };
-static_assert(PAIRS * CLOCKS == SMLM_HUB75_PLANE_WORDS);
 
 /* The color lines of the upper half, by what this panel lights with each. */
-enum { RED = 1 << 0, BLUE = 1 << 1, GREEN = 1 << 2, LOWER_SHIFT = 3 };
+enum { RED = SMLM_HUB75_RED, BLUE = SMLM_HUB75_GREEN, GREEN = SMLM_HUB75_BLUE };
 
 /* One plane, for every place of the list. */
 alignas(uint32_t) static uint16_t words[PAIRS][CLOCKS];
@@ -89,15 +88,15 @@ draw(void)
 
 		for (uint32_t clock = 0; clock < CLOCKS; clock++) {
 			uint32_t word = (clock <= LATCHED ? before : pair) <<
-			    SMLM_PANEL_ADDRESS;
+			    SMLM_HUB75_ADDRESS_SHIFT;
 
 			if (clock < COLUMNS)
 				word |= color_at(clock, pair) |
-				    color_at(clock, pair + PAIRS) << LOWER_SHIFT;
+				    color_at(clock, pair + PAIRS) << SMLM_HUB75_LOWER_SHIFT;
 			if (clock == LATCHED)
-				word |= 1u << SMLM_PANEL_LATCH;
+				word |= SMLM_HUB75_LATCH;
 			if (clock < 1 || clock >= 1 + LIT)
-				word |= 1u << SMLM_PANEL_DARK;
+				word |= SMLM_HUB75_DARK;
 			words[pair][clock] = (uint16_t)word;
 		}
 	}
@@ -117,8 +116,9 @@ wait_us(uint32_t time)
 
 /*
  * The look, an alarm of the timer that comes more often than a refresh ends: counts
- * the ends, gives the words the line at the first one that is known to be this list's,
- * and turns the panel dark for good once none has come for the time of several.  It does nothing for the sending.
+ * the ends, gives the words the line at the first one that is known to be this
+ * list's, and turns the panel dark for good once none has come for the time of
+ * several.  It does nothing for the sending.
  */
 #define	LOOK_US		5000u
 #define	STALLED_US	50000u
@@ -141,7 +141,7 @@ smlm_rp2040_device_irq(void)
 		return;
 	end = smlm_hub75_block_ended(&picture);
 	if (end != SMLM_HUB75_NO_END) {
-		if (end == SMLM_HUB75_END_INTO && !lit) {
+		if (end == SMLM_HUB75_END_IN && !lit) {
 			lit = true;
 			smlm_hub75_block_light();
 		}
@@ -196,6 +196,17 @@ read_released(bool *against_down, bool *against_up)
 	smlm_panel_hold_dark();
 }
 
+/* That no clock waited for the DMA, and no word came to a full queue. */
+#define	QUEUE_FAULTS							\
+	(1u << PIO_FDEBUG_TXSTALL_LSB | 1u << PIO_FDEBUG_TXOVER_LSB)
+static void
+hold_queue(void)
+{
+	const uint32_t faults = pio1_hw->fdebug & QUEUE_FAULTS;
+
+	hold("faults of the queue", faults, faults == 0);
+}
+
 /* The minute, by the refreshes that the look counted, each to a thousandth. */
 static void
 hold_minute(void)
@@ -203,23 +214,18 @@ hold_minute(void)
 	const uint32_t minute = 60000000u;
 	const uint32_t due = (uint32_t)((uint64_t)minute * SMLM_HUB75_CLOCK_HZ /
 	    ((uint64_t)SMLM_HUB75_TRANSFERS * SMLM_HUB75_PLANE_WORDS * 1000000u));
-	const uint32_t stalls = 1u << PIO_FDEBUG_TXSTALL_LSB;
-	const uint32_t overflows = 1u << PIO_FDEBUG_TXOVER_LSB;
-	uint32_t from, seen, flags;
+	uint32_t from, seen;
 
-	pio1_hw->fdebug = stalls | overflows;
+	pio1_hw->fdebug = QUEUE_FAULTS;
 	from = ends;
 	wait_us(minute);
 	seen = ends - from;
-	flags = pio1_hw->fdebug;
 	hold("refreshes in 60 s", seen,
 	    seen >= due - due / 1000 && seen <= due + due / 1000);
 	hold("the list stood still", stalled, !stalled);
 	hold("the DMA met an error", smlm_hub75_block_failed(),
 	    !smlm_hub75_block_failed());
-	hold("a clock waited for the DMA", flags & stalls, (flags & stalls) == 0);
-	hold("the DMA wrote past the queue", flags & overflows,
-	    (flags & overflows) == 0);
+	hold_queue();
 }
 
 /*
@@ -302,6 +308,14 @@ run_case(void)
 	/* A plane takes 15840 cycles, of which the queue spares the first some 240. */
 	hold_stops("most readings of a stop anywhere", &picture, 200, 37);
 	hold_stops("most readings of a stop between planes", &picture, 15200, 1);
+	/* What so many starts and stops have left of the queue, over some refreshes. */
+	smlm_hub75_block_start(&picture);
+	wait_us(1000);
+	pio1_hw->fdebug = QUEUE_FAULTS;
+	wait_us(50000);
+	hold_queue();
+	(void)smlm_hub75_block_stop();
+	smlm_hub75_block_plane(&link, 0, words[0]);
 	smlm_hub75_block_link(&link, &link);
 	link.planes[0] = link.link;
 	hold_stops("most readings of a stop in a link", &link, 200, 1);
