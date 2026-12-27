@@ -279,7 +279,7 @@ A table under `[bluetooth.service]` is a service whatever it is called. In a ser
 
 ### What a characteristic is
 
-A characteristic's **state** is its value, from no bytes to as many as its line states; the count of the phone's writes; and what it owes a phone that asked to be told. It lies in the driver's storage, outside every arena (section 30). From the start of the apps, and after each reset, the value is the line's first value, no bytes where it states none, the count is zero, and nothing is owed.
+A characteristic's **state** is its value, from no bytes to as many as its line states; the count of the phone's writes; and what it owes a phone that asked to be told. It lies in the characteristic's place (section 13, "A place's storage"), which a Zephyr context writes as section 30 says. From the start of the apps, and after each reset, the value is the line's first value, no bytes where it states none, the count is zero, and nothing is owed.
 
 | Operation | Answers |
 |---|---|

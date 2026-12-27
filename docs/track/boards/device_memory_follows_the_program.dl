@@ -1,0 +1,45 @@
+item(id: :device_memory_follows_the_program, title: "No kind of device, no driver and no library costs a program memory unless the program names it", severity: :medium) {
+  tag(name: :design).
+  asks(question: "May a part's line in the project file state the size of its room, as room = 1024? Recommended: not in 0.1. Design 13 lets a place's size follow a parameter, as a strip's frame follows pixels, so the key would add no mechanism; it would lengthen the longest turn of the bus for every holder, and no part that was read needs more than 65 bytes. It is wanted when a display's library sends long runs.").
+  body(text: """
+    The owner's words, 27 December 2026: "maybe we make it so if you don't include/use SPI lib,
+    memory isn't taken", and "likewise for other libraries/drivers". Design 13, "A place's
+    storage", is the rule: what a driver keeps for one device is reserved by the load that binds
+    the device, from the memory of the app that asked, and no driver's C declares it. Plan
+    section W2 converts the kinds that exist; SPI is built so from W1.3.
+    Libraries in SM keep the rule already (design 37): blink builds to 280 bytes alone and with
+    seven unused libraries named, with one SHA-256, and to 304 with two functions of button used.
+    What a library costs unused is build time, since its top-level values are evaluated.
+    Bytes, read in link maps; "moves" is what leaves the firmware's own data for the program
+    that names the device, "stays" what every program still pays.
+    KB2040, commit 1c683ca7e, Arm Toolchain for Embedded 23.1.0, arena 166,920 bytes:
+      strips and the board's LED: moves 2,060 (the frames); stays 88 and 1,057 of code in SRAM;
+      I2C: moves 352 (four slots of 56, four rooms of 32); stays 108 and 2,074 of code;
+      input pins: stays 120 (30 ready flags) and 257 of code;
+      output pins: moves 30; stays 144 of code;
+      PWM: moves 30; stays 64 (the counters) and 952 of code;
+      analog: moves 8; stays 215 of code;
+      SPI, computed: 312 for each part named; stays about 90 and under 1,000 of code.
+    In all 2,480 bytes move, and 380 bytes of data and 4,699 of code stay, 3% of the arena.
+    Reasons for what stays: a ready flag may be set after an engine's life and lies in no arena;
+    a handler finds its unit's state without an argument; code lies in SRAM where a run or a
+    handler reaches it (design 23), and loading it for the program that names its kind would
+    need relocatable firmware code and a loader (rp2040_hot_code_alone_in_ram is the remedy).
+    The firmware's own console, loader and report stay: they serve every program.
+    nRF54L15 on Zephyr, commit 862fe8a41: Bluetooth 8,752 of ours (3,336 the state of the
+    characteristics and the advertisement, which moves; 5,416 the table of attributes and the
+    worker's stack, to be decided in design 31); temperature 781; input flags 300; PWM 219;
+    pins 111; analog 26. Zephyr's own Bluetooth memory is fixed by its build and not ours to
+    give. micro:bit on Zephyr, a build of 26 December 2026: I2C 848, of which 704 move;
+    temperature 901; input flags 168; pins 66. The Zephyr boards' arenas are arrays of a fixed
+    size, so a row there raises the figure by what it freed.
+    Not measured: the RP2350's boards, the panel's planes among them, and the Alif board.
+    The record of these figures is owed to the records repo with plan row W2.1.
+    The public header states that a device's state lies outside every arena, and smlm_init
+    refuses one inside; both lag behind design 13 until W2.1, which also reads spec/budget and
+    spec/ownership for the same statement.
+  """).
+  idea(name: :rooms_in_the_app, claim: "Rooms taken from the app's reservation give a program that names no bus at least 768 bytes back on the RP2040, for less code in RAM than that; a build of the SPI driver both ways and its link maps settle it", verdict: :untested, evidence: "").
+  idea(name: :record_rows_by_load, claim: "The record of what is bound, sized by the board's table, takes about 2.8 KB of the KB2040's arena from a program that names nothing (49 rows of 48 bytes and their values, computed); reserving a binding's row with its place gives it back. The engine's tables under each ready-made board's table against a table of one entry settle it", verdict: :untested, evidence: "").
+  idea(name: :bluetooth_table_as_places, claim: "The table of attributes and the worker's stack of the Zephyr boards' Bluetooth, 5,416 bytes, can be made for the program that names a characteristic; design 31 read for what Zephyr's host keeps an address of settles it", verdict: :untested, evidence: "").
+}

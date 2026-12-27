@@ -274,6 +274,13 @@ Read as data for section 38 on 26 December 2026, each fetched over HTTPS; nothin
 - **W9** · ILI Technology · [ILI9341 specification](https://cdn-shop.adafruit.com/datasheets/ILI9341.pdf), V1.11, `ILI9341_DS_V1.11.pdf`, the maker's document as Adafruit hosts it (SHA-256 `a9bbfdf6d078f54a6aca7a56cba91246905358d3a4ed738817bfd3f582b5741c`): 7.1.9, the data or command bit and the select's falling edge; 7.1.12, a pause behind a whole byte; 18.3.4, the clock's cycle while written and while read.
 - **W10** · Texas Instruments · [ADS7846 data sheet](https://www.ti.com/lit/ds/symlink/ads7846.pdf), SBAS125H, revised January 2005 (SHA-256 `2bb9324ddfaf59022d21d0dc65c6f1ba1469db5ae73dc2c6a1e6071abf9e9f8c`): table III, a control byte that starts with the first high bit on the input; table VI, the select's times.
 
+Read as data for section 13's storage of a place on 27 December 2026, each fetched over HTTPS; nothing of them is copied or run.
+
+- **W11** · [MicroPython · micropython](https://github.com/micropython/micropython), tag `v1.26.0`: `ports/rp2/machine_uart.c` (SHA-256 `20d1b6c025fb44a83f17a864a716e9458a5d37efb877ca35e928fdf83bdb4ab9`), lines 67 to 69, the bounds of a ring; 370 to 395, the sizes that the program states; 436 to 442, the rings allocated and kept in the port's state.
+- **W12** · the same tag: `ports/rp2/machine_spi.c` (SHA-256 `2a755db047cb754eb59c3786fb9e9c17223bb89de4376920c68b230b8ce47122`), line 109, the two buses as constants of the firmware; 265 to 277, DMA channels claimed for one transfer.
+- **W13** · [Adafruit · circuitpython](https://github.com/adafruit/circuitpython), commit `e61469520a8fb0843008ea192edf89a7b27d2831`: `ports/raspberrypi/common-hal/busio/UART.c` (SHA-256 `3c55a125385f1f543e0baf0d62ea233f6c429952a386696ebbbc966e65363d72`), lines 100 to 168, the receiver's ring given or allocated at the size asked for; 194, its release.
+- **W14** · [Zephyr Project · Zephyr](https://github.com/zephyrproject-rtos/zephyr), commit `41d10b59730406bbab4ca9f1fbbe9e96aafb4966`, the tag v4.5.0 of [H53]: `drivers/spi/spi_pl022.c` (SHA-256 `a126dadb2303314cd3b4ad355e3354de24bad870fceab4e56c6144c915baa4e0`), lines 1019 to 1040, the data of each enabled instance; 809, a transfer on the caller's buffers; 308 to 309, two words of the driver's own.
+
 ## What a program says
 
 Read as data for section 39 on 27 December 2026, each file fetched over HTTPS at the commit that the named release tag points to; nothing of them is copied or run.

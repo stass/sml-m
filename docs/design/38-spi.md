@@ -7,7 +7,7 @@
 - **Every part names its select pad, and the bus's driver alone moves it, low for exactly one exchange.** The load gives the pad to the device alone, so no program holds a select and at most one bound part listens at a time.
 - **An exchange is write, then read**, with zeros on the out line while the reply comes in.
 - **The project file states what is wired:** the bus `SPI`, the select pad, the part's fastest clock and the clock's mode, with 1 MHz and mode 0 where the last two are left out.
-- **A device's room is the span that its controller sends from and receives into**, so nothing is copied between the program and the wire. What is larger goes in several exchanges.
+- **A device's room is the span that its controller sends from and receives into**, so nothing is copied between the program and the wire. What is larger goes in several exchanges. The room is reserved with the program that names the part: a program without SPI has none.
 
 ## Context and requirements
 
@@ -117,7 +117,7 @@ A bus is one unit with a place for each part, held as any devices are: by one pr
 
 ### The room
 
-**The room is a figure of the board's entry**, the same for each place, in storage that the board's C declares outside the arenas (section 13, "Operations and lent bytes"). The program's builder writes into it in place (section 7, "Writers"), the controller clocks the bytes out of it and the reply into it, and the reply is lent where it lies. The room is no smaller than the longest exchange that a served part takes whole, a card reader's 65 bytes [W8, 8.1.2.2, 8.3]; a larger one buys fewer exchanges of a long run, and nothing else.
+**The room's size is a figure of the board's entry**, the same for each place. The room itself is part of the device's place, with the unit's slot for the part, reserved with the program that names the part and for as long as the engine lives (section 13, "A place's storage"): a program with one part has one room, a program without SPI has none, and a room that the controller still fills behind its holder's end is still that part's. The program's builder writes into it in place (section 7, "Writers"), the controller clocks the bytes out of it and the reply into it, and the reply is lent where it lies. The room is no smaller than the longest exchange that a served part takes whole, a card reader's 65 bytes [W8, 8.1.2.2, 8.3]; a larger one buys fewer exchanges of a long run, and nothing else.
 
 **No operation answers the room.** `I2c.device` has none either: a person reads the figure on the kind's page, and a `count` above it is refused as `TooLarge`. Only a library that sends a long run in pieces needs to ask, and the first one, a display's, decides the operation for both kinds at once (tracker `i2c_room`).
 
@@ -191,6 +191,7 @@ Each case is paired with a seeded fault that it must catch.
 - **The pad, at load**, each case one change to an admitted selection: a select that the board lacks; one outside the app's list; one whose entry admits `release` alone; one that another app's pin holds, and a pin asked on a bound select; two parts with one select, under the pad's two names too; a select that is a pad of its own bus; a binding of policy whose app is left out, which keeps its select. Seeded: the pad left out of the record; pads compared by their names; the entry's ends not asked. The fuzz target of admission gains requests with a pad.
 - **The project file and the program of "The surface"**, against the fake with a script of a converter's answers, in the evaluator and compiled. The knob's image states 1,000,000 and 0, and a line without `select` is refused with the key named. Seeded: a default left for the loader; a script whose second bit is 1, which the pattern must refuse.
 - **Each controller**, on a host over a model of its block, held to the cases above, and on its board. The model drops a byte that is not taken in time, as the block does: at the entry's fastest rate none is dropped. Seeded: the fastest rate left out of the entry, after which a transfer never reports; a transfer that ends one byte early, told as whole. On the board: the out pad wired to the in pad, at the slowest and at the fastest rate; whole rooms at the fastest rate while every other user of the DMA in that firmware works, with no byte lost; the select's times; and a firmware whose turn is seeded never to report, which is reset.
+- **The memory of a program that names no part** is the same with the bus in the board's table and without it, but for the bytes of section 23's list: on a host by section 13's counting test with this kind's entry, and on each ready-made board by the arena in the link maps with and without the bus. Seeded: a room that the controller's C declares.
 
 ## Costs
 
@@ -198,6 +199,7 @@ Each case is paired with a seeded fault that it must catch.
 |---|---|---|
 | An exchange accepted, an answer taken, the end of a holder | Section 13's for a fill, a take and a reset. Nothing is copied: the builder writes each byte once, into the room, and the reply is read in place | The same; an exchange that only sends could do without the take (tracker `spi_unmeasured`) |
 | An exchange on the wire | With DMA, two interrupts whatever the length, one after what was sent and one at the end; one where it only sends or only receives. No timer | One interrupt |
+| A part named in a project file | One place, the unit's slot and the room, from the program's memory; nothing for a part that no program names | The same |
 
 The check is one comparison in each pass of the firmware's loop. **The counting tests**, in the gate, fail above these figures, for one byte each way and for a whole room. Over the unit and a scripted controller: the transfer sends from the room's own address and receives into it, and the kind's driver and the unit move no byte of it. Seeded: a driver that sends from a second buffer. Over the model of each controller's block: two interrupts, and one for an exchange that only sends. Seeded: an interrupt for each filling of the controller's queue.
 
@@ -219,9 +221,9 @@ The check is one comparison in each pass of the firmware's loop. **The counting 
    - two words that only the writer of a driver meets: `finish`, for "an exchange on the wire is finished when its program stops", and `pad`, for a setting that names a pin of the board.
 
    The other words are I2C's.
-2. **The memory on the RP2040's boards** (tracker `spi_rp2040_memory`; section 23 has the figures, computed). SPI takes memory that the ready-made firmware promises to programs today, 163 KiB.
-   - *Small, chosen:* three SPI parts at a time and 256 bytes in one exchange. Programs keep 161 KiB. A knob, a card reader and a small display work together. A full picture of a color display of 320 by 240 pixels goes out in 600 pieces, three to four a second, and one part keeps the others waiting for about 50 ms.
-   - *Large:* four parts and 1,024 bytes in one exchange. Programs keep 157 KiB. The picture goes out in 150 pieces, five to six a second, and the longest wait is about 200 ms.
+2. **The memory on the RP2040's boards** (tracker `spi_rp2040_memory`; section 23 has the figures, computed). The owner chose the small bus, and said the same day, 27 December 2026, that a program which does not use SPI is not to pay for its memory. Both hold: a part's slot and room are reserved with the program that names the part (section 13, "A place's storage"), and a program without SPI keeps the 163 KiB that the firmware promises. What every program pays is the controller's code in SRAM, under 1 KB, and some 90 bytes of the bus's state.
+   - *Small, chosen:* three SPI parts at a time and 256 bytes in one exchange. A program pays 312 bytes for each part that it names. A knob, a card reader and a small display work together. A full picture of a color display of 320 by 240 pixels goes out in 600 pieces, three to four a second, and one part keeps the others waiting for about 50 ms.
+   - *Large:* four parts and 1,024 bytes in one exchange. A program pays 1,080 bytes for each part that it names. The picture goes out in 150 pieces, five to six a second, and the longest wait is about 200 ms.
 
 **Open beside those:** all but three of the 31 parts are placed by their libraries, and the SD card's specification is unread, since its publisher asks a reader to accept a license first, which is the owner's to answer when a card's library is wanted (tracker `spi_parts_unverified`). Unmeasured on the RP2040: that no byte is lost at the fastest rate, the bytes of SRAM, and the time between two exchanges of a run (tracker `spi_unmeasured`). Other controllers are read with their ports, each for what could keep a transfer of it from its end. `spec/image` and `spec/budget` have no parameter of the type `pad` (tracker `spi_specs_lag`).
 
