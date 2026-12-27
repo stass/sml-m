@@ -100,9 +100,10 @@ load_phase(id: :bindings, rank: 8).
 # whose outcomes are `required_app_does_not_fit` and `optional_app_left_out`;
 # `setting_not_admitted` judges each need, the rules from `need_unbound` to
 # `requested_identity_in_use` are those that decide a need which policy leaves
-# open, `row_finds_no_room` refuses an app for memory at a need, policy's or a
-# request's, that all of these pass, and `unit_check_refused` judges the needs of
-# an app together once each is bound; their outcomes are
+# open, but for `row_finds_no_room`, which refuses an app for memory at a need,
+# policy's or a request's, whose entry is known, before what the request states is
+# judged in the row, and `unit_check_refused` judges the needs of an app together
+# once each is bound; their outcomes are
 # `required_app_device_refused` and `optional_app_device_refused`. Of a value,
 # a case states a number, the length of a string of bytes and the pad that a
 # parameter names, and it states no end policy of its own, so none breaks
@@ -132,15 +133,15 @@ load_rule(rule: :figure_above_ceiling, phase: :policy, rank: 18).
 load_rule(rule: :cap_without_period, phase: :policy, rank: 19).
 load_rule(rule: :need_unbound, phase: :policy, rank: 20).
 load_rule(rule: :request_finds_no_entry, phase: :policy, rank: 21).
-load_rule(rule: :requested_value_refused, phase: :policy, rank: 22).
-load_rule(rule: :requested_pad_finds_no_entry, phase: :policy, rank: 23).
-load_rule(rule: :requested_end_refused, phase: :policy, rank: 24).
-load_rule(rule: :requested_pad_end_refused, phase: :policy, rank: 25).
-load_rule(rule: :firmware_unit_requested, phase: :policy, rank: 26).
-load_rule(rule: :requested_pin_in_use, phase: :policy, rank: 27).
-load_rule(rule: :requested_places_taken, phase: :policy, rank: 28).
-load_rule(rule: :requested_identity_in_use, phase: :policy, rank: 29).
-load_rule(rule: :row_finds_no_room, phase: :policy, rank: 30).
+load_rule(rule: :row_finds_no_room, phase: :policy, rank: 22).
+load_rule(rule: :requested_value_refused, phase: :policy, rank: 23).
+load_rule(rule: :requested_pad_finds_no_entry, phase: :policy, rank: 24).
+load_rule(rule: :requested_end_refused, phase: :policy, rank: 25).
+load_rule(rule: :requested_pad_end_refused, phase: :policy, rank: 26).
+load_rule(rule: :firmware_unit_requested, phase: :policy, rank: 27).
+load_rule(rule: :requested_pin_in_use, phase: :policy, rank: 28).
+load_rule(rule: :requested_places_taken, phase: :policy, rank: 29).
+load_rule(rule: :requested_identity_in_use, phase: :policy, rank: 30).
 load_rule(rule: :unit_check_refused, phase: :policy, rank: 31).
 load_rule(rule: :process_block_too_large, phase: :capacity, rank: 32).
 load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 33).
@@ -210,6 +211,7 @@ design_constant(name: :restart_limit_most, value: 16).
 design_constant(name: :restart_window_least_ms, value: 1).
 design_constant(name: :turn_size, value: 512).
 design_constant(name: :arena_align, value: 8).
+design_constant(name: :string_bytes_most, value: 255).
 
 # ---------------------------------------------------------------------------
 # Board description.
@@ -880,14 +882,17 @@ counted_bytes(need: d, bytes: n * c) if
 
 # `row` is the device's row in the record of what is bound: a base, a value for
 # each parameter of the kind and behind them the strings, one after another at the
-# lengths that the binding states, in whole values. `place` is the storage
+# lengths that the binding states, in whole values. A length past that of every
+# declaration, which no entry admits, and a string for a parameter that is none add
+# nothing: what is refused as soon as it is judged sizes no row. `place` is the storage
 # of its place, 0 where the entry states none. Each is rounded up to the alignment
 # of an arena by itself.
 relation binding_size(need: need, row: integer, place: integer) lone per need.
 binding_size(need: d, row: (b + (k + (s + w - 1) / w) * w + a - 1) / a * a, place: (f + c + a - 1) / a * a) if
   stated_entry(need: d, by: x, entry: e), board_entry(id: e, kind: t),
   device_kind(id: t, parameters: k),
-  s = sum(n) { stated_string(need: d, by: x, bytes: n) },
+  design_constant(name: :string_bytes_most, value: g),
+  s = sum(n) { stated_string(need: d, by: x, parameter: p, bytes: n), entry_string(entry: e, parameter: p), n <= g },
   f = sum(n) { place_storage(entry: e, fixed: n) },
   c = sum(n) { counted_bytes(need: d, bytes: n) },
   size(name: :device_row, bytes: b), size(name: :row_value, bytes: w),
@@ -1172,25 +1177,31 @@ rows_through(need: d, bytes: b) if
   b = sum(r) { need(id: c, app: a, index: y), y <= x, binding_size(need: c, row: r) }.
 
 # The load decides an app's needs in that order until the first that is refused,
-# and none where a setting refuses the app.
+# and none where a setting refuses the app. A need is bound that has its row and
+# passes the rules on what its request states and takes.
 relation need_reached(need: need).
 need_reached(need: d) if
   need_step(need: d, place: 1), need(id: d, app: a), not setting_refused(app: a).
 need_reached(need: d) if
-  row_lent(need: c), need_step(need: c, rank: n, place: i), j = i + 1,
+  need_bound(need: c), need_step(need: c, rank: n, place: i), j = i + 1,
   need_step(need: d, rank: n, place: j).
 relation request_reached(step: integer).
 request_reached(step: k) if request_step(step: k, need: d), need_reached(need: d).
 
-# A need that is bound, by policy or by its request, gets the room of its row
-# behind the rows of the app's earlier needs: `amount` is what those and the apps
-# admitted before hold of the arena with it.
 relation need_bound(need: need).
-need_bound(need: d) if need_reached(need: d), device_binding(need: d).
+need_bound(need: d) if row_lent(need: d), device_binding(need: d).
 need_bound(need: d) if request_bound(step: k), request_step(step: k, need: d).
+
+# A need whose entry is known, by policy or by its request, gets the room of its
+# row behind the rows of the app's earlier needs, before a value of the request is
+# judged: the row is where each is read to. `amount` is what those rows and the
+# apps admitted before hold of the arena with it.
+relation need_placed(need: need).
+need_placed(need: d) if need_reached(need: d), device_binding(need: d).
+need_placed(need: d) if request_reached(step: k), requested(step: k), request_step(step: k, need: d).
 relation row_room(need: need, rank: integer, amount: integer, supply: integer) lone per need.
 row_room(need: d, rank: n, amount: u + r, supply: s) if
-  need_bound(need: d), need_step(need: d, rank: n), l = n - 1, rows_through(need: d, bytes: r),
+  need_placed(need: d), need_step(need: d, rank: n), l = n - 1, rows_through(need: d, bytes: r),
   placement(line: :device_rows, memory: m), used(rank: l, memory: m, amount: u),
   arena_supply(memory: m, supply: s).
 relation row_lent(need: need).
@@ -1202,7 +1213,7 @@ row_lent(need: d) if row_room(need: d, amount: u, supply: s), u <= s.
 relation request_compared(step: integer, through: integer, taken: integer,
                           clashes: integer) lone per (step, through).
 request_compared(step: k, through: 0, taken: n, clashes: 0) if
-  request_reached(step: k), requested(step: k, entry: e),
+  row_lent(need: d), request_step(step: k, need: d), requested(step: k, entry: e),
   n = count { device_binding(entry: e) }.
 request_compared(step: k, through: j, taken: n + p, clashes: c + x) if
   request_compared(step: k, through: i, taken: n, clashes: c), j = i + 1,
@@ -1219,14 +1230,18 @@ request_bound(step: k) if
   not request_barred(step: k).
 
 # The refusal of an app for a need, one row for each rule the need breaks. A row
-# that finds no room refuses its app for memory, before the app's demand is made.
+# that finds no room refuses its app for memory, before the app's demand is made,
+# and no rule judges what the request states then.
 relation device_refusal(app: app, rank: integer, need: need, rule: load_rule)
   lone per (need, rule).
 device_refusal(app: a, rank: n, need: d, rule: x) if
-  request_reached(step: k), request_barred(step: k, rule: x),
+  request_reached(step: k), not requested(step: k), request_barred(step: k, rule: x),
   request_step(step: k, need: d, rank: n), load_order(app: a, rank: n).
 device_refusal(app: a, rank: n, need: d, rule: x) if
-  request_reached(step: k), request_stands(step: k, earlier: j),
+  row_lent(need: d), request_barred(step: k, rule: x),
+  request_step(step: k, need: d, rank: n), load_order(app: a, rank: n).
+device_refusal(app: a, rank: n, need: d, rule: x) if
+  row_lent(need: d), request_stands(step: k, earlier: j),
   request_clash(step: k, earlier: j, rule: x),
   request_step(step: k, need: d, rank: n), load_order(app: a, rank: n).
 device_refusal(app: a, rank: n, need: d, rule: :requested_places_taken) if
@@ -1242,12 +1257,12 @@ device_refusal(app: a, rank: n, need: d, rule: :row_finds_no_room) if
 device_refusal(app: a, rank: n, need: d, rule: :setting_not_admitted) if
   setting_refused(need: d, app: a), load_order(app: a, rank: n).
 
-# The entries each of whose needs is bound and has its row.
+# The entries each of whose needs is bound.
 relation needs_bound(rank: integer).
 needs_bound(rank: n) if
   load_order(app: a, rank: n), not need(app: a).
 needs_bound(rank: n) if
-  row_lent(need: d), need_step(need: d, rank: n, place: m), load_order(app: a, rank: n),
+  need_bound(need: d), need_step(need: d, rank: n, place: m), load_order(app: a, rank: n),
   m = count { need(app: a) }.
 
 # What the check of a unit is handed when the needs of the entry of a rank are

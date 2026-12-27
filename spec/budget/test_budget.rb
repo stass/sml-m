@@ -889,9 +889,9 @@ class BudgetTest < Minitest::Test
   # and of the rules on a need that policy leaves open.
   OUTCOMES = %i[required_app_does_not_fit required_app_device_refused optional_app_device_refused].freeze
   NEED_RULES = %i[
-    setting_not_admitted need_unbound request_finds_no_entry requested_value_refused
+    setting_not_admitted need_unbound request_finds_no_entry row_finds_no_room requested_value_refused
     requested_pad_finds_no_entry requested_pad_end_refused firmware_unit_requested
-    requested_pin_in_use requested_places_taken requested_identity_in_use row_finds_no_room
+    requested_pin_in_use requested_places_taken requested_identity_in_use
     unit_check_refused
   ].freeze
 
@@ -1060,6 +1060,14 @@ class BudgetTest < Minitest::Test
     assert_equal [24 + (4 * 8) + 24, 0], rows.fetch(:logger_clock)
   end
 
+  # A length that no declaration admits sizes no row, so the request is refused for
+  # its value where the row without it has room.
+  def test_a_hostile_length_sizes_no_row
+    states = [:add, "stated_string(need: :logger_clock, by: :request, parameter: 0, bytes: 256)."]
+    refused = [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_clock, x: :requested_value_refused }], *admits(:sensor)]
+    assert_equal refused, edited_findings([:add, "#{BUS_STRING} #{POLICY_STATES}"], states, self.class.leaves(8088 + 8 + 32))
+  end
+
   # The rows and the places are lines of the app that the needs are of, so an
   # arena of exactly the demand holds it and one a unit smaller does not.
   def test_devices_are_part_of_the_demand
@@ -1092,6 +1100,21 @@ class BudgetTest < Minitest::Test
     refused = ->(need, rule) { [[:required_app_device_refused, { a: :logger, n: 2, d: need, x: rule }], *admits(:sensor)] }
     assert_equal refused.(:logger_clock, :row_finds_no_room), edited_findings(*asks, self.class.leaves(8088 + 31))
     assert_equal refused.(:logger_led, :request_finds_no_entry), edited_findings(*asks, self.class.leaves(8088 + 32))
+  end
+
+  # A row is where the values of a request are judged: without its room the app is
+  # refused for memory, whatever the values, and with it for the first that its
+  # entry does not admit. Seeded: the values are judged without a row.
+  def test_a_row_is_lent_before_its_values_are_judged
+    asks = self.class.asks_strip(301)
+    row = 8088 + 32 + 32
+    refused = ->(rule) { [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_strip, x: rule }], *admits(:sensor)] }
+    assert_equal refused.(:row_finds_no_room), edited_findings(*asks, self.class.leaves(row + 39))
+    assert_equal refused.(:requested_value_refused), edited_findings(*asks, self.class.leaves(row + 40))
+    seeded = File.read(RULES).sub("  row_lent(need: d), request_barred(step: k, rule: x),", "  request_barred(step: k, rule: x),")
+    refute_equal File.read(RULES), seeded
+    base = Strata.program(files: [POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    refute_equal refused.(:row_finds_no_room), findings(edited([*asks, self.class.leaves(row + 39)], "values", base))
   end
 
   # A setting that its kind does not admit is the one refusal of its app: no need
