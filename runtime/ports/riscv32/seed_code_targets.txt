@@ -1,3 +1,5 @@
 # The target file of the stack bound's seeds of this core (seed_code.S).
 leaf: deep
 interrupt: deep
+# The core's own reset hands it to the core.
+smlm_hazard3_reset: smlm_hazard3_early_trap

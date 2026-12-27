@@ -6,10 +6,9 @@ MEMORY
 	FLASH (rx) : ORIGIN = 0x10000000, LENGTH = 64K
 	RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
 }
-ENTRY(reset)
 SECTIONS {
 	.once : { *(.once.*) } > FLASH
-	.text : { *(.text .text.*) } > RAM
+	.text : { *(.vectors) *(.boot.*) *(.text .text.*) } > RAM
 	.data : { *(.data) } > RAM
 	.stack (NOLOAD) : ALIGN(16) {
 		stack_limit = .;

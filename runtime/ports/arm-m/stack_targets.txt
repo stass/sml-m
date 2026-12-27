@@ -141,3 +141,7 @@ class_request: tud_cdc_line_state_cb
 # What a report asks of the radio, a pointer that a firmware without one leaves null.
 smlm_ready_report_next:
 changed:
+
+# The Hazard3's reset hands the core where every trap goes until the firmware's own
+# table is in place; it forces the reset and uses no stack.
+smlm_hazard3_reset: smlm_hazard3_early_trap

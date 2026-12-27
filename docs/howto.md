@@ -5723,7 +5723,12 @@ Run from repo root.
   otherwise). Only a handler ends in `mret` (`wrong_return`). Asm entry: `.type @function` + `.size`,
   `la sp` first on every way, no `.word` inside, ends in a jump or return, every address by a
   relocation (another section or `.option relax`), no `mepc` write, `mstatus` only cleared + put
-  back from the register it was read to. Traps = a table of >= 12 `j`; exception's handler =
+  back from the register it was read to.
+  Nested priorities: `INTERRUPTS <entry>,<table>` names the one entry that lets
+  a higher priority in, `hazard3/trap.S`, held instruction by instruction to `InterruptsEntry#form`
+  (`other_entry`: change both; only the frame's size is free; seeds `riscv32_seed_entry_<fault>` =
+  `riscv32/seed_entry.S`); its frame + the deepest handler count once per priority of `PRIORITIES`,
+  which it needs; nothing a trap reaches writes `mtvec` or the controller's priorities + thresholds; the entry's handlers = plain functions, every other trap = the exception's. Traps = a table of >= 12 `j`; exception's handler =
   a stack of its own (`SWITCH`) or none. Never
   link `--relax-gp`: lld writes its own relocation kinds 256.. cut to 8 bits, so a
   gp-relative address reads as kind 0, none (`__global_pointer$` is refused); kinds 2, 3 = an

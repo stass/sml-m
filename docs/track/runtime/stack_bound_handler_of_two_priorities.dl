@@ -1,0 +1,12 @@
+item(id: :stack_bound_handler_of_two_priorities, title: "On an Arm core the stack bound counts a handler of lines of several priorities once", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    A handler whose lines have two priorities can interrupt itself, and then stands on the stack
+    twice; runtime/ports/arm-m/stack_bound.rb (levels) counts it once. The RP2 port has one such:
+    the handler that forces the reset is the entry of every line that nothing enables, at the
+    first priority, and of the line that ends the idle's sleep, whose priority is the third and
+    whose handler never runs. It never returns, so no firmware is known to take more than its
+    bound. The Hazard3's entry is counted right, by priority (deepest_by_priority); the same
+    count for the Arm cores raises their bounds, and the stacks with them.
+  """).
+}

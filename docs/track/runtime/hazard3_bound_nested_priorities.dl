@@ -12,4 +12,11 @@ item(id: :hazard3_bound_nested_priorities, title: "The stack bound counts a RISC
     that can nest and the deepest handler of each. Until then the bound adds up the handlers of
     different entries, though none interrupts another, which is an error upward alone.
   """).
+  closed(as: :done, note: """
+    The port names the interrupts' entry and the table of its lines' handlers
+    (--interrupts), and the entry's frame counts once for each priority of the linked table,
+    before that priority's deepest handler. The bound admits one sequence of instructions as that
+    entry and refuses any other; seeds in runtime/ports/riscv32/seed_entry.S. The entry of a
+    port that does not nest is counted as before.
+  """).
 }

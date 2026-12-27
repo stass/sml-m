@@ -45,6 +45,9 @@ macro(smlm_firmware_arguments out)
 	set(${out} --objdump ${SMLM_OBJDUMP} --nm ${SMLM_NM} --mcpu ${arg_MCPU}
 	    --vectors ${arg_VECTORS} --code ${arg_CODE}
 	    --targets ${smlm_stack_bound_dir}/stack_targets.txt)
+	if(arg_INTERRUPTS)
+		list(APPEND ${out} --interrupts ${arg_INTERRUPTS})
+	endif()
 	# The run-time library of the Arm toolchain is assembly in part, which has no
 	# record of its frames.
 	if(SMLM_ARM_RUNTIMES)
@@ -63,14 +66,16 @@ macro(smlm_firmware_arguments out)
 endmacro()
 
 # smlm_stack_bound(<firmware> MCPU <cpu> VECTORS <symbol> CODE <section>,...
-#     [BOUNDARIES <symbol>,...]
+#     [INTERRUPTS <entry>,<table>] [BOUNDARIES <symbol>,...]
 #     STACK <limit>,<top> [SWITCH <handler>,<limit>,<top>]
 #     [PRIORITIES <symbol>]
 #     [ONCE <section> RUNNING <function>,... [SPARED <prefix>,...]]
 #     [IR <target>...] [SEED])
 # CODE names the sections of the port's memory script that hold code,
 # and BOUNDARIES the symbols that lie where code starts and are no code: where
-# it is copied to, or the end of what lies below.
+# it is copied to, or the end of what lies below.  INTERRUPTS names, on a core that
+# stores nothing on a trap, the entry of the interrupts of every line and the table of
+# the lines' handlers, which it calls.
 # The stacks are named by their limit and top symbols; SWITCH names the
 # handler that moves to a stack of its own; PRIORITIES names the
 # table of a byte for each interrupt line that the start hands to the interrupt
@@ -81,7 +86,7 @@ endmacro()
 # starts the names of functions that may lie there though they are reached.  A
 # SEED's check is built only by its test.
 function(smlm_stack_bound firmware)
-	cmake_parse_arguments(PARSE_ARGV 1 arg "SEED" "MCPU;VECTORS;CODE;BOUNDARIES;STACK;SWITCH;PRIORITIES;ONCE;RUNNING;SPARED"
+	cmake_parse_arguments(PARSE_ARGV 1 arg "SEED" "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;STACK;SWITCH;PRIORITIES;ONCE;RUNNING;SPARED"
 	    "IR")
 	if(NOT arg_IR)
 		set(arg_IR smlmicro)
@@ -128,14 +133,14 @@ function(smlm_stack_bound firmware)
 endfunction()
 
 # smlm_once_code(<firmware> MCPU <cpu> VECTORS <symbol> CODE <section>,...
-#     [BOUNDARIES <symbol>,...] RUNNING <function>,... [SPARED <prefix>,...]
+#     [INTERRUPTS <entry>,<table>] [BOUNDARIES <symbol>,...] RUNNING <function>,... [SPARED <prefix>,...]
 #     WRITE <file> WRITE_CONSTANTS <file>)
 # Writes the parts of the memory script that place the code that runs once and the
 # constants that only such code reads (once_code.rb), from a firmware whose link writes <its file>.map and places all
 # its code in RAM.
 function(smlm_once_code firmware)
 	cmake_parse_arguments(PARSE_ARGV 1 arg ""
-	    "MCPU;VECTORS;CODE;BOUNDARIES;RUNNING;SPARED;WRITE;WRITE_CONSTANTS" "")
+	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;WRITE;WRITE_CONSTANTS" "")
 	smlm_stack_ir(smlmicro)
 	target_link_options(${firmware} PRIVATE -Wl,--emit-relocs)
 	smlm_firmware_arguments(arguments)
@@ -161,7 +166,7 @@ endfunction()
 # outside the sections PLACED; its other arguments are smlm_once_code's.
 function(smlm_once_code_test name firmware)
 	cmake_parse_arguments(PARSE_ARGV 2 arg ""
-	    "MCPU;VECTORS;CODE;BOUNDARIES;RUNNING;SPARED;PLACED;CONSTANTS" "")
+	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;PLACED;CONSTANTS" "")
 	smlm_firmware_arguments(arguments)
 	if(arg_CONSTANTS)
 		list(APPEND arguments --constants ${arg_CONSTANTS})

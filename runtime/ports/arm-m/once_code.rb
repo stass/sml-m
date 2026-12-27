@@ -43,7 +43,7 @@
 # stack bound.
 #
 # Usage: once_code.rb --objdump PATH --mcpu CPU --nm PATH --vectors SYM
-#   --code SECTION,... [--boundaries SYMBOL,...] [--targets FILE]...
+#   [--interrupts ENTRY,TABLE] --code SECTION,... [--boundaries SYMBOL,...] [--targets FILE]...
 #   [--archive FILE]... --running FUNCTION,... --map FILE
 #   [--spared PREFIX,...]
 #   (--write FILE --write-constants FILE |

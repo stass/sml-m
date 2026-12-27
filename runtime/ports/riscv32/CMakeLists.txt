@@ -167,9 +167,31 @@ smlm_virt_script(ring_full 2 118)
 smlm_virt_script(diverge 4 120)
 smlm_virt_script(load 2 118)
 
-# The stack bound's reader of this core's code, over a small firmware whose bound
-# is known, and with one fault each, which is refused for its own reason
-# (seed_code.S).
+# The stack bound's reader of this core's code, over small firmwares whose bound is
+# known, and with one fault each, which is refused for its own reason.  One of a
+# source file, which begins at entry, the bound's arguments behind what its text must
+# say.
+function(smlm_riscv32_seed source entry seed expected)
+	set(name riscv32_${source}_${seed})
+	set(elf ${CMAKE_CURRENT_BINARY_DIR}/${name}.elf)
+	add_custom_command(OUTPUT ${elf}
+	    COMMAND ${CMAKE_C_COMPILER} --target=${CMAKE_C_COMPILER_TARGET}
+	        ${SMLM_DEVICE_FLAGS} -DSMLM_SEED_${seed} -c ${CMAKE_CURRENT_SOURCE_DIR}/${source}.S
+	        -o ${elf}.o
+	    COMMAND ${SMLM_LLD} --entry=${entry} --emit-relocs
+	        -T ${CMAKE_CURRENT_SOURCE_DIR}/seed_code.ld ${elf}.o -o ${elf}
+	    DEPENDS ${source}.S ${PROJECT_SOURCE_DIR}/ports/${SMLM_CORE}/trap.S
+	        seed_code.ld VERBATIM)
+	add_custom_target(${name} ALL DEPENDS ${elf})
+	add_test(NAME ${name} COMMAND ${SMLM_RUBY} ${shared}/stack_bound.rb
+	    --objdump ${SMLM_OBJDUMP} --nm ${SMLM_NM} --mcpu ${SMLM_CORE_MCPU}
+	    --stack stack_limit,stack_top ${ARGN}
+	    --targets ${CMAKE_CURRENT_SOURCE_DIR}/seed_code_targets.txt ${elf})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "${expected}")
+endfunction()
+
+# The calls, jumps, addresses and frames of code (seed_code.S).
 set(alone_taken "undeclared_target: the address of alone is taken")
 foreach(row IN ITEMS "none|main stack: bound 5120 bytes.*stack: bound 48 bytes"
     "far_recursion|recursion: .*far, start"
@@ -214,16 +236,6 @@ foreach(row IN ITEMS "none|main stack: bound 5120 bytes.*stack: bound 48 bytes"
     "runs_once|running_from_flash: far lies in .once.*: start > far")
 	string(REGEX REPLACE "\\|.*$" "" seed "${row}")
 	string(REGEX REPLACE "^[^|]*\\|" "" expected "${row}")
-	set(name riscv32_seed_code_${seed})
-	set(elf ${CMAKE_CURRENT_BINARY_DIR}/${name}.elf)
-	add_custom_command(OUTPUT ${elf}
-	    COMMAND ${CMAKE_C_COMPILER} --target=${CMAKE_C_COMPILER_TARGET}
-	        ${SMLM_DEVICE_FLAGS} -DSMLM_SEED_${seed} -c ${CMAKE_CURRENT_SOURCE_DIR}/seed_code.S
-	        -o ${elf}.o
-	    COMMAND ${SMLM_LLD} --emit-relocs
-	        -T ${CMAKE_CURRENT_SOURCE_DIR}/seed_code.ld ${elf}.o -o ${elf}
-	    DEPENDS seed_code.S seed_code.ld VERBATIM)
-	add_custom_target(${name} ALL DEPENDS ${elf})
 	# What the code that runs once is held against: worker reaches none of it, and
 	# start, which the last seed names as running, does.
 	set(running worker)
@@ -234,14 +246,36 @@ foreach(row IN ITEMS "none|main stack: bound 5120 bytes.*stack: bound 48 bytes"
 	if(seed STREQUAL runs_once)
 		set(running start)
 	endif()
-	add_test(NAME ${name} COMMAND ${SMLM_RUBY} ${shared}/stack_bound.rb
-	    --objdump ${SMLM_OBJDUMP} --nm ${SMLM_NM} --mcpu ${SMLM_CORE_MCPU}
-	    --vectors traps --code .text,.once --stack stack_limit,stack_top
-	    ${stack_of_exception}
-	    --targets ${CMAKE_CURRENT_SOURCE_DIR}/seed_code_targets.txt
-	    --once .once --running ${running} ${elf})
-	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
-	    "${expected}")
+	smlm_riscv32_seed(seed_code reset ${seed} "${expected}" --code .text,.once
+	    --vectors traps ${stack_of_exception} --once .once --running ${running})
+endforeach()
+
+# The interrupts' entry that lets a higher priority in (seed_entry.S).
+set(lets_in "nested_handler: a handler may let .*smlm_hazard3_interrupt > later")
+foreach(row IN ITEMS "none|main stack: bound 352 bytes"
+    "apart|main stack: bound 480 bytes" "shared|main stack: bound 688 bytes"
+    "table_at_page|main stack: bound 352 bytes"
+    "left_open|other_entry: .* where the entry's form has csrci mstatus, 0x8"
+    "undecoded|undecoded_code: smlm_hazard3_interrupt: nothing is decoded"
+    "entered|wrong_return: start goes on to a handler and is none"
+    "line_untested|other_entry: .* where the entry's form has bltz a0"
+    "state_unread|other_entry: .* where the entry's form has csrr s0, mepc"
+    "other_table|other_entry: .* where the entry's form has addi a1"
+    "handler_unmasks|main stack: bound 352 bytes"
+    "exception_unmasks|nested_handler: .*: smlm_hazard3_exception > halt"
+    "handler_lowers|${lets_in}"
+    "handler_raises|${lets_in}" "handler_returns|undecoded_code: later: csrc mepc"
+    "handler_missing|the table of handlers holds 0x0, which is no function's")
+	string(REGEX REPLACE "\\|.*$" "" seed "${row}")
+	string(REGEX REPLACE "^[^|]*\\|" "" expected "${row}")
+	set(table handlers)
+	if(seed STREQUAL other_table)
+		set(table others)
+	endif()
+	smlm_riscv32_seed(seed_entry smlm_hazard3_reset ${seed} "${expected}"
+	    --code .text
+	    --vectors smlm_hazard3_traps --priorities priorities
+	    --interrupts smlm_hazard3_interrupt,${table})
 endforeach()
 
 # The bound's seeds that every core has: of its rules (arm-m/seed_stack.c), and of

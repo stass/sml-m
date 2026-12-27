@@ -94,7 +94,7 @@
 # checked, and every input is bounded in size.
 #
 # Usage: stack_bound.rb --objdump PATH --mcpu CPU --nm PATH --vectors SYM
-#   --code SECTION,... [--boundaries SYMBOL,...] --stack LIMIT,TOP
+#   [--interrupts ENTRY,TABLE] --code SECTION,... [--boundaries SYMBOL,...] --stack LIMIT,TOP
 #   [--switch HANDLER,LIMIT,TOP] [--targets FILE]... [--archive FILE]...
 #   [--once SECTION --running FUNCTION,... [--spared PREFIX,...]]
 #   [--report FILE] ELF [IR...]
@@ -145,9 +145,16 @@ module StackBound
   # How a core enters a firmware: the stack pointer that the reset gets, and the
   # starts of its handlers: the reset's, those of the other exceptions, and those of
   # the interrupt lines by number, nil where there is none.  The stack pointer is nil
-  # where the reset's own code sets it.
-  Entries = Data.define(:stack_top, :reset, :exceptions, :lines) do
+  # where the reset's own code sets it.  exception_frame is what the core stores before a
+  # handler begins, line_frame what an entry does that calls the handlers of the lines,
+  # nil where the core enters each itself, and ways the functions that lead to one.
+  Entries = Data.define(:stack_top, :reset, :exceptions, :lines, :exception_frame, :line_frame, :ways) do
+    def initialize(exception_frame: 0, line_frame: nil, ways: [], **) = super
     def handlers = (exceptions + lines).compact.uniq
+    def by_line? = !line_frame.nil?
+
+    # The handlers that the core enters.
+    def entered = by_line? ? exceptions.uniq : handlers
   end
 
   # The code whose address the image holds: the places that hold a function's
@@ -772,22 +779,26 @@ module StackBound
   # alone; a handler that switches stacks leaves only its frame
   # on the stack it interrupted, and its whole path on the stack it switches
   # to.
-  def self.bounds(elf:, program:, entries:, main:, switch:, exception_frame:, priorities: nil)
+  def self.bounds(elf:, program:, entries:, main:, switch:, priorities: nil)
     reset = entries.reset
     switch_start = switch && program.fetch_function(switch[:handler]).start
     switched = switch && "#{switch[:handler]}'s"
     stacks = { "main" => { stack: main, roots: [] } }
     stacks[switched] = { stack: switch[:stack], roots: [] } if switch
     stacks["main"][:roots] << [reset, program.depth(reset)]
-    (entries.handlers - [reset]).each do |start|
+    (entries.entered - [reset]).each do |start|
       if start == switch_start
-        stacks["main"][:roots] << [start, exception_frame + program.frame(start)]
+        stacks["main"][:roots] << [start, entries.exception_frame + program.frame(start)]
         stacks[switched][:roots] << [start, program.depth(start)]
       else
-        stacks["main"][:roots] << [start, exception_frame + program.depth(start)]
+        stacks["main"][:roots] << [start, entries.exception_frame + program.depth(start)]
       end
     end
     raise Error, "the stack switch #{switch[:handler]} is not a handler of the vector table" if switch && stacks[switched][:roots].empty?
+    if entries.by_line?
+      stacks["main"][:roots] += deepest_by_priority(elf, entries, priorities) { |start| entries.line_frame + program.depth(start) }
+      return stacks
+    end
 
     levels(elf, entries, priorities).each do |level|
       alike = stacks["main"][:roots].select { |start, _| level.include?(start) }
@@ -796,16 +807,30 @@ module StackBound
     stacks
   end
 
+  # The deepest handler of each priority, with what the block says that it takes: an
+  # entry that calls the handlers stands once for each priority, and a handler of lines
+  # of several priorities may run in each.
+  def self.deepest_by_priority(elf, entries, priorities, &takes)
+    raise Error, "the interrupts' entry needs the lines' priorities" if priorities.nil?
+
+    of = entries.lines.zip(line_priorities(elf, entries, priorities)).group_by(&:last)
+    of.values.map { |lines| lines.map { |start, _| [start, takes.call(start)] }.max_by(&:last) }
+  end
+
+  def self.line_priorities(elf, entries, priorities)
+    bytes = elf.words(elf.fetch_symbol(priorities)).pack("V*").bytes
+    return bytes if bytes.size == entries.lines.size
+
+    raise Error, "#{priorities} has #{bytes.size} priorities for #{entries.lines.size} lines"
+  end
+
   # The handlers that share a priority, a set for each: those of interrupt lines
   # alone, whose priorities are the bytes of the linked table, a byte for each line.
   # A handler of two lines with two priorities, or of an exception too, is in none.
   def self.levels(elf, entries, priorities)
     return [] if priorities.nil?
 
-    bytes = elf.words(elf.fetch_symbol(priorities)).pack("V*").bytes
-    raise Error, "#{priorities} has #{bytes.size} priorities for #{entries.lines.size} lines" if bytes.size != entries.lines.size
-
-    of = entries.lines.zip(bytes).group_by(&:first).transform_values { |pairs| pairs.map(&:last).uniq }
+    of = entries.lines.zip(line_priorities(elf, entries, priorities)).group_by(&:first).transform_values { |pairs| pairs.map(&:last).uniq }
     others = [nil, entries.reset, *entries.exceptions]
     of.select { |start, found| found.one? && !others.include?(start) }.keys.group_by { |start| of[start] }.values
   end
@@ -816,7 +841,7 @@ module StackBound
   # reset handler.  A vector table of jumps is itself a function, whose address the
   # start hands to the core.
   def self.undeclared_targets(elf, code, taken, indirect, declared, vectors, entries)
-    tables = [elf.fetch_symbol(vectors), *indirect.dispatch_tables]
+    tables = [elf.fetch_symbol(vectors), *code.handler_tables, *indirect.dispatch_tables]
              .map { |t| t.value...(t.value + t.size) }
     names = code.functions.to_h { |f| [f.start, f.name] }
     named = declared.values.flatten.to_set
@@ -855,6 +880,8 @@ module StackBound
 
   def self.firmware(options, elf_path, ir_paths)
     reader, machine = reader(options.fetch(:mcpu))
+    raise Error, "an Arm core enters its handlers itself" if options[:interrupts] && machine == Elf::ARM
+
     elf = Elf.new(read(elf_path), code: options.fetch(:code), machine:)
     misplaced = elf.misplaced_code.map { |rule, detail| Finding.new(rule:, detail:) }
     return Firmware.new(elf:, code: nil, entries: nil, program: nil, findings: misplaced) unless misplaced.empty?
@@ -894,7 +921,7 @@ module StackBound
     stack = ->(pair) { Stack.new(limit: elf.fetch_symbol(pair[0]).value, top: elf.fetch_symbol(pair[1]).value) }
     main = stack.call(options.fetch(:stack))
     switch = options[:switch] && { handler: options[:switch][0], stack: stack.call(options[:switch][1, 2]) }
-    stacks = bounds(elf:, program:, entries:, main:, switch:, exception_frame: code.exception_frame, priorities: options[:priorities])
+    stacks = bounds(elf:, program:, entries:, main:, switch:, priorities: options[:priorities])
     initial = entries.stack_top
     raise Error, "the vector table's stack pointer 0x#{initial.to_s(16)} is not the main stack's top" unless [nil, main.top].include?(initial)
 
@@ -921,7 +948,7 @@ module StackBound
     names = options.fetch(:running)
     names = names.select { |name| linked.key?(name) } if absent
     entered = names.map { |name| firmware.program.fetch_function(name).start }
-    firmware.program.reached((entered + firmware.entries.handlers).uniq, options.fetch(:spared, []))
+    firmware.program.reached((entered + firmware.entries.handlers + firmware.entries.ways).uniq, options.fetch(:spared, []))
   end
 
   # A finding for each function that runs while a program runs and lies in the
@@ -992,6 +1019,9 @@ module StackBound
       o.on("--code SECTIONS", Array) { |v| options[:code] = v }
       o.on("--boundaries SYMBOLS", Array) { |v| options[:boundaries] = v }
       o.on("--vectors SYMBOL") { |v| options[:vectors] = v }
+      o.on("--interrupts ENTRY,TABLE") do |v|
+        options[:interrupts] = v.split(",").tap { |names| raise OptionParser::InvalidArgument, v unless names.size == 2 }
+      end
       o.on("--running FUNCTIONS", Array) { |v| options[:running] = v }
       o.on("--spared PREFIXES", Array) { |v| options[:spared] = v }
       o.on("--targets FILE") { |v| options[:targets] << v }

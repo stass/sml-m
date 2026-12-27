@@ -25,6 +25,14 @@ module StackBound
   # once.  Nothing masks an exception, so its handler, which it can interrupt itself,
   # must take a stack of its own or none.
   #
+  # A port may name one function as the entry of the interrupts of every line, with the
+  # table of the lines' handlers (--interrupts).  It alone lets a higher priority in
+  # while a handler runs, so it stands on the stack once for each priority.  That holds
+  # of its instructions as a whole, so it is read as one form (InterruptsEntry) and not
+  # by its ways.  Its handlers run with the interrupts let in and may mask them and let
+  # them in again; only which are kept back is not theirs to say.  Each handler is a
+  # function that it calls, and every other trap is an exception's.
+  #
   #   undecoded_code      bytes of a function that the assembler notes as data or the
   #                       disassembler does not decode, or an instruction that is not
   #                       read here: a jump of another kind, a call that links in
@@ -51,7 +59,10 @@ module StackBound
   #   misplaced_stack     a function that sets the stack pointer to another address than
   #                       the top of the stack that the port gives it, or does not set it;
   #   exception_stack     an exception's handler that uses the stack it came on;
-  #   nested_handler      a function that a handler reaches may unmask the interrupts.
+  #   nested_handler      a function that a handler reaches may unmask the interrupts,
+  #                       where the core masked them for the handler, or write a register
+  #                       that says which of them are kept back;
+  #   other_entry         the interrupts' entry is not of the one form that is read.
   class RiscvCode
     CORES = %w[rp2350-hazard3].freeze
 
@@ -59,6 +70,10 @@ module StackBound
     ADDRESS_WORD = 1 # R_RISCV_32
     ADDRESS_KINDS = Set[
       ADDRESS_WORD,
+      # Two of the linker's own, cut to a byte in the ELF: the low part, in an addition or
+      # a load and in a store, of an address within 2,048 bytes of 0, whose high part it
+      # dropped: that of a function that is declared weak and not linked.
+      2, 3,
       23, # R_RISCV_PCREL_HI20: the high part, by auipc
       26, # R_RISCV_HI20: the high part, by lui
       27, # R_RISCV_LO12_I: LOW_PART
@@ -95,14 +110,16 @@ module StackBound
     # The bytes of one jump of the table of traps, and its least number of them: the
     # highest interrupt that the core raises, an external one, has the number 11.
     TRAP_BYTES = 4
-    TRAPS = 12
+    EXTERNAL = 11
+    TRAPS = EXTERNAL + 1
 
     Instruction = Data.define(:address, :size, :mnemonic, :operands) do
       def following = address + size
       def constant = Integer(operands.last, exception: false) || raise(Error, "#{self} has no constant")
       def registers = operands.join(" ").scan(/\b(?:ra|sp|gp|tp|t\d|s\d+|a\d)\b/)
       def target = operands.last.to_s[/\A0x(\h+)\z/, 1]&.to_i(16) || raise(Error, "#{self} has no target")
-      def to_s = "#{mnemonic} #{operands.join(", ")} at 0x#{address.to_s(16)}"
+      def text = [mnemonic, operands.join(", ")].reject(&:empty?).join(" ")
+      def to_s = "#{text} at 0x#{address.to_s(16)}"
     end
 
     # The instructions of a disassembly that shows each one's bytes.
@@ -141,6 +158,9 @@ module StackBound
       CONTROL_CLEAR = /\Acsrr?ci?\z/
       # The bit of mstatus that lets the core take an interrupt.
       INTERRUPTS = 8
+      # The registers that say where an interrupt goes and which are kept back: mtvec, and
+      # the controller's of priorities, the next line and thresholds.
+      ORDER = Set["mtvec", "0xbe3", "0xbe4", "0xbe5"].freeze
       # The registers that a callee keeps, all of which a push and a pop can name.
       KEPT = /\As\d+\z/
       WORD = 4
@@ -181,9 +201,10 @@ module StackBound
 
       # frame is the most bytes that the function takes of one stack, stack the address
       # that it sets the stack pointer to, or nil, unmasks whether it may let the core
-      # take an interrupt, returns the instructions that it returns by, and ends the
-      # functions among calls that it goes on to from a stack of its own.
-      attr_reader :calls, :jumps, :register, :frame, :unmasks, :returns, :ends
+      # take an interrupt, reorders whether it may say which are kept back, returns the
+      # instructions that it returns by, and ends the functions among calls that it goes
+      # on to from a stack of its own.
+      attr_reader :calls, :jumps, :register, :frame, :unmasks, :reorders, :returns, :ends
 
       def stack = @tops.first
 
@@ -204,13 +225,13 @@ module StackBound
         @frame = 0
         @uses_first = false
         @unmasks = false
+        @reorders = false
         @returns = Set[]
         @ends = Set[]
         @tops = Set[]
         @set_by = nil
         @states = Hash.new { |all, address| all[address] = {} }
         @waiting = []
-        tile(code)
         way_to(function.start, Height.new(stack: nil, taken: 0, half: false),
                Registers.new(known: {}, strayed: false, saved: nil))
         read(*@waiting.shift) until @waiting.empty?
@@ -224,17 +245,6 @@ module StackBound
       def refuse(rule, what)
         @findings << Finding.new(rule:, detail: "#{@function.name}: #{what}")
         nil
-      end
-
-      # Whether instructions cover every byte.
-      def tile(code)
-        at = @function.start
-        code.each do |insn|
-          break unless insn.address == at
-
-          at = insn.following
-        end
-        refuse(:undecoded_code, "nothing is decoded at 0x#{at.to_s(16)}") unless at == @function.finish
       end
 
       # Goes on at an address, at a height of the stack.  What was stored below there
@@ -294,7 +304,10 @@ module StackBound
         end
       end
 
+      # A copy of the stack pointer alone takes and touches nothing.
       def uses_stack?(at)
+        return false if at.mnemonic == "mv" && at.operands.last == "sp"
+
         at.mnemonic.start_with?("cm.p") || (at.registers.include?("sp") && !(at.operands.first == "sp" && sets?(at)))
       end
 
@@ -308,6 +321,8 @@ module StackBound
           return refuse(:undecoded_code, "#{at} is not read") || []
         end
 
+        return [] if target && own_start?(at, target)
+
         uses(height)
         if target.nil? then @register << :call
         elsif @starts.include?(target) then @calls << target
@@ -315,6 +330,13 @@ module StackBound
         end
         kept = registers.known.select { |name, _| name.match?(KEPT) }
         [[at.following, height, registers.with(known: kept, strayed: true)]]
+      end
+
+      # Whether a call goes to its own first instruction, as the linker writes one of a
+      # function that is declared weak and not linked: round and round, and never on.
+      def own_start?(at, target)
+        first = @code[target]
+        target == at.address || (first&.mnemonic == "auipc" && first.following == at.address)
       end
 
       # A jump within the function, or out of it to another's start.
@@ -530,11 +552,12 @@ module StackBound
       end
 
       # A write of mstatus may unmask the interrupts, but for one that puts back what the
-      # function found there.
+      # function found there; and one of the order of interrupts may let any in.
       def control(at, registers)
         return unless at.mnemonic.match?(CONTROL_WRITE) || at.mnemonic.match?(CONTROL_CLEAR)
 
         refuse(:undecoded_code, "#{at} is not read") if at.operands.include?("mepc")
+        @reorders ||= at.operands.any? { |operand| ORDER.include?(operand) }
         return unless at.mnemonic.match?(CONTROL_WRITE) && at.operands.include?("mstatus")
 
         @unmasks ||= if at.mnemonic.end_with?("i") then at.constant.anybits?(INTERRUPTS)
@@ -553,6 +576,86 @@ module StackBound
       end
     end
 
+    # The interrupts' entry, held to one sequence of instructions, in which nothing but
+    # the bytes that it holds below its push is free.  With interrupts masked by the
+    # core it stores what a handler may change, and takes into registers that a handler
+    # keeps the three that the next trap overwrites: the place to return to, mstatus and
+    # the controller's thresholds.  It takes the next line, by an access that raises the
+    # threshold to above that line's priority, and lets interrupts in only while the
+    # line's handler runs.  So it is entered again only for a higher priority than the
+    # one that it serves, and it puts everything back with interrupts masked.
+    class InterruptsEntry
+      PUSH = "{ra, s0-s2}"
+      PUSHED = 16
+      WORD = 4
+      SAVED = %w[t0 t1 t2 a0 a1 a2 a3 a4 a5 a6 a7 t3 t4 t5 t6].freeze
+      THRESHOLDS = "0xbe5" # meicontext
+      TAKE_LINE = "csrrsi a0, 0xbe4, 0x1" # meinext
+
+      attr_reader :findings, :frame, :calls
+
+      # code is the entry's instructions, table the address of the table of handlers, and
+      # handlers their starts.
+      def initialize(function, code, table:, handlers:)
+        held = code[1]&.operands&.last.to_s[/\A-0x(\h+)\z/, 1].to_i(16)
+        @frame = PUSHED + held
+        @calls = handlers.to_set
+        wrong = difference(code.map(&:text), form(held, table, code))
+        unless (held % 16).zero? && held >= SAVED.size * WORD
+          wrong ||= ["a frame of #{held} bytes", "whole sixteens with room for what it stores"]
+        end
+        @findings = wrong ? [finding(function, *wrong)] : []
+      end
+
+      def flow = Flow.new(calls: calls.to_a, jumps: [], register: [], findings:)
+      def jumps = Set[]
+      def ends = Set[]
+      def returns = Set["mret"]
+      def unmasks = false
+      def reorders = false
+      def stack = nil
+
+      private
+
+      def finding(function, found, due)
+        Finding.new(rule: :other_entry, detail: "#{function.name} has #{found || 'its end'} " \
+                                                "where the entry's form has #{due || 'its end'}")
+      end
+
+      # The first instruction that is another than the form's, a branch by where it goes
+      # only when all else is alike, since one too many moves every place behind it.
+      def difference(found, due)
+        size = [found.size, due.size].max
+        pairs = Array.new(size) { |i| [found[i], due[i]] }
+        pairs.find { |pair| pair.map { |text| text&.sub(/\A(b\w+ \w+), .*/, '\1') }.uniq.size > 1 } ||
+          pairs.find { |text, other| text != other }
+      end
+
+      # The whole of the form.  Its labels are places in the code itself.
+      def form(held, table, code)
+        store, load = %w[sw lw].map do |by|
+          SAVED.each_with_index.map { |name, i| "#{by} #{name}, 0x#{(WORD * i).to_s(16)}(sp)" }
+        end
+        low = (table & 0xfff ^ 0x800) - 0x800
+        begins = ["cm.push #{PUSH}, -#{PUSHED}", "addi sp, sp, -0x#{held.to_s(16)}", *store,
+                  "csrr s0, mepc", "csrr s1, mstatus", "csrr s2, #{THRESHOLDS}", TAKE_LINE]
+        serves = ["csrsi mstatus, 0x8", "lui a1, 0x#{(table - low >> 12).to_s(16)}", low_part(low),
+                  "add a0, a0, a1", "lw a0, 0x0(a0)", "jalr a0", "csrci mstatus, 0x8", TAKE_LINE]
+        serving = begins.size + 1
+        ended = serving + serves.size + 1
+        [*begins, "bltz a0, #{label(code, ended)}", *serves, "bgez a0, #{label(code, serving)}",
+         "csrw #{THRESHOLDS}, s2", "csrw mstatus, s1", "csrw mepc, s0", *load,
+         "addi sp, sp, 0x#{held.to_s(16)}", "cm.pop #{PUSH}, #{PUSHED}", "mret"]
+      end
+
+      # An addition of nothing is written as a move.
+      def low_part(low)
+        low.zero? ? "mv a1, a1" : "addi a1, a1, #{'-' if low.negative?}0x#{low.abs.to_s(16)}"
+      end
+
+      def label(code, index) = "0x#{code[index]&.address.to_i.to_s(16)}"
+    end
+
     attr_reader :functions, :frames, :flows, :findings, :addresses
 
     def initialize(options, elf_path, elf)
@@ -568,19 +671,18 @@ module StackBound
       text = StackBound.run(options.fetch(:objdump), "-d", "-z", "--mcpu=#{options.fetch(:mcpu)}", elf_path)
       all = RiscvCode.instructions(text)
       @code = StackBound.instructions_by_function(all, functions)
+      @interrupts, @handlers = interrupts(options)
       @addresses = held_addresses
-      @findings = unowned(all) + unseen + marked_data
       @walks = walk_all(records)
+      @findings = unowned(all) + undecoded + unseen + marked_data
       @frames = @walks.transform_values(&:frame)
       @flows = @walks.transform_values(&:flow)
       @stacks = @walks.transform_values(&:stack).compact
     end
 
-    # The core stores nothing on the stack for a trap.
-    def exception_frame = 0
-
     # How the core enters the firmware: at the ELF's entry, and by the jumps of the
-    # table of traps.
+    # table of traps.  The core stores nothing on the stack for a trap; the interrupts'
+    # entry does, before each handler that it calls.
     def entries(vectors)
       table = functions.find { |f| f.name == vectors } || raise(Error, "the table of traps #{vectors} is no function")
       raise Error, "the ELF's entry 0x#{@elf.entry.to_s(16)} is no function's start" unless @starts.include?(@elf.entry)
@@ -593,24 +695,59 @@ module StackBound
       end
       raise Error, "the table of traps #{vectors} has fewer than #{TRAPS} jumps" if lines.size < TRAPS - 1
 
-      Entries.new(stack_top: nil, reset: @elf.entry, exceptions: [exception], lines:)
+      common = { stack_top: nil, reset: @elf.entry, exceptions: [exception] }
+      return Entries.new(**common, lines:, ways: [table.start]) if @interrupts.nil?
+
+      others = lines.each_with_index.reject { |start, i| start == (i == EXTERNAL - 1 ? @interrupts : exception) }
+      raise Error, "the table of traps #{vectors} has another handler than the interrupts' entry" if others.any?
+
+      Entries.new(**common, lines: @elf.words(@handlers), line_frame: frames.fetch(@interrupts),
+                  ways: [table.start, @interrupts])
     end
+
+    # The tables beside the vectors that hold the addresses of handlers.
+    def handler_tables = [@handlers].compact
 
     # What the ways into the firmware show beside its graph.  tops is the top of the
     # stack of each function that the port says takes one, by the function's start.
     def entry_findings(entries, program, tops)
-      misplaced_stacks(tops) + exception_stacks(entries, program, tops) + nested_handlers(entries, program) +
-        wrong_returns(entries.handlers - [entries.reset], program)
+      trapped = @interrupts ? entries.exceptions + [@interrupts] : entries.handlers - [entries.reset]
+      masked = trapped - [@interrupts]
+      misplaced_stacks(tops) + exception_stacks(entries, program, tops) +
+        nested_handlers(trapped, program, &:reorders) + nested_handlers(masked, program, &:unmasks) +
+        wrong_returns(trapped, program, entries.ways)
     end
 
     private
 
     def name(start) = functions.find { |f| f.start == start }.name
 
+    # The start of the interrupts' entry and the table of the lines' handlers, by the
+    # names that the port gives.
+    def interrupts(options)
+      names = options[:interrupts] or return
+      entry = functions.find { |f| f.name == names.first }
+      raise Error, "the interrupts' entry #{names.first} is no function" if entry.nil?
+
+      handlers = @elf.fetch_symbol(names.last)
+      raise Error, "the table of handlers #{names.last} is no constant" unless @elf.constant?(handlers)
+
+      stray = @elf.words(handlers).find { |start| !@starts.include?(start) }
+      raise Error, "the table of handlers holds 0x#{stray.to_s(16)}, which is no function's start" if stray
+
+      [entry.start, handlers]
+    end
+
     def walk_all(records)
       all = addresses.select(&:label).map(&:value).uniq.sort
       tables = tables_made(all.to_set)
       functions.to_h do |f|
+        if f.start == @interrupts
+          entry = InterruptsEntry.new(f, @code.fetch(f.start, []), table: @handlers.value,
+                                      handlers: @elf.words(@handlers))
+          next [f.start, entry]
+        end
+
         from = all.bsearch_index { |label| label > f.start } || all.size
         labels = all.drop(from).take_while { |label| label < f.finish }.to_set
         [f.start, Walk.new(f, @code.fetch(f.start, []), starts: @starts, labels:, tables:, record: records[f.start])]
@@ -660,6 +797,16 @@ module StackBound
       stray ? [Finding.new(rule: :unowned_code, detail: "#{stray} lies in no function")] : []
     end
 
+    # The functions of which instructions do not cover every byte.
+    def undecoded
+      functions.filter_map do |f|
+        at = @code.fetch(f.start, []).reduce(f.start) { |reached, insn| insn.address == reached ? insn.following : reached }
+        next if at == f.finish
+
+        Finding.new(rule: :undecoded_code, detail: "#{f.name}: nothing is decoded at 0x#{at.to_s(16)}")
+      end
+    end
+
     def marked_data
       locate = StackBound.locator(functions)
       @elf.data_in_code.filter_map do |address|
@@ -698,23 +845,27 @@ module StackBound
       end
     end
 
-    def nested_handlers(entries, program)
-      reached = program.reached(entries.handlers - [entries.reset])
-      reached.keys.select { |start| @walks.fetch(start).unmasks }.map do |start|
+    # A finding for each function reached from the handlers of which the block holds.
+    def nested_handlers(handlers, program)
+      reached = program.reached(handlers)
+      reached.keys.select { |start| yield @walks.fetch(start) }.map do |start|
         way = program.way(reached, start).join(" > ")
         Finding.new(rule: :nested_handler, detail: "a handler may let the core take another interrupt: #{way}")
       end
     end
 
     # Only a handler, and what it goes on to by jumps, returns as a trap does, and
-    # nothing calls it.  What one goes on to from a stack of its own does not return.
-    def wrong_returns(handlers, program)
+    # nothing else calls it or goes on to it but ways, those by which the core does.
+    # What one goes on to from a stack of its own does not return.
+    def wrong_returns(handlers, program, ways)
       handling = onward(handlers) { |walk| walk.jumps }
       ending = onward(handling.flat_map { |start| @walks.fetch(start).ends.to_a }) { |walk| walk.jumps + walk.ends }
       called = @walks.values.flat_map { |walk| walk.calls.to_a }.to_set
       functions.flat_map do |f|
         away = (handling | ending).include?(f.start) && program.flow(f.start).register.include?(:jump)
         wrong = away ? ["ends a handler and leaves through a register"] : []
+        entered = @walks.fetch(f.start).jumps.any? { |to| handlers.include?(to) }
+        wrong << "goes on to a handler and is none" if entered && !(handling + ways).include?(f.start)
         wrong += @walks.fetch(f.start).returns.filter_map do |how|
           if ending.include?(f.start) then "returns by #{how} from a handler's own stack"
           elsif how == "mret" && !handling.include?(f.start) then "is no handler and returns by mret"

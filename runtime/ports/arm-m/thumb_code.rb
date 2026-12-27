@@ -298,7 +298,7 @@ module StackBound
   # jump that leaves the function as bx, so the two are told apart.  Inline assembly
   # that moves another address to the program counter is not seen as leaving.
   class ThumbCode
-    attr_reader :functions, :frames, :flows, :findings, :addresses, :exception_frame
+    attr_reader :functions, :frames, :flows, :findings, :addresses
 
     def initialize(options, elf_path, elf)
       @elf = elf
@@ -335,8 +335,12 @@ module StackBound
         raise Error, "vector table entry 0x#{word.to_s(16)} is not a function's start"
       end
       reset, *exceptions = handlers.first(FIRST_LINE - 1)
-      Entries.new(stack_top: words.first, reset:, exceptions:, lines: handlers.drop(FIRST_LINE - 1))
+      Entries.new(stack_top: words.first, reset:, exceptions:, lines: handlers.drop(FIRST_LINE - 1),
+                  exception_frame: @exception_frame)
     end
+
+    # Only the vector table holds the addresses of handlers.
+    def handler_tables = []
 
     # The vector table gives the stack pointer, and the interrupt controller lets a
     # handler be interrupted by its priority, whatever the handler does.
