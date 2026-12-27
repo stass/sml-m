@@ -1,22 +1,26 @@
 item(id: :spi_names, title: "The names of SPI's surface wait for the owner", severity: :medium) {
   tag(name: :question).
   body(text: """
-    Design 38 recommends one surface, in I2C's shape, and plan row W1.1 waits for the answer.
-    The structure Spi with the kind Spi.device. The operations Spi.exchange (part, count, write),
-    Spi.answer (part, read) and Spi.room part. The cases Spi.Exchange.Busy, Spi.Exchange.TooLarge,
-    Spi.Exchange.Unavailable, Spi.Answer.Empty, Spi.Answer.Timeout and Spi.Answer.Unavailable:
-    I2C's without NoAnswer, since SPI has no acknowledgment. The keys of a part's line beside at:
-    select (a pad's printed name, which every part states), rate (hertz, a ceiling, 1,000,000
-    where left out), mode (0 to 3, 0 where left out) and filler (the byte on the out line while a
-    reply comes in, 0 where left out). The end policy finish. The bus's name SPI, and by three
-    pads in the order clock, out, in, as GP18/GP19/GP16. And pad as the type of a parameter in a
-    kind's declaration (design 13). The example is design 38, "The surface": a knob on an MCP3008
-    that dims an LED, 24 lines with its project file.
+    Design 38 recommends one surface, in I2C's shape, and plan row W1.2 waits for the answer.
+    In a program: the structure Spi with the kind Spi.device; the operations
+    Spi.exchange (part, count, write) and Spi.answer (part, read); the cases Spi.Exchange.Busy,
+    Spi.Exchange.TooLarge, Spi.Answer.Empty and Spi.Answer.Unavailable. They are I2C's without
+    NoAnswer, since SPI has no acknowledgment, and without Timeout and Exchange.Unavailable,
+    which nothing on this bus produces.
+    In the project file: at = "SPI", the board's one bus; select, a pad's printed name, which
+    every part states; rate, in hertz, a ceiling, 1,000,000 where left out; mode, 0 to 3, 0
+    where left out.
+    For the writer of a driver or of a board's table: the end policy finish, and pad as the
+    type of a parameter in a kind's declaration (design 13).
+    The example is design 38, "The surface": a knob on an MCP3008 that dims an LED, 24 lines
+    with its project file.
+    Not among the names, and left out until someone needs one (spi_left_out, i2c_room): a key
+    for the byte on the out line while a reply comes in, which is always zero; a bus named by
+    three pads; and Spi.room.
     Other names that were weighed: transfer for exchange (but the operation is I2C's, and a
     second name would hide that); cs or chip_select for select; baudrate, frequency or speed
-    for rate; write_value for filler. Spi.exchange drops what the part sends while the program's
-    bytes go out, which some who know SPI do not expect of the word: its page leads with write,
-    then read.
+    for rate. Spi.exchange drops what the part sends while the program's bytes go out, which
+    some who know SPI do not expect of the word: its page leads with write, then read.
   """).
-  asks(question: "Approve the names of design 38's surface: Spi.device, Spi.exchange, Spi.answer, Spi.room, the six error cases, the keys select, rate, mode and filler with the defaults 1 MHz, mode 0 and filler 0, the end policy finish, the bus name SPI with clock/out/in for three pads, and pad as a parameter's type? Recommended: yes, as written.").
+  asks(question: "These are the words that a program and a project file would use for SPI. In a program: Spi.device for a part, Spi.exchange to send it bytes and ask for some back, Spi.answer to take the reply, and four errors, Spi.Exchange.Busy (not now: wait), Spi.Exchange.TooLarge (ask for less), Spi.Answer.Empty (no reply yet) and Spi.Answer.Unavailable (the board's SPI hardware reported a failure). In the project file: at = \"SPI\" for the bus, select for the pin that picks the part, rate for the fastest clock in hertz (1 MHz where left out) and mode for the clock's mode from the part's datasheet (0 where left out). And two words that only the writer of a driver meets: finish and pad. Every word but select, rate, mode, finish and pad is I2C's. Approve? Recommended: yes, as written.").
 }

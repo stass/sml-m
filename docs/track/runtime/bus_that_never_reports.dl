@@ -6,18 +6,19 @@ item(id: :bus_that_never_reports, title: "A bus whose driver never reports leave
     that is never reported, the client that had the turn answers SMLM_BUS_BUSY, and each other client's
     operation ends in a timeout. Nothing old can act on anything new, so it fails safely, but nobody is told
     that waiting is useless. To build with the first controller (plan row M9b.8c, whose board case it
-    is): a bound on the wait behind an abort, an answer of its own for every client of the bus, and the
+    is), if the case stays: a bound on the wait behind an abort, an answer of its own for every client of the bus, and the
     device's state for the health report, which no interface asks a driver for yet
     (device_state_after_app_stop). A part on an I2C bus has the case for it,
     I2c.Exchange.Unavailable, which no driver answers and no conformance case
     (runtime/test/i2c_cases.c) asks for until then. spec/ownership and spec/tla/Device.tla have no
     such state either. The RP2040's controller reports every start by construction (design 23): a
     stop that does not come ends the transfer 1 ms later.
-    Design 13, "The driver's side", states both: the recovery bound, a second figure of the board
-    beside the turn bound, and behind it a bus that has failed, whose every operation and every
-    later start answers Unavailable and which is never quiet again. The unit answers it, so a
-    controller that the test scripts shows the case and no driver has to. SPI needs the same for
-    a turn that outlasts its holder (design 38), and plan row W1.2a builds it in the
-    specification, the model and the unit where M9b.8c has not.
-  """).
+    SPI adds no such state and needs none: its turns end by themselves, and a turn that does not
+    is a failure of the firmware (design 38). So the question is I2C's alone, and to decide
+    before 0.1: either I2c.Exchange.Unavailable goes, since nothing answers it and every program
+    must still handle it, or it stays for a controller that cannot promise a report, with a
+    bound behind the abort. Such a bound must be far above the time that a working controller
+    takes to report an abort: one near it lets a late handler declare a working bus failed for
+    good.
+    """).
 }

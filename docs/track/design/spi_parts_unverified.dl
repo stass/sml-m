@@ -3,12 +3,28 @@ item(id: :spi_parts_unverified, title: "Design 38 places most parts by their lib
   body(text: """
     Read in their makers' datasheets for design 38, and served: the MCP3008, the MFRC522, the
     ILI9341, and the ADS7846, which the XPT2046 is said to follow (appendix C, W7 to W10). Every
-    other part of the first three rows of "Which parts it serves" is a candidate: it stands there
-    by the catalog's column and by what its libraries do. Not obtained: the datasheets of the
+    other part of the catalog's 31 that need SPI is a candidate, placed here by the catalog's
+    column and by what its libraries do:
+    by exchanges alone: MAX31855/MAX6675, MAX31856, MAX31865 (PT100), MCP3008, MCP4xxx digital
+    potentiometer, MAX7219 digits and matrix, TLC5947/59711/5940 (the TLC5940 takes its clock
+    for brightness from a PWM output), SPI flash (W25Q), some with a mode or a rate in the line;
+    with pins that the program holds, a data or command line, a reset as Pin.output, a busy or
+    interrupt line as Pin.input with its watch: SSD1331/1351 color OLED, ST7735, ST7789,
+    ILI9341, ILI9488/9486/HX8357, GC9A01 round, PCD8544 (Nokia), ST7565 and UC1701, e-paper
+    (SSD16xx, UC81xx, IL0xxx), XPT2046/STMPE610 panel, SX127x/RFM95 LoRa, SX126x LoRa, nRF24L01,
+    RFM69, MCP2515, MFRC522, WIZnet W5500, VS1053 (two selects, so two lines of the project
+    file);
+    by a library over a served part: LoRaWAN stack, ENC28J60 (Ethernet through it needs an IP
+    stack, which nothing here has);
+    not served: APA102/DotStar (no select line), SD card, Sharp memory display and ST7920 (a
+    select that is high while the part is meant).
+    The 20 parts that take I2C or SPI, which the catalog counts under I2C, are sensors read by
+    their registers and are expected to need exchanges alone; none was read.
+    Not obtained: the datasheets of the
     MAX31855 and the MAX7219, whose maker's site broke off the fetch three times; of the W25Q64JV
     and the nRF24L01, whose addresses the makers have moved; and the SD specification, whose
-    publisher asks a reader to accept a license before the download. Unverified facts that the
-    design states: a card is started at 400 kHz at the most and wants one select over a wait of
+    publisher asks a reader to accept a license before the download. Unverified facts that this
+    item and spi_left_out rest on: a card is started at 400 kHz at the most and wants one select over a wait of
     no fixed length, for which it is not served; the Sharp memory display and the ST7920 are
     selected by a high level; an XPT2046 behaves as an ADS7846; a display other than the ILI9341
     continues a run of data behind a select that rose.

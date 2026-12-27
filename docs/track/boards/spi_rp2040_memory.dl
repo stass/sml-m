@@ -3,21 +3,24 @@ item(id: :spi_rp2040_memory, title: "An SPI bus does not fit under the RP2040's 
   body(text: """
     The ready-made firmware's arena lies under 1 KiB above the 163 KiB that it promises to
     programs (design 23, "The size of what stays"), so an SPI bus of any size moves the promise.
-    Computed, not measured (spi_unmeasured): each promise below is a candidate until plan row W1.4
+    Computed, not measured (spi_unmeasured): each promise below is a candidate until plan row W1.5
     has compared the link maps of every ready-made board with and without the bus.
-    The smallest bus that serves a knob (an MCP3008, 2 bytes), an RFID reader (an MFRC522, 65
-    bytes: its buffer of 64 with the address) and a small display (a picture in pieces of any
-    length) at once has three places with rooms of 128 bytes: 384 bytes of rooms, some 250 of the
-    unit's clients, their ready flags and the driver's state, about 1 KB of the controller's code
-    that a run or a handler reaches, 1.6 KB in all.
-    (a) Three places with rooms of 256 bytes, 2 KB: the promise goes from 163 to 161 KiB, as it
-        does with rooms of 128, and a picture takes half the exchanges.
-    (b) Four places with rooms of 1,024 bytes, 5.4 KB: the promise goes to 157 KiB. A picture
-        takes a quarter of (a)'s exchanges. No part that was read for design 38 needs the larger
-        room, and an SD card, which is not served, is no reason for it.
-    Design 23 states (a). Weighed and not offered: rooms that share the edge strip's frame, which
-    saves 2 KiB and never lets a strip and SPI be bound together; and waiting for
-    rp2040_hot_code_alone_in_ram.
+    (a) Three places with rooms of 256 bytes: 768 bytes of rooms, some 250 of the unit's
+        clients, their ready flags and the driver's state, and under 1 KB of the controller's
+        code that a run or a handler reaches, which has no abort and no timer in it; 2 KB at
+        the most. The promise goes from 163 to 161 KiB. The longest exchange, a room each way
+        at the slowest rate of 100 kHz, lasts 51 ms. A picture of 320 by 240 pixels, 153,600
+        bytes, goes out in 600 exchanges: at a line of 10 MHz, of which the divider makes 8.9
+        MHz, with 200 microseconds between two exchanges and eight to ten periods of the
+        clock for a byte, three to four times a second.
+    (b) Four places with rooms of 1,024 bytes, 5.4 KB: the promise goes to 157 KiB. The
+        longest exchange lasts 205 ms. The picture goes out in 150 exchanges, five to six
+        times a second. No part that was read for design 38 needs the larger room, and an SD card,
+        which is not served, is no reason for it.
+    Design 23 states (a). Smaller and not offered: rooms of 128 bytes, the card reader's 65
+    rounded up, which save 0.4 KB and leave the same promise of 161 KiB. Weighed and not
+    offered: rooms that share the edge strip's frame, which saves 2 KiB and never lets a strip
+    and SPI be bound together; and waiting for rp2040_hot_code_alone_in_ram.
   """).
-  asks(question: "SPI on the RP2040 boards takes memory that is promised to programs today (163 KiB). (a) A small bus: three SPI parts at a time and 256 bytes in one exchange; programs keep 161 KiB. A knob, a card reader and a small display work together; a color display's picture goes out in small pieces. (b) A large bus: four parts and 1,024 bytes in one exchange, so a picture goes out in a quarter of the pieces; programs keep 157 KiB. Which? Recommended: (a).").
+  asks(question: "SPI on the RP2040 boards takes memory that is promised to programs today (163 KiB). (a) Small: three SPI parts at a time and 256 bytes in one exchange; programs keep 161 KiB. A knob, a card reader and a small display work together; a full picture of a 320 by 240 color display goes out in 600 pieces, three to four pictures a second, and one part keeps the others waiting for about 50 ms at the most. (b) Large: four parts and 1,024 bytes in one exchange; programs keep 157 KiB; the picture goes out in 150 pieces, five to six a second, and the longest wait is about 200 ms. All figures are computed, none measured. Which? Recommended: (a).").
 }

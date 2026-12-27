@@ -6,6 +6,12 @@ item(id: :spi_left_out, title: "What design 38 leaves out of SPI, with the parts
     would need the bus for itself, across apps, policy's bindings and native clients;
     a select that is high while the part is meant (Sharp memory display, ST7920; unverified);
     select times longer than the entry's select time, as a key of the part's line;
+    a byte other than zero on the out line while a reply comes in, as a key of the part's
+    line: no part that was read wants one, and an SD card, which wants ones, is not served;
+    a bus on other pads than the board's entry SPI has, named by its three pads: no board
+    that was read needs one, and it would bring an order of the pads, second names of one
+    bus and a rule that keeps parts under two names of one controller apart;
+    an operation that answers a device's room (i2c_room);
     a select's pulse with no clock, which an exchange of nothing does not make;
     the lowest bit first on the wire (the Sharp display, whose library can turn each byte);
     words of other than eight bits and one data line for both directions (the three-wire
@@ -21,8 +27,11 @@ item(id: :spi_left_out, title: "What design 38 leaves out of SPI, with the parts
     an operation that sends and receives at once, for a part whose answer overlaps its
     command (the MFRC522's run of registers costs one exchange for each register without it);
     a display's data or command line as a second pad of the kind, which the driver would move
-    inside an exchange so that a command and its data are one: a level that the exchange's
-    callback sets serves a display without it, and the rest waits for the owner's design of
-    graphics.
+    inside an exchange so that a command and its data are one: a library that sets the line
+    only in its exchanges' callbacks serves a display without it, and the rest waits for the
+    owner's design of graphics;
+    a deadline, an abort and a failed state of the bus, for a controller whose transfers do
+    not all end by themselves: design 38 asks each port to read its controller for that, and
+    the RP2040's needs none.
   """).
 }

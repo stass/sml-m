@@ -28,12 +28,12 @@ M0 in progress (repo + skeletons). Today:
   operations over the bus unit (`ports/bus`), write then read; the bus's driver
   moves the select, a required parameter of type `pad` w/ one holder (design
   13, "A parameter that names a pad"; not in `spec/image`/`spec/budget` yet).
-  End policy `finish`: the turn keeps its bound behind its holder's end. A
-  turn = report | abort at the turn bound | failed bus behind the recovery
-  bound (design 13, "The driver's side"; the unit lacks it: plan W1.2a).
-  RP2040 controller, computed bound + what it costs: design 23, "Devices" and
-  its risks. Open owner qs: `spi_names`, `spi_rp2040_memory`,
-  `spi_parts_unverified`.
+  A transfer ends by itself: no deadline, abort, recovery or failed bus; the
+  unit is used unchanged (driver ignores abort, no timer; first row W1.1
+  proves it). End policy `finish`. A turn that does not end = failure of the
+  firmware -> the port's feed forces the reset. RP2040 controller, fastest rate (no
+  receive overrun) + memory: design 23, "Devices" and its risks. Open owner
+  qs: `spi_names`, `spi_rp2040_memory`, `spi_parts_unverified`.
 * Libraries (design 37; plan L1): layers = kind / Basis / library
   (framework = a library handed functions). Library = dir `NAME/` w/ `NAME.sml`
   (+ `NAME.toml` holding `libraries = [...]` only), named by `libraries = [...]`
