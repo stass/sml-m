@@ -1,0 +1,4 @@
+# The sensor's data line is on GP4 and its clock on GP5, the LED on GP15.
+[devices]
+sensor = { at = "I2C", address = 0x68 }
+led = "GP15"

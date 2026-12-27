@@ -1,0 +1,71 @@
+# Sensors on two wires: I2C
+
+Many small sensors and displays are wired to a board by two wires, one for data and one
+for a clock, beside power and ground. The two wires are a bus: several parts share them,
+and each has a number, its address, that its maker gave it.
+
+[`examples/tilt`](../../examples/tilt/tilt.sml) reads an MPU6050, a sensor of motion, and
+makes an LED brighter the more the sensor is tilted.
+
+## Wiring
+
+On a Raspberry Pi Pico, with an MPU6050 on a small board of its own:
+
+| Sensor | Pico |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SDA | GP4 |
+| SCL | GP5 |
+
+Use 3.3 V, never 5 V: a sensor's board that is fed 5 V may pull the wires up to 5 V, which
+the chip does not bear.
+
+The two wires need resistors that pull them up. Almost every sensor sold on a board of its
+own has them. The Pico turns on weak ones inside the chip as well, which do for short wires.
+
+## The project file
+
+```toml
+[devices]
+sensor = { at = "I2C", address = 0x68 }
+```
+
+`I2C` is the bus on the pads where the board expects it. The name is the same on every
+board that has a bus, so the file need not change with the board:
+
+| Board | Data | Clock |
+|---|---|---|
+| Raspberry Pi Pico, Pico W | GP4 | GP5 |
+| KB2040 | SDA | SCL |
+| Feather RP2040 DVI | SDA | SCL |
+
+For other pads, name the two, the data pad first: `at = "GP0/GP1"`. Not every two pads make
+a bus. A name that the board does not have is refused, with the list of those it has.
+
+Two parts on one bus are two lines with the same `at` and two addresses. A program can have
+one bus, with up to four parts. It runs at 100 kHz.
+
+## Asking a part
+
+A part takes its time, so a program asks, does something else, and is told when there is an
+answer:
+
+- `I2c.exchange (sensor, count, write)` sends the bytes that `write` puts together and asks
+  for `count` bytes back, up to 32 each way. `Ok ()` says that the question is on its way.
+- `Process.watch (sensor, inbox, Answered)` asks once, at the start, for a message at every
+  answer.
+- `I2c.answer (sensor, read)` takes the answer, and `read` sees its bytes.
+
+What a part wants to be sent, and what its answer means, is in its maker's data sheet. The
+example keeps that in one structure, `Mpu6050`, and the rest of the program never sees a
+register.
+
+## When it does not work
+
+| Answer | What to look at |
+|---|---|
+| `I2c.Answer.NoAnswer` | Nobody has this address: the part has no power, the two wires are the wrong way round, or the address is another (an MPU6050 whose AD0 is high is 0x69) |
+| `I2c.Answer.Timeout` | A part held the clock for longer than 50 ms |
+| `I2c.Answer.Unavailable` | A wire is held low: it touches ground, or a part was cut off in the middle of a byte. The board frees such a part by itself, and the next question works |
+| `I2c.Exchange.Busy` | The last question has no answer yet, or its answer was not taken |
