@@ -47,15 +47,15 @@ __atomic_exchange_4(volatile void *word, uint32_t value,
     [[maybe_unused]] int order)
 {
 	volatile uint32_t *shared = word;
-#ifndef SMLM_RP2040_SEED_EXCHANGE_UNMASKED
+#ifndef SMLM_RP2_SEED_EXCHANGE_UNMASKED
 	uint32_t mask = save_and_disable_interrupts();
 #else
 	uint32_t mask = 0;
 #endif
 	uint32_t old = *shared;
 
-#if defined(SMLM_RP2040_SEED_EXCHANGE_PROBED) || \
-    defined(SMLM_RP2040_SEED_EXCHANGE_UNMASKED)
+#if defined(SMLM_RP2_SEED_EXCHANGE_PROBED) || \
+    defined(SMLM_RP2_SEED_EXCHANGE_UNMASKED)
 	smlm_core_in_exchange();
 #endif
 	*shared = value;

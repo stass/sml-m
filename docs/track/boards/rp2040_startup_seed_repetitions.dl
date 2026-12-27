@@ -1,7 +1,7 @@
 item(id: :rp2040_startup_seed_repetitions, title: "R1.3's startup seeds and probes on the KB2040: ten runs each and the probes still owed", severity: :high) {
   serves(criterion: "inputs for R1").
   tag(name: :residual).
-  idea(name: :seed_repetitions, claim: "Each seed of runtime/ports/rp2040/test_seeds.c (hang, handler_hang, fault, fault_aligned, guard, overrun, healthy, clocks, early_hang) ends in BOOTSEL with the expected witness in ten of ten runs of the scripted sequence of the records' seeds.rb",
+  idea(name: :seed_repetitions, claim: "Each seed of runtime/ports/rp2/test_seeds.c (hang, handler_hang, fault, fault_aligned, guard, overrun, healthy, clocks, early_hang) ends in BOOTSEL with the expected witness in ten of ten runs of the scripted sequence of the records' seeds.rb",
        verdict: :refuted, evidence: "records:measurements/2026-12-21-rp2040-seed-repetitions-kb2040.md@b516067: hang, handler_hang, fault, fault_aligned, guard, overrun, clocks and early_hang (corrected seed, plus one run first) 10 of 10, and the seeds overrun_above, seed_guard_off and the flash probe 10 of 10; healthy 3 of 10: run 4 loaded, left USB and never returned (needs a hand), runs 5 to 10 refused by the device count. Cause unknown without a console. On a later tree and in another USB port healthy passes 110 of 110: records:measurements/2026-12-23-rp2040-healthy-repetitions-kb2040.md@2f3ec2d").
   body(text: """
     Settled on the board (records above): ten runs of every startup seed; the early

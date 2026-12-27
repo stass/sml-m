@@ -195,7 +195,7 @@ test_strip_entries(smlm_unit_t *unit)
 	for (uint32_t i = 0; i < BOARD.device_count; i++) {
 		const smlm_device_t *strip = &BOARD.devices[i];
 		const smlm_color_led_strip_t *state;
-		const smlm_rp2040_generator_t *generator;
+		const smlm_rp2_generator_t *generator;
 		const smlm_range_t *orders, *pixels;
 		uint32_t output;
 
@@ -210,13 +210,13 @@ test_strip_entries(smlm_unit_t *unit)
 		    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels];
 		SMLM_CHECK_EQ(unit, unit_of(i)->pin_count, 2);
 		SMLM_CHECK_EQ(unit, state->pin, unit_of(i)->pins[0]);
-		SMLM_CHECK_EQ(unit, SMLM_RP2040_FIRST_GENERATOR +
+		SMLM_CHECK_EQ(unit, SMLM_RP2_FIRST_GENERATOR +
 		    generator->machine, unit_of(i)->pins[1]);
 		SMLM_CHECK_EQ(unit, pixels->least, 1);
 		if (own != BOARD.device_count &&
 		    unit_of(i)->pins[0] == unit_of(own)->pins[0]) {
 			SMLM_CHECK_EQ(unit, unit_of(i)->pins[1],
-			    SMLM_RP2040_FIRST_GENERATOR);
+			    SMLM_RP2_FIRST_GENERATOR);
 			SMLM_CHECK_EQ(unit, pixels->greatest, 1);
 			SMLM_CHECK_EQ(unit, orders->least,
 			    SMLM_KINDS_WORD_ColorLed_strip_order_default);
@@ -229,7 +229,7 @@ test_strip_entries(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, unit_of(output)->pins[0],
 		    unit_of(i)->pins[0]);
 		SMLM_CHECK_EQ(unit, unit_of(i)->pins[1],
-		    SMLM_RP2040_FIRST_GENERATOR + 1);
+		    SMLM_RP2_FIRST_GENERATOR + 1);
 		SMLM_CHECK_EQ(unit, pixels->greatest, 512);
 		SMLM_CHECK_EQ(unit, orders->least, 0);
 		SMLM_CHECK_EQ(unit, orders->greatest, strip->kind->parameters[
@@ -272,7 +272,7 @@ test_pwm_entries(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pin_count, 2);
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pins[0], pad);
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pins[1],
-		    SMLM_RP2040_FIRST_SLICE + slice_of[pad]);
+		    SMLM_RP2_FIRST_SLICE + slice_of[pad]);
 		SMLM_CHECK(unit, BOARD.devices[entry].state ==
 		    &smlm_pwm_ends[pad]);
 	}

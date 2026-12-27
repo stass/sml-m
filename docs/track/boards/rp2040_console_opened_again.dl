@@ -5,7 +5,7 @@ item(id: :rp2040_console_opened_again, title: "On Linux and FreeBSD the RP2040's
     same rule; read in the drivers' sources and not seen on a board. smlm opens a console with
     c_cflag CS8, CREAD and CLOCAL and so without HUPCL (tools/smlm/console.c, set_raw), and
     Linux (tty_port_shutdown) and FreeBSD (ucom_shutdown) then leave DTR held at the close.
-    tud_cdc_line_state_cb of runtime/ports/rp2040/console.c counts an opening only where the
+    tud_cdc_line_state_cb of runtime/ports/rp2/console.c counts an opening only where the
     line rises, so the next program that opens the port gets no report: smlm run after smlm
     run, without a reset between, would wait for one in vain wherever it reads a running
     board's report. The commands that restart the board first are not affected, and on macOS

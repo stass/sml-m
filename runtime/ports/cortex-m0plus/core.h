@@ -141,7 +141,7 @@ smlm_core_start_guard(uintptr_t bottom)
 	mpu_hw->rbar = bottom - (1u << 24);
 	mpu_hw->rasr = SMLM_CORE_NO_EXECUTE |
 	    (24u - 1u) << M0PLUS_MPU_RASR_SIZE_LSB | M0PLUS_MPU_RASR_ENABLE_BITS;
-#ifdef SMLM_RP2040_SEED_GUARD_OFF
+#ifdef SMLM_RP2_SEED_GUARD_OFF
 	/* The seed: the region set up, the MPU left disabled. */
 	mpu_hw->ctrl = M0PLUS_MPU_CTRL_PRIVDEFENA_BITS |
 	    M0PLUS_MPU_CTRL_HFNMIENA_BITS;

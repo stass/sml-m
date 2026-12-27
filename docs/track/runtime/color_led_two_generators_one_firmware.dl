@@ -5,7 +5,7 @@ item(id: :color_led_two_generators_one_firmware, title: "A strip's generator and
     the tree. Design 29 ("The line between the library and a port") and design 34 ("What the
     chip's block gives") state what the code is to do; plan row P1.8 changes it.
 
-    One firmware with both kinds does not link. A strip's port (runtime/ports/rp2040,
+    One firmware with both kinds does not link. A strip's port (runtime/ports/rp2,
     generator.h and color_led.c) and the panel's driver (runtime/ports/pins, hub75.h and
     hub75.c) each define the type smlm_color_led_port and the functions smlm_color_led_store,
     smlm_color_led_off, smlm_color_led_start and smlm_color_led_darken. The Interstate 75 W has

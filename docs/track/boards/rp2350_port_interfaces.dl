@@ -15,6 +15,9 @@ item(id: :rp2350_port_interfaces, title: "What the RP2350 still asks of the port
     SMLM_RP2350B; the port's libraries are built for the smaller one alone, and a board of the
     larger needs a second set.
 
-    For P1.17: the seeds in cortex-m0plus are named by the port's prefix.
+    The port's names that the RP2040's build alone compiles keep that chip in them: the PWM
+    wave (pwm_wave.h), the analog pads' calls, the look for a Pico W (which_pico.h) and their
+    macros. The row that builds such a driver for the RP2350 gives its names the port's prefix,
+    smlm_rp2_.
     """).
 }

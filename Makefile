@@ -69,7 +69,7 @@ space = $(empty) $(empty)
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
-	check-cbmc check-qemu check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware firmware-rp2350 firmware-rp2350-panel-test configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
+	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware firmware-rp2350 firmware-rp2350-panel-test configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts fetch fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
@@ -100,6 +100,8 @@ help:
 	@echo '                           qemu for the AN547 firmware under QEMU,'
 	@echo '                           which needs ARM_TOOLCHAIN=, the root of'
 	@echo '                           Arm Toolchain for Embedded,'
+	@echo '                           rp2 for the two checks below, of the port'
+	@echo '                           that serves both chips,'
 	@echo '                           rp2040 for the runtime built for the'
 	@echo '                           Cortex-M0+ and its link check, and the'
 	@echo '                           stage 2, which need ARM_TOOLCHAIN= too'
@@ -615,7 +617,7 @@ check-qemu: kinds-c app-images
 	$(CTEST) --test-dir '$(BUILD)/runtime/an547' --output-on-failure \
 	    --no-tests=error --timeout 120
 
-# The RP2040's build (runtime/ports/rp2040, over the chip's directory in it): the runtime archive built for
+# The RP2040's build (runtime/ports/rp2, over the chip's directory in it): the runtime archive built for
 # the Cortex-M0+ by CC with the chip's toolchain.cmake, an Armv6-M core with no FPU
 # and no exclusive access, and the link check on it, which admits the
 # floating-point helpers of the multilib's run-time library that the port's
@@ -637,8 +639,8 @@ define build_rp_chip
 	@test -d '$(PICO_SDK)' || { echo 'the $(2) build: pico-sdk $(PICO_SDK_VERSION) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
 	@test -d '$(TINYUSB)' || { echo 'the $(2) build: TinyUSB $(TINYUSB_COMMIT) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
 	$(CMAKE) -S runtime -B '$(BUILD)/runtime/$(1)' -G Ninja \
-	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=rp2040 \
-	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2040/$(1)/toolchain.cmake)' \
+	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=rp2 \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2/$(1)/toolchain.cmake)' \
 	    '-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' \
 	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
 	    '-DSMLM_PROFILE=$(PROFILE)' \
@@ -655,7 +657,7 @@ check-rp2040: build-rp2040
 	$(CTEST) --test-dir '$(BUILD)/runtime/rp2040' --output-on-failure \
 	    --no-tests=error --timeout 120
 
-# The RP2350's build of the same port on its Arm cores (runtime/ports/rp2040/rp2350):
+# The RP2350's build of the same port on its Arm cores (runtime/ports/rp2/rp2350):
 # the archive for the Cortex-M33 with that core's checks; the test firmwares of the
 # start, in SRAM alone and in flash, and a board's ready-made one, built and checked
 # only, never run here, with the image definition read from each; and on QEMU's
@@ -670,6 +672,9 @@ check-rp2350: build-rp2350
 	$(CTEST) --test-dir '$(BUILD)/runtime/rp2350' --output-on-failure \
 	    --no-tests=error --timeout 120
 
+# Both chips of the port.
+check-rp2: check-rp2040 check-rp2350
+
 # The files that a person drags onto a board in its loader to put SMLMicro on it,
 # one for each board of the RP2040 but for the Pico and the Pico W, which have one
 # together, in $(BUILD)/firmware, named by the release and the board: the
@@ -681,9 +686,9 @@ firmware: build-rp2040
 	$(RUBY) tools/board/firmware_file.rb --chip rp2040 --picotool '$(PICOTOOL)' \
 	    --slot '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h' \
 	    --out '$(BUILD)/firmware' \
-	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready.elf' \
-	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready_pico.elf' \
-	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready_feather_dvi.elf'
+	    '$(BUILD)/runtime/rp2040/ports/rp2/rp2040_ready.elf' \
+	    '$(BUILD)/runtime/rp2040/ports/rp2/rp2040_ready_pico.elf' \
+	    '$(BUILD)/runtime/rp2040/ports/rp2/rp2040_ready_feather_dvi.elf'
 
 # The same for the RP2350's boards, in a directory of its own, and each file laid by a
 # model of the chip's boot ROM over an erased flash, cut at every step.
@@ -695,7 +700,7 @@ firmware-rp2350 firmware-rp2350-panel-test: build-rp2350
 	$(RUBY) tools/board/firmware_file.rb --chip rp2350 --picotool '$(PICOTOOL)' \
 	    --slot '$(BUILD)/runtime/rp2350/gen/c/smlm_slot.h' \
 	    --out '$(BUILD)/$@' \
-	    $(FILES:%='$(BUILD)/runtime/rp2350/ports/rp2040/rp2350_ready_%.elf')
+	    $(FILES:%='$(BUILD)/runtime/rp2350/ports/rp2/rp2350_ready_%.elf')
 	for file in '$(BUILD)/$@'/*.uf2; do \
 	    $(RUBY) tools/board/rp2350_installation.rb "$$file" || exit 1; done
 
@@ -1323,11 +1328,11 @@ board-alif-hp: check-alif-hp board-host-smlm
 board-rp2040: check-rp2040 firmware board-host-smlm
 	mkdir -p '$(BOARD_LOGS)'
 	$(RUBY) tools/board/rp2040_suite.rb --config '$(RP2040_CONFIG)' \
-	    --firmware '$(BUILD)/runtime/rp2040/ports/rp2040' \
+	    --firmware '$(BUILD)/runtime/rp2040/ports/rp2' \
 	    --logs '$(BOARD_LOGS)' \
 	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm'
 	$(RUBY) tools/board/rp2040_ready_suite.rb --config '$(RP2040_CONFIG)' \
-	    --firmware '$(BUILD)/runtime/rp2040/ports/rp2040' \
+	    --firmware '$(BUILD)/runtime/rp2040/ports/rp2' \
 	    --logs '$(BOARD_LOGS)' \
 	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' \
 	    --images '$(dir $(APP_IMAGES))' \
@@ -1417,7 +1422,7 @@ measure-nrf54l15: nrf54l15-programs
 	$(call run_programs,nrf54l15,nrf54l15,$(NRF54L15_PROGRAMS),$(NRF54L15_CONFIG))
 
 rp2040-programs: image-tools runtime-profile
-	$(call build_programs,rp2040,rp2040,$(RP2040_PROGRAMS),'-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' '-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(ARM_MULTILIB_RP2040)',rp2040)
+	$(call build_programs,rp2,rp2040,$(RP2040_PROGRAMS),'-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' '-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(ARM_MULTILIB_RP2040)',rp2040)
 
 measure-rp2040: rp2040-programs
-	$(call run_programs,rp2040,rp2040,$(RP2040_PROGRAMS),$(RP2040_CONFIG))
+	$(call run_programs,rp2,rp2040,$(RP2040_PROGRAMS),$(RP2040_CONFIG))

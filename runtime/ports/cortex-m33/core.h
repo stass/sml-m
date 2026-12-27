@@ -148,7 +148,7 @@ enum { SMLM_CORE_EXCEPTIONS = 16 };
 smlm_core_begin(const void *lowest, const smlm_core_vector_t *vectors)
 {
 	__asm__ volatile ("cpsid i");
-#ifndef SMLM_RP2040_SEED_GUARD_OFF
+#ifndef SMLM_RP2_SEED_GUARD_OFF
 	smlm_arm_m_limit_main_stack(lowest);
 #else
 	/* The seed: no limit, as the core has it after its reset. */

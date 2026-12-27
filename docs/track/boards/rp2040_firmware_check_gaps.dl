@@ -1,7 +1,7 @@
 item(id: :rp2040_firmware_check_gaps, title: "The RP2040 firmware's link check: what it does not yet catch", severity: :medium) {
   tag(name: :residual).
   body(text: """
-    Review findings on runtime/ports/rp2040/firmware_check.rb, rp2040.ld, CMakeLists.txt and the
+    Review findings on runtime/ports/rp2/firmware_check.rb, rp2040.ld, CMakeLists.txt and the
     test firmware not fixed in the commits that added them. (2) boot_calls
     checks that the reset and HardFault vectors name .boot code and that .boot calls only .boot,
     the boot ROM and phase_three (seeds rp2040_seed_boot_call, rp2040_seed_reset_in_sram). Not
@@ -20,9 +20,9 @@ item(id: :rp2040_firmware_check_gaps, title: "The RP2040 firmware's link check: 
     type: a Debug build would link the C library's assert path from pico-sdk's clocks.c and
     pll.c; define it on the port library or refuse every C library name but the memory
     functions. (7) rp2040.ld: no assertion that the vectors sit at the stage 2's VTOR (flash + 256); the
-    crystal's start-up delay has no check that it fits 14 bits. (9) A seed variant's definition SMLM_RP2040_SEED_<NAME> comes from
+    crystal's start-up delay has no check that it fits 14 bits. (9) A seed variant's definition SMLM_RP2_SEED_<NAME> comes from
     its name in CMakeLists.txt: a misspelled name builds the plain startup silently; one
-    SMLM_RP2040_SEED=<name> and a closed #if chain ending in #error in startup.c would refuse
+    SMLM_RP2_SEED=<name> and a closed #if chain ending in #error in startup.c would refuse
     it. (10) The flash probe holds its own copy of the boot ROM table's addresses and lookup,
     beside startup's; a port-private header would hold them once.
     """).

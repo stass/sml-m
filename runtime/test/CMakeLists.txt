@@ -1589,28 +1589,28 @@ target_include_directories(smlm_blink_images PUBLIC
 # A board whose table has a color LED needs the driver and a port of it, here the
 # scripted one, on which no frame ends; one with an I2C bus the driver of that, over
 # its model; and of the port that has several chips, the numbers of the board's.
-add_library(smlm_rp2040_i2c_on_host STATIC
-    ${PROJECT_SOURCE_DIR}/ports/rp2040/i2c.c
-    ${PROJECT_SOURCE_DIR}/ports/rp2040/i2c_model.c
+add_library(smlm_rp2_i2c_on_host STATIC
+    ${PROJECT_SOURCE_DIR}/ports/rp2/i2c.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2/i2c_model.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
-target_compile_options(smlm_rp2040_i2c_on_host PRIVATE
-    -include ${PROJECT_SOURCE_DIR}/ports/rp2040/i2c_model.h)
-target_include_directories(smlm_rp2040_i2c_on_host PUBLIC
-    ${PROJECT_SOURCE_DIR}/ports/rp2040 ${PROJECT_SOURCE_DIR}/ports/rp2040/rp2040)
-target_link_libraries(smlm_rp2040_i2c_on_host PUBLIC smlm_bus smlm_kinds
+target_compile_options(smlm_rp2_i2c_on_host PRIVATE
+    -include ${PROJECT_SOURCE_DIR}/ports/rp2/i2c_model.h)
+target_include_directories(smlm_rp2_i2c_on_host PUBLIC
+    ${PROJECT_SOURCE_DIR}/ports/rp2 ${PROJECT_SOURCE_DIR}/ports/rp2/rp2040)
+target_link_libraries(smlm_rp2_i2c_on_host PUBLIC smlm_bus smlm_kinds
     smlm_run_lines)
-function(smlm_rp2040_on_host name table)
-	if(table MATCHES "^rp2040/")
+function(smlm_rp2_on_host name table)
+	if(table MATCHES "^rp2/")
 		target_sources(${name} PRIVATE color_led_script.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 		set(chip rp2040)
-		if(table MATCHES "^rp2040/rp2350/")
+		if(table MATCHES "^rp2/rp2350/")
 			set(chip rp2350)
 		endif()
 		target_include_directories(${name} PRIVATE
-		    ${PROJECT_SOURCE_DIR}/ports/rp2040
-		    ${PROJECT_SOURCE_DIR}/ports/rp2040/${chip})
-		target_link_libraries(${name} PRIVATE smlm_rp2040_i2c_on_host)
+		    ${PROJECT_SOURCE_DIR}/ports/rp2
+		    ${PROJECT_SOURCE_DIR}/ports/rp2/${chip})
+		target_link_libraries(${name} PRIVATE smlm_rp2_i2c_on_host)
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for
@@ -1637,7 +1637,7 @@ function(smlm_board_program name table pin test images)
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c unused_pads.c
 	    ${PROJECT_SOURCE_DIR}/ports/${table}.c
 	    ${images})
-	smlm_rp2040_on_host(${name} ${table})
+	smlm_rp2_on_host(${name} ${table})
 	smlm_desk_devices(${name} ${table})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
@@ -1658,11 +1658,11 @@ set_source_files_properties(${asked_images} PROPERTIES GENERATED TRUE)
 smlm_board_program(test_blink_asked posix/board_desk D7 test_blink
     ${asked_images})
 set_target_properties(test_blink_asked PROPERTIES EXCLUDE_FROM_ALL TRUE)
-foreach(row IN ITEMS "kb2040|rp2040/board_kb2040|D7"
-    "pico|rp2040/board_pico|LED"
-    "feather_dvi|rp2040/board_feather_dvi|LED"
-    "pico2|rp2040/rp2350/board_pico2|LED"
-    "interstate75w|rp2040/rp2350/board_interstate75w|SDA"
+foreach(row IN ITEMS "kb2040|rp2/board_kb2040|D7"
+    "pico|rp2/board_pico|LED"
+    "feather_dvi|rp2/board_feather_dvi|LED"
+    "pico2|rp2/rp2350/board_pico2|LED"
+    "interstate75w|rp2/rp2350/board_interstate75w|SDA"
     "pdk|nrf54l15/board_pdk|LED0"
     "pdk_zephyr|zephyr/nrf54l15/board|LED0"
     "devkit|alif-hp/board_devkit|D11_R" "desk|posix/board_desk|D7")
@@ -1873,9 +1873,9 @@ function(smlm_pad_kinds_test name table)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/rp2040/${table}.c)
+	    ${PROJECT_SOURCE_DIR}/ports/rp2/${table}.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
-	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/rp2040)
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/rp2)
 	target_compile_definitions(${name} PRIVATE BOARD=${is_BOARD}
 	    FIRST="${first}" SECOND="${second}" OTHER="${other}"
 	    INPUTS=${is_INPUTS} STRIPS=${is_STRIPS} LED_PIN=${is_LED}
@@ -1883,7 +1883,7 @@ function(smlm_pad_kinds_test name table)
 	    BUS_CLOCK="${clock}" ${is_SEED})
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
-	smlm_rp2040_on_host(${name} rp2040/${table})
+	smlm_rp2_on_host(${name} rp2/${table})
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 set(kb2040 board_kb2040 INPUTS 36 STRIPS 34 LED 30 BUTTON 11 OWN NEOPIXEL
@@ -1898,11 +1898,11 @@ smlm_pad_kinds_test(test_pad_kinds_pico board_pico ${contacts} LED 25)
 smlm_pad_kinds_test(test_pad_kinds_pico_w board_pico ${contacts} LED 30
     BOARD smlm_board_pico_w)
 smlm_pad_kinds_test(test_pad_kinds_seed_slice_left_out ${kb2040}
-    SEED SMLM_RP2040_SEED_SLICE_LEFT_OUT)
+    SEED SMLM_RP2_SEED_SLICE_LEFT_OUT)
 smlm_pad_kinds_test(test_pad_kinds_seed_generator_left_out ${kb2040}
-    SEED SMLM_RP2040_SEED_GENERATOR_LEFT_OUT)
+    SEED SMLM_RP2_SEED_GENERATOR_LEFT_OUT)
 smlm_pad_kinds_test(test_pad_kinds_seed_clock_left_out ${kb2040}
-    SEED SMLM_RP2040_SEED_CLOCK_LEFT_OUT)
+    SEED SMLM_RP2_SEED_CLOCK_LEFT_OUT)
 smlm_pad_kinds_test(test_pad_kinds_seed_count ${kb2040}
     SEED SMLM_ANALOG_SEED_COUNT)
 smlm_pad_kinds_test(test_pad_kinds_seed_reference ${kb2040}
@@ -2405,7 +2405,7 @@ function(smlm_hub75_test name dma library source)
 	if(dma STREQUAL "linked")
 		set(list ${CMAKE_CURRENT_SOURCE_DIR}/hub75_linked)
 	else()
-		set(list ${PROJECT_SOURCE_DIR}/ports/rp2040/rp2350)
+		set(list ${PROJECT_SOURCE_DIR}/ports/rp2/rp2350)
 	endif()
 	target_sources(${name} PRIVATE hub75_stand_in.c hub75_${dma}.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c)
@@ -2495,14 +2495,14 @@ endfunction()
 smlm_ready_test(test_ready_start test_ready_start)
 smlm_ready_test(test_ready_report test_ready_report)
 target_sources(test_ready_report PRIVATE
-    ${PROJECT_SOURCE_DIR}/ports/rp2040/board_kb2040.c)
-smlm_rp2040_on_host(test_ready_report rp2040/board_kb2040)
+    ${PROJECT_SOURCE_DIR}/ports/rp2/board_kb2040.c)
+smlm_rp2_on_host(test_ready_report rp2/board_kb2040)
 foreach(board IN ITEMS pico feather_dvi)
 	set(name test_ready_report_${board})
 	smlm_ready_test(${name} test_ready_report)
 	target_sources(${name} PRIVATE
-	    ${PROJECT_SOURCE_DIR}/ports/rp2040/board_${board}.c)
-	smlm_rp2040_on_host(${name} rp2040/board_${board})
+	    ${PROJECT_SOURCE_DIR}/ports/rp2/board_${board}.c)
+	smlm_rp2_on_host(${name} rp2/board_${board})
 	add_test(NAME ${name} COMMAND ${name})
 endforeach()
 foreach(seed_case IN ITEMS "digest|test_ready_start|test_damaged"
@@ -2519,8 +2519,8 @@ foreach(seed_case IN ITEMS "digest|test_ready_start|test_damaged"
 	smlm_ready_test(${name} ${test} SMLM_READYMADE_SEED_${seed_macro})
 	if(test STREQUAL "test_ready_report")
 		target_sources(${name} PRIVATE
-		    ${PROJECT_SOURCE_DIR}/ports/rp2040/board_kb2040.c)
-		smlm_rp2040_on_host(${name} rp2040/board_kb2040)
+		    ${PROJECT_SOURCE_DIR}/ports/rp2/board_kb2040.c)
+		smlm_rp2_on_host(${name} rp2/board_kb2040)
 	endif()
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION

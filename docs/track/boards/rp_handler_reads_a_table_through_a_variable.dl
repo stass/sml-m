@@ -1,6 +1,6 @@
 item(id: :rp_handler_reads_a_table_through_a_variable, title: "USB's interrupt reads the console's table of functions from flash", severity: :low) {
   body(text: """
-    The start hands TinyUSB the address of class_driver (runtime/ports/rp2040/console.c), and
+    The start hands TinyUSB the address of class_driver (runtime/ports/rp2/console.c), and
     TinyUSB keeps it in a variable and reads the table in its handler. No code that runs names
     the table, so the build leaves it in flash on the RP2040 and on the RP2350, and the check
     flash_in_handler does not see it. The effect is some microseconds at the lowest priority where

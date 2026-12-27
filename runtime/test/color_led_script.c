@@ -62,7 +62,7 @@ script_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
 	return (true);
 }
 
-const smlm_color_led_functions_t smlm_rp2040_generator_functions = {
+const smlm_color_led_functions_t smlm_rp2_generator_functions = {
 	.store = script_store, .off = script_off,
 	.start = script_start, .darken = script_darken,
 };

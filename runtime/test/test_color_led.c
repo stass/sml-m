@@ -58,14 +58,14 @@ interrupted(void)
 static void
 start_and_interrupt(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	smlm_rp2040_generator_functions.start(generator, bytes);
+	smlm_rp2_generator_functions.start(generator, bytes);
 	interrupted();
 }
 
 static bool
 darken_and_interrupt(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
-	const bool out = smlm_rp2040_generator_functions.darken(generator,
+	const bool out = smlm_rp2_generator_functions.darken(generator,
 	    bytes);
 
 	interrupted();
@@ -115,7 +115,7 @@ configure(uint32_t order, uint32_t end)
 	};
 
 	memset(port, 0, sizeof(*port));
-	functions = smlm_rp2040_generator_functions;
+	functions = smlm_rp2_generator_functions;
 	functions.start = start_and_interrupt;
 	functions.darken = darken_and_interrupt;
 	generator = (smlm_color_led_generator_t){ .functions = &functions };

@@ -4030,11 +4030,12 @@ Run from repo root.
   built for the device too (not in the RT archive). ATfE ships as a macOS `.dmg`:
   `hdiutil attach` is refused in the agent sandbox; `7zz x` extracts it
   (3 symlink errors for clang++ etc. are harmless: only `lib/` used).
-* Armv6-M build (`runtime/ports/rp2040/`): `make check
-  C=rp2040 BUILD=DIR CC=<clang> ARM_TOOLCHAIN=<ATfE root>` -> RT archive
+* Armv6-M build (`runtime/ports/rp2/`): `make check
+  C=rp2040 BUILD=DIR CC=<clang> ARM_TOOLCHAIN=<ATfE root>` (`C=rp2` = it +
+  `C=rp2350`) -> RT archive
   for `-mcpu=cortex-m0plus -mfloat-abi=soft` (toolchain file = the chip's,
-  `rp2040/rp2040/toolchain.cmake`, over the core's `ports/cortex-m0plus/options.cmake`;
-  `-DSMLM_PORT=rp2040`) under `DIR/runtime/rp2040` + link check
+  `rp2/rp2040/toolchain.cmake`, over the core's `ports/cortex-m0plus/options.cmake`;
+  `-DSMLM_PORT=rp2`) under `DIR/runtime/rp2040` + link check
   (switch, goto; musttail probe crashes clang's back end -> unoffered) +
   `shared_words_need_port`. `options.cmake` sets two core facts as RT
   options: `SMLM_CORE_SQRT` `none` (own square roots, `src/soft_sqrt.h`; host twin
@@ -4100,7 +4101,7 @@ Run from repo root.
   `input.h`): a read asks the port for the other level; the port's handler takes
   the asking back, calls `smlm_input_changed`, rings the doorbell. Host test
   `runtime/test/input_pin.c` (the pin changes at any point of the driver's calls);
-  RP2040: `rp2040/input.c` (level interrupts of the bank, IRQ 13), board test
+  RP2040: `rp2/input.c` (level interrupts of the bank, IRQ 13), board test
   `rp2040_input` (`test_input.c`: the pad drives itself through its own output).
   nRF54L15: `nrf54l15/input.c` (sense + latch + GPIOTE port event, lines
   GPIOTE30_0 = P0, GPIOTE20_0 = P1; P2 = no interrupt, entry w/ `NULL` flag).
@@ -4128,7 +4129,7 @@ Run from repo root.
   `smlm_pwm_level` + `smlm_pwm_wave` (contract in `pwm.h`; host tests script the
   three: `runtime/test/pad_kinds.c`, or `unused_pads.c`). Unit of an entry = pad
   first, then its counter; RP2040's pin numbers past the GPIOs (slices, generators) =
-  `rp2040/board.h`. RP2040: `rp2040/pwm.c` (a new period is loaded by the wrap's
+  `rp2/board.h`. RP2040: `rp2/pwm.c` (a new period is loaded by the wrap's
   handler while the slice's level is 0), counts in `pwm_wave.h` (pure, host test
   `rp2040_pwm_wave_*`). Board test `rp2040_pwm` (`test_pwm.c`): a PIO state
   machine + DMA hand over the length of every high + low time of a pad, 2 cycles
@@ -4155,7 +4156,7 @@ Run from repo root.
   `Analog.input`: `ports/pins/analog_driver.c` (both scales = one function,
   `smlm_analog_scaled`) over `smlm_analog_claim`, `smlm_analog_count` +
   `smlm_analog_greatest`; a board's file has its reference,
-  `smlm_analog_full_scale`. RP2040: `rp2040/analog.c`, a counted wait, one look.
+  `smlm_analog_full_scale`. RP2040: `rp2/analog.c`, a counted wait, one look.
   Board test `rp2040_analog` (`test_analog.c`): the pads drive their own rails.
   Zephyr: `zephyr/analog.c` over `glue/analog.c` (`adc_read_async`, a counted
   `k_busy_wait`, one look; never the plain `adc_read`: it sleeps w/o a bound); channels
@@ -4217,7 +4218,7 @@ Run from repo root.
   silkscreen artwork, not only at the pinout: the KB2040 prints `7` for D7; both
   are text of the maker's `.brd`, layers 172 + 173, and the nets of the `.sch`).
   RP2040: rows shared by its boards (strips, own color LED, a BOOT button on a GPIO)
-  = `rp2040/board.h` (+ the chip's name, `SMLM_RP2040_BOARD_ON`); the table's row in `smlm_pad_kinds_test` too. The Pico's and the
+  = `rp2/board.h` (+ the chip's name, `SMLM_RP2_BOARD_ON`); the table's row in `smlm_pad_kinds_test` too. The Pico's and the
   Pico W's tables are one (`board_pico.c`, the LED's entries last), chosen at the
   start by `which_pico.c`; a test takes the W's by `smlm_board=smlm_board_pico_w`.
   Tests: `arm-m/test_blink.c` (images `runtime/test/blink_images.c`, written by
@@ -4274,18 +4275,18 @@ Run from repo root.
   `reserved` in the overlay. Host test `zephyr_i2c_buses`: glue + driver over `host/twim_model.{h,c}` w/ the kind's cases; seeds
   `SMLM_ZEPHYR_SEED_*`. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
   sensor for `examples/marble`.
-* **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2040/i2c.c` (one bus per firmware),
+* **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
-  `rp2040_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2040_SEED_*`. Pairs of pads: `i2c_pads.h` +
-  a board's table (`SMLM_RP2040_BUS_PIN` = the unit's pseudo-pin). Configure functions share one section, else a
+  `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +
+  a board's table (`SMLM_RP2_BUS_PIN` = the unit's pseudo-pin). Configure functions share one section, else a
   pair only another board breaks out stays in SRAM (`once_in_ram`).
-* **Interrupt priorities on RP2040 and RP2350**: one table, `ports/rp2040/priorities.c`, over the chip's line numbers
+* **Interrupt priorities on RP2040 and RP2350**: one table, `ports/rp2/priorities.c`, over the chip's line numbers
   (handlers' places: `SMLM_CHIP_LINE_VECTORS` in each `chip_start.h`); startup sets all lines from it,
   `stack_bound.rb --priorities` reads it from the ELF (one priority = only its deepest handler counts). New line ->
   a row there, never a set in a driver. A set of lines = `smlm_core_lines_t` (RP2350: lines past 31, I2C's 36 + 37).
-  Seeds for both chips: `smlm_rp2040_handler_seeds`. Constant left in flash + read by a handler -> `flash_in_handler`
+  Seeds for both chips: `smlm_rp2_handler_seeds`. Constant left in flash + read by a handler -> `flash_in_handler`
   (`once_code.rb`; an address = a literal word or, on the M33, `movw` + `movt`: `StackBound.addresses` reads both).
-* **TinyUSB's tables** have `SMLM_RP2040_ENDPOINTS` places (`control.h`; both libraries' bounds in
+* **TinyUSB's tables** have `SMLM_RP2_ENDPOINTS` places (`control.h`; both libraries' bounds in
   `sdk/tusb_config.h`); another endpoint -> raise it there; `console.c` asserts.
 * **I2C** (`I2c.device`, `basis/kinds/i2c.toml`; design 13 "An exchange on I2C"):
   `ports/bus/i2c.h` = a controller's contract; the one driver `i2c_driver.c` =
@@ -4350,7 +4351,7 @@ Run from repo root.
   or moved -> new identification (`test_kind.ml`), and old images are refused.
   HUB75 panel of 64x32 = such a strip: `ports/pins/hub75.{h,c}` = its generator's
   functions over a chip's block, nine `smlm_hub75_block_*` of `ports/pins/hub75_block.h`,
-  and the port's form of a list, `hub75_list.h` (RP2350: `ports/rp2040/rp2350/`; on a host
+  and the port's form of a list, `hub75_list.h` (RP2350: `ports/rp2/rp2350/`; on a host
   the linked one, `runtime/test/hub75_linked/`); two frames, the order of the 65 transfers = `plane_at`,
   a row's light = `FIRST_LIT`, `LIT`. The chip's handler -> `smlm_hub75_interrupted`; whoever
   runs the engine asks `smlm_hub75_look`; fatal hook = `smlm_hub75_dark`; board:
@@ -4359,12 +4360,12 @@ Run from repo root.
   `hub75_channels.c`, `test_hub75_channels`; panel that shifts, latches and adds up
   light by the `wires` of its panel); seeds `hub75_seeds.rb`. A new source with textual seeds: a table handed to
   `runtime/test/seeded_source.rb`.
-  RP2040: `rp2040/color_led.c` = a PIO0 machine + the DMA channel of its number
+  RP2040: `rp2/color_led.c` = a PIO0 machine + the DMA channel of its number
   per generator, program ours, interrupt PIO0_IRQ_<machine> on only while a frame is
-  out (= `smlm_rp2040_quiet` false; `init` refuses); a board declares one with
-  `SMLM_RP2040_GENERATOR(name, machine, pixels)` (`rp2040/generator.h`) + a pin
+  out (= `smlm_rp2_quiet` false; `init` refuses); a board declares one with
+  `SMLM_RP2_GENERATOR(name, machine, pixels)` (`rp2/generator.h`) + a pin
   number past the GPIOs for it; the one that every pad can take is `strip_generator`
-  (`SMLM_RP2040_STRIP_*` in `board.h`), its frame as long as the arena's floor lets it. A new pulse time: the `enum` of cycles, held by a
+  (`SMLM_RP2_STRIP_*` in `board.h`), its frame as long as the arena's floor lets it. A new pulse time: the `enum` of cycles, held by a
   static assertion. Board test `rp2040_color_led` (`test_color_led.c`): PIO1 samples
   the pad every 8 ns, so it needs no wire and nobody to look; programs
   `device_apps/ready/{racing,rainbow}.sml`; seeds `rp2040_seed_{fast_pulses,short_latch}`.
@@ -5040,9 +5041,9 @@ Run from repo root.
   to stdout). Legs: `image-tools` (smlmc, `bench_counter` = `bench_runner.c`
   over `smlmicro_counting`, adds "steps N", w/ `--starts` lists the code);
   `bench/images.rb` (images +
-  `BUILD/programs/BOARD/programs.c`, `#embed`, result + steps from the
+  `BUILD/programs/PORT/programs.c`, `#embed`, result + steps from the
   host's run, result = the benchmark's check value); target
-  `{alif_hp,nrf54l15,rp2040}_programs` in `BUILD/runtime/<board>-programs` (CMake
+  `{alif_hp,nrf54l15,rp2040}_programs` in `BUILD/runtime/PORT-programs` (PORT = `e8`, `nrf54l15`, `rp2`; CMake
   `SMLM_BENCH_PROGRAMS`, never set by a check): one ELF per strategy, all
   programs in it, stack-bounded; `tools/board/programs.rb --board` (rounds,
   strategies alternated), tables `program_figures.rb`. Firmware part
@@ -5088,17 +5089,21 @@ Run from repo root.
   `check-rp2040`. Per BUILD dir: a fresh BUILD needs `make
   fetch` again, else `check-rp2040` (so `make gate`) refuses w/ the
   command to run. Add an input: variables + a fetch line + plan 2 row.
-* One port, several chips (`runtime/ports/rp2040/`): the toolchain file names the
+* One port, several chips (`runtime/ports/rp2/`): the toolchain file names the
   chip (`SMLM_CHIP`) + its core (`SMLM_CORE`). Port's files name neither; they ask
   * `chip.h` (pads, analog, PWM counters; no register: host tests compile a
     board's table with it), `chip_registers.h` (`SMLM_CHIP_TIMER`, `SMLM_CHIP_*_LINE`:
     what pico-sdk names differently per chip), `chip_start.h` (startup.c alone:
     arming, loader, clocks, lines of the vector table), `start_record.h` (reset
     reason; RP2040's witness), `chip.cmake` (memory map, `smlm_chip_image`):
-    in `ports/rp2040/<chip>/`, same names per chip;
+    in `ports/rp2/<chip>/`, same names per chip;
   * `core.h` (interrupt lines, exceptions of the vector table, stack guard),
     `core.cmake` (float helpers + qualification, link check), `options.cmake`:
     in `ports/<core>/`.
+  * names: `smlm_rp2_` / `SMLM_RP2_` = the port's, for what both chips build (a
+    seed macro `SMLM_RP2_SEED_<SEED>` even where one chip alone has the seed, one
+    composer); `rp2040` stays in what one chip alone builds (its directory, test
+    firmwares, PWM + analog drivers, witness) and in targets naming the chip.
   RP2350 (`make check C=rp2350`, needs what `C=rp2040` does; build + QEMU, no board):
   * one map template `rp2350.ld.in`, two scripts of it: image in flash, or in SRAM
     (target property `SMLM_IN_SRAM`). `.stack` = region of its own, else lld joins it to
@@ -5110,7 +5115,7 @@ Run from repo root.
     the watchdog bounds a record that nobody takes); seeds that only the watchdog ends:
     `rp2350_sram_seed_early_fault`, `rp2350_sram_seed_no_counter`;
   * a ready-made firmware over another start (panel dark): `SMLM_READY_ENGINE` before
-    `smlm_rp2040_ready`. `SMLM_READY_PANEL` = the Interstate's table w/ `HUB75`; each feed of
+    `smlm_rp2_ready`. `SMLM_READY_PANEL` = the Interstate's table w/ `HUB75`; each feed of
     the watchdog = a look (`smlm_rp2350_panel_feeds`, by `smlm_chip_feeds`): test build
     `rp2350_ready_interstate75w_panel_test`;
     file: `make firmware-rp2350-panel-test`, never in a release (`rp2350_panel_lit_in_the_loader`);
@@ -5131,7 +5136,7 @@ Run from repo root.
     bound takes it as nothing); USB product 0x0009, loader 0x000f;
   * file: `firmware_file.rb --chip rp2350`, or `picotool uf2 convert X.elf X.uf2 --family
     rp2350-arm-s`; then `rp2350_installation.rb` before an A2 board's flash is written.
-  A board's file names its chip: `SMLM_RP2040_BOARD_ON(RP2040);`, refused on another
+  A board's file names its chip: `SMLM_RP2_BOARD_ON(RP2040);`, refused on another
   (`rp2040_other_chip_refused`). A move of code between them: `static inline` in the
   header, functions in the old order -> same bytes; compare loaded bytes
   (`llvm-objcopy -O binary`) of every ELF against the base's, never `cmp` of ELFs
@@ -5143,31 +5148,31 @@ Run from repo root.
   waits for its clock; on Hazard3 the ROM's table holds jumps, so its lookup is
   0x7dfa, not 0x7df8; an image w/o a stated heap wants 100 KB of the engine's memory;
   no console: `picotool info -d` shows the reboot's second parameter.
-* RP2040 firmware (`runtime/ports/rp2040/`, in `check-rp2040`, build only):
+* RP2040 firmware (`runtime/ports/rp2/`, in `check-rp2040`, build only):
   `startup.c` (3 phases: flash-resident watchdog rule + crystal, copy to
   SRAM, then SDK clocks/PLL + MPU guard), `rp2040.ld` (stage 2, vectors,
   `.boot` in flash; stack at SRAM start; `.witness` = `chip_start.h`'s
   `smlm_rp2040_witness` at 0x20040000), `test_seeds.c` (one ELF per
   `SMLM_RP2040_CASE_<name>`; probes `clocks`, `flash_probe`), pico-sdk
   `clocks.c` + `pll.c` compiled from the fetched tree. Seed startups =
-  port-library variants `smlm_rp2040_<seed>` (`SMLM_RP2040_SEED_<SEED>`:
+  port-library variants `smlm_rp2_<seed>` (`SMLM_RP2_SEED_<SEED>`:
   `early_hang`, `guard_off`, `boot_call`). Link check `firmware_check.rb`
   per ELF (`no_flash_routine`, `boot_calls`) + the shared stack bound
-  (`smlm_rp2040_bound`, over arm-m/stack_bound.cmake; `<firmware>.stack`;
+  (`smlm_rp2_bound`, over arm-m/stack_bound.cmake; `<firmware>.stack`;
   w/ a second argument = a test that wants that refusal); refused firmware
   + expected finding listed in CMakeLists.txt; `rp2040_overrun`,
   `rp2040_overrun_above`, `rp2040_flash_probe` are refused yet run on the
   board. Armv6-M in the bound: 36-byte exception frame, `add pc, rN` = a
   switch, `bl` into its own function = a long jump, thunks followed by the
   address they pop.
-* RP2040 engine (`runtime/ports/rp2040/`): `clock.c` (raw 64-bit timer; the
+* RP2040 engine (`runtime/ports/rp2/`): `clock.c` (raw 64-bit timer; the
   engine's alarm; `init`/`init_scripted`/`quiesce`/`quiet`/`post`),
   `idle.c` (doorbell, idle; feeds the watchdog, sleeps <= 1 s), `timer.h`
   (alarm 0 engine, 1 wake, 2 test device; arm/off/reached = the one way to
   an alarm: arming pends the IRQ itself for a passed time, the handler
   compares the whole count), `cortex-m0plus/shared_words.c` (`__atomic_{load,store,
   exchange}_4`; a test needing another atomic: write it as load + store).
-  Library `smlm_rp2040_engine`, seeds `passed_unseen`, `lap_unseen`,
+  Library `smlm_rp2_engine`, seeds `passed_unseen`, `lap_unseen`,
   `sleep_unbounded` (ends in BOOTSEL w/o a result), `exchange_unmasked`. Link: images +
   schedules (`.images`, app_images.c) and the code that no engine run and no
   interrupt reaches (list derived by the build) stay in flash; arena = SRAM left after
@@ -5177,13 +5182,13 @@ Run from repo root.
   `rp2040_{loop,post,app}` (arm-m tests over `port_test_rp2040.c`),
   `rp2040_clock` (+ a 20 s idle), `rp2040_script_*`, seeds
   `rp2040_seed_*`, `rp2040_app_seed_*`. The watchdog is fed by the idle, by
-  console writes and `smlm_rp2040_feed()` (a test loop's pass), never by
+  console writes and `smlm_rp2_feed()` (a test loop's pass), never by
   `smlm_run`: one grant of > 8 s resets.
-* RP2040 USB console (`runtime/ports/rp2040/console.c`; frame of a run
+* RP2040 USB console (`runtime/ports/rp2/console.c`; frame of a run
   `run.c`; firmware `rp2040_console` from `test_console.c`): TinyUSB from
   `make fetch` (`SMLM_TINYUSB`), config `sdk/tusb_config.h`; all interfaces
   behind the port's one class driver. Host's control requests bounded
-  in `control.h` (host test `rp2040_control_*` in `check-runtime`), applied
+  in `control.h` (host test `rp2_control_*` in `check-runtime`), applied
   in `__wrap_dcd_event_handler`: TinyUSB copies by the packet's length and
   ignores a request's direction, so a new request w/ data from the host is
   admitted there first. Its
@@ -5197,7 +5202,7 @@ Run from repo root.
 * What runs from flash on the RP2040 is derived, never declared:
   `arm-m/once_code.rb` (`smlm_once_code`, in stack_bound.cmake) reads
   `rp2040_ready_in_ram.elf` + its map and writes
-  `ports/rp2040/once/ready/once_{code,constants}.ld` in the build dir, which `rp2040.ld`
+  `ports/rp2/once/ready/once_{code,constants}.ld` in the build dir, which `rp2040.ld`
   includes in `.load`, `.load_constants`: the functions of our archives and of the
   firmware's own objects (`ready.c`) that neither
   `smlm_run`, the idle nor a handler reaches (but `smlm_trace_*`: `SPARED`), and the
@@ -5205,14 +5210,14 @@ Run from repo root.
   name in `rp2040.ld` (`devices`, `units`, their literals): keep those names in a new one. New running code needs nothing.
   `running_from_flash` of the stack bound (w/ the call path) = a firmware runs
   what the ready-made one does not: add that function to
-  `smlm_rp2040_running` (roots of the list; must be linked in the ready-made
+  `smlm_rp2_running` (roots of the list; must be linked in the ready-made
   one); `once_in_ram` (tests
   `once_code_rp2040_*`) = the list missed a function. Arena of a firmware:
   `llvm-nm X.elf | grep arena_`. Code between
   two runs (`pass` of ready.c, the report) may lie in flash; code between two polls
   may not. Runtime = profile of goto (`make runtime-profile` first), `-Os` but
   interp.c. "leave the arena less than its floor" at link: running code grew;
-  `SMLM_ARENA_BYTES` in `smlm_rp2040_ready`. Its stack = `SMLM_CHIP_READY_STACK`
+  `SMLM_ARENA_BYTES` in `smlm_rp2_ready`. Its stack = `SMLM_CHIP_READY_STACK`
   (`CHIP/chip.cmake`), bound in `rp2040_ready.stack`. RP2350: a list for each ready-made
   firmware (`smlm_rp2350_ready`: `rp2350_NAME_in_ram.elf` -> `once/NAME/`, property
   `SMLM_ONCE_LIST`), as its boards have different drivers; every other firmware takes
@@ -5223,7 +5228,7 @@ Run from repo root.
   `rp2040_suite.rb` (some 6 min; stops at a board that needs a
   hand). FILE: one line `picotool /usr/local/bin/picotool`. By hand:
   `ruby tools/board/rp2040.rb --config FILE --elf
-  DIR/runtime/rp2040/ports/rp2040/rp2040_X.elf --logs DIR [--deadline S]`.
+  DIR/runtime/rp2040/ports/rp2/rp2040_X.elf --logs DIR [--deadline S]`.
   Exactly one device w/ USB vendor 0x2e8a may be attached (a Pico debug
   probe counts too); runs hold `BoardLocks`' `board-rp2040`. Back = BOOTSEL under another `sessionID` of `ioreg`: a
   fault returns before the host drops the device. Readers of
@@ -5245,7 +5250,7 @@ Run from repo root.
   `boot_stage2/compile_time_choice.S` (board header picks W25Q080)
   assembled by CC, linked by the SDK's `boot_stage2.ld` (refuses > 252
   bytes), `llvm-objcopy` beside CC -> `stage2_code.bin`;
-  `runtime/ports/rp2040/rp2040/stage2.rb` pads + appends CRC-32/MPEG-2 ->
+  `runtime/ports/rp2/rp2040/stage2.rb` pads + appends CRC-32/MPEG-2 ->
   `stage2_block.bin` (build output). SDK headers want two CMake-generated
   files: `pico/config_autogen.h` = chip's `rp2040/sdk/` (board header),
   `pico/version.h` = `configure_file` of SDK's `version.h.in` w/ the
@@ -5431,8 +5436,8 @@ Run from repo root.
   a port that records + judges each write; `test_loader` + `test_loader_seed_*`,
   `test_restart_seed_*`; fuzz target `fuzz_loader`, findings
   `runtime/test/fuzz/loader/`. RP2040 main:
-  `runtime/ports/rp2040/ready.c`; one firmware per board =
-  `smlm_rp2040_ready(NAME TABLE BOARD)` in the port's CMakeLists.txt
+  `runtime/ports/rp2/ready.c`; one firmware per board =
+  `smlm_rp2_ready(NAME TABLE BOARD)` in the port's CMakeLists.txt
   (`rp2040_ready`, `rp2040_ready_pico`; `_watched` counts D7's changes in
   the witness). A feed w/o run deadline = `SMLM_NEVER`. Link check
   (`firmware_check.rb`, last argument = `smlm_slot.h`): below the slot,
@@ -5445,7 +5450,7 @@ Run from repo root.
   `tools/board/rp2040_ready_suite.rb` (last part of `make board
   RP2040_CONFIG=`; programs `runtime/test/device_apps/ready/`, built by
   `make app-images`); leaves the slot empty. New board: its table, a
-  `smlm_rp2040_ready` line, a `test_ready_report_*` over the table, its name
+  `smlm_rp2_ready` line, a `test_ready_report_*` over the table, its name
   among its chip's in `CHIPS` of `tools/board/firmware_file.rb` + its ELF under
   `firmware` or `firmware-rp2350` in the Makefile.
 * Files to drag onto a board: `make firmware BUILD=DIR` (inputs as

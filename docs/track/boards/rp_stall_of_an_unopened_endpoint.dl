@@ -1,6 +1,6 @@
 item(id: :rp_stall_of_an_unopened_endpoint, title: "A host can ask the console's device to halt an endpoint that is not open yet", severity: :low) {
   body(text: """
-    The filter in front of TinyUSB (runtime/ports/rp2040/control.h) admits requests that name the
+    The filter in front of TinyUSB (runtime/ports/rp2/control.h) admits requests that name the
     endpoints 0x81, 0x02 and 0x82 at any time. Before the host has chosen the configuration they
     are not open, and TinyUSB's usbd_edpt_stall and dcd_edpt_stall look at no such thing: by the
     source, a SET_FEATURE of ENDPOINT_HALT then writes through a pointer that is still null. No

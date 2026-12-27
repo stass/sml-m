@@ -38,7 +38,7 @@ typedef struct smlm_color_led_script {
 
 extern smlm_color_led_script_t	smlm_color_led_script;
 /* By the name that the tables of the boards with a strip give, for their tests. */
-extern const smlm_color_led_functions_t	smlm_rp2040_generator_functions;
+extern const smlm_color_led_functions_t	smlm_rp2_generator_functions;
 
 /* Ends the frame that is out, as a port's handler does; false with none out. */
 bool	smlm_color_led_script_end(void);
