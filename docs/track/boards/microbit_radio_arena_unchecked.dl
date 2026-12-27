@@ -3,7 +3,7 @@ item(id: :microbit_radio_arena_unchecked, title: "No check holds the micro:bit's
   body(text: """
     The board's page says that examples/heart runs under microbit_bluetooth.hex. make app-images
     runs the heart and the marble over the board's table with the 110 KiB of the firmware without
-    the radio alone. Run by hand with the 80 KiB, both pass; the same two runs in the Makefile
+    the radio alone. Run by hand with the 80 KiB, both pass, and both run on a board; the same two runs in the Makefile
     would hold it.
 
     Design 36, "Risks and open questions", says that of a board only exchanges with the motion

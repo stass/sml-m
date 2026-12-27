@@ -5,12 +5,14 @@ nothing about the language. The board gets SMLMicro's firmware once, by a file t
 onto its drive. After that `smlm run` loads a program over the same cable, `smlm stop` removes
 it, and the program starts whenever the board gets power.
 
-What was tried and what was not: on one micro:bit V2 and a Mac, `microbit_ready.hex` dragged
-onto the drive, programs loaded with `smlm` over the cable, the heart on the 25 LEDs, and the
-motion sensor, which answered thousands of questions; the marble runs. Nothing else on this
-page is confirmed on a board yet: not which way the marble rolls, not
-`microbit_bluetooth.hex`, not the two wires at the edge, `P20` and `P19`, and not the pins of
-the edge and the buttons.
+What was tried and what was not: on one micro:bit V2 and a Mac, both firmwares; programs
+loaded and removed with `smlm` over the cable; the heart on the 25 LEDs; the motion sensor,
+which answered thousands of questions; the marble, which runs; and with
+`microbit_bluetooth.hex` the thermometer, whose temperature a computer read and was told of,
+and the beacon, which it saw. Nothing else on this page is confirmed on a board yet: not that
+the drive takes the file, since ours was written with a debugger's program over the same
+cable; not which way the marble rolls; not the two wires at the edge, `P20` and `P19`; and
+not the pins of the edge and the buttons.
 
 It is for the V2, which has a speaker and a gold logo on the front. The V1 has too little
 memory.
