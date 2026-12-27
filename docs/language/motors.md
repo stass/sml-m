@@ -1,11 +1,11 @@
-# Servos and motors
+# Servos, motors and a robot
 
-Two libraries that ship with SMLMicro move things. `servo` turns a hobby servo to an
+Three libraries that ship with SMLMicro move things. `servo` turns a hobby servo to an
 angle. `motor` drives a motor both ways through a DRV8833, a small chip that people use for
-this. You name a library in the first line of your project
+this. `robot` drives two such motors. You name a library in the first line of your project
 file, and there is nothing to download.
 
-Nobody has run `motor` with a real DRV8833 yet. It was tested against a
+Nobody has run `motor` and `robot` with a real DRV8833 yet. They were tested against a
 stand-in for the pins on a computer. Try yours with the wheels off the ground.
 
 The wiring here is for a board whose pins give 3.3 V, such as the KB2040, a Raspberry Pi Pico
@@ -130,13 +130,47 @@ then too, until your program runs again and sets it.
 **Nothing stops the motor when your program hangs**, for it has not ended. It can also go on
 when the firmware itself fails, or while you load new firmware, until the board is reset
 ([what a pin does when your app ends](devices.md)). Put a switch in the wire from the motors'
-battery, where you can reach it while the motor turns.
+battery, where you can reach it while the robot drives.
+
+## A robot
+
+[examples/robot](../../examples/robot/robot.sml) drives ahead while a sensor sees something
+move. It has two motors on the two halves of one DRV8833. The left one is wired as above; the
+right one has `D6` on `BIN1`, `D8` on `BIN2` and its wires on `BOUT1` and `BOUT2`.
+
+The motion sensor has three wires: its supply, of the voltage that its data sheet names, its
+ground to `GND`, and its signal to `D10`. **Its signal must not go above 3.3 V**, whatever its
+supply is; a signal of 5 V can destroy the chip.
+
+```toml
+libraries = ["robot"]
+
+[devices]
+eye = { at = "D10", pull = "down" }
+left_forward = { at = "D2", end = "low" }
+left_back = { at = "D4", end = "low" }
+right_forward = { at = "D6", end = "low" }
+right_back = { at = "D8", end = "low" }
+```
+
+| Call | What the robot does |
+|---|---|
+| `Robot.forward robot`, `Robot.backward robot` | drives, both motors at full power |
+| `Robot.left robot`, `Robot.right robot` | turns on the spot |
+| `Robot.stop robot` | lets both motors coast |
+| `Robot.drive (robot, 100, 60)` | the left motor at 100 percent and the right at 60: a curve to the right |
+
+The robot goes on with the last call until the next one. If a wheel turns the wrong way,
+exchange the names of its two pins in the project file, or its two wires at the bridge.
+
+Your program names `robot` alone. If it also calls `Motor.set` itself, write
+`libraries = ["robot", "motor"]`.
 
 ## Which pins
 
 Each of these lines needs a part of the chip that makes pulses, and two neighboring pins
 often share one. On the KB2040 `D2` and `D3` are such a pair, and so are `D4` and `D5`, `D6`
-and `D7`, `D8` and `D9`. If you take
+and `D7`, `D8` and `D9`. That is why the robot is on `D2`, `D4`, `D6` and `D8`. If you take
 two pins of a pair, the board refuses the program when you load it and says that the two
 "share a part of the chip".
 

@@ -1,0 +1,17 @@
+# On the KB2040, with a DRV8833 on a small board and two motors:
+#   D2 to AIN1 and D4 to AIN2, and the left motor on AOUT1 and AOUT2;
+#   D6 to BIN1 and D8 to BIN2, and the right motor on BOUT1 and BOUT2;
+#   nSLEEP, which such a board may print as SLP or EEP, to 3V, unless that board joins
+#   it to VM itself: then leave it alone;
+#   a battery of the motors' own, from 2.7 to 10.8 V, on VM and GND;
+#   a wire from that GND to a GND of the KB2040;
+#   a motion sensor: its signal, which must not go above 3.3 V, on D10, its ground on
+#   GND, and its supply as its data sheet says.
+libraries = ["robot"]
+
+[devices]
+eye = { at = "D10", pull = "down" }
+left_forward = { at = "D2", end = "low" }
+left_back = { at = "D4", end = "low" }
+right_forward = { at = "D6", end = "low" }
+right_back = { at = "D8", end = "low" }

@@ -1,0 +1,11 @@
+libraries = ["robot"]
+
+[devices]
+left_forward = { at = "D2", end = "low" }
+left_back = { at = "D4", end = "low" }
+right_forward = { at = "D6", end = "low" }
+right_back = { at = "D8", end = "low" }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 2048

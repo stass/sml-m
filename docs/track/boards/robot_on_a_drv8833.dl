@@ -1,0 +1,19 @@
+item(id: :robot_on_a_drv8833, title: "The robot has not run on a DRV8833, nor each board's ends of the waves", severity: :medium) {
+  body(text: """
+    What is left of plan L1.5 needs a board. On hosts the libraries servo, motor and robot run
+    against the fakes, and every wave that they ask for is made by the arithmetic of the RP2040's
+    port and of the Zephyr port (compiler/test/end_to_end/libraries.rb). Wanted:
+    1. examples/robot on the KB2040 and a DRV8833, wired as its project file says, wheels off
+       the ground. To see: both motors turn ahead while the sensor sees something move and coast
+       within a twentieth of a second after; with the example's forward made backward, left and
+       right in turn, both turn back, and then against each other; at the end of the program and
+       at a reset they stop.
+    2. An analyzer on AIN1 and AIN2 through a change from Motor.set (m, 50) to Motor.set (m, ~50):
+       AIN1 rests before or while AIN2 begins, both high for two periods of 50 us at the most.
+    3. runtime/test/device_apps/library_waves.sml with the board's pads, on each board with three
+       outputs: it returns. An Unreachable at a library's line is a wave that the board refused.
+    4. examples/knob with an SG90 on its own 5 V: where it stops turning at either end, against
+       the 0 and 171 degrees that docs/language/motors.md computes from its sheet.
+    The archive that carries libraries/ for a person to copy from comes with plan M10.4.
+  """).
+}

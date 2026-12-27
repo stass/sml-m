@@ -21,5 +21,7 @@ item(id: :library_first_hour_traps, title: "What a beginner meets in the first h
       end comes before the tune beside a button, and shows that a press does not cut it short;
     - Unreachable at a library's line tells a beginner little: each library's page names the
       call, the range and what the board must have.
+    docs/language/motors.md answers the second servo, the pads of one counter and Unreachable
+    for servo, motor and robot.
   """).
 }

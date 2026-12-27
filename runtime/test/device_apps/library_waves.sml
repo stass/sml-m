@@ -1,5 +1,5 @@
 (* Every wave that a library which ships can ask of an output: each degree of a
-   servo, and each percent of a motor.  An
+   servo, and each percent of a motor, which is all that a robot asks for.  An
    output that does not make one ends the process at the library's line. *)
 
 fun each (set, value, last) =

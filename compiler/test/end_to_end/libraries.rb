@@ -2,13 +2,13 @@
 
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
-# The libraries that ship and set outputs, servo and motor of LIBRARIES,
+# The libraries that ship and set outputs, servo, motor and robot of LIBRARIES,
 # built and run by the runners of RUNNERS (runtime/test/app_runner.c), which print
 # each wave that an output is given and the end that it goes to:
 #
-#   - the servo of EXAMPLES follows the knob;
-#   - each call of a servo and of a motor sets the waves that its sentence states,
-#     of a motor's two the one that goes low first;
+#   - the servo and the robot of EXAMPLES follow the knob and the sensor;
+#   - each call of a servo, a motor and a robot sets the waves that its sentence
+#     states, of a motor's two the one that goes low first;
 #   - an output that refuses a wave ends the process at the library's line, and each
 #     output goes to the end that its line of the project file states;
 #   - every wave that these libraries can ask for is one that each port makes, by
@@ -99,6 +99,18 @@ class ShippedLibraries
     end
   end
 
+  def a_robot_follows_its_eye
+    source = File.join(@examples, "robot/robot")
+    follows = lambda do |acts|
+      looks = acts.readings("eye", 0)
+      wanted = looks.flat_map { |high| side("left", 100 * high) + side("right", 100 * high) }
+      begins_with(acts.waves, wanted, all_but: 4) && looks.uniq.size == 2
+    end
+    holds("the robot's eye", acts_of(source), &follows)
+    turned = [["if Pin.read eye", "if not (Pin.read eye)"]]
+    caught("the eye's level turned", acts_of(source, program: turned), &follows)
+  end
+
   def a_motor_is_set
     source = File.join(@programs, "library_motor")
     wanted = [50, -50, 25, 0, -1, 100, -100, 0].flat_map { |percent| motor("forward", "back", percent) }
@@ -109,6 +121,16 @@ class ShippedLibraries
       "a motor's period doubled" => ["(output, period, ", "(output, 2 * period, "] }.each do |what, change|
       caught(what, acts_of(source, libraries: { "motor" => [change] }), &set)
     end
+  end
+
+  def a_robot_goes_each_way
+    source = File.join(@programs, "library_robot")
+    ways = [[100, 100], [-100, 100], [-100, -100], [100, -100], [100, 60], [0, 0]]
+    wanted = ways.flat_map { |left, right| side("left", left) + side("right", right) }
+    set = ->(acts) { acts.waves == wanted && acts.ending == ["returned"] }
+    holds("a robot's waves", acts_of(source), &set)
+    turned = [["fun left robot = drive (robot, ~100, 100)", "fun left robot = drive (robot, 100, ~100)"]]
+    caught("left made right", acts_of(source, libraries: { "robot" => turned }), &set)
   end
 
   # In a copy whose waves are too short to be made.
@@ -155,6 +177,8 @@ class ShippedLibraries
     rests, turns = percent.negative? ? [forward, back] : [back, forward]
     [[rests, MOTOR_PERIOD, 0], [turns, MOTOR_PERIOD, MOTOR_PERIOD * percent.abs / 100]]
   end
+
+  def side(name, percent) = motor("#{name}_forward", "#{name}_back", percent)
 
   # Whether the waves are those wanted, of which a run that is read no further may
   # lack the last ALL_BUT.
@@ -235,7 +259,9 @@ smlmc, runners, libraries, examples, programs, work = ARGV
 abort "usage: libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK" if work.nil?
 checked = ShippedLibraries.new(smlmc:, runners:, libraries:, examples:, programs:, work:)
 checked.a_servo_follows_its_knob
+checked.a_robot_follows_its_eye
 checked.a_motor_is_set
+checked.a_robot_goes_each_way
 checked.a_refusal_ends_the_process
 checked.every_port_makes_the_waves
 puts "libraries.rb: the libraries that set outputs hold" if checked.failures.zero?
