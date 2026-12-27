@@ -49,6 +49,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [36 BBC micro:bit V2](36-bbc-microbit.md)
 - [37 Libraries and frameworks: the layers above the base](37-libraries-and-layers.md)
 - [38 SPI](38-spi.md)
+- [39 What a program says to the person at the computer](39-program-text.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)

@@ -1,0 +1,14 @@
+item(id: :text_fault_in_place, title: "In two cases smlm shows a fault and the text around it out of order", severity: :low) {
+  body(text: """
+    Design 39 has a report state the app's position, and smlm shows a report's news after the
+    text below that position, so the last line that a process said stands above the line of its
+    fault. Two cases remain. Each process is read when its own line of the report is made, so a
+    fault that happens while a report is written can be stated ahead of that process's last
+    texts. And what the process that started again, or another process, said between a fault and
+    the report stands above the fault's line. An item in the ring for the end of a process, with
+    a position as a text has, would settle both. It is not built until a person is seen to be
+    misled.
+    """).
+  idea(name: :process_end_in_the_ring, claim: "With an item in the text ring for each end of a process, smlm run shows the line of a fault exactly between the last text before it and the first after it, in a program that restarts and says texts, at the cost of one item for each end and nothing for a program that says nothing",
+       verdict: :untested, evidence: "").
+}

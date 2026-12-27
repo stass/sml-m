@@ -1,0 +1,21 @@
+item(id: :text_leaves_app_by_host_policy, title: "Whether text that a program computed may leave its app without a binding waits for the owner", severity: :high) {
+  tag(name: :question).
+  tag(name: :security).
+  body(text: """
+    Design 39 lets a program say a text from any function with Log.text. The text goes into a
+    ring of the app's own memory, and whether it leaves the engine is the host program's policy:
+    the ready-made firmware carries it on its console, smlm on a computer shows it on its
+    standard error, a replay shows none unless asked, a product's firmware takes none unless its
+    author has it take some. No image names a destination. This narrows two commitments: design
+    10's, that what an app computed reaches its host only as a message on a bound route, and
+    design 28's invariant that no text of an image reaches a board's console. A process can say
+    whatever it can read. Designs 10, 21 and 28 are edited to the recommendation and stay
+    provisional. The other choice is a need that the app states and policy binds or refuses at
+    load, as a device is:
+      [app]
+      text = "console"
+    which adds a line that a first program must have and no decision that the host lacks, since
+    the ring in the image already says that the program speaks. Plan row F1.13 waits.
+    """).
+  asks(question: "May text that a program computed leave its app with no binding, wherever the host program takes it: (1) yes, by the host program's policy alone, with the ready-made firmware carrying it on the console, smlm showing it on standard error on a computer and a replay silent unless asked, which narrows design 10's rule on what reaches the host and design 28's invariant on the console; or (2) only through a need in the project file that host policy binds or refuses at load? Recommended: (1), since the host decides in both and (2) adds a line that every first program must get right.").
+}

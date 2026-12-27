@@ -1,0 +1,15 @@
+item(id: :text_step_cost_on_rp2040, title: "What the step of Log.text costs a firmware that never prints is unmeasured, and the RP2040 has 8 bytes to give", severity: :high) {
+  body(text: """
+    Design 39 adds one instruction, a take of the app's text and a line kind of the report's
+    writer. They are code in every firmware, whatever program it runs, and the engine's record of
+    an app and the frames of a load can grow by the ring's figure. On the RP2040 the
+    interpreter's steps lie in RAM and the KB2040's and the Feather's firmwares stand 8 bytes
+    above the arena they promise (rp2040_ready_at_its_floor), so the step's body has to lie in
+    flash, out of the loop, and a table of the loop can still grow. Whether the promise holds,
+    what the stack's bound becomes, and whether the loop's other steps keep their cycles is
+    measured before the instruction is committed to: plan row F1.12. If the promise cannot be
+    kept, the floor is the owner's to change, with the figures.
+    """).
+  idea(name: :step_body_in_flash_keeps_the_promise, claim: "With the body of the step in flash, called out of the loop with values, the KB2040's, the Feather's and the Pico's ready-made firmwares leave at least the arena they promise, the stack's bound stays within the stack, and no other step of the loop gains a cycle in the boards' step_code tests",
+       verdict: :untested, evidence: "").
+}

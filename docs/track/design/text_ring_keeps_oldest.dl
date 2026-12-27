@@ -1,0 +1,13 @@
+item(id: :text_ring_keeps_oldest, title: "A full text ring does not keep the newest text, and a late reader sees old text first", severity: :low) {
+  body(text: """
+    Design 39 does not keep the newest text when the ring has no room: the step's work stays
+    bounded by the one copy, and the first words after a start are kept for smlm run, which
+    opens the console only once the board is back. A person who opens the console of a board
+    that has run alone for a week reads a ring of week-old text, then how much was said and not
+    kept, then what is said from then on. Zephyr's deferred logging loses the oldest by default.
+    To settle with people in front of a board: which they miss more, the first words or the last
+    before they attached.
+    """).
+  idea(name: :late_readers_want_the_newest, claim: "People who attach to a board that has run without a listener want the last texts before they attached more than the first after the start; removing whole texts from the front of the ring costs a step no more than the copy of the new text",
+       verdict: :untested, evidence: "").
+}

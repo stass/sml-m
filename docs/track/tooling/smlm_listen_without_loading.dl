@@ -1,0 +1,12 @@
+item(id: :smlm_listen_without_loading, title: "smlm cannot show what a running board says without loading it again", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    smlm run is the one command that stays with a board, and it writes the slot and restarts
+    the program first. A person who interrupted it, or who attaches a board that has run alone,
+    reads what the program says (design 39) only in a plain terminal, as the console's lines
+    with their tags, positions and escapes, without the names of processes and without the file
+    and line of a fault. A way to listen alone would be a new command or option of smlm, which
+    is the owner's to add; smlm would need the image, by the digest in the report, to name
+    anything.
+    """).
+}

@@ -1,0 +1,17 @@
+item(id: :log_text_scope, title: "Whether 0.1 has the text a program says in place of events with binary arguments waits for the owner", severity: :medium) {
+  tag(name: :question).
+  body(text: """
+    Designs 4 and 17 promised for 0.1 a Log that writes an event identifier and typed binary
+    arguments, formatted at the computer from the image's debug section, in the trace profile,
+    and plan row M9d.1 named it; nothing of it is built. Design 39 gives 0.1 a text made on the
+    board, in every profile, and is written to the recommendation, so designs 4 and 17 and the
+    plan describe Log.text and move the binary events behind 0.1.
+    What the binary form buys: a few bytes copied for each event, no allocation and no conversion
+    on the board, and a few bytes on the wire. What it costs: a formatter in smlm for every type,
+    in C, which must give the bytes that Real.toString gives; a surface for typed arguments; and
+    nothing readable in a plain terminal. The same line in each form:
+      Log.text ("temperature " ^ Int.toString (Temperature.read sensor) ^ "\n")
+      Log.event ("temperature", [Log.int (Temperature.read sensor)])
+    """).
+  asks(question: "What does release 0.1 have for a program to say what it does: (1) Log.text alone, a text made on the board, in every profile, with events of binary arguments that a computer formats after 0.1; (2) both; or (3) the binary events alone, as designs 4 and 17 said? Recommended: (1), since a person's first need is a readable line, no case of 0.1 logs faster than a text can be made, and the binary form adds a second formatter of numbers that only tests hold to the first.").
+}

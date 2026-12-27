@@ -1,0 +1,10 @@
+item(id: :text_shown_ascii_only, title: "smlm shows a program's text outside ASCII as escapes", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    Design 39 shows what a program says through the terminal sink's funnel as it is, which
+    writes every byte outside printable ASCII as an escape. A program's text is valid UTF-8, so
+    a degree sign or a word in another script could be shown as itself, with the controls, the
+    bidirectional overrides and the invisible format characters still escaped. That needs the
+    funnel to judge characters and not bytes, across the pieces that a line arrives in.
+    """).
+}

@@ -1,0 +1,13 @@
+item(id: :smlm_run_one_console_reader, title: "smlm run reads the console in several phases and can drop lines between them", severity: :medium) {
+  tag(name: :tooling).
+  body(text: """
+    smlm run returns from the middle of what it read when a report decides the command, closes
+    the console, opens it anew for each look at the radio, and opens it again to follow the
+    program (tools/smlm/board.c, board_command.c). Reports state facts, so nothing was lost by
+    that. Design 39's text lines are events: a line that one phase read and dropped, or that a
+    console cleared at a reopening, is missing, and smlm then says a gap that it made itself.
+    The design needs one reader that owns the console from the report that identifies the
+    program to the end of the command, with every phase taking its lines from it, and writes to
+    either output stream that never stop the reading. Plan row F1.16 builds it.
+    """).
+}

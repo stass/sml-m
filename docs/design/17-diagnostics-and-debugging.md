@@ -21,7 +21,7 @@ Diagnostics change timing, so they are separated into builds, and the timing dat
 | Profile | Contains |
 |---|---|
 | Production | Counters only: high-water marks, collection counters, fault records, restart counts, losses, the health report, the crash record |
-| Trace | Production plus the diagnostic recorder, the replay trace, binary logging and the timing of driver calls |
+| Trace | Production plus the diagnostic recorder, the replay trace and the timing of driver calls |
 | Debug | Trace plus per-opcode counts, poisoned region storage, owner labels, root-map checks against a shadow interpreter, and the stress mode that collects at every reservation |
 
 The trace profile adds no work per instruction: no step of the interpreter has code of that profile, which a build check of the step definitions enforces. Its work is one write to the recorder's ring for each intake and each decision, the two clock readings that time each call of a driver, and one call of the port's `poll`, where the port supplies one, before each poll of the stop flag, a worker's draw included (section 14); with a trace sink attached it also copies each trace record once more (section 11, "Costs"), and with none it builds no trace record. Whether a sink is attached changes no decision and no state of the engine but the trace writer's own. A counting test runs one workload in the trace profile and fails when the recorder's writes exceed one per intake and decision or the clock readings two per call of a driver; the build check fails when a step definition gains code of the profile.
@@ -30,7 +30,7 @@ Pausing at every step boundary is not a property of a build. It is the single-st
 
 ## Logging
 
-`Log` writes a fixed event identifier and typed binary arguments. Formatting happens off the target, from the image's debug section. A full log buffer drops the newest record and counts it, and never blocks. Payload capture is opt-in. `Log` is a diagnostic: a program's own output on a POSIX host goes to its console streams (section 21).
+`Log.text` puts a text into a ring of the app's own memory (section 39). A ring without room does not keep the newest text, and nothing waits. Every byte that an app says has a position, kept or not, and each line that carries text to a reader states it, so a reader knows what it did not get. The host program takes the text by its own policy: the ready-made firmware carries it on the console, where `smlm run` shows it, and `smlm` on a computer shows it on its standard error. `Log.text` is an operation of the program, so every profile has it; in a trace build it is also a process event with its text (below). The text is made on the target, by the Basis's conversions. An event of an identifier and typed binary arguments that a computer formats from the image's debug section is not part of 0.1 (section 39, "Alternatives considered"). `Log` is a diagnostic: a program's own output on a POSIX host goes to its console streams (section 21).
 
 ## The recorder and the replay trace
 
