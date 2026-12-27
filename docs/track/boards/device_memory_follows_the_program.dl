@@ -18,7 +18,7 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     seven unused libraries named, with one SHA-256, and to 304 with two functions of button used.
     What a library costs unused is build time, since its top-level values are evaluated.
     Bytes, as the builds of 163fc3fad print them (readymade/memory_figures.rb), of which the
-    record is measurements/2026-12-27-ready-made-firmware-memory.md in the records repo;
+    record is records:measurements/2026-12-27-ready-made-firmware-memory.md@dc0092c;
     "moves" is what leaves the firmware's own data for the program that names the device,
     "stays" what every program still pays.
     KB2040: 95,160 outside the arena of 167,024; the engine's tables 3,808; left 163,216. Data
