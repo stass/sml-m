@@ -97,7 +97,7 @@ These are I2C's cases without `NoAnswer`, `Timeout` and `Exchange.Unavailable`, 
 **The pad is a parameter of section 13's type `pad`** ("A parameter that names a pad"): the load finds the board's output pin of that name and gives its pad one holder, the device, under whatever names the board prints for it. It is the kind's identity, as the address is on I2C: what tells two parts of one bus apart (section 13, "The board's side"). No process holds a select as a pin, no two parts have one select, and a pad that another app's LED has is refused:
 
 ```
-dial: knob = { at = "SPI", select = "GP15" }: GP15 is in use by the app lamp (led)
+dial: knob = "SPI": GP15 is in use by the app lamp (led)
 ```
 
 **Low for exactly one exchange, and high at every other time**, from the device's configuration on. A select that a program drives stays low when that program stops, and its part then answers into another holder's exchange. Nor is it held from one exchange to the next: that would be the bus kept through a pause of its holder, which section 13 excludes. So a transaction that a part wants under one select is one exchange, and the room bounds it.
