@@ -5,7 +5,9 @@ item(id: :board_tables_generated, title: "A board's table is typed by hand, and 
     is there: 64 with the RP2040, 22 with the RP2350, 47 with the ESP32-S3, 32 with the nRF52840.
     Rows of name and pad exist for 792 boards in files of two projects under the MIT license. The
     two disagree on 21 of 1,718 shared names over 14 boards, and against our three tables no pad
-    differs where the names match. Wanted: a generator that refuses a board on which its sources
+    differs where the names match. The owner agreed on
+    26 December 2026 to offer boards that nobody has tried, clearly marked as untested, in the
+    list of downloads and in what smlm says of them. Wanted: a generator that refuses a board on which its sources
     disagree, a table that says whether anyone has tried the board, a check of the flash part that
     the start needs, and who keeps the files current.
     (records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a)

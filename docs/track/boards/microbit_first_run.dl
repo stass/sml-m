@@ -15,6 +15,7 @@ item(id: :microbit_first_run, title: "Nothing of the micro:bit V2's firmwares ha
     of the console's line there. The makers' program goes back by a
     drag of their file onto the same drive; whether our watchdog
     outlives that and resets it once, within eight seconds, is to be seen too.
+    The owner agreed on 26 December 2026 to our firmware on their micro:bit.
   """).
   idea(name: :faster_console, claim: "The interface chips of both revisions carry 1,000,000 baud as the nRF54L15's debug chip does; the thousand lines of a full frame's length at 115,200 and at 1,000,000 settle it, on a V2.00 and a V2.2", verdict: :untested, evidence: "").
   tag(name: :residual).
