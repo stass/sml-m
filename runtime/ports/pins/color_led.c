@@ -107,9 +107,10 @@ refuse(smlm_color_led_generator_t *g, uint32_t status)
 
 /*
  * Carries out a reset that is due, with no frame out: the next holder finds the
- * frame off under either policy, and under off the strip is dark first.
+ * frame off under either policy, and under off the strip is dark first.  One copy
+ * serves its two callers, where memory for code is short.
  */
-static void
+[[gnu::noinline]] static void
 settle(smlm_color_led_generator_t *g)
 {
 	if (g->end == SMLM_KINDS_END_ColorLed_strip_off) {
