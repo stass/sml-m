@@ -1,0 +1,18 @@
+item(id: :microbit_i2c_first_run, title: "No I2C exchange of the micro:bit V2 has been seen on a board", severity: :medium) {
+  body(text: """
+    Both firmwares offer the bus inside the board, SENSORS, and the one at the edge, I2C (design 36).
+    The driver and the glue were held to the kind's cases over a model of the controller only.
+    To see, in this order, with either firmware: a program that asks 0x19 for its identity, register
+    0x0F, a thousand times, each answered 0x33; examples/marble: that the dot rolls to the edge that
+    is low on all four sides, so that neither axis is turned round; that smlm stop in the middle of
+    its readings and a new smlm run find the sensor again, twenty times; that a reset by the button on
+    the back does; that address 0x1E answers beside 0x19, register 0x4F with 0x40, from two devices
+    of one program, whose exchanges follow one another without a pause; and with the
+    radio's firmware, that a computer stays connected while the dot rolls.
+    With a part wired to P20 and P19: the same identity test there; and P19 joined to ground by a
+    wire, before an exchange and during one: Unavailable at once, or Timeout, and then answers again.
+    What only this shows: that a controller turned off in the middle lets go of the lines, and that
+    the bus is free for long enough between two exchanges.
+  """).
+  tag(name: :residual).
+}

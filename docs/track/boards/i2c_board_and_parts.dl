@@ -8,6 +8,9 @@ item(id: :i2c_board_and_parts, title: "Which board carries the I2C bus of 0.1's 
     kind with its fake and conformance cases, runs on hosts. The second showpiece (plan row F1.11),
     which the owner chose on 24 December 2026, reads a motion sensor on the nRF54L15-PDK, so that
     board and an accelerometer as one of the two parts serve both.
+    The micro:bit V2 has two parts on the bus inside the board, at 0x19 and 0x1E, both in one chip,
+    so the sharing case can be seen there with nothing wired (tracker microbit_i2c_first_run). A part
+    that fails beside one that works still needs two chips.
     """).
   asks(question: "The first controller is the RP2040's, and the Pico WH's kit has an MPU6050 (0x68) and a small OLED (0x3C), so the two of them on GP4 and GP5 serve the sharing case. Can both be wired to the Pico WH at once?").
 }

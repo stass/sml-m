@@ -1,0 +1,14 @@
+item(id: :microbit_sensor_bus_name, title: "The name of the I2C bus inside the micro:bit V2", severity: :medium) {
+  body(text: """
+    Design 36 has the bus at the edge as I2C, the name of section 13, and needs another for the one
+    inside the board, where the motion sensor is. The table and examples/marble have SENSORS until
+    the owner answers. A project file reads sensor = { at = "SENSORS", address = 0x19 }.
+    For SENSORS: it says what is there, whatever sensor a revision has. Others: MOTION, which is
+    wrong for the compass on the same bus; I2C_INT, the schematic's word, which reads as an
+    interrupt; INSIDE, which says where and not what.
+    A change is one word in runtime/ports/zephyr/microbit/board.c, its test, the example's project
+    file, docs/microbit.md, docs/language/i2c.md and design 36.
+  """).
+  asks(question: "May the I2C bus inside the micro:bit V2, with its motion sensor and compass, be called SENSORS in a project file?").
+  tag(name: :question).
+}

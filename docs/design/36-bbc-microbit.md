@@ -6,6 +6,7 @@
 - **Its 128 KB of RAM decide everything else.** A program that states no memory of its own takes about 100 KB where a board has them, and Zephyr's Bluetooth takes about 30. They do not fit together, so beside the radio such a program runs with the heap that the board has left, about 66 KB of 84 (section 12, "What a board gives a shared heap"). The board has two firmwares: one without the radio, in which such a program has all of its heap, and one with it.
 - **A firmware is a file that a person drags onto the board's drive.** The second chip erases the whole flash and writes it. No tool is needed, and nothing of ours can shut that way.
 - **A pin has the name of the board's published pinout**, `P0` to `P20`, and a button the letter beside it, `A` or `B`.
+- **The board has two I2C buses**, each with a controller of its own: `I2C` on the two contacts that its pinout gives to one, and the one inside the board, with the motion sensor, under a name of its own that admits the sensors' addresses alone ("The I2C buses").
 - **The 25 LEDs are ten pads**, five rows and five columns, and the table offers them as that. What makes a screen of them is a library in the language: a process of the program that scans the rows ("The LEDs").
 
 ## Context and requirements
@@ -25,7 +26,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 | `P5`, `P11` | 0.14, 0.23 | The buttons `A` and `B`, each with a resistor to the supply | Input with the pull up alone |
 | `P8`, `P9` | 0.10, 0.09 | The pads of an NFC antenna, which the board has not | Output and input |
 | `P12` to `P16` | 0.12, 0.17, 0.01, 0.13, 1.02 | Nothing; the makers keep `P12` for accessibility | Output and input |
-| `P19`, `P20` | 0.26, 1.00 | A resistor of 4.7 kilohms to the supply | Output, and input without the pull down |
+| `P19`, `P20` | 0.26, 1.00 | A resistor of 4.7 kilohms to the supply | Output, input without the pull down, and together the bus `I2C`, `P20` its data line |
 
 **The names.** The board prints 0, 1 and 2 at its rings and nothing at the narrow contacts. The published pinout, and every breakout board made for it, call them `P0` to `P20`, so the table does too. `P17` and `P18` are the supply.
 
@@ -37,7 +38,43 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **The chip's temperature** is `TEMPERATURE` (section 29), by the same sensor and driver as on the Dongle. Zephyr reads the same sensor every few seconds to correct the slow clock. A program whose read meets that one is told that there is no reading.
 
-**Left out**: the logo, the speaker, the microphone and the sensors; and waves and analog inputs, which the chip makes on most of these pads and which this table does not have yet (tracker `microbit_waves_and_analog`).
+**Left out**: the logo, the speaker and the microphone; and waves and analog inputs, which the chip makes on most of these pads and which this table does not have yet (tracker `microbit_waves_and_analog`).
+
+## The I2C buses
+
+**The one inside the board** is on the pads 0.16, data, and 0.08, clock, with resistors of 1 kilohm [H80, the V2.2.1 schematic, page 3; H53, `boards/bbc/microbit_v2`]. On it are the chip that senses motion and the magnetic field, and the interface chip [H83]:
+
+| Part | Addresses |
+|---|---|
+| LSM303AGR, the sensor on both schematics | 0x19 for motion, 0x1E for the magnetic field |
+| FXOS8700CQ, the sensor that the makers may fit in its place | 0x1F for both |
+| The interface chip | 0x70 and 0x72, with 0x71 kept free |
+
+**The sensors' bus has the name `SENSORS`** and admits the addresses 0x19 to 0x1F alone. The name is a proposal that waits for the owner (tracker `microbit_sensor_bus_name`). `I2C` it cannot be: that name is the bus at the edge, on this board as on every other (section 13). The addresses are bounded because the interface chip takes commands there: at 0x72 to erase and write the part of its flash that shows as a file on the drive, and at 0x70 to put the board to sleep [H83]. The range has none of its three, so a program that asks for one is refused at its load, and no exchange of ours is ever addressed to that chip. Its own exchanges are with whoever asks first, so it sends nothing on the bus that we did not ask for.
+
+A program finds out itself which sensor a board has: the address that the board lacks answers `NoAnswer`, and a sensor says what it is in a register of its own. The sensors' line that tells of a new reading, pad 0.25, is shared with the interface chip and is not offered; a program asks by a timer.
+
+**The one at the edge is `I2C`**, data on `P20` and clock on `P19`, by the published pinout [H79]. It is offered at once, though nothing is wired there on the owner's board: the board has the resistors for it, the driver is the same code with another controller, and the name is what lets a program that names `I2C` move here from a Pico. It admits every address. Its cost is some 500 bytes of RAM.
+
+**The driver is ours, over the controller's registers** and not Zephyr's I2C driver. Section 13's unit starts an exchange from the engine's thread and is told of its end once, and it can give one up:
+
+- *Zephyr's driver waits.* `i2c_transfer` holds its caller until the transfer has ended or 500 ms have passed [H53, `drivers/i2c/i2c_nrfx_twim.c`, `Kconfig.nrfx`]. The engine's thread may not wait, so each bus would need a thread with a stack, of which the firmware with the radio has no room for two.
+- *It cannot be asked to stop*, so a program that ends would leave its exchange on the bus for as long as that bound.
+- *What is left of the hardware is small.* The controller moves a whole exchange by DMA, with the repeated start and the stop made by its own shortcuts, and interrupts once. There is no queue to fill.
+
+Nordic's functions for the controller's registers are used as the clock's and the reset's are, in one file of the glue. The devicetree marks both controllers as reserved, so no driver of Zephyr's takes them, and the build refuses one that is not.
+
+**An exchange** has 50 ms at the hardware, as on the RP2040 (section 23), and each start has one report:
+
+- *A controller is on for one exchange and off otherwise.* Off, it forgets whatever it was at [H53, `modules/hal/nordic`, `nrfx_twim.c`, which resets it in this way], and its pads are plain pins that nobody drives, whose levels the driver can read.
+- *A refused address or byte* does not end the transfer by itself: the controller holds the bus until it is asked to stop [H84]. The handler asks, and the stop is the report.
+- *A stop in the middle*, when a program ends or the 50 ms are over, is the same request. The controller needs a clock that is free to make it. One that has not come after 1 ms means a part that holds the clock, and the controller is turned off, which takes it from the bus and from the bytes. The exchange was answered `Timeout`, and the next one starts afresh.
+- *A stop before every byte is through* that nobody asked for is `Unavailable`, never a short reply.
+- *A clock line that is low before a start* is answered `Unavailable` at once. A data line that is low is a part that was cut off within a byte, as a reset of the board in the middle of a reading leaves it: the driver gives up to nine clocks, a half at each tick of the kernel's clock, that exchange answers `Unavailable`, and the next one finds the bus free.
+
+**Priorities.** The controllers' interrupts and the kernel's clock, in whose handler the bus's alarm runs, have one priority, which the build checks. So neither finds the other's work half done, and only the engine's thread takes the lock. It is the default of Zephyr's devices, one below the radio's in the firmware that has one, so the radio's handler interrupts both. The lock masks interrupts for a call of the bus's unit, some hundreds of instructions at most, as other calls of the port do. A handler that comes late costs time on the wire and no byte, since DMA moves them.
+
+**The rate** is 100 kHz on both. An exchange of a register's number and six bytes takes 0.9 ms of the wire, and an interrupt.
 
 ## The LEDs
 
@@ -96,7 +133,7 @@ Of the examples in the repository:
 
 | Example | Runs |
 |---|---|
-| `heart` | In both, as it is |
+| `heart`, `marble` | In both, as they are |
 | `blink`, `restart` | In both, with `led = "P0"` and an LED wired there |
 | `remote`, `thermometer`, `beacon`, `battery` | With the radio |
 | `button`, `candle`, `color_lamp` | No: they need a strip of color LEDs, whose driver this port does not have |
@@ -131,12 +168,14 @@ It is section 24's, with this chip's peripheral: a UART with DMA to the interfac
 
 ## Security
 
-Whoever holds the cable may install any firmware, by the makers' design, and may load any program, by section 28's decision. Neither is more than on the nRF54L15-PDK. The image, the header and the frames are judged by the same code as there. The table offers no pad that reaches the interface chip, the sensors or the speaker, so no program can.
+Whoever holds the cable may install any firmware, by the makers' design, and may load any program, by section 28's decision. Neither is more than on the nRF54L15-PDK. The image, the header and the frames are judged by the same code as there. The table offers no pad that reaches the interface chip or the speaker. The bus inside the board does reach the interface chip, which would erase its own flash and sleep on command, and there the entry's range of addresses is what keeps programs from it ("The I2C buses"). The range is the table's and is judged by the loader, so no program and no project file can widen it.
 
 ## Verification
 
 - **The table**, on a host: each name against the pad of the published pinout; an output's levels and ends; the pulls that each input admits; and no output at a button.
 - **The LEDs**, on a host: the image of `heart` runs over the board's table, and the test looks at the pads as an eye does. One row is lit at a time and each in its turn, for 3 ms within a third; no column changes while a row is lit; and what the passes show is the text and then the heart, while a process computes beside them.
+- **The buses**, on a host: the kind's conformance cases, on each of the two buses, over a model of the controller, its registers, its shortcuts and its interrupts; beside them a line that a part holds before and within an exchange, a stop that comes early, exchanges of one way behind those of the other, and one bus that a part holds while the other works. Seeds: a stop with no bound, an early stop taken for a reply, a free line that is clocked on, and the last exchange's count taken for this one's. In the table: the pads, and the addresses that each entry admits.
+- **The marble**, on a host: the image of `marble` runs over the board's table and a sensor that answers as the data sheet has it, once deaf to a first question. The dot is seen in the middle, then rolling to the corner that is low, and then along the edge.
 - **The firmware without the radio**, on a host, by the ready-made firmware's test: loads, a stop, the watchdog, power lost at each write, and a program that asks for the radio refused.
 - **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena of each firmware, beside a larger table, at every run of `make zephyr-qemu`: in the larger it has its share, and in the smaller a grant, which the check prints and holds to the largest heap that fits. `blink` with nothing stated runs in an arena that its demand at the least heap just fills, by the loader's own statement, and is refused for memory in one that is a word short of that. The check lists the examples and the test programs that the smaller arena refuses and the larger admits. Seed: a loader that reserves every shared heap at its share; the program is refused in the smaller arena.
 - **The builds**: the bound of the engine's stack, the range of each file, the slot's place and size, the pads of the ports and the console's timer are each checked. That `strong-gpios` names the rows' pads is checked nowhere, since no build has both the devicetree and the table: a pad left out there makes a row that is darker when full.
@@ -144,6 +183,8 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 
 ## Risks and open questions
 
+- **No exchange has been seen on a board.** What the model cannot show: that a controller which is turned off in the middle of a transfer lets go of the lines and starts afresh; that a bus is free for the 4.7 µs that a part may require at 100 kHz between two exchanges in a row; and which way the sensor lies, which the example takes from the makers' own code [H85]. Tracker `microbit_i2c_first_run`.
+- **A sensor that the makers fit in a later revision** with an address outside 0x19 to 0x1F would be refused until the table admits it.
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
 - **1 KB of RAM is left beside the 80 KiB arena.** A newer Zephyr that needs more fails the link, and the arena then shrinks.
