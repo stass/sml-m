@@ -1,0 +1,21 @@
+item(id: :i2c_times_between_transfers, title: "The RP2040's I2C may send its next start too soon for a strict part at 100 kHz", severity: :medium) {
+  body(text: """
+    Two times of the bus are not proven. Both wait for a measurement, on the pads, before 0.1.
+
+    Stop to start. The controller keeps the bus free for its low count between a stop and the
+    next start, but the driver resets it after every transfer, so it presumably forgets the stop.
+    With two parts waiting, one interrupt ends the first transfer and starts the second. If that
+    takes less than 4.7 us, 588 cycles at 125 MHz and 705 on the RP2350 at 150 MHz, a strict part
+    can miss the start and its program is told NoAnswer. The cure is to wait out the rest.
+
+    Repeated start. The driver runs 100 kHz in the controller's fast mode, where the time before a
+    repeated start comes from the high count, 4.0 us and some cycles of the controller's own. The
+    least at 100 kHz is 4.7 us by the bus's specification, to be read and cited. A slow part may
+    misread the turn from writing to reading. The cure is a longer high count at 100 kHz; the
+    comment in i2c_block.h that the values meet the least times of both speeds is to be checked.
+
+    Nothing need be wired: a state machine of the PIO, or the second core, can sample the two pads
+    while exchanges with an address that nobody has follow one another, with two devices bound.
+  """).
+  tag(name: :portability).
+}

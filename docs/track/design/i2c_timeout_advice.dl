@@ -1,0 +1,8 @@
+item(id: :i2c_timeout_advice, title: "The advice to try again at once after an I2C timeout can do a thing twice", severity: :low) {
+  body(text: """
+    Design 13, "An exchange on I2C", says of I2c.Answer.Timeout that a program tries again at once,
+    although what the part did is not known. A write that steps a motor, or a read that empties a
+    queue, then happens twice. Wanted: the words that only what may be sent twice is sent again,
+    there and in docs/language/i2c.md.
+  """).
+}
