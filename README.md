@@ -26,8 +26,8 @@ What works today:
 |---|---|
 | macOS, Linux, FreeBSD | `smlm` runs programs; a pin is only simulated |
 | QEMU `mps3-an547` | the tests; no devices |
-| Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, PWM, analog inputs |
-| Raspberry Pi Pico (RP2040) | built like the KB2040's firmware, without the color LED; not tried on a Pico |
+| Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs |
+| Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet; the lines of this firmware that tell the two apart have not run on either |
 | Nordic nRF52840 Dongle (Cortex-M4) | your own programs, loaded over USB with `smlm run`; input and output pins, the light LD1 among them, the color light as PWM, the chip's temperature, Bluetooth, tried with a laptop |
 | Nordic nRF54L15-PDK (Cortex-M33) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its four buttons among them, two LEDs as PWM, an analog input, the chip's temperature, Bluetooth, to which nobody has connected yet |
 | Alif Ensemble DevKit (Cortex-M55) | input and output pins, in test firmware only |
@@ -223,11 +223,12 @@ smlm stop         # takes it off again
 
 The program stays on the board and starts again whenever the board has power.
 
-- **Other devices.** On the KB2040 a project file can also name the color LED
-  (`ColorLed.strip`), a pin that makes a PWM wave (`Pwm.output`) and a pin that
-  measures a voltage ([`Analog.input`](docs/language/analog.md)). On Nordic's boards
-  it can name the [chip's temperature](docs/language/temperature.md) and values for a
-  phone.
+- **Other devices.** On a board with an RP2040 a project file can also name the
+  board's own color LED, if it has one, or a
+  [strip of color LEDs](docs/language/color-leds.md) on a pin (`ColorLed.strip`), a
+  pin that makes a PWM wave (`Pwm.output`) and a pin that measures a voltage
+  ([`Analog.input`](docs/language/analog.md)). On Nordic's boards it can name the
+  [chip's temperature](docs/language/temperature.md) and values for a phone.
 - **A device can say when it is ready.** With
   [`Process.watch`](docs/language/watching.md) a program gets a message when an
   operation that a busy color LED refused is worth another attempt.
@@ -252,6 +253,7 @@ The program stays on the board and starts again whenever the board has power.
   [regions and locality](docs/language/locality.md),
   [reading a button](docs/language/buttons.md),
   [reading a voltage](docs/language/analog.md),
+  [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),
   [being told by a device](docs/language/watching.md), and
   [what a pin does when the app ends](docs/language/devices.md).

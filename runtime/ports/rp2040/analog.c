@@ -21,6 +21,7 @@
 
 #include "analog.h"
 #include "board.h"
+#include "which_pico.h"
 
 /* What a start needs to reach the converter's clock, beside the conversion. */
 enum { CONVERSION = 96, START = 8 };
@@ -66,4 +67,17 @@ smlm_analog_count(uint32_t input)
 	    ADC_CS_READY_BITS)
 		return (0);
 	return (adc_hw->result & ADC_RESULT_BITS);
+}
+
+void
+smlm_rp2040_analog_pull_up(uint32_t input)
+{
+	pads_bank0_hw->io[SMLM_RP2040_FIRST_ANALOG + input] =
+	    PADS_BANK0_GPIO0_OD_BITS | PADS_BANK0_GPIO0_PUE_BITS;
+}
+
+void
+smlm_rp2040_analog_off(void)
+{
+	adc_hw->cs = 0;
 }

@@ -87,7 +87,7 @@ SECTIONS {
 	 */
 	.load_constants : ALIGN(8) {
 		INCLUDE once_constants.ld
-		*board_*.c.*(.rodata.smlm_board .rodata.devices .rodata.units
+		*board_*.c.*(.rodata.smlm_board* .rodata.devices .rodata.units
 		    .rodata..compoundliteral*)
 		*(.rodata.str*)
 		. = ALIGN(4);

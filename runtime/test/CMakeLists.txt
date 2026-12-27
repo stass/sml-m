@@ -1573,7 +1573,7 @@ target_include_directories(smlm_blink_images PUBLIC
 # A board whose table has a color LED needs the driver and a port of it, here the
 # scripted one, on which no frame ends.
 function(smlm_color_leds_on_host name table)
-	if(table STREQUAL "rp2040/board_kb2040")
+	if(table MATCHES "^rp2040/")
 		target_sources(${name} PRIVATE color_led_script.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 	endif()
@@ -1624,7 +1624,8 @@ smlm_board_program(test_blink_asked posix/board_desk D7 test_blink
     ${asked_images})
 set_target_properties(test_blink_asked PROPERTIES EXCLUDE_FROM_ALL TRUE)
 foreach(row IN ITEMS "kb2040|rp2040/board_kb2040|D7"
-    "pico|rp2040/board_pico|LED" "pdk|nrf54l15/board_pdk|LED0"
+    "pico|rp2040/board_pico|LED"
+    "pdk|nrf54l15/board_pdk|LED0"
     "pdk_zephyr|zephyr/nrf54l15/board|LED0"
     "devkit|alif-hp/board_devkit|D11_R" "desk|posix/board_desk|D7")
 	string(REPLACE "|" ";" row "${row}")
@@ -1813,9 +1814,18 @@ endforeach()
 
 # The drivers of a pad's other kinds, over a port that the test scripts, and what
 # the tables of the RP2040's boards admit of them.  The seeds: the counter left out
-# of a PWM output's unit, whose second pad is admitted then; the converter's own
+# of a PWM output's unit, whose second pad is admitted then; the generator left out
+# of a strip's, whose second strip is; the converter's own
 # count handed out; and the microvolts of another reference.
-function(smlm_pad_kinds_test name table inputs button first second other)
+function(smlm_pad_kinds_test name table)
+	cmake_parse_arguments(is "" "BOARD;INPUTS;STRIPS;LED;BUTTON;OWN" "PADS;SEED"
+	    ${ARGN})
+	if(NOT is_BOARD)
+		set(is_BOARD smlm_board)
+	endif()
+	list(GET is_PADS 0 first)
+	list(GET is_PADS 1 second)
+	list(GET is_PADS 2 other)
 	add_executable(${name} pad_kinds.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
@@ -1824,23 +1834,32 @@ function(smlm_pad_kinds_test name table inputs button first second other)
 	    ${PROJECT_SOURCE_DIR}/ports/rp2040/${table}.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/rp2040)
-	target_compile_definitions(${name} PRIVATE FIRST="${first}"
-	    SECOND="${second}" OTHER="${other}" INPUTS=${inputs} BUTTON_PIN=${button}
-	    ${ARGN})
+	target_compile_definitions(${name} PRIVATE BOARD=${is_BOARD}
+	    FIRST="${first}" SECOND="${second}" OTHER="${other}"
+	    INPUTS=${is_INPUTS} STRIPS=${is_STRIPS} LED_PIN=${is_LED}
+	    BUTTON_PIN=${is_BUTTON} OWN="${is_OWN}" ${is_SEED})
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
 	smlm_color_leds_on_host(${name} rp2040/${table})
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
-smlm_pad_kinds_test(test_pad_kinds_kb2040 board_kb2040 36 11 D4 D5 D6)
-smlm_pad_kinds_test(test_pad_kinds_pico board_pico 29 30 GP4 GP5 GP6)
-smlm_pad_kinds_test(test_pad_kinds_seed_slice_left_out board_kb2040 36 11 D4 D5 D6
-    SMLM_RP2040_SEED_SLICE_LEFT_OUT)
-smlm_pad_kinds_test(test_pad_kinds_seed_count board_kb2040 36 11 D4 D5 D6
-    SMLM_ANALOG_SEED_COUNT)
-smlm_pad_kinds_test(test_pad_kinds_seed_reference board_kb2040 36 11 D4 D5 D6
-    SMLM_ANALOG_SEED_REFERENCE)
-set_tests_properties(test_pad_kinds_seed_slice_left_out PROPERTIES
+set(kb2040 board_kb2040 INPUTS 36 STRIPS 34 LED 30 BUTTON 11 OWN NEOPIXEL
+    PADS D4 D5 D6)
+smlm_pad_kinds_test(test_pad_kinds_kb2040 ${kb2040})
+set(contacts INPUTS 29 STRIPS 29 BUTTON 30 PADS GP4 GP5 GP6)
+smlm_pad_kinds_test(test_pad_kinds_pico board_pico ${contacts} LED 25)
+smlm_pad_kinds_test(test_pad_kinds_pico_w board_pico ${contacts} LED 30
+    BOARD smlm_board_pico_w)
+smlm_pad_kinds_test(test_pad_kinds_seed_slice_left_out ${kb2040}
+    SEED SMLM_RP2040_SEED_SLICE_LEFT_OUT)
+smlm_pad_kinds_test(test_pad_kinds_seed_generator_left_out ${kb2040}
+    SEED SMLM_RP2040_SEED_GENERATOR_LEFT_OUT)
+smlm_pad_kinds_test(test_pad_kinds_seed_count ${kb2040}
+    SEED SMLM_ANALOG_SEED_COUNT)
+smlm_pad_kinds_test(test_pad_kinds_seed_reference ${kb2040}
+    SEED SMLM_ANALOG_SEED_REFERENCE)
+set_tests_properties(test_pad_kinds_seed_slice_left_out
+    test_pad_kinds_seed_generator_left_out PROPERTIES
     PASS_REGULAR_EXPRESSION "test_two_at_once")
 set_tests_properties(
     test_pad_kinds_seed_count test_pad_kinds_seed_reference PROPERTIES
@@ -2402,10 +2421,14 @@ smlm_ready_test(test_ready_report test_ready_report)
 target_sources(test_ready_report PRIVATE
     ${PROJECT_SOURCE_DIR}/ports/rp2040/board_kb2040.c)
 smlm_color_leds_on_host(test_ready_report rp2040/board_kb2040)
-smlm_ready_test(test_ready_report_pico test_ready_report)
-target_sources(test_ready_report_pico PRIVATE
-    ${PROJECT_SOURCE_DIR}/ports/rp2040/board_pico.c)
-add_test(NAME test_ready_report_pico COMMAND test_ready_report_pico)
+foreach(board IN ITEMS pico)
+	set(name test_ready_report_${board})
+	smlm_ready_test(${name} test_ready_report)
+	target_sources(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/rp2040/board_${board}.c)
+	smlm_color_leds_on_host(${name} rp2040/board_${board})
+	add_test(NAME ${name} COMMAND ${name})
+endforeach()
 foreach(seed_case IN ITEMS "digest|test_ready_start|test_damaged"
     "asked_name|test_ready_report|test_names"
     "opening|test_ready_report|test_opening"

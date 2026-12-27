@@ -28,6 +28,7 @@
 #include "hardware/structs/systick.h"
 #include "hardware/sync.h"
 
+#include "board.h"
 #include "generator.h"
 #include "port_test.h"
 #include "rp2040.h"
@@ -75,14 +76,16 @@ static const unsigned char rainbow[] = {
 #embed "rainbow.img"
 };
 
-/* The state of the board's color LED. */
+/* The state of the board's color LED, the one strip of a single pixel. */
 static void *led;
 
 static bool
 find_led(void)
 {
 	for (uint32_t i = 0; i < smlm_board.device_count && led == NULL; i++)
-		if (smlm_board.devices[i].configure == smlm_color_led_configure)
+		if (smlm_board.devices[i].configure ==
+		    smlm_color_led_configure && smlm_board.devices[i].admits[
+		    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels].greatest == 1)
 			led = smlm_board.devices[i].state;
 	return (led != NULL);
 }
@@ -339,11 +342,11 @@ alone(void)
 }
 
 /*
- * A strip of three pixels, of three bytes and of four, on the board's pad and the
- * generator that the board has not: a pixel ends where the next begins, and each
+ * A strip of three pixels, of three bytes and of four, on the LED's pad, from the
+ * state machine of the board's strips: a pixel ends where the next begins, and each
  * order's bytes come as they should.
  */
-SMLM_RP2040_GENERATOR(longer, 1, PIXELS);
+SMLM_RP2040_GENERATOR(longer, SMLM_RP2040_STRIP_MACHINE, PIXELS);
 
 static bool
 longer_strip(void)

@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* An app that asks a board's table for two entries at once, for its tests. */
+/*
+ * An app that asks a board's table for two entries at once, for its tests: BOARD,
+ * which is smlm_board unless a test that has several names another.
+ */
 
 #ifndef SMLM_LOAD_TWO_H
 #define	SMLM_LOAD_TWO_H
@@ -13,12 +16,17 @@
 #include <string.h>
 
 #include "assembly.h"
+#include "color_led.h"
 #include "container_samples.h"
 #include "defs.h"
 #include "input.h"
 #include "pins.h"
 #include "refusal_text.h"
 #include "unit.h"
+
+#ifndef BOARD
+#define	BOARD	smlm_board
+#endif
 
 static uint64_t
 now(void *ctx SMLM_UNUSED)
@@ -46,11 +54,11 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 	static const smlm_policy_t any = { .entry_count = SMLM_EVERY_ENTRY };
 	const smlm_config_t with = { .apps = 1, .normal_bytes = 1u << 15,
 	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
-	    .board = &smlm_board };
+	    .board = &BOARD };
 	const smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
 	    SMLM_STARTS(1), .needs = 2 };
 	const smlm_refusal_words_t words = { .kinds = smlm_kinds_table,
-	    .board = &smlm_board, .app = "lamp" };
+	    .board = &BOARD, .app = "lamp" };
 	/* release, the last end of every kind of these in the order of names. */
 	smlm_sample_need_t needs[] = {
 		{ .field = "red",
@@ -58,8 +66,12 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 		    .end = (uint8_t)smlm_kinds_table[kind].end_count },
 		{ .field = "blue", .asked = second,
 		    .end = (uint8_t)smlm_kinds_table[other].end_count } };
-	/* The parameter of an input, the one kind of these that has any. */
-	static const int64_t pull = SMLM_KINDS_WORD_Pin_input_pull_up;
+	/* The kinds of these that have parameters: an input, and a strip. */
+	static const int64_t pull[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
+	static const int64_t strip[] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1 };
 	uint8_t image[SMLM_SAMPLE_MAX];
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 	smlm_asm_t code = { .size = 0 };
@@ -70,9 +82,11 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 
 	line[0] = 0;
 	for (uint32_t i = 0; i < sizeof(needs) / sizeof(needs[0]); i++) {
-		needs[i].values = &pull;
-		needs[i].value_count = smlm_kinds_table[i == 0 ? kind :
-		    other].parameter_count;
+		const uint32_t of = i == 0 ? kind : other;
+
+		needs[i].values = of == SMLM_KINDS_KIND_ColorLed_strip ?
+		    strip : pull;
+		needs[i].value_count = smlm_kinds_table[of].parameter_count;
 	}
 	memcpy(needs[0].kind, smlm_kinds_table[kind].identification,
 	    sizeof(needs[0].kind));

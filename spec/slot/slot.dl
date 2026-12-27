@@ -2,7 +2,8 @@
 # firmware says about it: the slot's place on each chip, the header that
 # stands in the slot's first erase unit, the states that the bytes of that
 # unit put the slot in, and the lines of the firmware's report, of which
-# the first is the identity line that also lies in the firmware's flash.
+# the first is the identity line that also lies in the firmware's flash,
+# there with the names of both boards where one firmware serves two.
 #
 # A line is printable ASCII ended by one newline (0x0a): its tag, then each
 # field preceded by one space. A number is lower-case hex of an exact count

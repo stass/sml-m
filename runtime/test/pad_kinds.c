@@ -5,20 +5,30 @@
  */
 
 /*
- * The kinds of a pad beside the output pin, over the table of a board of the
- * RP2040: what each driver asks of its port, which this file scripts, and which
- * two entries an app may have at once.  FIRST and SECOND are two pads of one
- * counter, and OTHER a pad of another.
+ * The kinds of a pad beside the output pin, over BOARD, the table of a board of
+ * the RP2040: what each driver asks of its port, which this file scripts, and which
+ * two entries an app may have at once.  Of the board:
+ *
+ *  - FIRST and SECOND are two pads of one counter, and OTHER a pad of another;
+ *  - INPUTS and STRIPS count the entries of input pins and those of a strip on
+ *    the user's pad;
+ *  - LED_PIN is the pin of the entry LED if a level lights it, and BUTTON_PIN a
+ *    button's, 30 for none;
+ *  - OWN names its own color LED, or is "".
  */
 
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "assembly.h"
+/* The tables that BOARD may name, for the header below that loads from it. */
 #include "board.h"
+#include "which_pico.h"
+
+#include "assembly.h"
 #include "container_samples.h"
 #include "defs.h"
+#include "generator.h"
 #include "load_two.h"
 #include "refusal_text.h"
 #include "unit.h"
@@ -120,9 +130,9 @@ entry_of(uint32_t kind, const char *name)
 {
 	uint32_t i = 0;
 
-	while (i < smlm_board.device_count &&
-	    (smlm_board.devices[i].kind != &smlm_kinds_table[kind] ||
-	    strcmp(smlm_board.devices[i].name, name) != 0))
+	while (i < BOARD.device_count &&
+	    (BOARD.devices[i].kind != &smlm_kinds_table[kind] ||
+	    strcmp(BOARD.devices[i].name, name) != 0))
 		i++;
 	return (i);
 }
@@ -130,7 +140,7 @@ entry_of(uint32_t kind, const char *name)
 static const smlm_unit_t *
 unit_of(uint32_t entry)
 {
-	return (&smlm_board.units[smlm_board.devices[entry].unit]);
+	return (&BOARD.units[BOARD.devices[entry].unit]);
 }
 
 /*
@@ -143,8 +153,8 @@ test_input_entries(smlm_unit_t *unit)
 	const int64_t up = SMLM_KINDS_WORD_Pin_input_pull_up;
 	uint32_t inputs = 0;
 
-	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
-		const smlm_device_t *input = &smlm_board.devices[i];
+	for (uint32_t i = 0; i < BOARD.device_count; i++) {
+		const smlm_device_t *input = &BOARD.devices[i];
 		uint32_t output, pin;
 
 		if (input->kind != &smlm_kinds_table[SMLM_KINDS_KIND_Pin_input])
@@ -157,7 +167,7 @@ test_input_entries(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, input->admits[0].greatest, up);
 		output = entry_of(SMLM_KINDS_KIND_Pin_output, input->name);
 		if (pin == BUTTON_PIN) {
-			SMLM_CHECK_EQ(unit, output, smlm_board.device_count);
+			SMLM_CHECK_EQ(unit, output, BOARD.device_count);
 			SMLM_CHECK_EQ(unit, input->admits[0].least, up);
 			continue;
 		}
@@ -166,6 +176,68 @@ test_input_entries(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, input->admits[0].least, 0);
 	}
 	SMLM_CHECK_EQ(unit, inputs, INPUTS);
+}
+
+/*
+ * A strip on each pad of the edge, whose unit has its pad and the one generator,
+ * with the frame's length and every order of a pixel's bytes; and the board's own
+ * color LED, one pixel of one order, on a generator of its own.
+ */
+static void
+test_strip_entries(smlm_unit_t *unit)
+{
+	const uint32_t own = entry_of(SMLM_KINDS_KIND_ColorLed_strip, OWN);
+	uint32_t strips = 0;
+
+	for (uint32_t i = 0; i < BOARD.device_count; i++) {
+		const smlm_device_t *strip = &BOARD.devices[i];
+		const smlm_range_t *orders, *pixels;
+		uint32_t output;
+
+		if (strip->kind != &smlm_kinds_table[
+		    SMLM_KINDS_KIND_ColorLed_strip])
+			continue;
+		orders = &strip->admits[
+		    SMLM_KINDS_PARAMETER_ColorLed_strip_order];
+		pixels = &strip->admits[
+		    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels];
+		SMLM_CHECK_EQ(unit, unit_of(i)->pin_count, 2);
+		SMLM_CHECK_EQ(unit, ((const smlm_color_led_strip_t *)
+		    strip->state)->pin, unit_of(i)->pins[0]);
+		SMLM_CHECK_EQ(unit, SMLM_RP2040_FIRST_GENERATOR +
+		    ((const smlm_color_led_strip_t *)strip->state)->generator->
+		    port->machine, unit_of(i)->pins[1]);
+		SMLM_CHECK_EQ(unit, pixels->least, 1);
+		SMLM_CHECK_EQ(unit, orders->least, 0);
+		if (own != BOARD.device_count &&
+		    unit_of(i)->pins[0] == unit_of(own)->pins[0]) {
+			SMLM_CHECK_EQ(unit, unit_of(i)->pins[1],
+			    SMLM_RP2040_FIRST_GENERATOR);
+			SMLM_CHECK_EQ(unit, pixels->greatest, 1);
+			SMLM_CHECK_EQ(unit, orders->greatest, 0);
+			continue;
+		}
+		strips++;
+		output = entry_of(SMLM_KINDS_KIND_Pin_output, strip->name);
+		SMLM_CHECK_EQ(unit, unit_of(output)->pins[0],
+		    unit_of(i)->pins[0]);
+		SMLM_CHECK_EQ(unit, unit_of(i)->pins[1],
+		    SMLM_RP2040_FIRST_GENERATOR + 1);
+		SMLM_CHECK_EQ(unit, pixels->greatest, 512);
+		SMLM_CHECK_EQ(unit, orders->greatest, 3);
+	}
+	SMLM_CHECK_EQ(unit, strips, STRIPS);
+	SMLM_CHECK(unit, (own == BOARD.device_count) == (OWN[0] == 0));
+}
+
+/* The board's LED that a level lights is LED, or no entry of a pin has the name. */
+static void
+test_led(smlm_unit_t *unit)
+{
+	const uint32_t led = entry_of(SMLM_KINDS_KIND_Pin_output, "LED");
+
+	SMLM_CHECK_EQ(unit, led < BOARD.device_count ?
+	    unit_of(led)->pins[0] : 30u, LED_PIN);
 }
 
 /* The slice of each GPIO, as the datasheet's table has them. */
@@ -178,21 +250,21 @@ test_pwm_entries(smlm_unit_t *unit)
 {
 	uint32_t outputs = 0;
 
-	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
-		const smlm_device_t *pin = &smlm_board.devices[i];
+	for (uint32_t i = 0; i < BOARD.device_count; i++) {
+		const smlm_device_t *pin = &BOARD.devices[i];
 		uint32_t entry, pad;
 
 		if (pin->kind != &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output])
 			continue;
 		outputs++;
 		entry = entry_of(SMLM_KINDS_KIND_Pwm_output, pin->name);
-		SMLM_CHECK(unit, entry < smlm_board.device_count);
+		SMLM_CHECK(unit, entry < BOARD.device_count);
 		pad = unit_of(i)->pins[0];
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pin_count, 2);
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pins[0], pad);
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pins[1],
 		    SMLM_RP2040_FIRST_SLICE + slice_of[pad]);
-		SMLM_CHECK(unit, smlm_board.devices[entry].state ==
+		SMLM_CHECK(unit, BOARD.devices[entry].state ==
 		    &smlm_pwm_ends[pad]);
 	}
 	SMLM_CHECK(unit, outputs > 0);
@@ -213,7 +285,7 @@ test_pwm_set(smlm_unit_t *unit)
 {
 	static const int32_t values[] = { INT32_MIN, INT32_MIN + 1, -20000000,
 	    -1, 0, 1, 999, 1000, 20000000, INT32_MAX - 1, INT32_MAX };
-	const smlm_device_t *output = &smlm_board.devices[
+	const smlm_device_t *output = &BOARD.devices[
 	    entry_of(SMLM_KINDS_KIND_Pwm_output, FIRST)];
 	const uint32_t pad = (uint32_t)((uint8_t *)output->state - smlm_pwm_ends);
 
@@ -244,7 +316,7 @@ test_pwm_ends(smlm_unit_t *unit)
 		{ SMLM_KINDS_END_Pwm_output_low, LEVEL, 0 },
 		{ SMLM_KINDS_END_Pwm_output_high, LEVEL, 1 },
 		{ SMLM_KINDS_END_Pwm_output_hold, NOTHING, 0 } };
-	const smlm_device_t *output = &smlm_board.devices[
+	const smlm_device_t *output = &BOARD.devices[
 	    entry_of(SMLM_KINDS_KIND_Pwm_output, OTHER)];
 
 	for (size_t i = 0; i < COUNT(ends); i++) {
@@ -282,8 +354,8 @@ test_analog_scales(smlm_unit_t *unit)
 	const uint32_t entry = entry_of(SMLM_KINDS_KIND_Analog_input, "A2");
 	const smlm_device_t *input;
 
-	SMLM_CHECK(unit, entry < smlm_board.device_count);
-	input = &smlm_board.devices[entry];
+	SMLM_CHECK(unit, entry < BOARD.device_count);
+	input = &BOARD.devices[entry];
 	SMLM_CHECK_EQ(unit, unit_of(entry)->pins[0], 28);
 	input->configure(input->state, NULL, NULL,
 	    SMLM_KINDS_END_Analog_input_release);
@@ -329,6 +401,7 @@ test_two_at_once(smlm_unit_t *unit)
 	const uint32_t pin = SMLM_KINDS_KIND_Pin_output;
 	const uint32_t analog = SMLM_KINDS_KIND_Analog_input;
 	const uint32_t input = SMLM_KINDS_KIND_Pin_input;
+	const uint32_t strip = SMLM_KINDS_KIND_ColorLed_strip;
 	char line[256];
 
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, pwm, FIRST, pwm, SECOND, line,
@@ -357,10 +430,23 @@ test_two_at_once(smlm_unit_t *unit)
 	    sizeof(line)), SMLM_ERR_CATALOG);
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, analog, "A0", analog, "A1", line,
 	    sizeof(line)), SMLM_OK);
+	/* One strip on a pad at a time, beside the board's own color LED. */
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, strip, FIRST, strip, SECOND, line,
+	    sizeof(line)), SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, strcmp(line, "lamp: blue = \"" SECOND "\": " SECOND
+	    " shares a part of the chip with " FIRST ", which this app itself "
+	    "uses (red)") == 0);
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, strip, FIRST, pin, SECOND, line,
+	    sizeof(line)), SMLM_OK);
+	if (OWN[0] != 0)
+		SMLM_CHECK_EQ(unit, smlm_load_two(unit, strip, FIRST, strip,
+		    OWN, line, sizeof(line)), SMLM_OK);
 }
 
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_input_entries),
+	SMLM_UNIT_CASE(test_strip_entries),
+	SMLM_UNIT_CASE(test_led),
 	SMLM_UNIT_CASE(test_pwm_entries),
 	SMLM_UNIT_CASE(test_pwm_set),
 	SMLM_UNIT_CASE(test_pwm_ends),

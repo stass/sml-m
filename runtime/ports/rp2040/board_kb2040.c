@@ -10,7 +10,7 @@
  * connector, and to no part of the board but a pull-up, under the name of the
  * maker's pinout, D0 to A3; and, from TX on, under the one that the board prints
  * there where that is another: 7 for D7.  Each is listed as an output pin, as an
- * input pin and as a PWM output.
+ * input pin, as a PWM output and as a strip of color LEDs.
  *
  * GPIO 17 is the data input of the board's color LED, a part whose pixel is
  * green, red, blue: NEOPIXEL on the maker's pinout, and LED as on every board
@@ -88,38 +88,33 @@ enum {
 	PADS(SMLM_INPUT_NUMBER)
 	BUTTONS(SMLM_INPUT_NUMBER)
 	PADS(SMLM_PWM_NUMBER)
+	PADS(SMLM_RP2040_STRIP_NUMBER)
 	ANALOG(SMLM_ANALOG_NUMBER)
 	UNIT_LED
 };
 
-SMLM_RP2040_GENERATOR(led_generator, 0, 1);
+SMLM_RP2040_OWN_LED_GENERATOR;
+SMLM_RP2040_STRIP_GENERATOR;
 
 static const smlm_unit_t units[] = {
 	PADS(SMLM_PIN_UNIT)
 	PADS(SMLM_INPUT_UNIT)
 	BUTTONS(SMLM_INPUT_UNIT)
 	PADS(SMLM_RP2040_PWM_UNIT)
+	PADS(SMLM_RP2040_STRIP_UNIT)
 	ANALOG(SMLM_RP2040_ANALOG_UNIT)
-	SMLM_COLOR_LED_UNIT(UNIT_LED, LED_GPIO, SMLM_RP2040_FIRST_GENERATOR)
+	SMLM_RP2040_OWN_LED_UNIT(UNIT_LED, LED_GPIO)
 };
-
-#define	BUTTON_ENTRY(id, printed, pin)					\
-	SMLM_INPUT_ENTRY_OF(SMLM_INPUT_UNIT_##id, printed, pin,		\
-	    smlm_input_pull_up, &smlm_input_ready[pin])
-
-#define	LED_ENTRY(printed)						\
-	SMLM_COLOR_LED_ENTRY(UNIT_LED, printed, LED_GPIO, led_generator, \
-	    SMLM_KINDS_WORD_ColorLed_strip_order_grb,			\
-	    SMLM_KINDS_WORD_ColorLed_strip_order_grb)
 
 static const smlm_device_t devices[] = {
 	PADS(SMLM_PIN_ENTRY)
 	PADS(SMLM_INPUT_ENTRY)
-	BUTTONS(BUTTON_ENTRY)
+	BUTTONS(SMLM_RP2040_BUTTON_ENTRY)
 	PADS(SMLM_PWM_ENTRY)
+	PADS(SMLM_RP2040_STRIP_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
-	LED_ENTRY("NEOPIXEL")
-	LED_ENTRY("LED")
+	SMLM_RP2040_OWN_LED_ENTRY(UNIT_LED, "NEOPIXEL", LED_GPIO)
+	SMLM_RP2040_OWN_LED_ENTRY(UNIT_LED, "LED", LED_GPIO)
 };
 
 const smlm_board_t smlm_board = {

@@ -2,8 +2,9 @@
 #
 # The RP2040 port's host tests, built for the machine the build runs on: the
 # bound on the USB host's control requests (control.h), whose seed drops the
-# bound; and the counts of a PWM wave (pwm_wave.h), whose seed makes a high time
-# one count longer.  Each seed's test must fail.
+# bound; the counts of a PWM wave (pwm_wave.h), whose seed makes a high time one
+# count longer; and which Pico the firmware runs on (which_pico.c).  Each seed's
+# test must fail.
 
 foreach(variant IN ITEMS plain SEED_DIRECTION_IGNORED)
 	set(name rp2040_control_${variant})
@@ -20,6 +21,24 @@ foreach(variant IN ITEMS plain SEED_HIGH_ONE_OFF)
 	set(name rp2040_pwm_wave_${variant})
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_pwm_wave.c)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+	add_test(NAME ${name} COMMAND ${name})
+	if(NOT variant STREQUAL plain)
+		target_compile_definitions(${name} PRIVATE SMLM_RP2040_${variant})
+		set_tests_properties(${name} PROPERTIES WILL_FAIL ON)
+	endif()
+endforeach()
+
+# The look at the start that tells a Pico from a Pico W (which_pico.c), over a
+# model of each board; its seeds leave out the pad's pull-up, and the step that
+# gives the wireless chip's power pin to the processor.
+smlm_need_kinds("the RP2040 port's host tests")
+foreach(variant IN ITEMS plain SEED_NO_PULL_UP SEED_POWER_NOT_TAKEN)
+	set(name rp2040_which_pico_${variant})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_which_pico.c
+	    ${CMAKE_CURRENT_LIST_DIR}/which_pico.c)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 	if(NOT variant STREQUAL plain)
 		target_compile_definitions(${name} PRIVATE SMLM_RP2040_${variant})

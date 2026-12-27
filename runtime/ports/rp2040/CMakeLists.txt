@@ -373,11 +373,17 @@ foreach(seed IN ITEMS passed_unseen lap_unseen sleep_unbounded)
 endforeach()
 
 # Every pin of the board's table through the driver, with its seed; and the same
-# firmware with the Pico's table, which takes the place of the KB2040's.
+# firmware with each other board's table, which takes the place of the KB2040's.
+# The Pico W's is in the Pico's file, under a name of its own.
 set(pins ${PROJECT_SOURCE_DIR}/ports/arm-m/test_pins.c test_pin.c)
 smlm_rp2040_port_test(pins "${pins}" engine)
 smlm_rp2040_port_test(seed_wrong_pin "${pins}" engine SMLM_PINS_SEED_WRONG_PIN)
 smlm_rp2040_port_test(pins_pico "${pins};board_pico.c" engine)
+add_library(smlm_rp2040_picos STATIC board_pico.c)
+target_compile_options(smlm_rp2040_picos PRIVATE ${SMLM_FREESTANDING})
+target_link_libraries(smlm_rp2040_picos PUBLIC smlm_rp2040_engine)
+smlm_rp2040_port_test(pins_pico_w "${pins}" picos
+    smlm_board=smlm_board_pico_w)
 
 # The PWM outputs, each wave measured through its pad by a state machine, with
 # the seeds of a high time one count off and of a period written while the wave
@@ -524,17 +530,17 @@ if(SMLM_APP_IMAGES)
 endif()
 
 # The ready-made firmware (ready.c) of a board, over the port's engine: the one
-# firmware with an app slot, and with no run deadline.  Beside the two boards', the
-# KB2040's that also counts in the witness the changes of the pin D7, and seeds: for
-# the board, one that faults; and for the link check, one that reads the console,
-# one that waits for a reader, one without an identity line, one that reaches the
-# slot, one that keeps the slot's header, and a test firmware that has the start
-# decision.
-function(smlm_rp2040_ready name table board)
+# firmware with an app slot, and with no run deadline.  There is one for each board,
+# the Pico and the Pico W sharing one; the KB2040's that also counts in the witness
+# the changes of the pin D7; and seeds: for the board, one that faults; and for the
+# link check, one that reads the console, one that waits for a reader, one without an
+# identity line, one that reaches the slot, one that keeps the slot's header, and a
+# test firmware that has the start decision.
+function(smlm_rp2040_ready name tables board)
 	smlm_rp2040_link(rp2040_${name} ready.c engine SMLM_NEVER
 	    "SMLM_READY_BOARD=\"${board}\""
 	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"" ${ARGN})
-	target_sources(rp2040_${name} PRIVATE ${table})
+	target_sources(rp2040_${name} PRIVATE ${tables})
 	target_link_libraries(rp2040_${name} PRIVATE smlm_readymade)
 	# The stack is a little above its bound, and the arena's floor is the memory
 	# that a program may count on: a build that leaves less is refused.
@@ -543,10 +549,16 @@ function(smlm_rp2040_ready name table board)
 	smlm_rp2040_bound(rp2040_${name})
 endfunction()
 
+# The two boards of the Pico's name, which the firmware tells apart at its start.
+set(smlm_rp2040_picos board_pico.c which_pico.c)
+set(smlm_rp2040_picos_name "Raspberry Pi Pico or Pico W")
+
 # The link of the ready-made firmware with all its code in RAM, from which the
 # build derives what every firmware of the port leaves in flash; it is no firmware
-# for a board.
-smlm_rp2040_ready(ready_in_ram board_kb2040.c "KB2040")
+# for a board.  It is made of the Pico's, whose start does what every other's does
+# and looks for the board besides.
+smlm_rp2040_ready(ready_in_ram "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
+    SMLM_READY_PICOS)
 set_target_properties(rp2040_ready_in_ram PROPERTIES SMLM_ALL_IN_RAM ON
     SMLM_ARENA_BYTES 8 LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rp2040.ld)
 smlm_once_code(rp2040_ready_in_ram ${smlm_rp2040_image}
@@ -560,10 +572,13 @@ set_tests_properties(once_code_rp2040_ready_in_ram PROPERTIES
     PASS_REGULAR_EXPRESSION
     "once_in_ram: nothing that runs reaches [*]/ready[.]c[.]obj.*once_in_ram: nothing that runs reaches [*]:")
 
-smlm_rp2040_ready(ready_pico board_pico.c "Raspberry Pi Pico")
+smlm_rp2040_ready(ready_pico "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
+    SMLM_READY_PICOS)
 smlm_rp2040_ready(ready board_kb2040.c "KB2040")
-smlm_once_code_test(once_code_rp2040_ready rp2040_ready
-    ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
+foreach(name IN ITEMS ready ready_pico)
+	smlm_once_code_test(once_code_rp2040_${name} rp2040_${name}
+	    ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
+endforeach()
 smlm_rp2040_ready(ready_watched board_kb2040.c "KB2040"
     SMLM_READY_WATCH_PIN=7)
 # What counts the pin's changes is no part of a firmware for programs, which

@@ -17,7 +17,9 @@
  * the USB handler, whatever runs.  The console is written as it has room, and
  * nothing that it receives is read.
  *
- * SMLM_READY_BOARD is the board's name, and SMLM_READY_RELEASE the version.
+ * SMLM_READY_BOARD is the board's name, and SMLM_READY_RELEASE the version.  With
+ * SMLM_READY_PICOS the firmware serves the Raspberry Pi Pico and the Pico W: the
+ * line in its flash names both, and the reports the one that it runs on.
  * Seeds: SMLM_READY_SEED_FAULT faults a second after its start; the link check
  * refuses SMLM_READY_SEED_READS, which takes what the console has received,
  * SMLM_READY_SEED_WAITS, whose writer waits for the console's reader, and
@@ -33,6 +35,9 @@
 #include "report.h"
 #include "rp2040.h"
 #include "start.h"
+#ifdef SMLM_READY_PICOS
+#include "which_pico.h"
+#endif
 
 enum {
 	/* The fuel of a pass, some milliseconds of a program that spins. */
@@ -44,12 +49,19 @@ enum {
 
 const uint64_t smlm_rp2040_run_deadline_us = SMLM_RP2040_RUN_DEADLINE_US;
 
-/* The identity line, for the console and for whoever reads the flash. */
-[[gnu::section(".identity")]] static const char identity[] =
+/* What an identity line says after its first word: the version and the board. */
+#define	RUNS_ON(board)	" " SMLM_READY_RELEASE " " board "\n"
+
+/*
+ * The identity line for whoever reads the flash, and for the console unless the
+ * firmware serves two boards.
+ */
+[[gnu::section(".identity"), gnu::used,
+    gnu::retain]] static const char identity[] =
 #ifndef SMLM_READY_SEED_IDENTITY
     SMLM_SLOT_IDENTITY_START
 #endif
-    " " SMLM_READY_RELEASE " " SMLM_READY_BOARD "\n";
+    RUNS_ON(SMLM_READY_BOARD);
 
 #if !defined(SMLM_READY_SEED_SLOT_HEADER) && \
     !defined(SMLM_READY_SEED_REACHES_SLOT)
@@ -60,6 +72,26 @@ const uint64_t smlm_rp2040_run_deadline_us = SMLM_RP2040_RUN_DEADLINE_US;
 #endif
 
 static smlm_ready_report_t report;
+
+/* The board that the firmware runs on: its table, and the line that names it. */
+typedef struct here {
+	const smlm_board_t	*board;
+	const char		*identity;
+} here_t;
+
+static here_t
+find_board(void)
+{
+#ifdef SMLM_READY_PICOS
+	if (smlm_rp2040_is_pico_w())
+		return ((here_t){ &smlm_board_pico_w, SMLM_SLOT_IDENTITY_START
+		    RUNS_ON("Raspberry Pi Pico W") });
+	return ((here_t){ &smlm_board, SMLM_SLOT_IDENTITY_START
+	    RUNS_ON("Raspberry Pi Pico") });
+#else
+	return ((here_t){ &smlm_board, identity });
+#endif
+}
 
 /* The engine for the program in the slot, with all the memory that is left. */
 static smlm_engine_t *
@@ -158,6 +190,7 @@ smlm_rp2040_main(void)
 	smlm_err err = SMLM_OK;
 	smlm_ready_start_t start;
 	smlm_config_t config;
+	here_t here;
 
 	smlm_rp2040_witness.value = 0;
 	smlm_rp2040_console_init();
@@ -167,8 +200,9 @@ smlm_rp2040_main(void)
 	start = smlm_ready_start(header, SMLM_SLOT_RP2040_ERASE_BYTES, image,
 	    SMLM_SLOT_RP2040_CAPACITY);
 	smlm_rp2040_feed();
+	here = find_board();
 	if (!smlm_ready_config(smlm_rp2040_arena().bytes, smlm_kinds_table,
-	    SMLM_KINDS_COUNT, &smlm_board, &config))
+	    SMLM_KINDS_COUNT, here.board, &config))
 		smlm_rp2040_force_reset();
 #ifdef SMLM_READY_WATCH_PIN
 	smlm_rp2040_progress(config.normal_bytes);
@@ -177,7 +211,7 @@ smlm_rp2040_main(void)
 		engine = engine_of(&config);
 		err = smlm_ready_load(engine, &start.image);
 	}
-	smlm_ready_report_begin(&report, identity, &config, PAUSE_US, &start,
+	smlm_ready_report_begin(&report, here.identity, &config, PAUSE_US, &start,
 	    engine, err);
 	if (err != SMLM_OK)
 		engine = NULL;

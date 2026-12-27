@@ -137,7 +137,8 @@ extern const uint8_t	smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip];
  * admits, from least to greatest in the kind's numbers, which are the words'
  * alphabetical places, so that one order alone or all are a range.  A port's
  * declaration of a generator also declares the constant by_pixels, the pixels for
- * which its frame has room.
+ * which its frame has room.  The place, one for each entry, is never written, and
+ * lies with the board's table.
  */
 #define	SMLM_COLOR_LED_ENTRY(in, printed, pad, by, least_order,		\
 	    greatest_order)						\
@@ -153,7 +154,7 @@ extern const uint8_t	smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip];
 	    greatest_order, least_pixels, policies, count)		\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip],	\
 	    .calls = smlm_color_led_calls, .reset = smlm_color_led_reset, \
-	    .state = &(smlm_color_led_strip_t){				\
+	    .state = (void *)(uintptr_t)&(const smlm_color_led_strip_t){ \
 		.generator = &(by), .pin = (pad) },			\
 	    .configure = smlm_color_led_configure,			\
 	    .ready = &(by).ready, .name = (printed),			\

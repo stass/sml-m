@@ -38,7 +38,10 @@ module FirmwareFile
   STARTS = [0x0A324655, 0x9E5D5157].freeze
   END_MARK = 0x0AB16F30
   FLASH = (0x10000000...0x10800000)
-  BOARDS = { "KB2040" => "kb2040", "Raspberry Pi Pico" => "pico" }.freeze
+  BOARDS = {
+    "KB2040" => "kb2040",
+    "Raspberry Pi Pico or Pico W" => "pico",
+  }.freeze
   SECONDS = 20
 
   Refused = Class.new(StandardError)

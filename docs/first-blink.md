@@ -14,6 +14,20 @@ LED wired to it.
 - The program `smlm`, the file `smlmicro-0.1-kb2040.uf2` for the board, and the
   program `picotool`, which `smlm` uses to reach the board.
 
+Another file is for two other boards with the same chip:
+
+| Board | File | A pin for the LED |
+|---|---|---|
+| Raspberry Pi Pico or Pico W | `smlmicro-0.1-pico.uf2` | `GP7` |
+
+With one of them, take that file in step 1, and its pin wherever this page says `D7`:
+wire the LED there, and before the first `smlm run` open `blink.toml`, which step 3
+makes, and write that pin for `"D7"`. The Pico's button is printed BOOTSEL.
+
+On a Pico the name `LED` is the board's own LED, for which nothing
+has to be wired. A Pico W has an LED too, but the chip for its radio holds it, so a
+program cannot light it: `smlm run` then says that the board has no such pin.
+
 There is no download yet, so for now the first two are made from a copy of this
 repository. That step, and only that one, is for somebody who has built programs from
 source before: if you have not, ask such a person to do it for you. It takes the tools

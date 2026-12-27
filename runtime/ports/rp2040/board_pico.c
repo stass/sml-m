@@ -5,18 +5,25 @@
  */
 
 /*
- * The table of the Raspberry Pi Pico: each GPIO that its pinout (RP-008309-DS-1)
- * takes to a contact at the board's edge, under the name that the board prints
- * there, and the LED, lit while GPIO 25 is high.  A contact printed with two
- * names at once, as GP26_A0, is listed under each of the two.  Each is listed as
- * an output pin and as a PWM output, and each but the LED's as an input pin.  The
- * BOOTSEL button is on the flash's chip select and on no GPIO.
+ * The tables of the Raspberry Pi Pico and of the Pico W: each GPIO that their
+ * pinouts (RP-008309-DS-1 of the Pico) take to a contact at the board's edge, the
+ * same on both, under the name that the board prints there; and the Pico's LED,
+ * lit while GPIO 25 is high.  A contact printed with two names at once, as
+ * GP26_A0, is listed under each of the two.  Each contact is listed as an output
+ * pin, as an input pin, as a PWM output and as a strip of color LEDs, and the LED
+ * as an output pin and as a PWM output.  The BOOTSEL button is on the flash's chip
+ * select and on no GPIO.
  *
- * Left out: GPIO 23, the mode of the voltage regulator; and GPIO 24 and 29,
- * which sense the supplies.  None of the three reaches the board's edge.
+ * Left out: on the Pico GPIO 23, the mode of the voltage regulator, and GPIO 24
+ * and 29, which sense the supplies; on the Pico W GPIO 23, 24, 25 and 29, which go
+ * to the wireless chip.  None of them reaches the board's edge.  The Pico W's LED
+ * is on a pin of the wireless chip and is no entry.
+ *
+ * The two tables are one, whose last entries are the Pico's alone.
  */
 
 #include "board.h"
+#include "which_pico.h"
 
 #define	CONTACTS(ROW)	\
 	ROW(GP0, "GP0", 0)	\
@@ -49,8 +56,8 @@
 	ROW(GP28, "GP28", 28)	\
 	ROW(A2, "A2", 28)
 
-#define	PADS(ROW)	\
-	CONTACTS(ROW)	\
+/* What the Pico W has not. */
+#define	PICO_LED(ROW)	\
 	ROW(LED, "LED", 25)
 
 /* The analog inputs, by the converter's number of each. */
@@ -70,28 +77,49 @@ const uint32_t smlm_analog_full_scale = 3300000;
 #endif
 
 enum {
-	PADS(SMLM_PIN_NUMBER)
+	CONTACTS(SMLM_PIN_NUMBER)
 	CONTACTS(SMLM_INPUT_NUMBER)
-	PADS(SMLM_PWM_NUMBER)
+	CONTACTS(SMLM_PWM_NUMBER)
+	CONTACTS(SMLM_RP2040_STRIP_NUMBER)
 	ANALOG(SMLM_ANALOG_NUMBER)
+	PICO_W_UNITS,
+	SMLM_PIN_UNIT_LED = PICO_W_UNITS,
+	SMLM_PWM_UNIT_LED
 };
 
+SMLM_RP2040_STRIP_GENERATOR;
+
 static const smlm_unit_t units[] = {
-	PADS(SMLM_PIN_UNIT)
+	CONTACTS(SMLM_PIN_UNIT)
 	CONTACTS(SMLM_INPUT_UNIT)
-	PADS(SMLM_RP2040_PWM_UNIT)
+	CONTACTS(SMLM_RP2040_PWM_UNIT)
+	CONTACTS(SMLM_RP2040_STRIP_UNIT)
 	ANALOG(SMLM_RP2040_ANALOG_UNIT)
+	PICO_LED(SMLM_PIN_UNIT)
+	PICO_LED(SMLM_RP2040_PWM_UNIT)
 };
 
 static const smlm_device_t devices[] = {
-	PADS(SMLM_PIN_ENTRY)
+	CONTACTS(SMLM_PIN_ENTRY)
 	CONTACTS(SMLM_INPUT_ENTRY)
-	PADS(SMLM_PWM_ENTRY)
+	CONTACTS(SMLM_PWM_ENTRY)
+	CONTACTS(SMLM_RP2040_STRIP_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
+	PICO_LED(SMLM_PIN_ENTRY)
+	PICO_LED(SMLM_PWM_ENTRY)
 };
+
+/* The entries of PICO_LED: an output pin and a PWM output. */
+enum { PICO_LED_ENTRIES = 2 };
 
 const smlm_board_t smlm_board = {
 	.devices = devices, .units = units,
 	.device_count = SMLM_PIN_COUNT(devices),
 	.unit_count = SMLM_PIN_COUNT(units), .pin_count = SMLM_RP2040_PIN_COUNT
+};
+
+const smlm_board_t smlm_board_pico_w = {
+	.devices = devices, .units = units,
+	.device_count = SMLM_PIN_COUNT(devices) - PICO_LED_ENTRIES,
+	.unit_count = PICO_W_UNITS, .pin_count = SMLM_RP2040_PIN_COUNT
 };

@@ -123,7 +123,8 @@ help:
 	@echo '                           ARM_TOOLCHAIN= too and CMSIS-Core from'
 	@echo '                           make fetch)'
 	@echo 'make firmware              the files to drag onto a KB2040 and a'
-	@echo '                           Raspberry Pi Pico, in $$(BUILD)/firmware'
+	@echo '                           Raspberry Pi Pico or Pico W, in'
+	@echo '                           $$(BUILD)/firmware'
 	@echo '                           (needs what check C=rp2040 does, and'
 	@echo '                           picotool: PICOTOOL= names it)'
 	@echo 'make fetch                 download the pinned external inputs and'
@@ -613,9 +614,10 @@ check-rp2040: build-rp2040
 	    --no-tests=error --timeout 120
 
 # The files that a person drags onto a board in its loader to put SMLMicro on it,
-# one for each board of the RP2040, in $(BUILD)/firmware, named by the release and
-# the board: the ready-made firmware, which also clears the program that the board
-# held.  PICOTOOL converts it, and the maker reads what came out.
+# one for each board of the RP2040 but for the Pico and the Pico W, which have one
+# together, in $(BUILD)/firmware, named by the release and the board: the
+# ready-made firmware, which also clears the program that the board held.  PICOTOOL
+# converts it, and the maker reads what came out.
 PICOTOOL ?= picotool
 
 firmware: build-rp2040

@@ -4149,14 +4149,20 @@ Run from repo root.
   board's table over this host's pins, seconds); (4) a new port: `pin.c`,
   `test_pin.c` (level, driven, spoil) and firmware `blink` + `pins`; (5) a second
   reader gets the document + the table alone and compares pin by pin (look at the
-  silkscreen artwork, not only at the pinout: the KB2040 prints `7` for D7).
+  silkscreen artwork, not only at the pinout: the KB2040 prints `7` for D7; both
+  are text of the maker's `.brd`, layers 172 + 173, and the nets of the `.sch`).
+  RP2040: rows shared by its boards (strips, own color LED, a BOOT button on a GPIO)
+  = `rp2040/board.h`; the table's row in `smlm_pad_kinds_test` too. The Pico's and the
+  Pico W's tables are one (`board_pico.c`, the LED's entries last), chosen at the
+  start by `which_pico.c`; a test takes the W's by `smlm_board=smlm_board_pico_w`.
   Tests: `arm-m/test_blink.c` (images `runtime/test/blink_images.c`, written by
   `make app-images`), `arm-m/test_pins.c` (each entry high alone, nothing may be
   wired) -> firmware `{nrf54l15,alif_hp,rp2040}_{blink,pins}`,
-  `rp2040_pins_pico` built only.
+  `rp2040_pins_{pico,pico_w}` built only.
   A driver's functions -> `stack_targets.txt` (`call_device`, `open_scope` + `close_scope` for a take, `reset_tranche`,
   `configure_devices`, `smlm_reset_devices`); seed `*_seed_stack_driver_unnamed`.
-  Traps: a device's state is `void *`, so not const (-Wcast-qual); end policies
+  Traps: a device's state is `void *`, so not const (-Wcast-qual; a strip's place, which
+  nobody writes, goes through `uintptr_t` and lies in flash); end policies
   count from 1 (`SMLM_KINDS_END_*`): a zeroed `smlm_binding_t` or request states
   none = refused; an entry of several places needs `place_bytes`, or its places
   share one state; a direct
@@ -4265,7 +4271,8 @@ Run from repo root.
   per generator, program ours, interrupt PIO0_IRQ_<machine> on only while a frame is
   out (= `smlm_rp2040_quiet` false; `init` refuses); a board declares one with
   `SMLM_RP2040_GENERATOR(name, machine, pixels)` (`rp2040/generator.h`) + a pin
-  number past the GPIOs for it. A new pulse time: the `enum` of cycles, held by a
+  number past the GPIOs for it; the one that every pad can take is `strip_generator`
+  (`SMLM_RP2040_STRIP_*` in `board.h`), its frame as long as the arena's floor lets it. A new pulse time: the `enum` of cycles, held by a
   static assertion. Board test `rp2040_color_led` (`test_color_led.c`): PIO1 samples
   the pad every 8 ns, so it needs no wire and nobody to look; programs
   `device_apps/ready/{racing,rainbow}.sml`; seeds `rp2040_seed_{fast_pulses,short_latch}`.
