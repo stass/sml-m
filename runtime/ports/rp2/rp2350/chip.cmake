@@ -6,6 +6,12 @@
 # (SMLM_CHIP_PADS), what the port's libraries are made of on this chip, and what begins a
 # firmware, by smlm_chip_image.  The firmwares and the tests are in firmwares.cmake.
 
+# Where the core enters the image: on the Arm cores by the vector table, whose reset is
+# the port's, and on the RISC-V cores by the first bytes, the core's own code.
+set(SMLM_IMAGE_ENTRY smlm_rp2_reset)
+if(SMLM_CORE_RESET)
+	set(SMLM_IMAGE_ENTRY ${SMLM_CORE_RESET})
+endif()
 foreach(region IN ITEMS FLASH SRAM)
 	set(SMLM_IMAGE_IN ${region})
 	string(TOLOWER ${region} name)
@@ -26,6 +32,9 @@ set(SMLM_CHIP_ENGINE_SEEDS)
 # The stack of the ready-made firmwares, a little above their bound, and the memory
 # that a program may count on.
 set(SMLM_CHIP_READY_STACK 3520)
+if(SMLM_CORE STREQUAL "hazard3")
+	set(SMLM_CHIP_READY_STACK 2960)
+endif()
 set(SMLM_CHIP_READY_ARENA 430080)
 # The list of what runs once for a firmware that names no other, a test's: that of the
 # firmware with the most drivers.  The stack bound refuses one that runs a function of

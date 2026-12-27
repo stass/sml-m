@@ -16,7 +16,8 @@
 #   3, which runs after the copy.  A call through one of the linker's thunks
 #   counts as a call of its target.  HardFault may name the entry of a fault's
 #   record too, which only a test firmware links: a fault before the copy then
-#   runs what SRAM holds, and the watchdog is all that ends it.
+#   runs what SRAM holds, and the watchdog is all that ends it.  A RISC-V core enters
+#   the image by its first bytes, in .vectors, which are held to the same.
 #
 # one_memory  An image that begins in SRAM puts nothing into flash.
 #
@@ -63,7 +64,7 @@ module FirmwareCheck
   CONSOLE_WAITS = "smlm_rp2_console_write"
   FLASH = (0x1000_0000...0x2000_0000)
   VECTORS = ".vectors"
-  BOOT = ".boot"
+  BOOT = [".boot", VECTORS].freeze
   PHASE_THREE = "phase_three"
   FAULT_RECORD = "smlm_hard_fault"
 
@@ -94,7 +95,7 @@ module FirmwareCheck
         section = m[1]
       elsif (m = line.match(/\A\h+ <(.+)>:\s*\z/))
         current = functions[m[1]] = Function.new(m[1], [], section)
-      elsif current && (m = line.match(/\A\s*\h+:\s+(?:bl|b|b\.w)\s.*<([^>+]+)>/))
+      elsif current && (m = line.match(/\A\s*\h+:\s+(?:bl|b|b\.w|jal|j|jalr|jr|beqz|bnez)\s.*<([^>+]+)>/))
         current.callees << m[1] unless m[1] == current.name
       end
     end
@@ -104,12 +105,12 @@ module FirmwareCheck
   # The calls out of .boot that are neither to .boot nor to the entry of
   # phase 3.
   def self.boot_calls(functions)
-    functions.values.select { |f| f.section == BOOT }.flat_map do |function|
+    functions.values.select { |f| BOOT.include?(f.section) }.flat_map do |function|
       function.callees.uniq.filter_map do |callee|
         target = callee[THUNK, 1] || callee
-        next if target == PHASE_THREE || functions[target]&.section == BOOT
+        next if target == PHASE_THREE || BOOT.include?(functions[target]&.section)
 
-        "boot_calls: #{function.name} calls #{target}, which is not in #{BOOT}"
+        "boot_calls: #{function.name} calls #{target}, which is not in #{BOOT.first}"
       end
     end
   end
@@ -117,14 +118,26 @@ module FirmwareCheck
   # The vectors that run before the copy, reset and HardFault, when the
   # code they name is not in .boot.
   def self.boot_vectors(functions, entries, slot)
-    { "reset" => entries[0], "HardFault" => entries[2] }.filter_map do |vector, name|
-      next if functions[name]&.section == BOOT || (vector == "HardFault" && name == FAULT_RECORD && !slot)
+    entries.filter_map do |vector, name|
+      next if BOOT.include?(functions[name]&.section) || (vector == "HardFault" && name == FAULT_RECORD && !slot)
 
-      "boot_calls: the #{vector} vector names #{name}, which is not in #{BOOT}"
+      "boot_calls: the #{vector} vector names #{name}, which is not in #{BOOT.first}"
     end
   end
 
-  # The names of the vector table's entries after the initial stack
+  # The names of the functions that the core may enter before the copy.  A RISC-V core
+  # has the reset alone, whose own code says where a trap goes.
+  def self.entries(objdump, elf, by_address)
+    header = run(objdump, "-f", elf)
+    if header.match?(/^architecture: riscv32$/)
+      return { "reset" => by_address.fetch(Integer(header[/^start address: (0x\h+)$/, 1], 16)) }
+    end
+
+    reset, _, fault = vectors(objdump, elf, by_address)
+    { "reset" => reset, "HardFault" => fault }
+  end
+
+  # The names of an Arm core's vector table's entries after the initial stack
   # pointer, in the table's order.
   def self.vectors(objdump, elf, by_address)
     words = run(objdump, "-s", "-j", VECTORS, elf).lines.flat_map do |line|
@@ -140,7 +153,7 @@ module FirmwareCheck
   # above it.
   def self.helper_origins(nm, elf, map, library)
     own = run(nm, "--defined-only", "--extern-only", library).lines.filter_map { |line| line.split[2] }.to_h { [_1, true] }
-    held = all_names(nm, elf).uniq.select { own[_1] || _1.match?(HELPER) }.grep_v(MEMORY)
+    held = all_names(nm, elf).uniq.select { own[_1.delete_prefix("__wrap_")] || _1.match?(HELPER) }.grep_v(MEMORY)
     origins = {}
     input = nil
     File.foreach(map, chomp: true) do |line|
@@ -149,8 +162,15 @@ module FirmwareCheck
       elsif held.include?(text) then origins[text] = input
       end
     end
-    held.reject { origins[_1]&.start_with?("#{library}(") }
+    held.reject { from?(library, origins[_1]) }
         .map { "helper_origin: #{_1} comes from #{origins[_1] || 'no input of the map'}" }
+  end
+
+  # Whether an input of the map is a member of the library, which a link names by its
+  # path or, where the build makes it, by the end of it from the build's directory on.
+  def self.from?(library, input)
+    path = input.to_s[/\A(.+)\([^()]+\)\z/, 1] or return false
+    path == library || (!path.start_with?("/") && library.end_with?("/#{path}"))
   end
 
   # The constants of the generated header at path, by name without their prefix.
@@ -215,7 +235,7 @@ module FirmwareCheck
     functions = functions(objdump, elf)
     by_address = symbols(nm, elf).select { |name, _, type| type.match?(/[TtWw]/) && functions.key?(name) }
                                  .to_h { |name, address, _| [address, name] }
-    findings + boot_calls(functions) + boot_vectors(functions, vectors(objdump, elf, by_address), slot) +
+    findings + boot_calls(functions) + boot_vectors(functions, entries(objdump, elf, by_address), slot) +
       one_memory(objdump, elf) + helper_origins(nm, elf, map, library) +
       slot_findings(objdump, elf, all_names(nm, elf).uniq, chip, slot)
   end

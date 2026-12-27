@@ -6,8 +6,9 @@
 
 /*
  * The image definition, which the boot ROM looks for within a firmware's
- * first 4 KB: an executable for this chip's Arm cores in their secure state,
- * whose vector table is the firmware's first bytes.  One block of metadata, a
+ * first 4 KB: an executable for this chip's cores of the kind that the build is for,
+ * the Arm cores in their secure state or the RISC-V cores, which the ROM enters by the
+ * firmware's first bytes, a vector table or code.  One block of metadata, a
  * list of itself: the link to the next is an offset of 0.  No signature, no
  * hash and no partition table.
  */
@@ -19,7 +20,7 @@
 enum {
 	/* The items between the marks are one, of one word. */
 	ITEM_WORDS = 1,
-	EXECUTABLE = PICOBIN_IMAGE_TYPE_IMAGE_TYPE_AS_BITS(EXE) |
+	ARM_EXECUTABLE = PICOBIN_IMAGE_TYPE_IMAGE_TYPE_AS_BITS(EXE) |
 	    PICOBIN_IMAGE_TYPE_EXE_SECURITY_AS_BITS(S) |
 	    PICOBIN_IMAGE_TYPE_EXE_CPU_AS_BITS(ARM) |
 	    PICOBIN_IMAGE_TYPE_EXE_CHIP_AS_BITS(RP2350),
@@ -35,11 +36,11 @@ enum {
 #define NEXT_BLOCK	0u
 #endif
 
-#ifdef SMLM_RP2350_SEED_OTHER_CORES
-/* The seed: the kind of the other mode's cores. */
+#if defined(__riscv) != defined(SMLM_RP2350_SEED_OTHER_CORES)
 #define KIND	RISCV_EXECUTABLE
 #else
-#define KIND	EXECUTABLE
+/* Or the seed: the kind of the other mode's cores. */
+#define KIND	ARM_EXECUTABLE
 #endif
 
 [[gnu::section(".image_definition"), gnu::used]]

@@ -4,8 +4,9 @@
 # options.cmake: every dispatch strategy built, with the link check on the runtime
 # archive of each, which admits the core's floating-point helpers.  It gives the
 # port the library smlm_hazard3_builtins, the helper routines that the archive leaves
-# to a firmware's link, and SMLM_CORE_SOURCES, the memory functions by aligned
-# words, which a firmware that has the runtime takes.  The firmware that qualifies
+# to a firmware's link; SMLM_CORE_SOURCES, the memory functions by aligned words; and
+# for a port on the chip itself how the core enters a firmware (trap.S), with what a
+# link and a stack bound are told of it.  The firmware that qualifies
 # the helpers is the emulated machine's (ports/riscv32), so a port relies on that
 # build having passed with the same compiler and build type.
 
@@ -19,6 +20,10 @@ if(NOT SMLM_CORE_SQRT STREQUAL none OR NOT SMLM_NO_BORROW_FLAG
 endif()
 
 set(SMLM_CORE_SOURCES ${CMAKE_CURRENT_LIST_DIR}/memory.c)
+set(SMLM_CORE_ENTRY ${CMAKE_CURRENT_LIST_DIR}/trap.S)
+set(SMLM_CORE_RESET smlm_hazard3_reset)
+set(SMLM_CORE_TRAPS smlm_hazard3_traps)
+set(SMLM_CORE_INTERRUPT smlm_hazard3_interrupt)
 
 # The core by its name in LLVM, which the stack bound's disassembly is given.
 set(SMLM_CORE_MCPU rp2350-hazard3)
@@ -56,3 +61,6 @@ endforeach()
 # Outside code: neither the runtime's warnings nor its language.
 set_property(TARGET smlm_hazard3_builtins PROPERTY COMPILE_OPTIONS
     -ffreestanding -ffunction-sections -w)
+# A firmware with no runtime calls the memory functions too.
+add_library(smlm_hazard3_memory STATIC ${SMLM_CORE_SOURCES})
+target_compile_options(smlm_hazard3_memory PRIVATE ${SMLM_FREESTANDING})

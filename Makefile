@@ -18,7 +18,7 @@ CBMC ?= cbmc
 # Suites that make gate runs: every suite that exists so far.
 GATE = check-comments check-ascii check-region-authority check-jlink-starts spec check-gen check-runner check-bench check-compiler check-runtime check-isa-search check-avoidable-work check-cbmc \
 	check-end-to-end check-differential check-bench-programs check-smlnj check-smlnj-status \
-	check-qemu check-rp2040 check-rp2350 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3 check-riscv32
+	check-qemu check-rp2040 check-rp2350 check-nrf54l15 check-cortex-m4f check-alif-hp check-esp32s3 check-zephyr-esp32s3 check-riscv32 check-rp2350-riscv
 
 # A gate host whose platform has no SML/NJ release at the minimum version sets
 # SMLNJ_NOT_RUN to the reason on make's command line: check-smlnj then compares nothing and
@@ -69,7 +69,7 @@ space = $(empty) $(empty)
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
-	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 firmware archive check-archive firmware-rp2350 firmware-rp2350-panel-test configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
+	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive check-archive firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts fetch fetch-archive fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
@@ -108,6 +108,8 @@ help:
 	@echo '                           and pico-sdk from make fetch,'
 	@echo '                           rp2350 for the same of the RP2350 on its'
 	@echo '                           Arm cores (needs what check C=rp2040 does),'
+	@echo '                           rp2350-riscv for the same on its RISC-V'
+	@echo '                           cores (needs what C=riscv32 does too),'
 	@echo '                           cortex-m4f for the runtime built for a'
 	@echo '                           Cortex-M4 with its FPU, as the nRF52840'
 	@echo '                           has (needs what check C=qemu does);'
@@ -641,19 +643,22 @@ check-qemu: kinds-c app-images
 ARM_MULTILIB_RP2040 = lib/clang-runtimes/arm-none-eabi/armv6m_soft_nofp_size
 
 # $(call build_rp_chip,CHIP,name of the chip,its multilib): the build of the port
-# for a chip.
+# for a chip's Arm cores.  $(call build_rp,NAME,name of the chip,toolchain file,flags)
+# is the build for any core, in the directory NAME.
 define build_rp_chip
 	@test -n '$(ARM_TOOLCHAIN)' || { echo 'the $(2) build: set ARM_TOOLCHAIN to the root of Arm Toolchain for Embedded 23.1.0' >&2; exit 2; }
 	@test -f '$(ARM_TOOLCHAIN)/$(3)/lib/libclang_rt.builtins.a' || { echo 'the $(2) build: $(ARM_TOOLCHAIN) has no multilib $(notdir $(3))' >&2; exit 2; }
+	$(call build_rp,$(1),$(2),$(1)/toolchain.cmake,'-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(3)' '-DSMLM_PROFILE=$(PROFILE)')
+endef
+
+define build_rp
 	@test -d '$(PICO_SDK)' || { echo 'the $(2) build: pico-sdk $(PICO_SDK_VERSION) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
 	@test -d '$(TINYUSB)' || { echo 'the $(2) build: TinyUSB $(TINYUSB_COMMIT) has not been fetched into $(BUILD)/external: run make fetch BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
 	$(CMAKE) -S runtime -B '$(BUILD)/runtime/$(1)' -G Ninja \
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=rp2 \
-	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2/$(1)/toolchain.cmake)' \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2/$(3))' $(4) \
 	    '-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' \
 	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
-	    '-DSMLM_PROFILE=$(PROFILE)' \
-	    '-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(3)' \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
 	$(CMAKE) --build '$(BUILD)/runtime/$(1)'
 endef
@@ -755,7 +760,8 @@ check-archive:
 
 # The same for the RP2350's boards, in a directory of its own, and each file laid by a
 # model of the chip's boot ROM over an erased flash, cut at every step.
-firmware-rp2350: FILES = pico2 interstate75w
+RP2350_BOARDS = pico2 interstate75w
+firmware-rp2350: FILES = $(RP2350_BOARDS)
 # The Interstate 75 W's test build, whose programs have its panel: no release has it, since
 # nothing of ours holds that panel dark while the board is in its loader.
 firmware-rp2350-panel-test: FILES = interstate75w_panel_test
@@ -764,6 +770,15 @@ firmware-rp2350 firmware-rp2350-panel-test: build-rp2350
 	    --slot '$(BUILD)/runtime/rp2350/gen/c/smlm_slot.h' \
 	    --out '$(BUILD)/$@' \
 	    $(FILES:%='$(BUILD)/runtime/rp2350/ports/rp2/rp2350_ready_%.elf')
+	for file in '$(BUILD)/$@'/*.uf2; do \
+	    $(RUBY) tools/board/rp2350_installation.rb "$$file" || exit 1; done
+
+# The same boards' files for the chip's RISC-V cores.
+firmware-rp2350-riscv: build-rp2350-riscv
+	$(RUBY) tools/board/firmware_file.rb --chip rp2350-riscv --picotool '$(PICOTOOL)' \
+	    --slot '$(BUILD)/runtime/rp2350-riscv/gen/c/smlm_slot.h' \
+	    --out '$(BUILD)/$@' \
+	    $(RP2350_BOARDS:%='$(BUILD)/runtime/rp2350-riscv/ports/rp2/rp2350_ready_%.elf')
 	for file in '$(BUILD)/$@'/*.uf2; do \
 	    $(RUBY) tools/board/rp2350_installation.rb "$$file" || exit 1; done
 
@@ -880,6 +895,32 @@ else
 check-riscv32:
 	mkdir -p '$(BUILD)/not_run'
 	echo "LLVM's source is not fetched: make fetch-riscv32 BUILD=$(BUILD)" > '$(call suite_not_run,$@)'
+	@sed 's/^/$@: not run: /' '$(call suite_not_run,$@)'
+endif
+
+# The RP2350's build of the port on its RISC-V cores, each a Hazard3: what check-rp2350
+# builds and checks but for the tests on QEMU, which has no machine with this core's
+# interrupt controller; check-riscv32 has the core's tests.  It needs what
+# check-riscv32 does, and pico-sdk, TinyUSB and ARM_TOOLCHAIN too, the last for two
+# headers of a C library alone.
+RP_C_HEADERS = $(ARM_TOOLCHAIN)/lib/clang-runtimes/arm-none-eabi/include
+
+build-rp2350-riscv: kinds-c app-images
+	@test -f '$(RP_C_HEADERS)/assert.h' || { echo 'the RP2350 build: set ARM_TOOLCHAIN to the root of Arm Toolchain for Embedded 23.1.0' >&2; exit 2; }
+	$(call build_rp,rp2350-riscv,RP2350,rp2350/toolchain_riscv.cmake,'-DSMLM_C_HEADERS=$(RP_C_HEADERS)' '-DSMLM_BUILTINS=$(LLVM_SOURCE)/compiler-rt/lib/builtins')
+
+rp2350-riscv: build-rp2350-riscv
+	$(CTEST) --test-dir '$(BUILD)/runtime/rp2350-riscv' --output-on-failure \
+	    --no-tests=error --timeout 120
+
+ifneq ($(wildcard $(LLVM_SOURCE)),)
+check-rp2350-riscv: rp2350-riscv
+	mkdir -p '$(BUILD)/not_run'
+	: > '$(call suite_not_run,$@)'
+else
+check-rp2350-riscv: check-riscv32
+	mkdir -p '$(BUILD)/not_run'
+	cp '$(call suite_not_run,check-riscv32)' '$(call suite_not_run,$@)'
 	@sed 's/^/$@: not run: /' '$(call suite_not_run,$@)'
 endif
 

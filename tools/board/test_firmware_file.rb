@@ -68,8 +68,14 @@ class TestFirmwareFile < Minitest::Test
     arm = 0xe48bff59
     assert_empty findings(file(pages, family: arm), chip: "rp2350")
     assert_includes findings(file(pages, family: arm)), "block 0 is for the family 0xe48bff59"
-    # The other kind of the RP2350's cores.
-    assert_includes findings(file(pages, family: arm + 1), chip: "rp2350"), "block 0 is for the family 0xe48bff5a"
+    # The other kind of the RP2350's cores, whose files are not taken for each other.
+    riscv = arm + 1
+    assert_includes findings(file(pages, family: riscv), chip: "rp2350"), "block 0 is for the family 0xe48bff5a"
+    assert_empty findings(file(pages, family: riscv), chip: "rp2350-riscv")
+    assert_includes findings(file(pages, family: arm), chip: "rp2350-riscv"), "block 0 is for the family 0xe48bff59"
+    line = "smlmicro 00000001 0.1 Raspberry Pi Pico 2 RISC-V\n"
+    assert_equal %w[0.1 pico2-riscv], FirmwareFile.release_and_board(line, "rp2350-riscv")
+    assert_raises(FirmwareFile::Refused) { FirmwareFile.release_and_board(line, "rp2350") }
   end
 
   # The loader would erase the header's unit with the firmware's last sector's number.

@@ -13,9 +13,15 @@
 #define PICO_BUILD		1
 #define PICO_RP2040		0
 #define PICO_RP2350		1
+#ifndef __riscv
 #define PICO_RISCV		0
 #define PICO_ARM		1
 #define PICO_SECURE		1
+#else
+#define PICO_RISCV		1
+#define PICO_ARM		0
+#define PICO_SECURE		0
+#endif
 #define PICO_32BIT		1
 
 #ifndef SMLM_RP2350B

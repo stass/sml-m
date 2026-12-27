@@ -94,15 +94,35 @@ find_program(SMLM_LLVM_OBJDUMP NAMES llvm-objdump HINTS ${smlm_compiler_dir}
 find_program(SMLM_LLVM_NM NAMES llvm-nm HINTS ${smlm_compiler_dir} REQUIRED)
 set(smlm_rp2_sdk_drivers base clocks gpio irq pll resets sync
     sync_spin_lock xosc)
+if(SMLM_CORE STREQUAL "hazard3")
+	list(APPEND smlm_rp2_sdk_drivers hazard3 riscv)
+	# The SDK's headers of this core use a word that is no keyword of the C standard.
+	list(APPEND SMLM_FREESTANDING -fasm)
+endif()
 # pico-sdk's base headers include two headers of a C library, assert.h and
-# sys/cdefs.h; they come from the C library of the run-time library, whose
-# memory functions the firmware links.  With NDEBUG and the SDK's parameter
-# assertions off, nothing else of it is called.
+# sys/cdefs.h; they come from SMLM_C_HEADERS, by default the C library of the
+# run-time library, whose memory functions the firmware links.  With NDEBUG and the
+# SDK's parameter assertions off, nothing else of it is called.  A core with helper
+# routines and memory functions of its own takes the headers alone.
+if(NOT SMLM_C_HEADERS)
+	set(SMLM_C_HEADERS ${SMLM_ARM_RUNTIMES}/include
+	    ${SMLM_ARM_RUNTIMES}/../include)
+endif()
+if(SMLM_CORE STREQUAL "hazard3")
+	set(smlm_rp2_libraries smlm_hazard3_memory smlm_hazard3_builtins)
+	set(smlm_rp2_helpers $<TARGET_FILE:smlm_hazard3_builtins>)
+	set_source_files_properties(${SMLM_CORE_ENTRY} PROPERTIES
+	    COMPILE_DEFINITIONS "SMLM_PORT_STACK_TOP=smlm_rp2_stack_top;SMLM_PORT_RESET=smlm_rp2_reset;SMLM_PORT_FAULT=smlm_rp2_force_reset;SMLM_PORT_HANDLERS=smlm_rp2_vectors")
+else()
+	set(smlm_rp2_helpers ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
+	set(smlm_rp2_libraries ${SMLM_ARM_RUNTIMES}/lib/libc.a
+	    ${smlm_rp2_helpers})
+endif()
 set(smlm_rp2_includes ${smlm_pico_sdk_includes}
     ${smlm_chip_sdk}/hardware_structs/include
     ${SMLM_PICO_SDK}/src/common/pico_util/include
     ${SMLM_CHIP_SDK_INCLUDES}
-    ${SMLM_ARM_RUNTIMES}/include ${SMLM_ARM_RUNTIMES}/../include)
+    ${SMLM_C_HEADERS})
 foreach(driver IN LISTS smlm_rp2_sdk_drivers)
 	list(APPEND smlm_rp2_includes
 	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_${driver}/include)
@@ -119,7 +139,7 @@ set_source_files_properties(${smlm_rp2_sdk_sources} PROPERTIES
 # names in SMLM_CHIP_START_SEEDS, by its definition.
 function(smlm_rp2_start variant)
 	add_library(smlm_rp2_${variant} STATIC startup.c priorities.c
-	    ${smlm_rp2_sdk_sources})
+	    ${SMLM_CORE_ENTRY} ${smlm_rp2_sdk_sources})
 	target_compile_options(smlm_rp2_${variant} PRIVATE
 	    ${SMLM_FREESTANDING})
 	target_compile_definitions(smlm_rp2_${variant} PRIVATE ${ARGN})
@@ -236,8 +256,7 @@ function(smlm_rp2_link name source port deadline_us)
 	target_compile_definitions(${name} PRIVATE SMLM_RP2_BUILD=0x${build}u
 	    SMLM_RP2_RUN_DEADLINE_US=${deadline_us} ${ARGN})
 	target_link_libraries(${name} PRIVATE smlm_rp2_${port}
-	    ${SMLM_ARM_RUNTIMES}/lib/libc.a
-	    ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
+	    ${smlm_rp2_libraries})
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
 	    -Wl,-L,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ALL_IN_RAM>>,${smlm_rp2_once_none},${once}>
 	    -Wl,-T,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_IN_SRAM>>,${SMLM_CHIP_SRAM_MAP},${SMLM_CHIP_MAP}>
@@ -254,7 +273,7 @@ function(smlm_rp2_link name source port deadline_us)
 	    ${CMAKE_CURRENT_SOURCE_DIR}/firmware_check.rb
 	    ${SMLM_LLVM_OBJDUMP} ${SMLM_LLVM_NM} $<TARGET_FILE:${name}>
 	    $<TARGET_FILE:${name}>.map
-	    ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a ${SMLM_CHIP}
+	    ${smlm_rp2_helpers} ${SMLM_CHIP}
 	    $<$<BOOL:$<TARGET_PROPERTY:${name},SMLM_READY_MADE>>:${smlm_tables_dir}/smlm_slot.h>)
 endfunction()
 
@@ -268,9 +287,16 @@ include(${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.cmake)
 # pass of the ready-made firmware's loop between two runs may wait for flash.  So
 # may the functions that write a trace: no bound on a stop is stated for an engine
 # that traces.
-set(smlm_rp2_image MCPU ${SMLM_CORE_MCPU} VECTORS smlm_rp2_vectors
-    CODE .boot,.load,.text
-    BOUNDARIES smlm_rp2_sram_start,smlm_rp2_sram_load,smlm_rp2_stack_top)
+# The vector table is the core's, or the table of handlers that the core's entry of the
+# interrupts calls by.
+set(smlm_rp2_entries VECTORS smlm_rp2_vectors CODE .boot,.load,.text)
+if(SMLM_CORE_INTERRUPT)
+	set(smlm_rp2_entries VECTORS ${SMLM_CORE_TRAPS}
+	    INTERRUPTS ${SMLM_CORE_INTERRUPT},smlm_rp2_vectors
+	    CODE .vectors,.boot,.load,.text)
+endif()
+set(smlm_rp2_image MCPU ${SMLM_CORE_MCPU} ${smlm_rp2_entries}
+    BOUNDARIES smlm_rp2_sram_start,smlm_rp2_sram_load,smlm_rp2_stack_top,smlm_rp2350_image_start)
 set(smlm_rp2_stack STACK smlm_rp2_stack_limit,smlm_rp2_stack_top
     PRIORITIES smlm_rp2_priorities)
 set(smlm_rp2_running RUNNING smlm_run,smlm_rp2_idle_until
@@ -351,21 +377,27 @@ function(smlm_rp2_once_test name)
 	    CONSTANTS .load_constants)
 endfunction()
 
+# A seed: a ready-made firmware of a board over an engine, whose stack its bound must
+# refuse as too small.  Its other arguments are definitions.
+function(smlm_rp2_ready_overfull name engine tables board)
+	smlm_rp2_link(${name} ready.c ${engine} SMLM_NEVER
+	    "SMLM_READY_BOARD=\"${board}\""
+	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"" ${ARGN})
+	target_sources(${name} PRIVATE ${tables})
+	target_link_libraries(${name} PRIVATE smlm_readymade)
+	set_target_properties(${name} PROPERTIES SMLM_READY_MADE ON
+	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK})
+	smlm_rp2_bound(${name} "stack_below_bound: the main stack")
+endfunction()
+
 # The seeds of the checks of what an interrupt may do, on a board of the chip.  One
 # whose input pins' handler has a priority of its own, so that it may interrupt USB's:
 # the stack that holds one of the two is too small.  And one where it reads the table
 # of kinds, which lies in flash.
 function(smlm_rp2_handler_seeds tables board)
 	set(name ${SMLM_CHIP}_ready_seed_priority_apart)
-	smlm_rp2_link(${name} ready.c engine SMLM_NEVER
-	    "SMLM_READY_BOARD=\"${board}\""
-	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\""
+	smlm_rp2_ready_overfull(${name} engine "${tables};priorities.c" "${board}"
 	    SMLM_RP2_SEED_PRIORITY_APART)
-	target_sources(${name} PRIVATE ${tables} priorities.c)
-	target_link_libraries(${name} PRIVATE smlm_readymade)
-	set_target_properties(${name} PROPERTIES SMLM_READY_MADE ON
-	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK})
-	smlm_rp2_bound(${name} "stack_below_bound: the main stack")
 	smlm_rp2_ready(ready_seed_kinds_in_handler ${tables} "${board}"
 	    SMLM_RP2_SEED_KINDS_IN_HANDLER)
 	set(name ${SMLM_CHIP}_ready_seed_kinds_in_handler)

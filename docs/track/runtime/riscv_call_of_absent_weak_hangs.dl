@@ -1,0 +1,11 @@
+item(id: :riscv_call_of_absent_weak_hangs, title: "On a RISC-V core a call of a weak function that is absent hangs, and the stack bound says nothing", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The linker writes such a call as one to its own first instruction, an endless loop that the
+    watchdog ends; on an Arm core it goes on to the next. runtime/ports/hazard3/riscv_code.rb
+    (own_start?) ends the way there with no finding. The RP2350's firmwares have four, of
+    TinyUSB's callbacks, each behind a test of the function's address. With empty definitions of
+    the four in runtime/ports/rp2/console.c the bound could refuse every other one and lose the
+    special case; those definitions change the bytes of the RP2040's firmwares.
+  """).
+}

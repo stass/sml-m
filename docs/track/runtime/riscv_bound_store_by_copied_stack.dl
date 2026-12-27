@@ -1,0 +1,10 @@
+item(id: :riscv_bound_store_by_copied_stack, title: "The stack bound of a RISC-V core misses a store below the stack by a copy of its pointer", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    A function that copies sp to another register, and then stores below it by that register or
+    hands it to a function that does, takes bytes that the bound counts nowhere
+    (runtime/ports/hazard3/riscv_code.rb, uses_stack?). Compiled code does not, and of the
+    assembly the exception's entry copies sp alone, to print it. To close it: follow the register
+    that holds the copy, and refuse a store or an address below it.
+  """).
+}

@@ -128,12 +128,33 @@ smlm_core_set_four_priorities(uint32_t first, uint32_t priorities)
  * every fault and for each exception that nothing enables.
  */
 typedef void (*smlm_core_vector_t)(void);
+#define SMLM_CORE_VECTORS	gnu::section(".vectors"), gnu::used
 enum { SMLM_CORE_EXCEPTIONS = 16 };
 #define SMLM_CORE_EXCEPTION_VECTORS(stack_top, reset, own, fault)	\
 	(smlm_core_vector_t)(uintptr_t)(stack_top), (reset),		\
 	(fault), (fault), (fault), (fault), (fault), (fault),	/* 2 to 7 */ \
 	(fault), (fault), (fault), (fault), (fault), (fault),	/* 8 to 13 */ \
-	(own), (fault)						/* 14, 15 */
+	(own), (fault),						/* 14, 15 */
+
+/*
+ * How code on this core asks the chip's boot ROM for one of its functions: the address
+ * that holds the address of the lookup, and the caller's kind, here the Arm core's in
+ * its secure state.
+ */
+#define SMLM_CORE_ROM_LOOKUP	0x16u
+#define SMLM_CORE_ROM_CALLER	0x4u
+
+[[gnu::always_inline]] static inline void
+smlm_core_mask(void)
+{
+	__asm__ volatile ("cpsid i" : : : "memory");
+}
+
+[[gnu::always_inline]] static inline void
+smlm_core_unmask(void)
+{
+	__asm__ volatile ("cpsie i" : : : "memory");
+}
 
 /* Access to the FPU, coprocessors 10 and 11, and to no other. */
 #define SMLM_CORE_FPU_ALONE	(0xfu << M33_CPACR_CP10_LSB)
@@ -156,6 +177,12 @@ smlm_core_begin(const void *lowest, const smlm_core_vector_t *vectors)
 	smlm_arm_m_limit_main_stack(NULL);
 #endif
 	m33_hw->vtor = (uint32_t)(uintptr_t)vectors;
+}
+
+/* Between the copy of code to SRAM and the first jump there. */
+[[gnu::always_inline]] static inline void
+smlm_core_see_copied_code(void)
+{
 }
 
 /*

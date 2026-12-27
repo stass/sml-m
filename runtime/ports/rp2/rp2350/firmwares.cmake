@@ -3,7 +3,22 @@
 # The RP2350's firmwares, which ../CMakeLists.txt includes with what it defines:
 # those of the start, in SRAM alone for a board whose flash is not to be written and
 # in flash for the Interstate 75 W; the ready-made firmwares of the Pico 2 and of the
-# Interstate 75 W, with their checks; and the seeds of the checks.
+# Interstate 75 W, with their checks; and the seeds of the checks.  On the RISC-V
+# cores the same but for what is a core's own, its faults, whose seeds are its own too;
+# the pictures of the panel alone; and the tests on QEMU, which has no machine with this
+# core's interrupt controller.
+
+# What a core has of its own here: the cores that the image definition names, what
+# follows a board's name in the identity line, and the cases of a fault.
+if(SMLM_CORE STREQUAL "hazard3")
+	set(smlm_rp2350_cores riscv)
+	set(smlm_rp2350_mode " RISC-V")
+	set(smlm_rp2350_faults undefined unaligned own_stack main_stack)
+else()
+	set(smlm_rp2350_cores arm)
+	set(smlm_rp2350_mode)
+	set(smlm_rp2350_faults undefined stack_limit main_stack)
+endif()
 
 # The image definition, read here from the linked file (image_definition.rb).
 function(smlm_rp2350_link name source port deadline_us)
@@ -13,7 +28,7 @@ endfunction()
 function(smlm_rp2350_definition name)
 	add_test(NAME image_definition_${name} COMMAND ${SMLM_RUBY}
 	    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/image_definition.rb
-	    $<TARGET_FILE:${name}>)
+	    ${smlm_rp2350_cores} $<TARGET_FILE:${name}>)
 endfunction()
 
 # The console over another start than the plain one, whose link takes the start's
@@ -39,8 +54,9 @@ foreach(start IN ITEMS panel_dark clocks_hang panel_dark_clocks_hang no_counter
 endforeach()
 
 # A firmware of the start for one case (test_start.c), name, in SRAM or in FLASH, over
-# the console that port names.  A case of a fault links the shared record of it, which
-# has a stack of its own.  The run deadline leaves the runner its time.
+# the console that port names.  A case of a fault links the record of it, which has a
+# stack of its own, or on a RISC-V core the main one from its top.  The run deadline
+# leaves the runner its time.
 function(smlm_rp2350_case name place port case)
 	smlm_rp2350_link(${name} rp2350/test_start.c ${port} 60000000
 	    SMLM_RP2350_CASE_${case} ${ARGN})
@@ -51,6 +67,25 @@ function(smlm_rp2350_case name place port case)
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m)
 	if(NOT case STREQUAL "fault")
 		smlm_rp2_bound(${name})
+		return()
+	endif()
+	if(SMLM_CORE STREQUAL "hazard3")
+		target_sources(${name} PRIVATE ${smlm_core_dir}/fault.c
+		    ${smlm_core_dir}/fault_cases.c)
+		target_compile_definitions(${name} PRIVATE
+		    SMLM_PORT_STACK_TOP=smlm_rp2_stack_top)
+		set(bound ${smlm_rp2_image} ${smlm_rp2_stack}
+		    SWITCH smlm_hazard3_exception,smlm_rp2_stack_limit,smlm_rp2_stack_top)
+		# What overruns a stack has no bound, which its test says.
+		if(NOT "${ARGN}" MATCHES "CASE_[a-z]+_stack")
+			smlm_stack_bound(${name} ${bound})
+			return()
+		endif()
+		smlm_stack_bound(${name} ${bound} SEED)
+		add_test(NAME ${name}_stack COMMAND ${CMAKE_COMMAND}
+		    --build ${CMAKE_BINARY_DIR} --target ${name}_stack)
+		set_tests_properties(${name}_stack PROPERTIES PASS_REGULAR_EXPRESSION
+		    "stack bound: (unknown_stack_write|unbounded_frame): smlm_fault_provoke")
 		return()
 	endif()
 	target_sources(${name} PRIVATE
@@ -70,11 +105,11 @@ foreach(place_port IN ITEMS "sram|SRAM|"
 	list(GET place_port 0 board)
 	list(GET place_port 1 place)
 	list(GET place_port 2 start)
-	foreach(case IN ITEMS facts hang hang_masked)
+	foreach(case IN ITEMS facts nested hang hang_masked)
 		smlm_rp2350_case(rp2350_${board}_${case} ${place} ${start}console
 		    ${case})
 	endforeach()
-	foreach(case IN ITEMS undefined stack_limit main_stack)
+	foreach(case IN LISTS smlm_rp2350_faults)
 		smlm_rp2350_case(rp2350_${board}_${case} ${place} ${start}console
 		    fault SMLM_FAULT_CASE_${case})
 	endforeach()
@@ -82,6 +117,14 @@ foreach(place_port IN ITEMS "sram|SRAM|"
 	    ${start}clocks_hang_console facts)
 endforeach()
 
+# The engine's part of the port over the start that turns the panel dark.
+add_library(smlm_rp2_panel_dark_engine INTERFACE)
+target_link_libraries(smlm_rp2_panel_dark_engine INTERFACE
+    smlm_rp2_panel_dark smlm_rp2_engine)
+set(smlm_rp2350_hub75 rp2350/hub75_block.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
+
+if(NOT SMLM_CORE STREQUAL "hazard3")
 # The panel of the Interstate 75 W (test_panel.c), whose fixed picture stands until the
 # run deadline: time for a host to start its run, and for that run.
 foreach(case IN ITEMS picture picture_hang)
@@ -96,21 +139,22 @@ endforeach()
 # The panel and the board's color LED together, each through the driver that programs
 # use (test_generators.c), over the engine's part of the port for the pins and the
 # doorbell.
-add_library(smlm_rp2_panel_dark_engine INTERFACE)
-target_link_libraries(smlm_rp2_panel_dark_engine INTERFACE
-    smlm_rp2_panel_dark smlm_rp2_engine)
 set(name rp2350_interstate75w_generators)
 smlm_rp2350_link(${name} rp2350/test_generators.c panel_dark_engine 60000000)
-set(smlm_rp2350_hub75 rp2350/hub75_block.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
 target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
 smlm_rp2_bound(${name})
+endif()
 
 # The seeds: an overrun on a stack whose limit is not set, after which the words
 # below have changed; a start that sets no limit, which the facts say; and two that only
 # the watchdog ends, a fault before the console and a counter that stands.
-smlm_rp2350_case(rp2350_sram_seed_no_stack_limit SRAM console fault
-    SMLM_FAULT_CASE_stack_limit SMLM_FAULT_SEED_NO_STACK_LIMIT)
+if(SMLM_CORE STREQUAL "hazard3")
+	smlm_rp2350_case(rp2350_sram_seed_unlocked_guard SRAM console fault
+	    SMLM_FAULT_CASE_own_stack SMLM_HAZARD3_SEED_UNLOCKED_GUARD)
+else()
+	smlm_rp2350_case(rp2350_sram_seed_no_stack_limit SRAM console fault
+	    SMLM_FAULT_CASE_stack_limit SMLM_FAULT_SEED_NO_STACK_LIMIT)
+endif()
 smlm_rp2350_case(rp2350_sram_seed_guard_off SRAM guard_off_console facts)
 smlm_rp2350_case(rp2350_sram_seed_early_fault SRAM console fault
     SMLM_FAULT_CASE_undefined SMLM_RP2350_SEED_EARLY_FAULT)
@@ -133,15 +177,18 @@ endfunction()
 # panel to programs too; its two frames leave the arena less than the chip's floor.
 set(SMLM_READY_ENGINE panel_dark_engine)
 smlm_rp2350_ready(ready_interstate75w_panel_test
-    "rp2350/board_interstate75w.c;${smlm_rp2350_hub75}" "Interstate 75 W panel test"
+    "rp2350/board_interstate75w.c;${smlm_rp2350_hub75}"
+    "Interstate 75 W panel test${smlm_rp2350_mode}"
     SMLM_READY_PANEL)
 set_target_properties(rp2350_ready_interstate75w_panel_test PROPERTIES
     SMLM_ARENA_BYTES 393216)
 smlm_rp2350_ready(ready_interstate75w rp2350/board_interstate75w.c
-    "Interstate 75 W")
+    "Interstate 75 W${smlm_rp2350_mode}")
 unset(SMLM_READY_ENGINE)
-smlm_rp2350_ready(ready_pico2 rp2350/board_pico2.c "Raspberry Pi Pico 2")
-smlm_rp2_handler_seeds(rp2350/board_pico2.c "Raspberry Pi Pico 2")
+smlm_rp2350_ready(ready_pico2 rp2350/board_pico2.c
+    "Raspberry Pi Pico 2${smlm_rp2350_mode}")
+smlm_rp2_handler_seeds(rp2350/board_pico2.c
+    "Raspberry Pi Pico 2${smlm_rp2350_mode}")
 set_target_properties(rp2350_ready_seed_priority_apart
     rp2350_ready_seed_kinds_in_handler PROPERTIES SMLM_ONCE_LIST ready_pico2)
 
@@ -163,7 +210,7 @@ set_target_properties(rp2350_seed_flash_bytes PROPERTIES SMLM_IN_SRAM ON)
 set_tests_properties(firmware_check_rp2350_seed_flash_bytes PROPERTIES
     PASS_REGULAR_EXPRESSION "one_memory: an image in SRAM puts bytes at 0x10100000")
 foreach(seed_finding IN ITEMS "links_elsewhere|the block links to 0x"
-    "other_cores|the block is no executable for the Arm cores"
+    "other_cores|the block is no executable for the"
     "second_mark|the word that opens a block stands at")
 	string(REPLACE "|" ";" seed_finding "${seed_finding}")
 	list(GET seed_finding 0 seed)
@@ -174,6 +221,20 @@ foreach(seed_finding IN ITEMS "links_elsewhere|the block links to 0x"
 	set_tests_properties(image_definition_rp2350_seed_${seed} PROPERTIES
 	    PASS_REGULAR_EXPRESSION "${finding}")
 endforeach()
+
+# An interrupts' entry that takes more of the stack than the ready-made firmware has
+# above its bound.
+if(SMLM_CORE STREQUAL "hazard3")
+	smlm_rp2_start(large_entry SMLM_HAZARD3_SEED_LARGE_ENTRY)
+	add_library(smlm_rp2_large_entry_engine INTERFACE)
+	target_link_libraries(smlm_rp2_large_entry_engine INTERFACE
+	    smlm_rp2_large_entry smlm_rp2_engine)
+	set(name rp2350_ready_seed_large_entry)
+	smlm_rp2_ready_overfull(${name} large_entry_engine rp2350/board_pico2.c
+	    "Raspberry Pi Pico 2${smlm_rp2350_mode}")
+	set_target_properties(${name} PROPERTIES SMLM_ONCE_LIST ready_pico2)
+	return()
+endif()
 
 # Tests on the QEMU machine that qualifies the core's floating-point helpers, each with
 # its seeds: the chip's maps and the order of the arming's writes (test_chip.c), for each

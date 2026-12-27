@@ -7,8 +7,10 @@
 /*
  * Reset and exception entry of the port's firmware, over the chip's part
  * (chip_start.h) and the core's (core.h).  What the boot ROM asks for at the
- * firmware's start in flash is the chip's; reset is entered through the vector
- * table.  Startup runs in three phases, each using only what exists when it runs:
+ * firmware's start in flash is the chip's.  An Arm core enters reset through the
+ * vector table, and a RISC-V core by the core's own code, the image's first bytes,
+ * which then calls it.  Startup runs in three phases, each using only what exists
+ * when it runs:
  *
  * 1. From flash, with the stack and no static storage but the chip's record
  *    of its starts (start_record.h): the watchdog rule.
@@ -28,12 +30,13 @@
  *    priorities of the lines.
  *
  * The main stack takes the lowest addresses of SRAM and grows down toward
- * its start, where the core's guard stands, for HardFault too, so the first
- * push past the stack faults before it writes; a core with a register for it has
- * the guard from the first act on, another at the end of phase 3.  Every fault
- * enters HardFault, which forces a watchdog reset and touches nothing else; a
- * fault whose entry cannot push its frame locks the core up, which the watchdog
- * ends.  Either way the mark is in place and the next start enters BOOTSEL.
+ * its start, where the core's guard stands, for an Arm core's HardFault too, so the
+ * first push past the stack faults before it writes; a core with a register for it
+ * has the guard from the first act on, another at the end of phase 3.  Every fault
+ * ends in a forced watchdog reset, which touches nothing else: an Arm core enters
+ * HardFault, and where that cannot push its frame it locks up, which the watchdog
+ * ends; a RISC-V core's entry uses no stack.  Either way the mark is in place and
+ * the next start enters BOOTSEL.
  */
 
 #include <stddef.h>
@@ -67,19 +70,20 @@ extern uint32_t smlm_rp2_sram_end[];
 extern uint32_t smlm_rp2_bss_start[];
 extern uint32_t smlm_rp2_bss_end[];
 
+extern const smlm_core_vector_t
+    smlm_rp2_vectors[SMLM_CORE_EXCEPTIONS + SMLM_CORE_LINES];
 void	smlm_rp2_reset(void);
 [[noreturn, gnu::noinline]] static void	phase_three(uint32_t reason);
 
 /*
- * The vector table, at the image's start in flash: the core's exceptions,
+ * The vector table: the core's exceptions, where it takes them from this table,
  * with forcing the reset for every fault and PendSV for tests that run code
  * in a handler, and then the chip's lines, whose handlers are all weak below.
  */
-[[gnu::section(".vectors"), gnu::used]]
-static const smlm_core_vector_t
+[[SMLM_CORE_VECTORS]] const smlm_core_vector_t
     smlm_rp2_vectors[SMLM_CORE_EXCEPTIONS + SMLM_CORE_LINES] = {
 	SMLM_CORE_EXCEPTION_VECTORS(smlm_rp2_stack_top, smlm_rp2_reset,
-	    smlm_rp2_pendsv, SMLM_CHIP_FAULT_ENTRY),
+	    smlm_rp2_pendsv, SMLM_CHIP_FAULT_ENTRY)
 	SMLM_CHIP_LINE_VECTORS(smlm_rp2_force_reset),
 };
 
@@ -139,13 +143,14 @@ smlm_rp2_reset(void)
 	for (volatile uint32_t *to = smlm_rp2_bss_start;
 	    to < smlm_rp2_bss_end; )
 		*to++ = 0;
+	smlm_core_see_copied_code();
 	phase_three(reason);
 }
 
 /*
  * Forces the watchdog's reset at once, after what the chip needs before it, and
- * touches nothing else: the mark stays, so the next start enters BOOTSEL.  In flash, so that it serves a
- * fault in phase 1 too.
+ * touches nothing else: the mark stays, so the next start enters BOOTSEL.  In flash,
+ * so that it serves a fault in phase 1 too.
  */
 [[BOOT, noreturn]] void
 smlm_rp2_force_reset(void)

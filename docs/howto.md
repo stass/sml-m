@@ -5131,7 +5131,7 @@ Run from repo root.
   * one map template `rp2350.ld.in`, two scripts of it: image in flash, or in SRAM
     (target property `SMLM_IN_SRAM`). `.stack` = region of its own, else lld joins it to
     the vector table in one segment and the SRAM file begins with zeros;
-  * its firmwares: `rp2350/firmwares.cmake` (`rp2350_sram_CASE` for a board whose flash
+  * its firmwares: `rp2350/firmwares.cmake` (`rp2350_sram_CASE`, `CASE` = facts, nested, hang.., for a board whose flash
     stays unwritten, `rp2350_interstate75w_CASE` in flash with the panel dark from phase
     1); cases in `test_start.c`, fault record = `arm-m/fault.c`, written w/ interrupts
     masked (`smlm_core_serves_none` -> the console's write polls USB + feeds nothing, so
@@ -5150,15 +5150,28 @@ Run from repo root.
     color LED through the drivers, no engine; `test_hub75_block.c` = the block's own code over
     two channels modeled on QEMU (its loops, a stop at every step), macros `hw_set_bits`
     redefined after pico-sdk's headers;
-  * `image_definition.rb ELF` = our reading of the ROM's block; `test_chip.c` on
+  * `image_definition.rb arm|riscv ELF` = our reading of the ROM's block; `test_chip.c` on
     `mps2-an505` = maps of both packages + order of the arming's writes, register macros
     redefined to a look at a stand-in in RAM;
   * traps: ROM's reboot uses a coprocessor -> CPACR untouched until the start's decision;
     include `pico.h` before pico-sdk's `platform_defs.h`, else the package reads as the larger;
     a call of an absent weak function links as `bl` to the next instruction (the stack
     bound takes it as nothing); USB product 0x0009, loader 0x000f;
-  * file: `firmware_file.rb --chip rp2350`, or `picotool uf2 convert X.elf X.uf2 --family
-    rp2350-arm-s`; then `rp2350_installation.rb` before an A2 board's flash is written.
+  * RISC-V mode: `make check C=rp2350-riscv` (same + `make fetch-riscv32`; in the
+    make that fetches: `make fetch-riscv32 riscv32 rp2350-riscv`, since a `check-` target looks for
+    the source as make starts and says "not run" with exit 0), files `make
+    firmware-rp2350-riscv`; `rp2350/toolchain_riscv.cmake`, core = `hazard3/core.h` (controller:
+    lines by windows of 16, priorities turned over, core serves the highest number first) +
+    `hazard3/trap.S` (reset = the image's first bytes, in `.vectors`; until phase 3 every trap forces
+    the reset; table of traps + interrupts' entry in SRAM; lines' handlers = `smlm_rp2_vectors`, in
+    `.rodata`). Same cases as the Arm cores' but for the faults (`hazard3/fault_cases.c`, record
+    `fault.c`, on the main stack from its top; an overrun's firmware has no bound, its `_stack`
+    test wants the refusal), no `picture`/`generators`, nothing on QEMU (no machine w/ this
+    controller). What differs by core: `core.h`, or `#ifdef __riscv` in a test. An absent weak
+    function links as a call to itself: test its address first. C-library headers for pico-sdk =
+    the Arm toolchain's (`SMLM_C_HEADERS`);
+  * file: `firmware_file.rb --chip rp2350[-riscv]`, or `picotool uf2 convert X.elf X.uf2 --family
+    rp2350-arm-s` (`rp2350-riscv`); then `rp2350_installation.rb` before an A2 board's flash is written.
   A board's file names its chip: `SMLM_RP2_BOARD_ON(RP2040);`, refused on another
   (`rp2040_other_chip_refused`). A move of code between them: `static inline` in the
   header, functions in the old order -> same bytes; compare loaded bytes

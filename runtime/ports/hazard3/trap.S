@@ -36,7 +36,12 @@
 
 /* The words that the interrupt's entry stores: in its push, and below. */
 #define	PUSHED		16
+#ifndef SMLM_HAZARD3_SEED_LARGE_ENTRY
 #define	HELD		64
+#else
+/* The seed: an entry with a larger frame. */
+#define	HELD		512
+#endif
 
 	.macro	registers how
 	\how	t0, 0(sp)

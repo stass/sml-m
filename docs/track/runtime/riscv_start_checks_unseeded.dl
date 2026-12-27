@@ -1,0 +1,10 @@
+item(id: :riscv_start_checks_unseeded, title: "Three checks of the RP2350's start have no seed that fails them", severity: :low) {
+  body(text: """
+    No planted fault shows that these bite: the comparison of the registers in the case nested
+    (runtime/ports/rp2/rp2350/test_start.c), which also does not show that the handlers ran
+    between the fill and the comparison; that an image in flash begins the flash
+    (rp2350/image_definition.rb); and a wrapped helper of the qualified library whose name has no
+    __aeabi_ (rp2/firmware_check.rb). The first is behind the stack bound, which refuses any other
+    form of the interrupts' entry, one that restores a register less among them.
+  """).
+}

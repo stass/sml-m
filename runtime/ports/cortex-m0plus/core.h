@@ -101,12 +101,13 @@ smlm_core_set_four_priorities(uint32_t first, uint32_t priorities)
  * every fault and for each exception that nothing enables.
  */
 typedef void (*smlm_core_vector_t)(void);
+#define SMLM_CORE_VECTORS	gnu::section(".vectors"), gnu::used
 enum { SMLM_CORE_EXCEPTIONS = 16 };
 #define SMLM_CORE_EXCEPTION_VECTORS(stack_top, reset, own, fault)	\
 	(smlm_core_vector_t)(uintptr_t)(stack_top), (reset),		\
 	(fault), (fault), (fault), (fault), (fault), (fault),	/* 2 to 7 */ \
 	(fault), (fault), (fault), (fault), (fault), (fault),	/* 8 to 13 */ \
-	(own), (fault)						/* 14, 15 */
+	(own), (fault),						/* 14, 15 */
 
 /*
  * A start's first act and what it does before the first code that may use a line:
@@ -116,6 +117,12 @@ enum { SMLM_CORE_EXCEPTIONS = 16 };
 [[gnu::always_inline]] static inline void
 smlm_core_begin([[maybe_unused]] const void *lowest,
     [[maybe_unused]] const smlm_core_vector_t *vectors)
+{
+}
+
+/* Between the copy of code to SRAM and the first jump there. */
+[[gnu::always_inline]] static inline void
+smlm_core_see_copied_code(void)
 {
 }
 

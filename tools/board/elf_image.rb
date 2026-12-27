@@ -13,6 +13,7 @@ class ElfImage
   SHT_SYMTAB = 2
   ARM = 40
   XTENSA = 94
+  RISCV = 243
   SYMBOL_BYTES = 16
 
   Segment = Data.define(:index, :offset, :vaddr, :paddr, :filesz, :memsz) do
@@ -30,6 +31,8 @@ class ElfImage
     end
   end
 
+  # The address at which the ELF says that its code is entered.
+  attr_reader :entry
   attr_reader :segments
 
   # Refuses a file for another processor than machine, a number of the ELF's.
@@ -38,8 +41,9 @@ class ElfImage
 
     @bytes = bytes.b.freeze
     raise Malformed, "not a 32-bit little-endian ELF" unless @bytes.start_with?("\x7fELF\x01\x01".b) && @bytes.bytesize >= 52
-    raise Malformed, "not #{{ ARM => "an Arm", XTENSA => "an Xtensa" }.fetch(machine)} ELF" unless field(18, 2, "v") == [machine]
+    raise Malformed, "not #{{ ARM => "an Arm", XTENSA => "an Xtensa", RISCV => "a RISC-V" }.fetch(machine)} ELF" unless field(18, 2, "v") == [machine]
 
+    @entry, = field(24, 4, "V")
     @segments = read_segments.freeze
   end
 

@@ -31,6 +31,7 @@
 #include "hardware/structs/xosc.h"
 
 #include "chip_registers.h"
+#include "core.h"
 #include "panel_lines.h"
 #include "rp2.h"
 #include "start_record.h"
@@ -39,14 +40,8 @@
 /* Code that runs from flash, before the copy to SRAM. */
 #define SMLM_CHIP_BOOT	gnu::section(".boot"), gnu::noinline
 
-/*
- * The boot ROM's lookup of a function for a caller on an Arm core, by the
- * halfword at this address; the two-letter code of its reboot; and the
- * caller's state.
- */
-#define ROM_LOOKUP		((const uint16_t *)0x16)
+/* The two-letter code of the boot ROM's reboot, by which its lookup finds it. */
 #define ROM_REBOOT		((uint32_t)'R' | (uint32_t)'B' << 8)
-#define ROM_FOR_ARM_SECURE	0x4u
 
 /* The shortest wait of the ROM's reboot: with none it does not restart. */
 #define ROM_REBOOT_DELAY_MS	1u
@@ -206,8 +201,9 @@ enter_bootsel(void)
 	typedef void *(*lookup_t)(uint32_t code, uint32_t mask);
 	typedef int (*reboot_t)(uint32_t flags, uint32_t delay_ms,
 	    uint32_t loader_flags, uint32_t light);
-	lookup_t lookup = (lookup_t)(uintptr_t)*ROM_LOOKUP;
-	reboot_t reboot = (reboot_t)lookup(ROM_REBOOT, ROM_FOR_ARM_SECURE);
+	lookup_t lookup =
+	    (lookup_t)(uintptr_t)*(const uint16_t *)SMLM_CORE_ROM_LOOKUP;
+	reboot_t reboot = (reboot_t)lookup(ROM_REBOOT, SMLM_CORE_ROM_CALLER);
 
 	(void)reboot(REBOOT2_FLAG_REBOOT_TYPE_BOOTSEL |
 	    REBOOT2_FLAG_NO_RETURN_ON_SUCCESS, ROM_REBOOT_DELAY_MS, 0, 0);
@@ -233,7 +229,7 @@ smlm_chip_before_reset(void)
 	const uint32_t blocks = RESETS_RESET_IO_BANK0_BITS |
 	    RESETS_RESET_PADS_BANK0_BITS;
 
-	__asm__ volatile ("cpsid i");
+	smlm_core_mask();
 	if ((~resets_hw->reset_done & blocks) == 0)
 		smlm_panel_hold_dark();
 #endif

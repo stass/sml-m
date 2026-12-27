@@ -8,12 +8,13 @@
 #
 #   ruby tools/board/firmware_file.rb --chip CHIP --picotool PROGRAM --slot HEADER --out DIR ELF...
 #
-# CHIP, of CHIPS, is the firmwares'. HEADER is the generated header of the app
-# slot's format. picotool converts the firmware, and the file gets its name only
-# once a reading of it here, which shares no code with picotool, finds the
-# firmware's bytes, erased bytes over the header's unit of the app slot, zero
-# bytes up to the end of each sector, and nothing else. The files that DIR held
-# before go first, so it never holds one that this run did not make.
+# CHIP, of CHIPS, is the firmwares', with the kind of its cores where it has two.
+# HEADER is the generated header of the app slot's format. picotool converts the
+# firmware, and the file gets its name only once a reading of it here, which
+# shares no code with picotool, finds the firmware's bytes, erased bytes over the
+# header's unit of the app slot, zero bytes up to the end of each sector, and
+# nothing else. The files that DIR held before go first, so it never holds one
+# that this run did not make.
 #
 # So a file has no page for any address first, by which picotool can help the
 # loader of an RP2350 of revision A2 over a flash that holds a partition table
@@ -39,18 +40,24 @@ module FirmwareFile
   PAGE = 256
   SECTOR = 4096
   PAGES = SECTOR / PAGE
-  # The family of a chip's files, picotool's name of it, and the chip's boards, each
-  # by the name in its firmware's identity line with the word that its file has.
+  # The family of a chip's files, picotool's name of it, the chip's name in the slot's
+  # header, the machine of its ELF, and the chip's boards, each by the name in its
+  # firmware's identity line with the word that its file has.
   CHIPS = {
-    "rp2040" => [0xE48BFF56, "rp2040", {
+    "rp2040" => [0xE48BFF56, "rp2040", "RP2040", ElfImage::ARM, {
       "KB2040" => "kb2040",
       "Raspberry Pi Pico" => "pico",
       "Feather RP2040 DVI" => "feather-rp2040-dvi",
     }],
-    "rp2350" => [0xE48BFF59, "rp2350-arm-s", {
+    "rp2350" => [0xE48BFF59, "rp2350-arm-s", "RP2350", ElfImage::ARM, {
       "Raspberry Pi Pico 2" => "pico2",
       "Interstate 75 W" => "interstate75w",
       "Interstate 75 W panel test" => "interstate75w-panel-test",
+    }],
+    "rp2350-riscv" => [0xE48BFF5A, "rp2350-riscv", "RP2350", ElfImage::RISCV, {
+      "Raspberry Pi Pico 2 RISC-V" => "pico2-riscv",
+      "Interstate 75 W RISC-V" => "interstate75w-riscv",
+      "Interstate 75 W panel test RISC-V" => "interstate75w-panel-test-riscv",
     }],
   }.freeze
   FAMILY_PRESENT = 0x2000      # the one flag: the family's field holds one
@@ -147,8 +154,8 @@ module FirmwareFile
 
   # The path of the file made of the firmware at path.
   def make(picotool, path, slot, out, chip)
-    family, name, = CHIPS.fetch(chip)
-    elf = ElfImage.new(File.binread(path))
+    family, name, _, machine, = CHIPS.fetch(chip)
+    elf = ElfImage.new(File.binread(path), machine:)
     line = elf.loaded(FLASH)[slot.identity_address - FLASH.begin, slot.line_bytes]
     release, board = release_and_board(line, chip)
     to = File.join(out, "smlmicro-#{release}-#{board}.uf2")
@@ -175,7 +182,7 @@ module FirmwareFile
     raise Refused, "picotool is older than #{Rp2040Host::FLOOR.join('.')}" unless
       Rp2040Host.version_fits?(picotool(options[:picotool], "version"))
 
-    slot = AppSlot.new(File.read(options[:slot]), chip: options[:chip].upcase)
+    slot = AppSlot.new(File.read(options[:slot]), chip: CHIPS.fetch(options[:chip])[2])
     argv.each { |path| make(options[:picotool], path, slot, out, options[:chip]).then { puts "#{_1}: #{File.size(_1)} bytes" } }
     0
   rescue Refused, ElfImage::Malformed, ToolRun::Unreaped, SystemCallError => e
