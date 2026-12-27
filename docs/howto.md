@@ -4117,7 +4117,8 @@ Run from repo root.
   (`CONFIG_SMLMICRO_PWM_SECOND_CHANNEL`). Host test
   `zephyr_pwm`, over the Dongle's table `zephyr_dongle_pwm` (`host/test_pwm.c` over
   `host/fake_pwm.h`, which fails on a call that would wait); board case `lights` (`test_lights.c`; `firmware/pad.c`: GPIOTE
-  -> DPPI -> a timer's capture of every edge of LED1 on its own input; programs =
+  -> DPPI -> a timer's capture of every edge of LED1 on its own input, by a channel
+  that stays on: an edge within 2 us of its enabling, alone, is captured up to two steps early; programs =
   `runtime/test/device_apps/led1/`, project files naming LED1). A firmware has the
   outputs only w/ `CONFIG_PWM` (`firmware/table.conf`, w/ `CONFIG_SMLMICRO_PINS` for the plain pins), which brings the kernel's
   `sysworkq` thread. Traps: Zephyr's driver spins on a start after a stop until

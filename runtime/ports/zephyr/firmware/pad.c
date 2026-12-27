@@ -10,6 +10,11 @@
  * and the EGU interrupts.  An edge waits in the timer until the next, so that
  * interrupt comes before all of Zephyr's, the radio's and what its locks mask: it
  * calls nothing of the kernel.
+ *
+ * The channel is on from the start, and a watch turns only the interrupt on and
+ * off.  With no other channel on for the pad, the nRF54L15 captures an edge that
+ * comes less than some two microseconds after the enabling up to two steps sooner
+ * than any later one, and the first pulse of a watch would be that much too long.
  */
 
 #include <zephyr/init.h>
@@ -62,6 +67,9 @@ pad_ready(void)
 	nrf_egu_subscribe_set(NRF_EGU20, NRF_EGU_TASK_TRIGGER0, LINK);
 	nrf_egu_int_enable(NRF_EGU20, NRF_EGU_INT_TRIGGERED0);
 	nrf_dppi_channels_enable(NRF_DPPIC20, BIT(LINK));
+	nrf_gpiote_event_configure(NRF_GPIOTE20, EDGE_CHANNEL, PAD,
+	    NRF_GPIOTE_POLARITY_TOGGLE);
+	nrf_gpiote_event_enable(NRF_GPIOTE20, EDGE_CHANNEL);
 	IRQ_DIRECT_CONNECT(DT_IRQN(DT_NODELABEL(egu20)), 0, edge, 0);
 	NVIC_SetPriority(DT_IRQN(DT_NODELABEL(egu20)), 0);
 	return (0);
@@ -69,6 +77,12 @@ pad_ready(void)
 
 SYS_INIT(pad_ready, APPLICATION, 90);
 
+/*
+ * The level is read where no edge is near, again if one was: an edge's event is
+ * later than its level, by much less than the wait.  Another of Zephyr's handlers
+ * between the look and the interrupt's enabling could last for two edges, which
+ * would be found as one.
+ */
 void
 smlm_zephyr_pad_watch(void)
 {
@@ -76,12 +90,12 @@ smlm_zephyr_pad_watch(void)
 
 	count = 0;
 	lost = false;
-	nrf_gpiote_event_configure(NRF_GPIOTE20, EDGE_CHANNEL, PAD,
-	    NRF_GPIOTE_POLARITY_TOGGLE);
-	nrf_gpiote_event_enable(NRF_GPIOTE20, EDGE_CHANNEL);
-	nrf_egu_event_clear(NRF_EGU20, NRF_EGU_EVENT_TRIGGERED0);
-	NVIC_ClearPendingIRQ(DT_IRQN(DT_NODELABEL(egu20)));
-	first_rises = !smlm_zephyr_pad_high();
+	do {
+		nrf_egu_event_clear(NRF_EGU20, NRF_EGU_EVENT_TRIGGERED0);
+		NVIC_ClearPendingIRQ(DT_IRQN(DT_NODELABEL(egu20)));
+		first_rises = !smlm_zephyr_pad_high();
+		k_busy_wait(1);
+	} while (nrf_egu_event_check(NRF_EGU20, NRF_EGU_EVENT_TRIGGERED0));
 	irq_enable(DT_IRQN(DT_NODELABEL(egu20)));
 	irq_unlock(key);
 }
@@ -90,7 +104,6 @@ smlm_zephyr_pad_record_t
 smlm_zephyr_pad_unwatch(void)
 {
 	irq_disable(DT_IRQN(DT_NODELABEL(egu20)));
-	nrf_gpiote_event_disable(NRF_GPIOTE20, EDGE_CHANNEL);
 	return ((smlm_zephyr_pad_record_t){ .edges = edges, .count = count,
 	    .first_rises = first_rises, .lost = lost });
 }
