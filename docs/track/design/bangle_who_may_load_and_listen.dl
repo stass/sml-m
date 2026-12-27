@@ -1,0 +1,30 @@
+item(id: :bangle_who_may_load_and_listen, title: "Who may load a program onto the Bangle.js 2 over Bluetooth, and who may hear it", severity: :high) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "On the Bangle.js 2, may a program be loaded over Bluetooth by anybody in range, but only in a load mode that a hand on the watch opened by holding the button, until its deadline; and may the watch say its report and a program's Log.line text to anybody in range at any time? (a) Yes to both, recommended. (b) Loading as in (a), and the report and the text only in a load mode and in the start that a load ended. (c) No loading over the air: a program travels inside the firmware's package, through the maker's loader.").
+  body(text: """
+    Design 40 has a sealed watch with no cable, so its console is a Bluetooth service and a
+    program reaches it over the air or not at all. That is new against two commitments: design
+    31 says of 0.1 that nobody in radio range can load or read the program, and design 28 keeps
+    loading to whoever holds the cable. Weakening either is the owner's.
+    What stands either way: the maker's loader takes any firmware, which is native code with the
+    whole watch, from anybody in range while a person holds the button into update mode. A load
+    mode of ours asks for the same hand on the watch and gives less: a program, judged by the
+    board's loader, in an engine that reaches neither the watchdog nor the flash.
+    (a) Loading: a start that finds the button held is a load mode, for a deadline counted from
+    its start (two minutes is proposed); nothing is read from the air at any other time, since
+    the row that takes bytes is in no other table. A failure of the firmware opens nothing.
+    Listening: the report and the text of Log.line go to whoever subscribes, always, so that
+    smlm run can stay and show a program's lines after any start. A neighbor reads them too;
+    the page says so. No pairing: 0.1 has none, and a number to compare needs the screen.
+    (b) The same loading. The firmware serves its console only in a load mode and in the start
+    that a load ended, so a stranger hears a program only after a hand opened the watch. Costs:
+    after a restart by power or by the watchdog nobody can listen until the next load, and the
+    result of a load rests on a mark in RAM that has to pass the maker's loader, which is
+    unproven until the watch.
+    (c) No new commitment at all. Costs: each change of a program is a held button, a firmware
+    of some 200 KiB sent by a phone app in about a minute, and no report of a fault.
+    Until the answer: plan row J1.7 and the changes to design 28, 30 and 31 that design 40's
+    "Interfaces" lists wait; everything else of J1 goes on.
+    """).
+}

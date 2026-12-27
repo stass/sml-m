@@ -1,0 +1,17 @@
+item(id: :bangle_bluetooth_helper_of_smlm, title: "Which program carries smlm's lines to the Bangle.js 2 over Bluetooth", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "smlm has no Bluetooth of its own. For smlm run on the Bangle.js 2, which program carries its lines? (a) A small helper for each host that smlm starts as it starts picotool, beginning on macOS with the command-line tool that the board tests already drive; recommended. (b) A web page in a browser that has Bluetooth, which builds nothing and sends an image that smlm built. (c) A phone app.").
+  body(text: """
+    Design 40's console is a service with two characteristics that carry design 28's lines as a
+    stream. Whatever carries them needs to scan for the service, connect, subscribe, write
+    bytes and hand back what it is told, and nothing else.
+    (a) keeps one command for every board and the verifier at the build in front of every load.
+    It is one more program to pin for each host in the plan's toolchain table, and Linux and
+    FreeBSD need one that their Bluetooth has.
+    (b) and (c) need no install on the computer, but the image is then sent by something that
+    did not build it, and smlm stop and the report have no place.
+    Until the answer: the host half of plan row J1.7 is built against a stand-in for the
+    helper, and J1.8 uses the tool of the board tests on macOS.
+    """).
+}
