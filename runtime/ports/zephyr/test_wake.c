@@ -34,6 +34,17 @@ enum {
 	STEPS = 256,
 	STEP_LOOPS = 4,
 	ROUNDS = 64,
+	/*
+	 * From round LONGER_ROUNDS on the steps are twice as long in each as in the
+	 * last, DOUBLINGS times over, and then as at first again.  An emulator whose
+	 * interrupts wait for its host needs no rounds of short steps alone.
+	 */
+#ifdef SMLM_ZEPHYR_HOST_CLOCK
+	LONGER_ROUNDS = 0,
+#else
+	LONGER_ROUNDS = 32,
+#endif
+	DOUBLINGS = 8,
 	ENOUGH = 4,
 	/* The most that an idle may end behind its wake time. */
 	LATE_US = 64 + SMLM_ZEPHYR_TEST_LATER_US,
@@ -150,7 +161,8 @@ test_in_the_window(const char *name, bool by_thread)
 	key = smlm_zephyr_mask();
 	at = smlm_zephyr_now();
 	smlm_zephyr_source_at(at, by_thread, post);
-	while (smlm_zephyr_now() < at + smlm_zephyr_ticks_of(96))
+	while (smlm_zephyr_now() < at +
+	    smlm_zephyr_ticks_of(32 + SMLM_ZEPHYR_TEST_PENDING_US))
 		;
 	masked = posted();
 	smlm_zephyr_idle_until(SMLM_NEVER);
@@ -200,7 +212,8 @@ sweep_step(const char *name, bool by_thread, uint32_t loops, fallen_t *fallen)
 	if (!turn(name))
 		return (false);
 	edge = next_edge();
-	smlm_zephyr_source_at(edge + smlm_zephyr_ticks_of(64), by_thread,
+	/* At least a tick behind the wait's end, however long a tick is. */
+	smlm_zephyr_source_at(edge + 2 * smlm_zephyr_ticks_of(32), by_thread,
 	    post);
 	wait_past(edge + smlm_zephyr_ticks_of(32), loops);
 	if (!turn(name))
@@ -219,6 +232,20 @@ sweep_step(const char *name, bool by_thread, uint32_t loops, fallen_t *fallen)
 }
 
 /*
+ * The loops before a round's step.  Where a tick is long, or an emulator's host
+ * lets the timer wait, no round of short steps reaches the post, and the later
+ * ones sweep further.
+ */
+static uint32_t
+loops_of(uint32_t round, uint32_t step)
+{
+	uint32_t doublings = round < LONGER_ROUNDS ? 0 :
+	    (round - LONGER_ROUNDS) % (DOUBLINGS + 1);
+
+	return ((step * STEP_LOOPS + round % STEP_LOOPS) << doublings);
+}
+
+/*
  * The post moves in small steps over the run, the idle's own test and its
  * wait, round after round until enough of them fell on each side of both: few
  * of a round do, since the kernel fires a timer within a tick of its time.
@@ -230,8 +257,8 @@ test_sweep(const char *name, bool by_thread)
 
 	for (uint32_t round = 0; round < ROUNDS; round++) {
 		for (uint32_t step = 0; step < STEPS; step++)
-			if (!sweep_step(name, by_thread,
-			    step * STEP_LOOPS + round % STEP_LOOPS, &fallen))
+			if (!sweep_step(name, by_thread, loops_of(round, step),
+			    &fallen))
 				return (false);
 		if (fallen.before_run >= ENOUGH &&
 		    fallen.before_idle >= ENOUGH && fallen.behind >= ENOUGH)

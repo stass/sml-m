@@ -20,6 +20,22 @@ module ZephyrEsp32s3Suite
   # For every case, since the host decides how fast the machine is.
   SECONDS = 120
 
+  # Two seeds that never end the first of their tests, which takes no second. The
+  # third that ends at its deadline, seed_window, is stuck in a sweep of some
+  # length, so it has the deadline by which the same sweep has to end unharmed.
+  STUCK_AT_ONCE = %w[seed_idle seed_post].freeze
+  STUCK_SECONDS = 30
+
+  S = Nrf54l15Suite
+
+  # The board's cases that rest on a limit of a stack or on protected memory, with
+  # what this chip lacks.
+  NOT_RUN = {
+    "a stack overrun" => "nothing limits a stack",
+    "a store into the loop" => "nothing protects the code in RAM",
+    "a call of data" => "nothing keeps data from being run"
+  }.freeze
+
   # The cases that the board's suite holds to a bound of the engine thread's stack,
   # which no tool computes for this core: here they have to pass, and the run says
   # how deep the stack went.
@@ -29,11 +45,52 @@ module ZephyrEsp32s3Suite
 
   def boot_image(elf) = File.join(elf.delete_suffix(".elf"), "zephyr", "zephyr.bin")
 
+  # The kernel's reason for an exception of the core, whose cause is an illegal
+  # instruction, at the instruction's address in the ELF.
+  def undefined(report, context)
+    wrong = ZephyrNrf54l15Suite.faulted(0).call(report, context)
+    return wrong if wrong
+    return "the cause is not an illegal instruction" unless S.word(report, "fault exccause") == 0
+
+    at = ElfImage.new(File.binread(context.elf), machine: ElfImage::XTENSA).address("smlm_fault_undefined")
+    pc = S.word(report, "fault pc") or return "the instruction's address is missing"
+    pc == at ? nil : format("the instruction's address %08x, not %08x", pc, at)
+  rescue ElfImage::Malformed => e
+    e.message
+  end
+
+  # The chip and the revisions of its ROM for which the build's list calls the
+  # ROM's float routines qualified.
+  CHIP = 9
+  HELPERS = File.join(__dir__, "../../runtime/ports/esp32s3/float_helpers.txt")
+
+  def revisions = File.read(HELPERS).scan(/^__\w+\tqualified\t.*ROM revision (\d+)$/).flatten.map(&:to_i).uniq
+
+  # The float vectors passed through the routines of a ROM that the list names.
+  def qualified(report, _context)
+    wrong = S.outcome(:passed).call(report)
+    return wrong if wrong
+    return "the ROM is not an ESP32-S3's" unless S.word(report, "vectors_hold: rom of chip") == CHIP
+
+    revision = S.word(report, "vectors_hold: rom revision")
+    revisions.include?(revision) ? nil : "no float routine is listed as qualified for the ROM's revision #{revision.inspect}"
+  end
+
+  # Those that this chip has in place of the board's, and one of its own.  The
+  # register that the handler changes is the eleventh of sixteen.
+  def own
+    [S.plain_case("an undefined instruction", "fault", method(:undefined)),
+     S.plain_case("float", "float", method(:qualified)),
+     ZephyrNrf54l15Suite.seed("a handler that changes a register", "registers",
+                              ZephyrNrf54l15Suite.failed_by(/\Aregisters_hold: changed, register 0000000a/)),
+     ZephyrNrf54l15Suite.seed("an engine that rounds toward zero", "modes",
+                              ZephyrNrf54l15Suite.failed_by(/\Afloat_steps: holds/)),
+     *UNBOUNDED.map { ZephyrNrf54l15Suite.plain(_1) }]
+  end
+
   # The board's cases that were built, by the names of their firmware.
   def cases_of(names)
-    cases = ZephyrNrf54l15Suite::CASES.select { names.include?(_1.firmware) }.map do |kase|
-      UNBOUNDED.include?(kase.firmware) ? ZephyrNrf54l15Suite.plain(kase.firmware) : kase
-    end
+    cases = (own + ZephyrNrf54l15Suite::CASES).uniq(&:firmware).select { names.include?(_1.firmware) }
     without = names - cases.map(&:firmware)
     abort "zephyr_esp32s3_suite.rb: no case for #{without.join(", ")}" unless without.empty?
     cases
@@ -49,8 +106,10 @@ module ZephyrEsp32s3Suite
     logs = options[:logs]
     emulator = ZephyrEsp32s3::Emulator.new(File.expand_path(options.delete(:external)), File.join(logs, "emulator"))
     passed = run_cases(cases, prefix: "zephyr_", **options) do |kase, elf|
-      ZephyrQemuSuite.run(elf, SECONDS, File.join(logs, "#{kase.firmware}.log")) { emulator.start(boot_image(elf)) }
+      seconds = STUCK_AT_ONCE.include?(kase.firmware) ? STUCK_SECONDS : SECONDS
+      ZephyrQemuSuite.run(elf, seconds, File.join(logs, "#{kase.firmware}.log")) { emulator.start(boot_image(elf)) }
     end
+    NOT_RUN.each { |name, reason| puts "not run by this chip: #{name}: #{reason}" }
     passed ? 0 : 1
   rescue ZephyrEsp32s3::Error => e
     abort "zephyr_esp32s3_suite.rb: #{e.message}"

@@ -6,9 +6,9 @@
 
 /* An Xtensa core's interrupted thread and its cycle counter. */
 
-#include <xtensa_asm2_context.h>
 #include <zephyr/kernel.h>
 
+#include "interrupted.h"
 #include "test_core.h"
 #include "test_source.h"
 
@@ -17,8 +17,7 @@
 BUILD_ASSERT((BIT(CLOCK_LINE) & XCHAL_INTLEVEL1_MASK) != 0,
     "the kernel's clock interrupts through another function");
 
-/* The registers of what the running handler interrupted. */
-static const _xtensa_irq_bsa_t *interrupted;
+_xtensa_irq_bsa_t *smlm_zephyr_interrupted;
 
 void	*__real_xtensa_excint1_c(void *frame);
 void	*__wrap_xtensa_excint1_c(void *frame);
@@ -26,14 +25,14 @@ void	*__wrap_xtensa_excint1_c(void *frame);
 void *
 __wrap_xtensa_excint1_c(void *frame)
 {
-	interrupted = *(const _xtensa_irq_bsa_t *const *)frame;
+	smlm_zephyr_interrupted = *(_xtensa_irq_bsa_t *const *)frame;
 	return (__real_xtensa_excint1_c(frame));
 }
 
 uintptr_t
 smlm_zephyr_interrupted_at(void)
 {
-	return (interrupted->pc);
+	return (smlm_zephyr_interrupted->pc);
 }
 
 /* The count always runs. */

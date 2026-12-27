@@ -74,12 +74,12 @@ extern const k_tid_t smlmicro;
 
 /* Written by the handler while the timer runs, by the engine thread before. */
 static struct {
-	uintptr_t	from;
-	uintptr_t	to;
-	uint32_t	fired;
-	atomic_t	handlers;
-	atomic_t	threads;
-	atomic_t	inside;
+	smlm_zephyr_code_t	code[SMLM_ZEPHYR_DISTURBED_CODE];
+	size_t			count;
+	uint32_t		fired;
+	atomic_t		handlers;
+	atomic_t		threads;
+	atomic_t		inside;
 } disturbance;
 
 static void
@@ -97,8 +97,10 @@ handler_disturbs(struct k_timer *timer)
 		uintptr_t at = smlm_zephyr_interrupted_at();
 
 		(void)atomic_inc(&disturbance.handlers);
-		if (at >= disturbance.from && at < disturbance.to)
-			(void)atomic_inc(&disturbance.inside);
+		for (size_t i = 0; i < disturbance.count; i++)
+			if (at >= disturbance.code[i].from &&
+			    at < disturbance.code[i].to)
+				(void)atomic_inc(&disturbance.inside);
 	}
 	if (disturbance.fired++ % 2 != 0)
 		k_sem_give(&asked);
@@ -108,12 +110,14 @@ handler_disturbs(struct k_timer *timer)
 static K_TIMER_DEFINE(disturber, handler_disturbs, NULL);
 
 void
-smlm_zephyr_disturb(uintptr_t from, uintptr_t to)
+smlm_zephyr_disturb(const smlm_zephyr_code_t code[], size_t count)
 {
+	__ASSERT_NO_MSG(count <= SMLM_ZEPHYR_DISTURBED_CODE);
 	k_timer_stop(&source);
 	thread_does = thread_disturbs;
-	disturbance.from = from;
-	disturbance.to = to;
+	for (size_t i = 0; i < count; i++)
+		disturbance.code[i] = code[i];
+	disturbance.count = count;
 	(void)atomic_clear(&disturbance.handlers);
 	(void)atomic_clear(&disturbance.threads);
 	(void)atomic_clear(&disturbance.inside);

@@ -57,10 +57,10 @@ module StandIn
 
   module_function
 
-  # A 32-bit little-endian Arm ELF whose PT_LOAD segments are given as
+  # A 32-bit little-endian ELF, for an Arm core unless machine says another, whose PT_LOAD segments are given as
   # [vaddr, paddr, filesz, memsz], their bytes in contents, one string per
   # segment, and its symbols as [name, value, size].
-  def elf(segments, contents: [], symbols: [])
+  def elf(segments, contents: [], symbols: [], machine: 40)
     data_at = 52 + (32 * segments.size)
     offsets = contents.map { |bytes| data_at.tap { data_at += bytes.bytesize } }
     names = "\0" + symbols.map { "#{_1[0]}\0" }.join
@@ -71,7 +71,7 @@ module StandIn
                 [0, 3, 0, 0, data_at + table.bytesize, names.bytesize, 0, 0, 1, 0]]
     shoff = data_at + table.bytesize + names.bytesize
     header = "\x7fELF\x01\x01\x01".b + ("\0" * 9) +
-             [2, 40, 1, 0, 52, shoff, 0, 52, 32, segments.size, 40, sections.size, 2].pack("vvVVVVVvvvvvv")
+             [2, machine, 1, 0, 52, shoff, 0, 52, 32, segments.size, 40, sections.size, 2].pack("vvVVVVVvvvvvv")
     headers = segments.each_with_index.map { |(v, p, f, m), i| [1, offsets[i] || 0, v, p, f, m, 5, 4].pack("V8") }
     [header, *headers, *contents.map(&:b), table, names.b, *sections.map { _1.pack("V10") }].join
   end

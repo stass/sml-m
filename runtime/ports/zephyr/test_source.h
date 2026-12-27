@@ -15,6 +15,7 @@
 #define	SMLM_ZEPHYR_TEST_SOURCE_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "smlm_zephyr.h"
@@ -41,12 +42,25 @@ void		smlm_zephyr_unmask(uint32_t key);
 
 /*
  * How much later a test may see a time than it would alone: the radio's
- * handlers and the threads above the engine's come first.
+ * handlers and the threads above the engine's come first, and an emulator whose
+ * clock runs with its host's interrupts when the host lets it.
  */
 #ifdef SMLM_ZEPHYR_RADIO
 #define	SMLM_ZEPHYR_TEST_LATER_US	1000
+#elif defined(SMLM_ZEPHYR_HOST_CLOCK)
+#define	SMLM_ZEPHYR_TEST_LATER_US	20000
 #else
 #define	SMLM_ZEPHYR_TEST_LATER_US	0
+#endif
+
+/*
+ * How long behind its time an interrupt that the thread masks is surely held back
+ * by the mask alone.  A radio allows no mask much longer.
+ */
+#ifdef SMLM_ZEPHYR_HOST_CLOCK
+#define	SMLM_ZEPHYR_TEST_PENDING_US	20000
+#else
+#define	SMLM_ZEPHYR_TEST_PENDING_US	64
 #endif
 
 /* The kernel's ticks in a millisecond, rounded up, under port_test.h's name. */
@@ -74,7 +88,7 @@ uint32_t	smlm_zephyr_awake(void);
  * wakes.  Each writes all of the FPU's registers and its modes, the registers
  * by code that its compiler saves them for.  disturbed counts the times that
  * the engine thread was the one interrupted, those that the thread followed, and
- * those interrupted at a place from from to below to.
+ * those interrupted within the code given.
  */
 typedef struct smlm_zephyr_disturbed {
 	uint32_t	handlers;
@@ -85,7 +99,16 @@ typedef struct smlm_zephyr_disturbed {
 /* Writes all of the FPU's registers and its modes, telling the compiler. */
 void			smlm_zephyr_write_registers(void);
 
-void			smlm_zephyr_disturb(uintptr_t from, uintptr_t to);
+/* Code from an address to before another. */
+typedef struct smlm_zephyr_code {
+	uintptr_t	from;
+	uintptr_t	to;
+} smlm_zephyr_code_t;
+
+#define	SMLM_ZEPHYR_DISTURBED_CODE	3	/* the most ranges at a time */
+
+void			smlm_zephyr_disturb(const smlm_zephyr_code_t code[],
+			    size_t count);
 smlm_zephyr_disturbed_t	smlm_zephyr_disturbed(void);
 smlm_zephyr_disturbed_t	smlm_zephyr_disturb_off(void);
 

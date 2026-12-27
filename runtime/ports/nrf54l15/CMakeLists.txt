@@ -327,6 +327,7 @@ if(SMLM_APP_IMAGES)
 	set_tests_properties(${seed} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "stack bound: undeclared_target: the address of unnamed_call")
 endif()
+set(SMLM_ZEPHYR_CORE arm)
 include(${PROJECT_SOURCE_DIR}/ports/zephyr/archives.cmake)
 # The evidence of the bound of the engine thread's stack there.
 smlm_stack_ir(smlmicro)

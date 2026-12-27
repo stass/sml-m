@@ -39,6 +39,7 @@ smlm_qualify_float_helpers(MACHINE mps2-an386
 
 set(SMLM_APP_IMAGES "" CACHE FILEPATH
     "The app test's programs, app_images.c as app_images.rb wrote it")
+set(SMLM_ZEPHYR_CORE arm)
 include(${PROJECT_SOURCE_DIR}/ports/zephyr/archives.cmake)
 # The evidence of the bound of the engine thread's stack there.
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.cmake)

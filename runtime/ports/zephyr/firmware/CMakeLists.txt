@@ -7,8 +7,9 @@
 # of the port's function that the link then calls by it, `idle`, one that never
 # sees the doorbell, `window`, one that tests it and sleeps in two steps,
 # `alarm`, one that drops a passed time, and `post`, one that drops a handler's
-# record.  `registers` is a handler that changes a register of the FPU without
-# saving it, `helper` a routine of the toolchain's library that flushes,
+# record.  `registers` is a handler that changes a register of the FPU for good, without
+# saving it, `helper` a routine of the library for reals that flushes, `modes` an
+# engine that rounds toward zero,
 # `unprotected` the core's memory protection turned off, and `lock` a clock that
 # masks interrupts for longer than the radio allows, and `hold` one that leaves
 # too little of it.  `reach` and `storage` fail
@@ -44,9 +45,12 @@ set(replaced_post smlm_zephyr_post)
 set(replaced_window smlm_zephyr_doorbell_ring smlm_zephyr_doorbell_clear
     smlm_zephyr_idle_until)
 set(replaced_registers smlm_zephyr_write_registers)
+set(replaced_modes smlm_zephyr_float_modes)
 set(replaced_lock smlm_zephyr_now)
 set(replaced_hold smlm_zephyr_now)
 set(replaced_input nrfx_saadc_channel_config)
+set_property(SOURCE seed_helper.c APPEND PROPERTY COMPILE_DEFINITIONS
+    SMLM_SEED_HELPER=${replaced_helper})
 foreach(function IN LISTS replaced_${SMLM_SEED})
 	zephyr_ld_options(-Wl,--wrap=${function})
 endforeach()

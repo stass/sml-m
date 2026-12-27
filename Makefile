@@ -221,6 +221,7 @@ check-runner:
 	$(RUBY) tools/board/test_serial_console.rb
 	$(RUBY) tools/board/test_nrf54l15.rb
 	$(RUBY) tools/board/test_nrf54l15_suite.rb
+	$(RUBY) tools/board/test_zephyr_esp32s3_suite.rb
 	$(RUBY) tools/board/test_nrf54l15_ready_suite.rb
 	$(RUBY) tools/board/test_rp2040.rb
 	$(RUBY) tools/board/test_rp2040_suite.rb
@@ -689,7 +690,8 @@ configure-esp32s3: kinds-c app-images
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=esp32s3 \
 	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/esp32s3/toolchain.cmake)' \
 	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
-	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)'
+	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)' \
+	    -DSMLM_ZEPHYR_HOST_CLOCK=ON
 
 esp32s3: configure-esp32s3
 	$(CMAKE) --build '$(BUILD)/runtime/esp32s3'
@@ -776,7 +778,9 @@ fetch-esp32s3:
 # Zephyr on the ESP32-S3 in the vendor's emulator: Zephyr's own greeting, built from
 # those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in
 # a firmware of its own, functional results alone (tools/board/zephyr_esp32s3_suite.rb).
-ZEPHYR_ESP32S3_CASES = app $(ZEPHYR_SCRIPTS:%=script_%)
+ZEPHYR_ESP32S3_CASES = app fault clock wake post float $(ZEPHYR_SCRIPTS:%=script_%) \
+	seed_registers seed_helper seed_modes seed_thread seed_priority seed_idle \
+	seed_window seed_alarm seed_post
 ESP32S3_ARCHIVES = $(abspath $(BUILD))/runtime/esp32s3
 .PHONY: zephyr-esp32s3-greeting zephyr-esp32s3-archives $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%)
 

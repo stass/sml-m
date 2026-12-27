@@ -30,13 +30,13 @@ add_test(NAME dispatch_tail_refused COMMAND ${CMAKE_COMMAND}
     "-DEXPECT=dispatch strategy tail is not offered on ${smlm_platform}"
     -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
 
-# The floating-point helpers this archive references, which the link check admits
-# and no other.  No firmware qualifies them yet.
-set(SMLM_HELPERS_UNQUALIFIED ON)
+# The floating-point helpers this archive references, each with the evidence of its
+# qualification, which the link check admits and no other.
 set(SMLM_FLOAT_HELPERS ${CMAKE_CURRENT_SOURCE_DIR}/float_helpers.txt)
 set(SMLM_SANITIZE OFF)
 include(${PROJECT_SOURCE_DIR}/test/link_check.cmake)
 
 set(SMLM_APP_IMAGES "" CACHE FILEPATH
     "The app test's programs, app_images.c as app_images.rb wrote it")
+set(SMLM_ZEPHYR_CORE esp32s3)
 include(${PROJECT_SOURCE_DIR}/ports/zephyr/archives.cmake)

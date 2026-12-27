@@ -4648,7 +4648,7 @@ Run from repo root.
   + the reason) builds the archive with Espressif's clang (`-mcpu=esp32s3`, windowed ABI, `runtime/ports/esp32s3/`)
   under switch + goto, link check on each; `tail` refused by name (`dispatch_tail_refused`). No port of its own:
   its firmware is Zephyr's, its archives `zephyr/archives.cmake`'s. Float helpers = libgcc's names (`float_helpers.txt`), given by the chip's ROM at the
-  firmware's link; `SMLM_HELPERS_UNQUALIFIED` holds while no firmware ran the vectors through them. No profile:
+  firmware's link, qualified by the Zephyr port's case `float` there (says the ROM's revision). No profile:
   that clang does not read the profiles of a later one (tracker `esp32_s3_runtime_without_profile`).
 * Size report of the runtime: `make runtime-sizes BUILD=DIR` = `tools/size/archives.rb`: bytes of each archive by
   port + strategy, w/ the interpreter's part, of the device builds configured in DIR (`runtime_archives.txt`,
@@ -4660,8 +4660,10 @@ Run from repo root.
   (`build.rb --inputs esp32s3`) + run in the emulator until its greeting, 60 s
   -> `BUILD/zephyr-esp32s3/hello_world.{log,serial}`; (2) the Zephyr port's cases
   (`ZEPHYR_ESP32S3_CASES`; one build: `zephyr-esp32s3-app`) through
-  `tools/board/zephyr_esp32s3_suite.rb`, expectations = the nRF54L15's suite, logs
-  `BUILD/zephyr-esp32s3/logs`. In the gate as
+  `tools/board/zephyr_esp32s3_suite.rb`, expectations = the nRF54L15's suite but for its own (`own`) + `NOT_RUN` (no protection, no stack limit), logs
+  `BUILD/zephyr-esp32s3/logs`; ~15 min of builds at `-j3`, 4 of runs. The emulator's clock = the host's, its timer's
+  interrupts up to ms late: a port test takes its allowance from `SMLM_ZEPHYR_TEST_LATER_US`,
+  `_PENDING_US` (CMake option `SMLM_ZEPHYR_HOST_CLOCK`, for the emulator alone: never in an archive for a board); `-icount` does not help (interrupts 100 ticks + more late). In the gate as
   `check-zephyr-esp32s3`: not fetched, or a host w/o the vendor's builds
   (FreeBSD) -> "not run: REASON", repeated in the gate's summary. Emulator from
   Ruby: `ZephyrEsp32s3::Emulator` (a `Machine`, `tools/board/machine.rb`: any
@@ -4747,7 +4749,8 @@ Run from repo root.
   `CMakeLists.txt` (options it needs, refused by name). By architecture, one directory by
   Zephyr's name each (`arm`, `xtensa`), never a condition: `glue/ARCH/` (`core.cmake` = its own options +
   sources, `core.c` = float modes + the words of a fault, contract `glue/zephyr_core.h`),
-  `firmware/ARCH/` (`core.c`, `registers.c`, seeds of its own; `firmware/test_core.h`). Application =
+  `firmware/ARCH/` (`core.c`, `registers.c`, seeds of its own; `firmware/test_core.h`); what a test has of its own
+  for a core = `test_float_CORE.c`, `test_undefined_esp32s3.c`, by `SMLM_ZEPHYR_CORE` of the core's build. Application =
   `firmware/` (prj.conf, 192 KB overlay). Engine: `smlm_zephyr_main` on
   thread `smlmicro`, priority 14 of 15. New thread in the firmware -> its list
   in `test_zephyr.c`. Fault record: reason 2 = stack overrun (kernel's

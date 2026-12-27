@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# What a board runner reads of a firmware's ELF: a 32-bit little-endian Arm
+# What a board runner reads of a firmware's ELF: a 32-bit little-endian
 # file's loadable segments, the bytes they load, and where a named symbol's
 # bytes lie. The file is read strictly and within its own size; anything
 # that does not fit raises Malformed.
@@ -12,6 +12,7 @@ class ElfImage
   PT_LOAD = 1
   SHT_SYMTAB = 2
   ARM = 40
+  XTENSA = 94
   SYMBOL_BYTES = 16
 
   Segment = Data.define(:index, :offset, :vaddr, :paddr, :filesz, :memsz) do
@@ -31,12 +32,13 @@ class ElfImage
 
   attr_reader :segments
 
-  def initialize(bytes)
+  # Refuses a file for another processor than machine, a number of the ELF's.
+  def initialize(bytes, machine: ARM)
     raise Malformed, "the ELF is larger than #{BYTES} bytes" if bytes.bytesize > BYTES
 
     @bytes = bytes.b.freeze
     raise Malformed, "not a 32-bit little-endian ELF" unless @bytes.start_with?("\x7fELF\x01\x01".b) && @bytes.bytesize >= 52
-    raise Malformed, "not an Arm ELF" unless field(18, 2, "v") == [ARM]
+    raise Malformed, "not #{{ ARM => "an Arm", XTENSA => "an Xtensa" }.fetch(machine)} ELF" unless field(18, 2, "v") == [machine]
 
     @segments = read_segments.freeze
   end

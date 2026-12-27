@@ -7,7 +7,7 @@ item(id: :esp32_s3_atomics_at_start, title: "The ESP32-S3's compare-and-swap fau
     Under Espressif's QEMU 9.2.2-20261109, started by the chip's own ROM, an application of Zephyr
     v4.5.1 finds 0x15 there in main(), and a compare-and-swap on a word in internal RAM succeeds.
     The linked firmware holds no instruction that writes the register, so the value is from
-    before it: the ROM's start or the emulator's reset. Left: the engine's posting cases in the
-    emulator (plan E1.3), and the value on a chip (plan E1.9).
+    before it: the ROM's start or the emulator's reset. The engine's posting cases pass there, from a handler and
+    from a thread. Left: the value on a chip (plan E1.9).
   """).
 }

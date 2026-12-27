@@ -184,7 +184,8 @@ test_replaced(void)
 	bool stopped;
 
 	smlm_zephyr_alarm(at);
-	while (smlm_zephyr_now() < at + smlm_zephyr_ticks_of(64))
+	while (smlm_zephyr_now() < at +
+	    smlm_zephyr_ticks_of(SMLM_ZEPHYR_TEST_PENDING_US))
 		;
 	at = smlm_zephyr_now() + 5 * smlm_port_test_ms;
 	smlm_zephyr_alarm(at);
@@ -227,7 +228,7 @@ test_stale_firing_costs_one_run(void)
 	smlm_result_t result;
 
 	smlm_zephyr_alarm(at);
-	while (smlm_zephyr_now() < at + smlm_port_test_ms)
+	while (smlm_zephyr_now() < at + smlm_port_test_ms + LATE)
 		;
 	result = smlm_run(engine, 1000, SMLM_NEVER);
 	if (result.reason != SMLM_RUN_STOP || result.spent != 0)
@@ -261,7 +262,8 @@ test_second_engine(void)
 	key = smlm_zephyr_mask();
 	at = smlm_zephyr_now() + 1;
 	smlm_zephyr_alarm(at);
-	while (smlm_zephyr_now() < at + smlm_zephyr_ticks_of(64))
+	while (smlm_zephyr_now() < at +
+	    smlm_zephyr_ticks_of(SMLM_ZEPHYR_TEST_PENDING_US))
 		;
 	smlm_zephyr_quiesce();
 	smlm_zephyr_unmask(key);

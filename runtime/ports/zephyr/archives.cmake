@@ -7,6 +7,14 @@
 # runner's rule, the first word of the SHA-256 of the firmware's name.  An
 # archive needs nothing of Zephyr, and none is built unless a Zephyr target
 # asks for it.
+#
+#   SMLM_ZEPHYR_CORE   the name in the files of what a test has of its own for a
+#                      core: arm or esp32s3
+option(SMLM_ZEPHYR_HOST_CLOCK "The Zephyr port's tests are for an emulator whose \
+clock runs with its host's and interrupts when the host lets it" OFF)
+if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/test_float_${SMLM_ZEPHYR_CORE}.c)
+	message(FATAL_ERROR "Set SMLM_ZEPHYR_CORE to arm or esp32s3")
+endif()
 include(${PROJECT_SOURCE_DIR}/ports/scripted/schedules.cmake)
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
 set(smlm_zephyr ${CMAKE_CURRENT_LIST_DIR})
@@ -38,6 +46,10 @@ function(smlm_zephyr_case name case)
 	smlm_zephyr_archive(${name} ${smlm_zephyr}/test_zephyr.c ${ARGN})
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE
 	    SMLM_ZEPHYR_CASE_${case})
+	if(SMLM_ZEPHYR_HOST_CLOCK)
+		target_compile_definitions(smlm_zephyr_${name} PRIVATE
+		    SMLM_ZEPHYR_HOST_CLOCK)
+	endif()
 endfunction()
 
 # A test to the contract of arm-m/port_test.h, in the sources given.
@@ -53,9 +65,11 @@ function(smlm_zephyr_script name schedule)
 	    SMLM_ZEPHYR_SCHEDULE="${schedule}")
 endfunction()
 
-# A fault of arm-m/fault_cases.c.
+# A fault, of which the ESP32-S3 has one, the undefined instruction.
+set(smlm_faults_arm ${smlm_arm_m}/fault_cases.c)
+set(smlm_faults_esp32s3 ${smlm_zephyr}/test_undefined_esp32s3.c)
 function(smlm_zephyr_fault name case)
-	smlm_zephyr_case(${name} FAULT ${smlm_arm_m}/fault_cases.c)
+	smlm_zephyr_case(${name} FAULT ${smlm_faults_${SMLM_ZEPHYR_CORE}})
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE
 	    SMLM_FAULT_CASE_${case})
 endfunction()
@@ -95,9 +109,9 @@ foreach(name IN ITEMS radio_sleep radio_seed_domain)
 endforeach()
 smlm_zephyr_port_test(post TEST ${smlm_arm_m}/test_post.c)
 smlm_zephyr_port_test(radio_post TEST ${smlm_arm_m}/test_post.c)
-foreach(name IN ITEMS float seed_registers seed_helper radio_float)
+foreach(name IN ITEMS float seed_registers seed_helper seed_modes radio_float)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/test_float.c
-	    ${smlm_float_step_pass})
+	    ${smlm_zephyr}/test_float_${SMLM_ZEPHYR_CORE}.c ${smlm_float_step_pass})
 	target_include_directories(smlm_zephyr_${name} PRIVATE
 	    ${smlm_float_step_dir})
 endforeach()
