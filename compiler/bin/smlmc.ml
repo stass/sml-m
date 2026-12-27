@@ -82,13 +82,29 @@ let read_regular descriptor ~limit =
     close_quietly descriptor;
     Cli.Unreadable "not a regular file"
 
+(* Whether [path] is a link whose target is not there. *)
+let leads_nowhere path =
+  match (Unix.lstat path).st_kind with
+  | exception Unix.Unix_error _ -> false
+  | S_LNK -> not (Sys.file_exists path)
+  | S_REG | S_DIR | S_CHR | S_BLK | S_FIFO | S_SOCK -> false
+
+(* What an open of [path] that failed with [error] says of it.  A link that leads
+   nowhere is there, and so is what a directory that is such a link would hold; at
+   a name longer than a file can have there is nothing. *)
+let unopened path (error : Unix.error) =
+  let reason = Unix.error_message error in
+  if not (List.mem error [ Unix.ENOENT; ENOTDIR; ENAMETOOLONG ]) then Cli.Unreadable reason
+  else if leads_nowhere path || leads_nowhere (Filename.dirname path) then
+    Cli.Unreadable "a link that leads nowhere"
+  else Cli.Absent reason
+
 let read_file ~path ~limit =
   let flags =
     [ Unix.O_RDONLY; Unix.O_NONBLOCK; Unix.O_NOCTTY; Unix.O_CLOEXEC ]
   in
   match restarting (fun () -> Unix.openfile path flags 0) with
-  | exception Unix.Unix_error (error, _, _) ->
-    Cli.Unreadable (Unix.error_message error)
+  | exception Unix.Unix_error (error, _, _) -> unopened path error
   | descriptor -> read_regular descriptor ~limit
 
 let write_all descriptor contents =
@@ -176,14 +192,14 @@ let identity stat path =
 let input_identities path =
   List.sort_uniq compare [ identity Unix.stat path; identity Unix.lstat path ]
 
-(* Whether two of the files a command names are one file now, however spelled
-   or linked: each input, and each output and each output's partial as
-   renamed.  No two may be one file: an output that is an input would be
+(* Whether an output of a command is another of its files now, however spelled or
+   linked: an input, another output, or an output's partial as renamed.  Two
+   inputs may be one file, as where a library is a link to another.  An output that is an input would be
    renamed over it, one that is another output or its partial would leave a set
    that is not the one written, and of an image not the one judged. *)
 let named_twice ~sources files =
   let identities =
-    List.concat_map input_identities sources
+    List.sort_uniq compare (List.concat_map input_identities sources)
     @ List.concat_map
          (fun (file : Cli.file) ->
            [ identity Unix.lstat file.path;
@@ -342,7 +358,7 @@ let () =
     | [] -> []
     | _program :: args -> args
   in
-  let outcome = Cli.run ~read:read_file args in
+  let outcome = Cli.run ~read:read_file ~shipped:Shipped_libraries.all args in
   match apply_output outcome.output with
   | Replaced replacement ->
     prerr_string replacement.stderr;

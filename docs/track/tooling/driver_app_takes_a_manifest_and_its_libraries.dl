@@ -1,0 +1,10 @@
+item(id: :driver_app_takes_a_manifest_and_its_libraries, title: "Driver.app takes a project file and its libraries apart", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    Driver.app takes ~manifest and ~libraries, which Libraries.read made of that manifest's
+    list, checks at run time that they agree (Libraries.is_of) and carries both to the
+    listing. One value that holds the manifest with the libraries read from it would remove
+    the check, its internal error and one of the two fields. The tests that write a manifest
+    as a record are most of the edit.
+  """).
+}

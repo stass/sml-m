@@ -5,7 +5,7 @@ let built ?(kinds = App_fixture.kinds) file text =
   match Manifest.read ~path:"p.toml" file with
   | Error text -> Error [ text ]
   | Ok manifest -> (
-      match Driver.app Driver.chosen ~kinds ~manifest ~path:"p.sml" text with
+      match Driver.app Driver.chosen ~kinds ~libraries:(Libraries.none []) ~manifest ~path:"p.sml" text with
       | Ok built -> Ok built
       | Error (Refused texts) -> Error texts
       | Error (Internal text) -> Alcotest.fail ("internal error: " ^ text))

@@ -109,11 +109,13 @@ type problem =
   | Type_variable_not_generalized of string
   | Duplicate_type_variable
   | Duplicate_type_name
-  | Unbound_structure
+  | Unbound_structure of string option
   | Qualified_variable
   | Duplicate_structure_name
   | Nested_structure
   | Unbound_signature
+  | Library_without_structure of { library : string; structure : string; has_main : bool }
+  | Library_structure_taken of { library : string; structure : string }
   | Duplicate_signature_name
   | Duplicate_specification
   | Equality_type_not_admitted of { name : string; declared : Types.t }
@@ -540,7 +542,7 @@ let val_star_not_result_text found =
 let arguments count =
   Printf.sprintf "%d argument%s" count (if count = 1 then "" else "s")
 
-let problem_text ~here = function
+let problem_text ~line_to_add ~here = function
   | Mismatch { role; expected; found; fixed_by } ->
       let expected, found = two_types expected found in
       Printf.sprintf
@@ -712,7 +714,9 @@ let problem_text ~here = function
   | Duplicate_type_variable ->
       "this declaration lists a type variable twice"
   | Duplicate_type_name -> "this type name is bound twice in one declaration"
-  | Unbound_structure -> "this structure name is not bound"
+  | Unbound_structure name ->
+      let line = Option.bind name line_to_add in
+      "this structure name is not bound" ^ Option.fold ~none:"" ~some:(( ^ ) "; ") line
   | Qualified_variable ->
       "a qualified name in a pattern must name a constructor: a pattern \
        binds a variable only by a name without a structure"
@@ -722,6 +726,22 @@ let problem_text ~here = function
       "a structure is declared only among the declarations of a program or \
        of a structure, or in a `local` among them, not inside `let`"
   | Unbound_signature -> "this signature name is not bound"
+  | Library_without_structure { library; structure; has_main } ->
+      Printf.sprintf
+        "the library %s declares no structure `%s`, which is all that a program sees of it: \
+         write what it gives as `structure %s = struct ... end`%s"
+        library structure structure
+        (if has_main then
+           Printf.sprintf
+             "; it declares `main`, as a program does, and if %s is a program of its own, it is \
+              no library to name"
+             library
+         else "")
+  | Library_structure_taken { library; structure } ->
+      Printf.sprintf
+        "the library %s gives the structure `%s`, and the programs of this build have a structure of \
+         that name without it: take the library out of the list, or give it another name"
+        library structure
   | Duplicate_signature_name ->
       "this signature name is bound twice in one declaration"
   | Duplicate_specification ->
@@ -958,8 +978,10 @@ let problem_text ~here = function
         (Types.describe_marked binding_mark position)
         fixed there name
 
-let describe { span; problem } =
+let describe_with ~line_to_add { span; problem } =
   Printf.sprintf
     "%s: %s"
     (Span.describe span)
-    (problem_text ~here:span problem)
+    (problem_text ~line_to_add ~here:span problem)
+
+let describe = describe_with ~line_to_add:(Fun.const None)

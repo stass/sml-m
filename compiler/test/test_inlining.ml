@@ -473,7 +473,7 @@ let stack_of_the_manifest () =
   in
   let app calls =
     let manifest : Manifest.t =
-      { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; app = App_fixture.no_table; classes = [ {
+      { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; libraries = App_fixture.no_libraries; app = App_fixture.no_table; classes = [ {
         name = "app";
         entry = { qualifiers = []; name = "main" };
         start = 1;
@@ -484,7 +484,7 @@ let stack_of_the_manifest () =
         scratch_bytes = 0; mailbox_bytes = None; registrations = None; restart = None; table = App_fixture.no_table;
       } ] }
     in
-    Driver.app { Driver.chosen with calls; first_tests = Test_in_callee; refs = Keep_refs } ~kinds:(Basis.kinds ())
+    Driver.app { Driver.chosen with calls; first_tests = Test_in_callee; refs = Keep_refs } ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none [])
       ~manifest ~path:"test.sml" text
   in
   let on = accepted (app (Copy_calls everything)) and off = accepted (app Keep_calls) in

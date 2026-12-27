@@ -52,7 +52,25 @@ val services_structure : string
 (** A process class whose one process the program names by its service. *)
 type service = { class_name : string; entry : Ast.long_name }
 
-(** [app ~basis ~kinds ~services ast] is [program ~basis ast] where the program
+(** A library, elaborated once, after the Basis and the kinds of device and before the
+    program, with no primitive.  It sees the structures [named], which are those of
+    libraries before it, and no name of another library.  Nothing but its structure
+    [structure] is seen of it.  [file] is its source. *)
+type library = {
+  library : string;  (** what a person calls it *)
+  structure : string;
+  named : string list;
+  file : Source_text.path;
+  items : Ast.program;
+}
+
+(** The libraries of an app, each after those that it names, and the structures of
+    those that the program sees, whose own declarations may take their names. *)
+type libraries = { libraries : library list; named : string list }
+
+val no_libraries : libraries
+
+(** [app ~basis ~kinds ~libraries ~services ast] is [program ~basis ast] where the program
     has the structure of each of [kinds] (Kind_structure) beside those of the
     Basis, whose names are others.  [kinds] may be all that a build knows: one
     that says that it is the Basis's own adds nothing, since [basis] has it.  The
@@ -64,10 +82,13 @@ type service = { class_name : string; entry : Ast.long_name }
     whose mailbox has messages of another type is refused at its name, and so is
     one that takes no mailbox where the program names the service; an entry
     that the program lacks is left to Process_entry.  A top-level structure
-    [Services] of the program is refused, also where [services] is empty. *)
+    [Services] of the program is refused, also where [services] is empty.  A
+    library that declares no structure of its name at its top level is refused, and
+    so is one whose structure is the Basis's, a kind's or [Services]. *)
 val app :
   basis:basis ->
   kinds:Device_kind.structure list ->
+  libraries:libraries ->
   services:service list ->
   Ast.program ->
   (closed, Type_error.t) result

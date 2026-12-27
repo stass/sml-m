@@ -180,16 +180,17 @@ val prepared : path:string -> string -> (prepared, refusal) result
     count on through the builds made before. *)
 val build : options -> prepared -> (t, refusal) result
 
-(** [app options ~manifest ~path text] is [program] with the entries of the
-    manifest's classes as its entries, a function that several classes name
-    compiled once, and, in its image, those process classes in the
-    manifest's order; refused too when the stack of a class cannot hold its
+(** [app options ~kinds ~libraries ~manifest ~path text] is [program] after the
+    libraries that the manifest names, with the entries of the manifest's
+    classes as its entries, a function that several classes name compiled once,
+    and, in its image, those process classes in the manifest's order; refused too when the stack of a class cannot hold its
     entry's frame, a refusal of a build, so the program is built again as
     [program] says.  The need of each device is with its request, which the
     manifest's table of devices states and [Device_table] judges. *)
 val app :
   options ->
   kinds:Device_kind.structure list ->
+  libraries:Libraries.t ->
   manifest:Manifest.t ->
   path:string ->
   string ->

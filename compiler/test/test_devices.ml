@@ -29,7 +29,7 @@ let lines_of body =
 let app ?(start = 1) ~lines body =
   let ({ classes; _ } : Manifest.t) as manifest = manifest lines in
   let started (stated : Manifest.process_class) = { stated with start; slots = start } in
-  Driver.app Driver.chosen ~kinds:App_fixture.kinds
+  Driver.app Driver.chosen ~kinds:App_fixture.kinds ~libraries:(Libraries.none [])
     ~manifest:{ manifest with classes = List.map started classes }
     ~path:"p.sml"
     ("datatype msg = M\n" ^ body)
@@ -318,7 +318,7 @@ let over_a_kind ?(added = over_lamp) text =
   let { Infer.own_kinds; items } = Basis.declarations () in
   Infer.app
     ~basis:{ own_kinds = lamp :: own_kinds; items = items @ parsed added }
-    ~kinds:(lamp :: App_fixture.kinds) ~services:[] (parsed text)
+    ~kinds:(lamp :: App_fixture.kinds) ~libraries:Infer.no_libraries ~services:[] (parsed text)
   |> Result.map_error Type_error.describe
 
 let library_over_a_kind () =
@@ -353,7 +353,7 @@ let bluetooth () =
     Result.bind
       (Result.map_error Parse.describe (Parse.program ~path:"p.sml" text))
       (fun program ->
-        Infer.app ~basis:(Basis.declarations ()) ~kinds ~services:[] program
+        Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] program
         |> Result.map ignore
         |> Result.map_error Type_error.describe)
   in
@@ -432,7 +432,7 @@ let no_address () =
     | Error _ -> Alcotest.fail "the empty program"
     | Ok program -> (
         match
-          Infer.app ~basis:(Basis.declarations ()) ~kinds ~services:[] program
+          Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] program
         with
         | Ok closed -> closed
         | Error error -> Alcotest.fail (Type_error.describe error))
@@ -496,7 +496,7 @@ let settled_from stated body =
           classes }
   in
   match
-    Driver.app Driver.chosen ~kinds:App_fixture.kinds ~manifest ~path:"p.sml" ("datatype msg = M\n" ^ body)
+    Driver.app Driver.chosen ~kinds:App_fixture.kinds ~libraries:(Libraries.none []) ~manifest ~path:"p.sml" ("datatype msg = M\n" ^ body)
   with
   | Ok built -> built
   | Error (Refused texts) -> Alcotest.fail (String.concat "\n" texts)

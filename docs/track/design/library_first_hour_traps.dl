@@ -10,10 +10,9 @@ item(id: :library_first_hour_traps, title: "What a beginner meets in the first h
       set by the same Servo.set;
     - a library is copied as its directory; a copied servo.sml beside the program is no
       library, and a copied robot.toml there makes smlm run find two projects;
-    - smlm new NAME inside a project makes a directory that is a project, which the build then
-      takes for the library NAME and refuses for having no structure of the name: the refusal
-      should say that the directory looks like a project; and smlm run inside a copied library
-      builds a program without main;
+    - smlm new NAME inside a project makes a directory that is a project; named as a library it
+      is refused, at its project file or its missing structure, with the words that it may be a
+      program of its own; but smlm run inside a copied library builds a program without main;
     - two pads of one PWM counter are refused at load, and neighboring pads are how a person
       wires a motor: the robot's page shows the pads that work and the load's message;
     - a second [[process]] table takes away the main class that a file without tables has:

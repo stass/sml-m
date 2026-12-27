@@ -9,4 +9,4 @@
 (executable
  (name smlmc)
  (modules smlmc)
- (libraries cli host unix))
+ (libraries cli shipped_libraries host unix))

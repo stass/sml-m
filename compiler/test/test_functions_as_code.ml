@@ -1398,7 +1398,7 @@ let refused_by_the_stack () =
       (String.concat " + " names)
   in
   let manifest : Manifest.t =
-    { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; app = App_fixture.no_table; classes = [ {
+    { Manifest.max_message_bytes = 64; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; libraries = App_fixture.no_libraries; app = App_fixture.no_table; classes = [ {
       name = "app";
       entry = { qualifiers = []; name = "main" };
       start = 1;
@@ -1410,13 +1410,13 @@ let refused_by_the_stack () =
     } ] }
   in
   falls_back
-    ~app:(fun options text -> Driver.app options ~kinds:(Basis.kinds ()) ~manifest ~path:"t" text)
+    ~app:(fun options text -> Driver.app options ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest ~path:"t" text)
     text "stack_bytes is 128";
   Alcotest.(check bool)
     "with room, compiled with code" true
     (Driver.gives_code
        (made
-          (Driver.app given ~kinds:(Basis.kinds ())
+          (Driver.app given ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none [])
              ~manifest:
                { manifest with
                  classes =

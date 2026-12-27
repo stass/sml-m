@@ -6,6 +6,7 @@ type input =
   | Too_large  (** the file holds more bytes than the limit asked for *)
   | Unreadable of string
       (** the system's reason, a fixed text that names no path *)
+  | Absent of string  (** nothing is there, and the system's words for that *)
 
 (** Which output a file is, named by [role_word] in a message in place of
     its path. *)
@@ -50,10 +51,14 @@ type outcome = {
   output : output;
 }
 
-(** [run ~read args] answers the arguments that follow the program name.
+(** [run ~read ~shipped args] answers the arguments that follow the program name.
     [read ~path ~limit] is the contents of the file at [path] when it holds
     at most [limit] bytes. *)
-val run : read:(path:string -> limit:int -> input) -> string list -> outcome
+val run :
+  read:(path:string -> limit:int -> input) ->
+  shipped:Libraries.shipped list ->
+  string list ->
+  outcome
 
 (** [verifier_refused refusal] is the answer when the verifier refuses an
     image smlmc wrote, [refusal] being the text after "refused: ": an

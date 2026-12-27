@@ -23,13 +23,13 @@ let reader files =
   let read ~path ~limit : Cli.input =
     last_limit := Some limit;
     match List.assoc_opt path files with
-    | None -> Unreadable "No such file or directory"
+    | None -> Absent "No such file or directory"
     | Some contents when String.length contents > limit -> Too_large
     | Some contents -> Contents contents
   in
   (read, last_limit)
 
-let run files args = Cli.run ~read:(fst (reader files)) args
+let run files args = Cli.run ~read:(fst (reader files)) ~shipped:[] args
 
 let check_outcome ~status ~stdout ~stderr (outcome : Cli.outcome) =
   Alcotest.(check int) "exit status" status outcome.status;
@@ -164,7 +164,7 @@ let app_states_its_message_limit () =
   in
   let source = "fun main () = 7\n" in
   listed "the app's limit"
-    (Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~path:"p.sml" source
+    (Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~path:"p.sml" source
        ~manifest:(Result.get_ok (Manifest.read ~path:"M" manifest)))
     "message limit 200 bytes\n";
   listed "no project file"
@@ -252,9 +252,8 @@ let manifests_refused () =
       ("[app]\nid = \"a\"\n" ^ process_table, "app.toml:2:1: [app] id: nothing in this smlmc acts on the key, so it is refused");
       ("[board]\n" ^ manifest, "app.toml:1:1: board: a manifest has no such key");
       ("libraries = [\"servo\"]\n" ^ manifest,
-       "app.toml:1:1: libraries: nothing in this smlmc acts on the key, so it is refused");
-      ("libraries = []\n" ^ manifest,
-       "app.toml:1:1: libraries: nothing in this smlmc acts on the key, so it is refused");
+       "app.toml:1:1: libraries names servo, and there is no such library: the project has no file \
+        servo/servo.sml, smlmc ships no library, and nothing is fetched");
       ("[devices]\nlibraries = [\"servo\"]\n" ^ manifest,
        "app.toml:2:1: [devices] libraries is a key of the top of the file alone: put this line above every table");
       ("[devices.led]\nlibraries = [\"servo\"]\n",
@@ -357,7 +356,7 @@ let manifests_refused () =
     { read with classes }
   in
   let source = "fun main () = 7\n" in
-  (match Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~path:"p.sml" source
+  (match Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~path:"p.sml" source
            ~manifest:(with_stack 0) with
    | Error (Refused messages) ->
      Alcotest.(check (list string)) "a stack below the entry's frame"
@@ -374,7 +373,7 @@ let manifests_refused () =
   in
   let built options stack_bytes =
     match
-      Driver.app options ~kinds:(Basis.kinds ()) ~path:"p.sml" held
+      Driver.app options ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~path:"p.sml" held
         ~manifest:(with_stack stack_bytes)
     with
     | Ok _ -> true
@@ -663,7 +662,7 @@ let region_programs_pass_lowering () =
 
 let build_writes_the_image () =
   let read, last_limit = reader [ ("p.sml", two_sums) ] in
-  let outcome = Cli.run ~read [ "build"; "p.sml"; "p.img" ] in
+  let outcome = Cli.run ~read ~shipped:[] [ "build"; "p.sml"; "p.img" ] in
   check_outcome ~status:0 ~stdout:"" ~stderr:"" outcome;
   Alcotest.(check (option int))
     "read limit" (Some Parse.max_source_bytes) !last_limit;
@@ -903,7 +902,7 @@ let build_refuses_inputs () =
   let overlap args =
     check_outcome ~status:2 ~stdout:""
       ~stderr:
-        "smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or \
+        "smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or \
          one names another's .partial file\n"
       (run [ ("p.sml", two_sums) ] ("build" :: args))
   in
@@ -1281,7 +1280,7 @@ let small_code = "\x01\x00\x03\x00\x07\x00"
 
 let asm_writes_the_code () =
   let read, last_limit = reader [ ("p.s", small_text) ] in
-  let outcome = Cli.run ~read [ "asm"; "p.s"; "p.bin" ] in
+  let outcome = Cli.run ~read ~shipped:[] [ "asm"; "p.s"; "p.bin" ] in
   check_outcome ~status:0 ~stdout:"" ~stderr:"" outcome;
   Alcotest.(check (option int))
     "read limit"
@@ -1315,7 +1314,7 @@ let asm_refuses_unreadable_source () =
 
 let asm_refuses_a_source_too_large () =
   let read ~path:_ ~limit:_ : Cli.input = Too_large in
-  let outcome = Cli.run ~read [ "asm"; "big.s"; "o" ] in
+  let outcome = Cli.run ~read ~shipped:[] [ "asm"; "big.s"; "o" ] in
   check_outcome
     ~status:1
     ~stdout:""
@@ -1328,7 +1327,7 @@ let asm_refuses_a_source_too_large () =
 
 let dis_prints_the_text () =
   let read, last_limit = reader [ ("p.bin", small_code) ] in
-  let outcome = Cli.run ~read [ "dis"; "p.bin" ] in
+  let outcome = Cli.run ~read ~shipped:[] [ "dis"; "p.bin" ] in
   check_outcome ~status:0 ~stdout:small_text ~stderr:"" outcome;
   check_no_write outcome;
   Alcotest.(check (option int))
@@ -1346,7 +1345,7 @@ let dis_refuses_bad_code () =
 
 let dis_refuses_code_too_large () =
   let read ~path:_ ~limit:_ : Cli.input = Too_large in
-  let outcome = Cli.run ~read [ "dis"; "big.bin" ] in
+  let outcome = Cli.run ~read ~shipped:[] [ "dis"; "big.bin" ] in
   check_outcome
     ~status:1
     ~stdout:""
@@ -1387,7 +1386,7 @@ let unknown_answer_ignores_words =
       QCheck2.assume
         (not (List.exists (String.equal word) command_names));
       let read, last_limit = reader [] in
-      let answer = Cli.run ~read (word :: rest) in
+      let answer = Cli.run ~read ~shipped:[] (word :: rest) in
       let reference = run [] [ "" ] in
       Int.equal answer.status reference.status
       && String.equal answer.stderr reference.stderr

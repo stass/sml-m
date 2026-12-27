@@ -498,7 +498,8 @@ let compiled options manifest text =
     | Error (Internal text) -> fail "internal error: %s" text
   in
   Result.bind
-    (answer (Driver.app options ~kinds:App_fixture.kinds ~manifest ~path:"p.sml" text))
+    (Result.bind (App_fixture.libraries_of manifest) (fun libraries ->
+         answer (Driver.app options ~kinds:App_fixture.kinds ~libraries ~manifest ~path:"p.sml" text)))
     (fun built -> Result.map (fun image -> (built, image)) (answer (Driver.image built)))
 
 let build options (program : App_programs.t) =

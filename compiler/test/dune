@@ -266,7 +266,7 @@
  (name app_testing)
  (wrapped false)
  (modules app_fixture off_switches)
- (libraries syntax typing basis eval driver))
+ (libraries syntax typing basis eval driver shipped_libraries))
 
 ; The tables of time and tokens and the steps of a mailbox that the
 ; specification of a mailbox gives; test_mailbox replays them.
@@ -907,3 +907,10 @@
  (name test_device_table)
  (modules test_device_table)
  (libraries tables syntax typing code driver alcotest qcheck-core qcheck-alcotest))
+
+; The libraries that a project file names.
+
+(test
+ (name test_libraries)
+ (modules test_libraries)
+ (libraries app_testing driver shipped_libraries tables alcotest))

@@ -43,12 +43,26 @@ let kinds =
 let service_of ({ name; entry; start; _ } : Manifest.process_class) : Infer.service option =
   if start = 1 then Some { class_name = name; entry } else None
 
-let app ?(kinds = kinds) ~step_bound (manifest : Manifest.t) text =
+let libraries_of ?(files = []) ?(shipped = Shipped_libraries.all) (manifest : Manifest.t) =
+  let reader ~path ~limit : Libraries.file =
+    match List.assoc_opt path files with
+    | None -> Absent
+    | Some text when String.length text > limit -> Refused "it is larger than the limit"
+    | Some text -> Contents text
+  in
+  Libraries.read reader ~shipped manifest.libraries
+
+let app ?(kinds = kinds) ?libraries ~step_bound (manifest : Manifest.t) text =
+  let libraries =
+    match libraries with
+    | Some libraries -> libraries
+    | None -> or_fail Fun.id (libraries_of manifest)
+  in
   let program = or_fail Parse.describe (Parse.program ~path:"p.sml" text) in
   let closed =
     or_fail Type_error.describe
       (Infer.app ~basis:(Basis.declarations ()) ~kinds
-         ~services:(List.filter_map service_of manifest.classes)
+         ~libraries:(or_fail Parse.describe (Libraries.declarations libraries)) ~services:(List.filter_map service_of manifest.classes)
          program)
   in
   let closed =
@@ -95,6 +109,7 @@ let manifest = manifest_at "p.toml"
 let process_class lines = List.hd (manifest ("[[process]]\n" ^ lines)).classes
 let no_devices = (manifest "").devices
 let no_bluetooth = (manifest "").bluetooth
+let no_libraries = (manifest "").libraries
 
 let devices bound =
   let line (field, entry) = Printf.sprintf "%s = %s\n" field entry in

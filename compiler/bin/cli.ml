@@ -25,6 +25,7 @@ type input =
   | Contents of string
   | Too_large
   | Unreadable of string
+  | Absent of string
 
 type role = Image | Code | Listing | Places | Kinds_table | Generated of string
 
@@ -141,7 +142,7 @@ let assemble_file ~read ~source ~code =
       (Printf.sprintf
          "the source is larger than %d bytes"
          Asm.max_source_bytes)
-  | Unreadable reason ->
+  | Unreadable reason | Absent reason ->
     input_refused "asm" ("cannot read the source: " ^ reason)
 
 let assemble ~read arguments =
@@ -158,7 +159,7 @@ let disassemble_file ~read ~code =
   match read ~path:code ~limit:Image.max_code_bytes with
   | Contents bytes -> disassembled bytes
   | Too_large -> input_refused "dis" (Dis.describe Code_section_size)
-  | Unreadable reason -> input_refused "dis" ("cannot read the code: " ^ reason)
+  | Unreadable reason | Absent reason -> input_refused "dis" ("cannot read the code: " ^ reason)
 
 let disassemble ~read arguments =
   match arguments with
@@ -223,7 +224,7 @@ let input command ~read ~word ~path ~limit next =
   | Contents text -> next text
   | Too_large ->
     input_refused command (Printf.sprintf "%s is larger than %d bytes" word limit)
-  | Unreadable reason ->
+  | Unreadable reason | Absent reason ->
     input_refused command (Printf.sprintf "cannot read %s: %s" word reason)
 
 (* What a build reads besides its source: the paths of the declarations of a
@@ -265,13 +266,32 @@ let with_manifest ~read { manifest; _ } next =
         | Error reason -> input_refused "build" reason
         | Ok manifest -> next manifest)
 
-let build_files ~read ({ source; image; beside; debug; _ } as build) =
+(* The libraries that the manifest names, and their files in the project, which is
+   the directory of the manifest. *)
+let with_libraries ~read ~shipped { manifest = path; _ } (manifest : Manifest.t) next =
+  match path with
+  | None -> next (Libraries.none shipped) []
+  | Some path -> (
+    let in_project file = Filename.concat (Filename.dirname path) file in
+    let reader ~path ~limit : Libraries.file =
+      match read ~path:(in_project path) ~limit with
+      | Contents text -> Contents text
+      | Absent _ -> Absent
+      | Too_large -> Refused (Printf.sprintf "it is larger than %d bytes" limit)
+      | Unreadable reason -> Refused reason
+    in
+    match Libraries.read reader ~shipped manifest.libraries with
+    | Error reason -> input_refused "build" reason
+    | Ok libraries -> next libraries (List.map in_project (Libraries.project_files libraries)))
+
+let build_files ~read ~shipped ({ source; image; beside; debug; _ } as build) =
   with_kinds_judged "build" ~read build.kinds (fun kinds ->
       with_manifest ~read build (fun manifest ->
-          input "build" ~read ~word:"the source" ~path:source
-            ~limit:Parse.max_source_bytes (fun text ->
-              compiled ~sources:(inputs build) ~kinds ~debug ~image ~beside
-                (Driver.app Driver.chosen ~kinds ~manifest ~path:source text))))
+          with_libraries ~read ~shipped build manifest (fun libraries files ->
+              input "build" ~read ~word:"the source" ~path:source
+                ~limit:Parse.max_source_bytes (fun text ->
+                  compiled ~sources:(inputs build @ files) ~kinds ~debug ~image ~beside
+                    (Driver.app Driver.chosen ~kinds ~libraries ~manifest ~path:source text)))))
 
 let too_many_kinds command =
   refuse
@@ -280,8 +300,8 @@ let too_many_kinds command =
 
 let outputs_overlap =
   refuse
-    "smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same \
-     file, or one names another's .partial file\n"
+    "smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of \
+     libraries name the same file, or one names another's .partial file\n"
 
 (* The words of a build: its options anywhere, [--listing LISTING] and
    [--places PLACES] at most once each, [--kinds KINDS] for each file of a
@@ -317,7 +337,7 @@ let rec spelled_twice = function
 (* Two of the files spelled alike are one file: an output written twice,
    or the source written over.  Smlmc finds the ones spelled differently,
    and an output that is another's or the source's partial file. *)
-let build ~read arguments =
+let build ~read ~shipped arguments =
   match build_asked arguments with
   | None ->
     refuse
@@ -328,7 +348,7 @@ let build ~read arguments =
   | Some build ->
     let outputs = build.image :: List.map snd build.beside in
     if spelled_twice (inputs build @ outputs) then outputs_overlap
-    else build_files ~read build
+    else build_files ~read ~shipped build
 
 let generated_overlap =
   refuse
@@ -360,17 +380,17 @@ let no_verdict reason = refuse ("smlmc build: " ^ reason ^ "\n")
 let find_command word =
   List.find_opt (fun command -> String.equal command.name word) commands
 
-let answer_command ~read word arguments =
+let answer_command ~read ~shipped word arguments =
   match find_command word with
   | None -> refuse ("smlmc: unknown command\n" ^ usage)
   | Some ({ action = Provided_by item; _ } as command) ->
     not_implemented command item
-  | Some { action = Build; _ } -> build ~read arguments
+  | Some { action = Build; _ } -> build ~read ~shipped arguments
   | Some { action = Kinds; _ } -> kinds ~read arguments
   | Some { action = Assemble; _ } -> assemble ~read arguments
   | Some { action = Disassemble; _ } -> disassemble ~read arguments
 
-let run ~read args =
+let run ~read ~shipped args =
   match args with
   | [] -> refuse ("smlmc: missing command\n" ^ usage)
-  | word :: arguments -> answer_command ~read word arguments
+  | word :: arguments -> answer_command ~read ~shipped word arguments

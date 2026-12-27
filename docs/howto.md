@@ -14,7 +14,16 @@ M0 in progress (repo + skeletons). Today:
 * `docs/optimizations.md`: how optimizations are found (recipes) + every one
   in the tree w/ measured gain, worst program, source; those not kept, w/ reason.
 * `spec/budget/library.dl`: the key `libraries`, name form, bound -> generated
-  OCaml `Library`; `Manifest` refuses the key (plan L1.2 reads it).
+  OCaml `Library`. `Library_names` = the judged list of one project file (+ the
+  text "which line to add"); `Libraries.read` = the walk from it over the two
+  places (reader + shipped texts handed in, no I/O) -> `Infer.libraries`, each
+  after those it names; `Infer.infer_library` elaborates one. Signatures live in
+  `Env`, so an environment scopes them. Whose a source is = `Source_text.owner`
+  of a span's file, never its name. New shipped library: `libraries/NAME/NAME.sml`
+  + its line in `compiler/lib/libraries/dune`; its example `examples/`, its
+  run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`.
+  Tests: `test_libraries.ml` (projects as lists of files:
+  `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
 * Libraries (design 37; plan L1): layers = kind / Basis / library
   (framework = a library handed functions). Library = dir `NAME/` w/ `NAME.sml`
   (+ `NAME.toml` holding `libraries = [...]` only), named by `libraries = [...]`
@@ -31,9 +40,9 @@ M0 in progress (repo + skeletons). Today:
   their functions: design 37 "The libraries of 0.1"; `motor` = for a DRV8833.
   `Color` stays whole in the Basis (owner).
 * `dune-project` + `dune` at repo root (`--root .`): one dune project so
-  rules read `spec/` + `tools/` + `basis/`; `(dirs basis compiler spec
+  rules read `spec/` + `tools/` + `basis/`; `(dirs basis bench compiler libraries spec
   tools)` (allow-list: keeps `runtime/` + in-tree build dirs out),
-  `basis/` + `spec/` data only; root
+  `basis/`, `bench/`, `libraries/` + `spec/` data only; root
   `dune` = the one flag set (env stanza).
 * Time + tokens of registrations (ticks of a duration, late timer, receive
   with a deadline, token words): `spec/mailbox/timer.dl`, loaded alone; its

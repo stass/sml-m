@@ -13,7 +13,7 @@ let spawned ?name entry = class_ ?name ~start:0 ~slots:2 entry
 let project classes = App_fixture.manifest_at "drops.toml" (String.concat "" classes)
 
 let build manifest text =
-  match Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~manifest ~path:"p.sml" text with
+  match Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest ~path:"p.sml" text with
   | Ok built -> Ok built
   | Error (Refused texts) -> Error texts
   | Error (Internal text) -> Alcotest.fail ("internal error: " ^ text)

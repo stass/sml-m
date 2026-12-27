@@ -144,10 +144,14 @@ let parsed ~path text =
     | Ok program -> program
     | Error error -> refuse (Parse.describe error)
 
-let typed (answer : (Infer.closed, Type_error.t) result) =
+(* A structure that is not bound and is a library's is refused with the line that
+   brings it. *)
+let typed ~libraries (answer : (Infer.closed, Type_error.t) result) =
   match answer with
   | Ok closed -> closed
-  | Error error -> refuse (Type_error.describe error)
+  | Error error ->
+      let line_to_add = Libraries.line_for libraries error.span.file in
+      refuse (Type_error.describe_with ~line_to_add error)
 
 (* What a judge says of the project file, a refusal at the place it names. *)
 let placed judge =
@@ -155,12 +159,19 @@ let placed judge =
 
 (* Why the entry that [stated] names, or that its table leaves out, is no entry
    of a process class, if so. *)
-let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
+let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_class) =
   let described text =
     Printf.sprintf "process class %s: its entry %s %s" stated.name
       (Process_entry.spelled stated.entry) text
   in
   let is_stated = Toml_table.states stated.table "entry" in
+  let how_to_see_it =
+    match stated.entry.qualifiers with
+    | outer :: _ when Option.is_none (Env.find_structure closed.environment [ outer ]) ->
+        Libraries.line_for_program libraries outer
+        |> Option.fold ~none:"" ~some:(( ^ ) "; ")
+    | _ :: _ | [] -> ""
+  in
   let without = Toml_table.without stated.table "entry" ^ ", so the entry is main" in
   let absent ~found ~where_stated =
     if is_stated then Some (described where_stated)
@@ -225,7 +236,7 @@ let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
          type, which is then unit: write the type of the first parameter, () or a record \
          of devices such as {led : Pin.output}, annotate a mailbox whose messages hold a \
          free type, as in `mailbox : t Process.mailbox`, and return ()"
-  | Error Unbound -> absent ~where_stated:"names no value" ~found:"the program has no function main"
+  | Error Unbound -> absent ~where_stated:("names no value" ^ how_to_see_it) ~found:"the program has no function main"
   | Error Not_function ->
       let where_stated = "is not a function that a top-level fun declares" in
       absent ~where_stated ~found:("main " ^ where_stated)
@@ -235,15 +246,22 @@ let entry_refusal (closed : Infer.closed) (stated : Manifest.process_class) =
 let service_of (stated : Manifest.process_class) : Infer.service option =
   if stated.start = 1 then Some { class_name = stated.name; entry = stated.entry } else None
 
-let typed_app ~kinds (manifest : Manifest.t) program =
+let typed_app ~kinds ~libraries (manifest : Manifest.t) program =
+  if not (Libraries.is_of libraries manifest.libraries) then
+    internal "the libraries of a build are not those that its project file names";
   let classes = manifest.classes in
+  let declared =
+    match Libraries.declarations libraries with
+    | Ok declared -> declared
+    | Error error -> refuse (Parse.describe error)
+  in
   let closed =
-    typed
-      (Infer.app ~basis:(Basis.declarations ()) ~kinds
+    typed ~libraries
+      (Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:declared
          ~services:(List.filter_map service_of classes)
          program)
   in
-  match Spawns.refusals manifest closed @ List.filter_map (entry_refusal closed) classes with
+  match Spawns.refusals manifest closed @ List.filter_map (entry_refusal ~libraries closed) classes with
   | [] -> closed
   | refusals -> refuse_each refusals
 
@@ -526,6 +544,7 @@ type t = {
   depths : Call_depth.depth list;  (* of the calls of each class *)
   warnings : string list;
   manifest : Manifest.t;
+  libraries : Libraries.t;
   services : string list;  (* the classes that have one, by its number *)
   gives_code : bool;  (* it is of the program with functions as code *)
   tests_at_calls : bool;  (* it has functions split at their first test *)
@@ -792,6 +811,7 @@ type prepared = {
     App_messages.t -> Emit.program -> Call_depth.t -> int list -> Container.shared_heap option * sized list;
   settings : Container.need list;
   manifest : Manifest.t;
+  libraries : Libraries.t;
   expansion : Combinator_expansion.t;
   accepted : Locality_check.accepted;
 }
@@ -806,7 +826,7 @@ type prepared = {
    either as a stage does.  The program as written is lowered and put to every
    check here, whatever the options, so no choice changes a verdict on the
    source. *)
-let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit ~on_limit ~classes ~settings ~manifest
+let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit ~on_limit ~classes ~settings ~libraries ~manifest
     ~path text =
   let names, authority = Core_name.program_names () in
   let elaborated = checked (typed (parsed ~path text)) in
@@ -821,12 +841,12 @@ let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit 
   in
   let expansion = Combinator_expansion.of_checked elaborated in
   let accepted = lowered authority expansion ~services messages mono in
-  { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; expansion;
+  { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; expansion;
     accepted }
 
 (* The build of a prepared program with [options]. *)
 let built options
-    { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; expansion;
+    { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; expansion;
       accepted } =
   let written = lazy (source options names mono messages accepted) in
   let coded =
@@ -873,6 +893,7 @@ let built options
       settings;
       warnings = List.concat_map (fun { cautions; _ } -> cautions) classes;
       manifest;
+      libraries;
       services;
       gives_code = build.closures <> Keep_closures;
       tests_at_calls = build.first_tests <> Test_in_callee;
@@ -1060,8 +1081,9 @@ let few_registrations (stated : Manifest.process_class) ~watches =
       | Error text -> Some text)
   | Some _ | None -> None
 
-(* The app of the source [text] and of [manifest], prepared to be built. *)
-let prepare ~kinds ~(manifest : Manifest.t) ~path text =
+(* The app of the source [text], of [libraries] and of [manifest], prepared to be
+   built. *)
+let prepare ~kinds ~libraries ~(manifest : Manifest.t) ~path text =
   let need_of requests ({ field; kind } : Process_entry.device) : Container.need =
     { kind = (Device_kind.named kinds kind).identification; name = field;
       request = Some (List.assoc field requests) }
@@ -1140,17 +1162,17 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
     List.map (fun (service : Infer.service) -> service.class_name)
       (List.filter_map service_of manifest.classes)
   in
-  prepare_from ~typed:(typed_app ~kinds manifest)
+  prepare_from ~typed:(typed_app ~kinds ~libraries manifest)
     ~class_names:(List.map (fun (stated : Manifest.process_class) -> stated.name) manifest.classes)
     ~services ~entries ~spawned ~message_limit ~on_limit:(limit_unstated manifest.app) ~classes
     ~settings:(Project_needs.settings manifest ~kinds)
-    ~manifest ~path text
+    ~libraries ~manifest ~path text
 
-let app options ~kinds ~manifest ~path text =
-  caught (fun () -> built options (prepare ~kinds ~manifest ~path text))
+let app options ~kinds ~libraries ~manifest ~path text =
+  caught (fun () -> built options (prepare ~kinds ~libraries ~manifest ~path text))
 
 let prepared ~path text =
-  caught (fun () -> prepare ~kinds:(Basis.kinds ()) ~manifest:Manifest.none ~path text)
+  caught (fun () -> prepare ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest:Manifest.none ~path text)
 
 let build options prepared = caught (fun () -> built options prepared)
 let program options ~path text = Result.bind (prepared ~path text) (build options)
@@ -1242,5 +1264,5 @@ let places ~kinds t =
 
 let listing (t : t) =
   caught (fun () ->
-      Project_listing.text t.manifest ~shared_heap:t.shared_heap (List.combine t.classes t.depths)
+      Project_listing.text t.manifest ~libraries:t.libraries ~shared_heap:t.shared_heap (List.combine t.classes t.depths)
       ^ Listing.text t.choices t.assigned t.emitted t.sections ~messages:t.messages ~services:t.services)

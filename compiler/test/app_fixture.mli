@@ -5,12 +5,28 @@
     with a long operation: a fill that starts it and a take of its outcome. *)
 val kinds : Device_kind.structure list
 
-(** [app ?kinds ~step_bound manifest text] is the app of the program [text] with the
+(** [libraries_of manifest] is the libraries that [manifest] names, in a project of
+    the files [files], each a path and its text, with the libraries [shipped]
+    beside them: no file, and those of a release, where none are given. *)
+val libraries_of :
+  ?files:(string * string) list ->
+  ?shipped:Libraries.shipped list ->
+  Manifest.t ->
+  (Libraries.t, string) result
+
+(** [app ?kinds ?libraries ~step_bound manifest text] is the app of the program [text] with the
     process classes of [manifest], under its message limit, over the kinds
-    [kinds] of device, those above where none are given; [Failure] where
+    [kinds] of device, those above where none are given, after [libraries], which
+    are [libraries_of manifest] where none are given; [Failure] where
     the program has an error.  That its messages can be sent is not checked
     here: a build checks it (Driver.app). *)
-val app : ?kinds:Device_kind.structure list -> step_bound:int -> Manifest.t -> string -> App_run.t
+val app :
+  ?kinds:Device_kind.structure list ->
+  ?libraries:Libraries.t ->
+  step_bound:int ->
+  Manifest.t ->
+  string ->
+  App_run.t
 
 (** The project file [text], or [Failure] with why it is refused. *)
 val manifest : string -> Manifest.t
@@ -21,9 +37,10 @@ val manifest_at : string -> string -> Manifest.t
 (** The class of a file of one [[process]] table with the lines [lines]. *)
 val process_class : string -> Manifest.process_class
 
-(** The devices table and the [app] table of an empty project file. *)
+(** The devices table, the list of libraries and the [app] table of an empty project file. *)
 val no_devices : Device_table.t
 val no_bluetooth : Bluetooth_lines.t
+val no_libraries : Library_names.t
 
 (** The devices table that gives each field the value beside it, in TOML: the name
     of a board's entry, or a table with it. *)

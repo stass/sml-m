@@ -1,0 +1,8 @@
+# On the KB2040: the middle pin of a knob on A0, its outer pins on 3V and GND.
+# The signal wire of a servo on D9; the servo takes its own 5 V supply, with a
+# ground in common.
+libraries = ["servo"]
+
+[devices]
+knob = "A0"
+servo = { at = "D9", end = "low" }

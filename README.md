@@ -240,6 +240,9 @@ The program stays on the board and starts again whenever the board has power.
   [examples/sparks](examples/sparks/sparks.sml) a new spark is lit on a color LED
   every half second. Each is a process of its own, four burn at most, and one
   that fails goes out alone.
+- **A servo is one line away.** With `libraries = ["servo"]` in its project file,
+  [examples/knob](examples/knob/knob.sml) turns a servo as far as a knob is
+  turned.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new

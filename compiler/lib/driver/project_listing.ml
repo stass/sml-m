@@ -109,8 +109,8 @@ let class_table ~sharing ~shared_heap (stated : Manifest.process_class) ((built 
        number table "scratch_bytes" built.scratch_bytes ]
     @ ring table built @ ends table built.restart)
 
-let text (manifest : Manifest.t) ~shared_heap classes =
-  "project file\n[app]\n"
+let text (manifest : Manifest.t) ~libraries ~shared_heap classes =
+  "project file\n" ^ Libraries.listing libraries ^ "[app]\n"
   ^ number manifest.app "max_message_bytes" manifest.max_message_bytes
   ^ String.concat ""
       (List.map2

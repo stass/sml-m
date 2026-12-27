@@ -171,14 +171,14 @@ another's partial file, are refused before the verifier runs (status 2),
 and nothing is left behind.
 
   $ tools/smlmc build --listing ./k end_to_end/sum_loop.sml k
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ mkdir b
   $ tools/smlmc build --listing b/x end_to_end/sum_loop.sml b/x.partial
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ tools/smlmc build --listing b/y.partial end_to_end/sum_loop.sml b/y
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ ls b
   $ test -e k -o -e k.partial
@@ -192,15 +192,15 @@ stays as it was.
   $ cp m.toml m.orig
   $ cp end_to_end/sum_loop.sml m.sml
   $ tools/smlmc build ./m.toml m.sml m.toml
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ ln m.toml m.link
   $ tools/smlmc build m.toml m.sml m.link
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ cp m.toml n.partial
   $ tools/smlmc build n.partial m.sml n
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ cmp m.toml m.orig
   $ cmp n.partial m.orig
@@ -214,22 +214,22 @@ before anything is written (status 2): the source stays as it was.
   $ cp end_to_end/sum_loop.sml s.sml
   $ cp s.sml s.orig
   $ tools/smlmc build s.sml s.sml
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ tools/smlmc build --listing ./s.sml s.sml s.smlb
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ ln s.sml s.link
   $ tools/smlmc build s.sml s.link
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ ln -s s.sml s.symlink
   $ tools/smlmc build s.symlink s.sml
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ cp s.sml x.partial
   $ tools/smlmc build x.partial x
-  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING and PLACES name the same file, or one names another's .partial file
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
   [2]
   $ cmp s.sml s.orig
   $ cmp x.partial s.orig
@@ -239,3 +239,58 @@ before anything is written (status 2): the source stays as it was.
   s.sml
   s.symlink
   x.partial
+
+A library is read from the directory of the project file, wherever the build
+is started, and its links are followed.  One that is there and cannot be read
+is refused, never passed over for the one that ships: a directory, or a link
+that leads nowhere.
+
+  $ mkdir -p l/servo l/elsewhere
+  $ printf 'libraries = ["servo"]\n' > l/l.toml
+  $ printf 'fun main () = Servo.width\n' > l/l.sml
+  $ printf 'structure Servo = struct val width = 1 + true end\n' > l/elsewhere/s.sml
+  $ ln -s ../elsewhere/s.sml l/servo/servo.sml
+  $ tools/smlmc build l/l.toml l/l.sml l/l.smlb
+  smlmc build: servo/servo.sml:1:38 (library of the project): type mismatch in the argument of an application: expected int * int, found int * bool
+  [1]
+  $ rm l/servo/servo.sml
+  $ ln -s nowhere l/servo/servo.sml
+  $ tools/smlmc build l/l.toml l/l.sml l/l.smlb
+  smlmc build: cannot read servo/servo.sml: a link that leads nowhere
+  [1]
+  $ rm l/servo/servo.sml
+  $ mkdir l/servo/servo.sml
+  $ tools/smlmc build l/l.toml l/l.sml l/l.smlb
+  smlmc build: cannot read servo/servo.sml: not a regular file
+  [1]
+  $ rmdir l/servo/servo.sml
+  $ mv l/servo l/kept
+  $ ln -s nowhere l/servo
+  $ tools/smlmc build l/l.toml l/l.sml l/l.smlb
+  smlmc build: cannot read servo/servo.sml: a link that leads nowhere
+  [1]
+  $ rm l/servo
+  $ mv l/kept l/servo
+
+An output that is a library's file is refused before anything is written.
+
+  $ printf 'structure Servo = struct val width = 1 end\n' > l/servo/servo.sml
+  $ cp l/servo/servo.sml l/s.orig
+  $ tools/smlmc build l/l.toml l/l.sml ./l/servo/servo.sml
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
+  [2]
+  $ cmp l/servo/servo.sml l/s.orig
+  $ touch l/servo/servo.toml
+  $ tools/smlmc build l/l.toml l/l.sml --listing l/servo/servo.toml l/l.smlb
+  smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or one names another's .partial file
+  [2]
+
+Two libraries that are one directory are no reason to refuse.
+
+  $ printf 'libraries = ["servo", "other"]\n' > l/l.toml
+  $ printf 'structure Servo = struct val width = 1 end structure Other = Servo\n' > l/servo/servo.sml
+  $ mkdir l/other
+  $ ln -s ../servo/servo.sml l/other/other.sml
+  $ tools/smlmc build l/l.toml l/l.sml l/l.smlb
+  smlmc build: internal error: the verifier refused the image: branch_target, function 0, pc 2
+  [3]

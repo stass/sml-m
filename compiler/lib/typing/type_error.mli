@@ -180,9 +180,10 @@ type problem =
       (** a type variable twice in the parameters of a [type] or
           [datatype] declaration, or in the list after [val] or [fun] *)
   | Duplicate_type_name  (** a type name bound twice in one declaration *)
-  | Unbound_structure
+  | Unbound_structure of string option
       (** a structure path, or the qualifier of a name, names no
-          structure in scope *)
+          structure in scope: the first name of the path, where that is the
+          one that is not bound *)
   | Qualified_variable
       (** a qualified name in a pattern that names no constructor *)
   | Duplicate_structure_name
@@ -191,6 +192,11 @@ type problem =
       (** a [structure] declaration inside [let], or inside a [local]
           there, which may hold only core declarations *)
   | Unbound_signature  (** a signature name not declared before *)
+  | Library_without_structure of { library : string; structure : string; has_main : bool }
+      (** a library that declares no structure of its name; [has_main] where it
+          declares [main], as a program does *)
+  | Library_structure_taken of { library : string; structure : string }
+      (** a library whose structure every program has without it *)
   | Duplicate_signature_name
       (** a signature name bound twice in one declaration *)
   | Duplicate_specification
@@ -361,3 +367,8 @@ type t = { span : Span.t; problem : problem }
 (** [describe error] is one line that says where and what, without a
     newline. *)
 val describe : t -> string
+
+(** [describe_with ~line_to_add error] is [describe error], and of a structure
+    [name] that is not bound it says too what [line_to_add name] does of the line
+    that would bring it, if one would. *)
+val describe_with : line_to_add:(string -> string option) -> t -> string

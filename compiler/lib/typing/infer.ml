@@ -475,7 +475,11 @@ let structure_at cx span env path =
   within span (Types.charge cx.types (List.length path));
   match Env.find_structure env path with
   | Some structure -> structure
-  | None -> fail span Unbound_structure
+  | None ->
+      let unbound name =
+        if Option.is_none (Env.find_structure env [ name ]) then Some name else None
+      in
+      fail span (Unbound_structure (Option.bind (List.nth_opt path 0) unbound))
 
 (* [open A]: A's names, each merged into the scope at one step's cost,
    so a program that opens a large structure many times meets the work
@@ -3860,7 +3864,7 @@ let check_mailbox cx environment class_ =
   | Some fixed_at, Some ({ form = Spawned_process _ | Unit_function | Other_type; _ } as entry) ->
       refuse_messages class_ entry fixed_at
 
-(* An item of the program itself, which alone can declare an entry. *)
+(* An item of the program itself, which can declare an entry. *)
 let infer_program_item cx env (dec : Ast.dec) =
   let typed, bindings = infer_item cx env dec in
   let bound = Env.extend Env.empty bindings in
@@ -3918,16 +3922,58 @@ let made_structures cx env kinds =
   List.iter refuse_primitive_export bindings;
   (List.concat items, bindings)
 
+type library = {
+  library : string;
+  structure : string;
+  named : string list;
+  file : Source_text.path;
+  items : Ast.program;
+}
+
+type libraries = { libraries : library list; named : string list }
+
+let no_libraries = { libraries = []; named = [] }
+
+(* The structures [named] among those that libraries have given, by name. *)
+let seen_of given named =
+  let binding name = Env.Structure_name { name; structure = List.assoc name given } in
+  List.map binding named
+
+(* The first place of [file]. *)
+let first_place file : Span.t =
+  let start = { Span.line = 1; column = 1 } in
+  { file; start; stop = start }
+
+(* The items of [library], elaborated in [before], the environment that the Basis and
+   the kinds leave, with the structures that it names of [given], those of the
+   libraries before it; and [given] with its own. *)
+let infer_library cx before given { library; structure; named; file; items } =
+  if String.equal structure services_structure
+     || Option.is_some (Env.find_structure before [ structure ])
+  then fail (first_place file) (Library_structure_taken { library; structure });
+  cx.fixed <- before;
+  let typed, bindings =
+    item_sequence ~item:infer_item cx (Env.extend before (seen_of given named)) items
+  in
+  let bound = Env.extend Env.empty bindings in
+  match Env.find_structure bound [ structure ] with
+  | Some given_structure -> (given @ [ (structure, given_structure) ], typed)
+  | None ->
+      let has_main = Option.is_some (Env.find bound "main") in
+      fail (first_place file) (Library_without_structure { library; structure; has_main })
+
 (* The structures of the kinds that are the Basis's own, the Basis's items,
-   the structures of the other kinds of device, then the program's items in the
-   environment that the Basis and those leave: one sequence, the order of
+   the structures of the other kinds of device, each library's items in the
+   environment that the Basis and those leave with the structures that the library
+   names, then the program's items in the same way: one sequence, the order of
    build-time evaluation.  The Basis alone sees the structure [Primitive]
    (Initial.basis_environment) and those of its own kinds: the program's
    environment is the initial one and what the Basis bound, never the
    environment the Basis was elaborated in.  An operator inside the Basis looks
    its function up among the Basis items before it, and in the program among all
    of them. *)
-let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program =
+let infer_program ~basis:({ own_kinds; items } : basis) ~kinds
+    ~libraries:{ libraries; named } ~services program =
   let types = Types.start () in
   let vars = Value_var.supply () in
   let cx =
@@ -3975,7 +4021,13 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program
   let of_programs = List.filter (fun ({ basis; _ } : Device_kind.structure) -> not basis) kinds in
   let made, kinds_bindings = made_structures cx after_basis of_programs in
   let before_program = Env.extend after_basis kinds_bindings in
+  let given, of_libraries =
+    List.fold_left_map (infer_library cx before_program) [] libraries
+  in
   cx.fixed <- before_program;
+  let before_program = Env.extend before_program (seen_of given named) in
+  (* An entry that a library gives is known before the program's first item. *)
+  List.iter (settle_messages cx before_program) cx.classes;
   let program, bindings =
     item_sequence ~item:infer_program_item cx
       (Env.extend before_program (services_bindings cx.classes))
@@ -3984,7 +4036,7 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program
   let environment = Env.extend before_program bindings in
   List.iter (check_mailbox cx environment) cx.classes;
   {
-    typed = own @ basis @ made @ service_definitions cx.classes @ program;
+    typed = own @ basis @ made @ List.concat of_libraries @ service_definitions cx.classes @ program;
     basis;
     environment;
     basis_environment = after_basis;
@@ -3992,9 +4044,9 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds ~services program
     spawns = List.rev cx.spawns;
   }
 
-let app ~basis ~kinds ~services program =
-  match infer_program ~basis ~kinds ~services program with
+let app ~basis ~kinds ~libraries ~services program =
+  match infer_program ~basis ~kinds ~libraries ~services program with
   | typed -> Ok typed
   | exception Failed error -> Error error
 
-let program ~basis program = app ~basis ~kinds:[] ~services:[] program
+let program ~basis program = app ~basis ~kinds:[] ~libraries:no_libraries ~services:[] program
