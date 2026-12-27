@@ -52,7 +52,7 @@ module Nrf54l15Fuzz
      ready("00000040", 0, "99999999") + ready("00000040") + "ack 1111111111111111\n" + ack + ready("00000040"),
      ready("00000040") + "refused form\n",
      "probe-rs 0.32.0 (git commit: crates.io)\n",
-     "[1]: J-Link -- 1366:1069:001057752740 (J-Link)\n",
+     "[1]: J-Link -- 1366:1069:001050000001 (J-Link)\n",
      "00ffc304: d17205cd fd39d464\n",
      "Verification successful\n",
      "Verification failed: contents do not match\n"].map(&:b)
@@ -121,7 +121,7 @@ module Nrf54l15Fuzz
 
     verdict = ProbeRs.verify_verdict(input)
     raise Broken, "verdict #{verdict.inspect}" unless %i[match mismatch none].include?(verdict)
-    raise Broken, "listed? not a boolean" unless [true, false].include?(ProbeRs.listed?(input, "1366:1069:001057752740"))
+    raise Broken, "listed? not a boolean" unless [true, false].include?(ProbeRs.listed?(input, "1366:1069:001050000001"))
   end
 end
 

@@ -35,7 +35,7 @@ module AlifHpFuzz
   EXECUTION = "fedcba9876543210"
   LINE_BYTES = 64
   RUN_BYTES = 600
-  NAMES = { release: "V10.14", firmware: "J-Link V12 compiled Dec 15 2026 09:51:07", serial: "852002742" }.freeze
+  NAMES = { release: "V10.14", firmware: "J-Link V12 compiled Dec 15 2026 09:51:07", serial: "801000001" }.freeze
   TRANSCRIPTS = File.join(__dir__, "transcripts")
   LOADED = File.binread(File.join(TRANSCRIPTS, "alif_hp_load.txt")).freeze
   CHECKED = File.binread(File.join(TRANSCRIPTS, "alif_hp_check.txt")).freeze
@@ -60,8 +60,8 @@ module AlifHpFuzz
 
   def seeds
     [ready, "\0\n#{ready}", ready("1" * 16) + ready, ready(TOKEN, "99999999"), "refused form\n#{ready}",
-     LOADED, CHECKED, FAILED, RECORD, "    \"USB Serial Number\" = \"000852002742\"\n",
-     "probe 852002742\nbridge usbmodem220\njlink /none\nqualification /none\n",
+     LOADED, CHECKED, FAILED, RECORD, "    \"USB Serial Number\" = \"000801000001\"\n",
+     "probe 801000001\nbridge usbmodem220\njlink /none\nqualification /none\n",
      StandIn.elf([[0, 0, 8, 8]], contents: ["\0" * 8], symbols: [[AlifHp::TOKEN_FIELD, 0, 8]])].map(&:b)
   end
 
@@ -119,7 +119,7 @@ module AlifHpFuzz
   end
 
   def files!(input)
-    raise Broken, "attached? not a boolean" unless [true, false].include?(AlifHp.attached?(input, "852002742"))
+    raise Broken, "attached? not a boolean" unless [true, false].include?(AlifHp.attached?(input, "801000001"))
 
     refusing { AlifHp.config(input) }
     refusing { AlifHp.qualification(input) }

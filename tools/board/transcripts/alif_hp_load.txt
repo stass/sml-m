@@ -11,7 +11,7 @@ Connecting to J-Link ...O.K.
 Firmware: J-Link V12 compiled Dec 15 2026 09:51:07
 Hardware version: V12.00
 J-Link uptime (since boot): 0d 09h 41m 05s
-S/N: 852002742
+S/N: 801000001
 License(s): RDI,FlashBP,FlashDL,JFlash,GDB
 USB speed mode: High speed (480 MBit/s)
 VTref=1.777V

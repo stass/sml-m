@@ -167,7 +167,7 @@ class TestAlifHp < Minitest::Test
   end
 
   def test_refusals_of_the_board_and_the_firmware
-    refused(/probe #{PROBE} is not attached/, list: [0, "\"USB Serial Number\" = \"001057752740\"\n"])
+    refused(/probe #{PROBE} is not attached/, list: [0, "\"USB Serial Number\" = \"001050000001\"\n"])
     refused(/could not be listed/, list: [1, ""])
     refused(/console .* is absent/, config: config(AbsentConfig))
     refused(/inside the tree/, logs: __dir__)
@@ -492,7 +492,7 @@ class TestAlifHp < Minitest::Test
     assert_equal :unknown, reading(LOADED[/\A.*^J-Link>savebin[^\n]*\n/m], 1), "attached, then the save failed"
     assert_equal :unknown, reading(LOADED.sub("0x00200000", "0x00300000")), "another port"
     assert_equal :unknown, reading(LOADED, firmware: "J-Link V12 compiled Jan  1 2027 00:00:00")
-    assert_equal :unknown, reading(LOADED, serial: "1057752740")
+    assert_equal :unknown, reading(LOADED, serial: "1050000001")
     assert_equal :unknown, reading("")
     other_kind = FAILED.gsub(/^hp_setup: access port.*?as expected\n/m, "hp_setup: refused: unexpected debug port identification\n")
     assert_equal :unknown, reading(other_kind, 1)
@@ -554,7 +554,7 @@ class TestAlifHp < Minitest::Test
     assert_connecting(@calls.debugger.first, "load.jlink")
     assert_load_order(@calls.files.first.fetch("load.jlink"))
     assert_equal File.binread(AlifHp::SETUP_FILE), @calls.files.first.fetch(JLink::SETUP)
-    assert_equal %w[bridge-usbmodem220 probe-852002742], @calls.options.first.fetch(:inherit).map { File.basename(_1.path) }.sort
+    assert_equal %w[bridge-usbmodem220 probe-801000001], @calls.options.first.fetch(:inherit).map { File.basename(_1.path) }.sort
     refute_respond_to JLink.at(@program), :program
   end
 

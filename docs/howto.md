@@ -4710,7 +4710,7 @@ Run from repo root.
   runner must send bytes after `quiet send` (scratch runner mode
   `quiet`; the in-tree runner does not yet). Trap: the disabled UARTE
   ends EasyDMA either way; only the receiver's FIFO shows a running RX.
-* PDK board commands (probe `1366:1069:001057752740`, `--chip nRF54L15`;
+* PDK board commands (probe `1366:1069:SERIAL`, as `probe-rs list` prints it, `--chip nRF54L15`;
   auto-detect fails; a J-Link firmware update can change the
   probe's USB product id, so select the probe by serial number): `probe-rs download --chip nRF54L15 --probe P FW.elf`
   then `probe-rs verify ...` then `probe-rs reset ...`, each under
@@ -4722,7 +4722,7 @@ Run from repo root.
   `download --verify` is not trusted. Run frame cases by hand:
   play the runner's flow w/ `RunFormat.line(:reset|:start, ...)` and read
   the bytes after the start line w/ `RunFormat::Reader`. Console =
-  `/dev/cu.usbmodem0010577527403` (serial port 1; ...401 silent), 115200
+  `/dev/cu.usbmodemSERIAL3` (serial port 1; ...401 silent), 115200
   raw; opening asserts DTR; open it before the reset. A capture opened
   right after a load can lose bytes; the next boot reads whole. probe-rs
   `reset` = SYSRESETREQ: ready line reasons `00000040`; lockup `00000080`.
@@ -5067,8 +5067,8 @@ Run from repo root.
   runs end "needs a hand: no device identifier read" after a power cycle
   (debug closed by an image) or the probe reaches no chip, with nothing
   in the PDK's debug-out connector: `probe-rs erase --allow-erase-all
-  --chip nRF54L15 --probe 1366:1069:001057752740` (the configured probe
-  only; never the Alif's `1366:1020:000852002742`). It destroys the whole
+  --chip nRF54L15 --probe 1366:1069:SERIAL` (the configured probe
+  only; never the Alif's `1366:1020:SERIAL`). It destroys the whole
   RRAM (every firmware and anything stored there) and the UICR (any
   protection or configuration a firmware wrote); its exact scope on
   Engineering B is unverified. probe-rs's unlock reports success w/o

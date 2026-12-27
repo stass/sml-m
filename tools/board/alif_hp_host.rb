@@ -12,7 +12,7 @@ require_relative "stand_in"
 # case tells it to answer.
 module AlifHpHost
   BUILD = "a36657bb"
-  PROBE = "852002742"
+  PROBE = "801000001"
   LOADED = AlifHpFuzz::LOADED
   CHECKED = AlifHpFuzz::CHECKED
   FAILED = AlifHpFuzz::FAILED

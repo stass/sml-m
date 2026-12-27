@@ -20,7 +20,7 @@ class TestNrf54l15 < Minitest::Test
   SOFT = Nrf54l15::SOFT_RESET
   NO_TOKEN = RunFormat::TOKEN_PLACEHOLDER
   DEVICE = "d17205cdfd39d464"
-  PROBE = "1366:1069:001057752740"
+  PROBE = "1366:1069:001050000001"
   CONFIG = Nrf54l15::Config.new(probe: PROBE, device: DEVICE, console: "/dev/null")
 
   # The firmware's side of the console: it acknowledges a reset line and
@@ -40,7 +40,7 @@ class TestNrf54l15 < Minitest::Test
     attr_reader :calls
 
     OK = { "--version" => [0, "probe-rs 0.32.0 (git commit: crates.io)\n"],
-           "list" => [0, "[0]: J-Link -- 1366:1020:000852002742 (J-Link)\n[1]: J-Link -- #{PROBE} (J-Link)\n"],
+           "list" => [0, "[0]: J-Link -- 1366:1020:000801000001 (J-Link)\n[1]: J-Link -- #{PROBE} (J-Link)\n"],
            "read" => [0, "00ffc304: d17205cd fd39d464\n"],
            "verify" => [[0, "Verification failed: contents do not match\n"], [0, "Verification successful\n"]],
            "download" => [0, "     Finished in 1.09s\n"],
@@ -268,7 +268,7 @@ class TestNrf54l15 < Minitest::Test
   def test_refusals_touch_no_board
     assert_equal :refused, session_of(version: :missing)[0]
     assert_equal :refused, session_of(version: [0, "probe-rs 0.31.9\n"])[0]
-    assert_equal :refused, session_of(list: [0, "[0]: J-Link -- 1366:1020:000852002742 (J-Link)\n"])[0]
+    assert_equal :refused, session_of(list: [0, "[0]: J-Link -- 1366:1020:000801000001 (J-Link)\n"])[0]
     report = run_board(config: CONFIG.with(console: "/dev/smlm-absent"))
     assert_match(/console .* is absent/, report.session.why)
     File.binwrite(@elf, elf([[0x0017_C000, 0x0017_C000, 0x2000, 0x2000]]))
@@ -311,7 +311,7 @@ class TestNrf54l15 < Minitest::Test
   end
 
   def test_configuration
-    text = "probe #{PROBE}\ndevice #{DEVICE}\nconsole /dev/cu.usbmodem0010577527403\n"
+    text = "probe #{PROBE}\ndevice #{DEVICE}\nconsole /dev/cu.usbmodem0010500000013\n"
     assert_equal PROBE, Nrf54l15.config(text).probe
     ["", text + "probe #{PROBE}\n", text.sub(DEVICE, "D17205CDFD39D464"), text + "erase yes\n",
      text.sub("/dev/cu", "/tmp/cu")].each do |bad|
