@@ -116,8 +116,14 @@ static_assert(TIMER0_IRQ_0 + SMLM_RP2040_ALARM_ENGINE == 0 &&
     IO_IRQ_BANK0 == 21 && NUM_IRQS == 52,
     "the handlers' places in the table");
 
-/* The panel's DMA in a firmware that has no handler for it. */
+/* The panel's DMA, and a feed, in a firmware that has no panel for programs. */
 #ifdef SMLM_RP2350_PANEL
+[[gnu::weak]] bool
+smlm_rp2350_panel_feeds([[maybe_unused]] uint64_t now)
+{
+	return (true);
+}
+
 [[gnu::weak]] void
 smlm_rp2350_panel(void)
 {
@@ -224,6 +230,17 @@ smlm_chip_before_reset(void)
 	__asm__ volatile ("cpsid i");
 	if ((~resets_hw->reset_done & blocks) == 0)
 		smlm_panel_hold_dark();
+#endif
+}
+
+/* Whether the watchdog is fed at now, which a board with a panel decides. */
+[[gnu::always_inline]] static inline bool
+smlm_chip_feeds([[maybe_unused]] uint64_t now)
+{
+#ifdef SMLM_RP2350_PANEL
+	return (smlm_rp2350_panel_feeds(now));
+#else
+	return (true);
 #endif
 }
 

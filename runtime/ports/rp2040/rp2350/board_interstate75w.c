@@ -15,9 +15,17 @@
  *
  * Left out: GPIO 0 to 13, the lines of the socket for a panel, which the start holds
  * dark; and the radio's, GPIO 23, 24, 25 and 29, at rest from the start on.
+ *
+ * With SMLM_READY_PANEL, a test build, the panel is in the table too: HUB75, a strip of
+ * 2,048 pixels on all the lines of its socket.
  */
 
 #include "board.h"
+#ifdef SMLM_READY_PANEL
+#include "hub75.h"
+#include "panel_lines.h"
+#include "rp2040.h"
+#endif
 
 SMLM_RP2040_BOARD_ON(RP2350);
 
@@ -39,10 +47,41 @@ enum {
 	CONNECTOR(SMLM_INPUT_NUMBER)
 	BUTTONS(SMLM_INPUT_NUMBER)
 	BOOT(SMLM_INPUT_NUMBER)
-	UNIT_LED
+	UNIT_LED,
+	UNIT_PANEL
 };
 
 SMLM_RP2040_OWN_LED_GENERATOR;
+
+#ifdef SMLM_READY_PANEL
+SMLM_HUB75_PANEL(panel);
+
+void
+smlm_rp2350_panel(void)
+{
+	smlm_hub75_interrupted(&panel_panel);
+}
+
+/*
+ * A feed is a look at the panel's list that finds it well, and there is none between two
+ * looks.  A list that stood still has left rows lit, so it ends in the forced reset, which
+ * turns the panel dark.  The loop sleeps for a second at the most, so two looks are at most
+ * a quarter of the watchdog's limit apart; and LOOK_US is far longer than a refresh.
+ */
+bool
+smlm_rp2350_panel_feeds(uint64_t now)
+{
+	enum { LOOK_US = SMLM_RP2040_TICK_HZ };
+	static uint64_t looked;
+
+	if (now - looked < LOOK_US)
+		return (false);
+	looked = now;
+	if (!smlm_hub75_look(&panel_panel))
+		smlm_rp2040_force_reset();
+	return (true);
+}
+#endif
 
 static const smlm_unit_t units[] = {
 	CONNECTOR(SMLM_PIN_UNIT)
@@ -50,6 +89,12 @@ static const smlm_unit_t units[] = {
 	BUTTONS(SMLM_INPUT_UNIT)
 	BOOT(SMLM_INPUT_UNIT)
 	SMLM_RP2040_OWN_LED_UNIT(UNIT_LED, LED_GPIO)
+#ifdef SMLM_READY_PANEL
+	[UNIT_PANEL] = {
+	    .pins = (const uint16_t[SMLM_PANEL_LINES]){ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+		10, 11, 12, 13 },
+	    .pin_count = SMLM_PANEL_LINES },
+#endif
 };
 
 static const smlm_device_t devices[] = {
@@ -58,6 +103,9 @@ static const smlm_device_t devices[] = {
 	BUTTONS(SMLM_INPUT_ENTRY)
 	BOOT(SMLM_RP2040_BUTTON_ENTRY)
 	SMLM_RP2040_OWN_LED_ENTRY(UNIT_LED, "LED", LED_GPIO)
+#ifdef SMLM_READY_PANEL
+	SMLM_HUB75_ENTRY(UNIT_PANEL, "HUB75", SMLM_PANEL_DARK, panel)
+#endif
 };
 
 const smlm_board_t smlm_board = {

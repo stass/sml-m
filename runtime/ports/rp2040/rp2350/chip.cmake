@@ -25,13 +25,14 @@ set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS)
 # The stack of the ready-made firmware, a little above its bound, and the memory
 # that a program may count on.
-set(SMLM_CHIP_READY_STACK 4608)
+set(SMLM_CHIP_READY_STACK 4800)
 set(SMLM_CHIP_READY_ARENA 430080)
 
-# What the port asks of pico-sdk for this chip alone.
+# What the port asks of pico-sdk for this chip alone, the last for the panel's block.
 set(SMLM_CHIP_SDK_INCLUDES
     ${SMLM_PICO_SDK}/src/common/boot_picobin_headers/include
-    ${SMLM_PICO_SDK}/src/common/boot_picoboot_headers/include)
+    ${SMLM_PICO_SDK}/src/common/boot_picoboot_headers/include
+    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include)
 
 # Puts into a firmware's first bytes what the boot ROM asks for there, the image
 # definition.

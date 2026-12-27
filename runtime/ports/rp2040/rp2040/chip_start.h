@@ -147,6 +147,13 @@ smlm_chip_before_reset(void)
 {
 }
 
+/* Whether the watchdog is fed at now: nothing on this chip stands against it. */
+[[gnu::always_inline]] static inline bool
+smlm_chip_feeds([[maybe_unused]] uint64_t now)
+{
+	return (true);
+}
+
 /*
  * What the watchdog rule needs before its decision: the crystal, which the ROM's
  * reboot waits for unbounded with the watchdog disarmed.  Starts it with the

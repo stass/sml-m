@@ -19,7 +19,7 @@ item(id: :rp2350_panel_lit_in_the_loader, title: "A panel on the Interstate 75 W
     watchdog or the ROM a pad may keep what it last was (datasheet 9.7), and the ROM of
     revision A4 isolates the pads before it resets their registers. Plan row P1.9 reads
     the line's level with the pads released and shows a latched row while the pads are in the
-    state of a reset; P1.10 measures what such a row shows through each kind of reset and in the
+    state of a reset; P1.10b measures what such a row shows through each kind of reset and in the
     loader. If the board holds the line high by itself, this question is moot and the panel is
     dark in hardware.
 

@@ -5043,7 +5043,10 @@ Run from repo root.
     the watchdog bounds a record that nobody takes); seeds that only the watchdog ends:
     `rp2350_sram_seed_early_fault`, `rp2350_sram_seed_no_counter`;
   * a ready-made firmware over another start (panel dark): `SMLM_READY_ENGINE` before
-    `smlm_rp2040_ready`; the Interstate's link gives the list of what runs once;
+    `smlm_rp2040_ready`. `SMLM_READY_PANEL` = the Interstate's table w/ `HUB75`; each feed of
+    the watchdog = a look (`smlm_rp2350_panel_feeds`, by `smlm_chip_feeds`): test build
+    `rp2350_ready_interstate75w_panel_test`, whose link gives the list of what runs once;
+    file: `make firmware-rp2350-panel-test`, never in a release (`rp2350_panel_lit_in_the_loader`);
   * panel of the Interstate 75 W: lines + the row that clears its latches = `rp2350/panel_lines.h`
     (startup sends it before the watchdog rule's decision, `SMLM_RP2350_PANEL`); block =
     `rp2350/hub75_block.[ch]` (PIO1, DMA channels 2 + 3; a list = 65 planes + a link that writes

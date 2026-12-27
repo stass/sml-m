@@ -89,8 +89,6 @@ foreach(case IN ITEMS picture picture_hang)
 	smlm_rp2350_link(${name} rp2350/test_panel.c panel_dark_console 110000000
 	    SMLM_RP2350_CASE_${case})
 	target_sources(${name} PRIVATE rp2350/hub75_block.c)
-	target_include_directories(${name} SYSTEM PRIVATE
-	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/ports/pins)
 	smlm_rp2040_bound(${name})
 endforeach()
@@ -103,10 +101,9 @@ target_link_libraries(smlm_rp2040_panel_dark_engine INTERFACE
     smlm_rp2040_panel_dark smlm_rp2040_engine)
 set(name rp2350_interstate75w_generators)
 smlm_rp2350_link(${name} rp2350/test_generators.c panel_dark_engine 60000000)
-target_sources(${name} PRIVATE rp2350/hub75_block.c
+set(smlm_rp2350_hub75 rp2350/hub75_block.c
     ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
-target_include_directories(${name} SYSTEM PRIVATE
-    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include)
+target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
 smlm_rp2040_bound(${name})
 
 # The seeds: an overrun on a stack whose limit is not set, after which the words
@@ -119,21 +116,30 @@ smlm_rp2350_case(rp2350_sram_seed_early_fault SRAM console fault
     SMLM_FAULT_CASE_undefined SMLM_RP2350_SEED_EARLY_FAULT)
 smlm_rp2350_case(rp2350_sram_seed_no_counter SRAM no_counter_console facts)
 
-# The ready-made firmwares.  The Interstate 75 W's, which has every driver, gives the
-# list of what runs once, and its start turns the panel dark.  The Pico 2's keeps in SRAM
-# what only a driver that it lacks runs.
+# The ready-made firmwares.  The Interstate 75 W's start turns the panel dark.  A test
+# build of it, which says so in its identity line and has a file of its own name, offers the
+# panel to programs too; it has every driver, so its link gives the list of what runs once,
+# and its two frames leave the arena less than the chip's floor.  The other two keep in SRAM
+# what only a driver that they lack runs.
 set(SMLM_READY_ENGINE panel_dark_engine)
-smlm_rp2040_derive_once(rp2350/board_interstate75w.c "Interstate 75 W")
+set(smlm_rp2350_panel_test rp2350/board_interstate75w.c ${smlm_rp2350_hub75})
+smlm_rp2040_derive_once("${smlm_rp2350_panel_test}" "Interstate 75 W panel test"
+    SMLM_READY_PANEL)
+smlm_rp2040_ready(ready_interstate75w_panel_test "${smlm_rp2350_panel_test}"
+    "Interstate 75 W panel test" SMLM_READY_PANEL)
+set_target_properties(rp2350_ready_interstate75w_panel_test PROPERTIES
+    SMLM_ARENA_BYTES 393216)
 smlm_rp2040_ready(ready_interstate75w rp2350/board_interstate75w.c
     "Interstate 75 W")
 unset(SMLM_READY_ENGINE)
 smlm_rp2040_ready(ready_pico2 rp2350/board_pico2.c "Raspberry Pi Pico 2")
-foreach(name IN ITEMS ready_in_ram ready_pico2 ready_interstate75w)
+foreach(name IN ITEMS ready_in_ram ready_pico2 ready_interstate75w
+    ready_interstate75w_panel_test)
 	smlm_rp2350_definition(rp2350_${name})
 endforeach()
-smlm_once_code_test(once_code_rp2350_ready_interstate75w
-    rp2350_ready_interstate75w ${smlm_rp2040_image} ${smlm_rp2040_running}
-    PLACED .boot,.load)
+smlm_once_code_test(once_code_rp2350_ready_interstate75w_panel_test
+    rp2350_ready_interstate75w_panel_test ${smlm_rp2040_image}
+    ${smlm_rp2040_running} PLACED .boot,.load)
 
 # What the checks refuse: a stack below its bound; a call from the first phase into
 # code that is not in SRAM yet; an image in SRAM that puts bytes into flash; and an
@@ -184,7 +190,6 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING})
 	target_compile_definitions(${name} PRIVATE ${test})
 	target_include_directories(${name} SYSTEM PRIVATE ${smlm_rp2040_includes}
-	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include
 	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pwm/include)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 	    ${smlm_chip_dir} ${smlm_core_dir} ${PROJECT_SOURCE_DIR}/ports/arm-m

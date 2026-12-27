@@ -1,0 +1,24 @@
+item(id: :panel_current_unbounded, title: "Nothing bounds the current of a HUB75 panel that a program lights wholly", severity: :medium) {
+  tag(name: :portability).
+  tag(name: :design).
+  body(text: """
+    A panel of 64 by 32 LEDs takes its current from what the program shows, and neither the
+    driver nor the firmware bounds it. Each of the panel's 384 outputs holds a current that the
+    panel's own resistors set, and at full value it is lit 0.89 of the time, by the driver's
+    clocks. The owner's panel has no data sheet here; at 10 mA for an output, a guess, a white
+    picture takes about 3.4 A at 5 V, and examples/flames, by computation of its first 1,500
+    pictures, 12 percent of that on the mean and 15 at the most: 0.4 to 0.5 A. A program of its
+    colors alone could reach 37 percent, 1.3 A. On the Interstate 75 W board and panel share the
+    USB socket, so a white picture on a laptop's port can take the board's own supply down, or
+    have the port cut it off.
+
+    Proposed, not built: the board's table states the most light of a frame, as a sum over the
+    colors of all pixels. The driver keeps the sum of the program's frame as set changes it, one
+    subtraction and one addition for a pixel, and a show whose sum is above the bound has every
+    plane lit for a shorter time, in the proportion, so that the picture is dimmer and its
+    colors stay. A project file's line for the strip can raise the bound where the panel has a
+    supply of its own. Against a refusal of such a show: a program that is right on one
+    supply would fail on another. Plan row P1.10b measures the current of a picture first, with
+    a meter in the panel's supply.
+  """).
+}

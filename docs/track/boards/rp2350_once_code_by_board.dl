@@ -1,0 +1,12 @@
+item(id: :rp2350_once_code_by_board, title: "No check says which start-only code the RP2350's two offered firmwares keep in SRAM", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The list of the code that runs once, which the build leaves in flash, is derived from the
+    Interstate 75 W's test build with its panel, which has every driver of the chip, and only
+    that firmware is checked against it. The firmware of the Pico 2 and that of the Interstate
+    75 W without its panel keep in SRAM what only a driver that they lack runs: 196 bytes, the
+    clearing of memory, on the Pico 2 when it was seen. Nothing but the floor of a program's memory
+    bounds it. That such code runs from flash is no risk: the stack bound refuses it in each.
+    It ends for the Pico 2 once its table has the color LEDs' strips; then the check can take both.
+  """).
+}

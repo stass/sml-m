@@ -259,7 +259,9 @@ smlm_rp2040_now_us(void)
 void
 smlm_rp2040_feed(void)
 {
-	if (smlm_rp2040_now_us() < smlm_rp2040_run_deadline_us)
+	const uint64_t now = smlm_rp2040_now_us();
+
+	if (now < smlm_rp2040_run_deadline_us && smlm_chip_feeds(now))
 		watchdog_hw->load = SMLM_CHIP_WATCHDOG_LIMIT;
 }
 
