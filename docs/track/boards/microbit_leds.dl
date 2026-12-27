@@ -22,8 +22,12 @@ item(id: :microbit_leds, title: "Whether the micro:bit V2's LEDs keep still on a
     over 4,000 turns: a turn of 2.64 to 3.42 ms beside the computing process, 5,900 instructions a
     turn. On the owner's board, 26 December 2026, it ran beside that process, and the owner said that
     it works; the points above were asked and not answered one by one.
+    Measured on the owner's board on 27 December 2026, by the engine's clock over 20,000 rows, with
+    the library: beside the process that computes the longest row lasted 3.5 to 4 ms, and no more than
+    1 in 100 lasted 3.25 ms; under a stream of pictures the longest lasted 4 to 5 ms, more than 1 in
+    100 lasted 3.5 ms, and no more than 1 in 100 lasted 4 ms.
     Brightness has no levels: that would need a wave within a row's turn.
   """).
-  idea(name: :firmware_scan, claim: "A process of the engine flickers beside one that computes, so the scan has to be a timer's above the engine; examples/heart on the board settles it", verdict: :untested, evidence: "").
+  idea(name: :firmware_scan, claim: "A process of the engine flickers beside one that computes, so the scan has to be a timer's above the engine; examples/heart on the board settles it", verdict: :untested, evidence: "Beside a process that computes a row lasts at most 4 ms for its 3, by the clock; whether a person sees anything of that is still open.").
   tag(name: :design).
 }
