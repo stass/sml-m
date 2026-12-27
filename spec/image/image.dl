@@ -21,7 +21,8 @@ constant(name: :max_sections, value: 32).   # at most 32 sections
 # The values of a version 1 header. The magic is the ASCII bytes SMLM, stated
 # as the little-endian u32 they are: 0x53 S, 0x4D M, 0x4C L, 0x4D M from the
 # lowest byte up, since every multibyte integer of the format is
-# little-endian. Version 1 defines one feature bit, `settings_feature`. The two
+# little-endian. Version 1 defines two feature bits, `settings_feature` and
+# `text_feature`. The two
 # version numbers identify the instruction set that an image's code relies on: a change of
 # spec/isa's table raises the minor version, and so does a change of a layout
 # that a load reads, so that an image built before the change is refused.
@@ -43,6 +44,10 @@ constant(name: :greatest_needs, value: 12).          # the devices of one proces
 # The bit of the header's required features that an image with settings sets,
 # and no other image (part 8).
 constant(name: :settings_feature, value: 1).
+# The bit that an image sets whose program says texts, and no other image (part 8).
+constant(name: :text_feature, value: 2).
+forbid features_share_a_bit if
+  constant(name: :settings_feature, value: a), constant(name: :text_feature, value: b), band(a, b) != 0.
 # The greatest length of a parameter that is a string of bytes, which a kind's
 # declaration and a firmware's table of kinds stay within.
 constant(name: :greatest_string_bytes, value: 255).
@@ -56,7 +61,18 @@ constant(name: :least_name_byte, value: 0x21).
 constant(name: :greatest_name_byte, value: 0x7e).
 # The bytes of a mailbox record beside its message, which is padded to whole
 # words: spec/budget's message_framing.
-constant(name: :record_framing_bytes, value: 12).
+constant(name: :record_framing_bytes, value: f) if text_figure(name: :framing_bytes, value: f).
+# The ring of a text queue: at least one that holds the longest record, framed
+# and padded as a mailbox's, and at most the build's, which bounds the texts of
+# one report. The build's own is one that is admitted.
+constant(name: :least_text_ring_bytes, value: f + w * ((k + w - 1) / w)) if
+  text_figure(name: :framing_bytes, value: f), text_figure(name: :kept_bytes, value: k),
+  bound(id: :word_bytes, n: w).
+constant(name: :greatest_text_ring_bytes, value: q) if text_figure(name: :queue_bytes, value: q).
+forbid built_text_queue_refused if
+  constant(name: :least_text_ring_bytes, value: l), constant(name: :greatest_text_ring_bytes, value: q), q < l.
+forbid built_text_queue_refused if
+  constant(name: :greatest_text_ring_bytes, value: q), bound(id: :word_bytes, n: w), q mod w != 0.
 # The bytes of a ring set aside for the marker of each registration slot of a
 # class, a word: spec/budget's marker_bytes.
 constant(name: :marker_bytes, value: 4).
@@ -69,7 +85,7 @@ constant(name: :first_generation, value: 0).
 # new digest. A digest restated beside the old version passes, so the two
 # stand on one line, where such an edit shows.
 relation instruction_set(minor: 0..255, table: string) one.
-instruction_set(minor: 33, table: "3d493c17a3dd87e50da990884d86b6b966264c94e76e92eee3fbb5d2d1de02b3").
+instruction_set(minor: 34, table: "8556c3e65089e138b216768fba95a6419101d15a5688fb6b2103c62047440d0b").
 
 # A fixed-size record layout: the header and the directory record.
 relation layout(name: symbol, bytes: integer) lone per name.
@@ -1131,10 +1147,11 @@ first_figure_refusal(image: i, rule: x) if
 # is handed, the needs of a class together and the classes in their order, each
 # class counting its own, and behind them one for each setting, a need of the
 # app itself; then the names of the needs, one after another; and last the
-# requests that some of the needs carry, one after another too. The count of
-# settings stands ahead of the table of needs, in an image that sets
-# `settings_feature` and in no other. The section holds nothing else, so its
-# size is that of the seven. A class is started, with `start` processes that
+# requests that some of the needs carry, one after another too. Between the
+# restarts and the needs stand the ring of the app's text queue, in an image that
+# sets `text_feature` and in no other, and behind it the count of settings, in one
+# that sets `settings_feature` and in no other. The section holds nothing else, so
+# its size is that of the eight. A class is started, with `start` processes that
 # start when the app does and no further slot, or spawned, with `start` zero
 # and at least one slot; a spawned class has the descriptor of what a `spawn`
 # hands its process, `unit` like any other, and a started one has none. Every
@@ -1185,6 +1202,15 @@ fault_policy(name: :restart_app, id: 3).
 relation exit_policy(name: symbol, id: 1..2) lone per name, lone per id.
 exit_policy(name: :stop,    id: 1).
 exit_policy(name: :restart, id: 2).
+
+# The text queue of an app: what its program says waits there for the host. The
+# build writes it for a program that has an instruction which says a text (the
+# rule `text_without_queue` of spec/isa) and for no other, so an image without one
+# holds no byte for it. An app that states a queue and says nothing wastes its
+# own memory, which no rule guards.
+layout(name: :app_text, bytes: 4) {
+  field(name: :ring_bytes, offset: 0, size: 4, type: :u32, meaning: "Bytes of the ring that holds the records.").
+}
 
 # The settings of an app: devices that are configured with those of its classes
 # and that no process is handed, so they are no argument words of a class.
@@ -1273,7 +1299,7 @@ process_memory(name: :normal, id: 2).
 # stated_figures): tried before anything is reserved, in the order of
 # `rank`, one on a class, a restart or a need at the least entry that breaks it. The entry function and its
 # frame are the body's (spec/isa, class_rule).
-relation quota_rule(name: symbol, rank: 1..28, place: place)
+relation quota_rule(name: symbol, rank: 1..29, place: place)
   lone per name, lone per rank.
 quota_rule(name: :quota_section_size,       rank: 1, place: :section).
 quota_rule(name: :message_limit_out_of_range, rank: 2, place: :section).
@@ -1297,12 +1323,13 @@ quota_rule(name: :restart_window_zero,      rank: 19, place: :restart).
 quota_rule(name: :class_needs_too_many,     rank: 20, place: :class).
 quota_rule(name: :class_needs_without_one_process, rank: 21, place: :class). # a device has one holder, which starts with the app
 quota_rule(name: :settings_out_of_range,    rank: 22, place: :section). # a count of none, which the feature bit says there are, or past greatest_needs
-quota_rule(name: :need_name_empty,          rank: 23, place: :need). # a name that ends where it starts, before that, or past the names
-quota_rule(name: :need_name_repeated,       rank: 24, place: :need).
-quota_rule(name: :request_size,             rank: 25, place: :need). # not its header, values, name and strings, or past the requests
-quota_rule(name: :request_name_length,      rank: 26, place: :need).
-quota_rule(name: :request_name_character,   rank: 27, place: :need).
-quota_rule(name: :need_kind_unknown,        rank: 28, place: :need). # the table of kinds has none of the identification
+quota_rule(name: :text_queue_out_of_range,  rank: 23, place: :section). # a ring that does not hold the longest record, is larger than the build's, or is not in whole words
+quota_rule(name: :need_name_empty,          rank: 24, place: :need). # a name that ends where it starts, before that, or past the names
+quota_rule(name: :need_name_repeated,       rank: 25, place: :need).
+quota_rule(name: :request_size,             rank: 26, place: :need). # not its header, values, name and strings, or past the requests
+quota_rule(name: :request_name_length,      rank: 27, place: :need).
+quota_rule(name: :request_name_character,   rank: 28, place: :need).
+quota_rule(name: :need_kind_unknown,        rank: 29, place: :need). # the table of kinds has none of the identification
 
 # What a case states: the header's count of classes, the message limit, the
 # range of the shared heap, the count of restarts, and the entries of both
@@ -1349,6 +1376,8 @@ relation need_entry(image: image, index: 0..65535, kind: string, name_end: 0..42
   lone per (image, index).
 # The count of settings, in an image whose header sets the feature bit.
 relation setting_count(image: image, count: 0..4294967295) lone per image.
+# The ring of the text queue, in an image whose header sets the feature bit.
+relation text_queue(image: image, ring_bytes: 0..4294967295) lone per image.
 relation class_need_count(image: image, count: integer) lone per image.
 class_need_count(image: i, count: n) if class_count(image: i), n = sum(k) { class_needs(image: i, needs: k) }.
 relation need_count(image: image, count: integer) lone per image.
@@ -1437,7 +1466,8 @@ quota_breach(image: i, rule: :quota_section_size) if
   layout(name: :class_restart, bytes: f), layout(name: :process_need, bytes: g),
   need_count(image: i, count: n), names_end(image: i, bytes: m), requests_end(image: i, bytes: q),
   layout(name: :app_settings, bytes: a), s = count { setting_count(image: i) },
-  b != h + c * e + r * f + s * a + n * g + m + q.
+  layout(name: :app_text, bytes: x), t = count { text_queue(image: i) },
+  b != h + c * e + r * f + t * x + s * a + n * g + m + q.
 # The names end where the last need's does.
 relation names_end(image: image, bytes: integer) lone per image.
 names_end(image: i, bytes: 0) if class_count(image: i), not need_entry(image: i).
@@ -1529,6 +1559,12 @@ quota_breach_at(image: i, rule: :class_needs_without_one_process, index: x) if
 quota_breach(image: i, rule: :settings_out_of_range) if setting_count(image: i, count: 0).
 quota_breach(image: i, rule: :settings_out_of_range) if
   setting_count(image: i, count: n), constant(name: :greatest_needs, value: m), n > m.
+quota_breach(image: i, rule: :text_queue_out_of_range) if
+  text_queue(image: i, ring_bytes: b), constant(name: :least_text_ring_bytes, value: l), b < l.
+quota_breach(image: i, rule: :text_queue_out_of_range) if
+  text_queue(image: i, ring_bytes: b), constant(name: :greatest_text_ring_bytes, value: g), b > g.
+quota_breach(image: i, rule: :text_queue_out_of_range) if
+  text_queue(image: i, ring_bytes: b), bound(id: :word_bytes, n: w), b mod w != 0.
 quota_breach_at(image: i, rule: :need_name_empty, index: 0) if
   need_entry(image: i, index: 0, name_end: 0).
 quota_breach_at(image: i, rule: :need_name_empty, index: x) if

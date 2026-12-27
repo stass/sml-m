@@ -99,6 +99,7 @@ size(name: :pool_block_meta, bytes: 48).
 size(name: :restart_time, bytes: 8).      # a clock value
 size(name: :device_row, bytes: 24).      # 24 + 8 = 32 for a kind of one parameter
 size(name: :row_value, bytes: 8).
+size(name: :text_queue_base, bytes: 48).
 
 # --- App sensor ------------------------------------------------------------
 

@@ -58,6 +58,7 @@ A facts file states the relations below and nothing else. The rows of one app ar
 | `heap_reserve`, `object_header`, `max_object` | The offset-zero reservation of the heap (4), the header of an object (4) and the largest object without its header (1,024: 256 words). |
 | `app_control_base`, `handle`, `process_entry` | App control is the base plus one handle per route, plus one process-table entry per slot. |
 | `device_row`, `row_value` | The row of a bound device is the first plus one value for each parameter of its kind and as many whole ones as its strings fill together. Stand-ins: 24 + 8 = 32 for a kind of one parameter, so that a demo app, whose devices and routes are four, has 1,280 + 4 x 32 + 2 x 64 = 1,536 of app control and rows. |
+| `text_queue_base` | A text queue without its ring: 48 bytes of the counts and the ring's own words, by the probe of the step (design 39, "Costs"). |
 | `mark_stack_entry` | One entry of the collector's mark stack. Stand-in: 8, so 32 entries take 256 bytes as in section 16. |
 | `request_record` | Metadata of one request slot. |
 | `transfer_record`, `doorbell_record` | One transfer record, and one record of a driver's event ring. |
@@ -82,6 +83,7 @@ The slot limit of a sendable type (nine) and the other limits of a type are `spe
 | | `max_message_bytes` | `max_message_bytes`, 1 to 256 |
 | | `pending_io` | `pending_io`: request slots, shared by the app's processes |
 | `app_cap` | `app`, `fuel_per_period` | `fuel_per_period`: the app's cap, fuel per configured period (`engine_config period_ms`), at least MAXSTEP. The key may be left out: an app without the row is uncapped (section 11). |
+| `text_queue` | `app` | No key: a row for an app whose program says anything. Its ring is the one figure that the build writes, `text_queue_bytes` (design 39), which `spec/image` holds to the longest record. It is settled before the heaps share the default memory, and is the line `text_queue` of the app's reservation with `text_queue_base`. |
 | `need` | `id` | Assigned by the tool, unique in the build, for example `sensor_thermo` |
 | | `app`, `name`, `owner` (`field`, `app`), `index`, `kind` | Not a key of the manifest: a need of the image, the `[app] id` from the head of the block, its owner, a class's field or for a setting the app, the name of the field that holds the device or the setting's key, the need's place in the image's order and its kind, which the firmware has (section 13 "Load and replay") |
 | `request` | `need`, `name`, `identity` | The need's line of `[devices]`, as the image carries it: the printed name, and the identity, the values that make it written out, empty where the kind names none. At most one row per need (section 13 "Choosing a device") |

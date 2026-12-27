@@ -96,7 +96,7 @@ let commutative (opcode : Isa.opcode) =
   | Opcode_send | Opcode_sends | Opcode_recv | Opcode_recvr | Opcode_self
   | Opcode_whereis | Opcode_recvby | Opcode_due | Opcode_timer | Opcode_cancel | Opcode_expect
   | Opcode_reply | Opcode_device | Opcode_open | Opcode_close | Opcode_sleep | Opcode_watch
-  | Opcode_spawn | Opcode_monitor
+  | Opcode_spawn | Opcode_monitor | Opcode_log
   | Opcode_buildw | Opcode_truncw | Opcode_ldeh | Opcode_ldehs | Opcode_steh | Opcode_ldby ->
       false
 

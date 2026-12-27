@@ -17,7 +17,8 @@ class BudgetTest < Minitest::Test
   DIR = __dir__
   RULES = File.join(DIR, "budget.dl")
   POLICY = File.join(DIR, "policy.dl")
-  PROGRAM = Strata.program(files: [POLICY, RULES])
+  PROGRAM_TEXT = File.join(DIR, "..", "isa", "program_text.dl")
+  PROGRAM = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES])
   BINDING = File.join(DIR, "binding.dl")
 
   KIB = 1024
@@ -925,7 +926,7 @@ class BudgetTest < Minitest::Test
   # The specification with each admitted app as a finding too, since the rows
   # of a configuration with findings cannot be read otherwise: an app that is
   # neither admitted nor refused would show in nothing.
-  ADMISSIONS = Strata.program(files: [POLICY, RULES], text: "forbid admits if admitted(app: a).")
+  ADMISSIONS = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES], text: "forbid admits if admitted(app: a).")
 
   def edited_findings(*steps)
     findings(edited(steps, "record", ADMISSIONS.database(files: [File.join(DIR, "cases", "manifest_example.dl")])))
@@ -1080,7 +1081,7 @@ class BudgetTest < Minitest::Test
     refute_empty findings(edited([*self.class.asks_strip(300), room], "strip"))
     seeded = File.read(RULES).sub("bytes: n * c) if", "bytes: 0 * n * c) if")
     refute_equal File.read(RULES), seeded
-    base = Strata.program(files: [POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    base = Strata.program(files: [PROGRAM_TEXT, POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
     assert_empty findings(edited([*self.class.asks_strip(300), room], "strip", base))
   end
 
@@ -1147,7 +1148,7 @@ class BudgetTest < Minitest::Test
   DL
 
   def handed(*steps, text: "")
-    checked = Strata.program(files: [POLICY, RULES], text: "#{HANDED}#{text}")
+    checked = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES], text: "#{HANDED}#{text}")
     findings(edited(steps, "handed", checked.database(files: [File.join(DIR, "cases", "manifest_example.dl")])))
   end
 
@@ -1268,7 +1269,7 @@ class BudgetTest < Minitest::Test
 
   # A program with binding.dl, and a variant's file if one is named.
   BINDING_PROGRAMS = Hash.new do |programs, variant|
-    files = [POLICY, RULES, BINDING, *(File.join(DIR, "variant_#{variant}.dl") unless variant == :design)]
+    files = [PROGRAM_TEXT, POLICY, RULES, BINDING, *(File.join(DIR, "variant_#{variant}.dl") unless variant == :design)]
     programs[variant] = Strata.program(files: files)
   end
 
@@ -1662,6 +1663,22 @@ class BudgetTest < Minitest::Test
         row.slots * (row.stack_bytes + row.scratch_bytes + row.mailbox_bytes + row.heap_space_bytes)
       end
       assert_includes (90_112 - 4 * slots.sum + 4)..90_112, total, slots.inspect if share > 8192
+    end
+  end
+
+  # A line said by any class takes one queue of the app: the build's figure comes
+  # out of what the heaps share, and its ring with its own words out of the
+  # arena. An app that says nothing reserves no byte more.
+  def test_a_text_queue_is_settled_before_the_heaps
+    [[1], [1, 1, 1]].each do |slots|
+      says = ->(share) { sharing(slots, share).with(text: "text_queue(app: :sensor).", name: "says") }
+      share = (90_112 - (slots.size * 5632) - 512) / slots.size / 4 * 4
+      model = says.(share).check!
+      assert_equal 512, model.fetch(:class_default, name: :text_queue_bytes).value
+      assert_equal 560, model.fetch(:app_line, app: :sensor, line: :text_queue).bytes
+      silent = sharing(slots, (90_112 - (slots.size * 5632)) / slots.size / 4 * 4).check!
+      assert_empty silent.rows(:app_line, line: :text_queue).to_a
+      assert_equal [:heap_not_the_share], findings(says.(share + 4)).map(&:first).uniq
     end
   end
 

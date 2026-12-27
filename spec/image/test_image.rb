@@ -13,6 +13,7 @@ class TestImage < Minitest::Test
   DIR = __dir__
   RULES = ImageSamples::RULES
   CODE_UNIT = ImageSamples::CODE_UNIT
+  PROGRAM_TEXT = ImageSamples::PROGRAM_TEXT
   PROGRAM = ImageSamples.program
 
   def case_file(name) = File.join(DIR, "cases", "#{name}.dl")
@@ -20,7 +21,7 @@ class TestImage < Minitest::Test
   # Cases state image, image_header, record and function_word, which image.dl
   # does not state, so they are loaded as facts sources.
   def db(*names, patch: nil)
-    program = patch ? Strata.program(files: [CODE_UNIT, ImageSamples::OBJECT, ImageSamples::ENTRY], text: patch.call(File.read(RULES))) : PROGRAM
+    program = patch ? Strata.program(files: [CODE_UNIT, PROGRAM_TEXT, ImageSamples::OBJECT, ImageSamples::ENTRY], text: patch.call(File.read(RULES))) : PROGRAM
     program.database(files: names.map { case_file(_1) })
   end
 
@@ -97,7 +98,7 @@ class TestImage < Minitest::Test
   # The SHA-256 of those rows, with text read in place of isa.dl when given.
   # The rows of a relation are sorted, so the order of the facts does not count.
   def instruction_table_digest(text = File.read(IsaSamples::RULES))
-    program = Strata.program(files: [IsaSamples::CODE_UNIT, IsaSamples::OBJECT], text:, name: "isa.dl")
+    program = Strata.program(files: [IsaSamples::CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::OBJECT], text:, name: "isa.dl")
     model = program.database.check!
     lines = INSTRUCTION_TABLE.flat_map { |relation| model.rows(relation).map { row_text(relation, _1) }.sort }
     Digest::SHA256.hexdigest(lines.join)
@@ -702,7 +703,7 @@ class TestImage < Minitest::Test
     image = File.read(RULES)
     image = image.sub(*image_edit) if image_edit
     image = image.sub(*image_edit2) if image_edit2
-    Strata.program(files: [CODE_UNIT], text: "#{object}\n#{File.read(ImageSamples::ENTRY)}\n#{image}").database.check.findings.map { summary(_1) }
+    Strata.program(files: [CODE_UNIT, PROGRAM_TEXT], text: "#{object}\n#{File.read(ImageSamples::ENTRY)}\n#{image}").database.check.findings.map { summary(_1) }
   end
 
   def test_object_constraints
@@ -872,7 +873,7 @@ class TestImage < Minitest::Test
     rules = File.read(RULES)
                 .sub("rank: 5, place: :constant, checked_by: :admission", "rank: 7, place: :constant, checked_by: :admission")
                 .sub("rank: 7, place: :constant, checked_by: :verifier", "rank: 5, place: :constant, checked_by: :verifier")
-    m = Strata.program(files: [CODE_UNIT, ImageSamples::OBJECT, ImageSamples::ENTRY], text: rules)
+    m = Strata.program(files: [CODE_UNIT, PROGRAM_TEXT, ImageSamples::OBJECT, ImageSamples::ENTRY], text: rules)
               .database(text: ImageSamples.form_image(:f, **ImageSamples.constant_samples.fetch(:verifier_and_admission)),
                         name: "form").check!
     assert_equal [:constant_count_out_of_range], m.rows(:first_constant_refusal).map(&:rule)
@@ -991,7 +992,7 @@ class TestImage < Minitest::Test
     entry = File.read(ImageSamples::ENTRY)
                 .sub("rank: 2, place: :arena_class,   reads: 0", "rank: 3, place: :arena_class,   reads: 0")
                 .sub("rank: 3, place: :catalog_entry, reads: 1", "rank: 2, place: :catalog_entry, reads: 1")
-    program = Strata.program(files: [CODE_UNIT, ImageSamples::OBJECT], text: [entry, File.read(RULES)])
+    program = Strata.program(files: [CODE_UNIT, PROGRAM_TEXT, ImageSamples::OBJECT], text: [entry, File.read(RULES)])
     assert_equal [[:violation, :image_read_before_storage_decided, { x: 2, y: 3 }]],
                  program.database.check.findings.map { summary(_1) }
   end
@@ -1086,15 +1087,17 @@ class TestImage < Minitest::Test
   # pairs of the settings and `setting_count` the count that the section states of
   # them, null for an image without the feature. The table of kinds holds KINDS.
   # `largest` are the figures of the image's descriptors, one of unit alone, and
-  # `shared_heap` the share and the least heap that the app states.
+  # `shared_heap` the share and the least heap that the app states. `text_ring` is
+  # the ring of its text queue, null for an image without that feature.
   KINDS = %w[0011223344556677 8899aabbccddeeff].freeze
 
   def class_text(classes, restarts = [], needs: {}, ends: {}, requests: {}, count: classes.size, restart_count: restarts.size,
-                 bytes: nil, limit: 64, shared_heap: [0, 0], settings: [], setting_count: settings.empty? ? nil : settings.size, largest: [0])
+                 bytes: nil, limit: 64, shared_heap: [0, 0], settings: [], setting_count: settings.empty? ? nil : settings.size, largest: [0], text_ring: nil)
     entries = needs.sort.flat_map(&:last) + settings
     name_ends = entries.each_index.map { |x| ends.fetch(x, entries[..x].sum { |_, name| name.bytesize }) }
     asked, requests_end = request_rows(entries.size, requests)
-    bytes ||= 12 + (36 * classes.size) + (12 * restarts.size) + (16 * entries.size) + (name_ends.last || 0) + requests_end + (setting_count ? 4 : 0)
+    bytes ||= 12 + (36 * classes.size) + (12 * restarts.size) + (16 * entries.size) + (name_ends.last || 0) + requests_end +
+                [setting_count, text_ring].compact.size * 4
     rows = classes.each_with_index.map do |c, x|
       "class_entry(image: :classes, index: #{x}, #{c.map { |k, v| "#{k}: #{v}" }.join(", ")})."
     end
@@ -1107,6 +1110,7 @@ class TestImage < Minitest::Test
     end
     rows += asked
     rows << "setting_count(image: :classes, count: #{setting_count})." if setting_count
+    rows << "text_queue(image: :classes, ring_bytes: #{text_ring})." if text_ring
     rows << "descriptor_count(image: :classes, count: #{largest.size})."
     rows += largest.each_with_index.map { |n, d| "descriptor_largest(image: :classes, number: #{d}, bytes: #{n})." }
     rows += KINDS.map { "known_kind(identification: #{_1.inspect})." }
@@ -1338,8 +1342,9 @@ class TestImage < Minitest::Test
                   [17, :spawned_class_restarts, :restart], [18, :restart_limit_out_of_range, :restart],
                   [19, :restart_window_zero, :restart], [20, :class_needs_too_many, :class],
                   [21, :class_needs_without_one_process, :class], [22, :settings_out_of_range, :section],
-                  [23, :need_name_empty, :need], [24, :need_name_repeated, :need], [25, :request_size, :need],
-                  [26, :request_name_length, :need], [27, :request_name_character, :need], [28, :need_kind_unknown, :need]],
+                  [23, :text_queue_out_of_range, :section],
+                  [24, :need_name_empty, :need], [25, :need_name_repeated, :need], [26, :request_size, :need],
+                  [27, :request_name_length, :need], [28, :request_name_character, :need], [29, :need_kind_unknown, :need]],
                  db.check!.rows(:quota_rule).sort_by(&:rank).map { [_1.rank, _1.name, _1.place] }
   end
 
@@ -1498,6 +1503,33 @@ class TestImage < Minitest::Test
     assert_equal [2, 3], m.rows(:setting).map(&:need).sort
     assert_equal [0, 1], m.rows(:need_of).map(&:need).sort
     assert_equal [[0, 1], [1, 1]], m.rows(:class_device_words).map { [_1.index, _1.words] }.sort
+  end
+
+  # A text queue: the figure of the build and the least, in an app without a
+  # class and in one with settings; a ring that cannot hold the longest record or
+  # is not in whole words, or is larger than the build's; and a section without its four bytes.
+  # Seeded failure: a least ring that forgets the byte which tells a cut, 112.
+  def test_text_queues
+    led = [KINDS[0], "led"]
+    [116, 512].each do |ring|
+      assert_equal [[], [], true], class_verdict([GOOD_CLASS], text_ring: ring), ring
+      assert_equal [[], [], true], class_verdict([], text_ring: ring), ring
+      assert_equal [[], [], true], class_verdict([GOOD_CLASS], needs: { 0 => [led] }, settings: [led], text_ring: ring), ring
+    end
+    [0, 112, 510, 516, 8192].each do |ring|
+      assert_equal [[:text_queue_out_of_range], [:text_queue_out_of_range], false], class_verdict([GOOD_CLASS], text_ring: ring), ring
+    end
+    assert_equal [[:quota_section_size], [:quota_section_size], false], class_verdict([GOOD_CLASS], text_ring: 512, bytes: 48)
+  end
+
+  # Each figure of the text queue that another fact fixes, broken alone.
+  def test_text_queue_figures
+    edit = ->(from, to) { findings(patch: ->(text) { text.sub(from) { to } }) }
+    assert_equal [:features_share_a_bit], edit.("name: :text_feature, value: 2", "name: :text_feature, value: 1").map { _1[1] }
+    [112, 510].each do |ring|
+      built = edit.("bytes, value: q) if text_figure(name: :queue_bytes, value: q).", "bytes, value: #{ring}).")
+      assert_equal [:built_text_queue_refused], built.map { _1[1] }, ring
+    end
   end
 
   # Each rule on settings, broken alone.

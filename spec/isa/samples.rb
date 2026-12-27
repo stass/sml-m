@@ -14,6 +14,7 @@ module IsaSamples
   DIR = __dir__
   RULES = File.join(DIR, "isa.dl")
   CODE_UNIT = File.join(DIR, "code_unit.dl")
+  PROGRAM_TEXT = File.join(DIR, "program_text.dl")
   OBJECT = File.join(DIR, "..", "layout", "object.dl")
 
   # The cases that state programs, each a file of cases/ except
@@ -32,7 +33,7 @@ module IsaSamples
 
   # The cases of rows that the runtime has no step for: their opcodes are
   # undefined in its table, so no vector is made of them.
-  STEPLESS_CASES = %w[].freeze
+  STEPLESS_CASES = %w[said_texts].freeze
 
   # The cases whose programs have needs: the runtime judges them against the
   # kinds of the case, so their vectors are a list of their own too.
@@ -82,6 +83,12 @@ module IsaSamples
     monitor_address_past_frame: [[:recode, 0, "EC FF 00 02 00", 1]],
     monitor_message_past_frame: [[:recode, 0, "EC 04 05 03 00"]],
     monitor_descriptor_unknown: [[:recode, 0, "EC 04 05 09 00"]]
+  }.freeze
+
+  # The refused forms of a program of the case said_texts, as those above, and
+  # one of the other program there, whose image states no queue.
+  TEXT_SAMPLES = {
+    said_view_past_frame: [[:recode, 2, "ED 04"]]
   }.freeze
 
   # The refused forms of a program of the case timers, as those above.
@@ -437,6 +444,8 @@ module IsaSamples
     **REPLY_SAMPLES.to_h { |name, edits| [name, ["replies", :replies, edits]] },
     **SPAWN_SAMPLES.to_h { |name, edits| [name, ["spawns", :spawns, edits]] },
     **MONITOR_SAMPLES.to_h { |name, edits| [name, ["monitors", :monitors, edits]] },
+    **TEXT_SAMPLES.to_h { |name, edits| [name, ["said_texts", :says, edits]] },
+    said_without_queue: ["said_texts", :silent, [[:recode, 0, "ED 00"]]],
     **DEVICE_SAMPLES.to_h { |name, edits| [name, ["devices", :devices, edits]] },
     **SCOPED_CALL_SAMPLES.to_h { |name, edits| [name, ["devices", :scoped_calls, edits]] },
     closure_calls_call_past_frame: ["closure_calls", :closure_calls, [[:recode, 0, "23 02"]]],
@@ -449,7 +458,7 @@ module IsaSamples
 
   module_function
 
-  def program = @program ||= Strata.program(files: [CODE_UNIT, OBJECT, RULES])
+  def program = @program ||= Strata.program(files: [CODE_UNIT, PROGRAM_TEXT, OBJECT, RULES])
 
   # The database of the named cases: each a file of cases/, except
   # float_vectors, whose text FloatVectors lays out from the vectors file

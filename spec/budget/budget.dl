@@ -61,6 +61,7 @@ size_name(id: :pool_block_meta).        # pool metadata of one block
 size_name(id: :restart_time).           # one time of a restart history, a clock value
 size_name(id: :device_row).             # the row of a bound device without its values
 size_name(id: :row_value).              # one value of a row
+size_name(id: :text_queue_base).        # a text queue without its ring
 
 # The guard reserve, the number of region marks, the number of mark-stack
 # entries and the period are engine configuration.
@@ -165,6 +166,7 @@ placement(line: :app_control, memory: :normal, part: :app).
 placement(line: :request_metadata, memory: :normal, part: :app).
 placement(line: :guard, memory: :normal, part: :app).
 placement(line: :restart_history, memory: :normal, part: :app).
+placement(line: :text_queue, memory: :normal, part: :app).
 placement(line: :device_rows, memory: :normal, part: :app).
 placement(line: :device_places, memory: :normal, part: :app).
 placement(line: :engine_tables, memory: :normal, part: :engine).
@@ -370,6 +372,11 @@ relation entry(app: app, number: 1..65535, position: 1..65535,
                required: boolean)
   one per app, lone per number, lone per position, in app(app).
 
+# The ring in which what the app's program says waits for the host: a row for an
+# app whose program says something, and no key of a file. Its size is the build's
+# `text_queue_bytes`.
+relation text_queue(app: app) in app(app).
+
 # Who a need belongs to: the field of a class's record, whose process is
 # handed the device, or the app, and then the need is a setting: its device is
 # configured, and no process is handed it.
@@ -469,6 +476,7 @@ class_default(name: :least_heap_space_bytes, value: 8192).
 class_default(name: :default_scratch_bytes, value: 1024).
 class_default(name: :default_mailbox_bytes, value: 512).
 class_default(name: :default_registrations, value: 4).
+class_default(name: :text_queue_bytes, value: n) if text_figure(name: :queue_bytes, value: n). # isa/program_text.dl
 # @end defaults
 
 # A class whose file leaves heap_space_bytes out. Its column holds the share.
@@ -485,11 +493,16 @@ settled_sizes(process: p, bytes: s * (k + c + m)) if
   process(id: p, slots: s, stack_bytes: k, scratch_bytes: c, mailbox_bytes: m),
   heap_left_out(process: p).
 
+# The size that an app settles beside its classes', none where it says nothing.
+relation text_ring(app: app, bytes: integer) lone per app.
+text_ring(app: a, bytes: n) if text_queue(app: a), class_default(name: :text_queue_bytes, value: n).
+text_ring(app: a, bytes: 0) if app(id: a), not text_queue(app: a).
+
 # The heap of each slot that shares: what the settled sizes leave of the default
 # memory, divided equally and rounded down to whole words, or the least heap.
 relation shared_heap(app: app, slots: integer, bytes: integer) lone per app.
-shared_heap(app: a, slots: n, bytes: max(l, (d - b) / (n * w) * w)) if
-  app(id: a),
+shared_heap(app: a, slots: n, bytes: max(l, (d - b - t) / (n * w) * w)) if
+  text_ring(app: a, bytes: t),
   b = sum(m) { process(id: p, app: a), settled_sizes(process: p, bytes: m) },
   n = sum(s) { process(id: p, app: a, slots: s), heap_left_out(process: p) },
   n > 0,
@@ -1030,6 +1043,13 @@ app_line(app: a, line: :restart_history, memory: m, bytes: n * tb) if
   app(id: a),
   size(name: :restart_time, bytes: tb),
   n = sum(k) { restart_history(app: a, times: k) }.
+
+# The queue of what the app's program says: its ring and its own words, in the
+# app's reservation, so an app that says nothing pays nothing.
+app_line(app: a, line: :text_queue, memory: m, bytes: c + b) if
+  placement(line: :text_queue, memory: m),
+  text_queue(app: a), text_ring(app: a, bytes: b),
+  size(name: :text_queue_base, bytes: c).
 
 # The rows and the places of the devices that the app's needs are bound to. A
 # binding of policy counts with its app alone: while that is left out it keeps

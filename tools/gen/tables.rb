@@ -169,13 +169,14 @@ module Gen
   end
 
   CODE_UNIT = "spec/isa/code_unit.dl"
+  PROGRAM_TEXT = "spec/isa/program_text.dl"
   OBJECT = "spec/layout/object.dl"
   ENTRY = "spec/image/entry.dl"
   POLICY = "spec/budget/policy.dl"
 
   SOURCES = [
     Source.new(
-      spec: :isa, path: "spec/isa/isa.dl", uses: [CODE_UNIT, OBJECT],
+      spec: :isa, path: "spec/isa/isa.dl", uses: [CODE_UNIT, PROGRAM_TEXT, OBJECT],
       constants: :constant,
       enums: [EnumSource.new(relation: :operand_field, name: :name),
               EnumSource.new(relation: :window_field, name: :name),
@@ -218,7 +219,7 @@ module Gen
       layouts: false
     ),
     Source.new(
-      spec: :image, path: "spec/image/image.dl", uses: [CODE_UNIT, OBJECT, ENTRY],
+      spec: :image, path: "spec/image/image.dl", uses: [CODE_UNIT, PROGRAM_TEXT, OBJECT, ENTRY],
       constants: :constant,
       enums: [EnumSource.new(relation: :section_kind, name: :name, key: :id),
               EnumSource.new(relation: :word, name: :name),
@@ -295,7 +296,7 @@ module Gen
     # The figures that a build writes for what a project file leaves out: the
     # compiler writes them, and a test of the runtime counts what they reserve.
     Source.new(
-      spec: :budget, path: "spec/budget/budget.dl", uses: [], section: "defaults",
+      spec: :budget, path: "spec/budget/budget.dl", uses: [PROGRAM_TEXT], section: "defaults",
       constants: :class_default, enums: [], layouts: false
     ),
     # The key that names libraries, the form of a name and the most libraries

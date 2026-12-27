@@ -28,6 +28,7 @@
   sections.rb
   %{workspace_root}/spec/bytes/schema_decoder.rb
   %{workspace_root}/spec/isa/code_unit.dl
+  %{workspace_root}/spec/isa/program_text.dl
   %{workspace_root}/spec/layout/object.dl
   %{workspace_root}/spec/image/entry.dl
   %{workspace_root}/spec/image/image.dl

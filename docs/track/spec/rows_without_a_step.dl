@@ -1,10 +1,12 @@
-item(id: :rows_without_a_step, title: "No instruction of spec/isa is without a step, and the mechanism for one remains", severity: :low) {
+item(id: :rows_without_a_step, title: "The mechanism for an instruction without a step goes once LOG has its step", severity: :low) {
   tag(name: :simplify).
   tag(name: :spec).
   body(text: """
     `without_step` (spec/isa/isa.dl), `EnumSource without_step:` (tools/gen) and STEPLESS_CASES
     (spec/isa/samples.rb) let a row be specified before the runtime runs it. SPAWN and MONITOR used
-    it and have their steps. The next row of that kind would be a route's (M8.3f). If that one lands
+    it and have their steps, and LOG uses it until plan row F1.14, which
+    also gives test_fuzz_admission a vector for the reason text_without_queue in place of its
+    exception. The next row of that kind would be a route's (M8.3f). If that one lands
     together with its step, the relation, the option and the empty list go.
     """).
 }

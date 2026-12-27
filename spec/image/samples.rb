@@ -12,6 +12,7 @@ module ImageSamples
   DIR = __dir__
   RULES = File.join(DIR, "image.dl")
   CODE_UNIT = File.join(DIR, "..", "isa", "code_unit.dl")
+  PROGRAM_TEXT = File.join(DIR, "..", "isa", "program_text.dl")
   OBJECT = File.join(DIR, "..", "layout", "object.dl")
   ENTRY = File.join(DIR, "entry.dl")
 
@@ -42,7 +43,7 @@ module ImageSamples
 
   module_function
 
-  def program = @program ||= Strata.program(files: [CODE_UNIT, OBJECT, ENTRY, RULES])
+  def program = @program ||= Strata.program(files: [CODE_UNIT, PROGRAM_TEXT, OBJECT, ENTRY, RULES])
 
   # The facts of image.dl alone, which every sample is laid out by, so that
   # no sample states a size, kind or alignment of its own.

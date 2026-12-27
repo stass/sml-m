@@ -54,7 +54,7 @@ class TestIsa < Minitest::Test
 
       t.sub(old) { new }
     end
-    Strata.program(files: [CODE_UNIT, IsaSamples::OBJECT], text: text, name: "isa.dl (patched)")
+    Strata.program(files: [CODE_UNIT, IsaSamples::PROGRAM_TEXT, IsaSamples::OBJECT], text: text, name: "isa.dl (patched)")
   end
 
   # isa.dl without the one rule whose text begins with start (which holds
@@ -130,9 +130,9 @@ class TestIsa < Minitest::Test
 
   def test_table_shape
     m = model
-    assert_equal [*0x00..0x0A, *0x0C..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB4, *0xC0..0xDF, *0xE0..0xEC], m.rows(:opcode).map(&:number).sort
+    assert_equal [*0x00..0x0A, *0x0C..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB4, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
     assert_equal({ maxstep: 16, poll: 32, turn_size: 512, trailing_unit_bytes: 2, slot_bits: 32,
-                   region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, argument_step: 9, origin_words: 3, record_pc_bits: 24,
+                   region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, argument_step: 9, origin_words: 3, record_pc_bits: 24, text_shown_bytes: 100, text_kept_bytes: 101,
                    device_argument_slots: 3, device_result_slots: 2, device_units_max: 13,
                    canonical_nan_f32: 0x7FC00000,
                    canonical_nan_real_high: 0x7FF80000, window_bits_max: 64, window_displacement_max: 1023 },
@@ -163,7 +163,7 @@ class TestIsa < Minitest::Test
     forms = m.rows(:opcode).map do |row|
       [[row.a, row.b].count { _1 != :none }, kinds.fetch(row.trailing), m.fetch(:length, mnemonic: row.mnemonic).bytes]
     end
-    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 11, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 22,
+    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 12, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 22,
                    [2, 3, 6] => 16, [2, 4, 7] => 4 }, forms.tally)
   end
 
@@ -190,7 +190,7 @@ class TestIsa < Minitest::Test
     shr = m.fetch(:opcode, mnemonic: "SHR")
     assert_equal [:none, :update, :immediate, 0, 31], [shr.trailing, shr.a, shr.b, shr.low, shr.high]
     assert_equal %w[ADDO ADDO64 ADDOF ADDOI ALLOC ALLOCN ALLOCR ALLOCRN BUILD BUILDR BUILDW CALL CALLC CLOSE D2IM D2IN D2IP D2IZ D2LM D2LN D2LP D2LZ DEVICE DIV DIV64 DIVU DIVU64 ENTER EXPECT F2IM F2IN
-                    F2IP F2IZ F2LM F2LN F2LP F2LZ FAULT FITS FITS64 FITU FITU64 FREEZE LDBY LDE LDEB LDED LDEH LDEHS LDEW LDF LDF2 LDF3 LDW LEAVE LEN MOD MOD64 MONITOR MULO
+                    F2IP F2IZ F2LM F2LN F2LP F2LZ FAULT FITS FITS64 FITU FITU64 FREEZE LDBY LDE LDEB LDED LDEH LDEHS LDEW LDF LDF2 LDF3 LDW LEAVE LEN LOG MOD MOD64 MONITOR MULO
                     MULO64 OPEN PUT PUT64 PUTV PUTZ QUOT QUOT64 RECV RECVBY RECVR REM REM64 REMU REMU64 REPLY RESERVE SEAL SEND SENDS SPAWN STE STEB STED STEH STEW STF STF2 STF3 SUBO SUBO64 TAG TAILCALL TAILCALLC TIMER TRUNCW TRYALLOCRN WATCH],
                  m.rows(:opcode, faults: 1).map(&:mnemonic).sort
     # Every immediate and its range: shift counts below the width of A,
@@ -254,7 +254,7 @@ class TestIsa < Minitest::Test
     assert_equal [[:undefined_opcode, 1], [:truncated_instruction, 1],
                   [:unused_field_nonzero, 1], [:immediate_out_of_range, 1], [:slot_out_of_frame, 1],
                   [:function_id_out_of_range, 1], [:shape_not_accepted, 1], [:field_outside_shape, 1], [:descriptor_out_of_range, 1],
-                  [:need_out_of_range, 1], [:operation_out_of_range, 1], [:operation_of_other_form, 1], [:test_only_in_app, 1], [:branch_target_not_start, 2],
+                  [:need_out_of_range, 1], [:operation_out_of_range, 1], [:operation_of_other_form, 1], [:test_only_in_app, 1], [:text_without_queue, 1], [:branch_target_not_start, 2],
                   [:runs_off_end, 2], [:scoped_call_apart, 2]],
                  m.rows(:reason).sort_by(&:rank).map { [_1.name, _1.pass] }
     assert_equal %i[entry_function_missing entry_frame_exceeds_stack entry_arguments_exceed_frame],
@@ -1483,11 +1483,27 @@ class TestIsa < Minitest::Test
     assert_equal [], refusals(m, :monitors)
     assert_equal [], verifier_breaches(m, :monitors)
     assert_equal :passes, m.fetch(:balance_effect, mnemonic: "MONITOR").effect
-    assert_equal [], m.rows(:without_step).map(&:mnemonic)
     {
       monitor_address_past_frame: [1, 7, :slot_out_of_frame], monitor_message_past_frame: [0, 0, :slot_out_of_frame],
       monitor_descriptor_unknown: [0, 0, :descriptor_out_of_range]
     }.each { |name, (fn, pc, rule)| assert_refused(sample(name), :monitors, [[fn, 1, pc, rule]], [fn, pc, rule]) }
+  end
+
+  # A line said reads a view and writes no slot; it needs the queue that the
+  # program's image states, and is alone in that.
+  def test_said_texts
+    m = model("said_texts")
+    %i[says silent].each { |prog| assert_equal [], refusals(m, prog) }
+    assert_equal %w[LOG], m.rows(:without_step).map(&:mnemonic)
+    log = m.fetch(:opcode, mnemonic: "LOG")
+    assert_equal [:view_in, :none, 1, 0, 0], [log.a, log.b, log.faults, log.resumes, log.collection_point]
+    assert_equal [100, 101], %i[text_shown_bytes text_kept_bytes].map { m.fetch(:constant, name: _1).value }
+    assert_refused(sample(:said_view_past_frame), :says, [[0, 1, 2, :slot_out_of_frame]], [0, 2, :slot_out_of_frame])
+    assert_refused(sample(:said_without_queue), :silent, [[0, 1, 0, :text_without_queue]], [0, 0, :text_without_queue])
+  end
+
+  def test_a_said_text_is_no_longer_than_a_message
+    assert_violates(:text_beyond_a_message, "longest_message(bytes: 256)." => "longest_message(bytes: 100).")
   end
 
   # The end kinds are a return, the faults under their own numbers, and an end

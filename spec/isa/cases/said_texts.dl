@@ -1,0 +1,16 @@
+# Lines said, and a program that says none and whose image states no queue. The
+# view of the second LOG ends in its frame's last slot.
+program(id: :says, role: :app) {
+  speaks().
+  function(id: 0, last_slot: 5) {
+    code(at: 0, size: 2, value: 0xED00).    # LOG r0
+    code(at: 2, size: 2, value: 0xED03).    # LOG r3
+    code(at: 4, size: 3, value: 0x220000).  # RET r0,0
+  }
+}
+program(id: :silent, role: :app) {
+  function(id: 0, last_slot: 2) {
+    code(at: 0, size: 2, value: 0x6401).    # SELF r1
+    code(at: 2, size: 3, value: 0x220000).  # RET r0,0
+  }
+}

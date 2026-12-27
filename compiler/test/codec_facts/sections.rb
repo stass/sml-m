@@ -16,7 +16,7 @@ require File.join(File.expand_path(ARGV.fetch(0)), "bytes/schema_decoder")
 
 module SchemaFacts
   SPEC = ARGV.shift
-  FILES = %w[isa/code_unit.dl layout/object.dl image/entry.dl image/image.dl].freeze
+  FILES = %w[isa/code_unit.dl isa/program_text.dl layout/object.dl image/entry.dl image/image.dl].freeze
   IMAGE = /^# image (\w+) shapes (\h*) constants (\h*) schemas (\h*)$/
 
   def self.bytes(hex) = [hex].pack("H*")

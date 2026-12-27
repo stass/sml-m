@@ -1,0 +1,16 @@
+# What a program says in one call of Log.line, as the figures that several
+# specifications rest on: the instruction, the image, the budget and the
+# console's line each load this file before their own.
+#
+# A record keeps the bytes of one text, and more than `shown_bytes` of it are
+# never shown. Of a longer text it keeps one byte more, so its length alone says
+# that it was cut, and that byte says whether the character before it is whole.
+relation text_figure(name: symbol, value: integer) lone per name.
+text_figure(name: :shown_bytes, value: 100).
+text_figure(name: :kept_bytes, value: n + 1) if text_figure(name: :shown_bytes, value: n).
+
+# The ring of the queue in which an app's records wait for the host, which no
+# image states larger, and what a record takes of a ring beside its bytes, a
+# text's in this one and a message's in a mailbox's.
+text_figure(name: :queue_bytes, value: 512).
+text_figure(name: :framing_bytes, value: 12).

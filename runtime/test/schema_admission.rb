@@ -26,7 +26,7 @@ class SchemaAdmission
   include SchemaTables
 
   SPEC = File.join(__dir__, "../../spec")
-  IMAGE = Strata.program(files: %w[isa/code_unit.dl layout/object.dl image/entry.dl image/image.dl]
+  IMAGE = Strata.program(files: %w[isa/code_unit.dl isa/program_text.dl layout/object.dl image/entry.dl image/image.dl]
                                 .map { File.join(SPEC, _1) }).database(text: [], name: []).check!
   CODEC = Strata.program(files: [File.join(SPEC, "codec/codec.dl")])
   RULES = IMAGE.rows(:schema_rule).sort_by(&:rank).map(&:name)
