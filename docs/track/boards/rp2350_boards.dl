@@ -13,7 +13,7 @@ item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, f
     revision A2, empty and in its loader, and an Interstate 75 W whose chip is of revision A4,
     with its panel. One firmware meets both revisions. The owner allowed on 26 December 2026
     programs in the Pico 2's SRAM and our firmware in the Interstate 75 W's flash. The Pico 2's
-    flash is not among them: plan row P1.5 writes it first, after the model of plan row P1.3b
+    flash is not among them: plan row P1.5b writes it first, after the model of plan row P1.3b
     has passed (rp2350_lollipop_block_loop_a2) and with the owner's leave.
 
     A probe of the M33 mode that runs from SRAM alone has run on the Pico 2 of revision A2, with nothing written to its flash. Seen
@@ -33,7 +33,7 @@ item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, f
     Read and not shown, each with the row that shows it:
     that a mark of ours in the watchdog's scratch register 4 passes through the ROM, and that
     the choice of cores survives a watchdog's reset, read from the datasheet and from the ROM's
-    source of revisions A2 and A4 (P1.4b, P1.5, P1.14); that a board's flash part reads right at
+    source of revisions A2 and A4 (P1.4b, P1.5b, P1.14); that a board's flash part reads right at
     the clock that the ROM leaves it (P1.4b); that the panel's list goes around by a link that
     one DMA channel copies into the other, and what the panel's enable line does through a
     reset (P1.9); the ROM's time before the firmware and the second pass of the ROM in the
@@ -43,7 +43,7 @@ item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, f
     ready-made firmware with pins alone leaves an arena of 436 KiB; the link's floor of 420 KiB
     is provisional until the RISC-V mode and the panel are linked (P1.13, P1.10). The ready-made
     firmware has no run deadline, so on a board where it runs and its USB does not come up
-    nothing but BOOT held at a reset leads back to the loader: P1.5 writes it to the Pico 2 only
+    nothing but BOOT held at a reset leads back to the loader: P1.5b writes it to the Pico 2 only
     after rp2350_sram_facts, whose start and console are the same, has talked on that board.
 
     The runtime for Hazard3's instruction set has run on QEMU's 32-bit RISC-V machine alone

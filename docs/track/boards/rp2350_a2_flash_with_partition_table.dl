@@ -9,7 +9,7 @@ item(id: :rp2350_a2_flash_with_partition_table, title: "An RP2350 of revision A2
     take the first installation by a dragged file, and design 35 does not say how its user
     proceeds.
 
-    To settle on a board, after plan row P1.5 and only on a flash that the model of plan row
+    To settle on a board, after plan row P1.5b and only on a flash that the model of plan row
     P1.3b covers (rp2350_lollipop_block_loop_a2): which of the loader's ways empties such a
     flash, picotool's erase or the datasheet's own advice for the erratum, and what the drive
     reports of the failed file. Then the board's page states the step, or names the boards that
