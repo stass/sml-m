@@ -8,15 +8,18 @@
 # for a released one. The watchdog counts the slow clock, which another source could
 # leave without a tick.
 #
-#   ruby banglejs2_tree.rb ZEPHYR_DTS
+#   ruby banglejs2_tree.rb ZEPHYR_DTS [PAD]
 #
+# PAD is the button's, its port's number times 32 and its place there; the watch's when
+# none is given.
 # ZEPHYR_DTS is the tree as Zephyr's build writes it behind every overlay. The pad is to
 # stand in one property, the button's, and in no group of a peripheral's pins; and no
 # node is to be a hog, which sets a pad that it names without its port. The slow clock's
 # source is to be stated, and as rc.
 
 module Banglejs2Tree
-  PAD = 17
+  WATCH_PAD = 17
+  PADS_A_PORT = 32
   # The bits of a peripheral's pin that are its number, over both ports.
   PIN = 0x1FF
 
@@ -40,15 +43,16 @@ module Banglejs2Tree
 
   def numbers(value) = value.scan(/\b(?:0x\h+|\d+)\b/).map { Integer(_1) }
 
-  def of_the_pad?(property)
-    return numbers(property.value).any? { _1 & PIN == PAD } if property.name == "psels"
+  def of_the_pad?(property, pad)
+    return numbers(property.value).any? { _1 & PIN == pad } if property.name == "psels"
 
-    property.value.scan(/&gpio0\s+(\w+)/).any? { |pin,| Integer(pin) == PAD }
+    port, place = pad.divmod(PADS_A_PORT)
+    property.value.scan(/&gpio#{port}\s+(\w+)/).any? { |pin,| Integer(pin) == place }
   end
 
-  def findings(text)
+  def findings(text, pad)
     all = properties(text)
-    users = all.select { of_the_pad?(_1) }
+    users = all.select { of_the_pad?(_1, pad) }
     found = users.reject { _1.node == BUTTON && _1.name == "gpios" }
                  .map { "#{_1.node}: #{_1.name} has the button's pad" }
     found << "no button has the button's pad" if found.size == users.size
@@ -59,12 +63,12 @@ module Banglejs2Tree
   end
 
   def main(argv)
-    path, *rest = argv
-    abort "usage: banglejs2_tree.rb ZEPHYR_DTS" unless path && rest.empty?
-    found = findings(File.read(path, encoding: "UTF-8"))
+    path, pad, *rest = argv
+    abort "usage: banglejs2_tree.rb ZEPHYR_DTS [PAD]" unless path && rest.empty?
+    found = findings(File.read(path, encoding: "UTF-8"), Integer(pad || WATCH_PAD))
     found.each { warn "#{path}: #{_1}" }
     exit(1) unless found.empty?
-  rescue SystemCallError => e
+  rescue SystemCallError, ArgumentError => e
     abort "banglejs2_tree: #{e.message}"
   end
 end

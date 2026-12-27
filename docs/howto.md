@@ -4875,7 +4875,7 @@ Run from repo root.
   Flash driver's lines of the stack bound: `stack_targets_flash_{nvmc,rram}.txt`, by chip.
 * Bangle.js 2: `make zephyr-banglejs2 BUILD=DIR` (needs fetch-zephyr; one: `-smallest`, `-never_feeds`,
   `-feeds`, `-seed-NAME`, `-refused`) -> trial firmwares w/o the engine: `BUILD/zephyr/banglejs2_{smallest,never_feeds,feeds}.bin`
-  (>= 32 KiB, for a package; loaded only once the owner is asked, in the plan's order: J1.5's cases on the
+  (>= 32 KiB, for a package; loaded only once the owner is asked, in the plan's order: J1.5b's cases on the
   Dongle come before the watch). Board of our
   own `zephyr/boards/banglejs2/` (`board_root` of `zephyr/module.yml`), nothing from Zephyr's file for
   another board; slow clock = `k32src` of its `&lfclk` (the Kconfig choice `K32SRC_*` is dead w/ the
@@ -4887,6 +4887,16 @@ Run from repo root.
   `zephyr_banglejs2` over `host/fake_banglejs2.h`. Checks of each linked file + resolved devicetree:
   `zephyr/banglejs2_{code,tree}.rb`; a new trial firmware or the ready-made one runs both. Programs +
   seeds `zephyr/firmware/banglejs2/`.
+  Rehearsal of its way back on an nRF52840 Dongle: `make zephyr-rehearsal BUILD=DIR` (one:
+  `-hangs`, `-button`, `-flash`, `-clock`, each also `_seed`) -> `BUILD/zephyr/rehearsal_NAME.hex` for
+  Nordic's Programmer = first stage at 0x1000 (stands for the maker's loader) + firmware at 0x2000
+  over the same first code, feeder + clock start with the Dongle's pads (`SMLM_BANGLEJS2_REHEARSAL`);
+  board `zephyr/boards/banglejs2_rehearsal/`, code `zephyr/firmware/banglejs2_rehearsal/`, file made
+  only behind `zephyr/banglejs2_rehearsal.rb` (no use of the flash controller but two unused pages of
+  the flash case: the Dongle's loader is its only way back). Run, by a person:
+  `ruby tools/board/banglejs2_rehearsal.rb --firmware BUILD/zephyr --record FILE [--cases LIST]`; it
+  says what to press + see; test beside it. A file's number at 0x1FFC is in each line of the firmware's. Zephyr's own Dongle board file writes the configuration
+  memory (`board.c`): never use it for such a file.
 * nRF52840 Dongle: `make zephyr-dongle BUILD=DIR` (needs fetch-zephyr,
   ARM_TOOLCHAIN) -> `BUILD/zephyr/dongle_blink.hex` (LD1) + `dongle_colors.hex`
   (LD2 fades; one: `zephyr-dongle-colors`), to load with Nordic's

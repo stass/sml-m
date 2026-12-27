@@ -14,13 +14,29 @@
 #ifndef SMLM_ZEPHYR_BANGLEJS2_H
 #define	SMLM_ZEPHYR_BANGLEJS2_H
 
-/* The pads of port 0 that the firmware sets itself. */
+/*
+ * The pads that the firmware sets itself, the button's of its port and the others of
+ * port 0.  SMLM_BANGLEJS2_REHEARSAL has them on an nRF52840 Dongle, where the way back
+ * is rehearsed: its button SW1, and for the loads contacts at the edge with nothing
+ * attached, since a pad of the watch's loads is wired to the Dongle's reset there.
+ */
+#ifdef SMLM_BANGLEJS2_REHEARSAL
+#define	SMLM_BANGLEJS2_BUTTON_PORT	NRF_P1
+enum {
+	SMLM_BANGLEJS2_SCREEN = 13,
+	SMLM_BANGLEJS2_BACKLIGHT = 15,
+	SMLM_BANGLEJS2_BUTTON = 6,
+	SMLM_BANGLEJS2_MOTOR = 17,
+};
+#else
+#define	SMLM_BANGLEJS2_BUTTON_PORT	NRF_P0
 enum {
 	SMLM_BANGLEJS2_SCREEN = 7,	/* high switches it on */
 	SMLM_BANGLEJS2_BACKLIGHT = 8,	/* high lights it */
 	SMLM_BANGLEJS2_BUTTON = 17,	/* low while pressed */
 	SMLM_BANGLEJS2_MOTOR = 19,	/* high runs it */
 };
+#endif
 
 /* The watchdog's period, as the maker's loader sets it. */
 enum { SMLM_BANGLEJS2_WATCHDOG_MS = 5000 };

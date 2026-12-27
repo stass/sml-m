@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+board:
+  name: banglejs2_rehearsal
+  full_name: nRF52840 Dongle, for the Bangle.js 2
+  vendor: others
+  socs:
+  - name: nrf52840

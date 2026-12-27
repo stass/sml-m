@@ -7,5 +7,5 @@ item(id: :bangle_calibration_on_the_crystal, title: "The Bangle.js 2 calibrates 
     never ends, Zephyr keeps the fast crystal on for good, which empties the battery sooner and
     breaks nothing else. Which clock the watch's loader leaves is not known.
     """).
-  idea(name: :calibration_ends_on_the_crystal, claim: "On the nRF52840 Dongle, with the slow clock left on the crystal and the watchdog running, a calibration ends and Zephyr releases the fast crystal. Plan row J1.5's fourth case records it. If it does not end, the firmware starts no calibration in that state.", verdict: :untested, evidence: "").
+  idea(name: :calibration_ends_on_the_crystal, claim: "On the nRF52840 Dongle, with the slow clock left on the crystal and the watchdog running, a calibration ends. The rehearsal's clock case counts those that ended (step c, field calibrations); that Zephyr then releases the fast crystal does not show there, since the USB console keeps that crystal running. If it does not end, the firmware starts no calibration in that state.", verdict: :untested, evidence: "").
 }

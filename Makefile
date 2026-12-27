@@ -247,6 +247,8 @@ check-runner:
 	$(RUBY) tools/board/test_program_figures.rb
 	$(RUBY) tools/board/test_programs.rb
 	$(RUBY) tools/board/test_serial_console.rb
+	$(RUBY) tools/board/test_banglejs2_rehearsal.rb
+	$(RUBY) runtime/ports/zephyr/test_banglejs2_code.rb
 	$(RUBY) tools/board/test_nrf54l15.rb
 	$(RUBY) tools/board/test_nrf54l15_suite.rb
 	$(RUBY) tools/board/test_zephyr_esp32s3_suite.rb
@@ -1505,6 +1507,52 @@ zephyr-banglejs2-refused:
 	$(call banglejs2_zephyr,shipped_clock) -DSMLMICRO_BANGLEJS2_SEED_CLOCK=ON
 	$(call banglejs2_code,shipped_clock,0) 2>&1 | \
 	    grep -F "nrfx_clock_lfclk_init: a write of the slow clock's source"
+
+# The rehearsal of the watch's way back on an nRF52840 Dongle: a file for the loader that
+# the Dongle is delivered with, $(BUILD)/zephyr/rehearsal_CASE.hex, and one with the case's
+# fault, rehearsal_CASE_seed.hex.  Each is made from its parts once they are checked.  And
+# what that check has to refuse: a writer in a case that has none, a write of the slow
+# clock's source, and in the first stage an erase of the configuration memory.
+REHEARSAL_APP = runtime/ports/zephyr/firmware/banglejs2_rehearsal
+REHEARSAL_CASES = hangs button flash clock
+REHEARSAL_FILES = $(REHEARSAL_CASES) $(REHEARSAL_CASES:%=%_seed)
+rehearsal_case = $(patsubst %_seed,%,$(1))
+rehearsal_option = -DCONFIG_REHEARSAL_$(shell echo '$(call rehearsal_case,$(1))' | tr '[:lower:]' '[:upper:]')=y
+rehearsal_first_stage = '$(ZEPHYR_GCC)/bin/arm-none-eabi-gcc' -mcpu=cortex-m4 -mthumb -Os -g \
+	-std=gnu17 -ffreestanding -nostdlib -Wall -Wextra -Werror -DNRF52840_XXAA -DSMLM_BANGLEJS2_REHEARSAL \
+	-I runtime/ports/zephyr/glue/boards -isystem '$(BANGLEJS2_HAL)' -isystem '$(BANGLEJS2_CMSIS)' \
+	-ffunction-sections -Wl,--gc-sections -Wl,--fatal-warnings -T $(REHEARSAL_APP)/first_stage.ld \
+	-o '$(BUILD)/zephyr/$(1).elf' $(REHEARSAL_APP)/first_stage.c
+rehearsal_file = $(RUBY) runtime/ports/zephyr/banglejs2_rehearsal.rb --objdump '$(dir $(CC))llvm-objdump' \
+	--case $(1) '$(BUILD)/zephyr/$(2).elf' '$(BUILD)/zephyr/rehearsal_$(3).elf'
+.PHONY: zephyr-rehearsal zephyr-rehearsal-first-stage zephyr-rehearsal-refused $(REHEARSAL_FILES:%=zephyr-rehearsal-%)
+zephyr-rehearsal: $(REHEARSAL_FILES:%=zephyr-rehearsal-%) zephyr-rehearsal-refused
+
+zephyr-rehearsal-first-stage:
+	mkdir -p '$(BUILD)/zephyr'
+	$(call rehearsal_first_stage,rehearsal_first_stage)
+
+$(REHEARSAL_FILES:%=zephyr-rehearsal-%): zephyr-rehearsal-%: zephyr-rehearsal-first-stage
+	rm -f '$(BUILD)/zephyr/rehearsal_$*.hex'
+	$(RUBY) tools/zephyr/build.rb --external '$(abspath $(BUILD))/external' \
+	    --board banglejs2_rehearsal --app $(REHEARSAL_APP) --module runtime/ports/zephyr \
+	    --out '$(abspath $(BUILD))/zephyr/rehearsal_$*' -- $(call rehearsal_option,$*) \
+	    $(if $(filter clock%,$*),'-DEXTRA_CONF_FILE=$(abspath $(REHEARSAL_APP))/clock.conf') \
+	    $(if $(filter %_seed,$*),-DCONFIG_REHEARSAL_SEED=y)
+	$(RUBY) runtime/ports/zephyr/banglejs2_tree.rb '$(BUILD)/zephyr/rehearsal_$*/zephyr/zephyr.dts' 38
+	$(call rehearsal_file,$(call rehearsal_case,$*),rehearsal_first_stage,$*) \
+	    '$(BUILD)/zephyr/rehearsal_$*.hex' $(if $(filter %_seed,$*),--seed)
+
+zephyr-rehearsal-refused: zephyr-rehearsal-flash zephyr-rehearsal-clock_seed
+	$(call rehearsal_file,hangs,rehearsal_first_stage,flash) '$(BUILD)/zephyr/refused.hex' 2>&1 | \
+	    grep -F 'smlm_rehearsal_erase_upper: the address of the flash controller'
+	$(call rehearsal_file,clock,rehearsal_first_stage,clock_seed) '$(BUILD)/zephyr/refused.hex' 2>&1 | \
+	    grep -F "nrfx_clock_lfclk_init: a write of the slow clock's source"
+	$(call rehearsal_first_stage,refused_first_stage) $(BANGLEJS2_APP)/banglejs2_seeds.c \
+	    runtime/ports/zephyr/glue/boards/banglejs2_feed.c -Wl,-u,seed_enable_writes -Wl,-u,seed_erase_configuration
+	$(call rehearsal_file,hangs,refused_first_stage,flash) '$(BUILD)/zephyr/refused.hex' 2>&1 | \
+	    grep -F 'seed_erase_configuration: a write to the flash controller at 4001E514'
+	test ! -e '$(BUILD)/zephyr/refused.hex'
 
 zephyr-dongle-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds smlm_slot \

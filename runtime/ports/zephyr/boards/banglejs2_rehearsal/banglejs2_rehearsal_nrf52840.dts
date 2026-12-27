@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * The nRF52840 Dongle as the Bangle.js 2's stand-in, from the chip upward.  Zephyr's
+ * own file for the Dongle asks for a word of the chip's configuration memory, which
+ * nothing here may write.
+ */
+
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+
+/ {
+	model = "nRF52840 Dongle, for the Bangle.js 2";
+	compatible = "smlmicro,banglejs2-rehearsal";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &firmware_partition;
+	};
+
+	/* The one place that names pad 6 of port 1. */
+	buttons {
+		compatible = "gpio-keys";
+
+		button: button {
+			gpios = <&gpio1 6 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+		};
+	};
+
+	zephyr,user {
+		ports = <&gpio0 &gpio1>;
+	};
+};
+
+/* What two starts have in common lies above, away from the Dongle's own loader. */
+&sram0 {
+	reg = <0x20000000 DT_SIZE_K(192)>;
+};
+
+&flash0 {
+	partitions {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/* Behind the page of the first stage, in as much as the watch gives. */
+		firmware_partition: partition@2000 {
+			compatible = "zephyr,mapped-partition";
+			reg = <0x2000 DT_SIZE_K(232)>;
+		};
+	};
+};
+
+/* The slow clock is the chip's own oscillator, of this accuracy. */
+&lfclk {
+	k32src = "rc";
+	k32src-accuracy-ppm = <500>;
+};
+
+/* The first stage has started it, and the board's own code feeds it. */
+&wdt0 {
+	status = "disabled";
+};
+
+&gpiote {
+	status = "okay";
+};
+
+&gpio0 {
+	status = "okay";
+};
+
+&gpio1 {
+	status = "okay";
+};
+
+zephyr_udc0: &usbd {
+	compatible = "nordic,nrf-usbd";
+	status = "okay";
+
+	smlm_console: smlm_console {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};

@@ -12,7 +12,8 @@
  * interrupts masked from the first reading to the feed: a driver's record could say
  * otherwise than the pad, and a feed late after its reading could follow a press.
  *
- * The seed SMLM_BANGLEJS2_SEED_LEVEL_ALONE asks for the pad's level and nothing else.
+ * Seeds: SMLM_BANGLEJS2_SEED_LEVEL_ALONE asks for the pad's level and nothing else, and
+ * _NO_BUTTON for nothing at all.
  */
 
 #include <stdbool.h>
@@ -47,9 +48,15 @@ smlm_banglejs2_feed(void)
 static bool
 is_button_released(void)
 {
+#ifdef SMLM_BANGLEJS2_SEED_NO_BUTTON
+	return (true);
+#else
+	NRF_GPIO_Type *const port = SMLM_BANGLEJS2_BUTTON_PORT;
+
 #ifndef SMLM_BANGLEJS2_SEED_LEVEL_ALONE
-	if ((NRF_P0->PIN_CNF[SMLM_BANGLEJS2_BUTTON] & ASKED) != BUTTON_INPUT)
+	if ((port->PIN_CNF[SMLM_BANGLEJS2_BUTTON] & ASKED) != BUTTON_INPUT)
 		return (false);
 #endif
-	return ((NRF_P0->IN >> SMLM_BANGLEJS2_BUTTON & 1u) != 0);
+	return ((port->IN >> SMLM_BANGLEJS2_BUTTON & 1u) != 0);
+#endif
 }

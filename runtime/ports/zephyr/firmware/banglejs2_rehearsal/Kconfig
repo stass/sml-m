@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+choice
+	prompt "The case"
+
+config REHEARSAL_HANGS
+	bool "The watchdog that the firmware did not start"
+
+config REHEARSAL_BUTTON
+	bool "The button stops the feed"
+
+config REHEARSAL_FLASH
+	bool "Closed flash faults"
+
+config REHEARSAL_CLOCK
+	bool "The slow clock is left as it is"
+
+endchoice
+
+config REHEARSAL_SEED
+	bool "The case with its fault"
+	help
+	  The line on the console says so.  The fault of the first case is in this
+	  directory, and those of the others in the board's own code, which the
+	  build seeds.
+
+# What the glue's console is called on USB: Zephyr's numbers of a sample, for
+# development alone, which are not those of the ready-made firmware.
+config SMLMICRO_USB_VENDOR
+	hex
+	default 0x2fe3
+
+config SMLMICRO_USB_PRODUCT
+	hex
+	default 0x0001
+
+source "Kconfig.zephyr"

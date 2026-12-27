@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# As the watch's board: the first code comes before anything else of a firmware, and
+# the core is set up behind it.
+config BOARD_BANGLEJS2_REHEARSAL
+	select SOC_NRF52840_QIAA
+	select SOC_EARLY_RESET_HOOK
+	select INIT_ARCH_HW_AT_BOOT

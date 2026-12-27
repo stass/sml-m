@@ -9,12 +9,23 @@
 # Every firmware of this board, with the engine or without, begins with the board's
 # first code, feeds the watchdog by the board's one feeder and never writes the source of
 # the slow clock.  SMLMICRO_BANGLEJS2_SEED_CLOCK leaves the clock to Nordic's driver as it
-# ships, which does.
-if(CONFIG_BOARD_BANGLEJS2)
+# ships, which does.  A rehearsal on the nRF52840 Dongle has the same code over that
+# board's pads, and in three of its cases the seed is a fault of that code.
+if(CONFIG_BOARD_BANGLEJS2 OR CONFIG_BOARD_BANGLEJS2_REHEARSAL)
 	zephyr_library_named(smlmicro_banglejs2)
 	zephyr_library_sources(glue/boards/banglejs2_start.c
 	    glue/boards/banglejs2_feed.c)
 	zephyr_include_directories(glue/boards)
+	if(CONFIG_BOARD_BANGLEJS2_REHEARSAL)
+		zephyr_compile_definitions(SMLM_BANGLEJS2_REHEARSAL)
+	endif()
+	if(CONFIG_REHEARSAL_SEED AND CONFIG_REHEARSAL_BUTTON)
+		zephyr_library_compile_definitions(SMLM_BANGLEJS2_SEED_NO_BUTTON)
+	elseif(CONFIG_REHEARSAL_SEED AND CONFIG_REHEARSAL_FLASH)
+		zephyr_library_compile_definitions(SMLM_BANGLEJS2_SEED_LOWER_OPEN)
+	elseif(CONFIG_REHEARSAL_SEED AND CONFIG_REHEARSAL_CLOCK)
+		set(SMLMICRO_BANGLEJS2_SEED_CLOCK ON)
+	endif()
 	if(NOT SMLMICRO_BANGLEJS2_SEED_CLOCK)
 		zephyr_library_sources(glue/boards/banglejs2_clock.c)
 		set_property(SOURCE

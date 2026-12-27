@@ -19,6 +19,9 @@
 #   * a write of the slow clock's source, since the watchdog keeps that clock running;
 #   * a call to the maker's Bluetooth stack, which is an instruction svc.
 #
+# A value that the next use of its register adds a constant to is a step on the way to
+# an address, and none itself.
+#
 # An address is found by following the constants that each register can hold, over every
 # path of every function and into the functions that are called with it by name. A
 # constant is lost that goes through memory, comes back from a function, goes into one
@@ -35,7 +38,6 @@ require_relative "../../../tools/board/elf_image"
 module Banglejs2Code
   class Error < StandardError; end
 
-  FIRMWARE = 0x26000...0x60000
   FIRST_CODE = "soc_early_reset_hook"
   FEEDER = "smlm_banglejs2_feed"
   # The blocks of registers whose addresses are kept to those two. The access control's
@@ -44,13 +46,35 @@ module Banglejs2Code
     "the flash controller" => 0x4001E000...0x4001F000,
     "the watchdog" => 0x40010000...0x40011000
   }.freeze
-  ADMITTED = { FIRST_CODE => BLOCKS.keys, FEEDER => ["the watchdog"] }.freeze
   LAST_REGIONS = 0x4001E860...0x4001E880
   RELOAD = 0x40010600
+  # The flash controller's register that takes the address of a page to erase.
+  ERASE = 0x4001E508
   SWITCH_OFF = 0x40000500
   CLOCK_SOURCE = 0x40000518
   # The supervisor calls of Zephyr's own, by number.
   ZEPHYR_CALLS = 0..3
+
+  # What a function may do with the blocks: the blocks whose address it may form, the
+  # registers that it may write and read, and the pages of flash that it may write or
+  # erase, each by its first address.
+  Admission = Data.define(:blocks, :writes, :reads, :pages) do
+    def initialize(blocks:, writes: [], reads: [], pages: []) = super
+
+    def write?(address) = writes.any? { _1.cover?(address) }
+    def read?(address) = reads.any? { _1.cover?(address) }
+  end
+
+  # What a linked file is held to: the range of flash that it fills, the function that
+  # its start calls before any other, if one has to be, what functions are admitted to,
+  # and whether it is what starts the slow clock for others.
+  Rules = Data.define(:range, :first_code, :admitted, :clock_source)
+
+  ADMITTED = {
+    FIRST_CODE => Admission.new(blocks: BLOCKS.keys, writes: [LAST_REGIONS], reads: BLOCKS.values),
+    FEEDER => Admission.new(blocks: ["the watchdog"], writes: [RELOAD..RELOAD])
+  }.freeze
+  WATCH = Rules.new(range: 0x26000...0x60000, first_code: FIRST_CODE, admitted: ADMITTED, clock_source: false)
 
   Instruction = Data.define(:address, :function, :name, :operands, :conditional, :following)
 
@@ -269,13 +293,13 @@ module Banglejs2Code
   end
 
   # The words that the ELF loads, by where they run.
-  def loaded_words(image)
-    bytes = image.loaded(FIRMWARE)
+  def loaded_words(image, range)
+    bytes = image.loaded(range)
     image.segments.each_with_object({}) do |segment, words|
       moved = segment.paddr - segment.vaddr
       first = (segment.vaddr + 3) & ~3
       first.step(segment.vaddr + segment.filesz - 4, 4) do |address|
-        words[address] = bytes.unpack1("V", offset: address + moved - FIRMWARE.begin)
+        words[address] = bytes.unpack1("V", offset: address + moved - range.begin)
       end
     end
   end
@@ -283,62 +307,109 @@ module Banglejs2Code
   def block_of(value) = BLOCKS.find { |_name, range| range.cover?(value) }&.first
 
   # What the start does before it has called the first code.
-  def start_findings(instructions, reset)
+  def start_findings(instructions, reset, first_code)
     address = reset & ~1
     address = instructions[address].following while instructions[address] && !leaves?(instructions[address])
     call = instructions[address]
-    return [] if call&.name == "bl" && instructions[call.operands.last.hex]&.function == FIRST_CODE
+    return [] if call&.name == "bl" && instructions[call.operands.last.hex]&.function == first_code
 
-    ["the start leaves its first instructions before it has called #{FIRST_CODE}"]
+    ["the start leaves its first instructions before it has called #{first_code}"]
   end
 
-  def leaves?(instruction) = %w[b bl bx blx cbz cbnz tbb tbh].include?(instruction.name) || instruction.operands.first == "pc"
+  # Whether the next instruction may be another than the one behind it: a jump, a call,
+  # and a load of the program counter, by itself or in a list.
+  def leaves?(instruction)
+    %w[b bl bx blx cbz cbnz tbb tbh].include?(instruction.name) || instruction.operands.first == "pc" ||
+      instruction.operands.any? { _1.match?(/\A\{.*\bpc\}/) }
+  end
+
+  def store?(instruction) = instruction.name.start_with?("st")
 
   # What an instruction of a function does with the registers that are watched.
-  def access_findings(instruction, reached)
-    function, store = instruction.function, instruction.name.start_with?("st")
+  def access_findings(instruction, reached, rules)
+    function, store = instruction.function, store?(instruction)
+    admitted = rules.admitted[function]
     reached.filter_map do |address|
       next "#{function}: an access to the register that switches the chip off" if address == SWITCH_OFF
-      next "#{function}: a write of the slow clock's source" if store && address == CLOCK_SOURCE
-      next "#{function}: an access whose address is not read" if address == :unknown && ADMITTED.key?(function)
+      next "#{function}: a write of the slow clock's source" if store && address == CLOCK_SOURCE && !rules.clock_source
+      next admitted && "#{function}: an access whose address is not read" if address == :unknown
 
-      block = address.is_a?(Integer) && block_of(address) or next
-      next if store ? address == RELOAD || LAST_REGIONS.cover?(address) : function == FIRST_CODE
+      block = block_of(address) or next
+      next if store ? admitted&.write?(address) : admitted&.read?(address)
 
       format("%s: %s %s at %08X", function, store ? "a write to" : "a read of", block, address)
     end
   end
 
-  def findings(image, text, feeds:)
+  # A function that is admitted to pages of flash makes no store but to the controller's
+  # registers that it is admitted to and to those pages, and erases no other page. While
+  # it runs the controller takes writes, so each address has to be known.
+  def writer_findings(instruction, state, constants, reached, admitted)
+    return [] if admitted.nil? || admitted.pages.empty? || !store?(instruction)
+    return ["#{instruction.function}: a store whose address is not read"] if reached.empty?
+
+    strange = reached.reject { _1 == :unknown || block_of(_1) || admitted.pages.include?(_1) }
+    return strange.map { format("%s: a store at %08X", instruction.function, _1) } unless strange.empty?
+    return [] unless reached.include?(ERASE)
+
+    pages = constants.values(state, instruction.operands.first)
+    return [] if !pages.empty? && (pages - admitted.pages).empty?
+
+    ["#{instruction.function}: an erase of another page than its own"]
+  end
+
+  # Whether a register's value is only a step to the next one: a constant that no single
+  # instruction adds is added in several, and what the first leaves is no address. The
+  # next instruction that has the register then adds to it, with no way out before, and
+  # what it leaves is known, so that the sum is judged in its turn.
+  def stage_of_a_sum?(instructions, constants, instruction)
+    register = instruction.operands.first
+    mentions = /\b#{register}\b/
+    following = instructions[instruction.following]
+    until following.nil? || leaves?(following) || following.operands.any? { mentions.match?(_1) }
+      following = instructions[following.following]
+    end
+    return false if following.nil? || leaves?(following) || following.conditional
+
+    target, *rest = following.operands
+    source = rest.size == 1 ? target : rest.first
+    %w[add addw sub subw].include?(following.name) && [target, source] == [register, register] && rest.last.start_with?("#") &&
+      constants.written(following, constants.before(following.address)).last.any?
+  end
+
+  def findings(image, text, feeds:, rules: WATCH)
     instructions = instructions(text)
-    words = loaded_words(image)
+    words = loaded_words(image, rules.range)
     constants = Constants.new(instructions, words)
-    found = start_findings(instructions, words.fetch(FIRMWARE.begin + 4))
+    found = rules.first_code ? start_findings(instructions, words.fetch(rules.range.begin + 4), rules.first_code) : []
     reloads = 0
     instructions.each_value do |instruction|
       state = constants.before(instruction.address)
       reached = constants.reached(instruction, state)
-      reloads += 1 if instruction.name.start_with?("st") && reached.include?(RELOAD)
-      found.concat(access_findings(instruction, reached))
+      reloads += 1 if store?(instruction) && reached.include?(RELOAD)
+      admitted = rules.admitted[instruction.function]
+      found.concat(access_findings(instruction, reached, rules))
+      found.concat(writer_findings(instruction, state, constants, reached, admitted))
       formed = (constants.written(instruction, state)&.last || []).filter_map { block_of(_1) }
-      found.concat((formed - ADMITTED.fetch(instruction.function, [])).map { "#{instruction.function}: the address of #{_1}" })
+      formed = [] if formed.any? && stage_of_a_sum?(instructions, constants, instruction)
+      found.concat((formed - (admitted&.blocks || [])).map { "#{instruction.function}: the address of #{_1}" })
       number = instruction.operands.first.to_s[/\A#(\w+)/, 1]
       found << "#{instruction.function}: a call to the Bluetooth stack" if instruction.name == "svc" && !ZEPHYR_CALLS.cover?(Integer(number))
     end
-    found.concat(kept_findings(image, instructions, words))
+    found.concat(kept_findings(image, instructions, words, rules.admitted))
     found << "#{reloads} writes of the watchdog's reload register, not #{feeds}" unless reloads == feeds
     found.uniq
   end
 
   # Addresses that stand in the firmware as data. The constants of a function lie within
   # its symbol's extent; whatever lies behind it, or in no function, is nobody's.
-  def kept_findings(image, instructions, words)
-    functions = instructions.values.map(&:function).uniq & ADMITTED.keys
+  def kept_findings(image, instructions, words, admitted)
+    functions = instructions.values.map(&:function).uniq & admitted.keys
     # A symbol of Thumb code is at an odd address, one behind the function's first.
     extents = functions.to_h { |name| [name, image.extent(name).then { (_1.begin & ~1)...(_1.end & ~1) }] }
     words.filter_map do |address, value|
       next if instructions.key?(address) || !(block = block_of(value))
-      next if extents.any? { |name, extent| extent.cover?(address) && ADMITTED[name].include?(block) }
+      next if extents.any? { |name, extent| extent.cover?(address) && admitted[name].blocks.include?(block) }
 
       format("the address of %s stands at %08X", block, address)
     end

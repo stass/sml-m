@@ -15,8 +15,9 @@
  * and before SystemInit.  So it keeps nothing in storage and calls nothing.
  *
  * Seeds: SMLM_BANGLEJS2_SEED_ANY_RELOAD takes a watchdog whatever its reload registers
- * are, _PAGE_SHORT leaves the last page of flash open, _NOT_READ_BACK takes flash for
- * closed, and _FIRST_REGIONS closes it with the regions that a loader uses.
+ * are, _PAGE_SHORT leaves the last page of flash open, _LOWER_OPEN its lower half,
+ * _NOT_READ_BACK takes flash for closed, and _FIRST_REGIONS closes it with the regions
+ * that a loader uses.
  */
 
 #include <stdbool.h>
@@ -66,14 +67,16 @@ soc_early_reset_hook(void)
 {
 	__disable_irq();
 	if (!is_the_loaders_watchdog() ||
+#ifndef SMLM_BANGLEJS2_SEED_LOWER_OPEN
 	    !close_flash(LOWER_REGION, 0, HALF_OF_FLASH) ||
+#endif
 	    !close_flash(UPPER_REGION, HALF_OF_FLASH, UPPER_BYTES))
 		NVIC_SystemReset();
 
 	switch_off(SMLM_BANGLEJS2_SCREEN);
 	switch_off(SMLM_BANGLEJS2_BACKLIGHT);
 	switch_off(SMLM_BANGLEJS2_MOTOR);
-	NRF_P0->PIN_CNF[SMLM_BANGLEJS2_BUTTON] = BUTTON_INPUT;
+	SMLM_BANGLEJS2_BUTTON_PORT->PIN_CNF[SMLM_BANGLEJS2_BUTTON] = BUTTON_INPUT;
 }
 
 /* Whether the watchdog runs, through sleep too, for five seconds after each feed. */
