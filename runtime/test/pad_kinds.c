@@ -181,7 +181,8 @@ test_input_entries(smlm_unit_t *unit)
 /*
  * A strip on each pad of the edge, whose unit has its pad and the one generator,
  * with the frame's length and every order of a pixel's bytes; and the board's own
- * color LED, one pixel of one order, on a generator of its own.
+ * color LED, one pixel of its part's order, stated or left out, on a generator of
+ * its own.
  */
 static void
 test_strip_entries(smlm_unit_t *unit)
@@ -208,13 +209,15 @@ test_strip_entries(smlm_unit_t *unit)
 		    ((const smlm_color_led_strip_t *)strip->state)->generator->
 		    port->machine, unit_of(i)->pins[1]);
 		SMLM_CHECK_EQ(unit, pixels->least, 1);
-		SMLM_CHECK_EQ(unit, orders->least, 0);
 		if (own != BOARD.device_count &&
 		    unit_of(i)->pins[0] == unit_of(own)->pins[0]) {
 			SMLM_CHECK_EQ(unit, unit_of(i)->pins[1],
 			    SMLM_RP2040_FIRST_GENERATOR);
 			SMLM_CHECK_EQ(unit, pixels->greatest, 1);
-			SMLM_CHECK_EQ(unit, orders->greatest, 0);
+			SMLM_CHECK_EQ(unit, orders->least,
+			    SMLM_KINDS_WORD_ColorLed_strip_order_default);
+			SMLM_CHECK_EQ(unit, orders->greatest,
+			    SMLM_KINDS_WORD_ColorLed_strip_order_grb);
 			continue;
 		}
 		strips++;
@@ -224,6 +227,7 @@ test_strip_entries(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, unit_of(i)->pins[1],
 		    SMLM_RP2040_FIRST_GENERATOR + 1);
 		SMLM_CHECK_EQ(unit, pixels->greatest, 512);
+		SMLM_CHECK_EQ(unit, orders->least, 0);
 		SMLM_CHECK_EQ(unit, orders->greatest, strip->kind->parameters[
 		    SMLM_KINDS_PARAMETER_ColorLed_strip_order].greatest);
 	}
