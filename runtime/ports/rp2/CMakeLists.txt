@@ -476,6 +476,16 @@ set_target_properties(rp2040_analog rp2040_seed_analog_count
     rp2040_seed_analog_reference rp2040_seed_analog_unbounded
     rp2040_seed_analog_overdue PROPERTIES SMLM_ARENA_BYTES 98304)
 
+# The times of the I2C bus at each of its speeds, read back from its pads, with the
+# seed of a clock whose high time is too short for a repeated start at 100 kHz.
+smlm_rp2040_port_test(i2c_times test_i2c_times.c engine)
+smlm_rp2040_port_test(i2c_times_400 "test_i2c_times.c;i2c.c" engine
+    SMLM_RP2_I2C_HZ=400000)
+smlm_rp2040_port_test(seed_short_high "test_i2c_times.c;i2c.c" engine
+    SMLM_RP2_SEED_SHORT_HIGH)
+set_target_properties(rp2040_i2c_times rp2040_i2c_times_400
+    rp2040_seed_short_high PROPERTIES SMLM_ARENA_BYTES 65536)
+
 # The float vectors through the runtime's own steps, with its seed.
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
 smlm_rp2040_port_test(float_steps "${smlm_float_step_sources}" engine)

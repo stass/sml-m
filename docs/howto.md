@@ -4281,7 +4281,10 @@ Run from repo root.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +
-  a board's table (`SMLM_RP2_BUS_PIN` = the unit's pseudo-pin). Configure functions share one section, else a
+  a board's table (`SMLM_RP2_BUS_PIN` = the unit's pseudo-pin). Times on the wire = the two counts of `i2c_block.h`,
+  read back by the board tests `rp2040_i2c_times`, `_400` (`test_i2c_times.c`: 8 ns samples of both pads, a state machine that
+  acknowledges by the data pad's output override; nothing wired). Trap of any PIO sampler: empty its queue before the DMA
+  channel starts, else a capture begins w/ the last one's words + shows levels that never were. Configure functions share one section, else a
   pair only another board breaks out stays in SRAM (`once_in_ram`).
 * **Interrupt priorities on RP2040 and RP2350**: one table, `ports/rp2/priorities.c`, over the chip's line numbers
   (handlers' places: `SMLM_CHIP_LINE_VECTORS` in each `chip_start.h`); startup sets all lines from it,

@@ -44,13 +44,29 @@
 #define	I2C_BLOCK_DEPTH		16u
 
 /*
- * The clock's low and high time in cycles, in the ratio of pico-sdk's driver,
- * which meets the least times of both speeds; the time that the data line holds
- * behind a falling clock, 300 ns; and the longest spike that is filtered out.
+ * The clock's low and high time in cycles; the time that the data line holds behind
+ * a falling clock, 300 ns; and the longest spike that is filtered out.
+ *
+ * The controller makes the clock's low time of the low count, and of the high count
+ * all that runs from a rising clock or from a start: the high time, and the times
+ * before a repeated start and before a stop.  It has no first start sooner than the
+ * low count behind its enabling, and what the driver does between two transfers
+ * comes on top.
+ *
+ * At 400 kHz the bus asks for a longer low time than any that the high count makes.
+ * At 100 kHz it asks for 4.7 us both low and before a repeated start, so each count
+ * has half a period, 5 us.  The cycles that the controller adds to the high count
+ * then leave room before a repeated start for the slowest rise of the clock, 1 us.
  */
 enum {
 	I2C_PERIOD = SYS_CLK_HZ / SMLM_RP2_I2C_HZ,
+#ifndef SMLM_RP2_SEED_SHORT_HIGH
+	I2C_LOW = SMLM_RP2_I2C_HZ <= 100000 ? I2C_PERIOD / 2 :
+	    I2C_PERIOD * 3 / 5,
+#else
+	/* Seeded fault: the ratio of the fast speed at every speed. */
 	I2C_LOW = I2C_PERIOD * 3 / 5,
+#endif
 	I2C_HIGH = I2C_PERIOD - I2C_LOW,
 	I2C_HOLD = SYS_CLK_HZ * 3 / 10000000 + 1,
 	I2C_SPIKE = I2C_LOW / 16

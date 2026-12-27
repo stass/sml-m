@@ -1,0 +1,11 @@
+item(id: :i2c_times_on_the_rp2350, title: "The I2C bus's times are not measured on an RP2350", severity: :low) {
+  body(text: """
+    The RP2350 has the driver, the counts and the controller of the RP2040, whose times are
+    measured on its pads. Its clock is 150 MHz and its handler faster. By the same counts it has
+    5.70 us before a repeated start at 100 kHz, which is the least of 4.7 us and the slowest rise
+    of 1 us with nothing to spare, and 5.0 us between two transfers beside the handler's own time,
+    which has to cover 0.7 us. Nobody has read them back.
+  """).
+  idea(name: :i2c_times_test_there, claim: "test_i2c_times.c, built for the RP2350 as a program in SRAM, finds every time long enough", verdict: :untested, evidence: "").
+  tag(name: :portability).
+}
