@@ -1,0 +1,26 @@
+item(id: :color_led_two_generators_one_firmware, title: "A strip's generator and a panel's cannot link into one firmware, and the library releases a panel's pad", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    Two findings of the outside review of design 35 in the shared color LED code, each read in
+    the tree. Design 29 ("The line between the library and a port") and design 34 ("What the
+    chip's block gives") state what the code is to do; plan row P1.8 changes it.
+
+    One firmware with both kinds does not link. A strip's port (runtime/ports/rp2040,
+    generator.h and color_led.c) and the panel's driver (runtime/ports/pins, hub75.h and
+    hub75.c) each define the type smlm_color_led_port and the functions smlm_color_led_store,
+    smlm_color_led_off, smlm_color_led_start and smlm_color_led_darken. The Interstate 75 W has
+    a color LED and a panel, and so has the Matrix Portal S3 of design 33. Design 29: a port
+    supplies the five things for each kind of generator, and a generator names those that serve
+    it.
+
+    The library releases the pad that a generator names when the generator has stopped
+    (runtime/ports/pins/color_led.c, both ends, by smlm_pin_release). For a panel whose enable
+    line lights the LEDs when it is low and that no part of the board holds high, a released
+    pad is pulled low by the chip, so the panel lights what its latches hold. Design 29: the
+    pads of a generator that stops are that generator's, and the library releases none of them.
+
+    Tests that come with the change: a firmware built with both kinds; the panel's stand-in
+    refusing a low enable line with no list running through the library's end and reset, with
+    the release left in as the seed.
+    """).
+}

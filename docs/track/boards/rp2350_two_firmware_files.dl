@@ -1,0 +1,26 @@
+item(id: :rp2350_two_firmware_files, title: "Whether an RP2350 board is offered with two firmware files, one for each kind of core", severity: :low) {
+  tag(name: :question).
+  tag(name: :portability).
+  body(text: """
+    The RP2350 starts either its Cortex-M33 cores or its RISC-V cores, and the firmware that was
+    installed says which. Design 35 builds both. One file cannot hold both for a user: the chip's
+    loader does not support a file with two families that it accepts, and one firmware with both
+    kinds of code starts on the Arm cores of a chip as delivered and would have to ask the ROM
+    for the other cores itself at every power-up.
+
+    Two files for each board, both offered (recommended): smlmicro-RELEASE-BOARD.uf2 for the M33
+    and smlmicro-RELEASE-BOARD-riscv.uf2. To smlm they are two boards with one table, pico2 and
+    pico2-riscv, with one slot and one image, so changing the mode is one installation and one
+    smlm run. The pages lead with the M33 and say in one line what the other file is for. The
+    cost is a second file of every board in a release, and each offered file is qualified by
+    its own board tests: the M33's results say nothing of the other.
+
+    The M33's file alone is offered, and the RISC-V mode stays a build that tests the runtime on
+    a RISC-V core: half the files and half the board tests of a release, and nobody outside the
+    project can try the other mode without building it.
+
+    Plan row P1.14 makes the second file either way; the answer decides its name on a page and
+    whether a release carries it.
+    """).
+  asks(question: "Is each RP2350 board offered with two firmware files, the Cortex-M33's named first and a second one for the RISC-V cores, which smlm treats as two boards with one table, each file offered only once its own board tests pass? Recommended: yes.").
+}

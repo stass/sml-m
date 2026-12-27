@@ -5,7 +5,7 @@
 Draft 0.7 · 15 December 2026 · supersedes "Embedded ML for Cortex-M55", draft 0.1  
 Device targets · Arm Cortex-M boards, each a port with a section of its own: the Cortex-M55 (15), the RP2040 (23), the nRF54L15 (24), the nRF52840 under Zephyr (32) · bare metal and Zephyr in 0.1; FreeRTOS later  
 Host targets · macOS, Linux and FreeBSD on 64-bit processors in 0.1  
-Later targets · Espressif ESP32-S3 (Xtensa; its port, section 33, is built beside 0.1) and ESP32-P4 (RISC-V)  
+Later targets · Espressif ESP32-S3 (Xtensa; its port, section 33, is built beside 0.1) and ESP32-P4 (RISC-V); Raspberry Pi RP2350 (Cortex-M33 or RISC-V; its port, section 35, is built beside 0.1)  
 Companion · [implementation plan](../implementation-plan.md)
 
 SMLMicro is Standard ML for microcontrollers: a dialect of SML with Erlang-style processes, not a complete Standard ML '97 implementation. Newly written code is licensed under BSD-2-Clause.
@@ -45,6 +45,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [32 nRF52840 Dongle](32-nrf52840-dongle.md)
 - [33 ESP32-S3](33-esp32-s3.md)
 - [34 A HUB75 panel on the ESP32-S3](34-hub75-panel.md)
+- [35 RP2350](35-rp2350.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)
@@ -94,6 +95,7 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 | 32 | nRF52840 Dongle |
 | 33 | ESP32-S3 |
 | 34 | A HUB75 panel on the ESP32-S3 |
+| 35 | RP2350 |
 | A–C | Changes from draft 0.1, prior art, references |
 
 ## 2 Goals and scope
@@ -129,7 +131,7 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 | Scheduling | Fuel, weighted round robin across apps, period caps, rotation of processes inside an app | Priorities, deadline scheduling |
 | Devices | Devices handed to a process at its start, in a record that policy binds to the board's table; kinds declared once, with calls, bytes lent to read and to fill, watches and end policies; pins, I2C, and byte streams with one complete reference driver that receives by copy; timers; on POSIX hosts, console streams, program arguments and exit status, calendar time, and files opened beneath granted directories (section 21) | A full description language for kinds, direct loans of DMA spans, a service interface for the NPU; sockets and further file operations on POSIX hosts |
 | Firmware integration | Arenas by memory class, typed C endpoints into services, health interface for the watchdog, next-wake and sleep information, crash record and snapshot decoder, typed store interface with a file backend on POSIX hosts; the same C interface embedding the runtime in a host program, with the POSIX port as a library | A flash backend for the store, sleep modes that lose memory, independent app update, VM-level breakpoints |
-| Hosts | macOS on arm64 and x86-64, Linux on x86-64 and arm64, FreeBSD on amd64; bare metal on QEMU `mps3-an547`; bare metal and Zephyr on one measured M55 board; Zephyr with its Bluetooth on the nRF54L15, for the example of section 30, and on the nRF52840 Dongle, for the lamp of section 31 | FreeRTOS, Zephyr on other boards, ports to the ESP32-S3 and the ESP32-P4 |
+| Hosts | macOS on arm64 and x86-64, Linux on x86-64 and arm64, FreeBSD on amd64; bare metal on QEMU `mps3-an547`; bare metal and Zephyr on one measured M55 board; Zephyr with its Bluetooth on the nRF54L15, for the example of section 30, and on the nRF52840 Dongle, for the lamp of section 31 | FreeRTOS, Zephyr on other boards, ports to the ESP32-S3, the ESP32-P4 and the RP2350 |
 | Tooling | `smlmc` compiler as a standalone binary, listings, placement and size reports, memory planning report, measured workload report, disassembler, `smlm` to run images on a host in real time or under a schedule and to replay traces, CMake integration, prebuilt for each host platform | Automatic timing analysis, live host session |
 | Trust | Trusted compiler, structural verifier run at build time, formal specifications of the rules and protocols | Device-side typed verifier, untrusted images, updates with rollback |
 | Performance | Three dispatch strategies (`switch`, computed goto, `musttail` tail calls) from one definition of each step, with a measured default per platform; scalar C helpers; the bulk kernel family with the two `CRC` rows as its first rows, and scalar rows for `Math` and the shortest digits, each priced by measurement on the boards (section 22) | Superinstructions, the numeric bulk kernels with the `Dsp` structures and their MVE overrides, each override on a measured gain (section 22), a native Thumb-2 back end from the typed SSA program |
@@ -154,7 +156,7 @@ Only one thread mutates an engine. Interrupts and other cores post bounded recor
 
 The device targets of 0.1 are little-endian Thumb code on Arm Cortex-M cores, on many boards: each board is a port with a target section of its own, which states the board's figures. No board is the reference for another. The Cortex-M55 (section 15), on Alif's boards, the RP2040 (section 23) and the nRF54L15 (section 24) are the first. Device numbers come from any board, each labeled by its board and never compared with a simulator's; which figures are a board's own and which every target shares is the rule of section 16, "Own figures and shared figures". What needs a Cortex-M55, MVE and the figures of section 15, comes from an M55 board. FPU, MVE, TCM, caches and performance counters are optional and discovered from the board configuration. The bytecode ISA requires no board-specific feature: floating point runs on the FPU where the core has one and in the compiler's helper routines where it does not, with the same results (section 9).
 
-The Espressif ESP32-S3, whose cores are Xtensa LX7, and the ESP32-P4, whose high-performance cores are RISC-V, are later targets [H10] [H11]. The language, the compiler, the instruction set, the image format and the portable runtime stay portable to them: what depends on a core, a board or an operating system sits behind the port interface of section 14 or in a target's own section, as section 15 does for the M55. Their ports and their board evidence are outside 0.1. The ESP32-S3's port is designed in section 33 and built beside 0.1, under Zephyr. The RP2040, two Cortex-M0+ cores implementing Armv6-M, is a supported port with its own section (section 23), and the portable runtime meets that architecture's limits: no unaligned access, no divide instruction, no exclusive access. The nRF54L15, one Cortex-M33 implementing Armv8-M Mainline with a single-precision FPU, is a supported port with its own section (section 24): the portable runtime builds for it unchanged, and `make board` runs on its board through the on-board debugger.
+The Espressif ESP32-S3, whose cores are Xtensa LX7, and the ESP32-P4, whose high-performance cores are RISC-V, are later targets [H10] [H11]. The language, the compiler, the instruction set, the image format and the portable runtime stay portable to them: what depends on a core, a board or an operating system sits behind the port interface of section 14 or in a target's own section, as section 15 does for the M55. Their ports and their board evidence are outside 0.1. The ESP32-S3's port is designed in section 33 and built beside 0.1, under Zephyr. The RP2350, whose two cores are either Cortex-M33 or RISC-V, is designed in section 35 and built beside 0.1 as well, in both of its modes, by the RP2040's port. The RP2040, two Cortex-M0+ cores implementing Armv6-M, is a supported port with its own section (section 23), and the portable runtime meets that architecture's limits: no unaligned access, no divide instruction, no exclusive access. The nRF54L15, one Cortex-M33 implementing Armv8-M Mainline with a single-precision FPU, is a supported port with its own section (section 24): the portable runtime builds for it unchanged, and `make board` runs on its board through the on-board debugger.
 
 macOS, Linux and FreeBSD on 64-bit processors are targets of 0.1 as well, through the POSIX port (section 21). A host runs images of the same format under the same rules as a board, offers console streams, arguments, time and files as devices of its own table (section 13), and makes no timing claim.
 

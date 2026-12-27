@@ -1,12 +1,50 @@
-item(id: :rp2350_boards, title: "The RP2350 boards, the Pico 2 first, have no port", severity: :low) {
+item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, first on the Pico 2 and the Interstate 75 W", severity: :medium) {
   tag(name: :portability).
   body(text: """
-    The RP2350 follows the RP2040: 520 KB of SRAM, Cortex-M33 cores at 150 MHz with single-precision
-    floating point, the same way of loading over USB, state machines for a color LED's signal, and
-    pico-sdk and TinyUSB as on the RP2040. New to a port are the start, the clocks and the memory
-    protection. It is the chip of the Pico 2. On 24 December 2026 the owner asked about the
-    Pimoroni Pico LiPo 2 XL W and held it not very useful now; it waits until the demonstrations
-    run. That board's own LED and its radio hang on a wireless module that needs a driver and the
-    maker's firmware.
+    The owner's decision of 26 December 2026: this work starts now, beside 0.1 and no part of its
+    scope, in both modes of the chip, the Cortex-M33 and RISC-V; the M33 goes first. The first
+    board is Pimoroni's Interstate 75 W with the RP2350, which plugs into a HUB75 panel of 64 by
+    32 LEDs; Raspberry Pi's Pico 2, Adafruit's Feather RP2350 and Pimoroni's Pico LiPo 2 XL W
+    follow. Design 35 has the port, which is the RP2040's with a chip and a core named by the
+    build, in runtime/ports/rp2 (the owner, the same day), and the plan's rows P1.1 to P1.17
+    build it.
+
+    On hand, on a USB hub of the development Mac with no debug probe: a Pico 2 whose chip is of
+    revision A2, empty and in its loader, and an Interstate 75 W whose chip is of revision A4,
+    with its panel. One firmware meets both revisions. The owner allowed on 26 December 2026
+    programs in the Pico 2's SRAM and our firmware in the Interstate 75 W's flash. The Pico 2's
+    flash is not among them: plan row P1.5 writes it first, after the model of plan row P1.3b
+    has passed (rp2350_lollipop_block_loop_a2) and with the owner's leave.
+
+    No firmware of ours has run on the chip. Read and not shown, each with the row that shows it:
+    that a mark of ours in the watchdog's scratch register 4 passes through the ROM, and that
+    the choice of cores survives a watchdog's reset, read from the datasheet and from the ROM's
+    source of revisions A2 and A4 (P1.4b, P1.5, P1.14); that a board's flash part reads right at
+    the clock that the ROM leaves it (P1.4b); that the panel's list goes around by a link that
+    one DMA channel copies into the other, and what the panel's enable line does through a
+    reset (P1.9); the arena, about 420 KiB in the M33 mode by computation from the RP2040's
+    firmware (P1.3); the ROM's time before the firmware and the second pass of the ROM in the
+    RISC-V mode (P1.7, P1.14); whether the M33 has its trace unit's count of cycles, which the
+    datasheet lists and a field of the unit denies (P1.7).
+
+    The runtime for Hazard3's instruction set has run on QEMU's 32-bit RISC-V machine alone
+    (plan row P1.11 makes that a check): the shared test of compiled programs and the float
+    vectors pass under each dispatch strategy, with compiler-rt's helpers from LLVM's source,
+    and a locked protection region without access stops a stack's overrun at its first store.
+    Not shown by it, and left to P1.13 and P1.14: the core's own interrupt controller with the
+    nesting of four priorities, the core's fault on an unaligned access, which QEMU carries out
+    instead, and the ROM's start of a RISC-V file.
+
+    Moves with P1.2: the nRF54L15's core build, its helper list and qualification, the stack limit
+    register and the FPU's modes go to places that both ports use; the nRF54L15's division of RAM
+    stays that port's.
+
+    On 24 December 2026 the owner asked about the Pimoroni Pico LiPo 2 XL W and held it not very
+    useful then. That board's radio hangs on a wireless module that needs a driver and the
+    maker's firmware, which design 35 leaves out, and the board has no light that a program
+    controls.
     """).
+  idea(name: :hazard3_own_simulator,
+       claim: "The core's own simulator, built from its Verilog (test/sim/tb_cxxrtl), runs our reset and trap entry with the core's interrupt controller and its protection of machine mode before a board does, where QEMU's RISC-V machine has neither; settled by building it and running the entry's test there. It needs Yosys, a tool that the project does not have, and the chip's core is release v1.0-rc1 where the source read is v1.1.1, so the revision to build is the chip's",
+       verdict: :untested, evidence: "").
 }

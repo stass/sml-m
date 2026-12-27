@@ -1,0 +1,18 @@
+item(id: :rp2350_a2_flash_with_partition_table, title: "An RP2350 of revision A2 whose flash holds a partition table takes no dragged firmware file", severity: :low) {
+  tag(name: :portability).
+  tag(name: :residual).
+  body(text: """
+    Erratum RP2350-E10 (design reference H71, appendix D): on revision A2 a file dragged onto
+    the loader's drive fails when the flash holds a partition table. Our firmware has none
+    (design 35, "The errata"), so a board that has run only our firmware or pico-sdk's examples
+    is not affected. A board whose flash holds a partition table from an earlier use does not
+    take the first installation by a dragged file, and design 35 does not say how its user
+    proceeds.
+
+    To settle on a board, after plan row P1.5 and only on a flash that the model of plan row
+    P1.3b covers (rp2350_lollipop_block_loop_a2): which of the loader's ways empties such a
+    flash, picotool's erase or the datasheet's own advice for the erratum, and what the drive
+    reports of the failed file. Then the board's page states the step, or names the boards that
+    it does not cover.
+    """).
+}

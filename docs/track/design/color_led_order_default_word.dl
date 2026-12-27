@@ -1,0 +1,39 @@
+item(id: :color_led_order_default_word, title: "What an unstated order means for a panel, when the kind's word for that case is a strip's", severity: :medium) {
+  tag(name: :design).
+  body(text: """
+    The owner's panel of 64 by 32 LEDs has its green and blue lines exchanged, so a line of the
+    project file must be able to state a panel's order, by the one parameter order that a strip
+    has, and a common panel must need no statement. Design 29 says so ("A panel that keeps no
+    picture", the parameters). What it leaves open is how an image says that no order was
+    stated.
+
+    Today the kind ColorLed.strip declares order with the words grb, rgb, grbw and rgbw and the
+    default grb, which is a common strip's order of bytes. smlmc build writes defaults out, an
+    image holds no name and a loader applies no default (design 13), and an image is the same
+    for every board, so an entry cannot tell a line that states grb from one that states
+    nothing. The panel driver's entry admits that one word alone and reads it as the panel's
+    own order.
+
+    Whatever is chosen, the kind's list gains rbg and the other orders of three colors that an
+    entry admits.
+
+    A word of its own for the unstated case (recommended): the kind's default becomes a word
+    that means the usual order of the part behind the entry, and each entry says what that is:
+    green, red, blue for a strip; the soldered part's for a board's own LED, which today is
+    refused unless the line states it; the lines' own colors for a panel. The six orders then
+    mean one thing each for every entry, and a line states an order only when its part is
+    unusual. The cost is one word in the kind and its name.
+
+    The default word stays grb and a panel's entry reads grb as the common panel: no change of
+    the kind but new words. A panel then has two words for the common order, grb and rgb, and
+    a panel whose red and green lines are exchanged cannot be stated.
+
+    The panel's entry admits no grb: a line for a panel must state its order, rgb for the common
+    one, and one that states none is refused at load with the words to add. Nothing is read two
+    ways; a program for a common panel needs a line that a strip's does not.
+
+    Plan row P1.8 waits for the answer. This is a question of design 13 and 29, not an owner's
+    fork unless the consultation finds one.
+    """).
+  closed(as: :done, note: "The kind's default word is default, the usual order of the entry's part: rgb for a panel, grb for a strip (design 29).").
+}

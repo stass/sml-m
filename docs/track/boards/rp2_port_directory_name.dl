@@ -1,0 +1,21 @@
+item(id: :rp2_port_directory_name, title: "The name of the directory of the port that serves the RP2040 and the RP2350", severity: :low) {
+  tag(name: :question).
+  tag(name: :portability).
+  body(text: """
+    Design 35 serves both chips from one port: the same files, compiled against the register
+    definitions of the chip that a board names. The port's directory was runtime/ports/rp2040,
+    and the project's instruction file names it in its list of ports, so a rename was the
+    owner's.
+
+    The options were: rename to runtime/ports/rp2, the name that says what the directory holds
+    and that MicroPython gives its port of the same two chips; or keep rp2040 for both, a
+    directory whose name is wrong for half of its boards. A second directory rp2350 beside it
+    was not on offer (design 35, "Alternatives considered").
+
+    Plan row P1.17 renames, as one mechanical change after the port is built for two chips: the
+    directory, the make variable's value (make check C=rp2) and the howto, with every firmware
+    of the RP2040 byte for byte as before. The list of ports in CLAUDE.md is the owner's to
+    edit.
+    """).
+  closed(as: :done, note: "The owner decided on 26 December 2026: yes, runtime/ports/rp2. Design 20 records it, design 35 names the directory, and plan row P1.17 renames; the list of ports in CLAUDE.md is the owner's to edit.").
+}

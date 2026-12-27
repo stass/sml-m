@@ -1,0 +1,36 @@
+item(id: :interstate75w_schematic_unread, title: "The schematic of the Interstate 75 W with the RP2350 has not been read", severity: :medium) {
+  tag(name: :portability).
+  tag(name: :design).
+  body(text: """
+    Design 35 takes the pads of the board from the maker's software (design references H73 and
+    H74): the panel's fourteen lines on pads 0 to 13, the buttons on 14, 15 and 22, a color LED
+    of one pixel on 18, the I2C connector on 20 and 21, the radio on 23, 24, 25 and 29. The
+    schematic was not obtained on 26 December 2026: the maker's shop answered every request with
+    HTTP 429, and no other official place for it was found. The same holds for the Pico LiPo 2
+    XL W.
+
+    Open until it is read, or until a reading on the board stands in for it:
+
+    - whether the board holds the line that enables the panel's LEDs high by itself. If it does,
+      the panel is dark in hardware, design 35's clearing of the latches goes, and the question
+      rp2350_panel_lit_in_the_loader is moot. The chip does not settle it alone: a pad is pulled
+      low and isolated after a power-up or the RUN pin, and through a reset by the watchdog or
+      the ROM it may keep what an earlier firmware made it (datasheet 9.7). Plan row P1.9
+      measures what a latched row shows through each kind of reset and in the loader, and the
+      line's level with the pads released;
+    - which parts sit between the chip and the panel, and what their own enable lines do in a
+      reset;
+    - the size of the board's flash. The maker's board header is the Pico 2 W's with another
+      name, so its 4 MB is not this board's word. Plan row P1.4b reads the part on the board
+      before anything is written beyond the firmware, since an address beyond a part wraps into
+      it;
+    - what the panel and the board do on too small a supply, with the panel all white, through
+      the resets that follow (plan row P1.9);
+    - how the radio module's power line is held while the firmware gives its pad the rest state
+      of every pad. Plan row P1.6 reads its level;
+    - how the BOOT button reaches both the chip's loader and pad 22.
+
+    The maker's page may answer to a browser where it refused a script; the owner can also read
+    it from the shop's page.
+    """).
+}

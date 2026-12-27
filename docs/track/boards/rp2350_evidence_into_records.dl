@@ -1,0 +1,27 @@
+item(id: :rp2350_evidence_into_records, title: "What was read from the RP2350 boards and the panel is not in the records repository", severity: :low) {
+  tag(name: :portability).
+  tag(name: :design).
+  body(text: """
+    Design 35 rests on readings of 26 December 2026 that are written up outside the records
+    repository, so the section states them without a record's path: picotool's report of the
+    Pico 2 (revision A2) and of the Interstate 75 W (revision A4); the panel's facts under the
+    maker's MicroPython (no start command, green and blue exchanged, fed by a laptop's USB-C
+    port at medium brightness, 7.3 frames a second for flames set pixel by pixel, a hang of the
+    chip at a second set-up, twice of two times); and the probes on the development Mac: the two
+    dispatch probes and the shared word's exchange compiled for the chip's RISC-V instruction
+    set with clang 23.1.7, and QEMU 11.1.2's machines.
+
+    Also of that day, and without a record: the runtime built for the chip's RISC-V instruction
+    set and run on QEMU 11.1.2's 32-bit RISC-V machine, under each dispatch strategy: the
+    shared test of compiled programs and the 523 float vectors, to the bit; compiler-rt's
+    builtins from LLVM 23.1.0's source, 22 C files, of which the link took 24 helpers of
+    floating point and 4 of 64-bit division; a locked protection region without access that
+    stops a stack's overrun at its first store; and the code of the runtime's archive in bytes,
+    for the RISC-V set and beside it for the Cortex-M33: 127,489 and 137,751 under computed
+    goto, 127,818 and 135,438 under the switch, 146,711 and 156,085 under tail calls.
+
+    To file: these as records, with the tools' versions and the sources' SHA-256, the two
+    archives of the ROM's source among them (design references H77 and H78), and design 35's
+    "Evidence, and its limit" changed to cite them. Plan row P1.4 adds the first board's own.
+    """).
+}

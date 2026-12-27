@@ -1,0 +1,16 @@
+item(id: :rp2350_double_coprocessor, title: "The RP2350's double-precision coprocessor is left disabled", severity: :low) {
+  tag(name: :hypothesis).
+  tag(name: :portability).
+  body(text: """
+    Design 35 ("The Cortex-M33"): a real is computed by compiler-rt's helper routines, as on the
+    nRF54L15, and the chip's coprocessor for double precision stays disabled, so that every
+    result answers to the bit as on other targets. pico-sdk has sequences of instructions that
+    compute the same operations on the coprocessor (design reference H71, 3.6.2). Using them
+    needs their qualification by the float vectors on the firmware as linked, the coprocessor's
+    state saved wherever an interrupt may use it, and a figure that shows the gain. Nothing in
+    the RISC-V mode can use it.
+    """).
+  idea(name: :coprocessor_for_real_steps,
+       claim: "On the M33, a real addition, multiplication and division by pico-sdk's coprocessor sequences take less than half the cycles of compiler-rt's helpers and give the same bits on every float vector; settled on the Pico 2 after plan row P1.7 by the interpreter's real steps in cycles under both, and by the float vectors on the firmware as linked",
+       verdict: :untested, evidence: "").
+}

@@ -1,0 +1,40 @@
+item(id: :rp2350_panel_lit_in_the_loader, title: "A panel on the Interstate 75 W may stay lit while the board is in its loader", severity: :medium) {
+  tag(name: :question).
+  tag(name: :portability).
+  body(text: """
+    Design 29 offers a panel only where one that is not sent to does not stay lit, with a stated
+    bound on what it shows while power comes up. On the Interstate 75 W with the RP2350 the line
+    that enables the LEDs lights them when it is low. So design 35 has the firmware hold the
+    line high while no program has the panel, and clear the panel's latches at every start,
+    before anything else that can end in the chip's loader. That leaves one case in which
+    nothing of ours has run: a board that is in its loader and was not sent there by our
+    firmware. That is BOOT held at a reset or at power-up, and a board with no firmware. The
+    panel may then show what its latches hold, which after power-up is anything, at full
+    brightness, for as long as the board stays there, and a panel wholly lit draws more than a
+    USB port gives.
+
+    What the panel does in that case is not known, and no option is recommended before it is
+    measured. The board's schematic was not obtained (interstate75w_schematic_unread). The chip
+    pulls a released pad low after a power-up or the RUN pin, but through a reset by the
+    watchdog or the ROM a pad may keep what it last was (datasheet 9.7), and the ROM of
+    revision A4 isolates the pads before it resets their registers. Plan row P1.9 measures what
+    a latched row shows through each kind of reset and in the loader. If the board holds the
+    line high by itself, this question is moot and the panel is dark in hardware.
+
+    If it does not, the options are:
+
+    Offer the panel with the exception stated: the board's page says to connect the panel's
+    supply after the first installation, and that a board held in its loader may light the
+    panel. Every case that our firmware can reach is dark, and the two that it cannot reach are
+    a person's own act on the buttons. Against it: design 29's condition has no such exception
+    for any other board, a board with no firmware is how every board arrives, and the outside
+    review of design 35 answered no.
+
+    Do not offer it: the board's table has no panel entry, as design 29 has it for a board that
+    gives no bound, and the first board of this port drives no panel in a release. The panel
+    still runs in the project's own tests.
+
+    Until the answer, plan row P1.10 builds the panel and no release carries its entry.
+    """).
+  asks(question: "If plan row P1.9 measures that the Interstate 75 W does not hold its panel dark by itself, is the panel still offered, with its page saying that a board held in its loader by the BOOT button, or with no firmware, may light the panel? No recommendation before the measurement.").
+}
