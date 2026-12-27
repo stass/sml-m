@@ -46,33 +46,34 @@ let close ~limit variable ty =
   | ty -> Some { ty; nodes = !nodes }
   | exception Past_limit -> None
 
-let rec compare_types a b =
-  match (Types.view a, Types.view b) with
+(* The order of two types as [view] shows them. *)
+let rec compare_by view a b =
+  match ((view a : Types.view), (view b : Types.view)) with
   | Constructed a, Constructed b -> (
       match Types.compare_tycon a.tycon b.tycon with
-      | 0 -> List.compare compare_types a.args b.args
+      | 0 -> List.compare (compare_by view) a.args b.args
       | order -> order)
-  | Tuple a, Tuple b -> List.compare compare_types a b
+  | Tuple a, Tuple b -> List.compare (compare_by view) a b
   | Record a, Record b ->
       List.compare
         (fun (a : Types.field) (b : Types.field) ->
           match String.compare a.label b.label with
-          | 0 -> compare_types a.field_ty b.field_ty
+          | 0 -> compare_by view a.field_ty b.field_ty
           | order -> order)
         a b
   | Function a, Function b -> (
-      match compare_types a.domain b.domain with
-      | 0 -> compare_types a.range b.range
+      match compare_by view a.domain b.domain with
+      | 0 -> compare_by view a.range b.range
       | order -> order)
-  | (Constructed _ | Tuple _ | Record _ | Function _ | Variable _), _ ->
+  | ((Constructed _ | Tuple _ | Record _ | Function _ | Variable _) as a), b ->
       Int.compare (rank a) (rank b)
 
-and rank ty =
-  match Types.view ty with
+and rank : Types.view -> int = function
   | Constructed _ -> 0
   | Tuple _ -> 1
   | Record _ -> 2
   | Function _ -> 3
   | Variable _ -> Internal_error.unlocated "a closed type with a variable"
 
-let compare a b = compare_types a.ty b.ty
+let compare a b = compare_by Types.view a.ty b.ty
+let compare_unsealed a b = compare_by Types.revealed_view a.ty b.ty

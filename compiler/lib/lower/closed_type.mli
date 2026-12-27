@@ -25,3 +25,7 @@ val compare : t -> t -> int
 
 (** The type as diagnostics write it. *)
 val text : t -> string
+
+(** The same order with every seal opened, at any depth: 0 for an abstract type and the
+    type that it hides. *)
+val compare_unsealed : t -> t -> int

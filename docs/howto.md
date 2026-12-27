@@ -1621,7 +1621,8 @@ each test's comment names its seed).
   `test/app_differential.ml` builds each app (`Driver.app`), runs its image on
   `runtime/test/app_runner_{switch,goto,tail,collects}` (`runs`: grants, single
   steps), reads the acts back as `App_run.event`s + wants `App_run.compare` =
-  `Agrees`; the apps of `runtime/test/apps/` + `runtime/test/device_apps/` (take a device; the app test has no board's table, so the boards run `blink` in the blink test alone, `probe` on hosts) (`NAME.sml` + `.toml`; run on a still
+  `Agrees`; the apps of `runtime/test/apps/` + `runtime/test/device_apps/` (take a device; the app test has no board's table, so the boards run `blink` in the blink test alone, `probe` on hosts) (`NAME.sml` + `.toml`, which states
+  `mailbox_bytes` + `registrations` of each mailbox: the evaluator's side reads them there; run on a still
   clock too, so none may look at the clock until a time comes; also the
   ports' app test, QEMU + boards, through `arm-m/app_images.rb`, and the runtime's
   profile) are among them: each process returns the unit, `wrong` faults, so a new
@@ -4405,7 +4406,9 @@ Run from repo root.
   Dongle's host test) on `app_runner_switch` + judges its lines; a seed = one change of a
   program's text. `heart` = the micro:bit V2's 25 LEDs by the library `grid` (picture = a u32, the message
   itself; entry `Grid.scan` = the process `screen`; its opaque type as a mailbox's message is
-  accepted since the program, not the library, names the service). `desk.rb` runs it w/ `pace: 1`
+  accepted since the program, not the library, names the service; an
+  operation that only the library names uses the class's mailbox too: `App_messages.mailbox`
+  compares types w/ their seals opened, app `runtime/test/apps/sealed`). `desk.rb` runs it w/ `pace: 1`
   (the clock moves at each reading, else a program that computes stops it) + a stream of pictures =
   one change of its text; host test `zephyr_microbit HEART.img ARENA_BYTES heart` (in `make
   app-images`) runs the image over the board's table + judges what the pads show. A library's

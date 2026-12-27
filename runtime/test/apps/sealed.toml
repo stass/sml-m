@@ -1,0 +1,10 @@
+[[process]]
+name = "counter"
+entry = "Counter.count"
+mailbox_bytes = 64
+registrations = 1
+heap_space_bytes = 1024
+
+[[process]]
+entry = "main"
+heap_space_bytes = 1024

@@ -4,10 +4,19 @@
 module Type_map = Map.Make (Closed_type)
 module Type_set = Set.Make (Closed_type)
 
+(* The code inside a structure names the type that an opaque signature hides, and the
+   entry's mailbox outside the abstract one: to a set of these they are one type. *)
+module Unsealed_set = Set.Make (struct
+  type t = Closed_type.t
+
+  let compare = Closed_type.compare_unsealed
+end)
+
 type t = {
   settled : Mono.t;
-  operated : Type_set.t;  (* the types that an operation names *)
-  checked : Sendable.t Type_map.t;  (* those and the arguments of spawned processes *)
+  operated : Unsealed_set.t;  (* the types that an operation names *)
+  checked : Sendable.t Type_map.t;
+      (* those, the mailboxes' that they are, and the arguments of spawned processes *)
   descriptors : Descriptors.t;
 }
 
@@ -37,21 +46,23 @@ let check settled ~limit =
   let messages = Mono.messages settled in
   match List.fold_left add (Type_map.empty, []) messages with
   | answers, [] ->
-      let sent_by (wanted : Mono.met -> bool) =
-        List.filter_map
-          (fun ({ met; sent; _ } : Mono.message) -> if wanted met then Some sent else None)
-          messages
-        |> Type_set.of_list
-      in
       let operated =
-        sent_by (function
-          | Operation | Registration | Watch _ -> true
-          | Mailbox _ | Argument _ -> false)
+        List.filter_map
+          (fun ({ met; sent; _ } : Mono.message) ->
+            match met with
+            | Operation | Registration | Watch _ -> Some sent
+            | Mailbox _ | Argument _ -> None)
+          messages
+        |> Unsealed_set.of_list
       in
       let described =
-        sent_by (function
-          | Operation | Registration | Watch _ | Argument _ -> true
-          | Mailbox _ -> false)
+        List.filter_map
+          (fun ({ met; sent; _ } : Mono.message) ->
+            match met with
+            | Operation | Registration | Watch _ | Argument _ -> Some sent
+            | Mailbox _ -> if Unsealed_set.mem sent operated then Some sent else None)
+          messages
+        |> Type_set.of_list
       in
       let checked =
         Type_map.filter_map
@@ -81,7 +92,7 @@ let mailbox t ~entry =
   let messages = Mono.messages t.settled in
   match List.find_opt is_entry's messages with
   | None -> No_mailbox
-  | Some { sent; _ } when not (Type_set.mem sent t.operated) -> Never_used
+  | Some { sent; _ } when not (Unsealed_set.mem sent t.operated) -> Never_used
   | Some { sent; sent_at = _; operation; _ } -> (
       match Type_map.find_opt sent t.checked with
       | None -> Internal_error.at operation "an operation's message without its answer"
@@ -89,7 +100,7 @@ let mailbox t ~entry =
           let met =
             List.filter_map
               (fun ({ sent = other; met; _ } : Mono.message) ->
-                if Closed_type.compare other sent = 0 then Some met else None)
+                if Closed_type.compare_unsealed other sent = 0 then Some met else None)
               messages
           in
           let kind : Mono.met -> string option = function

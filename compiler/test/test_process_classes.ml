@@ -42,6 +42,17 @@ let checked ?(without = []) name classes text =
 let entries =
   [
     builds "a mailbox never used" one "fun main ((), _ : int Process.mailbox) = ()";
+    builds "never used, beside messages that are made alike" [ class_ "idle" "idle" ~mailbox_bytes:4; class_ "main" "main" ]
+      "datatype message = Tick\n\
+       fun idle ((), _) = ()\n\
+       fun main ((), inbox) =\n\
+      \  (ignore (Process.sendAfter (inbox, Time.fromSeconds 1, Tick)); case Process.receive inbox of Tick => ())";
+    diagnostics "used behind a seal" [ class_ "main" "Box.serve" ~mailbox_bytes:4 ]
+      "structure Box :> sig type message val serve : unit * message Process.mailbox -> unit end = struct\n\
+      \  type message = int\n\
+      \  fun serve ((), inbox) = ignore (Process.receive inbox)\n\
+       end"
+      [ "p.toml:9:1: [[process]] mailbox_bytes is 4, and the mailbox needs 16, for its largest message" ];
     builds "a unit entry has no mailbox" one "fun main () = 7";
     builds "two classes of two message types" two
       "datatype report = Report of int\n\
