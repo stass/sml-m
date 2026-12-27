@@ -224,7 +224,8 @@ test_strip_entries(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, unit_of(i)->pins[1],
 		    SMLM_RP2040_FIRST_GENERATOR + 1);
 		SMLM_CHECK_EQ(unit, pixels->greatest, 512);
-		SMLM_CHECK_EQ(unit, orders->greatest, 3);
+		SMLM_CHECK_EQ(unit, orders->greatest, strip->kind->parameters[
+		    SMLM_KINDS_PARAMETER_ColorLed_strip_order].greatest);
 	}
 	SMLM_CHECK_EQ(unit, strips, STRIPS);
 	SMLM_CHECK(unit, (own == BOARD.device_count) == (OWN[0] == 0));
