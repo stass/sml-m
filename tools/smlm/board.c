@@ -318,9 +318,13 @@ board_is_named(const board_t *b, const smlm_slot_identity_t *identity)
 	(void)identity;
 	return (true);
 #else
+	const char *const heard = b->chosen->identity.board.untrusted;
+	const size_t length = strlen(identity->board.untrusted);
+
+	/* A firmware of two boards has in flash the words that their names share. */
 	return (b->chosen->kind != BOARD_KIND_NAMED ||
-	    strcmp(b->chosen->identity.board.untrusted,
-	    identity->board.untrusted) == 0);
+	    (strncmp(heard, identity->board.untrusted, length) == 0 &&
+	    (heard[length] == '\0' || heard[length] == ' ')));
 #endif
 }
 

@@ -552,7 +552,7 @@ endfunction()
 
 # The two boards of the Pico's name, which the firmware tells apart at its start.
 set(smlm_rp2040_picos board_pico.c which_pico.c)
-set(smlm_rp2040_picos_name "Raspberry Pi Pico or Pico W")
+set(smlm_rp2040_picos_name "Raspberry Pi Pico")
 
 # The link of the ready-made firmware with all its code in RAM, from which the
 # build derives what every firmware of the port leaves in flash; it is no firmware

@@ -19,7 +19,8 @@
  *
  * SMLM_READY_BOARD is the board's name, and SMLM_READY_RELEASE the version.  With
  * SMLM_READY_PICOS the firmware serves the Raspberry Pi Pico and the Pico W: the
- * line in its flash names both, and the reports the one that it runs on.
+ * line in its flash has the words that their names share, and the reports name the
+ * one that it runs on.
  * Seeds: SMLM_READY_SEED_FAULT faults a second after its start; the link check
  * refuses SMLM_READY_SEED_READS, which takes what the console has received,
  * SMLM_READY_SEED_WAITS, whose writer waits for the console's reader, and

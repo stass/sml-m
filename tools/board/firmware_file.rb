@@ -40,7 +40,7 @@ module FirmwareFile
   FLASH = (0x10000000...0x10800000)
   BOARDS = {
     "KB2040" => "kb2040",
-    "Raspberry Pi Pico or Pico W" => "pico",
+    "Raspberry Pi Pico" => "pico",
     "Feather RP2040 DVI" => "feather-rp2040-dvi",
   }.freeze
   SECONDS = 20

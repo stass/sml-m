@@ -1082,6 +1082,20 @@ test_another_board(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_EXCHANGED);
 	SMLM_CHECK(unit, slot_untouched() && !model.touched);
 	SMLM_CHECK_EQ(unit, model.next_product, USB_PRODUCT_RUNNING);
+
+	/* A firmware of two boards has the words that their names share. */
+	for (int same = 0; same < 2; same++) {
+		begin();
+		add_other(USB_PRODUCT_LOADER, NULL);
+		model.answer = 1;
+		model.says = same ?
+		    "\nsmlmicro 00000001 0.1 KB2040 W\npresent @\n"
+		    "app running\nend\n" :
+		    "\nsmlmicro 00000001 0.1 KB20405\npresent @\n"
+		    "app running\nend\n";
+		SMLM_CHECK_EQ(unit, load_image(),
+		    same ? BOARD_RUNS : BOARD_EXCHANGED);
+	}
 }
 
 /* What smlm can load on no way is said, with what it is. */
