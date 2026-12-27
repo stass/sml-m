@@ -242,7 +242,7 @@ The program stays on the board and starts again whenever the board has power.
   that fails goes out alone.
 - **A servo is one line away.** With `libraries = ["servo"]` in its project file,
   [examples/knob](examples/knob/knob.sml) turns a servo as far as a knob is
-  turned. [Servos](docs/language/motors.md) has the wiring.
+  turned. [Servos and motors](docs/language/motors.md) has the wiring.
 - **A tune, a rainbow, a press of a button.** The libraries `tone`, `strip` and `button`
   do what [examples/tune](examples/tune/tune.sml),
   [examples/rainbow](examples/rainbow/rainbow.sml) and

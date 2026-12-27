@@ -1,7 +1,9 @@
-libraries = ["servo"]
+libraries = ["servo", "motor"]
 
 [devices]
 servo = "D2"
+forward = "D4"
+back = "D6"
 
 [[process]]
 entry = "main"

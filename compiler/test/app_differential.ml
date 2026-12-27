@@ -599,7 +599,7 @@ let peer =
    heap_space_bytes = 4096\nscratch_bytes = 1024\nmailbox_bytes = 64\n"
 
 let outputs =
-  "libraries = [\"servo\"]\n[devices]\nd2 = \"D2\"\n\
+  "libraries = [\"servo\", \"motor\"]\n[devices]\nd2 = \"D2\"\nd4 = \"D4\"\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\nregistrations = 32\n"
 
 (* What the instructions of the image do that a process started, in a run of
@@ -660,9 +660,10 @@ let calling_bluetooth call times =
 (* The numbers of a call follow from what is left, so that no build computes them. *)
 let calling_a_library call times =
   Printf.sprintf
-    "fun go (_, _, 0) = ()\n\
-    \  | go (servo, inbox, left) = (%s; go (servo, inbox, left - 1))\n\
-     fun main ({d2 : Pwm.output}, inbox : unit Process.mailbox) = go (d2, inbox, %d)\n"
+    "fun go (_, _, _, 0) = ()\n\
+    \  | go (servo, motor, inbox, left) = (%s; go (servo, motor, inbox, left - 1))\n\
+     fun main ({d2 : Pwm.output, d4 : Pwm.output}, inbox : unit Process.mailbox) =\n\
+    \  go (d2, {forward = d2, back = d4}, inbox, %d)\n"
     call times
 
 (* A read is one allocation and one copy into it; a write and an advertise copy the
@@ -677,7 +678,7 @@ let bluetooth_costs =
 
 (* A library's call that sets outputs is the calls of the outputs and arithmetic. *)
 let library_costs =
-  [ ("Servo.set (servo, left * 9)", nothing) ]
+  [ ("Servo.set (servo, left * 9)", nothing); ("Motor.set (motor, left * 11 - 110)", nothing) ]
 
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]

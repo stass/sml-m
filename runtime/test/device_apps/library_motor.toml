@@ -1,0 +1,9 @@
+libraries = ["motor"]
+
+[devices]
+forward = { at = "D2", end = "low" }
+back = { at = "D4", end = "low" }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 2048

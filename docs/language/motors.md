@@ -1,7 +1,16 @@
-# Servos
+# Servos and motors
 
-The library `servo`, which ships with SMLMicro, turns a hobby servo to an angle. You name it in
-the first line of your project file, and there is nothing to download.
+Two libraries that ship with SMLMicro move things. `servo` turns a hobby servo to an
+angle. `motor` drives a motor both ways through a DRV8833, a small chip that people use for
+this. You name a library in the first line of your project
+file, and there is nothing to download.
+
+Nobody has run `motor` with a real DRV8833 yet. It was tested against a
+stand-in for the pins on a computer. Try yours with the wheels off the ground.
+
+The wiring here is for a board whose pins give 3.3 V, such as the KB2040, a Raspberry Pi Pico
+or a Feather RP2040. The pins of the nRF54L15-PDK give 1.8 V as delivered, which is too little
+for the DRV8833 to read.
 
 ## A servo
 
@@ -53,8 +62,87 @@ your project file and copy `libraries/servo/servo.sml` of SMLMicro into it. The 
 takes yours. Change the two numbers, `least` and `most`, which are in millionths of a
 thousandth of a second: 0.62 ms is `620000`.
 
-## If a program stops in `servo.sml`
+## A motor
 
-A message that ends with `Unreachable` at a line of `servo/servo.sml` says that the pin could not make the pulses that the library asked for. Every board that SMLMicro
+**Never connect a motor to a pin of the board.** A pin gives enough current for an LED. A motor
+takes many times that, and sends a jolt back when it is switched off; either can destroy the chip. A
+bridge stands between them: the pins tell it what to do, and it switches the motor's own
+supply.
+
+The library is for one bridge, Texas Instruments' DRV8833, which drives two motors. It is sold
+soldered to a small board with a row of pins. For one motor:
+
+| The DRV8833's pin | Goes to |
+|---|---|
+| `AIN1` | the pin of the line `forward`, here `D2` |
+| `AIN2` | the pin of the line `back`, here `D4` |
+| `AOUT1` and `AOUT2` | the two wires of the motor |
+| `nSLEEP` (some boards print `SLP` or `EEP`) | `3V` of the board. Left open, the bridge sleeps and no motor turns |
+| `VM` | the plus of the motor's supply, 2.7 to 10.8 V |
+| `GND` | the minus of the motor's supply, **and** a `GND` of the board |
+
+- **Look at your small board's own drawing before you wire the sleep pin.** If the board joins
+  that pin to `VM` itself, leave the pin alone: a wire from it to `3V` would put the motors'
+  battery on the 3.3 V of your board and destroy it.
+- **The motor's supply is its own**: a battery pack that suits the motor. A motor pulls the
+  voltage down when it starts, and a board on the same supply would start again each time.
+  Never join `VM` to the board's `3V`.
+- **The grounds are joined.** Without that wire the bridge cannot tell high from low, and the
+  motor jerks or does nothing.
+- The bridge gives 1.5 A to a motor at the most. In one of its forms it gives 0.5 A, and from
+  a battery under 5 V less again. Go by the number of your board, and take a motor that needs
+  less than that when it is held still.
+
+```toml
+libraries = ["motor"]
+
+[devices]
+forward = { at = "D2", end = "low" }
+back = { at = "D4", end = "low" }
+```
+
+```sml
+(* Ahead at half its power for two seconds, back for two, and out. *)
+fun main ({forward : Pwm.output, back : Pwm.output}, _) =
+  let val wheel = {forward = forward, back = back} in
+    Motor.set (wheel, 50);
+    Process.sleep (Time.fromSeconds 2);
+    Motor.set (wheel, ~50);
+    Process.sleep (Time.fromSeconds 2);
+    Motor.set (wheel, 0)
+  end
+```
+
+`Motor.set` takes a percent of the full power. Above 0 the motor turns forward, below 0 it
+turns back (a minus sign is written `~` here), and at 0 it coasts to a stop: nothing holds it.
+What lies past 100 or `~100` counts as that end. The number is a power and no speed: a motor
+that pulls a load turns slower for the same number, and at a low one it may not start at all.
+
+You may turn a motor round with no pause. For a moment both inputs of the bridge may be high,
+and on a DRV8833 that only brakes the motor. **On a bridge built of bare transistors it is a
+short circuit of the battery**, so do not use this library with one. Other bridges that
+you can buy, such as the L298N and the TB6612, have not been checked.
+
+`end = "low"` stops the motor when your program ends or makes a mistake. When the board itself
+starts again its pins are let go, and the DRV8833 pulls its own inputs low, so the motor stops
+then too, until your program runs again and sets it.
+
+**Nothing stops the motor when your program hangs**, for it has not ended. It can also go on
+when the firmware itself fails, or while you load new firmware, until the board is reset
+([what a pin does when your app ends](devices.md)). Put a switch in the wire from the motors'
+battery, where you can reach it while the motor turns.
+
+## Which pins
+
+Each of these lines needs a part of the chip that makes pulses, and two neighboring pins
+often share one. On the KB2040 `D2` and `D3` are such a pair, and so are `D4` and `D5`, `D6`
+and `D7`, `D8` and `D9`. If you take
+two pins of a pair, the board refuses the program when you load it and says that the two
+"share a part of the chip".
+
+## If a program stops in `servo.sml` or `motor.sml`
+
+A message that ends with `Unreachable` at a line of `servo/servo.sml` or `motor/motor.sml` says
+that the pin could not make the pulses that the library asked for. Every board that SMLMicro
 ships for makes them all, so you should not see it. If you changed the numbers of a copy, look
 at those first: a pulse cannot be longer than its period.

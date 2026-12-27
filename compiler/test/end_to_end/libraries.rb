@@ -2,12 +2,13 @@
 
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
-# The libraries that ship and set outputs, servo of LIBRARIES,
+# The libraries that ship and set outputs, servo and motor of LIBRARIES,
 # built and run by the runners of RUNNERS (runtime/test/app_runner.c), which print
 # each wave that an output is given and the end that it goes to:
 #
 #   - the servo of EXAMPLES follows the knob;
-#   - each call of a servo sets the wave that its sentence states;
+#   - each call of a servo and of a motor sets the waves that its sentence states,
+#     of a motor's two the one that goes low first;
 #   - an output that refuses a wave ends the process at the library's line, and each
 #     output goes to the end that its line of the project file states;
 #   - every wave that these libraries can ask for is one that each port makes, by
@@ -65,8 +66,9 @@ class ShippedLibraries
   LINES = 1000
   SECONDS = 60
 
-  # The period of the waves, in nanoseconds.
+  # The periods of the waves, in nanoseconds.
   SERVO_PERIOD = 20_000_000
+  MOTOR_PERIOD = 50_000
 
   attr_reader :failures
 
@@ -97,9 +99,22 @@ class ShippedLibraries
     end
   end
 
+  def a_motor_is_set
+    source = File.join(@programs, "library_motor")
+    wanted = [50, -50, 25, 0, -1, 100, -100, 0].flat_map { |percent| motor("forward", "back", percent) }
+    set = ->(acts) { acts.waves == wanted && acts.ending == ["returned"] }
+    holds("a motor's waves", acts_of(source), &set)
+    { "the two calls in the other order" =>
+        ["(wave (forward, 0); wave (back, ~held))", "(wave (back, ~held); wave (forward, 0))"],
+      "a motor's period doubled" => ["(output, period, ", "(output, 2 * period, "] }.each do |what, change|
+      caught(what, acts_of(source, libraries: { "motor" => [change] }), &set)
+    end
+  end
+
   # In a copy whose waves are too short to be made.
   def a_refusal_ends_the_process
-    { "servo" => ["val period = 20000000", "val period = 999"] }.each do |name, too_short|
+    { "servo" => ["val period = 20000000", "val period = 999"],
+      "motor" => ["val period = 50000 ", "val period = 900 "] }.each do |name, too_short|
       source = File.join(@programs, "library_#{name}")
       stops_at_its_end = lambda do |acts|
         stopped_by_a_refusal(acts, "#{name}/#{name}.sml:#{line_of(name, "General.unreachable ()")}") &&
@@ -116,7 +131,8 @@ class ShippedLibraries
 
   def every_port_makes_the_waves
     source = File.join(@programs, "library_waves")
-    wanted = (0..180).map { |degrees| pulse(degrees) }
+    wanted = (0..180).map { |degrees| pulse(degrees) } +
+             (-100..100).flat_map { |percent| motor("forward", "back", percent) }
     made = ->(acts) { acts.waves == wanted && acts.ending == ["returned"] }
     runners = Dir.glob(File.join(@runners, "app_runner_waves_*")).select { File.file?(_1) && File.executable?(_1) }
     wrong("the ports' waves", "no runner of a port") if runners.empty?
@@ -131,8 +147,14 @@ class ShippedLibraries
 
   private
 
-  # What a servo at an angle takes.
+  # What a servo at an angle takes, and a motor at a percent: the input that rests
+  # and then the other.
   def pulse(degrees) = ["servo", SERVO_PERIOD, 500_000 + degrees * 2_000_000 / 180]
+
+  def motor(forward, back, percent)
+    rests, turns = percent.negative? ? [forward, back] : [back, forward]
+    [[rests, MOTOR_PERIOD, 0], [turns, MOTOR_PERIOD, MOTOR_PERIOD * percent.abs / 100]]
+  end
 
   # Whether the waves are those wanted, of which a run that is read no further may
   # lack the last ALL_BUT.
@@ -213,6 +235,7 @@ smlmc, runners, libraries, examples, programs, work = ARGV
 abort "usage: libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK" if work.nil?
 checked = ShippedLibraries.new(smlmc:, runners:, libraries:, examples:, programs:, work:)
 checked.a_servo_follows_its_knob
+checked.a_motor_is_set
 checked.a_refusal_ends_the_process
 checked.every_port_makes_the_waves
 puts "libraries.rb: the libraries that set outputs hold" if checked.failures.zero?
