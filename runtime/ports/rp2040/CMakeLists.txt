@@ -379,6 +379,7 @@ set(pins ${PROJECT_SOURCE_DIR}/ports/arm-m/test_pins.c test_pin.c)
 smlm_rp2040_port_test(pins "${pins}" engine)
 smlm_rp2040_port_test(seed_wrong_pin "${pins}" engine SMLM_PINS_SEED_WRONG_PIN)
 smlm_rp2040_port_test(pins_pico "${pins};board_pico.c" engine)
+smlm_rp2040_port_test(pins_feather_dvi "${pins};board_feather_dvi.c" engine)
 add_library(smlm_rp2040_picos STATIC board_pico.c)
 target_compile_options(smlm_rp2040_picos PRIVATE ${SMLM_FREESTANDING})
 target_link_libraries(smlm_rp2040_picos PUBLIC smlm_rp2040_engine)
@@ -574,8 +575,9 @@ set_tests_properties(once_code_rp2040_ready_in_ram PROPERTIES
 
 smlm_rp2040_ready(ready_pico "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
     SMLM_READY_PICOS)
+smlm_rp2040_ready(ready_feather_dvi board_feather_dvi.c "Feather RP2040 DVI")
 smlm_rp2040_ready(ready board_kb2040.c "KB2040")
-foreach(name IN ITEMS ready ready_pico)
+foreach(name IN ITEMS ready ready_pico ready_feather_dvi)
 	smlm_once_code_test(once_code_rp2040_${name} rp2040_${name}
 	    ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
 endforeach()

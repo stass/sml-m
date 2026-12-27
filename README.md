@@ -28,6 +28,7 @@ What works today:
 | QEMU `mps3-an547` | the tests; no devices |
 | Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs |
 | Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet; the lines of this firmware that tell the two apart have not run on either |
+| Adafruit Feather RP2040 DVI (RP2040) | the same, with the color LED and the red LED; nothing on its DVI connector; not tried yet |
 | Nordic nRF52840 Dongle (Cortex-M4) | your own programs, loaded over USB with `smlm run`; input and output pins, the light LD1 among them, the color light as PWM, the chip's temperature, Bluetooth, tried with a laptop |
 | Nordic nRF54L15-PDK (Cortex-M33) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its four buttons among them, two LEDs as PWM, an analog input, the chip's temperature, Bluetooth, to which nobody has connected yet |
 | Alif Ensemble DevKit (Cortex-M55) | input and output pins, in test firmware only |

@@ -69,6 +69,7 @@ A press that is over within those 20 ms is then missed, which takes a very quick
 |---|---|
 | KB2040 | each pad of its edge, and its own button `BOOT` |
 | Raspberry Pi Pico and Pico W | each contact of its edge that is a pin of the chip |
+| Feather RP2040 DVI | each pad of its edge but `13`, which the red LED pulls down, and its own button `BOOT` |
 | nRF54L15-PDK | the contacts of the headers that nothing else uses, `P1.11` and `P1.12` among them, and its four buttons, `BUTTON0` to `BUTTON3` |
 | Alif Ensemble DevKit | the contacts of the headers that nothing else uses, `P0_0` and `P0_1` among them |
 

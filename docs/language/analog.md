@@ -8,6 +8,7 @@ more than the board's supply on such a pin.
 |---|---|---|---|
 | KB2040 | `A0` to `A3` | 3.3 V | 3.3 V |
 | Raspberry Pi Pico and Pico W | `A0` to `A2` | 3.3 V | 3.3 V |
+| Feather RP2040 DVI | `A0` to `A3` | 3.3 V | 3.3 V |
 | nRF54L15-PDK, firmware built with Zephyr | `P1.12` | 1.8 V as delivered | 1.8 V |
 
 If you have set the nRF54L15-PDK's supply above 1.8 V, every voltage from 1.8 V up

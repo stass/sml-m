@@ -122,9 +122,9 @@ help:
 	@echo '                           checks with their seeds, which need'
 	@echo '                           ARM_TOOLCHAIN= too and CMSIS-Core from'
 	@echo '                           make fetch)'
-	@echo 'make firmware              the files to drag onto a KB2040 and a'
-	@echo '                           Raspberry Pi Pico or Pico W, in'
-	@echo '                           $$(BUILD)/firmware'
+	@echo 'make firmware              the files to drag onto a KB2040, a Raspberry'
+	@echo '                           Pi Pico or Pico W and a Feather RP2040 DVI,'
+	@echo '                           in $$(BUILD)/firmware'
 	@echo '                           (needs what check C=rp2040 does, and'
 	@echo '                           picotool: PICOTOOL= names it)'
 	@echo 'make fetch                 download the pinned external inputs and'
@@ -625,7 +625,8 @@ firmware: build-rp2040
 	    --slot '$(BUILD)/runtime/rp2040/gen/c/smlm_slot.h' \
 	    --out '$(BUILD)/firmware' \
 	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready.elf' \
-	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready_pico.elf'
+	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready_pico.elf' \
+	    '$(BUILD)/runtime/rp2040/ports/rp2040/rp2040_ready_feather_dvi.elf'
 
 # The nRF54L15's build (runtime/ports/nrf54l15): the runtime archive built
 # for the Cortex-M33 by CC with toolchain.cmake, an Armv8-M Mainline core

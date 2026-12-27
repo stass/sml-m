@@ -1625,7 +1625,7 @@ smlm_board_program(test_blink_asked posix/board_desk D7 test_blink
 set_target_properties(test_blink_asked PROPERTIES EXCLUDE_FROM_ALL TRUE)
 foreach(row IN ITEMS "kb2040|rp2040/board_kb2040|D7"
     "pico|rp2040/board_pico|LED"
-    "pdk|nrf54l15/board_pdk|LED0"
+    "feather_dvi|rp2040/board_feather_dvi|LED" "pdk|nrf54l15/board_pdk|LED0"
     "pdk_zephyr|zephyr/nrf54l15/board|LED0"
     "devkit|alif-hp/board_devkit|D11_R" "desk|posix/board_desk|D7")
 	string(REPLACE "|" ";" row "${row}")
@@ -1846,6 +1846,8 @@ endfunction()
 set(kb2040 board_kb2040 INPUTS 36 STRIPS 34 LED 30 BUTTON 11 OWN NEOPIXEL
     PADS D4 D5 D6)
 smlm_pad_kinds_test(test_pad_kinds_kb2040 ${kb2040})
+smlm_pad_kinds_test(test_pad_kinds_feather_dvi board_feather_dvi INPUTS 31
+    STRIPS 31 LED 13 BUTTON 7 OWN NEOPIXEL PADS D10 D11 D12)
 set(contacts INPUTS 29 STRIPS 29 BUTTON 30 PADS GP4 GP5 GP6)
 smlm_pad_kinds_test(test_pad_kinds_pico board_pico ${contacts} LED 25)
 smlm_pad_kinds_test(test_pad_kinds_pico_w board_pico ${contacts} LED 30
@@ -2421,7 +2423,7 @@ smlm_ready_test(test_ready_report test_ready_report)
 target_sources(test_ready_report PRIVATE
     ${PROJECT_SOURCE_DIR}/ports/rp2040/board_kb2040.c)
 smlm_color_leds_on_host(test_ready_report rp2040/board_kb2040)
-foreach(board IN ITEMS pico)
+foreach(board IN ITEMS pico feather_dvi)
 	set(name test_ready_report_${board})
 	smlm_ready_test(${name} test_ready_report)
 	target_sources(${name} PRIVATE

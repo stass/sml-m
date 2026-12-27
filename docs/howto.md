@@ -4158,7 +4158,7 @@ Run from repo root.
   Tests: `arm-m/test_blink.c` (images `runtime/test/blink_images.c`, written by
   `make app-images`), `arm-m/test_pins.c` (each entry high alone, nothing may be
   wired) -> firmware `{nrf54l15,alif_hp,rp2040}_{blink,pins}`,
-  `rp2040_pins_{pico,pico_w}` built only.
+  `rp2040_pins_{pico,pico_w,feather_dvi}` built only.
   A driver's functions -> `stack_targets.txt` (`call_device`, `open_scope` + `close_scope` for a take, `reset_tranche`,
   `configure_devices`, `smlm_reset_devices`); seed `*_seed_stack_driver_unnamed`.
   Traps: a device's state is `void *`, so not const (-Wcast-qual; a strip's place, which
@@ -5243,7 +5243,7 @@ Run from repo root.
   in the Makefile.
 * Files to drag onto a board: `make firmware BUILD=DIR` (inputs as
   `check-rp2040`; `PICOTOOL=` if not on `PATH`) ->
-  `DIR/firmware/smlmicro-RELEASE-{kb2040,pico}.uf2`.
+  `DIR/firmware/smlmicro-RELEASE-{kb2040,pico,feather-rp2040-dvi}.uf2`.
   `tools/board/firmware_file.rb` runs `picotool uf2 convert`, reads the
   result back, then names it; test w/ seeds `test_firmware_file.rb`
   (`check-runner`). Loader erases by block number (16 = one sector), so a
