@@ -4386,7 +4386,8 @@ Run from repo root.
   and the port's form of a list, `hub75_list.h` (RP2350: `ports/rp2/rp2350/`; on a host
   the linked one, `runtime/test/hub75_linked/`); two frames, the order of the 65 transfers = `plane_at`,
   a row's light = `FIRST_LIT`, `LIT`. The chip's handler -> `smlm_hub75_interrupted`; whoever
-  runs the engine asks `smlm_hub75_look`; fatal hook = `smlm_hub75_dark`; board:
+  runs the engine asks `smlm_hub75_look`; fatal hook = `smlm_hub75_dark`; the port's quiesce ->
+  `smlm_hub75_quiesce` (stop + the end of a show that awaited its proof); board:
   `SMLM_HUB75_PANEL`, `SMLM_HUB75_ENTRY`. Tests: `runtime/test/test_hub75.c` over
   `hub75_stand_in.{h,c}` with one of two DMAs (`hub75_linked.c`, `test_hub75`;
   `hub75_channels.c`, `test_hub75_channels`; panel that shifts, latches and adds up
@@ -5169,9 +5170,14 @@ Run from repo root.
     `rp2350/hub75_block.[ch]` (PIO1, DMA channels 2 + 3; a list = 65 planes + a link that writes
     the reading channel's place); `rp2350_interstate75w_picture[_hang]` = `test_panel.c`, one
     fixed picture; runner's deadline >= 120 s; `rp2350_interstate75w_generators` = panel +
-    color LED through the drivers, no engine; `test_hub75_block.c` = the block's own code over
-    two channels modeled on QEMU (its loops, a stop at every step), macros `hw_set_bits`
-    redefined after pico-sdk's headers;
+    color LED through the drivers, no engine; `rp2350_interstate75w_given_up` =
+    `test_given_up.c`, engines given up while a show awaits its proof; `test_hub75_block.c` =
+    the block's own code, and `clock.c` + the drivers, over two channels modeled on QEMU (its
+    loops, a stop at every step, the port's quiesce), macros `hw_set_bits` redefined after
+    pico-sdk's headers, static storage in the machine's SSRAM (`test_hub75_block.ld`); a board's
+    panel = `SMLM_RP2350_OWN_PANEL` (`rp2350/panel.h`: + its handler + `smlm_rp2_panel_stop`
+    for the quiesce), the block has `smlm_rp2_panel_rests` for quiet; defaults for none:
+    `chip_start.h`, `startup.c`;
   * `image_definition.rb arm|riscv ELF` = our reading of the ROM's block; `test_chip.c` on
     `mps2-an505` = maps of both packages + order of the arming's writes, register macros
     redefined to a look at a stand-in in RAM;

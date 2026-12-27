@@ -75,6 +75,14 @@ bool		smlm_hub75_look(smlm_hub75_t *panel);
  */
 void		smlm_hub75_dark(void);
 
+/*
+ * The part of the port's quiesce, once the engine is given up and its devices are reset,
+ * with the panel's handler no longer called: stops the list, whose DMA reads no memory at
+ * the return, and gives back the frame of a show whose proof does not come any more, with
+ * a reset that waited for it carried out.
+ */
+void		smlm_hub75_quiesce(smlm_hub75_t *panel);
+
 /* The one end policy that a panel's entry admits. */
 extern const uint8_t	smlm_hub75_ends[1];
 

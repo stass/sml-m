@@ -2420,12 +2420,18 @@ set(library ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(driver ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
 smlm_hub75_test(test_hub75 linked ${library} ${driver})
 smlm_hub75_test(test_hub75_channels channels ${library} ${driver})
+add_test(NAME test_hub75_channels COMMAND test_hub75_channels)
+if(SMLM_SANITIZE)
+	set_tests_properties(test_hub75_channels PROPERTIES
+	    ENVIRONMENT "${sanitizer_env}")
+endif()
 foreach(seed_case IN ITEMS "linked|left_open|test_shows"
     "linked|stores_exchanged|test_shows" "linked|first_end|test_shows"
     "linked|copied_twice|test_counts" "linked|stopped_lit|test_fatal"
     "linked|stopped_reporting|test_fatal"
     "linked|no_look|test_look" "linked|judged_at_once|test_look_at_new_list"
     "linked|lit_at_once|test_start" "linked|row_of_its_plane|test_start"
+    "linked|left_out|test_given_up"
     "linked|exchanged|test_orders" "channels|left_open|test_shows"
     "channels|first_end|test_shows" "channels|stopped_released|test_end")
 	string(REPLACE "|" ";" seed_case "${seed_case}")

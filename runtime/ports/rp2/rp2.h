@@ -105,13 +105,13 @@ void	smlm_rp2_progress(uint32_t mark);
  * other than the console's is on, or an engine has not been given up;
  * init_scripted does so in the caller's arenas and on its port, with the board's alarm off.
  * quiesce turns off every alarm and every line but the console's and those of
- * the color LEDs' generators and of the I2C bus, and gives the engine up; quiet
- * tells whether no alarm and no line but the console's is on.  A generator's line
- * turns itself off once its frame is out, and the bus's once an exchange that was
- * given up is off the wire, so the machine is quiet no sooner.  post is for
- * handlers and the thread, and false with no engine or a full queue.  alarm is
- * the engine's: at has the alarm request the stop at that time, at once for one
- * that has passed.
+ * the color LEDs' generators and of the I2C bus, stops the panel, and gives the
+ * engine up; quiet tells whether no alarm and no line but the console's is on and
+ * the panel's DMA rests.  A generator's line turns itself off once its frame is
+ * out, and the bus's once an exchange that was given up is off the wire, so the
+ * machine is quiet no sooner.  post is for handlers and the thread, and false with
+ * no engine or a full queue.  alarm is the engine's: at has the alarm request the
+ * stop at that time, at once for one that has passed.
  */
 #define SMLM_RP2_TICK_HZ	1000000u
 smlm_err	smlm_rp2_init(smlm_engine_t **out, const smlm_config_t *cfg);
@@ -123,6 +123,15 @@ bool	smlm_rp2_quiet(void);
 smlm_arena_t	smlm_rp2_arena(void);
 bool	smlm_rp2_post(uint32_t queue, const smlm_event_t *event);
 void	smlm_rp2_alarm(uint64_t at);
+
+/*
+ * What quiesce and quiet ask of a panel.  stop ends its list and a show that awaits its
+ * proof, and is called with the panel's line off; rests tells whether no DMA channel
+ * of the panel is at work or can start.  In a firmware with no panel, stop does
+ * nothing and rests is true.
+ */
+void	smlm_rp2_panel_stop(void);
+bool	smlm_rp2_panel_rests(void);
 
 /*
  * The host loop's doorbell and idle (idle.c).  The loop clears the doorbell

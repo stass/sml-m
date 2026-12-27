@@ -209,14 +209,21 @@ smlm_hub75_dark(void)
 	(void)smlm_hub75_block_stop();
 }
 
+/* A stop that a start may follow: the looks ask for no list any more. */
+static void
+stop(smlm_hub75_t *panel)
+{
+	smlm_hub75_dark();
+	atomic_store(&panel->running, 0);
+}
+
 static bool
 panel_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
 {
 	smlm_hub75_t *const panel = panel_of(generator);
 
 	(void)bytes;
-	smlm_hub75_dark();
-	atomic_store(&panel->running, 0);
+	stop(panel);
 	if (!panel->built) {
 		build(&panel->frames[0]);
 		build(&panel->frames[1]);
@@ -271,6 +278,15 @@ smlm_hub75_interrupted(smlm_hub75_t *panel)
 	 */
 	if (end == SMLM_HUB75_END_IN)
 		change_frames(panel);
+}
+
+/* No frame is out where nothing was shown, and an end with none out changes nothing. */
+void
+smlm_hub75_quiesce(smlm_hub75_t *panel)
+{
+	stop(panel);
+	if (panel->generator != NULL)
+		smlm_color_led_ended(panel->generator);
 }
 
 /*

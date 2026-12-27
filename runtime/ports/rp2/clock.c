@@ -170,14 +170,15 @@ smlm_rp2_post(uint32_t queue, const smlm_event_t *event)
 /*
  * A line that is off interrupts nothing, whatever its device holds pending:
  * the boot ROM leaves some so.  The alarms' lines the port turns on, so
- * nothing may wait there.
+ * nothing may wait there.  A panel's DMA goes on with every line off, so it is
+ * asked for itself.
  */
 bool
 smlm_rp2_quiet(void)
 {
 	return (SMLM_CHIP_TIMER->armed == 0 && SMLM_CHIP_TIMER->inte == 0 &&
 	    SMLM_CHIP_TIMER->intr == 0 && smlm_core_lines_are_off_but(CONSOLE_LINE) &&
-	    !smlm_core_lines_pend(ALARM_LINES));
+	    !smlm_core_lines_pend(ALARM_LINES) && smlm_rp2_panel_rests());
 }
 
 smlm_arena_t
@@ -244,8 +245,9 @@ smlm_rp2_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
  * Every line but the console's and those of the color LEDs' generators and of the
  * I2C bus, which reach no engine, disabled, after which no handler that could reach
  * the engine starts; the timer's alarms and interrupts off and cleared but for the
- * bus's, no load of a PWM slice due and no level of an input asked for; and only
- * then the engine forgotten.  The counter keeps counting.
+ * bus's, no load of a PWM slice due and no level of an input asked for; a panel's list
+ * stopped, which would go round for ever with no interrupt; and only then the engine
+ * forgotten.  The counter keeps counting.
  */
 void
 smlm_rp2_quiesce(void)
@@ -259,5 +261,8 @@ smlm_rp2_quiesce(void)
 		io_bank0_hw->proc0_irq_ctrl.inte[i] = 0;
 	for (uint32_t alarm = 0; alarm < SMLM_RP2_ALARM_BUS; alarm++)
 		smlm_rp2_alarm_off(alarm);
+#ifndef SMLM_RP2_SEED_PANEL_WALKS
+	smlm_rp2_panel_stop();
+#endif
 	atomic_store_explicit(&served, NULL, memory_order_relaxed);
 }

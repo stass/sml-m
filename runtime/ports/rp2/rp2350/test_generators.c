@@ -21,9 +21,7 @@
 
 #include "color_led.h"
 #include "generator.h"
-#include "hub75.h"
-#include "panel_lines.h"
-#include "rp2.h"
+#include "panel.h"
 
 const uint64_t smlm_rp2_run_deadline_us = SMLM_RP2_RUN_DEADLINE_US;
 
@@ -36,7 +34,7 @@ enum {
 	LOOK_US = 100000,
 };
 
-SMLM_HUB75_PANEL(panel);
+SMLM_RP2350_OWN_PANEL(panel);
 SMLM_RP2_GENERATOR(led, 0, 1);
 enum { PANEL, LED };
 static const smlm_device_t table[] = {
@@ -46,12 +44,6 @@ static const smlm_device_t table[] = {
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb)
 };
-
-void
-smlm_rp2350_panel(void)
-{
-	smlm_hub75_interrupted(&panel_panel);
-}
 
 static void
 configure(uint32_t device, uint32_t order, uint32_t pixels)

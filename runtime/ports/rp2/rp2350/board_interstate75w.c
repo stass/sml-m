@@ -22,9 +22,7 @@
 
 #include "board.h"
 #ifdef SMLM_READY_PANEL
-#include "hub75.h"
-#include "panel_lines.h"
-#include "rp2.h"
+#include "panel.h"
 #endif
 
 SMLM_RP2_BOARD_ON(RP2350);
@@ -54,13 +52,7 @@ enum {
 SMLM_RP2_OWN_LED_GENERATOR;
 
 #ifdef SMLM_READY_PANEL
-SMLM_HUB75_PANEL(panel);
-
-void
-smlm_rp2350_panel(void)
-{
-	smlm_hub75_interrupted(&panel_panel);
-}
+SMLM_RP2350_OWN_PANEL(panel);
 
 /*
  * A feed is a look at the panel's list that finds it well, and there is none between two

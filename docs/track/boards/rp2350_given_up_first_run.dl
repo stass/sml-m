@@ -1,0 +1,16 @@
+item(id: :rp2350_given_up_first_run, title: "An engine given up under a panel's show has not been seen on the Interstate 75 W", severity: :medium) {
+  body(text: """
+    The firmware rp2350_interstate75w_given_up (runtime/ports/rp2/rp2350/test_given_up.c) is
+    built and checked, and has not run: no board was connected. It gives a hundred engines up
+    in their first show, each 60 us later into the first refresh than the one before, so that the
+    panel's reset waits for a proof that never comes, a hundred in their second show, with the
+    panel lit, and then lets one engine more show a picture. What QEMU's model cannot say: that the
+    chip's channels rest at once behind the port's quiesce, wherever the quiesce meets a transfer,
+    and that the line that turns the LEDs off is high at the pad.
+    To do, with the panel connected: load it by the board runner with a deadline of 60 s. It passes
+    by itself; a person sees a dark panel for a second or two, one dim red LED in the top left
+    corner that flickers for some six, the same LED steady for two, then a dark panel.
+    A board with no panel shows all but that.
+  """).
+  tag(name: :residual).
+}

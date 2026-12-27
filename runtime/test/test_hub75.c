@@ -159,18 +159,23 @@ show(void)
 	return (status);
 }
 
-/*
- * The apps' start after a reset of the chip, on a panel that is left as it was, for a
- * line that states order.
- */
+/* An engine's configuration of the panel, for a line that states order. */
 static void
-configure_order(uint32_t ahead, uint32_t late, uint32_t order)
+configure_panel(uint32_t order)
 {
 	const int64_t parameters[] = {
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = order,
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS,
 	};
 
+	smlm_color_led_configure(table[0].state, parameters, NULL,
+	    SMLM_KINDS_END_ColorLed_strip_off);
+}
+
+/* The apps' start after a reset of the chip, on a panel that is left as it was. */
+static void
+configure_order(uint32_t ahead, uint32_t late, uint32_t order)
+{
 	accesses = 0;
 	copies = copies_refused = 0;
 	copied = 0;
@@ -184,8 +189,7 @@ configure_order(uint32_t ahead, uint32_t late, uint32_t order)
 	block->ahead = ahead;
 	block->late = late;
 	block->refreshed = refreshed;
-	smlm_color_led_configure(table[0].state, parameters, NULL,
-	    SMLM_KINDS_END_ColorLed_strip_off);
+	configure_panel(order);
 }
 
 /* The same for a line without an order. */
@@ -492,6 +496,53 @@ test_end_before_light(smlm_unit_t *unit)
 	check_sound(unit);
 }
 
+/*
+ * An engine that is given up at any place of a show, with its panel reset or not: no
+ * proof is taken any more, and the port's quiesce leaves the panel dark, the frame
+ * the program's and the looks content.  The next engine's first picture is shown and
+ * stays.
+ */
+static void
+test_given_up(smlm_unit_t *unit)
+{
+	/* The transfers since the last show, whose proof has come or has not. */
+	static const uint32_t runs[] = { 0, 1, 32, 64, 65, 130, SETTLED };
+
+	for (size_t r = 0; r < sizeof(runs) / sizeof(runs[0]); r++)
+	for (uint32_t shows = 0; shows <= 2; shows++)
+	for (uint32_t reset = 0; reset <= 1; reset++) {
+		configure(1, 1);
+		if (shows == 2) {
+			SMLM_CHECK_EQ(unit, show(), OK);
+			smlm_hub75_stand_in_run(SETTLED);
+		}
+		if (shows != 0)
+			SMLM_CHECK_EQ(unit, show(), OK);
+		smlm_hub75_stand_in_run(runs[r]);
+		if (reset != 0)
+			smlm_color_led_reset(table[0].state);
+		/* The panel's line is off from here on. */
+		block->handling = true;
+		smlm_hub75_quiesce(panel);
+		SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
+		SMLM_CHECK(unit, smlm_hub75_look(panel));
+		SMLM_CHECK(unit, smlm_hub75_look(panel));
+		SMLM_CHECK_EQ(unit, set(7, 0x112233), OK);
+		block->handling = false;
+
+		configure_panel(SMLM_KINDS_WORD_ColorLed_strip_order_default);
+		memset(drawing, 0, sizeof(drawing));
+		SMLM_CHECK_EQ(unit, set(9, 0x445566), OK);
+		SMLM_CHECK_EQ(unit, show(), OK);
+		smlm_hub75_stand_in_run(SETTLED);
+		SMLM_CHECK(unit, block->lit);
+		SMLM_CHECK_EQ(unit, seen, shown);
+		check_sound(unit);
+		if (smlm_unit_failed(unit))
+			return;
+	}
+}
+
 /* Whether the panel has signaled, and rung the bell, since the last look. */
 static bool
 signaled(void)
@@ -724,6 +775,7 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_quiet),
 		SMLM_UNIT_CASE(test_end),
 		SMLM_UNIT_CASE(test_end_before_light),
+		SMLM_UNIT_CASE(test_given_up),
 		SMLM_UNIT_CASE(test_signal),
 		SMLM_UNIT_CASE(test_look),
 		SMLM_UNIT_CASE(test_look_at_new_list),

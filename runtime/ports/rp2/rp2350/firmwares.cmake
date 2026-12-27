@@ -5,7 +5,7 @@
 # in flash for the Interstate 75 W; the ready-made firmwares of the Pico 2 and of the
 # Interstate 75 W, with their checks; and the seeds of the checks.  On the RISC-V
 # cores the same but for what is a core's own, its faults, whose seeds are its own too;
-# the pictures of the panel alone; and the tests on QEMU, which has no machine with this
+# the panel's test firmwares; and the tests on QEMU, which has no machine with this
 # core's interrupt controller.
 
 # What a core has of its own here: the cores that the image definition names, what
@@ -143,6 +143,12 @@ set(name rp2350_interstate75w_generators)
 smlm_rp2350_link(${name} rp2350/test_generators.c panel_dark_engine 60000000)
 target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
 smlm_rp2_bound(${name})
+
+# Engines given up while a show of the panel awaits its proof (test_given_up.c).
+set(name rp2350_interstate75w_given_up)
+smlm_rp2350_link(${name} rp2350/test_given_up.c panel_dark_engine 60000000)
+target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
+smlm_rp2_bound(${name})
 endif()
 
 # The seeds: an overrun on a stack whose limit is not set, after which the words
@@ -257,14 +263,16 @@ endif()
 # its seeds: the chip's maps and the order of the arming's writes (test_chip.c), for each
 # of the two packages, with a watchdog armed before the power manager's clock is switched
 # and, under the pads of the larger package, the RP2040's map of PWM counters; and the
-# panel's list and stop (test_hub75_block.c), with a stop that does not wait until both
-# channels rest and one that looks only once.
+# panel's list, its stop and the port's quiesce (test_hub75_block.c), with a stop that does
+# not wait until both channels rest, one that looks only once, and a quiesce that leaves
+# the list going round.
 foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "chip_seed_powman_late|chip|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
     "chip_seed_rp2040_counters|chip|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS"
     "hub75_block|hub75_block||"
     "hub75_block_seed_stop_unconfirmed|hub75_block|moves after the stop|SMLM_HUB75_SEED_STOP_UNCONFIRMED"
-    "hub75_block_seed_one_pass|hub75_block|moves after the stop|SMLM_HUB75_SEED_ONE_PASS")
+    "hub75_block_seed_one_pass|hub75_block|moves after the stop|SMLM_HUB75_SEED_ONE_PASS"
+    "hub75_block_seed_panel_walks|hub75_block|moves after the quiesce|SMLM_RP2_SEED_PANEL_WALKS")
 	string(REPLACE "|" ";" test "${test}")
 	list(POP_FRONT test name source finding)
 	set(name rp2350_test_${name})
@@ -279,6 +287,15 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 	target_link_libraries(${name} PRIVATE smlm_run_lines)
 	set(scripts ${smlm_core_dir}/an505.ld
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m/qualify_float_helpers.ld)
+	if(source STREQUAL "hub75_block")
+		target_sources(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c
+		    ${PROJECT_SOURCE_DIR}/ports/arm-m/memory.c)
+		target_link_libraries(${name} PRIVATE smlmicro smlm_kinds)
+		list(INSERT scripts 1
+		    ${CMAKE_CURRENT_SOURCE_DIR}/rp2350/test_hub75_block.ld)
+	endif()
 	list(JOIN scripts ",-T," flags)
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
 	    -Wl,-T,${flags} -Wl,--gc-sections)

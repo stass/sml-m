@@ -229,6 +229,18 @@ smlm_rp2_device_irq(void)
 	smlm_rp2_force_reset();
 }
 
+/* What the engine's end asks of a panel, in a firmware with none. */
+[[gnu::weak]] void
+smlm_rp2_panel_stop(void)
+{
+}
+
+[[gnu::weak]] bool
+smlm_rp2_panel_rests(void)
+{
+	return (true);
+}
+
 /* Phase 3, after the copy: all that calls pico-sdk or reads statics. */
 [[noreturn, gnu::noinline]] static void
 phase_three(uint32_t reason)

@@ -14,8 +14,10 @@
  * still on.
  *
  * It shows what the list makes the channels do, and that nothing moves after a stop, at
- * whatever step that comes.  The state machine's program and the time that a channel
- * waits for it are not in it.
+ * whatever step that comes; and, under the panel's driver and with the port's clock.c
+ * compiled in here too, that the port's quiesce stops the list of an engine that is given
+ * up.  The state machine's program and the time that a channel waits for it are not in
+ * it.
  */
 
 #include <stdint.h>
@@ -25,9 +27,11 @@
 #include "hardware/structs/io_bank0.h"
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/pio.h"
+#include "hardware/structs/pwm.h"
 #include "hardware/structs/sio.h"
+#include "hardware/structs/timer.h"
 
-#include "hub75_block.h"
+#include "hub75.h"
 #include "semihost.h"
 
 enum { FIRST = SMLM_HUB75_CHANNEL, CHANNELS = 2, LISTS = 2,
@@ -49,13 +53,15 @@ typedef struct state {
 	io_bank0_hw_t		io;
 	pads_bank0_hw_t		pads;
 	sio_hw_t		sio;
+	pwm_hw_t		pwm;
+	timer_hw_t		timer;
 	channel_t		channels[CHANNELS];
 	uint32_t		aborting, raised;
 	bool			inside;		/* the channels are at work */
 	/* The test's. */
 	uint32_t		flight;		/* the steps of a write */
 	uint32_t		sent;		/* words to the state machine */
-	uint32_t		sending;	/* the list that they must be of */
+	uint32_t		sending;	/* the list that they must be of, if any */
 	uint32_t		next;		/* and the one after it */
 	uint32_t		writes;		/* of either channel */
 	smlm_hub75_list_t	lists[LISTS];
@@ -65,6 +71,7 @@ typedef struct state {
 #define	S	((state_t *)0x30000000u)
 
 static dma_hw_t	*look(void);
+static timer_hw_t	*timer(void);
 
 #undef dma_hw
 #undef dma_debug_hw
@@ -72,12 +79,16 @@ static dma_hw_t	*look(void);
 #undef io_bank0_hw
 #undef pads_bank0_hw
 #undef sio_hw
+#undef pwm_hw
+#undef timer0_hw
 #define	dma_hw		look()
 #define	dma_debug_hw	(&S->debug)
 #define	pio1_hw		(&S->pio)
 #define	io_bank0_hw	(&S->io)
 #define	pads_bank0_hw	(&S->pads)
 #define	sio_hw		(&S->sio)
+#define	pwm_hw		(&S->pwm)
+#define	timer0_hw	timer()
 
 /* The atomic views of a register lie elsewhere on the chip. */
 #define	hw_set_bits(place, bits)	(*(place) |= (bits))
@@ -85,6 +96,8 @@ static dma_hw_t	*look(void);
 #define	hw_xor_bits(place, bits)	(*(place) ^= (bits))
 
 #include "hub75_block.c"
+#include "clock.c"
+#include "panel.h"
 
 /* A bit that the chip's words here never have: without it one was written. */
 #define	UNWRITTEN	(1u << 31)
@@ -135,6 +148,8 @@ take_word(uint32_t value)
 {
 	const uint32_t place = S->sent / PLANE, word = S->sent % PLANE;
 
+	if (S->sending == LISTS)
+		return;
 	must(value == S->words[S->sending][place + word], "a word of another place");
 	if (++S->sent == SMLM_HUB75_TRANSFERS * PLANE) {
 		S->sent = 0;
@@ -308,6 +323,15 @@ look(void)
 	return (&S->dma);
 }
 
+/* No alarm is ever armed, so what is written to these two is taken back at once. */
+static timer_hw_t *
+timer(void)
+{
+	S->timer.armed = 0;
+	S->timer.intr = 0;
+	return (&S->timer);
+}
+
 /* All at rest, and two lists that lead to themselves, each with words of its own. */
 static void
 begin(uint32_t flight)
@@ -329,16 +353,23 @@ begin(uint32_t flight)
 }
 
 /* Goes on until a list ends, whose end must come, and to the first words after it. */
-static smlm_hub75_end_t
-run_to_end(uint32_t list, uint32_t after)
+static void
+run_past_end(uint32_t after)
 {
 	uint32_t steps = 0;
 
 	while ((S->raised & 1u << FIRST) == 0) {
 		run(1);
-		must(++steps < 4 * SMLM_HUB75_TRANSFERS * PLANE, "no list ends");
+		must(++steps < 4 * S->flight * SMLM_HUB75_TRANSFERS * PLANE,
+		    "no list ends");
 	}
 	run(after);
+}
+
+static smlm_hub75_end_t
+run_to_end(uint32_t list, uint32_t after)
+{
+	run_past_end(after);
 	return (smlm_hub75_block_ended(&S->lists[list]));
 }
 
@@ -408,12 +439,20 @@ must_be_dark(bool sends)
 		must(S->io.io[pad].ctrl == others, "the block has other pads");
 }
 
+static void
+must_be_at_rest(const char *what)
+{
+	const uint32_t writes = S->writes;
+
+	run(200);
+	must(S->writes == writes && !S->channels[0].active &&
+	    !S->channels[1].active, what);
+}
+
 /* A stop after steps of list: nothing of the DMA moves, and none is reported. */
 static void
 stop_after(const smlm_hub75_list_t *list, uint32_t flight, uint32_t steps)
 {
-	uint32_t writes;
-
 	S->flight = flight;
 	S->sent = S->sending = S->next = 0;
 	smlm_hub75_block_start(list);
@@ -424,10 +463,7 @@ stop_after(const smlm_hub75_list_t *list, uint32_t flight, uint32_t steps)
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PIO1_0, "the words have no light");
 	(void)smlm_hub75_block_stop();
 	must_be_dark(false);
-	writes = S->writes;
-	run(200);
-	must(S->writes == writes && !S->channels[0].active &&
-	    !S->channels[1].active, "a channel moves after the stop");
+	must_be_at_rest("a channel moves after the stop");
 	must(smlm_hub75_block_ended(list) == SMLM_HUB75_NO_END,
 	    "an end is reported after the stop");
 }
@@ -468,6 +504,114 @@ test_error(void)
 	must(!smlm_hub75_block_failed(), "an error of before the stop");
 }
 
+/* The panel under its driver, as a board has it. */
+SMLM_RP2350_OWN_PANEL(panel);
+static const smlm_device_t table[] = {
+	SMLM_HUB75_ENTRY(0, "HUB75", SMLM_PANEL_DARK, panel)
+};
+
+void
+smlm_pin_release(uint32_t pin)
+{
+	(void)pin;
+	must(false, "the panel's line was let go");
+}
+
+void
+smlm_color_led_ring(void)
+{
+}
+
+static void
+configure(void)
+{
+	static const int64_t parameters[] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+		    SMLM_KINDS_WORD_ColorLed_strip_order_default,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS,
+	};
+
+	smlm_color_led_configure(table[0].state, parameters, NULL,
+	    SMLM_KINDS_END_ColorLed_strip_off);
+}
+
+/* Whether the frame was the program's. */
+static bool
+set_pixel(void)
+{
+	return (smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_set](
+	    table[0].state, 0, 0xffffff, 0) == 0);
+}
+
+static void
+show(void)
+{
+	must(smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_show](
+	    table[0].state, 0, 0, 0) == 0, "a show is refused");
+}
+
+/*
+ * An engine given up while a show awaits its proof, which never comes: its panel's reset
+ * waits, and behind the port's quiesce nothing moves, nothing waits and the panel is dark.
+ */
+static void
+give_up(void)
+{
+	smlm_color_led_reset(table[0].state);
+	must(!set_pixel(), "the reset waits for no proof");
+	smlm_core_lines_off_but(0);
+	must(!smlm_rp2_quiet(), "quiet while the list is sent");
+	smlm_rp2_quiesce();
+	must_be_at_rest("a channel moves after the quiesce");
+	must(smlm_rp2_quiet(), "not quiet after the quiesce");
+	must_be_dark(false);
+	must(set_pixel(), "the reset waits after the quiesce");
+}
+
+static void
+give_up_after(uint32_t steps)
+{
+	configure();
+	show();
+	run(steps);
+	give_up();
+}
+
+/*
+ * The next engine's first picture is lit once its list is proved, and stays so until
+ * that engine is given up in its second show.
+ */
+static void
+show_next(void)
+{
+	configure();
+	show();
+	for (uint32_t ends = 0; ends < 3; ends++) {
+		run_past_end(20);
+		smlm_hub75_interrupted(&panel_panel);
+	}
+	must(set_pixel(), "no proof for the next engine");
+	must(S->io.io[SMLM_PANEL_DARK].ctrl ==
+	    IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PIO1_0, "the next engine's panel is dark");
+	show();
+	run(50);
+	give_up();
+}
+
+static void
+test_given_up(void)
+{
+	for (uint32_t flight = 1; flight <= 5; flight += 2) {
+		begin(flight);
+		S->sending = LISTS;
+		for (uint32_t steps = 0; steps < 60; steps++) {
+			give_up_after(steps);
+			give_up_after(PLANE * flight + steps);
+		}
+		show_next();
+	}
+}
+
 [[noreturn]] void
 smlm_qualify_reset(void)
 {
@@ -475,6 +619,7 @@ smlm_qualify_reset(void)
 	test_places();
 	test_stops();
 	test_error();
+	test_given_up();
 	smlm_semihost_finish(0);
 }
 

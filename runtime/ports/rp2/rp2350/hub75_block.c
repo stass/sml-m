@@ -181,6 +181,17 @@ smlm_hub75_block_dark(void)
 }
 
 /*
+ * A list goes on while either channel is on: in the moment between the end of one and the
+ * trigger of the other, neither is busy.
+ */
+bool
+smlm_rp2_panel_rests(void)
+{
+	return (((dma_hw->ch[READING].al1_ctrl | dma_hw->ch[SENDING].al1_ctrl) &
+	    (CONTROL(EN) | CONTROL(BUSY))) == 0);
+}
+
+/*
  * The reading channel may be in the middle of a transfer that it hands over, whose
  * last word turns the sending channel on again after it was turned off here.  The
  * reading channel writes nothing once it has come to rest, so a second pass finds
@@ -207,8 +218,7 @@ rest_channels(void)
 		/* The seed: a sending channel that was turned on again. */
 		return (readings);
 #endif
-	} while (((dma_hw->ch[READING].al1_ctrl | dma_hw->ch[SENDING].al1_ctrl) &
-	    (CONTROL(EN) | CONTROL(BUSY))) != 0);
+	} while (!smlm_rp2_panel_rests());
 	return (readings);
 }
 

@@ -29,6 +29,10 @@ SEEDS = {
     "memcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));" =>
       "for (int i = 0; i < 2; i++)\n\t\tmemcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));"
   },
+  # An engine's end that leaves the show without a proof out for ever.
+  "left_out" => {
+    "if (panel->generator != NULL)\n\t\tsmlm_color_led_ended(panel->generator);" => ""
+  },
   # A list that stops while its rows are lit.
   "stopped_lit" => {
     "smlm_hub75_block_dark();\n\t(void)smlm_hub75_block_stop();" =>
