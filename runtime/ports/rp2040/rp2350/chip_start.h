@@ -283,10 +283,6 @@ smlm_chip_start_clocks(void)
 	clocks_hw->sleep_en1 = CLOCKS_SLEEP_EN1_BITS;
 	start_tick(TICK_WATCHDOG);
 	start_tick(TICK_TIMER0);
-#ifdef SMLM_RP2350_SEED_NO_COUNTER
-	/* The seed: the counter stands, as without its tick. */
-	ticks_hw->ticks[TICK_TIMER0].ctrl = 0;
-#endif
 }
 static_assert(SYS_CLK_HZ == 150000000, "the clock of the system");
 
@@ -298,8 +294,13 @@ static_assert(SYS_CLK_HZ == 150000000, "the clock of the system");
 static void
 smlm_chip_see_counter(void)
 {
-	const uint64_t from = smlm_rp2040_now_us();
+	uint64_t from;
 
+#ifdef SMLM_RP2350_SEED_NO_COUNTER
+	/* The seed: the counter stands. */
+	SMLM_CHIP_TIMER->pause = TIMER_PAUSE_BITS;
+#endif
+	from = smlm_rp2040_now_us();
 	while (smlm_rp2040_now_us() == from)
 		;
 }
