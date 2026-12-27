@@ -20,10 +20,10 @@
 
 #include <stdint.h>
 
-#include "hardware/structs/nvic.h"
-#include "hardware/structs/timer.h"
 #include "hardware/sync.h"
 
+#include "chip_registers.h"
+#include "core.h"
 #include "port_test.h"
 #include "rp2040.h"
 #include "timer.h"
@@ -102,7 +102,7 @@ test_lap_ahead(void)
 	smlm_rp2040_alarm((UINT64_C(1) << 32) + now + 2 * MS);
 	while (seen < now + NEVER_BOUND)
 		seen = smlm_rp2040_now_us();
-	if ((timer_hw->armed & 1u << SMLM_RP2040_ALARM_ENGINE) == 0)
+	if ((SMLM_CHIP_TIMER->armed & 1u << SMLM_RP2040_ALARM_ENGINE) == 0)
 		return (smlm_port_test_fail(name, "not armed again", 0));
 	return (!poll_stop() || smlm_port_test_fail(name, "stopped", 0));
 }
@@ -146,7 +146,7 @@ smlm_port_test_device_irq(void)
 static bool interrupt_exchange;
 
 void
-smlm_rp2040_in_exchange(void)
+smlm_core_in_exchange(void)
 {
 	if (!interrupt_exchange)
 		return;

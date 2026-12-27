@@ -34,6 +34,8 @@
 
 #include "board.h"
 
+SMLM_RP2040_BOARD_ON(RP2040);
+
 /* The pads that are inputs too, and all of them. */
 #define	INPUT_PADS(ROW)	\
 	ROW(TX, "TX", 0)	\

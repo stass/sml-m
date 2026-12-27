@@ -5,9 +5,9 @@
  */
 
 /*
- * The places in a table of an RP2040 board beside its 30 GPIOs; the unit of a PWM
- * output, which has its slice as well as its pad, GPIO n being on slice n / 2,
- * modulo 8; the unit of an analog input n, which has GPIO 26 + n; and the unit of
+ * The places in the table of a board beside its chip's GPIOs; the unit of a PWM
+ * output, which has its slice, the chip's PWM counter, as well as its pad; the unit
+ * of an analog input, which has the pad that the chip gives it; and the unit of
  * a strip of color LEDs, which has its generator beside its pad.
  *
  * A board has a generator for a strip on a pad of the user's choice, whose frame
@@ -18,22 +18,19 @@
 #define	SMLM_RP2040_BOARD_H
 
 #include "analog.h"
+#include "chip.h"
 #include "generator.h"
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
 
 enum {
-	SMLM_RP2040_GPIOS = 30,
-	SMLM_RP2040_FIRST_ANALOG = 26,
-	SMLM_RP2040_SLICES = 8,
-	SMLM_RP2040_FIRST_SLICE = SMLM_RP2040_GPIOS,
-	SMLM_RP2040_FIRST_GENERATOR = SMLM_RP2040_FIRST_SLICE + SMLM_RP2040_SLICES,
+	SMLM_RP2040_FIRST_SLICE = SMLM_CHIP_PADS,
+	SMLM_RP2040_FIRST_GENERATOR = SMLM_RP2040_FIRST_SLICE +
+	    SMLM_CHIP_PWM_COUNTERS,
 	SMLM_RP2040_PIN_COUNT = SMLM_RP2040_FIRST_GENERATOR +
 	    SMLM_RP2040_GENERATORS
 };
-
-#define	SMLM_RP2040_SLICE_OF(pad)	((pad) / 2 % SMLM_RP2040_SLICES)
 
 #ifdef SMLM_RP2040_SEED_SLICE_LEFT_OUT
 #define	SMLM_RP2040_PWM_PINS	1
@@ -43,13 +40,17 @@ enum {
 #define	SMLM_RP2040_PWM_UNIT(id, printed, pad)				\
 	[SMLM_PWM_UNIT_##id] = {					\
 	    .pins = (const uint16_t[]){ (pad), SMLM_RP2040_FIRST_SLICE + \
-		SMLM_RP2040_SLICE_OF(pad) },				\
+		SMLM_CHIP_PWM_COUNTER_OF(pad) },				\
 	    .pin_count = SMLM_RP2040_PWM_PINS },
 
 #define	SMLM_RP2040_ANALOG_UNIT(id, printed, input)			\
 	[SMLM_ANALOG_UNIT_##id] = {					\
-	    .pins = (const uint16_t[]){ SMLM_RP2040_FIRST_ANALOG + (input) }, \
+	    .pins = (const uint16_t[]){ SMLM_CHIP_FIRST_ANALOG + (input) }, \
 	    .pin_count = 1 },
+
+/* Names the chip of a board, on whose definitions alone its file compiles. */
+#define	SMLM_RP2040_BOARD_ON(chip)					\
+	static_assert(SMLM_CHIP_IS_##chip, "the board's chip")
 
 /* The number that a generator has among a board's pins. */
 #define	SMLM_RP2040_GENERATOR_PIN(number)				\

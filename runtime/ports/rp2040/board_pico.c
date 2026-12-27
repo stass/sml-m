@@ -25,6 +25,8 @@
 #include "board.h"
 #include "which_pico.h"
 
+SMLM_RP2040_BOARD_ON(RP2040);
+
 #define	CONTACTS(ROW)	\
 	ROW(GP0, "GP0", 0)	\
 	ROW(GP1, "GP1", 1)	\

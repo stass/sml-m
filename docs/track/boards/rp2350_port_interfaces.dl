@@ -1,0 +1,24 @@
+item(id: :rp2350_port_interfaces, title: "What the RP2350 still asks of the port's interfaces to a chip and a core", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    Findings of the review of plan row P1.1, for the rows that bring the second chip.
+
+    For P1.3. (1) The pads (30 or 48) and the first analog pad (26 or 40) follow the chip's
+    package and so the board, where chip.h has one number for a chip; and pin.c, input.c and
+    pin_level.h shift 1 by the pad's number in the first bank's word, which a pad above 31
+    leaves. (2) The shared start has no place for the pads' rest state after their block has left
+    reset, nor for the stack limit as the start's first act: the guard is started last, in phase
+    3. (3) core.h of the Cortex-M0+ has 32 lines and a set of them in one word; the Cortex-M33's
+    has to turn off the lines past the word and to say so in its answer, and the count of the
+    lines is a chip's, since the nRF54L15 has the same core.
+
+    For the row that builds each file for the chip. (4) measure_port.h fixes 125 cycles a
+    microsecond; pwm_wave.h counts in a cycle of 8 ns, where 150 MHz has none of whole
+    nanoseconds; color_led.c divides for 125 MHz (the last two refuse another clock when they are
+    compiled); test_analog.c, test_pwm.c and test_seeds.c use the Cortex-M0+'s names of the
+    SysTick's fields. (5) The Makefile's build_programs names its directories by the port, so a
+    second chip needs its own.
+
+    For P1.17: the seeds in cortex-m0plus are named by the port's prefix.
+    """).
+}

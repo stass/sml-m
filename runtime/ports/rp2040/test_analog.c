@@ -89,7 +89,7 @@ settle(void)
 static void
 drive(uint32_t input, bool high)
 {
-	const uint32_t pad = SMLM_RP2040_FIRST_ANALOG + input;
+	const uint32_t pad = SMLM_CHIP_FIRST_ANALOG + input;
 
 	if (high)
 		sio_hw->gpio_set = 1u << pad;
@@ -143,7 +143,7 @@ static bool
 pulls(uint32_t inputs)
 {
 	for (uint32_t i = 0; i < inputs; i++) {
-		const uint32_t pad = SMLM_RP2040_FIRST_ANALOG + i;
+		const uint32_t pad = SMLM_CHIP_FIRST_ANALOG + i;
 		uint32_t up, down;
 
 		smlm_analog_configure(&smlm_analog_inputs[i], NULL, NULL,

@@ -56,7 +56,7 @@ smlm_rp2040_is_pico_w(void)
 		continue;
 	is_pico_w = smlm_analog_count(SUPPLY_INPUT) < BETWEEN;
 	smlm_rp2040_analog_off();
-	smlm_pin_release(SMLM_RP2040_FIRST_ANALOG + SUPPLY_INPUT);
+	smlm_pin_release(SMLM_CHIP_FIRST_ANALOG + SUPPLY_INPUT);
 	smlm_pin_release(LED_OR_SELECT);
 	if (is_pico_w) {
 #ifndef SMLM_RP2040_SEED_POWER_NOT_TAKEN

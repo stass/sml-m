@@ -17,8 +17,8 @@ class TestArchives < Minitest::Test
 
   def setup
     @dir = Dir.mktmpdir
-    %w[small large].each { write("ports/#{_1}/toolchain.cmake", "") }
-    write("ports/small/float_helpers.txt", "# a comment\n__adddf3\tqualified\n__subdf3\tqualified\n")
+    %w[small family/large].each { write("ports/#{_1}/toolchain.cmake", "") }
+    write("ports/core/float_helpers.txt", "# a comment\n__adddf3\tqualified\n__subdf3\tqualified\n")
     @size = write("size", "#!/bin/sh\ncat \"$1\"\n")
     File.chmod(0o755, @size)
   end
@@ -36,7 +36,10 @@ class TestArchives < Minitest::Test
     ArchiveSizes.report(File.join(@dir, "builds"), @size, root: File.join(@dir, "ports"), update:)
   end
 
-  def built(sizes) = write("builds/small/runtime_archives.txt", "goto #{write('lib.a', sizes)}\n")
+  def built(sizes)
+    write("builds/small/runtime_archives.txt", "goto #{write('lib.a', sizes)}\n")
+    write("builds/small/float_helpers_list.txt", "#{File.join(@dir, 'ports/core/float_helpers.txt')}\n")
+  end
 
   def test_an_archive_beside_a_port_that_is_not_configured
     built(SIZES)

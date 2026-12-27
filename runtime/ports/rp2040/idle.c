@@ -32,10 +32,10 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
-#include "hardware/structs/nvic.h"
-#include "hardware/structs/timer.h"
 #include "hardware/sync.h"
 
+#include "chip_registers.h"
+#include "core.h"
 #include "rp2040.h"
 #include "timer.h"
 
@@ -64,12 +64,12 @@ sleep_until(uint64_t at)
 	const uint32_t line = SMLM_RP2040_ALARM_LINE(SMLM_RP2040_ALARM_WAKE);
 
 	smlm_rp2040_alarm_arm(SMLM_RP2040_ALARM_WAKE, at);
-	hw_set_bits(&timer_hw->inte, 1u << SMLM_RP2040_ALARM_WAKE);
-	nvic_hw->iser = line;
+	hw_set_bits(&SMLM_CHIP_TIMER->inte, 1u << SMLM_RP2040_ALARM_WAKE);
+	smlm_core_line_on(line);
 	__dsb();
 	__wfi();
-	hw_clear_bits(&timer_hw->inte, 1u << SMLM_RP2040_ALARM_WAKE);
-	nvic_hw->icer = line;
+	hw_clear_bits(&SMLM_CHIP_TIMER->inte, 1u << SMLM_RP2040_ALARM_WAKE);
+	smlm_core_line_off(line);
 	__dsb();
 	__isb();
 	smlm_rp2040_alarm_off(SMLM_RP2040_ALARM_WAKE);

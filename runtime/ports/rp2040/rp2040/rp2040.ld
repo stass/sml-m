@@ -18,7 +18,7 @@
  * engine's arena, which takes the rest.  The last
  * two 4 KB banks are not the firmware's: the boot ROM's USB loader keeps
  * its stack at the top of the last one, and the one below holds the
- * witness (rp2040.h), which no start clears.
+ * witness (start_record.h), which no start clears.
  */
 
 ENTRY(smlm_rp2040_reset)

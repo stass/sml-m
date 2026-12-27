@@ -18,7 +18,10 @@
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/sio.h"
 
+#include "chip.h"
 #include "pins.h"
+
+static_assert(SMLM_PINS == SMLM_CHIP_PADS, "the build's count of the pads");
 
 /*
  * The pad as its reset leaves it: 4 mA, slow edges and a pull-down, which holds

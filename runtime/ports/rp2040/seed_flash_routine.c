@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "rp2040.h"
+#include "start_record.h"
 
 void	flash_range_erase(uint32_t offset, size_t count);
 

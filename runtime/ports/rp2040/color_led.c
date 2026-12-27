@@ -20,11 +20,11 @@
 #include "hardware/regs/intctrl.h"
 #include "hardware/structs/dma.h"
 #include "hardware/structs/io_bank0.h"
-#include "hardware/structs/nvic.h"
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/pio.h"
 #include "hardware/sync.h"
 
+#include "core.h"
 #include "generator.h"
 #include "rp2040.h"
 
@@ -106,7 +106,7 @@ static_assert(sizeof(program) == (LAST + 1) * sizeof(program[0]),
 #define	RESTART(machine)						\
 	(1u << (PIO_CTRL_SM_RESTART_LSB + (machine)) |			\
 	1u << (PIO_CTRL_CLKDIV_RESTART_LSB + (machine)))
-#define	LINE(machine)		(1u << (PIO0_IRQ_0 + (machine)))
+#define	LINE(machine)		(PIO0_IRQ_0 + (machine))
 
 /* The generator whose frame each machine sends. */
 static smlm_color_led_generator_t *sending[SMLM_RP2040_GENERATORS];
@@ -172,7 +172,7 @@ smlm_color_led_start(smlm_color_led_generator_t *generator, uint32_t pin,
 	sending[machine] = generator;
 	pio0_hw->irq = 1u << machine;
 	pio0_hw->irq_ctrl[machine].inte = PIO_IRQ0_INTE_SM0_BITS << machine;
-	nvic_hw->iser = LINE(machine);
+	smlm_core_line_on(LINE(machine));
 
 	port->words[0] = (8 * bytes * pixels - 1) << 16 | (PASSES - 1);
 	/* The frame is in memory before the channel reads it. */
@@ -207,7 +207,7 @@ frame_ended(uint32_t machine)
 {
 	if ((pio0_hw->irq & 1u << machine) == 0)
 		return;
-	nvic_hw->icer = LINE(machine);
+	smlm_core_line_off(LINE(machine));
 	pio0_hw->irq = 1u << machine;
 	smlm_color_led_ended(sending[machine]);
 }

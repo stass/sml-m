@@ -18,12 +18,13 @@
 #include "hardware/regs/intctrl.h"
 #include "hardware/structs/dma.h"
 #include "hardware/structs/io_bank0.h"
-#include "hardware/structs/nvic.h"
 #include "hardware/structs/pio.h"
 #include "hardware/structs/resets.h"
 #include "hardware/structs/systick.h"
 
 #include "board.h"
+#include "chip_registers.h"
+#include "core.h"
 #include "pin_level.h"
 #include "port_test.h"
 #include "pwm_wave.h"
@@ -277,7 +278,7 @@ every_entry(void)
 			return (fail("driven before a set", i));
 		if (!set(i, 100000, 25000) || !makes(pad_of(i), 100000, 25000))
 			return (fail("the wave of entry", i));
-		for (uint32_t pad = 0; pad < SMLM_RP2040_GPIOS; pad++)
+		for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
 			if (pad != pad_of(i) && driven(pad))
 				return (fail("another pad driven", pad));
 		finish(i);
@@ -649,14 +650,14 @@ static bool
 priorities(void)
 {
 	static const struct { uint32_t irq, priority; } lines[] = {
-		{ PWM_IRQ_WRAP, SMLM_RP2040_PWM_PRIORITY },
+		{ SMLM_CHIP_PWM_LINE, SMLM_RP2040_PWM_PRIORITY },
 		{ USBCTRL_IRQ, SMLM_RP2040_LOWEST_PRIORITY },
 		{ PIO0_IRQ_0, SMLM_RP2040_LOWEST_PRIORITY },
 		{ PIO0_IRQ_1, SMLM_RP2040_LOWEST_PRIORITY } };
 
 	for (uint32_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++)
-		if ((nvic_hw->ipr[lines[i].irq / 4] >> lines[i].irq % 4 * 8 &
-		    0xffu) != lines[i].priority)
+		if (smlm_core_line_priority(lines[i].irq) !=
+		    lines[i].priority)
 			return (fail("a line's priority", lines[i].irq));
 	return (true);
 }

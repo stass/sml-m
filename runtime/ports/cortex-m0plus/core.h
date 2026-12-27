@@ -1,0 +1,152 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * What a port asks of its core, here the Cortex-M0+: the interrupt lines, the
+ * exceptions' entries of the vector table, and the guard below the stack.  Each
+ * core that the port runs on has this header under the same names, so what
+ * includes it names no core.  The registers are pico-sdk's definitions of them.
+ */
+
+#ifndef SMLM_CORE_H
+#define SMLM_CORE_H
+
+#include <stdint.h>
+
+#include "hardware/structs/mpu.h"
+#include "hardware/structs/nvic.h"
+
+/*
+ * The interrupt lines, each a number below SMLM_CORE_LINES; a set of them has the
+ * bit of each.  A line that is off keeps what is pending.
+ */
+enum { SMLM_CORE_LINES = 32 };
+
+static inline void
+smlm_core_line_on(uint32_t line)
+{
+	nvic_hw->iser = 1u << line;
+}
+
+static inline void
+smlm_core_line_off(uint32_t line)
+{
+	nvic_hw->icer = 1u << line;
+}
+
+static inline void
+smlm_core_line_pend(uint32_t line)
+{
+	nvic_hw->ispr = 1u << line;
+}
+
+static inline void
+smlm_core_line_unpend(uint32_t line)
+{
+	nvic_hw->icpr = 1u << line;
+}
+
+static inline bool
+smlm_core_line_is_on(uint32_t line)
+{
+	return ((nvic_hw->iser & 1u << line) != 0);
+}
+
+/* Turns off every line but those of the set, any line past the set's bits too. */
+static inline void
+smlm_core_lines_off_but(uint32_t kept)
+{
+	nvic_hw->icer = ~kept;
+}
+
+/* The same as a question; a line of the set may be on or off. */
+static inline bool
+smlm_core_lines_are_off_but(uint32_t either)
+{
+	return ((nvic_hw->iser & ~either) == 0);
+}
+
+/* Whether a line of the set is pending. */
+static inline bool
+smlm_core_lines_pend(uint32_t lines)
+{
+	return ((nvic_hw->ispr & lines) != 0);
+}
+
+/*
+ * A line's priority, of which the core keeps the two highest bits of the eight;
+ * the lowest number is served first.
+ */
+static inline void
+smlm_core_set_line_priority(uint32_t line, uint32_t priority)
+{
+	const uint32_t shift = 8u * (line % 4u);
+
+	nvic_hw->ipr[line / 4u] =
+	    (nvic_hw->ipr[line / 4u] & ~(0xffu << shift)) | priority << shift;
+}
+
+static inline uint32_t
+smlm_core_line_priority(uint32_t line)
+{
+	return (nvic_hw->ipr[line / 4u] >> line % 4u * 8u & 0xffu);
+}
+
+/* Those of four lines from first on, a multiple of four, a byte each. */
+static inline void
+smlm_core_set_four_priorities(uint32_t first, uint32_t priorities)
+{
+	nvic_hw->ipr[first / 4u] = priorities;
+}
+
+/*
+ * The entries of the vector table before the lines': the initial stack pointer,
+ * reset, the exception that a firmware may have as its own, and one entry for
+ * every fault and for each exception that nothing enables.
+ */
+typedef void (*smlm_core_vector_t)(void);
+enum { SMLM_CORE_EXCEPTIONS = 16 };
+#define SMLM_CORE_EXCEPTION_VECTORS(stack_top, reset, own, fault)	\
+	(smlm_core_vector_t)(uintptr_t)(stack_top), (reset),		\
+	(fault), (fault), (fault), (fault), (fault), (fault),	/* 2 to 7 */ \
+	(fault), (fault), (fault), (fault), (fault), (fault),	/* 8 to 13 */ \
+	(own), (fault)						/* 14, 15 */
+
+/* Armv6-M's attributes of a region: execute never; access bits 0, none. */
+#define SMLM_CORE_NO_EXECUTE	(1u << 28)
+
+/*
+ * The guard below a stack whose lowest address is bottom, a multiple of the
+ * region's 16 MB, as the start of SRAM is: region 0 makes the
+ * 16 MB below it inaccessible, with HFNMIENA so that it holds while HardFault
+ * runs, and the default memory map behind every other address.
+ */
+static inline void
+smlm_core_start_guard(uintptr_t bottom)
+{
+	mpu_hw->ctrl = 0;
+	mpu_hw->rnr = 0;
+	mpu_hw->rbar = bottom - (1u << 24);
+	mpu_hw->rasr = SMLM_CORE_NO_EXECUTE |
+	    (24u - 1u) << M0PLUS_MPU_RASR_SIZE_LSB | M0PLUS_MPU_RASR_ENABLE_BITS;
+#ifdef SMLM_RP2040_SEED_GUARD_OFF
+	/* The seed: the region set up, the MPU left disabled. */
+	mpu_hw->ctrl = M0PLUS_MPU_CTRL_PRIVDEFENA_BITS |
+	    M0PLUS_MPU_CTRL_HFNMIENA_BITS;
+#else
+	mpu_hw->ctrl = M0PLUS_MPU_CTRL_PRIVDEFENA_BITS |
+	    M0PLUS_MPU_CTRL_HFNMIENA_BITS | M0PLUS_MPU_CTRL_ENABLE_BITS;
+#endif
+	__asm__ volatile ("dsb\n\tisb" : : : "memory");
+}
+
+/*
+ * For a test of the shared words' exchange alone (shared_words.c), whose build
+ * calls it between the exchange's load and its store.
+ */
+void	smlm_core_in_exchange(void);
+
+#endif

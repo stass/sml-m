@@ -1,5 +1,5 @@
 # The floating-point helpers that the runtime archive references as
-# toolchain.cmake builds it for the Cortex-M0+, which has no FPU: the
+# options.cmake builds it for the Cortex-M0+, which has no FPU: the
 # compiler-rt of Arm Toolchain for Embedded 23.1.0, multilib
 # armv6m_soft_nofp_size, computes every f32 and real step through them.
 # The link check admits these, each only while it is marked qualified, and

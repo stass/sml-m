@@ -17,10 +17,10 @@
 
 #include "hardware/regs/intctrl.h"
 #include "hardware/structs/io_bank0.h"
-#include "hardware/structs/nvic.h"
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/sio.h"
 
+#include "core.h"
 #include "input.h"
 #include "rp2040.h"
 
@@ -60,7 +60,7 @@ smlm_input_claim(uint32_t pin, uint32_t pull)
 	pads_bank0_hw->io[pin] = PADS_BANK0_GPIO0_IE_BITS |
 	    PADS_BANK0_GPIO0_SCHMITT_BITS | pull_bits(pull) |
 	    PADS_BANK0_GPIO0_DRIVE_VALUE_4MA << PADS_BANK0_GPIO0_DRIVE_LSB;
-	nvic_hw->iser = 1u << IO_IRQ_BANK0;
+	smlm_core_line_on(IO_IRQ_BANK0);
 }
 
 bool

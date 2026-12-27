@@ -24,12 +24,12 @@
 #include <stdatomic.h>
 
 #include "hardware/platform_defs.h"
-#include "hardware/regs/intctrl.h"
 #include "hardware/structs/io_bank0.h"
-#include "hardware/structs/nvic.h"
 #include "hardware/structs/pwm.h"
 
 #include "board.h"
+#include "chip_registers.h"
+#include "core.h"
 #include "pwm_wave.h"
 #include "rp2040.h"
 
@@ -45,7 +45,7 @@ typedef struct slice {
 	bool			due;
 	uint8_t			pad;
 } slice_t;
-static slice_t slices[SMLM_RP2040_SLICES];
+static slice_t slices[SMLM_CHIP_PWM_COUNTERS];
 
 /* A period of one count makes no wrap: the board's, no word of the datasheet. */
 static const smlm_rp2040_wave_t idle = { .counts = 2, .divider = 1 };
@@ -87,7 +87,7 @@ smlm_rp2040_pwm_irq(void)
 {
 	const uint32_t due = pwm_hw->ints;
 
-	for (uint32_t i = 0; i < SMLM_RP2040_SLICES; i++) {
+	for (uint32_t i = 0; i < SMLM_CHIP_PWM_COUNTERS; i++) {
 		if ((due >> i & 1u) == 0)
 			continue;
 		give_pad(slices[i].pad, IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PWM_A_0);
@@ -109,17 +109,17 @@ withdraw(uint32_t number)
 static void
 stop(uint32_t pad)
 {
-	const uint32_t number = SMLM_RP2040_SLICE_OF(pad);
+	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(pad);
 
 	load(number, pad, &idle);
 	slices[number] = (slice_t){ .pad = (uint8_t)pad };
-	nvic_hw->iser = 1u << PWM_IRQ_WRAP;
+	smlm_core_line_on(SMLM_CHIP_PWM_LINE);
 }
 
 void
 smlm_pwm_release(uint32_t pad)
 {
-	withdraw(SMLM_RP2040_SLICE_OF(pad));
+	withdraw(SMLM_CHIP_PWM_COUNTER_OF(pad));
 	smlm_pin_release(pad);
 	stop(pad);
 }
@@ -128,7 +128,7 @@ smlm_pwm_release(uint32_t pad)
 void
 smlm_pwm_level(uint32_t pad, bool high)
 {
-	withdraw(SMLM_RP2040_SLICE_OF(pad));
+	withdraw(SMLM_CHIP_PWM_COUNTER_OF(pad));
 	smlm_pin_drive(pad, high);
 	give_pad(pad, IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0);
 	stop(pad);
@@ -137,7 +137,7 @@ smlm_pwm_level(uint32_t pad, bool high)
 bool
 smlm_pwm_wave(uint32_t pad, uint32_t period, uint32_t high)
 {
-	const uint32_t number = SMLM_RP2040_SLICE_OF(pad), bit = 1u << number;
+	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(pad), bit = 1u << number;
 	smlm_rp2040_wave_t *const wave = &slices[number].wave;
 	smlm_rp2040_wave_t next;
 

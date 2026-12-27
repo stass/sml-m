@@ -70,5 +70,10 @@ if(NOT SMLM_SANITIZE)
 	if(SMLM_PORT)
 		file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/runtime_archives.txt
 		    CONTENT "${archives_list}")
+		if(SMLM_FLOAT_HELPERS)
+			file(GENERATE
+			    OUTPUT ${CMAKE_BINARY_DIR}/float_helpers_list.txt
+			    CONTENT "${SMLM_FLOAT_HELPERS}\n")
+		endif()
 	endif()
 endif()

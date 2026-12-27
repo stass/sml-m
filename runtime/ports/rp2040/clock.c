@@ -34,11 +34,11 @@
 #include <stdint.h>
 
 #include "hardware/structs/io_bank0.h"
-#include "hardware/structs/nvic.h"
 #include "hardware/structs/pwm.h"
-#include "hardware/structs/timer.h"
 #include "hardware/sync.h"
 
+#include "chip_registers.h"
+#include "core.h"
 #include "rp2040.h"
 #include "timer.h"
 
@@ -48,8 +48,9 @@
 /* The ends of the color LEDs' frames. */
 #define GENERATOR_LINES	(1u << PIO0_IRQ_0 | 1u << PIO0_IRQ_1)
 
-/* The alarms' lines, the first of the NVIC's word. */
-#define ALARM_LINES	((1u << SMLM_RP2040_ALARMS) - 1u)
+/* The alarms' lines. */
+#define ALARM_LINES							\
+	(((1u << SMLM_RP2040_ALARMS) - 1u) << SMLM_CHIP_TIMER_LINE)
 
 /* The linker script's symbols. */
 extern uint8_t smlm_rp2040_arena_start[];
@@ -64,30 +65,30 @@ static uint64_t alarm_at;
 void
 smlm_rp2040_alarm_off(uint32_t alarm)
 {
-	timer_hw->armed = 1u << alarm;
-	timer_hw->intr = 1u << alarm;
+	SMLM_CHIP_TIMER->armed = 1u << alarm;
+	SMLM_CHIP_TIMER->intr = 1u << alarm;
 	/* The read back lowers the line before its pending bit goes. */
-	(void)timer_hw->intr;
+	(void)SMLM_CHIP_TIMER->intr;
 	__dsb();
-	nvic_hw->icpr = SMLM_RP2040_ALARM_LINE(alarm);
+	smlm_core_line_unpend(SMLM_RP2040_ALARM_LINE(alarm));
 }
 
 void
 smlm_rp2040_alarm_arm(uint32_t alarm, uint64_t at)
 {
 	smlm_rp2040_alarm_off(alarm);
-	timer_hw->alarm[alarm] = (uint32_t)at;
+	SMLM_CHIP_TIMER->alarm[alarm] = (uint32_t)at;
 #ifndef SMLM_RP2040_SEED_PASSED_UNSEEN
 	if (smlm_rp2040_now_us() >= at)
-		nvic_hw->ispr = SMLM_RP2040_ALARM_LINE(alarm);
+		smlm_core_line_pend(SMLM_RP2040_ALARM_LINE(alarm));
 #endif
 }
 
 bool
 smlm_rp2040_alarm_reached(uint32_t alarm, uint64_t at)
 {
-	timer_hw->intr = 1u << alarm;
-	(void)timer_hw->intr;
+	SMLM_CHIP_TIMER->intr = 1u << alarm;
+	(void)SMLM_CHIP_TIMER->intr;
 #ifndef SMLM_RP2040_SEED_LAP_UNSEEN
 	if (smlm_rp2040_now_us() < at) {
 		smlm_rp2040_alarm_arm(alarm, at);
@@ -168,9 +169,9 @@ smlm_rp2040_post(uint32_t queue, const smlm_event_t *event)
 bool
 smlm_rp2040_quiet(void)
 {
-	return (timer_hw->armed == 0 && timer_hw->inte == 0 &&
-	    timer_hw->intr == 0 && (nvic_hw->iser & ~CONSOLE_LINE) == 0 &&
-	    (nvic_hw->ispr & ALARM_LINES) == 0);
+	return (SMLM_CHIP_TIMER->armed == 0 && SMLM_CHIP_TIMER->inte == 0 &&
+	    SMLM_CHIP_TIMER->intr == 0 && smlm_core_lines_are_off_but(CONSOLE_LINE) &&
+	    !smlm_core_lines_pend(ALARM_LINES));
 }
 
 smlm_arena_t
@@ -204,8 +205,9 @@ attach(smlm_engine_t **out, const smlm_arena_t arenas[], size_t count,
 	engines++;
 #endif
 	if (alarm) {
-		timer_hw->inte = 1u << SMLM_RP2040_ALARM_ENGINE;
-		nvic_hw->iser = SMLM_RP2040_ALARM_LINE(SMLM_RP2040_ALARM_ENGINE);
+		SMLM_CHIP_TIMER->inte = 1u << SMLM_RP2040_ALARM_ENGINE;
+		smlm_core_line_on(
+		    SMLM_RP2040_ALARM_LINE(SMLM_RP2040_ALARM_ENGINE));
 	}
 	*out = engine;
 	return (SMLM_OK);
@@ -242,10 +244,10 @@ smlm_rp2040_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 void
 smlm_rp2040_quiesce(void)
 {
-	nvic_hw->icer = ~(CONSOLE_LINE | GENERATOR_LINES);
+	smlm_core_lines_off_but(CONSOLE_LINE | GENERATOR_LINES);
 	__dsb();
 	__isb();
-	timer_hw->inte = 0;
+	SMLM_CHIP_TIMER->inte = 0;
 	pwm_hw->inte = 0;
 	for (uint32_t i = 0; i < SMLM_RP2040_INPUT_REGISTERS; i++)
 		io_bank0_hw->proc0_irq_ctrl.inte[i] = 0;

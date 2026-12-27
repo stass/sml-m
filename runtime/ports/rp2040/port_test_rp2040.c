@@ -12,10 +12,10 @@
  * within the watchdog's period ends in BOOTSEL.
  */
 
-#include "hardware/structs/nvic.h"
-#include "hardware/structs/timer.h"
 #include "hardware/sync.h"
 
+#include "chip_registers.h"
+#include "core.h"
 #include "port_test.h"
 #include "rp2040.h"
 #include "timer.h"
@@ -86,8 +86,8 @@ smlm_port_test_device_at(uint64_t at)
 
 	device_time = at;
 	smlm_rp2040_alarm_arm(SMLM_RP2040_ALARM_DEVICE, at);
-	hw_set_bits(&timer_hw->inte, DEVICE);
-	nvic_hw->iser = DEVICE_LINE;
+	hw_set_bits(&SMLM_CHIP_TIMER->inte, DEVICE);
+	smlm_core_line_on(DEVICE_LINE);
 	restore_interrupts(mask);
 }
 
@@ -101,10 +101,10 @@ smlm_port_test_device_fired(void)
 void
 smlm_port_test_device_off(void)
 {
-	nvic_hw->icer = DEVICE_LINE;
+	smlm_core_line_off(DEVICE_LINE);
 	__dsb();
 	__isb();
-	hw_clear_bits(&timer_hw->inte, DEVICE);
+	hw_clear_bits(&SMLM_CHIP_TIMER->inte, DEVICE);
 	smlm_rp2040_alarm_off(SMLM_RP2040_ALARM_DEVICE);
 }
 
@@ -117,10 +117,10 @@ smlm_port_test_source_on(uint32_t number)
 		smlm_rp2040_alarm_arm(SMLM_RP2040_ALARM_DEVICE, SMLM_NEVER - 1);
 		return (true);
 	case 1:
-		hw_set_bits(&timer_hw->inte, DEVICE);
+		hw_set_bits(&SMLM_CHIP_TIMER->inte, DEVICE);
 		return (true);
 	case 2:
-		nvic_hw->iser = DEVICE_LINE;
+		smlm_core_line_on(DEVICE_LINE);
 		return (true);
 	default:
 		return (false);

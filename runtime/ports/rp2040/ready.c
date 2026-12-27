@@ -35,6 +35,7 @@
 #include "pins.h"
 #include "report.h"
 #include "rp2040.h"
+#include "start_record.h"
 #include "start.h"
 #ifdef SMLM_READY_PICOS
 #include "which_pico.h"

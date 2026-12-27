@@ -23,12 +23,12 @@
 #include "hardware/regs/intctrl.h"
 #include "hardware/resets.h"
 #include "hardware/structs/dma.h"
-#include "hardware/structs/nvic.h"
 #include "hardware/structs/pio.h"
 #include "hardware/structs/systick.h"
 #include "hardware/sync.h"
 
 #include "board.h"
+#include "core.h"
 #include "generator.h"
 #include "port_test.h"
 #include "rp2040.h"
@@ -47,7 +47,7 @@ enum {
 	RESETS = 50,
 	CALLS = 100,
 	TURN_US = 256 * 20000,	/* of the rainbow */
-	LINE = 1 << PIO0_IRQ_0,
+	LINE = PIO0_IRQ_0,
 };
 
 /*
@@ -469,7 +469,7 @@ turn(smlm_engine_t *engine, uint32_t fuel)
 static bool
 frame_out(void)
 {
-	return ((nvic_hw->iser & LINE) != 0);
+	return (smlm_core_line_is_on(LINE));
 }
 
 static bool

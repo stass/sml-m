@@ -28,7 +28,8 @@ enum { CONVERSION = 96, START = 8 };
 #define	WAIT_CYCLES							\
 	(((CONVERSION + START) * (SYS_CLK_HZ / 1000000u) +		\
 	USB_CLK_HZ / 1000000u - 1) / (USB_CLK_HZ / 1000000u))
-static_assert(WAIT_CYCLES == 271, "2.2 microseconds at 125 and 48 MHz");
+static_assert(SYS_CLK_HZ != 125000000 || WAIT_CYCLES == 271,
+    "2.2 microseconds at 125 and 48 MHz");
 
 const uint32_t smlm_analog_greatest = ADC_RESULT_BITS;
 
@@ -36,7 +37,7 @@ const uint32_t smlm_analog_greatest = ADC_RESULT_BITS;
 void
 smlm_analog_claim(uint32_t input)
 {
-	const uint32_t pad = SMLM_RP2040_FIRST_ANALOG + input;
+	const uint32_t pad = SMLM_CHIP_FIRST_ANALOG + input;
 
 	pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_OD_BITS;
 	io_bank0_hw->io[pad].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_NULL <<
@@ -72,7 +73,7 @@ smlm_analog_count(uint32_t input)
 void
 smlm_rp2040_analog_pull_up(uint32_t input)
 {
-	pads_bank0_hw->io[SMLM_RP2040_FIRST_ANALOG + input] =
+	pads_bank0_hw->io[SMLM_CHIP_FIRST_ANALOG + input] =
 	    PADS_BANK0_GPIO0_OD_BITS | PADS_BANK0_GPIO0_PUE_BITS;
 }
 

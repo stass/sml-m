@@ -597,7 +597,7 @@ check-qemu: kinds-c app-images
 	    --no-tests=error --timeout 120
 
 # The RP2040's build (runtime/ports/rp2040): the runtime archive built for
-# the Cortex-M0+ by CC with toolchain.cmake, an Armv6-M core with no FPU
+# the Cortex-M0+ by CC with the chip's toolchain.cmake, an Armv6-M core with no FPU
 # and no exclusive access, and the link check on it, which admits the
 # floating-point helpers of the multilib's run-time library that the port's
 # list names, and only those the list marks qualified; the firmware that
@@ -618,7 +618,7 @@ build-rp2040: kinds-c app-images runtime-profile
 	$(RUBY) tools/fetch/test_fetch.rb
 	$(CMAKE) -S runtime -B '$(BUILD)/runtime/rp2040' -G Ninja \
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=rp2040 \
-	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2040/toolchain.cmake)' \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/rp2040/rp2040/toolchain.cmake)' \
 	    '-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' \
 	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
 	    '-DSMLM_PROFILE=$(PROFILE)' \
@@ -1324,14 +1324,15 @@ ifneq ($(PROFILE),OFF)
 endif
 
 # The firmwares of the port $(1), whose targets are named $(2), over the
-# programs $(3), configured with the flags $(4).
+# programs $(3), configured with the flags $(4).  The toolchain file is the port's,
+# or, of a port for several chips, that of its chip $(5).
 define build_programs
 	$(RUBY) bench/images.rb --smlmc '$(abspath $(BUILD))/bin/smlmc' \
 	    --counter '$(BUILD)/runtime/plain/test/bench_counter' \
 	    --out '$(BUILD)/programs/$(1)' $(3)
 	$(CMAKE) -S runtime -B '$(BUILD)/runtime/$(1)-programs' -G Ninja \
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=$(1) \
-	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/$(1)/toolchain.cmake)' \
+	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/$(1)$(5:%=/%)/toolchain.cmake)' \
 	    '-DSMLM_CMSIS=$(CMSIS)' $(4) \
 	    '-DSMLM_BENCH_PROGRAMS=$(abspath $(BUILD))/programs/$(1)/programs.c' \
 	    '-DSMLM_PROFILE=$(PROFILE)' \
@@ -1362,7 +1363,7 @@ measure-nrf54l15: nrf54l15-programs
 	$(call run_programs,nrf54l15,nrf54l15,$(NRF54L15_PROGRAMS),$(NRF54L15_CONFIG))
 
 rp2040-programs: image-tools runtime-profile
-	$(call build_programs,rp2040,rp2040,$(RP2040_PROGRAMS),'-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' '-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(ARM_MULTILIB_RP2040)')
+	$(call build_programs,rp2040,rp2040,$(RP2040_PROGRAMS),'-DSMLM_PICO_SDK=$(PICO_SDK)' '-DSMLM_TINYUSB=$(TINYUSB)' '-DSMLM_ARM_RUNTIMES=$(ARM_TOOLCHAIN)/$(ARM_MULTILIB_RP2040)',rp2040)
 
 measure-rp2040: rp2040-programs
 	$(call run_programs,rp2040,rp2040,$(RP2040_PROGRAMS),$(RP2040_CONFIG))

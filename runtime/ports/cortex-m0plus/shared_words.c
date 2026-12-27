@@ -22,7 +22,7 @@
 
 #include "hardware/sync.h"
 
-#include "rp2040.h"
+#include "core.h"
 
 uint32_t	__atomic_load_4(const volatile void *word, int order);
 void		__atomic_store_4(volatile void *word, uint32_t value, int order);
@@ -56,7 +56,7 @@ __atomic_exchange_4(volatile void *word, uint32_t value,
 
 #if defined(SMLM_RP2040_SEED_EXCHANGE_PROBED) || \
     defined(SMLM_RP2040_SEED_EXCHANGE_UNMASKED)
-	smlm_rp2040_in_exchange();
+	smlm_core_in_exchange();
 #endif
 	*shared = value;
 	restore_interrupts(mask);

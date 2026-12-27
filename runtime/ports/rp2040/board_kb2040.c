@@ -27,6 +27,8 @@
 
 #include "board.h"
 
+SMLM_RP2040_BOARD_ON(RP2040);
+
 #define	PADS(ROW)	\
 	ROW(D0, "D0", 0)	\
 	ROW(D1, "D1", 1)	\

@@ -24,7 +24,6 @@
 #include <stdint.h>
 
 #include "hardware/irq.h"
-#include "hardware/structs/nvic.h"
 #include "hardware/sync.h"
 #include "pico/usb_reset_interface.h"
 
@@ -33,6 +32,7 @@
 #include "device/usbd_pvt.h"
 
 #include "control.h"
+#include "core.h"
 #include "rp2040.h"
 
 /* The interfaces of the one configuration, in the descriptor's order. */
@@ -266,9 +266,9 @@ void
 irq_set_enabled(uint irq, bool enabled)
 {
 	if (enabled) {
-		nvic_hw->iser = 1u << irq;
+		smlm_core_line_on(irq);
 	} else {
-		nvic_hw->icer = 1u << irq;
+		smlm_core_line_off(irq);
 		/* The handler does not run after this point. */
 		__dsb();
 		__isb();

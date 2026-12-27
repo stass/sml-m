@@ -1574,11 +1574,14 @@ add_library(smlm_blink_images OBJECT
 target_include_directories(smlm_blink_images PUBLIC
     ${PROJECT_SOURCE_DIR}/ports/arm-m)
 # A board whose table has a color LED needs the driver and a port of it, here the
-# scripted one, on which no frame ends.
+# scripted one, on which no frame ends; and of the port that has several chips, the
+# numbers of the board's.
 function(smlm_color_leds_on_host name table)
 	if(table MATCHES "^rp2040/")
 		target_sources(${name} PRIVATE color_led_script.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
+		target_include_directories(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/ports/rp2040/rp2040)
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for

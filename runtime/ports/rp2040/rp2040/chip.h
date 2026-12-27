@@ -1,0 +1,33 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * What a board's table and a driver ask of their chip, here the RP2040: its pads,
+ * its analog inputs and its PWM counters.  Each chip that the port runs on has
+ * this header under the same names, so what includes it names no chip.  It has no
+ * register, so the tests on a host compile a board's table with it; the registers'
+ * header (chip_registers.h) holds these numbers to pico-sdk's.
+ */
+
+#ifndef SMLM_CHIP_H
+#define SMLM_CHIP_H
+
+/* What a board's file, which names its chip, is held to. */
+enum { SMLM_CHIP_IS_RP2040 = 1 };
+
+enum {
+	/* The pads that a program can reach, each the GPIO of its number. */
+	SMLM_CHIP_PADS = 30,
+	/* The converter's input 0; input n is n pads above it. */
+	SMLM_CHIP_FIRST_ANALOG = 26,
+	/* The PWM counters, each of which serves some pairs of pads. */
+	SMLM_CHIP_PWM_COUNTERS = 8,
+};
+
+/* The PWM counter of a pad. */
+#define SMLM_CHIP_PWM_COUNTER_OF(pad)	((pad) / 2 % SMLM_CHIP_PWM_COUNTERS)
+
+#endif

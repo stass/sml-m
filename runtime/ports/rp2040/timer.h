@@ -14,7 +14,7 @@
 
 #include <stdint.h>
 
-#include "hardware/regs/intctrl.h"
+#include "chip_registers.h"
 
 /* Who has which alarm. */
 enum {
@@ -24,8 +24,8 @@ enum {
 	SMLM_RP2040_ALARMS = 4,
 };
 
-/* The interrupt line of an alarm, as a bit of the NVIC's words. */
-#define SMLM_RP2040_ALARM_LINE(alarm)	(1u << (TIMER_IRQ_0 + (alarm)))
+/* The interrupt line of an alarm. */
+#define SMLM_RP2040_ALARM_LINE(alarm)	(SMLM_CHIP_TIMER_LINE + (alarm))
 
 /*
  * The priorities of the first four lines, the alarms': the engine's first,
@@ -35,7 +35,8 @@ enum {
 	(0x00u << 8 * SMLM_RP2040_ALARM_ENGINE | \
 	0x40u << 8 * SMLM_RP2040_ALARM_DEVICE | \
 	0x80u << 8 * SMLM_RP2040_ALARM_WAKE)
-static_assert(TIMER_IRQ_0 == 0, "the alarms' lines share a priority word");
+static_assert(SMLM_CHIP_TIMER_LINE % 4 == 0,
+    "the alarms' lines share a priority word");
 
 /* The PWM outputs', as a device's: before the console and after the engine. */
 #define SMLM_RP2040_PWM_PRIORITY	0x40u

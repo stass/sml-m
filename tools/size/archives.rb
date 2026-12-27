@@ -11,7 +11,8 @@ require "open3"
 #   ruby archives.rb LLVM-SIZE BUILDS
 #
 # BUILDS holds a build directory for each port that was configured, whose
-# runtime_archives.txt names its archives (runtime/test/link_check.cmake). Each
+# runtime_archives.txt names its archives and float_helpers_list.txt its list of
+# helpers (runtime/test/link_check.cmake). Each
 # is first brought up to date with the sources, so every figure is of the tree
 # as it stands; one that does not build ends the report. A port with a toolchain
 # file and no build directory is named as not configured. What a firmware links of
@@ -28,11 +29,13 @@ module ArchiveSizes
 
   module_function
 
-  def ports(root) = Dir.glob("*/toolchain.cmake", base: root).map { File.dirname(_1) }.sort
+  # A port has its toolchain file in its directory, or one for each of its chips
+  # in the chip's, by whose name the chip's build goes.
+  def ports(root) = Dir.glob("{*,*/*}/toolchain.cmake", base: root).map { File.basename(File.dirname(_1)) }.sort
 
   # The rows of port, or none when it has no build directory. update brings
   # files of a build directory up to date.
-  def rows(port, root:, builds:, size:, update:)
+  def rows(port, builds:, size:, update:)
     build = File.join(File.expand_path(builds), port)
     list = File.join(build, "runtime_archives.txt")
     return [] unless File.file?(list)
@@ -42,7 +45,7 @@ module ArchiveSizes
     archives.map do |strategy, archive|
       members = members(archive, size)
       interpreter = members.select { |name, _| INTERPRETER.match?(name) }.sum(&:last)
-      Row.new(port:, strategy:, bytes: members.sum(&:last), interpreter:, helpers: helpers(root, port))
+      Row.new(port:, strategy:, bytes: members.sum(&:last), interpreter:, helpers: helpers(build))
     end
   end
 
@@ -65,16 +68,16 @@ module ArchiveSizes
     members
   end
 
-  # How many helpers the port's list names; a port without one has none.
-  def helpers(root, port)
-    list = File.join(root, port, "float_helpers.txt")
-    File.file?(list) ? File.readlines(list).grep(/\A[^#\s]/).size : 0
+  # How many helpers the list of a build names; a build without one has none.
+  def helpers(build)
+    named = File.join(build, "float_helpers_list.txt")
+    File.file?(named) ? File.readlines(File.read(named).chomp).grep(/\A[^#\s]/).size : 0
   end
 
   def report(builds, size, root: PORTS, update: method(:make))
     lines = [format("%-22s %10s %12s %14s", "runtime archive, bytes", "all", "interpreter", "float helpers")]
     ports(root).each do |port|
-      rows = rows(port, root:, builds:, size:, update:)
+      rows = rows(port, builds:, size:, update:)
       lines << format("%-22s %s", port, "not configured") if rows.empty?
       rows.each do |row|
         lines << format("%-22s %10d %12d %14d", "#{port} #{row.strategy}", row.bytes, row.interpreter, row.helpers)

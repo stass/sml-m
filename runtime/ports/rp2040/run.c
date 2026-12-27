@@ -14,6 +14,7 @@
 #include "run_line.h"
 
 #include "rp2040.h"
+#include "start_record.h"
 
 /* The block being written: from the begin line to the end line. */
 static struct {
@@ -92,7 +93,7 @@ take_line(uint32_t build, uint32_t reason,
 void
 smlm_rp2040_run_begin(uint32_t build)
 {
-	const uint32_t reason = smlm_rp2040_witness.reason;
+	const uint32_t reason = smlm_chip_reset_reason();
 	uint8_t line[SMLM_RUN_RUNNER_LINE_BYTES];
 	smlm_run_taken_t taken;
 	smlm_run_text_t text;

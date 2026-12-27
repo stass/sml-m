@@ -3980,10 +3980,11 @@ Run from repo root.
   (3 symlink errors for clang++ etc. are harmless: only `lib/` used).
 * Armv6-M build (`runtime/ports/rp2040/`): `make check
   C=rp2040 BUILD=DIR CC=<clang> ARM_TOOLCHAIN=<ATfE root>` -> RT archive
-  for `-mcpu=cortex-m0plus -mfloat-abi=soft` (`toolchain.cmake`,
+  for `-mcpu=cortex-m0plus -mfloat-abi=soft` (toolchain file = the chip's,
+  `rp2040/rp2040/toolchain.cmake`, over the core's `ports/cortex-m0plus/options.cmake`;
   `-DSMLM_PORT=rp2040`) under `DIR/runtime/rp2040` + link check
   (switch, goto; musttail probe crashes clang's back end -> unoffered) +
-  `shared_words_need_port`. Toolchain file sets two core facts as RT
+  `shared_words_need_port`. `options.cmake` sets two core facts as RT
   options: `SMLM_CORE_SQRT` `none` (own square roots, `src/soft_sqrt.h`; host twin
   `test_process_own_sqrt`, `test_soft_sqrt`) + `SMLM_PORT_SHARED_WORDS`
   (assertion in `src/defs.h`: lock-free xor port-supplied
@@ -3995,7 +3996,7 @@ Run from repo root.
   every M-profile port, `runtime/ports/arm-m/` (not a port):
   `smlm_qualify_float_helpers(MACHINE MEMORY MULTILIB)` in
   `qualify_float_helpers.cmake` builds `qualify_float_helpers.c` w/ the
-  port's flags, linked by the port's MEMORY script (here `microbit.ld`:
+  port's flags, linked by the core's MEMORY script (here `cortex-m0plus/microbit.ld`:
   QEMU `microbit`, Cortex-M0, 256 KB flash, 16 KB RAM; QEMU's only Armv6-M
   machine) + shared `qualify_float_helpers.ld` (sections), w/ the
   multilib's `libclang_rt.builtins.a` (Makefile passes
@@ -4163,7 +4164,7 @@ Run from repo root.
   silkscreen artwork, not only at the pinout: the KB2040 prints `7` for D7; both
   are text of the maker's `.brd`, layers 172 + 173, and the nets of the `.sch`).
   RP2040: rows shared by its boards (strips, own color LED, a BOOT button on a GPIO)
-  = `rp2040/board.h`; the table's row in `smlm_pad_kinds_test` too. The Pico's and the
+  = `rp2040/board.h` (+ the chip's name, `SMLM_RP2040_BOARD_ON`); the table's row in `smlm_pad_kinds_test` too. The Pico's and the
   Pico W's tables are one (`board_pico.c`, the LED's entries last), chosen at the
   start by `which_pico.c`; a test takes the W's by `smlm_board=smlm_board_pico_w`.
   Tests: `arm-m/test_blink.c` (images `runtime/test/blink_images.c`, written by
@@ -4999,6 +5000,23 @@ Run from repo root.
   `check-rp2040`. Per BUILD dir: a fresh BUILD needs `make
   fetch` again, else `check-rp2040` (so `make gate`) refuses w/ the
   command to run. Add an input: variables + a fetch line + plan 2 row.
+* One port, several chips (`runtime/ports/rp2040/`): the toolchain file names the
+  chip (`SMLM_CHIP`) + its core (`SMLM_CORE`). Port's files name neither; they ask
+  * `chip.h` (pads, analog, PWM counters; no register: host tests compile a
+    board's table with it), `chip_registers.h` (`SMLM_CHIP_TIMER`, `SMLM_CHIP_*_LINE`:
+    what pico-sdk names differently per chip), `chip_start.h` (startup.c alone:
+    arming, loader, clocks, lines of the vector table), `start_record.h` (reset
+    reason; RP2040's witness), `chip.cmake` (memory map, `smlm_chip_image`):
+    in `ports/rp2040/<chip>/`, same names per chip;
+  * `core.h` (interrupt lines, exceptions of the vector table, stack guard),
+    `core.cmake` (float helpers + qualification, link check), `options.cmake`:
+    in `ports/<core>/`.
+  A board's file names its chip: `SMLM_RP2040_BOARD_ON(RP2040);`, refused on another
+  (`rp2040_other_chip_refused`). A move of code between them: `static inline` in the
+  header, functions in the old order -> same bytes; compare loaded bytes
+  (`llvm-objcopy -O binary`) of every ELF against the base's, never `cmp` of ELFs
+  (debug info has lines + paths). A moved toolchain file: delete `DIR/runtime/<port>`,
+  CMake keeps the old path.
 * RP2040 firmware (`runtime/ports/rp2040/`, in `check-rp2040`, build only):
   `startup.c` (3 phases: flash-resident watchdog rule + crystal, copy to
   SRAM, then SDK clocks/PLL + MPU guard), `rp2040.ld` (stage 2, vectors,
@@ -5021,7 +5039,7 @@ Run from repo root.
   `idle.c` (doorbell, idle; feeds the watchdog, sleeps <= 1 s), `timer.h`
   (alarm 0 engine, 1 wake, 2 test device; arm/off/reached = the one way to
   an alarm: arming pends the IRQ itself for a passed time, the handler
-  compares the whole count), `shared_words.c` (`__atomic_{load,store,
+  compares the whole count), `cortex-m0plus/shared_words.c` (`__atomic_{load,store,
   exchange}_4`; a test needing another atomic: write it as load + store).
   Library `smlm_rp2040_engine`, seeds `passed_unseen`, `lap_unseen`,
   `sleep_unbounded` (ends in BOOTSEL w/o a result), `exchange_unmasked`. Link: images +
@@ -5097,9 +5115,9 @@ Run from repo root.
   `boot_stage2/compile_time_choice.S` (board header picks W25Q080)
   assembled by CC, linked by the SDK's `boot_stage2.ld` (refuses > 252
   bytes), `llvm-objcopy` beside CC -> `stage2_code.bin`;
-  `runtime/ports/rp2040/stage2.rb` pads + appends CRC-32/MPEG-2 ->
+  `runtime/ports/rp2040/rp2040/stage2.rb` pads + appends CRC-32/MPEG-2 ->
   `stage2_block.bin` (build output). SDK headers want two CMake-generated
-  files: `pico/config_autogen.h` = port's `sdk/` (board header),
+  files: `pico/config_autogen.h` = chip's `rp2040/sdk/` (board header),
   `pico/version.h` = `configure_file` of SDK's `version.h.in` w/ the
   version read (as data) from the fetched tree's `pico_sdk_version.cmake`. Test `stage2` (`test_stage2.rb BLOCK`): CRC check
   value, fixture `stage2_w25q080.hex` reproduced, seeded bit flips, built
@@ -5383,7 +5401,7 @@ Run from repo root.
 * C23 `#embed` searches `--embed-dir=`, not `-I`; size-check the array
   (`stage2_block.c` asserts 256 bytes).
 * pico-sdk C needs `PICO_RP2040=1` etc. (the SDK's CMake passes them; the
-  port's `sdk/pico/config_autogen.h` defines them) and a C library's
+  chip's `sdk/pico/config_autogen.h` defines them) and a C library's
   `assert.h`/`sys/cdefs.h` (from ATfE's `arm-none-eabi/include`).
 * A comment edit in `basis/*.sml` must keep the file's line count:
   tests pin source positions in Basis files. Reflow within a paragraph.
