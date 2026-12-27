@@ -49,6 +49,7 @@ module FirmwareFile
     }],
     "rp2350" => [0xE48BFF59, "rp2350-arm-s", {
       "Raspberry Pi Pico 2" => "pico2",
+      "Interstate 75 W" => "interstate75w",
     }],
   }.freeze
   FAMILY_PRESENT = 0x2000      # the one flag: the family's field holds one

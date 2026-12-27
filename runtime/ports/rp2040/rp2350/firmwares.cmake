@@ -2,8 +2,8 @@
 #
 # The RP2350's firmwares, which ../CMakeLists.txt includes with what it defines:
 # those of the start, in SRAM alone for a board whose flash is not to be written and
-# in flash for the Interstate 75 W; the ready-made firmware of the Pico 2, with its
-# checks; and the seeds of the checks.
+# in flash for the Interstate 75 W; the ready-made firmwares of the Pico 2 and of the
+# Interstate 75 W, with their checks; and the seeds of the checks.
 
 # The image definition, read here from the linked file (image_definition.rb).
 function(smlm_rp2350_link name source port deadline_us)
@@ -103,8 +103,7 @@ target_link_libraries(smlm_rp2040_panel_dark_engine INTERFACE
     smlm_rp2040_panel_dark smlm_rp2040_engine)
 set(name rp2350_interstate75w_generators)
 smlm_rp2350_link(${name} rp2350/test_generators.c panel_dark_engine 60000000)
-target_sources(${name} PRIVATE color_led.c rp2350/hub75_block.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c
+target_sources(${name} PRIVATE rp2350/hub75_block.c
     ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
 target_include_directories(${name} SYSTEM PRIVATE
     ${SMLM_PICO_SDK}/src/rp2_common/hardware_pio/include)
@@ -120,14 +119,21 @@ smlm_rp2350_case(rp2350_sram_seed_early_fault SRAM console fault
     SMLM_FAULT_CASE_undefined SMLM_RP2350_SEED_EARLY_FAULT)
 smlm_rp2350_case(rp2350_sram_seed_no_counter SRAM no_counter_console facts)
 
-# The ready-made firmware of the Pico 2, whose link gives the list of what runs once.
-smlm_rp2040_derive_once(rp2350/board_pico2.c "Raspberry Pi Pico 2")
+# The ready-made firmwares.  The Interstate 75 W's, which has every driver, gives the
+# list of what runs once, and its start turns the panel dark.  The Pico 2's keeps in SRAM
+# what only a driver that it lacks runs.
+set(SMLM_READY_ENGINE panel_dark_engine)
+smlm_rp2040_derive_once(rp2350/board_interstate75w.c "Interstate 75 W")
+smlm_rp2040_ready(ready_interstate75w rp2350/board_interstate75w.c
+    "Interstate 75 W")
+unset(SMLM_READY_ENGINE)
 smlm_rp2040_ready(ready_pico2 rp2350/board_pico2.c "Raspberry Pi Pico 2")
-foreach(name IN ITEMS ready_in_ram ready_pico2)
+foreach(name IN ITEMS ready_in_ram ready_pico2 ready_interstate75w)
 	smlm_rp2350_definition(rp2350_${name})
 endforeach()
-smlm_once_code_test(once_code_rp2350_ready_pico2 rp2350_ready_pico2
-    ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
+smlm_once_code_test(once_code_rp2350_ready_interstate75w
+    rp2350_ready_interstate75w ${smlm_rp2040_image} ${smlm_rp2040_running}
+    PLACED .boot,.load)
 
 # What the checks refuse: a stack below its bound; a call from the first phase into
 # code that is not in SRAM yet; an image in SRAM that puts bytes into flash; and an

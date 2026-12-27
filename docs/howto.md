@@ -5042,6 +5042,8 @@ Run from repo root.
     masked (`smlm_core_serves_none` -> the console's write polls USB + feeds nothing, so
     the watchdog bounds a record that nobody takes); seeds that only the watchdog ends:
     `rp2350_sram_seed_early_fault`, `rp2350_sram_seed_no_counter`;
+  * a ready-made firmware over another start (panel dark): `SMLM_READY_ENGINE` before
+    `smlm_rp2040_ready`; the Interstate's link gives the list of what runs once;
   * panel of the Interstate 75 W: lines + the row that clears its latches = `rp2350/panel_lines.h`
     (startup sends it before the watchdog rule's decision, `SMLM_RP2350_PANEL`); block =
     `rp2350/hub75_block.[ch]` (PIO1, DMA channels 2 + 3; a list = 65 planes + a link that writes

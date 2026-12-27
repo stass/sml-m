@@ -19,13 +19,13 @@ set(SMLM_CHIP_PADS 30)
 # The seeds of the start: the stack's limit not set, and, refused by the link check,
 # phase 1 calling code that is not in SRAM yet.
 set(SMLM_CHIP_START_SEEDS guard_off boot_call)
-# What the engine takes beside the pins: a board's table.
-set(SMLM_CHIP_DRIVERS rp2350/board_pico2.c)
-set(SMLM_CHIP_SHARED_DRIVERS)
+# What the engine takes beside the pins: a board's table and the color LEDs.
+set(SMLM_CHIP_DRIVERS rp2350/board_pico2.c color_led.c)
+set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS)
 # The stack of the ready-made firmware, a little above its bound, and the memory
 # that a program may count on.
-set(SMLM_CHIP_READY_STACK 4224)
+set(SMLM_CHIP_READY_STACK 4608)
 set(SMLM_CHIP_READY_ARENA 430080)
 
 # What the port asks of pico-sdk for this chip alone.

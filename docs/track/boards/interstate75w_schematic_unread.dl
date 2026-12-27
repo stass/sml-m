@@ -27,7 +27,7 @@ item(id: :interstate75w_schematic_unread, title: "The schematic of the Interstat
     - what the panel and the board do on too small a supply, with the panel all white, through
       the resets that follow (plan row P1.9);
     - how the radio module's power line is held while the firmware gives its pad the rest state
-      of every pad. Plan row P1.6 reads its level;
+      of every pad. Plan row P1.6b reads its level;
     - how the BOOT button reaches both the chip's loader and pad 22.
 
     The maker's page may answer to a browser where it refused a script; the owner can also read

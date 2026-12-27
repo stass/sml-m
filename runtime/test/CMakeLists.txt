@@ -1580,8 +1580,13 @@ function(smlm_color_leds_on_host name table)
 	if(table MATCHES "^rp2040/")
 		target_sources(${name} PRIVATE color_led_script.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
+		set(chip rp2040)
+		if(table MATCHES "^rp2040/rp2350/")
+			set(chip rp2350)
+		endif()
 		target_include_directories(${name} PRIVATE
-		    ${PROJECT_SOURCE_DIR}/ports/rp2040/rp2040)
+		    ${PROJECT_SOURCE_DIR}/ports/rp2040
+		    ${PROJECT_SOURCE_DIR}/ports/rp2040/${chip})
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for
@@ -1631,7 +1636,10 @@ smlm_board_program(test_blink_asked posix/board_desk D7 test_blink
 set_target_properties(test_blink_asked PROPERTIES EXCLUDE_FROM_ALL TRUE)
 foreach(row IN ITEMS "kb2040|rp2040/board_kb2040|D7"
     "pico|rp2040/board_pico|LED"
-    "feather_dvi|rp2040/board_feather_dvi|LED" "pdk|nrf54l15/board_pdk|LED0"
+    "feather_dvi|rp2040/board_feather_dvi|LED"
+    "pico2|rp2040/rp2350/board_pico2|LED"
+    "interstate75w|rp2040/rp2350/board_interstate75w|SDA"
+    "pdk|nrf54l15/board_pdk|LED0"
     "pdk_zephyr|zephyr/nrf54l15/board|LED0"
     "devkit|alif-hp/board_devkit|D11_R" "desk|posix/board_desk|D7")
 	string(REPLACE "|" ";" row "${row}")

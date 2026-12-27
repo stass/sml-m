@@ -132,7 +132,8 @@ help:
 	@echo '                           in $$(BUILD)/firmware'
 	@echo '                           (needs what check C=rp2040 does, and'
 	@echo '                           picotool: PICOTOOL= names it)'
-	@echo 'make firmware-rp2350       the same for a Raspberry Pi Pico 2, in'
+	@echo 'make firmware-rp2350       the same for a Raspberry Pi Pico 2 and'
+	@echo '                           an Interstate 75 W, in'
 	@echo '                           $$(BUILD)/firmware-rp2350'
 	@echo 'make fetch                 download the pinned external inputs and'
 	@echo '                           check their hashes (the one step that'
@@ -680,7 +681,8 @@ firmware-rp2350: build-rp2350
 	$(RUBY) tools/board/firmware_file.rb --chip rp2350 --picotool '$(PICOTOOL)' \
 	    --slot '$(BUILD)/runtime/rp2350/gen/c/smlm_slot.h' \
 	    --out '$(BUILD)/firmware-rp2350' \
-	    '$(BUILD)/runtime/rp2350/ports/rp2040/rp2350_ready_pico2.elf'
+	    '$(BUILD)/runtime/rp2350/ports/rp2040/rp2350_ready_pico2.elf' \
+	    '$(BUILD)/runtime/rp2350/ports/rp2040/rp2350_ready_interstate75w.elf'
 	for file in '$(BUILD)'/firmware-rp2350/*.uf2; do \
 	    $(RUBY) tools/board/rp2350_installation.rb "$$file" || exit 1; done
 

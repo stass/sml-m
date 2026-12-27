@@ -284,9 +284,14 @@ target_include_directories(smlm_readymade PUBLIC
 target_link_libraries(smlm_readymade PUBLIC smlm_slot smlmicro)
 
 # The ready-made firmware (ready.c) of a board, over the port's engine: the one
-# firmware with an app slot, and with no run deadline.
+# firmware with an app slot, and with no run deadline.  A board whose start is not the
+# plain one names the engine over it in SMLM_READY_ENGINE.
 function(smlm_rp2040_ready name tables board)
-	smlm_rp2040_link(${SMLM_CHIP}_${name} ready.c engine SMLM_NEVER
+	set(engine engine)
+	if(SMLM_READY_ENGINE)
+		set(engine ${SMLM_READY_ENGINE})
+	endif()
+	smlm_rp2040_link(${SMLM_CHIP}_${name} ready.c ${engine} SMLM_NEVER
 	    "SMLM_READY_BOARD=\"${board}\""
 	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"" ${ARGN})
 	target_sources(${SMLM_CHIP}_${name} PRIVATE ${tables})
