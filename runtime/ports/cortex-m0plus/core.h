@@ -24,6 +24,8 @@
  * bit of each.  A line that is off keeps what is pending.
  */
 enum { SMLM_CORE_LINES = 32 };
+typedef uint32_t smlm_core_lines_t;
+#define SMLM_CORE_LINE_SET(line)	((smlm_core_lines_t)1 << (line))
 
 static inline void
 smlm_core_line_on(uint32_t line)
@@ -55,23 +57,23 @@ smlm_core_line_is_on(uint32_t line)
 	return ((nvic_hw->iser & 1u << line) != 0);
 }
 
-/* Turns off every line but those of the set, any line past the set's bits too. */
+/* Turns off every line but those of the set. */
 static inline void
-smlm_core_lines_off_but(uint32_t kept)
+smlm_core_lines_off_but(smlm_core_lines_t kept)
 {
 	nvic_hw->icer = ~kept;
 }
 
 /* The same as a question; a line of the set may be on or off. */
 static inline bool
-smlm_core_lines_are_off_but(uint32_t either)
+smlm_core_lines_are_off_but(smlm_core_lines_t either)
 {
 	return ((nvic_hw->iser & ~either) == 0);
 }
 
 /* Whether a line of the set is pending. */
 static inline bool
-smlm_core_lines_pend(uint32_t lines)
+smlm_core_lines_pend(smlm_core_lines_t lines)
 {
 	return ((nvic_hw->ispr & lines) != 0);
 }
@@ -80,15 +82,6 @@ smlm_core_lines_pend(uint32_t lines)
  * A line's priority, of which the core keeps the two highest bits of the eight;
  * the lowest number is served first.
  */
-static inline void
-smlm_core_set_line_priority(uint32_t line, uint32_t priority)
-{
-	const uint32_t shift = 8u * (line % 4u);
-
-	nvic_hw->ipr[line / 4u] =
-	    (nvic_hw->ipr[line / 4u] & ~(0xffu << shift)) | priority << shift;
-}
-
 static inline uint32_t
 smlm_core_line_priority(uint32_t line)
 {

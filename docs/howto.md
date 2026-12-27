@@ -4229,6 +4229,19 @@ Run from repo root.
   `runtime/test/bluetooth_bindings.h`). `runtime/test/bluetooth_check.c` makes images of
   them, loads them over the desk's table; fuzz target `fuzz_bluetooth_check`; seeds
   `SMLM_BLUETOOTH_CHECK_SEED_*` (`WITHOUT=n` = rule n not asked).
+* **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2040/i2c.c` (one bus per firmware),
+  registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
+  `rp2040_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2040_SEED_*`. Pairs of pads: `i2c_pads.h` +
+  a board's table (`SMLM_RP2040_BUS_PIN` = the unit's pseudo-pin). Configure functions share one section, else a
+  pair only another board breaks out stays in SRAM (`once_in_ram`).
+* **Interrupt priorities on RP2040 and RP2350**: one table, `ports/rp2040/priorities.c`, over the chip's line numbers
+  (handlers' places: `SMLM_CHIP_LINE_VECTORS` in each `chip_start.h`); startup sets all lines from it,
+  `stack_bound.rb --priorities` reads it from the ELF (one priority = only its deepest handler counts). New line ->
+  a row there, never a set in a driver. A set of lines = `smlm_core_lines_t` (RP2350: lines past 31, I2C's 36 + 37).
+  Seeds for both chips: `smlm_rp2040_handler_seeds`. Constant left in flash + read by a handler -> `flash_in_handler`
+  (`once_code.rb`; an address = a literal word or, on the M33, `movw` + `movt`: `StackBound.addresses` reads both).
+* **TinyUSB's tables** have `SMLM_RP2040_ENDPOINTS` places (`control.h`; both libraries' bounds in
+  `sdk/tusb_config.h`); another endpoint -> raise it there; `console.c` asserts.
 * **I2C** (`I2c.device`, `basis/kinds/i2c.toml`; design 13 "An exchange on I2C"):
   `ports/bus/i2c.h` = a controller's contract; the one driver `i2c_driver.c` =
   operations -> the bus's functions, `SMLM_BUS_*` -> cases. A port adds

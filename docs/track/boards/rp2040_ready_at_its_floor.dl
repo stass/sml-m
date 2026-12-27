@@ -1,14 +1,15 @@
 item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has under a hundred bytes left above the arena that it promises", severity: :medium) {
   body(text: """
-    rp2040_ready leaves the arena 167,000 bytes and promises 166,912; its stack is 3392 bytes for
-    a bound of 3328, and of 3336 in the seed that faults. `spawn` and the count of faults took
-    the rest. The next commit that adds code to what a run reaches is refused by the link. So
-    the next row that grows the engine first takes something out: the report of 64 processes
-    keeps 3,592 bytes in SRAM; the USB stack's device task and the runtime's square root of a
-    `real` and its division run from there too; and `rp2040_hot_code_alone_in_ram` has the large
-    answer, 27 KB against longer stops, whose bound has to be derived first.
+    The firmwares promise 166,912 bytes. The KB2040's and the Feather's leave the arena 166,976,
+    64 above it, and the Pico's 167,056, 144 above it, with a stack of 3,008 bytes for a bound of
+    2,992. The I2C bus and the smaller form of the computed-goto loop, 272 bytes, took what the
+    report's copy had freed. The next commit that adds a few instructions to what a run reaches is
+    refused by the link. What could give, smallest loss first: two parts on the I2C bus in place
+    of four, 184 bytes; the loop's smaller form, 272 bytes for 3.6% of the cycles; the runtime's
+    square root of a `real` and the division, about 2,400 bytes of code that would wait for
+    flash, so that the stops' bound has to be derived anew; and `rp2040_hot_code_alone_in_ram`
+    has the large answer, 27 KB against longer stops.
   """).
   idea(name: :report_built_from_the_engine, claim: "The report asked of the engine line by line, in place of a copy of 64 processes, frees over 3 KB on every board with the ready-made firmware", verdict: :confirmed,
        evidence: "The report takes 584 bytes for 3,592: SRAM falls by 3,008 bytes on the RP2040 and the nRF54L15 and by 3,072 on the nRF52840 Dongle. What it says of each process is of one moment, and no longer the whole report: no reader rests on that.").
-  closed(as: :done, note: "The arena of rp2040_ready is 170,512 bytes, 3,600 above the floor, and of rp2040_ready_pico 171,768: 3,008 bytes from the report and 504 from the firmware's own loop, which runs between two grants and now lies in flash.").
 }

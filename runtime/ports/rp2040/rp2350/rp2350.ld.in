@@ -23,6 +23,9 @@
 
 ENTRY(smlm_rp2040_reset)
 
+/* The stack bound reads it in every firmware, one that hangs before its use too. */
+EXTERN(smlm_rp2040_priorities)
+
 /*
  * The stack's size, SMLM_RP2040_STACK_BYTES, is the link's argument
  * (--defsym); the stack bound (arm-m/stack_bound.rb) holds it to the deepest path.
@@ -98,13 +101,15 @@ SECTIONS {
 	 * running code in a variable, and the text of reports: derived in the same
 	 * way but for the text, and read through the cache as an image is.  The
 	 * board's table is named, in every link: it is an object of the firmware's own,
-	 * and grows with each name and each use of a pad.  An observation and a handler
-	 * read nothing of it.
+	 * and grows with each name and each use of a pad.  So is the table of kinds,
+	 * which grows with each kind that any board has.  A device's call and its reset
+	 * read both; an observation and a handler read nothing of either.
 	 */
 	.load_constants : ALIGN(8) {
 		INCLUDE once_constants.ld
 		*board_*.c.*(.rodata.smlm_board* .rodata.devices .rodata.units
 		    .rodata..compoundliteral*)
+		*smlm_kinds.c.*(.rodata .rodata.*)
 		*(.rodata.str*)
 		. = ALIGN(4);
 	} >@SMLM_IMAGE_IN@

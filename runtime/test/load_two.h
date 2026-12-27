@@ -59,15 +59,16 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 	    SMLM_STARTS(1), .needs = 2 };
 	const smlm_refusal_words_t words = { .kinds = smlm_kinds_table,
 	    .board = &BOARD, .app = "lamp" };
-	/* release, the last end of every kind of these in the order of names. */
+	/* The last end of each kind in the order of names, release but for a bus. */
 	smlm_sample_need_t needs[] = {
 		{ .field = "red",
 		    .asked = first,
 		    .end = (uint8_t)smlm_kinds_table[kind].end_count },
 		{ .field = "blue", .asked = second,
 		    .end = (uint8_t)smlm_kinds_table[other].end_count } };
-	/* The kinds of these that have parameters: an input, and a strip. */
+	/* The kinds of these with parameters: an input, a part of a bus, a strip. */
 	static const int64_t pull[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
+	static const int64_t addresses[][1] = { { 0x48 }, { 0x68 } };
 	static const int64_t strip[] = {
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
 		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
@@ -85,7 +86,8 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 		const uint32_t of = i == 0 ? kind : other;
 
 		needs[i].values = of == SMLM_KINDS_KIND_ColorLed_strip ?
-		    strip : pull;
+		    strip : of == SMLM_KINDS_KIND_I2c_device ? addresses[i] :
+		    pull;
 		needs[i].value_count = smlm_kinds_table[of].parameter_count;
 	}
 	memcpy(needs[0].kind, smlm_kinds_table[kind].identification,

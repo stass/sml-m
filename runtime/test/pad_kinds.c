@@ -14,7 +14,8 @@
  *    the user's pad;
  *  - LED_PIN is the pin of the entry LED if a level lights it, and BUTTON_PIN a
  *    button's, 30 for none;
- *  - OWN names its own color LED, or is "".
+ *  - OWN names its own color LED, or is "";
+ *  - BUS_DATA and BUS_CLOCK are the pads that its entry I2C has.
  */
 
 #include <stdint.h>
@@ -34,6 +35,7 @@
 #include "unit.h"
 
 #define	COUNT(a)	(sizeof(a) / sizeof((a)[0]))
+#define	BUS		BUS_DATA "/" BUS_CLOCK
 
 /* ---- the port ---- */
 
@@ -450,6 +452,64 @@ test_two_at_once(smlm_unit_t *unit)
 		    OWN, line, sizeof(line)), SMLM_OK);
 }
 
+/* An entry of the I2C bus beside one of another kind, whichever comes first. */
+static void
+check_beside_bus(smlm_unit_t *unit, const char *pads, uint32_t kind,
+    const char *name, smlm_err wanted)
+{
+	const uint32_t i2c = SMLM_KINDS_KIND_I2c_device;
+	char line[256];
+
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, i2c, pads, kind, name, line,
+	    sizeof(line)), wanted);
+	SMLM_CHECK_EQ(unit, strstr(line, " shares a pin with ") != NULL,
+	    wanted != SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, kind, name, i2c, pads, line,
+	    sizeof(line)), wanted);
+	SMLM_CHECK_EQ(unit, strstr(line, " shares a pin with ") != NULL,
+	    wanted != SMLM_OK);
+}
+
+/*
+ * The I2C bus is on one pair of pads at a time, under one name.  It has each of the
+ * two, the clock as well as the data line, against every other use of the pad, and
+ * no pad beside them.
+ */
+static void
+test_i2c_bus(smlm_unit_t *unit)
+{
+	static const uint32_t uses[] = { SMLM_KINDS_KIND_Pin_output,
+	    SMLM_KINDS_KIND_Pin_input, SMLM_KINDS_KIND_Pwm_output,
+	    SMLM_KINDS_KIND_ColorLed_strip };
+	const uint32_t i2c = SMLM_KINDS_KIND_I2c_device;
+	char line[256];
+
+	for (uint32_t i = 0; i < COUNT(uses); i++) {
+		check_beside_bus(unit, BUS, uses[i], BUS_DATA,
+		    SMLM_ERR_CATALOG);
+		check_beside_bus(unit, BUS, uses[i], BUS_CLOCK,
+		    SMLM_ERR_CATALOG);
+		check_beside_bus(unit, "A0/A1", uses[i], BUS_CLOCK, SMLM_OK);
+	}
+	check_beside_bus(unit, "A0/A1", SMLM_KINDS_KIND_Analog_input, "A0",
+	    SMLM_ERR_CATALOG);
+	check_beside_bus(unit, "A0/A1", SMLM_KINDS_KIND_Analog_input, "A1",
+	    SMLM_ERR_CATALOG);
+	check_beside_bus(unit, BUS, SMLM_KINDS_KIND_Analog_input, "A0",
+	    SMLM_OK);
+
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, i2c, "I2C", i2c, "I2C", line,
+	    sizeof(line)), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, i2c, "I2C", i2c, BUS, line,
+	    sizeof(line)), SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, strcmp(line, "lamp: blue = \"" BUS "\": " BUS
+	    " shares a pin with I2C, which this app itself uses (red)") == 0);
+	SMLM_CHECK_EQ(unit, smlm_load_two(unit, i2c, "I2C", i2c, "A0/A1", line,
+	    sizeof(line)), SMLM_ERR_CATALOG);
+	SMLM_CHECK(unit, strcmp(line, "lamp: blue = \"A0/A1\": A0/A1 shares a "
+	    "part of the chip with I2C, which this app itself uses (red)") == 0);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_input_entries),
 	SMLM_UNIT_CASE(test_strip_entries),
@@ -460,6 +520,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_analog_scales),
 	SMLM_UNIT_CASE(test_analog_scaled_widest),
 	SMLM_UNIT_CASE(test_two_at_once),
+	SMLM_UNIT_CASE(test_i2c_bus),
 };
 
 int

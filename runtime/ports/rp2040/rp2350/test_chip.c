@@ -12,7 +12,7 @@
  * The arming's code is startup's own (chip_start.h).  Each access to a
  * register goes by a call here, which looks at what the accesses before it
  * left, so a watchdog that is armed too early is seen though the rest is
- * written after.
+ * written after.  The interrupt controller alone is the machine's own.
  */
 
 #include <stdint.h>
@@ -165,9 +165,35 @@ test_pads(void)
 	must(r->sio.gpio_clr == 8 && r->sio.gpio_oe_clr == 8, "a low pad's bit");
 }
 
+/* A set of lines on each side of the first 32, as quiescence keeps it on. */
+static void
+test_lines(void)
+{
+	static const uint32_t on[] = { 3, 14, 35, 36, 37 };
+	const smlm_core_lines_t kept = SMLM_CORE_LINE_SET(3) |
+	    SMLM_CORE_LINE_SET(36) | SMLM_CORE_LINE_SET(37);
+
+	__asm__ volatile ("cpsid i");
+	for (uint32_t i = 0; i < sizeof(on) / sizeof(on[0]); i++)
+		smlm_core_line_on(on[i]);
+	must(!smlm_core_lines_are_off_but(kept), "a line that is on");
+	smlm_core_lines_off_but(kept);
+	for (uint32_t line = 0; line < SMLM_CORE_LINES; line++)
+		must(smlm_core_line_is_on(line) == ((kept >> line & 1) != 0),
+		    "the lines kept on");
+	must(smlm_core_lines_are_off_but(kept) &&
+	    !smlm_core_lines_are_off_but(SMLM_CORE_LINE_SET(3)) &&
+	    !smlm_core_lines_are_off_but(kept & ~SMLM_CORE_LINE_SET(37)),
+	    "the lines that are on");
+	smlm_core_line_pend(37);
+	must(smlm_core_lines_pend(SMLM_CORE_LINE_SET(37)) &&
+	    !smlm_core_lines_pend(SMLM_CORE_LINE_SET(5)), "a pending line");
+}
+
 [[noreturn]] void
 smlm_qualify_reset(void)
 {
+	test_lines();
 	test_arming();
 	test_pwm_counters();
 	test_pads();

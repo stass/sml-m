@@ -87,9 +87,10 @@
  * that nothing enables.  The timer's first and third alarms are the engine's
  * and a test device's, the PWM block's interrupt the PWM outputs', the USB
  * controller's the console's, the first programmable I/O block's two the ends
- * of the color LEDs' frames, the DMA's first a panel's where there is one, and
- * the GPIO bank's the input pins'.  The second alarm ends the idle's sleep,
- * where its handler never runs.
+ * of the color LEDs' frames, the DMA's first a panel's where there is one,
+ * the GPIO bank's the input pins', and the fourth alarm and the two I2C
+ * controllers' the I2C bus's.  The second alarm ends the idle's sleep, where
+ * its handler never runs.
  */
 #ifdef SMLM_RP2350_PANEL
 #define PANEL_VECTOR(other)	smlm_rp2350_panel
@@ -98,7 +99,8 @@
 #endif
 #define SMLM_CHIP_LINE_VECTORS(other)					\
 	smlm_rp2040_alarm_irq, (other), smlm_rp2040_device_irq,	/* 0 to 2 */ \
-	(other), (other), (other), (other), (other),		/* 3 to 7 */ \
+	smlm_rp2040_bus_irq,					/* 3 */	\
+	(other), (other), (other), (other),			/* 4 to 7 */ \
 	smlm_rp2040_pwm_irq,					/* 8 */	\
 	(other), PANEL_VECTOR(other), (other), (other), (other),	/* 9 to 13 */ \
 	smlm_rp2040_usb,					/* 14 */ \
@@ -107,13 +109,17 @@
 	smlm_rp2040_input_irq,					/* 21 */ \
 	(other), (other), (other), (other), (other), (other),	/* 22 to 27 */ \
 	(other), (other), (other), (other), (other), (other),	/* 28 to 33 */ \
-	(other), (other), (other), (other), (other), (other),	/* 34 to 39 */ \
+	(other), (other),					/* 34, 35 */ \
+	smlm_rp2040_i2c_irq, smlm_rp2040_i2c_irq,		/* 36, 37 */ \
+	(other), (other),					/* 38, 39 */ \
 	(other), (other), (other), (other), (other), (other),	/* 40 to 45 */ \
 	(other), (other), (other), (other), (other), (other)	/* 46 to 51 */
 static_assert(TIMER0_IRQ_0 + SMLM_RP2040_ALARM_ENGINE == 0 &&
     TIMER0_IRQ_0 + SMLM_RP2040_ALARM_DEVICE == 2 && PWM_IRQ_WRAP_0 == 8 &&
     DMA_IRQ_0 == 10 && USBCTRL_IRQ == 14 && PIO0_IRQ_0 == 15 && PIO0_IRQ_1 == 16 &&
-    IO_IRQ_BANK0 == 21 && NUM_IRQS == 52,
+    IO_IRQ_BANK0 == 21 && NUM_IRQS == 52 &&
+    TIMER0_IRQ_0 + SMLM_RP2040_ALARM_BUS == 3 && I2C0_IRQ == 36 &&
+    I2C1_IRQ == 37,
     "the handlers' places in the table");
 
 /* The panel's DMA, and a feed, in a firmware that has no panel for programs. */

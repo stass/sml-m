@@ -24,9 +24,9 @@
  *
  * The engine pointer is the only one the port hands to a handler, set
  * before the alarm's line is enabled and cleared only after every line but
- * the console's and the color LEDs' is disabled, so a handler that loads it
- * finds the engine or null, never a stale one.  The handlers of those lines
- * never touch an engine or its arena, and the lines stay on.
+ * the console's, the color LEDs' and the I2C bus's is disabled, so a handler
+ * that loads it finds the engine or null, never a stale one.  The handlers of
+ * those lines never touch an engine or its arena, and the lines stay on.
  */
 
 #include <stdatomic.h>
@@ -42,15 +42,21 @@
 #include "rp2040.h"
 #include "timer.h"
 
-/* The one line that quiescence leaves on. */
-#define CONSOLE_LINE	(1u << USBCTRL_IRQ)
+/* The one line that a quiet machine may have on. */
+#define CONSOLE_LINE	SMLM_CORE_LINE_SET(USBCTRL_IRQ)
 
 /* The ends of the color LEDs' frames. */
-#define GENERATOR_LINES	(1u << PIO0_IRQ_0 | 1u << PIO0_IRQ_1)
+#define GENERATOR_LINES							\
+	(SMLM_CORE_LINE_SET(PIO0_IRQ_0) | SMLM_CORE_LINE_SET(PIO0_IRQ_1))
+
+/* The I2C bus's: its alarm and either controller. */
+#define BUS_LINES							\
+	(SMLM_CORE_LINE_SET(SMLM_RP2040_ALARM_LINE(SMLM_RP2040_ALARM_BUS)) | \
+	SMLM_CORE_LINE_SET(I2C0_IRQ) | SMLM_CORE_LINE_SET(I2C1_IRQ))
 
 /* The alarms' lines. */
 #define ALARM_LINES							\
-	(((1u << SMLM_RP2040_ALARMS) - 1u) << SMLM_CHIP_TIMER_LINE)
+	((SMLM_CORE_LINE_SET(SMLM_RP2040_ALARMS) - 1) << SMLM_CHIP_TIMER_LINE)
 
 /* The linker script's symbols. */
 extern uint8_t smlm_rp2040_arena_start[];
@@ -235,23 +241,23 @@ smlm_rp2040_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 }
 
 /*
- * Every line but the console's and those of the color LEDs' generators, which
- * reach no engine, disabled, after which no handler that could reach the
- * engine starts; the timer's alarms and interrupts off and cleared, no load of a
- * PWM slice due and no level of an input asked for; and only then the engine
- * forgotten.  The counter keeps counting.
+ * Every line but the console's and those of the color LEDs' generators and of the
+ * I2C bus, which reach no engine, disabled, after which no handler that could reach
+ * the engine starts; the timer's alarms and interrupts off and cleared but for the
+ * bus's, no load of a PWM slice due and no level of an input asked for; and only
+ * then the engine forgotten.  The counter keeps counting.
  */
 void
 smlm_rp2040_quiesce(void)
 {
-	smlm_core_lines_off_but(CONSOLE_LINE | GENERATOR_LINES);
+	smlm_core_lines_off_but(CONSOLE_LINE | GENERATOR_LINES | BUS_LINES);
 	__dsb();
 	__isb();
-	SMLM_CHIP_TIMER->inte = 0;
+	hw_clear_bits(&SMLM_CHIP_TIMER->inte, ~(1u << SMLM_RP2040_ALARM_BUS));
 	pwm_hw->inte = 0;
 	for (uint32_t i = 0; i < SMLM_RP2040_INPUT_REGISTERS; i++)
 		io_bank0_hw->proc0_irq_ctrl.inte[i] = 0;
-	for (uint32_t alarm = 0; alarm < SMLM_RP2040_ALARMS; alarm++)
+	for (uint32_t alarm = 0; alarm < SMLM_RP2040_ALARM_BUS; alarm++)
 		smlm_rp2040_alarm_off(alarm);
 	atomic_store_explicit(&served, NULL, memory_order_relaxed);
 }

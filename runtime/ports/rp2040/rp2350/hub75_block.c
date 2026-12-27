@@ -163,7 +163,6 @@ smlm_hub75_block_start(const smlm_hub75_list_t *list)
 	reading->write_addr = address(&dma_hw->ch[SENDING].read_addr);
 	reading->transfer_count = sizeof(smlm_hub75_transfer_t) / sizeof(uint32_t);
 	reading->ctrl_trig = READS | CONTROL(EN);
-	smlm_rp2040_set_priority(DMA_IRQ_0, SMLM_RP2040_LOWEST_PRIORITY);
 	smlm_core_line_on(DMA_IRQ_0);
 }
 

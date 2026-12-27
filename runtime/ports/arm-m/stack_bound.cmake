@@ -61,20 +61,23 @@ endmacro()
 # smlm_stack_bound(<firmware> MCPU <cpu> VECTORS <symbol> CODE <section>,...
 #     [BOUNDARIES <symbol>,...]
 #     STACK <limit>,<top> [SWITCH <handler>,<limit>,<top>]
+#     [PRIORITIES <symbol>]
 #     [ONCE <section> RUNNING <function>,... [SPARED <prefix>,...]]
 #     [IR <target>...] [SEED])
 # CODE names the sections of the port's memory script that hold code,
 # and BOUNDARIES the symbols that lie where code starts and are no code: where
 # it is copied to, or the end of what lies below.
 # The stacks are named by their limit and top symbols; SWITCH names the
-# handler that moves to a stack of its own; IR names the targets whose IR is
+# handler that moves to a stack of its own; PRIORITIES names the
+# table of a byte for each interrupt line that the start hands to the interrupt
+# controller: handlers of one priority never interrupt one another; IR names the targets whose IR is
 # evidence, smlmicro unless given.  ONCE names the section of the code that no
 # running program may reach, and RUNNING the functions that run it; the handlers
 # are added to them, and a name the firmware does not link is skipped.  SPARED
 # starts the names of functions that may lie there though they are reached.  A
 # SEED's check is built only by its test.
 function(smlm_stack_bound firmware)
-	cmake_parse_arguments(PARSE_ARGV 1 arg "SEED" "MCPU;VECTORS;CODE;BOUNDARIES;STACK;SWITCH;ONCE;RUNNING;SPARED"
+	cmake_parse_arguments(PARSE_ARGV 1 arg "SEED" "MCPU;VECTORS;CODE;BOUNDARIES;STACK;SWITCH;PRIORITIES;ONCE;RUNNING;SPARED"
 	    "IR")
 	if(NOT arg_IR)
 		set(arg_IR smlmicro)
@@ -92,6 +95,9 @@ function(smlm_stack_bound firmware)
 	set(switch)
 	if(arg_SWITCH)
 		set(switch --switch ${arg_SWITCH})
+	endif()
+	if(arg_PRIORITIES)
+		list(APPEND switch --priorities ${arg_PRIORITIES})
 	endif()
 	set(once)
 	if(arg_ONCE)
@@ -147,8 +153,11 @@ endfunction()
 # outside the sections PLACED; its other arguments are smlm_once_code's.
 function(smlm_once_code_test name firmware)
 	cmake_parse_arguments(PARSE_ARGV 2 arg ""
-	    "MCPU;VECTORS;CODE;BOUNDARIES;RUNNING;SPARED;PLACED" "")
+	    "MCPU;VECTORS;CODE;BOUNDARIES;RUNNING;SPARED;PLACED;CONSTANTS" "")
 	smlm_firmware_arguments(arguments)
+	if(arg_CONSTANTS)
+		list(APPEND arguments --constants ${arg_CONSTANTS})
+	endif()
 	add_test(NAME ${name} COMMAND ${SMLM_RUBY}
 	    ${smlm_stack_bound_dir}/once_code.rb ${arguments}
 	    --map $<TARGET_FILE:${firmware}>.map --placed ${arg_PLACED}

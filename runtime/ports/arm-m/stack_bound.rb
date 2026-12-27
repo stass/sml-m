@@ -11,7 +11,9 @@
 # constant tables calls load their pointers from out of the optimized IR of
 # the sources that use them.  It takes the deepest path from the reset
 # handler and from each handler, lets every handler preempt the others
-# once, and refuses:
+# once, but for those that share a priority in the table that the port's start
+# hands to the interrupt controller (--priorities), of which one runs at a time,
+# and refuses:
 #
 #   recursion            a cycle through a call that keeps its frame;
 #   unproven_tail_cycle  a cycle of jumps the IR does not show as musttail
@@ -175,6 +177,9 @@ module StackBound
   # The relocation kind of a word that holds an address.
   ADDRESS_WORD = 2 # R_ARM_ABS32
 
+  # The relocation kind of a movw that takes the low half of an address.
+  ADDRESS_MOVW = 47 # R_ARM_THM_MOVW_ABS_NC
+
   # An address that the image holds: the place that holds it or makes it, the
   # symbol that it is of, nil where none is known, and its value, nil where the place
   # does not say it.
@@ -182,9 +187,22 @@ module StackBound
 
   def self.addresses(elf)
     elf.relocations.select { |r| ADDRESS_KINDS.include?(r.kind) }.map do |r|
-      value = r.kind == ADDRESS_WORD ? elf.resolved_word(r) : (r.symbol.value unless elf.section_symbol?(r.symbol))
+      value = case r.kind
+              when ADDRESS_WORD then elf.resolved_word(r)
+              when ADDRESS_MOVW then movw_address(elf, r) unless elf.section_symbol?(r.symbol)
+              else r.symbol.value unless elf.section_symbol?(r.symbol)
+              end
       Address.new(place: r.place, symbol: r.symbol, value:)
     end
+  end
+
+  # The address whose low half a movw takes.  Its distance from a symbol that is no
+  # section is a signed number of 16 bits, so the linked half tells it.
+  def self.movw_address(elf, relocation)
+    word = elf.resolved_word(relocation)
+    half = (word & 0xf) << 12 | (word >> 10 & 1) << 11 | (word >> 28 & 7) << 8 | (word >> 16 & 0xff)
+    symbol = relocation.symbol.value
+    symbol + ((half - symbol + 0x8000) & 0xffff) - 0x8000
   end
 
   # The code whose address the image holds: the places that hold a function's
@@ -941,6 +959,9 @@ module StackBound
     end
   end
 
+  # The place in the vector table of the first interrupt line's handler.
+  FIRST_LINE = 16
+
   # The words of the vector table: the stack pointer, the reset handler and
   # the other handlers.
   def self.vector_words(elf, vectors)
@@ -953,10 +974,11 @@ module StackBound
 
   # The bound of one firmware: the main stack holds the reset handler's
   # path and every handler preempting the others once, each on its own
-  # exception frame; a handler that switches stacks leaves only its frame
+  # exception frame, but of the handlers that share a priority, the deepest
+  # alone; a handler that switches stacks leaves only its frame
   # on the stack it interrupted, and its whole path on the stack it switches
   # to.
-  def self.bounds(elf:, program:, vectors:, main:, switch:, exception_frame:)
+  def self.bounds(elf:, program:, vectors:, main:, switch:, exception_frame:, priorities: nil)
     words = vector_words(elf, vectors)
     handlers = words.drop(1).reject(&:zero?).map do |word|
       start = word & ~1
@@ -980,7 +1002,25 @@ module StackBound
     end
     raise Error, "the stack switch #{switch[:handler]} is not a handler of #{vectors}" if switch && stacks[switched][:roots].empty?
 
+    levels(elf, words, priorities).each do |level|
+      alike = stacks["main"][:roots].select { |start, _| level.include?(start) }
+      stacks["main"][:roots] -= alike - [alike.max_by(&:last)]
+    end
     [words.first, stacks]
+  end
+
+  # The handlers that share a priority, a set for each: those of interrupt lines
+  # alone, whose priorities are the bytes of the linked table, a byte for each line.
+  # A handler of two lines with two priorities, or of an exception too, is in none.
+  def self.levels(elf, words, priorities)
+    return [] if priorities.nil?
+
+    exceptions, lines = words.map { |word| word & ~1 }.partition.with_index { |_, i| i < FIRST_LINE }
+    bytes = elf.words(elf.fetch_symbol(priorities)).pack("V*").bytes
+    raise Error, "#{priorities} has #{bytes.size} priorities for #{lines.size} lines" if bytes.size != lines.size
+
+    of = lines.zip(bytes).group_by(&:first).transform_values { |pairs| pairs.map(&:last).uniq }
+    of.select { |start, found| found.one? && !exceptions.include?(start) }.keys.group_by { |start| of[start] }.values
   end
 
   # A finding for each function whose address the image holds at a place
@@ -1057,7 +1097,7 @@ module StackBound
     stack = ->(pair) { Stack.new(limit: elf.fetch_symbol(pair[0]).value, top: elf.fetch_symbol(pair[1]).value) }
     main = stack.call(options.fetch(:stack))
     switch = options[:switch] && { handler: options[:switch][0], stack: stack.call(options[:switch][1, 2]) }
-    initial, stacks = bounds(elf:, program:, vectors: options.fetch(:vectors), main:, switch:,
+    initial, stacks = bounds(elf:, program:, vectors: options.fetch(:vectors), main:, switch:, priorities: options[:priorities],
                                          exception_frame: exception_frame_bytes(options.fetch(:mcpu)))
     raise Error, "the vector table's stack pointer 0x#{initial.to_s(16)} is not the main stack's top" unless initial == main.top
 
@@ -1228,6 +1268,7 @@ module StackBound
     options, elf, ir = arguments(argv) do |o, given|
       o.on("--stack LIMIT,TOP") { |v| given[:stack] = pair.call(v, 2) }
       o.on("--switch HANDLER,LIMIT,TOP") { |v| given[:switch] = pair.call(v, 3) }
+      o.on("--priorities SYMBOL") { |v| given[:priorities] = v }
       o.on("--once SECTION") { |v| given[:once] = v }
       o.on("--report FILE") { |v| given[:report] = v }
     end

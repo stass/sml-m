@@ -89,6 +89,25 @@ SMLM_RP2040_BOARD_ON(RP2040);
 	ROW(A2, "A2", 2)	\
 	ROW(A3, "A3", 3)
 
+/*
+ * The pairs of pads for the I2C bus.  The maker's for it is the connector's, whose
+ * pull-ups the board has.
+ */
+#define	I2C_PADS(ROW)	\
+	ROW(CONNECTOR, "I2C", 2)	\
+	ROW(SDA_SCL, "SDA/SCL", 2)	\
+	ROW(TX_RX, "TX/RX", 0)	\
+	ROW(MISO_D9, "MISO/D9", 8)	\
+	ROW(D10_D11, "D10/D11", 10)	\
+	ROW(SCK_MOSI, "SCK/MOSI", 14)	\
+	ROW(D24_D25, "D24/D25", 24)	\
+	ROW(A0_A1, "A0/A1", 26)	\
+	ROW(A2_A3, "A2/A3", 28)	\
+	ROW(PRINTED_MI_9, "MI/9", 8)	\
+	ROW(PRINTED_10_11, "10/11", 10)	\
+	ROW(PRINTED_SCK_MO, "SCK/MO", 14)	\
+	ROW(PRINTED_24_25, "24/25", 24)
+
 /* The converter's reference is the board's supply of 3.3 V, not measured. */
 const uint32_t smlm_analog_full_scale = 3300000;
 
@@ -101,6 +120,7 @@ enum {
 	LED(SMLM_PWM_NUMBER)
 	PADS(SMLM_RP2040_STRIP_NUMBER)
 	ANALOG(SMLM_ANALOG_NUMBER)
+	I2C_PADS(SMLM_RP2040_I2C_NUMBER)
 	UNIT_NEOPIXEL
 };
 
@@ -116,6 +136,7 @@ static const smlm_unit_t units[] = {
 	LED(SMLM_RP2040_PWM_UNIT)
 	PADS(SMLM_RP2040_STRIP_UNIT)
 	ANALOG(SMLM_RP2040_ANALOG_UNIT)
+	I2C_PADS(SMLM_RP2040_I2C_UNIT)
 	SMLM_RP2040_OWN_LED_UNIT(UNIT_NEOPIXEL, NEOPIXEL_GPIO)
 };
 
@@ -128,6 +149,7 @@ static const smlm_device_t devices[] = {
 	LED(SMLM_PWM_ENTRY)
 	PADS(SMLM_RP2040_STRIP_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
+	I2C_PADS(SMLM_RP2040_I2C_ENTRY)
 	SMLM_RP2040_OWN_LED_ENTRY(UNIT_NEOPIXEL, "NEOPIXEL", NEOPIXEL_GPIO)
 };
 

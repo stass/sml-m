@@ -215,6 +215,9 @@ void	__wrap_dcd_event_handler(const dcd_event_t *event, bool in_handler);
 static_assert(sizeof(tusb_control_request_t) == SMLM_RP2040_SETUP_BYTES);
 static_assert(sizeof(cdc_line_coding_t) == SMLM_RP2040_LINE_CODING_BYTES);
 static_assert(CDC_REQUEST_SET_LINE_CODING == SMLM_RP2040_LINE_CODING_REQUEST);
+static_assert(CFG_TUD_ENDPPOINT_MAX == SMLM_RP2040_ENDPOINTS);
+static_assert((DATA_IN & 0x0f) == SMLM_RP2040_ENDPOINTS - 1);
+static_assert(NOTIFY_IN == 0x81 && DATA_OUT == 0x02 && DATA_IN == 0x82);
 
 void
 __wrap_dcd_event_handler(const dcd_event_t *event, bool in_handler)
@@ -304,7 +307,6 @@ smlm_rp2040_usb(void)
 void
 smlm_rp2040_console_init(void)
 {
-	smlm_rp2040_set_priority(USBCTRL_IRQ, SMLM_RP2040_LOWEST_PRIORITY);
 	(void)tud_init(0);
 }
 

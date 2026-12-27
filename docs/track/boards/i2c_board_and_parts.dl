@@ -9,5 +9,5 @@ item(id: :i2c_board_and_parts, title: "Which board carries the I2C bus of 0.1's 
     which the owner chose on 24 December 2026, reads a motion sensor on the nRF54L15-PDK, so that
     board and an accelerometer as one of the two parts serve both.
     """).
-  asks(question: "M9b.8c needs two I2C parts with different addresses on one bus. Recommended: the nRF54L15-PDK with a motion sensor, which the light that reacts to motion needs as well, and any common temperature sensor at another address. Which two parts can you attach?").
+  asks(question: "The first controller is the RP2040's, and the Pico WH's kit has an MPU6050 (0x68) and a small OLED (0x3C), so the two of them on GP4 and GP5 serve the sharing case. Can both be wired to the Pico WH at once?").
 }

@@ -25,8 +25,7 @@
 /*
  * The interrupt lines, each a number below SMLM_CORE_LINES, of which the core
  * has as many as its chip wires; a register has the bits of 32.  A set of
- * them has the bit of each of the first 32, and none of the lines past them
- * is ever in one.  A line that is off keeps what is pending.
+ * them has the bit of each.  A line that is off keeps what is pending.
  */
 enum {
 	SMLM_CORE_LINES = NUM_IRQS,
@@ -34,6 +33,10 @@ enum {
 };
 static_assert(SMLM_CORE_LINE_WORDS == sizeof(nvic_hw->iser) / sizeof(uint32_t),
     "the registers of the lines");
+typedef uint64_t smlm_core_lines_t;
+static_assert(SMLM_CORE_LINES <= 8 * sizeof(smlm_core_lines_t),
+    "a set has a bit for each line");
+#define SMLM_CORE_LINE_SET(line)	((smlm_core_lines_t)1 << (line))
 
 static inline void
 smlm_core_line_on(uint32_t line)
@@ -65,46 +68,47 @@ smlm_core_line_is_on(uint32_t line)
 	return ((nvic_hw->iser[line / 32u] & 1u << line % 32u) != 0);
 }
 
-/* Turns off every line but those of the set, the lines past its bits too. */
-static inline void
-smlm_core_lines_off_but(uint32_t kept)
+/* The bits of a set that one register has. */
+static inline uint32_t
+smlm_core_lines_word(smlm_core_lines_t lines, uint32_t word)
 {
-	nvic_hw->icer[0] = ~kept;
-	for (uint32_t i = 1; i < SMLM_CORE_LINE_WORDS; i++)
-		nvic_hw->icer[i] = UINT32_MAX;
+	return ((uint32_t)(lines >> 32u * word));
+}
+
+/* Turns off every line but those of the set. */
+static inline void
+smlm_core_lines_off_but(smlm_core_lines_t kept)
+{
+	for (uint32_t i = 0; i < SMLM_CORE_LINE_WORDS; i++)
+		nvic_hw->icer[i] = ~smlm_core_lines_word(kept, i);
 }
 
 /* The same as a question; a line of the set may be on or off. */
 static inline bool
-smlm_core_lines_are_off_but(uint32_t either)
+smlm_core_lines_are_off_but(smlm_core_lines_t either)
 {
-	uint32_t on = nvic_hw->iser[0] & ~either;
+	uint32_t on = 0;
 
-	for (uint32_t i = 1; i < SMLM_CORE_LINE_WORDS; i++)
-		on |= nvic_hw->iser[i];
+	for (uint32_t i = 0; i < SMLM_CORE_LINE_WORDS; i++)
+		on |= nvic_hw->iser[i] & ~smlm_core_lines_word(either, i);
 	return (on == 0);
 }
 
 /* Whether a line of the set is pending. */
 static inline bool
-smlm_core_lines_pend(uint32_t lines)
+smlm_core_lines_pend(smlm_core_lines_t lines)
 {
-	return ((nvic_hw->ispr[0] & lines) != 0);
+	uint32_t pending = 0;
+
+	for (uint32_t i = 0; i < SMLM_CORE_LINE_WORDS; i++)
+		pending |= nvic_hw->ispr[i] & smlm_core_lines_word(lines, i);
+	return (pending != 0);
 }
 
 /*
  * A line's priority, of which the chip's core keeps the four highest bits of
  * the eight; the lowest number is served first.
  */
-static inline void
-smlm_core_set_line_priority(uint32_t line, uint32_t priority)
-{
-	const uint32_t shift = 8u * (line % 4u);
-
-	nvic_hw->ipr[line / 4u] =
-	    (nvic_hw->ipr[line / 4u] & ~(0xffu << shift)) | priority << shift;
-}
-
 static inline uint32_t
 smlm_core_line_priority(uint32_t line)
 {

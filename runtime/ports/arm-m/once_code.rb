@@ -19,7 +19,13 @@
 # functions while an engine runs (running_from_flash).  With --placed it refuses a
 # firmware that has such a function outside the sections named:
 #
-#   once_in_ram   a function that nothing running reaches lies in RAM.
+#   once_in_ram   a function that nothing running reaches lies in RAM;
+#   flash_in_handler  with --constants, a function that a handler reaches holds the
+#                 address of a constant of an archive in one of the sections named,
+#                 which lie in flash, so that no interrupt waits for flash, nor
+#                 comes where flash cannot be read.  Neither the text that the
+#                 linker merges is seen here nor a constant whose address the start
+#                 hands on in a variable.
 #
 # The graph is as good as the lines of the target file: one that leaves out a
 # target of a call hides it from both checks.
@@ -40,7 +46,8 @@
 #   --code SECTION,... [--boundaries SYMBOL,...] [--targets FILE]...
 #   [--archive FILE]... --running FUNCTION,... --map FILE
 #   [--spared PREFIX,...]
-#   (--write FILE --write-constants FILE | --placed SECTION,...) ELF [IR...]
+#   (--write FILE --write-constants FILE |
+#   --placed SECTION,... [--constants SECTION,...]) ELF [IR...]
 
 require_relative "stack_bound"
 
@@ -96,6 +103,17 @@ module OnceCode
     inputs.select { |input| held.key?(input) && held[input].none? { |function| running.key?(function.start) } }
   end
 
+  # The places that hold the address of a constant of an archive, each with the
+  # constant's section.
+  def self.held(firmware, constants)
+    StackBound.addresses(firmware.elf).filter_map do |address|
+      raise StackBound::Error, "the address made at 0x#{address.place.to_s(16)} is not known" if address.value.nil?
+
+      constant = holder(constants, address.value)
+      [address.place, constant] if constant
+    end
+  end
+
   # The sections of constants whose addresses nothing holds that stays in RAM:
   # running code, a constant that is held itself, or data of no archive's
   # constants, as a board's table in the firmware's own object.
@@ -103,15 +121,25 @@ module OnceCode
     locate = StackBound.locator(firmware.functions)
     constants = inputs.select(&:constant?)
     held_by = Hash.new { |hash, key| hash[key] = [] }
-    firmware.elf.relocations.each do |relocation|
-      next unless relocation.kind == StackBound::ADDRESS_WORD
-      next unless (constant = holder(constants, firmware.elf.resolved_word(relocation)))
-
-      held_by[holder(constants, relocation.place) || locate.call(relocation.place)&.start || :data] << constant
+    held(firmware, constants).each do |place, constant|
+      held_by[holder(constants, place) || locate.call(place)&.start || :data] << constant
     end
     read = held_by.flat_map { |place, held| place == :data || running.key?(place) ? held : [] }.uniq
     read.each { |constant| read.concat(held_by.fetch(constant, []) - read) }
     constants - read
+  end
+
+  # The constants in the sections named whose addresses functions hold that a
+  # handler reaches, each with the function's way from the handler.
+  def self.flash_in_handler(firmware, inputs, options)
+    handled = StackBound.running(firmware, options.merge(running: []))
+    locate = StackBound.locator(firmware.functions)
+    held(firmware, inputs.select(&:constant?)).filter_map do |place, constant|
+      next unless (function = locate.call(place)) && handled.key?(function.start)
+      next unless options.fetch(:constants, []).include?(firmware.elf.section_at(constant.start))
+
+      "flash_in_handler: #{constant.pattern}: #{firmware.program.way(handled, function.start).join(' > ')}"
+    end.uniq
   end
 
   def self.write(path, inputs)
@@ -124,6 +152,7 @@ module OnceCode
       o.on("--write FILE") { |v| given[:write] = v }
       o.on("--write-constants FILE") { |v| given[:write_constants] = v }
       o.on("--placed SECTIONS", Array) { |v| given[:placed] = v }
+      o.on("--constants SECTIONS", Array) { |v| given[:constants] = v }
     end
     firmware = StackBound.firmware(options, elf, ir)
     unless firmware.findings.empty?
@@ -136,7 +165,9 @@ module OnceCode
     if options[:placed]
       in_ram = once.reject { |input| options[:placed].include?(firmware.elf.section_at(input.start)) }
       warn in_ram.map { |input| "#{elf}: once_in_ram: nothing that runs reaches #{input.pattern}, #{input.size} bytes" }
-      return in_ram.empty? ? 0 : 1
+      from_flash = flash_in_handler(firmware, inputs, options)
+      warn from_flash.map { |found| "#{elf}: #{found}" }
+      return in_ram.empty? && from_flash.empty? ? 0 : 1
     end
     write(options.fetch(:write), once)
     write(options.fetch(:write_constants), unread(firmware, inputs, running))

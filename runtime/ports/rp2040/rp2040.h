@@ -69,17 +69,21 @@ void	smlm_rp2040_device_irq(void);
 void	smlm_rp2040_generator_0(void);
 void	smlm_rp2040_generator_1(void);
 
-/* The priority of an interrupt that may wait: USB's, a frame's end, an input's. */
-#define SMLM_RP2040_LOWEST_PRIORITY	0xc0u
-
-/* The priority of one line, whose register word it shares with three others. */
-void	smlm_rp2040_set_priority(uint32_t irq, uint32_t priority);
+/*
+ * The priority of each interrupt line of the core, which startup sets
+ * (priorities.c).
+ */
+extern const uint8_t smlm_rp2040_priorities[];
 
 /* The PWM block's interrupt, the wrap of a slice, its handler's name. */
 void	smlm_rp2040_pwm_irq(void);
 
 /* The GPIO bank's interrupt, a level that an input pin was asked for (input.c). */
 void	smlm_rp2040_input_irq(void);
+
+/* The I2C bus's: its alarm, and the interrupt of either controller (i2c.c). */
+void	smlm_rp2040_bus_irq(void);
+void	smlm_rp2040_i2c_irq(void);
 
 /* The registers that enable that interrupt for the first processor. */
 #define SMLM_RP2040_INPUT_REGISTERS	((SMLM_CHIP_PADS + 7) / 8)
@@ -101,9 +105,10 @@ void	smlm_rp2040_progress(uint32_t mark);
  * other than the console's is on, or an engine has not been given up;
  * init_scripted does so in the caller's arenas and on its port, with the board's alarm off.
  * quiesce turns off every alarm and every line but the console's and those of
- * the color LEDs' generators, and gives the engine up; quiet tells whether no
- * alarm and no line but the console's is on.  A generator's line turns itself
- * off once its frame is out, so the machine is quiet no sooner.  post is for
+ * the color LEDs' generators and of the I2C bus, and gives the engine up; quiet
+ * tells whether no alarm and no line but the console's is on.  A generator's line
+ * turns itself off once its frame is out, and the bus's once an exchange that was
+ * given up is off the wire, so the machine is quiet no sooner.  post is for
  * handlers and the thread, and false with no engine or a full queue.  alarm is
  * the engine's: at has the alarm request the stop at that time, at once for one
  * that has passed.

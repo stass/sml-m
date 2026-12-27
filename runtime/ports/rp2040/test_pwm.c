@@ -642,23 +642,13 @@ costs(void)
 	    fail("a set takes more cycles", loaded));
 }
 
-/*
- * The lines of the PWM block, USB and the first two generators share words of
- * the NVIC, where one that is set alone must leave the others.
- */
+/* The controller has the priorities of the table, by which the stack is bounded. */
 static bool
 priorities(void)
 {
-	static const struct { uint32_t irq, priority; } lines[] = {
-		{ SMLM_CHIP_PWM_LINE, SMLM_RP2040_PWM_PRIORITY },
-		{ USBCTRL_IRQ, SMLM_RP2040_LOWEST_PRIORITY },
-		{ PIO0_IRQ_0, SMLM_RP2040_LOWEST_PRIORITY },
-		{ PIO0_IRQ_1, SMLM_RP2040_LOWEST_PRIORITY } };
-
-	for (uint32_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++)
-		if (smlm_core_line_priority(lines[i].irq) !=
-		    lines[i].priority)
-			return (fail("a line's priority", lines[i].irq));
+	for (uint32_t line = 0; line < SMLM_CORE_LINES; line++)
+		if (smlm_core_line_priority(line) != smlm_rp2040_priorities[line])
+			return (fail("a line's priority", line));
 	return (true);
 }
 

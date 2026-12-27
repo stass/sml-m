@@ -1,0 +1,17 @@
+item(id: :rp2350_i2c_on_a_board, title: "The RP2350's I2C bus has met no part, and no host test reads its board's table", severity: :medium) {
+  body(text: """
+    The Pico 2's ready-made firmware has the RP2040's I2C bus: pico-sdk's definitions give both
+    chips the same registers, pads and functions, and only the interrupt lines have other numbers,
+    36 and 37. The driver's cases run on a host over the model that serves both chips, and the
+    link checks hold the handlers, the priorities and the stack. What only a board shows: an
+    exchange at 150 MHz with a part on GP4 and GP5, the pull-ups of the chip's own pads, a part that
+    does not answer, and a bus that goes on after a program stopped in the middle of an exchange.
+    The last has no firmware yet: only the port's tests give an engine up, and none is built for
+    this chip; the set of lines that is kept on has a case on QEMU's Cortex-M33. The page for users
+    (docs/language/i2c.md) lists the board once that has been seen.
+
+    The host tests of the boards' tables (test_pad_kinds, test_ready_report) compile the RP2040's
+    boards alone, so a wrong row of the Pico 2's table is seen by a reader or on the board. The
+    rows of its bus are the Pico's own.
+    """).
+}

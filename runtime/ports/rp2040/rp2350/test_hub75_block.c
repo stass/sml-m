@@ -110,13 +110,6 @@ smlm_rp2040_force_reset(void)
 		;
 }
 
-void
-smlm_rp2040_set_priority(uint32_t irq, uint32_t priority)
-{
-	(void)irq;
-	(void)priority;
-}
-
 /* Starts a channel that is on and at rest. */
 static void
 trigger(uint32_t i)

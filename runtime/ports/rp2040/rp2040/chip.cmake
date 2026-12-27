@@ -22,7 +22,7 @@ set(SMLM_CHIP_ENGINE_SEEDS passed_unseen lap_unseen sleep_unbounded engine_hang
     exchange_probed exchange_unmasked fast_pulses short_latch)
 # The stack of the ready-made firmware, a little above its bound, and the memory
 # that a program may count on.
-set(SMLM_CHIP_READY_STACK 3392)
+set(SMLM_CHIP_READY_STACK 3008)
 set(SMLM_CHIP_READY_ARENA 166912)
 
 # The stage 2: the boot ROM copies the first 256 bytes of flash into SRAM

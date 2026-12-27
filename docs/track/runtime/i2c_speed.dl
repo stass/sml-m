@@ -1,0 +1,12 @@
+item(id: :i2c_speed, title: "A project file cannot ask for a faster I2C bus", severity: :low) {
+  tag(name: :question).
+  body(text: """
+    A bus runs at 100 kHz, which every part takes and which the pads' own pull-ups allow over short wires.
+    A display is the case that needs more: a frame of a 128x64 OLED is 1,024 bytes, about 95 ms at 100 kHz
+    and 25 ms at 400 kHz. The RP2040's controller is written for both speeds (SMLM_RP2040_I2C_HZ). Speed
+    belongs to a bus, not to a part, so two lines of one bus must agree. Options: (a) a parameter of the kind,
+    `speed = 400000`, left out for 100 kHz, with lines of one bus that differ refused; (b) a speed for each
+    entry of the board's table; (c) leave it. Recommended: (a), with the display's driver.
+    """).
+  asks(question: "Should a line of an I2C part take `speed = 400000`, with 100 kHz when it is left out and two speeds on one bus refused? Recommended: yes, built together with the first display.").
+}

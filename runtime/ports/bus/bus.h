@@ -91,8 +91,8 @@ struct smlm_bus_client {
 	uint32_t	 wanted;	/* bytes to receive, at most size */
 
 	uint64_t	 deadline;
-	smlm_bus_state_t state;
 	uint32_t	 error;		/* of FAILED and TIMED_OUT */
+	smlm_bus_state_t state;
 	bool		 lent;
 };
 

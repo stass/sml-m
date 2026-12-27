@@ -140,6 +140,8 @@ endforeach()
 smlm_once_code_test(once_code_rp2350_ready_interstate75w_panel_test
     rp2350_ready_interstate75w_panel_test ${smlm_rp2040_image}
     ${smlm_rp2040_running} PLACED .boot,.load)
+smlm_rp2040_once_test(ready_pico2)
+smlm_rp2040_handler_seeds(rp2350/board_pico2.c "Raspberry Pi Pico 2")
 
 # What the checks refuse: a stack below its bound; a call from the first phase into
 # code that is not in SRAM yet; an image in SRAM that puts bytes into flash; and an

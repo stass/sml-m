@@ -202,6 +202,8 @@ say_kind(FILE *to, const project_need_t *need)
 		fputs("output pin", to);
 	} else if (strcmp(need->kind_untrusted, "Pin.input") == 0) {
 		fputs("input pin", to);
+	} else if (strcmp(need->kind_untrusted, "I2c.device") == 0) {
+		fputs("I2C bus", to);
 	} else {
 		fputs("device of the kind ", to);
 		put(to, need->kind_untrusted);
@@ -256,6 +258,10 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 	} else if (is_rule(report, SMLM_SLOT_RULE_NO_SUCH_DEVICE)) {
 		fputs("this board has no ", to);
 		say_kind(to, need);
+		if (strcmp(need->kind_untrusted, "I2c.device") == 0 &&
+		    strchr(need->asked_untrusted, '/') != NULL)
+			fputs(" (a pair is its data pad, then its clock pad)",
+			    to);
 		say_names(to, report);
 	} else {
 		fputs("the board does not admit what the line asks for (", to);

@@ -8,8 +8,10 @@
  * The bound on the USB host's control requests (control.h) on the host:
  * over every request type and request and the lengths about each bound, the
  * one request with data from the host that is admitted is the line coding of
- * seven bytes, and every request without such data is admitted.  The seed
- * takes a request without looking at its direction, and the test fails.
+ * seven bytes, and every request without such data is admitted, but for one to an
+ * endpoint that the device has not: 0 and 2 each way, and 1 to the host, are those
+ * it has.  The test fails with each seed: a request whose direction nobody looks
+ * at, and one whose endpoint.
  */
 
 #include <stddef.h>
@@ -23,8 +25,11 @@ static const uint16_t lengths[] = { 0, 1, 2, 6, 7, 8, 63, 64, 65, 255, 256,
 
 /* What the request must get, stated apart from the code under test. */
 static bool
-wanted(unsigned type, unsigned request, uint16_t length)
+wanted(unsigned type, unsigned request, unsigned index, uint16_t length)
 {
+	if (type % 32 == 2 && index != 0 && index != 128 && index != 2 &&
+	    index != 129 && index != 130)
+		return (false);
 	if (type >= 128 || length == 0)
 		return (true);
 	return (type == 33 && request == 32 && length == 7);
@@ -45,7 +50,17 @@ main(void)
 				    [7] = (uint8_t)(lengths[i] >> 8) };
 
 				wrong += smlm_rp2040_setup_admitted(setup) !=
-				    wanted(type, request, lengths[i]);
+				    wanted(type, request, 0, lengths[i]);
+			}
+	for (unsigned type = 0; type < 256; type++)
+		for (unsigned index = 0; index < 256; index++)
+			for (unsigned request = 0; request < 4; request++) {
+				const uint8_t setup[SMLM_RP2040_SETUP_BYTES] = {
+				    [0] = (uint8_t)type, [1] = (uint8_t)request,
+				    [4] = (uint8_t)index };
+
+				wrong += smlm_rp2040_setup_admitted(setup) !=
+				    wanted(type, request, index, 0);
 			}
 	if (wrong != 0)
 		printf("%u requests judged wrongly\n", wrong);

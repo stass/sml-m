@@ -184,6 +184,19 @@ smlm_rp2040_input_irq(void)
 	smlm_rp2040_force_reset();
 }
 
+/* The I2C bus's alarm and its controllers, in a firmware with no bus. */
+[[gnu::weak]] void
+smlm_rp2040_bus_irq(void)
+{
+	smlm_rp2040_force_reset();
+}
+
+[[gnu::weak]] void
+smlm_rp2040_i2c_irq(void)
+{
+	smlm_rp2040_force_reset();
+}
+
 /* The engine's alarm in a firmware with no engine. */
 [[gnu::weak]] void
 smlm_rp2040_alarm_irq(void)
@@ -211,12 +224,6 @@ smlm_rp2040_device_irq(void)
 	smlm_rp2040_force_reset();
 }
 
-void
-smlm_rp2040_set_priority(uint32_t irq, uint32_t priority)
-{
-	smlm_core_set_line_priority(irq, priority);
-}
-
 /* Phase 3, after the copy: all that calls pico-sdk or reads statics. */
 [[noreturn, gnu::noinline]] static void
 phase_three(uint32_t reason)
@@ -230,12 +237,12 @@ phase_three(uint32_t reason)
 	unreset_block_wait(SMLM_CHIP_PERIPHERALS);
 	smlm_chip_see_counter();
 	smlm_chip_rest_pads();
-	smlm_core_set_four_priorities(SMLM_CHIP_TIMER_LINE,
-	    SMLM_RP2040_ALARM_PRIORITIES);
-	smlm_rp2040_set_priority(SMLM_CHIP_PWM_LINE, SMLM_RP2040_PWM_PRIORITY);
-	smlm_rp2040_set_priority(PIO0_IRQ_0, SMLM_RP2040_LOWEST_PRIORITY);
-	smlm_rp2040_set_priority(PIO0_IRQ_1, SMLM_RP2040_LOWEST_PRIORITY);
-	smlm_rp2040_set_priority(IO_IRQ_BANK0, SMLM_RP2040_LOWEST_PRIORITY);
+	for (uint32_t line = 0; line < SMLM_CORE_LINES; line += 4) {
+		uint32_t four;
+
+		__builtin_memcpy(&four, &smlm_rp2040_priorities[line], sizeof(four));
+		smlm_core_set_four_priorities(line, four);
+	}
 	smlm_core_start_guard(SRAM_BASE);
 	smlm_chip_record_start(reason, early_left);
 

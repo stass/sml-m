@@ -21,25 +21,12 @@ enum {
 	SMLM_RP2040_ALARM_ENGINE = 0,
 	SMLM_RP2040_ALARM_WAKE = 1,
 	SMLM_RP2040_ALARM_DEVICE = 2,
+	SMLM_RP2040_ALARM_BUS = 3,	/* the I2C bus's */
 	SMLM_RP2040_ALARMS = 4,
 };
 
 /* The interrupt line of an alarm. */
 #define SMLM_RP2040_ALARM_LINE(alarm)	(SMLM_CHIP_TIMER_LINE + (alarm))
-
-/*
- * The priorities of the first four lines, the alarms': the engine's first,
- * the device's second, the wake's third, all before the console's lowest.
- */
-#define SMLM_RP2040_ALARM_PRIORITIES \
-	(0x00u << 8 * SMLM_RP2040_ALARM_ENGINE | \
-	0x40u << 8 * SMLM_RP2040_ALARM_DEVICE | \
-	0x80u << 8 * SMLM_RP2040_ALARM_WAKE)
-static_assert(SMLM_CHIP_TIMER_LINE % 4 == 0,
-    "the alarms' lines share a priority word");
-
-/* The PWM outputs', as a device's: before the console and after the engine. */
-#define SMLM_RP2040_PWM_PRIORITY	0x40u
 
 /*
  * arm makes the alarm interrupt once the counter has reached at, and off

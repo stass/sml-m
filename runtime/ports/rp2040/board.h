@@ -7,8 +7,9 @@
 /*
  * The places in the table of a board beside its chip's GPIOs; the unit of a PWM
  * output, which has its slice, the chip's PWM counter, as well as its pad; the unit
- * of an analog input, which has the pad that the chip gives it; and the unit of
- * a strip of color LEDs, which has its generator beside its pad.
+ * of an analog input, which has the pad that the chip gives it; the unit of a strip
+ * of color LEDs, which has its generator beside its pad; and that of a pair of pads
+ * for the I2C bus (i2c_pads.h), which has the one bus of the firmware.
  *
  * A board has a generator for a strip on a pad of the user's choice, whose frame
  * is large, and one for its own color LED if it has one.
@@ -20,6 +21,7 @@
 #include "analog.h"
 #include "chip.h"
 #include "generator.h"
+#include "i2c_pads.h"
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
@@ -28,8 +30,9 @@ enum {
 	SMLM_RP2040_FIRST_SLICE = SMLM_CHIP_PADS,
 	SMLM_RP2040_FIRST_GENERATOR = SMLM_RP2040_FIRST_SLICE +
 	    SMLM_CHIP_PWM_COUNTERS,
-	SMLM_RP2040_PIN_COUNT = SMLM_RP2040_FIRST_GENERATOR +
-	    SMLM_RP2040_GENERATORS
+	SMLM_RP2040_BUS_PIN = SMLM_RP2040_FIRST_GENERATOR +
+	    SMLM_RP2040_GENERATORS,
+	SMLM_RP2040_PIN_COUNT
 };
 
 #ifdef SMLM_RP2040_SEED_SLICE_LEFT_OUT

@@ -12,6 +12,10 @@
 #ifndef SMLM_RP2040_TUSB_CONFIG_H
 #define SMLM_RP2040_TUSB_CONFIG_H
 
+#include <stdbool.h>
+
+#include "control.h"
+
 #define CFG_TUSB_MCU		OPT_MCU_RP2040
 #define CFG_TUSB_OS		OPT_OS_NONE
 #define CFG_TUSB_DEBUG		0
@@ -19,6 +23,13 @@
 #define CFG_TUSB_RHPORT0_MODE	(OPT_MODE_DEVICE | OPT_MODE_FULL_SPEED)
 
 #define CFG_TUD_ENDPOINT0_SIZE	64
+
+/*
+ * The tables of the device stack and of its controller driver have a place for each
+ * endpoint there is and no other.  Both bounds are the authors' own, to be set here.
+ */
+#define CFG_TUD_ENDPPOINT_MAX	SMLM_RP2040_ENDPOINTS
+#define USB_MAX_ENDPOINTS	SMLM_RP2040_ENDPOINTS
 
 #define CFG_TUD_CDC		1
 #define CFG_TUD_CDC_EP_BUFSIZE	64

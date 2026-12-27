@@ -70,24 +70,26 @@
  * nothing enables.  The timer's first and third alarms are the engine's and a test
  * device's, the PWM block's interrupt the PWM outputs', the USB controller's the
  * console's, the first programmable I/O block's two the ends of the color LEDs'
- * frames, and the GPIO bank's the input pins'.  The second alarm ends the idle's
- * sleep, where its handler never runs.
+ * frames, the GPIO bank's the input pins', and the fourth alarm and the two I2C
+ * controllers' the I2C bus's.  The second alarm ends the idle's sleep, where its
+ * handler never runs.
  */
 #define SMLM_CHIP_LINE_VECTORS(other)					\
 	smlm_rp2040_alarm_irq, (other), smlm_rp2040_device_irq,	/* 0 to 2 */ \
-	(other), smlm_rp2040_pwm_irq, smlm_rp2040_usb,		/* 3 to 5 */ \
+	smlm_rp2040_bus_irq, smlm_rp2040_pwm_irq, smlm_rp2040_usb, /* 3 to 5 */ \
 	(other), smlm_rp2040_generator_0,			/* 6, 7 */ \
 	smlm_rp2040_generator_1,				/* 8 */	\
 	(other), (other), (other), (other),			/* 9 to 12 */ \
 	smlm_rp2040_input_irq, (other), (other),		/* 13 to 15 */ \
 	(other), (other), (other), (other),			/* 16 to 19 */ \
-	(other), (other), (other), (other),			/* 20 to 23 */ \
-	(other), (other), (other), (other),			/* 24 to 27 */ \
+	(other), (other), (other), smlm_rp2040_i2c_irq,		/* 20 to 23 */ \
+	smlm_rp2040_i2c_irq, (other), (other), (other),		/* 24 to 27 */ \
 	(other), (other), (other), (other)			/* 28 to 31 */
 static_assert(TIMER_IRQ_0 + SMLM_RP2040_ALARM_ENGINE == 0 &&
     TIMER_IRQ_0 + SMLM_RP2040_ALARM_DEVICE == 2 && PWM_IRQ_WRAP == 4 &&
     USBCTRL_IRQ == 5 && PIO0_IRQ_0 == 7 && PIO0_IRQ_1 == 8 &&
-    IO_IRQ_BANK0 == 13,
+    IO_IRQ_BANK0 == 13 && TIMER_IRQ_0 + SMLM_RP2040_ALARM_BUS == 3 &&
+    I2C0_IRQ == 23 && I2C1_IRQ == 24,
     "the handlers' places in the table");
 
 /* A fault's entry: the forced reset. */

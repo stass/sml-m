@@ -1574,9 +1574,19 @@ add_library(smlm_blink_images OBJECT
 target_include_directories(smlm_blink_images PUBLIC
     ${PROJECT_SOURCE_DIR}/ports/arm-m)
 # A board whose table has a color LED needs the driver and a port of it, here the
-# scripted one, on which no frame ends; and of the port that has several chips, the
-# numbers of the board's.
-function(smlm_color_leds_on_host name table)
+# scripted one, on which no frame ends; one with an I2C bus the driver of that, over
+# its model; and of the port that has several chips, the numbers of the board's.
+add_library(smlm_rp2040_i2c_on_host STATIC
+    ${PROJECT_SOURCE_DIR}/ports/rp2040/i2c.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2040/i2c_model.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
+target_compile_options(smlm_rp2040_i2c_on_host PRIVATE
+    -include ${PROJECT_SOURCE_DIR}/ports/rp2040/i2c_model.h)
+target_include_directories(smlm_rp2040_i2c_on_host PUBLIC
+    ${PROJECT_SOURCE_DIR}/ports/rp2040 ${PROJECT_SOURCE_DIR}/ports/rp2040/rp2040)
+target_link_libraries(smlm_rp2040_i2c_on_host PUBLIC smlm_bus smlm_kinds
+    smlm_run_lines)
+function(smlm_rp2040_on_host name table)
 	if(table MATCHES "^rp2040/")
 		target_sources(${name} PRIVATE color_led_script.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
@@ -1587,6 +1597,7 @@ function(smlm_color_leds_on_host name table)
 		target_include_directories(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/ports/rp2040
 		    ${PROJECT_SOURCE_DIR}/ports/rp2040/${chip})
+		target_link_libraries(${name} PRIVATE smlm_rp2040_i2c_on_host)
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for
@@ -1613,7 +1624,7 @@ function(smlm_board_program name table pin test images)
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c unused_pads.c
 	    ${PROJECT_SOURCE_DIR}/ports/${table}.c
 	    ${images})
-	smlm_color_leds_on_host(${name} ${table})
+	smlm_rp2040_on_host(${name} ${table})
 	smlm_desk_devices(${name} ${table})
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
@@ -1829,10 +1840,12 @@ endforeach()
 # The drivers of a pad's other kinds, over a port that the test scripts, and what
 # the tables of the RP2040's boards admit of them.  The seeds: the counter left out
 # of a PWM output's unit, whose second pad is admitted then; the generator left out
-# of a strip's, whose second strip is; the converter's own
-# count handed out; and the microvolts of another reference.
+# of a strip's, whose second strip is; the clock's pad left out of the I2C bus's,
+# whose other uses are; the converter's own count handed out; and the microvolts of
+# another reference.
 function(smlm_pad_kinds_test name table)
-	cmake_parse_arguments(is "" "BOARD;INPUTS;STRIPS;LED;BUTTON;OWN" "PADS;SEED"
+	cmake_parse_arguments(is "" "BOARD;INPUTS;STRIPS;LED;BUTTON;OWN"
+	    "PADS;BUS;SEED"
 	    ${ARGN})
 	if(NOT is_BOARD)
 		set(is_BOARD smlm_board)
@@ -1840,6 +1853,8 @@ function(smlm_pad_kinds_test name table)
 	list(GET is_PADS 0 first)
 	list(GET is_PADS 1 second)
 	list(GET is_PADS 2 other)
+	list(GET is_BUS 0 data)
+	list(GET is_BUS 1 clock)
 	add_executable(${name} pad_kinds.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
@@ -1851,18 +1866,21 @@ function(smlm_pad_kinds_test name table)
 	target_compile_definitions(${name} PRIVATE BOARD=${is_BOARD}
 	    FIRST="${first}" SECOND="${second}" OTHER="${other}"
 	    INPUTS=${is_INPUTS} STRIPS=${is_STRIPS} LED_PIN=${is_LED}
-	    BUTTON_PIN=${is_BUTTON} OWN="${is_OWN}" ${is_SEED})
+	    BUTTON_PIN=${is_BUTTON} OWN="${is_OWN}" BUS_DATA="${data}"
+	    BUS_CLOCK="${clock}" ${is_SEED})
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
-	smlm_color_leds_on_host(${name} rp2040/${table})
+	smlm_rp2040_on_host(${name} rp2040/${table})
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 set(kb2040 board_kb2040 INPUTS 36 STRIPS 34 LED 30 BUTTON 11 OWN NEOPIXEL
-    PADS D4 D5 D6)
+    PADS D4 D5 D6 BUS SDA SCL)
 smlm_pad_kinds_test(test_pad_kinds_kb2040 ${kb2040})
 smlm_pad_kinds_test(test_pad_kinds_feather_dvi board_feather_dvi INPUTS 31
-    STRIPS 31 LED 13 BUTTON 7 OWN NEOPIXEL PADS D10 D11 D12)
-set(contacts INPUTS 29 STRIPS 29 BUTTON 30 PADS GP4 GP5 GP6)
+    STRIPS 31 LED 13 BUTTON 7 OWN NEOPIXEL PADS D10 D11 D12
+    BUS SDA SCL)
+set(contacts INPUTS 29 STRIPS 29 BUTTON 30 PADS GP4 GP5 GP6
+    BUS GP4 GP5)
 smlm_pad_kinds_test(test_pad_kinds_pico board_pico ${contacts} LED 25)
 smlm_pad_kinds_test(test_pad_kinds_pico_w board_pico ${contacts} LED 30
     BOARD smlm_board_pico_w)
@@ -1870,6 +1888,8 @@ smlm_pad_kinds_test(test_pad_kinds_seed_slice_left_out ${kb2040}
     SEED SMLM_RP2040_SEED_SLICE_LEFT_OUT)
 smlm_pad_kinds_test(test_pad_kinds_seed_generator_left_out ${kb2040}
     SEED SMLM_RP2040_SEED_GENERATOR_LEFT_OUT)
+smlm_pad_kinds_test(test_pad_kinds_seed_clock_left_out ${kb2040}
+    SEED SMLM_RP2040_SEED_CLOCK_LEFT_OUT)
 smlm_pad_kinds_test(test_pad_kinds_seed_count ${kb2040}
     SEED SMLM_ANALOG_SEED_COUNT)
 smlm_pad_kinds_test(test_pad_kinds_seed_reference ${kb2040}
@@ -1877,6 +1897,8 @@ smlm_pad_kinds_test(test_pad_kinds_seed_reference ${kb2040}
 set_tests_properties(test_pad_kinds_seed_slice_left_out
     test_pad_kinds_seed_generator_left_out PROPERTIES
     PASS_REGULAR_EXPRESSION "test_two_at_once")
+set_tests_properties(test_pad_kinds_seed_clock_left_out PROPERTIES
+    PASS_REGULAR_EXPRESSION "test_i2c_bus")
 set_tests_properties(
     test_pad_kinds_seed_count test_pad_kinds_seed_reference PROPERTIES
     PASS_REGULAR_EXPRESSION "test_analog_scales")
@@ -2460,13 +2482,13 @@ smlm_ready_test(test_ready_start test_ready_start)
 smlm_ready_test(test_ready_report test_ready_report)
 target_sources(test_ready_report PRIVATE
     ${PROJECT_SOURCE_DIR}/ports/rp2040/board_kb2040.c)
-smlm_color_leds_on_host(test_ready_report rp2040/board_kb2040)
+smlm_rp2040_on_host(test_ready_report rp2040/board_kb2040)
 foreach(board IN ITEMS pico feather_dvi)
 	set(name test_ready_report_${board})
 	smlm_ready_test(${name} test_ready_report)
 	target_sources(${name} PRIVATE
 	    ${PROJECT_SOURCE_DIR}/ports/rp2040/board_${board}.c)
-	smlm_color_leds_on_host(${name} rp2040/board_${board})
+	smlm_rp2040_on_host(${name} rp2040/board_${board})
 	add_test(NAME ${name} COMMAND ${name})
 endforeach()
 foreach(seed_case IN ITEMS "digest|test_ready_start|test_damaged"
@@ -2484,7 +2506,7 @@ foreach(seed_case IN ITEMS "digest|test_ready_start|test_damaged"
 	if(test STREQUAL "test_ready_report")
 		target_sources(${name} PRIVATE
 		    ${PROJECT_SOURCE_DIR}/ports/rp2040/board_kb2040.c)
-		smlm_color_leds_on_host(${name} rp2040/board_kb2040)
+		smlm_rp2040_on_host(${name} rp2040/board_kb2040)
 	endif()
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION

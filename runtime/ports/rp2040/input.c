@@ -23,6 +23,9 @@
 #include "core.h"
 #include "input.h"
 #include "rp2040.h"
+#ifdef SMLM_RP2040_SEED_KINDS_IN_HANDLER
+#include "smlm_kinds.h"
+#endif
 
 /* The GPIOs of a register, the bits of one, and their mask. */
 enum {
@@ -82,6 +85,11 @@ smlm_input_ask(uint32_t pin, bool high)
 void
 smlm_rp2040_input_irq(void)
 {
+#ifdef SMLM_RP2040_SEED_KINDS_IN_HANDLER
+	/* Seeded fault: a handler that reads what lies in flash. */
+	if (smlm_kinds_table[SMLM_KINDS_KIND_Pin_input].end_count == UINT8_MAX)
+		return;
+#endif
 	for (uint32_t i = 0; i < SMLM_RP2040_INPUT_REGISTERS; i++) {
 		uint32_t found = io_bank0_hw->proc0_irq_ctrl.ints[i];
 

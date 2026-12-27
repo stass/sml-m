@@ -118,7 +118,7 @@ set_source_files_properties(${smlm_rp2040_sdk_sources} PROPERTIES
 # One port library per startup: the plain one, and one for each seed that the chip
 # names in SMLM_CHIP_START_SEEDS, by its definition.
 function(smlm_rp2040_start variant)
-	add_library(smlm_rp2040_${variant} STATIC startup.c
+	add_library(smlm_rp2040_${variant} STATIC startup.c priorities.c
 	    ${smlm_rp2040_sdk_sources})
 	target_compile_options(smlm_rp2040_${variant} PRIVATE
 	    ${SMLM_FREESTANDING})
@@ -164,6 +164,18 @@ target_link_options(smlm_rp2040_console INTERFACE
 
 smlm_need_kinds("the tables of the RP2040's boards")
 
+# The I2C bus, whose code runs in the time of its exchanges and in no loop, is
+# compiled for the least size, but with no function of the compiler's own making, whose
+# calls no line of the stack bound's targets could name.
+set(smlm_rp2040_bus i2c.c ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
+set_source_files_properties(${smlm_rp2040_bus} PROPERTIES
+    COMPILE_OPTIONS "-Oz;-mno-outline")
+# So is, for size, what a frame of color LEDs, an input's level and the console take
+# of the processor: some microseconds each, with no bound that a pulse rests on.
+set_source_files_properties(console.c color_led.c input.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c PROPERTIES COMPILE_OPTIONS -Os)
+
 # The engine on the board: the runtime with the port's clock, alarm, idle
 # and shared words, over the console.  The seeds: a passed time that is
 # armed with no test of the clock after, a match taken for the time itself,
@@ -174,12 +186,14 @@ smlm_need_kinds("the tables of the RP2040's boards")
 # the drivers and the board's table that the engine takes, and the seeds.
 foreach(variant IN ITEMS engine ${SMLM_CHIP_ENGINE_SEEDS})
 	add_library(smlm_rp2040_${variant} STATIC clock.c idle.c
-	    ${SMLM_CORE_SOURCES} pin.c input.c ${SMLM_CHIP_DRIVERS}
+	    ${SMLM_CORE_SOURCES} pin.c input.c ${smlm_rp2040_bus}
+	    ${SMLM_CHIP_DRIVERS}
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${SMLM_CHIP_SHARED_DRIVERS})
 	target_include_directories(smlm_rp2040_${variant} PUBLIC
-	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins)
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/bus)
 	# The drivers keep some bytes for each pin: the GPIOs and no more.
 	target_compile_definitions(smlm_rp2040_${variant} PUBLIC
 	    SMLM_PINS=${SMLM_CHIP_PADS})
@@ -255,7 +269,8 @@ include(${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.cmake)
 set(smlm_rp2040_image MCPU ${SMLM_CORE_MCPU} VECTORS smlm_rp2040_vectors
     CODE .boot,.load,.text
     BOUNDARIES smlm_rp2040_sram_start,smlm_rp2040_sram_load,smlm_rp2040_stack_top)
-set(smlm_rp2040_stack STACK smlm_rp2040_stack_limit,smlm_rp2040_stack_top)
+set(smlm_rp2040_stack STACK smlm_rp2040_stack_limit,smlm_rp2040_stack_top
+    PRIORITIES smlm_rp2040_priorities)
 set(smlm_rp2040_running RUNNING smlm_run,smlm_rp2040_idle_until
     SPARED smlm_trace_)
 function(smlm_rp2040_bound name)
@@ -322,6 +337,39 @@ function(smlm_rp2040_derive_once tables board)
 	set_tests_properties(once_code_${name} PROPERTIES
 	    PASS_REGULAR_EXPRESSION
 	    "once_in_ram: nothing that runs reaches [*]/ready[.]c[.]obj.*once_in_ram: nothing that runs reaches [*]:")
+endfunction()
+
+# The check that a ready-made firmware keeps in flash all that runs once, and that
+# no interrupt reads a constant there.
+function(smlm_rp2040_once_test name)
+	smlm_once_code_test(once_code_${SMLM_CHIP}_${name} ${SMLM_CHIP}_${name}
+	    ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load
+	    CONSTANTS .load_constants)
+endfunction()
+
+# The seeds of the checks of what an interrupt may do, on a board of the chip.  One
+# whose input pins' handler has a priority of its own, so that it may interrupt USB's:
+# the stack that holds one of the two is too small.  And one where it reads the table
+# of kinds, which lies in flash.
+function(smlm_rp2040_handler_seeds tables board)
+	set(name ${SMLM_CHIP}_ready_seed_priority_apart)
+	smlm_rp2040_link(${name} ready.c engine SMLM_NEVER
+	    "SMLM_READY_BOARD=\"${board}\""
+	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\""
+	    SMLM_RP2040_SEED_PRIORITY_APART)
+	target_sources(${name} PRIVATE ${tables} priorities.c)
+	target_link_libraries(${name} PRIVATE smlm_readymade)
+	set_target_properties(${name} PROPERTIES SMLM_READY_MADE ON
+	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK})
+	smlm_rp2040_bound(${name} "stack_below_bound: the main stack")
+	smlm_rp2040_ready(ready_seed_kinds_in_handler ${tables} "${board}"
+	    SMLM_RP2040_SEED_KINDS_IN_HANDLER)
+	set(name ${SMLM_CHIP}_ready_seed_kinds_in_handler)
+	target_sources(${name} PRIVATE input.c)
+	set_property(TARGET ${name} PROPERTY SMLM_ARENA_BYTES)
+	smlm_rp2040_once_test(ready_seed_kinds_in_handler)
+	set_tests_properties(once_code_${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "flash_in_handler: .*smlm_kinds_table.*: smlm_rp2040_input_irq")
 endfunction()
 
 # The firmwares of a chip that lists its own.
@@ -548,8 +596,7 @@ smlm_rp2040_ready(ready_pico "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
 smlm_rp2040_ready(ready_feather_dvi board_feather_dvi.c "Feather RP2040 DVI")
 smlm_rp2040_ready(ready board_kb2040.c "KB2040")
 foreach(name IN ITEMS ready ready_pico ready_feather_dvi)
-	smlm_once_code_test(once_code_rp2040_${name} rp2040_${name}
-	    ${smlm_rp2040_image} ${smlm_rp2040_running} PLACED .boot,.load)
+	smlm_rp2040_once_test(${name})
 endforeach()
 smlm_rp2040_ready(ready_watched board_kb2040.c "KB2040"
     SMLM_READY_WATCH_PIN=7)
@@ -569,6 +616,8 @@ foreach(seed_finding IN ITEMS "reads|console_input: the firmware links"
 	string(TOUPPER ${seed} definition)
 	smlm_rp2040_ready(ready_seed_${seed} board_kb2040.c "KB2040"
 	    SMLM_READY_SEED_${definition})
+	# A seed links more than a firmware for programs, whose arena it does not owe.
+	set_property(TARGET rp2040_ready_seed_${seed} PROPERTY SMLM_ARENA_BYTES)
 	set_tests_properties(firmware_check_rp2040_ready_seed_${seed} PROPERTIES
 	    PASS_REGULAR_EXPRESSION "${finding}")
 endforeach()
@@ -582,6 +631,7 @@ target_link_libraries(rp2040_ready_seed_rechecks PRIVATE smlm_readymade)
 set_target_properties(rp2040_ready_seed_rechecks PROPERTIES SMLM_READY_MADE ON)
 smlm_rp2040_bound(rp2040_ready_seed_rechecks
     "running_from_flash: smlm_ready_start lies in .load")
+smlm_rp2040_handler_seeds(board_kb2040.c "KB2040")
 smlm_rp2040_link(rp2040_seed_app_slot ready.c engine SMLM_NEVER
     "SMLM_READY_BOARD=\"KB2040\""
     "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"")
