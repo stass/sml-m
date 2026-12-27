@@ -984,6 +984,181 @@ let restarts =
        fun fails () = after 9";
   ]
 
+(* ---- Processes that a program starts ---- *)
+
+let spawned ?(slots = 2) ?ring ?registrations name =
+  { (class_ ~start:0 ?ring ?registrations name name) with slots }
+
+(* What a spawn answered goes to the starter's own mailbox, whose bytes are compared
+   as those of every message are. *)
+let outcomes =
+  "fun outcome (Ok _) = 0 | outcome (Err Process.NoSlot) = 1 | outcome (Err Process.ArgTooLarge) = 2\n"
+
+let spawns =
+  [
+    program "a process for each request, until no slot is free"
+      [ class_ "main" "main" ~ring:256; spawned "work" ]
+      ~shows:
+        [ "process 0.0 starts process 1.0 of class work with 01 00 00 00"; "starts process 2.0";
+          "starts no process of class work: NoSlot"; "process 1.1 returns" ]
+      (outcomes
+     ^ "fun work (n, self) = ignore (Process.receive self + n)\n\
+        fun main ((), self : int Process.mailbox) =\n\
+        let\n\
+        val first = Process.spawn (work, 1) and second = Process.spawn (work, 2)\n\
+        fun finish (Ok pid) = ignore (Process.send (pid, 5)) | finish (Err _) = ()\n\
+        in\n\
+        ignore (Process.send (Process.self self, outcome (Process.spawn (work, 3))));\n\
+        finish first;\n\
+        Process.sleep (Time.fromMilliseconds 9);\n\
+        finish (Process.spawn (work, 4)); finish second; finish first\n\
+        end");
+    (* The cleanup is long, since it looks at every registration of the app. *)
+    program "a slot that is taken while its cleanup goes on"
+      [ class_ "main" "main" ~registrations:40 ~ring:256;
+        class_ "other" "other" ~registrations:40 ~ring:256; spawned "work" ~slots:1 ]
+      ~shows:
+        [ "process 0.0 waits to start a process in slot 2";
+          "starts no process of class work: NoSlot" ]
+      "fun work (n, _) = ignore (12 div n)\n\
+       fun start (0, _) = () | start (n, self) =\n\
+       (case Process.spawn (work, n mod 3) of\n\
+       Ok pid => (Process.monitor (pid, self, n); ignore (Process.receive self))\n\
+       | Err _ => ();\n\
+       start (n - 1, self))\n\
+       fun main ((), self) = start (6, self)\n\
+       fun other ((), self) = start (6, self)";
+    program "arguments above the limit, also where no slot is free" ~limit:16
+      [ class_ "main" "main"; spawned "work" ~slots:1 ~ring:64 ]
+      ~shows:
+        [ "starts no process of class work: ArgTooLarge"; "starts no process of class work: NoSlot" ]
+      (outcomes
+     ^ "fun work (text, self) = if Process.receive self = String.size text then () else ignore (1 div 0)\n\
+        fun main ((), self : int Process.mailbox) =\n\
+        let\n\
+        fun tell n = ignore (Process.send (Process.self self, n))\n\
+        val long = \"twenty bytes of text\"\n\
+        val none = outcome (Process.spawn (work, long)) and one = Process.spawn (work, \"four\")\n\
+        in\n\
+        tell none; tell (outcome (Process.spawn (work, long))); tell (outcome (Process.spawn (work, \"\")));\n\
+        case one of Ok pid => ignore (Process.send (pid, 4)) | Err _ => ()\n\
+        end");
+    program "an argument of several parts, with an address to answer" ~limit:96
+      [ class_ "main" "main" ~ring:256; spawned "draw" ~slots:3 ~ring:256 ]
+      ~shows:[ "starts process 3.0 of class draw with" ]
+      "datatype text = Plain of string | None_of_it\n\
+       datatype shape = Dot | Line of int * int | Text of string | Two of {of_two : text * text}\n\
+       datatype message = Drawn of shape * u64\n\
+       fun draw ({shape, back, wide}, _ : unit Process.mailbox) =\n\
+       ignore (Process.send (back, Drawn (shape, wide + 1)))\n\
+       fun main ((), self) =\n\
+       let\n\
+       val back = Process.self self\n\
+       fun ask shape =\n\
+       ignore (Process.spawn (draw, {shape = shape, back = back, wide = 18446744073709551600}))\n\
+       fun again 0 = () | again n = (ignore (Process.send (back, Process.receive self)); again (n - 1))\n\
+       in ask Dot; ask (Line (3, ~4)); ask (Two {of_two = (Plain \"seven\", None_of_it)}); again 3 end";
+    program "a process that starts its own class"
+      [ class_ "main" "main" ~mailbox:false; spawned "grow" ~slots:4 ]
+      ~shows:[ "starts process 4.0 of class grow"; "NoSlot" ]
+      "fun grow (n, _ : unit Process.mailbox) : unit =\n\
+       if n = 0 then ()\n\
+       else (ignore (Process.spawn (grow, n - 1)); ignore (Process.spawn (grow, n - 1)))\n\
+       fun main () = ignore (Process.spawn (grow, 4))";
+    program "the ends of three processes, one of which had ended before"
+      [ class_ "main" "main" ~registrations:4 ~ring:256; spawned "work" ~slots:3 ]
+      ~shows:
+        [ "is told: DivideByZero"; "is told: Returned"; ": AlreadyEnded"; ": DivideByZero"; ": Returned" ]
+      "fun work (0, _ : unit Process.mailbox) = ()\n\
+       | work (n, _) = (Process.sleep (Time.fromMilliseconds n); ignore (1 div (n - 5)))\n\
+       fun started n = case Process.spawn (work, n) of Ok pid => pid | Err _ => started n\n\
+       fun kept (0, _) = ()\n\
+       | kept (n, self) =\n\
+       case Process.receiveFrom self of\n\
+       {message, origin = Process.Monitor {ended, token}} =>\n\
+       (ignore (Process.send (started 0, ()));\n\
+       ignore (message + (if ended = Process.DivideByZero then 1 else 2)); kept (n - 1, self))\n\
+       | _ => ()\n\
+       fun main ((), self) =\n\
+       let val first = started 0 and second = started 5 and third = started 7\n\
+       in\n\
+       Process.sleep (Time.fromMilliseconds 2);\n\
+       Process.monitor (first, self, 1); Process.monitor (second, self, 2);\n\
+       Process.monitor (third, self, 3); kept (3, self)\n\
+       end";
+    program "monitors canceled before the end and after it, and two on one process"
+      [ class_ "main" "main" ~registrations:4; spawned "work" ]
+      ~shows:[ "removes the place of a canceled registration"; "from monitor" ]
+      "fun work ((), _ : unit Process.mailbox) = Process.sleep (Time.fromMilliseconds 3)\n\
+       fun main ((), self) =\n\
+       case Process.spawn (work, ()) of\n\
+       Err _ => ()\n\
+       | Ok job =>\n\
+       let\n\
+       val early = Process.monitor (job, self, 1) and late = Process.monitor (job, self, 2)\n\
+       in\n\
+       Process.monitor (job, self, 3); Process.monitor (job, self, 4);\n\
+       Process.cancel early;\n\
+       Process.sleep (Time.fromMilliseconds 9);\n\
+       Process.cancel late;\n\
+       ignore (Process.receive self + Process.receive self)\n\
+       end";
+    program "a monitor beyond the registrations, and one of oneself"
+      [ class_ "main" "main" ~registrations:2; spawned "work" ~slots:1 ]
+      ~shows:[ "process 0.0 ends with the fault Quota"; "process 0.0 monitors process 0.0" ]
+      "fun work ((), self : unit Process.mailbox) = Process.receive self\n\
+       fun main ((), self) =\n\
+       (Process.monitor (Process.self self, self, 0);\n\
+       case Process.spawn (work, ()) of\n\
+       Err _ => ()\n\
+       | Ok job =>\n\
+       (Process.monitor (job, self, 1); ignore (Process.send (job, ())); Process.monitor (job, self, 2);\n\
+       ignore (Process.receive self)))";
+    program "workers that end once the one that started them has"
+      [ class_ "main" "main"; spawned "work" ~slots:3 ~registrations:1 ]
+      ~shows:[ "process 3.0 returns"; "monitor 1 of process 3.0 is told: Returned" ]
+      "fun work (boss : int Process.pid, self) =\n\
+       (Process.monitor (boss, self, ()); ignore (Process.send (boss, 1)); Process.receive self)\n\
+       fun main ((), self) =\n\
+       (Process.spawn (work, Process.self self); Process.spawn (work, Process.self self);\n\
+       Process.spawn (work, Process.self self);\n\
+       ignore (Process.receive self + Process.receive self))";
+    program "a restart of the app beside processes that were spawned"
+      [ restarting ~on_fault:Fault_policy_restart_app ~limit:2 (class_ "main" "main" ~registrations:2);
+        spawned "work" ~slots:3 ]
+      ~shows:
+        [ "is ended by the halt of its app"; "starts again with process 0.1";
+          "process 0.1 starts process 1.1"; "1 discarded" ]
+      "fun work (n, self : int Process.mailbox) =\n\
+       if n = 0 then () else ignore (Process.receive self)\n\
+       fun main ((), self : int Process.mailbox) =\n\
+       (Process.spawn (work, 1); Process.spawn (work, 0);\n\
+       case Process.spawn (work, 2) of\n\
+       Err _ => ()\n\
+       | Ok last => (Process.monitor (last, self, 1); ignore (Process.spawn (work, 3)));\n\
+       Process.sleep (Time.fromMilliseconds 1);\n\
+       ignore (1 div 0))";
+    (* The workers do different amounts of work, so that a cleanup often has the end of
+       a turn in it and a halt comes while a spawn waits.  The next start of the app
+       has to find that slot free. *)
+    program "a restart of the app while a spawn waits for a slot"
+      [ class_ "main" "main" ~registrations:60 ~ring:256;
+        restarting ~on_fault:Fault_policy_restart_app ~limit:12 ~window_ms:60_000
+          (class_ "other" "other" ~registrations:60 ~ring:256);
+        spawned "work" ~slots:1 ]
+      ~shows:[ "waits to start a process in slot 2"; "process 0.0 is ended by the halt of its app" ]
+      "fun idle 0 = () | idle n = idle (n - 1)\n\
+       fun work (n, _ : unit Process.mailbox) = idle (n * 13)\n\
+       fun start (0, _) = () | start (n, self) =\n\
+       (case Process.spawn (work, n mod 16) of\n\
+       Ok pid => (Process.monitor (pid, self, 1); ignore (Process.receive self))\n\
+       | Err _ => ();\n\
+       start (n - 1, self))\n\
+       fun main ((), self) = start (40, self)\n\
+       fun other ((), _ : unit Process.mailbox) =\n\
+       (Process.sleep (Time.fromMilliseconds 1); ignore (1 div 0))";
+  ]
+
 (* ---- Replies ---- *)
 
 (* What a program learns of its replies goes to a log, whose bytes are compared. *)
@@ -1569,3 +1744,39 @@ let of_note note =
   if headings <> names then
     failwith ("the note has programs under: " ^ String.concat ", " headings);
   List.map2 (fun program (_, text) -> { program with text }) noted codes
+
+(* ---- The programs of the walkthrough ---- *)
+
+(* Those of its programs that start processes and come to rest, each under its
+   heading there, with room for all that it registers and is sent. *)
+let walked =
+  [
+    program "A process for each thing that is here"
+      [ class_ "main" "main" ~registrations:4 ~ring:512; class_ "things" "things";
+        spawned "session" ~slots:4 ]
+      ~shows:
+        [ "process 0.0 starts process 2.0 of class session"; "process 2.0 returns";
+          "from monitor 4: Returned" ]
+      "";
+    program "A job that is started again"
+      [ class_ "main" "main" ~registrations:4; spawned "careless" ~slots:1 ]
+      ~shows:[ "process 0.0 starts process 1.2 of class careless"; ": DivideByZero" ]
+      "";
+  ]
+
+(* What stands in [text] after the first [opens] and before the next [closes]. *)
+let between text opens closes =
+  let rec find part at =
+    if at + String.length part > String.length text then failwith ("the note lacks " ^ part)
+    else if String.sub text at (String.length part) = part then at
+    else find part (at + 1)
+  in
+  let start = find opens 0 + String.length opens in
+  String.sub text start (find closes start - start)
+
+let of_walkthrough note =
+  let with_text program =
+    let under_heading = between note ("\n### " ^ program.name ^ "\n") "```toml" in
+    { program with text = between under_heading "```sml\n" "\n```" }
+  in
+  List.map with_text walked

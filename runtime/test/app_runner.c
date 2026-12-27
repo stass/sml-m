@@ -20,7 +20,9 @@
  * "fired", its process's slot and generation, its token and the count of its due
  * times that it was served for.  A device that signals its process, whose watch
  * then fires, is the line "signaled", its process's slot and generation, its
- * place among those of the process and the watch's token.  Each act is a line,
+ * place among those of the process and the watch's token.  A monitor that a
+ * cleanup fires is the line "told", its process's slot and generation, its token
+ * and the KIND of the end.  Each act is a line,
  * which starts with the slot and the generation of the process that acted:
  *
  *	S G send process S G ANSWER
@@ -35,6 +37,12 @@
  *	S G expected WORD SERIAL TOKEN
  *	S G reply WORD SERIAL ANSWER
  *	S G watched DEVICE TOKEN
+ *	S G takes S
+ *	S G spawned CLASS S G BYTES
+ *	S G spawned CLASS no_slot
+ *	S G spawned CLASS too_large
+ *	S G monitored S G TOKEN
+ *	S G ended TOKEN KIND BYTES
  *	S G canceled TOKEN
  *	S G instant TICKS
  *	S G slept
@@ -53,16 +61,20 @@
  * A process that is halted was ended by the halt of its app.  Cleaned is the last
  * unit of a cleanup, which discarded COUNT messages and firings and, where a
  * restart follows, begins the next process at TICKS; begun is that beginning; and
- * started is the first instruction of a process whose class restarts.  Restarted
- * is the start of the app again, whose wait was over at TICKS, with the slot and
- * the generation of each process that is live from it on, and stopped is the
- * host's stop of the app.
+ * started is the first instruction of a process whose class restarts, or that a
+ * spawned process has taken its argument.  Restarted is the start of the app
+ * again, whose wait was over at TICKS, with the slot and the generation of each
+ * process that is live from it on, and stopped is the host's stop of the app.
  * WORD and SERIAL are the address of a reply target.  ANSWER is the bytes of the
  * message as the receiver's ring or the target has them; "full"
  * and the count of the bytes that found no room; closed; or too_large.  BYTES are
  * hexadecimal digits, a hyphen for none; a tick is a receive of a timer's message,
  * which stands for MISSED firings beyond the first, and a signal one of a
  * watch's; removed is a receive that found a canceled registration's place.
+ * A spawn takes a slot whose cleanup it waits for, and spawned is its outcome: the
+ * slot and generation of the process and the BYTES of its argument, or the refusal,
+ * CLASS being the number of the class in the image.  Ended is a receive of a
+ * monitor's message, and KIND the number of an end kind.
  * TICKS are the instant made, or when a timer that was registered is due.  W is the word a look-up writes before the
  * address, 1 when a process was found.
  * The runner that counts then says of each instruction how often it was started

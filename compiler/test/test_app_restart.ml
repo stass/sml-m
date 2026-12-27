@@ -481,6 +481,7 @@ let check_kept (run : App_run.run) =
     | Sent { destination = To_service _ | To_process _; sent = Delivered _ | Refused _ }
     | Expected _ | Replied _ | Received_answer _ | Received_signal _ | Gave_up | Removed_marker
     | Made_instant _ | Slept | Called _ | Opened _ | Closed _ | Registered _ | Watched _
+    | Took_slot _ | Spawned _ | Monitored _ | Received_end _
     | Canceled _ | Looked_up _ | Returned | Faulted _ ->
         ()
   in
@@ -494,7 +495,7 @@ let check_kept (run : App_run.run) =
     | Began process ->
         Alcotest.(check int) "the next generation" (!server_generation + 1) process.generation;
         server_generation := process.generation
-    | Observed _ | Signaled _ | Started _ | Cleaned _ | Halted _ | Restarted _ | Stopped_by_host -> ()
+    | Observed _ | Signaled _ | Started _ | Told _ | Cleaned _ | Halted _ | Restarted _ | Stopped_by_host -> ()
   in
   List.iter step run.events
 

@@ -13,8 +13,6 @@ type unsupported =
   | Clock_outside_app
       (** a reading of the clock in a program evaluated by itself, where no
           schedule gives the clock a value *)
-  | Spawned_process  (** a process that the program starts, which no schedule has *)
-  | Monitored_process  (** a monitor of a process, whose firing no schedule has *)
 
 (** A language fault of SMLMicro: spec/isa's list, the type a compiled
     program's fault has (Core_ir.fault), so the two compare without a
@@ -85,6 +83,12 @@ type refusal =
   | Full  (** the mailbox has no room for it now *)
 
 type send_outcome = (unit, refusal) result
+
+(** Why a spawn started no process, in the order the reasons are looked for:
+    [spawnError]'s constructors. *)
+type spawn_refusal =
+  | Argument_too_large  (** the argument has more bytes than the app's limit *)
+  | No_slot  (** no slot of the class can be taken *)
 
 (** What a driver lends for one callback: the bytes that a take of either form
     reads, or the room for so many bytes that a fill writes. *)
@@ -172,6 +176,18 @@ type process =
       resume : Mailbox.token -> process;
       abandon : unit -> unit;
     }  (** the watch of the device in this place among those of the process *)
+| Spawns of {
+    entry : Value_var.t;
+    argument : Value.t;
+    resume : (Value.address, spawn_refusal) result -> process;
+    abandon : unit -> unit;
+  }  (** a process of the class that starts at the function [entry] *)
+| Monitors of {
+    watched : Value.address;
+    message : Value.t;
+    resume : Mailbox.token -> process;
+    abandon : unit -> unit;
+  }  (** a monitor of the process [watched], into its own mailbox *)
   | Expects of {
       resume : Mailbox.token * Value.reply_address -> process;
       abandon : unit -> unit;

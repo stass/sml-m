@@ -12,11 +12,13 @@ type timer = {
 }
 
 (* A target is answered once, and then holds the answer until its delivery.  The
-   signals of a watched device that no delivery has taken are one. *)
+   signals of a watched device that no delivery has taken are one.  A monitor holds
+   how its process ended from its firing on. *)
 type registration =
   | Timer of timer
   | Target of { serial : int; answer : string option }
   | Watch of { device : int; bytes : string; fired : bool }
+  | Monitor of { watched : Value.address; bytes : string; ended : Isa.end_kind option }
 
 (* [last] is the token of the slot's last registration, and the slot's number
    before the first: a word of generation zero, which names none. *)
@@ -96,11 +98,11 @@ let cancel mailbox token =
 let close mailbox token =
   match named mailbox token with
   | Some (slot, Target { answer = None; _ }) -> with_held mailbox slot None
-  | Some (_, (Target { answer = Some _; _ } | Timer _ | Watch _)) | None -> mailbox
+  | Some (_, (Target { answer = Some _; _ } | Timer _ | Watch _ | Monitor _)) | None -> mailbox
 
 (* ---- Firings ---- *)
 
-let due_of = function Timer { due; _ } -> due | Target _ | Watch _ -> None
+let due_of = function Timer { due; _ } -> due | Target _ | Watch _ | Monitor _ -> None
 
 let is_due ~clock registration =
   match due_of registration with Some due -> due <= clock | None -> false
@@ -115,7 +117,7 @@ let answer mailbox { slot; serial } bytes =
   | Some { held = Some (Target { serial = waits; answer = None }); _ } when waits = serial ->
       let mailbox = with_held mailbox slot (Some (Target { serial; answer = Some bytes })) in
       Some { mailbox with ring = marked mailbox.ring slot }
-  | Some { held = Some (Target _ | Timer _ | Watch _) | None; _ } | None -> None
+  | Some { held = Some (Target _ | Timer _ | Watch _ | Monitor _) | None; _ } | None -> None
 
 let serve mailbox ~clock token =
   match named mailbox token with
@@ -130,14 +132,14 @@ let serve mailbox ~clock token =
       let firings = Logical_time.pending ~held:timer.firings ~more:count in
       let mailbox = with_held mailbox slot (Some (Timer { timer with due; firings })) in
       Some (count, { mailbox with ring = marked mailbox.ring slot })
-  | Some (_, (Timer _ | Target _ | Watch _)) | None -> None
+  | Some (_, (Timer _ | Target _ | Watch _ | Monitor _)) | None -> None
 
 (* The slot that has the watch of [device], if one does. *)
 let watching mailbox device =
   let is_its _ { held; _ } =
     match held with
     | Some (Watch watch) -> watch.device = device
-    | Some (Timer _ | Target _) | None -> false
+    | Some (Timer _ | Target _ | Monitor _) | None -> false
   in
   Slots.min_binding_opt (Slots.filter is_its mailbox.slots)
 
@@ -158,12 +160,33 @@ let signal mailbox ~device =
   | Some (slot, { last = token; held = Some (Watch watch) }) ->
       let mailbox = with_held mailbox slot (Some (Watch { watch with fired = true })) in
       Some (token, { mailbox with ring = marked mailbox.ring slot })
-  | Some (_, { held = Some (Timer _ | Target _) | None; _ }) | None -> None
+  | Some (_, { held = Some (Timer _ | Target _ | Monitor _) | None; _ }) | None -> None
 
 let held { slots; _ } =
   List.filter_map
     (fun (_, { last; held }) -> Option.map (fun registration -> (last, registration)) held)
     (Slots.bindings slots)
+
+let monitor mailbox ~watched ~ended bytes =
+  hold mailbox (Monitor { watched; bytes; ended })
+  |> Option.map (fun (slot, token, mailbox) ->
+         let ring = if Option.is_some ended then marked mailbox.ring slot else mailbox.ring in
+         (token, { mailbox with ring }))
+
+let waiting_for mailbox process =
+  let waits (token, registration) =
+    match registration with
+    | Monitor { watched; ended = None; _ } when watched = process -> Some token
+    | Monitor _ | Timer _ | Target _ | Watch _ -> None
+  in
+  List.filter_map waits (held mailbox)
+
+let tell mailbox token kind =
+  match named mailbox token with
+  | Some (slot, Monitor { watched; bytes; ended = None }) ->
+      let mailbox = with_held mailbox slot (Some (Monitor { watched; bytes; ended = Some kind })) in
+      Some { mailbox with ring = marked mailbox.ring slot }
+  | Some (_, (Monitor _ | Timer _ | Target _ | Watch _)) | None -> None
 
 let first_due mailbox =
   let earlier found (_, registration) =
@@ -187,6 +210,7 @@ type item =
   | Firing of { token : token; missed : int; bytes : string }
   | Answer of { token : token; bytes : string }
   | Signal of { token : token; bytes : string }
+  | End of { token : token; ended : Isa.end_kind; bytes : string }
 
 (* What a marker of [slot] delivers, and the registration that the slot has then;
    nothing where no firing waits for a delivery, and the marker is dead. *)
@@ -200,8 +224,15 @@ let pending { slots; _ } slot =
       Some (Answer { token; bytes }, None)
   | Some { last = token; held = Some (Watch ({ bytes; fired = true; _ } as watch)) } ->
       Some (Signal { token; bytes }, Some (Watch { watch with fired = false }))
+  | Some { last = token; held = Some (Monitor { bytes; ended = Some ended; watched = _ }) } ->
+      Some (End { token; ended; bytes }, None)
   | Some
-      { held = Some (Timer _ | Target { answer = None; _ } | Watch { fired = false; _ }) | None; _ }
+      { held =
+          ( Some
+              ( Timer _ | Target { answer = None; _ } | Watch { fired = false; _ }
+              | Monitor { ended = None; _ } )
+          | None );
+        _ }
   | None ->
       None
 
@@ -238,10 +269,14 @@ let describe { slots; ring; last_serial = _ } =
   let slot (_, { held; _ }) =
     match held with
     | None -> "free"
-    | Some (Timer { firings = 0; _ } | Target { answer = None; _ } | Watch { fired = false; _ }) ->
+    | Some
+        ( Timer { firings = 0; _ } | Target { answer = None; _ } | Watch { fired = false; _ }
+        | Monitor { ended = None; _ } ) ->
         "waits"
     | Some (Timer { firings; _ }) -> string_of_int firings
-    | Some (Target { answer = Some _; _ } | Watch { fired = true; _ }) -> "1"
+    | Some
+        ( Target { answer = Some _; _ } | Watch { fired = true; _ } | Monitor { ended = Some _; _ } ) ->
+        "1"
   in
   String.concat " "
     (("[" ^ String.concat "," (List.map record ring) ^ "]") :: List.map slot (Slots.bindings slots))

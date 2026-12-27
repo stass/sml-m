@@ -80,25 +80,31 @@ val program :
   Typed_tree.program ->
   outcome
 
-(** A process that starts at [entry], a top-level binder: at [address], with a
-    mailbox of messages of the type [messages], or with none where its entry
-    takes a unit alone. *)
+(** What the processes of a class have in common: they start at [entry], a
+    top-level binder, with a mailbox of messages of the type [messages], or with
+    none where it takes a unit alone. *)
 type start = {
   app : int;  (** the number of its app, 0 to 65,535 *)
   codec : Message_codec.t;
   entry : Value_var.t;
-  address : Value.address;
-  devices : int option;  (** how many its process holds; none for a unit *)
   messages : Types.t option;
 }
 
-(** [process outcome ~step_bound start] is the process of [start] in the
-    program whose top level [outcome] is the evaluation of, which did not stop,
-    evaluated up to the first thing it does.  All it evaluates until its end
+(** What a process is handed beside its mailbox. *)
+type argument =
+  | Unit
+  | Devices of int  (** the record of so many *)
+  | Encoded of { ty : Types.t; bytes : string }
+      (** the argument of a spawn, as the bytes of a message of its type *)
+
+(** [process outcome ~step_bound start address argument] is the process of
+    [start] at [address] in the program whose top level [outcome] is the
+    evaluation of, which did not stop, evaluated up to the first thing it does.
+    All it evaluates until its end
     takes at most [step_bound] steps.  It holds nothing mutable that another
     process holds: a top-level value has no ref and no array, and a message
     reaches it as bytes. *)
-val process : outcome -> step_bound:int -> start -> process
+val process : outcome -> step_bound:int -> start -> Value.address -> argument -> process
 
 (** The constructor of [sendError] for a refusal; the span is of an internal error
     where there is none. *)
@@ -107,17 +113,16 @@ val send_error_constructor : Span.t -> Eval_types.refusal -> Constructor.t
 (** The constructor of [replyError] for a refusal, which is not [Full]. *)
 val reply_error_constructor : Span.t -> Eval_types.refusal -> Constructor.t
 
-(** Why a spawn started no process, in the order the reasons are looked for. *)
-type spawn_refusal = Argument_too_large | No_slot
-
 (** The constructor of [spawnError] for a refusal. *)
-val spawn_error_constructor : Span.t -> spawn_refusal -> Constructor.t
+val spawn_error_constructor : Span.t -> Eval_types.spawn_refusal -> Constructor.t
 
 (** The constructor of [buildError] for a refusal, likewise. *)
 val build_error_constructor : Span.t -> Writer.refusal -> Constructor.t
 
 (** The constructor of [sendError] that a program sees a refusal as. *)
 val refusal_name : Eval_types.refusal -> string
+
+val spawn_refusal_name : Eval_types.spawn_refusal -> string
 
 (** [describe_stop stopped] is one line that says why and where evaluation
     stopped: printable ASCII, without a newline. *)

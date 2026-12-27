@@ -5,14 +5,16 @@
  */
 
 /*
- * The engine, with the end of a process, what follows it and the firing of a
- * timer or a watch reported (app_record.h).
+ * The engine, with the end of a process, what follows it, the argument that a
+ * spawned one takes and the firing of a timer, a watch or a monitor reported
+ * (app_record.h).
  */
 
 #include "app_record.h"
 
 #define	smlm_peers_serve_timer	recorded_serve_timer
 #define	smlm_peers_serve_watch	recorded_serve_watch
+#define	smlm_peers_take_argument	recorded_take_argument
 #define	smlm_peers_end(peers, slot, end)				\
 	recorded_end((peers), (slot), (end))
 /* Its two uses each have the slot of the process that is called. */

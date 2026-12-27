@@ -98,6 +98,12 @@ type _ Effect.t +=
     }
       -> Mailbox.token Effect.t
   | Watch : { device : int; message : Value.t } -> Mailbox.token Effect.t
+  | Spawn_process : {
+      entry : Value_var.t;
+      argument : Value.t;
+    }
+      -> (Value.address, Eval_types.spawn_refusal) result Effect.t
+  | Monitor_process : { watched : Value.address; message : Value.t } -> Mailbox.token Effect.t
   | Cancel : Mailbox.token -> unit Effect.t
   | Look_up : { class_name : string } -> Value.address option Effect.t
       (** the process a service has *)
@@ -1004,11 +1010,12 @@ let send_error_constructor span refusal =
 let reply_error_constructor span refusal =
   constructor_named span Types.reply_error_datatype (refusal_name refusal)
 
-type spawn_refusal = Argument_too_large | No_slot
+let spawn_refusal_name : Eval_types.spawn_refusal -> string = function
+  | Argument_too_large -> "ArgTooLarge"
+  | No_slot -> "NoSlot"
 
 let spawn_error_constructor span refusal =
-  constructor_named span Types.spawn_error_datatype
-    (match refusal with Argument_too_large -> "ArgTooLarge" | No_slot -> "NoSlot")
+  constructor_named span Types.spawn_error_datatype (spawn_refusal_name refusal)
 
 let build_error_constructor span (refusal : Writer.refusal) =
   constructor_named span Types.build_error_datatype
@@ -1021,29 +1028,42 @@ let process_of run span =
   | Build_time | Program_entry ->
       Internal_error.at span "Eval: an operation on processes outside a process"
 
-(* The result of a send, whose error [error] gives of a refusal. *)
-let outcome_value run error : Eval_types.send_outcome -> Value.t = function
-  | Ok () -> constructed run Constructor.ok (Some unit)
+(* The result of an operation that gives [made] or, as [error] has it, a refusal. *)
+let outcome_value run ~made error : _ result -> Value.t = function
+  | Ok answer -> constructed run Constructor.ok (Some (made answer))
   | Error refusal ->
       constructed run Constructor.err (Some (constructed run (error refusal) None))
 
 let send run span destination message =
   ignore (process_of run span : Message_codec.t * Types.t option);
-  outcome_value run (send_error_constructor span) (Effect.perform (Send { destination; message }))
+  outcome_value run ~made:(Fun.const unit) (send_error_constructor span)
+    (Effect.perform (Send { destination; message }))
 
 let number n : Value.t = Integer (Exact.of_int n)
 
+let end_kind_value run span kind =
+  let number = (Isa.end_kind_info kind).number in
+  match List.nth_opt (Constructor.of_datatype Types.end_kind_datatype) number with
+  | Some con -> constructed run con None
+  | None -> Internal_error.at span "Eval: an end kind without a constructor"
+
 (* Where [item] came from.  The app is the only one that a run has, so it sent
    every message that is no firing.  The parts stand in label order. *)
-let origin_of run ~app (item : Mailbox.item) =
-  let of_kind (kind : Isa.origin_kind) parts =
-    constructed run (Constructor.of_origin_kind kind) (Some (tuple (List.map number parts)))
+let origin_of run span ~app (item : Mailbox.item) =
+  let of_parts (kind : Isa.origin_kind) parts =
+    constructed run (Constructor.of_origin_kind kind) (Some (tuple parts))
   in
+  let of_kind kind parts = of_parts kind (List.map number parts) in
   match item with
   | Message _ -> of_kind Origin_kind_peer [ app ]
   | Firing { token; missed; bytes = _ } -> of_kind Origin_kind_timer [ missed; token ]
   | Answer { token; bytes = _ } -> of_kind Origin_kind_reply [ token ]
   | Signal { token; bytes = _ } -> of_kind Origin_kind_device [ token ]
+  | End { token; ended; bytes = _ } ->
+      of_parts Origin_kind_monitor [ end_kind_value run span ended; number token ]
+
+let builder run home : Message_codec.builder =
+  { construct = constructed run; stamp = (fun () -> stamp run); home }
 
 (* The message at the head of the mailbox, made of its bytes at [home].  The
    mailbox is that of the process that runs, the only one it has a value of.
@@ -1057,20 +1077,18 @@ let receive_by run span home ~origin ~deadline ~closes mailbox =
   | Build_time | Program_entry | App_process { messages = None; _ } ->
       Internal_error.at span "Eval: a receive in a process without a mailbox"
   | App_process { app; codec; messages = Some messages } ->
-      let builder : Message_codec.builder =
-        { construct = constructed run; stamp = (fun () -> stamp run); home }
-      in
       let received (item : Mailbox.item) : Value.t =
         let bytes =
           match item with
           | Message bytes
           | Firing { bytes; _ }
           | Answer { bytes; _ }
-          | Signal { bytes; _ } ->
+          | Signal { bytes; _ }
+          | End { bytes; _ } ->
               bytes
         in
-        let message = Message_codec.decode codec builder messages bytes in
-        if origin then tuple [ message; origin_of run ~app item ] else message
+        let message = Message_codec.decode codec (builder run home) messages bytes in
+        if origin then tuple [ message; origin_of run span ~app item ] else message
       in
       Option.map received (Effect.perform (Receive { deadline; closes }))
 
@@ -1194,6 +1212,23 @@ let watch run span arg : Value.t =
       number (Effect.perform (Watch { device = device_place span device; message }))
   | _ -> not_a span "a triple"
 
+let address_value address : Value.t = Process (Address address)
+
+let spawn run span entry argument =
+  ignore (process_of run span : Message_codec.t * Types.t option);
+  outcome_value run ~made:address_value (spawn_error_constructor span)
+    (Effect.perform (Spawn_process { entry; argument }))
+
+let monitor run span arg : Value.t =
+  ignore (process_of run span : Message_codec.t * Types.t option);
+  match Iarray.to_list (record_fields span arg) with
+  | [ watched; mailbox; message ] -> (
+      ignore (own_address_of span mailbox : Value.address);
+      match process_name_of span watched with
+      | Address watched -> number (Effect.perform (Monitor_process { watched; message }))
+      | Class _ | Mailbox _ | Device _ | Reply_target _ -> not_a span "the address of a process")
+  | _ -> not_a span "a triple"
+
 let token_of span value =
   match Exact.to_small_int (integer_of span value) with
   | Some token -> token
@@ -1215,7 +1250,8 @@ let reply run span arg =
   let target, message = operands span arg in
   match process_name_of span target with
   | Reply_target target ->
-      outcome_value run (reply_error_constructor span) (Effect.perform (Reply { target; message }))
+      outcome_value run ~made:(Fun.const unit) (reply_error_constructor span)
+        (Effect.perform (Reply { target; message }))
   | Class _ | Address _ | Mailbox _ | Device _ -> not_a span "a reply address"
 
 let whereis run span service =
@@ -1224,7 +1260,7 @@ let whereis run span service =
   | To_process _ -> not_a span "a service"
   | To_service { class_name } ->
       let found = Effect.perform (Look_up { class_name }) in
-      option_value run (Option.map (fun address : Value.t -> Process (Address address)) found)
+      option_value run (Option.map address_value found)
 
 (* A named primitive's value.  [apply f x] applies a function value, for
    the primitives that take a function, [Vector.tabulate],
@@ -1331,7 +1367,7 @@ let named_result run ~apply span (named : Primitive.named) arg : Value.t =
   | Process_sleep -> sleep_past run span (integer_of span arg)
   | Device_operation call -> call_device run ~apply span call arg
   | Process_watch -> watch run span arg
-  | Process_monitor -> stop_at span (Unsupported Monitored_process)
+  | Process_monitor -> monitor run span arg
   | Process_send_after -> register run span ~repeats:false arg
   | Process_send_every -> register run span ~repeats:true arg
   | Process_cancel | Reply_cancel ->
@@ -1459,7 +1495,7 @@ let primitive_result run ~apply span (primitive : Primitive.t) arg =
   match primitive with
   | Overloaded overload -> overload_result run span overload arg
   | Named named -> named_result run ~apply span named arg
-  | Spawn _ -> stop_at span (Unsupported Spawned_process)
+  | Spawn { entry } -> spawn run span entry arg
   | Service _ -> not_a span "a function"
 
 (* Patterns: [matches pat value scope] is [scope] with the binders of [pat]
@@ -2133,6 +2169,22 @@ let progress body : Eval_types.process =
                       message;
                       resume = Effect.Deep.continue rest;
                       abandon = (fun () -> abandoned rest) })
+          | Spawn_process { entry; argument } ->
+              Some
+                (fun rest ->
+                  Eval_types.Spawns
+                    { entry;
+                      argument;
+                      resume = Effect.Deep.continue rest;
+                      abandon = (fun () -> abandoned rest) })
+          | Monitor_process { watched; message } ->
+              Some
+                (fun rest ->
+                  Eval_types.Monitors
+                    { watched;
+                      message;
+                      resume = Effect.Deep.continue rest;
+                      abandon = (fun () -> abandoned rest) })
           | Expect ->
               Some
                 (fun rest ->
@@ -2167,12 +2219,12 @@ type start = {
   app : int;
   codec : Message_codec.t;
   entry : Value_var.t;
-  address : Value.address;
-  devices : int option;
   messages : Types.t option;
 }
 
-let process (outcome : outcome) ~step_bound { app; codec; entry; address; devices; messages } =
+type argument = Unit | Devices of int | Encoded of { ty : Types.t; bytes : string }
+
+let process (outcome : outcome) ~step_bound { app; codec; entry; messages } address argument =
   let span = Value_var.span entry in
   let run =
     start (App_process { app; codec; messages }) { next_stamp = outcome.stamps_drawn } step_bound
@@ -2181,10 +2233,11 @@ let process (outcome : outcome) ~step_bound { app; codec; entry; address; device
     match messages with
     | Some _ ->
         let argument =
-          match devices with
-          | None -> unit
-          | Some count ->
+          match argument with
+          | Unit -> unit
+          | Devices count ->
               tuple (List.init count (fun place : Value.t -> Process (Device place)))
+          | Encoded { ty; bytes } -> Message_codec.decode codec (builder run Global) ty bytes
         in
         tuple [ argument; Process (Mailbox address) ]
     | None -> unit
@@ -2222,8 +2275,6 @@ let describe_unsupported (unsupported : unsupported) =
       "a region block, which build-time evaluation may not run (open the \
        region in the process that uses it)"
   | Device_outside_app -> "an operation of a device outside an app"
-  | Spawned_process -> "a process that the program starts, which the evaluator does not model"
-  | Monitored_process -> "a monitor of a process, which the evaluator does not model"
   | Clock_outside_app ->
       "a reading of the clock outside the processes of an app, where the clock has no value"
 

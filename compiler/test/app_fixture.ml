@@ -107,6 +107,7 @@ let slots_text addresses =
 
 let owed_text : App_run.choice -> string = function
   | Start { slot; _ } -> Printf.sprintf "start %d" slot
+  | Tell { process = { slot; _ }; token } -> Printf.sprintf "tell %d of %d" slot token
   | Clean { slot; _ } -> Printf.sprintf "clean %d" slot
   | Begin { slot; _ } -> Printf.sprintf "begin %d" slot
   | Halt { slot; _ } -> Printf.sprintf "halt %d" slot
@@ -143,7 +144,7 @@ let ending_text : App_run.ending -> string = function
 let rec run_out app choices =
   let run = App_run.run app choices in
   let is_cleanup = function
-    | App_run.Clean _ -> true
+    | App_run.Clean _ | Tell _ -> true
     | Turn _ | Observe _ | Fire _ | Signal _ | Start _ | Begin _ | Halt _ | Restart | Stop -> false
   in
   match run.ending with
@@ -154,7 +155,7 @@ let rec run_out app choices =
 let text_of ({ events; ending } : App_run.run) =
   let tells : App_run.event -> bool = function
     | Cleaned { begins_at = None; _ } -> false
-    | Cleaned { begins_at = Some _; _ } | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Began _ | Halted _
+    | Cleaned { begins_at = Some _; _ } | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Told _ | Began _ | Halted _
     | Restarted _ | Stopped_by_host ->
         true
   in

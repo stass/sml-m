@@ -6,10 +6,10 @@
 
 /*
  * What the processes of an app do that another process can tell: each send,
- * reply, receive, wait given up, instant, end of a sleep, timer registered,
- * reply target opened, either canceled, look-up of a service and end, and each
- * firing of a timer, in the order the engine took them, one line each on the
- * standard output (app_runner.c states the lines).
+ * reply, receive, wait given up, instant, end of a sleep, spawn, timer or
+ * monitor registered, reply target opened, registration canceled, look-up of a
+ * service and end, and each firing, in the order the engine took them, one line
+ * each on the standard output (app_runner.c states the lines).
  *
  * The functions stand between the steps and the processes' peers: each does
  * what the function of peers.h that it is named after does, by calling it,
@@ -59,6 +59,21 @@ uint64_t	recorded_instant(const smlm_peers_t *peers, uint32_t slot,
     uint32_t slot, smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
     const uint32_t *message, uint32_t *at);
 
+/*
+ * The slot that a spawn takes and waits for, and the outcome of each spawn.
+ */
+[[nodiscard]] smlm_spawning_t	recorded_spawn(const smlm_peers_t *peers,
+    uint32_t slot, smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at);
+
+/* The argument of a spawned process, once it has taken all of it. */
+[[nodiscard]] smlm_receipt_t	recorded_take_argument(
+    const smlm_peers_t *peers, uint32_t slot);
+
+[[nodiscard]] smlm_enrollment_t	recorded_monitor(const smlm_peers_t *peers,
+    uint32_t slot, smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at);
+
 [[nodiscard]] bool	recorded_expect(const smlm_peers_t *peers, uint32_t slot,
     uint32_t *to);
 
@@ -93,7 +108,10 @@ void		recorded_serve_watch(const smlm_peers_t *peers,
 void		recorded_call(const smlm_peers_t *peers,
     const smlm_process_slot_t *s, smlm_fuel_t fuel);
 
-/* A unit of the cleanup of the slot numbered slot; the last is a line. */
+/*
+ * A unit of the cleanup of the slot numbered slot: each monitor that it fires is a
+ * line, and so is the last unit.
+ */
 [[nodiscard]] bool	recorded_clean(const smlm_peers_t *peers, uint32_t slot,
     const smlm_code_t *code);
 

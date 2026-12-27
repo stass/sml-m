@@ -18,6 +18,8 @@
 #define	smlm_peers_receive_by	recorded_receive_by
 #define	smlm_peers_timer	recorded_timer
 #define	smlm_peers_watch	recorded_watch
+#define	smlm_peers_spawn	recorded_spawn
+#define	smlm_peers_monitor	recorded_monitor
 #define	smlm_peers_expect	recorded_expect
 #define	smlm_peers_reply	recorded_reply
 #define	smlm_peers_cancel	recorded_cancel

@@ -4,14 +4,15 @@
    every act of every process: the bytes of each message, the outcome of each
    send, what each look-up found, and each process's return or fault.
 
-     app_differential RUNNERS_DIR APPS_DIR DEVICE_APPS_DIR NOTE WORK_DIR
+     app_differential RUNNERS_DIR APPS_DIR DEVICE_APPS_DIR NOTE WALKTHROUGH WORK_DIR
 
    The apps of APPS_DIR (runtime/test/apps/), each a source and its manifest, are
    among them, and those of DEVICE_APPS_DIR (runtime/test/device_apps/), which
    take a device: the runners here have a driver for it, and the boards' test
    firmware, which holds each app of APPS_DIR, has none.  So are the programs
    that NOTE, a note for programmers, shows
-   (App_programs.of_note).  A program runs under each dispatch strategy, with
+   (App_programs.of_note), and those of WALKTHROUGH that start processes
+   (App_programs.of_walkthrough).  A program runs under each dispatch strategy, with
    a collection at every collection point, in large and small grants and in
    single steps, and built with choices of the compiler off.  The schedules
    differ, so what does not depend on one is compared between the runs as
@@ -62,6 +63,18 @@ let act_of_line classes line =
     | Some (stated : Manifest.process_class) -> stated.name
     | None -> bad ()
   in
+  let end_kind text =
+    match Isa.end_kind_of_number (number text) with Some kind -> kind | None -> bad ()
+  in
+  let spawned : _ -> App_run.spawned = function
+    | [ "no_slot" ] -> Began_none No_slot
+    | [ "too_large" ] -> Began_none Argument_too_large
+    | [ slot; generation; hex ] -> (
+        match bytes_of_hex hex with
+        | Some bytes -> Began_with { process = address slot generation; bytes }
+        | None -> bad ())
+    | _ -> bad ()
+  in
   let sent : _ -> App_run.sent = function
     | [ "full"; _ ] -> Refused Full
     | [ "closed" ] -> Refused Closed
@@ -91,6 +104,11 @@ let act_of_line classes line =
       { event =
           Fired
             { process = address slot generation; token = number token; count = number count };
+        found_no_room = None }
+  | [ "told"; slot; generation; token; kind ] ->
+      { event =
+          Told
+            { process = address slot generation; token = number token; ended = end_kind kind };
         found_no_room = None }
   | [ "signaled"; slot; generation; device; token ] ->
       { event =
@@ -145,6 +163,19 @@ let act_of_line classes line =
         | [ "signal"; token; hex ] -> (
             match bytes_of_hex hex with
             | Some bytes -> Received_signal { token = number token; bytes }
+            | None -> bad ())
+        | [ "takes"; slot ] -> Took_slot (number slot)
+        | "spawned" :: class_number :: answer -> (
+            match List.nth_opt classes (number class_number) with
+            | Some (stated : Manifest.process_class) ->
+                Spawned { class_name = stated.name; spawned = spawned answer }
+            | None -> bad ())
+        | [ "monitored"; slot; generation; token ] ->
+            Monitored { watched = address slot generation; token = number token }
+        | [ "ended"; token; kind; hex ] -> (
+            match bytes_of_hex hex with
+            | Some bytes ->
+                Received_end { token = number token; ended = end_kind kind; bytes }
             | None -> bad ())
         | [ "removed" ] -> Removed_marker
         | [ "registered"; token; due ] ->
@@ -286,15 +317,22 @@ let recorded ~runners ~image classes run = record_of classes (output_of ~runners
 
 (* ---- What must hold of a record ---- *)
 
+(* Slots are numbered through the classes that start processes, in order, and then
+   through those that a program spawns. *)
+let in_slot_order classes =
+  let started, spawned =
+    List.partition (fun (stated : Manifest.process_class) -> stated.start > 0) classes
+  in
+  started @ spawned
+
 (* The bytes of each slot's ring for messages, without those set aside for the
-   markers of its registrations.  Slots are numbered through the classes that
-   start processes, in order. *)
+   markers of its registrations. *)
 let rings classes =
   List.concat_map
     (fun (stated : Manifest.process_class) ->
       let aside = Image.marker_bytes * Option.value stated.registrations ~default:0 in
-      List.init stated.start (fun _ -> Option.value stated.mailbox_bytes ~default:0 - aside))
-    classes
+      List.init stated.slots (fun _ -> Option.value stated.mailbox_bytes ~default:0 - aside))
+    (in_slot_order classes)
 
 let record_bytes message = Image.record_framing_bytes + ((message + 3) / 4 * 4)
 
@@ -308,18 +346,20 @@ let mailboxes_hold ({ manifest = { classes; _ }; _ } : App_programs.t) lines =
     | To_service { class_name } ->
         let rec from slot = function
           | (stated : Manifest.process_class) :: rest ->
-              if stated.name = class_name then slot else from (slot + stated.start) rest
+              if stated.name = class_name then slot else from (slot + stated.slots) rest
           | [] -> fail "no class %s" class_name
         in
-        from 0 classes
+        from 0 (in_slot_order classes)
   in
   let used slot = Queue.fold (fun sum bytes -> sum + bytes) 0 queues.(slot) in
+  let enters index slot message =
+    Queue.add (record_bytes (String.length message)) queues.(slot);
+    if used slot > rings.(slot) then fail "event %d enters a mailbox with no room" index
+  in
   let step index (process : Value.address) (act : App_run.act) found_no_room =
     match act with
-    | Sent { destination; sent = Delivered message } ->
-        let slot = slot_of destination in
-        Queue.add (record_bytes (String.length message)) queues.(slot);
-        if used slot > rings.(slot) then fail "event %d enters a mailbox with no room" index
+    | Sent { destination; sent = Delivered message } -> enters index (slot_of destination) message
+    | Spawned { spawned = Began_with { process; bytes }; _ } -> enters index process.slot bytes
     | Sent { destination; sent = Refused Full } ->
         let slot = slot_of destination in
         let bytes = record_bytes (Option.value found_no_room ~default:0) in
@@ -330,15 +370,21 @@ let mailboxes_hold ({ manifest = { classes; _ }; _ } : App_programs.t) lines =
     | Sent { sent = Refused (Closed | Too_large); _ } | Looked_up _ | Gave_up | Slept | Called _
     | Opened _ | Closed _ | Made_instant _
     | Received_from_timer _ | Received_answer _ | Received_signal _ | Watched _ | Expected _ | Replied _ | Removed_marker
+    | Took_slot _ | Spawned { spawned = Began_none _; _ } | Monitored _ | Received_end _
     | Registered _ | Canceled _ ->
         ()
+  in
+  let started_slots =
+    List.fold_left (fun sum (stated : Manifest.process_class) -> sum + stated.start) 0 classes
   in
   List.iteri
     (fun index { event; found_no_room } ->
       match event with
       | Acted { process; act } -> step index process act found_no_room
       | Halted process -> Queue.clear queues.(process.slot)
-      | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Restarted _
+      (* A spawned process takes its argument, the first record of its ring. *)
+      | Started { slot; _ } when slot >= started_slots -> ignore (Queue.pop queues.(slot))
+      | Observed _ | Fired _ | Signaled _ | Told _ | Started _ | Cleaned _ | Began _ | Restarted _
       | Stopped_by_host ->
           ())
     lines
@@ -348,7 +394,8 @@ let mailboxes_hold ({ manifest = { classes; _ }; _ } : App_programs.t) lines =
 let acts_of slot (events : App_run.event list) =
   List.filter
     (function
-      | App_run.Acted { process; _ } | Fired { process; _ } | Signaled { process; _ } ->
+      | App_run.Acted { process; _ } | Fired { process; _ } | Signaled { process; _ }
+      | Told { process; _ } ->
           process.slot = slot
       | Observed _ | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _ | Stopped_by_host ->
           false)
@@ -375,6 +422,7 @@ let orders (events : App_run.event list) =
     | Called _ | Opened _ | Closed _ | Made_instant _ | Slept | Gave_up | Received _
     | Sent { destination = To_process _ | To_service _; sent = Delivered _ | Refused _ }
     | Received_from_timer _ | Received_answer _ | Received_signal _ | Watched _ | Expected _ | Replied _ | Removed_marker
+    | Took_slot _ | Spawned _ | Monitored _ | Received_end _
     | Registered _ | Canceled _ | Looked_up _ | Returned | Faulted _ ->
         (clock, limit, arrived, said)
   in
@@ -382,7 +430,7 @@ let orders (events : App_run.event list) =
     match event with
     | Observed clock -> (clock, limit, arrived, said)
     | Acted { process; act } -> acted state process.slot act
-    | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _
+    | Fired _ | Signaled _ | Told _ | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _
     | Stopped_by_host ->
         state
   in
@@ -403,7 +451,7 @@ let at_the_stop app (events : App_run.event list) =
   let has_halted halted : App_run.event -> bool = function
     | Halted _ -> true
     | Restarted _ -> false
-    | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _
+    | Acted _ | Observed _ | Fired _ | Signaled _ | Told _ | Started _ | Cleaned _ | Began _
     | Stopped_by_host ->
         halted
   in
@@ -623,7 +671,8 @@ let seeds =
     "timeout_leaves_target"; "any_serial"; "watch_owes_nothing";
     "ring_stays"; "discards_uncounted"; "serial_afresh"; "wait_constant"; "allowance_short";
     "wall_clock"; "alive_from_beginning"; "charged_to_all"; "app_wait_from_fault";
-    "stop_keeps_restart" ]
+    "stop_keeps_restart"; "no_slot_in_cleanup"; "slot_before_size"; "argument_left_out";
+    "late_monitor_waits"; "slot_kept" ]
 
 (* The first program whose comparison finds the runner's fault, and what it
    finds.  One that the fault keeps from its end says nothing, and neither does a
@@ -698,7 +747,8 @@ let least_exchanging = generated_programs * 6 / 10
 
 let () =
   let runners = Sys.argv.(1) and note = Sys.argv.(4) in
-  let directories = [ Sys.argv.(2); Sys.argv.(3) ] and work_dir = Sys.argv.(5) in
+  let directories = [ Sys.argv.(2); Sys.argv.(3) ] and walkthrough = Sys.argv.(5) in
+  let work_dir = Sys.argv.(6) in
   let failures = ref 0 in
   let failed name text =
     incr failures;
@@ -707,8 +757,11 @@ let () =
   let total = { runs = 0; events = 0; said = [] } in
   let written =
     App_programs.written @ App_programs.timed @ App_programs.timers
-    @ App_programs.origins @ App_programs.restarts @ App_programs.replies @ App_programs.kinds @ App_programs.lent
-    @ App_programs.of_note (read_file note) @ List.concat_map of_directory directories
+    @ App_programs.origins @ App_programs.restarts @ App_programs.spawns
+    @ App_programs.replies @ App_programs.kinds @ App_programs.lent
+    @ App_programs.of_note (read_file note)
+    @ App_programs.of_walkthrough (read_file walkthrough)
+    @ List.concat_map of_directory directories
   in
   List.iter
     (fun (program : App_programs.t) ->
@@ -737,7 +790,7 @@ let () =
     (fun (program : App_programs.t) ->
       try run_program ~runs:stopped_runs ~runners ~work_dir ~builds:[ List.hd builds ] stopped program
       with Failed text -> failed (program.name ^ ", stopped") text)
-    App_programs.restarts;
+    (App_programs.restarts @ App_programs.spawns);
   if not (says stopped stopped_in_the_wait) then failed "stopped runs" "none stops an app that waits";
   let state = Random.State.make [| seed |] in
   let built = ref 0 and refused = ref 0 and exchanging = ref 0 in

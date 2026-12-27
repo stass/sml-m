@@ -52,6 +52,13 @@ val origins : t list
     spent or for ever. *)
 val restarts : t list
 
+(** The programs that start processes and learn how they end: every slot in use, a
+    slot that is still in its cleanup and who has it then, an argument above the
+    limit and one of each layout, a process that starts its own class, monitors that
+    are canceled, late, two on one process and one too many, and a restart of the app
+    around them, also while a spawn waits. *)
+val spawns : t list
+
 (** A question that two processes answer, and one that its process answers
     itself. *)
 val answers_of_two : t
@@ -73,3 +80,7 @@ val copied_line : t
     order.  [Failure] where the headings with programs are not the ones known
     here, each with its process classes and the acts it shows. *)
 val of_note : string -> t list
+
+(** [of_walkthrough note] is the programs of the walkthrough, whose text is [note],
+    that start processes and come to rest. *)
+val of_walkthrough : string -> t list

@@ -73,7 +73,8 @@ M0 in progress (repo + skeletons). Today:
   (`smlm_slot_restart_entry`): never write `timers_end - 1`. From an image in a
   test: `p.restarts` of `timed_programs.h`, `smlm_sample_restarting_app`. Test
   `test_restarts.c`; model `spec/lifecycle/restarts.dl`; example `examples/restart`,
-  run in logical time by `apps.rb` `restart_example`.
+  run in logical time by `apps.rb` `restart_example` (spawns + monitors:
+  `examples/sparks`, `sparks_example`).
 * Restart of a whole app (`on_fault = "restart-app"`): `end_process` halts it with
   `restarting` set; `leave_empty` (engine.c), called once for each slot by its halt
   tranche or its last cleanup unit, prepares the slot's next process + marks its
@@ -1421,7 +1422,7 @@ each test's comment names its seed).
   argument other than unit = `Process_entry.Spawned_process`. Tests `test_spawns`; programs
   that run: `end_to_end/apps.rb` (`spawning`). `Process.monitor` = `Primitive.Process_monitor`,
   by the pattern of `Process_watch` but counted as a registration (`Primitive.registers`) ->
-  `Core_ir.Monitor` -> MONITOR; the evaluator refuses it (`Monitored_process`); its origin =
+  `Core_ir.Monitor` -> MONITOR; its origin =
   `Types.origin_argument` (`endKind` = spec/isa `end_kind`, spelled by `Types.spelled`); programs
   that run: `apps.rb` `programs_that_monitor`. A mailbox = `Types.builtin`
   `Mailbox`: no leaf (`Mono.spread_constructed`), no expression makes one,
@@ -1461,7 +1462,7 @@ each test's comment names its seed).
   resumed once or `abandon`ed (its stack leaks otherwise) -> replay by a
   fresh `run`, never by keeping a state. `Message_codec` = value <-> bytes by the
   receiver's mailbox type, on purpose not by `Codec_table`; a mailbox holds
-  bytes, so nothing is shared. Slots by class order, generation 0, services
+  bytes, so nothing is shared. Slots by class order, the started classes first (`seats`), generation 0, services
   by class order. Source text -> app: `test/app_fixture.ml` (lib
   `app_testing`). Tests: `test/test_app_run.ml` (`every_run` = all
   interleavings). Trap: the message check is `Driver`'s; `App_run` stops
@@ -1481,6 +1482,15 @@ each test's comment names its seed).
   gives. `Restart_rule` = history + wait, pure, held to `spec/lifecycle/restarts.dl` by
   `test/test_restart_rule.ml` over `restart_facts.txt`. Tests:
   `test/test_app_restart.ml`; elsewhere `App_fixture.run_out` adds the cleanups.
+  Spawns, monitors: acts `Took_slot` (the walk ended at a slot in its cleanup: the spawn's
+  until it commits; `live.taken`), `Spawned`, `Monitored`, `Received_end`; `NoSlot`, the slot
+  + the generation are derived, never taken from the record. A spawned process owes `Start`
+  = its argument is out of its mailbox (`HeapLimit` before that is the one resource fault
+  it can have); an ended one owes `Tell` for each monitor on it before `Clean`
+  (`App_run.untold`). Tests `ends_and_starts` in `test_app_run.ml`; compiled:
+  `App_programs.spawns`, `of_walkthrough` (docs/design/19's programs; `walked` = classes +
+  `shows` by heading; all of them are built w/ their project files in `apps.rb`,
+  `walkthrough_built`). A spawned class there states its ring: the harness knows no default.
   `basis/process.sml` holds `Time` + `Process` (one hidden structure knows what
   a duration + an instant are); `receiveUntil` = a loop nested in the function, not
   the function calling itself w/ `take`, so that `take` becomes code (test_message_steps
@@ -1564,8 +1574,9 @@ each test's comment names its seed).
   lines `clock N`, `S G instant N`, `S G gave_up`, `S G slept`; of timers `S G registered TOKEN DUE`,
   `S G canceled TOKEN`, of replies `S G expected WORD SERIAL TOKEN`, `S G reply WORD SERIAL
   ANSWER`, `S G answer TOKEN BYTES`, `fired S G TOKEN COUNT` (`smlm_peers_serve_timer`), `S G tick
-  TOKEN MISSED BYTES`, `S G removed`; of ends `S G cleaned COUNT [TICKS]` (after every end),
-  `S G begun`, `S G started` (class that restarts), `S G halted`, of the app `restarted DUE S G ...`
+  TOKEN MISSED BYTES`, `S G removed`; of spawns + monitors `S G takes SLOT`, `S G spawned CLASS ...`,
+  `S G monitored S G TOKEN`, `told S G TOKEN KIND`, `S G ended TOKEN KIND BYTES`; of ends `S G cleaned COUNT [TICKS]` (after every end),
+  `S G begun`, `S G started` (class that restarts, or a spawned process has its argument), `S G halted`, of the app `restarted DUE S G ...`
   (`recorded_restart`) + `stopped` (5th argument STOP = clock value; `stopped_runs`); a program that leaves a repeating timer to a
   process that never ends is `cut`, which fails: cancel it or return; a program w/ "Time." in its text
   runs `paced_runs` too, and `orders` names the order of answer, deadline and turn.

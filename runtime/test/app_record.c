@@ -31,7 +31,8 @@ static uint32_t		service_named;
  * it is taken.  Where a registration delivers it, token is that one's, missed
  * counts the firings that the message stands for beyond the first, answers says
  * that it answers a reply target, signals that a device's watch gave it, and
- * tells that it is a monitor's, of a process that ended as ended says.
+ * tells that it is a monitor's, of a process that ended as ended says, the number
+ * of an end kind.
  */
 typedef struct message_copy message_copy_t;
 struct message_copy {
@@ -369,6 +370,84 @@ recorded_watch(const smlm_peers_t *peers, uint32_t slot,
 	return (how);
 }
 
+smlm_enrollment_t
+recorded_monitor(const smlm_peers_t *peers, uint32_t slot,
+    smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at)
+{
+	const uint32_t watched[] = { at[0], at[1] };
+	const smlm_enrollment_t how = smlm_peers_monitor(peers, slot, objects,
+	    pc, descriptor, message, at);
+
+	if (how == SMLM_ENROLLED) {
+		print_actor(peers, slot);
+		printf("monitored %" PRIu32 " %" PRIu32 " %" PRIu32 "\n",
+		    watched[0], watched[1], *at);
+	}
+	return (how);
+}
+
+/* The outcome of a spawn into the class of the number class. */
+static void
+print_spawned(const smlm_peers_t *peers, uint32_t class, const uint32_t *at)
+{
+	message_copy_t copy;
+
+	printf("spawned %" PRIu32 " ", class);
+	switch (at[0]) {
+	case SMLM_ISA_SPAWN_OUTCOME_STARTED:
+		/* The ring was empty, so the argument is its head. */
+		if (!copy_head(&peers->slots[at[1]].inbox->mailbox, &copy)) {
+			puts("nothing");
+			break;
+		}
+		printf("%" PRIu32 " %" PRIu32 " ", at[1], at[2]);
+		print_message(&copy);
+		break;
+	case SMLM_ISA_SPAWN_OUTCOME_NO_SLOT:
+		puts("no_slot");
+		break;
+	case SMLM_ISA_SPAWN_OUTCOME_TOO_LARGE:
+		puts("too_large");
+		break;
+	default:
+		printf("outcome_%" PRIu32 "\n", at[0]);
+		break;
+	}
+}
+
+smlm_spawning_t
+recorded_spawn(const smlm_peers_t *peers, uint32_t slot,
+    smlm_objects_t *objects, uint32_t pc, uint32_t descriptor,
+    const uint32_t *message, uint32_t *at)
+{
+	const uint32_t class = at[0];
+	const bool waited = peers != NULL && peers->slots[slot].taken != 0;
+	const smlm_spawning_t how = smlm_peers_spawn(peers, slot, objects, pc,
+	    descriptor, message, at);
+
+	if (how == SMLM_SPAWNING_DONE) {
+		print_actor(peers, slot);
+		print_spawned(peers, class, at);
+	} else if (how == SMLM_SPAWNING_GIVES_UP && !waited) {
+		print_actor(peers, slot);
+		printf("takes %" PRIu32 "\n", peers->slots[slot].taken - 1);
+	}
+	return (how);
+}
+
+smlm_receipt_t
+recorded_take_argument(const smlm_peers_t *peers, uint32_t slot)
+{
+	const smlm_receipt_t receipt = smlm_peers_take_argument(peers, slot);
+
+	if (receipt == SMLM_RECEIPT_TAKEN) {
+		print_actor(peers, slot);
+		puts("started");
+	}
+	return (receipt);
+}
+
 bool
 recorded_expect(const smlm_peers_t *peers, uint32_t slot, uint32_t *to)
 {
@@ -506,12 +585,59 @@ recorded_call(const smlm_peers_t *peers, const smlm_process_slot_t *s,
 	puts("started");
 }
 
+/* Whether the registration slot numbered i of r has a monitor that has fired. */
+static bool
+has_told(const smlm_registrations_t *r, uint32_t i)
+{
+	const smlm_registration_t *registration = &r->slots[i];
+
+	return (registration->open && registration->firings != 0 &&
+	    registration->kind == SMLM_REGISTRATION_MONITOR);
+}
+
+/*
+ * Notes in told which monitors of the app have fired, one entry for each of its
+ * registration slots, and with print says each that told does not have.
+ */
+static void
+note_told(const smlm_peers_t *peers, bool *told, bool print)
+{
+	const smlm_registrations_t *r;
+	smlm_firing_t firing;
+	uint32_t number = 0;
+
+	for (uint32_t slot = 0; slot < peers->slot_count; slot++) {
+		if (peers->slots[slot].inbox == NULL)
+			continue;
+		r = &peers->slots[slot].inbox->registrations;
+		for (uint32_t i = 0; i < r->count; i++, number++) {
+			if (print && has_told(r, i) && !told[number] &&
+			    smlm_registrations_firing(r, i, &firing))
+				printf("told %" PRIu32 " %" PRIu32 " %" PRIu32
+				    " %" PRIu32 "\n", slot,
+				    peers->slots[slot].generation, firing.token,
+				    (uint32_t)firing.ended);
+			told[number] = has_told(r, i);
+		}
+	}
+}
+
 bool
 recorded_clean(const smlm_peers_t *peers, uint32_t slot, const smlm_code_t *code)
 {
 	const smlm_process_slot_t *s = &peers->slots[slot];
+	static bool *told;
+	bool more;
 
-	if (smlm_peers_clean(peers, slot, code))
+	if (told == NULL)
+		told = calloc(peers->slots[peers->slot_count - 1].registrations_end +
+		    1u, sizeof(*told));
+	if (told == NULL)
+		abort();
+	note_told(peers, told, false);
+	more = smlm_peers_clean(peers, slot, code);
+	note_told(peers, told, true);
+	if (more)
 		return (true);
 	/* The end has advanced the generation. */
 	printf("%" PRIu32 " %" PRIu32 " cleaned %" PRIu32, slot,

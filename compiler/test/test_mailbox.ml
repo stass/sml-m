@@ -128,7 +128,7 @@ let head mailbox =
   | Item (Message bytes, rest) -> ("message " ^ bytes, rest)
   | Item (Firing { missed; _ }, rest) ->
       ("firing " ^ string_of_int (counted (missed + 1)), rest)
-  | Item ((Answer _ | Signal _), rest) -> ("firing 1", rest)
+  | Item ((Answer _ | Signal _ | End _), rest) -> ("firing 1", rest)
 
 (* The mailbox after a step of the kind [kind] on the slot [src], none for 0. *)
 let after mailbox ~kind ~src ~serial ~size ~count =
@@ -270,6 +270,32 @@ let undelivered () =
   Alcotest.(check string) "the next process's mailbox" "[] free free free free"
     (Mailbox.describe (counts "nothing" 0 (Mailbox.successor mailbox)))
 
+(* A monitor delivers its message once, with the first end that it is told of. *)
+let monitors () =
+  let watched : Value.address = { slot = 3; generation = 0 } in
+  let monitor mailbox ended bytes = Option.get (Mailbox.monitor mailbox ~watched ~ended bytes) in
+  let waits, mailbox = monitor (Mailbox.empty ~registrations:2) None "a" in
+  let late, mailbox = monitor mailbox (Some Isa_types.End_kind_already_ended) "b" in
+  Alcotest.(check string) "one waits and one has fired" "[M1] waits 1" (Mailbox.describe mailbox);
+  Alcotest.(check bool) "no slot is left" true
+    (Mailbox.monitor mailbox ~watched ~ended:None "c" = None);
+  let waiting = Alcotest.check (Alcotest.list Alcotest.int) in
+  waiting "who waits for the process" [ waits ] (Mailbox.waiting_for mailbox watched);
+  waiting "and for the next one of its slot" []
+    (Mailbox.waiting_for mailbox { watched with generation = 1 });
+  let told token mailbox = Mailbox.tell mailbox token Isa_types.End_kind_returned in
+  Alcotest.(check bool) "one that has fired is told nothing" true (told late mailbox = None);
+  let mailbox = Option.get (told waits mailbox) in
+  Alcotest.(check bool) "nor is one told twice" true (told waits mailbox = None);
+  match Mailbox.head mailbox with
+  | Item (item, rest) ->
+      Alcotest.(check bool) "the late monitor's message" true
+        (item = End { token = late; ended = End_kind_already_ended; bytes = "b" });
+      Alcotest.(check string) "the first is taken" "[M0] 1 free" (Mailbox.describe rest);
+      Alcotest.(check string) "a canceled one leaves its place" "[M0] free free"
+        (Mailbox.describe (Mailbox.cancel rest waits))
+  | Dead_marker _ | Empty -> Alcotest.fail "the late monitor's message is not at the head"
+
 let () =
   Alcotest.run "mailbox"
     [
@@ -283,4 +309,5 @@ let () =
             Alcotest.test_case "every kind" `Quick every_kind;
           ] );
       ("an end", [ Alcotest.test_case "what nobody received" `Quick undelivered ]);
+      ("monitors", [ Alcotest.test_case "told once" `Quick monitors ]);
     ]

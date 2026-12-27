@@ -1,8 +1,8 @@
 (** Mailbox: the ring and the registration slots of one process, as values.
 
     The ring holds its records in arrival order: a peer's message, or the marker
-    of a registration slot whose timer fired, whose reply target was answered or
-    whose device signaled.
+    of a registration slot whose timer fired, whose reply target was answered,
+    whose device signaled or whose monitor was told of an end.
     A slot has one marker at most, and the marker of a registration that ended
     stays, dead, until a receive meets it or a later registration of the slot
     fires in its place.  A mailbox has no limit of its own: that a peer's message
@@ -61,6 +61,20 @@ val watch : t -> device:int -> string -> (token * t) option
     the device has no watch. *)
 val signal : t -> device:int -> (token * t) option
 
+(** [monitor mailbox ~watched ~ended bytes] takes the lowest free slot for a
+    monitor of the process [watched], which delivers [bytes] once: when it is told
+    of the end, or now, with [ended], where that is known already.  [None] where no
+    slot is free. *)
+val monitor :
+  t -> watched:Value.address -> ended:Isa.end_kind option -> string -> (token * t) option
+
+(** The monitors that wait for the end of [watched], by slot. *)
+val waiting_for : t -> Value.address -> token list
+
+(** Fires the monitor of [token], whose process has ended so.  [None] where the
+    token names no monitor that waits. *)
+val tell : t -> token -> Isa.end_kind -> t option
+
 (** What nobody has received of the mailbox of a process that ended: each message
     of the ring, and each registration that has fired or was answered, once
     whatever its count. *)
@@ -83,9 +97,10 @@ type item =
       (** [missed] is the firings it stands for beyond the first *)
   | Answer of { token : token; bytes : string }  (** that of a reply target *)
   | Signal of { token : token; bytes : string }  (** that of a device's watch *)
+  | End of { token : token; ended : Isa.end_kind; bytes : string }  (** that of a monitor *)
 
 (** What a receive meets at the head of the ring, and the mailbox without it.
-    Taking an answer or the firing of a timer that fires once ends its
+    Taking an answer, an end or the firing of a timer that fires once ends its
     registration.  A dead
     marker is a step of its own, since until it is removed a later firing of its
     slot takes its place. *)

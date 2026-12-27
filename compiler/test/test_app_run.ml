@@ -75,13 +75,6 @@ let looked_up () =
 
 let schedules =
   [
-    runs "a monitor, which the evaluator does not model"
-      (fun () ->
-        app [ class_ "one" ]
-          "fun one ((), self) = ignore (Process.monitor (Process.self self, self, 1))")
-      (turns [ 0 ])
-      [ "0: unsupported: a monitor of a process, which the evaluator does not model at p.sml:1:30, \
-         in the declaration at p.sml:1:5" ];
     runs "a service looked up, and after its process has ended" looked_up
       (turns [ 0; 0; 0; 0; 1; 1; 0; 0; 0 ])
       [ "process 0.0 looks up Services.other: process 1.0";
@@ -145,6 +138,96 @@ let schedules =
       ];
   ]
 
+(* ---- Processes that a program starts, and their ends ---- *)
+
+let start n : App_run.choice = Start (slot n)
+let clean n : App_run.choice = Clean (slot n)
+let spawned ~slots name = { (class_ ~start:0 name) with slots }
+
+(* A run whose cleanups are choices of the schedule. *)
+let steps name app choices expected =
+  Alcotest.test_case name `Quick (fun () ->
+      let { events; ending } : App_run.run = App_run.run (app ()) choices in
+      Alcotest.(check (list string))
+        "the run" expected
+        (List.map App_run.describe_event events @ [ App_fixture.ending_text ending ]))
+
+(* Two processes that each start one of a class of one slot, twice. *)
+let two_starters () =
+  app [ class_ "first"; class_ "second"; spawned ~slots:1 "work" ]
+    "fun work (n, _ : unit Process.mailbox) = ignore (1 div n)\n\
+     fun twice () = (Process.spawn (work, 1); ignore (Process.spawn (work, 0)))\n\
+     fun first () = twice ()\n\
+     fun second () = twice ()"
+
+let watcher () =
+  app [ class_ "main" ~registrations:2; spawned ~slots:1 "work" ]
+    "fun work (n, _ : unit Process.mailbox) = ignore (1 div n)\n\
+     fun main ((), self) =\n\
+     case Process.spawn (work, 0) of\n\
+     Err _ => ()\n\
+     | Ok pid =>\n\
+     (Process.monitor (pid, self, 7); Process.monitor (pid, self, 8);\n\
+     case Process.receiveFrom self of\n\
+     {origin = Process.Monitor {ended = Process.DivideByZero, ...}, ...} => ignore (1 div 0)\n\
+     | _ => ())"
+
+let began = "process 0.0 starts process 2.0 of class work with 01 00 00 00"
+
+let taken_by_first =
+  [ began; "process 2.0 runs its first instruction"; "process 2.0 returns";
+    "process 0.0 waits to start a process in slot 2" ]
+
+let ends_and_starts =
+  [
+    steps "a process that is live takes the slot" two_starters
+      [ turn 0; turn 1; start 2; turn 1 ]
+      [ began; "process 1.0 starts no process of class work: NoSlot";
+        "process 2.0 runs its first instruction";
+        "process 1.0 starts no process of class work: NoSlot"; "ready: 0, 1, 2" ];
+    steps "a slot in its cleanup is one spawn's, which waits" two_starters
+      [ turn 0; start 2; turn 2; turn 0; turn 1; turn 0 ]
+      (taken_by_first
+      @ [ "process 1.0 starts no process of class work: NoSlot"; "choice 5: waits" ]);
+    steps "the spawn that waited starts the next process" two_starters
+      [ turn 0; start 2; turn 2; turn 0; clean 2; turn 1; turn 0 ]
+      (taken_by_first
+      @ [ "process 2.0 is cleaned up, 0 discarded";
+          "process 1.0 starts no process of class work: NoSlot";
+          "process 0.0 starts process 2.1 of class work with 00 00 00 00";
+          "ready: 0, 1; owed: start 2" ]);
+    steps "a process acts once it has its argument" two_starters [ turn 0; turn 2 ]
+      [ began; "choice 1: not started" ];
+    steps "a heap without room for the argument" two_starters
+      [ turn 0; turn 2 ~supplied:(Resource_fault Heap_limit); clean 2 ]
+      [ began; "process 2.0 ends with the fault HeapLimit"; "process 2.0 is cleaned up, 1 discarded";
+        "ready: 0, 1" ];
+    steps "a cleanup tells each monitor before it is done" watcher
+      [ turn 0; turn 0; turn 0; start 1; turn 1; clean 1 ]
+      [ "process 0.0 starts process 1.0 of class work with 00 00 00 00";
+        "process 0.0 monitors process 1.0 by token 2"; "process 0.0 monitors process 1.0 by token 3";
+        "process 1.0 runs its first instruction"; "process 1.0 ends with the fault DivideByZero";
+        "choice 5: not owed" ];
+    steps "the monitors of one end in another order" watcher
+      [ turn 0; turn 0; turn 0; start 1; turn 1; Tell { process = slot 0; token = 3 };
+        Tell { process = slot 0; token = 2 }; clean 1; turn 0; turn 0 ]
+      [ "process 0.0 starts process 1.0 of class work with 00 00 00 00";
+        "process 0.0 monitors process 1.0 by token 2"; "process 0.0 monitors process 1.0 by token 3";
+        "process 1.0 runs its first instruction"; "process 1.0 ends with the fault DivideByZero";
+        "monitor 3 of process 0.0 is told: DivideByZero";
+        "monitor 2 of process 0.0 is told: DivideByZero"; "process 1.0 is cleaned up, 0 discarded";
+        "process 0.0 receives 08 00 00 00 from monitor 3: DivideByZero";
+        "process 0.0 ends with the fault DivideByZero"; "ready: ; owed: clean 0" ];
+    steps "a monitor after the end fires at once, and no cleanup tells it again" watcher
+      [ turn 0; start 1; turn 1; turn 0; clean 1; turn 0; turn 0; turn 0 ]
+      [ "process 0.0 starts process 1.0 of class work with 00 00 00 00";
+        "process 1.0 runs its first instruction"; "process 1.0 ends with the fault DivideByZero";
+        "process 0.0 monitors process 1.0 by token 2"; "process 1.0 is cleaned up, 0 discarded";
+        "process 0.0 monitors process 1.0 by token 3";
+        "process 0.0 receives 07 00 00 00 from monitor 2: AlreadyEnded"; "process 0.0 returns";
+        "ready: ; owed: clean 0" ];
+  ]
+
 (* ---- Every interleaving of two senders ---- *)
 
 (* Each of two senders sends its two numbers, and the receiver keeps what it
@@ -171,7 +254,7 @@ type seen =
 
 let seen : App_run.event -> seen = function
   | Observed clock -> Clock clock
-  | Started _ | Cleaned _ | Began _ | Halted _ | Restarted _ | Stopped_by_host -> Other
+  | Started _ | Told _ | Cleaned _ | Began _ | Halted _ | Restarted _ | Stopped_by_host -> Other
   | Fired { count; _ } -> Arrives { from = None; bytes = String.make count '\001' }
   | Signaled _ -> Arrives { from = None; bytes = "\001" }
   | Acted { process; act } -> (
@@ -182,7 +265,7 @@ let seen : App_run.event -> seen = function
       | Gave_up -> Gives_up
       | Sent { sent = Refused _; _ }
       | Expected _ | Replied _ | Received_answer _ | Removed_marker | Made_instant _ | Slept | Called _
-      | Opened _ | Closed _ | Watched _
+      | Opened _ | Closed _ | Watched _ | Took_slot _ | Spawned _ | Monitored _ | Received_end _
       | Registered _ | Canceled _ | Looked_up _ | Returned | Faulted _ ->
           Other)
 
@@ -447,7 +530,7 @@ let replaced number act events =
     (fun i (event : App_run.event) : App_run.event ->
       match event with
       | Acted { process; act = _ } when i = number -> Acted { process; act }
-      | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Cleaned _ | Began _ | Halted _
+      | Acted _ | Observed _ | Fired _ | Signaled _ | Started _ | Told _ | Cleaned _ | Began _ | Halted _
       | Restarted _ | Stopped_by_host ->
           event)
     events
@@ -1047,6 +1130,7 @@ let () =
   Alcotest.run "app_run"
     [
       ("schedules", schedules);
+      ("processes that a program starts", ends_and_starts);
       ( "interleavings",
         [ Alcotest.test_case "two senders, one receiver" `Quick interleavings ] );
       ("sends", outcomes);

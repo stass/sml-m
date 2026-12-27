@@ -15,11 +15,16 @@
     with a deadline can act again once the clock is there.
 
     Every process that the app starts with exists from the first act on, so
-    its start is no act.  From its end on nothing reaches a process, and its
-    slot owes a cleanup, which discards what its mailbox held.  Where its class
-    restarts, a wait follows the cleanup, and then the next process of the slot
-    begins at its entry, one generation on: an address of the earlier one is
-    [Closed], and the service names the new one.  Where the class restarts the app,
+    its start is no act.  One that a program spawns exists from the act of the
+    spawn on, in the lowest slot of its class that holds no live process and that
+    no other spawn waits for; where that slot is in its cleanup, the spawn takes
+    it and waits.
+
+    From its end on nothing reaches a process, and its slot owes a cleanup, which
+    first tells each monitor on the process of its end and then discards what its
+    mailbox held.  Where its class restarts, a wait follows the cleanup, and then
+    the next process of the slot begins at its entry, one generation on: an
+    address of the earlier one is [Closed], and the service names the new one.  Where the class restarts the app,
     or the restarts of the slot are spent, the app halts: its other processes are
     ended in the order of their slots, before anything else happens, and no slot
     begins its next process by itself.  In the second case, and where the host stops
@@ -35,14 +40,16 @@
     answer the schedule supplies.  [Closed] follows from the acts before the
     send, and [Too_large] from the bytes of the message and the app's limit.  A
     language fault follows from the program, and so does [Quota] where a timer
-    finds no slot free. *)
+    or a monitor finds no slot free, and that a spawn finds none in its class. *)
 
-(** A process class of the app, in the order of its manifest: [start]
-    processes start with the app, and the class has [slots] slots.  Slots are
-    numbered from 0, through the classes with [start] above 0 in order and then
-    through the others in order, and [start] is at most [slots].  A class with one process
-    from the start has a service; services are numbered likewise.  Each process
-    can have [registrations] timers at a time.  [restarts] is what follows an
+(** A process class of the app, in the order of its manifest.  A class with
+    [start] above 0 starts that many processes with the app and has a slot for
+    each, so its [slots] is [start].  One with [start] 0 has [slots] slots, all
+    empty at first, into which a program spawns.  Slots are numbered from 0,
+    through the classes that start processes in order and then through the others
+    in order.  A class with one process from the start has a service; services
+    are numbered likewise.  Each process can have [registrations] timers,
+    monitors and other registrations at a time.  [restarts] is what follows an
     end; without it the processes of the class stay ended. *)
 type process_class = {
   name : string;
@@ -62,8 +69,8 @@ type t
     at most [message_limit] bytes; the top level, and each process until its
     end, takes at most [step_bound] steps; the clock counts [tick_hz] ticks a
     second, from 1,000 to 1,000,000,000.  [Invalid_argument] where an entry
-    is not a function that a process can start at, or a class starts more
-    processes than it has slots. *)
+    is not a function that a process can start at, or a class starts some
+    processes and has another count of slots. *)
 val app :
   Typed_tree.program ->
   process_class list ->
@@ -80,6 +87,11 @@ type destination = Eval_types.destination
 type sent =
   | Delivered of string  (** the bytes of the message *)
   | Refused of Eval_types.refusal  (** nothing of the message was sent *)
+
+type spawned =
+  | Began_with of { process : Value.address; bytes : string }
+      (** the process that began, and the bytes of its argument *)
+  | Began_none of Eval_types.spawn_refusal
 
 type act =
   | Sent of { destination : destination; sent : sent }
@@ -121,6 +133,14 @@ type act =
   | Watched of { device : int; token : Mailbox.token }
       (** the watch of the device in this place among those of the process was set,
           and fired *)
+  | Took_slot of int
+      (** a spawn found the lowest slot that it can have in its cleanup: the slot is
+          the spawn's from now on, and the process begins once it is empty *)
+  | Spawned of { class_name : string; spawned : spawned }
+  | Monitored of { watched : Value.address; token : Mailbox.token }
+      (** a monitor of [watched], which fires at once where that has ended *)
+  | Received_end of { token : Mailbox.token; ended : Isa.end_kind; bytes : string }
+      (** the message of a monitor, and how its process ended *)
   | Canceled of Mailbox.token
   | Looked_up of { class_name : string; found : Value.address option }
       (** the process that a service had, if one was live *)
@@ -136,7 +156,10 @@ type event =
       (** a device of the process signaled, which fired its watch *)
   | Started of Value.address
       (** the first instruction of a process whose class restarts, from which its
-          time alive counts; of another class it is no event *)
+          time alive counts; or a spawned process has taken its argument out of its
+          mailbox and can run its first.  Of another process it is no event *)
+  | Told of { process : Value.address; token : Mailbox.token; ended : Isa.end_kind }
+      (** a monitor of this process fired: the one it watched ended so *)
   | Cleaned of {
       process : Value.address;
       discarded : int;
@@ -182,7 +205,8 @@ type supplied =
   | Resource_fault of Eval_types.fault
       (** the process ends here, before its next act, with a fault that is not
           the program's.  [Quota] is the program's at a registration, a reply
-          target's among them *)
+          target's among them.  [Heap_limit] can end a spawned process before it has
+          started, since its argument takes room *)
 
 (** What happens next. *)
 type choice =
@@ -194,8 +218,13 @@ type choice =
   | Signal of { process : Value.address; device : int }
       (** the driver of the device signals, which it may at any time.  A signal of
           a device without a watch is owed to nobody and is no choice. *)
-  | Start of Value.address  (** the process runs its first instruction *)
-  | Clean of Value.address  (** the cleanup of the ended process is done *)
+  | Start of Value.address
+      (** the process runs its first instruction, or a spawned one takes its argument *)
+  | Tell of { process : Value.address; token : Mailbox.token }
+      (** the cleanup of an ended process finds this monitor on it, which this process
+          has.  An engine tells them in one order; a schedule may take any. *)
+  | Clean of Value.address
+      (** the cleanup of the ended process is done, no monitor on it being left to tell *)
   | Begin of Value.address
       (** the wait before a restart, which is over, is served: this process begins.
           It and the due timers may come in any order here, as those among
@@ -213,7 +242,8 @@ type misfit =
   | No_process  (** none has this address, or it has ended *)
   | Waits
       (** it receives, its mailbox is empty, and its deadline has not come; or it
-          sleeps, and the clock has not gone past the instant *)
+          sleeps, and the clock has not gone past the instant; or its spawn waits for
+          the cleanup of the slot it took *)
   | Not_a_send  (** [Mailbox_full] for another act *)
   | Not_a_resource_fault  (** a fault that only the program can cause *)
   | Not_due  (** the process has no timer of this token that is due *)
@@ -233,8 +263,8 @@ type misfit =
   | App_halted
       (** the app has halted: this process never acts again, and nothing reaches it *)
   | Not_owed
-      (** no such start, cleanup, beginning, end by a halt or restart of the app is due to
-          happen *)
+      (** no such start, tidings of an end, cleanup, beginning, end by a halt or restart
+          of the app is due to happen *)
 
 type timer = { owner : Value.address; token : Mailbox.token }
 
@@ -248,7 +278,7 @@ type ending =
           over, a slot's or the app's *)
   | Schedule_ended of { ready : Value.address list; due : timer list; owed : choice list }
       (** these processes neither wait nor have ended, these timers are due, and
-          each of the choices [owed], which are of [Start], [Clean], [Begin], [Halt] and
+          each of the choices [owed], which are of [Start], [Tell], [Clean], [Begin], [Halt] and
           [Restart], fits: one or more of the three together; a choice of a process
           gives its next act, or [Evaluation_stopped] *)
   | Misfit of { choice : int; misfit : misfit }
