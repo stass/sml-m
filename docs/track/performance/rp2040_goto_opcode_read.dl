@@ -10,7 +10,7 @@ item(id: :rp2040_goto_opcode_read, title: "Two changes of the RP2040's running c
     firmware of make measure-rp2040, the second by the time that smlm run takes over a program
     of fixed work beside a process that wakes ten thousand times. The firmwares, the programs and
     the commands are ready with the record of the first change
-    (records repository, measurements/2026-12-26-goto-own-opcode-read.md).
+    (records repository, measurements/2026-12-26-goto-own-opcode-read.md@7a3acd9).
     """).
   idea(name: :ends_kept_apart_pay_on_the_m0plus, claim: "An empty asm statement before each jump of the computed-goto loop, which shortens 11 of 13 common steps there by 1 to 9 instructions of 16 to 28 and lengthens a field read by two of 56, takes at least 3% of the cycles on the RP2040, and no less than a volatile read of the opcode in its place; the programs firmware built three ways, one run each, settles both", verdict: :untested, evidence: "").
   idea(name: :firmware_loop_in_flash_costs_nothing, claim: "The ready-made firmware's own loop, which runs between two grants and lies in flash since the list of once-run code names a firmware's own functions, costs a program less than 0.5% of its time even when a process wakes every millisecond; the interpreter's loop stayed in SRAM; the two firmwares over the two programs settle it", verdict: :untested, evidence: "").
