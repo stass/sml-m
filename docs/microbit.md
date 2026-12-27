@@ -6,7 +6,8 @@ onto its drive. After that `smlm run` loads a program over the same cable, `smlm
 it, and the program starts whenever the board gets power.
 
 What was tried and what was not: on one micro:bit V2 and a Mac, both firmwares; programs
-loaded and removed with `smlm` over the cable; the heart on the 25 LEDs; the motion sensor,
+loaded and removed with `smlm` over the cable; the heart on the 25 LEDs, without the text that now
+goes before it; the motion sensor,
 which answered thousands of questions; the marble, which runs; and with
 `microbit_bluetooth.hex` the thermometer, whose temperature a computer read and was told of,
 and the beacon, which it saw. Nothing else on this page is confirmed on a board yet: not that
@@ -59,23 +60,29 @@ cd my_heart
 smlm run
 ```
 
-A heart lights on the 25 LEDs and stays, while the program beside it counts prime numbers without
-rest. `smlm stop` ends it and removes the program from the board. The button on the back starts the
-program again from the beginning.
+HELLO! moves over the 25 LEDs from right to left, in about five seconds. Then a heart lights and
+stays, while the program beside it counts prime numbers without rest. `smlm stop` ends it and
+removes the program from the board. The button on the back starts the program again from the
+beginning.
 
-To show something of your own, change the picture in `heart.sml`, where `1` is a lit LED and `0` a
-dark one, and run it again. A picture has five rows of five characters. With any other the build
-stops and names the line where the picture is made.
+To show something of your own, change the text between the quotes in `heart.sml` and run it again.
+The LEDs have the letters, the digits and the signs `.,!?-+:/'`. Small letters appear as capitals.
+A space is a gap, and so is anything else, such as `@` or `é`. Leave out `"` and `\`, which mean
+something to the program itself.
+
+Then change the picture, where `1` is a lit LED and `0` a dark one. A picture has five rows of five
+characters. With any other the build stops and names the line where the picture is made.
 
 **How it works.** The LEDs have no pin each. They share ten: the one in row 2 and column 4 is lit
 while `ROW2` is high and `COL4` is low. So one row is lit after another, so fast that you see them
 all at once. The library `grid` does that in a process of its own, and the rest of the program only
-hands it pictures:
+hands it pictures and texts:
 
 | | |
 |---|---|
 | `Grid.picture ["01010", ...]` | A picture, drawn row by row from the top |
 | `Grid.show (Services.screen, p)` | Sends the picture `p` to the process, which shows it until the next one. The answer is `Ok ()`; `Err Process.Full` when it has more pictures waiting than it has room for, so try again a moment later; or `Err Process.Closed` once it has ended |
+| `Grid.scroll (Services.screen, "HELLO!")` | Moves the text through, in the place of what the LEDs showed, and returns once it is gone and they are dark. The next line of the program waits until then. An empty text makes them dark for a moment. The answer is `Ok ()`, or `Err Process.Closed` once the process has ended |
 
 An LED is on or off; there is no half. To use the LEDs in another program, copy the line
 `libraries = ["grid"]`, the ten pins and the last `[[process]]` table from `heart.toml`. The table's

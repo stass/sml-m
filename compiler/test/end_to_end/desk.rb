@@ -407,20 +407,22 @@ end
 HEART = %w[01010 11111 11111 01110 00100].freeze
 HOLE = HEART.map { |row| row.tr("01", "10") }.freeze
 
-# One sees nothing of the other process, which computes.
+# The heart without the text before it.  One sees nothing of the other process, which
+# computes.
+still = { /ignore \(Grid\.scroll .*\n  ; / => "" }
 steady = shows.call(HEART, most: 5)
-desk.holds("heart", pace: 1, &steady)
-desk.caught("the index of a row held", "heart", pace: 1,
+desk.holds("heart", program: still, pace: 1, &steady)
+desk.caught("the index of a row held", "heart", program: still, pace: 1,
             library: { "grid" => { "turn (shown, next, y + 1)" => "turn (shown, next, y)" } }, &steady)
-desk.caught("a row twice as long", "heart", pace: 1,
+desk.caught("a row twice as long", "heart", program: still, pace: 1,
             library: { "grid" => { "fromMilliseconds 3" => "fromMilliseconds 6" } }, &steady)
-desk.caught("a picture upside down", "heart", pace: 1,
+desk.caught("a picture upside down", "heart", program: still, pace: 1,
             library: { "grid" => { "side * side - 1 - y * side - x" => "y * side + x" } }, &steady)
 
 # Of two pictures the later one stays.
 hole = { "fun prime" => "val hole = Grid.picture #{HOLE.inspect}\n\nfun prime" }
 two = { "case Grid.show" => "case (ignore (Grid.show (Services.screen, hole)); Grid.show",
-        "heart) of" => "heart)) of", **hole }
+        "heart) of" => "heart)) of", **still, **hole }
 stays = shows.call(HEART, most: 5, before: 3)
 desk.holds("heart", program: two, pace: 1, &stays)
 desk.caught("a picture laid over the one before", "heart", program: two, pace: 1,
@@ -429,8 +431,8 @@ desk.caught("a picture laid over the one before", "heart", program: two, pace: 1
 
 # Pictures by turns, as fast as the ring takes them: some 200 lines for a row.
 long = { pace: 1, lines: 30_000 }
-stream = { "Ok () => count (2, 0)\n  | Err _ => ()" => "_ => (ignore (Grid.show (Services.screen, hole)); main ((), inbox))",
-           "main ((), _)" => "main ((), inbox)", **hole }
+stream = { "Ok () => count (2, 0)\n    | Err _ => ()" => "_ => (ignore (Grid.show (Services.screen, hole)); main ((), inbox))",
+           "main ((), _)" => "main ((), inbox)", **still, **hole }
 by_turns = shows.call(HEART, HOLE, most: 8)
 desk.holds("heart", program: stream, **long, &by_turns)
 { "a row that a picture ends" => { "SOME picture => latest (inbox, picture, until)" => "SOME picture => picture" },
@@ -438,6 +440,83 @@ desk.holds("heart", program: stream, **long, &by_turns)
   "pictures taken for as long as there are any" => { "if Time.reached until then" => "if false then" } }.each do |what, change|
   desk.caught(what, "heart", program: stream, **long, library: { "grid" => change }, &by_turns)
 end
+
+# What moves a text of so many rows of columns through, from the first dark picture to
+# the last: each column enters at the right and leaves at the left.
+def moved(*strip)
+  padded = strip.map { |row| "00000#{row}00000" }
+  (0..padded.first.size - SIDE).map { |x| padded.map { |row| row[x, SIDE] } }
+end
+
+# The pictures that the rounds show, one after another, are these and no other, each
+# while MOVING for the time of a step.
+moves = lambda do |pictures, moving: (1..pictures.size - 2)|
+  lambda do |acts|
+    rows = rows_lit.call(acts)
+    return rows if rows.is_a?(String)
+
+    rounds = rows.each_slice(SIDE).select { |round| round.size == SIDE }
+    shown = rounds.chunk_while { |one, next_one| one.map(&:first) == next_one.map(&:first) }
+                  .map { |same| [same.first.map(&:first), same.sum { |round| round.sum(&:last) }] }
+    at = shown.map(&:first).zip(pictures).find_index { |one, wanted| one != wanted }
+    if at then "picture #{at} is #{shown[at].first} and not #{pictures[at]}"
+    elsif shown.size < pictures.size then "it stops after #{shown.size} pictures"
+    elsif (step = shown[moving].map(&:last).find { |time| !time.between?(130, 170) }) then "a step takes #{step}"
+    end
+  end
+end
+
+# The heart as it stands: HELLO! moves through, and then the heart is there beside the
+# process that computes.
+HELLO = %w[10010111101000010000011001
+           10010100001000010000100101
+           11110111001000010000100101
+           10010100001000010000100100
+           10010111101111011110011001].freeze
+hello = moves.call([*moved(*HELLO), HEART])
+desk.holds("heart", pace: 1, lines: 20_000, &hello)
+desk.caught("a text at twice the pace", "heart", pace: 1, lines: 20_000,
+            library: { "grid" => { "fromMilliseconds 150" => "fromMilliseconds 75" } }, &hello)
+desk.caught("a text of which a column stays", "heart", pace: 1, lines: 20_000,
+            library: { "grid" => { "dark, side - 1)" => "dark, side - 2)" } }, &hello)
+
+# Other texts, in a program that ends, and the pictures that they are.
+says = ->(text, **more) { { "\"HELLO!\"" => text, "count (2, 0)" => "()", **more } }
+desk.holds("heart", program: says.call('"hello!"'), lines: 20_000, &hello)
+desk.caught("small letters left out", "heart", program: says.call('"hello!"'), lines: 20_000,
+            library: { "grid" => { "Char.toUpper character" => "character" } }, &hello)
+
+# A space is a gap, and so are characters before, between and behind those of the font.
+gaps = moves.call([*moved(*(%w[111 010 010 010 111].map { |row| ([row] * 5).join("000") })), HEART])
+desk.holds("heart", program: says.call('"I I@I[I\\tI"'), lines: 20_000, &gaps)
+desk.caught("letters that touch across a space", "heart", program: says.call('"I I@I[I\\tI"'), lines: 20_000,
+            library: { "grid" => { "then 2 else 1" => "then 0 else 1" } }, &gaps)
+
+# An empty text makes the screen dark, whatever it showed.
+DARK = ["00000"] * SIDE
+before = { "( ignore (Grid.scroll" => "( ignore (Grid.show (Services.screen, hole)); Process.sleep (Time.fromMilliseconds 150)\n  ; ignore (Grid.scroll", **hole }
+desk.holds("heart", program: says.call('""', **before), &moves.call([DARK, HOLE, DARK, HEART], moving: (1..1)))
+
+# A text goes on where the ring is full at its beginning.
+full = { "( ignore (Grid.scroll" => "( fill ()\n  ; ignore (Grid.scroll",
+         "fun prime" => "fun fill () = case Grid.show (Services.screen, heart) of Ok () => fill () | Err _ => ()\n\nfun prime" }
+desk.holds("heart", program: says.call('"HELLO!"', **full), lines: 20_000, &hello)
+desk.caught("a text given up at a full ring", "heart", program: says.call('"HELLO!"', **full), lines: 20_000,
+            library: { "grid" => { "Err Process.Full => (Process.sleep (Time.fromMilliseconds 1); put (screen, picture))" =>
+                                   "Err Process.Full => Err Process.Full" } }, &hello)
+
+# Each character of the font has a picture of its own.
+FONT = [*"A".."Z", *"0".."9", *".,!?-+:/'".chars].freeze
+one_each = lambda do |acts|
+  rows = rows_lit.call(acts)
+  return rows if rows.is_a?(String)
+
+  shown = rows.each_slice(SIDE).map { |round| round.map(&:first) }.chunk_while { |one, next_one| one == next_one }.map(&:first)
+  entered = shown.take_while { |picture| picture != HEART }.map { |picture| picture.map { |row| row[-1] }.join }
+  glyphs = entered.chunk { |column| column == "00000" ? nil : true }.map(&:last)
+  "#{glyphs.size} characters, #{glyphs.uniq.size} of them different" unless [glyphs.size, glyphs.uniq.size] == [FONT.size] * 2
+end
+desk.holds("heart", program: says.call(FONT.join.dump), lines: 200_000, &one_each)
 
 exit 1 if desk.failures.positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"

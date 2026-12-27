@@ -1,5 +1,6 @@
 item(id: :grid_text_and_single_leds, title: "What Grid offers beyond a whole picture: a text that moves through, one LED, a picture with none lit", severity: :low) {
   tag(name: :design).
+  closed(as: :done, note: "Grid.scroll moves a text through and answers as Grid.show does, but for Full, for which it waits; examples/heart begins with HELLO!. What a person sees of it on the board is in microbit_leds.").
   body(text: """
     The library grid has picture, show and scan, the functions that design 37 names. The structure
     that examples/heart carried before it also had a text that moves from right to left (the letters,

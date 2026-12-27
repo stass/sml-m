@@ -14,8 +14,9 @@
  *
  * With the image of the heart example, and the bytes of the arena that a firmware has,
  * the program runs over the same pads, and the test looks at the LEDs: at each picture
- * that two passes over the rows show alike.  Beside it a process computes without rest,
- * so the clock here moves at each reading.
+ * that two passes over the rows show alike, first those of a text that moves through.
+ * Beside the heart a process computes without rest, so the clock here moves at each
+ * reading.
  */
 
 #include <setjmp.h>
@@ -75,6 +76,21 @@ enum {
 
 static const uint32_t rows[SIDE] = { 21, 22, 15, 24, 19 };
 static const uint32_t columns[SIDE] = { 28, 11, 31, 32 + 5, 30 };
+
+/*
+ * HELLO! as its columns move through, row after row from the top, behind the dark that it
+ * comes out of and before the one that it leaves; the pictures of it, from its first
+ * column at the right to the dark one; and the ticks that each stays: 150 ms, and what
+ * two passes over the rows are longer or shorter.
+ */
+static const char *const hello[SIDE] = {
+	".....#..#.####.#....#.....##..#.....",
+	".....#..#.#....#....#....#..#.#.....",
+	".....####.###..#....#....#..#.#.....",
+	".....#..#.#....#....#....#..#.......",
+	".....#..#.####.####.####..##..#.....",
+};
+enum { TEXT_PICTURES = 31, LEAST_STEP = 3932, GREATEST_STEP = 5898 };
 
 /* The heart, row after row from the top, and the passes that it is looked at. */
 static const char heart[] = ".#.#.##########.###...#..";
@@ -140,14 +156,34 @@ see_marble(void)
 		longjmp(ended, 1);
 }
 
-/* Once the heart is there it stays, whole. */
+/*
+ * The text moves through by a column at a time.  Once the heart is there it stays,
+ * whole.
+ */
 static void
 see_heart(void)
 {
-	if (screen.pictures == 0 && strcmp(screen.pass, dark) == 0)
+	static uint64_t moved_at;
+	char expected[SIDE * SIDE + 1] = { 0 };
+
+	if (screen.pictures < TEXT_PICTURES) {
+		if (strcmp(screen.pass, screen.seen) == 0)
+			return;
+		screen.pictures++;
+		for (uint32_t y = 0; y < SIDE; y++)
+			memcpy(&expected[y * SIDE], &hello[y][screen.pictures],
+			    SIDE);
+		CHECK(strcmp(screen.pass, expected) == 0);
+		CHECK(moved_at == 0 || (now - moved_at >= LEAST_STEP &&
+		    now - moved_at <= GREATEST_STEP));
+		moved_at = now;
+		memcpy(screen.seen, screen.pass, sizeof(screen.seen));
+		return;
+	}
+	if (screen.pictures == TEXT_PICTURES && strcmp(screen.pass, dark) == 0)
 		return;
 	CHECK(strcmp(screen.pass, heart) == 0);
-	if (++screen.pictures == HEARTS_SEEN)
+	if (++screen.pictures == TEXT_PICTURES + HEARTS_SEEN)
 		longjmp(ended, 1);
 }
 
@@ -330,7 +366,8 @@ smlm_zephyr_doorbell_clear(void)
 void
 smlm_zephyr_idle_until(uint64_t wake)
 {
-	CHECK((see == see_marble || wake == 0) && "a process computes");
+	CHECK((see == see_marble || screen.pictures <= TEXT_PICTURES ||
+	    wake == 0) && "a process computes");
 	if (sensor.asked) {
 		sensor.asked = false;
 		smlm_zephyr_i2c_event(SENSORS, &(smlm_zephyr_i2c_seen_t){ 0 });

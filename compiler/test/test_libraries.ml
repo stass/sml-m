@@ -318,6 +318,25 @@ let replaced library from into =
 (* The source of a shipped library with a change, as a file of the project. *)
 let changed_file library (from, into) = (library ^ "/" ^ library ^ ".sml", replaced library from into)
 
+(* A program that shows pictures and moves no text has no byte of the font: it is the
+   same with a font that begins at another character, and one that moves a text is not. *)
+let a_font_that_nothing_shows () =
+  let with_font files call =
+    let program =
+      "fun takes ((), inbox : Grid.picture Process.mailbox) = ignore (Process.receive inbox)\n\
+       val dot = Grid.picture [\"00000\", \"00000\", \"00100\", \"00000\", \"00000\"]\n\
+       fun main ((), _) = ignore (" ^ call ^ ")\n"
+    and processes =
+      "libraries = [\"grid\"]\n[[process]]\nentry = \"main\"\n\
+       [[process]]\nentry = \"takes\"\nname = \"screen\"\n"
+    in
+    image (built ~shipped:Shipped_libraries.all call ([ ("p.toml", processes); ("p.sml", program) ] @ files))
+  in
+  let another = [ changed_file "grid" ({|val first = Char.ord #"!"|}, {|val first = Char.ord #"+"|}) ] in
+  let show = "Grid.show (Services.screen, dot)" and scroll = "Grid.scroll (Services.screen, \"A\")" in
+  same_bytes "a picture alone" (with_font [] show) (with_font another show);
+  Alcotest.(check bool) "a text" false (String.equal (with_font [] scroll) (with_font another scroll))
+
 (* The shipped texts, as a release builds them. *)
 let the_shipped_libraries () =
   List.iter
@@ -519,7 +538,9 @@ let () =
           case "a mistake in a library" a_mistake_in_a_library;
           case "any bytes get an answer" any_bytes_get_an_answer ] );
       ( "built",
-        [ case "the same image" the_same_image; case "the shipped libraries" the_shipped_libraries;
+        [ case "the same image" the_same_image;
+          case "a font that nothing shows" a_font_that_nothing_shows;
+          case "the shipped libraries" the_shipped_libraries;
           case "calls that allocate nothing" calls_that_allocate_nothing ] );
       ( "shipped",
         [ case "the pulses of a servo"

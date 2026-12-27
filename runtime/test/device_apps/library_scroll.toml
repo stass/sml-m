@@ -1,0 +1,11 @@
+libraries = ["grid"]
+
+[[process]]
+entry = "main"
+heap_space_bytes = 1024
+
+[[process]]
+entry = "takes"
+name = "screen"
+mailbox_bytes = 64
+heap_space_bytes = 1024

@@ -4410,8 +4410,10 @@ Run from repo root.
   operation that only the library names uses the class's mailbox too: `App_messages.mailbox`
   compares types w/ their seals opened, app `runtime/test/apps/sealed`). `desk.rb` runs it w/ `pace: 1`
   (the clock moves at each reading, else a program that computes stops it) + a stream of pictures =
-  one change of its text; host test `zephyr_microbit HEART.img ARENA_BYTES heart` (in `make
-  app-images`) runs the image over the board's table + judges what the pads show. A library's
+  one change of its text (w/o the text HELLO!, which 17,000 lines of the run pass); a text of
+  `Grid.scroll` = `moved(*rows)` there, its pictures one after another; host test
+  `zephyr_microbit HEART.img ARENA_BYTES heart` (in `make app-images`) runs the image over the
+  board's table + judges what the pads show, the text first. A library's
   entry that never returns: `library_grid.toml` ends the app by `on_exit = "restart"` past its limit.
 * **Needs bound at load** (`runtime/src/bound.c` = the record of rows, room for
   what can be bound at one time: `smlm_bound_room`, + the judgment; `loader.c` `bind_needs` asks need by

@@ -1,0 +1,9 @@
+item(id: :grid_font_origin, title: "Where the shapes of the library grid's letters come from is not recorded", severity: :low) {
+  body(text: """
+    The font of Grid.scroll is that of examples/heart at 3a3a210af, whose commits name no source. A
+    review found 30 of its 45 characters, moved to the left edge, in the shapes of the font of
+    codal-core (source/core/BitmapFont.cpp, MIT license). Letters of five by five LEDs leave little
+    choice, so that shows no copying. If they were taken from it, appendix C and the notice are
+    owed; else a line in the library that they are ours.
+  """).
+}

@@ -258,8 +258,8 @@ The program stays on the board and starts again whenever the board has power.
   [examples/button](examples/button/button.sml) show, each in a few lines. `strip` has
   run on a panel; `tone` and `button` have not run on a board yet.
 - **A picture on the micro:bit's LEDs.** The library `grid` lights them in a process of its
-  own, so [examples/heart](examples/heart/heart.sml) shows a heart while the program
-  counts prime numbers without rest.
+  own, so [examples/heart](examples/heart/heart.sml) moves a text over them and then
+  shows a heart while the program counts prime numbers without rest.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new

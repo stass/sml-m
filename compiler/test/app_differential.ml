@@ -608,7 +608,7 @@ let outputs =
 let screen =
   "libraries = [\"grid\"]\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n\
-   [[process]]\nname = \"screen\"\nentry = \"takes\"\nheap_space_bytes = 1024\n"
+   [[process]]\nname = \"screen\"\nentry = \"takes\"\nheap_space_bytes = 1024\nmailbox_bytes = 4096\n"
 
 (* What the compiler built of [text] with the project file [project], and the lines
    that the counting runner prints of its image. *)
@@ -683,7 +683,7 @@ let calling_the_grid call times =
   Printf.sprintf
     "val picture = Grid.picture [\"01010\", \"11111\", \"11111\", \"01110\", \"00100\"]\n\
      fun takes ((), inbox : Grid.picture Process.mailbox) =\n\
-    \  (Process.sleep (Time.fromSeconds 1); ignore (Process.receive inbox))\n\
+    \  (Process.sleep (Time.fromSeconds 60); ignore (Process.receive inbox))\n\
      fun go 0 = ()\n\
     \  | go left = (%s; go (left - 1))\n\
      fun main ((), _) = go %d\n"
@@ -704,7 +704,11 @@ let library_costs =
   [ ("Servo.set (servo, left * 9)", nothing); ("Motor.set (motor, left * 11 - 110)", nothing);
     ("Robot.drive (robot, left * 11 - 110, 100 - left)", nothing); ("Robot.stop robot", nothing) ]
 
-let grid_costs = [ ("ignore (Grid.show (Services.screen, picture))", { nothing with messages = 1 }) ]
+(* A picture shown is one message; an I that moves through is one for each of its three
+   columns and of the five that make the screen dark again. *)
+let grid_costs =
+  [ ("ignore (Grid.show (Services.screen, picture))", { nothing with messages = 1 });
+    ("ignore (Grid.scroll (Services.screen, \"I\"))", { nothing with messages = 8 }) ]
 
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]

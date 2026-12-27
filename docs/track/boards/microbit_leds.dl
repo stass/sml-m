@@ -10,7 +10,10 @@ item(id: :microbit_leds, title: "Whether the micro:bit V2's LEDs keep still on a
     pictures, which is the heart's program with one change in compiler/test/end_to_end/desk.rb: that
     the heart is upright and not mirrored; that it does not flicker, also seen from the corner of the
     eye and through a phone's camera held still; that no LED glows faintly where another row's is lit;
-    how much darker a full row is than one with a single LED; that the LEDs are dark after smlm stop.
+    how much darker a full row is than one with a single LED; that the LEDs are dark after smlm stop;
+    and that HELLO!, with which the example begins, is read without effort at a column each 150 ms, and
+    each character of the font as what it is: the tests hold the shapes of HELLO! and that no two
+    characters look alike.
     To measure there: how long COL1 to COL5, which are the contacts P4, P7, P3, P6 and P10, keep a
     level, and for how much less than 3 ms a row is lit, since its time counts from the engine's
     reading of the clock before the columns are set; and the whole reservation of the screen's process, which the loader's arithmetic compiled
