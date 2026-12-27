@@ -8,3 +8,6 @@
 
 set(SMLM_DISPATCH_DEFAULT goto)
 include(${CMAKE_CURRENT_LIST_DIR}/../hazard3/options.cmake)
+# A section for each function, from which a firmware's memory script can leave some
+# in flash.
+string(APPEND CMAKE_C_FLAGS_INIT " -ffunction-sections -fdata-sections")

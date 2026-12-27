@@ -4780,7 +4780,7 @@ Run from repo root.
   source for compiler-rt's helpers; 180 MB to download, its builtins alone unpacked), then `make check C=riscv32
   BUILD=DIR`: the archive under all three strategies + link check; on QEMU's `virt` machine
   the ports' shared app test + the float vectors under each strategy, each helper by itself (`virt_float_helpers`), loop, post, the
-  engine's alarm, the scripted schedules, the stack's guard (a locked PMP region). Not fetched -> "not run" + the
+  engine's alarm, the scripted schedules, the stack's guard (a locked PMP region), + every firmware's stack bound w/ its seeds. Not fetched -> "not run" + the
   reason. Traps: QEMU carries out a misaligned load or store, the core faults on it, so a pass says nothing about
   alignment (tracker `riscv32_alignment_unseen`); a region w/o the lock bit does not hold in machine mode; `mie`'s
   timer bit has to be on for `wfi` to end; a test of an interrupt inside a turn needs `-icount`, since the host
@@ -4946,7 +4946,7 @@ Run from repo root.
   reaches; kernel's pointer calls -> `zephyr/stack_targets.txt`) writes
   `zephyr_<app|float|lights|pins>.elf.stack`; every port test says `stack: deepest`. What a core's code says (frames,
   calls, held addresses) = a reader per core, `CODES` in `thread_stack.rb`: `arm_code.rb` (over the
-  functions of `arm-m/stack_bound.rb`), `xtensa_code.rb`; another core = one more class with `functions`,
+  functions of `arm-m/thumb_code.rb`), `xtensa_code.rb`; another core = one more class with `functions`,
   `recorded`, `frames`, `flows` (`StackBound::Flow`), `addresses` (`StackBound::Address`),
   `interrupted_bytes`, + its `Elf::Machine` in `stack_elf.rb`. A shared-file change that
   renames a target: `zephyr-nrf54l15-unnamed` is its seed. Cycles of the tuning programs:
@@ -5684,8 +5684,10 @@ Run from repo root.
   Core w/o a borrow flag (Xtensa, RISC-V): toolchain file sets
   `SMLM_NO_BORROW_FLAG`, payment = compare + subtract; host twin
   `test_process_own_sqrt`.
-* Stack bound (M-profile firmwares): `runtime/ports/arm-m/stack_bound.rb`
-  (ELF reader `stack_elf.rb`),
+* Stack bound (bare-metal firmwares): rules `runtime/ports/arm-m/stack_bound.rb`
+  (ELF reader `stack_elf.rb`; what a core's code says = a reader per core, by `--mcpu`:
+  `thumb_code.rb`, `hazard3/riscv_code.rb`, both w/ `functions`, `frames`, `flows`,
+  `findings`, `addresses`, `entries`, `exception_frame`, `entry_findings`),
   wired by `stack_bound.cmake` (`smlm_stack_bound(<fw> MCPU VECTORS STACK
   [SWITCH] [IR <target>...] [SEED])`) as a build step writing
   `<fw>.stack` beside the ELF (written only on success, so a refused
@@ -5701,8 +5703,23 @@ Run from repo root.
   `unknown_stack_write`, `undecoded_code`, `branch_into_function`,
   `stack_below_bound`. Seeds `nrf54l15_seed_stack_<rule>` (ctest builds
   `<seed>_stack`, expects the rule); of dispatch
-  `nrf54l15_seed_steps_<fault>` (`seed_steps.c`: a tail + a goto
-  interpreter; `none` accepted).
+  `nrf54l15_seed_steps_<fault>` (`arm-m/seed_steps.c`: a tail + a goto
+  interpreter; `none` accepted); the same on RISC-V `virt_seed_{stack,steps}_<fault>`. No
+  firmware needed: `ruby runtime/ports/arm-m/test_stack_bound.rb`.
+* Stack bound, RISC-V (`hazard3/riscv_code.rb`; its seeds `riscv32_seed_code_<fault>` =
+  `riscv32/seed_code.S`, bound of `none` known): walks every way w/ the stack's height; most
+  taken = frame, >= the `.stack_sizes` record (`misread_frame`); a jump out w/ frame held is
+  refused, but after `la sp` (= a call). `jr` = switch, goto or tail call alike: a constant
+  table that a relocation names tells, else reader says `:either`, `told_apart` asks the IR of
+  the function's own source file -> give `IR` every target w/ a switch (`undeclared_indirect`
+  otherwise). Only a handler ends in `mret` (`wrong_return`). Asm entry: `.type @function` + `.size`,
+  `la sp` first on every way, no `.word` inside, ends in a jump or return, every address by a
+  relocation (another section or `.option relax`), no `mepc` write, `mstatus` only cleared + put
+  back from the register it was read to. Traps = a table of >= 12 `j`; exception's handler =
+  a stack of its own (`SWITCH`) or none. Never
+  link `--relax-gp`: lld writes its own relocation kinds 256.. cut to 8 bits, so a
+  gp-relative address reads as kind 0, none (`__global_pointer$` is refused); kinds 2, 3 = an
+  address within 2 KB of 0, as an undefined weak symbol's.
 * Stack bound, dispatch strategies: every one followed. Tail: a function
   whose every pointer call in the IR loads from a constant table, which the
   linked function addresses, or from a parameter it was handed such a table in

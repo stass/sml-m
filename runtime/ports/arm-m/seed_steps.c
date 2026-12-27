@@ -199,22 +199,36 @@ halt:
 /* ---- Faults of their own ------------------------------------------------ */
 
 #if defined(SMLM_SEED_STEPS_goto_anywhere)
+/* A name that no line of the target file has. */
+#define	seed_place	seed_jump
+
 [[gnu::noinline]] static uint32_t
 seed_place(uint32_t n)
 {
+#if defined(__riscv)
+	__asm__ volatile ("jr %0" : : "r"(n));
+#else
 	__asm__ volatile ("mov pc, %0" : : "r"(n));
+#endif
 	return (n);
 }
 #elif defined(SMLM_SEED_STEPS_label_held)
+/* The word that holds the address of the label in seed_place. */
+extern const uint32_t smlm_seed_label;
+
 [[gnu::noinline]] static uint32_t
 seed_place(uint32_t n)
 {
 	__asm__ volatile (
 	    "	nop\n"
-	    "1:	b	2f\n"
+	    "1:	nop\n"
+	    "	.pushsection .rodata.seed_label, \"a\"\n"
 	    "	.p2align 2\n"
+	    "	.globl	smlm_seed_label\n"
+	    "smlm_seed_label:\n"
 	    "	.word	1b\n"
-	    "2:" : "+r"(n));
+	    "	.popsection" : "+r"(n));
+	n += *(const volatile uint8_t *)&smlm_seed_label;
 	return (n);
 }
 #elif defined(SMLM_SEED_STEPS_held_elsewhere)
@@ -243,10 +257,18 @@ seed_place(uint32_t n)
 [[gnu::noinline]] static uint32_t
 seed_place(uint32_t n)
 {
+#if defined(__riscv)
+	__asm__ volatile (
+	    "	li	a2, 0\n"
+	    "	jal	step_add"
+	    : "+r"(n) : : "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7",
+	    "t0", "t1", "t2", "t3", "t4", "t5", "t6", "ra", "memory");
+#else
 	__asm__ volatile (
 	    "	movs	r2, #0\n"
 	    "	bl	step_add"
 	    : "+r"(n) : : "r0", "r1", "r2", "r3", "r12", "lr", "memory");
+#endif
 	return (n);
 }
 #elif defined(SMLM_SEED_STEPS_aliased_step)

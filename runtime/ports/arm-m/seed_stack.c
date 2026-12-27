@@ -10,9 +10,8 @@
  *                        (seed_stack_unrecorded.c);
  *   undeclared_indirect  a call through a pointer in a function the target
  *                        file names no targets for;
- *   undeclared_target    a function whose address a movw and movt pair
- *                        builds, never called, that the target file does
- *                        not name;
+ *   undeclared_target    a function whose address the code makes, never
+ *                        called, that the target file does not name;
  *   stack_below_bound    a frame larger than the configured main stack.
  *   thunk                a cycle between code in RAM and code in RRAM, whose
  *                        calls go through the linker's jumps both ways;
@@ -24,6 +23,11 @@
 #include <stdint.h>
 
 #include "seed_stack.h"
+
+/* A section of the port's code, for a constant that lies there. */
+#ifndef SMLM_SEED_CODE_SECTION
+#define	SMLM_SEED_CODE_SECTION	".smlm_loop"
+#endif
 
 #if defined(SMLM_SEED_STACK_recursion)
 /* The call is followed by more work, so it is no tail call. */
@@ -62,9 +66,8 @@ seed_twice(uint32_t n)
 static uint32_t (*volatile seed_pointer)(uint32_t);
 
 /*
- * The address is stored under a condition, so a predicated movw and movt
- * pair builds it and no data word holds it; it is read back as a number,
- * so nothing calls through it.
+ * The address is stored under a condition, so the code makes it and no data
+ * word holds it; it is read back as a number, so nothing calls through it.
  */
 [[gnu::noinline]] static uint32_t
 seed_depth(uint32_t n)
@@ -105,7 +108,7 @@ seed_depth(uint32_t n)
 	return (smlm_seed_unrecorded(n) + 1);
 }
 #elif defined(SMLM_SEED_STACK_data_in_code)
-[[gnu::section(".smlm_loop")]] static const volatile uint32_t seed_words[] = { 1, 2 };
+[[gnu::section(SMLM_SEED_CODE_SECTION)]] static const volatile uint32_t seed_words[] = { 1, 2 };
 
 [[gnu::noinline]] static uint32_t
 seed_depth(uint32_t n)

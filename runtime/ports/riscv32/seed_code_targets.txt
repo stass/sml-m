@@ -1,0 +1,3 @@
+# The target file of the stack bound's seeds of this core (seed_code.S).
+leaf: deep
+interrupt: deep

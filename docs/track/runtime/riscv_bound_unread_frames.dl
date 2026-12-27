@@ -1,0 +1,19 @@
+item(id: :riscv_bound_unread_frames, title: "Frames that clang can write for a RISC-V core and the stack bound refuses", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    runtime/ports/hazard3/riscv_code.rb refuses a function by name (unknown_stack_write) whose
+    frame clang 23 writes in one of these ways, none of which the runtime or a port has: an
+    object on the stack aligned to more than 16 bytes (`andi sp, sp, -N`, or from 4,096 on a shift
+    down and up, and the release through the frame pointer, `addi sp, s0, -N`), and an array of
+    variable length, which the C guide does not allow. The first can be counted, as N bytes more.
+    What clang outlines at -Oz is refused too: a call that links in t0 (undecoded_code), and a jump
+    to code that releases the frame of the function it came from (unbalanced_stack). Two
+    other forms are refused though they are sound. A function that takes its frame before a switch
+    and leaves one case by a tail call through a pointer that can be written: the jump is read as one
+    that may go to the switch's labels, with the frame released, so its pops are blamed
+    (unbalanced_stack); a frame taken inside the cases is read. And a breakpoint as the last
+    instruction, before `__builtin_unreachable()` (runs_on). Seen by compiling the runtime and small
+    functions of each form at -O1 to -Os, and with a frame pointer: of the runtime's some 5,000
+    functions none was refused, and each one's frame was its record's.
+  """).
+}

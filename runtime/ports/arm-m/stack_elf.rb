@@ -14,7 +14,10 @@ module StackBound
   MAX_RELOCATIONS = 1_000_000
   MAX_FRAME_BYTES = 1024 * 1024
 
-  Function = Data.define(:name, :start, :size) do
+  # file is the name of the source file of a function that only its module can name,
+  # nil where the image does not say it for sure.
+  Function = Data.define(:name, :start, :size, :file) do
+    def initialize(name:, start:, size:, file: nil) = super
     def finish = start + size
   end
 
@@ -24,8 +27,8 @@ module StackBound
   class Elf
     Section = Data.define(:name, :type, :flags, :addr, :offset, :size,
                           :link, :info)
-    Symbol = Data.define(:name, :value, :size, :type, :section)
-    Relocation = Data.define(:place, :kind, :symbol)
+    Symbol = Data.define(:name, :value, :size, :type, :section, :file)
+    Relocation = Data.define(:place, :kind, :symbol, :addend)
 
     SYMTAB = 2
     RELA = 4
@@ -37,14 +40,19 @@ module StackBound
     OBJECT = 1
     FUNC = 2
     SECTION = 3
+    FILE = 4
+    LOCAL = 0
     UNDEFINED = 0
 
     # A machine by its number in the file, and the form of its relocations: Arm's
-    # tables are REL, the others' RELA, with an addend that the linked word has in
-    # it.
-    Machine = Data.define(:name, :number, :relocations, :relocation_bytes)
-    ARM = Machine.new(name: "Arm", number: 40, relocations: REL, relocation_bytes: 8)
-    XTENSA = Machine.new(name: "Xtensa", number: 94, relocations: RELA, relocation_bytes: 12)
+    # tables are REL, the others' RELA, with an addend.  nameless is the kinds that may
+    # name no symbol, as kind 0 may on every machine, a relocation that the linker made
+    # none.
+    Machine = Data.define(:name, :number, :relocations, :relocation_bytes, :nameless)
+    ARM = Machine.new(name: "Arm", number: 40, relocations: REL, relocation_bytes: 8, nameless: [0])
+    XTENSA = Machine.new(name: "Xtensa", number: 94, relocations: RELA, relocation_bytes: 12, nameless: [0])
+    RISCV = Machine.new(name: "RISC-V", number: 243, relocations: RELA, relocation_bytes: 12,
+                        nameless: [0, 43, 51]) # R_RISCV_ALIGN and R_RISCV_RELAX, notes to the linker
 
     # code is the names of the sections that the port's link gives its code.
     def initialize(bytes, code:, machine: ARM)
@@ -58,6 +66,9 @@ module StackBound
       @symtab = @sections.index { |s| s.type == SYMTAB }
       @symbols = read_symbols
     end
+
+    # The address at which the image says that it is entered.
+    def entry = slice(24, 4).unpack1("V")
 
     # Where the image and the port's sections of code disagree, as pairs of a
     # rule and a detail.
@@ -79,9 +90,11 @@ module StackBound
       starts = @symbols.select { |s| s.type == FUNC }
                        .group_by { |s| s.value & ~1 }
                        .map { |start, all| [start, all.max_by(&:size)] }.sort_by(&:first)
+      files = @symbols.select { |s| s.type == FILE }.map(&:name).tally
       starts.each_with_index.filter_map do |(start, symbol), i|
         size = symbol.size.positive? ? symbol.size : [starts[i + 1]&.first, section_end(symbol)].compact.min - start
-        Function.new(name: symbol.name, start:, size:) if size.positive?
+        file = symbol.file if files[symbol.file] == 1
+        Function.new(name: symbol.name, start:, size:, file:) if size.positive?
       end
     end
 
@@ -125,11 +138,18 @@ module StackBound
     # it, or nil.
     def constant_table(name)
       found = @symbols.select { |s| s.name == name && s.type == OBJECT }
-      return nil unless found.size == 1 && found.first.section < @sections.size
+      found.first if found.size == 1 && constant?(found.first)
+    end
 
-      section = @sections[found.first.section]
-      held = loaded?(section) && section.type != NOBITS
-      found.first if held && (section.flags & WRITE).zero?
+    # Whether a symbol names a place that the image holds and nothing can write.
+    def constant?(symbol)
+      section = @sections[symbol.section] or return false
+      loaded?(section) && section.type != NOBITS && (section.flags & WRITE).zero?
+    end
+
+    # The addresses in the code where the assembler notes that data begins.
+    def data_in_code
+      @symbols.select { |s| s.name.match?(/\A\$d(?:\.|\z)/) && code?(s) }.map(&:value)
     end
 
     # The sections of code that the file holds: the address and the bytes of each.
@@ -242,11 +262,9 @@ module StackBound
       end
 
       words = slice(table.offset, table.size).unpack("V*")
-      words.each_slice(@machine.relocation_bytes / 4).map do |place, info|
-        # Kind 0, on every machine a relocation that the linker made none, may name
-        # no symbol.
-        Relocation.new(place:, kind: info & 0xff,
-                       symbol: info.zero? ? nil : symbol_at(info >> 8, table, place))
+      words.each_slice(@machine.relocation_bytes / 4).map do |place, info, addend = 0|
+        Relocation.new(place:, kind: info & 0xff, addend:,
+                       symbol: (symbol_at(info >> 8, table, place) unless info >> 8 == 0 && @machine.nameless.include?(info & 0xff)))
       end
     end
 
@@ -293,10 +311,14 @@ module StackBound
       count = table.size / 16
       raise Error, "#{count} symbols exceed #{MAX_SYMBOLS}" if count > MAX_SYMBOLS
 
+      # The local symbols of a source file follow the symbol that names the file.
+      file = nil
       (1...count).map do |i|
         name, value, size, info, _other, shndx = slice(table.offset + i * 16, 16).unpack("VVVCCv")
-        Symbol.new(name: string(strings.offset, strings.size, name), value:, size:,
-                   type: info & 0xf, section: shndx)
+        name = string(strings.offset, strings.size, name)
+        file = name if info & 0xf == FILE
+        Symbol.new(name:, value:, size:, type: info & 0xf, section: shndx,
+                   file: (file if info >> 4 == LOCAL))
       end
     end
 

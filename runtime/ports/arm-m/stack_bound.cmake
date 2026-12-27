@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The whole-program stack bound (stack_bound.rb) of an M-profile firmware:
+# The whole-program stack bound (stack_bound.rb) of a firmware:
 # a build step over the linked ELF that writes <firmware>.stack, the bound
 # of each stack, and fails the build on any refusal, a stack configured
 # below its bound included.  The report is written only when the check
@@ -44,9 +44,13 @@ endfunction()
 macro(smlm_firmware_arguments out)
 	set(${out} --objdump ${SMLM_OBJDUMP} --nm ${SMLM_NM} --mcpu ${arg_MCPU}
 	    --vectors ${arg_VECTORS} --code ${arg_CODE}
-	    --targets ${smlm_stack_bound_dir}/stack_targets.txt
-	    --archive ${SMLM_ARM_RUNTIMES}/lib/libc.a
-	    --archive ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
+	    --targets ${smlm_stack_bound_dir}/stack_targets.txt)
+	# The run-time library of the Arm toolchain is assembly in part, which has no
+	# record of its frames.
+	if(SMLM_ARM_RUNTIMES)
+		list(APPEND ${out} --archive ${SMLM_ARM_RUNTIMES}/lib/libc.a
+		    --archive ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a)
+	endif()
 	if(arg_BOUNDARIES)
 		list(APPEND ${out} --boundaries ${arg_BOUNDARIES})
 	endif()
@@ -112,6 +116,7 @@ function(smlm_stack_bound firmware)
 	    DEPENDS ${firmware} ${smlm_stack_bound_dir}/stack_bound.rb
 	        ${smlm_stack_bound_dir}/stack_elf.rb
         ${smlm_stack_bound_dir}/thumb_code.rb
+        ${smlm_stack_bound_dir}/../hazard3/riscv_code.rb
 	        ${smlm_stack_bound_dir}/stack_targets.txt
 	        ${ir}
 	    COMMAND_EXPAND_LISTS VERBATIM)
@@ -143,6 +148,7 @@ function(smlm_once_code firmware)
 	        ${smlm_stack_bound_dir}/stack_bound.rb
 	        ${smlm_stack_bound_dir}/stack_elf.rb
         ${smlm_stack_bound_dir}/thumb_code.rb
+        ${smlm_stack_bound_dir}/../hazard3/riscv_code.rb
 	        ${smlm_stack_bound_dir}/stack_targets.txt
 	        $<TARGET_OBJECTS:smlmicro_stack_ir>
 	    COMMAND_EXPAND_LISTS VERBATIM)

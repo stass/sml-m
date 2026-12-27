@@ -137,13 +137,15 @@ module StackBound
   end
 
   # The control flow of one function: calls and jumps by target start, and the
-  # ways it goes through a register: :call, :jump out of the function, and :goto
-  # inside it.
+  # ways it goes through a register: :call, :jump out of the function, :goto
+  # inside it, and where the code does not say whether it leaves, :either, or
+  # :either_held where it would with its frame held.
   Flow = Data.define(:calls, :jumps, :register, :findings)
 
   # How a core enters a firmware: the stack pointer that the reset gets, and the
   # starts of its handlers: the reset's, those of the other exceptions, and those of
-  # the interrupt lines by number, nil where there is none.
+  # the interrupt lines by number, nil where there is none.  The stack pointer is nil
+  # where the reset's own code sets it.
   Entries = Data.define(:stack_top, :reset, :exceptions, :lines) do
     def handlers = (exceptions + lines).compact.uniq
   end
@@ -222,14 +224,14 @@ module StackBound
     def followed? = !(callee.nil? && table.nil?)
   end
 
-  # A function of the IR: its calls, whether only its module can name it, and
-  # the parameters and globals it uses as tables alone: for the pointer of a
-  # call, or as a value to pass on.
-  IrFunction = Data.define(:calls, :internal, :tables_alone) do
+  # A function of the IR: its calls, whether only its module can name it, the
+  # parameters and globals it uses as tables alone, for the pointer of a call or as
+  # a value to pass on, and the names of the source files that define it.
+  IrFunction = Data.define(:calls, :internal, :tables_alone, :files) do
     # Two functions of one name, of two modules: what holds of both.
     def +(other)
       with(calls: calls + other.calls, internal: internal && other.internal,
-           tables_alone: tables_alone & other.tables_alone)
+           tables_alone: tables_alone & other.tables_alone, files: files | other.files)
     end
 
     # Whether a call names function, and no call may reach what the IR does
@@ -250,6 +252,7 @@ module StackBound
 
   # The functions of IR text, by name.
   def self.ir_functions(text)
+    files = Set[text[/^source_filename = "(?:[^"]*\/)?([^"\/]+)"/, 1]].compact
     bodies = text.each_line(chomp: true)
                  .slice_when { |_, line| line.start_with?("define ") }
     bodies.each_with_object({}) do |(first, *rest), all|
@@ -257,7 +260,7 @@ module StackBound
 
       body = rest.take_while { |line| line != "}" }.grep_v(/\A\s+#dbg_/)
       function = IrBody.new(ir_arguments(match.post_match), body)
-                       .function(internal: !match[1].nil?)
+                       .function(internal: !match[1].nil?, files:)
       all[match[2]] = all[match[2]] ? all[match[2]] + function : function
     end
   end
@@ -295,10 +298,10 @@ module StackBound
       @calls = lines.filter_map { |line| [line, call(line)] if line.match?(IR_CALL) }.to_h
     end
 
-    def function(internal:)
+    def function(internal:, files:)
       calls = @calls.values
       names = @parameters.compact + @uses.keys.grep(/\A@/)
-      IrFunction.new(calls:, internal:,
+      IrFunction.new(calls:, internal:, files:,
                      tables_alone: names.select { |name| table_alone?(name) }
                                         .to_set { |name| followed(name) })
     end
@@ -403,6 +406,15 @@ module StackBound
     def targets(function)
       tables(function)&.flat_map { |table| functions_in(table) } ||
         declared(function)
+    end
+
+    # Whether the IR shows every call of a function, and none is through a pointer:
+    # the IR of its own source file, where only its module can name it.
+    def none?(function)
+      return false unless (ir = @ir[function.name])
+
+      shown = function.file ? ir.files.include?(function.file) : unique?(function) && !ir.internal
+      shown && ir.calls.all?(&:callee)
     end
 
     def ambiguous?(function)
@@ -558,7 +570,7 @@ module StackBound
     # The constant table of a name when it holds functions alone, or nil.
     def table_of(name)
       symbol = @elf.constant_table(name)
-      symbol if symbol && functions_in(symbol).all? { |start| @by_start.key?(start) }
+      symbol if symbol && (symbol.size % 4).zero? && functions_in(symbol).all? { |start| @by_start.key?(start) }
     end
 
     def functions_in(table) = @elf.words(table).map { |word| word & ~1 }.uniq
@@ -801,13 +813,15 @@ module StackBound
   # A finding for each function whose address the image holds at a place
   # outside the vector table and the dispatch tables, and that no
   # line of the target file names as a target.  The target restart names the
-  # reset handler.
+  # reset handler.  A vector table of jumps is itself a function, whose address the
+  # start hands to the core.
   def self.undeclared_targets(elf, code, taken, indirect, declared, vectors, entries)
     tables = [elf.fetch_symbol(vectors), *indirect.dispatch_tables]
              .map { |t| t.value...(t.value + t.size) }
     names = code.functions.to_h { |f| [f.start, f.name] }
     named = declared.values.flatten.to_set
     named << names[entries.reset] if named.include?("restart")
+    named << vectors
     taken.filter_map do |start, places|
       next if named.include?(names.fetch(start))
 
@@ -833,22 +847,42 @@ module StackBound
   # what is code, there is nothing else.
   Firmware = Data.define(:elf, :code, :entries, :program, :findings)
 
+  # The reader of a core's code and the machine of its ELF, by the name of the core;
+  # any other is an Arm core.
+  def self.reader(mcpu)
+    RiscvCode::CORES.include?(mcpu) ? [RiscvCode, Elf::RISCV] : [ThumbCode, Elf::ARM]
+  end
+
   def self.firmware(options, elf_path, ir_paths)
-    elf = Elf.new(read(elf_path), code: options.fetch(:code))
+    reader, machine = reader(options.fetch(:mcpu))
+    elf = Elf.new(read(elf_path), code: options.fetch(:code), machine:)
     misplaced = elf.misplaced_code.map { |rule, detail| Finding.new(rule:, detail:) }
     return Firmware.new(elf:, code: nil, entries: nil, program: nil, findings: misplaced) unless misplaced.empty?
 
-    code = ThumbCode.new(options, elf_path, elf)
+    code = reader.new(options, elf_path, elf)
     ir = merged(ir_paths) { |text| ir_functions(text) }
     declared = merged(options[:targets]) { |text| targets(text) }
     functions = code.functions
-    flows = code.flows
-    indirect = IndirectCalls.new(elf:, functions:, flows:, ir:, declared:, addresses: code.addresses)
+    indirect = IndirectCalls.new(elf:, functions:, flows: code.flows, ir:, declared:, addresses: code.addresses)
     taken = address_taken(elf, code, options[:boundaries])
+    flows = functions.to_h { |f| [f.start, told_apart(code.flows.fetch(f.start), labeled: taken.labels.include?(f.start), calls_none: indirect.none?(f))] }
     program = Program.new(functions:, frames: code.frames, flows:, indirect:, labels: taken.labels)
     entries = code.entries(options.fetch(:vectors))
     unnamed = undeclared_targets(elf, code, taken.functions, indirect, declared, options.fetch(:vectors), entries)
     Firmware.new(elf:, code:, entries:, program:, findings: code.findings + unnamed + program.findings)
+  end
+
+  # The flow with each jump through a register that may stay in its function or leave it
+  # (:either, :either_held) read as what it can be: inside only where the image holds a
+  # label of the function, and out unless the IR shows that the function calls nothing
+  # through a pointer.  One that leaves with the frame held costs what a call does.
+  def self.told_apart(flow, labeled:, calls_none:)
+    unknown = flow.register & %i[either either_held]
+    return flow if unknown.empty?
+
+    ways = labeled || calls_none ? [:goto] : []
+    ways += unknown.map { |kind| kind == :either ? :jump : :call } unless calls_none
+    flow.with(register: (flow.register - unknown) | ways)
   end
 
   def self.check(options, elf_path, ir_paths)
@@ -862,7 +896,11 @@ module StackBound
     switch = options[:switch] && { handler: options[:switch][0], stack: stack.call(options[:switch][1, 2]) }
     stacks = bounds(elf:, program:, entries:, main:, switch:, exception_frame: code.exception_frame, priorities: options[:priorities])
     initial = entries.stack_top
-    raise Error, "the vector table's stack pointer 0x#{initial.to_s(16)} is not the main stack's top" unless initial == main.top
+    raise Error, "the vector table's stack pointer 0x#{initial.to_s(16)} is not the main stack's top" unless [nil, main.top].include?(initial)
+
+    tops = { entries.reset => main.top }
+    tops[program.fetch_function(switch[:handler]).start] = switch[:stack].top if switch
+    findings += code.entry_findings(entries, program, tops)
 
     report = report(stacks, code.functions.to_h { |f| [f.start, f] })
     stacks.each do |name, entry|
@@ -990,5 +1028,6 @@ module StackBound
 end
 
 require_relative "thumb_code"
+require_relative "../hazard3/riscv_code"
 
 exit StackBound.main(ARGV) if $PROGRAM_NAME == __FILE__

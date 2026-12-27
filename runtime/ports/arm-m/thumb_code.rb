@@ -338,6 +338,10 @@ module StackBound
       Entries.new(stack_top: words.first, reset:, exceptions:, lines: handlers.drop(FIRST_LINE - 1))
     end
 
+    # The vector table gives the stack pointer, and the interrupt controller lets a
+    # handler be interrupted by its priority, whatever the handler does.
+    def entry_findings(_entries, _program, _tops) = []
+
     private
 
     def read(by_function, derived, armv6m)

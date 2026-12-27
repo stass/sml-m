@@ -470,7 +470,7 @@ set(smlm_steps_branched_step
 set(smlm_steps_unknown_call
     "stack bound: undeclared_target: the address of step_add is taken at")
 set(smlm_steps_goto_anywhere
-    "stack bound: unknown_goto_targets: seed_place jumps")
+    "stack bound: unknown_goto_targets: seed_jump jumps")
 set(smlm_steps_label_held
     "stack bound: label_without_goto: .* inside seed_place,")
 foreach(fault IN ITEMS none kept_frame unmarked held_elsewhere entry_read

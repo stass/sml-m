@@ -20,6 +20,9 @@ endif()
 
 set(SMLM_CORE_SOURCES ${CMAKE_CURRENT_LIST_DIR}/memory.c)
 
+# The core by its name in LLVM, which the stack bound's disassembly is given.
+set(SMLM_CORE_MCPU rp2350-hazard3)
+
 # The core builds every strategy; one the compiler stops building for it
 # is a failure here, not a strategy quietly left out.
 if(NOT smlm_dispatch_offered STREQUAL SMLM_DISPATCH_STRATEGIES)

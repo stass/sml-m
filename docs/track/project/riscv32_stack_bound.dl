@@ -1,4 +1,5 @@
 item(id: :riscv32_stack_bound, title: "The checked stack bound does not read RISC-V code", severity: :medium) {
+  closed(as: :done, note: "hazard3/riscv_code.rb reads it, beside arm-m/thumb_code.rb, under the rules of stack_bound.rb: every firmware of make check C=riscv32 is held against its bound, and the seeds are riscv32_seed_code_*, virt_seed_stack_* and virt_seed_steps_*. A run of the app test writes 2,196 bytes of its stack, whose bound is 2,416.").
   tag(name: :portability).
   needs(on: :esp32_s3_stack_bound).
   body(text: """

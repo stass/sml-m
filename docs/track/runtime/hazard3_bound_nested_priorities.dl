@@ -1,0 +1,15 @@
+item(id: :hazard3_bound_nested_priorities, title: "The stack bound counts a RISC-V handler once, and refuses an entry that lets a higher priority in", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    On Hazard3 one entry of the table of traps serves the interrupts of every priority, and is to
+    let a higher one in after it has saved the controller's context: then its frame and the
+    handlers behind it count once for each priority. runtime/ports/hazard3/riscv_code.rb counts
+    each entry once, and refuses code reached from one that may set the interrupt bit of mstatus
+    (nested_handler) and any write of mepc, which such an entry puts back. The port's entry has no
+    form yet for the bound to read. With it, the bound has to take the priorities from the
+    linked table that the start hands to the controller, as `--priorities` does on the Arm
+    ports, and the handlers from the entry's table, with one entry's frame for each priority
+    that can nest and the deepest handler of each. Until then the bound adds up the handlers of
+    different entries, though none interrupts another, which is an error upward alone.
+  """).
+}
