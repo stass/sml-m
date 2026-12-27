@@ -4,7 +4,8 @@
 # Host cases of the RP2040 runner (rp2040.rb), with the host's list of USB
 # devices, picotool and the console replaced by one stand-in board on a fake
 # clock: a case per report the runner gives, the lists of devices it accepts
-# and refuses, each command that fails or passes its deadline, and three seeded
+# and refuses, one board among several by its place, the chips and cores that a
+# file is for, each command that fails or passes its deadline, and four seeded
 # runners that the cases catch. The fuzz target's promises are checked over
 # its seeds and committed findings.
 
@@ -30,10 +31,15 @@ class TestRp2040 < Minitest::Test
     # own: seconds from a load to BOOTSEL with no request, or nil; answers:
     # a command's outcome in place of success; granted: whether a running
     # firmware grants the request; others: devices beside the board, by the
-    # number of picotool's commands so far; witness: the record's bytes.
+    # number of picotool's commands so far; before, products: what the board is
+    # in each state before the first of them and after; at: the board's location; elsewhere:
+    # what the lists show of devices at other places; witness: the record's bytes.
     def initialize(clock, state: :bootsel, own: nil, answers: {}, granted: true, starts: true, others: {}, witness: nil,
-                   products: { bootsel: [3], running: [10] }, stale: false, leaves: 0)
+                   before: { bootsel: [3], running: [10] }, products: before, stale: false, leaves: 0,
+                   at: 0, elsewhere: "")
       @leaves = leaves
+      @at = at
+      @elsewhere = elsewhere
       @clock = clock
       @stale = stale
       @session = 100
@@ -43,6 +49,7 @@ class TestRp2040 < Minitest::Test
       @granted = granted
       @starts = starts
       @others = others
+      @before = before
       @products = products
       @witness = witness
       @commands = []
@@ -99,8 +106,8 @@ class TestRp2040 < Minitest::Test
     def session = @session + (@plan.select { _1[0] <= @clock.now }.last[0] * 10).to_i
 
     def list
-      products = (@commands.empty? ? { bootsel: [3], running: [10] } : @products).fetch(state, []) + @others.fetch(@commands.size, [])
-      products.each_with_index.map { |p, i| Rp2040Fuzz.device(p, session: session + (i * 100_000), location: i) }.join + ended_attachment
+      products = (@commands.empty? ? @before : @products).fetch(state, []) + @others.fetch(@commands.size, [])
+      products.each_with_index.map { |p, i| Rp2040Fuzz.device(p, session: session + (i * 100_000), location: @at + i) }.join + ended_attachment + @elsewhere
     end
 
     # For half a second the list still shows the attachment before, and a
@@ -111,9 +118,9 @@ class TestRp2040 < Minitest::Test
     end
 
     def console
-      return "" unless state == :running
+      return @elsewhere unless state == :running
 
-      "#{Rp2040Fuzz.device(10, session:)}  | |  \"IOCalloutDevice\" = \"/dev/cu.usbmodem21101\"\n"
+      "#{Rp2040Fuzz.device(@products[:running].first, session:, location: @at)}  | |  \"IOCalloutDevice\" = \"/dev/cu.usbmodem21101\"\n#{@elsewhere}"
     end
   end
 
@@ -131,23 +138,31 @@ class TestRp2040 < Minitest::Test
     @dir = Dir.mktmpdir("rp2040-test")
     @locks = File.join(@dir, "locks")
     @elf = File.join(@dir, "case.elf")
-    File.binwrite(@elf, StandIn.elf([[0x1000_0000, 0x1000_0000, 0x400, 0x400], [0x2000_0000, 0x1000_0400, 0x20, 0x100]]))
+    firmware([[0x1000_0000, 0x1000_0000, 0x400, 0x400], [0x2000_0000, 0x1000_0400, 0x20, 0x100]])
     File.write("#{@elf}.build", "#{BUILD}\n")
     @clock = StandIn::Clock.new
   end
 
   def teardown = FileUtils.rm_rf(@dir)
 
+  # The ELF of these segments; image: the kind that a block at its front gives.
+  def firmware(segments, image: nil, machine: ElfImage::ARM)
+    contents = segments.map { |_, _, size, _| "\0" * size }
+    contents[0][0x110, 8] = [0xFFFF_DED3, image].pack("V2") if image
+    File.binwrite(@elf, StandIn.elf(segments, contents:, machine:))
+  end
+
   def block(execution, **rest) = RunFormat.block(build: BUILD, execution:, reasons: "00000001", result: "passed", **rest)
 
-  def run_board(start: READY, reply: method(:block), run_class: Rp2040::Run, open: nil, unasked: false, witness: false, **host)
+  def run_board(start: READY, reply: method(:block), run_class: Rp2040::Run, open: nil, unasked: false, witness: false,
+                config: CONFIG, target: nil, **host)
     @host = Host.new(@clock, **(witness ? { witness: record, own: 9 } : {}), **host)
     console = open || lambda do |path, tool:|
       assert_respond_to tool, :call
       assert_equal "/dev/cu.usbmodem21101", path
       Console.new(@host, @clock, start:, start_line: reply)
     end
-    run_class.new(config: CONFIG, elf: @elf, logs: @dir, deadline: 10, unasked:, witness:, tool: @host.method(:call), console:, locks: @locks,
+    run_class.new(config:, target:, elf: @elf, logs: @dir, deadline: 10, unasked:, witness:, tool: @host.method(:call), console:, locks: @locks,
                   clock: @clock, random: -> { EXECUTION }, sleep: ->(s) { @clock.now += s }).call
   end
 
@@ -157,6 +172,7 @@ class TestRp2040 < Minitest::Test
   def commands = @host.commands.map(&:first)
 
   LOAD = ["load", "-v", "-x"].freeze
+  ELF = ["-t", "elf"].freeze # whatever the file's name ends in
   REBOOT = ["reboot", "-f", "-u"].freeze
 
   # ---- results and the way back ----------------------------------------------
@@ -164,7 +180,7 @@ class TestRp2040 < Minitest::Test
   def test_a_passing_run_is_asked_back
     r = run_board
     assert_equal %i[passed asked bootsel], ends(r)
-    assert_equal [[*LOAD, @elf], REBOOT], @host.commands
+    assert_equal [[*LOAD, @elf, *ELF], REBOOT], @host.commands
     assert_equal EXECUTION, r.execution
     assert_match(/^way back: after the runner's request, \d+\.\d s after the load\nboard: in BOOTSEL$/, Rp2040.describe(r))
   end
@@ -283,6 +299,8 @@ class TestRp2040 < Minitest::Test
   def test_a_console_that_does_not_open
     r = run_board(open: ->(_, **) { raise Errno::ENOENT, "gone" })
     assert_equal %i[not_run asked bootsel], ends(r)
+    assert r.session.console
+    refute run_board(own: 1).session.console
   end
 
   def test_picotool_missing_or_old
@@ -316,8 +334,8 @@ class TestRp2040 < Minitest::Test
   # The list is read whole or not at all.
   def test_a_list_that_cannot_be_read
     whole = Rp2040Fuzz.device(3)
-    read = ->(text, **change) { Rp2040Host.devices(ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: text, truncated: false).with(**change)) }
-    assert_equal [3], read.call(whole).map(&:product)
+    read = ->(text, **change) { Rp2040Host.devices(ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: text, truncated: false).with(**change), Rp2Chips::RP2040) }
+    assert_equal [:bootsel], read.call(whole).map(&:state)
     assert_empty read.call("")
     assert_nil read.call(whole.sub("idVendor", "idVendors"))
     assert_nil read.call("stray\n#{whole}")
@@ -330,7 +348,7 @@ class TestRp2040 < Minitest::Test
 
   def test_two_consoles_are_none
     line = "  | \"IOCalloutDevice\" = \"/dev/cu.usbmodem1\"\n"
-    read = ->(text) { Rp2040Host.console(ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: text, truncated: false)) }
+    read = ->(text) { Rp2040Host.console(ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: text, truncated: false), Rp2Chips::RP2040) }
     assert_equal "/dev/cu.usbmodem1", read.call(Rp2040Fuzz.device(10) + line)
     # A macOS that draws the lines of the tree before a device's own properties.
     drawn = Rp2040Fuzz.device(10).gsub(/^ *"/) { "  |   \"" }
@@ -339,6 +357,102 @@ class TestRp2040 < Minitest::Test
     assert_nil read.call(Rp2040Fuzz.device(10) + line + Rp2040Fuzz.device(10))
     assert_nil read.call(Rp2040Fuzz.device(11) + line)
     assert_nil read.call(Rp2040Fuzz.device(10) + line.sub("usbmodem1", "../x"))
+  end
+
+  # ---- one board of several, by its place -----------------------------------------
+
+  PLACE = 0x0011_2000 # 0-1.1.2
+  RP2350 = { before: { bootsel: [15], running: [9] }, at: PLACE }.freeze
+  # A board of the same chip that runs the same firmware, and one that the host
+  # is still enumerating.
+  NEIGHBORS = "#{Rp2040Fuzz.device(9, session: 5, location: 0x0011_3000, address: 9)}  | \"IOCalloutDevice\" = \"/dev/cu.usbmodem1\"\n" \
+              "#{Host::ENUMERATED}".freeze
+  AMONG_SEVERAL = { config: CONFIG.with(location: PLACE), elsewhere: NEIGHBORS, **RP2350 }.freeze
+  THE_ONE = %w[--bus 0 --address 3].freeze
+
+  def in_sram(image: Rp2Chips::RP2350_RISCV.image, machine: ElfImage::RISCV)
+    firmware([[0x2000_1000, 0x2000_1000, 0x400, 0x400]], image:, machine:)
+  end
+
+  def in_flash = firmware([[0x1000_0000, 0x1000_0000, 0x400, 0x400]], image: Rp2Chips::RP2350_RISCV.image, machine: ElfImage::RISCV)
+
+  def test_each_command_goes_to_the_board_at_the_place
+    in_sram
+    assert_equal %i[passed asked bootsel], ends(run_board(**AMONG_SEVERAL))
+    assert_equal [[*LOAD, @elf, *ELF, *THE_ONE], [*REBOOT, *THE_ONE]], @host.commands
+    assert_equal %i[passed asked bootsel], ends(run_board(**AMONG_SEVERAL, state: :running))
+    assert_equal [[*REBOOT, *THE_ONE], [*LOAD, @elf, *ELF, *THE_ONE], [*REBOOT, *THE_ONE]], @host.commands
+  end
+
+  def test_no_board_at_the_place
+    in_sram
+    r = run_board(**AMONG_SEVERAL, state: :none)
+    assert_equal [:refused, []], [r.session.state, commands]
+    assert_match(/0 other devices of Raspberry Pi's at the place, not one RP2350 on its RISC-V cores/, r.session.why)
+    assert_equal :refused, run_board(**AMONG_SEVERAL, config: CONFIG).session.state
+  end
+
+  # Leaves it to picotool which of the devices it takes.
+  class NamesNoDevice < Rp2040::Run
+    def run_tool(name, argv) = super(name, argv.take_while { _1 != "--bus" })
+  end
+
+  def test_a_seeded_command_that_names_no_device_is_caught
+    in_sram
+    run_board(run_class: NamesNoDevice, **AMONG_SEVERAL)
+    assert_equal [*LOAD, @elf, *ELF], @host.commands.first
+  end
+
+  def test_the_lists_at_a_place
+    read = ->(text, at: PLACE) { Rp2040Host.devices(ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: text, truncated: false), Rp2Chips::RP2350_ARM, at:) }
+    here = Rp2040Fuzz.device(15, location: PLACE, address: 12)
+    assert_equal [Rp2040Host::Device.new(state: :bootsel, session: 7, bus: 0, address: 12)], read.call(NEIGHBORS + here)
+    assert_equal [:other], read.call(Rp2040Fuzz.device(3, location: PLACE)).map(&:state)
+    assert_empty read.call(NEIGHBORS)
+    assert_nil read.call(here + here)
+    assert_nil read.call(here + Host::ENUMERATED.sub("= 5", "= #{PLACE}"))
+    assert_nil read.call(here + Host::ENUMERATED.sub("locationID", "other"))
+    assert_nil read.call(NEIGHBORS + here, at: nil)
+  end
+
+  # ---- the chip and the cores that a file is for ----------------------------------
+
+  def test_the_file_says_its_chip_and_cores
+    assert_equal Rp2Chips::RP2040, Rp2Chips.of(@elf)
+    in_sram
+    assert_equal Rp2Chips::RP2350_RISCV, Rp2Chips.of(@elf)
+    in_sram(image: Rp2Chips::RP2350_ARM.image, machine: ElfImage::ARM)
+    assert_equal Rp2Chips::RP2350_ARM, Rp2Chips.of(@elf)
+  end
+
+  def refused(**options)
+    r = run_board(**RP2350, **options)
+    assert_equal [:refused, []], [r.session.state, commands]
+    r.session.why
+  end
+
+  def test_files_that_do_not_fit
+    in_sram(machine: ElfImage::ARM)
+    assert_match(/for no chip of this runner's: machine 40, image 11010142/, refused)
+    in_sram(image: nil)
+    assert_match(/machine 243, no block/, refused)
+    in_sram(machine: ElfImage::XTENSA)
+    assert_match(/not an Arm or a RISC-V ELF/, refused)
+    File.binwrite(@elf, StandIn.elf([[0x2000_1000, 0x2000_1000, 0x4000_0000, 0x4000_0000]]))
+    assert_match(/pass the file's end/, refused)
+    File.binwrite(@elf, StandIn.elf([]))
+    assert_match(/loads nothing/, refused)
+    in_sram
+    assert_match(/is for an RP2350 on its RISC-V cores, and the case for an RP2350 on its Arm cores/, refused(target: Rp2Chips::RP2350_ARM))
+  end
+
+  def test_an_rp2350s_flash_is_written_only_where_the_configuration_allows_it
+    in_flash
+    assert_match(/no line "flash write"/, refused)
+    assert_match(/no line "flash write"/, refused(config: CONFIG.with(location: PLACE)))
+    assert_equal %i[passed asked bootsel], ends(run_board(**RP2350, config: CONFIG.with(location: PLACE, flash_allowed: true)))
+    firmware([[0x1000_0000, 0x1000_0000, 0x400, 0x400], [0x2000_1000, 0x2000_1000, 4, 4]], image: Rp2Chips::RP2350_ARM.image)
+    assert_match(/loaded into both/, refused(config: CONFIG.with(flash_allowed: true)))
   end
 
   # ---- the record -------------------------------------------------------------
@@ -362,13 +476,22 @@ class TestRp2040 < Minitest::Test
 
   def test_config
     assert_equal "/usr/local/bin/picotool", Rp2040.config("picotool /usr/local/bin/picotool\n").picotool
-    ["", "picotool picotool\n", "picotool /a b\n", "other /x\n", "picotool /a\npicotool /a\n"].each do |text|
+    ["", "picotool picotool\n", "picotool /a b\n", "other /x\n", "picotool /a\npicotool /a\n",
+     "place 0-1\n", "picotool /a\nplace 1\n", "picotool /a\nplace 0-1.16\n", "picotool /a\nplace 256-1\n",
+     "picotool /a\nplace 0-1\nplace 0-1\n", "picotool /a\nplace 0-1\nflash erase\n",
+     "picotool /a\nflash write\n"].each do |text|
       assert_raises(BoardRun::Refusal) { Rp2040.config(text) }
     end
   end
 
+  def test_a_config_with_a_place_and_its_flash
+    assert_equal [nil, false], Rp2040.config("picotool /a\n").then { [_1.location, _1.flash_allowed] }
+    assert_equal [PLACE, true], Rp2040.config("picotool /a\nplace 0-1.1.2\nflash write\n").then { [_1.location, _1.flash_allowed] }
+    assert_equal 0x1423_0000, Rp2040Host.location("20-2.3")
+  end
+
   def test_an_elf_outside_the_memories
-    File.binwrite(@elf, StandIn.elf([[0x0, 0x0, 0x400, 0x400]]))
+    firmware([[0x0, 0x0, 0x400, 0x400]])
     assert_match(/outside flash and SRAM/, run_board.session.why)
   end
 

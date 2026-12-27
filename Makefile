@@ -256,6 +256,7 @@ check-runner:
 	$(RUBY) tools/board/test_firmware_file.rb
 	$(RUBY) tools/board/test_rp2350_rom_search.rb
 	$(RUBY) tools/board/test_rp2350_installation.rb
+	$(RUBY) tools/board/test_rp2350_suite.rb
 	$(RUBY) tools/board/test_alif_hp.rb
 	$(RUBY) tools/board/test_alif_hp_setup_check.rb
 	$(RUBY) tools/board/test_alif_hp_suite.rb

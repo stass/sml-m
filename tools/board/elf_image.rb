@@ -34,14 +34,20 @@ class ElfImage
   # The address at which the ELF says that its code is entered.
   attr_reader :entry
   attr_reader :segments
+  # The ELF's number of its processor.
+  attr_reader :machine
 
-  # Refuses a file for another processor than machine, a number of the ELF's.
+  MACHINES = { ARM => "an Arm", XTENSA => "an Xtensa", RISCV => "a RISC-V" }.freeze
+
+  # Refuses a file for another processor than machine, a number of the ELF's or
+  # several.
   def initialize(bytes, machine: ARM)
     raise Malformed, "the ELF is larger than #{BYTES} bytes" if bytes.bytesize > BYTES
 
     @bytes = bytes.b.freeze
     raise Malformed, "not a 32-bit little-endian ELF" unless @bytes.start_with?("\x7fELF\x01\x01".b) && @bytes.bytesize >= 52
-    raise Malformed, "not #{{ ARM => "an Arm", XTENSA => "an Xtensa", RISCV => "a RISC-V" }.fetch(machine)} ELF" unless field(18, 2, "v") == [machine]
+    @machine, = field(18, 2, "v")
+    raise Malformed, "not #{MACHINES.fetch_values(*machine).join(' or ')} ELF" unless Array(machine).include?(@machine)
 
     @entry, = field(24, 4, "V")
     @segments = read_segments.freeze
@@ -59,8 +65,25 @@ class ElfImage
     end
   end
 
+  # The lowest address that the segments load a byte to.
+  def lowest = segments.reject { _1.filesz.zero? }.map(&:paddr).min || raise(Malformed, "it loads nothing")
+
+  # The first bytes that the segments load, from the lowest address on, zero
+  # where none does.
+  def front(size)
+    from = lowest
+    segments.select { _1.filesz.positive? && _1.paddr - from < size }.each_with_object("\0".b * size) do |segment, image|
+      at = segment.paddr - from
+      kept = [segment.filesz, size - at].min
+      image[at, kept] = slice(segment.offset, kept)
+    end
+  end
+
   # The address the one symbol of this name marks.
   def address(name) = symbol(name).first
+
+  # The addresses of the bytes that the one symbol of this name marks.
+  def extent(name) = symbol(name).then { |value, bytes| value...(value + bytes) }
 
   # The load address of the size bytes the one symbol of this name marks.
   def load_address(name, size)

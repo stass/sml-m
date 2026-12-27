@@ -1,0 +1,14 @@
+item(id: :rp2350_build_identifier_in_both_modes, title: "A test firmware's build identifier is the same for the RP2350's Arm and RISC-V cores", severity: :low) {
+  tag(name: :hypothesis).
+  tag(name: :portability).
+  body(text: """
+    A test firmware's build identifier is the first word of the SHA-256 of its name
+    (runtime/ports/rp2/CMakeLists.txt, smlm_rp2_link), and the RP2350's two builds give their
+    firmwares the same names. So the ready line does not say which cores run: rp2350_sram_facts
+    says 11acbaa0 on both. The runner refuses a file of the other cores before the load and
+    picotool verifies what it loaded, so a wrong one needs a board that starts another image than
+    the one just loaded, as one in flash after a hang.
+    """).
+  idea(name: :core_in_the_identifier, claim: "The core's name joined to the firmware's name before the hash, for the RP2350's RISC-V build alone, tells the two apart with every RP2040 firmware's bytes unchanged; settled by the comparison of the loaded bytes and by a host case with the other mode's ready line",
+       verdict: :untested, evidence: "").
+}

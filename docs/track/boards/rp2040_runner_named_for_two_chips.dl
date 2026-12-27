@@ -1,0 +1,13 @@
+item(id: :rp2040_runner_named_for_two_chips, title: "The runner of the RP2040 and the RP2350 is named for the RP2040 alone", severity: :low) {
+  tag(name: :simplify).
+  tag(name: :portability).
+  body(text: """
+    tools/board/rp2040.rb runs a test firmware of either chip, by the ELF's own word
+    (rp2_chips.rb), and rp2040_host.rb reads the host's lists for both. Their names, the modules
+    Rp2040 and Rp2040Host, the lock board-rp2040 and fuzz_rp2040.rb still name one chip, while in
+    the port rp2040 is what one chip alone builds and rp2 what both do.
+
+    To do: a change that only moves code, alone in its commit: rp2.rb, rp2_host.rb, fuzz_rp2.rb
+    and their tests. The lock's name goes with smlm's (tools/smlm/board_command.c), or stays.
+    """).
+}

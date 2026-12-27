@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# The RP2040's runner: one run of one test firmware on the one RP2040 board
-# attached to this host, through picotool and the board's USB console.
+# The runner of the RP2040 and the RP2350: one run of one test firmware on one
+# board attached to this host, through picotool and the board's USB console.
+# The firmware's ELF says which of the two chips it is for, and which cores.
 #
 #   ruby tools/board/rp2040.rb --config FILE --elf ELF --logs DIR [--deadline S]
 #
@@ -11,10 +12,15 @@
 #
 #   1. refuse, before touching the board, a configuration out of form, a
 #      picotool missing or older than the floor, a log directory inside the
-#      tree, or an ELF with a loadable segment outside flash and SRAM;
-#   2. take the lock of the host's RP2040 board, or refuse; count the host's devices that picotool could select, which must be
-#      the one board, before every command that changes it; a board that runs
-#      a firmware is asked into BOOTSEL first;
+#      tree, an ELF with a loadable segment outside flash and SRAM, one for
+#      another chip or other cores than the case's, or one that would write an
+#      RP2350's flash where the configuration does not allow it;
+#   2. take the lock of the host's boards, or refuse; count the host's devices
+#      that picotool could select, which must be the one board, before every
+#      command that changes it; a board that runs a firmware is asked into
+#      BOOTSEL first. Where the configuration names a USB place, the board is
+#      what is attached there, picotool is told which device that is, and those
+#      elsewhere are left alone;
 #   3. load the ELF, verified, and start it;
 #   4. find the console of the one running device, open it, and on the ready
 #      line naming the ELF's build send one start line with a fresh execution
@@ -45,9 +51,6 @@ require_relative "serial_console"
 require_relative "tool_run"
 
 module Rp2040
-  FLASH = (0x1000_0000...0x1080_0000).freeze
-  SRAM = (0x2000_0000...0x2004_2000).freeze
-
   # Seconds each command may take.
   STEP = { version: 20, list: 10, reboot: 15, load: 90, save: 20 }.freeze
 
@@ -61,17 +64,23 @@ module Rp2040
   SETTLE_SECONDS = 5   # the host's list, while a device in it is enumerated
   POLL = 0.1
 
-  # The one lock of the RP2040 board a host has: every command that drives it
-  # holds this, and so does each tool it starts.
+  # The one lock of these chips' boards on a host: every command that drives one
+  # holds this, smlm's too, and so does each tool it starts.
   LOCK = "board-rp2040"
 
-  Config = Data.define(:picotool)
+  # location: the host's number of the board's USB place, nil where the board is
+  # the only one; flash_allowed: whether an RP2350's flash may be written.
+  Config = Data.define(:picotool, :location, :flash_allowed) do
+    def initialize(picotool:, location: nil, flash_allowed: false) = super
+  end
 
   # state: :bootsel, :needs_hand, :refused or :unknown at the run's end; why:
   # what ended it early or was wrong, or nil; back: :asked, :unasked or nil;
   # back_seconds: from the load to BOOTSEL; failed: the commands that failed,
-  # as text; witness: the record of a firmware with no console.
-  Session = Data.define(:state, :why, :back, :back_seconds, :failed, :witness) do
+  # as text; witness: the record of a firmware with no console; console:
+  # whether the host showed one, opened or not.
+  Session = Data.define(:state, :why, :back, :back_seconds, :failed, :witness, :console) do
+    def initialize(console: false, **rest) = super
     def self.refused(why) = new(state: :refused, why:, back: nil, back_seconds: nil, failed: [], witness: nil)
   end
 
@@ -80,10 +89,16 @@ module Rp2040
 
   module_function
 
-  # The configuration: one line "picotool PATH".
+  # The configuration: a line "picotool PATH", and where they are needed the
+  # lines "place 0-1.1.2" and "flash write", the second for the board at that
+  # place alone, since another of the same chip looks the same to the host.
   def config(text)
-    values = BoardRun.values(text, { "picotool" => %r{\A/[A-Za-z0-9._/+-]{1,200}\z}n }, what: "the board configuration")
-    Config.new(picotool: values["picotool"])
+    forms = { "picotool" => %r{\A/[A-Za-z0-9._/+-]{1,200}\z}n, "place" => Rp2040Host::PLACE, "flash" => /\Awrite\z/n }
+    values = BoardRun.values(text, forms, what: "the board configuration", optional: %w[place flash])
+    location = values["place"]&.then { Rp2040Host.location(_1) or raise BoardRun::Refusal, "the board configuration's place is none" }
+    raise BoardRun::Refusal, "the board configuration's flash is for a board at a place, and it names none" if values.key?("flash") && !location
+
+    Config.new(picotool: values["picotool"], location:, flash_allowed: values.key?("flash"))
   end
 
   # The console before the start line: the first ready line starts the run
@@ -111,12 +126,14 @@ module Rp2040
   end
 
   # One run with everything it touches handed in, as Nrf54l15::Run's: tool,
-  # console, clock, random; and sleep.
+  # console, clock, random; and sleep. target: what the case is for, where it
+  # is for one alone.
   class Run
-    def initialize(config:, elf:, logs:, deadline: BoardRun::DEFAULT_DEADLINE, unasked: false, witness: false,
+    def initialize(config:, elf:, logs:, target: nil, deadline: BoardRun::DEFAULT_DEADLINE, unasked: false, witness: false,
                    tool: ToolRun.method(:run), console: SerialConsole.method(:open), clock: ToolRun.method(:now),
                    random: -> { SecureRandom.hex(8) }, sleep: Kernel.method(:sleep), locks: BoardLocks::DIR)
-      @picotool = config.picotool
+      @config = config
+      @wanted = target
       @elf = elf
       @logs = logs
       @deadline = deadline
@@ -133,7 +150,8 @@ module Rp2040
       @failed = []
       @heard = nil
       @back = @back_at = @loaded_at = @record = nil
-      @changed = false
+      @changed = @console_shown = false
+      @seen = nil
     end
 
     def call
@@ -157,13 +175,15 @@ module Rp2040
 
     def refusal_checks
       BoardRun.logs_checked(@logs)
-      version = run_tool(:version, [@picotool, "version"])
+      version = run_tool(:version, [@config.picotool, "version"])
       raise BoardRun::Refusal, "picotool is missing" if version.missing
       raise BoardRun::Refusal, "picotool is older than #{Rp2040Host::FLOOR.join('.')} or did not say its version" unless
         version.ok? && Rp2040Host.version_fits?(version.output)
 
-      stray = BoardRun.elf(@elf).stray(loads: [FLASH], runs: [FLASH, SRAM])
-      raise BoardRun::Refusal, "the ELF #{@elf}: #{stray} lies outside flash and SRAM" if stray
+      @target = Rp2Chips.of(@elf)
+      raise BoardRun::Refusal, "the ELF #{@elf} is for an #{@target.name}, and the case for an #{@wanted.name}" if @wanted && @wanted != @target
+      raise BoardRun::Refusal, "the ELF #{@elf} is loaded into the flash, and the configuration has no line \"flash write\"" if
+        Rp2Chips.into_flash?(@elf, @target) && @target.asks_for_flash && !@config.flash_allowed
 
       BoardRun.build_of(@elf)
     end
@@ -178,7 +198,7 @@ module Rp2040
 
       board = one_board
       @loaded_at = @clock.call
-      return come_back(board, "the load failed") unless command(:load, "load", "-v", "-x", @elf)
+      return come_back(board, "the load failed") unless command(:load, "load", "-v", "-x", @elf, "-t", "elf")
 
       @loaded_at = @clock.call
       converse(board, build) unless @witness
@@ -192,7 +212,7 @@ module Rp2040
       ends = @clock.call + SETTLE_SECONDS
       loop do
         outcome = tool(Rp2040Host::LIST, STEP.fetch(:list))
-        found = Rp2040Host.devices(outcome)
+        found = Rp2040Host.devices(outcome, @target, at: @config.location)
         return found if found
 
         if @clock.call >= ends
@@ -208,12 +228,13 @@ module Rp2040
     # The one board, before a command that changes it.
     def one_board
       found = devices
-      the_board?(found) ? found.first : lost(described(found))
+      the_board?(found) ? @seen = found.first : lost(described(found))
     end
 
     def described(found)
       "the host lists #{found.count(&:bootsel?)} in BOOTSEL, #{found.count(&:running?)} running and " \
-        "#{found.count { !_1.bootsel? && !_1.running? }} other devices of Raspberry Pi's, not one RP2040"
+        "#{found.count { !_1.bootsel? && !_1.running? }} other devices of Raspberry Pi's#{' at the place' if @config.location}, " \
+        "not one #{@target.name}"
     end
 
     # A refusal while this run has sent no command that changes the board.
@@ -226,6 +247,7 @@ module Rp2040
       loop do
         found = devices
         lost(described(found)) unless found.empty? || the_board?(found)
+        @seen = found.first || @seen
         return found.first if found.first && yield(found.first)
         return nil if @clock.call >= ends
 
@@ -248,10 +270,12 @@ module Rp2040
       outcome
     end
 
-    # A picotool command that may change the board; whether it succeeded.
+    # A picotool command that may change the board; whether it succeeded. Where
+    # the board is one of several it goes to the attachment last seen at the place.
     def command(name, *args)
       @changed = true
-      outcome = run_tool(name, [@picotool, *args])
+      args += ["--bus", @seen.bus.to_s, "--address", @seen.address.to_s] if @config.location
+      outcome = run_tool(name, [@config.picotool, *args])
       @failed << "picotool #{args.first} #{outcome.timed_out ? 'was stopped at its deadline' : 'failed'}" unless outcome.ok?
       outcome.ok?
     end
@@ -291,6 +315,7 @@ module Rp2040
     # fails, leaves a run with no result; the way back is the same.
     def converse(from, build)
       path = console_path(from) or return @transcript.say("no console")
+      @console_shown = true
       execution = @random.call
       talk = Conversation.new(opening: Opening.new(build:, execution:), build:, execution:, transcript: @transcript)
       console = @open_console.call(path, tool: method(:tool))
@@ -312,7 +337,7 @@ module Rp2040
         next true if device.bootsel? && device.session != from.session
         next false unless device.running?
 
-        path = Rp2040Host.console(tool(Rp2040Host::CONSOLE, STEP.fetch(:list)))
+        path = Rp2040Host.console(tool(Rp2040Host::CONSOLE, STEP.fetch(:list)), @target, at: @config.location)
       end
       path
     end
@@ -349,7 +374,8 @@ module Rp2040
 
     def ended(state, why)
       seconds = @back_at && @loaded_at && (@back_at - @loaded_at)
-      report(Session.new(state:, why:, back: @back, back_seconds: seconds, failed: @failed, witness: @record))
+      report(Session.new(state:, why:, back: @back, back_seconds: seconds, failed: @failed, witness: @record,
+                         console: @console_shown))
     end
 
     def report(session)

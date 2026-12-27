@@ -1,0 +1,10 @@
+item(id: :rp2040_runner_reads_the_file_again, title: "The board runner checks an ELF that picotool then reads again", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    tools/board/rp2040.rb reads the ELF for its checks (chip and cores, memory, whether it goes
+    into the flash), waits up to 30 s for the board's loader, and gives picotool the path, which
+    reads the file again. A build that writes the file in between loads bytes that nobody
+    checked, into the flash too. A copy of the checked bytes in a directory of the run's own,
+    loaded in the file's place, closes it for both chips.
+    """).
+}

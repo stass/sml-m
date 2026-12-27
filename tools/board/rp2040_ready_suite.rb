@@ -260,6 +260,7 @@ module Rp2040Ready
     abort "rp2040_ready_suite.rb: --files holds #{file ? 'several files' : 'no file'} of the KB2040" if file.nil? || others.any?
 
     config = Rp2040.config(BoardRun.config_text(options[:config]))
+    abort "rp2040_ready_suite.rb: the configuration names a place, which the cases' smlm is not told" if config.location
     all = cases(AppSlot.new(File.read(options[:slot])), options[:images], file)
     firmware = nil
     done = all.map do |kase|

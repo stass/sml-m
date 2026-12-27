@@ -63,8 +63,8 @@ module BoardRun
 
   # The values of a file of lines "key value", each key of forms exactly
   # once, in any order, each value of its key's form. what: the file, as a
-  # refusal names it.
-  def values(text, forms, what:)
+  # refusal names it; optional: the keys that it may leave out.
+  def values(text, forms, what:, optional: [])
     raise Refusal, "#{what} is larger than #{CONFIG_BYTES} bytes" if text.bytesize > CONFIG_BYTES
 
     pairs = text.b.lines.map(&:strip).reject(&:empty?).map { _1.split(" ", 2) }
@@ -72,7 +72,9 @@ module BoardRun
       raise Refusal, "#{what} has a line #{TargetText.new(key).escaped} that is not one of #{forms.keys.join(', ')}" unless forms.key?(key)
       raise Refusal, "#{what}'s #{key} is not of its form" unless value&.match?(forms.fetch(key))
     end
-    raise Refusal, "#{what} names each of #{forms.keys.join(', ')} once" unless pairs.map(&:first).sort == forms.keys.sort
+    found = pairs.map(&:first)
+    needed = forms.keys - optional
+    raise Refusal, "#{what} names each of #{needed.join(', ')} once" unless (needed - found).empty? && found.uniq == found
 
     pairs.to_h
   end
@@ -80,10 +82,10 @@ module BoardRun
   # At most one byte past the bound, so an oversized file is refused unread.
   def config_text(path) = File.binread(path, CONFIG_BYTES + 1) || ""
 
-  def elf(path)
+  def elf(path, machine: ElfImage::ARM)
     raise Refusal, "the ELF #{path} is absent" unless File.file?(path)
 
-    ElfImage.new(File.binread(path, ElfImage::BYTES + 1) || "")
+    ElfImage.new(File.binread(path, ElfImage::BYTES + 1) || "", machine:)
   rescue ElfImage::Malformed => e
     raise Refusal, "the ELF #{path}: #{e.message}"
   end

@@ -1,0 +1,17 @@
+item(id: :rp2350_riscv_early_fault_way_back, title: "An early fault on the RP2350's RISC-V cores took some 4 s longer to come back than its other hangs", severity: :low) {
+  tag(name: :hypothesis).
+  tag(name: :portability).
+  body(text: """
+    A Pico 2 (revision A2) came back to the loader 16.0 s after the load of
+    rp2350_sram_seed_early_fault for the RISC-V cores, once, where clocks_hang and seed_no_counter
+    took 11.7 and 11.2 s, and where the Arm cores' early fault took 10.3 s. The watchdog's period
+    is 8.4 s. The firmware faults before its console has started; its fault handler then writes the
+    record through a console that is not there, and an exception while it does so begins the record
+    again (runtime/ports/hazard3/fault.c). By its code the console feeds nothing before it has
+    started, so either the reset came at the watchdog's end and the loader or the host's list was
+    late, or the board started more than once. The run belongs to a set whose files had a wrong
+    build identifier beside them, which a firmware without a console cannot show.
+    """).
+  idea(name: :one_late_reading, claim: "The 16.0 s are one late reading of the host's list and not the firmware's: three runs of the case through rp2350_suite.rb come back within 13 s; and if they do not, the reasons of the reset that the watchdog leaves say how often the board started",
+       verdict: :untested, evidence: "").
+}

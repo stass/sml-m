@@ -5269,7 +5269,9 @@ Run from repo root.
   `ruby tools/board/rp2040.rb --config FILE --elf
   DIR/runtime/rp2040/ports/rp2/rp2040_X.elf --logs DIR [--deadline S]`.
   Exactly one device w/ USB vendor 0x2e8a may be attached (a Pico debug
-  probe counts too); runs hold `BoardLocks`' `board-rp2040`. Back = BOOTSEL under another `sessionID` of `ioreg`: a
+  probe counts too), unless FILE has a line `place 0-1.1.2` (USB place as `smlm` prints it):
+  then the board = what hangs there, `picotool` gets `--bus`/`--address`, others may be attached
+  and are left alone (not in `rp2040_ready_suite.rb`, whose `smlm` is not told); runs hold `BoardLocks`' `board-rp2040`. Back = BOOTSEL under another `sessionID` of `ioreg`: a
   fault returns before the host drops the device. Readers of
   `ioreg`/`picotool`/witness: `rp2040_host.rb`; fuzz target
   `fuzz_rp2040.rb`; host tests `test_rp2040.rb` (one stand-in for USB list +
@@ -5285,6 +5287,15 @@ Run from repo root.
   before each piece: the RP2040 feeds its watchdog there, never inside a run.
   Boot ROM version: `picotool save -r 0x0 0x20 rom.bin`, byte 0x13 (owner's
   board: 3 = B2; source pinned at pico-bootrom-rp2040 tag b2).
+* RP2350 on a board: same runner; chip + cores by the ELF's own word (`rp2_chips.rb`: machine +
+  the block at the image's front). Cases of the start, both modes:
+  `ruby tools/board/rp2350_suite.rb --config FILE --firmware
+  DIR/runtime/rp2350[-riscv]/ports/rp2 --logs DIR --image sram|interstate75w [--only facts]`;
+  the files say which mode's cases run, a file of the other mode is refused. `sram` writes no
+  flash; a file in flash is refused unless FILE has the lines `place ...` + `flash write` (never for
+  a Pico 2 whose flash stays as it is; the place is a socket: another board in it = that board's
+  flash written). Host tests `test_rp2350_suite.rb`. New case: `rp2350/firmwares.cmake`
+  + a line in `CASES`.
 * RP2040 stage 2 (in `check-rp2040`): pico-sdk's
   `boot_stage2/compile_time_choice.S` (board header picks W25Q080)
   assembled by CC, linked by the SDK's `boot_stage2.ld` (refuses > 252

@@ -35,8 +35,9 @@ module Rp2040Fuzz
 
   def ready(build = BUILD) = "ready #{build} 00000001 0 #{RunFormat::TOKEN_PLACEHOLDER}\n"
 
-  def device(product, vendor: 11_914, session: 7, location: 34_603_008)
-    "+-o RP2 Boot@02100000  <class IOUSBHostDevice>\n    {\n      \"sessionID\" = #{session}\n" \
+  def device(product, vendor: 11_914, session: 7, location: 34_603_008, address: 3)
+    "+-o RP2 Boot@#{format('%08x', location)}  <class IOUSBHostDevice>\n    {\n      \"sessionID\" = #{session}\n" \
+      "      \"USB Address\" = #{address}\n" \
       "      \"idProduct\" = #{product}\n      \"idVendor\" = #{vendor}\n      \"locationID\" = #{location}\n    }\n    \n"
   end
 
@@ -90,11 +91,14 @@ module Rp2040Fuzz
 
   def host!(input)
     outcome = ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: input, truncated: false)
-    found = Rp2040Host.devices(outcome)
-    raise Broken, "devices #{found.inspect}" unless found.nil? || found.size <= input.scan(/"idVendor" = 11914$/n).size
+    [nil, 34_603_008].each do |at|
+      found = Rp2040Host.devices(outcome, Rp2Chips::RP2040, at:)
+      most = at ? 1 : input.scan(/"idVendor" = 11914$/n).size
+      raise Broken, "devices #{found.inspect}" unless found.nil? || found.size <= most
 
-    path = Rp2040Host.console(outcome)
-    raise Broken, "console #{path.inspect}" unless path.nil? || path.match?(%r{\A/dev/cu\.[A-Za-z0-9._-]+\z})
+      path = Rp2040Host.console(outcome, Rp2Chips::RP2040, at:)
+      raise Broken, "console #{path.inspect}" unless path.nil? || path.match?(%r{\A/dev/cu\.[A-Za-z0-9._-]+\z})
+    end
     raise Broken, "version_fits? not a boolean" unless [true, false].include?(Rp2040Host.version_fits?(input))
 
     witness = Rp2040Host.witness(input)

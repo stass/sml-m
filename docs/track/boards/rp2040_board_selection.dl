@@ -15,4 +15,5 @@ item(id: :rp2040_board_selection, title: "Select one RP2040 board among several 
     one match across both states before a change, and check the board again after it
     re-enumerates. Needed only when a host must drive two RP2040 boards at once.
     """).
+  closed(as: :superseded, note: "The runner takes one board of several by its USB place, which its configuration names and which stays the same in both states (design 23, Select). No identifier is read, so no code runs on a board that is not the one meant. The idea stays untested: nothing needs it.").
 }
