@@ -347,8 +347,15 @@ switch_call(smlm_home_t *home)
  * between two registers and may make the address of the table again.  A block
  * and not a loop that runs once, because a loop is a branch that the profile
  * would have no count for.
+ * For a core whose loop takes its bytes from the programs (SMLM_SMALL_LOOP), a
+ * volatile read of the opcode keeps clang from joining most of the steps' ends,
+ * in fewer bytes and with a little less of the speed.
  */
+#ifdef SMLM_SMALL_LOOP
+#define	GOTO_NEXT	goto *steps[*(const volatile uint8_t *)h.at];
+#else
 #define	GOTO_NEXT	{ __asm__ ("" : "+r"(h.at)); goto *steps[*h.at]; }
+#endif
 
 /*
  * Whether goto_call() and its table lie apart from the other code and
