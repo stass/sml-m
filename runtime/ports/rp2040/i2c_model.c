@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "i2c_model.h"
+#include "i2c_pads.h"
 
 /* What the pads' pull-ups alone take to bring the clock up. */
 enum { RISE_US = 8 };
@@ -122,13 +123,14 @@ running(uint32_t data)
 }
 
 bool
-i2c_block_high(uint32_t gpio)
+i2c_block_high(uint32_t data, uint32_t lines)
 {
-	require(gpio / 2 == i2c_model.data / 2);
-	if (gpio == i2c_model.data)
-		return (!i2c_model.data_held);
-	return (!i2c_model.clock_held && !block.clock_low &&
-	    i2c_model.now >= block.clock_up_at);
+	const bool clock_high = !i2c_model.clock_held && !block.clock_low &&
+	    i2c_model.now >= block.clock_up_at;
+
+	of_the_pair(data);
+	return (((lines & I2C_DATA) == 0 || !i2c_model.data_held) &&
+	    ((lines & I2C_CLOCK) == 0 || clock_high));
 }
 
 void

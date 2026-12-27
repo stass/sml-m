@@ -35,6 +35,7 @@ typedef enum {
 
 /* How much time passes in which the hardware ends nothing. */
 typedef enum {
+	I2C_A_RECOVERY,		/* what a data line that is held takes to be freed */
 	I2C_A_TURN,		/* what one exchange has at the hardware */
 	I2C_A_ROUND		/* what one has from its acceptance */
 } smlm_i2c_wait_t;
@@ -73,6 +74,11 @@ typedef struct {
 	void	(*wait)(smlm_i2c_wait_t much);
 	/* An exchange that is being abandoned is off the wire. */
 	void	(*settle)(void);
+	/*
+	 * A part holds the data line, as one does that was cut off within a byte, and
+	 * lets go of it after a few clocks.  NULL for a bus that has no lines.
+	 */
+	void	(*hold_data)(void);
 } smlm_i2c_t;
 
 /*
@@ -84,7 +90,7 @@ typedef struct {
 	uint32_t	(*run)(const smlm_i2c_t *bus, uint32_t seed);
 } smlm_i2c_case_t;
 
-enum { SMLM_I2C_CASES = 14 };
+enum { SMLM_I2C_CASES = 15 };
 
 extern const smlm_i2c_case_t smlm_i2c_cases[SMLM_I2C_CASES];
 

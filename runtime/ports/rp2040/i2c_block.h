@@ -81,11 +81,11 @@ i2c_block_line(uint32_t data)
 	return (I2C0_IRQ + i2c_block_number(data));
 }
 
-/* Whether nothing holds the line of this GPIO low. */
+/* Whether nothing holds any of these lines low, the pair's or one of it. */
 static inline bool
-i2c_block_high(uint32_t gpio)
+i2c_block_high(uint32_t data, uint32_t lines)
 {
-	return ((smlm_chip_pad_levels() >> gpio & 1u) != 0);
+	return ((smlm_chip_pad_levels() >> data & lines) == lines);
 }
 
 /*

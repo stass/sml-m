@@ -12,7 +12,7 @@
  * clock low has the bus's bound; then the controller is asked for a stop, which needs a
  * clock that is free, and where none comes it is taken off the bus.  A part that holds
  * the data line low, as one does that was cut off while it sent a 0, is clocked until
- * it lets go; that exchange fails, and the next one finds the bus free.
+ * it lets go, and the exchange that found it so begins then, within the same turn.
  *
  * The controllers' interrupts and the kernel's timers call here at one priority, so
  * neither finds the other in the middle; the engine's thread keeps both out by the
@@ -30,12 +30,12 @@
 enum { TURN_US = 50000, STOP_US = 1000 };
 
 /* The clocks that free a data line, a byte and its acknowledgment, each of two halves. */
-enum { FREEING = 2 * 9 };
+enum { FREEING_CLOCKS = 2 * 9 };
 
 /*
  * A half in ticks, longer than the kernel's timer is late by itself, so that each half
  * lasts on the wire.  Where a handler is later still, some are too short for the part,
- * and the next exchange finds the line low and clocks it again.
+ * and an exchange that finds the line still low fails; the next one clocks it again.
  */
 enum { HALF_CLOCK = 4 };
 
@@ -45,15 +45,21 @@ smlm_ready_t smlm_zephyr_i2c_ready[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS]
 smlm_bus_client_t
 	smlm_zephyr_i2c_parts[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS];
 
-/*
- * A bus, and the transfer at its hardware.  One that is over waits for its report
- * alone, and one that frees the data line has no controller.
- */
+/* Where a transfer is from its start to its report. */
+typedef enum phase : uint8_t {
+	NONE,		/* no transfer */
+	FREEING,	/* the data line is clocked first */
+	READY,		/* the controller's handler is asked to begin it */
+	RUNNING		/* the controller has it */
+} phase_t;
+
+/* A bus, and the transfer at its hardware. */
 typedef struct work {
 	smlm_bus_t	bus;
+	const smlm_bus_client_t	*client;
 	uint32_t	error;		/* 0 until it failed */
 	uint32_t	freeing;	/* half clocks that are left */
-	bool		over;
+	phase_t		phase;
 	uint64_t	bus_at;		/* the bus's alarm */
 	uint64_t	step_at;	/* the next half clock, or a stop's bound */
 } work_t;
@@ -102,8 +108,30 @@ report(work_t *work)
 {
 	smlm_zephyr_i2c_end(number_of(work));
 	work->step_at = SMLM_NEVER;
+	work->phase = NONE;
 	smlm_i2c_report(&work->bus, work->error, smlm_zephyr_now());
 	smlm_zephyr_doorbell_ring();
+}
+
+/*
+ * In the controller's handler, the transfer goes on the wire where both lines are free,
+ * and fails where one is not.  One that was given up by now has its error already.
+ * false for one that does not go, which is to be reported.
+ */
+static bool
+begin(work_t *work)
+{
+	const smlm_bus_client_t *const c = work->client;
+	const uint32_t number = number_of(work);
+
+	if (!smlm_zephyr_i2c_data_high(number) || !smlm_zephyr_i2c_clock_high(number))
+		work->error = SMLM_I2C_FAILED;
+	if (work->error == 0 && c->count + c->wanted > 0) {
+		work->phase = RUNNING;
+		smlm_zephyr_i2c_begin(number, c->part, c->bytes, c->count, c->wanted);
+		return (true);
+	}
+	return (false);
 }
 
 static void
@@ -112,34 +140,27 @@ i2c_start(smlm_bus_t *bus, const smlm_bus_client_t *client)
 	work_t *const work = work_of(bus);
 	const uint32_t number = number_of(work);
 
+	work->client = client;
 	work->error = 0;
-	work->over = true;
-	if (!smlm_zephyr_i2c_clock_high(number)) {
-		work->error = SMLM_I2C_FAILED;
-	} else if (!smlm_zephyr_i2c_data_high(number)) {
-		work->error = SMLM_I2C_FAILED;
-		work->freeing = FREEING;
+	if (smlm_zephyr_i2c_clock_high(number) && !smlm_zephyr_i2c_data_high(number)) {
+		work->phase = FREEING;
+		work->freeing = FREEING_CLOCKS;
 		work->step_at = smlm_zephyr_now() + HALF_CLOCK;
 		return;
-	} else if (client->count + client->wanted > 0) {
-		work->over = false;
-		smlm_zephyr_i2c_begin(number, client->part, client->bytes,
-		    client->count, client->wanted);
-		return;
 	}
-	/* The report comes from the handler, never from a start. */
+	work->phase = READY;
 	smlm_zephyr_i2c_pend(number);
 }
 
-/* A transfer that is over or that frees the line reports by itself, and soon. */
+/* A transfer that has not begun is reported by itself, and soon. */
 static void
 i2c_abort(smlm_bus_t *bus)
 {
 	work_t *const work = work_of(bus);
 
-	if (work->over)
-		return;
 	work->error = SMLM_I2C_FAILED;
+	if (work->phase != RUNNING)
+		return;
 	smlm_zephyr_i2c_stop(number_of(work));
 #ifndef SMLM_ZEPHYR_SEED_STOP_UNBOUNDED
 	/* Left out by a seeded fault: the end of a transfer that cannot stop. */
@@ -183,25 +204,32 @@ smlm_zephyr_i2c_event(uint32_t bus, const smlm_zephyr_i2c_seen_t *seen)
 {
 	work_t *const work = &works[bus];
 
-	if (!work->over) {
-		if (work->error == 0 && (seen->refused || seen->broken)) {
-			work->error = seen->refused ? SMLM_I2C_NO_ANSWER :
-			    SMLM_I2C_FAILED;
-			if (!seen->stopped)
-				smlm_zephyr_i2c_stop(bus);
-		}
-		if (!seen->stopped)
-			return;
-#ifndef SMLM_ZEPHYR_SEED_ANY_STOP
-		/* Left out by a seeded fault: a stop before every byte is through. */
-		if (work->error == 0 && !seen->whole)
-			work->error = SMLM_I2C_FAILED;
-#endif
+	if (work->phase != RUNNING) {
+		/* A line that is being freed is the clock's handler's. */
+		if (work->phase == READY && !begin(work))
+			report(work);
+		return;
 	}
+	if (work->error == 0 && (seen->refused || seen->broken)) {
+		work->error = seen->refused ? SMLM_I2C_NO_ANSWER : SMLM_I2C_FAILED;
+		if (!seen->stopped)
+			smlm_zephyr_i2c_stop(bus);
+	}
+	if (!seen->stopped)
+		return;
+#ifndef SMLM_ZEPHYR_SEED_ANY_STOP
+	/* Left out by a seeded fault: a stop before every byte is through. */
+	if (work->error == 0 && !seen->whole)
+		work->error = SMLM_I2C_FAILED;
+#endif
 	report(work);
 }
 
-/* A half clock is due, or the stop that was asked for did not come. */
+/*
+ * A half clock is due, or the transfer behind the last of them, or the stop that was
+ * asked for did not come.  The transfer begins in the controller's handler, by when
+ * one whose time passed meanwhile was given up.
+ */
 static void
 step(work_t *work, uint64_t now)
 {
@@ -216,6 +244,12 @@ step(work_t *work, uint64_t now)
 			work->freeing = 0;
 #endif
 		work->step_at = now + HALF_CLOCK;
+		return;
+	}
+	if (work->phase == FREEING) {
+		work->phase = READY;
+		work->step_at = SMLM_NEVER;
+		smlm_zephyr_i2c_pend(bus);
 		return;
 	}
 	report(work);

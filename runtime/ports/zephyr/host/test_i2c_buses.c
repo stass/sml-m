@@ -27,6 +27,7 @@ enum {
 	/* In ticks: 50 ms and 1 ms rounded up, and one for the tick that has begun. */
 	TURN = 1640,
 	STOP = 34,
+	RECOVERY = 100,
 	EXCHANGE = SMLM_KINDS_OPERATION_I2c_device_exchange,
 	ANSWER = SMLM_KINDS_OPERATION_I2c_device_answer,
 	BUSY = SMLM_KINDS_ERROR_I2c_device_exchange_Busy,
@@ -116,6 +117,10 @@ finish(smlm_i2c_end_t how, const uint8_t *bytes, uint32_t count)
 static void
 let_pass(smlm_i2c_wait_t much)
 {
+	if (much == I2C_A_RECOVERY) {
+		twim_model_pass(twim_model_now() + RECOVERY);
+		return;
+	}
 	twim_model_leap(twim_model_now() + (much == I2C_A_TURN ? TURN :
 	    SMLM_ZEPHYR_I2C_PARTS * (TURN + STOP)));
 }
@@ -132,13 +137,20 @@ settle(void)
 }
 
 static void
+hold_data(void)
+{
+	wires[tested].data_held = 4;
+}
+
+static void
 test_cases(smlm_unit_t *unit)
 {
 	for (tested = 0; tested < SMLM_ZEPHYR_I2C_BUSES; tested++) {
 		const smlm_i2c_t under_test = { .device = &devices[tested],
 			.room = SMLM_ZEPHYR_I2C_ROOM, .addresses = { 0x48, 0x19 },
 			.renew = renew, .at_work = at_work, .finish = finish,
-			.wait = let_pass, .settle = settle };
+			.wait = let_pass, .settle = settle,
+			.hold_data = hold_data };
 
 		renew();
 		for (uint32_t i = 0; i < SMLM_I2C_CASES * 20; i++) {
@@ -223,14 +235,15 @@ test_early_stop(smlm_unit_t *unit)
 
 /*
  * A part that holds the data line is clocked until it lets go, at most nine times for
- * each exchange: the one that met it fails, and the next one runs if the line is free.
- * The holder may end meanwhile.
+ * each exchange: the one that met it runs then, unless its holder has ended meanwhile,
+ * and fails where the line did not come free.
  */
 static void
 test_data_held(smlm_unit_t *unit)
 {
-	for (uint32_t clocks = 1; clocks <= 10; clocks++) {
-		const bool freed = clocks < 10, gone = clocks % 3 == 0;
+	for (uint32_t clocks = 1; clocks <= 20; clocks++) {
+		const bool gone = clocks % 3 == 0;
+		const bool runs = clocks <= 9 && !gone, next_runs = clocks <= 18;
 
 		renew();
 		wires[0].data_held = clocks;
@@ -239,21 +252,95 @@ test_data_held(smlm_unit_t *unit)
 		SMLM_CHECK(unit, !smlm_zephyr_i2c_quiet());
 		if (gone)
 			smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0]);
-		twim_model_pass(twim_model_now() + 140);
-		SMLM_CHECK_EQ(unit, answer(0, 0, 1), gone ? EMPTY : UNAVAILABLE);
-		SMLM_CHECK_EQ(unit, wires[0].clocks, clocks);
-		SMLM_CHECK_EQ(unit, wires[0].begins, freed);
+		twim_model_pass(twim_model_now() + 2 * RECOVERY);
+		SMLM_CHECK_EQ(unit, wires[0].clocks, clocks < 18 ? clocks : 18);
 		SMLM_CHECK(unit, smlm_zephyr_i2c_clock_high(0));
-		if (freed)
+		SMLM_CHECK_EQ(unit, twim_model_running(0), next_runs);
+		SMLM_CHECK_EQ(unit, answer(0, 0, 1),
+		    gone || runs ? EMPTY : UNAVAILABLE);
+		for (uint32_t left = runs + next_runs; left > 0; left--)
 			twim_model_whole(0, reply);
-		SMLM_CHECK_EQ(unit, answer(0, 1, 1), freed ? 0 : UNAVAILABLE);
+		SMLM_CHECK_EQ(unit, wires[0].begins, runs + next_runs);
+		SMLM_CHECK_EQ(unit, answer(0, 0, 1), runs ? 0 : EMPTY);
+		SMLM_CHECK_EQ(unit, answer(0, 1, 1), next_runs ? 0 : UNAVAILABLE);
 		SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
 	}
 }
 
 /*
+ * While a held line is freed, its holder ends at any time and its exchange never
+ * begins, an interrupt that nobody asked for is no report, and an exchange whose time
+ * passed before a late handler does not begin.
+ */
+static void
+test_data_held_meanwhile(smlm_unit_t *unit)
+{
+	uint32_t ends = 0;
+
+	for (;; ends++) {
+		renew();
+		wires[0].data_held = 4;
+		SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
+		twim_model_pass(ends);
+		if (twim_model_running(0) || ends > RECOVERY)
+			break;
+		NVIC_SetPendingIRQ(FAKE_FIRST_IRQ);
+		SMLM_CHECK_EQ(unit, answer(0, 0, 1), EMPTY);
+		smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0]);
+		SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
+		twim_model_pass(ends + RECOVERY);
+		SMLM_CHECK_EQ(unit, wires[0].begins, 1);
+		twim_model_whole(0, reply);
+		SMLM_CHECK_EQ(unit, answer(0, 1, 1), 0);
+	}
+	SMLM_CHECK(unit, ends > 4 && ends <= RECOVERY);
+
+	for (uint32_t late = 0; late < ends; late++) {
+		renew();
+		wires[0].data_held = 4;
+		SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
+		twim_model_pass(late);
+		twim_model_leap(late + TURN);
+		SMLM_CHECK_EQ(unit, answer(0, 0, 1), TIMEOUT);
+		twim_model_pass(late + TURN + RECOVERY);
+		SMLM_CHECK_EQ(unit, wires[0].begins, 0);
+		SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
+	}
+}
+
+/*
+ * Behind a line that came free, an exchange of nothing has its answer without a
+ * transfer, and one whose clock is low by then fails.
+ */
+static void
+test_data_freed_for_nothing(smlm_unit_t *unit)
+{
+	smlm_lent_t lent;
+
+	renew();
+	wires[0].data_held = 4;
+	SMLM_CHECK_EQ(unit, start(0, 0, 0, 0), 0);
+	twim_model_pass(RECOVERY);
+	SMLM_CHECK_EQ(unit, answer(0, 0, 0), 0);
+	/* An interrupt that nobody asked for begins nothing in room that is lent. */
+	SMLM_CHECK_EQ(unit, (uint32_t)smlm_i2c_scopes[EXCHANGE].open(
+	    &smlm_zephyr_i2c_parts[0][0], 4, 0, 0, &lent), 0);
+	NVIC_SetPendingIRQ(FAKE_FIRST_IRQ);
+	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
+	smlm_i2c_scopes[EXCHANGE].discard(&smlm_zephyr_i2c_parts[0][0]);
+
+	wires[0].data_held = 4;
+	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
+	wires[0].clock_held = true;
+	twim_model_pass(2 * RECOVERY);
+	SMLM_CHECK_EQ(unit, answer(0, 0, 1), UNAVAILABLE);
+	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
+	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
+}
+
+/*
  * The kernel has told nothing of the time for a long while when a part is found to hold
- * the data line: the next exchange has its whole time all the same.
+ * the data line: the exchange has the time of its turn all the same.
  */
 static void
 test_data_held_after_a_rest(smlm_unit_t *unit)
@@ -266,13 +353,14 @@ test_data_held_after_a_rest(smlm_unit_t *unit)
 	twim_model_pass(3000 + 60);
 	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
 	twim_model_pass(3000 + 140);
-	SMLM_CHECK_EQ(unit, answer(0, 0, 1), UNAVAILABLE);
 	SMLM_CHECK_EQ(unit, wires[0].begins, 1);
 	twim_model_pass(3000 + TURN - 1);
 	SMLM_CHECK(unit, twim_model_running(0));
-	SMLM_CHECK_EQ(unit, answer(0, 1, 1), EMPTY);
-	twim_model_whole(0, reply);
-	SMLM_CHECK_EQ(unit, answer(0, 1, 1), 0);
+	for (uint32_t part = 0; part < I2C_PARTS; part++) {
+		SMLM_CHECK_EQ(unit, answer(0, part, 1), EMPTY);
+		twim_model_whole(0, reply);
+		SMLM_CHECK_EQ(unit, answer(0, part, 1), 0);
+	}
 }
 
 /* Nothing frees a clock that is held: it is told at once, and nothing is tried. */
@@ -335,6 +423,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_ways),
 	SMLM_UNIT_CASE(test_early_stop),
 	SMLM_UNIT_CASE(test_data_held),
+	SMLM_UNIT_CASE(test_data_held_meanwhile),
+	SMLM_UNIT_CASE(test_data_freed_for_nothing),
 	SMLM_UNIT_CASE(test_data_held_after_a_rest),
 	SMLM_UNIT_CASE(test_clock_held),
 	SMLM_UNIT_CASE(test_clock_held_midway),

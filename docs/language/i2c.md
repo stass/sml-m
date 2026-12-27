@@ -75,5 +75,5 @@ register.
 | `I2c.Answer.Empty` | Nothing: there is no answer yet. The first message of a watch always meets it |
 | `I2c.Answer.NoAnswer` | Nobody has this address: the part has no power, the two wires are the wrong way round, or the address is another (an MPU6050 whose AD0 is high is 0x69) |
 | `I2c.Answer.Timeout` | A part held the clock for longer than 50 ms |
-| `I2c.Answer.Unavailable` | A wire is held low: it touches ground, or a part was cut off in the middle of a byte. The board frees such a part by itself, and the next question works |
+| `I2c.Answer.Unavailable` | A wire is held low: it touches ground, or a part does not let go of it. A part that a restart of the board cut off in the middle of a byte is not told as this: the board frees it by itself, and the question then goes out |
 | `I2c.Exchange.Busy` | The last question has no answer yet, or its answer was not taken |

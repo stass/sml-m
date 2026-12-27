@@ -20,7 +20,7 @@
 
 #define	I2C_BLOCK_DEPTH		16u
 
-bool		i2c_block_high(uint32_t gpio);
+bool		i2c_block_high(uint32_t data, uint32_t lines);
 void		i2c_block_begin(uint32_t data, uint32_t address);
 void		i2c_block_end(uint32_t data);
 void		i2c_block_attend(uint32_t data);

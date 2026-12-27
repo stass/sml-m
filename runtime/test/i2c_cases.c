@@ -321,6 +321,41 @@ failures_told(const smlm_i2c_t *b, uint32_t seed)
 	return (0);
 }
 
+/*
+ * A part that was cut off within a byte, as by a restart of the board during a reading,
+ * costs the next exchange time and nothing else.  One that its holder has given up by
+ * then never reaches the wire, and the next one does.
+ */
+static uint32_t
+held_data_line(const smlm_i2c_t *b, uint32_t seed)
+{
+	const exchange_t x = { 1, 1, 2 }, y = { 2, 2, 1 };
+
+	(void)seed;
+	if (b->hold_data == NULL)
+		return (0);
+	PASS(begin(b));
+	b->hold_data();
+	PASS(starts(b, PART, &x));
+	PASS(nothing_at_work(b));
+	PASS(waits(b, PART));
+	b->wait(I2C_A_RECOVERY);
+	PASS(at_work(b, PART, &x));
+	reply(b, &x);
+	PASS(replied(b, PART, &x));
+
+	b->hold_data();
+	PASS(starts(b, PART, &x));
+	reset(b, PART);
+	PASS(starts(b, OTHER, &y));
+	b->wait(I2C_A_RECOVERY);
+	PASS(at_work(b, OTHER, &y));
+	reply(b, &y);
+	PASS(replied(b, OTHER, &y));
+	PASS(declines(b, PART, ANSWER, EMPTY));
+	return (0);
+}
+
 /* One exchange at a time, from the opening of its room to the taken reply. */
 static uint32_t
 busy_until_taken(const smlm_i2c_t *b, uint32_t seed)
@@ -815,6 +850,7 @@ const smlm_i2c_case_t smlm_i2c_cases[SMLM_I2C_CASES] = {
 	{ "sends_or_reads_alone", sends_or_reads_alone },
 	{ "nothing_either_way", nothing_either_way },
 	{ "failures_told", failures_told },
+	{ "held_data_line", held_data_line },
 	{ "busy_until_taken", busy_until_taken },
 	{ "too_large", too_large },
 	{ "discarded", discarded },

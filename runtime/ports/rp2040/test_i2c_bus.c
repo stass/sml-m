@@ -25,6 +25,7 @@ enum {
 	DATA = 4,
 	TURN = 50000,
 	STOP = 1000,
+	RECOVERY = 200,
 	ANSWER = SMLM_KINDS_OPERATION_I2c_device_answer,
 	EXCHANGE = SMLM_KINDS_OPERATION_I2c_device_exchange,
 	BUSY = SMLM_KINDS_ERROR_I2c_device_exchange_Busy,
@@ -164,6 +165,10 @@ finish(smlm_i2c_end_t how, const uint8_t *bytes, uint32_t count)
 static void
 let_pass(smlm_i2c_wait_t much)
 {
+	if (much == I2C_A_RECOVERY) {
+		i2c_model_pass(i2c_model.now + RECOVERY);
+		return;
+	}
 	i2c_model_leap(i2c_model.now + (much == I2C_A_TURN ? TURN :
 	    SMLM_RP2040_I2C_PARTS * (TURN + STOP)));
 }
@@ -180,10 +185,17 @@ settle(void)
 		i2c_model_leap(i2c_model.now + STOP);
 }
 
+static void
+hold_data(void)
+{
+	i2c_model.data_held = true;
+	i2c_model.data_clocks = 4;
+}
+
 static const smlm_i2c_t under_test = { .device = &device,
 	.room = SMLM_RP2040_I2C_ROOM, .addresses = { 0x48, 0x19 },
 	.renew = renew, .at_work = at_work, .finish = finish, .wait = let_pass,
-	.settle = settle };
+	.settle = settle, .hold_data = hold_data };
 
 static void
 test_cases(smlm_unit_t *unit)
@@ -276,10 +288,11 @@ test_queues(smlm_unit_t *unit)
 			if (i < count)
 				SMLM_CHECK_EQ(unit, wire.commands[i].byte, i + 1);
 		}
-		SMLM_CHECK(unit, runs <= 1 + wanted / (I2C_BLOCK_DEPTH / 2) +
+		/* One begins the transfer, and one ends it. */
+		SMLM_CHECK(unit, runs <= 2 + wanted / (I2C_BLOCK_DEPTH / 2) +
 		    (count + wanted) / (I2C_BLOCK_DEPTH / 2));
 		if (count + wanted <= I2C_BLOCK_DEPTH)
-			SMLM_CHECK(unit, runs <= 1 + wanted /
+			SMLM_CHECK(unit, runs <= 2 + wanted /
 			    (I2C_BLOCK_DEPTH / 2));
 		SMLM_CHECK_EQ(unit, answer(0, wanted), 0);
 	}
@@ -337,38 +350,105 @@ test_stop_of_another(smlm_unit_t *unit)
 }
 
 /*
- * A part that holds the data line is clocked until it lets go, at most nine times:
- * the exchange that met it fails, and the next one runs if the line is free.  The
- * holder may end meanwhile.
+ * A part that holds the data line is clocked until it lets go, at most nine times for
+ * each exchange: the one that met it runs then, unless its holder has ended meanwhile,
+ * and fails where the line did not come free.
  */
 static void
 test_data_held(smlm_unit_t *unit)
 {
-	for (uint32_t clocks = 1; clocks <= 10; clocks++) {
-		const bool freed = clocks < 10;
+	for (uint32_t clocks = 1; clocks <= 20; clocks++) {
+		const bool gone = clocks % 3 == 0;
+		const bool runs = clocks <= 9 && !gone, next_runs = clocks <= 18;
 
 		renew();
 		i2c_model.data_held = true;
 		i2c_model.data_clocks = clocks;
 		SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
 		SMLM_CHECK_EQ(unit, start(1, 1, 1), 0);
-		if (clocks % 3 == 0)
+		if (gone)
 			smlm_bus_reset(&smlm_rp2040_i2c_parts[0]);
-		i2c_model_pass(i2c_model.now + 400);
+		i2c_model_pass(i2c_model.now + 2 * RECOVERY);
+		SMLM_CHECK_EQ(unit, i2c_model.clocks, clocks < 18 ? clocks : 18);
+		SMLM_CHECK_EQ(unit, i2c_block_high(DATA, I2C_CLOCK), true);
+		SMLM_CHECK_EQ(unit, i2c_model.running, next_runs);
 		SMLM_CHECK_EQ(unit, answer(0, 1),
-		    clocks % 3 == 0 ? EMPTY : UNAVAILABLE);
-		SMLM_CHECK_EQ(unit, i2c_model.running, freed);
-		SMLM_CHECK_EQ(unit, i2c_model.begins, freed);
-		SMLM_CHECK_EQ(unit, i2c_model.clocks, clocks);
-		SMLM_CHECK_EQ(unit, i2c_block_high(DATA + 1), true);
-		if (freed) {
+		    gone || runs ? EMPTY : UNAVAILABLE);
+		for (uint32_t left = runs + next_runs; left > 0; left--) {
 			send();
 			reply(200);
 			i2c_model_stop();
 		}
-		SMLM_CHECK_EQ(unit, answer(1, 1), freed ? 0 : UNAVAILABLE);
+		SMLM_CHECK_EQ(unit, i2c_model.begins, runs + next_runs);
+		SMLM_CHECK_EQ(unit, answer(0, 1), runs ? 0 : EMPTY);
+		SMLM_CHECK_EQ(unit, answer(1, 1), next_runs ? 0 : UNAVAILABLE);
 		SMLM_CHECK(unit, i2c_model_quiet());
 	}
+}
+
+/*
+ * While a held line is freed, its holder ends at any time and its exchange never
+ * begins, an interrupt that nobody asked for is no report, and an exchange whose time
+ * passed before a late handler does not begin.
+ */
+static void
+test_data_held_meanwhile(smlm_unit_t *unit)
+{
+	uint32_t ends = 0;
+
+	for (;; ends++) {
+		renew();
+		hold_data();
+		SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
+		i2c_model_pass(ends);
+		if (i2c_model.running || ends > RECOVERY)
+			break;
+		i2c_block_pend(DATA);
+		SMLM_CHECK_EQ(unit, answer(0, 1), EMPTY);
+		smlm_bus_reset(&smlm_rp2040_i2c_parts[0]);
+		SMLM_CHECK_EQ(unit, start(1, 1, 1), 0);
+		i2c_model_pass(ends + RECOVERY);
+		SMLM_CHECK_EQ(unit, i2c_model.begins, 1);
+		send();
+		reply(200);
+		i2c_model_stop();
+		SMLM_CHECK_EQ(unit, answer(1, 1), 0);
+	}
+	SMLM_CHECK(unit, ends > 4 && ends <= RECOVERY);
+
+	for (uint32_t late = 0; late < ends; late++) {
+		renew();
+		hold_data();
+		SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
+		i2c_model_pass(late);
+		i2c_model_leap(1 + late + TURN);
+		SMLM_CHECK_EQ(unit, answer(0, 1), TIMEOUT);
+		i2c_model_pass(1 + late + TURN + RECOVERY);
+		SMLM_CHECK_EQ(unit, i2c_model.begins, 0);
+		SMLM_CHECK(unit, i2c_model_quiet());
+	}
+}
+
+/*
+ * Behind a line that came free, an exchange of nothing has its answer without a
+ * transfer, and one whose clock is low by then fails.
+ */
+static void
+test_data_freed_for_nothing(smlm_unit_t *unit)
+{
+	renew();
+	hold_data();
+	SMLM_CHECK_EQ(unit, start(0, 0, 0), 0);
+	i2c_model_pass(RECOVERY);
+	SMLM_CHECK_EQ(unit, answer(0, 0), 0);
+
+	hold_data();
+	SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
+	i2c_model.clock_held = true;
+	i2c_model_pass(3 * RECOVERY);
+	SMLM_CHECK_EQ(unit, answer(0, 1), UNAVAILABLE);
+	SMLM_CHECK_EQ(unit, i2c_model.begins, 0);
+	SMLM_CHECK(unit, i2c_model_quiet());
 }
 
 /* Nothing frees a clock that is held: it is told at once, and nothing is tried. */
@@ -450,6 +530,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_end_in_the_handler),
 	SMLM_UNIT_CASE(test_stop_before_the_abort),
 	SMLM_UNIT_CASE(test_data_held),
+	SMLM_UNIT_CASE(test_data_held_meanwhile),
+	SMLM_UNIT_CASE(test_data_freed_for_nothing),
 	SMLM_UNIT_CASE(test_clock_held),
 	SMLM_UNIT_CASE(test_clock_held_midway),
 };

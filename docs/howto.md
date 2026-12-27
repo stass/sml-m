@@ -4268,7 +4268,7 @@ Run from repo root.
   `smlm_bus_client_t`, reset = `smlm_bus_reset`, `part` = the address, set by the
   binding. `runtime/test/i2c_cases.{h,c}` = what every controller is held to, over a
   `smlm_i2c_t` of functions that play the wire of two parts (`at_work`, `finish`,
-  `wait`, `settle`; freestanding); `i2c_parts.c` runs them over the driver w/ a
+  `wait`, `settle`, `hold_data` where the bus has lines; freestanding); `i2c_parts.c` runs them over the driver w/ a
   controller of the test and over the generated fake (`test_i2c`); seeds
   `test_i2c_seed_*` = `SMLM_I2C_SEED_*`, some `SMLM_BUS_SEED_*`,
   `TEST_I2C_SEED_SHORT_REPLY`. `I2c.Exchange.Unavailable`: declared, answered by no

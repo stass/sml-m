@@ -1,10 +1,11 @@
 item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has under a hundred bytes left above the arena that it promises", severity: :medium) {
   body(text: """
-    The firmwares promise 166,912 bytes. The KB2040's and the Feather's leave the arena 166,976,
-    64 above it, and the Pico's 167,040, 128 above it, with a stack of 3,024 bytes for a bound of
+    The firmwares promise 166,912 bytes. The KB2040's and the Feather's leave the arena 166,920,
+    8 above it, and the Pico's 166,984, 72 above it, with a stack of 3,024 bytes for a bound of
     3,016. The deepest path is the load of an image (`smlm_load`, `smlm_engine_load`, `admit_into`,
     `smlm_admit`), whose frames keep the figures of the app: the two of a shared heap made
-    the bound 24 bytes more. The I2C bus and the smaller form of the computed-goto loop, 272 bytes, took what the
+    the bound 24 bytes more. The I2C bus, 56 bytes of it for an exchange that begins behind a
+    held data line, and the smaller form of the computed-goto loop, 272 bytes, took what the
     report's copy had freed. The next commit that adds a few instructions to what a run reaches is
     refused by the link. What could give, smallest loss first: two parts on the I2C bus in place
     of four, 184 bytes; the loop's smaller form, 272 bytes for 3.6% of the cycles; the runtime's

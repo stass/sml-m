@@ -27,6 +27,9 @@
  */
 enum { SMLM_RP2040_I2C_PARTS = 4, SMLM_RP2040_I2C_ROOM = 32 };
 
+/* The lines of a pair, as the bits of a set. */
+enum { I2C_DATA = 1, I2C_CLOCK = 2, I2C_BOTH = 3 };
+
 extern smlm_bus_client_t	smlm_rp2040_i2c_parts[SMLM_RP2040_I2C_PARTS];
 extern smlm_ready_t		smlm_rp2040_i2c_ready[SMLM_RP2040_I2C_PARTS];
 extern const smlm_range_t	smlm_rp2040_i2c_addresses[];

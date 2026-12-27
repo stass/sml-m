@@ -227,6 +227,7 @@ watch_leds(uint32_t pin, bool high)
 enum { SENSORS, EDGE, SENSOR_ADDRESS = 0x19, DEAF_TO = 1 };
 
 static struct {
+	bool			asked;		/* its bus's handler is due */
 	bool			answers;	/* once the engine idles */
 	smlm_zephyr_i2c_seen_t	seen;
 	bool			awake;
@@ -306,8 +307,8 @@ smlm_zephyr_i2c_stop(uint32_t bus)
 void
 smlm_zephyr_i2c_pend(uint32_t bus)
 {
-	(void)bus;
-	CHECK(false && "each question has bytes");
+	CHECK(bus == SENSORS && !sensor.asked);
+	sensor.asked = true;
 }
 
 void
@@ -360,7 +361,10 @@ void
 smlm_zephyr_idle_until(uint64_t wake)
 {
 	CHECK((see == see_marble || wake == 0) && "a process computes");
-	if (sensor.answers) {
+	if (sensor.asked) {
+		sensor.asked = false;
+		smlm_zephyr_i2c_event(SENSORS, &(smlm_zephyr_i2c_seen_t){ 0 });
+	} else if (sensor.answers) {
 		sensor.answers = false;
 		smlm_zephyr_i2c_event(SENSORS, &sensor.seen);
 	} else if (now < wake) {

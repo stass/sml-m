@@ -16,7 +16,8 @@
  * the clock low has the bus's bound; then the controller is asked for a stop, which
  * needs a clock that is free, and where none comes it is taken off the bus.  A part
  * that holds the data line low, as one does that was cut off while it sent a 0, is
- * clocked until it lets go; that exchange fails, and the next one finds the bus free.
+ * clocked until it lets go, and the exchange that found it so begins then, within the
+ * same turn.
  */
 
 #include "bus.h"
@@ -37,7 +38,7 @@ enum {
  * The clocks that free a data line, a byte and its acknowledgment, each a time low
  * and one high.
  */
-enum { FREEING = 2 * 9, HALF_CLOCK_US = 10 };
+enum { FREEING_CLOCKS = 2 * 9, HALF_CLOCK_US = 10 };
 
 static uint8_t bytes[SMLM_RP2040_I2C_PARTS][SMLM_RP2040_I2C_ROOM];
 smlm_ready_t smlm_rp2040_i2c_ready[SMLM_RP2040_I2C_PARTS];
@@ -48,10 +49,17 @@ const smlm_range_t smlm_rp2040_i2c_addresses[] = { {
 
 static smlm_bus_driver_t driver;
 
+/* Where a transfer is from its start to its report. */
+typedef enum phase : uint8_t {
+	NONE,		/* no transfer */
+	FREEING,	/* the data line is clocked first */
+	READY,		/* the controller's handler is asked to begin it */
+	RUNNING		/* the controller has it */
+} phase_t;
+
 /*
  * The bus, and the transfer at the hardware: what of its commands was handed on,
- * those that send first, and what of its reply arrived.  A transfer that is over
- * waits for its report alone, and one that frees the data line has no controller.
+ * those that send first, and what of its reply arrived.
  */
 static struct {
 	smlm_bus_t	 bus;
@@ -61,7 +69,7 @@ static struct {
 	uint32_t	 error;		/* 0 until it failed */
 	uint32_t	 freeing;	/* half clocks that are left */
 	uint32_t	 data;		/* the pair, by its data line */
-	bool		 over;
+	phase_t		 phase;
 	uint64_t	 bus_at;	/* the bus's alarm */
 	uint64_t	 step_at;	/* the next half clock, or a stop's bound */
 } work = {
@@ -95,6 +103,7 @@ report(void)
 {
 	i2c_block_end(work.data);
 	work.step_at = SMLM_NEVER;
+	work.phase = NONE;
 	smlm_i2c_report(&work.bus, work.error, smlm_rp2040_now_us());
 	smlm_rp2040_doorbell_ring();
 }
@@ -128,6 +137,28 @@ hand_on(void)
 	i2c_block_listen(data, true, work.handed < all && work.handed < most);
 }
 
+/*
+ * In the controller's handler, the transfer goes on the wire where both lines are free,
+ * and fails where one is not.  One that was given up by now has its error already.
+ * false for one that does not go, which is to be reported.
+ */
+static bool
+begin(void)
+{
+	const smlm_bus_client_t *const c = work.client;
+	const uint32_t data = work.data;
+
+	if (!i2c_block_high(data, I2C_BOTH))
+		work.error = SMLM_I2C_FAILED;
+	if (work.error == 0 && c->count + c->wanted > 0) {
+		work.phase = RUNNING;
+		i2c_block_begin(data, c->part);
+		hand_on();
+		return (true);
+	}
+	return (false);
+}
+
 static void
 i2c_start(smlm_bus_t *b, const smlm_bus_client_t *client)
 {
@@ -138,32 +169,26 @@ i2c_start(smlm_bus_t *b, const smlm_bus_client_t *client)
 	work.handed = 0;
 	work.arrived = 0;
 	work.error = 0;
-	work.over = true;
 	i2c_block_attend(data);
-	if (!i2c_block_high(data + 1)) {
-		work.error = SMLM_I2C_FAILED;
-	} else if (!i2c_block_high(data)) {
-		work.error = SMLM_I2C_FAILED;
-		work.freeing = FREEING;
+	if (i2c_block_high(data, I2C_CLOCK) && !i2c_block_high(data, I2C_DATA)) {
+		work.phase = FREEING;
+		work.freeing = FREEING_CLOCKS;
 		work.step_at = 0;
 		return;
-	} else if (client->count + client->wanted > 0) {
-		work.over = false;
-		i2c_block_begin(data, client->part);
-		hand_on();
-		return;
 	}
-	/* The report comes from the handler, never from a start. */
+	work.phase = READY;
 	i2c_block_pend(data);
 }
 
-/* A transfer that is over or that frees the line reports by itself, and soon. */
+/* A transfer that has not begun is reported by itself, and soon. */
 static void
 i2c_abort(smlm_bus_t *b)
 {
 	(void)b;
-	if (work.over)
+	if (work.phase != RUNNING) {
+		work.error = SMLM_I2C_FAILED;
 		return;
+	}
 	i2c_block_abort(work.data);
 	/* Nothing more is handed on, and whatever stop comes next is the end. */
 #ifndef SMLM_RP2040_SEED_FILLED_ON
@@ -213,8 +238,10 @@ smlm_rp2040_i2c_irq(void)
 	const uint32_t data = work.data;
 	bool stopped, through;
 
-	if (work.over) {
-		report();
+	if (work.phase != RUNNING) {
+		/* A line that is being freed is the clock's handler's. */
+		if (work.phase == READY && !begin())
+			report();
 		return;
 	}
 	/* Asked first: what came before a stop is there to be seen behind it. */
@@ -243,9 +270,13 @@ smlm_rp2040_i2c_irq(void)
 		hand_on();
 }
 
-/* A half clock is due, or the stop that was asked for did not come. */
+/*
+ * A half clock is due, or the transfer behind the last of them, or the stop that was
+ * asked for did not come.  The transfer begins in the controller's handler, by when
+ * one whose time passed meanwhile was given up.
+ */
 static void
-step(uint64_t now)
+step(void)
 {
 	const uint32_t data = work.data;
 
@@ -254,11 +285,17 @@ step(uint64_t now)
 		i2c_block_clock(data, work.freeing % 2 != 0);
 #ifndef SMLM_RP2040_SEED_CLOCKED_ON
 		/* Left out by a seeded fault: the end at a line that is free. */
-		if (work.freeing % 2 == 0 && i2c_block_high(data))
+		if (work.freeing % 2 == 0 && i2c_block_high(data, I2C_DATA))
 			work.freeing = 0;
 #endif
-		/* The clock rises, slowly by the pads' own pull-ups, before a report. */
-		work.step_at = now + HALF_CLOCK_US;
+		/* The clock rises, slowly by the pads' own pull-ups, before a start. */
+		work.step_at = smlm_rp2040_now_us() + HALF_CLOCK_US;
+		return;
+	}
+	if (work.phase == FREEING) {
+		work.phase = READY;
+		work.step_at = SMLM_NEVER;
+		i2c_block_pend(data);
 		return;
 	}
 	report();
@@ -274,7 +311,7 @@ smlm_rp2040_bus_irq(void)
 		return;
 	now = smlm_rp2040_now_us();
 	if (now >= work.step_at)
-		step(now);
+		step();
 	if (now >= work.bus_at) {
 		smlm_bus_expired(&work.bus, now);
 		smlm_rp2040_doorbell_ring();
