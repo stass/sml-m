@@ -1,6 +1,5 @@
 item(id: :device_memory_follows_the_program, title: "No kind of device, no driver and no library costs a program memory unless the program names it", severity: :medium) {
   tag(name: :design).
-  asks(question: "Do you accept what stays with every program for a kind that the firmware has: on the KB2040 about 4.7 KB of the drivers' code in SRAM and 380 bytes of their data, and about 1 KB more with SPI, as computed? Recommended: yes, with rp2040_hot_code_alone_in_ram to lower it.").
   body(text: """
     The owner's words, 27 December 2026: "maybe we make it so if you don't include/use SPI lib,
     memory isn't taken", and "likewise for other libraries/drivers". Design 13, "A place's
@@ -10,7 +9,9 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     Stated exactly: a program pays in arena bytes for the devices that it names and for no other.
     What a firmware is built with (code in SRAM, a unit's state, the ready flags, its own units)
     is the firmware's, paid by its promise and listed for each driver; no threshold decides it.
-    The owner's answer of 27 December 2026: a part's line does not state the size of its room in
+    The owner's answer of 27 December 2026: what stays with every program for a kind that the
+    firmware has, the drivers' code in SRAM and their few words, is accepted for 0.1.
+    Another of the same day: a part's line does not state the size of its room in
     0.1 (no room = 1024). Design 13, "Alternatives considered", has the reasons: the key would add
     no mechanism, it would lengthen the longest turn of the bus for every holder, and no part
     that was read needs more than 65 bytes. It is wanted when a display's library sends long runs.
