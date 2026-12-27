@@ -2317,7 +2317,8 @@ endfunction()
 set(driver ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 smlm_color_led_test(test_color_led ${driver})
 foreach(seed_case IN ITEMS "set_through|test_frame" "show_through|test_frame"
-    "exchanged|test_orders" "greatest_length|test_range" "frame_kept|test_end"
+    "exchanged|test_orders" "usual_ignored|test_orders"
+    "greatest_length|test_range" "frame_kept|test_end"
     "end_skipped|test_end" "looks_first|test_reset_during_frame"
     "set_untold|test_signal" "always_told|test_signal" "looks_once|test_signal_race")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
@@ -2362,7 +2363,7 @@ foreach(seed_case IN ITEMS "left_open|test_shows"
     "stores_exchanged|test_shows" "first_end|test_shows"
     "copied_twice|test_counts" "stopped_lit|test_fatal" "no_look|test_look"
     "judged_at_once|test_look_at_new_list" "lit_at_once|test_start"
-    "row_of_its_plane|test_start")
+    "row_of_its_plane|test_start" "exchanged|test_orders")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 case)

@@ -296,7 +296,7 @@ configured(uint32_t end)
 {
 	static const int64_t parameters[] = {
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
-		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
+		    SMLM_KINDS_WORD_ColorLed_strip_order_default,
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1,
 	};
 

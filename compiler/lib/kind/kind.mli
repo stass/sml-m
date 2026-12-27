@@ -22,7 +22,8 @@
 
     A parameter has a [type], a scalar that one word holds, whose integers go
     from [least] to [greatest], the type's own by default, or in its place
-    [words], a closed list of at least one name.  With a [default] a line may
+    [words], a closed list of at least one name, numbered as they are listed,
+    since a board's entry admits a run of them.  With a [default] a line may
     leave it out: [true] or [false], an integer that it admits, or a word of its
     list.  The type ["bytes"] is a string of [least] to [greatest] bytes, both of
     which are stated, and has no default.

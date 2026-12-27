@@ -10,7 +10,7 @@ let kinds_text =
    identity = [\"address\"]\n\
    [kind.device.parameters]\n\
    address = { type = \"u8\", least = 8, greatest = 119 }\n\
-   pull = { words = [\"up\", \"down\", \"none\"], default = \"none\" }\n\
+   pull = { words = [\"down\", \"none\", \"up\"], default = \"none\" }\n\
    offset = { type = \"i8\", default = -2 }\n\
    fast = { type = \"bool\", default = false }\n\
    [kind.device.operations]\n\

@@ -129,7 +129,7 @@ shown_frame(smlm_hub75_t *panel)
 	return (&panel->frames[1 - atomic_load(&panel->drawn)]);
 }
 
-/* A bit of each color in each plane; the bytes are green, red and blue. */
+/* A bit of each color line in each plane; the first byte is the red line's. */
 void
 smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
     uint32_t wire)
@@ -143,8 +143,8 @@ smlm_color_led_store(const smlm_color_led_port_t *port, uint32_t place,
 		uint16_t *const word =
 		    &frame->words[plane][row % SMLM_HUB75_PAIRS][column];
 		const uint32_t bits =
-		    (wire >> 16 >> plane & 1) * SMLM_HUB75_RED |
-		    (wire >> 24 >> plane & 1) * SMLM_HUB75_GREEN |
+		    (wire >> 24 >> plane & 1) * SMLM_HUB75_RED |
+		    (wire >> 16 >> plane & 1) * SMLM_HUB75_GREEN |
 		    (wire >> 8 >> plane & 1) * SMLM_HUB75_BLUE;
 
 		*word = (uint16_t)(

@@ -35,6 +35,8 @@ typedef struct smlm_hub75_stand_in {
 	/* The test's: how far the DMA reads ahead and how late it reports. */
 	uint32_t			 ahead;
 	uint32_t			 late;		/* transfers */
+	/* The color, from red on, that the panel lights by each of its color lines. */
+	uint32_t			 wires[3];
 	/*
 	 * The panel whose handler the reports call, unless it is at work or a test
 	 * keeps it from being called yet.
@@ -65,7 +67,10 @@ typedef struct smlm_hub75_stand_in {
 
 extern smlm_hub75_stand_in_t	smlm_hub75_stand_in;
 
-/* The state after a reset of the chip, with a pair of rows left in the panel. */
+/*
+ * The state after a reset of the chip, with a pair of rows left in a panel whose lines
+ * light their own colors.
+ */
 void	smlm_hub75_stand_in_reset(smlm_hub75_t *panel);
 
 /* Sends count transfers, each followed by the interrupts that are due. */

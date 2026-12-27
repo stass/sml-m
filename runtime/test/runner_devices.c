@@ -14,11 +14,10 @@
 #include "runner_bluetooth.h"
 #include "runner_devices.h"
 #include "runner_streams.h"
+#include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kinds.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
-#define	COLOR_LED_STRIP_ID						\
-	{ 0xbd, 0xc7, 0xae, 0x49, 0x32, 0x27, 0x8f, 0xd1 }
 #define	I2C_DEVICE_ID	{ 0x9a, 0x6c, 0x72, 0x44, 0xcf, 0x53, 0x89, 0xde }
 #define	PIN_INPUT_ID	{ 0x94, 0xe3, 0x7c, 0xae, 0x53, 0x34, 0x67, 0xdb }
 #define	PIN_OUTPUT_ID	{ 0x0e, 0xff, 0x75, 0x3d, 0xb2, 0x15, 0xf5, 0x22 }
@@ -41,10 +40,6 @@ enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
 static const smlm_operation_t analog_operations[] = {
 	{ .results = 1, .units = 1 },				/* microvolts */
 	{ .results = 1, .units = 1 } };				/* read */
-static const smlm_operation_t strip_operations[] = {
-	{ .results = 1, .units = 1 },				/* length */
-	{ .arguments = 2, .results = 1, .units = 1 },		/* set */
-	{ .results = 1, .units = 1 } };				/* show */
 static const smlm_operation_t input_operations[] = {
 	{ .results = 1, .units = 1 } };
 static const smlm_operation_t pin_operations[] = {
@@ -65,11 +60,6 @@ static const smlm_operation_t probe_operations[] = {
 static const smlm_operation_t temperature_operations[] = {
 	{ .results = 1, .units = 1 } };
 
-/* The order of a pixel's bytes and the count of pixels. */
-enum { STRIP_PARAMETERS = 2 };
-static const smlm_parameter_t strip_parameters[STRIP_PARAMETERS] = {
-	{ .least = 0, .greatest = 3 }, { .least = 1, .greatest = 65535 } };
-
 /* The pull, a word of three. */
 enum { INPUT_PARAMETERS = 1 };
 static const smlm_parameter_t input_parameters[INPUT_PARAMETERS] = {
@@ -80,15 +70,14 @@ enum { BUS_PARAMETERS = 1 };
 static const smlm_parameter_t bus_parameters[BUS_PARAMETERS] = {
 	{ .least = 0x08, .greatest = 0x77, .identity = 1 } };
 
-/* Those of Bluetooth are the release's own rows, copied when devices are made. */
+/*
+ * Those of Bluetooth and of a strip are the release's own rows, copied when devices
+ * are made.
+ */
 static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = { .operations = analog_operations,
 	    .operation_count = 2, .end_count = 1,
 	    .identification = ANALOG_INPUT_ID },
-	[COLOR_LED_STRIP] = { .operations = strip_operations,
-	    .operation_count = 3, .parameters = strip_parameters,
-	    .parameter_count = STRIP_PARAMETERS, .end_count = 2,
-	    .identification = COLOR_LED_STRIP_ID },
 	[I2C_DEVICE] = { .operations = runner_bus_operations,
 	    .operation_count = 2, .parameters = bus_parameters,
 	    .parameter_count = BUS_PARAMETERS, .end_count = 1,
@@ -406,10 +395,18 @@ temperature_read(void *state, uint32_t a, uint32_t b, uint32_t c)
 	return ((uint32_t)answer);
 }
 
-/* A strip here: green, red, blue, and one pixel. */
-static const int64_t strip_values[STRIP_PARAMETERS] = { 0, 1 };
-static const smlm_range_t strip_admits[STRIP_PARAMETERS] = { { 0, 0 },
-	{ 1, 1 } };
+/* A strip here: the usual order, and one pixel. */
+static const int64_t strip_values[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+	    SMLM_KINDS_WORD_ColorLed_strip_order_default,
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1,
+};
+static const smlm_range_t strip_admits[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = {
+	    SMLM_KINDS_WORD_ColorLed_strip_order_default,
+	    SMLM_KINDS_WORD_ColorLed_strip_order_default },
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = { 1, 1 },
+};
 
 /* A button here: pulled up. */
 static const int64_t input_values[INPUT_PARAMETERS] = { 2 };
@@ -488,6 +485,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_advertisement];
 	runner_kinds[BLUETOOTH_CHARACTERISTIC] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_characteristic];
+	runner_kinds[COLOR_LED_STRIP] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip];
 	judged.kinds = runner_kinds;
 	judged.kind_count = RUNNER_KINDS;
 	if (!smlm_quotas_stated(&judged, &app, &refusal) ||

@@ -80,7 +80,7 @@ enum {
 };
 
 static smlm_color_led_generator_t generator;
-static smlm_color_led_strip_t strip = { &generator, PAD };
+static smlm_color_led_strip_t strip = { &generator, PAD, GRB };
 static smlm_color_led_script_t *const port = &smlm_color_led_script;
 
 static uint32_t
@@ -175,22 +175,34 @@ test_frame(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, port->forbidden, 0);
 }
 
-/* The bytes in each order, white sent only by a strip that has it. */
+/*
+ * The bytes in each order, white sent only by a strip that has it, and those of a line
+ * without an order, which are the entry's usual ones.
+ */
 static void
 test_orders(smlm_unit_t *unit)
 {
 	static const struct {
+		uint32_t	usual;
 		uint32_t	order;
 		uint32_t	bytes;
 		uint32_t	wire;
 	} orders[] = {
-		{ SMLM_KINDS_WORD_ColorLed_strip_order_grb, 3, 0x22113300 },
-		{ SMLM_KINDS_WORD_ColorLed_strip_order_rgb, 3, 0x11223300 },
-		{ SMLM_KINDS_WORD_ColorLed_strip_order_grbw, 4, 0x22113344 },
-		{ SMLM_KINDS_WORD_ColorLed_strip_order_rgbw, 4, 0x11223344 },
+		{ GRB, GRB, 3, 0x22113300 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_rgb, 3, 0x11223300 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_rbg, 3, 0x11332200 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_gbr, 3, 0x22331100 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_brg, 3, 0x33112200 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_bgr, 3, 0x33221100 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_grbw, 4, 0x22113344 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_rgbw, 4, 0x11223344 },
+		{ GRB, SMLM_KINDS_WORD_ColorLed_strip_order_default, 3, 0x22113300 },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_bgr,
+		    SMLM_KINDS_WORD_ColorLed_strip_order_default, 3, 0x33221100 },
 	};
 
 	for (size_t i = 0; i < sizeof(orders) / sizeof(orders[0]); i++) {
+		strip.usual_order = orders[i].usual;
 		configure(orders[i].order, OFF);
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK_EQ(unit, set(1, 0x44112233), OK);
@@ -198,6 +210,7 @@ test_orders(smlm_unit_t *unit)
 		SMLM_CHECK(unit, sent(0, orders[i].wire, 0));
 		SMLM_CHECK_EQ(unit, port->bytes, orders[i].bytes);
 	}
+	strip.usual_order = GRB;
 }
 
 /* An index outside the strip that was configured stores nothing. */

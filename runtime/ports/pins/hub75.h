@@ -48,7 +48,8 @@ enum {
 };
 
 /*
- * The panel's lines in a word, each a bit that the port leads to the line's pad.  A
+ * The panel's lines in a word, each a bit that the port leads to the line's pad.  The
+ * colors are the socket's names for the lines, whatever a panel lights by them.  A
  * panel with a fifth address line has it low.  The LEDs are off while
  * SMLM_HUB75_DARK is high.
  */
@@ -169,11 +170,12 @@ extern const uint8_t	smlm_hub75_ends[1];
 /*
  * The entry of the panel by, whose unit in has every pad of the panel's socket and
  * whose line that turns the LEDs off is on pad.  It admits the panel's own length,
- * and the order that a line has when it states none.
+ * and every order without white, of which the lines' own is the usual one.
  */
 #define	SMLM_HUB75_ENTRY(in, printed, pad, by)				\
 	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by,			\
-	    SMLM_KINDS_WORD_ColorLed_strip_order_grb,			\
+	    SMLM_KINDS_WORD_ColorLed_strip_order_rgb,			\
+	    SMLM_KINDS_WORD_ColorLed_strip_order_rbg,			\
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb,			\
 	    SMLM_HUB75_PIXELS, smlm_hub75_ends, 1)
 

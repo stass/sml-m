@@ -308,8 +308,8 @@ M0 in progress (repo + skeletons). Today:
   refusal `Refused` (program) or `Internal` (a validator /
   `Internal_error`); `Driver.max_path_bytes` bounds the source path.
   Kinds of device: `Kind.read` (`lib/kind/`, below `lib/basis/`, w/ `Toml_table`) = one TOML declaration ->
-  canonical form (every list in name order: place = the number of an
-  operation / error case / parameter / end policy / word of a closed list) +
+  canonical form (every list in name order, the words of a closed list as listed: place = the
+  number of an operation / error case / parameter / end policy / word) +
   identification (`told` = the text digested: no range, default, identity, setting;
   what is not in it changes no identification); `Basis.kinds ()` = the release's;
   `Kinds` = those + a product's (`smlmc build --kinds FILE`, judged; the program is not told of
@@ -4257,7 +4257,11 @@ Run from repo root.
   access; port = `color_led_script.{h,c}`, which a host build of a board's table
   with such an LED links too; seeds = edits of the driver's text
   (`color_led_seeds.rb`). Rename an operation: the toml, the driver's table and the
-  test's `set`/`show`.
+  test's `set`/`show`. Orders of colors = the toml's list + `wire_of`'s shifts; `default` =
+  the entry's usual one (`SMLM_COLOR_LED_ENTRY`'s `usual`), resolved in the configuration.
+  Trap: a word's number = its place in the toml's list (not alphabetical) and an entry
+  admits a run of it, so where a word stands decides what entries can admit; a word added
+  or moved -> new identification (`test_kind.ml`), and old images are refused.
   HUB75 panel of 64x32 = such a strip: `ports/pins/hub75.{h,c}` gives `color_led.c` its
   port functions (all but `ring`) over a chip's block, eight `smlm_hub75_block_*` of
   `hub75.h` (none written yet); two frames, the order of the 65 transfers = `plane_at`,
@@ -4265,7 +4269,7 @@ Run from repo root.
   runs the engine asks `smlm_hub75_look`; fatal hook = `smlm_hub75_dark`; board:
   `SMLM_HUB75_PANEL`, `SMLM_HUB75_ENTRY`. Tests: `runtime/test/test_hub75.c` over
   `hub75_stand_in.{h,c}` (DMA that follows the links, panel that shifts, latches and adds up
-  light); seeds `hub75_seeds.rb`. A new source with textual seeds: a table handed to
+  light by the `wires` of its panel); seeds `hub75_seeds.rb`. A new source with textual seeds: a table handed to
   `runtime/test/seeded_source.rb`.
   RP2040: `rp2040/color_led.c` = a PIO0 machine + the DMA channel of its number
   per generator, program ours, interrupt PIO0_IRQ_<machine> on only while a frame is

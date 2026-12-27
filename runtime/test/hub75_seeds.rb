@@ -20,6 +20,11 @@ SEEDS = {
   },
   # The proof taken from the first end after a show.
   "first_end" => { "if (last == &drawn_frame(panel)->list[LAST])" => "if (atomic_load(&panel->generator->frame) != 0)" },
+  # Two lines that carry each other's colors.
+  "exchanged" => {
+    "16 >> plane & 1) * SMLM_HUB75_GREEN" => "8 >> plane & 1) * SMLM_HUB75_GREEN",
+    "8 >> plane & 1) * SMLM_HUB75_BLUE" => "16 >> plane & 1) * SMLM_HUB75_BLUE"
+  },
   "copied_twice" => {
     "memcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));" =>
       "for (int i = 0; i < 2; i++)\n\t\tmemcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));"

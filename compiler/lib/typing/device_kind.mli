@@ -15,7 +15,7 @@ type operation = {
 }
 
 (** What a parameter admits: a flag; the integers from [least] to [greatest], of a
-    type of one word; one of a closed list of words, in the order of their names;
+    type of one word; one of a closed list of words, in the declaration's order;
     or a string of [least] to [greatest] bytes. *)
 type values =
   | Flag

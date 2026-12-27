@@ -58,9 +58,9 @@ add_light(void)
 
 		if (row % SMLM_HUB75_PAIRS != panel.address)
 			continue;
-		for (uint32_t color = 0; color < 3; color++)
-			panel.light.clocks[i][color] +=
-			    panel.clocks * (lines >> color & 1);
+		for (uint32_t line = 0; line < 3; line++)
+			panel.light.clocks[i][s->wires[line]] +=
+			    panel.clocks * (lines >> line & 1);
 	}
 	panel.clocks = 0;
 }
@@ -222,6 +222,8 @@ smlm_hub75_stand_in_reset(smlm_hub75_t *of)
 	memset(&dma, 0, sizeof(dma));
 	memset(&panel, 0, sizeof(panel));
 	memset(panel.latched, 077, sizeof(panel.latched));
+	for (uint32_t line = 0; line < 3; line++)
+		s->wires[line] = line;
 	s->panel = of;
 	s->released = true;
 }

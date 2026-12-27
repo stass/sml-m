@@ -16,4 +16,10 @@ item(id: :hub75_color_order, title: "A panel whose colors are wired in another o
     common order. A test compares the light of a stand-in panel for each order. The user's page
     says how to find the order: a picture of three bars, red, green and blue.
   """).
+  closed(as: :done, note: """
+    A panel's line has the parameter order of a strip's, with the six orders of red, green and
+    blue; an order with white is refused at the load. A line without one has the kind's new
+    word default, the usual order of the entry's part: rgb for a panel, grb for a strip. Strips
+    take the new words too. docs/language/color-lights.md finds the order with three bars.
+  """).
 }

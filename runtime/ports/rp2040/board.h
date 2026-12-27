@@ -82,6 +82,7 @@ enum { SMLM_RP2040_LED_MACHINE, SMLM_RP2040_STRIP_MACHINE };
 #define	SMLM_RP2040_STRIP_ENTRY(id, printed, pad)			\
 	SMLM_COLOR_LED_ENTRY(SMLM_STRIP_UNIT_##id, printed, pad,	\
 	    strip_generator, SMLM_KINDS_WORD_ColorLed_strip_order_grb,	\
+	    SMLM_KINDS_WORD_ColorLed_strip_order_rbg,			\
 	    SMLM_KINDS_WORD_ColorLed_strip_order_rgbw)
 
 /*
@@ -96,6 +97,7 @@ enum { SMLM_RP2040_LED_MACHINE, SMLM_RP2040_STRIP_MACHINE };
 #define	SMLM_RP2040_OWN_LED_ENTRY(in, printed, pad)			\
 	SMLM_COLOR_LED_ENTRY(in, printed, pad, led_generator,		\
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb,			\
+	    SMLM_KINDS_WORD_ColorLed_strip_order_default,		\
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb)
 
 /*

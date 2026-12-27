@@ -125,7 +125,7 @@ let names_of table ~judged =
     (alike folded names);
   List.sort String.compare names
 
-(* The array of names at [key], in their order. *)
+(* The array of names at [key], as it lists them. *)
 let listed table key =
   let names = texts table key in
   if List.length names > max_names then
@@ -137,7 +137,10 @@ let listed table key =
         " names %s and %s, which are one but for the case of letters" name
         other)
     (alike folded names);
-  List.sort String.compare names
+  names
+
+(* The same, in the order of the names. *)
+let sorted table key = List.sort String.compare (listed table key)
 
 (* {1 The keys} *)
 
@@ -311,7 +314,7 @@ let parameters_of table ~header =
 
 let identity_of table parameters =
   let identity =
-    if states table "identity" then listed table "identity" else []
+    if states table "identity" then sorted table "identity" else []
   in
   List.iter
     (fun name ->
@@ -324,7 +327,7 @@ let kind_keys =
   [ "operations"; "ends"; "default_end"; "parameters"; "identity"; "setting" ]
 
 let ends_of table =
-  let ends = listed table "ends" in
+  let ends = sorted table "ends" in
   if List.length ends > max_ends then
     refuse_key table "ends" " has more than %d names" max_ends;
   if ends = [] then

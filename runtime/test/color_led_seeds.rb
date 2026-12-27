@@ -12,8 +12,10 @@ SEEDS = {
   "set_through" => { "return (refuse(g, SMLM_KINDS_ERROR_ColorLed_strip_set_Busy));" => "(void)0;" },
   # A second frame while one is.
   "show_through" => { "return (refuse(g, SMLM_KINDS_ERROR_ColorLed_strip_show_Busy));" => "(void)0;" },
-  # Two bytes of the order exchanged.
-  "exchanged" => { "red << 24 | green << 16" => "green << 24 | red << 16" },
+  # Two bytes of an order exchanged.
+  "exchanged" => { "order_rgb] = { 24, 16, 8 }" => "order_rgb] = { 16, 24, 8 }" },
+  # A line without an order that means a strip's, whatever the entry says.
+  "usual_ignored" => { "g->order = strip->usual_order;" => "g->order = SMLM_KINDS_WORD_ColorLed_strip_order_grb;" },
   # An index held to the kind's greatest length.
   "greatest_length" => { "index >= g->pixels" => "index >= 65535" },
   # An end under hold that leaves its frame to the next holder.

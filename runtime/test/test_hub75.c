@@ -66,7 +66,6 @@ enum {
 
 SMLM_HUB75_PANEL(generator);
 static smlm_hub75_t *const panel = &generator_panel;
-static smlm_color_led_strip_t strip = { &generator, PAD };
 static smlm_hub75_stand_in_t *const block = &smlm_hub75_stand_in;
 static const smlm_device_t table[] = {
 	SMLM_HUB75_ENTRY(0, "HUB75", PAD, generator)
@@ -134,7 +133,7 @@ set(uint32_t index, uint32_t color)
 {
 	const uint32_t status = (uint32_t)
 	    smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_set](
-	    &strip, index, color, 0);
+	    table[0].state, index, color, 0);
 
 	if (status == OK)
 		drawing[index] = color;
@@ -151,19 +150,21 @@ show(void)
 	shown++;
 	status = (uint32_t)
 	    smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_show](
-	    &strip, 0, 0, 0);
+	    table[0].state, 0, 0, 0);
 	if (status != OK)
 		shown--;
 	return (status);
 }
 
-/* The apps' start after a reset of the chip, on a panel that is left as it was. */
+/*
+ * The apps' start after a reset of the chip, on a panel that is left as it was, for a
+ * line that states order.
+ */
 static void
-configure(uint32_t ahead, uint32_t late)
+configure_order(uint32_t ahead, uint32_t late, uint32_t order)
 {
 	const int64_t parameters[] = {
-		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
-		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = order,
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS,
 	};
 
@@ -179,8 +180,16 @@ configure(uint32_t ahead, uint32_t late)
 	block->ahead = ahead;
 	block->late = late;
 	block->refreshed = refreshed;
-	smlm_color_led_configure(&strip, parameters, NULL,
+	smlm_color_led_configure(table[0].state, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_off);
+}
+
+/* The same for a line without an order. */
+static void
+configure(uint32_t ahead, uint32_t late)
+{
+	configure_order(ahead, late,
+	    SMLM_KINDS_WORD_ColorLed_strip_order_default);
 }
 
 /* A picture of its own for each number, with every bit of each color in use. */
@@ -224,7 +233,7 @@ test_start(smlm_unit_t *unit)
 	configure(1, 0);
 	SMLM_CHECK(unit, is_dark());
 	SMLM_CHECK_EQ(unit, (uint32_t)smlm_color_led_calls[
-	    SMLM_KINDS_OPERATION_ColorLed_strip_length](&strip, 0, 0, 0),
+	    SMLM_KINDS_OPERATION_ColorLed_strip_length](table[0].state, 0, 0, 0),
 	    SMLM_HUB75_PIXELS);
 	draw(unit, 1, 1);
 	SMLM_CHECK(unit, is_dark());
@@ -262,6 +271,46 @@ test_frame(smlm_unit_t *unit)
 	smlm_hub75_stand_in_run(SETTLED);
 	SMLM_CHECK_EQ(unit, seen, 2);
 	check_sound(unit);
+}
+
+/*
+ * Panels wired in each order: each shows the picture under the word that names its
+ * wires and under no other, and the one whose lines light their own colors shows it
+ * under a line without an order too.
+ */
+static void
+test_orders(smlm_unit_t *unit)
+{
+	enum { RED, GREEN, BLUE };
+	static const struct {
+		uint32_t	word;
+		uint32_t	wires[3];
+	} orders[] = {
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rgb, { RED, GREEN, BLUE } },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rbg, { RED, BLUE, GREEN } },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_grb, { GREEN, RED, BLUE } },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_gbr, { GREEN, BLUE, RED } },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_brg, { BLUE, RED, GREEN } },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_bgr, { BLUE, GREEN, RED } },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_default,
+		    { RED, GREEN, BLUE } },
+	};
+	enum { ORDERS = sizeof(orders) / sizeof(orders[0]) };
+
+	for (uint32_t wired = 0; wired < ORDERS; wired++)
+		for (uint32_t stated = 0; stated < ORDERS; stated++) {
+			const bool same = memcmp(orders[wired].wires,
+			    orders[stated].wires, sizeof(orders[0].wires)) == 0;
+
+			configure_order(1, 0, orders[stated].word);
+			memcpy(block->wires, orders[wired].wires,
+			    sizeof(block->wires));
+			draw(unit, 1, 1);
+			SMLM_CHECK_EQ(unit, show(), OK);
+			smlm_hub75_stand_in_run(SETTLED);
+			SMLM_CHECK_EQ(unit, wrong_refreshes == 0, same);
+			SMLM_CHECK_EQ(unit, seen, same ? 1 : 0);
+		}
 }
 
 /* An index outside the panel changes nothing. */
@@ -410,7 +459,7 @@ test_end(smlm_unit_t *unit)
 			smlm_hub75_stand_in_run(runs[r]);
 			accesses = at;
 			transfers = 65;
-			smlm_color_led_reset(&strip);
+			smlm_color_led_reset(table[0].state);
 			accesses = 0;
 			if (runs[r] == SETTLED)
 				SMLM_CHECK(unit, is_dark());
@@ -438,7 +487,7 @@ test_end_before_light(smlm_unit_t *unit)
 	configure(1, 0);
 	SMLM_CHECK_EQ(unit, set(0, 0xffffff), OK);
 	SMLM_CHECK_EQ(unit, show(), OK);
-	smlm_color_led_reset(&strip);
+	smlm_color_led_reset(table[0].state);
 	smlm_hub75_stand_in_run(SETTLED);
 	SMLM_CHECK(unit, is_dark());
 	SMLM_CHECK_EQ(unit, block->lights, 0);
@@ -467,7 +516,7 @@ test_signal(smlm_unit_t *unit)
 		configure(1, 0);
 		SMLM_CHECK_EQ(unit, show(), OK);
 		if (ends != 0)
-			smlm_color_led_reset(&strip);
+			smlm_color_led_reset(table[0].state);
 		if (refused == A_SET)
 			SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
 		if (refused == A_SHOW)
@@ -518,7 +567,7 @@ test_look_at_new_list(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 		smlm_hub75_stand_in_run(SETTLED);
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
-		smlm_color_led_reset(&strip);
+		smlm_color_led_reset(table[0].state);
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 	}
 	SMLM_CHECK_EQ(unit, show(), OK);
@@ -594,7 +643,7 @@ test_error(smlm_unit_t *unit)
 		SMLM_CHECK(unit, !smlm_hub75_look(panel));
 		check_sound(unit);
 	}
-	smlm_color_led_reset(&strip);
+	smlm_color_led_reset(table[0].state);
 	SMLM_CHECK(unit, smlm_hub75_look(panel));
 	SMLM_CHECK_EQ(unit, set(9, 0xffffff), OK);
 	SMLM_CHECK_EQ(unit, show(), OK);
@@ -623,19 +672,39 @@ test_fatal(smlm_unit_t *unit)
 	}
 }
 
-/* The entry admits the panel's length, the order of a line without one, and off. */
+/*
+ * The entry admits the panel's length, every order but those with white, that of a line
+ * without one among them, and off.
+ */
 static void
 test_entry(smlm_unit_t *unit)
 {
+	static const struct {
+		uint32_t	word;
+		bool		is_admitted;
+	} orders[] = {
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rgb, true },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rbg, true },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_grb, true },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_gbr, true },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_brg, true },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_bgr, true },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_default, true },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_grbw, false },
+		{ SMLM_KINDS_WORD_ColorLed_strip_order_rgbw, false },
+	};
 	const smlm_range_t *const order =
 	    &table[0].admits[SMLM_KINDS_PARAMETER_ColorLed_strip_order];
 	const smlm_range_t *const pixels =
 	    &table[0].admits[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels];
+	static_assert(sizeof(orders) / sizeof(orders[0]) ==
+	    SMLM_KINDS_GREATEST_ColorLed_strip_order + 1, "every word");
 
 	SMLM_CHECK_EQ(unit, table[0].end_count, 1);
 	SMLM_CHECK_EQ(unit, table[0].ends[0], SMLM_KINDS_END_ColorLed_strip_off);
-	SMLM_CHECK_EQ(unit, order->least, SMLM_KINDS_WORD_ColorLed_strip_order_grb);
-	SMLM_CHECK_EQ(unit, order->greatest, order->least);
+	for (size_t i = 0; i < sizeof(orders) / sizeof(orders[0]); i++)
+		SMLM_CHECK_EQ(unit, order->least <= orders[i].word &&
+		    orders[i].word <= order->greatest, orders[i].is_admitted);
 	SMLM_CHECK_EQ(unit, pixels->least, 2048);
 	SMLM_CHECK_EQ(unit, pixels->greatest, 2048);
 }
@@ -646,6 +715,7 @@ main(int argc, char *argv[])
 	static const smlm_unit_case_t cases[] = {
 		SMLM_UNIT_CASE(test_start),
 		SMLM_UNIT_CASE(test_frame),
+		SMLM_UNIT_CASE(test_orders),
 		SMLM_UNIT_CASE(test_range),
 		SMLM_UNIT_CASE(test_shows),
 		SMLM_UNIT_CASE(test_counts),

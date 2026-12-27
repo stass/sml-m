@@ -57,7 +57,7 @@ typedef struct smlm_color_led_generator {
 	const smlm_color_led_port_t	*port;
 	uint32_t			 pin;
 	uint32_t			 pixels;	/* the strip's */
-	uint32_t			 order;		/* a word of the kind */
+	uint32_t			 order;		/* a word but default */
 	uint32_t			 end;		/* an end policy */
 	_Atomic(uint32_t)		 frame;		/* whose it is */
 	_Atomic(uint32_t)		 ending;	/* 1 while a reset is due */
@@ -65,10 +65,14 @@ typedef struct smlm_color_led_generator {
 	smlm_ready_t			 ready;
 } smlm_color_led_generator_t;
 
-/* A strip's place: the pad, and the generator that serves it. */
+/*
+ * A strip's place: the pad, the generator that serves it, and the order of colors
+ * that its line means when it states none, a word of the kind.
+ */
 typedef struct smlm_color_led_strip {
 	smlm_color_led_generator_t	*generator;
 	uint32_t			 pin;
+	uint32_t			 usual_order;
 } smlm_color_led_strip_t;
 
 /*
@@ -133,29 +137,31 @@ extern const uint8_t	smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip];
 	    .pin_count = 2 },
 
 /*
- * The entry of a strip of the unit in: its generator by, and the orders that it
- * admits, from least to greatest in the kind's numbers, which are the words'
- * alphabetical places, so that one order alone or all are a range.  A port's
+ * The entry of a strip of the unit in: its generator by, its usual order, and the
+ * orders that it admits, from least to greatest in the kind's numbers, which are
+ * the words' places in the kind's list.  An entry that admits a line without an
+ * order has the word default among them, which stands beside grb and rgb.  A port's
  * declaration of a generator also declares the constant by_pixels, the pixels for
  * which its frame has room.  The place, one for each entry, is never written, and
  * lies with the board's table.
  */
-#define	SMLM_COLOR_LED_ENTRY(in, printed, pad, by, least_order,		\
+#define	SMLM_COLOR_LED_ENTRY(in, printed, pad, by, usual, least_order,	\
 	    greatest_order)						\
-	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, least_order,	\
-	    greatest_order, 1, smlm_color_led_every_end,		\
+	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, usual,		\
+	    least_order, greatest_order, 1, smlm_color_led_every_end,	\
 	    SMLM_KINDS_ENDS_ColorLed_strip)
 
 /*
  * The same of a generator that asks for more: the least pixels, and the count end
  * policies that it admits, of the array policies.
  */
-#define	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, least_order,	\
-	    greatest_order, least_pixels, policies, count)		\
+#define	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, usual,		\
+	    least_order, greatest_order, least_pixels, policies, count)	\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip],	\
 	    .calls = smlm_color_led_calls, .reset = smlm_color_led_reset, \
 	    .state = (void *)(uintptr_t)&(const smlm_color_led_strip_t){ \
-		.generator = &(by), .pin = (pad) },			\
+		.generator = &(by), .pin = (pad),			\
+		.usual_order = (usual) },				\
 	    .configure = smlm_color_led_configure,			\
 	    .ready = &(by).ready, .name = (printed),			\
 	    .admits = (const smlm_range_t[]){				\

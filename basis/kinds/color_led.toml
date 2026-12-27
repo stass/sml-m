@@ -7,13 +7,19 @@ structure = "ColorLed"
 # the wire has it whole, set and show answer Busy.  An index is from 0, and a
 # color holds red, green and blue in its three low bytes, from the high one
 # down, and white in the top one.
+#
+# order is the order of the bytes that a strip takes, or of the colors that a
+# panel's lines named red, green and blue carry, and default is the usual one of the
+# part behind the entry.  An entry admits neighbors in the list, so the orders
+# without white stand together, and default beside rgb and grb, for the entry of an
+# LED that is soldered to a board.
 [kind.strip]
 ends = ["off", "hold"]
 default_end = "off"
 
 [kind.strip.parameters]
 pixels = { type = "u32", least = 1, greatest = 65535, default = 1 }
-order = { words = ["grb", "rgb", "grbw", "rgbw"], default = "grb" }
+order = { words = ["rbg", "gbr", "brg", "bgr", "rgb", "default", "grb", "grbw", "rgbw"], default = "default" }
 
 [kind.strip.operations]
 set = { form = "call", arguments = ["i32", "u32"], price = 1, errors = { Busy = [], Range = [] } }

@@ -15,7 +15,7 @@ let bus =
    identity = [\"address\"]\n\
    [kind.device.parameters]\n\
    address = { type = \"u8\", least = 8, greatest = 0x77 }\n\
-   pull = { words = [\"up\", \"none\"], default = \"up\" }\n\
+   pull = { words = [\"none\", \"up\"], default = \"up\" }\n\
    [kind.device.operations.probe]\n\
    form = \"call\"\n\
    arguments = [\"u8\", \"u64\"]\n\
@@ -167,9 +167,10 @@ let told =
     ("a parameter's name", swapped "pull = {" "on = {");
     ("a parameter's type", swapped "type = \"u8\"" "type = \"i8\"");
     ("a parameter that is a string of bytes", named_bus ());
-    ("a parameter's word", swapped "\"none\"]" "\"down\"]");
-    ("a word more", swapped "\"none\"]" "\"none\", \"down\"]");
-    ("a parameter less", swapped "pull = { words = [\"up\", \"none\"], default = \"up\" }\n" "");
+    ("a parameter's word", swapped "[\"none\"" "[\"down\"");
+    ("a word more", swapped "[\"none\"" "[\"down\", \"none\"");
+    ("the order of a parameter's words", swapped "\"none\", \"up\"" "\"up\", \"none\"");
+    ("a parameter less", swapped "pull = { words = [\"none\", \"up\"], default = \"up\" }\n" "");
     ("an end policy's name", swapped "\"abort\"]" "\"drop\"]");
     ("an end policy less", swapped ", \"abort\"" "") ]
 
@@ -209,7 +210,7 @@ let release () =
     "the kinds, each with its identification"
     [ ("Analog.input", "22766d49608026a1"); ("Bluetooth.advertisement", "160d4280a83055e4");
       ("Bluetooth.characteristic", "19f7aa76f689300a");
-      ("ColorLed.strip", "bdc7ae4932278fd1"); ("I2c.device", "9a6c7244cf5389de");
+      ("ColorLed.strip", "707e50f14da0c4ef"); ("I2c.device", "9a6c7244cf5389de");
       ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
       ("Pwm.output", "4c63ee040962afcc"); ("Stream.reader", "a2279cf9b349aebc");
@@ -300,9 +301,9 @@ let refusals =
      "k.toml:7:28: [kind.device.parameters.address] default is not true or false");
     (swapped "words =" "least = 0, words =",
      "k.toml:8:10: [kind.device.parameters.pull] least: a closed list of words has none");
-    (swapped "[\"up\", \"none\"]" "[]", "k.toml:8:10: [kind.device.parameters.pull] words is empty");
-    (swapped "\"none\"]" "\"Up\"]",
-     "k.toml:8:10: [kind.device.parameters.pull] words names up and Up, which are one but for the case of \
+    (swapped "[\"none\", \"up\"]" "[]", "k.toml:8:10: [kind.device.parameters.pull] words is empty");
+    (swapped "[\"none\"" "[\"Up\"",
+     "k.toml:8:10: [kind.device.parameters.pull] words names Up and up, which are one but for the case of \
       letters");
     (swapped "default = \"up\"" "default = \"down\"",
      "k.toml:8:34: [kind.device.parameters.pull] default: down is none of the words none, up");

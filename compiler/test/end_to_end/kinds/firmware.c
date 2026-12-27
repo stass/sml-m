@@ -27,7 +27,7 @@
 	}								\
 } while (0)
 
-/* The numbers are places in the order of the names. */
+/* The numbers are places in the order of the names, and a word's in its list. */
 static_assert(SMLM_KINDS_OPERATION_Bus_device_drain == 0 &&
     SMLM_KINDS_OPERATION_Bus_device_some == 4 &&
     SMLM_KINDS_ERROR_Bus_device_read_Busy == 1 &&

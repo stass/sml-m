@@ -12,7 +12,7 @@ offset = { type = "i32", default = -7 }
 address = { type = "u8", least = 0x08, greatest = 0x77 }
 wide = { type = "u32", least = 1 }
 on_edge = { type = "bool", default = false }
-pull = { words = ["up", "none", "down"], default = "none" }
+pull = { words = ["down", "none", "up"], default = "none" }
 
 [kind.device.operations]
 read = { form = "call", arguments = ["u8"], results = ["u16"], price = 3, errors = { Late = [], Busy = ["u8"] } }

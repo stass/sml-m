@@ -68,7 +68,9 @@ let bytes_gen =
 let parameter_gen parameter : Kind.parameter Gen.t =
   Gen.(
     oneof
-      [ pure Kind.Flag; map (fun words -> Kind.Words words) (some_of ~least:1 [ "Up"; "down"; "int"; "a_b" ]);
+      [ pure Kind.Flag; map
+          (fun words -> Kind.Words words)
+          (some_of ~least:1 [ "Up"; "down"; "int"; "a_b" ] >>= shuffle_list);
         oneof_list [ Types.I8; I16; I32; U8; U16; U32 ] >>= integers_gen;
         bytes_gen ]
     >>= fun values ->
@@ -137,7 +139,7 @@ let parameter_text { Kind.parameter; values; default } =
            @ unless last "greatest" greatest),
         string_of_int )
     | Words words ->
-      ( Gen.map (fun words -> [ key "words" words ]) (quoted_array words),
+      ( Gen.pure [ key "words" (array (List.map quoted words)) ],
         fun number -> quoted (List.nth words number) )
     | Bytes { least; greatest } ->
       ( Gen.pure

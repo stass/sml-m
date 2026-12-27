@@ -41,19 +41,30 @@ has_white(uint32_t order)
 	    order == SMLM_KINDS_WORD_ColorLed_strip_order_rgbw);
 }
 
-/* The bytes of a color as the order sends them, the first one highest. */
+/*
+ * The bytes of a color as the order sends them, the first one highest, by the shift
+ * of each: red, green and blue.
+ */
 static uint32_t
 wire_of(uint32_t color, uint32_t order)
 {
-	const uint32_t red = color >> 16 & 0xff;
-	const uint32_t green = color >> 8 & 0xff;
-	const uint32_t blue = color & 0xff;
+	static const uint8_t shifts[][3] = {
+		[SMLM_KINDS_WORD_ColorLed_strip_order_rgb] = { 24, 16, 8 },
+		[SMLM_KINDS_WORD_ColorLed_strip_order_rbg] = { 24, 8, 16 },
+		[SMLM_KINDS_WORD_ColorLed_strip_order_grb] = { 16, 24, 8 },
+		[SMLM_KINDS_WORD_ColorLed_strip_order_gbr] = { 8, 24, 16 },
+		[SMLM_KINDS_WORD_ColorLed_strip_order_brg] = { 16, 8, 24 },
+		[SMLM_KINDS_WORD_ColorLed_strip_order_bgr] = { 8, 16, 24 },
+		[SMLM_KINDS_WORD_ColorLed_strip_order_grbw] = { 16, 24, 8 },
+		[SMLM_KINDS_WORD_ColorLed_strip_order_rgbw] = { 24, 16, 8 },
+	};
+	static_assert(sizeof(shifts) / sizeof(shifts[0]) ==
+	    SMLM_KINDS_GREATEST_ColorLed_strip_order + 1, "every word");
+	const uint8_t *const shift = shifts[order];
 	const uint32_t white = has_white(order) ? color >> 24 : 0;
 
-	if (order == SMLM_KINDS_WORD_ColorLed_strip_order_rgb ||
-	    order == SMLM_KINDS_WORD_ColorLed_strip_order_rgbw)
-		return (red << 24 | green << 16 | blue << 8 | white);
-	return (green << 24 | red << 16 | blue << 8 | white);
+	return ((color >> 16 & 0xff) << shift[0] |
+	    (color >> 8 & 0xff) << shift[1] | (color & 0xff) << shift[2] | white);
 }
 
 /* The bytes of a pixel on the wire. */
@@ -169,14 +180,17 @@ void
 smlm_color_led_configure(void *state, const int64_t parameters[],
     const uint8_t strings[], uint32_t end)
 {
-	smlm_color_led_generator_t *const g = generator_of(state);
+	const smlm_color_led_strip_t *const strip = state;
+	smlm_color_led_generator_t *const g = strip->generator;
 
 	(void)strings;
-	g->pin = ((const smlm_color_led_strip_t *)state)->pin;
+	g->pin = strip->pin;
 	g->pixels = (uint32_t)
 	    parameters[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels];
 	g->order = (uint32_t)
 	    parameters[SMLM_KINDS_PARAMETER_ColorLed_strip_order];
+	if (g->order == SMLM_KINDS_WORD_ColorLed_strip_order_default)
+		g->order = strip->usual_order;
 	g->end = end;
 	(void)darken(g, SHOWN);
 }
