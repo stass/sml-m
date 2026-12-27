@@ -5,7 +5,8 @@
 # names another, and reports what it did.
 #
 #   ruby qemu_run.rb [--qemu PROGRAM] [--machine NAME] [--argument=ARGUMENT]...
-#                    [--timeout SECONDS] [--log FILE] [--expect-status N] ELF
+#                    [--timeout SECONDS] [--log FILE] [--expect-status N]
+#                    [--expect-text PATTERN] ELF
 #
 # Each --argument is one more of QEMU's own, in the order given.
 #
@@ -23,10 +24,12 @@
 # reported as a result of the guest.  QEMU that cannot start (no such ELF,
 # no such machine) exits 1, as a guest may, so a test names the status it
 # expects, 0 for success: with --expect-status N this program exits 0 when
-# the run ended with N and 1 otherwise.  QEMU ignores SIGALRM, so the deadline
+# the run ended with N and 1 otherwise.  With --expect-text the output, as
+# escaped, also has to match PATTERN, a regular expression.  QEMU ignores SIGALRM, so the deadline
 # is this program's: SIGTERM at the deadline, SIGKILL ten seconds later.
 
 require "optparse"
+require "stringio"
 
 module QemuRun
   TIMED_OUT = 124
@@ -52,9 +55,9 @@ module QemuRun
   end
 
   # Runs QEMU with its output on a pipe, relaying each chunk through escape
-  # to out and log as it arrives.  Returns the status of QEMU, or nil when
+  # to every sink as it arrives.  Returns the status of QEMU, or nil when
   # the deadline passed and QEMU was killed.
-  def run(argv, timeout, out, log)
+  def run(argv, timeout, *sinks)
     reader, writer = IO.pipe
     pid = Process.spawn(*argv, in: File::NULL, out: writer, err: writer,
                                pgroup: true)
@@ -62,7 +65,7 @@ module QemuRun
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
     status = nil
     begin
-      status = wait(pid) unless relay(reader, deadline, out, log)
+      status = wait(pid) unless relay(reader, deadline, sinks.compact)
     ensure
       reader.close
       stop(pid) if status.nil?
@@ -70,7 +73,7 @@ module QemuRun
     status
   end
 
-  def relay(reader, deadline, out, log)
+  def relay(reader, deadline, sinks)
     loop do
       left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
       return true if left <= 0
@@ -81,8 +84,7 @@ module QemuRun
       next if chunk == :wait_readable
 
       text = escape(chunk)
-      out.write(text)
-      log&.write(text)
+      sinks.each { _1.write(text) }
     end
   end
 
@@ -112,23 +114,31 @@ module QemuRun
     timeout = 60
     log_path = nil
     expected = nil
+    pattern = nil
     OptionParser.new do |o|
       o.banner = "usage: qemu_run.rb [--qemu PROGRAM] [--machine NAME] " \
-                 "[--argument=ARGUMENT]... [--timeout SECONDS] [--log FILE] [--expect-status N] ELF"
+                 "[--argument=ARGUMENT]... [--timeout SECONDS] [--log FILE] [--expect-status N] " \
+                 "[--expect-text PATTERN] ELF"
       o.on("--qemu PROGRAM") { |v| qemu = v }
       o.on("--machine NAME") { |v| machine = v }
       o.on("--argument ARGUMENT") { |v| arguments << v }
       o.on("--timeout SECONDS", Integer) { |v| timeout = v }
       o.on("--log FILE") { |v| log_path = v }
       o.on("--expect-status N", Integer) { |v| expected = v }
+      o.on("--expect-text PATTERN", Regexp) { |v| pattern = v }
     end.parse!(args)
     abort("qemu_run.rb: name one ELF") unless args.size == 1
     abort("qemu_run.rb: the timeout must be positive") unless timeout.positive?
 
+    seen = StringIO.new
     log = log_path && File.open(log_path, "w")
-    status = run(command(qemu, args[0], machine:, arguments:), timeout, $stdout, log)
+    status = run(command(qemu, args[0], machine:, arguments:), timeout, $stdout, seen, log)
     log&.close
     code = report(status, timeout)
+    if pattern && !seen.string.match?(pattern)
+      warn("qemu_run.rb: the output does not match #{pattern.source}")
+      return 1
+    end
     return code if expected.nil?
     return 0 if code == expected
 

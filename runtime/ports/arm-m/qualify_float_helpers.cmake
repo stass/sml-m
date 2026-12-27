@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The qualification of the floating-point helpers an M-profile port's
-# runtime links (SMLM_FLOAT_HELPERS, its list), one mechanism for every
-# such port: a firmware for a QEMU machine whose core executes the port's
+# The qualification of the floating-point helpers a build's runtime links
+# (SMLM_FLOAT_HELPERS, its list).  The walk over the vectors is one for every
+# build (qualify_float_helpers.c); the firmware around it is one for every
+# M-profile port: a firmware for a QEMU machine whose core executes the port's
 # instruction set, compiled with the port's flags and linked with the
 # run-time library the port links (SMLM_ARM_RUNTIMES, the multilib's
 # directory).  It applies each listed helper to the float vectors of its
 # step (smlm_float_helper_vectors.h, generated from them and the list) and
 # ends with status 0 when every result matches.  Its seeded build, whose
 # results stand for a helper that flushes subnormals, must end with status
-# 1, and its build that faults with status 2.  A line of the list marked qualified states the number of vectors the
-# generator gives its helper, which the generator checks.
+# 1, and its build that faults with status 2.  A line of the list marked
+# qualified states the number of vectors the generator gives its helper, which
+# the generator checks.
 #
 #   smlm_qualify_float_helpers(MACHINE name MEMORY script MULTILIB name)
 #
@@ -18,6 +20,25 @@
 # that machine's FLASH and RAM, and MULTILIB the multilib's name in Arm
 # Toolchain for Embedded, for the diagnostic when SMLM_ARM_RUNTIMES lacks
 # it.
+
+# The rule that generates the vectors of the helpers of SMLM_FLOAT_HELPERS; the
+# directory of its header goes to the variable that var names.
+function(smlm_float_helper_vectors var)
+	set(dir ${CMAKE_CURRENT_BINARY_DIR}/gen/float_helpers)
+	add_custom_command(
+	    OUTPUT ${dir}/smlm_float_helper_vectors.h
+	    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/float_helper_vectors.rb
+		${SMLM_FLOAT_HELPERS} ${dir}
+	    DEPENDS ${smlm_tables_inputs} ${SMLM_FLOAT_HELPERS}
+		${smlm_root}/tools/gen/float_helper_vectors.rb
+		${smlm_root}/spec/isa/samples.rb
+		${smlm_root}/spec/isa/float_vectors.rb
+		${smlm_root}/spec/isa/instruction_layout.rb
+		${smlm_root}/spec/isa/float_vectors.txt
+	    COMMENT "Generating the float helpers' vectors"
+	    VERBATIM)
+	set(${var} ${dir} PARENT_SCOPE)
+endfunction()
 
 function(smlm_qualify_float_helpers)
 	cmake_parse_arguments(PARSE_ARGV 0 arg "" "MACHINE;MEMORY;MULTILIB" "")
@@ -39,19 +60,7 @@ lib/clang-runtimes/arm-none-eabi/${arg_MULTILIB}")
 		endif()
 	endforeach()
 
-	set(vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/float_helpers)
-	add_custom_command(
-	    OUTPUT ${vectors_dir}/smlm_float_helper_vectors.h
-	    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/float_helper_vectors.rb
-		${SMLM_FLOAT_HELPERS} ${vectors_dir}
-	    DEPENDS ${smlm_tables_inputs} ${SMLM_FLOAT_HELPERS}
-		${smlm_root}/tools/gen/float_helper_vectors.rb
-		${smlm_root}/spec/isa/samples.rb
-		${smlm_root}/spec/isa/float_vectors.rb
-		${smlm_root}/spec/isa/instruction_layout.rb
-		${smlm_root}/spec/isa/float_vectors.txt
-	    COMMENT "Generating the float helpers' vectors"
-	    VERBATIM)
+	smlm_float_helper_vectors(vectors_dir)
 
 	# The firmware links nothing implicitly: the machine's memory and the
 	# shared sections script place every section and assert the writable
@@ -61,6 +70,7 @@ lib/clang-runtimes/arm-none-eabi/${arg_MULTILIB}")
 	    qualify_float_helpers_seed_fault)
 	foreach(build IN LISTS builds)
 		add_executable(${build} ${here}/qualify_float_helpers.c
+		    ${here}/qualify_m_profile.c
 		    ${vectors_dir}/smlm_float_helper_vectors.h)
 		target_compile_options(${build} PRIVATE ${SMLM_FREESTANDING})
 		target_include_directories(${build} PRIVATE ${vectors_dir})

@@ -24,6 +24,7 @@ endif()
 
 include(${PROJECT_SOURCE_DIR}/ports/scripted/schedules.cmake)
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
+include(${PROJECT_SOURCE_DIR}/ports/arm-m/qualify_float_helpers.cmake)
 set(shared ${PROJECT_SOURCE_DIR}/ports/arm-m)
 set(shared_test port_test_virt.c ${shared}/port_test.c)
 
@@ -64,15 +65,15 @@ endfunction()
 # a run that is to fail also with the text of its own failure, since a machine
 # that does not start fails too.
 function(smlm_virt_test name status)
+	set(text)
+	if(ARGC GREATER 2)
+		set(text --expect-text "${ARGV2}")
+	endif()
 	add_test(NAME qemu_${name} COMMAND ${SMLM_RUBY}
 	    ${PROJECT_SOURCE_DIR}/ports/an547/qemu_run.rb ${machine}
-	    --timeout 60 --expect-status ${status}
+	    --timeout 60 --expect-status ${status} ${text}
 	    --log ${CMAKE_CURRENT_BINARY_DIR}/${name}.log
 	    $<TARGET_FILE:${name}>)
-	if(ARGC GREATER 2)
-		set_tests_properties(qemu_${name} PROPERTIES
-		    PASS_REGULAR_EXPRESSION "${ARGV2}")
-	endif()
 endfunction()
 
 foreach(strategy IN LISTS smlm_dispatch_offered)
@@ -88,6 +89,20 @@ foreach(case IN ITEMS loop post)
 	    ${shared}/test_${case}.c)
 	smlm_virt_test(virt_${case} 0)
 endforeach()
+
+# The qualification of the core's floating-point helpers, each applied to its
+# vectors as a firmware links it; and the seed, helpers that flush subnormals.
+smlm_float_helper_vectors(vectors_dir)
+foreach(case IN ITEMS float_helpers float_helpers_seed_flush)
+	smlm_virt_firmware(virt_${case} ${SMLM_DISPATCH} test_float_helpers.c
+	    ${shared}/qualify_float_helpers.c
+	    ${vectors_dir}/smlm_float_helper_vectors.h)
+	target_include_directories(virt_${case} PRIVATE ${vectors_dir})
+endforeach()
+target_compile_definitions(virt_float_helpers_seed_flush PRIVATE
+    SMLM_QUALIFY_SEED_FLUSH)
+smlm_virt_test(virt_float_helpers 0)
+smlm_virt_test(virt_float_helpers_seed_flush 1 "mismatch __")
 
 # An alarm stops a run in the middle of a turn; and the seed, an alarm that is
 # never set.  The machine's clock counts instructions here: a turn is some

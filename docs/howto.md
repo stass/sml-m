@@ -4049,7 +4049,8 @@ Run from repo root.
   test marks the first unqualified). Qualification run: one mechanism for
   every M-profile port, `runtime/ports/arm-m/` (not a port):
   `smlm_qualify_float_helpers(MACHINE MEMORY MULTILIB)` in
-  `qualify_float_helpers.cmake` builds `qualify_float_helpers.c` w/ the
+  `qualify_float_helpers.cmake` builds `qualify_float_helpers.c` (walk, calls by the
+  generated `smlm_helper_*` names) + `qualify_m_profile.c` (firmware; RISC-V's = `riscv32/test_float_helpers.c`) w/ the
   port's flags, linked by the core's MEMORY script (here `cortex-m0plus/microbit.ld`:
   QEMU `microbit`, Cortex-M0, 256 KB flash, 16 KB RAM; QEMU's only Armv6-M
   machine) + shared `qualify_float_helpers.ld` (sections), w/ the
@@ -4058,7 +4059,7 @@ Run from repo root.
   vectors from `tools/gen/float_helper_vectors.rb` (step -> helper map;
   FLT/FLE also give fcmpgt/fcmpge swapped; overflow vectors dropped = the
   step's range test; NaN result = any NaN, step canonicalizes; enum = all
-  24 helpers, rows only for listed ones); prints a line per listed
+  24 operations, their helpers' names by the list's ABI, rows only for listed ones); prints a line per listed
   helper, exits 0; CTest `qemu_qualify_float_helpers` +
   `..._seed_flush` (subnormals flushed, must exit 1), `..._seed_fault` (exit
   2). The vectors through the RT's own steps on a board:
@@ -4068,12 +4069,13 @@ Run from repo root.
   (`firmware_check.rb`, `helper_origin`, from the link's map). Qualified line =
   `COUNT vectors, TEST`; generator refuses a wrong COUNT and a listed
   helper w/o vectors. A new RT float operation on this build -> new
-  `__aeabi_` import -> add to list + to the generator's step map + the
-  firmware's switch, mark qualified w/ count. Edge class missing for a
+  `__aeabi_` import -> add to list + to the generator's step map (and its libgcc name) + the
+  walk's switch, mark qualified w/ count. Edge class missing for a
   helper -> add hand-worked vectors to `spec/isa/float_vectors.txt` (all
   its readers rerun: `test_isa.rb -n /float/`, evaluator, process
   vectors, differential). Generic QEMU runner:
-  `an547/qemu_run.rb --machine NAME`. Unaligned multi-byte access:
+  `an547/qemu_run.rb --machine NAME`; a seed: `--expect-status` + `--expect-text`, both held
+  (CTest's `PASS_REGULAR_EXPRESSION` ignores the status). Unaligned multi-byte access:
   `-Wcast-align` refuses byte->word casts; through `void *` only UBSan
   (sanitize build) or the M0+ itself catches it.
 * `memcpy`, `memmove`, `memset` by words (`runtime/ports/arm-m/memory.c`),
@@ -4768,7 +4770,7 @@ Run from repo root.
   its machine under QEMU = `runtime/ports/riscv32/`. `make fetch-riscv32 BUILD=DIR` once (LLVM's
   source for compiler-rt's helpers; 180 MB to download, its builtins alone unpacked), then `make check C=riscv32
   BUILD=DIR`: the archive under all three strategies + link check; on QEMU's `virt` machine
-  the ports' shared app test + the float vectors under each strategy, loop, post, the
+  the ports' shared app test + the float vectors under each strategy, each helper by itself (`virt_float_helpers`), loop, post, the
   engine's alarm, the scripted schedules, the stack's guard (a locked PMP region). Not fetched -> "not run" + the
   reason. Traps: QEMU carries out a misaligned load or store, the core faults on it, so a pass says nothing about
   alignment (tracker `riscv32_alignment_unseen`); a region w/o the lock bit does not hold in machine mode; `mie`'s

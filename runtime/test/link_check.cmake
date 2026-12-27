@@ -31,16 +31,12 @@ if(NOT SMLM_SANITIZE)
 
 	# What a build adds to the check: the list of floating-point helpers
 	# that a build for a core without hardware for a float format names in
-	# SMLM_FLOAT_HELPERS before it includes this file, with
-	# SMLM_HELPERS_UNQUALIFIED where it qualifies none of them, and, where the
-	# port supplies the shared words' access functions, the seed of a fourth
+	# SMLM_FLOAT_HELPERS before it includes this file, and, where the port
+	# supplies the shared words' access functions, the seed of a fourth
 	# atomic function.
 	set(link_extra_env)
 	if(SMLM_FLOAT_HELPERS)
 		list(APPEND link_extra_env "SMLM_FLOAT_HELPERS=${SMLM_FLOAT_HELPERS}")
-	endif()
-	if(SMLM_HELPERS_UNQUALIFIED)
-		list(APPEND link_extra_env "SMLM_HELPERS_UNQUALIFIED=1")
 	endif()
 	if(SMLM_PORT_SHARED_WORDS)
 		add_library(link_seed_atomic_update STATIC

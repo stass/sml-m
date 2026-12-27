@@ -1,35 +1,39 @@
-# The floating-point helpers that the runtime archive references as
-# toolchain.cmake builds it for a RISC-V core with no FPU: every operation on an
-# f32 and a real, each comparison, and the conversions.  The link check admits
-# these and no other.  A firmware links them from compiler-rt's builtins, which
-# the port's build compiles from LLVM's source.
+# The floating-point helpers that the runtime archive references as options.cmake
+# builds it for the Hazard3, which has no FPU: every operation on an f32 and a
+# real, each comparison, and the conversions, by libgcc's names.  A firmware links
+# them from compiler-rt's builtins, which core.cmake compiles from LLVM 23.1.0's
+# source.  The link check admits these, each only while it is marked qualified,
+# and no other.
 #
-# One helper per line, then its qualification: "qualified" with the run that
-# passed the float vectors through them as a firmware links them, or
-# "unqualified" while no such run exists.  The vectors run here through the float
-# steps (the test float_steps), not through each helper by itself, so none is
-# marked qualified.
-__adddf3	unqualified
-__addsf3	unqualified
-__divdf3	unqualified
-__divsf3	unqualified
-__eqdf2	unqualified
-__eqsf2	unqualified
-__extendsfdf2	unqualified
-__fixdfsi	unqualified
-__fixsfsi	unqualified
-__floatsidf	unqualified
-__floatsisf	unqualified
-__gedf2	unqualified
-__gesf2	unqualified
-__gtdf2	unqualified
-__gtsf2	unqualified
-__ledf2	unqualified
-__lesf2	unqualified
-__ltdf2	unqualified
-__ltsf2	unqualified
-__muldf3	unqualified
-__mulsf3	unqualified
-__subdf3	unqualified
-__subsf3	unqualified
-__truncdfsf2	unqualified
+# One helper per line, then its qualification: "qualified" with the run that passed
+# the float vectors through the helper as a firmware links it, as "COUNT vectors,
+# TEST", the count the vectors' generator gives the helper and checks; or
+# "unqualified" while no such run passes, which fails the link check.  TEST is the
+# CTest test of that run, a firmware on QEMU's virt machine with a core of the
+# Hazard3's instruction set.  A helper's domain is the operands the runtime's step
+# passes it: a conversion to an i32 tests the range first, so no vector that
+# overflows reaches its helper.
+__adddf3	qualified	16 vectors, qemu_virt_float_helpers
+__addsf3	qualified	18 vectors, qemu_virt_float_helpers
+__divdf3	qualified	10 vectors, qemu_virt_float_helpers
+__divsf3	qualified	14 vectors, qemu_virt_float_helpers
+__eqdf2	qualified	9 vectors, qemu_virt_float_helpers
+__eqsf2	qualified	9 vectors, qemu_virt_float_helpers
+__extendsfdf2	qualified	11 vectors, qemu_virt_float_helpers
+__fixdfsi	qualified	10 vectors, qemu_virt_float_helpers
+__fixsfsi	qualified	9 vectors, qemu_virt_float_helpers
+__floatsidf	qualified	4 vectors, qemu_virt_float_helpers
+__floatsisf	qualified	9 vectors, qemu_virt_float_helpers
+__gedf2	qualified	9 vectors, qemu_virt_float_helpers
+__gesf2	qualified	10 vectors, qemu_virt_float_helpers
+__gtdf2	qualified	11 vectors, qemu_virt_float_helpers
+__gtsf2	qualified	12 vectors, qemu_virt_float_helpers
+__ledf2	qualified	9 vectors, qemu_virt_float_helpers
+__lesf2	qualified	10 vectors, qemu_virt_float_helpers
+__ltdf2	qualified	11 vectors, qemu_virt_float_helpers
+__ltsf2	qualified	12 vectors, qemu_virt_float_helpers
+__muldf3	qualified	10 vectors, qemu_virt_float_helpers
+__mulsf3	qualified	14 vectors, qemu_virt_float_helpers
+__subdf3	qualified	8 vectors, qemu_virt_float_helpers
+__subsf3	qualified	9 vectors, qemu_virt_float_helpers
+__truncdfsf2	qualified	23 vectors, qemu_virt_float_helpers

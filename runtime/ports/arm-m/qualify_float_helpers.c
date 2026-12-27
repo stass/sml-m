@@ -5,66 +5,70 @@
  */
 
 /*
- * The qualification of the floating-point helpers an M-profile port's
- * runtime links: a firmware for a QEMU machine whose core executes the
- * port's instruction set, compiled with the port's flags and linked with
- * the same run-time library the port links.  It applies each helper of the
- * port's list to every row the generated table gives it and compares the
- * result with the row's: bit for bit, or, where the row's result is a NaN,
- * as any NaN of the result's format, since the runtime's step makes every
- * NaN result the canonical one.  The dispatch covers every helper of a
- * float step; the table has rows only for those the port's list names.
+ * The qualification of the floating-point helpers that a build of the runtime
+ * links: a firmware for a QEMU machine whose core executes the build's instruction
+ * set, compiled with the build's flags and linked with the same run-time library.
+ * It applies each helper of the build's list to every row the generated table
+ * gives it and compares the result with the row's: bit for bit, or, where the
+ * row's result is a NaN, as any NaN of the result's format, since the runtime's
+ * step makes every NaN result the canonical one.
  *
- * The firmware reports over semihosting: a line per mismatch, then a line
- * per helper with its count of rows and of mismatches, and ends the run
- * with status 0 when every row matched, 1 when one did not, and 2 on a
- * fault.  It keeps no writable static data: the table is read-only and
- * every other datum lives on the stack, so reset initializes nothing.
+ * It reports a line per mismatch, then a line per helper with its count of rows
+ * and of mismatches.  It keeps no writable static data: the table is read-only and
+ * every other datum lives on the stack.
  */
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include "semihost.h"
+#include "qualify_float_helpers.h"
 #include "smlm_float_helper_vectors.h"
 
 /*
- * The helpers, as the run-time ABI defines them: they follow the base
- * procedure-call standard even in a build whose floats pass in FPU
- * registers, so an f32 passes and returns in one core register as its
- * pattern and a real in a pair; each is declared on the integer of its
- * pattern's width and no float type enters this file.  A comparison
- * returns 1 when its relation holds and 0 otherwise, a NaN operand making
- * every relation false.
+ * The helpers, which the generated header names by the build's run-time ABI.  An
+ * f32 passes and returns in one integer register as its pattern and a real in a
+ * pair: Arm's helpers follow the base procedure-call standard even in a build
+ * whose floats pass in FPU registers, and the other cores here have no FPU.  So
+ * each is declared on the integer of its pattern's width and no float type enters
+ * this file.
  */
-uint32_t	__aeabi_fadd(uint32_t, uint32_t);
-uint32_t	__aeabi_fsub(uint32_t, uint32_t);
-uint32_t	__aeabi_fmul(uint32_t, uint32_t);
-uint32_t	__aeabi_fdiv(uint32_t, uint32_t);
-uint64_t	__aeabi_dadd(uint64_t, uint64_t);
-uint64_t	__aeabi_dsub(uint64_t, uint64_t);
-uint64_t	__aeabi_dmul(uint64_t, uint64_t);
-uint64_t	__aeabi_ddiv(uint64_t, uint64_t);
-int		__aeabi_fcmpeq(uint32_t, uint32_t);
-int		__aeabi_fcmplt(uint32_t, uint32_t);
-int		__aeabi_fcmple(uint32_t, uint32_t);
-int		__aeabi_fcmpge(uint32_t, uint32_t);
-int		__aeabi_fcmpgt(uint32_t, uint32_t);
-int		__aeabi_dcmpeq(uint64_t, uint64_t);
-int		__aeabi_dcmplt(uint64_t, uint64_t);
-int		__aeabi_dcmple(uint64_t, uint64_t);
-int		__aeabi_dcmpge(uint64_t, uint64_t);
-int		__aeabi_dcmpgt(uint64_t, uint64_t);
-uint64_t	__aeabi_f2d(uint32_t);
-uint32_t	__aeabi_d2f(uint64_t);
-uint32_t	__aeabi_i2f(int32_t);
-uint64_t	__aeabi_i2d(int32_t);
-int32_t		__aeabi_f2iz(uint32_t);
-int32_t		__aeabi_d2iz(uint64_t);
+uint32_t	smlm_helper_fadd(uint32_t, uint32_t);
+uint32_t	smlm_helper_fsub(uint32_t, uint32_t);
+uint32_t	smlm_helper_fmul(uint32_t, uint32_t);
+uint32_t	smlm_helper_fdiv(uint32_t, uint32_t);
+uint64_t	smlm_helper_dadd(uint64_t, uint64_t);
+uint64_t	smlm_helper_dsub(uint64_t, uint64_t);
+uint64_t	smlm_helper_dmul(uint64_t, uint64_t);
+uint64_t	smlm_helper_ddiv(uint64_t, uint64_t);
+int		smlm_helper_fcmpeq(uint32_t, uint32_t);
+int		smlm_helper_fcmplt(uint32_t, uint32_t);
+int		smlm_helper_fcmple(uint32_t, uint32_t);
+int		smlm_helper_fcmpge(uint32_t, uint32_t);
+int		smlm_helper_fcmpgt(uint32_t, uint32_t);
+int		smlm_helper_dcmpeq(uint64_t, uint64_t);
+int		smlm_helper_dcmplt(uint64_t, uint64_t);
+int		smlm_helper_dcmple(uint64_t, uint64_t);
+int		smlm_helper_dcmpge(uint64_t, uint64_t);
+int		smlm_helper_dcmpgt(uint64_t, uint64_t);
+uint64_t	smlm_helper_f2d(uint32_t);
+uint32_t	smlm_helper_d2f(uint64_t);
+uint32_t	smlm_helper_i2f(int32_t);
+uint64_t	smlm_helper_i2d(int32_t);
+int32_t		smlm_helper_f2iz(uint32_t);
+int32_t		smlm_helper_d2iz(uint64_t);
 
-/* What the linker script places. */
-extern uint32_t smlm_qualify_stack_top[];
+/*
+ * Whether a comparison's result says that its relation holds.  Arm's helpers
+ * return 1 or 0, which is checked as it is; libgcc's return a number whose
+ * relation to zero is that of the operands.  A NaN operand makes every relation
+ * false.
+ */
+#if SMLM_HELPERS_ANSWER_BY_SIGN
+#define	HOLDS(result, relation)	((result) relation 0)
+#else
+#define	HOLDS(result, relation)	(result)
+#endif
 
 /* A helper's result: its pattern, and whether that is a NaN. */
 typedef struct {
@@ -116,53 +120,53 @@ apply(const smlm_helper_vector_t *v)
 	b = (uint32_t)v->b;
 	switch (v->helper) {
 	case SMLM_HELPER_FADD:
-		return (f32_result(__aeabi_fadd(a, b)));
+		return (f32_result(smlm_helper_fadd(a, b)));
 	case SMLM_HELPER_FSUB:
-		return (f32_result(__aeabi_fsub(a, b)));
+		return (f32_result(smlm_helper_fsub(a, b)));
 	case SMLM_HELPER_FMUL:
-		return (f32_result(__aeabi_fmul(a, b)));
+		return (f32_result(smlm_helper_fmul(a, b)));
 	case SMLM_HELPER_FDIV:
-		return (f32_result(__aeabi_fdiv(a, b)));
+		return (f32_result(smlm_helper_fdiv(a, b)));
 	case SMLM_HELPER_DADD:
-		return (f64_result(__aeabi_dadd(v->a, v->b)));
+		return (f64_result(smlm_helper_dadd(v->a, v->b)));
 	case SMLM_HELPER_DSUB:
-		return (f64_result(__aeabi_dsub(v->a, v->b)));
+		return (f64_result(smlm_helper_dsub(v->a, v->b)));
 	case SMLM_HELPER_DMUL:
-		return (f64_result(__aeabi_dmul(v->a, v->b)));
+		return (f64_result(smlm_helper_dmul(v->a, v->b)));
 	case SMLM_HELPER_DDIV:
-		return (f64_result(__aeabi_ddiv(v->a, v->b)));
+		return (f64_result(smlm_helper_ddiv(v->a, v->b)));
 	case SMLM_HELPER_FCMPEQ:
-		return (word_result(__aeabi_fcmpeq(a, b)));
+		return (word_result(HOLDS(smlm_helper_fcmpeq(a, b), ==)));
 	case SMLM_HELPER_FCMPLT:
-		return (word_result(__aeabi_fcmplt(a, b)));
+		return (word_result(HOLDS(smlm_helper_fcmplt(a, b), <)));
 	case SMLM_HELPER_FCMPLE:
-		return (word_result(__aeabi_fcmple(a, b)));
+		return (word_result(HOLDS(smlm_helper_fcmple(a, b), <=)));
 	case SMLM_HELPER_FCMPGE:
-		return (word_result(__aeabi_fcmpge(a, b)));
+		return (word_result(HOLDS(smlm_helper_fcmpge(a, b), >=)));
 	case SMLM_HELPER_FCMPGT:
-		return (word_result(__aeabi_fcmpgt(a, b)));
+		return (word_result(HOLDS(smlm_helper_fcmpgt(a, b), >)));
 	case SMLM_HELPER_DCMPEQ:
-		return (word_result(__aeabi_dcmpeq(v->a, v->b)));
+		return (word_result(HOLDS(smlm_helper_dcmpeq(v->a, v->b), ==)));
 	case SMLM_HELPER_DCMPLT:
-		return (word_result(__aeabi_dcmplt(v->a, v->b)));
+		return (word_result(HOLDS(smlm_helper_dcmplt(v->a, v->b), <)));
 	case SMLM_HELPER_DCMPLE:
-		return (word_result(__aeabi_dcmple(v->a, v->b)));
+		return (word_result(HOLDS(smlm_helper_dcmple(v->a, v->b), <=)));
 	case SMLM_HELPER_DCMPGE:
-		return (word_result(__aeabi_dcmpge(v->a, v->b)));
+		return (word_result(HOLDS(smlm_helper_dcmpge(v->a, v->b), >=)));
 	case SMLM_HELPER_DCMPGT:
-		return (word_result(__aeabi_dcmpgt(v->a, v->b)));
+		return (word_result(HOLDS(smlm_helper_dcmpgt(v->a, v->b), >)));
 	case SMLM_HELPER_F2D:
-		return (f64_result(__aeabi_f2d(b)));
+		return (f64_result(smlm_helper_f2d(b)));
 	case SMLM_HELPER_D2F:
-		return (f32_result(__aeabi_d2f(v->b)));
+		return (f32_result(smlm_helper_d2f(v->b)));
 	case SMLM_HELPER_I2F:
-		return (f32_result(__aeabi_i2f((int32_t)b)));
+		return (f32_result(smlm_helper_i2f((int32_t)b)));
 	case SMLM_HELPER_I2D:
-		return (f64_result(__aeabi_i2d((int32_t)b)));
+		return (f64_result(smlm_helper_i2d((int32_t)b)));
 	case SMLM_HELPER_F2IZ:
-		return (word_result(__aeabi_f2iz(b)));
+		return (word_result(smlm_helper_f2iz(b)));
 	case SMLM_HELPER_D2IZ:
-		return (word_result(__aeabi_d2iz(v->b)));
+		return (word_result(smlm_helper_d2iz(v->b)));
 	}
 	__builtin_trap();
 }
@@ -209,7 +213,7 @@ write_line(line_t *l)
 {
 	l->text[l->length++] = '\n';
 	l->text[l->length] = '\0';
-	smlm_semihost_write(l->text);
+	smlm_qualify_write(l->text);
 	l->length = 0;
 }
 
@@ -222,40 +226,14 @@ matches(const smlm_helper_vector_t *v, result_t r)
 	return (v->nan ? r.nan : r.bits == v->result);
 }
 
-/*
- * On a core with an FPU, which reset leaves disabled, full access to it
- * for the privileged code this firmware runs as: the coprocessor access
- * control register's fields for CP10 and CP11, then the barriers after
- * which the next instruction may use the FPU.  A build whose run-time
- * library was compiled for that FPU may use it inside a helper.
- */
-static void
-enable_fpu(void)
-{
-#if defined(__ARM_FP)
-	volatile uint32_t *const cpacr = (volatile uint32_t *)0xE000ED88u;
-
-	*cpacr |= UINT32_C(0xF) << 20;
-	__asm__ volatile ("dsb\n\tisb" ::: "memory");
-#endif
-}
-
-[[noreturn]] void smlm_qualify_reset(void);
-[[noreturn]] void smlm_qualify_fault(void);
-
-[[noreturn]] void
-smlm_qualify_reset(void)
+bool
+smlm_qualify_helpers(void)
 {
 	size_t rows[COUNT(smlm_helper_names)] = { 0 };
 	size_t failed[COUNT(smlm_helper_names)] = { 0 };
 	bool all;
 	line_t l;
 
-	enable_fpu();
-#ifdef SMLM_QUALIFY_SEED_FAULT
-	/* The seed: a fault where a helper runs, which must end with status 2. */
-	__asm__ volatile ("udf #0");
-#endif
 	l.length = 0;
 	for (size_t i = 0; i < COUNT(smlm_helper_vectors); i++) {
 		const smlm_helper_vector_t *v = &smlm_helper_vectors[i];
@@ -281,7 +259,7 @@ smlm_qualify_reset(void)
 	}
 	all = true;
 	for (size_t h = 0; h < COUNT(smlm_helper_names); h++) {
-		if (rows[h] == 0)	/* not on the port's list */
+		if (rows[h] == 0)	/* not on the build's list */
 			continue;
 		put_text(&l, smlm_helper_names[h]);
 		put_text(&l, " ");
@@ -292,36 +270,5 @@ smlm_qualify_reset(void)
 		write_line(&l);
 		all = all && failed[h] == 0;
 	}
-	smlm_semihost_finish(all ? 0 : 1);
+	return (all);
 }
-
-/* Any other exception: a fault in a helper or here. */
-[[noreturn]] void
-smlm_qualify_fault(void)
-{
-	line_t l;
-
-	l.length = 0;
-	put_text(&l, "fault");
-	write_line(&l);
-	smlm_semihost_finish(2);
-}
-
-typedef void (*vector_t)(void);
-
-/*
- * The vector table: the initial stack pointer, reset, and the system
- * exceptions of Armv6-M, NMI and HardFault.  A core of a later architecture
- * (Armv7-M, Armv8-M) escalates its configurable faults, which reset leaves disabled, to
- * HardFault; the core takes no interrupt, since none is enabled.
- */
-[[gnu::section(".vectors"), gnu::used]]
-static const vector_t smlm_qualify_vectors[16] = {
-	[0] = (vector_t)(uintptr_t)smlm_qualify_stack_top,
-	[1] = smlm_qualify_reset,
-	[2] = smlm_qualify_fault,
-	[3] = smlm_qualify_fault,
-	[11] = smlm_qualify_fault,		/* SVCall */
-	[14] = smlm_qualify_fault,		/* PendSV */
-	[15] = smlm_qualify_fault,		/* SysTick */
-};

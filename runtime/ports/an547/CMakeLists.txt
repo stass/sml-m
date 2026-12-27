@@ -78,11 +78,16 @@ function(smlm_an547_firmware name)
 	    IR smlmicro${suffix})
 endfunction()
 
-# Each firmware's test: its run under QEMU must end with the status given.
+# Each firmware's test: its run under QEMU must end with the status given,
+# and a seed's also with the text of its own failure.
 function(smlm_an547_test name status)
+	set(text)
+	if(ARGC GREATER 2)
+		set(text --expect-text "${ARGV2}")
+	endif()
 	add_test(NAME qemu_${name} COMMAND ${SMLM_RUBY}
 	    ${CMAKE_CURRENT_SOURCE_DIR}/qemu_run.rb --qemu ${SMLM_QEMU}
-	    --timeout 60 --expect-status ${status}
+	    --timeout 60 --expect-status ${status} ${text}
 	    --log ${CMAKE_CURRENT_BINARY_DIR}/${name}.log
 	    $<TARGET_FILE:${name}>)
 endfunction()
@@ -151,15 +156,11 @@ endforeach()
 target_compile_definitions(an547_default_memory_seed_raised PRIVATE
     SMLM_DEFAULT_MEMORY_SEED_RAISED)
 smlm_an547_test(an547_default_memory 0)
-smlm_an547_test(an547_default_memory_seed_raised 1)
-set_tests_properties(qemu_an547_default_memory_seed_raised PROPERTIES
-    PASS_REGULAR_EXPRESSION "nine processes: room")
+smlm_an547_test(an547_default_memory_seed_raised 1 "nine processes: room")
 function(smlm_an547_app_seed seed line)
 	string(TOUPPER ${seed} definition)
 	smlm_an547_app(an547_app_seed_${seed} SMLM_APP_SEED_${definition})
-	smlm_an547_test(an547_app_seed_${seed} 1)
-	set_tests_properties(qemu_an547_app_seed_${seed} PROPERTIES
-	    PASS_REGULAR_EXPRESSION "${line} [0-9a-f]+")
+	smlm_an547_test(an547_app_seed_${seed} 1 "${line} [0-9a-f]+")
 endfunction()
 smlm_an547_app(an547_app)
 smlm_an547_test(an547_app 0)

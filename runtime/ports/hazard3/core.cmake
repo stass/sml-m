@@ -6,7 +6,8 @@
 # port the library smlm_hazard3_builtins, the helper routines that the archive leaves
 # to a firmware's link, and SMLM_CORE_SOURCES, the memory functions by aligned
 # words, which a firmware that has the runtime takes.  The firmware that qualifies
-# the helpers is the emulated machine's (ports/riscv32).
+# the helpers is the emulated machine's (ports/riscv32), so a port relies on that
+# build having passed with the same compiler and build type.
 
 if(NOT SMLM_CORE_SQRT STREQUAL none OR NOT SMLM_NO_BORROW_FLAG
     OR SMLM_PORT_SHARED_WORDS)
@@ -27,9 +28,9 @@ if(NOT smlm_dispatch_offered STREQUAL SMLM_DISPATCH_STRATEGIES)
 	    "${SMLM_DISPATCH_STRATEGIES} for the Hazard3")
 endif()
 
-# The floating-point helpers that this archive references, which the link check
-# admits and no other.
-set(SMLM_HELPERS_UNQUALIFIED ON)
+# The floating-point helpers this build links, each with the evidence of its
+# qualification (float_helpers.txt), which the link check admits and no
+# other.
 set(SMLM_FLOAT_HELPERS ${CMAKE_CURRENT_LIST_DIR}/float_helpers.txt)
 set(SMLM_SANITIZE OFF)
 include(${PROJECT_SOURCE_DIR}/test/link_check.cmake)

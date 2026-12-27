@@ -11,7 +11,8 @@
 # A build for a core with no hardware for a float format computes that
 # format's steps through run-time ABI helpers. Each vector of a step whose
 # helper the list names becomes a row: the helper, its operands and the
-# result the vector states.
+# result the vector states. A list's helpers have the names of one run-time
+# ABI, Arm's or libgcc's.
 # A comparison's vector also gives the mirrored helper its operands swapped
 # (A < B is B > A, A <= B is B >= A). A conversion to an i32 that the vector
 # says overflows gives no row: the step tests the range first and never
@@ -49,9 +50,23 @@ module Gen
     }.freeze
     SWAPPED = { "FLT" => "fcmpgt", "FLE" => "fcmpge", "FLT64" => "dcmpgt", "FLE64" => "dcmpge" }.freeze
 
-    # Every helper a list may name: the closed set the qualification
-    # firmware dispatches over, whichever of them a build's list names.
-    HELPERS = (STEP.values + SWAPPED.values).map { "__aeabi_#{_1}" }.freeze
+    # What the helpers compute: the closed set the qualification firmware
+    # dispatches over, whichever of them a build's list names.
+    OPERATIONS = (STEP.values + SWAPPED.values).freeze
+
+    # The name of each operation's helper in each run-time ABI: Arm's, and
+    # libgcc's, which every other core's toolchain follows.
+    AEABI = OPERATIONS.to_h { [_1, "__aeabi_#{_1}"] }.freeze
+    LIBGCC = {
+      "fadd" => "__addsf3", "fsub" => "__subsf3", "fmul" => "__mulsf3", "fdiv" => "__divsf3",
+      "dadd" => "__adddf3", "dsub" => "__subdf3", "dmul" => "__muldf3", "ddiv" => "__divdf3",
+      "fcmpeq" => "__eqsf2", "fcmplt" => "__ltsf2", "fcmple" => "__lesf2",
+      "fcmpge" => "__gesf2", "fcmpgt" => "__gtsf2",
+      "dcmpeq" => "__eqdf2", "dcmplt" => "__ltdf2", "dcmple" => "__ledf2",
+      "dcmpge" => "__gedf2", "dcmpgt" => "__gtdf2",
+      "f2d" => "__extendsfdf2", "d2f" => "__truncdfsf2", "i2f" => "__floatsisf", "i2d" => "__floatsidf",
+      "f2iz" => "__fixsfsi", "d2iz" => "__fixdfsi"
+    }.freeze
 
     # The helpers whose result is an i32, never a NaN.
     INTEGER_RESULT = %w[f2iz d2iz].freeze
@@ -62,16 +77,16 @@ module Gen
     NAN = { 1 => ->(x) { (x & 0x7FFF_FFFF) > 0x7F80_0000 },
             2 => ->(x) { (x & 0x7FFF_FFFF_FFFF_FFFF) > 0x7FF0_0000_0000_0000 } }.freeze
 
-    Row = Data.define(:helper, :a, :b, :result, :nan, :mnemonic)
+    Row = Data.define(:operation, :a, :b, :result, :nan, :mnemonic)
     Line = Data.define(:helper, :qualification, :evidence)
 
     def rows(vectors)
       vectors.select { STEP.key?(_1.mnemonic) }.reject(&:faults?).flat_map do |v|
-        helper = STEP.fetch(v.mnemonic)
-        nan = !v.compares && !INTEGER_RESULT.include?(helper) && NAN.fetch(v.a_words).(v.result)
-        row = Row.new("__aeabi_#{helper}", v.a || 0, v.b, v.result, nan, v.mnemonic)
+        operation = STEP.fetch(v.mnemonic)
+        nan = !v.compares && !INTEGER_RESULT.include?(operation) && NAN.fetch(v.a_words).(v.result)
+        row = Row.new(operation, v.a || 0, v.b, v.result, nan, v.mnemonic)
         swapped = SWAPPED[v.mnemonic]
-        [row] + (swapped ? [row.with(helper: "__aeabi_#{swapped}", a: v.b, b: v.a, mnemonic: "#{v.mnemonic}, operands swapped")] : [])
+        [row] + (swapped ? [row.with(operation: swapped, a: v.b, b: v.a, mnemonic: "#{v.mnemonic}, operands swapped")] : [])
       end
     end
 
@@ -87,12 +102,20 @@ module Gen
       end
     end
 
+    # The names of the ABI that the list's helpers are of, by its first one's.
+    def names(lines)
+      raise Error, "the list names no helper" if lines.empty?
+
+      [AEABI, LIBGCC].find { _1.value?(lines.first.helper) } ||
+        raise(Error, "#{lines.first.helper} is the helper of no float step")
+    end
+
     # The rows of the listed helpers, in list order, each helper's rows in
     # the vectors' order; refused when a helper has none or a qualified
     # helper's count differs.
-    def table(lines, rows)
+    def table(lines, rows, names)
       lines.flat_map do |line|
-        own = rows.select { _1.helper == line.helper }
+        own = rows.select { names.fetch(_1.operation) == line.helper }
         raise Error, "no float vector exercises #{line.helper}" if own.empty?
 
         count = line.evidence.first
@@ -104,12 +127,13 @@ module Gen
       end
     end
 
-    def header(table)
-      enum = HELPERS.map { "\tSMLM_HELPER_#{_1.delete_prefix('__aeabi_').upcase},\n" }.join
-      names = HELPERS.map { "\t\"#{_1}\",\n" }.join
+    def header(table, names)
+      enum = OPERATIONS.map { "\tSMLM_HELPER_#{_1.upcase},\n" }.join
+      calls = OPERATIONS.map { "#define smlm_helper_#{_1} #{names.fetch(_1)}\n" }.join
+      strings = OPERATIONS.map { "\t\"#{names.fetch(_1)}\",\n" }.join
       rows = table.map do |r|
         format("\t{ SMLM_HELPER_%s, 0x%016XU, 0x%016XU, 0x%016XU, %s },\t/* %s */\n",
-               r.helper.delete_prefix("__aeabi_").upcase, r.a, r.b, r.result, r.nan, r.mnemonic)
+               r.operation.upcase, r.a, r.b, r.result, r.nan, r.mnemonic)
       end.join
       <<~C
         /* Generated by tools/gen/float_helper_vectors.rb; do not edit. */
@@ -121,15 +145,23 @@ module Gen
         #include <stdint.h>
 
         /*
-         * Every helper of a float step.  The table below holds rows for the
-         * helpers the build's list names, in its order, and none for the
-         * others.
+         * What the helper of each float step computes, and the names of the
+         * helpers in the run-time ABI of the build's list.  The table below
+         * holds rows for the helpers the list names, in its order, and none
+         * for the others.
          */
         typedef enum smlm_helper {
         #{enum}} smlm_helper_t;
 
+        /*
+         * Each operation's helper, to declare and to call; and whether a
+         * comparison's answers by the sign of its result, as libgcc's does, or
+         * by 1 or 0, as Arm's.
+         */
+        #{calls}#define SMLM_HELPERS_ANSWER_BY_SIGN #{names.equal?(LIBGCC) ? 1 : 0}
+
         static const char *const smlm_helper_names[] = {
-        #{names}};
+        #{strings}};
 
         /*
          * One application of a helper: its operands (an f32 or an i32 in the
@@ -161,7 +193,9 @@ module Gen
       list, dir = argv
       model = IsaSamples.program.database.check!
       lines = lines(list)
-      Gen.write(dir, { "smlm_float_helper_vectors.h" => header(table(lines, rows(FloatVectors.vectors(model)))) })
+      names = names(lines)
+      rows = table(lines, rows(FloatVectors.vectors(model)), names)
+      Gen.write(dir, { "smlm_float_helper_vectors.h" => header(rows, names) })
       0
     rescue Strata::Rejected => e
       e.findings.each { err.puts(_1) }

@@ -9,4 +9,5 @@ item(id: :riscv32_helpers_by_themselves, title: "The helper routines of the 32-b
     (__adddf3), and a comparison returns a number whose sign answers. Both change before a
     firmware for a board with this core ships.
   """).
+  closed(as: :done, note: "Each helper passes the vectors of its steps by itself on QEMU's machine, by libgcc's names and by the sign of a comparison's result (the test virt_float_helpers), and the list marks all 24 qualified").
 }
