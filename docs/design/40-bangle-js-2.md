@@ -27,7 +27,7 @@ The Bangle.js 2 is a sealed watch by Espruino's maker, with an nRF52840 whose fl
 **What the loader does** [H91, `targets/nrf5x_dfu/`], first at every reset:
 
 - *With the button released* after a start by power it switches the watch off [`main.c:375-389`]. After another reset it looks in the external flash for a firmware file, which the maker's update app leaves there, and writes one that differs from what is installed over the application's range itself [`flash.c:365-475`]. Then it starts an installed firmware that is whole, and stays in update mode where none is [`main.c:139-226`].
-- *With the button held* it shows a bar for two and a half seconds. A release during the bar is update mode; a button held through the bar starts what is installed, whole or not.
+- *With the button held* it shows a bar for two and a half seconds. A release during the bar is update mode; a button held through the bar starts what is installed. The loader starts what its settings do not mark invalid, and never asks whether it is whole [`main.c:141-204`].
 - *Update mode* takes a package signed with a key that the maker publishes, "so that anyone can upload their own" firmware [`README.md`]. It ends in a reset after 30 seconds without traffic [`sdk15/sdk_config.h:180`] and when the button is held for a second [`main.c:233-240`].
 - *Before it starts a firmware it starts the watchdog*: five seconds, one reload register, counting through sleep [`main.c:213-222`]. A started watchdog cannot be stopped or set anew, and a reset by software leaves it counting [H92, the product specification, 6.36 and 5.3.6.8]. Software cannot ask for update mode, and the loader protects no flash [H91, `boards/BANGLEJS2.py:98`].
 
@@ -39,9 +39,9 @@ The Bangle.js 2 is a sealed watch by Espruino's maker, with an nRF52840 whose fl
 
 Of the chip's 1 MiB of flash, the boot record and the Bluetooth stack have the first 0x26000 bytes, and the maker's store and the loader with its settings everything from 0xF4000. Between them lies the application's range, which the loader writes in an installation; the firmware begins at its start [H91, `targetlibs/nrf5x_15/nrf5x_linkers/`; H93, `dfu/nrf_dfu_types.h:134-139`].
 
-**A firmware of ours is at most 232 KiB.** It and Espruino 2v29 then fit together into the application's range, whichever is installed, and the loader keeps the installed one until the new one is whole: a transfer that breaks off leaves the watch as it was.
+**A firmware of ours is at most 232 KiB.** It and Espruino 2v29 then fit together into the application's range, whichever is installed, and a transfer that breaks off leaves the watch as it was, *if the loader knows the installed firmware's size*. The loader lays a new firmware behind the end that its settings record for the installed one [H93, `dfu/nrf_dfu_utils.c:99-103`], and only an installation through update mode records it: Espruino's own App Loader puts a file into the watch's storage, from which the maker's loader writes the firmware and leaves the size of the one before it [H91, `targets/nrf5x_dfu/flash.c`, `flashDoUpdate`]. After that a transfer can overwrite the end of the installed firmware, which still counts as valid.
 
-**A file in the watch's storage can replace our firmware** at any reset with the button released. Nothing of ours writes that storage, so such a file holds the maker's firmware; before our first package is sent, the storage is seen to hold none.
+**Two things are seen before each load of ours**, under Espruino: the watch's storage holds no file `.firmware`, which would replace our firmware at a reset with the button released; and the word at 0xFF018, the recorded size, is 602,676, the size of 2v29. The rehearsal of the way back installs 2v29 through update mode, so it leaves both so. Nothing of ours writes that storage or that word.
 
 **The package.** A tool of the build makes the loader's package from the linked firmware, and refuses to make any other than this:
 
@@ -50,7 +50,7 @@ Of the chip's 1 MiB of flash, the boot record and the Bluetooth stack have the f
 - *one application*, and no loader or stack beside it;
 - *the firmware's range alone, from 32 KiB to 232*, and first a vector table whose stack is aligned and in RAM and whose entry is a Thumb address in the range, both of which the stack's start code takes as they are. The lower bound spares the loader's settings page, which Espruino's return writes once for each step as long as the installed firmware [H93, `nrf_bootloader_fw_activation.c:83-133`].
 
-The tool reads the finished package back by a second reading that shares no code with the first, and verifies the signature with the public half of the key.
+The tool verifies the signature of the finished package with the public half of the key.
 
 **The key** is a file of the maker's source at the pinned commit, named by its SHA-256, which the fetch step takes as it takes Zephyr. No byte of it enters the tree or a package, which holds a signature. Whether the project signs with another project's key is the owner's to say ("Risks and open questions").
 
@@ -71,11 +71,11 @@ A program cannot reach the function, the register or the pad's configuration, an
 
 **The button's pad has one user.** A peripheral that drives a pad does so without changing the configuration that the feed reads [H92, the product specification, 6.10]. So the board's resolved description names pad 17 in one place, the button's input, and in no peripheral's pins, which the build checks. The table's entry for the button admits the pull up alone and no output, and letting the pin go leaves the pad as it is.
 
-**Flash that is closed.** The chip's access control makes a range of flash unwritable until the next reset: a region is set once and is at most 512 KiB, and a write or an erase into it is a bus fault [H92, the product specification, 6.3]. Two regions cover the chip's flash, so no code of the firmware, a defect's included, writes any of it. Every way into the loader is a reset, which opens the regions for the loader.
+**Flash that is closed.** The chip's access control makes a range of flash unwritable until the next reset: a region is set once and is at most 512 KiB, and a write or an erase into it is a bus fault [H92, the product specification, 6.3]. Two regions cover the chip's flash, so no code of the firmware, a defect's included, writes any of it. They are the last two of the chip's eight, on the watch and on the Dongle alike: a loader may have closed its own pages with the first ones before it starts an application, as Nordic's does [H93, `nrf_bootloader_app_start_final.c`; H59, the same file, with up to four], and a first code that took one of those would read back another's values and reset for ever. Every way into the loader is a reset, which opens the regions for the loader.
 
 **The configuration memory is outside the access control.** A write to it goes through the flash controller, whose write has to be enabled first, and the firmware links nothing that refers to the controller. The check of the linked file finds every instruction that forms an address in the controller's block of registers; the access control's registers lie in that block, and the first code's writes to them are the only references admitted. So an erase of a page, of everything or of the configuration memory, and the enabling of a write, each fail the build, and no list of them has to be complete. Nordic's start code writes the configuration memory where the board's description asks for the antenna's pads as pins or for the reset pin [H53, `modules/hal_nordic/nrfx/mdk_config.h`, lines 489 to 497]; either request links such a reference, and the watch's board takes no file of another board's. Zephyr's option for the instruction cache, whose register is the controller's, is off [H53, `soc/nordic/nrf52/soc.c`, lines 30 to 33]. The same check finds no reference to the register of the chip's deepest sleep, which would stop the watchdog [H92, the product specification, 5.3.3]. It is a check and not a wall: native code that wrote the controller's enable and then a word of that memory would not be stopped by the chip.
 
-**The slow clock stays as the loader left it.** The chip forbids a write of the clock's source while the clock runs [H92, the product specification, 5.4.2], Zephyr's start writes it without asking [H53, Nordic's module, `nrfx/drivers/src/nrfx_clock_lfclk.c`, line 204], and what the loader leaves of the clock was not read. So no path of this firmware's start writes the source while the clock's state reads running: a clock that runs goes on, and one that does not is started from the chip's own oscillator, whose accuracy the firmware states to the radio in either case. The kernel is built not to wait for the clock at its start [H53, `drivers/timer/Kconfig.nrf_xrtc`], so no start waits for a crystal.
+**The slow clock stays as the loader left it.** The chip forbids a write of the clock's source while the clock runs [H92, the product specification, 5.4.2], Zephyr's start writes it without asking [H53, Nordic's module, `nrfx/drivers/src/nrfx_clock_lfclk.c`, line 204], and what the loader leaves of the clock was not read. So no path of this firmware's start writes the source while the clock's state reads running: a clock that runs goes on, and one that does not is started from the chip's own oscillator, whose accuracy the firmware states to the radio in either case. On the watch the clock is never at rest, since a running watchdog forces the chip's oscillator on where nothing else runs [H92, the product specification, 6.36]; what the state then reads is not said there, and is recorded. The kernel is built not to wait for the clock at its start [H53, `drivers/timer/Kconfig.nrf_xrtc`], so no start waits for a crystal.
 
 ### Loading a program
 
@@ -107,17 +107,17 @@ A program cannot reach the function, the register or the pad's configuration, an
 
 ### The table
 
-A part has the name that its maker's programmers write, and a pad also `D` and its number [H92, `info/Bangle.js2 Technical.md`]. `TEMPERATURE` and `BLUETOOTH` are the Dongle's.
+A part has one name: that of its maker's programmers [H92, `boards/Bangle.js2.md`] or of CircuitPython's [H95, `pins.c`], where they have one. `TEMPERATURE` and `BLUETOOTH` are the Dongle's.
 
 | Name | Kind | What a program sees |
 |---|---|---|
-| `BTN`, `D17` | `Pin.input`, with the pull up alone | Low while pressed, for presses below three seconds |
-| `VIBRATE`, `D19` | `Pin.output` | `true` runs the motor |
-| `BACKLIGHT`, `D8` | `Pin.output` and `Pwm.output` | `true` lights it; a wave's high time is its brightness (section 29) |
-| `CHARGING`, `D23` | `Pin.input`, with the pull up alone | Low while the watch charges |
-| `BATTERY`, `D3` | `Analog.input` | `Analog.microvolts` answers the battery's voltage: the full scale has the board's divider of four, and the sampling time is the converter's longest, for the divider's 750 kilohms |
+| `BTN` | `Pin.input`, with the pull up alone | Low while pressed, for presses below three seconds |
+| `VIBRATE` | `Pin.output` | `true` runs the motor |
+| `BACKLIGHT` | `Pin.output` and `Pwm.output` | `true` lights it; a wave's high time is its brightness (section 29) |
+| `CHARGING` | `Pin.input`, with the pull up alone | Low while the watch charges |
+| `BATTERY` | `Analog.input` | `Analog.microvolts` answers the battery's voltage: the full scale has the board's divider of four, and the sampling time is the converter's longest, for the divider's 750 kilohms |
 
-Two names of one pad are two units that share the pad, as on the micro:bit (section 36), so a program that asks for both is refused. The motor and the backlight stop with their holder, as the Dongle's LEDs do (section 32): each end leaves the part off, by a pad driven low.
+The motor and the backlight stop with their holder, as the Dongle's LEDs do (section 32): each end leaves the part off, by a pad driven low.
 
 Every other pad is left out, and so out of every program's reach: the screen's, the external flash's, the sensors', the debug port's, the antenna's, the reset pin's and the crystal's. Two sensors on I2C are a later row, once the fitted parts are known: the maker lists two pressure parts at one address.
 
@@ -147,6 +147,7 @@ Every other pad is left out, and so out of every program's reach: the screen's, 
 | The firmware fails at every start, or its first code goes no further | It restarts without end, on the battery | Holds the button, lets go when the bar shows, installs another firmware |
 | The loader's own copy of a firmware is cut, and none is whole | The loader stays in update mode | Leaves the button alone, or lets go when the bar shows; sends it again |
 | A load breaks off, or its link ends | The load start expects a begin until its deadline; then the firmware's own program | Runs it again, or holds the button again |
+| The battery runs flat | The loader leaves the watch off when power comes back, until the button is held [H91, `targets/nrf5x_dfu/main.c:378-388`] | Charges it, holds the button, lets go when the bar shows, and waits half a minute, after which the loader starts the firmware, or installs one |
 | The loader, the Bluetooth stack or the configuration memory is damaged | Not recoverable over Bluetooth | A probe on the back's contacts, and an image that the maker does not publish |
 
 ## Security
@@ -160,20 +161,20 @@ The bytes of the console are untrusted input to section 28's reader, bounded bef
 **On a host**, each case with the seed that shows the code under test ran: the tests of "Invariants", over the chip's registers as plain memory; the table, each name against its pad; and:
 
 - *The ready-made firmware* by section 32's host test over a stand-in for the glue: the hold and its release, the console in pieces of every size, a load under the firmware's number, a stop, a link that ends in the middle, a deadline. Seed: a transfer that a second link goes on with.
-- *The package*: a refusal for each wrong field, versions 254 and 256 and a firmware above 232 KiB among them; a signature that the public half verifies; the maker's own package read with the same fields. Seed: the version taken from an argument.
+- *The package*: a refusal for each wrong field, versions 254 and 256 and a firmware above 232 KiB among them; a signature that the public half verifies. Seed: the version taken from an argument.
 - *The linked file and the board's description*, over each trial firmware and the ready-made one, a seed for each: a second write of the reload register, and any write of it in the firmware that never feeds; a write of the watchdog's configuration; a reference to the flash controller, by each kind of erase and by each of the description's two requests; the deepest sleep; a call into the Bluetooth stack; a peripheral on the button's pad.
 
 **On the Dongle**, with its own button for the watch's and a first stage for the maker's loader, which starts the watchdog with the loader's values and resets by software. In this order, the first three before anything of ours is loaded onto the watch:
 
-1. *The watchdog that the firmware did not start.* A hang seeded at each stage of the start, a halt, masked interrupts and a starved engine thread each come back within the period, and a first stage that leaves another watchdog is not gone on from. Seed: a feed placed before the loop.
+1. *The watchdog that the firmware did not start.* A hang seeded at each stage of the start, a halt, masked interrupts and a starved engine thread each come back within the period. Seed: a feed placed before the loop.
 2. *The button stops the feed*, with a program that holds the button and without one. Seed: a feed that reads no button.
-3. *Closed flash faults.* A build of the test's own, with a writer that no firmware of the watch has, writes and erases unused pages of its own range. Seed: a region left out.
-4. *The slow clock*, left by the first stage stopped, running from the chip's oscillator and running from the crystal: the firmware starts in each and writes the source of a running clock in none. Seed: Zephyr's start as it ships.
+3. *Closed flash faults.* A build of the test's own, with a writer that no firmware of the watch has, writes and erases unused pages behind the end of its own installed file, up to which the Dongle's own loader may have closed the flash. Seed: a region left out.
+4. *The slow clock*, left by the first stage forced by the watchdog alone, running from the chip's oscillator and running from the crystal: the firmware starts in each and writes the source of a running clock in none, and the record has the value of the clock's status register in each. Seed: Zephyr's start as it ships.
 5. *A load over Bluetooth* from the Mac's helper: the hold, loads of about 10 KB and of the slot's capacity, a stop, a link broken at each step and a deadline.
 
 **On the watch**, each step after the owner has been asked, in the order that the owner confirmed, with update mode entered and Espruino put back after each:
 
-1. With Espruino alone: the loader identified from the running firmware, and the work stopped if it is none that was read; the storage seen to hold no firmware file; update mode entered five times with nothing sent; the watchdog seen under Espruino; Espruino put over itself.
+1. With Espruino alone: the loader identified from the running firmware, and the work stopped if it is none that was read; the storage seen to hold no firmware file; update mode entered five times with nothing sent; the watchdog seen under Espruino; Espruino 2v29 put over itself through update mode, with the word at 0xFF018 read before and after. The two things of "The layout and the package" are seen again just before each load that follows.
 2. The smallest program of ours, with no Zephyr, no feed and no writer: the first code, then one buzz, then a wait for the watchdog. Its file is the one that passed the check of the linked file.
 3. A firmware under Zephyr that never feeds.
 4. One that feeds a stated number of times and then stops, so that it ends whether or not the button is read aright on this watch. It shows the button's stop five times of five, and that the mark and the slot's range pass the maker's loader. No other firmware has such a count.
@@ -188,9 +189,10 @@ A feed is a masked section of a few reads of registers and one write, at the lat
 - **A slot in flash, as on every other board.** A program would outlive a restart. It needs a flash driver, which is a reference to the flash controller in every start, an open range in the access control, and a bound on what a neighbor can make the firmware erase. Put off, as a design with a review of its own (tracker `bangle_program_kept_in_flash`).
 - **Receiving and running in one start.** Nothing but the mark would have to pass the maker's loader. Rejected for now: Zephyr's host would be started before the program's table is known, where section 31 registers a table before the host and never under a link. It is the fallback if the slot's range does not pass the loader.
 - **The button held through the loader's bar as the way into a load start**, or a press in the first seconds of every start. The first is rejected: after a broken installation the same motion starts half a firmware. The second costs every start those seconds and a person two presses, and is the fallback if no mark passes the loader.
-- **Pairing, with a number told by the motor.** Declined for a hobby watch by the owner's word; a product would start here.
+- **Pairing.** Declined for a hobby watch by the owner's word.
 - **Starting a watchdog where the loader left none, or Zephyr's watchdog driver.** Rejected: one rule, the known watchdog or a reset, has no second configuration to get right, and Zephyr's driver feeds without the button.
-- **A count of feeds in every firmware, and a model of the way back in TLA+.** The count guards against a button that is read wrong on this watch, which the trial firmware shows once; the feed is one function of four fields, which its host test covers.
+- **A count of feeds in every firmware.** It guards against a button that is read wrong on this watch, which one trial firmware shows once.
+- **A model of the way back in TLA+.** The feed is one function of four fields, which its host test covers.
 
 ## Risks and open questions
 
