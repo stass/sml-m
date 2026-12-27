@@ -6,7 +6,8 @@
 
 /*
  * The test firmware's radio (test_source.h): Zephyr's Bluetooth host and open
- * controller, started by the main thread, which then waits to stop it.
+ * controller, started by the main thread once the test asks for it, which then
+ * waits to stop it.
  *
  * It advertises a name and that connections could be made, and nobody's
  * request for one or for more data is answered: both are filtered by the list
@@ -88,8 +89,7 @@ start(void)
 int
 main(void)
 {
-	if (smlm_zephyr_radio_waits)
-		(void)k_sem_take(&go, K_FOREVER);
+	(void)k_sem_take(&go, K_FOREVER);
 	(void)atomic_set(&started, start());
 	(void)k_sem_take(&stop, K_FOREVER);
 	(void)bt_le_adv_stop();

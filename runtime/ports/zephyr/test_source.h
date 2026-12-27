@@ -100,17 +100,16 @@ uint32_t	smlm_zephyr_asleep_at(void);
 void	smlm_zephyr_burden_at(uint64_t at, uint32_t us, bool by_thread);
 
 /*
- * The radio, in a firmware that has one.  The main thread starts it at boot, or
- * behind radio_go where the firmware's code says that it waits, and radio_stop
- * ends it.  started is
- * positive until the start has ended, and then zero or its error.  sent counts
- * the packets behind each of which the radio's interrupt came, latest_us is
- * the longest that one took from the packet's end to where the controller has
- * told the radio what comes next, since it was last asked, and allows_us how
- * long the controller gives it.
+ * The radio, in a firmware that has one.  The main thread starts it behind
+ * radio_go, and radio_stop ends it.  It is never on at the ready line: a
+ * debugger that resets the chip holds the core once more right behind the
+ * reset, and the controller ends a firmware whose radio that makes late.
+ * started is positive until the start has ended, and then zero or its error.
+ * sent counts the packets behind each of which the radio's interrupt came,
+ * latest_us is the longest that one took from the packet's end to where the
+ * controller has told the radio what comes next, since it was last asked, and
+ * allows_us how long the controller gives it.
  */
-extern const bool	smlm_zephyr_radio_waits;
-
 void		smlm_zephyr_radio_go(void);
 void		smlm_zephyr_radio_stop(void);
 int32_t		smlm_zephyr_radio_started(void);

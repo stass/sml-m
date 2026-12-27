@@ -112,7 +112,7 @@ smlm_zephyr_main(void)
 	bool passed;
 
 	smlm_zephyr_run_begin(SMLM_ZEPHYR_BUILD);
-#ifdef SMLM_ZEPHYR_RADIO_WAITS
+#ifdef SMLM_ZEPHYR_TEST_STARTS_RADIO
 	passed = run_case();
 #else
 	/* Again and again beside a radio, whose events are far apart. */

@@ -23,12 +23,6 @@
 #define	START_SECONDS	5
 #define	LEAST_SECONDS	10
 
-#ifndef SMLM_ZEPHYR_RADIO_WAITS
-const bool smlm_zephyr_radio_waits = false;
-#else
-const bool smlm_zephyr_radio_waits = true;
-#endif
-
 static uint64_t since;
 static uint32_t before;
 
@@ -54,6 +48,10 @@ smlm_zephyr_on_air(void)
 	const uint64_t end = smlm_zephyr_now() +
 	    (uint64_t)START_SECONDS * smlm_zephyr_tick_hz;
 
+	if (smlm_zephyr_radio_started() <= 0 || smlm_zephyr_radio_sent() > 0) {
+		smlm_zephyr_run_say("radio: on before it was asked for");
+		return (false);
+	}
 	smlm_zephyr_radio_go();
 	while (smlm_zephyr_radio_started() > 0 ||
 	    smlm_zephyr_radio_sent() == 0) {

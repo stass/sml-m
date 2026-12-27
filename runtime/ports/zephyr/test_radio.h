@@ -11,8 +11,8 @@
  * ten seconds is too short to have met many of the radio's events, and is run
  * again.  The interrupts that the radio raises behind its packets are counted:
  * that a receiver heard one is not shown.  Without SMLM_ZEPHYR_RADIO there is
- * nothing to wait for, and with SMLM_ZEPHYR_RADIO_WAITS the test itself waits
- * for the radio and looks at it.
+ * nothing to wait for, and with SMLM_ZEPHYR_TEST_STARTS_RADIO the test itself
+ * starts the radio and looks at it.
  */
 
 #ifndef SMLM_ZEPHYR_TEST_RADIO_H

@@ -112,14 +112,12 @@ smlm_zephyr_script(script_seed_changed ${smlm_changed_schedule})
 # The compiled programs' cycles, with a heap and a stack as large as the
 # bare-metal port's.
 if(SMLM_BENCH_PROGRAMS)
-	set(smlm_program_radio_programs SMLM_ZEPHYR_RADIO_WAITS)
 	foreach(name IN ITEMS programs radio_programs)
 		smlm_zephyr_archive(${name} ${smlm_zephyr}/measure/test_programs.c
 		    ${smlm_arm_m}/measure.c ${smlm_arm_m}/measure_programs.c
 		    ${SMLM_BENCH_PROGRAMS})
 		target_compile_definitions(smlm_zephyr_${name} PRIVATE
-		    SMLM_MEASURE_HEAP_WORDS=32768 SMLM_MEASURE_PROCESS_WORDS=2048
-			    ${smlm_program_${name}})
+		    SMLM_MEASURE_HEAP_WORDS=32768 SMLM_MEASURE_PROCESS_WORDS=2048)
 		target_include_directories(smlm_zephyr_${name} PRIVATE
 		    ${smlm_zephyr}/measure ${PROJECT_SOURCE_DIR}/test)
 		target_include_directories(smlm_zephyr_${name} SYSTEM PRIVATE
@@ -245,6 +243,6 @@ if(SMLM_APP_IMAGES)
 		target_compile_options(smlm_zephyr_radio_${name} PRIVATE
 		    --embed-dir=${images})
 		target_compile_definitions(smlm_zephyr_radio_${name} PRIVATE
-		    SMLM_ZEPHYR_RADIO_WAITS)
+		    SMLM_ZEPHYR_TEST_STARTS_RADIO)
 	endforeach()
 endif()

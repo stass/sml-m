@@ -1,0 +1,13 @@
+item(id: :ready_line_behind_noise, title: "Bare-metal nRF54L15: noise before the ready line hides it, and an empty line in a block hides a restart", severity: :low) {
+  body(text: """
+    One case of the bare-metal suite of 25 December 2026 (input) ended `no_ready`: 22 bytes, all but
+    one zero, stood before the whole ready line, on the same line, so the runner did not know it. The other
+    ports begin the ready line with a newline, which ends such noise. This one cannot yet: the
+    reader takes the empty line, in an open block, for a malformed one before it sees the ready
+    line, so the cases restart and lockup would report `malformed` in place of `restart`. Under
+    Zephyr that is so already, and no case there shows it.
+    Fix in the run format, not in a port: spec/run says that an empty line in a block is no reason
+    by itself, with a reading of an empty line before a ready line; then the reader; then the
+    newline here.
+    """).
+}

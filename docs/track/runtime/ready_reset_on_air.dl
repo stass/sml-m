@@ -1,0 +1,13 @@
+item(id: :ready_reset_on_air, title: "nRF54L15 ready-made firmware: no board case resets it while its program advertises", severity: :low) {
+  body(text: """
+    The suite's reset case uses a program without the radio, and the test firmwares' radio is off
+    at both of a run's resets. Two cases to add with an advertising program (lamp): a reset by the pin and
+    one by software, behind which the program runs and advertises again.
+    A third question is a developer's alone: probe-rs's reset halts the core again right behind the
+    reset. If the program's radio is on by then, the controller stops the firmware, and by the code
+    the watchdog's reset then leads to the load mode, with the program not running until the next start.
+    If the board shows it, docs/nrf54l15.md says to restart such a program by the reset button.
+    """).
+  idea(name: :probe_reset_meets_program_radio, claim: "A probe-rs read started 0 to 300 ms behind a probe-rs reset leaves the ready-made firmware in the load mode at some delay, with lamp loaded",
+       verdict: :untested, evidence: "").
+}
