@@ -6,6 +6,11 @@ item(id: :constant_index_of_other_widths, title: "A constant added to the index 
     before STEB (flames 3.4%, ripples 3.3%, lava 3.1%) and 0.01% before STEW. Rows of their own
     take room in the loop of the nRF54L15, of which
     64 bytes are left (records:measurements/2026-12-24-elements-of-two-bytes-and-counters-corrections.md@0c11f7d).
+
+    In examples/flames, a panel's fire over an array of int, 3 of the 25 steps of a pixel are such
+    an ADDOI before LDEW (i + 63, i + 64, i + 65). At the 31 cycles that a step of its loop takes on
+    the mean on the nRF54L15 they are about 190,000 of the 1.33 million cycles that a picture's
+    computing takes there, 14%, by estimate (records:measurements/2026-12-26-flames-for-a-panel.md@e4541ba).
     """).
   idea(name: :constant_in_every_element_row, claim: "The rows of all widths with a constant byte in place of the present ones take at least 1% off the cycles of the tuning programs on one board and slow none that adds no constant by more than 0.5%", verdict: :untested, evidence: "").
 }

@@ -1,0 +1,14 @@
+item(id: :discarded_device_answer, title: "The answer of a device call is taken apart where the program discards it", severity: :low) {
+  body(text: """
+    A program may drop what an operation of a device answers, as the examples do with
+    `ColorLed.set (...);`. The compiled code still compares the answer with each of its cases, the
+    first of them Ok, and faults on a number that is none. In examples/flames that is one step of the
+    25 of a pixel, JEQI, 2,048 a picture. Two more are MOV: DEVICE reads its arguments from
+    neighboring slots, and the index and the color lie elsewhere, the index since the loop goes on
+    with it. The fault on a number that no case has checks the driver, so leaving it out where
+    nothing reads the answer is a decision, not only an optimization
+    (records:measurements/2026-12-26-flames-for-a-panel.md@e4541ba).
+    """).
+  idea(name: :discarded_answer_not_compared, claim: "Leaving out the comparisons of an answer that nothing reads takes 2,048 steps, 4%, off a picture of examples/flames, and a step or more off every loop that drops a device's answer; settled by the counter's listing before and after", verdict: :untested, evidence: "").
+  idea(name: :device_arguments_in_place, claim: "Slots chosen so that a value made for a device call is made where DEVICE reads it take one MOV, 4% of the steps, off a pixel of examples/flames, whose color is loaded for the call alone; settled the same way", verdict: :untested, evidence: "").
+}

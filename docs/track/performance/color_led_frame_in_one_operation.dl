@@ -13,5 +13,12 @@ item(id: :color_led_frame_in_one_operation, title: "A frame of color LEDs costs 
     30 frames a second are a matter of measurement and no consequence of the bound. The fill needs
     plan rows M9b.2, M9b.3a and M9b.6, cannot write a port's expanded form through a writer, and
     makes every frame a whole redraw. Measure first; then two pixels in a call; then the fill.
+
+    A panel of 64 by 32 takes 2,049 calls a frame. On the nRF54L15 the panel driver's store takes
+    128 cycles a pixel. The crossing was not measured with it: at the 194 to 292 cycles of Pin.set
+    there, the calls take 660,000 to 860,000 of the 2.0 to 2.2 million cycles that a frame of
+    examples/flames is estimated to take, a third or more. Two pixels in a call would then save
+    200,000 to 300,000 cycles, 10 to 14% of the frame
+    (records:measurements/2026-12-26-flames-for-a-panel.md@e4541ba).
     """).
 }
