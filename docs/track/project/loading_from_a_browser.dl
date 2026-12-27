@@ -1,0 +1,13 @@
+item(id: :loading_from_a_browser, title: "A person cannot install the firmware or load a program from a web page", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    MakeCode writes a micro:bit from its page over WebUSB, which Chrome and Edge have and Firefox
+    and Safari have not, so a school needs to install nothing. Ours takes a downloaded smlm, which
+    macOS refuses at first (macos_download_refused). Two parts, each of use alone:
+    the firmware once, by WebUSB through a micro:bit's interface chip or an RP2's own loader;
+    and a program, over Web Serial with the protocol that smlm speaks (design 28), whose
+    page then needs the compiler too, as WebAssembly or on a server. For after 0.1. What browsers
+    offer is from general knowledge, not read at a source.
+    """).
+  idea(name: :smlm_in_the_browser, claim: "A page loads an image into the Pico's ready-made firmware over Web Serial with the loader's lines as they are, no change to the firmware; a page of a few hundred lines and one board settle it", verdict: :untested, evidence: "").
+}
