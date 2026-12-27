@@ -5417,7 +5417,10 @@ Run from repo root.
   reader), findings `runtime/test/fuzz/slot/`. New line kind/field: edit
   `spec/slot/slot.dl` (`line_kind`, `field_of`, `follow`), then
   `state_line()` in the reader and the writer in `fuzz_slot.c`; a change
-  of place, capacity or header raises `format`, one of the lines does not. The loader over a
+  of place, capacity or header raises `format`, one of the lines does not. The Bangle.js 2's slot in
+  RAM, its starts, the button's hold + its console's Bluetooth identifiers: `spec/slot/ram.dl` +
+  `console_service.dl` (kept from images by `spec/bluetooth/console.dl`), in NO generated table until
+  its firmware is built (plan J1.3c, J1.3d). The loader over a
   serial port (request, frames, answers, states, mark, deadline):
   `spec/slot/loader.dl`, read with `slot.dl`, rendered into the same
   `smlm_slot.h`. Its lines, both ways, one reader + writer for board and

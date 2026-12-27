@@ -285,3 +285,59 @@ class TestBluetooth < Minitest::Test
     assert_equal model.rows(:answer).map(&:name).sort, model.rows(:answered).map(&:answer).uniq.sort
   end
 end
+
+# console.dl: the identifiers of the firmware's console, and what is on the air in a
+# start that serves it.
+class TestConsole < Minitest::Test
+  include BluetoothSamples
+
+  DIR = __dir__
+  FILES = [File.join(DIR, "bluetooth.dl"), File.join(DIR, "..", "slot", "console_service.dl"), File.join(DIR, "console.dl")].freeze
+  PROGRAM = Strata.program(files: FILES)
+
+  def refused(service: LAMP, characteristic: BRIGHTNESS)
+    text = CASES.fetch(:lamp).gsub(LAMP, service).sub(BRIGHTNESS, characteristic)
+    PROGRAM.database(text:, name: "lamp").check.findings.map { [_1.label, _1.bindings.fetch(:r)] }
+  end
+
+  def test_console_identifiers_are_kept
+    kept = PROGRAM.database.check!.rows(:console_identifier).to_h { [_1.name, _1.identifier] }
+    assert_empty refused
+    assert_includes refused(service: kept.fetch(:service)), %i[refused identifier_kept]
+    %i[to_host to_board].each do |side|
+      assert_equal [%i[refused identifier_kept]], refused(characteristic: kept.fetch(side))
+    end
+    assert_empty refused(characteristic: kept.fetch(:service))
+  end
+
+  def labels(text) = PROGRAM.database(text:, name: "air").check.findings.map(&:label).uniq
+
+  # A start that serves the console, with no program that has anything of the radio.
+  def start(name, packet)
+    <<~CASE
+      served_console(start: :#{name}).
+      address_end(value: 0x3F2A).
+      expected_packet(packet: :advertisement, moment: :empty, bytes: "#{packet}").
+      expected_packet(packet: :scan_answer, moment: :empty, bytes: "0e09534d4c4d6963726f2d33463241").
+    CASE
+  end
+
+  def test_a_load_start_advertises_the_console
+    assert_empty labels(start(:load, "020106110794c4c90b31f1f0afbe489d5e72161fd3"))
+    assert_equal [:packet_differs], labels(start(:load, "020106"))
+  end
+
+  # Of a program that binds nothing of the radio, and of one that only sends.
+  def test_a_loaded_start_can_be_connected_to
+    assert_empty labels(start(:loaded, "020106"))
+    beacon = "#{CASES.fetch(:beacon)}served_console(start: :loaded).\n"
+    assert_equal [:packet_differs], labels(beacon)
+    assert_empty labels(beacon.gsub('bytes: "020104', 'bytes: "020106'))
+  end
+
+  def test_a_start_that_is_none
+    assert_equal [:console_start_unknown], labels(start(:any, "020106"))
+    lamp = CASES.fetch(:lamp).gsub(/^expected_packet.*\n/, "").sub(/listed: "\h+"/, 'listed: ""')
+    assert_equal [:load_start_has_program], labels("#{lamp}served_console(start: :load).\n")
+  end
+end

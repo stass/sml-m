@@ -1,0 +1,108 @@
+# spec/slot, a slot in RAM: a board with no cable, whose program is loaded
+# over Bluetooth in a start that its button opened and lives for the one start
+# that follows. It is read together with slot.dl and loader.dl, whose header,
+# frames, answers and mark it uses, and with console_service.dl. What stands
+# here holds for such a board alone.
+
+# ---------------------------------------------------------------- the slot's place
+
+# The boards whose slot lies in RAM. Each has its row in chip under its own
+# name, since another board of its chip has a slot in flash: the columns of
+# the flash are there those of the RAM. The header's unit is no unit of the
+# memory's, and is erased by a fill, so that the slot's three states are
+# decided as everywhere; a write may be of any length.
+relation ram_slot(chip: chip).
+
+ram_slot(chip: :banglejs2).
+
+chip(name: :banglejs2, flash_base: 0x20000000, flash_bytes: 262144, erase_bytes: 256,
+     erase: :fill, write_bytes: 1, slot_offset: 180224, capacity: 65280).
+
+# What every start of the board writes: the firmware, below the mark; within
+# its range the data that the maker's loader clears, which every reset passes;
+# and above the slot that loader's stack.
+kept_range(chip: :banglejs2, name: :firmware, offset: 0, bytes: 180208).
+kept_range(chip: :banglejs2, name: :loader_data, offset: 0, bytes: 32320).
+kept_range(chip: :banglejs2, name: :loader_stack, offset: 245760, bytes: 16384).
+
+# The mark, which has to pass that loader as the slot does.
+relation ram_mark(chip: ram_slot, offset: integer) lone per chip.
+
+ram_mark(chip: :banglejs2, offset: 180208).
+
+forbid mark_missing if ram_slot(chip: c), not ram_mark(chip: c).
+forbid mark_over_kept if
+  ram_mark(chip: c, offset: m), layout(name: :mark, bytes: b), kept_range(chip: c, name: n, offset: o, bytes: k),
+  m < o + k, o < m + b.
+forbid mark_over_slot if
+  ram_mark(chip: c, offset: m), layout(name: :mark, bytes: b),
+  chip(name: c, erase_bytes: e, slot_offset: s, capacity: k), m < s + e + k, s < m + b.
+
+# ---------------------------------------------------------------- the load start
+
+# How long the button is held until a release opens a load start. That start
+# ends at load_deadline_ms.
+loader_constant(name: :hold_ms, value: 3000).
+
+# The word of the opening line for the third way into a load mode, and the only
+# one here. The firmware drew that line's number, and the computer takes it for
+# its frames; it takes none from a line with another word.
+brought_by(name: :button).
+
+# No request is obeyed or answered, in any state: nothing that comes over the
+# air opens a load start.
+dropped(arrival: a) if arrival(id: a, chip: c, line: :request), ram_slot(chip: c).
+
+# The end of a link ends its transfer, as a failure does: whoever connects
+# next starts with a begin. It empties the reader of lines too.
+relation link_end(state: loader_state, to: loader_state) lone per state.
+
+link_end(state: s, to: t) if loader_state(name: s, numbered: 1), after_failure(state: t).
+
+forbid link_end_undecided if loader_state(name: s, numbered: 1), not link_end(state: s).
+forbid link_keeps_transfer if link_end(state: s, to: t), loader_state(name: t, begun: 1).
+
+# ---------------------------------------------------------------- how a start goes on
+
+# By the mark alone, whatever the chip says of the reset: the maker's loader
+# may have erased that record. loads: the program that the start may run, the
+# slot's or the one that is linked into the firmware.
+relation program_source(name: symbol).
+
+program_source(name: :nothing).
+program_source(name: :slot).
+program_source(name: :firmware).
+
+relation ram_start(mark: symbol, mode: start_mode, numbered: 0..1, loads: program_source) lone per mark.
+
+ram_start(mark: :load, mode: :load, numbered: 1, loads: :nothing).
+ram_start(mark: :done, mode: :normal, numbered: 1, loads: :slot).
+ram_start(mark: :no_mark, mode: :normal, numbered: 0, loads: :firmware).
+
+# The program by the slot's state: a start that reads the slot and finds no
+# header there runs the firmware's own. One with a header is the slot's even
+# if the loader then refuses it. A start that does not read the slot says none.
+relation ram_program(mark: symbol, state: slot_state, loads: program_source) lone per (mark, state).
+
+ram_program(mark: k, state: s, loads: p) if ram_start(mark: k, loads: p), slot_state(name: s), p != :slot.
+ram_program(mark: k, state: :present, loads: :slot) if ram_start(mark: k, loads: :slot).
+ram_program(mark: k, state: s, loads: :firmware) if
+  ram_start(mark: k, loads: :slot), slot_state(name: s), s != :present.
+
+forbid ram_start_undecided if found(mark: k), not ram_start(mark: k).
+forbid load_start_unopened if ram_start(mark: k, mode: :load), k != :load.
+forbid load_start_runs if ram_start(mark: k, mode: :load, loads: p), p != :nothing.
+forbid slot_read_without_load if ram_program(mark: k, loads: :slot), k != :done.
+
+# ---------------------------------------------------------------- the console
+
+# What of the console's service each start serves, in the two ways that lines
+# go: a load start both, the start that a load ended what the board says, and
+# every other nothing. Lines go as a stream: a value ends anywhere in one.
+relation console_serves(mark: symbol, side: side).
+
+console_serves(mark: k, side: :to_host) if ram_start(mark: k, numbered: 1).
+console_serves(mark: :load, side: :to_board).
+
+forbid console_reads_outside_load if console_serves(mark: k, side: :to_board), not ram_start(mark: k, mode: :load).
+forbid console_side_unnamed if console_serves(side: s), not console_identifier(name: s).

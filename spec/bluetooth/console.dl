@@ -1,0 +1,23 @@
+# spec/bluetooth, a firmware whose console is a service of its own. It is read
+# together with bluetooth.dl and with console_service.dl of spec/slot.
+
+# Its identifiers are kept from every image, on every board, so that no program
+# passes for the console and one image runs everywhere.
+kept_from(identifier: i, place: :service) if console_identifier(name: :service, identifier: i).
+kept_from(identifier: i, place: :characteristic) if console_identifier(name: n, identifier: i), n != :service.
+
+# The starts that serve it, of which a case states one: a load start, which has
+# no program and advertises the service alone, and the start that a load ended,
+# whose advertisement is the program's. A computer can connect in both.
+relation console_start(name: symbol).
+
+console_start(name: :load).
+console_start(name: :loaded).
+
+forbid console_start_unknown if served_console(start: s), not console_start(name: s).
+forbid load_start_has_program if served_console(start: :load), app(name: a).
+
+identifier(digits: i) if served_console(start: :load), console_identifier(name: :service, identifier: i).
+list_of(width: :long, bytes: b) if
+  served_console(start: :load), console_identifier(name: :service, identifier: i),
+  sent(identifier: i, width: :long, bytes: b).

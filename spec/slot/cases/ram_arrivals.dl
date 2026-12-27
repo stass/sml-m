@@ -1,0 +1,17 @@
+# Lines as they arrive at a load start of the board whose slot lies in RAM.
+
+arrival(id: :largest, chip: :banglejs2, mine: 7, begun: 0, length: 0, have: 0, line: :begin, number: 7, spelled: 1, offset: 0, bytes: 65280).
+expected_verdict(arrival: :largest, verdict: :taken).
+
+arrival(id: :one_too_long, chip: :banglejs2, mine: 7, begun: 0, length: 0, have: 0, line: :begin, number: 7, spelled: 1, offset: 0, bytes: 65281).
+expected_verdict(arrival: :one_too_long, verdict: :too_long).
+
+# A frame of any length: the memory has no write blocks.
+arrival(id: :odd_bytes, chip: :banglejs2, mine: 7, begun: 1, length: 1000, have: 384, line: :data, number: 7, spelled: 1, offset: 384, bytes: 5).
+expected_verdict(arrival: :odd_bytes, verdict: :taken).
+
+arrival(id: :request_of_a_stranger, chip: :banglejs2, mine: 7, begun: 1, length: 1000, have: 384, line: :request, number: 9, spelled: 1, offset: 0, bytes: 0).
+expected_verdict(arrival: :request_of_a_stranger, verdict: :dropped).
+
+arrival(id: :request_of_its_own, chip: :banglejs2, mine: 7, begun: 0, length: 0, have: 0, line: :request, number: 7, spelled: 1, offset: 0, bytes: 0).
+expected_verdict(arrival: :request_of_its_own, verdict: :dropped).

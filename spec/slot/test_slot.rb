@@ -571,3 +571,108 @@ class TestText < Minitest::Test
     assert_equal [[24, 25]], model.rows(:request_bytes).map { [_1.line, _1.room] }
   end
 end
+
+class TestRam < Minitest::Test
+  DIR = __dir__
+  FILES = %w[slot.dl loader.dl].map { File.join(DIR, _1) }.freeze
+  RULES = %w[console_service.dl ram.dl].map { File.read(File.join(DIR, _1)) }.join.freeze
+  CASES = [File.join(DIR, "cases", "ram_arrivals.dl")].freeze
+
+  # The bindings that name what a finding is about, per constraint.
+  KEYS = {
+    link_end_undecided: %i[s], link_keeps_transfer: %i[t], ram_start_undecided: %i[k],
+    load_start_unopened: %i[k], load_start_runs: %i[p], slot_read_without_load: %i[k], console_reads_outside_load: %i[k],
+    mark_missing: %i[c], mark_over_kept: %i[n], mark_over_slot: [], console_side_unnamed: %i[s], console_identifier_not_drawn: %i[n],
+    # Those of the two other files that an edit here breaks.
+    slot_over_kept: %i[n], verdict_differs: %i[a v]
+  }.freeze
+
+  # As in TestSlot: each rule's sample, and everything its edits break.
+  SAMPLES = {
+    mark_missing: [[["ram_mark(chip: :banglejs2, offset: 180208).", ""]], [%i[mark_missing banglejs2]]],
+    a_mark_that_the_loader_clears: [[["offset: 180208).", "offset: 32316)."], ["name: :firmware, offset: 0, bytes: 180208", "name: :firmware, offset: 0, bytes: 32000"]],
+                                    [%i[mark_over_kept loader_data]]],
+    mark_over_slot: [[["offset: 180208).", "offset: 180216)."]], [%i[mark_over_slot]]],
+    link_end_undecided: [[["numbered: 1), after_failure", "numbered: 1, begun: 0), after_failure"]],
+                         [%i[link_end_undecided receiving], %i[link_end_undecided complete]]],
+    a_second_link_goes_on: [[["numbered: 1), after_failure(state: t).", "numbered: 1), t = s."]],
+                            [%i[link_keeps_transfer receiving], %i[link_keeps_transfer complete]]],
+    ram_start_undecided: [[["ram_start(mark: :no_mark, mode: :normal, numbered: 0, loads: :firmware).", ""]],
+                          [%i[ram_start_undecided no_mark]]],
+    a_failure_opens: [[["mark: :no_mark, mode: :normal, numbered: 0, loads: :firmware", "mark: :no_mark, mode: :load, numbered: 0, loads: :nothing"]],
+                      [%i[load_start_unopened no_mark]]],
+    load_start_runs: [[["mode: :load, numbered: 1, loads: :nothing", "mode: :load, numbered: 1, loads: :firmware"]],
+                      [%i[load_start_runs firmware]]],
+    the_slot_read_without_the_mark: [[["numbered: 0, loads: :firmware", "numbered: 0, loads: :slot"]],
+                                     [%i[slot_read_without_load no_mark]]],
+    the_row_in_the_normal_table: [[["console_serves(mark: :load, side: :to_board).", "console_serves(mark: k, side: :to_board) if ram_start(mark: k, numbered: 1)."]],
+                                  [%i[console_reads_outside_load done]]],
+    console_side_unnamed: [[[/^console_identifier\(name: :to_board.*$/, ""]], [%i[console_side_unnamed to_board]]],
+    an_identifier_of_the_derived_kind: [[["d31f16725e9d48be", "d31f16725e9d58be"]], [%i[console_identifier_not_drawn service]]],
+    an_identifier_cut: [[["aff0f1310bc9c494", "aff0f1310bc9c4"]], [%i[console_identifier_not_drawn service]]],
+    a_slot_under_the_loaders_stack: [[["slot_offset: 180224", "slot_offset: 180480"]], [%i[slot_over_kept loader_stack]]]
+  }.freeze
+
+  # Faults that the cases show.
+  CASE_FAULTS = {
+    "a request that is obeyed" =>
+      [["dropped(arrival: a) if arrival(id: a, chip: c, line: :request), ram_slot(chip: c).", ""],
+       %i[request_of_a_stranger request_of_its_own].map { [:verdict_differs, _1, :dropped] }],
+    "a memory of write blocks" => [["write_bytes: 1,", "write_bytes: 4,"], [%i[verdict_differs odd_bytes taken]]]
+  }.freeze
+
+  def program(edits = [])
+    text = edits.reduce(RULES) do |rules, (from, to)|
+      raise "#{from.inspect} is not once in the rules" unless rules.scan(from).size == 1
+
+      rules.sub(from) { to }
+    end
+    Strata.program(files: FILES, text:, name: "ram.dl")
+  end
+
+  def findings(database)
+    database.check.findings.map do |finding|
+      next finding.inspect unless finding.is_a?(Strata::Violation)
+
+      [finding.label, *KEYS.fetch(finding.label).map { finding.bindings[_1] }]
+    end.uniq.sort_by(&:to_s)
+  end
+
+  def model = @model ||= program.database(files: CASES).check!
+
+  def test_ram_has_no_findings
+    assert_empty findings(program.database(files: CASES))
+  end
+
+  SAMPLES.each do |name, (edits, expected)|
+    define_method("test_refused_#{name}") do
+      assert_equal expected.sort_by(&:to_s), findings(program(edits).database)
+    end
+  end
+
+  CASE_FAULTS.each do |name, (edit, expected)|
+    define_method("test_#{name.tr(" ", "_")}") do
+      assert_equal expected.sort_by(&:to_s), findings(program([edit]).database(files: CASES))
+    end
+  end
+
+  def test_every_rule_is_broken
+    declared = RULES.scan(/^forbid (\w+)/).flatten.uniq.map(&:to_sym)
+    assert_equal declared.sort, (SAMPLES.values.flat_map(&:last).map(&:first).uniq & declared).sort
+  end
+
+  # Which program each start may run, by the mark and the slot's state.
+  def test_programs
+    loads = model.rows(:ram_program).map { [_1.mark, _1.state, _1.loads] }
+    others = loads.select { |mark, _state, _loads| mark == :done }
+    assert_equal [%i[done foreign firmware], %i[done none firmware], %i[done present slot]], others.sort
+    assert_equal %i[load nothing no_mark firmware].each_slice(2).to_a.sort, (loads - others).map { |m, _s, l| [m, l] }.uniq.sort
+    assert_equal [%i[done to_host], %i[load to_board], %i[load to_host]], model.rows(:console_serves).map { [_1.mark, _1.side] }.sort
+  end
+
+  def test_figures
+    figures = model.rows(:constant).to_h { [_1.name, _1.value] }
+    assert_equal [0x2002C000, 0x2002C100, 65_280],
+                 %i[header image].map { figures.fetch(:"banglejs2_#{_1}_address") } << figures.fetch(:banglejs2_capacity)
+  end
+end

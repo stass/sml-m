@@ -2,7 +2,7 @@
 
 The app slot of a board's flash and what the ready-made firmware says about it: the slot's place and capacity on each chip, the header in the slot's first erase unit, the states that unit puts the slot in, the place of the identity line in the firmware's flash, and the lines of the firmware's report with the order they stand in; and, for a board whose chip has no loader of its own, the lines that load it over its serial port, the states of its load mode and the mark that brings a start into it; and the lines that carry what a program says. Run with `ruby -I tools/strata/lib spec/slot/test_slot.rb`.
 
-The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cases are `cases/arrivals.dl`; the cases of the header's unit are `cases/units.dl` and those of a report's order `cases/reports.dl`. `text.dl` over both, with `program_text.dl` of `spec/isa`, has what a program says (design 39); its cases are `cases/text_reports.dl` and `cases/text_lines.dl`, and the texts that its test cuts. **No generated table is made from `text.dl`**: a firmware and an `smlm` built from the tables have the format and the request of the two other files, and know no text line. They change together, when `text.dl` becomes a source of the tables, with the next number of the format and `request_byte` in the request. Design 28 keeps the contract: who writes the slot and in which order, what the firmware does with each state, and what `smlm` tells a person. `tools/gen/gen.rb` renders the tables into `smlm_slot.h`, for the firmware and for `smlm`: the constants, the header's offsets and its one writer (`smlm_slot_put_header`), and the lines with their fields, forms and order; and of `loader.dl` the loader's constants, its lines, the mark's layout and kinds, and the reasons of a reset. The readers over them are `runtime/src/slot_header.c`, `runtime/src/slot_report.c` and `runtime/src/loader_line.c`. The states, the refusals and the starts are not tables of the firmware: `tools/gen/loader_vectors.rb` renders them as test data, which the C must agree with.
+The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cases are `cases/arrivals.dl`; the cases of the header's unit are `cases/units.dl` and those of a report's order `cases/reports.dl`. `text.dl` over both, with `program_text.dl` of `spec/isa`, has what a program says (design 39); its cases are `cases/text_reports.dl` and `cases/text_lines.dl`, and the texts that its test cuts. **No generated table is made from `text.dl`**: a firmware and an `smlm` built from the tables have the format and the request of the two other files, and know no text line. They change together, when `text.dl` becomes a source of the tables, with the next number of the format and `request_byte` in the request. `ram.dl` over `slot.dl` and `loader.dl`, with `console_service.dl`, has the one board whose slot lies in RAM (design 40); its cases are `cases/ram_arrivals.dl`. **No generated table is made from these two either** until that board's firmware is built, so what the other boards' firmware and `smlm` have is as it was. Design 28 keeps the contract: who writes the slot and in which order, what the firmware does with each state, and what `smlm` tells a person. `tools/gen/gen.rb` renders the tables into `smlm_slot.h`, for the firmware and for `smlm`: the constants, the header's offsets and its one writer (`smlm_slot_put_header`), and the lines with their fields, forms and order; and of `loader.dl` the loader's constants, its lines, the mark's layout and kinds, and the reasons of a reset. The readers over them are `runtime/src/slot_header.c`, `runtime/src/slot_report.c` and `runtime/src/loader_line.c`. The states, the refusals and the starts are not tables of the firmware: `tools/gen/loader_vectors.rb` renders them as test data, which the C must agree with.
 
 ## Relations and the design they come from
 
@@ -75,6 +75,24 @@ Of `text.dl`, with the design's section 39:
 | `text_line_over_its_record`, `report_share_unstated` | A line longer than the bound of a report counts it; a line of a report that the bound leaves out |
 | `words_differ`, `words_unexpected`, `text_unaccounted` | A loss or a start that a reader does not say, or says wrongly; texts that are neither shown nor said to be lost |
 
+Of `ram.dl` and `console_service.dl`, with the design's sections 28, "A slot in RAM", and 40:
+
+| Relation | Content | Design |
+|---|---|---|
+| `ram_slot`, its rows of `chip` and `kept_range`, `ram_mark` | The board, the place of its slot and of its mark, and what of the RAM a start writes, the maker's loader included | 40, "Loading a program" |
+| `hold_ms`, the row of `brought_by` | The hold that opens a load start, and the word for it in the opening line, whose number the firmware drew | 40, "Loading a program" |
+| the row of `dropped`, `link_end` | That no request is obeyed, and where the end of a link leads | 28, "A slot in RAM" |
+| `ram_start`, `program_source`, `ram_program` | How a start goes on by its mark, and whose program it runs by the slot's state | 28, "A slot in RAM"; 40, "Loading a program" |
+| `console_identifier`; `console_serves` | The console's identifiers; which characteristic each start serves | 31, "The firmware's part"; 40, "Loading a program" |
+
+| Rule | What it refuses |
+|---|---|
+| `mark_missing`, `mark_over_kept`, `mark_over_slot` | A mark without a place, or at one that the firmware, the maker's loader or the slot writes |
+| `link_end_undecided`, `link_keeps_transfer` | A state that says nothing of a link's end; a transfer that a second link goes on with |
+| `ram_start_undecided`, `load_start_unopened`, `load_start_runs`, `slot_read_without_load` | A mark that says nothing of the start; a load start that no button opened; one with a program beside it; a slot that is read in a start that no load ended |
+| `console_reads_outside_load`, `console_side_unnamed` | The characteristic that takes bytes outside a load start; one without an identifier |
+| `console_identifier_not_drawn` | An identifier of another length, or of the kind that is derived from names |
+
 The tests break each rule by an edit of the specification, listing everything the edit breaks, and plant three faults in the decision (a length that nothing bounds, a unit called erased for its header's bytes alone, an erased unit that is foreign as well) and two in the order (a damaged image that runs, a second name refused). The cases use every pair of lines that the order allows, those of a radio's line behind every line that may end a report made from the other cases, and the names of the rules and faults that other specifications state are held to the field that carries them.
 
 ## What is abstracted
@@ -111,6 +129,10 @@ A unit's bytes are what the decision looks at: the header's fields, and whether 
 - **A byte of a text has one spelling,** so a reader refuses `\x41` and every escape that it does not know: such a line was not made by the firmware's encoder.
 - **The longest report is a bound.** It counts lines that exclude each other, and four bytes of line for each byte of a full queue's ring, which `text_line_over_its_record` shows to be enough for texts of every length: 14,230 bytes, 1.24 s at 115,200 baud. `smlm` waits longer than that for a report; a reader that begins to listen within one can need the rest of it, the interval and the next (tracker `listen_time_with_texts`).
 - **A reader expects 0 first,** so whoever listens late is told how many texts were said before.
+- **A slot in RAM has a row in `chip` under its board's name,** since its chip has another slot in flash on another board. Its columns of the flash say the RAM; its unit is 256 bytes for the header alone, and a write has no block, so a frame may end anywhere.
+- **The capacity in RAM is 65,280 bytes,** 64 KiB with the header's unit, for images of up to 60 KB, and the firmware keeps the 176 KiB below. The largest load is 170 data frames, whose characters with their answers have to pass at 1.7 KB a second to take half of the deadline; what Bluetooth carries is not measured.
+- **`button` is a third word of the opening line,** and not `request`, since a computer has to know that the number is not its own. The word is in that board's firmware and in an `smlm` that serves it; no other board says it.
+- **`dropped` alone says what becomes of a request in RAM's load start.** The rows of `admits` and `leads` for a request are of the boards that have one.
 
 ## Findings
 

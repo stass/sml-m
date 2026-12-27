@@ -341,8 +341,9 @@ packet_field(name: :long_list_complete, packet: :advertisement, place: 4, code: 
 packet_field(name: :name, packet: :scan_answer, place: 1, code: 0x09).
 
 # A board with a characteristic can be connected to, and a phone's search
-# finds it by its flag. One without only sends, and sets no flag of a search.
-# Both say that they have no radio of the older kind.
+# finds it by its flag; so can one in a start that serves a console of the
+# firmware's own (console.dl). One without either only sends, and sets no flag
+# of a search. Both say that they have no radio of the older kind.
 relation sort(name: symbol, flags: 0x00..0xFF) lone per name.
 
 sort(name: :connectable, flags: 0x06).
@@ -350,8 +351,11 @@ sort(name: :broadcaster, flags: 0x04).
 
 relation board_sort(sort: sort) one.
 
+relation served_console(start: symbol) lone.
+
 board_sort(sort: :connectable) if characteristic().
-board_sort(sort: :broadcaster) if not characteristic().
+board_sort(sort: :connectable) if served_console().
+board_sort(sort: :broadcaster) if not characteristic(), not served_console().
 
 # The last two bytes of the board's address, which a case may state, and the
 # default name that they make, as text and as bytes.

@@ -1,0 +1,18 @@
+# spec/slot, the console as a Bluetooth service: the identifiers of the service
+# and of its two characteristics, one for each way that lines go. ram.dl reads
+# them, and console.dl of spec/bluetooth, which keeps them from every image.
+#
+# An identifier is spelled as spec/bluetooth spells it: 32 lower-case hex
+# digits, in the order in which it is written. Each was drawn once.
+
+relation console_identifier(name: symbol, identifier: string) lone per name, lone per identifier.
+
+console_identifier(name: :service, identifier: "d31f16725e9d48beaff0f1310bc9c494").
+console_identifier(name: :to_host, identifier: "e4ce624a4f4d426a8632762efbd317a0").   # tells what the board says
+console_identifier(name: :to_board, identifier: "9d502939c0574a81a52b83e3d839336d").  # takes bytes
+
+# The digit of the version says that the identifier was drawn: the ones that
+# the build derives from a program's names have another one there.
+forbid console_identifier_not_drawn if
+  console_identifier(name: n, identifier: i), substr(i, 13, 1) != "4".
+forbid console_identifier_not_drawn if console_identifier(name: n, identifier: i), length(i) != 32.
