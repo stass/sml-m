@@ -24,6 +24,13 @@ M0 in progress (repo + skeletons). Today:
   run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
+* SPI (design 38; nothing built, plan W1): kind `Spi.device` = I2C's two
+  operations over the bus unit (`ports/bus`), write then read; the bus's driver
+  moves the select, a parameter of type `pad` (design 13, "A parameter that
+  names a pad"; not in `spec/image`/`spec/budget` yet). End policy `finish`: a
+  reset asks for no abort. RP2040 controller + what it costs: design 23,
+  "Devices" and its risks. Open owner qs: `spi_names`, `spi_rp2040_memory`,
+  `spi_parts_unverified`.
 * Libraries (design 37; plan L1): layers = kind / Basis / library
   (framework = a library handed functions). Library = dir `NAME/` w/ `NAME.sml`
   (+ `NAME.toml` holding `libraries = [...]` only), named by `libraries = [...]`

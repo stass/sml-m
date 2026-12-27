@@ -48,6 +48,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [35 RP2350](35-rp2350.md)
 - [36 BBC micro:bit V2](36-bbc-microbit.md)
 - [37 Libraries and frameworks: the layers above the base](37-libraries-and-layers.md)
+- [38 SPI](38-spi.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)

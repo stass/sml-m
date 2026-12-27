@@ -1,0 +1,20 @@
+item(id: :spi_left_out, title: "What design 38 leaves out of SPI, with the parts that would need it", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Left out, each to be taken up when a library shows the need:
+    a select that is high while the part is meant (Sharp memory display, ST7920; unverified);
+    the lowest bit first on the wire (the Sharp display, whose library can turn each byte);
+    words of other than eight bits and one data line for both directions (the three-wire
+    forms of some displays); two or four data lines;
+    a second, lower rate for a part that is started slowly and then used fast (an SD card):
+    a call that lowers a device's rate below its line's until the next reset keeps the line a
+    ceiling, against a card that runs at 400 kHz throughout;
+    a transaction longer than a room under one select (a card's block behind a long wait),
+    which a larger room serves and a held select would serve at the price of design 38,
+    "Alternatives considered";
+    an operation that sends and receives at once, for a part whose answer overlaps its
+    command (the MFRC522's run of registers costs one exchange for each register without it);
+    a display's data or command line as a second pad of the kind, which waits for the
+    owner's design of graphics.
+  """).
+}

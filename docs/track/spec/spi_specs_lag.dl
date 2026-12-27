@@ -1,0 +1,12 @@
+item(id: :spi_specs_lag, title: "The specifications lack the pad that a parameter names and the reset that asks for no abort", severity: :medium) {
+  tag(name: :spec).
+  body(text: """
+    Design 13 has a parameter of the type pad: a printed name in a request, an entry by its
+    place in a binding of policy, the pad's pins taken for the device at load, an identity
+    compared by pins, and the refusals of each. spec/image and spec/budget have none of it.
+    Design 13 and 38 have a reset of a transaction unit's client that asks the bus driver for
+    no abort where every transfer ends by itself; spec/ownership and spec/tla/Device.tla know
+    only the reset that aborts. Plan rows W1.1 and W1.2 align them, each with a case that
+    shows the difference.
+  """).
+}

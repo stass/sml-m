@@ -1,0 +1,10 @@
+item(id: :i2c_room, title: "I2C has no operation that answers a device's room, and SPI has one", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 38 gives Spi.room, as Stream.room is: a library that sends a long run in pieces has
+    to know how long a piece may be. I2c.device has only the case TooLarge and a figure on its
+    page. An I2c.room would make the two kinds alike again and changes the kind's
+    identification, which costs nothing before a release. To decide with the first library
+    that sends more than a few bytes over I2C, as a display's.
+  """).
+}

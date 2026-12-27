@@ -1,0 +1,11 @@
+item(id: :rp2040_reference_numbers, title: "Design 23 cites the Pico W and the Feather under numbers that appendix C gives to other documents", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 23, "Devices", cites [H71] for the Pico W's edge, [H72, 2.4] for what tells a Pico
+    from a Pico W, and [H73] [H74] for the Feather RP2040 DVI. Appendix C has the Pico W's
+    datasheet as H67, "Connecting to the Internet with Raspberry Pi Pico W-series" with its
+    section 2.4 as H68, and the Feather's board files and guide as H69 and H70; H71 to H74 are
+    the RP2350's datasheet, the Pico 2's, and two sources of the Interstate 75 W. Found while
+    design 38 was written; the numbers of design 23 are to be moved to H67 to H70.
+  """).
+}

@@ -1,0 +1,12 @@
+item(id: :spi_unmeasured, title: "What an SPI bus costs is computed, not measured", severity: :low) {
+  idea(name: :spi_sram_on_rp2040, claim: "The RP2040's SPI bus of four rooms of 1,024 bytes takes at most 5.4 KB of SRAM; settled by the link maps of the ready-made firmware with and without it",
+       verdict: :untested, evidence: "").
+  idea(name: :spi_run_of_exchanges, claim: "A run of exchanges that fill a room of 1,024 bytes spends under 200 microseconds between the end of one on the wire and the start of the next on the RP2040, so a picture of 320 by 240 pixels at 20 MHz goes out about ten times a second; settled by the cycles between two reports on the board",
+       verdict: :untested, evidence: "").
+  idea(name: :spi_send_without_take, claim: "An exchange that only sends and needs no take of its answer saves a third of the steps between two pieces of a run; settled by the same measurement with the take left out by hand",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 38, "Costs", and design 23 state these as computed. Plan row W1.4 measures the
+    first two on the board and the link map.
+  """).
+}

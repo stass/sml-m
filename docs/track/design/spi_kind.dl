@@ -9,4 +9,5 @@ item(id: :spi_kind, title: "No kind for SPI, which 31 common parts need", severi
     transactions, with the lent buffer of a stream for long transfers. After 0.1.
     (records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a)
   """).
+  closed(as: :done, note: "Design 38 has the kind Spi.device, design 13 the pad that a parameter names, design 23 the RP2040's bus, and the plan the rows W1.1 to W1.5. What waits on the owner: spi_names, spi_rp2040_memory, spi_parts_unverified.").
 }
