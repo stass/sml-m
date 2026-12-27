@@ -1,0 +1,16 @@
+item(id: :load_frames_on_one_another, title: "The load's stack holds two frames at once that no moment needs together, 440 bytes of the RP2040's firmwares", severity: :medium) {
+  tag(name: :simplify).
+  body(text: """
+    The load of an image is the deepest path of the ready-made firmwares' stack, so its frames
+    are bytes that every program loses. Two of them lie there for nothing (runtime/src/loader.c):
+    admit_into copies the record of the sections to set four fields that the load's own record
+    could hold, 88 bytes; and the start of the processes is inlined into it, so its locals lie
+    under admission's frames, though the one runs after the other. With the fields set in the
+    load's record and the start in a function of its own that is never inlined, the RP2040's
+    bound falls from 3,016 to 2,576 bytes and the Pico 2's from 3,504 to 3,080, for 48 and 40
+    bytes of flash. The stacks in the chips' files (rp2040/chip.cmake, rp2350/chip.cmake) then
+    follow the bound, and the arenas grow by as much.
+    """).
+  idea(name: :start_apart_from_admission, claim: "Without the copy of the sections and with the start of the processes in a function of its own, the stack bound of the ready-made firmwares of the RP2040 and the Pico 2 falls by 400 bytes or more, and the load's tests pass",
+       verdict: :confirmed, evidence: "On 98e314eb3 alone: bound 3,016 -> 2,576 (KB2040, Pico, Feather), 3,504 -> 3,080 (Pico 2). test_load, test_given_heap and test_restarts pass with it, on the tree of the probe. Not landed.").
+}

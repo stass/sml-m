@@ -1,20 +1,42 @@
-item(id: :text_step_cost_on_rp2040, title: "What the step of Log.line costs a firmware that never says anything is unmeasured, and the RP2040 has 8 bytes to give", severity: :high) {
+item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes the RP2040's ready-made firmwares 200 to 264 bytes below the arena they promise", severity: :high) {
   body(text: """
-    Design 39 adds one instruction, a take of the app's text and a line kind of the report's
-    writer with a check. They are code in every firmware, whatever program it runs. By design
-    23's placement rule as it stands, the step lies in RAM on the RP2040, since the engine's run
-    reaches it; the take and the writer run between two grants and stay in flash. The KB2040's
-    and the Feather's firmwares stand 8 bytes above the arena they promise and the Pico's 72
-    (rp2040_ready_at_its_floor). The design's aim is that a program that says nothing pays no
-    memory but that code: no word in the engine's record of an app, in an app's health or in a
-    firmware's static memory, with the queue's bookkeeping and the writer's one figure in the
-    queue's own bytes. Plan row F1.12 measures, in the three firmwares and before the
-    instruction is committed to: the arena against the promise, static RAM, the stack's bound,
-    code in RAM and in flash, a silent program's engine tables, load demand and granted heap
-    before and after, and on the boards at hand the cycles of the worst step and of the loop's
-    other steps. If the promise cannot be kept, the floor is the owner's to change, with the
-    figures; the placement rule is not bent for the step.
+    Measured with a probe of design 39 linked into the firmwares, at 98e314eb3, under design
+    23's placement rule as it stands (write-up 2026-12-27-text-step-on-the-rp2040 for the
+    records repository; branch probe-text-step-f112, not to land). Bytes, before and after:
+      KB2040, Feather: arena 166,920 -> 166,648; the promise is 166,912, so 264 short
+      Pico and Pico W: arena 166,984 -> 166,712, so 200 short
+      each: code in RAM +264 (the loop 68, the step's own two functions 192, the rest
+      alignment), static RAM +8 (the writer's figure), stack bound 3,016 -> 3,024 of 3,024,
+      flash +2,240
+      Pico 2: code in RAM +244, static +8, stack bound 3,504 -> 3,520 of 3,520, flash +2,288;
+      its arena stays 15,000 above the promise
+      nRF54L15 (Zephyr), with the smaller step (2 below): flash +2,708, static RAM and the
+      loop's code in RAM the same; the bound of its thread's stack was not read
+    An app that says nothing: engine tables, load demand and granted heap are the same to the
+    byte. The longest append across the ring's end takes 1,088 cycles in the smaller step (2
+    below) by Arm's table of the core's instruction times, 710 of them the copy, against at
+    least 2,541 that a unit of fuel is worth on this chip; the least step takes 256. In seven
+    tuning programs no opcode's step takes a cycle more. No board ran any of it.
+    What could give the bytes, the least loss first, each measured by a link of the KB2040's:
+      1. the load's frames apart (load_frames_on_one_another): 432 bytes of the stack, no loss.
+         With it and 2 the firmwares link at the promise and leave the arena 256 (Pico 320)
+         above it; with it alone, 168 (232), computed from the two links.
+      2. a smaller step: 80 bytes of RAM. The record keeps one byte more than is shown where a
+         text was cut, in place of a bit in the number, and the take, in flash, finds where the
+         last whole character ends. Still 184 bytes short by itself, and 176 with 3 (Pico 112).
+      3. the writer's figure in the queue: 8 bytes, for 8 more of the queue of an app that speaks.
+      4. the step's own function in flash, a change to the placement rule: 108 bytes. With 2 and
+         3 the KB2040's is still 64 short and the Pico's exactly at the promise; the time of the
+         step with a cold cache is not known.
+      5. two places on the I2C bus in place of four: 184 bytes.
+    Recommended: 1, which stands without this feature, then 2 and 3.
+    Still to do: the choice; and on a board the cycles of the longest append and of the loop's
+    other steps.
     """).
   idea(name: :step_in_ram_keeps_the_promise, claim: "With the step in RAM by the placement rule, calling the mailbox's append that is there already, the KB2040's, the Feather's and the Pico's ready-made firmwares leave at least the arena they promise, gain no word of static RAM, keep the stack's bound within the stack, and no other step of the loop gains a cycle",
+       verdict: :refuted, evidence: "264 bytes short on the KB2040 and the Feather, 200 on the Pico, and 8 bytes of static RAM. The bound stays within the stack, at its last byte, and no other step gains a cycle by the core's table of instruction times.").
+  idea(name: :smaller_step_and_apart_frames_keep_it, claim: "With the load's frames apart, the smaller step and the writer's figure in the queue, the three firmwares keep the promise under the placement rule as it stands",
+       verdict: :confirmed, evidence: "Linked with a stack of 2,592 bytes, its bound: arenas of 167,168 (KB2040, Feather) and 167,232 (Pico) against 166,912, with 184 bytes more code in RAM and no static RAM more than before.").
+  idea(name: :append_in_one_unit_on_a_board, claim: "On the KB2040 or a Pico the longest append across the ring's end, with its draw, takes fewer cycles than one unit of fuel is worth there: settled by the cycles of the step on the board",
        verdict: :untested, evidence: "").
 }

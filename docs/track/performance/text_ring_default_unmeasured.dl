@@ -9,6 +9,12 @@ item(id: :text_ring_default_unmeasured, title: "The size of the text queue, the 
     slowest core, against design 16's bound on a unit's work; and how long the longest report
     with a full queue takes at the slowest console, against the time smlm gives a report. Plan
     row F1.12 measures them before the figures are fixed, and F1.17 confirms them on boards.
+    Known from its probe: a queue of 512 bytes takes 560 of a speaking app's memory, and holds
+    21 lines of the example's nine characters or 4 of the longest; a line of 160 bytes, the
+    report's room, holds 100 plain bytes beside the tag, the check, the number, the slot, the
+    cut and the end, with 17 to spare; the longest append takes 1,088 cycles on the RP2040 by
+    the core's table of instruction times. Still unknown: what is said before smlm opens the
+    console, the lengths that people write, and the cycles on a board.
     """).
   idea(name: :half_a_kilobyte_holds_the_first_second, claim: "On each board with a ready-made firmware, a queue of 512 bytes keeps every line of the example that says a sensor's value once a second between the start of the program and the first line that smlm run shows, and the append of the longest record is one step within design 16's bound on a unit",
        verdict: :untested, evidence: "").
