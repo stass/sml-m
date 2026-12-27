@@ -1,0 +1,11 @@
+item(id: :failed_there_after_installation, title: "smlm says a program failed on a board whose firmware was just replaced", severity: :low) {
+  body(text: """
+    A micro:bit whose firmware was written again by a debugger's tool, with an earlier program in
+    its slot, was met by smlm with the words that something failed there and waits for a program,
+    please report it. The new program loaded and ran. Either the record of the last run outlives the
+    installation, or the firmware met the old program at its first start and rightly refused it, and
+    the words are too grave for that. Wanted: which of the two it was, by the report of a board
+    between the installation and the next load, and words for it.
+  """).
+  tag(name: :portability).
+}
