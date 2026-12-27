@@ -60,7 +60,7 @@ A program finds out itself which sensor a board has: the address that the board 
 
 - *Zephyr's driver waits.* `i2c_transfer` holds its caller until the transfer has ended or 500 ms have passed [H53, `drivers/i2c/i2c_nrfx_twim.c`, `Kconfig.nrfx`]. The engine's thread may not wait, so each bus would need a thread with a stack, of which the firmware with the radio has no room for two.
 - *It cannot be asked to stop*, so a program that ends would leave its exchange on the bus for as long as that bound.
-- *What is left of the hardware is small.* The controller moves a whole exchange by DMA, with the repeated start and the stop made by its own shortcuts, and interrupts once. There is no queue to fill.
+- *What is left of the hardware is small.* The controller moves a whole exchange by DMA, with the repeated start and the stop made by its own shortcuts, and interrupts once more at its end, behind the interrupt that begins it (section 23). There is no queue to fill.
 
 Nordic's functions for the controller's registers are used as the clock's and the reset's are, in one file of the glue. The devicetree marks both controllers as reserved, so no driver of Zephyr's takes them, and the build refuses one that is not.
 
@@ -70,7 +70,7 @@ Nordic's functions for the controller's registers are used as the clock's and th
 - *A refused address or byte* does not end the transfer by itself, but for the last byte of a write, behind which the stop is on its way: the controller holds the bus until it is asked to stop [H84]. The handler asks, and the stop is the report.
 - *A stop in the middle*, when a program ends or the 50 ms are over, is the same request. The controller needs a clock that is free to make it. One that has not come after 1 ms means a part that holds the clock, and the controller is turned off, which is to take it from the bus and from the bytes. The exchange was answered `Timeout`, and the next one starts afresh.
 - *A stop before every byte is through* that nobody asked for is `Unavailable`, never a short reply.
-- *A clock line that is low before a start* is answered `Unavailable` at once. A data line that is low is a part that was cut off within a byte, as a reset of the board in the middle of a reading leaves it: the driver gives up to nine clocks, each half some 120 µs long, since the kernel's timer can be late by three of its ticks of 31 µs; that exchange answers `Unavailable`, and the next one finds the bus free.
+- *A clock line that is low before a start* is answered `Unavailable` at once. A data line that is low is a part that was cut off within a byte, as a reset of the board in the middle of a reading leaves it: the driver gives up to nine clocks, each half some 120 µs long, since the kernel's timer can be late by three of its ticks of 31 µs. The exchange then begins, within its 50 ms, and answers `Unavailable` only where the line is still low, as on the RP2040 (section 23).
 
 **Priorities.** The controllers' interrupts and the kernel's clock, in whose handler the bus's alarm runs, have one priority, which the build checks. So neither finds the other's work half done, and only the engine's thread takes the lock. It is the default of Zephyr's devices, one below the radio's in the firmware that has one, so the radio's handler interrupts both. The lock masks interrupts for a call of the bus's unit, some hundreds of instructions at most, as other calls of the port do. A handler that comes late costs time on the wire and no byte, since DMA moves them.
 
@@ -183,7 +183,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 
 ## Risks and open questions
 
-- **No exchange has been seen on a board.** What the model cannot show: that a controller which is turned off in the middle of a transfer lets go of the lines and of the bytes, and starts afresh; that a bus is free for the 4.7 µs that a part may require at 100 kHz between two exchanges in a row; and which way the sensor lies, which the example takes from the makers' own code [H85]. Tracker `microbit_i2c_first_run`.
+- **Of a board, only exchanges with the motion sensor have been seen,** a thousand in a row. Still to be seen, since the model cannot show it: that a controller which is turned off in the middle of a transfer lets go of the lines and of the bytes, and starts afresh; that a bus is free for the 4.7 µs that a part may require at 100 kHz between two exchanges in a row; and which way the sensor lies, which the example takes from the makers' own code [H85]. Tracker `microbit_i2c_first_run`.
 - **A sensor that the makers fit in a later revision** with an address outside 0x19 to 0x1F would be refused until the table admits it.
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
