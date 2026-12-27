@@ -8,7 +8,10 @@ item(id: :microbit_default_memory, title: "Beside the micro:bit V2's radio no pr
     Tried on QEMU's mps2-an386 with the Dongle's code and table, blink: with nothing stated it runs
     in 110 KiB and is refused in 98 and in 96; with a heap of 65536 it runs in 80; with a stack of
     1024 and a heap of 2048 in 16 and in 8.
+    The owner decided on 26 December 2026: a program that states no size gets up to today's 88 KiB
+    or what the board has left, shared out at load; a stated size counts exactly; smlm says what
+    the board gave when it is less. So the image says that a heap was left out, and the loader
+    shares: a change of the image, the loader and the report, on every board.
   """).
-  asks(question: "How do programs that state no memory run beside the micro:bit's radio? (a) They do not: two firmwares, and a stated heap in the one with Bluetooth. That is built, and costs a beginner one line that smlm names: recommended for now. (b) A smaller default on every board, about 60 KB in place of 88: nothing to state here, but programs on the larger boards that need a heap between the two sizes must then state it. (c) The image says that a heap was left out, and the loader shares out what the board has: right for every board, and a change of the image, the loader and what a report says.").
-  tag(name: :question).
+  tag(name: :design).
 }
