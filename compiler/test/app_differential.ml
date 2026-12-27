@@ -586,8 +586,9 @@ let nothing = { heap = 0; region = 0; copies = 0; messages = 0 }
 let in_the_heap : Isa.opcode list = [ Opcode_build; Opcode_reserve; Opcode_alloc; Opcode_allocn ]
 let in_a_region : Isa.opcode list = [ Opcode_buildr; Opcode_allocr; Opcode_allocrn; Opcode_tryallocrn ]
 
-let as_messages : Isa.opcode list =
-  [ Opcode_send; Opcode_sends; Opcode_reply; Opcode_spawn; Opcode_timer; Opcode_watch ]
+(* A send is counted by its own line of the record: its instruction is not among those
+   that were started where a turn ends in front of it. *)
+let as_messages : Isa.opcode list = [ Opcode_reply; Opcode_spawn; Opcode_timer; Opcode_watch ]
 
 (* The project file of the programs that call Bluetooth, and that of those that call
    a library. *)
@@ -602,6 +603,13 @@ let outputs =
   "libraries = [\"servo\", \"motor\", \"robot\"]\n\
    [devices]\nd2 = \"D2\"\nd4 = \"D4\"\nd6 = \"D6\"\nd8 = \"D8\"\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\nregistrations = 32\n"
+
+(* The process that the pictures go to here sleeps until all are sent and ends at the
+   first: what Grid.scan does would be counted with the calls. *)
+let screen =
+  "libraries = [\"grid\"]\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n\
+   [[process]]\nname = \"screen\"\nentry = \"takes\"\nheap_space_bytes = 1024\n"
 
 (* What the instructions of the image do that a process started, in a run of
    [text] with the project file [project]. *)
@@ -627,6 +635,7 @@ let started ~runners ~work_dir ~project options text =
               region = cost.region + of_these in_a_region;
               copies = cost.copies + of_these [ Opcode_putv ];
               messages = cost.messages + of_these as_messages })
+    | "0" :: "0" :: "send" :: _ -> { cost with messages = cost.messages + 1 }
     | [ "0"; "0"; "faulted"; fault ] -> fail "it faulted: %s" fault
     | _ -> cost
   in
@@ -669,6 +678,16 @@ let calling_a_library call times =
     \  end\n"
     call times
 
+let calling_the_grid call times =
+  Printf.sprintf
+    "val picture = Grid.picture [\"01010\", \"11111\", \"11111\", \"01110\", \"00100\"]\n\
+     fun takes ((), inbox : Grid.picture Process.mailbox) =\n\
+    \  (Process.sleep (Time.fromSeconds 1); ignore (Process.receive inbox))\n\
+     fun go 0 = ()\n\
+    \  | go left = (%s; go (left - 1))\n\
+     fun main ((), _) = go %d\n"
+    call times
+
 (* A read is one allocation and one copy into it; a write and an advertise copy the
    caller's bytes once into the driver's room and allocate their closure in a
    region; a count does neither.  The compiler's choices change nothing of it. *)
@@ -683,6 +702,8 @@ let bluetooth_costs =
 let library_costs =
   [ ("Servo.set (servo, left * 9)", nothing); ("Motor.set (motor, left * 11 - 110)", nothing);
     ("Robot.drive (robot, left * 11 - 110, 100 - left)", nothing); ("Robot.stop robot", nothing) ]
+
+let grid_costs = [ ("ignore (Grid.show (Services.screen, picture))", { nothing with messages = 1 }) ]
 
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]
@@ -708,6 +729,7 @@ let costs_that_are_stated ~runners ~work_dir =
   let bluetooth = calling_bluetooth and library = calling_a_library in
   costs_hold ~runners ~work_dir ~project:peer ~program:bluetooth bluetooth_costs;
   costs_hold ~runners ~work_dir ~project:outputs ~program:library library_costs;
+  costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
   let counted ~project ~program call stated =
     if cost_of ~runners ~work_dir ~project ~program Driver.chosen call <> stated then
       fail "%s is not counted as it is" call

@@ -1,28 +1,28 @@
 item(id: :microbit_leds, title: "Whether the micro:bit V2's LEDs keep still on a board, scanned by a process", severity: :medium) {
   body(text: """
-    The board's table offers the LEDs' five rows and five columns as pads, and LedGrid, a library in
-    the language in examples/heart, scans them from a process: a row each 3 ms, 66 pictures a second.
-    That is the owner's direction of 26 December 2026: the base gives the raw pads, and what makes a
-    screen of them is a library. A scan in the firmware, by a timer above the engine, comes only if
-    the board shows that the process flickers beside one that computes. Zephyr has a driver for this
+    The board's table offers the LEDs' five rows and five columns as pads, and the library grid
+    scans them from a process of the program: a row each 3 ms, up to 66 pictures a second. That is
+    the owner's direction of 26 December 2026: the base gives the raw pads, and what makes a screen
+    of them is a library. A scan in the firmware, by a timer above the engine, comes only if the
+    board shows that the process flickers beside one that computes. Zephyr has a driver for this
     board that does it with a timer and a PWM unit (nordic,nrf-led-matrix).
-    To see on the board, with examples/heart, which has a process that computes without rest: that
-    the text and the heart are upright and not mirrored; that they do not flicker, also seen from the
-    corner of the eye and through a phone's camera held still; that no LED glows faintly where
-    another row's is lit; how much darker a full row is than one with a single LED; that the
-    LEDs are dark after smlm stop; and all of it again without the process busy.
-    Without a board, on QEMU's Cortex-M4 at an instruction in 32 ns, over 4,000 turns, with pads that
-    do nothing: a turn lasts 3.02 ms in the mean, 2.64 to 3.42 ms beside the computing process, 19 of 20
-    within 0.14 ms, and 2.90 to 3.13 ms without it; the LEDs are dark for at most 0.1 ms between two
-    rows; the scan takes 5,900 instructions a turn, 1.9 million a second. These are no board's
-    numbers, and what Zephyr's driver takes to set seven pads a turn is not in them.
-    The process needs 128 bytes of heap; the example's file gives it 1,024 and leaves it the other
-    defaults, some 3 KB in all.
+    To see on the board, with examples/heart, which counts primes without rest, and with a stream of
+    pictures, which is the heart's program with one change in compiler/test/end_to_end/desk.rb: that
+    the heart is upright and not mirrored; that it does not flicker, also seen from the corner of the
+    eye and through a phone's camera held still; that no LED glows faintly where another row's is lit;
+    how much darker a full row is than one with a single LED; that the LEDs are dark after smlm stop.
+    To measure there: how long COL1 to COL5, which are the contacts P4, P7, P3, P6 and P10, keep a
+    level, and for how much less than 3 ms a row is lit, since its time counts from the engine's
+    reading of the clock before the columns are set; and the whole reservation of the screen's process, which the loader's arithmetic compiled
+    for a Cortex-M4 puts at 4,936 bytes: a second process whose stated heap leaves main less than its
+    usual share, and the heap that main is given with the screen's table and without it.
+    Without a board, over the board's table with a clock that moves at each reading: a row lasts from
+    3 ms to a third more beside the process that computes.
+    An earlier scan, by a timer's messages, was run on QEMU's Cortex-M4 at an instruction in 32 ns
+    over 4,000 turns: a turn of 2.64 to 3.42 ms beside the computing process, 5,900 instructions a
+    turn. On the owner's board, 26 December 2026, it ran beside that process, and the owner said that
+    it works; the points above were asked and not answered one by one.
     Brightness has no levels: that would need a wave within a row's turn.
-
-    On the owner's board, 26 December 2026, examples/heart ran beside its computing process, and
-    the owner said that it works. Whether it flickers from the corner of the eye, and the other
-    points above, were asked and not answered one by one.
   """).
   idea(name: :firmware_scan, claim: "A process of the engine flickers beside one that computes, so the scan has to be a timer's above the engine; examples/heart on the board settles it", verdict: :untested, evidence: "").
   tag(name: :design).

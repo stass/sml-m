@@ -57,28 +57,27 @@ cd my_heart
 smlm run
 ```
 
-HELLO! moves over the 25 LEDs, and then a heart beats. `smlm stop` ends it and removes the program
-from the board. The button on the back starts the program again from the beginning.
+A heart lights on the 25 LEDs and stays, while the program beside it counts prime numbers without
+rest. `smlm stop` ends it and removes the program from the board. The button on the back starts the
+program again from the beginning.
 
-To show something of your own, change `large` and `small` in `heart.sml`, where `#` is a lit LED,
-or the text in `LedGrid.scroll`, and run it again.
+To show something of your own, change the picture in `heart.sml`, where `1` is a lit LED and `0` a
+dark one, and run it again. A picture has five rows of five characters. With any other the build
+stops and names the line where the picture is made.
 
 **How it works.** The LEDs have no pin each. They share ten: the one in row 2 and column 4 is lit
-while `ROW2` is high and `COL4` is low. So a program lights one row after another, so fast that
-you see them all at once. The part `LedGrid` at the top of `heart.sml` does that in a process of
-its own, and the rest of the program only hands it pictures:
+while `ROW2` is high and `COL4` is low. So one row is lit after another, so fast that you see them
+all at once. The library `grid` does that in a process of its own, and the rest of the program only
+hands it pictures:
 
 | | |
 |---|---|
-| `LedGrid.picture [".#.#.", ...]` | A picture, drawn row by row from the top |
-| `LedGrid.set (p, x, y, true)` | The picture `p` with one more LED lit. `x` counts from 0 at the left, `y` from 0 at the top |
-| `LedGrid.show p` | Puts it on the LEDs, where it stays |
-| `LedGrid.clear ()` | Makes them dark |
-| `LedGrid.scroll "HELLO!"` | Moves a text through once |
-| `LedGrid.dark`, `LedGrid.width`, `LedGrid.height` | The picture with no LED lit; 5; 5 |
+| `Grid.picture ["01010", ...]` | A picture, drawn row by row from the top |
+| `Grid.show (Services.screen, p)` | Sends the picture `p` to the process, which shows it until the next one. The answer is `Ok ()`; `Err Process.Full` when it has more pictures waiting than it has room for, so try again a moment later; or `Err Process.Closed` once it has ended |
 
-An LED is on or off; there is no half. To use the LEDs in another program, copy `LedGrid` from
-`heart.sml`, and the ten pins and the first `[[process]]` table from `heart.toml`.
+An LED is on or off; there is no half. To use the LEDs in another program, copy the line
+`libraries = ["grid"]`, the ten pins and the last `[[process]]` table from `heart.toml`. The table's
+`name = "screen"` is what the program calls `Services.screen`.
 
 While a program has the LEDs, the contacts `P3`, `P4`, `P6`, `P7` and `P10` are not free: they are
 the five columns.
@@ -151,8 +150,8 @@ much it usually gets, how much this board has, and that the program stops if it 
 more.
 
 `examples/thermometer`, `beacon` and `battery` run as they are, and `remote` needs `led = "P0"`.
-Anybody nearby can connect to the board and use what the program offers. `examples/heart` runs
-there too.
+Anybody nearby can connect to the board and use what the program offers. `examples/heart` and
+`examples/marble` run there too.
 
 A size that the project file states is given exactly or not at all. A program that states more
 than the board has is refused, and `smlm` says which line to make smaller. A program of more

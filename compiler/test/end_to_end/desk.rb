@@ -18,7 +18,7 @@ require "open3"
 require "timeout"
 
 class Desk
-  # Programs that never end are read as far as this.
+  # Programs that never end are read as far as this, or as a test says.
   LINES = 3000
   NO_RUN = "it was not run"
   SECONDS = 60
@@ -44,16 +44,17 @@ class Desk
     wrong("the examples", "of the #{printed.size} programs that the design prints, #{(printed - shipped).size} differ")
   end
 
-  # What the acts of an example say against it, which must be nothing.
-  def holds(name, project: nil, &)
-    said = against(name, project:, program: nil, &)
+  # What the acts of an example say against it, which must be nothing.  HOW is what the
+  # method run takes behind the image.
+  def holds(name, project: nil, program: nil, **how, &)
+    said = against(name, project:, program:, how:, &)
     wrong(name, said) if said
   end
 
   # The same of an example with one change, or of one whose library, by its name, has
   # one, which must be something.
-  def caught(what, name, program: nil, project: nil, library: {}, &)
-    said = against(name, project:, program:, library:, &)
+  def caught(what, name, program: nil, project: nil, library: {}, **how, &)
+    said = against(name, project:, program:, library:, how:, &)
     return if said && !said.start_with?(NO_RUN)
 
     wrong("#{name}, #{what}", said || "not found out")
@@ -66,13 +67,13 @@ class Desk
     puts "#{what}: #{message}"
   end
 
-  def against(name, project:, program:, library: {})
-    acts, refused = acts_of(name, project, program, library)
+  def against(name, project:, program:, how:, library: {})
+    acts, refused = acts_of(name, project, program, library, how)
     refused ? "#{NO_RUN}: #{refused}" : acts.fault || yield(acts)
   end
 
   # A changed library stands in the project's directory, before the shipped one.
-  def acts_of(name, project, program, library)
+  def acts_of(name, project, program, library, how)
     directory = File.join(@work, name)
     FileUtils.rm_rf(directory)
     toml, sml = %w[toml sml].zip([project, program]).map do |kind, change|
@@ -85,7 +86,7 @@ class Desk
     message, status = Open3.capture2e(@smlmc, "build", toml, sml, image, stdin_data: "")
     return [nil, message] unless status.success? && message.empty?
 
-    lines, whole = run(image)
+    lines, whole = run(image, **how)
     whole ? [Acts.new(lines), nil] : [nil, "the runner ends with #{lines.last}"]
   end
 
@@ -97,13 +98,14 @@ class Desk
     File.join(directory, File.basename(path)).tap { |copy| File.write(copy, text) }
   end
 
-  # The lines of a run, and whether it was read as far as LINES or ended as a run
-  # does.
-  def run(image)
-    output = IO.popen([@runner, image, "1000000", "0"], in: File::NULL)
-    lines = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(LINES) }
+  # The first LINES lines of a run, whose clock moves on by PACE at each reading, or
+  # with 0 only once every process waits; and whether there were as many or it ended as
+  # a run does.
+  def run(image, pace: 0, lines: LINES)
+    output = IO.popen([@runner, image, "1000000", "0", pace.to_s], in: File::NULL)
+    read = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(lines) }
     output.close
-    [lines, lines.size == LINES || ($?.success? && %w[quiet cut].include?(lines.last))]
+    [read, read.size == lines || ($?.success? && %w[quiet cut].include?(read.last))]
   rescue Timeout::Error
     Process.kill(:KILL, output.pid)
     output.close
@@ -134,6 +136,20 @@ class Acts
         nil
       when /\A#{process} 0 called #{device} #{operation}((?: -?\d+)*) =((?: -?\d+)*)\z/
         [clock, $1.split.map(&:to_i), $2.split.map(&:to_i)]
+      end
+    end
+  end
+
+  # The levels that a process gives its outputs, in order, each behind the clock's last
+  # reading: [CLOCK, DEVICE, HIGH].
+  def levels(process)
+    clock = 0
+    @lines.filter_map do |line|
+      case line
+      when /\Aclock (\d+)\z/
+        clock = $1.to_i
+        nil
+      when /\A#{process} 0 called (\d+) 0 ([01]) =\z/ then [clock, $1.to_i, $2 == "1"]
       end
     end
   end
@@ -344,6 +360,84 @@ desk.caught("the tune in the process of the button", "melody",
             project: { "\n[[process]]\nentry = \"music\"\n" => "" },
             program: { "lamp : Pin.output}, _) =\n" => "lamp : Pin.output, speaker : Pwm.output}, _) =\n  play speaker before\n" },
             &plays_beside)
+
+# The rows that a screen of 25 LEDs lights, each as its five LEDs and the time that it
+# is lit, or what is wrong with their order.  The columns are the devices 0 to 4, and
+# the rows 5 to 9.
+SIDE = 5
+rows_lit = lambda do |acts|
+  columns = [true] * SIDE
+  rows = []
+  lit = since = nil
+  acts.levels(1).each do |clock, device, high|
+    if device < SIDE
+      return "a column changes while row #{lit} is lit" if lit
+
+      columns[device] = high
+    elsif high
+      return "row #{device - SIDE} is lit where it is not its turn" if lit || device - SIDE != rows.size % SIDE
+
+      lit = device
+      since = clock
+    elsif lit == device
+      rows << [columns.map { |column| column ? "0" : "1" }.join, clock - since]
+      lit = nil
+    end
+  end
+  rows
+end
+
+# Every round of the rows shows one of the pictures whole, and each of them is shown,
+# but for the rounds before the first picture came; every row is lit for 3 thousandths
+# of a second, and up to MOST where the processes have their turns when they are over.
+shows = lambda do |*pictures, most:, before: 1|
+  lambda do |acts|
+    rows = rows_lit.call(acts)
+    return rows if rows.is_a?(String)
+
+    rounds = rows.each_slice(SIDE).select { |round| round.size == SIDE }.map { |round| round.map(&:first) }
+    rounds.shift(before)
+    times = rows.map(&:last).uniq
+    if rounds.size < 20 then "it shows #{rounds.size} rounds"
+    elsif rounds.uniq.sort != pictures.sort then "it shows #{rounds.uniq.first(4)}"
+    elsif times.any? { |time| !time.between?(3, most) } then "rows are lit for #{times.sort}"
+    end
+  end
+end
+HEART = %w[01010 11111 11111 01110 00100].freeze
+HOLE = HEART.map { |row| row.tr("01", "10") }.freeze
+
+# One sees nothing of the other process, which computes.
+steady = shows.call(HEART, most: 5)
+desk.holds("heart", pace: 1, &steady)
+desk.caught("the index of a row held", "heart", pace: 1,
+            library: { "grid" => { "turn (shown, next, y + 1)" => "turn (shown, next, y)" } }, &steady)
+desk.caught("a row twice as long", "heart", pace: 1,
+            library: { "grid" => { "fromMilliseconds 3" => "fromMilliseconds 6" } }, &steady)
+desk.caught("a picture upside down", "heart", pace: 1,
+            library: { "grid" => { "side * side - 1 - y * side - x" => "y * side + x" } }, &steady)
+
+# Of two pictures the later one stays.
+hole = { "fun prime" => "val hole = Grid.picture #{HOLE.inspect}\n\nfun prime" }
+two = { "case Grid.show" => "case (ignore (Grid.show (Services.screen, hole)); Grid.show",
+        "heart) of" => "heart)) of", **hole }
+stays = shows.call(HEART, most: 5, before: 3)
+desk.holds("heart", program: two, pace: 1, &stays)
+desk.caught("a picture laid over the one before", "heart", program: two, pace: 1,
+            library: { "grid" => { "SOME picture => latest (inbox, picture, until)" =>
+                                   "SOME taken => latest (inbox, U32.orb (picture, taken), until)" } }, &stays)
+
+# Pictures by turns, as fast as the ring takes them: some 200 lines for a row.
+long = { pace: 1, lines: 30_000 }
+stream = { "Ok () => count (2, 0)\n  | Err _ => ()" => "_ => (ignore (Grid.show (Services.screen, hole)); main ((), inbox))",
+           "main ((), _)" => "main ((), inbox)", **hole }
+by_turns = shows.call(HEART, HOLE, most: 8)
+desk.holds("heart", program: stream, **long, &by_turns)
+{ "a row that a picture ends" => { "SOME picture => latest (inbox, picture, until)" => "SOME picture => picture" },
+  "a picture in the midst of a round" => { "turn (shown, next, y + 1)" => "turn (next, next, y + 1)" },
+  "pictures taken for as long as there are any" => { "if Time.reached until then" => "if false then" } }.each do |what, change|
+  desk.caught(what, "heart", program: stream, **long, library: { "grid" => change }, &by_turns)
+end
 
 exit 1 if desk.failures.positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"

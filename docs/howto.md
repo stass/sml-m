@@ -4382,10 +4382,13 @@ Run from repo root.
   design 31, byte for byte: change both. `end_to_end/desk.rb` holds them equal, runs them
   and `rgb_lamp` (a light of three PWM pins; `docs/dongle.md` follows it, also the image of the
   Dongle's host test) on `app_runner_switch` + judges its lines; a seed = one change of a
-  program's text. `heart` = the micro:bit V2's 25 LEDs: structure `LedGrid` (a picture = a u32,
-  bit y * 5 + x; font = a sheet of strings, evaluated in the build) + the process `led_grid` that
-  scans the rows; host test `zephyr_microbit HEART.img ARENA_BYTES` (in `make app-images`) runs
-  the image over the board's table + judges what the pads show; a seed = one change of its text.
+  program's text. `heart` = the micro:bit V2's 25 LEDs by the library `grid` (picture = a u32, the message
+  itself; entry `Grid.scan` = the process `screen`; its opaque type as a mailbox's message is
+  accepted since the program, not the library, names the service). `desk.rb` runs it w/ `pace: 1`
+  (the clock moves at each reading, else a program that computes stops it) + a stream of pictures =
+  one change of its text; host test `zephyr_microbit HEART.img ARENA_BYTES heart` (in `make
+  app-images`) runs the image over the board's table + judges what the pads show. A library's
+  entry that never returns: `library_grid.toml` ends the app by `on_exit = "restart"` past its limit.
 * **Needs bound at load** (`runtime/src/bound.c` = the record of rows, room for
   what can be bound at one time: `smlm_bound_room`, + the judgment; `loader.c` `bind_needs` asks need by
   need; `smlm_bound_drop` takes a refused app's back): policy's binding, else

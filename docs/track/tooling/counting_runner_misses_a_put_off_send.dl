@@ -1,0 +1,12 @@
+item(id: :counting_runner_misses_a_put_off_send, title: "The runner that counts instructions leaves out a send in front of which a turn ended", severity: :low) {
+  body(text: """
+    app_runner_counts, the runner behind the costs of app_differential, prints 19 starts of the SENDS
+    of a loop that sent 20 messages, by its own record, while every other instruction of the loop
+    was started 20 times. Seen in the build with every off switch, where the turn of the sender ends
+    in the midst of the loop, and there each time; with 10 messages, in one turn, it prints 10. Not
+    looked into: where the instruction is started that the turn's end puts off. The costs count a
+    send by its line of the record, so none rests on it; another instruction that can be put off so
+    would be missed in the same way.
+  """).
+  tag(name: :tooling).
+}

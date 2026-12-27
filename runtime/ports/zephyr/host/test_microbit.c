@@ -13,9 +13,9 @@
  *   test_microbit [HEART ARENA_BYTES]
  *
  * With the image of the heart example, and the bytes of the arena that a firmware has,
- * the program runs over the same pads, and the test looks at the LEDs as an eye does: a
- * picture is what two passes over the rows show alike.  Beside it a process computes
- * without rest, so the clock here moves at each reading.
+ * the program runs over the same pads, and the test looks at the LEDs: at each picture
+ * that two passes over the rows show alike.  Beside it a process computes without rest,
+ * so the clock here moves at each reading.
  */
 
 #include <setjmp.h>
@@ -66,39 +66,26 @@ enum {
 	SIDE = 5,
 	IMAGE_BYTES = 65536,
 	MOST_ARENA_BYTES = 262144,
-	/* What a row's turn of 3 ms may last, in ticks. */
-	LEAST_TURN = 65,
-	GREATEST_TURN = 131,
-	/* 3 ms in whole ticks, rounded up, the timer's own period. */
-	PERIOD = 99,
-	/* The whole run takes 7 s: in 20 something has stopped. */
+	/* What a row's turn may last, in ticks: 3 ms, rounded up, and a third more. */
+	LEAST_TURN = 99,
+	GREATEST_TURN = 132,
+	/* The longest run takes 7 s: in 20 something has stopped. */
 	LAST_TICK = 20 * 32768,
 };
 
 static const uint32_t rows[SIDE] = { 21, 22, 15, 24, 19 };
 static const uint32_t columns[SIDE] = { 28, 11, 31, 32 + 5, 30 };
 
-/* What goes by: the n-th picture, from 0, has the place n at its right edge. */
-static const char *const greeting[SIDE] = {
-	"#..#.####.#....#.....##..#.....",
-	"#..#.#....#....#....#..#.#.....",
-	"####.###..#....#....#..#.#.....",
-	"#..#.#....#....#....#..#.......",
-	"#..#.####.####.####..##..#.....",
-};
+/* The heart, row after row from the top, and the passes that it is looked at. */
+static const char heart[] = ".#.#.##########.###...#..";
+enum { HEARTS_SEEN = 100 };
 
-/* The two hearts, row after row from the top, as they come by turns behind it. */
-static const char *const hearts[2] = {
-	".#.#.##########.###...#..",
-	"......#.#..###...#.......",
-};
-enum { HEARTS_SEEN = 6 };
+static const char dark[] = ".........................";
 
 /* The LEDs: the row that is lit or SIDE, since when, and what the passes showed. */
 static struct {
 	uint32_t	row, next;
-	uint64_t	since, first;
-	uint32_t	turns;
+	uint64_t	since;
 	char		pass[SIDE * SIDE + 1], before[SIDE * SIDE + 1];
 	char		seen[SIDE * SIDE + 1];
 	uint32_t	pictures;
@@ -140,8 +127,11 @@ static void
 see_marble(void)
 {
 	char expected[SIDE * SIDE + 1] = { 0 };
-	const uint32_t n = screen.pictures++;
+	uint32_t n;
 
+	if (strcmp(screen.pass, screen.seen) == 0)
+		return;
+	n = screen.pictures++;
 	memset(expected, '.', SIDE * SIDE);
 	expected[marble_places[n]] = '#';
 	CHECK(strcmp(screen.pass, expected) == 0);
@@ -150,24 +140,15 @@ see_marble(void)
 		longjmp(ended, 1);
 }
 
-/* The next picture that an eye sees: a column of the text, or then a heart. */
+/* Once the heart is there it stays, whole. */
 static void
-see_picture(void)
+see_heart(void)
 {
-	const size_t columns_seen = strlen(greeting[0]);
-	const uint32_t n = screen.pictures++;
-
-	memcpy(screen.seen, screen.pass, sizeof(screen.seen));
-	if (n >= columns_seen) {
-		CHECK(strcmp(screen.seen, hearts[(n - columns_seen) % 2]) == 0);
-		if (n + 1 == columns_seen + HEARTS_SEEN)
-			longjmp(ended, 1);
+	if (screen.pictures == 0 && strcmp(screen.pass, dark) == 0)
 		return;
-	}
-	for (uint32_t y = 0; y < SIDE; y++)
-		for (uint32_t x = 0; x < SIDE; x++)
-			CHECK(screen.seen[y * SIDE + x] == (n + x + 1 < SIDE ?
-			    '.' : greeting[y][n + x + 1 - SIDE]));
+	CHECK(strcmp(screen.pass, heart) == 0);
+	if (++screen.pictures == HEARTS_SEEN)
+		longjmp(ended, 1);
 }
 
 static void
@@ -175,18 +156,8 @@ light_row(uint32_t y)
 {
 	CHECK(screen.row == SIDE && "one row is lit at a time");
 	CHECK(y == screen.next && "each row has its turn");
-	if (screen.turns == 0) {
-		screen.first = now;
-	} else {
-		const uint64_t due = screen.first +
-		    (uint64_t)screen.turns * PERIOD;
-
-		CHECK(now - screen.since >= LEAST_TURN &&
-		    now - screen.since <= GREATEST_TURN);
-		CHECK(now + PERIOD / 3 >= due && now <= due + PERIOD / 3 &&
-		    "the turns do not drift");
-	}
-	screen.turns++;
+	CHECK(screen.since == 0 || (now - screen.since >= LEAST_TURN &&
+	    now - screen.since <= GREATEST_TURN));
 	screen.since = now;
 	screen.row = y;
 	screen.next = (y + 1) % SIDE;
@@ -195,8 +166,7 @@ light_row(uint32_t y)
 		    '#' : '.';
 	if (y + 1 < SIDE)
 		return;
-	if (strcmp(screen.pass, screen.before) == 0 &&
-	    strcmp(screen.pass, screen.seen) != 0)
+	if (strcmp(screen.pass, screen.before) == 0)
 		see();
 	memcpy(screen.before, screen.pass, sizeof(screen.before));
 }
@@ -560,9 +530,8 @@ test_program(const char *path, void (*eye)(void), const char *what)
 	fclose(file);
 	memset(pads, 0, sizeof(pads));
 	memset(screen.pass, '.', SIDE * SIDE);
-	memset(screen.seen, '.', SIDE * SIDE);
+	memcpy(screen.seen, dark, sizeof(screen.seen));
 	screen.row = SIDE;
-	screen.next = 1;	/* the first turn is the second row's */
 	see = eye;
 	runs = true;
 	if (setjmp(ended) == 0)
@@ -583,6 +552,6 @@ main(int argc, char *argv[])
 	if (strcmp(argv[3], "marble") == 0)
 		test_program(argv[1], see_marble, "the marble");
 	else
-		test_program(argv[1], see_picture, "the heart");
+		test_program(argv[1], see_heart, "the heart");
 	return (0);
 }

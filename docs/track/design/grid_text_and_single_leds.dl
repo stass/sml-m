@@ -1,0 +1,20 @@
+item(id: :grid_text_and_single_leds, title: "What Grid offers beyond a whole picture: a text that moves through, one LED, a picture with none lit", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    The library grid has picture, show and scan, the functions that design 37 names. The structure
+    that examples/heart carried before it also had a text that moves from right to left (the letters,
+    the digits and ten signs, some 90 lines, half of them the font), a picture with one LED changed,
+    the dark picture and the screen's width and height. examples/marble builds its picture of one LED
+    from strings, in four lines. HELLO! over the LEDs is what a person sees first in the maker's own
+    editor.
+    A: Grid.scroll (screen, text), a behavior in the vocabulary's sense, which returns once the text
+    is gone, and Grid.set (picture, x, y, on) with Grid.dark. A font that no program uses costs no
+    byte of its image. set would be the vocabulary's word for an output with another meaning.
+    B: Grid.scroll alone; a single LED stays four lines of the program.
+    C: a library of its own for the text, on grid, whose type then has to let a picture be moved by
+    a column.
+    D: nothing for 0.1.
+    Recommended: B. Its text was written and ran on a host (examples/heart/heart.sml at 3a3a210af).
+  """).
+  asks(question: "Does Grid gain a text that moves through, Grid.scroll (Services.screen, \"HELLO!\"), and a way to change one LED of a picture?").
+}

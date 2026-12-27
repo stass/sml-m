@@ -21,4 +21,10 @@ item(id: :library_in_a_program, title: "A library reaches a program only by copy
     - A library's process states its heap, or it takes an equal share of the default memory.
   """).
   tag(name: :design).
+  closed(as: :done, note: """
+    The line libraries = [...] is built (design 37), and the 25 LEDs are the library grid. Its
+    entry stands behind an opaque signature with an abstract message type, and the build accepts it:
+    the service is the program's, handed to Grid.show, so the library fixes no type from inside. The
+    library names no process, and the example's project file states the heap of the one it needs.
+  """).
 }
