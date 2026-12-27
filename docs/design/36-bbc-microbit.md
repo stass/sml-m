@@ -164,7 +164,13 @@ It is section 24's, with this chip's peripheral: a UART with DMA to the interfac
 
 **A failure ends in the load mode**, by the watchdog of eight seconds, as on both other boards. The firmware shows nothing by itself: the board's lights are the LEDs, which only a program scans, and the lights of the interface chip.
 
-**A start behind another** (section 14, "Quiescence"). The nRF52833's product specification, with its table of what each source of a reset resets, is not at hand in a pinned copy, so what stops a peripheral that transfers by its own pointer into RAM when the board starts again, by its button through the interface chip, its watchdog or a reset by software, is unread (plan row W2.4). Until this section says, no place of a kind moves into the arena on this board; where the specification does not say that a reset stops such a block, the start stops it before the arena is first written.
+**A start behind another** (section 14, "Quiescence"). Every reset of this chip resets its peripherals, so no transfer of one start reaches into the next, and the firmware has nothing to stop when it starts. A place of a kind may lie in the arena on this board.
+
+- *What follows memory by itself* is a peripheral with EasyDMA: the serial controllers (UART, I2C, SPI), the radio and its ciphers, the converter, the PWM units, I2S, the microphone's, NFC's and USB's [H87, 4.7, Table 5].
+- *The ways this board starts again*: the supply comes back or was too low; the watchdog; a lockup of the core; the firmware's own reset by software; and the button on the back or the end of an installation, for which the interface chip resets the chip through its debug port [H81, `source/family/nordic/target_reset_nrf52.c:27-61`], a soft reset like the firmware's own [H87, 5.3.6.4]. The specification's table has each of them reset the peripherals, and the two that this board does not use as well, the reset pin and a wake from System OFF [H87, 5.3.6.8].
+- *The errata take none of it away*, in the three editions that there are for this chip. Two come near: three registers of the clock keep their values, none of which is an address, and the USB block may keep a state of its own, which no firmware of this board turns on [H89, errata 36 and 223].
+- *Zephyr's start stops nothing by itself* and trusts the reset before it (section 24, "A start behind another"). Here it may.
+- *Outside of this* is a reset of the core alone, which a debugger can ask for [H58, B1.5.16] and the specification's table does not have. The interface chip's own resets are not of that sort [the same H81 file, lines 63-68]. Whoever makes one resets the chip before the firmware runs on.
 
 ## Security
 

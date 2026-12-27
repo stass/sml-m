@@ -5815,6 +5815,12 @@ Run from repo root.
   ARM DDI0553 B.z, E2.1.335, p. 2061: 0x20 + 0x48 FP caller + 0x40 FP
   callee with FPCCR_S.TS, frame pointer aligned down to 8; PDF SHA-256
   468594b2...7a72).
+* Nordic documents as PDF w/o sign-in: `docs.nordicsemi.com/api/khub/maps`
+  lists title + map id; `.../maps/ID/attachments` lists editions (name, id);
+  `.../maps/ID/attachments/AID/content` = the file. Reset tables: read the
+  page as a picture, `pdftotext` shifts the columns. Alif: datasheet +
+  DevKit guide open at `alifsemi.com/download/CODE`, reference manuals
+  (`AHRM...`) redirect to `/no-access/` w/ status 200.
 
 ## Playbooks
 

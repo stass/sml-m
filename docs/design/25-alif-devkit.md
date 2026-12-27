@@ -114,7 +114,19 @@ The regions hold in the HardFault and NMI handlers too, which the architecture l
 
 The caches do not serve tightly coupled memory, so they matter only to what a configuration places in bulk SRAM or MRAM. They are enabled in every configuration, so one startup serves all; each measurement record states their state, and one record of the default placement with the caches off beside on shows what they cost where nothing is cached. MVE is enabled at startup, and nothing uses it until section 15's conditions for an override hold; this board is where that section's preservation test runs.
 
-**A start behind another** (section 14, "Quiescence"). Which blocks of this chip follow memory by themselves, and what each way of starting again resets of them, is unread: of the maker's public documents the chapter on resets was not read, and whether a reset that the HP core asks for resets its peripherals is not known. Until this section says, from those documents (plan row W2.4), no place of a kind moves into the arena on this board; where they do not say that a reset stops such a block, the startup stops it before the arena is first written.
+**A start behind another** (section 14, "Quiescence"). The port relies on no reset: its startup stops what a life of this firmware starts before it writes DTCM, whatever came before ("Startup"). Nothing that the port starts today follows memory by itself, since the processor's own loads and stores serve the console and the timers. So a place of a kind may lie in the arena on this board. A driver that hands a transfer to a DMA controller brings the controller's stop, and the wait until it has stopped, into that function of the startup in the commit that adds it.
+
+*What could follow memory* are the chip's three general DMA controllers, the ones that USB, Ethernet and the SD card's interface have of their own, and the neural units' [H41, 3.13.1, 3.2]. Of the ways of starting again the maker's public datasheet says this [H41, 3.7, Tables 3-1 and 3-6]:
+
+| The start | What it resets |
+|---|---|
+| The power-on reset pin, the battery supply's monitor, a brownout | The whole chip, as if its power had been taken away |
+| The reset line of the debug connector, and a reset of the chip by the Secure Enclave | All logic but the always-on domain, the debug logic and the JTAG interface. The always-on domain holds no block that follows memory |
+| A reset of the HP subsystem, which the Secure Enclave makes | Not said. The HP's own DMA controller shares its power domain; the DMA controller for all cores, USB and Ethernet are in another |
+| A reset of the core alone, the debugger's before each test run | Not named |
+| The watchdog | Nothing: it resets nothing by itself ("The watchdog") |
+
+The chapter on resets of the hardware reference manual would say more. The maker gives that manual only to those who sign in, so it is not read for this question, and of the table only the watchdog's row rests on it. The two rows without an answer are why the startup stops what it knows. It cannot stop what another maker's image left at work on the HP, so a board that ran one is cold-booted before this port's first run.
 
 ### Placement
 

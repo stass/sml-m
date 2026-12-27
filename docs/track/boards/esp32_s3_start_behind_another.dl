@@ -1,0 +1,14 @@
+item(id: :esp32_s3_start_behind_another, title: "What stops the ESP32-S3's transfers when it starts again is read of its watchdog alone", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    Design 14 ("Quiescence") asks each chip's section to say, for each way of starting again, what
+    stops the blocks that follow memory by themselves. Design 33 says it of the watchdog's reset
+    alone ("Its reset takes the peripherals with the processor"). Not said: the general DMA
+    controller, the panel's block, USB and the radio at a reset by software, at the reset that the
+    serial port's lines make, at a low supply and at a wake from deep sleep, and what Zephyr's
+    start for this chip stops before it writes RAM. The reference manual is pinned (H60, table
+    7.1-1 names the kinds of reset and what each reaches). Until design 33 says it, no place of a
+    kind moves into the arena on this board, so it comes before the rows of plan section W2 that
+    convert a kind there.
+    """).
+}
