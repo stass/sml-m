@@ -428,10 +428,14 @@ smlm_usage(smlm_unit_t *unit)
 static void
 smlm_board_refusals(smlm_unit_t *unit)
 {
-	static const char *const lines[][5] = {
+	static const char *const lines[][7] = {
 		{ "smlm", "run", "a.img", "b.img", NULL },
 		{ "smlm", "run", "--schedule", NULL },
 		{ "smlm", "stop", "a.img", NULL },
+		{ "smlm", "stop", "--board", NULL },
+		{ "smlm", "stop", "--board", "", NULL },
+		{ "smlm", "run", "--board", "a", "--board", "b", NULL },
+		{ "smlm", "run", "--board", "a", "b.img", "c.img", NULL },
 	};
 	char path[128];
 	outcome_t o;
@@ -476,8 +480,8 @@ smlm_board_device_image(smlm_unit_t *unit)
 	SMLM_CHECK(unit, exited(&o, HOST_EXIT_REFUSED));
 	SMLM_CHECK(unit, strstr(o.err, "need_kind_unknown") != NULL);
 	SMLM_CHECK(unit, search != NULL && setenv("PATH", "/nonexistent", 1) == 0);
-	o = run_smlm(unit, (const char *const[]){ "smlm", "run", path, NULL },
-	    false);
+	o = run_smlm(unit, (const char *const[]){ "smlm", "run", "--board",
+	    "--kb", path, NULL }, false);
 	SMLM_CHECK(unit, setenv("PATH", search, 1) == 0);
 	SMLM_CHECK(unit, strstr(o.err, "blink.img: ") == NULL);
 	SMLM_CHECK(unit, o.err[0] != '\0');

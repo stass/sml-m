@@ -5,17 +5,17 @@
  */
 
 /*
- * What smlm does to a board: it puts a program into the app slot of the one
- * board attached to this computer, or removes the one there, hears from the
+ * What smlm does to a board: it puts a program into the app slot of a board
+ * attached to this computer, or removes the one there, hears from the
  * board's firmware what became of it, and for a project's program stays to hear
  * how it fares.  A board is an RP2040 on USB, or one behind a serial port whose
  * firmware said so while smlm listened; serial_board.h has the steps of a load
  * over such a port.  Those of an RP2040, each ending the command at its first
  * failure:
  *
- *  1. it is the one board; picotool is there and new enough;
- *  2. exactly one RP2040 is attached; if it runs a firmware, it is asked into
- *     the chip's loader;
+ *  1. it is the only board, or the one of several that the person named
+ *     (board_find.h); picotool is there and new enough;
+ *  2. if it runs a firmware, it is asked into the chip's loader;
  *  3. the identity line in its flash is of SMLMicro and of the slot's format
  *     that this smlm writes; any other board is given back as it was;
  *  4. the header's erase unit is erased, and for a program the image is
@@ -28,9 +28,11 @@
  *     for, at most a stated time: before step 7, and last, once the command has
  *     said how it ended, of a program that has ended or that has no project.
  *
- * Before each command that changes the board, the board that step 3 identified
- * must be the only one still.  Nothing here says that a program runs, or that
- * the slot is empty, but on the word of a whole report.
+ * A board that restarts comes back at the place where it was attached, and nothing
+ * at another place is taken for it.  Before each command that changes the board,
+ * the attachment that step 3 identified must be there still.  Nothing here says
+ * that a program runs, or that the slot is empty, but on the word of a whole
+ * report.
  */
 
 #ifndef SMLM_BOARD_H
@@ -87,6 +89,47 @@ struct board_port {
 	char		group_untrusted[32];
 };
 
+/* What a board that is attached lets a person know of it. */
+typedef enum board_kind {
+	BOARD_KIND_NAMED,	/* it said who it is: identity */
+	BOARD_KIND_UNNAMED,	/* it runs something and did not say what */
+	BOARD_KIND_LOADER,	/* an RP2040 in its loader */
+
+	/* These two smlm cannot load, so they are no choice. */
+	BOARD_KIND_RP2350,	/* one in its loader */
+	BOARD_KIND_OTHER,	/* one that runs what has no way to a loader */
+} board_kind_t;
+
+/*
+ * A board on this computer, as a person tells it from others.  port is its serial
+ * port, whose path is "" where it has none or none was looked for; place is as in
+ * usb_devices.h.  failed: it waits in its loader since its firmware
+ * failed.  fits: it is one that the command's --board names.
+ */
+typedef struct board_seen board_seen_t;
+
+struct board_seen {
+	board_kind_t		kind;
+	smlm_slot_identity_t	identity;
+	bool			failed;
+	bool			fits;
+	char			place[USB_PLACE];
+	board_port_t		port;
+};
+
+static_assert(SERIAL_PORT_PATH == USB_CONSOLE_PATH,
+    "a board's port is either sort of path");
+
+#define	BOARDS_KEPT	(USB_DEVICES_KEPT + SERIAL_PORTS_KEPT)
+
+/* What choose() gives where it gives no board of the outcome's. */
+#define	BOARD_NONE_CHOSEN	(-1)
+#define	BOARD_NOBODY_ASKED	(-2)
+#define	BOARD_LEFT_MEANWHILE	(-3)
+
+/* Whether the boards that were found are attached still as they were. */
+typedef bool	board_watch_t(void *watched);
+
 /*
  * The computer, as the commands use it: its list of devices, picotool, the
  * board's console, a clock and a directory for the files that picotool reads
@@ -102,9 +145,13 @@ struct board_host {
 	bool		(*list)(void *context, usb_devices_t *out);
 	tool_end_t	(*tool)(void *context, char *const argv[],
 			    unsigned seconds, tool_output_t *out);
-	/* False while the device has no console that opens. */
+	/* The path of the device's console; false while it has none. */
+	bool		(*console_path)(void *context,
+			    const usb_device_t *device,
+			    char path[static USB_CONSOLE_PATH]);
+	/* False while the device has no console that opens; *out is why. */
 	bool		(*open_console)(void *context,
-			    const usb_device_t *device);
+			    const usb_device_t *device, board_port_t *out);
 	/* The bytes read within wait_ms, 0 for none, or BOARD_CONSOLE_LOST. */
 	int		(*read_console)(void *context, uint8_t *bytes,
 			    size_t room, int wait_ms);
@@ -128,6 +175,16 @@ struct board_host {
 	bool		(*interrupted)(void *context);
 	/* Whether anyone still reads the command's words. */
 	bool		(*is_read)(void *context);
+	/*
+	 * Asks which of the outcome's boards is meant.  Its place among them, or
+	 * BOARD_NONE_CHOSEN from a person who names none or interrupts, or
+	 * BOARD_NOBODY_ASKED where no person is at a terminal.  While the
+	 * person thinks, watch is called with watched again and again, and
+	 * BOARD_LEFT_MEANWHILE is given once it says no.
+	 */
+	int		(*choose)(void *context,
+			    const board_outcome_t *outcome, board_watch_t *watch,
+			    void *watched);
 	/*
 	 * The board is SMLMicro's, and the command goes on.  failed: it waits
 	 * in its loader since its firmware failed.
@@ -166,10 +223,18 @@ typedef enum board_end {
 	BOARD_TOO_LARGE,	/* its slot holds less than the image */
 	BOARD_NO_NUMBER,	/* the system gave no number for the command */
 
-	/* The board could not be told from others, or left. */
+	/* No board was settled on, and none was touched. */
 	BOARD_UNLISTED,		/* the list of devices could not be read */
-	BOARD_NOT_ONE,		/* devices says how many there are */
-	BOARD_EXCHANGED,	/* another attachment than the identified */
+	BOARD_NONE,		/* none is there that smlm can load */
+	BOARD_TOO_MANY,		/* more devices than are kept */
+	BOARD_SEVERAL,		/* none was named, and nobody could be asked */
+	BOARD_NOT_FIT,		/* --board fits none or several */
+	BOARD_NOT_CHOSEN,	/* the person asked named none */
+	BOARD_CHANGED,		/* one of them left while the person was asked */
+
+	/* The board that was settled on is not there any more. */
+	BOARD_GONE,		/* nothing is at its place */
+	BOARD_EXCHANGED,	/* another attachment, or another name */
 
 	/* The board is not one that this smlm can write. */
 	BOARD_FOREIGN,		/* it runs another firmware */
@@ -218,13 +283,16 @@ typedef enum board_end {
  * loader_waits says that its loader was heard waiting after a failure of the
  * firmware, and memory_failed that it could not write its memory.  ports are
  * the port_count serial ports on which no board was heard.
+ *
+ * boards are the board_count that the command found and can load, and others the
+ * other_count that it cannot; the boards' names are looked for only where there is
+ * something to tell apart.  which is the command's --board, or NULL.
  */
 struct board_outcome {
 	board_end_t		end;
 	bool			stop;
 	bool			changed;
 	bool			in_loader;
-	size_t			devices;
 	smlm_slot_identity_t	identity;
 	board_program_t		program;
 	smlm_slot_report_t	was;
@@ -237,13 +305,28 @@ struct board_outcome {
 	bool			memory_failed;
 	size_t			port_count;
 	board_port_t		ports[SERIAL_PORTS_KEPT];
+	const char		*which;
+	size_t			board_count;
+	board_seen_t		boards[BOARDS_KEPT];
+	size_t			other_count;
+	board_seen_t		others[USB_DEVICES_KEPT];
 };
 
 /*
  * Puts the program into the board's slot, or with NULL removes the one there.
+ * The board is the only one there, or the one that which fits: a part of its
+ * name, its port or its place.  With which NULL the host is asked among several.
  */
 void	board_write_slot(const board_host_t *host,
-    const board_program_t *program, board_outcome_t *out);
+    const board_program_t *program, const char *which, board_outcome_t *out);
+
+/*
+ * Writes a line for each of the outcome's boards, with fitting only for those that
+ * fit, with its number from 1 where numbered, and why the console of one did not
+ * open; and one for each that smlm cannot load, but not with fitting.
+ */
+void	board_say_boards(FILE *to, const board_outcome_t *outcome, bool numbered,
+    bool fitting);
 
 /* Writes what found() tells. */
 void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,
@@ -298,9 +381,11 @@ typedef bool	board_maker_t(void *context, const char *directory,
 /*
  * smlm run with the program that make makes, which is called before a board is
  * looked for, and with make NULL smlm stop: the whole command on this computer,
+ * for the board that which fits (board_write_slot()),
  * with its words on standard output and error.  Returns smlm's exit status; a
  * signal that ended the command is in *signo, which is otherwise 0.
  */
-int	board_command(board_maker_t *make, void *context, int *signo);
+int	board_command(board_maker_t *make, void *context, const char *which,
+    int *signo);
 
 #endif /* !SMLM_BOARD_H */

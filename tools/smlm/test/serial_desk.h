@@ -107,6 +107,9 @@ typedef struct desk {
 	/* The computer. */
 	int64_t			now;		/* in microseconds */
 	size_t			rp2040s;
+	const char		*which;		/* --board */
+	int			answer;		/* choose()'s */
+	bool			exchanged;	/* all of them, meanwhile */
 	size_t			port_count;
 	desk_port_t		ports[DESK_PORTS];
 	bool			open[DESK_PORTS];
@@ -116,6 +119,8 @@ typedef struct desk {
 	bool			leaves;		/* the port, at each reset */
 	int			returns;	/* of the port */
 	bool			swapped;	/* another device came back */
+	bool			moved;		/* or it did at another place */
+	bool			renamed;	/* another board of SMLMicro's did */
 	int			wrote_unheard;	/* to it */
 	int64_t			back_at;	/* 0: never */
 	int64_t			interrupt_at;	/* 0: never */

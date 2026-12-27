@@ -18,6 +18,7 @@
 #define	_DARWIN_C_SOURCE	/* mkdtemp */
 #endif
 
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +37,7 @@ enum {
 	/* The commands of a load that change the board: erase, write, write. */
 	LOAD_CHANGES = 3,
 	RESTART_TAKES_MS = 700,
+	OTHERS = USB_DEVICES_KEPT + 1,
 };
 
 /* What follows a fault of an image without lines. */
@@ -58,10 +60,15 @@ typedef struct model {
 	char		 directory[64];
 	int64_t		 now;
 
-	/* The bus: the board's own device, and how many others there are. */
+	/* The bus: the board's own device, and others, which are listed first. */
 	usb_device_t	 device;
+	usb_device_t	 other[OTHERS];
+	const char	*other_says[OTHERS];	/* its console; NULL: none */
 	size_t		 others;
+	bool		 flickers;	/* they go and come with each listing */
+	int		 listings;
 	int		 joined_at;	/* another comes after so many changes */
+	int64_t		 moves_at;	/* a restart from then on is elsewhere */
 	bool		 swapped;	/* the loader read is not the one there */
 	int64_t		 listed_from;	/* off the bus until then */
 	uint16_t	 next_product;
@@ -82,12 +89,23 @@ typedef struct model {
 	int		 changes;	/* the changing commands so far */
 	int		 commands;
 	bool		 strayed;	/* a change outside the slot */
+	bool		 touched;	/* a command to another device */
+
+	/* The person: --board, or the answer when asked, and what was asked. */
+	const char	*which;
+	int		 answer;
+	int		 questions;
+	int64_t		 thinks_ms;	/* with the board off the bus for a while */
+	bool		 replaced;	/* another is there after the last look */
+	bool		 interrupts;	/* in place of an answer */
+	char		 question[1024];
 	int64_t		 interrupt_at;	/* 0: never */
 
 	/* The console: NULL for what the firmware says itself. */
 	const char	*says;
 	const char	*first_says;	/* at the first opening alone */
 	int		 openings;
+	int		 other_openings;
 	char		 text[1024];
 	size_t		 said;
 	bool		 was_found;
@@ -185,6 +203,8 @@ restart_into(uint16_t product)
 	model.listed_from = model.now + RESTART_TAKES_MS;
 	model.device.attachment++;
 	model.device.address++;
+	if (model.now >= model.moves_at)
+		snprintf(model.device.place, USB_PLACE, "2-9");
 }
 
 /* The argument after the option, or NULL. */
@@ -214,6 +234,11 @@ names_the_board(char *const argv[])
 		count--;
 	if (count < 6 || strcmp(argv[count - 4], "--bus") != 0)
 		return (false);
+	for (size_t i = 0; i < model.others && bus != NULL && address != NULL;
+	    i++)
+		if (atoi(bus) == model.other[i].bus &&
+		    atoi(address) == model.other[i].address)
+			model.touched = true;
 	return (bus != NULL && address != NULL &&
 	    atoi(bus) == model.device.bus &&
 	    atoi(address) == model.device.address &&
@@ -368,22 +393,36 @@ stand_in(void *context, char *const argv[], unsigned seconds,
 
 /* ---- the computer --------------------------------------------------------- */
 
+/* Another device of the vendor's, at a place of its own. */
+static void
+add_other(uint16_t product, const char *console)
+{
+	const size_t i = model.others++;
+
+	model.other[i] = (usb_device_t){ .attachment = 1000 + i,
+	    .product = product, .bus = 9, .address = (uint8_t)(40 + i) };
+	snprintf(model.other[i].place, USB_PLACE, "9-%zu", i + 1);
+	model.other_says[i] = console;
+}
+
 static bool
 list(void *context, usb_devices_t *out)
 {
 	(void)context;
 	*out = (usb_devices_t){ .count = 0 };
+	model.listings++;
+	if (model.changes >= model.joined_at && model.was_found &&
+	    model.others == 0)
+		add_other(USB_PRODUCT_LOADER, NULL);
+	for (size_t i = 0; i < model.others; i++)
+		if (!model.flickers || model.listings % 3 != 0)
+			usb_devices_add(out, model.other[i]);
 	if (model.listed_from != INT64_MAX && model.now >= model.listed_from) {
 		model.device.product = model.next_product;
 		usb_devices_add(out, model.device);
+		if (model.swapped && model.was_found)
+			out->items[out->count - 1].attachment = 99;
 	}
-	if (model.swapped && model.was_found)
-		out->items[0].attachment = 99;
-	if (model.changes >= model.joined_at && model.was_found)
-		model.others = 1;
-	for (size_t i = 0; i < model.others; i++)
-		usb_devices_add(out, (usb_device_t){ .attachment = 1000 + i,
-		    .product = USB_PRODUCT_LOADER });
 	return (!model.unsettled);
 }
 
@@ -397,15 +436,67 @@ list_ports(void *context, serial_ports_t *out)
 }
 
 static bool
-open_console(void *context, const usb_device_t *device)
+open_console(void *context, const usb_device_t *device, board_port_t *out)
 {
 	(void)context;
-	(void)device;
-	if (model.no_console)
+	*out = (board_port_t){ .error = 0 };
+	for (size_t i = 0; i < model.others; i++)
+		if (model.other[i].attachment == device->attachment) {
+			model.other_openings++;
+			send(model.other_says[i], "");
+			return (true);
+		}
+	if (model.no_console) {
+		out->error = EACCES;
+		snprintf(out->group_untrusted, sizeof(out->group_untrusted),
+		    "dialout");
 		return (false);
+	}
 	model.openings++;
 	write_report();
 	return (true);
+}
+
+static bool
+console_path(void *context, const usb_device_t *device,
+    char path[static USB_CONSOLE_PATH])
+{
+	(void)context;
+	snprintf(path, USB_CONSOLE_PATH, "/dev/cu.usbmodem%s", device->place);
+	for (size_t i = 0; i < model.others; i++)
+		if (model.other[i].attachment == device->attachment)
+			return (model.other_says[i] != NULL);
+	return (true);
+}
+
+/* A person at a terminal who gives the case's answer. */
+static int
+choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
+    void *watched)
+{
+	FILE *const f = tmpfile();
+
+	(void)context;
+	model.questions++;
+	if (f != NULL) {
+		board_say_boards(f, outcome, true, false);
+		rewind(f);
+		(void)fread(model.question, 1, sizeof(model.question) - 1, f);
+		fclose(f);
+	}
+	if (model.thinks_ms != 0) {
+		/* A system may give the address and the number again. */
+		model.listed_from = model.now + model.thinks_ms;
+		for (int64_t ends = model.now + 2 * model.thinks_ms;
+		    model.now < ends; model.now += 100)
+			if (!watch(watched))
+				return (BOARD_LEFT_MEANWHILE);
+	}
+	if (model.replaced)
+		model.device.attachment++;
+	if (model.interrupts)
+		model.interrupt_at = model.now;
+	return (model.answer);
 }
 
 /* At most seven bytes at once, so lines arrive in parts. */
@@ -538,11 +629,13 @@ begin(void)
 	model = (model_t){
 		.now = 1000,
 		.device = { .attachment = 7, .bus = 2, .address = 5,
-		    .product = USB_PRODUCT_RUNNING },
+		    .product = USB_PRODUCT_RUNNING, .place = "2-1" },
 		.next_product = USB_PRODUCT_RUNNING,
 		.version = "picotool v2.3.1 (Darwin, Release)\n",
 		.fault_at = -1,
 		.joined_at = INT_MAX,
+		.moves_at = INT64_MAX,
+		.answer = BOARD_NOBODY_ASKED,
 	};
 	memset(model.identity, SMLM_SLOT_ERASED_BYTE, sizeof(model.identity));
 	memcpy(model.identity, IDENTITY, strlen(IDENTITY));
@@ -559,6 +652,7 @@ command(const uint8_t *bytes, size_t size)
 		.directory = model.directory,
 		.list = list,
 		.tool = stand_in,
+		.console_path = console_path,
 		.open_console = open_console,
 		.read_console = read_console,
 		.close_console = close_console,
@@ -567,6 +661,7 @@ command(const uint8_t *bytes, size_t size)
 		.sleep_ms = sleep_ms,
 		.interrupted = interrupted,
 		.is_read = is_read,
+		.choose = choose,
 		.found = found,
 		.fares = fares,
 		.radio = radio,
@@ -582,7 +677,8 @@ command(const uint8_t *bytes, size_t size)
 	    "/tmp/smlm-board.XXXXXX");
 	if (mkdtemp(model.directory) == NULL)
 		return (BOARD_NO_FILE);
-	board_write_slot(&host, bytes != NULL ? &program : NULL, &outcome);
+	board_write_slot(&host, bytes != NULL ? &program : NULL, model.which,
+	    &outcome);
 	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
 		snprintf(path, sizeof(path), "%s/%s", model.directory,
 		    files[i]);
@@ -735,33 +831,15 @@ test_hung_request(smlm_unit_t *unit)
 }
 
 static void
-test_board_count(smlm_unit_t *unit)
+test_board_gone(smlm_unit_t *unit)
 {
 	begin();
 	model.listed_from = INT64_MAX;
-	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NONE);
 	SMLM_CHECK(unit, says("No board found. Plug one in with a cable that "
 	    "carries data. If it does not run SMLMicro yet, hold BOOTSEL "
 	    "while you plug it in. An nRF52840 Dongle whose light pulses red "
 	    "is in its own loader: unplug it and plug it in.\n"));
-
-	begin();
-	model.others = 1;
-	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_ONE);
-	SMLM_CHECK(unit, says("2 boards found. Unplug all but one.\n"));
-	SMLM_CHECK_EQ(unit, model.commands, 0);
-
-	/* The count holds before each command, whatever came before. */
-	begin();
-	model.joined_at = 0;
-	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_ONE);
-	SMLM_CHECK(unit, slot_untouched());
-	begin();
-	model.joined_at = 2;
-	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_ONE);
-	SMLM_CHECK_EQ(unit, model.changes, 2);
-	SMLM_CHECK(unit, says("2 boards found. Unplug all but one. What the "
-	    "board holds is not known until it reports: run this again.\n"));
 
 	begin();
 	model.swapped = true;
@@ -775,6 +853,262 @@ test_board_count(smlm_unit_t *unit)
 	model.unsettled = true;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_UNLISTED);
 	SMLM_CHECK_EQ(unit, model.commands, 0);
+}
+
+/* A KB2040, another, one in its loader, one that is silent, and a Pico 2. */
+static void
+lay_several(void)
+{
+	begin();
+	add_other(USB_PRODUCT_RUNNING, "\n" IDENTITY "none\nend\n");
+	add_other(USB_PRODUCT_LOADER, NULL);
+	add_other(USB_PRODUCT_RUNNING, "uart:~$ \n");
+	add_other(USB_PRODUCT_RP2350, NULL);
+	add_other(USB_PRODUCT_PROBE, NULL);
+	add_other(USB_PRODUCT_HUB, NULL);
+}
+
+#define	SEVERAL(one, two, three, four)					\
+	"  " one "/dev/cu.usbmodem9-1: KB2040 running SMLMicro 0.1\n"		\
+	"  " two "USB place 9-2: RP2040 in its loader\n"			\
+	"  " three "/dev/cu.usbmodem9-3: a board that did not say what it "	\
+	"runs\n"								\
+	"  " four "/dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n"	\
+	"smlm cannot load these as they are:\n"				\
+	"  USB place 9-4: RP2350 in its loader\n"
+
+/* Without a person nothing is taken; with one, the board of the answer. */
+static void
+test_several(smlm_unit_t *unit)
+{
+	lay_several();
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_SEVERAL);
+	SMLM_CHECK(unit, says("4 boards found:\n" SEVERAL("", "", "", "")
+	    "Name the one you mean: --board and a part of its name, its port "
+	    "or its USB place. Nothing was written.\n"));
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+	SMLM_CHECK(unit, slot_untouched());
+
+	lay_several();
+	model.answer = BOARD_NONE_CHOSEN;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_CHOSEN);
+	SMLM_CHECK(unit, says("No board was chosen. Nothing was written.\n"));
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+
+	lay_several();
+	model.answer = 3;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK_EQ(unit, model.questions, 1);
+	SMLM_CHECK(unit, strcmp(model.question,
+	    SEVERAL("1. ", "2. ", "3. ", "4. ")) == 0);
+	SMLM_CHECK(unit, !model.touched && !model.strayed);
+	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
+
+	/* One board is no question, whatever else is attached. */
+	begin();
+	add_other(USB_PRODUCT_RP2350, NULL);
+	add_other(USB_PRODUCT_HUB_3, NULL);
+	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
+	SMLM_CHECK_EQ(unit, model.questions, 0);
+	SMLM_CHECK_EQ(unit, model.openings, 1);
+
+	/* A chip in its loader is told by its place, and loaded there. */
+	begin();
+	model.device.product = model.next_product = USB_PRODUCT_LOADER;
+	add_other(USB_PRODUCT_LOADER, NULL);
+	model.answer = 1;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, !model.touched);
+
+	/* Of more than a list holds none is taken for all. */
+	begin();
+	while (model.others < OTHERS)
+		add_other(USB_PRODUCT_HUB, NULL);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_TOO_MANY);
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+}
+
+static void
+test_named(smlm_unit_t *unit)
+{
+	static const char *const ones[] = { "2-1", "cu.usbmodem2-1",
+	    "/dev/cu.usbmodem2-1" };
+
+	for (size_t i = 0; i < sizeof(ones) / sizeof(ones[0]); i++) {
+		lay_several();
+		model.which = ones[i];
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+		SMLM_CHECK(unit, !model.touched && model.questions == 0);
+	}
+
+	lay_several();
+	model.which = "kb20";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("2 boards fit \"kb20\":\n"
+	    "  /dev/cu.usbmodem9-1: KB2040 running SMLMicro 0.1\n"
+	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n"
+	    "Name one by more of its name, its port or its USB place. "
+	    "Nothing was written.\n"));
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+
+	/* A port or a place fits whole or not at all. */
+	lay_several();
+	model.which = "usbmodem2-1\x1b[31m";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("No board fits \"usbmodem2-1\\x1b[31m\". These "
+	    "are attached:\n" SEVERAL("", "", "", "")
+	    "Nothing was written.\n"));
+
+	/* One name among several, in any case; and the same with one board. */
+	for (size_t others = 0; others < 2; others++) {
+		begin();
+		if (others > 0)
+			add_other(USB_PRODUCT_RUNNING,
+			    "\nsmlmicro 00000001 0.1 Pico\nnone\nend\n");
+		model.which = "b2040";
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+		SMLM_CHECK(unit, !model.touched);
+		model.which = "Alif";
+		model.commands = 0;
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+		SMLM_CHECK_EQ(unit, model.commands, 0);
+	}
+}
+
+/* A port or a place is no name: a board cannot take another's by its name. */
+static void
+test_false_name(smlm_unit_t *unit)
+{
+	static const char *const wanted[] = { "9-7", "9-7.1",
+	    "/dev/cu.usbmodem9-7", "cu.usbmodem9-7", "ttyACM7" };
+	static const char liar[] = "\nsmlmicro 00000001 0.1 9-7 9-7.1 "
+	    "/dev/cu.usbmodem9-7 ttyACM7\nnone\nend\n";
+
+	for (size_t i = 0; i < sizeof(wanted) / sizeof(wanted[0]); i++) {
+		begin();
+		add_other(USB_PRODUCT_RUNNING, liar);
+		model.which = wanted[i];
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+		SMLM_CHECK_EQ(unit, model.commands, 0);
+	}
+	begin();
+	add_other(USB_PRODUCT_RUNNING, liar);
+	model.which = "acm7";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NO_LOADER);
+	SMLM_CHECK(unit, model.touched);
+}
+
+/* A number stands for the board that had it when the list was written. */
+static void
+test_changed_while_asked(smlm_unit_t *unit)
+{
+	lay_several();
+	model.answer = 3;
+	model.thinks_ms = 1000;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_CHANGED);
+	SMLM_CHECK(unit, says("A board of the list was unplugged or restarted "
+	    "before you chose. Nothing was written. Run this again.\n"));
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+
+	lay_several();
+	model.answer = 3;
+	model.replaced = true;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_CHANGED);
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+
+	lay_several();
+	model.answer = BOARD_NONE_CHOSEN;
+	model.interrupts = true;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_INTERRUPTED);
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+}
+
+/* Why a board could not be heard is said where its name is missed. */
+static void
+test_unheard(smlm_unit_t *unit)
+{
+	begin();
+	model.no_console = true;
+	model.which = "kb2040";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("No board fits \"kb2040\". These are attached:\n"
+	    "  /dev/cu.usbmodem2-1: a board that could not be heard\n"
+	    "The serial port /dev/cu.usbmodem2-1 is open to the group dialout "
+	    "alone, and your account is not in it. Add it, log in again and run "
+	    "this again.\nNothing was written.\n"));
+}
+
+/* Others come and go at every step, and the command is the one board's. */
+static void
+test_others_come(smlm_unit_t *unit)
+{
+	for (int at = 0; at <= LOAD_CHANGES; at++) {
+		begin();
+		model.joined_at = at;
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+		SMLM_CHECK(unit, model.others == 1 && !model.touched);
+		SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
+	}
+	begin();
+	add_other(USB_PRODUCT_LOADER, NULL);
+	add_other(USB_PRODUCT_RUNNING, "\n" IDENTITY "none\nend\n");
+	model.flickers = true;
+	model.answer = 2;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, !model.touched);
+	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
+}
+
+/* What is at another place, or has another name, is not the chosen board. */
+static void
+test_another_board(smlm_unit_t *unit)
+{
+	begin();
+	model.moves_at = 0;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_GONE);
+	SMLM_CHECK(unit, says("The board was unplugged, or did not come back to "
+	    "its socket. Nothing was written.\n"));
+	SMLM_CHECK(unit, slot_untouched());
+
+	begin();
+	model.device.product = model.next_product = USB_PRODUCT_LOADER;
+	model.moves_at = 0;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NO_RESTART);
+
+	begin();
+	add_other(USB_PRODUCT_LOADER, NULL);
+	model.answer = 1;
+	memcpy(model.identity, "smlmicro 00000001 0.1 Pico\n\xff", 28);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_EXCHANGED);
+	SMLM_CHECK(unit, slot_untouched() && !model.touched);
+	SMLM_CHECK_EQ(unit, model.next_product, USB_PRODUCT_RUNNING);
+}
+
+/* What smlm can load on no way is said, with what it is. */
+static void
+test_no_choice(smlm_unit_t *unit)
+{
+	begin();
+	model.listed_from = INT64_MAX;
+	add_other(USB_PRODUCT_RP2350, NULL);
+	add_other(0x0005, NULL);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NONE);
+	SMLM_CHECK(unit, says("No board found.\n"
+	    "smlm cannot load these as they are:\n"
+	    "  USB place 9-1: RP2350 in its loader\n"
+	    "  USB place 9-2: a board that runs something else\n"));
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+
+	/* What was asked for is not there, so nothing is said of flashing. */
+	begin();
+	model.listed_from = INT64_MAX;
+	add_other(0x0005, NULL);
+	model.which = "nrf";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("No board fits \"nrf\".\n"
+	    "smlm cannot load these as they are:\n"
+	    "  USB place 9-1: a board that runs something else\n"
+	    "Nothing was written.\n"));
 }
 
 static void
@@ -1318,7 +1652,15 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_cut_writes),
 	SMLM_UNIT_CASE(test_cut_stop),
 	SMLM_UNIT_CASE(test_hung_request),
-	SMLM_UNIT_CASE(test_board_count),
+	SMLM_UNIT_CASE(test_board_gone),
+	SMLM_UNIT_CASE(test_several),
+	SMLM_UNIT_CASE(test_named),
+	SMLM_UNIT_CASE(test_false_name),
+	SMLM_UNIT_CASE(test_changed_while_asked),
+	SMLM_UNIT_CASE(test_unheard),
+	SMLM_UNIT_CASE(test_others_come),
+	SMLM_UNIT_CASE(test_another_board),
+	SMLM_UNIT_CASE(test_no_choice),
 	SMLM_UNIT_CASE(test_foreign_board),
 	SMLM_UNIT_CASE(test_other_format),
 	SMLM_UNIT_CASE(test_no_picotool),

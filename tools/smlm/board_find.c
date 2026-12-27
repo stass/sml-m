@@ -1,0 +1,573 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* Which board a command is for (board_find.h). */
+
+#include <string.h>
+
+#include "board_find.h"
+#include "board_lines.h"
+#include "serial_board.h"
+
+/* Waits, in milliseconds. */
+enum {
+	/* On one port before the next has its turn. */
+	TURN_MS = 20,
+	/*
+	 * A bridge gives at its port's opening what it kept while nobody had the
+	 * port, and a line sent to the board in the first moments can be lost.
+	 * What it kept is there by then, and no longer than this.
+	 */
+	KEPT_MS = 50,
+#ifdef SMLM_SERIAL_SEED_KEPT_HEARD
+	/* Seeded fault: a board's old word is taken for its answer. */
+	KEPT_BYTES = 0,
+#else
+	KEPT_BYTES = 65536,
+#endif
+	/* The list of ports, while one of them is being attached. */
+	SETTLE_MS = 5000,
+	POLL_MS = 100,
+	/* An RP2040's report, which it makes as its console is opened. */
+	NAME_MS = 1500,
+};
+
+/* ---- the serial ports ------------------------------------------------------- */
+
+/* A port that is listened to: open as port, or -1; opened says why it is not. */
+typedef struct listener {
+	int			port;
+	board_port_t		opened;
+	bool			heard;
+	bool			failed;
+	smlm_slot_identity_t	identity;
+	board_lines_t		lines;
+} listener_t;
+
+/*
+ * Drops what the bridges kept from before their ports were opened, so that what
+ * is heard from here on was said since.  A board's own port keeps nothing, and its
+ * report comes at the opening.  The bound is one of bytes, not of time: it holds
+ * however long this program is kept from running.
+ */
+static void
+drop_kept(const board_t *b, const serial_ports_t *ports, const listener_t *all)
+{
+	uint8_t bytes[256];
+
+	if (ports->count > 0)
+		b->host->sleep_ms(b->host->context, KEPT_MS);
+	for (size_t i = 0; i < ports->count; i++) {
+		if (all[i].port == -1 || ports->items[i].bridge->leaves)
+			continue;
+		for (size_t dropped = 0; dropped < KEPT_BYTES;) {
+			const int count = b->host->read_port(b->host->context,
+			    all[i].port, bytes, sizeof(bytes), 0);
+
+			/* Listening finds a port that went away. */
+			if (count <= 0)
+				break;
+			dropped += (size_t)count;
+		}
+	}
+}
+
+/* Listens to the port for one turn. */
+static void
+listen(const board_t *b, listener_t *l)
+{
+	board_said_t said;
+	uint8_t bytes[256];
+	const int count = b->host->read_port(b->host->context, l->port, bytes,
+	    sizeof(bytes), TURN_MS);
+
+	if (count == BOARD_CONSOLE_LOST) {
+		b->host->close_port(b->host->context, l->port);
+		l->port = -1;
+		return;
+	}
+	for (int i = 0; i < count && !l->heard; i++)
+		if (board_lines_take(&l->lines, bytes[i], &said) &&
+		    said.names_board) {
+			l->heard = true;
+			l->failed = said.by_watchdog;
+			l->identity = said.identity;
+		}
+}
+
+/* Listens to all of them until each was heard or the time ends. */
+static bool
+listen_to_all(board_t *b, listener_t *all, size_t count)
+{
+	const int64_t ends = board_now(b) + SERIAL_LISTEN_MS;
+	bool more = true;
+
+	while (more && board_now(b) < ends) {
+		if (b->host->interrupted(b->host->context))
+			return (board_fail(b, BOARD_INTERRUPTED));
+		more = false;
+		for (size_t i = 0; i < count; i++)
+			if (all[i].port != -1 && !all[i].heard) {
+				listen(b, &all[i]);
+				more = true;
+			}
+	}
+	return (true);
+}
+
+/*
+ * A search under way for the command b: what the lists have, the listeners of the ports, and of each
+ * board of the outcome whether it is a port, and its place in its list.
+ */
+typedef struct search {
+	board_t		*b;
+	usb_devices_t	devices;
+	serial_ports_t	ports;
+	listener_t	listeners[SERIAL_PORTS_KEPT];
+	struct {
+		bool	serial;
+		size_t	at;
+	}		from[BOARDS_KEPT];
+} search_t;
+
+static bool
+list_ports(board_t *b, serial_ports_t *out)
+{
+	const int64_t ends = board_now(b) + SETTLE_MS;
+
+	while (!b->host->ports(b->host->context, out)) {
+		if (board_now(b) >= ends)
+			return (board_fail(b, BOARD_UNLISTED));
+		b->host->sleep_ms(b->host->context, POLL_MS);
+		if (b->host->interrupted(b->host->context))
+			return (board_fail(b, BOARD_INTERRUPTED));
+	}
+	return (true);
+}
+
+/* Opens every port to listen, or has the reason why it does not open. */
+static void
+open_ports(board_t *b, search_t *s)
+{
+	for (size_t i = 0; i < s->ports.count; i++) {
+		listener_t *const l = &s->listeners[i];
+
+		*l = (listener_t){ .heard = false };
+		l->port = b->host->open_port(b->host->context,
+		    &s->ports.items[i], &l->opened);
+		board_lines_begin(&l->lines);
+#ifdef SMLM_SERIAL_SEED_UNHEARD
+		/* Seeded fault: a port is a board without a word from it. */
+		l->heard = true;
+		l->identity.format = SMLM_SLOT_FORMAT;
+#endif
+	}
+}
+
+/* Closes those that no board was taken on. */
+static void
+close_ports(const board_t *b, search_t *s)
+{
+	for (size_t i = 0; i < s->ports.count; i++)
+		if (s->listeners[i].port != -1)
+			b->host->close_port(b->host->context,
+			    s->listeners[i].port);
+}
+
+/* ---- the boards there are ---------------------------------------------------- */
+
+static void
+add_board(board_t *b, search_t *s, bool serial, size_t at,
+    const board_seen_t *seen)
+{
+	board_outcome_t *const o = b->out;
+
+	s->from[o->board_count].serial = serial;
+	s->from[o->board_count].at = at;
+	o->boards[o->board_count++] = *seen;
+}
+
+static void
+add_device(board_t *b, search_t *s, size_t at)
+{
+	const usb_device_t *const device = &s->devices.items[at];
+	board_seen_t seen = { .kind = BOARD_KIND_UNNAMED };
+
+	if (device->product == USB_PRODUCT_LOADER)
+		seen.kind = BOARD_KIND_LOADER;
+	else if (device->product != USB_PRODUCT_RUNNING)
+		return;
+	memcpy(seen.place, device->place, USB_PLACE);
+	add_board(b, s, false, at, &seen);
+}
+
+/* A port on which a board was heard is one; of any other the outcome has why. */
+static void
+add_port(board_t *b, search_t *s, size_t at)
+{
+	const serial_port_t *const port = &s->ports.items[at];
+	const listener_t *const l = &s->listeners[at];
+	board_seen_t seen = { .kind = BOARD_KIND_NAMED,
+	    .identity = l->identity, .failed = l->failed };
+	board_port_t *silent;
+
+	if (!l->heard) {
+		silent = &b->out->ports[b->out->port_count++];
+		*silent = l->opened;
+		memcpy(silent->path_untrusted, port->path_untrusted,
+		    SERIAL_PORT_PATH);
+		silent->baud = port->bridge->baud;
+		return;
+	}
+	memcpy(seen.place, port->place, USB_PLACE);
+	memcpy(seen.port.path_untrusted, port->path_untrusted, SERIAL_PORT_PATH);
+	add_board(b, s, true, at, &seen);
+}
+
+/* A board that smlm cannot load. */
+static void
+add_other(board_outcome_t *o, const usb_device_t *device)
+{
+	board_seen_t *const seen = &o->others[o->other_count];
+
+	switch (device->product) {
+	case USB_PRODUCT_LOADER:
+	case USB_PRODUCT_RUNNING:
+	case USB_PRODUCT_PICOPROBE:
+	case USB_PRODUCT_PROBE:
+	case USB_PRODUCT_HUB:
+	case USB_PRODUCT_HUB_3:
+		return;
+	}
+	*seen = (board_seen_t){ .kind =
+	    device->product == USB_PRODUCT_RP2350 ? BOARD_KIND_RP2350 :
+	    BOARD_KIND_OTHER };
+	memcpy(seen->place, device->place, USB_PLACE);
+	o->other_count++;
+}
+
+static void
+gather(board_t *b, search_t *s)
+{
+	for (size_t i = 0; i < s->devices.count; i++)
+		add_device(b, s, i);
+	for (size_t i = 0; i < s->ports.count; i++)
+		add_port(b, s, i);
+	for (size_t i = 0; i < s->devices.count; i++)
+		add_other(b->out, &s->devices.items[i]);
+}
+
+/* ---- their names --------------------------------------------------------------- */
+
+/* Reads the open console until a line names the board or the time ends. */
+static bool
+read_name(board_t *b, board_seen_t *seen)
+{
+	const int64_t ends = board_now(b) + NAME_MS;
+	board_lines_t lines;
+	board_said_t said;
+	uint8_t bytes[256];
+	int count = 0;
+
+	board_lines_begin(&lines);
+	while (count != BOARD_CONSOLE_LOST && board_now(b) < ends) {
+		if (b->host->interrupted(b->host->context))
+			return (board_fail(b, BOARD_INTERRUPTED));
+		count = b->host->read_console(b->host->context, bytes,
+		    sizeof(bytes), TURN_MS);
+		for (int i = 0; i < count; i++)
+			if (board_lines_take(&lines, bytes[i], &said) &&
+			    said.names_board) {
+				seen->kind = BOARD_KIND_NAMED;
+				seen->identity = said.identity;
+				return (true);
+			}
+	}
+	return (true);
+}
+
+/*
+ * Has each RP2040 that runs say its name, which SMLMicro's firmware does as its
+ * console is opened.  Nothing is sent, and one that says nothing stays unnamed.
+ * False when the person interrupted.
+ */
+static bool
+hear_names(board_t *b, const search_t *s)
+{
+	const board_host_t *const host = b->host;
+	bool goes_on = true;
+
+	for (size_t i = 0; i < b->out->board_count && goes_on; i++) {
+		board_seen_t *const seen = &b->out->boards[i];
+		const usb_device_t *device;
+		char path[USB_CONSOLE_PATH] = "";
+
+		if (seen->kind != BOARD_KIND_UNNAMED)
+			continue;
+		device = &s->devices.items[s->from[i].at];
+		if (!host->console_path(host->context, device, path))
+			continue;
+		if (host->open_console(host->context, device, &seen->port)) {
+			goes_on = read_name(b, seen);
+			host->close_console(host->context);
+		}
+		memcpy(seen->port.path_untrusted, path, sizeof(path));
+	}
+	return (goes_on);
+}
+
+/* ---- the choice ------------------------------------------------------------------ */
+
+static char
+lower(char c)
+{
+	return (c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c);
+}
+
+/* Whether part stands in text, letters of either case being one. */
+static bool
+has_part(const char *text, const char *part)
+{
+	const size_t length = strlen(text), wanted = strlen(part);
+	size_t same;
+
+	for (size_t at = 0; at + wanted <= length; at++) {
+		for (same = 0; same < wanted &&
+		    lower(text[at + same]) == lower(part[same]);)
+			same++;
+		if (same == wanted)
+			return (true);
+	}
+	return (false);
+}
+
+/* Takes digits at *at; false when there are none. */
+static bool
+take_digits(const char **at)
+{
+	const char *const start = *at;
+
+	while (**at >= '0' && **at <= '9')
+		(*at)++;
+	return (*at != start);
+}
+
+/* Whether the text has the form of a place, such as 20-2.3. */
+static bool
+is_place(const char *text)
+{
+#ifdef SMLM_BOARD_SEED_NAMED_AS_PORT
+	/* Seeded fault: a place that no board has is looked for in the names. */
+	return (false);
+#endif
+	if (!take_digits(&text) || *text++ != '-' || !take_digits(&text))
+		return (false);
+	while (*text == '.') {
+		text++;
+		if (!take_digits(&text))
+			return (false);
+	}
+	return (*text == '\0');
+}
+
+/* Whether the text has the form of a port, of any of the systems. */
+static bool
+is_port(const char *text)
+{
+	static const char *const starts[] = { "/dev/", "cu.", "cuaU", "tty" };
+
+	for (size_t i = 0; i < sizeof(starts) / sizeof(starts[0]); i++)
+		if (strncmp(text, starts[i], strlen(starts[i])) == 0)
+			return (true);
+	return (false);
+}
+
+/*
+ * Whether --board names this one: by its port, its place or a part of its name.
+ * What has the form of a port or a place is no part of a name, or a board could
+ * stand in for another by calling itself after that one's port.
+ */
+static bool
+is_named(const board_seen_t *seen, const char *which)
+{
+	static const char devices[] = "/dev/";
+	const size_t start = sizeof(devices) - 1;
+	const char *const port = seen->port.path_untrusted;
+
+	if (is_place(which))
+		return (strcmp(seen->place, which) == 0);
+	if (is_port(which))
+		return (strcmp(port, which) == 0 ||
+		    (strncmp(port, devices, start) == 0 &&
+		    strcmp(port + start, which) == 0));
+	return (has_part(seen->kind == BOARD_KIND_NAMED ?
+	    seen->identity.board.untrusted :
+	    seen->kind == BOARD_KIND_LOADER ? "RP2040" : "", which));
+}
+
+static bool
+choose_named(board_t *b, size_t *chosen)
+{
+	board_outcome_t *const o = b->out;
+	size_t fitting = 0;
+
+	for (size_t i = 0; i < o->board_count; i++) {
+		o->boards[i].fits = is_named(&o->boards[i], o->which);
+		if (o->boards[i].fits) {
+			fitting++;
+			*chosen = i;
+		}
+	}
+	return (fitting == 1 || board_fail(b, BOARD_NOT_FIT));
+}
+
+/*
+ * Whether each board that was found is at its place under the attachment that it
+ * had then.
+ */
+static bool
+are_there(const search_t *s, const usb_devices_t *devices,
+    const serial_ports_t *ports)
+{
+	for (size_t i = 0; i < s->b->out->board_count; i++) {
+		const size_t at = s->from[i].at;
+		bool there = false;
+
+		if (s->from[i].serial)
+			for (size_t j = 0; j < ports->count &&
+			    j < SERIAL_PORTS_KEPT; j++)
+				there = there || (ports->items[j].attachment ==
+				    s->ports.items[at].attachment &&
+				    strcmp(ports->items[j].place,
+				    s->ports.items[at].place) == 0);
+		else
+			for (size_t j = 0; j < devices->count &&
+			    j < USB_DEVICES_KEPT; j++)
+				there = there || (devices->items[j].attachment ==
+				    s->devices.items[at].attachment &&
+				    devices->items[j].product ==
+				    s->devices.items[at].product &&
+				    strcmp(devices->items[j].place,
+				    s->devices.items[at].place) == 0);
+		if (!there)
+			return (false);
+	}
+	return (true);
+}
+
+/* board_watch_t of a search: lists that are not settled say nothing yet. */
+static bool
+watch(void *watched)
+{
+	const search_t *const s = watched;
+	const board_host_t *const host = s->b->host;
+	usb_devices_t devices;
+	serial_ports_t ports;
+
+	return (!host->list(host->context, &devices) ||
+	    !host->ports(host->context, &ports) ||
+	    are_there(s, &devices, &ports));
+}
+
+/*
+ * A person can take long to answer, and unplug boards meanwhile to see which is
+ * which.  A number is then no longer the board that it was, whatever stands at its
+ * place, so the command ends.
+ */
+static bool
+choose_asked(board_t *b, search_t *s, size_t *chosen)
+{
+	const int answer = b->host->choose(b->host->context, b->out, watch, s);
+	usb_devices_t devices;
+	serial_ports_t ports;
+
+	if (b->host->interrupted(b->host->context))
+		return (board_fail(b, BOARD_INTERRUPTED));
+	if (answer == BOARD_NOBODY_ASKED)
+		return (board_fail(b, BOARD_SEVERAL));
+	if (answer == BOARD_LEFT_MEANWHILE)
+		return (board_fail(b, BOARD_CHANGED));
+	if (answer < 0 || (size_t)answer >= b->out->board_count)
+		return (board_fail(b, BOARD_NOT_CHOSEN));
+	if (!board_list(b, &devices) || !list_ports(b, &ports))
+		return (false);
+	*chosen = (size_t)answer;
+	return (are_there(s, &devices, &ports) ||
+	    board_fail(b, BOARD_CHANGED));
+}
+
+/* What the command ends with that found no board to load. */
+static board_end_t
+none(const board_outcome_t *o)
+{
+	if (o->which != NULL && o->other_count + o->port_count > 0)
+		return (BOARD_NOT_FIT);
+	return (o->port_count == 0 && o->other_count == 1 &&
+	    o->others[0].kind == BOARD_KIND_OTHER ? BOARD_FOREIGN : BOARD_NONE);
+}
+
+static bool
+choose(board_t *b, search_t *s, size_t *chosen)
+{
+	const board_outcome_t *const o = b->out;
+
+	*chosen = 0;
+	if (o->board_count == 0)
+		return (board_fail(b, none(o)));
+	if (o->board_count == 1 && o->which == NULL)
+		return (true);
+	return (hear_names(b, s) && (o->which != NULL ?
+	    choose_named(b, chosen) : choose_asked(b, s, chosen)));
+}
+
+/* Takes the board for the command: a port's stays open. */
+static void
+take(board_t *b, search_t *s, size_t chosen)
+{
+	board_outcome_t *const o = b->out;
+	const size_t at = s->from[chosen].at;
+
+	b->chosen = &o->boards[chosen];
+	if (!s->from[chosen].serial) {
+		b->device = s->devices.items[at];
+		b->ran = b->device.product != USB_PRODUCT_LOADER;
+		return;
+	}
+	b->serial = o->serial = true;
+	b->where = s->ports.items[at];
+	b->port = s->listeners[at].port;
+	s->listeners[at].port = -1;
+	o->identity = b->chosen->identity;
+	o->capacity = b->where.bridge->capacity;
+	o->loader_waits = b->chosen->failed;
+}
+
+bool
+board_find(board_t *b)
+{
+	search_t s;
+	size_t chosen;
+	bool found;
+
+	s.b = b;
+	if (!board_list(b, &s.devices) || !list_ports(b, &s.ports))
+		return (false);
+	/* Of more than are kept, some would go unseen. */
+	if (s.devices.count > USB_DEVICES_KEPT ||
+	    s.ports.count > SERIAL_PORTS_KEPT)
+		return (board_fail(b, BOARD_TOO_MANY));
+	open_ports(b, &s);
+	drop_kept(b, &s.ports, s.listeners);
+	found = listen_to_all(b, s.listeners, s.ports.count);
+	if (found) {
+		gather(b, &s);
+		found = choose(b, &s, &chosen);
+	}
+	if (found)
+		take(b, &s, chosen);
+	close_ports(b, &s);
+	return (found);
+}

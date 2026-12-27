@@ -17,9 +17,12 @@
 #define	_DARWIN_C_SOURCE
 #endif
 
+#include <sys/wait.h>
+
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -29,6 +32,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "board_ask.h"
 #include "console.h"
 #include "fuzz_board_text.h"
 #include "picotool.h"
@@ -320,6 +324,152 @@ test_port_rate(smlm_unit_t *unit)
 	(void)close(board);
 }
 
+static volatile sig_atomic_t	signaled;
+
+static void
+on_signal(int signo)
+{
+	signaled = signo;
+}
+
+static int
+was_signaled(void)
+{
+	return (signaled != 0);
+}
+
+/* The boards stay for so many looks. */
+static bool
+watch(void *watched)
+{
+	int *const looks = watched;
+
+	return ((*looks)-- > 0);
+}
+
+/* Reads what the terminal shows until it has shown text. */
+static bool
+is_shown(int terminal, char *shown, size_t room, const char *text)
+{
+	struct pollfd p = { .fd = terminal, .events = POLLIN };
+	size_t used = strlen(shown);
+	ssize_t count;
+
+	while (strstr(shown, text) == NULL) {
+		if (used == room - 1 || poll(&p, 1, 10000) <= 0)
+			return (false);
+		count = read(terminal, shown + used, room - 1 - used);
+		if (count <= 0)
+			return (false);
+		used += (size_t)count;
+		shown[used] = '\0';
+	}
+	return (true);
+}
+
+/*
+ * What board_ask() gives for the outcome, in *chosen, where a person has typed
+ * before, and types answer once asked, or with NULL interrupts: a process asks at
+ * a terminal of its own.
+ */
+static void
+ask_at_terminal(smlm_unit_t *unit, const board_outcome_t *outcome,
+    const char *before, const char *answer, char *shown, size_t room,
+    int looks, int *chosen)
+{
+	const int terminal = posix_openpt(O_RDWR | O_NOCTTY);
+	const struct sigaction action = { .sa_handler = on_signal };
+	int person, status = -1;
+	FILE *to;
+	pid_t pid;
+
+	shown[0] = '\0';
+	SMLM_CHECK(unit, terminal != -1 && grantpt(terminal) == 0 &&
+	    unlockpt(terminal) == 0);
+	person = open(ptsname(terminal), O_RDWR | O_NOCTTY);
+	SMLM_CHECK(unit, person != -1);
+	SMLM_CHECK(unit, write(terminal, before, strlen(before)) ==
+	    (ssize_t)strlen(before));
+	(void)fflush(NULL);
+	pid = fork();
+	if (pid == 0) {
+		(void)sigaction(SIGUSR1, &action, NULL);
+		to = fdopen(person, "w");
+		status = to == NULL ? 99 : board_ask(person, to, outcome,
+		    was_signaled, watch, &looks);
+		if (to != NULL)
+			(void)fflush(to);
+		_exit(status & 0xff);
+	}
+	SMLM_CHECK(unit, pid != -1);
+	SMLM_CHECK(unit, is_shown(terminal, shown, room, "change none: "));
+	if (answer == NULL)
+		SMLM_CHECK(unit, kill(pid, SIGUSR1) == 0);
+	else
+		SMLM_CHECK(unit, write(terminal, answer, strlen(answer)) ==
+		    (ssize_t)strlen(answer));
+	SMLM_CHECK(unit, waitpid(pid, &status, 0) == pid && WIFEXITED(status));
+	(void)close(person);
+	(void)close(terminal);
+	*chosen = (int8_t)WEXITSTATUS(status);
+}
+
+/* The question which board: every sort of answer, and nobody to ask. */
+static void
+test_ask(smlm_unit_t *unit)
+{
+	static board_outcome_t outcome = { .board_count = 2, .boards = {
+	    { .kind = BOARD_KIND_LOADER, .place = "20-1" },
+	    { .kind = BOARD_KIND_LOADER, .place = "20-2" } } };
+	static const struct {
+		const char	*before;
+		const char	*answer;
+		int		 looks;
+		int		 chosen;
+	} answers[] = {
+		{ "", "1\n", INT_MAX, 0 },
+		{ "", " 2 \n", INT_MAX, 1 },
+		{ "", "\n", INT_MAX, BOARD_NONE_CHOSEN },
+		{ "", "\x04", INT_MAX, BOARD_NONE_CHOSEN },
+		{ "", "0\n3\n-1\n2x\n18446744073709551617\n1\n", INT_MAX, 0 },
+		{ "2\n", "1\n", INT_MAX, 0 },
+		{ "", NULL, INT_MAX, BOARD_NONE_CHOSEN },
+		{ "", "1", 3, BOARD_LEFT_MEANWHILE },
+		{ "\n", "2\n", INT_MAX, 1 },
+	};
+	char shown[4096];
+	FILE *const null = fopen("/dev/null", "r+");
+	const int terminal = posix_openpt(O_RDWR | O_NOCTTY);
+	int person, looks = INT_MAX;
+
+	for (size_t i = 0; i < sizeof(answers) / sizeof(answers[0]); i++) {
+		int chosen = INT_MAX;
+
+		ask_at_terminal(unit, &outcome, answers[i].before,
+		    answers[i].answer, shown, sizeof(shown),
+		    answers[i].looks, &chosen);
+		SMLM_CHECK_EQ(unit, chosen, answers[i].chosen);
+	}
+	SMLM_CHECK(unit, strstr(shown, "2 boards found:\r\n"
+	    "  1. USB place 20-1: RP2040 in its loader\r\n"
+	    "  2. USB place 20-2: RP2040 in its loader\r\n"
+	    "Which one? Type its number, or only Return to change none: ") !=
+	    NULL);
+
+	SMLM_CHECK(unit, null != NULL && terminal != -1 &&
+	    grantpt(terminal) == 0 && unlockpt(terminal) == 0);
+	SMLM_CHECK_EQ(unit, board_ask(fileno(null), null, &outcome, was_signaled,
+	    watch, &looks),
+	    BOARD_NOBODY_ASKED);
+	person = open(ptsname(terminal), O_RDWR | O_NOCTTY);
+	SMLM_CHECK_EQ(unit, board_ask(person, null, &outcome, was_signaled,
+	    watch, &looks),
+	    BOARD_NOBODY_ASKED);
+	(void)fclose(null);
+	(void)close(person);
+	(void)close(terminal);
+}
+
 /* The bridge's port is the one whose interface comes in its turn. */
 static void
 test_bridge_ports(smlm_unit_t *unit)
@@ -327,6 +477,7 @@ test_bridge_ports(smlm_unit_t *unit)
 	const serial_bridge_t *const bridge = serial_bridge_of(0x1366, 0x1069);
 	serial_device_t device = { .count = 0 };
 	serial_ports_t ports = { .count = 0 };
+	char place[USB_PLACE] = "1-4.2";
 
 	SMLM_CHECK(unit, bridge != NULL);
 	SMLM_CHECK(unit, serial_bridge_of(0x1366, 0x1020) == NULL);
@@ -336,13 +487,14 @@ test_bridge_ports(smlm_unit_t *unit)
 	    serial_bridge_of(0x2FE3, 0x0004)->leaves);
 	SMLM_CHECK(unit, serial_bridge_of(USB_VENDOR, 0x1069) == NULL);
 	serial_device_add(&device, 3, "/dev/second");
-	serial_ports_add(&ports, 9, bridge, &device);
+	serial_ports_add(&ports, 9, place, bridge, &device);
 	SMLM_CHECK(unit, ports.count == 0);
 	serial_device_add(&device, 1, "/dev/first");
-	serial_ports_add(&ports, 9, bridge, &device);
+	serial_ports_add(&ports, 9, place, bridge, &device);
 	SMLM_CHECK(unit, ports.count == 1);
 	SMLM_CHECK(unit, strcmp(ports.items[0].path_untrusted,
 	    "/dev/second") == 0);
+	SMLM_CHECK(unit, strcmp(ports.items[0].place, place) == 0);
 	SMLM_CHECK(unit, ports.items[0].attachment == 9);
 }
 
@@ -389,7 +541,7 @@ static void
 test_usb_text(smlm_unit_t *unit)
 {
 	uint16_t vendor, product;
-	uint8_t bus, address;
+	uint8_t bus, address, hub, port;
 
 	SMLM_CHECK(unit, usb_text_identity("vendor=0x2e8a product=0x000a "
 	    "devclass=0xef sernum=\"vendor=0x0000\"", &vendor, &product));
@@ -417,6 +569,17 @@ test_usb_text(smlm_unit_t *unit)
 	    &bus));
 	SMLM_CHECK(unit, !usb_text_interface("bus=0 interface=2", &bus));
 	SMLM_CHECK(unit, !usb_text_interface("bus=0 ugen=ugen0.5", &bus));
+
+	SMLM_CHECK(unit, usb_text_socket("bus=0 hubaddr=11 port=4 devaddr=5 "
+	    "interface=0 ugen=ugen3.12", &hub, &port));
+	SMLM_CHECK_EQ(unit, hub, 11);
+	SMLM_CHECK_EQ(unit, port, 4);
+	SMLM_CHECK(unit, !usb_text_socket("bus=0 hubaddr=256 port=4 ", &hub,
+	    &port));
+	SMLM_CHECK(unit, !usb_text_socket("bus=0 hubaddr=1 port=4", &hub,
+	    &port));
+	SMLM_CHECK(unit, !usb_text_socket("bus=0 port=4 ", &hub, &port));
+	SMLM_CHECK(unit, !usb_text_socket("", &hub, &port));
 }
 
 static void
@@ -459,9 +622,13 @@ test_device_list(smlm_unit_t *unit)
 			(void)poll(NULL, 0, 100);
 	}
 	SMLM_CHECK(unit, listed);
-	for (size_t i = 0; i < ports.count && i < SERIAL_PORTS_KEPT; i++)
+	for (size_t i = 0; i < devices.count && i < USB_DEVICES_KEPT; i++)
+		SMLM_CHECK(unit, strchr(devices.items[i].place, '-') != NULL);
+	for (size_t i = 0; i < ports.count && i < SERIAL_PORTS_KEPT; i++) {
 		SMLM_CHECK(unit, strncmp(ports.items[i].path_untrusted, "/dev/",
 		    5) == 0);
+		SMLM_CHECK(unit, strchr(ports.items[i].place, '-') != NULL);
+	}
 	printf("%zu serial ports of known bridges\n", ports.count);
 }
 
@@ -514,6 +681,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_console),
 	SMLM_UNIT_CASE(test_port),
 	SMLM_UNIT_CASE(test_port_rate),
+	SMLM_UNIT_CASE(test_ask),
 	SMLM_UNIT_CASE(test_bridge_ports),
 	SMLM_UNIT_CASE(test_version),
 	SMLM_UNIT_CASE(test_last_line),

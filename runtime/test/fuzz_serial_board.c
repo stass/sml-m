@@ -267,7 +267,7 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	in.lost_after = (flags & (SMLM_FUZZ_SERIAL_BOARD_LOST |
 	    SMLM_FUZZ_SERIAL_BOARD_STAY)) != 0;
 	board_write_slot(&host, (flags & SMLM_FUZZ_SERIAL_BOARD_STOP) != 0 ?
-	    NULL : &program, outcome);
+	    NULL : &program, NULL, outcome);
 	if (outcome->end == BOARD_RUNS || outcome->end == BOARD_CLEARED)
 		REQUIRE(in.wrote && was_given(&in, "result "));
 	free(said);

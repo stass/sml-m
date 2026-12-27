@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "board.h"
+#include "board_find.h"
 #include "board_lines.h"
 #include "board_work.h"
 #include "picotool.h"
@@ -52,9 +53,8 @@ enum {
 	LOOK_MS = 2 * SMLM_SLOT_REPORT_INTERVAL_MS,
 };
 
-/* A short wait between two looks at the board. */
-static bool
-pause_for(board_t *b, int ms)
+bool
+board_pause(board_t *b, int ms)
 {
 	b->host->sleep_ms(b->host->context, ms);
 	return (!b->host->interrupted(b->host->context) ||
@@ -63,83 +63,81 @@ pause_for(board_t *b, int ms)
 
 /* ---- the list of devices ------------------------------------------------ */
 
-static bool
-list(board_t *b, usb_devices_t *out)
+bool
+board_list(board_t *b, usb_devices_t *out)
 {
 	const int64_t ends = board_now(b) + SETTLE_MS;
 
 	while (!b->host->list(b->host->context, out)) {
 		if (board_now(b) >= ends)
 			return (board_fail(b, BOARD_UNLISTED));
-		if (!pause_for(b, POLL_MS))
+		if (!board_pause(b, POLL_MS))
 			return (false);
 	}
-	b->out->devices = out->count;
 	return (true);
 }
 
-/* The one board, when the command begins. */
-static bool
-take_the_board(board_t *b)
+/* What is attached at the board's place, or NULL. */
+static const usb_device_t *
+at_place(const board_t *b, const usb_devices_t *devices)
 {
-	usb_devices_t devices;
-
-	if (!list(b, &devices))
-		return (false);
-	if (devices.count != 1)
-		return (board_fail(b, BOARD_NOT_ONE));
-	b->device = devices.items[0];
-	b->ran = b->device.product != USB_PRODUCT_LOADER;
-	if (b->ran && b->device.product != USB_PRODUCT_RUNNING)
-		return (board_fail(b, BOARD_FOREIGN));
-	return (true);
+	for (size_t i = 0; i < devices->count && i < USB_DEVICES_KEPT; i++)
+		if (strcmp(devices->items[i].place, b->device.place) == 0)
+			return (&devices->items[i]);
+	return (NULL);
 }
 
-/* The board taken before is the only one still. */
+/* The board is there still, under the attachment that was seen last. */
 static bool
 is_the_board(board_t *b)
 {
+	const usb_device_t *there;
 	usb_devices_t devices;
 
-	if (!list(b, &devices))
+	if (!board_list(b, &devices))
 		return (false);
-	if (devices.count != 1)
-		return (board_fail(b, BOARD_NOT_ONE));
-	if (devices.items[0].attachment != b->device.attachment ||
-	    devices.items[0].product != b->device.product)
-		return (board_fail(b, BOARD_EXCHANGED));
-	return (true);
+	there = at_place(b, &devices);
+	if (there == NULL)
+		return (board_fail(b, BOARD_GONE));
+	return ((there->attachment == b->device.attachment &&
+	    there->product == b->device.product) ||
+	    board_fail(b, BOARD_EXCHANGED));
 }
 
 /*
- * Waits until the board has left the bus and come back, and takes its new
+ * Waits until the board has left its place and come back there, and takes its new
  * attachment; *came is false when that did not happen in time.  A system may
- * give the new attachment the old one's number, so an empty list in between
- * is a sign as good as another number.
+ * give the new attachment the old one's number, so an empty place in between is a
+ * sign as good as another number.
  */
 static bool
 wait_anew(board_t *b, int within_ms, bool *came)
 {
 	const int64_t ends = board_now(b) + within_ms;
+	const usb_device_t *there;
 	usb_devices_t devices;
 	bool left = false;
 
 	*came = false;
 	while (board_now(b) < ends) {
-		if (!list(b, &devices))
+		if (!board_list(b, &devices))
 			return (false);
-		if (devices.count > 1)
-			return (board_fail(b, BOARD_NOT_ONE));
-		if (devices.count == 0) {
+		there = at_place(b, &devices);
+#ifdef SMLM_BOARD_SEED_ANY_PLACE
+		/* Seeded fault: the first device is taken for the board. */
+		if (devices.count > 0)
+			there = &devices.items[0];
+#endif
+		if (there == NULL) {
 			left = true;
-		} else if (left || devices.items[0].attachment !=
+		} else if (left || there->attachment !=
 		    b->device.attachment ||
-		    devices.items[0].product != b->device.product) {
-			b->device = devices.items[0];
+		    there->product != b->device.product) {
+			b->device = *there;
 			*came = true;
 			return (true);
 		}
-		if (!pause_for(b, POLL_MS))
+		if (!board_pause(b, POLL_MS))
 			return (false);
 	}
 	return (true);
@@ -282,8 +280,13 @@ enter_loader(board_t *b)
 		return (true);
 	if (!ask_restart(b, PICOTOOL_ENTER_LOADER, &came))
 		return (false);
-	return ((came && b->device.product == USB_PRODUCT_LOADER) ||
-	    board_fail(b, BOARD_NO_LOADER));
+	if (came && b->device.product == USB_PRODUCT_LOADER)
+		return (true);
+	if (came || is_the_board(b))
+		return (board_fail(b, BOARD_NO_LOADER));
+	/* It may have come to its loader just behind the wait. */
+	b->out->in_loader = b->out->end == BOARD_EXCHANGED;
+	return (false);
 }
 
 /*
@@ -296,7 +299,6 @@ give_back(board_t *b)
 	board_outcome_t *const o = b->out;
 	const board_end_t end = o->end;
 	const tool_end_t tool = o->tool;
-	const size_t devices = o->devices;
 	char reason[BOARD_REASON_BYTES];
 
 	memcpy(reason, o->reason_untrusted, sizeof(reason));
@@ -305,7 +307,21 @@ give_back(board_t *b)
 	memcpy(o->reason_untrusted, reason, sizeof(reason));
 	o->end = end;
 	o->tool = tool;
-	o->devices = devices;
+}
+
+bool
+board_is_named(const board_t *b, const smlm_slot_identity_t *identity)
+{
+#ifdef SMLM_BOARD_SEED_ANY_NAME
+	/* Seeded fault: whatever board came back is the chosen one. */
+	(void)b;
+	(void)identity;
+	return (true);
+#else
+	return (b->chosen->kind != BOARD_KIND_NAMED ||
+	    strcmp(b->chosen->identity.board.untrusted,
+	    identity->board.untrusted) == 0);
+#endif
 }
 
 static bool
@@ -332,6 +348,8 @@ identify(board_t *b)
 		return (board_fail(b, b->ran ? BOARD_FOREIGN : BOARD_EMPTY_LOADER));
 	if (identity->format != SMLM_SLOT_FORMAT)
 		return (board_fail(b, BOARD_OTHER_FORMAT));
+	if (!board_is_named(b, identity))
+		return (board_fail(b, BOARD_EXCHANGED));
 	b->host->found(b->host->context, identity, false);
 	return (true);
 }
@@ -497,30 +515,30 @@ static bool
 hear(board_t *b)
 {
 	const int64_t ends = board_now(b) + REPORT_MS;
+	const usb_device_t *there;
+	board_port_t ignored;
 	usb_devices_t devices;
 	bool decided = false;
 
 	b->out->end = BOARD_NO_CONSOLE;
 	while (!decided && board_now(b) < ends) {
-		if (!list(b, &devices))
+		if (!board_list(b, &devices))
 			return (false);
-		if (devices.count > 1)
-			return (board_fail(b, BOARD_NOT_ONE));
-		if (devices.count == 1) {
-			if (devices.items[0].product == USB_PRODUCT_LOADER)
+		there = at_place(b, &devices);
+		if (there != NULL) {
+			if (there->product == USB_PRODUCT_LOADER)
 				return (board_fail(b, BOARD_BACK_IN_LOADER));
-			if (devices.items[0].attachment !=
-			    b->device.attachment)
+			if (there->attachment != b->device.attachment)
 				return (board_fail(b, BOARD_EXCHANGED));
 			if (b->host->open_console(b->host->context,
-			    &b->device)) {
+			    &b->device, &ignored)) {
 				if (b->out->end == BOARD_NO_CONSOLE)
 					b->out->end = BOARD_SILENT;
 				decided = read_reports(b, ends);
 				b->host->close_console(b->host->context);
 			}
 		}
-		if (!decided && !pause_for(b, POLL_MS))
+		if (!decided && !board_pause(b, POLL_MS))
 			return (false);
 	}
 	return (b->out->end == BOARD_RUNS || b->out->end == BOARD_CLEARED);
@@ -531,33 +549,29 @@ hear(board_t *b)
 /*
  * What the list of devices says of the board that a program runs on.  A board
  * that was reset, or unplugged and plugged in, has come back as another
- * attachment: the only one there is taken for it, since it is only listened to
- * and its report names the program that it holds.
+ * attachment at its place.
  */
 static board_end_t
 whereabouts(board_t *b)
 {
-	board_end_t end = BOARD_UNPLUGGED;
+	const usb_device_t *there;
 	usb_devices_t devices;
 
 	if (b->serial)
 		return (serial_board_attached(b) ? BOARD_RUNS : BOARD_UNPLUGGED);
 	if (!b->host->list(b->host->context, &devices))
 		return (BOARD_LOST);
-	for (size_t i = 0; i < devices.count && i < USB_DEVICES_KEPT; i++) {
-		if (devices.items[i].product == USB_PRODUCT_LOADER)
-			end = BOARD_FELL_BACK;
-		else if (devices.items[i].attachment == b->device.attachment)
-			return (BOARD_RUNS);
-	}
+	there = at_place(b, &devices);
+	if (there != NULL && there->product == USB_PRODUCT_LOADER)
+		return (BOARD_FELL_BACK);
+	if (there != NULL && there->attachment == b->device.attachment)
+		return (BOARD_RUNS);
 	/* It is off the bus, so its processes' ends are new ones from here on. */
 	b->out->was.process_count = 0;
-	if (devices.count == 1 &&
-	    devices.items[0].product == USB_PRODUCT_RUNNING) {
-		b->device = devices.items[0];
-		return (BOARD_RUNS);
-	}
-	return (end);
+	if (there == NULL || there->product != USB_PRODUCT_RUNNING)
+		return (BOARD_UNPLUGGED);
+	b->device = *there;
+	return (BOARD_RUNS);
 }
 
 /* Whether the command is to end, with the program left as it is. */
@@ -571,8 +585,10 @@ is_over(const board_t *b)
 static bool
 open_console(board_t *b)
 {
+	board_port_t ignored;
+
 	return (b->serial ? serial_board_open(b) :
-	    b->host->open_console(b->host->context, &b->device));
+	    b->host->open_console(b->host->context, &b->device, &ignored));
 }
 
 static int
@@ -794,13 +810,12 @@ stay(board_t *b)
 #endif
 }
 
-/* The whole command for the one RP2040. */
+/* The whole command for an RP2040. */
 static bool
 usb_board_write(board_t *b)
 {
-	const bool done = prepare(b) && check_picotool(b) && take_the_board(b) &&
-	    enter_loader(b) && identify(b) && write_slot(b) && restart(b) &&
-	    hear(b);
+	const bool done = prepare(b) && check_picotool(b) && enter_loader(b) &&
+	    identify(b) && write_slot(b) && restart(b) && hear(b);
 
 	if (b->ran && !b->out->changed &&
 	    b->device.product == USB_PRODUCT_LOADER)
@@ -808,32 +823,20 @@ usb_board_write(board_t *b)
 	return (done);
 }
 
-/*
- * Whether there is a board to go on with: the one heard on a serial port, or
- * else RP2040s, which are counted again before each command that they are sent.
- */
-static bool
-find_the_board(board_t *b)
-{
-	usb_devices_t devices;
-
-	return (list(b, &devices) && serial_board_find(b, devices.count));
-}
-
 void
 board_write_slot(const board_host_t *host, const board_program_t *program,
-    board_outcome_t *out)
+    const char *which, board_outcome_t *out)
 {
 	board_t b = { .host = host, .out = out, .port = -1 };
 
-	*out = (board_outcome_t){ .stop = program == NULL };
+	*out = (board_outcome_t){ .stop = program == NULL, .which = which };
 	if (program != NULL) {
 		b.image = program->image;
 		b.size = program->size;
 		out->program = *program;
 		smlm_sha256(b.image, b.size, b.digest);
 	}
-	if (find_the_board(&b) && (b.serial ? serial_board_write(&b) :
+	if (board_find(&b) && (b.serial ? serial_board_write(&b) :
 	    usb_board_write(&b)) && out->program.project != NULL)
 		stay(&b);
 	host->ended(host->context, out);

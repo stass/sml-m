@@ -18,6 +18,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "usb_devices.h"
+
 /* The path of a serial port, ended by a zero byte. */
 #define	SERIAL_PORT_PATH	128
 
@@ -43,7 +45,8 @@ struct serial_bridge {
 const serial_bridge_t	*serial_bridge_of(uint64_t vendor, uint64_t product);
 
 /*
- * The port of one attachment of a bridge.  attachment is as in usb_devices.h.
+ * The port of one attachment of a bridge.  attachment and place are as in
+ * usb_devices.h.
  * The system makes the path of what the device says of itself, so it is
  * untrusted.
  */
@@ -52,11 +55,12 @@ typedef struct serial_port serial_port_t;
 struct serial_port {
 	uint64_t		 attachment;
 	const serial_bridge_t	*bridge;
+	char			 place[USB_PLACE];
 	char			 path_untrusted[SERIAL_PORT_PATH];
 };
 
 /* Every such port: count of them, of which items holds the first. */
-#define	SERIAL_PORTS_KEPT	8
+#define	SERIAL_PORTS_KEPT	16
 
 typedef struct serial_ports serial_ports_t;
 
@@ -93,6 +97,7 @@ void	serial_device_add(serial_device_t *device, unsigned interface,
 
 /* Adds the device's port that the bridge names to *out, if the device has it. */
 void	serial_ports_add(serial_ports_t *out, uint64_t attachment,
-    const serial_bridge_t *bridge, const serial_device_t *device);
+    const char place[static USB_PLACE], const serial_bridge_t *bridge,
+    const serial_device_t *device);
 
 #endif /* !SMLM_SERIAL_PORTS_H */

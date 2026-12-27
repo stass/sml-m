@@ -34,6 +34,9 @@ enum {
 
 desk_t	desk;
 
+/* What a board says that stands where the desk's own was. */
+#define	OTHER_IDENTITY	"smlmicro 00000001 0.1.0 Other board\n"
+
 static const serial_bridge_t	bridge = { .port = 1,
 	.baud = SMLM_SLOT_NRF54L15_CONSOLE_BAUD, .capacity = BOARD_CAPACITY };
 static const serial_bridge_t	own_port = { .port = 0, .leaves = true,
@@ -355,10 +358,38 @@ list_devices(void *context, usb_devices_t *out)
 {
 	(void)context;
 	*out = (usb_devices_t){ .count = 0 };
-	for (size_t i = 0; i < desk.rp2040s; i++)
-		usb_devices_add(out, (usb_device_t){ .attachment = 50 + i,
-		    .product = USB_PRODUCT_RUNNING });
+	for (size_t i = 0; i < desk.rp2040s; i++) {
+		usb_device_t device = { .attachment = 50 + i,
+		    .product = USB_PRODUCT_RUNNING };
+
+		snprintf(device.place, USB_PLACE, "3-%zu", i);
+		usb_devices_add(out, device);
+	}
 	return (true);
+}
+
+/* An RP2040 of the desk has no console, so it says no name. */
+static bool
+console_path(void *context, const usb_device_t *device,
+    char path[static USB_CONSOLE_PATH])
+{
+	(void)context;
+	(void)device;
+	(void)path;
+	return (false);
+}
+
+static int
+choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
+    void *watched)
+{
+	(void)context;
+	(void)outcome;
+	if (desk.exchanged)
+		desk.returns++;
+	if (!watch(watched))
+		return (BOARD_LEFT_MEANWHILE);
+	return (desk.answer);
 }
 
 /* No RP2040 of the desk can be loaded: picotool is asked for and missing. */
@@ -381,8 +412,13 @@ list_ports(void *context, serial_ports_t *out)
 	*out = (serial_ports_t){ .count = 0 };
 	if (desk.unplugged && (desk.back_at == 0 || desk.now < desk.back_at))
 		return (true);
-	if (desk.unplugged)
+	if (desk.unplugged) {
 		desk.returns++;
+		if (desk.renamed) {
+			desk.identity = OTHER_IDENTITY;
+			reset_board((smlm_reset_record_t){ .power = true });
+		}
+	}
 	desk.unplugged = false;
 	out->count = desk.port_count;
 	for (size_t i = 0; i < desk.port_count; i++) {
@@ -390,6 +426,8 @@ list_ports(void *context, serial_ports_t *out)
 		out->items[i].bridge = desk.leaves ? &own_port : &bridge;
 		snprintf(out->items[i].path_untrusted, SERIAL_PORT_PATH,
 		    "/dev/cu.port%zu", i);
+		snprintf(out->items[i].place, USB_PLACE, "%s.%zu",
+		    desk.moved && desk.returns != 0 ? "0-9" : "0-1", i);
 	}
 	return (true);
 }
@@ -472,7 +510,7 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 	if (!desk.open[port])
 		abort();
 	desk.wrote[port] += (int)count;
-	if (desk.swapped && desk.returns != 0)
+	if ((desk.swapped || desk.renamed) && desk.returns != 0)
 		desk.wrote_unheard += (int)count;
 	if (desk.interrupt_at != 0 && desk.now >= desk.interrupt_at)
 		desk.sent_late = true;
@@ -603,6 +641,7 @@ const board_host_t	desk_host = {
 	.directory = "/nonexistent",
 	.list = list_devices,
 	.tool = run_tool,
+	.console_path = console_path,
 	.ports = list_ports,
 	.open_port = open_port,
 	.read_port = read_port,
@@ -613,6 +652,7 @@ const board_host_t	desk_host = {
 	.sleep_ms = sleep_ms,
 	.interrupted = interrupted,
 	.is_read = is_read,
+	.choose = choose,
 	.found = found,
 	.fares = fares,
 	.radio = radio,
@@ -628,6 +668,7 @@ desk_lay(const uint8_t *earlier, size_t size)
 	    .format = SMLM_SLOT_FORMAT, .length = (uint32_t)size };
 
 	desk = (desk_t){ .now = 1000000, .random = 1, .port_count = 1,
+	    .answer = BOARD_NOBODY_ASKED,
 	    .to_board = { .lose_at = SIZE_MAX },
 	    .to_host = { .lose_at = SIZE_MAX } };
 	board_begin(&desk.board, false);
@@ -656,7 +697,7 @@ desk_command(const uint8_t *image, size_t size, const project_t *project,
 	desk.said[0] = desk.last[0] = '\0';
 	desk.is_over = false;
 	board_write_slot(&desk_host, image != NULL ? &program : NULL,
-	    &desk.outcome);
+	    desk.which, &desk.outcome);
 	for (size_t i = 0; i < DESK_PORTS; i++)
 		if (desk.open[i])
 			abort();

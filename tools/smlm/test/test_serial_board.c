@@ -134,7 +134,7 @@ test_silent_ports(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
 	desk.port_count = 2;
 	desk.ports[1] = DESK_TEXT;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NONE);
 	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
 	SMLM_CHECK_EQ(unit, desk.wrote[1], 0);
 	SMLM_CHECK(unit, says("No board found.\n"
@@ -155,13 +155,13 @@ test_kept_words(smlm_unit_t *unit)
 {
 	lay();
 	desk.ports[0] = DESK_KEPT;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NONE);
 	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
 	/* Nor when it is read only after others had their turn. */
 	desk.port_count = 4;
 	desk.ports[0] = desk.ports[1] = desk.ports[2] = DESK_SILENT;
 	desk.ports[3] = DESK_KEPT;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NONE);
 	SMLM_CHECK_EQ(unit, desk.wrote[3], 0);
 	desk_clear();
 }
@@ -174,7 +174,7 @@ test_closed_ports(smlm_unit_t *unit)
 	desk.ports[0] = DESK_HELD;
 	desk.ports[1] = DESK_FORBIDDEN;
 	desk.ports[2] = DESK_RATELESS;
-	SMLM_CHECK_EQ(unit, stop(), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, stop(), BOARD_NONE);
 	SMLM_CHECK(unit, says("No board found.\n"
 	    "The serial port /dev/cu.port0 is in use by another program, such as "
 	    "a serial terminal. Close that program and run this again.\n"
@@ -201,23 +201,14 @@ test_board_count(smlm_unit_t *unit)
 	/* None. */
 	lay();
 	desk.port_count = 0;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NONE);
 	SMLM_CHECK(unit, says("No board found. Plug one in with a cable that "
 	    "carries data. If it does not run SMLMicro yet, hold BOOTSEL while "
 	    "you plug it in. An nRF52840 Dongle whose light pulses red is in "
 	    "its own loader: unplug it and plug it in.\n"));
 
-	/* Two on serial ports, and one there beside an RP2040. */
-	desk.port_count = 2;
-	desk.ports[1] = DESK_ANOTHER;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
-	SMLM_CHECK(unit, says("2 boards found. Unplug all but one.\n"));
 	desk.port_count = 1;
 	desk.rp2040s = 1;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
-	SMLM_CHECK(unit, says("2 boards found. Unplug all but one.\n"));
-	SMLM_CHECK_EQ(unit, desk.wrote[0] + desk.wrote[1], 0);
-	SMLM_CHECK_EQ(unit, desk.tools, 0);
 
 	/* An RP2040 beside a port without a board is gone on with. */
 	desk.ports[0] = DESK_SILENT;
@@ -235,6 +226,101 @@ test_board_count(smlm_unit_t *unit)
 	desk_clear();
 }
 
+#define	ON_PORT(number)							\
+	"  /dev/cu.port" number ": Some board, rev 2 running SMLMicro 0.1.0\n"
+
+/* A board beside others, each way: the chosen one alone gets a byte. */
+static void
+test_several(smlm_unit_t *unit)
+{
+	lay();
+	desk.port_count = 3;
+	desk.ports[0] = DESK_ANOTHER;
+	desk.ports[1] = DESK_BOARD;
+	desk.ports[2] = DESK_HELD;
+	desk.rp2040s = 1;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_SEVERAL);
+	SMLM_CHECK(unit, says("3 boards found:\n"
+	    "  USB place 3-0: a board that did not say what it runs\n"
+	    ON_PORT("0") ON_PORT("1")
+	    "Name the one you mean: --board and a part of its name, its port "
+	    "or its USB place. Nothing was written.\n"));
+	SMLM_CHECK_EQ(unit, desk.wrote[0] + desk.wrote[1] + desk.wrote[2], 0);
+	SMLM_CHECK_EQ(unit, desk.tools, 0);
+
+	desk.which = "SOME board";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("2 boards fit \"SOME board\":\n"
+	    ON_PORT("0") ON_PORT("1")
+	    "Name one by more of its name, its port or its USB place. "
+	    "Nothing was written.\n"));
+
+	/* The port that is named may be one that did not open. */
+	desk.which = "cu.port2";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("No board fits \"cu.port2\". These are attached:\n"
+	    "  USB place 3-0: a board that did not say what it runs\n"
+	    ON_PORT("0") ON_PORT("1")
+	    "The serial port /dev/cu.port2 is in use by another program, such as "
+	    "a serial terminal. Close that program and run this again.\n"
+	    "Nothing was written.\n"));
+
+	desk.which = "/dev/cu.port1";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	desk.which = NULL;
+	desk.answer = 2;
+	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
+	SMLM_CHECK_EQ(unit, desk.wrote[0] + desk.wrote[2], 0);
+
+	/* The RP2040 among them goes its own way. */
+	desk.answer = 0;
+	desk.wrote[1] = 0;
+	SMLM_CHECK_EQ(unit, stop(), BOARD_NO_PICOTOOL);
+	SMLM_CHECK_EQ(unit, desk.wrote[1], 0);
+	desk_clear();
+}
+
+/* A port that leaves is found again at its place, beside one of its kind. */
+static void
+test_leaves_beside_another(smlm_unit_t *unit)
+{
+	lay();
+	desk.leaves = true;
+	desk.port_count = 2;
+	desk.ports[0] = DESK_ANOTHER;
+	desk.ports[1] = DESK_BOARD;
+	desk.which = "0-1.1";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
+	SMLM_CHECK_EQ(unit, desk.returns, 2);
+	desk_clear();
+
+	/* Nothing goes to what is there once the boards were exchanged. */
+	lay();
+	desk.leaves = desk.exchanged = true;
+	desk.port_count = 2;
+	desk.ports[1] = DESK_ANOTHER;
+	desk.answer = 0;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_CHANGED);
+	SMLM_CHECK_EQ(unit, desk.wrote[0] + desk.wrote[1], 0);
+	desk_clear();
+
+	/* At another place it is not the board, however alone. */
+	lay();
+	desk.leaves = desk.moved = true;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_PORT_LOST);
+	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
+	desk_clear();
+
+	/* Nor is one there whose loader has another name. */
+	lay();
+	desk.leaves = true;
+	desk.board.port.identity = "smlmicro 00000001 0.1.0 Other board\n";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_EXCHANGED);
+	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
+	desk_clear();
+}
+
 /* Refused before a byte is sent, with the earlier program running on. */
 static void
 test_unfit(smlm_unit_t *unit)
@@ -245,7 +331,7 @@ test_unfit(smlm_unit_t *unit)
 	    "at most 262144. Nothing was written.\n"));
 	desk.identity = "smlmicro 00000009 0.9 A \x1b[31mboard\n";
 	desk.to_host.count = 0;
-	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_ONE);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NONE);
 	desk.identity = "smlmicro 00000009 0.9 A board\n";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_FORMAT);
 	SMLM_CHECK(unit, says("The board runs SMLMicro 0.9 and this smlm builds "
@@ -315,7 +401,7 @@ test_events_everywhere(smlm_unit_t *unit)
 			/* With the last byte of the result, it is done. */
 			if (desk.happened && events[e] == DESK_UNPLUG)
 				SMLM_CHECK(unit, end == BOARD_PORT_LOST ||
-				    end == BOARD_NOT_ONE || (end == BOARD_RUNS &&
+				    end == BOARD_NONE || (end == BOARD_RUNS &&
 				    desk.to_host.count == 0));
 			else
 				SMLM_CHECK_EQ(unit, end, BOARD_RUNS);
@@ -397,7 +483,7 @@ test_random_losses(smlm_unit_t *unit)
 				    end == BOARD_SILENT ||
 				    end == BOARD_OTHER_PROGRAM ||
 				    end == BOARD_OTHER_FORMAT ||
-				    end == BOARD_NOT_ONE);
+				    end == BOARD_NONE);
 			desk_clear();
 		}
 		printf("%u of a million bytes lost: %zu of %d commands done, the "
@@ -538,7 +624,7 @@ test_failing_program(smlm_unit_t *unit)
 static void
 test_unplugged_words(smlm_unit_t *unit)
 {
-	const board_outcome_t outcome = { .end = BOARD_NOT_ONE,
+	const board_outcome_t outcome = { .end = BOARD_GONE,
 	    .changed = true, .port_count = 1 };
 	FILE *const f = tmpfile();
 
@@ -547,7 +633,8 @@ test_unplugged_words(smlm_unit_t *unit)
 	rewind(f);
 	words[fread(words, 1, sizeof(words) - 1, f)] = '\0';
 	fclose(f);
-	SMLM_CHECK(unit, says("The board was unplugged. " UNKNOWN));
+	SMLM_CHECK(unit, says("The board was unplugged, or did not come back to its "
+	    "socket. " UNKNOWN));
 }
 
 static void
@@ -949,7 +1036,7 @@ test_port_leaves(smlm_unit_t *unit)
 {
 	static const desk_event_t events[] = { DESK_NOTHING, DESK_RESET,
 	    DESK_POWER, DESK_HANG };
-	size_t loads = 0;
+	size_t loads = 0, lost = 0;
 
 	lay();
 	desk.leaves = true;
@@ -972,7 +1059,10 @@ test_port_leaves(smlm_unit_t *unit)
 			end = run(SMALL);
 			/* It may go before it was heard, and is then not there. */
 			if (desk.wrote[0] == 0)
-				SMLM_CHECK_EQ(unit, end, BOARD_NOT_ONE);
+				SMLM_CHECK_EQ(unit, end, BOARD_NONE);
+			/* Or before the request: any board can be there then. */
+			else if (desk.loads == 0 && end == BOARD_PORT_LOST)
+				lost++;
 			else if (events[e] != DESK_HANG || end !=
 			    BOARD_BACK_IN_LOADER)	/* the program's start */
 				SMLM_CHECK_EQ(unit, end, BOARD_RUNS);
@@ -985,7 +1075,9 @@ test_port_leaves(smlm_unit_t *unit)
 			if (!desk.happened)
 				break;
 		}
-	printf("%zu loads with a reset, a loss of power or a hang\n", loads);
+	printf("%zu loads with a reset, a loss of power or a hang, %zu lost "
+	    "before the request\n", loads, lost);
+	SMLM_CHECK(unit, lost < loads / 20);
 
 	/* A program that hangs the firmware is not loaded again. */
 	lay();
@@ -1010,6 +1102,13 @@ test_port_returns_as_another(smlm_unit_t *unit)
 	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
 	desk_clear();
 
+	/* Another board of SMLMicro's says its name, and is asked nothing. */
+	lay();
+	desk.leaves = desk.renamed = true;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_EXCHANGED);
+	SMLM_CHECK_EQ(unit, desk.wrote_unheard, 0);
+	desk_clear();
+
 	lay();
 	desk.leaves = true;
 	desk.event = DESK_UNPLUG;
@@ -1026,6 +1125,8 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_kept_words),
 	SMLM_UNIT_CASE(test_closed_ports),
 	SMLM_UNIT_CASE(test_board_count),
+	SMLM_UNIT_CASE(test_several),
+	SMLM_UNIT_CASE(test_leaves_beside_another),
 	SMLM_UNIT_CASE(test_unfit),
 	SMLM_UNIT_CASE(test_cut_everywhere),
 	SMLM_UNIT_CASE(test_events_everywhere),

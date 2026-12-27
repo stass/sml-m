@@ -56,7 +56,8 @@ serial_device_add(serial_device_t *device, unsigned interface,
 
 void
 serial_ports_add(serial_ports_t *out, uint64_t attachment,
-    const serial_bridge_t *bridge, const serial_device_t *device)
+    const char place[static USB_PLACE], const serial_bridge_t *bridge,
+    const serial_device_t *device)
 {
 	for (size_t i = 0; i < device->count; i++) {
 		size_t before = 0;
@@ -72,6 +73,7 @@ serial_ports_add(serial_ports_t *out, uint64_t attachment,
 
 			port->attachment = attachment;
 			port->bridge = bridge;
+			memcpy(port->place, place, USB_PLACE);
 			memcpy(port->path_untrusted,
 			    device->items[i].path_untrusted, SERIAL_PORT_PATH);
 		}

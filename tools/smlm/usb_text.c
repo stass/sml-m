@@ -82,3 +82,14 @@ usb_text_location(const char *text, uint8_t *bus, uint8_t *address)
 	    take_byte(&at, bus) && take_word(&at, ".") &&
 	    take_byte(&at, address) && *at == '\0');
 }
+
+bool
+usb_text_socket(const char *text, uint8_t *hub, uint8_t *port)
+{
+	uint8_t unit;
+
+	return (take_word(&text, "bus=") && take_byte(&text, &unit) &&
+	    take_word(&text, " hubaddr=") && take_byte(&text, hub) &&
+	    take_word(&text, " port=") && take_byte(&text, port) &&
+	    *text == ' ');
+}

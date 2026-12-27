@@ -23,6 +23,21 @@
 #define	USB_PRODUCT_LOADER	0x0003
 /* An RP2040 whose firmware has pico-sdk's console, as SMLMicro's has. */
 #define	USB_PRODUCT_RUNNING	0x000A
+/* The RP2350 in its loader. */
+#define	USB_PRODUCT_RP2350	0x000F
+/* What is no board of a person's program: debug probes and the two of a hub. */
+#define	USB_PRODUCT_PICOPROBE	0x0004
+#define	USB_PRODUCT_PROBE	0x000C
+#define	USB_PRODUCT_HUB		0x000D
+#define	USB_PRODUCT_HUB_3	0x000E
+
+/*
+ * Where a device is attached: the bus and the ports down to its socket, as
+ * 20-2.3, or on FreeBSD the bus, the last hub's address and its port, as 0-4.3.
+ * It stays the same while devices leave that socket and come back to it.  The
+ * system makes it of numbers, so it is not untrusted.
+ */
+#define	USB_PLACE		32
 
 /*
  * One attachment of a device of USB_VENDOR.  bus and address are the numbers
@@ -37,10 +52,11 @@ struct usb_device {
 	uint16_t	product;
 	uint8_t		bus;
 	uint8_t		address;
+	char		place[USB_PLACE];
 };
 
 /* Every device of USB_VENDOR: count of them, of which items holds the first. */
-#define	USB_DEVICES_KEPT	4
+#define	USB_DEVICES_KEPT	16
 
 typedef struct usb_devices usb_devices_t;
 

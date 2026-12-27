@@ -26,4 +26,10 @@ bool	usb_text_interface(const char *text, uint8_t *interface);
 /* The bus and the address in a %location node, which ends "ugen=ugen0.4". */
 bool	usb_text_location(const char *text, uint8_t *bus, uint8_t *address);
 
+/*
+ * The address of the hub that the device hangs on and the hub's port, from the
+ * start of a %location node: "bus=0 hubaddr=1 port=4 ".
+ */
+bool	usb_text_socket(const char *text, uint8_t *hub, uint8_t *port);
+
 #endif /* !SMLM_USB_TEXT_H */

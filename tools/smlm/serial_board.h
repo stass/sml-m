@@ -8,8 +8,8 @@
  * A command of board.h on a board that its own firmware loads over the serial
  * port of its console.
  *
- *  1. Every port of a known bridge is opened and listened to, and nothing is
- *     written; a port on which SMLMicro says who the board is has a board.
+ *  1. The port is one on which SMLMicro said who the board is (board_find.h),
+ *     and is open.
  *  2. The command draws a number, which every line that it sends carries, and
  *     acts on no line of a loader and no report without it.
  *  3. The request brings the board into its loader, whose opening line answers.
@@ -20,9 +20,9 @@
  * A frame that is refused or not answered in time starts the command over with
  * the request, a few times.  A bridge's port stays open, so everything goes to the
  * board that was heard.  A board that is its own port takes it from the bus at each
- * reset: the only one of its kind is then opened as it comes back, and nothing is
+ * reset: the one at the same place is then opened as it comes back, and nothing is
  * written to it before it has said that it is SMLMicro's; no frame goes to a loader
- * that lacks the command's number.
+ * that lacks the command's number or names another board.
  */
 
 #ifndef SMLM_SERIAL_BOARD_H
@@ -31,11 +31,10 @@
 #include "board_work.h"
 
 /*
- * Looks for the command's board on the serial ports, others being how many
- * RP2040s are attached.  True with b->serial for the one board heard, or without
- * it when none was heard and there are others; otherwise the command is over.
+ * How long a port is listened to for a board's name: one interval between two
+ * reports, and the longest of them, with room to spare.
  */
-bool	serial_board_find(board_t *b, size_t others);
+#define	SERIAL_LISTEN_MS	(3 * SMLM_SLOT_REPORT_INTERVAL_MS)
 
 /*
  * Puts the program into the slot of the board that was found, or removes the
@@ -43,7 +42,7 @@ bool	serial_board_find(board_t *b, size_t others);
  */
 bool	serial_board_write(board_t *b);
 
-/* Whether the bridge is there still, or one alone of its kind in its place. */
+/* Whether the port is open, or the list has one of its kind at its place. */
 bool	serial_board_attached(board_t *b);
 
 /* Opens the board's port, unless it is open, to listen. */

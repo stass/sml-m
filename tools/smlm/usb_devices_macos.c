@@ -11,6 +11,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "serial_ports.h"
@@ -36,31 +37,50 @@ number(io_service_t service, CFStringRef name, uint64_t *out)
 }
 
 /*
+ * The place that a location names: its first byte the bus, as libusb numbers
+ * buses here, and each four bits after it a port, until no more follow.
+ */
+static void
+place_of(uint64_t location, char out[static USB_PLACE])
+{
+	uint32_t ports = (uint32_t)location << 8;
+	size_t used;
+	char mark = '-';
+
+	used = (size_t)snprintf(out, USB_PLACE, "%u",
+	    (unsigned)(location >> 24 & 0xff));
+	for (; ports != 0; ports <<= 4) {
+		used += (size_t)snprintf(out + used, USB_PLACE - used, "%c%u",
+		    mark, (unsigned)(ports >> 28));
+		mark = '.';
+	}
+}
+
+/*
  * What the registry says of one device; false when it does not say all of it.
  * Of another vendor's device only *vendor is wanted, and filled.
- * The bus is the first byte of the location, as libusb numbers buses here.
  */
 static bool
-describe(io_service_t service, uint64_t *vendor, uint64_t *location,
-    usb_device_t *out)
+describe(io_service_t service, uint64_t *vendor, usb_device_t *out)
 {
-	uint64_t product, address, session;
+	uint64_t product, location, address, session;
 
 	if (!number(service, CFSTR("idVendor"), vendor))
 		return (false);
 	if (*vendor != USB_VENDOR)
 		return (true);
 	if (!number(service, CFSTR("idProduct"), &product) ||
-	    !number(service, CFSTR("locationID"), location) ||
+	    !number(service, CFSTR("locationID"), &location) ||
 	    !number(service, CFSTR("USB Address"), &address) ||
 	    !number(service, CFSTR("sessionID"), &session))
 		return (false);
 	*out = (usb_device_t){
 		.attachment = session,
 		.product = (uint16_t)product,
-		.bus = (uint8_t)(*location >> 24),
+		.bus = (uint8_t)(location >> 24),
 		.address = (uint8_t)address,
 	};
+	place_of(location, out->place);
 	return (true);
 }
 
@@ -75,14 +95,13 @@ all_devices(io_iterator_t *out)
 }
 
 /*
- * Two devices at one location are the attachment that has ended and the new
+ * Two devices at one place are the attachment that has ended and the new
  * one, which the registry shows together for a moment.
  */
 bool
 usb_devices_list(usb_devices_t *out)
 {
-	uint64_t locations[USB_DEVICES_KEPT];
-	uint64_t vendor, location;
+	uint64_t vendor;
 	io_iterator_t iterator;
 	io_service_t service;
 	usb_device_t device;
@@ -92,15 +111,14 @@ usb_devices_list(usb_devices_t *out)
 	if (!all_devices(&iterator))
 		return (false);
 	while ((service = IOIteratorNext(iterator)) != IO_OBJECT_NULL) {
-		if (!describe(service, &vendor, &location, &device)) {
+		if (!describe(service, &vendor, &device)) {
 			settled = false;
 		} else if (vendor == USB_VENDOR) {
 			for (size_t i = 0; i < out->count &&
 			    i < USB_DEVICES_KEPT; i++)
-				if (locations[i] == location)
+				if (strcmp(out->items[i].place, device.place) ==
+				    0)
 					settled = false;
-			if (out->count < USB_DEVICES_KEPT)
-				locations[out->count] = location;
 			usb_devices_add(out, device);
 		}
 		(void)IOObjectRelease(service);
@@ -133,7 +151,7 @@ bool
 usb_devices_console(const usb_device_t *device,
     char path[static USB_CONSOLE_PATH])
 {
-	uint64_t vendor, location;
+	uint64_t vendor;
 	io_iterator_t iterator;
 	io_service_t service;
 	usb_device_t found;
@@ -142,7 +160,7 @@ usb_devices_console(const usb_device_t *device,
 	if (!all_devices(&iterator))
 		return (false);
 	while ((service = IOIteratorNext(iterator)) != IO_OBJECT_NULL) {
-		if (!has && describe(service, &vendor, &location, &found) &&
+		if (!has && describe(service, &vendor, &found) &&
 		    vendor == USB_VENDOR &&
 		    found.attachment == device->attachment)
 			has = console_below(service, path);
@@ -193,7 +211,8 @@ bool
 serial_ports_list(serial_ports_t *out)
 {
 	const serial_bridge_t *bridge;
-	uint64_t vendor, product, session;
+	uint64_t vendor, product, session, location;
+	char place[USB_PLACE];
 	io_iterator_t iterator;
 	io_service_t service;
 	bool settled = true;
@@ -208,10 +227,14 @@ serial_ports_list(serial_ports_t *out)
 		    number(service, CFSTR("idProduct"), &product) &&
 		    (bridge = serial_bridge_of(vendor, product)) != NULL) {
 			ports_below(service, &device);
-			if (number(service, CFSTR("sessionID"), &session))
-				serial_ports_add(out, session, bridge, &device);
-			else
+			if (number(service, CFSTR("sessionID"), &session) &&
+			    number(service, CFSTR("locationID"), &location)) {
+				place_of(location, place);
+				serial_ports_add(out, session, place, bridge,
+				    &device);
+			} else {
 				settled = false;
+			}
 		}
 		(void)IOObjectRelease(service);
 	}

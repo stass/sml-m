@@ -191,9 +191,45 @@ before stays there and runs on. The second number is the place in the line.
   yet, hold BOOTSEL while you plug it in.` Try another cable. BOOTSEL is the button that the
   KB2040 calls BOOT.
 - `This board does not run SMLMicro yet.` Do step 1.
+- `2 boards found:` and a list. See [Several boards](#several-boards).
+- `No board fits "...".` None of the boards in the list has what you wrote after `--board` in
+  its name, nor is it a port or a USB place. A board that you plugged in with its button held
+  has no name there: write its USB place.
 - `Another command is using the board, such as an smlm run in another window.` Press Ctrl-C
   there.
 - `picotool is missing. Get it with: brew install picotool` Type what it says.
+
+## Several boards
+
+You need not unplug any. With more than one board attached, `smlm run` and `smlm stop` show
+them and ask which one you mean:
+
+```
+2 boards found:
+  1. /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
+  2. USB place 20-2.3: RP2040 in its loader
+Which one? Type its number, or only Return to change none:
+```
+
+Type the number and Return. The other boards are left as they are. To say it at once, write a
+part of the board's name, which may be in small letters, or its port:
+
+```sh
+smlm run --board kb2040
+smlm stop --board cu.usbmodem1101
+```
+
+Two boards with one name you tell apart by the port. A board that you plugged in with its
+button held shows no name and no port. It is `RP2040 in its loader`, and what differs
+between two of them is the USB place, the number of the socket: `--board 20-2.3`. If you
+unplug a board while `smlm` asks, it ends and you run it again with a new list. To see
+which is which, run `smlm run`, press Return, plug one of them into another socket with its
+button held, and run it again: the place that changed is that board's.
+
+A script is never asked. Without `--board` it gets the list and an error.
+
+Leave the board in its socket until `smlm run` says `Running.` The board starts again on the
+way, and `smlm` knows it by the socket.
 
 ## A board that does not answer
 

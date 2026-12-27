@@ -12,8 +12,8 @@
  *
  *	smlm IMAGE...
  *	smlm new NAME
- *	smlm run [IMAGE]
- *	smlm stop
+ *	smlm run [--board WHICH] [IMAGE]
+ *	smlm stop [--board WHICH]
  *	smlm --schedule FILE [--trace FILE]
  *	    [--limit-bytes N] [--limit-records N] [--limit-line N]
  *	    [--limit-memory N] [--limit-fuel N] [--limit-loads N]
@@ -22,7 +22,8 @@
  * stop are commands for a board.  All three are commands only as the first
  * argument; an image file of such a name is given as ./run.  smlm run alone
  * builds the project of the current directory (project.h), and is refused where
- * a file named run lies.  The work on the board is board.h's: smlm reads and
+ * a file named run lies.  --board says which of several boards is meant.  The work
+ * on the board is board.h's: smlm reads and
  * judges the image as it does one it runs itself, and nothing is sent to a
  * board before.
  *
@@ -240,8 +241,8 @@ usage(void)
 {
 	fputs("usage: smlm IMAGE...\n"
 	    "       smlm new NAME\n"
-	    "       smlm run [IMAGE]\n"
-	    "       smlm stop\n"
+	    "       smlm run [--board WHICH] [IMAGE]\n"
+	    "       smlm stop [--board WHICH]\n"
 	    "       smlm --schedule FILE [--trace FILE]\n"
 	    "            [--limit-bytes N] [--limit-records N] "
 	    "[--limit-line N]\n"
@@ -1128,6 +1129,31 @@ is_ambiguous(void)
 }
 
 /*
+ * Takes the arguments after run or stop: --board with what follows it, and at most
+ * one IMAGE.  False when they are not that.
+ */
+static bool
+read_board_arguments(int argc, char *argv[], const char **which,
+    char **image)
+{
+	*which = NULL;
+	*image = NULL;
+	for (int i = 2; i < argc; i++) {
+		if (strcmp(argv[i], "--board") == 0) {
+			if (*which != NULL || i + 1 == argc ||
+			    argv[i + 1][0] == '\0')
+				return (false);
+			*which = argv[++i];
+		} else if (*image != NULL || argv[i][0] == '-') {
+			return (false);
+		} else {
+			*image = argv[i];
+		}
+	}
+	return (true);
+}
+
+/*
  * smlm run and smlm stop.  False when the command line is neither; otherwise
  * *status is the command's.
  */
@@ -1135,26 +1161,21 @@ static bool
 run_board(held_t *h, int argc, char *argv[], int *status)
 {
 	run_order_t order = { .held = h };
+	const bool stops = argc >= 2 && strcmp(argv[1], "stop") == 0;
+	const char *which;
 
-	*status = HOST_EXIT_REFUSED;
-	if (argc >= 2 && strcmp(argv[1], "stop") == 0) {
-		if (argc == 2)
-			*status = board_command(NULL, NULL, &h->signo);
-		else
-			usage();
-		return (true);
-	}
-	if (argc < 2 || strcmp(argv[1], "run") != 0)
+	if (!stops && (argc < 2 || strcmp(argv[1], "run") != 0))
 		return (false);
-	if (argc > 3 || (argc == 3 && argv[2][0] == '-')) {
+	*status = HOST_EXIT_REFUSED;
+	if (!read_board_arguments(argc, argv, &which, &order.path) ||
+	    (stops && order.path != NULL)) {
 		usage();
-		return (true);
+	} else if (stops) {
+		*status = board_command(NULL, NULL, which, &h->signo);
+	} else if (order.path != NULL || !is_ambiguous()) {
+		*status = board_command(make_program, &order, which, &h->signo);
+		project_release(&order.project);
 	}
-	if (argc == 2 && is_ambiguous())
-		return (true);
-	order.path = argc == 3 ? argv[2] : NULL;
-	*status = board_command(make_program, &order, &h->signo);
-	project_release(&order.project);
 	return (true);
 }
 

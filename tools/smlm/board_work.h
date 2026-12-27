@@ -6,7 +6,7 @@
 
 /*
  * A command of board.h under way, for the sources that do its work and for no
- * other: board.c and serial_board.c.
+ * other: board.c, board_find.c and serial_board.c.
  */
 
 #ifndef SMLM_BOARD_WORK_H
@@ -18,9 +18,10 @@
 #define	FILE_PATH	1024
 
 /*
- * device is the one RP2040, as last taken from the list; ran says that a
- * firmware ran on it when the command began.  serial: the board is the one heard
- * on the serial port where instead, open as port, or -1 while it is not.
+ * chosen is the command's board among the outcome's, once it is settled on.
+ * device is that RP2040, as last taken from the list; ran says that a firmware
+ * ran on it when the command began.  serial: the board is the one heard on the
+ * serial port where instead, open as port, or -1 while it is not.
  * radio_waited: the radio had its time to start and is not waited for again.
  */
 typedef struct board {
@@ -28,6 +29,7 @@ typedef struct board {
 	const uint8_t		*image;
 	size_t			 size;
 	board_outcome_t		*out;
+	const board_seen_t	*chosen;
 	usb_device_t		 device;
 	bool			 ran;
 	bool			 serial;
@@ -52,6 +54,19 @@ board_now(const board_t *b)
 {
 	return (b->host->now_ms(b->host->context));
 }
+
+/* A short wait; false, with the end said, once the person interrupted. */
+bool		board_pause(board_t *b, int ms);
+
+/* The settled list of devices; false, with the end said, when none comes. */
+bool		board_list(board_t *b, usb_devices_t *out);
+
+/*
+ * Whether the board that a loader names is the chosen one, as far as that one
+ * had said its name.
+ */
+bool		board_is_named(const board_t *b,
+		    const smlm_slot_identity_t *identity);
 
 /*
  * What a whole report says of the command.  BOARD_NOT_STARTED is of an app that

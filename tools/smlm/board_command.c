@@ -40,11 +40,12 @@
 #include <unistd.h>
 
 #include "board.h"
+#include "board_ask.h"
 #include "console.h"
 #include "host_loop.h"
 
 /*
- * The lock of the board that a computer has, under the user's home directory:
+ * The one lock for the boards of a computer, under the user's home directory:
  * whatever drives an RP2040 holds it, and each smlm that drives any board.
  */
 #define	LOCK_DIRECTORY	".smlm-board"
@@ -104,15 +105,11 @@ run_tool(void *context, char *const argv[], unsigned seconds,
 }
 
 static bool
-open_console(void *context, const usb_device_t *device)
+console_path(void *context, const usb_device_t *device,
+    char path[static USB_CONSOLE_PATH])
 {
-	computer_t *const c = context;
-	char path[USB_CONSOLE_PATH];
-
-	if (!usb_devices_console(device, path))
-		return (false);
-	c->console = console_open(path);
-	return (c->console != -1);
+	(void)context;
+	return (usb_devices_console(device, path));
 }
 
 static int
@@ -156,6 +153,32 @@ name_group(const char *path, board_port_t *out)
 		    group->gr_name);
 }
 
+/* Why the port at path did not open, by errno. */
+static board_port_t
+refusal_of(const char *path)
+{
+	board_port_t port = { .error = errno };
+
+	if (port.error == EACCES)
+		name_group(path, &port);
+	return (port);
+}
+
+static bool
+open_console(void *context, const usb_device_t *device, board_port_t *out)
+{
+	computer_t *const c = context;
+	char path[USB_CONSOLE_PATH];
+
+	*out = (board_port_t){ .error = 0 };
+	if (!usb_devices_console(device, path))
+		return (false);
+	c->console = console_open(path);
+	if (c->console == -1)
+		*out = refusal_of(path);
+	return (c->console != -1);
+}
+
 static int
 open_port(void *context, const serial_port_t *port, board_port_t *out)
 {
@@ -163,9 +186,8 @@ open_port(void *context, const serial_port_t *port, board_port_t *out)
 	    port->bridge->baud);
 
 	(void)context;
-	*out = (board_port_t){ .error = fd == -1 ? errno : 0 };
-	if (out->error == EACCES)
-		name_group(port->path_untrusted, out);
+	*out = fd == -1 ? refusal_of(port->path_untrusted) :
+	    (board_port_t){ .error = 0 };
 	return (fd);
 }
 
@@ -236,6 +258,15 @@ is_read(void *context)
 
 	(void)context;
 	return (poll(&p, 1, 0) <= 0 || (p.revents & (POLLERR | POLLHUP)) == 0);
+}
+
+static int
+choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
+    void *watched)
+{
+	(void)context;
+	return (board_ask(STDIN_FILENO, stdout, outcome, was_interrupted, watch,
+	    watched));
 }
 
 static void
@@ -406,13 +437,14 @@ hold_board(computer_t *c)
 
 /* The work on the board, with its words; smlm's exit status. */
 static int
-work(computer_t *c, const board_program_t *program)
+work(computer_t *c, const board_program_t *program, const char *which)
 {
 	const board_host_t host = {
 		.context = c,
 		.directory = c->directory,
 		.list = list_devices,
 		.tool = run_tool,
+		.console_path = console_path,
 		.open_console = open_console,
 		.read_console = read_console,
 		.close_console = close_console,
@@ -426,6 +458,7 @@ work(computer_t *c, const board_program_t *program)
 		.sleep_ms = sleep_ms,
 		.interrupted = interrupted,
 		.is_read = is_read,
+		.choose = choose,
 		.found = found,
 		.fares = fares,
 		.radio = radio,
@@ -440,13 +473,14 @@ work(computer_t *c, const board_program_t *program)
 		fputs("smlm: out of memory\n", stderr);
 		return (HOST_EXIT_REFUSED);
 	}
-	board_write_slot(&host, program, outcome);
+	board_write_slot(&host, program, which, outcome);
 	free(outcome);
 	return (c->status);
 }
 
 int
-board_command(board_maker_t *make, void *context, int *signo)
+board_command(board_maker_t *make, void *context, const char *which,
+    int *signo)
 {
 	computer_t computer = { .lock = -1, .console = -1 };
 	board_program_t program = { .image = NULL };
@@ -458,10 +492,10 @@ board_command(board_maker_t *make, void *context, int *signo)
 		fputs("No directory for temporary files could be made. "
 		    "Nothing was written.\n", stderr);
 	else if (make == NULL)
-		status = work(&computer, NULL);
+		status = work(&computer, NULL, which);
 	else if (make(context, computer.directory, was_interrupted, &program,
 	    &status))
-		status = work(&computer, &program);
+		status = work(&computer, &program, which);
 	release(&computer);
 	*signo = (int)caught;
 	return (status);

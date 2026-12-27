@@ -48,12 +48,16 @@ attached(const char *driver, unsigned unit, uint16_t *vendor,
     usb_device_t *out)
 {
 	char identity[512], location[256];
+	uint8_t hub, port;
 
 	if (!node(driver, unit, "%pnpinfo", identity, sizeof(identity)) ||
 	    !node(driver, unit, "%location", location, sizeof(location)) ||
 	    !usb_text_identity(identity, vendor, &out->product) ||
-	    !usb_text_location(location, &out->bus, &out->address))
+	    !usb_text_location(location, &out->bus, &out->address) ||
+	    !usb_text_socket(location, &hub, &port))
 		return (false);
+	(void)snprintf(out->place, sizeof(out->place), "%u-%u.%u",
+	    (unsigned)out->bus, (unsigned)hub, (unsigned)port);
 	out->attachment = (uint64_t)out->bus << 8 | out->address;
 	return (true);
 }
@@ -162,7 +166,8 @@ serial_ports_list(serial_ports_t *out)
 		    has_port(out, found.attachment))
 			continue;
 		ports_of(found.attachment, &device);
-		serial_ports_add(out, found.attachment, bridge, &device);
+		serial_ports_add(out, found.attachment, found.place, bridge,
+		    &device);
 	}
 	return (true);
 }

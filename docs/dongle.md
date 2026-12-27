@@ -150,7 +150,8 @@ smlm run
 ```
 
 `smlm` finds the board, loads the program in the place of the one before, and says that it
-runs. Ctrl-C ends `smlm` and not the program. `smlm stop` removes the program.
+runs. Ctrl-C ends `smlm` and not the program. `smlm stop` removes the program. With several
+boards attached it asks which one you mean: see [Several boards](first-blink.md#several-boards).
 
 `examples/` has more programs with Bluetooth: `lamp` sets the brightness of one light, and
 runs here with `led = "LD2B"` in the place of `"LED1"`; `beacon` and `thermometer` tell a

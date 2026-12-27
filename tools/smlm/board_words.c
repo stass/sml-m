@@ -68,42 +68,113 @@ say_tool(FILE *to, const board_outcome_t *o)
 	}
 }
 
+/*
+ * A serial port that said nothing, or why it did not open, and what to do about
+ * the latter.
+ */
+static void
+say_port(FILE *to, const board_port_t *port)
+{
+	fputs("The serial port ", to);
+	put(to, port->path_untrusted);
+	if (port->error == 0) {
+		fputs(" is there, and nothing on it says SMLMicro.\n", to);
+	} else if (port->error == EBUSY) {
+		fputs(" is in use by another program, such as a serial "
+		    "terminal. Close that program and run this again.\n", to);
+	} else if (port->error == EINVAL) {
+		fprintf(to, " does not take %" PRIu32 " baud, the rate "
+		    "of the board's console. Unplug the board, plug it "
+		    "in and run this again. If the port says the same, "
+		    "this computer cannot use a board on it.\n", port->baud);
+	} else if (port->group_untrusted[0] != '\0') {
+		fputs(" is open to the group ", to);
+		put(to, port->group_untrusted);
+		fputs(" alone, and your account is not in it. Add it, "
+		    "log in again and run this again.\n", to);
+	} else {
+		fprintf(to, " could not be opened: %s. Unplug the board, "
+		    "plug it in and run this again.\n",
+		    strerror(port->error));
+	}
+}
+
+/*
+ * A board of the list, to the end of its line.  What the system says of it comes
+ * before what it says itself, which can be anything.
+ */
+static void
+say_seen(FILE *to, const board_seen_t *seen)
+{
+	if (seen->port.path_untrusted[0] != '\0') {
+		put(to, seen->port.path_untrusted);
+	} else {
+		fputs("USB place ", to);
+		put(to, seen->place);
+	}
+	fputs(": ", to);
+	switch (seen->kind) {
+	case BOARD_KIND_NAMED:
+		put(to, seen->identity.board.untrusted);
+		fputs(seen->failed ? " with SMLMicro " : " running SMLMicro ",
+		    to);
+		put(to, seen->identity.version.untrusted);
+		fputs(seen->failed ? ", which failed and waits for a program\n" :
+		    "\n", to);
+		break;
+	case BOARD_KIND_UNNAMED:
+		fputs(seen->port.error != 0 ? "a board that could not be heard\n" :
+		    "a board that did not say what it runs\n", to);
+		break;
+	case BOARD_KIND_LOADER:
+		fputs("RP2040 in its loader\n", to);
+		break;
+	case BOARD_KIND_RP2350:
+		fputs("RP2350 in its loader\n", to);
+		break;
+	case BOARD_KIND_OTHER:
+		fputs("a board that runs something else\n", to);
+		break;
+	}
+}
+
+void
+board_say_boards(FILE *to, const board_outcome_t *o, bool numbered,
+    bool fitting)
+{
+	const board_seen_t *seen;
+
+	for (size_t i = 0; i < o->board_count; i++) {
+		if (fitting && !o->boards[i].fits)
+			continue;
+		fputs("  ", to);
+		if (numbered)
+			fprintf(to, "%zu. ", i + 1);
+		say_seen(to, &o->boards[i]);
+	}
+	for (size_t i = 0; i < o->board_count; i++) {
+		seen = &o->boards[i];
+		if (seen->port.error != 0 && (!fitting || seen->fits))
+			say_port(to, &seen->port);
+	}
+	if (fitting || o->other_count == 0)
+		return;
+	fputs("smlm cannot load these as they are:\n", to);
+	for (size_t i = 0; i < o->other_count; i++) {
+		fputs("  ", to);
+		say_seen(to, &o->others[i]);
+	}
+}
+
 /* The serial ports on which no board was heard, and what to do about each. */
 static void
 say_ports(FILE *to, const board_outcome_t *o)
 {
-	const board_port_t *port;
 	bool silent = false;
 
-	fputs("No board found.\n", to);
 	for (size_t i = 0; i < o->port_count; i++) {
-		port = &o->ports[i];
-		fputs("The serial port ", to);
-		put(to, port->path_untrusted);
-		if (port->error == 0) {
-			fputs(" is there, and nothing on it says SMLMicro.\n",
-			    to);
-			silent = true;
-		} else if (port->error == EBUSY) {
-			fputs(" is in use by another program, such as a serial "
-			    "terminal. Close that program and run this again.\n",
-			    to);
-		} else if (port->error == EINVAL) {
-			fprintf(to, " does not take %" PRIu32 " baud, the rate "
-			    "of the board's console. Unplug the board, plug it "
-			    "in and run this again. If the port says the same, "
-			    "this computer cannot use a board on it.\n",
-			    port->baud);
-		} else if (port->group_untrusted[0] != '\0') {
-			fputs(" is open to the group ", to);
-			put(to, port->group_untrusted);
-			fputs(" alone, and your account is not in it. Add it, "
-			    "log in again and run this again.\n", to);
-		} else {
-			fprintf(to, " could not be opened: %s. Unplug the board, "
-			    "plug it in and run this again.\n",
-			    strerror(port->error));
-		}
+		say_port(to, &o->ports[i]);
+		silent = silent || o->ports[i].error == 0;
 	}
 	if (silent)
 		fputs("Unplug the board, plug it in and run this again. If a "
@@ -111,25 +182,46 @@ say_ports(FILE *to, const board_outcome_t *o)
 		    "SMLMicro installed before its first program.\n", to);
 }
 
+/* That there is no board to load, and what is there instead. */
 static void
-say_devices(FILE *to, const board_outcome_t *o)
+say_none(FILE *to, const board_outcome_t *o)
 {
-	if (o->devices == 0 && o->port_count > 0 && !o->changed) {
-		say_ports(to, o);
-		return;
-	}
-	if (o->devices == 0)
-		fputs(o->changed ? "The board was unplugged. " :
-		    "No board found. Plug one in with a cable that carries "
+	if (o->port_count == 0 && o->other_count == 0) {
+		fputs("No board found. Plug one in with a cable that carries "
 		    "data. If it does not run SMLMicro yet, hold BOOTSEL "
 		    "while you plug it in. An nRF52840 Dongle whose light "
 		    "pulses red is in its own loader: unplug it and plug it "
 		    "in.\n", to);
+		return;
+	}
+	fputs("No board found.\n", to);
+	board_say_boards(to, o, false, false);
+	say_ports(to, o);
+}
+
+/* That --board does not say which board is meant. */
+static void
+say_unfit(FILE *to, const board_outcome_t *o)
+{
+	size_t fitting = 0;
+
+	for (size_t i = 0; i < o->board_count; i++)
+		if (o->boards[i].fits)
+			fitting++;
+	if (fitting == 0)
+		fputs("No board fits \"", to);
 	else
-		fprintf(to, "%zu boards found. Unplug all but one.%s",
-		    o->devices, o->changed ? " " : "\n");
-	if (o->changed)
-		say_unknown(to, o);
+		fprintf(to, "%zu boards fit \"", fitting);
+	put(to, o->which);
+	fputs(fitting > 0 ? "\":\n" : o->board_count > 0 ?
+	    "\". These are attached:\n" : "\".\n", to);
+	board_say_boards(to, o, false, fitting > 0);
+	if (fitting == 0)
+		say_ports(to, o);
+	else
+		fputs("Name one by more of its name, its port or its USB place. ",
+		    to);
+	fputs("Nothing was written.\n", to);
 }
 
 void
@@ -200,8 +292,34 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    "read. ", to);
 		say_unknown(to, o);
 		return;
-	case BOARD_NOT_ONE:
-		say_devices(to, o);
+	case BOARD_NONE:
+		say_none(to, o);
+		return;
+	case BOARD_TOO_MANY:
+		fputs("More USB devices that could be boards are attached than "
+		    "smlm can list. Unplug some and run this again. Nothing was "
+		    "written.\n", to);
+		return;
+	case BOARD_SEVERAL:
+		fprintf(to, "%zu boards found:\n", o->board_count);
+		board_say_boards(to, o, false, false);
+		fputs("Name the one you mean: --board and a part of its name, "
+		    "its port or its USB place. Nothing was written.\n", to);
+		return;
+	case BOARD_NOT_FIT:
+		say_unfit(to, o);
+		return;
+	case BOARD_NOT_CHOSEN:
+		fputs("No board was chosen. Nothing was written.\n", to);
+		return;
+	case BOARD_CHANGED:
+		fputs("A board of the list was unplugged or restarted before "
+		    "you chose. Nothing was written. Run this again.\n", to);
+		return;
+	case BOARD_GONE:
+		fputs("The board was unplugged, or did not come back to its "
+		    "socket. ", to);
+		say_unknown(to, o);
 		return;
 	case BOARD_EXCHANGED:
 		fputs("The board was unplugged or restarted in between. ", to);

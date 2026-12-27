@@ -5158,7 +5158,7 @@ Run from repo root.
   one -> change the page. `docs/dongle.md` + `docs/nrf54l15.md` quote `bluetooth_words.c`
   too, and the size + identifiers of `examples/rgb_lamp`, `examples/lamp`
   (`smlmc build --listing`).
-* `smlm run [IMAGE]`, `smlm stop` (a board's app slot): `smlm.c`
+* `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`
   `run_board()` -> `make_program()` (image read + judged; w/o IMAGE the
   current directory's project: `project.{h,c}` finds the one `NAME.toml` +
   `NAME.sml`, runs the `smlmc` beside smlm (`own_path.c`), else PATH's, reads its
@@ -5181,8 +5181,17 @@ Run from repo root.
   the RP2040's read only, or a port at its board's rate;
   `usb_devices_{macos,linux,freebsd}.c` = the list (IOKit, sysfs, sysctl
   `dev.umass|umodem.N`; `usb_text.c` reads the last).
+  Which board: `board_find.{h,c}` = lists + listens on every port, names
+  (`board_seen_t` in the outcome), `--board`, the choice; `board_ask.{h,c}` = the
+  question at a terminal (`test_board_tools` `test_ask`, a pseudo-terminal). From then on the
+  board = what is at its USB place (`usb_device_t.place`, `serial_port_t.place`;
+  `at_place`, `serial_board_attached`), its name compared w/ the loader's
+  (`board_is_named`). A new way to attach a board joins `gather()`; a USB product number
+  that is no board -> `add_other()`. While the person thinks `watch()` looks whether the
+  boards are the listed ones still. Tests w/ several: `test_board` `lay_several`,
+  `test_serial_board` `test_several`.
   Board on a serial port (nRF54L15; nRF52840 Dongle, whose port `leaves` w/ each
-  reset: `come_back`, `wait_for_name`): `serial_board.{h,c}` = listening,
+  reset: `come_back`, `wait_for_name`): `serial_board.{h,c}` =
   request, frames, starting over, over `board_host_t`'s port calls
   (`board_work.h` = the command shared w/ `board.c`; `stay()` is common);
   a rate without a case in `speed_of` (`console.c`) is refused on Linux

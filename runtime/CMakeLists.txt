@@ -422,8 +422,8 @@ if(NOT CMAKE_CROSSCOMPILING)
 		    "source for it")
 	endif()
 	add_library(smlm_board STATIC)
-	foreach(source IN ITEMS bluetooth_words.c board.c board_lines.c
-	    board_words.c console.c fault_words.c new_project.c own_path.c
+	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
+	    board_find.c board_lines.c board_words.c console.c fault_words.c new_project.c own_path.c
 	    picotool.c program_words.c project.c serial_board.c serial_ports.c
 	    source_map.c tool_run.c usb_text.c ${smlm_usb_devices})
 		target_sources(smlm_board PRIVATE
@@ -554,8 +554,10 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# that an interrupt removes from the board, another image's lines shown,
 	# the line of the code after a fault, a line of the library's shown as the
 	# program's, a chain of calls without an end, a name of the source printed
-	# as it came, a radio's name printed as it came, and a process that a run
-	# started left behind.
+	# as it came, a radio's name printed as it came, a process that a run
+	# started left behind, and after a restart whatever device is there taken
+	# for the board, or a board of another name, or one that calls itself after
+	# the port that was asked for.
 	foreach(seed_case IN ITEMS
 	    "image_first|board.c|test_board|test_cut_writes|starts != STARTS_DAMAGED"
 	    "any_firmware|board.c|test_board|test_foreign_board|load_image.. is"
@@ -570,6 +572,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "call_after|source_map.c|test_source_map|test_refused|!source_map_read"
 	    "raw_radio_name|bluetooth_words.c|test_bluetooth_words|test_words|says"
 	    "raw_source_name|fault_words.c|test_source_map|test_words|says"
+	    "any_place|board.c|test_board|test_several|load_image.. is"
+	    "named_as_port|board_find.c|test_board|test_false_name|load_image.. is"
+	    "any_name|board.c|test_board|test_another_board|load_image.. is"
 	    "group_left|tool_run.c|test_board_tools|test_run_ends_all|!left")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)
@@ -603,7 +608,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# loader's line and a report taken without the command's number, a request
 	# without the newline before it, a request to a port that came back and
 	# has not said who the board is, a failure of the firmware after the
-	# program's start passed over; and, in board.c (SMLM_BOARD_SEED_*), a radio
+	# program's start passed over, and a port that came back taken for the board's
+	# wherever it is; and, in board.c (SMLM_BOARD_SEED_*), a radio
 	# not waited for, and one called silent of a board that went away.
 	foreach(seed_case IN ITEMS
 	    "radio_unwaited|test_radio_of_image|says"
@@ -614,6 +620,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "any_report|test_forged_report|desk_holds.NULL, 0."
 	    "no_newline|test_half_a_line|desk.now < "
 	    "returned_unheard|test_port_returns_as_another|desk.wrote_unheard is [0-9]+, expected 0"
+	    "any_place|test_leaves_beside_another|run.SMALL. is [0-9]+, expected"
 	    "failure_unheard|test_failing_program|run.SMALL. is [0-9]+, expected [0-9]+")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)
@@ -624,6 +631,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		add_executable(${name} ${smlm_desk}
 		    ${smlm_root}/tools/smlm/test/test_serial_board.c
 		    ${smlm_root}/tools/smlm/board.c
+		    ${smlm_root}/tools/smlm/board_find.c
 		    ${smlm_root}/tools/smlm/serial_board.c)
 		target_include_directories(${name} PRIVATE test)
 		target_link_libraries(${name} PRIVATE smlm_fuzz_serial_board

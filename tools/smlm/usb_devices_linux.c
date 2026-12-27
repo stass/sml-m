@@ -44,8 +44,8 @@ number(const char *device, const char *name, int base, unsigned long *out)
 }
 
 /*
- * A device's bus and address.  Linux gives an attachment the bus's next
- * address, so the two name the attachment.
+ * A device's bus, address and place.  Linux gives an attachment the bus's next
+ * address, so the two name the attachment; the place is the device's name here.
  */
 static bool
 describe(const char *name, unsigned long *vendor, usb_device_t *out)
@@ -63,6 +63,7 @@ describe(const char *name, unsigned long *vendor, usb_device_t *out)
 		.bus = (uint8_t)bus,
 		.address = (uint8_t)address,
 	};
+	(void)snprintf(out->place, sizeof(out->place), "%.31s", name);
 	return (true);
 }
 
@@ -192,7 +193,8 @@ serial_ports_list(serial_ports_t *out)
 		    !describe(entry->d_name, &vendor, &found))
 			continue;
 		ports_of(interfaces, entry->d_name, &device);
-		serial_ports_add(out, found.attachment, bridge, &device);
+		serial_ports_add(out, found.attachment, found.place, bridge,
+		    &device);
 	}
 	if (interfaces != NULL)
 		(void)closedir(interfaces);
