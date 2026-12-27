@@ -34,8 +34,8 @@ item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes 272 bytes
          3 the KB2040's is still 64 short and the Pico's exactly at the promise; the time of the
          step with a cold cache is not known.
       5. two places on the I2C bus in place of four: 184 bytes.
-    Still to do: whether 2 and 3 are wanted beside 1; and on a board the cycles of the longest append and of the loop's
-    other steps.
+    Design 39 and spec/isa take 1, 2 and 3: 184 bytes of code in RAM and no static RAM, some 500 above the
+    promise. Still to do: on a board the cycles of the longest append and of the loop's other steps.
     """).
   idea(name: :step_in_ram_keeps_the_promise, claim: "With the step in RAM by the placement rule, calling the mailbox's append that is there already, the KB2040's, the Feather's and the Pico's ready-made firmwares leave at least the arena they promise, gain no word of static RAM, keep the stack's bound within the stack, and no other step of the loop gains a cycle",
        verdict: :refuted, evidence: "264 bytes short on the KB2040 and the Feather, 200 on the Pico, and 8 bytes of static RAM. The bound stays within the stack, at its last byte, and no other step gains a cycle by the core's table of instruction times.").

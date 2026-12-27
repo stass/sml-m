@@ -85,6 +85,11 @@ Running. led is D7. It starts by itself whenever the board has power.
 Ctrl-C ends this command and leaves the program running.
 ^C
 The program runs on. To stop it: smlm stop
+$ smlm run                           # with Log.line "on" as the first step of blink
+Running. led is D7.
+main: on
+main: on
+^C
 $ smlm run                           # with led = "D77"
 blink.toml:2: led = "D77": this board has no output pin D77. It has: D0 D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 SDA SCL SCK MOSI MISO A0 A1 A2 A3 TX RX 2 3 4 5 6 7 8 9 10 CLK MO MI
 The board runs no program until this is put right.
