@@ -568,13 +568,17 @@ is_read(void *context)
 	return (desk.unread_at == 0 || desk.now < desk.unread_at);
 }
 
-/* Adds to what the desk's person was told what the words say. */
+/*
+ * A file for words, in memory: a test opens tens of thousands of them, and in a
+ * directory for temporary files each would wait for all that others do there.
+ */
 static FILE *
 words_open(void)
 {
-	return (tmpfile());
+	return (fmemopen(NULL, sizeof(desk.said), "w+"));
 }
 
+/* Adds to what the desk's person was told what the words say. */
 static void
 words_close(FILE *f, char *out, size_t room)
 {

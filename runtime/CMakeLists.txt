@@ -519,7 +519,11 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    smlm_board smlm_loader smlm_unit)
 	target_compile_definitions(test_serial_board PRIVATE
 	    "SMLM_FUZZ_SERIAL_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/serial_board\"")
-	add_test(NAME test_serial_board COMMAND test_serial_board)
+	# The test keeps its files in memory.  TMPDIR names no directory, so a
+	# tmpfile() in it fails the test (but not with glibc, whose tmpfile()
+	# ignores TMPDIR).
+	add_test(NAME test_serial_board COMMAND ${CMAKE_COMMAND} -E env
+	    TMPDIR=/nonexistent $<TARGET_FILE:test_serial_board>)
 	add_executable(test_project ${smlm_root}/tools/smlm/test/test_project.c)
 	target_include_directories(test_project PRIVATE test)
 	target_link_libraries(test_project PRIVATE smlm_board smlm_unit)

@@ -28,6 +28,9 @@
 /* The longest that a command may take, in milliseconds. */
 #define	LONGEST_MS	900000
 
+/* More than smlm's longest words take, in bytes. */
+#define	WORDS_ROOM	8192
+
 /*
  * The computer: size bytes at bytes, of which the first given were taken, and
  * what the port gave of them, without the silences, in said.
@@ -178,12 +181,20 @@ is_read(void *context)
 	return (true);
 }
 
-/* Words of a person's terminal hold no byte that it obeys. */
+/* A file for words, in memory: no input waits for a file system. */
+static FILE *
+words_open(void)
+{
+	return (fmemopen(NULL, WORDS_ROOM, "w+"));
+}
+
+/* Words of a person's terminal are whole and hold no byte that it obeys. */
 static void
 check_words(FILE *f)
 {
 	int c;
 
+	REQUIRE(fflush(f) == 0 && !ferror(f));
 	rewind(f);
 	while ((c = getc(f)) != EOF)
 		REQUIRE(c == '\n' || (c >= ' ' && c <= '~'));
@@ -193,7 +204,7 @@ check_words(FILE *f)
 static void
 found(void *context, const smlm_slot_identity_t *identity, bool failed)
 {
-	FILE *const f = tmpfile();
+	FILE *const f = words_open();
 
 	(void)context;
 	REQUIRE(f != NULL);
@@ -215,7 +226,7 @@ static void
 radio(void *context, const board_program_t *program,
     const smlm_slot_radio_t *heard, bool ended)
 {
-	FILE *const f = tmpfile();
+	FILE *const f = words_open();
 
 	(void)context;
 	REQUIRE(f != NULL && program->bluetooth.asks);
@@ -226,7 +237,7 @@ radio(void *context, const board_program_t *program,
 static void
 ended(void *context, const board_outcome_t *outcome)
 {
-	FILE *const f = tmpfile();
+	FILE *const f = words_open();
 
 	(void)context;
 	REQUIRE(f != NULL);

@@ -626,7 +626,7 @@ test_unplugged_words(smlm_unit_t *unit)
 {
 	const board_outcome_t outcome = { .end = BOARD_GONE,
 	    .changed = true, .port_count = 1 };
-	FILE *const f = tmpfile();
+	FILE *const f = fmemopen(NULL, sizeof(words), "w+");
 
 	SMLM_CHECK(unit, f != NULL);
 	board_say(f, &outcome, "0.2");

@@ -5358,6 +5358,9 @@ Run from repo root.
   Test `test_serial_board` (seeds `test_serial_board_seed_*`) over
   `test/serial_desk.{h,c}`: the load mode's real code behind two timed
   wires that lose, damage, echo, cut (prints the computed time of a load);
+  a test that opens many files for words uses `fmemopen`, not `tmpfile`: each
+  `tmpfile` waits while others write to a ZFS pool, and the ctest timeout then
+  looks like a hang;
   fuzz target `fuzz_serial_board` (whole command over a port's bytes),
   findings `runtime/test/fuzz/serial_board/`.
   smlm's release = `project(VERSION)` in `runtime/CMakeLists.txt`. New
