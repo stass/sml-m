@@ -57,15 +57,15 @@ A firmware is linked with a fixed arena for the engine, as large as the link let
 
 A program that states no size is given, for each heap, its share or what the arena has left (section 12, "What a board gives a shared heap"). The figures below follow from the sizes of section 16 and are replaced by the loader's own once the check on QEMU prints them ("Verification").
 
-**In the 110 KiB.** A program of one process that states no size reserves 99,784 bytes and the engine's tables some 2 KB (section 16), which fits: it has its whole share, 84,480 bytes of heap. The largest program that states none, with nine processes, needs about 116 KB at its shares and gets about 7.5 KB a heap in place of 8,192.
+**In the 110 KiB.** A program of one process that states no size reserves 99,784 bytes and the engine's tables some 2 KB (section 16), which fits: it has its whole share, 84,480 bytes of heap. The largest program that states none, with nine processes, needs about 116 KB, and its shares are the least heap already, so it does not fit and states its heaps.
 
-**In the 80 KiB.** A program of one process gets a heap of about 66 KB, and each of nine about 4.4 KB. `smlm run` says so when the program starts.
+**In the 80 KiB.** A program of one process gets a heap of about 66 KB, one of three about 17 KB each, and one of four about 11 KB each. From five processes on the least heap of each does not fit, or barely, and the program states its heaps. `smlm run` says what the board gave when the program starts.
 
 **A stated heap** is reserved as stated or refused: the firmware without the radio admits one of up to about 94 KB for a program of one process, and the one with it up to about 66 KB.
 
-**The least that runs** is small: `blink` runs in an arena of 8 KiB with a stack of 1 KB and a heap of 2 KB, which is the floor (section 16).
+**The least that runs** is small: `blink` runs in an arena of 8 KiB with a stack of 1 KB and a heap of 2 KB, both stated (section 16).
 
-**A program that does not fit is refused at its load**, which for a program that leaves its heaps out happens only where the arena does not hold them at the floor; `smlm run` names the largest size in the project file, with the line where a smaller one goes (section 28). Nothing on the board changes but the slot.
+**A program that does not fit is refused at its load**, which for a program that leaves its heaps out happens only where the arena does not hold them at the least heap; `smlm run` names the largest size in the project file, with the line where a smaller one goes (section 28). Nothing on the board changes but the slot.
 
 **Which firmware is on the board** a program finds out by its needs. In the firmware without the radio, a program that asks for `BLUETOOTH` is refused as for any name that the board does not have.
 
@@ -78,7 +78,7 @@ Of the examples in the repository:
 | `button`, `candle`, `color_lamp` | No: they need a strip of color LEDs, whose driver this port does not have |
 | `lamp`, `rgb_lamp` | No: they need a wave |
 
-**What the firmware without the radio is for.** The firmware with the radio runs every program that the other runs, with less heap. What the other adds is 18 KB of heap for a program of one process that states nothing, a stated heap of up to about 94 KB where the radio leaves 66, and 108 KiB less flash, which no program sees. It costs a second file to build, test and offer, and a person's choice between two files before the first program. So it earns its place only for a program that needs more than 66 KB of heap and no radio. Whether one file, with the radio, is enough for this board is the owner's to decide (tracker `microbit_one_firmware`); both are built until then.
+**What the firmware without the radio is for.** The firmware with the radio runs the examples and the programs of a few processes that state nothing, with less heap. It does not run everything that the other runs: a stated heap above about 66 KB and up to about 94, a program of more than about four processes that states nothing, and one whose sizes beside the heap pass what the 80 KiB hold fit the larger arena alone. To a program of one process that states nothing the other adds 18 KB of heap, and it has 108 KiB less flash, which no program sees. It costs a second file to build, test and offer, and a person's choice between two files before the first program. Whether one file, with the radio, is enough for this board is the owner's to decide, with the list of the programs that lose their admission by it, which the check below makes (tracker `microbit_one_firmware`); both are built until then.
 
 **Rejected**: one firmware without the radio alone, which keeps Bluetooth from a board that has it; and a smaller default for all boards, which takes a heap away from programs on boards that have the room.
 
@@ -113,7 +113,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 
 - **The table**, on a host: each name against the pad of the published pinout; an output's levels and ends; the pulls that each input admits; and no output at a button.
 - **The firmware without the radio**, on a host, by the ready-made firmware's test: loads, a stop, the watchdog, power lost at each write, and a program that asks for the radio refused.
-- **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena of each firmware, beside a larger table, at every run of `make zephyr-qemu`: in the larger it has its share, and in the smaller a grant, which the check prints and holds to the largest heap that fits. `blink` with nothing stated runs in an arena of 8 KiB, and is refused for memory in one that is a word short of what its floor needs. Seed: a loader that reserves every shared heap at its share; the program is refused in the smaller arena.
+- **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena of each firmware, beside a larger table, at every run of `make zephyr-qemu`: in the larger it has its share, and in the smaller a grant, which the check prints and holds to the largest heap that fits. `blink` with nothing stated runs in an arena that its demand at the least heap just fills, by the loader's own statement, and is refused for memory in one that is a word short of that. The check lists the examples and the test programs that the smaller arena refuses and the larger admits. Seed: a loader that reserves every shared heap at its share; the program is refused in the smaller arena.
 - **The builds**: the bound of the engine's stack, the range of each file, the slot's place and size, the pads of the ports and the console's timer are each checked.
 - **On the board alone**: everything that is the chip's and the interface chip's. Tracker `microbit_first_run` has the list.
 

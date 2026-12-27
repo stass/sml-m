@@ -1,4 +1,4 @@
-item(id: :budget_recovery_selection_capacity, title: "spec/budget predicts the apps left out for the full catalog only", severity: :low) {
+item(id: :budget_recovery_selection_capacity, title: "spec/budget predicts the apps left out for the full catalog only", severity: :medium) {
   tag(name: :spec).
   body(text: """
     Design 10 has the build check each recovery selection the board description declares.
@@ -7,5 +7,10 @@ item(id: :budget_recovery_selection_capacity, title: "spec/budget predicts the a
     apps out is not monotone for optional apps: removing one can let an earlier optional app in
     and push a later one out. Option: a selection column on the load relations, the full
     catalog as one selection. Found by the G8a alignment of spec/budget (README, Not modeled).
+    With a shared heap's grant (design 12, "Several apps are served in the order of the load")
+    it reaches required apps too: an app left out of a selection gives the apps behind it larger
+    grants, in either memory class, and a third, required one can then be refused that the full
+    catalog admits. So the grants and the admissions are predicted for each declared recovery
+    selection, with a case of two memory classes (plan row M9d.6).
     """).
 }

@@ -3,12 +3,10 @@ item(id: :least_heap_and_floor_one_figure, title: "The least heap of a build and
   idea(name: :share_never_under_the_floor, claim: "A build that writes max(floor, share) for a shared heap, with no least heap of 8,192, needs one figure less and gives an app of seven or more slots a share that totals the default memory; settled by the reservations of the apps of seven and nine slots under both rules and the counting test of design 16",
        verdict: :untested, evidence: "").
   body(text: """
-    Design 12 keeps the least heap, 8,192 bytes, as the least share that a build writes, and adds
-    the floor, 2,048, as the least that a load gives. The first stays only so that no size moves
-    on a board with room: an app of seven or more slots has 8,192 a heap and reserves up to 116 KB.
-    With the floor in its place such an app would total the default memory like every other, and
-    design 16 would lose a figure and the sentence on apps past the shares. It moves the sizes of
-    those apps and the figure of the counting test for nine processes, so it waits for a moment
-    when measured figures may move.
+    A draft of design 12 kept the least heap, 8,192 bytes, as the least share that a build
+    writes, and added a floor, 2,048, as the least that a load gives. One figure of 2,048 for
+    both moves the sizes of every app of seven or more slots on a board with room, and the
+    figure of the counting test for nine processes.
     """).
+  closed(as: :superseded, note: "Design 12 and 16 have one figure the other way round: the least heap of 8,192 bytes is the least that a load gives as well, which moves no size on a board with room. A lower figure for small boards is shared_heap_floor_unmeasured.").
 }

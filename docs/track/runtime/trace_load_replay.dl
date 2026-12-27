@@ -19,7 +19,12 @@ item(id: :trace_load_replay, title: "A replay host replays no load from its reco
     - a schedule whose manifest digest is not the replay host's refused before any call
       (trace_manifest_digest_unset);
     - smlm and the an547 scripted mode reporting a schedule that loads as unsupported until
-      then.
+      then;
+    - the grant of a shared heap (design 12, "A replay is given the grant"): the writer writing
+      its input record at the capacity phase, the replaying load taking the recorded figure in
+      place of its own decision, held to the image's range, with the two cases of design 12's
+      verification, a 64-bit trace replayed by a 32-bit build and the reverse
+      (specs_lag_board_given_heap, replay_refuses_tight_load_on_larger_build).
     Deferred to the replay, which the reader does not check: a storage record's arena_class
     against init's arena_classes (a class the host supplied no arena of), and a grant's
     policy_item whose target is not zero. Both go to the reader as out_of_configuration and

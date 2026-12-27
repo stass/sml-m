@@ -1,0 +1,21 @@
+item(id: :replay_refuses_tight_load_on_larger_build, title: "A replay by a build with larger structures refuses a load that the recording build fitted tightly", severity: :medium) {
+  idea(name: :replay_room_follows_the_record, claim: "A capacity outcome recorded as an observation, admitted with this grant or refused for memory, and a replay host that gives its engine room for its own larger structures beyond the recorded configuration, bounded by a factor of the configuration, replays a 32-bit board's trace on a 64-bit host; settled by the trace of a program that states nothing in the micro:bit's 80 KiB, replayed by smlm on a 64-bit host",
+       verdict: :untested, evidence: "").
+  body(text: """
+    A reservation counts the runtime's own structures of each process, whose sizes follow the
+    width of a pointer (runtime/src/process_block.c), against the configuration's room, which
+    a trace records in bytes. A replay makes its engine with the recorded configuration
+    (design 17, "Replaying"), so a build with larger structures refuses for memory a load that
+    the recording build held with less to spare than the difference, and reports a divergence
+    at the load.
+    With stated sizes that takes a board filled nearly to its last byte. With a shared heap's
+    grant (design 12, "A replay is given the grant") it is every load on a board that is short:
+    the grant is the largest heap that fits, so nothing is to spare, and the trace of a
+    micro:bit beside its radio does not replay on a 64-bit host. A build with the board's
+    sizes, the 32-bit host build among them where its structures are the board's, replays it.
+    Design 12 records the grant as an input, so the failure is a refusal at the load and never
+    a heap that differs in silence. Making the replay work is the idea above: it changes what
+    holds a replaying engine to its room (design 14, "Reservation") and what bounds the memory
+    of a replay host against a schedule, which is untrusted.
+    """).
+}

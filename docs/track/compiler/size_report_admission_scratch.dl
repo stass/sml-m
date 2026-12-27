@@ -4,5 +4,8 @@ item(id: :size_report_admission_scratch, title: "The size report's figure of adm
     exactly what admission takes for it. An image with a schema section needs at least 4,480 bytes
     in all (SMLM_SCHEMAS_SCRATCH_BYTES of the runtime's schemas.h), so a reader who sizes a host's
     buffer by the report gives too little. The report states both, or names what it counts.
+    The same calculation, scratch_need of the runtime's admission, bounds how far a shared heap's
+    grant falls short of what a board keeps (grant_short_by_working_memory), and the planning
+    report's grants count it for each load (design 16).
     """).
 }

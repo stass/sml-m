@@ -11,6 +11,10 @@ item(id: :budget_load_order_rest, title: "spec/budget's load model: untested rec
       optional sensor too big; an uncapped admitted app under a tiny host_window; a left-out
       capped app; a recovery selection with an optional sender).
     - The order of the several bindings one entry completes is not stated (README, Findings 36).
+    - With a shared heap's grant (design 12) an app that was left out is admitted with less and
+      can keep out an optional entry behind it: a case of it, and one of a load that fails
+      after its reservation and gives everything back, so that the next entry's grant is as
+      without it.
     - Q (`turn_size`) is copied from spec/isa as a design constant, while spec/sched takes a
       quantum as a case fact: one source for both (README, Findings 37).
     - load_rule names are checked in one direction only: the declaration rules

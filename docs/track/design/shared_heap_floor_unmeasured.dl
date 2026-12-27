@@ -1,20 +1,22 @@
-item(id: :shared_heap_floor_unmeasured, title: "The floor of a shared heap is 2,048 bytes on the word of a blink and the first hour's programs", severity: :medium) {
+item(id: :shared_heap_floor_unmeasured, title: "A floor under the least heap for a shared heap is unmeasured, and a board whose arena is under about 13 KB runs no program that states nothing", severity: :low) {
   tag(name: :hypothesis).
   idea(name: :floor_of_2048_runs_the_small_programs, claim: "Every example and every program of the first hour, and at least half of the 37 benchmark programs, run to their end with a heap of 2,048 bytes; settled by building each with heap_space_bytes = 2048 and with 4096 and running it on a host, as the least sizes of design 16 were found",
        verdict: :untested, evidence: "").
   body(text: """
-    Design 16 ("The floor of a shared heap") sets the least heap that a load gives a slot whose
-    class leaves its heap out, below which the app is refused. Known: blink runs with a heap of
-    2,048 and a stack of 1,024 in an arena of 8 KiB; the first hour's programs need at most 160
-    bytes of heap and the 16 classes of the test apps at most 608; 23 of the 37 benchmark
-    programs run at 4,096 and 28 at 8,192. Not known: how many run at 2,048, and what the
-    examples need.
-    The figure decides which boards run a program that states nothing. A program of one process
-    needs an arena of about 6.5 KB at a floor of 2,048, about 9 KB at 4,096 and about 13 KB at
-    8,192; 117 of the 871 boards of the catalog have at most 64 KB of RAM in all. A lower floor
-    admits more boards and lets more programs start that then end with HeapLimit, whose line says
-    what the board gave; a higher one refuses them at the load.
-    Plan row F1.7j records the count. If few programs run at 2,048, raise the figure in
-    spec/budget and design 16 to the least at which the examples run.
+    Design 12 ("What a board gives a shared heap") and design 16 ("The least heap is also the
+    least that a board gives") have one figure, 8,192 bytes: no build writes a share under it
+    and no load gives a heap under it. A program of one process that states nothing therefore
+    needs an arena of about 13 KB, and an app of seven or more slots gives nothing.
+    A second figure for the load alone, a floor of 2,048 or 4,096, would run such a program in
+    about 6.5 or 9 KB. Known: blink runs with a heap of 2,048 and a stack of 1,024, both
+    stated, in an arena of 8 KiB; the first hour's programs need at most 160 bytes of heap and
+    the 16 classes of the test apps at most 608; 23 of the 37 benchmark programs run at 4,096
+    and 28 at 8,192. Not known: how many run at 2,048, what the examples need, and what a
+    firmware leaves of 16, 20 or 32 KB of RAM. 117 of the 871 boards of the catalog have at
+    most 64 KB of RAM in all; none has a port, and no arena of a board that has one is under
+    80 KiB.
+    Decide again with the first board whose arena is under about 13 KB: the count above, and
+    that board's arena. A lower floor admits more boards and lets more programs start that
+    then end with HeapLimit; the least heap refuses them at the load with the line to state.
     """).
 }

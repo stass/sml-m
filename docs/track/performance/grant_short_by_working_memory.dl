@@ -1,12 +1,15 @@
 item(id: :grant_short_by_working_memory, title: "A shared heap's grant is short by the load's working memory, which is given back after the load", severity: :low) {
   tag(name: :hypothesis).
-  idea(name: :grant_without_the_working_memory, claim: "On a board whose arena is short, placing the load's working memory where the heap will be, or granting after it is returned, gives a program of one process up to an eighth of its code's bytes more heap; settled by the grant with and without it for the largest example in the micro:bit's arena of 80 KiB",
+  idea(name: :grant_without_the_working_memory, claim: "On a board whose arena is short, placing the load's working memory where the heap will be, or granting after it is returned, gives a program of one process up to 4,480 bytes more heap where its image has message schemas; settled by the grant with and without it for the largest example in the micro:bit's arena of 80 KiB, against what the ownership and the order of the two reservations cost",
        verdict: :untested, evidence: "").
   body(text: """
     Design 12 ("A shared heap at a load") judges whether a heap fits by the reservation's own
-    test, which counts admission's working memory while the load holds it: 512 bytes for an
-    image whose largest function has 4 KiB, never more than an eighth of the code. Those bytes
-    are free once the load has ended and no heap has them. Small beside a grant of 66 KB;
-    it matters on a board of 16 KB, if at all.
+    test, which counts admission's working memory while the load holds it: the larger of the
+    map of the image's longest function, 512 bytes for one of 4 KiB, and, where the image has
+    message schemas, the 4,480 bytes of the pass over them (SMLM_SCHEMAS_SCRATCH_BYTES,
+    scratch_need in runtime/src/admission.c). Those bytes are free once the load has ended and
+    no heap has them: 5 percent of the micro:bit's 80 KiB, a third of an arena of 13 KB.
+    Nothing is designed for it; the size report's figure of the same memory is
+    size_report_admission_scratch.
     """).
 }
