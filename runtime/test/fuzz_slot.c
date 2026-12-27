@@ -134,7 +134,8 @@ put_refusal(writer_t *w, const smlm_slot_report_t *report)
 static void
 put_app(writer_t *w, const smlm_slot_report_t *report)
 {
-	put(w, "app %s\n", app_state_word(report->app));
+	put(w, "app %s %08" PRIx32 "\n", app_state_word(report->app),
+	    report->given_heap_bytes);
 	for (uint32_t i = 0; i < report->process_count; i++)
 		put_process(w, &report->processes[i]);
 }

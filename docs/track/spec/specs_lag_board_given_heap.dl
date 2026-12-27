@@ -1,9 +1,9 @@
-item(id: :specs_lag_board_given_heap, title: "spec/budget, spec/slot and spec/trace know no heap that the load settles, and design 12 has the load grant the most that fits of a shared one", severity: :medium) {
+item(id: :specs_lag_board_given_heap, title: "spec/budget and spec/trace know no heap that the load settles, and design 12 has the load grant the most that fits of a shared one", severity: :medium) {
   tag(name: :spec).
   body(text: """
     Design 12 ("What a board gives a shared heap"), design 10 ("Process classes", "The load in
-    a trace"), design 16 ("The grants of a planning report are the loader's") and design 28
-    ("What the firmware says"). Align once, with the plan rows named:
+    a trace"), design 16 ("The grants of a planning report are the loader's"). Align once, with
+    the plan rows named:
     spec/budget (M9d.6, with the real structure sizes): a relation for the grant of each app in
     the load's order, for the full catalog and each recovery selection
     (budget_recovery_selection_capacity), defined by the ledger's own demand (the grant fits,
@@ -14,12 +14,10 @@ item(id: :specs_lag_board_given_heap, title: "spec/budget, spec/slot and spec/tr
     broken sample for a grant a word short and for one made in the catalog's order. Until then
     the ledger's process_block, which multiplies the lines of a process by its slots with no
     padding of a block, predicts no grant.
-    spec/slot (F1.7i): the app's line gains the grant, in bytes, zero for an app that states
-    every heap; its cases, and the values that a reader refuses as a damaged report.
     spec/trace (with trace_load_replay): an input record of a load with the entry's number and
     the grant, written at the capacity phase of an entry with a shared heap; the reader's
     grammar places at most one after the entry's storage record; a replay takes it as given.
-    The figure's name in the report and the trace is to follow the health's, given_heap_bytes,
+    The figure's name in the trace is to follow the health's and the report reader's, given_heap_bytes,
     and not `grant`, which the trace uses for a run's fuel and policy for what it allows.
     """).
 }

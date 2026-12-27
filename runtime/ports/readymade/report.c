@@ -349,10 +349,12 @@ static void
 outcome_line(smlm_ready_report_t *r)
 {
 	begin(r, r->state.load);
-	if (r->state.load == SMLM_SLOT_LINE_KIND_REFUSED)
+	if (r->state.load == SMLM_SLOT_LINE_KIND_REFUSED) {
 		add_name(r, r->state.rule);
-	else if (r->state.load == SMLM_SLOT_LINE_KIND_APP)
+	} else if (r->state.load == SMLM_SLOT_LINE_KIND_APP) {
 		add_name(r, app_word(r->state.app.state));
+		add_word(r, r->state.app.given_heap_bytes);
+	}
 }
 
 static void

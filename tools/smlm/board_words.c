@@ -265,6 +265,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 	switch (o->end) {
 	case BOARD_RUNS:
 		board_say_running(to, o->program.project);
+		board_say_given(to, &o->program, &o->was, &o->report);
 		return;
 	case BOARD_CLEARED:
 		fputs("Stopped. The board has no program and starts none at "
@@ -422,15 +423,17 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    to);
 		return;
 	case BOARD_REFUSED:
-		board_say_refusal(to, o->program.project, &o->report,
+		board_say_refusal(to, &o->program, &o->report,
 		    o->chip, release);
 		return;
 	case BOARD_NOT_STARTED:
 		fputs("The board holds the program and has not said that it "
 		    "runs.\n", to);
+		board_say_given(to, &o->program, &o->was, &o->report);
 		board_say_faults(to, &o->program, &o->was, &o->report);
 		return;
 	case BOARD_PROGRAM_ENDED:
+		board_say_given(to, &o->program, &o->was, &o->report);
 		board_say_faults(to, &o->program, &o->was, &o->report);
 		fputs(board_has_fault(&o->report) ?
 		    "The program stopped. The board is ready: fix the "

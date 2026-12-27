@@ -60,7 +60,7 @@ A unit's bytes are what the decision looks at: the header's fields, and whether 
 
 ## Choices this specification makes
 
-- **One number for the whole format.** `format` stands in the header and in the identity line, and changes with the slot's place, its capacity, the header or the report's lines. The identity line alone keeps its shape in every format.
+- **One number for the whole format.** `format` stands in the header and in the identity line, and changes with what a writer must know before it writes: the slot's place, its capacity or the header. The identity line keeps its shape in every format.
 - **The whole unit counts.** Erased flash follows a present header, and a unit with any other byte is foreign, so each state has one form.
 - **An image of no bytes is present.** The loader refuses it by its own rules, so the decision has no lower bound of its own.
 - **A line's tag says the state or the outcome,** rather than a field of it, so the order of a report is one relation over tags, and a line that contradicts another has no place: a process that never ended has no line about its end, and a holder needs a need.

@@ -85,6 +85,7 @@ typedef struct desk {
 	const char		*app_later;	/* and once the radio changed */
 	const char *const	*radio;		/* the lines, each a while on */
 	bluetooth_image_t	bluetooth;	/* what the program asks */
+	shared_heap_t		heap;		/* and what it shares */
 	bool			fails;		/* any program hangs the firmware */
 	bool			deaf;		/* no request is heard */
 	int64_t			due;		/* the next start, line or reset */

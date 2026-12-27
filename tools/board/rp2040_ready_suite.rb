@@ -126,14 +126,16 @@ module Rp2040Ready
   module_function
 
   # The report must be exactly these lines after the identity line and before the
-  # closing one.
+  # closing one; a pattern stands for a line with a figure that the board settles.
   def says(*want)
     lambda do |lines, _|
       return "no whole report: #{lines.inspect}" unless lines && lines.last == "end" && lines.first.match?(IDENTITY)
 
-      lines[1...-1] == want ? nil : "it says #{lines[1...-1].inspect}"
+      match?(want, lines[1...-1]) ? nil : "it says #{lines[1...-1].inspect}"
     end
   end
+
+  def match?(want, lines) = want.size == lines.size && want.zip(lines).all? { |line, said| line === said }
 
   IDENTITY = /\Asmlmicro 00000001 [0-9.]+ KB2040\z/
 
@@ -161,16 +163,19 @@ module Rp2040Ready
     end
   end
 
+  # The app's line, whatever heap the board gave.
+  def app(state) = /\Aapp #{state} \h{8}\z/
+
   LIVE = "process 00000000 00000000 live 00000000 00000000"
 
   # The last lines of a program whose one process has ended, faults times by a fault.
-  def stopped(faults) = ["app stopped", format("process 00000000 00000000 stopped 00000000 %08x", faults)]
+  def stopped(faults) = [app("stopped"), format("process 00000000 00000000 stopped 00000000 %08x", faults)]
 
   def faults(image)
     lambda do |lines, _|
       return "no whole report: #{lines.inspect}" unless lines && lines.last == "end"
 
-      lines[1, 3] == [present(image), *stopped(1)] && lines[4..]&.join("\n")&.match?(/\Afaulted divide_by_zero \h{8}\nend\z/) ? nil :
+      match?([present(image), *stopped(1)], lines[1, 3]) && lines[4..]&.join("\n")&.match?(/\Afaulted divide_by_zero \h{8}\nend\z/) ? nil :
         "it says #{lines.inspect}"
     end
   end
@@ -180,7 +185,7 @@ module Rp2040Ready
     damaged = lamp.dup.tap { |bytes| bytes.setbyte(bytes.bytesize / 2, bytes.getbyte(bytes.bytesize / 2) ^ 1) }
     other = lamp.dup.tap { |bytes| bytes.setbyte(4, bytes.getbyte(4) + 1) }
     longest = lamp.ljust(slot.capacity, "\0")
-    running = says(present(lamp), "app running", LIVE)
+    running = says(present(lamp), app("running"), LIVE)
     empty = says("none")
     path = ->(name) { File.join(images, "#{name}.img") }
     # Programs that state no size: two that fault under the least heap, and one that is
@@ -206,7 +211,7 @@ module Rp2040Ready
       Case.new(name: "a program that opened the console and does not read", slot: slot.holding(crowd), seconds: 12, mute: true,
                expect: toggles(100..200)),
       Case.new(name: "a program that spins", firmware: "ready", slot: slot.holding(spin), seconds: 10,
-               expect: says(present(spin), "app running", LIVE)),
+               expect: says(present(spin), app("running"), LIVE)),
       Case.new(name: "a program that faults at every start", slot: slot.holding(fault), seconds: 10, expect: faults(fault)),
       Case.new(name: "a program that faults, power on again", expect: faults(fault)),
       Case.new(name: "the firmware itself faults", firmware: "ready_seed_fault", slot: slot.holding(lamp), alone: true,
@@ -218,7 +223,7 @@ module Rp2040Ready
       Case.new(name: "smlm run, a lamp after the firmware's file", smlm: [["run", path["lamp"]], /^Running\. It starts by itself/, true], expect: running),
       Case.new(name: "smlm run, a pin that the board lacks", smlm: [["run", path["blink_D77_none_main"]], /refused the program: request_finds_no_entry, need 0\. It has: D0 /, false],
                expect: refuses_the_pin(unknown)),
-      Case.new(name: "smlm run, a program that spins", smlm: [["run", path["spin"]], /^Running\./, true], expect: says(present(spin), "app running", LIVE)),
+      Case.new(name: "smlm run, a program that spins", smlm: [["run", path["spin"]], /^Running\./, true], expect: says(present(spin), app("running"), LIVE)),
       Case.new(name: "smlm run, a program that faults", smlm: [["run", path["fault"]], /process 0 stopped: it divided by zero \(DivideByZero\), at code offset \d+\.\n/, false],
                expect: faults(fault)),
       *ending,

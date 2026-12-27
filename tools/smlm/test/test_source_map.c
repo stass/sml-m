@@ -113,10 +113,11 @@ test_refused(smlm_unit_t *unit)
 
 /*
  * Whether fault, of the class of index 0 with the project, is said so.  The
- * image states heap as the share of the app where the project leaves it out.
+ * image states heap as the share of the app where the project leaves it out, of
+ * which a board gave given, or 0 for a host.
  */
 static bool
-says_of(uint32_t heap, smlm_isa_fault_t kind, uint32_t offset,
+says_of(uint32_t heap, uint32_t given, smlm_isa_fault_t kind, uint32_t offset,
     const project_t *project, const char *words)
 {
 	uint8_t quotas[SMLM_IMAGE_APP_QUOTA_SIZE +
@@ -131,18 +132,21 @@ says_of(uint32_t heap, smlm_isa_fault_t kind, uint32_t offset,
 	    SMLM_IMAGE_APP_QUOTA_SIZE +
 	    SMLM_IMAGE_PROCESS_CLASS_HEAP_SPACE_BYTES_OFFSET);
 	fault_image_t image = { .has_debug = true, .quotas = quotas,
-	    .class_count = 1 };
+	    .class_count = project != NULL ? (uint32_t)project->class_count : 1 };
 	const fault_told_t fault = { .name_untrusted =
 	    kind == SMLM_ISA_FAULT_HEAP_LIMIT ? "heap_limit" :
 	    kind == SMLM_ISA_FAULT_STACK_LIMIT ? "stack_limit" :
 	    kind == SMLM_ISA_FAULT_REGION_LIMIT ? "region_limit" : "bounds",
-	    .process = 2, .offset = offset };
+	    .process = 2, .offset = offset, .given_heap_bytes = given };
 	char text[600] = "";
 	FILE *const f = tmpfile();
 
 	if (f == NULL ||
 	    !source_map_read(&image.lines, section, sizeof(section)))
 		return (false);
+	for (size_t i = 0; project != NULL && i < project->class_count; i++)
+		if (project->classes[i].sizes[PROJECT_HEAP].line == 0)
+			image.heap.sharing += project->classes[i].slots;
 	for (int i = 0; i < 4; i++)
 		heap_at[i] = (uint8_t)(heap >> 8 * i);
 	fault_say(f, &image, project, &fault);
@@ -161,7 +165,7 @@ static bool
 says(smlm_isa_fault_t kind, uint32_t offset, const project_t *project,
     const char *words)
 {
-	return (says_of(8192, kind, offset, project, words));
+	return (says_of(8192, 0, kind, offset, project, words));
 }
 
 /*
@@ -171,7 +175,7 @@ says(smlm_isa_fault_t kind, uint32_t offset, const project_t *project,
 static void
 test_shared_heap(smlm_unit_t *unit)
 {
-#define	STOPPED	"b\\\\sml:3: the process main stopped: it ran out of heap "	\
+#define	STOPPED	"b\\\\sml:3: the process main stopped: it ran out of memory "	\
 	"(HeapLimit).\n"
 	project_class_t classes[] = {
 		{ .slots = 1, .name_untrusted = "main" },
@@ -181,28 +185,61 @@ test_shared_heap(smlm_unit_t *unit)
 	project_t project = { .file_untrusted = "blink.toml",
 	    .classes = classes, .class_count = 1 };
 
-	SMLM_CHECK(unit, says_of(88480, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
-	    STOPPED "Its heap is 88480 bytes, the default for 1 process. "
+	SMLM_CHECK(unit, says_of(88480, 0, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
+	    STOPPED "It had 86 KB for its data, the usual size for 1 process. "
 	    "To try more, if the board has room, add to blink.toml:\n"
 	    "    [[process]]\n    heap_space_bytes = 176960\n"));
 	project.class_count = 2;
 	classes[0].line = 2;
-	SMLM_CHECK(unit, says_of(16868, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
-	    STOPPED "Its heap is 16868 bytes, the default for each of 4 "
+	SMLM_CHECK(unit, says_of(16868, 0, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
+	    STOPPED "It had 16 KB for its data, the usual size for each of 4 "
 	    "processes. To try more, if the board has room, add to the table "
 	    "on line 2 of blink.toml:\n    heap_space_bytes = 33736\n"));
 	/* A class that states its heap shares nothing. */
 	project.class_count = 3;
 	classes[1].sizes[PROJECT_HEAP].line = 8;
-	SMLM_CHECK(unit, says_of(8192, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
-	    STOPPED "Its heap is 8192 bytes, the default for each of 3 "
+	SMLM_CHECK(unit, says_of(8192, 0, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
+	    STOPPED "It had 8 KB for its data, the usual size for each of 3 "
 	    "processes. To try more, if the board has room, add to the table "
 	    "on line 2 of blink.toml:\n    heap_space_bytes = 16384\n"));
 	classes[0].sizes[PROJECT_HEAP].line = 3;
-	SMLM_CHECK(unit, says_of(8192, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
-	    STOPPED "Its heap is 8192 bytes. To try more, if the board has "
+	SMLM_CHECK(unit, says_of(8192, 0, SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
+	    STOPPED "It had 8 KB for its data. To try more, if the board has "
 	    "room, change line 3 of blink.toml:\n"
 	    "    heap_space_bytes = 16384\n"));
+}
+
+/* No line is one to try where the board gave all that it has. */
+static void
+test_short_board(smlm_unit_t *unit)
+{
+	project_class_t classes[] = {
+		{ .slots = 1, .name_untrusted = "main" },
+		{ .slots = 1, .line = 7, .name_untrusted = "worker" },
+	};
+	project_t project = { .file_untrusted = "blink.toml",
+	    .classes = classes, .class_count = 1 };
+
+	SMLM_CHECK(unit, says_of(88480, 69952, SMLM_ISA_FAULT_HEAP_LIMIT, 0,
+	    &project, STOPPED "It needed more than the 68 KB that this board "
+	    "could give its data. Make it keep less at once, for example a "
+	    "shorter list.\n"));
+	SMLM_CHECK(unit, says_of(88480, 88480, SMLM_ISA_FAULT_HEAP_LIMIT, 0,
+	    &project, STOPPED "It had 86 KB for its data, the usual size for 1 "
+	    "process. To try more, if the board has room, add to blink.toml:\n"
+	    "    [[process]]\n    heap_space_bytes = 176960\n"));
+	project.class_count = 2;
+	SMLM_CHECK(unit, says_of(42240, 32768, SMLM_ISA_FAULT_HEAP_LIMIT, 0,
+	    &project, STOPPED "It needed more than the 32 KB that this board "
+	    "could give its data. Make it keep less at once, or give another "
+	    "process less than 32 KB with heap_space_bytes in blink.toml.\n"));
+	/* The process states its heap, and another has what the board gave. */
+	classes[0].line = 2;
+	classes[0].sizes[PROJECT_HEAP].line = 3;
+	SMLM_CHECK(unit, says_of(42240, 32768, SMLM_ISA_FAULT_HEAP_LIMIT, 0,
+	    &project, STOPPED "It had 41 KB for its data. To try more, if the "
+	    "board has room, change line 3 of blink.toml:\n"
+	    "    heap_space_bytes = 84480\n"));
 #undef STOPPED
 }
 
@@ -217,8 +254,8 @@ test_words(smlm_unit_t *unit)
 	    "b\\\\sml:4: the process main stopped: it went past the end of "
 	    "something (Bounds), in nth, l/lsml:181, reached from main.\n"));
 	SMLM_CHECK(unit, says(SMLM_ISA_FAULT_HEAP_LIMIT, 0, &project,
-	    "b\\\\sml:3: the process main stopped: it ran out of heap "
-	    "(HeapLimit).\nIts heap is 8192 bytes, the default for 1 process. "
+	    "b\\\\sml:3: the process main stopped: it ran out of memory "
+	    "(HeapLimit).\nIt had 8 KB for its data, the usual size for 1 process. "
 	    "To try more, if the board has room, add to blink.toml:\n"
 	    "    [[process]]\n    heap_space_bytes = "
 	    "16384\n"));
@@ -235,8 +272,8 @@ test_words(smlm_unit_t *unit)
 	    "out, or the limit that the program gave the region. To try more, "
 	    "change line 5 of blink.toml:\n    scratch_bytes = 2048\n"));
 	SMLM_CHECK(unit, says(SMLM_ISA_FAULT_HEAP_LIMIT, 0, NULL,
-	    "b\\\\sml:3: the process 2 stopped: it ran out of heap "
-	    "(HeapLimit).\nIts heap is 8192 bytes. To try more, if the board "
+	    "b\\\\sml:3: the process 2 stopped: it ran out of memory "
+	    "(HeapLimit).\nIt had 8 KB for its data. To try more, if the board "
 	    "has room, write in the project file:\n    [[process]]\n    heap_space_bytes = 16384\n"));
 }
 
@@ -245,6 +282,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_refused),
 	SMLM_UNIT_CASE(test_words),
 	SMLM_UNIT_CASE(test_shared_heap),
+	SMLM_UNIT_CASE(test_short_board),
 };
 
 int

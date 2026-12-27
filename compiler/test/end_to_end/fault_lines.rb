@@ -177,7 +177,7 @@ class FaultLines
             Go n => use (self, (depth (n, 0)))
         )
     SML
-    "heap" => [<<~SML, "it ran out of heap (HeapLimit)."],
+    "heap" => [<<~SML, "it ran out of memory (HeapLimit)."],
       datatype msg = Go of int
       #{USE}
       fun keep (0, items) = List.length items

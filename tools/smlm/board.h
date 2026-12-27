@@ -354,18 +354,29 @@ void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,
     bool failed);
 
 /*
- * The next four say what a report has of the program, in the words of its
- * project file, or with project NULL in the report's own numbers.
+ * The next five say what a report has of the program, in the words of its
+ * project file, or without a project in the report's own numbers.
  */
 
 /* That the program runs, with its devices. */
 void	board_say_running(FILE *to, const project_t *project);
 
+/*
+ * That the board gave the program less than usual for its data, if it did: once, as
+ * was is all zero with the first of a command's reports, whether the program runs by
+ * then or not.
+ */
+void	board_say_given(FILE *to, const board_program_t *program,
+    const smlm_slot_report_t *was, const smlm_slot_report_t *report);
+
 /* Each process that ended by a fault, but for the ends that was has too. */
 void	board_say_faults(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 
-/* What fares() is told: the faults, and that the program runs with the first. */
+/*
+ * What fares() is told: the faults, and with the first that the program runs and what
+ * the board gave it.
+ */
 void	board_say_fares(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 
@@ -373,7 +384,7 @@ void	board_say_fares(FILE *to, const board_program_t *program,
  * Why the board refused the program; release is this smlm's own, and chip the board's,
  * NULL for one on a serial port.
  */
-void	board_say_refusal(FILE *to, const project_t *project,
+void	board_say_refusal(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *report, const board_chip_t *chip,
     const char *release);
 

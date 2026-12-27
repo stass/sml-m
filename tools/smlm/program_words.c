@@ -86,6 +86,15 @@ board_say_running(FILE *to, const project_t *project)
 		    "running.\n", to);
 }
 
+void
+board_say_given(FILE *to, const board_program_t *program,
+    const smlm_slot_report_t *was, const smlm_slot_report_t *report)
+{
+	if (was->load == 0)
+		heap_say_given(to, &program->faults.heap,
+		    report->given_heap_bytes);
+}
+
 /* ---- faults ---------------------------------------------------------------- */
 
 /*
@@ -99,12 +108,14 @@ started_again(const smlm_slot_process_t *p)
 }
 
 static void
-say_fault(FILE *to, const board_program_t *program, const smlm_slot_process_t *p)
+say_fault(FILE *to, const board_program_t *program, const smlm_slot_process_t *p,
+    uint32_t given_heap_bytes)
 {
 	const fault_told_t fault = { .name_untrusted = p->fault.untrusted,
 	    .process = p->slot, .class_number = p->class_number,
 	    .offset = p->offset, .callers = p->callers,
-	    .caller_count = p->caller_count };
+	    .caller_count = p->caller_count,
+	    .given_heap_bytes = given_heap_bytes };
 
 	fault_say(to, &program->faults, program->project, &fault);
 	if (p->state == SMLM_SLOT_PROCESS_STATE_RESTARTING ||
@@ -158,7 +169,7 @@ board_say_faults(FILE *to, const board_program_t *program,
 			    .started_again = started_again(p) },
 			    fresh - kept);
 		if (kept != 0 && fresh != 0)
-			say_fault(to, program, p);
+			say_fault(to, program, p, report->given_heap_bytes);
 	}
 }
 
@@ -169,6 +180,7 @@ board_say_fares(FILE *to, const board_program_t *program,
 	/* The first of a command's reports says that the program runs at all. */
 	if (was->load == 0)
 		board_say_running(to, program->project);
+	board_say_given(to, program, was, report);
 	board_say_faults(to, program, was, report);
 }
 
@@ -271,16 +283,18 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 	fputc('\n', to);
 }
 
-/*
- * The program is too large for the board.  The report has no figure, so the
- * line is that of the size that takes the most, with every process of its class.
- */
-static void
-say_memory(FILE *to, const project_t *project)
+/* The memory of a project that takes the most, with every process of its class. */
+typedef struct largest_size {
+	const project_class_t	*class;		/* NULL: there is none */
+	project_size_key_t	key;
+} largest_size_t;
+
+/* Of more than floor bytes, and with stated only of the sizes that the file states. */
+static largest_size_t
+largest_size(const project_t *project, bool stated, uint64_t floor)
 {
-	const project_class_t *class = NULL;
-	project_size_key_t key = PROJECT_STACK;
-	uint64_t most = 0;
+	largest_size_t largest = { .class = NULL };
+	uint64_t most = floor;
 
 	for (size_t i = 0; project != NULL && i < project->class_count; i++) {
 		for (int k = 0; k < PROJECT_SIZES; k++) {
@@ -288,28 +302,74 @@ say_memory(FILE *to, const project_t *project)
 			const uint64_t bytes = (uint64_t)c->sizes[k].bytes *
 			    c->slots;
 
-			if (bytes > most) {
+			if (bytes > most && (!stated || c->sizes[k].line != 0)) {
 				most = bytes;
-				class = c;
-				key = (project_size_key_t)k;
+				largest = (largest_size_t){ .class = c,
+				    .key = (project_size_key_t)k };
 			}
 		}
 	}
-	if (class == NULL) {
+	return (largest);
+}
+
+/*
+ * The program is too large for the board, whose load had taken the least that it
+ * may of a heap that processes share.  What the build chose is no line to change,
+ * and what takes less than those heaps would help little.
+ */
+static void
+say_shared_memory(FILE *to, const board_program_t *program)
+{
+	const shared_heap_t *const heap = &program->faults.heap;
+	const largest_size_t size = largest_size(program->project, true,
+	    (uint64_t)heap->least_bytes * heap->sharing);
+
+	heap_say_unfit(to, heap);
+	if (size.class != NULL) {
+		fprintf(to, " A smaller %s on line %" PRIu32 " of ",
+		    project_size_names[size.key],
+		    size.class->sizes[size.key].line);
+		put(to, program->project->file_untrusted);
+		fputs(" may help.\n", to);
+	} else if (heap->processes > 1) {
+		fputs(" With fewer processes, or a smaller number of slots, it may "
+		    "fit.\n", to);
+	} else {
+		fputs(" Try a board with more memory.\n", to);
+	}
+}
+
+/*
+ * The program is too large for the board.  The report has no figure, so the line is
+ * that of the largest size.
+ */
+static void
+say_memory(FILE *to, const board_program_t *program)
+{
+	const project_t *const project = program->project;
+	const largest_size_t largest = largest_size(project, false, 0);
+	const project_size_t *size;
+
+	if (program->faults.heap.sharing != 0) {
+		say_shared_memory(to, program);
+		return;
+	}
+	if (largest.class == NULL) {
 		fputs("The program needs more memory than this board has.\n",
 		    to);
 		return;
 	}
-	say_place(to, project, class->sizes[key].line);
+	size = &largest.class->sizes[largest.key];
+	say_place(to, project, size->line);
 	fprintf(to, "%s = %" PRIu32 ": the program needs more memory than this "
-	    "board has, and this is its largest size", project_size_names[key],
-	    class->sizes[key].bytes);
-	if (class->slots > 1)
+	    "board has, and this is its largest size",
+	    project_size_names[largest.key], size->bytes);
+	if (largest.class->slots > 1)
 		fprintf(to, ", for each of %" PRIu32 " processes",
-		    class->slots);
-	if (class->sizes[key].line == 0) {
+		    largest.class->slots);
+	if (size->line == 0) {
 		fputs(". The file leaves it out in the process ", to);
-		put(to, class->name_untrusted);
+		put(to, largest.class->name_untrusted);
 	}
 	fputs(".\n", to);
 }
@@ -351,16 +411,17 @@ say_numbers(FILE *to, const smlm_slot_report_t *report)
 }
 
 void
-board_say_refusal(FILE *to, const project_t *project,
+board_say_refusal(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *report, const board_chip_t *chip, const char *release)
 {
+	const project_t *const project = program->project;
 	const project_need_t *const need = report->has_need ?
 	    need_of(project, report->need) : NULL;
 
 	if (need != NULL)
 		say_need(to, project, need, report);
 	else if (is_rule(report, SMLM_SLOT_RULE_MEMORY))
-		say_memory(to, project);
+		say_memory(to, program);
 	else if (is_rule(report, SMLM_SLOT_RULE_IMAGE) ||
 	    is_rule(report, SMLM_SLOT_RULE_UNSUPPORTED))
 		say_unfit(to, report, chip, release);

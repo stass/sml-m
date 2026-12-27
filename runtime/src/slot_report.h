@@ -86,9 +86,10 @@ struct smlm_slot_radio {
  * the kind of the line that gives the load's outcome, damaged, refused or app.
  * A refused image has rule and, if has_need, need; held_by is then holder,
  * with the need holder, or reserved, or 0 when the refusal is not of a thing
- * in use; and names are the board's.  An admitted app has app and its
- * processes, of which the board left left_out unsaid.  radio is said whatever
- * the slot holds.  A member that the report did not state is zero.
+ * in use; and names are the board's.  An admitted app has app, its processes, of
+ * which the board left left_out unsaid, and given_heap_bytes, the heap of each
+ * process whose class leaves its size to the board, zero where none does.  radio
+ * is said whatever the slot holds.  A member that the report did not state is zero.
  */
 typedef struct smlm_slot_report smlm_slot_report_t;
 
@@ -106,6 +107,7 @@ struct smlm_slot_report {
 	uint32_t		name_count;
 	smlm_slot_text_t	names[SMLM_SLOT_REPORT_NAMES];
 	smlm_slot_app_state_t	app;
+	uint32_t		given_heap_bytes;
 	uint32_t		process_count;
 	smlm_slot_process_t	processes[SMLM_SLOT_REPORT_PROCESSES];
 	uint32_t		left_out;

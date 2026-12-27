@@ -416,7 +416,8 @@ each test's comment names its seed).
   `compiler/lib/code/debug_section.ml` over `Place.reached_by` (a place's
   call even where built in place; `Place.chain` = what a stop shows, less);
   one reader `tools/smlm/source_map.c`, words `fault_words.c` (host `smlm` +
-  `smlm run`), tests `test_source_map`, seeds `SMLM_BOARD_SEED_*`, fuzz =
+  `smlm run`; of heaps `heap_words.c`, w/ the range a board's figure must be in),
+  tests `test_source_map`, `test_heap_words`, seeds `SMLM_BOARD_SEED_*`, fuzz =
   `fuzz_board_text`'s fourth reader; lines vs the optimizer:
   `compiler/test/end_to_end/fault_lines.rb BIN WORK`. Callers of a fault:
   `smlm_health_callers` -> report lines `caller`.
@@ -5262,7 +5263,7 @@ Run from repo root.
   reader), findings `runtime/test/fuzz/slot/`. New line kind/field: edit
   `spec/slot/slot.dl` (`line_kind`, `field_of`, `follow`), then
   `state_line()` in the reader and the writer in `fuzz_slot.c`; a change
-  of place, capacity, header or lines raises `format`. The loader over a
+  of place, capacity or header raises `format`, one of the lines does not. The loader over a
   serial port (request, frames, answers, states, mark, deadline):
   `spec/slot/loader.dl`, read with `slot.dl`, rendered into the same
   `smlm_slot.h`. Its lines, both ways, one reader + writer for board and

@@ -734,7 +734,7 @@ test_stay(smlm_unit_t *unit)
 #define	NOT_SAID	"The board has not said what became of its radio.\n"
 #define	FINDS		"A phone finds the board as \"Color lamp\".\n"
 #define	ADVERTISES	"started 3f2a 00000000\nadvertises\n"
-#define	STOPPED		"app stopped\nprocess 00000000 00000000 stopped "	\
+#define	STOPPED		"app stopped 00000000\nprocess 00000000 00000000 stopped "	\
 		"00000000 00000000\nreturned\n"
 
 static const char *const	starts[] = { "silent\n",
@@ -856,7 +856,7 @@ test_radio_of_ended(smlm_unit_t *unit)
 	}
 	lay_radio(starts, false);
 	desk.app = STOPPED;
-	desk.app_later = "app running\n";
+	desk.app_later = "app running 00000000\n";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_PROGRAM_ENDED);
 	SMLM_CHECK(unit, says("The program came to its end. The board is "
 	    "ready.\n") && says_last(FINDS));
@@ -886,7 +886,7 @@ test_radio_while_running(smlm_unit_t *unit)
 {
 	for (int i = 0; i < 4; i++) {
 		lay_radio(i / 2 == 0 ? starts : never, i % 2 != 0);
-		desk.app = "app running\n"
+		desk.app = "app running 00000000\n"
 		    "process 00000000 00000000 live 00000001 00000001\n"
 		    "faulted divide_by_zero 00000010\n";
 		desk.interrupt_at = 30 * 1000000;
@@ -901,13 +901,45 @@ test_radio_while_running(smlm_unit_t *unit)
 	}
 }
 
+/* What the board gave is said once, and a figure of no load is not believed. */
+static void
+test_given_heap(smlm_unit_t *unit)
+{
+	static const shared_heap_t heap = { .usual_bytes = 88480,
+	    .least_bytes = 8192, .sharing = 1, .processes = 1 };
+
+	lay_radio(starts, false);
+	desk.heap = heap;
+	desk.app = "app running 00011140\n";
+	desk.interrupt_at = 30 * 1000000;
+	SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
+	    sizeof(words)), BOARD_LEFT);
+	SMLM_CHECK_EQ(unit, times_said("this board has 68 KB for it."), 1);
+	desk_clear();
+
+	lay_radio(starts, false);
+	desk.heap = heap;
+	desk.app = "app running 00011142\n";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_SILENT);
+	desk_clear();
+
+	/* The look at the radio reads on by itself. */
+	lay_radio(starts, false);
+	desk.heap = heap;
+	desk.app = "app running 00011140\n";
+	desk.app_later = "app running 00011142\n";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK(unit, says_last(NOT_SAID));
+	desk_clear();
+}
+
 /* A program that ends while its radio is waited for: that is said first. */
 static void
 test_radio_of_ending(smlm_unit_t *unit)
 {
 	for (int leaves = 0; leaves < 2; leaves++) {
 		lay_radio(starts, leaves != 0);
-		desk.app = "app running\n";
+		desk.app = "app running 00000000\n";
 		desk.app_later = STOPPED;
 		SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
 		    sizeof(words)), BOARD_PROGRAM_ENDED);
@@ -1147,6 +1179,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_radio_of_ended),
 	SMLM_UNIT_CASE(test_radio_while_running),
 	SMLM_UNIT_CASE(test_radio_of_ending),
+	SMLM_UNIT_CASE(test_given_heap),
 	SMLM_UNIT_CASE(test_radio_interrupted),
 	SMLM_UNIT_CASE(test_radio_cut),
 	SMLM_UNIT_CASE(test_reader),

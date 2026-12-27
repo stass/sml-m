@@ -20,26 +20,31 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "heap_words.h"
 #include "project.h"
 #include "source_map.h"
 
 /*
  * What an image that was judged says of its faults, in the image's own bytes:
  * its lines, none where it was built without them or where what it holds of them
- * is not whole, and its quota section with the count of its process classes.
+ * is not whole, its quota section with the count of its process classes, and the
+ * heap that its processes share.
  */
 typedef struct fault_image {
 	source_map_t	lines;
 	bool		has_debug;
 	const uint8_t	*quotas;
 	uint32_t	class_count;
+	shared_heap_t	heap;
 } fault_image_t;
 
 /*
  * A fault: its name, the process and its class, and the places in the code.
  * image_untrusted is the image's file, to be named where no line of the source
- * is, or NULL.  started_again says that the engine has started the process again
- * since; only fault_say_unknown reads it.
+ * is, or NULL.  given_heap_bytes is the heap that a board gave each process that
+ * shares one, or 0 on this computer, which always gives the usual size.
+ * started_again says that the engine has started the process again since; only
+ * fault_say_unknown reads it.
  */
 typedef struct fault_told {
 	const char	*image_untrusted;
@@ -49,6 +54,7 @@ typedef struct fault_told {
 	uint32_t	offset;
 	const uint32_t	*callers;
 	uint32_t	caller_count;
+	uint32_t	given_heap_bytes;
 	bool		started_again;
 } fault_told_t;
 
@@ -66,7 +72,8 @@ void	fault_say(FILE *to, const fault_image_t *image,
 
 /*
  * The lines after it: why the image has no line for the fault, and for a size
- * that ran out what it is and what to write to try more.  None for the others.
+ * that ran out what it is and what to write to try more, or what else to do on a
+ * board that has no more to give.  None for the others.
  */
 void	fault_say_more(FILE *to, const fault_image_t *image,
     const project_t *project, const fault_told_t *fault);

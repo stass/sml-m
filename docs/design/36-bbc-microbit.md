@@ -88,7 +88,7 @@ A program that states no size is given, for each heap, its share or what the are
 
 **The least that runs** is small: `blink` runs in an arena of 8 KiB with a stack of 1 KB and a heap of 2 KB, both stated (section 16).
 
-**A program that does not fit is refused at its load**, which for a program that leaves its heaps out happens only where the arena does not hold them at the least heap; `smlm run` names the largest size in the project file, with the line where a smaller one goes (section 28). Nothing on the board changes but the slot.
+**A program that does not fit is refused at its load**, which for a program that leaves its heaps out happens only where the arena does not hold them at the least heap; `smlm run` says so, and what may help (section 28). Nothing on the board changes but the slot.
 
 **Which firmware is on the board** a program finds out by its needs. In the firmware without the radio, a program that asks for `BLUETOOTH` is refused as for any name that the board does not have.
 

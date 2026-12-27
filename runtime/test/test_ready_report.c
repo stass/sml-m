@@ -348,7 +348,8 @@ static smlm_engine_t
 three(void)
 {
 	return ((smlm_engine_t){
-	    .app = { .state = SMLM_APP_RUNNING, .processes = 3 },
+	    .app = { .state = SMLM_APP_RUNNING, .processes = 3,
+		.given_heap_bytes = 0x11140 },
 	    .processes = {
 		{ .class_index = 1, .state = SMLM_PROCESS_LIVE },
 		{ .class_index = 1, .state = SMLM_PROCESS_STOPPED,
@@ -359,7 +360,7 @@ three(void)
 	    } });
 }
 
-#define	THREE	"app running\n"						\
+#define	THREE	"app running 00011140\n"						\
 	"process 00000000 00000001 live 00000000 00000000\n"		\
 	"process 00000001 00000001 stopped 00000000 00000000\nreturned\n" \
 	"process 00000002 00000002 stopped 00000000 00000001\n"		\
@@ -378,7 +379,7 @@ test_processes(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says(&r, PRESENT THREE));
 	e = (smlm_engine_t){ .app = { .state = SMLM_APP_STOPPED } };
 	begin(&r, &start, &e, SMLM_OK);
-	SMLM_CHECK(unit, says(&r, PRESENT "app stopped\nend\n"));
+	SMLM_CHECK(unit, says(&r, PRESENT "app stopped 00000000\nend\n"));
 
 	/* More processes than a report lists. */
 	e.app.processes = PROCESSES;
@@ -543,8 +544,8 @@ test_change(smlm_unit_t *unit)
 	hear(&r, PAUSE - 1, 1, SAID);
 	SMLM_CHECK(unit, said.count == 0);
 	hear(&r, PAUSE, 1, SAID);
-	SMLM_CHECK(unit, strncmp(said.bytes, PRESENT "app stopped\n",
-	    strlen(PRESENT "app stopped\n")) == 0);
+	SMLM_CHECK(unit, strncmp(said.bytes, PRESENT "app stopped 00011140\n",
+	    strlen(PRESENT "app stopped 00011140\n")) == 0);
 	SMLM_CHECK(unit, smlm_ready_report_wake(&r, PAUSE) == SMLM_NEVER);
 	forget();
 	hear(&r, 10 * PAUSE, 1, SAID);

@@ -69,6 +69,14 @@ bool		board_is_named(const board_t *b,
 		    const smlm_slot_identity_t *identity);
 
 /*
+ * One more byte of the board's reports, as smlm_slot_reader_take() has it.  A report
+ * of the command's program is damaged if it gives the program a heap that no load of
+ * the image gives.
+ */
+smlm_slot_reading_t	board_take(const board_t *b, smlm_slot_reader_t *reader,
+			    uint8_t byte);
+
+/*
  * What a whole report says of the command.  BOARD_NOT_STARTED is of an app that
  * may still start: a later report can say more.
  */

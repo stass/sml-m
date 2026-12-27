@@ -423,6 +423,8 @@ state_line(smlm_slot_report_t *report, const line_t *line)
 		report->load = line->kind;
 		report->app = (smlm_slot_app_state_t)
 		    values[SMLM_SLOT_LINE_FIELD_APP_STATE].number;
+		report->given_heap_bytes =
+		    values[SMLM_SLOT_LINE_FIELD_APP_HEAP].number;
 		return (true);
 	case SMLM_SLOT_LINE_KIND_PROCESS:
 		return (add_process(report, values));

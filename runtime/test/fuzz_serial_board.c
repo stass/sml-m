@@ -255,7 +255,9 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	    .size = sizeof(image), .project = (flags &
 	    SMLM_FUZZ_SERIAL_BOARD_STAY) != 0 ? &project : NULL,
 	    .bluetooth = { .asks = (flags & SMLM_FUZZ_SERIAL_BOARD_RADIO) != 0,
-	    .name_untrusted = "A \x1b[2J lamp" } };
+	    .name_untrusted = "A \x1b[2J lamp" },
+	    .faults = { .heap = { .usual_bytes = 88480, .least_bytes = 8192,
+	    .sharing = 1, .processes = 1 } } };
 	board_outcome_t *const outcome = malloc(sizeof(*outcome));
 	uint8_t *const bytes = malloc(size + 1);
 	uint8_t *const said = malloc(size + 1);

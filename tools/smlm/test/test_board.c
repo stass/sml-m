@@ -26,6 +26,7 @@
 #include <unistd.h>
 
 #include "board.h"
+#include "heap_image.h"
 #include "picotool.h"
 #include "sha256.h"
 #include "slot_header.h"
@@ -119,6 +120,7 @@ typedef struct model {
 	bool		 is_reset;	/* and comes back running */
 	int64_t		 unread_at;	/* nobody reads on; 0: never */
 	char		 heard[1024];	/* the words of fares() */
+	fault_image_t	 faults;	/* what the image says of its heaps */
 } model_t;
 
 static model_t	model;
@@ -190,7 +192,7 @@ write_report(void)
 		    starts == STARTS_FOREIGN ? "\n" IDENTITY "foreign\nend\n" :
 		    starts == STARTS_DAMAGED ?
 		    "\n" IDENTITY "present @\ndamaged\nend\n" :
-		    "\n" IDENTITY "present @\napp running\nend\n";
+		    "\n" IDENTITY "present @\napp running 00000000\nend\n";
 	send(says, digest);
 }
 
@@ -669,7 +671,7 @@ command(const uint8_t *bytes, size_t size)
 		.ended = ended,
 	};
 	const board_program_t program = { .image = bytes, .size = size,
-	    .project = model.project };
+	    .project = model.project, .faults = model.faults };
 	board_outcome_t outcome;
 	char path[128];
 	FILE *f;
@@ -1158,9 +1160,9 @@ test_another_board(smlm_unit_t *unit)
 		model.answer = 1;
 		model.says = same ?
 		    "\nsmlmicro 00000001 0.1 KB2040 W\npresent @\n"
-		    "app running\nend\n" :
+		    "app running 00000000\nend\n" :
 		    "\nsmlmicro 00000001 0.1 KB20405\npresent @\n"
-		    "app running\nend\n";
+		    "app running 00000000\nend\n";
 		SMLM_CHECK_EQ(unit, load_image(),
 		    same ? BOARD_RUNS : BOARD_EXCHANGED);
 	}
@@ -1352,11 +1354,11 @@ test_stay_faults(smlm_unit_t *unit)
 	begin();
 	model.project = &stay_project;
 	model.interrupt_at = 60000;
-	model.says = "\n" IDENTITY "present @\napp running\n"
+	model.says = "\n" IDENTITY "present @\napp running 00000000\n"
 	    "process 00000000 00000000 live 00000000 00000000\n"
 	    "process 00000001 00000001 live 00000001 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
-	model.later = "\n" IDENTITY "present @\napp running\n"
+	model.later = "\n" IDENTITY "present @\napp running 00000000\n"
 	    "process 00000000 00000000 live 00000000 00000000\n"
 	    "process 00000001 00000001 stopped 00000001 00000002\n"
 	    "faulted heap_limit 00000020\nend\n";
@@ -1364,18 +1366,18 @@ test_stay_faults(smlm_unit_t *unit)
 	SMLM_CHECK(unit, heard(STAY_RUNNING
 	    "The process worker stopped: it divided by zero (DivideByZero), at "
 	    "code offset 16. It starts again; 1 so far.\n" NO_LINES
-	    "The process worker stopped: it ran out of heap (HeapLimit), at "
+	    "The process worker stopped: it ran out of memory (HeapLimit), at "
 	    "code offset 32.\n" NO_LINES));
 
 	/* A fault heard while the process waits is not said again once it runs. */
 	begin();
 	model.project = &stay_project;
 	model.interrupt_at = 60000;
-	model.says = "\n" IDENTITY "present @\napp running\n"
+	model.says = "\n" IDENTITY "present @\napp running 00000000\n"
 	    "process 00000000 00000000 live 00000000 00000000\n"
 	    "process 00000001 00000001 restarting 00000000 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
-	model.later = "\n" IDENTITY "present @\napp running\n"
+	model.later = "\n" IDENTITY "present @\napp running 00000000\n"
 	    "process 00000000 00000000 live 00000000 00000000\n"
 	    "process 00000001 00000001 live 00000001 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
@@ -1386,7 +1388,7 @@ test_stay_faults(smlm_unit_t *unit)
 
 	begin();
 	model.project = &stay_project;
-	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	model.later = "\n" IDENTITY "present @\napp stopped 00000000\n"
 	    "process 00000000 00000000 stopped 00000000 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
@@ -1398,7 +1400,7 @@ test_stay_faults(smlm_unit_t *unit)
 
 	begin();
 	model.project = &stay_project;
-	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	model.later = "\n" IDENTITY "present @\napp stopped 00000000\n"
 	    "process 00000000 00000000 stopped 00000000 00000000\nreturned\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
 	SMLM_CHECK(unit, says("The program came to its end. The board is "
@@ -1412,7 +1414,7 @@ test_restarted_returns(smlm_unit_t *unit)
 	/* The engine started the process again, which then returned. */
 	begin();
 	model.project = &stay_project;
-	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	model.later = "\n" IDENTITY "present @\napp stopped 00000000\n"
 	    "process 00000001 00000001 stopped 00000001 00000001\nreturned\n"
 	    "end\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
@@ -1425,17 +1427,17 @@ test_restarted_returns(smlm_unit_t *unit)
 	begin();
 	model.project = &stay_project;
 	model.interrupt_at = 60000;
-	model.says = "\n" IDENTITY "present @\napp running\n"
+	model.says = "\n" IDENTITY "present @\napp running 00000000\n"
 	    "process 00000001 00000001 live 00000000 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
-	model.later = "\n" IDENTITY "present @\napp running\n"
+	model.later = "\n" IDENTITY "present @\napp running 00000000\n"
 	    "process 00000001 00000001 live 00000000 00000001\n"
 	    "faulted heap_limit 00000020\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
 	SMLM_CHECK(unit, heard(STAY_RUNNING
 	    "The process worker stopped: it divided by zero (DivideByZero), at "
 	    "code offset 16.\n" NO_LINES
-	    "The process worker stopped: it ran out of heap (HeapLimit), at "
+	    "The process worker stopped: it ran out of memory (HeapLimit), at "
 	    "code offset 32.\n" NO_LINES));
 }
 
@@ -1449,10 +1451,10 @@ test_spawned_faults(smlm_unit_t *unit)
 {
 	begin();
 	model.project = &stay_project;
-	model.says = "\n" IDENTITY "present @\napp running\n"
+	model.says = "\n" IDENTITY "present @\napp running 00000000\n"
 	    "process 00000001 00000001 live 00000000 00000001\n"
 	    "faulted divide_by_zero 00000010\nend\n";
-	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	model.later = "\n" IDENTITY "present @\napp stopped 00000000\n"
 	    "process 00000001 00000001 stopped 00000000 00000004\n"
 	    "faulted divide_by_zero 00000010\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
@@ -1469,7 +1471,7 @@ test_spawned_faults(smlm_unit_t *unit)
 
 	begin();
 	model.project = &stay_project;
-	model.later = "\n" IDENTITY "present @\napp stopped\n"
+	model.later = "\n" IDENTITY "present @\napp stopped 00000000\n"
 	    "process 00000001 00000001 stopped 00000000 00000001\nreturned\n"
 	    "end\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
@@ -1517,7 +1519,7 @@ test_unplugged(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
 }
 
-#define	STAY_FAULT	"\n" IDENTITY "present @\napp running\n"		\
+#define	STAY_FAULT	"\n" IDENTITY "present @\napp running 00000000\n"		\
 	"process 00000000 00000000 stopped 00000000 00000001\n"		\
 	"faulted divide_by_zero 00000010\nend\n"
 #define	STAY_FAULTED	"The process main stopped: it divided by zero "		\
@@ -1560,11 +1562,11 @@ static void
 test_garbled_report(smlm_unit_t *unit)
 {
 	static const char *const garbled[] = {
-		"", "app running\nend\n",
-		IDENTITY "present @\napp running\n",
+		"", "app running 00000000\nend\n",
+		IDENTITY "present @\napp running 00000000\n",
 		IDENTITY "present @\napp runn\x1b[2Jing\nend\n",
-		IDENTITY "app running\nend\n",
-		IDENTITY "present 00\napp running\nend\n",
+		IDENTITY "app running 00000000\nend\n",
+		IDENTITY "present 00\napp running 00000000\nend\n",
 	};
 
 	for (size_t i = 0; i < sizeof(garbled) / sizeof(garbled[0]); i++) {
@@ -1599,7 +1601,7 @@ test_reports(smlm_unit_t *unit)
 		{ IDENTITY "present @\ndamaged\nend\n", BOARD_DAMAGED,
 		    "The program on the board is damaged. Run it again.\n" },
 		{ IDENTITY "present 00000000000000000000000000000000"
-		    "00000000000000000000000000000000\napp running\nend\n",
+		    "00000000000000000000000000000000\napp running 00000000\nend\n",
 		    BOARD_OTHER_PROGRAM,
 		    "The board holds another program than the one written. "
 		    "Run it again.\n" },
@@ -1608,11 +1610,11 @@ test_reports(smlm_unit_t *unit)
 		    "The board refused the program: device_absent, need 1. "
 		    "It has: D\\\\2 D3\nThe board runs no program until this "
 		    "is put right.\n" },
-		{ IDENTITY "present @\napp admitted\nend\n",
+		{ IDENTITY "present @\napp admitted 00000000\nend\n",
 		    BOARD_NOT_STARTED,
 		    "The board holds the program and has not said that it "
 		    "runs.\n" },
-		{ IDENTITY "present @\napp escalated\n"
+		{ IDENTITY "present @\napp escalated 00000000\n"
 		    "process 00000000 00000001 stopped 00000004 00000001\n"
 		    "faulted Div 0000001c\nend\n", BOARD_PROGRAM_ENDED,
 		    "The process 0 stopped: it ended by the fault Div, at "
@@ -1635,16 +1637,116 @@ test_reports(smlm_unit_t *unit)
 
 	/* An admitted program that then runs. */
 	begin();
-	model.says = IDENTITY "present @\napp admitted\nend\n"
-	    IDENTITY "present @\napp running\nend\n";
+	model.says = IDENTITY "present @\napp admitted 00000000\nend\n"
+	    IDENTITY "present @\napp running 00000000\nend\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
 
 	begin();
 	model.says = IDENTITY "present 00000000000000000000000000000000"
-	    "00000000000000000000000000000000\napp running\nend\n";
+	    "00000000000000000000000000000000\napp running 00000000\nend\n";
 	SMLM_CHECK_EQ(unit, stop(), BOARD_STILL_HOLDS);
 	SMLM_CHECK(unit, says("The board still holds a program. The program "
 	    "may still start at power on. Run smlm stop again.\n"));
+}
+
+/* An image of one process that shares the heap, and a report of it. */
+static heap_image_t	sharing_image;
+
+static void
+begin_sharing(void)
+{
+	static const heap_class_t one = { 1, 0 };
+
+	begin();
+	model.faults = *heap_image_lay(&sharing_image, 88480, 8192, &one, 1);
+}
+
+#define	SHARING(state, heap, process)					\
+	"\n" IDENTITY "present @\napp " state " " heap "\n"		\
+	"process 00000000 00000000 " process "end\n"
+#define	LIVE	"live 00000000 00000000\n"
+#define	FULL	"stopped 00000000 00000001\nfaulted heap_limit 00000010\n"
+#define	GAVE	"Your program usually gets 86 KB for its data, and this board "	\
+	"has 68 KB for it. If it ever needs more, it stops: then make it keep "	\
+	"less at once.\n"
+#define	RAN_OUT	"The process main stopped: it ran out of memory (HeapLimit), "	\
+	"at code offset 16.\n" NO_LINES "It needed more than the 68 KB that "	\
+	"this board could give its data. Make it keep less at once, for example "	\
+	"a shorter list.\n"
+#define	READY	"The program stopped. The board is ready: fix the program and "	\
+	"run it again.\n"
+
+/* What a board gave is said once, whatever became of the program by then. */
+static void
+test_given_heap(smlm_unit_t *unit)
+{
+	begin_sharing();
+	model.project = &stay_project;
+	model.says = SHARING("running", "00011140", LIVE);
+	model.later = SHARING("stopped", "00011140", FULL);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, heard(STAY_RUNNING GAVE));
+	SMLM_CHECK(unit, says(RAN_OUT READY));
+
+	/* It has ended before the first report, by a fault or not. */
+	begin_sharing();
+	model.project = &stay_project;
+	model.says = SHARING("stopped", "00011140", FULL);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, heard(""));
+	SMLM_CHECK(unit, says(GAVE RAN_OUT READY));
+	begin_sharing();
+	model.says = SHARING("stopped", "00011140",
+	    "stopped 00000000 00000000\nreturned\n");
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, says(GAVE "The program came to its end. The board is "
+	    "ready.\n"));
+
+	/* Nobody stays with a program of no project. */
+	begin_sharing();
+	model.says = SHARING("running", "00011140", LIVE);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, says("Running. It starts by itself whenever the board "
+	    "has power.\n" GAVE));
+
+	/* The board has room, and nothing is said of memory. */
+	begin_sharing();
+	model.project = &stay_project;
+	model.interrupt_at = 60000;
+	model.says = SHARING("running", "000159a0", LIVE);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
+	SMLM_CHECK(unit, heard(STAY_RUNNING));
+}
+
+/* A heap that no load of the image gives makes the report a damaged one. */
+static void
+test_damaged_heap(smlm_unit_t *unit)
+{
+	static const char *const damaged[] = {
+		SHARING("running", "00000000", LIVE),
+		SHARING("running", "00011142", LIVE),
+		SHARING("running", "00001ffc", LIVE),
+		SHARING("running", "000159a4", LIVE),
+		SHARING("running", "ffffffff", LIVE),
+	};
+
+	for (size_t i = 0; i < sizeof(damaged) / sizeof(damaged[0]); i++) {
+		begin_sharing();
+		model.says = damaged[i];
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_SILENT);
+	}
+	/* One where no process shares. */
+	begin();
+	model.says = SHARING("running", "00011140", LIVE);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_SILENT);
+	/* A later one, of a program that runs, is not believed either. */
+	begin_sharing();
+	model.project = &stay_project;
+	model.interrupt_at = 60000;
+	model.says = SHARING("running", "00011140", LIVE);
+	model.later = SHARING("stopped", "00011142", FULL);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
+	SMLM_CHECK(unit, heard(STAY_RUNNING GAVE));
 }
 
 static void
@@ -1784,6 +1886,8 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_reset),
 	SMLM_UNIT_CASE(test_garbled_report),
 	SMLM_UNIT_CASE(test_reports),
+	SMLM_UNIT_CASE(test_given_heap),
+	SMLM_UNIT_CASE(test_damaged_heap),
 	SMLM_UNIT_CASE(test_back_in_loader),
 	SMLM_UNIT_CASE(test_found_words),
 	SMLM_UNIT_CASE(test_command_names),

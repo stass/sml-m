@@ -1,0 +1,12 @@
+item(id: :report_readers_skip_heap_check, title: "A new reader of whole board reports in smlm can leave out the check of the shared heap's figure", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    A report whose shared heap no load of the image gives is a damaged one. smlm's
+    board_take() says so, and its four callers (three in board.c, one in serial_board.c) are
+    all the readers of whole reports today. smlm_slot_reader_take() stays callable beside it,
+    so a fifth could show the figure unchecked. A reader of the board code's own that is begun
+    with the program, or a build check that board_take() alone calls the other, would hold it
+    by construction. The range itself is no fact of spec/slot: it is the image's two figures,
+    which spec/image judges.
+    """).
+}

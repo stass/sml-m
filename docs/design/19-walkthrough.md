@@ -98,8 +98,8 @@ blink.sml:5: the process main stopped: it went past the end of something (Bounds
 The program stopped. The board is ready: fix the program and run it again.
 $ smlm run                           # with a list that grows at every tick
 Running. led is D7.
-blink.sml:6: the process main stopped: it ran out of heap (HeapLimit).
-Its heap is 88480 bytes, the default for 1 process. To try more, if the board has room, add to blink.toml:
+blink.sml:6: the process main stopped: it ran out of memory (HeapLimit).
+It had 86 KB for its data, the usual size for 1 process. To try more, if the board has room, add to blink.toml:
     [[process]]
     heap_space_bytes = 176960
 The program stopped. The board is ready: fix the program and run it again.
@@ -107,18 +107,26 @@ $ smlm stop
 Stopped. The board has no program and starts none at power on.
 ```
 
-On a board that has less room than the program's heap would take, the same program runs with the heap that the board gives, and `smlm` says so (section 12, "What a board gives a shared heap"). Here on a BBC micro:bit V2 with its radio, with an example of a figure; the board has no more to give, so the fault's line names no key to change:
+On a board that has less room than the program's data would take, the same program runs with what the board gives, and `smlm` says so (section 12, "What a board gives a shared heap"). Here on a BBC micro:bit V2 with its radio, with an example of a figure; the board has no more to give, so the fault's line names no size to try:
 
 ```
 $ smlm run
 Running. led is P0.
-This board gave the program 69952 bytes of heap. The usual size is 88480.
+Your program usually gets 86 KB for its data, and this board has 68 KB for it. If it ever needs more, it stops: then make it keep less at once.
 $ smlm run                           # with a list that grows at every tick
 Running. led is P0.
-This board gave the program 69952 bytes of heap. The usual size is 88480.
-blink.sml:6: the process main stopped: it ran out of heap (HeapLimit).
-Its heap is 69952 bytes, which is what this board gave. The usual size is 88480. The board has no more to give it.
+Your program usually gets 86 KB for its data, and this board has 68 KB for it. If it ever needs more, it stops: then make it keep less at once.
+blink.sml:6: the process main stopped: it ran out of memory (HeapLimit).
+It needed more than the 68 KB that this board could give its data. Make it keep less at once, for example a shorter list.
 The program stopped. The board is ready: fix the program and run it again.
+```
+
+A program that does not fit even so, here one with a stack stated for it, is refused:
+
+```
+$ smlm run
+This program does not fit on this board, even with only 8 KB for its data. A smaller stack_bytes on line 5 of blink.toml may help.
+The board runs no program until this is put right.
 ```
 
 Of a program that uses the radio it also says under which name a phone finds the board, about a second after the program has started; here of a lamp whose color a phone sets, on the nRF52840 Dongle, whose own LED is three waves:

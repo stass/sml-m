@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 #include "board.h"
+#include "heap_image.h"
 #include "project.h"
 #include "unit.h"
 
@@ -178,10 +179,15 @@ test_places(smlm_unit_t *unit)
 	"class 8 4 worker\nsize 10 512 stack_bytes\n"				\
 	"size 11 60000 heap_space_bytes\nsize 0 1024 scratch_bytes\n"
 
-/* The words for a report of the lines after its opening, whatever smlm's release. */
+/*
+ * The words for a report of the lines after its opening, whatever smlm's release;
+ * faults is what the image says, or NULL where that plays no part.
+ */
 static bool
-refusal(const char *places, const char *lines, const char *release)
+refusal_of(const fault_image_t *faults, const char *places, const char *lines,
+    const char *release)
 {
+	board_program_t program = { .size = 0 };
 	project_t project = { .file_untrusted = "blink.toml" };
 	smlm_slot_reader_t reader;
 	bool whole = false;
@@ -201,11 +207,21 @@ refusal(const char *places, const char *lines, const char *release)
 	for (const char *c = text; *c != '\0'; c++)
 		whole = smlm_slot_reader_take(&reader, (uint8_t)*c) ==
 		    SMLM_SLOT_READING_WHOLE;
-	board_say_refusal(f, places != NULL ? &project : NULL, &reader.report,
+	if (places != NULL)
+		program.project = &project;
+	if (faults != NULL)
+		program.faults = *faults;
+	board_say_refusal(f, &program, &reader.report,
 	    board_chip_of(USB_PRODUCT_LOADER), release);
 	keep(f);
 	project_release(&project);
 	return (whole);
+}
+
+static bool
+refusal(const char *places, const char *lines, const char *release)
+{
+	return (refusal_of(NULL, places, lines, release));
 }
 
 static void
@@ -292,6 +308,48 @@ test_refused_memory(smlm_unit_t *unit)
 	    "has.\n" NOT_UNTIL));
 }
 
+/* The load had taken the least heap already: what else there is to change. */
+static void
+test_refused_shared_memory(smlm_unit_t *unit)
+{
+	static const heap_class_t one[] = { { 1, 0 } };
+	static const heap_class_t two[] = { { 1, 0 }, { 4, 0 } };
+	static const heap_class_t some[] = { { 1, 0 }, { 4, 60000 } };
+	static const char leaves[] = "class 0 1 main\nsize 0 9000 stack_bytes\n"
+	    "size 0 88480 heap_space_bytes\n";
+	heap_image_t image;
+	const fault_image_t *faults = heap_image_lay(&image, 88480, 8192, one, 1);
+
+	SMLM_CHECK(unit, refusal_of(faults, leaves, "refused memory\n", "0.1"));
+	SMLM_CHECK(unit, says("This program does not fit on this board, even with "
+	    "only 8 KB for its data. Try a board with more memory.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal_of(faults, NULL, "refused memory\n", "0.1"));
+	SMLM_CHECK(unit, says("This program does not fit on this board, even with "
+	    "only 8 KB for its data. Try a board with more memory.\n" NOT_UNTIL));
+
+	faults = heap_image_lay(&image, 16868, 8192, two, 2);
+	SMLM_CHECK(unit, refusal_of(faults, leaves, "refused memory\n", "0.1"));
+	SMLM_CHECK(unit, says("This program does not fit on this board, even with "
+	    "only 8 KB for the data of each of its processes (at most 5). With "
+	    "fewer processes, or a smaller number of slots, it may fit.\n" NOT_UNTIL));
+
+	faults = heap_image_lay(&image, 8192, 8192, some, 2);
+	SMLM_CHECK(unit, refusal_of(faults, PLACES, "refused memory\n", "0.1"));
+	SMLM_CHECK(unit, says("This program does not fit on this board, even with "
+	    "only 8 KB for the data of each process that states no "
+	    "heap_space_bytes. A smaller heap_space_bytes on line 11 of "
+	    "blink.toml may help.\n" NOT_UNTIL));
+
+	/* A small size that the file states is not what keeps it from fitting. */
+	faults = heap_image_lay(&image, 16868, 8192, two, 2);
+	SMLM_CHECK(unit, refusal_of(faults, "class 0 1 main\n"
+	    "size 6 64 scratch_bytes\n", "refused memory\n", "0.1"));
+	SMLM_CHECK(unit, says("This program does not fit on this board, even with "
+	    "only 8 KB for the data of each of its processes (at most 5). With "
+	    "fewer processes, or a smaller number of slots, it may fit.\n"
+	    NOT_UNTIL));
+}
+
 /* Two releases that do not agree, and one that does not agree with itself. */
 static void
 test_refused_image(smlm_unit_t *unit)
@@ -313,6 +371,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_refused_device),
 	SMLM_UNIT_CASE(test_running),
 	SMLM_UNIT_CASE(test_refused_memory),
+	SMLM_UNIT_CASE(test_refused_shared_memory),
 	SMLM_UNIT_CASE(test_refused_image),
 };
 

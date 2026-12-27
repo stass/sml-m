@@ -38,6 +38,9 @@ class TestRp2040ReadySuite < Minitest::Test
     cases.find { _1.name == name }.expect.call(lines && [IDENTITY, *lines], witness)
   end
 
+  # The lines of a program that has stopped, with a heap that a board gave.
+  def stopped(faults) = ["app stopped 000159a0", R.stopped(faults).last]
+
   def digest(name) = "present #{Digest::SHA256.hexdigest("the image #{name}")}"
 
   def test_the_header_that_a_writer_puts_there
@@ -55,7 +58,7 @@ class TestRp2040ReadySuite < Minitest::Test
   end
 
   def test_a_lamp_reports_and_changes_its_pin
-    lines = [digest("lamp"), "app running", R::LIVE, "end"]
+    lines = [digest("lamp"), "app running 000159a0", R::LIVE, "end"]
     assert_nil wrong("a lamp", lines, changes: 90)
     assert_match(/changed 0 times/, wrong("a lamp", lines))
     assert_match(/it says/, wrong("a lamp", [digest("spin"), *lines[1..]], changes: 90))
@@ -63,12 +66,12 @@ class TestRp2040ReadySuite < Minitest::Test
 
   def test_a_program_that_needs_the_share_ends_without_a_fault
     name = "smlm run, words in a shared heap"
-    assert_nil wrong(name, [digest("words"), *R.stopped(0), "returned", "end"])
-    refute_nil wrong(name, [digest("words"), *R.stopped(1), "faulted heap_limit 00000008", "end"])
+    assert_nil wrong(name, [digest("words"), *stopped(0), "returned", "end"])
+    refute_nil wrong(name, [digest("words"), *stopped(1), "faulted heap_limit 00000008", "end"])
   end
 
   def test_a_fault_has_its_name_and_a_place
-    lines = [digest("fault"), *R.stopped(1), "faulted divide_by_zero 00000008", "end"]
+    lines = [digest("fault"), *stopped(1), "faulted divide_by_zero 00000008", "end"]
     assert_nil wrong("a program that faults at every start", lines)
     assert_match(/it says/, wrong("a program that faults at every start", lines - [lines[3]]))
   end

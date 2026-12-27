@@ -258,7 +258,8 @@ test_report_values(smlm_unit_t *unit)
 	    "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F"
 	    "\ndamaged\nend\n"));
 	SMLM_CHECK(unit, !reads_whole(PRESENT "app sleeping\nend\n"));
-	SMLM_CHECK(unit, !reads_whole(PRESENT "app running \nend\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000 \nend\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\nend\n"));
 }
 
 static void
@@ -299,7 +300,7 @@ test_report_processes(smlm_unit_t *unit)
 	const smlm_slot_report_t *report = &reader.report;
 	const smlm_slot_process_t *process = &report->processes[1];
 
-	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app escalated\n"
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app escalated 00011140\n"
 	    "process 00000000 00000003 live 00000000 00000000\n"
 	    "process 00000001 00000004 stopped 00000005 00000001\n"
 	    "faulted divide_by_zero 0000001c\ncaller 00000024\ncaller 00000008\n"
@@ -308,6 +309,7 @@ test_report_processes(smlm_unit_t *unit)
 	    "end\n"), SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, report->load, SMLM_SLOT_LINE_KIND_APP);
 	SMLM_CHECK_EQ(unit, report->app, SMLM_SLOT_APP_STATE_ESCALATED);
+	SMLM_CHECK_EQ(unit, report->given_heap_bytes, 0x11140);
 	SMLM_CHECK_EQ(unit, report->process_count, 4);
 	SMLM_CHECK_EQ(unit, report->left_out, 0);
 	SMLM_CHECK_EQ(unit, report->processes[0].end, 0);
@@ -324,19 +326,19 @@ test_report_processes(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, process->callers[1], 0x08);
 	SMLM_CHECK_EQ(unit, report->processes[3].end,
 	    SMLM_SLOT_LINE_KIND_ENDED);
-	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
 	    "process 00000000 00000000 stopped 00000000 00000001\n"
 	    "faulted bounds 0000001c\ncaller 00000001\ncaller 00000002\n"
 	    "caller 00000003\ncaller 00000004\ncaller 00000005\nend\n"));
 	/* A fault is one of those that its slot counts. */
-	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
 	    "process 00000000 00000000 stopped 00000000 00000000\n"
 	    "faulted bounds 0000001c\nend\n"));
 	/* No slot stands twice, and none is left out of a report with room. */
-	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
 	    "process 00000001 00000000 live 00000000 00000000\n"
 	    "process 00000001 00000000 live 00000000 00000000\nend\n"));
-	SMLM_CHECK(unit, !reads_whole(PRESENT "app running\n"
+	SMLM_CHECK(unit, !reads_whole(PRESENT "app running 00000000\n"
 	    "process 00000000 00000000 live 00000000 00000000\nmore 00000005\n"
 	    "end\n"));
 }
@@ -348,7 +350,7 @@ test_report_radio(smlm_unit_t *unit)
 	static smlm_slot_reader_t reader;
 	const smlm_slot_radio_t *radio = &reader.report.radio;
 
-	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app stopped\n"
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "app stopped 00000000\n"
 	    "started 3f2a 00000102\nconnected\noutstanding\nend\n"),
 	    SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, radio->state, SMLM_SLOT_LINE_KIND_STARTED);
@@ -386,7 +388,7 @@ test_report_order(smlm_unit_t *unit)
 
 	SMLM_CHECK_EQ(unit, read_report(&reader, IDENTITY "end\n"),
 	    SMLM_SLOT_READING_BROKEN);
-	SMLM_CHECK_EQ(unit, read_report(&reader, IDENTITY "none\napp running\n"),
+	SMLM_CHECK_EQ(unit, read_report(&reader, IDENTITY "none\napp running 00000000\n"),
 	    SMLM_SLOT_READING_BROKEN);
 	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "end\n"),
 	    SMLM_SLOT_READING_BROKEN);
@@ -450,7 +452,7 @@ add_processes(char *text, size_t length, unsigned count)
 static void
 test_report_most_processes(smlm_unit_t *unit)
 {
-	static const char start[] = PRESENT "app running\n";
+	static const char start[] = PRESENT "app running 00000000\n";
 	static char text[SMLM_FUZZ_SLOT_TEXT];
 	static smlm_slot_reader_t reader;
 	size_t length;
@@ -509,7 +511,7 @@ fuzz_around(uint8_t reader, const void *text, size_t length)
 static void
 test_fuzz_promises(smlm_unit_t *unit)
 {
-	const char *report = PRESENT "app running\n"
+	const char *report = PRESENT "app running 00000000\n"
 	    "process 00000000 00000003 live 00000000 00000001\n"
 	    "faulted bounds 0000001c\nend\n"
 	    PRESENT "refused in_use\nneed 00000002\nname GP0\nend\n"

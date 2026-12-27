@@ -270,7 +270,7 @@ say_report(void)
 		}
 		say("\n");
 		say(!whole_program(&program) ? "damaged\n" :
-		    desk.app == NULL ? "app running\n" :
+		    desk.app == NULL ? "app running 00000000\n" :
 		    desk.app_later != NULL && desk.now >= desk.started_at +
 		    RADIO_US ? desk.app_later : desk.app);
 		break;
@@ -695,7 +695,8 @@ desk_command(const uint8_t *image, size_t size, const project_t *project,
     char *out, size_t room)
 {
 	const board_program_t program = { .image = image, .size = size,
-	    .project = project, .bluetooth = desk.bluetooth };
+	    .project = project, .bluetooth = desk.bluetooth,
+	    .faults = { .heap = desk.heap } };
 	FILE *f;
 
 	desk.said[0] = desk.last[0] = '\0';

@@ -465,6 +465,32 @@ board_judge(const board_t *b, const smlm_slot_report_t *report)
 	return (BOARD_NOT_STARTED);
 }
 
+/* Whether the report gives the command's program a heap that no load of it gives. */
+static bool
+has_false_heap(const board_t *b, const smlm_slot_report_t *report)
+{
+	if (b->image == NULL || report->load != SMLM_SLOT_LINE_KIND_APP ||
+	    memcmp(report->digest, b->digest, sizeof(b->digest)) != 0)
+		return (false);
+#ifdef SMLM_BOARD_SEED_ANY_HEAP
+	/* Seeded fault: whatever the board says is shown. */
+	return (false);
+#else
+	return (!shared_heap_can_be(&b->out->program.faults.heap,
+	    report->given_heap_bytes));
+#endif
+}
+
+smlm_slot_reading_t
+board_take(const board_t *b, smlm_slot_reader_t *reader, uint8_t byte)
+{
+	const smlm_slot_reading_t reading = smlm_slot_reader_take(reader, byte);
+
+	return (reading == SMLM_SLOT_READING_WHOLE &&
+	    has_false_heap(b, &reader->report) ? SMLM_SLOT_READING_BROKEN :
+	    reading);
+}
+
 /*
  * Reads the open console until a report decides the command, the console is
  * lost or says nothing whole for QUIET_MS, or the time ends.  Whether it was
@@ -490,7 +516,7 @@ read_reports(board_t *b, int64_t ends)
 		if (count == BOARD_CONSOLE_LOST)
 			return (false);
 		for (int i = 0; i < count; i++) {
-			switch (smlm_slot_reader_take(&reader, bytes[i])) {
+			switch (board_take(b, &reader, bytes[i])) {
 			case SMLM_SLOT_READING_MORE:
 			case SMLM_SLOT_READING_BROKEN:
 				break;
@@ -669,7 +695,7 @@ follow(board_t *b)
 				o->end = BOARD_FELL_BACK;
 				return (false);
 			}
-			switch (smlm_slot_reader_take(&reader, bytes[i])) {
+			switch (board_take(b, &reader, bytes[i])) {
 			case SMLM_SLOT_READING_MORE:
 			case SMLM_SLOT_READING_BROKEN:
 				continue;
@@ -722,7 +748,7 @@ look_at_radio(board_t *b, smlm_slot_report_t *report)
 	    !is_over(b) && !(heard && bluetooth_is_settled(&report->radio))) {
 		count = read_console(b, bytes, sizeof(bytes));
 		for (int i = 0; i < count; i++) {
-			if (smlm_slot_reader_take(&reader, bytes[i]) !=
+			if (board_take(b, &reader, bytes[i]) !=
 			    SMLM_SLOT_READING_WHOLE)
 				continue;
 			end = board_judge(b, &reader.report);

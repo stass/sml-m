@@ -428,7 +428,8 @@ if(NOT CMAKE_CROSSCOMPILING)
 	endif()
 	add_library(smlm_board STATIC)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
-	    board_find.c board_lines.c board_words.c console.c fault_words.c new_project.c own_path.c
+	    board_find.c board_lines.c board_words.c console.c fault_words.c heap_words.c
+	    new_project.c own_path.c
 	    picotool.c program_words.c project.c serial_board.c serial_ports.c
 	    source_map.c tool_run.c usb_text.c ${smlm_usb_devices})
 		target_sources(smlm_board PRIVATE
@@ -533,6 +534,11 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	target_include_directories(test_source_map PRIVATE test)
 	target_link_libraries(test_source_map PRIVATE smlm_board smlm_unit)
 	add_test(NAME test_source_map COMMAND test_source_map)
+	add_executable(test_heap_words
+	    ${smlm_root}/tools/smlm/test/test_heap_words.c)
+	target_include_directories(test_heap_words PRIVATE test)
+	target_link_libraries(test_heap_words PRIVATE smlm_board smlm_unit)
+	add_test(NAME test_heap_words COMMAND test_heap_words)
 	# What an image asks of the radio, on images laid out here.
 	add_executable(test_bluetooth_words
 	    ${smlm_root}/tools/smlm/test/test_bluetooth_words.c)
@@ -567,7 +573,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# as it came, a radio's name printed as it came, a process that a run
 	# started left behind, and after a restart whatever device is there taken
 	# for the board, or a board of another name, or one that calls itself after
-	# the port that was asked for.
+	# the port that was asked for, a heap taken from a board that no load gives,
+	# classes counted for processes, and a larger heap to try on a board that has
+	# no more.
 	foreach(seed_case IN ITEMS
 	    "image_first|board.c|test_board|test_cut_writes|starts != STARTS_DAMAGED"
 	    "any_firmware|board.c|test_board|test_foreign_board|load_image.. is"
@@ -583,6 +591,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "call_after|source_map.c|test_source_map|test_refused|!source_map_read"
 	    "raw_radio_name|bluetooth_words.c|test_bluetooth_words|test_words|says"
 	    "raw_source_name|fault_words.c|test_source_map|test_words|says"
+	    "any_heap|board.c|test_board|test_damaged_heap|load_image.. is"
+	    "classes_for_slots|heap_words.c|test_heap_words|test_given|says"
+	    "more_to_try|fault_words.c|test_source_map|test_short_board|says_of"
 	    "any_place|board.c|test_board|test_several|load_image.. is"
 	    "named_as_port|board_find.c|test_board|test_false_name|load_image.. is"
 	    "any_name|board.c|test_board|test_another_board|load_image.. is"

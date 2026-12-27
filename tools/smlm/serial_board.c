@@ -221,7 +221,7 @@ next_line(talk_t *t, int64_t until, step_t *step)
 			continue;
 		}
 		byte = t->bytes[t->at++];
-		if (smlm_slot_reader_take(&t->reports, byte) ==
+		if (board_take(t->b, &t->reports, byte) ==
 		    SMLM_SLOT_READING_WHOLE)
 			*step = take_report(t);
 		if (*step != STEP_ON ||

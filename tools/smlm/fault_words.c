@@ -54,6 +54,7 @@ fault_image_read(fault_image_t *out, const uint8_t *image, size_t size)
 	    SMLM_IMAGE_PROCESS_CLASS_SIZE <= quotas->size) {
 		out->quotas = quotas->bytes;
 		out->class_count = container.process_classes;
+		shared_heap_read(&out->heap, out->quotas, out->class_count);
 	}
 	debug = &container.sections[SMLM_IMAGE_SECTION_KIND_DEBUG_METADATA - 1];
 	out->has_debug = container.debug;
@@ -88,7 +89,7 @@ what_it_did(const char *name)
 	case SMLM_ISA_FAULT_REGION_LIMIT:
 		return ("a region was full (RegionLimit)");
 	case SMLM_ISA_FAULT_HEAP_LIMIT:
-		return ("it ran out of heap (HeapLimit)");
+		return ("it ran out of memory (HeapLimit)");
 	case SMLM_ISA_FAULT_OBJECT_TOO_LARGE:
 		return ("it made a value that is too large (ObjectTooLarge)");
 	case SMLM_ISA_FAULT_STACK_LIMIT:
@@ -204,7 +205,7 @@ fault_say(FILE *to, const fault_image_t *image, const project_t *project,
 /* A memory key of a class, with its name to a reader. */
 typedef struct memory_key {
 	project_size_key_t	key;
-	const char		*name;
+	const char		*name;	/* NULL: it is said by its use */
 } memory_key_t;
 
 /* The key that bounds what the fault ran out of, or NULL. */
@@ -212,7 +213,7 @@ static const memory_key_t *
 key_of(smlm_isa_fault_t fault)
 {
 	static const memory_key_t stack = { PROJECT_STACK, "stack" };
-	static const memory_key_t heap = { PROJECT_HEAP, "heap" };
+	static const memory_key_t heap = { PROJECT_HEAP, NULL };
 	static const memory_key_t scratch = { PROJECT_SCRATCH, "scratch" };
 
 	switch (fault) {
@@ -244,21 +245,6 @@ bytes_of(const smlm_class_t *c, const memory_key_t *key)
 }
 
 /*
- * The process slots that share the default memory: every slot of every class
- * that states no heap.
- */
-static uint32_t
-sharing_slots(const project_t *project)
-{
-	uint32_t slots = 0;
-
-	for (size_t i = 0; i < project->class_count; i++)
-		if (project->classes[i].sizes[PROJECT_HEAP].line == 0)
-			slots += project->classes[i].slots;
-	return (slots);
-}
-
-/*
  * After "To try more", where: in place of the line that states the key, in the
  * class's own table, or in a table that the file is to get.
  */
@@ -281,24 +267,72 @@ say_where(FILE *to, const project_t *project, const project_class_t *class,
 	fputs(":\n", to);
 }
 
+/* What the process had of key, as far as the sentence of it. */
 static void
-say_size(FILE *to, const memory_key_t *key, uint32_t bytes,
-    const project_t *project, const project_class_t *class)
+say_had(FILE *to, const fault_image_t *image, const memory_key_t *key,
+    uint32_t bytes, bool stated)
+{
+	const uint32_t sharing = image->heap.sharing;
+
+	if (key->name != NULL) {
+		fprintf(to, "Its %s is %" PRIu32 " bytes%s.", key->name, bytes,
+		    stated ? "" : ", the default");
+		return;
+	}
+	fputs("It had ", to);
+	heap_say_bytes(to, bytes);
+	fputs(" for its data", to);
+	if (!stated)
+		fprintf(to, ", the usual size for %s%" PRIu32 " process%s",
+		    sharing == 1 ? "" : "each of ", sharing,
+		    sharing == 1 ? "" : "es");
+	fputc('.', to);
+}
+
+/* Whether a board gave less than the usual bytes; a given of 0 is no board's. */
+static bool
+is_short(uint32_t given_bytes, uint32_t usual_bytes)
+{
+#ifdef SMLM_BOARD_SEED_MORE_TO_TRY
+	/* Seeded fault: a line is suggested that the board refuses. */
+	return (given_bytes > usual_bytes);
+#else
+	return (given_bytes != 0 && given_bytes < usual_bytes);
+#endif
+}
+
+/*
+ * The board gave all that it has, so no larger figure is one to try.  What another
+ * process states is taken from the ones that share.
+ */
+static void
+say_short(FILE *to, const fault_image_t *image, const project_t *project,
+    uint32_t given_bytes)
+{
+	fputs("It needed more than the ", to);
+	heap_say_bytes(to, given_bytes);
+	fputs(" that this board could give its data. ", to);
+	if (image->class_count == 1) {
+		fputs("Make it keep less at once, for example a shorter list.\n",
+		    to);
+		return;
+	}
+	fputs("Make it keep less at once, or give another process less than ",
+	    to);
+	heap_say_bytes(to, given_bytes);
+	fputs(" with heap_space_bytes in ", to);
+	put_untrusted(to, (untrusted_text_t){ project == NULL ?
+	    "the project file" : project->file_untrusted });
+	fputs(".\n", to);
+}
+
+static void
+say_size(FILE *to, const fault_image_t *image, const memory_key_t *key,
+    uint32_t bytes, const project_t *project, const project_class_t *class)
 {
 	const uint32_t line = class == NULL ? 0 : class->sizes[key->key].line;
-	uint32_t slots;
 
-	fprintf(to, "Its %s is %" PRIu32 " bytes", key->name, bytes);
-	if (class != NULL && line == 0) {
-		fputs(", the default", to);
-		if (key->key == PROJECT_HEAP) {
-			slots = sharing_slots(project);
-			fprintf(to, " for %s%" PRIu32 " process%s",
-			    slots == 1 ? "" : "each of ", slots,
-			    slots == 1 ? "" : "es");
-		}
-	}
-	fputc('.', to);
+	say_had(to, image, key, bytes, class == NULL || line != 0);
 	if (key->key == PROJECT_SCRATCH)
 		fputs(" That may be what ran out, or the limit that the program "
 		    "gave the region.", to);
@@ -332,6 +366,11 @@ fault_say_more(FILE *to, const fault_image_t *image, const project_t *project,
 	stated = smlm_class_at(&(smlm_sections_t){ .quotas = image->quotas },
 	    fault->class_number);
 	bytes = bytes_of(&stated, key);
+	if (key->key == PROJECT_HEAP && stated.shares_heap &&
+	    is_short(fault->given_heap_bytes, bytes)) {
+		say_short(to, image, project, fault->given_heap_bytes);
+		return;
+	}
 	if (bytes != 0)
-		say_size(to, key, bytes, project, class);
+		say_size(to, image, key, bytes, project, class);
 }
