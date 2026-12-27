@@ -144,6 +144,27 @@ It may not call an engine from inside a port function or a driver's function (se
 
 For each release platform the release carries `smlm`, `smlmc`, `smlm-verify`, `smlm-inspect`, the runtime library and the POSIX port library with their headers, installable without a network connection. Continuous integration builds and runs the host suites of `make gate` on each of the five release platforms for each batch of landings pushed, the 32-bit Linux build beside them, and the QEMU suite on one of them; each landing passes `make gate` on the developer's machine first. It runs on disposable machines, never on a machine shared with other projects, so code from a landing reaches no other project's state and leaves nothing behind. FreeBSD runs in a virtual machine of its oldest supported release. Before a release it builds each platform's archive from a clean checkout, a FreeBSD archive on the oldest supported FreeBSD release and never on a development branch of it, installs each archive on a clean machine of that platform, every supported FreeBSD release among them, and runs the examples and the embedding examples, which the platform's own C and C++ compilers build. The machines of each platform are listed in the plan (M2.10); the service that provides them is the owner's (tracker `host_ci_platforms`).
 
+### The archive
+
+What a person downloads is one file for each platform, which `make archive` makes on a machine of that platform. It unpacks into one directory that needs no installation, no other package and no network, and takes a person from a Pico in its box to a blinking LED (section 28). Built so far is the macOS archive; the script refuses another system.
+
+| In the archive | What for |
+|---|---|
+| `bin/` | `smlm`, `smlmc` and `smlm-verify`, and `picotool`, which `smlm` starts for a board whose chip's loader needs it |
+| `lib/`, `source/libusb/` | The shared library libusb that `picotool` loads, and the source it was built from |
+| `firmware/` | The ready-made firmware of each RP2040 board as the file a person drags, with a list of their SHA-256 digests |
+| `libraries/`, `examples/`, `docs/` | The libraries' sources, the example programs, and the pages for a person who writes programs |
+| `README.md`, `LICENSE`, `NOTICE`, `licenses/` | Where to begin; the project's license; the notices that whoever ships a firmware or an image passes on; the license of each other part |
+
+- **Programs find each other by their place.** `smlm` starts `smlmc` and `picotool`, and `smlmc` starts `smlm-verify`, from the directory of its own file, its links resolved. What `smlm` does not find there is `PATH`'s, as in a checkout; `smlmc` takes no verifier from elsewhere. So the directory works wherever it is moved to, and no program holds a path of the machine that built it.
+- **`picotool` is a program of its own.** It is built from its pinned source, and libusb, which is under the LGPL-2.1, is a shared library beside it, found by its place relative to `picotool`. A person can put another build of it there, and the archive carries what that takes: the library's source and the file that builds it, so that the source comes from the same place as the library whatever becomes of its own site. Neither is linked into a program of ours. The project owner decided on 26 December 2026 that the archive carries both.
+- **What it needs of the computer** is in the system: every library that a program names lies in `/usr/lib` or `/System`, or in the archive. The oldest macOS that it runs on is the one its parts were built for, OCaml's runtime among them, which is linked into `smlmc` as the build machine has it. `make archive` states that version, and refuses a program, a library or a runtime of OCaml's that was built for a later one.
+- **Two builds of one commit are the same file**, on one machine with one set of tools: the archive's times are the commit's, it names no owner, its files are in the order of their names, and no program holds a time or a path. Another compiler, or another release of the system's kit, makes other programs, and the archive's name says none of this. It names the commit, and says so when the tree held changes; it does not name a release, which only the owner makes.
+- **It is checked as it is made.** A path of the build machine, its name or its user's in any file, a library from elsewhere, a program built for a later system, a package linked into `smlmc` whose notice is not there, and a link in a page that leads nowhere in the archive each end `make archive` with the finding named, and no archive is left. What such a package brings with it, and what is inside `picotool` and the firmware beside their own code, is a list that a person keeps.
+- **It is tried as a person has it.** `make check-archive` unpacks it in an empty directory and runs its programs with an environment that has nothing but the system's directories: a project from `smlm new` is built and verified, a program without devices runs on the computer, `smlm run` finds its tools, and the firmware's files have the digests of the list and of the build. That `smlm run` says that no board is there is tried only on a computer with nothing on its USB, since this `smlm` would load whatever board it found; elsewhere the target says that this was not run. It runs when what the archive holds changes, and before a release. It needs the parts of the board builds, so `make gate` does not run it.
+
+A person who downloads the archive with a browser meets macOS's refusal of programs that Apple does not know, since the binaries are not signed (section 20, "Decisions recorded"; tracker `macos_download_refused`).
+
 ## Invariants
 
 | Invariant | Why it holds | What would break it | How it is checked |
@@ -209,7 +230,7 @@ Each check is paired with a seeded failure that must make it fail, which proves 
 - **Replay grants nothing.** A trace whose policy binds a grant to a real file replays without the file being opened or changed. Seed: admitting the recorded policy through the real-time port opens the file.
 - **Embedding.** A C program and a C++ program, each built by the platform's own compiler, link the built libraries and run an image; the header alone compiles as C99, C11 and C++11; two engines run on two threads under ThreadSanitizer, one of them handed between threads. Seed: a C23 construct in the header fails the header test.
 - **Replay across hosts.** A trace recorded in real time on each platform replays on every other. Seed: a port decision that reads the clock outside an intake makes the replay diverge.
-- **Release.** Each archive is installed on a clean machine of its platform and runs the examples and the embedding examples. Seed: an archive without the runtime header fails the embedding example.
+- **Release.** Each archive is installed on a clean machine of its platform and runs the examples and the embedding examples. Seed: an archive without the runtime header fails the embedding example. The archive's own checks each have a seed: a file that names the build directory, a package without a notice, a program that links a library of the package manager, a system version below the parts', a page whose link leads out.
 
 ## Costs
 
