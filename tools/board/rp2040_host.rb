@@ -74,7 +74,7 @@ module Rp2040Host
 
     text = outcome.output.b
     return nil unless text.scan(/^\+-o /n).size == 1
-    return nil unless text.match?(/^ *"idVendor" = #{VENDOR}$/n) && text.match?(/^ *"idProduct" = #{RUNNING}$/n)
+    return nil unless text.match?(/^[ |]*"idVendor" = #{VENDOR}$/n) && text.match?(/^[ |]*"idProduct" = #{RUNNING}$/n)
 
     paths = text.scan(%r{^[ |]*"IOCalloutDevice" = "(/dev/cu\.[A-Za-z0-9._-]{1,64})"$}n)
     paths.size == 1 ? paths.first.first : nil

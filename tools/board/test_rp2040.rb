@@ -332,6 +332,9 @@ class TestRp2040 < Minitest::Test
     line = "  | \"IOCalloutDevice\" = \"/dev/cu.usbmodem1\"\n"
     read = ->(text) { Rp2040Host.console(ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: text, truncated: false)) }
     assert_equal "/dev/cu.usbmodem1", read.call(Rp2040Fuzz.device(10) + line)
+    # A macOS that draws the lines of the tree before a device's own properties.
+    drawn = Rp2040Fuzz.device(10).gsub(/^ *"/) { "  |   \"" }
+    assert_equal "/dev/cu.usbmodem1", read.call(drawn + line)
     assert_nil read.call(Rp2040Fuzz.device(10) + line + line)
     assert_nil read.call(Rp2040Fuzz.device(10) + line + Rp2040Fuzz.device(10))
     assert_nil read.call(Rp2040Fuzz.device(11) + line)
