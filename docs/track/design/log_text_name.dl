@@ -1,5 +1,4 @@
 item(id: :log_text_name, title: "The name by which a program says a line waits for the owner", severity: :high) {
-  tag(name: :question).
   body(text: """
     Design 39's operation has the type string -> unit. One call says one line: the text goes as
     one record into a queue of the app's own memory and the call returns. It never waits, a
@@ -25,7 +24,7 @@ item(id: :log_text_name, title: "The name by which a program says a line waits f
     program's other output; and that val _ = print "starting\n" at the top level works, where
     the build computes the top level. MicroPython, CircuitPython and Espruino call theirs print.
     Under any of the three names print is refused or is the name; with print, Log leaves the
-    Basis until it has another function. Plan row F1.13 waits.
+    Basis until it has another function.
     """).
-  asks(question: "By which name does a program say a line to the person at the computer, where one call is one line: (1) Log.line, which says what a call is, with print refused by a diagnostic that names it; (2) Log.text; or (3) print, SML's name, with its differences from SML's stated in the language reference (two calls are two lines, it returns before anything is written, a line can be lost, a long text is cut, what is shown is escaped and labeled, and it is refused at the top level)? Recommended: (1), by the rule that a familiar name is used only where it does what it promises.").
+  closed(as: :done, note: "The owner answered on 27 December 2026 (design 20): the name is Log.line, with one call as one line. print stays refused with a diagnostic that names Log.line, and Log.text is not taken. Design 39 has it.").
 }

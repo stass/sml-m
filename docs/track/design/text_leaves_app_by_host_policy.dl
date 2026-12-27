@@ -1,5 +1,4 @@
 item(id: :text_leaves_app_by_host_policy, title: "Whether what a program says may leave its app with no line in the project file waits for the owner", severity: :high) {
-  tag(name: :question).
   tag(name: :security).
   body(text: """
     Design 39 lets a program say a line from any function with Log.line. The line goes into a
@@ -10,7 +9,7 @@ item(id: :text_leaves_app_by_host_policy, title: "Whether what a program says ma
     narrows two commitments: design 10's, that what an app computed reaches its host only as a
     message on a bound route, and design 28's invariant that no text of an image reaches a
     board's console. A process can say whatever it can read. Designs 10, 21 and 28 are edited to
-    the recommendation and stay provisional. With the recommendation the project file of the
+    the recommendation. With the recommendation the project file of the
     program that says its chip's temperature is
       [devices]
       sensor = "TEMPERATURE"
@@ -22,7 +21,7 @@ item(id: :text_leaves_app_by_host_policy, title: "Whether what a program says ma
       [devices]
       sensor = "TEMPERATURE"
     which adds a line that a first program must have and no decision that the host lacks, since
-    the queue in the image already says that the program speaks. Plan row F1.13 waits.
+    the queue in the image already says that the program speaks.
     """).
-  asks(question: "May what a program says with Log.line reach the person at the computer with no line in the project file: (1) yes, by the host program's policy alone, with the ready-made firmware carrying it on the console and smlm showing it on standard error on a computer, in a replay too, which narrows design 10's rule on what reaches the host and design 28's invariant on the console; or (2) only through a need in the project file that host policy binds or refuses at load? Recommended: (1), since the host decides in both and (2) adds a line that every first program must get right.").
+  closed(as: :done, note: "The owner answered on 27 December 2026 (design 20): yes. What a program says with Log.line may reach the person with no line in the project file, by the host program's policy and never the image's: the ready-made firmware shows it on its console, smlm on a computer on its standard error, and a product's firmware may take none. Design 10's rule on what reaches the host and design 28's on the console are narrowed so; designs 10, 21, 28 and 39 state it.").
 }

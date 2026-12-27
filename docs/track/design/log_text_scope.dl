@@ -1,5 +1,4 @@
 item(id: :log_text_scope, title: "Whether 0.1 has the lines a program says in place of events with binary arguments waits for the owner", severity: :medium) {
-  tag(name: :question).
   body(text: """
     Designs 4 and 17 promised for 0.1 a Log that writes an event identifier and typed binary
     arguments, formatted at the computer from the image's debug section, in the trace profile,
@@ -13,5 +12,5 @@ item(id: :log_text_scope, title: "Whether 0.1 has the lines a program says in pl
       Log.line ("chip " ^ degrees (Temperature.read sensor))
       Log.event ("chip", [Log.int (Temperature.read sensor)])
     """).
-  asks(question: "What does release 0.1 have for a program to say what it does: (1) text alone, a line made on the board, in every profile, with events of binary arguments that a computer formats after 0.1; (2) both; or (3) the binary events alone, as designs 4 and 17 said? Recommended: (1), since a person's first need is a readable line, no case of 0.1 logs faster than a text can be made, and the binary form adds a second formatter of numbers that only tests hold to the first.").
+  closed(as: :done, note: "The owner answered on 27 December 2026 (design 20): 0.1 has text alone, a line made on the board, in every profile; events of an identifier and binary arguments that a computer formats come after 0.1, over the same queue and numbers (plan, After 0.1). Designs 4, 17 and 39 state it.").
 }

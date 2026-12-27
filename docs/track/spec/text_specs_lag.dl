@@ -7,15 +7,13 @@ item(id: :text_specs_lag, title: "The specifications and designs 14, 16 and 19 l
     with its forbidden sample; spec/budget the queue's one figure and the queue among an app's
     sizes; spec/slot the text line with its check, its number, its speaker, its cut and its
     escapes, the bare count, the bound of a record derived from the line, the line's place in a
-    report's order, the longest report, the end that no request has, and the rule that every
-    reader counts a line only after a newline it read. spec/trace does not change: no trace
+    report's order, the longest report, the byte that the request must hold and no line to the
+    computer may, with the format's number that changes with the request's form, and the rule
+    that every reader counts a line only after a newline it read. spec/trace does not change: no trace
     carries a program's text. Three design files lag as well: design 14's account of the host's
     interfaces gains the take, design 16 the queue's figure with what it rests on, and design
     19's walkthrough the lines that smlm run shows. Plan row F1.13 aligns the specifications,
-    after the measurement and the owner's answers.
+    after the measurement.
     """).
-  needs(on: :text_leaves_app_by_host_policy).
-  needs(on: :log_text_scope).
-  needs(on: :log_text_name).
   needs(on: :text_step_cost_on_rp2040).
 }
