@@ -261,6 +261,44 @@ test_grown_fast_class(smlm_unit_t *unit)
 }
 
 /*
+ * A range that grows inside the load: every process has the share that was
+ * judged, so the load is as it was planned.
+ */
+static void
+test_grown_share(smlm_unit_t *unit)
+{
+	const smlm_port_t port = { .now = now, .alarm = alarm,
+	    .tick_hz = 1000000 };
+	const smlm_config_t cfg = { .apps = 1, .fast_bytes = 1u << 18,
+	    .normal_bytes = 1u << 18 };
+	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
+	smlm_class_t class = class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
+	smlm_image_t image = { .bytes = loaded };
+	smlm_engine_t *e;
+
+	class.shares_heap = true;
+	image.size = image_of(&class, &class, loaded);
+	class.heap_space_bytes = 8192;
+	SMLM_CHECK(unit, image_of(&class, &class, changed) == image.size);
+	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
+	arena.base = smlm_unit_alloc(arena.bytes);
+	SMLM_CHECK_EQ(unit, smlm_init(&e, &arena, 1, &cfg, &port), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_load(e, &image, NULL, NULL), SMLM_OK);
+	free(arena.base);
+}
+
+/* A class that comes to share a heap, in an app whose range was not judged. */
+static void
+test_new_share(smlm_unit_t *unit)
+{
+	smlm_class_t after = class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64);
+
+	after.shares_heap = true;
+	check_change(unit, class_in(SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 1, 64),
+	    after);
+}
+
+/*
  * One large block that becomes many small ones: they fit the bytes reserved
  * for it, and their slots pass the table of slots by more than the rest of the
  * NORMAL reservation, also where a pointer takes four bytes.  The
@@ -705,6 +743,8 @@ test_changed_settings(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_grown_class),
 	SMLM_UNIT_CASE(test_grown_fast_class),
+	SMLM_UNIT_CASE(test_grown_share),
+	SMLM_UNIT_CASE(test_new_share),
 	SMLM_UNIT_CASE(test_split_class),
 	SMLM_UNIT_CASE(test_changed_start),
 	SMLM_UNIT_CASE(test_new_services),

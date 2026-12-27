@@ -69,7 +69,7 @@ constant(name: :first_generation, value: 0).
 # new digest. A digest restated beside the old version passes, so the two
 # stand on one line, where such an edit shows.
 relation instruction_set(minor: 0..255, table: string) one.
-instruction_set(minor: 32, table: "3d493c17a3dd87e50da990884d86b6b966264c94e76e92eee3fbb5d2d1de02b3").
+instruction_set(minor: 33, table: "3d493c17a3dd87e50da990884d86b6b966264c94e76e92eee3fbb5d2d1de02b3").
 
 # A fixed-size record layout: the header and the directory record.
 relation layout(name: symbol, bytes: integer) lone per name.
@@ -1141,18 +1141,23 @@ first_figure_refusal(image: i, rule: x) if
 # figure is in the image, as the project file states it or, for a key that
 # was left out, as the build wrote it (spec/budget, `process` and
 # `class_default`): nothing here tells the two apart, and no reader of an
-# image supplies or changes one.
+# image supplies or changes one, a heap that was left out excepted. That is
+# the app's shared heap, of which the figures of the app state a range: the
+# entry of a class that has it holds a heap of no byte, and the load settles one
+# heap in that range for every slot of these classes.
 # ---------------------------------------------------------------------------
 
-layout(name: :app_quota, bytes: 4) {
+layout(name: :app_quota, bytes: 12) {
   field(name: :max_message_bytes, offset: 0, size: 2, type: :u16, meaning: "The message limit: the most bytes a message of the app encodes to. The figures of every message descriptor are derived under it.").
   field(name: :restart_count, offset: 2, size: 2, type: :u16, meaning: "Entries of the table of restarts.").
+  field(name: :shared_heap_bytes, offset: 4, size: 4, type: :u32, meaning: "The share: the most bytes of the shared heap of a process, the word at offset zero included. Judged and read where a class shares alone.").
+  field(name: :least_heap_bytes, offset: 8, size: 4, type: :u32, meaning: "The least bytes of that heap.").
 }
 
 layout(name: :process_class, bytes: 36) {
   field(name: :entry, offset: 0, size: 4, type: :u32, meaning: "Function ID of the entry function.").
   field(name: :stack_bytes, offset: 4, size: 4, type: :u32, meaning: "Bytes of the frame stack.").
-  field(name: :heap_space_bytes, offset: 8, size: 4, type: :u32, meaning: "Bytes of the heap, the word at offset zero that null names included.").
+  field(name: :heap_space_bytes, offset: 8, size: 4, type: :u32, meaning: "Bytes of the heap, the word at offset zero that null names included; zero for a class whose heap is the shared one.").
   field(name: :scratch_bytes, offset: 12, size: 4, type: :u32, meaning: "Bytes of the scratch, zero for a class that has none.").
   field(name: :start, offset: 16, size: 2, type: :u16, meaning: "Processes that start when the app starts: every slot of the class, or zero.").
   field(name: :slots, offset: 18, size: 2, type: :u16, meaning: "Process slots, each with a block of its own.").
@@ -1264,44 +1269,50 @@ process_memory(name: :normal, id: 2).
 # stated_figures): tried before anything is reserved, in the order of
 # `rank`, one on a class, a restart or a need at the least entry that breaks it. The entry function and its
 # frame are the body's (spec/isa, class_rule).
-relation quota_rule(name: symbol, rank: 1..27, place: place)
+relation quota_rule(name: symbol, rank: 1..28, place: place)
   lone per name, lone per rank.
 quota_rule(name: :quota_section_size,       rank: 1, place: :section).
 quota_rule(name: :message_limit_out_of_range, rank: 2, place: :section).
-quota_rule(name: :class_size_misaligned,  rank: 3, place: :class).
-quota_rule(name: :class_size_zero,        rank: 4, place: :class).
-quota_rule(name: :class_slots_zero,       rank: 5, place: :class).
-quota_rule(name: :class_started_and_spawned, rank: 6, place: :class).
-quota_rule(name: :class_argument_unless_spawned, rank: 7, place: :class). # a spawned class without an argument, or a started one with one
-quota_rule(name: :class_memory_unknown,   rank: 8, place: :class).
-quota_rule(name: :class_mailbox_incomplete, rank: 9, place: :class). # a descriptor with no ring, a message's or an argument's, or a ring with neither
-quota_rule(name: :class_registrations_without_mailbox, rank: 10, place: :class).
-quota_rule(name: :slot_identities_exceed_word, rank: 11, place: :section).
-quota_rule(name: :restart_class_unknown,    rank: 12, place: :restart).
-quota_rule(name: :restart_classes_not_ascending, rank: 13, place: :restart).
-quota_rule(name: :restart_policy_unknown,   rank: 14, place: :restart).
-quota_rule(name: :restart_never,            rank: 15, place: :restart). # an entry that stops after a fault and after a return
-quota_rule(name: :spawned_class_restarts,   rank: 16, place: :restart).
-quota_rule(name: :restart_limit_out_of_range, rank: 17, place: :restart).
-quota_rule(name: :restart_window_zero,      rank: 18, place: :restart).
-quota_rule(name: :class_needs_too_many,     rank: 19, place: :class).
-quota_rule(name: :class_needs_without_one_process, rank: 20, place: :class). # a device has one holder, which starts with the app
-quota_rule(name: :settings_out_of_range,    rank: 21, place: :section). # a count of none, which the feature bit says there are, or past greatest_needs
-quota_rule(name: :need_name_empty,          rank: 22, place: :need). # a name that ends where it starts, before that, or past the names
-quota_rule(name: :need_name_repeated,       rank: 23, place: :need).
-quota_rule(name: :request_size,             rank: 24, place: :need). # not its header, values, name and strings, or past the requests
-quota_rule(name: :request_name_length,      rank: 25, place: :need).
-quota_rule(name: :request_name_character,   rank: 26, place: :need).
-quota_rule(name: :need_kind_unknown,        rank: 27, place: :need). # the table of kinds has none of the identification
+quota_rule(name: :shared_heap_out_of_range, rank: 3, place: :class). # a class that shares, under a least heap of no byte, one above the share, or either not in whole words
+quota_rule(name: :class_size_misaligned,  rank: 4, place: :class).
+quota_rule(name: :class_size_zero,        rank: 5, place: :class).
+quota_rule(name: :class_slots_zero,       rank: 6, place: :class).
+quota_rule(name: :class_started_and_spawned, rank: 7, place: :class).
+quota_rule(name: :class_argument_unless_spawned, rank: 8, place: :class). # a spawned class without an argument, or a started one with one
+quota_rule(name: :class_memory_unknown,   rank: 9, place: :class).
+quota_rule(name: :class_mailbox_incomplete, rank: 10, place: :class). # a descriptor with no ring, a message's or an argument's, or a ring with neither
+quota_rule(name: :class_registrations_without_mailbox, rank: 11, place: :class).
+quota_rule(name: :slot_identities_exceed_word, rank: 12, place: :section).
+quota_rule(name: :restart_class_unknown,    rank: 13, place: :restart).
+quota_rule(name: :restart_classes_not_ascending, rank: 14, place: :restart).
+quota_rule(name: :restart_policy_unknown,   rank: 15, place: :restart).
+quota_rule(name: :restart_never,            rank: 16, place: :restart). # an entry that stops after a fault and after a return
+quota_rule(name: :spawned_class_restarts,   rank: 17, place: :restart).
+quota_rule(name: :restart_limit_out_of_range, rank: 18, place: :restart).
+quota_rule(name: :restart_window_zero,      rank: 19, place: :restart).
+quota_rule(name: :class_needs_too_many,     rank: 20, place: :class).
+quota_rule(name: :class_needs_without_one_process, rank: 21, place: :class). # a device has one holder, which starts with the app
+quota_rule(name: :settings_out_of_range,    rank: 22, place: :section). # a count of none, which the feature bit says there are, or past greatest_needs
+quota_rule(name: :need_name_empty,          rank: 23, place: :need). # a name that ends where it starts, before that, or past the names
+quota_rule(name: :need_name_repeated,       rank: 24, place: :need).
+quota_rule(name: :request_size,             rank: 25, place: :need). # not its header, values, name and strings, or past the requests
+quota_rule(name: :request_name_length,      rank: 26, place: :need).
+quota_rule(name: :request_name_character,   rank: 27, place: :need).
+quota_rule(name: :need_kind_unknown,        rank: 28, place: :need). # the table of kinds has none of the identification
 
 # What a case states: the header's count of classes, the message limit, the
-# count of restarts, and the entries of both tables by index.
+# range of the shared heap, the count of restarts, and the entries of both
+# tables by index.
 relation class_count(image: image, count: 0..65535) lone per image.
 relation message_limit(image: image, bytes: 0..65535) lone per image.
+relation shared_heap(image: image, share: 0..4294967295, least: 0..4294967295) lone per image.
 relation restart_count(image: image, count: 0..65535) lone per image.
 forbid message_limit_not_stated if
   class_count(image: i), not quota_breach(image: i, rule: :quota_section_size),
   not message_limit(image: i).
+forbid shared_heap_not_stated if
+  class_count(image: i), not quota_breach(image: i, rule: :quota_section_size),
+  not shared_heap(image: i).
 forbid restart_count_not_stated if class_count(image: i), not restart_count(image: i).
 relation restart_entry(image: image, index: 0..65535, class_index: 0..65535, on_fault: 0..255,
                        on_exit: 0..255, restart_limit: 0..4294967295,
@@ -1403,10 +1414,11 @@ quota_section(image: i, bytes: b) if
   record(image: i, kind: k, bytes: b),
   section_kind(id: k, name: "Needs, quotas and process classes").
 
-# The sizes of a class; may_be_zero is 1 for the scratch and the mailbox.
+# The sizes of a class; may_be_zero is 1 for the heap, which is the shared one
+# then, the scratch and the mailbox.
 relation class_size(image: image, index: integer, bytes: integer, may_be_zero: 0..1).
 class_size(image: i, index: x, bytes: b, may_be_zero: 0) if class_entry(image: i, index: x, stack_bytes: b).
-class_size(image: i, index: x, bytes: b, may_be_zero: 0) if class_entry(image: i, index: x, heap_space_bytes: b).
+class_size(image: i, index: x, bytes: b, may_be_zero: 1) if class_entry(image: i, index: x, heap_space_bytes: b).
 class_size(image: i, index: x, bytes: b, may_be_zero: 1) if class_entry(image: i, index: x, scratch_bytes: b).
 class_size(image: i, index: x, bytes: b, may_be_zero: 1) if class_entry(image: i, index: x, mailbox_bytes: b).
 
@@ -1431,6 +1443,19 @@ quota_breach(image: i, rule: :message_limit_out_of_range) if
   message_limit(image: i, bytes: m), constant(name: :least_message_limit, value: l), m < l.
 quota_breach(image: i, rule: :message_limit_out_of_range) if
   message_limit(image: i, bytes: m), constant(name: :greatest_message_limit, value: g), m > g.
+# Every figure of the range is a heap that a load may reserve.
+relation shares_heap(image: image, index: integer).
+shares_heap(image: i, index: x) if class_entry(image: i, index: x, heap_space_bytes: 0).
+quota_breach_at(image: i, rule: :shared_heap_out_of_range, index: x) if
+  shares_heap(image: i, index: x), shared_heap(image: i, least: 0).
+quota_breach_at(image: i, rule: :shared_heap_out_of_range, index: x) if
+  shares_heap(image: i, index: x), shared_heap(image: i, share: s, least: l), l > s.
+quota_breach_at(image: i, rule: :shared_heap_out_of_range, index: x) if
+  shares_heap(image: i, index: x), shared_heap(image: i, share: s),
+  bound(id: :bitmap_word_bits, n: d), s mod (d / 8) != 0.
+quota_breach_at(image: i, rule: :shared_heap_out_of_range, index: x) if
+  shares_heap(image: i, index: x), shared_heap(image: i, least: l),
+  bound(id: :bitmap_word_bits, n: d), l mod (d / 8) != 0.
 quota_breach_at(image: i, rule: :class_size_misaligned, index: x) if
   class_size(image: i, index: x, bytes: b), bound(id: :bitmap_word_bits, n: d), b mod (d / 8) != 0.
 quota_breach_at(image: i, rule: :class_size_zero, index: x) if

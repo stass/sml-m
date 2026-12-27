@@ -47,13 +47,13 @@ let image_with_code () =
       [ { code = code "LI r0,3\nNOP\n"; last_slot = 0; root_maps = [] };
         { code = code "LI r1,1\n"; last_slot = 1; root_maps = [] } ]
   in
-  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~settings:[] ~classes:[] in
+  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~shared_heap:None ~settings:[] ~classes:[] in
   let code = sections.code_section and table = sections.function_table in
   let directory_end = header_bytes + (7 * record_bytes) in
   let table_at = (directory_end + String.length code + 3) / 4 * 4 in
   let table_end = table_at + String.length table in
   Alcotest.(check int) "code bytes" 9 (String.length code);
-  Alcotest.(check int) "total" (table_end + 4) (String.length image);
+  Alcotest.(check int) "total" (table_end + Image.app_quota_size) (String.length image);
   Alcotest.(check string) "magic" "SMLM" (String.sub image 0 4);
   Alcotest.(check (list int))
     "header"
@@ -70,7 +70,7 @@ let image_with_code () =
     [ (1, 0, directory_end, String.length code);
       (2, 0, table_at, String.length table) ]
     @ List.init 3 (fun i -> (i + 3, 0, table_end, 0))
-    @ [ (6, 0, table_end, 4); (7, 0, table_end + 4, 0) ]
+    @ [ (6, 0, table_end, Image.app_quota_size); (7, 0, table_end + Image.app_quota_size, 0) ]
   in
   Alcotest.(check (list (pair (pair int int) (pair int int))))
     "records"
@@ -88,7 +88,7 @@ let image_with_code () =
 let largest_sections_fit () =
   let full = String.make Image.max_code_bytes '\000' in
   let sections = written [ { code = full; last_slot = 255; root_maps = [] } ] in
-  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~settings:[] ~classes:[] in
+  let image = Container.write sections no_shapes ~schemas:Schema_section.empty ~constants:"" ~message_limit:200 ~shared_heap:None ~settings:[] ~classes:[] in
   Alcotest.(check int) "total" (String.length image) (u32 image 8)
 
 let crc_check_value () =

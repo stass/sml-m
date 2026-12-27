@@ -312,13 +312,19 @@ restarts(const load_t *load, uint32_t index, uint32_t *next,
 
 /*
  * Lays out the blocks of class index of the load after those l holds, in the
- * memory class it names.  False when a block, or the layout with them, is too
- * large for any arena.
+ * memory class it names.  A class that shares a heap has the share that was
+ * judged.  False when a block, or the layout with them, is too large for any
+ * arena, and for a class that shares where none did when that was judged.
  */
 static bool
 place(const load_t *load, uint32_t index, smlm_app_layout_t *l, placed_t *out)
 {
 	out->class = smlm_class_at(&load->sections, index);
+	if (out->class.shares_heap) {
+		if (load->app.shared_heap_bytes == 0)
+			return (false);
+		out->class.heap_space_bytes = load->app.shared_heap_bytes;
+	}
 #ifndef SMLM_LOADER_SEED_MEMORY_IGNORED
 	out->memory = out->class.memory == SMLM_IMAGE_PROCESS_MEMORY_FAST ?
 	    SMLM_MEMORY_FAST : SMLM_MEMORY_NORMAL;

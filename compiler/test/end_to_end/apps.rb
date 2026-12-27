@@ -48,7 +48,12 @@ module Apps
   CRC_AT = 28
   DIRECTORY_AT = 32
   RECORD_BYTES = 12
+  # The figures of the app, the range of its shared heap among them, and those of a class.
+  APP_BYTES = 12
+  SHARE_AT = 4
+  LEAST_AT = 8
   STACK_AT = 4
+  HEAP_AT = 8
   COUNTS_AT = 16
   MEMORY_AT = 20
   ARGUMENT_AT = 32
@@ -77,19 +82,30 @@ module Apps
     (0...bytes[20, 2].unpack1("v")).map { DIRECTORY_AT + _1 * RECORD_BYTES }
   end
 
-  # The table of process classes, after the message limit.
+  # The table of process classes, after the figures of the app.
   def class_table_at(bytes)
-    u32(bytes, records(bytes).find { bytes[_1, 2].unpack1("v") == KIND_CLASSES } + 4) + 4
+    u32(bytes, records(bytes).find { bytes[_1, 2].unpack1("v") == KIND_CLASSES } + 4) + APP_BYTES
+  end
+
+  # The image [bytes] of an app of one class, whose heap is the shared one, with its
+  # share as the heap that the class states; nil for a class that states its own.
+  def stating_the_share(bytes)
+    table = class_table_at(bytes)
+    app = table - APP_BYTES
+    return unless u32(bytes, table + HEAP_AT).zero?
+
+    stated = with_u32(bytes, table + HEAP_AT, u32(bytes, app + SHARE_AT))
+    sealed(with_u32(with_u32(stated, app + SHARE_AT, 0), app + LEAST_AT, 0))
   end
 
   # The image [bytes] without its process classes: the section that holds them
-  # keeps its first word, the message limit, and the sections after it move up.
+  # keeps the figures of the app, and the sections after it move up.
   def without_classes(bytes)
     section = records(bytes).find { bytes[_1, 2].unpack1("v") == KIND_CLASSES }
     first = class_table_at(bytes)
-    size = u32(bytes, section + 8) - 4
+    size = u32(bytes, section + 8) - APP_BYTES
     cut = bytes[0...first] + bytes[(first + size)..]
-    words = { section + 8 => 4, TOTAL_AT => cut.bytesize }
+    words = { section + 8 => APP_BYTES, TOTAL_AT => cut.bytesize }
     records(bytes).each do |record|
       at = u32(bytes, record + 4)
       words[record + 4] = at - size if at >= first
@@ -294,7 +310,7 @@ module Apps
 
     # A lamp with a characteristic and a name: the verifier admits what the build
     # writes, the image holds what the lines state and the build derives, and the
-    # listing's tables make the same image as the lines.  A name alone is a setting
+    # listing's tables make the same image as the lines, but for its shared heap.  A name alone is a setting
     # of a program that takes no device.
     def bluetooth_built
       lamp = File.expand_path("bluetooth/lamp", __dir__)
@@ -310,7 +326,7 @@ module Apps
       tables = File.read(listing)[/\Aproject file\n(.*?)^slots$/m, 1]
       File.write(manifest, "[devices]\nled = \"LED1\"\n#{tables}")
       listed = built(manifest, "#{lamp}.sml", "bluetooth_listed") or return
-      fail("bluetooth: another image of the listing's tables") unless FileUtils.identical?(image, listed)
+      fail("bluetooth: another image of the listing's tables") unless Apps.stating_the_share(File.binread(image)) == File.binread(listed)
       File.write(manifest, "[bluetooth]\nname = \"Porch\"\n")
       named = built(manifest, File.join(File.dirname(lamp), "nothing.sml"), "bluetooth_named") or return
       shown = Apps.run(tool("smlm-inspect"), named).stdout
@@ -366,7 +382,8 @@ module Apps
     TOML
 
     # The file of two lines builds the image of the file that states all, and that
-    # of its own two lines with the listing's tables after them; and on a
+    # of its own two lines with the listing's tables after them, in all but the
+    # heap, which is the shared one where the file leaves it out; and on a
     # board's table the program sets its pin at each of five ticks and returns.
     def smallest_project_file
       apps = File.expand_path("../../../runtime/test/device_apps", __dir__)
@@ -384,14 +401,28 @@ module Apps
       tables = File.read(listing)[/\Aproject file\n(.*?)^slots$/m, 1]
       stated = build.("light_stated", LIGHT_STATED)
       copied = build.("light_copied", LIGHT + tables)
-      fail("the smallest project file: another image than of the file that states all") unless FileUtils.identical?(light, stated)
-      fail("the smallest project file: another image than of the listing's tables") unless FileUtils.identical?(light, copied)
+      fail("the smallest project file: another image than of the file that states all") unless Apps.stating_the_share(File.binread(light)) == File.binread(stated)
+      fail("the smallest project file: another image than of the listing's tables") unless FileUtils.identical?(stated, copied)
+      shared_heaps_refused(light)
       check("the smallest project file: smlm-verify without kinds", Apps.run(tool("smlm-verify"), "app", light), 1,
             /refused: need_kind_unknown/, "")
       run = Apps.run(tool("test/app_runner_switch"), light, "1000", "0")
       check("the smallest project file, run", run, 0, /^0 0 returned$/, "")
       pin = run.stdout.scan(/^0 0 called 0 0 (\d) =$/).flatten
       fail("the smallest project file: the pin was #{pin}") unless pin == %w[1 0 1 0 1]
+    end
+
+    # A range of the shared heap that no load could give is refused by whoever
+    # reads the image, for that rule alone.
+    def shared_heaps_refused(light)
+      bytes = File.binread(light)
+      app = Apps.class_table_at(bytes) - APP_BYTES
+      share = Apps.u32(bytes, app + SHARE_AT)
+      { [LEAST_AT, 0] => "of no byte", [LEAST_AT, 6] => "of no whole number of words", [LEAST_AT, share + 4] => "above the share",
+        [SHARE_AT, share + 2] => "under a share of no whole number of words" }.each do |(at, value), what|
+        broken = written("range", Apps.sealed(Apps.with_u32(bytes, app + at, value)))
+        check("a least heap #{what}", Apps.run(tool("smlm-verify"), "app", broken), 1, /refused: shared_heap_out_of_range, process class 0/, "")
+      end
     end
 
     # Each program of stacks/ makes a kind of call at its deepest.  On the stack
@@ -800,7 +831,8 @@ module Apps
       large = Apps.sealed(Apps.with_u32(bytes, table + STACK_AT, 1 << 31))
       check("2 GiB", Apps.run(tool("smlm"), written("large", large)), REFUSED, "", /not loaded: its processes need a block of 2 GiB or more/)
       { [0, 9999] => "entry_function_missing, process class 0", [STACK_AT, 4] => "entry_frame_exceeds_stack, process class 0",
-        [STACK_AT, 6] => "class_size_misaligned, process class 0", [8, 0] => "class_size_zero, process class 0",
+        [STACK_AT, 6] => "class_size_misaligned, process class 0", [STACK_AT, 0] => "class_size_zero, process class 0",
+        [HEAP_AT, 0] => "shared_heap_out_of_range, process class 0",
         [COUNTS_AT, 1] => "class_slots_zero, process class 0", [COUNTS_AT, 1 | 2 << 16] => "class_started_and_spawned, process class 0",
         [MEMORY_AT, 3] => "class_memory_unknown, process class 0", [ARGUMENT_AT, 1] => "class_argument_unless_spawned, process class 0" }.each do |(at, value), rule|
         broken = written("broken", Apps.sealed(Apps.with_u32(bytes, table + at, value)))

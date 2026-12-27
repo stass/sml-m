@@ -1,12 +1,17 @@
 (** The heap of a class whose project file states none: an equal share of the
     app's default memory for each of its slots, as [spec/budget]'s [shared_heap]
-    has it. *)
+    has it, or on a board with less room what the load gives, down to the least
+    heap. *)
 
 (** The slots that share: every slot of every class that states no heap. *)
 val slots : Manifest.process_class list -> int
 
-(** [bytes classes] is the share of each, or the least heap where that is more or no slot
-    shares.
+(** [range classes] is the share of each, or the least heap where that is more,
+    with the least heap; [None] where no slot shares.
     Each class comes with the bytes that one slot of it takes beside its heap: its
     stack, its scratch and its ring. *)
-val bytes : (Manifest.process_class * int) list -> int
+val range : (Manifest.process_class * int) list -> Container.shared_heap option
+
+(** [most range built] is the heap that a class states, or the share of [range],
+    the app's, for one that shares. *)
+val most : Container.shared_heap option -> Container.process_class -> int

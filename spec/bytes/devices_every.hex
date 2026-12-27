@@ -3,8 +3,8 @@
 # is complete. Little-endian; the bytes alone state the values.
 
 # The header.
-53 4D 4C 4D 01 20 20 00 2C 01 00 00 00 00 00 00
-20 00 00 00 07 00 03 00 02 00 01 00 49 40 5A F7
+53 4D 4C 4D 01 21 20 00 34 01 00 00 00 00 00 00
+20 00 00 00 07 00 03 00 02 00 01 00 91 79 89 7E
 
 # The directory, a record a line.
 01 00 00 00 74 00 00 00 12 00 00 00
@@ -12,8 +12,8 @@
 03 00 00 00 90 00 00 00 00 00 00 00
 04 00 00 00 90 00 00 00 00 00 00 00
 05 00 00 00 90 00 00 00 00 00 00 00
-06 00 00 00 90 00 00 00 9C 00 00 00
-07 00 00 00 2C 01 00 00 00 00 00 00
+06 00 00 00 90 00 00 00 A4 00 00 00
+07 00 00 00 34 01 00 00 00 00 00 00
 
 # The code: DEVICE r2,r0,n0,0; DEVICE r2,r1,n1,1; RET; and the other
 # function's RET.
@@ -27,8 +27,10 @@
 00 00 00 03
 0F 00 00 00
 
-# The figures of the app: the message limit, and no restart.
+# The figures of the app: the message limit, no restart, and a shared heap of
+# no range, since no class shares.
 40 00 00 00
+00 00 00 00 00 00 00 00
 
 # The classes, each with the count of its needs in byte 21.
 00 00 00 00 00 04 00 00 00 01 00 00 00 00 00 00

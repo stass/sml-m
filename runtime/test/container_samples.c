@@ -460,6 +460,12 @@ sample_app(const uint8_t *code, size_t code_bytes,
 		for (size_t w = 0; w < SMLM_SAMPLE_CLASS_WORDS; w++)
 			for (int shift = 0; shift < 32; shift += 8)
 				quotas[at++] = (uint8_t)(words[w] >> shift);
+		if (classes[i].shares_heap) {
+			put32(quotas + SMLM_IMAGE_APP_QUOTA_SHARED_HEAP_BYTES_OFFSET,
+			    classes[i].heap_space_bytes);
+			put32(quotas + SMLM_IMAGE_APP_QUOTA_LEAST_HEAP_BYTES_OFFSET,
+			    SMLM_SAMPLE_LEAST_HEAP);
+		}
 		need_count += classes[i].needs;
 		if (schemas == NULL && classes[i].argument != 0) {
 			schemas = unit_schemas;

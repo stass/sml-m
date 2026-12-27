@@ -520,6 +520,7 @@ type t = {
   constants : string;
   messages : string;  (* what the listing says of the descriptors *)
   message_limit : int;
+  shared_heap : Container.shared_heap option;
   classes : Container.process_class list;
   settings : Container.need list;
   depths : Call_depth.depth list;  (* of the calls of each class *)
@@ -787,7 +788,8 @@ type prepared = {
   messages : App_messages.t;
   services : string list;
   message_limit : int;
-  classes : App_messages.t -> Emit.program -> Call_depth.t -> int list -> sized list;
+  classes :
+    App_messages.t -> Emit.program -> Call_depth.t -> int list -> Container.shared_heap option * sized list;
   settings : Container.need list;
   manifest : Manifest.t;
   expansion : Combinator_expansion.t;
@@ -814,7 +816,9 @@ let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit 
   let messages = sendable mono in
   (* What the manifest states of the mailboxes is judged here, on the program as
      written; each build then takes its classes from its own messages. *)
-  let (_ : Emit.program -> Call_depth.t -> int list -> sized list) = classes messages in
+  let (_ : Emit.program -> Call_depth.t -> int list -> Container.shared_heap option * sized list) =
+    classes messages
+  in
   let expansion = Combinator_expansion.of_checked elaborated in
   let accepted = lowered authority expansion ~services messages mono in
   { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; expansion;
@@ -852,7 +856,7 @@ let built options
     let emitted = emitted build layout shapes constants assigned in
     let entries = List.map emitted.function_id (Core_check.program core).entries in
     let depths = Call_depth.of_program emitted (Slots_check.program assigned).functions shapes in
-    let classes = classes messages emitted depths entries in
+    let shared_heap, classes = classes messages emitted depths entries in
     {
       assigned;
       emitted;
@@ -863,6 +867,7 @@ let built options
       messages = Message_listing.text ~message_limit shapes descriptors;
       constants = Emit.constant_bytes layout constants;
       message_limit;
+      shared_heap;
       classes = List.map (fun { built; _ } -> built) classes;
       depths = List.map (fun { depth; _ } -> depth) classes;
       settings;
@@ -1061,8 +1066,7 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
     { kind = (Device_kind.named kinds kind).identification; name = field;
       request = Some (List.assoc field requests) }
   in
-  let class_of (emitted : Emit.program) (stated : Manifest.process_class) ring needs entry depth
-      ~shared_heap =
+  let class_of (emitted : Emit.program) (stated : Manifest.process_class) ring needs entry depth =
     let frame = Image.word_bytes * ((List.nth emitted.functions entry).code.last_slot + 1) in
     (match stated.stack_bytes with
     | Some bytes when bytes < frame ->
@@ -1082,7 +1086,7 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
         mailbox_bytes = ring.mailbox_bytes;
         restart = stated.restart;
         stack_bytes = stack_of stated depth;
-        heap_space_bytes = Option.value stated.heap_space_bytes ~default:shared_heap;
+        heap_space_bytes = stated.heap_space_bytes;
         scratch_bytes = stated.scratch_bytes;
         needs;
       }
@@ -1122,15 +1126,15 @@ let prepare ~kinds ~(manifest : Manifest.t) ~path text =
           (List.combine manifest.classes given) ids
       in
       let shared_heap =
-        Shared_heap.bytes
+        Shared_heap.range
           (List.map
              (fun (stated, ring, _, _, depth) -> (stated, beside_heap stated ring depth))
              classes)
       in
-      List.map
-        (fun (stated, ring, needs, id, depth) ->
-          class_of emitted stated ring needs id depth ~shared_heap)
-        classes
+      ( shared_heap,
+        List.map
+          (fun (stated, ring, needs, id, depth) -> class_of emitted stated ring needs id depth)
+          classes )
   in
   let services =
     List.map (fun (service : Infer.service) -> service.class_name)
@@ -1225,16 +1229,16 @@ let debug_section t =
 let image ?(debug = false) t = caught (fun () ->
     let debug = if debug then debug_section t else None in
     Container.write ?debug t.sections t.shapes ~schemas:t.schemas ~constants:t.constants
-    ~message_limit:t.message_limit ~settings:t.settings ~classes:t.classes)
+    ~message_limit:t.message_limit ~shared_heap:t.shared_heap ~settings:t.settings ~classes:t.classes)
 
 let places ~kinds t =
   let name_of (need : Container.need) =
     let is_its ({ identification; _ } : Device_kind.t) = String.equal need.kind identification in
     (List.find is_its (device_kinds ~kinds t)).name
   in
-  Project_places.text t.manifest ~name_of ~settings:t.settings t.classes
+  Project_places.text t.manifest ~name_of ~settings:t.settings ~shared_heap:t.shared_heap t.classes
 
 let listing (t : t) =
   caught (fun () ->
-      Project_listing.text t.manifest (List.combine t.classes t.depths)
+      Project_listing.text t.manifest ~shared_heap:t.shared_heap (List.combine t.classes t.depths)
       ^ Listing.text t.choices t.assigned t.emitted t.sections ~messages:t.messages ~services:t.services)

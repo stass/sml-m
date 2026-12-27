@@ -77,20 +77,25 @@ let stack table depth bytes =
   else Printf.sprintf "%-32s # %s\n" (Printf.sprintf "%s = %d" key bytes) (stack_origin depth bytes)
 
 (* A heap that the file does not state is an equal share or the least heap, for
-   each of [sharing] slots. *)
-let heap table ~sharing bytes =
+   each of [sharing] slots: a share is what a board with room gives, and the
+   least heap the least that any gives. *)
+let heap table ~sharing ~shared_heap (built : Container.process_class) =
   let key = "heap_space_bytes" in
-  if Toml_table.states table key then number table key bytes
-  else
-    Printf.sprintf "%-32s # default, %s %d slot%s\n"
-      (Printf.sprintf "%s = %d" key bytes)
-      (if bytes > Budget.least_heap_space_bytes then
+  match (built.heap_space_bytes, (shared_heap : Container.shared_heap option)) with
+  | None, Some { share; least } ->
+    let shared = share > least in
+    Printf.sprintf "%-32s # default, %s %d slot%s%s\n"
+      (Printf.sprintf "%s = %d" key share)
+      (if shared then
          Printf.sprintf "%d bytes shared among" Budget.default_memory_bytes
        else "the least heap, for")
       sharing
       (if sharing = 1 then "" else "s")
+      (if shared then Printf.sprintf ", or down to %d on a board with less room" least
+       else "")
+  | Some _, _ | None, None -> number table key (Shared_heap.most shared_heap built)
 
-let class_table ~sharing (stated : Manifest.process_class) ((built : Container.process_class), depth) =
+let class_table ~sharing ~shared_heap (stated : Manifest.process_class) ((built : Container.process_class), depth) =
   let table = stated.table in
   String.concat ""
     ([ "\n[[process]]\n";
@@ -100,14 +105,16 @@ let class_table ~sharing (stated : Manifest.process_class) ((built : Container.p
        number table "slots" built.slots;
        word table "memory" (memory built.memory);
        stack table depth built.stack_bytes;
-       heap table ~sharing built.heap_space_bytes;
+       heap table ~sharing ~shared_heap built;
        number table "scratch_bytes" built.scratch_bytes ]
     @ ring table built @ ends table built.restart)
 
-let text (manifest : Manifest.t) classes =
+let text (manifest : Manifest.t) ~shared_heap classes =
   "project file\n[app]\n"
   ^ number manifest.app "max_message_bytes" manifest.max_message_bytes
   ^ String.concat ""
-      (List.map2 (class_table ~sharing:(Shared_heap.slots manifest.classes)) manifest.classes classes)
+      (List.map2
+         (class_table ~sharing:(Shared_heap.slots manifest.classes) ~shared_heap)
+         manifest.classes classes)
   ^ Bluetooth_needs.listing manifest.bluetooth
   ^ "\n"

@@ -65,7 +65,7 @@ struct smlm_code_storage {
  * little-endian bytes at any address.  A shape section of no bytes holds no
  * shape, a constant section of no bytes no constant, a root-map table of no
  * bytes no map, a schema section of no bytes no message descriptor; a quota
- * section states the app's message limit always, and then the classes, if any;
+ * section states the figures of the app always, and then the classes, if any;
  * settings says that it counts the app's settings too.
  * With them comes the storage the caller lends for the constant section's
  * start map, start_words words of it, lent as the storage of admitted code is:
@@ -311,6 +311,8 @@ struct smlm_class {
 	uint32_t	start;
 	uint32_t	slots;
 	uint32_t	memory;
+	/* Whether the heap is the app's shared one: heap_space_bytes is its share. */
+	bool		shares_heap;
 	/* One more than the descriptor's number, or zero without a mailbox. */
 	uint32_t	mailbox;
 	/* Of the ring, 0 for a class with neither a mailbox nor an argument. */
@@ -381,14 +383,17 @@ struct smlm_request {
 };
 
 /*
- * The message limit of an app in bytes, the entries of its restarts and of its
- * needs, how many of these, the last, are settings, and the bytes of the names
- * of the needs and of their requests.
+ * The message limit of an app in bytes; the share and the least heap, the range
+ * of the heap of each process of a class that shares, 0 where none does; the
+ * entries of its restarts and of its needs, how many of these, the last, are
+ * settings, and the bytes of the names of the needs and of their requests.
  */
 typedef struct smlm_app_figures smlm_app_figures_t;
 
 struct smlm_app_figures {
 	uint32_t	message_limit;
+	uint32_t	shared_heap_bytes;
+	uint32_t	least_heap_bytes;
 	uint32_t	restart_count;
 	uint32_t	need_count;
 	uint32_t	setting_count;
@@ -428,7 +433,11 @@ smlm_class_needs(const smlm_app_figures_t *app)
 	return (app->need_count - app->setting_count);
 }
 
-/* The class at index, below the count of a table that passed those rules. */
+/*
+ * The class at index, below the count of a table that passed those rules.  One
+ * whose heap is the shared one has the share for it, as the section states that
+ * by now.
+ */
 smlm_class_t	smlm_class_at(const smlm_sections_t *sections,
     uint32_t index);
 

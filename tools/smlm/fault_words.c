@@ -7,6 +7,7 @@
 #include <inttypes.h>
 #include <string.h>
 
+#include "admission.h"
 #include "container.h"
 #include "fault_words.h"
 #include "load.h"
@@ -51,7 +52,7 @@ fault_image_read(fault_image_t *out, const uint8_t *image, size_t size)
 	    SMLM_IMAGE_SECTION_KIND_NEEDS_QUOTAS_AND_PROCESS_CLASSES - 1];
 	if (SMLM_IMAGE_APP_QUOTA_SIZE + (uint64_t)container.process_classes *
 	    SMLM_IMAGE_PROCESS_CLASS_SIZE <= quotas->size) {
-		out->classes = quotas->bytes + SMLM_IMAGE_APP_QUOTA_SIZE;
+		out->quotas = quotas->bytes;
 		out->class_count = container.process_classes;
 	}
 	debug = &container.sections[SMLM_IMAGE_SECTION_KIND_DEBUG_METADATA - 1];
@@ -200,23 +201,19 @@ fault_say(FILE *to, const fault_image_t *image, const project_t *project,
 
 /* ---- a size that ran out --------------------------------------------------- */
 
-/* A memory key of a class: its name to a reader, and where the image has it. */
+/* A memory key of a class, with its name to a reader. */
 typedef struct memory_key {
 	project_size_key_t	key;
 	const char		*name;
-	size_t			offset;
 } memory_key_t;
 
 /* The key that bounds what the fault ran out of, or NULL. */
 static const memory_key_t *
 key_of(smlm_isa_fault_t fault)
 {
-	static const memory_key_t stack = { PROJECT_STACK, "stack",
-	    SMLM_IMAGE_PROCESS_CLASS_STACK_BYTES_OFFSET };
-	static const memory_key_t heap = { PROJECT_HEAP, "heap",
-	    SMLM_IMAGE_PROCESS_CLASS_HEAP_SPACE_BYTES_OFFSET };
-	static const memory_key_t scratch = { PROJECT_SCRATCH, "scratch",
-	    SMLM_IMAGE_PROCESS_CLASS_SCRATCH_BYTES_OFFSET };
+	static const memory_key_t stack = { PROJECT_STACK, "stack" };
+	static const memory_key_t heap = { PROJECT_HEAP, "heap" };
+	static const memory_key_t scratch = { PROJECT_SCRATCH, "scratch" };
 
 	switch (fault) {
 	case SMLM_ISA_FAULT_STACK_LIMIT:
@@ -236,6 +233,14 @@ key_of(smlm_isa_fault_t fault)
 		break;
 	}
 	return (NULL);
+}
+
+/* The bytes that class c has of key; the share for a heap that is the app's. */
+static uint32_t
+bytes_of(const smlm_class_t *c, const memory_key_t *key)
+{
+	return (key->key == PROJECT_STACK ? c->stack_bytes :
+	    key->key == PROJECT_HEAP ? c->heap_space_bytes : c->scratch_bytes);
 }
 
 /*
@@ -313,7 +318,7 @@ fault_say_more(FILE *to, const fault_image_t *image, const project_t *project,
 {
 	const memory_key_t *const key = key_of(fault_of(fault->name_untrusted));
 	const project_class_t *class = NULL;
-	const uint8_t *entry;
+	smlm_class_t stated;
 	uint32_t bytes;
 
 	if (image->lines.run_count == 0)
@@ -324,9 +329,9 @@ fault_say_more(FILE *to, const fault_image_t *image, const project_t *project,
 		return;
 	if (project != NULL && fault->class_number < project->class_count)
 		class = &project->classes[fault->class_number];
-	entry = image->classes + (size_t)fault->class_number *
-	    SMLM_IMAGE_PROCESS_CLASS_SIZE;
-	bytes = smlm_load_le(entry + key->offset, sizeof(bytes));
+	stated = smlm_class_at(&(smlm_sections_t){ .quotas = image->quotas },
+	    fault->class_number);
+	bytes = bytes_of(&stated, key);
 	if (bytes != 0)
 		say_size(to, key, bytes, project, class);
 }

@@ -1085,15 +1085,16 @@ class TestImage < Minitest::Test
   # the values that are strings, by their places. `settings` lists the [kind, name]
   # pairs of the settings and `setting_count` the count that the section states of
   # them, null for an image without the feature. The table of kinds holds KINDS.
-  # `largest` are the figures of the image's descriptors, one of unit alone.
+  # `largest` are the figures of the image's descriptors, one of unit alone, and
+  # `shared_heap` the share and the least heap that the app states.
   KINDS = %w[0011223344556677 8899aabbccddeeff].freeze
 
   def class_text(classes, restarts = [], needs: {}, ends: {}, requests: {}, count: classes.size, restart_count: restarts.size,
-                 bytes: nil, limit: 64, settings: [], setting_count: settings.empty? ? nil : settings.size, largest: [0])
+                 bytes: nil, limit: 64, shared_heap: [0, 0], settings: [], setting_count: settings.empty? ? nil : settings.size, largest: [0])
     entries = needs.sort.flat_map(&:last) + settings
     name_ends = entries.each_index.map { |x| ends.fetch(x, entries[..x].sum { |_, name| name.bytesize }) }
     asked, requests_end = request_rows(entries.size, requests)
-    bytes ||= 4 + (36 * classes.size) + (12 * restarts.size) + (16 * entries.size) + (name_ends.last || 0) + requests_end + (setting_count ? 4 : 0)
+    bytes ||= 12 + (36 * classes.size) + (12 * restarts.size) + (16 * entries.size) + (name_ends.last || 0) + requests_end + (setting_count ? 4 : 0)
     rows = classes.each_with_index.map do |c, x|
       "class_entry(image: :classes, index: #{x}, #{c.map { |k, v| "#{k}: #{v}" }.join(", ")})."
     end
@@ -1117,6 +1118,7 @@ class TestImage < Minitest::Test
       }
       class_count(image: :classes, count: #{count}).
       message_limit(image: :classes, bytes: #{limit}).
+      shared_heap(image: :classes, share: #{shared_heap[0]}, least: #{shared_heap[1]}).
       restart_count(image: :classes, count: #{restart_count}).
       #{rows.join("\n")}
     DL
@@ -1150,14 +1152,15 @@ class TestImage < Minitest::Test
   # A case that states an entry past the count, or leaves one out, is no case.
   def test_class_case_rules
     text = class_text([GOOD_CLASS])
-    needy = class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 61, requests: { 0 => ["D7"] })
+    needy = class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 69, requests: { 0 => ["D7"] })
     { class_entry_outside_count: text.sub("index: 0, entry", "index: 1, entry"),
       class_entry_not_stated: text.sub(/^class_entry.*$/, ""),
       message_limit_not_stated: text.sub(/^message_limit.*$/, ""),
+      shared_heap_not_stated: text.sub(/^shared_heap.*$/, ""),
       restart_count_not_stated: text.sub(/^restart_count.*$/, ""),
       class_needs_outside_count: "#{text}class_needs(image: :classes, index: 1, needs: 0).\n",
       need_entry_outside_count: needy.sub("need_entry(image: :classes, index: 0", "need_entry(image: :classes, index: 1"),
-      need_entry_not_stated: class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 56).sub(/^need_entry.*$/, ""),
+      need_entry_not_stated: class_text([GOOD_CLASS], needs: { 0 => [[KINDS[0], "x"]] }, bytes: 64).sub(/^need_entry.*$/, ""),
       need_request_outside_count: "#{needy}need_request(image: :classes, index: 1, request_end: 6, value_count: 0, end_policy: 1, name_bytes: 0).",
       request_name_not_stated: needy.sub(/^request_name_byte.*$/, "") }.each do |rule, broken|
       assert_equal [rule], PROGRAM.database(text: broken, name: "c").check.findings.map { summary(_1)[1] }, rule
@@ -1326,17 +1329,17 @@ class TestImage < Minitest::Test
 
   def test_quota_rules
     assert_equal [[1, :quota_section_size, :section], [2, :message_limit_out_of_range, :section],
-                  [3, :class_size_misaligned, :class], [4, :class_size_zero, :class],
-                  [5, :class_slots_zero, :class], [6, :class_started_and_spawned, :class],
-                  [7, :class_argument_unless_spawned, :class], [8, :class_memory_unknown, :class], [9, :class_mailbox_incomplete, :class],
-                  [10, :class_registrations_without_mailbox, :class], [11, :slot_identities_exceed_word, :section],
-                  [12, :restart_class_unknown, :restart], [13, :restart_classes_not_ascending, :restart],
-                  [14, :restart_policy_unknown, :restart], [15, :restart_never, :restart],
-                  [16, :spawned_class_restarts, :restart], [17, :restart_limit_out_of_range, :restart],
-                  [18, :restart_window_zero, :restart], [19, :class_needs_too_many, :class],
-                  [20, :class_needs_without_one_process, :class], [21, :settings_out_of_range, :section],
-                  [22, :need_name_empty, :need], [23, :need_name_repeated, :need], [24, :request_size, :need],
-                  [25, :request_name_length, :need], [26, :request_name_character, :need], [27, :need_kind_unknown, :need]],
+                  [3, :shared_heap_out_of_range, :class], [4, :class_size_misaligned, :class], [5, :class_size_zero, :class],
+                  [6, :class_slots_zero, :class], [7, :class_started_and_spawned, :class],
+                  [8, :class_argument_unless_spawned, :class], [9, :class_memory_unknown, :class], [10, :class_mailbox_incomplete, :class],
+                  [11, :class_registrations_without_mailbox, :class], [12, :slot_identities_exceed_word, :section],
+                  [13, :restart_class_unknown, :restart], [14, :restart_classes_not_ascending, :restart],
+                  [15, :restart_policy_unknown, :restart], [16, :restart_never, :restart],
+                  [17, :spawned_class_restarts, :restart], [18, :restart_limit_out_of_range, :restart],
+                  [19, :restart_window_zero, :restart], [20, :class_needs_too_many, :class],
+                  [21, :class_needs_without_one_process, :class], [22, :settings_out_of_range, :section],
+                  [23, :need_name_empty, :need], [24, :need_name_repeated, :need], [25, :request_size, :need],
+                  [26, :request_name_length, :need], [27, :request_name_character, :need], [28, :need_kind_unknown, :need]],
                  db.check!.rows(:quota_rule).sort_by(&:rank).map { [_1.rank, _1.name, _1.place] }
   end
 
@@ -1350,10 +1353,10 @@ class TestImage < Minitest::Test
   def test_quota_section_size
     [3, 12, 14, 16].each do |short|
       assert_equal [[:quota_section_size], [:quota_section_size], false],
-                   class_verdict([GOOD_CLASS], needs: { 0 => [[KINDS[0], "led"]] }, bytes: 40 + short), short
+                   class_verdict([GOOD_CLASS], needs: { 0 => [[KINDS[0], "led"]] }, bytes: 48 + short), short
     end
-    [{ count: 0 }, { count: 2 }, { bytes: 24 }, { bytes: 27 }, { bytes: 36 }, { bytes: 4 }, { bytes: 0 },
-     { restart_count: 1 }, { bytes: 52 }].each do |fault|
+    [{ count: 0 }, { count: 2 }, { bytes: 32 }, { bytes: 35 }, { bytes: 44 }, { bytes: 40 }, { bytes: 12 }, { bytes: 4 }, { bytes: 0 },
+     { restart_count: 1 }, { bytes: 60 }].each do |fault|
       assert_equal [[:quota_section_size], [:quota_section_size], false], class_verdict([GOOD_CLASS], **fault), fault
     end
   end
@@ -1538,9 +1541,22 @@ class TestImage < Minitest::Test
       assert_equal [[:class_size_misaligned, 1], [:class_size_misaligned], false],
                    class_verdict([GOOD_CLASS, GOOD_CLASS.merge(size => 6)]), size
     end
-    %i[stack_bytes heap_space_bytes].each do |size|
-      assert_equal [[:class_size_zero, 1], [:class_size_zero], false],
-                   class_verdict([GOOD_CLASS, GOOD_CLASS.merge(size => 0)]), size
+    assert_equal [[:class_size_zero, 1], [:class_size_zero], false],
+                 class_verdict([GOOD_CLASS, GOOD_CLASS.merge(stack_bytes: 0)])
+  end
+
+  # The range of the shared heap, judged where a class shares: at the least of
+  # two that do, and at no class of an app that states every heap.
+  GREATEST_HEAP = (2**32) - 4
+  def test_shared_heap
+    sharing = [GOOD_CLASS, *[GOOD_CLASS.merge(heap_space_bytes: 0)] * 2]
+    [[8192, 8192], [GREATEST_HEAP, 4], [GREATEST_HEAP, GREATEST_HEAP], [4, 4]].each do |range|
+      assert_equal [[], [], true], class_verdict(sharing, shared_heap: range), range
+    end
+    [[4096, 0], [0, 0], [4096, 6], [4096, 4100], [4098, 4096], [GREATEST_HEAP + 3, 4]].each do |range|
+      assert_equal [[:shared_heap_out_of_range, 1], [:shared_heap_out_of_range], false],
+                   class_verdict(sharing, shared_heap: range), range
+      assert_equal [[], [], true], class_verdict([GOOD_CLASS], shared_heap: range), range
     end
   end
 

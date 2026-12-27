@@ -150,7 +150,7 @@ struct smlm_decoded {
 
 static bool	classes_admitted(const smlm_sections_t *sections,
     const smlm_code_t *code, smlm_refusal_t *refusal);
-static bool	class_breaks(const smlm_class_t *c,
+static bool	class_breaks(const smlm_app_figures_t *app, const smlm_class_t *c,
     smlm_image_quota_rule_t rule);
 static smlm_image_constant_rule_t constant_breach(const smlm_code_t *code,
     uint32_t at, uint32_t *next);
@@ -529,6 +529,7 @@ smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
 	smlm_image_quota_rule_t rule;
 	smlm_restart_t r;
 	smlm_class_t c;
+	bool shares = false;
 
 	if (!size_stated(sections, &stated)) {
 		*refusal = (smlm_refusal_t){ .kind = SMLM_REFUSAL_QUOTA,
@@ -546,8 +547,11 @@ smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
 		}
 		for (index = 0; index < sections->class_count; index++) {
 			c = smlm_class_at(sections, index);
-			if (!class_breaks(&c, rule))
+			if (!class_breaks(&stated, &c, rule)) {
+				shares |= c.shares_heap && rule ==
+				    SMLM_IMAGE_QUOTA_RULE_SHARED_HEAP_OUT_OF_RANGE;
 				continue;
+			}
 			*refusal = (smlm_refusal_t){
 			    .kind = SMLM_REFUSAL_QUOTA, .quota = {
 			    .rule = rule, .names_class = true,
@@ -567,6 +571,9 @@ smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
 	}
 	if (!smlm_needs_stated(sections, &stated, refusal))
 		return (false);
+	/* A range that no class has was not judged. */
+	if (!shares)
+		stated.shared_heap_bytes = stated.least_heap_bytes = 0;
 	*app = stated;
 	return (true);
 }
@@ -589,6 +596,12 @@ size_stated(const smlm_sections_t *sections, smlm_app_figures_t *app)
 	app->message_limit = smlm_load_le(sections->quotas +
 	    SMLM_IMAGE_APP_QUOTA_MAX_MESSAGE_BYTES_OFFSET,
 	    SMLM_IMAGE_APP_QUOTA_MAX_MESSAGE_BYTES_SIZE);
+	app->shared_heap_bytes = smlm_load_le(sections->quotas +
+	    SMLM_IMAGE_APP_QUOTA_SHARED_HEAP_BYTES_OFFSET,
+	    SMLM_IMAGE_APP_QUOTA_SHARED_HEAP_BYTES_SIZE);
+	app->least_heap_bytes = smlm_load_le(sections->quotas +
+	    SMLM_IMAGE_APP_QUOTA_LEAST_HEAP_BYTES_OFFSET,
+	    SMLM_IMAGE_APP_QUOTA_LEAST_HEAP_BYTES_SIZE);
 	app->restart_count = smlm_load_le(sections->quotas +
 	    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_OFFSET,
 	    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_SIZE);
@@ -665,9 +678,13 @@ section_breaks(const smlm_sections_t *sections, const smlm_app_figures_t *app,
 	return (false);
 }
 
-/* Whether class c breaks rule; false for a rule that is not on a class. */
+/*
+ * Whether class c breaks rule, app the figures that the section states; false
+ * for a rule that is not on a class.
+ */
 static bool
-class_breaks(const smlm_class_t *c, smlm_image_quota_rule_t rule)
+class_breaks(const smlm_app_figures_t *app, const smlm_class_t *c,
+    smlm_image_quota_rule_t rule)
 {
 	switch (rule) {
 	case SMLM_IMAGE_QUOTA_RULE_QUOTA_SECTION_SIZE:
@@ -688,12 +705,17 @@ class_breaks(const smlm_class_t *c, smlm_image_quota_rule_t rule)
 	case SMLM_IMAGE_QUOTA_RULE_REQUEST_NAME_CHARACTER:
 	case SMLM_IMAGE_QUOTA_RULE_NEED_KIND_UNKNOWN:
 		return (false);
+	case SMLM_IMAGE_QUOTA_RULE_SHARED_HEAP_OUT_OF_RANGE:
+		return (c->shares_heap && (app->least_heap_bytes == 0 ||
+		    app->least_heap_bytes > app->shared_heap_bytes ||
+		    (app->least_heap_bytes | app->shared_heap_bytes) %
+		    SMLM_IMAGE_WORD_BYTES != 0));
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SIZE_MISALIGNED:
 		return ((c->stack_bytes | c->heap_space_bytes |
 		    c->scratch_bytes | c->mailbox_bytes) %
 		    SMLM_IMAGE_WORD_BYTES != 0);
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SIZE_ZERO:
-		return (c->stack_bytes == 0 || c->heap_space_bytes == 0);
+		return (c->stack_bytes == 0);
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SLOTS_ZERO:
 		return (c->slots == 0);
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_STARTED_AND_SPAWNED:
@@ -729,6 +751,7 @@ restart_breaks(const smlm_sections_t *sections, uint32_t index,
 	switch (rule) {
 	case SMLM_IMAGE_QUOTA_RULE_QUOTA_SECTION_SIZE:
 	case SMLM_IMAGE_QUOTA_RULE_MESSAGE_LIMIT_OUT_OF_RANGE:
+	case SMLM_IMAGE_QUOTA_RULE_SHARED_HEAP_OUT_OF_RANGE:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SIZE_MISALIGNED:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SIZE_ZERO:
 	case SMLM_IMAGE_QUOTA_RULE_CLASS_SLOTS_ZERO:
@@ -1114,15 +1137,19 @@ smlm_class_at(const smlm_sections_t *sections, uint32_t index)
 {
 	const uint8_t *at = sections->quotas + SMLM_IMAGE_APP_QUOTA_SIZE +
 	    (size_t)index * SMLM_IMAGE_PROCESS_CLASS_SIZE;
+	const uint32_t heap = smlm_load_le(at +
+	    SMLM_IMAGE_PROCESS_CLASS_HEAP_SPACE_BYTES_OFFSET,
+	    SMLM_IMAGE_WORD_BYTES);
 
 	return ((smlm_class_t){
 	    .entry = smlm_load_le(at + SMLM_IMAGE_PROCESS_CLASS_ENTRY_OFFSET,
 	    SMLM_IMAGE_WORD_BYTES),
 	    .stack_bytes = smlm_load_le(at +
 	    SMLM_IMAGE_PROCESS_CLASS_STACK_BYTES_OFFSET, SMLM_IMAGE_WORD_BYTES),
-	    .heap_space_bytes = smlm_load_le(at +
-	    SMLM_IMAGE_PROCESS_CLASS_HEAP_SPACE_BYTES_OFFSET,
-	    SMLM_IMAGE_WORD_BYTES),
+	    .heap_space_bytes = heap != 0 ? heap :
+	    smlm_load_le(sections->quotas +
+	    SMLM_IMAGE_APP_QUOTA_SHARED_HEAP_BYTES_OFFSET, SMLM_IMAGE_WORD_BYTES),
+	    .shares_heap = heap == 0,
 	    .scratch_bytes = smlm_load_le(at +
 	    SMLM_IMAGE_PROCESS_CLASS_SCRATCH_BYTES_OFFSET,
 	    SMLM_IMAGE_WORD_BYTES),

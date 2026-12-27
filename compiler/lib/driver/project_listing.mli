@@ -14,6 +14,11 @@
     listing names them, those in the middle of a long chain only counted. *)
 val chain : Call_depth.depth -> string
 
-(** [text manifest classes] is that part; [classes] are those of the image, in
-    the order of [manifest], each with the depth of its calls. *)
-val text : Manifest.t -> (Container.process_class * Call_depth.depth) list -> string
+(** [text manifest ~shared_heap classes] is that part; [shared_heap] and
+    [classes] are those of the image, the classes in the order of [manifest],
+    each with the depth of its calls. *)
+val text :
+  Manifest.t ->
+  shared_heap:Container.shared_heap option ->
+  (Container.process_class * Call_depth.depth) list ->
+  string

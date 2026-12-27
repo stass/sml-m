@@ -18,13 +18,14 @@ size LINE BYTES KEY
     and the NAME of a need what the file asks for.  No word holds a space: the
     names are of Standard ML, but for the device's, which has none either. *)
 
-(** [text manifest ~name_of ~settings classes] is that text; [settings] and
-    [classes] are those of the
-    image, in the order of [manifest], and [name_of need] is the name of the
-    need's kind. *)
+(** [text manifest ~name_of ~settings ~shared_heap classes] is that text, in
+    which a heap that the file leaves out has its share; [settings],
+    [shared_heap] and [classes] are those of the image, in the order of
+    [manifest], and [name_of need] is the name of the need's kind. *)
 val text :
   Manifest.t ->
   name_of:(Container.need -> string) ->
   settings:Container.need list ->
+  shared_heap:Container.shared_heap option ->
   Container.process_class list ->
   string

@@ -111,15 +111,26 @@ test_refused(smlm_unit_t *unit)
 		SMLM_CHECK(unit, !source_map_read(&map, section, size));
 }
 
-/* Whether fault, of the class of index 0 with the project, is said so. */
+/*
+ * Whether fault, of the class of index 0 with the project, is said so.  The
+ * image states heap as the share of the app where the project leaves it out.
+ */
 static bool
 says_of(uint32_t heap, smlm_isa_fault_t kind, uint32_t offset,
     const project_t *project, const char *words)
 {
-	uint8_t class[SMLM_IMAGE_PROCESS_CLASS_SIZE] = {
-	    [SMLM_IMAGE_PROCESS_CLASS_STACK_BYTES_OFFSET] = WORD(4096),
-	    [SMLM_IMAGE_PROCESS_CLASS_SCRATCH_BYTES_OFFSET] = WORD(1024) };
-	fault_image_t image = { .has_debug = true, .classes = class,
+	uint8_t quotas[SMLM_IMAGE_APP_QUOTA_SIZE +
+	    SMLM_IMAGE_PROCESS_CLASS_SIZE] = {
+	    [SMLM_IMAGE_APP_QUOTA_SIZE +
+	    SMLM_IMAGE_PROCESS_CLASS_STACK_BYTES_OFFSET] = WORD(4096),
+	    [SMLM_IMAGE_APP_QUOTA_SIZE +
+	    SMLM_IMAGE_PROCESS_CLASS_SCRATCH_BYTES_OFFSET] = WORD(1024) };
+	uint8_t *const heap_at = quotas + (project != NULL &&
+	    project->classes[0].sizes[PROJECT_HEAP].line == 0 ?
+	    SMLM_IMAGE_APP_QUOTA_SHARED_HEAP_BYTES_OFFSET :
+	    SMLM_IMAGE_APP_QUOTA_SIZE +
+	    SMLM_IMAGE_PROCESS_CLASS_HEAP_SPACE_BYTES_OFFSET);
+	fault_image_t image = { .has_debug = true, .quotas = quotas,
 	    .class_count = 1 };
 	const fault_told_t fault = { .name_untrusted =
 	    kind == SMLM_ISA_FAULT_HEAP_LIMIT ? "heap_limit" :
@@ -133,8 +144,7 @@ says_of(uint32_t heap, smlm_isa_fault_t kind, uint32_t offset,
 	    !source_map_read(&image.lines, section, sizeof(section)))
 		return (false);
 	for (int i = 0; i < 4; i++)
-		class[SMLM_IMAGE_PROCESS_CLASS_HEAP_SPACE_BYTES_OFFSET + i] =
-		    (uint8_t)(heap >> 8 * i);
+		heap_at[i] = (uint8_t)(heap >> 8 * i);
 	fault_say(f, &image, project, &fault);
 	fputc('\n', f);
 	fault_say_more(f, &image, project, &fault);

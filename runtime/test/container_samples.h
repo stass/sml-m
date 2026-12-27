@@ -101,7 +101,7 @@ size_t	smlm_sample_encode_into(const smlm_sample_t *s, uint8_t *out,
  * An accepted image holding code, table, shapes and constants as its code
  * section, function table, shape section and constant section (a NULL
  * section: the encoder's nonzero pattern), laid out as the full base is,
- * with kinds 5 and 7 empty and kind 6 the message limit alone; the sample
+ * with kinds 5 and 7 empty and kind 6 the figures of the app alone; the sample
  * points at the four, which must outlive it.
  */
 smlm_sample_t	smlm_sample_image(const uint8_t *code, uint32_t code_bytes,
@@ -139,13 +139,17 @@ size_t	smlm_sample_program(const uint8_t *code, size_t code_bytes,
 #define	SMLM_SAMPLE_CLASS_WORDS						\
 	(SMLM_IMAGE_PROCESS_CLASS_SIZE / SMLM_IMAGE_WORD_BYTES)
 
-/* The entry of class c, for every test that writes an image. */
+/*
+ * The entry of class c, for every test that writes an image.  A class that
+ * shares has the app's share in place of a heap of its own.
+ */
 static inline void
 smlm_sample_class(const smlm_class_t *c,
     uint32_t out[SMLM_SAMPLE_CLASS_WORDS])
 {
 	const uint32_t words[] = { c->entry, c->stack_bytes,
-	    c->heap_space_bytes, c->scratch_bytes, c->start | c->slots << 16,
+	    c->shares_heap ? 0 : c->heap_space_bytes, c->scratch_bytes,
+	    c->start | c->slots << 16,
 	    c->memory | c->needs << 8 | c->registrations << 16, c->mailbox,
 	    c->mailbox_bytes, c->argument };
 
@@ -153,6 +157,9 @@ smlm_sample_class(const smlm_class_t *c,
 	    "the words are the whole entry");
 	memcpy(out, words, sizeof(words));
 }
+
+/* The least heap of an app in which a class shares: the least there can be. */
+#define	SMLM_SAMPLE_LEAST_HEAP	SMLM_IMAGE_WORD_BYTES
 
 /* The most process classes smlm_sample_app() lays out. */
 #define	SMLM_SAMPLE_CLASSES	4

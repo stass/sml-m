@@ -26,12 +26,12 @@
 /*
  * What an image that was judged says of its faults, in the image's own bytes:
  * its lines, none where it was built without them or where what it holds of them
- * is not whole, and the table of its process classes.
+ * is not whole, and its quota section with the count of its process classes.
  */
 typedef struct fault_image {
 	source_map_t	lines;
 	bool		has_debug;
-	const uint8_t	*classes;
+	const uint8_t	*quotas;
 	uint32_t	class_count;
 } fault_image_t;
 

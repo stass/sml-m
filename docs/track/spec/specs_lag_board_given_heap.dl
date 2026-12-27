@@ -1,19 +1,9 @@
-item(id: :specs_lag_board_given_heap, title: "spec/image, spec/budget, spec/slot and spec/trace state every heap as one figure, and design 12 a share and a least heap of which the load grants the most that fits", severity: :medium) {
+item(id: :specs_lag_board_given_heap, title: "spec/budget, spec/slot and spec/trace know no heap that the load settles, and design 12 has the load grant the most that fits of a shared one", severity: :medium) {
   tag(name: :spec).
   body(text: """
     Design 12 ("What a board gives a shared heap"), design 10 ("Process classes", "The load in
     a trace"), design 16 ("The grants of a planning report are the loader's") and design 28
     ("What the firmware says"). Align once, with the plan rows named:
-    spec/image (F1.7g): the app's figures gain the shared heap's share and least heap; a class
-    entry says that its heap is the shared one and then holds no heap; one rule refuses a class
-    that shares while the two are not a least heap of at least one word and a share of at least
-    that, both in whole words, in place of class_size_zero for a heap; a forbidden sample for
-    each way of breaking it, the least heap that is no whole number of words apart from the one
-    of zero; accepted samples of two equal figures and of the greatest share; the minor version
-    raised; the comment that no reader of an image supplies or changes a figure names the
-    exception.
-    spec/budget (F1.7g): no new figure, least_heap_space_bytes is both ends' least; shared_heap
-    stays the build's share. A ceiling on heap_space_bytes is held against the share.
     spec/budget (M9d.6, with the real structure sizes): a relation for the grant of each app in
     the load's order, for the full catalog and each recovery selection
     (budget_recovery_selection_capacity), defined by the ledger's own demand (the grant fits,

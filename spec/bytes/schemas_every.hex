@@ -5,8 +5,8 @@
 # runtime/test/test_schema_text.c reads its schema section.
 
 # The header.
-53 4D 4C 4D 01 20 20 00 A4 01 00 00 00 00 00 00
-20 00 00 00 07 00 03 00 03 00 01 00 D8 FD 21 9F
+53 4D 4C 4D 01 21 20 00 AC 01 00 00 00 00 00 00
+20 00 00 00 07 00 03 00 03 00 01 00 04 FE 58 10
 
 # The directory, a record a line.
 01 00 00 00 74 00 00 00 00 00 00 00
@@ -14,8 +14,8 @@
 03 00 00 00 74 00 00 00 28 00 00 00
 04 00 00 00 9C 00 00 00 04 00 00 00
 05 00 00 00 A0 00 00 00 94 00 00 00
-06 00 00 00 34 01 00 00 70 00 00 00
-07 00 00 00 A4 01 00 00 00 00 00 00
+06 00 00 00 34 01 00 00 78 00 00 00
+07 00 00 00 AC 01 00 00 00 00 00 00
 
 # The shapes: the count, two words for each, a bitmap word.
 04 00 00 00
@@ -73,8 +73,10 @@ CC 00 00 00
 01 00 04 00
 45 00 11 00
 
-# The quota section: the message limit, 64 bytes, and no restart.
+# The quota section: the message limit, 64 bytes, and no restart; then the
+# range of the shared heap, each figure at the end of what it may be.
 40 00 00 00
+FC FF FF FF 04 00 00 00
 
 # The process classes. One that starts with the app: its mailbox has
 # descriptor 1, a ring of 88 bytes and three registrations.
@@ -82,8 +84,8 @@ CC 00 00 00
 02 00 02 00 01 00 03 00 02 00 00 00 58 00 00 00
 00 00 00 00
 # One that a program spawns and that takes no message: its argument has
-# descriptor 0, in a ring of 20 bytes.
-00 00 00 00 00 01 00 00 00 04 00 00 40 00 00 00
+# descriptor 0, in a ring of 20 bytes, and its heap is the shared one.
+00 00 00 00 00 01 00 00 00 00 00 00 40 00 00 00
 00 00 05 00 02 00 00 00 00 00 00 00 14 00 00 00
 01 00 00 00
 # One that a program spawns, with a mailbox and an argument, both of

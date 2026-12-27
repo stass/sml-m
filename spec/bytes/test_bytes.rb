@@ -216,10 +216,11 @@ class TestBytes < Minitest::Test
   FACTS
 
   # The three classes of the fixture: one that starts with the app, one that is
-  # spawned and takes no message, and one that is spawned and does.
+  # spawned and takes no message, whose heap is the shared one, and one that is
+  # spawned and does.
   CLASSES_EVERY = [
     { start: 2, slots: 2, memory: 1, registrations: 3, mailbox: 2, mailbox_bytes: 88, argument: 0 },
-    { start: 0, slots: 5, memory: 2, registrations: 0, mailbox: 0, mailbox_bytes: 20, argument: 1 },
+    { start: 0, slots: 5, memory: 2, registrations: 0, mailbox: 0, mailbox_bytes: 20, argument: 1, heap_space_bytes: 0 },
     { start: 0, slots: 5, memory: 2, registrations: 3, mailbox: 2, mailbox_bytes: 88, argument: 2 }
   ].map { { entry: 0, stack_bytes: 256, heap_space_bytes: 1024, scratch_bytes: 64, needs: 0 }.merge(_1) }.freeze
 
@@ -247,9 +248,10 @@ class TestBytes < Minitest::Test
                                       constants: section.call("Constants"))
     )
     assert_equal SCHEMAS_EVERY, facts.sort
-    # The quota section opens with the message limit, a u32.
+    # The quota section opens with the figures of the app; the message limit is its first word.
     quotas = section.call("Needs, quotas and process classes")
-    assert_equal 64, quotas.unpack1("V")
+    assert_equal({ max_message_bytes: 64, restart_count: 0, shared_heap_bytes: (2**32) - 4, least_heap_bytes: 4 },
+                 decode(model, :app_quota, quotas.bytes, 0))
     assert_equal CLASSES_EVERY, classes_of(model, bytes, quotas)
     codec = Strata.program(files: [File.join(DIR, "..", "codec", "codec.dl")])
     text = "app(id: :m, limit: #{quotas.unpack1("V")}).\n#{facts.join("\n")}\n"

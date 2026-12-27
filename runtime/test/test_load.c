@@ -670,6 +670,40 @@ test_slots_times_block(smlm_unit_t *unit)
 	free(image.bytes);
 }
 
+/* A class that shares a heap takes what one that states the share does. */
+static void
+test_shared_heap_demand(smlm_unit_t *unit)
+{
+	smlm_class_t classes[] = {
+		{ .stack_bytes = SMLM_APP_STACK, .heap_space_bytes = 1024,
+		    SMLM_STARTS(2) },
+		{ .stack_bytes = SMLM_APP_STACK, .heap_space_bytes = 64,
+		    SMLM_STARTS(1) },
+		{ .stack_bytes = SMLM_APP_STACK, .heap_space_bytes = 1024,
+		    .start = 0, .slots = 3,
+		    .memory = SMLM_IMAGE_PROCESS_MEMORY_FAST,
+		    .mailbox_bytes = 12, .argument = 1 },
+	};
+	smlm_demand_t demands[2];
+	smlm_container_t container;
+	smlm_sections_t sections;
+	image_t image;
+
+	for (size_t shares = 0; shares < 2; shares++) {
+		classes[0].shares_heap = classes[2].shares_heap = shares != 0;
+		image = app(classes, 3);
+		SMLM_CHECK_EQ(unit, smlm_container_read(image.bytes, image.size,
+		    &container), SMLM_CONTAINER_ACCEPTED);
+		sections = smlm_image_sections(&container);
+		SMLM_CHECK_EQ(unit, smlm_load_demand(&sections,
+		    &demands[shares]), SMLM_OK);
+		free(image.bytes);
+	}
+	SMLM_CHECK(unit, demands[0].normal == demands[1].normal &&
+	    demands[0].fast == demands[1].fast &&
+	    demands[0].scratch == demands[1].scratch);
+}
+
 /*
  * The FAST share holds the blocks of the classes that name it, and one
  * alignment unit less refuses the load, whatever NORMAL has left.
@@ -1082,6 +1116,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_process_block_limit),
 	SMLM_UNIT_CASE(test_load_class_refusals),
 	SMLM_UNIT_CASE(test_slots_times_block),
+	SMLM_UNIT_CASE(test_shared_heap_demand),
 	SMLM_UNIT_CASE(test_fast_share),
 	SMLM_UNIT_CASE(test_load_reserves_processes),
 	SMLM_UNIT_CASE(test_load_failures_leave_nothing),

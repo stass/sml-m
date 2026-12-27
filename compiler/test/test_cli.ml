@@ -78,9 +78,9 @@ let build_app ?(source = "fun main () = 7\n") manifest =
 
 (* An app's image is the image of its source with what the manifest states:
    the count of classes in the header, and the quota section, little-endian,
-   the message limit and then the classes' figures. *)
+   the message limit, no range of a shared heap, and then the classes' figures. *)
 let states_table ?source ?(limit = 200) manifest ~count table =
-  let table = little_endian [ limit ] ^ table in
+  let table = little_endian [ limit; 0; 0 ] ^ table in
   let outcome = build_app ?source manifest in
   match outcome.output with
   | Image { sources; image; _ } ->
@@ -138,10 +138,10 @@ let app_states_its_restarts () =
       class_ "b" "restart-app" "restart_limit = 16\nrestart_window_ms = 1\n";
       class_ "c" "stop" "on_exit = \"restart\"\nrestart_limit = 1\nrestart_window_ms = 4294967295\n";
       class_ "d" "stop" "restart_limit = 2\nrestart_window_ms = 3\n" ]
-    (little_endian [ 200 lor (2 lsl 16) ] ^ row ^ row ^ row ^ row
+    (little_endian [ 200 lor (2 lsl 16); 0; 0 ] ^ row ^ row ^ row ^ row
      ^ little_endian
          [ 1 lor (3 lsl 16) lor (1 lsl 24); 16; 1; 2 lor (1 lsl 16) lor (2 lsl 24); 1; 0xFFFFFFFF ]);
-  build_restarts [ class_ "a" "stop" "on_exit = \"stop\"\n" ] (little_endian [ 200 ] ^ row)
+  build_restarts [ class_ "a" "stop" "on_exit = \"stop\"\n" ] (little_endian [ 200; 0; 0 ] ^ row)
 
 (* Each end of the range, and the limit of a program with no project file. *)
 let app_states_its_message_limit () =
@@ -491,7 +491,7 @@ let image (outcome : Cli.outcome) =
   | Nothing | File _ | Files _ -> Alcotest.fail "no image to write"
 
 (* The class of a program built with no project file, whose [main] takes a unit and
-   whose calls are as deep as [depth]. *)
+   whose calls are as deep as [depth]: its heap is the shared one. *)
 let default_class (depth : Call_depth.depth) : Container.process_class =
   let stack_bytes =
     if Option.is_none depth.unbounded then 4 * depth.words else Budget.default_stack_bytes
@@ -499,7 +499,7 @@ let default_class (depth : Call_depth.depth) : Container.process_class =
   { entry = 0; start = 1; slots = 1; memory = Normal; mailbox = None; argument = None;
     mailbox_bytes = 0; restart = None;
     stack_bytes;
-    heap_space_bytes = Budget.default_memory_bytes - Budget.default_scratch_bytes - stack_bytes;
+    heap_space_bytes = None;
     scratch_bytes = Budget.default_scratch_bytes; needs = [] }
 
 (* What a listing opens with for such a program, [stack] its line of the stack and
@@ -516,7 +516,7 @@ let default_project ~heap stack =
    slots = 1                        # default\n\
    memory = \"normal\"                # default\n\
    " ^ stack ^ "\n\
-   heap_space_bytes = " ^ heap ^ "         # default, 90112 bytes shared among 1 slot\n\
+   heap_space_bytes = " ^ heap ^ "         # default, 90112 bytes shared among 1 slot, or down to 8192 on a board with less room\n\
    scratch_bytes = 1024             # default\n\
    # mailbox_bytes: none, since no operation of the program uses a mailbox of the class\n\
    # registrations: none, since no operation of the program uses a mailbox of the class\n\
@@ -539,9 +539,12 @@ let sections text =
   | Error _ -> Alcotest.fail "the driver refused the program"
   | Ok compiled ->
     let sections = Driver.sections compiled in
+    let built = default_class (List.hd (Driver.depths compiled)) in
+    let share = Budget.default_memory_bytes - built.scratch_bytes - built.stack_bytes in
     Alcotest.(check string)
       "the image is the sections in their container"
-      (Container.write sections (Result.get_ok (Shape_section.write [])) ~schemas:Schema_section.empty ~constants:"" ~message_limit:64 ~settings:[] ~classes:[ default_class (List.hd (Driver.depths compiled)) ])
+      (Container.write sections (Result.get_ok (Shape_section.write [])) ~schemas:Schema_section.empty ~constants:"" ~message_limit:64
+         ~shared_heap:(Some { share; least = Budget.least_heap_space_bytes }) ~settings:[] ~classes:[ built ])
       (image (build_text text));
     (sections.function_table, sections.code_section)
 

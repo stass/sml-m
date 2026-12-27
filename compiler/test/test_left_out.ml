@@ -51,17 +51,62 @@ let same name file other text =
   Alcotest.test_case name `Quick (fun () ->
       Alcotest.(check bool) "one image" true (String.equal (image file text) (image other text)))
 
+let little_endian text (at, bytes) =
+  List.fold_left (fun value i -> (value lsl 8) lor Char.code text.[at + i]) 0
+    (List.init bytes (fun i -> bytes - 1 - i))
+
+let set bytes at value = Bytes.set_int32_le bytes at (Int32.of_int value)
+let at base (field : Image.field) = (base + field.offset, field.size)
+
+(* The image in which each class that has the shared heap of [image] states its
+   share, and the app has none; and how many classes had it.  It is read by the layouts
+   alone. *)
+let stating image =
+  let bytes = Bytes.of_string image in
+  let quotas =
+    let record =
+      Image.header_size
+      + (((Image.section_kind_info Needs_quotas_and_process_classes).id - 1) * Image.directory_record_size)
+    in
+    little_endian image (at record Image.directory_record_offset)
+  in
+  let share, _ = at quotas Image.app_quota_shared_heap_bytes
+  and least, _ = at quotas Image.app_quota_least_heap_bytes in
+  let heaps =
+    List.init (little_endian image (at 0 Image.header_process_class_count)) (fun index ->
+        fst (at (quotas + Image.app_quota_size + (index * Image.process_class_size))
+               Image.process_class_heap_space_bytes))
+  in
+  let sharing = List.filter (fun heap -> little_endian image (heap, 4) = 0) heaps in
+  List.iter (fun heap -> set bytes heap (little_endian image (share, 4))) sharing;
+  set bytes share 0;
+  set bytes least 0;
+  let crc = Image.header_crc32.offset in
+  set bytes crc 0;
+  set bytes crc (Container.crc32 (Bytes.to_string bytes));
+  (Bytes.to_string bytes, List.length sharing)
+
+(* The image of [file], in which [sharing] classes leave their heap out, is that
+   of [other], which states the share of each, in all but the shared heap. *)
+let but_for_the_heap ?(sharing = 1) file other text =
+  let stated, marked = stating (image file text) in
+  Alcotest.(check int) "the classes that share" sharing marked;
+  Alcotest.(check bool) "one image but for the heap" true (String.equal stated (image other text))
+
+let shares_alone name file other text =
+  Alcotest.test_case name `Quick (fun () -> but_for_the_heap file other text)
+
 let written =
   let rings ~stack ~heap bytes registrations =
     stated ~stack ~heap ~rest:(Printf.sprintf "mailbox_bytes = %d\nregistrations = %d\n" bytes registrations) ()
   in
   [
-    same "an empty file" "" (stated ~stack:4 ~heap:89084 ()) unit_main;
-    same "tables without a key" "[app]\n[[process]]\n" (stated ~stack:4 ~heap:89084 ()) unit_main;
-    same "no table of a list of none" "process = []\n" (stated ~stack:4 ~heap:89084 ()) unit_main;
-    same "a mailbox and no registration" "" (rings ~stack:16 ~heap:88560 512 0) receives;
-    same "a mailbox with a timer" devices (devices ^ rings ~stack:16 ~heap:88560 512 4) ticks;
-    same "the name from the entry" "[[process]]\nentry = \"Log.run\"\n"
+    shares_alone "an empty file" "" (stated ~stack:4 ~heap:89084 ()) unit_main;
+    shares_alone "tables without a key" "[app]\n[[process]]\n" (stated ~stack:4 ~heap:89084 ()) unit_main;
+    shares_alone "no table of a list of none" "process = []\n" (stated ~stack:4 ~heap:89084 ()) unit_main;
+    shares_alone "a mailbox and no registration" "" (rings ~stack:16 ~heap:88560 512 0) receives;
+    shares_alone "a mailbox with a timer" devices (devices ^ rings ~stack:16 ~heap:88560 512 4) ticks;
+    shares_alone "the name from the entry" "[[process]]\nentry = \"Log.run\"\n"
       (stated ~name:"run" ~entry:"Log.run" ~stack:4 ~heap:89084 ())
       "structure Log = struct fun run () = () end";
     same "the slots of a class that starts two"
@@ -71,12 +116,11 @@ let written =
       receives;
   ]
 
-(* The listing's tables, copied into the file, give the image again. *)
-let copied name file text =
+(* The listing's tables, copied into the file, give the image again, in which each
+   heap is stated. *)
+let copied ?sharing name file text =
   Alcotest.test_case name `Quick (fun () ->
-      Alcotest.(check bool)
-        "one image" true
-        (String.equal (image file text) (image ((if file = devices then devices else "") ^ tables file text) text)))
+      but_for_the_heap ?sharing file ((if file = devices then devices else "") ^ tables file text) text)
 
 let listing =
   let shows name file text expected =
@@ -88,7 +132,7 @@ let listing =
     copied "copied, for a class without a mailbox" "" unit_main;
     copied "copied, for a class that restarts"
       "[[process]]\non_exit = \"restart\"\nrestart_limit = 2\nrestart_window_ms = 5\n" receives;
-    copied "copied, for two classes"
+    copied ~sharing:2 "copied, for two classes"
       "[[process]]\nentry = \"M.one\"\nstart = 3\n[[process]]\nentry = \"two\"\nstart = 0\nslots = 2\n\
        memory = \"fast\"\n"
       "structure M = struct fun one () = () end fun two () = ()";
@@ -122,7 +166,7 @@ let listing =
        slots = 1                        # default\n\
        memory = \"normal\"                # default\n\
        stack_bytes = 4                  # derived: main.0\n\
-       heap_space_bytes = 89084         # default, 90112 bytes shared among 1 slot\n\
+       heap_space_bytes = 89084         # default, 90112 bytes shared among 1 slot, or down to 8192 on a board with less room\n\
        scratch_bytes = 1024             # default\n\
        # mailbox_bytes: none, since no operation of the program uses a mailbox of the class\n\
        # registrations: none, since no operation of the program uses a mailbox of the class\n\
@@ -149,7 +193,8 @@ let shares =
           (List.filter_map heap (String.split_on_char '\n' (tables file receives))))
   in
   let shared bytes slots =
-    Printf.sprintf "%d, default, 90112 bytes shared among %d slot%s" bytes slots
+    Printf.sprintf "%d, default, 90112 bytes shared among %d slot%s, or down to 8192 on a board with less room"
+      bytes slots
       (if slots = 1 then "" else "s")
   in
   let least slots = Printf.sprintf "8192, default, the least heap, for %d slot%s" slots (if slots = 1 then "" else "s") in

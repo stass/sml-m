@@ -36,6 +36,10 @@ type restart = {
   window_ms : int;
 }
 
+(** The range of the heap of every process whose class shares the app's: the
+    most bytes it has, which it gets wherever they fit, and the least. *)
+type shared_heap = { share : int; least : int }
+
 (** A process class as an image states it: the function ID of its entry, and
     the processes that start with the app, its slots, the memory its blocks lie
     in, and the bytes of the stack, the heap space and the scratch of each
@@ -46,7 +50,7 @@ type process_class = {
   slots : int;
   memory : Image.process_memory;
   stack_bytes : int;
-  heap_space_bytes : int;
+  heap_space_bytes : int option;  (** [None] for a class whose heap is the app's shared one *)
   scratch_bytes : int;
   mailbox : mailbox option;
   argument : int option;
@@ -59,7 +63,7 @@ type process_class = {
   needs : need list;  (** the devices its process is handed, in their order *)
 }
 
-(** [write ?debug sections shapes ~schemas ~constants ~message_limit ~settings ~classes] is the
+(** [write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap ~settings ~classes] is the
     image holding them: the header of version 1, one directory record for each
     present kind in the order of their IDs, and the sections in that order,
     each at the first aligned offset after the one before it, with zero
@@ -67,18 +71,19 @@ type process_class = {
     section, the function table and the root-map table are [sections], the shape
     section [shapes], the schema section [schemas], the constant section
     [constants], and the quota section [message_limit], the most bytes a
-    message of the app encodes to, then the table of [classes] and [settings], of
-    which an image without one says nothing; the
-    optional debug section is [debug] (Debug_section.write), or is left out.
-    The header counts [classes].
+    message of the app encodes to, [shared_heap], then the table of [classes]
+    and [settings], of which an image without one says nothing; the optional
+    debug section is [debug] (Debug_section.write), or is left out.  The header
+    counts [classes].
 
     The bytes depend on the arguments alone, so two builds of one program
     write one image.  Every value fits its field, since [sections] is
-    within the bounds of Code_sections.write; [Invalid_argument] would be a
-    bug here. *)
+    within the bounds of Code_sections.write, a class that states a heap states
+    one of some bytes, and [shared_heap] is there exactly where a class shares;
+    [Invalid_argument] would be a bug here. *)
 val write : ?debug:string -> Code_sections.t -> Shape_section.t ->
   schemas:Schema_section.t -> constants:string ->
-  message_limit:int -> settings:need list -> classes:process_class list -> string
+  message_limit:int -> shared_heap:shared_heap option -> settings:need list -> classes:process_class list -> string
 
 (** [crc32 bytes] is the IEEE reflected CRC-32 of [bytes], the checksum of
     the header's CRC field. *)

@@ -1127,7 +1127,7 @@ test_class_rules(smlm_unit_t *unit)
 		    TABLE(QUOTA_SECTION_SIZE, false, 0) },
 		{ { 0, 0, 4, 0, ONE, 2, 0, 1024, 6, 0, ONE, 2 }, 2, 72,
 		    TABLE(CLASS_SIZE_MISALIGNED, true, 1) },
-		{ { 0, 1024, 4, 0, 0, 2, 0, 1024, 0, 0, ONE, 2 }, 2, 72,
+		{ { 0, 1024, 4, 0, 0, 2, 0, 0, 4, 0, ONE, 2 }, 2, 72,
 		    TABLE(CLASS_SIZE_ZERO, true, 1) },
 		{ { 0, 1024, 4, 0, SLOTS(1, 2), 2, 0, 1024, 4, 0, 0, 2 }, 2, 72,
 		    TABLE(CLASS_SLOTS_ZERO, true, 1) },
@@ -1202,6 +1202,68 @@ test_class_rules(smlm_unit_t *unit)
 }
 
 /*
+ * The range of the app's shared heap: refused at the first class that shares,
+ * whatever the range of an app without one.  The reader gives a class that
+ * shares the share.
+ */
+static void
+test_shared_heap(smlm_unit_t *unit)
+{
+	const uint32_t greatest = UINT32_MAX - 3;
+	const struct {
+		uint32_t share, least;
+		bool stated;
+	} samples[] = {
+		{ 8192, 8192, true },
+		{ greatest, 4, true },
+		{ greatest, greatest, true },
+		{ 8192, 0, false },
+		{ 0, 0, false },
+		{ 8192, 4098, false },
+		{ 8192, 8196, false },
+		{ 8194, 8192, false },
+		{ UINT32_MAX, 4, false },
+	};
+	smlm_app_figures_t app;
+	smlm_refusal_t refusal;
+	smlm_class_t c;
+
+	for (size_t i = 0; i < sizeof(samples) / sizeof(samples[0]); i++) {
+#define	CLASS(heap)	0, 1024, (heap), 0, 1 | 1 << 16,		\
+	SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, 0, 0
+		const uint32_t quotas[] = { 64, samples[i].share,
+		    samples[i].least, CLASS(4096), CLASS(0), CLASS(0) };
+#undef	CLASS
+		smlm_sections_t sections = {
+		    .quotas = (const uint8_t *)quotas,
+		    .quotas_bytes = sizeof(quotas), .class_count = 3 };
+
+		SMLM_CHECK_EQ(unit, smlm_quotas_stated(&sections, &app,
+		    &refusal), samples[i].stated);
+		if (!samples[i].stated)
+			SMLM_CHECK(unit, refusal_is(&refusal, &(smlm_refusal_t){
+			    .kind = SMLM_REFUSAL_QUOTA, .quota = { .rule =
+			    SMLM_IMAGE_QUOTA_RULE_SHARED_HEAP_OUT_OF_RANGE,
+			    .names_class = true, .class_index = 1 } }));
+		else
+			SMLM_CHECK(unit,
+			    app.shared_heap_bytes == samples[i].share &&
+			    app.least_heap_bytes == samples[i].least);
+		c = smlm_class_at(&sections, 0);
+		SMLM_CHECK(unit, !c.shares_heap && c.heap_space_bytes == 4096);
+		c = smlm_class_at(&sections, 2);
+		SMLM_CHECK(unit, c.shares_heap &&
+		    c.heap_space_bytes == samples[i].share);
+		sections.class_count = 1;
+		sections.quotas_bytes = SMLM_IMAGE_APP_QUOTA_SIZE +
+		    SMLM_IMAGE_PROCESS_CLASS_SIZE;
+		SMLM_CHECK(unit, smlm_quotas_stated(&sections, &app,
+		    &refusal) && app.shared_heap_bytes == 0 &&
+		    app.least_heap_bytes == 0);
+	}
+}
+
+/*
  * The message limit, at each end of its range and past it, a limit whose low
  * byte alone is in the range among them; it is refused before a class is.
  */
@@ -1234,7 +1296,7 @@ test_message_limit(smlm_unit_t *unit)
 	scratch_bytes = vector_scratch(v, 0);
 	scratch = smlm_unit_alloc(scratch_bytes);
 	for (size_t i = 0; i < sizeof(samples) / sizeof(samples[0]); i++) {
-		for (int b = 0; b < SMLM_IMAGE_APP_QUOTA_SIZE; b++)
+		for (int b = 0; b < SMLM_IMAGE_WORD_BYTES; b++)
 			quotas[b] = (uint8_t)(samples[i].limit >> 8 * b);
 		sections = (smlm_sections_t){ .table = v->table,
 		    .table_bytes = v->table_bytes, .code = v->code,
@@ -1341,7 +1403,7 @@ test_mailboxes(smlm_unit_t *unit)
 	    SMLM_IMAGE_RUN_KIND_LEAF | SMLM_IMAGE_TABLE_LEAF_U32 << 16,
 	    SMLM_IMAGE_RUN_KIND_LEAF | SMLM_IMAGE_TABLE_LEAF_BYTES << 16 };
 	const smlm_vector_t *v = smlm_vector_named("isa/golden/golden");
-	uint32_t quotas[] = { 64, 0, 1024, 4096, 0, 1 | 1 << 16,
+	uint32_t quotas[] = { 64, 0, 0, 0, 1024, 4096, 0, 1 | 1 << 16,
 	    SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, 0, 0 };
 	smlm_code_storage_t storage;
 	const smlm_code_t *code;
@@ -1353,11 +1415,11 @@ test_mailboxes(smlm_unit_t *unit)
 	scratch_bytes = vector_scratch(v, sizeof(schemas));
 	scratch = smlm_unit_alloc(scratch_bytes);
 	for (size_t i = 0; i < sizeof(samples) / sizeof(samples[0]); i++) {
-		quotas[7] = samples[i].mailbox;
-		quotas[8] = samples[i].bytes;
-		quotas[9] = samples[i].argument;
-		quotas[5] = samples[i].start | 1 << 16;
-		quotas[6] = SMLM_IMAGE_PROCESS_MEMORY_NORMAL |
+		quotas[9] = samples[i].mailbox;
+		quotas[10] = samples[i].bytes;
+		quotas[11] = samples[i].argument;
+		quotas[7] = samples[i].start | 1 << 16;
+		quotas[8] = SMLM_IMAGE_PROCESS_MEMORY_NORMAL |
 		    samples[i].registrations << 16;
 		sections = (smlm_sections_t){ .table = v->table,
 		    .table_bytes = v->table_bytes, .code = v->code,
@@ -1408,7 +1470,7 @@ test_slot_identities(smlm_unit_t *unit)
 	0, 64, 64, 0, (uint32_t)(slots) << 16,				\
 	SMLM_IMAGE_PROCESS_MEMORY_NORMAL | (registrations) << 16, 1,	\
 	1 << 20, 1
-		const uint32_t quotas[] = { 64,
+		const uint32_t quotas[] = { 64, 0, 0,
 		    SPAWNED(65535, registrations[0]),
 		    SPAWNED(samples[i].slots, registrations[1]),
 		    SPAWNED(65535, registrations[2]) };
@@ -1472,7 +1534,7 @@ test_restarts(smlm_unit_t *unit)
 #define	CLASS(start) 0, 64, 64, 0, (start) | 1 << 16,			\
 	SMLM_IMAGE_PROCESS_MEMORY_NORMAL, 0, (start) != 0 ? 0 : 12,	\
 	(start) == 0
-	uint32_t quotas[] = { 64 | 2 << 16, CLASS(1), CLASS(1), CLASS(1),
+	uint32_t quotas[] = { 64 | 2 << 16, 0, 0, CLASS(1), CLASS(1), CLASS(1),
 	    CLASS(0), ENDS(0, 2, 2), 2, 3, 0, 0, 0 };
 #undef	CLASS
 	const size_t words = sizeof(quotas) / sizeof(quotas[0]);
@@ -1523,14 +1585,15 @@ test_restarts(smlm_unit_t *unit)
 static void
 test_needs(smlm_unit_t *unit)
 {
-	enum { TWO = 61, NEEDS = 88, NAMES = 136, REQUEST = 146, SIZE = 160 };
+	enum { TWO = 69, NEEDS = 96, NAMES = 144, REQUEST = 154, SIZE = 168 };
 #define	CLASS(needs)							\
 	0, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0,	\
 	SMLM_IMAGE_PROCESS_MEMORY_NORMAL, (needs), 0, 0,		\
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 #define	NEED(end, asked)						\
 	1, 2, 3, 4, 5, 6, 7, 8, (end), 0, 0, 0, (asked), 0, 0, 0
-	static const uint8_t good[SIZE] = { 64, 0, 1, 0, CLASS(1), CLASS(2),
+	static const uint8_t good[SIZE] = { 64, 0, 1, 0,
+	    0, 0, 0, 0, 0, 0, 0, 0, CLASS(1), CLASS(2),
 	    0, 0, 2, 2, 1, 0, 0, 0, 1, 0, 0, 0, NEED(3, 0),
 	    NEED(6, 0), NEED(10, 14),
 	    'l', 'e', 'd', 'l', 'e', 'd', 'l', 'i', 'n', 'e',
@@ -1684,7 +1747,7 @@ test_needs(smlm_unit_t *unit)
 		 * The first class counts what the settings leave of its one
 		 * need.
 		 */
-		counted[4 + 21] = settings < 3 ? 1 : 0;
+		counted[SMLM_IMAGE_APP_QUOTA_SIZE + 21] = settings < 3 ? 1 : 0;
 		counted[TWO] = settings < 3 ? (uint8_t)(2 - settings) : 0;
 		*at = (uint8_t)settings;
 		at += 4;
@@ -1760,7 +1823,7 @@ test_needs(smlm_unit_t *unit)
 	 */
 	for (uint8_t left = 0; left <= 1; left++) {
 		memcpy(quotas, good, SIZE);
-		quotas[4 + 21] = left;
+		quotas[SMLM_IMAGE_APP_QUOTA_SIZE + 21] = left;
 		quotas[TWO] = 0;
 		SMLM_CHECK(unit, !smlm_needs_stated(&sections, &app,
 		    &refusal) && refusal.quota.rule ==
@@ -1775,10 +1838,11 @@ test_needs(smlm_unit_t *unit)
 static void
 test_most_needs(smlm_unit_t *unit)
 {
-	enum { MOST = SMLM_IMAGE_GREATEST_NEEDS, HEAD = 40 };
+	enum { MOST = SMLM_IMAGE_GREATEST_NEEDS, FIRST = SMLM_IMAGE_APP_QUOTA_SIZE,
+	    HEAD = FIRST + SMLM_IMAGE_PROCESS_CLASS_SIZE };
 	uint8_t quotas[HEAD + (MOST + 1) * 17] = { 64, 0, 0, 0,
-	    [4 + 4] = 64, [4 + 8] = 64, [4 + 16] = 1, [4 + 18] = 1,
-	    [4 + 20] = SMLM_IMAGE_PROCESS_MEMORY_NORMAL };
+	    [FIRST + 4] = 64, [FIRST + 8] = 64, [FIRST + 16] = 1, [FIRST + 18] = 1,
+	    [FIRST + 20] = SMLM_IMAGE_PROCESS_MEMORY_NORMAL };
 	smlm_app_figures_t app;
 	smlm_refusal_t refusal;
 
@@ -1787,7 +1851,7 @@ test_most_needs(smlm_unit_t *unit)
 		    .quotas_bytes = HEAD + needs * 17u, .class_count = 1 };
 
 		memset(quotas + HEAD, 0, sizeof(quotas) - HEAD);
-		quotas[4 + 21] = needs;
+		quotas[FIRST + 21] = needs;
 		for (uint8_t i = 0; i < needs; i++) {
 			quotas[HEAD + i * 16 + 8] = (uint8_t)(i + 1);
 			quotas[HEAD + needs * 16 + i] = (uint8_t)('a' + i);
@@ -1857,6 +1921,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_root_map_vectors),
 	SMLM_UNIT_CASE(test_constant_section_past_bound),
 	SMLM_UNIT_CASE(test_class_rules),
+	SMLM_UNIT_CASE(test_shared_heap),
 	SMLM_UNIT_CASE(test_message_limit),
 	SMLM_UNIT_CASE(test_mailboxes),
 	SMLM_UNIT_CASE(test_slot_identities),

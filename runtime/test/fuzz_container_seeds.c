@@ -98,13 +98,18 @@ noting_app(char first, uint8_t image[SMLM_SAMPLE_MAX])
 	    table, sizeof(table), &class, 1, needs, 1, 0, image));
 }
 
-/* An app of a class that starts and of one into whose slots a program spawns. */
+/*
+ * An app of a class that starts and of one into whose slots a program spawns,
+ * whose processes share a heap of share bytes at the most, or state one for 0.
+ */
 static size_t
-spawning_app(uint8_t image[SMLM_SAMPLE_MAX])
+spawning_app(uint32_t share, uint8_t image[SMLM_SAMPLE_MAX])
 {
 	const smlm_class_t classes[] = {
 		{ .stack_bytes = 64, .heap_space_bytes = 64, SMLM_STARTS(1) },
-		{ .stack_bytes = 64, .heap_space_bytes = 64, SMLM_SPAWNED(3) },
+		{ .stack_bytes = 64, .heap_space_bytes = share != 0 ?
+		    share : 64, .shares_heap = share != 0,
+		    SMLM_SPAWNED(3) },
 	};
 	const uint8_t table[] = { 0, 0, 0, 15 };
 	smlm_asm_t code = { .size = 0 };
@@ -161,8 +166,14 @@ main(int argc, char *argv[])
 	size = smlm_fixture_hex(SMLM_DEVICES_EVERY_HEX, image, sizeof(image));
 	if (size == 0 || !write_seed(argv[1], "devices_every", image, size))
 		return (1);
-	size = spawning_app(image);
+	size = spawning_app(0, image);
 	if (size == 0 || !write_seed(argv[1], "spawns", image, size))
+		return (1);
+	size = spawning_app(64, image);
+	if (size == 0 || !write_seed(argv[1], "shares", image, size))
+		return (1);
+	size = spawning_app(UINT32_MAX - 3, image);
+	if (size == 0 || !write_seed(argv[1], "shares_widest", image, size))
 		return (1);
 	size = asking_app("D7", image);
 	if (size == 0 || !write_seed(argv[1], "asks", image, size))

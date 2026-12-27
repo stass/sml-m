@@ -289,8 +289,8 @@ M0 in progress (repo + skeletons). Today:
   values + layouts from `Image`; kinds 1-7 in ID order, sections packed
   4-aligned after the directory, no debug section, 0
   process classes; whole-image fixture = `spec/bytes/schemas_every.hex`,
-  checked by `test/test_schema_section.ml`; quota section = message limit
-  (always there), then the class table, the restarts, the needs of devices and their
+  checked by `test/test_schema_section.ml`; quota section = message limit + shared heap's range
+  (`shared_heap_bytes`, `least_heap_bytes`; always there, zeros where no class shares), then the class table (heap 0 = the shared one; `smlm_class_at` gives the share + `shares_heap`), the restarts, the needs of devices and their
   names (`smlm_need_at`; fixture `spec/bytes/devices_every.hex`): `quota_rule` in spec/image, judge
   `smlm_quotas_stated`, which gives the limit it judged; compiler's one source
   `Manifest.t.max_message_bytes`; C test w/ hand-made sections: `least_quotas.h`; `Driver.image` = bytes `smlmc build` writes).
@@ -5740,7 +5740,7 @@ Run from repo root.
   bench/X/X.sml x.img` (manifest = `compiler/lib/driver/manifest.ml` over `lib/kind/toml_table.ml` (the one TOML reader: bound, refusals w/ line), otoml:
   every key may be left out (empty file = one class `main`; no file = `Manifest.none`, the same image, refusals say there is no file); defaults = `class_default` in
   `spec/budget/budget.dl` -> generated `Budget`, `smlm_budget.h`; ring + registrations left out: settled in
-  `Driver.ring_of`; heap left out: `Shared_heap` (equal share of `default_memory_bytes` for every slot that states none, after every other size; a program
+  `Driver.ring_of`; heap left out: `Shared_heap` (`range`: equal share of `default_memory_bytes` for every slot that states none, after every other size, w/ the least heap; the image marks it, so the load settles it; a program
   built with no project file has 84,480 to 89,084 bytes, so a test that needs a small heap states it; the bench + differential runners give 4 MiB whatever the image says); refusal for a key left out: `Toml_table.refuse_without`; listing's first part = `project_listing.ml`, its
   tables copy into the file; tests `test/test_left_out.ml`, `apps.rb` `smallest_project_file`, `programs_that_need_the_share`; writes the class table + the table of restarts,
   whose image `smlm_load` refuses as unsupported;

@@ -41,13 +41,15 @@ type value = Number of int | Text of string
 type request = { device : string; values : value list; end_policy : int }
 type need = { kind : string; name : string; request : request option }
 
+type shared_heap = { share : int; least : int }
+
 type process_class = {
   entry : int;
   start : int;
   slots : int;
   memory : Image.process_memory;
   stack_bytes : int;
-  heap_space_bytes : int;
+  heap_space_bytes : int option;
   scratch_bytes : int;
   mailbox : mailbox option;
   argument : int option;
@@ -88,12 +90,18 @@ let request_text { device; values; end_policy } =
   String.concat ""
     ((Bytes.to_string head :: List.map value values) @ (device :: List.map bytes values))
 
-(* The quota section: the message limit and the count of restarts, then the
-   table of process classes, the table of restarts, the count of the settings where
-   there are any, and the table of the needs, those of the classes and then the
+(* The quota section: the message limit, the count of restarts and the range of
+   the shared heap, zeros where no class shares, then the table of process
+   classes, the table of restarts, the count of the settings where there are any, and the table of the needs, those of the classes and then the
    settings, each table one entry after another, then the names of the needs, and
    last their requests. *)
-let quota_section ~message_limit ~settings classes =
+let quota_section ~message_limit ~shared_heap ~settings classes =
+  (* A heap of no byte is the image's mark of a class that shares. *)
+  if
+    List.exists (fun { heap_space_bytes; _ } -> heap_space_bytes = Some 0) classes
+    || Option.is_some shared_heap
+       <> List.exists (fun { heap_space_bytes; _ } -> heap_space_bytes = None) classes
+  then invalid_arg "Container: a heap of no byte, or a range of no class's heap";
   let restarts =
     List.concat
       (List.mapi
@@ -114,13 +122,18 @@ let quota_section ~message_limit ~settings classes =
   let section = Bytes.make (requests_at + String.length asked) '\000' in
   put section ~base:0 Image.app_quota_max_message_bytes message_limit;
   put section ~base:0 Image.app_quota_restart_count (List.length restarts);
+  Option.iter
+    (fun { share; least } ->
+      put section ~base:0 Image.app_quota_shared_heap_bytes share;
+      put section ~base:0 Image.app_quota_least_heap_bytes least)
+    shared_heap;
   List.iteri
     (fun index { entry; start; slots; memory; stack_bytes; heap_space_bytes; scratch_bytes; mailbox;
            argument; mailbox_bytes; restart = _; needs } ->
       let put = put section ~base:(Image.app_quota_size + (index * Image.process_class_size)) in
       put Image.process_class_entry entry;
       put Image.process_class_stack_bytes stack_bytes;
-      put Image.process_class_heap_space_bytes heap_space_bytes;
+      put Image.process_class_heap_space_bytes (Option.value heap_space_bytes ~default:0);
       put Image.process_class_scratch_bytes scratch_bytes;
       put Image.process_class_start start;
       put Image.process_class_slots slots;
@@ -169,7 +182,7 @@ let quota_section ~message_limit ~settings classes =
 (* The bytes of the section of [kind], or [None] for the optional kind,
    which the image leaves out. *)
 let contents ~debug (sections : Code_sections.t) (shapes : Shape_section.t) (schemas : Schema_section.t)
-    constants ~message_limit ~settings classes
+    constants ~message_limit ~shared_heap ~settings classes
     (kind : Image.section_kind) =
   match kind with
   | Code -> Some sections.code_section
@@ -177,7 +190,7 @@ let contents ~debug (sections : Code_sections.t) (shapes : Shape_section.t) (sch
   | Shapes -> Some (shapes :> string)
   | Root_maps -> Some sections.root_map_table
   | Constants -> Some constants
-  | Needs_quotas_and_process_classes -> Some (quota_section ~message_limit ~settings classes)
+  | Needs_quotas_and_process_classes -> Some (quota_section ~message_limit ~shared_heap ~settings classes)
   | Message_schemas -> Some (schemas :> string)
   | Debug_metadata -> debug
 
@@ -218,13 +231,13 @@ let section image index (kind, start, bytes) =
   put Image.directory_record_bytes (String.length bytes);
   Bytes.blit_string bytes 0 image start (String.length bytes)
 
-let write ?debug sections shapes ~schemas ~constants ~message_limit ~settings ~classes =
+let write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap ~settings ~classes =
   let present =
     List.filter_map
       (fun kind ->
         Option.map
           (fun bytes -> (kind, bytes))
-          (contents ~debug sections shapes schemas constants ~message_limit ~settings classes kind))
+          (contents ~debug sections shapes schemas constants ~message_limit ~shared_heap ~settings classes kind))
       Image.section_kind_list
   in
   let count = List.length present in
