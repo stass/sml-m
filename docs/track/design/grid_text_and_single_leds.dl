@@ -15,6 +15,6 @@ item(id: :grid_text_and_single_leds, title: "What Grid offers beyond a whole pic
     a column.
     D: nothing for 0.1.
     Recommended: B. Its text was written and ran on a host (examples/heart/heart.sml at 3a3a210af).
+    The owner chose B on 27 December 2026: Grid.scroll (Services.screen, "HELLO!").
   """).
-  asks(question: "Does Grid gain a text that moves through, Grid.scroll (Services.screen, \"HELLO!\"), and a way to change one LED of a picture?").
 }
