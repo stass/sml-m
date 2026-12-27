@@ -4706,6 +4706,17 @@ Run from repo root.
   `make check C=cortex-m4f` (needs ARM_TOOLCHAIN + QEMU, no fetch): archive,
   link check, step sizes, float helpers on `mps2-an386`. Its Zephyr archives:
   `zephyr/archives.cmake`, as the nRF54L15's.
+* micro:bit V2: `make zephyr-microbit BUILD=DIR` (needs fetch-zephyr, ARM_TOOLCHAIN) ->
+  `BUILD/zephyr/microbit_ready.hex` (no radio, arena 110 KiB) + `microbit_bluetooth.hex` (80 KiB:
+  a program states `heap_space_bytes` there or is refused); user page `docs/microbit.md`.
+  Table `zephyr/microbit/`, start + asserts `zephyr/glue/boards/nrf52833.c`, reset reasons
+  shared w/ the Dongle `glue/boards/nrf52_start.h`, conf + overlay
+  `firmware/ready/boards/bbc_microbit_v2_nrf52833.*`, archives
+  `cortex-m4f/app.cmake` (`smlm_zephyr_m4f_ready`). Arenas + the radio build's work queue stack:
+  `MICROBIT_*` in the Makefile, at most what the link takes. Zephyr's file for the board
+  leaves `ARM_MPU` off + names sensors' drivers: both set in ours. Host tests: ctest
+  `zephyr_microbit` (table), `zephyr_ready_microbit` (in `make app-images`). A ready-made
+  firmware w/o the radio's driver = no `smlm_zephyr_with_bluetooth` (`serve.c` then has none).
 * nRF52840 Dongle: `make zephyr-dongle BUILD=DIR` (needs fetch-zephyr,
   ARM_TOOLCHAIN) -> `BUILD/zephyr/dongle_blink.hex` (LD1) + `dongle_colors.hex`
   (LD2 fades; one: `zephyr-dongle-colors`), to load with Nordic's

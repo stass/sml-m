@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/* A plain pin's number is its port's place in ports times 32, and its own there. */
+/ {
+	zephyr,user {
+		ports = <&gpio0 &gpio1>;
+	};
+
+	aliases {
+		die-temp0 = &temp;
+	};
+
+	chosen {
+		/delete-property/ zephyr,console;
+		/delete-property/ zephyr,shell-uart;
+		/delete-property/ zephyr,bt-mon-uart;
+		/delete-property/ zephyr,bt-c2h-uart;
+	};
+};
+
+/*
+ * The line to the interface chip.  The board's file has it as the older of the chip's
+ * two peripherals for it, which has no DMA.
+ */
+smlm_console: &uart0 {
+	compatible = "nordic,nrf-uarte";
+	current-speed = <115200>;
+	timer = <&timer2>;
+};
+
+&timer2 {
+	status = "reserved";
+};
+
+/* The antenna's pads are contacts of the edge.  The first boot writes that down. */
+&uicr {
+	nfct-pins-as-gpios;
+};
+
+/* What this firmware leaves alone: the sensors, the speaker and the chip's own USB. */
+&i2c0 {
+	status = "disabled";
+};
+
+&lsm303agr_magn {
+	status = "disabled";
+};
+
+&lsm303agr_accel {
+	status = "disabled";
+};
+
+&pwm1 {
+	status = "disabled";
+};
+
+&usbd {
+	status = "disabled";
+};
+
+/*
+ * No loader is on the chip, so the firmware begins where the chip starts, and a
+ * loaded program's range lies between it and the storage of the board's file.
+ */
+/delete-node/ &boot_partition;
+/delete-node/ &slot0_partition;
+/delete-node/ &slot1_partition;
+/delete-node/ &scratch_partition;
+
+&flash0 {
+	partitions {
+		slot0_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-0";
+			reg = <0x0 0x50000>;
+		};
+
+		slot1_partition: partition@50000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-1";
+			reg = <0x50000 0x2a000>;
+		};
+	};
+};

@@ -43,7 +43,7 @@ class TestSlot < Minitest::Test
     capacity_empty: [[["slot_offset: 1048576, capacity: 262144)", "slot_offset: 1048576, capacity: 0)"]], [[:capacity_empty, :rp2040]]],
     slot_past_flash: [[["flash_bytes: 2097152", "flash_bytes: 1310720"]], [[:slot_past_flash, :rp2040]]],
     header_past_unit: [[["name: :digest, size: 32", "name: :digest, size: 5000"], ["size: 1..32", "size: 1..5000"]],
-                       %i[nrf52840 nrf54l15 rp2040].map { [:header_past_unit, _1] }],
+                       %i[nrf52833 nrf52840 nrf54l15 rp2040].map { [:header_past_unit, _1] }],
     unit_not_blocks: [[["write_bytes: 16,", "write_bytes: 24,"]], [[:unit_not_blocks, :nrf54l15]]],
     slot_over_storage: [[["name: :storage, offset: 1523712", "name: :storage, offset: 1048576"]],
                         [[:slot_over_kept, :nrf54l15, :storage]]],
@@ -241,10 +241,10 @@ class TestLoader < Minitest::Test
     answer_bound_short: [[["name: :answer_line_bytes, value: 160", "name: :answer_line_bytes, value: 149"]],
                          [[:answer_bound_short, :opening]]],
     header_not_blocks: [[["w = (b + u - 1) / u * u", "w = b + u - u"]], [[:header_not_blocks, :nrf54l15]]],
-    data_not_blocks: [[["name: :data_bytes, value: 384", "name: :data_bytes, value: 381"]], %i[nrf52840 nrf54l15].map { [:data_not_blocks, _1] }],
+    data_not_blocks: [[["name: :data_bytes, value: 384", "name: :data_bytes, value: 381"]], %i[nrf52833 nrf52840 nrf54l15].map { [:data_not_blocks, _1] }],
     data_not_groups: [[["name: :data_bytes, value: 384", "name: :data_bytes, value: 368"]], [[:data_not_groups]]],
     deadline_short: [[["name: :load_deadline_ms, value: 120000", "name: :load_deadline_ms, value: 7900"]],
-                     %i[nrf52840 nrf54l15].map { [:deadline_short, _1] }],
+                     %i[nrf52833 nrf52840 nrf54l15].map { [:deadline_short, _1] }],
     line_undecided: [[["refused_in(state: :asked, line: :data, rule: :no_begin).\n", ""]], [[:line_undecided, :asked, :data]]],
     line_decided_twice: [[["refused_in(state: :asked, line: :data", "refused_in(state: :asked, line: :clear, rule: :no_begin).\nrefused_in(state: :asked, line: :data"]],
                          [[:line_decided_twice, :asked, :clear]]],
@@ -358,12 +358,13 @@ class TestLoader < Minitest::Test
 
   def test_figures
     rates = model.rows(:constant).select { _1.name.end_with?("_console_baud") }
-    assert_equal [[:nrf52840_console_baud, 115_200], [:nrf54l15_console_baud, 1_000_000]], rates.map { [_1.name, _1.value] }
+    assert_equal [[:nrf52833_console_baud, 115_200], [:nrf52840_console_baud, 115_200], [:nrf54l15_console_baud, 1_000_000]],
+                 rates.map { [_1.name, _1.value] }
     longest = model.rows(:loader_longest).to_h { [_1.line, _1.bytes] }
     assert_equal({ request: 23, begin: 98, data: 545, end: 26, clear: 24, opening: 149, expects: 35, refuses: 43,
                    result: 132 }, longest)
-    assert_equal [[:nrf52840, 44], [:nrf54l15, 48]], model.rows(:header_write).map { [_1.chip, _1.bytes] }
-    assert_equal [[:nrf52840, 396_140, 34_387], [:nrf54l15, 396_140, 3_961]],
+    assert_equal [[:nrf52833, 44], [:nrf52840, 44], [:nrf54l15, 48]], model.rows(:header_write).map { [_1.chip, _1.bytes] }
+    assert_equal [[:nrf52833, 254_040, 22_052], [:nrf52840, 396_140, 34_387], [:nrf54l15, 396_140, 3_961]],
                  model.rows(:load_wire).map { [_1.chip, _1.characters, _1.ms] }.sort
   end
 end

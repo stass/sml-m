@@ -247,6 +247,8 @@ The program stays on the board and starts again whenever the board has power.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
 - [docs/first-blink.md](docs/first-blink.md): from a board in its box to a
   blinking LED, for somebody new to all this.
+- [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2, not yet tried
+  on a board.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
   Bluetooth among them.
 - [docs/language/](docs/language): notes for programmers: how to write a process

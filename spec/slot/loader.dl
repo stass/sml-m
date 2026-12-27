@@ -27,6 +27,7 @@ relation serial_chip(chip: symbol, baud: 1..0xFFFFFFFF) lone per chip.
 
 serial_chip(chip: :nrf54l15, baud: 1000000).
 serial_chip(chip: :nrf52840, baud: 115200).
+serial_chip(chip: :nrf52833, baud: 115200).
 
 chip_figure(chip: c, name: "_console_baud", value: r) if serial_chip(chip: c, baud: r).
 

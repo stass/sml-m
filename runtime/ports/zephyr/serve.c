@@ -6,14 +6,17 @@
 
 /*
  * The normal mode of the ready-made firmware: the engine with the program in the
- * slot, the radio that the program asked for, and the report on the console, which is
- * read for the one line that asks for the load mode.
+ * slot, the radio that the program asked for, in a firmware with the radio's driver,
+ * SMLM_ZEPHYR_BLUETOOTH, and the report on the console, which is read for the one line
+ * that asks for the load mode.
  *
  * Seeds: a second after the start, SMLM_ZEPHYR_SEED_FAULT has the loop hang and
  * SMLM_ZEPHYR_SEED_HALT has the processor fault.
  */
 
+#ifdef SMLM_ZEPHYR_BLUETOOTH
 #include "bluetooth.h"
+#endif
 #include "loader.h"
 #include "pins.h"
 #include "report.h"
@@ -35,6 +38,7 @@ smlm_ready_serve_received(const uint8_t *bytes, size_t count)
 	smlm_request_reader_take(&reader, bytes, count);
 }
 
+#ifdef SMLM_ZEPHYR_BLUETOOTH
 static void
 look_at_radio(smlm_ready_radio_t *now)
 {
@@ -45,6 +49,7 @@ look_at_radio(smlm_ready_radio_t *now)
 	    .refused = smlm_bluetooth_refused(),
 	    .name_end = smlm_bluetooth_address_number() };
 }
+#endif
 
 /* Writes what the console has room for, one report at most. */
 static void
@@ -111,11 +116,13 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 	}
 	smlm_ready_report_begin(&report, opening, &config,
 	    smlm_zephyr_tick_hz / 2, &start, engine, err);
-	smlm_ready_report_radio(&report, look_at_radio);
 	if (err != SMLM_OK)
 		engine = NULL;
-	else
+#ifdef SMLM_ZEPHYR_BLUETOOTH
+	smlm_ready_report_radio(&report, look_at_radio);
+	if (err == SMLM_OK)
 		smlm_bluetooth_start();
+#endif
 	for (;;) {
 #ifdef SMLM_ZEPHYR_SEED_FAULT
 		if (smlm_zephyr_now() > smlm_zephyr_tick_hz)

@@ -14,8 +14,8 @@
 #include "channel_pad.h"
 #ifdef CONFIG_SMLMICRO_READY
 #include <hal/nrf_gpio.h>
-#include <hal/nrf_power.h>
 
+#include "nrf52_start.h"
 #include "smlm_zephyr_ready.h"
 #endif
 
@@ -60,27 +60,18 @@ uint32_t smlm_zephyr_own_reset[2] __noinit;
 smlm_zephyr_start_t
 smlm_zephyr_board_start(void)
 {
-	const uint32_t reasons = nrf_power_resetreas_get(NRF_POWER);
-	/* A core that locks up is reset at once, before the watchdog would. */
-	const uint32_t failure = NRF_POWER_RESETREAS_DOG_MASK |
-	    NRF_POWER_RESETREAS_LOCKUP_MASK;
-	const uint32_t named = NRF_POWER_RESETREAS_RESETPIN_MASK |
-	    failure | NRF_POWER_RESETREAS_SREQ_MASK;
+	const uint32_t reasons = nrf52_take_reasons();
+	smlm_zephyr_start_t start = nrf52_start_of(reasons);
 	const bool ours = smlm_zephyr_own_reset[0] == OWN_RESET &&
 	    smlm_zephyr_own_reset[1] == ~OWN_RESET;
 
-	nrf_power_resetreas_clear(NRF_POWER, reasons);
 	smlm_zephyr_own_reset[0] = 0;
 	/*
-	 * The chip records no reason for a start by power.  The delivered loader starts
-	 * a firmware that it has written by a reset by software alone.
+	 * The delivered loader starts a firmware that it has written by a reset by
+	 * software alone.
 	 */
-	return ((smlm_zephyr_start_t){ .power = reasons == 0,
-	    .pin = (reasons & NRF_POWER_RESETREAS_RESETPIN_MASK) != 0,
-	    .watchdog = (reasons & failure) != 0,
-	    .software = (reasons & NRF_POWER_RESETREAS_SREQ_MASK) != 0,
-	    .other = (reasons & ~named) != 0,
-	    .installed = reasons == NRF_POWER_RESETREAS_SREQ_MASK && !ours });
+	start.installed = reasons == NRF_POWER_RESETREAS_SREQ_MASK && !ours;
+	return (start);
 }
 
 void

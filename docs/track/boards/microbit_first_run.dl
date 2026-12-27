@@ -1,0 +1,18 @@
+item(id: :microbit_first_run, title: "Nothing of the micro:bit V2's firmwares has been seen on a board", severity: :medium) {
+  body(text: """
+    make zephyr-microbit builds microbit_ready.hex and microbit_bluetooth.hex; both were made and
+    checked without a board. To see, in this order: DETAILS.TXT on the MICROBIT drive, for the
+    interface chip's release; that the drive takes microbit_ready.hex and leaves no FAIL.TXT;
+    that smlm run finds the port, loads blink (led = "P0", an LED or a meter at ring 0) ten
+    times out of ten, and smlm stop removes it; that the program starts again after the button on
+    the back, after the plug, and after a load that is cut; what the chip records as the reason
+    of the first two; that a program that ends at a press of A reads the button; that P8 and P9
+    are pins, which the first start writes to the chip's configuration; how far a timer of an hour
+    is off, by a clock without a crystal; and that a wrong program or a firmware that hangs is
+    reached by smlm run after the watchdog. Then microbit_bluetooth.hex with remote and a stated
+    heap: found, connected and kept for an hour by a computer. The makers' program goes back by a
+    drag of their file onto the same drive.
+  """).
+  idea(name: :faster_console, claim: "The interface chips of both revisions carry 1,000,000 baud as the nRF54L15's debug chip does; the thousand lines of a full frame's length at 115,200 and at 1,000,000 settle it, on a V2.00 and a V2.2", verdict: :untested, evidence: "").
+  tag(name: :residual).
+}

@@ -1,0 +1,39 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* The BBC micro:bit V2 under Zephyr: its pads, each a plain pin. */
+
+#ifndef SMLM_ZEPHYR_MICROBIT_BOARD_H
+#define	SMLM_ZEPHYR_MICROBIT_BOARD_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* A pad is its port's number times 32 and its place in the port. */
+enum { SMLM_ZEPHYR_PADS = 1 * 32 + 10 };
+
+/*
+ * What a call gives the chip's temperature sensor.  A measurement takes 36
+ * microseconds as the datasheet has it, which states no most.
+ */
+enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
+
+/* No pad is a PWM channel's, and none is an LED's that has a name. */
+static inline bool
+smlm_zephyr_has_channel(uint32_t pad)
+{
+	(void)pad;
+	return (false);
+}
+
+static inline bool
+smlm_zephyr_lit_low(uint32_t pad)
+{
+	(void)pad;
+	return (false);
+}
+
+#endif /* !SMLM_ZEPHYR_MICROBIT_BOARD_H */

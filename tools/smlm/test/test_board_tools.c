@@ -485,6 +485,10 @@ test_bridge_ports(smlm_unit_t *unit)
 	SMLM_CHECK(unit, !bridge->leaves);
 	SMLM_CHECK(unit, serial_bridge_of(0x2FE3, 0x0004) != NULL &&
 	    serial_bridge_of(0x2FE3, 0x0004)->leaves);
+	/* The micro:bit V2's, whose one port is the console. */
+	SMLM_CHECK(unit, serial_bridge_of(0x0D28, 0x0204) != NULL &&
+	    !serial_bridge_of(0x0D28, 0x0204)->leaves &&
+	    serial_bridge_of(0x0D28, 0x0204)->port == 0);
 	SMLM_CHECK(unit, serial_bridge_of(USB_VENDOR, 0x1069) == NULL);
 	serial_device_add(&device, 3, "/dev/second");
 	serial_ports_add(&ports, 9, place, bridge, &device);

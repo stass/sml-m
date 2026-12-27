@@ -14,6 +14,9 @@
 #if defined(CONFIG_SOC_NRF52840)
 #define	CHIP_SLOT(figure)	SMLM_SLOT_NRF52840_##figure
 #define	CHIP_ERASES_FIRST	true
+#elif defined(CONFIG_SOC_NRF52833)
+#define	CHIP_SLOT(figure)	SMLM_SLOT_NRF52833_##figure
+#define	CHIP_ERASES_FIRST	true
 #elif defined(CONFIG_SOC_NRF54L15)
 #define	CHIP_SLOT(figure)	SMLM_SLOT_NRF54L15_##figure
 /* Each block of this memory is written over what it held. */

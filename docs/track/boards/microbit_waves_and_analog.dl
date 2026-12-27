@@ -1,0 +1,12 @@
+item(id: :microbit_waves_and_analog, title: "The micro:bit V2's contacts have no Pwm.output and no analog input", severity: :low) {
+  body(text: """
+    The board's table has plain pins and the chip's temperature. The chip has four PWM units and a
+    converter whose inputs reach P0, P1, P2, P3, P4 and P10, and the port has drivers for both: the
+    Dongle's waves and the nRF54L15's converter. A wave on P0, P1 and P2, each with a unit of its
+    own, moves a servo and dims an LED; the converter at P0 to P2 reads a knob. The Dongle's code
+    takes a lit LED for a low pad, which these pads are not, and the converter's glue knows the
+    nRF54L15's registers. Each output and input takes RAM, of which the firmware with the radio has
+    about 1 KB left.
+  """).
+  tag(name: :portability).
+}

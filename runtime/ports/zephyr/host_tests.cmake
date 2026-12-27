@@ -153,6 +153,17 @@ target_compile_definitions(zephyr_dongle_seed_lit_high PRIVATE
 set_tests_properties(zephyr_dongle_seed_lit_high PROPERTIES
     PASS_REGULAR_EXPRESSION "pads.pad. == on")
 
+# The micro:bit V2's table.
+add_executable(zephyr_microbit ${smlm_zephyr_dir}/host/test_microbit.c
+    ${smlm_zephyr_dir}/host/no_channels.c ${smlm_zephyr_dir}/pins.c
+    ${smlm_zephyr_dir}/microbit/board.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c ${smlm_zephyr_no_temperature})
+target_include_directories(zephyr_microbit PRIVATE ${smlm_zephyr_dir}
+    ${smlm_zephyr_dir}/microbit ${PROJECT_SOURCE_DIR}/ports/pins)
+target_link_libraries(zephyr_microbit PRIVATE smlmicro smlm_tables smlm_kinds)
+add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
+
 # The ready-made firmware of each board, whose test make check runs with the images
 # that the checkout's compiler makes.  The seeds, of the Dongle's: no start is taken
 # for an installation's; and a restart of the firmware's own leaves no word.
@@ -160,21 +171,28 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_ready.c
 	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/serve.c
 	    ${smlm_zephyr_dir}/port.c
-	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/pwm.c
+	    ${smlm_zephyr_dir}/pins.c
 	    ${smlm_zephyr_dir}/temperature.c
 	    ${smlm_zephyr_dir}/${board}/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
-	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
-	    ${smlm_zephyr_dir}/bluetooth.c
-	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
-	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
-	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c)
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	if(board STREQUAL "microbit")
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/no_channels.c)
+	else()
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/pwm.c
+		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+		    ${smlm_zephyr_dir}/bluetooth.c
+		    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
+		    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+		    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c)
+		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_BLUETOOTH)
+		target_link_libraries(${name} PRIVATE smlm_advertisement)
+	endif()
 	if(board STREQUAL "nrf54l15")
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/analog.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c)
@@ -184,9 +202,9 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_compile_definitions(${name} PRIVATE ${chip}
 	    "SMLM_READY_BOARD=\"${board_name}\"" "SMLM_READY_RELEASE=\"0.1\""
-	    SMLM_ZEPHYR_BLUETOOTH ${ARGN})
-	target_link_libraries(${name} PRIVATE smlm_advertisement smlmicro
-	    smlm_tables smlm_kinds smlm_slot)
+	    ${ARGN})
+	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds
+	    smlm_slot)
 endfunction()
 foreach(seed IN ITEMS "" _seed_not_installed _seed_no_word)
 	string(TOUPPER "${seed}" definition)
@@ -198,6 +216,9 @@ foreach(seed IN ITEMS "" _seed_not_installed _seed_no_word)
 endforeach()
 smlm_zephyr_ready_test(zephyr_ready_nrf54l15 nrf54l15 CONFIG_SOC_NRF54L15
     nRF54L15-PDK)
+# The micro:bit V2's without the radio's driver.
+smlm_zephyr_ready_test(zephyr_ready_microbit microbit CONFIG_SOC_NRF52833
+    micro:bit-V2)
 
 # The analog input, from the board's table to Zephyr's interface.  The seeds: a
 # driver that shifts a count into the scale where it should spread it, a glue that
@@ -375,7 +396,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf_crystal.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

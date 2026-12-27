@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# What the Zephyr firmware of the nRF52840 Dongle links of ours beside the
-# runtime: the port, the board's table with its drivers, and one program or the
-# loop of the ready-made firmware.
+# What the Zephyr firmware of a board with this core links of ours beside the
+# runtime: the port, the board's table with its drivers, and one program, on the
+# nRF52840 Dongle, or the loop of the ready-made firmware.
 get_filename_component(smlm_app_images ${SMLM_APP_IMAGES} DIRECTORY)
 set(smlm_dongle_sources ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c
     ${smlm_zephyr}/temperature.c
@@ -38,22 +38,38 @@ foreach(program IN ITEMS blink colors button)
 	    OBJECT_DEPENDS ${smlm_app_images}/dongle_${program}.img)
 endforeach()
 
-# The ready-made firmware: the same port and table with the loop that runs what
-# the slot holds, and its load mode.
-add_library(smlm_zephyr_dongle_ready STATIC EXCLUDE_FROM_ALL
-    ${smlm_dongle_sources} ${smlm_zephyr}/port.c ${smlm_zephyr}/ready.c
-    ${smlm_zephyr}/serve.c
-    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
-    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
-    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c)
-target_compile_options(smlm_zephyr_dongle_ready PRIVATE ${SMLM_FREESTANDING}
-    -ffunction-sections -fdata-sections)
-target_compile_definitions(smlm_zephyr_dongle_ready PRIVATE SMLM_PINS=64
-    "SMLM_READY_BOARD=\"nRF52840-Dongle\""
-    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"")
-target_include_directories(smlm_zephyr_dongle_ready PRIVATE ${smlm_zephyr}
-    ${smlm_zephyr}/nrf52840dongle ${PROJECT_SOURCE_DIR}/ports/pins
-    ${PROJECT_SOURCE_DIR}/ports/readymade)
-target_link_libraries(smlm_zephyr_dongle_ready PRIVATE smlmicro smlm_kinds
-    smlm_slot)
+# A board's ready-made firmware: the same port with the board's table and drivers, and
+# the loop that runs what the slot holds, with its load mode.
+function(smlm_zephyr_m4f_ready name board pads board_name)
+	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL ${ARGN}
+	    ${smlm_zephyr}/port.c ${smlm_zephyr}/ready.c ${smlm_zephyr}/serve.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c)
+	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
+	    -ffunction-sections -fdata-sections)
+	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_PINS=${pads}
+	    "SMLM_READY_BOARD=\"${board_name}\""
+	    "SMLM_READY_RELEASE=\"${PROJECT_VERSION}\"")
+	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
+	    ${smlm_zephyr}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/readymade)
+	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
+	    smlm_slot)
+endfunction()
+smlm_zephyr_m4f_ready(dongle_ready nrf52840dongle 64 nRF52840-Dongle
+    ${smlm_dongle_sources})
 smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
+
+# The micro:bit V2's, whose pads are all plain pins: one firmware without the radio's
+# driver, which leaves programs the memory that a radio takes, and one with it.
+foreach(name IN ITEMS microbit_ready microbit_bluetooth)
+	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2
+	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/temperature.c
+	    ${smlm_zephyr}/microbit/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+endforeach()
+smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)

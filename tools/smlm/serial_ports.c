@@ -30,6 +30,14 @@ static const serial_bridge_t	bridges[] = {
 	{ .vendor = 0x2FE3, .product = 0x0004, .port = 0, .leaves = true,
 	    .baud = SMLM_SLOT_NRF52840_CONSOLE_BAUD,
 	    .capacity = SMLM_SLOT_NRF52840_CAPACITY },
+	/*
+	 * The interface chip of the micro:bit V2, by the numbers that its firmware,
+	 * DAPLink, has in its source.  Other makers' boards have that firmware and
+	 * the numbers too.
+	 */
+	{ .vendor = 0x0D28, .product = 0x0204, .port = 0,
+	    .baud = SMLM_SLOT_NRF52833_CONSOLE_BAUD,
+	    .capacity = SMLM_SLOT_NRF52833_CAPACITY },
 };
 
 const serial_bridge_t *

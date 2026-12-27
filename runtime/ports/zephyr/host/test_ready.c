@@ -26,7 +26,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#ifdef SMLM_ZEPHYR_BLUETOOTH
 #include "bluetooth_port.h"
+#endif
 #include "board.h"
 #include "glue/chip_slot.h"
 #include "input.h"
@@ -53,8 +55,10 @@ enum {
 	SATISFIED,
 };
 
-#ifdef CONFIG_SOC_NRF52840
+#if defined(CONFIG_SOC_NRF52840)
 #define	LED	SMLM_ZEPHYR_LD1
+#elif defined(CONFIG_SOC_NRF52833)
+#define	LED	(0 * 32 + 2)	/* P0 */
 #else
 #define	LED	(2 * 32 + 9)	/* LED0 */
 #endif
@@ -486,6 +490,7 @@ smlm_zephyr_temperature(int32_t *temperature)
 	return (false);
 }
 
+#ifdef SMLM_ZEPHYR_BLUETOOTH
 /*
  * The radio's glue: Zephyr takes all that the driver has for it, whose thread runs
  * once, up to its first wait.
@@ -585,6 +590,7 @@ smlm_zephyr_bluetooth_tell(uint32_t link, uint32_t characteristic,
 	(void)count;
 	return (false);
 }
+#endif
 
 /* ---- the cases ---------------------------------------------------------- */
 
@@ -662,6 +668,7 @@ test_commands(void)
 	puts("a load, another and a stop");
 }
 
+#ifdef SMLM_ZEPHYR_BLUETOOTH
 /* A program that a phone can see has the radio started, and no other start has. */
 static void
 test_radio(void)
@@ -677,6 +684,20 @@ test_radio(void)
 	CHECK(world->none && world->silent && world->radio_starts == 0);
 	puts("a program with the radio, and one without");
 }
+#else
+/* A program that a phone would see is refused, and the report has no radio's line. */
+static void
+test_no_radio(void)
+{
+	CHECK(command(LOAD, lamp, lamp_bytes, 0) == SATISFIED);
+	power_up();
+	CHECK(world->present && !world->app && world->changes == 0);
+	CHECK(!world->silent && !world->radio_started);
+	CHECK(command(LOAD, nothing, nothing_bytes, 0) == SATISFIED);
+	CHECK(world->app && !world->silent);
+	puts("no radio, and a program that asks for one");
+}
+#endif
 
 static void
 test_watchdog(void)
@@ -770,7 +791,11 @@ main(int argc, char *argv[])
 	    MAP_SHARED | MAP_ANON, -1, 0);
 	CHECK(world != MAP_FAILED);
 	test_commands();
+#ifdef SMLM_ZEPHYR_BLUETOOTH
 	test_radio();
+#else
+	test_no_radio();
+#endif
 	test_watchdog();
 #ifdef CONFIG_SOC_NRF52840
 	test_installation();
