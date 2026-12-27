@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* An Xtensa core's floating-point modes and its record of a fault. */
+/*
+ * An Xtensa core's floating-point modes, its record of a fault, and the look at the
+ * engine thread's stack, which this core does not limit.
+ */
 
 #include <xtensa_asm2_context.h>
 #include <zephyr/kernel.h>
@@ -20,12 +23,23 @@
 	BIT_MASK(3) << 24 | BIT(28) | BIT(29))
 
 /*
+ * What the kernel saves of a thread on the thread's stack, at an interrupt and at a
+ * switch: the area of a fixed size, the registers from the fourth on, and the
+ * address of the first.
+ */
+#define	SMLM_ZEPHYR_STACK_CONTEXT	\
+	(sizeof(_xtensa_irq_bsa_t) + 12 * sizeof(uint32_t) + sizeof(uint32_t))
+
+/*
  * To nearest, with no exception of the FPU's taken, and none noted yet.  The
  * FPU has no mode that flushes a subnormal or replaces a NaN.
  */
 void
 smlm_zephyr_float_modes(void)
 {
+	/* For the bound of the engine thread's stack (thread_stack.rb). */
+	GEN_ABSOLUTE_SYM(smlm_zephyr_stack_context, SMLM_ZEPHYR_STACK_CONTEXT);
+	GEN_ABSOLUTE_SYM(smlm_zephyr_stack_guard, SMLM_ZEPHYR_STACK_HEADROOM);
 	__asm__ volatile (
 	    "wur.fcr %0\n\t"
 	    "wur.fsr %0"
@@ -58,4 +72,16 @@ smlm_zephyr_fault_read(smlm_zephyr_fault_t *fault, const struct arch_esf *esf)
 	smlm_zephyr_fault_word(fault, "fault a0", saved->a0);
 	smlm_zephyr_fault_word(fault, "fault sp", (uint32_t)(saved + 1));
 	smlm_zephyr_fault_word(fault, "fault ps", saved->ps);
+}
+
+/* The kernel filled the stack before the thread started. */
+void
+smlm_zephyr_stack_check(void)
+{
+	extern const k_tid_t smlmicro;
+	size_t unused;
+
+	if (k_thread_stack_space_get(smlmicro, &unused) != 0 ||
+	    unused < SMLM_ZEPHYR_STACK_HEADROOM)
+		k_panic();
 }

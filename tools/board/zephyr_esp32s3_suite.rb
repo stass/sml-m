@@ -36,11 +36,6 @@ module ZephyrEsp32s3Suite
     "a call of data" => "nothing keeps data from being run"
   }.freeze
 
-  # The cases that the board's suite holds to a bound of the engine thread's stack,
-  # which no tool computes for this core: here they have to pass, and the run says
-  # how deep the stack went.
-  UNBOUNDED = %w[app].freeze
-
   module_function
 
   def boot_image(elf) = File.join(elf.delete_suffix(".elf"), "zephyr", "zephyr.bin")
@@ -66,9 +61,10 @@ module ZephyrEsp32s3Suite
 
   def revisions = File.read(HELPERS).scan(/^__\w+\tqualified\t.*ROM revision (\d+)$/).flatten.map(&:to_i).uniq
 
-  # The float vectors passed through the routines of a ROM that the list names.
-  def qualified(report, _context)
-    wrong = S.outcome(:passed).call(report)
+  # The float vectors passed through the routines of a ROM that the list names, with the
+  # stack within its bound.
+  def qualified(report, context)
+    wrong = ZephyrNrf54l15Suite.bounded("float").expect.call(report, context)
     return wrong if wrong
     return "the ROM is not an ESP32-S3's" unless S.word(report, "vectors_hold: rom of chip") == CHIP
 
@@ -85,7 +81,12 @@ module ZephyrEsp32s3Suite
                               ZephyrNrf54l15Suite.failed_by(/\Aregisters_hold: changed, register 0000000a/)),
      ZephyrNrf54l15Suite.seed("an engine that rounds toward zero", "modes",
                               ZephyrNrf54l15Suite.failed_by(/\Afloat_steps: holds/)),
-     *UNBOUNDED.map { ZephyrNrf54l15Suite.plain(_1) }]
+     # Every other test of the port's that says how deep the stack went.
+     *%w[clock wake post].map { ZephyrNrf54l15Suite.bounded(_1) },
+     S.plain_case("a stack that reaches the bytes left free", "headroom",
+                  ZephyrNrf54l15Suite.faulted_behind(4, "the stack reached the bytes left free")),
+     ZephyrNrf54l15Suite.seed("a stack that nobody looks at", "headroom",
+                              ZephyrNrf54l15Suite.let_pass("the firmware runs on"))]
   end
 
   # The board's cases that were built, by the names of their firmware.

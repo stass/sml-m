@@ -155,6 +155,9 @@ uint32_t	smlm_zephyr_stack_deepest(void);
 /* The same of the thread with that name, or 0 where there is none. */
 uint32_t	smlm_zephyr_stack_deepest_of(const char *name);
 
+/* The bytes that the calling thread never wrote, on a core that limits no stack. */
+size_t	smlm_zephyr_stack_unused(void);
+
 /*
  * The digest that a phone reads of the table of services, 16 bytes; false where Zephyr
  * has no row for it.

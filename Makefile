@@ -701,15 +701,23 @@ check-cortex-m4f: configure-cortex-m4f
 # under each of the two dispatch strategies that the compiler builds for it, with
 # the link check on each, and the refusal of the third.  Espressif's clang is one
 # of the inputs of make fetch-esp32s3.
-ESP32S3_CLANG_DIR = $(RUBY) -r ./tools/zephyr/inputs.rb \
-	-e 'puts ZephyrInputs::ESP32S3.tools.fetch(:clang).dir(ARGV.first)' '$(abspath $(BUILD))/external'
+# ESP32S3_INPUT_DIR, with the name of one of them behind it, prints its directory.
+ESP32S3_INPUT_DIR = $(RUBY) -r ./tools/zephyr/inputs.rb \
+	-e 'inputs = ZephyrInputs::ESP32S3.tools.merge(toolchain: ZephyrInputs::ESP32S3.toolchain)' \
+	-e 'puts inputs.fetch(ARGV[1].to_sym).dir(ARGV[0])' '$(abspath $(BUILD))/external'
+
+# What reads the code of a linked firmware for the core, and the chip's ROM, which holds
+# routines that it calls: the emulator's image of it.
+ESP32S3_OBJDUMP = $(shell $(ESP32S3_INPUT_DIR) toolchain)/bin/xtensa-esp32s3-elf-objdump
+ESP32S3_ROM = $(shell $(ESP32S3_INPUT_DIR) emulator)/share/qemu/esp32s3_rev0_rom.bin
 
 configure-esp32s3: kinds-c app-images
-	clang=$$($(ESP32S3_CLANG_DIR)) && \
+	clang=$$($(ESP32S3_INPUT_DIR) clang) && \
 	CC="$$clang/bin/clang" $(CMAKE) -S runtime -B '$(BUILD)/runtime/esp32s3' -G Ninja \
 	    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSMLM_PORT=esp32s3 \
 	    '-DCMAKE_TOOLCHAIN_FILE=$(abspath runtime/ports/esp32s3/toolchain.cmake)' \
 	    '-DSMLM_APP_IMAGES=$(APP_IMAGES)' \
+	    '-DSMLM_XTENSA_OBJDUMP=$(ESP32S3_OBJDUMP)' '-DSMLM_ESP32S3_ROM=$(ESP32S3_ROM)' \
 	    '-DSMLM_RUBY:STRING=$(RUBY)' '-DSMLM_KINDS=$(KINDS_C)' \
 	    -DSMLM_ZEPHYR_HOST_CLOCK=ON
 
@@ -843,8 +851,10 @@ fetch-riscv32:
 # those inputs (tools/zephyr/esp32s3.rb), and then the Zephyr port's cases, each in
 # a firmware of its own, functional results alone (tools/board/zephyr_esp32s3_suite.rb).
 ZEPHYR_ESP32S3_CASES = app fault clock wake post float $(ZEPHYR_SCRIPTS:%=script_%) \
-	seed_registers seed_helper seed_modes seed_thread seed_priority seed_idle \
-	seed_window seed_alarm seed_post
+	headroom seed_registers seed_helper seed_modes seed_thread seed_priority seed_idle \
+	seed_window seed_alarm seed_post seed_headroom
+# Those that say how deep the engine thread's stack went, which the bound has to hold.
+ZEPHYR_ESP32S3_BOUNDED = app clock wake post float
 ESP32S3_ARCHIVES = $(abspath $(BUILD))/runtime/esp32s3
 .PHONY: zephyr-esp32s3-greeting zephyr-esp32s3-archives $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%)
 
@@ -859,7 +869,7 @@ zephyr-esp32s3-greeting:
 
 zephyr-esp32s3-archives: configure-esp32s3
 	$(CMAKE) --build '$(BUILD)/runtime/esp32s3' --target smlmicro smlm_run_lines \
-	    smlm_trace_readers $(ZEPHYR_ESP32S3_CASES:%=smlm_zephyr_%)
+	    smlm_trace_readers smlmicro_stack_ir $(ZEPHYR_ESP32S3_CASES:%=smlm_zephyr_%)
 
 $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-archives
 	$(RUBY) tools/zephyr/build.rb --inputs esp32s3 --external '$(abspath $(BUILD))/external' \
@@ -867,7 +877,19 @@ $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-arc
 	    --module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr-esp32s3/zephyr_$*' \
 	    -- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(patsubst %,$(ESP32S3_ARCHIVES)/%.a,ports/esp32s3/libsmlm_zephyr_$* libsmlm_run_lines libsmlm_trace_readers libsmlmicro))' \
 	    $(ZEPHYR_SEED) $(ZEPHYR_ARENA)
+	$(if $(filter $(ZEPHYR_ESP32S3_BOUNDED),$*),$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/zephyr_$*))
 zephyr-esp32s3-app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=131072
+
+# The bound of the engine thread's stack in the firmware $(1), beside it as $(1).elf.stack.
+esp32s3_stack = $(RUBY) runtime/ports/zephyr/thread_stack.rb \
+	--objdump '$(ESP32S3_OBJDUMP)' \
+	--mcpu esp32s3 --code .text,.iram0.text \
+	--rom '$(ESP32S3_ROM),0x40000000' \
+	--targets runtime/ports/arm-m/stack_targets.txt \
+	--targets runtime/ports/zephyr/stack_targets.txt \
+	--targets runtime/ports/zephyr/stack_targets_esp32s3.txt \
+	--report '$(1).elf.stack' '$(1).elf' \
+	$$(find '$(ESP32S3_ARCHIVES)' -path '*/smlmicro_stack_ir.dir/*' -name '*.o*')
 
 # The builds for the ESP32-S3 as suites of the gate, on a host that fetched their
 # inputs: without them, as where the vendor has no build for the host, a suite

@@ -175,6 +175,18 @@ module StackBound
   # The relocation kind of a word that holds an address.
   ADDRESS_WORD = 2 # R_ARM_ABS32
 
+  # An address that the image holds: the place that holds it or makes it, the
+  # symbol that it is of, nil where none is known, and its value, nil where the place
+  # does not say it.
+  Address = Data.define(:place, :symbol, :value)
+
+  def self.addresses(elf)
+    elf.relocations.select { |r| ADDRESS_KINDS.include?(r.kind) }.map do |r|
+      value = r.kind == ADDRESS_WORD ? elf.resolved_word(r) : (r.symbol.value unless elf.section_symbol?(r.symbol))
+      Address.new(place: r.place, symbol: r.symbol, value:)
+    end
+  end
+
   # The code whose address the image holds: the places that hold a function's
   # address, by the function's start, and the starts of the functions that
   # hold the labels.  A call through a register can reach only the first, a
@@ -548,9 +560,9 @@ module StackBound
   # which of its jumps the IR shows as musttail calls.
   class IndirectCalls
     # flows is the control flow of each function by its start, ir the
-    # functions of the IR by name, and declared the target file's lines by
-    # caller name.
-    def initialize(elf:, functions:, flows:, ir:, declared:)
+    # functions of the IR by name, declared the target file's lines by caller
+    # name, and addresses the addresses that the image holds.
+    def initialize(elf:, functions:, flows:, ir:, declared:, addresses:)
       @elf = elf
       @functions = functions
       @names = functions.group_by(&:name)
@@ -562,8 +574,8 @@ module StackBound
       flows.each do |start, flow|
         [*flow.calls, *flow.jumps, *flow.shares].uniq.each { |to| @callers[to] << @by_start.fetch(start) }
       end
-      @addresses = elf.relocations.reject { |r| BRANCH_KINDS.include?(r.kind) }
-      @addressings = @addresses.group_by(&:symbol)
+      @addresses = addresses
+      @addressings = addresses.group_by(&:symbol)
       @tables = {}
       @handed = handed_tables
     end
@@ -701,18 +713,11 @@ module StackBound
       @places[table].all? { |at| callers.any? { |f| at.between?(f.start, f.finish - 1) } }
     end
 
-    # The places that hold an address inside a table: a word by what it holds,
-    # since it may name its section, and code by the symbol it names, whichever
-    # name of the table that is.
+    # The places that hold an address inside a table, whichever name of the table
+    # or of its section they have it by.
     def places_of(table)
       inside = table.value...(table.value + table.size)
-      held = @addresses.select do |r|
-        next inside.cover?(@elf.resolved_word(r)) if r.kind == ADDRESS_WORD
-
-        names_section = @elf.section_symbol?(r.symbol)
-        r.symbol == table || (!names_section && inside.cover?(r.symbol.value))
-      end
-      held.map(&:place)
+      @addresses.select { |address| address.value && inside.cover?(address.value) }.map(&:place)
     end
 
     # Whether the functions callers that address a table, and every function
@@ -1030,7 +1035,7 @@ module StackBound
     flows = regions(thunked(elf, flows, functions, by_function), derived, frames)
     ir = merged(ir_paths) { |text| ir_functions(text) }
     declared = merged(options[:targets]) { |text| targets(text) }
-    indirect = IndirectCalls.new(elf:, functions:, flows:, ir:, declared:)
+    indirect = IndirectCalls.new(elf:, functions:, flows:, ir:, declared:, addresses: addresses(elf))
     taken = address_taken(elf, by_start, locate, options[:boundaries])
     program = Program.new(functions:, frames:, flows:, indirect:, labels: taken.labels)
     findings += undeclared_targets(elf, functions, taken.functions, indirect,

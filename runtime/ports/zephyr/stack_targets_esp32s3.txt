@@ -1,0 +1,9 @@
+# The targets of the calls through a pointer that the engine thread makes on the ESP32-S3,
+# beside stack_targets.txt: Zephyr's driver of the UART, and its walk over the threads
+# in the function that its compiler leaves the call in.
+smlm_zephyr_put: uart_esp32_poll_out
+smlm_zephyr_get: uart_esp32_poll_in
+smlm_zephyr_discard: uart_esp32_poll_in
+thread_foreach_helper$constprop$0: see_thread see_stack
+# What the test of the wakes does when the source fires, in a handler.
+source_expired: post

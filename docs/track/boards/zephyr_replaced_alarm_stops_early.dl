@@ -1,0 +1,16 @@
+item(id: :zephyr_replaced_alarm_stops_early, title: "On the emulated ESP32-S3 a replaced alarm at times still stops the engine before the new time", severity: :medium) {
+  body(text: """
+    runtime/ports/zephyr/test_clock.c, test_replaced: an alarm comes while interrupts are masked,
+    is then replaced by one 5 ms later, and the engine must not stop before that. In the
+    emulator the case fails at times with "replaced: the replaced time stopped", so
+    check-zephyr-esp32s3 fails with it. On a Mac under load (load average about 25) two firmwares,
+    without and with the bound of the engine's stack, ran in turns: 5 of 16 and 3 of 16 runs
+    failed. Whether the other Zephyr boards or an idle host show it was not looked at.
+
+    The cause is not known: it may lie in glue/clock.c, in Zephyr's timer for this core, in the
+    emulator or in the test. A stop too early costs the engine one run in vain; the test
+    stale_firing_costs_one_run allows that for a firing that had begun.
+    """).
+  idea(name: :firing_left_pending, claim: "The core's timer interrupt that was pending when the alarm was replaced is served behind the unmask and takes the new alarm for due; the kernel's tick count and the timer's expiry, printed by the handler of the early stop, settle it", verdict: :untested, evidence: "").
+  tag(name: :portability).
+}

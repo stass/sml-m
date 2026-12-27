@@ -234,6 +234,16 @@ bool	smlm_zephyr_board_reset_ready(void);
 void	smlm_zephyr_threads(void (*see)(const char *name, int32_t priority,
 	    void *context), void *context);
 
+/*
+ * On a core where nothing stops a thread at the end of its stack: the lowest bytes
+ * of the engine thread's, which its bound leaves free, and the look for a write to
+ * them, which ends the firmware in a fatal error.  A firmware looks before each
+ * feed of its watchdog.  A frame that skips these bytes unwritten is not seen.
+ */
+#define	SMLM_ZEPHYR_STACK_HEADROOM	512
+
+void	smlm_zephyr_stack_check(void);
+
 /* ---- what the glue calls ---- */
 
 /* The firmware's code, on the engine thread, whose stack's limit is set. */

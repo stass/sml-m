@@ -115,6 +115,10 @@ foreach(name IN ITEMS float seed_registers seed_helper seed_modes radio_float)
 	target_include_directories(smlm_zephyr_${name} PRIVATE
 	    ${smlm_float_step_dir})
 endforeach()
+# For a core that limits no stack.
+foreach(name IN ITEMS headroom seed_headroom)
+	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/test_headroom.c)
+endforeach()
 foreach(name IN LISTS smlm_schedules)
 	smlm_zephyr_script(script_${name}
 	    ${smlm_scripted}/schedules/${name}.sched)

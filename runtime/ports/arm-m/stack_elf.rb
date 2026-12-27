@@ -39,11 +39,19 @@ module StackBound
     SECTION = 3
     UNDEFINED = 0
 
+    # A machine by its number in the file, and the form of its relocations: Arm's
+    # tables are REL, the others' RELA, with an addend that the linked word has in
+    # it.
+    Machine = Data.define(:name, :number, :relocations, :relocation_bytes)
+    ARM = Machine.new(name: "Arm", number: 40, relocations: REL, relocation_bytes: 8)
+    XTENSA = Machine.new(name: "Xtensa", number: 94, relocations: RELA, relocation_bytes: 12)
+
     # code is the names of the sections that the port's link gives its code.
-    def initialize(bytes, code:)
+    def initialize(bytes, code:, machine: ARM)
       raise Error, "ELF larger than #{MAX_INPUT_BYTES} bytes" if bytes.bytesize > MAX_INPUT_BYTES
 
       @bytes = bytes
+      @machine = machine
       check_header
       @sections = read_sections
       @code = @sections.select { |s| code.include?(s.name) }
@@ -82,6 +90,15 @@ module StackBound
       @symbols.count { |s| s.type == FUNC && s.value & ~1 == start }
     end
 
+    # A name of an address, or nil.
+    def name_at(address) = @symbols.find { |s| s.value == address && s.type != SECTION && !s.name.empty? }&.name
+
+    # The objects that begin at an address.
+    def objects_at(address)
+      @objects ||= @symbols.select { |s| s.type == OBJECT }.group_by(&:value)
+      @objects.fetch(address, [])
+    end
+
     def fetch_symbol(name)
       found = @symbols.select { |s| s.name == name }
       raise Error, "symbol #{name} is #{found.empty? ? 'absent' : 'defined more than once'}" unless found.size == 1
@@ -113,6 +130,11 @@ module StackBound
       section = @sections[found.first.section]
       held = loaded?(section) && section.type != NOBITS
       found.first if held && (section.flags & WRITE).zero?
+    end
+
+    # The sections of code that the file holds: the address and the bytes of each.
+    def code_contents
+      @code.select { |s| loaded?(s) && s.type != NOBITS }.map { |s| [s.addr, slice(s.offset, s.size)] }
     end
 
     # The word a relocation resolved, as the linked image holds it.
@@ -151,7 +173,7 @@ module StackBound
     end
 
     # The relocations the linker resolved in the loaded image, from the
-    # REL sections --emit-relocs keeps: one per place, with its kind and
+    # sections --emit-relocs keeps: one per place, with its kind and
     # its symbol.  The relocations of sections that are not loaded (debug
     # information, .stack_sizes) put nothing into the image and are left
     # out.  A relocation table that is itself loaded is a dynamic one,
@@ -184,7 +206,7 @@ module StackBound
         raise Error, "the ELF has no relocation sections for its loaded " \
                      "image (link with --emit-relocs)"
       end
-      count = tables.sum { |table| table.size / 8 }
+      count = tables.sum { |table| table.size / @machine.relocation_bytes }
       if count > MAX_RELOCATIONS
         raise Error, "#{count} relocations exceed #{MAX_RELOCATIONS}"
       end
@@ -206,22 +228,25 @@ module StackBound
       if loaded?(table)
         raise Error, "#{table.name} is a loaded, dynamic relocation table"
       end
-      if table.type == RELA
-        raise Error, "#{table.name} holds RELA relocations; " \
-                     "the stack bound reads only REL"
+      unless table.type == @machine.relocations
+        read, held = @machine.relocations == REL ? %w[REL RELA] : %w[RELA REL]
+        raise Error, "#{table.name} holds #{held} relocations; " \
+                     "the stack bound reads only #{read}"
       end
       unless table.link == @symtab
         raise Error, "#{table.name} uses section #{table.link} " \
                      "as its symbol table, not the symbol table"
       end
-      unless (table.size % 8).zero?
+      unless (table.size % @machine.relocation_bytes).zero?
         raise Error, "#{table.name} is not a whole number of entries"
       end
 
       words = slice(table.offset, table.size).unpack("V*")
-      words.each_slice(2).map do |place, info|
+      words.each_slice(@machine.relocation_bytes / 4).map do |place, info|
+        # Kind 0, on every machine a relocation that the linker made none, may name
+        # no symbol.
         Relocation.new(place:, kind: info & 0xff,
-                       symbol: symbol_at(info >> 8, table, place))
+                       symbol: info.zero? ? nil : symbol_at(info >> 8, table, place))
       end
     end
 
@@ -234,7 +259,7 @@ module StackBound
 
     def check_header
       raise Error, "not a 32-bit little-endian ELF" unless @bytes.byteslice(0, 6) == "\x7fELF\x01\x01".b
-      raise Error, "not an Arm ELF" unless slice(18, 2).unpack1("v") == 40
+      raise Error, "not an #{@machine.name} ELF" unless slice(18, 2).unpack1("v") == @machine.number
     end
 
     def slice(offset, size)

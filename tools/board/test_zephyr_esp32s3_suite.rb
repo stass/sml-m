@@ -39,15 +39,23 @@ class TestZephyrEsp32s3Suite < Minitest::Test
     assert_match(/not an Xtensa ELF/, undefined(machine: ElfImage::ARM))
   end
 
-  def float(chip: "00000009", revision: "00000000", outcome: :passed)
-    S.qualified(report(outcome, "vectors_hold: rom of chip #{chip}", "vectors_hold: rom revision #{revision}"), nil)
+  # The check of the float vectors, with a bound of 1,536 bytes beside the ELF.
+  def float(chip: "00000009", revision: "00000000", outcome: :passed, deepest: "00000600")
+    Dir.mktmpdir do |dir|
+      elf = File.join(dir, "float.elf")
+      File.write("#{elf}.stack", "engine thread's stack: bound 1536 bytes, configured 7680\n")
+      S.qualified(report(outcome, "vectors_hold: rom of chip #{chip}", "vectors_hold: rom revision #{revision}",
+                         "stack: deepest #{deepest}"),
+                  BoardSuite::Context.new(earlier: {}, elf:, firmware: dir, smlm: nil, logs: dir))
+    end
   end
 
   def test_the_listed_rom_qualifies = assert_nil(float)
 
-  def test_another_rom_or_a_failed_run_does_not
+  def test_another_rom_a_deeper_stack_or_a_failed_run_does_not
     assert_match(/not an ESP32-S3's/, float(chip: "00000002"))
     assert_match(/revision 1/, float(revision: "00000001"))
+    assert_match(/past its bound of 1536/, float(deepest: "00000601"))
     assert_match(/not passed/, float(outcome: :failed))
   end
 end

@@ -4672,6 +4672,7 @@ Run from repo root.
   its firmware is Zephyr's, its archives `zephyr/archives.cmake`'s. Float helpers = libgcc's names (`float_helpers.txt`), given by the chip's ROM at the
   firmware's link, qualified by the Zephyr port's case `float` there (says the ROM's revision). No profile:
   that clang does not read the profiles of a later one (tracker `esp32_s3_runtime_without_profile`).
+  Its tests `esp32s3_seed_stack_<fault>` = the stack bound's Xtensa reader over `seed_stack.S`.
 * 32-bit RISC-V core (Hazard3's instruction set, no FPU; no board): `make fetch-riscv32 BUILD=DIR` once (LLVM's
   source for compiler-rt's helpers; 180 MB to download, its builtins alone unpacked), then `make check C=riscv32
   BUILD=DIR`: the archive under all three strategies + link check; on QEMU's `virt` machine
@@ -4693,7 +4694,11 @@ Run from repo root.
   -> `BUILD/zephyr-esp32s3/hello_world.{log,serial}`; (2) the Zephyr port's cases
   (`ZEPHYR_ESP32S3_CASES`; one build: `zephyr-esp32s3-app`) through
   `tools/board/zephyr_esp32s3_suite.rb`, expectations = the nRF54L15's suite but for its own (`own`) + `NOT_RUN` (no protection, no stack limit), logs
-  `BUILD/zephyr-esp32s3/logs`; ~15 min of builds at `-j3`, 4 of runs. The emulator's clock = the host's, its timer's
+  `BUILD/zephyr-esp32s3/logs`. Engine thread's stack: `zephyr_<ZEPHYR_ESP32S3_BOUNDED>.elf.stack`, ~20 s each
+  (Xtensa code by GNU objdump, one run for each place that its listing lost step at; ROM routines from the emulator's
+  image, `--rom`), targets of the chip's drivers in `zephyr/stack_targets_esp32s3.txt`. No limit in hardware: the
+  lowest `SMLM_ZEPHYR_STACK_HEADROOM` bytes stay free of the bound, `smlm_zephyr_stack_check` (glue/xtensa) looks
+  at them before each feed of the watchdog; cases `headroom`, `seed_headroom`. ~15 min of builds at `-j3`, 4 of runs. The emulator's clock = the host's, its timer's
   interrupts up to ms late: a port test takes its allowance from `SMLM_ZEPHYR_TEST_LATER_US`,
   `_PENDING_US` (CMake option `SMLM_ZEPHYR_HOST_CLOCK`, for the emulator alone: never in an archive for a board); `-icount` does not help (interrupts 100 ticks + more late). In the gate as
   `check-zephyr-esp32s3`: not fetched, or a host w/o the vendor's builds
@@ -4834,7 +4839,11 @@ Run from repo root.
   disturbs = `firmware/source.c` + `registers.c`). Engine thread's stack:
   `thread_stack.rb` (rules of `arm-m/stack_bound.rb` over what `engine_thread`
   reaches; kernel's pointer calls -> `zephyr/stack_targets.txt`) writes
-  `zephyr_<app|float|lights|pins>.elf.stack`; every port test says `stack: deepest`. A shared-file change that
+  `zephyr_<app|float|lights|pins>.elf.stack`; every port test says `stack: deepest`. What a core's code says (frames,
+  calls, held addresses) = a reader per core, `CODES` in `thread_stack.rb`: `arm_code.rb` (over the
+  functions of `arm-m/stack_bound.rb`), `xtensa_code.rb`; another core = one more class with `functions`,
+  `recorded`, `frames`, `flows` (`StackBound::Flow`), `addresses` (`StackBound::Address`),
+  `interrupted_bytes`, + its `Elf::Machine` in `stack_elf.rb`. A shared-file change that
   renames a target: `zephyr-nrf54l15-unnamed` is its seed. Cycles of the tuning programs:
   `make zephyr-nrf54l15-programs`, then the runner on `zephyr_programs.elf` and, for
   bare metal, `runtime/nrf54l15-programs/ports/nrf54l15/nrf54l15_programs_goto.elf`.

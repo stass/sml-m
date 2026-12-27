@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* An Xtensa core's interrupted thread and its cycle counter. */
+/*
+ * An Xtensa core's interrupted thread, its cycle counter, and what the engine thread
+ * never wrote of its stack.
+ */
 
 #include <zephyr/kernel.h>
 
@@ -48,4 +51,13 @@ smlm_zephyr_cycles(void)
 
 	__asm__ volatile ("rsr.ccount %0" : "=r"(count));
 	return (count);
+}
+
+size_t
+smlm_zephyr_stack_unused(void)
+{
+	size_t unused = 0;
+
+	(void)k_thread_stack_space_get(k_current_get(), &unused);
+	return (unused);
 }

@@ -38,5 +38,47 @@ include(${PROJECT_SOURCE_DIR}/test/link_check.cmake)
 
 set(SMLM_APP_IMAGES "" CACHE FILEPATH
     "The app test's programs, app_images.c as app_images.rb wrote it")
+# The evidence of the bound of the engine thread's stack.
+include(${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.cmake)
+smlm_stack_ir(smlmicro)
+# The bound's reader of this core's code (zephyr/thread_stack.rb), over a small firmware
+# that is accepted with a bound that is known, and with one fault each, which is
+# refused for its own reason (seed_stack.S).
+set(SMLM_XTENSA_OBJDUMP "" CACHE FILEPATH "GNU objdump for the ESP32-S3's core")
+set(SMLM_ESP32S3_ROM "" CACHE FILEPATH "The image of the chip's ROM from 0x40000000 on")
+set(smlm_leaf_taken "undeclared_target: the address of leaf is taken")
+set(smlm_leaf_calls "undeclared_indirect: leaf calls or jumps through a register")
+foreach(row IN ITEMS "none|bound 512 bytes" "switches|bound 560 bytes"
+    "large_frame|stack_below_bound" "recursion|recursion: .*leaf, worker"
+    "loaded_pointer|${smlm_leaf_calls}" "held_in_data|${smlm_leaf_taken}"
+    "called_and_stored|${smlm_leaf_taken}" "argument|${smlm_leaf_taken}"
+    "returned|${smlm_leaf_taken}"
+    "open_frame|undeclared_indirect: worker calls or jumps through a register"
+    "end_of_object|undeclared_indirect: kernel calls or jumps"
+    "far_label|${smlm_leaf_calls}"
+    "rom_pointer|undeclared_indirect: 0x400005d0 calls or jumps"
+    "no_entry|no_single_entry: enters_nothing"
+    "moved_stack|unknown_stack_write: leaf: movsp"
+    "goto_anywhere|unknown_goto_targets: leaf")
+	string(REGEX REPLACE "\\|.*$" "" seed "${row}")
+	string(REGEX REPLACE "^[^|]*\\|" "" expected "${row}")
+	set(name esp32s3_seed_stack_${seed})
+	set(elf ${CMAKE_CURRENT_BINARY_DIR}/${name}.elf)
+	separate_arguments(flags NATIVE_COMMAND "${SMLM_DEVICE_FLAGS}")
+	add_custom_command(OUTPUT ${elf}
+	    COMMAND ${CMAKE_C_COMPILER} --target=${CMAKE_C_COMPILER_TARGET} ${flags}
+	        -DSMLM_SEED_${seed} -c ${CMAKE_CURRENT_SOURCE_DIR}/seed_stack.S
+	        -o ${elf}.o
+	    COMMAND ${smlm_compiler_dir}/ld.lld --emit-relocs
+	        -T ${CMAKE_CURRENT_SOURCE_DIR}/seed_stack.ld ${elf}.o -o ${elf}
+	    DEPENDS seed_stack.S seed_stack.ld VERBATIM)
+	add_custom_target(${name} ALL DEPENDS ${elf})
+	add_test(NAME ${name} COMMAND ${SMLM_RUBY}
+	    ${PROJECT_SOURCE_DIR}/ports/zephyr/thread_stack.rb
+	    --objdump ${SMLM_XTENSA_OBJDUMP} --mcpu esp32s3 --code .text
+	    --rom ${SMLM_ESP32S3_ROM},0x40000000 --report ${elf}.stack ${elf})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "${expected}")
+endforeach()
 set(SMLM_ZEPHYR_CORE esp32s3)
 include(${PROJECT_SOURCE_DIR}/ports/zephyr/archives.cmake)

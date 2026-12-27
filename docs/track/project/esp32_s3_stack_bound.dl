@@ -1,5 +1,6 @@
 item(id: :esp32_s3_stack_bound, title: "The checked stack bound does not read Xtensa code", severity: :medium) {
   tag(name: :portability).
+  closed(as: :done, note: "Built as runtime/ports/zephyr/xtensa_code.rb, a reader beside the Arm one, with the graph, the rules and the target files shared. It follows the loaded words through registers and the frame's own slots along every way, not in one straight run: clang keeps an address there across a loop. GNU objdump reads the code, so the far l32r needs no word of its own. ROM routines are read from the emulator's image of the ROM; the whole-program bound of a bare-metal firmware still reads Arm code alone.").
   body(text: """
     The stack bound (runtime/ports/arm-m/stack_bound.rb, and for a Zephyr thread
     runtime/ports/zephyr/thread_stack.rb over it) reads Arm code alone. A rough sum over an

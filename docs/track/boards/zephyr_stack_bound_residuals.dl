@@ -1,6 +1,6 @@
 item(id: :zephyr_stack_bound_residuals, title: "What the bound of the engine thread's stack under Zephyr takes on trust", severity: :low) {
   tag(name: :hypothesis).
-  idea(name: :bound_in_every_firmware, claim: "The bound can be computed for every case's firmware and not only for the compiled programs' and the float vectors', once the tests' own calls through pointers are in the target file; a build that does so without a refusal settles it", verdict: :untested, evidence: "").
+  idea(name: :bound_in_every_firmware, claim: "The bound can be computed for every case's firmware and not only for the compiled programs' and the float vectors', once the tests' own calls through pointers are in the target file; a build that does so without a refusal settles it", verdict: :untested, evidence: "On the ESP32-S3 the firmwares of the clock, the wakes and the posts have a bound, with one name added to the target file.").
   body(text: """
     Found in review of runtime/ports/zephyr/thread_stack.rb. The targets of the kernel's own
     calls through pointers are read by hand from its source at the pinned version; a new Zephyr
@@ -11,5 +11,21 @@ item(id: :zephyr_stack_bound_residuals, title: "What the bound of the engine thr
     out because its one caller runs before an engine exists, which only a comment says. That
     nothing below the stack is written by an overrun rests on the core's stack limit and is not
     checked by a case.
+
+    Of the ESP32-S3's reader (xtensa_code.rb): a function that calls through a loaded address
+    and also returns that address is taken to have left it in the register, so the address needs
+    no line; its caller's call still does. The ROM's routines are read from the emulator's image
+    of revision 0, and no board's ROM was compared with it. One bound takes about 20 seconds on a
+    Mac, half of them in 450 runs of the disassembler, most for routines of the ROM that the
+    engine never reaches; reading a routine of the ROM when the walk first reaches it would
+    leave most of them out. In a function of the runtime's compiler that takes an address in its
+    frame, the words below the lowest such address count as the function's own, which rests on
+    where clang puts them; in every other function the whole frame then counts as open. The one
+    saved context rests on no driver taking an interrupt above level 3, which PS.EXCM would let in
+    before the first one has left the thread's stack; Zephyr's drivers for the chip name none, and
+    the build does not check it.
+    A switch's labels in a part put apart from its function (FUNCTION.cold) are found by the
+    function's name; where the symbol table names the function by an alias, they are dropped
+    without a finding. Neither compiler puts such a label there today.
     """).
 }

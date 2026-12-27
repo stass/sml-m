@@ -9,7 +9,7 @@
 # `alarm`, one that drops a passed time, and `post`, one that drops a handler's
 # record.  `registers` is a handler that changes a register of the FPU for good, without
 # saving it, `helper` a routine of the library for reals that flushes, `modes` an
-# engine that rounds toward zero,
+# engine that rounds toward zero, `headroom` a stack that nobody looks at,
 # `unprotected` the core's memory protection turned off, and `lock` a clock that
 # masks interrupts for longer than the radio allows, and `hold` one that leaves
 # too little of it.  `reach` and `storage` fail
@@ -46,6 +46,7 @@ set(replaced_window smlm_zephyr_doorbell_ring smlm_zephyr_doorbell_clear
     smlm_zephyr_idle_until)
 set(replaced_registers smlm_zephyr_write_registers)
 set(replaced_modes smlm_zephyr_float_modes)
+set(replaced_headroom smlm_zephyr_stack_check)
 set(replaced_lock smlm_zephyr_now)
 set(replaced_hold smlm_zephyr_now)
 set(replaced_input nrfx_saadc_channel_config)

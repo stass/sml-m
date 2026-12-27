@@ -12,6 +12,7 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/watchdog.h>
 
+#include "smlm_zephyr.h"
 #include "smlm_zephyr_ready.h"
 
 static const struct device *const watchdog =
@@ -39,5 +40,8 @@ smlm_zephyr_watchdog_start(void)
 void
 smlm_zephyr_watchdog_feed(void)
 {
+#ifndef CONFIG_HW_STACK_PROTECTION
+	smlm_zephyr_stack_check();
+#endif
 	(void)wdt_feed(watchdog, channel);
 }

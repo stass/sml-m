@@ -48,6 +48,14 @@ module ZephyrNrf54l15Suite
     end
   end
 
+  # Faulted for that reason, and no line of the test follows the one given.
+  def faulted_behind(reason, line)
+    lambda do |report, context|
+      faulted(reason).call(report, context) ||
+        (S.outs(report).reject { _1.start_with?("fault ") }.last == line ? nil : "the fault did not follow #{line.inspect}")
+    end
+  end
+
   def plain(name, seconds: 20) = S.plain_case(name, name, S.outcome(:passed), seconds:)
 
   # Passed, and the engine thread's stack never deeper than the bound that the
