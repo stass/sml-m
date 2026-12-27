@@ -19,7 +19,7 @@ let build classes text =
     Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest:{ max_message_bytes = 64; classes; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; libraries = App_fixture.no_libraries; app = App_fixture.no_table } ~path:"p.sml" text
   with
   | Ok built -> Ok built
-  | Error (Refused texts) -> Error texts
+  | Error (Refused refused) -> Error (Driver.texts refused)
   | Error (Internal text) -> Alcotest.fail ("internal error: " ^ text)
 
 let diagnostics name classes text expected =
@@ -262,7 +262,7 @@ let services =
 let without_a_project_file () =
   let refused text expected =
     match Driver.program Driver.chosen ~path:"p.sml" text with
-    | Error (Refused texts) -> Alcotest.(check (list string)) "refused" [ expected ] texts
+    | Error (Refused refused) -> Alcotest.(check (list string)) "refused" [ expected ] (Driver.texts refused)
     | Ok _ | Error (Internal _) -> Alcotest.fail "not refused"
   in
   refused "fun main () = Services.log" "p.sml:1:15: `Services` has no `log`; it has `main`";

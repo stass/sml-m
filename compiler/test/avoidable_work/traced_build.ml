@@ -16,7 +16,7 @@ let fail what =
 
 let accepted = function
   | Ok built -> built
-  | Error (Driver.Refused lines) -> fail (String.concat "\n" lines)
+  | Error (Driver.Refused refused) -> fail (String.concat "\n" (Driver.texts refused))
   | Error (Driver.Internal what) -> fail what
 
 (* The PC of each instruction of [code] from [pc] on. *)

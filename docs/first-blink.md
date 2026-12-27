@@ -177,7 +177,16 @@ The board runs no program until this is put right.
 Take one of the pins that it lists, and type `smlm run`.
 
 **You wrote something that the language does not take.** The program that was on the board
-before stays there and runs on. The second number is the place in the line.
+before stays there and runs on. The text says the line, the place in the line and what is
+wrong, and shows you the line with a mark under the place:
+
+```
+smlmc build: blink.sml:8:4: `Process` has no `slep`: did you mean `Process.sleep`?
+8 |    Process.slep (Time.fromMilliseconds 250);
+       ^^^^^^^^^^^^
+```
+
+Some of them need a word more:
 
 - ``blink.sml:7:4: `Pin` has no `Set`: did you mean `Pin.set`?``: a name is written as it is
   spelled, capitals included.

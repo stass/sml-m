@@ -36,6 +36,10 @@ val is_of : t -> Library_names.t -> bool
     first error in one's text. *)
 val declarations : t -> (Infer.libraries, Parse.error) result
 
+(** [source_of t file] is the text of the library's source that [file] names, if it
+    is one of [t]. *)
+val source_of : t -> Source_text.path -> string option
+
 (** [line_for_program t structure] says that [structure] is a library's and how the
     program comes to see it, where a library that is in one of the two places gives
     it. *)

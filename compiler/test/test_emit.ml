@@ -1485,7 +1485,7 @@ let alias_code_of_f options =
   in
   match Driver.program options ~path:"test.sml" alias_text with
   | Error (Internal message) -> Alcotest.fail message
-  | Error (Refused messages) -> Alcotest.fail (String.concat "\n" messages)
+  | Error (Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
   | Ok compiled -> (
       match Driver.listing compiled with
       | Error _ -> Alcotest.fail "no listing"
@@ -1601,7 +1601,7 @@ let boxed_element_accepted () =
   match Driver.program Driver.chosen ~path:"test.sml" text with
   | Ok _ -> ()
   | Error (Internal message) -> Alcotest.fail message
-  | Error (Refused messages) -> Alcotest.fail (String.concat "\n" messages)
+  | Error (Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
 
 let named_fault () =
   let names = fst (Core_name.program_names ()) in
@@ -1776,7 +1776,7 @@ let branch_out_of_reach () =
 let code_or_refusal options text =
   match Driver.program options ~path:"test.sml" text with
   | Ok compiled -> Ok (Driver.sections compiled).code_section
-  | Error (Refused messages) -> Error (String.concat "\n" messages)
+  | Error (Refused refused) -> Error (String.concat "\n" (Driver.texts refused))
   | Error (Internal message) -> Alcotest.fail message
 
 let built_or_refused bit_tests = code_or_refusal { Driver.chosen with bit_tests }
@@ -1916,7 +1916,7 @@ let one_choice_given_up () =
   let compiled options copies = Driver.program options ~path:"test.sml" (text copies) in
   let accepted = function
     | Ok t -> t
-    | Error (Driver.Refused texts) -> Alcotest.fail (String.concat "; " texts)
+    | Error (Driver.Refused refused) -> Alcotest.fail (String.concat "; " (Driver.texts refused))
     | Error (Internal text) -> Alcotest.fail text
   in
   let size copies = String.length (Driver.sections (accepted (compiled no_choice copies))).code_section in

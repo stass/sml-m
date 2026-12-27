@@ -114,11 +114,13 @@ Wrong argument counts get the usage of the command.
   [2]
 
 build refuses a program with the diagnostic of the stage that refused it,
-the source path escaped, status 1, and writes nothing.
+the source path escaped, then the line of the place, status 1, and writes nothing.
 
   $ printf %s 'fun main () = 1 + true' > 'bad'"$(printf '\033')"'.sml'
   $ ../bin/smlmc.exe build bad*.sml bad.smlb
   smlmc build: bad\027.sml:1:15: type mismatch in the argument of a function: expected int * int, found int * bool
+  1 | fun main () = 1 + true
+                    ^^^^^^^^
   [1]
   $ test -e bad.smlb -o -e bad.smlb.partial
   [1]
@@ -252,6 +254,8 @@ that leads nowhere.
   $ ln -s ../elsewhere/s.sml l/servo/servo.sml
   $ tools/smlmc build l/l.toml l/l.sml l/l.smlb
   smlmc build: servo/servo.sml:1:38 (library of the project): type mismatch in the argument of a function: expected int * int, found int * bool
+  1 | structure Servo = struct val width = 1 + true end
+                                           ^^^^^^^^
   [1]
   $ rm l/servo/servo.sml
   $ ln -s nowhere l/servo/servo.sml

@@ -10,7 +10,7 @@ let none =
 let build text =
   match Driver.program Driver.chosen ~path:"m.sml" (none ^ text) with
   | Ok _ -> []
-  | Error (Refused texts) -> texts
+  | Error (Refused refused) -> (Driver.texts refused)
   | Error (Internal text) -> Alcotest.fail ("internal error: " ^ text)
 
 let diagnostics name text expected =
@@ -869,7 +869,7 @@ let addresses_alone () =
        fun main () = kept NONE + why Process.Closed"
   with
   | Ok _ -> ()
-  | Error (Refused texts) -> Alcotest.fail (String.concat "\n" texts)
+  | Error (Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> Alcotest.fail text
 
 (* ---- Addresses compared ---- *)

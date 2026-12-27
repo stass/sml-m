@@ -100,6 +100,11 @@ let read reader ~shipped named =
 
 let is_of t names = List.equal String.equal (Library_names.names t.named) (Library_names.names names)
 let path_of library = Source_text.owned_path (Library library.place) (source_file library.name)
+
+let source_of t file =
+  List.find_opt (fun library -> Source_text.equal_path (path_of library) file) t.loaded
+  |> Option.map (fun (library : library) -> library.source)
+
 let structures names = List.map Library_names.structure (Library_names.names names)
 
 let declarations t =

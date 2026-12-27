@@ -7,7 +7,7 @@ let one = shipped "one" "structure One = struct fun value () = List.length [1, 2
 
 let failing = function
   | Ok made -> made
-  | Error (Driver.Refused texts) -> failwith (String.concat "\n" texts)
+  | Error (Driver.Refused refused) -> failwith (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> failwith ("internal: " ^ text)
 
 (* The app of the project [files], whose project file is p.toml and whose program is
@@ -22,7 +22,7 @@ let app ?(path = "p.sml") ?(shipped = [ one ]) files =
         (List.assoc path files)
     with
     | Ok app -> Ok app
-    | Error (Driver.Refused texts) -> Error (String.concat "\n" texts)
+    | Error (Driver.Refused refused) -> Error (String.concat "\n" (Driver.texts refused))
     | Error (Internal text) -> failwith ("internal: " ^ text))
 
 let project ?(libraries = {|["a"]|}) ?(program = "fun main () = A.x\n") files =

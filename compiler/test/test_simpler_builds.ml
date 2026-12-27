@@ -5,7 +5,7 @@
 let compiled ?(options = Driver.chosen) text =
   match Driver.program options ~path:"test.sml" text with
   | Ok _ -> ()
-  | Error (Refused texts) -> Alcotest.fail (String.concat "\n" texts)
+  | Error (Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
   | Error (Internal what) -> Alcotest.fail what
 
 (* The options once each choice is given up after those before it, from

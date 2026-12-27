@@ -323,7 +323,7 @@ let compiled calls text =
     ~path:"test.sml" text
 
 let refusal_text : Driver.refusal -> string = function
-  | Refused texts -> "refused: " ^ String.concat "; " texts
+  | Refused refused -> "refused: " ^ String.concat "; " (Driver.texts refused)
   | Internal text -> "internal: " ^ text
 
 let accepted = function Ok t -> t | Error refusal -> Alcotest.fail (refusal_text refusal)

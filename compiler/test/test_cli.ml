@@ -358,10 +358,10 @@ let manifests_refused () =
   let source = "fun main () = 7\n" in
   (match Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~path:"p.sml" source
            ~manifest:(with_stack 0) with
-   | Error (Refused messages) ->
+   | Error (Refused refused) ->
      Alcotest.(check (list string)) "a stack below the entry's frame"
        [ "process class sum: stack_bytes is 0, and the frame of its entry function alone needs 4" ]
-       messages
+       (Driver.texts refused)
    | Error (Internal _) | Ok _ -> Alcotest.fail "not refused");
   (* a test one step with its branch keeps x and y up to it, two slots
      more than the stack has, so the app is built again without *)
@@ -583,7 +583,7 @@ let sections text =
    and so builds no image, as one text. *)
 let refusal text =
   match Driver.program Driver.chosen ~path:"p.sml" text with
-  | Error (Refused lines) -> String.concat "\n" lines
+  | Error (Refused refused) -> String.concat "\n" (Driver.texts refused)
   | Error (Internal text) -> Alcotest.fail ("internal: " ^ text)
   | Ok _ -> Alcotest.fail "the driver built a program it must refuse"
 
@@ -591,8 +591,8 @@ let refusal text =
 let builds name text =
   match Driver.program Driver.chosen ~path:"p.sml" text with
   | Ok _ -> ()
-  | Error (Refused lines) ->
-      Alcotest.failf "%s: refused: %s" name (String.concat "\n" lines)
+  | Error (Refused refused) ->
+      Alcotest.failf "%s: refused: %s" name (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> Alcotest.failf "%s: internal: %s" name text
 
 (* A region's limit is any expression of an integer type, evaluated where
@@ -707,12 +707,24 @@ let build_computes_top_level_values () =
 let build_refuses_each text diagnostics () =
   let line diagnostic = "smlmc build: " ^ diagnostic ^ "\n" in
   let outcome = build_text text in
+  (* the line of each place is Excerpt's, tested with it *)
+  let is_diagnostic = String.starts_with ~prefix:"smlmc " in
+  let kept = List.filter is_diagnostic (String.split_on_char '\n' outcome.stderr) in
   check_outcome ~status:1 ~stdout:""
     ~stderr:(String.concat "" (List.map line diagnostics))
-    outcome;
+    { outcome with stderr = String.concat "" (List.map (fun text -> text ^ "\n") kept) };
   check_no_write outcome
 
 let build_refuses text diagnostic = build_refuses_each text [ diagnostic ]
+
+(* Each of 25 matches that a program gets wrong has its line of text, and the first
+   20 the line of the source too. *)
+let excerpts_bounded () =
+  let wrong index = Printf.sprintf "fun f%d x = case x of SOME y => y\n" index in
+  let outcome = build_text (String.concat "" (List.init 25 wrong) ^ "fun main () = 0\n") in
+  let count holds = List.length (List.filter holds (String.split_on_char '\n' outcome.stderr)) in
+  Alcotest.(check int) "diagnostics" 25 (count (String.starts_with ~prefix:"smlmc build: "));
+  Alcotest.(check int) "marks" 20 (count (fun line -> String.contains line '^'))
 
 (* Every match the program gets wrong, in source order. *)
 let every_match_refusal =
@@ -1797,7 +1809,7 @@ let effect_verdict_and_arity () =
   List.iter
     (fun (name, options) ->
       (match Driver.program options ~path:"p.sml" curried with
-      | Error (Refused lines) ->
+      | Error (Refused refused) ->
           Alcotest.(check (list string))
             name
             [
@@ -1805,12 +1817,12 @@ let effect_verdict_and_arity () =
                the heap at p.sml:1:21; allocate it in a region, as in `(x :: xs) at r`, or leave @noheap off \
                the function";
             ]
-            lines
+            (Driver.texts refused)
       | Error (Internal text) -> Alcotest.fail ("internal: " ^ text)
       | Ok _ -> Alcotest.fail (name ^ ": main's closure passed"));
       match Driver.program options ~path:"p.sml" declared with
       | Ok _ -> ()
-      | Error (Refused lines) -> Alcotest.fail (name ^ ": " ^ String.concat "; " lines)
+      | Error (Refused refused) -> Alcotest.fail (name ^ ": " ^ String.concat "; " (Driver.texts refused))
       | Error (Internal text) -> Alcotest.fail ("internal: " ^ text))
     [
       ("arity raised", Driver.chosen);
@@ -1893,5 +1905,6 @@ let () =
           (fun (name, text, diagnostic) ->
             Alcotest.test_case name `Quick (build_refuses text diagnostic))
           refusals
-        @ [ Alcotest.test_case "every match refusal" `Quick
+        @ [ Alcotest.test_case "excerpts bounded" `Quick excerpts_bounded;
+          Alcotest.test_case "every match refusal" `Quick
               every_match_refusal ] ) ]

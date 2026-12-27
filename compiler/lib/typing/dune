@@ -5,7 +5,9 @@
 ; into it at a declaration's close (Decide), the environment (Env)
 ; and its initial contents (Initial), the rule for `=` (Equality), the
 ; regularity of recursive datatypes (Regular), type
-; errors (Type_error), the inference walk and its entry point (Infer), the
+; errors (Type_error), with what they say of a name without a meaning
+; (Unbound, Near_name) and of two types that differ (Clash), and the lists
+; of names in them (Prose), the inference walk and its entry point (Infer), the
 ; exhaustiveness and redundancy of matches (Match_check), the verdicts on
 ; a bit layout and the schedule of its checks (Bit_layout_check), the
 ; lengths a bit pattern admits and the tests it makes (Bit_test), with the

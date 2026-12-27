@@ -695,6 +695,32 @@ let deep_parentheses () =
   in
   Alcotest.(check string) "printed" "val x = 1\n" (printed source)
 
+(* The line of a place, and the mark under it. *)
+let excerpts =
+  let at ?(stop_line = 1) line start stop =
+    { Span.file = Source_text.path "test.sml";
+      start = { line; column = start };
+      stop = { line = stop_line; column = stop } }
+  in
+  let wide = String.make 80 'a' ^ "bcd" ^ String.make 80 'e' in
+  [ ("a word", "val x = tru\n", at 1 9 12, "1 | val x = tru\n            ^^^\n");
+    ( "a later line without an end", "\n\nx y", at ~stop_line:3 3 3 4, "3 | x y\n      ^\n" );
+    ("a place of many lines", "f (1,\n 2)", at ~stop_line:2 1 3 4, "1 | f (1,\n      ^^^\n");
+    ("the end of the text", "f (", at 1 4 4, "1 | f (\n       ^\n");
+    ("a blank line", "f (\n \n", at ~stop_line:2 2 1 1, "");
+    ("a line that the text has not", "f", at ~stop_line:9 9 1 1, "");
+    (* nothing but printable ASCII, and the mark in its place after it *)
+    ( "a tab, a return, letters of two and three bytes, an escape",
+      "\t\xC3\xA9\xE2\x80\xAE\x1B[m x\r\n", at 1 11 12, "1 |  ???[m x\n           ^\n" );
+    ("no UTF-8", "a \xFF\xFE b", at 1 3 4, "1 | a ?? b\n      ^\n");
+    ( "a line too long", wide, at 1 81 84,
+      "1 | ..." ^ String.make 60 'a' ^ "bcd" ^ String.make 37 'e' ^ "...\n" ^ String.make 67 ' '
+      ^ "^^^\n" ) ]
+
+let excerpt_test (name, text, span, expected) =
+  Alcotest.test_case name `Quick (fun () ->
+      Alcotest.(check string) name expected (Excerpt.lines ~text span))
+
 let () =
   Alcotest.run
     "syntax"
@@ -708,6 +734,7 @@ let () =
             refusal_names_file;
           Alcotest.test_case "path escaped" `Quick path_escaped;
           Alcotest.test_case "file shared" `Quick file_shared ] );
+      ("excerpts", List.map excerpt_test excerpts);
       ( "operators",
         [ Alcotest.test_case "op gives operators" `Quick operator_nodes_test ]
       );

@@ -349,7 +349,7 @@ let validations_counted () =
         ~path:"p.sml" program
     with
     | Ok _ -> Core_check.checks_run () - before
-    | Error (Refused texts) -> Alcotest.fail (String.concat "\n" texts)
+    | Error (Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
     | Error (Internal text) -> Alcotest.fail text
   in
   Alcotest.(check int) "raised" 4 (validations Raise);

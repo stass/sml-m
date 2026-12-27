@@ -101,7 +101,7 @@ class NewProject
       program = File.join(@work, "blink.sml")
       File.write(program, File.read("#{EXAMPLE}.sml").sub(right, wrong))
       _, err, = run(@smlmc, "build", "#{EXAMPLE}.toml", program, File.join(@work, "slip.img"))
-      said = err.delete_prefix("smlmc build: ").sub(/\A.*(?=blink\.sml:)/, "").strip
+      said = err.lines.first.to_s.delete_prefix("smlmc build: ").sub(/\A.*(?=blink\.sml:)/, "").strip
       check("the page does not quote", said.start_with?("blink.sml:") && page.include?(said), err)
     end
   end

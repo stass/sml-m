@@ -8,9 +8,16 @@
     gives one for each match the program gets wrong, up to
     Match_check.max_refusals and a last one if it stops there; every
     other stage one); or a check of the compiler's own output failed, a
-    defect of the compiler rather than of the program.  Each text is one
-    line without a newline, naming a place only through [Span.describe]. *)
-type refusal = Refused of string list | Internal of string
+    defect of the compiler rather than of the program. *)
+type refusal = Refused of refused list | Internal of string
+
+(** One diagnostic: its text, one line without a newline that names a place only
+    through [Span.describe], and the place that the line opens with, where it opens
+    with one of a source. *)
+and refused = { text : string; place : Span.t option }
+
+(** The texts of the diagnostics alone. *)
+val texts : refused list -> string list
 
 (** The longest source path [program] takes, in bytes.  The path is the
     user's text, which every diagnostic copies escaped (Span.describe), so

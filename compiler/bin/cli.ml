@@ -108,16 +108,10 @@ let answer ~status ~stdout ~stderr =
 
 let refuse message = answer ~status:refused_status ~stdout:"" ~stderr:message
 
-(* Each message on a line of its own, after the command's name. *)
-let input_refused_each command messages =
-  answer
-    ~status:input_refused_status
-    ~stdout:""
-    ~stderr:
-      (String.concat ""
-         (List.map (Printf.sprintf "smlmc %s: %s\n" command) messages))
-
-let input_refused command message = input_refused_each command [ message ]
+(* What was refused, on lines after the command's name. *)
+let input_refused command message =
+  answer ~status:input_refused_status ~stdout:""
+    ~stderr:(Printf.sprintf "smlmc %s: %s\n" command message)
 
 let not_implemented command item =
   refuse
@@ -172,10 +166,25 @@ let internal command message =
     ~stdout:""
     ~stderr:(Printf.sprintf "smlmc %s: internal error: %s\n" command message)
 
-let driver_refused (refusal : Driver.refusal) =
+(* The diagnostics of one build whose lines of the source are shown: each reads the
+   source again, and a build may have thousands. *)
+let most_excerpts = 20
+
+(* What the driver refused, each diagnostic on one line, which editors read, and
+   after it the lines that [excerpt] makes of its place. *)
+let driver_refused ~excerpt (refusal : Driver.refusal) =
   match refusal with
-  | Refused messages -> input_refused_each "build" messages
+  | Refused refused ->
+    let shown index ({ text; place } : Driver.refused) =
+      let place = if index < most_excerpts then place else None in
+      Printf.sprintf "smlmc build: %s\n%s" text (Option.fold ~none:"" ~some:excerpt place)
+    in
+    answer ~status:input_refused_status ~stdout:""
+      ~stderr:(String.concat "" (List.mapi shown refused))
   | Internal message -> internal "build" message
+
+(* The stages after the program is accepted refuse it as a whole, at no place. *)
+let no_excerpt (_ : Span.t) = ""
 
 (* The table of the kinds that an image needs, for the verifier, or none. *)
 let kinds_table ~kinds ~image compiled =
@@ -196,7 +205,7 @@ let image ~sources ~kinds ~debug ~image ~beside compiled =
         Image { sources; image = { role = Image; path = image; contents };
           kinds = kinds_table ~kinds ~image compiled; beside }
     }
-  | Error refusal -> driver_refused refusal
+  | Error refusal -> driver_refused ~excerpt:no_excerpt refusal
 
 (* The image, once each of the files [asked] for beside it is made. *)
 let rec with_beside ~sources ~kinds ~debug ~image:path ~made asked compiled =
@@ -210,12 +219,12 @@ let rec with_beside ~sources ~kinds ~debug ~image:path ~made asked compiled =
     | Ok contents ->
       let made = { role; path = file; contents } :: made in
       with_beside ~sources ~kinds ~debug ~image:path ~made asked compiled
-    | Error refusal -> driver_refused refusal)
+    | Error refusal -> driver_refused ~excerpt:no_excerpt refusal)
 
-let compiled ~sources ~kinds ~debug ~image ~beside program =
+let compiled ~excerpt ~sources ~kinds ~debug ~image ~beside program =
   match program with
   | Ok compiled -> with_beside ~sources ~kinds ~debug ~image ~made:[] beside compiled
-  | Error refusal -> driver_refused refusal
+  | Error refusal -> driver_refused ~excerpt refusal
 
 (* The bytes of one input of [command], as [word] calls it, and what [next]
    makes of them. *)
@@ -284,13 +293,23 @@ let with_libraries ~read ~shipped { manifest = path; _ } (manifest : Manifest.t)
     | Error reason -> input_refused "build" reason
     | Ok libraries -> next libraries (List.map in_project (Libraries.project_files libraries)))
 
+(* The line that a place of the program or of a library is on, marked; of a place in
+   the Basis nothing, whose lines no program changes. *)
+let excerpt_of ~path ~text libraries (place : Span.t) =
+  let source =
+    if Source_text.equal_path place.file (Source_text.path path) then Some text
+    else Libraries.source_of libraries place.file
+  in
+  Option.fold ~none:"" ~some:(fun text -> Excerpt.lines ~text place) source
+
 let build_files ~read ~shipped ({ source; image; beside; debug; _ } as build) =
   with_kinds_judged "build" ~read build.kinds (fun kinds ->
       with_manifest ~read build (fun manifest ->
           with_libraries ~read ~shipped build manifest (fun libraries files ->
               input "build" ~read ~word:"the source" ~path:source
                 ~limit:Parse.max_source_bytes (fun text ->
-                  compiled ~sources:(inputs build @ files) ~kinds ~debug ~image ~beside
+                  let excerpt = excerpt_of ~path:source ~text libraries in
+                  compiled ~excerpt ~sources:(inputs build @ files) ~kinds ~debug ~image ~beside
                     (Driver.app Driver.chosen ~kinds ~libraries ~manifest ~path:source text)))))
 
 let too_many_kinds command =

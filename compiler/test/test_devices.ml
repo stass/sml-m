@@ -39,7 +39,7 @@ let built ?start body = app ?start ~lines:(lines_of body) body
 let admitted body () =
   match built body with
   | Ok _ -> ()
-  | Error (Refused texts) -> Alcotest.failf "refused: %s" (String.concat "\n" texts)
+  | Error (Refused refused) -> Alcotest.failf "refused: %s" (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> Alcotest.failf "internal error: %s" text
 
 let refused ?start body reason () =
@@ -50,8 +50,8 @@ let refused ?start body reason () =
   in
   match built ?start body with
   | Ok _ -> Alcotest.fail "admitted"
-  | Error (Refused texts) when List.exists holds texts -> ()
-  | Error (Refused texts) -> Alcotest.failf "refused for another reason: %s" (String.concat "\n" texts)
+  | Error (Refused refused) when List.exists holds (Driver.texts refused) -> ()
+  | Error (Refused refused) -> Alcotest.failf "refused for another reason: %s" (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> Alcotest.failf "internal error: %s" text
 
 let entry parameters body = Printf.sprintf "fun main (%s, self : msg Process.mailbox) : unit = %s" parameters body
@@ -280,7 +280,7 @@ let doubled =
 
 let doubled_chain body () =
   match built (doubled ^ body) with
-  | Error (Refused [ text ]) ->
+  | Error (Refused [ { text; place = _ } ]) ->
       Alcotest.(check bool) "the end of the path" true
         (match Str.search_forward (Str.regexp_string " -> ... -> sleep -> a sleep waits at ") text 0 with
         | (_ : int) -> true
@@ -462,7 +462,7 @@ let requested () =
   let image =
     match app ~lines:"d = \"D7\"\n" (with_probe "()") with
     | Ok built -> Result.get_ok (Driver.image built)
-    | Error (Refused texts) -> Alcotest.fail (String.concat "\n" texts)
+    | Error (Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
     | Error (Internal text) -> Alcotest.fail text
   in
   let request = "\000\000\001\002D7" in
@@ -473,7 +473,7 @@ let requested () =
   in
   Alcotest.(check int) "one" 1 (count 0);
   match app ~lines:"lamp = \"D7\"\n" (with_probe "()") with
-  | Error (Refused [ text ]) ->
+  | Error (Refused [ { text; place = _ } ]) ->
     Alcotest.(check string) "the whole line"
       "p.toml:14:1: [devices] lamp: no entry of the program takes a device of this name, only d \
        (Probe.device)"
@@ -501,7 +501,7 @@ let settled_from stated body =
     Driver.app Driver.chosen ~kinds:App_fixture.kinds ~libraries:(Libraries.none []) ~manifest ~path:"p.sml" ("datatype msg = M\n" ^ body)
   with
   | Ok built -> built
-  | Error (Refused texts) -> Alcotest.fail (String.concat "\n" texts)
+  | Error (Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> Alcotest.fail text
 
 let counted body expected () =

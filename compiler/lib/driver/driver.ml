@@ -56,7 +56,11 @@
    Entry points: [program]; [sections] and [listing] of what it built.
    Caller: Cli (smlmc build). *)
 
-type refusal = Refused of string list | Internal of string
+type refused = { text : string; place : Span.t option }
+
+type refusal = Refused of refused list | Internal of string
+
+let texts refused = List.map (fun { text; place = _ } -> text) refused
 
 exception Stopped of refusal
 
@@ -127,13 +131,19 @@ let chosen =
     first_tests = Test_at_call Inlining.chosen_figures;
   }
 
-let refuse_each texts = raise (Stopped (Refused texts))
+let refuse_each refused = raise (Stopped (Refused refused))
 
-let refuse text = refuse_each [ text ]
+let without_place text = { text; place = None }
+
+let refuse text = refuse_each [ without_place text ]
 
 let internal text = raise (Stopped (Internal text))
 
 let at span text = Span.describe span ^ ": " ^ text
+
+let refused_at (span : Span.t) text = { text = at span text; place = Some span }
+
+let refuse_at span text = refuse_each [ refused_at span text ]
 
 let parsed ~path text =
   if String.length path > max_path_bytes then
@@ -142,7 +152,7 @@ let parsed ~path text =
   else
     match Parse.program ~path text with
     | Ok program -> program
-    | Error error -> refuse (Parse.describe error)
+    | Error error -> refuse_each [ { text = Parse.describe error; place = Some error.span } ]
 
 (* A structure that is not bound and is a library's is refused with the line that
    brings it. *)
@@ -151,7 +161,8 @@ let typed ~libraries (answer : (Infer.closed, Type_error.t) result) =
   | Ok closed -> closed
   | Error error ->
       let line_to_add = Libraries.line_for libraries error.span.file in
-      refuse (Type_error.describe_with ~line_to_add error)
+      refuse_each
+        [ { text = Type_error.describe_with ~line_to_add error; place = Some error.span } ]
 
 (* What a judge says of the project file, a refusal at the place it names. *)
 let placed judge =
@@ -174,7 +185,7 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
   in
   let without = Toml_table.without stated.table "entry" ^ ", so the entry is main" in
   let absent ~found ~where_stated =
-    if is_stated then Some (described where_stated)
+    if is_stated then Some (without_place (described where_stated))
     else
       match
         Toml_table.judged (fun () ->
@@ -183,7 +194,7 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
               "so the entry is main, and %s" found)
       with
       | Ok no_text -> no_text
-      | Error text -> Some text
+      | Error text -> Some (without_place text)
   in
   let refused (var : Value_var.t) ty text =
     let shown =
@@ -192,7 +203,7 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
       | _ -> Internal_error.unlocated "describe answered the wrong count"
     in
     let text = described (Printf.sprintf text shown) in
-    Some (at (Value_var.span var) (if is_stated then text else text ^ "; " ^ without))
+    Some (refused_at (Value_var.span var) (if is_stated then text else text ^ "; " ^ without))
   in
   let found = Process_entry.find closed.environment closed.typed stated.entry in
   match (if stated.start = 0 then Spawns.entry closed found else found) with
@@ -200,14 +211,16 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
       let count = List.length devices in
       if count > Image.greatest_needs then
         Some
-          (described
-             (Printf.sprintf "takes %d devices, and a process has at most %d" count
-                Image.greatest_needs))
+          (without_place
+             (described
+                (Printf.sprintf "takes %d devices, and a process has at most %d" count
+                   Image.greatest_needs)))
       else if stated.start <> 1 || stated.slots <> 1 then
         Some
-          (described
-             "takes devices, which one process holds at a time, so the class states start = 1 \
-              and slots = 1")
+          (without_place
+             (described
+                "takes devices, which one process holds at a time, so the class states start = 1 \
+                 and slots = 1"))
       else None
   | Ok { form = Process { devices = []; message = _; argument = _ } | Unit_function; _ } -> None
   | Ok { form = Spawned_process _; _ } when stated.start = 0 -> None
@@ -253,7 +266,7 @@ let typed_app ~kinds ~libraries (manifest : Manifest.t) program =
   let declared =
     match Libraries.declarations libraries with
     | Ok declared -> declared
-    | Error error -> refuse (Parse.describe error)
+    | Error error -> refuse_each [ { text = Parse.describe error; place = Some error.span } ]
   in
   let closed =
     typed ~libraries
@@ -261,14 +274,20 @@ let typed_app ~kinds ~libraries (manifest : Manifest.t) program =
          ~services:(List.filter_map service_of classes)
          program)
   in
-  match Spawns.refusals manifest closed @ List.filter_map (entry_refusal ~libraries closed) classes with
+  match
+    List.map without_place (Spawns.refusals manifest closed)
+    @ List.filter_map (entry_refusal ~libraries closed) classes with
   | [] -> closed
   | refusals -> refuse_each refusals
 
 let checked closed =
   match Match_check.closed closed with
   | Ok checked -> checked
-  | Error errors -> refuse_each (List.map Match_check.describe errors)
+  | Error errors -> refuse_each
+        (List.map
+           (fun (error : Match_check.error) ->
+             { text = Match_check.describe error; place = Some error.span })
+           errors)
 
 (* The program written back. *)
 let written checked =
@@ -297,7 +316,7 @@ let sendable ~message_limit ~on_limit ~class_names mono =
                in
                Printf.sprintf "%s: %s: %s" owner what text
              in
-             at refusal.error.span
+             refused_at refusal.error.span
                (match refusal.met with
                | Operation | Registration | Watch _ -> text
                | Mailbox { entry } -> of_class entry "the messages of its mailbox"
@@ -317,7 +336,7 @@ let settled : (Mono.t, Mono.error) result -> Mono.t = function
   | Ok mono -> mono
   | Error (Entry _ as error) -> refuse (Mono.describe_error error)
   | Error (Walk walk as error) ->
-      refuse (at walk.span (Mono.describe_error error))
+      refuse_at walk.span (Mono.describe_error error)
 
 let validated (verdict : (Core_check.t, Core_check.failure) result) =
   match verdict with
@@ -337,7 +356,7 @@ let locality_checked layout checked =
   | Error (facts, findings) ->
       refuse_each
         (List.map
-           (fun (span, text) -> at span text)
+           (fun (span, text) -> refused_at span text)
            (Locality_diagnostic.diagnostics facts findings))
   | exception Invalid_argument what -> Internal_error.unlocated what
 
@@ -354,7 +373,7 @@ let effects_held layout checked =
       refuse_each
         (List.map
            (fun (violation : Effect_summary.violation) ->
-             at (Effect_summary.place violation) (Effect_summary.describe violation))
+             refused_at (Effect_summary.place violation) (Effect_summary.describe violation))
            violations)
 
 (* The shapes of the objects of [checked] and of its messages. *)
@@ -364,7 +383,7 @@ let shapes_of layout descriptors checked =
   with
   | Ok shapes -> shapes
   | Error too_large ->
-      refuse (at too_large.span (Layout.describe_too_large_object too_large))
+      refuse_at too_large.span (Layout.describe_too_large_object too_large)
 
 (* The core program the locality rules accepted, after its verdicts on the
    limits of a call, on the effect annotations and on the sizes of its
@@ -377,14 +396,14 @@ let lowered authority expansion ~services messages mono =
   in
   let descriptors = App_messages.descriptors messages in
   match Lower.program ~processes:{ messages = Some messages; services; needs } authority expansion mono with
-  | Error error -> refuse (at error.span (Lower.describe_error error))
+  | Error error -> refuse_at error.span (Lower.describe_error error)
   | Ok lowered -> (
       let accepted =
         locality_checked (Mono.layout mono) (validated (Core_check.check lowered))
       in
       let checked = Locality_check.program accepted in
       match Call_limits.check (Mono.layout mono) checked with
-      | Error error -> refuse (at error.span (Call_limits.describe_error error))
+      | Error error -> refuse_at error.span (Call_limits.describe_error error)
       | Ok () -> (
           effects_held (Mono.layout mono) checked;
           let (_ : Layout.shapes) = shapes_of (Mono.layout mono) descriptors checked in
@@ -396,7 +415,7 @@ let decided bit_tests names checked =
       checked
   with
   | Ok decided -> validated (Core_check.check decided)
-  | Error error -> refuse (at error.span (Match_compile.describe_error error))
+  | Error error -> refuse_at error.span (Match_compile.describe_error error)
 
 let validated_ssa stage (verdict : (Ssa_check.t, Ssa_check.failure) result) =
   match verdict with
@@ -557,7 +576,7 @@ type t = {
 let unless_refused run =
   match run () with
   | made -> Ok made
-  | exception Stopped (Refused texts) -> Error texts
+  | exception Stopped (Refused refused) -> Error refused
 
 (* A core program that match compilation and the stages after it take: [core],
    made with names from [names] over the datatypes [layout] lays out, its
@@ -608,7 +627,7 @@ type first = { build : options; from : source; report : Inlining.report }
 let first_build options expansion ~services ~sendable ~written coded =
   let kept, closures =
     match coded with
-    | Some (Error texts) -> refuse_each texts
+    | Some (Error diagnostics) -> refuse_each diagnostics
     | Some (Ok (names, authority, mono)) when Mono.gives_code mono ->
         let messages = sendable mono in
         ( source options names mono messages (lowered authority expansion ~services messages mono),
@@ -763,10 +782,10 @@ let rec first_accepted run ~refused = function
   | (build, from) :: rest -> (
       match unless_refused (fun () -> run ~refused build from) with
       | Ok built -> built
-      | Error texts -> first_accepted run ~refused:((build, texts) :: refused) rest)
+      | Error diagnostics -> first_accepted run ~refused:((build, diagnostics) :: refused) rest)
   | [] -> (
       match List.find_opt (fun (build, _) -> as_written build) (List.rev refused) with
-      | Some (_, texts) -> refuse_each texts
+      | Some (_, diagnostics) -> refuse_each diagnostics
       | None -> Internal_error.unlocated "Driver: no build is of the program as written")
 
 (* What the listing says of the choices that the program as written has no
@@ -784,7 +803,8 @@ let choices_of options instances first ~built ~in_guards ~refused : Listing.choi
       (if as_written built then
          distinct
            (List.concat_map
-              (fun (build, texts) -> if as_written build then [] else texts)
+              (fun (build, diagnostics) ->
+                if as_written build then [] else texts diagnostics)
               refused)
        else []);
   }
@@ -909,7 +929,7 @@ let built options
   | Ok { build; from; _ } ->
       first_accepted run ~refused:[]
         (of_program (lazy from) (distinct (in_order given_up_first build)) @ as_written_from written)
-  | Error texts -> first_accepted run ~refused:[ (options, texts) ] (as_written_from written)
+  | Error refused -> first_accepted run ~refused:[ (options, refused) ] (as_written_from written)
 
 (* The module's one exit: a refusal or the internal-error funnel's stop as
    its [refusal]. *)

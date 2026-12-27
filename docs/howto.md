@@ -653,7 +653,9 @@ each test's comment names its seed).
   source text: `test/negative/unexpected_*.ml`; and the open bracket whose
   closing one the whole text lacks, `Parse.missing_bracket`),
   `Pretty` (tree -> text that parses back; every infix operand
-  parenthesized). Tests: `test/test_syntax.ml` (structure via Pretty,
+  parenthesized), `Excerpt` (the source line of a place, marked: the one
+  funnel for a source's text; Cli prints it after a diagnostic's one line,
+  `Driver.refused.place`). Tests: `test/test_syntax.ml` (structure via Pretty,
   spans, corpus + QCheck round trip, exact diagnostics, size/depth
   bounds), `test/fuzz_syntax.ml` (parse fuzz target), helpers lib
   `syntax_testing` (`Strip`, `Ast_gen`, `Corpus`). Run just these:
@@ -964,7 +966,7 @@ each test's comment names its seed).
   the Basis (its types live in `basis/`); `primitive_scheme` = a named
   primitive's type; `basis_environment` = `environment` + structure
   `Primitive` (every `Primitive.all` member), the Basis's env only, so a
-  program naming it gets "structure name is not bound"; a datatype may
+  program naming it gets "there is no structure"; a datatype may
   redeclare option/result constructors, not bool/list's), `Primitive`
   (the one closed set: `Overloaded of Overload.t | Named of named`; `all`,
   `name` (`quotI32`, `i32ToU8Option`, `u64ToU8Truncate`, `boundsFault`,

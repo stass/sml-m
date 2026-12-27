@@ -18,7 +18,7 @@ let slip ?(set = "set (led, true)") ?(wait = "sleep (Time.fromMilliseconds 250);
 
 let told text =
   match Driver.program Driver.chosen ~path:"p.sml" text with
-  | Error (Refused texts) -> String.concat "\n" texts
+  | Error (Refused refused) -> String.concat "\n" (Driver.texts refused)
   | Error (Internal text) -> Alcotest.failf "internal: %s" text
   | Ok _ -> "nothing"
 

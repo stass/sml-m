@@ -499,7 +499,7 @@ type built = Image of string | Not_built of string
 let compiled options manifest text =
   let answer = function
     | Ok _ as made -> made
-    | Error (Driver.Refused texts) -> Error (String.concat "; " texts)
+    | Error (Driver.Refused refused) -> Error (String.concat "; " (Driver.texts refused))
     | Error (Internal text) -> fail "internal error: %s" text
   in
   Result.bind

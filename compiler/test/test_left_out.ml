@@ -7,12 +7,12 @@ let built ?(kinds = App_fixture.kinds) file text =
   | Ok manifest -> (
       match Driver.app Driver.chosen ~kinds ~libraries:(Libraries.none []) ~manifest ~path:"p.sml" text with
       | Ok built -> Ok built
-      | Error (Refused texts) -> Error texts
+      | Error (Refused refused) -> Error (Driver.texts refused)
       | Error (Internal text) -> Alcotest.fail ("internal error: " ^ text))
 
 let done_ = function
   | Ok answer -> answer
-  | Error (Driver.Refused texts) -> Alcotest.fail (String.concat "\n" texts)
+  | Error (Driver.Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> Alcotest.fail text
 
 let accepted file text =
@@ -391,7 +391,7 @@ let no_file =
   let refused name text expected =
     Alcotest.test_case name `Quick (fun () ->
         match compiled text with
-        | Error (Refused texts) -> Alcotest.(check (list string)) "the refusal" [ expected ] texts
+        | Error (Refused refused) -> Alcotest.(check (list string)) "the refusal" [ expected ] (Driver.texts refused)
         | Ok _ | Error (Internal _) -> Alcotest.fail "not refused")
   in
   [

@@ -1168,8 +1168,8 @@ let check ?(refusal = Refusal_no_verdict) ?others runner ~basis ty text =
       fail "the build compiled a program the evaluator stops: %s" why
   | Region_stop why, Ok _ ->
       fail "the build compiled a program that outlives a region: %s" why
-  | _, Error (Refused why) -> (
-      let why = String.concat "; " why in
+  | _, Error (Refused refused) -> (
+      let why = String.concat "; " (Driver.texts refused) in
       match refusal with
       | Refusal_no_verdict -> No_verdict ("not compiled: " ^ why)
       | Refusal_fails -> fail "the build refuses a generated program: %s" why)
@@ -4084,7 +4084,7 @@ let float_program_failures runner ~basis (program : Float_programs.program) =
   let vm =
     match Driver.program Driver.chosen ~path:"float.sml" program.text with
     | Error (Internal why) -> [ "internal error of the compiler: " ^ why ]
-    | Error (Refused why) -> [ "the build refuses: " ^ String.concat "; " why ]
+    | Error (Refused refused) -> [ "the build refuses: " ^ String.concat "; " (Driver.texts refused) ]
     | Ok compiled -> (
         match run_vm runner compiled with
         | Returned words -> (
@@ -4311,7 +4311,7 @@ let math_call_fuel runner { call; identity; parameter_ty; argument; bound = _ } 
     in
     match Driver.program Driver.chosen ~path:"math_fuel.sml" text with
     | Error (Internal why) -> fail "%s: internal error of the compiler: %s" call why
-    | Error (Refused why) -> fail "%s: the build refuses: %s" call (String.concat "; " why)
+    | Error (Refused refused) -> fail "%s: the build refuses: %s" call (String.concat "; " (Driver.texts refused))
     | Ok compiled -> (
         match run_vm_working runner compiled with
         | Returned _, Some work -> work.fuel
@@ -5075,7 +5075,7 @@ let wide_refs_compile () =
   let built options =
     match Driver.program options ~path:"wide.sml" wide_refs with
     | Ok compiled -> runner_input compiled
-    | Error (Refused texts) -> fail "wide refs are refused: %s" (String.concat "; " texts)
+    | Error (Refused refused) -> fail "wide refs are refused: %s" (String.concat "; " (Driver.texts refused))
     | Error (Internal why) -> fail "wide refs, internal error: %s" why
   in
   let objects =
@@ -5106,7 +5106,7 @@ let crowded_sums_compile () =
   let built options =
     match Driver.program options ~path:"sums.sml" text with
     | Ok compiled -> runner_input compiled
-    | Error (Refused texts) -> fail "crowded sums are refused: %s" (String.concat "; " texts)
+    | Error (Refused refused) -> fail "crowded sums are refused: %s" (String.concat "; " (Driver.texts refused))
     | Error (Internal why) -> fail "crowded sums, internal error: %s" why
   in
   let in_place = { Driver.chosen with sinking = Sink_loads; jumps = Jump_as_written } in
@@ -5192,7 +5192,7 @@ let wide_matches_compile () =
     (fun (what, text) ->
       match Driver.program Driver.chosen ~path:"wide.sml" text with
       | Ok _ -> ()
-      | Error (Refused texts) -> fail "%s is refused: %s" what (String.concat "; " texts)
+      | Error (Refused refused) -> fail "%s is refused: %s" what (String.concat "; " (Driver.texts refused))
       | Error (Internal why) -> fail "%s, internal error: %s" what why)
     [ ("a wide match read in five arms", wide_match);
       ("wide matches read past their arms", joined_matches);
@@ -5672,7 +5672,7 @@ let expect_stop runner name program options expected =
     String.concat ", " (List.map (fun (line, name) -> Printf.sprintf "%d in %s" line name) places)
   in
   match Driver.program options ~path:"stop.sml" program with
-  | Error (Refused why) -> fail "a stop %s is refused: %s" name (String.concat "; " why)
+  | Error (Refused refused) -> fail "a stop %s is refused: %s" name (String.concat "; " (Driver.texts refused))
   | Error (Internal why) -> fail "a stop %s, internal error: %s" name why
   | Ok compiled when options.closures <> Keep_closures && not (Driver.gives_code compiled) ->
       fail "a stop %s: no function is given as code" name
@@ -6902,7 +6902,7 @@ let appends_agree runner name text ~builds rooms =
     match Driver.program options ~path:"appends.sml" (with_start text) with
     | Ok compiled -> (what, start_of compiled, runner_input compiled)
     | Error (Internal why) -> fail "%s, %s: internal error of the compiler: %s" name what why
-    | Error (Refused why) -> fail "%s, %s: refused: %s\n%s" name what (String.concat "; " why) text
+    | Error (Refused refused) -> fail "%s, %s: refused: %s\n%s" name what (String.concat "; " (Driver.texts refused)) text
   in
   let distinct =
     List.fold_left
