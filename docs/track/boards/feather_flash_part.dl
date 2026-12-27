@@ -1,0 +1,13 @@
+item(id: :feather_flash_part, title: "The flash of a Feather RP2040 DVI may be a part with which the stage 2 was never tried", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    The firmware of every RP2040 board has the W25Q080 stage 2, which writes both status registers
+    with one command and then reads with four lines. The KB2040 at hand has a W25Q64JV, for which
+    that is right. CircuitPython 10.0.3's build for the Feather RP2040 DVI names two parts, the
+    W25Q64JV and the GD25Q64C, and pico-sdk's headers for Adafruit's other Feathers choose the
+    generic stage 2 of one line instead. On a part that ignores the second register the board would
+    not come back after the file was loaded; its button and its loader still work, so nothing is
+    lost. The same holds for a KB2040 of another batch.
+    """).
+  idea(name: :feather_flash_read, claim: "The Feather at hand starts from the W25Q080 stage 2, and its flash's identifier (picotool info -a, or the probe firmware's JEDEC read) names the part; if it is a GD25Q64C, whether its second status register reads 0x02 after one boot settles the part too", verdict: :untested, evidence: "").
+}
