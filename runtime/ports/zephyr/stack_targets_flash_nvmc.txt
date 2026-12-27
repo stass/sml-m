@@ -1,0 +1,4 @@
+# Beside stack_targets.txt, for a firmware that writes its slot: Zephyr's driver of the
+# flash of Nordic's chips that erase it.
+flash_area_erase: flash_nrf_erase
+flash_area_write: flash_nrf_write

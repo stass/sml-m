@@ -32,6 +32,8 @@ BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(nordic_nrf_uarte) == 1,
     "the console is the one serial device of the firmware");
 BUILD_ASSERT(DT_PROP(CONSOLE, current_speed) == CHIP_SLOT(CONSOLE_BAUD),
     "the console's rate is the one at which a computer loads the board");
+BUILD_ASSERT(DT_PROP(DT_CHILD(DT_PINCTRL_0(CONSOLE, 0), group2), bias_pull_up),
+    "a line that nobody drives rests");
 BUILD_ASSERT(IS_POWER_OF_TWO(OUT_BYTES), "the counts of out may wrap");
 
 static const struct device *const console = DEVICE_DT_GET(CONSOLE);

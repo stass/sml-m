@@ -10,8 +10,11 @@ item(id: :microbit_first_run, title: "Nothing of the micro:bit V2's firmwares ha
     are pins, which the first start writes to the chip's configuration; how far a timer of an hour
     is off, by a clock without a crystal; and that a wrong program or a firmware that hangs is
     reached by smlm run after the watchdog. Then microbit_bluetooth.hex with remote and a stated
-    heap: found, connected and kept for an hour by a computer. The makers' program goes back by a
-    drag of their file onto the same drive.
+    heap: found, connected and kept for an hour by a computer. On a battery with no USB: the
+    program runs on, and the current says that the chip sleeps, since the interface chip lets go
+    of the console's line there. The makers' program goes back by a
+    drag of their file onto the same drive; whether our watchdog
+    outlives that and resets it once, within eight seconds, is to be seen too.
   """).
   idea(name: :faster_console, claim: "The interface chips of both revisions carry 1,000,000 baud as the nRF54L15's debug chip does; the thousand lines of a full frame's length at 115,200 and at 1,000,000 settle it, on a V2.00 and a V2.2", verdict: :untested, evidence: "").
   tag(name: :residual).

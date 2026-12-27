@@ -1011,7 +1011,7 @@ NRF54L15_READY = nrf54l15_ready nrf54l15_ready_hangs nrf54l15_ready_halts
 .PHONY: zephyr-nrf54l15-ready zephyr-nrf54l15-ready-archives $(NRF54L15_READY:%=zephyr-%)
 zephyr-nrf54l15-ready: $(NRF54L15_READY:%=zephyr-%)
 	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/nrf54l15_ready.elf'
-	$(call thread_stack,$(BUILD)/zephyr/nrf54l15_ready,cortex-m33,v8-m.main+fp/hard,nrf54l15,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
+	$(call thread_stack,$(BUILD)/zephyr/nrf54l15_ready,cortex-m33,v8-m.main+fp/hard,nrf54l15,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_rram.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
 
 zephyr-nrf54l15-ready-archives: configure-nrf54l15
 	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_kinds smlm_slot \
@@ -1142,10 +1142,11 @@ $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%): zephyr-qemu-%: zephyr-m4f-archives
 zephyr-qemu-seed_unprotected_loop_store zephyr-qemu-seed_unprotected_data_run: \
     ZEPHYR_SEED = -DSMLM_SEED=unprotected
 zephyr-qemu-app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=131072
-zephyr-qemu-on_dongle_colors zephyr-qemu-on_dongle_button: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=$(DONGLE_ARENA)
-# The smallest arena in which a program that states no memory of its own is promised
-# to run, the micro:bit V2's without the radio, under the larger of the two tables.
+zephyr-qemu-on_dongle_colors: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=$(DONGLE_ARENA)
+# The micro:bit V2's arenas, under a larger table than its own: a program that states no
+# memory of its own runs in the one, and a program that states its heap in the other.
 zephyr-qemu-on_dongle_blink: ZEPHYR_ARENA = "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_microbit_ready) * 1024))"
+zephyr-qemu-on_dongle_button: ZEPHYR_ARENA = "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))"
 
 zephyr-qemu: $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) board-host-smlm
 	$(RUBY) tools/board/zephyr_qemu_suite.rb --firmware '$(BUILD)/zephyr-qemu' \
@@ -1168,7 +1169,7 @@ zephyr-dongle-ready: zephyr-dongle-archives
 	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c' \
 	    '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf)'
 	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/dongle_ready.elf'
-	$(call zephyr_m4f_stack,$(BUILD)/zephyr/dongle_ready,--targets runtime/ports/zephyr/stack_targets_ready.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
+	$(call zephyr_m4f_stack,$(BUILD)/zephyr/dongle_ready,--targets runtime/ports/zephyr/stack_targets_ready.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
 	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex' '$(BUILD)/zephyr/dongle_ready.hex'
 
@@ -1192,7 +1193,7 @@ $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
 	$(call zephyr_m4f,bbc_microbit_v2/nrf52833,runtime/ports/zephyr/firmware/ready,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$* libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro) \
 	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c' \
 	    "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_$*) * 1024))" $(MICROBIT_CONF_$*)
-	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt $(if $(MICROBIT_CONF_$*),--targets runtime/ports/zephyr/stack_targets_bluetooth.txt))
+	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt $(if $(MICROBIT_CONF_$*),--targets runtime/ports/zephyr/stack_targets_bluetooth.txt))
 	$(RUBY) tools/zephyr/empty_slot.rb NRF52833 '$(CORTEX_M4F)/gen/c/smlm_slot.h' \
 	    '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*/installs.hex'
 	$(RUBY) tools/zephyr/hex_range.rb 0 0x51000 '$(BUILD)/zephyr/$*/installs.hex'

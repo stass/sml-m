@@ -93,6 +93,9 @@ heap_space_bytes = 49152
 `examples/thermometer`, `beacon` and `battery` then need nothing else, and `remote` needs
 `led = "P0"`. Anybody nearby can connect to the board and use what the program offers.
 
+With `microbit_ready.hex` most programs need no such line. One with many processes may, and
+`smlm` says so in the same way.
+
 ## When it does not work
 
 - **No board found.** The cable may carry power alone. The drive MICROBIT must appear.

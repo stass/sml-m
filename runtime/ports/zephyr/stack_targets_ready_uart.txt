@@ -1,9 +1,7 @@
 # Beside stack_targets.txt, for the ready-made firmware with its console on a UART:
-# Zephyr's drivers of the flash, the watchdog and the UART.
+# Zephyr's drivers of the watchdog and the UART.
 smlm_zephyr_watchdog_start: wdt_nrf_install_timeout wdt_nrf_setup wdt_nrf_feed
 smlm_zephyr_watchdog_feed: wdt_nrf_feed
-flash_area_erase: nrf_rram_erase
-flash_area_write: nrf_rram_write
 smlm_zephyr_usb_start: uarte_nrfx_callback_set
 listen: uarte_nrfx_rx_enable
 transmit: uarte_nrfx_tx

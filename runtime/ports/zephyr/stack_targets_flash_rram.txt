@@ -1,0 +1,4 @@
+# Beside stack_targets.txt, for a firmware that writes its slot: Zephyr's driver of the
+# nRF54L15's memory.
+flash_area_erase: nrf_rram_erase
+flash_area_write: nrf_rram_write

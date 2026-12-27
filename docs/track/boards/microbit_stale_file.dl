@@ -1,0 +1,8 @@
+item(id: :microbit_stale_file, title: "A micro:bit V2 firmware that fails to build leaves the earlier file in its place", severity: :low) {
+  body(text: """
+    The recipes of the other boards' firmwares take the finished .hex away before they build; those
+    of microbit_ready.hex and microbit_bluetooth.hex write it last and leave an earlier one until
+    then. make ends with an error, and the file that a person drags is the old one.
+  """).
+  tag(name: :tooling).
+}

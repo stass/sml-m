@@ -1,0 +1,12 @@
+item(id: :stack_bound_unlinked_targets, title: "The stack's bound takes a caller whose named targets are all unlinked for one that calls nothing", severity: :medium) {
+  body(text: """
+    A line of a target file names what a call through a register reaches. stack_bound.rb drops the
+    names that the firmware does not link, so that one file serves several firmwares; a line of
+    which none is linked then leaves the call out of the bound, and nothing says so. It happened:
+    a firmware for another chip took the target file of the first one's flash driver, and its
+    flash writer was in no path. To do: a caller that is linked and whose line has names of which
+    none is linked is undeclared_indirect, with a seed; then every firmware's files looked through,
+    since some line may rest on it.
+  """).
+  tag(name: :tooling).
+}

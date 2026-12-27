@@ -57,9 +57,9 @@ A firmware is linked with a fixed arena for the engine, as large as the link let
 
 **What fits the 110 KiB.** A program of one process that states no size reserves 99,784 bytes and the engine's tables some 2 KB (section 16), which fits. The largest program that states none, with nine processes, needs about 116 KB and does not.
 
-**What fits the 80 KiB.** No program that states no size. A process with a stated heap of 64 KiB and the default of everything else ran in such an arena on QEMU, with the Dongle's table.
+**What fits the 80 KiB.** No program that states no size. A process with a stated heap of 48 KiB does.
 
-**The smallest useful share** is small: `blink` with a stack of 1 KB and a heap of 2 KB ran in an arena of 8 KiB, and the smallest heap that a program is given without stating one makes a process of 16 KB. So it is the default that does not fit beside the radio, not programs.
+**The smallest useful share** is small: `blink` runs in an arena of 8 KiB when it states a stack of 1 KB and a heap of 2 KB. So it is the default that does not fit beside the radio, not programs.
 
 **A program that does not fit is refused at its load**, and `smlm run` names the largest size in the project file, with the line where a smaller one goes (section 17). Nothing on the board changes but the slot.
 
@@ -86,10 +86,11 @@ The firmware has the first 320 KiB, the slot the next 168, header's unit include
 
 ## The console
 
-It is section 24's, with this chip's peripheral: a UART with DMA to the interface chip, one interval of the report counted as one opening, and a reception that an error ends and the handler begins again. Three things are the board's:
+It is section 24's, with this chip's peripheral: a UART with DMA to the interface chip, one interval of the report counted as one opening, and a reception that an error ends and the handler begins again. Four things are the board's:
 
 - *The rate is 115,200 baud.* The makers warn that characters may be dropped toward the board above 9,600, for want of lines that hold a sender back. The interface chip takes from USB only what it has room for [H81, `source/daplink/usb2uart/usbd_user_cdc_acm.c`], so it drops nothing on that way; the nRF52833 receives by DMA in both modes; and a load sends one frame, waits for its answer, and sends a damaged one again. The largest program takes 22 s on the wire, and one of the examples well under a second. A faster rate is a measurement away (tracker `microbit_first_run`).
 - *A timer of the chip counts what comes*, since the line has no wires for flow control. Without one, Zephyr's driver can lose count of a character that falls at the end of a silence [H53, `dts/bindings/serial/nordic,nrf-uarte.yaml:33`]. The build refuses a console without it.
+- *The receive pad is held high.* Without a computer, on a battery, the interface chip sleeps and lets go of the line, and a floating pad would be heard as characters without end. The build refuses a console without a pull on the devicetree's second group of its pads, which is where each board has the receive pad.
 - *`smlm` knows the port by DAPLink's numbers*, 0x0D28 and 0x0204, which other makers' boards have too. They make a port a candidate and no more: `smlm` opens it, listens, and writes to it only once it has said the identity line. A break on the line resets the board, and `smlm` sends none.
 
 ## Starts
@@ -106,9 +107,9 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 
 - **The table**, on a host: each name against the pad of the published pinout; an output's levels and ends; the pulls that each input admits; and no output at a button.
 - **The firmware without the radio**, on a host, by the ready-made firmware's test: loads, a stop, the watchdog, power lost at each write, and a program that asks for the radio refused.
-- **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena that the firmware without the radio has, beside a larger table, at every run of `make zephyr-qemu`. In an arena 12 KiB smaller it was refused.
+- **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena that the firmware without the radio has, and one with a stated heap in the other's, each beside a larger table, at every run of `make zephyr-qemu`.
 - **The builds**: the bound of the engine's stack, the range of each file, the slot's place and size, the pads of the ports and the console's timer are each checked.
-- **On the board alone**: everything that is the chip's and the interface chip's. Nothing of this section has been seen on a board (tracker `microbit_first_run`).
+- **On the board alone**: everything that is the chip's and the interface chip's. Tracker `microbit_first_run` has the list.
 
 ## Risks and open questions
 

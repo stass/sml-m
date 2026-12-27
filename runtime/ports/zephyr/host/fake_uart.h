@@ -41,6 +41,8 @@ extern const struct device	smlm_fake_console;
 #define	DT_NODELABEL(label)			label
 #define	DEVICE_DT_GET(node)			(&smlm_fake_console)
 #define	DT_NUM_INST_STATUS_OKAY(compatible)	1
+#define	DT_PINCTRL_0(node, n)			node
+#define	DT_CHILD(node, child)			child
 #define	DT_PROP(node, property)			1000000
 
 bool	device_is_ready(const struct device *device);

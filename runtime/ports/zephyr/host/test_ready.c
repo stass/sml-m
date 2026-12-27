@@ -37,6 +37,7 @@
 #include "pwm.h"
 #include "sha256.h"
 #include "slot_header.h"
+#include "slot_rules.h"
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_port.h"
 #include "smlm_zephyr_ready.h"
@@ -93,6 +94,7 @@ static struct {
 	bool			present;
 	bool			damaged;
 	bool			app;
+	bool			no_device;	/* what a need asks for */
 } *world;
 
 static uint8_t blink[MOST_IMAGE_BYTES], nothing[MOST_IMAGE_BYTES];
@@ -201,6 +203,7 @@ hear(char *text, size_t length)
 		world->none = world->foreign = world->present = false;
 		world->damaged = world->app = world->silent = false;
 		world->radio_started = world->advertises = false;
+		world->no_device = false;
 	}
 	world->none |= strcmp(text, "none") == 0;
 	world->foreign |= strcmp(text, "foreign") == 0;
@@ -208,6 +211,7 @@ hear(char *text, size_t length)
 	world->damaged |= strcmp(text, "damaged") == 0;
 	world->app |= strncmp(text, "app", 3) == 0;
 	world->silent |= strcmp(text, "silent") == 0;
+	world->no_device |= strstr(text, SMLM_SLOT_RULE_NO_SUCH_DEVICE) != NULL;
 	world->radio_started |= strcmp(text, "started abcd 00000000") == 0;
 	world->advertises |= strcmp(text, "advertises") == 0;
 	if (strcmp(text, "end") != 0 || world->goal == LISTEN)
@@ -691,7 +695,8 @@ test_no_radio(void)
 {
 	CHECK(command(LOAD, lamp, lamp_bytes, 0) == SATISFIED);
 	power_up();
-	CHECK(world->present && !world->app && world->changes == 0);
+	CHECK(world->present && !world->app && world->no_device);
+	CHECK(world->changes == 0);
 	CHECK(!world->silent && !world->radio_started);
 	CHECK(command(LOAD, nothing, nothing_bytes, 0) == SATISFIED);
 	CHECK(world->app && !world->silent);

@@ -4717,6 +4717,7 @@ Run from repo root.
   leaves `ARM_MPU` off + names sensors' drivers: both set in ours. Host tests: ctest
   `zephyr_microbit` (table), `zephyr_ready_microbit` (in `make app-images`). A ready-made
   firmware w/o the radio's driver = no `smlm_zephyr_with_bluetooth` (`serve.c` then has none).
+  Flash driver's lines of the stack bound: `stack_targets_flash_{nvmc,rram}.txt`, by chip.
 * nRF52840 Dongle: `make zephyr-dongle BUILD=DIR` (needs fetch-zephyr,
   ARM_TOOLCHAIN) -> `BUILD/zephyr/dongle_blink.hex` (LD1) + `dongle_colors.hex`
   (LD2 fades; one: `zephyr-dongle-colors`), to load with Nordic's
