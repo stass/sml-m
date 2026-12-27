@@ -146,11 +146,18 @@ smlm_rp2_bound(${name})
 endif()
 
 # The seeds: an overrun on a stack whose limit is not set, after which the words
-# below have changed; a start that sets no limit, which the facts say; and two that only
-# the watchdog ends, a fault before the console and a counter that stands.
+# below have changed; a start that sets no limit, which the facts say, as they do on a
+# RISC-V core of one that closes other bytes or half of them; and two that only the
+# watchdog ends, a fault before the console and a counter that stands.
 if(SMLM_CORE STREQUAL "hazard3")
 	smlm_rp2350_case(rp2350_sram_seed_unlocked_guard SRAM console fault
 	    SMLM_FAULT_CASE_own_stack SMLM_HAZARD3_SEED_UNLOCKED_GUARD)
+	foreach(seed IN ITEMS guard_elsewhere guard_half)
+		string(TOUPPER ${seed} definition)
+		smlm_rp2_start(${seed} SMLM_HAZARD3_SEED_${definition})
+		smlm_rp2350_console_over(${seed})
+		smlm_rp2350_case(rp2350_sram_seed_${seed} SRAM ${seed}_console facts)
+	endforeach()
 else()
 	smlm_rp2350_case(rp2350_sram_seed_no_stack_limit SRAM console fault
 	    SMLM_FAULT_CASE_stack_limit SMLM_FAULT_SEED_NO_STACK_LIMIT)

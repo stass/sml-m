@@ -5170,6 +5170,9 @@ Run from repo root.
     controller). What differs by core: `core.h`, or `#ifdef __riscv` in a test. An absent weak
     function links as a call to itself: test its address first. C-library headers for pico-sdk =
     the Arm toolchain's (`SMLM_C_HEADERS`);
+    guard = `hazard3/guard.h`; a region's address read back: compare w/ `smlm_hazard3_region_is`,
+    never `==` (chip of revision A2 gives the two low bits as 0 while on, QEMU + datasheet as 1);
+    seeds `SMLM_HAZARD3_SEED_GUARD_ELSEWHERE`/`_HALF`, on QEMU `test_guard.c`;
   * file: `firmware_file.rb --chip rp2350[-riscv]`, or `picotool uf2 convert X.elf X.uf2 --family
     rp2350-arm-s` (`rp2350-riscv`); then `rp2350_installation.rb` before an A2 board's flash is written.
   A board's file names its chip: `SMLM_RP2_BOARD_ON(RP2040);`, refused on another

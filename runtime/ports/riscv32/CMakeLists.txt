@@ -145,6 +145,18 @@ target_compile_definitions(virt_stack_seed_unlocked_guard PRIVATE
 smlm_virt_test(virt_stack_seed_unlocked_guard 1
     "stack: written below its end")
 
+# The region that reset closed, as the core gives it back, is told from every other;
+# and the seeds, a region at another place and one of half the size.
+smlm_virt_firmware(virt_guard ${SMLM_DISPATCH} test_guard.c)
+smlm_virt_test(virt_guard 0)
+foreach(seed IN ITEMS elsewhere half)
+	string(TOUPPER ${seed} definition)
+	smlm_virt_firmware(virt_guard_seed_${seed} ${SMLM_DISPATCH} test_guard.c)
+	target_compile_definitions(virt_guard_seed_${seed} PRIVATE
+	    SMLM_HAZARD3_SEED_GUARD_${definition})
+	smlm_virt_test(virt_guard_seed_${seed} 1 "guard: another region")
+endforeach()
+
 # The scripted mode: one firmware for each schedule, whose trace is byte for byte
 # the one that smlm writes of the same schedule on this host.  The statuses are
 # the firmware's (scripted.h) and smlm's (tools/smlm/host_loop.h).

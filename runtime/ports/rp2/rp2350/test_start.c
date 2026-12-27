@@ -129,14 +129,14 @@ hold_core(void)
 static void
 hold_core(void)
 {
-	const uintptr_t lowest = (uintptr_t)smlm_rp2_stack_limit;
-	const uint32_t region = smlm_hazard3_region((const void *)(lowest -
-	    SMLM_CORE_GUARD_BYTES), SMLM_CORE_GUARD_BYTES);
+	const void *const guard = (const void *)((uintptr_t)smlm_rp2_stack_limit -
+	    SMLM_CORE_GUARD_BYTES);
 	const uint32_t cycles_due = SYS_CLK_HZ / 1000000u * COUNTED_US;
 	uint32_t held, cycles, instructions, traps;
 
 	held = smlm_hazard3_read(RVCSR_PMPADDR0_OFFSET);
-	hold("closed region", held, held == region);
+	hold("closed region", held,
+	    smlm_hazard3_region_is(held, guard, SMLM_CORE_GUARD_BYTES));
 	held = smlm_hazard3_read(RVCSR_PMPCFG0_OFFSET);
 	hold("closed how", held, held == SMLM_HAZARD3_CLOSED);
 	traps = smlm_hazard3_read(RVCSR_MTVEC_OFFSET);
