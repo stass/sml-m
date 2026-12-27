@@ -1,0 +1,7 @@
+# On the KB2040: the data line of a strip of 30 color LEDs on D5, and its supply
+# and ground on RAW and GND.  With nothing to wire, strip = "NEOPIXEL" is the
+# board's own LED, one pixel that goes through the colors.
+libraries = ["strip"]
+
+[devices]
+strip = { at = "D5", pixels = 30 }

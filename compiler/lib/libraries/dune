@@ -13,6 +13,7 @@
  (deps
   (:files
    %{workspace_root}/libraries/servo/servo.sml
+   %{workspace_root}/libraries/strip/strip.sml
    %{workspace_root}/libraries/tone/tone.sml))
  (action
   (with-stdout-to

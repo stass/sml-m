@@ -13,6 +13,7 @@ fun turn (led, self : msg Process.mailbox, hue) =
 fun main ({led : ColorLed.strip}, self) =
   ( ignore (Process.sendEvery (self, Time.fromMilliseconds 1, Tick))
   ; turn (led, self, 0)
+  ; ignore (ColorLed.show led)    (* refused: the wire has the last frame *)
   ; case ColorLed.set (led, ColorLed.length led, 0w0) of
       Err ColorLed.Set.Range => ()
     | _ => General.unreachable ()

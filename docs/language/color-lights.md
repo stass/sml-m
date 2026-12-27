@@ -14,22 +14,21 @@ Your program stays as it is.
 
 ## Find the order with three bars
 
-State `order = "rgb"` for the test, and let a program show three bars: the first
-pixels red, the next green, the last blue. On a panel each bar here is one row of 64:
+State `order = "rgb"` for the test, add `libraries = ["strip"]` above the tables, and let
+a program show three bars: the first pixels red, the next green, the last blue. On a panel
+each bar here is one row of 64:
 
 ```sml
-fun bar (light, i, n, color) =
-  if i = n then ()
-  else (ignore (ColorLed.set (light, i, color)); bar (light, i + 1, n, color))
+fun bars pixel =
+  if pixel < 64 then Color.rgb (60, 0, 0)
+  else if pixel < 128 then Color.rgb (0, 60, 0)
+  else if pixel < 192 then Color.rgb (0, 0, 60)
+  else Color.rgb (0, 0, 0)
 
 fun wait inbox : unit = case Process.receive inbox of () => wait inbox
 
 fun main ({panel : ColorLed.strip}, inbox) : unit =
-  ( bar (panel, 0, 64, Color.rgb (60, 0, 0))
-  ; bar (panel, 64, 128, Color.rgb (0, 60, 0))
-  ; bar (panel, 128, 192, Color.rgb (0, 0, 60))
-  ; ignore (ColorLed.show panel)
-  ; wait inbox )
+  (Strip.draw (panel, bars); wait inbox)
 ```
 
 A strip shorter than 192 pixels needs shorter bars. A strip with a white LED in each

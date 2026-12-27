@@ -23,7 +23,7 @@ M0 in progress (repo + skeletons). Today:
   + its line in `compiler/lib/libraries/dune`; its example `examples/`, its
   run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`.
   Its example on the fakes = `desk.rb` (`desk.holds`; a seed = `library: {NAME => {from
-  => to}}`, a changed copy in the project);
+  => to}}`, a changed copy in the project; the fake strip has 4 pixels + refuses once a frame);
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.

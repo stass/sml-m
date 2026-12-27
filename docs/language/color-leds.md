@@ -10,8 +10,36 @@ LEDs it has:
 strip = { at = "D5", pixels = 30 }
 ```
 
-The program sets colors, and `ColorLed.show` puts them all on the strip at once. This
-one lets a red dot run along it:
+## With the library `strip`
+
+Name the library above the tables, `libraries = ["strip"]`. It draws a whole picture with
+one call. This program, [`examples/rainbow`](../../examples/rainbow/rainbow.sml), lets a
+rainbow run along the strip:
+
+```sml
+fun run (strip, step) =
+  ( Strip.draw (strip, fn pixel => Color.dim (Strip.rainbow step pixel, 40))
+  ; Process.sleep (Time.fromMilliseconds 20)
+  ; run (strip, (step + 1) mod 256) )
+
+fun main ({strip : ColorLed.strip}, _) = run (strip, 0)
+```
+
+* `Strip.fill (strip, color)` gives every LED one color.
+* `Strip.draw (strip, picture)` asks the function `picture` for the color of each LED, by
+  its number from 0, and shows them all at once.
+* `Strip.rainbow step` is such a function. It comes round every 32 LEDs, and at each step
+  the colors move along a little. Write your own beside it:
+  `fn pixel => if pixel mod 2 = 0 then Color.rgb (60, 0, 0) else Color.rgb (0, 0, 60)`.
+
+While the strip still sends the picture before, both wait, so the last picture that a
+program draws is the one that you see.
+
+## LED by LED
+
+Without the library a program sets colors, and `ColorLed.show` puts them all on the strip at
+once. What it does not set keeps its color, so little changes cost little. This one lets a
+red dot run along the strip:
 
 ```sml
 datatype message = Tick
@@ -31,7 +59,7 @@ fun main ({strip : ColorLed.strip}, inbox) : unit =
 
 While a picture is on its way, 30 millionths of a second for each LED, `ColorLed.set`
 and `ColorLed.show` answer `Busy` and change nothing. This program draws at the next
-tick again; one that draws only when something happens
+tick again; one that draws only when something happens uses the library or
 [watches the strip](watching.md).
 
 ## Which boards

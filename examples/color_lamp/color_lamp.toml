@@ -1,3 +1,5 @@
+libraries = ["strip"]
+
 [devices]
 strip = "P1.11"
 

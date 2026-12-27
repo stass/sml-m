@@ -1,0 +1,8 @@
+libraries = ["strip"]
+
+[devices]
+strip = { at = "D5", pixels = 4 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 2048

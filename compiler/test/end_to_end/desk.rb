@@ -138,6 +138,19 @@ class Acts
     end
   end
 
+  # The frames that a strip took for the wire, each as the colors of its pixels.
+  def frames(device)
+    pixels = []
+    @lines.filter_map do |line|
+      case line
+      when /\A0 0 called #{device} 1 (\d+) (\d+) = 0\z/
+        pixels[$1.to_i] = $2.to_i
+        nil
+      when /\A0 0 called #{device} 2 = 0\z/ then pixels.dup
+      end
+    end
+  end
+
   # The bytes that a device lent, or those that it took.
   def lent(device) = found(/\A0 0 opened #{device} \d+ = lent (\S+)\z/) { |(hex)| bytes(hex) }
   def sent(device) = found(/\A0 0 closed #{device} \d+ sent (\S+)\z/) { |(hex)| bytes(hex) }
@@ -158,6 +171,9 @@ class Acts
   def found(pattern) = @lines.filter_map { |line| pattern.match(line)&.captures }.map { |captures| yield captures }
   def bytes(hex) = hex == "-" ? [] : [hex].pack("H*").bytes
 end
+
+# The pixels of the runner's strip.
+PIXELS = 4
 
 abort "usage: desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK" unless ARGV.size == 5
 smlmc, runner, examples, design, work = ARGV
@@ -210,11 +226,12 @@ desk.caught("a fault after its first readings", "thermometer",
             program: { "    Tick =>\n      let" => "    Tick =>\n      if Temperature.read sensor > 5000 then General.unreachable () else let" }) { nil }
 desk.holds("beacon") { |acts| sends_readings.call(1, 0, acts) }
 
-# Every color that was set is the latest, no frame is sent after a refused one, and
-# the last frame is the last color, though the strip refused it once: 0 color, 1
-# strip, whose operations are 1 set and 2 show.
+# Each frame is the latest color on every pixel, and so is the last one, though the
+# strip refused that color once: 0 color, 1 strip, whose operations are 1 set and 2
+# show.
 draws_the_latest = lambda do |acts|
-  latest = drawn = shown = nil
+  latest = shown = nil
+  pixels = [nil] * PIXELS
   refused = 0
   wrong = acts.lent_and_called(0, 1).filter_map do |act, given, answer|
     case act
@@ -222,24 +239,21 @@ draws_the_latest = lambda do |acts|
       latest = (given[0] << 16) | (given[1] << 8) | given[2] if given.size == 3
       nil
     when 1
-      drawn = answer.zero? ? latest : nil
-      refused += 1 unless answer.zero?
-      "it sets #{given} where the latest color is #{latest}" unless given == [0, latest]
+      answer.zero? ? pixels[given[0]] = given[1] : refused += 1
+      nil
     when 2
-      shown = drawn if drawn
-      "it shows after a refused color" unless drawn
+      shown = pixels.dup if answer.zero?
+      "it shows #{pixels} where the latest color is #{latest}" unless pixels == [latest] * PIXELS
     end
   end
   if wrong.any? then wrong.first
   elsif refused.zero? then "no color was refused"
-  elsif shown != latest then "it ends at #{shown} where the latest color is #{latest}"
+  elsif shown != [latest] * PIXELS then "it ends at #{shown} where the latest color is #{latest}"
   end
 end
 desk.holds("color_lamp", &draws_the_latest)
-desk.caught("no watch of the strip", "color_lamp",
-            program: { "  ; Process.watch (strip, inbox, Changed)\n" => "" }, &draws_the_latest)
-desk.caught("a frame after a refused color", "color_lamp",
-            program: { "Err _ => () )" => "Err _ => ignore (ColorLed.show strip) )" }, &draws_the_latest)
+desk.caught("a refused pixel passed over", "color_lamp",
+            library: { "strip" => { "(pause (); set (strip, pixel, color))" => "()" } }, &draws_the_latest)
 
 # Each wave of the light follows its byte of each color of three bytes: 0 blue, 1
 # color, 2 green, 3 red.
@@ -255,7 +269,19 @@ end
 desk.holds("rgb_lamp", &follows_three_bytes)
 desk.caught("red and green exchanged", "rgb_lamp", program: { "<<r:u8, g:u8," => "<<g:u8, r:u8," }, &follows_three_bytes)
 
-# The chime of tune: pitches in hertz and lengths in thousandths of a second.
+# The rainbow of a step is 8 steps on what the next pixel had, and no two pixels are
+# of one color: 0 strip.
+moves_along = lambda do |acts|
+  frames = acts.frames(0)
+  if frames.size < 100 then "it shows #{frames.size} frames"
+  elsif frames.any? { |frame| frame.uniq.size != PIXELS } then "two pixels are of one color"
+  elsif frames.each_cons(9).any? { |frame, *, later| later[0...-1] != frame[1..] } then "it stands still"
+  end
+end
+desk.holds("rainbow", &moves_along)
+desk.caught("a rainbow of one color", "rainbow", library: { "strip" => { " + 8 * pixel" => "" } }, &moves_along)
+
+# The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze
 
 # What is wrong with the first waves of a speaker, which are the chime's notes, each

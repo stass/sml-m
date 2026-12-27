@@ -6,14 +6,10 @@ fun shine (strip, color, inbox) =
   case Process.receive inbox of
     Changed =>
       ( case Bluetooth.read color of
-          <<c:u24>> =>
-            ( case ColorLed.set (strip, 0, c) of
-                Ok () => ignore (ColorLed.show strip)
-              | Err _ => () )      (* busy: the strip's signal brings it back *)
+          <<c:u24>> => Strip.fill (strip, c)
         | _ => ()
       ; shine (strip, color, inbox) )
 
 fun main ({strip : ColorLed.strip, color : Bluetooth.characteristic}, inbox) =
   ( Process.watch (color, inbox, Changed)
-  ; Process.watch (strip, inbox, Changed)
   ; shine (strip, color, inbox) )

@@ -349,6 +349,14 @@ let pulses_of_a_servo =
   "fun is (degrees, width) = if Servo.width degrees = width then () else General.unreachable ()\n\
    val () = List.app is [(~1, 500000), (0, 500000), (90, 1500000), (180, 2500000), (181, 2500000)]\n"
 
+let colors_of_a_rainbow =
+  "fun is (step, pixel, color) =\n\
+  \  if Strip.rainbow step pixel = color then () else General.unreachable ()\n\
+   val () = List.app is\n\
+  \  [ (0, 0, 0wxFF0000), (1, 0, Color.wheel 1), (0, 1, Color.wheel 8), (3, 2, Color.wheel 19)\n\
+  \  , (0, 32, 0wxFF0000), (256, 5, Color.wheel 40)\n\
+  \  , (2147483647, 1, Color.wheel 7), (~2147483648, 1, Color.wheel 8) ]\n"
+
 (* The acts of [program] at its one device [d], of the kind [kind], whose driver answers
    its calls in turn by [answers].  The program uses one library, whose source has the
    change [changed].  The clock goes on where the program sleeps, and nowhere else.  Each
@@ -387,6 +395,25 @@ let acts_at_a_device ?changed library ~kind ~answers program =
   in
   List.filter_map called (run [] answers).events
 
+(* Its operations are 0 length, 1 set, whose answers are 0 done and 1 busy, and 2
+   show. *)
+let a_strip_that_sends () =
+  let ok = [ 0 ] and busy = [ 1 ] in
+  let at_the_strip = acts_at_a_device "strip" ~kind:"ColorLed.strip" in
+  let calls name expected acts =
+    let acts = List.filter (fun act -> act <> "later") acts in
+    Alcotest.(check (list string)) name expected acts
+  in
+  calls "free" [ "0() = 2"; "1(0 5) = 0"; "1(1 5) = 0"; "2() = 0" ]
+    (at_the_strip "Strip.fill (d, 0w5)" ~answers:[ [ 2 ]; ok; ok; ok ]);
+  calls "a wait at each call"
+    [ "0() = 2"; "1(0 5) = 1"; "1(0 5) = 1"; "1(0 5) = 1"; "1(0 5) = 0"; "1(1 6) = 1"; "1(1 6) = 0";
+      "2() = 1"; "2() = 0" ]
+    (at_the_strip "Strip.draw (d, fn pixel => U32.fromInt (5 + pixel))"
+       ~answers:[ [ 2 ]; busy; busy; busy; ok; busy; ok; busy; ok ]);
+  let waits = at_the_strip "Strip.fill (d, 0w5)" ~answers:[ [ 2 ]; busy; ok; ok; ok ] in
+  Alcotest.(check bool) "it sleeps before it asks again" true (List.nth waits 2 = "later")
+
 (* Its one operation takes a period and the high time in it, in nanoseconds. *)
 let the_pitches_of_a_speaker () =
   let waves ?changed () =
@@ -402,6 +429,29 @@ let the_pitches_of_a_speaker () =
     (fun changed ->
       Alcotest.(check bool) (snd changed) false (waves ~changed () = expected))
     [ ("lowest = 20 ", "lowest = 100 "); ("highest = 20000", "highest = 2000") ]
+
+(* The placement of a listing has a line for each allocation and each closure. *)
+let calls_that_allocate_nothing () =
+  let placement library device call =
+    let manifest =
+      Printf.sprintf "libraries = [%S]\n[devices]\nd = { at = \"D5\"%s }\n" library
+        (if device = "ColorLed.strip" then ", pixels = 2" else "")
+    in
+    let program = Printf.sprintf "fun main ({d : %s}, _) = %s\n" device call in
+    let app =
+      built ~shipped:Shipped_libraries.all call [ ("p.toml", manifest); ("p.sml", program) ]
+    in
+    match Str.split_delim (Str.regexp "^\\(placement\\|message limit.*\\)\n") (failing (Driver.listing app)) with
+    | [ _; placement; _ ] -> placement
+    | _ -> Alcotest.fail "the listing has no placement"
+  in
+  List.iter
+    (fun (library, device, call) ->
+      Alcotest.(check string) call "" (placement library device call))
+    [ ("tone", "Pwm.output", "Tone.set (d, 440)"); ("strip", "ColorLed.strip", "Strip.fill (d, 0w5)") ];
+  Alcotest.(check bool) "an allocation has a line" true
+    (placement "strip" "ColorLed.strip" "Strip.fill (d, 0w5)\n\
+      and more (d, n) = (Strip.draw (d, Strip.rainbow n); more (d, n + 1))" = "")
 
 (* A project file is untrusted: any bytes in the place of any of its own, and of a
    library's, get an answer. *)
@@ -446,8 +496,12 @@ let () =
           case "a mistake in a library" a_mistake_in_a_library;
           case "any bytes get an answer" any_bytes_get_an_answer ] );
       ( "built",
-        [ case "the same image" the_same_image; case "the shipped libraries" the_shipped_libraries ] );
+        [ case "the same image" the_same_image; case "the shipped libraries" the_shipped_libraries;
+          case "calls that allocate nothing" calls_that_allocate_nothing ] );
       ( "shipped",
         [ case "the pulses of a servo"
             (holds_and_catches "servo" pulses_of_a_servo ("most = 2500000", "most = 2400000"));
+          case "the colors of a rainbow"
+            (holds_and_catches "strip" colors_of_a_rainbow ("8 * pixel", "9 * pixel"));
+          case "a strip that sends" a_strip_that_sends;
           case "the pitches of a speaker" the_pitches_of_a_speaker ] ) ]

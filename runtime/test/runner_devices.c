@@ -120,22 +120,21 @@ print_call(void *state, uint32_t operation)
 }
 
 /*
- * A strip of one LED.  A frame that was shown is on the wire until a call asks for
- * it, which is refused: the wire then has it whole, and the strip signals.  It is
- * over too when the program asks the length, so a program can see one end unasked.
+ * A strip.  A frame that was shown is on the wire until a call asks for the
+ * strip's frame, which is refused: the wire then has it whole, and the strip
+ * signals.
  */
+enum { STRIP_PIXELS = 4 };
+
 static uint64_t
 strip_length(void *state, uint32_t a, uint32_t b, uint32_t c)
 {
-	runner_device_state_t *device = state;
-
 	(void)a;
 	(void)b;
 	(void)c;
-	device->out = false;
 	print_call(state, 0);
-	puts(" = 1");
-	return (1);
+	printf(" = %d\n", STRIP_PIXELS);
+	return (STRIP_PIXELS);
 }
 
 static bool
@@ -151,7 +150,8 @@ strip_refuses(runner_device_state_t *device)
 static uint64_t
 strip_set(void *state, uint32_t index, uint32_t color, uint32_t c)
 {
-	const uint32_t status = strip_refuses(state) ? 1 : index == 0 ? 0 : 2;
+	const uint32_t status = strip_refuses(state) ? 1 :
+	    index < STRIP_PIXELS ? 0 : 2;
 
 	(void)c;
 	print_call(state, 1);
@@ -395,17 +395,18 @@ temperature_read(void *state, uint32_t a, uint32_t b, uint32_t c)
 	return ((uint32_t)answer);
 }
 
-/* A strip here: the usual order, and one pixel. */
+/* A strip here: the usual order, and a few pixels. */
 static const int64_t strip_values[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
 	[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
 	    SMLM_KINDS_WORD_ColorLed_strip_order_default,
-	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1,
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = STRIP_PIXELS,
 };
 static const smlm_range_t strip_admits[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
 	[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = {
 	    SMLM_KINDS_WORD_ColorLed_strip_order_default,
 	    SMLM_KINDS_WORD_ColorLed_strip_order_default },
-	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = { 1, 1 },
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = {
+	    STRIP_PIXELS, STRIP_PIXELS },
 };
 
 /* A button here: pulled up. */
