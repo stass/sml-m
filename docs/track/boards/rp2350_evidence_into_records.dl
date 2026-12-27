@@ -28,5 +28,18 @@ item(id: :rp2350_evidence_into_records, title: "What was read from the RP2350 bo
     To file: these as records, with the tools' versions and the sources' SHA-256, the two
     archives of the ROM's source among them (design references H77 and H78), and design 35's
     "Evidence, and its limit" changed to cite them. Plan row P1.4 adds the first board's own.
-    """).
+
+    Of 26 December 2026, not in the records yet. Pico 2, revision A2, from SRAM: ten of the eleven
+    cases of P1.4 as expected, the counter's seed not (its cause was the seed; the new one has not
+    run on a board). Interstate 75 W, revision A4, from flash: the facts passed with the image's CRC
+    as built, the hang, masked hang, undefined instruction, stack limit, main stack and clocks'
+    hang ended as expected, back in the loader after 1.8 to 10.4 s. The fixed picture passed: 8,741
+    refreshes in 60 s, as computed; no fault of the queue; a stop took at most two readings; the
+    enable line reads high with its pad released, also against the pull down, so the board holds
+    the panel dark by itself. With nobody at the console the picture, its hang and the bar came back
+    after 120, 14 and 70 s. A person saw the picture, green at the top right, so order "rbg" is
+    this panel's, and then examples/flames from smlm run, smooth.
+    Not done: the watchdog rule after each kind of reset, the 200 round trips, the frame rate
+    of the flames on the board, the current.
+  """).
 }

@@ -19,6 +19,10 @@ item(id: :microbit_leds, title: "Whether the micro:bit V2's LEDs keep still on a
     The process needs 128 bytes of heap; the example's file gives it 1,024 and leaves it the other
     defaults, some 3 KB in all.
     Brightness has no levels: that would need a wave within a row's turn.
+
+    On the owner's board, 26 December 2026, examples/heart ran beside its computing process, and
+    the owner said that it works. Whether it flickers from the corner of the eye, and the other
+    points above, were asked and not answered one by one.
   """).
   idea(name: :firmware_scan, claim: "A process of the engine flickers beside one that computes, so the scan has to be a timer's above the engine; examples/heart on the board settles it", verdict: :untested, evidence: "").
   tag(name: :design).
