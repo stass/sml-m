@@ -1,0 +1,15 @@
+item(id: :bangle_voltage_regulator, title: "The Bangle.js 2 runs from the chip's linear regulator, not its converter", severity: :low) {
+  tag(name: :portability).
+  needs(on: :bangle_first_contact).
+  body(text: """
+    The board's devicetree leaves the nRF52840's main regulator linear. Its converter takes
+    less from the battery while the radio or the processor works, and needs two coils on the
+    board. Espruino's build turns the converter on for this watch (boards/BANGLEJS2.py, line 56,
+    ESPR_DCDC_ENABLE), so the coils should be fitted; its source also notes a chip that locked
+    up where they were not (targets/nrf5x/bluetooth.c, line 2646), which on a watch without a
+    debugger is a restart without end. So the first firmwares leave it alone.
+    """).
+  idea(name: :converter_on,
+       claim: "regulator-initial-mode = <NRF5X_REG_MODE_DCDC> in the board's devicetree starts on the owner's watch and lengthens a charge. Settled by a trial firmware with it, after the ready-made one has run there.",
+       verdict: :untested, evidence: "").
+}

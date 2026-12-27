@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Every firmware of this board begins with the board's first code
+# (glue/boards/banglejs2_start.c), and sets the core up itself, since a loader has
+# run before it.
+config BOARD_BANGLEJS2
+	select SOC_NRF52840_QIAA
+	select SOC_EARLY_RESET_HOOK
+	select INIT_ARCH_HW_AT_BOOT

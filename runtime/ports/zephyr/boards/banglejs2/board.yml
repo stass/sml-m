@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+board:
+  name: banglejs2
+  full_name: Bangle.js 2
+  vendor: others
+  socs:
+  - name: nrf52840

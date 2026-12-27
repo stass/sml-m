@@ -6,6 +6,15 @@
 #   SMLMICRO_ARCHIVES   the archives to link, a list of paths, the firmware's
 #                       own first
 
+# Every firmware of this board, with the engine or without, begins with the board's
+# first code and feeds the watchdog by the board's one feeder.
+if(CONFIG_BOARD_BANGLEJS2)
+	zephyr_library_named(smlmicro_banglejs2)
+	zephyr_library_sources(glue/boards/banglejs2_start.c
+	    glue/boards/banglejs2_feed.c)
+	zephyr_include_directories(glue/boards)
+endif()
+
 if(CONFIG_SMLMICRO)
 	# What of the glue is the architecture's own: its sources, with the
 	# directories of headers that they need, and beside the lists below the

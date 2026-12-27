@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * What a firmware of the Bangle.js 2 must not ask for: the reset pin, for which Zephyr
+ * writes the chip's configuration memory, a second user of the button's pad, and a
+ * crystal for the slow clock.
+ */
+
+&uicr {
+	gpio-as-nreset;
+};
+
+&lfclk {
+	k32src = "xtal";
+};
+
+/ {
+	zephyr,user {
+		lamp-gpios = <&gpio0 17 GPIO_ACTIVE_HIGH>;
+	};
+};

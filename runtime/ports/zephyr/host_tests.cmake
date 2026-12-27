@@ -72,6 +72,30 @@ foreach(seed_case IN ITEMS "" "_seed_system_init_first|chip.resets == .partial"
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: .*${seed_case}")
 	endif()
 endforeach()
+# The Bangle.js 2's first code and its feeder of the watchdog, over the chip's registers.
+# The seeds: a watchdog taken whatever its reload registers are, the last page of flash
+# left open, closed flash not read back, the regions that a loader uses, and a feed that
+# asks for the level alone.
+foreach(seed_case IN ITEMS "" "_seed_any_reload|another watchdog"
+    "_seed_page_short|is_closed.page" "_seed_not_read_back|a region taken before"
+    "_seed_first_regions|a loader's regions"
+    "_seed_level_alone|configuration & ASKED")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name zephyr_banglejs2${seed})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_banglejs2.c
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/boards/banglejs2_start.c
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/boards/banglejs2_feed.c)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/host
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/boards)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		string(TOUPPER "SMLM_BANGLEJS2${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "line [0-9]+: .*${seed_case}")
+	endif()
+endforeach()
 # The outputs, from each board's table to Zephyr's interface.  The seeds: a high
 # time above the period passed on; a start that does not wait until the unit is
 # still; a new period written under a wave; a light's sense forgotten; and a unit
@@ -454,7 +478,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

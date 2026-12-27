@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * The Bangle.js 2, from the chip upward.  The chip's configuration memory is asked
+ * for nothing here: Zephyr would write it in answer to nfct-pins-as-gpios or
+ * gpio-as-nreset.
+ */
+
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+
+/ {
+	model = "Bangle.js 2";
+	compatible = "smlmicro,banglejs2";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &firmware_partition;
+	};
+
+	/* The one place that names pad 17. */
+	buttons {
+		compatible = "gpio-keys";
+
+		button: button {
+			gpios = <&gpio0 17 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+		};
+	};
+};
+
+&flash0 {
+	partitions {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/* Behind the maker's Bluetooth stack, in 232 KiB. */
+		firmware_partition: partition@26000 {
+			compatible = "zephyr,mapped-partition";
+			reg = <0x26000 DT_SIZE_K(232)>;
+		};
+	};
+};
+
+/* The slow clock is the chip's own oscillator, of this accuracy. */
+&lfclk {
+	k32src = "rc";
+	k32src-accuracy-ppm = <500>;
+};
+
+/* The maker's loader has started it, and the board's own code feeds it. */
+&wdt0 {
+	status = "disabled";
+};

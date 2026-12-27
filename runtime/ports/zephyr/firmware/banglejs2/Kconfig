@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+config BANGLEJS2_FEEDS
+	int "How often the trial firmware feeds the watchdog before it stops"
+	default 0
+	range 0 48
+	help
+	  With 0 the firmware has no code that feeds.  The count ends within a
+	  minute, whatever the button's pad reads.
+
+source "Kconfig.zephyr"
