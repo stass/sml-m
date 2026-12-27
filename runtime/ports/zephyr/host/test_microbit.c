@@ -26,6 +26,7 @@
 #include "app.h"
 #include "app_image.h"
 #include "board.h"
+#include "i2c_buses.h"
 #include "input.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
@@ -107,6 +108,7 @@ const uint32_t smlm_zephyr_tick_hz = 32768;
 
 static uint64_t now, alarm_at = UINT64_MAX;
 static jmp_buf ended;
+static void (*see)(void);	/* what an eye sees is this program's */
 static bool runs;
 
 alignas(8) static uint8_t image[IMAGE_BYTES];
@@ -126,6 +128,27 @@ check(bool condition, const char *text, int line)
 }
 
 /* ---- the LEDs ---- */
+
+/*
+ * The places of the marble, row after row: it starts in the middle and rolls to the
+ * corner that is held low, at the bottom right, and then along the bottom to the left.
+ */
+static const uint32_t marble_places[] = { 12, 18, 24, 23, 22, 21, 20 };
+enum { PLACES = sizeof(marble_places) / sizeof(marble_places[0]), TO_THE_LEFT = 3 };
+
+static void
+see_marble(void)
+{
+	char expected[SIDE * SIDE + 1] = { 0 };
+	const uint32_t n = screen.pictures++;
+
+	memset(expected, '.', SIDE * SIDE);
+	expected[marble_places[n]] = '#';
+	CHECK(strcmp(screen.pass, expected) == 0);
+	memcpy(screen.seen, screen.pass, sizeof(screen.seen));
+	if (n + 1 == PLACES)
+		longjmp(ended, 1);
+}
 
 /* The next picture that an eye sees: a column of the text, or then a heart. */
 static void
@@ -174,7 +197,7 @@ light_row(uint32_t y)
 		return;
 	if (strcmp(screen.pass, screen.before) == 0 &&
 	    strcmp(screen.pass, screen.seen) != 0)
-		see_picture();
+		see();
 	memcpy(screen.before, screen.pass, sizeof(screen.before));
 }
 
@@ -192,6 +215,118 @@ watch_leds(uint32_t pin, bool high)
 		else if (screen.row == i)
 			screen.row = SIDE;
 	}
+}
+
+/* ---- the sensor ---- */
+
+/*
+ * The part at 0x19 of the bus inside the board, as its maker's data sheet has it: it
+ * sleeps until its register 0x20 is written, and what it feels is in the registers from
+ * 0x28 on, the lower byte first.  The first question of all it does not hear.
+ */
+enum { SENSORS, EDGE, SENSOR_ADDRESS = 0x19, DEAF_TO = 1 };
+
+static struct {
+	bool			answers;	/* once the engine idles */
+	smlm_zephyr_i2c_seen_t	seen;
+	bool			awake;
+	uint32_t		questions;
+} sensor;
+
+static smlm_zephyr_i2c_pads_t claimed[SMLM_ZEPHYR_I2C_BUSES];
+
+void
+smlm_zephyr_i2c_claim(uint32_t bus, uint32_t data, uint32_t clock)
+{
+	claimed[bus] = (smlm_zephyr_i2c_pads_t){ data, clock };
+}
+
+bool
+smlm_zephyr_i2c_data_high(uint32_t bus)
+{
+	return (bus == SENSORS);
+}
+
+bool
+smlm_zephyr_i2c_clock_high(uint32_t bus)
+{
+	return (bus == SENSORS);
+}
+
+void
+smlm_zephyr_i2c_begin(uint32_t bus, uint32_t address, uint8_t *bytes,
+    uint32_t count, uint32_t wanted)
+{
+	/* The board pulls down on the right and at the bottom, and later on the left. */
+	const int16_t x = screen.pictures < TO_THE_LEFT ? 8000 : -8000;
+	const int16_t y = screen.pictures < TO_THE_LEFT ? -8000 : 0;
+
+	CHECK(bus == SENSORS && address == SENSOR_ADDRESS && !sensor.answers);
+	sensor.answers = true;
+	sensor.seen = (smlm_zephyr_i2c_seen_t){ .stopped = true, .whole = true };
+	if (sensor.questions++ < DEAF_TO) {
+		sensor.seen = (smlm_zephyr_i2c_seen_t){ .refused = true,
+		    .stopped = true };
+		return;
+	}
+	if (!sensor.awake) {
+		CHECK(count == 2 && wanted == 0 && bytes[0] == 0x20 &&
+		    bytes[1] == 0x57);
+		sensor.awake = true;
+		return;
+	}
+	CHECK(count == 1 && wanted == 4 && bytes[0] == (0x80 | 0x28));
+	bytes[0] = (uint8_t)x;
+	bytes[1] = (uint8_t)((uint16_t)x >> 8);
+	bytes[2] = (uint8_t)y;
+	bytes[3] = (uint8_t)((uint16_t)y >> 8);
+}
+
+void
+smlm_zephyr_i2c_end(uint32_t bus)
+{
+	CHECK(bus == SENSORS);
+}
+
+void
+smlm_zephyr_i2c_clock(uint32_t bus, bool high)
+{
+	(void)bus;
+	(void)high;
+	CHECK(false && "a line that is free is not clocked");
+}
+
+void
+smlm_zephyr_i2c_stop(uint32_t bus)
+{
+	(void)bus;
+	CHECK(false && "each question has its answer in time");
+}
+
+void
+smlm_zephyr_i2c_pend(uint32_t bus)
+{
+	(void)bus;
+	CHECK(false && "each question has bytes");
+}
+
+void
+smlm_zephyr_i2c_alarm(uint32_t bus, uint64_t at)
+{
+	(void)bus;
+	(void)at;
+}
+
+uint32_t
+smlm_zephyr_i2c_lock(void)
+{
+	return (0);
+}
+
+void
+smlm_zephyr_i2c_unlock(uint32_t before)
+{
+	(void)before;
 }
 
 /* ---- the glue ---- */
@@ -224,7 +359,14 @@ smlm_zephyr_doorbell_clear(void)
 void
 smlm_zephyr_idle_until(uint64_t wake)
 {
-	CHECK(wake == 0 && "a process computes");
+	CHECK((see == see_marble || wake == 0) && "a process computes");
+	if (sensor.answers) {
+		sensor.answers = false;
+		smlm_zephyr_i2c_event(SENSORS, &sensor.seen);
+	} else if (now < wake) {
+		CHECK(wake < LAST_TICK && "something is still to come");
+		now = wake;
+	}
 }
 
 smlm_zephyr_range_t
@@ -334,9 +476,38 @@ test_input(const smlm_device_t *entry, held_t held)
 	    SMLM_KINDS_WORD_Pin_input_pull_up));
 }
 
+/*
+ * The bus inside the board, on pads that no contact has, takes the addresses of the
+ * sensors that the makers fit, 0x19, 0x1E and 0x1F, and none of the interface chip's,
+ * from 0x70 on.  The edge's takes any, on the pads of P20 and P19.
+ */
+static void
+test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
+{
+	const bool inside = strcmp(entry->name, "SENSORS") == 0;
+	const uint32_t bus = inside ? SENSORS : EDGE;
+	const int64_t address[] = { 0x19 };
+
+	CHECK(inside || strcmp(entry->name, "I2C") == 0);
+	CHECK(unit->pin_count == 2 && !unit->firmware);
+	CHECK(unit->pins[0] == (inside ? 16 : contacts[contact_of("P20")].pad));
+	CHECK(unit->pins[1] == (inside ? 8 : contacts[contact_of("P19")].pad));
+	CHECK(entry->admits[0].least == (inside ? 0x19 :
+	    SMLM_KINDS_LEAST_I2c_device_address));
+	CHECK(entry->admits[0].greatest == (inside ? 0x1F :
+	    SMLM_KINDS_GREATEST_I2c_device_address));
+	entry->configure(entry->state, address, NULL,
+	    SMLM_KINDS_END_I2c_device_cancel);
+	CHECK(claimed[bus].data == unit->pins[0] &&
+	    claimed[bus].clock == unit->pins[1]);
+	entry->reset(entry->state);
+	CHECK(smlm_zephyr_i2c_quiet());
+}
+
 static void
 test_table(void)
 {
+	uint32_t buses = 0;
 	uint32_t outputs[CONTACTS] = { 0 }, inputs[CONTACTS] = { 0 };
 
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
@@ -346,6 +517,11 @@ test_table(void)
 
 		if (unit->pin_count == 0)
 			continue;
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_I2c_device]) {
+			test_bus(entry, unit);
+			buses++;
+			continue;
+		}
 		contact = contact_of(entry->name);
 		CHECK(unit->pin_count == 1 && !unit->firmware);
 		CHECK(unit->pins[0] == contacts[contact].pad);
@@ -364,11 +540,13 @@ test_table(void)
 		CHECK(inputs[i] == (contacts[i].held == LEDS ? 0 : 1));
 		CHECK(outputs[i] == (contacts[i].held == BUTTON ? 0 : 1));
 	}
+	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES);
 	puts("the table");
 }
 
+/* The program of an image, until an eye has seen all that it is to see. */
 static void
-test_heart(const char *path)
+test_program(const char *path, void (*eye)(void), const char *what)
 {
 	FILE *file = fopen(path, "rb");
 
@@ -381,10 +559,11 @@ test_heart(const char *path)
 	memset(screen.seen, '.', SIDE * SIDE);
 	screen.row = SIDE;
 	screen.next = 1;	/* the first turn is the second row's */
+	see = eye;
 	runs = true;
 	if (setjmp(ended) == 0)
 		smlm_zephyr_main();
-	puts("the heart");
+	puts(what);
 }
 
 int
@@ -393,9 +572,13 @@ main(int argc, char *argv[])
 	test_table();
 	if (argc == 1)
 		return (0);
-	CHECK(argc == 3);
+	CHECK(argc == 4);
 	arena_bytes = strtoul(argv[2], NULL, 10);
 	CHECK(arena_bytes > 0 && arena_bytes <= sizeof(arena));
-	test_heart(argv[1]);
+	/* A program does not end, so each run of the test has one. */
+	if (strcmp(argv[3], "marble") == 0)
+		test_program(argv[1], see_marble, "the marble");
+	else
+		test_program(argv[1], see_picture, "the heart");
 	return (0);
 }

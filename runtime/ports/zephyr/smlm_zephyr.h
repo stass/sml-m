@@ -89,6 +89,33 @@ void	smlm_zephyr_pin_forget(uint32_t pin);
 uint32_t	smlm_zephyr_analog_count(uint32_t input);
 
 /*
+ * The I2C buses, by their places in the firmware's devicetree.  A bus is wires alone
+ * between transfers: claim gives it its two pads, neither driven, whose levels
+ * data_high and clock_high answer and whose clock line clock holds low or lets go.
+ *
+ * begin starts one transfer of a part, whose address is of 7 bits: count bytes go out
+ * from bytes, and then wanted bytes come back into the same place, at least one of the
+ * two.  stop asks for its end early.  end takes the controller off the bus, whatever
+ * it is at, and the bytes are nobody's from then on.  pend has smlm_zephyr_i2c_event
+ * called with nothing seen.  alarm has smlm_zephyr_i2c_due called once the clock
+ * reaches a time, or soon for one that has passed, and never within the call; a new
+ * time replaces the one before, and UINT64_MAX never comes.  lock keeps out both of
+ * these and every other handler that the kernel's own masking does, and nests.
+ */
+void		smlm_zephyr_i2c_claim(uint32_t bus, uint32_t data, uint32_t clock);
+bool		smlm_zephyr_i2c_data_high(uint32_t bus);
+bool		smlm_zephyr_i2c_clock_high(uint32_t bus);
+void		smlm_zephyr_i2c_clock(uint32_t bus, bool high);
+void		smlm_zephyr_i2c_begin(uint32_t bus, uint32_t address,
+		    uint8_t *bytes, uint32_t count, uint32_t wanted);
+void		smlm_zephyr_i2c_stop(uint32_t bus);
+void		smlm_zephyr_i2c_end(uint32_t bus);
+void		smlm_zephyr_i2c_pend(uint32_t bus);
+void		smlm_zephyr_i2c_alarm(uint32_t bus, uint64_t at);
+uint32_t	smlm_zephyr_i2c_lock(void);
+void		smlm_zephyr_i2c_unlock(uint32_t before);
+
+/*
  * The radio driver's thread, lower than every thread of Zephyr's and just above the
  * engine's.  start, on the engine thread and while none lives, has one run
  * smlm_zephyr_bluetooth_main.  It is woken by smlm_bluetooth_wake
@@ -285,6 +312,23 @@ void	smlm_zephyr_pwm_due(uint32_t output);
 
 /* A pin has the level asked for, which is asked for no more: from a handler. */
 void	smlm_zephyr_pin_changed(uint32_t pin);
+
+/*
+ * What a controller tells of its transfer, from its handler: the part refused its
+ * address or a byte; the transfer broke off otherwise; a stop was on the wire; and,
+ * beside a stop, whether every byte went each way.  And the time of
+ * smlm_zephyr_i2c_alarm, from the kernel's clock interrupt.  Neither interrupts the
+ * other.
+ */
+typedef struct smlm_zephyr_i2c_seen {
+	bool	refused;
+	bool	broken;
+	bool	stopped;
+	bool	whole;
+} smlm_zephyr_i2c_seen_t;
+
+void	smlm_zephyr_i2c_event(uint32_t bus, const smlm_zephyr_i2c_seen_t *seen);
+void	smlm_zephyr_i2c_due(uint32_t bus);
 
 /*
  * What the kernel handed its hook for a fatal error: its reason, and the words

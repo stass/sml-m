@@ -39,12 +39,18 @@ board that has a bus, so the file need not change with the board:
 | Raspberry Pi Pico, Pico W | GP4 | GP5 |
 | KB2040 | SDA | SCL |
 | Feather RP2040 DVI | SDA | SCL |
+| micro:bit V2 | P20 | P19 |
 
-For other pads, name the two, the data pad first: `at = "GP0/GP1"`. Not every two pads make
+The micro:bit V2 has a second bus, `SENSORS`, inside the board. Its motion sensor is there:
+`{ at = "SENSORS", address = 0x19 }`, and nothing has to be wired.
+[`examples/marble`](../../examples/marble/marble.sml) reads it.
+
+On a Pico, a KB2040 or a Feather, name other pads by the two, the data pad first:
+`at = "GP0/GP1"`. Not every two pads make
 a bus. A name that the board does not have is refused, with the list of those it has.
 
-Two parts on one bus are two lines with the same `at` and two addresses. A program can have
-one bus, with up to four parts. It runs at 100 kHz.
+Two parts on one bus are two lines with the same `at` and two addresses. A bus has
+up to four parts, and runs at 100 kHz. A program can have one bus, and on the micro:bit V2 two.
 
 ## Asking a part
 
@@ -54,7 +60,8 @@ answer:
 - `I2c.exchange (sensor, count, write)` sends the bytes that `write` puts together and asks
   for `count` bytes back, up to 32 each way. `Ok ()` says that the question is on its way.
 - `Process.watch (sensor, inbox, Answered)` asks once, at the start, for a message at every
-  answer.
+  answer. A first message comes at once, before any answer: `I2c.answer` is `Empty` then, and
+  the program goes on waiting.
 - `I2c.answer (sensor, read)` takes the answer, and `read` sees its bytes.
 
 What a part wants to be sent, and what its answer means, is in its maker's data sheet. The
@@ -65,6 +72,7 @@ register.
 
 | Answer | What to look at |
 |---|---|
+| `I2c.Answer.Empty` | Nothing: there is no answer yet. The first message of a watch always meets it |
 | `I2c.Answer.NoAnswer` | Nobody has this address: the part has no power, the two wires are the wrong way round, or the address is another (an MPU6050 whose AD0 is high is 0x69) |
 | `I2c.Answer.Timeout` | A part held the clock for longer than 50 ms |
 | `I2c.Answer.Unavailable` | A wire is held low: it touches ground, or a part was cut off in the middle of a byte. The board frees such a part by itself, and the next question works |

@@ -21,13 +21,20 @@
  * as a button is.  The chip's temperature is no pad's, nor is the radio, which the table
  * of a firmware with the radio's driver has.
  *
- * Left out: P17 and P18, which are the supply; the logo, the speaker, the microphone and
- * the two sensors, which no contact reaches; and the two lines to the interface chip,
- * which are the console.
+ * I2C is the bus on the contacts that the pinout gives it, P20 for the data and P19 for
+ * the clock.  SENSORS is the one inside the board, on pads that no contact has, with the
+ * chip that senses motion and the magnetic field.  The interface chip is on it too, where
+ * it takes commands to erase its flash and to put the board to sleep.  So SENSORS admits
+ * no address but those of the sensors that the makers fit, from 0x19 to 0x1F; the
+ * interface chip's begin at 0x70.
+ *
+ * Left out: P17 and P18, which are the supply; the logo, the speaker and the microphone;
+ * and the two lines to the interface chip, which are the console.
  */
 
 #include "board.h"
 #include "board_radio.h"
+#include "i2c_buses.h"
 #include "input.h"
 #include "pins.h"
 #include "temperature.h"
@@ -72,6 +79,16 @@
 	ROW(B, "B", 0 * 32 + 23)	\
 	ROW(P11, "P11", 0 * 32 + 23)
 
+#define	BUSES(ROW)	\
+	ROW(SENSORS, "SENSORS", 0, 0 * 32 + 16, 0 * 32 + 8, 0x19, 0x1F)	\
+	ROW(EDGE, "I2C", 1, 1 * 32 + 0, 0 * 32 + 26,	\
+	    SMLM_KINDS_LEAST_I2c_device_address,	\
+	    SMLM_KINDS_GREATEST_I2c_device_address)
+
+const smlm_zephyr_i2c_pads_t smlm_zephyr_i2c_pads[SMLM_ZEPHYR_I2C_BUSES] = {
+	BUSES(SMLM_ZEPHYR_I2C_PADS)
+};
+
 #define	OUTPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	LEDS(ROW)
 #define	INPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	BUTTONS(ROW)
 
@@ -91,6 +108,7 @@ static const smlm_range_t pull_up_or_none[SMLM_KINDS_PARAMETERS_Pin_input] = {
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
+	BUSES(SMLM_ZEPHYR_I2C_NUMBER)
 	THERMOMETER,
 	RADIO
 };
@@ -98,6 +116,7 @@ enum {
 static const smlm_unit_t units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
+	BUSES(SMLM_ZEPHYR_I2C_UNIT)
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
@@ -107,6 +126,7 @@ static const smlm_device_t devices[] = {
 	CONTACTS(SMLM_INPUT_ENTRY)
 	HELD_HIGH(HELD_HIGH_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
+	BUSES(SMLM_ZEPHYR_I2C_ENTRY)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };

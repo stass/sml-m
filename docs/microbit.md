@@ -79,6 +79,29 @@ An LED is on or off; there is no half. To use the LEDs in another program, copy 
 While a program has the LEDs, the contacts `P3`, `P4`, `P6`, `P7` and `P10` are not free: they are
 the five columns.
 
+## A marble that rolls
+
+The board has a motion sensor of its own, and nothing has to be wired to it:
+
+```sh
+cp -R examples/marble my_marble
+cd my_marble
+smlm run
+```
+
+A dot lights in the middle. Tilt the board, and it rolls to the edge that is lowest; hold the
+board level, and it stays where it is.
+
+The sensor is a part on two wires inside the board. The project file names them `SENSORS`, and
+the sensor by its address:
+
+```toml
+sensor = { at = "SENSORS", address = 0x19 }
+```
+
+[Sensors on two wires](language/i2c.md) has the rest, also for a part of your own: its data goes to
+`P20` and its clock to `P19`, and the file says `at = "I2C"`.
+
 ## Blink
 
 Clip the LED's long leg, through the resistor, to ring 0, and its short leg to GND. Then:

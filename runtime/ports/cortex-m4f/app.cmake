@@ -66,10 +66,15 @@ smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2
 	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/temperature.c
-	    ${smlm_zephyr}/microbit/board.c
+	    ${smlm_zephyr}/i2c.c ${smlm_zephyr}/microbit/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_ZEPHYR_I2C)
+	target_include_directories(smlm_zephyr_${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/bus)
 endforeach()
 smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)

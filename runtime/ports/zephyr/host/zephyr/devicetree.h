@@ -4,6 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* What the UART console includes in its host test (fake_uart.h). */
+/* What the I2C buses (fake_twim.h) and the UART console include in their host tests. */
 
+#ifdef SMLM_FAKE_TWIM
+#include "../fake_twim.h"
+#else
 #include "../fake_uart.h"
+#endif

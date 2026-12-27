@@ -18,6 +18,9 @@
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 #include "bluetooth.h"
 #endif
+#ifdef SMLM_ZEPHYR_I2C
+#include "i2c_buses.h"
+#endif
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_port.h"
 
@@ -105,6 +108,10 @@ smlm_zephyr_quiet(void)
 {
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 	if (!smlm_bluetooth_quiet())
+		return (false);
+#endif
+#ifdef SMLM_ZEPHYR_I2C
+	if (!smlm_zephyr_i2c_quiet())
 		return (false);
 #endif
 	return (atomic_load_explicit(&served, memory_order_relaxed) == NULL &&

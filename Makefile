@@ -554,6 +554,8 @@ app-images: image-tools
 	    examples/remote/remote.sml '$(dir $(APP_IMAGES))microbit_remote.img'
 	'$(abspath $(BUILD))/bin/smlmc' build examples/heart/heart.toml \
 	    examples/heart/heart.sml '$(dir $(APP_IMAGES))microbit_heart.img'
+	'$(abspath $(BUILD))/bin/smlmc' build examples/marble/marble.toml \
+	    examples/marble/marble.sml '$(dir $(APP_IMAGES))microbit_marble.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word
@@ -561,7 +563,9 @@ app-images: image-tools
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
 	    '$(DONGLE_ARENA)'
 	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_heart.img' \
-	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))"
+	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" heart
+	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_marble.img' \
+	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" marble
 	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' '$(DONGLE_ARENA)' \
 	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
 	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(dir $(APP_IMAGES))pdk_blink.img' \

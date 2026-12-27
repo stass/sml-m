@@ -15,6 +15,9 @@
 /* A pad is its port's number times 32 and its place in the port. */
 enum { SMLM_ZEPHYR_PADS = 1 * 32 + 10 };
 
+/* The bus of the board's own sensors, and that of the edge connector. */
+enum { SMLM_ZEPHYR_I2C_BUSES = 2 };
+
 /*
  * What a call gives the chip's temperature sensor.  A measurement takes 36
  * microseconds as the datasheet has it, which states no most.

@@ -1,0 +1,12 @@
+item(id: :i2c_controllers_share_recovery, title: "Two I2C controllers' drivers have the same recovery of a held line", severity: :low) {
+  body(text: """
+    runtime/ports/rp2040/i2c.c and runtime/ports/zephyr/i2c.c each have the look at the two lines
+    before a start, the nine clocks that free a data line, the millisecond that a stop has, and one
+    alarm for these and the bus's own bounds: some 90 lines that differ in how the hardware is
+    called. A third controller would be a third copy. One unit in runtime/ports/bus over a small
+    table of functions (the lines' levels, a clock, begin, stop, end, the alarm) would hold it once.
+    It costs the RP2040 a call by address in code that runs from RAM, and its checks a rerun, so it
+    was not done with the second controller.
+  """).
+  tag(name: :simplify).
+}

@@ -91,6 +91,14 @@ config SMLMICRO_PINS
 	  The glue of the board's table's plain pins, over the GPIO ports that
 	  the property ports of the devicetree's node zephyr,user lists.
 
+config SMLMICRO_I2C
+	bool "I2C buses for programs"
+	depends on SOC_SERIES_NRF52
+	help
+	  The glue of the board's table's I2C buses, over the controllers that
+	  the property buses of the devicetree's node zephyr,user lists.  Each
+	  has the status reserved there: Zephyr's own driver leaves it alone.
+
 config SMLMICRO_PWM_SECOND_CHANNEL
 	def_bool y
 	depends on PWM_NRFX && !PWM_NRFX_NO_GLITCH_DUTY_100

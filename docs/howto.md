@@ -4241,6 +4241,12 @@ Run from repo root.
   `runtime/test/bluetooth_bindings.h`). `runtime/test/bluetooth_check.c` makes images of
   them, loads them over the desk's table; fuzz target `fuzz_bluetooth_check`; seeds
   `SMLM_BLUETOOTH_CHECK_SEED_*` (`WITHOUT=n` = rule n not asked).
+* **I2C under Zephyr on an nRF52** (design 36 "The I2C buses"): `ports/zephyr/i2c.c` (a board's buses, `i2c_buses.h` =
+  their rows in its table; `SMLM_ZEPHYR_I2C` in the archive's definitions, `CONFIG_SMLMICRO_I2C` in the firmware's) over
+  `glue/boards/nrf_twim.c`, the one file at the controller's registers; controllers = `buses` of `zephyr,user`, each
+  `reserved` in the overlay. Host test `zephyr_i2c_buses`: glue + driver over `host/twim_model.{h,c}` w/ the kind's cases; seeds
+  `SMLM_ZEPHYR_SEED_*`. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
+  sensor for `examples/marble`.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2040/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2040_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2040_SEED_*`. Pairs of pads: `i2c_pads.h` +

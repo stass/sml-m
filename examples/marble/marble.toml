@@ -1,0 +1,25 @@
+# The screen of the micro:bit V2: the five rows and five columns of its LEDs, and
+# the process that lights them in turn.  LedGrid in marble.sml needs all of it.
+[devices]
+row1 = "ROW1"
+row2 = "ROW2"
+row3 = "ROW3"
+row4 = "ROW4"
+row5 = "ROW5"
+column1 = "COL1"
+column2 = "COL2"
+column3 = "COL3"
+column4 = "COL4"
+column5 = "COL5"
+
+# The motion sensor, on the wires inside the board.
+sensor = { at = "SENSORS", address = 0x19 }
+
+[[process]]
+name = "led_grid"
+entry = "LedGrid.scan"
+heap_space_bytes = 1024  # little, so that the program has the rest
+
+# The program, which starts in the function marble.
+[[process]]
+entry = "marble"

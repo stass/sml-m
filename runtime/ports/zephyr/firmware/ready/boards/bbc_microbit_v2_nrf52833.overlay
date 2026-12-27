@@ -6,6 +6,8 @@
 / {
 	zephyr,user {
 		ports = <&gpio0 &gpio1>;
+		/* The board's own sensors, and the edge connector. */
+		buses = <&i2c0 &i2c1>;
 		/* The rows of the LEDs, each of which feeds up to five of them. */
 		strong-gpios = <&gpio0 21 NRF_GPIO_DRIVE_H1>,
 		    <&gpio0 22 NRF_GPIO_DRIVE_H1>,
@@ -62,11 +64,16 @@ smlm_console: &uart0 {
 	nfct-pins-as-gpios;
 };
 
-/* What this firmware leaves alone: the sensors, the speaker and the chip's own USB. */
+/* The controllers of the buses, which are the programs' and not Zephyr's. */
 &i2c0 {
-	status = "disabled";
+	status = "reserved";
 };
 
+&i2c1 {
+	status = "reserved";
+};
+
+/* What this firmware leaves alone: the speaker and the chip's own USB. */
 &lsm303agr_magn {
 	status = "disabled";
 };

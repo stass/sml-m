@@ -109,6 +109,9 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_ANALOG)
 		zephyr_library_sources(glue/analog.c)
 	endif()
+	if(CONFIG_SMLMICRO_I2C)
+		zephyr_library_sources(glue/boards/nrf_twim.c)
+	endif()
 	if(CONFIG_SMLMICRO_BLUETOOTH)
 		# Its calls are those of Zephyr's one plain advertiser and not of the
 		# extended ones, under the address that the controller reads from the

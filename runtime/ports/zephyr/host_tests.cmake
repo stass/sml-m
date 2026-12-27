@@ -153,12 +153,14 @@ target_compile_definitions(zephyr_dongle_seed_lit_high PRIVATE
 set_tests_properties(zephyr_dongle_seed_lit_high PROPERTIES
     PASS_REGULAR_EXPRESSION "pads.pad. == on")
 
-# The micro:bit V2's table, and the heart on its LEDs, whose image is the compiler's, so
-# make app-images runs that part.
+# The micro:bit V2's table, and two programs over it, whose images are the compiler's, so
+# make app-images runs that part: the heart on its LEDs, and the marble that rolls there
+# by the board's motion sensor.
 add_executable(zephyr_microbit ${smlm_zephyr_dir}/host/test_microbit.c
     ${smlm_zephyr_dir}/app.c ${smlm_zephyr_dir}/port.c
     ${smlm_zephyr_dir}/host/no_channels.c ${smlm_zephyr_dir}/pins.c
-    ${smlm_zephyr_dir}/microbit/board.c
+    ${smlm_zephyr_dir}/microbit/board.c ${smlm_zephyr_dir}/i2c.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c ${smlm_zephyr_no_temperature})
@@ -166,8 +168,33 @@ target_include_directories(zephyr_microbit PRIVATE ${smlm_zephyr_dir}
     ${smlm_zephyr_dir}/microbit ${PROJECT_SOURCE_DIR}/ports/pins
     ${PROJECT_SOURCE_DIR}/ports/readymade)
 target_link_libraries(zephyr_microbit PRIVATE smlmicro smlm_tables smlm_kinds
-    smlm_slot)
+    smlm_bus smlm_slot)
 add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
+
+# The I2C buses, from their entries' state to Nordic's controller: the cases of every
+# I2C driver, on each bus.  The seeds: a transfer without an end where no stop can come;
+# a stop before every byte is through taken for a whole transfer; a data line that is
+# clocked on though it is free; and the last transfer's amount taken for this one's.
+function(smlm_zephyr_i2c_test name)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_i2c_buses.c
+	    ${smlm_zephyr_dir}/host/twim_model.c ${smlm_zephyr_dir}/i2c.c
+	    ${smlm_zephyr_dir}/glue/boards/nrf_twim.c
+	    ${PROJECT_SOURCE_DIR}/test/i2c_cases.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/microbit
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_TWIM ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
+	    smlm_bus smlm_run_lines)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_zephyr_i2c_test(zephyr_i2c_buses)
+foreach(seed IN ITEMS STOP_UNBOUNDED ANY_STOP CLOCKED_ON STALE_AMOUNT)
+	string(TOLOWER ${seed} name)
+	smlm_zephyr_i2c_test(zephyr_i2c_buses_seed_${name} SMLM_ZEPHYR_SEED_${seed})
+	set_tests_properties(zephyr_i2c_buses_seed_${name} PROPERTIES WILL_FAIL ON)
+endforeach()
 
 # The ready-made firmware of each board, whose test make check runs with the images
 # that the checkout's compiler makes.  The seeds, of the Dongle's: no start is taken
@@ -187,7 +214,11 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 	if(board STREQUAL "microbit")
-		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/no_channels.c)
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/host/no_channels.c
+		    ${smlm_zephyr_dir}/host/no_buses.c ${smlm_zephyr_dir}/i2c.c
+		    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
+		target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_I2C)
+		target_link_libraries(${name} PRIVATE smlm_bus)
 	else()
 		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/pwm.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
@@ -401,7 +432,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

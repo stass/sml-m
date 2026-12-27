@@ -11,8 +11,10 @@ item(id: :microbit_i2c_first_run, title: "No I2C exchange of the micro:bit V2 ha
     radio's firmware, that a computer stays connected while the dot rolls.
     With a part wired to P20 and P19: the same identity test there; and P19 joined to ground by a
     wire, before an exchange and during one: Unavailable at once, or Timeout, and then answers again.
-    What only this shows: that a controller turned off in the middle lets go of the lines, and that
-    the bus is free for long enough between two exchanges.
+    What only this shows: that a controller turned off in the middle lets go of the lines, and writes
+    no byte into the memory of the exchange behind it; that the bus is free for long enough between
+    two exchanges; and that the lines, which the driver reads some microseconds behind a stop, have
+    risen by then, or an exchange behind another would be Unavailable with nothing wrong.
   """).
   tag(name: :residual).
 }
