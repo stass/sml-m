@@ -582,13 +582,14 @@ class TestRam < Minitest::Test
   KEYS = {
     link_end_undecided: %i[s], link_keeps_transfer: %i[t], ram_start_undecided: %i[k],
     load_start_unopened: %i[k], load_start_runs: %i[p], slot_read_without_load: %i[k], console_reads_outside_load: %i[k],
-    mark_missing: %i[c], mark_over_kept: %i[n], mark_over_slot: [], console_side_unnamed: %i[s], console_identifier_not_drawn: %i[n],
+    unit_below_frame: %i[c], mark_missing: %i[c], mark_over_kept: %i[n], mark_over_slot: [], console_side_unnamed: %i[s], console_identifier_not_drawn: %i[n],
     # Those of the two other files that an edit here breaks.
     slot_over_kept: %i[n], verdict_differs: %i[a v]
   }.freeze
 
   # As in TestSlot: each rule's sample, and everything its edits break.
   SAMPLES = {
+    unit_below_frame: [[["erase_bytes: 512", "erase_bytes: 256"]], [%i[unit_below_frame banglejs2]]],
     mark_missing: [[["ram_mark(chip: :banglejs2, offset: 180208).", ""]], [%i[mark_missing banglejs2]]],
     a_mark_that_the_loader_clears: [[["offset: 180208).", "offset: 32316)."], ["name: :firmware, offset: 0, bytes: 180208", "name: :firmware, offset: 0, bytes: 32000"]],
                                     [%i[mark_over_kept loader_data]]],
@@ -610,7 +611,7 @@ class TestRam < Minitest::Test
     console_side_unnamed: [[[/^console_identifier\(name: :to_board.*$/, ""]], [%i[console_side_unnamed to_board]]],
     an_identifier_of_the_derived_kind: [[["d31f16725e9d48be", "d31f16725e9d58be"]], [%i[console_identifier_not_drawn service]]],
     an_identifier_cut: [[["aff0f1310bc9c494", "aff0f1310bc9c4"]], [%i[console_identifier_not_drawn service]]],
-    a_slot_under_the_loaders_stack: [[["slot_offset: 180224", "slot_offset: 180480"]], [%i[slot_over_kept loader_stack]]]
+    a_slot_under_the_loaders_stack: [[["slot_offset: 180224", "slot_offset: 180736"]], [%i[slot_over_kept loader_stack]]]
   }.freeze
 
   # Faults that the cases show.
@@ -672,7 +673,7 @@ class TestRam < Minitest::Test
 
   def test_figures
     figures = model.rows(:constant).to_h { [_1.name, _1.value] }
-    assert_equal [0x2002C000, 0x2002C100, 65_280],
-                 %i[header image].map { figures.fetch(:"banglejs2_#{_1}_address") } << figures.fetch(:banglejs2_capacity)
+    assert_equal [0x2002BFF0, 0x2002C000, 0x2002C200, 65_024],
+                 %i[mark header image].map { figures.fetch(:"banglejs2_#{_1}_address") } << figures.fetch(:banglejs2_capacity)
   end
 end

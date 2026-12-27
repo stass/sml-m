@@ -290,8 +290,15 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    "SMLM_READY_BOARD=\"${board_name}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
 	    ${ARGN})
-	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds
-	    smlm_slot)
+	if(chip STREQUAL "CONFIG_BOARD_BANGLEJS2")
+		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/ram_start.c)
+		target_include_directories(${name} BEFORE PRIVATE
+		    ${smlm_banglejs2_tables_dir})
+		target_link_libraries(${name} PRIVATE smlm_banglejs2_slot)
+	else()
+		target_link_libraries(${name} PRIVATE smlm_slot)
+	endif()
+	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds)
 endfunction()
 foreach(seed IN ITEMS "" _seed_not_installed _seed_no_word)
 	string(TOUPPER "${seed}" definition)
@@ -306,6 +313,36 @@ smlm_zephyr_ready_test(zephyr_ready_nrf54l15 nrf54l15 CONFIG_SOC_NRF54L15
 # The micro:bit V2's without the radio's driver.
 smlm_zephyr_ready_test(zephyr_ready_microbit microbit CONFIG_SOC_NRF52833
     micro:bit-V2)
+# The firmware of the board whose slot is RAM, over the table of the Dongle, whose chip
+# it has.  The seed reads the slot in a start that no load ended.
+smlm_zephyr_ready_test(zephyr_ready_banglejs2 nrf52840dongle CONFIG_BOARD_BANGLEJS2
+    Bangle.js-2)
+smlm_zephyr_ready_test(zephyr_ready_banglejs2_seed_unmarked_slot nrf52840dongle
+    CONFIG_BOARD_BANGLEJS2 Bangle.js-2 SMLM_ZEPHYR_SEED_UNMARKED_SLOT)
+# What that board gives such a firmware, and which program a start then runs by the mark
+# and by what is in the slot, against the rows of the tables.
+foreach(seed IN ITEMS "" _seed_unmarked_slot)
+	set(name zephyr_banglejs2_ready${seed})
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_banglejs2_ready.c
+	    ${smlm_zephyr_dir}/glue/boards/banglejs2_ready.c
+	    ${smlm_zephyr_dir}/ram_start.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	target_include_directories(${name} BEFORE PRIVATE
+	    ${smlm_banglejs2_tables_dir} ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/glue ${smlm_zephyr_dir}/glue/boards
+	    ${PROJECT_SOURCE_DIR}/ports/readymade)
+	target_compile_definitions(${name} PRIVATE CONFIG_BOARD_BANGLEJS2)
+	target_link_libraries(${name} PRIVATE smlm_banglejs2_slot smlmicro)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		target_compile_definitions(${name} PRIVATE
+		    SMLM_ZEPHYR_SEED_UNMARKED_SLOT)
+		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+		    "line [0-9]+: .*what the start runs")
+	endif()
+endforeach()
 
 # The analog input, from the board's table to Zephyr's interface.  The seeds: a
 # driver that shifts a count into the scale where it should spread it, a glue that
@@ -483,7 +520,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES
@@ -502,7 +539,7 @@ set_tests_properties(zephyr_flash_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION "glue/store.c: names flash_area_write")
 add_test(NAME zephyr_slot_chokepoint COMMAND ${smlm_check} zephyr_slot
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    ready.c,smlm_zephyr_ready.h,glue/slot.c,glue/thread.c,host/test_ready.c)
+    ready.c,smlm_zephyr_ready.h,glue/slot.c,glue/thread.c,glue/boards/banglejs2_ready.c,host/test_ready.c,host/test_banglejs2_ready.c)
 add_test(NAME zephyr_slot_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_slot ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_slot_chokepoint_seed_refused PROPERTIES

@@ -8,7 +8,8 @@
  * What the ready-made firmware needs of a board under Zephyr beside
  * smlm_zephyr.h: why the board started, a restart, the loader that installs the
  * firmware, the slot of a loaded program, a watchdog, and the console: a USB device
- * of the firmware's own, or a serial line to a chip that is one.
+ * of the firmware's own, a serial line to a chip that is one, or a service over
+ * Bluetooth.
  */
 
 #ifndef SMLM_ZEPHYR_READY_H
@@ -57,6 +58,11 @@ uint8_t	*smlm_zephyr_mark(void);
  * erase erases the unit at offset, a multiple of its size, which a memory with
  * erase_first needs before it is written; write writes count bytes, whole blocks, at a
  * block's offset.  Each returns once it has taken hold, or false when it failed.
+ *
+ * With SMLM_ZEPHYR_SLOT_IN_RAM the slot and the mark are RAM that the kernel's start
+ * leaves as it finds it, and whose content after a reset nobody vouches for: the slot is
+ * read in the start behind a load alone, and app_image.h gives the program of every
+ * other.
  */
 typedef struct smlm_zephyr_slot {
 	const uint8_t	*base;
@@ -73,9 +79,13 @@ bool	smlm_zephyr_slot_write(uint32_t offset, const uint8_t *bytes,
 
 /*
  * The watchdog, which resets the board SMLM_ZEPHYR_WATCHDOG_MS after its last
- * feed, whatever runs or waits.  False when it cannot be started.
+ * feed, whatever runs or waits.  False when it cannot be started.  A board whose
+ * watchdog runs before the firmware does says that one's period in its build, and its
+ * feed may decline.
  */
+#ifndef SMLM_ZEPHYR_WATCHDOG_MS
 #define	SMLM_ZEPHYR_WATCHDOG_MS	8000
+#endif
 bool	smlm_zephyr_watchdog_start(void);
 void	smlm_zephyr_watchdog_feed(void);
 
@@ -100,5 +110,14 @@ size_t		smlm_zephyr_usb_offer(uint32_t opening, const uint8_t *bytes,
  * handler.
  */
 void	smlm_zephyr_usb_received(const uint8_t *bytes, size_t count);
+
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+/*
+ * The watchdog's period by which the firmware feeds, SMLM_ZEPHYR_WATCHDOG_MS as it was
+ * compiled.  No firmware for a slot in flash has it, so that one does not link with the
+ * glue of a board whose slot is RAM.
+ */
+extern const uint32_t	smlm_ready_watchdog_ms;
+#endif
 
 #endif /* !SMLM_ZEPHYR_READY_H */

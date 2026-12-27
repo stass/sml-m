@@ -24,7 +24,7 @@
 static uint8_t smlm_zephyr_arena_bytes[CONFIG_SMLMICRO_ARENA_BYTES]
     __noinit __aligned(8);
 
-#ifdef CONFIG_SMLMICRO_READY
+#if defined(CONFIG_SMLMICRO_READY) && !defined(CONFIG_SMLMICRO_SLOT_IN_RAM)
 /*
  * What one start leaves for the next.  Where the board's loader runs between the two,
  * the link holds it away from both ends of RAM, at which that loader has its variables

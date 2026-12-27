@@ -24,6 +24,8 @@
 #                                     (spec/budget/library.dl) and
 #                                     bluetooth_types.mli, bluetooth.mli,
 #                                     bluetooth.ml
+#   ruby tools/gen/gen.rb banglejs2 DIR   smlm_slot.h for the one board whose
+#                                     slot is RAM, in place of the first one's
 #
 # Afterwards DIR holds exactly those files and a .gitignore (`*`, after a
 # line naming this generator, which marks DIR as its own): a file whose
@@ -40,11 +42,11 @@ require_relative "c_ops"
 require_relative "ocaml"
 
 module Gen
-  RENDERERS = { "c" => [C, COps, CLoop], "ocaml" => [OCaml] }.freeze
+  RENDERERS = { "c" => [C, COps, CLoop], "ocaml" => [OCaml], "banglejs2" => [C] }.freeze
   OWNED = "# Owned by tools/gen/gen.rb, which deletes any other file here.\n*\n"
 
-  # Every file of language, by name, rendered from the specifications
-  # under root.
+  # Every file of language, or of a board with tables of its own, by name,
+  # rendered from the specifications under root.
   def self.files(language, root:)
     SOURCES.select { _1.languages.include?(language) }.flat_map do |source|
       tables = Reader.read(source, source.program(root))

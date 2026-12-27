@@ -19,6 +19,23 @@
 		zephyr,code-partition = &firmware_partition;
 	};
 
+	/*
+	 * RAM that the kernel's start leaves as it finds it, above what is linked: what one
+	 * start leaves for the next, and the program that a load leaves for it.  Above
+	 * both, 16 KiB are left to the stack of the maker's loader, which every reset
+	 * passes.
+	 */
+	mark_ram: memory@2002bff0 {
+		compatible = "zephyr,memory-region";
+		reg = <0x2002bff0 16>;
+		zephyr,memory-region = "MARK_RAM";
+	};
+	slot_ram: memory@2002c000 {
+		compatible = "zephyr,memory-region";
+		reg = <0x2002c000 DT_SIZE_K(64)>;
+		zephyr,memory-region = "SLOT_RAM";
+	};
+
 	/* The one place that names pad 17. */
 	buttons {
 		compatible = "gpio-keys";
@@ -27,6 +44,11 @@
 			gpios = <&gpio0 17 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
 		};
 	};
+};
+
+/* The firmware's RAM ends at the mark. */
+&sram0 {
+	reg = <0x20000000 0x2bff0>;
 };
 
 &flash0 {

@@ -11,7 +11,11 @@
 
 #include "smlm_slot.h"
 
-#if defined(CONFIG_SOC_NRF52840)
+#if defined(CONFIG_BOARD_BANGLEJS2)
+/* Its slot is RAM, in the board's own header of this name. */
+#define	CHIP_SLOT(figure)	SMLM_SLOT_BANGLEJS2_##figure
+#define	CHIP_ERASES_FIRST	false
+#elif defined(CONFIG_SOC_NRF52840)
 #define	CHIP_SLOT(figure)	SMLM_SLOT_NRF52840_##figure
 #define	CHIP_ERASES_FIRST	true
 #elif defined(CONFIG_SOC_NRF52833)

@@ -15,8 +15,12 @@ relation ram_slot(chip: chip).
 
 ram_slot(chip: :banglejs2).
 
-chip(name: :banglejs2, flash_base: 0x20000000, flash_bytes: 262144, erase_bytes: 256,
-     erase: :fill, write_bytes: 1, slot_offset: 180224, capacity: 65280).
+chip(name: :banglejs2, flash_base: 0x20000000, flash_bytes: 262144, erase_bytes: 512,
+     erase: :fill, write_bytes: 1, slot_offset: 180224, capacity: 65024).
+
+# The loader has at most one unit begin in a frame, and takes no smaller unit.
+forbid unit_below_frame if
+  ram_slot(chip: c), chip(name: c, erase_bytes: e), loader_constant(name: :data_bytes, value: b), e < b.
 
 # What every start of the board writes: the firmware, below the mark; within
 # its range the data that the maker's loader clears, which every reset passes;
@@ -29,6 +33,9 @@ kept_range(chip: :banglejs2, name: :loader_stack, offset: 245760, bytes: 16384).
 relation ram_mark(chip: ram_slot, offset: integer) lone per chip.
 
 ram_mark(chip: :banglejs2, offset: 180208).
+
+chip_figure(chip: c, name: "_mark_address", value: b + m) if
+  chip(name: c, flash_base: b), ram_mark(chip: c, offset: m).
 
 forbid mark_missing if ram_slot(chip: c), not ram_mark(chip: c).
 forbid mark_over_kept if

@@ -12,6 +12,9 @@
  * a start of the chip has memory of its own; what outlives one is in the world that
  * the processes share.
  *
+ * The Bangle.js 2's slot is RAM, SMLM_ZEPHYR_SLOT_IN_RAM: the hand on its button is the
+ * test's, which stores the mark, and the firmware's own program is the blink example.
+ *
  *   test_ready BLINK NOTHING LAMP ARENA_BYTES
  *
  * The images of the blink example and of a program that ends at once, both on the
@@ -35,6 +38,10 @@
 #include "loader_line.h"
 #include "pins.h"
 #include "pwm.h"
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+#include "app_image.h"
+#include "restart.h"
+#endif
 #include "sha256.h"
 #include "slot_header.h"
 #include "slot_rules.h"
@@ -56,7 +63,7 @@ enum {
 	SATISFIED,
 };
 
-#if defined(CONFIG_SOC_NRF52840)
+#if defined(CONFIG_SOC_NRF52840) || defined(CONFIG_BOARD_BANGLEJS2)
 #define	LED	SMLM_ZEPHYR_LD1
 #elif defined(CONFIG_SOC_NRF52833)
 #define	LED	(0 * 32 + 2)	/* P0 */
@@ -84,6 +91,7 @@ static struct {
 	uint32_t		size;
 	uint32_t		sent;
 	bool			asked;
+	bool			begs;		/* asks while it listens */
 	bool			by_watchdog;	/* the load mode said so */
 	bool			result;
 	bool			silent;		/* the radio has not started */
@@ -214,6 +222,8 @@ hear(char *text, size_t length)
 	world->no_device |= strstr(text, SMLM_SLOT_RULE_NO_SUCH_DEVICE) != NULL;
 	world->radio_started |= strcmp(text, "started abcd 00000000") == 0;
 	world->advertises |= strcmp(text, "advertises") == 0;
+	if (strcmp(text, "end") == 0 && world->begs && !world->asked)
+		ask();
 	if (strcmp(text, "end") != 0 || world->goal == LISTEN)
 		return;
 	if (world->result)
@@ -226,6 +236,9 @@ hear(char *text, size_t length)
 
 static uint64_t now = 5, alarm_at = UINT64_MAX, fed;
 static bool rung, usb_up;
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+static bool fed_in_pass;
+#endif
 static uint32_t opening;
 
 uint64_t
@@ -255,6 +268,9 @@ smlm_zephyr_doorbell_ring(void)
 void
 smlm_zephyr_doorbell_clear(void)
 {
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	fed_in_pass = false;
+#endif
 	rung = false;
 }
 
@@ -302,7 +318,11 @@ smlm_zephyr_arena(void)
 smlm_zephyr_start_t
 smlm_zephyr_board_start(void)
 {
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	return ((smlm_zephyr_start_t){ .software = true });
+#else
 	return (world->start);
+#endif
 }
 
 void
@@ -381,6 +401,11 @@ smlm_zephyr_watchdog_start(void)
 void
 smlm_zephyr_watchdog_feed(void)
 {
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	/* One before the loop would be followed by the first pass's. */
+	CHECK(!fed_in_pass);
+	fed_in_pass = true;
+#endif
 	fed = now;
 }
 
@@ -618,6 +643,23 @@ start_board(void)
 	return (WEXITSTATUS(status));
 }
 
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+static void
+stay(void *context)
+{
+	(void)context;
+}
+
+/* The mark as the start before leaves it. */
+static void
+leave_mark(smlm_slot_mark_kind_t kind, uint32_t number)
+{
+	const smlm_restart_t restart = { .mark = world->mark, .reset = stay };
+
+	smlm_restart_with_mark(&restart, kind, number);
+}
+#endif
+
 /* Starts the board until the computer is satisfied, or loses power. */
 static int
 command(goal_t goal, const uint8_t *image, uint32_t size, uint32_t cut_at)
@@ -627,6 +669,10 @@ command(goal_t goal, const uint8_t *image, uint32_t size, uint32_t cut_at)
 
 	world->goal = goal;
 	world->number = ++number;
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	if (goal != LISTEN)
+		leave_mark(SMLM_SLOT_MARK_KIND_LOAD, number);
+#endif
 	world->image = image;
 	world->size = size;
 	world->cut_at = cut_at;
@@ -650,6 +696,55 @@ holds(const uint8_t *image, uint32_t size)
 {
 	return (memcmp(world->slot + UNIT, image, size) == 0);
 }
+
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+smlm_image_t
+smlm_zephyr_app_image(void)
+{
+	return ((smlm_image_t){ .bytes = blink, .size = blink_bytes });
+}
+
+/* Whether a start, with whatever mark there is, runs the firmware's own program. */
+static bool
+runs_its_own(void)
+{
+	CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED && world->starts == 1);
+	return (world->none && !world->present && world->changes >= 8);
+}
+
+/* A loaded program is there for one start, and every other runs the firmware's own. */
+static void
+test_slot_in_ram(void)
+{
+	memset(world->slot, SMLM_SLOT_ERASED_BYTE, sizeof(world->slot));
+	memset(world->mark, 0xA5, sizeof(world->mark));
+	CHECK(runs_its_own() && "a first start");
+	CHECK(command(LOAD, nothing, nothing_bytes, 0) == SATISFIED);
+	/* The load start, and the one that its end brought. */
+	CHECK(world->starts == 2 && world->app && world->changes < 8);
+	CHECK(holds(nothing, nothing_bytes));
+	CHECK(runs_its_own() && "a whole program without the mark");
+
+	/* A program that is not whole is this start's all the same, and does not run. */
+	leave_mark(SMLM_SLOT_MARK_KIND_DONE, 1);
+	world->slot[UNIT] ^= 1;
+	CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED);
+	CHECK(world->present && world->damaged && world->changes == 0);
+
+	/* What asks for a load mode in words gets none. */
+	world->begs = true;
+	CHECK(runs_its_own() && world->asked && "a request");
+	world->begs = false;
+
+	CHECK(command(STOP, NULL, 0, 0) == SATISFIED && world->none);
+	leave_mark(SMLM_SLOT_MARK_KIND_DONE, 1);
+	CHECK(runs_its_own() && "a slot without a program");
+
+	CHECK(command(LOAD, nothing, nothing_bytes, 3) == UNPOWERED);
+	CHECK(runs_its_own() && "power lost in a load");
+	puts("a slot in RAM, and the firmware's own program");
+}
+#endif
 
 static void
 test_commands(void)
@@ -795,6 +890,10 @@ main(int argc, char *argv[])
 	world = mmap(NULL, sizeof(*world), PROT_READ | PROT_WRITE,
 	    MAP_SHARED | MAP_ANON, -1, 0);
 	CHECK(world != MAP_FAILED);
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	test_slot_in_ram();
+	return (0);
+#endif
 	test_commands();
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 	test_radio();

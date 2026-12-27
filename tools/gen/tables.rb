@@ -174,6 +174,46 @@ module Gen
   ENTRY = "spec/image/entry.dl"
   POLICY = "spec/budget/policy.dl"
 
+  # The app slot: the ready-made firmware reads its header and writes the
+  # report's lines; smlm writes the header and reads the lines. With it the
+  # loader over a serial port: its lines, and the mark that brings a start
+  # into it.
+  SLOT = Source.new(
+    spec: :slot, path: "spec/slot/loader.dl", uses: ["spec/slot/slot.dl"], languages: %w[c],
+    constants: %i[constant loader_constant loader_bound], texts: :text_constant,
+    enums: [EnumSource.new(relation: :slot_state, name: :name),
+            EnumSource.new(relation: :app_state, name: :name),
+            EnumSource.new(relation: :process_state, name: :name),
+            EnumSource.new(relation: :alphabet, name: :name),
+            EnumSource.new(relation: :form, name: :name),
+            EnumSource.new(relation: :line_kind, name: :name),
+            EnumSource.new(relation: :line_field, name: :id),
+            EnumSource.new(relation: :line_order, name: :id),
+            EnumSource.new(relation: :side, name: :name),
+            EnumSource.new(relation: :loader_alphabet, name: :name),
+            EnumSource.new(relation: :shape, name: :name),
+            EnumSource.new(relation: :loader_line, name: :name),
+            EnumSource.new(relation: :field_name, name: :name),
+            EnumSource.new(relation: :loader_line_field, name: :id),
+            EnumSource.new(relation: :brought_by, name: :name),
+            EnumSource.new(relation: :refusal, name: :name),
+            EnumSource.new(relation: :mark_kind, name: :name, key: :value),
+            EnumSource.new(relation: :reset_reason, name: :name),
+            EnumSource.new(relation: :start_mode, name: :name)],
+    layouts: :sized, encoders: true
+  )
+  # The same tables for the one board whose slot is RAM, a header of its own
+  # with what ram.dl adds to them: its place, its mark, how its button opens a
+  # load mode and how a start goes on. Every source of its firmware that reads
+  # the slot's tables has to be compiled with this header, since its numbers of
+  # the words are not those of the other one.
+  RAM_SLOT = SLOT.with(
+    path: "spec/slot/ram.dl", languages: %w[banglejs2],
+    uses: ["spec/slot/slot.dl", "spec/slot/loader.dl", "spec/slot/console_service.dl"],
+    enums: SLOT.enums + [EnumSource.new(relation: :program_source, name: :name),
+                         EnumSource.new(relation: :ram_start, name: :mark)]
+  )
+
   SOURCES = [
     Source.new(
       spec: :isa, path: "spec/isa/isa.dl", uses: [CODE_UNIT, PROGRAM_TEXT, OBJECT],
@@ -307,34 +347,8 @@ module Gen
       enums: [EnumSource.new(relation: :name_character, name: :sort)],
       layouts: false
     ),
-    # The app slot: the ready-made firmware reads its header and writes the
-    # report's lines; smlm writes the header and reads the lines. With it the
-    # loader over a serial port: its lines, and the mark that brings a start
-    # into it.
-    Source.new(
-      spec: :slot, path: "spec/slot/loader.dl", uses: ["spec/slot/slot.dl"], languages: %w[c],
-      constants: %i[constant loader_constant loader_bound], texts: :text_constant,
-      enums: [EnumSource.new(relation: :slot_state, name: :name),
-              EnumSource.new(relation: :app_state, name: :name),
-              EnumSource.new(relation: :process_state, name: :name),
-              EnumSource.new(relation: :alphabet, name: :name),
-              EnumSource.new(relation: :form, name: :name),
-              EnumSource.new(relation: :line_kind, name: :name),
-              EnumSource.new(relation: :line_field, name: :id),
-              EnumSource.new(relation: :line_order, name: :id),
-              EnumSource.new(relation: :side, name: :name),
-              EnumSource.new(relation: :loader_alphabet, name: :name),
-              EnumSource.new(relation: :shape, name: :name),
-              EnumSource.new(relation: :loader_line, name: :name),
-              EnumSource.new(relation: :field_name, name: :name),
-              EnumSource.new(relation: :loader_line_field, name: :id),
-              EnumSource.new(relation: :brought_by, name: :name),
-              EnumSource.new(relation: :refusal, name: :name),
-              EnumSource.new(relation: :mark_kind, name: :name, key: :value),
-              EnumSource.new(relation: :reset_reason, name: :name),
-              EnumSource.new(relation: :start_mode, name: :name)],
-      layouts: :sized, encoders: true
-    ),
+    SLOT,
+    RAM_SLOT,
     # Bluetooth for programs: the compiler lays out a project file's lines and
     # judges them, the board's check judges an image's bindings, and the
     # radio's driver makes the packets and the table and answers a phone.

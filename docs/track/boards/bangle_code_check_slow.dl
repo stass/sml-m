@@ -1,0 +1,13 @@
+item(id: :bangle_code_check_slow, title: "The check of the watch's linked firmware takes half an hour on one with the engine", severity: :medium) {
+  body(text: """
+    runtime/ports/zephyr/banglejs2_code.rb follows constants through every instruction of a
+    linked firmware. The trial firmwares take it seconds. A firmware of the board with the
+    engine, 158 KB of code and linked by hand from the ready-made sources, with a console that
+    does nothing, took it 35 minutes on an Intel Mac that did other work beside, and passed.
+    The ready-made firmware is held to this check (plan row J1.3e), so it has to be quicker
+    first. What it finds must stay what its seeds show.
+    """).
+  idea(name: :functions_in_order,
+       claim: "The walk takes the last place added first and passes each new value on by itself, so places behind the interpreter's jumps by table, which reach every instruction of their function, are walked again for each. Taking places in the order of their addresses, once each per round, ends within a minute. Settled by a profile of the check over such a firmware.",
+       verdict: :untested, evidence: "").
+}

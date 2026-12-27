@@ -86,8 +86,12 @@ if(CONFIG_SMLMICRO)
 	endforeach()
 
 	zephyr_library_named(smlmicro_glue)
-	zephyr_library_sources(glue/clock.c glue/fatal.c glue/flash.c
-	    glue/thread.c ${smlm_core_sources})
+	zephyr_library_sources(glue/clock.c glue/fatal.c glue/thread.c
+	    ${smlm_core_sources})
+	# A board whose slot is RAM has no range of flash but the firmware's.
+	if(NOT CONFIG_SMLMICRO_SLOT_IN_RAM)
+		zephyr_library_sources(glue/flash.c)
+	endif()
 	if(CONFIG_SMLMICRO_CONSOLE)
 		if(NOT CONFIG_UART_CONSOLE)
 			message(FATAL_ERROR "SMLMicro needs CONFIG_UART_CONSOLE, "
@@ -104,12 +108,21 @@ if(CONFIG_SMLMICRO)
 			    "SMLMICRO_SLOT_INCLUDE, the directory of the generated "
 			    "smlm_slot.h")
 		endif()
-		zephyr_library_sources(glue/slot.c glue/watchdog.c)
-		set(of_the_slot glue/slot.c)
+		# The board's choices: the slot's memory with the watchdog's feeder, and
+		# the console.  One that none of the sources makes leaves the firmware
+		# unlinked.
+		if(CONFIG_SMLMICRO_SLOT_IN_RAM)
+			set(of_the_slot glue/boards/banglejs2_ready.c)
+			zephyr_library_sources(${of_the_slot})
+			zephyr_library_compile_definitions(SMLM_ZEPHYR_SLOT_IN_RAM)
+		else()
+			zephyr_library_sources(glue/slot.c glue/watchdog.c)
+			set(of_the_slot glue/slot.c)
+		endif()
 		if(CONFIG_SMLMICRO_READY_UART)
 			zephyr_library_sources(glue/uart.c)
 			list(APPEND of_the_slot glue/uart.c)
-		else()
+		elseif(CONFIG_SMLMICRO_READY_USB)
 			zephyr_library_sources(glue/usb.c)
 		endif()
 		# The generated header is of the runtime's language, not Zephyr's.
@@ -118,7 +131,7 @@ if(CONFIG_SMLMICRO)
 		set_property(SOURCE ${of_the_slot} APPEND PROPERTY
 		    INCLUDE_DIRECTORIES ${SMLMICRO_SLOT_INCLUDE})
 		# The Dongle's delivered loader has RAM of its own at a restart.
-		if(CONFIG_SOC_NRF52840)
+		if(CONFIG_SOC_NRF52840 AND NOT CONFIG_SMLMICRO_SLOT_IN_RAM)
 			zephyr_linker_sources(SECTIONS glue/mark.ld)
 		endif()
 	endif()
@@ -196,6 +209,8 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/boards/nrf54l15.c
 		    glue/boards/nrf54l15_start.c)
 		zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nrf54l15)
+	elseif(CONFIG_BOARD_BANGLEJS2)
+		# Its sources are above, beside the first code and with the slot.
 	elseif(CONFIG_SOC_NRF52840)
 		zephyr_library_sources(glue/boards/nrf52840.c)
 		zephyr_library_include_directories(

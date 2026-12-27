@@ -579,7 +579,8 @@ app-images: image-tools
 	    examples/marble/marble.sml '$(dir $(APP_IMAGES))microbit_marble.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
-	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word
+	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word \
+	    zephyr_ready_banglejs2 zephyr_ready_banglejs2_seed_unmarked_slot
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
 	    '$(DONGLE_ARENA)'

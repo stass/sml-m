@@ -41,28 +41,44 @@ config SMLMICRO_CONSOLE_UNSENT
 
 config SMLMICRO_READY
 	bool "The ready-made firmware, which is given programs over its console"
-	select FLASH
-	select FLASH_MAP
-	select WATCHDOG
-	select SERIAL
+	select FLASH if !BOARD_BANGLEJS2
+	select FLASH_MAP if !BOARD_BANGLEJS2
+	select WATCHDOG if !BOARD_BANGLEJS2
 	help
 	  The glue of the slot of a loaded program, of the watchdog and of the
 	  console, which the devicetree names smlm_console.  The slot is
-	  slot1_partition.
+	  slot1_partition.  On the Bangle.js 2 the slot is RAM, the watchdog is
+	  the one that the maker's loader started, and the console is a service
+	  over Bluetooth.
 
 if SMLMICRO_READY
+
+config SMLMICRO_SLOT_IN_RAM
+	def_bool BOARD_BANGLEJS2
+	help
+	  A loaded program lives in RAM for one start, and every other start runs
+	  the program that the firmware's build links in.  Nothing that writes
+	  flash is linked.
 
 choice
 	prompt "What the console is"
 
+config SMLMICRO_READY_BLUETOOTH
+	bool "A Bluetooth service of the firmware's own"
+	depends on SMLMICRO_SLOT_IN_RAM
+
 config SMLMICRO_READY_USB
 	bool "A USB serial device of the firmware's own"
+	depends on !SMLMICRO_SLOT_IN_RAM
+	select SERIAL
 	select UART_INTERRUPT_DRIVEN
 	select UART_LINE_CTRL
 	select USB_DEVICE_STACK_NEXT
 
 config SMLMICRO_READY_UART
 	bool "A UART to a chip of the board's that is one"
+	depends on !SMLMICRO_SLOT_IN_RAM
+	select SERIAL
 	select UART_ASYNC_API
 
 endchoice

@@ -37,6 +37,14 @@ class TestReady < Minitest::Test
   def test_pdk = assert_passes("zephyr_ready_nrf54l15", PDK)
   def test_microbit = assert_passes("zephyr_ready_microbit", MICROBIT)
 
+  # The images are the Dongle's: the firmware's own program is its blink example.
+  def test_banglejs2 = assert_passes("zephyr_ready_banglejs2", DONGLE)
+
+  # A whole program that no load put there for this start is run.
+  def test_seed_unmarked_slot
+    assert_refused("zephyr_ready_banglejs2_seed_unmarked_slot", 'runs_its_own() && "a whole program without the mark"')
+  end
+
   # An installation leaves the program of the firmware before it.
   def test_seed_not_installed = assert_refused("zephyr_ready_seed_not_installed", "world->none && world->changes == 0")
 

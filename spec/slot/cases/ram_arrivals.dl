@@ -1,9 +1,9 @@
 # Lines as they arrive at a load start of the board whose slot lies in RAM.
 
-arrival(id: :largest, chip: :banglejs2, mine: 7, begun: 0, length: 0, have: 0, line: :begin, number: 7, spelled: 1, offset: 0, bytes: 65280).
+arrival(id: :largest, chip: :banglejs2, mine: 7, begun: 0, length: 0, have: 0, line: :begin, number: 7, spelled: 1, offset: 0, bytes: 65024).
 expected_verdict(arrival: :largest, verdict: :taken).
 
-arrival(id: :one_too_long, chip: :banglejs2, mine: 7, begun: 0, length: 0, have: 0, line: :begin, number: 7, spelled: 1, offset: 0, bytes: 65281).
+arrival(id: :one_too_long, chip: :banglejs2, mine: 7, begun: 0, length: 0, have: 0, line: :begin, number: 7, spelled: 1, offset: 0, bytes: 65025).
 expected_verdict(arrival: :one_too_long, verdict: :too_long).
 
 # A frame of any length: the memory has no write blocks.

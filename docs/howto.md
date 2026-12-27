@@ -4897,6 +4897,11 @@ Run from repo root.
   `ruby tools/board/banglejs2_rehearsal.rb --firmware BUILD/zephyr --record FILE [--cases LIST]`; it
   says what to press + see; test beside it. A file's number at 0x1FFC is in each line of the firmware's. Zephyr's own Dongle board file writes the configuration
   memory (`board.c`): never use it for such a file.
+  Ready-made firmware: glue = `CONFIG_SMLMICRO_SLOT_IN_RAM` (the board's) -> `glue/boards/banglejs2_ready.c`
+  (slot + mark in the devicetree's `slot_ram`, `mark_ram`, outside the linked RAM; the feeder; a start by
+  the mark alone) in place of `flash.c`, `slot.c`, `watchdog.c`; which program a start runs =
+  `zephyr/ram_start.c`; the firmware's own = `app_image.h`. No console glue yet -> does not link. Tests:
+  ctest `zephyr_banglejs2_ready`; `zephyr_ready_banglejs2` in `host/test_ready.rb` (`make app-images`).
 * nRF52840 Dongle: `make zephyr-dongle BUILD=DIR` (needs fetch-zephyr,
   ARM_TOOLCHAIN) -> `BUILD/zephyr/dongle_blink.hex` (LD1) + `dongle_colors.hex`
   (LD2 fades; one: `zephyr-dongle-colors`), to load with Nordic's
@@ -5433,8 +5438,11 @@ Run from repo root.
   `state_line()` in the reader and the writer in `fuzz_slot.c`; a change
   of place, capacity or header raises `format`, one of the lines does not. The Bangle.js 2's slot in
   RAM, its starts, the button's hold + its console's Bluetooth identifiers: `spec/slot/ram.dl` +
-  `console_service.dl` (kept from images by `spec/bluetooth/console.dl`), in NO generated table until
-  its firmware is built (plan J1.3c, J1.3d). The loader over a
+  `console_service.dl` (kept from images by `spec/bluetooth/console.dl`), rendered w/ the tables of the
+  two other files by `gen.rb banglejs2 DIR` into that board's OWN `smlm_slot.h` (build: `gen/banglejs2/`;
+  numbers of `brought_by` differ from `gen/c/`'s). Every source of its firmware that reads the slot's
+  tables: that directory BEFORE `gen/c` + library `smlm_banglejs2_slot` in place of `smlm_slot`, which
+  also brings `SMLM_ZEPHYR_SLOT_IN_RAM` + the watchdog's period. The loader over a
   serial port (request, frames, answers, states, mark, deadline):
   `spec/slot/loader.dl`, read with `slot.dl`, rendered into the same
   `smlm_slot.h`. Its lines, both ways, one reader + writer for board and

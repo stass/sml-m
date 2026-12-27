@@ -263,6 +263,23 @@ class TestGen < Minitest::Test
     end
   end
 
+  # The board whose slot is RAM has a header of its own, and what it adds to the
+  # slot's tables is in no other board's.
+  def test_a_header_for_the_slot_in_ram
+    Dir.mktmpdir do |tmp|
+      headers = %w[c banglejs2].map do |language|
+        generate(language, File.join(tmp, language))
+        File.read(File.join(tmp, language, "smlm_slot.h"))
+      end
+      assert_equal %w[.gitignore smlm_slot.h], Dir.children(File.join(tmp, "banglejs2")).sort
+      %w[SMLM_SLOT_BANGLEJS2_MARK_ADDRESS SMLM_SLOT_HOLD_MS SMLM_SLOT_BROUGHT_BY_BUTTON SMLM_SLOT_RAM_START_LIST].each do |name|
+        assert_equal [false, true], headers.map { _1.include?(name) }, name
+      end
+      formats = headers.map { _1[/^#define\tSMLM_SLOT_FORMAT\s+(\S+)$/, 1] }
+      assert_equal formats.first, formats.last
+    end
+  end
+
   # A directory with a plain `*` .gitignore belongs to someone else.
   def test_refuses_a_directory_it_does_not_own
     Dir.mktmpdir do |tmp|

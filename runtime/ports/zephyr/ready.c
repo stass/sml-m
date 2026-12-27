@@ -16,7 +16,9 @@
  * a reset by software, and every reset of this firmware's own leaves a word that such
  * a start lacks.  A start that the loader brought so clears the slot and restarts.
  *
- * Whatever hangs or halts, the watchdog's reset leads to the load mode.
+ * Whatever hangs or halts, the watchdog's reset leads to the load mode, but where the
+ * slot is RAM: the board then counts every start as one by software, so that the mark
+ * alone says which way it takes.
  *
  * SMLM_READY_BOARD is the board's name, and SMLM_READY_RELEASE the version.
  * Seed: SMLM_ZEPHYR_SEED_NOT_INSTALLED takes no start for an installation's.

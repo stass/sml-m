@@ -8,7 +8,8 @@
  * The normal mode of the ready-made firmware: the engine with the program in the
  * slot, the radio that the program asked for, in a firmware with the radio's driver,
  * SMLM_ZEPHYR_BLUETOOTH, and the report on the console, which is read for the one line
- * that asks for the load mode.
+ * that asks for the load mode.  Where the slot is RAM, SMLM_ZEPHYR_SLOT_IN_RAM, the
+ * program can be the firmware's own instead (ram_start.h), and nothing is read.
  *
  * Seeds: a second after the start, SMLM_ZEPHYR_SEED_FAULT has the loop hang and
  * SMLM_ZEPHYR_SEED_HALT has the processor fault.
@@ -19,6 +20,9 @@
 #endif
 #include "loader.h"
 #include "pins.h"
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+#include "ram_start.h"
+#endif
 #include "report.h"
 #include "serve.h"
 #include "smlm_kinds.h"
@@ -35,7 +39,13 @@ static smlm_request_reader_t	reader;
 void
 smlm_ready_serve_received(const uint8_t *bytes, size_t count)
 {
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	/* A request opens no load mode on such a board. */
+	(void)bytes;
+	(void)count;
+#else
 	smlm_request_reader_take(&reader, bytes, count);
+#endif
 }
 
 #ifdef SMLM_ZEPHYR_BLUETOOTH
@@ -69,7 +79,7 @@ say(smlm_ready_report_t *report, uint64_t now)
 	} while (taken == count);
 }
 
-/* The engine for the program in the slot, with all the memory that is left. */
+/* The engine for the program of this start, with all the memory that is left. */
 static smlm_engine_t *
 engine_of(const smlm_zephyr_range_t *range, const smlm_config_t *config)
 {
@@ -107,9 +117,16 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 	if (!smlm_ready_config(arena.bytes, smlm_kinds_table,
 	    SMLM_KINDS_COUNT, &smlm_board, &config))
 		smlm_ready_fail();
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	start = smlm_ready_ram_start(&slot, number);
+#else
 	start = smlm_ready_start(slot.base, slot.unit_bytes,
 	    slot.base + slot.unit_bytes, slot.capacity);
+#endif
+#ifndef SMLM_ZEPHYR_SLOT_IN_RAM
+	/* There no code feeds before the loop, which this start may not come to. */
 	smlm_zephyr_watchdog_feed();
+#endif
 	if (start.image.bytes != NULL) {
 		engine = engine_of(&arena, &config);
 		err = smlm_ready_load(engine, &start.image);
