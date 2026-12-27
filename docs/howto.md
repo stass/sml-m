@@ -4550,11 +4550,15 @@ Run from repo root.
 * Cortex-M33 build (`runtime/ports/nrf54l15/`):
   `make check C=nrf54l15 BUILD=DIR CC=<clang> ARM_TOOLCHAIN=<ATfE root>`
   -> RT archive for `-mcpu=cortex-m33 -mfpu=fpv5-sp-d16
-  -mfloat-abi=hard` (`toolchain.cmake`) under `DIR/runtime/nrf54l15` +
+  -mfloat-abi=hard` (`toolchain.cmake` over `ports/cortex-m33/options.cmake`) under
+  `DIR/runtime/nrf54l15` +
   link check under all three strategies (musttail builds here; the port
   refuses a configure offering fewer). Core fact `SMLM_CORE_SQRT` `single` (FPU w/o
   double precision): FSQRT64 = own `smlm_soft_sqrt64`, FSQRT stays
   `vsqrt.f32` (`none`: both own, also for an FPU w/o the instruction, as the ESP32-S3's).
+  Core's part, for every port or chip w/ an M33 = `ports/cortex-m33/`: `core.cmake`
+  (dispatch strategies, link check, step code, qualification); stack limit + FPU
+  modes at the start = `arm-m/mainline.h`.
   `float_helpers.txt` = the 13 `__aeabi_d*`/`f2d`/`i2d` real helpers;
   qualified on QEMU `mps2-an505` (Cortex-M33 w/ SP FPU, Secure; `an505.ld`:
   code at 0x10000000 where VTOR_S points, stack in SRAM 0x30000000) by
@@ -5020,7 +5024,7 @@ Run from repo root.
 * RP2040 firmware (`runtime/ports/rp2040/`, in `check-rp2040`, build only):
   `startup.c` (3 phases: flash-resident watchdog rule + crystal, copy to
   SRAM, then SDK clocks/PLL + MPU guard), `rp2040.ld` (stage 2, vectors,
-  `.boot` in flash; stack at SRAM start; `.witness` = startup.c's
+  `.boot` in flash; stack at SRAM start; `.witness` = `chip_start.h`'s
   `smlm_rp2040_witness` at 0x20040000), `test_seeds.c` (one ELF per
   `SMLM_RP2040_CASE_<name>`; probes `clocks`, `flash_probe`), pico-sdk
   `clocks.c` + `pll.c` compiled from the fetched tree. Seed startups =

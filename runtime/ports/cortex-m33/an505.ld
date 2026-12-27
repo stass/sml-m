@@ -4,7 +4,7 @@
  * The memory of QEMU's mps2-an505 machine, a Cortex-M33 that starts in the
  * Secure state with its vector table at 0x10000000: the Secure alias of the
  * first SSRAM for code and of the IoT Kit's SRAM, one bank of 32 KB, for
- * the stack.  This is where the firmware that qualifies the port's
+ * the stack.  This is where the firmware that qualifies the core's
  * floating-point helpers runs, placed by the sections script it is linked
  * with.
  */

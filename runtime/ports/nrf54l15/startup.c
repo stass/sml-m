@@ -46,6 +46,7 @@
 #include "nrf54l_erratas.h"
 
 #include "fault.h"
+#include "mainline.h"
 #include "nrf54l15.h"
 #include "nrf54l15_grtc.h"
 
@@ -97,14 +98,6 @@ enum {
 /* All of the chip's RAM, whatever part of it the link uses. */
 #define	SMLM_NRF54L15_RAM_BASE	0x20000000u
 #define	SMLM_NRF54L15_RAM_LAST	0x2003ffffu
-
-/*
- * The mode fields of FPSCR and FPDSCR, at the same bits in both:
- * alternative half precision (AHP), default NaN (DN), flush-to-zero (FZ)
- * and the rounding mode (RMode).  Zero in each is IEEE 754's behavior.
- */
-#define	SMLM_NRF54L15_FPSCR_MODES	(FPU_FPDSCR_AHP_Msk | \
-	FPU_FPDSCR_DN_Msk | FPU_FPDSCR_FZ_Msk | FPU_FPDSCR_RMode_Msk)
 
 typedef void (*smlm_nrf54l15_vector)(void);
 
@@ -200,20 +193,6 @@ quiesce(void)
 	__ISB();
 }
 
-/*
- * The modes the runtime relies on: rounding to nearest, subnormals kept,
- * NaNs propagated, IEEE half precision.  FPSCR gets them for the reset
- * code and the engine thread, FPDSCR for every handler, whose new context
- * takes its modes from it.  SystemInit has enabled the FPU.
- */
-static void
-fpu_modes(void)
-{
-	FPU->FPDSCR &= ~SMLM_NRF54L15_FPSCR_MODES;
-	__set_FPSCR(__get_FPSCR() & ~SMLM_NRF54L15_FPSCR_MODES);
-	__ISB();
-}
-
 /* Starts both crystals and keeps them running; reports which started. */
 static void
 crystals(smlm_nrf54l15_boot_t *boot)
@@ -284,11 +263,7 @@ smlm_nrf54l15_reset(void)
 {
 	smlm_nrf54l15_boot_t boot = { 0 };
 
-	/*
-	 * MSPLIM: a push below the limit raises a stack-overflow fault
-	 * before it writes.  First, so it guards everything after.
-	 */
-	__asm__ volatile ("msr msplim, %0" : : "r"(smlm_nrf54l15_stack_limit));
+	smlm_arm_m_limit_main_stack(smlm_nrf54l15_stack_limit);
 	__asm__ volatile ("cpsid i" : : : "memory");
 	/* On when the path is entered again, and the loop is written below. */
 	MPU->CTRL = 0;
@@ -301,7 +276,8 @@ smlm_nrf54l15_reset(void)
 	NRF_POWER_S->TASKS_CONSTLAT = 1;
 
 	quiesce();
-	fpu_modes();
+	/* SystemInit has enabled the FPU. */
+	smlm_arm_m_set_float_modes();
 
 	crystals(&boot);
 	smlm_nrf54l15_clock_start();

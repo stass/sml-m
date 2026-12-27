@@ -1,5 +1,5 @@
 # The floating-point helpers that the runtime archive references as
-# toolchain.cmake builds it for the Cortex-M33, whose FPU computes f32 alone:
+# options.cmake builds it for the Cortex-M33, whose FPU computes f32 alone:
 # the compiler-rt of Arm Toolchain for Embedded 23.1.0, multilib
 # armv8m.main_hard_fp_unaligned_size, computes every real step through
 # them.  The link check admits these, each only while it is marked
