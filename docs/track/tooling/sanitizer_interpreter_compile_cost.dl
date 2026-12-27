@@ -6,8 +6,12 @@ item(id: :sanitizer_interpreter_compile_cost, title: "A sanitizer compile of the
     (microml 1ceab7b0), so 34 of them swapped on a host of 96 GB and one took up to 865 s.
     AddressSanitizer's stack-safety analysis is the cost; the build turns it off, which checks
     more accesses and none less.
+
+    It grew back: one compile takes 8 to 8.5 GB again (clang 23, Mac and FreeBSD, tree
+    c0bd44cbf's parents), and two sanitizer runs at once took all of a host of 256 GB four times
+    in a day, which killed compilers of ours. The flag is still passed, so the cause is another.
+    To find out: which commit it came with, and what of the interpreter clang holds at -O0.
     """).
   tag(name: :tooling).
   idea(name: :no_stack_safety_analysis, claim: "Without clang's stack-safety analysis the sanitizer compile of the interpreter takes about the memory and time it took before", verdict: :implemented, evidence: "1.4 GB and 13 s of user time, 32 s elapsed, against 5 to 7 GB, 50 s and 865 s elapsed for the same source, on a loaded host (records:measurements/2026-12-23-fast-paths-together.md@0e5f539).").
-  closed(as: :done, note: "runtime/CMakeLists.txt passes -asan-use-stack-safety=0 in the sanitizer build.").
 }
