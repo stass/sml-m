@@ -19,5 +19,8 @@ item(id: :trace_spec_lags_devices, title: "spec/trace lags design 13: the two ta
     (specs_lag_parameter_of_bytes_and_setting, whose forms spec/image and spec/budget state): the
     trace takes them in M9a.8 too. Until then runtime/test/runner_devices.c gives an image with
     settings no devices.
+    Design 14 adds the bytes that an entry states for a place to the facts of the board's table
+    that the environment's digest covers; until a trace states that digest
+    (trace_manifest_digest_unset) a replay says nothing of what a load reserved for its devices.
     """).
 }

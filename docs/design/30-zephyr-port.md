@@ -244,6 +244,8 @@ Bluetooth's kinds and their names are not designed here. This is what any such d
 - **A full ring or a full driver's storage** under a peer that sends faster than a program takes: a counted loss or a refusal, as for any device.
 - **A settings write that fails** is Zephyr's host's to report; the engine is unaffected.
 
+**Retirement.** The port's quiet is the retirement of section 13, "A place's storage", for each of its units, since their places lie in the arenas. The I2C unit drops its clients once it is quiet behind an engine's resets, and a bus that the engine at hand never configured is not looked at. A measurement of the temperature that is under way is part of the port's quiet: the thread's work has ended before the port answers yes. The radio is retired as "What the port offers a radio stack" says, and only once Zephyr's host keeps no address of a characteristic's place.
+
 ## Security
 
 Section 3's trust model is unchanged, and so is section 24's for the board: one image, one trust domain. Two things are added.

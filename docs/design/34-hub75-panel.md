@@ -70,6 +70,8 @@ The bound is counted from the moment the list stopped, and includes the age of w
 
 The driver's handler runs on the engine's core and posts as section 30 says, for the DMA's error and for the ends of a list between a `show` and its proof. The loop's look reads the DMA's status and waits for nothing. The table of "Dark without a holder" is the failure table.
 
+**The end of an engine.** The DMA walks the shown frame's list by itself, so a port that has turned its interrupts off has stopped nothing. The panel's unit is retired (section 13, "A place's storage") only when the block's stop has returned, which it does once both channels rest. A reset that waits for a show's proof gets the proof or stops without it: the port leaves the proof's interrupt on until the stop has run, and calls the machine quiet only then. On those terms the two frames are the panel's place, reserved with the program that names the panel (tracker `rp2350_panel_dma_outlives_quiet`).
+
 ## Security
 
 Through the panel a program can show any picture and ask for a frame at every refresh, which the refresh paces. It cannot write outside its frame, name a transfer or a pad, or leave the panel lit behind it; the entry refuses another length or end, and an order with white. A full white panel draws more than a USB port gives, and a program can show one at every start. That is the supply's, and `Color.dim` holds no hostile program to less (section 29); what the chip does when its supply falls is section 33's.

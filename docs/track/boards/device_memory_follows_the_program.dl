@@ -1,12 +1,18 @@
 item(id: :device_memory_follows_the_program, title: "No kind of device, no driver and no library costs a program memory unless the program names it", severity: :medium) {
   tag(name: :design).
-  asks(question: "May a part's line in the project file state the size of its room, as room = 1024? Recommended: not in 0.1. Design 13 lets a place's size follow a parameter, as a strip's frame follows pixels, so the key would add no mechanism; it would lengthen the longest turn of the bus for every holder, and no part that was read needs more than 65 bytes. It is wanted when a display's library sends long runs.").
   body(text: """
     The owner's words, 27 December 2026: "maybe we make it so if you don't include/use SPI lib,
     memory isn't taken", and "likewise for other libraries/drivers". Design 13, "A place's
     storage", is the rule: what a driver keeps for one device is reserved by the load that binds
     the device, from the memory of the app that asked, and no driver's C declares it. Plan
-    section W2 converts the kinds that exist; SPI is built so from W1.3.
+    section W2 converts the kinds that exist; SPI is built so from W1.3, which needs W2.4 and W2.5.
+    Stated exactly: a program pays in arena bytes for the devices that it names and for no other.
+    What a firmware is built with (code in SRAM, a unit's state, the ready flags, its own units)
+    is the firmware's, paid by its promise and listed for each driver; no threshold decides it.
+    The owner's answer of 27 December 2026: a part's line does not state the size of its room in
+    0.1 (no room = 1024). Design 13, "Alternatives considered", has the reasons: the key would add
+    no mechanism, it would lengthen the longest turn of the bus for every holder, and no part
+    that was read needs more than 65 bytes. It is wanted when a display's library sends long runs.
     Libraries in SM keep the rule already (design 37): blink builds to 280 bytes alone and with
     seven unused libraries named, with one SHA-256, and to 304 with two functions of button used.
     What a library costs unused is build time, since its top-level values are evaluated.
@@ -35,11 +41,19 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     size, so a row there raises the figure by what it freed.
     Not measured: the RP2350's boards, the panel's planes among them, and the Alif board.
     The record of these figures is owed to the records repo with plan row W2.1.
+    The record of what is bound is the largest single cost: on the KB2040 50 rows of 52 bytes and
+    65 values of 8, about 3.1 KB, computed from the board's table and the row's layout and not
+    measured. Design 13 reserves a row with its binding; W2.3 builds that and W2.1 measures.
+    Estimates, not measurements: the KB2040's arena behind the conversion, 169,400 bytes, which
+    assumes that code, static data and the link's padding stay as they are; and SPI's cost.
+    A floor alone proves too little, since a new static room hides behind what a row freed: each
+    row compares three figures, the RAM outside the arena, the engine's tables in it and what is
+    left to a program (design 13, "Verification").
     The public header states that a device's state lies outside every arena, and smlm_init
-    refuses one inside; both lag behind design 13 until W2.1, which also reads spec/budget and
-    spec/ownership for the same statement.
+    refuses one inside; both lag behind design 13 until W2.11, and W2.2 brings spec/budget and
+    spec/ownership to the same statement.
   """).
   idea(name: :rooms_in_the_app, claim: "Rooms taken from the app's reservation give a program that names no bus at least 768 bytes back on the RP2040, for less code in RAM than that; a build of the SPI driver both ways and its link maps settle it", verdict: :untested, evidence: "").
-  idea(name: :record_rows_by_load, claim: "The record of what is bound, sized by the board's table, takes about 2.8 KB of the KB2040's arena from a program that names nothing (49 rows of 48 bytes and their values, computed); reserving a binding's row with its place gives it back. The engine's tables under each ready-made board's table against a table of one entry settle it", verdict: :untested, evidence: "").
+  idea(name: :record_rows_by_load, claim: "The record of what is bound, sized by the board's table, takes about 3.1 KB of the KB2040's arena from a program that names nothing (50 rows of 52 bytes and 65 values of 8, computed); reserving a binding's row with its place gives it back. The engine's tables under each ready-made board's table against a table of one entry settle it", verdict: :untested, evidence: "").
   idea(name: :bluetooth_table_as_places, claim: "The table of attributes and the worker's stack of the Zephyr boards' Bluetooth, 5,416 bytes, can be made for the program that names a characteristic; design 31 read for what Zephyr's host keeps an address of settles it", verdict: :untested, evidence: "").
 }

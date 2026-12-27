@@ -1,0 +1,23 @@
+item(id: :rp2350_panel_dma_outlives_quiet, title: "The RP2 port can call the machine quiet while the panel's DMA still walks its frames", severity: :medium) {
+  body(text: """
+    Read in the code, not run. smlm_rp2_quiesce (runtime/ports/rp2/clock.c) turns off every
+    interrupt line but the console's, the strips' generators' and the I2C bus's, the panel's
+    DMA line among those turned off, and smlm_rp2_quiet reads the timer and the lines alone.
+    A strip's reset that comes while a frame is out waits for that frame's end before it makes
+    the strip dark, and the panel's end of a frame is the proof that its DMA line's handler
+    gives (runtime/ports/pins/hub75.c, smlm_hub75_interrupted). So an engine that is given up
+    while a show awaits its proof leaves the reset waiting for an interrupt that is off: the
+    DMA goes on round its list, the panel keeps the last picture against design 34's "Dark
+    without a holder", and the port answers quiet. smlm_hub75_block_stop does stop both
+    channels and returns only when they rest; nothing calls it on this path.
+    Today the two frames are static storage of the firmware, so no memory of a program or of
+    a later engine is read. Design 13 makes them the panel's place in an arena, and then a
+    port that answers quiet here would let the DMA send another engine's memory to the panel:
+    plan row W2.9 mends the port first and moves the frames behind that. Design 34,
+    "Concurrency and failure", and design 14, "Quiescence", state the rule.
+    Done when the port calls the machine quiet only behind the block's confirmed stop, with a
+    test that gives an engine up while a show awaits its proof, on a host over the block's
+    model and on the board, and a seed that leaves the DMA running.
+  """).
+  idea(name: :quiet_reads_the_dma, claim: "An engine given up while a panel's show awaits its proof leaves the DMA running and smlm_rp2_quiet true; a host test over the block's model that gives the engine up between a show and its proof, then reads the channels and the port's quiet, settles it", verdict: :untested, evidence: "").
+}
