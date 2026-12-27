@@ -9,7 +9,8 @@
 # runtime's build found, and as the runtime's C23; and kinds/firmware.c, linked
 # with the runtime and the fake, runs.  kinds/radio.c reads the table of a kind
 # with strings of bytes and of one that may be a setting; no engine is made of
-# that table.  Then COUNT random declarations, which
+# that table.  kinds/part.c reads the table of a kind with a pad, which the engine
+# takes.  Then COUNT random declarations, which
 # SAMPLES writes from SEED, are each written and compiled with clang as C99.
 #
 # A declaration that is refused, and one that a file to write would replace,
@@ -56,6 +57,9 @@ class KindsCheck
     radio = write("radio", %w[radio])
     compile("the kinds of the radio", radio)
     program("radio", radio)
+    part = write("part", %w[part])
+    compile("the kinds of the part", part)
+    program("part", part)
   end
 
   # What is refused writes nothing, and replaces nothing: neither an input, the

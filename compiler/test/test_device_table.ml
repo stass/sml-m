@@ -25,14 +25,37 @@ let named_text =
    parameters = { channel = { type = \"u8\" }, text = { type = \"bytes\", least = 0, greatest = 29 } }\n\
    operations = { clear = { form = \"call\", price = 1 } }\n"
 
+(* A kind told apart by the pad that a line names. *)
+let part_text =
+  "structure = \"Part\"\n\
+   [kind.device]\n\
+   ends = [\"finish\"]\n\
+   default_end = \"finish\"\n\
+   identity = [\"select\"]\n\
+   parameters = { select = { type = \"pad\", end = \"high\" }, mode = { type = \"u8\", greatest = 3, \
+   default = 0 } }\n\
+   operations = { probe = { form = \"call\", price = 1 } }\n"
+
 let kinds =
-  match Kinds.with_product [ ("bus.toml", kinds_text); ("radio.toml", named_text) ] with
+  match
+    Kinds.with_product
+      [ ("bus.toml", kinds_text); ("radio.toml", named_text); ("part.toml", part_text) ]
+  with
   | Ok kinds -> kinds
   | Error reason -> failwith reason
 
 let device kind field : Process_entry.device = { field; kind }
 let pin = device "Pin.output"
 let bus = device "Bus.device"
+let part = device "Part.device"
+
+(* The line that a refusal of the device x of that kind says to write. *)
+let part_line =
+  "write x = { at = \"NAME\", select = \"SELECT\" }, where NAME is the name that the board prints beside \
+   it, such as D7 or I2C0, and SELECT is such a name of the output pin that is wired to it"
+
+let unprinted = " is no name that a board prints, which has 1 to 31 letters, digits and marks of ASCII and no blank: "
+
 let radio_refusal at =
   at ^ ": [[process]] the entry of the class a takes a device r of the kind Radio.name, whose parameter \
         text is a string of bytes, which no line of [devices] can state"
@@ -81,6 +104,13 @@ let asks () =
   is "a table of the name alone" "led = { at = \"D7\" }" [ ("led", released "D7") ];
   is "a table under a header" "[devices.led]\nat = \"D7\"" [ ("led", released "D7") ];
   is "the longest name" ("led = \"" ^ String.make 31 '~' ^ "\"") [ ("led", released (String.make 31 '~')) ];
+  let on_pad select mode : Container.request =
+    { device = "SPI"; values = [ Number mode; Text select ]; end_policy = 1 }
+  in
+  is "a pad by its name"
+    ~classes:[ ("a", [ part "x"; part "y" ]) ]
+    "x = { at = \"SPI\", select = \"D7\" }\ny = { select = \"D8\", mode = 3, at = \"SPI\" }"
+    [ ("x", on_pad "D7" 0); ("y", on_pad "D8" 3) ];
   let classes = [ ("a", [ bus "x"; bus "y" ]); ("b", [ pin "led'" ]) ] in
   (* The parameters are address, fast, offset and pull, a word by its place among
      down, none and up. *)
@@ -129,6 +159,21 @@ let refusals =
        table with a key led: add [devices] and under it " ^ led_line );
     ( "a device whose kind has a string of bytes", Some [ ("a", [ device "Radio.name" "r" ]) ],
       table "r = { at = \"RADIO\", channel = 1, text = \"lamp\" }", radio_refusal "5:1" );
+    ( "a pad left out", Some [ ("a", [ part "x" ]) ], table "x = \"SPI\"",
+      "2:1: [devices] x states no select, a parameter without a default of Part.device: " ^ part_line );
+    ( "a pad that is no text", Some [ ("a", [ part "x" ]) ], table "x = { at = \"SPI\", select = 7 }",
+      "2:19: [devices] x select is not the name of a pad: " ^ part_line );
+    ( "a pad of no name", Some [ ("a", [ part "x" ]) ], table "x = { at = \"SPI\", select = \"\" }",
+      "2:19: [devices] x select: \"\"" ^ unprinted ^ part_line );
+    ( "a pad with a blank", Some [ ("a", [ part "x" ]) ], table "x = { at = \"SPI\", select = \"D 7\" }",
+      "2:19: [devices] x select: \"D 7\"" ^ unprinted ^ part_line );
+    ( "a pad of 32 bytes", Some [ ("a", [ part "x" ]) ],
+      table ("x = { at = \"SPI\", select = \"" ^ String.make 32 'a' ^ "\" }"),
+      "2:19: [devices] x select: \"" ^ String.make 32 'a' ^ "\"" ^ unprinted ^ part_line );
+    ( "two parts with one pad", Some [ ("a", [ part "x"; part "y" ]) ],
+      table "x = { at = \"SPI\", select = \"D7\" }\ny = { at = \"SPI\", select = \"D7\", mode = 1 }",
+      "3:1: [devices] y: x has the device \"SPI\" already: write another name or another select for one of \
+       the two" );
     ( "such a device without a table", Some [ ("a", [ device "Radio.name" "r" ]) ], "", radio_refusal "3:1" );
     ("the table is a value", None, "devices = 7\n", "1:1: devices is not a [devices] table");
     ( "a number for a name", None, table "led = 7",

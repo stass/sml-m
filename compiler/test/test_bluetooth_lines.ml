@@ -604,7 +604,7 @@ let answered text =
     | Flag, Number number -> number = 0 || number = 1
     | Integers { least; greatest; _ }, Number number -> least <= number && number <= greatest
     | Bytes { least; greatest }, Text text -> least <= String.length text && String.length text <= greatest
-    | Words _, _ | (Flag | Integers _), Text _ | Bytes _, Number _ -> false
+    | (Words _ | Pad _), _ | (Flag | Integers _), Text _ | Bytes _, Number _ -> false
   in
   let is_whole kind (request : Container.request) =
     let kind = Device_kind.named kinds kind in

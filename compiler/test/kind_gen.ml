@@ -58,7 +58,7 @@ let default_gen (values : Kind.values) =
   | Flag -> Gen.option (Gen.int_range 0 1)
   | Integers { least; greatest; _ } -> Gen.option (Gen.int_range least greatest)
   | Words words -> Gen.option (Gen.int_range 0 (List.length words - 1))
-  | Bytes _ -> Gen.pure None
+  | Bytes _ | Pad _ -> Gen.pure None
 
 let bytes_gen =
   Gen.(
@@ -72,7 +72,9 @@ let parameter_gen parameter : Kind.parameter Gen.t =
           (fun words -> Kind.Words words)
           (some_of ~least:1 [ "Up"; "down"; "int"; "a_b" ] >>= shuffle_list);
         oneof_list [ Types.I8; I16; I32; U8; U16; U32 ] >>= integers_gen;
-        bytes_gen ]
+        bytes_gen; map
+          (fun left_at -> Kind.Pad { left_at })
+          (oneof_list [ "high"; "hold"; "low"; "release" ]) ]
     >>= fun values ->
     map (fun default -> { Kind.parameter; values; default }) (default_gen values))
 
@@ -146,6 +148,7 @@ let parameter_text { Kind.parameter; values; default } =
           [ key "type" (quoted "bytes"); key "least" (string_of_int least);
             key "greatest" (string_of_int greatest) ],
         string_of_int )
+    | Pad { left_at } -> (Gen.pure [ key "type" (quoted "pad"); key "end" (quoted left_at) ], string_of_int)
   in
   let default = List.map (fun number -> key "default" (spelled number)) (Option.to_list default) in
   Gen.(stated >>= fun stated -> map (key parameter) (inline (stated @ default)))

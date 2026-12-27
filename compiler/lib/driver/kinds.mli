@@ -11,7 +11,8 @@ val max_files : int
     where it declares a structure whose name the Basis, the release or another
     file has but for the case of letters.  So is one that says that its structure
     is the Basis's own.  Two kinds of one identification are refused by their
-    names. *)
+    names, and so is a kind with a pad that is left at an end which the kind of
+    pads lacks. *)
 val with_product :
   (string * string) list -> (Kind.structure list, string) result
 

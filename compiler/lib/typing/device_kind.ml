@@ -18,11 +18,14 @@ type values =
   | Integers of { integer : Types.integer; least : int; greatest : int }
   | Words of string list
   | Bytes of { least : int; greatest : int }
+  | Pad of { left_at : string }
 
 type parameter = { parameter : string; values : values; default : int option }
 
 let is_string { values; _ } =
-  match values with Bytes _ -> true | Flag | Integers _ | Words _ -> false
+  match values with Bytes _ -> true | Flag | Integers _ | Words _ | Pad _ -> false
+
+let pad_kind = "Pin.output"
 
 type t = {
   name : string;

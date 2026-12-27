@@ -16,19 +16,25 @@ type operation = {
 
 (** What a parameter admits: a flag; the integers from [least] to [greatest], of a
     type of one word; one of a closed list of words, in the declaration's order;
-    or a string of [least] to [greatest] bytes. *)
+    a string of [least] to [greatest] bytes; or a pad of the board, a device of
+    [pad_kind] beside the device's own, which the driver leaves at the end policy
+    [left_at] of that kind. *)
 type values =
   | Flag
   | Integers of { integer : Types.integer; least : int; greatest : int }
   | Words of string list
   | Bytes of { least : int; greatest : int }
+  | Pad of { left_at : string }
 
 (** A parameter of a kind, and the number of the value that a build states where
     a program's project file states none: a flag's is 0 or 1, and a word's its
-    place in its list.  A string of bytes has none. *)
+    place in its list.  A string of bytes has none, nor has a pad. *)
 type parameter = { parameter : string; values : values; default : int option }
 
 val is_string : parameter -> bool
+
+(** The kind of the devices that a pad is one of. *)
+val pad_kind : string
 
 (** A kind.  [setting] says that a need of it may be a setting: a device that an
     app configures and that no process of it holds. *)

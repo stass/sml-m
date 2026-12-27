@@ -1,0 +1,12 @@
+# A kind told apart by a pad of the board, which its driver leaves high.
+
+structure = "Part"
+
+[kind.device]
+ends = ["finish"]
+default_end = "finish"
+identity = ["select"]
+parameters = { select = { type = "pad", end = "high" }, mode = { type = "u8", greatest = 3, default = 0 } }
+
+[kind.device.operations]
+probe = { form = "call", price = 1 }

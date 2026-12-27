@@ -65,6 +65,10 @@ let bus_reversed =
 let named_bus ?(range = "least = 1, greatest = 16") () =
   swapped "\"u8\", least = 8, greatest = 0x77" ("\"bytes\", " ^ range)
 
+(* [bus] whose address is a pad, with what [says] says of it. *)
+let selected_bus ?(says = "end = \"high\"") () =
+  swapped "\"u8\", least = 8, greatest = 0x77" ("\"pad\", " ^ says)
+
 let canonical_form () =
   let expected : Kind.structure =
     { structure = "Bus";
@@ -99,6 +103,9 @@ let canonical_form () =
   let string = List.hd (only_kind (named_bus ())).parameters in
   Alcotest.(check bool) "a string of bytes" true
     (string = { parameter = "address"; values = Bytes { least = 1; greatest = 16 }; default = None });
+  let pad = List.hd (only_kind (selected_bus ())).parameters in
+  Alcotest.(check bool) "a pad" true
+    (pad = { parameter = "address"; values = Pad { left_at = "high" }; default = None });
   let kind = only_kind (swapped "[kind.device]\n" "[kind.device]\nsetting = true\n") in
   Alcotest.(check bool) "a setting" true (kind = { (only_kind bus) with setting = true });
   Alcotest.(check bool) "the Basis's own" true
@@ -116,7 +123,7 @@ let bounds_of_bluetooth () =
         | Flag -> None
         | Integers { least; greatest; _ } | Bytes { least; greatest } ->
           Some (parameter, (least, greatest))
-        | Words _ -> Alcotest.fail "a word")
+        | Words _ | Pad _ -> Alcotest.fail "a word or a pad")
       (declared kind).parameters
   in
   let same = Alcotest.(check (list (pair string (pair int int)))) in
@@ -167,6 +174,7 @@ let told =
     ("a parameter's name", swapped "pull = {" "on = {");
     ("a parameter's type", swapped "type = \"u8\"" "type = \"i8\"");
     ("a parameter that is a string of bytes", named_bus ());
+    ("a parameter that names a pad", selected_bus ());
     ("a parameter's word", swapped "[\"none\"" "[\"down\"");
     ("a word more", swapped "[\"none\"" "[\"down\", \"none\"");
     ("the order of a parameter's words", swapped "\"none\", \"up\"" "\"up\", \"none\"");
@@ -197,6 +205,8 @@ let what_identifies () =
     told (List.tl identifications);
   Alcotest.(check int) "all apart" (List.length identifications)
     (List.length (List.sort_uniq compare identifications));
+  Alcotest.(check string) "the end that a pad is left at" (only_kind (selected_bus ())).identification
+    (only_kind (selected_bus ~says:"end = \"low\"" ())).identification;
   Alcotest.(check string) "a string's length" (only_kind (named_bus ())).identification
     (only_kind (named_bus ~range:"least = 0, greatest = 255" ())).identification
 
@@ -262,9 +272,29 @@ let refusals =
     (swapped "pull = {" "Address = {",
      "k.toml:8:1: [kind.device.parameters] Address: address and Address differ only in the case of their \
       letters");
+    (selected_bus ~says:"end = \"high\", default = \"D7\"" (),
+     "k.toml:7:41: [kind.device.parameters.address] default: a pad has none");
+    (selected_bus ~says:"end = \"high\", least = 1" (),
+     "k.toml:7:41: [kind.device.parameters.address] least: a pad has none");
+    (selected_bus ~says:"end = 1" (),
+     "k.toml:7:27: [kind.device.parameters.address] end is not a string");
+    (selected_bus ~says:"least = 0" (),
+     "k.toml:7:27: [kind.device.parameters.address] least: a pad has none");
+    (swapped "\"u8\", least = 8, greatest = 0x77" "\"pad\"",
+     "k.toml:7:1: [kind.device.parameters.address] has no key end, which has no default");
+    (selected_bus ~says:"end = \"high];*/\"" (),
+     "k.toml:7:27: [kind.device.parameters.address] end: high];*/ is no name: at most 32 letters, digits and _ from \
+      a letter on");
+    (swapped "\"u8\", least = 8, greatest = 0x77" "\"Pad\", end = \"high\"",
+     "k.toml:7:13: [kind.device.parameters.address] type: Pad is none of the types bool, i8, i16, i32, \
+      i64, u8, u16, u32, u64, bytes, pad");
+    (swapped "\"up\"], default" "\"up\"], end = \"high\", default",
+     "k.toml:8:34: [kind.device.parameters.pull] end: a closed list of words has none");
+    (swapped "type = \"u8\", least" "type = \"u8\", end = \"high\", least",
+     "k.toml:7:26: [kind.device.parameters.address] end: a parameter that names no pad has none");
     (swapped "type = \"u8\"" "type = \"void *\"",
      "k.toml:7:13: [kind.device.parameters.address] type: void * is none of the types bool, i8, i16, i32, \
-      i64, u8, u16, u32, u64, bytes");
+      i64, u8, u16, u32, u64, bytes, pad");
     (swapped "[\"u8\", \"u64\"]" "[\"bytes\"]",
      "k.toml:11:1: [kind.device.operations.probe] arguments: bytes is none of the types bool, i8, i16, i32, \
       i64, u8, u16, u32, u64");
@@ -406,6 +436,21 @@ let hostile_names () =
   Alcotest.(check int) "the longest name" 1
     (List.length (read (swapped "\"abort\"" ("\"" ^ String.make 32 'a' ^ "\""))).kinds)
 
+let pads_ends () =
+  let refusal word =
+    let text = selected_bus ~says:(Printf.sprintf "end = \"%s\"" word) () in
+    match Kinds.with_product [ ("bus.toml", text) ] with
+    | Ok _ -> None
+    | Error reason -> Some reason
+  in
+  let check = Alcotest.(check (option string)) in
+  check "an end of an output pin" None (refusal "low");
+  check "an end of the kind's own"
+    (Some
+       "the kind Bus.device: its pad address is left at cancel, which is none of the ends of \
+        Pin.output: high, hold, low, release")
+    (refusal "cancel")
+
 let of_a_build () =
   let names files =
     Result.map
@@ -487,5 +532,6 @@ let () =
           Alcotest.test_case "refusals" `Quick refused;
           Alcotest.test_case "hostile names" `Quick hostile_names;
           Alcotest.test_case "the kinds of a build" `Quick of_a_build;
+          Alcotest.test_case "the end that a pad is left at" `Quick pads_ends;
           Alcotest.test_case "the structures of the Basis" `Quick basis_structures_taken;
           Alcotest.test_case "two kinds of one identification" `Quick one_identification ] ) ]

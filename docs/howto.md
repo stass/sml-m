@@ -165,6 +165,9 @@ M0 in progress (repo + skeletons). Today:
   `strings`. `find_pads` (bound.c) looks names up, `contend` holds every thing that
   a device takes (its entry, its pads: `thing_at`) against what others take. Tests + seeds
   `runtime/test/test_pads.c`; fuzz: kind `PART` of `fuzz_container.c`.
+  Declared by `type = "pad", end = "high"` (`Kind.pad_of`; that `Pin.output` has the
+  end: `Kinds.with_product`), stated in a line by its name (`Device_table.stated_value`),
+  its row of the kinds' C by `Kinds_c.sort_of`.
 * Devices (DEVICE): host's two tables = `smlm_config_t` `kinds` + `board`
   (smlmicro.h), kept by reference, checked whole at init
   (`smlm_device_tables_whole`, devices.c; `check_tables_apart`, engine.c).

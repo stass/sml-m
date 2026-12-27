@@ -7,6 +7,23 @@ let same_identification structures =
     (fun { Kind.identification; _ } -> identification)
     (List.concat_map (fun { Kind.kinds; _ } -> kinds) structures)
 
+(* A pad that is left at no end of the kind of pads, with that kind's ends. *)
+let unknown_end structures =
+  let kinds = List.concat_map (fun { Kind.kinds; _ } -> kinds) structures in
+  let ends =
+    match List.find_opt (fun { Kind.name; _ } -> String.equal name Device_kind.pad_kind) kinds with
+    | Some { ends; _ } -> ends
+    | None -> []
+  in
+  let of_parameter kind ({ parameter; values; _ } : Kind.parameter) =
+    match values with
+    | Pad { left_at } when not (List.mem left_at ends) -> Some (kind, parameter, left_at, ends)
+    | Pad _ | Flag | Integers _ | Words _ | Bytes _ -> None
+  in
+  List.find_map
+    (fun { Kind.name; parameters; _ } -> List.find_map (of_parameter name) parameters)
+    kinds
+
 let rec structures_of declarations =
   List.concat_map
     (fun { Ast.desc; _ } ->
@@ -57,11 +74,15 @@ let with_product files =
   match List.fold_left add (taken, release) files with
   | exception Refused reason -> Error reason
   | _, structures -> (
-    match same_identification structures with
-    | Some (a, b) ->
+    match (same_identification structures, unknown_end structures) with
+    | Some (a, b), _ ->
       Error
         (Printf.sprintf "the kinds %s and %s have one identification" a.name
            b.name)
-    | None ->
+    | None, Some (kind, parameter, left_at, ends) ->
+      Error
+        (Printf.sprintf "the kind %s: its pad %s is left at %s, which is none of the ends of %s: %s"
+           kind parameter left_at Device_kind.pad_kind (String.concat ", " ends))
+    | None, None ->
       let compared a b = String.compare a.Kind.structure b.Kind.structure in
       Ok (List.sort compared structures))

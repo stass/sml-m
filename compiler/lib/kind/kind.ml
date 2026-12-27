@@ -34,6 +34,9 @@ let form_name = spelling_in forms
 (* The type of a parameter that is a string of bytes, which is no scalar. *)
 let bytes_type = "bytes"
 
+(* The type of a parameter that names a pad of the board. *)
+let pad_type = "pad"
+
 (* {1 The identification} *)
 
 (* What an image can tell of a kind, a line for each fact.  No name holds a
@@ -56,7 +59,8 @@ let told ~name ~operations ~parameters ~ends =
         | Flag -> types [ Bool ]
         | Integers { integer; _ } -> types [ Integer integer ]
         | Words words -> "words" :: words
-        | Bytes _ -> [ bytes_type ]))
+        | Bytes _ -> [ bytes_type ]
+        | Pad _ -> [ pad_type ]))
   in
   line "kind" [ name ]
   ^ String.concat "" (List.map operation operations)
@@ -228,7 +232,8 @@ let name_key = "at"
 let end_key = "end"
 let line_keys = [ name_key; end_key ]
 
-let parameter_keys = [ "type"; "least"; "greatest"; "words"; "default" ]
+(* The end that a pad is left at has the key of a line's end policy. *)
+let parameter_keys = [ "type"; "least"; "greatest"; "words"; "default"; end_key ]
 
 let has_none table keys what =
   List.iter
@@ -262,22 +267,37 @@ let lengths_of table =
   let least = length "least" ~least:0 in
   Bytes { least; greatest = length "greatest" ~least }
 
+let scalar_values_of table spelling =
+  match scalar_of table "type" ~others:[ bytes_type; pad_type ] spelling with
+  | Integer integer -> integers_of table integer
+  | Bool ->
+    has_none table [ "least"; "greatest" ] "a bool";
+    Flag
+
+(* Whether the kind of a pad has the end is judged where every kind is known. *)
+let pad_of table =
+  has_none table [ "least"; "greatest"; "default" ] "a pad";
+  let left_at = text table end_key in
+  judged_word table end_key left_at;
+  Pad { left_at }
+
 let values_of table =
   if states table "words" then begin
-    has_none table [ "type"; "least"; "greatest" ] "a closed list of words";
+    has_none table [ "type"; "least"; "greatest"; end_key ] "a closed list of words";
     match listed table "words" with
     | [] -> refuse_key table "words" " is empty"
     | words -> Words words
   end
   else
     let spelling = text table "type" in
-    if String.equal spelling bytes_type then lengths_of table
+    if String.equal spelling pad_type then pad_of table
     else
-      match scalar_of table "type" ~others:[ bytes_type ] spelling with
-      | Integer integer -> integers_of table integer
-      | Bool ->
-        has_none table [ "least"; "greatest" ] "a bool";
-        Flag
+      let values =
+        if String.equal spelling bytes_type then lengths_of table
+        else scalar_values_of table spelling
+      in
+      has_none table [ end_key ] "a parameter that names no pad";
+      values
 
 let value_at table key = function
   | Flag -> Bool.to_int (flag table key)
@@ -290,6 +310,7 @@ let value_at table key = function
       refuse_key table key ": %s is none of the words %s" (shown word)
         (String.concat ", " words))
   | Bytes _ -> refuse_key table key ": a string of bytes cannot be stated here"
+  | Pad _ -> refuse_key table key ": a pad cannot be stated here"
 
 let parameter_of parameters parameter ~header =
   let table = subtable parameters parameter ~header:(header ("." ^ parameter)) in

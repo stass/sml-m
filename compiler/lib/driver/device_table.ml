@@ -23,12 +23,13 @@ let of_top top =
 (* {1 What a refusal says to write} *)
 
 (* What a line shows for a parameter: a number that it admits, or the
-   parameter's own name in capitals, in whose place one of its words goes. *)
+   parameter's own name in capitals, in whose place one of its words or the name
+   of a pad goes. *)
 let shown_value ({ parameter; values; _ } : Device_kind.parameter) =
   match values with
   | Flag -> "false"
   | Integers { least; _ } -> string_of_int least
-  | Words _ | Bytes _ -> Printf.sprintf "\"%s\"" (String.uppercase_ascii parameter)
+  | Words _ | Bytes _ | Pad _ -> Printf.sprintf "\"%s\"" (String.uppercase_ascii parameter)
 
 let choice ({ parameter; values; _ } : Device_kind.parameter) =
   match values with
@@ -37,6 +38,9 @@ let choice ({ parameter; values; _ } : Device_kind.parameter) =
     Printf.sprintf ", and %s is one of the words %s"
       (String.uppercase_ascii parameter)
       (listed words)
+  | Pad _ ->
+    Printf.sprintf ", and %s is such a name of the output pin that is wired to it"
+      (String.uppercase_ascii parameter)
 
 let is_required ({ default; _ } : Device_kind.parameter) = default = None
 
@@ -71,10 +75,11 @@ let is_name name =
   && String.length name <= Image.greatest_device_name
   && String.for_all is_name_byte name
 
-let name_at table key taken =
+(* [what] is named: a device, or the pad of one. *)
+let name_at table key taken ~what =
   match text_or_none table key with
   | None ->
-    refuse_key table key " is not the name of a device: write %s" (line taken)
+    refuse_key table key " is not the name of %s: write %s" what (line taken)
   | Some name when is_name name -> name
   | Some name ->
     refuse_key table key
@@ -121,12 +126,18 @@ let end_policy stated ({ ends; default_end; name; _ } as kind : Device_kind.t) =
         (String.concat ", " (List.map (Printf.sprintf "\"%s\"") ends)))
   | Some _ | None -> Option.get (numbered default_end)
 
+(* The value that a line states: a pad's by its name, which the board looks up. *)
+let stated_value stated parameter (values : Device_kind.values) taken : Container.value =
+  match values with
+  | Pad _ -> Text (name_at stated parameter taken ~what:"a pad")
+  | Flag | Integers _ | Words _ | Bytes _ -> Number (Kind.value_at stated parameter values)
+
 (* What the line of a device asks for: the name alone, or a table. *)
 let request table ({ Taken_device.field; kind; _ } as taken) : Container.request =
   let device, stated =
     match Toml_table.table table field ~header:(header ^ " " ^ shown field) with
     | None ->
-      let device = name_at table field taken in
+      let device = name_at table field taken ~what:"a device" in
       refuse_unstated table taken ~is_stated:(fun _ -> false);
       (device, None)
     | Some stated ->
@@ -134,18 +145,17 @@ let request table ({ Taken_device.field; kind; _ } as taken) : Container.request
       if not (states stated Kind.name_key) then
         refuse stated "has no key %s, the name of the device: write %s"
           Kind.name_key (line taken);
-      let device = name_at stated Kind.name_key taken in
+      let device = name_at stated Kind.name_key taken ~what:"a device" in
       refuse_unstated table taken ~is_stated:(states stated);
       (device, Some stated)
   in
   (* A parameter without a value has a default: [refuse_unstated] saw to it. *)
-  let value ({ parameter; values; default } : Device_kind.parameter) =
+  let value ({ parameter; values; default } : Device_kind.parameter) : Container.value =
     match stated with
-    | Some stated when states stated parameter ->
-      Kind.value_at stated parameter values
-    | Some _ | None -> Option.get default
+    | Some stated when states stated parameter -> stated_value stated parameter values taken
+    | Some _ | None -> Number (Option.get default)
   in
-  let values = List.map (fun of_kind -> Container.Number (value of_kind)) kind.parameters in
+  let values = List.map value kind.parameters in
   { device; values; end_policy = end_policy stated kind }
 
 (* {1 The table} *)

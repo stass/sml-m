@@ -24,20 +24,22 @@ let fixed_words =
     "smlm_parameter_t"; "smlm_device_call_t"; "SMLM_KINDS_H"; "SMLM_KINDS_FAKE_H"; "SMLM_KINDS_COUNT";
     "SMLM_FORM_CALL"; "SMLM_FORM_TAKE"; "SMLM_FORM_TAKE_PREFIX"; "SMLM_FORM_FILL"; "operations"; "arguments";
     "results"; "form"; "units"; "operation_count"; "parameters"; "parameter_count"; "end_count"; "least";
-    "greatest"; "identity"; "identification"; "sort"; "SMLM_SORT_STRING"; "setting" ]
+    "greatest"; "identity"; "identification"; "sort"; "SMLM_SORT_STRING"; "SMLM_SORT_PAD";
+    "pad"; "pad_end"; "setting" ]
 
 let is_word_byte = function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false
-let is_mark c = String.contains " \t\n#\"'\\./*!{}[]()=,;:->" c
+let is_mark c = String.contains " \t\n#\"'\\./*!{}[]()=,;:->&" c
 
 (* Every word of the comments, which hold no name of a declaration. *)
 let comment_words =
   String.split_on_char ' '
-    "0 64 And The What Where Written a an and answered answers are arguments at bits by bytes call can carries \
-     declarations driver each edited either end error errors fake fail fill fills first follows for \
-     form from function functions h half i16 i32 i64 i8 bool in is it its kind kinds length low number numbers \
-     lends none not of operation operations or order parameter parameters place policies range results s smlm_fake \
-     smlmc string success table take take_prefix takes taking that the their those two types u16 u32 u64 u8 value \
-     what whose with word words"
+    "0 64 And The What Where Written a an and answered answers are arguments at bits board bool by bytes \
+     call can carries declarations driver each edited either end entry error errors every fail \
+     fake fill fills first follows for form from function functions h half i16 i32 i64 i8 in is it its \
+     kind kinds lends length low none not number numbers of operation operations or order pad parameter \
+     parameters place policies range results s smlm_fake smlmc states string success table take \
+     take_prefix takes taking that the their those two types u16 u32 u64 u8 value what which whole whose with \
+     word words"
 
 let words_of text =
   List.filter (( <> ) "")
@@ -95,7 +97,7 @@ let read_back (structure, text, reordered) =
 let words =
   [ "["; "]"; "[["; "]]"; "{"; "}"; "="; "."; ","; "\n"; "\""; "\"\"\""; "'"; "'''"; "\\"; "#"; "kind";
     "structure"; "operations"; "form"; "\"call\""; "\"take\""; "price"; "errors"; "arguments"; "\"u64\""; "\"bytes\"";
-    "ends"; "default_end"; "parameters"; "least"; "words"; "default"; "identity"; "setting"; "basis"; "greatest"; "set"; "line"; "a"; "0x"; "1"; "-"; "1e9"; "9223372036854775808";
+    "\"pad\""; "end"; "ends"; "default_end"; "parameters"; "least"; "words"; "default"; "identity"; "setting"; "basis"; "greatest"; "set"; "line"; "a"; "0x"; "1"; "-"; "1e9"; "9223372036854775808";
     "true"; "inf"; "1979-05-27"; "\\u00"; "\255"; "\000"; " " ]
 
 let text_gen =

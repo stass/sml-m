@@ -19,6 +19,11 @@ let lower role parts = composed ("smlm_kinds_" ^ role) parts
 let parts { Device_kind.name; _ } = String.split_on_char '.' name
 
 let place kind = constant "KIND" (parts kind)
+
+(* The constants of the kind of pads, whose declaration need not be at hand. *)
+let pad_parts = String.split_on_char '.' pad_kind
+let pad_place = constant "KIND" pad_parts
+let pad_end name = constant "END" (pad_parts @ [ name ])
 let operation kind name = constant "OPERATION" (parts kind @ [ name ])
 let operation_count kind = constant "OPERATIONS" (parts kind)
 let error kind name case = constant "ERROR" (parts kind @ [ name; case ])
@@ -101,6 +106,10 @@ let limits = function
   | Flag -> (0, 1)
   | Integers { least; greatest; _ } | Bytes { least; greatest } -> (least, greatest)
   | Words words -> (0, List.length words - 1)
+  | Pad _ -> (0, (1 lsl Isa.slot_bits) - 1)
+
+let is_pad { Device_kind.values; _ } =
+  match values with Pad _ -> true | Flag | Integers _ | Words _ | Bytes _ -> false
 
 let parameters_section kind =
   let name { Device_kind.parameter; _ } = parameter in
@@ -109,7 +118,13 @@ let parameters_section kind =
     line "#define\t%s\t\\\n\tINT64_C(%d)" (least kind parameter) first
     ^ line "#define\t%s\t\\\n\tINT64_C(%d)" (greatest kind parameter) last
   in
-  (if List.exists is_string kind.parameters then
+  (if List.exists is_pad kind.parameters then
+     "/*\n\
+     \ * The parameters by their numbers, and the range of each: of a string of bytes,\n\
+     \ * that of its length; of a pad, that of every place in a board's table, which\n\
+     \ * each entry of a table states whole.\n\
+     \ */\n"
+   else if List.exists is_string kind.parameters then
      "/*\n\
      \ * The parameters by their numbers, and the range of each: of a string of bytes,\n\
      \ * that of its length.\n\
@@ -122,7 +137,7 @@ let parameters_section kind =
 
 let words_section kind { Device_kind.parameter; values; _ } =
   match values with
-  | Flag | Integers _ | Bytes _ -> None
+  | Flag | Integers _ | Bytes _ | Pad _ -> None
   | Words words ->
     let member place name = Printf.sprintf "%s = %d," (word kind parameter name) place in
     Some
@@ -183,13 +198,23 @@ let operations_rows kind =
     (operation_count kind)
   ^ lines row kind.operations ^ "};\n"
 
+(* What the row of a parameter that is no number says beside its range. *)
+let sort_of { Device_kind.values; _ } =
+  match values with
+  | Flag | Integers _ | Words _ -> ""
+  | Bytes _ -> ", .sort = SMLM_SORT_STRING"
+  | Pad { left_at } ->
+    Printf.sprintf
+      ", .sort = SMLM_SORT_PAD,\n\t    .pad = &%s[%s],\n\t    .pad_end = %s" table
+      pad_place (pad_end left_at)
+
 let parameters_rows kind =
   let row ({ Device_kind.parameter = name; _ } as stated) =
     line
       "\t[%s] = {\n\t    .least = %s,\n\t    .greatest = %s,\n\t    .identity = %d%s },"
       (parameter kind name) (least kind name) (greatest kind name)
       (Bool.to_int (List.mem name kind.identity))
-      (if is_string stated then ", .sort = SMLM_SORT_STRING" else "")
+      (sort_of stated)
   in
   line "static const smlm_parameter_t\n%s[%s] = {" (parameters_table kind)
     (parameter_count kind)
