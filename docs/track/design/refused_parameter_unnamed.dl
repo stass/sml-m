@@ -8,5 +8,10 @@ item(id: :refused_parameter_unnamed, title: "A board's refusal of a parameter's 
     project file and could carry the names of the release's kinds, and the report of the slot could
     carry the parameter's number and the entry's range. A strip with more pixels than its generator
     has room for meets the same line.
+    A refused pad of a parameter is one more case: the firmware's console names the pad, but the
+    slot's report has the need's name alone, so smlm run says of a select in use that the part's
+    line, "SPI", is another's already, and of one that the board lacks only the rule's name,
+    requested_pad_finds_no_entry. The report could carry the pad's name and the names of the
+    output pins, as it does for a device that the board lacks.
     """).
 }

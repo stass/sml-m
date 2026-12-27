@@ -14,6 +14,7 @@
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "assembly.h"
 #include "container_samples.h"
@@ -62,6 +63,32 @@ asking_app(const char *pin, uint8_t image[SMLM_SAMPLE_MAX])
 		{ .kind = PIN_BYTES, .field = "led", .asked = pin, .end = 4 },
 		{ .kind = BUS_BYTES, .field = "bus", .asked = "I2C0", .end = 1,
 		    .values = bus_values, .value_count = 2 } };
+	const smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
+	    SMLM_STARTS(1), .needs = 2 };
+	const uint8_t table[] = { 0, 0, 0, 15 };
+	smlm_asm_t code = { .size = 0 };
+
+	smlm_op_ret(&code, 0, 0);
+	return (smlm_sample_devices_app(code.bytes, smlm_asm_finish(&code),
+	    table, sizeof(table), &class, 1, needs, image));
+}
+
+/* An app with two parts of one bus, the second with the pad of that name. */
+static size_t
+parts_app(const char *pad, uint8_t image[SMLM_SAMPLE_MAX])
+{
+	const size_t bytes = strlen(pad);
+	const int64_t first[] = { SMLM_SAMPLE_STRING(2), SMLM_SAMPLE_STRING(2) };
+	const int64_t second[] = { SMLM_SAMPLE_STRING(0),
+	    SMLM_SAMPLE_STRING((int64_t)bytes) };
+	const smlm_sample_need_t needs[] = {
+		{ .kind = PART_BYTES, .field = "knob", .asked = "SPI", .end = 1,
+		    .values = first, .value_count = 2,
+		    .strings = (const uint8_t *)"abD7", .strings_bytes = 4 },
+		{ .kind = PART_BYTES, .field = "dial", .asked = "SPI", .end = 1,
+		    .values = second, .value_count = 2,
+		    .strings = (const uint8_t *)pad,
+		    .strings_bytes = (uint32_t)bytes } };
 	const smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
 	    SMLM_STARTS(1), .needs = 2 };
 	const uint8_t table[] = { 0, 0, 0, 15 };
@@ -122,6 +149,11 @@ spawning_app(uint32_t share, uint8_t image[SMLM_SAMPLE_MAX])
 int
 main(int argc, char *argv[])
 {
+	/* One that is free, the first part's, the bus's own and none. */
+	static const struct {
+		const char	*name, *seed;
+	} pads[] = { { "D5", "parts" }, { "LED", "parts_one_pin" },
+		{ "D4", "parts_own_bus" }, { "D9", "parts_no_pad" } };
 	const smlm_class_t app = { .stack_bytes = 1024,
 	    .heap_space_bytes = 256, .scratch_bytes = 64, .start = 3,
 	    .slots = 3, .memory = SMLM_IMAGE_PROCESS_MEMORY_FAST };
@@ -187,5 +219,10 @@ main(int argc, char *argv[])
 	size = noting_app('!', image);
 	if (size == 0 || !write_seed(argv[1], "notes_refused", image, size))
 		return (1);
+	for (size_t i = 0; i < sizeof(pads) / sizeof(pads[0]); i++) {
+		size = parts_app(pads[i].name, image);
+		if (size == 0 || !write_seed(argv[1], pads[i].seed, image, size))
+			return (1);
+	}
 	return (0);
 }

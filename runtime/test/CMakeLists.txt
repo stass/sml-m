@@ -484,6 +484,7 @@ endforeach()
 target_link_libraries(test_sched PRIVATE smlm_sched_vectors)
 target_link_libraries(test_requests PRIVATE smlm_container_samples)
 target_link_libraries(test_settings PRIVATE smlm_container_samples)
+target_link_libraries(test_pads PRIVATE smlm_container_samples)
 target_link_libraries(test_scoped_ends PRIVATE smlm_container_samples
     smlm_device_traces smlm_bus)
 target_link_libraries(test_bus PRIVATE smlm_bus_vectors smlm_bus)
@@ -3538,6 +3539,16 @@ set(request_seeds
     "DEVICES_SEED_END_OF_KIND|test_requests_refused"
     "REFUSAL_SEED_UNESCAPED|test_names_escaped")
 smlm_deadline_seeds(test_requests ${request_seeds})
+# A parameter that names a pad (test_pads.c), and the seeded faults: the record
+# holds no pad; pads are compared by their names; the end that a pad is left at is
+# not asked of its entry; a name of any bytes is looked up; and policy makes a pad
+# of whatever its binding names.
+smlm_deadline_seeds(test_pads
+    "BOUND_SEED_PAD_NOT_HELD|test_pads_refused|test_pads_of_apps|test_pads_of_policy_refused|test_pads_of_policy"
+    "BOUND_SEED_PAD_BY_NAME|test_pads_refused|test_pads_of_apps|test_pads_of_policy_refused|test_pads_of_policy"
+    "BOUND_SEED_PAD_AT_ANY_END|test_pads_refused"
+    "BOUND_SEED_ANY_PAD_NAME|test_pads_refused"
+    "BOUND_SEED_PAD_OF_ANY_KIND|test_pads_of_policy_refused")
 # Strings of bytes, settings and the check of a unit (test_settings.c), and the
 # seeded faults: a string of any length; an identity compared by its length; a
 # binding of every need of its name; a setting of any kind; the settings of an app

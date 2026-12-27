@@ -39,10 +39,14 @@ static bool	board_whole(const smlm_config_t *cfg,
     const smlm_board_t *board);
 static bool	device_whole(const smlm_config_t *cfg,
     const smlm_device_t *device);
-static bool	kind_whole(const smlm_kind_t *kind);
+static bool	kind_whole(const smlm_config_t *cfg, const smlm_kind_t *kind);
 static bool	name_whole(const char *name);
 static bool	offer_whole(const smlm_device_t *device);
-static bool	parameters_whole(const smlm_kind_t *kind);
+static bool	kind_of(const smlm_config_t *cfg, const smlm_kind_t *kind);
+static bool	parameter_whole(const smlm_config_t *cfg,
+    const smlm_parameter_t *parameter);
+static bool	parameters_whole(const smlm_config_t *cfg,
+    const smlm_kind_t *kind);
 static bool	places_whole(const smlm_device_t *device);
 static bool	same_name(const char *a, const char *b);
 static bool	unit_whole(const smlm_board_t *board, const smlm_unit_t *unit);
@@ -58,8 +62,19 @@ smlm_kind_identified(const smlm_kind_t kinds[], uint32_t count,
 	return (NULL);
 }
 
+/* Whether kind is an entry of cfg's table of kinds. */
 static bool
-kind_whole(const smlm_kind_t *kind)
+kind_of(const smlm_config_t *cfg, const smlm_kind_t *kind)
+{
+	uint32_t i = 0;
+
+	while (i < cfg->kind_count && kind != &cfg->kinds[i])
+		i++;
+	return (i < cfg->kind_count);
+}
+
+static bool
+kind_whole(const smlm_config_t *cfg, const smlm_kind_t *kind)
 {
 	const smlm_operation_t *operation;
 
@@ -77,34 +92,41 @@ kind_whole(const smlm_kind_t *kind)
 		    operation->units > SMLM_OPERATION_UNITS_MAX)
 			return (false);
 	}
-	return (parameters_whole(kind) && kind->end_count > 0 &&
+	return (parameters_whole(cfg, kind) && kind->end_count > 0 &&
 	    kind->end_count <= UINT8_MAX && kind->setting <= 1);
 }
 
 /*
- * No kind has more names in one list than operations.  A number fits 32 bits,
- * as a request's does, whose high half says which values are strings, and the
- * length of a string the bound of every declaration.
+ * A number fits 32 bits, as a request's does, whose high half says which values
+ * are strings, and the length of a string the bound of every declaration.
  */
 static bool
-parameters_whole(const smlm_kind_t *kind)
+parameter_whole(const smlm_config_t *cfg, const smlm_parameter_t *parameter)
 {
-	const smlm_parameter_t *parameter;
-	bool string;
+	const int64_t least = parameter->least, greatest = parameter->greatest;
 
+	if (parameter->sort == SMLM_SORT_PAD)
+		return (least == 0 && greatest == UINT32_MAX &&
+		    kind_of(cfg, parameter->pad) && parameter->pad_end != 0 &&
+		    parameter->pad_end <= parameter->pad->end_count);
+	if (parameter->pad != NULL || parameter->pad_end != 0 || least > greatest)
+		return (false);
+	if (parameter->sort == SMLM_SORT_STRING)
+		return (least >= 0 && greatest <= SMLM_STRING_BYTES_MAX);
+	return (parameter->sort == SMLM_SORT_NUMBER && least >= INT32_MIN &&
+	    greatest <= UINT32_MAX);
+}
+
+/* No kind has more names in one list than operations. */
+static bool
+parameters_whole(const smlm_config_t *cfg, const smlm_kind_t *kind)
+{
 	if (kind->parameter_count > SMLM_ISA_OPERAND_VALUES ||
 	    (kind->parameters == NULL && kind->parameter_count != 0))
 		return (false);
-	for (uint32_t i = 0; i < kind->parameter_count; i++) {
-		parameter = &kind->parameters[i];
-		string = parameter->sort == SMLM_SORT_STRING;
-		if (parameter->sort >= SMLM_SORT_COUNT ||
-		    parameter->least < (string ? 0 : INT32_MIN) ||
-		    parameter->greatest > (string ? SMLM_STRING_BYTES_MAX :
-		    (int64_t)UINT32_MAX) ||
-		    parameter->least > parameter->greatest)
+	for (uint32_t i = 0; i < kind->parameter_count; i++)
+		if (!parameter_whole(cfg, &kind->parameters[i]))
 			return (false);
-	}
 	return (true);
 }
 
@@ -128,11 +150,7 @@ asked_whole(const smlm_device_t *device, uint32_t operation)
 static bool
 device_whole(const smlm_config_t *cfg, const smlm_device_t *device)
 {
-	uint32_t kind = 0;
-
-	while (kind < cfg->kind_count && device->kind != &cfg->kinds[kind])
-		kind++;
-	if (kind == cfg->kind_count || device->calls == NULL ||
+	if (!kind_of(cfg, device->kind) || device->calls == NULL ||
 	    device->reset == NULL || device->configure == NULL)
 		return (false);
 	for (uint32_t i = 0; i < device->kind->operation_count; i++)
@@ -199,7 +217,9 @@ offer_whole(const smlm_device_t *device)
 		range = &device->admits[i];
 		if (range->least > range->greatest ||
 		    range->least < kind->parameters[i].least ||
-		    range->greatest > kind->parameters[i].greatest)
+		    range->greatest > kind->parameters[i].greatest ||
+		    (kind->parameters[i].sort == SMLM_SORT_PAD &&
+		    (range->least != 0 || range->greatest != UINT32_MAX)))
 			return (false);
 	}
 	return (true);
@@ -297,7 +317,7 @@ smlm_device_tables_whole(const smlm_config_t *cfg)
 		return (false);
 	for (uint32_t i = 0; i < cfg->kind_count; i++)
 		/* The first of its identification is the kind itself. */
-		if (!kind_whole(&cfg->kinds[i]) ||
+		if (!kind_whole(cfg, &cfg->kinds[i]) ||
 		    smlm_kind_identified(cfg->kinds, cfg->kind_count,
 		    cfg->kinds[i].identification) != &cfg->kinds[i])
 			return (false);

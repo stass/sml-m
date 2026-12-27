@@ -421,8 +421,7 @@ test_two_at_once(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, pwm, FIRST, pin, FIRST, line,
 	    sizeof(line)), SMLM_ERR_CATALOG);
 	SMLM_CHECK(unit, strcmp(line, "lamp: blue = \"" FIRST "\": " FIRST
-	    " shares a pin with " FIRST ", which this app itself uses (red)") ==
-	    0);
+	    " is in use by this app itself (red)") == 0);
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, pwm, FIRST, pwm, OTHER, line,
 	    sizeof(line)), SMLM_OK);
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, pwm, FIRST, pin, SECOND, line,
@@ -430,8 +429,7 @@ test_two_at_once(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, input, FIRST, pin, FIRST, line,
 	    sizeof(line)), SMLM_ERR_CATALOG);
 	SMLM_CHECK(unit, strcmp(line, "lamp: blue = \"" FIRST "\": " FIRST
-	    " is the same pin as " FIRST ", which this app itself uses (red)") ==
-	    0);
+	    " is in use by this app itself (red)") == 0);
 	SMLM_CHECK_EQ(unit, smlm_load_two(unit, input, FIRST, input, SECOND, line,
 	    sizeof(line)), SMLM_OK);
 	/* A pad is an input or an output; two inputs share no more than a call. */

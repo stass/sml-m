@@ -4,9 +4,10 @@ item(id: :spi_specs_lag, title: "The specifications lack the pad that a paramete
     Design 13 has a parameter of the type pad: a printed name in a request, an entry by its
     place in a binding of policy, the pad's pins with one holder, the device, the end of an
     output that the kind keeps the pad at against what the board's entry admits, and the
-    refusals of each. spec/image and spec/budget have none of it. Plan row W1.2 aligns them,
+    refusals of each. spec/image and spec/budget have none of it. Plan row W1.2a aligns them,
     with a case that shows the difference.
     spec/ownership and spec/tla/Device.tla do not change for SPI: design 38 uses the
     transaction unit as it is built, with a driver that ignores its abort and sets no timer.
   """).
+  closed(as: :done, note: "spec/image says that a request states a pad by its printed name, as a string of bytes; spec/budget has kind_pad, entry_end, requested_pad and bound_pad, the rules requested_pad_finds_no_entry and requested_pad_end_refused, and the pad in every rule on what is in use. 23 broken cases show each, and two that are accepted.").
 }

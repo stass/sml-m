@@ -322,8 +322,8 @@ test_two_at_once(void)
 
 	CHECK(smlm_load_two(&unit, analog, "P1.12", SMLM_KINDS_KIND_Pin_output,
 	    "P1.12", line, sizeof(line)) == SMLM_ERR_CATALOG);
-	CHECK(strcmp(line, "lamp: blue = \"P1.12\": P1.12 is the same pin as "
-	    "P1.12, which this app itself uses (red)") == 0);
+	CHECK(strcmp(line, "lamp: blue = \"P1.12\": P1.12 is in use by "
+	    "this app itself (red)") == 0);
 	CHECK(smlm_load_two(&unit, SMLM_KINDS_KIND_Pin_input, "P1.12", analog,
 	    "P1.12", line, sizeof(line)) == SMLM_ERR_CATALOG);
 	CHECK(smlm_load_two(&unit, analog, "P1.12", SMLM_KINDS_KIND_Pin_output,

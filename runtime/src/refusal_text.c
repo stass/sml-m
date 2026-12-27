@@ -30,8 +30,11 @@ static void	put_number(line_t *l, uint32_t number);
 static void	put_untrusted(line_t *l, const smlm_name_t *name);
 static void	put_entry(line_t *l, uint32_t entry);
 static void	put_holder(line_t *l, const char *before, const char *after);
-static void	put_names(line_t *l);
+static uint32_t	missing_kind(const line_t *l);
+static void	put_names(line_t *l, uint32_t kind);
 static void	put_missing(line_t *l);
+static bool	one_name(const smlm_board_t *board, uint32_t entry,
+    uint32_t holder);
 static void	put_shared_pin(line_t *l);
 static void	put_places(line_t *l);
 static void	put_reason(line_t *l);
@@ -130,12 +133,23 @@ put_holder(line_t *l, const char *before, const char *after)
 	put(l, ")");
 }
 
-/* The names that the board has for the kind of the need. */
+/* The kind of what the board lacks, by its place: the need's, or its pad's. */
+static uint32_t
+missing_kind(const line_t *l)
+{
+	const smlm_kind_t *kinds = l->words->kinds;
+	const smlm_device_refusal_t *r = l->refusal;
+
+	return (r->rule != SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY ? r->kind :
+	    (uint32_t)(kinds[r->kind].parameters[r->value].pad - kinds));
+}
+
+/* The names that the board has for a kind, by its place. */
 static void
-put_names(line_t *l)
+put_names(line_t *l, uint32_t place)
 {
 	const smlm_board_t *board = l->words->board;
-	const smlm_kind_t *kind = &l->words->kinds[l->refusal->kind];
+	const smlm_kind_t *kind = &l->words->kinds[place];
 	bool any = false;
 
 	for (uint32_t i = 0; board != NULL && i < board->device_count; i++) {
@@ -153,7 +167,8 @@ static void
 put_missing(line_t *l)
 {
 	const char *const *nouns = l->words->nouns;
-	const char *noun = nouns == NULL ? NULL : nouns[l->refusal->kind];
+	const uint32_t kind = missing_kind(l);
+	const char *noun = nouns == NULL ? NULL : nouns[kind];
 
 	if (l->refusal->entry != SMLM_NONE) {
 		put(l, "this firmware does not let this app ask for ");
@@ -165,7 +180,7 @@ put_missing(line_t *l)
 	put(l, " ");
 	put_untrusted(l, &l->refusal->asked);
 	put(l, ".");
-	put_names(l);
+	put_names(l, kind);
 }
 
 static bool
@@ -199,12 +214,34 @@ shared_words(const smlm_board_t *board, uint32_t entry, uint32_t holder)
 	    " shares a pin with " : " shares a part of the chip with ");
 }
 
+/* Whether two entries have one printed name, as one entry has with itself. */
+static bool
+one_name(const smlm_board_t *board, uint32_t entry, uint32_t holder)
+{
+	const char *a, *b;
+
+	if (board == NULL || entry >= board->device_count ||
+	    holder >= board->device_count)
+		return (entry == holder);
+	a = board->devices[entry].name;
+	b = board->devices[holder].name;
+	while (*a == *b && *a != '\0') {
+		a++;
+		b++;
+	}
+	return (*a == *b);
+}
+
 static void
 put_shared_pin(line_t *l)
 {
 	const uint32_t holder = l->refusal->holder_entry;
 
 	put_entry(l, l->refusal->entry);
+	if (one_name(l->words->board, l->refusal->entry, holder)) {
+		put_holder(l, " is in use by ", "");
+		return;
+	}
 	put(l, shared_words(l->words->board, l->refusal->entry, holder));
 	put_entry(l, holder);
 	put_holder(l, ", which ", " uses");
@@ -252,6 +289,7 @@ put_reason(line_t *l)
 		put(l, "nothing says which device it is");
 		break;
 	case SMLM_RULE_REQUEST_FINDS_NO_ENTRY:
+	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY:
 		put_missing(l);
 		break;
 	case SMLM_RULE_REQUESTED_VALUE_REFUSED:
@@ -271,6 +309,11 @@ put_reason(line_t *l)
 		put(l, "its end policy is not one that ");
 		put_entry(l, r->entry);
 		put(l, " admits");
+		break;
+	case SMLM_RULE_REQUESTED_PAD_END_REFUSED:
+		put_entry(l, r->entry);
+		put(l, " cannot be its pad: the board does not admit the end "
+		    "that the pad is left at");
 		break;
 	case SMLM_RULE_FIRMWARE_UNIT_BOUND:
 	case SMLM_RULE_FIRMWARE_UNIT_REQUESTED:
@@ -315,7 +358,9 @@ smlm_refusal_put(const smlm_device_refusal_t *refusal,
 			put(&l, ": ");
 		}
 		put_untrusted(&l, &refusal->field);
-		if (refusal->asked.bytes != 0) {
+		/* The name of a pad stands behind another key of the line. */
+		if (refusal->asked.bytes != 0 &&
+		    refusal->rule != SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY) {
 			put(&l, " = \"");
 			put_untrusted(&l, &refusal->asked);
 			put(&l, "\"");

@@ -1228,9 +1228,13 @@ layout(name: :device_request, bytes: 4) {
 # of every type that a parameter has, signed or not; or, where its high half is
 # `string_value`, the length of a string of bytes. So the size of a request is
 # known without the kind, and whether a string stands where the kind has one is
-# for whoever loads the image to say, as the range of a number is.
+# for whoever loads the image to say, as the range of a number is. A parameter
+# that names a pad of the board is stated by such a string, the pad's printed
+# name. It keeps the bound and the grammar of the name that a request asks for,
+# and since only the kind says which strings are pads, whoever loads the image
+# holds it to them.
 layout(name: :request_value, bytes: 8) {
-  field(name: :low, offset: 0, size: 4, type: :u32, meaning: "The low half of the number, a negative one in the usual binary complement; or the bytes of a string.").
+  field(name: :low, offset: 0, size: 4, type: :u32, meaning: "The low half of the number, a negative one in the usual binary complement; or the bytes of a string, as of the name of a pad.").
   field(name: :high, offset: 4, size: 4, type: :u32, meaning: "The high half of the number, or string_value.").
 }
 

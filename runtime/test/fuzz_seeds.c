@@ -38,15 +38,15 @@ device_vector(size_t i)
 	static const char *const names[] = { "devices/calls",
 	    "devices/need", "devices/operation", "devices/form",
 	    "devices/scopes", "devices/entered", "devices/apart" };
-	/* A frame at PC 0 of four slots, and of the five of a scoped call. */
-	static const uint8_t table[] = { 0, 0, 0, 3 };
-	static const uint8_t scope_table[] = { 0, 0, 0, 4 };
+	/* A frame at PC 0 with a slot for each need, the arguments it gets. */
+	static const uint8_t table[] = { 0, 0, 0, SAMPLE_KINDS - 1 };
 	static const smlm_isa_reason_t refusals[] = { 0,
 	    SMLM_ISA_REASON_NEED_OUT_OF_RANGE,
 	    SMLM_ISA_REASON_OPERATION_OUT_OF_RANGE,
 	    SMLM_ISA_REASON_OPERATION_OF_OTHER_FORM, 0,
 	    SMLM_ISA_REASON_BRANCH_TARGET_NOT_START,
 	    SMLM_ISA_REASON_SCOPED_CALL_APART };
+	static_assert(SAMPLE_KINDS >= 5, "a scoped call takes five slots");
 	const bool scoped = i >= 4, admitted = i == 0 || i == 4;
 	static smlm_asm_t code[SMLM_FUZZ_DEVICE_SEEDS];
 	smlm_vector_t *v = &device_vectors[i];
@@ -84,7 +84,7 @@ device_vector(size_t i)
 	smlm_op_ret(&code[i], 0, 0);
 	*v = (smlm_vector_t){ .name = names[i], .role = SMLM_ISA_ROLE_APP,
 	    .verdict = admitted ? SMLM_VECTOR_ADMITTED : SMLM_VECTOR_REFUSED,
-	    .table = scoped ? scope_table : table,
+	    .table = table,
 	    .table_bytes = sizeof(table),
 	    .code = code[i].bytes, .code_bytes = smlm_asm_finish(&code[i]) };
 	if (!admitted)

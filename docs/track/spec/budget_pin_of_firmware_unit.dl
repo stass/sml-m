@@ -1,0 +1,11 @@
+item(id: :budget_pin_of_firmware_unit, title: "spec/budget and the load name two rules for a pin of a unit that the firmware uses", severity: :low) {
+  tag(name: :spec).
+  body(text: """
+    A unit that the firmware does not use, but which has a pin of one that it does, as an output pin
+    on the console's pad has: firmware_uses (runtime/src/bound.c) refuses it as the firmware's,
+    firmware_unit_requested or firmware_unit_bound, and spec/budget as a pin in use,
+    requested_pin_in_use or pin_bound_twice. Both refuse, for an entry and for the pad of a
+    parameter alike. The load's rule says more to a person. Fix: the two rules of spec/budget over
+    pin_shared as well, with a case for each.
+    """).
+}

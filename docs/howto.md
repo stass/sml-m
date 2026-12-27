@@ -160,6 +160,11 @@ M0 in progress (repo + skeletons). Today:
   (`device_values`, `smlm_held_strings`), and a row w/ `devices` 0 = a setting (`smlm_held_setting`).
   A unit's `check`: `smlm_units_fit`, after every need is bound. Tests
   `runtime/test/test_settings.c`; image writer `smlm_sample_settings_app`.
+  A pad (`SMLM_SORT_PAD`): in a request its printed name, a string like any other;
+  everywhere else the place of its entry in the board's table, no bytes in
+  `strings`. `find_pads` (bound.c) looks names up, `contend` holds every thing that
+  a device takes (its entry, its pads: `thing_at`) against what others take. Tests + seeds
+  `runtime/test/test_pads.c`; fuzz: kind `PART` of `fuzz_container.c`.
 * Devices (DEVICE): host's two tables = `smlm_config_t` `kinds` + `board`
   (smlmicro.h), kept by reference, checked whole at init
   (`smlm_device_tables_whole`, devices.c; `check_tables_apart`, engine.c).

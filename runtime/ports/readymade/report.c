@@ -113,6 +113,10 @@ rule_of(smlm_err err, uint32_t rule)
 		return (SMLM_SLOT_RULE_NO_SUCH_DEVICE);
 	case SMLM_RULE_REQUESTED_VALUE_REFUSED:
 		return ("requested_value_refused");
+	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY:
+		return ("requested_pad_finds_no_entry");
+	case SMLM_RULE_REQUESTED_PAD_END_REFUSED:
+		return ("requested_pad_end_refused");
 	case SMLM_RULE_REQUESTED_END_REFUSED:
 		return ("requested_end_refused");
 	case SMLM_RULE_FIRMWARE_UNIT_REQUESTED:

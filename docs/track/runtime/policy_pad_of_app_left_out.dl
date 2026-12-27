@@ -1,0 +1,10 @@
+item(id: :policy_pad_of_app_left_out, title: "No image shows that a binding of policy keeps its pad where its app is left out", severity: :low) {
+  tag(name: :spec).
+  needs(on: :load_stopgap_residuals).
+  body(text: """
+    Design 38, "The pad, at load", has a case of a binding whose app is left out, which keeps its
+    select. spec/budget has it (test_a_pad_of_an_app_that_is_left_out). smlm_load takes one app
+    with its policy, so what the bindings of a refused app hold is given back with it, for pads as
+    for entries, and no hand-assembled image can show the case until a load takes a selection.
+    """).
+}

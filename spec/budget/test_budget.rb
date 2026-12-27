@@ -29,6 +29,42 @@ class BudgetTest < Minitest::Test
   BUS_STRING = "entry_string(entry: :i2c0, parameter: 0, least: 2, greatest: 4)."
   POLICY_STATES = "stated_string(need: :sensor_thermo, by: :policy, parameter: 0, bytes: 4)."
 
+  # A bus whose parts name a pad that their driver leaves high, and output pins:
+  # D9 is free, A7 is D7 under another name, D4 is a pad of the bus itself, D10
+  # is one that no holder may leave high, and RUN the firmware's.
+  PADS = <<~FACTS
+    device_kind(id: "Spi.device", identity: :true, setting: :false).
+    kind_pad(kind: "Spi.device", parameter: 2, of: "Pin.output", end: :high).
+    board_unit(id: :spi, firmware: :false).
+    unit_pin(unit: :spi, pin: :d4).
+    unit_pin(unit: :spi, pin: :d5).
+    board_entry(id: :spi, name: "SPI", kind: "Spi.device", unit: :spi, places: 2).
+    device_choice(app: :logger, entry: :spi).
+    entry_end(entry: :d7_out, end: :high).
+    entry_end(entry: :led_out, end: :high).
+    #{%w[a7 d4 d9 d10 run].map { |name| <<~ENTRY }.join}
+      board_unit(id: :#{name}_out, firmware: #{name == 'run' ? ':true' : ':false'}).
+      unit_pin(unit: :#{name}_out, pin: :#{name == 'a7' ? 'd7' : name}).
+      board_entry(id: :#{name}_out, name: "#{name.upcase}", kind: "Pin.output", unit: :#{name}_out, places: 1).
+      entry_end(entry: :#{name}_out, end: #{name == 'd10' ? ':release' : ':high'}).
+      device_choice(app: :logger, entry: :#{name}_out).
+    ENTRY
+  FACTS
+  # Logger's part on that bus, whose request names a pad.
+  PART = <<~FACTS
+    need(id: :logger_dial, app: :logger, name: :dial, owner: :field, index: 2, kind: "Spi.device").
+    request(need: :logger_dial, name: "SPI", identity: "0").
+  FACTS
+  # The same part as policy binds it.
+  BOUND_PART = <<~FACTS
+    need(id: :logger_dial, app: :logger, name: :dial, owner: :field, index: 2, kind: "Spi.device").
+    device_binding(need: :logger_dial, owner: :field, entry: :spi, identity: "0", item: 1).
+  FACTS
+
+  def self.asks_pad(name) = [[:add, PADS], [:add, PART], [:add, %(requested_pad(need: :logger_dial, parameter: 2, name: "#{name}").)]]
+  def self.binds_pad(entry) = [[:add, PADS], [:add, BOUND_PART], [:add, "bound_pad(need: :logger_dial, parameter: 2, entry: :#{entry})."]]
+  def self.dial_refused(rule) = [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_dial, x: rule }]]
+
   # The broken cases. Each is the manifest example with the edit given here,
   # and nothing else of it is written anywhere. An edit is a list of steps:
   #
@@ -304,6 +340,115 @@ class BudgetTest < Minitest::Test
       findings: [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_led, x: :request_finds_no_entry }]]
     },
     # Logger asks for the console's UART, which policy lets it name.
+    # A pad: of a name that the board lacks, and one that policy does not let
+    # the app name; one that its board lets no holder leave high; none, one of a
+    # name outside the grammar, and one for a parameter that names none.
+    "requested_pad_finds_no_entry" => {
+      edit: asks_pad("D77"), findings: dial_refused(:requested_pad_finds_no_entry)
+    },
+    "requested_pad_outside_the_list" => {
+      edit: asks_pad("D9") + [[:drop, :device_choice, { app: :logger, entry: :d9_out }]],
+      findings: dial_refused(:requested_pad_finds_no_entry)
+    },
+    "requested_pad_end_refused" => {
+      edit: asks_pad("D10"), findings: dial_refused(:requested_pad_end_refused)
+    },
+    "requested_pad_missing" => {
+      edit: [[:add, PADS], [:add, PART]], findings: dial_refused(:requested_value_refused)
+    },
+    "requested_pad_name_broken" => {
+      edit: asks_pad("D 9") + [[:add, "pad_name_broken(need: :logger_dial, parameter: 2)."]],
+      findings: dial_refused(:requested_value_refused)
+    },
+    "requested_pad_of_no_parameter" => {
+      edit: asks_pad("D9") + [[:add, %(requested_pad(need: :logger_dial, parameter: 1, name: "D10").)]],
+      findings: dial_refused(:requested_value_refused)
+    },
+    # A pad of the firmware's; one that another app's pin holds, under that name
+    # and its other one; one that a pin of the same app holds; a pad of the bus
+    # itself; and one pad for two parameters.
+    "requested_pad_of_the_firmware" => {
+      edit: asks_pad("RUN"), findings: dial_refused(:firmware_unit_requested)
+    },
+    "requested_pad_in_use" => {
+      edit: asks_pad("D7"), findings: dial_refused(:requested_pin_in_use)
+    },
+    "requested_pad_in_use_by_another_name" => {
+      edit: asks_pad("A7"), findings: dial_refused(:requested_pin_in_use)
+    },
+    "requested_pad_in_use_by_its_app" => {
+      edit: asks_pad("LED"), findings: dial_refused(:requested_pin_in_use)
+    },
+    "requested_pad_of_its_bus" => {
+      edit: asks_pad("D4"), findings: dial_refused(:requested_pin_in_use)
+    },
+    "requested_pad_for_two_parameters" => {
+      edit: asks_pad("D9") + [[:add, <<~FACTS]],
+        kind_pad(kind: "Spi.device", parameter: 3, of: "Pin.output", end: :high).
+        requested_pad(need: :logger_dial, parameter: 3, name: "D9").
+      FACTS
+      findings: dial_refused(:requested_pin_in_use)
+    },
+    # Two parts with one pad, and an output pin asked on the pad of a part.
+    "requested_pad_of_two_parts" => {
+      edit: asks_pad("D9") + [[:add, <<~FACTS]],
+        need(id: :logger_scale, app: :logger, name: :scale, owner: :field, index: 3, kind: "Spi.device").
+        request(need: :logger_scale, name: "SPI", identity: "1").
+        requested_pad(need: :logger_scale, parameter: 2, name: "D9").
+      FACTS
+      findings: [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_scale, x: :requested_pin_in_use }]]
+    },
+    "requested_pin_that_is_a_pad" => {
+      edit: asks_pad("D9") + [[:add, <<~FACTS]],
+        need(id: :logger_lamp, app: :logger, name: :lamp, owner: :field, index: 3, kind: "Pin.output").
+        request(need: :logger_lamp, name: "D9", identity: "").
+      FACTS
+      findings: [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_lamp, x: :requested_pin_in_use }]]
+    },
+    # A pad that policy bound, asked for by the first app of the load.
+    "requested_pin_that_policy_has_as_a_pad" => {
+      edit: binds_pad("d7_out"),
+      findings: [[:required_app_device_refused, { a: :sensor, n: 1, d: :sensor_power, x: :requested_pin_in_use }]]
+    },
+    # A binding of policy states no pad, an entry of another kind, one that does
+    # not admit the end, and a pad for a parameter that names none.
+    "bound_pad_missing" => {
+      edit: [[:add, PADS], [:add, BOUND_PART]],
+      findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
+    },
+    "bound_pad_of_another_kind" => {
+      edit: binds_pad("d8_in"), findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
+    },
+    "bound_pad_end_refused" => {
+      edit: binds_pad("d10_out"), findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
+    },
+    "bound_pad_of_no_parameter" => {
+      edit: binds_pad("d9_out") + [[:add, "bound_pad(need: :logger_dial, parameter: 1, entry: :d4_out)."]],
+      findings: [[:bound_value_refused, { d: :logger_dial, p: 1 }]]
+    },
+    # What policy binds, against the firmware's, a pin that it binds as well, and
+    # another pad, of another part and of the same one.
+    "bound_pad_of_the_firmware" => {
+      edit: binds_pad("run_out"), findings: [[:firmware_unit_bound, { d: :logger_dial, p: 2, u: :run_out }]]
+    },
+    "bound_pad_of_its_bus" => {
+      edit: binds_pad("d4_out"), findings: [[:pin_bound_twice, { d: :logger_dial, p: 2, u: :d4_out, v: :spi }]]
+    },
+    "bound_pad_of_two_parts" => {
+      edit: binds_pad("d9_out") + [[:add, <<~FACTS]],
+        need(id: :logger_scale, app: :logger, name: :scale, owner: :field, index: 3, kind: "Spi.device").
+        device_binding(need: :logger_scale, owner: :field, entry: :spi, identity: "1", item: 2).
+        bound_pad(need: :logger_scale, parameter: 2, entry: :d9_out).
+      FACTS
+      findings: [[:pin_bound_twice, { c: :logger_dial, d: :logger_scale, p: 2, q: 2, u: :d9_out, v: :d9_out }]]
+    },
+    "bound_pad_for_two_parameters" => {
+      edit: binds_pad("d9_out") + [[:add, <<~FACTS]],
+        kind_pad(kind: "Spi.device", parameter: 3, of: "Pin.output", end: :high).
+        bound_pad(need: :logger_dial, parameter: 3, entry: :d9_out).
+      FACTS
+      findings: [[:pin_bound_twice, { d: :logger_dial, p: 2, q: 3, u: :d9_out, v: :d9_out }]]
+    },
     "requested_value_refused" => {
       edit: [[:add, BUS_STRING], [:add, POLICY_STATES],
              [:add, "stated_string(need: :logger_clock, by: :request, parameter: 0, bytes: 1)."]],
@@ -641,8 +786,8 @@ class BudgetTest < Minitest::Test
   # case named after it that holds it, and a case in which it is the only
   # finding, so no constraint holds only in the company of another. The
   # labels binding_target_unknown, figure_above_ceiling, required_route_may_close,
-  # spawned_class_restarts and restart_limit_out_of_range each name two
-  # or three constraints that bind different variables, so a label needs as many
+  # spawned_class_restarts, restart_limit_out_of_range, firmware_unit_bound and
+  # pin_bound_twice each name two to four constraints that bind different variables, so a label needs as many
   # cases, told apart by the variables bound, as it has constraints.
   def test_every_constraint_fires_alone
     constraints = File.read(RULES).scan(/^forbid ([a-z0-9_]+)/).flatten.map(&:to_sym).tally
@@ -650,7 +795,7 @@ class BudgetTest < Minitest::Test
     assert_equal(
       {
         binding_target_unknown: 3, figure_above_ceiling: 2, required_route_may_close: 2,
-        spawned_class_restarts: 2, restart_limit_out_of_range: 2
+        spawned_class_restarts: 2, restart_limit_out_of_range: 2, firmware_unit_bound: 2, pin_bound_twice: 4
       },
       constraints.reject { |_, count| count == 1 }
     )
@@ -682,7 +827,8 @@ class BudgetTest < Minitest::Test
   # and of the rules on a need that policy leaves open.
   OUTCOMES = %i[required_app_does_not_fit required_app_device_refused optional_app_device_refused].freeze
   NEED_RULES = %i[
-    setting_not_admitted need_unbound request_finds_no_entry requested_value_refused firmware_unit_requested
+    setting_not_admitted need_unbound request_finds_no_entry requested_value_refused
+    requested_pad_finds_no_entry requested_pad_end_refused firmware_unit_requested
     requested_pin_in_use requested_places_taken requested_identity_in_use unit_check_refused
   ].freeze
 
@@ -752,6 +898,28 @@ class BudgetTest < Minitest::Test
     # Policy's binding stands though its app is left out.
     assert_equal [left_out, [:optional_app_device_refused, { a: :logger, d: :logger_clock, x: :requested_identity_in_use }]],
                  edited_findings(*BOTH_OPTIONAL, [:set, :request, { need: :logger_clock }, { identity: "0x48" }], small)
+  end
+
+  # --- Pads ------------------------------------------------------------------
+
+  # A part whose request or whose binding names a free pad is admitted.
+  def test_a_free_pad_is_taken
+    [self.class.asks_pad("D9"), self.class.binds_pad("d9_out")].each do |steps|
+      assert_equal admits(:logger, :sensor), edited_findings(*steps)
+    end
+  end
+
+  # A pad that policy bound stays taken though its app is left out, and one that a
+  # request took of such an app is free again.
+  def test_a_pad_of_an_app_that_is_left_out
+    lost = [*BOTH_OPTIONAL, [:set, :entry, { app: :logger }, { position: 1 }],
+            [:set, :entry, { app: :sensor }, { position: 2 }],
+            [:set, :request, { need: :logger_led }, { name: "D77" }]]
+    left_out = [:optional_app_device_refused, { a: :logger, d: :logger_led, x: :request_finds_no_entry }]
+    in_use = [:optional_app_device_refused, { a: :sensor, d: :sensor_power, x: :requested_pin_in_use }]
+    assert_equal [left_out, in_use], edited_findings(*self.class.binds_pad("d7_out"), *lost)
+    dial_first = [[:set, :need, { id: :logger_led }, { index: 2 }], [:set, :need, { id: :logger_dial }, { index: 1 }]]
+    assert_equal [left_out, *admits(:sensor)], edited_findings(*self.class.asks_pad("D7"), *dial_first, *lost)
   end
 
   # --- Strings of bytes -----------------------------------------------------

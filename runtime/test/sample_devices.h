@@ -7,8 +7,9 @@
 /*
  * The table of kinds of the tests, with the needs that name them: a pin, a bus
  * whose calls have every count of words that a call may have, beside a take, a
- * kind of one operation at the dearest price, and a note, told apart by a
- * string of bytes, which may be a setting.
+ * kind of one operation at the dearest price, a note, told apart by a
+ * string of bytes, which may be a setting, and a part, told apart by the pin
+ * that is its pad and stands behind a string.
  */
 
 #ifndef SMLM_SAMPLE_DEVICES_H
@@ -18,7 +19,7 @@
 #include "smlm_isa.h"
 #include "smlmicro.h"
 
-enum { PIN, BUS, SLOW, NOTE, SAMPLE_KINDS };
+enum { PIN, BUS, SLOW, NOTE, PART, SAMPLE_KINDS };
 
 /* The operations of the bus. */
 enum { BUS_ALL, BUS_READ, BUS_POKE, BUS_TAKE, BUS_PREFIX, BUS_FILL, BUS_OPERATIONS };
@@ -27,6 +28,7 @@ enum { BUS_ALL, BUS_READ, BUS_POKE, BUS_TAKE, BUS_PREFIX, BUS_FILL, BUS_OPERATIO
 #define	BUS_BYTES	{ 'b', 'u', 's', 0, 1, 2, 3, 4 }
 #define	SLOW_BYTES	{ 'p', 'i', 'n', 0, 1, 2, 3, 5 }
 #define	NOTE_BYTES	{ 'n', 'o', 't', 'e', 1, 2, 3, 4 }
+#define	PART_BYTES	{ 'p', 'a', 'r', 't', 1, 2, 3, 4 }
 
 static const smlm_operation_t pin_operations[] = {
 	{ .arguments = 1, .results = 0, .units = 1 } };
@@ -49,6 +51,15 @@ static const smlm_parameter_t note_parameters[] = {
 	{ .least = 0, .greatest = 16, .identity = 1,
 	    .sort = SMLM_SORT_STRING } };
 
+/* The end policy of a pin that the driver of a part leaves its pad at. */
+#define	PART_PAD_END	3
+static const smlm_kind_t sample_kinds[SAMPLE_KINDS];
+static const smlm_parameter_t part_parameters[] = {
+	{ .least = 0, .greatest = 4, .sort = SMLM_SORT_STRING },
+	{ .least = 0, .greatest = UINT32_MAX, .identity = 1,
+	    .sort = SMLM_SORT_PAD, .pad = &sample_kinds[PIN],
+	    .pad_end = PART_PAD_END } };
+
 static const smlm_kind_t sample_kinds[SAMPLE_KINDS] = {
 	[PIN] = { .operations = pin_operations, .operation_count = 1,
 	    .end_count = 4, .identification = PIN_BYTES },
@@ -60,7 +71,10 @@ static const smlm_kind_t sample_kinds[SAMPLE_KINDS] = {
 	    .end_count = 1, .identification = SLOW_BYTES },
 	[NOTE] = { .operations = pin_operations, .operation_count = 1,
 	    .parameters = note_parameters, .parameter_count = 2,
-	    .end_count = 1, .identification = NOTE_BYTES, .setting = 1 } };
+	    .end_count = 1, .identification = NOTE_BYTES, .setting = 1 },
+	[PART] = { .operations = pin_operations, .operation_count = 1,
+	    .parameters = part_parameters, .parameter_count = 2,
+	    .end_count = 1, .identification = PART_BYTES } };
 
 /* The numbers of every end policy that a kind here has at most. */
 static const uint8_t sample_ends[] = { 1, 2, 3, 4 };

@@ -93,7 +93,11 @@ enum {
 	/* No entry has the name and the kind, or policy lets no request name it. */
 	SMLM_RULE_REQUEST_FINDS_NO_ENTRY,
 	SMLM_RULE_REQUESTED_VALUE_REFUSED,
+	/* The same of a pad that a parameter names, and of the pad's kind. */
+	SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY,
 	SMLM_RULE_REQUESTED_END_REFUSED,
+	/* A pad does not admit the end policy that the driver leaves it at. */
+	SMLM_RULE_REQUESTED_PAD_END_REFUSED,
 	SMLM_RULE_FIRMWARE_UNIT_REQUESTED,
 	SMLM_RULE_REQUESTED_PIN_IN_USE,
 	SMLM_RULE_REQUESTED_PLACES_TAKEN,
@@ -221,17 +225,19 @@ struct smlm_operation {
 };
 
 /*
- * What a parameter of a kind is, an smlm_sort of its row: a number, or a short
- * string of bytes.  Wherever values stand in a row, one for each parameter of a
- * kind in their order, that of a string is its length, and the bytes stand
- * apart: those of every string of the row, one string after another in the same
- * order, with nothing between them.  So the first string starts where they do,
- * and each other where the one before it ends.  No byte marks an end, and a
- * string may hold any byte.
+ * What a parameter of a kind is, an smlm_sort of its row: a number, a short
+ * string of bytes, or a pad of the board.  Wherever values stand in a row, one for
+ * each parameter of a kind in their order, that of a string is its length, and the
+ * bytes stand apart: those of every string of the row, one string after another in
+ * the same order, with nothing between them.  So the first string starts where
+ * they do, and each other where the one before it ends.  No byte marks an end, and
+ * a string may hold any byte.  The value of a pad is the place of its entry in the
+ * board's table.  An image alone states a pad by its printed name, as a string.
  */
 typedef enum smlm_sort {
 	SMLM_SORT_NUMBER,
 	SMLM_SORT_STRING,
+	SMLM_SORT_PAD,
 	SMLM_SORT_COUNT
 } smlm_sort_t;
 
@@ -245,12 +251,23 @@ typedef enum smlm_sort {
  * SMLM_STRING_BYTES_MAX.  And whether it is of the kind's identity, so that no
  * two devices of one unit agree on every parameter that is, a string by its
  * length and its bytes.
+ *
+ * A pad is what a device needs of the board beside its entry: an entry of the
+ * kind pad, one of the same table of kinds, that admits pad_end, the end policy
+ * of that kind at which the driver of the device leaves it.  The device is the
+ * pad's one holder: no other device has the pad's unit or one of its pins, and it
+ * is no pin of the unit of the device itself.  Its driver alone moves the pad, by
+ * the functions of the pad's own driver, and the engine calls none of them.
+ * least is then 0 and greatest UINT32_MAX, here and in every entry: which entries
+ * a request may name is for the policy to say.
  */
 struct smlm_parameter {
 	int64_t		least;
 	int64_t		greatest;	/* at least least */
 	uint32_t	identity;	/* 0 or 1 */
 	uint32_t	sort;		/* an smlm_sort_t */
+	const smlm_kind_t	*pad;	/* null but for a pad */
+	uint32_t	pad_end;	/* 0 but for a pad */
 };
 
 /*
@@ -602,13 +619,16 @@ struct smlm_name {
  * configuration's table, or 0 for a binding; the name that the image asked for,
  * of no bytes where a request had no part; the entry that was found, or
  * SMLM_NONE, which with SMLM_RULE_REQUEST_FINDS_NO_ENTRY is one that policy lets
- * no request name; value, the first parameter that was refused.  Of a thing in
- * use, holder says who has it, an SMLM_HOLDER_ constant: for an app its number,
- * counted from 0 in the order of the loads, its need, or SMLM_NONE for a binding
- * of the policy at hand, and that need's field; and holder_entry the entry that
- * it holds.  setting and holder_setting are 1 where the need is a setting, whose
- * key the field is then; and check is what a unit's check answered.  A member
- * that says nothing is zero.
+ * no request name; value, the first parameter that was refused.  Where a pad of
+ * the need is at fault, entry is the pad's, and with
+ * SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY the name is that of the pad and value its
+ * parameter.  Of a thing in use, holder says who has it, an SMLM_HOLDER_ constant:
+ * for an app its number, counted from 0 in the order of the loads, its need, or
+ * SMLM_NONE for a binding of the policy at hand, and that need's field; and
+ * holder_entry the entry that it holds, a pad's where that is in the way.  setting
+ * and holder_setting are 1 where the need is a setting, whose key the field is
+ * then; and check is what a unit's check answered.  A member that says nothing is
+ * zero.
  */
 typedef struct smlm_device_refusal smlm_device_refusal_t;
 
@@ -765,7 +785,9 @@ SMLM_LAYOUT_CHECK(operation_units, offsetof(smlm_operation_t, units) == 3);
 SMLM_LAYOUT_CHECK(operation_size, sizeof(smlm_operation_t) == 4);
 SMLM_LAYOUT_CHECK(parameter_identity,
     offsetof(smlm_parameter_t, identity) == 16);
-SMLM_LAYOUT_CHECK(parameter_size, sizeof(smlm_parameter_t) == 24);
+SMLM_LAYOUT_CHECK(parameter_pad, offsetof(smlm_parameter_t, pad) == 24);
+SMLM_LAYOUT_CHECK(parameter_size, sizeof(smlm_parameter_t) ==
+    (28 + SMLM_PTR + 7) / 8 * 8);
 SMLM_LAYOUT_CHECK(kind_identification,
     offsetof(smlm_kind_t, identification) == 2 * SMLM_PTR + 12);
 SMLM_LAYOUT_CHECK(kind_size, sizeof(smlm_kind_t) ==

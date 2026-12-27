@@ -20,6 +20,8 @@
  * aborts where the loader breaks a promise of smlmicro.h:
  *
  *   - a refused load leaves the engine's tables as they were;
+ *   - each pin of the board has one holder, whether a device has it for its entry
+ *     or for a pad, and a pad is an output pin that admits the end of a pad;
  *   - no byte of the image is written, whatever its process does.
  */
 
@@ -41,7 +43,7 @@
 #define	RUNS		4
 #define	RUN_FUEL	2048u
 
-/* The drivers of a board with every sample kind, which do nothing. */
+/* The drivers of a board with every sample kind, which do nothing else. */
 static uint64_t
 operate(void *state SMLM_UNUSED, uint32_t a SMLM_UNUSED,
     uint32_t b SMLM_UNUSED, uint32_t c SMLM_UNUSED)
@@ -59,6 +61,19 @@ static void
 reset(void *state SMLM_UNUSED)
 {
 }
+
+/* The pins that the devices configured so far have, a bit for each. */
+static uint32_t held;
+/* The sum of the strings' bytes, so that each is read. */
+static volatile uint32_t seen;
+/* The unit of each pin of the board, its driver's state. */
+static uint32_t pin_units[] = { 0, 1, 2, 7, 8, 9 };
+
+static void	hold(uint32_t number);
+static void	configure_pin(void *state, const int64_t values[],
+    const uint8_t strings[], uint32_t end);
+static void	configure_part(void *state, const int64_t values[],
+    const uint8_t strings[], uint32_t end);
 
 static smlm_device_call_t *const calls[BUS_OPERATIONS] = { operate, operate,
     operate, operate, operate, operate };
@@ -86,30 +101,87 @@ check_notes(const smlm_unit_bindings_t *bindings, uint32_t *index)
 
 /*
  * A pin, one that is a line of the bus, the firmware's, the bus twice, and
- * notes.
+ * notes; a part twice, a pin that is a line of these, the first pin under
+ * another name, and one more.
  */
 #define	DEVICE(row, printed, on, admitted)				\
 	SAMPLE_DEVICE(row, printed, calls, configure, reset, &state, admitted), \
 	    .unit = (on)
+#define	OUTPUT(printed, at, admitted)					\
+	SAMPLE_DEVICE(PIN, printed, calls, configure_pin, reset,	\
+	    &pin_units[(at)], admitted)
 
+static const smlm_range_t part_admits[] = { { 0, 4 }, { 0, UINT32_MAX } };
 static const smlm_device_t devices[] = {
-	{ DEVICE(PIN, "D7", 0, 4), .places = 1 },
-	{ DEVICE(PIN, "D2", 1, 2), .places = 1 },
-	{ DEVICE(PIN, "TX", 2, 4), .places = 1 },
+	{ OUTPUT("D7", 0, 4), .unit = 0, .places = 1 },
+	{ OUTPUT("D2", 1, 2), .unit = 1, .places = 1 },
+	{ OUTPUT("TX", 2, 4), .unit = 2, .places = 1 },
 	{ DEVICE(BUS, "I2C0", 3, 1), .admits = bus_admits, .places = 2 },
 	{ DEVICE(SLOW, "S", 4, 1), .places = 1 },
-	{ DEVICE(NOTE, "NOTE", 5, 1), .admits = note_admits, .places = 2 } };
-static const uint16_t pins[] = { 0, 1, 2, 3 };
+	{ DEVICE(NOTE, "NOTE", 5, 1), .admits = note_admits, .places = 2 },
+	{ SAMPLE_DEVICE(PART, "SPI", calls, configure_part, reset, &state, 1),
+	    .admits = part_admits, .unit = 6, .places = 2 },
+	{ OUTPUT("D4", 3, 4), .unit = 7, .places = 1 },
+	{ OUTPUT("LED", 4, 4), .unit = 8, .places = 1 },
+	{ OUTPUT("D5", 5, 4), .unit = 9, .places = 1 } };
+#define	DEVICES		(sizeof(devices) / sizeof(devices[0]))
+static const uint16_t pins[] = { 0, 1, 2, 3, 4, 5 };
 static const smlm_unit_t units[] = {
 	{ .pins = &pins[0], .pin_count = 1 },
 	{ .pins = &pins[1], .pin_count = 1 },
 	{ .pins = &pins[2], .pin_count = 1, .firmware = 1 },
 	{ .pins = &pins[1], .pin_count = 1 },
 	{ .pins = &pins[3], .pin_count = 1 },
-	{ .check = check_notes } };
+	{ .check = check_notes },
+	{ .pins = &pins[4], .pin_count = 1 },
+	{ .pins = &pins[4], .pin_count = 1 },
+	{ .pins = &pins[0], .pin_count = 1 },
+	{ .pins = &pins[5], .pin_count = 1 } };
 static const smlm_board_t board = { .devices = devices, .units = units,
-    .device_count = sizeof(devices) / sizeof(devices[0]),
-    .unit_count = sizeof(units) / sizeof(units[0]), .pin_count = 4 };
+    .device_count = DEVICES,
+    .unit_count = sizeof(units) / sizeof(units[0]), .pin_count = 6 };
+
+/* Takes the pins of a unit, which nothing has and the firmware does not use. */
+static void
+hold(uint32_t number)
+{
+	const smlm_unit_t *unit = &units[number];
+
+	if (unit->firmware != 0)
+		abort();
+	for (uint32_t i = 0; i < unit->pin_count; i++) {
+		if ((held & 1u << unit->pins[i]) != 0)
+			abort();
+		held |= 1u << unit->pins[i];
+	}
+}
+
+static void
+configure_pin(void *of, const int64_t values[] SMLM_UNUSED,
+    const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
+{
+	hold(*(const uint32_t *)of);
+}
+
+/* Two parts share the line of their bus, which no pad may have. */
+static void
+configure_part(void *of SMLM_UNUSED, const int64_t values[],
+    const uint8_t strings[], uint32_t end SMLM_UNUSED)
+{
+	const int64_t pad = values[1];
+	uint32_t i = 0;
+
+	if (values[0] > 4 || pad < 0 || pad >= (int64_t)DEVICES ||
+	    devices[pad].kind != &sample_kinds[PIN] || devices[pad].unit == 7)
+		abort();
+	for (int64_t at = 0; at < values[0]; at++)
+		seen += strings[at];
+	while (i < devices[pad].end_count && devices[pad].ends[i] != PART_PAD_END)
+		i++;
+	if (i == devices[pad].end_count)
+		abort();
+	hold(devices[pad].unit);
+}
 
 static uint64_t
 now(void *ctx)
@@ -168,6 +240,7 @@ check_load(const uint8_t *data, size_t size)
 	if (!smlm_engine_layout(&cfg, SIZE_MAX, &layout))
 		abort();
 	tables = malloc(layout.tables_end);
+	held = 0;
 	if (bytes == NULL || copy == NULL || fast == NULL || normal == NULL ||
 	    tables == NULL)
 		abort();

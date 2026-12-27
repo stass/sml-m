@@ -439,6 +439,7 @@ test_tables_whole(smlm_unit_t *unit)
 		smlm_kind_t kinds[SAMPLE_KINDS];
 		smlm_operation_t operation = bus_operations[0];
 		smlm_parameter_t parameter = bus_parameters[0];
+		smlm_parameter_t part[] = { part_parameters[0], part_parameters[1] };
 		smlm_device_t table[DEVICES];
 		smlm_unit_t own_units[UNITS];
 		smlm_board_t own = board;
@@ -446,6 +447,8 @@ test_tables_whole(smlm_unit_t *unit)
 
 		memcpy(own_units, units, sizeof(units));
 		memcpy(kinds, sample_kinds, sizeof(kinds));
+		part[1].pad = &kinds[PIN];
+		kinds[PART].parameters = part;
 		for (uint32_t d = 0; d < DEVICES; d++) {
 			table[d] = devices[d];
 			table[d].kind = &kinds[devices[d].kind - sample_kinds];
