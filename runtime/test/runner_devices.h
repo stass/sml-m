@@ -18,8 +18,15 @@
  * for the device in that place among those of the process in slot S, of
  * generation G, with a number for each argument and for each part of the
  * answer, a number of a signed type with its sign; the devices that lend memory
- * have lines of their own (runner_streams.h).  Its kinds are a release's and
- * those that the differential test of apps declares.
+ * have lines of their own (runner_streams.h).  An output of waves that goes to its
+ * end is the line
+ *
+ *	S 0 left DEVICE END
+ *
+ * with the name of the end policy that the project file states, which is no act of
+ * a process.  The waves that such an output makes are those of a counter of 8 ns,
+ * or, in a runner of a port's arithmetic (runner_waves.h of the port), that port's.
+ * The kinds are a release's and those that the differential test of apps declares.
  */
 
 #ifndef SMLM_RUNNER_DEVICES_H
@@ -37,6 +44,7 @@ typedef struct {
 	uint32_t	slot;		/* of the holder */
 	uint32_t	place;		/* among the holder's devices */
 	uint32_t	serial;		/* the readings so far */
+	uint32_t	end;		/* the end policy it was configured with */
 	bool		out;		/* a strip's frame is on the wire, or
 					 * memory is lent */
 	uint8_t		held[64];	/* what is lent, or the room */

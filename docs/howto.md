@@ -21,7 +21,11 @@ M0 in progress (repo + skeletons). Today:
   `Env`, so an environment scopes them. Whose a source is = `Source_text.owner`
   of a span's file, never its name. New shipped library: `libraries/NAME/NAME.sml`
   + its line in `compiler/lib/libraries/dune`; its example `examples/`, its
-  run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`.
+  run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`. One that sets
+  outputs: what its waves are, a refused one + the ends = `end_to_end/libraries.rb`; its
+  every value = a line of `library_waves.sml`, run on each port's arithmetic
+  (`runtime/ports/PORT/runner_waves.h` -> `app_runner_waves_PORT`); its cost =
+  `library_costs` in `app_differential.ml`; its page `docs/language/motors.md`.
   Its example on the fakes = `desk.rb` (`desk.holds`; a seed = `library: {NAME => {from
   => to}}`, a changed copy in the project; the fake strip has 4 pixels + refuses once a frame);
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.

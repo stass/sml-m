@@ -15,6 +15,7 @@
 #include "runner_devices.h"
 #include "runner_streams.h"
 #include "smlm_kind_ColorLed_strip.h"
+#include "smlm_kind_Pwm_output.h"
 #include "smlm_kinds.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
@@ -242,13 +243,25 @@ analog_read(void *state, uint32_t a, uint32_t b, uint32_t c)
 	return (analog_answer(state, 1, UINT16_MAX));
 }
 
+/* Whether an output makes a wave, as a port's arithmetic says or as here. */
+#ifdef SMLM_RUNNER_WAVES
+#include SMLM_RUNNER_WAVES
+#else
 /* As a counter of 8 ns to a count that makes periods up to a second. */
+static bool
+runner_wave_made(uint32_t period, uint32_t high)
+{
+	(void)high;
+	return (period >= 1000 && period <= 1000000000);
+}
+#endif
+
 static uint64_t
 pwm_set(void *state, uint32_t first, uint32_t second, uint32_t c)
 {
 	const int32_t period = (int32_t)first, high = (int32_t)second;
-	const uint32_t status = period < 1000 || period > 1000000000 ||
-	    high < 0 || high > period ? 1 : 0;
+	const uint32_t status = high >= 0 && high <= period &&
+	    runner_wave_made(first, second) ? 0 : 1;
 
 	(void)c;
 	print_call(state, 0);
@@ -362,18 +375,42 @@ reset(void *state)
 	device->out = false;
 }
 
+/* Of an output of waves, whose end is the one that its line states. */
+static void
+pwm_reset(void *state)
+{
+	static const char *const names[] = {
+		[SMLM_KINDS_END_Pwm_output_high] = "high",
+		[SMLM_KINDS_END_Pwm_output_hold] = "hold",
+		[SMLM_KINDS_END_Pwm_output_low] = "low",
+		[SMLM_KINDS_END_Pwm_output_release] = "release",
+	};
+	const runner_device_state_t *device = state;
+
+	printf("%" PRIu32 " 0 left %" PRIu32 " %s\n", device->slot,
+	    device->place, names[device->end]);
+}
+
 static void
 configure(void *state, const int64_t parameters[],
     const uint8_t strings[], uint32_t end)
 {
+	runner_device_state_t *device = state;
+
 	(void)strings;
-	(void)state;
 	(void)parameters;
-	(void)end;
+	device->end = end;
 }
 
-/* What every entry here admits: the first end policy of its kind. */
+/*
+ * What an entry here admits: the first end policy of its kind, and of an output of
+ * waves every one.
+ */
 static const uint8_t first_end[] = { 1 };
+static const uint8_t wave_ends[SMLM_KINDS_ENDS_Pwm_output] = {
+	SMLM_KINDS_END_Pwm_output_high, SMLM_KINDS_END_Pwm_output_hold,
+	SMLM_KINDS_END_Pwm_output_low, SMLM_KINDS_END_Pwm_output_release,
+};
 
 /* The radio's lines are judged together, as a board judges them. */
 enum { PLAIN_UNIT, RADIO_UNIT, RUNNER_UNITS };
@@ -453,6 +490,16 @@ static const smlm_scope_t *const runner_scopes[RUNNER_KINDS] = {
 	[STREAM_READER] = runner_reader_scopes,
 	[STREAM_WRITER] = runner_writer_scopes, [TAG] = runner_tag_scopes };
 
+/* The end policy that the need's line states, for an output of waves, or the first. */
+static uint32_t
+end_of(const smlm_need_t *need, uint32_t kind)
+{
+	smlm_request_t request;
+
+	return (kind == PWM_OUTPUT && smlm_request_of(need, &request) ?
+	    request.end_policy : 1);
+}
+
 static uint32_t
 class_needs(const smlm_sections_t *sections, uint32_t index)
 {
@@ -529,18 +576,22 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			d->devices[at] = (smlm_device_t){ .kind = kind,
 			    .calls = runner_calls[of],
 			    .scopes = runner_scopes[of],
-			    .reset = reset, .configure = configure,
+			    .reset = of == PWM_OUTPUT ? pwm_reset : reset,
+			    .configure = configure,
 			    .state = &d->states[at], .ready = &d->ready[at],
 			    .name = d->names[at],
 			    .admits = runner_parameters[of].admits,
-			    .ends = first_end, .end_count = 1, .places = 1 };
+			    .ends = of == PWM_OUTPUT ? wave_ends : first_end,
+			    .end_count = of == PWM_OUTPUT ?
+			    SMLM_KINDS_ENDS_Pwm_output : 1,
+			    .places = 1 };
 			(void)snprintf(d->names[at], sizeof(d->names[at]),
 			    "D%" PRIu32, at);
 			d->bindings[at] = (smlm_binding_t){
 			    .field = d->fields[at], .owner = c,
 			    .parameters = runner_parameters[of].values,
 			    .parameter_count = kind->parameter_count,
-			    .device = at, .end = 1 };
+			    .device = at, .end = end_of(&need, of) };
 			at++;
 		}
 		if (smlm_class_at(sections, c).start > 0)

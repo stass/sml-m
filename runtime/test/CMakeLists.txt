@@ -1475,6 +1475,18 @@ foreach(strategy IN LISTS SMLM_DISPATCH_STRATEGIES)
 endforeach()
 smlm_app_runner(app_runner_collects smlmicro_collects
     SMLM_DISPATCH_IS_SWITCH)
+# One for each port that makes waves, whose arithmetic answers for the outputs of
+# waves here: its runner_waves.h, which a port with a driver of them must have.
+file(GLOB smlm_port_waves CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/ports/*/pwm.c)
+add_custom_target(app_runners_of_waves)
+foreach(driver IN LISTS smlm_port_waves)
+	cmake_path(GET driver PARENT_PATH directory)
+	cmake_path(GET directory FILENAME port)
+	smlm_app_runner(app_runner_waves_${port} smlmicro_bench_switch
+	    SMLM_DISPATCH_IS_SWITCH
+	    "SMLM_RUNNER_WAVES=\"${directory}/runner_waves.h\"")
+	add_dependencies(app_runners_of_waves app_runner_waves_${port})
+endforeach()
 # One that also counts the instructions that the processes start.
 smlm_app_runner(app_runner_counts smlmicro_counting SMLM_DISPATCH_IS_SWITCH
     SMLM_EVERY_DISPATCH SMLM_RUNNER_COUNTS)

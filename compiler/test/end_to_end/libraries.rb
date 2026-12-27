@@ -1,0 +1,219 @@
+# frozen_string_literal: true
+
+# libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
+#
+# The libraries that ship and set outputs, servo of LIBRARIES,
+# built and run by the runners of RUNNERS (runtime/test/app_runner.c), which print
+# each wave that an output is given and the end that it goes to:
+#
+#   - the servo of EXAMPLES follows the knob;
+#   - each call of a servo sets the wave that its sentence states;
+#   - an output that refuses a wave ends the process at the library's line, and each
+#     output goes to the end that its line of the project file states;
+#   - every wave that these libraries can ask for is one that each port makes, by
+#     the port's own arithmetic.
+#
+# A seeded fault is a program, or a library copied into the project, with one change,
+# which must be found out by the same words.
+#
+# Prints a line for each failure and exits 1 if there was any.
+
+require "fileutils"
+require "open3"
+require "timeout"
+
+# What a run did, by the lines that the runner printed and the build's listing.
+# The runner numbers the devices by the names of their FIELDS, in order.
+class Acts
+  attr_reader :lines
+
+  def initialize(lines, listing, fields)
+    @lines = lines
+    @listing = listing
+    @fields = fields
+  end
+
+  # The answers of an input, by the number of the operation that reads it.
+  def readings(field, operation)
+    found(/\A0 0 called #{@fields.index(field)} #{operation} = (\d+)\z/).map { |(answer)| answer.to_i }
+  end
+
+  # Each wave that an output took: its field, the period and the time that is high.
+  def waves
+    found(/\A0 0 called (\d+) 0 (\d+) (\d+) = 0\z/).map do |output, period, high|
+      [@fields[output.to_i], period.to_i, high.to_i]
+    end
+  end
+
+  def refusals = found(/\A0 0 called (\d+) 0 \d+ \d+ = 1\z/).size
+
+  # How the process ended, and the end policy that each output went to.
+  def ending = found(/\A0 0 (returned|faulted \w+)\z/).flatten
+  def ends = found(/\A0 0 left (\d+) (\w+)\z/).to_h { |output, policy| [@fields[output.to_i], policy] }
+
+  # Every place where a source of a library can end the process, as FILE:LINE.  A
+  # run that faulted did so there where it is the only one.
+  def stops = @listing.scan(/ FAULT .*; (\S+?:\d+):\d+/).flatten.uniq
+
+  private
+
+  def found(form) = @lines.filter_map { |line| line.match(form)&.captures }
+end
+
+class ShippedLibraries
+  # A program that never ends is read as far as this.
+  LINES = 1000
+  SECONDS = 60
+
+  # The period of the waves, in nanoseconds.
+  SERVO_PERIOD = 20_000_000
+
+  attr_reader :failures
+
+  def initialize(smlmc:, runners:, libraries:, examples:, programs:, work:)
+    @smlmc = smlmc
+    @runners = runners
+    @libraries = libraries
+    @examples = examples
+    @programs = programs
+    @work = work
+    @failures = 0
+  end
+
+  def a_servo_follows_its_knob
+    { File.join(@examples, "knob/knob") => [], File.join(@programs, "library_servo") => [0, 0, 90, 180, 180] }.each do |source, after|
+      follows = lambda do |acts|
+        angles = acts.readings("knob", 1).map { |reading| reading * 180 / 65_535 }
+        # The example never ends, and its last reading may be cut off from its wave.
+        all_but = acts.ending.empty? ? 1 : 0
+        begins_with(acts.waves, (angles + after).map { |degrees| pulse(degrees) }, all_but:) && angles.uniq.size > 2
+      end
+      name = File.basename(source)
+      holds("the servo of #{name}", acts_of(source), &follows)
+      { "a servo's width made a constant" => ["period, width degrees)", "period, width 90)"],
+        "a servo's period halved" => ["val period = 20000000", "val period = 10000000"] }.each do |what, change|
+        caught("#{what}, in #{name}", acts_of(source, libraries: { "servo" => [change] }), &follows)
+      end
+    end
+  end
+
+  # In a copy whose waves are too short to be made.
+  def a_refusal_ends_the_process
+    { "servo" => ["val period = 20000000", "val period = 999"] }.each do |name, too_short|
+      source = File.join(@programs, "library_#{name}")
+      stops_at_its_end = lambda do |acts|
+        stopped_by_a_refusal(acts, "#{name}/#{name}.sml:#{line_of(name, "General.unreachable ()")}") &&
+          acts.ends.size == outputs_of(source) && acts.ends.values.uniq == ["low"]
+      end
+      refused = { name => [too_short] }
+      holds("a wave of #{name} is refused", acts_of(source, libraries: refused), &stops_at_its_end)
+      dropped = { name => [too_short, ["General.unreachable ()", "()"]] }
+      caught("a refusal of #{name} dropped", acts_of(source, libraries: dropped), &stops_at_its_end)
+      held = [['end = "low"', 'end = "hold"']]
+      caught("another end of #{name}'s outputs", acts_of(source, project: held, libraries: refused), &stops_at_its_end)
+    end
+  end
+
+  def every_port_makes_the_waves
+    source = File.join(@programs, "library_waves")
+    wanted = (0..180).map { |degrees| pulse(degrees) }
+    made = ->(acts) { acts.waves == wanted && acts.ending == ["returned"] }
+    runners = Dir.glob(File.join(@runners, "app_runner_waves_*")).select { File.file?(_1) && File.executable?(_1) }
+    wrong("the ports' waves", "no runner of a port") if runners.empty?
+    runners.each do |runner|
+      port = File.basename(runner).delete_prefix("app_runner_waves_")
+      holds("the waves on #{port}", acts_of(source, runner:), &made)
+      # A pulse of the servo's that is less than one count of a period so long.
+      short = { "servo" => [["val least = 500000", "val least = 3"]] }
+      caught("a wave that #{port} does not make", acts_of(source, runner:, libraries: short), &made)
+    end
+  end
+
+  private
+
+  # What a servo at an angle takes.
+  def pulse(degrees) = ["servo", SERVO_PERIOD, 500_000 + degrees * 2_000_000 / 180]
+
+  # Whether the waves are those wanted, of which a run that is read no further may
+  # lack the last ALL_BUT.
+  def begins_with(waves, wanted, all_but:)
+    waves == wanted.first(waves.size) && wanted.size - waves.size <= all_but
+  end
+
+  # The process ended at its first wave, which was refused, and at the one place.
+  def stopped_by_a_refusal(acts, place)
+    acts.ending == ["faulted unreachable"] && acts.refusals == 1 && acts.waves.empty? && acts.stops == [place]
+  end
+
+  def wrong(what, message)
+    @failures += 1
+    puts "#{what}: #{message}"
+  end
+
+  def holds(what, acts)
+    wrong(what, "it does not hold: #{acts.lines.last(3).inspect}, stops at #{acts.stops}") unless yield(acts)
+  end
+
+  # A run with a seeded fault goes on to act, and not as it should.
+  def caught(what, acts)
+    return wrong(what, "it did nothing") if acts.lines.none? { _1.include?(" called ") }
+
+    wrong(what, "it is not found out") if yield(acts)
+  end
+
+  def library(name) = File.join(@libraries, name, "#{name}.sml")
+  def line_of(name, words) = File.foreach(library(name)).find_index { _1.include?(words) } + 1
+  def outputs_of(source) = File.read("#{source}.toml").scan('end = "low"').size
+
+  # The text with each of the changes, a pair of what it says and what it is to say.
+  def changed(text, changes)
+    changes.reduce(text) do |so_far, (from, to)|
+      raise "nothing says #{from}" unless so_far.include?(from)
+
+      so_far.gsub(from) { to }
+    end
+  end
+
+  # What the program does whose two files are SOURCE.toml and SOURCE.sml, in a
+  # project with copies of the libraries that change.
+  def acts_of(source, program: [], project: [], libraries: {}, runner: File.join(@runners, "app_runner_switch"))
+    FileUtils.rm_rf(@work)
+    FileUtils.mkdir_p(@work)
+    libraries.each do |name, changes|
+      FileUtils.cp_r(File.join(@libraries, name), @work)
+      path = File.join(@work, name, "#{name}.sml")
+      File.write(path, changed(File.read(path), changes))
+    end
+    toml, sml, listing, image = %w[toml sml txt img].map { File.join(@work, "program.#{_1}") }
+    File.write(toml, changed(File.read("#{source}.toml"), project))
+    File.write(sml, changed(File.read("#{source}.sml"), program))
+    said, status = Open3.capture2e(@smlmc, "build", "--debug", "--listing", listing, toml, sml, image, stdin_data: "")
+    raise "#{source}: #{said}" unless status.success? && said.empty?
+
+    fields = File.read(toml)[/^\[devices\]\n(.*?)(?=^\[|\z)/m, 1].scan(/^(\w+) =/).flatten.sort
+    Acts.new(run(runner, image), File.read(listing), fields)
+  end
+
+  # The lines of a run, which is read as far as LINES or ends as a run does.
+  def run(runner, image)
+    output = IO.popen([runner, image, "1000000", "0"], in: File::NULL)
+    lines = Timeout.timeout(SECONDS) { output.each_line(chomp: true).first(LINES) }
+    output.close
+    return lines if lines.size == LINES || ($?.success? && lines.last == "quiet")
+
+    raise "#{runner}: it ends with #{lines.last}"
+  rescue Timeout::Error
+    Process.kill(:KILL, output.pid)
+    output.close
+    raise "#{runner}: nothing for #{SECONDS} seconds"
+  end
+end
+
+smlmc, runners, libraries, examples, programs, work = ARGV
+abort "usage: libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK" if work.nil?
+checked = ShippedLibraries.new(smlmc:, runners:, libraries:, examples:, programs:, work:)
+checked.a_servo_follows_its_knob
+checked.a_refusal_ends_the_process
+checked.every_port_makes_the_waves
+puts "libraries.rb: the libraries that set outputs hold" if checked.failures.zero?
+exit(checked.failures.zero? ? 0 : 1)

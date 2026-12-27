@@ -1,0 +1,8 @@
+libraries = ["servo"]
+
+[devices]
+servo = "D2"
+
+[[process]]
+entry = "main"
+heap_space_bytes = 2048

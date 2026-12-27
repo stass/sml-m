@@ -373,7 +373,8 @@ stage-smlmc: kinds-c
 # manifests and run through smlm_load, compared with the private runner.
 # Then smlm run on projects, and smlm new, whose program is built and run.
 # Then the Bluetooth programs of examples/, built and run on a desk
-# (compiler/test/end_to_end/desk.rb).
+# (compiler/test/end_to_end/desk.rb), and the programs of the libraries that set
+# outputs (compiler/test/end_to_end/libraries.rb).
 check-end-to-end: stage-smlmc
 	RUBY='$(RUBY)' $(DUNE) build --root . \
 	  --build-dir '$(abspath $(BUILD))/compiler' \
@@ -381,7 +382,7 @@ check-end-to-end: stage-smlmc
 	  compiler/test/kind_samples.exe compiler/test/layout_facts/shape_image.exe
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target \
 	    smlmicro smlm smlm-inspect smlm_no_boards engine_runner engine_runner_collects \
-	    app_runner_switch bench_runner_switch
+	    app_runner_switch app_runners_of_waves bench_runner_switch
 	mkdir -p '$(BUILD)/bin-no-boards'
 	cp -f '$(BUILD)/bin/smlmc' '$(BUILD)/bin/smlm-verify' \
 	    '$(BUILD)/bin-no-boards'
@@ -411,6 +412,9 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/desk.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test/app_runner_switch' examples \
 	    docs/design/31-bluetooth.md '$(abspath $(BUILD))/desk'
+	$(RUBY) compiler/test/end_to_end/libraries.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test' libraries examples runtime/test/device_apps \
+	    '$(abspath $(BUILD))/libraries'
 
 # The differential test: the generator's programs on the
 # evaluator and, compiled, on the differential test runner of the plain

@@ -235,8 +235,13 @@ type record = { lines : line list; whole : bool }
 let recording { lines; whole } : App_run.recording =
   { events = List.map (fun { event; _ } -> event) lines; whole }
 
+(* An output that goes to its end is the driver's line, and no act of a process. *)
+let tells_an_end line =
+  match String.split_on_char ' ' line with [ _; _; "left"; _; _ ] -> true | _ -> false
+
 let record_of classes output =
-  match List.rev (String.split_on_char '\n' output) with
+  let printed = List.filter (fun line -> not (tells_an_end line)) (String.split_on_char '\n' output) in
+  match List.rev printed with
   | "" :: last :: lines when last = "quiet" || last = "cut" ->
       { lines = List.rev_map (act_of_line classes) lines; whole = last = "quiet" }
   | _ -> fail "the runner printed: %s" (String.escaped output)
@@ -570,15 +575,22 @@ let run_program ?runs:stated ~runners ~work_dir ~builds tally (program : App_pro
 
 let says tally part = List.exists (contains ~part) tally.said
 
-(* ---- What Bluetooth's calls cost ---- *)
+(* ---- What calls cost ---- *)
 
 (* What a program starts at each call: allocations in the heap, those in a region,
-   and copies of a value of bytes. *)
-type cost = { heap : int; region : int; copies : int }
+   copies of a value of bytes, and what reaches another process or a mailbox. *)
+type cost = { heap : int; region : int; copies : int; messages : int }
+
+let nothing = { heap = 0; region = 0; copies = 0; messages = 0 }
 
 let in_the_heap : Isa.opcode list = [ Opcode_build; Opcode_reserve; Opcode_alloc; Opcode_allocn ]
 let in_a_region : Isa.opcode list = [ Opcode_buildr; Opcode_allocr; Opcode_allocrn; Opcode_tryallocrn ]
 
+let as_messages : Isa.opcode list =
+  [ Opcode_send; Opcode_sends; Opcode_reply; Opcode_spawn; Opcode_timer; Opcode_watch ]
+
+(* The project file of the programs that call Bluetooth, and that of those that call
+   a library. *)
 let peer =
   "[bluetooth.advertisement]\ndata = { bytes = 3 }\n\
    [bluetooth.service.peer]\nvalue = { bytes = 3, phone = [\"read\"], first = [7, 8] }\n\
@@ -586,11 +598,15 @@ let peer =
    [[process]]\nname = \"main\"\nentry = \"main\"\nstart = 1\nstack_bytes = 2048\n\
    heap_space_bytes = 4096\nscratch_bytes = 1024\nmailbox_bytes = 64\n"
 
+let outputs =
+  "libraries = [\"servo\"]\n[devices]\nd2 = \"D2\"\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\nregistrations = 32\n"
+
 (* What the instructions of the image do that a process started, in a run of
-   [text]. *)
-let started ~runners ~work_dir options text =
+   [text] with the project file [project]. *)
+let started ~runners ~work_dir ~project options text =
   let manifest =
-    match Manifest.read ~path:"peer.toml" peer with Ok manifest -> manifest | Error text -> fail "%s" text
+    match Manifest.read ~path:"p.toml" project with Ok manifest -> manifest | Error text -> fail "%s" text
   in
   let built, image =
     match compiled options manifest text with
@@ -608,27 +624,20 @@ let started ~runners ~work_dir options text =
             let of_these opcodes = if List.mem opcode opcodes then times else 0 in
             { heap = cost.heap + of_these in_the_heap;
               region = cost.region + of_these in_a_region;
-              copies = cost.copies + of_these [ Opcode_putv ] })
+              copies = cost.copies + of_these [ Opcode_putv ];
+              messages = cost.messages + of_these as_messages })
     | [ "0"; "0"; "faulted"; fault ] -> fail "it faulted: %s" fault
     | _ -> cost
   in
   let output =
     output_of ~runners ~image (a_run "app_runner_counts" ~fuel:whole_grant)
   in
-  List.fold_left count { heap = 0; region = 0; copies = 0 } (String.split_on_char '\n' output)
+  List.fold_left count nothing (String.split_on_char '\n' output)
 
-(* The cost of one [call], from the difference between more and fewer. *)
-let cost_of ~runners ~work_dir options call =
-  let calls times =
-    started ~runners ~work_dir options
-      (Printf.sprintf
-         "fun go (_, _, _, 0) = ()\n\
-         \  | go (value, data, bytes, left) = (ignore (%s); go (value, data, bytes, left - 1))\n\
-          fun main ({value, data} : {value : Bluetooth.characteristic, data : Bluetooth.advertisement},\n\
-         \  _ : unit Process.mailbox) =\n\
-         \  go (value, data, Bytes.buildHeap <<1:u8, 2:u8, 3:u8>>, %d)\n"
-         call times)
-  in
+(* The cost of one call, from the difference between more and fewer in a run of
+   [program], which makes as many as it is told. *)
+let cost_of ~runners ~work_dir ~project ~program options call =
+  let calls times = started ~runners ~work_dir ~project options (program call times) in
   let fewer = calls 10 and more = calls 20 in
   let each more fewer =
     if (more - fewer) mod 10 <> 0 then fail "calls of %s cost different amounts" call;
@@ -636,32 +645,75 @@ let cost_of ~runners ~work_dir options call =
   in
   { heap = each more.heap fewer.heap;
     region = each more.region fewer.region;
-    copies = each more.copies fewer.copies }
+    copies = each more.copies fewer.copies;
+    messages = each more.messages fewer.messages }
+
+let calling_bluetooth call times =
+  Printf.sprintf
+    "fun go (_, _, _, 0) = ()\n\
+    \  | go (value, data, bytes, left) = (ignore (%s); go (value, data, bytes, left - 1))\n\
+     fun main ({value, data} : {value : Bluetooth.characteristic, data : Bluetooth.advertisement},\n\
+    \  _ : unit Process.mailbox) =\n\
+    \  go (value, data, Bytes.buildHeap <<1:u8, 2:u8, 3:u8>>, %d)\n"
+    call times
+
+(* The numbers of a call follow from what is left, so that no build computes them. *)
+let calling_a_library call times =
+  Printf.sprintf
+    "fun go (_, _, 0) = ()\n\
+    \  | go (servo, inbox, left) = (%s; go (servo, inbox, left - 1))\n\
+     fun main ({d2 : Pwm.output}, inbox : unit Process.mailbox) = go (d2, inbox, %d)\n"
+    call times
 
 (* A read is one allocation and one copy into it; a write and an advertise copy the
    caller's bytes once into the driver's room and allocate their closure in a
    region; a count does neither.  The compiler's choices change nothing of it. *)
 let bluetooth_costs =
-  let filled = { heap = 0; region = 1; copies = 1 } in
-  [ ("Bluetooth.read value", { heap = 1; region = 0; copies = 1 });
+  let filled = { nothing with region = 1; copies = 1 } in
+  [ ("Bluetooth.read value", { nothing with heap = 1; copies = 1 });
     ("Bluetooth.write (value, bytes)", filled);
     ("Bluetooth.advertise (data, bytes)", filled);
-    ("Bluetooth.count value", { heap = 0; region = 0; copies = 0 }) ]
+    ("Bluetooth.count value", nothing) ]
 
-let bluetooth_costs_hold ~runners ~work_dir =
-  let builds = (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ] in
+(* A library's call that sets outputs is the calls of the outputs and arithmetic. *)
+let library_costs =
+  [ ("Servo.set (servo, left * 9)", nothing) ]
+
+let builds_that_cost =
+  (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]
+
+let costs_hold ~runners ~work_dir ~project ~program costs =
   let held (name, options) (call, stated) =
-    let found = cost_of ~runners ~work_dir options call in
+    let found = cost_of ~runners ~work_dir ~project ~program options call in
     if found <> stated then
-      fail "%s, %s: %d allocations in the heap, %d in a region, %d copies; stated are %d, %d and %d"
-        call name found.heap found.region found.copies stated.heap stated.region stated.copies
+      fail
+        "%s, %s: %d allocations in the heap, %d in a region, %d copies, %d messages; stated are %d, %d, \
+         %d and %d"
+        call name found.heap found.region found.copies found.messages stated.heap stated.region stated.copies
+        stated.messages
   in
-  List.iter (fun build -> List.iter (held build) bluetooth_costs) builds;
-  (* A seeded fault: a read that copies what it was given once more. *)
-  let twice = cost_of ~runners ~work_dir Driver.chosen "Bytes.copyHeap (Bluetooth.read value)" in
-  if twice <> { heap = 2; region = 0; copies = 2 } then fail "a read that allocates twice is not counted so";
-  Printf.printf "app_differential: the costs of %d calls of Bluetooth hold in %d builds\n"
-    (List.length bluetooth_costs) (List.length builds)
+  List.iter (fun build -> List.iter (held build) costs) builds_that_cost;
+  Printf.printf "app_differential: the costs of %d calls, %s among them, hold in %d builds\n" (List.length costs)
+    (fst (List.hd costs)) (List.length builds_that_cost)
+
+(* The costs that are stated, and the seeded faults: a read that copies what it was
+   given once more, and beside a library's call an allocation, which is a reserve and an
+   alloc, and a timer's message. *)
+let costs_that_are_stated ~runners ~work_dir =
+  let bluetooth = calling_bluetooth and library = calling_a_library in
+  costs_hold ~runners ~work_dir ~project:peer ~program:bluetooth bluetooth_costs;
+  costs_hold ~runners ~work_dir ~project:outputs ~program:library library_costs;
+  let counted ~project ~program call stated =
+    if cost_of ~runners ~work_dir ~project ~program Driver.chosen call <> stated then
+      fail "%s is not counted as it is" call
+  in
+  counted ~project:peer ~program:bluetooth "Bytes.copyHeap (Bluetooth.read value)"
+    { nothing with heap = 2; copies = 2 };
+  counted ~project:outputs ~program:library "List.app (fn degrees => Servo.set (servo, degrees)) [left]"
+    { nothing with heap = 2 };
+  counted ~project:outputs ~program:library
+    "(Servo.set (servo, left); ignore (Process.sendAfter (inbox, Time.fromMilliseconds 1, ())))"
+    { nothing with messages = 1 }
 
 (* ---- The seeded faults ---- *)
 
@@ -785,7 +837,7 @@ let () =
         run_program ~runs:every_grant ~runners ~work_dir ~builds:[ List.hd builds ] tally program
       with Failed text -> failed (program.name ^ " under every grant") text)
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
-  (try bluetooth_costs_hold ~runners ~work_dir with Failed text -> failed "costs" text);
+  (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
   let stopped = { runs = 0; events = 0; said = [] } in
   List.iter
     (fun (program : App_programs.t) ->
