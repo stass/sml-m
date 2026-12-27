@@ -99,14 +99,14 @@ module OnceCode
 
   # The sections of functions that nothing running reaches.
   def self.once(firmware, inputs, running)
-    held = firmware.functions.group_by { |function| holder(inputs, function.start) }
+    held = firmware.code.functions.group_by { |function| holder(inputs, function.start) }
     inputs.select { |input| held.key?(input) && held[input].none? { |function| running.key?(function.start) } }
   end
 
   # The places that hold the address of a constant of an archive, each with the
   # constant's section.
   def self.held(firmware, constants)
-    StackBound.addresses(firmware.elf).filter_map do |address|
+    firmware.code.addresses.filter_map do |address|
       raise StackBound::Error, "the address made at 0x#{address.place.to_s(16)} is not known" if address.value.nil?
 
       constant = holder(constants, address.value)
@@ -118,7 +118,7 @@ module OnceCode
   # running code, a constant that is held itself, or data of no archive's
   # constants, as a board's table in the firmware's own object.
   def self.unread(firmware, inputs, running)
-    locate = StackBound.locator(firmware.functions)
+    locate = StackBound.locator(firmware.code.functions)
     constants = inputs.select(&:constant?)
     held_by = Hash.new { |hash, key| hash[key] = [] }
     held(firmware, constants).each do |place, constant|
@@ -133,7 +133,7 @@ module OnceCode
   # handler reaches, each with the function's way from the handler.
   def self.flash_in_handler(firmware, inputs, options)
     handled = StackBound.running(firmware, options.merge(running: []))
-    locate = StackBound.locator(firmware.functions)
+    locate = StackBound.locator(firmware.code.functions)
     held(firmware, inputs.select(&:constant?)).filter_map do |place, constant|
       next unless (function = locate.call(place)) && handled.key?(function.start)
       next unless options.fetch(:constants, []).include?(firmware.elf.section_at(constant.start))

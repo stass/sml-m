@@ -11,6 +11,7 @@ module ThreadStack
   # from the stack, whichever way runs.
   class ArmCode
     S = StackBound
+    T = S::Thumb
 
     # recorded is the starts of the functions that the runtime's compiler built.
     attr_reader :functions, :recorded, :frames, :flows, :addresses
@@ -21,13 +22,13 @@ module ThreadStack
       text = S.run(options.fetch(:objdump), "-d", "--no-show-raw-insn", "--mcpu=#{@mcpu}", elf_path)
       @frames = elf.frames
       @recorded = @frames.keys.to_set
-      @flows = read(S.archive_functions(options), elf, S.instructions_by_function(S.instructions(text), @functions))
-      @addresses = S.addresses(elf)
+      @flows = read(T.archive_functions(options), elf, S.instructions_by_function(S.instructions(text), @functions))
+      @addresses = T.addresses(elf)
     end
 
     # One exception frame: a switch to another thread keeps the registers that it
     # saves elsewhere.
-    def interrupted_bytes = S.exception_frame_bytes(@mcpu)
+    def interrupted_bytes = T.exception_frame_bytes(@mcpu)
 
     private
 
@@ -35,18 +36,18 @@ module ThreadStack
     # record.
     def read(library, elf, by_function)
       locate = S.locator(functions)
-      armv6m = S.armv6m?(@mcpu)
-      flow = ->(f, derive) { S.flow(f, by_function.fetch(f.start, []), locate, derive:, armv6m:) }
+      armv6m = T.armv6m?(@mcpu)
+      reading = ->(f, derive) { T.reading(f, by_function.fetch(f.start, []), locate, derive:, armv6m:) }
       recorded, others = functions.partition { frames.key?(_1.start) }
       shared, compiled = others.partition { library.include?(_1.name) }
-      flows = (recorded + compiled).to_h { [_1.start, flow.call(_1, false)] }
+      readings = (recorded + compiled).to_h { [_1.start, reading.call(_1, false)] }
       compiled.each do |f|
-        derived = flow.call(f, true)
+        derived = reading.call(f, true)
         frames[f.start] = derived.derived_frame
-        flows[f.start] = flows[f.start].with(findings: (flows[f.start].findings + derived.findings).uniq)
+        readings[f.start] = readings[f.start].with(findings: (readings[f.start].findings + derived.findings).uniq)
       end
-      shared.each { flows[_1.start] = flow.call(_1, true) }
-      veneers(S.regions(flows, shared.to_set(&:start), frames), elf)
+      shared.each { readings[_1.start] = reading.call(_1, true) }
+      veneers(T.regions(readings, shared.to_set(&:start), frames).transform_values(&:flow), elf)
     end
 
     # The flows with each jump that the linker put in to reach the loop, whose

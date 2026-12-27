@@ -430,7 +430,7 @@ module ThreadStack
 
     def flow(function, walk)
       calls, register, findings = switch?(function) ? [[], [], []] : [walk.calls, walk.register, walk.findings].map(&:to_a)
-      S::Flow.new(calls:, jumps: [], shares: [], register:, derived_frame: 0, findings:)
+      S::Flow.new(calls:, jumps: [], register:, findings:)
     end
 
     # The addresses that the image holds: in data, at the word's place, and in a

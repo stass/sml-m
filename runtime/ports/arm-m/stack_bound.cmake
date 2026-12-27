@@ -111,6 +111,7 @@ function(smlm_stack_bound firmware)
 	        ${ir}
 	    DEPENDS ${firmware} ${smlm_stack_bound_dir}/stack_bound.rb
 	        ${smlm_stack_bound_dir}/stack_elf.rb
+        ${smlm_stack_bound_dir}/thumb_code.rb
 	        ${smlm_stack_bound_dir}/stack_targets.txt
 	        ${ir}
 	    COMMAND_EXPAND_LISTS VERBATIM)
@@ -141,6 +142,7 @@ function(smlm_once_code firmware)
 	    DEPENDS ${firmware} ${smlm_stack_bound_dir}/once_code.rb
 	        ${smlm_stack_bound_dir}/stack_bound.rb
 	        ${smlm_stack_bound_dir}/stack_elf.rb
+        ${smlm_stack_bound_dir}/thumb_code.rb
 	        ${smlm_stack_bound_dir}/stack_targets.txt
 	        $<TARGET_OBJECTS:smlmicro_stack_ir>
 	    COMMAND_EXPAND_LISTS VERBATIM)
