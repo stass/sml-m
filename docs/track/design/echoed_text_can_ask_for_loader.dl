@@ -1,0 +1,19 @@
+item(id: :echoed_text_can_ask_for_loader, title: "A text that ends as a loader's request, echoed with two exact losses, restarts a board that loads over its serial port", severity: :low) {
+  tag(name: :security).
+  tag(name: :residual).
+  body(text: """
+    Design 39 gives the text line an end that no request has, and the firmware sends it behind
+    every text line that it begins, one that an opening cuts too, so no line of the board's,
+    read from any byte of it on, is a request: a terminal that echoes the board's lines back, opened
+    anywhere in a line, asks for nothing. What that leaves is an echo that loses the bytes
+    before the request and, apart from them, the line's last byte. The text is chosen by the
+    program or by a peer whose bytes it repeats; the request's check is no secret and any number
+    but the start's own is obeyed. The effect: the board enters its load mode, where no program
+    runs and nothing is written without frames that carry the number and their checks, and at
+    the load mode's deadline it starts its program again. A byte in the request that no line of
+    the board's holds would make every echo no request, whatever is lost of it; it makes one
+    line of the loader no printable text and changes a loader that boards run.
+    """).
+  idea(name: :request_byte_outside_the_boards_alphabet, claim: "A request that must hold one byte outside printable ASCII is obeyed by no echo of the board's lines under any loss of bytes, at one constant of spec/slot, one comparison in the request's reader and one byte that smlm writes",
+       verdict: :untested, evidence: "").
+}

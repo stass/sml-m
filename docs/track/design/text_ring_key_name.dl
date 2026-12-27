@@ -11,5 +11,5 @@ item(id: :text_ring_key_name, title: "The project file's key for the size of the
       sensor = "TEMPERATURE"
     Plan row F1.13 waits for the name.
     """).
-  asks(question: "What is the project file's key, under [app], for the bytes of the ring that holds what a program says: (1) text_bytes, spelled as mailbox_bytes and heap_space_bytes are, (2) log_bytes, after the structure, or (3) another name? Recommended: (1), which stays right whatever the function is called.").
+  closed(as: :dropped, note: "Design 39 has no key: the text queue has one size, a figure of spec/budget that the build writes, since no case needs to tune it and a key brings a range, a default and a note for a key that nothing uses. A key is added when a measured case asks for another size.").
 }

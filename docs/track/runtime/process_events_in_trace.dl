@@ -11,5 +11,7 @@ item(id: :process_events_in_trace, title: "The engine's trace carries no process
     outcome than it must faults, and one that misses a message never ends. The kinds were not added
     for that: a message is longer than the longest record a trace has, so its payload's form, the
     line that carries it and the engine's writer would all come first.
+    What a program says with Log.line (design 39) is observed in the same recorder, and no
+    trace carries its text in 0.1: a host that enables a trace and takes no text gets none.
   """).
 }

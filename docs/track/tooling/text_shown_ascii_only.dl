@@ -7,4 +7,5 @@ item(id: :text_shown_ascii_only, title: "smlm shows a program's text outside ASC
     bidirectional overrides and the invisible format characters still escaped. That needs the
     funnel to judge characters and not bytes, across the pieces that a line arrives in.
     """).
+  closed(as: :superseded, note: "Design 39 has the funnel show every character as itself but the controls, the bidirectional overrides, the invisible format characters and bytes that are no UTF-8, for all its users; a record arrives whole, so no character is judged across pieces. Plan row F1.16 builds it, with its security pass.").
 }

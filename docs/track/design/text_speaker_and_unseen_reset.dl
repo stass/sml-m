@@ -1,0 +1,18 @@
+item(id: :text_speaker_and_unseen_reset, title: "A line names its process slot, not which process held it, and a reset that no report shows is seen only by a falling number", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    Design 39's record carries the process slot that said it, and smlm shows the slot's class.
+    Two processes that held one slot one after the other speak under one name; the line of the
+    fault between them tells them apart, where the report shows it in its place
+    (text_fault_in_place). And nothing counts a board's starts (design 28): a board that resets
+    behind a bridge that stays open, with the report of the new start lost, is seen as a new
+    start only when a line states a lower number than smlm expects, and smlm then counts from
+    zero. If the new start has by then said more than smlm had shown, smlm counts a loss where a
+    start was. The texts and the names are
+    right in both cases; nothing is joined across calls, so no shown line mixes two processes or
+    two starts. What would close them: the slot's count of restarts in a record, and a random
+    number of the start in the report's first line.
+    """).
+  idea(name: :start_number_in_the_report, claim: "A random number drawn at each start and stated in every report lets smlm tell every reset on a bridge that stays open, at four bytes of a firmware's static memory and a field of one line",
+       verdict: :untested, evidence: "").
+}

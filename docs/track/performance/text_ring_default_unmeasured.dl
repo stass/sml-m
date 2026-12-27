@@ -1,12 +1,15 @@
-item(id: :text_ring_default_unmeasured, title: "The default size of the text ring and the greatest ring rest on no measurement", severity: :medium) {
+item(id: :text_ring_default_unmeasured, title: "The size of the text queue, the bound of a record and the step's price rest on no measurement", severity: :medium) {
   body(text: """
-    Design 39 names about half a kilobyte as the default ring of a program that says anything
-    and leaves the figure and the greatest ring to spec/budget. Nothing behind them is measured:
-    how much a first program says in the time until smlm has opened the console again after a
-    start, with the bookkeeping of each text counted; what the copy of a full ring costs in one
-    step on the slowest core, against design 16's bound on a unit's work; and the flash and the
-    cycles that a Log.text and the firmware's writer add. Plan row F1.17 measures them on boards.
+    Design 39 names about half a kilobyte as the queue of a program that says anything, about a
+    hundred bytes as the most that a record holds, and one fixed price for the step, and leaves
+    the figures to spec/budget, spec/slot and spec/isa. Nothing behind them is measured: how much
+    a first program says in the time until smlm has opened the console again after a start, with
+    the three words of each record counted; whether a hundred bytes hold the lines that people
+    write; what the append of the longest record across the ring's end costs in one step on the
+    slowest core, against design 16's bound on a unit's work; and how long the longest report
+    with a full queue takes at the slowest console, against the time smlm gives a report. Plan
+    row F1.12 measures them before the figures are fixed, and F1.17 confirms them on boards.
     """).
-  idea(name: :half_a_kilobyte_holds_the_first_second, claim: "On each board with a ready-made firmware, a ring of 512 bytes keeps every text of the example that says a sensor's value once a second between the start of the program and the first line that smlm run shows, and a text of the greatest ring that spec/budget admits is copied in one step within design 16's bound on a unit",
+  idea(name: :half_a_kilobyte_holds_the_first_second, claim: "On each board with a ready-made firmware, a queue of 512 bytes keeps every line of the example that says a sensor's value once a second between the start of the program and the first line that smlm run shows, and the append of the longest record is one step within design 16's bound on a unit",
        verdict: :untested, evidence: "").
 }

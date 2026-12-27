@@ -1,15 +1,20 @@
-item(id: :text_step_cost_on_rp2040, title: "What the step of Log.text costs a firmware that never prints is unmeasured, and the RP2040 has 8 bytes to give", severity: :high) {
+item(id: :text_step_cost_on_rp2040, title: "What the step of Log.line costs a firmware that never says anything is unmeasured, and the RP2040 has 8 bytes to give", severity: :high) {
   body(text: """
     Design 39 adds one instruction, a take of the app's text and a line kind of the report's
-    writer. They are code in every firmware, whatever program it runs, and the engine's record of
-    an app and the frames of a load can grow by the ring's figure. On the RP2040 the
-    interpreter's steps lie in RAM and the KB2040's and the Feather's firmwares stand 8 bytes
-    above the arena they promise (rp2040_ready_at_its_floor), so the step's body has to lie in
-    flash, out of the loop, and a table of the loop can still grow. Whether the promise holds,
-    what the stack's bound becomes, and whether the loop's other steps keep their cycles is
-    measured before the instruction is committed to: plan row F1.12. If the promise cannot be
-    kept, the floor is the owner's to change, with the figures.
+    writer with a check. They are code in every firmware, whatever program it runs. By design
+    23's placement rule as it stands, the step lies in RAM on the RP2040, since the engine's run
+    reaches it; the take and the writer run between two grants and stay in flash. The KB2040's
+    and the Feather's firmwares stand 8 bytes above the arena they promise and the Pico's 72
+    (rp2040_ready_at_its_floor). The design's aim is that a program that says nothing pays no
+    memory but that code: no word in the engine's record of an app, in an app's health or in a
+    firmware's static memory, with the queue's bookkeeping and the writer's one figure in the
+    queue's own bytes. Plan row F1.12 measures, in the three firmwares and before the
+    instruction is committed to: the arena against the promise, static RAM, the stack's bound,
+    code in RAM and in flash, a silent program's engine tables, load demand and granted heap
+    before and after, and on the boards at hand the cycles of the worst step and of the loop's
+    other steps. If the promise cannot be kept, the floor is the owner's to change, with the
+    figures; the placement rule is not bent for the step.
     """).
-  idea(name: :step_body_in_flash_keeps_the_promise, claim: "With the body of the step in flash, called out of the loop with values, the KB2040's, the Feather's and the Pico's ready-made firmwares leave at least the arena they promise, the stack's bound stays within the stack, and no other step of the loop gains a cycle in the boards' step_code tests",
+  idea(name: :step_in_ram_keeps_the_promise, claim: "With the step in RAM by the placement rule, calling the mailbox's append that is there already, the KB2040's, the Feather's and the Pico's ready-made firmwares leave at least the arena they promise, gain no word of static RAM, keep the stack's bound within the stack, and no other step of the loop gains a cycle",
        verdict: :untested, evidence: "").
 }

@@ -1,25 +1,31 @@
-item(id: :log_text_name, title: "The name by which a program says a text waits for the owner", severity: :high) {
+item(id: :log_text_name, title: "The name by which a program says a line waits for the owner", severity: :high) {
   tag(name: :question).
   body(text: """
-    Design 39's operation has the type string -> unit, puts a text into a ring of the app's own
-    memory and returns: it never waits, a text that finds no room is not kept, and a reader is
-    told how many bytes it did not get. smlm shows each line of the program's under the
-    speaker's name, escaped. It is a diagnostic, and the design calls it Log.text.
-    SML's print promises more than this does: that the text is written when it returns; that
-    nothing is lost; that a long string is written whole when the reader keeps up, where a text
-    longer than the ring is never kept; that the text arrives unchanged on the standard output,
-    in order with the program's other output; that print "" flushes; and that
-    val _ = print "starting\n" at the top level works, where the build computes the top level.
-    MicroPython, CircuitPython and Espruino call theirs print. With Log.text:
+    Design 39's operation has the type string -> unit. One call says one line: the text goes as
+    one record into a queue of the app's own memory and the call returns. It never waits, a
+    record that finds no room is not kept, a text longer than a line holds is kept cut, and a
+    reader is told how many lines it did not get. smlm shows each line under the speaker's name,
+    escaped. Nothing is joined across calls. The design calls it Log.line:
+      datatype message = Tick
+      fun degrees t =
+        if t < ~100000 then "no reading"
+        else Int.toString ((t + 500) div 1000) ^ " C"
       fun loop (sensor, inbox) =
         case Process.receive inbox of
-          Tick => ( Log.text ("temperature " ^ Int.toString (Temperature.read sensor) ^ "\n")
-                  ; loop (sensor, inbox) )
+          Tick =>
+            ( Log.line ("chip " ^ degrees (Temperature.read sensor))
+            ; loop (sensor, inbox) )
       fun main ({sensor : Temperature.sensor}, inbox) =
-        ( Process.sendEvery (inbox, Time.fromSeconds 1, Tick); loop (sensor, inbox) )
-    and print is refused with a diagnostic that names Log.text. With print the fourth line reads
-      Tick => ( print ("temperature " ^ Int.toString (Temperature.read sensor) ^ "\n")
-    and Log leaves the Basis until it has another function. Plan row F1.13 waits.
+        ( Process.sendEvery (inbox, Time.fromSeconds 1, Tick)
+        ; loop (sensor, inbox) )
+    which smlm run shows as "main: chip 24 C", a line a second. Log.text says the same thing
+    less plainly. SML's print promises more than this does: that print "a"; print "b\n" is one
+    line; that the text is written when it returns and nothing is lost; that a long string is
+    written whole; that the text arrives unchanged on the standard output, in order with the
+    program's other output; and that val _ = print "starting\n" at the top level works, where
+    the build computes the top level. MicroPython, CircuitPython and Espruino call theirs print.
+    Under any of the three names print is refused or is the name; with print, Log leaves the
+    Basis until it has another function. Plan row F1.13 waits.
     """).
-  asks(question: "By which name does a program say a text to the person at the computer: (1) Log.text, a diagnostic's own name, with print refused by a diagnostic that names it, or (2) print, SML's name, with its differences from SML's stated in the language reference (it returns before anything is written, text can be lost, a text longer than the ring is never kept, what is shown is escaped and labeled, and it is refused at the top level)? Recommended: (1), by the rule that a familiar name is used only where it does what it promises.").
+  asks(question: "By which name does a program say a line to the person at the computer, where one call is one line: (1) Log.line, which says what a call is, with print refused by a diagnostic that names it; (2) Log.text; or (3) print, SML's name, with its differences from SML's stated in the language reference (two calls are two lines, it returns before anything is written, a line can be lost, a long text is cut, what is shown is escaped and labeled, and it is refused at the top level)? Recommended: (1), by the rule that a familiar name is used only where it does what it promises.").
 }

@@ -130,7 +130,7 @@ A watch ends with its process. A signal that is observed between a process's end
 
 ### A stream
 
-A byte stream has two kinds, a reader and a writer, and a program meets the same two on a UART, on a terminal and on a pipe. What a program says to whoever develops it is no stream and needs no device: that is `Log.text` (section 39), which cannot wait, and whose text a board's console carries beside the report.
+A byte stream has two kinds, a reader and a writer, and a program meets the same two on a UART, on a terminal and on a pipe. What a program says to whoever develops it is no stream and needs no device: that is `Log.line` (section 39), which cannot wait, and whose lines a board's console carries with the report.
 
 ```sml
 case Stream.take (rx, consume) of
