@@ -12,9 +12,9 @@
  *
  * The engine's alarm comes before every other line, a test device's and the PWM
  * outputs' behind it, then the idle's wake.  What may wait is last: USB's work, the
- * end of a strip's or a panel's frame, an input's level and all of the I2C bus.  A line that
- * is not named is never on.  The chips of the port have the same devices on lines
- * of other numbers, so they share the table.
+ * end of a strip's or a panel's frame, an input's level and all of the I2C bus.  A
+ * line that is not named is never on.  The chips of the port have the same devices
+ * on lines of other numbers, so they share the table.
  */
 
 #include "chip_registers.h"
