@@ -13,6 +13,12 @@ M0 in progress (repo + skeletons). Today:
 * `docs/brief-template.md`: brief form for every item handed over.
 * `docs/optimizations.md`: how optimizations are found (recipes) + every one
   in the tree w/ measured gain, worst program, source; those not kept, w/ reason.
+* Libraries (design 37; nothing built, plan L1): layers = kind / Basis / library /
+  framework. Library = dir `NAME/` w/ `NAME.sml` (+ `NAME.toml`), named by
+  `libraries = [...]` in the project file, sought in the project dir, then in the
+  shipped `libraries/`. Rule for every library function: takes no mailbox, waits
+  only by `Process.sleep`. Process only for a pace of its own; its class states
+  its heap. Open owner qs: tracker `library_project_line` + four beside it.
 * `dune-project` + `dune` at repo root (`--root .`): one dune project so
   rules read `spec/` + `tools/` + `basis/`; `(dirs basis compiler spec
   tools)` (allow-list: keeps `runtime/` + in-tree build dirs out),

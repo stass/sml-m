@@ -1,0 +1,11 @@
+item(id: :device_wait_without_mailbox, title: "A reading over I2C sleeps for its answer", severity: :low) {
+  tag(name: :hypothesis).
+  idea(name: :wait_for_a_device_alone, claim: "On a board, a reading of six bytes by registers.read, which sleeps a thousandth of a second between looks, takes at most two such sleeps beyond the bus's own time; a step that waits for one device's signal or the clock and looks at no mailbox would save them", verdict: :untested,
+    evidence: "none: no board has an I2C controller yet. Settled by the time from exchange to answer on the nRF54L15 or the RP2040, beside the bus's time on a logic analyzer or by its bit rate.").
+  body(text: """
+    Design 37 has a library's function wait by Process.sleep alone, so that it needs no mailbox
+    and takes none of its caller's messages. The price is the granularity of a sleep. A new wait
+    of the engine is not designed; it comes only if the measurement shows a reading held back by
+    more than the bus needs, for a program that reads fast.
+  """).
+}

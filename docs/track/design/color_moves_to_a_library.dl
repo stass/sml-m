@@ -1,0 +1,13 @@
+item(id: :color_moves_to_a_library, title: "Color is a library's and stands in the Basis", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Shall Color (rgb, rgbw, dim, wheel) leave the Basis and become the library color, so that a program of colors has the line libraries = [\"color\"]? Recommended: yes. The alternative keeps rgb and rgbw in the Basis and moves dim and wheel alone.").
+  body(text: """
+    Design 37's rule puts into the Basis nothing that knows a part, a pace or what a color looks
+    like to a person; the kind takes a u32, and Color is arithmetic over it that a person could
+    write. Moving it costs one line in the rainbow, the candle, the flames and the lamps, and
+    the edits of design 29, docs/language, basis/color.sml and the differential tests of Color
+    (plan L1.4). ColorLed, a kind, and Bluetooth.read, write and advertise, the surface of a
+    kind, stay where they are.
+  """).
+}

@@ -1,0 +1,14 @@
+item(id: :library_vocabulary_names, title: "The words that every library uses", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Are these the words of every library: start to wake a part, the quantity's name (acceleration, temperature, distance) or read for a reading, set for an output, readings as whole numbers in thousandths of the unit, and the three failures NoAnswer, Bus and Unexpected of one type Part.error? Recommended: yes.").
+  body(text: """
+    Design 37, "The vocabulary". A program reads
+    case Mpu6050.acceleration imu of Ok {x, y, z} => ... | Err _ => ...
+    with x in thousandths of g, and Servo.set (servo, 90) in degrees. Other choices seen in the
+    survey: begin or connect for start; real numbers in SI units, which a Cortex-M0+ computes in
+    software; an error type for each library, whose errors then do not pass on in one let.
+    The names cost nothing to change before the first library lands and a rename of every
+    library after it.
+  """).
+}

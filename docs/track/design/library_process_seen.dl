@@ -1,0 +1,13 @@
+item(id: :library_process_seen, title: "A library may bring a process and pins behind its name alone", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "May a library's own project file bring a process and device lines, so that the program's file says only libraries = [\"grid\"], with the listing and smlm run saying what was brought? Recommended: yes. The alternative: every process and device line stands in the program's own file.").
+  body(text: """
+    Design 37, "How a library enters a program". With it, the heart on the micro:bit's 25 LEDs
+    has a project file of one line; without it, fifteen: ten pads, two process tables and the
+    library's name. What it costs is that a reader of the project file does not see the process,
+    3,632 bytes of sizes for the screen, or the ten pads there, but in the listing and in the
+    line that smlm run prints. A class of a library must state its heap, so none takes a share of
+    the program's memory unseen, and the program's own [devices] line replaces a library's.
+  """).
+}

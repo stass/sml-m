@@ -1,0 +1,10 @@
+item(id: :library_two_instances_with_devices, title: "A second process of one library needs an entry of the program's own", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Two classes of one entry cannot each have a line for one field, and the build refuses them:
+    "each class needs an entry of its own, whose field has a name of its own". So a second
+    screen is an entry of one line in the program that hands Grid.scan its ten pads under other
+    names, and ten device lines. Lines of devices beneath a [[process]] table would spare the
+    entry. No program of design 37 needs it; its form would be the owner's to approve.
+  """).
+}

@@ -1,0 +1,9 @@
+item(id: :library_fake_scripts_for_users, title: "A person's own library is tested on the part or by a C test", severity: :low) {
+  body(text: """
+    The libraries that ship are tested against the kinds' fakes, which C tests of the repository
+    play. A person who writes a library has the part, or nothing. Wanted after 0.1 (design 37,
+    plan 7): a text of recorded exchanges, bytes sent and the reply or the failure, that smlm
+    plays for a device on a desk, with its format in a spec and its reader under a fuzz target.
+    The MPU6050 on hand gives the first recording (plan L1.9).
+  """).
+}

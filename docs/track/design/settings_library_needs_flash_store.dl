@@ -1,0 +1,11 @@
+item(id: :settings_library_needs_flash_store, title: "A lamp cannot keep its color without power", severity: :medium) {
+  tag(name: :design).
+  body(text: """
+    Design 37's lamp over Bluetooth keeps its color while the phone is away and loses it with the
+    power: the store of design 14 has a backend on hosts alone (plan M9c.6), a flash backend is
+    after 0.1 (plan 7, item 3), and the Basis has no Store yet. With both, a library settings of
+    two functions, keep and recall of a few bytes under a name, which sleep for the store's
+    answer as registers does for the bus's, adds three lines to the lamp. The catalog counts 330
+    Arduino libraries for settings kept without power.
+  """).
+}
