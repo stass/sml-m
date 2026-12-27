@@ -4,10 +4,10 @@
 # also its start maps, which the design gives apart from the tables (160
 # bytes a process, 1,280 for the eight). The structure sizes are stand-ins
 # chosen so that the lines the design gives only as totals (process control
-# 448, registration 96, mark stack 32 x 8, app control 1,536, request
-# metadata 2 x 256, pool metadata 1,024) come out as printed: "The control
-# lines of the illustration stand in for structure sizes that do not exist
-# yet." Every app is required, since control's routes go to telemetry and
+# 448, registration 96, mark stack 32 x 8, app control with the rows of its
+# devices 1,536, request metadata 2 x 256, pool metadata 1,024) come out as
+# printed: "The control lines of the illustration stand in for structure sizes
+# that do not exist yet." Every app is required, since control's routes go to telemetry and
 # console, and the host lists them in the order of this file. Expected: no
 # findings.
 
@@ -48,12 +48,15 @@ driver(id: :sensor_bus, transfer_records: 4, doorbell_slots: 8).
 driver(id: :uart, transfer_records: 4, doorbell_slots: 8).
 driver(id: :radio, transfer_records: 4, doorbell_slots: 8).
 
-# The table of the board: what the apps are given.
-device_kind(id: "I2c.device", identity: :true, setting: :false).
-device_kind(id: "Pin.output", identity: :false, setting: :false).
-device_kind(id: "Pin.input", identity: :false, setting: :false).
-device_kind(id: "Stream.reader", identity: :false, setting: :false).
-device_kind(id: "Stream.writer", identity: :false, setting: :false).
+# The table of the board: what the apps are given. Each kind stands for one of a
+# single parameter, so that a row takes what a route's entry of app control does,
+# and no entry states a storage of its places, for which the illustration has no
+# figure.
+device_kind(id: "I2c.device", parameters: 1, identity: :true, setting: :false).
+device_kind(id: "Pin.output", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Pin.input", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Stream.reader", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Stream.writer", parameters: 1, identity: :false, setting: :false).
 
 board_unit(id: :i2c0, firmware: :false) { unit_pin(pin: :d2). unit_pin(pin: :d3). }
 board_entry(id: :i2c0, name: "I2C0", kind: "I2c.device", unit: :i2c0, places: 2).
@@ -85,7 +88,7 @@ size(name: :heap_reserve, bytes: 4).            # 4,096 - 4 = 4,092 usable
 size(name: :object_header, bytes: 4).
 size(name: :max_object, bytes: 1024).
 size(name: :mark_stack_entry, bytes: 8).       # 32 x 8 = 256
-size(name: :app_control_base, bytes: 1280).     # 1,280 + 4 x 32 + 2 x 64 = 1,536
+size(name: :app_control_base, bytes: 1280).     # 1,280 + 4 x 32 + 2 x 64 = 1,536, with the rows
 size(name: :handle, bytes: 32).
 size(name: :process_entry, bytes: 64).
 size(name: :request_record, bytes: 256).
@@ -94,6 +97,8 @@ size(name: :doorbell_record, bytes: 16).
 size(name: :pool_class_header, bytes: 32).      # 2 x 32 + 20 x 48 = 1,024
 size(name: :pool_block_meta, bytes: 48).
 size(name: :restart_time, bytes: 8).      # a clock value
+size(name: :device_row, bytes: 24).      # 24 + 8 = 32 for a kind of one parameter
+size(name: :row_value, bytes: 8).
 
 # --- App sensor ------------------------------------------------------------
 

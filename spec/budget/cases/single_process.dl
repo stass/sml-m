@@ -1,14 +1,15 @@
 # The Sensitivity variant of the RAM illustration: an app that runs as a
 # single process with an 8 KiB heap uses 15,008 bytes of the envelope,
 # 14.7 KiB. Board and structure sizes are those of the four-app
-# illustration; the app has four devices, so as many handles as each demo
-# app.
+# illustration; the app has four devices, so as many rows as each demo app
+# has rows and routes.
 #
 # The lines of the process table come to 12,864 bytes: a heap of 8,192 and
 # its bitmap, table and mark stack of 256 each, and the other lines as in
-# the illustration. App control loses one process entry and is 1,472, the
-# reserve is 384 and the process's start maps are 288. The ledger here has
-# 512 bytes more, the request metadata, which the illustration has not.
+# the illustration. App control, with the rows of its devices, loses one
+# process entry and is 1,472, the reserve is 384 and the process's start maps
+# are 288. The ledger here has 512 bytes more, the request metadata, which the
+# illustration has not.
 # Expected: no findings.
 
 # --- Board ---------------------------------------------------------------
@@ -38,11 +39,11 @@ driver(id: :sensor_bus, transfer_records: 4, doorbell_slots: 8).
 driver(id: :uart, transfer_records: 4, doorbell_slots: 8).
 driver(id: :radio, transfer_records: 4, doorbell_slots: 8).
 
-device_kind(id: "I2c.device", identity: :true, setting: :false).
-device_kind(id: "Pin.output", identity: :false, setting: :false).
-device_kind(id: "Pin.input", identity: :false, setting: :false).
-device_kind(id: "Stream.reader", identity: :false, setting: :false).
-device_kind(id: "Stream.writer", identity: :false, setting: :false).
+device_kind(id: "I2c.device", parameters: 1, identity: :true, setting: :false).
+device_kind(id: "Pin.output", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Pin.input", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Stream.reader", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Stream.writer", parameters: 1, identity: :false, setting: :false).
 
 board_unit(id: :i2c0, firmware: :false) { unit_pin(pin: :d2). unit_pin(pin: :d3). }
 board_entry(id: :i2c0, name: "I2C0", kind: "I2c.device", unit: :i2c0, places: 2).
@@ -72,6 +73,8 @@ size(name: :doorbell_record, bytes: 16).
 size(name: :pool_class_header, bytes: 32).
 size(name: :pool_block_meta, bytes: 48).
 size(name: :restart_time, bytes: 8).      # a clock value
+size(name: :device_row, bytes: 24).      # 24 + 8 = 32 for a kind of one parameter
+size(name: :row_value, bytes: 8).
 
 # --- App sensor, as one process --------------------------------------------
 

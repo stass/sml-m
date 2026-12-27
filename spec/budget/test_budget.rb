@@ -33,7 +33,7 @@ class BudgetTest < Minitest::Test
   # D9 is free, A7 is D7 under another name, D4 is a pad of the bus itself, D10
   # is one that no holder may leave high, and RUN the firmware's.
   PADS = <<~FACTS
-    device_kind(id: "Spi.device", identity: :true, setting: :false).
+    device_kind(id: "Spi.device", parameters: 4, identity: :true, setting: :false).
     kind_pad(kind: "Spi.device", parameter: 2, of: "Pin.output", end: :high).
     board_unit(id: :spi, firmware: :false).
     unit_pin(unit: :spi, pin: :d4).
@@ -60,6 +60,26 @@ class BudgetTest < Minitest::Test
     need(id: :logger_dial, app: :logger, name: :dial, owner: :field, index: 2, kind: "Spi.device").
     device_binding(need: :logger_dial, owner: :field, entry: :spi, identity: "0", item: 1).
   FACTS
+
+  # A strip of 1 to 300 pixels, whose frame has four bytes for each one behind a
+  # fixed part of 20.
+  STRIP = <<~FACTS
+    device_kind(id: "ColorLed.strip", parameters: 2, identity: :false, setting: :false).
+    kind_number(kind: "ColorLed.strip", parameter: 1).
+    board_unit(id: :strip, firmware: :false).
+    unit_pin(unit: :strip, pin: :d9).
+    board_entry(id: :strip, name: "D9", kind: "ColorLed.strip", unit: :strip, places: 1).
+    entry_number(entry: :strip, parameter: 1, least: 1, greatest: 300).
+    place_storage(entry: :strip, fixed: 20).
+    place_counted(entry: :strip, parameter: 1, each: 4).
+    device_choice(app: :logger, entry: :strip).
+    need(id: :logger_strip, app: :logger, name: :strip, owner: :field, index: 2, kind: "ColorLed.strip").
+    request(need: :logger_strip, name: "D9", identity: "").
+  FACTS
+  def self.asks_strip(pixels) = [[:add, STRIP], [:add, "stated_number(need: :logger_strip, by: :request, parameter: 1, value: #{pixels})."]]
+  def self.table_of_a_strip = STRIP.lines.grep_v(/logger/).join
+  # The normal arena with these bytes beside the engine-wide lines, which take 7,712.
+  def self.leaves(bytes) = [:set, :arena, { memory: :normal }, { bytes: 7712 + bytes }]
 
   def self.asks_pad(name) = [[:add, PADS], [:add, PART], [:add, %(requested_pad(need: :logger_dial, parameter: 2, name: "#{name}").)]]
   def self.binds_pad(entry) = [[:add, PADS], [:add, BOUND_PART], [:add, "bound_pad(need: :logger_dial, parameter: 2, entry: :#{entry})."]]
@@ -212,15 +232,45 @@ class BudgetTest < Minitest::Test
                  [:required_route_may_close, { r: :sensor_samples, a: :sensor, b: :logger }]]
     },
     # A left-out app's restart history is not reserved. logger_main keeps
-    # 16 times (128 bytes) and the arena holds exactly the engine-wide lines
-    # and sensor, its own history of 40 bytes included. Logger's history is
-    # part of logger's share only, so logger is left out and sensor fits.
+    # 16 times (128 bytes) and the arena holds exactly the engine-wide lines,
+    # sensor, its own history of 40 bytes included, and the rows of logger's
+    # two devices. Logger's history is part of logger's share only, so logger is
+    # left out and sensor fits.
     "optional_app_left_out_with_history" => {
       edit: [[:set, :entry, { app: :logger }, { required: :false }],
              [:set, :restart_bound, { process: :logger_main }, { limit: 16 }],
-             [:set, :arena, { memory: :normal }, { bytes: 15_800 }]],
-      findings: [[:optional_app_left_out, { a: :logger, m: :normal, u: 15_304, s: 8088 }],
+             [:set, :arena, { memory: :normal }, { bytes: 15_864 }]],
+      findings: [[:optional_app_left_out, { a: :logger, m: :normal, u: 15_304, s: 8152 }],
                  [:required_route_may_close, { r: :sensor_samples, a: :sensor, b: :logger }]]
+    },
+    # A strip of the greatest count that the entry admits, at a heap of logger with
+    # which the app fits without its frame: 1,200 bytes behind the fixed part,
+    # 1,224 with the padding, and a row of 40.
+    "strip_of_the_greatest_count" => {
+      edit: [*asks_strip(300), leaves(15_216 + 40 + 1216)],
+      findings: [[:required_app_does_not_fit, { a: :logger, n: 2, m: :normal, u: 16_480, s: 16_472 }]]
+    },
+    # The size of a strip follows a parameter that is a word of a list, or one that
+    # the kind lacks.
+    "place_size_by_no_number" => {
+      edit: [[:add, table_of_a_strip.gsub("entry: :strip, parameter: 1", "entry: :strip, parameter: 0")]],
+      findings: [[:place_size_by_no_number, { e: :strip, k: "ColorLed.strip", p: 0 }]]
+    },
+    "place_size_by_a_parameter_the_kind_lacks" => {
+      edit: [[:add, table_of_a_strip.gsub("entry: :strip, parameter: 1", "entry: :strip, parameter: 2")]],
+      findings: [[:parameter_beyond_kind, { k: "ColorLed.strip", p: 2, n: 2 }],
+                 [:place_size_by_no_number, { e: :strip, k: "ColorLed.strip", p: 2 }]]
+    },
+    # A number of a kind that has one parameter less.
+    "parameter_beyond_kind" => {
+      edit: [[:add, table_of_a_strip.sub("parameters: 2", "parameters: 1")]],
+      findings: [[:parameter_beyond_kind, { k: "ColorLed.strip", p: 1, n: 1 }]]
+    },
+    # The size follows a count of which the entry states no range, so nothing
+    # bounds it.
+    "place_counted_without_a_range" => {
+      edit: [[:add, table_of_a_strip.lines.grep_v(/entry_number/).join]],
+      findings: [[:dangling, :place_counted, :entry_number, { entry: :strip, parameter: 1 }]]
     },
     # A parser heap of 1,966,080,000 bytes takes 35/32 of that with its
     # bitmap, table and start map, 2,150,400,000, so with its other lines
@@ -304,12 +354,23 @@ class BudgetTest < Minitest::Test
     # one device where the values agree.
     "identity_bound_twice_two_kinds" => {
       edit: [[:add, <<~FACTS],
-               device_kind(id: "I2c.watched", identity: :true, setting: :false).
+               device_kind(id: "I2c.watched", parameters: 1, identity: :true, setting: :false).
                board_entry(id: :i2c0_watched, name: "I2C0", kind: "I2c.watched", unit: :i2c0, places: 1).
                device_binding(need: :logger_clock, owner: :field, entry: :i2c0_watched, identity: "0x48", item: 1).
              FACTS
              [:set, :need, { id: :logger_clock }, { kind: "I2c.watched" }]],
       findings: [[:identity_bound_twice, { c: :logger_clock, d: :sensor_thermo, u: :i2c0, v: "0x48" }]]
+    },
+    # Beside sensor the arena has room for the row of logger's clock and seven
+    # bytes less than that of its LED.
+    "row_finds_no_room" => {
+      edit: [leaves(8088 + 32 + 25)],
+      findings: [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_led, x: :row_finds_no_room }]]
+    },
+    # A need that policy binds has a row as every other.
+    "row_finds_no_room_under_policy" => {
+      edit: [leaves(24)],
+      findings: [[:required_app_device_refused, { a: :sensor, n: 1, d: :sensor_thermo, x: :row_finds_no_room }]]
     },
     # Policy gives an input to a need of an output.
     "binding_of_another_kind" => {
@@ -791,7 +852,7 @@ class BudgetTest < Minitest::Test
   # cases, told apart by the variables bound, as it has constraints.
   def test_every_constraint_fires_alone
     constraints = File.read(RULES).scan(/^forbid ([a-z0-9_]+)/).flatten.map(&:to_sym).tally
-    assert_equal 33, constraints.size
+    assert_equal 35, constraints.size
     assert_equal(
       {
         binding_target_unknown: 3, figure_above_ceiling: 2, required_route_may_close: 2,
@@ -812,14 +873,14 @@ class BudgetTest < Minitest::Test
   # image's rules, which the build checks here on the manifests and the
   # image checks at load in its header and body; the reports of the
   # planning tool; and the arena check of the configuration alone, which no
-  # entry decides.
+  # entry decides, and those of the board's table, which the engine's start makes.
   BUILD_ONLY = %i[
     class_started_and_spawned spawned_class_restarts restart_bound_missing
     restart_limit_out_of_range restart_window_too_short heap_space_misaligned heap_not_the_share
     process_block_too_large slot_identities_exceed_word record_exceeds_mailbox
     fuel_cap_below_maxstep route_forms_differ
     optional_app_left_out required_route_may_close caps_exceed_host_fuel
-    arena_overcommitted check_refuses_apart
+    arena_overcommitted check_refuses_apart parameter_beyond_kind place_size_by_no_number
   ].freeze
 
   # Every other constraint is a rule of the load and has its place in the
@@ -829,7 +890,8 @@ class BudgetTest < Minitest::Test
   NEED_RULES = %i[
     setting_not_admitted need_unbound request_finds_no_entry requested_value_refused
     requested_pad_finds_no_entry requested_pad_end_refused firmware_unit_requested
-    requested_pin_in_use requested_places_taken requested_identity_in_use unit_check_refused
+    requested_pin_in_use requested_places_taken requested_identity_in_use row_finds_no_room
+    unit_check_refused
   ].freeze
 
   def test_every_load_rule_has_its_phase
@@ -948,18 +1010,110 @@ class BudgetTest < Minitest::Test
                   *admits(:sensor)], edited_findings(policys, asks.("00ff"))
   end
 
-  # The record's room: the two places of the bus, each with the greatest
-  # length of both strings, 23 bytes in all, which take 24.
-  def test_string_room
+  # A number is stated for each parameter that the entry gives a range of, and lies
+  # in it.
+  def test_numbers_are_held_to_the_entry
+    refused = [:required_app_device_refused, { a: :logger, n: 2, d: :logger_strip, x: :requested_value_refused }]
+    { 0 => [refused], 1 => [], 300 => [], 301 => [refused] }.each do |pixels, expected|
+      assert_equal expected + admits(*(expected.empty? ? %i[logger sensor] : [:sensor])),
+                   edited_findings(*self.class.asks_strip(pixels)), pixels
+    end
+    assert_equal [refused, *admits(:sensor)], edited_findings([:add, STRIP])
+    second = [:add, "stated_number(need: :logger_strip, by: :request, parameter: 0, value: 1)."]
+    assert_equal [refused, *admits(:sensor)], edited_findings(*self.class.asks_strip(1), second)
+  end
+
+  # --- What a device takes of an arena --------------------------------------
+
+  # Each need of an edited example with the bytes of its row and of its place.
+  def sizes(*steps, program: PROGRAM)
+    base = program.database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    edited(steps, "sizes", base).check!.rows(:binding_size).to_h { [_1.need, [_1.row, _1.place]] }
+  end
+
+  BUS_PLACES = "place_storage(entry: :i2c0, fixed: 60)."
+
+  # Two parts of one bus take two places, and an entry that states no storage
+  # none. A strip takes the frame of its own count. Each size is rounded by
+  # itself.
+  def test_the_size_of_a_binding
+    pins = { sensor_power: [32, 0], logger_led: [32, 0] }
+    assert_equal({ sensor_thermo: [32, 64], logger_clock: [32, 64], **pins }, sizes([:add, BUS_PLACES]))
+    { 1 => 24, 30 => 144, 31 => 144, 300 => 1224 }.each do |pixels, place|
+      assert_equal [40, place], sizes(*self.class.asks_strip(pixels)).fetch(:logger_strip), pixels
+    end
+  end
+
+  # A row holds the strings one after another at the lengths that its binding
+  # states, in whole values, whatever the entry admits.
+  def test_a_row_holds_the_strings_that_are_stated
     second = "entry_string(entry: :i2c0, parameter: 3, least: 0, greatest: 19)."
-    model = edited([[:add, "#{BUS_STRING} #{second}"],
-                    [:add, %w[policy request].zip(%w[sensor_thermo logger_clock]).map { |by, need|
-                      "stated_string(need: :#{need}, by: :#{by}, parameter: 0, bytes: 2). " \
-                        "stated_string(need: :#{need}, by: :#{by}, parameter: 3, bytes: 0)."
-                    }.join("\n")]], "room").check!
-    room = model.rows(:string_room).to_h { [_1.entry, _1.bytes] }
-    assert_equal 48, room.fetch(:i2c0)
-    assert_equal 0, room.fetch(:led_out)
+    states = lambda do |need, by, first, last|
+      [:add, "stated_string(need: :#{need}, by: :#{by}, parameter: 0, bytes: #{first}). " \
+             "stated_string(need: :#{need}, by: :#{by}, parameter: 3, bytes: #{last})."]
+    end
+    rows = sizes([:set, :device_kind, { id: "I2c.device" }, { parameters: 4 }],
+                 [:add, "#{BUS_STRING} #{second}"], states.(:sensor_thermo, :policy, 2, 0),
+                 states.(:logger_clock, :request, 4, 19))
+    assert_equal [24 + (4 * 8) + 8, 0], rows.fetch(:sensor_thermo)
+    assert_equal [24 + (4 * 8) + 24, 0], rows.fetch(:logger_clock)
+  end
+
+  # The rows and the places are lines of the app that the needs are of, so an
+  # arena of exactly the demand holds it and one a unit smaller does not.
+  def test_devices_are_part_of_the_demand
+    steps = [[:add, BUS_PLACES], *self.class.asks_strip(30)]
+    lines = edited(steps, "lines").check!.rows(:app_line).to_h { [[_1.app, _1.line], _1.bytes] }
+    assert_equal [64, 64], lines.values_at(%i[sensor device_rows], %i[sensor device_places])
+    assert_equal [104, 208], lines.values_at(%i[logger device_rows], %i[logger device_places])
+    demand = 15_216 + 40 + 64 + 208
+    assert_equal admits(:logger, :sensor), edited_findings(*steps, self.class.leaves(demand))
+    assert_equal [[:required_app_does_not_fit, { a: :logger, n: 2, m: :normal, u: demand, s: demand - 1 }],
+                  *admits(:sensor)], edited_findings(*steps, self.class.leaves(demand - 1))
+  end
+
+  # At one heap of logger, the strip of the least count fits and that of the
+  # greatest does not. Seeded: a size that leaves the counted parameter out.
+  def test_a_strip_fits_by_its_count
+    room = self.class.leaves(15_216 + 40 + 1216)
+    assert_equal admits(:logger, :sensor), edited_findings(*self.class.asks_strip(1), room)
+    refute_empty findings(edited([*self.class.asks_strip(300), room], "strip"))
+    seeded = File.read(RULES).sub("bytes: n * c) if", "bytes: 0 * n * c) if")
+    refute_equal File.read(RULES), seeded
+    base = Strata.program(files: [POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    assert_empty findings(edited([*self.class.asks_strip(300), room], "strip", base))
+  end
+
+  # The rows are lent need by need, in the image's order: the first that finds no
+  # room refuses the app, whatever a later need asks.
+  def test_the_first_row_without_room_refuses
+    asks = [[:set, :request, { need: :logger_led }, { name: "D77" }]]
+    refused = ->(need, rule) { [[:required_app_device_refused, { a: :logger, n: 2, d: need, x: rule }], *admits(:sensor)] }
+    assert_equal refused.(:logger_clock, :row_finds_no_room), edited_findings(*asks, self.class.leaves(8088 + 31))
+    assert_equal refused.(:logger_led, :request_finds_no_entry), edited_findings(*asks, self.class.leaves(8088 + 32))
+  end
+
+  # A setting that its kind does not admit is the one refusal of its app: no need
+  # is decided, so no row is asked for.
+  def test_no_row_is_lent_where_a_setting_refuses
+    assert_equal [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_led, x: :setting_not_admitted }],
+                  *admits(:sensor)],
+                 edited_findings([:set, :need, { id: :logger_led }, { owner: :app }], self.class.leaves(8088 + 31))
+  end
+
+  # An app refused for a row takes no memory, so the app behind it is admitted at
+  # exactly its demand; the place that policy keeps for the first stays taken.
+  def test_an_app_refused_for_a_row_takes_no_memory
+    wide = STRIP.gsub("logger", "sensor").sub("parameters: 2", "parameters: 255") +
+           "entry_string(entry: :strip, parameter: 2, least: 0, greatest: 255)."
+    asks = "stated_number(need: :sensor_strip, by: :request, parameter: 1, value: 1). " \
+           "stated_string(need: :sensor_strip, by: :request, parameter: 2, bytes: 255)."
+    steps = [*BOTH_OPTIONAL, [:add, wide], [:add, asks],
+             [:set, :process, { id: :logger_main }, { memory: :fast }], self.class.leaves(2216)]
+    refused = [:optional_app_device_refused, { a: :sensor, d: :sensor_strip, x: :row_finds_no_room }]
+    assert_equal [refused, *admits(:logger)], edited_findings(*steps)
+    assert_equal [[:optional_app_device_refused, { a: :logger, d: :logger_clock, x: :requested_places_taken }], refused],
+                 edited_findings(*steps, [:set, :board_entry, { id: :i2c0 }, { places: 1 }])
   end
 
   # --- Settings -------------------------------------------------------------
@@ -1330,10 +1484,13 @@ class BudgetTest < Minitest::Test
     apps.each do |app|
       lines = model.rows(:app_line, app:).to_h { [_1.line, _1.bytes] }
       assert_equal(
-        { processes: 17_344, app_control: 1536, request_metadata: 512, guard: 384,
+        { processes: 17_344, request_metadata: 512, guard: 384, device_places: 0,
           restart_history: history.fetch(app) },
-        lines, app
+        lines.except(:app_control, :device_rows), app
       )
+      # "App control | 1,536", the bindings of the app's devices among it.
+      assert_equal [1536, 32 * model.rows(:need, app:).size],
+                   [lines.values_at(:app_control, :device_rows).sum, lines.fetch(:device_rows)], app
       # "Total | 19,456 | 19 KiB per app", without the two processes' start
       # maps and the restart history.
       assert_equal 19 * KIB, model.fetch(:app_total, app:).bytes - 2 * 160 - history.fetch(app)
@@ -1456,8 +1613,8 @@ class BudgetTest < Minitest::Test
 
     lines = model.rows(:app_line, app: :sensor).to_h { [_1.line, _1.bytes] }
     assert_equal(
-      { processes: 13_152, app_control: 1472, request_metadata: 512, guard: 384,
-        restart_history: 40 },
+      { processes: 13_152, app_control: 1344, device_rows: 128, device_places: 0,
+        request_metadata: 512, guard: 384, restart_history: 40 },
       lines
     )
     # The illustration's figure: without the case's restart history of five

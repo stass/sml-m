@@ -38,10 +38,10 @@ driver(id: :sensor_bus, transfer_records: 4, doorbell_slots: 8).
 # also listed as outputs. D2 is a line of I2C0, a bus for two parts, and D7 is
 # listed as an output and as an input. Nothing of this conflicts until two of
 # them are bound.
-device_kind(id: "I2c.device", identity: :true, setting: :false).
-device_kind(id: "Pin.output", identity: :false, setting: :false).
-device_kind(id: "Pin.input", identity: :false, setting: :false).
-device_kind(id: "Stream.writer", identity: :false, setting: :false).
+device_kind(id: "I2c.device", parameters: 1, identity: :true, setting: :false).
+device_kind(id: "Pin.output", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Pin.input", parameters: 1, identity: :false, setting: :false).
+device_kind(id: "Stream.writer", parameters: 1, identity: :false, setting: :false).
 
 board_unit(id: :i2c0, firmware: :false) { unit_pin(pin: :d2). unit_pin(pin: :d3). }
 board_entry(id: :i2c0, name: "I2C0", kind: "I2c.device", unit: :i2c0, places: 2).
@@ -78,6 +78,8 @@ size(name: :doorbell_record, bytes: 16).
 size(name: :pool_class_header, bytes: 32).
 size(name: :pool_block_meta, bytes: 48).
 size(name: :restart_time, bytes: 8).      # a clock value
+size(name: :device_row, bytes: 24).      # 24 + 8 = 32 for a kind of one parameter
+size(name: :row_value, bytes: 8).
 
 # --- App sensor ------------------------------------------------------------
 

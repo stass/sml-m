@@ -51,7 +51,7 @@ size_name(id: :object_header).          # header of one heap object
 size_name(id: :max_object).             # largest heap object without its header
 size_name(id: :mark_stack_entry).       # one entry of the collector's mark stack
 size_name(id: :app_control_base).       # app control without handles and process table
-size_name(id: :handle).                 # one device or route handle of an app
+size_name(id: :handle).                 # one route handle of an app
 size_name(id: :process_entry).          # one slot of an app's process table
 size_name(id: :request_record).         # metadata of one request slot
 size_name(id: :transfer_record).        # one transfer record of a driver
@@ -59,6 +59,8 @@ size_name(id: :doorbell_record).        # one record of a driver's event ring
 size_name(id: :pool_class_header).      # pool metadata of one size class
 size_name(id: :pool_block_meta).        # pool metadata of one block
 size_name(id: :restart_time).           # one time of a restart history, a clock value
+size_name(id: :device_row).             # the row of a bound device without its values
+size_name(id: :row_value).              # one value of a row
 
 # The guard reserve, the number of region marks, the number of mark-stack
 # entries and the period are engine configuration.
@@ -97,15 +99,16 @@ load_phase(id: :bindings, rank: 8).
 # whose outcomes are `required_app_does_not_fit` and `optional_app_left_out`;
 # `setting_not_admitted` judges each need, the rules from `need_unbound` to
 # `requested_identity_in_use` are those that decide a need which policy leaves
-# open, and `unit_check_refused` judges the needs of an app together once each
-# is bound; their outcomes are
+# open, `row_finds_no_room` refuses an app for memory at a need, policy's or a
+# request's, that all of these pass, and `unit_check_refused` judges the needs of
+# an app together once each is bound; their outcomes are
 # `required_app_device_refused` and `optional_app_device_refused`. Of a value,
-# a case states the length of a string of bytes and the pad that a parameter
-# names, and it states no end policy of its own, so none breaks
+# a case states a number, the length of a string of bytes and the pad that a
+# parameter names, and it states no end policy of its own, so none breaks
 # `requested_end_refused` here;
 # `forms_differ` and `address_on_route` are the outcomes of the binding
 # decision, which `route_forms_differ` checks at build for the first.
-relation load_rule(rule: symbol, phase: load_phase, rank: 1..35)
+relation load_rule(rule: symbol, phase: load_phase, rank: 1..36)
   lone per rule, lone per rank.
 load_rule(rule: :call_state, phase: :call, rank: 1).
 load_rule(rule: :selection_exceeds_app_slots, phase: :selection, rank: 2).
@@ -136,12 +139,13 @@ load_rule(rule: :firmware_unit_requested, phase: :policy, rank: 26).
 load_rule(rule: :requested_pin_in_use, phase: :policy, rank: 27).
 load_rule(rule: :requested_places_taken, phase: :policy, rank: 28).
 load_rule(rule: :requested_identity_in_use, phase: :policy, rank: 29).
-load_rule(rule: :unit_check_refused, phase: :policy, rank: 30).
-load_rule(rule: :process_block_too_large, phase: :capacity, rank: 31).
-load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 32).
-load_rule(rule: :binding_target_unknown, phase: :bindings, rank: 33).
-load_rule(rule: :address_on_route, phase: :bindings, rank: 34).
-load_rule(rule: :forms_differ, phase: :bindings, rank: 35).
+load_rule(rule: :row_finds_no_room, phase: :policy, rank: 30).
+load_rule(rule: :unit_check_refused, phase: :policy, rank: 31).
+load_rule(rule: :process_block_too_large, phase: :capacity, rank: 32).
+load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 33).
+load_rule(rule: :binding_target_unknown, phase: :bindings, rank: 34).
+load_rule(rule: :address_on_route, phase: :bindings, rank: 35).
+load_rule(rule: :forms_differ, phase: :bindings, rank: 36).
 
 # The engine-wide reservations the board states in bytes.
 relation reservation_kind(id: symbol).
@@ -153,13 +157,16 @@ reservation_kind(id: :loader_scratch).
 # part of the summary it belongs to ("Engine tables, transfer records and
 # the event doorbells", "pools", "diagnostics plus bounded loader scratch",
 # and the per-app table). Pool blocks and transfer records are in `dma`;
-# everything else, including app control, request metadata, pool metadata,
-# doorbells, diagnostics and loader scratch, is in `normal`.
+# everything else, including app control, the rows and the places of devices,
+# request metadata, pool metadata, doorbells, diagnostics and loader scratch, is
+# in `normal`.
 relation placement(line: symbol, memory: memory_class, part: symbol) lone per line.
 placement(line: :app_control, memory: :normal, part: :app).
 placement(line: :request_metadata, memory: :normal, part: :app).
 placement(line: :guard, memory: :normal, part: :app).
 placement(line: :restart_history, memory: :normal, part: :app).
+placement(line: :device_rows, memory: :normal, part: :app).
+placement(line: :device_places, memory: :normal, part: :app).
 placement(line: :engine_tables, memory: :normal, part: :engine).
 placement(line: :doorbells, memory: :normal, part: :engine).
 placement(line: :transfer_records, memory: :dma, part: :engine).
@@ -187,6 +194,8 @@ placement(line: :loader_scratch, memory: :normal, part: :diagnostics).
 #   restart_limit_most
 #   restart_window_least_ms  the least restart_window_ms
 #   turn_size                Q, the base quantum of a turn
+#   arena_align              the alignment of a reservation: the row and the place
+#                            of a device are each rounded up to it by itself
 relation design_constant(name: symbol, value: integer) lone per name.
 design_constant(name: :MAXSTEP, value: 16).
 design_constant(name: :word_bytes, value: 4).
@@ -198,6 +207,7 @@ design_constant(name: :restart_limit_least, value: 1).
 design_constant(name: :restart_limit_most, value: 16).
 design_constant(name: :restart_window_least_ms, value: 1).
 design_constant(name: :turn_size, value: 512).
+design_constant(name: :arena_align, value: 8).
 
 # ---------------------------------------------------------------------------
 # Board description.
@@ -226,10 +236,15 @@ relation pool_class(id: symbol, block_bytes: 1..65535, blocks: 1..65535)
 relation driver(id: symbol, transfer_records: 1..65535,
                 doorbell_slots: 1..65535) lone per id.
 
-# A kind of the firmware's table of kinds, and whether it names an identity:
-# a parameter, or several taken as one value, in which the devices of one
-# unit differ; and whether a need of it may be a setting.
-relation device_kind(id: string, identity: boolean, setting: boolean) lone per id.
+# A kind of the firmware's table of kinds, how many parameters it has, and
+# whether it names an identity: a parameter, or several taken as one value, in
+# which the devices of one unit differ; and whether a need of it may be a setting.
+relation device_kind(id: string, parameters: 0..255, identity: boolean,
+                     setting: boolean) lone per id.
+
+# A parameter of a kind that is a number. Each other one is a word of a list, a
+# string of bytes or the name of a pad.
+relation kind_number(kind: device_kind, parameter: 0..255).
 
 # A unit of the board: what occupies pins, as a bus with all its parts or one
 # pin in one direction. A unit that the firmware uses itself is in use before
@@ -253,14 +268,36 @@ relation board_entry(id: symbol, name: string, kind: device_kind,
 relation entry_string(entry: board_entry, parameter: 0..255, least: 0..255,
                       greatest: 0..255) lone per (entry, parameter).
 
-# The bytes that the record of what is bound keeps for the strings of an
-# entry's devices: for each place the greatest length of each string, in whole
-# numbers of the eight bytes that a value takes there. Of the
-# units that share their first pin one alone is ever bound, so the record needs
-# the room of the largest of them.
-relation string_room(entry: board_entry, bytes: integer) lone per entry.
-string_room(entry: e, bytes: p * ((n + 7) / 8 * 8)) if
-  board_entry(id: e, places: p), n = sum(g) { entry_string(entry: e, greatest: g) }.
+# What an entry admits of a parameter that is a number, stated for the numbers
+# that a case is about.
+relation entry_number(entry: board_entry, parameter: 0..255, least: 0..4294967295,
+                      greatest: 0..4294967295) lone per (entry, parameter).
+
+# The storage of a place of an entry, which is all that a driver keeps for the
+# device there: a fixed part, and where a parameter counts what a place stores, as
+# the pixels of a strip, the bytes of each one. An entry that states none has none.
+# The range that the entry admits of the count bounds the size, so it is stated.
+relation place_storage(entry: board_entry, fixed: 0..4294967295) lone per entry.
+relation place_counted(entry: place_storage, parameter: 0..255,
+                       each: 1..4294967295)
+  lone per entry, in entry_number(entry, parameter).
+
+# A parameter is one of its kind's, wherever the tables name it.
+relation parameter_named(kind: device_kind, parameter: 0..255).
+parameter_named(kind: k, parameter: p) if kind_number(kind: k, parameter: p).
+parameter_named(kind: k, parameter: p) if kind_pad(kind: k, parameter: p).
+parameter_named(kind: k, parameter: p) if
+  entry_string(entry: e, parameter: p), board_entry(id: e, kind: k).
+parameter_named(kind: k, parameter: p) if
+  entry_number(entry: e, parameter: p), board_entry(id: e, kind: k).
+forbid parameter_beyond_kind if
+  parameter_named(kind: k, parameter: p), device_kind(id: k, parameters: n), p >= n.
+
+# The table is refused, and not a load, where the size of a place follows a
+# parameter that the entry's kind lacks or that is no number.
+forbid place_size_by_no_number if
+  place_counted(entry: e, parameter: p), board_entry(id: e, kind: k),
+  not kind_number(kind: k, parameter: p).
 
 # A parameter of a kind that names a pad: the kind whose entries can be one, and
 # the end policy of that kind that the driver of the device leaves the pad at.
@@ -598,6 +635,10 @@ stated_entry(need: d, by: :request, entry: e) if requested(step: k, entry: e), r
 relation stated_string(need: need, by: stated_by, parameter: 0..255,
                        bytes: 0..4294967295) lone per (need, by, parameter).
 
+# The number that a binding of policy or a request states.
+relation stated_number(need: need, by: stated_by, parameter: 0..255,
+                       value: 0..4294967295) lone per (need, by, parameter).
+
 # A string is stated for each parameter that is one and for no other, of a
 # length that the entry admits.
 relation value_refused(need: need, by: stated_by, parameter: 0..255).
@@ -613,6 +654,21 @@ value_refused(need: d, by: x, parameter: p) if
 value_refused(need: d, by: x, parameter: p) if
   stated_entry(need: d, by: x, entry: e), entry_string(entry: e, parameter: p, greatest: g),
   stated_string(need: d, by: x, parameter: p, bytes: n), n > g.
+
+# A number is stated for each parameter that the entry gives a range of, and lies
+# in it.
+value_refused(need: d, by: x, parameter: p) if
+  stated_entry(need: d, by: x, entry: e), entry_number(entry: e, parameter: p),
+  not stated_number(need: d, by: x, parameter: p).
+value_refused(need: d, by: x, parameter: p) if
+  stated_entry(need: d, by: x, entry: e), stated_number(need: d, by: x, parameter: p),
+  not entry_number(entry: e, parameter: p).
+value_refused(need: d, by: x, parameter: p) if
+  stated_entry(need: d, by: x, entry: e), entry_number(entry: e, parameter: p, least: l),
+  stated_number(need: d, by: x, parameter: p, value: n), n < l.
+value_refused(need: d, by: x, parameter: p) if
+  stated_entry(need: d, by: x, entry: e), entry_number(entry: e, parameter: p, greatest: g),
+  stated_number(need: d, by: x, parameter: p, value: n), n > g.
 
 # A pad is stated for each parameter that names one and for no other. A request
 # states a name that keeps its grammar. A binding of policy states an entry of
@@ -797,6 +853,34 @@ request_pair(step: k, earlier: j, places: p, clashes: c) if
   c = count { request_clash(step: k, earlier: j) }.
 
 # ---------------------------------------------------------------------------
+# What a device takes of an arena: the size of a binding, one function of its
+# entry and its values, whoever made it. A need has one binding, policy's or its
+# request's.
+# ---------------------------------------------------------------------------
+
+# What each one of a counted parameter adds to the storage of a binding's place,
+# made from the number that the binding states.
+relation counted_bytes(need: need, bytes: integer) lone per need.
+counted_bytes(need: d, bytes: n * c) if
+  stated_entry(need: d, by: x, entry: e), place_counted(entry: e, parameter: p, each: c),
+  stated_number(need: d, by: x, parameter: p, value: n).
+
+# `row` is the device's row in the record of what is bound: a base, a value for
+# each parameter of the kind and behind them the strings, one after another at the
+# lengths that the binding states, in whole values. `place` is the storage
+# of its place, 0 where the entry states none. Each is rounded up to the alignment
+# of an arena by itself.
+relation binding_size(need: need, row: integer, place: integer) lone per need.
+binding_size(need: d, row: (b + (k + (s + w - 1) / w) * w + a - 1) / a * a, place: (f + c + a - 1) / a * a) if
+  stated_entry(need: d, by: x, entry: e), board_entry(id: e, kind: t),
+  device_kind(id: t, parameters: k),
+  s = sum(n) { stated_string(need: d, by: x, bytes: n) },
+  f = sum(n) { place_storage(entry: e, fixed: n) },
+  c = sum(n) { counted_bytes(need: d, bytes: n) },
+  size(name: :device_row, bytes: b), size(name: :row_value, bytes: w),
+  design_constant(name: :arena_align, value: a).
+
+# ---------------------------------------------------------------------------
 # Message types, as the images carry them: message types come from the
 # image, not the manifest.
 # ---------------------------------------------------------------------------
@@ -900,11 +984,6 @@ forbid process_block_too_large if
 # Ledger: one app.
 # ---------------------------------------------------------------------------
 
-# App control keeps one entry for each device and each route of the app.
-relation app_handles(app: app, handles: integer) lone per app.
-app_handles(app: a, handles: g + r) if
-  app(id: a), g = count { need(app: a) }, r = count { route(app: a) }.
-
 relation app_slots(app: app, slots: integer) lone per app.
 app_slots(app: a, slots: n) if
   app(id: a), n = sum(s) { process(app: a, slots: s) }.
@@ -917,11 +996,12 @@ app_line(app: a, line: :processes, memory: m, bytes: n) if
   app(id: a), process_memory(id: m),
   n = sum(b) { process_block(app: a, memory: m, reserved_bytes: b) },
   n > 0.
-# "App control is a base plus one entry per handle and per process." A
-# process is counted as a slot of its class, started or not.
+# App control is a base plus one entry per route and per process. A process is
+# counted as a slot of its class, started or not. The entry of a device is its
+# row, a line of its own.
 app_line(app: a, line: :app_control, memory: m, bytes: c + h * hb + s * eb) if
   placement(line: :app_control, memory: m),
-  app_handles(app: a, handles: h), app_slots(app: a, slots: s),
+  h = count { route(app: a) }, app_slots(app: a, slots: s),
   size(name: :app_control_base, bytes: c),
   size(name: :handle, bytes: hb),
   size(name: :process_entry, bytes: eb).
@@ -950,6 +1030,16 @@ app_line(app: a, line: :restart_history, memory: m, bytes: n * tb) if
   app(id: a),
   size(name: :restart_time, bytes: tb),
   n = sum(k) { restart_history(app: a, times: k) }.
+
+# The rows and the places of the devices that the app's needs are bound to. A
+# binding of policy counts with its app alone: while that is left out it keeps
+# its place of the entry and takes no memory.
+app_line(app: a, line: :device_rows, memory: m, bytes: n) if
+  placement(line: :device_rows, memory: m), app(id: a),
+  n = sum(b) { need(id: d, app: a), binding_size(need: d, row: b) }.
+app_line(app: a, line: :device_places, memory: m, bytes: n) if
+  placement(line: :device_places, memory: m), app(id: a),
+  n = sum(b) { need(id: d, app: a), binding_size(need: d, place: b) }.
 
 # The reservation per app and memory class, as the planning report prints
 # it.
@@ -1029,10 +1119,11 @@ relation arena_index(memory: memory_class, index: integer) lone per memory.
 arena_index(memory: m, index: x) if
   arena(memory: m), x = count { arena(memory: g), g <= m }.
 
-# The load, entry by entry: first the needs that policy leaves open, then the
-# capacity. An entry that passes both is admitted. One that is left out holds
-# nothing: neither memory nor what its requests took. Its reservation and its
-# requests are the last taken, so giving them back is always possible.
+# The load, entry by entry: first its needs, each decided and given the room of
+# its row, then the capacity. An entry that passes both is admitted. One that is
+# left out holds nothing: neither memory nor what its requests took. Its
+# reservation and its requests are the last taken, so giving them back is always
+# possible.
 
 # An earlier request that stands where a later one is decided: of the same
 # app, or of an app that was admitted. One of an app left out was given back.
@@ -1049,12 +1140,41 @@ request_given_back(step: k, earlier: j) if
   request_step(step: k, rank: n), request_step(step: j, rank: q), q < n,
   left_out(rank: q).
 
-# The load decides an app's open needs until the first that is refused.
+# The needs of an app in the image's order, whoever binds them, from place 1, and
+# the bytes of the rows up to each.
+relation need_step(need: need, rank: integer, place: integer) lone per need, lone per (rank, place).
+need_step(need: d, rank: n, place: m) if
+  need(id: d, app: a, index: x), load_order(app: a, rank: n),
+  m = count { need(app: a, index: y), y <= x }.
+relation rows_through(need: need, bytes: integer) lone per need.
+rows_through(need: d, bytes: b) if
+  need(id: d, app: a, index: x),
+  b = sum(r) { need(id: c, app: a, index: y), y <= x, binding_size(need: c, row: r) }.
+
+# The load decides an app's needs in that order until the first that is refused,
+# and none where a setting refuses the app.
+relation need_reached(need: need).
+need_reached(need: d) if
+  need_step(need: d, place: 1), need(id: d, app: a), not setting_refused(app: a).
+need_reached(need: d) if
+  row_lent(need: c), need_step(need: c, rank: n, place: i), j = i + 1,
+  need_step(need: d, rank: n, place: j).
 relation request_reached(step: integer).
-request_reached(step: k) if request_step(step: k, place: 1).
-request_reached(step: k) if
-  request_bound(step: j), k = j + 1,
-  request_step(step: j, rank: n), request_step(step: k, rank: n).
+request_reached(step: k) if request_step(step: k, need: d), need_reached(need: d).
+
+# A need that is bound, by policy or by its request, gets the room of its row
+# behind the rows of the app's earlier needs: `amount` is what those and the apps
+# admitted before hold of the arena with it.
+relation need_bound(need: need).
+need_bound(need: d) if need_reached(need: d), device_binding(need: d).
+need_bound(need: d) if request_bound(step: k), request_step(step: k, need: d).
+relation row_room(need: need, rank: integer, amount: integer, supply: integer) lone per need.
+row_room(need: d, rank: n, amount: u + r, supply: s) if
+  need_bound(need: d), need_step(need: d, rank: n), l = n - 1, rows_through(need: d, bytes: r),
+  placement(line: :device_rows, memory: m), used(rank: l, memory: m, amount: u),
+  arena_supply(memory: m, supply: s).
+relation row_lent(need: need).
+row_lent(need: d) if row_room(need: d, amount: u, supply: s), u <= s.
 
 # A request held against the earlier ones, in their order: `taken` is the
 # places of its entry that policy's bindings and the earlier requests up to
@@ -1078,7 +1198,8 @@ request_bound(step: k) if
   requested(step: k, entry: e), board_entry(id: e, places: p), n < p,
   not request_barred(step: k).
 
-# The refusal of an app for a need, one row for each rule the need breaks.
+# The refusal of an app for a need, one row for each rule the need breaks. A row
+# that finds no room refuses its app for memory, before the app's demand is made.
 relation device_refusal(app: app, rank: integer, need: need, rule: load_rule)
   lone per (need, rule).
 device_refusal(app: a, rank: n, need: d, rule: x) if
@@ -1093,18 +1214,21 @@ device_refusal(app: a, rank: n, need: d, rule: :requested_places_taken) if
   requested(step: k, entry: e), board_entry(id: e, places: p), t >= p,
   request_step(step: k, need: d, rank: n), load_order(app: a, rank: n).
 
+device_refusal(app: a, rank: n, need: d, rule: :row_finds_no_room) if
+  row_room(need: d, rank: n, amount: u, supply: s), u > s, load_order(app: a, rank: n).
+
 # A setting that its kind does not admit refuses its app before any need of it
 # is decided, one that policy binds too.
 device_refusal(app: a, rank: n, need: d, rule: :setting_not_admitted) if
   setting_refused(need: d, app: a), load_order(app: a, rank: n).
 
-# The entries each of whose needs is bound.
+# The entries each of whose needs is bound and has its row.
 relation needs_bound(rank: integer).
 needs_bound(rank: n) if
-  load_order(app: a, rank: n), not open_need(rank: n), not setting_refused(app: a).
+  load_order(app: a, rank: n), not need(app: a).
 needs_bound(rank: n) if
-  request_bound(step: k), request_step(step: k, rank: n, place: m),
-  m = count { open_need(rank: n) }, load_order(app: a, rank: n), not setting_refused(app: a).
+  row_lent(need: d), need_step(need: d, rank: n, place: m), load_order(app: a, rank: n),
+  m = count { need(app: a) }.
 
 # What the check of a unit is handed when the needs of the entry of a rank are
 # bound: the bindings at the unit's entries, of whatever kind, of the apps
