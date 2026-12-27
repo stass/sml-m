@@ -15,5 +15,10 @@ item(id: :rp2040_picotool_reboot_hang, title: "picotool's reboot into the loader
     its loader. The stack of one was taken: the main thread waits in libusb_exit for libusb's event thread,
     which waits for a mutex in darwin_devices_attached as the loader's device appears. So the request was
     sent and obeyed, and the program hung as it left. Look for a report of it at libusb, or make one.
+
+    On 27 December 2026 it came twice in a row at the end of the RP2350's case facts, a Pico 2 given
+    by --bus and --address, picotool 2.3.1 on macOS 27.0.1, and not after the ten shorter cases of the
+    same series, nor with an Interstate 75 W. The suite then judges the case wrong, for the 15 s that the
+    way back takes longer: the runner should end the command once the loader is listed.
     """).
 }
