@@ -1,0 +1,18 @@
+item(id: :goto_pc_in_two_registers, title: "Every step of the computed-goto loop moves the PC from one register to another", severity: :medium) {
+  idea(name: :pc_of_its_own_in_each_step, claim: "An empty asm that has the PC as its input and its output, ahead of the jump to the next step, takes the move out of every step and lowers the cycles of the programs measured on the RP2040 and the nRF54L15, with no program slower; make measure-nrf54l15 and measure-rp2040 with and without it settle it",
+       verdict: :untested, evidence: "Instructions executed alone, five tuning programs (richards, binary-trees, queens, sha1, partial-sums) under QEMU 11.1.2, clang 23.1.7: the Cortex-M33 archive as the nRF54L15 ships it, by the profile and with the loop in RAM, 12.0 percent fewer by geometric mean (8.9 to 15.7), after which it executes 5.3 percent fewer than the profiled tail-call archive; without a profile 3.7 percent fewer; a 32-bit RISC-V core without a profile 4.8 percent fewer. No cycles measured").
+  body(text: """
+    clang gives the PC of the step that runs and the PC of the next one a register each
+    in goto_call(), and each step ends with a move from the second to the first. The
+    likely cause is that a few steps compute the next PC while they still read operands
+    by the present one, and the two values are one variable in every step, so one such
+    step keeps them apart in all. In the profiled Cortex-M33 build each step also forms
+    the address of the label table again (movw and movt), which is gone with the move.
+
+    GOTO_NEXT (runtime/src/interp.c) then is { __asm__ ("" : "+r"(h.at)); goto *steps[*h.at]; },
+    a value of its own for each step. As a block in braces it leaves the profile valid;
+    in do ... while (0) clang refuses the profile as out of date. Before it lands: the
+    step_code tests of each Arm port, whose sizes fall, and the Cortex-M0+ and M55 builds,
+    which were not looked at.
+  """).
+}
