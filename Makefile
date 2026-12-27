@@ -242,6 +242,7 @@ check-runner:
 	$(RUBY) tools/size/test_archives.rb
 	$(RUBY) tools/archive/test_archive.rb
 	$(RUBY) runtime/ports/arm-m/test_stack_bound.rb
+	$(RUBY) runtime/ports/readymade/test_memory_figures.rb
 	$(RUBY) tools/board/test_measurements.rb
 	$(RUBY) tools/board/test_program_figures.rb
 	$(RUBY) tools/board/test_programs.rb
@@ -1153,6 +1154,15 @@ thread_stack = $(RUBY) runtime/ports/zephyr/thread_stack.rb \
 	--report '$(1).elf.stack' '$(1).elf' \
 	$$(find '$(BUILD)/runtime/$(4)' -path '*/smlmicro_stack_ir.dir/*' -name '*.o*')
 
+# Where the RAM of the ready-made firmware $(1) goes, printed and written beside it as
+# $(1).elf.memory, and held to the list of what each driver of the board $(2) keeps there,
+# with the headers of the build $(3).
+memory_figures = $(RUBY) runtime/ports/readymade/memory_figures.rb \
+	--cc '$(CC)' --qemu qemu-system-arm --include '$(KINDS_C)' \
+	--include '$(BUILD)/runtime/$(3)/gen/c' --arena smlm_zephyr_arena_bytes \
+	--board smlm_board --list runtime/ports/zephyr/driver_data/$(2).txt \
+	--report '$(1).elf.memory' '$(1).elf' '$(1)/zephyr/zephyr.map'
+
 # The cycles of the tuning programs under Zephyr, without the radio and beside
 # it, from the build of nrf54l15-programs: a firmware for the board's runner alone (tools/board/
 # nrf54l15.rb), to hold beside nrf54l15_programs_goto of the same build.
@@ -1220,6 +1230,7 @@ NRF54L15_READY = nrf54l15_ready nrf54l15_ready_hangs nrf54l15_ready_halts
 zephyr-nrf54l15-ready: $(NRF54L15_READY:%=zephyr-%)
 	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/nrf54l15_ready.elf'
 	$(call thread_stack,$(BUILD)/zephyr/nrf54l15_ready,cortex-m33,v8-m.main+fp/hard,nrf54l15,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_rram.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
+	$(call memory_figures,$(BUILD)/zephyr/nrf54l15_ready,nrf54l15,nrf54l15)
 
 zephyr-nrf54l15-ready-archives: configure-nrf54l15
 	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_kinds smlm_slot \
@@ -1378,6 +1389,7 @@ zephyr-dongle-ready: zephyr-dongle-archives
 	    '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf)'
 	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/dongle_ready.elf'
 	$(call zephyr_m4f_stack,$(BUILD)/zephyr/dongle_ready,--targets runtime/ports/zephyr/stack_targets_ready.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt)
+	$(call memory_figures,$(BUILD)/zephyr/dongle_ready,dongle,cortex-m4f)
 	$(RUBY) tools/zephyr/hex_range.rb 0x1000 0x76000 '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/dongle_ready/zephyr/zephyr.hex' '$(BUILD)/zephyr/dongle_ready.hex'
 
@@ -1402,6 +1414,7 @@ $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
 	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c' \
 	    "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_$*) * 1024))" $(MICROBIT_CONF_$*)
 	$(call zephyr_m4f_stack,$(BUILD)/zephyr/$*,--targets runtime/ports/zephyr/stack_targets_ready_uart.txt --targets runtime/ports/zephyr/stack_targets_flash_nvmc.txt $(if $(MICROBIT_CONF_$*),--targets runtime/ports/zephyr/stack_targets_bluetooth.txt))
+	$(call memory_figures,$(BUILD)/zephyr/$*,microbit,cortex-m4f)
 	$(RUBY) tools/zephyr/empty_slot.rb NRF52833 '$(CORTEX_M4F)/gen/c/smlm_slot.h' \
 	    '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*/installs.hex'
 	$(RUBY) tools/zephyr/hex_range.rb 0 0x51000 '$(BUILD)/zephyr/$*/installs.hex'

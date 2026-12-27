@@ -377,9 +377,10 @@ function(smlm_rp2_once_test name)
 	    CONSTANTS .load_constants)
 endfunction()
 
-# A seed: a ready-made firmware of a board over an engine, whose stack its bound must
-# refuse as too small.  Its other arguments are definitions.
-function(smlm_rp2_ready_overfull name engine tables board)
+# What a ready-made firmware of a board links, over an engine, for a check that it is
+# made for: with the arena's floor of every firmware, and no stack bound.  Its other
+# arguments are definitions.
+function(smlm_rp2_ready_for_check name engine tables board)
 	smlm_rp2_link(${name} ready.c ${engine} SMLM_NEVER
 	    "SMLM_READY_BOARD=\"${board}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
@@ -387,7 +388,39 @@ function(smlm_rp2_ready_overfull name engine tables board)
 	target_link_libraries(${name} PRIVATE smlm_readymade)
 	set_target_properties(${name} PROPERTIES SMLM_READY_MADE ON
 	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK})
+endfunction()
+
+# A seed: one whose stack its bound must refuse as too small.
+function(smlm_rp2_ready_overfull name engine tables board)
+	smlm_rp2_ready_for_check(${name} ${engine} "${tables}" "${board}" ${ARGN})
 	smlm_rp2_bound(${name} "stack_below_bound: the main stack")
+endfunction()
+
+# The figures of where a ready-made firmware's RAM goes, held to the chip's list of
+# what each driver keeps there.  Its other arguments are smlm_memory_figures's.  Not on
+# a RISC-V core, whose code no Arm machine runs.
+include(${PROJECT_SOURCE_DIR}/ports/readymade/memory_figures.cmake)
+function(smlm_rp2_figures name)
+	if(SMLM_CORE STREQUAL "hazard3")
+		return()
+	endif()
+	smlm_memory_figures(${name} LIST ${smlm_chip_dir}/driver_data.txt
+	    ARENA smlm_rp2_arena_start,smlm_rp2_arena_end
+	    COPIED smlm_rp2_sram_load,smlm_rp2_sram_start,smlm_rp2_sram_end
+	    ${ARGN})
+endfunction()
+
+# The figures of a board's firmware with a kind left out of its table, one for each of
+# the kinds named after file, the board's: every other source keeps what it did, and
+# nothing of the kind is left in RAM.
+function(smlm_rp2_figures_without file board)
+	foreach(kind IN LISTS ARGN)
+		set(name ${SMLM_CHIP}_ready_without_${kind})
+		string(TOUPPER ${kind} definition)
+		smlm_rp2_ready_for_check(${name} engine board_without.c "${board}"
+		    "SMLM_BOARD_FILE=\"${file}\"" SMLM_WITHOUT_${definition})
+		smlm_rp2_figures(${name} WITHOUT ${kind})
+	endforeach()
 endfunction()
 
 # The seeds of the checks of what an interrupt may do, on a board of the chip.  One
@@ -644,6 +677,21 @@ smlm_rp2_ready(ready board_kb2040.c "KB2040")
 foreach(name IN ITEMS ready ready_pico ready_feather_dvi)
 	smlm_rp2_once_test(${name})
 endforeach()
+smlm_rp2_figures(rp2040_ready)
+smlm_rp2_figures(rp2040_ready_feather_dvi)
+smlm_rp2_figures(rp2040_ready_pico BOARDS smlm_board smlm_board_pico_w)
+smlm_rp2_figures_without(board_kb2040.c "KB2040" pins inputs pwm analog color_leds
+    i2c)
+# A driver with a room of its own, which the figures refuse though the arena keeps its
+# floor.
+smlm_rp2_ready_for_check(rp2040_ready_seed_static_room engine
+    "board_kb2040.c;pwm.c" "KB2040" SMLM_RP2_SEED_STATIC_ROOM)
+smlm_rp2_figures(rp2040_ready_seed_static_room SEED)
+add_test(NAME rp2040_ready_seed_static_room_memory COMMAND ${CMAKE_COMMAND}
+    --build ${CMAKE_BINARY_DIR} --target rp2040_ready_seed_static_room_memory)
+set_tests_properties(rp2040_ready_seed_static_room_memory PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "driver_data: pwm[.]c keeps 320 bytes of data in RAM for every program, and its line of pwm states 64")
 smlm_rp2_ready(ready_watched board_kb2040.c "KB2040"
     SMLM_READY_WATCH_PIN=7)
 # What counts the pin's changes is no part of a firmware for programs, which

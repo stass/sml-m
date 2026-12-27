@@ -208,6 +208,9 @@ module StackBound
     # Whether an address lies in a section of code.
     def in_code?(address) = @code.any? { |s| address >= s.addr && address < s.addr + s.size }
 
+    # The sections that the image takes memory for.
+    def loaded_sections = @sections.select { |s| loaded?(s) }
+
     # The name of the loaded section that holds an address, or nil.
     def section_at(address)
       @sections.find { |s| loaded?(s) && address >= s.addr && address < s.addr + s.size }&.name

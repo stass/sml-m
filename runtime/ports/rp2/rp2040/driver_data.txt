@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# What each source keeps in RAM as data in a ready-made firmware of the RP2040,
+# whatever a program names (../../readymade/memory_figures.rb): the kind of device whose
+# driver it is, or firmware for what is no kind's; the bytes; and the source.  A driver
+# that comes to keep more or less changes its line here.
+
+analog           0  board_*.c:smlm_analog_full_scale
+analog           0  analog.c
+analog           8  analog_driver.c
+color_leds    2092  board_pico.c
+color_leds    2140  board_*.c
+color_leds       8  color_led.c
+i2c              0  bus.c
+i2c            460  i2c.c
+i2c              0  i2c_driver.c
+inputs           0  input.c
+inputs         120  input_driver.c
+pins            30  pin_driver.c
+pwm             64  pwm.c
+pwm             30  pwm_driver.c
+
+firmware       553  cdc_device.c
+firmware        12  clock.c
+firmware        40  clocks.c
+firmware         5  console.c
+firmware       197  dcd_rp2040.c
+firmware         4  idle.c
+firmware         0  pin.c
+firmware       584  ready.c
+firmware        40  startup.c
+firmware       251  usbd.c
+firmware        84  usbd_control.c

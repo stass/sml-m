@@ -194,6 +194,16 @@ smlm_rp2350_ready(ready_interstate75w rp2350/board_interstate75w.c
 unset(SMLM_READY_ENGINE)
 smlm_rp2350_ready(ready_pico2 rp2350/board_pico2.c
     "Raspberry Pi Pico 2${smlm_rp2350_mode}")
+# The Interstate 75 W has the panel left out of its table, and its test build has it.
+smlm_rp2_figures(rp2350_ready_interstate75w_panel_test)
+smlm_rp2_figures(rp2350_ready_interstate75w WITHOUT panel)
+smlm_rp2_figures(rp2350_ready_pico2)
+if(NOT SMLM_CORE STREQUAL "hazard3")
+	set(kinds pins inputs i2c)
+	smlm_rp2_figures_without(rp2350/board_pico2.c "Raspberry Pi Pico 2" ${kinds})
+	list(TRANSFORM kinds PREPEND rp2350_ready_without_ OUTPUT_VARIABLE names)
+	set_target_properties(${names} PROPERTIES SMLM_ONCE_LIST ready_pico2)
+endif()
 smlm_rp2_handler_seeds(rp2350/board_pico2.c
     "Raspberry Pi Pico 2${smlm_rp2350_mode}")
 set_target_properties(rp2350_ready_seed_priority_apart

@@ -46,6 +46,10 @@ typedef struct slice {
 	uint8_t			pad;
 } slice_t;
 static slice_t slices[SMLM_CHIP_PWM_COUNTERS];
+#ifdef SMLM_RP2_SEED_STATIC_ROOM
+/* Seeded fault: a room that every program pays for, whatever it names. */
+static volatile uint8_t room[256];
+#endif
 
 /* A period of one count makes no wrap: the board's, no word of the datasheet. */
 static const smlm_rp2040_wave_t idle = { .counts = 2, .divider = 1 };
@@ -113,6 +117,9 @@ stop(uint32_t pad)
 
 	load(number, pad, &idle);
 	slices[number] = (slice_t){ .pad = (uint8_t)pad };
+#ifdef SMLM_RP2_SEED_STATIC_ROOM
+	room[pad] = 1;
+#endif
 	smlm_core_line_on(SMLM_CHIP_PWM_LINE);
 }
 

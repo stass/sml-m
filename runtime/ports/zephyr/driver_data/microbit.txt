@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# What each source keeps in RAM as data in the micro:bit V2's ready-made firmwares,
+# whatever a program names (../../readymade/memory_figures.rb): the kind of device whose
+# driver it is, or firmware for what is no kind's; the bytes; and the source.  A driver
+# that comes to keep more or less changes its line here.
+
+# Zephyr's drivers of one kind of device, and then the rest of Zephyr, which its
+# configuration fixes and which is not held.
+temperature     46  zephyr/drivers/sensor/*
+firmware         -  zephyr/*
+firmware         -  modules/hal_nordic/*
+firmware         -  modules/mbedtls/*
+
+bluetooth     8864  bluetooth.c
+i2c            848  i2c.c
+i2c            144  nrf_twim.c
+inputs         168  input_driver.c
+pins            42  pin_driver.c
+pins            24  pins.c
+temperature    901  temperature.c
+
+firmware        72  clock.c
+firmware         1  fatal.c
+firmware        32  nrf_crystal.c
+firmware         4  port.c
+firmware      1936  ready.c
+firmware       784  serve.c
+firmware      4448  thread.c
+firmware      1100  uart.c
+firmware         4  watchdog.c

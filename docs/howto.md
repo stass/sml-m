@@ -5275,6 +5275,19 @@ Run from repo root.
   `SMLM_ONCE_LIST`), as its boards have different drivers; every other firmware takes
   `SMLM_CHIP_ONCE_LIST`. The stack bound counts one handler of each priority; a line
   left out of `priorities.c` has the engine alarm's, and the bound may not show it.
+* Where a ready-made firmware's RAM goes: `runtime/ports/readymade/memory_figures.rb`, a build
+  step (`smlm_memory_figures`, `memory_figures.cmake`; Zephyr boards: `memory_figures` in the
+  Makefile) that prints + writes `<fw>.elf.memory`: bytes outside the arena, by kind; the
+  engine's tables; what is left to a program. The last two = the firmware's own
+  `smlm_ready_config` run on QEMU's `mps3-an547` (`start_figures.c`, linked to the ELF's
+  symbols; any Arm board's ELF loads there, <= 512 KB of flash, <= 512 KB of SRAM in use).
+  `driver_data: X.c keeps N bytes` / `unlisted_data` = a source's static data changed, or is
+  new; `unplaced` = RAM for data that no source of the map has (an aligned section's gap, room
+  made in a linker script). A room for one device belongs in the program's arena; else edit the line in
+  `ports/rp2/CHIP/driver_data.txt` or `ports/zephyr/driver_data/BOARD.txt`. A kind left
+  out: `rp2040_ready_without_KIND` (`rp2/board_without.c`; a new kind: its rows there + its
+  name in `smlm_rp2_figures_without`). Seed `rp2040_ready_seed_static_room`. By hand:
+  `ninja rp2040_ready_memory`. The code column is not held.
 * KB2040 runner (`tools/board/rp2040.rb`, one run; macOS): `make board
   RP2040_CONFIG=FILE BUILD=DIR ...` = `check-rp2040`, then
   `rp2040_suite.rb` (some 6 min; stops at a board that needs a
