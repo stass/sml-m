@@ -1,8 +1,9 @@
 item(id: :text_step_cost_on_rp2040, title: "The step of Log.line takes the RP2040's ready-made firmwares 200 to 264 bytes below the arena they promise", severity: :high) {
   body(text: """
     Measured with a probe of design 39 linked into the firmwares, at 98e314eb3, under design
-    23's placement rule as it stands (write-up 2026-12-27-text-step-on-the-rp2040 for the
-    records repository; branch probe-text-step-f112, not to land). Bytes, before and after:
+    23's placement rule as it stands
+    (records:measurements/2026-12-27-text-step-on-the-rp2040.md@cd551c5;
+    branch probe-text-step-f112, not to land). Bytes, before and after:
       KB2040, Feather: arena 166,920 -> 166,648; the promise is 166,912, so 264 short
       Pico and Pico W: arena 166,984 -> 166,712, so 200 short
       each: code in RAM +264 (the loop 68, the step's own two functions 192, the rest
