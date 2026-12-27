@@ -9,13 +9,13 @@ item(id: :library_project_line, title: "The line by which a project file names i
     
     [devices]
     knob = "A0"
-    servo = "D9"
+    servo = { at = "D9", end = "low" }
     
-    the 25 LEDs of the micro:bit are the line libraries = ["grid"] alone, and a motion sensor on
-    I2C is libraries = ["mpu6050"] with [devices] and imu = { at = "I2C0", address = 0x68 }.
+    the 25 LEDs of the micro:bit begin with libraries = ["grid"], and a motion sensor on I2C is
+    libraries = ["mpu6050"] with [devices] and imu = { at = "I2C", address = 0x68 }.
     With a table for each library the same three begin with [library.servo], [library.grid] and
     [library.mpu6050], one table more to read in each, and a library could later have keys of
-    its own there. Nothing of 0.1 needs such keys: a library's pins move by the program's own
-    [devices] lines.
+    its own there. Nothing of 0.1 needs such keys: every pin is a line of the program's own
+    [devices] table.
   """).
 }

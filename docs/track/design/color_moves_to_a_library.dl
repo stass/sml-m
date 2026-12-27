@@ -1,13 +1,15 @@
-item(id: :color_moves_to_a_library, title: "Color is a library's and stands in the Basis", severity: :medium) {
+item(id: :color_moves_to_a_library, title: "Color's effects are a library's and stand in the Basis", severity: :medium) {
   tag(name: :design).
   tag(name: :question).
-  asks(question: "Shall Color (rgb, rgbw, dim, wheel) leave the Basis and become the library color, so that a program of colors has the line libraries = [\"color\"]? Recommended: yes. The alternative keeps rgb and rgbw in the Basis and moves dim and wheel alone.").
+  asks(question: "Shall Color.dim and Color.wheel leave the Basis for the library strip, while Color.rgb and Color.rgbw stay there? Recommended: yes. The alternative moves all four into a library color, and every program of colors then has the line libraries = [\"color\"].").
   body(text: """
     Design 37's rule puts into the Basis nothing that knows a part, a pace or what a color looks
-    like to a person; the kind takes a u32, and Color is arithmetic over it that a person could
-    write. Moving it costs one line in the rainbow, the candle, the flames and the lamps, and
-    the edits of design 29, docs/language, basis/color.sml and the differential tests of Color
+    like to a person. Color.rgb and Color.rgbw make the u32 that the kind takes, so they are the
+    makers of a kind's value and stay: a program of plain colors names no library. Color.dim and
+    Color.wheel are effects and go to the library strip, beside fill and the candle's flicker.
+    Moving the two costs one line in the rainbow, the candle and the flames, and the edits of
+    design 29, docs/language, basis/color.sml and the differential tests of the two functions
     (plan L1.4). ColorLed, a kind, and Bluetooth.read, write and advertise, the surface of a
-    kind, stay where they are.
+    kind, stay where they are. The outside review of design 37 recommends the same.
   """).
 }

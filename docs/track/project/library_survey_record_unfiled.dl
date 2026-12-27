@@ -1,10 +1,12 @@
 item(id: :library_survey_record_unfiled, title: "The survey behind design 37 is not in the records repository", severity: :low) {
   body(text: """
-    The report, the manifest of 100 fetched files with commits and SHA-256, the scripts and the
-    six programs as built lie in the scratch directory library-layers (report.md, sources,
-    scripts, programs). Design 37's figures of images, 340 to 2,512 bytes, come from there: a
-    host build by a compiler of commit 5958e4658, programs not run. Wanted: the directory filed
-    as research/2026-12-26-libraries-and-layers, and design 37's "Costs" citing it by path and
-    commit.
+    The report, the manifest of 100 fetched files with commits and SHA-256, the scripts, the
+    outside review of design 37 (review/astra-1.md) and the programs as built lie in the
+    scratch directory library-layers. Design 37's figures of images, 364 to 2,872 bytes, and
+    of a reading's heap objects come from there: programs with their libraries as directories
+    (programs, joined by scripts/build2.rb), a host build by a compiler of commit fad3f21d1,
+    each image admitted by smlm-verify, none run. programs-1 holds the programs as the review
+    read them. Wanted: the directory filed as research/2026-12-26-libraries-and-layers and the
+    review under reviews, and design 37's "Costs" citing the record by path and commit.
   """).
 }

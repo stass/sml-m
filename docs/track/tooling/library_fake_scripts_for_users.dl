@@ -4,6 +4,11 @@ item(id: :library_fake_scripts_for_users, title: "A person's own library is test
     play. A person who writes a library has the part, or nothing. Wanted after 0.1 (design 37,
     plan 7): a text of recorded exchanges, bytes sent and the reply or the failure, that smlm
     plays for a device on a desk, with its format in a spec and its reader under a fuzz target.
-    The MPU6050 on hand gives the first recording (plan L1.9).
+    The MPU6050 on hand gives the first recording (plan L1.9). The outside review of design 37
+    names a precedent to read first, which is not fetched yet: embedded-hal-mock 0.11.1,
+    src/eh1/i2c.rs, whose tests state the exchanges that are expected, with replies and injected
+    failures, and check that all were used. Until then a person tests a library's pure
+    functions with no C, by a program of top-level values that the build evaluates (design 37,
+    "Verification").
   """).
 }

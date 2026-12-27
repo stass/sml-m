@@ -1,13 +1,15 @@
-item(id: :library_layers_design_review, title: "Design 37, libraries and layers, has had no review", severity: :medium) {
+item(id: :library_layers_design_review, title: "Design 37, libraries and layers, has had no simplicity review", severity: :medium) {
   tag(name: :design).
   body(text: """
-    Section 37 was written from a survey of 17 systems and from six programs that build with
-    today's compiler, their libraries written out in the program's file. It has had neither the
-    review that a design file gets before its first row, with its security pass, nor a
-    simplicity review. Rows L1.1 to L1.11 wait for both and for the owner's answers
-    (library_project_line, library_vocabulary_names, color_moves_to_a_library,
-    library_process_seen, library_scope_of_first_release). Section 36 still says that the 25
-    LEDs are not offered, and section 29 that the colors' arithmetic is a structure of the
-    Basis: both follow once the answers are in.
+    Section 37 was written from a survey of 17 systems and from programs that build with
+    today's compiler, their libraries written out before the program in one file. Its outside
+    review, with a security pass, is answered in the section; no second outside round is
+    planned. Still to come before row L1.2, which is a large new mechanism: the simplicity
+    review, and the owner's answers (library_project_line, library_vocabulary_names,
+    color_moves_to_a_library, library_process_seen, library_scope_of_first_release). Section 36
+    still says that the 25 LEDs are not offered, and section 29 that the colors' arithmetic is
+    one structure of the Basis: both follow once the answers are in. The review's text lies in
+    the scratch directory and is not yet in the records repository
+    (library_survey_record_unfiled).
   """).
 }
