@@ -11,8 +11,13 @@ item(id: :bus_that_never_reports, title: "A bus whose driver never reports leave
     (device_state_after_app_stop). A part on an I2C bus has the case for it,
     I2c.Exchange.Unavailable, which no driver answers and no conformance case
     (runtime/test/i2c_cases.c) asks for until then. spec/ownership and spec/tla/Device.tla have no
-    such state either. The RP2040's controller reports every start by construction (design 23): a stop that
-    does not come ends the transfer 1 ms later. What stays open is a controller that cannot promise that, and
-    whether I2c.Exchange.Unavailable is wanted at all if none does.
-    """).
+    such state either. The RP2040's controller reports every start by construction (design 23): a
+    stop that does not come ends the transfer 1 ms later.
+    Design 13, "The driver's side", states both: the recovery bound, a second figure of the board
+    beside the turn bound, and behind it a bus that has failed, whose every operation and every
+    later start answers Unavailable and which is never quiet again. The unit answers it, so a
+    controller that the test scripts shows the case and no driver has to. SPI needs the same for
+    a turn that outlasts its holder (design 38), and plan row W1.2a builds it in the
+    specification, the model and the unit where M9b.8c has not.
+  """).
 }

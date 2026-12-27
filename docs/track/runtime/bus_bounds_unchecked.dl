@@ -6,5 +6,9 @@ item(id: :bus_bounds_unchecked, title: "Nothing checks that a bus's two bounds l
     timed out in a simulation, and none with the rule kept. A comment states the rule. With the first
     board that has a bus (plan row M9b.8c): derive answer_bound from turn_bound, a bound on the abort and
     the count of clients, or assert the rule where the board's table is written.
-    """).
+    Design 13, "The driver's side", derives it: a board states the turn bound and the recovery
+    bound, and the bound to the answer is the two together times the bus's clients, so no table
+    can state one that breaks the rule. Plan row W1.2a builds it in the unit where M9b.8c has
+    not. On SPI the turn bound is computed too, from the room and the slowest rate (design 38).
+  """).
 }

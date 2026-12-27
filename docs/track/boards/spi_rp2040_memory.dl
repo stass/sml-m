@@ -1,20 +1,23 @@
 item(id: :spi_rp2040_memory, title: "An SPI bus does not fit under the RP2040's promise of 163 KiB to programs", severity: :medium) {
   tag(name: :question).
   body(text: """
-    Design 23 gives the ready-made firmware one SPI bus of four places with rooms of 1,024 bytes.
-    Computed, not measured: 4,096 bytes of rooms, some 300 of the unit's clients and the driver's
-    state, about 1 KB of the controller's code that a run or a handler reaches, 5.4 KB in all.
-    With the I2C bus in the firmware the arena lies within some 150 bytes of its floor (the
-    figure handed to the design's author, which a build has to confirm), so something pays.
-    (a) The promise goes from 163 to 157 KiB: under 4% of the arena, for every program.
-    (b) Two places: 3.3 KB, a promise of 159 KiB. A display with its touch panel and its card,
-        three parts of one module, then does not fit one bus.
-    (c) The rooms and the frame of the edge's strip, 2 KiB, are one storage that is a pin of
-        both units: 2 KiB less to pay, and a strip on the edge and an SPI bus are never bound
-        together, which the load refuses with both named.
-    (d) SPI on the RP2040 waits for rp2040_hot_code_alone_in_ram, which gives programs some
-        27 KB against longer stops.
-    Plan row W1.4 waits for the answer and measures what the bus takes.
+    The ready-made firmware's arena lies under 1 KiB above the 163 KiB that it promises to
+    programs (design 23, "The size of what stays"), so an SPI bus of any size moves the promise.
+    Computed, not measured (spi_unmeasured): each promise below is a candidate until plan row W1.4
+    has compared the link maps of every ready-made board with and without the bus.
+    The smallest bus that serves a knob (an MCP3008, 2 bytes), an RFID reader (an MFRC522, 65
+    bytes: its buffer of 64 with the address) and a small display (a picture in pieces of any
+    length) at once has three places with rooms of 128 bytes: 384 bytes of rooms, some 250 of the
+    unit's clients, their ready flags and the driver's state, about 1 KB of the controller's code
+    that a run or a handler reaches, 1.6 KB in all.
+    (a) Three places with rooms of 256 bytes, 2 KB: the promise goes from 163 to 161 KiB, as it
+        does with rooms of 128, and a picture takes half the exchanges.
+    (b) Four places with rooms of 1,024 bytes, 5.4 KB: the promise goes to 157 KiB. A picture
+        takes a quarter of (a)'s exchanges. No part that was read for design 38 needs the larger
+        room, and an SD card, which is not served, is no reason for it.
+    Design 23 states (a). Weighed and not offered: rooms that share the edge strip's frame, which
+    saves 2 KiB and never lets a strip and SPI be bound together; and waiting for
+    rp2040_hot_code_alone_in_ram.
   """).
-  asks(question: "What pays for an SPI bus of four parts with rooms of 1,024 bytes on the RP2040, about 5.4 KB of SRAM? (a) the promise to programs goes from 163 to 157 KiB; (b) two parts, 159 KiB; (c) the rooms share the edge strip's 2 KiB, and a strip and SPI are never bound together; (d) wait for code placed by how often it runs. Recommended: (a).").
+  asks(question: "SPI on the RP2040 boards takes memory that is promised to programs today (163 KiB). (a) A small bus: three SPI parts at a time and 256 bytes in one exchange; programs keep 161 KiB. A knob, a card reader and a small display work together; a color display's picture goes out in small pieces. (b) A large bus: four parts and 1,024 bytes in one exchange, so a picture goes out in a quarter of the pieces; programs keep 157 KiB. Which? Recommended: (a).").
 }

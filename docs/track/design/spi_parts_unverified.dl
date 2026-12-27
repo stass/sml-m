@@ -1,17 +1,20 @@
 item(id: :spi_parts_unverified, title: "Design 38 places most parts by their libraries, not by their datasheets", severity: :medium) {
   tag(name: :question).
   body(text: """
-    Read in their makers' datasheets for design 38: the MCP3008, the MFRC522, the ILI9341, and
-    the ADS7846, which the XPT2046 is said to follow (appendix C, W7 to W10). Every other part
-    of "Which parts it serves" stands there by the catalog's column and by what its libraries
-    do. Not obtained: the datasheets of the MAX31855 and the MAX7219, whose maker's site broke
-    off the fetch three times; of the W25Q64JV and the nRF24L01, whose addresses the makers
-    have moved; and the SD specification, whose publisher asks a reader to accept a license
-    before the download. Unverified facts that the design leans on: a card is started at
-    400 kHz at the most and wants ones on its input while it answers; the Sharp memory display
-    and the ST7920 are selected by a high level; an XPT2046 behaves as an ADS7846.
-    Each part is held to its datasheet in the row that writes its library, and a part that
-    does not fit the kind is added to spi_left_out.
+    Read in their makers' datasheets for design 38, and served: the MCP3008, the MFRC522, the
+    ILI9341, and the ADS7846, which the XPT2046 is said to follow (appendix C, W7 to W10). Every
+    other part of the first three rows of "Which parts it serves" is a candidate: it stands there
+    by the catalog's column and by what its libraries do. Not obtained: the datasheets of the
+    MAX31855 and the MAX7219, whose maker's site broke off the fetch three times; of the W25Q64JV
+    and the nRF24L01, whose addresses the makers have moved; and the SD specification, whose
+    publisher asks a reader to accept a license before the download. Unverified facts that the
+    design states: a card is started at 400 kHz at the most and wants one select over a wait of
+    no fixed length, for which it is not served; the Sharp memory display and the ST7920 are
+    selected by a high level; an XPT2046 behaves as an ADS7846; a display other than the ILI9341
+    continues a run of data behind a select that rose.
+    Each part is held to its datasheet in the row that writes its library, for the shape of its
+    transactions, its rate and its select's times against the entry's select time, and a part
+    that does not fit the kind is added to spi_left_out.
   """).
-  asks(question: "The SD Association asks a reader to accept its license before the simplified specification downloads. May the license be accepted to read it? Recommended: yes; a card is the one part of the catalog whose needs (two clock rates, one select over a wait of no fixed length) may change the kind.").
+  asks(question: "The SD Association asks a reader to accept its license before the simplified specification downloads. May the license be accepted to read it, when a card's library is wanted? Recommended: yes; a card is not served today, and it is the one part of the catalog whose needs (two clock rates, one select over a wait of no fixed length) may change the kind.").
 }

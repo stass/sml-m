@@ -1,12 +1,15 @@
-item(id: :spi_specs_lag, title: "The specifications lack the pad that a parameter names and the reset that asks for no abort", severity: :medium) {
+item(id: :spi_specs_lag, title: "The specifications lack the pad that a parameter names and the turn that outlasts its holder", severity: :medium) {
   tag(name: :spec).
   body(text: """
     Design 13 has a parameter of the type pad: a printed name in a request, an entry by its
-    place in a binding of policy, the pad's pins taken for the device at load, an identity
-    compared by pins, and the refusals of each. spec/image and spec/budget have none of it.
-    Design 13 and 38 have a reset of a transaction unit's client that asks the bus driver for
-    no abort where every transfer ends by itself; spec/ownership and spec/tla/Device.tla know
-    only the reset that aborts. Plan rows W1.1 and W1.2 align them, each with a case that
-    shows the difference.
+    place in a binding of policy, the pad's pins with one holder, the device, the end of an
+    output that the kind keeps the pad at against what the board's entry admits, and the
+    refusals of each. spec/image and spec/budget have none of it.
+    Design 13 states the transaction unit's turn: a bound that stands whether or not the turn's
+    holder lives, which cancel ends at once and finish leaves; one abort; a recovery bound behind
+    it; a bus that has failed, whose every client answers Unavailable; and a bound to the answer
+    that is computed from the two and the clients. spec/ownership and spec/tla/Device.tla know
+    only the reset that aborts, an abort with no bound behind it, and no failed bus.
+    Plan rows W1.1 and W1.2a align them, each with a case that shows the difference.
   """).
 }

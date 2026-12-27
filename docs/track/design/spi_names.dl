@@ -6,15 +6,17 @@ item(id: :spi_names, title: "The names of SPI's surface wait for the owner", sev
     Spi.answer (part, read) and Spi.room part. The cases Spi.Exchange.Busy, Spi.Exchange.TooLarge,
     Spi.Exchange.Unavailable, Spi.Answer.Empty, Spi.Answer.Timeout and Spi.Answer.Unavailable:
     I2C's without NoAnswer, since SPI has no acknowledgment. The keys of a part's line beside at:
-    select (a pad's printed name; left out for a part without a select line), rate (hertz, a
-    ceiling, 1,000,000 where left out), mode (0 to 3, 0 where left out) and filler (the byte on
-    the out line while a reply comes in, 0 where left out). The end policy finish. The bus's name
-    SPI, and by three pads in the order clock, out, in, as GP18/GP19/GP16. And pad as the type of
-    a parameter in a kind's declaration (design 13). The example is design 38, "The surface": a
-    knob on an MCP3008 that dims an LED, 24 lines with its project file.
+    select (a pad's printed name, which every part states), rate (hertz, a ceiling, 1,000,000
+    where left out), mode (0 to 3, 0 where left out) and filler (the byte on the out line while a
+    reply comes in, 0 where left out). The end policy finish. The bus's name SPI, and by three
+    pads in the order clock, out, in, as GP18/GP19/GP16. And pad as the type of a parameter in a
+    kind's declaration (design 13). The example is design 38, "The surface": a knob on an MCP3008
+    that dims an LED, 24 lines with its project file.
     Other names that were weighed: transfer for exchange (but the operation is I2C's, and a
     second name would hide that); cs or chip_select for select; baudrate, frequency or speed
-    for rate; write_value for filler.
+    for rate; write_value for filler. Spi.exchange drops what the part sends while the program's
+    bytes go out, which some who know SPI do not expect of the word: its page leads with write,
+    then read.
   """).
   asks(question: "Approve the names of design 38's surface: Spi.device, Spi.exchange, Spi.answer, Spi.room, the six error cases, the keys select, rate, mode and filler with the defaults 1 MHz, mode 0 and filler 0, the end policy finish, the bus name SPI with clock/out/in for three pads, and pad as a parameter's type? Recommended: yes, as written.").
 }

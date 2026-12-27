@@ -1,12 +1,17 @@
 item(id: :spi_unmeasured, title: "What an SPI bus costs is computed, not measured", severity: :low) {
-  idea(name: :spi_sram_on_rp2040, claim: "The RP2040's SPI bus of four rooms of 1,024 bytes takes at most 5.4 KB of SRAM; settled by the link maps of the ready-made firmware with and without it",
+  idea(name: :spi_sram_on_rp2040, claim: "The RP2040's SPI bus of three rooms of 256 bytes takes at most 2.1 KB of SRAM, and one of four rooms of 1,024 bytes at most 5.4 KB; settled by the link maps of every ready-made firmware with and without it",
        verdict: :untested, evidence: "").
-  idea(name: :spi_run_of_exchanges, claim: "A run of exchanges that fill a room of 1,024 bytes spends under 200 microseconds between the end of one on the wire and the start of the next on the RP2040, so a picture of 320 by 240 pixels at 20 MHz goes out about ten times a second; settled by the cycles between two reports on the board",
+  idea(name: :spi_pause_between_bytes, claim: "In modes 0 and 2 the RP2040's controller takes at most ten periods of its clock for a byte, the figure that design 23's turn bound takes; settled by the time of a whole room each way at 100 kHz on the board, in each mode",
+       verdict: :untested, evidence: "").
+  idea(name: :spi_handler_lateness, claim: "The handler of the RP2040's SPI channels runs at most 1 ms late, the figure that design 23's turn bound and recovery bound take; settled on the board by the longest time from a channel's end to its handler under traffic on USB and a strip's frames",
+       verdict: :untested, evidence: "").
+  idea(name: :spi_run_of_exchanges, claim: "A run of exchanges that fill a room of 256 bytes spends under 200 microseconds between the end of one on the wire and the start of the next on the RP2040, so a picture of 320 by 240 pixels at an ILI9341's 10 MHz goes out about four times a second; settled by the cycles between two reports on the board",
        verdict: :untested, evidence: "").
   idea(name: :spi_send_without_take, claim: "An exchange that only sends and needs no take of its answer saves a third of the steps between two pieces of a run; settled by the same measurement with the take left out by hand",
        verdict: :untested, evidence: "").
   body(text: """
-    Design 38, "Costs", and design 23 state these as computed. Plan row W1.4 measures the
-    first two on the board and the link map.
+    Design 38, "Costs" and "Time and ends", and design 23 state these as computed or taken. Plan
+    row W1.4 measures the first four on the board and the link maps. A figure that the turn bound
+    takes and that the board exceeds changes the board's table, never the bound by hand.
   """).
 }
