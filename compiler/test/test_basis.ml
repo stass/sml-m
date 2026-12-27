@@ -690,8 +690,8 @@ let two_files () =
   | Error error ->
       Alcotest.(check string)
         "refusal"
-        "app/second.sml:2:11: type mismatch in the argument of an \
-         application: expected int, found bool"
+        "app/second.sml:2:11: type mismatch in the argument of a function: expected int, \
+         found bool"
         (Type_error.describe error)
 
 (* [General.unreachable] at any type, and passed as a value, which
@@ -1886,48 +1886,53 @@ let typing_cases =
        to u8; an unsigned value is its own absolute value: use the value \
        itself" );
     ( "val f = Primitive.quotI32",
-      "refused: test.sml:1:9: this structure name is not bound" );
+      "refused: test.sml:1:9: there is no structure `Primitive` here: a name is declared \
+       above the place that uses it" );
     ( "val n = Primitive.boundsFault ()",
-      "refused: test.sml:1:9: this structure name is not bound" );
+      "refused: test.sml:1:9: there is no structure `Primitive` here: a name is declared \
+       above the place that uses it" );
     ( "val n = Primitive.unreachableFault ()",
-      "refused: test.sml:1:9: this structure name is not bound" );
+      "refused: test.sml:1:9: there is no structure `Primitive` here: a name is declared \
+       above the place that uses it" );
     ( "val a = U8.fromLarge 0w1",
-      "refused: test.sml:1:9: this name is not bound; an unsigned \
+      "refused: test.sml:1:9: an unsigned \
        structure has no `fromLarge`, because SML's keeps the low bits: \
        `truncate` does that" );
     ( "val a = fromLarge 1",
-      "refused: test.sml:1:9: this name is not bound" );
+      "refused: test.sml:1:9: there is no name `fromLarge` here; several structures have \
+       one: write the structure's name before it, as in `Int.fromLarge`" );
     ( "fun f (x : u64) = U64.fromLarge x",
-      "refused: test.sml:1:19: this name is not bound; an unsigned \
+      "refused: test.sml:1:19: an unsigned \
        structure has no `fromLarge`, because SML's keeps the low bits: \
        `truncate` does that" );
     ( "val a = Real.compare (1.0, 2.0)",
-      "refused: test.sml:1:9: this name is not bound; `Real.compare` is \
+      "refused: test.sml:1:9: `Real.compare` is \
        not offered, since it fails on a NaN: `Real.compareReal` cannot, \
        and its result includes `IEEEReal.UNORDERED`" );
     ( "val a = F32.compare",
-      "refused: test.sml:1:9: this name is not bound; `F32.compare` is not \
+      "refused: test.sml:1:9: `F32.compare` is not \
        offered, since it fails on a NaN: `F32.compareReal` cannot, and its \
        result includes `IEEEReal.UNORDERED`" );
     ( "fun s (x : real) = F64.sign x",
-      "refused: test.sml:1:20: this name is not bound; `F64.sign` is not \
+      "refused: test.sml:1:20: `F64.sign` is not \
        offered, since it fails on a NaN: `F64.compareReal (x, 0.0)` \
        cannot, and gives `EQUAL` for either zero and `UNORDERED` for a \
        NaN; `F64.signBit` reads the sign of the representation, which a \
        zero has too" );
     ( "val a = F32.sign",
-      "refused: test.sml:1:9: this name is not bound; `F32.sign` is not \
+      "refused: test.sml:1:9: `F32.sign` is not \
        offered, since it fails on a NaN: `F32.compareReal (x, 0.0)` \
        cannot, and gives `EQUAL` for either zero and `UNORDERED` for a \
        NaN; `F32.signBit` reads the sign of the representation, which a \
        zero has too" );
     ( "val a = F32.fromLarge 1.0",
-      "refused: test.sml:1:9: this name is not bound; `F32.fromLarge` is \
+      "refused: test.sml:1:9: `F32.fromLarge` is \
        not offered, since SML's takes a rounding mode and only rounding to \
        nearest exists: `F32.fromReal` rounds a `real` into `f32`" );
     ("val a = Int.compare (1, 2)", "a : order");
     ( "val a = M.compare",
-      "refused: test.sml:1:9: this structure name is not bound" );
+      "refused: test.sml:1:9: there is no structure `M` here: a name is declared above the \
+       place that uses it" );
     ( "fun s (x : f32) = F32.compareReal (x, 0.0)",
       "s : f32 -> real_order" );
     ( "fun t (x : real) = Real.compareReal (x, 0.0)",

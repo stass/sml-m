@@ -427,7 +427,8 @@ let error_cases =
       "test.sml:2:1: syntax error: `val` is not expected here" );
     ("fun f = 1", "test.sml:1:7: syntax error: `=` is not expected here");
     ( "val (x, y = 1",
-      "test.sml:1:11: syntax error: `=` is not expected here" );
+      "test.sml:1:11: syntax error: `=` is not expected here: a `)` is missing, for the `(` \
+       at 1:5 is still open" );
     ( "fun f x = case x of A => 1 | f y = 2",
       "test.sml:1:34: syntax error: `=` is not expected here" );
     ("@noheap val x = 1", "test.sml:1:1: `@noheap` " ^ misplaced);
@@ -440,7 +441,8 @@ let error_cases =
     ( "val x = if a then b @noheap fun f x = x",
       "test.sml:1:21: syntax error: `@noheap` is not expected here" );
     ( "val x = (a, b @noheap @noalloc fun f x = x",
-      "test.sml:1:15: syntax error: `@noheap` is not expected here" );
+      "test.sml:1:15: syntax error: `@noheap` is not expected here: a `)` is missing, for \
+       the `(` at 1:9 is still open" );
     ( "val x = xs@ys )",
       "test.sml:1:15: syntax error: `)` is not expected here" );
     ("val c = #\"\\u0080\"", "test.sml:1:9: " ^ multibyte);

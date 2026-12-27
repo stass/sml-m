@@ -145,25 +145,25 @@ let chains () =
 let each_library_alone () =
   let a = library "a" "structure A = struct val x = B.x end\n" in
   let b = library "b" "signature S = sig val x : int end structure B = struct val x = 1 end\n" in
-  let unbound = "a/a.sml:1:30 (library of the project): this structure name is not bound; B is the structure \
+  let unbound = "a/a.sml:1:30 (library of the project): there is no structure `B` here; B is the structure \
      of the library b: write a/a.toml with the line libraries = [\"b\"]" in
   List.iter
     (fun libraries -> refused libraries (project ~libraries (a @ b)) unbound)
     [ {|["a", "b"]|}; {|["b", "a"]|} ];
   let signature = library ~names:{|["b"]|} "a" "structure A : S = struct val x = B.x end\n" in
   refused "another's signature" (project (signature @ b))
-    "a/a.sml:1:15 (library of the project): this signature name is not bound";
+    "a/a.sml:1:15 (library of the project): there is no signature `S` here: a name is declared above the place that uses it";
   refused "a library's signature in the program"
     (project ~libraries:{|["b"]|} ~program:"structure P : S = struct val x = 1 end fun main () = P.x\n" b)
-    "p.sml:1:15: this signature name is not bound";
+    "p.sml:1:15: there is no signature `S` here: a name is declared above the place that uses it";
   refused "the services of the program"
     (project (library "a" "structure A = struct val x = Services.main end\n"))
-    "a/a.sml:1:30 (library of the project): this structure name is not bound";
+    "a/a.sml:1:30 (library of the project): there is no structure `Services` here: did you mean `Service`?";
   refused "a primitive" (project (library "a" "structure A = struct val x = Primitive.deref end\n"))
-    "a/a.sml:1:30 (library of the project): this structure name is not bound";
+    "a/a.sml:1:30 (library of the project): there is no structure `Primitive` here: a name is declared above the place that uses it";
   refused ~shipped:[ shipped "a" "structure A = struct val x = Primitive.deref end\n" ]
     "a primitive in a shipped library" (project [])
-    "a/a.sml:1:30 (library shipped with smlmc): this structure name is not bound"
+    "a/a.sml:1:30 (library shipped with smlmc): there is no structure `Primitive` here: a name is declared above the place that uses it"
 
 (* The datatype of a library that two others name is one type. *)
 let one_library_once () =
@@ -181,8 +181,8 @@ let one_library_once () =
 let one_structure () =
   let a = "structure Help = struct val x = 1 end fun loose () = 1 structure A = struct val x = 1 end\n" in
   let sees program = refused program (project ~program (library "a" a)) in
-  sees "fun main () = Help.x\n" "p.sml:1:15: this structure name is not bound";
-  sees "fun main () = loose ()\n" "p.sml:1:15: this name is not bound";
+  sees "fun main () = Help.x\n" "p.sml:1:15: there is no structure `Help` here: a name is declared above the place that uses it";
+  sees "fun main () = loose ()\n" "p.sml:1:15: there is no name `loose` here: a name is declared above the place that uses it";
   refused "no structure of its name" (project (library "a" "structure B = struct end\n"))
     "a/a.sml:1:1 (library of the project): the library a declares no structure `A`, which is all that a \
      program sees of it: write what it gives as `structure A = struct ... end`";
@@ -210,28 +210,28 @@ let the_line_to_add () =
   let robot = library "robot" "structure Robot = struct val x = 1 end\n" in
   let program = "fun main () = One.value ()\n" in
   refused "beside another name" (project ~libraries:{|["robot"]|} ~program robot)
-    "p.sml:1:15: this structure name is not bound; One is the structure of the library one: change the \
+    "p.sml:1:15: there is no structure `One` here; One is the structure of the library one: change the \
      list at p.toml:1 to libraries = [\"robot\", \"one\"]";
   refused "no key" [ ("p.toml", ""); ("p.sml", program) ]
-    "p.sml:1:15: this structure name is not bound; One is the structure of the library one: add the line \
+    "p.sml:1:15: there is no structure `One` here; One is the structure of the library one: add the line \
      libraries = [\"one\"] to p.toml, above every table";
   refused "the project's own" (("p.toml", "") :: ("p.sml", "fun main () = Robot.x\n") :: robot)
-    "p.sml:1:15: this structure name is not bound; Robot is the structure of the library robot: add the \
+    "p.sml:1:15: there is no structure `Robot` here; Robot is the structure of the library robot: add the \
      line libraries = [\"robot\"] to p.toml, above every table";
   refused "an entry" [ ("p.toml", "[[process]]\nentry = \"One.scan\"\n"); ("p.sml", "fun main () = 1\n") ]
     "process class scan: its entry One.scan names no value; One is the structure of the library one: add \
      the line libraries = [\"one\"] to p.toml, above every table";
   refused "its own structure inside it"
     (project (library "a" "structure A = struct fun x () = 1 fun y () = A.x () end\n"))
-    "a/a.sml:1:46 (library of the project): this structure name is not bound; a structure is not seen \
+    "a/a.sml:1:46 (library of the project): there is no structure `A` here; a structure is not seen \
      inside its own body: write the names of A without it";
   refused "a library that names this one"
     (project ~libraries:{|["b"]|}
        (library "a" "structure A = struct val x = B.x end\n"
        @ library ~names:{|["a"]|} "b" "structure B = struct val x = A.x end\n"))
-    "a/a.sml:1:30 (library of the project): this structure name is not bound";
+    "a/a.sml:1:30 (library of the project): there is no structure `B` here: a name is declared above the place that uses it";
   refused "a structure of no library" [ ("p.toml", ""); ("p.sml", "fun main () = Two.x\n") ]
-    "p.sml:1:15: this structure name is not bound"
+    "p.sml:1:15: there is no structure `Two` here: a name is declared above the place that uses it"
 
 let a_library's_project_file () =
   let own text = project (("a/a.toml", text) :: library "a" "structure A = struct val x = 1 end\n") in
@@ -263,7 +263,7 @@ let the_service_of_a_library's_entry () =
 
 let a_mistake_in_a_library () =
   refused "a type error" (project (library "a" "structure A = struct val x = 1 + \"1\" end\n"))
-    "a/a.sml:1:30 (library of the project): type mismatch in the argument of an application: expected int * \
+    "a/a.sml:1:30 (library of the project): type mismatch in the argument of a function: expected int * \
      int, found int * string";
   refused "a parse error" (project (library "a" "structure A =\n"))
     "a/a.sml:2:1 (library of the project): syntax error: the end of the text is not \
@@ -271,7 +271,7 @@ let a_mistake_in_a_library () =
   (* A program at the path of a library's file is the program. *)
   refused ~path:"a/a.sml" "the program at a library's path"
     [ ("p.toml", ""); ("a/a.sml", "fun main () = 1 + \"1\"\n") ]
-    "a/a.sml:1:15: type mismatch in the argument of an application: expected int * int, found int * string";
+    "a/a.sml:1:15: type mismatch in the argument of a function: expected int * int, found int * string";
   (* An unused library is evaluated at the build all the same. *)
   match
     app (project ~program:"fun main () = 1\n" (library "a" "structure A = struct val x : int = General.unreachable () end\n"))

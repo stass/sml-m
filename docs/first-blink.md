@@ -179,15 +179,19 @@ Take one of the pins that it lists, and type `smlm run`.
 **You wrote something that the language does not take.** The program that was on the board
 before stays there and runs on. The second number is the place in the line.
 
-- `blink.sml:7:4: this name is not bound`: there is nothing of that name. Capital letters
-  count: `Pin.Set` is not `Pin.set`.
-- `blink.sml:8:41: type mismatch in the argument of an application: expected int, found
-  real`: a value of the wrong sort. You get this for 2.5 in place of 250, since the time must
-  be a whole number (`int`), and 2.5 is not one (`real`).
-- ``blink.sml:15:1: syntax error: `fun` is not expected here``: a parenthesis is missing
-  above this place, sometimes several lines above: here the last one of line 12.
-- `blink.sml:8:4: type mismatch in the applied expression, which must be a function: expected
-  'a -> 'b, found unit`: a `;` is missing at the end of that line.
+- ``blink.sml:7:4: `Pin` has no `Set`: did you mean `Pin.set`?``: a name is written as it is
+  spelled, capitals included.
+- ``blink.sml:8:41: type mismatch in the argument of a function: expected int, found real; an
+  int is a whole number, written without a point; `Real.ceil`, `Real.floor`, `Real.round` or
+  `Real.trunc` makes an int of a real``: write 250, not 2.5. The functions are for a number
+  that your program calculates.
+- ``blink.sml:8:4: what stands here is no function but a value of type unit, and what follows
+  it at 9:4 is read as its argument: a `;` is probably missing after it, or, between `let` and
+  `in`, `val _ =` before what follows``: put a `;` at the end of line 8. The rest is for
+  programs with `let` in them.
+- ``blink.sml:15:1: syntax error: `fun` is not expected here: a `)` is missing, for the `(` at
+  7:3 is still open``: the `)` belongs somewhere between these two places. Here it is the last
+  one of line 11.
 - Another `type mismatch`, or a `cyclic type`, that is long and makes no sense: look for a
   missing `;` at the end of that line or of one above it.
 

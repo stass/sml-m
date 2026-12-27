@@ -126,6 +126,11 @@ type view =
     [Abstract] constructor, never its representation. *)
 val view : t -> view
 
+(** [constant t] is [t]'s type constructor where it takes no arguments, as [int]
+    and [Time.duration] are.  A literal's type that is not settled reads as the
+    type it defaults to, as it does in a diagnostic. *)
+val constant : t -> tycon option
+
 (** [open_seal t] is the representation of [t] where an abstract type seals it,
     which another, declared before, may seal in turn. *)
 val open_seal : t -> t option

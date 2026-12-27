@@ -86,7 +86,13 @@ type problem =
           (** the [=] whose operand type one of the two is, or the
               selection whose record type it is, if its own declaration
               fixed it *)
+      conversions : string list;
+          (** the functions that make the type expected of the one found
+              (Clash.conversions) *)
     }
+  | Not_a_function of { found : Types.t; argument : Span.t }
+      (** an expression of the type [found], which no function has, applied to what
+          stands at [argument], as where a semicolon between two is missing *)
   | Not_admitted of {
       use : Types.use;
       ty : Types.t;
@@ -102,7 +108,9 @@ type problem =
       (** the occurs check: [expected] and [found] are equal only if a
           variable contains itself *)
   | Beyond_bound of Types.bound
-  | Unbound_name
+  | Unbound of Unbound.t
+      (** a value, type, structure or signature name with no meaning where it stands *)
+  | Unbound_print  (** an unbound [print], SML's writing on a terminal *)
   | Unbound_time_now  (** an unbound [Time.now], SML's reading of the calendar *)
   | Unbound_from_large
       (** an unbound [fromLarge]: the unsigned structures have none,
@@ -166,12 +174,12 @@ type problem =
     }
   | Services_declared
       (** a structure of the program that would hide the app's services *)
-  | Unbound_type_name
   | Type_arity of { takes : int; given : int }
       (** a type name applied to another number of arguments than its
           parameters *)
-  | Unbound_type_variable
-      (** a type variable that is no parameter of its declaration *)
+  | Unbound_type_variable of string
+      (** a type variable, by its name without the quote, that is no parameter of its
+          declaration *)
   | Type_variable_not_generalized of string
       (** a type variable an annotation names, by its name without the
           quote, that the declaration binding it does not generalize: the
@@ -180,10 +188,6 @@ type problem =
       (** a type variable twice in the parameters of a [type] or
           [datatype] declaration, or in the list after [val] or [fun] *)
   | Duplicate_type_name  (** a type name bound twice in one declaration *)
-  | Unbound_structure of string option
-      (** a structure path, or the qualifier of a name, names no
-          structure in scope: the first name of the path, where that is the
-          one that is not bound *)
   | Qualified_variable
       (** a qualified name in a pattern that names no constructor *)
   | Duplicate_structure_name
@@ -191,7 +195,6 @@ type problem =
   | Nested_structure
       (** a [structure] declaration inside [let], or inside a [local]
           there, which may hold only core declarations *)
-  | Unbound_signature  (** a signature name not declared before *)
   | Library_without_structure of { library : string; structure : string; has_main : bool }
       (** a library that declares no structure of its name; [has_main] where it
           declares [main], as a program does *)

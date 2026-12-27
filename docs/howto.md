@@ -650,7 +650,8 @@ each test's comment names its seed).
   incremental API, nesting bound 1000; a syntax error at or right after
   an annotation = misplaced annotation, reported at it; `Unexpected`
   holds `Lexer.token_kind`, never the token, so `describe` can quote no
-  source text: `test/negative/unexpected_*.ml`),
+  source text: `test/negative/unexpected_*.ml`; and the open bracket whose
+  closing one the whole text lacks, `Parse.missing_bracket`),
   `Pretty` (tree -> text that parses back; every infix operand
   parenthesized). Tests: `test/test_syntax.ml` (structure via Pretty,
   spans, corpus + QCheck round trip, exact diagnostics, size/depth
@@ -987,7 +988,10 @@ each test's comment names its seed).
   2^n tree nodes; `visited` = counting test); Infer calls it per
   declaration, so eval + compiler refuse alike; Mono's cap still bounds
   regular datatypes that multiply instances), `Type_error` (problems +
-  text; never source text), `Infer` (entry `program ~basis` -> `closed`
+  text; never source text), `Unbound` (a name w/o meaning, any name space:
+  near names by `Near_name`'s strict rule, structures that have it),
+  `Clash` (two types that differ: how the expected one is written, the
+  Basis's conversions found by type), `Infer` (entry `program ~basis` -> `closed`
   = typed tree + env the program leaves (required;
   `Basis.declarations ()`): Basis decs elaborated first, program in the
   env they leave; `cx.fixed` = where an operator's Basis function is
@@ -1165,7 +1169,7 @@ each test's comment names its seed).
   `refused_basis_name_by_spelling`): `U8.fromLarge` ->
   `Unbound_from_large` naming `truncate`; `Real`/`F64`/`F32` `.compare`,
   `.sign` -> `Unbound_float_name` naming `compareReal`, `.fromLarge` ->
-  naming `F32.fromReal`; `Time.now` -> `Unbound_time_now`; an operator after
+  naming `F32.fromReal`; `Time.now` -> `Unbound_time_now`; `print` -> `Unbound_print`; an operator after
   `Time.` is the lexer's (`Parse.time_replacement`).
   `lib/basis/` (lib `basis`) embeds it: `Embed` (build exe) writes
   `Basis_text` from the files the dune rule lists, in that order (= the

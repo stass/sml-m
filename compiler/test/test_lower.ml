@@ -1957,7 +1957,7 @@ let clause_body written name =
   | [ body ] -> body
   | _ -> Alcotest.failf "%d clauses of %s" (List.length found) name
 
-(* The argument of an application. *)
+(* The argument of a function. *)
 let argument (exp : Typed_tree.exp) =
   match exp.desc with
   | Apply { arg; func = _ } -> arg
@@ -2173,8 +2173,10 @@ let builder_body_hidden () =
       | Ok _ -> Alcotest.failf "%s is visible to an app" name
       | Error error ->
           let message = Type_error.describe error in
-          Alcotest.(check bool) message true
-            (String.ends_with ~suffix:": this name is not bound" message))
+          Alcotest.(check string) name
+            (Printf.sprintf
+               "test.sml:1:15: there is no name `%s` here: a name is declared above the place that uses it" name)
+            message)
     [ "vectorFromList"; "fillFrom" ]
 
 (* The texts of the Basis's files, [vector.sml]'s through [change]. *)

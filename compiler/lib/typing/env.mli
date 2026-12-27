@@ -88,6 +88,24 @@ val extend : t -> binding list -> t
     (bindings env)] binds what [env] does. *)
 val bindings : t -> binding list
 
+(** The kinds of name, each looked up apart from the others, but for the
+    constructors, which are those values that a pattern may apply. *)
+type space = Values | Constructors | Types | Structures | Signatures
+
+(** [names env space] is every name of [space] that [env] binds, in order. *)
+val names : t -> space -> string list
+
+(** [binds env space name] is whether [name] is one of [names env space]. *)
+val binds : t -> space -> string -> bool
+
+(** [structures env] is the structures that [env] binds, in order of name. *)
+val structures : t -> (string * t) list
+
+(** Of structures in order of name, each that has two names, as I32 and Int or F64
+    and Real, once: by the name that sorts later, which is the one SML knows.  Its work is the square
+    of their number. *)
+val without_second_names : (string * t) list -> (string * t) list
+
 (** [size env] is how many names opening [env] brings, those of its values,
     types and structures: the work of opening it. *)
 val size : t -> int

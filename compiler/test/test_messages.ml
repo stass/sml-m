@@ -135,13 +135,15 @@ let timers =
           (Process.cancel token; if ended = Process.AlreadyEnded then 0 else message)\n\
         | NONE => 0 end\n");
     refused "a duration as a deadline" "Process.receiveBy (box (), Time.fromSeconds 1)"
-      "m.sml:4:33: type mismatch in the argument of an application: expected int \
+      "m.sml:4:33: type mismatch in the argument of a function: expected int \
        mailbox * Time.instant, found int mailbox * Time.duration";
     refused "a number as a duration" "Process.sendAfter (box (), 50, 1)"
-      "m.sml:4:33: type mismatch in the argument of an application: expected int \
-       mailbox * Time.duration * int, found int mailbox * int * int";
+      "m.sml:4:33: type mismatch in the argument of a function: expected int \
+       mailbox * Time.duration * int, found int mailbox * int * int; \
+       `Time.fromMicroseconds`, `Time.fromMilliseconds` or `Time.fromSeconds` makes a \
+       Time.duration of an int";
     refused "a timer's message of another type" "Process.sendAfter (box (), Time.fromSeconds 1, true)"
-      "m.sml:4:33: type mismatch in the argument of an application: expected int \
+      "m.sml:4:33: type mismatch in the argument of a function: expected int \
        mailbox * Time.duration * int, found int mailbox * Time.duration * bool";
     accepted "tokens compared"
       (box ^ "fn (a : Process.token, b, c : Reply.token, d) => a = b andalso c <> d\n");
@@ -157,11 +159,11 @@ let timers =
        | Process.Quota => 9 | Process.Unreachable => 10 | Process.BadMessage => 11\n\
        | Process.AlreadyEnded => 12\n");
     refused "a monitor whose mailbox comes first" "fn (job : int Process.pid) => Process.monitor (box (), job, 1)"
-      "m.sml:4:61: type mismatch in the argument of an application: expected 'a pid * 'b \
+      "m.sml:4:61: type mismatch in the argument of a function: expected 'a pid * 'b \
        mailbox * 'b, found int mailbox * int pid * int";
     refused "a monitor's message of another type"
       "fn (job : bool Process.pid) => Process.monitor (job, box (), true)"
-      "m.sml:4:62: type mismatch in the argument of an application: expected bool pid * int \
+      "m.sml:4:62: type mismatch in the argument of a function: expected bool pid * int \
        mailbox * int, found bool pid * int mailbox * bool";
     refused "a function in a monitor's message"
       "fn (job : bool Process.pid, m : (int -> int) Process.mailbox) => Process.monitor (job, m, \
@@ -171,7 +173,7 @@ let timers =
        let the receiver apply its own function; instantiation path: main.0";
     refused "a timer's token compared with a target's"
       "fn (a : Process.token, b : Reply.token) => a = b"
-      "m.sml:4:58: type mismatch in the argument of an application: expected token * \
+      "m.sml:4:58: type mismatch in the argument of a function: expected token * \
        token, found token * Reply.token";
     refused "tokens ordered" "fn (a : Process.token, b) => a < b"
       "m.sml:4:44: `<` does not apply to token";
@@ -188,14 +190,14 @@ let timers =
         case Process.send (p, {n = n + 1, to = to}) of\n\
         Ok () => Ok () | Err _ => Reply.send (to, n)\n");
     refused "an answer of another type" "fn (to : int Reply.replyTo) => Reply.send (to, true)"
-      "m.sml:4:57: type mismatch in the argument of an application: expected int \
+      "m.sml:4:57: type mismatch in the argument of a function: expected int \
        replyTo * int, found int replyTo * bool";
     refused "a timer's token where a wait closes a target"
       "fn (token : Process.token, t) => Reply.receiveBy (box (), token, t)"
-      "m.sml:4:64: type mismatch in the argument of an application: expected int \
+      "m.sml:4:64: type mismatch in the argument of a function: expected int \
        mailbox * Reply.token * Time.instant, found int mailbox * token * 'a";
     refused "a target's token canceled as a timer" "fn (token : Reply.token) => Process.cancel token"
-      "m.sml:4:58: type mismatch in the argument of an application: expected token, \
+      "m.sml:4:58: type mismatch in the argument of a function: expected token, \
        found Reply.token";
     refused "a target's token sent" "fn (p : Reply.token Process.pid, t) => Process.send (p, t)"
       "m.sml:4:54: a value of type Reply.token cannot be a message: it holds a \
@@ -227,7 +229,7 @@ let timers =
     refused "a negative duration made at build time" "1\nval back = Time.fromSeconds ~5"
       "fault Overflow at basis/process.sml:228:40, in the declaration at m.sml:5:1";
     refused "the time of day" "Time.now ()"
-      "m.sml:4:15: this name is not bound; `Time.now` is not offered, since SML's \
+      "m.sml:4:15: `Time.now` is not offered, since SML's \
        reads the calendar and `Time` counts on the engine's clock: write \
        `Time.deadline (Time.fromSeconds 5)` for the instant five seconds from now, and \
        `Time.reached` to ask whether an instant has come; calendar time comes only \
@@ -245,7 +247,7 @@ let timers =
        (a, b)`, which orders two instants, or `Time.reached t`, which asks whether the \
        instant `t` has come";
     refused "a stopwatch" "Timer.startRealTimer ()"
-      "m.sml:4:15: this structure name is not bound";
+      "m.sml:4:15: there is no structure `Timer` here: did you mean `Time`?";
   ]
 
 (* ---- Which operations are checked ---- *)
@@ -315,7 +317,7 @@ let direct =
     diagnostics "a message of another type than the process takes"
       "fun main () = Process.send (none () : int Process.pid, true)"
       [
-        "m.sml:3:28: type mismatch in the argument of an application: \
+        "m.sml:3:28: type mismatch in the argument of a function: \
          expected int pid * int, found int pid * bool";
       ];
     diagnostics "a send at build time"
@@ -489,13 +491,13 @@ let mailboxes =
       "fun main () = let val m : int Process.mailbox = box () in\n\
        Process.send (Process.self m, \"one\") end"
       [
-        "m.sml:5:14: type mismatch in the argument of an application: expected \
+        "m.sml:5:14: type mismatch in the argument of a function: expected \
          int pid * int, found int pid * string";
       ];
     receiving "a receive from an address"
       "fun main () = Process.receive (none () : int Process.pid)"
       [
-        "m.sml:4:32: type mismatch in the argument of an application: expected \
+        "m.sml:4:32: type mismatch in the argument of a function: expected \
          'a mailbox, found int pid";
       ];
     receiving "a message of a region taken for one of the heap"
@@ -893,7 +895,7 @@ let comparisons =
     diagnostics "of two message types"
       "fun main () = (none () : int Process.pid) = (none () : bool Process.pid)"
       [
-        "m.sml:3:15: type mismatch in the argument of an application: expected \
+        "m.sml:3:15: type mismatch in the argument of a function: expected \
          int pid * int pid, found int pid * bool pid";
       ];
     diagnostics "an address inside a value"

@@ -235,7 +235,7 @@ let refusals =
          `Process.spawn (drop, x)`" ];
     refused "a name that is bound to nothing" (project [ main; spawned "drop" ])
       (drop ^ "fun main ((), _) = ignore (Process.spawn (dorp, 1))")
-      [ "p.sml:2:43: this name is not bound" ];
+      [ "p.sml:2:43: there is no name `dorp` here: did you mean `drop`?" ];
     refused "a spawn as a value" (project [ main; spawned "drop" ])
       (drop ^ "val start = Process.spawn\nfun main ((), _) = ()")
       [ "p.sml:2:13: `Process.spawn` is not a value: it stands only applied to a pair, whose \
@@ -248,7 +248,7 @@ let refusals =
          `Process.spawn (drop, x)`" ];
     refused "an argument of another type" (project [ main; spawned "drop" ])
       (drop ^ "fun main ((), _) = ignore (Process.spawn (drop, \"one\"))")
-      [ "p.sml:2:49: type mismatch in the argument of an application: expected int, found \
+      [ "p.sml:2:49: type mismatch in the argument of a function: expected int, found \
          string" ];
     refused "a function that takes no mailbox" (project [ main; spawned "drop" ])
       "fun drop (n : int) = ignore n\nfun main ((), _) = ignore (Process.spawn (drop, 1))"
@@ -296,7 +296,7 @@ let refusals =
       "fun echo (n, inbox) = case Process.spawn (echo, n - 1) of\n\
        Ok pid => ignore (Process.send (pid, Process.receive inbox)) | Err _ => ()\n\
        fun main ((), inbox : int Process.mailbox) = echo (1, inbox)"
-      [ "p.sml:3:51: type mismatch in the argument of an application: expected int * unit \
+      [ "p.sml:3:51: type mismatch in the argument of a function: expected int * unit \
          mailbox, found int * int mailbox" ];
     refused "a class that spawns itself and names the free type of its messages"
       (project [ main; spawned "echo" ])

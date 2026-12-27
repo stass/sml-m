@@ -57,7 +57,9 @@ type problem =
       expected : Types.t;
       found : Types.t;
       fixed_by : Types.fixer option;
+      conversions : string list;
     }
+  | Not_a_function of { found : Types.t; argument : Span.t }
   | Not_admitted of {
       use : Types.use;
       ty : Types.t;
@@ -66,7 +68,8 @@ type problem =
   | No_common_type of { first : Types.use; second : Types.use }
   | Cyclic of { role : role; expected : Types.t; found : Types.t }
   | Beyond_bound of Types.bound
-  | Unbound_name
+  | Unbound of Unbound.t
+  | Unbound_print
   | Unbound_time_now
   | Unbound_from_large
   | Unbound_vector_max_len
@@ -103,17 +106,14 @@ type problem =
       fixed_at : Span.t;
     }
   | Services_declared
-  | Unbound_type_name
   | Type_arity of { takes : int; given : int }
-  | Unbound_type_variable
+  | Unbound_type_variable of string
   | Type_variable_not_generalized of string
   | Duplicate_type_variable
   | Duplicate_type_name
-  | Unbound_structure of string option
   | Qualified_variable
   | Duplicate_structure_name
   | Nested_structure
-  | Unbound_signature
   | Library_without_structure of { library : string; structure : string; has_main : bool }
   | Library_structure_taken of { library : string; structure : string }
   | Duplicate_signature_name
@@ -209,7 +209,7 @@ type t = { span : Span.t; problem : problem }
 
 let role_text = function
   | Applied_function -> "the applied expression, which must be a function"
-  | Application_argument -> "the argument of an application"
+  | Application_argument -> "the argument of a function"
   | Spawned_entry ->
       "the function that a new process starts at, which takes the pair of its argument \
        and its mailbox and returns ()"
@@ -431,22 +431,10 @@ let fixed_note ~here = function
           "")
   | Some (Selection selection) -> selection_note ~here selection
 
-(* What kind of number a type is, for the division hints. *)
-type number = Integer_number | Float_number | Not_a_number
-
-let builtin_number : Types.builtin -> number = function
-  | Integer _ -> Integer_number
-  | Float _ -> Float_number
-  | Bool | Char | String | List | Option | Result | Ref | Array | Vector
-  | Bytes | Bits | Pid | Mailbox | Service | Reply_to | Device | Kind _ ->
-      Not_a_number
-
 let number_of ty =
   match Types.view ty with
-  | Constructed { tycon = Builtin builtin; _ } -> builtin_number builtin
-  | Constructed { tycon = Datatype _ | Abstract _; _ }
-  | Variable _ | Function _ | Tuple _ | Record _ ->
-      Not_a_number
+  | Constructed { tycon; _ } -> Clash.number tycon
+  | Variable _ | Function _ | Tuple _ | Record _ -> Clash.Not_a_number
 
 (* Where the other division would apply, or what replaces [abs] on an
    unsigned type. *)
@@ -522,6 +510,20 @@ let refused_by_float_literal (first : Types.use) (second : Types.use) =
       | Region_limit | Bit_subject ) ) ->
       None
 
+(* How numbers with a point and without one come together. *)
+let mixed_numbers_note (first : Types.use) (second : Types.use) =
+  let with_a_point = "a whole number is written with a point there, as 3.0 for 3" in
+  match (first.site, second.site) with
+  | Integer_literal, Float_literal | Float_literal, Integer_literal -> "; " ^ with_a_point
+  | Overloaded overload, Integer_literal -> (
+      match overload_hint overload (Types.constructed (Builtin (Integer I32)) []) with
+      | "" -> ""
+      | hint -> "; " ^ with_a_point ^ hint)
+  | ( ( Overloaded _ | Integer_literal | Word_literal | Float_literal | Region_limit
+      | Bit_subject ),
+      _ ) ->
+      ""
+
 (* The definition of a `val*` is a `result`.  An `option` is brought into
    the chain by naming the error its absence means, and any other value is
    matched by hand. *)
@@ -539,18 +541,52 @@ let val_star_not_result_text found =
     (one_type found)
     replacement
 
+(* An argument stands after what is no function.  Where it begins on a line of its
+   own, two expressions most likely stand there and nothing between them; on one line
+   the values may as well be the arguments of the function before them. *)
+let not_a_function_text ~here found (argument : Span.t) =
+  let separator =
+    match Types.view found with
+    | Tuple [] -> "a `;`"
+    | Tuple _ | Constructed _ | Variable _ | Function _ | Record _ -> "a `;` or an operator"
+  in
+  let advice =
+    if argument.start.line > here.Span.stop.line then
+      Printf.sprintf
+        "%s is probably missing after it, or, between `let` and `in`, `val _ =` before what follows"
+        separator
+    else
+      Printf.sprintf
+        "%s is missing between the two, or the function takes its values together, as `f (a, b)`"
+        separator
+  in
+  Printf.sprintf
+    "what stands here is no function but a value of type %s, and what follows it at %s is read as \
+     its argument: %s"
+    (one_type found)
+    (Span.describe_from ~here argument)
+    advice
+
 let arguments count =
   Printf.sprintf "%d argument%s" count (if count = 1 then "" else "s")
 
 let problem_text ~line_to_add ~here = function
-  | Mismatch { role; expected; found; fixed_by } ->
+  | Mismatch { role; expected; found; fixed_by; conversions } ->
+      let advice =
+        match fixed_note ~here fixed_by with
+        | "" ->
+            Clash.between ~expected ~found
+            |> Option.fold ~none:"" ~some:(Clash.advice ~conversions)
+        | note -> note
+      in
       let expected, found = two_types expected found in
       Printf.sprintf
         "type mismatch in %s: expected %s, found %s%s"
         (role_text role)
         expected
         found
-        (fixed_note ~here fixed_by)
+        advice
+  | Not_a_function { found; argument } -> not_a_function_text ~here found argument
   | Not_admitted { use; ty; equality } ->
       not_admitted_text ~here use ty
       ^ fixed_note ~here (Option.map (fun use -> Types.Use use) equality)
@@ -564,9 +600,10 @@ let problem_text ~line_to_add ~here = function
             (Types.constructed (Builtin (Float F64)) [])
       | None ->
           Printf.sprintf
-            "no type admits both %s and %s"
+            "no type admits both %s and %s%s"
             (use_text ~here first)
-            (use_text ~here second))
+            (use_text ~here second)
+            (mixed_numbers_note first second))
   | Cyclic { role; expected; found } ->
       let expected, found = two_types expected found in
       Printf.sprintf
@@ -575,26 +612,29 @@ let problem_text ~line_to_add ~here = function
         expected
         found
   | Beyond_bound bound -> bound_text bound
-  | Unbound_name -> "this name is not bound"
+  | Unbound unbound -> Unbound.text ~line_to_add unbound
+  | Unbound_print ->
+      "`print` is not offered, since a program on a board has no terminal: it shows what it \
+       does with its devices, such as an LED with `Pin.set`"
   | Unbound_from_large ->
-      "this name is not bound; an unsigned structure has no `fromLarge`, \
+      "an unsigned structure has no `fromLarge`, \
        because SML's keeps the low bits: `truncate` does that"
   | Unbound_vector_max_len ->
       Printf.sprintf
-        "this name is not bound; `Vector.maxLen` is not offered, since the \
+        "`Vector.maxLen` is not offered, since the \
          longest vector depends on its element: the elements of a vector \
          or array fill at most %d words, and a longer one faults with \
          `ObjectTooLarge` when it is built"
         Image.element_payload_words
   | Unbound_time_now ->
-      "this name is not bound; `Time.now` is not offered, since SML's reads the \
+      "`Time.now` is not offered, since SML's reads the \
        calendar and `Time` counts on the engine's clock: write `Time.deadline \
        (Time.fromSeconds 5)` for the instant five seconds from now, and \
        `Time.reached` to ask whether an instant has come; calendar time comes \
        only from an import of the app"
   | Unbound_float_name { structure; name = Float_sign } ->
       Printf.sprintf
-        "this name is not bound; `%s.sign` is not offered, since it fails \
+        "`%s.sign` is not offered, since it fails \
          on a NaN: `%s.compareReal (x, 0.0)` cannot, and gives `EQUAL` for \
          either zero and `UNORDERED` for a NaN; `%s.signBit` reads the sign \
          of the representation, which a zero has too"
@@ -603,14 +643,14 @@ let problem_text ~line_to_add ~here = function
         structure
   | Unbound_float_name { structure; name = Float_compare } ->
       Printf.sprintf
-        "this name is not bound; `%s.compare` is not offered, since it fails \
+        "`%s.compare` is not offered, since it fails \
          on a NaN: `%s.compareReal` cannot, and its result includes \
          `IEEEReal.UNORDERED`"
         structure
         structure
   | Unbound_float_name { structure; name = Float_from_large } ->
       Printf.sprintf
-        "this name is not bound; `%s.fromLarge` is not offered, since SML's \
+        "`%s.fromLarge` is not offered, since SML's \
          takes a rounding mode and only rounding to nearest exists: \
          `F32.fromReal` rounds a `real` into `f32`"
         structure
@@ -696,14 +736,14 @@ let problem_text ~line_to_add ~here = function
   | Services_declared ->
       "the name Services is taken: it is kept for the structure that holds the \
        service of each process class of the app; give this structure another name"
-  | Unbound_type_name -> "this type name is not bound"
   | Type_arity { takes; given } ->
       Printf.sprintf
         "this type takes %s, not %d"
         (arguments takes)
         given
-  | Unbound_type_variable ->
-      "this type variable is not a parameter of its declaration"
+  | Unbound_type_variable name ->
+      Printf.sprintf "the type variable '%s is not a parameter of its declaration"
+        (Types.printed_name name)
   | Type_variable_not_generalized name ->
       Printf.sprintf
         "the type variable '%s cannot be generalized at the declaration \
@@ -714,9 +754,6 @@ let problem_text ~line_to_add ~here = function
   | Duplicate_type_variable ->
       "this declaration lists a type variable twice"
   | Duplicate_type_name -> "this type name is bound twice in one declaration"
-  | Unbound_structure name ->
-      let line = Option.bind name line_to_add in
-      "this structure name is not bound" ^ Option.fold ~none:"" ~some:(( ^ ) "; ") line
   | Qualified_variable ->
       "a qualified name in a pattern must name a constructor: a pattern \
        binds a variable only by a name without a structure"
@@ -725,7 +762,6 @@ let problem_text ~line_to_add ~here = function
   | Nested_structure ->
       "a structure is declared only among the declarations of a program or \
        of a structure, or in a `local` among them, not inside `let`"
-  | Unbound_signature -> "this signature name is not bound"
   | Library_without_structure { library; structure; has_main } ->
       Printf.sprintf
         "the library %s declares no structure `%s`, which is all that a program sees of it: \

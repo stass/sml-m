@@ -622,7 +622,7 @@ let region_limits () =
     [ ( "val size = \"64\" fun f (_ : int) = region r limit size in 0 end",
         "p.sml:1:50: the limit of this `region` block cannot be of type string" );
       ( "fun f (_ : int) = region r limit r in 0 end",
-        "p.sml:1:34: this name is not bound" ) ]
+        "p.sml:1:34: there is no name `r` here: a name is declared above the place that uses it" ) ]
 
 (* A program that uses a region passes typing, Mono and Lower and builds,
    unless a stage refuses it: the entry's absence, or lowering, which
@@ -745,16 +745,18 @@ let far_branch_text =
 
 let refusals =
   [ ("parse", "fun main () = (\n",
-     "p.sml:2:1: syntax error: the end of the text is not expected here");
+     "p.sml:2:1: syntax error: the end of the text is not expected here: a `)` is missing, for the \
+      `(` at 1:15 is still open");
     ("type", "fun main () = 1 + true\n",
-     "p.sml:1:15: type mismatch in the argument of an application: expected \
+     "p.sml:1:15: type mismatch in the argument of a function: expected \
       int * int, found int * bool");
     ("match check",
      "fun f (x : int option) = case x of SOME y => y\nfun main () = f NONE\n",
      "p.sml:1:26: this match is not exhaustive: no rule matches NONE");
     ("guard not bool",
      "fun f (x : int) = case x of y if y => 1 | _ => 2\nfun main () = f 3\n",
-     "p.sml:1:34: type mismatch in a guard: expected bool, found int");
+     "p.sml:1:34: type mismatch in a guard: expected bool, found int; a bool is `true` or `false`, or \
+      what a comparison gives, as `n > 0` does");
     ("exhaustive only with a guard",
      "fun f (b : bool) = case b of true if b => 0 | false => 1\n\
       fun main () = f true\n",

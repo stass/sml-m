@@ -4,6 +4,11 @@
  (libraries cli code syntax driver alcotest qcheck-core qcheck-alcotest))
 
 (test
+ (name test_first_mistakes)
+ (modules test_first_mistakes)
+ (libraries syntax typing driver alcotest))
+
+(test
  (name test_kind)
  (modules test_kind)
  (libraries driver str alcotest))

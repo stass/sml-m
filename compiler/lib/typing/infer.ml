@@ -369,6 +369,10 @@ let fail span problem = raise (Failed { Type_error.span; problem })
 
 let exp_node desc ty span : pending_exp = { desc; ty; span }
 
+(* The first name of [path] with no meaning, the path's last name in [space]. *)
+let fail_unbound span env space path =
+  fail span (Unbound (Unbound.of_path ~scope:env space path))
+
 let pat_node desc ty span : pending_pat = { desc; ty; span }
 
 let within span = function
@@ -392,9 +396,15 @@ let unify_or cx span role ~expected ~found ~mismatch =
   refuse_failed span role ~expected ~found ~mismatch
     (within span (Types.unify cx.types ~at:span ~expected ~found))
 
+let mismatch cx role ~expected ~found fixed_by : Type_error.problem =
+  let conversions =
+    Clash.between ~expected ~found
+    |> Option.fold ~none:[] ~some:(Clash.conversions cx.fixed)
+  in
+  Mismatch { role; expected; found; fixed_by; conversions }
+
 let unify cx span role ~expected ~found =
-  unify_or cx span role ~expected ~found ~mismatch:(fun fixed_by ->
-      Type_error.Mismatch { role; expected; found; fixed_by })
+  unify_or cx span role ~expected ~found ~mismatch:(mismatch cx role ~expected ~found)
 
 let instantiate cx span (scheme : Types.scheme) =
   let args = List.map (fun _ -> Types.fresh cx.types) scheme.quantified in
@@ -426,9 +436,7 @@ let open_arrow cx ~domain ~range =
    annotation and what it annotates. *)
 let unify_position cx span role ~expected ~found =
   refuse_failed span role ~expected:(fst expected) ~found:(fst found)
-    ~mismatch:(fun fixed_by ->
-      Type_error.Mismatch
-        { role; expected = fst expected; found = fst found; fixed_by })
+    ~mismatch:(mismatch cx role ~expected:(fst expected) ~found:(fst found))
     (within span (Types.unify_position cx.types ~at:span ~expected ~found))
 
 let function_parts span t =
@@ -475,11 +483,7 @@ let structure_at cx span env path =
   within span (Types.charge cx.types (List.length path));
   match Env.find_structure env path with
   | Some structure -> structure
-  | None ->
-      let unbound name =
-        if Option.is_none (Env.find_structure env [ name ]) then Some name else None
-      in
-      fail span (Unbound_structure (Option.bind (List.nth_opt path 0) unbound))
+  | None -> fail_unbound span env Structures path
 
 (* [open A]: A's names, each merged into the scope at one step's cost,
    so a program that opens a large structure many times meets the work
@@ -494,14 +498,15 @@ let open_structure cx env (path : Ast.structure_path Ast.node) =
 let qualifying cx span env (long_name : Ast.long_name) =
   structure_at cx span env long_name.qualifiers
 
+let path_of (long_name : Ast.long_name) = long_name.qualifiers @ [ long_name.name ]
+
 (* [long_name] as the source spells it. *)
-let spelled (long_name : Ast.long_name) =
-  String.concat "." (long_name.qualifiers @ [ long_name.name ])
+let spelled long_name = String.concat "." (path_of long_name)
 
 let lookup_type cx span env (long_name : Ast.long_name) =
   match Env.find_type (qualifying cx span env long_name) long_name.name with
   | Some meaning -> meaning
-  | None -> fail span Unbound_type_name
+  | None -> fail_unbound span env Types (path_of long_name)
 
 let type_variable span tyvars name =
   match tyvars with
@@ -512,7 +517,7 @@ let type_variable span tyvars name =
   | Parameters parameters -> (
       match Names.find_opt name parameters with
       | Some ty -> ty
-      | None -> fail span Unbound_type_variable)
+      | None -> fail span (Unbound_type_variable name))
 
 (* Where a written type stands: [Unmarked], where [local] is refused, or
    [Position], at the parameter or result of a function type or a
@@ -1151,7 +1156,8 @@ let applied_constructor cx span env long_name =
       (con, scheme)
   | Some (Constructor_value _) ->
       fail span (Constructor_value_pattern long_name.name)
-  | Some (Value _ | Primitive _ | Build _ | Spawn) | None -> fail span Not_a_constructor
+  | Some (Value _ | Primitive _ | Build _ | Spawn) -> fail span Not_a_constructor
+  | None -> fail_unbound span env Constructors (path_of long_name)
 
 (* The fields of a record pattern, each typed by [field], in source
    order. *)
@@ -1904,7 +1910,7 @@ and infer_builder cx env span ~whole_bytes segments =
         | Some (Build destination) ->
             fail size.span (Build_function_misused { name; destination })
         | Some Spawn -> fail size.span (Spawn_misused { name })
-        | None -> fail size.span Unbound_name)
+        | None -> fail_unbound size.span env Values [ name ])
     | Size_operation { left; right; _ } ->
         fix_size left;
         fix_size right
@@ -1971,8 +1977,8 @@ and infer_name ?(opened = true) cx env span long_name =
   | Some (Build destination) ->
       fail span (Build_function_misused { name = spelled long_name; destination })
   | Some Spawn -> fail span (Spawn_misused { name = spelled long_name })
-  (* The unsigned [fromLarge], [Vector.maxLen], [Time.now], and [compare],
-     [sign] and [fromLarge] on floats are refused by leaving them unbound, with a
+  (* The unsigned [fromLarge], [Vector.maxLen], [Time.now], [print], and
+     [compare], [sign] and [fromLarge] on floats are refused by leaving them unbound, with a
      diagnostic that names the replacement (tracker
      refused_basis_name_by_spelling). *)
   | None -> (
@@ -1991,7 +1997,10 @@ and infer_name ?(opened = true) cx env span long_name =
             String.equal long_name.name "now"
             && List.equal String.equal long_name.qualifiers [ "Time" ]
           then fail span Unbound_time_now
-          else fail span Unbound_name)
+          else if
+            String.equal long_name.name "print" && List.is_empty long_name.qualifiers
+          then fail span Unbound_print
+          else fail_unbound span env Values (path_of long_name))
 
 and infer_list cx env span exps =
   let element = fresh cx in
@@ -2152,9 +2161,18 @@ and infer_val_star cx env span pattern definition rest =
     rest.ty
     span
 
+(* Whether no function has the type [ty], a literal's among them. *)
+and is_no_function ty =
+  match Types.view ty with
+  | Constructed _ | Tuple _ | Record _ -> true
+  | Variable _ -> Option.is_some (Types.constant ty)
+  | Function _ -> false
+
 (* Application: the function's type is [domain -> range], and the
    argument's type is [domain]. *)
 and infer_apply cx span (func : pending_exp) (arg : pending_exp) =
+  if is_no_function func.ty then
+    fail func.span (Not_a_function { found = func.ty; argument = arg.span });
   let domain = fresh cx in
   let range = fresh cx in
   unify cx func.span Applied_function
@@ -2448,7 +2466,7 @@ and check_spawned_messages general spawned =
           fail span
             (Mismatch
                { role = Spawned_messages; expected = Initial.unit; found = message;
-                 fixed_by = None })
+                 fixed_by = None; conversions = [] })
       | Variable _ | Tuple _ | Constructed _ | Record _ | Function _ -> ())
     spawned
 
@@ -3020,7 +3038,7 @@ let signature_specifications ((client, _) as envs)
       match Env.find_signature client name with
       | Some { written_in; specifications } ->
           ((written_in, written_in), specifications)
-      | None -> fail signature.span Unbound_signature)
+      | None -> fail_unbound signature.span client Signatures [ name ])
 
 (* The specifications [specs] of one signature, elaborated in [envs], the
    client's environment and the realized one, each with the type and

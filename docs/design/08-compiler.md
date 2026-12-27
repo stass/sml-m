@@ -16,6 +16,13 @@ Specialization is capped per app by the instances it makes (see "Monomorphizatio
 
 **The SSA program is target-neutral.** Until slots are assigned in step 4, the typed SSA program names nothing of the bytecode of section 9: no slot, instruction or encoding. The bytecode back end starts from it, and a host-side Thumb-2 back end can start from the same program after 0.1 (section 20).
 
+**What a refusal says.** A refusal is read by whoever wrote the program, who may never have seen the language, and names what to change. It begins with one line that opens with the place, `FILE:LINE:COLUMN`, which editors read, and says the name, the type or the word that is wrong. What it adds of help follows from the program and the rules of the language, never from a list of mistakes, and is said only where it is likely to be right, since a wrong suggestion costs a newcomer more than none:
+
+- *A name that nothing has* is named, whatever its kind (value, constructor of a pattern, type, structure, signature), with the names that are near it in the place where it was sought: the scope, or the structure before the dot. Near is a strict rule, which the compiler states beside its code and tests with names that must get no suggestion: what is but a capital or a letter away, and never one name that people use beside the other, as `button1` and `button2`, `buttonA` and `buttonB` or `get` and `set`. The text names too the structures of the scope that have the very name, and, where nothing is near, all the names of the structure that was asked where they are few.
+- *A type in the place of another* is followed by how a value of the type expected is written, and by the functions of the Basis and of the kinds of devices that make it of the type found and whose names say so, as `Time.fromSeconds`. They are found by their types, so a new conversion is offered without a change to a text.
+- *A value applied as a function* says what is read as its argument, and that a `;` is probably missing where that begins on a later line.
+- *A syntax error* names the bracket that is still open there, where the whole text lacks its closing one.
+
 ## Core IR
 
 The core IR is the form of the program from lowering in step 3 to the conversion to SSA in step 4. Monomorphization and lowering produce it, the passes of step 3 transform it, and the core program of section 5 is the core IR before the first of those passes. It is above the layout and the instruction set: it names no slot, tag, object layout or instruction, and whether a datatype is scalar, flat or boxed (section 6) is decided from its declaration, once monomorphization has declared it, and is not recorded in the IR.

@@ -123,13 +123,7 @@ let numbers_or_none table key =
   | numbers -> Some numbers
   | exception Otoml.Type_error _ -> None
 
-let listed = function
-  | [] -> ""
-  | [ item ] -> item
-  | items ->
-    let before = List.filteri (fun at _ -> at < List.length items - 1) items in
-    let last = List.nth items (List.length items - 1) in
-    String.concat ", " before ^ " and " ^ last
+let listed = Prose.joined ~last:"and"
 
 let absent parent ~header = { parent with header; at = []; members = [] }
 

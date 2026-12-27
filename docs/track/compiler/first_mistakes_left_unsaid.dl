@@ -1,0 +1,17 @@
+item(id: :first_mistakes_left_unsaid, title: "Slips whose text could say more to a newcomer", severity: :low) {
+  body(text: """
+    Found by the review of the diagnostics for a newcomer's first mistakes (Type_error, Unbound,
+    Clash, Parse). None of these texts is wrong but the first:
+    - Clash looks for conversions in the structures that the Basis and the kinds leave, so a program
+      with a structure `Time` or `Real` of its own is told of `Time.fromSeconds`, which its own may
+      lack. Typing's `unify` has no scope at hand to look in.
+    - `==`, `!=`, `&&`, `||` and `%` are named as unbound and nothing more, though `=`, `<>`,
+      `andalso`, `orelse` and `mod` are what is meant. Whether the compiler keeps a list of other
+      languages' operators is to be decided: design 8 has help follow from the program alone.
+    - `String.length` is told only that `String` has no `length`; `size` is what is meant.
+    - `Option.Some y` in a pattern is told that `Option` has no constructor `Some`, and not of `SOME`,
+      which is in the scope: a name behind a structure is sought near only inside it.
+    - `let ... in ...` without its `end` gets no such word as an open parenthesis does.
+    - At the end of the text a blank line is not shown, where the line of the open bracket would help.
+    """).
+}

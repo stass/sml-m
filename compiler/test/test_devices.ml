@@ -337,10 +337,10 @@ let library_over_a_kind () =
       let stages = Result.bind (Result.map_error (fun _ -> ()) (Match_check.closed closed)) in
       Alcotest.(check bool) "compiled on" true
         (Result.is_ok (stages (fun checked -> Result.map_error (fun _ -> ()) (Write_back.program checked)))));
-  is "a hidden operation" "p.sml:1:9: this name is not bound" "val f = Lamp.level\n";
-  is "a hidden error's structure" "p.sml:1:9: this structure name is not bound" "val e = Lamp.Level.Lost\n";
+  is "a hidden operation" "p.sml:1:9: `Lamp` has no `level`; it has `isLit` and `set`" "val f = Lamp.level\n";
+  is "a hidden error's structure" "p.sml:1:9: `Lamp` has no structure `Level`" "val e = Lamp.Level.Lost\n";
   is "a mismatch"
-    "p.sml:1:51: type mismatch in the argument of an application: expected Pin.output * bool, found \
+    "p.sml:1:51: type mismatch in the argument of a function: expected Pin.output * bool, found \
      Lamp.light * bool"
     "fun main ({lamp} : {lamp : Lamp.light}) = Pin.set (lamp, true)\n"
 
@@ -376,7 +376,7 @@ let bluetooth () =
     \  end\n";
   is released "the other kind"
     (Error
-       "p.sml:1:80: type mismatch in the argument of an application: expected \
+       "p.sml:1:80: type mismatch in the argument of a function: expected \
         Bluetooth.characteristic, found Bluetooth.advertisement")
     "fun main ({data} : {data : Bluetooth.advertisement}) = ignore (Bluetooth.count data)\n";
   let made_visible =
@@ -386,15 +386,15 @@ let bluetooth () =
     (fun (text, refusal) ->
       is released text (Error refusal) text;
       is made_visible (text ^ ", unhidden") (Ok ()) text)
-    [ ("val e = Bluetooth.Read.Empty\n", "p.sml:1:9: this structure name is not bound");
+    [ ("val e = Bluetooth.Read.Empty\n", "p.sml:1:9: `Bluetooth` has no structure `Read`");
       ("fun first c = Bluetooth.read (c, fn view => U8.toInt (Bytes.sub (view, 0)))\n",
-       "p.sml:1:30: type mismatch in the argument of an application: expected \
+       "p.sml:1:30: type mismatch in the argument of a function: expected \
         Bluetooth.characteristic, found 'a * (bytes -> int)");
       ("fun empty c = Bluetooth.write (c, fn _ => Ok ())\n",
-       "p.sml:1:31: type mismatch in the argument of an application: expected \
+       "p.sml:1:31: type mismatch in the argument of a function: expected \
         Bluetooth.characteristic * bytes, found Bluetooth.characteristic * ('a -> (unit, 'b) result)");
       ("fun silent d = Bluetooth.advertise (d, fn _ => Ok ())\n",
-       "p.sml:1:36: type mismatch in the argument of an application: expected \
+       "p.sml:1:36: type mismatch in the argument of a function: expected \
         Bluetooth.advertisement * bytes, found Bluetooth.advertisement * ('a -> (unit, 'b) result)") ]
 
 (* What the Basis does not declare no program sees, the structure included. *)
@@ -404,7 +404,9 @@ let made_structure_hidden () =
     | Ok _ -> Alcotest.failf "%s is bound" name
     | Error refusal -> refusal
   in
-  Alcotest.(check string) "as any unbound name" (refusal "Limp") (refusal "Lamp")
+  Alcotest.(check string) "as any unbound name"
+    "p.sml:1:9: there is no structure `Lamp` here: a name is declared above the place that uses it"
+    (refusal "Lamp")
 
 (* No type of an operation's operands or answer but its callback's holds
    anything that is an address: a scalar, the device, a tuple or a result of

@@ -4,5 +4,5 @@
    through it. *)
 
 let raw : Parse_types.problem -> string = function
-  | Parse_types.Unexpected (Parser.ALNUM name) -> name
+  | Parse_types.Unexpected { kind = Parser.ALNUM name; _ } -> name
   | _ -> ""

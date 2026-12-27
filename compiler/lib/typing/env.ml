@@ -5,7 +5,8 @@
    merges its maps into the scope's, so an [open] costs its structure's
    size once and keeps no copy of its names.  Entry points: [find],
    [find_type], [find_structure], [find_signature], [abbreviation], [constructor_scope],
-   [constructors], [extend], [bindings], [size].  Callers: Initial, Infer. *)
+   [constructors], [extend], [bindings], [names], [binds], [structures],
+   [without_second_names], [size].  Callers: Initial, Infer. *)
 
 module Names = Map.Make (String)
 
@@ -98,6 +99,36 @@ let bindings env =
   @ List.map
       (fun (name, signature) -> Signature_name { name; signature })
       (Names.bindings env.signatures)
+
+type space = Values | Constructors | Types | Structures | Signatures
+
+let keys names = List.map fst (Names.bindings names)
+
+let names env = function
+  | Values -> keys env.values
+  | Constructors -> List.map (fun ((con : Constructor.t), _) -> con.name) (constructors env)
+  | Types -> keys env.types
+  | Structures -> keys env.structures
+  | Signatures -> keys env.signatures
+
+let binds env space name =
+  match space with
+  | Values -> Names.mem name env.values
+  | Constructors -> (
+      match find env name with
+      | Some (Constructor _) -> true
+      | Some (Value _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None -> false)
+  | Types -> Names.mem name env.types
+  | Structures -> Names.mem name env.structures
+  | Signatures -> Names.mem name env.signatures
+
+let structures env = Names.bindings env.structures
+
+let rec without_second_names = function
+  | [] -> []
+  | (_, members) :: rest when List.exists (fun (_, same) -> members == same) rest ->
+      without_second_names rest
+  | structure :: rest -> structure :: without_second_names rest
 
 let size env =
   Names.cardinal env.values + Names.cardinal env.types

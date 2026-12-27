@@ -2317,6 +2317,16 @@ let print_variable printer variable =
   in
   Buffer.add_string printer.buffer name
 
+let constant t =
+  match resolve t with
+  | Con { tycon; args = [] } -> Some tycon
+  | Var { state = Unbound { uses = _ :: _ as uses; _ }; _ } ->
+      if without_default uses then None else Some (Builtin (default_builtin uses))
+  | Var
+      { state = Unbound { uses = []; _ } | Rigid _ | Pending_record _ | Link _ | Generic; _ }
+  | Con { args = _ :: _; _ } | Arrow _ | Product _ | Fields _ ->
+      None
+
 let add_name printer name = Buffer.add_string printer.buffer (printed_name name)
 
 (* The name of the kind that [args] stand for, those of the type of devices. *)

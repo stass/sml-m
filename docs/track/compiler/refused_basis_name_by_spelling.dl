@@ -32,5 +32,9 @@ item(id: :refused_basis_name_by_spelling, title: "The refused Basis names (`from
     a program's own structure Time gets their advice too. The same gap the other way: `=` on two
     instants or durations gets the advice for an abstract type of the program's own ("specify it
     with `eqtype`"), where `Time.compare` is what to write.
+
+    `print` without a qualifier is a seventh (Unbound_print).  Its text says that a program has no
+    terminal and shows what it does with its devices, since nothing in the tree writes text: the
+    structure `Log` of design 4 and 17 is not built.  The commit that brings `Log` names it there.
     """).
 }
