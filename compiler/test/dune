@@ -913,4 +913,4 @@
 (test
  (name test_libraries)
  (modules test_libraries)
- (libraries app_testing driver shipped_libraries tables alcotest))
+ (libraries str exact eval app_testing driver shipped_libraries tables alcotest))

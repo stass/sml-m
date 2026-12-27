@@ -1,0 +1,6 @@
+# On the KB2040: a passive piezo buzzer between D9 and GND.  A magnetic buzzer or a
+# loudspeaker has a coil, which draws more than a pin gives, and needs an amplifier.
+libraries = ["tone"]
+
+[devices]
+speaker = { at = "D9", end = "low" }

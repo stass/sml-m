@@ -306,6 +306,18 @@ let the_same_image () =
   Alcotest.(check bool) "a library's file" true (holds (of_place []) "one/one.sml");
   Alcotest.(check bool) "a program's file" false (holds (at "one/one.sml") "one/one.sml")
 
+(* The source of a shipped library with its one text [from] made [into]. *)
+let replaced library from into =
+  let { source; _ } : Libraries.shipped =
+    List.find (fun ({ name; _ } : Libraries.shipped) -> name = library) Shipped_libraries.all
+  in
+  match Str.split_delim (Str.regexp_string from) source with
+  | [ before; behind ] -> before ^ into ^ behind
+  | parts -> Alcotest.failf "%s holds %s %d times" library from (List.length parts - 1)
+
+(* The source of a shipped library with a change, as a file of the project. *)
+let changed_file library (from, into) = (library ^ "/" ^ library ^ ".sml", replaced library from into)
+
 (* The shipped texts, as a release builds them. *)
 let the_shipped_libraries () =
   List.iter
@@ -314,14 +326,82 @@ let the_shipped_libraries () =
         project ~libraries:(Printf.sprintf "[%S]" name) ~program:"fun main () = 1\n" []
       in
       ignore (built ~shipped:Shipped_libraries.all name files))
-    Shipped_libraries.all;
-  let program =
-    "fun is (degrees, width) = if Servo.width degrees = width then () else General.unreachable ()\n\
-     val () = List.app is [(~1, 500000), (0, 500000), (90, 1500000), (180, 2500000), (181, 2500000)]\n\
-     fun main () = 1\n"
+    Shipped_libraries.all
+
+(* A program that names a library and is nothing but [checks], values that the build
+   evaluates: a wrong one stops the build.  [changed] is the library's source with a
+   change, which stands in the project. *)
+let checked ?changed library checks =
+  let source = List.map (changed_file library) (Option.to_list changed) in
+  app ~shipped:Shipped_libraries.all
+    (project ~libraries:(Printf.sprintf "[%S]" library) ~program:(checks ^ "fun main () = 1\n") source)
+
+let holds_and_catches library checks (from, into) () =
+  (match checked library checks with
+  | Ok _ -> ()
+  | Error text -> Alcotest.failf "%s: %s" library text);
+  match checked ~changed:(from, into) library checks with
+  | Ok _ -> Alcotest.failf "%s with %s: built" library into
+  | Error text ->
+      Alcotest.(check bool) text true (holds text "fault Unreachable at p.sml")
+
+let pulses_of_a_servo =
+  "fun is (degrees, width) = if Servo.width degrees = width then () else General.unreachable ()\n\
+   val () = List.app is [(~1, 500000), (0, 500000), (90, 1500000), (180, 2500000), (181, 2500000)]\n"
+
+(* The acts of [program] at its one device [d], of the kind [kind], whose driver answers
+   its calls in turn by [answers].  The program uses one library, whose source has the
+   change [changed].  The clock goes on where the program sleeps, and nowhere else.  Each
+   act is tried as a call, and goes on without an answer where it is none. *)
+let acts_at_a_device ?changed library ~kind ~answers program =
+  let manifest = App_fixture.manifest (Printf.sprintf "libraries = [%S]\n[devices]\nd = \"D5\"\n" library) in
+  let files = List.map (changed_file library) (Option.to_list changed) in
+  let libraries = Result.get_ok (App_fixture.libraries_of ~files ~shipped:Shipped_libraries.all manifest) in
+  let app =
+    App_fixture.app ~kinds:(Basis.kinds ()) ~libraries ~step_bound:Eval.step_bound manifest
+      (Printf.sprintf "fun main ({d : %s}, _) = %s\n" kind program)
   in
-  ignore
-    (built ~shipped:Shipped_libraries.all "the pulses of a servo" (project ~libraries:{|["servo"]|} ~program []))
+  let turn supplied : App_run.choice =
+    Turn { process = { slot = 0; generation = 0 }; supplied }
+  in
+  let rec run choices answers =
+    let after choice = App_run.run app (List.rev (choice :: choices)) in
+    match[@warning "-4"] (App_run.run app (List.rev choices)).ending with
+    | Sleeps { wake; _ } -> run (Observe wake :: choices) answers
+    | Schedule_ended { ready = [ _ ]; _ } -> (
+        let answer = List.nth_opt answers 0 in
+        let answered = turn (Answers (List.map Exact.of_int (Option.value answer ~default:[]))) in
+        match[@warning "-4"] (after answered).ending with
+        | Misfit { misfit = Not_a_call; _ } -> run (turn Nothing :: choices) answers
+        | _ when answer = None -> Alcotest.fail "a call more than was answered"
+        | _ -> run (answered :: choices) (List.tl answers))
+    | _ -> App_run.run app (List.rev choices)
+  in
+  let called (event : App_run.event) =
+    match[@warning "-4"] event with
+    | Acted { act = Called { operation; arguments; answers; _ }; _ } ->
+        let words numbers = String.concat " " (List.map Exact.to_string numbers) in
+        Some (Printf.sprintf "%d(%s) = %s" operation (words arguments) (words answers))
+    | Observed _ -> Some "later"
+    | _ -> None
+  in
+  List.filter_map called (run [] answers).events
+
+(* Its one operation takes a period and the high time in it, in nanoseconds. *)
+let the_pitches_of_a_speaker () =
+  let waves ?changed () =
+    acts_at_a_device ?changed "tone" ~kind:"Pwm.output" ~answers:(List.init 7 (fun _ -> [ 0 ]))
+      "List.app (fn hertz => Tone.set (d, hertz)) [~1, 0, 1, 20, 440, 20000, 30000]"
+  in
+  let expected =
+    [ "0(50000 0) = 0"; "0(50000 0) = 0"; "0(50000000 25000000) = 0"; "0(50000000 25000000) = 0";
+      "0(2272727 1136363) = 0"; "0(50000 25000) = 0"; "0(50000 25000) = 0" ]
+  in
+  Alcotest.(check (list string)) "the waves" expected (waves ());
+  List.iter
+    (fun changed ->
+      Alcotest.(check bool) (snd changed) false (waves ~changed () = expected))
+    [ ("lowest = 20 ", "lowest = 100 "); ("highest = 20000", "highest = 2000") ]
 
 (* A project file is untrusted: any bytes in the place of any of its own, and of a
    library's, get an answer. *)
@@ -366,4 +446,8 @@ let () =
           case "a mistake in a library" a_mistake_in_a_library;
           case "any bytes get an answer" any_bytes_get_an_answer ] );
       ( "built",
-        [ case "the same image" the_same_image; case "the shipped libraries" the_shipped_libraries ] ) ]
+        [ case "the same image" the_same_image; case "the shipped libraries" the_shipped_libraries ] );
+      ( "shipped",
+        [ case "the pulses of a servo"
+            (holds_and_catches "servo" pulses_of_a_servo ("most = 2500000", "most = 2400000"));
+          case "the pitches of a speaker" the_pitches_of_a_speaker ] ) ]

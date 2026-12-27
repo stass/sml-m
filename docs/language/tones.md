@@ -1,0 +1,54 @@
+# Playing a tune
+
+A small speaker sounds when a pin goes high and low many times a second. The library
+`tone` makes any pin with a PWM wave do that, at a pitch that you say in hertz.
+
+Take a **passive piezo** buzzer and put it between `D9` and `GND`. Read
+[what to wire](#what-to-wire) first: another small black buzzer has a coil inside, and must
+not go straight on a pin. Then name the library and the pin in the project file:
+
+```toml
+libraries = ["tone"]
+
+[devices]
+speaker = { at = "D9", end = "low" }
+```
+
+A tune is a list of notes. Each is a pitch and a length in thousandths of a second:
+
+```sml
+val tune = [(330, 400), (262, 400), (294, 400), (196, 800), (0, 200),
+            (262, 400), (294, 400), (330, 400), (262, 800)]
+
+fun main ({speaker : Pwm.output}, _) = Tone.melody (speaker, tune)
+```
+
+This is [`examples/tune`](../../examples/tune/tune.sml), the chime of a clock at half past.
+
+* `Tone.melody (speaker, tune)` plays the notes in turn and returns when the last is over
+  and the speaker is silent. Until then the process does nothing else, and nothing cuts the
+  tune short.
+* A pitch of 0 is a rest. Two notes of one pitch sound as one long note, so put a short
+  rest between them: `[(262, 380), (0, 20), (262, 400)]`.
+* The pin changes its wave at the end of one swing of the old one, 4 thousandths of a second
+  at 262 hertz and 50 at 20 hertz. A note or a rest that is shorter than that may not be heard.
+* `Tone.set (speaker, 440)` starts a pitch and returns at once. It sounds until the next
+  `Tone.set` or the end of the process, so a program that is to be heard goes on or sleeps.
+  `Tone.set (speaker, 0)` is silence.
+* A pitch goes from 20 to 20,000 hertz. One below or above is held to these.
+
+## What to wire
+
+* A passive piezo buzzer goes straight between the pin and ground. An active one, which
+  beeps by itself at 3.3 V, plays no tune.
+* "Passive" alone does not say enough: many a passive buzzer is **magnetic**, with a coil.
+  The shop's page says piezo or magnetic, and a meter that measures resistance reads some
+  ohms or tens of ohms at a coil and nothing at a piezo.
+* A coil, in a magnetic buzzer or a loudspeaker, draws more than a pin gives and can damage
+  it. Put a small amplifier between the two.
+* On a board with an RP2040 each pin of the edge can make the wave. On the nRF54L15-PDK the
+  pins of `LED1` and `LED3` can. A board that has no such pin says so when it loads the
+  program.
+* On an RP2040, two pins that share a counter cannot have two pitches, and the board
+  refuses the second one when it loads the program: `D9` and `D8` of the KB2040, for
+  example.

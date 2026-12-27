@@ -2,13 +2,14 @@
 
 # desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK
 #
-# The Bluetooth programs of EXAMPLES on a desk.  All but rgb_lamp are the project file
-# and the program that DESIGN prints, to the byte, and each is built and run by RUNNER
+# The programs of EXAMPLES that use Bluetooth, or a library on devices that RUNNER
+# fakes, on a desk.  Those of Bluetooth but rgb_lamp are the project file and the program that
+# DESIGN prints, to the byte.  Each is built and run by RUNNER
 # (runtime/test/app_runner.c), whose phone writes a value as long as its line lets
 # it be, one of no bytes, one of one byte, and two behind one message
 # (runner_bluetooth.h).  The lines that RUNNER prints must say what the program is
-# for, and none that a process faulted.  A seeded fault is a program or a project file with one change, which must
-# be found out by the same words.
+# for, and none that a process faulted.  A seeded fault is a program, a project file or a
+# library with one change, which must be found out by the same words.
 #
 # Prints a line for each failure and exits 1 if there was any.
 
@@ -49,9 +50,10 @@ class Desk
     wrong(name, said) if said
   end
 
-  # The same of an example with one change, which must be something.
-  def caught(what, name, program:, project: nil, &)
-    said = against(name, project:, program:, &)
+  # The same of an example with one change, or of one whose library, by its name, has
+  # one, which must be something.
+  def caught(what, name, program: nil, project: nil, library: {}, &)
+    said = against(name, project:, program:, library:, &)
     return if said && !said.start_with?(NO_RUN)
 
     wrong("#{name}, #{what}", said || "not found out")
@@ -64,25 +66,35 @@ class Desk
     puts "#{what}: #{message}"
   end
 
-  def against(name, project:, program:)
-    acts, refused = acts_of(name, project, program)
+  def against(name, project:, program:, library: {})
+    acts, refused = acts_of(name, project, program, library)
     refused ? "#{NO_RUN}: #{refused}" : acts.fault || yield(acts)
   end
 
-  def acts_of(name, project, program)
+  # A changed library stands in the project's directory, before the shipped one.
+  def acts_of(name, project, program, library)
+    directory = File.join(@work, name)
+    FileUtils.rm_rf(directory)
     toml, sml = %w[toml sml].zip([project, program]).map do |kind, change|
-      text = File.read(File.join(@examples, name, "#{name}.#{kind}"))
-      path = File.join(@work, "#{name}.#{kind}")
-      change&.each { |from, to| text.sub!(from) { to } or abort "desk.rb: #{name}.#{kind} has no #{from}" }
-      File.write(path, text)
-      path
+      changed(File.join(@examples, name, "#{name}.#{kind}"), change, directory)
     end
-    image = File.join(@work, "#{name}.img")
+    library.each do |of, change|
+      changed(File.join(@examples, "../libraries", of, "#{of}.sml"), change, File.join(directory, of))
+    end
+    image = File.join(directory, "#{name}.img")
     message, status = Open3.capture2e(@smlmc, "build", toml, sml, image, stdin_data: "")
     return [nil, message] unless status.success? && message.empty?
 
     lines, whole = run(image)
     whole ? [Acts.new(lines), nil] : [nil, "the runner ends with #{lines.last}"]
+  end
+
+  # The file's text with each of the changes, under its name in the directory.
+  def changed(path, change, directory)
+    text = File.read(path)
+    change&.each { |from, to| text.sub!(from) { to } or abort "desk.rb: #{path} has no #{from}" }
+    FileUtils.mkdir_p(directory)
+    File.join(directory, File.basename(path)).tap { |copy| File.write(copy, text) }
   end
 
   # The lines of a run, and whether it was read as far as LINES or ended as a run
@@ -110,9 +122,19 @@ class Acts
   def fault = @lines.find { |line| line.match?(/\A\d+ \d+ faulted /) }
 
   # The numbers of each call of an operation: its arguments, then its answers.
-  def calls(device, operation)
-    found(/\A0 0 called #{device} #{operation}((?: -?\d+)*) =((?: -?\d+)*)\z/) do |sides|
-      sides.map { |text| text.split.map(&:to_i) }
+  def calls(device, operation, process: 0) = timed_calls(device, operation, process:).map { |_, *sides| sides }
+
+  # The same, each behind the last reading of the clock, in thousandths of a second.
+  def timed_calls(device, operation, process: 0)
+    clock = 0
+    @lines.filter_map do |line|
+      case line
+      when /\Aclock (\d+)\z/
+        clock = $1.to_i
+        nil
+      when /\A#{process} 0 called #{device} #{operation}((?: -?\d+)*) =((?: -?\d+)*)\z/
+        [clock, $1.split.map(&:to_i), $2.split.map(&:to_i)]
+      end
     end
   end
 
@@ -233,5 +255,29 @@ end
 desk.holds("rgb_lamp", &follows_three_bytes)
 desk.caught("red and green exchanged", "rgb_lamp", program: { "<<r:u8, g:u8," => "<<g:u8, r:u8," }, &follows_three_bytes)
 
+# The chime of tune: pitches in hertz and lengths in thousandths of a second.
+CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze
+
+# What is wrong with the first waves of a speaker, which are the chime's notes, each
+# for its length and little more, and silence.
+chime = lambda do |waves|
+  pitches = [*CHIME.map(&:first), 0]
+  sounded = waves.first(pitches.size).map { |_, (period, high)| high.zero? ? 0 : [period, high] }
+  expected = pitches.map { |pitch| pitch.zero? ? 0 : [1_000_000_000 / pitch, 500_000_000 / pitch] }
+  late = CHIME.each_with_index.map { |(_, length), at| waves[at + 1][0] - waves[at][0] - length } if sounded == expected
+  if late.nil? then "the waves are #{sounded}"
+  elsif late.any? { |by| !by.between?(0, 10) } then "the notes are late by #{late}"
+  end
+end
+plays_once = lambda do |acts|
+  waves = acts.timed_calls(0, 0)
+  chime.call(waves) || ("it goes on after the chime" if waves.size > CHIME.size + 1)
+end
+desk.holds("tune", &plays_once)
+desk.caught("the last note left sounding", "tune",
+            library: { "tone" => { "; set (speaker, 0))" => ")" } }, &plays_once)
+desk.caught("notes that nothing holds", "tune",
+            library: { "tone" => { "Int.max (0, length)" => "Int.min (0, length)" } }, &plays_once)
+
 exit 1 if desk.failures.positive?
-puts "desk: seven programs do on a desk what they are for, and six changed ones do not"
+puts "desk: the programs do on a desk what they are for, and the changed ones do not"

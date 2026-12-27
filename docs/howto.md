@@ -22,6 +22,9 @@ M0 in progress (repo + skeletons). Today:
   of a span's file, never its name. New shipped library: `libraries/NAME/NAME.sml`
   + its line in `compiler/lib/libraries/dune`; its example `examples/`, its
   run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`.
+  Its example on the fakes = `desk.rb` (`desk.holds`; a seed = `library: {NAME => {from
+  => to}}`, a changed copy in the project);
+  its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
 * SPI (design 38; nothing built, plan W1): kind `Spi.device` = I2C's two

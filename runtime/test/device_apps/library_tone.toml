@@ -1,0 +1,8 @@
+libraries = ["tone"]
+
+[devices]
+speaker = { at = "D5", end = "low" }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 2048
