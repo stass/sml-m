@@ -1,6 +1,7 @@
-item(id: :unit_wide_parameters, title: "A request cannot state what a whole unit must agree on, as a UART's speed", severity: :low) {
+item(id: :unit_wide_parameters, title: "A request cannot state what a whole unit must agree on, as a UART's speed", severity: :medium) {
   tag(name: :design).
   tag(name: :residual).
+  asks(question: "How does a project file state the speed of a serial line, which the program's reader and its writer share? Recommended: a setting of the line, one line of the project file beside the devices, as a radio's advertisement is; without it the line runs at 9600 baud.").
   body(text: """
     Design 13: a parameter belongs to one device. A UART's speed is shared by its reader and its
     writer, and a bus's clock by all its parts, so the board's table fixes them for each name and
@@ -13,6 +14,13 @@ item(id: :unit_wide_parameters, title: "A request cannot state what a whole unit
     counter is refused at load: seven outputs at a time on a KB2040, three on an nRF54L15. A period
     that every binding of a counter states alike would admit them, and a tone, whose period changes
     while the program runs, would still need the counter alone.
+    The case is on hand with the UART of a hobby board (plan rows M9b.7d and M9b.7e): a GPS module
+    talks at 9600 baud, two boards wired together often at 115200, some sensors at 57600 or 38400.
+    Three forms. A name for each speed, UART0_9600: no new rule, and a list of names as long as the
+    list of speeds. A parameter of Stream.reader and Stream.writer: the kinds serve terminals and
+    pipes too, which have no speed, and the two halves could disagree. A setting of the unit, below:
+    one kind more, with the speed as its parameter and no operation, and a unit check for nothing.
+    The rows can be built with one fixed speed, 9600, until this is answered.
     Design 13's setting, a need of the app that no process is handed, is the form in which a
     project file would state such a thing of a unit; design 31's advertisement is its first use.
     """).
