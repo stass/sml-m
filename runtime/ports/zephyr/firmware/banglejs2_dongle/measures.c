@@ -36,7 +36,6 @@
 
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
-#include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
 #include <mdk/nrf.h>
@@ -81,6 +80,7 @@ enum {
 	TO_MICROSECONDS = 4,	/* the timer's prescaler: 16 MHz over 2 to the 4th */
 	CYCLES_PER_US = 64,
 	LINE_BYTES = 256,
+	MOST_DIGITS = 10,	/* of a word in decimal, the lowest base here */
 	MEASURES_AT = 0x100,
 	MEASURES_MARK = 0x5EA50E50,
 };
@@ -243,58 +243,120 @@ __wrap_smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
 	__real_smlm_zephyr_fault_record(fault);
 }
 
-static void
-offer(const char *line, int bytes)
-{
-	const uint32_t opening = smlm_zephyr_usb_opening();
+/*
+ * The line that is said.  It is put together here, since Zephyr's own formatter, which
+ * nothing of the watch's firmware needs, takes more flash than all of the measures.
+ */
+static struct {
+	char		text[LINE_BYTES];
+	uint32_t	bytes;
+} line;
 
-	if (opening != 0)
-		(void)smlm_zephyr_usb_offer(opening, (const uint8_t *)line,
-		    MIN((size_t)bytes, LINE_BYTES - 1));
+static void
+put(char c)
+{
+	if (line.bytes < LINE_BYTES)
+		line.text[line.bytes++] = c;
 }
 
 static void
-say_times(const char *name, const volatile smlm_times_t *of)
+put_text(const char *text)
 {
-	static char line[LINE_BYTES];
-	int bytes = snprintk(line, sizeof(line), "\nmeasured %s events=%u late=%u "
-	    "turns=%u missed=%u turn_us=%u behind=%u most=%u least=%u ahead=", name,
-	    of->events, of->late, of->turns, of->missed, of->most_turn_us,
-	    of->behind, of->most_behind, of->least_ahead);
+	while (*text != '\0')
+		put(*text++);
+}
+
+static void
+put_number(uint32_t value, uint32_t base)
+{
+	char digits[MOST_DIGITS];
+	uint32_t count = 0;
+
+	do {
+		digits[count++] = "0123456789abcdef"[value % base];
+		value /= base;
+	} while (value != 0);
+	while (count != 0)
+		put(digits[--count]);
+}
+
+static void
+put_decimal(const char *name, uint32_t value)
+{
+	put_text(name);
+	put_number(value, 10);
+}
+
+static void
+put_hex(const char *name, uint32_t value)
+{
+	put_text(name);
+	put_number(value, 16);
+}
+
+static void
+put_times(const char *name, const volatile smlm_times_t *of)
+{
 	uint32_t n;
 
-	for (n = 0; n < PARTS && bytes < LINE_BYTES; n++)
-		bytes += snprintk(line + bytes, sizeof(line) - bytes, "%u%s",
-		    of->ahead[n], n + 1 < PARTS ? "," : "\n");
-	offer(line, bytes);
+	put_text(name);
+	put_decimal(" events=", of->events);
+	put_decimal(" late=", of->late);
+	put_decimal(" turns=", of->turns);
+	put_decimal(" missed=", of->missed);
+	put_decimal(" turn_us=", of->most_turn_us);
+	put_decimal(" behind=", of->behind);
+	put_decimal(" most=", of->most_behind);
+	put_decimal(" least=", of->least_ahead);
+	for (n = 0; n < PARTS; n++)
+		put_decimal(n == 0 ? " ahead=" : ",", of->ahead[n]);
+}
+
+/* The converter's reads in this start, the watchdog's resets and the last fault. */
+static void
+put_reads_and_faults(const volatile smlm_measures_t *all)
+{
+	put_hex("file=", all->file);
+	put_hex(" cache=", SMLM_REHEARSAL->cache);
+	put_decimal(" reads=", converter.reads);
+	put_decimal(" missed=", converter.missed);
+	put_decimal(" left_us=", converter.reads == converter.missed ? 0 :
+	    converter.least_left / CYCLES_PER_US);
+	put_decimal(" taken_us=", converter.most_taken / CYCLES_PER_US);
+	put_decimal(" watchdog=", SMLM_REHEARSAL->watchdog_resets);
+	put_decimal(" faults=", all->faults);
+	put_decimal(" reason=", all->reason);
+	put_hex(" pc=", all->pc);
+	put_hex(" lr=", all->lr);
 }
 
 void
 smlm_on_dongle_say(void)
 {
-	static char line[LINE_BYTES];
 	static uint32_t next;
 	const volatile smlm_measures_t *const all = MEASURES;
+	const uint32_t opening = smlm_zephyr_usb_opening();
 
+	line.bytes = 0;
+	put_text("\nmeasured ");
 	switch (next++ % 4) {
 	case 0:
-		say_times("load", &all->load);
-		return;
+		put_times("load", &all->load);
+		break;
 	case 1:
-		say_times("run", &all->run);
-		return;
+		put_times("run", &all->run);
+		break;
 	case 2:
-		say_times("failed", &all->failed);
-		return;
+		put_times("failed", &all->failed);
+		break;
+	default:
+		put_reads_and_faults(all);
+		break;
 	}
-	offer(line, snprintk(line, sizeof(line), "\nmeasured file=%x cache=%x reads=%u missed=%u "
-	    "left_us=%u taken_us=%u watchdog=%u faults=%u reason=%u pc=%x lr=%x\n",
-	    all->file, SMLM_REHEARSAL->cache, converter.reads, converter.missed,
-	    converter.reads == converter.missed ? 0 :
-	    converter.least_left / CYCLES_PER_US,
-	    converter.most_taken / CYCLES_PER_US,
-	    SMLM_REHEARSAL->watchdog_resets, all->faults, all->reason, all->pc,
-	    all->lr));
+	put('\n');
+	if (opening != 0)
+		(void)smlm_zephyr_usb_offer(opening, (const uint8_t *)line.text,
+		    line.bytes);
 }
 
 static int

@@ -5118,7 +5118,8 @@ Run from repo root.
   `zephyr/firmware/banglejs2_dongle/`: `hand.c` holds the button by itself (8 s into the firmware's own
   program, 30 s into a loaded one), `measures.c` = `--wrap` over the controller's lateness checks, the read
   of the converter, the fault record; its `measured` lines go over the console, which `smlm` skips: read them
-  from `smlm-bluetooth`'s output (a program of that name beside `smlm` that copies it to a file). No USB: seen by
+  from `smlm-bluetooth`'s output (a program of that name beside `smlm` that copies it to a file). It shares the watch's
+  232 KiB, so nothing there may pull a library function in that the watch's firmware has not (`snprintk` = 3.8 KB). No USB: seen by
   Bluetooth only; back in Nordic's loader by itself after 8 starts w/o a loaded program (~9 min; first
   stage), so wait for it, never cut the power. A peer named `Bangle.js XXXX` nearby = a real watch: not ours to connect to.
   Ready-made firmware: glue = `CONFIG_SMLMICRO_SLOT_IN_RAM` (the board's) -> `glue/boards/banglejs2_ready.c`

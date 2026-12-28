@@ -3,10 +3,23 @@ item(id: :bangle_firmware_in_no_gate, title: "No gate builds the watch's ready-m
   body(text: """
     make zephyr-banglejs2 holds the Bangle.js 2's firmware to the check that keeps the watch
     from being lost, to its 232 KiB and to the bound of the engine thread's stack, and only a
-    person runs it. It has 7,884 bytes of flash and 724 of RAM to spare, so a change to the
+    person runs it. It has 4,780 bytes of flash and 1,620 of RAM to spare, so a change to the
     engine, the port or a shared configuration can break it unseen. The packaging tool repeats
     the first two before a file can be loaded, so no watch is at risk. To do: the target in the
     gate, or in what a release builds, once the pinned inputs of Zephyr are there; or the
     decision that whoever loads a firmware builds it first.
+
+    The same firmware for the nRF52840 Dongle (make zephyr-rehearsal), with 1,724 bytes more
+    beside it, is in no gate either: with several changes joined it did not fit by 516 bytes,
+    and a person found it by building it. It has 3,056 left.
+
+    What a gate would cost, on this project's Mac (32 CPUs, loaded by other work, 4 jobs), from
+    a build directory that has Zephyr's inputs and the archives of the Cortex-M4 build, which
+    make gate makes for check-cortex-m4f: zephyr-banglejs2-ready 1.1 minutes, zephyr-rehearsal
+    6.6 behind it, which is 14 links of a firmware, and 1.3 for zephyr-rehearsal-loads alone, the one
+    of them that shows this firmware's size. Without those archives and all that they are made
+    from, the first took 8.5 minutes. The inputs are 2.4 GB on the disk, and a gate without
+    them would say "not run", as check-zephyr-esp32s3 does. Cheapest that finds such an
+    overflow: zephyr-banglejs2-ready and zephyr-rehearsal-loads.
     """).
 }
