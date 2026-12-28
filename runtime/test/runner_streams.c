@@ -25,6 +25,7 @@ enum { TAKE_CLOSED = 1, TAKE_EMPTY, TAKE_FAILED, TAKE_LOST };
 enum { SEND_BUSY = 1, SEND_CLOSED, SEND_FAILED };
 enum { ANSWER_EMPTY = 1, ANSWER_NO_ANSWER, ANSWER_TIMEOUT,
 	ANSWER_UNAVAILABLE };
+enum { SPI_ANSWER_UNAVAILABLE = ANSWER_EMPTY + 1 };
 enum { EXCHANGE_BUSY = 1, EXCHANGE_TOO_LARGE };
 enum { IDENTIFY_REFUSED = 1 };
 
@@ -252,6 +253,8 @@ typedef struct {
 static const outcome_t outcomes[] = { { 0, 2, { 0x01, 0x90 } },
 	{ ANSWER_TIMEOUT, 0, { 0 } }, { 0, 1, { 0x01 } },
 	{ ANSWER_NO_ANSWER, 0, { 0 } }, { ANSWER_UNAVAILABLE, 0, { 0 } } };
+static const outcome_t spi_outcomes[] = { { 0, 2, { 0x01, 0x90 } },
+	{ SPI_ANSWER_UNAVAILABLE, 0, { 0 } }, { 0, 1, { 0xff } } };
 
 /* The most bytes that go either way. */
 enum { BUS_ROOM = 4 };
@@ -294,16 +297,11 @@ exchange_discard(void *state)
 }
 
 static uint64_t
-answer_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
+open_outcome(runner_device_state_t *device, const outcome_t *outcome,
+    smlm_lent_t *lent)
 {
-	runner_device_state_t *device = state;
-	const outcome_t *outcome =
-	    &outcomes[device->serial % (sizeof(outcomes) / sizeof(*outcomes))];
 	uint32_t status = outcome->status;
 
-	(void)a;
-	(void)b;
-	(void)c;
 	runner_print_act(device, "opened", 0);
 	if (device->out || device->dropped == 0)
 		status = ANSWER_EMPTY;
@@ -320,6 +318,31 @@ answer_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
 	}
 	printf(" = declined %" PRIu32 "\n", status);
 	return (status);
+}
+
+static uint64_t
+answer_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
+{
+	runner_device_state_t *device = state;
+
+	(void)a;
+	(void)b;
+	(void)c;
+	return (open_outcome(device, &outcomes[device->serial %
+	    (sizeof(outcomes) / sizeof(*outcomes))], lent));
+}
+
+static uint64_t
+spi_answer_open(void *state, uint32_t a, uint32_t b, uint32_t c,
+    smlm_lent_t *lent)
+{
+	runner_device_state_t *device = state;
+
+	(void)a;
+	(void)b;
+	(void)c;
+	return (open_outcome(device, &spi_outcomes[device->serial %
+	    (sizeof(spi_outcomes) / sizeof(*spi_outcomes))], lent));
 }
 
 static void
@@ -393,6 +416,10 @@ const smlm_scope_t runner_writer_scopes[] = { { .open = send_open,
 	.close = send_close, .discard = send_discard } };
 const smlm_scope_t runner_bus_scopes[] = {
 	{ .open = answer_open, .close = answer_close },
+	{ .open = exchange_open, .close = exchange_close,
+	    .discard = exchange_discard } };
+const smlm_scope_t runner_spi_scopes[] = {
+	{ .open = spi_answer_open, .close = answer_close },
 	{ .open = exchange_open, .close = exchange_close,
 	    .discard = exchange_discard } };
 const smlm_scope_t runner_tag_scopes[] = {

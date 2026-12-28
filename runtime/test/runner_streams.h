@@ -6,10 +6,10 @@
 
 /*
  * The runners' devices that lend memory for a callback: the two of a stream, a
- * part on an I2C bus, and a tag, whose kind the differential test of apps
- * declares.  A reader's input arrives a piece at each take, with a loss, moments
+ * part on an I2C bus and one on an SPI bus, whose operations have one form, and a
+ * tag, whose kind the differential test of apps declares.  A reader's input arrives a piece at each take, with a loss, moments
  * with nothing new and an end; a writer's room is another at each send, some of them none; the replies on
- * the bus go round, a failure and a timeout among them, but for the part with
+ * a bus go round, a failure and on I2C a timeout among them, but for the part with
  * registers, which has an address of its own (runner_sensor.h).  Each signals
  * wherever a further attempt can come to something.
  *
@@ -38,7 +38,7 @@ extern smlm_device_call_t *const runner_writer_calls[];
 extern smlm_device_call_t *const runner_bus_calls[];
 extern smlm_device_call_t *const runner_tag_calls[];
 extern const smlm_scope_t runner_reader_scopes[], runner_writer_scopes[],
-    runner_bus_scopes[], runner_tag_scopes[];
+    runner_bus_scopes[], runner_spi_scopes[], runner_tag_scopes[];
 
 /*
  * What the lines are made of: the start of one of the device's, which says what

@@ -17,7 +17,9 @@
 #include "runner_sensor.h"
 #include "runner_streams.h"
 #include "smlm_kind_ColorLed_strip.h"
+#include "smlm_kind_Pin_output.h"
 #include "smlm_kind_Pwm_output.h"
+#include "smlm_kind_Spi_device.h"
 #include "smlm_kind_Stream_reader.h"
 #include "smlm_kind_Stream_writer.h"
 #include "smlm_kinds.h"
@@ -28,13 +30,14 @@
 #define	PIN_OUTPUT_ID	{ 0x0e, 0xff, 0x75, 0x3d, 0xb2, 0x15, 0xf5, 0x22 }
 #define	PWM_OUTPUT_ID	{ 0x4c, 0x63, 0xee, 0x04, 0x09, 0x62, 0xaf, 0xcc }
 #define	PROBE_ID	{ 0x71, 0xcb, 0x84, 0x6b, 0x72, 0xfb, 0x54, 0x9f }
+#define	SPI_DEVICE_ID	{ 0x3c, 0xda, 0xe8, 0x13, 0x4c, 0x52, 0xcf, 0x55 }
 #define	TEMPERATURE_SENSOR_ID						\
 	{ 0x4f, 0xb0, 0x8e, 0x44, 0x23, 0xbd, 0x6c, 0x32 }
 #define	TAG_ID		{ 0x81, 0xab, 0xf0, 0x07, 0x19, 0x3d, 0x9e, 0xa9 }
 
 enum { ANALOG_INPUT, BLUETOOTH_ADVERTISEMENT, BLUETOOTH_CHARACTERISTIC,
 	COLOR_LED_STRIP, I2C_DEVICE, PIN_INPUT, PIN_OUTPUT, PWM_OUTPUT,
-	PROBE, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR,
+	PROBE, SPI_DEVICE, STREAM_READER, STREAM_WRITER, TAG, TEMPERATURE_SENSOR,
 	RUNNER_KINDS };
 
 /* Each table is in the order of the operations' names. */
@@ -71,6 +74,23 @@ enum { BUS_PARAMETERS = 1 };
 static const smlm_parameter_t bus_parameters[BUS_PARAMETERS] = {
 	{ .least = 0x08, .greatest = 0x77, .identity = 1 } };
 
+static smlm_kind_t runner_kinds[RUNNER_KINDS];
+
+/* A part's clock and its select, whose pad is of this table's output pins. */
+static const smlm_parameter_t spi_parameters[SMLM_KINDS_PARAMETERS_Spi_device] = {
+	[SMLM_KINDS_PARAMETER_Spi_device_mode] = {
+	    .least = SMLM_KINDS_LEAST_Spi_device_mode,
+	    .greatest = SMLM_KINDS_GREATEST_Spi_device_mode },
+	[SMLM_KINDS_PARAMETER_Spi_device_rate] = {
+	    .least = SMLM_KINDS_LEAST_Spi_device_rate,
+	    .greatest = SMLM_KINDS_GREATEST_Spi_device_rate },
+	[SMLM_KINDS_PARAMETER_Spi_device_select] = {
+	    .least = SMLM_KINDS_LEAST_Spi_device_select,
+	    .greatest = SMLM_KINDS_GREATEST_Spi_device_select, .identity = 1,
+	    .sort = SMLM_SORT_PAD, .pad = &runner_kinds[PIN_OUTPUT],
+	    .pad_end = SMLM_KINDS_END_Pin_output_high },
+};
+
 /*
  * Those of Bluetooth, of a strip and of a stream are the release's own rows, copied
  * when devices are made.
@@ -93,6 +113,10 @@ static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	    .end_count = 4, .identification = PWM_OUTPUT_ID },
 	[PROBE] = { .operations = probe_operations, .operation_count = 8,
 	    .end_count = 1, .identification = PROBE_ID },
+	[SPI_DEVICE] = { .operations = runner_bus_operations,
+	    .operation_count = 2, .parameters = spi_parameters,
+	    .parameter_count = SMLM_KINDS_PARAMETERS_Spi_device, .end_count = 1,
+	    .identification = SPI_DEVICE_ID },
 	[TAG] = { .operations = runner_tag_operations, .operation_count = 1,
 	    .end_count = 1, .identification = TAG_ID },
 	[TEMPERATURE_SENSOR] = { .operations = temperature_operations,
@@ -412,7 +436,7 @@ static const uint8_t wave_ends[SMLM_KINDS_ENDS_Pwm_output] = {
 };
 
 /* The radio's lines are judged together, as a board judges them. */
-enum { PLAIN_UNIT, RADIO_UNIT, RUNNER_UNITS };
+enum { PLAIN_UNIT, RADIO_UNIT, SELECT_UNIT, RUNNER_UNITS };
 static const smlm_unit_t runner_units[RUNNER_UNITS] = {
 	[RADIO_UNIT] = { .check = runner_bluetooth_check } };
 
@@ -471,6 +495,18 @@ static const smlm_range_t stream_admits[] = {
 	{ SMLM_KINDS_DEFAULT_Stream_reader_baud,
 	    SMLM_KINDS_DEFAULT_Stream_reader_baud } };
 
+/* A part on an SPI bus here: the select is the entry behind all others. */
+static int64_t spi_values[SMLM_KINDS_PARAMETERS_Spi_device] = {
+	[SMLM_KINDS_PARAMETER_Spi_device_rate] = 1000000,
+};
+static const smlm_range_t spi_admits[SMLM_KINDS_PARAMETERS_Spi_device] = {
+	[SMLM_KINDS_PARAMETER_Spi_device_mode] = { 0, 0 },
+	[SMLM_KINDS_PARAMETER_Spi_device_rate] = { 1000000, 1000000 },
+	[SMLM_KINDS_PARAMETER_Spi_device_select] = {
+	    SMLM_KINDS_LEAST_Spi_device_select,
+	    SMLM_KINDS_GREATEST_Spi_device_select },
+};
+
 /* What the binding of a kind states, and what an entry of it admits. */
 static const struct {
 	const int64_t		*values;
@@ -479,6 +515,7 @@ static const struct {
 	[COLOR_LED_STRIP] = { strip_values, strip_admits },
 	[I2C_DEVICE] = { bus_values, bus_admits },
 	[PIN_INPUT] = { input_values, input_admits },
+	[SPI_DEVICE] = { spi_values, spi_admits },
 	[STREAM_READER] = { stream_values, stream_admits },
 	[STREAM_WRITER] = { stream_values, stream_admits },
 };
@@ -501,11 +538,13 @@ static smlm_device_call_t *const *const runner_calls[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = analog_calls, [COLOR_LED_STRIP] = strip_calls,
 	[PIN_INPUT] = input_calls, [PIN_OUTPUT] = pin_calls,
 	[I2C_DEVICE] = runner_bus_calls, [PWM_OUTPUT] = pwm_calls,
-	[PROBE] = probe_calls, [STREAM_READER] = runner_reader_calls,
+	[PROBE] = probe_calls, [SPI_DEVICE] = runner_bus_calls,
+	[STREAM_READER] = runner_reader_calls,
 	[STREAM_WRITER] = runner_writer_calls, [TAG] = runner_tag_calls,
 	[TEMPERATURE_SENSOR] = temperature_calls };
 static const smlm_scope_t *const runner_scopes[RUNNER_KINDS] = {
 	[I2C_DEVICE] = runner_bus_scopes, [PROBE] = probe_scopes,
+	[SPI_DEVICE] = runner_spi_scopes,
 	[STREAM_READER] = runner_reader_scopes,
 	[STREAM_WRITER] = runner_writer_scopes, [TAG] = runner_tag_scopes };
 
@@ -551,6 +590,19 @@ add_bluetooth(runner_devices_t *d, uint32_t at)
 	}
 }
 
+/* The pad at entry at, which the part on an SPI bus has for its select. */
+static void
+add_select(runner_devices_t *d, uint32_t at)
+{
+	static runner_device_state_t state;
+
+	d->devices[at] = (smlm_device_t){ .kind = &runner_kinds[PIN_OUTPUT],
+	    .calls = pin_calls, .reset = reset, .configure = configure,
+	    .state = &state, .name = "SELECT", .ends = first_end,
+	    .end_count = 1, .unit = SELECT_UNIT, .places = 1 };
+	spi_values[SMLM_KINDS_PARAMETER_Spi_device_select] = at;
+}
+
 bool
 runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
     smlm_config_t *cfg)
@@ -559,7 +611,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	smlm_app_figures_t app;
 	smlm_refusal_t refusal;
 	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0;
-	bool sensor_held = false;
+	bool sensor_held = false, select_held = false;
 
 	runner_kinds[BLUETOOTH_ADVERTISEMENT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_advertisement];
@@ -604,6 +656,9 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				runner_advertisement.device = held;
 				continue;
 			}
+			if (of == SPI_DEVICE && select_held)
+				return (false);
+			select_held = select_held || of == SPI_DEVICE;
 			memset(d->fields[at], 0, sizeof(d->fields[at]));
 			memcpy(d->fields[at], need.name, need.name_bytes);
 			d->ready[at] = (smlm_ready_t){ 0 };
@@ -649,10 +704,11 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	if (app.need_count == 0)
 		return (true);
 	add_bluetooth(d, at);
+	add_select(d, at + RUNNER_BLUETOOTH_ENTRIES);
 	cfg->kinds = runner_kinds;
 	cfg->kind_count = RUNNER_KINDS;
 	d->board = (smlm_board_t){ .devices = d->devices, .units = runner_units,
-	    .device_count = at + RUNNER_BLUETOOTH_ENTRIES,
+	    .device_count = at + RUNNER_BLUETOOTH_ENTRIES + 1,
 	    .unit_count = RUNNER_UNITS };
 	cfg->board = &d->board;
 	d->policy = (smlm_policy_t){ .bindings = at == 0 ? NULL : d->bindings,

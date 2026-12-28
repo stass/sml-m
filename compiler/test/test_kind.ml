@@ -223,7 +223,8 @@ let release () =
       ("ColorLed.strip", "707e50f14da0c4ef"); ("I2c.device", "9a6c7244cf5389de");
       ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
-      ("Pwm.output", "4c63ee040962afcc"); ("Stream.reader", "3764550f262411cc");
+      ("Pwm.output", "4c63ee040962afcc"); ("Spi.device", "3cdae8134c52cf55");
+      ("Stream.reader", "3764550f262411cc");
       ("Stream.writer", "83ec1d31ecf163f0"); ("Temperature.sensor", "4fb08e4423bd6c32") ]
     (List.concat_map
        (fun (declared : Kind.structure) -> List.map stated declared.kinds)
@@ -462,7 +463,7 @@ let of_a_build () =
   in
   let door = swapped "\"Bus\"" "\"Door\"" in
   let released_with_both =
-    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "I2c"; "Pin"; "Pwm"; "Stream"; "Temperature" ]
+    [ "Analog"; "Bluetooth"; "Bus"; "ColorLed"; "Door"; "I2c"; "Pin"; "Pwm"; "Spi"; "Stream"; "Temperature" ]
   in
   check "with a product's" (Ok released_with_both) [ ("d.toml", door); ("b.toml", bus) ];
   check "in the other order" (Ok released_with_both)

@@ -260,6 +260,10 @@ test_refused_device(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says("blink.toml:3: sensor = \"GP5/GP4\": this board "
 	    "has no I2C bus GP5/GP4 (a pair is its data pad, then its clock "
 	    "pad). It has: I2C GP4/GP5 GP6/GP7\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 3 Spi.device knob SPI\n",
+	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: knob = \"SPI\": this board has no "
+	    "SPI bus SPI. It has none.\n" NOT_UNTIL));
 	SMLM_CHECK(unit, refusal(PLACES, "refused requested_pin_in_use\n"
 	    "need 00000001\nholder 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:5: lamp = \"D7\": led has D7 already, "

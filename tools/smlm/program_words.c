@@ -230,6 +230,7 @@ say_kind(FILE *to, const project_need_t *need)
 		const char	*noun;
 	} nouns[] = { { "Pin.output", "output pin" },
 	    { "Pin.input", "input pin" }, { "I2c.device", "I2C bus" },
+	    { "Spi.device", "SPI bus" },
 	    { "Stream.reader", "serial input" },
 	    { "Stream.writer", "serial output" } };
 	const char *noun = NULL;

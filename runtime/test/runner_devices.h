@@ -53,8 +53,8 @@ typedef struct {
 } runner_device_state_t;
 
 typedef struct {
-	/* The bound ones, and behind them those that a request may name. */
-	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_BLUETOOTH_ENTRIES];
+	/* The bound ones, those that a request may name, and an SPI part's pad. */
+	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_BLUETOOTH_ENTRIES + 1];
 	uint32_t		entries[RUNNER_BLUETOOTH_ENTRIES];
 	smlm_board_t		board;
 	char			names[RUNNER_DEVICES][12];
@@ -68,8 +68,8 @@ typedef struct {
 
 /*
  * Fills d with a device for each need of the image, and cfg's tables, which it
- * keeps.  False where the image has a need of no kind here, too many or one of
- * a long name.
+ * keeps.  False where the image has a need of no kind here, too many, one of
+ * a long name, or a second part on an SPI bus: one pad here is a select.
  */
 bool	runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	    smlm_config_t *cfg);

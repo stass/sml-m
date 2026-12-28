@@ -1,0 +1,36 @@
+# The kind of a part on an SPI bus, named by the pad of its select line.
+
+structure = "Spi"
+
+# One exchange with the part, all under its select: the bytes that a program sends,
+# and then as many back as it asks for, zeros going out meanwhile.  Both take time, so
+# exchange starts one and answer takes what came of it.  An exchange that is on the
+# wire when its program ends is finished, whole; one that waits never starts.
+#
+# rate is the fastest clock that the part and its wires bear, in hertz: the board's bus
+# takes the fastest that it can make and that is not above it.  mode is the clock's, as
+# the part's datasheet numbers it.
+[kind.device]
+ends = ["finish"]
+default_end = "finish"
+identity = ["select"]
+
+[kind.device.parameters]
+select = { type = "pad", end = "high" }
+rate = { type = "u32", least = 1, default = 1000000 }
+mode = { type = "u8", greatest = 3, default = 0 }
+
+[kind.device.operations]
+
+# Lends the room for the bytes to send; its argument is the count of bytes wanted
+# back.  Ok: the exchange is accepted and will have one outcome, not that it is
+# done.  Busy: the last one is not taken yet or not over on the wire, or the device
+# is lent already.  TooLarge: more is wanted back than the device has room for, or
+# less than nothing.
+exchange = { form = "fill", arguments = ["i32"], price = 1, errors = { Busy = [], TooLarge = [] } }
+
+# Lends the reply, just as many bytes as were wanted, and takes it whole.  Empty:
+# there is no outcome to take.  Unavailable: the board's controller reported an error
+# of its own, and what reached the part is not known.  A part that is not there is no
+# error: its reply is all ones or all zeros.
+answer = { form = "take", price = 1, errors = { Empty = [], Unavailable = [] } }

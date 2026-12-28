@@ -92,6 +92,7 @@ test_table(void)
 		{ DEVICE(ColorLed_strip) },
 		{ DEVICE(Pin_output) },
 		{ DEVICE(Pwm_output) },
+		{ DEVICE(Spi_device), .scopes = smlm_kinds_fakescopes_Spi_device },
 		{ DEVICE(Stream_reader),
 		    .scopes = smlm_kinds_fakescopes_Stream_reader },
 		{ DEVICE(Stream_writer),
