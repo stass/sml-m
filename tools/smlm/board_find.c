@@ -161,7 +161,10 @@ open_ports(board_t *b, search_t *s)
 	for (size_t i = 0; i < s->ports.count; i++) {
 		listener_t *const l = &s->listeners[i];
 
-		*l = (listener_t){ .heard = false };
+		*l = (listener_t){ .heard = false, .port = -1 };
+		/* Its opening can reset the chip, so only a chosen one is opened. */
+		if (s->ports.items[i].bridge->rom)
+			continue;
 		l->port = b->host->open_port(b->host->context,
 		    &s->ports.items[i], &l->opened);
 		board_lines_begin(&l->lines);
@@ -239,7 +242,9 @@ add_port(board_t *b, search_t *s, size_t at)
 	    .identity = l->identity, .failed = l->failed };
 	board_port_t *silent;
 
-	if (!l->heard) {
+	if (port->bridge->rom) {
+		seen.kind = BOARD_KIND_FAMILY;
+	} else if (!l->heard) {
 		silent = &b->out->ports[b->out->port_count++];
 		*silent = l->opened;
 		memcpy(silent->path_untrusted, port->path_untrusted,
@@ -426,9 +431,18 @@ is_named(const board_seen_t *seen, const char *which)
 		return (strcmp(port, which) == 0 ||
 		    (strncmp(port, devices, start) == 0 &&
 		    strcmp(port + start, which) == 0));
-	return (has_part(seen->kind == BOARD_KIND_NAMED ?
-	    seen->identity.board.untrusted :
-	    seen->kind == BOARD_KIND_LOADER ? seen->chip->name : "", which));
+	switch (seen->kind) {
+	case BOARD_KIND_NAMED:
+		return (has_part(seen->identity.board.untrusted, which));
+	case BOARD_KIND_LOADER:
+		return (has_part(seen->chip->name, which));
+	case BOARD_KIND_FAMILY:
+		return (has_part("ESP32-S3", which));
+	case BOARD_KIND_UNNAMED:
+	case BOARD_KIND_OTHER:
+		break;
+	}
+	return (false);
 }
 
 static bool
@@ -532,6 +546,17 @@ none(const board_outcome_t *o)
 	    o->others[0].kind == BOARD_KIND_OTHER ? BOARD_FOREIGN : BOARD_NONE);
 }
 
+/*
+ * Whether the one board could be another than the person means: its port says only
+ * which family its chip is of, and another port, that could be the board's, is busy or
+ * silent.
+ */
+static bool
+is_doubtful(const board_outcome_t *o)
+{
+	return (o->boards[0].kind == BOARD_KIND_FAMILY && o->port_count > 0);
+}
+
 static bool
 choose(board_t *b, search_t *s, size_t *chosen)
 {
@@ -541,7 +566,7 @@ choose(board_t *b, search_t *s, size_t *chosen)
 	if (o->board_count == 0)
 		return (board_fail(b, none(o)));
 	b->choice = BOARD_BY_PLACE;
-	if (o->board_count == 1 && o->which == NULL)
+	if (o->board_count == 1 && o->which == NULL && !is_doubtful(o))
 		return (true);
 	if (o->which == NULL)
 		b->choice = BOARD_BY_LIST;

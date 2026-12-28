@@ -1,0 +1,614 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
+ * smlm's load and stop against the loader in the ESP32-S3's own ROM, which an
+ * emulator of the chip runs, over the chip's UART:
+ *
+ *	rom_in_emulator FLASH CASE EMULATOR ARGUMENT...
+ *
+ * FLASH is the file that the emulator has for the chip's flash, laid anew for each
+ * command: a pattern, the identity line and an earlier program, and no firmware
+ * that would start.  A reset by the port's lines is a new start of the emulator, in
+ * its loader where the lines ask for that, since the emulator has no USB.  CASE is
+ * one of the names at the end.  A failure is told and ends the program with 1; an
+ * emulator that it started never outlives it.
+ */
+
+#define	_XOPEN_SOURCE	700
+
+#include <sys/socket.h>
+#include <sys/wait.h>
+
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "board.h"
+#include "rom_answer.h"
+#include "rom_command.h"
+#include "sha256.h"
+#include "slot_header.h"
+
+enum {
+	FLASH_BYTES = 8 * 1024 * 1024,
+	UNIT = SMLM_SLOT_ESP32S3_ERASE_BYTES,
+	HEADER_AT = SMLM_SLOT_ESP32S3_HEADER_ADDRESS,
+	IMAGE_AT = SMLM_SLOT_ESP32S3_IMAGE_ADDRESS,
+	CAPACITY = SMLM_SLOT_ESP32S3_CAPACITY,
+	SLOT_END = IMAGE_AT + CAPACITY,
+	SMALL = 5000,
+	ARGUMENTS = 40,
+	NEVER = 1 << 20,
+	/* What stands outside the slot. */
+	PATTERN = 0xA5,
+};
+
+#define	IDENTITY	"smlmicro 00000001 0.1 ESP32-S3 in QEMU\n"
+
+/* What happens at the command whose turn it is. */
+typedef enum cut {
+	CUT_NONE,
+	CUT_POWER,	/* the emulator ends as soon as the command is sent */
+	CUT_WORKED,	/* and once it had time for it */
+	CUT_RESET,	/* the chip starts from flash, and the port stays */
+	CUTS,
+} cut_t;
+
+static struct {
+	const char	*path;
+	char		*const *emulator;
+	pid_t		 child;
+	int		 port;		/* -1 while none is open */
+	int		 chip;		/* the other end, for each emulator in turn */
+	bool		 lost;
+	bool		 flag;
+	int		 commands;
+	int		 cut_at;
+	cut_t		 cut;
+	uint8_t		 seen[1024];	/* the numbers of the commands sent */
+	board_outcome_t	 outcome;
+} rig = { .port = -1, .chip = -1 };
+
+static uint8_t	flash[FLASH_BYTES];
+static uint8_t	images[2][CAPACITY];
+
+static void
+end_emulator(void)
+{
+	if (rig.child <= 0)
+		return;
+	(void)kill(rig.child, SIGKILL);
+	(void)waitpid(rig.child, NULL, 0);
+	rig.child = 0;
+}
+
+[[noreturn]] static void
+fail(const char *what)
+{
+	end_emulator();
+	fprintf(stderr, "rom_in_emulator: %s (command %d of kind %d, end %d)\n",
+	    what, rig.cut_at, (int)rig.cut, (int)rig.outcome.end);
+	exit(1);
+}
+
+#define	REQUIRE(cond) do {						\
+	if (!(cond))							\
+		fail(#cond);						\
+} while (0)
+
+static void
+start_emulator(bool in_loader)
+{
+	static char loader[] = "driver=esp32s3.gpio,property=strap_mode,value=0x07";
+	static char global[] = "-global";
+	extern char **environ;
+	posix_spawn_file_actions_t actions;
+	char *argv[ARGUMENTS + 3];
+	size_t count = 0;
+
+	while (rig.emulator[count] != NULL && count < ARGUMENTS) {
+		argv[count] = rig.emulator[count];
+		count++;
+	}
+	if (in_loader) {
+		argv[count++] = global;
+		argv[count++] = loader;
+	}
+	argv[count] = NULL;
+	REQUIRE(posix_spawn_file_actions_init(&actions) == 0 &&
+	    posix_spawn_file_actions_adddup2(&actions, rig.chip, 0) == 0 &&
+	    posix_spawn_file_actions_adddup2(&actions, rig.chip, 1) == 0 &&
+	    posix_spawn(&rig.child, argv[0], &actions, NULL, argv, environ) == 0);
+	(void)posix_spawn_file_actions_destroy(&actions);
+}
+
+/* ---- the computer ------------------------------------------------------------- */
+
+static bool
+list_devices(void *context, usb_devices_t *out)
+{
+	(void)context;
+	out->count = 0;
+	return (true);
+}
+
+static bool
+list_ports(void *context, serial_ports_t *out)
+{
+	(void)context;
+	out->count = rig.lost ? 0 : 1;
+	out->items[0] = (serial_port_t){ .attachment = 1,
+	    .bridge = serial_bridge_of(0x303A, 0x1001),
+	    .path_untrusted = "/dev/emulator" };
+	return (true);
+}
+
+static int
+open_port(void *context, const serial_port_t *port, board_port_t *out)
+{
+	int ends[2];
+
+	(void)context;
+	(void)port;
+	*out = (board_port_t){ .error = 0 };
+	REQUIRE(rig.port == -1 &&
+	    socketpair(AF_UNIX, SOCK_STREAM, 0, ends) == 0 &&
+	    fcntl(ends[0], F_SETFD, FD_CLOEXEC) == 0 &&
+	    fcntl(ends[1], F_SETFD, FD_CLOEXEC) == 0);
+	rig.port = ends[0];
+	rig.chip = ends[1];
+	return (rig.port);
+}
+
+static int
+read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
+{
+	struct pollfd p = { .fd = port, .events = POLLIN };
+	ssize_t count;
+
+	(void)context;
+	if (rig.lost)
+		return (BOARD_CONSOLE_LOST);
+	if (poll(&p, 1, wait_ms) <= 0)
+		return (0);
+	count = read(port, bytes, room);
+	return (count > 0 ? (int)count : BOARD_CONSOLE_LOST);
+}
+
+static void
+take_away(cut_t cut)
+{
+	if (cut == CUT_WORKED)
+		(void)poll(NULL, 0, 200);
+	end_emulator();
+	if (cut == CUT_RESET)
+		start_emulator(false);
+	else
+		rig.lost = true;
+}
+
+static bool
+write_port(void *context, int port, const uint8_t *bytes, size_t count)
+{
+	const int number = rig.commands++;
+	size_t done = 0;
+	ssize_t wrote;
+
+	(void)context;
+	if (rig.lost)
+		return (false);
+	if (number < (int)sizeof(rig.seen))
+		rig.seen[number] = bytes[2];
+	while (done < count) {
+		wrote = write(port, bytes + done, count - done);
+		REQUIRE(wrote > 0 || errno == EINTR);
+		done += wrote > 0 ? (size_t)wrote : 0;
+	}
+	if (rig.cut != CUT_NONE && number == rig.cut_at)
+		take_away(rig.cut);
+	return (true);
+}
+
+static void
+close_port(void *context, int port)
+{
+	(void)context;
+	REQUIRE(port == rig.port);
+	end_emulator();
+	(void)close(rig.port);
+	(void)close(rig.chip);
+	rig.port = rig.chip = -1;
+}
+
+static bool
+set_lines(void *context, int port, bool dtr, bool rts)
+{
+	(void)context;
+	(void)port;
+	if (rig.lost)
+		return (false);
+	if (!rts)
+		rig.flag = dtr;
+	if (rts && !dtr) {
+		end_emulator();
+		start_emulator(rig.flag);
+	}
+	return (true);
+}
+
+static int64_t
+now_ms(void *context)
+{
+	struct timespec t;
+
+	(void)context;
+	(void)clock_gettime(CLOCK_MONOTONIC, &t);
+	return ((int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000);
+}
+
+static void
+sleep_ms(void *context, int ms)
+{
+	(void)context;
+	(void)poll(NULL, 0, ms);
+}
+
+static bool
+interrupted(void *context)
+{
+	(void)context;
+	return (false);
+}
+
+static bool
+is_read(void *context)
+{
+	(void)context;
+	return (true);
+}
+
+static void
+found(void *context, const smlm_slot_identity_t *identity, bool failed)
+{
+	(void)context;
+	(void)identity;
+	(void)failed;
+}
+
+static void
+ended(void *context, const board_outcome_t *outcome)
+{
+	(void)context;
+	(void)outcome;
+}
+
+static const board_host_t	host = {
+	.directory = "/nonexistent",
+	.list = list_devices,
+	.ports = list_ports,
+	.open_port = open_port,
+	.read_port = read_port,
+	.write_port = write_port,
+	.close_port = close_port,
+	.set_lines = set_lines,
+	.now_ms = now_ms,
+	.sleep_ms = sleep_ms,
+	.interrupted = interrupted,
+	.is_read = is_read,
+	.found = found,
+	.ended = ended,
+};
+
+/* ---- the flash -------------------------------------------------------------------- */
+
+static void
+lay_flash(void)
+{
+	rom_program_t program = { images[0], SMALL, { 0 } };
+	int fd;
+
+	memset(flash, PATTERN, sizeof(flash));
+	memcpy(flash + SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS, IDENTITY,
+	    strlen(IDENTITY));
+	smlm_sha256(program.image, program.size, program.digest);
+	rom_header_unit(&program, flash + HEADER_AT);
+	memcpy(flash + IMAGE_AT, images[0], SMALL);
+	fd = open(rig.path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	REQUIRE(fd != -1);
+	for (size_t done = 0; done < sizeof(flash);) {
+		const ssize_t wrote = write(fd, flash + done, sizeof(flash) - done);
+
+		REQUIRE(wrote > 0);
+		done += (size_t)wrote;
+	}
+	REQUIRE(close(fd) == 0);
+}
+
+static void
+read_back(void)
+{
+	const int fd = open(rig.path, O_RDONLY);
+
+	REQUIRE(fd != -1);
+	for (size_t done = 0; done < sizeof(flash);) {
+		const ssize_t count = read(fd, flash + done, sizeof(flash) - done);
+
+		REQUIRE(count > 0);
+		done += (size_t)count;
+	}
+	(void)close(fd);
+}
+
+/* Whether nothing outside the slot was touched. */
+static bool
+is_outside_whole(void)
+{
+	for (size_t i = 0; i < sizeof(flash); i++) {
+		if (i >= HEADER_AT && i < SLOT_END)
+			continue;
+		if (i >= SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS && i <
+		    SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS + strlen(IDENTITY))
+			continue;
+		if (flash[i] != PATTERN)
+			return (false);
+	}
+	return (true);
+}
+
+/* The slot has no program, the earlier one whole or the new one whole. */
+static bool
+holds(const uint8_t *image, size_t size)
+{
+	uint8_t digest[SMLM_SHA256_BYTES];
+	smlm_slot_program_t program;
+
+	if (smlm_slot_read_header(flash + HEADER_AT, UNIT, CAPACITY, &program) !=
+	    SMLM_SLOT_SLOT_STATE_PRESENT)
+		return (image == NULL);
+	smlm_sha256(flash + IMAGE_AT, program.length, digest);
+	if (memcmp(digest, program.digest, sizeof(digest)) != 0) {
+		/* A header that was cut has the end of its digest erased. */
+		memset(digest, SMLM_SLOT_ERASED_BYTE, sizeof(digest));
+		return (image == NULL &&
+		    memcmp(digest, program.digest + 24, 8) == 0);
+	}
+	return (image != NULL && program.length == size &&
+	    memcmp(flash + IMAGE_AT, image, size) == 0);
+}
+
+static bool
+is_told_truly(bool stop, size_t size)
+{
+	const bool none = holds(NULL, 0);
+	const bool earlier = holds(images[0], SMALL);
+	const bool new = !stop && holds(images[1], size);
+
+	switch (rig.outcome.holds) {
+	case BOARD_HOLDS_EARLIER:
+		return (earlier);
+	case BOARD_HOLDS_EARLIER_OR_NONE:
+		return (earlier || none);
+	case BOARD_HOLDS_NONE:
+		return (none);
+	case BOARD_HOLDS_NEW_OR_NONE:
+		return (new || none);
+	case BOARD_HOLDS_NEW:
+		return (new);
+	}
+	return (false);
+}
+
+/* One command on a flash laid anew, and what it left judged. */
+static board_end_t
+command(bool stop, size_t size, int cut_at, cut_t cut)
+{
+	const board_program_t program = { .image = images[1], .size = size };
+
+	lay_flash();
+	rig.lost = rig.flag = false;
+	rig.commands = 0;
+	rig.cut_at = cut_at;
+	rig.cut = cut;
+	board_write_slot(&host, stop ? NULL : &program, NULL, &rig.outcome);
+	REQUIRE(rig.child == 0 && rig.port == -1);
+	read_back();
+	REQUIRE(is_outside_whole());
+	REQUIRE(is_told_truly(stop, size));
+	return (rig.outcome.end);
+}
+
+/* ---- the cases --------------------------------------------------------------------- */
+
+/* The program is written and read back; no firmware is there to be seen starting. */
+static void
+load(void)
+{
+	REQUIRE(command(false, SMALL, NEVER, CUT_NONE) == BOARD_START_UNSEEN);
+	REQUIRE(rig.outcome.holds == BOARD_HOLDS_NEW);
+	REQUIRE(command(true, 0, NEVER, CUT_NONE) == BOARD_CLEARED);
+}
+
+/* The longest image, whose erase takes whole blocks of the flash. */
+static void
+longest(void)
+{
+	REQUIRE(command(false, CAPACITY, NEVER, CUT_NONE) == BOARD_START_UNSEEN);
+	REQUIRE(rig.outcome.holds == BOARD_HOLDS_NEW);
+}
+
+/* Of the many reads of one unit in a row, the first and the last are cut. */
+static bool
+is_step(const uint8_t *seen, int at, int count)
+{
+	enum { READ = 0x0E };
+
+	return (seen[at] != READ || at == 0 || at + 1 == count ||
+	    seen[at - 1] != READ || seen[at + 1] != READ);
+}
+
+static void
+cuts(bool stop, cut_t cut)
+{
+	uint8_t seen[sizeof(rig.seen)];
+	int count;
+
+	(void)command(stop, SMALL, NEVER, CUT_NONE);
+	count = rig.commands;
+	REQUIRE(count < (int)sizeof(seen));
+	memcpy(seen, rig.seen, sizeof(seen));
+	for (int at = 0; at < count; at++)
+		if (is_step(seen, at, count))
+			(void)command(stop, SMALL, at, cut);
+}
+
+/*
+ * Sends a command that smlm has not, with count words, and gives the word that its
+ * answer has in its head.  No byte of the words may need an escape.
+ */
+static uint32_t
+say_words(uint8_t number, const uint32_t *words, size_t count)
+{
+	uint8_t frame[10 + 4 * 4] = { ROM_FRAME_MARK, 0, number,
+	    (uint8_t)(4 * count) };
+	const int64_t ends = now_ms(NULL) + 5000;
+	uint8_t raw[16], byte;
+	size_t length = 9;
+	bool escaped = false;
+
+	for (size_t i = 0; i < 4 * count; i++)
+		frame[length++] = (uint8_t)(words[i / 4] >> 8 * (i % 4));
+	frame[length++] = ROM_FRAME_MARK;
+	REQUIRE(write_port(NULL, rig.port, frame, length));
+	length = 0;
+	while (now_ms(NULL) < ends) {
+		if (read_port(NULL, rig.port, &byte, 1, 100) != 1)
+			continue;
+		if (byte == ROM_FRAME_MARK) {
+			if (length == 12 && raw[1] == number && raw[8] == 0)
+				return (raw[4] | (uint32_t)raw[5] << 8 |
+				    (uint32_t)raw[6] << 16 | (uint32_t)raw[7] << 24);
+			length = 0;
+		} else if (byte == ROM_FRAME_ESCAPE) {
+			escaped = true;
+		} else if (length < sizeof(raw)) {
+			raw[length++] = !escaped ? byte :
+			    byte == ROM_FRAME_FOR_MARK ? ROM_FRAME_MARK :
+			    ROM_FRAME_ESCAPE;
+			escaped = false;
+		}
+	}
+	fail("the loader gives no word");
+}
+
+static void
+say_to_loader(const rom_command_t *command)
+{
+	const int64_t ends = now_ms(NULL) + 5000;
+	rom_reader_t reader;
+	rom_answer_t answer;
+	uint8_t byte;
+
+	rom_reader_begin(&reader);
+	REQUIRE(write_port(NULL, rig.port, command->bytes, command->count));
+	while (now_ms(NULL) < ends)
+		if (read_port(NULL, rig.port, &byte, 1, 100) == 1 &&
+		    rom_reader_take(&reader, byte, &answer) &&
+		    answer.command == command->number) {
+			REQUIRE(!answer.failed);
+			return;
+		}
+	fail("the loader does not answer");
+}
+
+static void
+operate(const rom_operation_t *operation)
+{
+	rom_command_t command;
+
+	for (unsigned i = 0; rom_command_register(&command, operation, i); i++)
+		say_to_loader(&command);
+}
+
+/*
+ * The ROM takes the three operations, and a write with a mask leaves the bits outside
+ * it, which is shown on a word of RAM: the emulator's model keeps nothing of what is
+ * written to the registers themselves.
+ */
+static void
+registers(void)
+{
+	enum { READ = 0x0A, WRITE = 0x09 };
+	const uint32_t word = 0x3FCA0000, top = UINT32_C(1) << 31;
+	rom_command_t greeting;
+	board_port_t ignored;
+
+	lay_flash();
+	rig.lost = false;
+	rig.cut = CUT_NONE;
+	(void)open_port(NULL, NULL, &ignored);
+	start_emulator(true);
+	(void)poll(NULL, 0, 2000);
+	rom_command_greet(&greeting);
+	say_to_loader(&greeting);
+	operate(&rom_end_watchdog);
+	operate(&rom_feed_watchdog);
+	operate(&rom_clear_flag);
+	(void)say_words(WRITE, (uint32_t[]){ word, 0x12345679, UINT32_MAX, 0 }, 4);
+	REQUIRE(say_words(READ, &word, 1) == 0x12345679);
+	(void)say_words(WRITE, (uint32_t[]){ word, top, top, 0 }, 4);
+	REQUIRE(say_words(READ, &word, 1) == 0x92345679);
+	(void)say_words(WRITE, (uint32_t[]){ word, 0, 1, 0 }, 4);
+	REQUIRE(say_words(READ, &word, 1) == 0x92345678);
+	close_port(NULL, rig.port);
+}
+
+static void	cut_power(void)		{ cuts(false, CUT_POWER); }
+static void	cut_worked(void)	{ cuts(false, CUT_WORKED); }
+static void	cut_reset(void)		{ cuts(false, CUT_RESET); }
+static void	stop_power(void)	{ cuts(true, CUT_POWER); }
+static void	stop_reset(void)	{ cuts(true, CUT_RESET); }
+
+static const struct {
+	const char	*name;
+	void		(*run)(void);
+} cases[] = {
+	{ "load", load },
+	{ "longest", longest },
+	{ "registers", registers },
+	{ "cut_power", cut_power },
+	{ "cut_worked", cut_worked },
+	{ "cut_reset", cut_reset },
+	{ "stop_power", stop_power },
+	{ "stop_reset", stop_reset },
+};
+
+int
+main(int argc, char **argv)
+{
+	if (argc < 4 || argc > ARGUMENTS)
+		return (2);
+	(void)signal(SIGPIPE, SIG_IGN);
+	rig.path = argv[1];
+	rig.emulator = argv + 3;
+	for (size_t i = 0; i < sizeof(images[0]); i++) {
+		images[0][i] = (uint8_t)(i * 7 + (i >> 8));
+		images[1][i] = (uint8_t)(i * 13 + (i >> 8) + 5);
+	}
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+		if (strcmp(cases[i].name, argv[2]) == 0) {
+			cases[i].run();
+			return (0);
+		}
+	return (2);
+}

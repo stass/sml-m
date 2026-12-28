@@ -1,0 +1,20 @@
+item(id: :esp32_s3_rom_dialogue_on_a_board, title: "What smlm's talk with the ESP32-S3's ROM leaves open until a board is there", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    smlm's load was run against the chip's ROM in the emulator alone, over a UART and with the
+    loader chosen by a strap. On the first day with a board (plan E1.9), to be seen:
+
+    1. The first watchdog after a load. smlm ends it by clearing the whole of its configuration.
+       If the reset by the lines leaves that register as it is, the next start runs without the
+       guard that design 33 counts on before the firmware arms its own. Then the operation has
+       to put back what it found, or clear less.
+    2. The lines: whether macOS, Linux and FreeBSD send both states of one TIOCMSET at once, and
+       whether the two sequences of tools/smlm/rom_board.c reach the loader and leave it. Whether
+       the port stays is with esp32_s3_port_close_resets.
+    3. The wait for quiet before the greeting, 200 ms, under a firmware that wrote without a
+       pause, and the times of the longest erase and of a whole load.
+
+    smlm also asks this chip nothing about Bluetooth (hear_radio() in tools/smlm/board.c), since
+    a look opens the port anew; a firmware with a radio needs its word from the same port.
+  """).
+}

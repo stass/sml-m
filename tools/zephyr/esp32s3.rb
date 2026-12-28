@@ -33,8 +33,8 @@ module ZephyrEsp32s3
       "Linux" => "pixman, libgcrypt, SDL2 and libslirp from the distribution"
     }.freeze
 
-    # What the emulator says of itself.
-    attr_reader :said
+    # What the emulator says of itself, and what its environment has besides.
+    attr_reader :said, :env
 
     def initialize(external, work)
       @program = File.join(INPUTS.tools.fetch(:emulator).dir(external), "bin", "qemu-system-xtensa")
@@ -53,8 +53,13 @@ module ZephyrEsp32s3
 
       flash = File.join(@work, "flash.bin")
       File.binwrite(flash, image.ljust(FLASH_BYTES, "\xFF".b))
-      Machine.new([@program, "-machine", "esp32s3", "-display", "none", "-monitor", "none", "-serial", "stdio",
-                   "-nic", "none", "-drive", "file=#{flash.gsub(",", ",,")},if=mtd,format=raw"], env: @env, err: @said)
+      Machine.new(argv(flash), env: @env, err: @said)
+    end
+
+    # The chip with that file for its flash, its serial port on the standard streams.
+    def argv(flash)
+      [@program, "-machine", "esp32s3", "-display", "none", "-monitor", "none", "-serial", "stdio",
+       "-nic", "none", "-drive", "file=#{flash.gsub(",", ",,")},if=mtd,format=raw"]
     end
 
     private

@@ -5592,6 +5592,17 @@ Run from repo root.
   `central.c` = CoreBluetooth by `objc_msgSend`, a new call or callback also in its two tables
   (`test_central` over stand-in classes; `test_central_names` holds the names to the framework, uses no
   radio). At the desk: `desk_lay_watch`. No test may start the helper: macOS asks the person.
+  Board through an ESP32-S3's ROM loader (`serial_bridge_t.rom` in `serial_ports.c`; its port is listed, never
+  listened to: opening can reset the chip): `rom_board.{h,c}` = the command, one open port from the first erase on
+  + report only behind the loader's last answer; `rom_command.{h,c}` = the ONE source of every byte sent (erases +
+  writes from the slot's row, registers by a named operation, negative test `rom_register_by_*_refused`);
+  `rom_answer.{h,c}` = frames read; `rom_words.c` = its words. Host call `set_lines` (DTR, RTS). Seam:
+  `write_board()` in `board.c`. Tests: `test_rom_board` (modeled loader, seeds `test_rom_board_seed_*`), fuzz target
+  `fuzz_rom_board` (whole command), findings `runtime/test/fuzz/rom_board/`; against the real ROM in the emulator
+  `make esp32s3-rom BUILD=DIR` (in `check-zephyr-esp32s3`; `rom_in_emulator.c` starts the emulator anew for each
+  reset, `tools/board/esp32s3_rom_suite.rb`; a load takes 3 s + 8 s of waiting for a report that no firmware there
+  gives). The emulator keeps nothing written to the RTC block's registers
+  (their values: `test_load` + the fuzz target). A board beside a silent known port is asked for (`is_doubtful`).
   Version (`0.1-dev` until the release) = `SMLM_RELEASE` in `runtime/CMakeLists.txt`,
   the one place: `smlm`'s words, each firmware's identity line, and from that line the
   names of the files to drag, derive from it. A release takes `-dev` off there; the pages

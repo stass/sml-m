@@ -18,6 +18,7 @@
 #include "board_lines.h"
 #include "board_work.h"
 #include "picotool.h"
+#include "rom_board.h"
 #include "serial_board.h"
 #include "sha256.h"
 #include "smlm_slot.h"
@@ -595,11 +596,20 @@ is_over(const board_t *b)
 	    !b->host->is_read(b->host->context));
 }
 
+/* A board that its chip's ROM loads has one port for a command (rom_board.h). */
+static bool
+has_one_port(const board_t *b)
+{
+	return (b->serial && b->where.bridge->rom);
+}
+
 static bool
 open_console(board_t *b)
 {
 	board_port_t ignored;
 
+	if (has_one_port(b))
+		return (b->port != -1);
 	return (b->serial ? serial_board_open(b) :
 	    b->host->open_console(b->host->context, &b->device, &ignored));
 }
@@ -640,11 +650,12 @@ open_again(board_t *b)
 		}
 		if (where == BOARD_RUNS && open_console(b))
 			return (true);
-		if (where == BOARD_FELL_BACK)
+		if (where == BOARD_FELL_BACK || has_one_port(b))
 			break;
 		b->host->sleep_ms(b->host->context, POLL_MS);
 	} while (board_now(b) < ends);
-	b->out->end = where == BOARD_RUNS ? BOARD_LOST : where;
+	/* Why its one port went is not known at once: a reset can take it too. */
+	b->out->end = where == BOARD_RUNS || has_one_port(b) ? BOARD_LOST : where;
 	return (false);
 }
 
@@ -771,7 +782,9 @@ hear_radio(board_t *b)
 	smlm_slot_report_t report = b->out->report;
 	bool heard = true, ended;
 
-	if (!b->out->program.bluetooth.asks || b->out->watch)
+	/* A look opens the port anew, and the chip with one port has no radio's word. */
+	if (!b->out->program.bluetooth.asks || b->out->watch ||
+	    has_one_port(b))
 		return;
 	if (!bluetooth_is_settled(&report.radio)) {
 		do {
@@ -842,6 +855,15 @@ usb_board_write(board_t *b)
 	return (done);
 }
 
+/* The whole command, by the way that the board's chip is loaded. */
+static bool
+write_board(board_t *b)
+{
+	if (!b->serial)
+		return (usb_board_write(b));
+	return (b->where.bridge->rom ? rom_board_write(b) : serial_board_write(b));
+}
+
 void
 board_write_slot(const board_host_t *host, const board_program_t *program,
     const char *which, board_outcome_t *out)
@@ -855,8 +877,7 @@ board_write_slot(const board_host_t *host, const board_program_t *program,
 		out->program = *program;
 		smlm_sha256(b.image, b.size, b.digest);
 	}
-	if (board_find(&b) && (b.serial ? serial_board_write(&b) :
-	    usb_board_write(&b)) && out->program.project != NULL)
+	if (board_find(&b) && write_board(&b) && out->program.project != NULL)
 		stay(&b);
 	host->ended(host->context, out);
 	/* Of a program that nobody stays with, or that has ended. */

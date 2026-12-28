@@ -9,9 +9,10 @@
  * attached to this computer, or removes the one there, hears from the
  * board's firmware what became of it, and for a project's program stays to hear
  * how it fares.  A board is an RP2040 or an RP2350 on USB, or one behind a serial
- * port whose firmware said so while smlm listened, or the watch over Bluetooth;
- * serial_board.h has the steps of a load over such a port or to the watch.  Those of
- * a chip on USB, each ending the command at its first failure:
+ * port whose firmware said so while smlm listened, an ESP32-S3 on its own serial
+ * port, or the watch over Bluetooth; serial_board.h and rom_board.h have the steps
+ * of a load over such a port or to the watch.  Those of a chip on USB, each ending
+ * the command at its first failure:
  *
  *  1. it is the only board, or the one of several that the person named
  *     (board_find.h); picotool is there and new enough;
@@ -115,6 +116,7 @@ typedef enum board_kind {
 	BOARD_KIND_NAMED,	/* it said who it is: identity */
 	BOARD_KIND_UNNAMED,	/* it runs something and did not say what */
 	BOARD_KIND_LOADER,	/* a chip in its loader */
+	BOARD_KIND_FAMILY,	/* an ESP32-S3 or a chip of its family */
 
 	/* This one smlm cannot load, so it is no choice. */
 	BOARD_KIND_OTHER,	/* it runs what has no way to a loader */
@@ -198,6 +200,8 @@ struct board_host {
 	int		(*open_watch)(void *context);
 	/* Why that program ended, once its port is closed. */
 	watch_end_t	(*watch_end)(void *context);
+	/* Sets the open port's two lines; false when it is gone. */
+	bool		(*set_lines)(void *context, int port, bool dtr, bool rts);
 	/* A number that no one can guess, or 0 where the system gives none. */
 	uint32_t	(*draw)(void *context);
 	int64_t		(*now_ms)(void *context);
@@ -287,6 +291,14 @@ typedef enum board_end {
 	BOARD_WATCH_SEVERAL,	/* more than one does */
 	BOARD_WATCH_GONE,	/* it was reached and answers no more */
 	BOARD_WATCH_FAILED,	/* the program ended by itself */
+	/* The loader in an ESP32-S3's ROM, or another chip on such a port. */
+	BOARD_UNOPENED,		/* the last of ports has the reason */
+	BOARD_OTHER_CHIP,	/* chip_number */
+	BOARD_RESTRICTED,	/* its loader neither reads nor sets it up */
+	BOARD_SEALED,		/* it takes signed or encrypted firmware alone */
+	BOARD_UNKNOWN,		/* this smlm has no board of the identity's name */
+	BOARD_START_UNSEEN,	/* written, and no report came on the port */
+	BOARD_STAYED_IN_LOADER,	/* written, and the loader answers still */
 
 	/* The slot was written, and the board did not say what it should. */
 	BOARD_NO_RESTART,
@@ -312,6 +324,18 @@ typedef enum board_end {
 	BOARD_INTERRUPTED,
 } board_end_t;
 
+/*
+ * What the slot holds as far as a load through a chip's ROM came; a command that has
+ * not come to a change leaves the earlier program, or none, as it was.
+ */
+typedef enum board_holds {
+	BOARD_HOLDS_EARLIER,
+	BOARD_HOLDS_EARLIER_OR_NONE,
+	BOARD_HOLDS_NONE,
+	BOARD_HOLDS_NEW_OR_NONE,
+	BOARD_HOLDS_NEW,
+} board_holds_t;
+
 #define	BOARD_REASON_BYTES	160
 
 /*
@@ -327,6 +351,9 @@ typedef enum board_end {
  * loader_waits says that its loader was heard waiting after a failure of the
  * firmware, and memory_failed that it could not write its memory.  ports are
  * the port_count serial ports on which no board was heard.
+ *
+ * rom: the board is loaded by its chip's ROM, holds says what the slot then holds, and
+ * chip_number is Espressif's of the chip that answered, 0 for one that did not say.
  *
  * boards are the board_count that the command found and can load, and others the
  * other_count that it cannot; the boards' names are looked for only where there is
@@ -349,6 +376,9 @@ struct board_outcome {
 	uint32_t		capacity;
 	bool			loader_waits;
 	bool			memory_failed;
+	bool			rom;
+	board_holds_t		holds;
+	uint32_t		chip_number;
 	size_t			port_count;
 	board_port_t		ports[SERIAL_PORTS_KEPT];
 	const char		*which;
@@ -375,6 +405,18 @@ void	board_write_slot(const board_host_t *host,
  */
 void	board_say_boards(FILE *to, const board_outcome_t *outcome, bool numbered,
     bool fitting);
+
+/*
+ * The boards that were found; and where one is known by its chip's family alone, the
+ * ports on which none was heard.
+ */
+void	board_say_all(FILE *to, const board_outcome_t *outcome, bool numbered);
+
+/*
+ * Writes that nothing on the serial port says SMLMicro, or why it did not open, and
+ * what to do about the latter.
+ */
+void	board_say_port(FILE *to, const board_port_t *port);
 
 /* Writes what found() tells. */
 void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,

@@ -38,6 +38,13 @@ static const serial_bridge_t	bridges[] = {
 	{ .vendor = 0x0D28, .product = 0x0204, .port = 0,
 	    .baud = SMLM_SLOT_NRF52833_CONSOLE_BAUD,
 	    .capacity = SMLM_SLOT_NRF52833_CAPACITY },
+	/*
+	 * The serial port that the ESP32-S3 has in hardware.  Its numbers are those of a
+	 * family of Espressif's chips, under whatever firmware.  The loader in the ROM
+	 * begins at this rate; the port takes any.
+	 */
+	{ .vendor = 0x303A, .product = 0x1001, .port = 0, .rom = true,
+	    .baud = 115200, .capacity = SMLM_SLOT_ESP32S3_CAPACITY },
 };
 
 const serial_bridge_t	serial_bridge_of_watch = {

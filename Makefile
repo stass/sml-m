@@ -1099,10 +1099,19 @@ ZEPHYR_ESP32S3_BOUNDED = app clock wake post float
 ESP32S3_ARCHIVES = $(abspath $(BUILD))/runtime/esp32s3
 .PHONY: zephyr-esp32s3-greeting zephyr-esp32s3-archives $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%)
 
-zephyr-esp32s3: zephyr-esp32s3-greeting $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%) board-host-smlm
+zephyr-esp32s3: zephyr-esp32s3-greeting esp32s3-rom $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%) board-host-smlm
 	$(RUBY) tools/board/zephyr_esp32s3_suite.rb --external '$(abspath $(BUILD))/external' \
 	    --firmware '$(BUILD)/zephyr-esp32s3' --logs '$(BUILD)/zephyr-esp32s3/logs' \
 	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' --cases '$(ZEPHYR_ESP32S3_CASES)'
+
+# smlm's load and stop against the loader in the chip's ROM, in that emulator
+# (tools/board/esp32s3_rom_suite.rb).
+.PHONY: esp32s3-rom
+esp32s3-rom: board-host-smlm
+	$(CMAKE) --build '$(BUILD)/runtime/board-host' --target rom_in_emulator
+	$(RUBY) tools/board/esp32s3_rom_suite.rb --external '$(abspath $(BUILD))/external' \
+	    --program '$(abspath $(BUILD))/runtime/board-host/rom_in_emulator' \
+	    --logs '$(BUILD)/zephyr-esp32s3/logs'
 
 zephyr-esp32s3-greeting:
 	$(RUBY) tools/zephyr/esp32s3.rb --external '$(abspath $(BUILD))/external' \

@@ -28,7 +28,9 @@
  * which of its serial ports does, from 0 in the order of their interfaces'
  * numbers; baud is the console's rate, and capacity the longest image that the slot
  * of the board's chip holds.  leaves: the port is the board's own, so it goes from
- * the bus at each of its resets and comes back as another attachment.
+ * the bus at each of its resets and comes back as another attachment.  rom: it is the
+ * port of an ESP32-S3 or a chip of its family, whose lines reset the chip into the
+ * loader in its ROM, and which nothing opens before the board is chosen.
  */
 typedef struct serial_bridge serial_bridge_t;
 
@@ -37,6 +39,7 @@ struct serial_bridge {
 	uint16_t	product;
 	uint8_t		port;
 	bool		leaves;
+	bool		rom;
 	uint32_t	baud;
 	uint32_t	capacity;
 };

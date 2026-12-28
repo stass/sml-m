@@ -84,7 +84,7 @@ Links point to pinned repository snapshots. They were carried over from draft 0.
 
 **Identifiers made from names · standard, no source used** — An identifier that a project file does not state is the name-based UUID of RFC 9562 [R8], which the compiler computes from the names of the service and of the characteristic (section 31, "Identifiers and the description").
 
-**The protocol of the ESP32-S3's ROM loader · protocol, no source used** — `smlm` speaks the loader in the chip's ROM itself (section 33). The frames and commands are Espressif's, taken as facts from the document of their `esptool` [H64], which is under the GPL: no code of the tool is copied, linked or run by `smlm`. Of the protocol `smlm` builds a closed set of commands, and no write of a register by address.
+**The protocol of the ESP32-S3's ROM loader · protocol, no source used** — `smlm` speaks the loader in the chip's ROM itself (section 33). The frames and commands are Espressif's, taken as facts from the document of their `esptool` [H64], which is under the GPL: no code of the tool is copied, linked or run by `smlm`. The number of the command that reads flash and the flags of the chip's answer come from their `esp-serial-flasher` [H103], as facts. Of the protocol `smlm` builds a closed set of commands, and no write of a register by address.
 
 **Zephyr on the ESP32-S3, with Espressif's module · linked by the Zephyr port, never imported** — Apache-2.0, pinned external inputs of that port's build [H62] (section 33). The firmware links the kernel, the drivers and the module's register helpers beside the runtime's archive, and takes arithmetic on doubles from routines in the chip's ROM. Without the radio it links no library that comes without source.
 

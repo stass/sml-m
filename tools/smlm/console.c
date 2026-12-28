@@ -144,6 +144,19 @@ console_open_port(const char *path, uint32_t baud)
 	return (fd);
 }
 
+bool
+console_set_lines(int fd, bool dtr, bool rts)
+{
+	const int lines = (dtr ? TIOCM_DTR : 0) | (rts ? TIOCM_RTS : 0);
+	int now;
+
+	/* In one request, or a state between two would reset the chip. */
+	if (ioctl(fd, TIOCMGET, &now) == -1)
+		return (false);
+	now = (now & ~(TIOCM_DTR | TIOCM_RTS)) | lines;
+	return (ioctl(fd, TIOCMSET, &now) == 0);
+}
+
 static int64_t
 clock_ms(void)
 {

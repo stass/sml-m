@@ -1,0 +1,14 @@
+item(id: :smlm_rom_commands_by_convention, title: "Only rom_command.c builds a command for the ESP32-S3's loader, and nothing refuses another", severity: :low) {
+  tag(name: :tooling).
+  tag(name: :portability).
+  body(text: """
+    rom_command_t (tools/smlm/rom_command.h) has its bytes in the open, since the dialogue holds
+    one without an allocation, and the host's write_port() takes any bytes. An address of a
+    register does not compile where an operation is due, but a command that is filled by hand
+    does. Every command of smlm's is built in rom_command.c today, and the fuzz target refuses
+    any other that its stand-in is sent.
+
+    A check of the build that no other file of tools/smlm writes the members, or a type whose
+    members only that file knows with its size stated, would make the rule hold by itself.
+  """).
+}

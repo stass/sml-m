@@ -1,0 +1,20 @@
+item(id: :smlm_asks_beside_a_chip_of_the_family, title: "A board with any chip of the ESP32-S3's family makes smlm ask which board is meant", severity: :medium) {
+  tag(name: :tooling).
+  tag(name: :portability).
+  body(text: """
+    The serial port that the ESP32-S3 has in hardware carries numbers that a family of
+    Espressif's chips shares, under whatever firmware. smlm lists each such port as a board and
+    opens none before it is chosen, since opening one can reset its chip. So a board with an
+    ESP32-C3 beside a KB2040 makes smlm run ask at a terminal, and ends a script that names no
+    board, though only one of the two can be loaded. As the only board such a chip is reset once
+    before smlm says that it does not load it.
+
+    The board suites start smlm without --board (tools/board/rp2040_ready_suite.rb,
+    nrf54l15_ready_suite.rb), so with an ESP32-S3 on the same computer their commands end with
+    the list. They have to name their board before one is attached there.
+
+    To settle on a desk with such boards (plan E1.9): whether the device says more of itself on
+    the bus, as the chip's revision or a serial number of a known form, by which the chips that
+    smlm cannot load would be passed over.
+  """).
+}

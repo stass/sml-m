@@ -466,7 +466,8 @@ if(NOT CMAKE_CROSSCOMPILING)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
 	    board_find.c board_lines.c board_words.c console.c fault_words.c heap_words.c
 	    new_project.c own_path.c
-	    picotool.c program_words.c project.c serial_board.c serial_ports.c
+	    picotool.c program_words.c project.c rom_answer.c rom_board.c
+	    rom_command.c rom_words.c serial_board.c serial_ports.c
 	    source_map.c tool_run.c usb_text.c watch_port.c watch_words.c
 	    ${smlm_usb_devices})
 		target_sources(smlm_board PRIVATE
@@ -526,6 +527,12 @@ if(NOT CMAKE_CROSSCOMPILING)
 	if(TARGET smlm-bluetooth)
 		add_dependencies(smlm smlm-bluetooth)
 	endif()
+
+	# smlm's load of an ESP32-S3 against the chip's own ROM, in an emulator that
+	# the caller names.
+	add_executable(rom_in_emulator EXCLUDE_FROM_ALL
+	    ${smlm_root}/tools/smlm/test/rom_in_emulator.c)
+	target_link_libraries(rom_in_emulator PRIVATE smlm_board)
 endif()
 
 if(SMLM_HOST_TESTS)
@@ -585,6 +592,15 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "SMLM_FUZZ_SERIAL_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/serial_board\"")
 	add_test(NAME test_serial_board COMMAND ${CMAKE_COMMAND} -E env
 	    TMPDIR=/nonexistent $<TARGET_FILE:test_serial_board>)
+	# The same through the loader in an ESP32-S3's ROM: a desk with two modeled chips.
+	add_executable(test_rom_board
+	    ${smlm_root}/tools/smlm/test/test_rom_board.c)
+	target_include_directories(test_rom_board PRIVATE test)
+	target_link_libraries(test_rom_board PRIVATE smlm_fuzz_rom_board smlm_board
+	    smlm_unit)
+	target_compile_definitions(test_rom_board PRIVATE
+	    "SMLM_FUZZ_ROM_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/rom_board\"")
+	add_test(NAME test_rom_board COMMAND test_rom_board)
 	add_executable(test_project ${smlm_root}/tools/smlm/test/test_project.c)
 	target_include_directories(test_project PRIVATE test)
 	target_link_libraries(test_project PRIVATE smlm_board smlm_unit)
@@ -616,7 +632,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	add_test(NAME test_board_tools COMMAND test_board_tools)
 	if(SMLM_SANITIZE)
 		set_tests_properties(test_bluetooth_words test_board
-		    test_board_tools test_project test_serial_board PROPERTIES
+		    test_board_tools test_project test_rom_board test_serial_board PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")
 	endif()
 
@@ -718,6 +734,38 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		add_test(NAME ${name} COMMAND ${name} ${case})
 		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 		    "FAIL ${case}: .*${test}\\.c:[0-9]+: ${check}")
+		if(SMLM_SANITIZE)
+			set_tests_properties(${name} PROPERTIES
+			    ENVIRONMENT "${sanitizer_env}")
+		endif()
+	endforeach()
+
+	# The seeded faults of a load through an ESP32-S3's ROM, built and judged alike:
+	# the image written before the header's erase, an answer of another command
+	# taken, a board looked for again after an erase, and a report from before the
+	# loader's last answer taken.
+	foreach(seed_case IN ITEMS
+	    "image_before_erase|test_power_everywhere|slot_of"
+	    "any_answer|test_stale_answers|run.SMALL. is [0-9]+, expected"
+	    "looks_again|test_lost_for_good|run.SMALL. is [0-9]+, expected"
+	    "early_report|test_early_report|run.SMALL. is [0-9]+, expected")
+		string(REPLACE "|" ";" seed_case "${seed_case}")
+		list(GET seed_case 0 seed)
+		list(GET seed_case 1 case)
+		list(GET seed_case 2 check)
+		string(TOUPPER "${seed}" seed_macro)
+		set(name test_rom_board_seed_${seed})
+		add_executable(${name} ${smlm_root}/tools/smlm/test/test_rom_board.c
+		    ${smlm_root}/tools/smlm/rom_board.c)
+		target_include_directories(${name} PRIVATE test)
+		target_link_libraries(${name} PRIVATE smlm_fuzz_rom_board smlm_board
+		    smlm_unit)
+		target_compile_definitions(${name} PRIVATE
+		    SMLM_BOARD_SEED_${seed_macro}
+		    "SMLM_FUZZ_ROM_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/rom_board\"")
+		add_test(NAME ${name} COMMAND ${name} ${case})
+		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+		    "FAIL ${case}: .*test_rom_board\\.c:[0-9]+: ${check}")
 		if(SMLM_SANITIZE)
 			set_tests_properties(${name} PROPERTIES
 			    ENVIRONMENT "${sanitizer_env}")

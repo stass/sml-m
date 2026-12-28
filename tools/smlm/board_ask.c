@@ -97,8 +97,7 @@ board_ask(int from, FILE *to, const board_outcome_t *o,
 	if (!isatty(from) || !isatty(fileno(to)))
 		return (BOARD_NOBODY_ASKED);
 	(void)tcflush(from, TCIFLUSH);
-	fprintf(to, "%zu boards found:\n", o->board_count);
-	board_say_boards(to, o, true, false);
+	board_say_all(to, o, true);
 	fputs("Which one? Type its number, or only Return to change none: ", to);
 	for (;;) {
 		(void)fflush(to);

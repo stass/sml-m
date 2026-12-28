@@ -36,4 +36,7 @@ bool	console_write(int fd, const uint8_t *bytes, size_t count, int within_ms);
  */
 int	console_read(int fd, uint8_t *bytes, size_t room, int wait_ms);
 
+/* Sets the lines DTR and RTS of an open port; false when it is gone. */
+bool	console_set_lines(int fd, bool dtr, bool rts);
+
 #endif /* !SMLM_CONSOLE_H */

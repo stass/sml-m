@@ -60,6 +60,22 @@ add_test(NAME shared_words_lock_free_refuse_port COMMAND ${CMAKE_COMMAND}
     "-DEXPECT=lock-free, or the port's access functions"
     -P ${CMAKE_CURRENT_SOURCE_DIR}/expect_compile_error.cmake)
 
+# The registers of an ESP32-S3 that smlm can have its ROM write are those of the
+# operations that rom_command.h names: neither an address nor an operation that is
+# made elsewhere compiles.
+foreach(seed_case IN ITEMS "ADDRESS|integer to pointer conversion"
+    "OPERATION|incomplete type")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 expect)
+	string(TOLOWER "${seed}" seed_name)
+	add_test(NAME rom_register_by_${seed_name}_refused COMMAND ${CMAKE_COMMAND}
+	    "-DCOMMAND=${syntax_check}|-DSEED_${seed}|-I${smlm_root}/tools/smlm|-I${PROJECT_SOURCE_DIR}/src|-I${PROJECT_SOURCE_DIR}/include|-I${smlm_tables_dir}"
+	    -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/seed_rom_register.c
+	    "-DEXPECT=${expect}"
+	    -P ${CMAKE_CURRENT_SOURCE_DIR}/expect_compile_error.cmake)
+endforeach()
+
 # Admitted code is made by admission alone, a process by the interpreter
 # alone, and the object memory (object.h) by object.c alone, whose
 # accesses the interpreter inlines: outside admission.c, interp.c and
@@ -2175,6 +2191,11 @@ add_library(smlm_fuzz_serial_board STATIC fuzz_serial_board.c line_checks.c)
 target_include_directories(smlm_fuzz_serial_board PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_serial_board PUBLIC smlm_board)
+add_library(smlm_fuzz_rom_board STATIC fuzz_rom_board.c)
+target_include_directories(smlm_fuzz_rom_board PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(smlm_fuzz_rom_board PUBLIC smlm_board)
+add_executable(fuzz_rom_board_seeds fuzz_rom_board_seeds.c)
 add_executable(fuzz_serial_board_seeds fuzz_serial_board_seeds.c)
 target_link_libraries(fuzz_serial_board_seeds PRIVATE smlm_fuzz_serial_board)
 
@@ -3902,6 +3923,10 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_board_text PRIVATE smlm_board)
 	target_link_options(fuzz_board_text PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_rom_board fuzz_rom_board.c)
+	target_link_libraries(fuzz_rom_board PRIVATE smlm_board)
+	target_link_options(fuzz_rom_board PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_serial_board fuzz_serial_board.c line_checks.c)
 	target_link_libraries(fuzz_serial_board PRIVATE smlm_board)
 	target_link_options(fuzz_serial_board PRIVATE -fsanitize=fuzzer)
@@ -3961,6 +3986,7 @@ if(SMLM_FUZZER)
 	        --fuzz button_loader:$<TARGET_FILE:fuzz_button_loader>:$<TARGET_FILE:fuzz_button_loader_seeds>
 	        --fuzz board_text:$<TARGET_FILE:fuzz_board_text>:$<TARGET_FILE:fuzz_board_text_seeds>
 	        --fuzz serial_board:$<TARGET_FILE:fuzz_serial_board>:$<TARGET_FILE:fuzz_serial_board_seeds>
+	        --fuzz rom_board:$<TARGET_FILE:fuzz_rom_board>:$<TARGET_FILE:fuzz_rom_board_seeds>
 	        --fuzz schemas:$<TARGET_FILE:fuzz_schemas>:$<TARGET_FILE:fuzz_schemas_seeds>
 	        --fuzz needs:$<TARGET_FILE:fuzz_needs>:$<TARGET_FILE:fuzz_needs_seeds>
 	        --fuzz tables:$<TARGET_FILE:fuzz_tables>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_tables_seeds
@@ -3978,6 +4004,7 @@ if(SMLM_FUZZER)
 	    fuzz_button_loader fuzz_button_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds
 	    fuzz_serial_board fuzz_serial_board_seeds
+	    fuzz_rom_board fuzz_rom_board_seeds
 	    fuzz_schemas fuzz_schemas_seeds fuzz_needs fuzz_needs_seeds
 	    fuzz_tables
 	    fuzz_messages fuzz_decode fuzz_characteristic

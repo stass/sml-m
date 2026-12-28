@@ -210,6 +210,13 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 	return (console_write(port, bytes, count, WRITE_MS));
 }
 
+static bool
+set_lines(void *context, int port, bool dtr, bool rts)
+{
+	(void)context;
+	return (console_set_lines(port, dtr, rts));
+}
+
 static void
 close_port(void *context, int port)
 {
@@ -483,6 +490,7 @@ work(computer_t *c, const board_program_t *program, const char *which)
 		.close_port = close_port,
 		.open_watch = open_watch,
 		.watch_end = watch_end,
+		.set_lines = set_lines,
 		.draw = draw,
 		.now_ms = now_ms,
 		.sleep_ms = sleep_ms,

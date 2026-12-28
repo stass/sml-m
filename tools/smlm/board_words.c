@@ -15,6 +15,7 @@
 
 #include "board.h"
 #include "picotool.h"
+#include "rom_board.h"
 #include "section_file.h"
 #include "watch_words.h"
 
@@ -69,12 +70,8 @@ say_tool(FILE *to, const board_outcome_t *o)
 	}
 }
 
-/*
- * A serial port that said nothing, or why it did not open, and what to do about
- * the latter.
- */
-static void
-say_port(FILE *to, const board_port_t *port)
+void
+board_say_port(FILE *to, const board_port_t *port)
 {
 	fputs("The serial port ", to);
 	put(to, port->path_untrusted);
@@ -130,6 +127,9 @@ say_seen(FILE *to, const board_seen_t *seen)
 	case BOARD_KIND_LOADER:
 		fprintf(to, "%s in its loader\n", seen->chip->name);
 		break;
+	case BOARD_KIND_FAMILY:
+		fputs("an ESP32-S3, or another chip of its family\n", to);
+		break;
 	case BOARD_KIND_OTHER:
 		fputs("a board that runs something else\n", to);
 		break;
@@ -153,7 +153,7 @@ board_say_boards(FILE *to, const board_outcome_t *o, bool numbered,
 	for (size_t i = 0; i < o->board_count; i++) {
 		seen = &o->boards[i];
 		if (seen->port.error != 0 && (!fitting || seen->fits))
-			say_port(to, &seen->port);
+			board_say_port(to, &seen->port);
 	}
 	if (fitting || o->other_count == 0)
 		return;
@@ -164,6 +164,21 @@ board_say_boards(FILE *to, const board_outcome_t *o, bool numbered,
 	}
 }
 
+void
+board_say_all(FILE *to, const board_outcome_t *o, bool numbered)
+{
+	bool doubtful = false;
+
+	fprintf(to, "%zu board%s found:\n", o->board_count,
+	    o->board_count == 1 ? "" : "s");
+	board_say_boards(to, o, numbered, false);
+	for (size_t i = 0; i < o->board_count; i++)
+		doubtful = doubtful || o->boards[i].kind == BOARD_KIND_FAMILY;
+	/* The board that is meant may be on one of them, and none of the listed. */
+	for (size_t i = 0; i < o->port_count && doubtful; i++)
+		board_say_port(to, &o->ports[i]);
+}
+
 /* The serial ports on which no board was heard, and what to do about each. */
 static void
 say_ports(FILE *to, const board_outcome_t *o)
@@ -171,7 +186,7 @@ say_ports(FILE *to, const board_outcome_t *o)
 	bool silent = false;
 
 	for (size_t i = 0; i < o->port_count; i++) {
-		say_port(to, &o->ports[i]);
+		board_say_port(to, &o->ports[i]);
 		silent = silent || o->ports[i].error == 0;
 	}
 	if (silent)
@@ -302,8 +317,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    "written.\n", to);
 		return;
 	case BOARD_SEVERAL:
-		fprintf(to, "%zu boards found:\n", o->board_count);
-		board_say_boards(to, o, false, false);
+		board_say_all(to, o, false);
 		fputs("Name the one you mean: --board and a part of its name, "
 		    "its port or its USB place. Nothing was written.\n", to);
 		return;
@@ -462,6 +476,15 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		fputs("The board still holds a program. ", to);
 		say_unknown(to, o);
 		return;
+	/* Of a load through a chip's ROM, whose words are its own. */
+	case BOARD_UNOPENED:
+	case BOARD_OTHER_CHIP:
+	case BOARD_RESTRICTED:
+	case BOARD_SEALED:
+	case BOARD_UNKNOWN:
+	case BOARD_START_UNSEEN:
+	case BOARD_STAYED_IN_LOADER:
+		return;
 	case BOARD_LEFT:
 		fputs("\nThe program runs on. To stop it: smlm stop\n", to);
 		return;
@@ -497,6 +520,8 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 void
 board_say(FILE *to, const board_outcome_t *o, const char *release)
 {
+	if (o->rom && rom_board_say(to, o))
+		return;
 	say_end(to, o, release);
 	if (o->in_loader && o->serial)
 		fputs("If the board's earlier program does not run, unplug the "

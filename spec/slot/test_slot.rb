@@ -194,6 +194,15 @@ class TestSlot < Minitest::Test
     end
   end
 
+  # The one layout of the ESP32-S3 also holds on a board with a larger flash and
+  # either of the flash's modes.
+  def test_a_larger_flash_fits
+    %i[dio qio].each do |mode|
+      row = "esp32s3_board(name: :larger, words: \"A larger board\", flash_bytes: 0x1000000, mode: :#{mode})."
+      assert_findings [], PROGRAM.database.with(text: row)
+    end
+  end
+
   def test_case_faults
     CASE_FAULTS.each do |from, (to, findings)|
       assert_findings findings, cases([[from, to]])
