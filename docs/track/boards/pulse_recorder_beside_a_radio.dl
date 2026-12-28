@@ -24,8 +24,8 @@ item(id: :pulse_recorder_beside_a_radio, title: "Nordic's chips have a measured 
     radio's handlers 16 % of the turns broke on the micro:bit and 15 % on the PDK while they
     advertised, and 8 % in a connection (micro:bit). In front of them none of more than eleven
     million changes was lost.
-    The board's texts and a write-up are for the records repository, to be cited here by path
-    and commit.
+    The boards' texts and the write-up:
+    records:measurements/2026-12-28-timed-pulses-on-nordics-chips.md@eccf10e.
     Not measured: the nRF52840, whose firmwares are built (dongle_pulses, dongle_pulses_radio)
     and wait for a hand on the board's button; the nRF54L15 in a connection; a pulse and an
     answer of another pad in one turn, which needs a wire; the sampler beside an SPI bus or a
