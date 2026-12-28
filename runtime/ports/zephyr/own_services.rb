@@ -7,9 +7,9 @@
 # specification keeps from an image, for the place that it has there.  An image could
 # otherwise state one a second time, and a phone would take it for the firmware's.
 # The characteristic that says that a table can change and the table's digest must be
-# there.
+# there; --without-digest is for a firmware that has no room for the second.
 #
-#   ruby own_services.rb ELF
+#   ruby own_services.rb [--without-digest] ELF
 #
 # The rows are read from the image as Zephyr's structures have them on a 32-bit core.
 
@@ -27,6 +27,7 @@ module OwnServices
   SERVICE = 0x2800
   CHARACTERISTIC = 0x2803
   NEEDED = %i[service_changed table_digest].freeze
+  WITHOUT_DIGEST = "--without-digest"
 
   Found = Data.define(:place, :number) do
     def to_s = "#{place} #{number ? format('%04X', number) : 'of 16 bytes'}"
@@ -58,20 +59,22 @@ module OwnServices
     end
   end
 
-  def findings(found, kept)
+  def findings(found, kept, needed)
     names = found.to_h do |f|
       [f, kept.find { |k| f.number&.between?(k.first, k.last) && k.public_send(f.place) == 1 }&.name]
     end
     names.select { |_, name| name.nil? }.map { |f, _| "#{f} is not kept from an image" } +
-      (NEEDED - names.values).map { "no #{_1}" }
+      (needed - names.values).map { "no #{_1}" }
   end
 
   def main(argv)
-    raise ArgumentError, "usage: own_services.rb ELF" unless argv.size == 1
+    elf, *rest = argv - [WITHOUT_DIGEST]
+    raise ArgumentError, "usage: own_services.rb [#{WITHOUT_DIGEST}] ELF" unless elf && rest.empty?
 
     kept = Strata.program(files: [SPEC]).database(text: "").check!.rows(:kept)
-    found = all(StackBound::Elf.new(File.binread(argv.first), code: %w[text]))
-    findings(found, kept).each { warn "own_services: #{_1}" }.then do |wrong|
+    found = all(StackBound::Elf.new(File.binread(elf), code: %w[text]))
+    needed = argv.include?(WITHOUT_DIGEST) ? NEEDED - [:table_digest] : NEEDED
+    findings(found, kept, needed).each { warn "own_services: #{_1}" }.then do |wrong|
       puts "own services: #{found.join(', ')}"
       wrong.empty? ? 0 : 1
     end

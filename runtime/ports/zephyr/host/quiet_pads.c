@@ -60,7 +60,7 @@ smlm_zephyr_pin_forget(uint32_t pin)
 	(void)pin;
 }
 
-#ifdef CONFIG_SOC_NRF54L15
+#if defined(CONFIG_SOC_NRF54L15) || defined(CONFIG_BOARD_BANGLEJS2)
 uint32_t
 smlm_zephyr_analog_count(uint32_t input)
 {

@@ -130,7 +130,7 @@ A part has one name: that of its maker's programmers [H92, `boards/Bangle.js2.md
 | `CHARGING` | `Pin.input`, with the pull up alone | Low while the watch charges |
 | `BATTERY` | `Analog.input` | `Analog.microvolts` answers the battery's voltage: the full scale has the board's divider of four, and the sampling time is the converter's longest, for the divider's 750 kilohms |
 
-The motor and the backlight stop with their holder, as the Dongle's LEDs do (section 32): each end leaves the part off, by a pad driven low.
+The motor and the backlight stop with their holder, as the Dongle's LEDs do (section 32): each end leaves the part off, by a pad driven low, so their entries admit the ends `low` and `release` alone.
 
 Every other pad is left out, and so out of every program's reach: the screen's, the external flash's, the sensors', the debug port's, the antenna's, the reset pin's and the crystal's. Two sensors on I2C are a later row, once the fitted parts are known: the maker lists two pressure parts at one address.
 

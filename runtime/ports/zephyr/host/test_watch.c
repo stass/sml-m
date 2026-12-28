@@ -71,7 +71,7 @@ static struct {
 	int64_t		ended_at;	/* in milliseconds of the last start */
 	bool		fed_at_end;	/* in the very pass in which it ended */
 	uint32_t	buzzes;
-	uint32_t	changes;	/* of the LED's level */
+	uint32_t	runs;		/* of the motor, by the program */
 	uint32_t	number;		/* of the last load start */
 	/* What the last whole report of a program said. */
 	bool		result;
@@ -262,9 +262,8 @@ smlm_zephyr_arena(void)
 void
 smlm_zephyr_pin_drive(uint32_t pin, bool high)
 {
-	(void)high;
-	if (pin == SMLM_ZEPHYR_LD1)
-		world->changes++;
+	if (pin == SMLM_BANGLEJS2_MOTOR && high)
+		world->runs++;
 }
 
 smlm_image_t
@@ -441,7 +440,7 @@ start_board(bool (*of)(void))
 		    GPIO_PIN_CNF_PULL_Pullup << GPIO_PIN_CNF_PULL_Pos;
 		memcpy(smlm_zephyr_mark(), world->mark, sizeof(world->mark));
 		CHECK(smlm_zephyr_slot_write(0, world->slot, SLOT_BYTES));
-		world->buzzes = world->changes = world->reports = 0;
+		world->buzzes = world->runs = world->reports = 0;
 		world->none = world->present = world->result = false;
 		smlm_zephyr_main();
 	}
@@ -736,7 +735,7 @@ static bool
 runs_its_own(void)
 {
 	CHECK(hold(0) == SATISFIED);
-	return (!has_programs || world->changes >= 2);
+	return (!has_programs || world->runs >= 2);
 }
 
 static bool
@@ -758,7 +757,7 @@ test_starts(uint32_t variant)
 	CHECK(start_board(listen) == SATISFIED);
 	/* The report is the slot's, also of a program that was refused. */
 	CHECK(world->result && world->present && !world->none);
-	CHECK(world->changes == 0 || has_programs);
+	CHECK(world->runs == 0 || has_programs);
 	CHECK(!has_programs || world->app);
 	CHECK(!is_marked());
 	/* No console, and no radio that the program did not ask for. */
@@ -777,7 +776,7 @@ test_starts(uint32_t variant)
 	do_load(scrap, 1000, 20);
 	world->slot[UNIT] ^= 1;
 	CHECK(start_board(listen) == SATISFIED);
-	CHECK(world->present && world->damaged && world->changes == 0);
+	CHECK(world->present && world->damaged && world->runs == 0);
 }
 
 /* Pieces of every size, from a byte to more than a line of the most bytes has. */

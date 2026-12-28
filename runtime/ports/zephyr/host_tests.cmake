@@ -221,6 +221,37 @@ target_link_libraries(zephyr_microbit PRIVATE smlmicro smlm_tables smlm_kinds
     smlm_bus smlm_slot)
 add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
 
+# The Bangle.js 2's table, and its firmware's own program over it, whose image is the
+# compiler's, so make app-images runs that part.  The seeds: a sign at another pad; and a
+# motor that an end leaves on.
+foreach(seed_case IN ITEMS "" "_seed_pad_beside|the part's pad"
+    "_seed_motor_runs_on|off behind its end")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name zephyr_banglejs2_table${seed})
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_banglejs2_table.c
+	    ${smlm_zephyr_dir}/app.c ${smlm_zephyr_dir}/port.c
+	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/pwm.c
+	    ${smlm_zephyr_dir}/analog.c ${smlm_zephyr_dir}/banglejs2/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
+	    ${smlm_zephyr_no_temperature})
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/banglejs2 ${smlm_zephyr_dir}/glue/boards
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/readymade)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_slot)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		string(TOUPPER "SMLM_ZEPHYR${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "line [0-9]+: .*${seed_case}")
+	endif()
+endforeach()
+
 # The I2C buses, from their entries' state to Nordic's controller: the cases of every
 # I2C driver, on each bus.  The seeds: a transfer without an end where no stop can come;
 # a stop before every byte is through taken for a whole transfer; a data line that is
@@ -309,10 +340,9 @@ smlm_zephyr_ready_test(zephyr_ready_microbit microbit CONFIG_SOC_NRF52833
     micro:bit-V2)
 find_package(Threads REQUIRED)
 # The firmware of the board whose slot is RAM and whose console is Bluetooth's, whole, over
-# the table of the Dongle, whose chip it has: a hand, a computer and Zephyr's host are the
-# test's.  The seeds: the slot read in a start that no load ended, the row that takes bytes
-# in the table of a start that runs a program, and a transfer that a second link goes on
-# with.
+# its table: a hand, a computer and Zephyr's host are the test's.  The seeds: the slot read
+# in a start that no load ended, the row that takes bytes in the table of a start that runs
+# a program, and a transfer that a second link goes on with.
 function(smlm_zephyr_watch_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_watch.c
 	    ${smlm_zephyr_dir}/host/radio_script.c ${smlm_zephyr_dir}/host/quiet_pads.c
@@ -324,7 +354,8 @@ function(smlm_zephyr_watch_test name)
 	    ${smlm_zephyr_dir}/glue/bluetooth.c
 	    ${smlm_zephyr_dir}/glue/boards/banglejs2_ready.c
 	    ${smlm_zephyr_dir}/glue/boards/banglejs2_feed.c
-	    ${smlm_zephyr_dir}/nrf52840dongle/board.c
+	    ${smlm_zephyr_dir}/analog.c ${smlm_zephyr_dir}/banglejs2/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
@@ -343,7 +374,7 @@ function(smlm_zephyr_watch_test name)
 	target_include_directories(${name} BEFORE PRIVATE
 	    ${smlm_banglejs2_tables_dir} ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/glue ${smlm_zephyr_dir}/glue/boards
-	    ${smlm_zephyr_dir}/nrf52840dongle
+	    ${smlm_zephyr_dir}/banglejs2
 	    ${PROJECT_SOURCE_DIR}/ports/bluetooth ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/test)
@@ -571,7 +602,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

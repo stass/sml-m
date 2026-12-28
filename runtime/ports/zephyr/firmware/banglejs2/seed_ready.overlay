@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * What the Bangle.js 2's ready-made firmware must not ask for: a second pad for the
+ * backlight's unit, which is the button's, and the watchdog for Zephyr's driver.
+ */
+
+&backlight_default {
+	group2 {
+		psels = <NRF_PSEL(PWM_OUT1, 0, 17)>;
+	};
+};
+
+&wdt0 {
+	status = "okay";
+};

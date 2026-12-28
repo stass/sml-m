@@ -4969,11 +4969,18 @@ Run from repo root.
   `zephyr_banglejs2` over `host/fake_banglejs2.h`. Checks of each linked file + resolved devicetree:
   `zephyr/banglejs2_{code,tree}.rb`; a new trial firmware or the ready-made one runs both. Programs +
   seeds `zephyr/firmware/banglejs2/`.
-  Room: 232 KiB. The ready-made firmware links `libsmlmicro_watch` + `libsmlm_watch_lines` (`cortex-m4f/app.cmake`)
+  Ready-made firmware: `make zephyr-banglejs2-ready BUILD=DIR` -> `BUILD/zephyr/banglejs2_ready.elf`, held to both
+  checks, its own services (`own_services.rb --without-digest`) + the stack bound; `-ready-refused` = its
+  seeds (Zephyr's flash + watchdog drivers, a unit on the button's pad); `-linked-ready` = no check, for a package.
+  Table `zephyr/banglejs2/` (names BTN, VIBRATE, BACKLIGHT, CHARGING, BATTERY, TEMPERATURE; ctest
+  `zephyr_banglejs2_table`), devicetree + arena (what the link leaves: a RAM overflow = lower it)
+  `firmware/ready/boards/banglejs2_nrf52840.*`, held to the table by `glue/boards/banglejs2_parts.c`; its own program
+  `runtime/test/device_apps/banglejs2/buzz.sml`.
+  Room: 232 KiB. It links `libsmlmicro_watch` + `libsmlm_watch_lines` (`cortex-m4f/app.cmake`)
   for `libsmlmicro` + `libsmlm_slot` + `libsmlm_run_lines`, its port archive built `-Oz`, over `firmware/bluetooth.conf`
   + `firmware/banglejs2.conf` in that order (`EXTRA_CONF_FILE`, behind a board's own `.conf`). Too large: sum
   `zephyr.map` by archive; a file grown by unwind tables (`.ARM.exidx`) = `CONFIG_ARCH_STACKWALK` on. `-Oz` keeps small
-  functions apart that take a callback: each indirect call wants its line in a `stack_targets_*.txt`.
+  functions apart that take a callback: each indirect call wants its line in `stack_targets_banglejs2.txt`.
   Rehearsal of its way back on an nRF52840 Dongle: `make zephyr-rehearsal BUILD=DIR` (one:
   `-hangs`, `-button`, `-flash`, `-clock`, each also `_seed`) -> `BUILD/zephyr/rehearsal_NAME.hex` for
   Nordic's Programmer = first stage at 0x1000 (stands for the maker's loader) + firmware at 0x2000

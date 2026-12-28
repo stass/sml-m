@@ -7,16 +7,18 @@
 # Runs the test of the Zephyr port's ready-made firmware, and its seeds, of which
 # each fails at the check that it is there for.
 #
-#   ruby test_ready.rb DIRECTORY ARENA_BYTES BLINK NOTHING LAMP BLINK NOTHING LAMP BLINK NOTHING LAMP
+#   ruby test_ready.rb DIRECTORY ARENA_BYTES BLINK NOTHING LAMP BLINK NOTHING LAMP BLINK NOTHING LAMP \
+#       BLINK NOTHING ARENA_BYTES
 #
 # Three images for each board, of which the last has a phone's lamp: the nRF52840
-# Dongle's, the nRF54L15-PDK's and the micro:bit V2's.
+# Dongle's, the nRF54L15-PDK's and the micro:bit V2's; and two for the Bangle.js 2, with
+# its own arena's bytes.
 
 require "minitest/autorun"
 require "open3"
 
-PROGRAMS, ARENA_BYTES, *IMAGES = ARGV.shift(11)
-DONGLE, PDK, MICROBIT = IMAGES.each_slice(3).to_a
+PROGRAMS, ARENA_BYTES, *IMAGES = ARGV.shift(14)
+DONGLE, PDK, MICROBIT, BANGLEJS2 = IMAGES.each_slice(3).to_a
 
 class TestReady < Minitest::Test
   def run_firmware(name, images = DONGLE) = Open3.capture2e(File.join(PROGRAMS, name), *images, ARENA_BYTES)
@@ -37,8 +39,8 @@ class TestReady < Minitest::Test
   def test_pdk = assert_passes("zephyr_ready_nrf54l15", PDK)
   def test_microbit = assert_passes("zephyr_ready_microbit", MICROBIT)
 
-  # The Bangle.js 2's: its images are the Dongle's, and its own program the blink example.
-  def run_watch(name) = Open3.capture2e(File.join(PROGRAMS, name), *DONGLE.first(2), ARENA_BYTES)
+  # The Bangle.js 2's, whose own program is here the blink example.
+  def run_watch(name) = Open3.capture2e(File.join(PROGRAMS, name), *BANGLEJS2)
 
   def test_watch
     text, status = run_watch("zephyr_watch")

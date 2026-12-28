@@ -190,6 +190,7 @@ help:
 	@echo 'make zephyr-dongle         the nRF52840 Dongle'"'"'s firmware, a .hex'
 	@echo '                           for each program, to load over its USB'
 	@echo 'make zephyr-microbit       the micro:bit V2'"'"'s firmwares, a .hex each'
+	@echo 'make zephyr-banglejs2      the Bangle.js 2'"'"'s firmwares, checked and not packed'
 	@echo 'make board-zephyr-nrf54l15 its cases on the board (NRF54L15_CONFIG=)'
 	@echo 'make board-nrf54l15-ready  the cases of its ready-made firmware there'
 	@echo 'make board                 the board cases on the boards configured'
@@ -577,6 +578,12 @@ app-images: image-tools
 	    $(READY_APPS)/button.sml '$(dir $(APP_IMAGES))dongle_button.img'
 	'$(abspath $(BUILD))/bin/smlmc' build examples/rgb_lamp/rgb_lamp.toml \
 	    examples/rgb_lamp/rgb_lamp.sml '$(dir $(APP_IMAGES))dongle_rgb_lamp.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/banglejs2/buzz.toml \
+	    runtime/test/device_apps/banglejs2/buzz.sml '$(dir $(APP_IMAGES))banglejs2_buzz.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/banglejs2/blink.toml \
+	    examples/blink/blink.sml '$(dir $(APP_IMAGES))banglejs2_blink.img'
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/banglejs2/nothing.toml \
+	    runtime/test/device_apps/dongle/nothing.sml '$(dir $(APP_IMAGES))banglejs2_nothing.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/blink.toml \
 	    examples/blink/blink.sml '$(dir $(APP_IMAGES))pdk_blink.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/nothing.toml \
@@ -596,7 +603,7 @@ app-images: image-tools
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word \
-	    zephyr_watch zephyr_watch_seed_unmarked_slot
+	    zephyr_watch zephyr_watch_seed_unmarked_slot zephyr_banglejs2_table
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
 	    '$(DONGLE_ARENA)'
@@ -604,12 +611,16 @@ app-images: image-tools
 	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" heart
 	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_marble.img' \
 	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" marble
+	'$(BUILD)/runtime/plain/zephyr_banglejs2_table' '$(dir $(APP_IMAGES))banglejs2_buzz.img' \
+	    '$(BANGLEJS2_ARENA)'
 	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' '$(DONGLE_ARENA)' \
 	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
 	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(dir $(APP_IMAGES))pdk_blink.img' \
 	    '$(dir $(APP_IMAGES))pdk_nothing.img' '$(dir $(APP_IMAGES))pdk_lamp.img' \
 	    '$(dir $(APP_IMAGES))microbit_blink.img' '$(dir $(APP_IMAGES))microbit_nothing.img' \
-	    '$(dir $(APP_IMAGES))microbit_remote.img'
+	    '$(dir $(APP_IMAGES))microbit_remote.img' \
+	    '$(dir $(APP_IMAGES))banglejs2_blink.img' '$(dir $(APP_IMAGES))banglejs2_nothing.img' \
+	    '$(BANGLEJS2_ARENA)'
 	set -e; for board in alif-hp nrf54l15; do \
 	    mkdir -p '$(dir $(APP_IMAGES))'"$$board"; \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/$$board/button.toml" \
@@ -1222,7 +1233,7 @@ thread_stack = $(RUBY) runtime/ports/zephyr/thread_stack.rb \
 	--targets runtime/ports/arm-m/stack_targets.txt \
 	--targets runtime/ports/zephyr/stack_targets.txt $(5) \
 	--report '$(1).elf.stack' '$(1).elf' \
-	$$(find '$(BUILD)/runtime/$(4)' -path '*/smlmicro_stack_ir.dir/*' -name '*.o*')
+	$$(find '$(BUILD)/runtime/$(4)' -path '*/$(or $(6),smlmicro)_stack_ir.dir/*' -name '*.o*')
 
 # Where the RAM of the ready-made firmware $(1) goes, printed and written beside it as
 # $(1).elf.memory, and held to the list of what each driver of the board $(2) keeps there,
@@ -1419,7 +1430,7 @@ CORTEX_M4F = $(abspath $(BUILD))/runtime/cortex-m4f
 zephyr_m4f = $(RUBY) tools/zephyr/build.rb --external '$(abspath $(BUILD))/external' \
 	--board '$(1)' --app '$(2)' --module runtime/ports/zephyr --out '$(3)' \
 	-- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(4:%=$(CORTEX_M4F)/%.a))'
-zephyr_m4f_stack = $(call thread_stack,$(1),cortex-m4,v7e-m+fp/hard,cortex-m4f,$(2))
+zephyr_m4f_stack = $(call thread_stack,$(1),cortex-m4,v7e-m+fp/hard,cortex-m4f,$(2),$(3))
 
 zephyr-m4f-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_run_lines \
@@ -1533,9 +1544,11 @@ banglejs2_code = $(RUBY) runtime/ports/zephyr/banglejs2_code.rb --objdump '$(dir
 	--feeds $(2) '$(BUILD)/zephyr/banglejs2_$(1).elf'
 banglejs2_tree = $(RUBY) runtime/ports/zephyr/banglejs2_tree.rb '$(BUILD)/zephyr/banglejs2_$(1)/zephyr/zephyr.dts'
 .PHONY: zephyr-banglejs2 zephyr-banglejs2-smallest zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds \
-	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%)
+	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%) zephyr-banglejs2-ready \
+	zephyr-banglejs2-ready-refused
 zephyr-banglejs2: zephyr-banglejs2-smallest zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds \
-	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%)
+	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%) zephyr-banglejs2-ready \
+	zephyr-banglejs2-ready-refused
 
 # Linked and not checked: what the checks of a firmware and its package begin with.  A
 # package of an earlier one goes.
@@ -1578,6 +1591,39 @@ zephyr-banglejs2-refused:
 	$(call banglejs2_zephyr,shipped_clock) -DSMLMICRO_BANGLEJS2_SEED_CLOCK=ON
 	$(call banglejs2_code,shipped_clock,0) 2>&1 | \
 	    grep -F "nrfx_clock_lfclk_init: a write of the slow clock's source"
+
+# The watch's ready-made firmware, $(BUILD)/zephyr/banglejs2_ready.elf, with the engine and
+# the radio, held to the same checks, of which its range is one.  And what they have to
+# refuse of it: Zephyr's drivers of the flash and of the watchdog, and the backlight's unit
+# on the button's pad.  Nothing here loads anything anywhere.
+BANGLEJS2_READY = runtime/ports/zephyr/firmware/ready
+BANGLEJS2_ARENA = $(shell sed -n 's/^CONFIG_SMLMICRO_ARENA_BYTES=//p' $(BANGLEJS2_READY)/boards/banglejs2_nrf52840.conf)
+banglejs2_ready = $(call zephyr_m4f,banglejs2,$(BANGLEJS2_READY),$(abspath $(BUILD))/zephyr/banglejs2_$(1),ports/cortex-m4f/libsmlm_zephyr_banglejs2_ready libsmlm_kinds ports/cortex-m4f/libsmlm_watch_lines ports/cortex-m4f/libsmlmicro_watch) \
+	'-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/banglejs2' \
+	'-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf);$(abspath runtime/ports/zephyr/firmware/banglejs2.conf)'
+.PHONY: zephyr-banglejs2-archives zephyr-banglejs2-linked-ready
+zephyr-banglejs2-archives: configure-cortex-m4f
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro_watch smlm_watch_lines smlm_kinds \
+	    smlm_zephyr_banglejs2_ready smlmicro_watch_stack_ir
+
+zephyr-banglejs2-linked-ready: zephyr-banglejs2-archives
+	$(call banglejs2_ready,ready)
+
+zephyr-banglejs2-ready: zephyr-banglejs2-linked-ready
+	$(call banglejs2_code,ready,1)
+	$(call banglejs2_tree,ready)
+	$(RUBY) runtime/ports/zephyr/own_services.rb --without-digest '$(BUILD)/zephyr/banglejs2_ready.elf'
+	$(call zephyr_m4f_stack,$(BUILD)/zephyr/banglejs2_ready,--targets runtime/ports/zephyr/stack_targets_banglejs2.txt --targets runtime/ports/zephyr/stack_targets_bluetooth.txt,smlmicro_watch)
+
+zephyr-banglejs2-ready-refused: zephyr-banglejs2-archives
+	$(call banglejs2_ready,ready_refused) -DCONFIG_FLASH=y -DCONFIG_WATCHDOG=y \
+	    '-DEXTRA_DTC_OVERLAY_FILE=$(abspath $(BANGLEJS2_APP)/seed_ready.overlay)'
+	$(call banglejs2_code,ready_refused,1) > '$(BUILD)/zephyr/banglejs2_ready_refused.found' 2>&1 || true
+	grep -F 'a write to the flash controller' '$(BUILD)/zephyr/banglejs2_ready_refused.found'
+	grep -F 'the address of the watchdog stands at' '$(BUILD)/zephyr/banglejs2_ready_refused.found'
+	$(call banglejs2_tree,ready_refused) 2>&1 | grep -F "psels has the button's pad"
+	$(RUBY) runtime/ports/zephyr/own_services.rb '$(BUILD)/zephyr/banglejs2_ready_refused.elf' 2>&1 | \
+	    grep -F 'no table_digest'
 
 # The packages of the trial firmwares, $(BUILD)/zephyr/banglejs2_NAME.zip: the files that the
 # watch's loader takes, each made by the tool that holds its firmware to the checks above.

@@ -1,0 +1,21 @@
+# Beside stack_targets.txt, for the ready-made firmware of the Bangle.js 2, whose slot is
+# its own memory and whose console is the radio's.
+#
+# What the firmware hands its loader and the report, the loader's erase of the header
+# standing apart where it is built for size.
+smlm_loader_begin: now_ms
+smlm_loader_pass: restart_board erase_unit write_blocks read_bytes receive send now_ms
+erase_header: erase_unit read_bytes
+smlm_restart_with_mark: restart_board
+look: look_at_radio
+# The motor, which its own functions leave off.
+smlm_start: motor_configure
+reset_tranche: motor_reset
+smlm_reset_devices: motor_reset
+# A function that is called several times in a row, by its address in a register.
+smlm_radio_console_serve: smlm_bluetooth_console_identifier
+smlm_bluetooth_check: string_of
+process_line: add_word
+smlm_slot_put_mark: smlm_slot_put_le
+# Zephyr's driver of the chip's random numbers, of which the number of a load start is one.
+rand_get: entropy_nrf5_get_entropy

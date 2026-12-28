@@ -1,0 +1,12 @@
+item(id: :bangle_firmware_in_no_gate, title: "No gate builds the watch's ready-made firmware", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    make zephyr-banglejs2 holds the Bangle.js 2's firmware to the check that keeps the watch
+    from being lost, to its 232 KiB and to the bound of the engine thread's stack, and only a
+    person runs it. It has 7,884 bytes of flash and 724 of RAM to spare, so a change to the
+    engine, the port or a shared configuration can break it unseen. The packaging tool repeats
+    the first two before a file can be loaded, so no watch is at risk. To do: the target in the
+    gate, or in what a release builds, once the pinned inputs of Zephyr are there; or the
+    decision that whoever loads a firmware builds it first.
+    """).
+}

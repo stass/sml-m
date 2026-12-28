@@ -214,7 +214,9 @@ if(CONFIG_SMLMICRO)
 		    glue/boards/nrf54l15_start.c)
 		zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/nrf54l15)
 	elseif(CONFIG_BOARD_BANGLEJS2)
-		# Its sources are above, beside the first code and with the slot.
+		# Its other sources are above, beside the first code and with the slot.
+		zephyr_library_sources(glue/boards/banglejs2_parts.c)
+		zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/banglejs2)
 	elseif(CONFIG_SOC_NRF52840)
 		zephyr_library_sources(glue/boards/nrf52840.c)
 		zephyr_library_include_directories(

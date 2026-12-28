@@ -39,8 +39,9 @@ foreach(program IN ITEMS blink colors button)
 endforeach()
 
 # A board's ready-made firmware: the same port with the board's table and drivers, and
-# the loop that runs what the slot holds, with its load mode.
-function(smlm_zephyr_m4f_ready name board pads board_name)
+# the loop that runs what the slot holds, with its load mode.  The board's slot has the
+# tables of slot.
+function(smlm_zephyr_m4f_ready name board pads board_name slot)
 	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL ${ARGN}
 	    ${smlm_zephyr}/port.c ${smlm_zephyr}/ready.c ${smlm_zephyr}/serve.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
@@ -55,16 +56,16 @@ function(smlm_zephyr_m4f_ready name board pads board_name)
 	    ${smlm_zephyr}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
-	    smlm_slot)
+	    ${slot})
 endfunction()
-smlm_zephyr_m4f_ready(dongle_ready nrf52840dongle 64 nRF52840-Dongle
+smlm_zephyr_m4f_ready(dongle_ready nrf52840dongle 64 nRF52840-Dongle smlm_slot
     ${smlm_dongle_sources})
 smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 
 # The micro:bit V2's, whose pads are all plain pins: one firmware without the radio's
 # driver, which leaves programs the memory that a radio takes, and one with it.
 foreach(name IN ITEMS microbit_ready microbit_bluetooth)
-	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2
+	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2 smlm_slot
 	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/temperature.c
 	    ${smlm_zephyr}/i2c.c ${smlm_zephyr}/microbit/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
@@ -99,3 +100,27 @@ add_library(smlm_watch_lines STATIC
 target_compile_options(smlm_watch_lines PRIVATE ${SMLM_FREESTANDING} -Oz
     -ffunction-sections -fdata-sections)
 target_link_libraries(smlm_watch_lines PRIVATE smlm_banglejs2_slot)
+
+# Its ready-made firmware's own code, built for size.  The program is the one that runs
+# in every start but the one behind a load.  The headers of the board's own tables hide
+# the other boards', of the same names.
+smlm_zephyr_m4f_ready(banglejs2_ready banglejs2 32 "Bangle.js 2" smlm_banglejs2_slot
+    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
+    ${smlm_zephyr}/temperature.c ${smlm_zephyr}/banglejs2/board.c
+    ${smlm_zephyr}/ram_start.c ${smlm_zephyr}/app_image.c
+    ${smlm_zephyr}/hand.c ${smlm_zephyr}/radio_console.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+smlm_zephyr_with_bluetooth(smlm_zephyr_banglejs2_ready)
+target_include_directories(smlm_zephyr_banglejs2_ready BEFORE PRIVATE
+    ${smlm_banglejs2_tables_dir} ${smlm_zephyr}/glue/boards)
+target_compile_options(smlm_zephyr_banglejs2_ready PRIVATE -Oz
+    --embed-dir=${smlm_app_images})
+target_compile_definitions(smlm_zephyr_banglejs2_ready PRIVATE
+    SMLM_ZEPHYR_APP_IMAGE_FILE="banglejs2_buzz.img")
+set_property(SOURCE ${smlm_zephyr}/app_image.c APPEND PROPERTY
+    OBJECT_DEPENDS ${smlm_app_images}/banglejs2_buzz.img)
