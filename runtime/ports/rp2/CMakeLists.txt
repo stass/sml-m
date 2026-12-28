@@ -594,8 +594,8 @@ set_target_properties(rp2040_analog rp2040_seed_analog_count
 # The times of the I2C bus at each of its speeds, read back from its pads, with the
 # seed of a clock whose high time is too short for a repeated start at 100 kHz.
 smlm_rp2040_port_test(i2c_times test_i2c_times.c engine)
-smlm_rp2040_port_test(i2c_times_400 "test_i2c_times.c;i2c.c" engine
-    SMLM_RP2_I2C_HZ=400000)
+smlm_rp2040_port_test(i2c_times_400 test_i2c_times.c engine
+    SMLM_TEST_I2C_HZ=400000)
 smlm_rp2040_port_test(seed_short_high "test_i2c_times.c;i2c.c" engine
     SMLM_RP2_SEED_SHORT_HIGH)
 set_target_properties(rp2040_i2c_times rp2040_i2c_times_400

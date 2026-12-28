@@ -56,8 +56,10 @@ enum {
 	NRF_TWIM_ERROR_ADDRESS_NACK = 2,
 	NRF_TWIM_ERROR_DATA_NACK = 4,
 	NRF_TWIM_ERROR_OVERRUN = 1,
-	NRF_TWIM_FREQ_100K = 100,
+	NRF_TWIM_FREQ_100K = 0x01980000,
 };
+
+typedef uint32_t	nrf_twim_frequency_t;
 
 /* started and stopping are what the tasks left; the rest is registers. */
 typedef struct NRF_TWIM_Type {
@@ -91,7 +93,8 @@ void		nrf_twim_int_disable(NRF_TWIM_Type *twim, uint32_t mask);
 void		nrf_twim_enable(NRF_TWIM_Type *twim);
 void		nrf_twim_disable(NRF_TWIM_Type *twim);
 void		nrf_twim_pins_set(NRF_TWIM_Type *twim, uint32_t clock, uint32_t data);
-void		nrf_twim_frequency_set(NRF_TWIM_Type *twim, uint32_t frequency);
+void		nrf_twim_frequency_set(NRF_TWIM_Type *twim,
+		    nrf_twim_frequency_t frequency);
 uint32_t	nrf_twim_errorsrc_get_and_clear(NRF_TWIM_Type *twim);
 void		nrf_twim_address_set(NRF_TWIM_Type *twim, uint8_t address);
 void		nrf_twim_tx_buffer_set(NRF_TWIM_Type *twim, const uint8_t *bytes,

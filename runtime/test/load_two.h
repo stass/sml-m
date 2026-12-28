@@ -22,6 +22,7 @@
 #include "input.h"
 #include "pins.h"
 #include "refusal_text.h"
+#include "smlm_kind_I2c_device.h"
 #include "unit.h"
 
 #ifndef BOARD
@@ -68,7 +69,9 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 		    .end = (uint8_t)smlm_kinds_table[other].end_count } };
 	/* The kinds of these with parameters: an input, a part of a bus, a strip. */
 	static const int64_t pull[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
-	static const int64_t addresses[][1] = { { 0x48 }, { 0x68 } };
+	static const int64_t parts[][SMLM_KINDS_PARAMETERS_I2c_device] = {
+		{ 0x48, SMLM_KINDS_DEFAULT_I2c_device_speed },
+		{ 0x68, SMLM_KINDS_DEFAULT_I2c_device_speed } };
 	static const int64_t strip[] = {
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
 		    SMLM_KINDS_WORD_ColorLed_strip_order_grb,
@@ -86,7 +89,7 @@ smlm_load_two(smlm_unit_t *unit, uint32_t kind, const char *first, uint32_t othe
 		const uint32_t of = i == 0 ? kind : other;
 
 		needs[i].values = of == SMLM_KINDS_KIND_ColorLed_strip ?
-		    strip : of == SMLM_KINDS_KIND_I2c_device ? addresses[i] :
+		    strip : of == SMLM_KINDS_KIND_I2c_device ? parts[i] :
 		    pull;
 		needs[i].value_count = smlm_kinds_table[of].parameter_count;
 	}

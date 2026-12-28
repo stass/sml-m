@@ -24,7 +24,16 @@
  */
 enum { LEFT = 0xa5, GUARD = 0x5a, GUARD_BYTES = 16 };
 
+enum { SLOW = SMLM_KINDS_LEAST_I2c_device_speed,
+	FAST = SMLM_KINDS_GREATEST_I2c_device_speed };
+
 void *smlm_i2c_parts[I2C_BUSES_MOST][I2C_PARTS];
+
+const uint32_t smlm_i2c_slow[I2C_PARTS] = { SLOW, SLOW };
+const smlm_i2c_clock_t smlm_i2c_clocks[SMLM_I2C_CLOCKS] = {
+	{ { FAST, FAST }, FAST }, { { FAST, SLOW }, SLOW },
+	{ { FAST, FAST }, FAST }, { { SLOW, FAST }, SLOW },
+	{ { SLOW, SLOW }, SLOW }, { { FAST, FAST }, FAST } };
 
 /* The entries under test, of which the engine has copies with guard bytes. */
 static smlm_device_t entries[I2C_BUSES_MOST];
@@ -75,7 +84,8 @@ alarm_at(void *ctx SMLM_UNUSED, uint64_t at SMLM_UNUSED)
 
 /* An app of one process with a need for each part of each bus, asked for by name. */
 static size_t
-image_of(const uint32_t addresses[I2C_PARTS], uint8_t image[SMLM_SAMPLE_MAX])
+image_of(const uint32_t addresses[I2C_PARTS], const uint32_t speeds[I2C_PARTS],
+    uint8_t image[SMLM_SAMPLE_MAX])
 {
 	/* One function at 0, of the last slot 15. */
 	static const uint8_t table[] = { 0, 0, 0, 15 };
@@ -84,17 +94,19 @@ image_of(const uint32_t addresses[I2C_PARTS], uint8_t image[SMLM_SAMPLE_MAX])
 	const smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
 	    SMLM_STARTS(1), .needs = buses * I2C_PARTS };
 	smlm_sample_need_t needs[I2C_BUSES_MOST * I2C_PARTS] = { 0 };
-	int64_t values[I2C_PARTS][1];
+	int64_t values[I2C_PARTS][SMLM_KINDS_PARAMETERS_I2c_device];
 	smlm_asm_t code = { .size = 0 };
 
 	for (uint32_t i = 0; i < class.needs; i++) {
 		const uint32_t part = i % I2C_PARTS;
 
-		values[part][0] = addresses[part];
+		values[part][SMLM_KINDS_PARAMETER_I2c_device_address] = addresses[part];
+		values[part][SMLM_KINDS_PARAMETER_I2c_device_speed] = speeds[part];
 		needs[i] = (smlm_sample_need_t){ .field = fields[i],
 		    .asked = entries[i / I2C_PARTS].name,
 		    .end = SMLM_KINDS_END_I2c_device_cancel,
-		    .values = values[part], .value_count = 1 };
+		    .values = values[part],
+		    .value_count = SMLM_KINDS_PARAMETERS_I2c_device };
 		memcpy(needs[i].kind, kind->identification, sizeof(needs[i].kind));
 	}
 	smlm_op_ret(&code, 0, 0);
@@ -150,9 +162,10 @@ take_arena(size_t bytes)
 		must(found[i] == LEFT, "an arena written behind its engine");
 }
 
-void
-smlm_i2c_engine_begin(const smlm_device_t given[], uint32_t count,
-    const uint32_t addresses[I2C_PARTS])
+/* Makes an engine that asks for the parts, and answers what its load did. */
+static smlm_err
+load(const smlm_device_t given[], uint32_t count,
+    const uint32_t addresses[I2C_PARTS], const uint32_t speeds[I2C_PARTS])
 {
 	static const uint16_t pins[] = { 0, 1 };
 	static const smlm_unit_t units[] = {
@@ -184,12 +197,32 @@ smlm_i2c_engine_begin(const smlm_device_t given[], uint32_t count,
 		devices[bus].unit = bus;
 		memset(entries[bus].ready, 0, I2C_PARTS * sizeof(smlm_ready_t));
 	}
-	size = image_of(addresses, image);
+	size = image_of(addresses, speeds, image);
 	must(size > 0 && smlm_size_arenas(&needed, 1, &config) == SMLM_OK,
 	    "an engine's size");
 	take_arena(needed.bytes);
-	must(smlm_init(&engine, &arenas[used], 1, &config, &times) == SMLM_OK &&
-	    smlm_load(engine, &(smlm_image_t){ .bytes = image, .size = size },
-	    &any, NULL) == SMLM_OK && smlm_start(engine) == SMLM_OK,
-	    "an engine that does not start");
+	must(smlm_init(&engine, &arenas[used], 1, &config, &times) == SMLM_OK,
+	    "an engine that is not made");
+	return (smlm_load(engine, &(smlm_image_t){ .bytes = image, .size = size },
+	    &any, NULL));
+}
+
+void
+smlm_i2c_engine_begin(const smlm_device_t given[], uint32_t count,
+    const uint32_t addresses[I2C_PARTS], const uint32_t speeds[I2C_PARTS])
+{
+	must(load(given, count, addresses, speeds) == SMLM_OK &&
+	    smlm_start(engine) == SMLM_OK, "an engine that does not start");
+}
+
+bool
+smlm_i2c_engine_refuses(const smlm_device_t given[], uint32_t count,
+    const uint32_t addresses[I2C_PARTS], const uint32_t speeds[I2C_PARTS])
+{
+	const bool refused = load(given, count, addresses, speeds) != SMLM_OK;
+
+	/* It configured nothing, so there is nothing to give up or to look at. */
+	memset(arenas[used].base, LEFT, arenas[used].bytes);
+	engine = NULL;
+	return (refused);
 }

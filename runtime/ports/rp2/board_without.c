@@ -72,9 +72,11 @@
 #undef SMLM_RP2_I2C_NUMBER
 #undef SMLM_RP2_I2C_UNIT
 #undef SMLM_RP2_I2C_ENTRY
+#undef SMLM_RP2_I2C_SLOW_ENTRY
 #define	SMLM_RP2_I2C_NUMBER(id, printed, data)
 #define	SMLM_RP2_I2C_UNIT(id, printed, data)
 #define	SMLM_RP2_I2C_ENTRY(id, printed, data)
+#define	SMLM_RP2_I2C_SLOW_ENTRY(id, printed, data)
 #endif
 
 #ifdef SMLM_WITHOUT_SERIAL

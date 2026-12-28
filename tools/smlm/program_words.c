@@ -17,6 +17,7 @@
 #include "board.h"
 #include "section_file.h"
 #include "slot_rules.h"
+#include "smlm_kind_I2c_device.h"
 
 static void
 put(FILE *to, const char *text)
@@ -293,6 +294,34 @@ say_two_speeds(FILE *to, const project_need_t *need, uint32_t baud,
 	    "share them: move one to other pads.", held);
 }
 
+/*
+ * A part of an I2C bus whose address or speed the board does not admit.  The report
+ * does not say which, but a speed that no board makes is at fault by itself.
+ */
+static void
+say_i2c_speed(FILE *to, uint32_t speed)
+{
+#ifndef SMLM_BOARD_SEED_BUS_SPEED
+	enum { SLOW = SMLM_KINDS_LEAST_I2c_device_speed,
+		FAST = SMLM_KINDS_GREATEST_I2c_device_speed };
+#else
+	/* Seeded fault: the two speeds exchanged. */
+	enum { SLOW = SMLM_KINDS_GREATEST_I2c_device_speed,
+		FAST = SMLM_KINDS_LEAST_I2c_device_speed };
+#endif
+
+	if (speed == SLOW)
+		fputs("this board admits no part with that address there.", to);
+	else if (speed == FAST)
+		fprintf(to, "this board admits no part with that address there, or "
+		    "runs this bus at %d alone. Leave speed out, and it is %d.",
+		    SLOW, SLOW);
+	else
+		fprintf(to, "no I2C bus runs at %" PRIu32 ". Leave speed out for %d, "
+		    "which every bus and every part takes, or write %d where both "
+		    "the part and this bus do.", speed, SLOW, FAST);
+}
+
 /* The refusal of a device, at the project file's line of it. */
 static void
 say_need(FILE *to, const project_t *project, const project_need_t *need,
@@ -300,7 +329,7 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 {
 	const project_need_t *holder = NULL;
 	const char *select, *line, *trigger;
-	uint32_t baud, held;
+	uint32_t baud, held, speed;
 
 	if (report->held_by == SMLM_SLOT_LINE_KIND_HOLDER)
 		holder = need_of(project, report->holder);
@@ -329,6 +358,9 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 	} else if (is_rule(report, SMLM_SLOT_RULE_VALUE) &&
 	    speed_of(need, &baud)) {
 		fprintf(to, "this board cannot make %" PRIu32 " baud.", baud);
+	} else if (is_rule(report, SMLM_SLOT_RULE_VALUE) &&
+	    is_of(need, "I2c.") && project_value(need, "speed", &speed)) {
+		say_i2c_speed(to, speed);
 	} else if (is_rule(report, SMLM_SLOT_RULE_CHECK) &&
 	    is_of(need, "Spi.") && (select = project_text(need, "select")) != NULL) {
 		put(to, select);

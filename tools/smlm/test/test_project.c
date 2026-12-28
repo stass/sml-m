@@ -357,6 +357,30 @@ test_refused_serial_line(smlm_unit_t *unit)
 	    NOT_UNTIL));
 }
 
+/* A part of an I2C bus, whose address or whose speed the board does not admit. */
+static void
+test_refused_bus_part(smlm_unit_t *unit)
+{
+	static const char refused[] = "refused requested_value_refused\n"
+	    "need 00000000\n";
+
+	SMLM_CHECK(unit, refusal("need 2 I2c.device imu I2C address=104 "
+	    "speed=250000\n", refused, "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: imu = \"I2C\": no I2C bus runs at "
+	    "250000. Leave speed out for 100000, which every bus and every part "
+	    "takes, or write 400000 where both the part and this bus do.\n"
+	    NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 2 I2c.device imu SENSORS address=25 "
+	    "speed=400000\n", refused, "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: imu = \"SENSORS\": this board admits "
+	    "no part with that address there, or runs this bus at 100000 alone. "
+	    "Leave speed out, and it is 100000.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 2 I2c.device chip SENSORS address=112 "
+	    "speed=100000\n", refused, "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: chip = \"SENSORS\": this board admits "
+	    "no part with that address there.\n" NOT_UNTIL));
+}
+
 /* The radio's needs, which name no device of the person's, are left out. */
 static void
 test_running(smlm_unit_t *unit)
@@ -514,6 +538,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_places),
 	SMLM_UNIT_CASE(test_refused_device),
 	SMLM_UNIT_CASE(test_refused_serial_line),
+	SMLM_UNIT_CASE(test_refused_bus_part),
 	SMLM_UNIT_CASE(test_running),
 	SMLM_UNIT_CASE(test_refused_memory),
 	SMLM_UNIT_CASE(test_refused_device_memory),

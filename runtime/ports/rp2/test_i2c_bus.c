@@ -108,16 +108,23 @@ lose(i2c_loss_t loss)
 static bool stop_comes;
 
 static void
-renew(void)
+renew_at(const uint32_t speeds[I2C_PARTS])
 {
 	/* What the last test left is given up, and ends first. */
 	smlm_i2c_engine_give_up();
 	i2c_model_pass(i2c_model.now + 2 * STOP);
 	if (!i2c_model_quiet())
 		exit(EXIT_FAILURE);
+	smlm_rp2_bus_ends();
 	i2c_model_reset();
 	memset(&wire, 0, sizeof(wire));
-	smlm_i2c_engine_begin(entry, 1, addresses);
+	smlm_i2c_engine_begin(entry, 1, addresses, speeds);
+}
+
+static void
+renew(void)
+{
+	renew_at(smlm_i2c_slow);
 }
 
 static bool
@@ -297,6 +304,34 @@ test_queues(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, answer(0, wanted), 0);
 	}
 	SMLM_CHECK(unit, i2c_model_quiet());
+}
+
+/* Every exchange has the clock of the slowest part, whichever part it is with. */
+static void
+test_clock(smlm_unit_t *unit)
+{
+	for (uint32_t i = 0; i < SMLM_I2C_CLOCKS; i++) {
+		renew_at(smlm_i2c_clocks[i].speeds);
+		for (uint32_t part = 0; part < I2C_PARTS; part++) {
+			SMLM_CHECK_EQ(unit, start(part, 1, 1), 0);
+			SMLM_CHECK_EQ(unit, i2c_model.hz, smlm_i2c_clocks[i].clock);
+			send();
+			reply(200);
+			i2c_model_stop();
+			SMLM_CHECK_EQ(unit, answer(part, 1), 0);
+		}
+	}
+}
+
+/* A speed between the two is no speed of the chip's. */
+static void
+test_speeds_refused(smlm_unit_t *unit)
+{
+	static const uint32_t between[I2C_PARTS] = { SMLM_I2C_SLOW, 250000 };
+
+	renew();
+	smlm_i2c_engine_give_up();
+	SMLM_CHECK(unit, smlm_i2c_engine_refuses(entry, 1, addresses, between));
 }
 
 /*
@@ -534,6 +569,8 @@ test_left(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_cases),
 	SMLM_UNIT_CASE(test_queues),
+	SMLM_UNIT_CASE(test_clock),
+	SMLM_UNIT_CASE(test_speeds_refused),
 	SMLM_UNIT_CASE(test_late_handler),
 	SMLM_UNIT_CASE(test_stop_of_another),
 	SMLM_UNIT_CASE(test_end_in_the_handler),

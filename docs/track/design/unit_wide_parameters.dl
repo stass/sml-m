@@ -1,4 +1,4 @@
-item(id: :unit_wide_parameters, title: "What a PWM counter's outputs and an I2C bus's parts share has no line of the project file; a serial line's speed has", severity: :medium) {
+item(id: :unit_wide_parameters, title: "What a PWM counter's outputs share has no line of the project file; a serial line's speed and an I2C bus's have", severity: :medium) {
   tag(name: :design).
   tag(name: :residual).
   body(text: """
@@ -17,7 +17,7 @@ item(id: :unit_wide_parameters, title: "What a PWM counter's outputs and an I2C 
     M9b.7g build it before the RP2040's line (M9b.7d). The forms that were weighed and not
     taken are in design 13, "Alternatives considered": a name for each speed, a name for the
     pair of pads, a setting of the line, one device for both halves, a check of the UART.
-    Two cases stay open. Neither is designed, and neither is the serial line's case.
+    One case stays open, is not designed, and is not the serial line's case.
     Design 29: two PWM outputs of one counter (an RP2040 slice, an nRF54L15 PWM unit, an Alif
     timer) share a period. 0.1 gives each output its counter to itself, so the second pad of a
     counter is refused at load: seven outputs at a time on a KB2040, three on an nRF54L15. The
@@ -25,10 +25,7 @@ item(id: :unit_wide_parameters, title: "What a PWM counter's outputs and an I2C 
     nothing to compare. Only a kind of its own with a period fixed for the engine's life
     would be a whole's case, the counter the whole of its outputs; a tone would still need
     the counter alone.
-    An I2C bus's clock, which a board states for its bus (tracker i2c_speed has the question
-    to the owner). It is a ceiling and no value to agree on: a part for 400 kHz and one for
-    100 work together at 100. A ceiling that each part states, as SPI's rate is, under which
-    the bus runs at the lowest that is bound, needs a bus that is configured for all its
-    bound parts together.
+    An I2C bus's clock is answered too: each part states the fastest that it bears, and the bus
+    runs at the slowest that is bound (tracker i2c_speed; design 13, "An exchange on I2C").
     """).
 }

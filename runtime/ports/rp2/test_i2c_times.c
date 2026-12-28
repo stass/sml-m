@@ -30,6 +30,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "hardware/clocks.h"
 #include "hardware/regs/dreq.h"
@@ -44,9 +45,9 @@
 #include "port_test.h"
 #include "rp2.h"
 
-/* The driver's, which is built with the same. */
-#ifndef SMLM_RP2_I2C_HZ
-#define	SMLM_RP2_I2C_HZ	100000
+/* The speed that both parts state, and so the bus's clock. */
+#ifndef SMLM_TEST_I2C_HZ
+#define	SMLM_TEST_I2C_HZ	SMLM_I2C_SLOW
 #endif
 
 #define	CASE	"board_i2c_times"
@@ -131,7 +132,7 @@ static uint32_t samples[WORDS];
  */
 typedef enum {
 	STOP_TO_START, REPEATED_START, START_HOLD, STOP_SETUP, CLOCK_LOW,
-	CLOCK_HIGH, TIMES
+	CLOCK_HIGH, CLOCK_PERIOD, TIMES
 } bus_time_t;
 static const struct {
 	const char	*name;
@@ -147,6 +148,7 @@ static const struct {
 	[STOP_SETUP] = { "clock high to stop", 4000, 600, true, true },
 	[CLOCK_LOW] = { "clock low", 4700, 1300, false, true },
 	[CLOCK_HIGH] = { "clock high", 4000, 600, true, false },
+	[CLOCK_PERIOD] = { "clock period", 10000, 2500, false, false },
 };
 
 /* The longest rise that the bus's specification allows at each speed. */
@@ -321,6 +323,8 @@ look(seen_t *seen)
 				note(seen, START_HOLD, at - started);
 			else if (rose != NOT_SEEN)
 				note(seen, CLOCK_HIGH, at - rose);
+			if (started == NOT_SEEN && fell != NOT_SEEN)
+				note(seen, CLOCK_PERIOD, at - fell);
 			started = NOT_SEEN;
 			fell = at;
 			continue;
@@ -445,11 +449,11 @@ judge(const seen_t *seen, bool repeats)
 
 	for (uint32_t i = 0; i < TIMES; i++) {
 		const uint32_t least = nanoseconds(seen->least[i]);
-		uint32_t needed = SMLM_RP2_I2C_HZ <= 100000 ?
+		uint32_t needed = SMLM_TEST_I2C_HZ <= SMLM_I2C_SLOW ?
 		    times[i].least_100 : times[i].least_400;
 
 		if (times[i].from_a_rise)
-			needed += SMLM_RP2_I2C_HZ <= 100000 ? RISE_100_NS :
+			needed += SMLM_TEST_I2C_HZ <= SMLM_I2C_SLOW ? RISE_100_NS :
 			    RISE_400_NS;
 		if (times[i].to_a_rise)
 			needed += risen_in;
@@ -465,6 +469,10 @@ judge(const seen_t *seen, bool repeats)
 		smlm_port_test_value(times[i].name, "most",
 		    nanoseconds(seen->most[i]));
 		smlm_port_test_value(times[i].name, "least", least);
+		/* A clock of another speed than the parts state is too slow. */
+		if (i == CLOCK_PERIOD && least >= 2 * needed)
+			holds = smlm_port_test_fail(times[i].name,
+			    "too long, wanted", needed);
 		if (least < needed)
 			holds = smlm_port_test_fail(times[i].name,
 			    "too short, needed", needed);
@@ -505,7 +513,7 @@ measure(uint32_t outcome, bool repeats)
 static bool
 nobody(void)
 {
-	smlm_port_test_value(CASE, "nobody answers, hertz", SMLM_RP2_I2C_HZ);
+	smlm_port_test_value(CASE, "nobody answers, hertz", SMLM_TEST_I2C_HZ);
 	return (measure(SMLM_I2C_NO_ANSWER, false));
 }
 
@@ -515,7 +523,7 @@ somebody(void)
 	bool ok;
 
 	smlm_port_test_value(CASE, "every byte answered, hertz",
-	    SMLM_RP2_I2C_HZ);
+	    SMLM_TEST_I2C_HZ);
 	part_start();
 	ok = measure(SMLM_BUS_LENT, true);
 	part_stop();
@@ -531,16 +539,23 @@ smlm_port_test_device_irq(void)
 bool
 smlm_port_test_run(void)
 {
-	static const int64_t addresses[PARTS][1] = { { 0x2a }, { 0x55 } };
+	static const int64_t values[PARTS][SMLM_KINDS_PARAMETERS_I2c_device] = {
+		{ 0x2a, SMLM_TEST_I2C_HZ }, { 0x55, SMLM_TEST_I2C_HZ } };
+	static const int64_t slow[] = { 0x2a, SMLM_I2C_SLOW };
 	static smlm_rp2_i2c_pair_t pair = { DATA };
 	bool ok;
 
 	machines_begin();
 	ok = rise(I2C_DATA, "the data line rises in");
 	ok = rise(I2C_CLOCK, "the clock line rises in") && ok;
+	/* An engine before this one had a slow part, which is forgotten with it. */
+	smlm_rp2_i2c_configure(&pair, &smlm_rp2_i2c_ready[0], &parts[0], slow,
+	    NULL, 0);
+	smlm_port_test_quiesce();
+	memset(parts, 0, sizeof(parts));
 	for (uint32_t i = 0; i < PARTS; i++)
 		smlm_rp2_i2c_configure(&pair, &smlm_rp2_i2c_ready[i],
-		    &parts[i], addresses[i], NULL, 0);
+		    &parts[i], values[i], NULL, 0);
 	/* Each measured, whatever the one before says. */
 	ok = nobody() && ok;
 	ok = somebody() && ok;

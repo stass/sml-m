@@ -91,8 +91,12 @@ void	smlm_rp2_input_irq(void);
 /* The alarm that the drivers share (shared_alarm.c). */
 void	smlm_rp2_shared_irq(void);
 
-/* The I2C bus's: its time has come; and the interrupt of either controller (i2c.c). */
+/*
+ * The I2C bus's: its time has come; the engine ends; and the interrupt of either
+ * controller (i2c.c).
+ */
 void	smlm_rp2_bus_due(void);
+void	smlm_rp2_bus_ends(void);
 void	smlm_rp2_i2c_irq(void);
 
 /* The serial lines': the interrupt of each UART (uart.c). */

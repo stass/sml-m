@@ -21,7 +21,7 @@
 #define	I2C_BLOCK_DEPTH		16u
 
 bool		i2c_block_high(uint32_t data, uint32_t lines);
-void		i2c_block_begin(uint32_t data, uint32_t address);
+void		i2c_block_begin(uint32_t data, uint32_t address, uint32_t hz);
 void		i2c_block_end(uint32_t data);
 void		i2c_block_attend(uint32_t data);
 void		i2c_block_pend(uint32_t data);
@@ -68,6 +68,7 @@ typedef struct {
 	bool		running;	/* out of reset, at a transfer */
 	bool		aborting;	/* asked for a stop */
 	uint32_t	address;
+	uint32_t	hz;		/* of the last transfer that began */
 	uint32_t	begins;		/* transfers since the start */
 	uint32_t	interrupts;	/* runs of the controller's handler */
 	uint32_t	clocks;		/* by the driver's own hand */

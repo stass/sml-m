@@ -77,7 +77,7 @@ Nordic's functions for the controller's registers are used as the clock's and th
 
 **Priorities.** The controllers' interrupts and the kernel's clock, in whose handler the bus's alarm runs, have one priority, which the build checks. So neither finds the other's work half done, and only the engine's thread takes the lock. It is the default of Zephyr's devices, one below the radio's in the firmware that has one, so the radio's handler interrupts both. The lock masks interrupts for a call of the bus's unit, some hundreds of instructions at most, as other calls of the port do. A handler that comes late costs time on the wire and no byte, since DMA moves them.
 
-**The rate** is 100 kHz on both. An exchange of a register's number and six bytes takes 0.9 ms of the wire, and an interrupt.
+**The rate** is 100 kHz, or 400 on the bus at the edge where its bound parts bear it (section 13, "An exchange on I2C"); the edge's resistors of 4.7 kilohms bring a line of 75 pF up in the 0.3 µs that it has there. `SENSORS` admits 100000 alone: the interface chip hears that bus too, and what it bears is not in what its makers publish [H83]. For the fast rate the controller is given its maker's value for 390 kHz, since at the one for 400 its clock is low for 1.25 µs and the bus asks for 1.3 [H89, anomaly 219]. An exchange of a register's number and six bytes takes 0.9 ms of the wire at 100 kHz, and an interrupt.
 
 ## The serial line
 

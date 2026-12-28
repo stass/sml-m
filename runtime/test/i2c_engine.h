@@ -17,6 +17,7 @@
 #ifndef SMLM_I2C_ENGINE_H
 #define SMLM_I2C_ENGINE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "i2c_cases.h"
@@ -35,9 +36,28 @@ void	smlm_i2c_engine_give_up(void);
 
 /*
  * The next engine, over the entries, one for each bus; the buses are quiet.  Its parts'
- * ready flags are clear.
+ * ready flags are clear.  Each part states an address and a speed, the same on each bus.
  */
 void	smlm_i2c_engine_begin(const smlm_device_t entries[], uint32_t buses,
-	    const uint32_t addresses[I2C_PARTS]);
+	    const uint32_t addresses[I2C_PARTS], const uint32_t speeds[I2C_PARTS]);
+
+/* Whether the load refuses such parts, whose engine is then gone. */
+bool	smlm_i2c_engine_refuses(const smlm_device_t entries[], uint32_t buses,
+	    const uint32_t addresses[I2C_PARTS], const uint32_t speeds[I2C_PARTS]);
+
+/* Two parts that state no speed. */
+extern const uint32_t	smlm_i2c_slow[I2C_PARTS];
+
+/*
+ * What two parts state, in engines that follow one another, and the clock that every
+ * exchange of theirs has: the slower whichever is bound first, and nothing of the engine
+ * before.
+ */
+typedef struct {
+	uint32_t	speeds[I2C_PARTS];
+	uint32_t	clock;
+} smlm_i2c_clock_t;
+enum { SMLM_I2C_CLOCKS = 6 };
+extern const smlm_i2c_clock_t	smlm_i2c_clocks[SMLM_I2C_CLOCKS];
 
 #endif /* !SMLM_I2C_ENGINE_H */

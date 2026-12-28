@@ -30,7 +30,8 @@ Use 3.3 V, never 5 V: a sensor's board that is fed 5 V may pull the wires up to 
 the chip does not bear.
 
 The two wires need resistors that pull them up. Almost every sensor sold on a board of its
-own has them. A KB2040 and a Pico turn on weak ones inside the chip as well, which do for short wires.
+own has them. A KB2040 and a Pico turn on weak ones inside the chip as well, which do for short wires
+at the usual speed, and not for [the fast one](#a-faster-bus).
 
 ## The project file
 
@@ -58,7 +59,33 @@ On a Pico, a KB2040 or a Feather, name other pads by the two, the data pad first
 a bus. A name that the board does not have is refused, with the list of those it has.
 
 Two parts on one bus are two lines with the same `at` and two addresses. A bus has
-up to four parts, and runs at 100 kHz. A program can have one bus, and on the micro:bit V2 two.
+up to four parts, and runs at 100 kHz unless [all of them ask for more](#a-faster-bus). A program can have one bus, and on the micro:bit V2 two.
+
+## A faster bus
+
+A bus runs at 100,000 bits a second, which every part bears. A display wants more: a picture for one
+of 128 by 64 dots takes about 95 ms at that speed and 25 ms at four times it. A part whose data
+sheet says 400 kHz, or "fast mode", may say so in its line:
+
+```toml
+screen = { at = "I2C", address = 0x3C, speed = 400000 }
+```
+
+- `speed` is the fastest that the part bears: `400000`, or `100000`, which is also what a line
+  without it means. There is nothing between the two.
+- All parts of a bus run at one speed, the slowest that any of them states. A screen with
+  `speed = 400000` beside a sensor without it runs at 100000. For the fast speed write it on every
+  part of the bus.
+- A part that is wired to the bus and has no line in the file hears it too. So all that is wired
+  has to bear the speed.
+- The two wires need resistors for it, of 4.7 kilohms or less from each to 3.3 V. Most parts on a
+  board of their own have them, and so has the micro:bit's edge. A bare chip on a Pico or a KB2040
+  has none: put two in, or stay at the usual speed. Keep the wires short, a hand's width.
+- The micro:bit's own `SENSORS` bus runs at 100000 alone, and so does `I2C` on a Feather RP2040
+  DVI: other parts of the board hear them. The Feather's other pairs of pads take both.
+
+If a part answers at 100000 and fails with `NoAnswer` or wrong values at 400000, the wires or the
+resistors are the first thing to look at. No part has been read at 400000 yet.
 
 ## Asking a part
 

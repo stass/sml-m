@@ -25,6 +25,13 @@
 
 #include "smlm_zephyr.h"
 
+/*
+ * The fast clock.  The register's value for 400 kHz has the clock low for 1.25 us where
+ * the bus asks for 1.3, on the nRF52833 as on the nRF52840: their maker's anomaly 219,
+ * which gives this value, for 390 kHz, in its place.
+ */
+#define	FREQUENCY_390K	((nrf_twim_frequency_t)0x06200000)
+
 typedef struct controller {
 	NRF_TWIM_Type	*twim;
 	uint32_t	 irq;
@@ -144,7 +151,6 @@ smlm_zephyr_i2c_claim(uint32_t bus, uint32_t data, uint32_t clock)
 	leave(clock);
 	nrf_twim_disable(twim);
 	nrf_twim_pins_set(twim, clock, data);
-	nrf_twim_frequency_set(twim, NRF_TWIM_FREQ_100K);
 	irq_enable(controllers[bus].irq);
 }
 
@@ -173,8 +179,8 @@ smlm_zephyr_i2c_clock(uint32_t bus, bool high)
 }
 
 void
-smlm_zephyr_i2c_begin(uint32_t bus, uint32_t address, uint8_t *bytes,
-    uint32_t count, uint32_t wanted)
+smlm_zephyr_i2c_begin(uint32_t bus, bool fast, uint32_t address,
+    uint8_t *bytes, uint32_t count, uint32_t wanted)
 {
 	NRF_TWIM_Type *const twim = controllers[bus].twim;
 
@@ -183,6 +189,13 @@ smlm_zephyr_i2c_begin(uint32_t bus, uint32_t address, uint8_t *bytes,
 	nrf_twim_event_clear(twim, NRF_TWIM_EVENT_LASTTX);
 	nrf_twim_event_clear(twim, NRF_TWIM_EVENT_LASTRX);
 	(void)nrf_twim_errorsrc_get_and_clear(twim);
+#ifndef SMLM_ZEPHYR_SEED_ONE_CLOCK
+	nrf_twim_frequency_set(twim, fast ? FREQUENCY_390K : NRF_TWIM_FREQ_100K);
+#else
+	/* Seeded fault: the slow clock whatever is asked for. */
+	(void)fast;
+	nrf_twim_frequency_set(twim, NRF_TWIM_FREQ_100K);
+#endif
 	nrf_twim_enable(twim);
 	nrf_twim_address_set(twim, (uint8_t)address);
 	nrf_twim_tx_buffer_set(twim, bytes, count);

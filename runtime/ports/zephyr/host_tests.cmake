@@ -325,7 +325,8 @@ endforeach()
 # The I2C buses, from their entries' state to Nordic's controller: the cases of every
 # I2C driver, on each bus.  The seeds: a transfer without an end where no stop can come;
 # a stop before every byte is through taken for a whole transfer; a data line that is
-# clocked on though it is free; and the last transfer's amount taken for this one's.
+# clocked on though it is free; the last transfer's amount taken for this one's; one clock
+# whatever the parts state; and a clock that outlives its engine.
 function(smlm_zephyr_i2c_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_i2c_buses.c
 	    ${smlm_zephyr_dir}/host/twim_model.c ${smlm_zephyr_dir}/i2c.c
@@ -343,7 +344,8 @@ function(smlm_zephyr_i2c_test name)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 smlm_zephyr_i2c_test(zephyr_i2c_buses)
-foreach(seed IN ITEMS STOP_UNBOUNDED ANY_STOP CLOCKED_ON STALE_AMOUNT)
+foreach(seed IN ITEMS STOP_UNBOUNDED ANY_STOP CLOCKED_ON STALE_AMOUNT
+    ONE_CLOCK CLOCK_KEPT)
 	string(TOLOWER ${seed} name)
 	smlm_zephyr_i2c_test(zephyr_i2c_buses_seed_${name} SMLM_ZEPHYR_SEED_${seed})
 	set_tests_properties(zephyr_i2c_buses_seed_${name} PROPERTIES WILL_FAIL ON)

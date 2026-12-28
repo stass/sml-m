@@ -82,8 +82,9 @@ add_test(NAME rp2040_other_chip_refused COMMAND ${CMAKE_COMMAND}
 # I2C driver.  The hardware is the same on every chip of the port, and the driver has
 # no number of a chip, so one chip's header stands for all.  Its seeds: more replies
 # on their way than the controller holds, a transfer without an end where no stop
-# can come, a stop of another controller taken for the transfer's own, and a data
-# line that is clocked on though it is free.
+# can come, a stop of another controller taken for the transfer's own, a data line that
+# is clocked on though it is free, and a clock that outlives its engine; and of the kind's
+# driver, the clock of the part that is bound last, and a speed that no controller makes.
 function(smlm_rp2_i2c_test name)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_i2c_bus.c
 	    ${CMAKE_CURRENT_LIST_DIR}/i2c.c ${CMAKE_CURRENT_LIST_DIR}/i2c_model.c
@@ -109,6 +110,19 @@ foreach(seed IN ITEMS REPLIES_OVERRUN STOP_UNBOUNDED ANY_STOP CLOCKED_ON
 	string(TOLOWER ${seed} name)
 	smlm_rp2_i2c_test(rp2_i2c_bus_seed_${name} SMLM_RP2_SEED_${seed})
 	set_tests_properties(rp2_i2c_bus_seed_${name} PROPERTIES WILL_FAIL ON)
+endforeach()
+foreach(seed IN ITEMS SMLM_RP2_SEED_CLOCK_KEPT:test_clock
+    SMLM_I2C_SEED_LAST_SPEED:test_clock
+    SMLM_I2C_SEED_ANY_SPEED:test_speeds_refused)
+	string(REGEX REPLACE "^(SMLM_[A-Z0-9]+_SEED_([^:]+)):(.*)$" "\\1;\\2;\\3"
+	    parts ${seed})
+	list(GET parts 0 define)
+	list(GET parts 1 name)
+	list(GET parts 2 caught)
+	string(TOLOWER ${name} name)
+	smlm_rp2_i2c_test(rp2_i2c_bus_seed_${name} ${define})
+	set_tests_properties(rp2_i2c_bus_seed_${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL ${caught}: ")
 endforeach()
 
 # The controller of the SPI bus over a model of its hardware, with the cases of every SPI

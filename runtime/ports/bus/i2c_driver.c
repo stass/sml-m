@@ -16,11 +16,22 @@
 const uint8_t smlm_i2c_every_end[SMLM_KINDS_ENDS_I2c_device] = {
 	SMLM_KINDS_END_I2c_device_cancel };
 
+const uint8_t smlm_i2c_both_speeds[SMLM_KINDS_PARAMETERS_I2c_device] = {
+	[SMLM_KINDS_PARAMETER_I2c_device_address] = 1,
+	[SMLM_KINDS_PARAMETER_I2c_device_speed] = 2 };
+const uint8_t smlm_i2c_slow_alone[SMLM_KINDS_PARAMETERS_I2c_device] = {
+	[SMLM_KINDS_PARAMETER_I2c_device_address] = 1,
+	[SMLM_KINDS_PARAMETER_I2c_device_speed] = 1 };
+static_assert(SMLM_KINDS_PARAMETER_I2c_device_address <
+    SMLM_KINDS_PARAMETER_I2c_device_speed, "the order of SMLM_I2C_ADMITS");
+
 void
 smlm_i2c_configure(void *storage, uint32_t bytes, smlm_bus_t *bus,
-    smlm_ready_t *ready, const int64_t parameters[])
+    uint32_t *clock, smlm_ready_t *ready, const int64_t parameters[])
 {
 	smlm_bus_client_t *const client = storage;
+	const uint32_t speed =
+	    (uint32_t)parameters[SMLM_KINDS_PARAMETER_I2c_device_speed];
 
 	client->bus = bus;
 	client->bytes = (uint8_t *)&client[1];
@@ -32,6 +43,11 @@ smlm_i2c_configure(void *storage, uint32_t bytes, smlm_bus_t *bus,
 	/* Seeded fault: every part has the least address. */
 	client->part = SMLM_KINDS_LEAST_I2c_device_address;
 #endif
+#ifndef SMLM_I2C_SEED_LAST_SPEED
+	if (*clock == 0 || speed < *clock)
+#endif
+		/* Seeded fault: without the test, the part that is bound last decides. */
+		*clock = speed;
 }
 
 /* A negative count is more, as a word, than any client has bytes for. */

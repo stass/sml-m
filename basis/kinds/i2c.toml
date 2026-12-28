@@ -5,11 +5,18 @@ structure = "I2c"
 # One exchange with the part: the bytes that a program sends, and then as many
 # back as it asks for.  Both take time, so exchange starts one and answer takes
 # what came of it.
+#
+# speed is the fastest clock that the part bears, in hertz.  All the parts of a bus
+# hear one clock, so the bus runs at the slowest speed that a line of its parts states.
+# A board makes 100000 and 400000, and none between them.
 [kind.device]
 ends = ["cancel"]
 default_end = "cancel"
-parameters = { address = { type = "u8", least = 0x08, greatest = 0x77 } }
 identity = ["address"]
+
+[kind.device.parameters]
+address = { type = "u8", least = 0x08, greatest = 0x77 }
+speed = { type = "u32", least = 100000, greatest = 400000, default = 100000 }
 
 [kind.device.operations]
 

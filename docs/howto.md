@@ -4530,7 +4530,7 @@ Run from repo root.
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +
   a board's table (the entry's state = the pair's data pad, `SMLM_RP2_BUS_PIN` = the unit's pseudo-pin). Times on the wire = the two counts of `i2c_block.h`,
-  read back by the board tests `rp2040_i2c_times`, `_400` (`test_i2c_times.c`: 8 ns samples of both pads, a state machine that
+  one pair for each speed; read back by the board tests `rp2040_i2c_times`, `_400` (`test_i2c_times.c`: 8 ns samples of both pads, a state machine that
   acknowledges by the data pad's output override; nothing wired). Trap of any PIO sampler: empty its queue before the DMA
   channel starts, else a capture begins w/ the last one's words + shows levels that never were.
 * **Interrupt priorities on RP2040 and RP2350**: one table, `ports/rp2/priorities.c`, over the chip's line numbers
@@ -4548,7 +4548,9 @@ Run from repo root.
   `smlm_i2c_now` + a configure over `smlm_i2c_configure`; an entry = one for a bus, a place for each part, its state =
   constants that say which bus, storage = `SMLM_I2C_STORAGE(room)` = `smlm_bus_client_t`
   + the room behind it, reset = `smlm_bus_reset`, `part` = the address, set by the
-  binding. A driver keeps no address of a client: the transfer's is its bus's `first`. `runtime/test/i2c_cases.{h,c}` = what every controller is held to, over a
+  binding. A bus's clock = the least `speed` of its bound parts: one word of the port, brought down by `smlm_i2c_configure`, handed to the
+  controller at each transfer, 0 again at the engine's end (`smlm_rp2_bus_ends`, `smlm_zephyr_i2c_quiesce`); an entry's speeds =
+  `SMLM_I2C_ADMITS` + `smlm_i2c_both_speeds` / `smlm_i2c_slow_alone`; tests: `smlm_i2c_clocks` (`i2c_engine.h`). A driver keeps no address of a client: the transfer's is its bus's `first`. `runtime/test/i2c_cases.{h,c}` = what every controller is held to, over a
   `smlm_i2c_t` of functions that play the wire of two parts (`at_work`, `finish`,
   `wait`, `settle`, `hold_data` where the bus has lines; freestanding); `i2c_parts.c` runs them over the driver w/ a
   controller of the test and over the generated fake (`test_i2c`); each `renew` of

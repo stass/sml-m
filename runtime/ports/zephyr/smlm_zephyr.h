@@ -94,11 +94,11 @@ uint32_t	smlm_zephyr_analog_count(uint32_t input);
  * between transfers: claim gives it its two pads, neither driven, whose levels
  * data_high and clock_high answer and whose clock line clock holds low or lets go.
  *
- * begin starts one transfer of a part, whose address is of 7 bits: count bytes go out
- * from bytes, and then wanted bytes come back into the same place, at least one of the
- * two.  stop asks for its end early.  end takes the controller off the bus, whatever
- * it is at, and the bytes are nobody's from then on.  pend has smlm_zephyr_i2c_event
- * called with nothing seen.  alarm has smlm_zephyr_i2c_due called once the clock
+ * begin starts one transfer of a part, whose address is of 7 bits, at a clock of no more
+ * than 100 kHz or, where fast, 400: count bytes go out from bytes, and then wanted bytes
+ * come back into the same place, at least one of the two.  stop asks for its end early.
+ * end takes the controller off the bus, whatever it is at, and the bytes are nobody's from
+ * then on.  pend has smlm_zephyr_i2c_event called with nothing seen.  alarm has smlm_zephyr_i2c_due called once the clock
  * reaches a time, or soon for one that has passed, and never within the call; a new
  * time replaces the one before, and UINT64_MAX never comes.  lock keeps out both of
  * these and every other handler that the kernel's own masking does, and nests.
@@ -107,8 +107,8 @@ void		smlm_zephyr_i2c_claim(uint32_t bus, uint32_t data, uint32_t clock);
 bool		smlm_zephyr_i2c_data_high(uint32_t bus);
 bool		smlm_zephyr_i2c_clock_high(uint32_t bus);
 void		smlm_zephyr_i2c_clock(uint32_t bus, bool high);
-void		smlm_zephyr_i2c_begin(uint32_t bus, uint32_t address,
-		    uint8_t *bytes, uint32_t count, uint32_t wanted);
+void		smlm_zephyr_i2c_begin(uint32_t bus, bool fast,
+		    uint32_t address, uint8_t *bytes, uint32_t count, uint32_t wanted);
 void		smlm_zephyr_i2c_stop(uint32_t bus);
 void		smlm_zephyr_i2c_end(uint32_t bus);
 void		smlm_zephyr_i2c_pend(uint32_t bus);

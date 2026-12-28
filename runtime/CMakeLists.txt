@@ -722,6 +722,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "raw_name|program_words.c|test_project|test_refused_device|says"
 	    "next_need|program_words.c|test_project|test_refused_device|says"
 	    "own_speed|program_words.c|test_project|test_refused_serial_line|says"
+	    "bus_speed|program_words.c|test_project|test_refused_bus_part|says"
 	    "leaves_stopped|board.c|test_board|test_left_running|model.changes is"
 	    "another_image|board.c|test_board|test_reports|load_image.. is"
 	    "next_run|source_map.c|test_source_map|test_places|source_map_at"

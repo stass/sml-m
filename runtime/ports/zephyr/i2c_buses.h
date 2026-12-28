@@ -9,7 +9,8 @@
  * table.  The board's board.h says how many it has, SMLM_ZEPHYR_I2C_BUSES, and its
  * table lists each in a row: the entry's name, the bus's number, which is its place in
  * the property buses of the devicetree's node zephyr,user, its data pad, its clock pad,
- * and the least and the greatest address that a part may have there.
+ * the least and the greatest address that a part may have there, and the speeds that the
+ * bus admits, one of i2c.h's two lists.
  */
 
 #ifndef SMLM_ZEPHYR_I2C_BUSES_H
@@ -36,17 +37,20 @@ extern smlm_ready_t
 	smlm_zephyr_i2c_ready[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS];
 smlm_device_configure_t	smlm_zephyr_i2c_configure;
 
+/* The port quiesces, behind the resets of the engine's parts. */
+void	smlm_zephyr_i2c_quiesce(void);
+
 /* Whether no bus has a transfer or an alarm that is to come. */
 bool	smlm_zephyr_i2c_quiet(void);
 
 /* Expands a board's list of buses into unit numbers, units and entries. */
-#define	SMLM_ZEPHYR_I2C_NUMBER(id, printed, bus, data, clock, least, most)	\
+#define	SMLM_ZEPHYR_I2C_NUMBER(id, printed, bus, data, clock, least, most, speeds) \
 	SMLM_I2C_UNIT_##id,
-#define	SMLM_ZEPHYR_I2C_UNIT(id, printed, bus, data, clock, least, most)	\
+#define	SMLM_ZEPHYR_I2C_UNIT(id, printed, bus, data, clock, least, most, speeds) \
 	[SMLM_I2C_UNIT_##id] = {					\
 	    .pins = (const uint16_t[]){ (data), (clock) },		\
 	    .pin_count = 2 },
-#define	SMLM_ZEPHYR_I2C_ENTRY(id, printed, bus, data, clock, least, most)	\
+#define	SMLM_ZEPHYR_I2C_ENTRY(id, printed, bus, data, clock, least, most, speeds) \
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_I2c_device],	\
 	    .calls = smlm_i2c_calls, .scopes = smlm_i2c_scopes,		\
 	    .reset = smlm_bus_reset,					\
@@ -54,9 +58,8 @@ bool	smlm_zephyr_i2c_quiet(void);
 	    .state = (void *)(uintptr_t)				\
 		&(const smlm_zephyr_i2c_bus_t){ (bus), (data), (clock) }, \
 	    .ready = smlm_zephyr_i2c_ready[bus], .name = (printed),	\
-	    .admits = (const smlm_range_t[SMLM_KINDS_PARAMETERS_I2c_device]){ \
-		[SMLM_KINDS_PARAMETER_I2c_device_address] = {		\
-		    (least), (most) } },				\
+	    .admits = (const smlm_range_t[])SMLM_I2C_ADMITS(least, most), \
+	    .range_counts = (speeds),					\
 	    .ends = smlm_i2c_every_end,					\
 	    .end_count = SMLM_KINDS_ENDS_I2c_device,			\
 	    .unit = SMLM_I2C_UNIT_##id,					\

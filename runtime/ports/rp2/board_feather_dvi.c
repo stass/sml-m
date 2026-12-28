@@ -91,11 +91,13 @@ SMLM_RP2_BOARD_ON(RP2040);
 
 /*
  * The pairs of pads for the I2C bus.  The maker's for it is the connector's, whose
- * pull-ups the board has.
+ * pull-ups the board has.  It runs at the slow clock alone, since a display on the DVI
+ * connector hears it too and nobody has read what that bears.
  */
-#define	I2C_PADS(ROW)	\
+#define	I2C_CONNECTOR(ROW)	\
 	ROW(CONNECTOR, "I2C", 2)	\
-	ROW(SDA_SCL, "SDA/SCL", 2)	\
+	ROW(SDA_SCL, "SDA/SCL", 2)
+#define	I2C_PADS(ROW)	\
 	ROW(TX_RX, "TX/RX", 0)	\
 	ROW(MISO_D9, "MISO/D9", 8)	\
 	ROW(D10_D11, "D10/D11", 10)	\
@@ -147,6 +149,7 @@ enum {
 	LED(SMLM_PWM_NUMBER)
 	PADS(SMLM_RP2_STRIP_NUMBER)
 	ANALOG(SMLM_ANALOG_NUMBER)
+	I2C_CONNECTOR(SMLM_RP2_I2C_NUMBER)
 	I2C_PADS(SMLM_RP2_I2C_NUMBER)
 	SERIAL_WRITERS(SMLM_RP2_SERIAL_NUMBER)
 	SERIAL_READERS(SMLM_RP2_SERIAL_NUMBER)
@@ -169,6 +172,7 @@ static const smlm_unit_t units[] = {
 	LED(SMLM_RP2_PWM_UNIT)
 	PADS(SMLM_RP2_STRIP_UNIT)
 	ANALOG(SMLM_RP2_ANALOG_UNIT)
+	I2C_CONNECTOR(SMLM_RP2_I2C_UNIT)
 	I2C_PADS(SMLM_RP2_I2C_UNIT)
 	SERIAL_WRITERS(SMLM_RP2_WRITER_UNIT)
 	SERIAL_READERS(SMLM_RP2_READER_UNIT)
@@ -186,6 +190,7 @@ static const smlm_device_t devices[] = {
 	LED(SMLM_RP2_PWM_ENTRY)
 	PADS(SMLM_RP2_STRIP_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
+	I2C_CONNECTOR(SMLM_RP2_I2C_SLOW_ENTRY)
 	I2C_PADS(SMLM_RP2_I2C_ENTRY)
 	SERIAL_WRITERS(SMLM_RP2_WRITER_ENTRY)
 	SERIAL_READERS(SMLM_RP2_READER_ENTRY)

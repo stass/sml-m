@@ -32,20 +32,17 @@
 
 #include "chip_registers.h"
 #include "core.h"
+#include "i2c.h"
 #include "rp2.h"
 #include "timer.h"
-
-/* The clock of every bus, 100 or 400 kHz. */
-#ifndef SMLM_RP2_I2C_HZ
-#define	SMLM_RP2_I2C_HZ	100000
-#endif
 
 /* The entries of each of a controller's two queues: of commands and of replies. */
 #define	I2C_BLOCK_DEPTH		16u
 
 /*
- * The clock's low and high time in cycles; the time that the data line holds behind
- * a falling clock, 300 ns; and the longest spike that is filtered out.
+ * The clock's low time and its period in cycles, at each of its speeds; and the time that
+ * the data line holds behind a falling clock, 300 ns.  The longest spike that is filtered
+ * out is a sixteenth of the low time.
  *
  * The controller makes the clock's low time of the low count, and of the high count
  * all that runs from a rising clock or from a start: the high time, and the times
@@ -59,17 +56,16 @@
  * then leave room before a repeated start for the slowest rise of the clock, 1 us.
  */
 enum {
-	I2C_PERIOD = SYS_CLK_HZ / SMLM_RP2_I2C_HZ,
+	I2C_SLOW_PERIOD = SYS_CLK_HZ / SMLM_I2C_SLOW,
+	I2C_FAST_PERIOD = SYS_CLK_HZ / SMLM_I2C_FAST,
 #ifndef SMLM_RP2_SEED_SHORT_HIGH
-	I2C_LOW = SMLM_RP2_I2C_HZ <= 100000 ? I2C_PERIOD / 2 :
-	    I2C_PERIOD * 3 / 5,
+	I2C_SLOW_LOW = I2C_SLOW_PERIOD / 2,
 #else
 	/* Seeded fault: the ratio of the fast speed at every speed. */
-	I2C_LOW = I2C_PERIOD * 3 / 5,
+	I2C_SLOW_LOW = I2C_SLOW_PERIOD * 3 / 5,
 #endif
-	I2C_HIGH = I2C_PERIOD - I2C_LOW,
-	I2C_HOLD = SYS_CLK_HZ * 3 / 10000000 + 1,
-	I2C_SPIKE = I2C_LOW / 16
+	I2C_FAST_LOW = I2C_FAST_PERIOD * 3 / 5,
+	I2C_HOLD = SYS_CLK_HZ * 3 / 10000000 + 1
 };
 
 static inline uint32_t
@@ -107,11 +103,14 @@ i2c_block_high(uint32_t data, uint32_t lines)
 /*
  * Between two transfers the controller is held in reset, so it drives neither line
  * and raises no interrupt.  begin takes it out for one transfer with the part of
- * this address; the wait is the chip's, some cycles.
+ * this address at a clock of so many hertz; the wait is the chip's, some cycles.
  */
 static inline void
-i2c_block_begin(uint32_t data, uint32_t address)
+i2c_block_begin(uint32_t data, uint32_t address, uint32_t hz)
 {
+	const bool fast = hz >= SMLM_I2C_FAST;
+	const uint32_t low = fast ? I2C_FAST_LOW : I2C_SLOW_LOW;
+	const uint32_t period = fast ? I2C_FAST_PERIOD : I2C_SLOW_PERIOD;
 	i2c_hw_t *const block = i2c_block_registers(data);
 
 	hw_clear_bits(&resets_hw->reset, i2c_block_reset_bit(data));
@@ -120,9 +119,9 @@ i2c_block_begin(uint32_t data, uint32_t address)
 	block->con = I2C_IC_CON_SPEED_VALUE_FAST << I2C_IC_CON_SPEED_LSB |
 	    I2C_IC_CON_MASTER_MODE_BITS | I2C_IC_CON_IC_SLAVE_DISABLE_BITS |
 	    I2C_IC_CON_IC_RESTART_EN_BITS;
-	block->fs_scl_hcnt = I2C_HIGH;
-	block->fs_scl_lcnt = I2C_LOW;
-	block->fs_spklen = I2C_SPIKE;
+	block->fs_scl_hcnt = period - low;
+	block->fs_scl_lcnt = low;
+	block->fs_spklen = low / 16;
 	block->sda_hold = I2C_HOLD;
 	block->tx_tl = I2C_BLOCK_DEPTH / 4;
 	block->rx_tl = I2C_BLOCK_DEPTH / 2 - 1;
@@ -261,13 +260,15 @@ i2c_block_clock(uint32_t data, bool low)
 	    IO_BANK0_GPIO0_CTRL_OUTOVER_LSB : 0);
 }
 
-/* The bus as a user of the drivers' alarm: it has nothing that ends with an engine. */
+/* The bus as a user of the drivers' alarm. */
 static void
 i2c_block_called(smlm_rp2_user_t *user, smlm_rp2_why_t why)
 {
 	(void)user;
 	if (why == SMLM_RP2_TIME_HAS_COME)
 		smlm_rp2_bus_due();
+	else
+		smlm_rp2_bus_ends();
 }
 static smlm_rp2_user_t i2c_block_user = { .call = i2c_block_called };
 

@@ -36,7 +36,7 @@ typedef struct smlm_rp2_i2c_pair {
 } smlm_rp2_i2c_pair_t;
 
 extern smlm_ready_t		smlm_rp2_i2c_ready[SMLM_RP2_I2C_PARTS];
-extern const smlm_range_t	smlm_rp2_i2c_addresses[];
+extern const smlm_range_t	smlm_rp2_i2c_admits[];
 smlm_device_configure_t		smlm_rp2_i2c_configure;
 
 /* What makes of a list of a board's pairs the units' numbers, units and entries. */
@@ -52,7 +52,12 @@ smlm_device_configure_t		smlm_rp2_i2c_configure;
 	    .pins = (const uint16_t[]){ (data), SMLM_RP2_I2C_CLOCK(data), \
 		SMLM_RP2_BUS_PIN },					\
 	    .pin_count = 3 },
+/* An entry of a pair, and of one that a part of the board hears at no known speed. */
 #define	SMLM_RP2_I2C_ENTRY(id, printed, data)				\
+	SMLM_RP2_I2C_ENTRY_AT(id, printed, data, smlm_i2c_both_speeds)
+#define	SMLM_RP2_I2C_SLOW_ENTRY(id, printed, data)			\
+	SMLM_RP2_I2C_ENTRY_AT(id, printed, data, smlm_i2c_slow_alone)
+#define	SMLM_RP2_I2C_ENTRY_AT(id, printed, data, speeds)		\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_I2c_device],	\
 	    .calls = smlm_i2c_calls, .scopes = smlm_i2c_scopes,		\
 	    .reset = smlm_bus_reset,					\
@@ -60,7 +65,8 @@ smlm_device_configure_t		smlm_rp2_i2c_configure;
 	    .state = (void *)(uintptr_t)				\
 		&(const smlm_rp2_i2c_pair_t){ (data) },			\
 	    .ready = smlm_rp2_i2c_ready, .name = (printed),		\
-	    .admits = smlm_rp2_i2c_addresses,				\
+	    .admits = smlm_rp2_i2c_admits,				\
+	    .range_counts = (speeds),					\
 	    .ends = smlm_i2c_every_end,					\
 	    .end_count = SMLM_KINDS_ENDS_I2c_device,			\
 	    .unit = SMLM_I2C_UNIT_##id,					\

@@ -41,9 +41,9 @@ enum {
 
 #define	BUSES(ROW)							\
 	ROW(FIRST, "I2C0", 0, 16, 8, SMLM_KINDS_LEAST_I2c_device_address, \
-	    SMLM_KINDS_GREATEST_I2c_device_address)			\
+	    SMLM_KINDS_GREATEST_I2c_device_address, smlm_i2c_both_speeds) \
 	ROW(SECOND, "I2C1", 1, 32, 26, SMLM_KINDS_LEAST_I2c_device_address, \
-	    SMLM_KINDS_GREATEST_I2c_device_address)
+	    SMLM_KINDS_GREATEST_I2c_device_address, smlm_i2c_both_speeds)
 
 enum { BUSES(SMLM_ZEPHYR_I2C_NUMBER) };
 
@@ -66,15 +66,22 @@ static uint32_t tested;
 static bool stop_comes;
 
 static void
-renew(void)
+renew_at(const uint32_t speeds[I2C_PARTS])
 {
 	/* What the last test left is given up, and ends first. */
 	smlm_i2c_engine_give_up();
 	twim_model_pass(twim_model_now() + 3 * STOP);
 	if (!smlm_zephyr_i2c_quiet())
 		exit(EXIT_FAILURE);
+	smlm_zephyr_i2c_quiesce();
 	twim_model_reset();
-	smlm_i2c_engine_begin(devices, SMLM_ZEPHYR_I2C_BUSES, addresses);
+	smlm_i2c_engine_begin(devices, SMLM_ZEPHYR_I2C_BUSES, addresses, speeds);
+}
+
+static void
+renew(void)
+{
+	renew_at(smlm_i2c_slow);
 }
 
 /* ----------------------------------------------- the cases of every I2C driver */
@@ -219,6 +226,31 @@ test_ways(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, answer(0, 0, ways[i].wanted), 0);
 	}
 	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
+}
+
+/*
+ * Every exchange has the clock of its bus's slowest part.  The fast one is the
+ * register's value for 390 kHz, by which the clock is low for as long as a part may ask.
+ */
+static void
+test_clock(smlm_unit_t *unit)
+{
+	enum { KHZ_390 = 0x06200000 };
+
+	for (uint32_t of = 0; of < SMLM_I2C_CLOCKS * I2C_PARTS; of++) {
+		const smlm_i2c_clock_t *const c = &smlm_i2c_clocks[of / I2C_PARTS];
+		const uint32_t part = of % I2C_PARTS;
+
+		renew_at(c->speeds);
+		for (uint32_t bus = 0; bus < SMLM_ZEPHYR_I2C_BUSES; bus++) {
+			SMLM_CHECK_EQ(unit, start(bus, part, 1, 1), 0);
+			SMLM_CHECK_EQ(unit, fake_twims[bus].frequency,
+			    c->clock == SMLM_I2C_FAST ? KHZ_390 :
+			    NRF_TWIM_FREQ_100K);
+			twim_model_whole(bus, reply);
+			SMLM_CHECK_EQ(unit, answer(bus, part, 1), 0);
+		}
+	}
 }
 
 /* A stop that nobody asked for, before every byte is through, is no reply. */
@@ -429,6 +461,7 @@ test_left(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_cases),
 	SMLM_UNIT_CASE(test_ways),
+	SMLM_UNIT_CASE(test_clock),
 	SMLM_UNIT_CASE(test_early_stop),
 	SMLM_UNIT_CASE(test_data_held),
 	SMLM_UNIT_CASE(test_data_held_meanwhile),

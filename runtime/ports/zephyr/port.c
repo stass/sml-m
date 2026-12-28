@@ -115,6 +115,9 @@ smlm_zephyr_quiesce(void)
 #ifdef SMLM_ZEPHYR_SERIAL
 	smlm_zephyr_serial_quiesce();
 #endif
+#ifdef SMLM_ZEPHYR_I2C
+	smlm_zephyr_i2c_quiesce();
+#endif
 	atomic_store_explicit(&served, NULL, memory_order_release);
 }
 

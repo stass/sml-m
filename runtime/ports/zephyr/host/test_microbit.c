@@ -261,14 +261,14 @@ smlm_zephyr_i2c_clock_high(uint32_t bus)
 }
 
 void
-smlm_zephyr_i2c_begin(uint32_t bus, uint32_t address, uint8_t *bytes,
-    uint32_t count, uint32_t wanted)
+smlm_zephyr_i2c_begin(uint32_t bus, bool fast, uint32_t address,
+    uint8_t *bytes, uint32_t count, uint32_t wanted)
 {
 	/* The board pulls down on the right and at the bottom, and later on the left. */
 	const int16_t x = screen.pictures < TO_THE_LEFT ? 8000 : -8000;
 	const int16_t y = screen.pictures < TO_THE_LEFT ? -8000 : 0;
 
-	CHECK(bus == SENSORS && address == SENSOR_ADDRESS && !sensor.answers);
+	CHECK(bus == SENSORS && !fast && address == SENSOR_ADDRESS && !sensor.answers);
 	sensor.answers = true;
 	sensor.seen = (smlm_zephyr_i2c_seen_t){ .stopped = true, .whole = true };
 	if (sensor.questions++ < DEAF_TO) {
@@ -498,7 +498,7 @@ test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
 {
 	const bool inside = strcmp(entry->name, "SENSORS") == 0;
 	const uint32_t bus = inside ? SENSORS : EDGE;
-	const int64_t address[] = { 0x19 };
+	const int64_t values[] = { 0x19, SMLM_I2C_SLOW };
 	struct {
 		smlm_bus_client_t	client;
 		uint8_t			room[SMLM_ZEPHYR_I2C_ROOM];
@@ -512,8 +512,10 @@ test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
 	    SMLM_KINDS_LEAST_I2c_device_address));
 	CHECK(entry->admits[0].greatest == (inside ? 0x1F :
 	    SMLM_KINDS_GREATEST_I2c_device_address));
+	/* What the interface chip bears on the bus inside is not known. */
+	CHECK(entry->range_counts[1] == (inside ? 1 : 2));
 	CHECK(entry->storage.fixed == sizeof(storage));
-	entry->configure(entry->state, entry->ready, &storage, address, NULL,
+	entry->configure(entry->state, entry->ready, &storage, values, NULL,
 	    SMLM_KINDS_END_I2c_device_cancel);
 	CHECK(claimed[bus].data == unit->pins[0] &&
 	    claimed[bus].clock == unit->pins[1]);

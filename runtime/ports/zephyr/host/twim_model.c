@@ -304,7 +304,7 @@ nrf_twim_task_trigger(NRF_TWIM_Type *t, nrf_twim_task_t task)
 	expect(!t->started, "one transfer at a time");
 	expect(t->interrupts == (NRF_TWIM_INT_STOPPED_MASK |
 	    NRF_TWIM_INT_ERROR_MASK), "its interrupts are on");
-	expect(t->frequency == NRF_TWIM_FREQ_100K, "its rate");
+	expect(t->frequency != 0, "its rate");
 	expect(pads[t->clock].configured && !pads[t->clock].driven &&
 	    pads[t->data].configured && !pads[t->data].driven,
 	    "its pads are left to it");
@@ -371,8 +371,9 @@ nrf_twim_pins_set(NRF_TWIM_Type *t, uint32_t clock, uint32_t data)
 }
 
 void
-nrf_twim_frequency_set(NRF_TWIM_Type *t, uint32_t frequency)
+nrf_twim_frequency_set(NRF_TWIM_Type *t, nrf_twim_frequency_t frequency)
 {
+	expect(!t->enabled, "its rate is chosen while it is off");
 	t->frequency = frequency;
 }
 

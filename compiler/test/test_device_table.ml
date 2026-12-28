@@ -201,6 +201,11 @@ let asks () =
     ~classes:[ ("a", [ device "Stream.reader" "gps"; device "Stream.writer" "log" ]) ]
     "gps = { at = \"GP5\", baud = 57600 }\nlog = \"GP4\""
     [ ("gps", request "GP5" [ 57600 ]); ("log", request "GP4" [ 9600 ]) ];
+  (* A part of a bus that states the clock that it bears, and one that leaves it to the kind. *)
+  is "a bus's speed and none"
+    ~classes:[ ("a", [ device "I2c.device" "screen"; device "I2c.device" "imu" ]) ]
+    "screen = { at = \"I2C\", address = 0x3C, speed = 400000 }\nimu = { at = \"I2C\", address = 0x68 }"
+    [ ("screen", request "I2C" [ 0x3C; 400000 ]); ("imu", request "I2C" [ 0x68; 100000 ]) ];
   is "one name as two kinds"
     ~classes:[ ("a", [ bus "x"; pin "led" ]) ]
     "led = \"D7\"\nx = { at = \"D7\", address = 8 }"
@@ -323,6 +328,10 @@ let refusals =
       "2:23: [devices] button pull: high is none of the words down, none, up" );
     ( "a number out of range", Some one_bus, table "x = { at = \"I2C0\", address = 0x78 }",
       "2:20: [devices] x address is not from 8 to 119" );
+    ( "a speed that no bus has",
+      Some [ ("a", [ device "I2c.device" "imu" ]) ],
+      table "imu = { at = \"I2C\", address = 0x68, speed = 1000000 }",
+      "2:37: [devices] imu speed is not from 100000 to 400000" );
     ( "a text for a number", Some one_bus, table "x = { at = \"I2C0\", address = \"8\" }",
       "2:20: [devices] x address is not an integer" );
     ( "a parameter of a field named as it", Some [ ("a", [ bus "address" ]) ],

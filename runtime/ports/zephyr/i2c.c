@@ -25,7 +25,8 @@
 
 /*
  * A transfer has 50 ms at the hardware, which leaves a part of the 32 bytes each way
- * 40 ms to hold the clock; one that is asked to stop, 1 ms, some ten bytes.
+ * 40 ms to hold the clock; one that is asked to stop, 1 ms, some ten bytes.  Both are of
+ * the slow clock, and the fast one takes less.
  */
 enum { TURN_US = 50000, STOP_US = 1000 };
 
@@ -52,6 +53,7 @@ typedef enum phase : uint8_t {
 /* A bus, and the transfer at its hardware, which is of the first in its queue. */
 typedef struct work {
 	smlm_bus_t	bus;
+	uint32_t	clock;		/* of the bus in hertz, 0 without a part */
 	uint32_t	error;		/* 0 until it failed */
 	uint32_t	freeing;	/* half clocks that are left */
 	phase_t		phase;
@@ -123,7 +125,8 @@ begin(work_t *work)
 		work->error = SMLM_I2C_FAILED;
 	if (work->error == 0 && c->count + c->wanted > 0) {
 		work->phase = RUNNING;
-		smlm_zephyr_i2c_begin(number, c->part, c->bytes, c->count, c->wanted);
+		smlm_zephyr_i2c_begin(number, work->clock >= SMLM_I2C_FAST, c->part,
+		    c->bytes, c->count, c->wanted);
 		return (true);
 	}
 	return (false);
@@ -285,8 +288,8 @@ smlm_zephyr_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
 
 	(void)strings;
 	(void)end;
-	smlm_i2c_configure(storage, SMLM_ZEPHYR_I2C_ROOM, &work->bus, ready,
-	    parameters);
+	smlm_i2c_configure(storage, SMLM_ZEPHYR_I2C_ROOM, &work->bus, &work->clock,
+	    ready, parameters);
 	work->bus = (smlm_bus_t){
 		.driver = &driver,
 		.turn_bound = ticks_of(TURN_US),
@@ -296,6 +299,17 @@ smlm_zephyr_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
 	work->bus_at = SMLM_NEVER;
 	work->step_at = SMLM_NEVER;
 	smlm_zephyr_i2c_claim(bus->number, bus->data, bus->clock);
+}
+
+/* An engine ends, and with it what its parts made of each bus's clock. */
+void
+smlm_zephyr_i2c_quiesce(void)
+{
+#ifndef SMLM_ZEPHYR_SEED_CLOCK_KEPT
+	/* Left out by a seeded fault: the next engine's bus is no faster than this one's. */
+	for (uint32_t i = 0; i < SMLM_ZEPHYR_I2C_BUSES; i++)
+		works[i].clock = 0;
+#endif
 }
 
 /* A bus that no program has had has no driver yet. */

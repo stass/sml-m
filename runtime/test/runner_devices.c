@@ -18,6 +18,7 @@
 #include "runner_sensor.h"
 #include "runner_streams.h"
 #include "smlm_kind_ColorLed_strip.h"
+#include "smlm_kind_I2c_device.h"
 #include "smlm_kind_Pin_output.h"
 #include "smlm_kind_Pulse_line.h"
 #include "smlm_kind_Pwm_output.h"
@@ -27,7 +28,7 @@
 #include "smlm_kinds.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
-#define	I2C_DEVICE_ID	{ 0x9a, 0x6c, 0x72, 0x44, 0xcf, 0x53, 0x89, 0xde }
+#define	I2C_DEVICE_ID	{ 0x55, 0xfd, 0xb3, 0x2c, 0x05, 0x43, 0x3f, 0xc1 }
 #define	PIN_INPUT_ID	{ 0x94, 0xe3, 0x7c, 0xae, 0x53, 0x34, 0x67, 0xdb }
 #define	PIN_OUTPUT_ID	{ 0x0e, 0xff, 0x75, 0x3d, 0xb2, 0x15, 0xf5, 0x22 }
 #define	PWM_OUTPUT_ID	{ 0x4c, 0x63, 0xee, 0x04, 0x09, 0x62, 0xaf, 0xcc }
@@ -71,10 +72,13 @@ enum { INPUT_PARAMETERS = 1 };
 static const smlm_parameter_t input_parameters[INPUT_PARAMETERS] = {
 	{ .least = 0, .greatest = 2 } };
 
-/* A part's address. */
-enum { BUS_PARAMETERS = 1 };
+/* A part's address, and its speed. */
+enum { BUS_PARAMETERS = SMLM_KINDS_PARAMETERS_I2c_device,
+	BUS_SPEED = SMLM_KINDS_DEFAULT_I2c_device_speed };
 static const smlm_parameter_t bus_parameters[BUS_PARAMETERS] = {
-	{ .least = 0x08, .greatest = 0x77, .identity = 1 } };
+	{ .least = 0x08, .greatest = 0x77, .identity = 1 },
+	{ .least = SMLM_KINDS_LEAST_I2c_device_speed,
+	    .greatest = SMLM_KINDS_GREATEST_I2c_device_speed } };
 
 static smlm_kind_t runner_kinds[RUNNER_KINDS];
 
@@ -486,12 +490,14 @@ static const int64_t input_values[INPUT_PARAMETERS] = { 2 };
 static const smlm_range_t input_admits[INPUT_PARAMETERS] = { { 2, 2 } };
 
 /* A sensor of temperature here, and the one with registers. */
-static const int64_t bus_values[BUS_PARAMETERS] = { 0x48 };
+static const int64_t bus_values[BUS_PARAMETERS] = { 0x48, BUS_SPEED };
 static const int64_t sensor_values[BUS_PARAMETERS] = {
-	RUNNER_SENSOR_ADDRESS };
-static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 } };
+	RUNNER_SENSOR_ADDRESS, BUS_SPEED };
+static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 },
+	{ BUS_SPEED, BUS_SPEED } };
 static const smlm_range_t sensor_admits[BUS_PARAMETERS] = {
-	{ RUNNER_SENSOR_ADDRESS, RUNNER_SENSOR_ADDRESS } };
+	{ RUNNER_SENSOR_ADDRESS, RUNNER_SENSOR_ADDRESS },
+	{ BUS_SPEED, BUS_SPEED } };
 
 /* A stream here, which is no wire. */
 static_assert(SMLM_KINDS_DEFAULT_Stream_reader_baud ==

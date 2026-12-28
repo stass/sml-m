@@ -44,10 +44,11 @@ smlm_zephyr_i2c_clock(uint32_t bus, bool high)
 }
 
 void
-smlm_zephyr_i2c_begin(uint32_t bus, uint32_t address, uint8_t *bytes,
-    uint32_t count, uint32_t wanted)
+smlm_zephyr_i2c_begin(uint32_t bus, bool fast, uint32_t address,
+    uint8_t *bytes, uint32_t count, uint32_t wanted)
 {
 	(void)bus;
+	(void)fast;
 	(void)address;
 	(void)bytes;
 	(void)count;

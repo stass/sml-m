@@ -134,7 +134,7 @@ i2c_block_high(uint32_t data, uint32_t lines)
 }
 
 void
-i2c_block_begin(uint32_t data, uint32_t address)
+i2c_block_begin(uint32_t data, uint32_t address, uint32_t hz)
 {
 	of_the_pair(data);
 	require(!i2c_model.running && address < 0x80);
@@ -144,6 +144,7 @@ i2c_block_begin(uint32_t data, uint32_t address)
 	i2c_model.running = true;
 	i2c_model.aborting = false;
 	i2c_model.address = address;
+	i2c_model.hz = hz;
 	i2c_model.begins++;
 }
 

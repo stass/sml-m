@@ -232,7 +232,7 @@ let release () =
     "the kinds, each with its identification"
     [ ("Analog.input", "22766d49608026a1"); ("Bluetooth.advertisement", "160d4280a83055e4");
       ("Bluetooth.characteristic", "19f7aa76f689300a");
-      ("ColorLed.strip", "707e50f14da0c4ef"); ("I2c.device", "9a6c7244cf5389de");
+      ("ColorLed.strip", "707e50f14da0c4ef"); ("I2c.device", "55fdb32c05433fc1");
       ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
       ("Pulse.line", "98cb1011778bd1a5");

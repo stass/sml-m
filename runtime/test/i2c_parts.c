@@ -178,10 +178,12 @@ static void
 configure(void *state, smlm_ready_t *flag, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
+	static uint32_t clock;
+
 	(void)state;
 	(void)strings;
 	(void)end;
-	smlm_i2c_configure(storage, room, &bus, flag, parameters);
+	smlm_i2c_configure(storage, room, &bus, &clock, flag, parameters);
 }
 
 /* --------------------------------------------------------- the generated fake */
@@ -289,9 +291,9 @@ static smlm_kinds_scopes_I2c_device_t faked_scopes = {
 
 /* --------------------------------------------------------------- the tests */
 
-static const smlm_range_t every_address[] = { {
-	SMLM_KINDS_LEAST_I2c_device_address,
-	SMLM_KINDS_GREATEST_I2c_device_address } };
+static const smlm_range_t every_part[] =
+    SMLM_I2C_ADMITS(SMLM_KINDS_LEAST_I2c_device_address,
+    SMLM_KINDS_GREATEST_I2c_device_address);
 
 /* An entry of a board's table without its rooms: the bus, a place for each part. */
 #define	ENTRY(its_bytes, its_scopes, its_reset, its_configure)		\
@@ -299,7 +301,8 @@ static const smlm_range_t every_address[] = { {
 	    .calls = smlm_i2c_calls, .scopes = (its_scopes),		\
 	    .reset = (its_reset), .configure = (its_configure),		\
 	    .ready = ready, .name = "I2C0",				\
-	    .admits = every_address, .ends = smlm_i2c_every_end,	\
+	    .admits = every_part, .range_counts = smlm_i2c_both_speeds,	\
+	    .ends = smlm_i2c_every_end,					\
 	    .end_count = SMLM_KINDS_ENDS_I2c_device,			\
 	    .places = I2C_PARTS,					\
 	    .storage = { .fixed = (its_bytes) } }
@@ -325,7 +328,7 @@ renew(void)
 	hardware.alarm = SMLM_NEVER;
 	room = under_test.room;
 	entry.storage.fixed += room;
-	smlm_i2c_engine_begin(&entry, 1, under_test.addresses);
+	smlm_i2c_engine_begin(&entry, 1, under_test.addresses, smlm_i2c_slow);
 }
 
 /* Runs the cases with small, odd and large room, the random one by seeds. */

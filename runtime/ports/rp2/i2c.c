@@ -27,7 +27,8 @@
 
 /*
  * A transfer has 50 ms at the hardware, which leaves a part of the 32 bytes each way
- * 40 ms to hold the clock; one that is asked to stop, 1 ms, some ten bytes.
+ * 40 ms to hold the clock; one that is asked to stop, 1 ms, some ten bytes.  Both are of
+ * the slow clock, and the fast one takes less.
  */
 enum {
 	TURN_US = 50000,
@@ -42,9 +43,9 @@ enum {
 enum { FREEING_CLOCKS = 2 * 9, HALF_CLOCK_US = 10 };
 
 smlm_ready_t smlm_rp2_i2c_ready[SMLM_RP2_I2C_PARTS];
-const smlm_range_t smlm_rp2_i2c_addresses[] = { {
-	SMLM_KINDS_LEAST_I2c_device_address,
-	SMLM_KINDS_GREATEST_I2c_device_address } };
+const smlm_range_t smlm_rp2_i2c_admits[] =
+    SMLM_I2C_ADMITS(SMLM_KINDS_LEAST_I2c_device_address,
+    SMLM_KINDS_GREATEST_I2c_device_address);
 
 static smlm_bus_driver_t driver;
 
@@ -68,6 +69,7 @@ static struct {
 	uint32_t	 error;		/* 0 until it failed */
 	uint32_t	 freeing;	/* half clocks that are left */
 	uint32_t	 data;		/* the pair, by its data line */
+	uint32_t	 clock;		/* of the bus in hertz, 0 without a part */
 	phase_t		 phase;
 	uint64_t	 bus_at;	/* the bus's alarm */
 	uint64_t	 step_at;	/* the next half clock, or a stop's bound */
@@ -149,7 +151,7 @@ begin(void)
 		work.error = SMLM_I2C_FAILED;
 	if (work.error == 0 && c->count + c->wanted > 0) {
 		work.phase = RUNNING;
-		i2c_block_begin(data, c->part);
+		i2c_block_begin(data, c->part, work.clock);
 		hand_on();
 		return (true);
 	}
@@ -299,6 +301,16 @@ smlm_rp2_bus_due(void)
 	arm_alarm();
 }
 
+/* The engine ends, and with it what its parts made of the clock. */
+void
+smlm_rp2_bus_ends(void)
+{
+#ifndef SMLM_RP2_SEED_CLOCK_KEPT
+	/* Left out by a seeded fault: the next engine's bus is no faster than this one's. */
+	work.clock = 0;
+#endif
+}
+
 uint64_t
 smlm_i2c_now(void)
 {
@@ -318,7 +330,8 @@ smlm_rp2_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
 
 	(void)strings;
 	(void)end;
-	smlm_i2c_configure(storage, SMLM_RP2_I2C_ROOM, &work.bus, ready, parameters);
+	smlm_i2c_configure(storage, SMLM_RP2_I2C_ROOM, &work.bus, &work.clock,
+	    ready, parameters);
 	i2c_block_claim(pair->data);
 	work.data = pair->data;
 }
