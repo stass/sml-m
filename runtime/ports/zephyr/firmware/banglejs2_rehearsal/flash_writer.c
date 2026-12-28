@@ -13,6 +13,9 @@
  * Each function has its page as a constant, so that the check of the linked file reads
  * every address that flash or its controller is given.  Interrupts are masked while
  * the controller takes writes, and a fault ends in a reset, which shuts it.
+ *
+ * Zephyr has the processor's memory protection refuse every store to flash, in front
+ * of the chip's own.  A write is to meet the chip's, so the processor's is off for it.
  */
 
 #include <stdint.h>
@@ -26,7 +29,12 @@
 INLINE void
 write_word(uint32_t page)
 {
+	const uint32_t protects = MPU->CTRL;
+
 	__disable_irq();
+	MPU->CTRL = 0;
+	__DSB();
+	__ISB();
 	NRF_NVMC->CONFIG = NVMC_CONFIG_WEN_Wen;
 	__DSB();
 	*(volatile uint32_t *)page = 0;
@@ -35,6 +43,9 @@ write_word(uint32_t page)
 		;
 	NRF_NVMC->CONFIG = NVMC_CONFIG_WEN_Ren;
 	__DSB();
+	MPU->CTRL = protects;
+	__DSB();
+	__ISB();
 	__enable_irq();
 }
 
