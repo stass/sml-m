@@ -87,7 +87,9 @@ says `line = "P1", trigger = "P2"`:
 | `Trig` | `2`, which the project file calls `P2` |
 
 On an nRF54L15-PDK `line` and `trigger` are `P1.11` and `P1.12`: the chip times pulses on no
-other free pins, and `smlm run` says so of any that it refuses.
+other free pins, and `smlm run` says so of any that it refuses. As delivered that board's pins
+work at 1.8 V, and a part at 3.3 V would send its pins more than they bear: set the board to
+3.3 V first, with Nordic's program Board Configurator.
 
 On a breadboard, the five holes beside one number on one side of the gap are joined to each
 other and to nothing across the gap. A row that has a pin of the board in it belongs to that
