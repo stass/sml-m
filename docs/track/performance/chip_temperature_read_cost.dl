@@ -7,9 +7,11 @@ item(id: :chip_temperature_read_cost, title: "A temperature read under Zephyr do
     it, and the crystal runs from boot on, 34 to 63 microamperes of the chip's supply by the
     datasheet beside what keeps it so. By the registers a file for Nordic's chips replaces the
     glue, and the request for the crystal can go too where its half a degree does not matter.
-    With no code cached a read through Zephyr takes 14,550 cycles for four units of fuel, so in a
-    firmware that serves the kind a unit is worth 3,640 cycles and the engine's share of the stop
-    bound about 1 ms in place of half of one. Pricing the read up instead is against design 16's
+    With no code cached a read through Zephyr takes up to 14,960 cycles for four units of fuel, so
+    in a firmware that serves the kind a unit is worth 3,740 cycles and the engine's share of the
+    stop bound about 1 ms in place of half of one. Where the link puts the code decides a tenth of
+    that: on 28 December 2026 the firmware radio_temperature took 13,136 cycles at the least, and
+    with nothing but 512 and 1,024 unused bytes in front of the kernel 11,832 and 11,880. Pricing the read up instead is against design 16's
     pricing rule. Going by the registers changes design 30's first decision, that the port claims
     no peripheral, for this one block, which nothing else in the firmware may then use.
     Recommended: go by the registers.

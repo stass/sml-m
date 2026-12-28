@@ -39,9 +39,11 @@ enum {
 	CYCLES_A_STEP = SMLM_ZEPHYR_CYCLES_A_STEP,
 	/*
 	 * A read is paid with four units of fuel, and is what makes a unit worth so much
-	 * in this firmware.
+	 * in this firmware.  The same code takes up to a tenth more or less by where the
+	 * link puts it in flash, since the kernel's functions then share lines of the code
+	 * cache: 13,600 to 14,960 cycles with none of it cached.
 	 */
-	PAID_CYCLES = 4 * 3700,
+	PAID_CYCLES = 4 * 3900,
 	/* What the driver's thread has to leave of its stack. */
 	STACK_LEFT = 128,
 	/* What the wait has above the longest measurement. */
