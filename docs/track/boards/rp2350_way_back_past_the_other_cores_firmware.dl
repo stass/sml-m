@@ -7,7 +7,13 @@ item(id: :rp2350_way_back_past_the_other_cores_firmware, title: "A Pico 2 that r
     loader. The runner said "way back: not seen" and "needs a hand"; the board was well, and
     a request to that firmware would have brought the loader. The same firmware for the Arm cores
     came back as it should minutes before. The firmware in the flash was rp2350_ready_pico2 of
-    the Arm build. Four seeds of the recorder for the RISC-V cores ended in the same way that day.
+    the Arm build. Four seeds of the recorder for the RISC-V cores ended in the same way that day. With the
+    fifth, seed_pulse_never_reports, the runner said nothing for twelve minutes and was stopped,
+    with the board on the bus as its ready-made firmware: what fits is that the seed ran
+    and was reset, and that the runner gave a board that comes back unasked the longest run's
+    630 s. A case of rp2350_suite.rb now waits as long as its own window, 18 s at the most, and
+    then asks. A second request where the first brought up the firmware in the flash is still to
+    come.
 
     The way back is a reset by the watchdog with a mark in a scratch register, which the start of
     the next firmware reads (design 35). The mark is lost in any restart by the boot ROM, which

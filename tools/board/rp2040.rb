@@ -129,7 +129,8 @@ module Rp2040
 
   # One run with everything it touches handed in, as Nrf54l15::Run's: tool,
   # console, clock, random; and sleep. target: what the case is for, where it
-  # is for one alone.
+  # is for one alone. unasked: the board comes back with no request, true or the
+  # seconds from the console's end by which it does.
   class Run
     def initialize(config:, elf:, logs:, target: nil, deadline: BoardRun::DEFAULT_DEADLINE, unasked: false, witness: false,
                    tool: ToolRun.method(:run), console: SerialConsole.method(:open), clock: ToolRun.method(:now),
@@ -351,7 +352,7 @@ module Rp2040
     # started all the same.
     def come_back(from, failure = nil)
       alone = !failure && (@unasked || @witness || @heard&.lost)
-      return returned(:unasked, failure) if alone && wait_for_bootsel(from, UNASKED_SECONDS)
+      return returned(:unasked, failure) if alone && wait_for_bootsel(from, @unasked.is_a?(Numeric) ? @unasked : UNASKED_SECONDS)
 
       @transcript.say "the board did not come back by itself" if alone
       # The list may show for a moment that the board has not left yet.

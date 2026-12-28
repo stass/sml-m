@@ -162,7 +162,7 @@ module Rp2350Suite
   end
 
   def unasked_case(name, within, expect)
-    Case.new(name:, firmware: name, run: { unasked: true }, expect: ->(r, c) { came_back(r) || expect.call(r, c) || back_within(r, within) })
+    Case.new(name:, firmware: name, run: { unasked: within.end }, expect: ->(r, c) { came_back(r) || expect.call(r, c) || back_within(r, within) })
   end
 
   def fault_case(name, expect) = unasked_case(name, AT_ONCE, expect)

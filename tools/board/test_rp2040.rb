@@ -211,6 +211,9 @@ class TestRp2040 < Minitest::Test
     assert_in_delta 40, r.session.back_seconds, 1
     late = run_board(unasked: true)
     assert_equal %i[passed asked bootsel], ends(late)
+    asked = run_board(unasked: 20)
+    assert_equal %i[passed asked bootsel], ends(asked)
+    assert_operator asked.session.back_seconds, :<, 40
   end
 
   def test_a_board_that_does_not_come_back_needs_a_hand
