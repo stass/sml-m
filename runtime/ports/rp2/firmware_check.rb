@@ -28,6 +28,11 @@
 #   pico-sdk's or the firmware's own, computes with code that no vector ran
 #   through.
 #
+# memory_origin  On the RP2350 a firmware that links the port's engine has the memory
+#   functions by words that the engine's library holds, and none of the C library's,
+#   which is built for size and moves a byte at a time.  Which of the two a link takes
+#   is the order of the libraries alone.
+#
 # app_slot  No firmware but a ready-made one links the start decision on the app
 #   slot or the reader of the slot's header, so no other runs what it holds.
 #
@@ -166,6 +171,16 @@ module FirmwareCheck
         .map { "helper_origin: #{_1} comes from #{origins[_1] || 'no input of the map'}" }
   end
 
+  # The C library's memory functions in the map of a firmware that has the engine.
+  def self.memory_origins(map, chip)
+    return [] unless chip == "rp2350"
+
+    inputs = File.foreach(map).filter_map { _1[/([^\s\/]+\([^()]+\)):\(/, 1] }.uniq
+    return [] unless inputs.any?(/\Alibsmlm_rp2_engine\.a\(/)
+
+    inputs.grep(/\Alibc\.a\(mem(cpy|move|set)\./).map { "memory_origin: the firmware links #{_1}, which moves a byte at a time" }
+  end
+
   # Whether an input of the map is a member of the library, which a link names by its
   # path or, where the build makes it, by the end of it from the build's directory on.
   def self.from?(library, input)
@@ -236,7 +251,7 @@ module FirmwareCheck
     by_address = symbols(nm, elf).select { |name, _, type| type.match?(/[TtWw]/) && functions.key?(name) }
                                  .to_h { |name, address, _| [address, name] }
     findings + boot_calls(functions) + boot_vectors(functions, entries(objdump, elf, by_address), slot) +
-      one_memory(objdump, elf) + helper_origins(nm, elf, map, library) +
+      one_memory(objdump, elf) + helper_origins(nm, elf, map, library) + memory_origins(map, chip) +
       slot_findings(objdump, elf, all_names(nm, elf).uniq, chip, slot)
   end
 

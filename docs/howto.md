@@ -4221,7 +4221,8 @@ Run from repo root.
   (sanitize build) or the M0+ itself catches it.
 * `memcpy`, `memmove`, `memset` by words (`runtime/ports/arm-m/memory.c`),
   linked ahead of libc.a by a port whose multilib is a `_size` one (byte
-  loops): the nRF54L15. A large struct initializer on a step path = a
+  loops): the nRF54L15, the RP2350 (in `smlm_rp2_engine`; libc.a comes with the start's library,
+  so behind it; link check `memory_origin` in `firmware_check.rb`). A large struct initializer on a step path = a
   `memset` call: assign the fields instead. Host test `memory_by_words_*`.
 * M-profile ports' shared tests (`runtime/ports/arm-m/port_test.h` = the
   contract both ways, `port_test.c` report lines, `test_loop.c` doorbell +

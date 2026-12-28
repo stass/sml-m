@@ -149,6 +149,15 @@ set(name rp2350_interstate75w_given_up)
 smlm_rp2350_link(${name} rp2350/test_given_up.c panel_dark_engine 60000000)
 target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
 smlm_rp2_bound(${name})
+
+# What the link check refuses: the same with the C library ahead of the port's, whose memory
+# functions it then takes.
+set(name rp2350_seed_memory_by_bytes)
+smlm_rp2350_link(${name} rp2350/test_given_up.c panel_dark_engine 60000000)
+target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
+target_link_options(${name} PRIVATE ${SMLM_ARM_RUNTIMES}/lib/libc.a)
+set_tests_properties(firmware_check_${name} PROPERTIES
+    PASS_REGULAR_EXPRESSION "memory_origin: the firmware links libc[.]a[(]memcpy")
 endif()
 
 # The seeds: an overrun on a stack whose limit is not set, after which the words

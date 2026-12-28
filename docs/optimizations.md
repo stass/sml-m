@@ -393,7 +393,7 @@ Found by c. Board figures per message, not program means.
 |---|---|---|---|---|---|
 | A message's runs of numbers and tags are walked one column at a time | runtime | sizing 63 pairs 9396 to 666; that send 22943 to 2830 | not stated here | short messages up to 28% slower on N | `message-visits@bbb026b`; tree bfce612d |
 | A send checks and copies in one pass | runtime | 62 values 30943 to 14506; an int 812 to 422 | 62 values 37791 to 18238; an int 2021 to 1373 | not stated | `send-in-one-walk@b998fa6`; tree 0e93a0a9 |
-| Memory copy and fill by words instead of bytes | port (nRF54L15) | not applicable | send of nothing 2883 to 1717; of an int 3129 to 2021 | none stated | `send-in-one-walk@b998fa6`; tree 74d64283 |
+| Memory copy and fill by words instead of bytes | ports (nRF54L15, RP2350) | not applicable | send of nothing 2883 to 1717; of an int 3129 to 2021. On the RP2350, an Interstate 75 W: 16,896 bytes 90,022 to 11,770 | none stated | `send-in-one-walk@b998fa6`; tree 74d64283; the RP2350: tree "The Interstate 75 W's firmwares take the memory functions by words" |
 
 ## Combined figures (old tree against new as a whole)
 

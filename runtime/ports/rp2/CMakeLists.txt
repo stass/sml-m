@@ -136,14 +136,18 @@ set_source_files_properties(${smlm_rp2_sdk_sources} PROPERTIES
     COMPILE_OPTIONS "-w")
 
 # One port library per startup: the plain one, and one for each seed that the chip
-# names in SMLM_CHIP_START_SEEDS, by its definition.
+# names in SMLM_CHIP_START_SEEDS, by its definition.  Every other library of the port
+# stands on one, and so does each firmware, so the C library and the helpers come behind
+# them all in a link by coming with it: a memory function of the core's own, in the engine's
+# library, is found before the C library's, whichever start the engine stands on.
 function(smlm_rp2_start variant)
 	add_library(smlm_rp2_${variant} STATIC startup.c priorities.c unit_turn.c
 	    ${SMLM_CORE_ENTRY} ${smlm_rp2_sdk_sources})
 	target_compile_options(smlm_rp2_${variant} PRIVATE
 	    ${SMLM_FREESTANDING})
 	target_compile_definitions(smlm_rp2_${variant} PRIVATE ${ARGN})
-	target_link_libraries(smlm_rp2_${variant} PUBLIC smlm_run_lines)
+	target_link_libraries(smlm_rp2_${variant} PUBLIC smlm_run_lines
+	    ${smlm_rp2_libraries})
 	target_include_directories(smlm_rp2_${variant} SYSTEM PUBLIC
 	    ${smlm_rp2_includes})
 	target_include_directories(smlm_rp2_${variant} PUBLIC
@@ -261,8 +265,7 @@ function(smlm_rp2_link name source port deadline_us)
 	target_compile_options(${name} PRIVATE ${SMLM_FREESTANDING})
 	target_compile_definitions(${name} PRIVATE SMLM_RP2_BUILD=0x${build}u
 	    SMLM_RP2_RUN_DEADLINE_US=${deadline_us} ${ARGN})
-	target_link_libraries(${name} PRIVATE smlm_rp2_${port}
-	    ${smlm_rp2_libraries})
+	target_link_libraries(${name} PRIVATE smlm_rp2_${port})
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
 	    -Wl,-L,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ALL_IN_RAM>>,${smlm_rp2_once_none},${once}>
 	    -Wl,-T,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_IN_SRAM>>,${SMLM_CHIP_SRAM_MAP},${SMLM_CHIP_MAP}>
