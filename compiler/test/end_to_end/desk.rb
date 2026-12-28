@@ -337,11 +337,11 @@ desk.holds("tilt", program: unplugged, &comes_back)
 desk.caught("a failed reading passed over", "tilt", program: { **unplugged, "| Err _ => find ()" => "| Err _ => follow sensor" }, &comes_back)
 
 # A part of another identity stays red.
-another = fated.call(0x75, 0x70)
+another = fated.call(0x75, 0x34)
 stays_red = shows_colors.call([RED] * 5)
 desk.holds("tilt", program: another, &stays_red)
 desk.caught("any part taken for the sensor", "tilt", program: another,
-            library: { "mpu6050" => { "| _ => NONE)\n      val* ()" => "| _ => SOME ())\n      val* ()" } }, &stays_red)
+            library: { "mpu6050" => { "| _ => false" => "| _ => true" } }, &stays_red)
 
 # The knob on a converter, which the runners' part on SPI plays to a program that sends
 # it 0x18.  Each reply of a converter's shape sets the LED to its ten bits, and neither
