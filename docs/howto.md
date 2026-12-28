@@ -103,8 +103,8 @@ M0 in progress (repo + skeletons). Today:
   in `rp2/dma_channels.h` (one enum, no numbers); one whose handler or channel uses the arena until it is
   done = its line in `DRIVER_LINES` (`rp2/clock.c`), else the port reads quiet under it, + in the list of
   `rp2350/test_strip_block.c` (QEMU). Names: the owner's answer
-  (design 20). Open: `pulse_unmeasured` (the board's run),
-  `pulse_recorder_beside_a_radio`,
+  (design 20). Open: `pulse_unmeasured` (a real part, the RP2350),
+  `pulse_recorder_beside_a_radio` (Nordic's: a PWM unit + a sampling SPI controller, to be built = W3.11),
   `pulse_parts_unverified`.
 * RP2: what the units share = `rp2/unit_turn.{h,c}`: the lock (`smlm_rp2_unit_lock`) + when each turn began
   (`smlm_rp2_turn_begins`, `_ends`; `SMLM_RP2_TURN_STANDS_US` = 1 s); `smlm_rp2_feed` asks `smlm_rp2_turn_stands`
@@ -4494,6 +4494,16 @@ Run from repo root.
   `test_spi_board.c` + `firmware/spi`: `make zephyr-spi-boards` -> `zephyr/{microbit,dongle}_spi_{bus,radio}.hex`,
   `zephyr/nrf54l15_spi_bus.elf`: every speed and mode as lines on the console, a verdict per run, no runner; finds a
   wire from data out to data in by itself; its host twin `zephyr_spi_board_*`. Lines of both board tests: `test_says.h`.
+* **Timed pulses on Nordic's chips: measured, no driver** (design 43; tracker `pulse_recorder_beside_a_radio`). Board test
+  `test_pulse_board.c` over `test_pulse_pad.h` (`firmware/pulse/pulse_pad.c` = blocks, `pulse_radio.c` = advertises + takes
+  one connection): `make zephyr-pulse-boards` -> `zephyr/{microbit,dongle}_pulses{,_radio}.hex`, `zephyr/nrf54l15_pulses{,_radio}.elf`;
+  no wire, no runner, text at 115200, a verdict per run (sampler's figures; the interrupt per change + the radio are said, fail
+  nothing). Samples -> times = `pulse_samples.c` (host test `zephyr_pulse_samples`); host twin `zephyr_pulse_board`, seeds
+  `zephyr_pulse_board_seed_*`. Hold a connection from the Mac: `blew -o kv exec 'connect -n "SMLMicro pulse"; scan -w'` (macOS
+  hides 2a05 from `blew sub`). Traps of the chips: a GPIOTE channel in event mode or a controller's data in on a pad takes the
+  program's drive from it, a PWM unit's or a controller's data out stays; a controller's data out is low whenever its unit is
+  on + no transfer runs; a controller without a pad for its clock never ends on the nRF52833, works on the nRF54L15; its first sample = some us behind START, and a pulse begins at one sample or the next
+  (`smlm_pulse_samples_first`). DWT's counter reads 0 on the nRF54L15: times by a timer.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +

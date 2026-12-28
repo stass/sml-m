@@ -128,6 +128,11 @@ foreach(alone IN ITEMS bus radio)
 	    "nRF52840 Dongle${beside}" ${radio})
 endforeach()
 
+# The test of timed pulses on each board: on P1, P2 and P13 of the micro:bit, and on 0.13,
+# 0.15 and 0.17 of the Dongle.
+smlm_zephyr_pulse_board_test(microbit_pulses 3 4 17 "micro:bit V2")
+smlm_zephyr_pulse_board_test(dongle_pulses 13 15 17 "nRF52840 Dongle")
+
 # What the Bangle.js 2's firmware links in place of the engine's archive and of those of
 # the lines that a board says and hears, since its range of flash is the smallest.  In
 # the engine, what loads an image, makes its processes and stands around the

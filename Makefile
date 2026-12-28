@@ -1630,6 +1630,35 @@ zephyr-nrf54l15_spi_bus: configure-nrf54l15
 	    --out '$(abspath $(BUILD))/zephyr/nrf54l15_spi_bus' -- \
 	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_spi_bus libsmlm_kinds libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))'
 
+# The test of timed pulses on each board with a Nordic chip, alone and beside the radio, which
+# advertises and takes a connection.  It says what it finds on the board's console, run behind
+# run, and needs neither a runner nor a wire.
+ZEPHYR_PULSES_M4F = microbit_pulses dongle_pulses
+ZEPHYR_PULSES_RADIO = '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/pulse/radio.conf)'
+.PHONY: zephyr-pulse-boards zephyr-pulse-archives zephyr-nrf54l15_pulses \
+	zephyr-nrf54l15_pulses_radio $(ZEPHYR_PULSES_M4F:%=zephyr-%) \
+	$(ZEPHYR_PULSES_M4F:%=zephyr-%_radio)
+zephyr-pulse-boards: $(ZEPHYR_PULSES_M4F:%=zephyr-%) $(ZEPHYR_PULSES_M4F:%=zephyr-%_radio) \
+	zephyr-nrf54l15_pulses zephyr-nrf54l15_pulses_radio
+
+zephyr-pulse-archives: configure-cortex-m4f
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro \
+	    $(ZEPHYR_PULSES_M4F:%=smlm_zephyr_%)
+
+$(ZEPHYR_PULSES_M4F:%=zephyr-%) $(ZEPHYR_PULSES_M4F:%=zephyr-%_radio): zephyr-%: zephyr-pulse-archives
+	rm -f '$(BUILD)/zephyr/$*.hex'
+	$(call zephyr_m4f,$(if $(filter dongle_%,$*),nrf52840dongle/nrf52840,bbc_microbit_v2/nrf52833),runtime/ports/zephyr/firmware/pulse,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$(patsubst %_radio,%,$*) libsmlmicro) \
+	    $(if $(filter %_radio,$*),$(ZEPHYR_PULSES_RADIO))
+	$(RUBY) tools/zephyr/hex_range.rb $(if $(filter dongle_%,$*),0x1000 0x76000,0 0x50000) '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
+
+zephyr-nrf54l15_pulses zephyr-nrf54l15_pulses_radio: zephyr-nrf54l15_%: configure-nrf54l15
+	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_zephyr_pulses
+	$(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware/pulse --module runtime/ports/zephyr \
+	    --out '$(abspath $(BUILD))/zephyr/nrf54l15_$*' -- \
+	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_pulses libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
+	    $(if $(filter %_radio,$*),$(ZEPHYR_PULSES_RADIO))
+
 # The trial firmwares of the Bangle.js 2, each checked as linked: smallest, without Zephyr,
 # and never_feeds and feeds, which feeds the watchdog for a minute.  And what the
 # checks have to refuse, by the finding that names it: in the smallest program each

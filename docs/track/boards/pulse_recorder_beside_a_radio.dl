@@ -1,38 +1,46 @@
-item(id: :pulse_recorder_beside_a_radio, title: "Whether Nordic's chips can record timed pulses at all, and beside their radio", severity: :medium) {
+item(id: :pulse_recorder_beside_a_radio, title: "Nordic's chips have a measured route to timed pulses and no recorder yet", severity: :medium) {
   tag(name: :hypothesis).
   tag(name: :portability).
   body(text: """
-    Design 43 promises Nordic's chips nothing until a route is measured (plan row W3.9). It
-    asks every recorder for a pulse of the asked length, times right to within 4 us, every
-    stretch of 10 us or more, an end that waits for neither the wire nor a queue, and a
-    bound on the processor's work in a turn that the wire cannot raise.
-    The route that was read: on the nRF54L15 a GPIOTE channel's event makes a timer take
-    its count, and a handler reads the count before the next change. The Zephyr port's test
-    recorder is built so (runtime/ports/zephyr/firmware/pad.c), with its handler above every
-    other, the radio's among them: on a wave of 20 us with pulses of 4 us it lost no change
-    in 40,000 recordings (nrf54l15_pulse_two_steps_long). Three things stand against it as a
-    recorder of this kind.
-    One pad cannot be pulsed and watched by that block: a channel in event mode makes its
-    pin an input, one in task mode an output, and a pin belongs to one channel at a time
-    (the chip's datasheet, 8.9.3, "Tasks and events pin configuration"). So the test shows reception
-    alone; a trigger and a line on two pads remain possible, a DHT's one pad does not.
-    The production port under Zephyr installs no handler and takes no priority (design 30),
-    so a handler above the radio's is a test's exception and no route until that design
-    says otherwise.
-    A handler for each change costs what the wire chooses: glitches interrupt without
-    filling the room, the test's handler marks a loss and goes on taking interrupts, and
-    the timer keeps only the last count. A recorder needs its own count of events at which
-    it stops and answers Lost.
-    A recorder without a handler, a serial block's receiver that samples the pin into
-    memory, needs 8,192 bytes for one turn at a microsecond a bit, against a room of 168,
-    and a pass that makes times of the samples.
-    Not known besides: what Bluetooth loses beside any of these while the board advertises
-    and holds a connection. The nRF52833 and the nRF52840 were not read for this kind.
+    Design 43, "What records the changes on each chip", takes for Nordic's chips a PWM unit
+    that plays the pulse and an SPI controller whose data in samples the same pad each 2 us
+    by its DMA, with no interrupt before the turn's end. Plan row W3.11 builds it. The test
+    firmwares are those of make zephyr-pulse-boards (runtime/ports/zephyr/test_pulse_board.c),
+    which need neither a wire nor a runner.
+    Measured on 28 December 2026 with nothing wired, on a micro:bit V2 (nRF52833) and an
+    nRF54L15-PDK, beside the radio too. Each pulse of 10 to 65,531 us was 0.0 to 1.2 us longer
+    than asked at the pad, and within 2 us of that in the reply. The PWM unit's wave of a
+    DHT's answer, with odd stretches, and one of 83 stretches of 10 us came back whole in every
+    turn, off by 2 us at the most, also with the processor busy in RAM. The radio lost nothing
+    that could be seen: 200 sends for 200 events of a connection of 50 ms (micro:bit), and as
+    many sends as at rest while a board advertised (both).
+    The PDK's first run beside the radio failed, at 2 us a sample alone: the pulse began at
+    sample 8 in one turn and at 9 in another, and the test counted from 8, where the pad was
+    still high. smlm_pulse_samples_first takes the one at which the line is low, and the
+    PDK's run with it passed.
+    A data out of the controller is no player of the pulse: it is low whenever its unit is on
+    and no transfer runs, so the line fell again at each turn's end.
+    An interrupt for each change, on bursts of changes 10 us apart without a pause: behind the
+    radio's handlers 16 % of the turns broke on the micro:bit and 15 % on the PDK while they
+    advertised, and 8 % in a connection (micro:bit). In front of them none of more than eleven
+    million changes was lost.
+    The board's texts and a write-up are for the records repository, to be cited here by path
+    and commit.
+    Not measured: the nRF52840, whose firmwares are built (dongle_pulses, dongle_pulses_radio)
+    and wait for a hand on the board's button; the nRF54L15 in a connection; a pulse and an
+    answer of another pad in one turn, which needs a wire; the sampler beside an SPI bus or a
+    serial line at work; a real sensor.
+    For W3.11 to settle: the pad of the controller's clock, without which a turn on the
+    nRF52833 never ends and which the nRF54L15 did without. On the micro:bit it should be a pad
+    that no contact reaches, and the schematic was not read for one. The free blocks are SPIM2
+    and PWM3 there, SPIM0 and PWM3 on the Dongle, SPIM22 and PWM22 on the PDK.
   """).
   idea(name: :handler_above_the_radio, claim: "With the recorder's handler above the radio's and stopped at a count of events of its own, bursts of 84 changes 10 us apart cost a board that advertises and holds a connection no advertisement and no connection event, and the recorder loses no change; settled on the nRF54L15-PDK under Zephyr by counting both through a thousand such bursts. It is a route only if design 30 lets the port take a handler.",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "28 December 2026, test_pulse_board.c: no change lost in 102,724 bursts on a micro:bit V2, advertising and in a connection, and in 26,428 on the nRF54L15-PDK, which advertised and held no connection; the radio's sends as at rest in both. Without the handler's own bound, which was not built. Not taken: design 30 gives no driver that place, and the sampler needs none.").
   idea(name: :recorder_without_a_handler, claim: "A serial block's receiver that samples the pin into memory of the recorder's own at a microsecond a bit, with a timer's or a PWM unit's event for the pulse, keeps the kind's figures with no interrupt between a turn's start and its end, and Bluetooth loses nothing beside it; settled on the nRF54L15-PDK by the board's cases of plan row W3.1 on that route, while the board advertises and holds a connection.",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "28 December 2026, at 1 and at 2 us a sample, the figures above; in a connection on the micro:bit V2 and not on the PDK. The PWM unit is started by the program, with interrupts masked, and by no event. At 4 us a sample a time was 3 us off, and the longest pulse can end behind the last sample.").
   idea(name: :one_pad_pulled_and_watched, claim: "On the nRF54L15 a pad that is pulled low as an open-drain output can be recorded at the same time by a block other than a GPIOTE channel in event mode, so that a DHT's one pad has a recorder; settled by a probe on the nRF54L15-PDK that pulls a pad low for 2 ms and records its release and an answer that a second pad plays.",
+       verdict: :confirmed, evidence: "28 December 2026, on the nRF54L15-PDK and a micro:bit V2: a PWM unit pulls the pad and an SPI controller's data in records it, 2,000 us among the pulses. A GPIOTE channel saw the same changes beside them. A program's own drive of the pad is lost under either listener. The answer was played by the PWM unit on the same pad in a turn of its own, since no second pad was wired.").
+  idea(name: :turn_that_ends_at_the_count, claim: "A handler at each of a few places of a turn, which counts the changes in the samples that are in RAM by then and stops the controller once the reply has its times, ends an HC-SR04's turn within 5 ms of its echo at less than a tenth of a millisecond of the processor's time for each look; settled on a micro:bit V2 by the turn's length for an echo of 1 ms and the time of a look. It is worth building only if a turn of 65 ms is too long for somebody.",
        verdict: :untested, evidence: "").
 }
