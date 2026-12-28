@@ -53,6 +53,6 @@ extern const smlm_scope_t runner_sensor_scopes[];
 void	*runner_sensor_of(const runner_device_state_t *held);
 
 /* The device's reset. */
-void	 runner_sensor_reset(void *state);
+void	 runner_sensor_reset(void *state, uint32_t end);
 
 #endif /* !SMLM_RUNNER_SENSOR_H */

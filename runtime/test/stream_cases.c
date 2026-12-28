@@ -89,10 +89,11 @@ can_stop(const smlm_stream_t *s, uint32_t way)
 	return ((s->stops >> way & 1) != 0);
 }
 
+/* The holder ends, under the end policy that the device was configured with. */
 static void
-reset(const smlm_stream_t *s)
+reset(const smlm_stream_t *s, uint32_t end)
 {
-	s->device->reset(s->device->state, 1);
+	s->device->reset(s->device->state, end);
 }
 
 /* The next bytes of the stream arrive, from *at on, which moves behind them. */
@@ -495,10 +496,10 @@ reader_reset(const smlm_stream_t *s, uint32_t seed)
 			s->stop(s->hardware, reader_stops[i]);
 		(void)signaled(s);
 		/* The holder of a moment ends too, amid the first reset. */
-		reset(s);
+		reset(s, DROP_INPUT);
 		PASS(answers_room(s));
 		PASS(declines(s, EMPTY, 0));
-		reset(s);
+		reset(s, DROP_INPUT);
 		s->settle(s->hardware);
 		REQUIRE(signaled(s));
 		PASS(answers_room(s));
@@ -566,7 +567,7 @@ ends(run_t *run)
 	if (draw(&run->seed, 100) != 0 ||
 	    (s->waits && run->arrived - run->at > s->room))
 		return (false);
-	reset(s);
+	reset(s, DROP_INPUT);
 	s->settle(s->hardware);
 	run->at = run->arrived;
 	run->stopped = 0;
@@ -851,7 +852,7 @@ static uint32_t
 reset_whole(const smlm_stream_t *s)
 {
 	(void)signaled(s);
-	reset(s);
+	reset(s, DRAIN);
 	s->settle(s->hardware);
 	REQUIRE(signaled(s));
 	return (0);
@@ -936,11 +937,11 @@ drains(const smlm_stream_t *s, uint32_t seed)
 	o = open(s, SEND);
 	REQUIRE(o.status == 0);
 	o.lent.room[0] = 0xEE;
-	reset(s);
+	reset(s, DRAIN);
 	PASS(busy(s));
 	REQUIRE(s->send(s->hardware, bytes, 2) == 2 && carries(bytes, 2, 0));
 	/* A second holder ends meanwhile. */
-	reset(s);
+	reset(s, DRAIN);
 	PASS(busy(s));
 	(void)signaled(s);
 	PASS(went_out(s, 2, 3));
@@ -950,7 +951,7 @@ drains(const smlm_stream_t *s, uint32_t seed)
 		if (!can_stop(s, i))
 			continue;
 		/* A failure of what the next holder did not send is not its own. */
-		reset(s);
+		reset(s, DRAIN);
 		(void)signaled(s);
 		s->stop(s->hardware, writer_stops[i]);
 		s->settle(s->hardware);
@@ -971,7 +972,7 @@ drops(const smlm_stream_t *s, uint32_t seed)
 	PASS(begin_writer(s, DROP));
 	PASS(accepts(s, 0, s->room, 0));
 	REQUIRE(s->send(s->hardware, bytes, 1) == 1 && carries(bytes, 1, 0));
-	reset(s);
+	reset(s, DROP);
 	(void)signaled(s);
 	count = s->send(s->hardware, bytes, sizeof(bytes));
 	REQUIRE(count < s->room - 1 && carries(bytes, count, 1));

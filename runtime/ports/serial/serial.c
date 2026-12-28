@@ -173,11 +173,12 @@ close_take(void *state, uint32_t count)
 }
 
 void
-smlm_serial_reader_reset(void *state)
+smlm_serial_reader_reset(void *state, uint32_t end)
 {
 	smlm_serial_reader_t *r = state;
 	const uint32_t before = r->uart->lock();
 
+	(void)end;
 	r->have = r->run = r->lost = r->lent = 0;
 	if (SMLM_SERIAL_SEED != SEED_UART_KEPT)
 		r->uart->discard(r);
@@ -187,11 +188,13 @@ smlm_serial_reader_reset(void *state)
 
 /* What a reader of an engine before this one held is nobody's. */
 void
-smlm_serial_reader_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_serial_reader_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	smlm_serial_reader_t *r = state;
 
+	(void)ready;
+	(void)storage;
 	(void)parameters;
 	(void)strings;
 	(void)end;
@@ -288,13 +291,13 @@ discard_send(void *state)
  * work under way and adds none.
  */
 void
-smlm_serial_writer_reset(void *state)
+smlm_serial_writer_reset(void *state, uint32_t end)
 {
 	smlm_serial_writer_t *w = state;
 	const uint32_t before = w->uart->lock();
 
 	w->lent = false;
-	if (w->end == DROP && w->running > 0 && !w->ended) {
+	if (end == DROP && w->running > 0 && !w->ended) {
 		w->accepted = w->gone + w->running;
 		if (SMLM_SERIAL_SEED != SEED_STOP_IGNORED)
 			w->uart->stop(w);
@@ -308,16 +311,18 @@ smlm_serial_writer_reset(void *state)
 
 /* What a writer of an engine before this one still had is not sent. */
 void
-smlm_serial_writer_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_serial_writer_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	smlm_serial_writer_t *w = state;
 
+	(void)ready;
+	(void)storage;
 	(void)parameters;
 	(void)strings;
+	(void)end;
 	w->accepted = w->gone = w->running = 0;
 	w->lent = w->ended = false;
-	w->end = end;
 	w->uart->open(w);
 }
 

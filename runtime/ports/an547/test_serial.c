@@ -157,7 +157,7 @@ cable_renew_reader(void *hardware, uint32_t end)
 	const smlm_device_t *entry = ENTRY(READER);
 
 	(void)hardware;
-	entry->configure(entry->state, NULL, NULL, end);
+	entry->configure(entry->state, NULL, NULL, NULL, NULL, end);
 }
 
 /* The byte that the UART had of a transfer has left already. */
@@ -169,7 +169,7 @@ cable_renew_writer(void *hardware, uint32_t end)
 	(void)hardware;
 	if (!smlm_an547_serial_quiet())
 		(void)other_end_takes();
-	entry->configure(entry->state, NULL, NULL, end);
+	entry->configure(entry->state, NULL, NULL, NULL, NULL, end);
 }
 
 /* What a reset leaves, the UART does as its bytes go out. */

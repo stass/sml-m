@@ -65,7 +65,6 @@ typedef struct smlm_serial_writer {
 	uint32_t	 accepted;	/* bytes since the room was last whole */
 	uint32_t	 gone;		/* those of them that have left */
 	uint32_t	 running;	/* those behind them, which the UART has */
-	uint32_t	 end;		/* the end policy */
 	bool		 lent;
 	bool		 ended;		/* a holder, whose bytes still go out */
 } smlm_serial_writer_t;

@@ -165,7 +165,8 @@ renew_reader(void *hardware, uint32_t end)
 {
 	(void)hardware;
 	reader_ready.signaled = 0;
-	reader_device.configure(reader_device.state, NULL, NULL, end);
+	reader_device.configure(reader_device.state, NULL, NULL, NULL, NULL,
+	    end);
 }
 
 static void
@@ -173,7 +174,8 @@ renew_writer(void *hardware, uint32_t end)
 {
 	(void)hardware;
 	writer_ready.signaled = 0;
-	writer_device.configure(writer_device.state, NULL, NULL, end);
+	writer_device.configure(writer_device.state, NULL, NULL, NULL, NULL,
+	    end);
 }
 
 static void
@@ -304,7 +306,7 @@ test_uart_holds(smlm_unit_t *unit)
 
 	begin(8);
 	uart.waiting = 2;
-	reader_device.reset(&reader);
+	reader_device.reset(&reader, SMLM_KINDS_END_Stream_reader_drop);
 	smlm_serial_arrived(&reader, bytes, uart.waiting);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), EMPTY);
 	smlm_serial_arrived(&reader, bytes + 2, 1);
