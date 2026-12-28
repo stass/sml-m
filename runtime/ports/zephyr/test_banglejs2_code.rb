@@ -52,6 +52,48 @@ class TestBanglejs2Code < Minitest::Test
     assert_match(/a write to the flash controller at 4001E514/, flash("movs\tr2, #0x1", "str.w\tr2, [r3, #0x514]").join)
   end
 
+  # The walk over the constants, with a count of the states that it joined.
+  class CountedConstants < Banglejs2Code::Constants
+    attr_reader :joins
+
+    private
+
+    def join(known, state)
+      @joins = (@joins || 0) + 1
+      super
+    end
+  end
+
+  # An interpreter's shape: cases that each leave a value of their own behind and jump by
+  # a table, of which any case is reached.
+  def test_jumps_by_table_bring_every_value_to_every_case_at_a_bounded_cost
+    cases = 100
+    lines = Array.new(cases) do |index|
+      at = 0x2000 + (12 * index)
+      ["movs\tr#{index % 8}, ##{index % 16}", "adds\tr0, r0, #0x0", "ldr.w\tpc, [r9, r10, lsl #2]"].each_with_index.map do |line, step|
+        format("    %x:      \t%s\n", at + (4 * step), line)
+      end
+    end
+    instructions = Banglejs2Code.instructions("00002000 <steps>:\n#{lines.join}")
+    constants = CountedConstants.new(instructions, {})
+    # The cases that write one register leave one of two values in it.
+    assert_equal [1, 9], constants.before(0x2000)["r1"].sort
+    assert_equal [7, 15], constants.before(0x2000 + (12 * 50))["r7"].sort
+    assert_operator constants.joins, :<, 20 * instructions.size
+  end
+
+  # Each case leaves another value in the register in which the last one forms an address:
+  # more than are followed, of which the address's own first half is one all the same.
+  def test_an_address_is_found_among_more_values_than_are_followed
+    jump = "ldr.w\tpc, [r9, r10, lsl #2]"
+    cases = Array.new(100) { |index| ["movs\tr3, ##{index}", jump] } + [["movw\tr3, #0x0", "movt\tr3, #0x4001", jump]]
+    text = cases.flatten.each_with_index.map { |line, index| format("    %x:      \t%s\n", 0x2000 + (4 * index), line) }.join
+    instructions = Banglejs2Code.instructions("00002000 <steps>:\n#{text}")
+    constants = Banglejs2Code::Constants.new(instructions, {})
+    formed = instructions.each_value.find { _1.name == "movt" }
+    assert_includes constants.written(formed, constants.before(formed.address)).last, 0x40010000
+  end
+
   # The first instruction's value, an address of the controller's, behind which the
   # lines come.
   def stage?(*lines)

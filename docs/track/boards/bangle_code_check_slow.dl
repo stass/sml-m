@@ -9,5 +9,7 @@ item(id: :bangle_code_check_slow, title: "The check of the watch's linked firmwa
     """).
   idea(name: :functions_in_order,
        claim: "The walk takes the last place added first and passes each new value on by itself, so places behind the interpreter's jumps by table, which reach every instruction of their function, are walked again for each. Taking places in the order of their addresses, once each per round, ends within a minute. Settled by a profile of the check over such a firmware.",
-       verdict: :untested, evidence: "").
+       verdict: :implemented,
+       evidence: "On an Intel Mac beside other work, over two ready-made firmwares with the engine and the radio: the nRF52840 Dongle's, 100,274 instructions, from 2,384 s to 15 s with the same 29 findings; the micro:bit V2's, 94,846, from 2,292 s to 16 s with 29 of the 30: the one that is gone named the watchdog in the interpreter's goto_call, where more values met in a register than are followed and a sum of parts of floats had made that address. The trial firmwares' findings are the same.").
+  closed(as: :done, note: "The walk goes in rounds in the order of the addresses, and the jumps by table of a function meet in one place. A test counts the states that it joins, and one finds an address among more values than are followed.").
 }

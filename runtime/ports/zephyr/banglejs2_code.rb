@@ -232,14 +232,29 @@ module Banglejs2Code
       end
     end
 
+    # In rounds, each over the places whose state grew, in the order of their addresses:
+    # what several ways bring to a place is passed on once. The jumps by table of a
+    # function meet in one place, which bears the function's name and goes to each of its
+    # instructions.
     def follow
-      waiting = @instructions.keys
-      until waiting.empty?
-        instruction = @instructions[waiting.pop]
-        behind(instruction, @before[instruction.address]).each do |address, state|
-          waiting << address if @instructions.key?(address) && join(@before[address], state)
+      places = @instructions.keys + @by_function.keys
+      grown = places.to_set
+      until grown.empty?
+        places.each do |place|
+          next unless grown.delete?(place)
+
+          ways(place).each { |to, state| grown << to if place?(to) && join(@before[to], state) }
         end
       end
+    end
+
+    def place?(place) = @instructions.key?(place) || @by_function.key?(place)
+
+    def ways(place)
+      instruction = @instructions[place]
+      return behind(instruction, @before[place]) if instruction
+
+      @by_function[place].to_h { [_1.address, @before[place]] }
     end
 
     # Adds a state to the one that is known at a place; whether that said more.
@@ -274,7 +289,7 @@ module Banglejs2Code
       else
         return {} if instruction.operands.any? { _1.match?(/\A\{.*\bpc\}/) }
 
-        jumps_by_table?(instruction) ? everywhere(instruction, after) : { following => after }
+        { (jumps_by_table?(instruction) ? instruction.function : following) => after }
       end
     end
 
@@ -291,8 +306,6 @@ module Banglejs2Code
     def jumps_by_table?(instruction)
       %w[tbb tbh].include?(instruction.name) || (instruction.operands.first == "pc" && !READERS.include?(instruction.name))
     end
-
-    def everywhere(instruction, state) = @by_function[instruction.function].to_h { [_1.address, state] }
   end
 
   # The words that the ELF loads, by where they run.
