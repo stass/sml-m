@@ -72,7 +72,7 @@ start(smlm_bus_t *unit SMLM_UNUSED, const smlm_bus_client_t *client SMLM_UNUSED)
 }
 
 static const smlm_bus_driver_t recorder = { .start = start,
-	.abort = smlm_pulse_no_abort, .alarm = smlm_pulse_no_alarm,
+	.abort = smlm_bus_no_abort, .alarm = smlm_bus_no_alarm,
 	.lock = lock, .unlock = unlock };
 
 static const uint8_t output_ends[] = { SMLM_KINDS_END_Pin_output_release,
@@ -151,7 +151,7 @@ renew(void)
 	entries[PULSES].storage.fixed = LINES * sizeof(smlm_pulse_line_t);
 #endif
 	attachments = 0;
-	unit_of_lines = (smlm_bus_t)SMLM_PULSE_UNIT(&recorder);
+	unit_of_lines = (smlm_bus_t)SMLM_BUS_UNTIMED(&recorder);
 }
 
 /* --------------------------------------------------------------- the tests */

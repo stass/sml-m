@@ -28,7 +28,10 @@
 /* The line of a PWM counter's wrap. */
 #define SMLM_CHIP_PWM_LINE	PWM_IRQ_WRAP
 
-/* The first line of the second programmable I/O block, for the end of a turn of pulses. */
+/* The second programmable I/O block, which records timed pulses, and its first line. */
+#define SMLM_CHIP_RECORDER_BLOCK	pio1_hw
+#define SMLM_CHIP_RECORDER_FUNCTION	IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PIO1_0
+#define SMLM_CHIP_RECORDER_REQUEST	DREQ_PIO1_RX0
 #define SMLM_CHIP_RECORDER_LINE	PIO1_IRQ_0
 
 static_assert(SMLM_CHIP_PADS == NUM_BANK0_GPIOS &&

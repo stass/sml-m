@@ -68,7 +68,7 @@ start(smlm_bus_t *unit SMLM_UNUSED, const smlm_bus_client_t *client SMLM_UNUSED)
 }
 
 static const smlm_bus_driver_t controller = { .start = start,
-	.abort = smlm_spi_no_abort, .alarm = smlm_spi_no_alarm, .lock = lock,
+	.abort = smlm_bus_no_abort, .alarm = smlm_bus_no_alarm, .lock = lock,
 	.unlock = unlock };
 
 static const uint8_t pad_ends[] = { SMLM_KINDS_END_Pin_output_high };
@@ -131,7 +131,7 @@ renew(void)
 	entries[SPI].storage.fixed = PARTS * (sizeof(smlm_spi_part_t) + ROOM);
 #endif
 	attachments = 0;
-	unit_of_parts = (smlm_bus_t)SMLM_SPI_UNIT(&controller);
+	unit_of_parts = (smlm_bus_t)SMLM_BUS_UNTIMED(&controller);
 }
 
 /* --------------------------------------------------------------- the tests */

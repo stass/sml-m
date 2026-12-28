@@ -99,13 +99,8 @@ void	smlm_rp2_i2c_irq(void);
 void	smlm_rp2_uart_0(void);
 void	smlm_rp2_uart_1(void);
 
-/*
- * The SPI bus's: the end of a DMA channel (spi.c); and whether an exchange has been on
- * the wire for a second, which none that ends ever is.  In a firmware with no such bus
- * none has.
- */
+/* The SPI bus's: the end of a DMA channel (spi.c). */
 void	smlm_rp2_spi_irq(void);
-bool	smlm_rp2_spi_stands(void);
 
 /* The registers that enable the GPIO bank's interrupt for the first processor. */
 #define SMLM_RP2_INPUT_REGISTERS	((SMLM_CHIP_PADS + 7) / 8)
@@ -114,8 +109,9 @@ bool	smlm_rp2_spi_stands(void);
 uint64_t	smlm_rp2_now_us(void);
 
 /*
- * Reloads the watchdog unless the run deadline has passed.  An exchange of the SPI bus
- * that stands is the firmware's own fault, or the chip's: this then forces the reset.
+ * Reloads the watchdog unless the run deadline has passed.  A turn at the hardware
+ * that stands (unit_turn.h) is the firmware's own fault, or the chip's: this then forces
+ * the reset.
  */
 void	smlm_rp2_feed(void);
 

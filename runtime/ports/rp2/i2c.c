@@ -23,6 +23,7 @@
 #include "bus.h"
 #include "i2c_block.h"
 #include "i2c_pads.h"
+#include "unit_turn.h"
 
 /*
  * A transfer has 50 ms at the hardware, which leaves a part of the 32 bytes each way
@@ -205,23 +206,9 @@ i2c_alarm(smlm_bus_t *b, uint64_t at)
 	arm_alarm();
 }
 
-static uint32_t
-i2c_lock(smlm_bus_t *b)
-{
-	(void)b;
-	return (save_and_disable_interrupts());
-}
-
-static void
-i2c_unlock(smlm_bus_t *b, uint32_t before)
-{
-	(void)b;
-	restore_interrupts(before);
-}
-
 static smlm_bus_driver_t driver = { .start = i2c_start,
-	.abort = i2c_abort, .alarm = i2c_alarm, .lock = i2c_lock,
-	.unlock = i2c_unlock };
+	.abort = i2c_abort, .alarm = i2c_alarm, .lock = smlm_rp2_unit_lock,
+	.unlock = smlm_rp2_unit_unlock };
 
 /*
  * The controller's interrupt.  A stop ends the transfer that was given up, or whose

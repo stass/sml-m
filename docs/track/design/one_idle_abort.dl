@@ -7,4 +7,5 @@ item(id: :one_idle_abort, title: "Two kinds each have an abort and an alarm that
     ports/bus/bus.h, with one macro for such a unit, takes the place of both; the SPI driver of
     the RP2 boards and arm-m/stack_targets.txt name SPI's.
   """).
+  closed(as: :done, note: "One pair in ports/bus/bus.h, smlm_bus_no_abort and smlm_bus_no_alarm, with the unit SMLM_BUS_UNTIMED.").
 }

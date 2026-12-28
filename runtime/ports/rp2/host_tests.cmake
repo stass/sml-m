@@ -87,6 +87,7 @@ add_test(NAME rp2040_other_chip_refused COMMAND ${CMAKE_COMMAND}
 function(smlm_rp2_i2c_test name)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_i2c_bus.c
 	    ${CMAKE_CURRENT_LIST_DIR}/i2c.c ${CMAKE_CURRENT_LIST_DIR}/i2c_model.c
+	    ${CMAKE_CURRENT_LIST_DIR}/unit_turn.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_cases.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_engine.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
@@ -94,7 +95,8 @@ function(smlm_rp2_i2c_test name)
 	    -include ${CMAKE_CURRENT_LIST_DIR}/i2c_model.h)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
-	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/src
+	    ${CMAKE_CURRENT_LIST_DIR}/host ${CMAKE_CURRENT_LIST_DIR}/rp2040
+	    ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/test)
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds smlm_bus
@@ -120,13 +122,15 @@ endforeach()
 function(smlm_rp2_spi_test name)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_spi_bus.c
 	    ${CMAKE_CURRENT_LIST_DIR}/spi.c ${CMAKE_CURRENT_LIST_DIR}/spi_model.c
+	    ${CMAKE_CURRENT_LIST_DIR}/unit_turn.c
 	    ${PROJECT_SOURCE_DIR}/test/spi_cases.c ${PROJECT_SOURCE_DIR}/test/spi_wire.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/spi_model.h)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
-	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${CMAKE_CURRENT_LIST_DIR}/host ${CMAKE_CURRENT_LIST_DIR}/rp2040
+	    ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/test)
 	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
 	    smlm_bus smlm_run_lines)
@@ -167,22 +171,26 @@ add_test(NAME rp2_wrong_role_refused COMMAND ${CMAKE_COMMAND}
 # the pad of the pulse listened to; the entries of the times that did not come left out;
 # a report before the last transfer has ended, one with the block left as it was, one
 # by an interrupt that stayed pending behind another turn, one of the count that was
-# asked for, and one of times that a full queue held up; and an interrupt for each
-# entry.
+# asked for, and one of times that a full queue held up; an interrupt for each entry; a
+# block that each line sets up anew; and a turn that ended and grows old.
 #
 # The same recorder under the driver of the kind, held to the cases that every recorder is
 # (test_recorder_cases.c), with those of its seeds that the driver's contract forbids, each
 # caught by the case or the check that it names.
 function(smlm_rp2_recorder_program name sources)
 	add_executable(${name} ${sources} ${CMAKE_CURRENT_LIST_DIR}/recorder.c
-	    ${CMAKE_CURRENT_LIST_DIR}/recorder_model.c)
+	    ${CMAKE_CURRENT_LIST_DIR}/recorder_model.c
+	    ${CMAKE_CURRENT_LIST_DIR}/unit_turn.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c)
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/recorder_model.h)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/host ${CMAKE_CURRENT_LIST_DIR}/rp2040
+	    ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/test)
 	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
-	    smlm_bus)
+	    smlm_bus smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 function(smlm_rp2_recorder_test name)
@@ -191,20 +199,20 @@ function(smlm_rp2_recorder_test name)
 endfunction()
 function(smlm_rp2_recorder_cases name)
 	smlm_rp2_recorder_program(${name}
-	    "${CMAKE_CURRENT_LIST_DIR}/test_recorder_cases.c;${PROJECT_SOURCE_DIR}/test/pulse_cases.c;${PROJECT_SOURCE_DIR}/test/pulse_wire.c;${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c"
+	    "${CMAKE_CURRENT_LIST_DIR}/test_recorder_cases.c;${PROJECT_SOURCE_DIR}/test/pulse_cases.c;${PROJECT_SOURCE_DIR}/test/pulse_wire.c"
 	    ${ARGN})
 endfunction()
 smlm_rp2_recorder_test(rp2_recorder)
 foreach(seed IN ITEMS SHORT_PULSE COARSE EARLY_LOOK LATE_CUT TRIGGER_RECORDED
     NOT_FILLED EARLY_REPORT LEFT_RUNNING ANY_END COUNT_ASKED STALL_UNSEEN
-    EACH_INTERRUPTS)
+    EACH_INTERRUPTS SET_UP_AGAIN ENDED_TURN_STANDS)
 	string(TOLOWER ${seed} name)
 	smlm_rp2_recorder_test(rp2_recorder_seed_${name} SMLM_RP2_SEED_${seed})
 	set_tests_properties(rp2_recorder_seed_${name} PROPERTIES WILL_FAIL ON)
 endforeach()
 smlm_rp2_recorder_cases(rp2_recorder_cases)
 foreach(seed_case IN ITEMS SHORT_PULSE:exchange_and_answer
-    COARSE:exchange_and_answer "LATE_CUT:a late end"
+    COARSE:exchange_and_answer LATE_CUT:ends_at_its_time
     TRIGGER_RECORDED:exchange_and_answer "EARLY_REPORT:at work behind the end"
     "LEFT_RUNNING:at work behind the end" "ANY_END:a transfer that nothing ends"
     COUNT_ASKED:ends_at_its_time STALL_UNSEEN:loss_told)

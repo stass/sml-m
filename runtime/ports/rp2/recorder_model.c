@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "pins.h"
+#include "recorder.h"
 #include "recorder_model.h"
 
 enum { MACHINES = 2, DEPTH = 4, FLAGS = 8, PLACES = 32 };
@@ -29,16 +31,17 @@ typedef struct queue {
 } queue_t;
 
 typedef struct machine {
-	uint32_t	x, y, in, out;	/* the scratch and the shift registers */
-	uint32_t	in_count;
+	uint32_t	x, y, out;	/* the scratch registers and the one that goes out */
+	uint32_t	left;		/* the bits of it that have not gone */
 	uint32_t	place;
 	uint32_t	delay;
 	bool		enabled;
 	/* The configuration. */
 	bool		listens;	/* or plays, with one side pin */
-	uint32_t	pad;
+	uint32_t	watched, pad;	/* what a jump looks at, and the side pin's */
 	bool		directions;
 	uint32_t	wrap_from, wrap_to;
+	uint32_t	waits_at;	/* the place where it began */
 	queue_t		sent, taken;	/* to the machine and from it */
 } machine_t;
 
@@ -166,12 +169,14 @@ jumps(machine_t *machine, uint32_t condition)
 	switch (condition) {
 	case 0:
 		return (true);
+	case 1:
+		return (machine->x == 0);
 	case 2:
 		return (machine->x-- != 0);
 	case 4:
 		return (machine->y-- != 0);
 	case 6:
-		return (level(machine->pad));
+		return (level(machine->watched));
 	default:
 		require(false, "a jump of another condition");
 		return (false);
@@ -182,8 +187,8 @@ jumps(machine_t *machine, uint32_t condition)
 static bool
 takes_in(machine_t *machine, uint32_t operands)
 {
-	require(machine->listens && operands == (1u << 5 | 16u) &&
-	    machine->in_count == 0, "bits taken in otherwise");
+	require(machine->listens && operands == (1u << 5 | 16u),
+	    "bits taken in otherwise");
 	if (machine->taken.count == DEPTH) {
 		chip.stood_still = true;
 		return (false);
@@ -197,21 +202,19 @@ takes_in(machine_t *machine, uint32_t operands)
 static void
 shift_out(machine_t *machine, uint32_t operands)
 {
-	require((operands & 31) == 0, "a part of a word shifted out");
+	const uint32_t bits = (operands & 31) == 0 ? 32 : operands & 31;
+	const uint32_t word = bits == 32 ? machine->out :
+	    machine->out & ((1u << bits) - 1);
+
+	require(bits <= machine->left, "more shifted out than a word has");
+	machine->left -= bits;
+	machine->out = bits == 32 ? 0 : machine->out >> bits;
 	if (operands >> 5 == 1)
-		machine->x = machine->out;
+		machine->x = word;
 	else if (operands >> 5 == 2)
-		machine->y = machine->out;
+		machine->y = word;
 	else
 		require(false, "a word shifted out elsewhere");
-}
-
-static void
-set(machine_t *machine, uint32_t operands)
-{
-	require(!machine->listens && (operands >> 5 == 0 || operands >> 5 == 4) &&
-	    (operands & 31) <= 1, "a set of something else");
-	move(machine->pad, operands >> 5 == 4, (operands & 31) != 0);
 }
 
 /*
@@ -248,18 +251,15 @@ execute(machine_t *machine, uint32_t word, bool *jumped)
 		if (machine->sent.count == 0)
 			return (false);
 		machine->out = take(&machine->sent);
+		machine->left = 32;
 		break;
 	case 6:
 		require(operands < FLAGS, "a flag lowered, or waited for");
 		chip.flags[operands] = true;
 		break;
-	case 7:
-		set(machine, operands);
-		break;
 	default:
-		require(false, "a move");
+		require(false, "a move or a set");
 	}
-	/* A side pin wins over a set of the same pad. */
 	if (!machine->listens)
 		move(machine->pad, machine->directions, (word >> 12 & 1) != 0);
 	return (true);
@@ -320,6 +320,9 @@ handle(void)
 	recorder_model.interrupts++;
 	smlm_rp2_recorder_irq();
 	chip.masked = false;
+	/* One that is a turn's end would call it for ever. */
+	require(!chip.attended || !chip.flags[RECORDER_END_FLAG],
+	    "an interrupt that its handler leaves as it was");
 }
 
 static void
@@ -374,14 +377,29 @@ recorder_model_reset(void)
 {
 	memset(&chip, 0, sizeof(chip));
 	chip.cycle_ns = 1000;
+	smlm_rp2_recorder_unit.first = NULL;
 	recorder_model = (recorder_model_t){ .part_pulls = nothing_pulls };
+}
+
+/* Whether a machine is at the place where it waits for a word, and has none. */
+static bool
+waits(const machine_t *machine)
+{
+	return (machine->place == machine->waits_at && machine->delay == 0 &&
+	    machine->sent.count == 0);
+}
+
+bool
+recorder_model_stood_still(void)
+{
+	return (chip.stood_still);
 }
 
 bool
 recorder_model_settled(void)
 {
 	for (uint32_t i = 0; i < MACHINES; i++)
-		if (chip.machines[i].enabled || chip.machines[i].sent.count > 0 ||
+		if (chip.machines[i].enabled || !waits(&chip.machines[i]) ||
 		    chip.machines[i].taken.count > 0)
 			return (false);
 	for (uint32_t i = 0; i < FLAGS; i++)
@@ -407,20 +425,60 @@ recorder_block_rest(uint32_t pad, bool driven)
 	chip.pads[pad] = (pad_t){ .configured = true, .low_at_rest = driven };
 }
 
+bool
+recorder_block_is_set_up(void)
+{
+	return (recorder_model.loads > 0);
+}
+
 void
-recorder_block_prepare(const uint16_t program[], uint32_t words, uint32_t cycles)
+recorder_block_set_up(const uint16_t program[], uint32_t words, uint32_t cycles,
+    uint32_t listener, uint32_t player)
 {
 	require(words <= PLACES && 1000 % cycles == 0, "a program too long");
-	memset(chip.program, 0, sizeof(chip.program));
+	require(recorder_model.loads++ == 0, "a block set up twice");
 	memcpy(chip.program, program, words * sizeof(program[0]));
-	for (uint32_t i = 0; i < MACHINES; i++) {
-		chip.machines[i].enabled = false;
-		chip.machines[i].delay = 0;
-	}
-	memset(chip.flags, 0, sizeof(chip.flags));
-	chip.stood_still = false;
+	chip.machines[RECORDER_LISTENER].listens = true;
+	chip.machines[RECORDER_LISTENER].place = listener;
+	chip.machines[RECORDER_PLAYER].place = player;
+	for (uint32_t i = 0; i < MACHINES; i++)
+		chip.machines[i].waits_at = chip.machines[i].place;
 	chip.cycle_ns = 1000 / cycles;
+}
+
+/* The words that a line is stated by are the model's own. */
+uint32_t
+recorder_block_side(uint32_t pad)
+{
+	return (pad);
+}
+
+uint32_t
+recorder_block_line(uint32_t pad, bool directions, uint32_t end, uint32_t beginning)
+{
+	return (pad | (directions ? 1u << 8 : 0) | end << 16 | beginning << 24);
+}
+
+void
+recorder_block_take(uint32_t line, uint32_t side)
+{
+	if (recorder_model.begins != NULL)
+		recorder_model.begins();
+	require(side < RECORDER_MODEL_PADS && chip.pads[side].given,
+	    "a pulse on a pad that is not the block's");
+	for (uint32_t i = 0; i < MACHINES; i++) {
+		machine_t *const machine = &chip.machines[i];
+
+		require(!machine->enabled && waits(machine),
+		    "a turn begun while a machine is at work");
+		machine->watched = line & 0xff;
+		machine->directions = (line >> 8 & 1) != 0;
+		machine->wrap_from = line >> 16 & 0xff;
+		machine->wrap_to = line >> 24;
+	}
+	chip.machines[RECORDER_PLAYER].pad = side;
 	/* The turn's own time, in which its pads have rested for ever. */
+	recorder_model.before += recorder_model.now;
 	recorder_model.now = 0;
 	chip.carried_at = 0;
 	memset(recorder_model.pads, 0, sizeof(recorder_model.pads));
@@ -428,36 +486,17 @@ recorder_block_prepare(const uint16_t program[], uint32_t words, uint32_t cycles
 		chip.pads[i].since = 0;
 }
 
+/* The third machine writes the pad's level and direction, whatever the others do. */
 void
-recorder_block_listener(uint32_t pad, uint32_t wrap_from, uint32_t wrap_to)
+recorder_block_give(uint32_t number, bool driven)
 {
-	machine_t *const machine = &chip.machines[RECORDER_LISTENER];
+	pad_t *const pad = &chip.pads[number];
 
-	machine->listens = true;
-	machine->pad = pad;
-	machine->wrap_from = wrap_from;
-	machine->wrap_to = wrap_to;
-}
-
-void
-recorder_block_player(uint32_t pad, bool directions)
-{
-	machine_t *const machine = &chip.machines[RECORDER_PLAYER];
-
-	require(chip.pads[pad].configured, "a pulse on a pad that nobody configured");
-	machine->pad = pad;
-	machine->directions = directions;
-	machine->wrap_from = PLACES - 1;
-}
-
-void
-recorder_block_give(uint32_t pad)
-{
-	const pad_t *const given = &chip.pads[pad];
-
-	require(!given->high && given->driven == given->low_at_rest,
+	require(pad->configured && pad->low_at_rest == driven,
 	    "a pad that the block takes over from its rest");
-	chip.pads[pad].given = true;
+	pad->high = false;
+	pad->driven = driven;
+	pad->given = true;
 }
 
 void
@@ -467,21 +506,11 @@ recorder_block_hand(uint32_t machine, uint32_t word)
 }
 
 void
-recorder_block_execute(uint32_t machine, uint32_t instruction)
-{
-	bool jumped;
-
-	require(!chip.machines[machine].enabled &&
-	    execute(&chip.machines[machine], instruction, &jumped),
-	    "an instruction handed over that stalls");
-}
-
-void
-recorder_block_carry(uint16_t *room, uint32_t count)
+recorder_block_carry(uint8_t *room, uint32_t count)
 {
 	require(!chip.flying && chip.to_come == 0,
 	    "a channel started while it is at work");
-	chip.room = room;
+	chip.room = (uint16_t *)(void *)room;
 	chip.to_come = count;
 }
 
@@ -522,5 +551,47 @@ recorder_block_stop(void)
 bool
 recorder_block_stood_still(void)
 {
-	return (chip.stood_still);
+	const bool stood = chip.stood_still;
+
+	chip.stood_still = false;
+	return (stood);
 }
+
+/* --------------------------------------------------------- the rest of the port */
+
+/* No handler runs but where the test lets time pass. */
+uint32_t
+save_and_disable_interrupts(void)
+{
+	return (0);
+}
+
+void
+restore_interrupts(uint32_t before)
+{
+	(void)before;
+}
+
+uint64_t
+smlm_rp2_now_us(void)
+{
+	return ((recorder_model.before + recorder_model.now) / 1000);
+}
+
+void
+smlm_rp2_doorbell_ring(void)
+{
+	if (recorder_model.rings != NULL)
+		recorder_model.rings();
+}
+
+#ifndef RECORDER_MODEL_NO_BOARD
+#define	PAD(n)		[n] = { .state = SMLM_NUMBER_STATE(n) }
+#define	FIVE_PADS(n)	PAD(n), PAD((n) + 1), PAD((n) + 2), PAD((n) + 3), PAD((n) + 4)
+static const smlm_device_t devices[RECORDER_MODEL_PADS] = {
+	FIVE_PADS(0), FIVE_PADS(5), FIVE_PADS(10), FIVE_PADS(15), FIVE_PADS(20),
+	FIVE_PADS(25)
+};
+const smlm_board_t smlm_board = { .devices = devices,
+	.device_count = RECORDER_MODEL_PADS };
+#endif

@@ -31,6 +31,7 @@
 #include "defs.h"
 #include "generator.h"
 #include "load_two.h"
+#include "place_load.h"
 #include "refusal_text.h"
 #include "unit.h"
 
@@ -522,6 +523,32 @@ test_i2c_bus(smlm_unit_t *unit)
 	    "part of the chip with I2C, which this app itself uses (red)") == 0);
 }
 
+/* A line of timed pulses with a trigger, on two pads that the board's table admits. */
+static const smlm_sample_need_t pulse_line = {
+	.field = "sonar", .asked = "PULSES",
+	.end = SMLM_KINDS_END_Pulse_line_finish,
+	.values = (const int64_t[]){
+		[SMLM_KINDS_PARAMETER_Pulse_line_line] =
+		    SMLM_SAMPLE_STRING(sizeof(FIRST) - 1),
+		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
+		    SMLM_SAMPLE_STRING(sizeof(SECOND) - 1) },
+	.value_count = SMLM_KINDS_PARAMETERS_Pulse_line,
+	.strings = (const uint8_t *)(FIRST SECOND),
+	.strings_bytes = sizeof(FIRST SECOND) - 1
+};
+
+static void
+test_pulse_line(smlm_unit_t *unit)
+{
+	static const uint32_t kind = SMLM_KINDS_KIND_Pulse_line;
+	smlm_place_host_t h = { .taken = 0 };
+
+	smlm_place_open(unit, &h, &BOARD);
+	smlm_place_load(unit, &h, &(smlm_place_lines_t){ .needs = &pulse_line,
+	    .kinds = &kind }, 1);
+	free(h.normal);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_input_entries),
 	SMLM_UNIT_CASE(test_strip_entries),
@@ -533,6 +560,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_analog_scaled_widest),
 	SMLM_UNIT_CASE(test_two_at_once),
 	SMLM_UNIT_CASE(test_i2c_bus),
+	SMLM_UNIT_CASE(test_pulse_line),
 };
 
 int

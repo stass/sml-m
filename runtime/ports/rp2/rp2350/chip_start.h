@@ -62,8 +62,8 @@
 /*
  * What phase 3 takes into reset and out again: the timer; the user GPIOs and
  * their pads; the PWM block and the converter, which run nothing then; the
- * DMA; and the programmable I/O blocks of the color LEDs' generators and of a
- * panel.  A firmware of a board with a panel holds the panel dark from its
+ * DMA; and the programmable I/O blocks, of the color LEDs' generators, of a panel
+ * and of timed pulses.  A firmware of a board with a panel holds the panel dark from its
  * first phase on, and leaves the pads and their bank as they are.
  */
 #ifndef SMLM_RP2350_PANEL
@@ -74,7 +74,8 @@
 #endif
 #define SMLM_CHIP_PERIPHERALS	(RESETS_RESET_TIMER0_BITS |		\
 	RESETS_RESET_DMA_BITS | RESETS_RESET_PIO0_BITS |		\
-	RESETS_RESET_PIO1_BITS | RESETS_RESET_PWM_BITS |			\
+	RESETS_RESET_PIO1_BITS | RESETS_RESET_PIO2_BITS |		\
+	RESETS_RESET_PWM_BITS |						\
 	RESETS_RESET_ADC_BITS | PAD_BLOCKS)
 
 /*
@@ -85,7 +86,8 @@
  * of the color LEDs' frames, the DMA's first a panel's where there is one,
  * the GPIO bank's the input pins', the two UARTs' the serial lines', the two I2C
  * controllers' the I2C bus's, the fourth alarm these drivers', and the DMA's second line
- * the SPI bus's.  The second alarm ends the idle's sleep, where its handler never runs.
+ * the SPI bus's, and the third programmable I/O block's first that of timed pulses.  The
+ * second alarm ends the idle's sleep, where its handler never runs.
  */
 #ifdef SMLM_RP2350_PANEL
 #define PANEL_VECTOR(other)	smlm_rp2350_panel
@@ -101,7 +103,7 @@
 	(other), (other),					/* 12, 13 */ \
 		smlm_rp2_usb,					/* 14 */ \
 		smlm_rp2_generator_0, smlm_rp2_generator_1,	/* 15, 16 */ \
-	(other), (other), (other), (other),			/* 17 to 20 */ \
+	(other), (other), smlm_rp2_recorder_irq, (other),	/* 17 to 20 */ \
 	smlm_rp2_input_irq,					/* 21 */ \
 	(other), (other), (other), (other), (other), (other),	/* 22 to 27 */ \
 	(other), (other), (other), (other), (other),		/* 28 to 32 */ \
@@ -114,6 +116,7 @@ static_assert(TIMER0_IRQ_0 + SMLM_RP2_ALARM_ENGINE == 0 &&
     TIMER0_IRQ_0 + SMLM_RP2_ALARM_DEVICE == 2 && PWM_IRQ_WRAP_0 == 8 &&
     DMA_IRQ_0 == 10 && DMA_IRQ_1 == 11 && USBCTRL_IRQ == 14 &&
     PIO0_IRQ_0 == 15 && PIO0_IRQ_1 == 16 &&
+    SMLM_CHIP_RECORDER_LINE == 19 &&
     IO_IRQ_BANK0 == 21 && NUM_IRQS == 52 &&
     TIMER0_IRQ_0 + SMLM_RP2_ALARM_SHARED == 3 && UART0_IRQ == 33 && I2C0_IRQ == 36 &&
     UART1_IRQ == 34 && I2C1_IRQ == 37,

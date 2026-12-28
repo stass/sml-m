@@ -17,6 +17,7 @@
 #define	SMLM_RP2_SPI_BLOCK_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "hardware/clocks.h"
@@ -45,27 +46,45 @@ enum {
 };
 #define	SPI_BLOCK_LINE	DMA_IRQ_1
 
-static inline spi_hw_t *
-spi_block_registers(uint32_t spi)
-{
-	return ((spi_hw_t *)(uintptr_t)(SPI0_BASE + spi *
-	    (SPI1_BASE - SPI0_BASE)));
-}
+/*
+ * A controller: its registers, and its two channels' requests, as they stand in the words
+ * that begin a transfer.
+ */
+typedef struct spi_block {
+	spi_hw_t	*registers;	/* or null before its setup */
+	uint32_t	 sends;
+	uint32_t	 takes;
+} spi_block_t;
 
 /*
  * The controller out of its reset, with empty queues, each of which asks its channel,
- * and the receiving channel with an interrupt at its end.
+ * and the receiving channel with an interrupt at its end.  Each channel's one side that
+ * is the queue stays so in every transfer.  Once in the firmware's life.
  */
 static inline void
-spi_block_begin(uint32_t spi)
+spi_block_set_up(spi_block_t *block, uint32_t spi)
 {
 	const uint32_t bit = RESETS_RESET_SPI0_BITS << spi;
+	const uint32_t both = DMA_CH0_CTRL_TRIG_DATA_SIZE_VALUE_SIZE_BYTE <<
+	    DMA_CH0_CTRL_TRIG_DATA_SIZE_LSB | DMA_CH0_CTRL_TRIG_EN_BITS;
+	dma_channel_hw_t *const takes = &dma_hw->ch[SPI_BLOCK_RECEIVES];
+	dma_channel_hw_t *const sends = &dma_hw->ch[SPI_BLOCK_SENDS];
 
 	hw_set_bits(&resets_hw->reset, bit);
 	hw_clear_bits(&resets_hw->reset, bit);
 	while ((resets_hw->reset_done & bit) == 0)
 		;
-	spi_block_registers(spi)->dmacr = SPI_SSPDMACR_TXDMAE_BITS |
+	block->registers = (spi_hw_t *)(uintptr_t)(SPI0_BASE + spi *
+	    (SPI1_BASE - SPI0_BASE));
+	block->sends = both |
+	    (DREQ_SPI0_TX + spi * (DREQ_SPI1_TX - DREQ_SPI0_TX)) <<
+	    DMA_CH0_CTRL_TRIG_TREQ_SEL_LSB |
+	    SPI_BLOCK_SENDS << DMA_CH0_CTRL_TRIG_CHAIN_TO_LSB;
+	block->takes = both |
+	    (DREQ_SPI0_RX + spi * (DREQ_SPI1_RX - DREQ_SPI0_RX)) <<
+	    DMA_CH0_CTRL_TRIG_TREQ_SEL_LSB |
+	    SPI_BLOCK_RECEIVES << DMA_CH0_CTRL_TRIG_CHAIN_TO_LSB;
+	block->registers->dmacr = SPI_SSPDMACR_TXDMAE_BITS |
 	    SPI_SSPDMACR_RXDMAE_BITS;
 	/*
 	 * Any write: each channel counts what its queue has asked for from here on, and
@@ -73,18 +92,36 @@ spi_block_begin(uint32_t spi)
 	 */
 	dma_debug_hw->ch[SPI_BLOCK_SENDS].dbg_ctdreq = 0;
 	dma_debug_hw->ch[SPI_BLOCK_RECEIVES].dbg_ctdreq = 0;
+	takes->read_addr = (uint32_t)(uintptr_t)&block->registers->dr;
+	sends->write_addr = (uint32_t)(uintptr_t)&block->registers->dr;
 	dma_hw->ints1 = 1u << SPI_BLOCK_RECEIVES;
 	hw_set_bits(&dma_hw->inte1, 1u << SPI_BLOCK_RECEIVES);
 }
 
-/* The pad becomes the controller's; the one that bytes come in by is pulled up. */
+static inline bool
+spi_block_is_set_up(const spi_block_t *block)
+{
+	return (block->registers != NULL);
+}
+
+/*
+ * The electrical part of a pad that is to be the controller's, which moves no line; the
+ * one that bytes come in by is pulled up, and the others down for as long as nobody
+ * drives them.
+ */
 static inline void
-spi_block_claim(uint32_t pad, bool pulled_up)
+spi_block_prepare(uint32_t pad, bool pulled_up)
 {
 	pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_IE_BITS |
 	    PADS_BANK0_GPIO0_SCHMITT_BITS |
-	    (pulled_up ? PADS_BANK0_GPIO0_PUE_BITS : 0) |
+	    (pulled_up ? PADS_BANK0_GPIO0_PUE_BITS : PADS_BANK0_GPIO0_PDE_BITS) |
 	    PADS_BANK0_GPIO0_DRIVE_VALUE_4MA << PADS_BANK0_GPIO0_DRIVE_LSB;
+}
+
+/* The pad becomes the controller's, if it is not. */
+static inline void
+spi_block_claim(uint32_t pad)
+{
 	/* The controllers have the same function on each of their pads. */
 	io_bank0_hw->io[pad].ctrl = IO_BANK0_GPIO18_CTRL_FUNCSEL_VALUE_SPI0_SCLK <<
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
@@ -92,54 +129,53 @@ spi_block_claim(uint32_t pad, bool pulled_up)
 
 /*
  * The clock divided by an even number from 2 to 254 and then by one from 1 to 256, in a
- * mode, and bytes of eight bits.  A controller that is at rest takes them while it is
- * off.  Its clock line may move here to the level at which the mode has it rest.
+ * mode, and bytes of eight bits, in one word.
  */
-static inline void
-spi_block_clock(uint32_t spi, uint32_t even, uint32_t then, uint32_t mode)
+static inline uint32_t
+spi_block_clock_word(uint32_t even, uint32_t then, uint32_t mode)
 {
-	spi_hw_t *const block = spi_block_registers(spi);
-
-	hw_clear_bits(&block->cr1, SPI_SSPCR1_SSE_BITS);
-	block->cpsr = even;
-	block->cr0 = (then - 1) << SPI_SSPCR0_SCR_LSB |
+	return (even << 16 | (then - 1) << SPI_SSPCR0_SCR_LSB |
 	    (mode & 1) << SPI_SSPCR0_SPH_LSB | (mode >> 1) << SPI_SSPCR0_SPO_LSB |
-	    7u << SPI_SSPCR0_DSS_LSB;
-	hw_set_bits(&block->cr1, SPI_SSPCR1_SSE_BITS);
+	    7u << SPI_SSPCR0_DSS_LSB);
 }
 
 /*
- * Sends count bytes and takes as many that arrive meanwhile: of each side they are a
- * run of bytes, or one that serves for all.  The channel that takes them is ready first.
+ * A controller that is at rest takes its clock while it is off.  Its clock line may move
+ * here to the level at which the mode has it rest.
  */
 static inline void
-spi_block_move(uint32_t spi, const volatile uint8_t *from, bool from_run,
-    volatile uint8_t *to, bool to_run, uint32_t count)
+spi_block_clock(const spi_block_t *block, uint32_t word)
 {
-	const uint32_t queue = (uint32_t)(uintptr_t)&spi_block_registers(spi)->dr;
-	const uint32_t both = DMA_CH0_CTRL_TRIG_DATA_SIZE_VALUE_SIZE_BYTE <<
-	    DMA_CH0_CTRL_TRIG_DATA_SIZE_LSB | DMA_CH0_CTRL_TRIG_EN_BITS;
+	spi_hw_t *const registers = block->registers;
+
+	registers->cr1 = 0;
+	registers->cpsr = word >> 16;
+	registers->cr0 = word & 0xffff;
+	registers->cr1 = SPI_SSPCR1_SSE_BITS;
+}
+
+/*
+ * Sends count bytes and takes as many that arrive meanwhile: of the two sides one is a run
+ * of bytes, by receives that which takes, and the other one byte that serves for all.  The
+ * channel that takes them is ready first.
+ */
+static inline void
+spi_block_move(const spi_block_t *block, const volatile uint8_t *from,
+    volatile uint8_t *to, bool receives, uint32_t count)
+{
 	dma_channel_hw_t *const takes = &dma_hw->ch[SPI_BLOCK_RECEIVES];
 	dma_channel_hw_t *const sends = &dma_hw->ch[SPI_BLOCK_SENDS];
 
 	/* What is sent is in memory before the channel reads it. */
 	__dmb();
-	takes->read_addr = queue;
 	takes->write_addr = (uint32_t)(uintptr_t)to;
 	takes->transfer_count = count;
-	takes->ctrl_trig = both |
-	    (DREQ_SPI0_RX + spi * (DREQ_SPI1_RX - DREQ_SPI0_RX)) <<
-	    DMA_CH0_CTRL_TRIG_TREQ_SEL_LSB |
-	    SPI_BLOCK_RECEIVES << DMA_CH0_CTRL_TRIG_CHAIN_TO_LSB |
-	    (to_run ? DMA_CH0_CTRL_TRIG_INCR_WRITE_BITS : 0);
+	takes->ctrl_trig = block->takes |
+	    (receives ? DMA_CH0_CTRL_TRIG_INCR_WRITE_BITS : 0);
 	sends->read_addr = (uint32_t)(uintptr_t)from;
-	sends->write_addr = queue;
 	sends->transfer_count = count;
-	sends->ctrl_trig = both |
-	    (DREQ_SPI0_TX + spi * (DREQ_SPI1_TX - DREQ_SPI0_TX)) <<
-	    DMA_CH0_CTRL_TRIG_TREQ_SEL_LSB |
-	    SPI_BLOCK_SENDS << DMA_CH0_CTRL_TRIG_CHAIN_TO_LSB |
-	    (from_run ? DMA_CH0_CTRL_TRIG_INCR_READ_BITS : 0);
+	sends->ctrl_trig = block->sends |
+	    (receives ? 0 : DMA_CH0_CTRL_TRIG_INCR_READ_BITS);
 }
 
 /* What an interrupt tells of the receiving channel, which it is not told again. */
@@ -167,13 +203,13 @@ spi_block_end(void)
 
 /* Whether the last clock is still to end. */
 static inline bool
-spi_block_clocking(uint32_t spi)
+spi_block_clocking(const spi_block_t *block)
 {
-	return ((spi_block_registers(spi)->sr & SPI_SSPSR_BSY_BITS) != 0);
+	return ((block->registers->sr & SPI_SSPSR_BSY_BITS) != 0);
 }
 
 /* Lets a microsecond pass at the least, and a few cycles more. */
-static inline void
+[[gnu::noinline]] static void
 spi_block_pause(void)
 {
 	busy_wait_at_least_cycles(SYS_CLK_HZ / 1000000);

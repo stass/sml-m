@@ -1636,9 +1636,12 @@ target_include_directories(smlm_blink_images PUBLIC
 add_library(smlm_rp2_i2c_on_host STATIC
     ${PROJECT_SOURCE_DIR}/ports/rp2/i2c.c
     ${PROJECT_SOURCE_DIR}/ports/rp2/i2c_model.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2/unit_turn.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 target_compile_options(smlm_rp2_i2c_on_host PRIVATE
     -include ${PROJECT_SOURCE_DIR}/ports/rp2/i2c_model.h)
+target_include_directories(smlm_rp2_i2c_on_host PRIVATE
+    ${PROJECT_SOURCE_DIR}/ports/rp2/host)
 target_include_directories(smlm_rp2_i2c_on_host PUBLIC
     ${PROJECT_SOURCE_DIR}/ports/rp2 ${PROJECT_SOURCE_DIR}/ports/rp2/rp2040)
 target_link_libraries(smlm_rp2_i2c_on_host PUBLIC smlm_bus smlm_kinds
@@ -1666,20 +1669,36 @@ target_link_libraries(smlm_rp2_uart_on_host PUBLIC smlm_bus smlm_kinds
 add_library(smlm_rp2_spi_on_host STATIC
     ${PROJECT_SOURCE_DIR}/ports/rp2/spi.c
     ${PROJECT_SOURCE_DIR}/ports/rp2/spi_model.c spi_wire.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2/unit_turn.c
     ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
 target_compile_options(smlm_rp2_spi_on_host PRIVATE
     -include ${PROJECT_SOURCE_DIR}/ports/rp2/spi_model.h)
+# And every board the recorder of timed pulses, over its model.
+add_library(smlm_rp2_recorder_on_host STATIC
+    ${PROJECT_SOURCE_DIR}/ports/rp2/recorder.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2/recorder_model.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2/unit_turn.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c)
+target_compile_options(smlm_rp2_recorder_on_host PRIVATE
+    -include ${PROJECT_SOURCE_DIR}/ports/rp2/recorder_model.h)
+# The recorder's model has a table of its own, where a board's is the test's.
+target_compile_definitions(smlm_rp2_recorder_on_host PRIVATE RECORDER_MODEL_NO_BOARD)
 # The other models have these by the same names, and a test its pins.
-foreach(shared IN ITEMS smlm_rp2_now_us save_and_disable_interrupts
-    restore_interrupts smlm_rp2_doorbell_ring smlm_pin_drive smlm_pin_release)
-	target_compile_definitions(smlm_rp2_spi_on_host PRIVATE
-	    ${shared}=spi_model_${shared})
+foreach(driver IN ITEMS spi recorder)
+	foreach(shared IN ITEMS smlm_rp2_now_us save_and_disable_interrupts
+	    restore_interrupts smlm_rp2_doorbell_ring smlm_pin_drive smlm_pin_release
+	    smlm_rp2_unit_lock smlm_rp2_unit_unlock smlm_rp2_turns smlm_rp2_turn_stands)
+		target_compile_definitions(smlm_rp2_${driver}_on_host PRIVATE
+		    ${shared}=${driver}_model_${shared})
+	endforeach()
+	target_include_directories(smlm_rp2_${driver}_on_host PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/rp2/host)
+	target_include_directories(smlm_rp2_${driver}_on_host PUBLIC
+	    ${PROJECT_SOURCE_DIR}/ports/rp2 ${PROJECT_SOURCE_DIR}/ports/rp2/rp2040
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${CMAKE_CURRENT_SOURCE_DIR})
+	target_link_libraries(smlm_rp2_${driver}_on_host PUBLIC smlm_bus smlm_kinds
+	    smlm_run_lines)
 endforeach()
-target_include_directories(smlm_rp2_spi_on_host PUBLIC
-    ${PROJECT_SOURCE_DIR}/ports/rp2 ${PROJECT_SOURCE_DIR}/ports/rp2/rp2040
-    ${PROJECT_SOURCE_DIR}/ports/pins ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(smlm_rp2_spi_on_host PUBLIC smlm_bus smlm_kinds
-    smlm_run_lines)
 function(smlm_rp2_on_host name table)
 	if(table MATCHES "^rp2/")
 		target_sources(${name} PRIVATE color_led_script.c
@@ -1692,7 +1711,8 @@ function(smlm_rp2_on_host name table)
 		    ${PROJECT_SOURCE_DIR}/ports/rp2
 		    ${PROJECT_SOURCE_DIR}/ports/rp2/${chip})
 		target_link_libraries(${name} PRIVATE smlm_rp2_i2c_on_host
-		    smlm_rp2_uart_on_host smlm_rp2_spi_on_host)
+		    smlm_rp2_uart_on_host smlm_rp2_spi_on_host
+		    smlm_rp2_recorder_on_host)
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for
@@ -2127,7 +2147,7 @@ function(smlm_pad_kinds_test name table)
 	list(GET is_PADS 2 other)
 	list(GET is_BUS 0 data)
 	list(GET is_BUS 1 clock)
-	add_executable(${name} pad_kinds.c
+	add_executable(${name} pad_kinds.c place_load.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c

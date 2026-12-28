@@ -33,7 +33,9 @@
 # A constant stays in RAM when running code, or data that stays, holds its
 # address.  One that the start hands to running code in a variable is left in
 # flash and read there as an image's bytes are: no graph of calls shows it, and
-# nothing refuses it.
+# nothing refuses it.  Data that every link leaves in flash, in the sections that
+# --constants names, does not stay: what a board's table alone holds, as the
+# functions of its devices' operations, is read behind the table and lies beside it.
 #
 # Not seen: the constants of the firmware's own objects and the code of the
 # run-time library, which stay in RAM, a function that shares its input section
@@ -46,8 +48,8 @@
 #   [--interrupts ENTRY,TABLE] --code SECTION,... [--boundaries SYMBOL,...] [--targets FILE]...
 #   [--archive FILE]... --running FUNCTION,... --map FILE
 #   [--spared PREFIX,...]
-#   (--write FILE --write-constants FILE |
-#   --placed SECTION,... [--constants SECTION,...]) ELF [IR...]
+#   [--constants SECTION,...]
+#   (--write FILE --write-constants FILE | --placed SECTION,...) ELF [IR...]
 
 require_relative "stack_bound"
 
@@ -116,12 +118,14 @@ module OnceCode
 
   # The sections of constants whose addresses nothing holds that stays in RAM:
   # running code, a constant that is held itself, or data of no archive's
-  # constants, as a board's table in the firmware's own object.
-  def self.unread(firmware, inputs, running)
+  # constants, but for what the sections named hold.
+  def self.unread(firmware, inputs, running, left)
     locate = StackBound.locator(firmware.code.functions)
     constants = inputs.select(&:constant?)
     held_by = Hash.new { |hash, key| hash[key] = [] }
     held(firmware, constants).each do |place, constant|
+      next if left.include?(firmware.elf.section_at(place))
+
       held_by[holder(constants, place) || locate.call(place)&.start || :data] << constant
     end
     read = held_by.flat_map { |place, held| place == :data || running.key?(place) ? held : [] }.uniq
@@ -170,7 +174,7 @@ module OnceCode
       return in_ram.empty? && from_flash.empty? ? 0 : 1
     end
     write(options.fetch(:write), once)
-    write(options.fetch(:write_constants), unread(firmware, inputs, running))
+    write(options.fetch(:write_constants), unread(firmware, inputs, running, options.fetch(:constants, [])))
     0
   rescue StackBound::Error, OptionParser::ParseError, KeyError => e
     warn "#{elf || 'once_code.rb'}: #{e.message}"

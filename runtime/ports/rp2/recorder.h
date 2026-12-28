@@ -5,76 +5,50 @@
  */
 
 /*
- * The recorder of timed pulses (recorder.c): it plays one pulse on a pad and keeps
- * the times for which a pad was low, high, low, in turn, from the moment at which the
- * pulse began.  One recorder for the firmware, with one turn at a time.
+ * The recorder of timed pulses (recorder.c), over which the driver of the kind (pulse.h)
+ * has its lines: it plays one pulse on a pad and keeps the times for which a pad was low,
+ * high, low, in turn, from the moment at which the pulse began.  One recorder for the
+ * firmware, with one turn at a time.
  *
- * A turn and its reply are those that the driver of the kind asks for (pulse.h), with
- * its figures.  The pulse may also be the line's own pad pulled low, for a line without
- * a trigger.
- *
- * It has the second programmable I/O block to itself, two of its state machines, one
- * DMA channel and the block's first interrupt, and none of the timer's alarms.
+ * It has a programmable I/O block to itself, three of its state machines, one DMA channel
+ * and the block's first interrupt, and none of the timer's alarms.
  *
  * Nothing breaks a turn off, the port's quiescing neither.  The interrupt's line goes off
  * in the handler of the end, which goes over the room once more before it returns to the
  * thread.  So the thread finds the port quiet once nothing writes the room, and no
  * sooner: at the latest SMLM_PULSE_TURN from the turn's start, a microsecond more for
- * each time that was asked for and did not come, and what the handler waits and takes.
- * Then the turn's pads are at rest as well.
+ * each time that was asked for and did not come, and what the handler waits and takes;
+ * and so long again for each exchange that waited.  Then the turn's pads are at rest too.
  */
 
 #ifndef SMLM_RP2_RECORDER_H
 #define	SMLM_RP2_RECORDER_H
 
-#include <stdbool.h>
-#include <stdint.h>
-
 #include "pulse.h"
 
-/*
- * The pads of a line.  The pulse pulls the line's own pad low and lets go of it, or
- * drives a trigger's high, where that is another pad.
- */
-typedef struct smlm_rp2_line {
-	uint32_t	heard;		/* the pad that is listened to */
-	uint32_t	played;		/* the pulse's: the same, or a trigger's */
-} smlm_rp2_line_t;
+/* The lines that programs can have at once. */
+enum { SMLM_RP2_PULSE_LINES = 4 };
+
+/* The unit that the lines share, its driver's part of the entry. */
+extern smlm_bus_t	smlm_rp2_recorder_unit;
+extern smlm_ready_t	smlm_rp2_recorder_ready[SMLM_RP2_PULSE_LINES];
 
 /*
- * A turn on a line.  The times are microseconds, one of 0 first where the pad was high
- * at the beginning.  The turn has the room for count of them until its end.
+ * A line whose trigger is its own pad pulses that: the pulse pulls the pad low and lets
+ * go of it.  Else the pulse drives the trigger's pad high.
  */
-typedef struct smlm_rp2_turn {
-	smlm_rp2_line_t	 line;
-	uint32_t	 pulse_us;	/* 0 moves no pad */
-	uint32_t	 count;		/* the most times asked for */
-	uint16_t	*times;
-} smlm_rp2_turn_t;
-
-/* How a turn ended: with so many times, or lost, with none. */
-typedef struct smlm_rp2_reply {
-	uint32_t	count;
-	bool		lost;
-} smlm_rp2_reply_t;
+void			smlm_rp2_recorder_attach(smlm_pulse_line_t *line);
 
 /*
- * The line's pads at rest: its own let go, with the pad's pull-up on, and a trigger
- * low.  Not during a turn of this line.
+ * The recorder of a board, whose name on every board is PULSES: its unit's number, its
+ * unit, which has no pad, and its entry.
  */
-void	smlm_rp2_recorder_configure(smlm_rp2_line_t line);
-
-/*
- * Begins a turn on a configured line.  No other is under way.  The caller has held the
- * pulse to its longest and the count to the room: neither is judged here.
- */
-void	smlm_rp2_recorder_start(const smlm_rp2_turn_t *turn);
-
-/*
- * From the recorder's interrupt handler: whether the turn has ended, and how.  Then
- * nothing of it is at work or pending, so the next may start at once.  An interrupt
- * that stayed pending behind its turn is no end.
- */
-bool	smlm_rp2_recorder_end(smlm_rp2_reply_t *reply);
+#define	SMLM_RP2_RECORDER_NUMBER	SMLM_RP2_UNIT_PULSES,
+#define	SMLM_RP2_RECORDER_UNIT						\
+	[SMLM_RP2_UNIT_PULSES] = { .pin_count = 0 },
+#define	SMLM_RP2_RECORDER_ENTRY						\
+	SMLM_PULSE_ENTRY(SMLM_RP2_UNIT_PULSES, "PULSES",		\
+	    &smlm_rp2_recorder_unit, smlm_rp2_recorder_attach,		\
+	    SMLM_RP2_PULSE_LINES, smlm_rp2_recorder_ready),
 
 #endif /* !SMLM_RP2_RECORDER_H */

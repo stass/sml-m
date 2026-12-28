@@ -106,7 +106,7 @@ cut(smlm_bus_t *unit)
 }
 #define	ABORT	cut
 #else
-#define	ABORT	smlm_spi_no_abort
+#define	ABORT	smlm_bus_no_abort
 #endif
 
 static uint32_t
@@ -128,7 +128,7 @@ unlock(smlm_bus_t *unit, uint32_t before)
 }
 
 static const smlm_bus_driver_t controller = { .start = start,
-	.abort = ABORT, .alarm = smlm_spi_no_alarm, .lock = lock,
+	.abort = ABORT, .alarm = smlm_bus_no_alarm, .lock = lock,
 	.unlock = unlock };
 
 /* Sets the clock of the part, while every select is high. */
@@ -439,7 +439,7 @@ renew(void)
 {
 	memset(&hardware, 0, sizeof(hardware));
 	memset(ready, 0, sizeof(ready));
-	unit_of_parts = (smlm_bus_t)SMLM_SPI_UNIT(&controller);
+	unit_of_parts = (smlm_bus_t)SMLM_BUS_UNTIMED(&controller);
 	wire = (smlm_spi_wire_t){ .select_time = SELECT_TIME,
 	    .ready = ready };
 	clear_places(under_test.room);

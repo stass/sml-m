@@ -38,12 +38,22 @@ enum {
 static const uint32_t pads[PULSE_LINES] = { 9, 4 };
 static const uint32_t triggers[PULSE_LINES] = { 2, 7 };
 
+/* The recorder's entry, as a board's table has it. */
+enum { SMLM_RP2_UNIT_PULSES };
+static const smlm_device_t recorders[] = { SMLM_RP2_RECORDER_ENTRY };
+
 static smlm_pulse_wire_t wire;
-static smlm_ready_t ready[PULSE_LINES];
+
+static struct {
+	alignas(SMLM_ARENA_ALIGN) uint8_t before[GUARD];
+	alignas(SMLM_ARENA_ALIGN) smlm_pulse_line_t line;
+	uint8_t behind[GUARD];
+} places[PULSE_LINES];
 
 /* The turn that the recorder has. */
 static struct {
-	const smlm_pulse_line_t	*line;	/* or null */
+	bool			 on;	/* there is one */
+	uint32_t		 line;	/* the place of its line */
 	uint64_t		 began;	/* in microseconds of the test */
 	uint64_t		 ended;	/* in nanoseconds of the turn, or 0 */
 	bool			 rose;	/* the wire was told so of the trigger */
@@ -62,67 +72,13 @@ must(bool holds, const char *what)
 	exit(EXIT_FAILURE);
 }
 
-/* ------------------------------------------------------- the driver's recorder */
-
-static void
-attach(smlm_pulse_line_t *line)
-{
-	const uint32_t pad = line->client.part;
-
-	smlm_rp2_recorder_configure((smlm_rp2_line_t){ .heard = pad,
-	    .played = line->trigger });
-	if (recorder_model_rests(pad, false))
-		smlm_pulse_wire_let_go(&wire, pad);
-	if (recorder_model_rests(line->trigger, true))
-		smlm_pulse_wire_trigger(&wire, line->trigger, false, work.began);
-}
-
-static void
-start(smlm_bus_t *unit, const smlm_bus_client_t *client)
-{
-	const smlm_pulse_line_t *const line = (const smlm_pulse_line_t *)client;
-	const smlm_rp2_turn_t turn = {
-		.line = { .heard = client->part, .played = line->trigger },
-		.pulse_us = smlm_pulse_length(client),
-		.count = smlm_pulse_asked(client),
-		.times = (uint16_t *)(void *)client->bytes };
-
-	(void)unit;
-	must(work.line == NULL, "two turns at one time");
-	work.line = line;
-	work.ended = 0;
-	work.rose = work.fell = false;
-	recorder_model.handler_ns = NOT_YET;
-	smlm_rp2_recorder_start(&turn);
-}
-
-/* No handler runs but where the test lets time pass. */
-static uint32_t
-lock(smlm_bus_t *unit)
-{
-	(void)unit;
-	return (0);
-}
-
-static void
-unlock(smlm_bus_t *unit, uint32_t before)
-{
-	(void)unit;
-	(void)before;
-}
-
-static const smlm_bus_driver_t driver = { .start = start,
-	.abort = smlm_pulse_no_abort, .alarm = smlm_pulse_no_alarm,
-	.lock = lock, .unlock = unlock };
-static smlm_bus_t unit_of_lines;
-static const smlm_device_t recorders = SMLM_PULSE_ENTRY(0, "PULSES",
-    &unit_of_lines, attach, PULSE_LINES, ready);
+/* ------------------------------------------------------- what the recorder does */
 
 /* Tells the wire what the block has done to the trigger since the last time. */
 static void
 tell_wire(void)
 {
-	const uint32_t trigger = work.line->trigger;
+	const uint32_t trigger = triggers[work.line];
 	const recorder_pad_t *const seen = &recorder_model.pads[trigger];
 
 	must(seen->pulses <= 1, "two pulses in a turn");
@@ -138,26 +94,41 @@ tell_wire(void)
 	}
 }
 
-void
-smlm_rp2_recorder_irq(void)
+/* The report of the turn, behind which the next line's may start at once. */
+static void
+turn_ends(void)
 {
-	const uint32_t pad = work.line->client.part, trigger = work.line->trigger;
 	const uint64_t now = recorder_model.now;
-	smlm_rp2_reply_t reply;
 
-	/* Each end's interrupt stays pending, and comes again in the turn behind it. */
-	if (!smlm_rp2_recorder_end(&reply))
-		return;
 	must(work.ended != 0, "an end in the middle of a turn");
 	tell_wire();
-	must(recorder_model_settled() && recorder_model_rests(pad, false) &&
-	    recorder_model_rests(trigger, true), "at work behind the end");
+	must(recorder_model_settled() && recorder_model_rests(pads[work.line], false) &&
+	    recorder_model_rests(triggers[work.line], true), "at work behind the end");
 	work.lasted = (uint32_t)(work.ended / US);
 	work.began += now / US + 1;
-	work.line = NULL;
+	work.on = false;
 	work.reports++;
-	/* The next line's turn may start in here. */
-	smlm_pulse_report(&unit_of_lines, reply.lost ? SMLM_PULSE_LOST : reply.count);
+}
+
+static void
+turn_begins(void)
+{
+	if (work.on)
+		turn_ends();
+	work.on = true;
+	work.line = 0;
+	while (&places[work.line].line.client != smlm_rp2_recorder_unit.first)
+		work.line++;
+	work.ended = 0;
+	work.rose = work.fell = false;
+	recorder_model.handler_ns = NOT_YET;
+}
+
+static void
+doorbell_rings(void)
+{
+	if (smlm_rp2_recorder_unit.first == NULL)
+		turn_ends();
 }
 
 /* ------------------------------------------------------------ what the cases play */
@@ -185,7 +156,7 @@ part_pulls(uint32_t pad, uint64_t ns)
 static bool
 at_work(void)
 {
-	return (work.line != NULL);
+	return (work.on);
 }
 
 /* A cycle of the block's. */
@@ -193,7 +164,7 @@ static void
 pass(void)
 {
 	recorder_model_pass(1);
-	if (work.line == NULL)
+	if (!work.on)
 		return;
 	tell_wire();
 	if (work.ended == 0 && recorder_block_ended())
@@ -241,16 +212,16 @@ static bool
 lose(void)
 {
 	const smlm_pulse_play_t *const at =
-	    &wire.plays[smlm_pulse_wire_line(&wire, work.line->client.part)];
+	    &wire.plays[smlm_pulse_wire_line(&wire, pads[work.line])];
 	const uint32_t had = changes_by(at, recorder_model.now),
-	    asked = smlm_pulse_asked(&work.line->client);
+	    asked = smlm_pulse_asked(&places[work.line].line.client);
 
 	if (work.ended != 0 || recorder_model.now >= (uint64_t)SMLM_PULSE_TURN * US ||
 	    asked < had + QUEUE + 2)
 		return (false);
 	recorder_model.pause_from = recorder_model.now;
 	recorder_model.pause_to = UINT64_MAX;
-	while (!recorder_block_stood_still())
+	while (!recorder_model_stood_still())
 		pass();
 	recorder_model.pause_to = recorder_model.now + PAUSE_US * US;
 	end_within(END_US + PAUSE_US + SMLM_PULSE_SLACK);
@@ -260,24 +231,19 @@ lose(void)
 
 /* ---------------------------------------------------------------------- the test */
 
-static struct {
-	alignas(SMLM_ARENA_ALIGN) uint8_t before[GUARD];
-	alignas(SMLM_ARENA_ALIGN) smlm_pulse_line_t line;
-	uint8_t behind[GUARD];
-} places[PULSE_LINES];
-
 static void
 renew(void)
 {
 	memset(&work, 0, sizeof(work));
-	memset(ready, 0, sizeof(ready));
+	memset(smlm_rp2_recorder_ready, 0, sizeof(smlm_rp2_recorder_ready));
 	recorder_model_reset();
 	recorder_model.part_pulls = part_pulls;
+	recorder_model.begins = turn_begins;
+	recorder_model.rings = doorbell_rings;
 	recorder_model.stays_pending = true;
 	/* So that the last entry is on its way when the handler comes. */
 	recorder_model.carry_ns = CARRY_NS;
-	unit_of_lines = (smlm_bus_t)SMLM_PULSE_UNIT(&driver);
-	wire = (smlm_pulse_wire_t){ .ready = ready };
+	wire = (smlm_pulse_wire_t){ .ready = smlm_rp2_recorder_ready };
 	memcpy(wire.pads, pads, sizeof(pads));
 	memcpy(wire.triggers, triggers, sizeof(triggers));
 	memset(places, GUARD_BYTE, sizeof(places));
@@ -288,8 +254,12 @@ renew(void)
 		};
 
 		memset(&places[i].line, 0, sizeof(places[i].line));
-		recorders.configure(recorders.state, &ready[i], &places[i].line,
-		    values, NULL, SMLM_KINDS_END_Pulse_line_finish);
+		recorders->configure(recorders->state, &smlm_rp2_recorder_ready[i],
+		    &places[i].line, values, NULL, SMLM_KINDS_END_Pulse_line_finish);
+		if (recorder_model_rests(pads[i], false))
+			smlm_pulse_wire_let_go(&wire, pads[i]);
+		if (recorder_model_rests(triggers[i], true))
+			smlm_pulse_wire_trigger(&wire, triggers[i], false, work.began);
 	}
 }
 
@@ -297,8 +267,6 @@ static bool
 guards_stand(void)
 {
 	for (uint32_t i = 0; i < PULSE_LINES; i++) {
-		if (places[i].line.trigger != triggers[i])
-			return (false);
 		for (uint32_t at = 0; at < GUARD; at++)
 			if (places[i].before[at] != GUARD_BYTE ||
 			    places[i].behind[at] != GUARD_BYTE)
@@ -310,7 +278,7 @@ guards_stand(void)
 static void
 test_cases(smlm_unit_t *unit)
 {
-	const smlm_pulse_t under_test = { .device = &recorders,
+	const smlm_pulse_t under_test = { .device = recorders,
 	    .lines = { &places[0].line, &places[1].line }, .wire = &wire,
 	    .renew = renew, .at_work = at_work, .play = play, .finish = finish,
 	    .lose = lose };

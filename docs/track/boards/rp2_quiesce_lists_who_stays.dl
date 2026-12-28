@@ -5,7 +5,7 @@ item(id: :rp2_quiesce_lists_who_stays, title: "The RP2 port's quiesce lists the 
     that DRIVER_LINES and GENERATOR_LINES name: the drivers whose handler or DMA channel uses
     the arena until its work is over. A driver that is left out of the list has its line turned
     off, and the port then reads quiet while its channel still writes memory that is handed on.
-    The recorder of timed pulses was left out so, in no firmware but its test.
+    The recorder of timed pulses was once left out so, before any board had it.
     rp2350/test_strip_block.c holds each line of the list on QEMU, but its list is written by
     hand too.
   """).

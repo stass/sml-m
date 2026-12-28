@@ -21,6 +21,7 @@
 #include "spi_cases.h"
 #include "spi_pads.h"
 #include "unit.h"
+#include "unit_turn.h"
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
@@ -327,23 +328,23 @@ static void
 test_turn_stands(smlm_unit_t *unit)
 {
 	renew();
-	SMLM_CHECK(unit, !smlm_rp2_spi_stands());
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
 	SMLM_CHECK(unit, begin(0, 1, 1));
 	spi_model_pass(999900000);
-	SMLM_CHECK(unit, !smlm_rp2_spi_stands());
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
 	SMLM_CHECK(unit, complete(0));
 	spi_model_pass(2000000000);
-	SMLM_CHECK(unit, !smlm_rp2_spi_stands());
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
 	/* The turn's age is its own, and none of the time that it waited. */
 	SMLM_CHECK(unit, begin(0, 1, 1) && begin(1, 1, 1));
 	spi_model_pass(900000000);
 	finish();
 	spi_model_pass(900000000);
-	SMLM_CHECK(unit, !smlm_rp2_spi_stands());
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
 	spi_model_pass(200000000);
-	SMLM_CHECK(unit, smlm_rp2_spi_stands());
+	SMLM_CHECK(unit, smlm_rp2_turn_stands());
 	finish();
-	SMLM_CHECK(unit, !smlm_rp2_spi_stands());
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
 }
 
 /* A channel that the DMA has halted reports nothing, and its turn grows old. */
@@ -358,7 +359,7 @@ test_halted(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, smlm_rp2_spi_ready[0].signaled, 0);
 	SMLM_CHECK(unit, at_work());
 	spi_model_pass(1000000000);
-	SMLM_CHECK(unit, smlm_rp2_spi_stands());
+	SMLM_CHECK(unit, smlm_rp2_turn_stands());
 }
 
 static const smlm_unit_case_t cases[] = {

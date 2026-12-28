@@ -33,14 +33,20 @@ typedef enum spi_block_end {
 	SPI_BLOCK_HALTED
 } spi_block_end_t;
 
-void		spi_block_begin(uint32_t spi);
-void		spi_block_claim(uint32_t pad, bool pulled_up);
-void		spi_block_clock(uint32_t spi, uint32_t even, uint32_t then,
-		    uint32_t mode);
-void		spi_block_move(uint32_t spi, const volatile uint8_t *from,
-		    bool from_run, volatile uint8_t *to, bool to_run, uint32_t count);
+typedef struct spi_block {
+	bool	is_set_up;
+} spi_block_t;
+
+void		spi_block_set_up(spi_block_t *block, uint32_t spi);
+bool		spi_block_is_set_up(const spi_block_t *block);
+void		spi_block_prepare(uint32_t pad, bool pulled_up);
+void		spi_block_claim(uint32_t pad);
+uint32_t	spi_block_clock_word(uint32_t even, uint32_t then, uint32_t mode);
+void		spi_block_clock(const spi_block_t *block, uint32_t word);
+void		spi_block_move(const spi_block_t *block, const volatile uint8_t *from,
+		    volatile uint8_t *to, bool receives, uint32_t count);
 spi_block_end_t	spi_block_end(void);
-bool		spi_block_clocking(uint32_t spi);
+bool		spi_block_clocking(const spi_block_t *block);
 void		spi_block_pause(void);
 void		spi_block_line_on(void);
 void		spi_block_line_off(void);

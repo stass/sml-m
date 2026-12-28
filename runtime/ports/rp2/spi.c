@@ -20,6 +20,11 @@
 #include "pins.h"
 #include "spi_block.h"
 #include "spi_pads.h"
+#include "unit_turn.h"
+
+/* The longest turn: a room each way, at ten periods of the slowest clock for a byte. */
+static_assert(2 * SMLM_RP2_SPI_ROOM * 10 * (1000000 / SMLM_RP2_SPI_SLOWEST) <=
+    SMLM_RP2_TURN_STANDS_US / 4, "a turn that is far from too old");
 
 /* What the turn at the hardware does. */
 typedef enum turn : uint8_t {
@@ -30,39 +35,20 @@ typedef enum turn : uint8_t {
 } turn_t;
 
 static struct {
-	uint64_t	 began;		/* the turn's start */
+	spi_block_t	 block;
 	turn_t		 turn;
-	bool		 claimed;	/* the pads are the controller's */
 	/* Where the bytes go that nobody wants, and the zero that goes out. */
 	volatile uint8_t spare;
 } work;
 
 smlm_ready_t smlm_rp2_spi_ready[SMLM_RP2_SPI_PARTS];
 
-static uint32_t
-controller(void)
-{
-	return (SMLM_RP2_SPI_OF(smlm_rp2_spi_pads.clock));
-}
-
-static void
-claim(void)
-{
-	if (work.claimed)
-		return;
-	work.claimed = true;
-	spi_block_begin(controller());
-	spi_block_claim(smlm_rp2_spi_pads.clock, false);
-	spi_block_claim(smlm_rp2_spi_pads.out, false);
-	spi_block_claim(smlm_rp2_spi_pads.in, true);
-}
-
 /* The room goes out, whose count of bytes is not 0. */
 static void
 send(const smlm_bus_client_t *c)
 {
 	work.turn = SENDING;
-	spi_block_move(controller(), c->bytes, true, &work.spare, false, c->count);
+	spi_block_move(&work.block, c->bytes, &work.spare, false, c->count);
 #ifdef SMLM_RP2_SEED_ONE_INTERRUPT_MORE
 	/* Seeded fault: the handler is called for a move that has only begun. */
 	spi_block_pend();
@@ -84,7 +70,16 @@ receive(const smlm_bus_client_t *c)
 	/* Left out by a seeded fault: zeros go out, and not what came last. */
 	work.spare = 0;
 #endif
-	spi_block_move(controller(), &work.spare, false, c->bytes, true, wanted);
+	spi_block_move(&work.block, &work.spare, c->bytes, true, wanted);
+}
+
+/* The pads of the bus are the controller's from the first exchange on. */
+static void
+claim(void)
+{
+	spi_block_claim(smlm_rp2_spi_pads.clock);
+	spi_block_claim(smlm_rp2_spi_pads.out);
+	spi_block_claim(smlm_rp2_spi_pads.in);
 }
 
 /*
@@ -97,7 +92,7 @@ spi_start(smlm_bus_t *unit, const smlm_bus_client_t *client)
 	const smlm_spi_part_t *const part = (const smlm_spi_part_t *)client;
 
 	(void)unit;
-	work.began = smlm_rp2_now_us();
+	smlm_rp2_turn_begins(SMLM_RP2_TURN_SPI);
 	spi_block_line_on();
 	if (client->count == 0 && client->wanted == 0) {
 		work.turn = NOTHING;
@@ -105,8 +100,7 @@ spi_start(smlm_bus_t *unit, const smlm_bus_client_t *client)
 		return;
 	}
 	claim();
-	spi_block_clock(controller(), part->rate >> 16, part->rate & 0xffff,
-	    part->mode);
+	spi_block_clock(&work.block, part->rate);
 #ifndef SMLM_RP2_SEED_FALLS_AT_ONCE
 	/* Left out by a seeded fault: the time that every select is high for. */
 	spi_block_pause();
@@ -122,25 +116,11 @@ spi_start(smlm_bus_t *unit, const smlm_bus_client_t *client)
 		receive(client);
 }
 
-static uint32_t
-spi_lock(smlm_bus_t *unit)
-{
-	(void)unit;
-	return (save_and_disable_interrupts());
-}
-
-static void
-spi_unlock(smlm_bus_t *unit, uint32_t before)
-{
-	(void)unit;
-	restore_interrupts(before);
-}
-
 static const smlm_bus_driver_t driver = { .start = spi_start,
-	.abort = smlm_spi_no_abort, .alarm = smlm_spi_no_alarm, .lock = spi_lock,
-	.unlock = spi_unlock };
+	.abort = smlm_bus_no_abort, .alarm = smlm_bus_no_alarm,
+	.lock = smlm_rp2_unit_lock, .unlock = smlm_rp2_unit_unlock };
 
-smlm_bus_t smlm_rp2_spi_unit = SMLM_SPI_UNIT(&driver);
+smlm_bus_t smlm_rp2_spi_unit = SMLM_BUS_UNTIMED(&driver);
 
 /*
  * The select rises a pause behind the end of the last clock, which the byte that it
@@ -151,7 +131,7 @@ finish(const smlm_bus_client_t *c)
 {
 #ifndef SMLM_RP2_SEED_LAST_CLOCK_CUT
 	/* Left out by a seeded fault: the rest of the last clock. */
-	while (spi_block_clocking(controller()))
+	while (spi_block_clocking(&work.block))
 		;
 #endif
 	spi_block_pause();
@@ -194,35 +174,18 @@ smlm_rp2_spi_irq(void)
 		finish(c);
 	}
 	work.turn = NONE;
+	smlm_rp2_turn_ends(SMLM_RP2_TURN_SPI);
 	spi_block_line_off();
 	smlm_spi_report(&smlm_rp2_spi_unit, 0);
 	smlm_rp2_doorbell_ring();
 }
 
-bool
-smlm_rp2_spi_stands(void)
-{
-	const uint32_t before = save_and_disable_interrupts();
-#ifndef SMLM_RP2_SEED_ENDED_TURN_STANDS
-	const bool at_work = work.turn != NONE;
-#else
-	/* Seeded fault: a turn that has ended grows old too. */
-	const bool at_work = true;
-#endif
-	const bool stands = at_work &&
-	    smlm_rp2_now_us() - work.began >= SMLM_RP2_SPI_TURN_US;
-
-	restore_interrupts(before);
-	return (stands);
-}
-
 /*
- * The fastest clock that the controller can make and that is not above rate: its two
- * divisors, the even one in the high half.  Of an even one, the smallest second that
- * divides enough is the best.
+ * The word of the fastest clock that the controller can make and that is not above rate,
+ * in a mode.  Of an even divisor, the smallest second that divides enough is the best.
  */
 static uint32_t
-divisors_of(uint32_t rate)
+clock_of(uint32_t rate, uint32_t mode)
 {
 #ifndef SMLM_RP2_SEED_RATE_ABOVE
 	const uint32_t least = (SPI_BLOCK_CLOCK_HZ + rate - 1) / rate;
@@ -230,26 +193,26 @@ divisors_of(uint32_t rate)
 	/* Seeded fault: a clock that is a little above the line's. */
 	const uint32_t least = SPI_BLOCK_CLOCK_HZ / rate;
 #endif
-	uint32_t best = UINT32_MAX, divisors = 0;
+	uint32_t best = UINT32_MAX, word = 0;
 
 	for (uint32_t even = 2; even <= 254; even += 2) {
 		const uint32_t then = (least + even - 1) / even;
 
 		if (then <= 256 && even * then < best) {
 			best = even * then;
-			divisors = even << 16 | then;
+			word = spi_block_clock_word(even, then, mode);
 		}
 	}
-	return (divisors);
+	return (word);
 }
 static_assert(SPI_BLOCK_CLOCK_HZ / SMLM_RP2_SPI_SLOWEST <= 254 * 256,
     "divisors for the slowest clock");
 
 /*
  * The part's select is driven high, and what its start needs takes the place of what its
- * line states: the select's pad for its entry, and the divisors for the rate.  The pads
- * of the bus wait for the first start, by when every part of the engine has come here;
- * no transfer runs now, since an engine is made on a quiet machine.
+ * line states: the select's pad for its entry, and the word of its clock for the rate.
+ * The bus's lines wait for the first start, by when every part of the engine has come
+ * here.  The controller is set up once, for every part and every engine.
  */
 void
 smlm_rp2_spi_attach(smlm_spi_part_t *part)
@@ -258,10 +221,14 @@ smlm_rp2_spi_attach(smlm_spi_part_t *part)
 	    smlm_number_of(smlm_board.devices[part->client.part].state);
 
 	part->client.part = pad;
-	part->rate = divisors_of(part->rate);
+	part->rate = clock_of(part->rate, part->mode);
 	smlm_pin_release(pad);
 	smlm_pin_drive(pad, true);
-	work.claimed = false;
+	if (!spi_block_is_set_up(&work.block))
+		spi_block_set_up(&work.block, SMLM_RP2_SPI_OF(smlm_rp2_spi_pads.clock));
+	spi_block_prepare(smlm_rp2_spi_pads.clock, false);
+	spi_block_prepare(smlm_rp2_spi_pads.out, false);
+	spi_block_prepare(smlm_rp2_spi_pads.in, true);
 #ifdef SMLM_RP2_SEED_CLAIMED_FIRST
 	/* Seeded fault: the bus's lines move while another part's select floats. */
 	claim();

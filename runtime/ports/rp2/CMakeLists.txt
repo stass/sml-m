@@ -138,7 +138,7 @@ set_source_files_properties(${smlm_rp2_sdk_sources} PROPERTIES
 # One port library per startup: the plain one, and one for each seed that the chip
 # names in SMLM_CHIP_START_SEEDS, by its definition.
 function(smlm_rp2_start variant)
-	add_library(smlm_rp2_${variant} STATIC startup.c priorities.c
+	add_library(smlm_rp2_${variant} STATIC startup.c priorities.c unit_turn.c
 	    ${SMLM_CORE_ENTRY} ${smlm_rp2_sdk_sources})
 	target_compile_options(smlm_rp2_${variant} PRIVATE
 	    ${SMLM_FREESTANDING})
@@ -184,21 +184,22 @@ target_link_options(smlm_rp2_console INTERFACE
 
 smlm_need_kinds("the tables of the port's boards")
 
-# The two buses and the serial lines, whose code runs in the time of their exchanges and
-# in no loop, with the alarm that they share.  They are compiled for the least size, but
-# with no function of the compiler's own making, whose calls no line of the stack
-# bound's targets could name.
-set(smlm_rp2_waiting i2c.c shared_alarm.c spi.c uart.c
+# The two buses, the recorder of timed pulses and the serial lines, whose code runs in
+# the time of their exchanges and in no loop, with the alarm that they share.  They are
+# compiled for the least size, but with no function of the compiler's own making, whose
+# calls no line of the stack bound's targets could name.
+set(smlm_rp2_waiting i2c.c recorder.c shared_alarm.c spi.c uart.c
     ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c
     ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
     ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
 set_source_files_properties(${smlm_rp2_waiting} PROPERTIES
     COMPILE_OPTIONS "-Oz;-mno-outline")
-# So is, for size, what a frame of color LEDs, an input's level, a turn of timed pulses
-# and the console take of the processor: some microseconds each, with no bound that a
-# pulse rests on.
-set_source_files_properties(console.c color_led.c input.c recorder.c
+# So is, for size, what a frame of color LEDs, an input's level and the
+# console take of the processor: some microseconds each, with no bound that a pulse rests
+# on.
+set_source_files_properties(console.c color_led.c input.c
     ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c PROPERTIES COMPILE_OPTIONS -Os)
 
 # The engine on the board: the runtime with the port's clock, alarm, idle
@@ -364,7 +365,7 @@ function(smlm_rp2_derive_once list tables board)
 	set_target_properties(${name} PROPERTIES SMLM_ALL_IN_RAM ON
 	    SMLM_ARENA_BYTES 8 LINK_DEPENDS ${SMLM_CHIP_MAP})
 	smlm_once_code(${name} ${smlm_rp2_image}
-	    ${smlm_rp2_running} WRITE ${once}/once_code.ld
+	    ${smlm_rp2_running} CONSTANTS .load_constants WRITE ${once}/once_code.ld
 	    WRITE_CONSTANTS ${once}/once_constants.ld)
 	# The check finds in that link a function of the firmware's own and one of
 	# an archive's.
@@ -531,19 +532,22 @@ smlm_rp2040_port_test(seed_load_left_due "test_pwm.c;clock.c" engine
 set_target_properties(rp2040_pwm rp2040_seed_high_one_off
     rp2040_seed_wave_at_once rp2040_seed_load_left_due PROPERTIES SMLM_ARENA_BYTES 98304)
 
-# The recorder of timed pulses, which no other firmware has, held to what a state
-# machine of the other block samples from its pads, beside the SPI bus of the Pico, with
-# the seeds of a pulse that is short, of a look that comes late, and of a port that is
-# quiet while a turn's times are still written to their room.
+# The recorder of timed pulses by its entry in the Pico's table, held to what a state
+# machine of the other block samples from its pads, beside the board's SPI bus, with
+# the seeds of a pulse that is short, of a look that comes late, of a port that is
+# quiet while a turn's times are still written to their room, and of a turn that is never
+# reported, by which the port's feed forces the reset.
 set(recorder test_recorder.c recorder.c board_pico.c)
-smlm_rp2040_port_test(recorder "${recorder}" engine)
+smlm_rp2040_port_test(recorder "test_recorder.c;board_pico.c" engine)
 smlm_rp2040_port_test(seed_short_pulse "${recorder}" engine
     SMLM_RP2_SEED_SHORT_PULSE)
 smlm_rp2040_port_test(seed_coarse "${recorder}" engine SMLM_RP2_SEED_COARSE)
 smlm_rp2040_port_test(seed_turn_cut "${recorder};clock.c" engine
     SMLM_RP2_SEED_TURN_CUT)
+smlm_rp2040_port_test(seed_pulse_never_reports "${recorder}" engine
+    SMLM_RP2_SEED_TURN_NEVER_REPORTS)
 set_target_properties(rp2040_recorder rp2040_seed_short_pulse rp2040_seed_coarse
-    rp2040_seed_turn_cut PROPERTIES SMLM_ARENA_BYTES 98304)
+    rp2040_seed_turn_cut rp2040_seed_pulse_never_reports PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The analog inputs, at the rails that the pads give themselves, with the seeds of
 # the converter's own count handed out, of another board's reference, of a wait
@@ -723,7 +727,7 @@ smlm_rp2_figures(rp2040_ready)
 smlm_rp2_figures(rp2040_ready_feather_dvi)
 smlm_rp2_figures(rp2040_ready_pico BOARDS smlm_board smlm_board_pico_w)
 smlm_rp2_figures_without(board_kb2040.c "KB2040" pins inputs pwm analog color_leds
-    i2c serial spi)
+    i2c serial spi pulses)
 # A driver with a room of its own, which the figures refuse though the arena keeps its
 # floor.
 smlm_rp2_ready_for_check(rp2040_ready_seed_static_room engine

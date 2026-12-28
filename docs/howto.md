@@ -40,7 +40,7 @@ M0 in progress (repo + skeletons). Today:
   A transfer ends by itself: no deadline, abort, recovery or failed bus; the
   unit is used unchanged (`runtime/test/test_bus_finish.c`). `ports/bus/spi.h` = a controller's contract:
   `start`, a lock, `attach` (one part's select high, at its configuration), reports by
-  `smlm_spi_report`; abort + alarm = `smlm_spi_no_abort`, `_no_alarm`; the unit = `SMLM_SPI_UNIT` (its clock
+  `smlm_spi_report`; abort + alarm = `smlm_bus_no_abort`, `_no_alarm`; the unit = `SMLM_BUS_UNTIMED` (its clock
   stands still: no bound passes); a board's row = `SMLM_SPI_ENTRY`, its state a constant
   (`smlm_spi_bus_t`: room, fastest clock). A part = `smlm_spi_part_t` + its room, all in the
   place's storage; `client.part` = the select's entry in the board's table. Driver
@@ -60,7 +60,7 @@ M0 in progress (repo + skeletons). Today:
   on a computer refuses it (`need_kind_unknown`): no host has the bus. End policy `finish`. A turn that does not end = failure of the
   firmware -> the port's feed forces the reset. Open owner
   q: `spi_parts_unverified`.
-* Timed pulses (design 43, plan W3; kind, fake, driver + library `hcsr04` built, no board has the entry): kind `Pulse.line`
+* Timed pulses (design 43, plan W3; the entry `PULSES` on every RP2040 + RP2350 board; library `hcsr04`): kind `Pulse.line`
   (`basis/kinds/pulse.toml`; `trigger` stated by every line until W3.6 + W3.7) over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
   `pulse` us (<= 65,531), then up to `count` (<= 84) times back; `Pulse.answer` = a
@@ -74,8 +74,8 @@ M0 in progress (repo + skeletons). Today:
   before their own exchange; a remote control's receiver and one wire are not carried
   (`pulse_left_out`). Driver = `ports/bus/pulse_driver.c`; `ports/bus/pulse.h` = a recorder's
   contract: `start`, a lock, `attach` (both pads at rest), one `smlm_pulse_report (unit, times)` per start or
-  `SMLM_PULSE_LOST` (more than asked = lost); idle abort + alarm = `smlm_pulse_no_abort`, `_no_alarm`; unit =
-  `SMLM_PULSE_UNIT`; a board's row = `SMLM_PULSE_ENTRY`; a line = `smlm_pulse_line_t` w/ its room, all in the
+  `SMLM_PULSE_LOST` (more than asked = lost); idle abort + alarm = `smlm_bus_no_abort`, `_no_alarm`; unit =
+  `SMLM_BUS_UNTIMED`; a board's row = `SMLM_PULSE_ENTRY`; a line = `smlm_pulse_line_t` w/ its room, all in the
   place. A new recorder adds its functions to `arm-m/stack_targets.txt`. Cases every recorder is held to:
   `runtime/test/pulse_cases.{h,c}` over a `smlm_pulse_t` (`play`, `finish`, `lose`) + `pulse_wire.{h,c}` = what
   each part plays (`plays`) + what the recorder does to the pads. `pulse_lines.c` (`test_pulse`) = the driver w/
@@ -85,11 +85,14 @@ M0 in progress (repo + skeletons). Today:
   pads = entries behind all others (`add_pads`), whatever pins the project file names. `hcsr04`: every
   outcome's distance = `device_apps/library_hcsr04.sml`, its seeds + the 60 ms in front of each pulse
   (`rests_before?`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
-  page `docs/language/distance.md` (3.3 V wiring only, what no sheet states). RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
-  RP2350), never the color LEDs' PIO0. RP2040's recorder = `rp2/recorder.c`
-  (`recorder.h`: `configure`, `start` of a turn, `end` from the handler `smlm_rp2_recorder_irq`; chip under it =
-  `recorder_block.h`; 22 of 32 places), in no firmware but its board tests
-  `rp2040_{recorder,seed_short_pulse,seed_coarse,seed_turn_cut}` (`test_recorder.c`; needs no wire; pads GP0, GP2, GP3 +
+  page `docs/language/distance.md` (3.3 V wiring only, what no sheet states).
+  RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
+  RP2350: `SMLM_CHIP_RECORDER_*`), never the color LEDs' PIO0. The recorder = `rp2/recorder.c`, the unit's driver as
+  `spi.c` is (row macros `SMLM_RP2_RECORDER_*` in `recorder.h`; chip under it =
+  `recorder_block.h`; 30 of 32 places). The block is set up once, at the first line's `attach` (runs from flash; a 3rd
+  machine, never run, hands pads over); a start = two words, two pads, room + count. All that a start does not
+  need goes in `attach`: SRAM is short on the RP2040. Board tests
+  `rp2040_{recorder,seed_short_pulse,seed_coarse,seed_turn_cut,seed_pulse_never_reports}` (`test_recorder.c`; needs no wire; pads GP0, GP2, GP3 +
   the Pico's SPI; a line of figures per case; PIO0 samples
   both pads + plays the wire). The listener hands over `count` entries always (0xffff = no time) ->
   the channel ends by itself, no DMA abort. Host: `rp2_recorder` + `rp2_recorder_seed_*`
@@ -100,9 +103,13 @@ M0 in progress (repo + skeletons). Today:
   in `rp2/dma_channels.h` (one enum, no numbers); one whose handler or channel uses the arena until it is
   done = its line in `DRIVER_LINES` (`rp2/clock.c`), else the port reads quiet under it, + in the list of
   `rp2350/test_strip_block.c` (QEMU). Names: the owner's answer
-  (design 20). Open: `pulse_unmeasured` (W3.1 = the board's run, first),
+  (design 20). Open: `pulse_unmeasured` (the board's run),
   `pulse_recorder_beside_a_radio`,
   `pulse_parts_unverified`, `pulse_specs_lag`.
+* RP2: what the units share = `rp2/unit_turn.{h,c}`: the lock (`smlm_rp2_unit_lock`) + when each turn began
+  (`smlm_rp2_turn_begins`, `_ends`; `SMLM_RP2_TURN_STANDS_US` = 1 s); `smlm_rp2_feed` asks `smlm_rp2_turn_stands`
+  -> forced reset. New driver whose turns end by themselves = a name in its enum. Host tests: + `unit_turn.c`,
+  include `rp2/host` (stands in for `hardware/sync.h`).
 * Libraries (design 37; plan L1): layers = kind / Basis / library
   (framework = a library handed functions). Library = dir `NAME/` w/ `NAME.sml`
   (+ `NAME.toml` holding `libraries = [...]` only), named by `libraries = [...]`
@@ -5561,7 +5568,8 @@ Run from repo root.
   includes in `.load`, `.load_constants`: the functions of our archives and of the
   firmware's own objects (`ready.c`) that neither
   `smlm_run`, the idle nor a handler reaches (but `smlm_trace_*`: `SPARED`), and the
-  constants no running code holds the address of. A board's table (`board_*.c`) lies in flash by
+  constants no running code holds the address of (what a board's table alone holds, as a kind's `calls`, `scopes`, `ends`,
+  too: `--constants .load_constants`). A board's table (`board_*.c`) lies in flash by
   name in `rp2040.ld` (`devices`, `units`, their literals): keep those names in a new one. New running code needs nothing.
   `running_from_flash` of the stack bound (w/ the call path) = a firmware runs
   what the ready-made one does not: add that function to

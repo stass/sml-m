@@ -16,6 +16,8 @@ i2c              0  i2c_driver.c
 inputs           0  input.c
 inputs         120  input_driver.c
 pins             0  pin_driver.c
+pulses          32  recorder.c
+pulses           0  pulse_driver.c
 pwm             32  pwm.c
 pwm              0  pwm_driver.c
 serial           0  serial.c
@@ -35,5 +37,6 @@ firmware         0  pin.c
 firmware       592  ready.c
 firmware         4  shared_alarm.c
 firmware        40  startup.c
+firmware         8  unit_turn.c
 firmware       251  usbd.c
 firmware        84  usbd_control.c

@@ -1,4 +1,4 @@
-item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is no device of a board yet: its bytes do not fit", severity: :medium) {
+item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not run on a board since its start was cut", severity: :medium) {
   body(text: """
     Design 43, "What records the changes on each chip", gives the recorder a programmable
     I/O block of its own and one DMA channel, counted against what the firmware has in use:
@@ -33,22 +33,22 @@ item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is no 
     whose middle the port is quiesced was quiet at its end, with the room left alone. The three
     seeds failed, rp2040_seed_turn_cut with a room that was written behind the quiet. No
     sensor was wired.
-    Bytes: no ready-made firmware links the recorder, and each has the bytes that it had. An
-    entry would not fit as things stand. The recorder keeps 516 bytes in SRAM: 328 of a turn's
-    start, 124 of its end, the program's 44 and 20 of state; its configuration, 72, stays in
-    flash. The KB2040's and the Feather's arena lies 416 bytes above the promise of 166,912, the
-    Pico's 480. With the kind's driver, 180 bytes, the unit and four ready flags, 32, and
-    some 100 for the handler, a start's few lines and the age of a turn, some 830 bytes are to
-    be had in all (from the objects, but for the last figure, which is computed), so W3.5 needs some 400 bytes from elsewhere, or a promise of 162 KiB.
+    Since then the block is set up once, and a machine waits for a word where a turn ends: the
+    turn's own instructions are the same, its start is another, and the test goes through the
+    entry PULSES and the kind's operations. To do: run rp2040_recorder again, with its four
+    seeds, of which rp2040_seed_pulse_never_reports has to be reset by the port's feed; and
+    the SPI bus's firmwares, whose driver was cut in the same way (spi_unmeasured).
+    The bytes that every program pays stand with the idea pulse_sram_on_rp2040. A program that
+    names a line pays its place besides, 232 bytes with the unit's slot and the room.
   """).
   idea(name: :pulse_figures_on_rp2040, claim: "State machines of one programmable I/O block with one DMA channel play a pulse that is never shorter than asked and at most 4 us longer, and record a pin so that every time is right to within 4 us and every stretch of 10 us or more is recorded, for a whole reply of 84 times and for a turn of 65 ms, also while a strip's frames, SPI and USB work and the handler is delayed; settled by the board's cases of plan row W3.1.",
-       verdict: :confirmed, evidence: "Three runs on a Pico WH beside a strip, SPI, the console and a late handler: at most 0.89 us and 1.89 us (records:measurements/2026-12-28-pulse-recorder-on-the-pico-wh.md@d8e778a).").
+       verdict: :untested, evidence: "Kept in the run at a9e67e032, whose figures the body has, with no SPI at work, and in three runs at f6ed6afdf with it; the start is another since, so the cases run once more before this is settled.").
   idea(name: :pulse_programs_fit_the_block, claim: "The recorder's program fits the 32 instructions of a block that nothing else uses, the second on the RP2040 and the third on the RP2350, with the pulse, the count of stretches, the turn's time and the end in it; settled by assembling it in plan row W3.1.",
-       verdict: :confirmed, evidence: "22 of the 32 places with all of it in them, pulse and listener; the words are those that pico-sdk 2.3.1's pioasm makes of the same program.").
+       verdict: :confirmed, evidence: "30 of the 32 places with all of it in them, pulse, listener and the place where each waits for the next turn, 22 before the last; the words are those that pico-sdk 2.3.1's pioasm makes of the same program.").
   idea(name: :pulse_turn_ends_whatever_the_wire, claim: "A turn ends at its count of times or at 65,535 us with the block stopped, its queue empty and no transfer waiting or under way, on a wire that never changes and on one that changes faster than the queue is emptied, and the turn behind it holds no time of it; settled by the board's cases of plan row W3.1 with a second pin that plays both wires.",
        verdict: :confirmed, evidence: "Three runs on a Pico WH, alone, with the handler 70 ms late and beside other DMA: wires that stand still, low and high, and that change every 1, 0.3 and 0.08 us; the block stopped, its queue empty and the channel at rest at each report.").
   idea(name: :pulse_sram_on_rp2040, claim: "A program that names no line pays the recorder's code in SRAM, its state and four ready flags, under 1.5 KB together, and no byte of its arena; settled by the link maps of every ready-made firmware with and without the recorder, in plan row W3.5.",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "By the memory figures of the ready-made firmwares, linked with and without the entry (clang of Arm Toolchain for Embedded 23.1.0): 432 bytes on the KB2040 and on the Pico 2, of them 32 of data and some 390 of code of the recorder's own files. In the same commit the SPI driver, the shared lock and the constants that a board's table alone holds gave back 456 on the RP2040, so that a program that names no device is left 24 bytes more than before the entry on each of its boards: 166,672 on the KB2040 and the Feather, 166,736 on the Pico and the Pico W. The Pico 2 is left 8 more, 442,928. The Interstate 75 W is left 1,136 fewer, 445,064, since it has no other bus and the recorder is the first to bring in the code that the buses share.").
   idea(name: :pulse_program_loaded_once, claim: "The block's program and the two clock dividers are the same in every turn, so the configuration of a line, which runs from flash, can load them in place of each turn's start, which saves some 100 bytes of SRAM and 24 writes of each turn; settled by the link map and by the board's cases.",
-       verdict: :untested, evidence: "").
+       verdict: :implemented, evidence: "The start is 104 bytes, where it was 328, since the clocks, the places where the machines wait, the channel's fixed registers and the pads went the same way. The board's cases are still to run.").
 }

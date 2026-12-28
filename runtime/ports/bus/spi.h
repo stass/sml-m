@@ -56,8 +56,8 @@ typedef struct smlm_spi_bus {
 
 /*
  * The controller's side of the unit.  Every transfer ends by itself, so it adds
- * a start and a lock, and has the two functions here, which do nothing, for its
- * abort and its alarm.
+ * a start and a lock to an abort and an alarm that do nothing (smlm_bus_no_abort,
+ * smlm_bus_no_alarm), and its unit is SMLM_BUS_UNTIMED.
  *
  * A start is one transfer, whose bytes go highest bit first at the part's rate
  * or the next below it that the controller can make, in the part's mode.  It
@@ -80,23 +80,12 @@ typedef struct smlm_spi_bus {
  */
 enum { SMLM_SPI_FAILED = SMLM_BUS_DRIVER_ERRORS };
 
-void	smlm_spi_no_abort(smlm_bus_t *unit);
-void	smlm_spi_no_alarm(smlm_bus_t *unit, uint64_t at);
-
 /*
  * The one report of a start, which a controller calls in the place of
  * smlm_bus_report and on its terms: with the error above, or with 0 for a
  * transfer whose wanted bytes have all arrived.
  */
 void	smlm_spi_report(smlm_bus_t *unit, uint32_t error);
-
-/*
- * The unit of a bus over a controller.  The driver tells it one time at every
- * call, so neither bound ever passes: no exchange here is given up.
- */
-#define	SMLM_SPI_UNIT(controller)					\
-	{ .driver = (controller), .turn_bound = UINT32_MAX,		\
-	    .answer_bound = UINT32_MAX }
 
 extern smlm_kinds_calls_Spi_device_t	smlm_spi_calls;
 extern smlm_kinds_scopes_Spi_device_t	smlm_spi_scopes;

@@ -44,7 +44,8 @@ What is not there yet:
   repository;
 - serial lines on any board without an RP2040 or an RP2350, SPI on any but the
   Pico, the Pico 2, the KB2040 and the Feather RP2040 DVI, and I2C on any without
-  either chip but the micro:bit V2;
+  either chip but the micro:bit V2; and timed pulses, as a distance sensor's, on any
+  without either chip;
 - printing, files, storage and networks for programs;
 - a command that loads your own program onto the Alif board;
 - low-power sleep modes;

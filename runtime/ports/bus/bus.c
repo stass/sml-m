@@ -326,3 +326,16 @@ smlm_bus_quiet(smlm_bus_t *bus)
 	unlock(bus, before);
 	return (quiet);
 }
+
+void
+smlm_bus_no_abort(smlm_bus_t *bus)
+{
+	(void)bus;
+}
+
+void
+smlm_bus_no_alarm(smlm_bus_t *bus, uint64_t at)
+{
+	(void)bus;
+	(void)at;
+}

@@ -51,6 +51,7 @@
 #include "rp2.h"
 #include "start_record.h"
 #include "timer.h"
+#include "unit_turn.h"
 
 /*
  * The mark in scratch register 4.  No reboot path writes it: they write
@@ -203,14 +204,8 @@ smlm_rp2_i2c_irq(void)
 [[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_uart_0(void);
 [[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_uart_1(void);
 
-/* The SPI bus's DMA, and whether its turn stands, in a firmware with no such bus. */
+/* The SPI bus's DMA, in a firmware with no such bus. */
 [[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_spi_irq(void);
-
-[[gnu::weak]] bool
-smlm_rp2_spi_stands(void)
-{
-	return (false);
-}
 
 /* The engine's alarm in a firmware with no engine. */
 [[gnu::weak]] void
@@ -298,7 +293,7 @@ smlm_rp2_feed(void)
 {
 	const uint64_t now = smlm_rp2_now_us();
 
-	if (smlm_rp2_spi_stands())
+	if (smlm_rp2_turn_stands())
 		smlm_rp2_force_reset();
 	if (now < smlm_rp2_run_deadline_us && smlm_chip_feeds(now))
 		watchdog_hw->load = SMLM_CHIP_WATCHDOG_LIMIT;

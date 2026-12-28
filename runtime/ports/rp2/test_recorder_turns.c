@@ -17,6 +17,7 @@
 #include "recorder.h"
 #include "recorder_model.h"
 #include "unit.h"
+#include "unit_turn.h"
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
@@ -32,9 +33,24 @@ enum {
 };
 #define	TURN_NS		((uint64_t)SMLM_PULSE_TURN * US)
 
-static const smlm_rp2_line_t answers_itself = { .heard = LINE, .played = LINE };
-static const smlm_rp2_line_t has_trigger = { .heard = LINE, .played = TRIGGER };
-static const smlm_rp2_line_t another = { .heard = OTHER, .played = OTHER };
+/* A line's pads: the one that is listened to, and the pulse's, which may be the same. */
+typedef struct pads {
+	uint32_t	heard, played;
+} pads_t;
+static const pads_t answers_itself = { .heard = LINE, .played = LINE };
+static const pads_t has_trigger = { .heard = LINE, .played = TRIGGER };
+static const pads_t another = { .heard = OTHER, .played = OTHER };
+
+/*
+ * A turn on a line, which native code asks for: the pulse in microseconds, the most times
+ * asked for, and the room for them.
+ */
+typedef struct turn {
+	pads_t		 line;
+	uint32_t	 pulse_us;
+	uint32_t	 count;
+	uint16_t	*times;
+} turn_t;
 
 /* What the part at the line does: it changes at each of these times of the turn. */
 static struct {
@@ -51,33 +67,49 @@ typedef struct guarded {
 } guarded_t;
 static guarded_t first_room, next_room;
 
-/* What the last turn's end found, and the turn that begins inside it, if any. */
+/* What the last turn's report found. */
 static struct {
-	uint32_t		ends;
-	uint32_t		strays;
-	smlm_rp2_reply_t	reply;
-	uint64_t		at;
-	bool			settled;
-	recorder_pad_t		pads[RECORDER_MODEL_PADS];
+	uint32_t	ends;
+	struct {
+		uint32_t	count;
+		bool		lost;
+	} reply;
+	uint64_t	at;
+	bool		settled;
+	recorder_pad_t	pads[RECORDER_MODEL_PADS];
 } seen;
-static const smlm_rp2_turn_t *next;
 
-void
-smlm_rp2_recorder_irq(void)
+static void
+reported(smlm_bus_client_t *client, uint32_t answer)
 {
-	const smlm_rp2_turn_t *const begins = next;
-
-	if (!smlm_rp2_recorder_end(&seen.reply)) {
-		seen.strays++;
-		return;
-	}
 	seen.ends++;
+	seen.reply.lost = answer != SMLM_BUS_LENT;
+	seen.reply.count = seen.reply.lost ? 0 : client->count / (uint32_t)sizeof(uint16_t);
 	seen.at = recorder_model.now;
 	seen.settled = recorder_model_settled();
 	memcpy(seen.pads, recorder_model.pads, sizeof(seen.pads));
-	next = NULL;
-	if (begins != NULL)
-		smlm_rp2_recorder_start(begins);
+}
+
+/* The turn's line, whose place the caller has, as a load configures it. */
+static void
+configure(smlm_pulse_line_t *line, const turn_t *turn)
+{
+	*line = (smlm_pulse_line_t){ .client = { .bus = &smlm_rp2_recorder_unit,
+	    .bytes = (uint8_t *)turn->times, .told = reported,
+	    .size = ROOM * sizeof(uint16_t), .part = turn->line.heard },
+	    .trigger = turn->line.played };
+	smlm_rp2_recorder_attach(line);
+}
+
+static void
+ask(smlm_pulse_line_t *line, const turn_t *turn)
+{
+	smlm_lent_t lent;
+
+	(void)smlm_bus_lend_room(&line->client,
+	    turn->count * (uint32_t)sizeof(uint16_t), &lent);
+	turn->times[0] = (uint16_t)turn->pulse_us;
+	smlm_bus_accept(&line->client, sizeof(uint16_t), 0);
 }
 
 /* ------------------------------------------------------------- the part's doings */
@@ -100,13 +132,9 @@ renew(bool pulls_first)
 {
 	memset(&part, 0, sizeof(part));
 	memset(&seen, 0, sizeof(seen));
-	next = NULL;
 	part.pulls_first = pulls_first;
 	recorder_model_reset();
 	recorder_model.part_pulls = part_pulls;
-	smlm_rp2_recorder_configure(answers_itself);
-	smlm_rp2_recorder_configure(another);
-	smlm_rp2_recorder_configure(has_trigger);
 }
 
 /* One more change, so long behind the last. */
@@ -134,29 +162,29 @@ changes_at_each_look(uint32_t pad, uint64_t ns)
 
 /* ------------------------------------------------------------------- one turn */
 
-static smlm_rp2_turn_t
-turn_of(smlm_rp2_line_t line, uint32_t pulse_us, uint32_t count, guarded_t *room)
+static turn_t
+turn_of(pads_t line, uint32_t pulse_us, uint32_t count, guarded_t *room)
 {
 	room->before = room->behind = GUARD;
 	for (uint32_t i = 0; i < ROOM; i++)
 		room->times[i] = GUARD;
-	return ((smlm_rp2_turn_t){ .line = line, .pulse_us = pulse_us,
+	return ((turn_t){ .line = line, .pulse_us = pulse_us,
 	    .count = count, .times = room->times });
 }
 
 /* What holds at every end, whatever the wire did. */
 static void
-check_end(smlm_unit_t *unit, const smlm_rp2_turn_t *turn, const guarded_t *room)
+check_end(smlm_unit_t *unit, const turn_t *turn, const guarded_t *room)
 {
 	const recorder_pad_t *const played = &seen.pads[turn->line.played];
 
-	SMLM_CHECK_EQ(unit, seen.strays, 0);
 	SMLM_CHECK(unit, seen.settled);
 	SMLM_CHECK(unit, seen.at <= TURN_NS + END_NS + recorder_model.handler_ns);
 	SMLM_CHECK(unit, seen.reply.count <= turn->count);
 	SMLM_CHECK_EQ(unit, room->before, GUARD);
 	SMLM_CHECK_EQ(unit, room->behind, GUARD);
-	for (uint32_t i = turn->count; i < ROOM; i++)
+	/* The pulse was stated in the first. */
+	for (uint32_t i = turn->count > 0 ? turn->count : 1; i < ROOM; i++)
 		SMLM_CHECK_EQ(unit, room->times[i], GUARD);
 	SMLM_CHECK(unit, !seen.pads[turn->line.heard].shorted);
 	SMLM_CHECK_EQ(unit, played->pulses, turn->pulse_us > 0);
@@ -171,13 +199,15 @@ check_end(smlm_unit_t *unit, const smlm_rp2_turn_t *turn, const guarded_t *room)
 
 /* A whole turn, alone, with one interrupt. */
 static void
-play(smlm_unit_t *unit, smlm_rp2_line_t line, uint32_t pulse_us, uint32_t count)
+play(smlm_unit_t *unit, pads_t line, uint32_t pulse_us, uint32_t count)
 {
-	const smlm_rp2_turn_t turn = turn_of(line, pulse_us, count, &first_room);
+	const turn_t turn = turn_of(line, pulse_us, count, &first_room);
+	smlm_pulse_line_t place;
 
 	seen.ends = 0;
 	recorder_model.interrupts = 0;
-	smlm_rp2_recorder_start(&turn);
+	configure(&place, &turn);
+	ask(&place, &turn);
 	recorder_model_pass(LONG_ENOUGH + recorder_model.handler_ns);
 	SMLM_CHECK_EQ(unit, seen.ends, 1);
 	SMLM_CHECK_EQ(unit, recorder_model.interrupts, 1);
@@ -456,9 +486,9 @@ test_next_turn(smlm_unit_t *unit)
 	static const uint32_t asked[] = { 5, ROOM };
 
 	for (uint32_t i = 0; i < COUNT(asked); i++) {
-		const smlm_rp2_turn_t first =
-		    turn_of(has_trigger, 10, asked[i], &first_room);
-		const smlm_rp2_turn_t other = turn_of(another, 300, 3, &next_room);
+		const turn_t first = turn_of(has_trigger, 10, asked[i], &first_room);
+		const turn_t other = turn_of(another, 300, 3, &next_room);
+		smlm_pulse_line_t place, next;
 
 		renew(true);
 		for (uint32_t change = 0; change < 40; change++)
@@ -471,8 +501,10 @@ test_next_turn(smlm_unit_t *unit)
 			recorder_model.carry_ns = 7 * US;
 		}
 		recorder_model.stays_pending = true;
-		next = &other;
-		smlm_rp2_recorder_start(&first);
+		configure(&place, &first);
+		configure(&next, &other);
+		ask(&place, &first);
+		ask(&next, &other);
 		for (uint32_t us = 0; seen.ends == 0 && us < 2 * SMLM_PULSE_TURN;
 		    us++)
 			recorder_model_pass(US);
@@ -486,13 +518,43 @@ test_next_turn(smlm_unit_t *unit)
 			SMLM_CHECK_EQ(unit, first_room.times[time], GUARD);
 		recorder_model_pass(LONG_ENOUGH);
 		SMLM_CHECK_EQ(unit, seen.ends, 2);
-		SMLM_CHECK_EQ(unit, seen.strays, 1);
-		seen.strays = 0;
+		/* The one that stayed pending, too. */
+		SMLM_CHECK_EQ(unit, recorder_model.interrupts, 3);
 		check_end(unit, &other, &next_room);
 		check_count(unit, 1);
 		SMLM_CHECK(unit, next_room.times[0] >= 300 - SLACK_US &&
 		    next_room.times[0] <= 300 + SLACK_US);
 	}
+}
+
+/* A turn is too old at a second and no sooner, and one that has ended never is. */
+static void
+test_turn_stands(smlm_unit_t *unit)
+{
+	const uint64_t second = 1000000ull * US;
+	const turn_t turn = turn_of(has_trigger, 10, 2, &first_room);
+	smlm_pulse_line_t place;
+
+	renew(true);
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
+	play(unit, has_trigger, 10, 2);
+	recorder_model_pass(second);
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
+	recorder_model.handler_ns = 2 * second;
+	configure(&place, &turn);
+	/* One that begins now is not old, at an even microsecond and at an odd one. */
+	for (uint32_t i = 0; i < 2; i++) {
+		recorder_model.before += US;
+		smlm_rp2_turn_begins(SMLM_RP2_TURN_PULSES);
+		SMLM_CHECK(unit, !smlm_rp2_turn_stands());
+	}
+	ask(&place, &turn);
+	recorder_model_pass(second - 10 * US);
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
+	recorder_model_pass(20 * US);
+	SMLM_CHECK(unit, smlm_rp2_turn_stands());
+	recorder_model_pass(2 * second);
+	SMLM_CHECK(unit, !smlm_rp2_turn_stands());
 }
 
 static const smlm_unit_case_t cases[] = {
@@ -506,6 +568,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_pulse_outlasts),
 	SMLM_UNIT_CASE(test_nothing_asked),
 	SMLM_UNIT_CASE(test_next_turn),
+	SMLM_UNIT_CASE(test_turn_stands),
 };
 
 int

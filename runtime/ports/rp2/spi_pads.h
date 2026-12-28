@@ -30,13 +30,6 @@ enum {
 	SMLM_RP2_SPI_FASTEST = 20000000
 };
 
-/* The age at which a turn is a broken chip's or a broken firmware's. */
-enum { SMLM_RP2_SPI_TURN_US = 1000000 };
-
-/* The longest turn: a room each way, at ten periods of the slowest clock for a byte. */
-static_assert(2 * SMLM_RP2_SPI_ROOM * 10 * (1000000 / SMLM_RP2_SPI_SLOWEST) <=
-    SMLM_RP2_SPI_TURN_US / 4, "a turn that is far from too old");
-
 /* The role of a pad, by the chip, and the controller that has it there. */
 enum { SMLM_RP2_SPI_IN = 0, SMLM_RP2_SPI_CLOCK = 2, SMLM_RP2_SPI_OUT = 3 };
 #define	SMLM_RP2_SPI_ROLE(pad)	((pad) % 4)

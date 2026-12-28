@@ -5,7 +5,8 @@
  */
 
 /*
- * The recorder of timed pulses on the board, with nothing wired to it (port_test.h).
+ * The recorder of timed pulses on the board, by the entry of its table and the kind's
+ * operations, with nothing wired to it (port_test.h).
  * The first programmable I/O block, which the recorder leaves alone, has the other
  * side: one state machine samples the recorder's two pads into memory, so that every
  * time and every pulse is held to what was on the wire; and another plays a wire on
@@ -40,6 +41,7 @@
 #include "smlm_kinds.h"
 #include "spi_pads.h"
 #include "state_machine.h"
+#include "unit_turn.h"
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
@@ -49,7 +51,9 @@
  * its part the select GP17.
  */
 enum { STRIP_PAD = 0, LINE = 2, TRIGGER = 3 };
-#define	SELECT	"GP17"
+#define	SELECT		"GP17"
+#define	PRINTED_LINE	"GP2"
+#define	PRINTED_TRIGGER	"GP3"
 
 /*
  * The machines past the color LEDs' and the channels past every driver's, and the
@@ -62,16 +66,17 @@ enum { PLAYER_WAITS = 27, PLAYER_LEVEL = 28, PLAYER_HOLDS = 30, SAMPLE = 31 };
 enum {
 	ROOM = SMLM_PULSE_TIMES,
 	GUARD = 0xa5a5,
+	GUARD_BYTE = 0xa5,
 	CYCLE_NS = 1000 / (SYS_CLK_HZ / 1000000),
 	SAMPLES_IN_WORD = 16,
 	WORDS = 8192,
 	SAMPLES = WORDS * SAMPLES_IN_WORD,
 	SLACK_NS = 1000 * SMLM_PULSE_SLACK,	/* what the recorder owes */
 	END_US = 200,			/* the most from a turn's time to its report */
-	NEVER_US = 1000000,		/* by when every turn has ended */
-	ENDLESS_MOST = 5,		/* turns without an end, before no more begin */
+	/* By when every turn has ended; behind it the port's feed forces the reset. */
+	NEVER_US = SMLM_RP2_TURN_STANDS_US / 2,
 	EDGE_US = 50000,		/* by when a pulse of the sensor's has an edge */
-	END_CYCLES = 125 * 100,		/* the most of the handler */
+	END_CYCLES = 125 * 100,		/* the most that the thread is held up */
 	SETTLES_US = 30,
 	STRIP_PIXELS = 60,
 	SPI_COUNT = SMLM_RP2_SPI_ROOM,
@@ -81,8 +86,12 @@ enum {
 };
 static_assert(SAMPLER_CHANNEL < NUM_DMA_CHANNELS, "channels for the test");
 
-static const smlm_rp2_line_t answers_itself = { .heard = LINE, .played = LINE };
-static const smlm_rp2_line_t has_trigger = { .heard = LINE, .played = TRIGGER };
+/* A line's pads: the one that is listened to, and the pulse's, which may be the same. */
+typedef struct pads {
+	uint32_t	heard, played;
+} pads_t;
+static const pads_t answers_itself = { .heard = LINE, .played = LINE };
+static const pads_t has_trigger = { .heard = LINE, .played = TRIGGER };
 
 static uint32_t samples[WORDS];
 static uint32_t cycles_of_sample;
@@ -91,15 +100,25 @@ static uint32_t cycles_of_sample;
 static uint32_t wire[2 * ROOM];
 static uint32_t wire_count;
 
-/* What the turn's handler found. */
+/* What was found of the turn at its report, and the longest that the thread stood. */
 static struct {
-	volatile uint32_t	ends;
-	smlm_rp2_reply_t	reply;
-	uint64_t		at;
+	struct {
+		uint32_t	count;
+		bool		lost;
+	} reply;
 	uint32_t		cycles;
 } seen;
 
-static uint16_t room[1 + ROOM + 1];
+/* The place that an engine would reserve for a line, between two words of another's. */
+static struct {
+	uint32_t		before;
+	alignas(SMLM_ARENA_ALIGN) smlm_pulse_line_t line;
+	uint32_t		behind;
+} place;
+static uint16_t *const room = place.line.room;
+
+extern const smlm_board_t smlm_board;
+static const smlm_device_t *recorder;
 
 /* The worst of a case's turns. */
 static struct {
@@ -108,7 +127,7 @@ static struct {
 	uint32_t	pulse_least_ns;	/* a pulse longer than was asked for */
 	uint32_t	pulse_most_ns;
 	uint32_t	report_us;	/* a turn's length at the report */
-	uint32_t	cycles;		/* the handler's */
+	uint32_t	cycles;		/* the thread held up, with nothing beside */
 	uint32_t	turns;
 } worst;
 
@@ -123,21 +142,6 @@ static struct {
 
 /* The sampler waited for its channel, so that samples are missing. */
 static bool sampler_waited;
-
-/* The turns that did not end, each of which costs its whole bound. */
-static uint32_t endless;
-
-void
-smlm_rp2_recorder_irq(void)
-{
-	const uint32_t before = systick_hw->cvr;
-
-	if (!smlm_rp2_recorder_end(&seen.reply))
-		return;
-	seen.cycles = (before - systick_hw->cvr) & M0PLUS_SYST_CVR_BITS;
-	seen.at = smlm_rp2_now_us();
-	seen.ends++;
-}
 
 static bool
 fail(const char *what, uint32_t value)
@@ -289,7 +293,6 @@ alignas(smlm_rp2_place_t) static uint8_t strip_place[sizeof(smlm_rp2_place_t) +
     STRIP_PIXELS * sizeof(uint32_t)];
 alignas(SMLM_ARENA_ALIGN) static uint8_t spi_place[sizeof(smlm_spi_part_t) + SPI_COUNT];
 
-extern const smlm_board_t smlm_board;
 static const smlm_device_t *bus;
 
 /*
@@ -490,7 +493,7 @@ sensor(void)
 
 /* What a turn is played with. */
 typedef struct play {
-	smlm_rp2_line_t	line;
+	pads_t		line;
 	uint32_t	pulse_us;
 	uint32_t	count;
 	uint32_t	masked_us;	/* the time from the start with no handler */
@@ -563,7 +566,7 @@ judge_times(const play_t *play, uint32_t from)
 	for (; count < seen.reply.count; count++) {
 		const uint32_t to = next(at, LINE, !high);
 		const uint32_t had = ns_of(to - at),
-		    got = room[1 + count] * 1000u;
+		    got = room[count] * 1000u;
 		const uint32_t off = got > had ? got - had : had - got;
 
 		if (off > SLACK_NS + ns_of(1)) {
@@ -591,6 +594,68 @@ at_rest(void)
 	    (sio_hw->gpio_in >> TRIGGER & 1u) == 0);
 }
 
+/*
+ * A line on these pads, as a load configures it; the kind has no line that pulses its
+ * own pad, but its recorder does.
+ */
+static bool
+line_begin(pads_t pads)
+{
+	const uint32_t at = entry(SMLM_KINDS_KIND_Pulse_line, "PULSES");
+	int64_t parameters[SMLM_KINDS_PARAMETERS_Pulse_line] = {
+		[SMLM_KINDS_PARAMETER_Pulse_line_line] =
+		    entry(SMLM_KINDS_KIND_Pin_output, PRINTED_LINE),
+		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
+		    entry(SMLM_KINDS_KIND_Pin_output, PRINTED_TRIGGER) };
+
+	if (at == smlm_board.device_count)
+		return (fail("a board without the recorder", at));
+	if (pads.played == pads.heard)
+		parameters[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
+		    parameters[SMLM_KINDS_PARAMETER_Pulse_line_line];
+	memset(&place, 0, sizeof(place));
+	place.before = place.behind = GUARD;
+	for (uint32_t i = 0; i < ROOM; i++)
+		room[i] = GUARD;
+	recorder = &smlm_board.devices[at];
+	recorder->ready[0].signaled = 0;
+	smlm_pulse_configure(recorder->state, &recorder->ready[0], &place.line,
+	    parameters, NULL, SMLM_KINDS_END_Pulse_line_finish);
+	return (true);
+}
+
+/* These two are out of line for the stack's bound, as those above. */
+[[gnu::noinline]] static bool
+pulse_test_begin(uint32_t pulse_us, uint32_t count)
+{
+	return (smlm_pulse_calls[SMLM_KINDS_OPERATION_Pulse_line_exchange](&place.line,
+	    pulse_us, count, 0) == 0);
+}
+
+/* The outcome of the turn, whose times stay in the room. */
+[[gnu::noinline]] static void
+pulse_test_take(void)
+{
+	const smlm_scope_t *const scope =
+	    &smlm_pulse_scopes[SMLM_KINDS_OPERATION_Pulse_line_answer];
+	smlm_lent_t lent = { 0 };
+
+	seen.reply.lost = scope->open(&place.line, 0, 0, 0, &lent) != 0;
+	seen.reply.count = lent.length / (uint32_t)sizeof(room[0]);
+	if (!seen.reply.lost)
+		scope->close(&place.line, 0);
+}
+
+/* Whether the recorder has signaled the outcome, which it does once in a turn. */
+static bool
+reported(void)
+{
+	const volatile typeof(recorder->ready->signaled) *const signaled =
+	    &recorder->ready[0].signaled;
+
+	return (*signaled != 0);
+}
+
 /* What the turn's end found, by the microsecond of the turn at which it did. */
 static bool
 judge_end(const play_t *play, uint32_t lasts, uint32_t took)
@@ -600,13 +665,14 @@ judge_end(const play_t *play, uint32_t lasts, uint32_t took)
 	if (!at_rest())
 		return (fail("at work behind the report", pio1_hw->ctrl));
 	if (seen.cycles > END_CYCLES)
-		return (fail("cycles of the end", seen.cycles));
+		return (fail("cycles that the thread stood", seen.cycles));
 	if (sampler_waited)
 		return (fail("samples are missing", 0));
-	if (seen.ends != 1 || seen.reply.lost || seen.reply.count > play->count)
-		return (fail("ended, lost or too many", seen.reply.count));
-	if (room[0] != GUARD || room[1 + play->count] != GUARD)
-		return (fail("written past the room", room[1 + play->count]));
+	if (seen.reply.lost || seen.reply.count > play->count)
+		return (fail("lost or too many", seen.reply.count));
+	if (place.before != GUARD || place.behind != GUARD ||
+	    (play->count < ROOM && room[play->count] != GUARD))
+		return (fail("written past the room", play->count));
 	/* The processor's part takes the time that it takes. */
 	if (play->masked_us > 0 || play->plays_part)
 		return (true);
@@ -616,17 +682,29 @@ judge_end(const play_t *play, uint32_t lasts, uint32_t took)
 	return (true);
 }
 
-/* What did not end is ended, and the block and the channel are as at the start. */
-static void
-recover(void)
+/*
+ * The thread until the report, and the time of that.  Alone it notes how long it stood
+ * between two looks, which the handler of the end is part of.
+ */
+static uint64_t
+await_report(uint64_t began)
 {
-	recorder_block_stop();
-	channel_stop(RECORDER_CHANNEL);
-	/* Each of these bits is cleared by a 1. */
-	dma_hw->ch[RECORDER_CHANNEL].al1_ctrl = DMA_CH0_CTRL_TRIG_READ_ERROR_BITS |
-	    DMA_CH0_CTRL_TRIG_WRITE_ERROR_BITS;
-	reset_block(RECORDER_RESET);
-	unreset_block_wait(RECORDER_RESET);
+	uint32_t before = systick_hw->cvr;
+	bool told = false;
+
+	for (uint32_t pass = 1; !reported(); pass++) {
+		uint32_t now;
+
+		work(pass);
+		(void)sampler_runs();
+		if (!told && smlm_rp2_now_us() > began + NEVER_US)
+			told = !fail("a turn without an end", 0);
+		now = systick_hw->cvr;
+		if (!load.on && !told)
+			most(&seen.cycles, (before - now) & M0PLUS_SYST_CVR_BITS);
+		before = now;
+	}
+	return (smlm_rp2_now_us());
 }
 
 /* A turn, whose reply is held to what the samples say was on the wire. */
@@ -634,49 +712,39 @@ static bool
 played(const play_t *play)
 {
 	const uint32_t lasts = play->ends_us > 0 ? play->ends_us : SMLM_PULSE_TURN;
-	const smlm_rp2_turn_t turn = { .line = play->line,
-	    .pulse_us = play->pulse_us, .count = play->count, .times = room + 1 };
-	uint64_t began;
+	uint64_t began, at;
 	uint32_t from;
 	bool answered = true;
 
-	if (endless >= ENDLESS_MOST)
-		return (fail("not begun, behind turns without an end", endless));
-	for (uint32_t i = 0; i < COUNT(room); i++)
-		room[i] = GUARD;
-	smlm_rp2_recorder_configure(play->line);
+	if (!line_begin(play->line))
+		return (false);
 	/* The pad's pull-up has raised it by then. */
 	for (began = smlm_rp2_now_us(); smlm_rp2_now_us() < began + SETTLES_US;)
 		continue;
 	if (wire_count > 0)
 		player_start();
-	seen.ends = 0;
+	seen.cycles = 0;
 	sampler_start(lasts + 200);
 	/* No handler comes between the start and the reading of its time. */
 	smlm_port_test_mask();
-	smlm_rp2_recorder_start(&turn);
+	answered = pulse_test_begin(play->pulse_us, play->count);
 	began = smlm_rp2_now_us();
 	if (play->masked_us == 0)
 		smlm_port_test_unmask();
+	if (!answered)
+		return (fail("an exchange refused", play->count));
 	if (play->plays_part)
 		answered = sensor();
 	while (smlm_rp2_now_us() < began + play->masked_us)
 		(void)sampler_runs();
 	smlm_port_test_unmask();
-	for (uint32_t pass = 1; seen.ends == 0; pass++) {
-		work(pass);
-		(void)sampler_runs();
-		if (smlm_rp2_now_us() > began + NEVER_US) {
-			endless++;
-			recover();
-			return (fail("a turn without an end", 0));
-		}
-	}
+	at = await_report(began);
+	pulse_test_take();
 	while (sampler_runs())
 		work(0);
 	from = play->line.played == LINE ? next(0, LINE, false) :
 	    next(0, TRIGGER, true);
-	return (answered && judge_end(play, lasts, (uint32_t)(seen.at - began)) &&
+	return (answered && judge_end(play, lasts, (uint32_t)(at - began)) &&
 	    judge_pulse(play, from) &&
 	    (play->blurred || judge_times(play, from)));
 }
@@ -765,7 +833,7 @@ still(uint32_t masked_us)
 		wire_count = 0;
 		then(high != 0, 1000);
 		if (!played(&play) || seen.reply.count != high ||
-		    (high != 0 && room[1] != 0))
+		    (high != 0 && room[0] != 0))
 			return (fail("a wire that stands still", high));
 	}
 	return (true);
@@ -811,20 +879,19 @@ sensor_answers(void)
 static bool
 given_up(void)
 {
-	const smlm_rp2_turn_t turn = { .line = has_trigger, .pulse_us = 10,
-	    .count = ROOM, .times = room + 1 };
+	uint8_t *const bytes = (uint8_t *)&place;
 	uint64_t began;
 	bool good = true;
 
 	wire_count = 0;
 	then(false, 60000000);
 	then(true, 1000);
-	smlm_rp2_recorder_configure(turn.line);
+	if (!line_begin(has_trigger))
+		return (false);
 	player_start();
-	seen.cycles = 0;
-	seen.ends = 0;
 	began = smlm_rp2_now_us();
-	smlm_rp2_recorder_start(&turn);
+	if (!pulse_test_begin(10, ROOM))
+		return (fail("an exchange refused", ROOM));
 	smlm_port_test_quiesce();
 	if (smlm_port_test_quiet())
 		good = fail("quiet during a turn", 0);
@@ -834,18 +901,17 @@ given_up(void)
 			return (fail("a port that is never quiet", 0));
 	}
 	worst.report_us = (uint32_t)(smlm_rp2_now_us() - began);
-	worst.turns = seen.ends;
-	worst.cycles = seen.cycles;
+	worst.turns = 1;
+	if (!reported() || !at_rest())
+		return (fail("no end of a turn that was given up", 0));
+	pulse_test_take();
 	/* The memory is another's from here on. */
-	for (uint32_t i = 0; i < COUNT(room); i++)
-		room[i] = GUARD;
+	memset(&place, GUARD_BYTE, sizeof(place));
 	while (smlm_rp2_now_us() < began + 2 * SMLM_PULSE_TURN)
 		smlm_port_test_pass();
-	for (uint32_t i = 0; i < COUNT(room); i++)
-		if (room[i] != GUARD)
-			return (fail("written behind the quiet, the place", i));
-	if (seen.ends != 1 || !at_rest())
-		return (fail("no end of a turn that was given up", seen.ends));
+	for (uint32_t i = 0; i < sizeof(place); i++)
+		if (bytes[i] != GUARD_BYTE)
+			return (fail("written behind the quiet, the byte", i));
 	if (seen.reply.lost || seen.reply.count != 1)
 		return (fail("a turn cut short, its times", seen.reply.count));
 	if (worst.report_us < SMLM_PULSE_TURN ||
@@ -936,7 +1002,7 @@ say(const char *when, const char *name, bool ok)
 	if (worst.report_us > 0)
 		put_figure(&line, ", report us ", worst.report_us);
 	if (worst.cycles > 0)
-		put_figure(&line, ", handler cycles ", worst.cycles);
+		put_figure(&line, ", the thread stood cycles ", worst.cycles);
 	smlm_port_test_say(line.text);
 	return (ok);
 }
@@ -988,8 +1054,7 @@ smlm_port_test_run(void)
 {
 	bool good;
 
-	unreset_block_wait(RESETS_RESET_PIO0_BITS | RESETS_RESET_PIO1_BITS |
-	    RESETS_RESET_DMA_BITS);
+	unreset_block_wait(RESETS_RESET_PIO0_BITS | RESETS_RESET_DMA_BITS);
 	systick_hw->rvr = M0PLUS_SYST_RVR_BITS;
 	systick_hw->csr = M0PLUS_SYST_CSR_CLKSOURCE_BITS |
 	    M0PLUS_SYST_CSR_ENABLE_BITS;

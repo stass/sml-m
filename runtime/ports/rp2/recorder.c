@@ -8,11 +8,13 @@
  * The recorder of timed pulses (recorder.h) over its part of the chip
  * (recorder_block.h).
  *
- * Two state machines start on one cycle.  The player plays the pulse and raises a flag
- * between the two.  The listener looks at the pad once in each microsecond, on
- * whatever path of its program, and counts these looks down; where the level has
- * changed, it hands over the count.  So a time is a difference of two counts, which
- * nothing adds up, and the last look is the end of the turn, whenever a handler runs.
+ * Two state machines start on one cycle, each with a word that says what the turn is.
+ * The player plays the pulse and raises a flag between the two.  The listener looks at
+ * the pad once in each microsecond, on whatever path of its program, and counts these
+ * looks down; where the level has changed, it hands over the count.  So a time is a
+ * difference of two counts, which nothing adds up, and the last look is the end of the
+ * turn, whenever a handler runs.  Behind it each waits for the word of the next turn, so
+ * their program is loaded once, before the first.
  *
  * The listener hands over an entry for each time that was asked for, in every turn: at
  * the last look a mark that is no time for each that did not come.  So the DMA channel
@@ -21,9 +23,12 @@
  * the block keeps note of it: that turn is lost.
  */
 
+#include "pins.h"
 #include "recorder.h"
 #include "recorder_block.h"
+#include "rp2.h"
 #include "state_machine.h"
+#include "unit_turn.h"
 
 /* The machines' cycles in a microsecond, and what a look and its count take of them. */
 enum {
@@ -54,21 +59,41 @@ enum {
 	NO_TIME = 0xffff
 };
 
+static_assert(SMLM_PULSE_TURN + SMLM_PULSE_TIMES <= SMLM_RP2_TURN_STANDS_US / 4,
+    "a turn that is far from too old");
+
 /* The flag of the pulse's end, which does not interrupt. */
 enum { PLAYED_FLAG = 4 };
 
 /*
- * The program.  X is the listener's count of looks and Y that of the entries to come;
- * X is the player's microseconds to come.  The listener starts at LOW_ON, which gives
- * a pad that the pulse pulls low four cycles to fall before the first look, or at DONE
- * where no time was asked for; the player at PLAY, or at PLAYED where there is no pulse.
+ * The program.  The listener's word has the times asked for in its low bits and the count
+ * at the first look, one ahead, above; the player's is the pulse in microseconds.  X is
+ * then the listener's count of looks and Y that of the entries to come, and X the
+ * player's microseconds to come.
+ *
+ * From its word each takes four cycles to where the turn begins: the listener to LOW_ON,
+ * which gives a pad that the pulse pulls low four more to fall before the first look; the
+ * player to PLAY, or to PLAYED where there is no pulse.  Where no time was asked for the
+ * listener goes to DONE, a cycle later, and only awaits the player there.
  */
 enum {
-	LOW = 0, LOW_ON = 1, ROSE = 3, HIGH_NEXT = 6, HIGH = 8, LOW_NEXT = 12,
-	HIGH_ON = 14, TIME_UP = 15, DONE = 17, END = 18, PLAY = 19, PLAYED = 20,
-	HALT = 21
+	LISTEN = 0, LOW = 5, LOW_ON = 6, ROSE = 8, HIGH_NEXT = 11, HIGH = 13,
+	LOW_NEXT = 17, HIGH_ON = 19, TIME_UP = 20, DONE = 22, END = 23,
+	PLAYER = 24, PLAY = 27, PLAYED = 28, WORDS = 30
 };
+enum { ASKED_BITS = 8 };
+static_assert(SMLM_PULSE_TIMES < 1 << ASKED_BITS, "the times of a listener's word");
 static const uint16_t program[] = {
+	[LISTEN] = PULL,
+	OUT(Y, ASKED_BITS),
+	OUT(X, 32 - ASKED_BITS),
+#ifndef SMLM_RP2_SEED_EARLY_LOOK
+	JUMP_Y_DOWN(LOW_ON),
+#else
+	/* Seeded fault: a look before the pad can have fallen. */
+	JUMP_Y_DOWN(LOW),
+#endif
+	JUMP(DONE),
 	[LOW] = JUMP_HIGH(ROSE),
 	[LOW_ON] = JUMP_X_DOWN(LOW) | TAKING(STEADY),
 	JUMP(TIME_UP),
@@ -95,86 +120,74 @@ static const uint16_t program[] = {
 	JUMP_Y_DOWN(TIME_UP) | TAKING(STEADY),
 	[DONE] = AWAIT_FLAG(PLAYED_FLAG),
 	[END] = RAISE(RECORDER_END_FLAG),
+	[PLAYER] = PULL,
+	OUT(X, 32),
+	JUMP_X_NONE(PLAYED) | TAKING(2),
 	/* A microsecond more than was asked for, so that a slow edge makes none less. */
 	[PLAY] = JUMP_X_DOWN(PLAY) | SIDE(1u) | TAKING(PULSE),
 	[PLAYED] = RAISE(PLAYED_FLAG) | SIDE(0u),
-	[HALT] = JUMP(HALT) | SIDE(0u),
+	JUMP(PLAYER),
 };
-static_assert(sizeof(program) == (HALT + 1) * sizeof(program[0]) && HALT < PLACES,
-    "the program's last place");
+static_assert(sizeof(program) == WORDS * sizeof(program[0]) && WORDS <= PLACES,
+    "the program's words");
 
-static smlm_rp2_turn_t under_way;
-
-void
-smlm_rp2_recorder_configure(smlm_rp2_line_t line)
-{
-	recorder_block_rest(line.heard, false);
-	if (line.played != line.heard)
-		recorder_block_rest(line.played, true);
-}
-
-/* A register of a machine that does not run yet. */
-static void
-load(uint32_t machine, uint32_t place, uint32_t value)
-{
-	recorder_block_hand(machine, value);
-	recorder_block_execute(machine, PULL);
-	recorder_block_execute(machine, OUT(place, 32));
-}
+smlm_ready_t smlm_rp2_recorder_ready[SMLM_RP2_PULSE_LINES];
 
 /*
- * The player holds its pad at rest before the pad is the block's.  Each instruction
- * that is executed for it has its side pin at rest too.
+ * The two pads of a line are in its state as the block's two machines take them: in the
+ * place of the part what both of them have of the line, the pad that is listened to
+ * among it, and in the trigger's the pad that is played on.
  */
-static void
-prepare_player(const smlm_rp2_turn_t *turn)
+void
+smlm_rp2_recorder_attach(smlm_pulse_line_t *line)
 {
-	const uint32_t pad = turn->line.played;
-	const bool pulls = pad == turn->line.heard;
+	const uint32_t heard =
+	    smlm_number_of(smlm_board.devices[line->client.part].state);
+	const uint32_t played =
+	    smlm_number_of(smlm_board.devices[line->trigger].state);
+	const bool pulls = played == heard;
 
-	recorder_block_player(pad, pulls);
-	recorder_block_execute(RECORDER_PLAYER, SET(PINS, 0));
-	recorder_block_execute(RECORDER_PLAYER, SET(DIRECTIONS, pulls ? 0 : 1));
-	recorder_block_give(pad);
-	load(RECORDER_PLAYER, X, turn->pulse_us);
-	recorder_block_execute(RECORDER_PLAYER,
-	    JUMP(turn->pulse_us > 0 ? PLAY : PLAYED));
-}
-
-static void
-prepare_listener(const smlm_rp2_turn_t *turn)
-{
+	/* Once for every line and every engine: a turn leaves the block fit for the next. */
+#ifndef SMLM_RP2_SEED_SET_UP_AGAIN
+	if (!recorder_block_is_set_up())
+#else
+	/* Seeded fault: each line begins the block anew. */
+	if (true)
+#endif
+		recorder_block_set_up(program, WORDS, CYCLES, LISTEN, PLAYER);
+	recorder_block_rest(heard, false);
+	if (!pulls)
+		recorder_block_rest(played, true);
+	recorder_block_give(played, !pulls);
 #ifndef SMLM_RP2_SEED_TRIGGER_RECORDED
-	recorder_block_listener(turn->line.heard, END, DONE);
+	line->client.part = recorder_block_line(heard, pulls, END, LISTEN);
 #else
 	/* Seeded fault: the pad that the pulse is played on. */
-	recorder_block_listener(turn->line.played, END, DONE);
+	line->client.part = recorder_block_line(played, pulls, END, LISTEN);
 #endif
-	if (turn->count == 0) {
-		recorder_block_execute(RECORDER_LISTENER, JUMP(DONE));
-		return;
-	}
-	load(RECORDER_LISTENER, Y, turn->count - 1);
-#ifndef SMLM_RP2_SEED_EARLY_LOOK
-	load(RECORDER_LISTENER, X, FIRST + 1);
-	recorder_block_execute(RECORDER_LISTENER, JUMP(LOW_ON));
-#else
-	/* Seeded fault: a look before the pad can have fallen. */
-	load(RECORDER_LISTENER, X, FIRST);
-	recorder_block_execute(RECORDER_LISTENER, JUMP(LOW));
-#endif
-	recorder_block_carry(turn->times, turn->count);
+	line->trigger = recorder_block_side(played);
 }
 
-void
-smlm_rp2_recorder_start(const smlm_rp2_turn_t *turn)
+static void
+recorder_start(smlm_bus_t *unit, const smlm_bus_client_t *client)
 {
-	under_way = *turn;
-	recorder_block_prepare(program, HALT + 1, CYCLES);
-	prepare_player(turn);
-	prepare_listener(turn);
+	const smlm_pulse_line_t *const line = (const smlm_pulse_line_t *)client;
+	const uint32_t asked = smlm_pulse_asked(client);
+
+	(void)unit;
+	smlm_rp2_turn_begins(SMLM_RP2_TURN_PULSES);
+	recorder_block_take(client->part, line->trigger);
+	recorder_block_hand(RECORDER_PLAYER, smlm_pulse_length(client));
+	recorder_block_hand(RECORDER_LISTENER, (FIRST + 1) << ASKED_BITS | asked);
+	recorder_block_carry(client->bytes, asked);
 	recorder_block_run();
 }
+
+static const smlm_bus_driver_t driver = { .start = recorder_start,
+	.abort = smlm_bus_no_abort, .alarm = smlm_bus_no_alarm,
+	.lock = smlm_rp2_unit_lock, .unlock = smlm_rp2_unit_unlock };
+
+smlm_bus_t smlm_rp2_recorder_unit = SMLM_BUS_UNTIMED(&driver);
 
 /*
  * The counts of the looks that found a change become the times between them; how many
@@ -199,12 +212,24 @@ lengths(uint16_t *times, uint32_t asked)
 	return (count);
 }
 
-bool
-smlm_rp2_recorder_end(smlm_rp2_reply_t *reply)
+/*
+ * The end of the turn.  An interrupt that stayed pending behind its turn is none.  Once
+ * nothing of the turn is at work the report may start the next.
+ */
+void
+smlm_rp2_recorder_irq(void)
 {
+	const smlm_bus_client_t *const client = smlm_rp2_recorder_unit.first;
+	uint32_t times;
+
+#ifdef SMLM_RP2_SEED_TURN_NEVER_REPORTS
+	/* Seeded fault: a turn that has no end. */
+	recorder_block_stop();
+	return;
+#endif
 #ifndef SMLM_RP2_SEED_ANY_END
 	if (!recorder_block_ended())
-		return (false);
+		return;
 #else
 	/* Seeded fault: any interrupt taken for an end, one that stayed pending too. */
 #endif
@@ -216,12 +241,15 @@ smlm_rp2_recorder_end(smlm_rp2_reply_t *reply)
 #ifndef SMLM_RP2_SEED_LEFT_RUNNING
 	recorder_block_stop();
 #endif
+	smlm_rp2_turn_ends(SMLM_RP2_TURN_PULSES);
+	times = lengths((uint16_t *)(void *)client->bytes, smlm_pulse_asked(client));
 #ifndef SMLM_RP2_SEED_STALL_UNSEEN
-	reply->lost = recorder_block_stood_still();
+	if (recorder_block_stood_still())
+		times = SMLM_PULSE_LOST;
 #else
 	/* Seeded fault: times that a full queue held up, handed on as good ones. */
-	reply->lost = false;
+	(void)recorder_block_stood_still();
 #endif
-	reply->count = reply->lost ? 0 : lengths(under_way.times, under_way.count);
-	return (true);
+	smlm_pulse_report(&smlm_rp2_recorder_unit, times);
+	smlm_rp2_doorbell_ring();
 }

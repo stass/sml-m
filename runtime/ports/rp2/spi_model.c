@@ -29,7 +29,7 @@ static struct {
 	uint64_t	 dma_at;	/* when the DMA works next */
 	uint32_t	 dma_late;
 	/* The controller. */
-	bool		 begun, enabled;
+	bool		 enabled;
 	uint32_t	 divisor, mode;
 	uint8_t		 sending[DEPTH], received[DEPTH];
 	uint32_t	 to_send, waiting;
@@ -128,42 +128,57 @@ smlm_pin_drive(uint32_t pin, bool high)
 /* ---------------------------------------------------------------- the controller */
 
 void
-spi_block_begin(uint32_t spi)
+spi_block_set_up(spi_block_t *block, uint32_t spi)
 {
-	require(spi == 0 && model.takes.left == 0 && model.now >= model.busy_until);
-	model.begun = true;
-	model.enabled = model.loaded = false;
-	model.to_send = model.waiting = 0;
+	require(spi == 0 && !block->is_set_up);
+	block->is_set_up = true;
+}
+
+bool
+spi_block_is_set_up(const spi_block_t *block)
+{
+	return (block->is_set_up);
+}
+
+void
+spi_block_prepare(uint32_t pad, bool pulled_up)
+{
+	model.told.pulled_up |= pulled_up ? 1u << pad : 0;
 }
 
 /* The lines of the bus move here, so no select may float. */
 void
-spi_block_claim(uint32_t pad, bool pulled_up)
+spi_block_claim(uint32_t pad)
 {
-	if (!smlm_spi_wire_rests(model.wire))
+	if ((model.told.pads & 1u << pad) == 0 && !smlm_spi_wire_rests(model.wire))
 		(void)puts("FAIL: the bus's pads are taken before every select is high");
-	require(model.begun);
 	model.told.pads |= 1u << pad;
-	if (pulled_up)
-		model.told.pulled_up |= 1u << pad;
+}
+
+/* The word is the model's own. */
+uint32_t
+spi_block_clock_word(uint32_t even, uint32_t then, uint32_t mode)
+{
+	require(even >= 2 && even <= 254 && even % 2 == 0 && then >= 1 && then <= 256 &&
+	    mode < 4);
+	return (even * then << 2 | mode);
 }
 
 void
-spi_block_clock(uint32_t spi, uint32_t even, uint32_t then, uint32_t mode)
+spi_block_clock(const spi_block_t *block, uint32_t word)
 {
-	require(spi == 0 && model.begun && even >= 2 && even <= 254 && even % 2 == 0 &&
-	    then >= 1 && then <= 256 && mode < 4 && model.takes.left == 0 &&
-	    !model.loaded && model.waiting == 0 && model.now >= model.busy_until);
-	model.divisor = even * then;
-	model.mode = mode;
+	require(block->is_set_up && model.takes.left == 0 && !model.loaded &&
+	    model.waiting == 0 && model.now >= model.busy_until);
+	model.divisor = word >> 2;
+	model.mode = word & 3;
 	model.enabled = true;
-	smlm_spi_wire_clock(model.wire, SPI_BLOCK_CLOCK_HZ / model.divisor, mode);
+	smlm_spi_wire_clock(model.wire, SPI_BLOCK_CLOCK_HZ / model.divisor, model.mode);
 }
 
 bool
-spi_block_clocking(uint32_t spi)
+spi_block_clocking(const spi_block_t *block)
 {
-	require(spi == 0);
+	require(block->is_set_up);
 	if (model.now >= model.busy_until)
 		return (model.loaded && spi_model_byte());
 	/* The look itself takes some time. */
@@ -211,13 +226,13 @@ transfer(void)
 }
 
 void
-spi_block_move(uint32_t spi, const volatile uint8_t *from, bool from_run,
-    volatile uint8_t *to, bool to_run, uint32_t count)
+spi_block_move(const spi_block_t *block, const volatile uint8_t *from,
+    volatile uint8_t *to, bool receives, uint32_t count)
 {
-	require(spi == 0 && model.enabled && count > 0 && model.takes.left == 0 &&
+	require(block->is_set_up && model.enabled && count > 0 && model.takes.left == 0 &&
 	    model.sends.left == 0 && !model.loaded && model.waiting == 0);
-	model.sends = (channel_t){ (volatile uint8_t *)(uintptr_t)from, count, from_run };
-	model.takes = (channel_t){ to, count, to_run };
+	model.sends = (channel_t){ (volatile uint8_t *)(uintptr_t)from, count, !receives };
+	model.takes = (channel_t){ to, count, receives };
 	model.told.sent_from = from;
 	model.told.received_into = to;
 	model.ended = false;

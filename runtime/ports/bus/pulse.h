@@ -60,7 +60,8 @@ typedef struct smlm_pulse_recorder {
 
 /*
  * The recorder's side of the unit.  Every turn ends by itself, so it adds a start and
- * a lock, and has the two functions here, which do nothing, for its abort and its alarm.
+ * a lock to an abort and an alarm that do nothing (smlm_bus_no_abort, smlm_bus_no_alarm),
+ * and its unit is SMLM_BUS_UNTIMED.
  *
  * A start is one turn.  The trigger goes high for smlm_pulse_length microseconds, never
  * for less and at most the slack longer, and does not move for 0.  From the moment at
@@ -91,9 +92,6 @@ typedef struct smlm_pulse_recorder {
  * other waits.  The recorder tells the port how long the turn at the pad has lasted, by
  * which the port's loop finds such a one.
  */
-void	smlm_pulse_no_abort(smlm_bus_t *unit);
-void	smlm_pulse_no_alarm(smlm_bus_t *unit, uint64_t at);
-
 /* What a start asks for: the pulse, in microseconds, and how many times at most. */
 static inline uint32_t
 smlm_pulse_length(const smlm_bus_client_t *client)
@@ -117,14 +115,6 @@ smlm_pulse_asked(const smlm_bus_client_t *client)
 #define	SMLM_PULSE_LOST	UINT32_MAX
 
 void	smlm_pulse_report(smlm_bus_t *unit, uint32_t times);
-
-/*
- * The unit of a recorder.  The driver tells it one time at every call, so neither bound
- * ever passes: no exchange here is given up.
- */
-#define	SMLM_PULSE_UNIT(recorder)					\
-	{ .driver = (recorder), .turn_bound = UINT32_MAX,		\
-	    .answer_bound = UINT32_MAX }
 
 extern smlm_kinds_calls_Pulse_line_t	smlm_pulse_calls;
 extern smlm_kinds_scopes_Pulse_line_t	smlm_pulse_scopes;

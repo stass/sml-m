@@ -31,6 +31,7 @@
 #include "pins.h"
 #include "pwm.h"
 #include "pwm_wave.h"
+#include "recorder.h"
 #include "serial_pads.h"
 #include "spi_pads.h"
 

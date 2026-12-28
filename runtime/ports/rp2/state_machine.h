@@ -21,6 +21,7 @@ enum { PLACES = 32 };
 enum { PINS = 0, X = 1, Y = 2, DIRECTIONS = 4, SHIFT_IN = 6, SHIFT_OUT = 7 };
 
 #define	JUMP(place)		(place)
+#define	JUMP_X_NONE(place)	(1u << 5 | (place))
 #define	JUMP_X_DOWN(place)	(2u << 5 | (place))
 #define	JUMP_Y_DOWN(place)	(4u << 5 | (place))
 #define	JUMP_HIGH(place)	(6u << 5 | (place))

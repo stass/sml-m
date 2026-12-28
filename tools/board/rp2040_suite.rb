@@ -49,7 +49,7 @@ module Rp2040Suite
   AFTER_A_PERIOD = (8.0..10.5)
   AFTER_A_SHORT_RUN = (11.0..14.0)
   AFTER_A_TEST = (8.0..16.0)
-  # A turn of the SPI bus is too old at a second; no period of the watchdog comes behind it.
+  # A turn at the hardware is too old at a second; no period of the watchdog comes behind it.
   AFTER_AN_OLD_TURN = (0.8..5.0)
   # The same with the tick from the ring oscillator, which no figure states.
   EARLY = (8.0..30.0)
@@ -191,13 +191,15 @@ module Rp2040Suite
                failed_at("board_pwm: a pulse of neither wave, cycles", "board_pwm: a period cut short, cycles")),
     plain_case("PWM outputs, seed: a load that outlives its engine", "seed_load_left_due",
                failed_at("board_pwm: the memory of an engine that was given up")),
-    plain_case("timed pulses, the recorder alone", "recorder", outcome(:passed)),
+    plain_case("timed pulses, by the board's entry, alone and beside the rest", "recorder", outcome(:passed)),
     plain_case("timed pulses, seed: a pulse that is short", "seed_short_pulse",
                failed_at("board_recorder: a pulse too short, ns")),
     plain_case("timed pulses, seed: a look that comes late", "seed_coarse",
                failed_at("board_recorder: in the reply, ns", "board_recorder: a turn's length at the report, us")),
     plain_case("timed pulses, seed: a quiet port that a turn still writes under", "seed_turn_cut",
                failed_at("board_recorder: quiet during a turn")),
+    returning_case("timed pulses, seed: a turn that is never reported", "seed_pulse_never_reports",
+                   hung_after(/a turn without an end/, AFTER_AN_OLD_TURN)),
     plain_case("input pins, driven by their own pads", "input", outcome(:passed)),
     plain_case("input pins, seed: a handler that rings no doorbell", "seed_input_unrung",
                failed_at("board_input: woken late, us")),

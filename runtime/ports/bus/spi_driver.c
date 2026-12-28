@@ -113,19 +113,6 @@ open_answer(void *state, uint32_t first, uint32_t second, uint32_t third,
 	}
 }
 
-void
-smlm_spi_no_abort(smlm_bus_t *unit)
-{
-	(void)unit;
-}
-
-void
-smlm_spi_no_alarm(smlm_bus_t *unit, uint64_t at)
-{
-	(void)unit;
-	(void)at;
-}
-
 /* The transfer is of the first in the queue until the unit has the report. */
 void
 smlm_spi_report(smlm_bus_t *unit, uint32_t error)

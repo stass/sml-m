@@ -208,4 +208,16 @@ void	smlm_bus_expired(smlm_bus_t *bus, uint64_t now);
  */
 bool	smlm_bus_quiet(smlm_bus_t *bus);
 
+/*
+ * The abort and the alarm of a driver whose every operation ends by itself, soon and
+ * whatever the parts do: neither does anything.  The unit of such a driver has bounds that
+ * no operation reaches, for which the driver of its kind tells one time at every call.
+ */
+void	smlm_bus_no_abort(smlm_bus_t *bus);
+void	smlm_bus_no_alarm(smlm_bus_t *bus, uint64_t at);
+
+#define	SMLM_BUS_UNTIMED(does)						\
+	{ .driver = (does), .turn_bound = UINT32_MAX,			\
+	    .answer_bound = UINT32_MAX }
+
 #endif /* !SMLM_BUS_H */

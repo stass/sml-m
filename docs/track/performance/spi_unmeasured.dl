@@ -12,6 +12,10 @@ item(id: :spi_unmeasured, title: "What an SPI bus costs is computed, not measure
   idea(name: :spi_send_without_take, claim: "An exchange that only sends and needs no take of its answer saves a third of the steps between two pieces of a run; settled by the same measurement with the take left out by hand",
        verdict: :untested, evidence: "").
   body(text: """
+    The driver has been cut since the runs at f02c79e7e: the controller and what never changes of its two
+    channels are set up once, when a part is configured, and a start writes the rest, which
+    takes 559 bytes of data and code of the bus's own files where it took 886. A run of rp2040_spi_bus,
+    rp2040_spi_wire and rp2040_seed_turn_never_reports on a Pico WH is owed for that.
     Design 38, "Costs" and "How an exchange ends", and design 23 state these as computed or
     taken. The first is measured in the links. The second and the
     third are measured on a Pico WH. At 15.6 MHz a room each way takes 351.4 us in modes 0 and 2, of

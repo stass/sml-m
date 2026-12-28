@@ -134,16 +134,20 @@ endfunction()
 
 # smlm_once_code(<firmware> MCPU <cpu> VECTORS <symbol> CODE <section>,...
 #     [INTERRUPTS <entry>,<table>] [BOUNDARIES <symbol>,...] RUNNING <function>,... [SPARED <prefix>,...]
-#     WRITE <file> WRITE_CONSTANTS <file>)
+#     [CONSTANTS <section>,...] WRITE <file> WRITE_CONSTANTS <file>)
 # Writes the parts of the memory script that place the code that runs once and the
-# constants that only such code reads (once_code.rb), from a firmware whose link writes <its file>.map and places all
-# its code in RAM.
+# constants that only such code reads, or that only the sections CONSTANTS hold, which
+# every link leaves in flash (once_code.rb), from a firmware whose link writes
+# <its file>.map and places all its code in RAM.
 function(smlm_once_code firmware)
 	cmake_parse_arguments(PARSE_ARGV 1 arg ""
-	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;WRITE;WRITE_CONSTANTS" "")
+	    "MCPU;VECTORS;INTERRUPTS;CODE;BOUNDARIES;RUNNING;SPARED;CONSTANTS;WRITE;WRITE_CONSTANTS" "")
 	smlm_stack_ir(smlmicro)
 	target_link_options(${firmware} PRIVATE -Wl,--emit-relocs)
 	smlm_firmware_arguments(arguments)
+	if(arg_CONSTANTS)
+		list(APPEND arguments --constants ${arg_CONSTANTS})
+	endif()
 	add_custom_command(OUTPUT ${arg_WRITE} ${arg_WRITE_CONSTANTS}
 	    COMMAND ${SMLM_RUBY} ${smlm_stack_bound_dir}/once_code.rb
 	        ${arguments} --map $<TARGET_FILE:${firmware}>.map

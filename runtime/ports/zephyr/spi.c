@@ -152,10 +152,10 @@ spi_unlock(smlm_bus_t *unit, uint32_t before)
 }
 
 static const smlm_bus_driver_t driver = { .start = spi_start,
-	.abort = smlm_spi_no_abort, .alarm = smlm_spi_no_alarm, .lock = spi_lock,
+	.abort = smlm_bus_no_abort, .alarm = smlm_bus_no_alarm, .lock = spi_lock,
 	.unlock = spi_unlock };
 
-smlm_bus_t smlm_zephyr_spi_unit = SMLM_SPI_UNIT(&driver);
+smlm_bus_t smlm_zephyr_spi_unit = SMLM_BUS_UNTIMED(&driver);
 
 /*
  * The controller's handler: a turn is to begin, or a move may have ended.  An interrupt
