@@ -1,7 +1,7 @@
 item(id: :settings_library_needs_flash_store, title: "A lamp cannot keep its color without power", severity: :medium) {
   tag(name: :design).
   tag(name: :question).
-  asks(question: "When does the store reach a board's own flash: after 0.1 as the plan has it, or beside 0.1 with the nRF54L15 first (plan V1.1 and V1.4, a row of size S and one of size M, behind M9c.6's four parts on a host and gate G8b)? Recommended: after 0.1, and the nRF54L15 first when it starts.").
+  asks(question: "Does the whole store, its host part too, come after 0.1? The boards follow 0.1 by the plan already; what is left in 0.1 is a store that only a program on a computer could use. Recommended: yes.").
   body(text: """
     Design 37's lamp over Bluetooth keeps its color while the phone is away and loses it with the
     power. Design 42 designs the store: a record is a device that keeps a few bytes, a program
@@ -28,8 +28,11 @@ item(id: :settings_library_needs_flash_store, title: "A lamp cannot keep its col
                RP2350, each with its own design change and checkpoint.
 
     Options.
+    (0) All of it after 0.1, M9c.6 too: 0.1 promises no kept value anywhere. Recommended since
+        the second review (store_promise_before_code): what is open is the promise itself, a
+        program on a computer has files, and hobbyists gain nothing from the host part alone.
     (1) After 0.1, as the plan has it: 0.1's lamp forgets its color, and the guide says so.
-        Recommended. Three contracts are open (design 42, "Three contracts to settle before
+        Three contracts are open (design 42, "Three contracts to settle before
         any board"), what a power cut leaves on each part is unmeasured, and design 20 names
         the store's interface as the first thing to cut if 0.1 slips.
     (2) Beside 0.1 and no part of it, as E1, P1 and J1 run: V1.1 and V1.4 start once M9c.6
