@@ -1,10 +1,15 @@
-item(id: :uart_pad_dips_between_engines, title: "A serial line's sending pad goes low for a moment where the next engine takes it again", severity: :low) {
+item(id: :uart_pad_dips_between_engines, title: "A byte that nobody sent is heard over a wire at fast speeds, by a sending pad that fell between two engines or by another cause", severity: :low) {
   body(text: """
-    The first half that an engine configures puts the UART's old pads at rest
-    (runtime/ports/rp2/uart.c, free_pads), and a pad at rest has its pull-down on. A pad that
-    sends for this engine too is low from there until its own configuration claims it, which a
-    far end can take for a start bit and a byte. Read from the code, not measured; a power-up
-    does the same. The ready-made firmware makes one engine in a start and does not reach it.
-    Released with the pull-up on, the pad would stay at the level of a silent line.
-    """).
+    Seen on a Pico WH with GP0 wired to GP1, 28 December 2026, built at 452fc22a7: one byte
+    more than was sent at 921,600 baud in two runs of five, and in every run that came to
+    2,000,000 or 4,000,000; at 460,800 and slower in none. In the failed runs every byte
+    was unequal, so the false one came first.
+    The driver keeps a pad's pull-up on between two engines now, where a pull-down let it fall
+    (runtime/ports/rp2/uart.c; seed PAD_FALLS on the host, on QEMU and as a board's firmware).
+    Not reached by the driver: a pad is low from the chip's reset to its first
+    configuration. The ready-made firmware makes one engine in a start, so of the two it
+    meets that one alone, at a power-up and at each new program; only a pull-up on the board
+    could hold the line there.
+  """).
+  idea(name: :pad_fall_is_the_false_byte, claim: "The false byte is the pad's fall between two engines, half a bit being 0.54 us at 921,600 baud and 1.1 us at 460,800. Settled on the board with the wire: rp2040_seed_pad_falls, which has the fall, hears a byte before anything is sent, and rp2040_serial_wire does not in ten runs", verdict: :untested, evidence: "Against it: the overrun's case has the same configuration at 1,000,000 baud, 0.5 us for half a bit, and passed in all five runs, where such a byte would have failed it").
 }

@@ -163,6 +163,21 @@ silence(int64_t baud)
 	return (2000 + (uint64_t)(100 * SMLM_RP2_TICK_HZ / baud));
 }
 
+/*
+ * A new engine's line is silent until its writer sends: a pad that fell as the
+ * halves were configured would be heard as a byte here, at a fast speed.
+ */
+static bool
+stays_silent(int64_t baud)
+{
+	take_all(silence(baud));
+	if (taken == 0 && lost == 0)
+		return (true);
+	smlm_port_test_value(CASE, "baud", (uint32_t)baud);
+	return (smlm_port_test_fail(CASE, "heard before a byte was sent",
+	    taken << 8 | lost));
+}
+
 static bool
 test_speed(int64_t baud)
 {
@@ -170,6 +185,8 @@ test_speed(int64_t baud)
 
 	if (!configure(baud))
 		return (smlm_port_test_fail(CASE, "not quiet before", (uint32_t)baud));
+	if (!stays_silent(baud))
+		return (false);
 	while (sent < all) {
 		smlm_rp2_feed();
 		(void)serial_test_send(all - sent);
@@ -177,6 +194,10 @@ test_speed(int64_t baud)
 	}
 	take_all(silence(baud));
 	smlm_port_test_value(CASE, "baud", (uint32_t)baud);
+	/* Seen only where fewer bytes were lost than nobody sent. */
+	if (taken + lost > all)
+		return (smlm_port_test_fail(CASE, "more bytes than were sent",
+		    taken + lost - all));
 	smlm_port_test_value(CASE, "bytes lost", all - taken);
 	if (baud <= LOSES_NOTHING && (taken != all || wrong > 0))
 		return (smlm_port_test_fail(CASE, "bytes lost or wrong", lost + wrong));
@@ -215,7 +236,7 @@ test_overrun(void)
 	const uint32_t count = QUEUE + 1;
 	uint32_t before;
 
-	if (!configure(BAUD))
+	if (!configure(BAUD) || !stays_silent(BAUD))
 		return (false);
 	before = save_and_disable_interrupts();
 	(void)serial_test_send(count);

@@ -38,11 +38,18 @@ static struct {
 	uart_model_t	uarts[SMLM_CHIP_UARTS];
 	uint64_t	now;
 	uint64_t	alarm;
-	uint32_t	pads;
+	uint32_t	pads;		/* that are a UART's half */
+	uint32_t	pulled_up;
+	uint32_t	high;		/* and those that fell from there */
+	uint32_t	fell;
 	bool		alarm_line;
 	bool		masked;		/* by the driver or as a handler runs */
 	bool		held;		/* by the test */
 } model;
+
+/* The pads of the chip that receive, by their UART, and those that send. */
+static const uint32_t receiving[SMLM_CHIP_UARTS] = { 0x20022002, 0x02200220 };
+static const uint32_t sending[SMLM_CHIP_UARTS] = { 0x10011001, 0x01100110 };
 
 /* What the driver never does ends the test. */
 static void
@@ -170,15 +177,36 @@ smlm_rp2_now_us(void)
 
 /* ---------------------------------------------------------------- the block */
 
+/*
+ * The levels of the pads, behind each step that may change one.  A pad that
+ * sends has its UART's, high but in the UART's reset; any other has its pull's.
+ */
+static void
+see_levels(void)
+{
+	uint32_t high = model.pulled_up;
+
+	for (uint32_t uart = 0; uart < SMLM_CHIP_UARTS; uart++) {
+		const uint32_t driven = model.pads & sending[uart];
+
+		high = model.uarts[uart].begun ? high | driven : high & ~driven;
+	}
+	model.fell |= model.high & ~high;
+	model.high = high;
+}
+
 void
 uart_block_begin(uint32_t uart, uint32_t divider)
 {
 	const uart_model_state_t told = model.uarts[uart].told;
 
+	model.uarts[uart].begun = false;
+	see_levels();
 	require(divider == 1 || (divider >= 64 && divider < 65536 * 64));
 	model.uarts[uart] = (uart_model_t){ .begun = true, .told = told };
 	model.uarts[uart].told.begun++;
 	model.uarts[uart].told.divider = divider;
+	see_levels();
 }
 
 void
@@ -194,21 +222,34 @@ uart_block_transmit(uint32_t uart)
 }
 
 void
-uart_block_claim(uint32_t pad)
+uart_block_pull_up(uint32_t pad)
+{
+	model.pulled_up |= 1u << pad;
+	see_levels();
+}
+
+void
+uart_block_give(uint32_t pad)
 {
 	model.pads |= 1u << pad;
+	see_levels();
 }
 
 bool
-uart_block_claimed(uint32_t pad)
+uart_block_given(uint32_t pad)
 {
 	return ((model.pads >> pad & 1) != 0);
 }
 
 void
-uart_block_release(uint32_t pad)
+uart_block_let_go(uint32_t pad)
 {
 	model.pads &= ~(1u << pad);
+#ifdef SMLM_RP2_SEED_PAD_FALLS
+	/* Seeded fault: a pad between two engines is pulled down. */
+	model.pulled_up &= ~(1u << pad);
+#endif
+	see_levels();
 }
 
 void
@@ -330,6 +371,18 @@ uart_model_pads(void)
 	return (model.pads);
 }
 
+uint32_t
+uart_model_high(void)
+{
+	return (model.high);
+}
+
+uint32_t
+uart_model_fell(void)
+{
+	return (model.fell);
+}
+
 bool
 uart_model_quiet(void)
 {
@@ -348,8 +401,6 @@ uart_model_mask(bool masked)
 void
 uart_model_arrive(uint32_t uart, uint8_t byte, uint32_t marks)
 {
-	/* The pads of the chip that receive, by their UART. */
-	static const uint32_t receiving[SMLM_CHIP_UARTS] = { 0x20022002, 0x02200220 };
 	uart_model_t *const u = &model.uarts[uart];
 
 	if (!u->begun || !u->receives ||

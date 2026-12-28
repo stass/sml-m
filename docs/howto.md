@@ -4418,7 +4418,7 @@ Run from repo root.
   name one of these drivers: a name there links it into every firmware (`rp2*_ready_without_KIND.elf.memory` refuses). `smlm_rp2_quiesce` ends reception; a transfer turns the
   UART's line off at its end, `smlm_rp2_quiet` waits for it. Host test `rp2_uart`
   (seeds `rp2_uart_seed_*`); board firmwares `rp2040_serial_line` (UART's own loop, no
-  wire), `rp2040_serial_wire` (GP0 to GP1). Example `examples/gps`; its parser on a desk: `desk.rb`.
+  wire), `rp2040_serial_wire` (GP0 to GP1; its seed `rp2040_seed_pad_falls` has to fail there); pads' registers on QEMU: `rp2350/test_uart_block.c`. Example `examples/gps`; its parser on a desk: `desk.rb`.
 * **SPI on RP2040 and RP2350** (design 23 "Devices", 35): controller `ports/rp2/spi.c` (one bus per firmware) over
   `spi_block.h` (PL022, DMA channels 5 + 6, line `DMA_IRQ_1`; host model `spi_model.{h,c}` in its place), pads +
   entry + figures `spi_pads.h`; a `board_*.c` lists its bus once, `SPI_BUS(ROW)` (clock, out, in; a pad in the

@@ -571,12 +571,15 @@ set_target_properties(rp2040_i2c_times rp2040_i2c_times_400
     rp2040_seed_short_high PROPERTIES SMLM_ARENA_BYTES 65536)
 
 # The serial lines of the Pico, from GP0 to GP1: through the UART's own loop with nothing
-# wired, and over a wire between the two.
+# wired, and over a wire between the two; and a seed, whose pads fall between two engines,
+# so that over the wire a byte is heard that nobody sent.
 smlm_rp2040_port_test(serial_line "test_serial_line.c;board_pico.c" engine)
 smlm_rp2040_port_test(serial_wire "test_serial_line.c;board_pico.c" engine
     SMLM_RP2_SERIAL_WIRE)
-set_target_properties(rp2040_serial_line rp2040_serial_wire PROPERTIES
-    SMLM_ARENA_BYTES 98304)
+smlm_rp2040_port_test(seed_pad_falls "test_serial_line.c;board_pico.c;uart.c" engine
+    SMLM_RP2_SERIAL_WIRE SMLM_RP2_SEED_PAD_FALLS)
+set_target_properties(rp2040_serial_line rp2040_serial_wire rp2040_seed_pad_falls
+    PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The SPI bus of the Pico: with nothing wired, and over a wire from GP19 to GP16; and a seed
 # whose turn is never reported, by which the port's feed forces the reset.

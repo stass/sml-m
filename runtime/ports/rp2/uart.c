@@ -365,7 +365,22 @@ static_assert(UART_BLOCK_CLOCK_HZ / 16 >= SMLM_KINDS_GREATEST_Stream_reader_baud
     UART_BLOCK_CLOCK_HZ / 16 / 65535 < SMLM_KINDS_LEAST_Stream_reader_baud,
     "a divider for each speed");
 
-/* The first half of an engine takes the UART from the pads that one before had. */
+/*
+ * A silent line is high, and the far end takes a low of half a bit for a byte.
+ * So a pad has its pull-up before the UART drives it, and keeps it behind the
+ * UART: the line stays high while the pad goes from one engine to the next.
+ */
+static void
+claim(uint32_t pad)
+{
+	uart_block_pull_up(pad);
+	uart_block_give(pad);
+}
+
+/*
+ * The first half of an engine takes the UART from the pads that one before had:
+ * one that was left would hold the line high for the receiver, and send too.
+ */
 static void
 free_pads(uint32_t uart)
 {
@@ -375,8 +390,8 @@ free_pads(uint32_t uart)
 	/* Left out by a seeded fault: the UART hears its old pad, and sends there. */
 	for (uint32_t pad = 0; pad < SMLM_CHIP_PADS; pad++)
 		if (SMLM_CHIP_HAS_UART(pad) && SMLM_RP2_UART_OF(pad) == uart &&
-		    uart_block_claimed(pad))
-			uart_block_release(pad);
+		    uart_block_given(pad))
+			uart_block_let_go(pad);
 #endif
 }
 
@@ -388,7 +403,7 @@ smlm_rp2_serial_reader_configure(void *state, smlm_ready_t *ready, void *storage
 	smlm_rp2_serial_pad_t *const pad = state;
 
 	free_pads(SMLM_RP2_UART_OF(pad->pad));
-	uart_block_claim(pad->pad);
+	claim(pad->pad);
 	smlm_serial_reader_configure(&pad->half, ready, storage, parameters, strings,
 	    end);
 }
@@ -402,5 +417,5 @@ smlm_rp2_serial_writer_configure(void *state, smlm_ready_t *ready, void *storage
 	free_pads(SMLM_RP2_UART_OF(pad->pad));
 	smlm_serial_writer_configure(&pad->half, ready, storage, parameters, strings,
 	    end);
-	uart_block_claim(pad->pad);
+	claim(pad->pad);
 }

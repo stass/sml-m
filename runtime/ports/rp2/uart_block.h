@@ -98,35 +98,43 @@ uart_block_transmit(uint32_t uart)
 	hw_set_bits(&uart_block_registers(uart)->cr, UART_UARTCR_TXE_BITS);
 }
 
-/* The pad becomes its half's, with its pull-up on. */
+/* The pad's pull-up is on, and its input is read. */
 static inline void
-uart_block_claim(uint32_t pad)
+uart_block_pull_up(uint32_t pad)
 {
 	pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_IE_BITS |
 	    PADS_BANK0_GPIO0_SCHMITT_BITS | PADS_BANK0_GPIO0_PUE_BITS |
 	    PADS_BANK0_GPIO0_DRIVE_VALUE_4MA << PADS_BANK0_GPIO0_DRIVE_LSB;
+}
+
+/* The pad becomes its half's. */
+static inline void
+uart_block_give(uint32_t pad)
+{
 	io_bank0_hw->io[pad].ctrl = SMLM_CHIP_UART_FUNCTION(pad) <<
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
 }
 
 /*
- * Whether the pad is still a UART's half, as an engine before left it; and the pad at
- * rest, of no function.  A receiver hears every pad that is given to it, so one that
- * was left would hold the line high for the next.
+ * Whether the pad is a UART's half; and the pad of no function, which nothing
+ * drives and whose pull stays.  A receiver hears every pad that is given to it.
  */
 static inline bool
-uart_block_claimed(uint32_t pad)
+uart_block_given(uint32_t pad)
 {
 	return ((io_bank0_hw->io[pad].ctrl & IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS) >>
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB == SMLM_CHIP_UART_FUNCTION(pad));
 }
 
 static inline void
-uart_block_release(uint32_t pad)
+uart_block_let_go(uint32_t pad)
 {
 	io_bank0_hw->io[pad].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_NULL <<
 	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
+#ifdef SMLM_RP2_SEED_PAD_FALLS
+	/* Seeded fault: a pad between two engines is pulled down. */
 	pads_bank0_hw->io[pad] = SMLM_CHIP_PAD_REST;
+#endif
 }
 
 /* Bytes that arrive interrupt, a few of them once the line falls silent; or none do. */

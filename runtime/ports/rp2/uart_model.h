@@ -33,9 +33,10 @@
 void		uart_block_begin(uint32_t uart, uint32_t divider);
 void		uart_block_receive(uint32_t uart);
 void		uart_block_transmit(uint32_t uart);
-void		uart_block_claim(uint32_t pad);
-bool		uart_block_claimed(uint32_t pad);
-void		uart_block_release(uint32_t pad);
+void		uart_block_pull_up(uint32_t pad);
+void		uart_block_give(uint32_t pad);
+bool		uart_block_given(uint32_t pad);
+void		uart_block_let_go(uint32_t pad);
 void		uart_block_listen(uint32_t uart, bool listens);
 void		uart_block_ask_on(uint32_t uart, bool more);
 bool		uart_block_arrived(uint32_t uart);
@@ -77,6 +78,12 @@ void			uart_model_reset(void);
 uart_model_state_t	uart_model_state(uint32_t uart);
 /* The pads that are a UART's half, each a bit. */
 uint32_t		uart_model_pads(void);
+/*
+ * The pads whose level is high, but for the bytes that they carry; and those
+ * that fell from it since the reset, for however short a time.
+ */
+uint32_t		uart_model_high(void);
+uint32_t		uart_model_fell(void);
 /* Whether every line is off and no alarm is set. */
 bool			uart_model_quiet(void);
 

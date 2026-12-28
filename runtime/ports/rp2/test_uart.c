@@ -567,6 +567,48 @@ test_other_pads(smlm_unit_t *unit)
 	give_up(&lines[1]);
 }
 
+/*
+ * A silent line is high at every step, from its first configuration on: as its
+ * engine ends amid a transfer, as the next takes the same pads in either order,
+ * and where the next has the UART on another pad.
+ */
+static void
+test_level(smlm_unit_t *unit)
+{
+	static const smlm_rp2_serial_pad_t transmits = {
+	    .half = { &smlm_rp2_uarts[0], SMLM_RP2_SERIAL_ROOM }, .pad = 16 };
+	const uint32_t both = 1u << 12 | 1u << 1;
+	line_t *const l = &lines[0];
+
+	uart_model_reset();
+	SMLM_CHECK_EQ(unit, uart_model_high(), 0);
+	renew_reader(l, DROP_INPUT);
+	SMLM_CHECK_EQ(unit, uart_model_high(), 1u << 1);
+	renew_writer(l, DRAIN);
+	SMLM_CHECK_EQ(unit, uart_model_high(), both);
+	send_numbers(unit, l, 40);
+	give_up(l);
+	SMLM_CHECK_EQ(unit, uart_model_high(), both);
+
+	begin(l, DRAIN);
+	SMLM_CHECK_EQ(unit, uart_model_high(), both);
+	SMLM_CHECK_EQ(unit, uart_model_fell(), 0);
+	give_up(l);
+	renew_writer(l, DRAIN);
+	SMLM_CHECK_EQ(unit, uart_model_high(), both);
+	renew_reader(l, DROP_INPUT);
+	SMLM_CHECK_EQ(unit, uart_model_fell(), 0);
+	give_up(l);
+
+	memset(&l->writer, 0, sizeof(l->writer));
+	smlm_rp2_serial_writer_configure((void *)(uintptr_t)&transmits,
+	    writers[0].ready, &l->writer, l->speed, NULL, DRAIN);
+	SMLM_CHECK_EQ(unit, uart_model_pads(), 1u << 16);
+	SMLM_CHECK_EQ(unit, uart_model_high(), 1u << 16 | both);
+	SMLM_CHECK_EQ(unit, uart_model_fell(), 0);
+	give_up(l);
+}
+
 /* ------------------------------------------------------- the drivers' alarm */
 
 static void
@@ -620,6 +662,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_dropped),
 	SMLM_UNIT_CASE(test_given_up),
 	SMLM_UNIT_CASE(test_other_pads),
+	SMLM_UNIT_CASE(test_level),
 	SMLM_UNIT_CASE(test_shared_alarm),
 };
 
