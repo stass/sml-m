@@ -43,15 +43,17 @@ M0 in progress (repo + skeletons). Today:
   qs: `spi_names`, `spi_rp2040_memory`, `spi_parts_unverified`.
 * Timed pulses (design 43, plan W3; none of the kind built): kind `Pulse.line` over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
-  `pulse` us, then up to `count` (<= 96) times back; `Pulse.answer` = a take of u16le
-  microseconds, the line's pad low, high, low in turn from the pulse's start. A turn
-  ends at `count` or 65,535 us by the recorder's own count: no deadline, no abort,
-  `finish`. Pads `line` (pull up; pulled low or let go, read throughout; input +
-  output entries) + `trigger` (driven high for the pulse; may be left out); both rules
-  in design 13, not in `spec/image`/`spec/budget` yet. Parts = libraries `hcsr04`,
-  `dht22`, `dht11`; a remote control's receiver and one wire are not carried
+  `pulse` us (<= 65,531), then up to `count` (<= 84) times back; `Pulse.answer` = a
+  take of u16le microseconds, the line's pad low, high, low in turn from the pulse's
+  start. A turn ends at `count` or 65,535 us by the recorder's own count: no deadline,
+  no abort, `finish`; all of a turn settled before its report, in which the next may
+  start. Pads `line` (pull up; pulled low or let go, read throughout; input + output
+  entries, both among those a request may name) + `trigger` (driven high for the
+  pulse; may be left out); both rules in design 13, not in `spec/image`/`spec/budget`
+  yet. Parts = libraries `hcsr04`, `dht22`, `dht11`, which take + drop an outcome left
+  before their own exchange; a remote control's receiver and one wire are not carried
   (`pulse_left_out`). RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
-  RP2350), never the color LEDs' PIO0. Open: `pulse_names` (owner),
+  RP2350), never the color LEDs' PIO0. Names: the owner's answer (design 20). Open:
   `pulse_unmeasured` (W3.1 first), `pulse_recorder_beside_a_radio`,
   `pulse_parts_unverified`, `pulse_specs_lag`.
 * Libraries (design 37; plan L1): layers = kind / Basis / library

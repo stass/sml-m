@@ -1,6 +1,6 @@
 item(id: :pulse_parts_unverified, title: "Facts of the pulse parts that rest on less than a maker's sheet", severity: :low) {
   body(text: """
-    Design 43 holds an HC-SR04, a DHT22 and a DHT11 to their makers' documents. Three things
+    Design 43 holds an HC-SR04, a DHT22 and a DHT11 to their makers' documents. Five things
     rest on less.
     The HC-SR04's document does not say what the echo does when no sound returns, and copies
     of the part differ; the library promises no distance and no time for it beyond a turn.
@@ -10,8 +10,18 @@ item(id: :pulse_parts_unverified, title: "Facts of the pulse parts that rest on 
     50 us.
     The DHT11's document was read in two editions, each in a reseller's copy, since no
     address of the maker's was found. They differ on the start: no less than 18 ms in one,
-    the AM2302's words, at least 1 to 10 ms, in the other. The library sends 20 ms, which
-    both allow, as MicroPython sends 18 ms to both sensors.
+    the AM2302's words, at least 1 to 10 ms, in the other, which do not say whether 10 ms is
+    a most. The library sends 20 ms, above the one least that is stated; that a part of the
+    other edition takes it is not verified, though MicroPython sends 18 ms to both sensors.
+    Both editions say that the second and the fourth byte of a DHT11's reply are 0, and one
+    states its range, 20 to 90 % and 0 to 50 C. The library holds a reply to both, so that
+    a DHT22's reply is no reading for it. Whether every DHT11 that is sold keeps them was
+    not read anywhere: a part that sends tenths in its fourth byte, or that reads under
+    20 % in dry air, would be answered Unexpected.
+    The divider at an HC-SR04's echo must keep both levels of the pad's input with the pull
+    on, with 8.2 kOhm or less to ground for the RP2350's revision A2 (design 35); the
+    sheet draws none, and the pad's level with the echo unplugged, at rest and driven is
+    recorded with the first distance, in W3.5.
     Each is settled by plan row W3.8, where each sensor's times on a board are recorded
     beside its sheet's, and W3.5 for the echo; what stays open is said on the part's page.
     An HX711 may fit the kind, its clock on the trigger and its data on the line; nobody

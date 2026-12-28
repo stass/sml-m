@@ -37,7 +37,7 @@ item(id: :pulse_left_out, title: "What the kind for timed pulses does not carry"
     counting that never ends, a knob's two contacts or a wheel's pulses, a kind of its own;
     a pin that is driven high and then listened to, a sonar with one pin; a DS18B20 that is
     fed through its data line, and several on one wire; and a key of the line for a room of
-    another size than the kind's 96 times, which costs a sonar 188 bytes that it does not
+    another size than the kind's 84 times, which costs a sonar 164 bytes that it does not
     use.
   """).
   idea(name: :receiver_with_a_recorder_to_itself, claim: "A line that listens without end on a recorder that it has to itself, which cuts what the pin does into frames at each rest of 15 ms or more and keeps whole frames in a ring of its room until they are taken, gives a program every code of a held NEC key, the first with its bits, while the program is kept from running for 200 ms and another line is asked ten times a second; settled on an RP2040 by a second pin that plays a thousand codes with the times of Vishay's document 80071, counting the codes taken against those played.",

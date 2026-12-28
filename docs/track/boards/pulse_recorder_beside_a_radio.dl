@@ -24,12 +24,12 @@ item(id: :pulse_recorder_beside_a_radio, title: "Whether Nordic's chips can reco
     the timer keeps only the last count. A recorder needs its own count of events at which
     it stops and answers Lost.
     A recorder without a handler, a serial block's receiver that samples the pin into
-    memory, needs 8,192 bytes for one turn at a microsecond a bit, against a room of 192,
+    memory, needs 8,192 bytes for one turn at a microsecond a bit, against a room of 168,
     and a pass that makes times of the samples.
     Not known besides: what Bluetooth loses beside any of these while the board advertises
     and holds a connection. The nRF52833 and the nRF52840 were not read for this kind.
   """).
-  idea(name: :handler_above_the_radio, claim: "With the recorder's handler above the radio's and stopped at a count of events of its own, bursts of 96 changes 10 us apart cost a board that advertises and holds a connection no advertisement and no connection event, and the recorder loses no change; settled on the nRF54L15-PDK under Zephyr by counting both through a thousand such bursts. It is a route only if design 30 lets the port take a handler.",
+  idea(name: :handler_above_the_radio, claim: "With the recorder's handler above the radio's and stopped at a count of events of its own, bursts of 84 changes 10 us apart cost a board that advertises and holds a connection no advertisement and no connection event, and the recorder loses no change; settled on the nRF54L15-PDK under Zephyr by counting both through a thousand such bursts. It is a route only if design 30 lets the port take a handler.",
        verdict: :untested, evidence: "").
   idea(name: :recorder_without_a_handler, claim: "A serial block's receiver that samples the pin into memory of the recorder's own at a microsecond a bit, with a timer's or a PWM unit's event for the pulse, keeps the kind's figures with no interrupt between a turn's start and its end, and Bluetooth loses nothing beside it; settled on the nRF54L15-PDK by the board's cases of plan row W3.1 on that route, while the board advertises and holds a connection.",
        verdict: :untested, evidence: "").
