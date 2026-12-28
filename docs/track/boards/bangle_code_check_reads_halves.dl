@@ -1,0 +1,14 @@
+item(id: :bangle_code_check_reads_halves, title: "The check of the watch's linked firmware takes halves of two instructions for an address", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    kept_findings of runtime/ports/zephyr/banglejs2_code.rb looks for the addresses of the
+    watchdog and the flash controller in every aligned word at which no instruction begins.
+    Such a word can be the second half of an instruction of four bytes and the one behind it.
+    In a trial link of the ready-made firmware (partition and range widened to 320 KiB, since
+    it does not fit yet) it named "the address of the watchdog stands at 00039DDC": in
+    Zephyr's rp_pu_execute_fsm, a ubfx's second half and ands r1, r0, which is 0x4001. That was
+    its only finding there: one feeder, no writer of flash. To do: pass over a word whose
+    first half an instruction of four bytes covers, with a test that a word of data behind
+    code is still found; before the firmware is held to the check (plan J1.3e).
+    """).
+}
