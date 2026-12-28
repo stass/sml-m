@@ -1,0 +1,10 @@
+item(id: :image_alone_refused_by_numbers, title: "smlm run IMAGE words a board's refusal by the rule's name and a number", severity: :low) {
+  body(text: """
+    A blink built for the pin LED was run as an image, without a project file, on a Pico WH, whose
+    LED hangs on its wireless chip. smlm said: "The board refused the program:
+    request_finds_no_entry, need 0. It has: GP0 GP1 ...". With the project file it names the line
+    and the pin. The image has the name that each need asks for and its field, so say_numbers()
+    in tools/smlm/program_words.c could say that this board has no LED, as say_need() does. What
+    it reads there is of an untrusted image and goes through the same funnel.
+    """).
+}
