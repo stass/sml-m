@@ -235,6 +235,8 @@ Each line of the list begins with what the operating system says, the port or th
 
 Until a board is chosen the command has written nothing to any port and restarted nothing.
 
+The watch of section 40 is on no port. It is looked for over Bluetooth only where `--board` gives a part of its name and fits no board that is attached, and otherwise it is neither looked for nor listed.
+
 **What confirms the choice.** The names of the list were heard on consoles, in lines that carry no check, so a line that was damaged on a wire can read as another board's name. The loader's identity line is sure: a serial loader's carries a check, and a chip's loader gives it from flash. So before anything on a board is changed, on every way to load one, `smlm run` and `smlm stop` hold the loader's name to what the person chose by. Where it does not fit, the command ends with nothing changed and gives the name that the loader said.
 
 - *Over a bridge, by `--board` and a part of a name:* the loader's name has to have that part. What was heard before is not compared with it, so a letter lost there outside that part refuses no board. One lost inside it leaves the board out of those that `--board` fits, and nothing is sent to it.
