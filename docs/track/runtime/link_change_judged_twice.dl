@@ -1,0 +1,12 @@
+item(id: :link_change_judged_twice, title: "The Bluetooth glue judges a change of a link's values that Zephyr's controller has judged already", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    Zephyr's controller ends a link itself for a change to a timeout or a latency that Bluetooth
+    does not allow (subsys/bluetooth/controller/ll_sw/ull_llcp_conn_upd.c lines 199 to 213, 606 to
+    614 and 1296 to 1315), so the callback le_param_updated of the port's glue cannot meet one with
+    that controller, which is the only one in our firmwares. It costs a callback, a seed and a part
+    of the test of links without an end. Removing it takes with it the case in which a sending
+    waits for the phone's buffers while the link is refused: see first whether a link's beginning
+    can meet that too, and if not, whether the driver still needs what serves it.
+  """).
+}
