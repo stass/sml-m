@@ -63,7 +63,8 @@ forbid header_gap if header_field(position: p, name: n), not header_offset(posit
 
 # ---------------------------------------------------------------- the slot's place
 #
-# Per chip: where its flash is mapped, the smallest flash of a supported
+# Per chip: where its flash is mapped, or 0 where a flash address is an
+# offset, as the ESP32-S3's loader takes it; the smallest flash of a supported
 # board, the flash's erase unit and write block, how a unit is erased, where
 # the slot stands and the most bytes of its image. The offsets are from
 # flash_base. The firmware ends at or below the slot.
@@ -87,16 +88,42 @@ chip(name: :nrf52840, flash_base: 0, flash_bytes: 1048576, erase_bytes: 4096,
      erase: :command, write_bytes: 4, slot_offset: 483328, capacity: 262144).
 chip(name: :nrf52833, flash_base: 0, flash_bytes: 524288, erase_bytes: 4096,
      erase: :command, write_bytes: 4, slot_offset: 327680, capacity: 167936).
+chip(name: :esp32s3, flash_base: 0, flash_bytes: 8388608, erase_bytes: 4096,
+     erase: :command, write_bytes: 256, slot_offset: 1048576, capacity: 262144).
 
 # On a chip with a loader of its own the identity line lies in the
 # firmware's flash too: the bytes that the chip fixes at the start of a
 # firmware (on the RP2040 the second-stage loader's 256 and the vector
 # table's 192; on the RP2350 the vector table's 272 and the image definition's
-# 20), and where the line stands.
+# 20; on the ESP32-S3 the boot image's header of 24 and its first segment's of
+# 8), and where the line stands.
 relation identity_place(chip: symbol, start_bytes: integer, identity_offset: integer) lone per chip.
 
 identity_place(chip: :rp2040, start_bytes: 448, identity_offset: 512).
 identity_place(chip: :rp2350, start_bytes: 292, identity_offset: 512).
+identity_place(chip: :esp32s3, start_bytes: 32, identity_offset: 32).
+
+# The chips whose firmware itself gives the slot's flash a place in the address
+# space, a page of the mapping at a time. So the slot begins at a page.
+relation mapped_flash(chip: symbol, page_bytes: integer) lone per chip.
+
+mapped_flash(chip: :esp32s3, page_bytes: 65536).
+
+# How a flash part is read: by how many of its lines.
+relation flash_mode(name: symbol).
+
+flash_mode(name: :dio).  # address and data on two
+flash_mode(name: :qio).  # on four
+
+# The boards with an ESP32-S3, by the name that the identity line gives. The
+# flash is a part of its own beside the chip, so its size and mode are the
+# board's: the chip's loader is told the size, and the boot image is made with
+# both. The slot's place is the chip's, the same on every board. A board has its
+# row when its firmware is made.
+relation esp32s3_board(name: symbol, words: string, flash_bytes: 0x00..0xFFFFFFFF, mode: flash_mode)
+  lone per name, lone per words.
+
+esp32s3_board(name: :emulated, words: "ESP32-S3 in QEMU", flash_bytes: 0x800000, mode: :dio).
 
 # Ranges of a chip's flash that belong to something else: on the nRF54L15
 # the first partitions of Zephyr's map, where the firmware is linked, and
@@ -127,6 +154,7 @@ chip_figure(chip: c, name: "_header_address", value: b + s) if
 chip_figure(chip: c, name: "_image_address", value: b + s + e) if
   chip(name: c, flash_base: b, slot_offset: s, erase_bytes: e).
 chip_figure(chip: c, name: "_capacity", value: k) if chip(name: c, capacity: k).
+chip_figure(chip: c, name: "_page_bytes", value: p) if mapped_flash(chip: c, page_bytes: p).
 
 constant(name: n, value: v) if
   chip_figure(chip: c, name: f, value: v), n = symbol(cat(string(c), f)).
@@ -141,6 +169,11 @@ forbid slot_past_flash if
 forbid slot_over_kept if
   chip(name: c, erase_bytes: e, slot_offset: s, capacity: k), kept_range(chip: c, name: n, offset: o, bytes: b),
   s < o + b, o < s + e + k.
+forbid slot_off_page if
+  mapped_flash(chip: c, page_bytes: p), chip(name: c, slot_offset: s), q = s / p, q * p != s.
+forbid board_flash_short if
+  esp32s3_board(name: n, flash_bytes: b), chip(name: :esp32s3, flash_bytes: f), b < f.
+forbid mapped_chip_unknown if mapped_flash(chip: c), not chip(name: c).
 forbid header_past_unit if layout(name: :header, bytes: b), chip(name: c, erase_bytes: e), b > e.
 forbid unit_not_blocks if chip(name: c, erase_bytes: e, write_bytes: w), q = e / w, q * w != e.
 
@@ -239,6 +272,9 @@ relation state_word(form: form, word: string).
 state_word(form: :app_state, word: w) if app_state(name: n), w = string(n).
 state_word(form: :process_state, word: w) if process_state(name: n), w = string(n).
 
+# A board's name is one that the identity line can carry.
+forbid board_words_long if esp32s3_board(words: w), form(name: :text, most: m), length(w) > m.
+
 forbid number_not_fixed if form(name: f, alphabet: :hex, least: l, most: m), l != m.
 forbid state_word_long if state_word(form: f, word: w), form(name: f, most: m), length(w) > m.
 forbid state_without_words if form(name: f, alphabet: :state), not state_word(form: f).
@@ -271,6 +307,8 @@ line_kind(name: :advertises, tag: "advertises").    # it advertises,
 line_kind(name: :connected, tag: "connected").      # or a phone is connected
 line_kind(name: :outstanding, tag: "outstanding").  # the radio has not taken the last update of the advertisement
 line_kind(name: :close, tag: "end").
+# In place of the slot's state, which is not read then:
+line_kind(name: :unfit, tag: "unfit").  # the board's flash is smaller than this firmware needs
 
 relation field_of(kind: line_kind, position: 1..8, name: symbol, form: form)
   lone per (kind, position), lone per (kind, name).
@@ -393,11 +431,19 @@ state_line(state: :none, kind: :none).
 state_line(state: :foreign, kind: :foreign).
 state_line(state: :present, kind: :present).
 
+# The line that stands in place of the state: of a slot that lies past the end of
+# the flash nothing is read.
+relation unread_line(kind: line_kind) one.
+
+unread_line(kind: :unfit).
+
 relation follow(from: line_kind, to: line_kind).
 
 follow(from: :identity, to: :none).
 follow(from: :identity, to: :foreign).
 follow(from: :identity, to: :present).
+follow(from: :identity, to: :unfit).
+follow(from: :unfit, to: :close).
 follow(from: :none, to: :close).
 follow(from: :foreign, to: :close).
 follow(from: :present, to: :damaged).
@@ -518,7 +564,11 @@ taken_whole(report: r) if said(report: r, kind: k), closing(kind: k), not mispla
 forbid whole_differs if report(id: r, whole: 1), not taken_whole(report: r).
 forbid whole_differs if report(id: r, whole: 0), taken_whole(report: r).
 
-# The second line of every report is the slot's state, and every state has one.
+# The second line of every report is the slot's state, or that it was not read,
+# and every state has a line.
 forbid state_unsaid if slot_state(name: s), not state_line(state: s).
 forbid state_line_out_of_place if state_line(kind: k), opening(kind: o), not follow(from: o, to: k).
-forbid second_line_no_state if opening(kind: o), follow(from: o, to: k), not state_line(kind: k).
+forbid second_line_no_state if
+  opening(kind: o), follow(from: o, to: k), not state_line(kind: k), not unread_line(kind: k).
+forbid unread_line_out_of_place if unread_line(kind: k), opening(kind: o), not follow(from: o, to: k).
+forbid unread_with_state if unread_line(kind: k), follow(from: k, to: b), not closing(kind: b), not of_radio(kind: b).

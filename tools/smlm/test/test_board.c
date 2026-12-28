@@ -1620,6 +1620,10 @@ test_reports(smlm_unit_t *unit)
 	} cases[] = {
 		{ IDENTITY "none\nend\n", BOARD_NO_PROGRAM,
 		    "The board has no program. Run it again.\n" },
+		{ IDENTITY "unfit\nend\n", BOARD_UNFIT,
+		    "The SMLMicro on this board is for a board with more flash, "
+		    "so it starts no program. Install the SMLMicro for this "
+		    "board.\n" },
 		{ IDENTITY "foreign\nend\n", BOARD_UNREADABLE_SLOT,
 		    "The board holds no program that this SMLMicro can read. "
 		    "Run it again.\n" },

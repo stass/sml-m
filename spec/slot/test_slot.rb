@@ -25,18 +25,22 @@ class TestSlot < Minitest::Test
   # The bindings that name what a finding is about, per constraint.
   KEYS = {
     header_gap: %i[n], slot_unaligned: %i[c], capacity_unaligned: %i[c], capacity_empty: %i[c],
-    slot_past_flash: %i[c], slot_over_kept: %i[c n], unit_not_blocks: %i[c], header_past_unit: %i[c], identity_over_start: %i[c], identity_past_unit: %i[c],
+    slot_past_flash: %i[c], slot_over_kept: %i[c n], slot_off_page: %i[c], mapped_chip_unknown: %i[c],
+    board_flash_short: %i[n], board_words_long: %i[w], unit_not_blocks: %i[c], header_past_unit: %i[c], identity_over_start: %i[c], identity_past_unit: %i[c],
     slot_over_identity: %i[c], state_differs: %i[u], state_not_one: %i[u], magic_reads_erased: [],
     present_past_flash: %i[u], whole_differs: %i[r],
     number_not_fixed: %i[f], state_word_long: %i[w], state_without_words: %i[f],
     tag_not_letters: %i[t], field_gap: %i[k p], text_not_last: %i[k], line_bound_short: %i[k],
     line_unreached: %i[k], line_never_closes: %i[k], opening_follows: %i[a], line_after_close: %i[b],
     repeat_unbounded: %i[k], repeat_without_bound: %i[k], state_unsaid: %i[s],
-    state_line_out_of_place: %i[k], second_line_no_state: %i[k], identity_start_long: %i[f]
+    state_line_out_of_place: %i[k], second_line_no_state: %i[k], unread_line_out_of_place: %i[k],
+    unread_with_state: %i[b], identity_start_long: %i[f]
   }.freeze
 
   # The RP2040's rows, but for the figures that a sample changes.
   RP2040 = "flash_bytes: 2097152, erase_bytes: 4096,\n     erase: :command, write_bytes: 256, "
+  # The ESP32-S3's.
+  ESP32S3 = "flash_bytes: 8388608, erase_bytes: 4096,\n     erase: :command, write_bytes: 256, "
   RP2040_LINE = "identity_place(chip: :rp2040, start_bytes: 448, "
 
   # Each rule's sample: the edits of the specification that break it, and
@@ -48,7 +52,17 @@ class TestSlot < Minitest::Test
     capacity_empty: [[["#{RP2040}slot_offset: 1048576, capacity: 262144)", "#{RP2040}slot_offset: 1048576, capacity: 0)"]], [[:capacity_empty, :rp2040]]],
     slot_past_flash: [[["flash_bytes: 2097152", "flash_bytes: 1310720"]], [[:slot_past_flash, :rp2040]]],
     header_past_unit: [[["name: :digest, size: 32", "name: :digest, size: 5000"], ["size: 1..32", "size: 1..5000"]],
-                       %i[nrf52833 nrf52840 nrf54l15 rp2040 rp2350].map { [:header_past_unit, _1] }],
+                       %i[esp32s3 nrf52833 nrf52840 nrf54l15 rp2040 rp2350].map { [:header_past_unit, _1] }],
+    # A flash that ends one unit below the slot's end.
+    slot_past_mapped_flash: [[["flash_bytes: 8388608", "flash_bytes: 1310720"]], [[:slot_past_flash, :esp32s3]]],
+    # One erase unit past a page.
+    slot_off_page: [[["#{ESP32S3}slot_offset: 1048576", "#{ESP32S3}slot_offset: 1052672"]], [[:slot_off_page, :esp32s3]]],
+    # A board whose flash ends one unit below the least that the chip's row asks for.
+    board_flash_short: [[["flash_bytes: 0x800000, mode", "flash_bytes: 0x7FF000, mode"]], [[:board_flash_short, :emulated]]],
+    board_words_long: [[['words: "ESP32-S3 in QEMU"', "words: \"#{"E" * 49}\""]], [[:board_words_long, "E" * 49]]],
+    mapped_chip_unknown: [[["mapped_flash(chip: :esp32s3,", "mapped_flash(chip: :esp32,"]], [[:mapped_chip_unknown, :esp32]]],
+    # Over the first segment's header.
+    identity_over_boot_header: [[["start_bytes: 32, identity_offset: 32", "start_bytes: 32, identity_offset: 24"]], [[:identity_over_start, :esp32s3]]],
     unit_not_blocks: [[["write_bytes: 16,", "write_bytes: 24,"]], [[:unit_not_blocks, :nrf54l15]]],
     slot_over_storage: [[["name: :storage, offset: 1523712", "name: :storage, offset: 1048576"]],
                         [[:slot_over_kept, :nrf54l15, :storage]]],
@@ -69,6 +83,11 @@ class TestSlot < Minitest::Test
     text_not_last: [[["name: :version, form: :name", "name: :version, form: :text"]], [[:text_not_last, :identity]]],
     line_bound_short: [[["name: :line_bytes, value: 128", "name: :line_bytes, value: 100"]],
                        [[:line_bound_short, :identity]]],
+    unread_line_out_of_place: [[["follow(from: :identity, to: :unfit).\n", ""]],
+                               [[:unread_line_out_of_place, :unfit], [:line_unreached, :unfit]]],
+    # A flash too small for the slot, and a program in it all the same.
+    unread_with_state: [[["follow(from: :unfit, to: :close).", "follow(from: :unfit, to: :close).\nfollow(from: :unfit, to: :none)."]],
+                        [[:unread_with_state, :none]]],
     line_unreached: [[["follow(from: :need, to: :holder).\n", ""]], [[:line_unreached, :holder]]],
     identity_start_long: [[["f > 9.", "f > 0."]], [[:identity_start_long, 1]]],
     line_never_closes: [[["follow(from: :more, to: :close).\n", ""]], [[:line_never_closes, :more]]],
@@ -198,6 +217,9 @@ class TestSlot < Minitest::Test
     assert_equal [0xC2000, 0xC3000, 0x40000, 4096, 16],
                  constants.values_at(:nrf54l15_header_address, :nrf54l15_image_address, :nrf54l15_capacity,
                                      :nrf54l15_erase_bytes, :nrf54l15_write_bytes)
+    assert_equal [0x20, 0x100000, 0x101000, 0x40000, 0x1000, 0x10000],
+                 constants.values_at(:esp32s3_identity_address, :esp32s3_header_address, :esp32s3_image_address, :esp32s3_capacity,
+                                     :esp32s3_erase_bytes, :esp32s3_page_bytes)
     assert_equal [0x10000200, 0x10100000, 0x10101000, 0x40000],
                  constants.values_at(:rp2040_identity_address, :rp2040_header_address, :rp2040_image_address, :rp2040_capacity)
   end

@@ -411,6 +411,7 @@ line_after(smlm_ready_report_t *r)
 		return (after_process(r));
 	case SMLM_SLOT_LINE_KIND_NONE:
 	case SMLM_SLOT_LINE_KIND_FOREIGN:
+	case SMLM_SLOT_LINE_KIND_UNFIT:
 	case SMLM_SLOT_LINE_KIND_DAMAGED:
 	case SMLM_SLOT_LINE_KIND_HOLDER:
 	case SMLM_SLOT_LINE_KIND_RESERVED:

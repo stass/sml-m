@@ -248,6 +248,11 @@ test_report_values(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, read_report(&reader, IDENTITY "foreign\nend\n"),
 	    SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, report->slot, SMLM_SLOT_SLOT_STATE_FOREIGN);
+	/* A flash too small for the firmware has no state of the slot, and no program. */
+	SMLM_CHECK_EQ(unit, read_report(&reader, IDENTITY "unfit\nend\n"),
+	    SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK_EQ(unit, report->slot, 0);
+	SMLM_CHECK(unit, !reads_whole(IDENTITY "unfit\nnone\nend\n"));
 	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "damaged\nend\n"),
 	    SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, report->slot, SMLM_SLOT_SLOT_STATE_PRESENT);

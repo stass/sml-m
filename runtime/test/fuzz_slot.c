@@ -191,6 +191,8 @@ smlm_fuzz_slot_write(const smlm_slot_report_t *report,
 		put(&w, "none\n");
 	else if (report->slot == SMLM_SLOT_SLOT_STATE_FOREIGN)
 		put(&w, "foreign\n");
+	else if (report->slot == 0)
+		put(&w, "unfit\n");
 	else
 		put_present(&w, report);
 	/* No line but more says that slots were left out, and never of none. */

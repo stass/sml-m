@@ -5471,7 +5471,9 @@ Run from repo root.
   reader), findings `runtime/test/fuzz/slot/`. New line kind/field: edit
   `spec/slot/slot.dl` (`line_kind`, `field_of`, `follow`), then
   `state_line()` in the reader and the writer in `fuzz_slot.c`; a change
-  of place, capacity or header raises `format`, one of the lines does not. The Bangle.js 2's slot in
+  of place, capacity or header raises `format`, one of the lines does not. ESP32-S3: slot's place =
+  the chip's (`chip`, `mapped_flash`), flash's size + mode = its board's row, `esp32s3_board`, found by
+  the identity line's name (a new board = a row there; the emulated one has the first). The Bangle.js 2's slot in
   RAM, its starts, the button's hold + its console's Bluetooth identifiers: `spec/slot/ram.dl` +
   `console_service.dl` (kept from images by `spec/bluetooth/console.dl`), rendered w/ the tables of the
   two other files by `gen.rb banglejs2 DIR` into that board's OWN `smlm_slot.h` (build: `gen/banglejs2/`, w/ an

@@ -293,6 +293,7 @@ typedef enum board_end {
 	BOARD_BACK_IN_LOADER,
 	BOARD_NO_CONSOLE,	/* its console did not open */
 	BOARD_SILENT,		/* no whole report came */
+	BOARD_UNFIT,		/* its flash is too small for its firmware */
 	BOARD_NO_PROGRAM,
 	BOARD_UNREADABLE_SLOT,
 	BOARD_OTHER_PROGRAM,	/* the digest is not the image's */

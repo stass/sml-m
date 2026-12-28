@@ -417,6 +417,8 @@ restart(board_t *b)
 board_end_t
 board_judge(const board_t *b, const smlm_slot_report_t *report)
 {
+	if (report->slot == 0)
+		return (BOARD_UNFIT);
 	if (b->image == NULL)
 		return (report->slot == SMLM_SLOT_SLOT_STATE_NONE ?
 		    BOARD_CLEARED : BOARD_STILL_HOLDS);

@@ -199,7 +199,9 @@ module Gen
             EnumSource.new(relation: :refusal, name: :name),
             EnumSource.new(relation: :mark_kind, name: :name, key: :value),
             EnumSource.new(relation: :reset_reason, name: :name),
-            EnumSource.new(relation: :start_mode, name: :name)],
+            EnumSource.new(relation: :start_mode, name: :name),
+            EnumSource.new(relation: :flash_mode, name: :name),
+            EnumSource.new(relation: :esp32s3_board, name: :name)],
     layouts: :sized, encoders: true
   )
   # The same tables for the one board whose slot is RAM, a header of its own

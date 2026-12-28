@@ -348,3 +348,16 @@ said(report: :radio_before_a_process, at: 3, kind: :app).
 said(report: :radio_before_a_process, at: 4, kind: :started).
 said(report: :radio_before_a_process, at: 5, kind: :process).
 said(report: :radio_before_a_process, at: 6, kind: :close).
+
+report(id: :flash_too_small, whole: 1).
+said(report: :flash_too_small, at: 1, kind: :identity).
+said(report: :flash_too_small, at: 2, kind: :unfit).
+said(report: :flash_too_small, at: 3, kind: :close).
+
+# Nothing of the slot is read then, so nothing is said of it.
+report(id: :too_small_and_present, whole: 0).
+said(report: :too_small_and_present, at: 1, kind: :identity).
+said(report: :too_small_and_present, at: 2, kind: :unfit).
+said(report: :too_small_and_present, at: 3, kind: :present).
+said(report: :too_small_and_present, at: 4, kind: :app).
+said(report: :too_small_and_present, at: 5, kind: :close).

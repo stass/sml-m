@@ -449,6 +449,9 @@ state_line(smlm_slot_report_t *report, const line_t *line)
 	case SMLM_SLOT_LINE_KIND_OUTSTANDING:
 		report->radio.outstanding = true;
 		return (true);
+	case SMLM_SLOT_LINE_KIND_UNFIT:
+		/* Nothing was read of the slot, so its state stays unsaid. */
+		return (true);
 	case SMLM_SLOT_LINE_KIND_CLOSE:
 		return (true);
 	}

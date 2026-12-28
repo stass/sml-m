@@ -13,6 +13,7 @@ The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cas
 | `header_field`; `layout`, `field`, `header_offset` | The header's fields in order; their offsets and the header's size are derived | "The slot" |
 | `chip`, `chip_figure`, `erase_way` | Where a chip's flash is mapped, the smallest flash of a supported board, the erase unit and how a unit is erased, the write block, and the place of the slot | "The slot" |
 | `identity_place`, `kept_range` | On a chip with a loader of its own, the bytes the chip fixes at a firmware's start and the place of the identity line; the ranges of a chip's flash that belong to the firmware and to Zephyr's storage | "What the firmware says"; design 30, "Flash" |
+| `mapped_flash`; `esp32s3_board`, `flash_mode` | The page by which a firmware gives the slot's flash a place in the address space; the boards with an ESP32-S3 by the name in their identity line, each with its flash's size, which the chip's loader is told, and its mode. The slot's place is the chip's, the size and the mode a board's. The one row is the emulated board's: a board has a row when its firmware is made | Design 33, "Memory", "The slot and the ROM's loader" |
 | `loader_constant`, `serial_chip` | The bytes of a frame, the bounds of a line each way, the report's interval, the load mode's deadline; the chips loaded over their serial port, with the port's rate | "The loader over a serial port" |
 | `loader_alphabet`, `shape`, `word_of`, `loader_line`, `loader_field`, `field_name`, `loader_line_field`, `names_board`, `opens_report`, `loader_longest`, `loader_bound` | The request, the four frames, the loader's three lines and the line that opens the report of a result: their fields, forms and longest length, and the room of the request's reader | "The frames", "One number for a command" |
 | `header_write`, `load_wire` | The header with its fill, in whole write blocks; the characters and the time of the largest load | "The frames", "Costs" |
@@ -23,11 +24,15 @@ The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cas
 | `line_kind`, `field_of`, `line_field`, `longest` | The lines, their fields in order, and the longest line of each kind | "What the firmware says" |
 | `of_radio`, `opens_radio` | The lines of a firmware with a radio, and the two of them that may come first | "What the firmware says"; design 31, "The firmware's part" |
 | `opening`, `closing`, `state_line`, `follow`, `line_order`, `repeated`; `taken_whole` | The order of a report's lines, and what bounds a line that repeats; whether a case's report is whole | "What the firmware says", "At power on" |
+| `unread_line` | The line that stands in place of the slot's state where the board's flash is smaller than the firmware needs, and nothing of the slot is read | Design 33, "The slot and the ROM's loader" |
 
 | Rule | What it refuses |
 |---|---|
 | `header_gap`, `header_past_unit` | A header field with no offset; a header larger than its erase unit |
 | `slot_unaligned`, `capacity_unaligned`, `capacity_empty`, `slot_past_flash` | A slot that is not whole erase units inside the smallest flash |
+| `slot_off_page`, `mapped_chip_unknown` | A slot that does not begin at a page of the mapping, on a chip whose firmware maps it; a mapping of a chip without a row |
+| `board_flash_short`, `board_words_long` | A board with less flash than the smallest that its chip's slot is held inside; a board's name that no identity line can carry |
+| `unread_line_out_of_place`, `unread_with_state` | A report that cannot say that the slot was not read, and one that says so and then what the slot holds |
 | `slot_over_kept`, `unit_not_blocks` | A slot over the firmware's range or the storage partition; an erase unit that is not whole write blocks |
 | `identity_over_start`, `identity_past_unit`, `slot_over_identity` | An identity line over what the chip fixes at the start, past the firmware's first erase unit, or inside the slot |
 | `state_differs`, `state_not_one`, `present_past_flash`, `magic_reads_erased` | A case decided otherwise than it states; a unit of no state or of two; a present header whose image ends past the flash; a magic that erased flash reads as |

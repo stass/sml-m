@@ -420,6 +420,11 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    "reported. ", to);
 		say_unknown(to, o);
 		return;
+	case BOARD_UNFIT:
+		fputs("The SMLMicro on this board is for a board with more flash, "
+		    "so it starts no program. Install the SMLMicro for this "
+		    "board.\n", to);
+		return;
 	case BOARD_NO_PROGRAM:
 		fputs("The board has no program. Run it again.\n", to);
 		return;
