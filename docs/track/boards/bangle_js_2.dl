@@ -51,5 +51,9 @@ item(id: :bangle_js_2, title: "Support for the Bangle.js 2 watch", severity: :lo
     loading has no pairing. One question is with the owner still,
     bangle_package_signed_with_the_makers_key. What only the watch shows is
     bangle_first_contact.
+    The rehearsal on the Dongle (records:measurements/2026-12-27-three-boards-on-the-laptop.md@71e9409):
+    the cases hangs, clock and flash with their seeds, each step as written: a start that hangs
+    ends in the watchdog's reset, the slow clock goes on from any source, and the chip refuses a
+    write and an erase of closed flash. The case button is still to be run, by a person.
     """).
 }
