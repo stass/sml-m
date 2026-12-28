@@ -8,4 +8,5 @@ item(id: :timed_pulse_kind, title: "No kind for pulses timed in and out by micro
     levels and times and records one, by a capture block or a state machine. After 0.1.
     (records:research/2026-12-26-catalog-of-boards-and-parts@98ff62a)
   """).
+  closed(as: :done, note: "Design 43 has the kind Pulse.line, one pulse out and a list of times in, for the HC-SR04, the DHT22 and the DHT11; design 13 has the pad that a line may leave out and the pad that a driver reads; the plan has the rows W3.1 to W3.10. An infrared receiver, a 433 MHz sender and one wire are not carried: pulse_left_out. What waits on the owner: pulse_names. Open beside it: pulse_unmeasured, pulse_recorder_beside_a_radio, pulse_parts_unverified, pulse_specs_lag.").
 }

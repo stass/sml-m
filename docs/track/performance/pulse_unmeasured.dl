@@ -1,0 +1,29 @@
+item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is not assembled and not measured", severity: :medium) {
+  body(text: """
+    Design 43, "What records the changes on each chip", gives the recorder a programmable
+    I/O block of its own and one DMA channel, counted against what the firmware has in use:
+    of the RP2040's two blocks and the RP2350's three, the first has the color LEDs' two
+    state machines and their program of ten instructions (runtime/ports/rp2/color_led.c),
+    and the RP2350's second has the panel; of 12 and 16 DMA channels the color LEDs have
+    two, SPI two and the panel two. The recorder shares nothing with the color LEDs, whose
+    driver loads its program only while no state machine of its block runs and whose two
+    generators use that block's interrupts.
+    Nothing of the recorder exists but a board test that times a wave by a state machine and
+    a DMA channel (runtime/ports/rp2/test_pwm.c). Not shown: that a program which plays a
+    pulse, counts the stretches, and ends at a count of times and at 65,535 us fits the 32
+    instructions of one block; that the end waits for neither the wire nor room in the
+    block's queue of four words, where a push that waits would stop the state machine and
+    one that does not would drop a time, and that a transfer which is still waiting is
+    ended; and that the kind's figures hold while 1,250 cycles of the processor's clock pass
+    in a stretch of 10 us and a strip, SPI and USB work. Plan row W3.1 settles these with the
+    recorder alone, before the kind's driver is written, and W3.5 the bytes in SRAM.
+  """).
+  idea(name: :pulse_figures_on_rp2040, claim: "State machines of one programmable I/O block with one DMA channel play a pulse that is never shorter than asked and at most 4 us longer, and record a pin so that every time is right to within 4 us and every stretch of 10 us or more is recorded, for a whole reply of 96 times and for a turn of 65 ms, also while a strip's frames, SPI and USB work and the handler is delayed; settled by the board's cases of plan row W3.1.",
+       verdict: :untested, evidence: "").
+  idea(name: :pulse_programs_fit_the_block, claim: "The recorder's program fits the 32 instructions of a block that nothing else uses, the second on the RP2040 and the third on the RP2350, with the pulse, the count of stretches, the turn's time and the end in it; settled by assembling it in plan row W3.1.",
+       verdict: :untested, evidence: "").
+  idea(name: :pulse_turn_ends_whatever_the_wire, claim: "A turn ends at its count of times or at 65,535 us with the block stopped, its queue empty and no transfer waiting, on a wire that never changes and on one that changes faster than the queue is emptied, and the turn behind it holds no time of it; settled by the board's cases of plan row W3.1 with a second pin that plays both wires.",
+       verdict: :untested, evidence: "").
+  idea(name: :pulse_sram_on_rp2040, claim: "A program that names no line pays the recorder's code in SRAM, its state and four ready flags, under 1.5 KB together, and no byte of its arena; settled by the link maps of every ready-made firmware with and without the recorder, in plan row W3.5.",
+       verdict: :untested, evidence: "").
+}

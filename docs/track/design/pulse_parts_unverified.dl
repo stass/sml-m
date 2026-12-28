@@ -1,0 +1,20 @@
+item(id: :pulse_parts_unverified, title: "Facts of the pulse parts that rest on less than a maker's sheet", severity: :low) {
+  body(text: """
+    Design 43 holds an HC-SR04, a DHT22 and a DHT11 to their makers' documents. Three things
+    rest on less.
+    The HC-SR04's document does not say what the echo does when no sound returns, and copies
+    of the part differ; the library promises no distance and no time for it beyond a turn.
+    The low that follows a DHT22's last bit stands in its sheet's figures and not in its
+    text. The flow needs it, since the last bit's high ends there: without it a reply has 83
+    times and the library gives no reading. One edition of the DHT11's document states it,
+    50 us.
+    The DHT11's document was read in two editions, each in a reseller's copy, since no
+    address of the maker's was found. They differ on the start: no less than 18 ms in one,
+    the AM2302's words, at least 1 to 10 ms, in the other. The library sends 20 ms, which
+    both allow, as MicroPython sends 18 ms to both sensors.
+    Each is settled by plan row W3.8, where each sensor's times on a board are recorded
+    beside its sheet's, and W3.5 for the echo; what stays open is said on the part's page.
+    An HX711 may fit the kind, its clock on the trigger and its data on the line; nobody
+    designed that.
+  """).
+}

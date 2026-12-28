@@ -1,0 +1,49 @@
+item(id: :pulse_left_out, title: "What the kind for timed pulses does not carry", severity: :low) {
+  body(text: """
+    Design 43, "What it does not carry". The kind sends one pulse and records what follows
+    it for at most 65,535 us. Each of these waits for a part and a person who want it; none
+    has a library, an example or a promise.
+
+    A remote control's receiver speaks unasked, so it needs listening without end, kept over
+    the frames of several turns. What a turn that the program starts cannot give, by Vishay's
+    documents 80071 and 82491: a code of the NEC form is 68 times, the wait, a low of 9 ms,
+    a high of 4.5 ms, 32 pairs and a last low, and lasts 67.5 ms, longer than a turn; no
+    listening of a fixed length holds a whole code that begins anywhere in it; asking for
+    more times than one code has makes a whole code wait for silence, and two codes are 136
+    times, which one answer cannot give apart; a listening that begins within the leader may
+    lose the leader's end, a stretch shorter than a recorder tells; and a held key repeats
+    without its bits in slots of 108 ms, so a program that was kept from running, or a line
+    that waited for another's turn, hears repeats and no code. The least that would carry
+    it is the first idea below; it needs an end that stops a recorder at its holder's end,
+    and a bound on the changes that a chip with an interrupt for each will take.
+
+    One wire, as a DS18B20's, needs many pulses in one turn, a pulse for each bit, so a list
+    of times out beside the list in, and finer figures than the kind owes. What its sheet
+    (Maxim, revision 042208) asks beyond that: times chosen with the recorder's error, since
+    a reset of 480 us played 2 us short is under the sheet's least, as a written 0 of 60 us
+    is, and a read slot opened for 4 us may be missing from a reply and shift every bit
+    behind it; 32 read slots are 65 times out and 64 back, with the last slot's recovery
+    stated, so four bytes do not fit a room of 128; a command that follows a presence pulse
+    must leave the line high for the 480 us of the reset's second half; and the sheet has
+    the read slots follow the command BE at once, so whether two turns, any time apart, may
+    stand between a command and its read slots is not settled. Open above all: when a 0 is
+    sampled. The sheet has the board sample within 15 us of its fall. It does not say that a
+    0 is one unbroken low of at least 15 us, and the length of a recorded low depends on how
+    fast the wire rises. The third idea names what settles it: a recording from a real part.
+
+    Also left out: a carrier, for a remote control's LED, which rests off and is driven in
+    bursts of 38 kHz; a pin that is driven and rests low, the data input of a 433 MHz
+    sender; two pins listened to at once, the clock and the data of a PS/2 keyboard;
+    counting that never ends, a knob's two contacts or a wheel's pulses, a kind of its own;
+    a pin that is driven high and then listened to, a sonar with one pin; a DS18B20 that is
+    fed through its data line, and several on one wire; and a key of the line for a room of
+    another size than the kind's 96 times, which costs a sonar 188 bytes that it does not
+    use.
+  """).
+  idea(name: :receiver_with_a_recorder_to_itself, claim: "A line that listens without end on a recorder that it has to itself, which cuts what the pin does into frames at each rest of 15 ms or more and keeps whole frames in a ring of its room until they are taken, gives a program every code of a held NEC key, the first with its bits, while the program is kept from running for 200 ms and another line is asked ten times a second; settled on an RP2040 by a second pin that plays a thousand codes with the times of Vishay's document 80071, counting the codes taken against those played.",
+       verdict: :untested, evidence: "").
+  idea(name: :one_wire_by_a_list_of_pulses, claim: "A list of times out in one turn, beside the list in, on a recorder that owes times to 2 us and stretches from 4 us, carries a DS18B20's reset, written bytes and read slots within the sheet's least and greatest times when each time is chosen with the recorder's error, a reset of 500 us, a written 0 of 65 us, a read slot opened for 6 us; settled by the times of such lists measured on an RP2040 against the sheet's table of AC characteristics, and by a thousand readings of a real part whose check fails in none.",
+       verdict: :untested, evidence: "").
+  idea(name: :one_wire_zero_is_one_low, claim: "In a read slot a DS18B20 holds a 0 as one unbroken low that reaches at least 15 us behind the board's fall, on wires from a hand's length to three meters with 4.7 kOhm to the supply, so that a recorder of stretches tells a 0 from a 1 by the length of the slot's low alone; settled by a recording of a real part's read slots at a quarter of a microsecond or finer, by a logic analyzer or by the RP2040's block that samples a pin at each cycle, over those wires.",
+       verdict: :untested, evidence: "").
+}

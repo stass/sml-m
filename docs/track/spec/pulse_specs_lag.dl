@@ -1,0 +1,16 @@
+item(id: :pulse_specs_lag, title: "spec/image and spec/budget have neither a pad that a line may leave out nor one that its driver reads", severity: :medium) {
+  tag(name: :spec).
+  needs(on: :spi_specs_lag).
+  body(text: """
+    Design 13, "A parameter that names a pad", has two rules that Pulse.line is the first to
+    use (design 43). A kind may say that its driver also reads a pad, with a pull: the load
+    then finds the pad's entry of Pin.input too and admits the pad only where that entry's
+    range has the pull, so a pad that the board lists as an output alone is refused. And a
+    kind may say that a line may leave a pad out, as Pulse.line says of trigger: the request
+    holds a name of no bytes, the load holds no pad, and a name of no bytes for a pad that
+    must be stated is refused.
+    spec/image has no such forms of a request and spec/budget no such rows; both follow the
+    type pad itself, which they lack too. Plan row W3.2 aligns them for the pad that is
+    read, and W3.6 for the pad that is left out, each before its load is written.
+  """).
+}

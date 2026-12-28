@@ -1,0 +1,52 @@
+item(id: :pulse_names, title: "The names of the surface for timed pulses wait for the owner", severity: :medium) {
+  tag(name: :design).
+  asks(question: "Are these the words for timed pulses? In a program: Pulse.line, Pulse.exchange (line, pulse, count) and Pulse.answer (line, read), with the errors Busy, Range, Empty and Lost. In the project file: the recorder PULSES, and the keys line and trigger. For the parts: Hcsr04.millimeters, Dht22.read and Dht11.read. Recommended: yes.").
+  body(text: """
+    Design 43 recommends one surface, and plan rows W3.3 to W3.8 wait for the answer. What a
+    person writes for a distance and for a room's climate, each a whole program beside its
+    line of [devices]:
+
+    sonar = { at = "PULSES", line = "GP14", trigger = "GP15" }
+    lamp = "GP16"
+      fun run (sonar, lamp) =
+        ( case Hcsr04.millimeters sonar of
+            SOME distance => Pin.set (lamp, distance < 200)
+          | NONE => Pin.set (lamp, false)
+        ; run (sonar, lamp) )
+      fun main ({sonar : Pulse.line, lamp : Pin.output}, _) = run (sonar, lamp)
+
+    climate = { at = "PULSES", line = "GP17" }
+      fun run climate =
+        ( Process.sleep (Time.fromSeconds 5)
+        ; case Dht22.read climate of
+            Ok {temperature, humidity} =>
+              Log.line (Int.toString (Int.quot (temperature, 1000)) ^ " C, " ^ Int.toString (humidity div 1000) ^ " %")
+          | Err Dht22.NoAnswer => Log.line "no sensor answers"
+          | Err Dht22.Unexpected => Log.line "the reading did not check"
+        ; run climate )
+      fun main ({climate : Pulse.line}, _) = run climate
+
+    The names, each with what it says:
+    Pulse.line: the type of a line in a program.
+    Pulse.exchange (line, pulse, count): send one pulse of so many microseconds and ask for
+    so many times back. Pulse.answer (line, read): take the reply. The two words are I2C's
+    and SPI's, and so is what follows an exchange: busy until its answer is taken.
+    Pulse.Exchange.Busy: not now, wait. Pulse.Exchange.Range: no such pulse or count, as
+    Pwm.Set.Range says of a wave. Pulse.Answer.Empty: no reply yet. Pulse.Answer.Lost: the
+    board could not keep the times, as Stream.Take.Lost says of bytes.
+    at = "PULSES": the board's one recorder. line: the pin that the part's data or echo wire
+    is on. trigger: the pin of a part's trigger input, which a DHT leaves out.
+    Hcsr04.millimeters: a distance, or none. Dht22.read and Dht11.read: {temperature,
+    humidity} in thousandths, or design 37's NoAnswer and Unexpected.
+
+    Other names that were weighed. For the structure: Pulses, Timed. For exchange and answer:
+    send and take, or pulse and times, which say more of this kind and hide that the two
+    operations behave as I2C's and SPI's. For line: pin, data, echo, which a sonar's board
+    prints and a DHT's does not. For trigger: drive, out. For the entry: PULSE, RECORDER.
+    For the libraries: Sonar or Distance for Hcsr04, which other parts of that sort would
+    share; Dht for both sensors, with two functions.
+    The price of the recommended form that a person sees: every line says at = "PULSES",
+    where a line of a pin says the pin alone. Design 43, "Alternatives considered", has what
+    an entry for every pin would cost instead.
+  """).
+}
