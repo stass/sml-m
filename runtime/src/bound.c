@@ -25,6 +25,14 @@ static_assert(SMLM_NAME_BYTES_MAX == SMLM_IMAGE_GREATEST_DEVICE_NAME,
 static_assert(SMLM_IMAGE_GREATEST_NEEDS <= UINT8_MAX,
     "a row counts the devices of its process in a byte");
 
+#if defined(SMLM_BOUND_COUNTS_PASSES) || defined(SMLM_BOUND_SEED_WHOLE_BY_ITSELF)
+/* The test's own, which counts the passes over the record. */
+void	smlm_bound_passes(void);
+#define	PASS()	smlm_bound_passes()
+#else
+#define	PASS()	((void)0)
+#endif
+
 /* A device as the rules compare it, whichever part of the record has it. */
 typedef struct {
 	const smlm_device_t	*entry;
@@ -83,12 +91,14 @@ typedef enum {
 	PIN_IN_USE,
 	PLACES_TAKEN,
 	IDENTITY_IN_USE,
+	WHOLE_HAS_OTHER_VALUES,
 } use_t;
 
 static void		 copy_name(smlm_name_t *to, const uint8_t *from,
     uint32_t bytes);
 static bool		 same_name(const smlm_name_t *asked, const char *name);
 static bool		 share_pin(const smlm_unit_t *a, const smlm_unit_t *b);
+static bool		 one_whole(const smlm_unit_t *a, const smlm_unit_t *b);
 static bool		 firmware_uses(const smlm_board_t *board,
     const smlm_unit_t *unit);
 static const smlm_device_t *thing_at(const smlm_board_t *board,
@@ -99,6 +109,9 @@ static bool		 contend(const smlm_board_t *board, const bound_t *a,
     const bound_t *b, meeting_t *at);
 static bool		 at_identity(identity_t *walk);
 static bool		 same_identity(const bound_t *a, const bound_t *b);
+static bool		 same_values(const bound_t *a, const bound_t *b);
+static bool		 whole_differs(const smlm_board_t *board,
+    const bound_t *a, const bound_t *b);
 static bool		 has_strings(const smlm_kind_t *kind);
 static const smlm_board_t *board_of(const smlm_binding_load_t *load);
 static uint32_t		 app_of(const smlm_binding_load_t *load);
@@ -423,20 +436,37 @@ share_pin(const smlm_unit_t *a, const smlm_unit_t *b)
 	return (false);
 }
 
-/* Whether unit is the firmware's own or has a pin of one that is. */
+/* Whether two units, or a unit and itself, are parts of one whole. */
+static bool
+one_whole(const smlm_unit_t *a, const smlm_unit_t *b)
+{
+	return (a->whole != 0 && a->whole == b->whole);
+}
+
+/* Whether unit is the firmware's own, or shares a pin or a whole with one that is. */
 static bool
 firmware_uses(const smlm_board_t *board, const smlm_unit_t *unit)
 {
+	const smlm_unit_t *own;
+
 #ifdef SMLM_BOUND_SEED_FIRMWARE_UNIT
 	/* Seeded fault: an app holds what the firmware uses. */
 	return (board == NULL || unit == NULL);
 #endif
 	if (unit->firmware != 0)
 		return (true);
-	for (uint32_t i = 0; i < board->unit_count; i++)
-		if (board->units[i].firmware != 0 &&
-		    share_pin(&board->units[i], unit))
+	for (uint32_t i = 0; i < board->unit_count; i++) {
+		own = &board->units[i];
+		if (own->firmware == 0)
+			continue;
+		if (share_pin(own, unit))
 			return (true);
+#ifndef SMLM_BOUND_SEED_WHOLE_OF_MARKED_UNIT
+		/* Seeded fault: without this, the mark is its unit's alone. */
+		if (one_whole(own, unit))
+			return (true);
+#endif
+	}
 	return (false);
 }
 
@@ -550,7 +580,8 @@ same_identity(const bound_t *a, const bound_t *b)
 		    a->parameters[x.index] != b->parameters[y.index])
 			return (false);
 		if (sort == SMLM_SORT_STRING) {
-			bytes = (uint32_t)a->parameters[x.index];
+			/* b's own: a may be a binding, which the host can write. */
+			bytes = (uint32_t)b->parameters[y.index];
 #ifndef SMLM_BOUND_SEED_IDENTITY_OF_LENGTH
 			/* Seeded fault: without this, the lengths alone are. */
 			if (__builtin_memcmp(a->strings + x.string,
@@ -566,10 +597,57 @@ same_identity(const bound_t *a, const bound_t *b)
 	}
 }
 
+/*
+ * Whether two devices have the same values: as many, each of one form in both
+ * kinds and equal, a string by its length and its bytes, which lie one string
+ * after another in the order of the parameters.  How many bytes that is, b says: a
+ * request's values are the load's own, and a may be a binding, which the host can
+ * write.
+ */
+static bool
+same_values(const bound_t *a, const bound_t *b)
+{
+	const smlm_kind_t *x = a->entry->kind, *y = b->entry->kind;
+	uint32_t bytes;
+
+	if (x->parameter_count != y->parameter_count)
+		return (false);
+	for (uint32_t i = 0; i < x->parameter_count; i++) {
+#ifndef SMLM_BOUND_SEED_WHOLE_OF_ANY_FORM
+		/* Seeded fault: without this, a length is any number. */
+		if (x->parameters[i].sort != y->parameters[i].sort)
+			return (false);
+#endif
+		if (a->parameters[i] != b->parameters[i])
+			return (false);
+	}
+	bytes = string_bytes(y, b->parameters);
+	return (bytes == 0 ||
+	    __builtin_memcmp(a->strings, b->strings, bytes) == 0);
+}
+
+/* Whether two devices are at parts of one whole and state other values of it. */
+static bool
+whole_differs(const smlm_board_t *board, const bound_t *a, const bound_t *b)
+{
+#ifdef SMLM_BOUND_SEED_WHOLE_OF_TWO_VALUES
+	/* Seeded fault: a whole is configured twice. */
+	return (board == NULL);
+#endif
+#ifdef SMLM_BOUND_SEED_WHOLE_WITHIN_ONE_APP
+	/* Seeded fault: the parts that two apps hold are not compared. */
+	if (a->holder != b->holder)
+		return (false);
+#endif
+	return (one_whole(&board->units[a->entry->unit],
+	    &board->units[b->entry->unit]) && !same_values(a, b));
+}
+
 /* The walk over the record beside the first bindings of the load's policy. */
 static walk_t
 walk_of(const smlm_binding_load_t *load, uint32_t bindings)
 {
+	PASS();
 	return ((walk_t){ .load = load,
 	    .row = smlm_engine_bound(load->engine)->first,
 	    .bindings = bindings });
@@ -642,7 +720,9 @@ places_taken(const smlm_binding_load_t *load, uint32_t bindings,
  * What keeps candidate from being bound beside the record with the first
  * bindings of the policy, with *holder one of those that do, itself among them.
  * *at is what it cannot have, its entry or a pad, and the entry of *holder what
- * is in the way.
+ * is in the way.  The rules are judged in their order: the values of a whole are
+ * compared in the pass that looks for the identity, and one device with this
+ * identity, wherever it stands, comes before the first with other values.
  */
 static use_t
 use_of(const smlm_binding_load_t *load, uint32_t bindings,
@@ -653,6 +733,7 @@ use_of(const smlm_binding_load_t *load, uint32_t bindings,
 	meeting_t meeting;
 	bound_t other;
 	walk_t walk;
+	use_t use = FREE;
 
 	for (uint32_t i = 0; i < things; i++) {
 		*at = thing_at(board, candidate, i);
@@ -691,18 +772,29 @@ use_of(const smlm_binding_load_t *load, uint32_t bindings,
 				return (PLACES_TAKEN);
 			}
 #endif
-#ifdef SMLM_BOUND_SEED_IDENTITY_OF_TWO
-	/* Seeded fault: two devices have one address. */
-	(void)same_identity;
-#else
+#ifdef SMLM_BOUND_SEED_WHOLE_BY_ITSELF
+	/* Seeded fault: the record is passed over once more for a whole. */
 	for (walk = walk_of(load, bindings); next_bound(&walk, &other);)
+		if (whole_differs(board, &other, candidate))
+			break;
+#endif
+	for (walk = walk_of(load, bindings); next_bound(&walk, &other);) {
+#ifdef SMLM_BOUND_SEED_IDENTITY_OF_TWO
+		/* Seeded fault: two devices have one address. */
+		(void)same_identity;
+#else
 		if (other.entry->unit == candidate->entry->unit &&
 		    same_identity(&other, candidate)) {
 			*holder = other;
 			return (IDENTITY_IN_USE);
 		}
 #endif
-	return (FREE);
+		if (use == FREE && whole_differs(board, &other, candidate)) {
+			*holder = other;
+			use = WHOLE_HAS_OTHER_VALUES;
+		}
+	}
+	return (use);
 }
 
 /* Completes *refusal, whose need and names are set. */
@@ -735,6 +827,7 @@ smlm_policy_stands(const smlm_binding_load_t *load,
 		[PIN_IN_USE] = SMLM_RULE_PIN_BOUND_TWICE,
 		[PLACES_TAKEN] = SMLM_RULE_PLACES_EXCEEDED,
 		[IDENTITY_IN_USE] = SMLM_RULE_IDENTITY_BOUND_TWICE,
+		[WHOLE_HAS_OTHER_VALUES] = SMLM_RULE_WHOLE_CONFIGURED_TWICE,
 	};
 	const smlm_board_t *board = board_of(load);
 	const smlm_policy_t *policy = load->policy;
@@ -964,8 +1057,9 @@ bind_by_policy(smlm_binding_load_t *load, const smlm_ask_t *ask,
 		return (false);
 	/*
 	 * The host may have changed them since.  A length bounds a copy, and a
-	 * driver takes a pad for one of the table.  That each pad has one holder
-	 * rests on the host's leaving the policy as it was judged.
+	 * driver takes a pad for one of the table.  That each pad has one holder, and
+	 * a whole one configuration, rests on the host's leaving the policy as it was
+	 * judged.
 	 */
 	if (smlm_device_value_refused(entry, values) != SMLM_NONE ||
 	    !pads_stand(board, ask->kind, values)) {
@@ -1136,6 +1230,8 @@ bind_to_entry(smlm_binding_load_t *load, const smlm_ask_t *ask,
 		[PIN_IN_USE] = SMLM_RULE_REQUESTED_PIN_IN_USE,
 		[PLACES_TAKEN] = SMLM_RULE_REQUESTED_PLACES_TAKEN,
 		[IDENTITY_IN_USE] = SMLM_RULE_REQUESTED_IDENTITY_IN_USE,
+		[WHOLE_HAS_OTHER_VALUES] =
+		    SMLM_RULE_REQUESTED_WHOLE_HAS_OTHER_VALUES,
 	};
 	const smlm_board_t *board = board_of(load);
 	const uint32_t bindings =

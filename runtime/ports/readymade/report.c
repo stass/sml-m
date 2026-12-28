@@ -101,6 +101,8 @@ rule_of(smlm_err err, uint32_t rule)
 		return ("places_exceeded");
 	case SMLM_RULE_IDENTITY_BOUND_TWICE:
 		return ("identity_bound_twice");
+	case SMLM_RULE_WHOLE_CONFIGURED_TWICE:
+		return ("whole_configured_twice");
 	case SMLM_RULE_BINDING_WITHOUT_NEED:
 		return ("binding_without_need");
 	case SMLM_RULE_BINDING_OF_ANOTHER_KIND:
@@ -130,6 +132,8 @@ rule_of(smlm_err err, uint32_t rule)
 		return ("requested_places_taken");
 	case SMLM_RULE_REQUESTED_IDENTITY_IN_USE:
 		return ("requested_identity_in_use");
+	case SMLM_RULE_REQUESTED_WHOLE_HAS_OTHER_VALUES:
+		return ("requested_whole_has_other_values");
 	case SMLM_RULE_UNIT_CHECK_REFUSED:
 		return ("unit_check_refused");
 	}

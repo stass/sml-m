@@ -1,0 +1,11 @@
+item(id: :report_offers_the_firmwares_whole, title: "The report on a missing name offers entries that are the firmware's by a shared pin or whole", severity: :low) {
+  body(text: """
+    name_line (runtime/ports/readymade/report.c) lists the names that the board has for the
+    kind that a request asked for and leaves out the entries of units marked as the
+    firmware's. A unit that shares a pin with one of those, or is a part of a whole that the
+    firmware uses a part of, is the firmware's as well (firmware_uses in
+    runtime/src/bound.c), so the report can offer a name whose request is then refused with
+    the firmware named: the other half of the console's UART, once a table names that whole.
+    Done when both ask one function, with a case of each over a table in test_ready_report.
+    """).
+}

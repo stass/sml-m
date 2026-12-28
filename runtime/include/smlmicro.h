@@ -84,6 +84,7 @@ enum {
 	SMLM_RULE_PIN_BOUND_TWICE,
 	SMLM_RULE_PLACES_EXCEEDED,
 	SMLM_RULE_IDENTITY_BOUND_TWICE,
+	SMLM_RULE_WHOLE_CONFIGURED_TWICE,
 	SMLM_RULE_BINDING_WITHOUT_NEED,
 	SMLM_RULE_BINDING_OF_ANOTHER_KIND,
 	/* The need is a setting, of a kind that admits none. */
@@ -104,6 +105,7 @@ enum {
 	SMLM_RULE_REQUESTED_PIN_IN_USE,
 	SMLM_RULE_REQUESTED_PLACES_TAKEN,
 	SMLM_RULE_REQUESTED_IDENTITY_IN_USE,
+	SMLM_RULE_REQUESTED_WHOLE_HAS_OTHER_VALUES,
 	/* The check of the entry's unit refuses the need, bound as it is. */
 	SMLM_RULE_UNIT_CHECK_REFUSED,
 	/*
@@ -511,11 +513,19 @@ typedef uint32_t smlm_unit_check_t(const smlm_unit_bindings_t *bindings,
  * one of its pins, and its entries are listed so that a refusal can say whose the
  * pin is.  Where the devices of the unit must also fit together, check judges
  * them.
+ *
+ * Units on different pins can be parts of one whole, a thing with one
+ * configuration, as the two halves of a UART are with its one speed.  Each then
+ * states the whole, a number from 1 that the board gives that thing alone.  The
+ * devices bound at its parts have the same values: as many, each of the same form,
+ * number, string or pad, and equal.  And where the firmware uses a part, every part
+ * is the firmware's and admits no binding.
  */
 struct smlm_unit {
 	const uint16_t		*pins;		/* null without one */
 	uint32_t		 pin_count;
-	uint32_t		 firmware;	/* 0 or 1 */
+	uint16_t		 firmware;	/* 0 or 1 */
+	uint16_t		 whole;		/* 0: part of none */
 	smlm_unit_check_t	*check;		/* null without one */
 };
 

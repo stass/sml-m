@@ -192,6 +192,10 @@ M0 in progress (repo + skeletons). Today:
   (`smlm_held_values`, `smlm_held_strings`), and a row w/ `devices` 0 = a setting (`smlm_held_setting`).
   A unit's `check`: `smlm_units_fit`, after every need is bound. Tests
   `runtime/test/test_settings.c`; image writer `smlm_sample_settings_app`.
+  A whole (`smlm_unit_t.whole`, 0 = part of none): `whole_differs` in the pass of `use_of`
+  that looks for the identity, `one_whole` in `firmware_uses`. Tests + seeds
+  `runtime/test/test_wholes.c`; an archive w/ `SMLM_BOUND_COUNTS_PASSES` calls the test at
+  each pass over the record (`PASS` in bound.c), for a rule that is to cost none.
   A pad (`SMLM_SORT_PAD`): in a request its printed name, a string like any other;
   everywhere else the place of its entry in the board's table, no bytes in
   `strings`. `find_pads` (bound.c) looks names up, `contend` holds every thing that

@@ -50,7 +50,7 @@ static bool	parameters_whole(const smlm_config_t *cfg,
 static bool	places_whole(const smlm_device_t *device);
 static bool	same_name(const char *a, const char *b);
 static bool	storage_whole(const smlm_device_t *device);
-static bool	unit_whole(const smlm_board_t *board, const smlm_unit_t *unit);
+static bool	unit_stands(const smlm_board_t *board, const smlm_unit_t *unit);
 
 const smlm_kind_t *
 smlm_kind_identified(const smlm_kind_t kinds[], uint32_t count,
@@ -269,7 +269,7 @@ offer_whole(const smlm_device_t *device)
 }
 
 static bool
-unit_whole(const smlm_board_t *board, const smlm_unit_t *unit)
+unit_stands(const smlm_board_t *board, const smlm_unit_t *unit)
 {
 	if (unit->firmware > 1 ||
 	    (unit->pins == NULL && unit->pin_count != 0))
@@ -306,7 +306,7 @@ board_whole(const smlm_config_t *cfg, const smlm_board_t *board)
 	    (board->units == NULL && board->unit_count != 0))
 		return (false);
 	for (uint32_t i = 0; i < board->unit_count; i++)
-		if (!unit_whole(board, &board->units[i]))
+		if (!unit_stands(board, &board->units[i]))
 			return (false);
 	for (uint32_t i = 0; i < board->device_count; i++) {
 		device = &board->devices[i];

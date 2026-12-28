@@ -502,6 +502,7 @@ target_link_libraries(test_requests PRIVATE smlm_container_samples)
 target_link_libraries(test_places PRIVATE smlm_container_samples)
 target_link_libraries(test_settings PRIVATE smlm_container_samples)
 target_link_libraries(test_pads PRIVATE smlm_container_samples)
+target_link_libraries(test_wholes PRIVATE smlm_container_samples)
 target_link_libraries(test_scoped_ends PRIVATE smlm_container_samples
     smlm_device_traces smlm_bus)
 target_link_libraries(test_bus PRIVATE smlm_bus_vectors smlm_bus)
@@ -3672,6 +3673,23 @@ smlm_deadline_seeds(test_pads
     "BOUND_SEED_PAD_AT_ANY_END|test_pads_refused"
     "BOUND_SEED_ANY_PAD_NAME|test_pads_refused"
     "BOUND_SEED_PAD_OF_ANY_KIND|test_pads_of_policy_refused")
+# The parts of one whole (test_wholes.c), the passes of a load among them, which an
+# archive that tells the test of each counts; and the seeded faults: a whole with two
+# configurations; the parts that two apps hold not compared; policy's bindings held
+# against no request; the firmware's mark held to its own unit; a string's length
+# taken for a number; and a pass over the record for the whole alone.
+smlm_runtime_archive(smlmicro_test_wholes_passes ${SMLM_DISPATCH_DEFINITION}
+    SMLM_BOUND_COUNTS_PASSES)
+smlm_deadline_test(test_wholes_passes test_wholes smlmicro_test_wholes_passes
+    SMLM_BOUND_COUNTS_PASSES)
+smlm_deadline_case(test_wholes_passes test_wholes test_wholes_passes "")
+smlm_deadline_seeds(test_wholes
+    "BOUND_SEED_WHOLE_OF_TWO_VALUES|test_one_app_refused|test_two_apps|test_policy_refused|test_policy_first"
+    "BOUND_SEED_WHOLE_WITHIN_ONE_APP|test_two_apps|test_policy_refused"
+    "BOUND_SEED_POLICY_COMES_LATER|test_policy_first"
+    "BOUND_SEED_WHOLE_OF_MARKED_UNIT|test_one_app_refused|test_policy_refused"
+    "BOUND_SEED_WHOLE_OF_ANY_FORM|test_one_app_refused"
+    "BOUND_SEED_WHOLE_BY_ITSELF|test_passes")
 # Strings of bytes, settings and the check of a unit (test_settings.c), and the
 # seeded faults: a string of any length; an identity compared by its length; a
 # binding of every need of its name; a setting of any kind; the settings of an app
