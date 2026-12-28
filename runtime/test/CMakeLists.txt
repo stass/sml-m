@@ -1840,7 +1840,7 @@ foreach(seed IN ITEMS 1:frame_behind_another 2:loss_with_a_frame_behind
     3:frame_cut_by_a_loss 4:loss_with_a_frame_behind 5:loss_while_lent
     6:reader_stops_last 7:reader_reset 8:reader_reset 9:too_little_room
     10:too_little_room 11:drains 12:reader_reset
-    13:reader_stops_while_lent)
+    13:reader_stops_while_lent 14:test_no_speed)
 	string(REPLACE ":" ";" seed ${seed})
 	list(GET seed 0 number)
 	list(GET seed 1 caught)
@@ -1868,7 +1868,7 @@ endfunction()
 smlm_serial_line_test(test_serial_line)
 foreach(seed IN ITEMS 1:reader_at_random 2:loss_with_a_frame_behind
     3:test_uart_loses 4:test_loss_at_most 5:test_sent_while_lent 6:drops
-    7:test_writer_cases 8:test_uart_holds)
+    7:test_writer_cases 8:test_uart_holds 9:test_speed)
 	string(REPLACE ":" ";" seed ${seed})
 	list(GET seed 0 number)
 	list(GET seed 1 caught)

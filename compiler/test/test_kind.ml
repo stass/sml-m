@@ -223,8 +223,8 @@ let release () =
       ("ColorLed.strip", "707e50f14da0c4ef"); ("I2c.device", "9a6c7244cf5389de");
       ("Pin.input", "94e37cae533467db");
       ("Pin.output", "0eff753db215f522");
-      ("Pwm.output", "4c63ee040962afcc"); ("Stream.reader", "a2279cf9b349aebc");
-      ("Stream.writer", "ed6ea5322d2779d7"); ("Temperature.sensor", "4fb08e4423bd6c32") ]
+      ("Pwm.output", "4c63ee040962afcc"); ("Stream.reader", "3764550f262411cc");
+      ("Stream.writer", "83ec1d31ecf163f0"); ("Temperature.sensor", "4fb08e4423bd6c32") ]
     (List.concat_map
        (fun (declared : Kind.structure) -> List.map stated declared.kinds)
        (Basis.kinds ()))

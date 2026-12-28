@@ -11,6 +11,9 @@
  * a program that answers each line of text it is sent, on an engine whose host
  * sleeps while there is nothing to do.
  *
+ * QEMU passes bytes between two UARTs of any speeds, so a speed is looked for in the
+ * UART's divisor.
+ *
  * A case decides when a byte leaves, and QEMU's UART sends one as soon as it is
  * written.  So while the cases run the test lets the transmitter's handler in once
  * for each byte that is to leave, and keeps its line disabled at the core else.  No
@@ -53,16 +56,22 @@ smlm_an547_serial_rx_irq(void)
 	smlm_an547_serial_received();
 }
 
+/* Lets the driver's interrupt of a line in at the core, or keeps it out. */
 static void
-transmitter_line(bool enabled)
+let_line_in(uint32_t line, bool enabled)
 {
-	const uint32_t bit = 1u << SMLM_AN547_IRQ_SERIAL_TX % 32;
 	volatile uint32_t *const words = enabled ? smlm_an547_nvic_iser :
 	    smlm_an547_nvic_icer;
 
-	words[SMLM_AN547_IRQ_SERIAL_TX / 32] = bit;
+	words[line / 32] = 1u << line % 32;
 	__builtin_arm_dsb(0xf);
 	__builtin_arm_isb(0xf);
+}
+
+static void
+transmitter_line(bool enabled)
+{
+	let_line_in(SMLM_AN547_IRQ_SERIAL_TX, enabled);
 }
 
 void
@@ -116,6 +125,15 @@ other_end_takes(void)
 
 /* ------------------------------------------- the cases of every stream */
 
+/* A speed, and what the UART's clock is divided by to make it. */
+typedef struct {
+	int64_t		baud;
+	uint32_t	divisor;
+} test_speed_t;
+
+/* The speed that the halves are configured with in the cases. */
+static test_speed_t speed = { SMLM_KINDS_DEFAULT_Stream_reader_baud, 2604 };
+
 /* The storage of each half's place, as an engine would reserve it. */
 static struct {
 	smlm_serial_reader_t	half;
@@ -144,6 +162,31 @@ cable_arrive(void *hardware, const uint8_t *bytes, uint32_t count)
 	AWAIT(handed() == all);
 }
 
+/* The bytes that the driver has once the receiver's interrupt is let in again. */
+static uint32_t awaited;
+
+/* The byte stays in the UART, whose interrupt the core keeps out. */
+static void
+cable_reach(void *hardware, uint8_t byte)
+{
+	(void)hardware;
+	awaited = handed() + 1;
+	let_line_in(SMLM_AN547_IRQ_SERIAL_RX, false);
+	other_end_sends(byte);
+	AWAIT((smlm_an547_uart1->state & SMLM_AN547_UART_STATE_RX_FULL) != 0);
+}
+
+static void
+cable_hand_over(void *hardware)
+{
+	(void)hardware;
+	if (awaited == 0)
+		return;
+	let_line_in(SMLM_AN547_IRQ_SERIAL_RX, true);
+	AWAIT(handed() == awaited);
+	awaited = 0;
+}
+
 static uint32_t
 cable_send(void *hardware, uint8_t *bytes, uint32_t most)
 {
@@ -166,8 +209,8 @@ cable_renew_reader(void *hardware, uint32_t end)
 
 	(void)hardware;
 	reader_place = (typeof(reader_place)){ 0 };
-	entry->configure(entry->state, entry->ready, &reader_place, NULL, NULL,
-	    end);
+	entry->configure(entry->state, entry->ready, &reader_place,
+	    &speed.baud, NULL, end);
 }
 
 /* The byte that the UART had of a transfer has left already. */
@@ -180,8 +223,8 @@ cable_renew_writer(void *hardware, uint32_t end)
 	if (!smlm_an547_serial_quiet())
 		(void)other_end_takes();
 	writer_place = (typeof(writer_place)){ 0 };
-	entry->configure(entry->state, entry->ready, &writer_place, NULL, NULL,
-	    end);
+	entry->configure(entry->state, entry->ready, &writer_place,
+	    &speed.baud, NULL, end);
 }
 
 /* What a reset leaves, the UART does as its bytes go out. */
@@ -208,12 +251,28 @@ run_cases(const smlm_stream_t *stream, const smlm_stream_case_t *cases,
 }
 
 static bool
+run_line_cases(const smlm_stream_t *reader, const smlm_stream_t *writer)
+{
+	for (uint32_t c = 0; c < SMLM_LINE_CASES; c++) {
+		uint32_t line;
+
+		running = smlm_line_cases[c].name;
+		line = smlm_line_cases[c].run(reader, writer);
+		if (line != 0)
+			return (test_fail(running, "stream_cases.c", line));
+		(void)test_report(running, true);
+	}
+	return (true);
+}
+
+static bool
 test_cases(void)
 {
 	const smlm_stream_t reader = { .device = ENTRY(READER),
 	    .state = &reader_place,
 	    .room = SMLM_AN547_SERIAL_ROOM, .renew = cable_renew_reader,
-	    .settle = cable_settle, .arrive = cable_arrive };
+	    .settle = cable_hand_over, .arrive = cable_arrive,
+	    .reach = cable_reach };
 	const smlm_stream_t writer = { .device = ENTRY(WRITER),
 	    .state = &writer_place,
 	    .room = SMLM_AN547_SERIAL_ROOM, .renew = cable_renew_writer,
@@ -221,11 +280,36 @@ test_cases(void)
 
 	allowed = 0;
 	if (!run_cases(&reader, smlm_reader_cases, SMLM_READER_CASES) ||
-	    !run_cases(&writer, smlm_writer_cases, SMLM_WRITER_CASES))
+	    !run_cases(&writer, smlm_writer_cases, SMLM_WRITER_CASES) ||
+	    !run_line_cases(&reader, &writer))
 		return (false);
 	cable_renew_writer(NULL, SMLM_KINDS_END_Stream_writer_drain);
 	allowed = FREELY;
 	return (true);
+}
+
+/* Each half by itself is configured at its speed, whatever the one before it was. */
+static bool
+test_speeds(void)
+{
+	static const test_speed_t speeds[] = { { 57600, 434 }, { 300, 83333 },
+	    { SMLM_AN547_SERIAL_BAUD_MAX, 50 }, { 9600, 2604 } };
+	const test_speed_t before = speed;
+
+	running = "speeds";
+	for (uint32_t i = 0; i < sizeof(speeds) / sizeof(speeds[0]); i++) {
+		speed = speeds[i];
+		smlm_an547_uart1->bauddiv = SMLM_AN547_UART_BAUDDIV_MIN;
+		cable_renew_reader(NULL, SMLM_KINDS_END_Stream_reader_drop);
+		if (smlm_an547_uart1->bauddiv != speed.divisor)
+			return (test_fail(running, "another divisor of a reader", i));
+		smlm_an547_uart1->bauddiv = SMLM_AN547_UART_BAUDDIV_MIN;
+		cable_renew_writer(NULL, SMLM_KINDS_END_Stream_writer_drain);
+		if (smlm_an547_uart1->bauddiv != speed.divisor)
+			return (test_fail(running, "another divisor of a writer", i));
+	}
+	speed = before;
+	return (test_report(running, true));
 }
 
 /* Whether the last byte that the reader has been handed is this one. */
@@ -363,15 +447,28 @@ enum { LEFT = 0xa5 };
 
 /*
  * An engine of the program, in arenas of its own beside those of the other, which
- * talks and is given up; behind that its arenas are overwritten.
+ * talks and is given up; behind that its arenas are overwritten.  The first has the
+ * devices that the program asks for, at the speed of a project file that states none;
+ * the second has them by policy, at another speed.
  */
 static bool
 engine_in_turn(uint32_t turn, smlm_arena_t arenas[2])
 {
+	static const int64_t faster[] = { 57600 };
+	static const smlm_binding_t bindings[] = {
+	    { .field = "rx", .device = SMLM_AN547_SERIAL_READER,
+	    .parameters = faster, .parameter_count = 1,
+	    .end = SMLM_KINDS_END_Stream_reader_drop },
+	    { .field = "tx", .device = SMLM_AN547_SERIAL_WRITER,
+	    .parameters = faster, .parameter_count = 1,
+	    .end = SMLM_KINDS_END_Stream_writer_drain } };
+	static const smlm_policy_t policies[] = {
+	    { .entry_count = SMLM_EVERY_ENTRY },
+	    { .bindings = bindings, .binding_count = 2 } };
+	static const uint32_t divisors[] = { 2604, 434 };
 	const smlm_config_t config = { .apps = 1, .normal_bytes = APP_BYTES,
 	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
 	    .board = &smlm_an547_board };
-	const smlm_policy_t policy = { .entry_count = SMLM_EVERY_ENTRY };
 	const size_t fast = smlm_required(&config, SMLM_MEMORY_FAST);
 	const size_t normal = smlm_required(&config, SMLM_MEMORY_NORMAL);
 	const smlm_an547_arena_t place = smlm_an547_arenas();
@@ -389,12 +486,15 @@ engine_in_turn(uint32_t turn, smlm_arena_t arenas[2])
 	if (err != SMLM_OK)
 		return (test_fail(running, "smlm_an547_init", (uint32_t)err));
 	err = smlm_load(engine, &(smlm_image_t){ .bytes = echo,
-	    .size = sizeof(echo) }, &policy, NULL);
+	    .size = sizeof(echo) }, &policies[turn], NULL);
 	if (err != SMLM_OK)
 		return (test_fail(running, "smlm_load", (uint32_t)err));
 	err = smlm_start(engine);
 	if (err != SMLM_OK)
 		return (test_fail(running, "smlm_start", (uint32_t)err));
+	if (smlm_an547_uart1->bauddiv != divisors[turn])
+		return (test_fail(running, "another speed in turn", turn));
+	uart2->bauddiv = divisors[turn];
 	if (!talks(engine) || !given_up(engine))
 		return (false);
 	for (uint32_t i = 0; i < 2; i++)
@@ -428,6 +528,6 @@ smlm_an547_main(void)
 {
 	uart2->bauddiv = smlm_an547_uart0->bauddiv;
 	uart2->ctrl = SMLM_AN547_UART_CTRL_TX_EN | SMLM_AN547_UART_CTRL_RX_EN;
-	return (test_cases() && test_configured_amid_bytes() && test_program() ?
+	return (test_cases() && test_speeds() && test_configured_amid_bytes() && test_program() ?
 	    SMLM_AN547_EXIT_PASS : SMLM_AN547_EXIT_FAIL);
 }

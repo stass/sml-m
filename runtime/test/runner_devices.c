@@ -18,6 +18,8 @@
 #include "runner_streams.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_Pwm_output.h"
+#include "smlm_kind_Stream_reader.h"
+#include "smlm_kind_Stream_writer.h"
 #include "smlm_kinds.h"
 
 #define	ANALOG_INPUT_ID	{ 0x22, 0x76, 0x6d, 0x49, 0x60, 0x80, 0x26, 0xa1 }
@@ -26,10 +28,6 @@
 #define	PIN_OUTPUT_ID	{ 0x0e, 0xff, 0x75, 0x3d, 0xb2, 0x15, 0xf5, 0x22 }
 #define	PWM_OUTPUT_ID	{ 0x4c, 0x63, 0xee, 0x04, 0x09, 0x62, 0xaf, 0xcc }
 #define	PROBE_ID	{ 0x71, 0xcb, 0x84, 0x6b, 0x72, 0xfb, 0x54, 0x9f }
-#define	STREAM_READER_ID						\
-	{ 0xa2, 0x27, 0x9c, 0xf9, 0xb3, 0x49, 0xae, 0xbc }
-#define	STREAM_WRITER_ID						\
-	{ 0xed, 0x6e, 0xa5, 0x32, 0x2d, 0x27, 0x79, 0xd7 }
 #define	TEMPERATURE_SENSOR_ID						\
 	{ 0x4f, 0xb0, 0x8e, 0x44, 0x23, 0xbd, 0x6c, 0x32 }
 #define	TAG_ID		{ 0x81, 0xab, 0xf0, 0x07, 0x19, 0x3d, 0x9e, 0xa9 }
@@ -74,8 +72,8 @@ static const smlm_parameter_t bus_parameters[BUS_PARAMETERS] = {
 	{ .least = 0x08, .greatest = 0x77, .identity = 1 } };
 
 /*
- * Those of Bluetooth and of a strip are the release's own rows, copied when devices
- * are made.
+ * Those of Bluetooth, of a strip and of a stream are the release's own rows, copied
+ * when devices are made.
  */
 static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	[ANALOG_INPUT] = { .operations = analog_operations,
@@ -95,12 +93,6 @@ static smlm_kind_t runner_kinds[RUNNER_KINDS] = {
 	    .end_count = 4, .identification = PWM_OUTPUT_ID },
 	[PROBE] = { .operations = probe_operations, .operation_count = 8,
 	    .end_count = 1, .identification = PROBE_ID },
-	[STREAM_READER] = { .operations = runner_reader_operations,
-	    .operation_count = 2, .end_count = 1,
-	    .identification = STREAM_READER_ID },
-	[STREAM_WRITER] = { .operations = runner_writer_operations,
-	    .operation_count = 1, .end_count = 2,
-	    .identification = STREAM_WRITER_ID },
 	[TAG] = { .operations = runner_tag_operations, .operation_count = 1,
 	    .end_count = 1, .identification = TAG_ID },
 	[TEMPERATURE_SENSOR] = { .operations = temperature_operations,
@@ -471,6 +463,14 @@ static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 } };
 static const smlm_range_t sensor_admits[BUS_PARAMETERS] = {
 	{ RUNNER_SENSOR_ADDRESS, RUNNER_SENSOR_ADDRESS } };
 
+/* A stream here, which is no wire. */
+static_assert(SMLM_KINDS_DEFAULT_Stream_reader_baud ==
+    SMLM_KINDS_DEFAULT_Stream_writer_baud);
+static const int64_t stream_values[] = { SMLM_KINDS_DEFAULT_Stream_reader_baud };
+static const smlm_range_t stream_admits[] = {
+	{ SMLM_KINDS_DEFAULT_Stream_reader_baud,
+	    SMLM_KINDS_DEFAULT_Stream_reader_baud } };
+
 /* What the binding of a kind states, and what an entry of it admits. */
 static const struct {
 	const int64_t		*values;
@@ -479,6 +479,8 @@ static const struct {
 	[COLOR_LED_STRIP] = { strip_values, strip_admits },
 	[I2C_DEVICE] = { bus_values, bus_admits },
 	[PIN_INPUT] = { input_values, input_admits },
+	[STREAM_READER] = { stream_values, stream_admits },
+	[STREAM_WRITER] = { stream_values, stream_admits },
 };
 
 static smlm_device_call_t *const analog_calls[] = { analog_microvolts,
@@ -565,6 +567,10 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_characteristic];
 	runner_kinds[COLOR_LED_STRIP] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip];
+	runner_kinds[STREAM_READER] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Stream_reader];
+	runner_kinds[STREAM_WRITER] =
+	    smlm_kinds_table[SMLM_KINDS_KIND_Stream_writer];
 	judged.kinds = runner_kinds;
 	judged.kind_count = RUNNER_KINDS;
 	if (!smlm_quotas_stated(&judged, &app, &refusal) ||

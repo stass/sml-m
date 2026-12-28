@@ -14,14 +14,13 @@
  * transfer is reported then.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include "an547.h"
 #include "serial.h"
 #include "smlm_kinds.h"
-
-enum { BAUD = 115200 };
 
 /* The transfer that the UART has: writer is null without one. */
 static struct {
@@ -49,6 +48,21 @@ let_in(uint32_t line, bool enabled)
 	__builtin_arm_isb(0xf);
 }
 
+/* Both halves have the one speed, so each configures it for both. */
+static void
+set_speed(uint32_t baud)
+{
+#ifdef SMLM_AN547_SEED_SPEED_KEPT
+	/* Seeded fault: the speed of the first engine stays. */
+	static bool set;
+
+	if (set)
+		return;
+	set = true;
+#endif
+	smlm_an547_uart1->bauddiv = (SMLM_AN547_UART_CLOCK_HZ + baud / 2) / baud;
+}
+
 /*
  * What the UART has received is nobody's.  The interrupt is cleared first: one
  * that comes behind the read is of a byte that arrived since.
@@ -60,6 +74,11 @@ line_discard(smlm_serial_reader_t *reader)
 	smlm_an547_uart1->intstatus = SMLM_AN547_UART_INT_RX;
 	(void)smlm_an547_uart1->data;
 	smlm_an547_uart1->state = SMLM_AN547_UART_STATE_RX_OVERRUN;
+#ifdef SMLM_AN547_SEED_DISCARD_RESETS
+	/* Seeded fault: the whole UART is reset, and the reader's half readied. */
+	smlm_an547_uart1->ctrl = SMLM_AN547_UART_CTRL_RX_EN |
+	    SMLM_AN547_UART_CTRL_RX_INTEN;
+#endif
 }
 
 /*
@@ -68,10 +87,10 @@ line_discard(smlm_serial_reader_t *reader)
  * and let no other in.
  */
 static void
-line_listen(smlm_serial_reader_t *reader)
+line_listen(smlm_serial_reader_t *reader, uint32_t baud)
 {
 	listener = reader;
-	smlm_an547_uart1->bauddiv = SMLM_AN547_UART_CLOCK_HZ / BAUD;
+	set_speed(baud);
 	smlm_an547_uart1->ctrl |= SMLM_AN547_UART_CTRL_RX_EN |
 	    SMLM_AN547_UART_CTRL_RX_INTEN;
 	line_discard(reader);
@@ -80,12 +99,12 @@ line_listen(smlm_serial_reader_t *reader)
 
 /* The transmitter's line is let in by each transfer. */
 static void
-line_open(smlm_serial_writer_t *writer)
+line_open(smlm_serial_writer_t *writer, uint32_t baud)
 {
 	(void)writer;
 	transfer.writer = NULL;
 	transfer.left = 0;
-	smlm_an547_uart1->bauddiv = SMLM_AN547_UART_CLOCK_HZ / BAUD;
+	set_speed(baud);
 	smlm_an547_uart1->ctrl |= SMLM_AN547_UART_CTRL_TX_EN |
 	    SMLM_AN547_UART_CTRL_TX_INTEN;
 	smlm_an547_uart1->intstatus = SMLM_AN547_UART_INT_TX;
@@ -116,6 +135,15 @@ line_stop(smlm_serial_writer_t *writer)
 #ifndef SMLM_AN547_SEED_NEVER_STOPS
 	/* Left out by a seeded fault: what the holder's end drops is sent. */
 	transfer.left = 0;
+#endif
+#ifdef SMLM_AN547_SEED_STOP_RESETS
+	/* Seeded fault: the whole UART is reset, and both halves readied again. */
+	smlm_an547_uart1->ctrl = 0;
+	smlm_an547_uart1->intstatus = SMLM_AN547_UART_INT_RX;
+	(void)smlm_an547_uart1->data;
+	smlm_an547_uart1->ctrl = SMLM_AN547_UART_CTRL_RX_EN |
+	    SMLM_AN547_UART_CTRL_RX_INTEN | SMLM_AN547_UART_CTRL_TX_EN |
+	    SMLM_AN547_UART_CTRL_TX_INTEN;
 #endif
 }
 
@@ -184,6 +212,12 @@ static smlm_ready_t ready[SMLM_AN547_ENTRIES];
 static const smlm_serial_half_t half = { .uart = &uart1,
 	.size = SMLM_AN547_SERIAL_ROOM };
 
+/* The speeds of either half. */
+static const smlm_range_t speeds[] = {
+	{ SMLM_KINDS_LEAST_Stream_reader_baud, SMLM_AN547_SERIAL_BAUD_MAX } };
+static_assert(SMLM_KINDS_LEAST_Stream_reader_baud ==
+    SMLM_KINDS_LEAST_Stream_writer_baud);
+
 static const smlm_device_t entries[SMLM_AN547_ENTRIES] = {
 	[SMLM_AN547_SERIAL_READER] = {
 	    .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Stream_reader],
@@ -193,6 +227,7 @@ static const smlm_device_t entries[SMLM_AN547_ENTRIES] = {
 	    .state = (void *)(uintptr_t)&half,
 	    .storage = SMLM_SERIAL_STORAGE(reader, SMLM_AN547_SERIAL_ROOM),
 	    .ready = &ready[SMLM_AN547_SERIAL_READER], .name = "UART1",
+	    .admits = speeds, .unit = SMLM_AN547_SERIAL_READER,
 	    .ends = smlm_serial_reader_ends,
 	    .end_count = SMLM_KINDS_ENDS_Stream_reader, .places = 1 },
 	[SMLM_AN547_SERIAL_WRITER] = {
@@ -203,11 +238,18 @@ static const smlm_device_t entries[SMLM_AN547_ENTRIES] = {
 	    .state = (void *)(uintptr_t)&half,
 	    .storage = SMLM_SERIAL_STORAGE(writer, SMLM_AN547_SERIAL_ROOM),
 	    .ready = &ready[SMLM_AN547_SERIAL_WRITER], .name = "UART1",
+	    .admits = speeds, .unit = SMLM_AN547_SERIAL_WRITER,
 	    .ends = smlm_serial_writer_ends,
 	    .end_count = SMLM_KINDS_ENDS_Stream_writer, .places = 1 } };
 
-/* The line's pads reach no other use on this machine, so its unit names none. */
-static const smlm_unit_t units[1];
+/*
+ * Each half by itself, under the place of its entry, and the UART of which both are
+ * parts.  The line's pads reach no other use on this machine, so a unit names none.
+ */
+enum { UART1_WHOLE = 1 };
+static const smlm_unit_t units[SMLM_AN547_ENTRIES] = {
+	[SMLM_AN547_SERIAL_READER] = { .whole = UART1_WHOLE },
+	[SMLM_AN547_SERIAL_WRITER] = { .whole = UART1_WHOLE } };
 
 const smlm_board_t smlm_an547_board = { .devices = entries, .units = units,
-	.device_count = SMLM_AN547_ENTRIES, .unit_count = 1 };
+	.device_count = SMLM_AN547_ENTRIES, .unit_count = SMLM_AN547_ENTRIES };

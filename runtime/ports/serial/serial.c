@@ -37,10 +37,19 @@ enum {
 	SEED_STOP_IGNORED,		/* at a holder's end */
 	SEED_START_OVER_START,
 	SEED_UART_KEPT,			/* what waits there at a holder's end */
+	SEED_SPEED_IGNORED,
 };
 #ifndef SMLM_SERIAL_SEED
 #define	SMLM_SERIAL_SEED	0
 #endif
+
+/* The speed at the place at among the values of a half. */
+static uint32_t
+baud_of(const int64_t parameters[], uint32_t at)
+{
+	return (SMLM_SERIAL_SEED != SEED_SPEED_IGNORED ?
+	    (uint32_t)parameters[at] : SMLM_KINDS_DEFAULT_Stream_reader_baud);
+}
 
 /* ------------------------------------------------------------- a reader */
 
@@ -194,14 +203,14 @@ smlm_serial_reader_configure(void *state, smlm_ready_t *ready, void *storage,
 	const smlm_serial_half_t *half = state;
 	smlm_serial_reader_t *r = storage;
 
-	(void)parameters;
 	(void)strings;
 	(void)end;
 	r->uart = half->uart;
 	r->bytes = (uint8_t *)&r[1];
 	r->ready = ready;
 	r->size = half->size;
-	r->uart->listen(r);
+	r->uart->listen(r, baud_of(parameters,
+	    SMLM_KINDS_PARAMETER_Stream_reader_baud));
 }
 
 smlm_device_call_t *const
@@ -319,14 +328,14 @@ smlm_serial_writer_configure(void *state, smlm_ready_t *ready, void *storage,
 	const smlm_serial_half_t *half = state;
 	smlm_serial_writer_t *w = storage;
 
-	(void)parameters;
 	(void)strings;
 	(void)end;
 	w->uart = half->uart;
 	w->bytes = (uint8_t *)&w[1];
 	w->ready = ready;
 	w->size = half->size;
-	w->uart->open(w);
+	w->uart->open(w, baud_of(parameters,
+	    SMLM_KINDS_PARAMETER_Stream_writer_baud));
 }
 
 smlm_device_call_t *const

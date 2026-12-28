@@ -176,23 +176,31 @@ smlm_an547_app_seed(no_start "list: not ended")
 smlm_an547_app_seed(room_enough "heap_limit_beside_return: ended by")
 
 # The serial line and its driver (ports/serial), by the cases of every stream's
-# driver, and by a program whose image lies beside the app test's; and its seed, a
-# transfer that no holder's end stops.
+# driver and of both halves of a line, and by a program whose image lies beside the
+# app test's.  Each seed is a fault of the port, which the case that it names
+# catches.
 smlm_need_kinds("the serial line's tests")
-foreach(seed IN ITEMS "" _seed_never_stops)
-	set(name an547_serial${seed})
+function(smlm_an547_serial name)
 	smlm_an547_firmware(${name} test_serial.c serial.c
 	    ${PROJECT_SOURCE_DIR}/ports/serial/serial.c
 	    ${PROJECT_SOURCE_DIR}/test/stream_cases.c)
 	target_compile_options(${name} PRIVATE --embed-dir=${images})
+	target_compile_definitions(${name} PRIVATE ${ARGN})
 	target_include_directories(${name} PRIVATE
 	    ${PROJECT_SOURCE_DIR}/ports/serial ${PROJECT_SOURCE_DIR}/test)
 	target_link_libraries(${name} PRIVATE smlm_kinds)
-endforeach()
-target_compile_definitions(an547_serial_seed_never_stops PRIVATE
-    SMLM_AN547_SEED_NEVER_STOPS)
+endfunction()
+function(smlm_an547_serial_seed seed line)
+	string(TOUPPER ${seed} definition)
+	smlm_an547_serial(an547_serial_seed_${seed} SMLM_AN547_SEED_${definition})
+	smlm_an547_test(an547_serial_seed_${seed} 1 "${line}" CABLE)
+endfunction()
+smlm_an547_serial(an547_serial)
 smlm_an547_test(an547_serial 0 CABLE)
-smlm_an547_test(an547_serial_seed_never_stops 1 "drops: stream_cases.c" CABLE)
+smlm_an547_serial_seed(never_stops "drops: stream_cases.c")
+smlm_an547_serial_seed(speed_kept "speeds: another divisor")
+smlm_an547_serial_seed(stop_resets "writer_ends_amid_input: handed")
+smlm_an547_serial_seed(discard_resets "reader_ends_amid_output: other_end_has")
 
 # The scripted mode: one firmware per schedule of ports/scripted/schedules/,
 # which test_script.c links in by #embed, each replayed under QEMU and by

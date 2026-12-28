@@ -1034,3 +1034,91 @@ const smlm_stream_case_t smlm_writer_cases[SMLM_WRITER_CASES] = {
 	{ "drops", drops },
 	{ "writer_at_random", writer_at_random },
 };
+
+/* ------------------------------------------- the two halves of a line */
+
+/* One more byte of the stream has arrived, and one of the writer's gone out. */
+static uint32_t
+passes_both_ways(const smlm_stream_t *reader, uint32_t *in,
+    const smlm_stream_t *writer, uint32_t *out)
+{
+	uint8_t byte;
+
+	arrive(reader, in, 1);
+	REQUIRE(writer->send(writer->hardware, &byte, 1) == 1);
+	REQUIRE(carries(&byte, 1, *out));
+	++*out;
+	return (0);
+}
+
+/*
+ * A writer's holder ends, under each end policy, with a transfer under way and a byte
+ * that the hardware has not handed over, and the next one sends: every byte that
+ * arrives is taken, in order.
+ */
+static uint32_t
+writer_ends_amid_input(const smlm_stream_t *reader, const smlm_stream_t *writer)
+{
+	static const uint32_t ends[] = { DRAIN, DROP };
+	uint8_t byte;
+
+	for (uint32_t e = 0; e < 2; e++) {
+		uint32_t in = 0, out = 0;
+
+		PASS(begin_reader(reader));
+		PASS(begin_writer(writer, ends[e]));
+		PASS(accepts(writer, 0, writer->room, 0));
+		PASS(passes_both_ways(reader, &in, writer, &out));
+		reader->reach(reader->hardware, byte_at(in++));
+		reset(writer, ends[e]);
+		reader->settle(reader->hardware);
+		while (writer->send(writer->hardware, &byte, 1) > 0) {
+			REQUIRE(carries(&byte, 1, out));
+			out++;
+			if (in + 2 < reader->room)
+				arrive(reader, &in, 1);
+		}
+		REQUIRE((out == writer->room) == (ends[e] == DRAIN));
+		writer->settle(writer->hardware);
+		REQUIRE(signaled(writer));
+		PASS(accepts(writer, 0, 2, 0));
+		out = 0;
+		PASS(passes_both_ways(reader, &in, writer, &out));
+		PASS(passes_both_ways(reader, &in, writer, &out));
+		PASS(takes(reader, 0, in, in));
+		PASS(declines(reader, EMPTY, 0));
+	}
+	return (0);
+}
+
+/*
+ * A reader's holder ends while a transfer runs, and the next one takes: all that the
+ * writer accepted goes out, and its program is told once.
+ */
+static uint32_t
+reader_ends_amid_output(const smlm_stream_t *reader, const smlm_stream_t *writer)
+{
+	uint32_t in = 0, out = 0;
+
+	PASS(begin_reader(reader));
+	PASS(begin_writer(writer, DRAIN));
+	PASS(accepts(writer, 0, writer->room, 0));
+	PASS(passes_both_ways(reader, &in, writer, &out));
+	reset(reader, DROP_INPUT);
+	reader->settle(reader->hardware);
+	REQUIRE(signaled(reader));
+	PASS(declines(reader, EMPTY, 0));
+	PASS(passes_both_ways(reader, &in, writer, &out));
+	PASS(takes(reader, in - 1, 1, 1));
+	REQUIRE(!signaled(writer));
+	PASS(went_out(writer, out, writer->room - out));
+	REQUIRE(signaled(writer));
+	PASS(accepts(writer, writer->room, 2, 0));
+	PASS(went_out(writer, writer->room, 2));
+	return (0);
+}
+
+const smlm_line_case_t smlm_line_cases[SMLM_LINE_CASES] = {
+	{ "writer_ends_amid_input", writer_ends_amid_input },
+	{ "reader_ends_amid_output", reader_ends_amid_output },
+};

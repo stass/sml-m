@@ -4254,11 +4254,16 @@ Run from repo root.
   driver for every port, over a `smlm_serial_uart_t` (`listen`, `discard`,
   `open`, `start`, `stop`, `lock`, `unlock`); handlers report by `smlm_serial_arrived` / `_missed` / `_sent`, one
   `_sent` per `start`. An entry: state = a `smlm_serial_half_t` (the UART, the room's bytes), storage =
-  `SMLM_SERIAL_STORAGE(reader or writer, room)` = the half's struct + its room. Host: `runtime/test/serial_line.c` (`test_serial_line`, seeds
+  `SMLM_SERIAL_STORAGE(reader or writer, room)` = the half's struct + its room. The binding's
+  `baud` -> `listen(reader, baud)`, `open(writer, baud)`; `admits` = the speeds that the chip
+  makes; each half its own unit, both w/ the UART as `whole` (the load then holds the two to one
+  speed, no check in a port). A stream that is no wire admits
+  `SMLM_KINDS_DEFAULT_Stream_reader_baud` alone. Host: `runtime/test/serial_line.c` (`test_serial_line`, seeds
   `SMLM_SERIAL_SEED`). New port: copy `ports/an547/serial.c` + `test_serial.c`
   (`qemu_an547_serial`: UART1 cabled to UART2, `qemu_run.rb --cable`; a case decides
   when a byte leaves -> its NVIC line opened for one interrupt at a time; the program
-  `runtime/test/device_apps/serial/echo.sml`). Traps: ports are freestanding, no
+  `runtime/test/device_apps/serial/echo.sml`); run `smlm_line_cases` (`stream_cases.h`: one half's
+  holder ends amid the other's bytes, one of them still in the UART: `reach`) beside the reader's + the writer's cases. Traps: ports are freestanding, no
   `string.h` (`__builtin_memmove`); functions of a test that a driver calls by pointer
   need names of their own in `arm-m/stack_targets.txt`, which knows names alone; a
   seed's `PASS_REGULAR_EXPRESSION` = `FAIL.*case`, since a passing case prints its

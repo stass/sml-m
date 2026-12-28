@@ -118,6 +118,11 @@ let asks () =
     "x = { address = 8, at = \"I2C0\" }\n\"led'\" = \"D7\"\n\
      y = { at = \"I2C0\", address = 119, pull = \"up\", offset = 127, fast = true }"
     [ ("x", request "I2C0" [ 8; 0; -2; 1 ]); ("led'", released "D7"); ("y", request "I2C0" [ 119; 1; 127; 2 ]) ];
+  (* A line that talks both ways: one speed is stated, and one is the kind's. *)
+  is "a speed and none"
+    ~classes:[ ("a", [ device "Stream.reader" "gps"; device "Stream.writer" "log" ]) ]
+    "gps = { at = \"GP5\", baud = 57600 }\nlog = \"GP4\""
+    [ ("gps", request "GP5" [ 57600 ]); ("log", request "GP4" [ 9600 ]) ];
   is "one name as two kinds"
     ~classes:[ ("a", [ bus "x"; pin "led" ]) ]
     "led = \"D7\"\nx = { at = \"D7\", address = 8 }"
@@ -133,6 +138,7 @@ let bus_line = "x = { at = \"NAME\", address = 8 }, " ^ where
 let no_end =
   " is not what a Pin.output can do when the app ends: write one of \"high\", \"hold\", \"low\", \"release\""
 let one_bus = [ ("a", [ bus "x" ]) ]
+let one_line = [ ("a", [ device "Stream.reader" "gps" ]) ]
 let no_name name =
   ": \"" ^ name ^ "\" is no name that a board prints, which has 1 to 31 letters, digits and marks of \
    ASCII and no blank: write "
@@ -190,6 +196,13 @@ let refusals =
        remove one of the two" );
     ( "an unknown parameter of a kind without one", None, table "led = { at = \"D7\", pull = \"up\" }",
       "2:20: [devices] led pull: the line of a Pin.output has no such key, only at and end" );
+    ( "an unknown parameter of a serial line", Some one_line,
+      table "gps = { at = \"GP5\", baudrate = 57600 }",
+      "2:21: [devices] gps baudrate: the line of a Stream.reader has no such key, only at, baud and end" );
+    ( "a speed below any", Some one_line, table "gps = { at = \"GP5\", baud = 299 }",
+      "2:21: [devices] gps baud is not from 300 to 4000000" );
+    ( "a speed above any", Some one_line, table "gps = { baud = 4000001, at = \"GP5\" }",
+      "2:9: [devices] gps baud is not from 300 to 4000000" );
     ( "an unknown parameter", Some one_bus, table "x = { at = \"I2C0\", adress = 8 }",
       "2:20: [devices] x adress: the line of a Bus.device has no such key, only at, address, fast, \
        offset, pull and end" );

@@ -244,9 +244,10 @@ put_le(uint8_t *to, uint32_t word)
 		to[i] = (uint8_t)(word >> 8 * i);
 }
 
-/* The image of the program that takes or sends, or 0. */
+/* The image of the program that takes or sends on the need's device, or 0. */
 static size_t
-image_of(bool takes, uint8_t image[SMLM_SAMPLE_MAX])
+image_of(bool takes, const smlm_sample_need_t *need,
+    uint8_t image[SMLM_SAMPLE_MAX])
 {
 	/* The callback's closure, without a payload. */
 	uint8_t shapes[SMLM_IMAGE_SHAPE_HEAD_SIZE + 8] = { 1 };
@@ -255,14 +256,11 @@ image_of(bool takes, uint8_t image[SMLM_SAMPLE_MAX])
 	    .mailbox = WORD + 1, .mailbox_bytes = 64, .registrations = 1 };
 	smlm_image_word_field_info_t kind = { .shift = 0 };
 	smlm_image_word_field_info_t link = { .shift = 0 };
-	smlm_sample_need_t need = { .field = "line", .end = 1 };
 	uint8_t table[4 * FUNCTIONS];
 	smlm_asm_t code = { 0 };
 
 	(void)smlm_image_word_field_lookup(SMLM_IMAGE_WORD_FIELD_KIND, &kind);
 	(void)smlm_image_word_field_lookup(SMLM_IMAGE_WORD_FIELD_LINK, &link);
-	memcpy(need.kind, stream.device->kind->identification,
-	    sizeof(need.kind));
 	put_le(table, SMLM_EXCHANGE_FUNCTION(smlm_asm_next_pc(&code), SLOTS));
 	attempter(&code, takes ? TAKE : SEND);
 	put_le(table + 4, SMLM_EXCHANGE_FUNCTION(smlm_asm_next_pc(&code), SLOTS));
@@ -275,7 +273,7 @@ image_of(bool takes, uint8_t image[SMLM_SAMPLE_MAX])
 	put_le(shapes + SMLM_IMAGE_SHAPE_HEAD_SIZE + 4, (uint32_t)CALLBACK << link.shift);
 	return (smlm_sample_lending_app(code.bytes, smlm_asm_finish(&code),
 	    table, sizeof(table), &class, 1, smlm_exchange_schemas,
-	    SMLM_EXCHANGE_SCHEMA_WORDS, &need, 0, shapes, sizeof(shapes),
+	    SMLM_EXCHANGE_SCHEMA_WORDS, need, 0, shapes, sizeof(shapes),
 	    image));
 }
 
@@ -310,6 +308,39 @@ begin_stream(void)
 	device->scopes[SEND].close(device->state, lent.length);
 }
 
+/* What the default speed of either kind is stated by. */
+static_assert(SMLM_KINDS_DEFAULT_Stream_reader_baud ==
+    SMLM_KINDS_DEFAULT_Stream_writer_baud);
+static const int64_t default_speed[] = { SMLM_KINDS_DEFAULT_Stream_reader_baud };
+
+/* The program's need of a device of the entry's kind, for which it asks nothing. */
+static smlm_sample_need_t
+need_of(const smlm_device_t *entry)
+{
+	smlm_sample_need_t need = { .field = "line", .end = 1 };
+
+	memcpy(need.kind, entry->kind->identification, sizeof(need.kind));
+	return (need);
+}
+
+/* An engine with the board, for one app, or NULL: the caller frees its arena. */
+static smlm_engine_t *
+engine_over(const smlm_board_t *board, smlm_arena_t *arena)
+{
+	static const smlm_port_t port = { .now = now, .alarm = alarm,
+	    .tick_hz = 1000000 };
+	const smlm_config_t cfg = { .apps = 1, .normal_bytes = 1u << 15,
+	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
+	    .board = board };
+	smlm_engine_t *e = NULL;
+
+	*arena = (smlm_arena_t){ .memory_class = SMLM_MEMORY_NORMAL };
+	if (smlm_size_arenas(arena, 1, &cfg) != SMLM_OK)
+		return (NULL);
+	arena->base = smlm_unit_alloc(arena->bytes);
+	return (smlm_init(&e, arena, 1, &cfg, &port) == SMLM_OK ? e : NULL);
+}
+
 static void
 replay(smlm_unit_t *unit)
 {
@@ -317,14 +348,13 @@ replay(smlm_unit_t *unit)
 	    [0] = { open_replayed, close_replayed, discard_replayed },
 	    [1] = { .open = open_replayed, .close = close_replayed } };
 	static const smlm_unit_t units[1];
-	const smlm_port_t port = { .now = now, .alarm = alarm,
-	    .tick_hz = 1000000 };
-	const smlm_binding_t binding = { .field = "line", .end = 1 };
-	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
+	const smlm_binding_t binding = { .field = "line", .end = 1,
+	    .parameters = default_speed, .parameter_count = 1 };
+	smlm_sample_need_t need;
+	smlm_arena_t arena;
 	uint8_t image[SMLM_SAMPLE_MAX];
 	smlm_device_t device;
 	smlm_board_t board;
-	smlm_config_t cfg;
 	smlm_engine_t *e;
 	smlm_result_t r;
 	uint32_t from;
@@ -338,14 +368,11 @@ replay(smlm_unit_t *unit)
 	device.unit = 0;
 	board = (smlm_board_t){ .devices = &device, .units = units,
 	    .device_count = 1, .unit_count = 1 };
-	cfg = (smlm_config_t){ .apps = 1, .normal_bytes = 1u << 15,
-	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
-	    .board = &board };
-	size = image_of(trace->takes, image);
+	need = need_of(&device);
+	size = image_of(trace->takes, &need, image);
 	SMLM_CHECK(unit, size != 0);
-	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
-	arena.base = smlm_unit_alloc(arena.bytes);
-	SMLM_CHECK_EQ(unit, smlm_init(&e, &arena, 1, &cfg, &port), SMLM_OK);
+	e = engine_over(&board, &arena);
+	SMLM_CHECK(unit, e != NULL);
 	SMLM_CHECK_EQ(unit, smlm_load(e, &(smlm_image_t){ .bytes = image,
 	    .size = size }, &(smlm_policy_t){ .bindings = &binding,
 	    .binding_count = 1 }, NULL), SMLM_OK);
@@ -391,10 +418,73 @@ test_model_traces(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, replayed, 2);
 }
 
+/* ------------------------------------------------- a stream without a speed */
+
+/*
+ * The load of the program that asks for the entry at the speed, or that has it by
+ * policy's binding, is refused by the rule, or by SMLM_RULE_NONE admitted.
+ */
+static void
+check_load(smlm_unit_t *unit, uint32_t which, int64_t speed, bool by_policy,
+    uint32_t rule)
+{
+	static const smlm_unit_t units[FAKE_STREAMS];
+	static const smlm_board_t board = { .devices = fake_devices,
+	    .units = units, .device_count = FAKE_STREAMS,
+	    .unit_count = FAKE_STREAMS };
+	const smlm_binding_t binding = { .field = "line", .end = 1,
+	    .device = which, .parameters = &speed, .parameter_count = 1 };
+	const smlm_policy_t policy = by_policy ?
+	    (smlm_policy_t){ .bindings = &binding, .binding_count = 1 } :
+	    (smlm_policy_t){ .entry_count = SMLM_EVERY_ENTRY };
+	smlm_sample_need_t need = need_of(&fake_devices[which]);
+	uint8_t image[SMLM_SAMPLE_MAX];
+	smlm_health_report_t report;
+	smlm_arena_t arena;
+	smlm_engine_t *e;
+	smlm_err err;
+	size_t size;
+
+	if (!by_policy) {
+		need.asked = fake_devices[which].name;
+		need.values = &speed;
+		need.value_count = 1;
+	}
+	size = image_of(which == FAKE_READER, &need, image);
+	SMLM_CHECK(unit, size != 0);
+	e = engine_over(&board, &arena);
+	SMLM_CHECK(unit, e != NULL);
+	err = smlm_load(e, &(smlm_image_t){ .bytes = image, .size = size },
+	    &policy, NULL);
+	smlm_health(e, &report);
+	SMLM_CHECK_EQ(unit, report.refusal.rule, rule);
+	SMLM_CHECK(unit, (err == SMLM_OK) == (rule == SMLM_RULE_NONE));
+	free(arena.base);
+}
+
+/* It is bound at the default, by a request and by policy, and at no other speed. */
+static void
+test_no_speed(smlm_unit_t *unit)
+{
+	for (uint32_t which = 0; which < FAKE_STREAMS; which++) {
+		check_load(unit, which, default_speed[0], false,
+		    SMLM_RULE_NONE);
+		check_load(unit, which, default_speed[0], true,
+		    SMLM_RULE_NONE);
+		for (int64_t off = -1; off <= 1; off += 2) {
+			check_load(unit, which, default_speed[0] + off, false,
+			    SMLM_RULE_REQUESTED_VALUE_REFUSED);
+			check_load(unit, which, default_speed[0] + off, true,
+			    SMLM_RULE_BINDING_REFUSED);
+		}
+	}
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_reader_cases),
 	SMLM_UNIT_CASE(test_writer_cases),
 	SMLM_UNIT_CASE(test_model_traces),
+	SMLM_UNIT_CASE(test_no_speed),
 };
 
 int

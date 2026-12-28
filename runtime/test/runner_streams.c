@@ -13,11 +13,6 @@
 #include "runner_streams.h"
 
 /* Each table is in the order of the operations' names. */
-const smlm_operation_t runner_reader_operations[] = {
-	{ .results = 1, .units = 1 },				/* room */
-	{ .results = 2, .form = SMLM_FORM_TAKE_PREFIX, .units = 1 } }; /* take */
-const smlm_operation_t runner_writer_operations[] = {
-	{ .results = 1, .form = SMLM_FORM_FILL, .units = 1 } };	/* send */
 const smlm_operation_t runner_bus_operations[] = {
 	{ .results = 1, .form = SMLM_FORM_TAKE, .units = 1 },	/* answer */
 	{ .arguments = 1, .results = 1, .form = SMLM_FORM_FILL,

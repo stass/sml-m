@@ -315,8 +315,10 @@ void		smlm_an547_device_irq(void);
 /*
  * The board's table (serial.c): UART1, a serial line whose two halves are a
  * Stream.reader and a Stream.writer of its name, each with room for
- * SMLM_AN547_SERIAL_ROOM bytes.  The line runs at 115200 baud, eight bits, no
- * parity, one stop bit.
+ * SMLM_AN547_SERIAL_ROOM bytes.  The line has eight bits, no parity, one stop bit
+ * and one speed, which is within a hundredth of the one that both halves are bound
+ * with.  Neither half admits a speed above SMLM_AN547_SERIAL_BAUD_MAX: the clock is
+ * then less than 50 times the speed, and the nearest divisor can be further off.
  *
  * smlm_an547_serial_quiet says whether the UART holds no transfer of a writer:
  * the UART has taken the last byte for the wire, and says no more of it.  Behind
@@ -325,6 +327,7 @@ void		smlm_an547_device_irq(void);
  */
 enum {
 	SMLM_AN547_SERIAL_ROOM = 64,
+	SMLM_AN547_SERIAL_BAUD_MAX = SMLM_AN547_UART_CLOCK_HZ / 50,
 	SMLM_AN547_SERIAL_READER = 0,	/* the entries by their places */
 	SMLM_AN547_SERIAL_WRITER,
 	SMLM_AN547_ENTRIES

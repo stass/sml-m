@@ -50,6 +50,9 @@ static struct {
 	uint32_t	 left;
 	uint32_t	 starts;
 	uint32_t	 waiting;	/* bytes received */
+	uint8_t		 received;	/* one that waits by itself */
+	uint32_t	 listens_at;	/* the speed of each half */
+	uint32_t	 sends_at;
 	uint32_t	 depth;		/* locks held */
 	uint32_t	 broken;	/* the terms broken */
 	bool		 inside;	/* the interrupt's code runs */
@@ -82,9 +85,10 @@ unlock(uint32_t before)
 }
 
 static void
-listen(smlm_serial_reader_t *reader)
+listen(smlm_serial_reader_t *reader, uint32_t baud)
 {
 	(void)reader;
+	uart.listens_at = baud;
 }
 
 static void
@@ -96,9 +100,10 @@ discard(smlm_serial_reader_t *reader)
 }
 
 static void
-open_line(smlm_serial_writer_t *writer)
+open_line(smlm_serial_writer_t *writer, uint32_t baud)
 {
 	(void)writer;
+	uart.sends_at = baud;
 	uart.left = 0;
 }
 
@@ -127,6 +132,9 @@ static const smlm_serial_uart_t functions = { .listen = listen,
 
 /* The state of the two entries, with the bytes of a room that a test sets. */
 static smlm_serial_half_t half = { .uart = &functions };
+
+/* The values that a half is configured with, which a test sets too. */
+static int64_t speed[] = { SMLM_KINDS_DEFAULT_Stream_reader_baud };
 
 /* The storage of each half's place, with the most room. */
 static struct {
@@ -175,7 +183,7 @@ renew_reader(void *hardware, uint32_t end)
 	reader_ready.signaled = 0;
 	memset(&reader_place, 0, sizeof(reader_place));
 	reader_device.configure(reader_device.state, reader_device.ready,
-	    &reader_place, NULL, NULL, end);
+	    &reader_place, speed, NULL, end);
 }
 
 static void
@@ -185,7 +193,7 @@ renew_writer(void *hardware, uint32_t end)
 	writer_ready.signaled = 0;
 	memset(&writer_place, 0, sizeof(writer_place));
 	writer_device.configure(writer_device.state, writer_device.ready,
-	    &writer_place, NULL, NULL, end);
+	    &writer_place, speed, NULL, end);
 }
 
 static void
@@ -193,6 +201,25 @@ arrive(void *hardware, const uint8_t *bytes, uint32_t count)
 {
 	(void)hardware;
 	smlm_serial_arrived(reader, bytes, count);
+}
+
+static void
+reach(void *hardware, uint8_t byte)
+{
+	(void)hardware;
+	uart.waiting = 1;
+	uart.received = byte;
+}
+
+/* The byte that reached the UART and that nothing discarded is handed over. */
+static void
+hand_over(void *hardware)
+{
+	(void)hardware;
+	if (uart.waiting == 0)
+		return;
+	uart.waiting = 0;
+	smlm_serial_arrived(reader, &uart.received, 1);
 }
 
 /* What a reset leaves, the UART does as its bytes go out. */
@@ -220,15 +247,32 @@ run_cases(smlm_unit_t *unit, const smlm_stream_t *stream,
 
 static const uint32_t rooms[] = { STREAM_ROOM_LEAST, 13, STREAM_ROOM_MOST };
 
+/* Each half as a stream under test, from now on with this room. */
+static smlm_stream_t
+reads_with(uint32_t room)
+{
+	half.size = room;
+	return ((smlm_stream_t){ .device = &reader_device, .state = reader,
+	    .room = room, .renew = renew_reader, .settle = hand_over,
+	    .arrive = arrive, .reach = reach });
+}
+
+static smlm_stream_t
+sends_with(uint32_t room)
+{
+	half.size = room;
+	return ((smlm_stream_t){ .device = &writer_device, .state = writer,
+	    .room = room, .renew = renew_writer, .settle = settle,
+	    .send = send });
+}
+
 static void
 test_reader_cases(smlm_unit_t *unit)
 {
 	for (uint32_t i = 0; i < COUNT(rooms); i++) {
-		half.size = rooms[i];
-		run_cases(unit, &(smlm_stream_t){ .device = &reader_device,
-		    .state = reader,
-		    .room = rooms[i], .renew = renew_reader, .settle = settle,
-		    .arrive = arrive }, smlm_reader_cases, SMLM_READER_CASES);
+		const smlm_stream_t reads = reads_with(rooms[i]);
+
+		run_cases(unit, &reads, smlm_reader_cases, SMLM_READER_CASES);
 	}
 }
 
@@ -236,11 +280,28 @@ static void
 test_writer_cases(smlm_unit_t *unit)
 {
 	for (uint32_t i = 0; i < COUNT(rooms); i++) {
-		half.size = rooms[i];
-		run_cases(unit, &(smlm_stream_t){ .device = &writer_device,
-		    .state = writer,
-		    .room = rooms[i], .renew = renew_writer, .settle = settle,
-		    .send = send }, smlm_writer_cases, SMLM_WRITER_CASES);
+		const smlm_stream_t sends = sends_with(rooms[i]);
+
+		run_cases(unit, &sends, smlm_writer_cases, SMLM_WRITER_CASES);
+	}
+}
+
+static void
+test_line_cases(smlm_unit_t *unit)
+{
+	for (uint32_t i = 0; i < COUNT(rooms); i++) {
+		const smlm_stream_t reads = reads_with(rooms[i]);
+		const smlm_stream_t sends = sends_with(rooms[i]);
+
+		for (uint32_t c = 0; c < SMLM_LINE_CASES; c++) {
+			const uint32_t line = smlm_line_cases[c].run(&reads,
+			    &sends);
+
+			if (line != 0)
+				smlm_unit_fail(unit, "stream_cases.c", (int)line,
+				    smlm_line_cases[c].name);
+			SMLM_CHECK_EQ(unit, uart.broken, 0);
+		}
 	}
 }
 
@@ -282,6 +343,22 @@ told_loss(void)
 	    &lent);
 
 	return ((uint32_t)answer == LOST ? (uint32_t)(answer >> 32) : 0);
+}
+
+/* Each engine configures the halves at the speed that they are bound with. */
+static void
+test_speed(smlm_unit_t *unit)
+{
+	static const uint32_t speeds[] = { 57600,
+	    SMLM_KINDS_GREATEST_Stream_reader_baud, 9600 };
+
+	for (uint32_t i = 0; i < COUNT(speeds); i++) {
+		speed[0] = speeds[i];
+		begin(8);
+		SMLM_CHECK_EQ(unit, uart.listens_at, speeds[i]);
+		SMLM_CHECK_EQ(unit, uart.sends_at, speeds[i]);
+	}
+	speed[0] = SMLM_KINDS_DEFAULT_Stream_reader_baud;
 }
 
 /* What the UART itself lost is told in its place, and with what found no room. */
@@ -587,6 +664,8 @@ test_copies(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_reader_cases),
 	SMLM_UNIT_CASE(test_writer_cases),
+	SMLM_UNIT_CASE(test_line_cases),
+	SMLM_UNIT_CASE(test_speed),
 	SMLM_UNIT_CASE(test_uart_loses),
 	SMLM_UNIT_CASE(test_uart_holds),
 	SMLM_UNIT_CASE(test_loss_at_most),

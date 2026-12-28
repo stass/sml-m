@@ -60,6 +60,11 @@ struct smlm_stream {
 	void		(*arrive)(void *hardware, const uint8_t *bytes,
 			    uint32_t count);
 	/*
+	 * A byte reaches the hardware of a line, which holds it until settle hands it
+	 * over; null where the hardware cannot hold one.
+	 */
+	void		(*reach)(void *hardware, uint8_t byte);
+	/*
 	 * Up to most of the accepted bytes go out, into bytes: answers how many;
 	 * null for a reader.
 	 */
@@ -79,5 +84,20 @@ enum { SMLM_READER_CASES = 12, SMLM_WRITER_CASES = 8 };
 
 extern const smlm_stream_case_t smlm_reader_cases[SMLM_READER_CASES];
 extern const smlm_stream_case_t smlm_writer_cases[SMLM_WRITER_CASES];
+
+/*
+ * A case over the two halves of one serial line, whose hardware sends for the writer
+ * while bytes arrive for the reader.  Neither stops, the reader's source does not
+ * wait, and its hardware can hold a byte.
+ */
+typedef struct {
+	const char	*name;
+	uint32_t	(*run)(const smlm_stream_t *reader,
+			    const smlm_stream_t *writer);
+} smlm_line_case_t;
+
+enum { SMLM_LINE_CASES = 2 };
+
+extern const smlm_line_case_t smlm_line_cases[SMLM_LINE_CASES];
 
 #endif /* !SMLM_STREAM_CASES_H */

@@ -41,6 +41,7 @@ enum {
 	SEED_DRAIN_FAILURE_KEPT,
 	SEED_QUIET_UNTOLD,		/* behind a reset */
 	SEED_STOP_MISSED,		/* while a callback runs */
+	SEED_ANY_SPEED,			/* of what has none */
 };
 #ifndef FAKE_STREAM_SEED
 #define	FAKE_STREAM_SEED	0
@@ -469,19 +470,28 @@ static const smlm_scope_t writer_scopes[] = {
 	[SEND] = { open_send, close_send, discard_send } };
 static const uint8_t ends[] = { 1, 2 };
 
+/* A stream that is no wire has no speed: it admits the default of its kind alone. */
+#define	ADMITS_NO_SPEED(kind)	{					\
+	.least = FAKE_STREAM_SEED == SEED_ANY_SPEED ?			\
+	    SMLM_KINDS_LEAST_##kind##_baud : SMLM_KINDS_DEFAULT_##kind##_baud, \
+	.greatest = FAKE_STREAM_SEED == SEED_ANY_SPEED ?		\
+	    SMLM_KINDS_GREATEST_##kind##_baud : SMLM_KINDS_DEFAULT_##kind##_baud }
+static const smlm_range_t reader_admits[] = { ADMITS_NO_SPEED(Stream_reader) };
+static const smlm_range_t writer_admits[] = { ADMITS_NO_SPEED(Stream_writer) };
+
 const smlm_device_t fake_devices[FAKE_STREAMS] = {
 	[FAKE_READER] = { .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Stream_reader],
 	    .calls = reader_calls, .scopes = reader_scopes,
 	    .reset = reset_reader, .configure = configure,
 	    .state = &streams[FAKE_READER], .ready = &ready[FAKE_READER],
-	    .name = "UART0", .ends = ends,
+	    .name = "UART0", .admits = reader_admits, .ends = ends,
 	    .end_count = SMLM_KINDS_ENDS_Stream_reader, .unit = FAKE_READER,
 	    .places = 1 },
 	[FAKE_WRITER] = { .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Stream_writer],
 	    .calls = writer_calls, .scopes = writer_scopes,
 	    .reset = reset_writer, .configure = configure,
 	    .state = &streams[FAKE_WRITER], .ready = &ready[FAKE_WRITER],
-	    .name = "UART0", .ends = ends,
+	    .name = "UART0", .admits = writer_admits, .ends = ends,
 	    .end_count = SMLM_KINDS_ENDS_Stream_writer, .unit = FAKE_WRITER,
 	    .places = 1 } };
 

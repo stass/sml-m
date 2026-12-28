@@ -2,6 +2,9 @@
 
 structure = "Stream"
 
+# baud is the speed of a serial line in bits a second, which both of its halves
+# state alike.  A terminal and a pipe have none, and admit the default alone.
+
 # The bytes that arrive, in their order.  take lends all that the reader holds in
 # front of a loss or an end, and the callback answers how many of them, from the
 # first, it used: the rest is lent again with what follows.  room answers the bytes
@@ -13,6 +16,7 @@ structure = "Stream"
 [kind.reader]
 ends = ["drop"]
 default_end = "drop"
+parameters = { baud = { type = "u32", least = 300, greatest = 4000000, default = 9600 } }
 
 [kind.reader.operations]
 room = { form = "call", results = ["i32"], price = 1 }
@@ -26,6 +30,7 @@ take = { form = "take_prefix", price = 1, errors = { Closed = [], Empty = [], Fa
 [kind.writer]
 ends = ["drain", "drop"]
 default_end = "drain"
+parameters = { baud = { type = "u32", least = 300, greatest = 4000000, default = 9600 } }
 
 [kind.writer.operations]
 send = { form = "fill", price = 1, errors = { Busy = [], Closed = [], Failed = [] } }

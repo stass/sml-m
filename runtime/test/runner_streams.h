@@ -32,8 +32,7 @@
 #include "runner_devices.h"
 #include "smlmicro.h"
 
-extern const smlm_operation_t runner_reader_operations[],
-    runner_writer_operations[], runner_bus_operations[], runner_tag_operations[];
+extern const smlm_operation_t runner_bus_operations[], runner_tag_operations[];
 extern smlm_device_call_t *const runner_reader_calls[];
 extern smlm_device_call_t *const runner_writer_calls[];
 extern smlm_device_call_t *const runner_bus_calls[];

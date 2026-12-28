@@ -84,19 +84,20 @@ typedef struct smlm_serial_writer {
  * The port's side: the functions of one UART.  None of them calls a function
  * below or waits, and discard, start and stop are called under the lock.
  *
- * listen begins the reception, and is called as an engine configures the
- * reader.  From then on, until the port ends the reception, every byte that arrives
- * is handed to smlm_serial_arrived, or counted by smlm_serial_missed, and promptly:
- * a line falls silent behind a frame, so bytes too few for the interrupt of a queue
- * or in a room of a controller that is only partly full are handed over all the same.
+ * listen begins the reception at baud bits a second, and is called as an engine
+ * configures the reader.  From then on, until the port ends the reception, every byte
+ * that arrives is handed to smlm_serial_arrived, or counted by smlm_serial_missed, and
+ * promptly: a line falls silent behind a frame, so bytes too few for the interrupt of
+ * a queue or in a room of a controller that is only partly full are handed over all
+ * the same.
  *
  * discard drops what has arrived and was not handed over, as in the UART's queue
  * or in a room that its controller writes.  It is called as a holder of the reader
  * ends: what arrived for one is never handed to the next.
  *
- * open readies the transmitter, whose line rests at its idle level until the
- * first start.  It is called as an engine configures the writer, and what an
- * engine before left at the transmitter is forgotten.
+ * open readies the transmitter at baud bits a second, and its line rests at its
+ * idle level until the first start.  It is called as an engine configures the writer,
+ * and what an engine before left at the transmitter is forgotten.
  *
  * start sends count bytes, at least one, which stay as they are until the UART
  * reports by smlm_serial_sent, once for each start, that they have left it: that the
@@ -105,6 +106,12 @@ typedef struct smlm_serial_writer {
  * stop asks a UART that has a transfer to send no more of it than what it can no
  * longer give back.  Its report, which may be on its way already, comes when that
  * has left.
+ *
+ * The halves of one UART are configured one behind the other, with one baud between
+ * them, and before a process of the engine runs.  From then on what is done to one
+ * half leaves the other as it is: a byte that arrives while a transfer is stopped is
+ * handed over, and a transfer goes on while a reader's holder ends.  So discard and
+ * stop reset no part of the UART that both halves have.
  *
  * lock keeps every other context from running a function of the UART's halves
  * until unlock, whichever context it is called in.  Where the engine and the
@@ -119,9 +126,9 @@ typedef struct smlm_serial_writer {
  * report still touches the writer.
  */
 struct smlm_serial_uart {
-	void		(*listen)(smlm_serial_reader_t *reader);
+	void		(*listen)(smlm_serial_reader_t *reader, uint32_t baud);
 	void		(*discard)(smlm_serial_reader_t *reader);
-	void		(*open)(smlm_serial_writer_t *writer);
+	void		(*open)(smlm_serial_writer_t *writer, uint32_t baud);
 	void		(*start)(smlm_serial_writer_t *writer,
 			    const uint8_t *bytes, uint32_t count);
 	void		(*stop)(smlm_serial_writer_t *writer);
