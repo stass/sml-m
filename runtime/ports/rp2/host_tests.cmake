@@ -62,7 +62,7 @@ foreach(variant IN ITEMS plain SEED_EVERY_WORD_FOLLOWED)
 	    -include ${CMAKE_CURRENT_LIST_DIR}/pwm_model.h)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
 	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/pins
-	    ${PROJECT_SOURCE_DIR}/ports/bus)
+	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
 	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 	if(NOT variant STREQUAL plain)
