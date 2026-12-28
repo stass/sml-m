@@ -451,6 +451,51 @@ function(smlm_rp2_handler_seeds tables board)
 	    "flash_in_handler: .*smlm_kinds_table.*: smlm_rp2_input_irq")
 endfunction()
 
+# A firmware of a test to the contract of the ports' shared tests
+# (arm-m/port_test.h), over port_test_rp2.c.  Its deadline leaves the
+# long idle and the runner their time.
+function(smlm_rp2_port_test name test port)
+	smlm_rp2_link(${name} port_test_rp2.c ${port} 60000000 ${ARGN})
+	target_sources(${name} PRIVATE ${test}
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m/port_test.c)
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/src)
+	target_link_libraries(${name} PRIVATE smlm_tables)
+	smlm_rp2_bound(${name})
+endfunction()
+
+# The recorder of timed pulses by its entry in a board's table, held to what a state
+# machine of the first block samples from its pads, beside the board's SPI bus: name,
+# with nothing wired, and name_wire, over a wire from GP0 to GP1 too.  Its seeds, each
+# with nothing wired: a pulse that is short; a look that comes late; a line's own pad that
+# is driven high; a port that is quiet while a turn's times are still written to their
+# room; and a turn that is never reported, by which the port's feed forces the reset.  The
+# list called names has all of them.
+function(smlm_rp2_recorder_tests prefix board names)
+	set(tests)
+	foreach(test IN ITEMS "recorder|" "recorder_wire|SMLM_RP2_RECORDER_WIRE"
+	    "seed_short_pulse|SMLM_RP2_SEED_SHORT_PULSE"
+	    "seed_coarse|SMLM_RP2_SEED_COARSE"
+	    "seed_drives_high|SMLM_RP2_SEED_DRIVES_HIGH"
+	    "seed_turn_cut|SMLM_RP2_SEED_TURN_CUT"
+	    "seed_pulse_never_reports|SMLM_RP2_SEED_TURN_NEVER_REPORTS")
+		string(REPLACE "|" ";" test "${test}")
+		list(GET test 0 name)
+		list(GET test 1 definition)
+		set(sources test_recorder.c ${board})
+		if(name MATCHES "^seed_")
+			list(APPEND sources recorder.c)
+		endif()
+		if(name STREQUAL "seed_turn_cut")
+			list(APPEND sources clock.c)
+		endif()
+		smlm_rp2_port_test(${prefix}_${name} "${sources}" engine ${definition})
+		list(APPEND tests ${prefix}_${name})
+	endforeach()
+	set_target_properties(${tests} PROPERTIES SMLM_ARENA_BYTES 98304)
+	set(${names} ${tests} PARENT_SCOPE)
+endfunction()
+
 # The firmwares of a chip that lists its own.
 if(EXISTS ${smlm_chip_dir}/firmwares.cmake)
 	include(${smlm_chip_dir}/firmwares.cmake)
@@ -480,18 +525,8 @@ endforeach()
 smlm_rp2_link(rp2040_console test_console.c console 30000000)
 smlm_rp2_bound(rp2040_console)
 
-# A firmware of a test to the contract of the ports' shared tests
-# (arm-m/port_test.h), over port_test_rp2040.c.  Its deadline leaves the
-# long idle and the runner their time.
 function(smlm_rp2040_port_test name test port)
-	smlm_rp2_link(rp2040_${name} port_test_rp2040.c ${port} 60000000
-	    ${ARGN})
-	target_sources(rp2040_${name} PRIVATE ${test}
-	    ${PROJECT_SOURCE_DIR}/ports/arm-m/port_test.c)
-	target_include_directories(rp2040_${name} PRIVATE
-	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/src)
-	target_link_libraries(rp2040_${name} PRIVATE smlm_tables)
-	smlm_rp2_bound(rp2040_${name})
+	smlm_rp2_port_test(rp2040_${name} "${test}" ${port} ${ARGN})
 endfunction()
 foreach(test IN ITEMS loop post)
 	smlm_rp2040_port_test(${test}
@@ -535,27 +570,8 @@ smlm_rp2040_port_test(seed_load_left_due "test_pwm.c;clock.c" engine
 set_target_properties(rp2040_pwm rp2040_seed_high_one_off
     rp2040_seed_wave_at_once rp2040_seed_load_left_due PROPERTIES SMLM_ARENA_BYTES 98304)
 
-# The recorder of timed pulses by its entry in the Pico's table, held to what a state
-# machine of the other block samples from its pads, beside the board's SPI bus: with
-# nothing wired, and over a wire from GP0 to GP1 too.  Its seeds, each with nothing wired:
-# a pulse that is short; a look that comes late; a line's own pad that is driven high; a
-# port that is quiet while a turn's times are still written to their room; and a turn that
-# is never reported, by which the port's feed forces the reset.
-set(recorder test_recorder.c recorder.c board_pico.c)
-smlm_rp2040_port_test(recorder "test_recorder.c;board_pico.c" engine)
-smlm_rp2040_port_test(recorder_wire "test_recorder.c;board_pico.c" engine
-    SMLM_RP2_RECORDER_WIRE)
-smlm_rp2040_port_test(seed_short_pulse "${recorder}" engine
-    SMLM_RP2_SEED_SHORT_PULSE)
-smlm_rp2040_port_test(seed_coarse "${recorder}" engine SMLM_RP2_SEED_COARSE)
-smlm_rp2040_port_test(seed_drives_high "${recorder}" engine SMLM_RP2_SEED_DRIVES_HIGH)
-smlm_rp2040_port_test(seed_turn_cut "${recorder};clock.c" engine
-    SMLM_RP2_SEED_TURN_CUT)
-smlm_rp2040_port_test(seed_pulse_never_reports "${recorder}" engine
-    SMLM_RP2_SEED_TURN_NEVER_REPORTS)
-set_target_properties(rp2040_recorder rp2040_recorder_wire rp2040_seed_short_pulse
-    rp2040_seed_coarse rp2040_seed_drives_high rp2040_seed_turn_cut
-    rp2040_seed_pulse_never_reports PROPERTIES SMLM_ARENA_BYTES 98304)
+# The recorder of timed pulses by its entry in the Pico's table.
+smlm_rp2_recorder_tests(rp2040 board_pico.c recorder_tests)
 
 # The analog inputs, at the rails that the pads give themselves, with the seeds of
 # the converter's own count handed out, of another board's reference, of a wait

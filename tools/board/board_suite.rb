@@ -90,6 +90,16 @@ module BoardSuite
     end
   end
 
+  # What the seeds of the recorder of timed pulses fail at, by their firmware, on every
+  # chip with its test (test_recorder.c); and what the one says that never comes to an end.
+  RECORDER_FAILURES = {
+    "seed_short_pulse" => ["board_recorder: a pulse too short, ns"],
+    "seed_coarse" => ["board_recorder: in the reply, ns", "board_recorder: a turn's length at the report, us"],
+    "seed_drives_high" => ["board_recorder: a line's own pad driven high, the pulse"],
+    "seed_turn_cut" => ["board_recorder: quiet during a turn"]
+  }.freeze
+  RECORDER_HANGS = "board_recorder: a turn without an end"
+
   # The fault status bits the fault cases look for.
   HARD_FAULT = 3            # IPSR: the HardFault exception
   UNDEFINSTR = 0x0001_0000  # CFSR: an undefined instruction

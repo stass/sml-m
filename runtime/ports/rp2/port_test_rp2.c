@@ -5,7 +5,7 @@
  */
 
 /*
- * The RP2040's side of the ports' shared tests (port_test.h), and their
+ * The port's side of the ports' shared tests (port_test.h), and their
  * firmware's entry.  The timer's third alarm plays the device.  The watchdog
  * is fed by the test's own loop, once a pass, by the idle and by every line
  * written, and never by the engine: a run of the engine that does not return

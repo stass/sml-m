@@ -124,6 +124,18 @@ target_link_libraries(smlm_rp2_panel_dark_engine INTERFACE
 set(smlm_rp2350_hub75 rp2350/hub75_block.c
     ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
 
+# The recorder of timed pulses, in SRAM by its entry in the Pico 2's table, and in flash by
+# that of the Interstate 75 W, beside the panel.
+smlm_rp2_recorder_tests(rp2350_sram rp2350/board_pico2.c recorder_tests)
+set_target_properties(${recorder_tests} PROPERTIES SMLM_IN_SRAM ON)
+set(name rp2350_interstate75w_recorder)
+smlm_rp2_port_test(${name}
+    "test_recorder.c;rp2350/board_interstate75w.c;${smlm_rp2350_hub75}"
+    panel_dark_engine SMLM_RP2_RECORDER_PANEL)
+foreach(test IN LISTS recorder_tests ITEMS ${name})
+	smlm_rp2350_definition(${test})
+endforeach()
+
 if(NOT SMLM_CORE STREQUAL "hazard3")
 # The panel of the Interstate 75 W (test_panel.c), whose fixed picture stands until the
 # run deadline: time for a host to start its run, and for that run.

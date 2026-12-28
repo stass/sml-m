@@ -103,7 +103,12 @@ M0 in progress (repo + skeletons). Today:
   GP0 to GP1: a sensor on a second pad; by hand, not in the suite; pads GP0, GP2, GP3 +
   the Pico's SPI; a line of figures per case; PIO0 samples
   both pads + plays the wire). The listener hands over `count` entries always (0xffff = no time) ->
-  the channel ends by itself, no DMA abort. Host: `rp2_recorder` + `rp2_recorder_seed_*`
+  the channel ends by itself, no DMA abort. The same test on the RP2350: `smlm_rp2_recorder_tests` (`rp2/CMakeLists.txt`)
+  -> `rp2350_sram_{recorder,recorder_wire,seed_..}` (Pico 2, from SRAM; both cores) + `rp2350_interstate75w_recorder`
+  (`SMLM_RP2_RECORDER_PANEL`: panel refreshed all the while, line SDA, trigger SCL, no SPI); cases of `rp2350_suite.rb`.
+  A trigger's pad has its input off on the RP2350 -> a test that reads it turns that on. A DMA channel that writes
+  w/o end inside the 16 bytes of an atomic word (RP2350: one reservation granule) starves a RISC-V core's `amo*`: it
+  hangs w/ no fault until the watchdog; give such a target 16 aligned bytes of its own. Host: `rp2_recorder` + `rp2_recorder_seed_*`
   (`test_recorder_turns.c`), and `rp2_recorder_cases` (`test_recorder_cases.c`: the kind's driver over
   this recorder, held to `pulse_cases.c`), over `recorder_model.c`, which executes the program's words: a new
   instruction needs its case there. A PIO instruction = macro of `rp2/state_machine.h` (no pioasm in
@@ -5577,7 +5582,7 @@ Run from repo root.
   `.bss`, floor `SMLM_ARENA_BYTES` (128 KiB; ready-made 163; scripted 32: the mode holds 64
   KB of records). Trap: the boot ROM leaves IRQs 6, 15, 16 pending, so
   "quiet" reads enabled lines + the alarms', never all of ISPR. Firmware:
-  `rp2040_{loop,post,app}` (arm-m tests over `port_test_rp2040.c`),
+  `rp2040_{loop,post,app}` (arm-m tests over `port_test_rp2.c`),
   `rp2040_clock` (+ a 20 s idle), `rp2040_script_*`, seeds
   `rp2040_seed_*`, `rp2040_app_seed_*`. The watchdog is fed by the idle, by
   console writes and `smlm_rp2_feed()` (a test loop's pass), never by

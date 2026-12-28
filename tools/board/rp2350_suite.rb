@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# The RP2350's cases of its start on a board: each one run of the runner
-# (rp2040.rb) with the report that the case expects, in order.
+# The RP2350's cases of its start and of its recorder of timed pulses on a board: each
+# one run of the runner (rp2040.rb) with the report that the case expects, in order.
 #
 #   ruby tools/board/rp2350_suite.rb --config FILE --firmware DIR --logs DIR
 #                                    --image sram|interstate75w [--only NAME]
@@ -11,7 +11,8 @@
 # DIR holds the port's test firmwares of one build, for the chip's Arm or its
 # RISC-V cores, and its files say which: the cases are those of these cores, and
 # a file for the others is refused. --image names the files: rp2350_sram_NAME.elf,
-# which lie in SRAM alone and write no flash, with the seeds, or
+# which lie in SRAM alone and write no flash, with the seeds, for any board but for the
+# recorder's, which drive pads of a Pico 2 with nothing wired; or
 # rp2350_interstate75w_NAME.elf, which are written into the board's flash.
 # FILE is the runner's configuration, with a line "place" where several boards are
 # attached and a line "flash write" for a board whose flash may be written.
@@ -175,6 +176,15 @@ module Rp2350Suite
 
   # ---- the cases ---------------------------------------------------------------
 
+  # The recorder of timed pulses, on a board with nothing wired to it, and its seeds, the
+  # last of which the port's feed ends.
+  RECORDER = asked_case("recorder", outcome(:passed))
+  RECORDER_SEEDS = [
+    *BoardSuite::RECORDER_FAILURES.map { |name, lines| asked_case(name, failed_at(*lines)) },
+    unasked_case("seed_pulse_never_reports", AT_ONCE,
+                 ->(r, _) { outcome(:interrupted).call(r) || ("it never wrote #{BoardSuite::RECORDER_HANGS}" unless word(r, BoardSuite::RECORDER_HANGS)) })
+  ].freeze
+
   # Of any image, and then the seeds, whose files lie in SRAM alone.
   CASES = {
     Rp2Chips::RP2350_ARM => [
@@ -183,10 +193,10 @@ module Rp2350Suite
        fault_case("undefined", method(:fault)),
        fault_case("stack_limit", method(:stack_limit)),
        fault_case("main_stack", method(:main_stack)),
-       hang_case("hang"), hang_case("hang_masked"), silent_case("clocks_hang")],
+       hang_case("hang"), hang_case("hang_masked"), silent_case("clocks_hang"), RECORDER],
       [asked_case("seed_no_stack_limit", method(:overwritten)),
        asked_case("seed_guard_off", facts_wrong(ARM_FACTS, "stack limit")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter")]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS]
     ],
     Rp2Chips::RP2350_RISCV => [
       [asked_case("facts", facts_held(RISCV_FACTS)),
@@ -196,12 +206,12 @@ module Rp2350Suite
        fault_case("own_stack", exception(STORE_REFUSED, "a store refused", "words below the stack unchanged")),
        # The first store below the stack, whose lowest address is SRAM's.
        fault_case("main_stack", exception(STORE_REFUSED, "a store refused", stack: Rp2Chips::RP2350_RISCV.sram.begin - 16)),
-       hang_case("hang"), hang_case("hang_masked"), silent_case("clocks_hang")],
+       hang_case("hang"), hang_case("hang_masked"), silent_case("clocks_hang"), RECORDER],
       [asked_case("seed_unlocked_guard", ->(r, _) { outcome(:failed).call(r) || said(r, "words below the stack changed", "no fault") }),
        asked_case("seed_guard_off", facts_wrong(RISCV_FACTS, "closed region", "closed how")),
        asked_case("seed_guard_elsewhere", facts_wrong(RISCV_FACTS, "closed region")),
        asked_case("seed_guard_half", facts_wrong(RISCV_FACTS, "closed region")),
-       silent_case("seed_early_fault"), silent_case("seed_no_counter")]
+       silent_case("seed_early_fault"), silent_case("seed_no_counter"), *RECORDER_SEEDS]
     ]
   }.freeze
 

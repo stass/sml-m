@@ -7,7 +7,9 @@
 /*
  * The recorder of timed pulses on the board, by the entry of its table and the kind's
  * operations, with nothing wired to it (port_test.h), or, with SMLM_RP2_RECORDER_WIRE, a
- * wire from GP0 to GP1 for one case more.
+ * wire from GP0 to GP1 for one case more.  It takes a Pico or a Pico 2, or, with
+ * SMLM_RP2_RECORDER_PANEL, an Interstate 75 W, whose panel is refreshed from before the
+ * first case to the port's quiesce.
  * The first programmable I/O block, which the recorder leaves alone, has the other
  * side: one state machine samples the recorder's two pads into memory, so that every
  * time and every pulse is held to what was on the wire; and another plays a wire on
@@ -18,10 +20,10 @@
  * pad the test reads all the while what the chip drives it to, which is never high.
  *
  * The cases run with the recorder alone, with its handler delayed, and beside a strip's
- * frames, the SPI bus's rooms at its fastest clock, a console that writes and a DMA
- * channel that never pauses.  While the processor plays a part itself, it writes nothing
- * and begins no further frame or room.  Then the port is quiesced in the middle of a
- * turn.  Each case goes on behind one that failed, and says its worst figures.
+ * frames, the SPI bus's rooms at its fastest clock where the board has one, a console that
+ * writes and a DMA channel that never pauses.  While the processor plays a part itself, it
+ * writes nothing and begins no further frame or room.  Then the port is quiesced in the
+ * middle of a turn.  Each case goes on behind one that failed, and says its worst figures.
  */
 
 #include <stdint.h>
@@ -32,10 +34,15 @@
 #include "hardware/resets.h"
 #include "hardware/structs/dma.h"
 #include "hardware/structs/io_bank0.h"
+#include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/pio.h"
+#ifndef __riscv
 #include "hardware/structs/systick.h"
+#include "pico/platform/cpu_regs.h"
+#endif
 
 #include "board.h"
+#include "core.h"
 #include "dma_channels.h"
 #include "generator.h"
 #include "port_test.h"
@@ -46,15 +53,36 @@
 #include "spi_pads.h"
 #include "state_machine.h"
 #include "unit_turn.h"
+#ifdef SMLM_RP2_RECORDER_PANEL
+#include "panel.h"
+#endif
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 /*
  * The pads, with nothing wired to them: the line and the trigger next to it, which one
  * instruction samples, and the strip's.  The SPI bus has those of the board's table, and
- * its part the select GP17.
+ * its part the select GP17.  On the Interstate 75 W, whose panel has the first pads and
+ * which has no such bus, the two are the contacts of its connector, and the strip's first
+ * pixel is the board's own color LED, dark as every pixel is.
  */
+#ifndef SMLM_RP2_RECORDER_PANEL
 enum { STRIP_PAD = 0, LINE = 2, TRIGGER = 3 };
+#define	LINE_PRINTED	"GP2"
+#define	TRIGGER_PRINTED	"GP3"
+static const bool board_has_bus = true;
+enum { COPY_US = 0 };
+#else
+enum { STRIP_PAD = 18, LINE = 20, TRIGGER = 21 };
+#define	LINE_PRINTED	"SDA"
+#define	TRIGGER_PRINTED	"SCL"
+static const bool board_has_bus = false;
+/*
+ * The most that the copy of a picture takes, which the panel's handler makes behind a show.
+ * The recorder's has the same priority, so a report waits for it.
+ */
+enum { COPY_US = 200 };
+#endif
 #define	SELECT		"GP17"
 
 /* The wire of the one case that has one, which runs before the strip has its pad. */
@@ -63,9 +91,9 @@ static const bool board_has_wire = true;
 #else
 static const bool board_has_wire = false;
 #endif
-enum { PART_PAD = STRIP_PAD, WIRED_LINE = 1 };
-static const char *const printed[] = { [WIRED_LINE] = "GP1", [LINE] = "GP2",
-	[TRIGGER] = "GP3" };
+enum { PART_PAD = 0, WIRED_LINE = 1 };
+static const char *const printed[] = { [WIRED_LINE] = "GP1", [LINE] = LINE_PRINTED,
+	[TRIGGER] = TRIGGER_PRINTED };
 
 /*
  * The machines past the color LEDs' and the channels past every driver's, and the
@@ -75,26 +103,38 @@ enum { SAMPLER = SMLM_RP2_GENERATORS, PLAYER };
 enum { STEADY_CHANNEL = SMLM_RP2_CHANNELS, PLAYER_CHANNEL, SAMPLER_CHANNEL };
 enum { PLAYER_WAITS = 27, PLAYER_LEVEL = 28, PLAYER_HOLDS = 30, SAMPLE = 31 };
 
+/*
+ * The chip's clock, and the shortest time that is whole both in cycles of it and in
+ * nanoseconds: a turn's length times either count of it stays within a word.
+ */
+enum {
+	CLOCK_MHZ = SYS_CLK_HZ / 1000000,
+	WHOLE_CYCLES = CLOCK_MHZ / 25,
+	WHOLE_NS = 1000 / 25
+};
+static_assert(WHOLE_CYCLES * 25 == CLOCK_MHZ, "a clock of so many cycles");
+
 enum {
 	ROOM = SMLM_PULSE_TIMES,
 	GUARD = 0xa5a5,
 	GUARD_BYTE = 0xa5,
-	CYCLE_NS = 1000 / (SYS_CLK_HZ / 1000000),
 	SAMPLES_IN_WORD = 16,
 	WORDS = 8192,
 	SAMPLES = WORDS * SAMPLES_IN_WORD,
 	SLACK_NS = 1000 * SMLM_PULSE_SLACK,	/* what the recorder owes */
-	END_US = 200,			/* the most from a turn's time to its report */
+	END_US = 200 + COPY_US,		/* the most from a turn's time to its report */
 	/* By when every turn has ended; behind it the port's feed forces the reset. */
 	NEVER_US = SMLM_RP2_TURN_STANDS_US / 2,
 	EDGE_US = 50000,		/* by when a pulse of the sensor's has an edge */
-	END_CYCLES = 125 * 100,		/* the most that the thread is held up */
+	END_CYCLES = 100 * CLOCK_MHZ,	/* the most that the thread is held up */
 	SETTLES_US = 30,
 	STRIP_PIXELS = 60,
 	SPI_COUNT = SMLM_RP2_SPI_ROOM,
 	/* What is at work beside the recorder does at least so much. */
 	LEAST_FRAMES = 200,
-	LEAST_ROOMS = 2000
+	LEAST_ROOMS = 2000,
+	LEAST_PICTURES = 50,
+	LEAST_LOOKS = 20		/* at the panel, in the whole test */
 };
 static_assert(SAMPLER_CHANNEL < NUM_DMA_CHANNELS, "channels for the test");
 
@@ -154,6 +194,7 @@ static struct {
 	bool		on;
 	bool		exchanging;	/* a room is on the SPI bus */
 	uint32_t	frames;
+	uint32_t	pictures;	/* of the panel */
 	uint32_t	rooms;
 	uint32_t	lines;
 } load;
@@ -169,6 +210,57 @@ fail(const char *what, uint32_t value)
 {
 	return (smlm_port_test_fail("board_recorder", what, value));
 }
+
+static void
+most(uint32_t *kept, uint32_t value)
+{
+	if (value > *kept)
+		*kept = value;
+}
+
+/* The nanoseconds of so many cycles, and the cycles of so many nanoseconds. */
+static uint32_t
+ns_of_cycles(uint32_t cycles)
+{
+	return (cycles * WHOLE_NS / WHOLE_CYCLES);
+}
+
+static uint32_t
+cycles_of_ns(uint32_t ns)
+{
+	return (ns * WHOLE_CYCLES / WHOLE_NS);
+}
+
+/* The core's count of cycles, which goes up and has so many bits. */
+#ifndef __riscv
+#define	COUNTED		ARM_CPU_PREFIXED(SYST_CVR_BITS)
+static void
+count_begin(void)
+{
+	systick_hw->rvr = ARM_CPU_PREFIXED(SYST_RVR_BITS);
+	systick_hw->csr = ARM_CPU_PREFIXED(SYST_CSR_CLKSOURCE_BITS) |
+	    ARM_CPU_PREFIXED(SYST_CSR_ENABLE_BITS);
+}
+
+static uint32_t
+counted(void)
+{
+	return (COUNTED - systick_hw->cvr);
+}
+#else
+#define	COUNTED		UINT32_MAX
+/* The port's start lets it count. */
+static void
+count_begin(void)
+{
+}
+
+static uint32_t
+counted(void)
+{
+	return (smlm_hazard3_read(RVCSR_MCYCLE_OFFSET));
+}
+#endif
 
 /* ------------------------------------------------- the first block's two machines */
 
@@ -228,7 +320,7 @@ sampler_start(uint32_t us)
 	dma_channel_hw_t *const channel = &dma_hw->ch[SAMPLER_CHANNEL];
 
 	machine_stop(SAMPLER, SAMPLER_CHANNEL);
-	cycles_of_sample = us * (SYS_CLK_HZ / 1000000) / SAMPLES + 1;
+	cycles_of_sample = us * CLOCK_MHZ / SAMPLES + 1;
 	pio0_hw->instr_mem[SAMPLE] = IN(PINS, 2);
 	machine->clkdiv = cycles_of_sample << PIO_SM0_CLKDIV_INT_LSB;
 	machine->execctrl = SAMPLE << PIO_SM0_EXECCTRL_WRAP_TOP_LSB |
@@ -258,7 +350,7 @@ then(bool high, uint32_t ns)
 {
 	/* The level's own cycle, the count's and the last pass are three of them. */
 	if (wire_count < COUNT(wire))
-		wire[wire_count++] = (ns / CYCLE_NS - 3) << 1 | (high ? 1 : 0);
+		wire[wire_count++] = (cycles_of_ns(ns) - 3) << 1 | (high ? 1 : 0);
 }
 
 /*
@@ -320,10 +412,10 @@ static const smlm_device_t *bus;
  * These three are out of line, since the stack's bound knows by their names what they
  * call through the drivers' tables.
  */
-[[gnu::noinline]] static uint32_t
-call_strip(uint32_t operation)
+[[gnu::noinline]] static bool
+call_strip(void *of, uint32_t operation, uint32_t first, uint32_t second)
 {
-	return ((uint32_t)smlm_color_led_calls[operation](strip_place, 0, 0, 0));
+	return (smlm_color_led_calls[operation](of, first, second, 0) == 0);
 }
 
 /* A whole room out, and one back. */
@@ -353,6 +445,136 @@ spi_test_take(void)
 	return (true);
 }
 
+#ifdef SMLM_RP2_RECORDER_PANEL
+/*
+ * The panel, whose picture is one dim pixel.  A picture that follows has it at the next
+ * place, so that to draw one holds the thread up for no longer than a look at the recorder.
+ */
+SMLM_RP2350_OWN_PANEL(panel);
+static const smlm_device_t panel_entry[] = {
+	SMLM_HUB75_ENTRY(0, "HUB75", SMLM_PANEL_DARK, panel)
+};
+static smlm_hub75_place_t panel_place;
+static uint32_t looks;
+static bool panel_stood;
+
+/* Whether the frame was the program's; one that is not is left as it is. */
+static bool
+draw(uint32_t pixel, uint32_t color)
+{
+	return (call_strip(&panel_place, SMLM_KINDS_OPERATION_ColorLed_strip_set, pixel,
+	    color));
+}
+
+/* The next picture, unless the last one is still on its way. */
+static bool
+panel_show(void)
+{
+	enum { DIM = 0x100000 };
+	static uint32_t pixel;
+
+	if (panel_stood || !draw(pixel, 0))
+		return (false);
+	pixel = (pixel + 1) % SMLM_HUB75_PIXELS;
+	return (draw(pixel, DIM) && call_strip(&panel_place,
+	    SMLM_KINDS_OPERATION_ColorLed_strip_show, 0, 0));
+}
+
+/*
+ * The picture is proven to be sent, upon which the panel's handler gives the program's
+ * frame a copy of it: the longest that the thread stands until then is that copy, for which
+ * every handler of its priority waits.
+ */
+static bool
+panel_settle(void)
+{
+	enum { SETTLED_US = 100000 };	/* longer than the few refreshes that it takes */
+	const uint64_t until = smlm_rp2_now_us() + SETTLED_US;
+	uint32_t stood = 0, before = counted();
+
+	while (!draw(0, 0)) {
+		const uint32_t now = counted();
+
+		most(&stood, (now - before) & COUNTED);
+		before = now;
+		if (smlm_rp2_now_us() > until)
+			return (fail("a picture that is never proven", 0));
+	}
+	most(&stood, (counted() - before) & COUNTED);
+	smlm_port_test_value("board_recorder", "cycles that a picture's copy takes", stood);
+	return (stood <= COPY_US * CLOCK_MHZ || fail("a copy too long", stood));
+}
+
+static bool
+panel_begin(void)
+{
+	static const int64_t parameters[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
+		    SMLM_KINDS_WORD_ColorLed_strip_order_rbg,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS };
+
+	smlm_color_led_configure(panel_entry[0].state, NULL, &panel_place, parameters,
+	    NULL, SMLM_KINDS_END_ColorLed_strip_off);
+	return ((panel_show() || fail("no picture on the panel", 0)) && panel_settle());
+}
+
+/*
+ * A look, now and then, at whether the panel's list goes round.  One that stands has left a
+ * row lit, so the panel is then turned dark.
+ */
+static void
+panel_look(void)
+{
+	enum { LOOK_US = 100000 };	/* longer than a refresh */
+	static uint64_t looked;
+	const uint64_t now = smlm_rp2_now_us();
+
+	if (panel_stood || now - looked < LOOK_US)
+		return;
+	looked = now;
+	looks++;
+	if (smlm_hub75_look(&panel_panel))
+		return;
+	smlm_hub75_dark();
+	panel_stood = !fail("the panel stood still, at the look", looks);
+}
+
+/* The panel's program ends, before the port is quiesced. */
+static void
+panel_end(void)
+{
+	smlm_color_led_reset(&panel_place, SMLM_KINDS_END_ColorLed_strip_off);
+}
+
+/* What the looks have found.  Nobody looks any more. */
+static bool
+panel_judge(void)
+{
+	smlm_hub75_dark();
+	smlm_port_test_value("board_recorder", "looks at a panel that is refreshed", looks);
+	return (!panel_stood && (looks >= LEAST_LOOKS || fail("too few looks", looks)) &&
+	    (load.pictures >= LEAST_PICTURES || fail("too few pictures", load.pictures)));
+}
+#else
+/* A board without a panel. */
+static bool panel_show(void) { return (false); }
+static bool panel_begin(void) { return (true); }
+static void panel_look(void) { }
+static void panel_end(void) { }
+static bool panel_judge(void) { return (true); }
+#endif
+
+/* The RISC-V core's library has no comparison of texts. */
+static bool
+same(const char *a, const char *b)
+{
+	while (*a != '\0' && *a == *b) {
+		a++;
+		b++;
+	}
+	return (*a == *b);
+}
+
 /* The entry of this kind and name, by its place in the board's table. */
 static uint32_t
 entry(uint32_t kind, const char *name)
@@ -361,7 +583,7 @@ entry(uint32_t kind, const char *name)
 
 	while (i < smlm_board.device_count &&
 	    (smlm_board.devices[i].kind != &smlm_kinds_table[kind] ||
-	    __builtin_strcmp(smlm_board.devices[i].name, name) != 0))
+	    !same(smlm_board.devices[i].name, name)))
 		i++;
 	return (i);
 }
@@ -389,8 +611,11 @@ spi_begin(void)
 static void
 spi_go_on(void)
 {
-	volatile typeof(bus->ready->signaled) *const signaled = &bus->ready[0].signaled;
+	volatile typeof(bus->ready->signaled) *signaled;
 
+	if (!board_has_bus)
+		return;
+	signaled = &bus->ready[0].signaled;
 	if (load.exchanging) {
 		if (*signaled == 0)
 			return;
@@ -408,7 +633,13 @@ load_begin(void)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
 		    SMLM_KINDS_WORD_ColorLed_strip_order_default,
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = STRIP_PIXELS };
-	static uint32_t from, to;
+	/*
+	 * No atomic word may share the sixteen bytes that this channel writes without end: by
+	 * the RP2350's monitor of exclusive accesses each write there undoes a core's atomic
+	 * exchange, which a RISC-V core then tries again for ever.
+	 */
+	alignas(16) static uint32_t to[4];
+	static uint32_t from;
 	dma_channel_hw_t *const channel = &dma_hw->ch[STEADY_CHANNEL];
 
 	machine_stop(SAMPLER, SAMPLER_CHANNEL);
@@ -416,13 +647,14 @@ load_begin(void)
 	smlm_color_led_configure(&strip, NULL, strip_place, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_hold);
 	channel->read_addr = (uint32_t)(uintptr_t)&from;
-	channel->write_addr = (uint32_t)(uintptr_t)&to;
+	channel->write_addr = (uint32_t)(uintptr_t)to;
+	/* As many as the register takes, or, by the RP2350's modes, without an end. */
 	channel->transfer_count = UINT32_MAX;
 	channel->ctrl_trig = DREQ_FORCE << DMA_CH0_CTRL_TRIG_TREQ_SEL_LSB |
 	    STEADY_CHANNEL << DMA_CH0_CTRL_TRIG_CHAIN_TO_LSB |
 	    DMA_CH0_CTRL_TRIG_DATA_SIZE_VALUE_SIZE_WORD <<
 	    DMA_CH0_CTRL_TRIG_DATA_SIZE_LSB | DMA_CH0_CTRL_TRIG_EN_BITS;
-	load.on = spi_begin();
+	load.on = !board_has_bus || spi_begin();
 	return (load.on);
 }
 
@@ -442,16 +674,19 @@ load_end(void)
 }
 
 /*
- * While a turn is under way: the next frame and the next room at once, and a line at
+ * While a turn is under way: the next frame, picture and room at once, and a line at
  * first and then.
  */
 static void
 work(uint32_t pass)
 {
 	smlm_port_test_pass();
+	panel_look();
 	if (!load.on)
 		return;
-	load.frames += call_strip(SMLM_KINDS_OPERATION_ColorLed_strip_show) == 0;
+	load.frames += call_strip(strip_place,
+	    SMLM_KINDS_OPERATION_ColorLed_strip_show, 0, 0);
+	load.pictures += panel_show();
 	spi_go_on();
 	if (pass % 20000 == 1) {
 		smlm_port_test_say("board_recorder: the console is at work");
@@ -577,14 +812,13 @@ next(uint32_t at, uint32_t pad, bool high)
 static uint32_t
 ns_of(uint32_t count)
 {
-	return (count * cycles_of_sample * CYCLE_NS);
+	return (ns_of_cycles(count * cycles_of_sample));
 }
 
-static void
-most(uint32_t *kept, uint32_t value)
+static uint32_t
+samples_of(uint32_t ns)
 {
-	if (value > *kept)
-		*kept = value;
+	return (cycles_of_ns(ns) / cycles_of_sample);
 }
 
 /* The pulse on its pad: never shorter than asked for, and at most the slack longer. */
@@ -614,7 +848,7 @@ judge_pulse(const play_t *play, uint32_t from)
 static bool
 judge_times(const play_t *play, uint32_t from)
 {
-	const uint32_t within = SMLM_PULSE_TURN * 1000u / ns_of(1);
+	const uint32_t within = samples_of(SMLM_PULSE_TURN * 1000u);
 	const uint32_t heard = play->line.heard;
 	uint32_t at = from, count = 0;
 	bool high = false;
@@ -636,18 +870,19 @@ judge_times(const play_t *play, uint32_t from)
 		high = !high;
 	}
 	if (count < play->count && at < SAMPLES &&
-	    next(at, heard, !high) + SLACK_NS / ns_of(1) + 1 < from + within)
+	    next(at, heard, !high) + samples_of(SLACK_NS) + 1 < from + within)
 		return (fail("a time left out, behind", count));
 	return (true);
 }
 
 static bool
-at_rest(void)
+at_rest(const pads_t *pads)
 {
-	return ((pio1_hw->ctrl & PIO_CTRL_SM_ENABLE_BITS) == 0 &&
-	    pio1_hw->flevel == 0 && pio1_hw->irq == 0 && !recorder_block_carries() &&
-	    (nvic_hw->iser & 1u << PIO1_IRQ_0) == 0 &&
-	    !is_high(TRIGGER));
+	return ((RECORDER_BLOCK->ctrl & PIO_CTRL_SM_ENABLE_BITS) == 0 &&
+	    RECORDER_BLOCK->flevel == 0 && RECORDER_BLOCK->irq == 0 &&
+	    !recorder_block_carries() &&
+	    !smlm_core_line_is_on(SMLM_CHIP_RECORDER_LINE) &&
+	    (pads->played == pads->heard || !is_high(pads->played)));
 }
 
 /* A line on these pads, as a load configures it, which states no trigger of its own. */
@@ -671,6 +906,11 @@ line_begin(pads_t pads)
 	recorder->ready[0].signaled = 0;
 	smlm_pulse_configure(recorder->state, &recorder->ready[0], &place.line,
 	    parameters, NULL, SMLM_KINDS_END_Pulse_line_finish);
+	/*
+	 * The test reads a trigger's pad too, whose input the recorder has no use for.  The
+	 * pad is driven throughout, so its level is left to no pull.
+	 */
+	hw_set_bits(&pads_bank0_hw->io[pads.played], PADS_BANK0_GPIO0_IE_BITS);
 	return (true);
 }
 
@@ -712,8 +952,8 @@ judge_end(const play_t *play, uint32_t lasts, uint32_t took)
 {
 	worst.turns++;
 	most(&worst.cycles, seen.cycles);
-	if (!at_rest())
-		return (fail("at work behind the report", pio1_hw->ctrl));
+	if (!at_rest(&play->line))
+		return (fail("at work behind the report", RECORDER_BLOCK->ctrl));
 	if (seen.cycles > END_CYCLES)
 		return (fail("cycles that the thread stood", seen.cycles));
 	if (sampler_waited)
@@ -739,7 +979,7 @@ judge_end(const play_t *play, uint32_t lasts, uint32_t took)
 static uint64_t
 await_report(const pads_t *pads, uint64_t began)
 {
-	uint32_t before = systick_hw->cvr;
+	uint32_t before = counted();
 	bool told = false;
 
 	for (uint32_t pass = 1; !reported(); pass++) {
@@ -750,9 +990,9 @@ await_report(const pads_t *pads, uint64_t began)
 		watch_drive(pads);
 		if (!told && smlm_rp2_now_us() > began + NEVER_US)
 			told = !fail("a turn without an end", 0);
-		now = systick_hw->cvr;
+		now = counted();
 		if (!load.on && !told)
-			most(&seen.cycles, (before - now) & M0PLUS_SYST_CVR_BITS);
+			most(&seen.cycles, (now - before) & COUNTED);
 		before = now;
 	}
 	return (smlm_rp2_now_us());
@@ -983,6 +1223,7 @@ given_up(void)
 	began = smlm_rp2_now_us();
 	if (!pulse_test_begin(10, ROOM))
 		return (fail("an exchange refused", ROOM));
+	panel_end();
 	smlm_port_test_quiesce();
 	if (smlm_port_test_quiet())
 		good = fail("quiet during a turn", 0);
@@ -993,7 +1234,7 @@ given_up(void)
 	}
 	worst.report_us = (uint32_t)(smlm_rp2_now_us() - began);
 	worst.turns = 1;
-	if (!reported() || !at_rest())
+	if (!reported() || !at_rest(&has_trigger))
 		return (fail("no end of a turn that was given up", 0));
 	pulse_test_take();
 	/* The memory is another's from here on. */
@@ -1021,7 +1262,11 @@ static const char *const names[CASES] = {
 	[STILL] = "a still wire", [RESTLESS] = "a restless wire"
 };
 
-static bool
+/*
+ * Out of line for the stack's bound, which reads the table of this choice where the jump
+ * by it stands beside it, and not in a loop that keeps the table's place on the stack.
+ */
+[[gnu::noinline]] static bool
 hold(uint32_t number, uint32_t masked_us)
 {
 	switch (number) {
@@ -1141,11 +1386,18 @@ beside_others(void)
 	load_end();
 	put(&line, "beside: ");
 	put_figure(&line, "frames ", load.frames);
-	put_figure(&line, ", rooms ", load.rooms);
+	if (load.pictures > 0)
+		put_figure(&line, ", pictures ", load.pictures);
+	if (board_has_bus)
+		put_figure(&line, ", rooms ", load.rooms);
 	put_figure(&line, ", lines ", load.lines);
 	smlm_port_test_say(line.text);
-	if (load.frames < LEAST_FRAMES || load.rooms < LEAST_ROOMS || load.lines == 0)
-		return (fail("too little worked beside it", load.rooms));
+	if (load.frames < LEAST_FRAMES)
+		good = fail("too few frames beside it", load.frames);
+	if (board_has_bus && load.rooms < LEAST_ROOMS)
+		good = fail("too few rooms beside it", load.rooms);
+	if (load.lines == 0)
+		good = fail("no line beside it", 0);
 	return (good);
 }
 
@@ -1155,10 +1407,9 @@ smlm_port_test_run(void)
 	bool good;
 
 	unreset_block_wait(RESETS_RESET_PIO0_BITS | RESETS_RESET_DMA_BITS);
-	systick_hw->rvr = M0PLUS_SYST_RVR_BITS;
-	systick_hw->csr = M0PLUS_SYST_CSR_CLKSOURCE_BITS |
-	    M0PLUS_SYST_CSR_ENABLE_BITS;
-	good = every("", ALONE, 0, 1);
+	count_begin();
+	good = panel_begin();
+	good = every("", ALONE, 0, 1) && good;
 	if (board_has_wire)
 		good = sensor_on_a_wire() && good;
 	/* Behind the end of every turn, the longest ones' by a few milliseconds. */
@@ -1166,6 +1417,7 @@ smlm_port_test_run(void)
 	good = beside_others() && good;
 	forget_figures();
 	good = say("", "given up in a turn", given_up()) && good;
+	good = panel_judge() && good;
 	return (smlm_port_test_report("board_recorder", good));
 }
 

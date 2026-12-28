@@ -1,0 +1,26 @@
+item(id: :rp2350_way_back_past_the_other_cores_firmware, title: "A Pico 2 that ran a RISC-V firmware from SRAM started the firmware in its flash in place of the loader", severity: :low) {
+  tag(name: :hypothesis).
+  tag(name: :portability).
+  body(text: """
+    On 28 December 2026 rp2350_sram_recorder for the RISC-V cores passed on the Pico 2, and the
+    runner's request then brought up the ready-made firmware in the board's flash and not the
+    loader. The runner said "way back: not seen" and "needs a hand"; the board was well, and
+    a request to that firmware would have brought the loader. The same firmware for the Arm cores
+    came back as it should minutes before. The firmware in the flash was rp2350_ready_pico2 of
+    the Arm build. Four seeds of the recorder for the RISC-V cores ended in the same way that day.
+
+    The way back is a reset by the watchdog with a mark in a scratch register, which the start of
+    the next firmware reads (design 35). The mark is lost in any restart by the boot ROM, which
+    writes that register. A reset leaves the choice of cores as it was, so a firmware in the
+    flash that is for the other cores makes the ROM restart the chip into them before
+    it starts, and the mark is gone. Every earlier board run of these cores from SRAM may have had
+    a flash that was empty, where the ROM enters its loader by itself, or a firmware for
+    the same cores.
+
+    To do, the smaller first: the runner looks at the host's list when no loader came, asks a
+    board that runs our firmware once more, and says that its flash started; or the firmware
+    enters the loader by the ROM's own call where its console is asked, with no mark.
+  """).
+  idea(name: :the_rom_changes_the_cores, claim: "The ROM's restart into the other cores loses the mark: rp2350_sram_facts for the RISC-V cores fails its way back each time with an Arm firmware in the Pico 2's flash, and comes back each time with a RISC-V one there",
+       verdict: :untested, evidence: "").
+}

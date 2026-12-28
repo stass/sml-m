@@ -146,6 +146,17 @@ class TestRp2350Suite < Minitest::Test
     end
   end
 
+  def test_the_recorder_of_timed_pulses
+    assert_nil wrong(ARM, "recorder", report(:passed, "board_recorder ok", back: :asked))
+    assert_match(/failed, not passed/, wrong(ARM, "recorder", report(:failed, back: :asked)))
+    assert_nil wrong(ARM, "seed_turn_cut", report(:failed, "board_recorder: quiet during a turn 00000000", back: :asked))
+    assert_match(/another line/, wrong(ARM, "seed_turn_cut", report(:failed, "board_recorder: written behind the quiet, the byte 00000000", back: :asked)))
+    name = "seed_pulse_never_reports"
+    assert_nil wrong(RISCV, name, report(:interrupted, "board_recorder: a turn without an end 00000000"))
+    assert_match(/it never wrote/, wrong(RISCV, name, report(:interrupted, "a line alone: ok")))
+    assert_match(/after 12\.0 s/, wrong(RISCV, name, report(:interrupted, "board_recorder: a turn without an end 00000000", seconds: 12.0)))
+  end
+
   # What the runner was asked for, each run ended by a board that needs no hand.
   def runs_of(target, image)
     config = File.join(@dir, "config")
@@ -159,8 +170,8 @@ class TestRp2350Suite < Minitest::Test
   end
 
   def test_the_files_say_which_cases_run
-    { RISCV => %w[facts nested undefined unaligned own_stack main_stack hang hang_masked clocks_hang],
-      ARM => %w[facts nested undefined stack_limit main_stack hang hang_masked clocks_hang] }.each do |target, names|
+    { RISCV => %w[facts nested undefined unaligned own_stack main_stack hang hang_masked clocks_hang recorder],
+      ARM => %w[facts nested undefined stack_limit main_stack hang hang_masked clocks_hang recorder] }.each do |target, names|
       flash = runs_of(target, "interstate75w")
       assert_equal(names, flash.map { File.basename(_1[:elf], ".elf").delete_prefix("rp2350_interstate75w_") })
       assert_equal [target], flash.map { _1[:target] }.uniq

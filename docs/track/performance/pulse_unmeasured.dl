@@ -1,4 +1,4 @@
-item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not met a real part, nor run on an RP2350", severity: :medium) {
+item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not met a real part", severity: :medium) {
   body(text: """
     Design 43, "What records the changes on each chip", gives the recorder a programmable
     I/O block of its own and one DMA channel, counted against what the firmware has in use:
@@ -39,11 +39,25 @@ item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not met a r
     board on the same day, a time off by 0.84 us at the most and a pulse 0.95 to 1.81 us longer
     (the same record at 764734a); the four seeds failed as they should, the one that never
     reports by the port's reset; SPI over its wire passed too, and the example sonar said
-    "nothing in range" with no part joined. To do: a real part, and the RP2350's recorder.
+    "nothing in range" with no part joined. To do: a real part.
     A line without a trigger passed through the kind six runs of six on that board, with a
     sensor's answer played on its own pad and from a second pad over a wire, a time off by
     1.1 us at the most (the same record at c1a26c0); the pad was never driven high, and the seed
     that drives it so was caught.
+    The RP2350 has the same test: rp2350_sram_recorder with its seeds for a Pico 2 with nothing
+    wired, and rp2350_interstate75w_recorder with the panel refreshed all the while. Erratum E9
+    of revision A2 leaves a line at rest alone, whose pull-up holds; a part that pulls low
+    through more than 8.2 kOhm may not be heard there.
+    Measured on 28 December 2026 at 150 MHz, on both kinds of cores, clang 23 at -O2. The Pico 2
+    passed 4 runs of 4 on the Arm cores and 1 of 1 on the RISC-V cores: a time off by 0.68 us at
+    the most, a pulse 0.64 to 1.68 us longer, some 90 us to the report, beside 1,325 frames and some
+    10,450 rooms of SPI. The Interstate 75 W passed 4 of 4 and 3 of 3 beside its panel: 0.92 us,
+    0.64 to 1.84 us, and a report 140 us behind the turn's time at the latest on the Arm cores
+    and 163 us on the others, beside 1,325 frames and 460 pictures. The copy of a picture
+    holds the recorder's handler for 11,174 to 11,770 and for 26,945 cycles. Before those runs
+    three with a copy byte by byte, 90,022 cycles, had failed by that copy alone, which held up the
+    thread and the report, with every time within 1.1 us. The five seeds failed as they should on the Arm cores, and four
+    of them on the RISC-V cores, where the one that never reports was not judged.
     To do by hand: a resistor of 1 kOhm or so from the line's pad to ground, whose reply has
     no time. It is the one case in which the pull-up meets a load that no pad of the chip
     makes, and a pad that was held high at rest would show in it as a high stretch.

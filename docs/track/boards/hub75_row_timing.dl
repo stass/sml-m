@@ -12,6 +12,12 @@ item(id: :hub75_row_timing, title: "How long the HUB75 panel's rows are lit and 
     the time of the two passes over a frame that the driver makes (the colors cleared in a
     reset, 8,448 halfwords, and the copy in the handler).
     To do on the board (plan E1.11, E1.12): a picture of single lit rows and columns, for
-    shadows; a ramp of each color, for steps out of order; the two times.
+    shadows; a ramp of each color, for steps out of order; the time of the colors' clearing.
+    The copy in the handler is measured on the RP2350 (pulse_unmeasured): 74 to 78 us on the
+    Arm cores and 180 us on the RISC-V cores of an Interstate 75 W.
   """).
+  idea(name: :hazard3_copy_in_blocks, claim: "A memcpy that moves four words in each round of its loop, as the Arm cores' does, cuts the 26,945 cycles of a picture's copy on the RP2350's RISC-V cores by a third or more, and every message's copy with it; the line of rp2350_interstate75w_recorder that states the copy settles it",
+       verdict: :untested, evidence: "").
+  idea(name: :panel_queue_never_empty, claim: "The state machine of the panel on the RP2350 never waits for a word beside a DMA channel that never pauses and one of high priority, so that no row is lit for longer than its clocks; the TXSTALL flag of its block, read at the end of rp2350_interstate75w_recorder, settles it. That test's looks show only that the list goes round",
+       verdict: :untested, evidence: "").
 }
