@@ -1113,7 +1113,7 @@ class BudgetTest < Minitest::Test
     assert_equal refused.(:requested_value_refused), edited_findings(*asks, self.class.leaves(row + 40))
     seeded = File.read(RULES).sub("  row_lent(need: d), request_barred(step: k, rule: x),", "  request_barred(step: k, rule: x),")
     refute_equal File.read(RULES), seeded
-    base = Strata.program(files: [POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    base = Strata.program(files: [PROGRAM_TEXT, POLICY], text: seeded).database(files: [File.join(DIR, "cases", "manifest_example.dl")])
     refute_equal refused.(:row_finds_no_room), findings(edited([*asks, self.class.leaves(row + 39)], "values", base))
   end
 
