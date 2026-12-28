@@ -1,5 +1,8 @@
-item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not met a real part", severity: :medium) {
+item(id: :pulse_unmeasured, title: "The recorder of timed pulses has met two real parts, on one board", severity: :medium) {
   body(text: """
+    Seen on a Raspberry Pi Pico: a DHT11, and an ultrasonic sensor on 3.3 V whose accuracy was not
+    measured (records:measurements/2026-12-28-first-real-parts-on-a-pico.md@30cabec). No part
+    has been on another board.
     Design 43, "What records the changes on each chip", gives the recorder a programmable
     I/O block of its own and one DMA channel, counted against what the firmware has in use:
     of the RP2040's two blocks and the RP2350's three, the first has the color LEDs' two

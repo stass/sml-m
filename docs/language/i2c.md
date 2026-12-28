@@ -85,7 +85,8 @@ screen = { at = "I2C", address = 0x3C, speed = 400000 }
   DVI: other parts of the board hear them. The Feather's other pairs of pads take both.
 
 If a part answers at 100000 and fails with `NoAnswer` or wrong values at 400000, the wires or the
-resistors are the first thing to look at. No part has been read at 400000 yet.
+resistors are the first thing to look at. On a Raspberry Pi Pico a motion sensor and a
+screen have run at 400000 together; no part has on another board.
 
 ## Asking a part
 

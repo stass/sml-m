@@ -1,8 +1,9 @@
-item(id: :i2c_at_400_on_a_board, title: "No part has been read on an I2C bus at 400 kHz", severity: :low) {
+item(id: :i2c_at_400_on_a_board, title: "Parts on an I2C bus at 400 kHz are seen on the RP2040 alone", severity: :low) {
   body(text: """
     The clock of a bus is chosen by its bound parts, and the RP2040's times at 400 kHz were read
-    back from bare pads. Not seen: a part that answers at 400 kHz, on the RP2040, the RP2350 or
-    the micro:bit's bus at the edge; and, on a board under Zephyr, a bus that is fast again for an
+    back from bare pads. A motion sensor and a screen of 128 by 64 dots answer at 400
+    kHz together on a Raspberry Pi Pico (records:measurements/2026-12-28-first-real-parts-on-a-pico.md@30cabec).
+    Not seen: a part at 400 kHz on the RP2350 or the micro:bit's bus at the edge; and, on a board under Zephyr, a bus that is fast again for an
     engine whose predecessor in the same start had a slow part, since host tests end the bus by its
     own function and not by the port's (the RP2040's board test i2c_times_400 does both).
   """).
