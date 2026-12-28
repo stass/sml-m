@@ -1,13 +1,13 @@
 item(id: :esp32_s3_stack_check_in_the_loop, title: "The look at the ESP32-S3's unused stack is not proved where the watchdog is fed", severity: :medium) {
   tag(name: :portability).
   body(text: """
-    runtime/ports/zephyr/glue/watchdog.c calls smlm_zephyr_stack_check before each feed on a core
-    without a stack limit. No firmware for the ESP32-S3 has the watchdog yet, so no build
-    compiles that call: the emulator's cases headroom and seed_headroom call the check
-    themselves. The chip's ready-made firmware (E1.8) needs a seed that takes the call out of the
-    feed and is then seen to run on.
+    The ready-made firmware of the chip looks at the engine's unused stack before each feed of
+    its watchdog (glue/boards/esp32s3_ready.c). In the emulator a firmware whose engine wrote
+    into the lowest bytes halts before its first report, and the same firmware without the look
+    runs the program on (tools/board/esp32s3_rom_suite.rb, cases silent).
 
     The check sees bytes that were written: a frame that skips the lowest 512 unwritten passes.
     """).
   idea(name: :look_at_the_headroom_alone, claim: "Zephyr's k_thread_stack_space_get counts every unused byte from the lowest on, 5,000 or more here, at each pass of the loop, where only the lowest 512 matter; its k_thread_runtime_stack_safety_threshold_check stops at a threshold. The cycles of a feed with each, on a board, settle whether it is worth the option", verdict: :untested, evidence: "").
+  closed(as: :done, note: "The seed is part of make esp32s3-rom-ready. The bound of the ready-made firmware's stack is 2256 bytes of 7680").
 }

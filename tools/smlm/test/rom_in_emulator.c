@@ -8,13 +8,15 @@
  * smlm's load and stop against the loader in the ESP32-S3's own ROM, which an
  * emulator of the chip runs, over the chip's UART:
  *
- *	rom_in_emulator FLASH CASE EMULATOR ARGUMENT...
+ *	rom_in_emulator FLASH CASE FIRMWARE PROGRAM EMULATOR ARGUMENT...
  *
- * FLASH is the file that the emulator has for the chip's flash, laid anew for each
- * command: a pattern, the identity line and an earlier program, and no firmware
- * that would start.  A reset by the port's lines is a new start of the emulator, in
- * its loader where the lines ask for that, since the emulator has no USB.  CASE is
- * one of the names at the end.  A failure is told and ends the program with 1; an
+ * FLASH is the file that the emulator has for the chip's flash, laid anew for
+ * each command.  With `-` for FIRMWARE it has a pattern, the identity line and an
+ * earlier program, and no firmware that would start; else the boot image
+ * FIRMWARE, and PROGRAM is what the command loads, whose fate the firmware then
+ * reports.  A reset by the port's lines is a new start of the emulator, in its
+ * loader where the lines ask for that, since the emulator has no USB.  CASE is one
+ * of the names at the end.  A failure is told and ends the program with 1; an
  * emulator that it started never outlives it.
  */
 
@@ -39,6 +41,8 @@
 #include "rom_command.h"
 #include "sha256.h"
 #include "slot_header.h"
+#include "slot_report.h"
+#include "slot_rules.h"
 
 enum {
 	FLASH_BYTES = 8 * 1024 * 1024,
@@ -48,6 +52,10 @@ enum {
 	CAPACITY = SMLM_SLOT_ESP32S3_CAPACITY,
 	SLOT_END = IMAGE_AT + CAPACITY,
 	SMALL = 5000,
+	/* A start of the emulated chip and two reports, on a host with other work. */
+	REPORTS_MS = 60000,
+	/* In which a firmware that starts has said more than one. */
+	SILENCE_MS = 15000,
 	ARGUMENTS = 40,
 	NEVER = 1 << 20,
 	/* What stands outside the slot. */
@@ -81,6 +89,10 @@ static struct {
 } rig = { .port = -1, .chip = -1 };
 
 static uint8_t	flash[FLASH_BYTES];
+static uint8_t	laid[FLASH_BYTES];	/* as flash was before the command */
+static uint8_t	firmware[HEADER_AT];
+static size_t	firmware_bytes;
+static size_t	program_bytes;		/* of images[1] */
 static uint8_t	images[2][CAPACITY];
 
 static void
@@ -313,17 +325,21 @@ static const board_host_t	host = {
 /* ---- the flash -------------------------------------------------------------------- */
 
 static void
-lay_flash(void)
+lay_program(const uint8_t *image, size_t size)
 {
-	rom_program_t program = { images[0], SMALL, { 0 } };
-	int fd;
+	rom_program_t program = { image, size, { 0 } };
 
-	memset(flash, PATTERN, sizeof(flash));
-	memcpy(flash + SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS, IDENTITY,
-	    strlen(IDENTITY));
 	smlm_sha256(program.image, program.size, program.digest);
 	rom_header_unit(&program, flash + HEADER_AT);
-	memcpy(flash + IMAGE_AT, images[0], SMALL);
+	memcpy(flash + IMAGE_AT, image, size);
+}
+
+static void
+write_flash(void)
+{
+	int fd;
+
+	memcpy(laid, flash, sizeof(laid));
 	fd = open(rig.path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
 	REQUIRE(fd != -1);
 	for (size_t done = 0; done < sizeof(flash);) {
@@ -333,6 +349,19 @@ lay_flash(void)
 		done += (size_t)wrote;
 	}
 	REQUIRE(close(fd) == 0);
+}
+
+static void
+lay_flash(void)
+{
+	memset(flash, PATTERN, sizeof(flash));
+	if (firmware_bytes != 0)
+		memcpy(flash, firmware, firmware_bytes);
+	else
+		memcpy(flash + SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS, IDENTITY,
+		    strlen(IDENTITY));
+	lay_program(images[0], SMALL);
+	write_flash();
 }
 
 static void
@@ -357,10 +386,7 @@ is_outside_whole(void)
 	for (size_t i = 0; i < sizeof(flash); i++) {
 		if (i >= HEADER_AT && i < SLOT_END)
 			continue;
-		if (i >= SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS && i <
-		    SMLM_SLOT_ESP32S3_IDENTITY_ADDRESS + strlen(IDENTITY))
-			continue;
-		if (flash[i] != PATTERN)
+		if (flash[i] != laid[i])
 			return (false);
 	}
 	return (true);
@@ -573,6 +599,120 @@ registers(void)
 	close_port(NULL, rig.port);
 }
 
+/* ---- with a firmware ------------------------------------------------------------------ */
+
+/* A start from flash as it lies in the file, and what is heard within ms, or false. */
+static bool
+hears_report(smlm_slot_reader_t *reader, int count, int ms)
+{
+	board_port_t ignored;
+	int64_t ends;
+	uint8_t byte;
+
+	rig.lost = false;
+	rig.cut = CUT_NONE;
+	(void)open_port(NULL, NULL, &ignored);
+	start_emulator(false);
+	smlm_slot_reader_begin(reader);
+	ends = now_ms(NULL) + ms;
+	while (count > 0 && now_ms(NULL) < ends)
+		if (read_port(NULL, rig.port, &byte, 1, 100) == 1 &&
+		    smlm_slot_reader_take(reader, byte) == SMLM_SLOT_READING_WHOLE)
+			count--;
+	close_port(NULL, rig.port);
+	return (count == 0);
+}
+
+/* Of the slot as flash now has it, the second report, which nobody asked for. */
+static const smlm_slot_report_t *
+report_of_flash(void)
+{
+	static smlm_slot_reader_t reader;
+
+	write_flash();
+	REQUIRE(hears_report(&reader, 2, REPORTS_MS));
+	return (&reader.report);
+}
+
+/* The program is loaded over another and runs; and it is stopped. */
+static void
+runs(void)
+{
+	REQUIRE(command(false, program_bytes, NEVER, CUT_NONE) == BOARD_RUNS);
+	REQUIRE(rig.outcome.holds == BOARD_HOLDS_NEW);
+	REQUIRE(command(true, 0, NEVER, CUT_NONE) == BOARD_CLEARED);
+	REQUIRE(report_of_flash()->slot == SMLM_SLOT_SLOT_STATE_NONE);
+}
+
+/* The slot's states, and an image that changed behind its load. */
+static void
+states(void)
+{
+	const smlm_slot_report_t *report;
+
+	lay_flash();
+	memset(flash + HEADER_AT, SMLM_SLOT_ERASED_BYTE, UNIT);
+	REQUIRE(report_of_flash()->slot == SMLM_SLOT_SLOT_STATE_NONE);
+	flash[HEADER_AT + UNIT - 1] = 0;
+	REQUIRE(report_of_flash()->slot == SMLM_SLOT_SLOT_STATE_FOREIGN);
+	REQUIRE(command(false, program_bytes, NEVER, CUT_NONE) == BOARD_RUNS);
+	flash[IMAGE_AT + program_bytes - 1] ^= 1;
+	report = report_of_flash();
+	REQUIRE(report->slot == SMLM_SLOT_SLOT_STATE_PRESENT &&
+	    report->load == SMLM_SLOT_LINE_KIND_DAMAGED);
+	lay_program(images[1], program_bytes);
+	report = report_of_flash();
+	REQUIRE(report->load == SMLM_SLOT_LINE_KIND_APP &&
+	    report->app == SMLM_SLOT_APP_STATE_RUNNING);
+}
+
+/* The program asks for a device, and this board has none. */
+static void
+refused(void)
+{
+	REQUIRE(command(false, program_bytes, NEVER, CUT_NONE) == BOARD_REFUSED);
+	lay_program(images[1], program_bytes);
+	REQUIRE(strcmp(report_of_flash()->rule.untrusted,
+	    SMLM_SLOT_RULE_NO_SUCH_DEVICE) == 0);
+}
+
+/* The slot has a program, and the firmware does not read it. */
+static void
+unfit(void)
+{
+	REQUIRE(command(false, program_bytes, NEVER, CUT_NONE) == BOARD_UNFIT);
+}
+
+static void
+failed_before(void)
+{
+	REQUIRE(command(false, program_bytes, NEVER, CUT_NONE) == BOARD_FAILED);
+	lay_flash();
+	memset(flash + HEADER_AT, SMLM_SLOT_ERASED_BYTE, UNIT);
+	REQUIRE(report_of_flash()->failed);
+}
+
+/* The firmware halts before its first report, which leaves the rest to a watchdog. */
+static void
+silent(void)
+{
+	REQUIRE(command(false, program_bytes, NEVER, CUT_NONE) ==
+	    BOARD_START_UNSEEN);
+}
+
+/* The ROM starts nothing from flash whose first unit is erased, and else at once. */
+static void
+unstarted(void)
+{
+	smlm_slot_reader_t reader;
+
+	lay_flash();
+	REQUIRE(hears_report(&reader, 1, SILENCE_MS));
+	memset(flash, SMLM_SLOT_ERASED_BYTE, UNIT);
+	write_flash();
+	REQUIRE(!hears_report(&reader, 1, SILENCE_MS));
+}
+
 static void	cut_power(void)		{ cuts(false, CUT_POWER); }
 static void	cut_worked(void)	{ cuts(false, CUT_WORKED); }
 static void	cut_reset(void)		{ cuts(false, CUT_RESET); }
@@ -591,19 +731,44 @@ static const struct {
 	{ "cut_reset", cut_reset },
 	{ "stop_power", stop_power },
 	{ "stop_reset", stop_reset },
+	{ "runs", runs },
+	{ "states", states },
+	{ "refused", refused },
+	{ "unfit", unfit },
+	{ "failed", failed_before },
+	{ "silent", silent },
+	{ "unstarted", unstarted },
 };
+
+/* The bytes of a file, which has room at most. */
+static size_t
+read_file(const char *path, uint8_t *bytes, size_t room)
+{
+	FILE *const file = fopen(path, "rb");
+	size_t count;
+
+	REQUIRE(file != NULL);
+	count = fread(bytes, 1, room, file);
+	REQUIRE(count > 0 && fgetc(file) == EOF);
+	(void)fclose(file);
+	return (count);
+}
 
 int
 main(int argc, char **argv)
 {
-	if (argc < 4 || argc > ARGUMENTS)
+	if (argc < 6 || argc > ARGUMENTS)
 		return (2);
 	(void)signal(SIGPIPE, SIG_IGN);
 	rig.path = argv[1];
-	rig.emulator = argv + 3;
+	rig.emulator = argv + 5;
 	for (size_t i = 0; i < sizeof(images[0]); i++) {
 		images[0][i] = (uint8_t)(i * 7 + (i >> 8));
 		images[1][i] = (uint8_t)(i * 13 + (i >> 8) + 5);
+	}
+	if (strcmp(argv[3], "-") != 0) {
+		firmware_bytes = read_file(argv[3], firmware, sizeof(firmware));
+		program_bytes = read_file(argv[4], images[1], sizeof(images[1]));
 	}
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
 		if (strcmp(cases[i].name, argv[2]) == 0) {

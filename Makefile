@@ -1113,7 +1113,7 @@ ZEPHYR_ESP32S3_BOUNDED = app clock wake post float
 ESP32S3_ARCHIVES = $(abspath $(BUILD))/runtime/esp32s3
 .PHONY: zephyr-esp32s3-greeting zephyr-esp32s3-archives $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%)
 
-zephyr-esp32s3: zephyr-esp32s3-greeting esp32s3-rom $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%) board-host-smlm
+zephyr-esp32s3: zephyr-esp32s3-greeting esp32s3-rom esp32s3-rom-ready $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%) board-host-smlm
 	$(RUBY) tools/board/zephyr_esp32s3_suite.rb --external '$(abspath $(BUILD))/external' \
 	    --firmware '$(BUILD)/zephyr-esp32s3' --logs '$(BUILD)/zephyr-esp32s3/logs' \
 	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' --cases '$(ZEPHYR_ESP32S3_CASES)'
@@ -1126,6 +1126,15 @@ esp32s3-rom: board-host-smlm
 	$(RUBY) tools/board/esp32s3_rom_suite.rb --external '$(abspath $(BUILD))/external' \
 	    --program '$(abspath $(BUILD))/runtime/board-host/rom_in_emulator' \
 	    --logs '$(BUILD)/zephyr-esp32s3/logs'
+
+# The same with the ready-made firmware in that flash, which says what became of the
+# program that smlm loaded.
+.PHONY: esp32s3-rom-ready
+esp32s3-rom-ready: esp32s3-rom zephyr-esp32s3-ready app-images
+	$(RUBY) tools/board/esp32s3_rom_suite.rb --external '$(abspath $(BUILD))/external' \
+	    --program '$(abspath $(BUILD))/runtime/board-host/rom_in_emulator' \
+	    --logs '$(BUILD)/zephyr-esp32s3/logs' --firmware '$(abspath $(BUILD))/zephyr-esp32s3' \
+	    --images '$(dir $(APP_IMAGES))'
 
 zephyr-esp32s3-greeting:
 	$(RUBY) tools/zephyr/esp32s3.rb --external '$(abspath $(BUILD))/external' \
