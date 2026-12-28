@@ -47,7 +47,8 @@ typedef struct {
 	void	(*finish)(void);
 	/*
 	 * The controller finds an error of its own where the exchange is, and
-	 * reports it.  Null for one that finds none.
+	 * reports it.  Null for one that finds none.  An exchange without bytes,
+	 * which moves nothing, has none.
 	 */
 	void	(*fail)(void);
 } smlm_spi_t;

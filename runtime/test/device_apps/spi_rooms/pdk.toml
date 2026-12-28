@@ -1,0 +1,5 @@
+# The nRF54L15's bus: selects on P2.10 and P1.11, and the lamp on LED3.
+[devices]
+first = { at = "SPI", select = "P2.10", rate = 8000000 }
+second = { at = "SPI", select = "P1.11", rate = 1000000, mode = 3 }
+lamp = { at = "LED3", end = "hold" }

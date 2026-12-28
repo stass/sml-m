@@ -111,6 +111,9 @@ bool	project_take_places(project_t *project, char *text, size_t length);
 bool	project_value(const project_need_t *need, const char *key,
 	    uint32_t *value);
 
+/* The text of that value, or NULL where the need has none. */
+const char *project_text(const project_need_t *need, const char *key);
+
 /* Frees what the places hold. */
 void	project_release(project_t *project);
 

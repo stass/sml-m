@@ -311,13 +311,25 @@ test_wave(const smlm_device_t *entry, uint32_t pad)
 	}
 }
 
+/* The bus is on three contacts of one edge, and is the board's one bus. */
+static void
+test_bus(const smlm_unit_t *unit)
+{
+	static const char *const names[] = { "0.13", "0.15", "0.17" };
+	bool light;
+
+	CHECK(unit->pin_count == 3 && unit->firmware == 0);
+	for (uint32_t i = 0; i < 3; i++)
+		CHECK(unit->pins[i] == pad_of(names[i], &light));
+}
+
 static void
 test_table(void)
 {
 	const smlm_kind_t *output =
 	    &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output];
 	const smlm_kind_t *wave = &smlm_kinds_table[SMLM_KINDS_KIND_Pwm_output];
-	uint32_t outputs = 0, waves = 0, inputs = 0;
+	uint32_t outputs = 0, waves = 0, inputs = 0, buses = 0;
 
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
 		const smlm_device_t *entry = &smlm_board.devices[i];
@@ -326,6 +338,11 @@ test_table(void)
 
 		if (smlm_board.units[entry->unit].pin_count == 0)
 			continue;
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Spi_device]) {
+			test_bus(&smlm_board.units[entry->unit]);
+			buses++;
+			continue;
+		}
 		pad = pad_of(entry->name, &light);
 		CHECK(pad < SMLM_ZEPHYR_PADS);
 		CHECK(smlm_board.units[entry->unit].pins[0] == pad);
@@ -343,6 +360,7 @@ test_table(void)
 	}
 	/* Four lights, 13 contacts of the edge and nine points of the back. */
 	CHECK(outputs == 4 + 13 + 9 && waves == 3 && inputs == 13 + 9 + 1);
+	CHECK(buses == 1);
 	puts("the table");
 }
 

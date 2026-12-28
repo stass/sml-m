@@ -223,18 +223,26 @@ take_need(project_t *project, char *at)
 	    take_values(need, at));
 }
 
-bool
-project_value(const project_need_t *need, const char *key, uint32_t *value)
+const char *
+project_text(const project_need_t *need, const char *key)
 {
 	const size_t length = strlen(key);
 	const char *word = need->values_untrusted;
 
 	for (size_t i = 0; i < need->value_count; i++) {
 		if (strncmp(word, key, length) == 0 && word[length] == '=')
-			return (read_number(word + length + 1, value));
+			return (word + length + 1);
 		word += strlen(word) + 1;
 	}
-	return (false);
+	return (NULL);
+}
+
+bool
+project_value(const project_need_t *need, const char *key, uint32_t *value)
+{
+	const char *const text = project_text(need, key);
+
+	return (text != NULL && read_number(text, value));
 }
 
 static bool

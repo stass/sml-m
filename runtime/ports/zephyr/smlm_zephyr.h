@@ -153,6 +153,36 @@ uint32_t	smlm_zephyr_line_lock(void);
 void		smlm_zephyr_line_unlock(uint32_t before);
 
 /*
+ * The SPI bus of programs, whose controller the firmware's devicetree names, by the
+ * divisor of its clock: the smallest that the controller has of those whose clock is not
+ * above a rate in hertz, and half a period of that clock, in microseconds and rounded up.
+ *
+ * claim makes three pads the bus's, with the clock low, and leaves the controller off.
+ * open turns it on with a clock and a mode, with every select high, and close off: the
+ * clock rests at its mode's level from the one on, behind the other too.  Between them,
+ * send starts count bytes out of memory and drops what comes, and receive starts wanted
+ * zeros out and what comes into memory, neither count 0; one runs at a time.  moved
+ * answers, from the handler, whether the one that was started has ended, once, and then
+ * with *count of its bytes.
+ *
+ * pend has smlm_zephyr_spi_event called from the controller's handler, soon and never
+ * within the call.  pause holds the processor for at least so long.  lock keeps out the
+ * controller's handler and every other that the kernel's own masking does, and nests.
+ */
+uint32_t	smlm_zephyr_spi_divisor(uint32_t rate);
+uint32_t	smlm_zephyr_spi_half_us(uint32_t divisor);
+void		smlm_zephyr_spi_claim(uint32_t clock, uint32_t out, uint32_t in);
+void		smlm_zephyr_spi_open(uint32_t divisor, uint32_t mode);
+void		smlm_zephyr_spi_close(void);
+void		smlm_zephyr_spi_send(const uint8_t *bytes, uint32_t count);
+void		smlm_zephyr_spi_receive(uint8_t *bytes, uint32_t wanted);
+bool		smlm_zephyr_spi_moved(uint32_t *count);
+void		smlm_zephyr_spi_pend(void);
+void		smlm_zephyr_spi_pause(uint32_t us);
+uint32_t	smlm_zephyr_spi_lock(void);
+void		smlm_zephyr_spi_unlock(uint32_t before);
+
+/*
  * The radio driver's thread, lower than every thread of Zephyr's and just above the
  * engine's.  start, on the engine thread and while none lives, has one run
  * smlm_zephyr_bluetooth_main.  It is woken by smlm_bluetooth_wake
@@ -394,6 +424,15 @@ typedef struct smlm_zephyr_i2c_seen {
 
 void	smlm_zephyr_i2c_event(uint32_t bus, const smlm_zephyr_i2c_seen_t *seen);
 void	smlm_zephyr_i2c_due(uint32_t bus);
+
+/* The handler of the SPI bus's controller, for what it tells or for a pend. */
+void	smlm_zephyr_spi_event(void);
+
+/*
+ * Whether an exchange has been at the SPI bus's hardware for a second, which none that
+ * ends is: a failure of the firmware, for which its loop feeds the watchdog no more.
+ */
+bool	smlm_zephyr_spi_stands(void);
 
 /*
  * What a controller tells of its serial line, from its handler and in the order of the

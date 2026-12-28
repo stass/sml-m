@@ -21,6 +21,9 @@
  * end of release.  LD1 is a plain pin.  The chip's temperature is no pad's, nor is
  * the radio, which the table of a firmware with the radio's driver has.
  *
+ * SPI is a bus on three contacts of one edge, for which the board prints no names: 0.13
+ * for the clock, 0.15 for the data out and 0.17 for the data in.
+ *
  * Left out: 0.09 and 0.10, the NFC antenna's until the chip's configuration says
  * otherwise; the reset button's and the four that the board joins to it, which
  * IS_RESET names; and 0.00 and 0.01, the 32 kHz crystal.
@@ -35,6 +38,7 @@
 #include "pins.h"
 #include "pwm.h"
 #include "serial_pads.h"
+#include "spi_bus.h"
 #include "temperature.h"
 
 /* The pads of PWM channels. */
@@ -97,11 +101,14 @@ INPUTS(KEEPS_OFF_RESET)
 	SMLM_INPUT_ENTRY_OF(SMLM_INPUT_UNIT_##id, printed, pin,		\
 	    smlm_input_pull_up, &smlm_input_ready[pin])
 
+SMLM_ZEPHYR_SPI_PADS(0 * 32 + 13, 0 * 32 + 15, 0 * 32 + 17);
+
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	COLORS(SMLM_PWM_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
 	CONTACTS(SMLM_ZEPHYR_SERIAL_NUMBER)
+	SPI_BUS,
 	THERMOMETER,
 	RADIO
 };
@@ -111,6 +118,7 @@ static const smlm_unit_t units[] = {
 	COLORS(SMLM_ZEPHYR_PWM_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
 	CONTACTS(SMLM_ZEPHYR_SERIAL_UNIT)
+	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
@@ -121,6 +129,7 @@ static const smlm_device_t devices[] = {
 	CONTACTS(SMLM_INPUT_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
 	CONTACTS(SMLM_ZEPHYR_SERIAL_ENTRY)
+	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };

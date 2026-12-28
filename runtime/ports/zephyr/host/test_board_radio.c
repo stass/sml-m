@@ -27,7 +27,8 @@ test_entries(uint32_t unused)
 		const smlm_unit_t *unit = &smlm_board.units[device->unit];
 
 		if (strcmp(device->name, "BLUETOOTH") != 0) {
-			CHECK(unit->check == NULL);
+			CHECK((unit->check == NULL) ==
+			    (strcmp(device->name, "SPI") != 0));
 			continue;
 		}
 		CHECK(unit->check == smlm_bluetooth_check);

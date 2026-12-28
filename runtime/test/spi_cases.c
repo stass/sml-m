@@ -652,7 +652,8 @@ controller_acts(run_t *run)
 		(void)b->clock(draw(&run->seed, b->room));
 		return (0);
 	}
-	if (b->fail != NULL && draw(&run->seed, 4) == 0) {
+	if (b->fail != NULL && p->x.count + p->x.wanted > 0 &&
+	    draw(&run->seed, 4) == 0) {
 		b->fail();
 		p->phase = p->phase == RUNNING ? FAILED : FREE;
 	} else {

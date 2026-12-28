@@ -16,6 +16,7 @@
 		    <&pwm21 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>;
 		ports = <&gpio0 &gpio1 &gpio2>;
 		io-channels = <&adc 0>;
+		spi-bus = <&spi21>;
 	};
 
 	aliases {
@@ -25,6 +26,11 @@
 
 &temp {
 	status = "okay";
+};
+
+/* The controller of the SPI bus, which is the programs' and not Zephyr's. */
+&spi21 {
+	status = "reserved";
 };
 
 /*

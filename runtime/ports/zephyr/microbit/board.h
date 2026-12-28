@@ -21,6 +21,9 @@ enum { SMLM_ZEPHYR_FIRST_HALF = SMLM_ZEPHYR_PADS };
 /* The bus of the board's own sensors, and that of the edge connector. */
 enum { SMLM_ZEPHYR_I2C_BUSES = 2 };
 
+/* The slowest and the fastest clock of the SPI bus, in hertz, both of which are made. */
+enum { SMLM_ZEPHYR_SPI_SLOWEST = 125000, SMLM_ZEPHYR_SPI_FASTEST = 8000000 };
+
 /*
  * What a call gives the chip's temperature sensor.  A measurement takes 36
  * microseconds as the datasheet has it, which states no most.

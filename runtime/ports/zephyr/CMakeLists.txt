@@ -173,6 +173,9 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_SERIAL)
 		zephyr_library_sources(glue/boards/nrf_uarte.c)
 	endif()
+	if(CONFIG_SMLMICRO_SPI)
+		zephyr_library_sources(glue/boards/nrf_spim.c)
+	endif()
 	if(CONFIG_SMLMICRO_BLUETOOTH)
 		# Its calls are those of Zephyr's one plain advertiser and not of the
 		# extended ones, under the address that the controller reads from the

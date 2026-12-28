@@ -546,6 +546,17 @@ test_level(void)
 	for (uint32_t i = 0; i < unit->count; i++)
 		CHECK(unit->highs[i] == unit->periods[i]);
 	led->reset(led->state, SMLM_KINDS_END_Pin_output_release);
+
+	/* An end that leaves a lamp dark that a low pad lights. */
+	led = entry(SMLM_KINDS_KIND_Pin_output, FIRST, SMLM_KINDS_END_Pin_output_high);
+	CHECK(memchr(led->ends, SMLM_KINDS_END_Pin_output_high, led->end_count) != NULL);
+	CHECK(level(led, false) == 0);
+	led->reset(led->state, SMLM_KINDS_END_Pin_output_high);
+	pass(5 * MS);
+	CHECK(unit->runs && unit->high == unit->period);
+	(void)entry(SMLM_KINDS_KIND_Pin_output, FIRST,
+	    SMLM_KINDS_END_Pin_output_release);
+	led->reset(led->state, SMLM_KINDS_END_Pin_output_release);
 }
 
 /* What a set costs: a call of Zephyr's driver, and one for a second channel. */

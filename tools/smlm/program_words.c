@@ -315,6 +315,7 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
     const smlm_slot_report_t *report)
 {
 	const project_need_t *holder = NULL;
+	const char *select;
 	uint32_t baud, held;
 
 	if (report->held_by == SMLM_SLOT_LINE_KIND_HOLDER)
@@ -344,6 +345,12 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 	} else if (is_rule(report, SMLM_SLOT_RULE_VALUE) &&
 	    speed_of(need, &baud)) {
 		fprintf(to, "this board cannot make %" PRIu32 " baud.", baud);
+	} else if (is_rule(report, SMLM_SLOT_RULE_CHECK) &&
+	    is_of(need, "Spi.") && (select = project_text(need, "select")) != NULL) {
+		put(to, select);
+		fputs(" cannot be its select: the board drives that pin through "
+		    "a PWM unit, so its level does not change at once. Take "
+		    "another pin.", to);
 	} else {
 		fputs("the board does not admit what the line asks for (", to);
 		put(to, report->rule.untrusted);

@@ -28,6 +28,9 @@
  * no address but those of the sensors that the makers fit, from 0x19 to 0x1F; the
  * interface chip's begin at 0x70.
  *
+ * SPI is the bus on the contacts that the pinout gives it: P13 for the clock, P15 for the
+ * data out and P14 for the data in.
+ *
  * Left out: P17 and P18, which are the supply; the logo, the speaker and the microphone;
  * and the two lines to the interface chip, which are the console.
  */
@@ -38,6 +41,7 @@
 #include "input.h"
 #include "pins.h"
 #include "serial_pads.h"
+#include "spi_bus.h"
 #include "temperature.h"
 
 #define	CONTACTS(ROW)	\
@@ -103,11 +107,14 @@ static const smlm_range_t pull_up_or_none[SMLM_KINDS_PARAMETERS_Pin_input] = {
 	SMLM_INPUT_ENTRY_OF(SMLM_INPUT_UNIT_##id, printed, pin,		\
 	    smlm_input_pull_up, &smlm_input_ready[pin])
 
+SMLM_ZEPHYR_SPI_PADS(0 * 32 + 17, 0 * 32 + 13, 0 * 32 + 1);
+
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
 	BUSES(SMLM_ZEPHYR_I2C_NUMBER)
 	LINES(SMLM_ZEPHYR_SERIAL_NUMBER)
+	SPI_BUS,
 	THERMOMETER,
 	RADIO
 };
@@ -117,6 +124,7 @@ static const smlm_unit_t units[] = {
 	INPUTS(SMLM_INPUT_UNIT)
 	BUSES(SMLM_ZEPHYR_I2C_UNIT)
 	LINES(SMLM_ZEPHYR_SERIAL_UNIT)
+	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
@@ -128,6 +136,7 @@ static const smlm_device_t devices[] = {
 	BUTTONS(BUTTON_ENTRY)
 	BUSES(SMLM_ZEPHYR_I2C_ENTRY)
 	LINES(SMLM_ZEPHYR_SERIAL_ENTRY)
+	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };

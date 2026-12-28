@@ -97,6 +97,15 @@ function(smlm_zephyr_with_temperature target)
 	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_TEMPERATURE)
 endfunction()
+# The SPI bus, for an archive whose board's table lists it: its driver, and the port's
+# wait for the exchanges that are on the wire.
+function(smlm_zephyr_with_spi target)
+	target_sources(${target} PRIVATE ${smlm_zephyr}/spi.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
+	target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/ports/bus)
+endfunction()
 # The radio's driver, for an archive whose board's table lists the radio.
 function(smlm_zephyr_with_bluetooth target)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/bluetooth.c
@@ -178,6 +187,7 @@ foreach(name IN ITEMS ready ready_hangs ready_halts)
 	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
 	    smlm_slot)
 	smlm_zephyr_with_temperature(smlm_zephyr_${name})
+	smlm_zephyr_with_spi(smlm_zephyr_${name})
 	smlm_zephyr_with_bluetooth(smlm_zephyr_${name})
 endforeach()
 target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE
@@ -233,6 +243,7 @@ if(SMLM_APP_IMAGES)
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c ${ARGN})
 		smlm_zephyr_with_temperature(smlm_zephyr_${name})
+		smlm_zephyr_with_spi(smlm_zephyr_${name})
 		target_include_directories(smlm_zephyr_${name} PRIVATE
 		    ${smlm_zephyr}/nrf54l15 ${PROJECT_SOURCE_DIR}/ports/pins)
 		target_compile_options(smlm_zephyr_${name} PRIVATE

@@ -24,6 +24,9 @@
 #ifdef SMLM_ZEPHYR_SERIAL
 #include "serial_pads.h"
 #endif
+#ifdef SMLM_ZEPHYR_SPI
+#include "spi_bus.h"
+#endif
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_port.h"
 
@@ -121,6 +124,10 @@ smlm_zephyr_quiet(void)
 #endif
 #ifdef SMLM_ZEPHYR_I2C
 	if (!smlm_zephyr_i2c_quiet())
+		return (false);
+#endif
+#ifdef SMLM_ZEPHYR_SPI
+	if (!smlm_zephyr_spi_quiet())
 		return (false);
 #endif
 #ifdef SMLM_ZEPHYR_TEMPERATURE

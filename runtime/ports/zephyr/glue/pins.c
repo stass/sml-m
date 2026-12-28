@@ -18,7 +18,10 @@
  * property strong-gpios of the same node, with the chip's flags for it.
  *
  * Zephyr's driver keeps nothing else out while it configures a pin, so what the
- * firmware uses itself of these ports it configures before the engine runs.
+ * firmware uses itself of these ports it configures before the engine runs.  An SPI bus
+ * configures its parts' selects in its handler, over the engine's own pins: the driver
+ * writes registers and state of the one pin alone, and its record of the pins that are low
+ * when active stays as it is, since no pin here is one.
  */
 
 #include <zephyr/drivers/gpio.h>

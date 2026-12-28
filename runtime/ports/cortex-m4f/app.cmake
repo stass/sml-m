@@ -32,6 +32,7 @@ foreach(program IN ITEMS blink colors button)
 		    ${PROJECT_SOURCE_DIR}/ports/readymade)
 		target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_slot)
 		smlm_zephyr_with_temperature(${name})
+		smlm_zephyr_with_spi(${name})
 	endforeach()
 	set_property(SOURCE ${smlm_zephyr}/app_image.c APPEND PROPERTY
 	    OBJECT_DEPENDS ${smlm_app_images}/dongle_${program}.img)
@@ -68,6 +69,7 @@ endfunction()
 smlm_zephyr_m4f_ready(dongle_ready nrf52840dongle 64 nRF52840-Dongle smlm_slot
     ${smlm_dongle_sources})
 smlm_zephyr_with_serial(smlm_zephyr_dongle_ready)
+smlm_zephyr_with_spi(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 
 # The micro:bit V2's, whose pads are all plain pins: one firmware without the radio's
@@ -76,15 +78,13 @@ foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2 smlm_slot
 	    ${smlm_zephyr}/pins.c
 	    ${smlm_zephyr}/i2c.c ${smlm_zephyr}/microbit/board.c
-	    ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_ZEPHYR_I2C)
-	target_include_directories(smlm_zephyr_${name} PRIVATE
-	    ${PROJECT_SOURCE_DIR}/ports/bus)
 	smlm_zephyr_with_serial(smlm_zephyr_${name})
+	smlm_zephyr_with_spi(smlm_zephyr_${name})
 endforeach()
 smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)
 

@@ -132,8 +132,16 @@ feed(const smlm_restart_t *restart)
 {
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
 	return (smlm_ready_hand_pass(restart));
+#ifdef SMLM_ZEPHYR_SPI
+#error "the loop of a slot in RAM does not look for an exchange that does not end"
+#endif
 #else
 	(void)restart;
+#ifdef SMLM_ZEPHYR_SPI
+	/* An exchange that does not end is this firmware's failure, which a reset ends. */
+	if (smlm_zephyr_spi_stands())
+		return (SMLM_NEVER);
+#endif
 	smlm_zephyr_watchdog_feed();
 	return (SMLM_NEVER);
 #endif

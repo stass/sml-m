@@ -531,10 +531,20 @@ test_half(const smlm_unit_t *unit, uint32_t pad, bool receives)
 	CHECK(unit->pins[1] < smlm_board.pin_count);
 }
 
+/* The edge's SPI bus is on P13, P15 and P14, of the clock, the data out and in. */
+static void
+test_spi(const smlm_unit_t *unit)
+{
+	CHECK(unit->pin_count == 3 && unit->firmware == 0);
+	CHECK(unit->pins[0] == contacts[contact_of("P13")].pad);
+	CHECK(unit->pins[1] == contacts[contact_of("P15")].pad);
+	CHECK(unit->pins[2] == contacts[contact_of("P14")].pad);
+}
+
 static void
 test_table(void)
 {
-	uint32_t buses = 0;
+	uint32_t buses = 0, spi = 0;
 	uint32_t receivers[CONTACTS] = { 0 }, senders[CONTACTS] = { 0 };
 	uint32_t outputs[CONTACTS] = { 0 }, inputs[CONTACTS] = { 0 };
 
@@ -548,6 +558,11 @@ test_table(void)
 		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_I2c_device]) {
 			test_bus(entry, unit);
 			buses++;
+			continue;
+		}
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Spi_device]) {
+			test_spi(unit);
+			spi++;
 			continue;
 		}
 		contact = contact_of(entry->name);
@@ -581,7 +596,7 @@ test_table(void)
 		CHECK(receivers[i] == inputs[i] * outputs[i]);
 		CHECK(senders[i] == inputs[i] * outputs[i]);
 	}
-	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES);
+	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES && spi == 1);
 	puts("the table");
 }
 

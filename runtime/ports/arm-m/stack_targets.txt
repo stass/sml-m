@@ -91,7 +91,7 @@ smlm_reset_devices: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_r
 # The functions of a bus's driver (smlm_bus_driver_t), I2C's and SPI's, behind the bus
 # unit, which tells a client of native code by a call that no firmware here has; and what
 # makes a part known to its SPI controller.
-smlm_spi_configure: smlm_rp2_spi_attach
+smlm_spi_configure: smlm_rp2_spi_attach smlm_zephyr_spi_attach
 lock: i2c_lock spi_lock
 unlock: i2c_unlock spi_unlock
 give_turn: i2c_start spi_start
@@ -109,8 +109,9 @@ smlm_bus_report: i2c_lock i2c_abort i2c_start i2c_alarm i2c_unlock spi_lock smlm
 
 # The check of a unit (smlm_unit_check_t), a board's radio's, and the function
 # that it calls back for each binding.
-smlm_units_fit: smlm_bluetooth_check
+smlm_units_fit: smlm_bluetooth_check smlm_zephyr_spi_check
 smlm_bluetooth_check: binding_in_force
+smlm_zephyr_spi_check: binding_in_force
 
 # The RP2040's console: TinyUSB calls a class driver through a table of two,
 # the port's (console.c), which it asks first and which opens every

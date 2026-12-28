@@ -134,6 +134,15 @@ config SMLMICRO_SERIAL
 	  two timers of its property line-timers.  Each has the status reserved
 	  there: no driver of Zephyr's takes it.
 
+config SMLMICRO_SPI
+	bool "An SPI bus for programs"
+	depends on SOC_SERIES_NRF52 || SOC_SERIES_NRF54L
+	select NRF_SYS_EVENT if SOC_SERIES_NRF54L
+	help
+	  The glue of the board's table's SPI bus, over the controller that the
+	  property spi-bus of the devicetree's node zephyr,user names.  It has the
+	  status reserved there: Zephyr's own driver leaves it alone.
+
 config SMLMICRO_PWM_SECOND_CHANNEL
 	def_bool y
 	depends on PWM_NRFX && !PWM_NRFX_NO_GLITCH_DUTY_100

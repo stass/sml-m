@@ -329,6 +329,16 @@ test_refused_serial_line(smlm_unit_t *unit)
 	    "need 00000002\nholder 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:4: led = \"GP5\": heard has GP5 already, "
 	    "on line 2. Give each its own.\n" NOT_UNTIL));
+	/* A select that the board cannot drive at once, and a check of another's. */
+	SMLM_CHECK(unit, refusal("need 3 Spi.device knob SPI mode=0 rate=1000000 "
+	    "select=P1.10\n", "refused unit_check_refused\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: knob = \"SPI\": P1.10 cannot be its "
+	    "select: the board drives that pin through a PWM unit, so its level does "
+	    "not change at once. Take another pin.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 2 Radio.link link R0 select=P1.10\n",
+	    "refused unit_check_refused\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: link = \"R0\": the board does not "
+	    "admit what the line asks for (unit_check_refused).\n" NOT_UNTIL));
 	/* A speed is a serial line's: another kind's baud is a value like any. */
 	SMLM_CHECK(unit, refusal("need 2 Radio.link link R0 baud=9600\n",
 	    "refused requested_value_refused\nneed 00000000\n", "0.1"));

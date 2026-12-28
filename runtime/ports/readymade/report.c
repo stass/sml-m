@@ -140,7 +140,7 @@ rule_of(smlm_err err, uint32_t rule)
 	case SMLM_RULE_REQUESTED_WHOLE_HAS_OTHER_VALUES:
 		return (SMLM_SLOT_RULE_WHOLE);
 	case SMLM_RULE_UNIT_CHECK_REFUSED:
-		return ("unit_check_refused");
+		return (SMLM_SLOT_RULE_CHECK);
 	}
 	switch (err) {
 	case SMLM_ERR_IMAGE:

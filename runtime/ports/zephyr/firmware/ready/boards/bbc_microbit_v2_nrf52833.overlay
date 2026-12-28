@@ -11,6 +11,8 @@
 		/* The serial line of programs, with what counts its bytes and its silence. */
 		line = <&uart1>;
 		line-timers = <&timer3 &timer4>;
+		/* The edge connector's. */
+		spi-bus = <&spi3>;
 		/* The rows of the LEDs, each of which feeds up to five of them. */
 		strong-gpios = <&gpio0 21 NRF_GPIO_DRIVE_H1>,
 		    <&gpio0 22 NRF_GPIO_DRIVE_H1>,
@@ -86,6 +88,10 @@ smlm_console: &uart0 {
 };
 
 &timer4 {
+	status = "reserved";
+};
+
+&spi3 {
 	status = "reserved";
 };
 

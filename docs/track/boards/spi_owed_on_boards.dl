@@ -1,4 +1,4 @@
-item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing wired, and with no part and on no RP2350", severity: :medium) {
+item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing wired, and with no part, on no RP2350 and no Nordic chip", severity: :medium) {
   tag(name: :tooling).
   body(text: """
     The host's cases hold the driver to every rule of the kind over a model of the controller and
@@ -20,5 +20,26 @@ item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing
     one bus held in two apps; the same test on a Pico 2, on both of its cores, which has no
     build of it; and the KB2040's and the Feather's pads, whose roles are checked against the
     chip's table when the board's file is compiled.
+
+    On the Nordic chips under Zephyr nothing has run. The host's cases hold the driver over a
+    model of the controller (zephyr_spi_bus_nrf52, zephyr_spi_bus_nrf54l15). Owed there:
+    (d) runtime/test/device_apps/spi_rooms over the ready-made firmware, on the micro:bit (wire P15
+    to P14) and the PDK (wire P2.08 to P2.09), with the wire (its line says 0) and without (255), and
+    with the radio advertising beside it: 2,000 rooms each way at 8 MHz and 1 MHz by turns, none
+    of them with a wrong byte. That no byte is lost at 8 MHz while the radio works is inferred
+    from the makers' documents on the Dongle's SPIM2 and the PDK's SPIM21, which do not wait for
+    a busy memory; the micro:bit's SPIM3 does.
+    The wire's reply is zeros throughout, so a bit read early or late does not show in it: a part whose
+    answer mixes ones and zeros, read at 8 MHz and at 1 MHz with one result, does. The PDK samples
+    its data in one period of 16 MHz behind the clock's edge, by the datasheet's unit; a comment in
+    Zephyr's binding has another unit for the same register, and the part settles it.
+    (e) with an analyzer: the select's times before the first clock, behind the last and between
+    two parts, at 8 MHz and at the slowest clock; on the PDK the first bit of a byte in modes 0 and
+    2 below 8 MHz, which the silicon sends wrong without the driver's help, and the bus's edges on
+    port P2 while the chip would otherwise save power.
+    (f) a turn that never ends, by the seed SMLM_ZEPHYR_SEED_TURN_NEVER_REPORTS in a build of the
+    ready-made firmware: the watchdog resets the chip within its time. On a host zephyr_ready shows
+    that the loop then stops feeding it.
+    The answer to (d) decides whether 8 MHz stays the fastest clock of the Dongle and of the PDK.
     """).
 }

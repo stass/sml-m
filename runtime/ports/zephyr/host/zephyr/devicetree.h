@@ -5,14 +5,16 @@
  */
 
 /*
- * What the I2C buses (fake_twim.h), the serial line (fake_uarte.h), the UART console and
- * the Bangle.js 2's slot include in their host tests.
+ * What the I2C buses (fake_twim.h), the serial line (fake_uarte.h), the SPI bus
+ * (fake_spim.h), the UART console and the Bangle.js 2's slot include in their host tests.
  */
 
 #if defined(SMLM_FAKE_TWIM)
 #include "../fake_twim.h"
 #elif defined(SMLM_FAKE_UARTE)
 #include "../fake_uarte.h"
+#elif defined(SMLM_FAKE_SPIM)
+#include "../fake_spim.h"
 #elif defined(CONFIG_BOARD_BANGLEJS2)
 #include "../fake_banglejs2_ram.h"
 #else

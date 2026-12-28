@@ -120,6 +120,12 @@ foreach(seed_case IN ITEMS "" "_seed_any_reload|another watchdog"
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: .*${seed_case}")
 	endif()
 endforeach()
+# What a test that links a board's table links for its SPI bus, which it leaves alone.
+function(smlm_zephyr_without_spi target)
+	target_sources(${target} PRIVATE ${smlm_zephyr_dir}/host/no_spi.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+	target_link_libraries(${target} PRIVATE smlm_bus)
+endfunction()
 # The outputs, from each board's table to Zephyr's interface.  The seeds: a high
 # time above the period passed on; a start that does not wait until the unit is
 # still; a new period written under a wave; a light's sense forgotten; and a unit
@@ -150,6 +156,7 @@ function(smlm_zephyr_pwm_test name board)
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
+	smlm_zephyr_without_spi(${name})
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 set(smlm_zephyr_dir ${CMAKE_CURRENT_LIST_DIR})
@@ -190,11 +197,12 @@ target_include_directories(zephyr_pins PRIVATE ${smlm_zephyr_dir}
     ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/nrf54l15
     ${PROJECT_SOURCE_DIR}/ports/pins)
 target_link_libraries(zephyr_pins PRIVATE smlmicro smlm_tables smlm_kinds)
+smlm_zephyr_without_spi(zephyr_pins)
 add_test(NAME zephyr_pins COMMAND zephyr_pins)
 # A contact on a pad that the board joins to its reset pad does not compile.
 list(JOIN SMLM_FREESTANDING "|" smlm_zephyr_flags)
 add_test(NAME zephyr_dongle_refuses_reset_contact COMMAND ${CMAKE_COMMAND}
-    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|${smlm_zephyr_flags}|-DSMLM_ZEPHYR_SEED_RESET_CONTACT|-I${smlm_zephyr_dir}|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
+    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|${smlm_zephyr_flags}|-DSMLM_ZEPHYR_SEED_RESET_CONTACT|-I${smlm_zephyr_dir}|-I${smlm_zephyr_dir}/nrf52840dongle|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/ports/bus|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
     -DSOURCE=${smlm_zephyr_dir}/nrf52840dongle/board.c
     "-DEXPECT=a pad of the reset's"
     -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
@@ -215,6 +223,7 @@ foreach(name IN ITEMS zephyr_dongle zephyr_dongle_seed_lit_high)
 	    ${smlm_zephyr_dir}/nrf52840dongle ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_slot)
+	smlm_zephyr_without_spi(${name})
 	add_test(NAME ${name} COMMAND ${name})
 endforeach()
 target_compile_definitions(zephyr_dongle_seed_lit_high PRIVATE
@@ -241,6 +250,7 @@ target_sources(zephyr_microbit PRIVATE ${smlm_zephyr_dir}/host/no_line.c
 target_compile_definitions(zephyr_microbit PRIVATE SMLM_ZEPHYR_SERIAL)
 target_link_libraries(zephyr_microbit PRIVATE smlmicro smlm_tables smlm_kinds
     smlm_bus smlm_serial smlm_slot)
+smlm_zephyr_without_spi(zephyr_microbit)
 add_test(NAME zephyr_microbit COMMAND zephyr_microbit)
 
 # The Bangle.js 2's table, and its firmware's own program over it, whose image is the
@@ -361,6 +371,48 @@ add_test(NAME zephyr_line_board_seed_waits_less
 set_tests_properties(zephyr_line_board_seed_waits_less PROPERTIES
     PASS_REGULAR_EXPRESSION "1200 baud.*FAILED, neither taken nor told as lost: ")
 
+# The SPI bus, from its entry's state to Nordic's controller: the cases of every SPI driver,
+# as the nRF52's controller has it and as the nRF54L15's.  Each seed, whose test or breach
+# on the wire it names, is a fault: a clock above the line's; a select that falls at once
+# behind the last one's rise, clocks at once behind that, and a select that rises within
+# the last clock; a reply of which the last byte never came; a transfer that ended short
+# told as whole; ones sent for the reply; the bus's pads taken before every select is high;
+# a pad of a PWM channel admitted as a select; a turn that never reports; and, on the
+# nRF54L15, the first bit left to the silicon, its help taken back by an event from before
+# the start, and the data in sampled later than a part holds it.
+function(smlm_zephyr_spi_test name board)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_spi_bus.c
+	    ${smlm_zephyr_dir}/host/spim_model.c ${smlm_zephyr_dir}/spi.c
+	    ${smlm_zephyr_dir}/glue/boards/nrf_spim.c
+	    ${PROJECT_SOURCE_DIR}/test/spi_cases.c ${PROJECT_SOURCE_DIR}/test/spi_wire.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/${board}
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_SPIM SMLM_PINS=75 ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds smlm_bus)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+set(smlm_nrf52_spi nrf52840dongle CHANNEL_PAD=SMLM_ZEPHYR_LD2_RED)
+set(smlm_nrf54l15_spi nrf54l15 CHANNEL_PAD=SMLM_ZEPHYR_LED1 CONFIG_SOC_SERIES_NRF54L=1)
+foreach(chip IN ITEMS nrf52 nrf54l15)
+	smlm_zephyr_spi_test(zephyr_spi_bus_${chip} ${smlm_${chip}_spi})
+endforeach()
+foreach(seed IN ITEMS "RATE_ABOVE:FAIL test_clocks" "FALLS_AT_ONCE:SPI_FALLS_SOON"
+    "CLOCKED_AT_ONCE:SPI_CLOCKED_SOON" "LAST_CLOCK_CUT:SPI_RISES_SOON"
+    "ONE_BYTE_SHORT:spi_cases.c" "SHORT_IS_WHOLE:FAIL test_short" "ONES_SENT:FAIL test_clocks"
+    "CLAIMED_FIRST:pads are taken before" "SELECT_ANYWHERE:FAIL test_selects"
+    "FIRST_BIT:FAIL test_clocks" "STARTED_BEFORE:from before its start"
+    "SAMPLED_LATE:FAIL test_cases" "TURN_NEVER_REPORTS:FAIL test_cases")
+	string(REGEX MATCH "^[A-Z_]+" fault ${seed})
+	string(REGEX REPLACE "^[A-Z_]+:" "" caught ${seed})
+	string(TOLOWER ${fault} name)
+	smlm_zephyr_spi_test(zephyr_spi_bus_seed_${name} ${smlm_nrf54l15_spi}
+	    SMLM_ZEPHYR_SEED_${fault})
+	set_tests_properties(zephyr_spi_bus_seed_${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "${caught}")
+endforeach()
+
 # The ready-made firmware of each board, whose test make check runs with the images
 # that the checkout's compiler makes.  The seeds, of the Dongle's: no start is taken
 # for an installation's; and a restart of the firmware's own leaves no word.  Of the
@@ -408,10 +460,12 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    ${smlm_zephyr_dir}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_compile_definitions(${name} PRIVATE ${chip} SMLM_ZEPHYR_TEMPERATURE
+	    SMLM_ZEPHYR_SPI
 	    "SMLM_READY_BOARD=\"${board_name}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
 	    ${ARGN})
 	target_link_libraries(${name} PRIVATE smlm_slot smlmicro smlm_tables smlm_kinds)
+	smlm_zephyr_without_spi(${name})
 endfunction()
 foreach(seed IN ITEMS "" _seed_not_installed _seed_no_word)
 	string(TOUPPER "${seed}" definition)
@@ -538,6 +592,7 @@ function(smlm_zephyr_analog_test name)
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
+	smlm_zephyr_without_spi(${name})
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 smlm_zephyr_analog_test(zephyr_analog)
@@ -602,6 +657,7 @@ foreach(board IN ITEMS nrf54l15 nrf52840dongle)
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/src)
 	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_BLUETOOTH)
 	add_test(NAME ${name} COMMAND ${name})
+	smlm_zephyr_without_spi(${name})
 endforeach()
 foreach(row IN ITEMS
     "ZEPHYR_SEED_ENGINE_ENABLES|test_board|called by the engine's thread"
@@ -670,6 +726,7 @@ function(smlm_zephyr_temperature_test name board)
 	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds
 	    Threads::Threads)
 	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_TEMPERATURE ${ARGN})
+	smlm_zephyr_without_spi(${name})
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 smlm_zephyr_temperature_test(zephyr_temperature nrf54l15)
@@ -702,7 +759,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

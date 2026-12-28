@@ -5,8 +5,9 @@ takes four lines beside power and ground: a clock, data out of the board, data i
 board, and a **select** line. All parts share the first three. Each part has a select line
 of its own, and it listens only while that line is low.
 
-**Four boards have an SPI bus**: the Raspberry Pi Pico (and Pico W), the Raspberry Pi
-Pico 2, the Adafruit KB2040 and the Adafruit Feather RP2040 DVI. Any other board refuses a
+**Seven boards have an SPI bus**: the Raspberry Pi Pico (and Pico W), the Raspberry Pi
+Pico 2, the Adafruit KB2040, the Adafruit Feather RP2040 DVI, the BBC micro:bit V2, and
+Nordic's nRF52840 Dongle and nRF54L15 board. Any other board refuses a
 program of this page and says that it has no SPI bus, and `smlm` cannot run one on your
 computer. The bus has been tested on a Raspberry Pi Pico W with nothing wired to it. Nobody
 has tried it on the other boards or with a real part yet.
@@ -44,6 +45,9 @@ The clock and the two data lines are three fixed pins of the board:
 | Raspberry Pi Pico, Pico W and Pico 2 | `GP18` | `GP19` | `GP16` |
 | Adafruit KB2040 | `SCK` | `MOSI` | `MISO` |
 | Adafruit Feather RP2040 DVI | `SCK` | `MO` | `MI` |
+| BBC micro:bit V2 | `P13` | `P15` | `P14` |
+| Nordic nRF52840 Dongle | `0.13` | `0.15` | `0.17` |
+| Nordic nRF54L15 board | `P2.06` | `P2.08` | `P2.09` |
 
 Parts name their pins from their own side, so the part's "in" goes to the board's "out".
 
@@ -72,14 +76,21 @@ led = "GP15"
 
 `rate` is a ceiling: the board takes the fastest clock that it can make and that is not above
 it. Use a lower one if long wires give wrong bytes. A board also has a slowest clock, and
-refuses a line below it: 100 kHz on these boards (write `rate = 100000`). The fastest that
-they make is 15.6 MHz, or 18.75 MHz on the Pico 2, whatever a line states. An MCP3008 bears 1.35 MHz at 2.7 V and
-3.6 MHz at 5 V, and it works in mode 0 and in mode 3, so the line above needs neither key.
+refuses a line below it: 100 kHz on the Raspberry Pi and Adafruit boards (write
+`rate = 100000`), 125 kHz on the micro:bit and the Dongle, and 127 kHz on the nRF54L15 board
+(write `rate = 127000`). The fastest that they make is 15.6 MHz, 18.75 MHz on the Pico 2, and
+8 MHz on the three boards with a Nordic chip, whatever a line states. An MCP3008 bears
+1.35 MHz at 2.7 V and 3.6 MHz at 5 V, and it works in mode 0 and in mode 3, so the line above
+needs neither key.
 
 Two parts are two lines with `at = "SPI"` and two select pins. Each keeps its own `rate` and
 `mode`. The two cannot share a select pin, and `smlmc` refuses a file where they do. A pin
 that is a select is nothing else: your program cannot drive it, and a load that gives it to
 an LED or a button too is refused. Only the board's SPI driver moves it.
+
+Four pins cannot be a select: `P1.10` and `P1.14` of the nRF54L15 board, which are also `LED1`
+and `LED3`, and the colors of the Dongle's `LD2`. The board dims the light on them, and by that
+their level changes late. `smlm` refuses the program and names the pin.
 
 ## The program
 

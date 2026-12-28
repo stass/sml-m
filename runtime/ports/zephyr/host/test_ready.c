@@ -86,6 +86,7 @@ static struct {
 	uint32_t		sent;
 	bool			asked;
 	bool			by_watchdog;	/* the load mode said so */
+	bool			turn_stands;	/* an exchange ends by a reset alone */
 	bool			result;
 	bool			silent;		/* the radio has not started */
 	bool			radio_started;
@@ -268,8 +269,12 @@ void
 smlm_zephyr_idle_until(uint64_t wake)
 {
 	const size_t count = reply_bytes;
+	const uint64_t starves = fed +
+	    (uint64_t)SMLM_ZEPHYR_WATCHDOG_MS * TICK_HZ / 1000;
 
-	CHECK(wake < fed + (uint64_t)SMLM_ZEPHYR_WATCHDOG_MS * TICK_HZ / 1000);
+	if (smlm_zephyr_spi_stands() && wake >= starves)
+		smlm_zephyr_wait_for_good();
+	CHECK(wake < starves);
 	check(now < 600 * TICK_HZ, "a command without an end", __LINE__);
 	if (usb_up && opening == 0 && now > TICK_HZ) {
 		opening = 1;
@@ -284,14 +289,22 @@ smlm_zephyr_idle_until(uint64_t wake)
 	if (!rung && wake > now)
 		now = wake;
 	rung = false;
-	if (world->goal == LISTEN && now > 4 * TICK_HZ)
+	if (world->goal == LISTEN && now > 4 * TICK_HZ && !smlm_zephyr_spi_stands())
 		_exit(SATISFIED);
+}
+
+/* A turn of the SPI bus that never ends stands from a second on, until the reset. */
+bool
+smlm_zephyr_spi_stands(void)
+{
+	return (world->turn_stands && now > TICK_HZ);
 }
 
 void
 smlm_zephyr_wait_for_good(void)
 {
 	world->start = (smlm_zephyr_start_t){ .watchdog = true };
+	world->turn_stands = false;
 	_exit(STARVED);
 }
 
@@ -663,6 +676,18 @@ test_watchdog(void)
 	puts("a failure, and a load after it");
 }
 
+/* An exchange that never ends starves the watchdog, whose reset ends it. */
+static void
+test_turn_stands(void)
+{
+	power_up();
+	world->start = (smlm_zephyr_start_t){ .power = true };
+	world->turn_stands = true;
+	CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED);
+	CHECK(world->by_watchdog && world->starts == 2);
+	puts("an exchange that never ends");
+}
+
 #ifdef CONFIG_SOC_NRF52840
 /* The delivered loader's start of a firmware that it has just written. */
 static void
@@ -749,6 +774,7 @@ main(int argc, char *argv[])
 	test_no_radio();
 #endif
 	test_watchdog();
+	test_turn_stands();
 #ifdef CONFIG_SOC_NRF52840
 	test_installation();
 #endif

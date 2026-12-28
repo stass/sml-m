@@ -641,6 +641,9 @@ app-images: image-tools
 	    runtime/test/device_apps/knob.sml '$(dir $(APP_IMAGES))pdk_knob.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/warm.toml \
 	    runtime/test/device_apps/warm.sml '$(dir $(APP_IMAGES))pdk_warm.img'
+	set -e; for board in microbit pdk; do \
+	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/spi_rooms/$$board.toml" \
+	    runtime/test/device_apps/spi_rooms/spi_rooms.sml '$(dir $(APP_IMAGES))'"$${board}_spi_rooms.img"; done
 	set -e; for program in busy_alone busy_turns; do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/busy/$$program.toml" \
 	    runtime/test/device_apps/busy/busy.sml '$(dir $(APP_IMAGES))'"$$program.img"; done

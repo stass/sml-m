@@ -48,9 +48,10 @@ bool	smlm_zephyr_post(uint32_t queue, const smlm_event_t *event);
  * the engine thread and leaves the port without waiting.  The clock counts on
  * and the idle still waits.  quiet tells whether the port is so: at once, but in a
  * firmware with the radio's driver, whose thread takes the time that Zephyr does to end
- * the radio, in one with I2C buses, where a transfer takes a millisecond to end, and
- * in one with the chip's temperature, whose measurement may outlast its call.  Each
- * then rings the doorbell.
+ * the radio, in one with I2C buses, where a transfer takes a millisecond to end, in one
+ * with an SPI bus, where the exchange on the wire goes on to its end, and in one with the
+ * chip's temperature, whose measurement may outlast its call.  Each then rings the
+ * doorbell.
  */
 void	smlm_zephyr_quiesce(void);
 bool	smlm_zephyr_quiet(void);

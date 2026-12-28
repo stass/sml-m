@@ -20,6 +20,10 @@
  * which its entry leaves out.  Port P2 has no interrupt, and its inputs no ready
  * flag.
  *
+ * SPI is the bus on the contacts that the chip's maker names for one: P2.06 for the
+ * clock, P2.08 for the data out and P2.09 for the data in, whose LED0 shows what a part
+ * sends.
+ *
  * P1.12 is the converter's input too, whose full scale is the board's supply as it is
  * delivered, 1.8 V.  The chip's temperature is no pad's, nor is the radio, which the
  * table of a firmware with the radio's driver has.
@@ -36,6 +40,7 @@
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
+#include "spi_bus.h"
 #include "temperature.h"
 
 /* The pads of PWM channels. */
@@ -115,11 +120,14 @@ const uint32_t smlm_analog_full_scale = SMLM_ZEPHYR_ANALOG_FULL_MV * 1000;
 /* The console, the serial port 1 of the debugger. */
 static const uint16_t console_pins[] = { 1 * 32 + 4, 1 * 32 + 5 };
 
+SMLM_ZEPHYR_SPI_PADS(2 * 32 + 6, 2 * 32 + 8, 2 * 32 + 9);
+
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	LIGHTS(SMLM_PWM_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
 	ANALOG(SMLM_ANALOG_NUMBER)
+	SPI_BUS,
 	THERMOMETER,
 	RADIO,
 	CONSOLE
@@ -130,6 +138,7 @@ static const smlm_unit_t units[] = {
 	LIGHTS(SMLM_ZEPHYR_PWM_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
 	ANALOG(ANALOG_UNIT)
+	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 	[CONSOLE] = { .pins = console_pins,
@@ -144,6 +153,7 @@ static const smlm_device_t devices[] = {
 	HELD_LOW(HELD_LOW_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
+	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 	SMLM_PIN_ENTRY_OF(CONSOLE, "P1.04", 1 * 32 + 4)

@@ -49,6 +49,9 @@ enum {
 
 #define	SMLM_ZEPHYR_ANALOG_PAD_OF(input)	(SMLM_ZEPHYR_P1_12 + (input))
 
+/* The slowest and the fastest clock of the SPI bus, in hertz, both of which are made. */
+enum { SMLM_ZEPHYR_SPI_SLOWEST = 126985, SMLM_ZEPHYR_SPI_FASTEST = 8000000 };
+
 /*
  * What a call gives the chip's temperature sensor.  A measurement takes 36
  * microseconds as the datasheet has it, which states no most.
