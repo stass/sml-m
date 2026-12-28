@@ -1,4 +1,4 @@
-item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not run on a board since its start was cut", severity: :medium) {
+item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not met a real part, nor run on an RP2350", severity: :medium) {
   body(text: """
     Design 43, "What records the changes on each chip", gives the recorder a programmable
     I/O block of its own and one DMA channel, counted against what the firmware has in use:
@@ -35,14 +35,16 @@ item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not run on 
     sensor was wired.
     Since then the block is set up once, and a machine waits for a word where a turn ends: the
     turn's own instructions are the same, its start is another, and the test goes through the
-    entry PULSES and the kind's operations. To do: run rp2040_recorder again, with its four
-    seeds, of which rp2040_seed_pulse_never_reports has to be reset by the port's feed; and
-    the SPI bus's firmwares, whose driver was cut in the same way (spi_unmeasured).
+    entry PULSES and the kind's operations. So built it passed three runs of three on that
+    board on the same day, a time off by 0.84 us at the most and a pulse 0.95 to 1.81 us longer
+    (the same record at 764734a); the four seeds failed as they should, the one that never
+    reports by the port's reset; SPI over its wire passed too, and the example sonar said
+    "nothing in range" with no part joined. To do: a real part, and the RP2350's recorder.
     The bytes that every program pays stand with the idea pulse_sram_on_rp2040. A program that
     names a line pays its place besides, 232 bytes with the unit's slot and the room.
   """).
   idea(name: :pulse_figures_on_rp2040, claim: "State machines of one programmable I/O block with one DMA channel play a pulse that is never shorter than asked and at most 4 us longer, and record a pin so that every time is right to within 4 us and every stretch of 10 us or more is recorded, for a whole reply of 84 times and for a turn of 65 ms, also while a strip's frames, SPI and USB work and the handler is delayed; settled by the board's cases of plan row W3.1.",
-       verdict: :untested, evidence: "Kept in the run at a9e67e032, whose figures the body has, with no SPI at work, and in three runs at f6ed6afdf with it; the start is another since, so the cases run once more before this is settled.").
+       verdict: :confirmed, evidence: "Kept beside SPI, a strip, the console and a late handler in three runs before the start was cut and three after it: at most 0.89 us and 1.89 us (records:measurements/2026-12-28-pulse-recorder-on-the-pico-wh.md@764734a).").
   idea(name: :pulse_programs_fit_the_block, claim: "The recorder's program fits the 32 instructions of a block that nothing else uses, the second on the RP2040 and the third on the RP2350, with the pulse, the count of stretches, the turn's time and the end in it; settled by assembling it in plan row W3.1.",
        verdict: :confirmed, evidence: "30 of the 32 places with all of it in them, pulse, listener and the place where each waits for the next turn, 22 before the last; the words are those that pico-sdk 2.3.1's pioasm makes of the same program.").
   idea(name: :pulse_turn_ends_whatever_the_wire, claim: "A turn ends at its count of times or at 65,535 us with the block stopped, its queue empty and no transfer waiting or under way, on a wire that never changes and on one that changes faster than the queue is emptied, and the turn behind it holds no time of it; settled by the board's cases of plan row W3.1 with a second pin that plays both wires.",
