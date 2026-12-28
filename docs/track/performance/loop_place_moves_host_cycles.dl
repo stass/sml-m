@@ -13,7 +13,13 @@ item(id: :loop_place_moves_host_cycles, title: "On an x86-64 host the switch loo
     text_queue.c asks it for an app's peers. The programs that people run always link it.
     It matters twice: a user's build may have the slow place, and a comparison of cycles
     before and after a change measures the place as well as the change.
+    On two boards LOG adds no instruction to another instruction's way. Alif M55-HP: tail, its
+    default, and goto take the same cycles before and after. nRF54L15: goto, its default, -0.16
+    percent; switch and tail, which no board ships, move -15 to +5 percent by the program with
+    the place of the code, with the same fetches a step
+    (records:measurements/2026-12-28-log-instruction-on-two-boards.md@6b0be2f).
     """).
   idea(name: :functions_at_64_bytes, claim: "With the interpreter's file compiled by -falign-functions=64 on x86-64 hosts, the cycles of the switch, goto and tail runners stay within 3 percent when 16, 32 and 48 bytes are linked before them, each on an otherwise idle host, and are at the best of the unaligned ones",
        verdict: :untested, evidence: "").
+  idea(name: :orders_of_the_code, claim: "On an idle x86-64 host, the base and the change, each linked in six orders (ld.lld --shuffle-sections), give geometric means of the switch runner whose ranges overlap and whose averages are within 3 percent", verdict: :untested, evidence: "").
 }

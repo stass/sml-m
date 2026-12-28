@@ -1,0 +1,8 @@
+item(id: :nrf54l15_clock_firmware_unbuilt, title: "make nrf54l15-programs does not build the firmware that sees a watchdog left running", severity: :low) {
+  body(text: """
+    The runner of the measurements (tools/board/programs.rb) uses nrf54l15_clock.elf to see that
+    no watchdog runs. make nrf54l15-programs does not build it. By the code, not by a run, make
+    measure-nrf54l15 in a fresh build directory skips that check and does not say so. Either the
+    target builds it, or the runner refuses to measure without it.
+    """).
+}
