@@ -13,11 +13,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "loader_line.h"
 #include "serial_desk.h"
 #include "sha256.h"
 #include "slot_header.h"
 #include "smlmicro.h"
+#include "watch_loader.h"
 
 enum {
 	/* Ten bits of a byte at the console's rate, in nanoseconds. */
@@ -70,9 +70,8 @@ part(void)
 	desk.unplugged = true;
 	desk.link_at = 0;
 	desk.to_board.count = desk.to_host.count = 0;
-	if (desk.mode == DESK_LOAD &&
-	    !smlm_loader_begin(&desk.loader, &desk.board.port, desk.choice))
-		abort();
+	if (desk.mode == DESK_LOAD)
+		smlm_watch_loader_link_ended(&desk.loader);
 }
 
 static void
@@ -174,42 +173,12 @@ reset_board(smlm_reset_record_t record)
 	desk.to_board.count = desk.to_host.count = 0;
 }
 
-/*
- * The loader has its opening line say that a request brought it; the watch's says
- * that the button did.
- */
-static void
-say_of_button(uint8_t byte)
-{
-	uint8_t copy[SMLM_SLOT_ANSWER_LINE_BYTES];
-	smlm_loader_line_t line;
-
-	if (desk.line_count == sizeof(desk.line))
-		abort();
-	desk.line[desk.line_count++] = (char)byte;
-	if (byte != '\n')
-		return;
-	memcpy(copy, desk.line, desk.line_count);
-	if (smlm_loader_line_read(copy, desk.line_count - 1, SMLM_SLOT_SIDE_TO_HOST,
-	    &line) && line.kind == SMLM_SLOT_LOADER_LINE_OPENING) {
-		line.brought_by = SMLM_SLOT_BROUGHT_BY_BUTTON;
-		desk.line_count = smlm_loader_line_write(&line,
-		    (uint8_t *)desk.line, sizeof(desk.line));
-	}
-	for (size_t i = 0; i < desk.line_count; i++)
-		carry(&desk.to_host, (uint8_t)desk.line[i]);
-	desk.line_count = 0;
-}
-
 /* What the loader or the reader of a request has asked for and said. */
 static void
 settle(void)
 {
 	for (size_t i = 0; i < desk.board.out_count; i++)
-		if (desk.watch)
-			say_of_button(desk.board.out[i]);
-		else
-			carry(&desk.to_host, desk.board.out[i]);
+		carry(&desk.to_host, desk.board.out[i]);
 	desk.board.out_count = 0;
 	if (desk.board.resets != 0)
 		reset_board((smlm_reset_record_t){ .software = true });
@@ -224,7 +193,8 @@ pass(const uint8_t *bytes, size_t count)
 	desk.board.in = bytes;
 	desk.board.in_count = count;
 	do
-		next = smlm_loader_pass(&desk.loader);
+		next = desk.watch ? smlm_watch_loader_pass(&desk.loader) :
+		    smlm_loader_pass(&desk.loader);
 	while (next == desk.board.now && desk.board.resets == 0);
 	desk.due = next == SMLM_NEVER ? INT64_MAX : (int64_t)next * 1000;
 	settle();
@@ -263,13 +233,13 @@ start_board(void)
 	if (desk.watch && (desk.forged ||
 	    choice.number != SMLM_SLOT_NO_NUMBER))
 		desk.link_at = desk.now + LINK_US;
-	desk.choice = choice;
 	desk.number = choice.number;
 	if (choice.mode == SMLM_SLOT_START_MODE_LOAD) {
 		desk.mode = DESK_LOAD;
 		desk.loads++;
 		desk.board.now = (uint64_t)desk.now / 1000;
-		if (!smlm_loader_begin(&desk.loader, &desk.board.port, choice))
+		if (!(desk.watch ? smlm_watch_loader_begin : smlm_loader_begin)(
+		    &desk.loader, &desk.board.port, choice))
 			abort();
 		pass(NULL, 0);
 	} else if (desk.fails && whole_program(&program)) {

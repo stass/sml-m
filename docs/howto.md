@@ -5590,7 +5590,8 @@ Run from repo root.
   chip's `serial_chip` row in `spec/slot/loader.dl`) + the pick of
   a device's n-th port; the lists: `usb_devices_*.c` `serial_ports_list`.
   Test `test_serial_board` (seeds `test_serial_board_seed_*`) over
-  `test/serial_desk.{h,c}`: the load mode's real code behind two timed
+  `test/serial_desk.{h,c}`: the load mode's real code (`port_loader.c` a port's boards,
+  `watch_loader.c` the watch: one source, two table choices) behind two timed
   wires that lose, damage, echo, cut (prints the computed time of a load);
   a test that opens many files for words uses `fmemopen`, not `tmpfile`: each
   `tmpfile` waits while others write to a ZFS pool, and the ctest timeout then

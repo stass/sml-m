@@ -2293,13 +2293,6 @@ target_include_directories(smlm_loader
     PUBLIC ${PROJECT_SOURCE_DIR}/ports/readymade
     PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(smlm_loader PUBLIC smlm_slot)
-# The same over the tables that smlm has, for the board of its tests.
-add_library(smlm_banglejs2_loader STATIC EXCLUDE_FROM_ALL ${smlm_loader_sources})
-target_compile_options(smlm_banglejs2_loader PRIVATE ${SMLM_FREESTANDING})
-target_include_directories(smlm_banglejs2_loader
-    PUBLIC ${PROJECT_SOURCE_DIR}/ports/readymade
-    PRIVATE ${PROJECT_SOURCE_DIR}/include)
-target_link_libraries(smlm_banglejs2_loader PUBLIC smlm_banglejs2_slot)
 add_library(smlm_fuzz_loader STATIC fuzz_loader.c line_checks.c loader_board.c)
 target_include_directories(smlm_fuzz_loader PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_loader PUBLIC smlm_loader)

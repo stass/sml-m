@@ -107,15 +107,12 @@ typedef struct desk {
 	int64_t			away_at;	/* it is carried away; 0: never */
 	bool			pressed;
 	bool			was_linked;
-	smlm_start_choice_t	choice;		/* this start's */
 	int64_t			link_at;
 	int64_t			given_up_at;
 	int64_t			off_at;		/* the computer's Bluetooth; 0: never */
 	bool			no_helper;
 	bool			forged;		/* a device that calls itself so */
 	watch_end_t		helper_end;	/* set before: it ends so at once */
-	char			line[SMLM_SLOT_ANSWER_LINE_BYTES];
-	size_t			line_count;
 
 	/* The wires. */
 	desk_wire_t		to_board;
