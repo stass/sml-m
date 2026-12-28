@@ -303,9 +303,12 @@ module Apps
         value 3: 7 bytes 4d79206c616d70
     TEXT
     LAMP_PLACES = <<~TEXT
-      need 8 Bluetooth.characteristic brightness BLUETOOTH
+      need 8 Bluetooth.characteristic brightness BLUETOOTH bytes=1 \
+      description=6272696768746e657373 first= identifier=c329853705375a12836bd7fdfc04564a \
+      notify=0 place=0 read=1 service=321630de24e15ba1918fd611654781c7 write=1
       need 2 Pin.output led LED1
-      need 4 Bluetooth.advertisement advertisement BLUETOOTH
+      need 4 Bluetooth.advertisement advertisement BLUETOOTH bytes=0 key= listed= \
+      name=4d79206c616d70
     TEXT
 
     # A lamp with a characteristic and a name: the verifier admits what the build

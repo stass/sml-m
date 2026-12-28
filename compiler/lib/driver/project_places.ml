@@ -2,10 +2,23 @@
 
 let number = Option.value ~default:0
 
-let need ~line_of ~name_of (need : Container.need) =
-  let line = number (line_of need) in
-  let asked = Option.fold ~none:"-" ~some:(fun (r : Container.request) -> r.device) need.request in
-  Printf.sprintf "need %d %s %s %s\n" line (name_of need) need.name asked
+(* A string of bytes can hold a space or a line's end, so its bytes are digits. *)
+let stated_value (parameter : Device_kind.parameter) (asked : Container.value) =
+  Printf.sprintf " %s=%s" parameter.parameter
+    (match asked with
+     | Number number -> string_of_int number
+     | Text bytes when Device_kind.is_string parameter -> Bluetooth_identifier.digits_of bytes
+     | Text pad -> pad)
+
+let need ~line_of ~kind_of (need : Container.need) =
+  let kind : Device_kind.t = kind_of need in
+  let asked, values =
+    match need.request with
+    | None -> ("-", [])
+    | Some { device; values; _ } -> (device, List.map2 stated_value kind.parameters values)
+  in
+  Printf.sprintf "need %d %s %s %s%s\n" (number (line_of need)) kind.name need.name asked
+    (String.concat "" values)
 
 let process_class ~shared_heap (stated : Manifest.process_class) (built : Container.process_class) =
   let size key bytes =
@@ -19,7 +32,7 @@ let process_class ~shared_heap (stated : Manifest.process_class) (built : Contai
       size "scratch_bytes" built.scratch_bytes;
       (if built.mailbox_bytes > 0 then size "mailbox_bytes" built.mailbox_bytes else "") ]
 
-let text (manifest : Manifest.t) ~name_of ~settings ~shared_heap classes =
+let text (manifest : Manifest.t) ~kind_of ~settings ~shared_heap classes =
   let of_field ({ name; _ } : Container.need) =
     match Device_table.line manifest.devices name with
     | Some _ as line -> line
@@ -27,6 +40,6 @@ let text (manifest : Manifest.t) ~name_of ~settings ~shared_heap classes =
   in
   let of_setting (_ : Container.need) = Bluetooth_needs.line_of_settings manifest.bluetooth in
   let needs = List.concat_map (fun (built : Container.process_class) -> built.needs) classes in
-  String.concat "" (List.map (need ~line_of:of_field ~name_of) needs)
-  ^ String.concat "" (List.map (need ~line_of:of_setting ~name_of) settings)
+  String.concat "" (List.map (need ~line_of:of_field ~kind_of) needs)
+  ^ String.concat "" (List.map (need ~line_of:of_setting ~kind_of) settings)
   ^ String.concat "" (List.map2 (process_class ~shared_heap) manifest.classes classes)

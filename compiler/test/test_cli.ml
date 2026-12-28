@@ -888,6 +888,33 @@ let build_writes_the_places () =
      size 0 1024 scratch_bytes\n\
      size 0 512 mailbox_bytes\n"
     (places [ ("p.sml", source); ("app.toml", project) ] [ "app.toml"; "p.sml"; "p.img" ]);
+  let source =
+    "fun main ({button : Pin.input, dial : Bus.part, strip : ColorLed.strip}, _ : int Process.mailbox) : \
+     unit = Bus.start dial"
+  in
+  let kinds =
+    "structure = \"Bus\"\n\
+     kind.part = { ends = [\"off\"], default_end = \"off\", operations.start = { form = \"call\", price = 1 } }\n\
+     [kind.part.parameters]\n\
+     select = { type = \"pad\", end = \"high\" }\n\
+     offset = { type = \"i32\" }\n\
+     fast = { type = \"bool\", default = true }\n"
+  in
+  let project =
+    "[devices]\n\
+     strip = { at = \"NEOPIXEL\", pixels = 30 }\n\
+     button = { at = \"BOOT\", pull = \"none\" }\n\
+     dial = { at = \"BUS\", offset = -3, select = \"GP17\" }\n"
+  in
+  Alcotest.(check bool) "each parameter's value, a default among them" true
+    (String.starts_with
+       ~prefix:
+         "need 3 Pin.input button BOOT pull=1\n\
+          need 4 Bus.part dial BUS fast=1 offset=-3 select=GP17\n\
+          need 2 ColorLed.strip strip NEOPIXEL order=5 pixels=30\n"
+       (places
+          [ ("p.sml", source); ("app.toml", project); ("bus.toml", kinds) ]
+          [ "--kinds"; "bus.toml"; "app.toml"; "p.sml"; "p.img" ]));
   Alcotest.(check string) "no project file"
     "class 0 1 main\n\
      size 0 4096 stack_bytes\n\

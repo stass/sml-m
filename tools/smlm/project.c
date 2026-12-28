@@ -171,14 +171,13 @@ next_word(char **at)
 }
 
 static bool
-next_number(char **at, uint32_t *out)
+read_number(const char *digits, uint32_t *out)
 {
-	const char *const word = next_word(at);
 	uint64_t value = 0;
 
-	if (word == NULL)
+	if (digits[0] == '\0')
 		return (false);
-	for (const char *c = word; *c != '\0'; c++) {
+	for (const char *c = digits; *c != '\0'; c++) {
 		if (*c < '0' || *c > '9')
 			return (false);
 		value = value * 10 + (uint64_t)(*c - '0');
@@ -190,6 +189,29 @@ next_number(char **at, uint32_t *out)
 }
 
 static bool
+next_number(char **at, uint32_t *out)
+{
+	const char *const word = next_word(at);
+
+	return (word != NULL && read_number(word, out));
+}
+
+/* The words KEY=VALUE to the line's end. */
+static bool
+take_values(project_need_t *need, char *at)
+{
+	need->values_untrusted = at;
+	while (at != NULL) {
+		const char *const word = next_word(&at);
+
+		if (word == NULL || word[0] == '=' || strchr(word, '=') == NULL)
+			return (false);
+		need->value_count++;
+	}
+	return (true);
+}
+
+static bool
 take_need(project_t *project, char *at)
 {
 	project_need_t *const need = &project->needs[project->need_count++];
@@ -197,7 +219,22 @@ take_need(project_t *project, char *at)
 	return (next_number(&at, &need->line) &&
 	    (need->kind_untrusted = next_word(&at)) != NULL &&
 	    (need->field_untrusted = next_word(&at)) != NULL &&
-	    (need->asked_untrusted = next_word(&at)) != NULL && at == NULL);
+	    (need->asked_untrusted = next_word(&at)) != NULL &&
+	    take_values(need, at));
+}
+
+bool
+project_value(const project_need_t *need, const char *key, uint32_t *value)
+{
+	const size_t length = strlen(key);
+	const char *word = need->values_untrusted;
+
+	for (size_t i = 0; i < need->value_count; i++) {
+		if (strncmp(word, key, length) == 0 && word[length] == '=')
+			return (read_number(word + length + 1, value));
+		word += strlen(word) + 1;
+	}
+	return (false);
 }
 
 static bool

@@ -33,6 +33,7 @@ let parameter kind name = constant "PARAMETER" (parts kind @ [ name ])
 let parameter_count kind = constant "PARAMETERS" (parts kind)
 let least kind name = constant "LEAST" (parts kind @ [ name ])
 let greatest kind name = constant "GREATEST" (parts kind @ [ name ])
+let default kind name = constant "DEFAULT" (parts kind @ [ name ])
 let word kind name word = constant "WORD" (parts kind @ [ name; word ])
 let calls_type kind = lower "calls" (parts kind) ^ "_t"
 let scopes_type kind = lower "scopes" (parts kind) ^ "_t"
@@ -113,27 +114,34 @@ let is_pad { Device_kind.values; _ } =
 
 let parameters_section kind =
   let name { Device_kind.parameter; _ } = parameter in
-  let range { Device_kind.parameter; values; _ } =
+  let value name number = line "#define\t%s\t\\\n\tINT64_C(%d)" name number in
+  let limits_and_default { Device_kind.parameter; values; default = of_none } =
     let first, last = limits values in
-    line "#define\t%s\t\\\n\tINT64_C(%d)" (least kind parameter) first
-    ^ line "#define\t%s\t\\\n\tINT64_C(%d)" (greatest kind parameter) last
+    value (least kind parameter) first
+    ^ value (greatest kind parameter) last
+    ^ Option.fold ~none:"" ~some:(value (default kind parameter)) of_none
   in
   (if List.exists is_pad kind.parameters then
      "/*\n\
      \ * The parameters by their numbers, and the range of each: of a string of bytes,\n\
      \ * that of its length; of a pad, that of every place in a board's table, which\n\
-     \ * each entry of a table states whole.\n\
+     \ * each entry of a table states whole.  A default is the value of a line that\n\
+     \ * states none.\n\
      \ */\n"
    else if List.exists is_string kind.parameters then
      "/*\n\
      \ * The parameters by their numbers, and the range of each: of a string of bytes,\n\
-     \ * that of its length.\n\
+     \ * that of its length.  A default is the value of a line that states none.\n\
      \ */\n"
-   else "/* The parameters by their numbers, and the range of each. */\n")
+   else
+     "/*\n\
+     \ * The parameters by their numbers, and the range of each.  A default is the\n\
+     \ * value of a line that states none.\n\
+     \ */\n")
   ^ numbered
       (List.map (fun stated -> parameter kind (name stated)) kind.parameters)
       (parameter_count kind)
-  ^ sections [ lines range kind.parameters ]
+  ^ sections [ lines limits_and_default kind.parameters ]
 
 let words_section kind { Device_kind.parameter; values; _ } =
   match values with

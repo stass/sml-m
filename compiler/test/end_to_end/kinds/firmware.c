@@ -36,6 +36,11 @@ static_assert(SMLM_KINDS_OPERATION_Bus_device_drain == 0 &&
     SMLM_KINDS_PARAMETER_Bus_device_on__edge == 2 &&
     SMLM_KINDS_WORD_Bus_device_pull_up == 2);
 
+/* What a line states that leaves a parameter out. */
+static_assert(SMLM_KINDS_DEFAULT_Bus_device_offset == -7 &&
+    SMLM_KINDS_DEFAULT_Bus_device_on__edge == 0 &&
+    SMLM_KINDS_DEFAULT_Bus_device_pull == SMLM_KINDS_WORD_Bus_device_pull_none);
+
 /* The parameters of the kind that has the most. */
 enum { MOST_PARAMETERS = SMLM_KINDS_PARAMETERS_Bluetooth_characteristic };
 

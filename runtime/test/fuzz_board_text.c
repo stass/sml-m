@@ -114,9 +114,16 @@ run_places(const uint8_t *text, size_t size)
 		memcpy(copy, text, size);
 	copy[size] = '\0';
 	if (project_take_places(&project, copy, size)) {
-		for (size_t i = 0; i < project.need_count; i++)
-			REQUIRE(project.needs[i].asked_untrusted > copy &&
-			    project.needs[i].asked_untrusted < copy + size);
+		for (size_t i = 0; i < project.need_count; i++) {
+			const project_need_t *const need = &project.needs[i];
+			uint32_t value;
+
+			REQUIRE(need->asked_untrusted > copy &&
+			    need->asked_untrusted < copy + size);
+			REQUIRE((need->value_count == 0) ==
+			    (need->values_untrusted == NULL));
+			(void)project_value(need, "baud", &value);
+		}
 		for (size_t i = 0; i < project.class_count; i++)
 			REQUIRE(project.classes[i].name_untrusted > copy &&
 			    project.classes[i].name_untrusted < copy + size);

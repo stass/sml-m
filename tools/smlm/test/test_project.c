@@ -133,6 +133,7 @@ static void
 test_places(smlm_unit_t *unit)
 {
 	project_t p;
+	uint32_t value;
 
 	SMLM_CHECK(unit, takes(&p, "need 2 Pin.output led D7\n"
 	    "class 4 3 main\nsize 5 512 stack_bytes\nsize 0 1024 scratch_bytes\n"
@@ -154,9 +155,25 @@ test_places(smlm_unit_t *unit)
 	SMLM_CHECK(unit, takes(&p, ""));
 	project_release(&p);
 
+	SMLM_CHECK(unit, takes(&p, "need 2 Bus.part a B0 rates=1 rate=57600 "
+	    "low=-7 name= big=4294967296\nneed 3 Bus.part b B1\n"));
+	SMLM_CHECK(unit, project_value(&p.needs[0], "rate", &value) &&
+	    value == 57600);
+	SMLM_CHECK(unit, project_value(&p.needs[0], "rates", &value) &&
+	    value == 1);
+	SMLM_CHECK(unit, !project_value(&p.needs[0], "rat", &value) &&
+	    !project_value(&p.needs[0], "low", &value) &&
+	    !project_value(&p.needs[0], "name", &value) &&
+	    !project_value(&p.needs[0], "big", &value) &&
+	    !project_value(&p.needs[1], "rate", &value));
+	project_release(&p);
+
 	SMLM_CHECK(unit, refuses("need 2 Pin.output led D7"));
 	SMLM_CHECK(unit, refuses("need 2 Pin.output led\n"));
 	SMLM_CHECK(unit, refuses("need 2 Pin.output led D7 more\n"));
+	SMLM_CHECK(unit, refuses("need 2 Pin.output led D7 =1\n"));
+	SMLM_CHECK(unit, refuses("need 2 Pin.output led D7 a=1 \n"));
+	SMLM_CHECK(unit, refuses("need 2 Pin.output led D7 a=1  b=2\n"));
 	SMLM_CHECK(unit, refuses("need  2 Pin.output led D7\n"));
 	SMLM_CHECK(unit, refuses("need -2 Pin.output led D7\n"));
 	SMLM_CHECK(unit, refuses("class 4294967296 1 main\n"));
@@ -272,10 +289,11 @@ static void
 test_running(smlm_unit_t *unit)
 {
 	project_need_t needs[] = {
-	    { 0, "Bluetooth.characteristic", "color", "BLUETOOTH" },
-	    { 2, "Pwm.output", "green", "LD2G" },
-	    { 3, "Pwm.output", "red", "LD2R" },
-	    { 0, "Bluetooth.advertisement", "advertisement", "BLUETOOTH" } };
+	    { 0, "Bluetooth.characteristic", "color", "BLUETOOTH", NULL, 0 },
+	    { 2, "Pwm.output", "green", "LD2G", NULL, 0 },
+	    { 3, "Pwm.output", "red", "LD2R", NULL, 0 },
+	    { 0, "Bluetooth.advertisement", "advertisement", "BLUETOOTH",
+	    NULL, 0 } };
 	const project_t lamp = { .needs = needs, .need_count = 4 };
 	const project_t beacon = { .needs = needs, .need_count = 1 };
 	FILE *f = tmpfile();

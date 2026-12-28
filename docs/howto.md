@@ -376,7 +376,8 @@ M0 in progress (repo + skeletons). Today:
   only via the `read` it is handed), its table = every `smlmc` subcommand:
   `build [--listing LISTING] [--places PLACES] [--debug] [MANIFEST] SOURCE IMAGE`
   (options anywhere, once; PLACES = `lib/driver/project_places.ml`, lines of the
-  project file by need + class, read by `tools/smlm/project.c`), `asm SOURCE CODE`, `dis CODE`, stubs naming
+  project file by need (w/ `KEY=VALUE` of every parameter, defaults too) + class,
+  read by `tools/smlm/project.c`), `asm SOURCE CODE`, `dis CODE`, stubs naming
   their plan item (exit 2); exit 0 done, 1 input refused, 2 cannot carry
   out (usage, no verdict), 3 internal error (incl. the verifier refusing
   smlmc's output); `bin/smlmc.ml` = executable edge, the only file I/O

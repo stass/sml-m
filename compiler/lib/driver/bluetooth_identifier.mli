@@ -8,6 +8,10 @@
     states. *)
 type t = private string
 
+(** [digits_of bytes] is any string of bytes as text, two hexadecimal digits of
+    lower case for each. *)
+val digits_of : string -> string
+
 (** [read text] is the identifier that [text] writes: one of Bluetooth's own, as
     four hexadecimal digits, or any, as 36 characters.  [None] for a text of
     neither form. *)

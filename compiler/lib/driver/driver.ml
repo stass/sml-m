@@ -1276,11 +1276,11 @@ let image ?(debug = false) t = caught (fun () ->
     ~message_limit:t.message_limit ~shared_heap:t.shared_heap ~settings:t.settings ~classes:t.classes)
 
 let places ~kinds t =
-  let name_of (need : Container.need) =
+  let kind_of (need : Container.need) =
     let is_its ({ identification; _ } : Device_kind.t) = String.equal need.kind identification in
-    (List.find is_its (device_kinds ~kinds t)).name
+    List.find is_its (device_kinds ~kinds t)
   in
-  Project_places.text t.manifest ~name_of ~settings:t.settings ~shared_heap:t.shared_heap t.classes
+  Project_places.text t.manifest ~kind_of ~settings:t.settings ~shared_heap:t.shared_heap t.classes
 
 let listing (t : t) =
   caught (fun () ->

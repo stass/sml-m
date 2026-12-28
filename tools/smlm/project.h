@@ -38,14 +38,18 @@ typedef enum project_size_key {
 /*
  * What a program's image holds of the project file, with the line that states
  * it, or line 0 where the file does not: each need, by its number, with the name
- * of its kind, its field and the device it asks for; and each process class, by
- * its number, with its memory, 0 bytes where the image has none of a key.
+ * of its kind, its field, the device it asks for and the value of each parameter
+ * of the kind, stated or a default; and each process class, by its number, with its
+ * memory, 0 bytes where the image has none of a key.  The values are texts
+ * KEY=VALUE, each behind the zero byte of the one before it.
  */
 typedef struct project_need {
 	uint32_t	line;
 	const char	*kind_untrusted;
 	const char	*field_untrusted;
 	const char	*asked_untrusted;
+	const char	*values_untrusted;	/* the first, if any */
+	size_t		 value_count;
 } project_need_t;
 
 typedef struct project_size {
@@ -99,6 +103,13 @@ tool_end_t	project_build(const project_t *project, const char *image,
  * its own, a zero byte after them.  False when they are not places.
  */
 bool	project_take_places(project_t *project, char *text, size_t length);
+
+/*
+ * The value of the need's parameter of this name; false where the need has none, or one
+ * that is not a number from 0 to UINT32_MAX.
+ */
+bool	project_value(const project_need_t *need, const char *key,
+	    uint32_t *value);
 
 /* Frees what the places hold. */
 void	project_release(project_t *project);
