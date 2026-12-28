@@ -1,0 +1,12 @@
+item(id: :refused_link_on_the_board, title: "No peer that asks for a link Bluetooth does not allow has met a board", severity: :medium) {
+  tag(name: :security).
+  body(text: """
+    The driver ends such a link by an end and a start of Zephyr's host (radio_link_without_timeout),
+    which only the fake of a host test has seen. Owed: a peer of ours, one board with a timeout of
+    72, 3200, 65535 and 0 and one update to 0 (hundredths of a second), that then goes without a
+    word: the board is found again each time, and the ordinary links stand until their peer goes.
+    To measure on the way: the time until the board advertises again, a hundred such links in a row,
+    and what the engine and a watchdog's feed lose meanwhile. The driver's part can go once Zephyr's
+    controller checks a connection's request as it checks an update (ull_peripheral.c line 160).
+    """).
+}

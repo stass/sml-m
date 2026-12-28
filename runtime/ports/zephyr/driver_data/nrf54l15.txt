@@ -16,7 +16,7 @@ firmware         -  modules/hal_nordic/*
 firmware         -  modules/mbedtls/*
 
 analog          18  analog.c
-bluetooth     2460  bluetooth.c
+bluetooth     2461  bluetooth.c
 inputs         300  input_driver.c
 pins            36  pins.c
 pwm            144  pwm.c

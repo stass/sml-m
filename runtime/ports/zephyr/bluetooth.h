@@ -121,8 +121,9 @@ bool	smlm_bluetooth_quiet(void);
 
 /*
  * The driver's thread: tells the phone of a link the value that has these rows, and
- * waits while it takes no more, but not beyond its link or the port's quiesce.  False
- * where Zephyr refused.
+ * waits while it takes no more, but not beyond its link or the port's quiesce.  The
+ * value of a link that has ended, or that is to be ended, is dropped.  False where
+ * Zephyr refused.
  */
 bool	smlm_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
 	    const uint8_t *bytes, uint32_t count);
@@ -138,8 +139,8 @@ bool	smlm_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
  *   until Zephyr has taken the first, and never on a board none of whose devices was
  *   configured;
  * - how many attempts to tell a phone Zephyr has refused, each of which was dropped;
- * - the last two bytes of a started radio's address, which a default name shows, as a
- *   number.
+ * - the last two bytes of the radio's address, which a default name shows, as a number,
+ *   once the radio has started for the first time.
  */
 bool		smlm_bluetooth_started(void);
 bool		smlm_bluetooth_advertises(void);

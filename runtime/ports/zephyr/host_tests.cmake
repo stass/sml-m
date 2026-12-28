@@ -747,8 +747,11 @@ set_tests_properties(zephyr_analog_seed_asks_again PROPERTIES
 # settles a newer change; one to a link that has ended; a start tried beside a phone;
 # one tried before the connection's storage is free; none behind a phone; none behind
 # one that was gone before Zephyr told of it; a phone's slot that outlives its link;
-# a port called quiet while the driver's thread still sends; and one called quiet
-# before Zephyr's last call for a phone.
+# a port called quiet while the driver's thread still sends; one called quiet before
+# Zephyr's last call for a phone; and of a link that Bluetooth does not allow, one
+# with no timeout, one with too long a one and one whose board sleeps past it, each
+# of which stays; one that a phone made so later; a sending to it that nothing ends; and
+# the least and the greatest timeout refused.
 function(smlm_zephyr_bluetooth_test name source)
 	add_executable(${name} ${smlm_zephyr_dir}/host/${source}.c
 	    ${smlm_zephyr_dir}/host/radio_script.c
@@ -814,7 +817,13 @@ foreach(row IN ITEMS
     "ZEPHYR_SEED_RECYCLED_LATE|test_given_up|recycled_waits|link"
     "ZEPHYR_SEED_ROWS_LEFT|test_given_up|zephyr.row_count == 0|link"
     "ZEPHYR_SEED_WAITS_FOR_PHONE|test_given_up|bluetooth_quiet|link"
-    "ZEPHYR_SEED_TELLS_BY_ITSELF|test_told|a sending that waits for a phone|link")
+    "ZEPHYR_SEED_TELLS_BY_ITSELF|test_told|a sending that waits for a phone|link"
+    "ZEPHYR_SEED_NO_TIMEOUT_TAKEN|test_link_without_end|phone_connected|link"
+    "ZEPHYR_SEED_LONG_TIMEOUT_TAKEN|test_link_without_end|phone_connected|link"
+    "ZEPHYR_SEED_LONG_SLEEP_TAKEN|test_link_without_end|phone_connected|link"
+    "ZEPHYR_SEED_UPDATE_UNREAD|test_link_without_end|phone_connected|link"
+    "ZEPHYR_SEED_WAITS_FOR_NOBODY|test_link_without_end|phone_connected|link"
+    "ZEPHYR_SEED_EDGES_REFUSED|test_link_that_ends|phone_connected|link")
 	string(REPLACE "|" ";" row "${row}")
 	list(GET row 0 seed)
 	list(GET row 1 case)

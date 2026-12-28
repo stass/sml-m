@@ -420,6 +420,77 @@ take_table_back(void)
 
 /* ---- a phone's link ---- */
 
+/* Bluetooth's unit of a link's timeout. */
+enum { TIMEOUT_UNIT_US = 10000 };
+
+/*
+ * Whether a link is one that Bluetooth allows, which ends by itself soon after its
+ * phone has gone.  The phone chooses the timeout, and how many turns the board may
+ * sleep through, in which it misses nobody: the timeout is to be longer than twice
+ * such a sleep.  Zephyr's controller takes any values at a connection, a timeout of 0
+ * for none.
+ */
+static bool
+is_allowed(const struct bt_conn *connection)
+{
+	struct bt_conn_info info;
+
+	if (bt_conn_get_info(connection, &info) != 0)
+		return (false);
+#ifdef SMLM_ZEPHYR_SEED_EDGES_REFUSED
+	/* Seeded fault: the least and the most are not allowed themselves. */
+	if (info.le.timeout == BT_HCI_LE_SUPERVISION_TIMEOUT_MIN ||
+	    info.le.timeout == BT_HCI_LE_SUPERVISION_TIMEOUT_MAX)
+		return (false);
+#endif
+#ifdef SMLM_ZEPHYR_SEED_NO_TIMEOUT_TAKEN
+	/* Seeded fault: a link needs no timeout. */
+	if (info.le.timeout < BT_HCI_LE_SUPERVISION_TIMEOUT_MIN)
+		return (true);
+#endif
+	if (info.le.timeout < BT_HCI_LE_SUPERVISION_TIMEOUT_MIN)
+		return (false);
+#ifndef SMLM_ZEPHYR_SEED_LONG_TIMEOUT_TAKEN
+	/* Seeded fault: without this, any that is long enough will do. */
+	if (info.le.timeout > BT_HCI_LE_SUPERVISION_TIMEOUT_MAX)
+		return (false);
+#endif
+#ifndef SMLM_ZEPHYR_SEED_LONG_SLEEP_TAKEN
+	/* Seeded fault: without this, the board may sleep past the timeout. */
+	if (info.le.latency > BT_HCI_LE_PERIPHERAL_LATENCY_MAX ||
+	    2 * (1u + info.le.latency) * info.le.interval_us >=
+	    (uint32_t)info.le.timeout * TIMEOUT_UNIT_US)
+		return (false);
+#endif
+	return (true);
+}
+
+static void
+judge_link(const struct bt_conn *connection)
+{
+	if (!is_allowed(connection))
+		smlm_zephyr_bluetooth_disallowed();
+}
+
+/*
+ * The phone has changed what it chose.  Zephyr's own controller ends a link itself for
+ * what Bluetooth does not allow here; this is for one that does not.
+ */
+static void
+updated(struct bt_conn *connection, uint16_t interval, uint16_t latency,
+    uint16_t timeout)
+{
+	ARG_UNUSED(interval);
+	ARG_UNUSED(latency);
+	ARG_UNUSED(timeout);
+#ifndef SMLM_ZEPHYR_SEED_UPDATE_UNREAD
+	judge_link(connection);
+#else
+	/* Seeded fault: only what it asked for as it came is read. */
+	ARG_UNUSED(connection);
+#endif
+}
+
 /*
  * Between its two calls the connection is Zephyr's to keep: who has the lock and
  * finds a link here can take a hold of it.  A phone that left before this call comes
@@ -440,6 +511,8 @@ connected(struct bt_conn *connection, uint8_t error)
 		smlm_bluetooth_unlock();
 	}
 	smlm_zephyr_bluetooth_connected();
+	if (error == 0)
+		judge_link(connection);
 }
 
 /* Frees the slot that Zephyr has for a phone in a row in which it subscribes. */
@@ -485,6 +558,7 @@ BT_CONN_CB_DEFINE(phone_callbacks) = {
 	.connected = connected,
 	.disconnected = disconnected,
 	.recycled = smlm_zephyr_bluetooth_free,
+	.le_param_updated = updated,
 };
 
 /* Zephyr's error for a phone that leaves depends on how far a call has come. */

@@ -426,11 +426,14 @@ void	smlm_zephyr_bluetooth_main(void);
 
 /*
  * A phone's side, in threads of Zephyr's, which none of these keeps waiting: a phone
- * has connected, if only to be gone already; and the storage of the one connection
- * is free, without which the board cannot advertise.  The latter follows every phone
- * and every start of the advertising that failed once it had that storage.
+ * has connected, if only to be gone already; the link of the one that is connected is
+ * none that Bluetooth allows, so the driver's thread starts the radio anew; and the
+ * storage of the one connection is free, without which the board cannot advertise.
+ * The last follows every phone and every start of the advertising that failed once it
+ * had that storage.
  */
 void	smlm_zephyr_bluetooth_connected(void);
+void	smlm_zephyr_bluetooth_disallowed(void);
 void	smlm_zephyr_bluetooth_free(void);
 
 /*

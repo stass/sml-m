@@ -120,9 +120,21 @@ enum bt_conn_state {
 	BT_CONN_STATE_CONNECTED
 };
 
+/* The interval in microseconds, the timeout in hundredths of a second. */
+struct bt_conn_le_info {
+	uint32_t	interval_us;
+	uint16_t	latency;
+	uint16_t	timeout;
+};
+
 struct bt_conn_info {
 	enum bt_conn_state	state;
+	struct bt_conn_le_info	le;
 };
+
+#define	BT_HCI_LE_PERIPHERAL_LATENCY_MAX	499
+#define	BT_HCI_LE_SUPERVISION_TIMEOUT_MIN	0x000A
+#define	BT_HCI_LE_SUPERVISION_TIMEOUT_MAX	0x0C80
 
 enum bt_conn_type { BT_CONN_TYPE_LE = 1 };
 
@@ -136,6 +148,8 @@ struct bt_conn_cb {
 	void	(*connected)(struct bt_conn *conn, uint8_t err);
 	void	(*disconnected)(struct bt_conn *conn, uint8_t reason);
 	void	(*recycled)(void);
+	void	(*le_param_updated)(struct bt_conn *conn, uint16_t interval,
+		    uint16_t latency, uint16_t timeout);
 };
 
 /* The driver's, which the test calls. */

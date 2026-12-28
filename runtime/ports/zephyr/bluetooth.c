@@ -71,7 +71,7 @@ static atomic_uint driver = ABSENT;
 
 /* Whether the radio has started, behind which the number of its address stands. */
 static atomic_bool started;
-static uint32_t address_number;
+static atomic_uint_least32_t address_number;
 
 /* Attempts to tell a phone that Zephyr refused: the driver's thread counts. */
 static atomic_uint_least32_t refused;
@@ -187,12 +187,14 @@ smlm_bluetooth_characteristic_configure(void *state, smlm_ready_t *ready,
 
 /*
  * Under the lock: whether a phone has the one connection, whose storage it keeps
- * for a while after it has left; whether that storage was given back since the
- * driver's thread last looked; and whether the board advertises.  Advertising that a
- * phone can connect to has the storage too, so none is under way that began before.
+ * for a while after it has left; whether that link is one that Bluetooth does not
+ * allow; whether the storage was given back since the driver's thread last looked;
+ * and whether the board advertises.  Advertising that a phone can connect to has the
+ * storage too, so none is under way that began before.
  */
 static struct {
 	bool	connected;
+	bool	disallowed;
 	bool	gave_back;
 	bool	advertises;
 } phone;
@@ -268,7 +270,7 @@ smlm_bluetooth_refused(void)
 uint32_t
 smlm_bluetooth_address_number(void)
 {
-	return (smlm_bluetooth_started() ? address_number : 0);
+	return (atomic_load_explicit(&address_number, memory_order_relaxed));
 }
 
 bool
@@ -305,6 +307,15 @@ smlm_zephyr_bluetooth_connected(void)
 }
 
 void
+smlm_zephyr_bluetooth_disallowed(void)
+{
+	smlm_bluetooth_lock();
+	phone.disallowed = true;
+	smlm_bluetooth_unlock();
+	smlm_bluetooth_wake();
+}
+
+void
 smlm_zephyr_bluetooth_free(void)
 {
 	smlm_bluetooth_lock();
@@ -315,6 +326,7 @@ smlm_zephyr_bluetooth_free(void)
 	phone.gave_back = phone.connected;
 #endif
 	phone.connected = false;
+	phone.disallowed = false;
 	phone.advertises = false;
 	smlm_bluetooth_unlock();
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
@@ -435,13 +447,15 @@ make_default_name(board_lines_t *b)
 {
 	static const char digits[] = "0123456789ABCDEF";
 	static const char start[] = SMLM_BLUETOOTH_DEFAULT_NAME_START;
+	const uint32_t number = atomic_load_explicit(&address_number,
+	    memory_order_relaxed);
 	uint32_t at = sizeof(start) - 1;
 
 	static_assert(sizeof(start) - 1 + 4 == sizeof(b->default_name));
 	__builtin_memcpy(b->default_name, start, at);
 	for (uint32_t shift = 16; shift > 0; shift -= 4)
 		b->default_name[at++] =
-		    (uint8_t)digits[address_number >> (shift - 4) & 0xF];
+		    (uint8_t)digits[number >> (shift - 4) & 0xF];
 }
 
 /* A load start, which has no program, lists the console's service. */
@@ -524,6 +538,23 @@ is_to_retire(void)
 	return (atomic_load_explicit(&driver, memory_order_acquire) != LIVES);
 }
 
+/*
+ * Whether the phone's link is one that Bluetooth does not allow, which can last on for
+ * good once the phone has gone.  Zephyr's request to end it would wait for the phone as the link
+ * itself does, so nothing but the end of the host, which resets the controller, ends
+ * it for sure.
+ */
+static bool
+link_is_disallowed(void)
+{
+	bool disallowed;
+
+	smlm_bluetooth_lock();
+	disallowed = phone.disallowed;
+	smlm_bluetooth_unlock();
+	return (disallowed);
+}
+
 bool
 smlm_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
     const uint8_t *bytes, uint32_t count)
@@ -535,6 +566,11 @@ smlm_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
 		/* Seeded fault: without this, a phone decides when a sending ends. */
 		if (is_to_retire())
 			return (false);
+#endif
+#ifndef SMLM_ZEPHYR_SEED_WAITS_FOR_NOBODY
+		/* Seeded fault: without this, a phone that has gone does. */
+		if (link_is_disallowed())
+			return (true);
 #endif
 		told = smlm_zephyr_bluetooth_tell(link, rows, bytes, count);
 		if (told != SMLM_ZEPHYR_TOLD_LATER)
@@ -662,7 +698,8 @@ start_radio(void)
 
 	if (!serve_table() || !smlm_zephyr_bluetooth_enable(address_end))
 		return (false);
-	address_number = (uint32_t)address_end[0] << 8 | address_end[1];
+	atomic_store_explicit(&address_number,
+	    (uint32_t)address_end[0] << 8 | address_end[1], memory_order_relaxed);
 	if (!set_name())
 		return (false);
 	atomic_store_explicit(&started, true, memory_order_release);
@@ -673,17 +710,49 @@ start_radio(void)
 	return (true);
 }
 
-/*
- * A host that did not end can only be ended again.  Behind it no callback comes, and
- * behind the last store here nothing of the radio's leads to a place.
- */
+/* Waits for the pause behind a refusal, or until the thread is to retire. */
 static void
-retire(void)
+pause_radio(void)
+{
+	const uint64_t until = smlm_zephyr_uptime_ms() +
+	    SMLM_BLUETOOTH_UPDATE_PAUSE_MS;
+
+	do
+		smlm_zephyr_bluetooth_wait(until);
+	while (!is_to_retire() && smlm_zephyr_uptime_ms() < until);
+}
+
+/* A host that did not end can only be ended again.  Behind it no callback comes. */
+static void
+end_radio(void)
 {
 	atomic_store_explicit(&started, false, memory_order_relaxed);
 	while (!smlm_zephyr_bluetooth_disable())
-		smlm_zephyr_bluetooth_wait(smlm_zephyr_uptime_ms() +
-		    SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
+		pause_radio();
+}
+
+/*
+ * Ends the radio and starts it again, for as long as it takes, and answers whether it
+ * has started: not where the thread is to retire.
+ */
+static bool
+restart_radio(void)
+{
+	for (;;) {
+		end_radio();
+		if (is_to_retire())
+			return (false);
+		if (start_radio())
+			return (true);
+		pause_radio();
+	}
+}
+
+/* Behind the last store here nothing of the radio's leads to a place. */
+static void
+retire(void)
+{
+	end_radio();
 	forget();
 	atomic_store_explicit(&driver, ABSENT, memory_order_release);
 	smlm_bluetooth_ring();
@@ -692,10 +761,16 @@ retire(void)
 void
 smlm_zephyr_bluetooth_main(void)
 {
-	const bool has_radio = start_radio();
-	uint64_t again = SMLM_NEVER;
+	bool has_radio = start_radio();
 
 	while (!is_to_retire()) {
+		uint64_t again = SMLM_NEVER;
+
+		if (link_is_disallowed()) {
+			has_radio = restart_radio();
+			/* It may have used up the wake to retire. */
+			continue;
+		}
 		if (has_radio) {
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
 			smlm_radio_console_tell();

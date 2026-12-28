@@ -547,7 +547,7 @@ test_leaves_nothing_behind(uint32_t which)
 	CHECK(phone_writes(&host_row, meaningless, 2, 0, 0) == 0);
 }
 
-/* ---- the advertising beside a phone ---- */
+/* ---- a board that advertises data ---- */
 
 static const uint8_t reading_of[] = { 0xB1 };
 
@@ -571,6 +571,153 @@ advertising_board(void)
 	bind_advertisement(&board->lines);
 	return (board);
 }
+
+/* ---- a link that Bluetooth does not allow ---- */
+
+static const struct bt_conn_le_info common = { .interval_us = 30000, .timeout = 72 };
+
+/*
+ * The host is ended and started again, which ends the link as any other ends: the
+ * program's changes are told to nobody, its values stay, and the next phone finds the
+ * board as it was.
+ */
+static void
+refused(void)
+{
+	CHECK(phone_connected() == 0 && !smlm_bluetooth_connected());
+	CHECK(smlm_bluetooth_started() && zephyr.advertises);
+	CHECK(smlm_bluetooth_advertises() && !smlm_bluetooth_outstanding());
+	CHECK(zephyr.row_count == 9 && zephyr.services == 1);
+	CHECK(driver.sleeps && driver.wakes_at == -1);
+	chosen = common;
+	second_phone();
+	CHECK(smlm_bluetooth_connected() && smlm_bluetooth_refused() == 0);
+}
+
+/* Timeouts and sleeps outside of what Bluetooth allows, each at its edge too. */
+static void
+test_link_without_end(uint32_t which)
+{
+	static const struct bt_conn_le_info asked[] = {
+		{ .interval_us = 30000, .timeout = 0 },
+		{ .interval_us = 7500, .timeout = 9 },
+		{ .interval_us = 30000, .timeout = 3201 },
+		{ .interval_us = 30000, .timeout = 65535 },
+		{ .interval_us = 50000, .timeout = 10 },
+		{ .interval_us = 4000000, .latency = 3, .timeout = 3200 },
+		{ .interval_us = 7500, .latency = 500, .timeout = 3200 },
+		{ .interval_us = 4000000, .latency = 1073, .timeout = 3200 },
+	};
+
+	chosen = which < COUNT(asked) ? asked[which] : common;
+	meet();
+	if (which < COUNT(asked)) {
+		refused();
+		return;
+	}
+	/* The phone listens, and in one case holds every buffer, when it asks. */
+	phone_subscribes(0, true);
+	CHECK(zephyr.starts == 1);
+	if (which == COUNT(asked)) {
+		zephyr.sending_waits = zephyr.phone_is_mute = true;
+		writes(0, "a");
+		CHECK(zephyr.held);
+	}
+	chosen = asked[0];
+	phone_updates();
+	if (which == COUNT(asked)) {
+		let_driver_run();
+		CHECK(phone_connected() == 0 && zephyr.told_count == 0);
+		zephyr.sending_waits = zephyr.phone_is_mute = zephyr.held = false;
+	}
+	refused();
+}
+
+/* What Bluetooth allows, to its edges, and what phones and computers choose. */
+static void
+test_link_that_ends(uint32_t which)
+{
+	static const struct bt_conn_le_info asked[] = {
+		{ .interval_us = 7500, .timeout = 10 },
+		{ .interval_us = 48750, .timeout = 10 },
+		{ .interval_us = 4000000, .latency = 2, .timeout = 3200 },
+		{ .interval_us = 7500, .latency = 499, .timeout = 3200 },
+		{ .interval_us = 15000, .timeout = 72 },
+		{ .interval_us = 30000, .timeout = 72 },
+		{ .interval_us = 15000, .latency = 30, .timeout = 200 },
+		{ .interval_us = 48750, .timeout = 500 },
+		{ .interval_us = 45000, .timeout = 2000 },
+	};
+
+	if (which % 2 == 0)
+		chosen = asked[which / 2];
+	meet();
+	if (which % 2 != 0) {
+		chosen = asked[which / 2];
+		phone_updates();
+	}
+	CHECK(phone_connected() == 1 && zephyr.starts == 1);
+	phone_subscribes(0, true);
+	writes(0, "a");
+	CHECK(told_last(0, 1, 0, "a"));
+	phone_leaves();
+	CHECK(zephyr.starts == 2 && zephyr.advertises);
+}
+
+/*
+ * A host that does not start again is tried again after each pause, whatever an update
+ * before had the thread wait for.
+ */
+static void
+test_not_started_again(uint32_t unused)
+{
+	uint32_t calls;
+
+	(void)unused;
+	(void)advertising_board();
+	smlm_bluetooth_start();
+	zephyr.refuses = ADVERTISEMENT;
+	advertise(reading_of, sizeof(reading_of));
+	CHECK(smlm_bluetooth_outstanding());
+	zephyr.refuses = 0;
+	zephyr.enable_error = -1;
+	chosen = (struct bt_conn_le_info){ .interval_us = 30000 };
+	phone_comes();
+	for (uint32_t i = 0; i < 5; i++) {
+		CHECK(driver.sleeps && driver.wakes_at == ticks + pause_ticks);
+		CHECK(!smlm_bluetooth_started() && zephyr.row_count > 0);
+		/* What the program has to say meanwhile shortens no pause. */
+		calls = zephyr.calls;
+		advertise((const uint8_t[]){ (uint8_t)i }, 1);
+		pass(pause_ticks - 1);
+		CHECK(zephyr.calls == calls);
+		pass(1);
+		CHECK(zephyr.calls > calls);
+	}
+	zephyr.enable_error = 0;
+	chosen = common;
+	pass(pause_ticks);
+	CHECK(smlm_bluetooth_started() && zephyr.advertises);
+	CHECK(!smlm_bluetooth_outstanding() && driver.wakes_at == -1);
+}
+
+/* The engine is given up while the driver's thread ends such a link. */
+static void
+test_given_up_without_end(uint32_t unused)
+{
+	(void)unused;
+	chosen = (struct bt_conn_le_info){ .interval_us = 30000 };
+	zephyr.keeps_storage = true;
+	meet();
+	CHECK(!smlm_bluetooth_started() && smlm_bluetooth_connected());
+	smlm_bluetooth_quiesce();
+	CHECK(!smlm_bluetooth_quiet());
+	storage_given_back();
+	CHECK(smlm_bluetooth_quiet() && driver.ended);
+	CHECK(!zephyr.ready && zephyr.row_count == 0);
+}
+
+/* ---- the advertising beside a phone ---- */
 
 /* While a phone is connected nothing is tried, for however long it stays. */
 static void
@@ -857,6 +1004,10 @@ static const case_t cases[] = {
 	{ "test_leaves_while_sending", test_leaves_while_sending, 1 },
 	{ "test_leaves_at_each_step", test_leaves_at_each_step, 12 },
 	{ "test_leaves_nothing_behind", test_leaves_nothing_behind, 6 },
+	{ "test_link_without_end", test_link_without_end, 10 },
+	{ "test_link_that_ends", test_link_that_ends, 18 },
+	{ "test_not_started_again", test_not_started_again, 1 },
+	{ "test_given_up_without_end", test_given_up_without_end, 1 },
 	{ "test_connected", test_connected, 2 },
 	{ "test_gone_before_told", test_gone_before_told, 1 },
 	{ "test_storage_kept", test_storage_kept, 1 },

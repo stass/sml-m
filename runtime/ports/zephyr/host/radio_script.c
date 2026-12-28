@@ -213,8 +213,10 @@ struct bt_conn {
 	uint32_t	holds;
 	uint32_t	phone;		/* its number */
 	bool		connected;
+	struct bt_conn_le_info chosen;
 };
 static struct bt_conn connection;
+struct bt_conn_le_info chosen = { .interval_us = 30000, .timeout = 72 };
 
 static void	end_link(void);
 
@@ -630,6 +632,7 @@ bt_conn_get_info(const struct bt_conn *conn, struct bt_conn_info *info)
 	CHECK(conn == &connection && conn->holds > 0);
 	info->state = conn->connected ? BT_CONN_STATE_CONNECTED :
 	    BT_CONN_STATE_DISCONNECTED;
+	info->le = conn->chosen;
 	return (0);
 }
 
@@ -750,7 +753,20 @@ phone_comes(void)
 	zephyr.advertises = false;
 	connection.connected = true;
 	connection.phone++;
+	connection.chosen = chosen;
 	bt_conn_cb_phone_callbacks.connected(&connection, 0);
+	leave_zephyr();
+}
+
+/* Zephyr tells of the interval in units of 1.25 ms. */
+void
+phone_updates(void)
+{
+	CHECK(connection.connected);
+	in_zephyr = true;
+	connection.chosen = chosen;
+	bt_conn_cb_phone_callbacks.le_param_updated(&connection,
+	    (uint16_t)(chosen.interval_us / 1250), chosen.latency, chosen.timeout);
 	leave_zephyr();
 }
 

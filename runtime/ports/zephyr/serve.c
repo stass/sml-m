@@ -86,12 +86,14 @@ smlm_ready_serve_received(const uint8_t *bytes, size_t count)
 static void
 look_at_radio(smlm_ready_radio_t *now)
 {
-	*now = (smlm_ready_radio_t){ .started = smlm_bluetooth_started(),
+	const bool started = smlm_bluetooth_started();
+
+	*now = (smlm_ready_radio_t){ .started = started,
 	    .advertises = smlm_bluetooth_advertises(),
 	    .connected = smlm_bluetooth_connected(),
 	    .outstanding = smlm_bluetooth_outstanding(),
 	    .refused = smlm_bluetooth_refused(),
-	    .name_end = smlm_bluetooth_address_number() };
+	    .name_end = started ? smlm_bluetooth_address_number() : 0 };
 }
 #endif
 

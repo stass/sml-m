@@ -131,6 +131,12 @@ uint32_t	phone_connected(void);
 void		phone_comes(void);
 void		phone_leaves(void);
 
+/* What the next phone chooses of its link, a common one's until a case sets it. */
+extern struct bt_conn_le_info	chosen;
+
+/* The connected one chooses it anew. */
+void		phone_updates(void);
+
 /* One that has left before Zephyr tells the driver that it came. */
 void		phone_comes_and_is_gone(void);
 

@@ -4575,7 +4575,8 @@ Run from repo root.
   the glue's `tell` runs it there, `smlm_bluetooth_tell` pauses + tries again until the port's quiesce.
   Trap: Zephyr's subscription notice names no connection -> `CONFIG_BT_MAX_CONN=1`, a build check.
   Host tests `host/test_bluetooth.c` (advertising), `host/test_bluetooth_link.c` (table, requests,
-  telling, a phone that comes + leaves) (ctest `zephyr_bluetooth`, `zephyr_bluetooth_link`) over
+  telling, a phone that comes + leaves, links w/ values Bluetooth does not allow) (ctest
+  `zephyr_bluetooth`, `zephyr_bluetooth_link`; what a fake phone asks of its link: `chosen`) over
   `host/radio_script.{h,c}` + `host/fake_bluetooth.h`: the driver's thread is a host thread that
   takes turns w/ the test, Zephyr's threads run within `phone_*`; `meanwhile` = what they do at the
   driver's nth unlock; a process per case, `BIN test_NAME`; seeds `zephyr_bluetooth_*`.
@@ -4583,6 +4584,9 @@ Run from repo root.
   (glue `disable`: `bt_disable`, wait for the connection's storage, then an own item through the
   system work queue = behind Zephyr's `recycled` call, table back), `smlm_zephyr_quiet()`
   tells; then the devices can be bound + the radio started again (host case `test_given_up`).
+  Trap: Zephyr's controller takes any supervision timeout at a connection, 0 = none, and
+  `bt_conn_disconnect` waits by it too -> glue `is_allowed` judges it, the driver's thread
+  ends + starts the host (`link_is_disallowed`).
   Configuration: options on/off = lists in `zephyr/CMakeLists.txt`, nine of them turned the other way by `make
   zephyr-nrf54l15-bluetooth` (a new one that Kconfig can turn alone: add `turned_X` to the Makefile); Zephyr's own services in the linked ELF vs `spec/bluetooth`'s `kept`:
   `zephyr/own_services.rb ELF`. For a report: `smlm_bluetooth_{started,advertises,connected,...}` ->

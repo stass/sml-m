@@ -1,6 +1,6 @@
 item(id: :radio_link_without_timeout, title: "A peer that asks for a link with no timeout keeps the board's one link after it has gone", severity: :medium) {
   tag(name: :security).
-  idea(name: :refuse_such_a_link, claim: "A driver that reads the link's timeout as Zephyr tells of a phone, and has the controller reset where it lies outside of what Bluetooth allows, gives the board back in under a second; a peer that sends such a request, on the board, settles it, and that the timeout is told as it was asked for", verdict: :untested, evidence: "").
+  idea(name: :refuse_such_a_link, claim: "A driver that reads the link's timeout as Zephyr tells of a phone, and has the controller reset where it lies outside of what Bluetooth allows, gives the board back in under a second; a peer that sends such a request, on the board, settles it, and that the timeout is told as it was asked for", verdict: :implemented, evidence: "The host is told of the timeout as it was asked for (ull_peripheral.c line 281, hci_core.c line 1601), and the driver ends and starts the host for one that Bluetooth does not allow; host case test_link_without_end and six seeds. On a board: refused_link_on_the_board.").
   body(text: """
     Zephyr's controller takes the timeout of a connection's request as it comes
     (subsys/bluetooth/controller/ll_sw/ull_peripheral.c line 208, of the pinned revision), and a
@@ -12,5 +12,11 @@ item(id: :radio_link_without_timeout, title: "A peer that asks for a link with n
     A person nearby can keep the board from others as long as they stay (design 31, "Security");
     this lasts when they have gone. The port's quiet does not wait for the link, so an engine that
     is given up is not kept by it. It is a defect of the controller's: reported to nobody.
+    Read again for the fix: one packet alone holds the link for six of its intervals
+    (lll.h line 31, ull_conn.c lines 1145 to 1155); a second one is what takes it for good. A change
+    of the values during a link is no such hole: the controller ends the link itself where Bluetooth
+    does not allow them (ull_llcp_conn_upd.c lines 606 to 614 and 1296 to 1315). A latency outside of
+    what is allowed is one: the board sleeps for days before it misses anybody.
     """).
+  closed(as: :done, note: "A link whose timeout or latency lies outside of what Bluetooth allows is ended by an end and a start of Zephyr's host, at a connection and at a change of the values.").
 }
