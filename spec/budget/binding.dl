@@ -7,10 +7,6 @@
 # descriptors for itself, so one number means two types in two images, and
 # one type has two numbers.
 
-# Empty in the specification. A variant_*.dl file names here each rule that
-# it replaces, so that its broken rule stands in place of this file's.
-relation replaced(rule: symbol).
-
 # ---------------------------------------------------------------------------
 # When a binding is decided.
 # ---------------------------------------------------------------------------

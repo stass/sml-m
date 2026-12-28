@@ -9,6 +9,11 @@
 # configuration that cannot work. Where the design leaves a choice open,
 # the comment on the rule states the choice made here.
 
+# Empty in the specification. A variant_*.dl file names here each rule that it
+# replaces, so that its broken rule stands in place of the one here or in
+# binding.dl.
+relation replaced(rule: symbol).
+
 # ---------------------------------------------------------------------------
 # Vocabulary. Stated here, so a facts file cannot add to it.
 # ---------------------------------------------------------------------------
@@ -99,7 +104,7 @@ load_phase(id: :bindings, rank: 8).
 # fact holds (`call_state`, `selection_null`). `capacity_exceeded` is the rule
 # whose outcomes are `required_app_does_not_fit` and `optional_app_left_out`;
 # `setting_not_admitted` judges each need, the rules from `need_unbound` to
-# `requested_identity_in_use` are those that decide a need which policy leaves
+# `requested_whole_has_other_values` are those that decide a need which policy leaves
 # open, but for `row_finds_no_room`, which refuses an app for memory at a need,
 # policy's or a request's, whose entry is known, before what the request states is
 # judged in the row, and `unit_check_refused` judges the needs of an app together
@@ -110,7 +115,7 @@ load_phase(id: :bindings, rank: 8).
 # `requested_end_refused` here;
 # `forms_differ` and `address_on_route` are the outcomes of the binding
 # decision, which `route_forms_differ` checks at build for the first.
-relation load_rule(rule: symbol, phase: load_phase, rank: 1..36)
+relation load_rule(rule: symbol, phase: load_phase, rank: 1..38)
   lone per rule, lone per rank.
 load_rule(rule: :call_state, phase: :call, rank: 1).
 load_rule(rule: :selection_exceeds_app_slots, phase: :selection, rank: 2).
@@ -124,30 +129,32 @@ load_rule(rule: :firmware_unit_bound, phase: :selection, rank: 9).
 load_rule(rule: :pin_bound_twice, phase: :selection, rank: 10).
 load_rule(rule: :places_exceeded, phase: :selection, rank: 11).
 load_rule(rule: :identity_bound_twice, phase: :selection, rank: 12).
-load_rule(rule: :device_binding_without_need, phase: :policy, rank: 13).
-load_rule(rule: :binding_of_another_kind, phase: :policy, rank: 14).
-load_rule(rule: :setting_not_admitted, phase: :policy, rank: 15).
-load_rule(rule: :route_without_one_binding, phase: :policy, rank: 16).
-load_rule(rule: :binding_without_route, phase: :policy, rank: 17).
-load_rule(rule: :figure_above_ceiling, phase: :policy, rank: 18).
-load_rule(rule: :cap_without_period, phase: :policy, rank: 19).
-load_rule(rule: :need_unbound, phase: :policy, rank: 20).
-load_rule(rule: :request_finds_no_entry, phase: :policy, rank: 21).
-load_rule(rule: :row_finds_no_room, phase: :policy, rank: 22).
-load_rule(rule: :requested_value_refused, phase: :policy, rank: 23).
-load_rule(rule: :requested_pad_finds_no_entry, phase: :policy, rank: 24).
-load_rule(rule: :requested_end_refused, phase: :policy, rank: 25).
-load_rule(rule: :requested_pad_end_refused, phase: :policy, rank: 26).
-load_rule(rule: :firmware_unit_requested, phase: :policy, rank: 27).
-load_rule(rule: :requested_pin_in_use, phase: :policy, rank: 28).
-load_rule(rule: :requested_places_taken, phase: :policy, rank: 29).
-load_rule(rule: :requested_identity_in_use, phase: :policy, rank: 30).
-load_rule(rule: :unit_check_refused, phase: :policy, rank: 31).
-load_rule(rule: :process_block_too_large, phase: :capacity, rank: 32).
-load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 33).
-load_rule(rule: :binding_target_unknown, phase: :bindings, rank: 34).
-load_rule(rule: :address_on_route, phase: :bindings, rank: 35).
-load_rule(rule: :forms_differ, phase: :bindings, rank: 36).
+load_rule(rule: :whole_configured_twice, phase: :selection, rank: 13).
+load_rule(rule: :device_binding_without_need, phase: :policy, rank: 14).
+load_rule(rule: :binding_of_another_kind, phase: :policy, rank: 15).
+load_rule(rule: :setting_not_admitted, phase: :policy, rank: 16).
+load_rule(rule: :route_without_one_binding, phase: :policy, rank: 17).
+load_rule(rule: :binding_without_route, phase: :policy, rank: 18).
+load_rule(rule: :figure_above_ceiling, phase: :policy, rank: 19).
+load_rule(rule: :cap_without_period, phase: :policy, rank: 20).
+load_rule(rule: :need_unbound, phase: :policy, rank: 21).
+load_rule(rule: :request_finds_no_entry, phase: :policy, rank: 22).
+load_rule(rule: :row_finds_no_room, phase: :policy, rank: 23).
+load_rule(rule: :requested_value_refused, phase: :policy, rank: 24).
+load_rule(rule: :requested_pad_finds_no_entry, phase: :policy, rank: 25).
+load_rule(rule: :requested_end_refused, phase: :policy, rank: 26).
+load_rule(rule: :requested_pad_end_refused, phase: :policy, rank: 27).
+load_rule(rule: :firmware_unit_requested, phase: :policy, rank: 28).
+load_rule(rule: :requested_pin_in_use, phase: :policy, rank: 29).
+load_rule(rule: :requested_places_taken, phase: :policy, rank: 30).
+load_rule(rule: :requested_identity_in_use, phase: :policy, rank: 31).
+load_rule(rule: :requested_whole_has_other_values, phase: :policy, rank: 32).
+load_rule(rule: :unit_check_refused, phase: :policy, rank: 33).
+load_rule(rule: :process_block_too_large, phase: :capacity, rank: 34).
+load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 35).
+load_rule(rule: :binding_target_unknown, phase: :bindings, rank: 36).
+load_rule(rule: :address_on_route, phase: :bindings, rank: 37).
+load_rule(rule: :forms_differ, phase: :bindings, rank: 38).
 
 # The engine-wide reservations the board states in bytes.
 relation reservation_kind(id: symbol).
@@ -258,6 +265,16 @@ relation board_unit(id: symbol, firmware: boolean) lone per id.
 # The pins a unit occupies. A pin is anything of the board that one unit at a
 # time can have: a pad, a DMA channel, a timer.
 relation unit_pin(unit: board_unit, pin: symbol).
+
+# The thing that a unit is a part of with others, where they have one
+# configuration, as the two halves of a UART have one speed. The devices bound at
+# its parts have the same values, and of a whole of which the firmware uses a part,
+# every part is the firmware's.
+relation unit_whole(unit: board_unit, whole: symbol) lone per unit.
+relation firmware_has(unit: board_unit).
+firmware_has(unit: u) if board_unit(id: u, firmware: :true).
+firmware_has(unit: u) if
+  unit_whole(unit: u, whole: w), unit_whole(unit: v, whole: w), board_unit(id: v, firmware: :true).
 
 # An entry of the board's table: the name printed beside a thing, its kind,
 # its unit and how many devices can be had under it at once, 1 where the
@@ -650,6 +667,11 @@ stated_entry(need: d, by: :request, entry: e) if requested(step: k, entry: e), r
 relation stated_string(need: need, by: stated_by, parameter: 0..255,
                        bytes: 0..4294967295) lone per (need, by, parameter).
 
+# The bytes of a string that is stated, as text that stands for them: written out
+# where a case compares them, as those at the parts of a whole.
+relation stated_text(need: need, by: stated_by, parameter: 0..255, text: string)
+  lone per (need, by, parameter), in stated_string(need, by, parameter).
+
 # The number that a binding of policy or a request states.
 relation stated_number(need: need, by: stated_by, parameter: 0..255,
                        value: 0..4294967295) lone per (need, by, parameter).
@@ -715,9 +737,9 @@ forbid bound_value_refused if value_refused(need: d, by: :policy, parameter: p).
 
 forbid firmware_unit_bound if
   device_binding(need: d, entry: e), board_entry(id: e, unit: u),
-  board_unit(id: u, firmware: :true).
+  firmware_has(unit: u).
 forbid firmware_unit_bound if
-  policy_pad(need: d, parameter: p, unit: u), board_unit(id: u, firmware: :true).
+  policy_pad(need: d, parameter: p, unit: u), firmware_has(unit: u).
 
 # A pin has one unit, and a pad one holder.
 forbid pin_bound_twice if
@@ -746,6 +768,42 @@ forbid places_exceeded if
 forbid identity_bound_twice if
   bound_identity(need: c, unit: u, value: v),
   bound_identity(need: d, unit: u, value: v), c < d.
+
+# A whole is configured once: of the needs that stand at its parts, those whose
+# bindings state other values are never bound together, whatever their entries,
+# their kinds and their apps.
+relation at_whole(need: need, by: stated_by, whole: symbol) lone per (need, by).
+at_whole(need: d, by: x, whole: w) if
+  stated_entry(need: d, by: x, entry: e), board_entry(id: e, unit: u), unit_whole(unit: u, whole: w).
+relation at_one_whole(need: need, by: stated_by, beside: need, other: stated_by).
+at_one_whole(need: d, by: x, beside: c, other: y) if
+  at_whole(need: d, by: x, whole: w), at_whole(need: c, by: y, whole: w), d != c.
+
+# Whether one of two states what the other does not: another count of parameters, a
+# number, or the length or the bytes of a string. A pad has one holder, so no other
+# device has the values of one that names a pad.
+relation states_apart(need: need, beside: need).
+states_apart(need: d, beside: c) if
+  at_one_whole(need: d, beside: c), need(id: d, kind: k), need(id: c, kind: j),
+  device_kind(id: k, parameters: m), device_kind(id: j, parameters: n), m != n.
+states_apart(need: d, beside: c) if
+  at_one_whole(need: d, by: x, beside: c, other: y), stated_number(need: d, by: x, parameter: p, value: n),
+  not stated_number(need: c, by: y, parameter: p, value: n).
+states_apart(need: d, beside: c) if
+  at_one_whole(need: d, by: x, beside: c, other: y), stated_string(need: d, by: x, parameter: p, bytes: n),
+  not stated_string(need: c, by: y, parameter: p, bytes: n).
+states_apart(need: d, beside: c) if
+  at_one_whole(need: d, by: x, beside: c, other: y), stated_text(need: d, by: x, parameter: p, text: t),
+  not stated_text(need: c, by: y, parameter: p, text: t).
+states_apart(need: d, beside: c) if
+  at_one_whole(need: d, beside: c), need(id: d, kind: k), kind_pad(kind: k).
+
+relation values_differ(need: need, beside: need).
+values_differ(need: d, beside: c) if states_apart(need: d, beside: c).
+values_differ(need: d, beside: c) if states_apart(need: c, beside: d).
+
+forbid whole_configured_twice if
+  device_binding(need: c), device_binding(need: d), values_differ(need: c, beside: d), c < d.
 
 # A binding of policy is of its need's kind.
 forbid binding_of_another_kind if
@@ -820,7 +878,8 @@ requested_identity(step: k, unit: u, value: v) if
 # its request finds no entry or states a value that the entry does not admit, a
 # pad that it names is no entry or does not admit the end that the driver leaves
 # it at, or what it asks is the firmware's, is in its own way or conflicts with a
-# unit, a pad or an identity that the record holds from its beginning.
+# unit, a pad, an identity or the values of a whole that the record holds from its
+# beginning.
 relation request_barred(step: integer, rule: load_rule).
 request_barred(step: k, rule: :need_unbound) if
   request_step(step: k, need: d), not request(need: d).
@@ -836,7 +895,7 @@ request_barred(step: k, rule: :requested_pad_end_refused) if
   pad_found(step: k, parameter: p, entry: e), requested(step: k, entry: f), board_entry(id: f, kind: t),
   kind_pad(kind: t, parameter: p, end: x), not entry_end(entry: e, end: x).
 request_barred(step: k, rule: :firmware_unit_requested) if
-  request_takes(step: k, unit: u), board_unit(id: u, firmware: :true).
+  request_takes(step: k, unit: u), firmware_has(unit: u).
 request_barred(step: k, rule: :requested_pin_in_use) if
   request_takes(step: k, unit: u, as: a), policy_takes(unit: v, as: b),
   contend(unit: u, as: a, other: v, beside: b).
@@ -848,6 +907,9 @@ request_barred(step: k, rule: :requested_pin_in_use) if
   contend(unit: u, as: :pad, other: v, beside: :pad).
 request_barred(step: k, rule: :requested_identity_in_use) if
   requested_identity(step: k, unit: u, value: v), bound_identity(unit: u, value: v).
+request_barred(step: k, rule: :requested_whole_has_other_values) if
+  request_step(step: k, need: d), values_differ(need: d, beside: c), device_binding(need: c),
+  not replaced(rule: :requested_whole_has_other_values).
 
 # The rules a request breaks beside an earlier one that still stands.
 relation request_clash(step: integer, earlier: integer, rule: load_rule).
@@ -857,6 +919,8 @@ request_clash(step: k, earlier: j, rule: :requested_pin_in_use) if
 request_clash(step: k, earlier: j, rule: :requested_identity_in_use) if
   requested_identity(step: k, unit: u, value: v),
   requested_identity(step: j, unit: u, value: v), j < k.
+request_clash(step: k, earlier: j, rule: :requested_whole_has_other_values) if
+  request_step(step: k, need: d), values_differ(need: d, beside: c), request_step(step: j, need: c), j < k.
 
 # What an earlier request that stands adds to a later one's count: the place
 # it took of the same entry, 1 or 0, and the rules the two break together.
@@ -1248,6 +1312,15 @@ device_refusal(app: a, rank: n, need: d, rule: :requested_places_taken) if
   request_compared(step: k, through: j, taken: t), j = k - 1,
   requested(step: k, entry: e), board_entry(id: e, places: p), t >= p,
   request_step(step: k, need: d, rank: n), load_order(app: a, rank: n).
+
+# The needs that have a whole as a refused one does not ask for it.
+relation whole_holder(need: need, holder: need).
+whole_holder(need: d, holder: c) if
+  device_refusal(need: d, rule: :requested_whole_has_other_values), values_differ(need: d, beside: c),
+  device_binding(need: c).
+whole_holder(need: d, holder: c) if
+  device_refusal(need: d, rule: :requested_whole_has_other_values), values_differ(need: d, beside: c),
+  request_step(step: k, need: d), request_step(step: j, need: c), request_stands(step: k, earlier: j).
 
 device_refusal(app: a, rank: n, need: d, rule: :row_finds_no_room) if
   row_room(need: d, rank: n, amount: u, supply: s), u > s, load_order(app: a, rank: n).

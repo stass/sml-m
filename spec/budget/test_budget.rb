@@ -82,6 +82,38 @@ class BudgetTest < Minitest::Test
   # The normal arena with these bytes beside the engine-wide lines, which take 7,712.
   def self.leaves(bytes) = [:set, :arena, { memory: :normal }, { bytes: 7712 + bytes }]
 
+  # The two halves of a UART, each on a pad and a unit of its own. The sensor has a
+  # reader on the one and the logger a writer on the other.
+  HALVES = <<~FACTS
+    device_kind(id: "Stream.reader", parameters: 1, identity: :false, setting: :false).
+    board_unit(id: :uart1_in, firmware: :false).
+    unit_pin(unit: :uart1_in, pin: :d10).
+    unit_pin(unit: :uart1_in, pin: :uart1_receiver).
+    unit_whole(unit: :uart1_in, whole: :uart1).
+    board_unit(id: :uart1_out, firmware: :false).
+    unit_pin(unit: :uart1_out, pin: :d11).
+    unit_pin(unit: :uart1_out, pin: :uart1_transmitter).
+    unit_whole(unit: :uart1_out, whole: :uart1).
+    board_entry(id: :d10_reader, name: "D10", kind: "Stream.reader", unit: :uart1_in, places: 1).
+    board_entry(id: :d11_writer, name: "D11", kind: "Stream.writer", unit: :uart1_out, places: 1).
+    entry_number(entry: :d10_reader, parameter: 0, least: 300, greatest: 115200).
+    entry_number(entry: :d11_writer, parameter: 0, least: 300, greatest: 115200).
+    device_choice(app: :sensor, entry: :d10_reader).
+    device_choice(app: :sensor, entry: :d11_writer).
+    device_choice(app: :logger, entry: :d11_writer).
+    need(id: :sensor_gps, app: :sensor, name: :gps, owner: :field, index: 2, kind: "Stream.reader").
+    need(id: :logger_line, app: :logger, name: :line, owner: :field, index: 2, kind: "Stream.writer").
+  FACTS
+  def self.half_asked(need, pad, speed)
+    [:add, %(request(need: :#{need}, name: "#{pad}", identity: "").
+             stated_number(need: :#{need}, by: :request, parameter: 0, value: #{speed}).)]
+  end
+
+  def self.half_bound(need, entry, speed, item)
+    [:add, %(device_binding(need: :#{need}, owner: :field, entry: :#{entry}, identity: "", item: #{item}).
+             stated_number(need: :#{need}, by: :policy, parameter: 0, value: #{speed}).)]
+  end
+
   def self.asks_pad(name) = [[:add, PADS], [:add, PART], [:add, %(requested_pad(need: :logger_dial, parameter: 2, name: "#{name}").)]]
   def self.binds_pad(entry) = [[:add, PADS], [:add, BOUND_PART], [:add, "bound_pad(need: :logger_dial, parameter: 2, entry: :#{entry})."]]
   def self.dial_refused(rule) = [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_dial, x: rule }]]
@@ -323,6 +355,13 @@ class BudgetTest < Minitest::Test
              [:add, %(device_binding(need: :logger_led, owner: :field, entry: :uart0_writer, identity: "", item: 1).)]],
       findings: [[:firmware_unit_bound, { d: :logger_led, e: :uart0_writer, u: :uart0 }]]
     },
+    # Policy gives sensor the reader of the UART whose writer the firmware has.
+    "firmware_unit_bound_whole" => {
+      edit: [[:add, HALVES], half_bound(:sensor_gps, :d10_reader, 9600, 2), half_asked(:logger_line, "D77", 9600),
+             [:set, :board_unit, { id: :uart1_out }, { firmware: :true }]],
+      findings: [[:firmware_unit_bound, { d: :sensor_gps, e: :d10_reader, u: :uart1_in }],
+                 [:required_app_device_refused, { a: :logger, n: 2, d: :logger_line, x: :request_finds_no_entry }]]
+    },
     # Policy gives logger the output D2, which is a line of the bus that it
     # gives sensor's thermometer.
     "pin_bound_twice" => {
@@ -350,6 +389,11 @@ class BudgetTest < Minitest::Test
     "identity_bound_twice" => {
       edit: [[:add, %(device_binding(need: :logger_clock, owner: :field, entry: :i2c0, identity: "0x48", item: 1).)]],
       findings: [[:identity_bound_twice, { c: :logger_clock, d: :sensor_thermo, u: :i2c0, v: "0x48" }]]
+    },
+    # Policy binds the two halves of a UART at two speeds.
+    "whole_configured_twice" => {
+      edit: [[:add, HALVES], half_bound(:sensor_gps, :d10_reader, 9600, 2), half_bound(:logger_line, :d11_writer, 19_200, 1)],
+      findings: [[:whole_configured_twice, { c: :logger_line, d: :sensor_gps }]]
     },
     # Two entries of one unit, of two kinds that both name an identity, are
     # one device where the values agree.
@@ -564,6 +608,12 @@ class BudgetTest < Minitest::Test
     "requested_identity_in_use" => {
       edit: [[:set, :request, { need: :logger_clock }, { identity: "0x48" }]],
       findings: [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_clock, x: :requested_identity_in_use }]]
+    },
+    # Logger asks for the writer of a UART at another speed than sensor's reader of
+    # it has.
+    "requested_whole_has_other_values" => {
+      edit: [[:add, HALVES], half_asked(:sensor_gps, "D10", 9600), half_asked(:logger_line, "D11", 19_200)],
+      findings: [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_line, x: :requested_whole_has_other_values }]]
     },
     # Two needs of logger ask for one address.
     "requested_identity_in_use_by_request" => {
@@ -853,7 +903,7 @@ class BudgetTest < Minitest::Test
   # cases, told apart by the variables bound, as it has constraints.
   def test_every_constraint_fires_alone
     constraints = File.read(RULES).scan(/^forbid ([a-z0-9_]+)/).flatten.map(&:to_sym).tally
-    assert_equal 35, constraints.size
+    assert_equal 36, constraints.size
     assert_equal(
       {
         binding_target_unknown: 3, figure_above_ceiling: 2, required_route_may_close: 2,
@@ -891,7 +941,7 @@ class BudgetTest < Minitest::Test
   NEED_RULES = %i[
     setting_not_admitted need_unbound request_finds_no_entry row_finds_no_room requested_value_refused
     requested_pad_finds_no_entry requested_pad_end_refused firmware_unit_requested
-    requested_pin_in_use requested_places_taken requested_identity_in_use
+    requested_pin_in_use requested_places_taken requested_identity_in_use requested_whole_has_other_values
     unit_check_refused
   ].freeze
 
@@ -1275,6 +1325,126 @@ class BudgetTest < Minitest::Test
     ranks = database("manifest_example").check!.rows(:load_rule).to_h { [_1.rule, _1.rank] }
     assert_operator ranks.fetch(:requested_places_taken), :<, ranks.fetch(:requested_identity_in_use)
     assert_operator ranks.fetch(:places_exceeded), :<, ranks.fetch(:identity_bound_twice)
+  end
+
+  # --- A whole and its one configuration --------------------------------------
+
+  # The halves of one UART, with these needs bound and nothing refused but `refused`.
+  def assert_halves(refused, *steps)
+    assert_equal refused, edited_findings([:add, HALVES], *steps)
+  end
+
+  def half_asked(...) = self.class.half_asked(...)
+  def half_bound(...) = self.class.half_bound(...)
+
+  def line_refused(need: :logger_line, app: :logger, rank: 2)
+    [:required_app_device_refused, { a: app, n: rank, d: need, x: :requested_whole_has_other_values }]
+  end
+
+  def test_the_parts_of_a_whole_have_one_configuration
+    reader = half_asked(:sensor_gps, "D10", 9600)
+    assert_halves admits(:logger, :sensor), reader, half_asked(:logger_line, "D11", 9600)
+    assert_halves [line_refused, *admits(:sensor)], reader, half_asked(:logger_line, "D11", 9601)
+    assert_halves admits(:logger, :sensor), half_bound(:sensor_gps, :d10_reader, 9600, 2),
+                  half_bound(:logger_line, :d11_writer, 9600, 1)
+    # Without a whole the halves are two units like any other.
+    apart = [:drop, :unit_whole, { unit: :uart1_out }]
+    assert_halves admits(:logger, :sensor), reader, half_asked(:logger_line, "D11", 9601), apart
+  end
+
+  # Both halves in one app: the later need is refused.
+  def test_a_whole_within_one_app
+    in_sensor = [[:set, :need, { id: :logger_line }, { app: :sensor, index: 3 }], half_asked(:sensor_gps, "D10", 9600)]
+    assert_halves admits(:logger, :sensor), *in_sensor, half_asked(:logger_line, "D11", 9600)
+    assert_halves [line_refused(app: :sensor, rank: 1), *admits(:logger)], *in_sensor, half_asked(:logger_line, "D11", 300)
+  end
+
+  # Kinds that differ in a parameter never stand at one whole: in how many there
+  # are, or in the form of one.
+  def test_kinds_of_a_whole_have_the_same_parameters
+    both = [half_asked(:sensor_gps, "D10", 9600), half_asked(:logger_line, "D11", 9600)]
+    assert_halves [line_refused, *admits(:sensor)], *both, [:set, :device_kind, { id: "Stream.reader" }, { parameters: 2 }]
+    string = [[:drop, :stated_number, { need: :logger_line }], [:drop, :entry_number, { entry: :d11_writer }],
+              [:add, "entry_string(entry: :d11_writer, parameter: 0, least: 0, greatest: 9)."]]
+    length = ->(need, by, bytes) { [:add, "stated_string(need: :#{need}, by: :#{by}, parameter: 0, bytes: #{bytes})."] }
+    assert_halves [line_refused, *admits(:sensor)], *both, *string, length.(:logger_line, :request, 4)
+    strings = [*string, [:drop, :stated_number, { need: :sensor_gps }], [:drop, :entry_number, { entry: :d10_reader }],
+               [:add, "entry_string(entry: :d10_reader, parameter: 0, least: 0, greatest: 9)."], length.(:sensor_gps, :request, 4)]
+    assert_halves admits(:logger, :sensor), *both, *strings, length.(:logger_line, :request, 4)
+    assert_halves [line_refused, *admits(:sensor)], *both, *strings, length.(:logger_line, :request, 5)
+    text = ->(need, bytes) { [:add, %(stated_text(need: :#{need}, by: :request, parameter: 0, text: "#{bytes}").)] }
+    left = [*both, *strings, length.(:logger_line, :request, 4), text.(:sensor_gps, "left")]
+    assert_halves admits(:logger, :sensor), *left, text.(:logger_line, "left")
+    assert_halves [line_refused, *admits(:sensor)], *left, text.(:logger_line, "back")
+  end
+
+  # What a kind takes its identity from is no part of its values.
+  def test_an_identity_of_one_kind_sets_no_values_apart
+    named = [[:set, :device_kind, { id: "Stream.reader" }, { identity: :true }],
+             [:add, %(request(need: :sensor_gps, name: "D10", identity: "9600").)],
+             [:add, "stated_number(need: :sensor_gps, by: :request, parameter: 0, value: 9600)."]]
+    assert_halves admits(:logger, :sensor), *named, half_asked(:logger_line, "D11", 9600)
+    assert_halves [line_refused, *admits(:sensor)], *named, half_asked(:logger_line, "D11", 300)
+  end
+
+  # A pad has one holder, so no second device has the values of one that names it.
+  def test_a_part_that_names_a_pad_stands_alone_at_its_whole
+    whole = [:add, "unit_whole(unit: :spi, whole: :uart1)."]
+    dial = self.class.asks_pad("D7")
+    halves = [[:add, HALVES], half_asked(:sensor_gps, "D10", 9600), [:drop, :need, { id: :logger_line }], whole]
+    refused = edited_findings(*dial, *halves).map(&:last)
+    assert_includes refused, { a: :logger, n: 2, d: :logger_dial, x: :requested_whole_has_other_values }
+  end
+
+  # The binding of a later app stands against a request that is judged first, and
+  # that of an app which is left out as well; the refusal's holder is the binding.
+  FIRST_ASKS = [half_asked(:sensor_gps, "D10", 9600), half_bound(:logger_line, :d11_writer, 19_200, 1)].freeze
+
+  def test_policys_values_stand_whatever_the_order
+    refused = line_refused(need: :sensor_gps, app: :sensor, rank: 1)
+    assert_halves [refused, *admits(:logger)], *FIRST_ASKS
+    left_out = [*BOTH_OPTIONAL, [:set, :request, { need: :logger_led }, { name: "D77" }]]
+    x = { x: :requested_whole_has_other_values }
+    assert_halves [[:optional_app_device_refused, { a: :logger, d: :logger_led, x: :request_finds_no_entry }],
+                   [:optional_app_device_refused, { a: :sensor, d: :sensor_gps, **x }]], *FIRST_ASKS, *left_out
+  end
+
+  # What an app that was left out had asked for is given back, its speed as well.
+  def test_a_request_given_back_leaves_no_values
+    first = [*BOTH_OPTIONAL, SENSOR_ASKS_D77,
+             [:set, :need, { id: :sensor_fan }, { index: 3 }]]
+    assert_halves [[:optional_app_device_refused, { a: :sensor, d: :sensor_fan, x: :request_finds_no_entry }], *admits(:logger)],
+                  half_asked(:sensor_gps, "D10", 9600), half_asked(:logger_line, "D11", 19_200), *first
+  end
+
+  def test_the_holders_of_a_whole
+    holders = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES], text: "forbid held if whole_holder(need: d, holder: c).")
+    base = holders.database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    held = ->(*steps) { findings(edited([[:add, HALVES], *steps], "held", base)).filter_map { _2 if _1 == :held } }
+    assert_equal [{ d: :sensor_gps, c: :logger_line }], held.(*FIRST_ASKS)
+    assert_equal [{ d: :logger_line, c: :sensor_gps }], held.(*BROKEN.fetch("requested_whole_has_other_values")[:edit].drop(1))
+    assert_empty held.(half_asked(:sensor_gps, "D10", 9600), half_asked(:logger_line, "D11", 9600))
+  end
+
+  def test_a_part_of_the_firmwares_whole_is_the_firmwares
+    firmware = [:set, :board_unit, { id: :uart1_out }, { firmware: :true }]
+    refused = { a: :sensor, n: 1, d: :sensor_gps, x: :firmware_unit_requested }
+    assert_halves [[:required_app_device_refused, refused], *admits(:logger)], half_asked(:sensor_gps, "D10", 9600),
+                  [:drop, :need, { id: :logger_line }], firmware
+    assert_halves admits(:logger, :sensor), half_asked(:sensor_gps, "D10", 9600),
+                  [:drop, :need, { id: :logger_line }], firmware, [:drop, :unit_whole, { unit: :uart1_out }]
+  end
+
+  # The variant holds a request against no binding of a later app, and admits both.
+  def test_whole_of_admitted_apps_variant
+    broken = Strata.program(files: [PROGRAM_TEXT, POLICY, RULES, File.join(DIR, "variant_whole_of_admitted_apps.dl")],
+                            text: "forbid admits if admitted(app: a).")
+    base = broken.database(files: [File.join(DIR, "cases", "manifest_example.dl")])
+    under = ->(*steps) { findings(edited([[:add, HALVES], *steps], "whole", base)) }
+    assert_equal admits(:logger, :sensor), under.(*FIRST_ASKS)
+    # In the other order it refuses as the specification does.
+    assert_equal [line_refused, *admits(:sensor)],
+                 under.(half_bound(:sensor_gps, :d10_reader, 9600, 2), half_asked(:logger_line, "D11", 19_200))
   end
 
   # The load order: the required entries in the host's order, then the

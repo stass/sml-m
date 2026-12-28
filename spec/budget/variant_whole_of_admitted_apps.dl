@@ -1,0 +1,17 @@
+# Broken variant: a request at a part of a whole is held against policy's bindings
+# of its own app and of the apps that the load has come to, and not against
+# those of an app that comes later.
+#
+# Loaded after budget.dl. It replaces the rule of request_barred on
+# `requested_whole_has_other_values` ("the record begins with the firmware's own
+# units and with every binding of the selection's policy").
+#
+# Expected: no finding where a request is judged before the app whose binding of
+# policy has the other part at other values, and two configurations of one whole
+# are then admitted.
+
+replaced(rule: :requested_whole_has_other_values).
+
+request_barred(step: k, rule: :requested_whole_has_other_values) if
+  request_step(step: k, need: d, rank: n), values_differ(need: d, beside: c), device_binding(need: c),
+  need(id: c, app: b), load_order(app: b, rank: q), q <= n.
