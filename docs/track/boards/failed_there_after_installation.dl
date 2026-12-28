@@ -2,10 +2,18 @@ item(id: :failed_there_after_installation, title: "smlm says a program failed on
   body(text: """
     A micro:bit whose firmware was written again by a debugger's tool, with an earlier program in
     its slot, was met by smlm with the words that something failed there and waits for a program,
-    please report it. The new program loaded and ran. Either the record of the last run outlives the
-    installation, or the firmware met the old program at its first start and rightly refused it, and
-    the words are too grave for that. Wanted: which of the two it was, by the report of a board
-    between the installation and the next load, and words for it.
+    please report it. The new program loaded and ran.
+    Which it was, read on a micro:bit V2 on 28 December 2026: the chip adds up the reasons of its
+    resets until a program clears them (RESETREAS), and the ready-made firmware reads a
+    watchdog's reset or a lockup among them as a failure of its own. Our firmware starts the
+    watchdog, which a reset by software does not stop; a test firmware was installed over it by
+    the debugger and did not feed it; the register read 0x4 after 2 s and 0x6, with the
+    watchdog's bit, after 12 s; and our firmware, installed again, told a failure, each time. Its
+    second start was right. So a person who tries another firmware, such as MicroPython, and
+    comes back may be asked to report a fault that nobody made, and the program in the slot is
+    held back. To find out: what the interface chip's own way of installing, a file dropped on
+    the drive, leaves in the register. A way that needs no list of cases: the failure counts
+    only with a mark in RAM that our own firmware left before the reset.
   """).
   tag(name: :portability).
 }
