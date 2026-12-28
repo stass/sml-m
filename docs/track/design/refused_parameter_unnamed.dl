@@ -15,7 +15,9 @@ item(id: :refused_parameter_unnamed, title: "A board's refusal of a parameter's 
     output pins, as it does for a device that the board lacks.
     A speed stated for a terminal or a pipe is a third: baud = 115200 at an entry that has no
     speed admits the default alone (design 13, "A stream"), and the line that is shown should
-    say that the thing has no speed and that baud is to be left out.
+    say that the thing has no speed and that baud is to be left out. smlm run says "this board
+    cannot make 115200 baud", as of a wire, since the report does not tell the two apart. No
+    ready-made firmware lists such an entry.
     A speed that the board does not make is a fourth: the line says so and offers no speed
     that the board makes. An entry's ranges state them (design 13, "The board's side"), and
     the slot's report could carry them as it carries names.

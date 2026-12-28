@@ -17,5 +17,7 @@
 #define	SMLM_SLOT_RULE_IMAGE		"image"
 #define	SMLM_SLOT_RULE_MEMORY		"memory"
 #define	SMLM_SLOT_RULE_UNSUPPORTED	"unsupported"
+#define	SMLM_SLOT_RULE_VALUE		"requested_value_refused"
+#define	SMLM_SLOT_RULE_WHOLE		"requested_whole_has_other_values"
 
 #endif /* !SMLM_SLOT_RULES_H */

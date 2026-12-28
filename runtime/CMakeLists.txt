@@ -695,8 +695,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# started left behind, and after a restart whatever device is there taken
 	# for the board, or a board of another name, or one that calls itself after
 	# the port that was asked for, a heap taken from a board that no load gives,
-	# classes counted for processes, and a larger heap to try on a board that has
-	# no more.
+	# classes counted for processes, a larger heap to try on a board that has no
+	# more, and for the two halves of a serial line the speed that was refused.
 	foreach(seed_case IN ITEMS
 	    "image_first|board.c|test_board|test_cut_writes|starts != STARTS_DAMAGED"
 	    "any_firmware|board.c|test_board|test_foreign_board|load_image.. is"
@@ -705,6 +705,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "raw_text|board_words.c|test_board|test_found_words|says"
 	    "raw_name|program_words.c|test_project|test_refused_device|says"
 	    "next_need|program_words.c|test_project|test_refused_device|says"
+	    "own_speed|program_words.c|test_project|test_refused_serial_line|says"
 	    "leaves_stopped|board.c|test_board|test_left_running|model.changes is"
 	    "another_image|board.c|test_board|test_reports|load_image.. is"
 	    "next_run|source_map.c|test_source_map|test_places|source_map_at"

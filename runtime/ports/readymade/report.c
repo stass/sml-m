@@ -117,7 +117,7 @@ rule_of(smlm_err err, uint32_t rule)
 	case SMLM_RULE_STORAGE_FINDS_NO_ROOM:
 		return (SMLM_SLOT_RULE_MEMORY);
 	case SMLM_RULE_REQUESTED_VALUE_REFUSED:
-		return ("requested_value_refused");
+		return (SMLM_SLOT_RULE_VALUE);
 	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY:
 		return ("requested_pad_finds_no_entry");
 	case SMLM_RULE_REQUESTED_PAD_END_REFUSED:
@@ -133,7 +133,7 @@ rule_of(smlm_err err, uint32_t rule)
 	case SMLM_RULE_REQUESTED_IDENTITY_IN_USE:
 		return ("requested_identity_in_use");
 	case SMLM_RULE_REQUESTED_WHOLE_HAS_OTHER_VALUES:
-		return ("requested_whole_has_other_values");
+		return (SMLM_SLOT_RULE_WHOLE);
 	case SMLM_RULE_UNIT_CHECK_REFUSED:
 		return ("unit_check_refused");
 	}

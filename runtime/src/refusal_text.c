@@ -264,6 +264,16 @@ put_places(line_t *l)
 	put_holder(l, " is in use by ", "");
 }
 
+/* The units with one configuration between them are the halves of a serial line. */
+static void
+put_two_speeds(line_t *l)
+{
+	put_entry(l, l->refusal->entry);
+	put(l, " shares one speed with ");
+	put_entry(l, l->refusal->holder_entry);
+	put_holder(l, ", which ", " uses at another");
+}
+
 static void
 put_reason(line_t *l)
 {
@@ -344,6 +354,10 @@ put_reason(line_t *l)
 		put(l, "it is the same device of ");
 		put_entry(l, r->holder_entry);
 		put_holder(l, " that ", " uses");
+		break;
+	case SMLM_RULE_WHOLE_CONFIGURED_TWICE:
+	case SMLM_RULE_REQUESTED_WHOLE_HAS_OTHER_VALUES:
+		put_two_speeds(l);
 		break;
 	case SMLM_RULE_UNIT_CHECK_REFUSED:
 		put_entry(l, r->entry);

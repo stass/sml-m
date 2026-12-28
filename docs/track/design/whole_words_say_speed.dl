@@ -1,0 +1,11 @@
+item(id: :whole_words_say_speed, title: "The words for a whole's two configurations speak of a serial line, whatever the whole is", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 13 lets any two units be parts of one whole. The line that the engine composes for a
+    firmware's console (put_two_speeds, runtime/src/refusal_text.c) says "shares one speed
+    with", since the UART is the only whole that a table names. A table with a whole of
+    another kind would be told of a speed that it does not have. smlm run says of such a
+    whole that the two "are one pin or share a part of the chip", which is right of any.
+    Done when a second kind of whole is in a table and the line's words come from its kind.
+    """).
+}

@@ -18,6 +18,7 @@
 #include "bound.h"
 #include "container_samples.h"
 #include "defs.h"
+#include "refusal_text.h"
 #include "smlm_image.h"
 #include "smlmicro.h"
 #include "unit.h"
@@ -345,7 +346,10 @@ test_two_apps(smlm_unit_t *unit)
 {
 	const smlm_sample_need_t other = ASK_WRITER("out", "G3", 300);
 	const smlm_sample_need_t same = ASK_WRITER("out", "G3", 9600);
+	const smlm_refusal_words_t words = { .kinds = kinds, .board = &board,
+	    .app = "late", .holder = "early" };
 	smlm_device_refusal_t r;
+	char told[128];
 	host_t h;
 
 	host_open(unit, &h);
@@ -357,6 +361,9 @@ test_two_apps(smlm_unit_t *unit)
 	    r.holder_need == 1 && r.holder_entry == G1);
 	SMLM_CHECK(unit, r.holder_field.bytes == 2 &&
 	    memcmp(r.holder_field.untrusted, "in", 2) == 0);
+	smlm_refusal_put(&r, &words, told, sizeof(told));
+	SMLM_CHECK(unit, strcmp(told, "late: out = \"G3\": G3 shares one speed "
+	    "with G1, which the app early uses at another (in)") == 0);
 	SMLM_CHECK_EQ(unit, load(&h, &same, 1, &any), SMLM_OK);
 	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
 	SMLM_CHECK(unit, states[G1].first == 9600 && states[G3].first == 9600);
@@ -380,7 +387,10 @@ test_policy_refused(smlm_unit_t *unit)
 	static const smlm_binding_t console = BIND("in", G5, fast);
 	smlm_policy_t policy = { .bindings = apart, .binding_count = 2,
 	    .entry_count = SMLM_EVERY_ENTRY };
+	const smlm_refusal_words_t words = { .kinds = kinds, .board = &board,
+	    .app = "lamp" };
 	smlm_device_refusal_t r;
+	char told[128];
 	host_t h;
 
 	host_open(unit, &h);
@@ -390,6 +400,9 @@ test_policy_refused(smlm_unit_t *unit)
 	SMLM_CHECK(unit, r.rule == SMLM_RULE_WHOLE_CONFIGURED_TWICE &&
 	    r.need == 1 && r.entry == G3 && r.holder == SMLM_HOLDER_THIS_APP &&
 	    r.holder_need == SMLM_NONE && r.holder_entry == G1);
+	smlm_refusal_put(&r, &words, told, sizeof(told));
+	SMLM_CHECK(unit, strcmp(told, "lamp: out: G3 shares one speed with G1, "
+	    "which this app itself uses at another (in)") == 0);
 	SMLM_CHECK(unit, r.holder_field.bytes == 2 &&
 	    memcmp(r.holder_field.untrusted, "in", 2) == 0);
 	policy.bindings = &console;

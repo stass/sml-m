@@ -284,6 +284,55 @@ test_refused_device(smlm_unit_t *unit)
 	    "admit what the line asks for (requested_end_refused).\n" NOT_UNTIL));
 }
 
+/* A serial line, whose halves are two lines of the file with a speed each. */
+static void
+test_refused_serial_line(smlm_unit_t *unit)
+{
+	static const char line[] = "need 2 Stream.reader heard GP5 baud=115200\n"
+	    "need 3 Stream.writer said GP4 baud=9600\n"
+	    "need 4 Pin.output led GP5\n";
+
+	SMLM_CHECK(unit, refusal("need 2 Stream.reader gps GP4 baud=9600\n",
+	    "refused request_finds_no_entry\nneed 00000000\nname GP1\nname GP5\n"
+	    "name GP9\nname GP13\nname GP17\nname GP21\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: gps = \"GP4\": this board has no "
+	    "serial input GP4. It has: GP1 GP5 GP9 GP13 GP17 GP21\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 2 Stream.writer log GP5 baud=9600\n",
+	    "refused request_finds_no_entry\nneed 00000000\nname GP4\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: log = \"GP5\": this board has no "
+	    "serial output GP5. It has: GP4\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal(line, "refused requested_whole_has_other_values\n"
+	    "need 00000001\nholder 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: said = \"GP4\": GP4 and GP5 share one "
+	    "serial speed. This line is at 9600 baud, and heard, on line 2, is at "
+	    "115200. Write the same on both, as said = { at = \"GP4\", baud = "
+	    "115200 }. Two parts at two speeds cannot share them: move one to "
+	    "other pads.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 2 Stream.reader i\x1b[1m A\x1b[2J baud=300\n"
+	    "need 3 Stream.writer o\x1b[3m B\x1b[4m baud=9600\n",
+	    "refused requested_whole_has_other_values\n"
+	    "need 00000001\nholder 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: o\\x1b[3m = \"B\\x1b[4m\": B\\x1b[4m "
+	    "and A\\x1b[2J share one serial speed. This line is at 9600 baud, and "
+	    "i\\x1b[1m, on line 2, is at 300. Write the same on both, as "
+	    "o\\x1b[3m = { at = \"B\\x1b[4m\", baud = 300 }. Two parts at two "
+	    "speeds cannot share them: move one to other pads.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 2 Stream.reader gps P1 baud=74880\n",
+	    "refused requested_value_refused\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: gps = \"P1\": this board cannot make "
+	    "74880 baud.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal(line, "refused requested_pin_in_use\n"
+	    "need 00000002\nholder 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:4: led = \"GP5\": heard has GP5 already, "
+	    "on line 2. Give each its own.\n" NOT_UNTIL));
+	/* A speed is a serial line's: another kind's baud is a value like any. */
+	SMLM_CHECK(unit, refusal("need 2 Radio.link link R0 baud=9600\n",
+	    "refused requested_value_refused\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: link = \"R0\": the board does not "
+	    "admit what the line asks for (requested_value_refused).\n"
+	    NOT_UNTIL));
+}
+
 /* The radio's needs, which name no device of the person's, are left out. */
 static void
 test_running(smlm_unit_t *unit)
@@ -440,6 +489,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_find),
 	SMLM_UNIT_CASE(test_places),
 	SMLM_UNIT_CASE(test_refused_device),
+	SMLM_UNIT_CASE(test_refused_serial_line),
 	SMLM_UNIT_CASE(test_running),
 	SMLM_UNIT_CASE(test_refused_memory),
 	SMLM_UNIT_CASE(test_refused_device_memory),

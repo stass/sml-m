@@ -51,6 +51,14 @@ say_place(FILE *to, const project_t *project, uint32_t line)
 
 /* ---- a program that runs --------------------------------------------------- */
 
+/* Whether the need's kind is one of a structure, whose name ends in its dot. */
+static bool
+is_of(const project_need_t *need, const char *structure)
+{
+	return (strncmp(need->kind_untrusted, structure,
+	    strlen(structure)) == 0);
+}
+
 /*
  * Whether the need is of the radio, which no line of the project file names a
  * device for.
@@ -58,10 +66,14 @@ say_place(FILE *to, const project_t *project, uint32_t line)
 static bool
 is_radio(const project_need_t *need)
 {
-	static const char structure[] = "Bluetooth.";
+	return (is_of(need, "Bluetooth."));
+}
 
-	return (strncmp(need->kind_untrusted, structure,
-	    sizeof(structure) - 1) == 0);
+/* The speed of the need's device, if it is a half of a serial line. */
+static bool
+speed_of(const project_need_t *need, uint32_t *baud)
+{
+	return (is_of(need, "Stream.") && project_value(need, "baud", baud));
 }
 
 void
@@ -213,12 +225,20 @@ is_rule(const smlm_slot_report_t *report, const char *rule)
 static void
 say_kind(FILE *to, const project_need_t *need)
 {
-	if (strcmp(need->kind_untrusted, "Pin.output") == 0) {
-		fputs("output pin", to);
-	} else if (strcmp(need->kind_untrusted, "Pin.input") == 0) {
-		fputs("input pin", to);
-	} else if (strcmp(need->kind_untrusted, "I2c.device") == 0) {
-		fputs("I2C bus", to);
+	static const struct {
+		const char	*kind;
+		const char	*noun;
+	} nouns[] = { { "Pin.output", "output pin" },
+	    { "Pin.input", "input pin" }, { "I2c.device", "I2C bus" },
+	    { "Stream.reader", "serial input" },
+	    { "Stream.writer", "serial output" } };
+	const char *noun = NULL;
+
+	for (size_t i = 0; i < sizeof(nouns) / sizeof(nouns[0]); i++)
+		if (strcmp(need->kind_untrusted, nouns[i].kind) == 0)
+			noun = nouns[i].noun;
+	if (noun != NULL) {
+		fputs(noun, to);
 	} else {
 		fputs("device of the kind ", to);
 		put(to, need->kind_untrusted);
@@ -252,12 +272,37 @@ say_holder(FILE *to, const project_need_t *need, const project_need_t *holder)
 	fputs(" Give each its own.", to);
 }
 
+/* The halves of one serial line, of which holder has the speed that stands. */
+static void
+say_two_speeds(FILE *to, const project_need_t *need, uint32_t baud,
+    const project_need_t *holder, uint32_t held)
+{
+#ifdef SMLM_BOARD_SEED_OWN_SPEED
+	held = baud;
+#endif
+	put(to, need->asked_untrusted);
+	fputs(" and ", to);
+	put(to, holder->asked_untrusted);
+	fprintf(to, " share one serial speed. This line is at %" PRIu32
+	    " baud, and ", baud);
+	put(to, holder->field_untrusted);
+	if (holder->line != 0)
+		fprintf(to, ", on line %" PRIu32 ",", holder->line);
+	fprintf(to, " is at %" PRIu32 ". Write the same on both, as ", held);
+	put(to, need->field_untrusted);
+	fputs(" = { at = \"", to);
+	put(to, need->asked_untrusted);
+	fprintf(to, "\", baud = %" PRIu32 " }. Two parts at two speeds cannot "
+	    "share them: move one to other pads.", held);
+}
+
 /* The refusal of a device, at the project file's line of it. */
 static void
 say_need(FILE *to, const project_t *project, const project_need_t *need,
     const smlm_slot_report_t *report)
 {
 	const project_need_t *holder = NULL;
+	uint32_t baud, held;
 
 	if (report->held_by == SMLM_SLOT_LINE_KIND_HOLDER)
 		holder = need_of(project, report->holder);
@@ -266,7 +311,10 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 	fputs(" = \"", to);
 	put(to, need->asked_untrusted);
 	fputs("\": ", to);
-	if (holder != NULL) {
+	if (holder != NULL && is_rule(report, SMLM_SLOT_RULE_WHOLE) &&
+	    speed_of(need, &baud) && speed_of(holder, &held)) {
+		say_two_speeds(to, need, baud, holder, held);
+	} else if (holder != NULL) {
 		say_holder(to, need, holder);
 	} else if (report->held_by == SMLM_SLOT_LINE_KIND_RESERVED) {
 		fputs("the board's firmware uses it itself. Take another.", to);
@@ -280,6 +328,9 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 		say_names(to, report);
 	} else if (is_rule(report, SMLM_SLOT_RULE_MEMORY)) {
 		fputs("the board has no memory left for it.", to);
+	} else if (is_rule(report, SMLM_SLOT_RULE_VALUE) &&
+	    speed_of(need, &baud)) {
+		fprintf(to, "this board cannot make %" PRIu32 " baud.", baud);
 	} else {
 		fputs("the board does not admit what the line asks for (", to);
 		put(to, report->rule.untrusted);
