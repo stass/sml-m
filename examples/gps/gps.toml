@@ -1,0 +1,9 @@
+# On a Raspberry Pi Pico:
+#   a GPS module: its VCC to 3V3, its GND to GND and its TX to GP5.  GP5 receives, so
+#   the module's RX stays free: the program sends it nothing.
+# The LED is the board's own.  Most modules send 9600 bits a second, which a line has
+# where nothing else is said; one that is faster needs its speed here:
+#   gps = { at = "GP5", baud = 115200 }
+[devices]
+gps = "GP5"
+led = "LED"

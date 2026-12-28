@@ -264,6 +264,9 @@ The program stays on the board and starts again whenever the board has power.
   [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted.
   `registers` reads any part of that sort, by a line or two for each
   ([I2C](docs/language/i2c.md)). Neither has read a part yet.
+- **Where am I?** [examples/gps](examples/gps/gps.sml) lights the board's LED while a GPS
+  module on a serial line knows its place: one wire, and `gps = "GP5"` in the project
+  file of a Raspberry Pi Pico. It has not heard a module yet.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new

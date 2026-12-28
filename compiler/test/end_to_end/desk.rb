@@ -553,5 +553,39 @@ one_each = lambda do |acts|
 end
 desk.holds("heart", program: says.call(FONT.join.dump), lines: 200_000, &one_each)
 
+# What a GPS module sends, in the pieces that it arrives in, each piece behind what
+# the one before it left: a line that is whole in one piece and in three; one of another
+# sort; and what says nothing, a line with one byte changed, a line that lost its middle,
+# one with nothing behind its first comma, line ends alone, and a room that is full
+# with no end and loses what follows.  The module knows its place, then does not, then does.
+nmea = ->(text) { format("$%s*%02X\r\n", text, text.bytes.reduce(:^)) }
+KNOWN = nmea.call("GPRMC,081836,A,3751.65,S,14507.36,E,000.0,360.0,130998,011.3,E")
+UNKNOWN = nmea.call("GNRMC,081837.00,V,,,,,,,130998,,,N")
+SENTENCE = nmea.call("GPGGA,081836,3751.65,S,14507.36,E,1,05,1.5,280.2,M,-34.0,M,,")
+pieces = [SENTENCE, UNKNOWN.sub("V", "A"), KNOWN, UNKNOWN[0, 5], UNKNOWN[5, 12], UNKNOWN[17..],
+          KNOWN[0, 14] + KNOWN[30..], nmea.call("GPRMC,"), nmea.call("GPRMC"), "\r\n\n*\n$\n", "x" * 90, SENTENCE, KNOWN]
+hears = {
+  "fun main (" => <<~SML + "fun main (",
+    fun hear (_, _, []) = ()
+      | hear (led, held, text :: rest) =
+          let val all = Bytes.concatHeap [held, text]
+              val input = Bytes.slice (all, 0, Int.min (90, Bytes.length all))
+              val used = useLine (led, 90, input)
+              val left = Bytes.copyHeap (Bytes.slice (input, used, Bytes.length input - used))
+          in hear (led, left, if used = 0 then rest else Bytes.empty :: rest) end
+
+  SML
+  "  ; run (self, gps, led, Stream.room gps) )" =>
+    "  ; hear (led, Bytes.empty, [#{pieces.map { |piece| "Bytes.fromList [#{piece.bytes.map { |b| "0w#{b}" }.join(", ")}]" }.join(", ")}])\n" \
+    "  ; run (self, gps, led, Stream.room gps) )"
+}
+lights = lambda do |acts|
+  lit = acts.levels(0).map(&:last)
+  "the LED goes #{lit}" unless lit == [true, false, true]
+end
+desk.holds("gps", program: hears, &lights)
+desk.caught("a damaged line believed", "gps", program: { **hears, "if not (whole line) then NONE" => "if false then NONE" }, &lights)
+desk.caught("a line kept that no room holds", "gps", program: { **hears, "= room then room else 0" => "= room then 0 else 0" }, &lights)
+
 exit 1 if desk.failures.positive?
 puts "desk: the programs do on a desk what they are for, and the changed ones do not"
