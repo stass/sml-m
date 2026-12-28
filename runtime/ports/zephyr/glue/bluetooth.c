@@ -509,6 +509,21 @@ smlm_zephyr_bluetooth_tell(uint32_t number, uint32_t characteristic,
 	return (!refused);
 }
 
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+/* A value goes out behind three bytes of the packet that says whose it is. */
+uint32_t
+smlm_zephyr_bluetooth_room(uint32_t number)
+{
+	uint32_t packet = 0;
+
+	smlm_bluetooth_lock();
+	if (number != 0 && link.number == number)
+		packet = bt_gatt_get_mtu(link.connection);
+	smlm_bluetooth_unlock();
+	return (packet > 3 ? packet - 3 : 0);
+}
+#endif
+
 static void
 count_connection(struct bt_conn *connection, void *count)
 {

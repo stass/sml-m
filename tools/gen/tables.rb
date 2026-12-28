@@ -214,6 +214,31 @@ module Gen
                          EnumSource.new(relation: :ram_start, name: :mark)]
   )
 
+  # Bluetooth for programs: the compiler lays out a project file's lines and
+  # judges them, the board's check judges an image's bindings, and the
+  # radio's driver makes the packets and the table and answers a phone.
+  BLUETOOTH = Source.new(
+    spec: :bluetooth, path: "spec/bluetooth/bluetooth.dl", uses: [], languages: %w[c],
+    constants: :constant, texts: :text_constant,
+    enums: [EnumSource.new(relation: :kept, name: :name),
+            EnumSource.new(relation: :right, name: :name),
+            EnumSource.new(relation: :packet, name: :name),
+            EnumSource.new(relation: :packet_field, name: :name),
+            EnumSource.new(relation: :sort, name: :name),
+            EnumSource.new(relation: :check_rule, name: :name, key: :number),
+            EnumSource.new(relation: :row_kind, name: :name),
+            EnumSource.new(relation: :answer, name: :name)],
+    layouts: false
+  )
+  # The same with the identifiers of the console that is a service of the
+  # firmware's own: for the compiler, which refuses them in every program, and
+  # for the board that has the console.
+  CONSOLE_BLUETOOTH = BLUETOOTH.with(
+    path: "spec/bluetooth/console.dl", languages: %w[ocaml banglejs2],
+    uses: ["spec/bluetooth/bluetooth.dl", "spec/slot/console_service.dl"],
+    enums: BLUETOOTH.enums + [EnumSource.new(relation: :console_identifier, name: :name)]
+  )
+
   SOURCES = [
     Source.new(
       spec: :isa, path: "spec/isa/isa.dl", uses: [CODE_UNIT, PROGRAM_TEXT, OBJECT],
@@ -349,22 +374,8 @@ module Gen
     ),
     SLOT,
     RAM_SLOT,
-    # Bluetooth for programs: the compiler lays out a project file's lines and
-    # judges them, the board's check judges an image's bindings, and the
-    # radio's driver makes the packets and the table and answers a phone.
-    Source.new(
-      spec: :bluetooth, path: "spec/bluetooth/bluetooth.dl", uses: [],
-      constants: :constant, texts: :text_constant,
-      enums: [EnumSource.new(relation: :kept, name: :name),
-              EnumSource.new(relation: :right, name: :name),
-              EnumSource.new(relation: :packet, name: :name),
-              EnumSource.new(relation: :packet_field, name: :name),
-              EnumSource.new(relation: :sort, name: :name),
-              EnumSource.new(relation: :check_rule, name: :name, key: :number),
-              EnumSource.new(relation: :row_kind, name: :name),
-              EnumSource.new(relation: :answer, name: :name)],
-      layouts: false
-    )
+    BLUETOOTH,
+    CONSOLE_BLUETOOTH
   ].freeze
 
   module Reader

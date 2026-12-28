@@ -117,6 +117,15 @@ struct smlm_loader {
 bool	smlm_loader_begin(smlm_loader_t *loader, const smlm_loader_port_t *port,
     smlm_start_choice_t choice);
 
+#ifdef SMLM_SLOT_HOLD_MS
+/*
+ * The link to the computer has ended, on a board whose console has such: the transfer
+ * is over, as behind a failure, and no line has its start from that link and its end
+ * from the next.  What was to be said on it is not, and the opening line is due.
+ */
+void	smlm_loader_link_ended(smlm_loader_t *loader);
+#endif
+
 /*
  * One pass of the load mode: takes bytes that have come, up to a line's end,
  * acts on that line, and says what is due.  It makes at most one erase and one

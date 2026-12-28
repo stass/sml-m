@@ -7,11 +7,12 @@
 /*
  * What the Bangle.js 2 gives the ready-made firmware in place of a board with flash to
  * write: the slot and the mark in RAM, the watchdog of the maker's loader, and a start
- * that goes by the mark alone.
+ * that goes by the mark alone; the button, the motor and a number drawn at random.
  */
 
 #include <zephyr/devicetree.h>
 #include <zephyr/linker/devicetree_regions.h>
+#include <zephyr/random/random.h>
 #include <zephyr/toolchain.h>
 
 #include <mdk/nrf.h>
@@ -108,5 +109,28 @@ smlm_zephyr_watchdog_start(void)
 void
 smlm_zephyr_watchdog_feed(void)
 {
-	smlm_banglejs2_feed();
+	(void)smlm_banglejs2_feed();
+}
+
+bool
+smlm_zephyr_feed_released(void)
+{
+	return (smlm_banglejs2_feed());
+}
+
+void
+smlm_zephyr_motor(bool runs)
+{
+	const uint32_t motor = 1u << SMLM_BANGLEJS2_MOTOR;
+
+	if (runs)
+		NRF_P0->OUTSET = motor;
+	else
+		NRF_P0->OUTCLR = motor;
+}
+
+uint32_t
+smlm_zephyr_draw(void)
+{
+	return (sys_rand32_get());
 }

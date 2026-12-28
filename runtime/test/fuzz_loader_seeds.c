@@ -52,7 +52,7 @@ int
 main(int argc, char **argv)
 {
 	static const uint8_t image[400];
-	static lines_t load, clear, request, line, said;
+	static lines_t load, clear, request, line, said, links;
 	const int loader = SMLM_FUZZ_LOADER_LOADER | SMLM_FUZZ_LOADER_REPAIR;
 	int failed = 0;
 
@@ -78,6 +78,14 @@ main(int argc, char **argv)
 	add(&said, (smlm_loader_line_t){ .kind = SMLM_SLOT_LOADER_LINE_REFUSES,
 	    .rule = SMLM_SLOT_REFUSAL_OFFSET });
 	said.count--;
+	/* Two frames, the end of a link, and the whole load: two links' on one board. */
+	memcpy(links.bytes, load.bytes, load.count / 2);
+	links.count = load.count / 2;
+	memcpy(links.bytes + links.count, "\0\n", 2);
+	links.count += 2;
+	memcpy(links.bytes + links.count, load.bytes, load.count);
+	links.count += load.count;
+	failed |= write_seed(argv[1], "links", loader, &links);
 	failed |= write_seed(argv[1], "load", loader, &load);
 	failed |= write_seed(argv[1], "load_fails", loader |
 	    3 << SMLM_FUZZ_LOADER_FAIL_SHIFT, &load);

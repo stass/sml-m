@@ -18,6 +18,9 @@
 #include "identifier.h"
 #include "packets.h"
 #include "smlm_bluetooth.h"
+#ifdef SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT
+#include "console_identifier.h"
+#endif
 #include "smlm_kind_Bluetooth_advertisement.h"
 #include "smlm_kind_Bluetooth_characteristic.h"
 #include "smlm_kinds.h"
@@ -134,6 +137,26 @@ is_shared_by_request(const radio_t *radio, const uint8_t *service, uint32_t app)
 
 typedef enum { SERVICE, CHARACTERISTIC } place_t;
 
+#ifdef SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT
+/* Whether it is one of the board's console's, of that place. */
+static bool
+is_of_console(const uint8_t *identifier, place_t place)
+{
+	uint8_t bytes[SMLM_BLUETOOTH_IDENTIFIER_BYTES];
+
+	for (uint32_t i = 1; i <= SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT; i++) {
+		if ((i == SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_SERVICE) !=
+		    (place == SERVICE))
+			continue;
+		smlm_bluetooth_console_identifier(
+		    (smlm_bluetooth_console_identifier_t)i, bytes);
+		if (is_same(identifier, bytes))
+			return (true);
+	}
+	return (false);
+}
+#endif
+
 /*
  * Whether the firmware keeps the identifier from the place: one of the table's
  * own grammar, or of what the board's own two services have.
@@ -149,6 +172,10 @@ is_kept_from(const uint8_t *identifier, place_t place)
 #endif
 	smlm_bluetooth_kept_info_t kept = { 0 };
 
+#ifdef SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT
+	if (is_of_console(identifier, place))
+		return (true);
+#endif
 	if (!smlm_bluetooth_is_short(identifier))
 		return (false);
 	for (uint32_t i = 1; i <= SMLM_BLUETOOTH_KEPT_COUNT; i++) {

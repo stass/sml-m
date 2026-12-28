@@ -1,0 +1,13 @@
+item(id: :console_identifiers_on_every_board, title: "Only the watch's own check refuses the identifiers of its console", severity: :low) {
+  body(text: """
+    Design 31, "The firmware's part", keeps the identifiers of the watch's console from every
+    image on every board, so that an image is admitted everywhere or nowhere. The compiler
+    refuses them for every board, and the watch's firmware in its own check. The other boards'
+    firmware does not: their smlm_bluetooth.h is made from spec/bluetooth/bluetooth.dl alone,
+    since the watch's rows were not to change their files (tools/gen/tables.rb, BLUETOOTH). An
+    image that smlmc did not make could serve a console of its own on such a board, and pass
+    for a watch that waits for a program, as any device in range can. To do: once their files
+    change anyway, make the tables of all boards from console.dl and drop the second source.
+    """).
+  tag(name: :simplify).
+}

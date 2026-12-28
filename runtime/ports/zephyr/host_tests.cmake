@@ -253,7 +253,7 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_ready.c
 	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/serve.c
 	    ${smlm_zephyr_dir}/port.c
-	    ${smlm_zephyr_dir}/pins.c
+	    ${smlm_zephyr_dir}/host/quiet_pads.c ${smlm_zephyr_dir}/pins.c
 	    ${smlm_zephyr_dir}/temperature.c
 	    ${smlm_zephyr_dir}/${board}/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
@@ -290,15 +290,7 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    "SMLM_READY_BOARD=\"${board_name}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
 	    ${ARGN})
-	if(chip STREQUAL "CONFIG_BOARD_BANGLEJS2")
-		target_sources(${name} PRIVATE ${smlm_zephyr_dir}/ram_start.c)
-		target_include_directories(${name} BEFORE PRIVATE
-		    ${smlm_banglejs2_tables_dir})
-		target_link_libraries(${name} PRIVATE smlm_banglejs2_slot)
-	else()
-		target_link_libraries(${name} PRIVATE smlm_slot)
-	endif()
-	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds)
+	target_link_libraries(${name} PRIVATE smlm_slot smlmicro smlm_tables smlm_kinds)
 endfunction()
 foreach(seed IN ITEMS "" _seed_not_installed _seed_no_word)
 	string(TOUPPER "${seed}" definition)
@@ -313,12 +305,70 @@ smlm_zephyr_ready_test(zephyr_ready_nrf54l15 nrf54l15 CONFIG_SOC_NRF54L15
 # The micro:bit V2's without the radio's driver.
 smlm_zephyr_ready_test(zephyr_ready_microbit microbit CONFIG_SOC_NRF52833
     micro:bit-V2)
-# The firmware of the board whose slot is RAM, over the table of the Dongle, whose chip
-# it has.  The seed reads the slot in a start that no load ended.
-smlm_zephyr_ready_test(zephyr_ready_banglejs2 nrf52840dongle CONFIG_BOARD_BANGLEJS2
-    Bangle.js-2)
-smlm_zephyr_ready_test(zephyr_ready_banglejs2_seed_unmarked_slot nrf52840dongle
-    CONFIG_BOARD_BANGLEJS2 Bangle.js-2 SMLM_ZEPHYR_SEED_UNMARKED_SLOT)
+find_package(Threads REQUIRED)
+# The firmware of the board whose slot is RAM and whose console is Bluetooth's, whole, over
+# the table of the Dongle, whose chip it has: a hand, a computer and Zephyr's host are the
+# test's.  The seeds: the slot read in a start that no load ended, the row that takes bytes
+# in the table of a start that runs a program, and a transfer that a second link goes on
+# with.
+function(smlm_zephyr_watch_test name)
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_watch.c
+	    ${smlm_zephyr_dir}/host/radio_script.c ${smlm_zephyr_dir}/host/quiet_pads.c
+	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/serve.c
+	    ${smlm_zephyr_dir}/hand.c ${smlm_zephyr_dir}/ram_start.c
+	    ${smlm_zephyr_dir}/port.c ${smlm_zephyr_dir}/pins.c
+	    ${smlm_zephyr_dir}/pwm.c ${smlm_zephyr_dir}/temperature.c
+	    ${smlm_zephyr_dir}/bluetooth.c ${smlm_zephyr_dir}/radio_console.c
+	    ${smlm_zephyr_dir}/glue/bluetooth.c
+	    ${smlm_zephyr_dir}/glue/boards/banglejs2_ready.c
+	    ${smlm_zephyr_dir}/glue/boards/banglejs2_feed.c
+	    ${smlm_zephyr_dir}/nrf52840dongle/board.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/bluetooth_devices.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/characteristic.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/check.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/identifier.c
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth/packets.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
+	    ${PROJECT_SOURCE_DIR}/test/bluetooth_bindings.c)
+	target_include_directories(${name} BEFORE PRIVATE
+	    ${smlm_banglejs2_tables_dir} ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/glue ${smlm_zephyr_dir}/glue/boards
+	    ${smlm_zephyr_dir}/nrf52840dongle
+	    ${PROJECT_SOURCE_DIR}/ports/bluetooth ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE CONFIG_BOARD_BANGLEJS2
+	    SMLM_ZEPHYR_BLUETOOTH "SMLM_READY_BOARD=\"Bangle.js 2\""
+	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_banglejs2_slot smlmicro smlm_tables
+	    smlm_kinds Threads::Threads)
+endfunction()
+smlm_zephyr_watch_test(zephyr_watch)
+add_test(NAME zephyr_watch COMMAND zephyr_watch)
+foreach(row IN ITEMS "UNMARKED_SLOT|test_starts|"
+    "TAKES_IN_EVERY_START|test_starts|the characteristics of the table"
+    "LINK_KEEPS_TRANSFER|test_other_link_goes_on|a transfer that another link went on with")
+	string(REPLACE "|" ";" row "${row}")
+	list(GET row 0 seed)
+	list(GET row 1 case)
+	list(GET row 2 text)
+	string(TOLOWER "zephyr_watch_seed_${seed}" name)
+	smlm_zephyr_watch_test(${name} SMLM_ZEPHYR_SEED_${seed})
+	# What reads the slot without its mark runs a program that only an image shows.
+	if(text)
+		add_test(NAME ${name} COMMAND ${name} ${case})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "FAIL ${case}: .*${text}")
+	endif()
+endforeach()
 # What that board gives such a firmware, and which program a start then runs by the mark
 # and by what is in the slot, against the rows of the tables.
 foreach(seed IN ITEMS "" _seed_unmarked_slot)
@@ -392,7 +442,6 @@ set_tests_properties(zephyr_analog_seed_asks_again PROPERTIES
 # one that was gone before Zephyr told of it; a phone's slot that outlives its link;
 # a port called quiet while the driver's thread still sends; and one called quiet
 # before Zephyr's last call for a phone.
-find_package(Threads REQUIRED)
 function(smlm_zephyr_bluetooth_test name source)
 	add_executable(${name} ${smlm_zephyr_dir}/host/${source}.c
 	    ${smlm_zephyr_dir}/host/radio_script.c
@@ -539,7 +588,7 @@ set_tests_properties(zephyr_flash_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION "glue/store.c: names flash_area_write")
 add_test(NAME zephyr_slot_chokepoint COMMAND ${smlm_check} zephyr_slot
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    ready.c,smlm_zephyr_ready.h,glue/slot.c,glue/thread.c,glue/boards/banglejs2_ready.c,host/test_ready.c,host/test_banglejs2_ready.c)
+    ready.c,smlm_zephyr_ready.h,glue/slot.c,glue/thread.c,glue/boards/banglejs2_ready.c,host/test_ready.c,host/test_banglejs2_ready.c,host/test_watch.c)
 add_test(NAME zephyr_slot_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_slot ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_slot_chokepoint_seed_refused PROPERTIES

@@ -53,10 +53,24 @@ check(bool condition, const char *text, int line)
 
 /* ---- what the glue and the start use ---- */
 
-void
+bool
 smlm_banglejs2_feed(void)
 {
 	feeds++;
+	return (feeds % 2 != 0);
+}
+
+/* What neither the slot nor the start uses: the motor, and a number drawn. */
+NRF_GPIO_Type *
+smlm_fake_pads(void)
+{
+	abort();
+}
+
+uint32_t
+sys_rand32_get(void)
+{
+	abort();
 }
 
 void

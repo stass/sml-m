@@ -89,6 +89,17 @@ bool	smlm_zephyr_slot_write(uint32_t offset, const uint8_t *bytes,
 bool	smlm_zephyr_watchdog_start(void);
 void	smlm_zephyr_watchdog_feed(void);
 
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+/*
+ * The hand on the board's button.  feed_released is the feed, and answers whether it
+ * fed: the button is then released, and held otherwise.  motor has it run or stand
+ * still.  draw gives a number drawn at random, any one.
+ */
+bool		smlm_zephyr_feed_released(void);
+void		smlm_zephyr_motor(bool runs);
+uint32_t	smlm_zephyr_draw(void);
+#endif
+
 /*
  * The console, whatever carries it to the computer.  start has it brought up, whose
  * failure is the firmware's.  opening counts how often a program on the computer opened
@@ -112,6 +123,12 @@ size_t		smlm_zephyr_usb_offer(uint32_t opening, const uint8_t *bytes,
 void	smlm_zephyr_usb_received(const uint8_t *bytes, size_t count);
 
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+/*
+ * Where the console has links that end: the bytes received so far came over links that
+ * are over, and the next ones come over another.
+ */
+void	smlm_ready_link_ended(void);
+
 /*
  * The watchdog's period by which the firmware feeds, SMLM_ZEPHYR_WATCHDOG_MS as it was
  * compiled.  No firmware for a slot in flash has it, so that one does not link with the

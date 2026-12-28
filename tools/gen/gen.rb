@@ -24,8 +24,10 @@
 #                                     (spec/budget/library.dl) and
 #                                     bluetooth_types.mli, bluetooth.mli,
 #                                     bluetooth.ml
-#   ruby tools/gen/gen.rb banglejs2 DIR   smlm_slot.h for the one board whose
-#                                     slot is RAM, in place of the first one's
+#   ruby tools/gen/gen.rb banglejs2 DIR   smlm_slot.h and smlm_bluetooth.h for
+#                                     the one board whose slot is RAM and whose
+#                                     console is Bluetooth's, in place of the
+#                                     first ones
 #
 # Afterwards DIR holds exactly those files and a .gitignore (`*`, after a
 # line naming this generator, which marks DIR as its own): a file whose

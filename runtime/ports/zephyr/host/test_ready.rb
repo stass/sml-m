@@ -37,12 +37,20 @@ class TestReady < Minitest::Test
   def test_pdk = assert_passes("zephyr_ready_nrf54l15", PDK)
   def test_microbit = assert_passes("zephyr_ready_microbit", MICROBIT)
 
-  # The images are the Dongle's: the firmware's own program is its blink example.
-  def test_banglejs2 = assert_passes("zephyr_ready_banglejs2", DONGLE)
+  # The Bangle.js 2's: its images are the Dongle's, and its own program the blink example.
+  def run_watch(name) = Open3.capture2e(File.join(PROGRAMS, name), *DONGLE.first(2), ARENA_BYTES)
+
+  def test_watch
+    text, status = run_watch("zephyr_watch")
+    assert status.success?, text
+  end
 
   # A whole program that no load put there for this start is run.
   def test_seed_unmarked_slot
-    assert_refused("zephyr_ready_banglejs2_seed_unmarked_slot", 'runs_its_own() && "a whole program without the mark"')
+    text, status = run_watch("zephyr_watch_seed_unmarked_slot")
+    refute status.success?
+    assert_includes text, 'FAIL test_starts: line'
+    assert_includes text, 'runs_its_own() && "a whole program without the mark"'
   end
 
   # An installation leaves the program of the firmware before it.

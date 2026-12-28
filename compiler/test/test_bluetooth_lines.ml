@@ -99,7 +99,12 @@ let kept () =
   is "2B2A" ~service:false ~characteristic:true;
   is "1801" ~service:true ~characteristic:false;
   is "27FF" ~service:false ~characteristic:false;
-  is "00012800-0000-1000-8000-00805f9b34fb" ~service:false ~characteristic:false
+  is "00012800-0000-1000-8000-00805f9b34fb" ~service:false ~characteristic:false;
+  (* The parts of the console that is a service of the firmware's own. *)
+  is "d31f1672-5e9d-48be-aff0-f1310bc9c494" ~service:true ~characteristic:false;
+  is "e4ce624a-4f4d-426a-8632-762efbd317a0" ~service:false ~characteristic:true;
+  is "9d502939-c057-4a81-a52b-83e3d839336d" ~service:false ~characteristic:true;
+  is "9d502939-c057-4a81-a52b-83e3d839336e" ~service:false ~characteristic:false
 
 (* The advertisement that each case expects, as its bytes on the air: the one with
    data of the greatest length, or the one before any where the case has no data.

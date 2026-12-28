@@ -658,12 +658,20 @@ bt_gatt_notify(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 	do
 		row = row_of(characteristic++, BT_UUID_GATT_CHRC_VAL);
 	while (row + 1 != attr);
-	CHECK(zephyr.told_count < TOLD_MOST && len <= SMLM_BLUETOOTH_VALUE_BYTES);
+	CHECK(zephyr.told_count < TOLD_MOST &&
+	    len <= bt_gatt_get_mtu(conn) - 3);
 	zephyr.told[zephyr.told_count].phone = conn->phone;
 	zephyr.told[zephyr.told_count].characteristic = characteristic - 1;
 	zephyr.told[zephyr.told_count].count = len;
 	memcpy(zephyr.told[zephyr.told_count++].bytes, data, len);
 	return (0);
+}
+
+uint16_t
+bt_gatt_get_mtu(struct bt_conn *conn)
+{
+	CHECK(conn == &connection);
+	return ((uint16_t)(zephyr.packet == 0 ? SHORTEST_PACKET : zephyr.packet));
 }
 
 /* ---- a phone ---- */

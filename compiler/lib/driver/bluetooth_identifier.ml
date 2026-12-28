@@ -65,9 +65,20 @@ let is_kept identifier place =
     let from_place = match place with Service -> service | Characteristic -> characteristic in
     from_place && first <= number && number <= last
   in
+  (* Of the console that is a service of the firmware's own on one board. *)
+  let of_console part =
+    let from_place = match (place, part) with
+      | Service, Bluetooth_types.Console_identifier_service -> true
+      | Characteristic, (Console_identifier_to_board | Console_identifier_to_host) -> true
+      | Service, (Console_identifier_to_board | Console_identifier_to_host)
+      | Characteristic, Console_identifier_service -> false
+    in
+    let info : Bluetooth_types.console_identifier_info = Bluetooth.console_identifier_info part in
+    from_place && String.equal info.identifier (digits_of identifier)
+  in
   match short identifier with
   | Some number -> List.exists (keeps number) Bluetooth.kept_list
-  | None -> false
+  | None -> List.exists of_console Bluetooth.console_identifier_list
 
 let on_air identifier =
   let bytes =

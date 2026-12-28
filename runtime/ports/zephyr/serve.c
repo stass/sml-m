@@ -9,7 +9,9 @@
  * slot, the radio that the program asked for, in a firmware with the radio's driver,
  * SMLM_ZEPHYR_BLUETOOTH, and the report on the console, which is read for the one line
  * that asks for the load mode.  Where the slot is RAM, SMLM_ZEPHYR_SLOT_IN_RAM, the
- * program can be the firmware's own instead (ram_start.h), and nothing is read.
+ * program can be the firmware's own instead (ram_start.h), nothing is read, a hold of
+ * the button asks for that mode (hand.h), and only the start behind a load has a
+ * console, the radio's, whatever the program is and also where it was refused.
  *
  * Seeds: a second after the start, SMLM_ZEPHYR_SEED_FAULT has the loop hang and
  * SMLM_ZEPHYR_SEED_HALT has the processor fault.
@@ -18,9 +20,13 @@
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 #include "bluetooth.h"
 #endif
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+#include "hand.h"
+#endif
 #include "loader.h"
 #include "pins.h"
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+#include "radio_console.h"
 #include "ram_start.h"
 #endif
 #include "report.h"
@@ -34,19 +40,15 @@
 /* The fuel of a pass, some milliseconds of a program that spins. */
 enum { GRANT = 100000 };
 
+#ifndef SMLM_ZEPHYR_SLOT_IN_RAM
 static smlm_request_reader_t	reader;
 
 void
 smlm_ready_serve_received(const uint8_t *bytes, size_t count)
 {
-#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
-	/* A request opens no load mode on such a board. */
-	(void)bytes;
-	(void)count;
-#else
 	smlm_request_reader_take(&reader, bytes, count);
-#endif
 }
+#endif
 
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 static void
@@ -92,6 +94,19 @@ engine_of(const smlm_zephyr_range_t *range, const smlm_config_t *config)
 	return (engine);
 }
 
+/* The loop's feed of the watchdog, and by when the button wants the next one. */
+static uint64_t
+feed(const smlm_restart_t *restart)
+{
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	return (smlm_ready_hand_pass(restart));
+#else
+	(void)restart;
+	smlm_zephyr_watchdog_feed();
+	return (SMLM_NEVER);
+#endif
+}
+
 [[noreturn]] void
 smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 {
@@ -104,7 +119,7 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 	smlm_err err = SMLM_OK;
 	smlm_ready_start_t start;
 	smlm_config_t config;
-	uint64_t now, wake, later;
+	uint64_t now, wake, later, look;
 
 	if (number != SMLM_SLOT_NO_NUMBER) {
 		if (!smlm_loader_result_line(smlm_ready_identity, number,
@@ -112,8 +127,13 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 			smlm_ready_fail();
 		opening = result;
 	}
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	if (number != SMLM_SLOT_NO_NUMBER)
+		smlm_radio_console_serve(false);
+#else
 	smlm_request_reader_begin(&reader, restart, number);
 	smlm_zephyr_usb_start();
+#endif
 	if (!smlm_ready_config(arena.bytes, smlm_kinds_table,
 	    SMLM_KINDS_COUNT, &smlm_board, &config))
 		smlm_ready_fail();
@@ -137,8 +157,13 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 		engine = NULL;
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 	smlm_ready_report_radio(&report, look_at_radio);
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	if (err == SMLM_OK || number != SMLM_SLOT_NO_NUMBER)
+		smlm_bluetooth_start();
+#else
 	if (err == SMLM_OK)
 		smlm_bluetooth_start();
+#endif
 #endif
 	for (;;) {
 #ifdef SMLM_ZEPHYR_SEED_FAULT
@@ -149,13 +174,14 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 		if (smlm_zephyr_now() > smlm_zephyr_tick_hz)
 			__builtin_trap();
 #endif
-		smlm_zephyr_watchdog_feed();
+		look = feed(restart);
 		smlm_zephyr_doorbell_clear();
 		wake = engine == NULL ? SMLM_NEVER :
 		    smlm_run(engine, GRANT, SMLM_NEVER).wake;
 		now = smlm_zephyr_now();
 		say(&report, now);
-		later = smlm_ready_report_wake(&report, now);
+		later = smlm_ready_earlier(look,
+		    smlm_ready_report_wake(&report, now));
 		smlm_ready_idle(later < wake ? later : wake);
 	}
 }

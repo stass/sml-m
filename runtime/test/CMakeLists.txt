@@ -1728,8 +1728,15 @@ foreach(row IN ITEMS "" "WITHOUT=1|characteristic_as_declaration"
     "WITHOUT=10|list_cut" "WITHOUT=11|listed_twice"
     "WITHOUT=12|listed_unstated" "WITHOUT=13|request_into_a_service"
     "WITHOUT=14|one_byte_too_long"
-    "SHORT_ALONE|characteristic_as_declaration")
+    "SHORT_ALONE|characteristic_as_declaration" "CONSOLE")
 	set(name test_bluetooth_check)
+	set(console OFF)
+	if(row STREQUAL CONSOLE)
+		# Over the tables of the board that has a console of its own there.
+		set(console ON)
+		set(row "")
+		string(APPEND name _console)
+	endif()
 	if(row)
 		string(REPLACE "|" ";" row "${row}")
 		list(GET row 0 seed)
@@ -1751,6 +1758,11 @@ foreach(row IN ITEMS "" "WITHOUT=1|characteristic_as_declaration"
 	set(case)
 	if(row)
 		set(case test_boards)
+	endif()
+	if(console)
+		target_include_directories(${name} BEFORE PRIVATE
+		    ${smlm_banglejs2_tables_dir})
+		target_link_libraries(${name} PRIVATE smlm_banglejs2_slot)
 	endif()
 	target_compile_definitions(${name} PRIVATE
 	    "SMLM_FUZZ_BLUETOOTH_CHECK_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/bluetooth_check\"")
@@ -2246,6 +2258,25 @@ target_compile_definitions(test_loader PRIVATE
     "SMLM_FUZZ_LOADER_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/loader\"")
 add_executable(fuzz_loader_seeds fuzz_loader_seeds.c)
 target_link_libraries(fuzz_loader_seeds PRIVATE smlm_fuzz_loader)
+# The same loader of the board that a button opens and whose console has links that end,
+# with the fuzz target of what a computer writes to it over the air.
+add_library(smlm_button_loader STATIC ${smlm_loader_sources})
+target_compile_options(smlm_button_loader PRIVATE ${SMLM_FREESTANDING})
+target_include_directories(smlm_button_loader
+    PUBLIC ${PROJECT_SOURCE_DIR}/ports/readymade
+    PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(smlm_button_loader PUBLIC smlm_banglejs2_slot)
+add_library(smlm_fuzz_button_loader STATIC fuzz_loader.c line_checks.c loader_board.c)
+target_include_directories(smlm_fuzz_button_loader
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(smlm_fuzz_button_loader PUBLIC smlm_button_loader)
+target_include_directories(test_button_loader BEFORE
+    PRIVATE ${smlm_banglejs2_tables_dir})
+target_link_libraries(test_button_loader PRIVATE smlm_fuzz_button_loader)
+target_compile_definitions(test_button_loader PRIVATE
+    "SMLM_FUZZ_LOADER_FINDINGS=\"${CMAKE_CURRENT_SOURCE_DIR}/fuzz/button_loader\"")
+add_executable(fuzz_button_loader_seeds fuzz_loader_seeds.c)
+target_link_libraries(fuzz_button_loader_seeds PRIVATE smlm_fuzz_button_loader)
 
 # The seeded faults of the loader: test_loader built over sources compiled with
 # one fault, which passes only if the named case fails, for the reason named: the
@@ -3863,6 +3894,10 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_loader PRIVATE smlm_loader)
 	target_link_options(fuzz_loader PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_button_loader fuzz_loader.c line_checks.c loader_board.c)
+	target_link_libraries(fuzz_button_loader PRIVATE smlm_button_loader)
+	target_link_options(fuzz_button_loader PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_board_text fuzz_board_text.c)
 	target_link_libraries(fuzz_board_text PRIVATE smlm_board)
 	target_link_options(fuzz_board_text PRIVATE -fsanitize=fuzzer)
@@ -3923,6 +3958,7 @@ if(SMLM_FUZZER)
 	        --fuzz run_line:$<TARGET_FILE:fuzz_run_line>:$<TARGET_FILE:fuzz_run_line_seeds>
 	        --fuzz slot:$<TARGET_FILE:fuzz_slot>:$<TARGET_FILE:fuzz_slot_seeds>
 	        --fuzz loader:$<TARGET_FILE:fuzz_loader>:$<TARGET_FILE:fuzz_loader_seeds>
+	        --fuzz button_loader:$<TARGET_FILE:fuzz_button_loader>:$<TARGET_FILE:fuzz_button_loader_seeds>
 	        --fuzz board_text:$<TARGET_FILE:fuzz_board_text>:$<TARGET_FILE:fuzz_board_text_seeds>
 	        --fuzz serial_board:$<TARGET_FILE:fuzz_serial_board>:$<TARGET_FILE:fuzz_serial_board_seeds>
 	        --fuzz schemas:$<TARGET_FILE:fuzz_schemas>:$<TARGET_FILE:fuzz_schemas_seeds>
@@ -3939,6 +3975,7 @@ if(SMLM_FUZZER)
 	    fuzz_container fuzz_container_seeds fuzz_trace fuzz_trace_seeds
 	    fuzz_shapes fuzz_shapes_seeds fuzz_run_line fuzz_run_line_seeds
 	    fuzz_slot fuzz_slot_seeds fuzz_loader fuzz_loader_seeds
+	    fuzz_button_loader fuzz_button_loader_seeds
 	    fuzz_board_text fuzz_board_text_seeds
 	    fuzz_serial_board fuzz_serial_board_seeds
 	    fuzz_schemas fuzz_schemas_seeds fuzz_needs fuzz_needs_seeds

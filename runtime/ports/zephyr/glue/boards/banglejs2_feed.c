@@ -34,15 +34,18 @@ enum {
 
 static bool	is_button_released(void);
 
-void
+bool
 smlm_banglejs2_feed(void)
 {
 	const uint32_t masked = __get_PRIMASK();
+	bool released;
 
 	__disable_irq();
-	if (is_button_released())
+	released = is_button_released();
+	if (released)
 		NRF_WDT->RR[0] = WDT_RR_RR_Reload;
 	__set_PRIMASK(masked);
+	return (released);
 }
 
 static bool

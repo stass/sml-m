@@ -263,18 +263,20 @@ class TestGen < Minitest::Test
     end
   end
 
-  # The board whose slot is RAM has a header of its own, and what it adds to the
-  # slot's tables is in no other board's.
+  # The board whose slot is RAM has headers of its own, and what they add to the
+  # tables is in no other board's.
   def test_a_header_for_the_slot_in_ram
     Dir.mktmpdir do |tmp|
       headers = %w[c banglejs2].map do |language|
         generate(language, File.join(tmp, language))
         File.read(File.join(tmp, language, "smlm_slot.h"))
       end
-      assert_equal %w[.gitignore smlm_slot.h], Dir.children(File.join(tmp, "banglejs2")).sort
+      assert_equal %w[.gitignore smlm_bluetooth.h smlm_slot.h], Dir.children(File.join(tmp, "banglejs2")).sort
       %w[SMLM_SLOT_BANGLEJS2_MARK_ADDRESS SMLM_SLOT_HOLD_MS SMLM_SLOT_BROUGHT_BY_BUTTON SMLM_SLOT_RAM_START_LIST].each do |name|
         assert_equal [false, true], headers.map { _1.include?(name) }, name
       end
+      bluetooth = %w[c banglejs2].map { File.read(File.join(tmp, _1, "smlm_bluetooth.h")) }
+      assert_equal [false, true], bluetooth.map { _1.include?("SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_TO_BOARD") }
       formats = headers.map { _1[/^#define\tSMLM_SLOT_FORMAT\s+(\S+)$/, 1] }
       assert_equal formats.first, formats.last
     end

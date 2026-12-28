@@ -14,6 +14,8 @@
 #ifndef SMLM_ZEPHYR_BANGLEJS2_H
 #define	SMLM_ZEPHYR_BANGLEJS2_H
 
+#include <stdbool.h>
+
 /*
  * The pads that the firmware sets itself, the button's of its port and the others of
  * port 0.  SMLM_BANGLEJS2_REHEARSAL has them on an nRF52840 Dongle, where the way back
@@ -51,9 +53,10 @@ void	soc_early_reset_hook(void);
 /*
  * The one feeder of the watchdog: feeds it unless the button is held or its pad is
  * anything but the input that shows that.  To be called from the firmware's loop
- * alone, so that a loop that stops is a reset.
+ * alone, so that a loop that stops is a reset.  Answers whether it fed, which is
+ * whether the button is released, by the one reading that it goes by.
  */
-void	smlm_banglejs2_feed(void);
+bool	smlm_banglejs2_feed(void);
 
 /*
  * Starts the slow clock, which the watchdog and the kernel count, by the name under

@@ -1,0 +1,25 @@
+item(id: :bangle_firmware_over_its_range, title: "The watch's ready-made firmware with its radio does not fit 232 KiB yet", severity: :high) {
+  tag(name: :portability).
+  body(text: """
+    Design 40, "The layout and the package", holds a firmware for the watch to 232 KiB,
+    237,568 bytes, so that it and Espruino fit into the application's range together. A trial
+    link of the ready-made one, with the console's service, the radio's driver, an empty table
+    of pins and firmware/bluetooth.conf over the board's own configuration, takes some 271,500
+    and does not link: 33,960 too many. The watch's table and longer packets of the radio come
+    on top. By the link's map: the engine 109,000 (its interpreter 27,000 of them), Zephyr's
+    controller 51,600 and host 29,700, the port with the console and the loop 22,400, the
+    crypto library 10,600, the kernel 9,400, the lines of the slot and its loader 9,000,
+    libgcc 7,500. Built by clang 23.1 (the engine, for speed) and GCC 14.2.1 at -Os (Zephyr).
+    The limit is not to be raised for it: what a transfer that breaks off leaves behind rests
+    on it.
+    """).
+  idea(name: :no_caching_of_the_table,
+       claim: "Without CONFIG_BT_GATT_CACHING nothing of the watch's firmware needs the crypto library, some 10,600 bytes. Settled by a link without both, and by what a phone then does when the table changed between two starts.",
+       verdict: :untested, evidence: "").
+  idea(name: :no_encryption_of_the_link,
+       claim: "The firmware pairs with nobody, so the controller's encryption (CONFIG_BT_CTLR_LE_ENC) and its other optional procedures can go, for several thousand bytes. Settled by a link without them.",
+       verdict: :untested, evidence: "").
+  idea(name: :engine_for_size,
+       claim: "The engine's cold parts (loader, admission, reports, checks) built for size and its interpreter and collector for speed save 15,000 bytes or more at no measurable cost of speed. Settled by the link's map and bench/'s figures of the nRF52840 Dongle, whose firmware may have the same.",
+       verdict: :untested, evidence: "").
+}

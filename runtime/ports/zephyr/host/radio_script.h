@@ -73,7 +73,10 @@ extern uint32_t	rings;
 /* The steps of an update, and those that a start has before and behind them. */
 enum { ADVERTISEMENT = 1, SCAN_ANSWER, PARAMETERS, ENABLE };
 
-enum { ROWS_MOST = 100, TOLD_MOST = 20 };
+enum { ROWS_MOST = 100, TOLD_MOST = 40 };
+
+/* A link's packets: what every one carries, and the most. */
+enum { SHORTEST_PACKET = 23, LONGEST_PACKET = 247 };
 
 typedef struct {
 	/* What the test wants of it. */
@@ -86,6 +89,7 @@ typedef struct {
 	bool		sending_waits;	/* for a buffer: the next, held */
 	bool		refuses_sending;
 	bool		keeps_storage;	/* of a phone that leaves */
+	uint32_t	packet;		/* the link's longest, or 0 for the shortest */
 	bool		recycles_late;	/* the call waits in the work queue */
 	bool		recycled_waits;
 	/* What is on the air, and how it came there. */
@@ -107,7 +111,7 @@ typedef struct {
 		uint32_t	phone;
 		uint32_t	characteristic;
 		uint32_t	count;
-		uint8_t		bytes[SMLM_BLUETOOTH_VALUE_BYTES];
+		uint8_t		bytes[LONGEST_PACKET - 3];
 	} told[TOLD_MOST];
 	uint32_t	told_count;
 } zephyr_t;

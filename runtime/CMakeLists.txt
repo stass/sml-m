@@ -256,16 +256,18 @@ add_library(smlm_tables INTERFACE
     ${smlm_tables_dir}/smlm_bluetooth.h)
 target_include_directories(smlm_tables INTERFACE ${smlm_tables_dir})
 
-# The app-slot tables of the one board whose slot is RAM, in place of the header of the
-# same name above: for a source of that board's firmware, whose directory of headers
-# this has to be before the other.
+# The app-slot tables of the one board whose slot is RAM, and the Bluetooth ones with
+# its console's identifiers, in place of the headers of the same names above: for a
+# source of that board's firmware, whose directory of headers this has to be before the
+# other.
 set(smlm_banglejs2_tables_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/banglejs2)
 add_custom_command(
     OUTPUT ${smlm_banglejs2_tables_dir}/smlm_slot.h
+        ${smlm_banglejs2_tables_dir}/smlm_bluetooth.h
     COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/gen.rb banglejs2
         ${smlm_banglejs2_tables_dir}
     DEPENDS ${smlm_tables_inputs}
-    COMMENT "Generating the C tables of spec/slot/ram.dl"
+    COMMENT "Generating the C tables of spec/slot/ram.dl and spec/bluetooth/console.dl"
     VERBATIM)
 
 # The table of the kinds of device as smlmc kinds wrote it, for what has a
@@ -376,7 +378,8 @@ target_compile_options(smlm_slot PRIVATE ${SMLM_FREESTANDING})
 add_library(smlm_banglejs2_slot STATIC EXCLUDE_FROM_ALL
     ${PROJECT_SOURCE_DIR}/src/slot_header.c ${PROJECT_SOURCE_DIR}/src/slot_report.c
     ${PROJECT_SOURCE_DIR}/src/loader_line.c ${PROJECT_SOURCE_DIR}/src/sha256.c
-    ${smlm_banglejs2_tables_dir}/smlm_slot.h)
+    ${smlm_banglejs2_tables_dir}/smlm_slot.h
+    ${smlm_banglejs2_tables_dir}/smlm_bluetooth.h)
 target_include_directories(smlm_banglejs2_slot BEFORE
     PUBLIC ${smlm_banglejs2_tables_dir}
     INTERFACE ${PROJECT_SOURCE_DIR}/src)

@@ -4928,9 +4928,15 @@ Run from repo root.
   memory (`board.c`): never use it for such a file.
   Ready-made firmware: glue = `CONFIG_SMLMICRO_SLOT_IN_RAM` (the board's) -> `glue/boards/banglejs2_ready.c`
   (slot + mark in the devicetree's `slot_ram`, `mark_ram`, outside the linked RAM; the feeder; a start by
-  the mark alone) in place of `flash.c`, `slot.c`, `watchdog.c`; which program a start runs =
-  `zephyr/ram_start.c`; the firmware's own = `app_image.h`. No console glue yet -> does not link. Tests:
-  ctest `zephyr_banglejs2_ready`; `zephyr_ready_banglejs2` in `host/test_ready.rb` (`make app-images`).
+  the mark alone; motor, random number) in place of `flash.c`, `slot.c`, `watchdog.c`; which program a
+  start runs = `zephyr/ram_start.c`; the firmware's own = `app_image.h`; the hold of the button + buzzes =
+  `zephyr/hand.c` (its pass IS the feed in a normal start); the console = `zephyr/radio_console.c`, two
+  characteristics ahead of the program's in the radio driver's table (`zephyr/bluetooth.c`,
+  `console_rows()`), the one that takes bytes in a load start alone; end of a link -> `ready.c`
+  (`smlm_ready_link_ended`: drops what is unread) -> `smlm_loader_link_ended`. Tests: ctest
+  `zephyr_banglejs2_ready` (glue, start), `zephyr_watch` = the whole firmware, one process a start
+  (`host/test_watch.c`: a script for hand + computer over `radio_script.c`; w/ images: `host/test_ready.rb`,
+  `make app-images`), `test_button_loader` + soak's `fuzz_button_loader` (a zero byte = a link's end).
 * nRF52840 Dongle: `make zephyr-dongle BUILD=DIR` (needs fetch-zephyr,
   ARM_TOOLCHAIN) -> `BUILD/zephyr/dongle_blink.hex` (LD1) + `dongle_colors.hex`
   (LD2 fades; one: `zephyr-dongle-colors`), to load with Nordic's
@@ -5468,7 +5474,8 @@ Run from repo root.
   of place, capacity or header raises `format`, one of the lines does not. The Bangle.js 2's slot in
   RAM, its starts, the button's hold + its console's Bluetooth identifiers: `spec/slot/ram.dl` +
   `console_service.dl` (kept from images by `spec/bluetooth/console.dl`), rendered w/ the tables of the
-  two other files by `gen.rb banglejs2 DIR` into that board's OWN `smlm_slot.h` (build: `gen/banglejs2/`;
+  two other files by `gen.rb banglejs2 DIR` into that board's OWN `smlm_slot.h` (build: `gen/banglejs2/`, w/ an
+  `smlm_bluetooth.h` from `console.dl`, as the compiler's tables: both refuse the console's identifiers;
   numbers of `brought_by` differ from `gen/c/`'s). Every source of its firmware that reads the slot's
   tables: that directory BEFORE `gen/c` + library `smlm_banglejs2_slot` in place of `smlm_slot`, which
   also brings `SMLM_ZEPHYR_SLOT_IN_RAM` + the watchdog's period. The loader over a

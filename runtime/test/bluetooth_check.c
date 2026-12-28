@@ -19,6 +19,9 @@
 #include "assembly.h"
 #include "bluetooth_bindings.h"
 #include "check.h"
+#ifdef SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT
+#include "console_identifier.h"
+#endif
 #include "container_samples.h"
 #include "defs.h"
 #include "desk.h"
@@ -340,6 +343,43 @@ test_app_left_out(smlm_unit_t *unit)
 	free(h.normal);
 }
 
+#ifdef SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT
+/* ------------------------------------------ the console of the firmware's own */
+
+/*
+ * The board whose console is a service refuses an app each of its identifiers in the
+ * place that the console has it in, and in no other.
+ */
+static void
+test_console_identifiers(smlm_unit_t *unit)
+{
+	static const uint32_t places[] = {
+	    SMLM_KINDS_PARAMETER_Bluetooth_characteristic_service,
+	    SMLM_KINDS_PARAMETER_Bluetooth_characteristic_identifier };
+	uint8_t bytes[SMLM_BLUETOOTH_IDENTIFIER_BYTES];
+
+	for (uint32_t i = 1; i <= SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT; i++) {
+		smlm_bluetooth_console_identifier(
+		    (smlm_bluetooth_console_identifier_t)i, bytes);
+		for (uint32_t j = 0; j < COUNT(places); j++) {
+			const bool kept = (j == 0) ==
+			    (i == SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_SERVICE);
+			smlm_stated_binding_t app = board_of("maker")->bindings[0];
+			host_t h;
+
+			app.values[places[j]].bytes = bytes;
+			host_open(unit, &h);
+			SMLM_CHECK_EQ(unit, load(&h, &app, 1),
+			    kept ? SMLM_ERR_CATALOG : SMLM_OK);
+			if (kept)
+				SMLM_CHECK(unit, refused(&h,
+				    SMLM_BLUETOOTH_CHECK_RULE_IDENTIFIER_KEPT, 0, 0));
+			free(h.normal);
+		}
+	}
+}
+#endif
+
 /* ----------------------------------------------- a table it is not for */
 
 static void
@@ -427,6 +467,9 @@ test_findings_replay(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_boards),
 	SMLM_UNIT_CASE(test_app_left_out),
+#ifdef SMLM_BLUETOOTH_CONSOLE_IDENTIFIER_COUNT
+	SMLM_UNIT_CASE(test_console_identifiers),
+#endif
 	SMLM_UNIT_CASE(test_entry_of_another_kind),
 	SMLM_UNIT_CASE(test_fuzz_corpus),
 	SMLM_UNIT_CASE(test_findings_replay),

@@ -16,9 +16,27 @@
 #include <stdint.h>
 
 #include "restart.h"
+#include "smlm_zephyr.h"
 
 /* The firmware's identity line, a string. */
 extern const char	smlm_ready_identity[];
+
+/* So many milliseconds in ticks of the kernel's, not fewer. */
+enum { SMLM_READY_MS_PER_S = 1000 };
+
+static inline uint64_t
+smlm_ready_ticks(uint64_t ms)
+{
+	return ((ms * smlm_zephyr_tick_hz + SMLM_READY_MS_PER_S - 1) /
+	    SMLM_READY_MS_PER_S);
+}
+
+/* The first of two times. */
+static inline uint64_t
+smlm_ready_earlier(uint64_t a, uint64_t b)
+{
+	return (a < b ? a : b);
+}
 
 /* Waits for that time, for the doorbell or for the watchdog's next feed. */
 void	smlm_ready_idle(uint64_t until);
@@ -33,7 +51,10 @@ void	smlm_ready_idle(uint64_t until);
 [[noreturn]] void	smlm_ready_serve(const smlm_restart_t *restart,
 			    uint32_t number);
 
-/* The console's next bytes in that mode, wherever the console brings them. */
+/*
+ * The console's next bytes in that mode, on a board whose slot is in flash, wherever the
+ * console brings them.
+ */
 void	smlm_ready_serve_received(const uint8_t *bytes, size_t count);
 
 #endif /* !SMLM_ZEPHYR_SERVE_H */

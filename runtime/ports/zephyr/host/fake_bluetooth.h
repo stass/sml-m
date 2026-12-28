@@ -213,6 +213,9 @@ void	bt_gatt_foreach_attr_type(uint16_t start_handle, uint16_t end_handle,
 	    const struct bt_uuid *uuid, const void *attr_data,
 	    uint16_t num_matches, bt_gatt_attr_func_t *func, void *user_data);
 
+/* The longest packet that a link takes, with the three bytes ahead of a value. */
+uint16_t	bt_gatt_get_mtu(struct bt_conn *conn);
+
 int	bt_gatt_notify(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 	    const void *data, uint16_t len);
 ssize_t	bt_gatt_attr_read(struct bt_conn *conn, const struct bt_gatt_attr *attr,

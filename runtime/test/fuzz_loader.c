@@ -27,6 +27,11 @@ check_mark(loader_board_t *board, uint32_t number)
 	const smlm_start_choice_t choice = smlm_restart_choose(
 	    &board->port.restart, (smlm_reset_record_t){ .software = true });
 
+#ifdef SMLM_SLOT_HOLD_MS
+	/* Nothing that arrives opens a load mode there. */
+	if (choice.mode == SMLM_SLOT_START_MODE_LOAD)
+		abort();
+#endif
 	if (choice.number == SMLM_SLOT_NO_NUMBER ||
 	    (choice.mode == SMLM_SLOT_START_MODE_NORMAL) !=
 	    (choice.number == number))
@@ -55,11 +60,40 @@ check_said(const loader_board_t *board, uint32_t number)
 	}
 }
 
+#ifdef SMLM_SLOT_HOLD_MS
+/*
+ * On the board whose console has links that end, a zero byte is an end.  Nothing of the
+ * link stays, and a header over what came on it would be the board's to find.
+ */
+static void
+end_link(loader_board_t *board, smlm_loader_t *loader)
+{
+	smlm_loader_link_ended(loader);
+	board->covered = 0;
+	if (loader->transfer.open || loader->length != 0)
+		abort();
+}
+
+/* The bytes ahead of the next end of a link among the count that come. */
+static size_t
+of_one_link(const uint8_t *bytes, size_t count)
+{
+	const uint8_t *end = memchr(bytes, 0, count);
+
+	return (end == NULL ? count : (size_t)(end - bytes));
+}
+#endif
+
 static void
 fuzz_loader(uint8_t flags, const uint8_t *bytes, size_t size)
 {
+#ifdef SMLM_SLOT_HOLD_MS
+	/* The board draws a number for each of its load modes. */
+	const uint32_t number = SMLM_FUZZ_LOADER_NUMBER;
+#else
 	const uint32_t number = (flags & SMLM_FUZZ_LOADER_UNASKED) != 0 ?
 	    SMLM_SLOT_NO_NUMBER : SMLM_FUZZ_LOADER_NUMBER;
+#endif
 	loader_board_t board;
 	smlm_loader_t loader;
 	const uint8_t *end;
@@ -71,8 +105,19 @@ fuzz_loader(uint8_t flags, const uint8_t *bytes, size_t size)
 	    .mode = SMLM_SLOT_START_MODE_LOAD, .number = number }))
 		abort();
 	while (size != 0 && board.resets == 0) {
+#ifdef SMLM_SLOT_HOLD_MS
+		if (*bytes == 0) {
+			end_link(&board, &loader);
+			bytes++;
+			size--;
+			continue;
+		}
+#endif
 		end = memchr(bytes, '\n', size);
 		count = end == NULL ? size : (size_t)(end - bytes) + 1;
+#ifdef SMLM_SLOT_HOLD_MS
+		count = of_one_link(bytes, count);
+#endif
 		board.out_count = 0;
 		board_give(&board, &loader, bytes, count);
 		check_said(&board, number);

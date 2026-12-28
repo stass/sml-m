@@ -17,7 +17,11 @@ console_start(name: :loaded).
 forbid console_start_unknown if served_console(start: s), not console_start(name: s).
 forbid load_start_has_program if served_console(start: :load), app(name: a).
 
-identifier(digits: i) if served_console(start: :load), console_identifier(name: :service, identifier: i).
+# It is a service of the table as a program's are. So the list of long
+# identifiers that a program states is never complete in the start behind a
+# load, since no program can state this one.
+service(identifier: i) if served_console(), console_identifier(name: :service, identifier: i).
+in_list(identifier: i) if served_console(start: :load), console_identifier(name: :service, identifier: i).
 list_of(width: :long, bytes: b) if
   served_console(start: :load), console_identifier(name: :service, identifier: i),
   sent(identifier: i, width: :long, bytes: b).

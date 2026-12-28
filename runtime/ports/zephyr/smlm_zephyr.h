@@ -169,7 +169,11 @@ bool	smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update);
  * stays as it is from then on.  register has Zephyr take the whole table and answers
  * false where it refused a part: its host is not to be started then.
  */
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+#define	SMLM_ZEPHYR_CHARACTERISTICS	17	/* with the firmware's console */
+#else
 #define	SMLM_ZEPHYR_CHARACTERISTICS	16	/* the most in the table */
+#endif
 
 typedef struct smlm_zephyr_characteristic {
 	const uint8_t	*service;
@@ -202,6 +206,11 @@ bool	smlm_zephyr_bluetooth_name(const uint8_t *name, uint32_t bytes);
  */
 bool	smlm_zephyr_bluetooth_tell(uint32_t link, uint32_t characteristic,
 	    const uint8_t *bytes, uint32_t count);
+
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+/* The most bytes of a value that the link carries at once, or 0 once it has ended. */
+uint32_t	smlm_zephyr_bluetooth_room(uint32_t link);
+#endif
 
 /*
  * The chip's temperature, in thousandths of a degree Celsius: one measurement,

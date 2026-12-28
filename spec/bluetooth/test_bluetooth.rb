@@ -335,6 +335,13 @@ class TestConsole < Minitest::Test
     assert_empty labels(beacon.gsub('bytes: "020104', 'bytes: "020106'))
   end
 
+  # A computer that finds no console in a list goes by whether the list is whole.
+  def test_a_list_leaves_the_console_out
+    maker = "#{CASES.fetch(:maker)}served_console(start: :loaded).\n"
+    assert_equal [:packet_differs], labels(maker)
+    assert_empty labels(maker.gsub("1107c781", "1106c781"))
+  end
+
   def test_a_start_that_is_none
     assert_equal [:console_start_unknown], labels(start(:any, "020106"))
     lamp = CASES.fetch(:lamp).gsub(/^expected_packet.*\n/, "").sub(/listed: "\h+"/, 'listed: ""')

@@ -10,10 +10,36 @@
 
 #include "bluetooth.h"
 #include "identifier.h"
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+#include "radio_console.h"
+#endif
 #include "smlm_zephyr.h"
 
 #define	ADVERTISEMENT(name)	SMLM_KINDS_PARAMETER_Bluetooth_advertisement_##name
 #define	CHARACTERISTIC(name)	SMLM_KINDS_PARAMETER_Bluetooth_characteristic_##name
+
+/*
+ * A console that is a service of the firmware's own: how many characteristics it has,
+ * which stand ahead of the program's in the table.  Its service is then the last of
+ * those stated.
+ */
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+enum { CONSOLE_SERVICES = 1 };
+
+static uint32_t
+console_rows(void)
+{
+	return (smlm_radio_console_rows());
+}
+#else
+enum { CONSOLE_SERVICES = 0 };
+
+static inline uint32_t
+console_rows(void)
+{
+	return (0);
+}
+#endif
 
 /*
  * What the bindings state.  The engine's thread writes it before the driver's
@@ -24,11 +50,26 @@
 static struct {
 	smlm_advertisement_lines_t lines;	/* points to the rest from the start on */
 	bool		bound;		/* some device of the radio's */
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	uint32_t	characteristics; /* the program's, without the console's */
+#endif
 	uint8_t		name[SMLM_BLUETOOTH_NAME_BYTES];
 	uint8_t		listed[SMLM_BLUETOOTH_LIST_BYTES];
 	uint8_t		key[SMLM_BLUETOOTH_IDENTIFIER_BYTES];
-	const uint8_t	*services[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
+	const uint8_t	*services[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES +
+			    CONSOLE_SERVICES];
 } stated;
+
+/* The characteristics of the program. */
+static inline uint32_t
+bound_count(void)
+{
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	return (stated.characteristics);
+#else
+	return (stated.lines.service_count);
+#endif
+}
 
 /*
  * The driver's thread: there is none, or it lives, or it is to retire.  The engine's
@@ -100,7 +141,7 @@ static smlm_characteristic_sending_t sending;
 static smlm_bluetooth_characteristic_t
     *table[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 
-static_assert(SMLM_BLUETOOTH_CHARACTERISTIC_PLACES ==
+static_assert(SMLM_BLUETOOTH_CHARACTERISTIC_PLACES + CONSOLE_SERVICES ==
     SMLM_ZEPHYR_CHARACTERISTICS);
 
 static bool
@@ -136,6 +177,9 @@ put_in_table(smlm_bluetooth_characteristic_t *next)
 	table[at] = next;
 	stated.services[count] = next->service;
 	stated.lines.service_count = count + 1;
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	stated.characteristics = count + 1;
+#endif
 }
 
 /* The strings stand in the order of their parameters. */
@@ -181,11 +225,33 @@ static struct {
 
 /* ---- the radio's start and its end ---- */
 
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+/*
+ * Puts the console's service behind the program's, which makes the board one that can
+ * be connected to.  Only a load start, which has no program, lists it.
+ */
+static void
+state_console(void)
+{
+	if (console_rows() == 0)
+		return;
+	stated.services[stated.lines.service_count++] = smlm_radio_console_service();
+	if (!smlm_radio_console_takes())
+		return;
+	copy_string(stated.listed, smlm_radio_console_service(),
+	    SMLM_BLUETOOTH_IDENTIFIER_BYTES);
+	stated.lines.listed_bytes = SMLM_BLUETOOTH_IDENTIFIER_BYTES;
+}
+#endif
+
 void
 smlm_bluetooth_start(void)
 {
-	if (!stated.bound)
+	if (!stated.bound && console_rows() == 0)
 		return;
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	state_console();
+#endif
 	stated.lines.name = stated.name;
 	stated.lines.listed = stated.listed;
 	stated.lines.key = stated.key;
@@ -308,6 +374,9 @@ smlm_zephyr_bluetooth_free(void)
 	phone.connected = false;
 	phone.advertises = false;
 	smlm_bluetooth_unlock();
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	smlm_radio_console_link_ended();
+#endif
 	smlm_bluetooth_wake();
 }
 
@@ -325,8 +394,13 @@ uint32_t
 smlm_zephyr_bluetooth_read(uint32_t characteristic, uint32_t offset,
     uint8_t *bytes, uint32_t room, uint32_t *count)
 {
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	if (characteristic < console_rows())
+		return (number_of(SMLM_BLUETOOTH_ANSWER_READ_NOT_PERMITTED));
+#endif
 	return (number_of(smlm_characteristic_phone_read(
-	    &table[characteristic]->store, offset, bytes, room, count)));
+	    &table[characteristic - console_rows()]->store, offset, bytes, room,
+	    count)));
 }
 
 uint32_t
@@ -341,14 +415,26 @@ smlm_zephyr_bluetooth_write(uint32_t characteristic, uint32_t offset,
 		.part = part,
 	};
 
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	if (characteristic < console_rows())
+		return (number_of(smlm_radio_console_write(characteristic,
+		    offset, bytes, count, part)));
+#endif
 	return (number_of(smlm_characteristic_phone_write(
-	    &table[characteristic]->store, &write)));
+	    &table[characteristic - console_rows()]->store, &write)));
 }
 
 void
 smlm_zephyr_bluetooth_listens(uint32_t characteristic, uint32_t link)
 {
-	smlm_characteristic_phone_listens(&table[characteristic]->store, link);
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	if (characteristic < console_rows()) {
+		smlm_radio_console_listens(link);
+		return;
+	}
+#endif
+	smlm_characteristic_phone_listens(
+	    &table[characteristic - console_rows()]->store, link);
 }
 
 /* ---- the driver's thread ---- */
@@ -357,7 +443,10 @@ smlm_zephyr_bluetooth_listens(uint32_t characteristic, uint32_t link)
 static bool
 serve_table(void)
 {
-	for (uint32_t i = 0; i < stated.lines.service_count; i++) {
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	smlm_radio_console_add();
+#endif
+	for (uint32_t i = 0; i < bound_count(); i++) {
 		const smlm_bluetooth_characteristic_t *c = table[i];
 		const smlm_zephyr_characteristic_t rows = {
 			.service = c->service,
@@ -424,7 +513,7 @@ hand_over(const smlm_advertisement_packets_t *packets)
 static void
 send_debts(void)
 {
-	for (uint32_t i = 0; i < stated.lines.service_count; i++) {
+	for (uint32_t i = 0; i < bound_count(); i++) {
 		const uint8_t *bytes = sending.value.bytes;
 
 		if (!smlm_characteristic_take_debt(&table[i]->store, &sending))
@@ -433,8 +522,8 @@ send_debts(void)
 		/* Seeded fault: what is sent is the value, not the copy. */
 		bytes = table[i]->store.value.bytes;
 #endif
-		if (!smlm_zephyr_bluetooth_tell(sending.listener, i, bytes,
-		    sending.value.length))
+		if (!smlm_zephyr_bluetooth_tell(sending.listener,
+		    console_rows() + i, bytes, sending.value.length))
 			atomic_fetch_add_explicit(&refused, 1,
 			    memory_order_relaxed);
 #ifdef SMLM_ZEPHYR_SEED_END_SETTLES
@@ -528,6 +617,10 @@ start_radio(void)
 		return (false);
 	address_number = (uint32_t)address_end[0] << 8 | address_end[1];
 	atomic_store_explicit(&started, true, memory_order_release);
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+	/* A load start tells the person that it listens. */
+	smlm_bluetooth_ring();
+#endif
 	return (true);
 }
 
@@ -555,6 +648,9 @@ smlm_zephyr_bluetooth_main(void)
 
 	while (atomic_load_explicit(&driver, memory_order_acquire) == LIVES) {
 		if (has_radio) {
+#ifdef SMLM_ZEPHYR_SLOT_IN_RAM
+			smlm_radio_console_tell();
+#endif
 			send_debts();
 			again = update_advertising();
 		}

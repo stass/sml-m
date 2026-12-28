@@ -9,6 +9,10 @@
  * transfer alone and changes nothing; only a frame that no rule refuses reaches
  * the memory.  Three functions write there: erase_header(), write_data() and
  * write_header(), and none takes an address from a frame.
+ *
+ * SMLM_SLOT_HOLD_MS is in the tables of the board whose loader a button opens and
+ * nothing that arrives: its loader drops a request, in any state, and has links that
+ * end.
  */
 
 #include "loader.h"
@@ -247,11 +251,13 @@ take_line(smlm_loader_t *l, size_t length)
 	    &line) || line.number == SMLM_SLOT_NO_NUMBER)
 		return;
 	if (line.kind == SMLM_SLOT_LOADER_LINE_REQUEST) {
+#ifndef SMLM_SLOT_HOLD_MS
 		if (line.number != l->number)
 			leave(l, SMLM_SLOT_MARK_KIND_LOAD, line.number);
 		else
 			l->due = (smlm_loader_answer_t){
 			    .kind = SMLM_SLOT_LOADER_LINE_OPENING };
+#endif
 		return;
 	}
 	if (line.number != l->number)
@@ -302,9 +308,13 @@ make_line(smlm_loader_t *l)
 	if (line.kind == SMLM_SLOT_LOADER_LINE_OPENING) {
 		if (!smlm_loader_line_name_board(&line, l->port->identity))
 			return (false);
+#ifdef SMLM_SLOT_HOLD_MS
+		line.brought_by = SMLM_SLOT_BROUGHT_BY_BUTTON;
+#else
 		line.brought_by = l->number == SMLM_SLOT_NO_NUMBER ?
 		    SMLM_SLOT_BROUGHT_BY_WATCHDOG :
 		    SMLM_SLOT_BROUGHT_BY_REQUEST;
+#endif
 		l->out[before++] = '\n';
 	}
 	written = smlm_loader_line_write(&line, l->out + before,
@@ -355,6 +365,17 @@ smlm_loader_begin(smlm_loader_t *l, const smlm_loader_port_t *port,
 	return (choice.mode == SMLM_SLOT_START_MODE_LOAD && units_hold(port) &&
 	    make_line(l));
 }
+
+#ifdef SMLM_SLOT_HOLD_MS
+void
+smlm_loader_link_ended(smlm_loader_t *l)
+{
+	l->transfer.open = false;
+	l->length = 0;
+	l->said = l->said_length = 0;
+	l->due = (smlm_loader_answer_t){ .kind = SMLM_SLOT_LOADER_LINE_OPENING };
+}
+#endif
 
 uint64_t
 smlm_loader_pass(smlm_loader_t *l)

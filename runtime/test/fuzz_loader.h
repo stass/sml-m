@@ -18,6 +18,12 @@
 #include <stdint.h>
 
 /*
+ * Over the tables of the board that a button opens, whose console has links that end, a
+ * zero byte among the loader's is an end, the loader has a number always, and nothing
+ * that arrives may open a load mode.
+ */
+
+/*
  * The first byte of an input: its two low bits choose the reader, and the
  * others are these.  The bytes after it are the console's.
  */

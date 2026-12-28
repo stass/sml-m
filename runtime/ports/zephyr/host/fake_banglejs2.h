@@ -39,6 +39,7 @@ typedef struct {
 } NRF_ACL_Type;
 
 typedef struct {
+	uint32_t	OUTSET;
 	uint32_t	OUTCLR;
 	uint32_t	IN;
 	uint32_t	PIN_CNF[SMLM_FAKE_PADS];
@@ -95,5 +96,8 @@ uint32_t	__get_PRIMASK(void);
 void		__set_PRIMASK(uint32_t masked);
 void		__DSB(void);
 [[noreturn]] void	NVIC_SystemReset(void);
+
+/* A number drawn at random, which the test gives. */
+uint32_t	sys_rand32_get(void);
 
 #endif /* !SMLM_FAKE_BANGLEJS2_H */
