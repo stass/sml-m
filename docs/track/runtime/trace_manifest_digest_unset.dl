@@ -11,5 +11,7 @@ item(id: :trace_manifest_digest_unset, title: "The trace writer records a zero m
     The digest covers what design 14 lists of the board's table, each unit's whole
     (smlm_unit_t) with its pins: a replay under a table whose halves name another whole is
     refused before any call, and a digest without the whole is the seeded fault.
+    It covers every range that an entry admits of a parameter, and how many each has
+    (smlm_device_t, admits and range_counts), not the first range alone.
     """).
 }

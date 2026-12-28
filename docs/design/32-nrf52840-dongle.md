@@ -67,6 +67,8 @@ A contact has the name printed beside it, `0.13`, without the `P` that Nordic's 
 
 **The sense is the pad's, for waves as for levels.** The driver would need it by the entry only on a board that has one pad under two names of opposite senses, which none of the project's boards under Zephyr has; so the table's rows have no field for it until one does.
 
+**A serial line.** Each contact is a `Stream.reader` and a `Stream.writer` under its name too, `gps = "0.13"`, 22 contacts and 44 entries, over the second of the chip's two serial controllers. The driver, the speeds and what the line takes of the chip beside the radio are the micro:bit V2's (section 36, "The serial line"). The pads of the LEDs, the button and the reset carry none.
+
 **The chip's temperature** is `TEMPERATURE`, a `Temperature.sensor` (section 29): the same sensor block as the nRF54L15's, by the same driver of Zephyr's [H53, `dts/arm/nordic/nrf52840.dtsi:294`] and the same code of the port (section 30), which gives a measurement 45 µs here too, for the 36 that the block takes on the nRF54L15. What a read costs on this chip is not measured. The crystal of the fast clock runs from boot on for it, in every firmware of the board. It is proved on a host and by the firmware's build; no reading of this board has been seen, since the board has no line to say one.
 
 **The radio** is `BLUETOOTH`, by section 31's driver and with its two entries, as on the nRF54L15 (section 24). The ready-made firmware has it; a firmware that holds its program has it only where that is built in.

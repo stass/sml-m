@@ -7,6 +7,7 @@
 - **A firmware is a file that a person drags onto the board's drive.** The second chip erases the whole flash and writes it. No tool is needed, and nothing of ours can shut that way.
 - **A pin has the name of the board's published pinout**, `P0` to `P20`, and a button the letter beside it, `A` or `B`.
 - **The board has two I2C buses**, each with a controller of its own: `I2C` on the two contacts that its pinout gives to one, and the one inside the board, with the motion sensor, under a name of its own that admits the sensors' addresses alone ("The I2C buses").
+- **Every contact is either half of one serial line**, over the controller that the console does not have ("The serial line").
 - **The 25 LEDs are ten pads**, five rows and five columns, and the table offers them as that. What makes a screen of them is a library in the language: a process of the program that scans the rows ("The LEDs").
 
 ## Context and requirements
@@ -32,7 +33,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 **A button's pad is no output**, though it is a contact: a press would join a high pad to ground. A button has two names, its letter and its contact's, on one pad, so a program that asks for both is refused as for any pad asked for twice.
 
-**A serial line.** The chip's serial controller takes any pad for either signal, by a register that names the pad of each [H87, 6.32.8], so every contact that the table offers as an output and as an input is a `Stream.reader` and a `Stream.writer` under its name (section 13, "The name of a serial line"): 17 contacts and 34 entries, where a name for each pair of them would take 272. The console keeps its own controller, and a program's line has the other. The controller makes a list of speeds and no speed between them, 18 from 1,200 to 1,000,000 baud [H87, 6.32.9.27], so each entry lists them as what it admits of `baud` (section 13, "The board's side"). A pad is named only while the controller is disabled, and a receiver that is stopped says so after the time of up to four bytes [H87, 6.32.3, 6.32.7, 6.32.8]. So the port stops the controller and begins again where a second half is configured, before any process runs, as section 13's contract of a driver allows there and nowhere later.
+**A serial line.** Every contact that the table offers as an output and as an input is a `Stream.reader` and a `Stream.writer` under its name (section 13, "The name of a serial line"): 17 contacts and 34 entries, where a name for each pair of them would take 272. How the controller serves them is in "The serial line" below.
 
 **The columns of the LEDs are safe to use.** An LED lights only between a row and a column, and the firmware drives no row. So no level on a column lights anything in a program that asks for no row.
 
@@ -77,6 +78,53 @@ Nordic's functions for the controller's registers are used as the clock's and th
 **Priorities.** The controllers' interrupts and the kernel's clock, in whose handler the bus's alarm runs, have one priority, which the build checks. So neither finds the other's work half done, and only the engine's thread takes the lock. It is the default of Zephyr's devices, one below the radio's in the firmware that has one, so the radio's handler interrupts both. The lock masks interrupts for a call of the bus's unit, some hundreds of instructions at most, as other calls of the port do. A handler that comes late costs time on the wire and no byte, since DMA moves them.
 
 **The rate** is 100 kHz on both. An exchange of a register's number and six bytes takes 0.9 ms of the wire, and an interrupt.
+
+## The serial line
+
+What is said here holds for the nRF52840 Dongle too, whose chip has the same blocks and whose console, over USB, takes none of them (section 32).
+
+**The controller** is a UARTE, which moves bytes to and from RAM by DMA. The chip has two. The console keeps its own on this board, and a program's line has the other. It takes any pad for either signal, by a register that names the pad of each [H87, 6.32.8]. The driver is ours, over the registers, for the reasons that the I2C driver is ("The I2C buses") and one more: Zephyr's driver hands over what came by the wish of a caller who waits in a thread.
+
+**A half has its pad while the controller is disabled**, and a receiver that is stopped says so after the time of up to four bytes [H87, 6.32.3, 6.32.7, 6.32.8]. So the port stops the controller and begins again where the second half is configured, before any process runs, as section 13's contract of a driver allows there and nowhere later. At 1,200 baud that wait is about 40 ms.
+
+**The speeds.** The controller makes a list of them and none between, 18 from 1,200 to 1,000,000 baud [H87, 6.32.9.27; H88, 6.34.9.27], so each entry lists the 18 as what it admits of `baud` (section 13, "The board's side"). **1,000,000 is the highest**: the maker states no more for the block. What the chip makes lies within 0.5 % of each, but for 460,800, which is 0.8 % slow, 230,400, 0.6 % fast, and 921,600, which is 941,176 and so 2.1 % fast: a part whose own clock is as far off the other way does not understand it. The figures hold with the crystal, which the firmware keeps on for good.
+
+**The receiver writes one ring**, 128 bytes behind the reader's room in the place of its device, for as long as it listens: at the ring's end the chip's own shortcut begins it again, with no handler between two bytes. A ring is one thing where two rooms in turn are two with an order, and nothing has to be handed to the controller in time. A byte is copied once, from the ring to the reader's room.
+
+**How far the ring is written, the controller tells nobody** before its end. Two timers of the chip tell it, joined to the controller by the chip's own wires:
+
+- *One counts the bytes that arrived.* A byte's number is its place in the ring, and the interrupts come at each 32 bytes.
+- *One measures the silence.* Each byte sets it back, and three bytes' time behind the last one it interrupts. So a frame shorter than 32 bytes is handed over 30 bits behind its end.
+- *A byte is counted before it is written* [H87, 6.32.3]. It is taken as written once another was counted behind it, or once the second timer says that a byte's time has passed since, and never sooner. The timer is read behind the count, so a byte that comes between the two only makes it say less.
+
+**The timers beside the radio.** Zephyr's Bluetooth controller of the pinned version takes TIMER0 for the time of its events and TIMER1 for the turn from receiving to sending, in both boards' configurations, and says so in no devicetree [H53, `subsys/bluetooth/controller/ll_sw/nordic/hal/nrf5/radio/radio_nrf5_resources.h`, with `BT_CTLR_TIFS_HW` and `BT_CTLR_SW_SWITCH_SINGLE_TIMER` off]. The micro:bit's console counts with TIMER2. **The line has TIMER3 and TIMER4**, on both boards; the build refuses the radio's two. The wires are channels of the chip's PPI, of which 20 can be programmed: three for the line, drawn from Zephyr's allocator, which leaves out those that its controller names [H53, `soc/nordic/common/gppi_init.c:21`].
+
+**What the count cannot vouch for is lost, and the receiver begins anew.** There are two cases, and one way out of both:
+
+- *A damaged byte.* The controller tells of an error and does not write the byte, but the ones behind it [H87, 6.32.4]. Whether it counts the byte the specification does not say, so from there on a number may be another byte's place, and what the ring has there is old. Nor does it say which byte it was, where the handler comes late.
+- *A handler that comes too late.* With more than 112 bytes waiting, the ring may be written over while it is copied. The handler has the time of 80 bytes behind an interrupt: 0.8 ms at 1,000,000 baud and 7 ms at 115,200.
+
+In both, all that was not handed over is lost, at most what came since the last interrupt; the receiver is stopped, emptied of the up to four bytes that it holds, and started. What came is counted into the loss up to then. Behind a damaged byte that is up to 31 good ones in front of it, and those of about five bytes' time behind it; the count is short by the damaged byte itself if the chip does not count it, and by what comes while the receiver stands still, which is nothing where the handler comes within a byte's time. To go on without the stop would keep them and need the answer to what the specification leaves open (tracker `uarte_damaged_byte_uncounted`). A start in the middle of a byte can take a part of it for another, as any receiver can behind an error.
+
+A stop that the controller tells of and nobody asked for is passed over: Zephyr's driver of the same block has met one beside a room's end [H53, `drivers/serial/uart_nrfx_uarte.c`], and a receiver that runs is not emptied. A reader that ends while the receiver is being stopped leaves the next one a loss that may be its own or not: its bytes and the earlier ones are told apart only by their count, which comes as the receiver is emptied.
+
+**A transfer** is one that the controller makes from the writer's room, which lies in RAM. Its end stops the transmitter, by a wire, and the transmitter's own word that it has stopped is the one report: the last bit has left then. A holder's end under `drop` asks for the same stop, behind the byte that is on the wire.
+
+**What keeps an arena.** The ring and the writer's room are places of an app, and the controller follows them by itself (section 13, "A place's storage"):
+
+- *A process ends, or faults*: what arrived is dropped by its count, and the controller goes on writing the same ring, which is still the place's.
+- *An app is stopped*: the same, since what is bound stays bound.
+- *The engine is given up*: the port's quiesce has the receiver stopped and emptied, which writes the ring for the last time, and leaves a transfer that is out to its end. The port is quiet when both have been told of by the controller, and no sooner.
+- *The chip starts again*: its reset stops the controller ("Starts").
+- *The firmware fails*: nothing is handed on. The kernel's handler ends in a halt, and the watchdog in a reset.
+
+**Behind an engine's end** the controller is off, both timers are, and the pads are inputs with their pull-up, the level of a silent line.
+
+**Priorities.** The three interrupts have one priority, that of Zephyr's devices, and one handler, which looks at all there is. The lock masks interrupts while at most 16 bytes are copied.
+
+**What it costs.** A program that names a line pays for its places, a reader's 420 bytes and a writer's 292 or so; one that names none pays nothing. The firmware has 28 bytes of state and flags in RAM, and 7.5 KB of flash, most of it the entries.
+
+**Rejected**: *two rooms in turn*, which need the next room named in time and an order kept between the two; *an interrupt for each byte*, 100,000 in a second at the highest speed, which also comes before the byte is written; *the kernel's timer in place of the second one*, which adds an alarm to the clock's queue at each frame, and time that no byte has set back; and *a stop of the receiver at each silence*, by which its own count is exact, and which loses what arrives meanwhile.
 
 ## The LEDs
 
@@ -183,6 +231,7 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The table**, on a host: each name against the pad of the published pinout; an output's levels and ends; the pulls that each input admits; and no output at a button.
 - **The LEDs**, on a host: the image of `heart` runs over the board's table, and the test looks at the pads as an eye does. One row is lit at a time and each in its turn, for 3 ms and at most a third more; no column changes while a row is lit; and what the passes show is the heart, while a process computes beside it.
 - **The buses**, on a host: the kind's conformance cases, on each of the two buses, over a model of the controller, its registers, its shortcuts and its interrupts; beside them a line that a part holds before and within an exchange, a stop that comes early, exchanges of one way behind those of the other, and one bus that a part holds while the other works. Seeds: a stop with no bound, an early stop taken for a reply, a free line that is clocked on, and the last exchange's count taken for this one's. In the table: the pads, and the addresses that each entry admits.
+- **The serial line**, on a host: the cases of every driver of a stream and of a line's two halves, over a model of the controller with its timers and wires. Beside them: a flow with no silence, and its interrupts counted; a handler that is late by each number of bytes up to five rings; a damaged byte at each place of the ring, with a chip that counts it and one that does not; the bytes that a stopped receiver held; random runs whose numbered bytes are all taken or lost; the pads and the speeds; and an engine given up, whose memory is written no more once the port is quiet. Seeds: a byte taken as it is counted, a ring read that was written over, an error passed over, what the receiver held left there, a step of the count missed, the word of a stop that nobody asked for believed, a receiver that goes on, and one called quiet before it has stopped. On a board: the firmware `microbit_serial_line` with nothing wired, and `microbit_serial_wire` with a wire from `P1` to `P2`.
 - **The marble**, on a host: the image of `marble` runs over the board's table and a sensor that answers as the data sheet has it, once deaf to a first question. The dot is seen in the middle, then rolling to the corner that is low, and then along the edge.
 - **The firmware without the radio**, on a host, by the ready-made firmware's test: loads, a stop, the watchdog, power lost at each write, and a program that asks for the radio refused.
 - **The memory**: on QEMU's Cortex-M4 a program that states no memory runs in the arena of each firmware, beside a larger table, at every run of `make zephyr-qemu`: in the larger it has its share, and in the smaller a grant, which the check prints and holds to the largest heap that fits. `blink` with nothing stated runs in an arena that its demand at the least heap just fills, by the loader's own statement, and is refused for memory in one that is a word short of that. The check lists the examples and the test programs that the smaller arena refuses and the larger admits. Seed: a loader that reserves every shared heap at its share; the program is refused in the smaller arena.
@@ -195,4 +244,5 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **A sensor that the makers fit in a later revision** with an address outside 0x19 to 0x1F would be refused until the table admits it.
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
-- **Less than 100 bytes of RAM are left beside the 80 KiB arena**, of which the two I2C buses took 1 KB. Whatever needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.
+- **The serial line has been seen on no board.** What the model cannot show: that a pad which the controller sends on can be heard by its receiver, which the test without a wire rests on; whether a damaged byte is counted; and how late the handler comes beside the radio, which bounds the speed at which nothing is lost there (tracker `uarte_line_owed_on_boards`).
+- **Some 7.7 KiB of RAM are left beside the 80 KiB arena** of the firmware with the radio. Whatever needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.
