@@ -34,16 +34,29 @@ M0 in progress (repo + skeletons). Today:
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
-* SPI (design 38, plan W1; none of the kind built): kind `Spi.device` = I2C's two
-  operations over the bus unit (`ports/bus`), write then read; the bus's driver
-  moves the select, a required parameter of type `pad` w/ one holder (design
-  13, "A parameter that names a pad"; not in `spec/image`/`spec/budget` yet).
+* SPI (design 38, plan W1; no controller yet, no board has a bus): kind `Spi.device`
+  (`basis/kinds/spi.toml`) = I2C's two operations over the bus unit (`ports/bus`), write then read; the
+  controller moves the select, a required parameter of type `pad` w/ one holder.
   A transfer ends by itself: no deadline, abort, recovery or failed bus; the
-  unit is used unchanged (driver ignores abort, no timer:
-  `runtime/test/test_bus_finish.c`). End policy `finish`. A turn that does not end = failure of the
+  unit is used unchanged (`runtime/test/test_bus_finish.c`). `ports/bus/spi.h` = a controller's contract:
+  `start`, a lock, `attach` (one part's select high, at its configuration), reports by
+  `smlm_spi_report`; abort + alarm = `smlm_spi_no_abort`, `_no_alarm`; the unit = `SMLM_SPI_UNIT` (its clock
+  stands still: no bound passes); a board's row = `SMLM_SPI_ENTRY`, its state a constant
+  (`smlm_spi_bus_t`: room, fastest clock). A part = `smlm_spi_part_t` + its room, all in the
+  place's storage; `client.part` = the select's entry in the board's table. Driver
+  `spi_driver.c`; the first firmware w/ it adds `open_exchange`, `open_answer`, `close_exchange`,
+  `smlm_spi_configure` (+ the controller's functions) to `arm-m/stack_targets.txt`. Cases every controller is
+  held to: `runtime/test/spi_cases.{h,c}` over a `smlm_spi_t` of functions that play it
+  (`clock`, `finish`, `fail`) + `spi_wire.{h,c}`, the lines as the parts see them: tell it
+  each select + byte w/ its time in ns + the clock as set, it finds the breach (a select
+  too early, two low, a wrong clock, a report before the select rose) + names it. `spi_parts.c` (`test_spi`) = the driver w/ a scripted controller, the generated
+  fake, + the count of copies; `spi_load.c` (`test_spi_load`) = the bus in a board's table under
+  the engine: no byte for a program w/o a part, a part's place, its line as the driver gets
+  it. Seeds `test_spi_seed_*`. The runners' part: `runner_spi_scopes`, one per app (one pad);
+  app `device_apps/spi`. End policy `finish`. A turn that does not end = failure of the
   firmware -> the port's feed forces the reset. RP2040 controller, fastest rate (no
   receive overrun) + memory: design 23, "Devices" and its risks. Open owner
-  qs: `spi_names`, `spi_rp2040_memory`, `spi_parts_unverified`.
+  q: `spi_parts_unverified`.
 * Timed pulses (design 43, plan W3; none of the kind built): kind `Pulse.line` over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
   `pulse` us (<= 65,531), then up to `count` (<= 84) times back; `Pulse.answer` = a

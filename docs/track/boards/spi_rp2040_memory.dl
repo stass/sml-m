@@ -22,7 +22,7 @@ item(id: :spi_rp2040_memory, title: "An SPI bus does not fit under the RP2040's 
     and SPI be bound together; and waiting for rp2040_hot_code_alone_in_ram.
     The owner chose (a), small, on 27 December 2026, and said the same day that a program without
     SPI is not to pay for its memory. Design 13 ("A place's storage") reserves a part's slot and
-    room, 312 bytes, with the program that names the part, so (a) costs every other program the
+    room, 320 bytes, with the program that names the part, so (a) costs every other program the
     controller's code and the bus's state alone, about 1.1 KB computed. The KB2040's arena lies 8
     bytes above the floor (link map, commit 1c683ca7e); the strips' frames, 2,060 bytes, lie in
     the arena since, which is 169,880 bytes on that board, 2,968 above the floor. W2.6 raised what is

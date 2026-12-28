@@ -1914,6 +1914,73 @@ foreach(seed IN ITEMS SMLM_I2C_SEED_ONE_ADDRESS:exchange_and_answer
 	    PASS_REGULAR_EXPRESSION ${caught})
 endforeach()
 
+# The cases of every driver of parts on an SPI bus, over the driver of every port
+# with a controller of the test, and over the generated fake, and what that driver
+# copies.  Each seed is a fault of that driver, of the bus that its clients share or
+# of the controller, which the case or the breach on the wire that it names catches.
+function(smlm_spi_test name)
+	add_executable(${name} spi_parts.c spi_cases.c spi_wire.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
+	    ${SMLM_KINDS}/smlm_kinds_fake.c ${smlm_root}/runtime/fake/smlm_fake.c)
+	target_include_directories(${name} PRIVATE ${smlm_root}/runtime/fake)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
+	    smlm_bus)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_spi_test(test_spi)
+foreach(seed IN ITEMS SMLM_SPI_SEED_ANY_RATE:SPI_WRONG_RATE
+    SMLM_SPI_SEED_FAILURE_UNTOLD:failure_told
+    SMLM_SPI_SEED_MODE_LEFT:SPI_WRONG_MODE
+    SMLM_SPI_SEED_ROOM_BEHIND:guards_stand
+    SMLM_SPI_SEED_SECOND_BUFFER:sent_from
+    SMLM_SPI_SEED_TOO_LARGE_WAITS:too_large
+    TEST_SPI_SEED_ABORT_CUTS:finished_behind_its_holder
+    TEST_SPI_SEED_CLOCK_KEPT:SPI_WRONG_MODE
+    TEST_SPI_SEED_CLOCK_SET_LATE:SPI_CLOCK_UNDER_SELECT
+    TEST_SPI_SEED_CLOCKED_AT_ONCE:SPI_CLOCKED_SOON
+    TEST_SPI_SEED_COUNT_IN_A_BYTE:exchange_and_answer
+    TEST_SPI_SEED_FALLS_AT_ONCE:SPI_FALLS_SOON
+    TEST_SPI_SEED_NOTHING_CLOCKED:SPI_NONE_SELECTED
+    TEST_SPI_SEED_NOTHING_SELECTED:nothing_either_way
+    TEST_SPI_SEED_REPLY_FROM_THE_FIRST_CLOCK:exchange_and_answer
+    TEST_SPI_SEED_REPORTED_BEFORE_THE_RISE:SPI_REPORTED_SOON
+    TEST_SPI_SEED_RISES_AT_THE_LAST_BYTE:SPI_RISES_SOON
+    TEST_SPI_SEED_SELECTS_EXCHANGED:exchange_and_answer
+    TEST_SPI_SEED_SLOWEST_CLOCK:SPI_WRONG_RATE
+    TEST_SPI_SEED_TWO_SELECTED:SPI_NOT_ALONE
+    SMLM_BUS_SEED_QUIET_UNTESTED:finished_behind_its_holder
+    SMLM_BUS_SEED_SPAN_OVER_RESET:reset_whenever)
+	string(REPLACE ":" ";" seed ${seed})
+	list(GET seed 0 fault)
+	list(GET seed 1 caught)
+	string(REGEX REPLACE "^.*_SEED_" "test_spi_seed_" name ${fault})
+	string(TOLOWER ${name} name)
+	smlm_spi_test(${name} ${fault})
+	set_tests_properties(${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION ${caught})
+endforeach()
+
+# What an SPI bus in a board's table takes of an arena, and a part of a loaded app
+# as the driver is handed it.  The seed is an entry that reserves all its places with
+# the first.
+function(smlm_spi_load_test name)
+	add_executable(${name} spi_load.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
+	    ${SMLM_KINDS}/smlm_kinds_fake.c ${smlm_root}/runtime/fake/smlm_fake.c)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${smlm_root}/runtime/fake)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_tables
+	    smlm_kinds smlm_container_samples smlm_bus)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_spi_load_test(test_spi_load)
+smlm_spi_load_test(test_spi_load_seed_places_together
+    TEST_SPI_SEED_PLACES_TOGETHER)
+set_tests_properties(test_spi_load_seed_places_together PROPERTIES
+    PASS_REGULAR_EXPRESSION "FAIL.*test_part_takes_its_place")
+
 # The drivers of a pad's other kinds, over a port that the test scripts, and what
 # the tables of the RP2040's boards admit of them.  The seeds: the counter left out
 # of a PWM output's unit, whose second pad is admitted then; the generator left out

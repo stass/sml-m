@@ -26,7 +26,7 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     and code in SRAM by kind: color LEDs 2,148 and 1,069 (2,060 move, the frames); I2C 460 and
     2,074 (352 move, slots and rooms); input pins 120 and 257, the ready flags; output pins 30
     and 80 (the 30 go, since the reset is handed the end); PWM 94 and 952 (30 move); analog 8
-    and 219 (8 move). SPI, computed: 312 for each part named; about 90 and under 1,000 of code
+    and 219 (8 move). SPI: 320 for each part named; computed: about 90 and under 1,000 of code
     stay. In all 2,480 bytes move, and 380 bytes of data and about 4,700 of code stay, 3% of
     the arena.
     Left to a program, with the engine's tables in brackets: Pico 162,496 (4,592), Pico W
