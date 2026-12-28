@@ -91,6 +91,7 @@ test_table(void)
 		{ DEVICE(Pin_input) },
 		{ DEVICE(ColorLed_strip) },
 		{ DEVICE(Pin_output) },
+		{ DEVICE(Pulse_line), .scopes = smlm_kinds_fakescopes_Pulse_line },
 		{ DEVICE(Pwm_output) },
 		{ DEVICE(Spi_device), .scopes = smlm_kinds_fakescopes_Spi_device },
 		{ DEVICE(Stream_reader),

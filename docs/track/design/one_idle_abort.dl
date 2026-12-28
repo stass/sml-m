@@ -1,0 +1,13 @@
+item(id: :one_idle_abort, title: "Two kinds each have an abort and an alarm that do nothing", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    A controller whose transfers end by themselves gives the shared bus an abort and an alarm
+    that do nothing, and a unit whose bounds never pass. ports/bus/spi.h and ports/bus/pulse.h
+    each declare the two functions and the unit's macro under a name of their own. One pair in
+    ports/bus/bus.h, with one macro for such a unit, takes the place of both; the SPI driver of
+    the RP2 boards and arm-m/stack_targets.txt name SPI's.
+    With it, rp2/recorder.h states the turn's 65,535 microseconds and the longest pulse a second
+    time, beside ports/bus/pulse.h: the row that makes that recorder an entry (plan W3.5) takes
+    them from there.
+  """).
+}

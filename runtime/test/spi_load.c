@@ -11,15 +11,11 @@
  */
 
 #include <stdlib.h>
-#include <string.h>
 
-#include "assembly.h"
-#include "bound.h"
 #include "container_samples.h"
 #include "defs.h"
-#include "engine.h"
+#include "place_load.h"
 #include "smlm_fake.h"
-#include "smlm_image.h"
 #include "smlm_kind_Pin_output.h"
 #include "smlm_kinds.h"
 #include "smlm_kinds_fake.h"
@@ -102,47 +98,7 @@ static const smlm_board_t with_bus = { .devices = entries, .units = units,
 static const smlm_board_t without_bus = { .devices = entries, .units = units,
     .device_count = SPI, .unit_count = SPI, .pin_count = 30 };
 
-/* -------------------------------------------------------------- an engine */
-
-static uint64_t
-now(void *ctx SMLM_UNUSED)
-{
-	return (0);
-}
-
-static void
-alarm_at(void *ctx SMLM_UNUSED, uint64_t at SMLM_UNUSED)
-{
-}
-
-typedef struct {
-	smlm_engine_t	*e;
-	uint8_t		*normal;
-	size_t		 bytes;		/* of the arena that it asked for */
-	size_t		 taken;		/* of it, once an app is loaded */
-} host_t;
-
-static void
-host_open(smlm_unit_t *unit, host_t *h, const smlm_board_t *board)
-{
-	static const smlm_port_t port = { .now = now, .alarm = alarm_at,
-	    .tick_hz = 1000000 };
-	smlm_config_t cfg = { .apps = 1, .normal_bytes = 1 << 15,
-	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
-	    .board = board };
-	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
-
-#ifdef TEST_SPI_SEED_PLACES_TOGETHER
-	/* Seeded fault: a part takes the storage of every place. */
-	entries[SPI].storage.fixed = PARTS * (sizeof(smlm_spi_part_t) + ROOM);
-#endif
-	attachments = 0;
-	unit_of_parts = (smlm_bus_t)SMLM_SPI_UNIT(&controller);
-	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
-	arena.base = h->normal = smlm_unit_alloc(arena.bytes);
-	SMLM_CHECK_EQ(unit, smlm_init(&h->e, &arena, 1, &cfg, &port), SMLM_OK);
-	h->bytes = arena.bytes;
-}
+/* ----------------------------------------------------------- an app's lines */
 
 /* The app's lines: an LED, then a part with nothing left out and one slower. */
 #define	ASK_PART(name, pad, rate, mode)					\
@@ -156,58 +112,26 @@ host_open(smlm_unit_t *unit, host_t *h, const smlm_board_t *board)
 	    .value_count = SMLM_KINDS_PARAMETERS_Spi_device,		\
 	    .strings = (const uint8_t *)(pad),				\
 	    .strings_bytes = sizeof(pad) - 1 }
-static const smlm_sample_need_t lines[] = {
+static const smlm_sample_need_t needs[] = {
 	{ .field = "led", .asked = "LED",
 	    .end = SMLM_KINDS_END_Pin_output_high },
 	ASK_PART("knob", "GP17", 1000000, 0),
 	ASK_PART("display", "GP5", 40000000, 3) };
 
-/* Loads an app of the first count of lines, whose process returns at once. */
+static const uint32_t kinds[COUNT(needs)] = { SMLM_KINDS_KIND_Pin_output,
+	SMLM_KINDS_KIND_Spi_device, SMLM_KINDS_KIND_Spi_device };
+static const smlm_place_lines_t lines = { .needs = needs, .kinds = kinds };
+
+/* The bus is new, with none of its parts attached. */
 static void
-load(smlm_unit_t *unit, host_t *h, uint32_t count)
+renew(void)
 {
-	/* One function at 0, of the last slot 15. */
-	static const uint8_t table[] = { 0, 0, 0, 15 };
-	static uint8_t image[SMLM_SAMPLE_MAX];
-	const smlm_policy_t any = { .entry_count = SMLM_EVERY_ENTRY };
-	const smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
-	    SMLM_STARTS(1), .needs = count };
-	smlm_sample_need_t needs[COUNT(lines)];
-	smlm_asm_t code = { .size = 0 };
-	const uint8_t *free_from;
-	size_t code_bytes, size;
-
-	memcpy(needs, lines, sizeof(needs));
-	for (uint32_t i = 0; i < COUNT(lines); i++)
-		memcpy(needs[i].kind, smlm_kinds_table[i == 0 ?
-		    SMLM_KINDS_KIND_Pin_output :
-		    SMLM_KINDS_KIND_Spi_device].identification,
-		    sizeof(needs[i].kind));
-	smlm_op_ret(&code, 0, 0);
-	code_bytes = smlm_asm_finish(&code);
-	if (count == 0)
-		size = smlm_sample_app(code.bytes, code_bytes, table,
-		    sizeof(table), &class, 1, image);
-	else
-		size = smlm_sample_devices_app(code.bytes, code_bytes, table,
-		    sizeof(table), &class, 1, needs, image);
-	SMLM_CHECK(unit, size != 0);
-	SMLM_CHECK_EQ(unit, smlm_load(h->e, &(smlm_image_t){ .bytes = image,
-	    .size = size }, &any, NULL), SMLM_OK);
-	free_from = smlm_engine_lend(h->e, SMLM_ARENA_ALIGN);
-	h->taken = (size_t)(free_from - h->normal);
-}
-
-/* The bytes that an app of the first count of the lines leaves taken. */
-static size_t
-taken_by(smlm_unit_t *unit, const smlm_board_t *board, uint32_t count)
-{
-	host_t h = { .taken = 0 };
-
-	host_open(unit, &h, board);
-	load(unit, &h, count);
-	free(h.normal);
-	return (h.taken);
+#ifdef TEST_SPI_SEED_PLACES_TOGETHER
+	/* Seeded fault: a part takes the storage of every place. */
+	entries[SPI].storage.fixed = PARTS * (sizeof(smlm_spi_part_t) + ROOM);
+#endif
+	attachments = 0;
+	unit_of_parts = (smlm_bus_t)SMLM_SPI_UNIT(&controller);
 }
 
 /* --------------------------------------------------------------- the tests */
@@ -219,34 +143,17 @@ taken_by(smlm_unit_t *unit, const smlm_board_t *board, uint32_t count)
 static void
 test_no_part_no_byte(smlm_unit_t *unit)
 {
-	host_t with, without;
-
-	host_open(unit, &with, &with_bus);
-	host_open(unit, &without, &without_bus);
-	SMLM_CHECK(unit, with.bytes == without.bytes);
-	free(with.normal);
-	free(without.normal);
-	for (uint32_t count = 0; count <= 1; count++)
-		SMLM_CHECK(unit, taken_by(unit, &with_bus, count) ==
-		    taken_by(unit, &without_bus, count));
+	renew();
+	smlm_place_unnamed_is_free(unit, &with_bus, &without_bus, &lines);
 }
 
-/*
- * A part adds its row, the two addresses by which its process finds that and
- * its kind, and the storage of one place: the driver's state with one room.
- */
+/* A part takes the storage of one place: the driver's state with one room. */
 static void
 test_part_takes_its_place(smlm_unit_t *unit)
 {
-	const size_t place = (sizeof(smlm_spi_part_t) + ROOM +
-	    SMLM_ARENA_ALIGN - 1) / SMLM_ARENA_ALIGN * SMLM_ARENA_ALIGN;
-	const size_t part = sizeof(smlm_held_t) +
-	    SMLM_KINDS_PARAMETERS_Spi_device * sizeof(int64_t) + place +
-	    2 * sizeof(void *);
-
-	for (uint32_t count = 2; count <= COUNT(lines); count++)
-		SMLM_CHECK(unit, taken_by(unit, &with_bus, count) -
-		    taken_by(unit, &with_bus, count - 1) == part);
+	renew();
+	smlm_place_each_takes_one(unit, &with_bus, &lines, COUNT(needs),
+	    SMLM_KINDS_PARAMETERS_Spi_device, sizeof(smlm_spi_part_t) + ROOM);
 }
 
 /*
@@ -259,10 +166,11 @@ test_part_as_its_line_states(smlm_unit_t *unit)
 	static const struct {
 		uint32_t	select, rate, mode;
 	} stated[] = { { GP17, 1000000, 0 }, { GP5, FASTEST, 3 } };
-	host_t h;
+	smlm_place_host_t h;
 
-	host_open(unit, &h, &with_bus);
-	load(unit, &h, COUNT(lines));
+	renew();
+	smlm_place_open(unit, &h, &with_bus);
+	smlm_place_load(unit, &h, &lines, COUNT(needs));
 	SMLM_CHECK_EQ(unit, attachments, 0);
 	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
 	SMLM_CHECK_EQ(unit, attachments, COUNT(stated));

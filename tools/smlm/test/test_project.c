@@ -264,6 +264,10 @@ test_refused_device(smlm_unit_t *unit)
 	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:3: knob = \"SPI\": this board has no "
 	    "SPI bus SPI. It has none.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 3 Pulse.line sonar PULSES\n",
+	    "refused request_finds_no_entry\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: sonar = \"PULSES\": this board has "
+	    "no pulse recorder PULSES. It has none.\n" NOT_UNTIL));
 	SMLM_CHECK(unit, refusal(PLACES, "refused requested_pin_in_use\n"
 	    "need 00000001\nholder 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:5: lamp = \"D7\": led has D7 already, "

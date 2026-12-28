@@ -70,6 +70,14 @@ let knob_line =
   "write knob = { at = \"NAME\", select = \"SELECT\" }, where NAME is the name that the board prints \
    beside it, such as D7 or I2C0, and SELECT is such a name of the output pin that is wired to it"
 
+(* The devices of a program that measures with a part of two pads and lights a lamp. *)
+let sonar = [ ("main", [ device "Pulse.line" "sonar"; pin "lamp" ]) ]
+
+let sonar_line =
+  "write sonar = { at = \"NAME\", line = \"LINE\", trigger = \"TRIGGER\" }, where NAME is the name that \
+   the board prints beside it, such as D7 or I2C0, and LINE is such a name of the output pin that is \
+   wired to it, and TRIGGER is such a name of the output pin that is wired to it"
+
 let process name =
   Printf.sprintf
     "[[process]]\nname = \"%s\"\nentry = \"main\"\nstart = 1\nstack_bytes = 1024\n\
@@ -143,6 +151,10 @@ let asks () =
     "knob = { at = \"SPI\", mode = 3, select = \"D7\", rate = 4000000 }\nled = \"D5\""
     [ ("knob", part_request Container.[ Number 3; Number 4_000_000; Text "D7" ]);
       ("led", released "D5") ];
+  is "a timed line with its two pads" ~classes:sonar
+    "sonar = { at = \"PULSES\", line = \"GP14\", trigger = \"GP15\" }\nlamp = \"GP16\""
+    [ ("sonar", { device = "PULSES"; values = Container.[ Text "GP14"; Text "GP15" ]; end_policy = 1 });
+      ("lamp", released "GP16") ];
   let classes = [ ("a", [ bus "x"; bus "y" ]); ("b", [ pin "led'" ]) ] in
   (* The parameters are address, fast, offset and pull, a word by its place among
      down, none and up. *)
@@ -214,6 +226,12 @@ let refusals =
        the two" );
     ( "a part without its select", Some dial, table "knob = \"SPI\"\nled = \"D5\"",
       "2:1: [devices] knob states no select, a parameter without a default of Spi.device: " ^ knob_line );
+    ( "a timed line without its trigger", Some sonar,
+      table "sonar = { at = \"PULSES\", line = \"GP14\" }\nlamp = \"GP16\"",
+      "2:1: [devices] sonar states no trigger, a parameter without a default of Pulse.line: " ^ sonar_line );
+    ( "a timed line without the pad that it listens to", Some sonar,
+      table "sonar = { at = \"PULSES\", trigger = \"GP15\" }\nlamp = \"GP16\"",
+      "2:1: [devices] sonar states no line, a parameter without a default of Pulse.line: " ^ sonar_line );
     ( "a mode of no number that a data sheet gives", Some dial,
       table "knob = { at = \"SPI\", select = \"D7\", mode = 4 }\nled = \"D5\"",
       "2:37: [devices] knob mode is not from 0 to 3" );

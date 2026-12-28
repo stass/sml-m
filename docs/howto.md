@@ -60,7 +60,8 @@ M0 in progress (repo + skeletons). Today:
   on a computer refuses it (`need_kind_unknown`): no host has the bus. End policy `finish`. A turn that does not end = failure of the
   firmware -> the port's feed forces the reset. Open owner
   q: `spi_parts_unverified`.
-* Timed pulses (design 43, plan W3; none of the kind built): kind `Pulse.line` over the
+* Timed pulses (design 43, plan W3; kind, fake + driver built, no board has the entry): kind `Pulse.line`
+  (`basis/kinds/pulse.toml`; `trigger` stated by every line until W3.6 + W3.7) over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
   `pulse` us (<= 65,531), then up to `count` (<= 84) times back; `Pulse.answer` = a
   take of u16le microseconds, the line's pad low, high, low in turn from the pulse's
@@ -71,7 +72,16 @@ M0 in progress (repo + skeletons). Today:
   pulse; may be left out); both rules in design 13, not in `spec/image`/`spec/budget`
   yet. Parts = libraries `hcsr04`, `dht22`, `dht11`, which take + drop an outcome left
   before their own exchange; a remote control's receiver and one wire are not carried
-  (`pulse_left_out`). RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
+  (`pulse_left_out`). Driver = `ports/bus/pulse_driver.c`; `ports/bus/pulse.h` = a recorder's
+  contract: `start`, a lock, `attach` (both pads at rest), one `smlm_pulse_report (unit, times)` per start or
+  `SMLM_PULSE_LOST` (more than asked = lost); idle abort + alarm = `smlm_pulse_no_abort`, `_no_alarm`; unit =
+  `SMLM_PULSE_UNIT`; a board's row = `SMLM_PULSE_ENTRY`; a line = `smlm_pulse_line_t` w/ its room, all in the
+  place. A new recorder adds its functions to `arm-m/stack_targets.txt`. Cases every recorder is held to:
+  `runtime/test/pulse_cases.{h,c}` over a `smlm_pulse_t` (`play`, `finish`, `lose`) + `pulse_wire.{h,c}` = what
+  each part plays (`plays`) + what the recorder does to the pads. `pulse_lines.c` (`test_pulse`) = the driver w/
+  a scripted recorder, the fake, the copies, a lying report; `pulse_load.c` (`test_pulse_load`) = the arena's bytes
+  (both kinds' over `place_load.{h,c}`). Seeds `test_pulse_seed_*`. The runners have no `Pulse.line` yet: a
+  program compiles, W3.4 runs it. RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
   RP2350), never the color LEDs' PIO0. RP2040's recorder = `rp2/recorder.c`
   (`recorder.h`: `configure`, `start` of a turn, `end` from the handler `smlm_rp2_recorder_irq`; chip under it =
   `recorder_block.h`; 22 of 32 places, DMA channel 4), in no firmware but its board tests

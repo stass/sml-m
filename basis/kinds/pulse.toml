@@ -1,0 +1,37 @@
+# The kind of a line whose part answers one pulse with pulses of its own.
+
+structure = "Pulse"
+
+# One pulse out and a list of times in, from one start: how long the line's pad was low,
+# then high, then low, in turn, from the moment at which the pulse began.  A time is a
+# count of microseconds in two bytes, the low one first, and one of 0 in front says that
+# the pad was high.  The chip keeps the times, so exchange starts a turn and answer takes
+# what came of it.  A turn that is at the pad when its program ends is finished, whole;
+# one that waits never starts.
+#
+# line is the pad that is listened to, which a weak resistor holds high and nothing here
+# drives high.  trigger is the pad of the part's own input, high for the pulse and low
+# at every other time.
+[kind.line]
+ends = ["finish"]
+default_end = "finish"
+identity = ["line"]
+
+[kind.line.parameters]
+line = { type = "pad", end = "release", pull = "up" }
+trigger = { type = "pad", end = "low" }
+
+[kind.line.operations]
+
+# Asks for a pulse of so many microseconds, none for 0, and for so many times back.
+# Ok: the exchange is accepted and will have one outcome, not that it is done.  Busy:
+# the last one is not taken yet or not over at the pad, or its reply is lent.  Range:
+# the pulse is not from 0 to 65531 or the count not from 0 to 84, which is told whatever
+# the line is doing.
+exchange = { form = "call", arguments = ["i32", "i32"], price = 1, errors = { Busy = [], Range = [] } }
+
+# Lends the reply, the times that ended within the turn and at most as many as were
+# asked for, and takes it whole.  Empty: there is no outcome to take.  Lost: the board's
+# recorder could not keep the times, though the pulse was played.  A part that is not
+# there is no error: its reply has other times, or fewer.
+answer = { form = "take", price = 1, errors = { Empty = [], Lost = [] } }

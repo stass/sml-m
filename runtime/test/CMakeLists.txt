@@ -2024,7 +2024,7 @@ endforeach()
 # as the driver is handed it.  The seed is an entry that reserves all its places with
 # the first.
 function(smlm_spi_load_test name)
-	add_executable(${name} spi_load.c
+	add_executable(${name} spi_load.c place_load.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
 	    ${SMLM_KINDS}/smlm_kinds_fake.c ${smlm_root}/runtime/fake/smlm_fake.c)
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
@@ -2039,6 +2039,72 @@ smlm_spi_load_test(test_spi_load_seed_places_together
     TEST_SPI_SEED_PLACES_TOGETHER)
 set_tests_properties(test_spi_load_seed_places_together PROPERTIES
     PASS_REGULAR_EXPRESSION "FAIL.*test_part_takes_its_place")
+
+# The cases of every driver of timed pulses, over the driver of every port with a
+# recorder of the test, and over the generated fake; what that driver copies, and what it
+# makes of a report that no recorder should give.  Each seed is a fault of that driver,
+# of the unit that its lines share or of the recorder, which the case, the check or the
+# breach on the wire that it names catches.
+function(smlm_pulse_test name)
+	add_executable(${name} pulse_lines.c pulse_cases.c pulse_wire.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c
+	    ${SMLM_KINDS}/smlm_kinds_fake.c ${smlm_root}/runtime/fake/smlm_fake.c)
+	target_include_directories(${name} PRIVATE ${smlm_root}/runtime/fake)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
+	    smlm_bus)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_pulse_test(test_pulse)
+foreach(seed IN ITEMS SMLM_PULSE_SEED_LOSS_UNTOLD:loss_told
+    SMLM_PULSE_SEED_ONE_TIME_MORE:out_of_range
+    SMLM_PULSE_SEED_PADS_EXCHANGED:PULSE_WRONG_PAD
+    SMLM_PULSE_SEED_PULSE_TO_THE_TURN:out_of_range
+    SMLM_PULSE_SEED_REPLY_COPIED:lent.bytes
+    SMLM_PULSE_SEED_REPORT_TRUSTED:test_report_beyond_asked
+    SMLM_PULSE_SEED_ROOM_BEHIND:guards_stand
+    TEST_PULSE_SEED_ABORT_CUTS:finished_behind_its_holder
+    TEST_PULSE_SEED_ASKED_REPORTED:ends_at_its_time
+    TEST_PULSE_SEED_BOTH_TRIGGERS:PULSE_NOT_ALONE
+    TEST_PULSE_SEED_ENDS_WITH_THE_REPLY:reply_before_the_pulse_ends
+    TEST_PULSE_SEED_HIGH_UNSEEN:high_at_the_start
+    TEST_PULSE_SEED_PULL_LEFT_OUT:exchange_and_answer
+    TEST_PULSE_SEED_REPORTED_IN_THE_PULSE:PULSE_REPORTED_SOON
+    TEST_PULSE_SEED_TIMED_FROM_THE_PULSES_END:ends_at_its_time
+    TEST_PULSE_SEED_TRIGGER_RECORDED:exchange_and_answer
+    TEST_PULSE_SEED_UNDER_WAY_REPORTED:ends_at_its_time
+    TEST_PULSE_SEED_WHOLE_REPLY_WAITS:exchange_and_answer
+    TEST_PULSE_SEED_WRITES_BEHIND_THE_REPLY:guards_stand
+    SMLM_BUS_SEED_SPAN_OVER_RESET:reset_whenever
+    TEST_PULSE_SEED_WAITING_KEPT:finished_behind_its_holder)
+	string(REPLACE ":" ";" seed ${seed})
+	list(GET seed 0 fault)
+	list(GET seed 1 caught)
+	string(REGEX REPLACE "^.*_SEED_" "test_pulse_seed_" name ${fault})
+	string(TOLOWER ${name} name)
+	smlm_pulse_test(${name} ${fault})
+	set_tests_properties(${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION ${caught})
+endforeach()
+
+# What a recorder in a board's table takes of an arena, and a line of a loaded app as the
+# driver is handed it.  The seed is an entry that reserves all its places with the first.
+function(smlm_pulse_load_test name)
+	add_executable(${name} pulse_load.c place_load.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c
+	    ${SMLM_KINDS}/smlm_kinds_fake.c ${smlm_root}/runtime/fake/smlm_fake.c)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${smlm_root}/runtime/fake)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_tables
+	    smlm_kinds smlm_container_samples smlm_bus)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_pulse_load_test(test_pulse_load)
+smlm_pulse_load_test(test_pulse_load_seed_places_together
+    TEST_PULSE_SEED_PLACES_TOGETHER)
+set_tests_properties(test_pulse_load_seed_places_together PROPERTIES
+    PASS_REGULAR_EXPRESSION "FAIL.*test_line_takes_its_place")
 
 # The drivers of a pad's other kinds, over a port that the test scripts, and what
 # the tables of the RP2040's boards admit of them.  The seeds: the counter left out
