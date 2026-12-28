@@ -27,9 +27,13 @@
 
 /* ------------------------------------------------------------ the recorder */
 
-/* The pads of each line, by their entries in a board's table. */
+/*
+ * The pads of each line, by their entries in a board's table, and the lines' triggers in
+ * each wiring, of which the second has a line that pulses its own pad.
+ */
 static const uint32_t pads[PULSE_LINES] = { 9, 4 };
-static const uint32_t triggers[PULSE_LINES] = { 2, 7 };
+static const uint32_t wirings[][PULSE_LINES] = { { 2, 7 }, { 9, 7 } };
+static const uint32_t *triggers = wirings[0];
 
 static const smlm_bus_driver_t recorder;
 static smlm_bus_t unit_of_lines;
@@ -38,12 +42,13 @@ static smlm_pulse_wire_t wire;
 /* What a recorder holds; its times are microseconds since the turn began. */
 static struct {
 	const smlm_pulse_line_t	*at;	/* the line of the turn, or null */
+	smlm_pulse_play_t	 seen;		/* at its pad, in the turn */
 	uint32_t		 length;	/* of the pulse */
 	uint32_t		 asked;
 	uint32_t		 elapsed;
 	uint32_t		 kept;		/* times, so far */
 	uint32_t		 stretch;	/* when the one under way began */
-	uint32_t		 changes;	/* of the part's that are over */
+	uint32_t		 changes;	/* of the pad's that are over */
 	uint32_t		 ended;		/* when the last of the two below did */
 	bool			 pulsing;
 	bool			 recording;
@@ -57,14 +62,34 @@ attach(smlm_pulse_line_t *line)
 {
 #ifndef TEST_PULSE_SEED_PULL_LEFT_OUT
 	/* Left out by a seeded fault: the pad floats while nothing drives it. */
-	smlm_pulse_wire_let_go(&wire, line->client.part);
+	smlm_pulse_wire_set(&wire, line->client.part, PULSE_LET_GO, work.now);
 #endif
-	smlm_pulse_wire_trigger(&wire, line->trigger, false, work.now);
+	if (line->played != line->client.part)
+		smlm_pulse_wire_set(&wire, line->played, PULSE_LOW, work.now);
+}
+
+/* The pulse of the turn begins or ends on the pad that it is played on. */
+static void
+pulse(bool begins, uint64_t at)
+{
+	const uint32_t pad = work.at->played;
+
+#ifndef TEST_PULSE_SEED_OWN_PAD_DRIVEN_HIGH
+	if (pad == work.at->client.part) {
+		smlm_pulse_wire_set(&wire, pad, begins ? PULSE_LOW : PULSE_LET_GO, at);
+		return;
+	}
+#else
+	/* Seeded fault: a line's own pad is driven as a trigger is. */
+#endif
+	smlm_pulse_wire_set(&wire, pad, begins ? PULSE_HIGH : PULSE_LOW, at);
 }
 
 static void
 start(smlm_bus_t *unit, const smlm_bus_client_t *client)
 {
+	const uint32_t line = smlm_pulse_wire_line(&wire, client->part);
+
 	/* Two turns at one time, or one that overruns: no hardware can. */
 	if (unit != &unit_of_lines || work.at != NULL ||
 	    client->count != sizeof(uint16_t))
@@ -75,13 +100,21 @@ start(smlm_bus_t *unit, const smlm_bus_client_t *client)
 	work.elapsed = work.kept = work.stretch = work.changes = work.ended = 0;
 	work.recording = work.asked > 0;
 	work.pulsing = work.length > 0;
+#ifndef TEST_PULSE_SEED_OWN_PULSE_UNHEARD
+	if (line < PULSE_LINES)
+		work.seen = smlm_pulse_wire_seen(&wire, line, work.length,
+		    &wire.plays[line]);
+#else
+	/* Seeded fault: what is recorded is the part alone. */
+	work.seen = wire.plays[line];
+#endif
 #ifdef TEST_PULSE_SEED_BOTH_TRIGGERS
 	/* Seeded fault: every part gets the pulse, this line's the last. */
 	for (uint32_t i = 0; work.pulsing && i < PULSE_LINES; i++)
-		smlm_pulse_wire_trigger(&wire, triggers[i], true, work.now);
+		smlm_pulse_wire_set(&wire, triggers[i], PULSE_HIGH, work.now);
 #endif
 	if (work.pulsing)
-		smlm_pulse_wire_trigger(&wire, work.at->trigger, true, work.now);
+		pulse(true, work.now);
 }
 
 /* The turn lasts until both the pulse and the recording have ended. */
@@ -97,7 +130,7 @@ end_pulse(uint32_t at)
 {
 	if (!work.pulsing)
 		return;
-	smlm_pulse_wire_trigger(&wire, work.at->trigger, false, work.now + at);
+	pulse(false, work.now + at);
 	work.pulsing = false;
 	lasts_until(at);
 }
@@ -175,12 +208,11 @@ keep_time(uint32_t at)
 		end_recording(at);
 }
 
-/* When the part changes the line next, a pad that is high at once at 0. */
+/* When the line's pad changes next, one that is high at once at 0. */
 static uint32_t
 next_change(void)
 {
-	const smlm_pulse_play_t *play =
-	    &wire.plays[smlm_pulse_wire_line(&wire, work.at->client.part)];
+	const smlm_pulse_play_t *play = &work.seen;
 	uint32_t at = work.changes;
 
 #ifdef TEST_PULSE_SEED_TRIGGER_RECORDED
@@ -310,7 +342,7 @@ clear_places(void)
 /*
  * Nothing was written but the room and the state in front of it: neither around the
  * place, nor in what the state's own size leaves of it behind the room, nor over the
- * trigger, the word before the room.
+ * pad of the pulse, the word before the room.
  */
 static bool
 guards_stand(void)
@@ -322,7 +354,7 @@ guards_stand(void)
 		const place_t *place = &places[i];
 		const uint8_t *storage = (const uint8_t *)&place->line;
 
-		if (place->line.trigger != triggers[i])
+		if (place->line.played != triggers[i])
 			return (false);
 		for (size_t at = behind_room; at < sizeof(place->line); at++)
 			if (storage[at] != 0)
@@ -429,7 +461,8 @@ configure_line(uint32_t line)
 {
 	int64_t values[SMLM_KINDS_PARAMETERS_Pulse_line] = {
 		[SMLM_KINDS_PARAMETER_Pulse_line_line] = pads[line],
-		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = triggers[line],
+		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
+		    triggers[line] == pads[line] ? SMLM_NONE : triggers[line],
 	};
 
 	recorders.configure(recorders.state, &ready[line], &places[line].line,
@@ -445,7 +478,7 @@ renew(void)
 	unit_of_lines = (smlm_bus_t)SMLM_BUS_UNTIMED(&recorder);
 	wire = (smlm_pulse_wire_t){ .ready = ready };
 	memcpy(wire.pads, pads, sizeof(pads));
-	memcpy(wire.triggers, triggers, sizeof(triggers));
+	memcpy(wire.triggers, triggers, sizeof(wire.triggers));
 	clear_places();
 	for (uint32_t i = 0; i < PULSE_LINES; i++) {
 		strays += faked[i].fake.strays;
@@ -466,9 +499,9 @@ reset_running(void *state, uint32_t end)
 }
 #endif
 
-/* Runs the cases, the random one by seeds. */
+/* Runs the cases in one wiring, the random one by seeds. */
 static void
-run_cases(smlm_unit_t *unit, bool through_the_fake)
+run_wired(smlm_unit_t *unit, bool through_the_fake)
 {
 	smlm_device_t scripted = recorders;
 	smlm_pulse_t under_test = { .device = &scripted, .wire = &wire,
@@ -504,6 +537,16 @@ run_cases(smlm_unit_t *unit, bool through_the_fake)
 			SMLM_CHECK_EQ(unit, strays, 0);
 		}
 	}
+}
+
+static void
+run_cases(smlm_unit_t *unit, bool through_the_fake)
+{
+	for (uint32_t i = 0; i < COUNT(wirings); i++) {
+		triggers = wirings[i];
+		run_wired(unit, through_the_fake);
+	}
+	triggers = wirings[0];
 }
 
 static void

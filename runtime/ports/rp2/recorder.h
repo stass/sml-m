@@ -34,8 +34,8 @@ extern smlm_bus_t	smlm_rp2_recorder_unit;
 extern smlm_ready_t	smlm_rp2_recorder_ready[SMLM_RP2_PULSE_LINES];
 
 /*
- * A line whose trigger is its own pad pulses that: the pulse pulls the pad low and lets
- * go of it.  Else the pulse drives the trigger's pad high.
+ * A line that plays on its own pad pulls that low for the pulse and lets go of it.  Else
+ * the pulse drives the trigger's pad high.
  */
 void			smlm_rp2_recorder_attach(smlm_pulse_line_t *line);
 

@@ -47,8 +47,36 @@ static const outcome_t outcomes[] = {
 	{ .lost = true },
 };
 
+/*
+ * What the part on the line's own wire does behind the pulse: how many of its times end
+ * within the turn, and how long it waits before the first of them ends.
+ */
+typedef struct {
+	bool		held;		/* low for good, the pulse too */
+	bool		lost;
+	uint32_t	waits;
+	uint32_t	count;
+} answer_t;
+
+enum { WHOLE = 83 };			/* the times of a whole answer */
+
+static const answer_t answers[] = {
+	{ .waits = 30, .count = WHOLE },
+	{ .count = 0 },
+	{ .waits = 63260, .count = 5 },
+	{ .waits = 30, .count = 1 },
+	{ .held = true },
+	{ .waits = 40, .count = WHOLE },
+	{ .lost = true },
+};
+
+/* The 40 bits of a whole answer, the first in front. */
+static const uint8_t reading[] = { 0x02, 0x8c, 0x01, 0x5f, 0xee };
+
 typedef struct {
 	runner_device_state_t	device;		/* serial counts the outcomes */
+	bool			has_trigger;
+	uint8_t			times[TIME_BYTES * SMLM_PULSE_TIMES];
 	uint32_t		attempts_left;	/* until the turn is over */
 	bool			pending;	/* an outcome waits for its take */
 	bool			lost;
@@ -57,9 +85,9 @@ typedef struct {
 static pulse_line_t	line;
 
 void *
-runner_pulse_of(const runner_device_state_t *held)
+runner_pulse_of(const runner_device_state_t *held, bool has_trigger)
 {
-	line = (pulse_line_t){ .device = *held };
+	line = (pulse_line_t){ .device = *held, .has_trigger = has_trigger };
 	return (&line);
 }
 
@@ -84,24 +112,68 @@ at_the_pad(pulse_line_t *l)
 	return (true);
 }
 
+/* One more time of the reply, where fewer than were asked for are there. */
 static void
-play(pulse_line_t *l, uint32_t pulse, uint32_t count)
+keep(pulse_line_t *l, uint32_t count, uint32_t time)
+{
+	if (l->device.held_count == TIME_BYTES * count)
+		return;
+	l->times[l->device.held_count++] = (uint8_t)time;
+	l->times[l->device.held_count++] = (uint8_t)(time >> 8);
+}
+
+static void
+play_on_trigger(pulse_line_t *l, uint32_t pulse, uint32_t count)
 {
 	const outcome_t *outcome;
 
-	l->device.held_count = 0;
-	l->lost = false;
 	if (pulse < LEAST_PULSE)
 		return;
 	outcome = &outcomes[l->device.serial++ %
 	    (sizeof(outcomes) / sizeof(*outcomes))];
 	l->lost = outcome->lost;
-	for (uint32_t i = 0; i < outcome->count && i < count; i++) {
-		l->device.held[TIME_BYTES * i] = (uint8_t)outcome->times[i];
-		l->device.held[TIME_BYTES * i + 1] =
-		    (uint8_t)(outcome->times[i] >> 8);
-		l->device.held_count += TIME_BYTES;
-	}
+	for (uint32_t i = 0; i < outcome->count; i++)
+		keep(l, count, outcome->times[i]);
+}
+
+/* The time of a whole answer in this place: two that begin it, the bits and a low one. */
+static uint32_t
+time_of_answer(uint32_t at)
+{
+	const uint32_t bit = (at - 3) / 2;
+
+	if (at < 3)
+		return (80);
+	if (at % 2 != 0)
+		return (50);
+	return ((reading[bit / 8] << bit % 8 & 0x80) != 0 ? 70 : 27);
+}
+
+static void
+play_on_line(pulse_line_t *l, uint32_t pulse, uint32_t count)
+{
+	const answer_t *answer = &(const answer_t){ .count = 0 };
+
+	if (pulse > 0)
+		answer = &answers[l->device.serial++ %
+		    (sizeof(answers) / sizeof(*answers))];
+	l->lost = answer->lost;
+	if (l->lost || answer->held)
+		return;
+	keep(l, count, pulse);
+	for (uint32_t i = 0; i < answer->count; i++)
+		keep(l, count, i == 0 ? answer->waits : time_of_answer(i));
+}
+
+static void
+play(pulse_line_t *l, uint32_t pulse, uint32_t count)
+{
+	l->device.held_count = 0;
+	l->lost = false;
+	if (l->has_trigger)
+		play_on_trigger(l, pulse, count);
+	else
+		play_on_line(l, pulse, count);
 }
 
 static uint64_t
@@ -145,7 +217,7 @@ answer_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
 		l->pending = false;
 	} else if (status == 0) {
 		l->device.out = true;
-		*lent = (smlm_lent_t){ .bytes = l->device.held,
+		*lent = (smlm_lent_t){ .bytes = l->times,
 		    .length = l->device.held_count };
 	}
 	runner_print_opening(&l->device, SMLM_KINDS_OPERATION_Pulse_line_answer,

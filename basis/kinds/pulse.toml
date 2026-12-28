@@ -11,7 +11,8 @@ structure = "Pulse"
 #
 # line is the pad that is listened to, which a weak resistor holds high and nothing here
 # drives high.  trigger is the pad of the part's own input, high for the pulse and low
-# at every other time.
+# at every other time.  A part on one wire has no such input: its line leaves trigger out,
+# and the pulse pulls line low and lets go of it, so that the reply begins with the pulse.
 [kind.line]
 ends = ["finish"]
 default_end = "finish"
@@ -19,7 +20,7 @@ identity = ["line"]
 
 [kind.line.parameters]
 line = { type = "pad", end = "release", pull = "up" }
-trigger = { type = "pad", end = "low" }
+trigger = { type = "pad", end = "low", optional = true }
 
 [kind.line.operations]
 

@@ -168,11 +168,12 @@ add_test(NAME rp2_wrong_role_refused COMMAND ${CMAKE_COMMAND}
 # The recorder of timed pulses over a model of its part of the chip, which executes the
 # driver's own program for the state machines.  Its seeds: a pulse that is short; a look
 # that comes late, one before the pad can have fallen, and one behind the turn's time;
-# the pad of the pulse listened to; the entries of the times that did not come left out;
-# a report before the last transfer has ended, one with the block left as it was, one
-# by an interrupt that stayed pending behind another turn, one of the count that was
-# asked for, and one of times that a full queue held up; an interrupt for each entry; a
-# block that each line sets up anew; and a turn that ended and grows old.
+# the pad of the pulse listened to; a line's own pad driven high, which the model of the
+# pad catches; the entries of the times that did not come left out; a report before the
+# last transfer has ended, one with the block left as it was, one by an interrupt that
+# stayed pending behind another turn, one of the count that was asked for, and one of times
+# that a full queue held up; an interrupt for each entry; a block that each line sets up
+# anew; and a turn that ended and grows old.
 #
 # The same recorder under the driver of the kind, held to the cases that every recorder is
 # (test_recorder_cases.c), with those of its seeds that the driver's contract forbids, each
@@ -204,16 +205,19 @@ function(smlm_rp2_recorder_cases name)
 endfunction()
 smlm_rp2_recorder_test(rp2_recorder)
 foreach(seed IN ITEMS SHORT_PULSE COARSE EARLY_LOOK LATE_CUT TRIGGER_RECORDED
-    NOT_FILLED EARLY_REPORT LEFT_RUNNING ANY_END COUNT_ASKED STALL_UNSEEN
+    DRIVES_HIGH NOT_FILLED EARLY_REPORT LEFT_RUNNING ANY_END COUNT_ASKED STALL_UNSEEN
     EACH_INTERRUPTS SET_UP_AGAIN ENDED_TURN_STANDS)
 	string(TOLOWER ${seed} name)
 	smlm_rp2_recorder_test(rp2_recorder_seed_${name} SMLM_RP2_SEED_${seed})
 	set_tests_properties(rp2_recorder_seed_${name} PROPERTIES WILL_FAIL ON)
 endforeach()
+set_tests_properties(rp2_recorder_seed_drives_high PROPERTIES WILL_FAIL OFF
+    PASS_REGULAR_EXPRESSION "FAIL.*driven_high")
 smlm_rp2_recorder_cases(rp2_recorder_cases)
 foreach(seed_case IN ITEMS SHORT_PULSE:exchange_and_answer
     COARSE:exchange_and_answer LATE_CUT:ends_at_its_time
-    TRIGGER_RECORDED:exchange_and_answer "EARLY_REPORT:at work behind the end"
+    TRIGGER_RECORDED:exchange_and_answer DRIVES_HIGH:exchange_and_answer
+    EARLY_LOOK:high_at_the_start "EARLY_REPORT:at work behind the end"
     "LEFT_RUNNING:at work behind the end" "ANY_END:a transfer that nothing ends"
     COUNT_ASKED:ends_at_its_time STALL_UNSEEN:loss_told)
 	string(REPLACE ":" ";" seed_case "${seed_case}")

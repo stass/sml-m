@@ -14,6 +14,7 @@ smlm_pulse_breach_name(smlm_pulse_breach_t breach)
 	static const char *const names[] = {
 		[PULSE_WIRE_HOLDS] = "PULSE_WIRE_HOLDS",
 		[PULSE_WRONG_PAD] = "PULSE_WRONG_PAD",
+		[PULSE_DRIVEN_HIGH] = "PULSE_DRIVEN_HIGH",
 		[PULSE_NOT_ALONE] = "PULSE_NOT_ALONE",
 		[PULSE_REPORTED_SOON] = "PULSE_REPORTED_SOON",
 	};
@@ -45,59 +46,85 @@ smlm_pulse_wire_line(const smlm_pulse_wire_t *wire, uint32_t pad)
 	return (line_of(wire->pads, pad));
 }
 
-void
-smlm_pulse_wire_let_go(smlm_pulse_wire_t *wire, uint32_t pad)
+bool
+smlm_pulse_wire_on_itself(const smlm_pulse_wire_t *wire, uint32_t line)
 {
-	const uint32_t line = line_of(wire->pads, pad);
-
-	if (line == PULSE_LINES)
-		breached(wire, PULSE_WRONG_PAD);
-	else
-		wire->let_go[line] = true;
+	return (wire->triggers[line] == wire->pads[line]);
 }
 
 static void
-rise(smlm_pulse_wire_t *wire, uint32_t line, uint64_t at)
+begin_pulse(smlm_pulse_wire_t *wire, uint32_t line, uint64_t at)
 {
 	for (uint32_t i = 0; i < PULSE_LINES; i++)
-		if (wire->levels[i] == PULSE_HIGH)
+		if (wire->plays_now[i])
 			breached(wire, PULSE_NOT_ALONE);
-	wire->rose[line] = at;
+	wire->plays_now[line] = true;
+	wire->began[line] = at;
 }
 
 static void
-fall(smlm_pulse_wire_t *wire, uint32_t line, uint64_t at)
+end_pulse(smlm_pulse_wire_t *wire, uint32_t line, uint64_t at)
 {
-	if (wire->levels[line] != PULSE_HIGH)
+	if (!wire->plays_now[line])
 		return;
 	if (wire->ready[line].signaled != 0)
 		breached(wire, PULSE_REPORTED_SOON);
+	wire->plays_now[line] = false;
 	wire->pulses[line]++;
-	wire->length[line] = (uint32_t)(at - wire->rose[line]);
+	wire->length[line] = (uint32_t)(at - wire->began[line]);
 }
 
 void
-smlm_pulse_wire_trigger(smlm_pulse_wire_t *wire, uint32_t pad, bool high,
-    uint64_t at)
+smlm_pulse_wire_set(smlm_pulse_wire_t *wire, uint32_t pad,
+    smlm_pulse_level_t level, uint64_t at)
 {
-	const uint32_t line = line_of(wire->triggers, pad);
+	const uint32_t heard = line_of(wire->pads, pad),
+	    played = line_of(wire->triggers, pad);
 
-	if (line == PULSE_LINES) {
+	if (heard < PULSE_LINES) {
+		wire->lines[heard] = level;
+		if (level == PULSE_HIGH)
+			breached(wire, PULSE_DRIVEN_HIGH);
+		else if (level == PULSE_LOW && played != heard)
+			breached(wire, PULSE_WRONG_PAD);
+	} else if (played == PULSE_LINES || level == PULSE_LET_GO) {
 		breached(wire, PULSE_WRONG_PAD);
-		return;
 	}
-	if (high)
-		rise(wire, line, at);
+	if (played == PULSE_LINES)
+		return;
+	wire->levels[played] = level;
+	if (level == (played == heard ? PULSE_LOW : PULSE_HIGH))
+		begin_pulse(wire, played, at);
 	else
-		fall(wire, line, at);
-	wire->levels[line] = high ? PULSE_HIGH : PULSE_LOW;
+		end_pulse(wire, played, at);
+}
+
+smlm_pulse_play_t
+smlm_pulse_wire_seen(const smlm_pulse_wire_t *wire, uint32_t line,
+    uint32_t pulse, const smlm_pulse_play_t *play)
+{
+	smlm_pulse_play_t seen = { .count = 0 };
+	bool high = play->high;
+	uint32_t i = 0;
+
+	if (pulse == 0 || !smlm_pulse_wire_on_itself(wire, line))
+		return (*play);
+	/* What the part does meanwhile is seen as far as it lasts. */
+	for (; i < play->count && play->at[i] <= pulse; i++)
+		high = !high;
+	if (high)
+		seen.at[seen.count++] = pulse;
+	for (; i < play->count && seen.count < PULSE_CHANGES_MOST; i++)
+		seen.at[seen.count++] = play->at[i];
+	return (seen);
 }
 
 bool
 smlm_pulse_wire_rests(const smlm_pulse_wire_t *wire)
 {
 	for (uint32_t line = 0; line < PULSE_LINES; line++)
-		if (!wire->let_go[line] || wire->levels[line] != PULSE_LOW)
+		if (wire->lines[line] != PULSE_LET_GO || wire->levels[line] !=
+		    (smlm_pulse_wire_on_itself(wire, line) ? PULSE_LET_GO : PULSE_LOW))
 			return (false);
 	return (true);
 }

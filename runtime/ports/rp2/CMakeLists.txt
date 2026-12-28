@@ -533,21 +533,26 @@ set_target_properties(rp2040_pwm rp2040_seed_high_one_off
     rp2040_seed_wave_at_once rp2040_seed_load_left_due PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The recorder of timed pulses by its entry in the Pico's table, held to what a state
-# machine of the other block samples from its pads, beside the board's SPI bus, with
-# the seeds of a pulse that is short, of a look that comes late, of a port that is
-# quiet while a turn's times are still written to their room, and of a turn that is never
-# reported, by which the port's feed forces the reset.
+# machine of the other block samples from its pads, beside the board's SPI bus: with
+# nothing wired, and over a wire from GP0 to GP1 too.  Its seeds, each with nothing wired:
+# a pulse that is short; a look that comes late; a line's own pad that is driven high; a
+# port that is quiet while a turn's times are still written to their room; and a turn that
+# is never reported, by which the port's feed forces the reset.
 set(recorder test_recorder.c recorder.c board_pico.c)
 smlm_rp2040_port_test(recorder "test_recorder.c;board_pico.c" engine)
+smlm_rp2040_port_test(recorder_wire "test_recorder.c;board_pico.c" engine
+    SMLM_RP2_RECORDER_WIRE)
 smlm_rp2040_port_test(seed_short_pulse "${recorder}" engine
     SMLM_RP2_SEED_SHORT_PULSE)
 smlm_rp2040_port_test(seed_coarse "${recorder}" engine SMLM_RP2_SEED_COARSE)
+smlm_rp2040_port_test(seed_drives_high "${recorder}" engine SMLM_RP2_SEED_DRIVES_HIGH)
 smlm_rp2040_port_test(seed_turn_cut "${recorder};clock.c" engine
     SMLM_RP2_SEED_TURN_CUT)
 smlm_rp2040_port_test(seed_pulse_never_reports "${recorder}" engine
     SMLM_RP2_SEED_TURN_NEVER_REPORTS)
-set_target_properties(rp2040_recorder rp2040_seed_short_pulse rp2040_seed_coarse
-    rp2040_seed_turn_cut rp2040_seed_pulse_never_reports PROPERTIES SMLM_ARENA_BYTES 98304)
+set_target_properties(rp2040_recorder rp2040_recorder_wire rp2040_seed_short_pulse
+    rp2040_seed_coarse rp2040_seed_drives_high rp2040_seed_turn_cut
+    rp2040_seed_pulse_never_reports PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The analog inputs, at the rails that the pads give themselves, with the seeds of
 # the converter's own count handed out, of another board's reference, of a wait

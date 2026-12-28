@@ -98,9 +98,8 @@ let knob_line =
 let sonar = [ ("main", [ device "Pulse.line" "sonar"; pin "lamp" ]) ]
 
 let sonar_line =
-  "write sonar = { at = \"NAME\", line = \"LINE\", trigger = \"TRIGGER\" }, where NAME is the name that \
-   the board prints beside it, such as D7 or I2C0, and LINE is such a name of the output pin that is \
-   wired to it, and TRIGGER is such a name of the output pin that is wired to it"
+  "write sonar = { at = \"NAME\", line = \"LINE\" }, where NAME is the name that the board prints beside \
+   it, such as D7 or I2C0, and LINE is such a name of the output pin that is wired to it"
 
 let process name =
   Printf.sprintf
@@ -178,6 +177,10 @@ let asks () =
   is "a timed line with its two pads" ~classes:sonar
     "sonar = { at = \"PULSES\", line = \"GP14\", trigger = \"GP15\" }\nlamp = \"GP16\""
     [ ("sonar", { device = "PULSES"; values = Container.[ Text "GP14"; Text "GP15" ]; end_policy = 1 });
+      ("lamp", released "GP16") ];
+  is "a timed line that pulses its own pad" ~classes:sonar
+    "sonar = { at = \"PULSES\", line = \"GP14\" }\nlamp = \"GP16\""
+    [ ("sonar", { device = "PULSES"; values = Container.[ Text "GP14"; Text "" ]; end_policy = 1 });
       ("lamp", released "GP16") ];
   let on_wire line trigger : Container.request =
     { device = "P"; values = [ Text line; Text trigger ]; end_policy = 1 }
@@ -257,9 +260,6 @@ let refusals =
        the two" );
     ( "a part without its select", Some dial, table "knob = \"SPI\"\nled = \"D5\"",
       "2:1: [devices] knob states no select, a parameter without a default of Spi.device: " ^ knob_line );
-    ( "a timed line without its trigger", Some sonar,
-      table "sonar = { at = \"PULSES\", line = \"GP14\" }\nlamp = \"GP16\"",
-      "2:1: [devices] sonar states no trigger, a parameter without a default of Pulse.line: " ^ sonar_line );
     ( "a timed line without the pad that it listens to", Some sonar,
       table "sonar = { at = \"PULSES\", trigger = \"GP15\" }\nlamp = \"GP16\"",
       "2:1: [devices] sonar states no line, a parameter without a default of Pulse.line: " ^ sonar_line );

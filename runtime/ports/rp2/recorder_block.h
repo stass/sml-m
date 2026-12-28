@@ -121,23 +121,24 @@ static inline uint32_t
 recorder_block_side(uint32_t pad)
 {
 	return (1u << PIO_SM0_PINCTRL_SIDESET_COUNT_LSB |
-	    1u << PIO_SM0_PINCTRL_SET_COUNT_LSB |
-	    pad << PIO_SM0_PINCTRL_SIDESET_BASE_LSB |
-	    pad << PIO_SM0_PINCTRL_SET_BASE_LSB);
+	    pad << PIO_SM0_PINCTRL_SIDESET_BASE_LSB);
 }
 
 /*
- * The pad is the block's from here on, with its rest: driven low, or let go.  A machine
- * that has played would write the pad with the side pin of its last line.
+ * The pad is the block's from here on, once the giver has executed two instructions that
+ * set its level and its direction.  The giver has no side pin, which each of the two would
+ * write as well, before what it sets; and a machine that has played would write the pad
+ * with the side pin of its last line.
  */
 static inline void
-recorder_block_give(uint32_t pad, bool driven)
+recorder_block_give(uint32_t pad, uint32_t level, uint32_t direction)
 {
 	pio_sm_hw_t *const machine = &RECORDER_BLOCK->sm[RECORDER_GIVER];
 
-	machine->pinctrl = recorder_block_side(pad);
-	machine->instr = SET(PINS, 0);
-	machine->instr = SET(DIRECTIONS, driven ? 1 : 0);
+	machine->pinctrl = 1u << PIO_SM0_PINCTRL_SET_COUNT_LSB |
+	    pad << PIO_SM0_PINCTRL_SET_BASE_LSB;
+	machine->instr = level;
+	machine->instr = direction;
 	io_bank0_hw->io[pad].ctrl =
 	    SMLM_CHIP_RECORDER_FUNCTION << IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
 }

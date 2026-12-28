@@ -97,7 +97,7 @@ configure(smlm_pulse_line_t *line, const turn_t *turn)
 	*line = (smlm_pulse_line_t){ .client = { .bus = &smlm_rp2_recorder_unit,
 	    .bytes = (uint8_t *)turn->times, .told = reported,
 	    .size = ROOM * sizeof(uint16_t), .part = turn->line.heard },
-	    .trigger = turn->line.played };
+	    .played = turn->line.played };
 	smlm_rp2_recorder_attach(line);
 }
 
@@ -186,7 +186,7 @@ check_end(smlm_unit_t *unit, const turn_t *turn, const guarded_t *room)
 	/* The pulse was stated in the first. */
 	for (uint32_t i = turn->count > 0 ? turn->count : 1; i < ROOM; i++)
 		SMLM_CHECK_EQ(unit, room->times[i], GUARD);
-	SMLM_CHECK(unit, !seen.pads[turn->line.heard].shorted);
+	SMLM_CHECK(unit, !seen.pads[turn->line.heard].driven_high);
 	SMLM_CHECK_EQ(unit, played->pulses, turn->pulse_us > 0);
 	if (turn->pulse_us > 0) {
 		const uint64_t least = (uint64_t)turn->pulse_us * US;

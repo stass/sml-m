@@ -1,0 +1,9 @@
+item(id: :hint_drops_stated_pad, title: "The line to write leaves out an optional pad that the file states", severity: :low) {
+  body(text: """
+    A line { at = "PULSES", trigger = "GP15" } without its line is refused, and the line to
+    write is { at = "NAME", line = "LINE" }: the hint shows the pads that must be stated. Whoever
+    wires a sonar and copies it loses the trigger, and the build then takes the line as one
+    that pulses its own pad, whose program finds no distance. The hint should show every
+    optional pad that the refused line states (compiler/lib/driver/device_table.ml).
+  """).
+}

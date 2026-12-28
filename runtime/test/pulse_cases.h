@@ -6,7 +6,7 @@
 
 /*
  * What every driver of a Pulse.line does, as cases that a test runs over two lines of
- * one recorder that it plays, each line with a trigger.  They reach the driver as the
+ * one recorder that it plays, each with a trigger or without.  They reach the driver as the
  * engine does, through the functions of its device, and look at its ready flags and at
  * the pads.  A recorder is held to the figures of the kind and no closer: a pulse may be
  * late in its end and a time off, each by the kind's slack.  One that cannot count the
@@ -63,7 +63,7 @@ typedef struct {
 	uint32_t	(*run)(const smlm_pulse_t *recorder, uint32_t seed);
 } smlm_pulse_case_t;
 
-enum { SMLM_PULSE_CASES = 16 };
+enum { SMLM_PULSE_CASES = 17 };
 
 extern const smlm_pulse_case_t smlm_pulse_cases[SMLM_PULSE_CASES];
 

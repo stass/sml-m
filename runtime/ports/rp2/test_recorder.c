@@ -6,12 +6,16 @@
 
 /*
  * The recorder of timed pulses on the board, by the entry of its table and the kind's
- * operations, with nothing wired to it (port_test.h).
+ * operations, with nothing wired to it (port_test.h), or, with SMLM_RP2_RECORDER_WIRE, a
+ * wire from GP0 to GP1 for one case more.
  * The first programmable I/O block, which the recorder leaves alone, has the other
  * side: one state machine samples the recorder's two pads into memory, so that every
  * time and every pulse is held to what was on the wire; and another plays a wire on
  * the pad that is listened to, from the moment at which the trigger rises.  On a line
- * that answers its own pulse the processor plays the part, by the pad's overrides.
+ * that pulses its own pad the processor plays the part: by the pad's overrides, which
+ * stand before all that the recorder does to it, or by the pad at the other end of a wire,
+ * so that two outputs share it, each of which pulls it low or lets go.  Of such a line's
+ * pad the test reads all the while what the chip drives it to, which is never high.
  *
  * The cases run with the recorder alone, with its handler delayed, and beside a strip's
  * frames, the SPI bus's rooms at its fastest clock, a console that writes and a DMA
@@ -52,8 +56,16 @@
  */
 enum { STRIP_PAD = 0, LINE = 2, TRIGGER = 3 };
 #define	SELECT		"GP17"
-#define	PRINTED_LINE	"GP2"
-#define	PRINTED_TRIGGER	"GP3"
+
+/* The wire of the one case that has one, which runs before the strip has its pad. */
+#ifdef SMLM_RP2_RECORDER_WIRE
+static const bool board_has_wire = true;
+#else
+static const bool board_has_wire = false;
+#endif
+enum { PART_PAD = STRIP_PAD, WIRED_LINE = 1 };
+static const char *const printed[] = { [WIRED_LINE] = "GP1", [LINE] = "GP2",
+	[TRIGGER] = "GP3" };
 
 /*
  * The machines past the color LEDs' and the channels past every driver's, and the
@@ -86,15 +98,21 @@ enum {
 };
 static_assert(SAMPLER_CHANNEL < NUM_DMA_CHANNELS, "channels for the test");
 
-/* A line's pads: the one that is listened to, and the pulse's, which may be the same. */
+/*
+ * A line's pads: the one that is listened to, the pulse's, which may be the same, and the
+ * one by which the processor plays the part of a line that pulses its own.
+ */
 typedef struct pads {
-	uint32_t	heard, played;
+	uint32_t	heard, played, part;
 } pads_t;
-static const pads_t answers_itself = { .heard = LINE, .played = LINE };
-static const pads_t has_trigger = { .heard = LINE, .played = TRIGGER };
+static const pads_t answers_itself = { .heard = LINE, .played = LINE, .part = LINE };
+static const pads_t has_trigger = { .heard = LINE, .played = TRIGGER, .part = LINE };
+static const pads_t has_wire = { .heard = WIRED_LINE, .played = WIRED_LINE,
+	.part = PART_PAD };
 
 static uint32_t samples[WORDS];
 static uint32_t cycles_of_sample;
+static uint32_t sampled = LINE;		/* the first of the two pads */
 
 /* The wire that the player plays, a word for each level: the level, then its cycles. */
 static uint32_t wire[2 * ROOM];
@@ -142,6 +160,9 @@ static struct {
 
 /* The sampler waited for its channel, so that samples are missing. */
 static bool sampler_waited;
+
+/* The chip drove a line's own pad high, against which a part that pulls low is a short. */
+static bool driven_high;
 
 static bool
 fail(const char *what, uint32_t value)
@@ -214,7 +235,7 @@ sampler_start(uint32_t us)
 	    SAMPLE << PIO_SM0_EXECCTRL_WRAP_BOTTOM_LSB;
 	machine->shiftctrl = PIO_SM0_SHIFTCTRL_AUTOPUSH_BITS |
 	    PIO_SM0_SHIFTCTRL_IN_SHIFTDIR_BITS;
-	machine->pinctrl = LINE << PIO_SM0_PINCTRL_IN_BASE_LSB;
+	machine->pinctrl = sampled << PIO_SM0_PINCTRL_IN_BASE_LSB;
 	machine_begin(SAMPLER, JUMP(SAMPLE));
 	channel->read_addr = (uint32_t)(uintptr_t)&pio0_hw->rxf[SAMPLER];
 	channel->write_addr = (uint32_t)(uintptr_t)samples;
@@ -440,52 +461,86 @@ work(uint32_t pass)
 
 /* ------------------------------------------------- the part that the processor plays */
 
-/* The part of a line that answers itself pulls its pad low, or lets it go. */
 static void
-part(bool pulls, uint32_t us)
+stay(uint32_t us)
 {
 	const uint64_t until = smlm_rp2_now_us() + us;
-	const uint32_t whose = io_bank0_hw->io[LINE].ctrl &
-	    IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS;
 
-	io_bank0_hw->io[LINE].ctrl = whose | (pulls ?
-	    IO_BANK0_GPIO0_CTRL_OUTOVER_VALUE_LOW <<
-	    IO_BANK0_GPIO0_CTRL_OUTOVER_LSB |
-	    IO_BANK0_GPIO0_CTRL_OEOVER_VALUE_ENABLE <<
-	    IO_BANK0_GPIO0_CTRL_OEOVER_LSB : 0);
 	while (smlm_rp2_now_us() < until)
 		continue;
 }
 
+/* The part of a line that pulses its own pad pulls the wire low, or lets it go. */
+static void
+part(const pads_t *pads, bool pulls, uint32_t us)
+{
+	if (pads->part == pads->heard) {
+		const uint32_t whose = io_bank0_hw->io[pads->part].ctrl &
+		    IO_BANK0_GPIO0_CTRL_FUNCSEL_BITS;
+
+		io_bank0_hw->io[pads->part].ctrl = whose | (pulls ?
+		    IO_BANK0_GPIO0_CTRL_OUTOVER_VALUE_LOW <<
+		    IO_BANK0_GPIO0_CTRL_OUTOVER_LSB |
+		    IO_BANK0_GPIO0_CTRL_OEOVER_VALUE_ENABLE <<
+		    IO_BANK0_GPIO0_CTRL_OEOVER_LSB : 0);
+	} else if (pulls) {
+		smlm_chip_drive_pad(pads->part);
+	} else {
+		smlm_chip_leave_pad(pads->part);
+	}
+	stay(us);
+}
+
+/* The level of a pad's wire. */
+static bool
+is_high(uint32_t pad)
+{
+	return ((sio_hw->gpio_in >> pad & 1u) != 0);
+}
+
+/* What the chip's own output does to a line's own pad, the part's pull included. */
+static void
+watch_drive(const pads_t *pads)
+{
+	const uint32_t both = IO_BANK0_GPIO0_STATUS_OUTTOPAD_BITS |
+	    IO_BANK0_GPIO0_STATUS_OETOPAD_BITS;
+
+	if (pads->played == pads->heard)
+		driven_high |= (io_bank0_hw->io[pads->heard].status & both) == both;
+}
+
 /* Waits until the line has the level, for as long as the pulse can take. */
 static bool
-becomes(bool high)
+becomes(const pads_t *pads, bool high)
 {
 	const uint64_t until = smlm_rp2_now_us() + EDGE_US;
 
-	while ((sio_hw->gpio_in >> LINE & 1u) != high)
+	while (is_high(pads->heard) != high) {
+		watch_drive(pads);
 		if (smlm_rp2_now_us() > until)
 			return (fail("no edge of the pulse, to", high));
+	}
 	return (true);
 }
 
-/* A sensor's 40 bits, behind the end of the pulse, with the low behind the last. */
+/* A sensor's 40 bits, behind the end of the pulse, with a low behind the last or none. */
 static bool
-sensor(void)
+sensor(const pads_t *pads, bool ends_low)
 {
 	const uint32_t bits[2] = { 0x8c02fd01, 0x8a000000 };
 
-	if (!becomes(false) || !becomes(true))
+	if (!becomes(pads, false) || !becomes(pads, true))
 		return (false);
-	part(false, 30);
-	part(true, 80);
-	part(false, 80);
+	part(pads, false, 30);
+	part(pads, true, 80);
+	part(pads, false, 80);
 	for (uint32_t i = 0; i < 40; i++) {
-		part(true, 50);
-		part(false, bits[i / 32] << i % 32 >> 31 != 0 ? 70 : 27);
+		part(pads, true, 50);
+		part(pads, false, bits[i / 32] << i % 32 >> 31 != 0 ? 70 : 27);
 	}
-	part(true, 50);
-	part(false, 0);
+	if (ends_low)
+		part(pads, true, 50);
+	part(pads, false, 0);
 	return (true);
 }
 
@@ -498,7 +553,7 @@ typedef struct play {
 	uint32_t	count;
 	uint32_t	masked_us;	/* the time from the start with no handler */
 	uint32_t	ends_us;	/* what the turn lasts, or 0 for its whole time */
-	bool		plays_part;	/* the processor answers as a sensor */
+	enum { SILENT, WHOLE, NO_LOW_BEHIND, HELD_LOW } part;	/* the processor's */
 	bool		blurred;	/* the wire changes faster than any look */
 } play_t;
 
@@ -507,7 +562,7 @@ static bool
 sample(uint32_t at, uint32_t pad)
 {
 	return ((samples[at / SAMPLES_IN_WORD] >>
-	    (at % SAMPLES_IN_WORD * 2 + pad - LINE) & 1u) != 0);
+	    (at % SAMPLES_IN_WORD * 2 + pad - sampled) & 1u) != 0);
 }
 
 /* The first sample from at on in which the pad has the level. */
@@ -536,7 +591,7 @@ most(uint32_t *kept, uint32_t value)
 static bool
 judge_pulse(const play_t *play, uint32_t from)
 {
-	const bool pulls = play->line.played == LINE;
+	const bool pulls = play->line.played == play->line.heard;
 	const uint32_t to = next(from, play->line.played, pulls);
 	const uint32_t got = ns_of(to - from), asked = play->pulse_us * 1000;
 	uint32_t longer;
@@ -560,11 +615,12 @@ static bool
 judge_times(const play_t *play, uint32_t from)
 {
 	const uint32_t within = SMLM_PULSE_TURN * 1000u / ns_of(1);
+	const uint32_t heard = play->line.heard;
 	uint32_t at = from, count = 0;
 	bool high = false;
 
 	for (; count < seen.reply.count; count++) {
-		const uint32_t to = next(at, LINE, !high);
+		const uint32_t to = next(at, heard, !high);
 		const uint32_t had = ns_of(to - at),
 		    got = room[count] * 1000u;
 		const uint32_t off = got > had ? got - had : had - got;
@@ -580,7 +636,7 @@ judge_times(const play_t *play, uint32_t from)
 		high = !high;
 	}
 	if (count < play->count && at < SAMPLES &&
-	    next(at, LINE, !high) + SLACK_NS / ns_of(1) + 1 < from + within)
+	    next(at, heard, !high) + SLACK_NS / ns_of(1) + 1 < from + within)
 		return (fail("a time left out, behind", count));
 	return (true);
 }
@@ -591,28 +647,22 @@ at_rest(void)
 	return ((pio1_hw->ctrl & PIO_CTRL_SM_ENABLE_BITS) == 0 &&
 	    pio1_hw->flevel == 0 && pio1_hw->irq == 0 && !recorder_block_carries() &&
 	    (nvic_hw->iser & 1u << PIO1_IRQ_0) == 0 &&
-	    (sio_hw->gpio_in >> TRIGGER & 1u) == 0);
+	    !is_high(TRIGGER));
 }
 
-/*
- * A line on these pads, as a load configures it; the kind has no line that pulses its
- * own pad, but its recorder does.
- */
+/* A line on these pads, as a load configures it, which states no trigger of its own. */
 static bool
 line_begin(pads_t pads)
 {
 	const uint32_t at = entry(SMLM_KINDS_KIND_Pulse_line, "PULSES");
-	int64_t parameters[SMLM_KINDS_PARAMETERS_Pulse_line] = {
+	const int64_t parameters[SMLM_KINDS_PARAMETERS_Pulse_line] = {
 		[SMLM_KINDS_PARAMETER_Pulse_line_line] =
-		    entry(SMLM_KINDS_KIND_Pin_output, PRINTED_LINE),
-		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
-		    entry(SMLM_KINDS_KIND_Pin_output, PRINTED_TRIGGER) };
+		    entry(SMLM_KINDS_KIND_Pin_output, printed[pads.heard]),
+		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = pads.played == pads.heard ?
+		    SMLM_NONE : entry(SMLM_KINDS_KIND_Pin_output, printed[pads.played]) };
 
 	if (at == smlm_board.device_count)
 		return (fail("a board without the recorder", at));
-	if (pads.played == pads.heard)
-		parameters[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
-		    parameters[SMLM_KINDS_PARAMETER_Pulse_line_line];
 	memset(&place, 0, sizeof(place));
 	place.before = place.behind = GUARD;
 	for (uint32_t i = 0; i < ROOM; i++)
@@ -674,7 +724,7 @@ judge_end(const play_t *play, uint32_t lasts, uint32_t took)
 	    (play->count < ROOM && room[play->count] != GUARD))
 		return (fail("written past the room", play->count));
 	/* The processor's part takes the time that it takes. */
-	if (play->masked_us > 0 || play->plays_part)
+	if (play->masked_us > 0 || play->part != SILENT)
 		return (true);
 	if (took + 5 < lasts || took > lasts + END_US)
 		return (fail("a turn's length at the report, us", took));
@@ -687,7 +737,7 @@ judge_end(const play_t *play, uint32_t lasts, uint32_t took)
  * between two looks, which the handler of the end is part of.
  */
 static uint64_t
-await_report(uint64_t began)
+await_report(const pads_t *pads, uint64_t began)
 {
 	uint32_t before = systick_hw->cvr;
 	bool told = false;
@@ -697,6 +747,7 @@ await_report(uint64_t began)
 
 		work(pass);
 		(void)sampler_runs();
+		watch_drive(pads);
 		if (!told && smlm_rp2_now_us() > began + NEVER_US)
 			told = !fail("a turn without an end", 0);
 		now = systick_hw->cvr;
@@ -716,11 +767,15 @@ played(const play_t *play)
 	uint32_t from;
 	bool answered = true;
 
+	driven_high = false;
 	if (!line_begin(play->line))
 		return (false);
+	watch_drive(&play->line);
 	/* The pad's pull-up has raised it by then. */
-	for (began = smlm_rp2_now_us(); smlm_rp2_now_us() < began + SETTLES_US;)
-		continue;
+	stay(SETTLES_US);
+	if (play->part == HELD_LOW)
+		part(&play->line, true, SETTLES_US);
+	sampled = play->line.heard;
 	if (wire_count > 0)
 		player_start();
 	seen.cycles = 0;
@@ -733,30 +788,39 @@ played(const play_t *play)
 		smlm_port_test_unmask();
 	if (!answered)
 		return (fail("an exchange refused", play->count));
-	if (play->plays_part)
-		answered = sensor();
+	if (play->part == WHOLE || play->part == NO_LOW_BEHIND)
+		answered = sensor(&play->line, play->part == WHOLE);
 	while (smlm_rp2_now_us() < began + play->masked_us)
 		(void)sampler_runs();
 	smlm_port_test_unmask();
-	at = await_report(began);
+	at = await_report(&play->line, began);
 	pulse_test_take();
 	while (sampler_runs())
 		work(0);
-	from = play->line.played == LINE ? next(0, LINE, false) :
-	    next(0, TRIGGER, true);
+	from = next(0, play->line.played, play->line.played != play->line.heard);
+	/* The pulse of a wire that is held low is not seen on it. */
+	if (play->part == HELD_LOW)
+		part(&play->line, false, 0);
+	/* Such a wire never falls, so that nothing else of the turn is as it should be. */
+	if (driven_high)
+		return (fail("a line's own pad driven high, the pulse", play->pulse_us));
 	return (answered && judge_end(play, lasts, (uint32_t)(at - began)) &&
-	    judge_pulse(play, from) &&
+	    (play->part == HELD_LOW || judge_pulse(play, from)) &&
 	    (play->blurred || judge_times(play, from)));
 }
 
 /* ------------------------------------------------------------------- the cases */
 
-/* A line that nothing is wired to answers its own pulse. */
+/*
+ * A line that nothing is wired to answers its own pulse, each of these whatever the others
+ * gave: what the chip drives the pad to is not read within the shortest.
+ */
 static bool
 alone(void)
 {
 	static const uint32_t pulses[] = { 1, 10, 100, 2000, 20000,
 	    SMLM_PULSE_LONGEST };
+	bool good = true;
 
 	wire_count = 0;
 	for (uint32_t i = 0; i < COUNT(pulses); i++) {
@@ -764,9 +828,9 @@ alone(void)
 		    .pulse_us = pulses[i], .count = ROOM };
 
 		if (!played(&play) || seen.reply.count != 1)
-			return (fail("a line alone, the pulse", pulses[i]));
+			good = fail("a line alone, the pulse", pulses[i]);
 	}
-	return (true);
+	return (good);
 }
 
 /* The echo of a distance, and one still under way at the trigger. */
@@ -861,15 +925,42 @@ restless(uint32_t masked_us)
 	return (true);
 }
 
+/*
+ * A sensor on the line's one wire: its whole answer; the same without the low behind the
+ * last bit, whose time is then missing; and one that holds the wire low for good, of which
+ * the reply has no time.
+ */
 static bool
-sensor_answers(void)
+sensor_answers(const pads_t *line)
 {
-	const play_t play = { .line = answers_itself, .pulse_us = 2000,
-	    .count = ROOM, .ends_us = 10000, .plays_part = true };
+	const play_t plays[] = {
+		{ .line = *line, .pulse_us = 2000, .count = ROOM, .ends_us = 10000,
+		    .part = WHOLE },
+		{ .line = *line, .pulse_us = 2000, .count = ROOM,
+		    .part = NO_LOW_BEHIND },
+		{ .line = *line, .pulse_us = 2000, .count = ROOM, .part = HELD_LOW },
+	};
+	static const uint32_t counts[COUNT(plays)] = { ROOM, ROOM - 1, 0 };
 
 	wire_count = 0;
-	return ((played(&play) && seen.reply.count == ROOM) ||
-	    fail("a sensor's answer", seen.reply.count));
+	for (uint32_t i = 0; i < COUNT(plays); i++)
+		if (!played(&plays[i]) || seen.reply.count != counts[i])
+			return (fail("a sensor's answer", seen.reply.count));
+	return (true);
+}
+
+/* Whether the part's pad takes the line's low with it and lets it rise. */
+static bool
+wire_is_there(void)
+{
+	bool fell;
+
+	recorder_block_rest(PART_PAD, false);
+	recorder_block_rest(WIRED_LINE, false);
+	part(&has_wire, true, SETTLES_US);
+	fell = !is_high(WIRED_LINE);
+	part(&has_wire, false, SETTLES_US);
+	return (fell && is_high(WIRED_LINE));
 }
 
 /*
@@ -937,7 +1028,7 @@ hold(uint32_t number, uint32_t masked_us)
 	case ALONE:
 		return (alone());
 	case SENSOR:
-		return (sensor_answers());
+		return (sensor_answers(&answers_itself));
 	case ECHO:
 		return (echo(masked_us));
 	case STRETCHES:
@@ -1031,6 +1122,15 @@ every(const char *when, uint32_t first, uint32_t masked_us, uint32_t rounds)
 	return (good);
 }
 
+/* The sensor again on a pad of its own, so that two outputs share the wire. */
+static bool
+sensor_on_a_wire(void)
+{
+	forget_figures();
+	return (say("", "a sensor on another pad", wire_is_there() ?
+	    sensor_answers(&has_wire) : fail("no wire from GP0 to GP1", 0)));
+}
+
 static bool
 beside_others(void)
 {
@@ -1059,6 +1159,8 @@ smlm_port_test_run(void)
 	systick_hw->csr = M0PLUS_SYST_CSR_CLKSOURCE_BITS |
 	    M0PLUS_SYST_CSR_ENABLE_BITS;
 	good = every("", ALONE, 0, 1);
+	if (board_has_wire)
+		good = sensor_on_a_wire() && good;
 	/* Behind the end of every turn, the longest ones' by a few milliseconds. */
 	good = every("a late handler: ", ECHO, 70000, 1) && good;
 	good = beside_others() && good;

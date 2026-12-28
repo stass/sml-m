@@ -523,30 +523,39 @@ test_i2c_bus(smlm_unit_t *unit)
 	    "part of the chip with I2C, which this app itself uses (red)") == 0);
 }
 
-/* A line of timed pulses with a trigger, on two pads that the board's table admits. */
-static const smlm_sample_need_t pulse_line = {
-	.field = "sonar", .asked = "PULSES",
-	.end = SMLM_KINDS_END_Pulse_line_finish,
-	.values = (const int64_t[]){
-		[SMLM_KINDS_PARAMETER_Pulse_line_line] =
-		    SMLM_SAMPLE_STRING(sizeof(FIRST) - 1),
-		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
-		    SMLM_SAMPLE_STRING(sizeof(SECOND) - 1) },
-	.value_count = SMLM_KINDS_PARAMETERS_Pulse_line,
-	.strings = (const uint8_t *)(FIRST SECOND),
-	.strings_bytes = sizeof(FIRST SECOND) - 1
-};
+/*
+ * A line of timed pulses with a trigger, on two pads that the board's table admits, and
+ * one that pulses its own pad.
+ */
+#define	PULSE_LINE(trigger)						\
+	{ .field = "sonar", .asked = "PULSES",				\
+	    .end = SMLM_KINDS_END_Pulse_line_finish,			\
+	    .values = (const int64_t[]){				\
+		[SMLM_KINDS_PARAMETER_Pulse_line_line] =		\
+		    SMLM_SAMPLE_STRING(sizeof(FIRST) - 1),		\
+		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =		\
+		    SMLM_SAMPLE_STRING(sizeof(trigger) - 1) },		\
+	    .value_count = SMLM_KINDS_PARAMETERS_Pulse_line,		\
+	    .strings = (const uint8_t *)(FIRST trigger),		\
+	    .strings_bytes = sizeof(FIRST trigger) - 1 }
+static const smlm_sample_need_t pulse_lines[] = { PULSE_LINE(SECOND),
+	PULSE_LINE("") };
 
+/* The start hands each line's pads to the driver, which finds them in the table. */
 static void
 test_pulse_line(smlm_unit_t *unit)
 {
 	static const uint32_t kind = SMLM_KINDS_KIND_Pulse_line;
-	smlm_place_host_t h = { .taken = 0 };
 
-	smlm_place_open(unit, &h, &BOARD);
-	smlm_place_load(unit, &h, &(smlm_place_lines_t){ .needs = &pulse_line,
-	    .kinds = &kind }, 1);
-	free(h.normal);
+	for (uint32_t i = 0; i < sizeof(pulse_lines) / sizeof(pulse_lines[0]); i++) {
+		smlm_place_host_t h = { .taken = 0 };
+
+		smlm_place_open(unit, &h, &BOARD);
+		smlm_place_load(unit, &h, &(smlm_place_lines_t){
+		    .needs = &pulse_lines[i], .kinds = &kind }, 1);
+		SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+		free(h.normal);
+	}
 }
 
 static const smlm_unit_case_t cases[] = {

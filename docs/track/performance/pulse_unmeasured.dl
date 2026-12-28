@@ -40,6 +40,16 @@ item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not met a r
     (the same record at 764734a); the four seeds failed as they should, the one that never
     reports by the port's reset; SPI over its wire passed too, and the example sonar said
     "nothing in range" with no part joined. To do: a real part, and the RP2350's recorder.
+    A line without a trigger has run by the recorder alone, never by the kind. The same
+    firmware now states such a line, and with nothing wired plays a sensor's answer on it by
+    the pad's own overrides, with the low behind the last bit and without, and a wire that is
+    held low; rp2040_recorder_wire, for a board with GP0 wired to GP1, plays the same from GP0
+    too, so that two outputs share a wire. All the while they read what the chip drives the pad
+    to, which must never be high; rp2040_seed_drives_high, which drives it so, runs only with
+    nothing wired to GP2.
+    To do by hand: a resistor of 1 kOhm or so from the line's pad to ground, whose reply has
+    no time. It is the one case in which the pull-up meets a load that no pad of the chip
+    makes, and a pad that was held high at rest would show in it as a high stretch.
     The bytes that every program pays stand with the idea pulse_sram_on_rp2040. A program that
     names a line pays its place besides, 232 bytes with the unit's slot and the room.
   """).

@@ -515,7 +515,7 @@ static const smlm_range_t spi_admits[SMLM_KINDS_PARAMETERS_Spi_device] = {
 
 /*
  * A line of pulses here: its pads are entries behind all others, whatever its line
- * of the project file names.
+ * of the project file names, and it has a trigger where that states one.
  */
 static int64_t pulse_values[SMLM_KINDS_PARAMETERS_Pulse_line];
 static const smlm_range_t pulse_admits[SMLM_KINDS_PARAMETERS_Pulse_line] = {
@@ -592,6 +592,19 @@ is_the_sensor(const smlm_need_t *need, uint32_t kind)
 	    RUNNER_SENSOR_ADDRESS);
 }
 
+/* Whether the need's line of pulses states a trigger, whose name then has bytes. */
+static bool
+states_trigger(const smlm_need_t *need)
+{
+	smlm_request_t request;
+
+	return (smlm_request_of(need, &request) &&
+	    request.value_count == SMLM_KINDS_PARAMETERS_Pulse_line &&
+	    (uint32_t)smlm_load_le(request.values + SMLM_IMAGE_REQUEST_VALUE_SIZE *
+	    SMLM_KINDS_PARAMETER_Pulse_line_trigger,
+	    SMLM_IMAGE_REQUEST_VALUE_SIZE) != 0);
+}
+
 static uint32_t
 class_needs(const smlm_sections_t *sections, uint32_t index)
 {
@@ -652,7 +665,8 @@ add_pads(runner_devices_t *d, uint32_t at)
 	pads[TRIGGER].unit = TRIGGER_UNIT;
 	spi_values[SMLM_KINDS_PARAMETER_Spi_device_select] = at + SELECT;
 	pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_line] = at + LISTENED;
-	pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = at + TRIGGER;
+	if (pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_trigger] != SMLM_NONE)
+		pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = at + TRIGGER;
 }
 
 /* The kind of a line of pulses, its pads being of this table's pins. */
@@ -766,9 +780,13 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				d->bindings[at].parameters = sensor_values;
 			}
 			if (of == PULSE_LINE) {
+				const bool has_trigger = states_trigger(&need);
+
 				d->devices[at].reset = runner_pulse_reset;
-				d->devices[at].state =
-				    runner_pulse_of(&d->states[at]);
+				d->devices[at].state = runner_pulse_of(
+				    &d->states[at], has_trigger);
+				pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
+				    has_trigger ? 0 : SMLM_NONE;
 			}
 			at++;
 		}

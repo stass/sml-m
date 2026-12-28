@@ -7,7 +7,8 @@
 /*
  * A recorder of timed pulses in the table of a board, under the engine: a program that
  * names no line has no byte for it, one that names a line has the storage of that one
- * place, and the driver is handed the line with both of its pads.
+ * place, and the driver is handed the line with both of its pads, or with its own alone,
+ * which is then the only one that it holds.
  */
 
 #include <stdlib.h>
@@ -119,7 +120,7 @@ static const smlm_board_t without_recorder = { .devices = entries,
 
 /* ----------------------------------------------------------- an app's lines */
 
-/* The pads' names stand one behind the other, the line's first. */
+/* The pads' names stand one behind the other, the line's first; one left out is empty. */
 #define	ASK_LINE(name, line, trigger)					\
 	{ .field = (name), .asked = "PULSES",				\
 	    .end = SMLM_KINDS_END_Pulse_line_finish,			\
@@ -137,9 +138,12 @@ static_assert(SMLM_KINDS_PARAMETER_Pulse_line_line <
 static const smlm_sample_need_t needs[] = {
 	{ .field = "led", .asked = "LED",
 	    .end = SMLM_KINDS_END_Pin_output_low },
-	ASK_LINE("sonar", "GP14", "GP15"), ASK_LINE("other", "GP17", "GP18") };
+	ASK_LINE("sonar", "GP14", "GP15"), ASK_LINE("climate", "GP17", ""),
+	{ .field = "lamp", .asked = "GP18",
+	    .end = SMLM_KINDS_END_Pin_output_low } };
 static const uint32_t kinds[COUNT(needs)] = { SMLM_KINDS_KIND_Pin_output,
-	SMLM_KINDS_KIND_Pulse_line, SMLM_KINDS_KIND_Pulse_line };
+	SMLM_KINDS_KIND_Pulse_line, SMLM_KINDS_KIND_Pulse_line,
+	SMLM_KINDS_KIND_Pin_output };
 static const smlm_place_lines_t lines = { .needs = needs, .kinds = kinds };
 
 /* The recorder is new, with none of its lines attached. */
@@ -178,17 +182,21 @@ test_line_takes_its_place(smlm_unit_t *unit)
 	renew();
 	SMLM_CHECK_EQ(unit, sizeof(smlm_pulse_line_t),
 	    (state + align - 1) / align * align);
-	smlm_place_each_takes_one(unit, &with_recorder, &lines, COUNT(needs),
+	/* The lamp behind the lines takes none. */
+	smlm_place_each_takes_one(unit, &with_recorder, &lines, COUNT(needs) - 1,
 	    SMLM_KINDS_PARAMETERS_Pulse_line, sizeof(smlm_pulse_line_t));
 }
 
-/* Each line is configured with the entries of its own two pads as outputs. */
+/*
+ * Each line is configured with the entries of its own pads as outputs, the one that states
+ * no trigger with its own in the place of both; every other pad is there for the lamp.
+ */
 static void
 test_line_as_the_file_states(smlm_unit_t *unit)
 {
 	static const struct {
-		uint32_t	line, trigger;
-	} stated[] = { { GP14, GP15 }, { GP17, GP18 } };
+		uint32_t	line, played;
+	} stated[] = { { GP14, GP15 }, { GP17, GP17 } };
 	smlm_place_host_t h;
 
 	renew();
@@ -201,7 +209,7 @@ test_line_as_the_file_states(smlm_unit_t *unit)
 		const smlm_pulse_line_t *line = attached[i];
 
 		SMLM_CHECK_EQ(unit, line->client.part, stated[i].line);
-		SMLM_CHECK_EQ(unit, line->trigger, stated[i].trigger);
+		SMLM_CHECK_EQ(unit, line->played, stated[i].played);
 		SMLM_CHECK_EQ(unit, line->client.size, 168);
 		SMLM_CHECK(unit, line->client.ready == &ready[i]);
 	}

@@ -130,7 +130,7 @@ move(uint32_t number, bool directions, bool value)
 		pad->high = value;
 	if (!pad->given)
 		return;
-	seen->shorted |= pad->driven && pad->high && !pad->low_at_rest;
+	seen->driven_high |= pad->driven && pad->high;
 	moved = pad->low_at_rest ? pad->driven && pad->high : pad->driven;
 	if (moved == pad->moved)
 		return;
@@ -144,6 +144,10 @@ move(uint32_t number, bool directions, bool value)
 	}
 }
 
+/*
+ * What the wire at a pad is.  The one of a line has two sides that pull it low, the block
+ * and the part, and is high once neither does.
+ */
 static bool
 level(uint32_t number)
 {
@@ -155,6 +159,8 @@ level(uint32_t number)
 		return (pad->moved);
 	if (recorder_model.part_pulls(number, now))
 		return (false);
+	if (pad->driven && pad->high)
+		return (true);
 	if (pad->moved)
 		return (now < pad->since + FALL_NS);
 	return (pad->since == 0 || now >= pad->since + RISE_NS);
@@ -486,16 +492,29 @@ recorder_block_take(uint32_t line, uint32_t side)
 		chip.pads[i].since = 0;
 }
 
-/* The third machine writes the pad's level and direction, whatever the others do. */
+/* One of the third machine's instructions, a set of the pad, whatever the others do. */
+static void
+set(pad_t *pad, uint32_t word)
+{
+	const uint32_t to = word >> 5 & 7;
+
+	require(word >> 13 == 7 && (word & 0x1f1e) == 0 && (to == 0 || to == 4),
+	    "a pad given by another instruction");
+	if (to == 0)
+		pad->high = (word & 1) != 0;
+	else
+		pad->driven = (word & 1) != 0;
+}
+
 void
-recorder_block_give(uint32_t number, bool driven)
+recorder_block_give(uint32_t number, uint32_t level, uint32_t direction)
 {
 	pad_t *const pad = &chip.pads[number];
 
-	require(pad->configured && pad->low_at_rest == driven,
-	    "a pad that the block takes over from its rest");
-	pad->high = false;
-	pad->driven = driven;
+	require(pad->configured, "a pad that nobody configured, given to the block");
+	set(pad, level);
+	set(pad, direction);
+	require(pad->driven == pad->low_at_rest, "a pad given in another state than its rest");
 	pad->given = true;
 }
 

@@ -36,7 +36,9 @@ enum {
 #define	NOT_YET	((uint64_t)1 << 62)
 
 static const uint32_t pads[PULSE_LINES] = { 9, 4 };
-static const uint32_t triggers[PULSE_LINES] = { 2, 7 };
+/* The lines' triggers in each wiring; the second has a line that pulses its own pad. */
+static const uint32_t wirings[][PULSE_LINES] = { { 2, 7 }, { 9, 7 } };
+static const uint32_t *triggers = wirings[0];
 
 /* The recorder's entry, as a board's table has it. */
 enum { SMLM_RP2_UNIT_PULSES };
@@ -56,8 +58,8 @@ static struct {
 	uint32_t		 line;	/* the place of its line */
 	uint64_t		 began;	/* in microseconds of the test */
 	uint64_t		 ended;	/* in nanoseconds of the turn, or 0 */
-	bool			 rose;	/* the wire was told so of the trigger */
-	bool			 fell;
+	bool			 pulsed;	/* the wire was told so of the pad */
+	bool			 rested;
 	uint32_t		 lasted;	/* the last turn, in microseconds */
 	uint32_t		 reports;
 } work;
@@ -74,23 +76,30 @@ must(bool holds, const char *what)
 
 /* ------------------------------------------------------- what the recorder does */
 
-/* Tells the wire what the block has done to the trigger since the last time. */
+/* Whether the line has a trigger of its own. */
+static bool
+has_trigger(uint32_t line)
+{
+	return (triggers[line] != pads[line]);
+}
+
+/* Tells the wire what the block has done to the pulse's pad since the last time. */
 static void
 tell_wire(void)
 {
-	const uint32_t trigger = triggers[work.line];
-	const recorder_pad_t *const seen = &recorder_model.pads[trigger];
+	const uint32_t pad = triggers[work.line];
+	const recorder_pad_t *const seen = &recorder_model.pads[pad];
 
 	must(seen->pulses <= 1, "two pulses in a turn");
-	if (seen->pulses == 1 && !work.rose) {
-		work.rose = true;
-		smlm_pulse_wire_trigger(&wire, trigger, true,
-		    work.began + seen->from / US);
+	if (seen->pulses == 1 && !work.pulsed) {
+		work.pulsed = true;
+		smlm_pulse_wire_set(&wire, pad, seen->driven_high ? PULSE_HIGH :
+		    PULSE_LOW, work.began + seen->from / US);
 	}
-	if (work.rose && !work.fell && seen->to > seen->from) {
-		work.fell = true;
-		smlm_pulse_wire_trigger(&wire, trigger, false,
-		    work.began + seen->to / US);
+	if (work.pulsed && !work.rested && seen->to > seen->from) {
+		work.rested = true;
+		smlm_pulse_wire_set(&wire, pad, has_trigger(work.line) ? PULSE_LOW :
+		    PULSE_LET_GO, work.began + seen->to / US);
 	}
 }
 
@@ -103,7 +112,8 @@ turn_ends(void)
 	must(work.ended != 0, "an end in the middle of a turn");
 	tell_wire();
 	must(recorder_model_settled() && recorder_model_rests(pads[work.line], false) &&
-	    recorder_model_rests(triggers[work.line], true), "at work behind the end");
+	    recorder_model_rests(triggers[work.line], has_trigger(work.line)),
+	    "at work behind the end");
 	work.lasted = (uint32_t)(work.ended / US);
 	work.began += now / US + 1;
 	work.on = false;
@@ -120,7 +130,7 @@ turn_begins(void)
 	while (&places[work.line].line.client != smlm_rp2_recorder_unit.first)
 		work.line++;
 	work.ended = 0;
-	work.rose = work.fell = false;
+	work.pulsed = work.rested = false;
 	recorder_model.handler_ns = NOT_YET;
 }
 
@@ -245,21 +255,22 @@ renew(void)
 	recorder_model.carry_ns = CARRY_NS;
 	wire = (smlm_pulse_wire_t){ .ready = smlm_rp2_recorder_ready };
 	memcpy(wire.pads, pads, sizeof(pads));
-	memcpy(wire.triggers, triggers, sizeof(triggers));
+	memcpy(wire.triggers, triggers, sizeof(wire.triggers));
 	memset(places, GUARD_BYTE, sizeof(places));
 	for (uint32_t i = 0; i < PULSE_LINES; i++) {
 		const int64_t values[SMLM_KINDS_PARAMETERS_Pulse_line] = {
 			[SMLM_KINDS_PARAMETER_Pulse_line_line] = pads[i],
-			[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = triggers[i],
+			[SMLM_KINDS_PARAMETER_Pulse_line_trigger] =
+			    has_trigger(i) ? triggers[i] : SMLM_NONE,
 		};
 
 		memset(&places[i].line, 0, sizeof(places[i].line));
 		recorders->configure(recorders->state, &smlm_rp2_recorder_ready[i],
 		    &places[i].line, values, NULL, SMLM_KINDS_END_Pulse_line_finish);
 		if (recorder_model_rests(pads[i], false))
-			smlm_pulse_wire_let_go(&wire, pads[i]);
-		if (recorder_model_rests(triggers[i], true))
-			smlm_pulse_wire_trigger(&wire, triggers[i], false, work.began);
+			smlm_pulse_wire_set(&wire, pads[i], PULSE_LET_GO, work.began);
+		if (has_trigger(i) && recorder_model_rests(triggers[i], true))
+			smlm_pulse_wire_set(&wire, triggers[i], PULSE_LOW, work.began);
 	}
 }
 
@@ -276,7 +287,7 @@ guards_stand(void)
 }
 
 static void
-test_cases(smlm_unit_t *unit)
+run_wired(smlm_unit_t *unit)
 {
 	const smlm_pulse_t under_test = { .device = recorders,
 	    .lines = { &places[0].line, &places[1].line }, .wire = &wire,
@@ -300,6 +311,15 @@ test_cases(smlm_unit_t *unit)
 			SMLM_CHECK_EQ(unit, line, 0);
 			SMLM_CHECK(unit, guards_stand());
 		}
+	}
+}
+
+static void
+test_cases(smlm_unit_t *unit)
+{
+	for (uint32_t i = 0; i < sizeof(wirings) / sizeof(wirings[0]); i++) {
+		triggers = wirings[i];
+		run_wired(unit);
 	}
 }
 

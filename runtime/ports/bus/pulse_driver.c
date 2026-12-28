@@ -34,6 +34,8 @@ smlm_pulse_configure(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	const smlm_pulse_recorder_t *recorder = state;
+	const uint32_t trigger = (uint32_t)
+	    parameters[SMLM_KINDS_PARAMETER_Pulse_line_trigger];
 	smlm_pulse_line_t *line = storage;
 
 	(void)strings;
@@ -48,12 +50,16 @@ smlm_pulse_configure(void *state, smlm_ready_t *ready, void *storage,
 	line->client.size = sizeof(line->room);
 	line->client.part = (uint32_t)
 	    parameters[SMLM_KINDS_PARAMETER_Pulse_line_line];
-	line->trigger = (uint32_t)
-	    parameters[SMLM_KINDS_PARAMETER_Pulse_line_trigger];
+#ifndef SMLM_PULSE_SEED_NONE_HANDED_ON
+	line->played = trigger == SMLM_NONE ? line->client.part : trigger;
+#else
+	/* Seeded fault: a pad that the line leaves out is handed on as an entry's place. */
+	line->played = trigger;
+#endif
 #ifdef SMLM_PULSE_SEED_PADS_EXCHANGED
 	/* Seeded fault: the pulse goes to the pad that is listened to. */
-	line->client.part = line->trigger;
-	line->trigger = (uint32_t)
+	line->client.part = line->played;
+	line->played = (uint32_t)
 	    parameters[SMLM_KINDS_PARAMETER_Pulse_line_line];
 #endif
 	recorder->attach(line);

@@ -36,14 +36,15 @@ enum {
 
 /*
  * A line as the project file states it.  A start is handed its client, which is its
- * first member.  The client's part is the line's pad, and trigger the pad of the part's
- * input, each by its entry's place in the board's table; a recorder's attach may write
- * what its start needs over the two, which nothing else reads behind it.  The client's
- * bytes are the room's, in which a time has its low byte first.
+ * first member.  The client's part is the line's pad, and played the pad that its pulse
+ * is played on: the trigger, or the line's own where the file states no trigger.  Each is
+ * an entry's place in the board's table, whatever the file leaves out.  A recorder's
+ * attach may write what its start needs over the two, which nothing else reads behind it.
+ * The client's bytes are the room's, in which a time has its low byte first.
  */
 typedef struct smlm_pulse_line {
 	smlm_bus_client_t	client;
-	uint32_t		trigger;
+	uint32_t		played;
 	uint16_t		room[SMLM_PULSE_TIMES];
 } smlm_pulse_line_t;
 
@@ -51,7 +52,7 @@ typedef struct smlm_pulse_line {
  * A recorder, the state of its entry in the board's table: the unit that its lines
  * share, and what brings a line's pads to rest.  attach is called once for each line,
  * when the line is configured, before any start: it lets the line's pad go with its
- * pull up and its input on, and drives the trigger low.
+ * pull up and its input on, and drives the trigger low, where there is one.
  */
 typedef struct smlm_pulse_recorder {
 	smlm_bus_t	*unit;
@@ -64,10 +65,13 @@ typedef struct smlm_pulse_recorder {
  * and its unit is SMLM_BUS_UNTIMED.
  *
  * A start is one turn.  The trigger goes high for smlm_pulse_length microseconds, never
- * for less and at most the slack longer, and does not move for 0.  From the moment at
- * which that begins the line's pad is listened to, and how long it was low, high, low
- * and so on goes into the line's room, each time once its stretch has ended.  The first
- * time is always that of a low stretch, and is 0 where the pad was high then.  The
+ * for less and at most the slack longer, and does not move for 0.  A line that has none
+ * pulls its own pad low for as long and then lets go of it.  It never drives that pad
+ * high: the part pulls the same wire low, and two outputs at two levels can harm both.
+ * From the moment at which the pulse begins the line's pad is listened to, and how long
+ * it was low, high, low and so on goes into the line's room, each time once its stretch
+ * has ended.  The first time is always that of a low stretch, and is 0 where the pad was
+ * high then; a pad that the pulse itself pulls low has fallen before it is looked at.  The
  * recording ends with smlm_pulse_asked times, or with the turn's time, counted from
  * that moment, whichever is first; the stretch under way then is no time of the reply.
  * The turn ends when the recording has ended and the pulse is over.  A recorder that
@@ -82,7 +86,7 @@ typedef struct smlm_pulse_recorder {
  *
  * The room is the recorder's from the start to the report, and it writes there alone,
  * at most the times asked for.  It reads the pulse before it writes.  At the report
- * nothing can write there any more, the trigger is low, and an interrupt that is still
+ * nothing can write there any more, the pads are at rest, and an interrupt that is still
  * pending is not taken for the end of the next line's turn, which may start inside it.
  * A holder that ends changes none of this: the turn runs to its report, whose times
  * nobody gets, and the pads stay as attach left them.  So a host that gives an engine

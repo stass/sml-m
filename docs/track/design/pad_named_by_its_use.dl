@@ -1,9 +1,9 @@
 item(id: :pad_named_by_its_use, title: "The build says the same of both pads of a timed line", severity: :low) {
   body(text: """
-    A line of a project file without its trigger is refused with the line to write, in which
+    A line of a project file whose trigger is refused is told the line to write, in which
     "LINE is such a name of the output pin that is wired to it, and TRIGGER is such a name of
-    the output pin that is wired to it". Whoever wires a sonar does not learn from it which of
-    the two pads goes to the echo. The declaration knows: a pad with a pull is one that the
+    the output pin that is wired to it, or leave trigger out where the part has no such wire".
+    Whoever wires a sonar does not learn from it which of the two pads goes to the echo. The declaration knows: a pad with a pull is one that the
     driver also reads. "The pin that listens to it" and "the pin that drives it" would say so,
     for every kind (compiler/lib/driver, Project_needs).
   """).

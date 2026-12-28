@@ -33,7 +33,7 @@ bool	recorder_block_is_set_up(void);
 void	recorder_block_set_up(const uint16_t program[], uint32_t words,
 	    uint32_t cycles, uint32_t listener, uint32_t player);
 uint32_t recorder_block_side(uint32_t pad);
-void	recorder_block_give(uint32_t pad, bool driven);
+void	recorder_block_give(uint32_t pad, uint32_t level, uint32_t direction);
 uint32_t recorder_block_line(uint32_t pad, bool directions, uint32_t end,
 	    uint32_t beginning);
 void	recorder_block_take(uint32_t line, uint32_t side);
@@ -54,7 +54,7 @@ typedef struct recorder_pad {
 	uint32_t	pulses;		/* how often the block moved it from its rest */
 	uint64_t	from;		/* the last of these */
 	uint64_t	to;
-	bool		shorted;	/* driven high though a part may pull it low */
+	bool		driven_high;	/* a short where a part pulls it low */
 } recorder_pad_t;
 
 /*
@@ -98,7 +98,8 @@ bool	recorder_model_stood_still(void);
 bool	recorder_model_settled(void);
 
 /*
- * Whether the pad is at rest: let go with its pull-up on, or driven low, as stated.
+ * Whether the pad is at rest: let go with its pull-up on, or driven low, as stated.  The
+ * block would drive neither high.
  */
 bool	recorder_model_rests(uint32_t pad, bool driven);
 

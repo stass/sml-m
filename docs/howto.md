@@ -61,7 +61,7 @@ M0 in progress (repo + skeletons). Today:
   firmware -> the port's feed forces the reset. Open owner
   q: `spi_parts_unverified`.
 * Timed pulses (design 43, plan W3; the entry `PULSES` on every RP2040 + RP2350 board, the micro:bit, the Dongle + the nRF54L15-PDK; library `hcsr04`): kind `Pulse.line`
-  (`basis/kinds/pulse.toml`; `trigger` stated by every line until W3.6 + W3.7) over the
+  (`basis/kinds/pulse.toml`; without `trigger` a line pulses its own pad, one wire) over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
   `pulse` us (<= 65,531), then up to `count` (<= 84) times back; `Pulse.answer` = a
   take of u16le microseconds, the line's pad low, high, low in turn from the pulse's
@@ -69,19 +69,22 @@ M0 in progress (repo + skeletons). Today:
   no abort, `finish`; all of a turn settled before its report, in which the next may
   start. Pads `line` (pull up; pulled low or let go, read throughout; input + output
   entries, both among those a request may name) + `trigger` (driven high for the
-  pulse; may be left out); both rules in design 13, not in `spec/image`/`spec/budget`
-  yet. Parts = libraries `hcsr04`, `dht22`, `dht11`, which take + drop an outcome left
+  pulse; may be left out); both rules in design 13 + `spec/budget` (`kind_read`, `pad_optional`).
+  Parts = libraries `hcsr04`, `dht22`, `dht11`, which take + drop an outcome left
   before their own exchange; a remote control's receiver and one wire are not carried
   (`pulse_left_out`). Driver = `ports/bus/pulse_driver.c`; `ports/bus/pulse.h` = a recorder's
-  contract: `start`, a lock, `attach` (both pads at rest), one `smlm_pulse_report (unit, times)` per start or
+  contract: `start`, a lock, `attach` (both pads at rest; `played` = the trigger or, without one, the line's own:
+  no recorder is handed `SMLM_NONE`), one `smlm_pulse_report (unit, times)` per start or
   `SMLM_PULSE_LOST` (more than asked = lost); idle abort + alarm = `smlm_bus_no_abort`, `_no_alarm`; unit =
   `SMLM_BUS_UNTIMED`; a board's row = `SMLM_PULSE_ENTRY` (`_OF` w/ a larger place); a line = `smlm_pulse_line_t` w/ its room, all in the
   place. A new recorder adds its functions to `arm-m/stack_targets.txt`. Cases every recorder is held to:
   `runtime/test/pulse_cases.{h,c}` over a `smlm_pulse_t` (`play`, `finish`, `lose`) + `pulse_wire.{h,c}` = what
-  each part plays (`plays`) + what the recorder does to the pads. `pulse_lines.c` (`test_pulse`) = the driver w/
+  each part plays (`plays`) + what the recorder does to the pads (`smlm_pulse_wire_set`; `_seen` = a wire that two
+  sides pull low); each suite runs them in two `wirings`, the second w/ a line on its own pad. `pulse_lines.c` (`test_pulse`) = the driver w/
   a scripted recorder, the fake, the copies, a lying report; `pulse_load.c` (`test_pulse_load`) = the arena's bytes
   (both kinds' over `place_load.{h,c}`). Seeds `test_pulse_seed_*`. The runners' one line
-  (`runner_pulse.{h,c}`) plays an HC-SR04 by a list of outcomes, round + round; its turn lasts 3 attempts; its
+  (`runner_pulse.{h,c}`) plays an HC-SR04 by a list of outcomes, round + round; its turn lasts 3 attempts; without
+  a trigger it plays a sensor on one wire (`answers`; `device_apps/one_wire.sml` reads its raw replies); its
   pads = entries behind all others (`add_pads`), whatever pins the project file names. `hcsr04`: every
   outcome's distance = `device_apps/library_hcsr04.sml`, its seeds + the 60 ms in front of each pulse
   (`rests_before?`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
@@ -92,7 +95,8 @@ M0 in progress (repo + skeletons). Today:
   `recorder_block.h`; 30 of 32 places). The block is set up once, at the first line's `attach` (runs from flash; a 3rd
   machine, never run, hands pads over); a start = two words, two pads, room + count. All that a start does not
   need goes in `attach`: SRAM is short on the RP2040. Board tests
-  `rp2040_{recorder,seed_short_pulse,seed_coarse,seed_turn_cut,seed_pulse_never_reports}` (`test_recorder.c`; needs no wire; pads GP0, GP2, GP3 +
+  `rp2040_{recorder,recorder_wire,seed_short_pulse,seed_coarse,seed_drives_high,seed_turn_cut,seed_pulse_never_reports}` (`test_recorder.c`; only `_wire` needs a wire,
+  GP0 to GP1: a sensor on a second pad; by hand, not in the suite; pads GP0, GP2, GP3 +
   the Pico's SPI; a line of figures per case; PIO0 samples
   both pads + plays the wire). The listener hands over `count` entries always (0xffff = no time) ->
   the channel ends by itself, no DMA abort. Host: `rp2_recorder` + `rp2_recorder_seed_*`

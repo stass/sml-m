@@ -136,7 +136,7 @@ smlm_ready_t smlm_rp2_recorder_ready[SMLM_RP2_PULSE_LINES];
 /*
  * The two pads of a line are in its state as the block's two machines take them: in the
  * place of the part what both of them have of the line, the pad that is listened to
- * among it, and in the trigger's the pad that is played on.
+ * among it, and in the other's the pad that is played on.
  */
 void
 smlm_rp2_recorder_attach(smlm_pulse_line_t *line)
@@ -144,7 +144,7 @@ smlm_rp2_recorder_attach(smlm_pulse_line_t *line)
 	const uint32_t heard =
 	    smlm_number_of(smlm_board.devices[line->client.part].state);
 	const uint32_t played =
-	    smlm_number_of(smlm_board.devices[line->trigger].state);
+	    smlm_number_of(smlm_board.devices[line->played].state);
 	const bool pulls = played == heard;
 
 	/* Once for every line and every engine: a turn leaves the block fit for the next. */
@@ -158,14 +158,21 @@ smlm_rp2_recorder_attach(smlm_pulse_line_t *line)
 	recorder_block_rest(heard, false);
 	if (!pulls)
 		recorder_block_rest(played, true);
-	recorder_block_give(played, !pulls);
+#ifndef SMLM_RP2_SEED_DRIVES_HIGH
+	/* The level stays low: the pulse on a line's own pad moves the direction alone. */
+	recorder_block_give(played, SET(PINS, 0), SET(DIRECTIONS, pulls ? 0 : 1));
+#else
+	/* Seeded fault: a pad that is let go and that the pulse then drives high. */
+	recorder_block_give(played, SET(PINS, pulls ? 1 : 0),
+	    SET(DIRECTIONS, pulls ? 0 : 1));
+#endif
 #ifndef SMLM_RP2_SEED_TRIGGER_RECORDED
 	line->client.part = recorder_block_line(heard, pulls, END, LISTEN);
 #else
 	/* Seeded fault: the pad that the pulse is played on. */
 	line->client.part = recorder_block_line(played, pulls, END, LISTEN);
 #endif
-	line->trigger = recorder_block_side(played);
+	line->played = recorder_block_side(played);
 }
 
 static void
@@ -176,7 +183,7 @@ recorder_start(smlm_bus_t *unit, const smlm_bus_client_t *client)
 
 	(void)unit;
 	smlm_rp2_turn_begins(SMLM_RP2_TURN_PULSES);
-	recorder_block_take(client->part, line->trigger);
+	recorder_block_take(client->part, line->played);
 	recorder_block_hand(RECORDER_PLAYER, smlm_pulse_length(client));
 	recorder_block_hand(RECORDER_LISTENER, (FIRST + 1) << ASKED_BITS | asked);
 	recorder_block_carry(client->bytes, asked);

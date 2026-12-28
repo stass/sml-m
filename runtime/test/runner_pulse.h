@@ -10,8 +10,15 @@
  * microseconds or more gives the next of its outcomes, round and round, and a
  * shorter one, or none, a reply without a time.  Each outcome is the wait until the
  * echo rose and the echo, both in microseconds, or only the first, or neither, or
- * that the times were lost.  They are made up, and nothing here was read from a
- * real part.
+ * that the times were lost.
+ *
+ * At a line that states no trigger the part shares the line's one wire, as a DHT22
+ * does.  A reply begins with the pulse, or with a time of 0 for none, which leaves the
+ * part silent.  Its outcomes for a pulse are a whole answer of 40 bits, no answer, one
+ * that comes late and that the turn's end cuts, a wire that it holds low from its answer
+ * on, one that it holds low for good, a whole answer again and lost times.
+ *
+ * All of it is made up, and nothing here was read from a real part.
  *
  * A turn at the pad is over once a few attempts, at the exchange that the line
  * refuses for it or at the answer that is not there, have come to nothing.
@@ -30,8 +37,11 @@
 extern smlm_device_call_t *const runner_pulse_calls[];
 extern const smlm_scope_t runner_pulse_scopes[];
 
-/* The state of the image's one line, held by the device that held is. */
-void	*runner_pulse_of(const runner_device_state_t *held);
+/*
+ * The state of the image's one line, held by the device that held is, with a trigger or
+ * without.
+ */
+void	*runner_pulse_of(const runner_device_state_t *held, bool has_trigger);
 
 /* The device's reset, which drops the line's outcome. */
 void	 runner_pulse_reset(void *state, uint32_t end);

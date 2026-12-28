@@ -65,21 +65,24 @@ static const exchange_t far_wall = { 12, 2,
     { .count = 2, .at = { 505, 20317 } } };
 
 /*
- * The reply that the kind promises: every stretch that ended within the turn, the first
- * a low one, and at most as many as were asked for.
+ * The reply that the kind promises for the exchange that the line has: every stretch at
+ * its pad that ended within the turn, the first a low one, and at most as many as were
+ * asked for.
  */
 static uint32_t
-reply_of(const exchange_t *x, uint32_t times[TIMES])
+reply_of(const smlm_pulse_t *b, uint32_t line, const exchange_t *x,
+    uint32_t times[TIMES])
 {
-	const smlm_pulse_play_t *play = &x->play;
+	const smlm_pulse_play_t seen =
+	    smlm_pulse_wire_seen(b->wire, line, x->pulse, &x->play);
 	uint32_t kept = 0, last = 0;
 
-	if (play->high && kept < x->count)
+	if (seen.high && kept < x->count)
 		times[kept++] = 0;
-	for (uint32_t i = 0; i < play->count && play->at[i] <= TURN &&
+	for (uint32_t i = 0; i < seen.count && seen.at[i] <= TURN &&
 	    kept < x->count; i++) {
-		times[kept++] = play->at[i] - last;
-		last = play->at[i];
+		times[kept++] = seen.at[i] - last;
+		last = seen.at[i];
 	}
 	return (kept);
 }
@@ -165,7 +168,7 @@ static uint32_t
 finishes(const smlm_pulse_t *b, uint32_t line, const exchange_t *x)
 {
 	uint32_t times[TIMES], lasted, recorded = 0;
-	const uint32_t count = reply_of(x, times);
+	const uint32_t count = reply_of(b, line, x, times);
 
 	for (uint32_t i = 0; i < count; i++)
 		recorded += times[i];
@@ -192,7 +195,7 @@ static uint32_t
 lends_reply(const smlm_pulse_t *b, uint32_t line, const exchange_t *x)
 {
 	uint32_t times[TIMES];
-	const uint32_t count = reply_of(x, times);
+	const uint32_t count = reply_of(b, line, x, times);
 	smlm_lent_t lent;
 
 	REQUIRE(open_answer(b, line, &lent) == 0);
@@ -208,7 +211,8 @@ take(const smlm_pulse_t *b, uint32_t line, const exchange_t *x)
 {
 	uint32_t times[TIMES];
 
-	b->device->scopes[ANSWER].close(b->lines[line], 2 * reply_of(x, times));
+	b->device->scopes[ANSWER].close(b->lines[line],
+	    2 * reply_of(b, line, x, times));
 }
 
 /* The line's exchange has replied: its program takes the reply, once. */
@@ -225,7 +229,7 @@ replied(const smlm_pulse_t *b, uint32_t line, const exchange_t *x)
 	return (0);
 }
 
-/* The recorder has nothing to do, every line let go and every trigger low. */
+/* The recorder has nothing to do, and every pad is at rest. */
 static uint32_t
 rests(const smlm_pulse_t *b)
 {
@@ -365,7 +369,7 @@ most_of_both(const smlm_pulse_t *b, uint32_t seed)
 {
 	const exchange_t each[] = { even(LONGEST, TIMES, TIMES, 700),
 	    even(LONGEST, TIMES, TIMES + 4, 10),
-	    even(10, TIMES, TIMES + 4, 10), even(10, TIMES, TIMES - 1, 700) };
+	    even(5, TIMES, TIMES + 4, 10), even(10, TIMES, TIMES - 1, 700) };
 
 	(void)seed;
 	PASS(begin(b));
@@ -634,6 +638,55 @@ reset_whenever(const smlm_pulse_t *b, uint32_t seed)
 	return (0);
 }
 
+/*
+ * A sensor on one wire, asked as its sheet says by a pulse of 2 ms, which begins the
+ * reply: one that answers whole, as a program reads it; none at all, or one that answers
+ * behind the turn, which give the pulse alone; one that answers late, of whose answer the
+ * reply has what ended within the turn; one that holds the wire low from its answer on;
+ * and one that holds it low for good, which gives no time.  None of these is lost.  The
+ * replies are stated here a second time, and say nothing of a line with a trigger.
+ */
+static uint32_t
+part_on_the_lines_own_wire(const smlm_pulse_t *b, uint32_t seed)
+{
+	enum { PULSE = 2000 };
+	static const struct {
+		smlm_pulse_play_t	play;
+		uint32_t		count;
+		uint32_t		times[6];
+	} each[] = {
+		{ { .high = true, .count = 5, .at = { 2030, 2110, 2190, 2240, 2310 } },
+		    6, { PULSE, 30, 80, 80, 50, 70 } },
+		{ { .high = true, .count = 0 }, 1, { PULSE } },
+		{ { .high = true, .count = 2, .at = { TURN + 20, TURN + 100 } }, 1,
+		    { PULSE } },
+		{ { .high = true, .count = 3, .at = { 65000, 65080, TURN + 20 } }, 3,
+		    { PULSE, 63000, 80 } },
+		{ { .high = true, .count = 1, .at = { 2030 } }, 2, { PULSE, 30 } },
+		{ { .count = 0 }, 0, { 0 } },
+	};
+
+	(void)seed;
+	PASS(begin(b));
+	if (!smlm_pulse_wire_on_itself(b->wire, LINE))
+		return (0);
+	for (uint32_t i = 0; i < sizeof(each) / sizeof(each[0]); i++) {
+		const exchange_t x = { PULSE, i == 0 ? 6 : TIMES, each[i].play };
+		uint32_t times[TIMES];
+
+		PASS(starts(b, LINE, &x));
+		REQUIRE(reply_of(b, LINE, &x, times) == each[i].count);
+		for (uint32_t at = 0; at < each[i].count; at++)
+			REQUIRE(times[at] == each[i].times[at]);
+		PASS(finishes(b, LINE, &x));
+		PASS(rests(b));
+		PASS(replied(b, LINE, &x));
+	}
+	/* The next exchange finds the wire as any other does. */
+	PASS(runs(b, LINE, &near_wall));
+	return (0);
+}
+
 /* ------------------------------------------------------------ a random run */
 
 /* Where the exchange of a line is, as the run knows it. */
@@ -680,6 +733,9 @@ draw_exchange(uint32_t *seed, exchange_t *x)
 	    .play = { .high = draw(seed, 8) == 0 } };
 	for (uint32_t i = 0; i < changes; i++) {
 		at += 10 + draw(seed, draw(seed, 16) == 0 ? 30000 : 100);
+		/* A stretch behind the pulse, where the line has its own, is no shorter. */
+		if (at > x->pulse && at < x->pulse + SLACK + 10)
+			at = x->pulse + SLACK + 10;
 		/* A time that ends with the turn may be in the reply or not. */
 		if (at >= TURN - 10 && at <= TURN + 10)
 			at = TURN + 11;
@@ -792,8 +848,8 @@ holder_ends(run_t *run, uint32_t at)
 /*
  * Two programs, their recorder and the ends of their holders, in any order: the pulse of
  * every accepted exchange is played once at most and whole, each has the one answer that
- * it came to and is told of it; no two triggers are high at once; and no signal comes
- * without a cause.
+ * it came to and is told of it; no two pulses play at once; and no signal comes without
+ * a cause.
  */
 static uint32_t
 at_random(const smlm_pulse_t *b, uint32_t seed)
@@ -835,5 +891,6 @@ const smlm_pulse_case_t smlm_pulse_cases[SMLM_PULSE_CASES] = {
 	{ "callback_holds_no_recorder", callback_holds_no_recorder },
 	{ "finished_behind_its_holder", finished_behind_its_holder },
 	{ "reset_whenever", reset_whenever },
+	{ "part_on_the_lines_own_wire", part_on_the_lines_own_wire },
 	{ "at_random", at_random },
 };
