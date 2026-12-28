@@ -244,7 +244,8 @@ attach(smlm_engine_t **out, const smlm_arena_t arenas[], size_t count,
 }
 
 smlm_err
-smlm_rp2_init(smlm_engine_t **out, const smlm_config_t *cfg)
+smlm_rp2_init_in(smlm_engine_t **out, const smlm_arena_t *arena,
+    const smlm_config_t *cfg)
 {
 	static const smlm_port_t port = {
 		.now = port_now,
@@ -252,9 +253,15 @@ smlm_rp2_init(smlm_engine_t **out, const smlm_config_t *cfg)
 		.tick_hz = SMLM_RP2_TICK_HZ,
 	};
 
+	return (attach(out, arena, 1, cfg, &port, true));
+}
+
+smlm_err
+smlm_rp2_init(smlm_engine_t **out, const smlm_config_t *cfg)
+{
 	const smlm_arena_t arena = smlm_rp2_arena();
 
-	return (attach(out, &arena, 1, cfg, &port, true));
+	return (smlm_rp2_init_in(out, &arena, cfg));
 }
 
 smlm_err

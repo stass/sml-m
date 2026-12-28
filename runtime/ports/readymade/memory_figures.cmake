@@ -8,16 +8,19 @@
 set(smlm_memory_figures_dir ${CMAKE_CURRENT_LIST_DIR})
 
 # smlm_memory_figures(<firmware> LIST <file> ARENA <symbols> [COPIED <symbols>]
-#     [BOARDS <symbol>...] [WITHOUT <kind>] [SEED])
+#     [TAKE <function>,<start>,<end>,<from>] [BOARDS <symbol>...] [WITHOUT <kind>] [SEED])
 # The firmware's link writes <its file>.map; its tables of a board are smlm_board alone
 # where none is named.  A SEED is built only by name.
 function(smlm_memory_figures firmware)
 	cmake_parse_arguments(PARSE_ARGV 1 arg "SEED"
-	    "LIST;ARENA;COPIED;WITHOUT" "BOARDS")
+	    "LIST;ARENA;COPIED;TAKE;WITHOUT" "BOARDS")
 	set(report ${CMAKE_CURRENT_BINARY_DIR}/${firmware}.elf.memory)
 	set(options)
 	if(arg_COPIED)
 		list(APPEND options --copied ${arg_COPIED})
+	endif()
+	if(arg_TAKE)
+		list(APPEND options --take ${arg_TAKE})
 	endif()
 	if(arg_WITHOUT)
 		list(APPEND options --without ${arg_WITHOUT})

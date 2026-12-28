@@ -36,6 +36,7 @@
 #include "defs.h"
 #include "engine.h"
 #include "fuzz_container.h"
+#include "image_kinds.h"
 #include "sample_devices.h"
 #include "smlm_image.h"
 #include "smlmicro.h"
@@ -352,6 +353,12 @@ check_load(const uint8_t *data, size_t size)
 		if (memcmp(tables, normal, layout.tables_end) != 0)
 			abort();
 	} else {
+		/* What was said of the image has every kind that it was given. */
+		for (const smlm_held_t *row = smlm_engine_bound(e)->first;
+		    row != NULL; row = row->after)
+			if ((smlm_image_kinds(&image, cfg.kinds, cfg.kind_count) >>
+			    (row->entry->kind - cfg.kinds) & 1) == 0)
+				abort();
 		if (smlm_start(e) != SMLM_OK)
 			abort();
 		for (int i = 0; i < RUNS; i++) {

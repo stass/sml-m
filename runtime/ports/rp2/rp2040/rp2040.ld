@@ -35,6 +35,7 @@ MEMORY {
 	FLASH (rx) : ORIGIN = 0x10000000, LENGTH = 8M
 	SLOT (r) : ORIGIN = 0x10100000, LENGTH = 4K
 	SRAM (rwx) : ORIGIN = 0x20000000, LENGTH = 256K
+	DRIVERS (rwx) : ORIGIN = 0x20000000, LENGTH = 256K
 	WITNESS (rw) : ORIGIN = 0x20040000, LENGTH = 4K
 }
 
@@ -96,7 +97,27 @@ SECTIONS {
 		*smlm_kinds.c.*(.rodata .rodata.*)
 		*(.rodata.str*)
 		. = ALIGN(4);
+		smlm_rp2_parts_start = .;
+		INCLUDE driver_kinds.ld
+		smlm_rp2_parts_end = .;
 	} >FLASH
+
+	/*
+	 * The drivers' row: the code of each kind of device that runs from SRAM,
+	 * at the arena's end.  The build derives what lies in each kind's part, and
+	 * the order is such that a program that names a kind needs its part and those
+	 * behind it, up to the end.  The start copies those and gives the
+	 * arena the rest (drivers.h); it is empty in a firmware that has no such list,
+	 * whose drivers lie with the other code.  No assertion here may rest on its
+	 * address, which follows from its size: a linker may judge one before it knows that.
+	 */
+	.drivers ORIGIN(SRAM) + LENGTH(SRAM) - SIZEOF(.drivers) : {
+		INCLUDE driver_code.ld
+		. = ALIGN(8);
+	} >DRIVERS AT>FLASH
+	smlm_rp2_drivers_start = ABSOLUTE(ADDR(.drivers));
+	smlm_rp2_drivers_end = smlm_rp2_drivers_start + SIZEOF(.drivers);
+	smlm_rp2_drivers_load = LOADADDR(.drivers);
 
 	.stack (NOLOAD) : ALIGN(8) {
 		smlm_rp2_stack_limit = .;
@@ -140,7 +161,7 @@ SECTIONS {
 	 * argument SMLM_RP2_ARENA_BYTES.
 	 */
 	smlm_rp2_arena_start = ALIGN(ADDR(.bss) + SIZEOF(.bss), 8);
-	smlm_rp2_arena_end = ORIGIN(SRAM) + LENGTH(SRAM);
+	smlm_rp2_arena_end = smlm_rp2_drivers_start;
 	ASSERT(smlm_rp2_arena_start + SMLM_RP2_ARENA_BYTES <=
 	    smlm_rp2_arena_end,
 	    "the stack, code and data leave the arena less than its floor")

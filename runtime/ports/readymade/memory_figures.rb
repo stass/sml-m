@@ -30,12 +30,16 @@
 #
 #   ruby memory_figures.rb --cc CLANG --qemu QEMU --include DIR...
 #       --arena SYMBOL|START,END [--copied FROM,START,END] --board SYMBOL...
-#       --list FILE [--without KIND] [--report FILE] ELF MAP
+#       --list FILE [--take FUNCTION,START,END,FROM] [--without KIND] [--report FILE] ELF MAP
 #
 # --arena is the arena's object, or the symbols of its start and end; --copied the symbols of
-# what the startup copies from flash.  The figures go to standard output and to the
-# report, which is written only when nothing is found.  A finding goes to standard
-# error, with exit 1.
+# what the startup copies from flash; --take the function by which a firmware that copies
+# only the drivers of its program makes the arena, with the symbols of their code: where it
+# runs, its end, and where it lies in flash.  The report then has what is left to a program that
+# names one kind too, and a kind whose code is not there is an error.
+#
+# The figures go to standard output and to the report, which is written only when nothing is
+# found.  A finding goes to standard error, with exit 1.
 
 require "open3"
 require "optparse"
@@ -172,7 +176,8 @@ module MemoryFigures
     rows = [["outside the arena", link.outside]]
     starts.each do |board, left|
       of = starts.size > 1 ? " of #{board}" : ""
-      rows.push(["the engine's tables#{of}", link.arena_bytes - left], ["left to a program#{of}", left])
+      rows.push(["the engine's tables#{of}", left[:tables]], ["left to a program#{of}", left[:none]])
+      left[:kinds].each { |kind, bytes| rows.push(["  that names #{kind}", bytes]) }
     end
     text = +"#{name}: bytes of RAM\n"
     rows.each { |label, bytes| text << format("  %-44s %8d\n", label, bytes) }
@@ -193,24 +198,46 @@ module MemoryFigures
       @options = options
       @elf_path = File.expand_path(elf_path)
       from, start, finish = options.fetch(:copied, []).map { elf.fetch_symbol(_1).value }
-      @symbols = { arena_bytes:, copy_from: from || 0, copy_to: start || 0, copy_bytes: start ? finish - start : 0 }
+      @take, *row = options.fetch(:take, [])
+      row = %i[row row_end row_load].zip(row.map { elf.fetch_symbol(_1).value }).to_h
+      @symbols = { arena_bytes:, copy_from: from || 0, copy_to: start || 0, copy_bytes: start ? finish - start : 0, **(@take ? row : {}) }
     end
 
-    # The bytes that the start leaves a program of this board's table.
+    # The bytes that the start leaves a program of this board's table, and by the kind's name
+    # those of a program that names one alone, where the firmware copies its drivers; and what
+    # the engine's tables take.
     def left(board)
-      Dir.mktmpdir do |dir|
-        start = File.join(dir, "start.elf")
-        run(link(board, start))
-        entry = StackBound::Elf.new(File.binread(start), code: %w[.text]).entry
-        run(qemu(start, entry))[/^left (\d+)$/, 1]&.to_i or raise Error, "#{board}: the engine's tables leave nothing of the arena"
-      end
+      said = said_of(board)
+      lacking = said.scan(/^kind (\d+) lacks its code$/).flatten
+      raise Error, "#{board}: no code for a program that names #{lacking.map { kind(_1) }.join(', or ')}" if lacking.any?
+
+      none = said[/^left (\d+)$/, 1]&.to_i or raise Error, "#{board}: the engine's tables leave nothing of the arena"
+      kinds = said.scan(/^kind (\d+) left (\d+)$/).to_h { |place, bytes| [kind(place), bytes.to_i] }
+      kinds["every kind"] = said[/^all left (\d+)$/, 1].to_i if kinds.any?
+      arena = said[/^arena (\d+)$/, 1]&.to_i || @symbols[:arena_bytes]
+      { tables: arena - none, none:, kinds: }
     end
 
     private
 
+    def said_of(board)
+      Dir.mktmpdir do |dir|
+        start = File.join(dir, "start.elf")
+        run(link(board, start))
+        run(qemu(start, StackBound::Elf.new(File.binread(start), code: %w[.text]).entry))
+      end
+    end
+
+    # The name of the kind at a place of the table.
+    def kind(place)
+      header = @options.fetch(:include).map { File.join(_1, "smlm_kinds.h") }.find { File.exist?(_1) } or raise Error, "no smlm_kinds.h"
+      File.read(header).scan(/^\tSMLM_KINDS_KIND_(\w+),$/).flatten.fetch(place.to_i)
+    end
+
     def link(board, out)
+      take = @take ? ["-DSMLM_FIGURES_TAKE=#{@take}"] : []
       symbols = @symbols.map { |name, value| "-Wl,--defsym=smlm_figures_#{name}=#{value}" }
-      [@options.fetch(:cc), *COMPILE, *(INCLUDES + @options.fetch(:include)).map { "-I#{_1}" },
+      [@options.fetch(:cc), *COMPILE, *take, *(INCLUDES + @options.fetch(:include)).map { "-I#{_1}" },
        File.join(HERE, "start_figures.c"), "-Wl,-T,#{File.join(HERE, 'start_figures.ld')}",
        "-Wl,--just-symbols=#{@elf_path}", *symbols, "-Wl,--defsym=smlm_figures_board=#{board}", "-o", out]
     end
@@ -240,10 +267,11 @@ module MemoryFigures
     parser = OptionParser.new do |o|
       %i[cc qemu list without report].each { |name| o.on("--#{name} VALUE") { options[name] = _1 } }
       %i[include board].each { |name| o.on("--#{name} VALUE") { options[name] << _1 } }
-      %i[arena copied].each { |name| o.on("--#{name} SYMBOLS", Array) { options[name] = _1 } }
+      %i[arena copied take].each { |name| o.on("--#{name} SYMBOLS", Array) { options[name] = _1 } }
     end
     parser.parse!(argv)
-    whole = %i[cc qemu list arena].all? { options.key?(_1) } && options[:board].any? && [nil, 3].include?(options[:copied]&.size)
+    whole = %i[cc qemu list arena].all? { options.key?(_1) } && options[:board].any? && [nil, 3].include?(options[:copied]&.size) &&
+            [nil, 4].include?(options[:take]&.size)
     abort "memory_figures.rb: its use stands at its head" unless argv.size == 2 && whole
     options
   end

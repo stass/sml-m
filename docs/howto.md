@@ -5631,6 +5631,15 @@ Run from repo root.
   `SMLM_ONCE_LIST`), as its boards have different drivers; every other firmware takes
   `SMLM_CHIP_ONCE_LIST`. The stack bound counts one handler of each priority; a line
   left out of `priorities.c` has the engine alarm's, and the bound may not show it.
+* The Pico's ready-made firmware copies only its program's drivers (`rp2/drivers.h`: one row at
+  the arena's end, `.drivers` in `rp2040.ld`). What lies in which kind's part is derived
+  (`rp2/driver_code.rb`) from links `rp2040_ready_pico_to_KIND`, each with one kind more ->
+  `once/ready_pico_row/driver_code.ld`, `driver_kinds.ld`. A new kind: rows in
+  `rp2/board_without.c` + its name in `ROW` of `smlm_rp2_ready_taking_drivers`, small and common
+  ones first; left out, its code just stays in SRAM. Another RP2040 board: that call in place of
+  `smlm_rp2_ready` + `TAKE` in its figures; an RP2350 one: the `.drivers` section and the kinds'
+  table in `rp2350.ld.in` too, for its RISC-V cores `.drivers` in `CODE`, and first the weak
+  `smlm_rp2_panel_*` called by a pointer or the panel left out of `ROW` (`reaches_row` says so). Per-kind bytes left: `rp2040_ready_pico.elf.memory`.
 * Where a ready-made firmware's RAM goes: `runtime/ports/readymade/memory_figures.rb`, a build
   step (`smlm_memory_figures`, `memory_figures.cmake`; Zephyr boards: `memory_figures` in the
   Makefile) that prints + writes `<fw>.elf.memory`: bytes outside the arena, by kind; the

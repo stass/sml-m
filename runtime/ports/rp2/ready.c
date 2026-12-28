@@ -31,6 +31,8 @@
  * its progress the bytes that an app can have.
  */
 
+#include "drivers.h"
+#include "image_kinds.h"
 #include "pin_level.h"
 #include "pins.h"
 #include "report.h"
@@ -95,14 +97,32 @@ find_board(void)
 #endif
 }
 
+/*
+ * The arena for the one image that is loaded, of null bytes for none.  With
+ * SMLM_READY_TAKES_DRIVERS it has the SRAM of the drivers' code that the image has no
+ * use for, and the code that it has a use for is there from now on.
+ */
+static smlm_arena_t
+arena_for([[maybe_unused]] const smlm_image_t *image)
+{
+#ifdef SMLM_READY_TAKES_DRIVERS
+	static_assert(SMLM_KINDS_COUNT <= SMLM_IMAGE_KINDS_MAX);
+
+	return (smlm_rp2_take_drivers(smlm_image_kinds(image,
+	    smlm_kinds_table, SMLM_KINDS_COUNT)));
+#else
+	return (smlm_rp2_arena());
+#endif
+}
+
 /* The engine for the program in the slot, with all the memory that is left. */
 static smlm_engine_t *
-engine_of(const smlm_config_t *config)
+engine_of(const smlm_arena_t *arena, const smlm_config_t *config)
 {
 	smlm_engine_t *engine;
 
 	/* The firmware's own fault: the board goes to its loader. */
-	if (smlm_rp2_init(&engine, config) != SMLM_OK)
+	if (smlm_rp2_init_in(&engine, arena, config) != SMLM_OK)
 		smlm_rp2_force_reset();
 	return (engine);
 }
@@ -197,20 +217,22 @@ begin(void)
 	smlm_err err = SMLM_OK;
 	smlm_ready_start_t start;
 	smlm_config_t config;
+	smlm_arena_t arena;
 	here_t here;
 
 	start = smlm_ready_start(header, SMLM_CHIP_SLOT(ERASE_BYTES), image,
 	    SMLM_CHIP_SLOT(CAPACITY));
 	smlm_rp2_feed();
+	arena = arena_for(&start.image);
 	here = find_board();
-	if (!smlm_ready_config(smlm_rp2_arena().bytes, smlm_kinds_table,
+	if (!smlm_ready_config(arena.bytes, smlm_kinds_table,
 	    SMLM_KINDS_COUNT, here.board, &config))
 		smlm_rp2_force_reset();
 #ifdef SMLM_READY_WATCH_PIN
 	smlm_rp2_progress(config.normal_bytes);
 #endif
 	if (start.image.bytes != NULL) {
-		engine = engine_of(&config);
+		engine = engine_of(&arena, &config);
 		err = smlm_ready_load(engine, &start.image);
 	}
 	smlm_ready_report_begin(&report, here.identity, &config, PAUSE_US, &start,

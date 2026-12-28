@@ -3,7 +3,8 @@
 # The rp2 port's host tests, built for the machine the build runs on: the
 # bound on the USB host's control requests (control.h), whose seeds drop a
 # bound; the counts of a PWM wave (pwm_wave.h), whose seed makes a high time one
-# count longer; which Pico the firmware runs on (which_pico.c); the refusal of a
+# count longer; what a start copies of the drivers' row (copy_row.c); which Pico the
+# firmware runs on (which_pico.c); the refusal of a
 # board's file that names another chip than the build's; what a PWM output keeps
 # (pwm.c); and the I2C bus (i2c.c).
 # Each seed's test must fail.
@@ -23,6 +24,21 @@ foreach(variant IN ITEMS plain SEED_HIGH_ONE_OFF)
 	set(name rp2040_pwm_wave_${variant})
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_pwm_wave.c)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+	add_test(NAME ${name} COMMAND ${name})
+	if(NOT variant STREQUAL plain)
+		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
+		set_tests_properties(${name} PROPERTIES WILL_FAIL ON)
+	endif()
+endforeach()
+
+# What a start copies of the drivers' row (copy_row.c).  Its seeds give a kind
+# the part before its own, and copy the row's first bytes wherever the copy starts.
+foreach(variant IN ITEMS plain SEED_PART_TOO_NEAR SEED_ROW_FROM_ITS_START)
+	set(name rp2_copy_row_${variant})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_copy_row.c
+	    ${CMAKE_CURRENT_LIST_DIR}/copy_row.c)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${PROJECT_SOURCE_DIR}/include)
 	add_test(NAME ${name} COMMAND ${name})
 	if(NOT variant STREQUAL plain)
 		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})

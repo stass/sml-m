@@ -21,6 +21,7 @@
 #include "container_samples.h"
 #include "defs.h"
 #include "engine.h"
+#include "image_kinds.h"
 #include "peers.h"
 #include "refusal_text.h"
 #include "smlm_image.h"
@@ -819,6 +820,42 @@ test_queue_behind_places(smlm_unit_t *unit)
 	}
 }
 
+/* -------------------------------------------- the kinds before there is an engine */
+
+/*
+ * The kinds that an image is said to name are those of what a load binds for it, and an
+ * image that a load refuses for its bytes or for a kind of no table is said to name none.
+ */
+static void
+test_kinds_before_a_load(smlm_unit_t *unit)
+{
+	uint32_t bound;
+	smlm_image_t image;
+	host_t h;
+	app_t a;
+
+	for (uint32_t count = 1; count <= COUNT(needs); count++) {
+		host_open(unit, &h, &board, 1 << 14);
+		app_of(unit, &a, needs, count, 64, false);
+		image = (smlm_image_t){ .bytes = a.image, .size = a.size };
+		SMLM_CHECK_EQ(unit, load(&h, &a), SMLM_OK);
+		bound = 0;
+		for (const smlm_held_t *row = smlm_engine_bound(h.e)->first;
+		    row != NULL; row = row->after)
+			bound |= 1u << (row->entry->kind - kinds);
+		SMLM_CHECK(unit, bound != 0);
+		SMLM_CHECK_EQ(unit, smlm_image_kinds(&image, kinds, KINDS), bound);
+		/* The table lacks the strip. */
+		SMLM_CHECK_EQ(unit, smlm_image_kinds(&image, kinds, STRIP),
+		    bound < 1u << STRIP ? bound : 0);
+		a.image[a.size - 1] ^= 1;
+		SMLM_CHECK_EQ(unit, smlm_image_kinds(&image, kinds, KINDS), 0);
+		free(h.normal);
+	}
+	SMLM_CHECK_EQ(unit, smlm_image_kinds(&(smlm_image_t){ .bytes = NULL },
+	    kinds, KINDS), 0);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_each_need_adds_its_place),
 	SMLM_UNIT_CASE(test_storage_stated),
@@ -832,6 +869,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_storage_of_settings),
 	SMLM_UNIT_CASE(test_count_of_the_engine),
 	SMLM_UNIT_CASE(test_queue_behind_places),
+	SMLM_UNIT_CASE(test_kinds_before_a_load),
 };
 
 int

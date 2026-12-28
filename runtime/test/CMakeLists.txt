@@ -3967,8 +3967,8 @@ smlm_deadline_seeds(test_requests ${request_seeds})
 # places of an entry in the place of one; the counted parameter left out of a size; a
 # size, and a sum of sizes, that wraps; the count read in the image again; one storage
 # for all; a state apart for each place without storage; the blocks of an app not
-# cleared; the blocks of a refused load kept; and a heap chosen without a look at the
-# places.
+# cleared; the blocks of a refused load kept; a heap chosen without a look at the
+# places; and the kind of the first need alone said of an image.
 smlm_deadline_seeds(test_places
     "BOUND_SEED_EVERY_PLACE|test_each_need_adds_its_place"
     "BOUND_SEED_COUNT_LEFT_OUT|test_each_need_adds_its_place"
@@ -3979,7 +3979,8 @@ smlm_deadline_seeds(test_places
     "BOUND_SEED_STATE_APART|test_places_share_state"
     "ENGINE_SEED_GRANT_UNCLEARED|test_storage_of_each"
     "ENGINE_SEED_KEEP_MARKS|test_refused_leaves_nothing"
-    "LOADER_SEED_PLACES_LEFT_OUT|test_heap_beside_places")
+    "LOADER_SEED_PLACES_LEFT_OUT|test_heap_beside_places"
+    "LOADER_SEED_FIRST_KIND_ALONE|test_kinds_before_a_load")
 if(SMLM_SANITIZE)
 	# The storage that the wrapped sum lends ends past the address space, which the
 	# sanitizer reports before the test sees that the load was not refused.

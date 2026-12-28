@@ -259,6 +259,7 @@ check-runner:
 	$(RUBY) tools/board/test_firmware_hex.rb
 	$(RUBY) runtime/ports/arm-m/test_stack_bound.rb
 	$(RUBY) runtime/ports/readymade/test_memory_figures.rb
+	$(RUBY) runtime/ports/rp2/test_driver_code.rb
 	$(RUBY) tools/board/test_measurements.rb
 	$(RUBY) tools/board/test_program_figures.rb
 	$(RUBY) tools/board/test_programs.rb

@@ -60,6 +60,7 @@
 #include "defs.h"
 #include "devices.h"
 #include "engine.h"
+#include "image_kinds.h"
 #include "interp.h"
 #include "peers.h"
 #include "process_block.h"
@@ -1104,6 +1105,41 @@ judge_image(const smlm_engine_t *e, const smlm_image_t *image, load_t *load,
 	load->heap = load->app.shared_heap_bytes;
 #endif
 	return (err);
+}
+
+uint32_t
+smlm_image_kinds(const smlm_image_t *image, const smlm_kind_t kinds[],
+    uint32_t count)
+{
+	smlm_container_t container;
+	smlm_app_figures_t app;
+	smlm_sections_t sections;
+	smlm_refusal_t refusal;
+	const smlm_kind_t *kind;
+	uint32_t named = 0;
+
+	if (image->bytes == NULL ||
+	    smlm_container_read(image->bytes, image->size, &container) !=
+	    SMLM_CONTAINER_ACCEPTED)
+		return (0);
+	sections = smlm_image_sections(&container);
+	sections.kinds = kinds;
+	sections.kind_count = count;
+	if (!smlm_quotas_stated(&sections, &app, &refusal))
+		return (0);
+	for (uint32_t i = 0; i < app.need_count; i++) {
+#ifdef SMLM_LOADER_SEED_FIRST_KIND_ALONE
+		/* Seeded fault: the needs behind the first are not read. */
+		if (i > 0)
+			break;
+#endif
+		kind = smlm_kind_identified(kinds, count,
+		    smlm_need_at(&sections, &app, i).kind);
+		/* The table has them all: a need of no known kind is refused above. */
+		if (kind != NULL)
+			named |= 1u << (kind - kinds);
+	}
+	return (named);
 }
 
 smlm_err

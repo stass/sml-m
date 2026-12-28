@@ -36,8 +36,9 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     The panel takes 35,980 of data, its frames, and 4,194 of code.
     Reasons for what stays: a ready flag may be set after an engine's life and lies in no arena;
     a handler finds its unit's state without an argument; code lies in SRAM where a run or a
-    handler reaches it (design 23), and loading it for the program that names its kind would
-    need relocatable firmware code and a loader (rp2040_hot_code_alone_in_ram is the remedy).
+    handler reaches it (design 23, for the bound on a stop: no RP2040 firmware writes flash).
+    The Pico's firmware leaves out the code of the kinds that its one program does not name
+    (drivers_by_the_image).
     The firmware's own console, loader and report stay: they serve every program.
     nRF54L15 on Zephyr: Bluetooth 8,752 of ours (3,336 the state of the
     characteristics and the advertisement, which moves; 5,416 the table of attributes and the
@@ -117,14 +118,6 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     The header also has a host call smlm_reset_devices last of all (include/smlmicro.h, at its
     declaration); design 14 puts the port's quiesce behind the resets, and W2.3 brings the
     comment along.
-    Waiting on the owner: what stays with every program for a kind that the firmware has. On the
-    KB2040 that is about 4.7 KB of the drivers' code in SRAM and 380 bytes of their data, and
-    with SPI about 1 KB of code and 90 bytes more, as computed above: 3% of the arena, whatever
-    a program names. Alternatives: a driver's code loaded on demand, which needs relocatable
-    firmware code, a format and a loader; ready-made firmwares with fewer kinds, of which a
-    person must then choose one by what a program names; or code moved to flash by
-    rp2040_hot_code_alone_in_ram, which lowers it for every kind by one derivation.
-    Recommended: accept it, and let rp2040_hot_code_alone_in_ram lower it.
     A serial line, built after the owner's answer, keeps on each board of the RP2 port 96 bytes
     of data and 1,655 of code on the RP2040, 1,649 on the RP2350's Arm cores. The drivers' code is
     6,212 bytes on the Pico with it. Sizes from the link maps of 1d9443423's Pico and Pico 2, in
@@ -135,9 +128,9 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     a handler reaches could follow: about 60 bytes (rp2040_ready_at_its_floor, serial_end_apart).
     More takes run_half_from_flash, handlers_from_flash or drivers_by_the_image below, or
     rp2040_hot_code_alone_in_ram, which holds the whole firmware and not the drivers alone.
-    Recommended: run_half_from_flash for every driver at once, after its measurement and with
-    design 23 changed first; not handlers_from_flash; drivers_by_the_image to be weighed in
-    design 23 as the only one that keeps the rule of this item in full.
+    drivers_by_the_image is built for the Pico, and gives a program that names no kind nearly all
+    of that code with no change to a bound. Recommended: the same for the other
+    RP2040 boards (row_on_each_board), and run_half_from_flash and handlers_from_flash dropped.
   """).
   idea(name: :pwm_starts_share_one_item, claim: "One delayed item of the kernel's for the starts of all PWM channels, in place of one for each, gives back 48 bytes on the nRF54L15-PDK and 96 on the Dongle whatever a program names; a build of runtime/ports/zephyr both ways and the test zephyr_pwm settle it", verdict: :untested, evidence: "").
   idea(name: :rooms_in_the_app, claim: "Rooms taken from the app's reservation give a program that names no bus at least 768 bytes back on the RP2040, for less code in RAM than that; a build of the SPI driver both ways and its link maps settle it", verdict: :untested, evidence: "").
@@ -147,5 +140,7 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
   idea(name: :advertisement_list_by_its_length, claim: "Storage counted by the length of a string, which smlm_init refuses today, gives a program that advertises without the longest list up to 208 bytes back; the entry of Bluetooth.advertisement built so settles it", verdict: :untested, evidence: "").
   idea(name: :run_half_from_flash, claim: "The functions of a driver that a run reaches and no handler does run from flash: 572 bytes back for serial and 496 for I2C on the RP2040, 560 and 494 on the RP2350. It breaks design 23's rule that no code between two polls is fetched through the cache. Computed for the RP2040, 56 cycles for 8 bytes: a take with every line cold adds about 1,570 cycles, a send 730, the reset of a sending half 950, where the dearest unit of fuel is 2,541. The longest poll-to-poll interval with the cache emptied before each call, on a board of each chip, settles it", verdict: :untested, evidence: "").
   idea(name: :handlers_from_flash, claim: "The serial line's handlers run from flash too: 960 bytes back on the RP2040 and 966 on the RP2350. The receiving interrupt leaves 24 bytes of its queue, 60 us at 4,000,000 baud and 2 ms at 115,200; its cold path of some 340 bytes takes about 19 us on the RP2040, computed, which every other interrupt then waits. It breaks the rule that no handler reads flash, so a later write of flash by a running firmware would lose the line (rp2040_flash_write_xip). The board test of the serial line at each speed with the cache emptied settles the first part", verdict: :untested, evidence: "").
-  idea(name: :drivers_by_the_image, claim: "The start copies into SRAM only the drivers whose kinds the image names, each linked at its fixed address in one row at the edge of the arena, and the arena begins behind the last one copied. No relocation is needed; a program that names no kind gets all of it back, at most 6,212 bytes of code on the Pico, since what the firmware itself calls has to stay, and one that names a kind pays for those that lie before it in the row. It makes the arena's start a value of the run, and binds a start of the firmware to one image. A link of the Pico's firmware with the row, and a list of who else reaches that code, settle it", verdict: :untested, evidence: "").
+  idea(name: :drivers_by_the_image, claim: "The start copies into SRAM only the drivers whose kinds the image names, each linked at its fixed address in one row at the edge of the arena, and the arena begins behind the last one copied. No relocation is needed; a program that names no kind gets all of it back, at most 6,212 bytes of code on the Pico, since what the firmware itself calls has to stay, and one that names a kind pays for those that lie before it in the row. It makes the arena's start a value of the run, and binds a start of the firmware to one image. A link of the Pico's firmware with the row, and a list of who else reaches that code, settle it", verdict: :implemented, evidence: "Built for the Pico with the row at the arena's end, so that the arena's end is the run's value and not its start, and with the parts derived from links that have one kind more each. Left to a program, by the builds' own figures against a2bd3dfe8 (166,736 whatever it names): no device or an output pin 173,440, an input 173,208, an analog input 173,072, SPI 171,800, I2C 170,648, PWM 169,688, color LEDs 168,656, timed pulses 168,272, a serial line or every kind 166,736. The code of the kinds, with what they alone share, is 6,704 bytes; their data, 484 bytes, and constants, about 290, stay. No SRAM for the mechanism, 736 bytes more flash. The time of a start is not measured on a board").
+  idea(name: :row_on_each_board, claim: "The drivers' row on the KB2040 and the Feather gives a program that names no kind about 6.7 KB as on the Pico, for a line of the port's CMakeLists.txt each. On the Pico 2, whose board has no PWM, analog input or color LEDs yet, it gives some 4.5 KB, 1% of what a program has there, computed from the link's figures, and on the Interstate 75 W about as much; these need a section of the RP2350's linker file, and the panel's weak functions a pointer. Zephyr's boards, the micro:bit and the Dongle among them, run the drivers from flash and gain nothing. Each board's own figures settle it", verdict: :untested, evidence: "").
+  idea(name: :row_at_both_ends, claim: "A second row at the arena's start for the kinds with no bus gives a program with PWM, color LEDs or a serial line some 2 KB more on the Pico, computed; what kinds of both rows share then stays for every program. A build settles it", verdict: :untested, evidence: "").
 }

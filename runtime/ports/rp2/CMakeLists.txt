@@ -216,6 +216,7 @@ set_source_files_properties(console.c color_led.c input.c
 # the drivers and the board's table that the engine takes, and the seeds.
 foreach(variant IN ITEMS engine ${SMLM_CHIP_ENGINE_SEEDS})
 	add_library(smlm_rp2_${variant} STATIC clock.c idle.c
+	    copy_row.c drivers.c
 	    ${SMLM_CORE_SOURCES} pin.c input.c ${smlm_rp2_waiting}
 	    ${SMLM_CHIP_DRIVERS}
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
@@ -253,7 +254,7 @@ endforeach()
 # check runs as a test; its stack bound is smlm_rp2_bound's.
 set(smlm_rp2_once ${CMAKE_CURRENT_BINARY_DIR}/once)
 set(smlm_rp2_once_none ${CMAKE_CURRENT_BINARY_DIR}/once_none)
-foreach(part IN ITEMS once_code once_constants)
+foreach(part IN ITEMS once_code once_constants driver_code driver_kinds)
 	file(CONFIGURE OUTPUT ${smlm_rp2_once_none}/${part}.ld CONTENT "")
 endforeach()
 function(smlm_rp2_link name source port deadline_us)
@@ -268,6 +269,8 @@ function(smlm_rp2_link name source port deadline_us)
 	target_link_libraries(${name} PRIVATE smlm_rp2_${port})
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}
 	    -Wl,-L,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ALL_IN_RAM>>,${smlm_rp2_once_none},${once}>
+	    "SHELL:$<$<BOOL:$<TARGET_PROPERTY:${name},SMLM_ROW>>:-Wl,-L,$<TARGET_PROPERTY:${name},SMLM_ROW>>"
+	    -Wl,-L,${smlm_rp2_once_none}
 	    -Wl,-T,$<IF:$<BOOL:$<TARGET_PROPERTY:${name},SMLM_IN_SRAM>>,${SMLM_CHIP_SRAM_MAP},${SMLM_CHIP_MAP}>
 	    -Wl,--gc-sections
 	    -Wl,--orphan-handling=error
@@ -298,14 +301,14 @@ include(${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.cmake)
 # that traces.
 # The vector table is the core's, or the table of handlers that the core's entry of the
 # interrupts calls by.
-set(smlm_rp2_entries VECTORS smlm_rp2_vectors CODE .boot,.load,.text)
+set(smlm_rp2_entries VECTORS smlm_rp2_vectors CODE .boot,.load,.drivers,.text)
 if(SMLM_CORE_INTERRUPT)
 	set(smlm_rp2_entries VECTORS ${SMLM_CORE_TRAPS}
 	    INTERRUPTS ${SMLM_CORE_INTERRUPT},smlm_rp2_vectors
 	    CODE .vectors,.boot,.load,.text)
 endif()
 set(smlm_rp2_image MCPU ${SMLM_CORE_MCPU} ${smlm_rp2_entries}
-    BOUNDARIES smlm_rp2_sram_start,smlm_rp2_sram_load,smlm_rp2_stack_top,smlm_rp2350_image_start)
+    BOUNDARIES smlm_rp2_drivers_start,smlm_rp2_drivers_end,smlm_rp2_arena_end,smlm_rp2_sram_start,smlm_rp2_sram_load,smlm_rp2_stack_top,smlm_rp2350_image_start)
 set(smlm_rp2_stack STACK smlm_rp2_stack_limit,smlm_rp2_stack_top
     PRIORITIES smlm_rp2_priorities)
 set(smlm_rp2_running RUNNING smlm_run,smlm_rp2_idle_until
@@ -398,6 +401,59 @@ function(smlm_rp2_ready_for_check name engine tables board)
 	target_link_libraries(${name} PRIVATE smlm_readymade)
 	set_target_properties(${name} PROPERTIES SMLM_READY_MADE ON
 	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK})
+endfunction()
+
+# Links firmware with the drivers' row that was derived for the ready-made one called name.
+function(smlm_rp2_lies_in_row firmware name)
+	set(row ${smlm_rp2_once}/${name}_row)
+	set_target_properties(${firmware} PROPERTIES SMLM_ROW ${row})
+	set_property(TARGET ${firmware} APPEND PROPERTY LINK_DEPENDS
+	    ${row}/driver_code.ld ${row}/driver_kinds.ld)
+endfunction()
+
+# A board's ready-made firmware, as smlm_rp2_ready makes it, that copies the drivers of its
+# program alone (drivers.h).  file has the board's table and tables what else it links.
+# ROW is the kinds whose code has a part, by their names in board_without.c, from
+# the arena's end on: a program pays for the parts up to the last that it names, so the small
+# ones and those that programs name most come first.  A kind that is not in ROW keeps
+# its code in SRAM for every program.  The parts are derived from links of this
+# same firmware, the first without the kinds of ROW and each next with one more.
+function(smlm_rp2_ready_taking_drivers name file tables board)
+	cmake_parse_arguments(PARSE_ARGV 4 arg "" "" "ROW")
+	set(definitions ${arg_UNPARSED_ARGUMENTS} SMLM_READY_TAKES_DRIVERS)
+	set(firmware ${SMLM_CHIP}_${name})
+	set(row ${smlm_rp2_once}/${name}_row)
+	file(MAKE_DIRECTORY ${row})
+	set(left_out ${arg_ROW})
+	set(links)
+	set(files)
+	foreach(kind IN ITEMS none ${arg_ROW})
+		list(REMOVE_ITEM left_out ${kind})
+		string(TOUPPER "${left_out}" without)
+		list(TRANSFORM without PREPEND SMLM_WITHOUT_)
+		set(link ${firmware}_to_${kind})
+		smlm_rp2_ready_for_check(${link} engine "board_without.c;${tables}"
+		    "${board}" "SMLM_BOARD_FILE=\"${file}\"" ${without}
+		    ${definitions})
+		target_link_options(${link} PRIVATE -Wl,--emit-relocs)
+		list(APPEND links ${link})
+		list(APPEND files $<TARGET_FILE:${link}>)
+	endforeach()
+	add_custom_command(OUTPUT ${row}/driver_code.ld ${row}/driver_kinds.ld
+	    COMMAND ${SMLM_RUBY} ${CMAKE_CURRENT_SOURCE_DIR}/driver_code.rb
+	        --write ${row}/driver_code.ld --write-kinds ${row}/driver_kinds.ld
+	        --archive ${SMLM_ARM_RUNTIMES}/lib/libc.a
+	        --archive ${SMLM_ARM_RUNTIMES}/lib/libclang_rt.builtins.a ${files}
+	    DEPENDS ${links} ${CMAKE_CURRENT_SOURCE_DIR}/driver_code.rb
+	        ${PROJECT_SOURCE_DIR}/ports/arm-m/once_code.rb
+	        ${PROJECT_SOURCE_DIR}/ports/arm-m/stack_bound.rb
+	        ${PROJECT_SOURCE_DIR}/ports/arm-m/stack_elf.rb
+	    VERBATIM)
+	# The link depends on the files; the target makes CMake write their rule.
+	add_custom_target(${firmware}_row
+	    DEPENDS ${row}/driver_code.ld ${row}/driver_kinds.ld)
+	smlm_rp2_ready(${name} "${file};${tables}" "${board}" ${definitions})
+	smlm_rp2_lies_in_row(${firmware} ${name})
 endfunction()
 
 # A seed: one whose stack its bound must refuse as too small.
@@ -738,10 +794,11 @@ set(smlm_rp2040_picos_name "Raspberry Pi Pico")
 # identity line, one that reaches the slot, one that keeps the slot's header, and a
 # test firmware that has the start decision.
 smlm_rp2_derive_once(ready "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
-    SMLM_READY_PICOS)
+    SMLM_READY_PICOS SMLM_READY_TAKES_DRIVERS)
 
-smlm_rp2_ready(ready_pico "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
-    SMLM_READY_PICOS)
+smlm_rp2_ready_taking_drivers(ready_pico board_pico.c which_pico.c
+    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS
+    ROW inputs analog spi i2c pwm color_leds pulses serial)
 smlm_rp2_ready(ready_feather_dvi board_feather_dvi.c "Feather RP2040 DVI")
 smlm_rp2_ready(ready board_kb2040.c "KB2040")
 foreach(name IN ITEMS ready ready_pico ready_feather_dvi)
@@ -749,7 +806,9 @@ foreach(name IN ITEMS ready ready_pico ready_feather_dvi)
 endforeach()
 smlm_rp2_figures(rp2040_ready)
 smlm_rp2_figures(rp2040_ready_feather_dvi)
-smlm_rp2_figures(rp2040_ready_pico BOARDS smlm_board smlm_board_pico_w)
+set(smlm_rp2_take smlm_rp2_take_drivers,smlm_rp2_drivers_start,smlm_rp2_drivers_end,smlm_rp2_drivers_load)
+smlm_rp2_figures(rp2040_ready_pico TAKE ${smlm_rp2_take}
+    BOARDS smlm_board smlm_board_pico_w)
 smlm_rp2_figures_without(board_kb2040.c "KB2040" pins inputs pwm analog color_leds
     i2c serial spi pulses)
 # A driver with a room of its own, which the figures refuse though the arena keeps its
@@ -762,6 +821,22 @@ add_test(NAME rp2040_ready_seed_static_room_memory COMMAND ${CMAKE_COMMAND}
 set_tests_properties(rp2040_ready_seed_static_room_memory PROPERTIES
     PASS_REGULAR_EXPRESSION
     "driver_data: pwm[.]c keeps 288 bytes of data in RAM for every program, and its line of pwm states 32")
+# An arena over the code that the start has just copied, and a start that takes each kind's
+# part for the one before it: the figures refuse both.
+foreach(seed IN ITEMS arena_over_drivers part_too_near)
+	set(name rp2040_ready_seed_${seed})
+	string(TOUPPER ${seed} definition)
+	smlm_rp2_ready_for_check(${name} engine
+	    "board_pico.c;which_pico.c;drivers.c;copy_row.c"
+	    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS
+	    SMLM_READY_TAKES_DRIVERS SMLM_RP2_SEED_${definition})
+	smlm_rp2_lies_in_row(${name} ready_pico)
+	smlm_rp2_figures(${name} TAKE ${smlm_rp2_take} SEED)
+	add_test(NAME ${name}_memory COMMAND ${CMAKE_COMMAND}
+	    --build ${CMAKE_BINARY_DIR} --target ${name}_memory)
+	set_tests_properties(${name}_memory PROPERTIES PASS_REGULAR_EXPRESSION
+	    "no code for a program that names Analog_input.* I2c_device")
+endforeach()
 smlm_rp2_ready(ready_watched board_kb2040.c "KB2040"
     SMLM_READY_WATCH_PIN=7)
 # What counts the pin's changes is no part of a firmware for programs, which
