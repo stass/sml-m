@@ -31,11 +31,10 @@ enum {
 };
 
 /*
- * Of the console's archive, whose header has the runtime's own beside it: the rows of
- * this start's table that are the console's, two in a load start and one behind a load,
- * and whether it is a load start.
+ * Of the console's archive, whose header has the runtime's own beside it: whether this
+ * start serves the console, and whether it is a load start, which always does.
  */
-uint32_t	smlm_radio_console_rows(void);
+bool		smlm_radio_console_serves(void);
 bool		smlm_radio_console_takes(void);
 
 /* Says on the console a line of what was measured, each time the next, if anybody listens. */

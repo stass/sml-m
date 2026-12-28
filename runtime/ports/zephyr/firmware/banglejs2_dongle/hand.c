@@ -42,8 +42,6 @@ enum {
 	RAN_PASSES = 5000 / PASS_MS,
 	SAY_PASSES = 2000 / PASS_MS,
 	MOST_PASSES = SMLM_ON_DONGLE_MOST_MS / PASS_MS,
-	/* The console's rows in a load start: what it says and what it takes. */
-	LOAD_ROWS = 2,
 #ifdef SMLM_ON_DONGLE_SEED_forgets
 	/* Behind the measures: that the record was lost, which it is once alone, so that
 	 * a first stage that takes no notice of it goes back by its count. */
@@ -76,22 +74,22 @@ static void
 pass(struct k_timer *timer)
 {
 	static uint32_t count;
-	const uint32_t rows = smlm_radio_console_rows();
-	const uint32_t first = rows == 0 ? OWN_PASS : LOADED_PASS;
+	const bool serves = smlm_radio_console_serves();
+	const uint32_t first = serves ? LOADED_PASS : OWN_PASS;
 
 	ARG_UNUSED(timer);
 	count++;
 	/* Ahead of all that the code under test decides. */
 	if (count > MOST_PASSES)
 		smlm_rehearsal_open_loader();
-	if (rows == LOAD_ROWS)
+	if (smlm_radio_console_takes())
 		return;
-	if (rows != 0 && count == RAN_PASSES)
+	if (serves && count == RAN_PASSES)
 		SMLM_REHEARSAL->starts = 0;
-	if (rows != 0 && count % SAY_PASSES == 0)
+	if (serves && count % SAY_PASSES == 0)
 		(void)k_work_submit(&saying);
 #ifdef SMLM_ON_DONGLE_SEED_late
-	if (rows != 0 && count >= LOADED_PASS / 2)
+	if (serves && count >= LOADED_PASS / 2)
 		keep_handlers_out();
 #endif
 #ifdef SMLM_ON_DONGLE_SEED_stays
