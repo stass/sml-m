@@ -1257,11 +1257,12 @@ layout(name: :device_request, bytes: 4) {
 # for whoever loads the image to say, as the range of a number is. A parameter
 # that names a pad of the board is stated by such a string, the pad's printed
 # name. It keeps the bound and the grammar of the name that a request asks for,
-# and since only the kind says which strings are pads, whoever loads the image
-# holds it to them. That a pad is also read, and with which pull, is the kind's
-# to say as well, and nothing here states it.
+# or has no bytes, by which the request says that the device has no pad there.
+# Since only the kind says which strings are pads, and which of them may be left
+# out, whoever loads the image holds it to them. That a pad is also read, and with
+# which pull, is the kind's to say as well, and nothing here states it.
 layout(name: :request_value, bytes: 8) {
-  field(name: :low, offset: 0, size: 4, type: :u32, meaning: "The low half of the number, a negative one in the usual binary complement; or the bytes of a string, as of the name of a pad.").
+  field(name: :low, offset: 0, size: 4, type: :u32, meaning: "The low half of the number, a negative one in the usual binary complement; or the bytes of a string, as of the name of a pad, none for a pad that is left out.").
   field(name: :high, offset: 4, size: 4, type: :u32, meaning: "The high half of the number, or string_value.").
 }
 

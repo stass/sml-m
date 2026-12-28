@@ -10,7 +10,7 @@
  * kind of one operation at the dearest price, a note, told apart by a
  * string of bytes, which may be a setting, a part, told apart by the pin that is
  * its pad and stands behind a string, an input pin, and a line, whose driver also
- * reads its pad.
+ * reads its pad and which may have a second.
  */
 
 #ifndef SMLM_SAMPLE_DEVICES_H
@@ -72,7 +72,9 @@ static const smlm_parameter_t line_parameters[] = {
 	{ .least = 0, .greatest = UINT32_MAX, .identity = 1,
 	    .sort = SMLM_SORT_PAD, .pad = &sample_kinds[PIN],
 	    .pad_end = PART_PAD_END, .input = &sample_kinds[INPUT],
-	    .pull = LINE_PULL } };
+	    .pull = LINE_PULL },
+	{ .least = 0, .greatest = UINT32_MAX, .sort = SMLM_SORT_PAD,
+	    .pad = &sample_kinds[PIN], .pad_end = PART_PAD_END, .optional = 1 } };
 
 static const smlm_kind_t sample_kinds[SAMPLE_KINDS] = {
 	[PIN] = { .operations = pin_operations, .operation_count = 1,
@@ -93,7 +95,7 @@ static const smlm_kind_t sample_kinds[SAMPLE_KINDS] = {
 	    .parameters = input_parameters, .parameter_count = 1,
 	    .end_count = 1, .identification = INPUT_BYTES },
 	[LINE] = { .operations = pin_operations, .operation_count = 1,
-	    .parameters = line_parameters, .parameter_count = 1,
+	    .parameters = line_parameters, .parameter_count = 2,
 	    .end_count = 1, .identification = LINE_BYTES } };
 
 /* The numbers of every end policy that a kind here has at most. */

@@ -28,7 +28,8 @@
 /*
  * An output pin; an input; a part of a bus, told apart by its select pad, which
  * stands between two strings; a pair of pads; a line of two, the first of which its
- * driver also reads, with no pull; and a loop of two that are both read so.
+ * driver also reads, with no pull, and the second of which it may go without; and a
+ * loop of two that are both read so, and that it may go without.
  */
 enum { OUT, IN, PART, PAIR, LINE, LOOP, KINDS };
 
@@ -63,8 +64,9 @@ static const smlm_parameter_t pair_parameters[] = { { PAD(HIGH) },
 static const smlm_parameter_t input_parameters[] = { { .greatest = UP } };
 #define	READ_PAD	PAD(LOW), .input = &kinds[IN], .pull = NONE
 static const smlm_parameter_t line_parameters[] = { { READ_PAD, .identity = 1 },
-	{ PAD(LOW) } };
-static const smlm_parameter_t loop_parameters[] = { { READ_PAD }, { READ_PAD } };
+	{ PAD(LOW), .optional = 1 } };
+static const smlm_parameter_t loop_parameters[] = { { READ_PAD, .optional = 1 },
+	{ READ_PAD, .optional = 1 } };
 
 static const smlm_operation_t one_operation[] = { { .arguments = 1 } };
 
@@ -325,6 +327,11 @@ line_of(const smlm_device_refusal_t *refusal)
 	    .strings_bytes = sizeof(a) + sizeof(b) - 2 }
 #define	ASK_PAIR(name, a, b)	ASK_PADS(PAIR_ID, name, "TWIN", a, b)
 #define	ASK_LINE(a, b)		ASK_PADS(LINE_ID, "echo", "ECHO", a, b)
+#define	ASK_LINE_BY_NUMBER(second)					\
+	{ .kind = LINE_ID, .field = "echo", .asked = "ECHO", .end = 1,	\
+	    .values = (const int64_t[]){ SMLM_SAMPLE_STRING(2), (second) }, \
+	    .value_count = 2, .strings = (const uint8_t *)"G3",		\
+	    .strings_bytes = 2 }
 #define	ASK_INPUT(name, pad)						\
 	{ .kind = IN_ID, .field = (name), .asked = (pad), .end = 1,	\
 	    .values = (const int64_t[]){ UP }, .value_count = 1 }
@@ -356,10 +363,12 @@ static const refused_t refused_alone[] = {
 	    SMLM_NONE, NULL },
 	{ { ASK_PART("knob", THIRTY_ONE "1") }, 1,
 	    SMLM_RULE_REQUESTED_VALUE_REFUSED, SPI, SELECT, 0, SMLM_NONE,
-	    "dial: knob = \"SPI\": the value of parameter 2 is not one that "
-	    "SPI admits" },
+	    "dial: knob = \"SPI\": for this firmware its parameter 2 must "
+	    "name a pad: write the name that the board prints beside it" },
 	{ { ASK_PART("knob", "") }, 1, SMLM_RULE_REQUESTED_VALUE_REFUSED, SPI,
-	    SELECT, 0, SMLM_NONE, NULL },
+	    SELECT, 0, SMLM_NONE,
+	    "dial: knob = \"SPI\": for this firmware its parameter 2 must "
+	    "name a pad: write the name that the board prints beside it" },
 	{ { ASK_PART("knob", "G\x1b") }, 1, SMLM_RULE_REQUESTED_VALUE_REFUSED,
 	    SPI, SELECT, 0, SMLM_NONE, NULL },
 	{ { ASK_PART("knob", "G 3") }, 1, SMLM_RULE_REQUESTED_VALUE_REFUSED,
@@ -427,6 +436,22 @@ static const refused_t refused_alone[] = {
 	{ { ASK_PADS(LOOP_ID, "loop", "RING", "G4", "G6") }, 1,
 	    SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT, SMLM_NONE, 1, 0, SMLM_NONE,
 	    NULL },
+	/*
+	 * None where one must be, and in a place where none may be: a name outside
+	 * the grammar, a number, the one that says so to a driver among them, and a
+	 * pad that another device has.
+	 */
+	{ { ASK_LINE("", "G6") }, 1, SMLM_RULE_REQUESTED_VALUE_REFUSED, ECHO, 0,
+	    0, SMLM_NONE, NULL },
+	{ { ASK_LINE("G3", " ") }, 1, SMLM_RULE_REQUESTED_VALUE_REFUSED, ECHO, 1,
+	    0, SMLM_NONE, "dial: echo = \"ECHO\": the value of parameter 2 is not "
+	    "one that ECHO admits" },
+	{ { ASK_LINE_BY_NUMBER(0) }, 1, SMLM_RULE_REQUESTED_VALUE_REFUSED, ECHO,
+	    1, 0, SMLM_NONE, NULL },
+	{ { ASK_LINE_BY_NUMBER(SMLM_NONE) }, 1, SMLM_RULE_REQUESTED_VALUE_REFUSED,
+	    ECHO, 1, 0, SMLM_NONE, NULL },
+	{ { ASK_PART("knob", "G6"), ASK_LINE("G3", "G6") }, 2,
+	    SMLM_RULE_REQUESTED_PIN_IN_USE, G6, 0, SMLM_HOLDER_THIS_APP, G6, NULL },
 	/* Its input is another entry on the pin that the line has. */
 	{ { ASK_LINE("G3", "G6"), ASK_INPUT("key", "G3") }, 2,
 	    SMLM_RULE_REQUESTED_PIN_IN_USE, IN3, 0, SMLM_HOLDER_THIS_APP, G3,
@@ -514,6 +539,37 @@ test_input_outside_the_list(smlm_unit_t *unit)
 	SMLM_CHECK(unit, states[ECHO + 1].configured == 1 &&
 	    states[ECHO + 1].values[0] == G3 &&
 	    states[ECHO + 1].values[1] == G6 && states[IN3 + 1].configured == 0);
+	free(h.normal);
+}
+
+/*
+ * A pad that a request leaves out is looked up nowhere: the policy names none.  No
+ * one holds it: a device without its two pads, one without its second and a part on
+ * the first entry of the table stand beside each other.  The driver is handed
+ * SMLM_NONE in its place.
+ */
+static void
+test_pad_left_out(smlm_unit_t *unit)
+{
+	const smlm_sample_need_t needs[] = { ASK_LINE("G3", ""),
+	    ASK_PADS(LOOP_ID, "loop", "RING", "", "") };
+	const smlm_sample_need_t part = ASK_PART("knob", "G6");
+	static const uint32_t listed[] = { ECHO, RING, G3, IN3 };
+	const smlm_policy_t some = { .entries = listed,
+	    .entry_count = COUNT(listed) };
+	smlm_device_refusal_t r;
+	host_t h;
+
+	host_open(unit, &h);
+	load(unit, &h, needs, 2, &some, SMLM_OK, &r);
+	load(unit, &h, &part, 1, &any, SMLM_OK, &r);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	SMLM_CHECK(unit, states[ECHO + 1].configured == 1 &&
+	    states[ECHO + 1].values[0] == G3 &&
+	    states[ECHO + 1].values[1] == SMLM_NONE);
+	SMLM_CHECK(unit, states[RING + 1].configured == 1 &&
+	    states[RING + 1].values[0] == SMLM_NONE &&
+	    states[RING + 1].values[1] == SMLM_NONE);
 	free(h.normal);
 }
 
@@ -617,6 +673,15 @@ test_pads_of_policy_refused(smlm_unit_t *unit)
 		    SMLM_NONE },
 		{ { BIND_LINE(G9, G3) }, 1, SMLM_RULE_BINDING_REFUSED, ECHO,
 		    SMLM_NONE },
+		/* No pad where one must be, and no other place that is none. */
+		{ { BIND("knob", SMLM_NONE) }, 1, SMLM_RULE_BINDING_REFUSED, SPI,
+		    SMLM_NONE },
+		{ { BIND_LINE(SMLM_NONE, G3) }, 1, SMLM_RULE_BINDING_REFUSED, ECHO,
+		    SMLM_NONE },
+		{ { BIND_LINE(G3, -1) }, 1, SMLM_RULE_BINDING_REFUSED, ECHO,
+		    SMLM_NONE },
+		{ { BIND_LINE(G3, ENTRIES) }, 1, SMLM_RULE_BINDING_REFUSED, ECHO,
+		    SMLM_NONE },
 		{ { BIND("knob", G8) }, 1, SMLM_RULE_FIRMWARE_UNIT_BOUND, G8,
 		    SMLM_NONE },
 		{ { BIND("knob", G7) }, 1, SMLM_RULE_PIN_BOUND_TWICE, G7, SPI },
@@ -698,6 +763,32 @@ test_pad_read_by_policy(smlm_unit_t *unit)
 	free(h.normal);
 }
 
+/*
+ * A binding of the policy states no pad where the kind lets a line leave it out,
+ * beside another device without one.
+ */
+static void
+test_pad_left_out_by_policy(smlm_unit_t *unit)
+{
+	const smlm_sample_need_t needs[] = { ASK_LINE("G77", "G77"),
+	    ASK_PADS(LOOP_ID, "loop", "RING", "", "") };
+	const smlm_binding_t bindings[] = { BIND_LINE(G3, SMLM_NONE),
+	    BIND_PADS("loop", RING, SMLM_NONE, SMLM_NONE) };
+	const smlm_policy_t policy = { .bindings = bindings,
+	    .binding_count = COUNT(bindings) };
+	smlm_device_refusal_t r;
+	host_t h;
+
+	host_open(unit, &h);
+	load(unit, &h, needs, 2, &policy, SMLM_OK, &r);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	SMLM_CHECK(unit, states[ECHO + 1].values[0] == G3 &&
+	    states[ECHO + 1].values[1] == SMLM_NONE &&
+	    states[RING + 1].configured == 1 &&
+	    states[RING + 1].values[0] == SMLM_NONE);
+	free(h.normal);
+}
+
 /* -------------------------------------------------------------- the tables */
 
 /* A row that no table of kinds or board may hold refuses the engine. */
@@ -707,8 +798,9 @@ test_tables(smlm_unit_t *unit)
 	enum { NO_KIND, KIND_OF_ANOTHER, NO_END, END_PAST, NARROW, NOT_A_PAD,
 	    END_OF_A_NUMBER, ENTRY_NARROW, INPUT_OF_ANOTHER, INPUT_OF_NONE,
 	    INPUT_OF_TWO, INPUT_WITHOUT_ROWS, INPUT_OF_A_STRING, PULL_PAST,
-	    PULL_BEFORE, PULL_ALONE, INPUT_OF_A_NUMBER, PULL_OF_A_NUMBER, WHOLE,
-	    WHOLE_READ, CASES };
+	    PULL_BEFORE, PULL_ALONE, INPUT_OF_A_NUMBER, PULL_OF_A_NUMBER,
+	    OPTIONAL_NUMBER, OPTIONAL_PAST, WHOLE_OPTIONAL, WHOLE, WHOLE_READ,
+	    CASES };
 	smlm_parameter_t pad, pulls[2];
 	smlm_range_t admits;
 	smlm_kind_t own[KINDS];
@@ -770,6 +862,12 @@ test_tables(smlm_unit_t *unit)
 			pad.pull = DOWN;
 			break;
 		case PULL_ALONE: pad.input = NULL; break;
+		case OPTIONAL_NUMBER:
+			pad = (smlm_parameter_t){ .greatest = UINT32_MAX,
+			    .optional = 1 };
+			break;
+		case OPTIONAL_PAST: pad.optional = 2; break;
+		case WHOLE_OPTIONAL: pad.optional = 1; break;
 		case INPUT_OF_A_NUMBER:
 		case PULL_OF_A_NUMBER:
 			pad = (smlm_parameter_t){ .greatest = UINT32_MAX };
@@ -780,7 +878,7 @@ test_tables(smlm_unit_t *unit)
 			break;
 		}
 		SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg),
-		    i == WHOLE || i == WHOLE_READ ? SMLM_OK : SMLM_ERR_CONFIG);
+		    i >= WHOLE_OPTIONAL ? SMLM_OK : SMLM_ERR_CONFIG);
 	}
 }
 
@@ -788,10 +886,12 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_pads_refused),
 	SMLM_UNIT_CASE(test_pad_outside_the_list),
 	SMLM_UNIT_CASE(test_input_outside_the_list),
+	SMLM_UNIT_CASE(test_pad_left_out),
 	SMLM_UNIT_CASE(test_pads_of_apps),
 	SMLM_UNIT_CASE(test_pads_of_policy_refused),
 	SMLM_UNIT_CASE(test_pads_of_policy),
 	SMLM_UNIT_CASE(test_pad_read_by_policy),
+	SMLM_UNIT_CASE(test_pad_left_out_by_policy),
 	SMLM_UNIT_CASE(test_tables),
 };
 

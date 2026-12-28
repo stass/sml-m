@@ -42,11 +42,15 @@ let choice ({ parameter; values; _ } : Device_kind.parameter) =
     Printf.sprintf ", and %s is such a name of the output pin that is wired to it"
       (String.uppercase_ascii parameter)
 
-let is_required ({ default; _ } : Device_kind.parameter) = default = None
+let is_required parameter = not (Device_kind.may_be_left_out parameter)
 
-(* The line of a device, with each parameter that has no default. *)
-let line { Taken_device.field; kind; _ } =
-  let required = List.filter is_required kind.parameters in
+(* The line of a device, with each parameter that it cannot leave out and the one
+   that [also] names. *)
+let line ?also { Taken_device.field; kind; _ } =
+  let is_shown (parameter : Device_kind.parameter) =
+    is_required parameter || also = Some parameter.parameter
+  in
+  let required = List.filter is_shown kind.parameters in
   let stated (parameter : Device_kind.parameter) =
     Printf.sprintf ", %s = %s" parameter.parameter (shown_value parameter)
   in
@@ -75,20 +79,27 @@ let is_name name =
   && String.length name <= Image.greatest_device_name
   && String.for_all is_name_byte name
 
-(* [what] is named: a device, or the pad of one. *)
-let name_at table key taken ~what =
+(* [what] is named: a device, or the pad of one, which the line may leave out where
+   it is [optional]. *)
+let name_at ?(optional = false) table key taken ~what =
+  let line =
+    if optional then
+      Printf.sprintf "%s, or leave %s out where the part has no such wire"
+        (line ~also:key taken) key
+    else line taken
+  in
   match text_or_none table key with
   | None ->
-    refuse_key table key " is not the name of %s: write %s" what (line taken)
+    refuse_key table key " is not the name of %s: write %s" what line
   | Some name when is_name name -> name
   | Some name ->
     refuse_key table key
       ": \"%s\" is no name that a board prints, which has 1 to %d letters, \
        digits and marks of ASCII and no blank: write %s"
-      (shown name) Image.greatest_device_name (line taken)
+      (shown name) Image.greatest_device_name line
 
-(* Refuses the first parameter that has neither a default nor, as [is_stated]
-   says of its name, a value in the line of the device. *)
+(* Refuses the first parameter that the line of the device cannot leave out and, as
+   [is_stated] says of its name, has no value for. *)
 let refuse_unstated table ({ Taken_device.field; kind; _ } as taken) ~is_stated =
   let is_missing (parameter : Device_kind.parameter) =
     is_required parameter && not (is_stated parameter.parameter)
@@ -129,7 +140,7 @@ let end_policy stated ({ ends; default_end; name; _ } as kind : Device_kind.t) =
 (* The value that a line states: a pad's by its name, which the board looks up. *)
 let stated_value stated parameter (values : Device_kind.values) taken : Container.value =
   match values with
-  | Pad _ -> Text (name_at stated parameter taken ~what:"a pad")
+  | Pad { optional; _ } -> Text (name_at stated parameter taken ~optional ~what:"a pad")
   | Flag | Integers _ | Words _ | Bytes _ -> Number (Kind.value_at stated parameter values)
 
 (* What the line of a device asks for: the name alone, or a table. *)
@@ -149,11 +160,16 @@ let request table ({ Taken_device.field; kind; _ } as taken) : Container.request
       refuse_unstated table taken ~is_stated:(states stated);
       (device, Some stated)
   in
-  (* A parameter without a value has a default: [refuse_unstated] saw to it. *)
+  (* What a line leaves out is an optional pad, whose name is then of no bytes, or has
+     a default: [refuse_unstated] saw to it. *)
+  let left_out default : Device_kind.values -> Container.value = function
+    | Pad _ -> Text ""
+    | Flag | Integers _ | Words _ | Bytes _ -> Number (Option.get default)
+  in
   let value ({ parameter; values; default } : Device_kind.parameter) : Container.value =
     match stated with
     | Some stated when states stated parameter -> stated_value stated parameter values taken
-    | Some _ | None -> Number (Option.get default)
+    | Some _ | None -> left_out default values
   in
   let values = List.map value kind.parameters in
   { device; values; end_policy = end_policy stated kind }

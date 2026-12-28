@@ -3988,8 +3988,9 @@ endif()
 # holds no pad; pads are compared by their names; the end that a pad is left at is
 # not asked of its entry; a name of any bytes is looked up; policy makes a pad
 # of whatever its binding names; a pad is read that the board lists as an output
-# alone; its entry as an input is found among all of the board's; and a pull is
-# taken that this entry does not admit.
+# alone; its entry as an input is found among all of the board's; a pull is
+# taken that this entry does not admit; a request leaves out a pad that its kind lets
+# no line leave out; and a pad left out is the first entry of the table.
 smlm_deadline_seeds(test_pads
     "BOUND_SEED_PAD_NOT_HELD|test_pads_refused|test_pads_of_apps|test_pads_of_policy_refused|test_pads_of_policy"
     "BOUND_SEED_PAD_BY_NAME|test_pads_refused|test_pads_of_apps|test_pads_of_policy_refused|test_pads_of_policy"
@@ -3998,7 +3999,9 @@ smlm_deadline_seeds(test_pads
     "BOUND_SEED_PAD_OF_ANY_KIND|test_pads_of_policy_refused"
     "BOUND_SEED_PAD_BY_ITS_OUTPUT|test_pads_refused|test_pads_of_policy_refused"
     "BOUND_SEED_INPUT_OF_ANY_ENTRY|test_input_outside_the_list"
-    "BOUND_SEED_PAD_WITH_ANY_PULL|test_pads_refused|test_pads_of_policy_refused")
+    "BOUND_SEED_PAD_WITH_ANY_PULL|test_pads_refused|test_pads_of_policy_refused"
+    "BOUND_SEED_ANY_PAD_LEFT_OUT|test_pads_refused"
+    "BOUND_SEED_NO_PAD_IS_THE_FIRST|test_pad_left_out")
 # The parts of one whole (test_wholes.c), the passes of a load among them, which an
 # archive that tells the test of each counts; and the seeded faults: a whole with two
 # configurations; the parts that two apps hold not compared; policy's bindings held

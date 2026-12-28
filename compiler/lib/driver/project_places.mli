@@ -18,8 +18,9 @@ size LINE BYTES KEY
     and the NAME of a need what the file asks for.  Each parameter of the kind
     follows, in the kind's order, with the value that the image asks for, a
     default among them: a number, the place of a word in the list of the kind's
-    declaration, 0 or 1 for a bool, the name of a pad, or the bytes of a string
-    as two hexadecimal digits each.  No word holds a space: the names are of
+    declaration, 0 or 1 for a bool, the name of a pad, which is empty for one
+    that the line leaves out, or the bytes of a string as two hexadecimal digits
+    each.  No word holds a space: the names are of
     Standard ML, but for those of the board, which have none either. *)
 
 (** [text manifest ~kind_of ~settings ~shared_heap classes] is that text, in

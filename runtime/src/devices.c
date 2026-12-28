@@ -129,9 +129,10 @@ parameter_whole(const smlm_config_t *cfg, const smlm_parameter_t *parameter)
 		return (least == 0 && greatest == UINT32_MAX &&
 		    kind_of(cfg, parameter->pad) && parameter->pad_end != 0 &&
 		    parameter->pad_end <= parameter->pad->end_count &&
-		    input_whole(cfg, parameter));
+		    parameter->optional <= 1 && input_whole(cfg, parameter));
 	if (parameter->pad != NULL || parameter->pad_end != 0 ||
-	    parameter->input != NULL || parameter->pull != 0 || least > greatest)
+	    parameter->input != NULL || parameter->pull != 0 ||
+	    parameter->optional != 0 || least > greatest)
 		return (false);
 	if (parameter->sort == SMLM_SORT_STRING)
 		return (least >= 0 && greatest <= SMLM_STRING_BYTES_MAX);

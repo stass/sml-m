@@ -327,6 +327,10 @@ forbid place_size_by_no_number if
 relation kind_pad(kind: device_kind, parameter: 0..255, of: device_kind,
                   end: symbol) lone per (kind, parameter).
 
+# A pad that a line may leave out. A kind lets no other be left out.
+relation pad_optional(kind: device_kind, parameter: 0..255)
+  in kind_pad(kind, parameter).
+
 # An end policy that an entry admits, stated for the entries that a pad can be.
 relation entry_end(entry: board_entry, end: symbol).
 
@@ -438,7 +442,8 @@ relation request(need: need, name: string, identity: string)
   lone per need.
 
 # The pad that a request names for a parameter, by the name that the board
-# prints; and the parameters whose name breaks the grammar or the bound that
+# prints, or by a name of no bytes for a pad that the line leaves out; and the
+# parameters whose name, of some bytes, breaks the grammar or the bound that
 # spec/image gives the name of a device, which is judged there.
 relation requested_pad(need: need, parameter: 0..255, name: string)
   lone per (need, parameter).
@@ -720,10 +725,11 @@ value_refused(need: d, by: x, parameter: p) if
   stated_number(need: d, by: x, parameter: p, value: n), n > g.
 
 # A pad is stated for each parameter that names one and for no other. A request
-# states a name that keeps its grammar. A binding of policy states an entry of
-# the kind that the parameter takes, which admits the end that the driver leaves
-# the pad at; and where the driver reads the pad, the board has an entry of the
-# pad's name that admits the pull.
+# states a name that keeps its grammar, or one of no bytes where the kind lets a
+# line leave the pad out. A binding of policy states no entry there, and else one
+# of the kind that the parameter takes, which admits the end that the driver
+# leaves the pad at; and where the driver reads the pad, the board has an entry of
+# the pad's name that admits the pull.
 value_refused(need: d, by: :request, parameter: p) if
   stated_entry(need: d, by: :request, entry: e), board_entry(id: e, kind: k), kind_pad(kind: k, parameter: p),
   not requested_pad(need: d, parameter: p).
@@ -732,9 +738,12 @@ value_refused(need: d, by: :request, parameter: p) if
   not kind_pad(kind: k, parameter: p).
 value_refused(need: d, by: :request, parameter: p) if
   stated_entry(need: d, by: :request), requested_pad(need: d, parameter: p), pad_name_broken(need: d, parameter: p).
+value_refused(need: d, by: :request, parameter: p) if
+  stated_entry(need: d, by: :request, entry: e), board_entry(id: e, kind: k),
+  requested_pad(need: d, parameter: p, name: ""), not pad_optional(kind: k, parameter: p).
 value_refused(need: d, by: :policy, parameter: p) if
   stated_entry(need: d, by: :policy, entry: e), board_entry(id: e, kind: k), kind_pad(kind: k, parameter: p),
-  not policy_pad(need: d, parameter: p).
+  not bound_pad(need: d, parameter: p), not pad_optional(kind: k, parameter: p).
 value_refused(need: d, by: :policy, parameter: p) if
   bound_pad(need: d, parameter: p), not policy_pad(need: d, parameter: p).
 value_refused(need: d, by: :policy, parameter: p) if
@@ -877,12 +886,14 @@ requested(step: k, entry: e, unit: u) if
   request(need: d, name: s), board_entry(id: e, name: s, kind: t, unit: u),
   device_choice(app: a, entry: e).
 
-# The entry of a pad that a request names, found as the request's own is.
+# The entry of a pad that a request names, found as the request's own is. A name
+# of no bytes is looked up nowhere, so a pad that is left out is none of what the
+# request takes.
 relation pad_found(step: integer, parameter: 0..255, entry: board_entry, unit: board_unit)
   lone per (step, parameter).
 pad_found(step: k, parameter: p, entry: e, unit: u) if
   requested(step: k), request_step(step: k, need: d), need(id: d, app: a, kind: t),
-  requested_pad(need: d, parameter: p, name: s), not pad_name_broken(need: d, parameter: p),
+  requested_pad(need: d, parameter: p, name: s), s != "", not pad_name_broken(need: d, parameter: p),
   kind_pad(kind: t, parameter: p, of: o), board_entry(id: e, name: s, kind: o, unit: u),
   device_choice(app: a, entry: e).
 
@@ -923,8 +934,8 @@ request_barred(step: k, rule: :requested_value_refused) if
   request_step(step: k, need: d), value_refused(need: d, by: :request).
 request_barred(step: k, rule: :requested_pad_finds_no_entry) if
   requested(step: k, entry: e), board_entry(id: e, kind: t), kind_pad(kind: t, parameter: p),
-  request_step(step: k, need: d), requested_pad(need: d, parameter: p), not pad_name_broken(need: d, parameter: p),
-  not pad_found(step: k, parameter: p).
+  request_step(step: k, need: d), requested_pad(need: d, parameter: p, name: s), s != "",
+  not pad_name_broken(need: d, parameter: p), not pad_found(step: k, parameter: p).
 request_barred(step: k, rule: :requested_pad_end_refused) if
   pad_found(step: k, parameter: p, entry: e), requested(step: k, entry: f), board_entry(id: f, kind: t),
   kind_pad(kind: t, parameter: p, end: x), not entry_end(entry: e, end: x).

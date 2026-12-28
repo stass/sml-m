@@ -18,19 +18,24 @@ type operation = {
     type of one word; one of a closed list of words, in the declaration's order;
     a string of [least] to [greatest] bytes; or a pad of the board, a device of
     [pad_kind] beside the device's own, which the driver leaves at the end policy
-    [left_at] of that kind, and which it also reads where a [pull] is stated, one
-    of the words of [pull_parameter] of [input_kind]. *)
+    [left_at] of that kind, which it also reads where a [pull] is stated, one of
+    the words of [pull_parameter] of [input_kind], and which a line may leave out
+    where it is [optional]. *)
 type values =
   | Flag
   | Integers of { integer : Types.integer; least : int; greatest : int }
   | Words of string list
   | Bytes of { least : int; greatest : int }
-  | Pad of { left_at : string; pull : string option }
+  | Pad of { left_at : string; pull : string option; optional : bool }
 
 (** A parameter of a kind, and the number of the value that a build states where
     a program's project file states none: a flag's is 0 or 1, and a word's its
     place in its list.  A string of bytes has none, nor has a pad. *)
 type parameter = { parameter : string; values : values; default : int option }
+
+(** Whether a line may leave the parameter out: it has a default, or is an optional
+    pad. *)
+val may_be_left_out : parameter -> bool
 
 val is_string : parameter -> bool
 

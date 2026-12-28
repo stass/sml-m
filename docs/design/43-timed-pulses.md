@@ -187,7 +187,7 @@ Section 13's invariants hold for this kind as for I2C and SPI.
 
 ## Interfaces
 
-The kind is one declaration, `basis/kinds/pulse.toml` (section 13, "Declarations"): the structure `Pulse`, the kind `line`, the two operations with the cases of "The surface", the parameters `line` (a pad that is read with the pull `up` and kept at the end `release`, and the identity) and `trigger` (a pad kept at `low`, which may be left out), the end policy `finish`, and no setting. The type `pad`, its form in a request and the rules of its load are section 13's, where a pad that may be left out and a pad that its driver reads are stated for every kind; their facts are in `spec/image` and `spec/budget` (tracker `pulse_specs_lag`). The board's table lists the entry `PULSES` with its figures. Nothing is added to `spec/isa` or `include/smlmicro.h`.
+The kind is one declaration, `basis/kinds/pulse.toml` (section 13, "Declarations"): the structure `Pulse`, the kind `line`, the two operations with the cases of "The surface", the parameters `line` (a pad that is read with the pull `up` and kept at the end `release`, and the identity) and `trigger` (a pad kept at `low`, which may be left out), the end policy `finish`, and no setting. The type `pad`, its form in a request and the rules of its load are section 13's, where a pad that may be left out and a pad that its driver reads are stated for every kind; their facts are in `spec/image` and `spec/budget`. The board's table lists the entry `PULSES` with its figures. Nothing is added to `spec/isa` or `include/smlmicro.h`.
 
 ## Failure handling
 
@@ -242,4 +242,3 @@ Each case is paired with a seeded fault that it must catch.
 - **The RP2040's recorder is not measured beside SPI** (tracker `pulse_unmeasured`), nor is its quiet on a board. Its program takes 22 of its block's 32 places.
 - **Nordic's chips** (tracker `pulse_recorder_beside_a_radio`). Until a route is measured, no board of theirs is promised this kind.
 - **Three facts rest on less than a maker's own sheet** (tracker `pulse_parts_unverified`): an HC-SR04's echo when no sound returns, the low behind a DHT22's last bit, and the DHT11's start, fractions and range.
-- `spec/image` and `spec/budget` have neither a pad that may be left out nor one that its driver reads (tracker `pulse_specs_lag`).

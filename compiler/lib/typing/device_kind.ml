@@ -18,9 +18,14 @@ type values =
   | Integers of { integer : Types.integer; least : int; greatest : int }
   | Words of string list
   | Bytes of { least : int; greatest : int }
-  | Pad of { left_at : string; pull : string option }
+  | Pad of { left_at : string; pull : string option; optional : bool }
 
 type parameter = { parameter : string; values : values; default : int option }
+
+let may_be_left_out { values; default; _ } =
+  match values with
+  | Pad { optional; _ } -> optional
+  | Flag | Integers _ | Words _ | Bytes _ -> Option.is_some default
 
 let is_string { values; _ } =
   match values with Bytes _ -> true | Flag | Integers _ | Words _ | Pad _ -> false

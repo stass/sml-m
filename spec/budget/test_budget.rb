@@ -116,6 +116,8 @@ class BudgetTest < Minitest::Test
 
   def self.asks_pad(name) = [[:add, PADS], [:add, PART], [:add, %(requested_pad(need: :logger_dial, parameter: 2, name: "#{name}").)]]
   def self.binds_pad(entry) = [[:add, PADS], [:add, BOUND_PART], [:add, "bound_pad(need: :logger_dial, parameter: 2, entry: :#{entry})."]]
+  # A line may leave the part's pad out.
+  OPTIONAL = [:add, %(pad_optional(kind: "Spi.device", parameter: 2).)].freeze
   # The part's driver also reads its pad, by an input pin with a pull up; and D9 as
   # an input that admits these pulls.
   READ = [:add, %(kind_read(kind: "Spi.device", parameter: 2, of: "Pin.input", pull: :up).)].freeze
@@ -479,6 +481,14 @@ class BudgetTest < Minitest::Test
       edit: asks_pad("D 9") + [[:add, "pad_name_broken(need: :logger_dial, parameter: 2)."]],
       findings: dial_refused(:requested_value_refused)
     },
+    # A pad that must be stated, by a name of no bytes; and no value for one that may
+    # be left out, which the request says by such a name.
+    "requested_pad_left_out" => {
+      edit: asks_pad(""), findings: dial_refused(:requested_value_refused)
+    },
+    "requested_optional_pad_missing" => {
+      edit: [[:add, PADS], [:add, PART], OPTIONAL], findings: dial_refused(:requested_value_refused)
+    },
     "requested_pad_of_no_parameter" => {
       edit: asks_pad("D9") + [[:add, %(requested_pad(need: :logger_dial, parameter: 1, name: "D10").)]],
       findings: dial_refused(:requested_value_refused)
@@ -550,6 +560,9 @@ class BudgetTest < Minitest::Test
     },
     "bound_pad_of_another_kind" => {
       edit: binds_pad("d8_in"), findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
+    },
+    "bound_optional_pad_of_another_kind" => {
+      edit: binds_pad("d8_in") + [OPTIONAL], findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
     },
     "bound_pad_end_refused" => {
       edit: binds_pad("d10_out"), findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
@@ -1064,6 +1077,28 @@ class BudgetTest < Minitest::Test
     reads = [READ, self.class.d9_admits(:none, :up)]
     [[*self.class.asks_pad("D9"), *reads, D9_LISTED], [*self.class.binds_pad("d9_out"), *reads]].each do |steps|
       assert_equal admits(:logger, :sensor), edited_findings(*steps)
+    end
+  end
+
+  # One that a line may leave out is looked up nowhere and held by nobody then, also
+  # where the driver would read it: two parts without one stand beside each other.
+  def test_a_pad_that_is_left_out_is_none
+    second = <<~FACTS
+      need(id: :logger_scale, app: :logger, name: :scale, owner: :field, index: 3, kind: "Spi.device").
+      request(need: :logger_scale, name: "SPI", identity: "1").
+      requested_pad(need: :logger_scale, parameter: 2, name: "").
+    FACTS
+    [[*self.class.asks_pad(""), [:add, second]], [[:add, PADS], [:add, BOUND_PART]]].each do |steps|
+      assert_equal admits(:logger, :sensor), edited_findings(*steps, OPTIONAL, READ)
+    end
+  end
+
+  # One that it states is held as any other is.
+  def test_an_optional_pad_that_is_stated_is_held
+    { "D9" => [], "D7" => [:requested_pin_in_use], "D77" => [:requested_pad_finds_no_entry] }.each do |name, rules|
+      refused = rules.map { [:required_app_device_refused, { a: :logger, n: 2, d: :logger_dial, x: _1 }] }
+      assert_equal refused + admits(*(rules.empty? ? %i[logger sensor] : [:sensor])),
+                   edited_findings(*self.class.asks_pad(name), OPTIONAL), name
     end
   end
 

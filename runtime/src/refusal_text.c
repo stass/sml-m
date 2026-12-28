@@ -31,6 +31,7 @@ static void	put_untrusted(line_t *l, const smlm_name_t *name);
 static void	put_entry(line_t *l, uint32_t entry);
 static void	put_holder(line_t *l, const char *before, const char *after);
 static uint32_t	missing_kind(const line_t *l);
+static bool	must_name_pad(const line_t *l);
 static void	put_names(line_t *l, uint32_t kind);
 static void	put_missing(line_t *l);
 static bool	one_name(const smlm_board_t *board, uint32_t entry,
@@ -150,6 +151,17 @@ missing_kind(const line_t *l)
 		return ((uint32_t)(kinds[r->kind].parameters[r->value].input -
 		    kinds));
 	return (r->kind);
+}
+
+/* Whether the value that was refused is of a pad that every line names. */
+static bool
+must_name_pad(const line_t *l)
+{
+	const smlm_device_refusal_t *r = l->refusal;
+	const smlm_parameter_t *parameter =
+	    &l->words->kinds[r->kind].parameters[r->value];
+
+	return (parameter->sort == SMLM_SORT_PAD && parameter->optional == 0);
 }
 
 /* The names that the board has for a kind, by its place. */
@@ -329,6 +341,13 @@ put_reason(line_t *l)
 			put(l, "it does not state as many values as ");
 			put_entry(l, r->entry);
 			put(l, " has parameters");
+			break;
+		}
+		if (must_name_pad(l)) {
+			put(l, "for this firmware its parameter ");
+			put_number(l, r->value + 1);
+			put(l, " must name a pad: write the name that the board "
+			    "prints beside it");
 			break;
 		}
 		put(l, "the value of parameter ");

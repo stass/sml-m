@@ -36,10 +36,21 @@ let part_text =
    default = 0 } }\n\
    operations = { probe = { form = \"call\", price = 1 } }\n"
 
+(* A kind with a pad that a line may leave out. *)
+let wire_text =
+  "structure = \"Wire\"\n\
+   [kind.line]\n\
+   ends = [\"finish\"]\n\
+   default_end = \"finish\"\n\
+   identity = [\"line\"]\n\
+   parameters = { line = { type = \"pad\", end = \"release\", pull = \"up\" }, trigger = { type = \"pad\", \
+   end = \"low\", optional = true } }\n\
+   operations = { probe = { form = \"call\", price = 1 } }\n"
+
 let kinds =
   match
     Kinds.with_product
-      [ ("bus.toml", kinds_text); ("radio.toml", named_text); ("part.toml", part_text) ]
+      [ ("bus.toml", kinds_text); ("radio.toml", named_text); ("part.toml", part_text); ("wire.toml", wire_text) ]
   with
   | Ok kinds -> kinds
   | Error reason -> failwith reason
@@ -53,6 +64,19 @@ let part = device "Part.device"
 let part_line =
   "write x = { at = \"NAME\", select = \"SELECT\" }, where NAME is the name that the board prints beside \
    it, such as D7 or I2C0, and SELECT is such a name of the output pin that is wired to it"
+
+let wires = [ ("a", [ device "Wire.line" "w" ]) ]
+
+(* What a line that leaves the pad out is shown as; and one whose pad is refused. *)
+let wire_line =
+  "write w = { at = \"NAME\", line = \"LINE\" }, where NAME is the name that the board prints beside it, \
+   such as D7 or I2C0, and LINE is such a name of the output pin that is wired to it"
+
+let trigger_line =
+  "write w = { at = \"NAME\", line = \"LINE\", trigger = \"TRIGGER\" }, where NAME is the name that the \
+   board prints beside it, such as D7 or I2C0, and LINE is such a name of the output pin that is wired to \
+   it, and TRIGGER is such a name of the output pin that is wired to it, or leave trigger out where the \
+   part has no such wire"
 
 let unprinted = " is no name that a board prints, which has 1 to 31 letters, digits and marks of ASCII and no blank: "
 
@@ -155,6 +179,13 @@ let asks () =
     "sonar = { at = \"PULSES\", line = \"GP14\", trigger = \"GP15\" }\nlamp = \"GP16\""
     [ ("sonar", { device = "PULSES"; values = Container.[ Text "GP14"; Text "GP15" ]; end_policy = 1 });
       ("lamp", released "GP16") ];
+  let on_wire line trigger : Container.request =
+    { device = "P"; values = [ Text line; Text trigger ]; end_policy = 1 }
+  in
+  is "an optional pad that is stated" ~classes:wires "w = { at = \"P\", line = \"D2\", trigger = \"D3\" }"
+    [ ("w", on_wire "D2" "D3") ];
+  is "an optional pad left out, by a name of no bytes" ~classes:wires "w = { at = \"P\", line = \"D2\" }"
+    [ ("w", on_wire "D2" "") ];
   let classes = [ ("a", [ bus "x"; bus "y" ]); ("b", [ pin "led'" ]) ] in
   (* The parameters are address, fast, offset and pull, a word by its place among
      down, none and up. *)
@@ -232,6 +263,13 @@ let refusals =
     ( "a timed line without the pad that it listens to", Some sonar,
       table "sonar = { at = \"PULSES\", trigger = \"GP15\" }\nlamp = \"GP16\"",
       "2:1: [devices] sonar states no line, a parameter without a default of Pulse.line: " ^ sonar_line );
+    ( "a pad that must be stated beside one that need not", Some wires,
+      table "w = { at = \"P\", trigger = \"D3\" }",
+      "2:1: [devices] w states no line, a parameter without a default of Wire.line: " ^ wire_line );
+    ( "an optional pad of no name", Some wires, table "w = { at = \"P\", line = \"D2\", trigger = \"\" }",
+      "2:30: [devices] w trigger: \"\"" ^ unprinted ^ trigger_line );
+    ( "an optional pad that is no text", Some wires, table "w = { at = \"P\", line = \"D2\", trigger = false }",
+      "2:30: [devices] w trigger is not the name of a pad: " ^ trigger_line );
     ( "a mode of no number that a data sheet gives", Some dial,
       table "knob = { at = \"SPI\", select = \"D7\", mode = 4 }\nled = \"D5\"",
       "2:37: [devices] knob mode is not from 0 to 3" );

@@ -7,8 +7,8 @@
 /*
  * The table of a kind with pads: a pad's row names the kind of an output pin and
  * the end that the pad is left at, that of a pad which is read the kind of an input
- * pin and the pull as well, a number's row none of them, and the engine takes the
- * table.
+ * pin and the pull as well, that of a pad which a line may leave out says so, a
+ * number's row none of them, and the engine takes the table.
  */
 
 #include <stdio.h>
@@ -33,6 +33,8 @@ main(void)
 	    &part->parameters[SMLM_KINDS_PARAMETER_Part_device_select];
 	const smlm_parameter_t *echo =
 	    &part->parameters[SMLM_KINDS_PARAMETER_Part_device_echo];
+	const smlm_parameter_t *trigger =
+	    &part->parameters[SMLM_KINDS_PARAMETER_Part_device_trigger];
 	const smlm_parameter_t *mode =
 	    &part->parameters[SMLM_KINDS_PARAMETER_Part_device_mode];
 	const smlm_config_t cfg = { .apps = 1, .kinds = smlm_kinds_table,
@@ -50,8 +52,12 @@ main(void)
 	REQUIRE(echo->pad_end == SMLM_KINDS_END_Pin_output_low);
 	REQUIRE(echo->input == &smlm_kinds_table[SMLM_KINDS_KIND_Pin_input]);
 	REQUIRE(echo->pull == SMLM_KINDS_WORD_Pin_input_pull_up);
+	REQUIRE(select->optional == 0 && echo->optional == 0);
+	REQUIRE(trigger->sort == SMLM_SORT_PAD && trigger->optional == 1);
+	REQUIRE(trigger->input == NULL && trigger->pull == 0);
 	REQUIRE(mode->sort == SMLM_SORT_NUMBER && mode->pad == NULL &&
-	    mode->pad_end == 0 && mode->input == NULL && mode->pull == 0);
+	    mode->pad_end == 0 && mode->input == NULL && mode->pull == 0 &&
+	    mode->optional == 0);
 	REQUIRE(smlm_size_arenas(&arena, 1, &cfg) == SMLM_OK);
 	return (0);
 }

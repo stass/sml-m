@@ -249,7 +249,8 @@ struct smlm_operation {
  * the same order, with nothing between them.  So the first string starts where
  * they do, and each other where the one before it ends.  No byte marks an end, and
  * a string may hold any byte.  The value of a pad is the place of its entry in the
- * board's table.  An image alone states a pad by its printed name, as a string.
+ * board's table, or SMLM_NONE for one that is left out.  An image alone states a
+ * pad by its printed name, as a string.
  */
 typedef enum smlm_sort {
 	SMLM_SORT_NUMBER,
@@ -283,6 +284,10 @@ typedef enum smlm_sort {
  * it that the driver reads with.  The board then has an entry of that kind under
  * the pad's name, which admits the pull and which a request must be able to name
  * too.  It is looked at and not held, and the driver is handed the pad's alone.
+ *
+ * A pad that is optional is one that a line may leave out: a request states it by
+ * a name of no bytes and a binding of the policy by SMLM_NONE, no entry is looked
+ * at or held for it, and the driver is handed SMLM_NONE in its place.
  */
 struct smlm_parameter {
 	int64_t		least;
@@ -291,7 +296,7 @@ struct smlm_parameter {
 	uint8_t		sort;		/* an smlm_sort_t */
 	uint8_t		pad_end;	/* 0 but for a pad */
 	uint8_t		pull;		/* 0 but for a pad that is read */
-	uint32_t	unused;		/* 0; no padding depends on the target */
+	uint32_t	optional;	/* 0 or 1, and 0 but for a pad */
 	const smlm_kind_t	*pad;	/* null but for a pad */
 	const smlm_kind_t	*input;	/* null but for a pad that is read */
 };
@@ -855,6 +860,8 @@ SMLM_LAYOUT_CHECK(operation_size, sizeof(smlm_operation_t) == 4);
 SMLM_LAYOUT_CHECK(parameter_identity,
     offsetof(smlm_parameter_t, identity) == 16);
 SMLM_LAYOUT_CHECK(parameter_pull, offsetof(smlm_parameter_t, pull) == 19);
+SMLM_LAYOUT_CHECK(parameter_optional,
+    offsetof(smlm_parameter_t, optional) == 20);
 SMLM_LAYOUT_CHECK(parameter_pad, offsetof(smlm_parameter_t, pad) == 24);
 SMLM_LAYOUT_CHECK(parameter_size, sizeof(smlm_parameter_t) ==
     24 + 2 * SMLM_PTR);

@@ -105,7 +105,7 @@ M0 in progress (repo + skeletons). Today:
   `rp2350/test_strip_block.c` (QEMU). Names: the owner's answer
   (design 20). Open: `pulse_unmeasured` (the board's run),
   `pulse_recorder_beside_a_radio`,
-  `pulse_parts_unverified`, `pulse_specs_lag`.
+  `pulse_parts_unverified`.
 * RP2: what the units share = `rp2/unit_turn.{h,c}`: the lock (`smlm_rp2_unit_lock`) + when each turn began
   (`smlm_rp2_turn_begins`, `_ends`; `SMLM_RP2_TURN_STANDS_US` = 1 s); `smlm_rp2_feed` asks `smlm_rp2_turn_stands`
   -> forced reset. New driver whose turns end by themselves = a name in its enum. Host tests: + `unit_turn.c`,
@@ -266,7 +266,10 @@ M0 in progress (repo + skeletons). Today:
   its row of the kinds' C by `Kinds_c.sort_of`. `pull = "up"` beside `end` = the
   driver reads the pad too: `pad_breaks` finds the entry of `Pin.input` of the same
   name (policy must let a request name it) + holds the pull to its range; nothing of
-  it is held or handed on. Fuzz: kind `LINE`. A test that copies a table of kinds
+  it is held or handed on. `optional = true` = a line may leave the pad out: a string
+  of no bytes in the request (`Text ""`, `Device_table.request`), `SMLM_NONE` in a
+  binding of policy + to the driver; `leaves_out` (bound.c) judges it by the firmware's
+  kind, `pad_at` is null for it. Fuzz: kind `LINE` (its second pad). A test that copies a table of kinds
   (`test_devices.c`, `test_tables` of `test_pads.c`) re-points each such row to its copy,
   else every table is refused and its samples prove nothing.
 * Devices (DEVICE): host's two tables = `smlm_config_t` `kinds` + `board`

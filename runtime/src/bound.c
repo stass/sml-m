@@ -102,6 +102,8 @@ static bool		 share_pin(const smlm_unit_t *a, const smlm_unit_t *b);
 static bool		 one_whole(const smlm_unit_t *a, const smlm_unit_t *b);
 static bool		 firmware_uses(const smlm_board_t *board,
     const smlm_unit_t *unit);
+static const smlm_device_t *pad_at(const smlm_board_t *board,
+    const smlm_kind_t *kind, const int64_t values[], uint32_t index);
 static const smlm_device_t *thing_at(const smlm_board_t *board,
     const bound_t *by, uint32_t index);
 static bool		 in_the_way(const smlm_board_t *board,
@@ -154,6 +156,8 @@ static bool		 bind_by_policy(smlm_binding_load_t *load,
     smlm_device_refusal_t *refusal);
 static int64_t		 value_at(const smlm_ask_t *ask, uint32_t index);
 static bool		 pad_name_whole(const uint8_t *name, uint32_t bytes);
+static bool		 leaves_out(const smlm_parameter_t *parameter,
+    uint32_t bytes);
 static uint32_t		 asked_values(const smlm_ask_t *ask,
     const smlm_device_t *entry, int64_t values[]);
 static bool		 find_pads(const smlm_binding_load_t *load,
@@ -480,23 +484,34 @@ firmware_uses(const smlm_board_t *board, const smlm_unit_t *unit)
 }
 
 /*
+ * The pad that the parameter at index names among values, by its place; null for
+ * a parameter that names none, for a pad that is left out and for any other place
+ * that is none of the table.  A binding of the policy is the host's, which may
+ * have changed it since it was judged, so the place is read once and held to the
+ * table.
+ */
+static const smlm_device_t *
+pad_at(const smlm_board_t *board, const smlm_kind_t *kind,
+    const int64_t values[], uint32_t index)
+{
+	int64_t place;
+
+	if (kind->parameters[index].sort != SMLM_SORT_PAD)
+		return (NULL);
+	place = values[index];
+	return (place >= 0 && place < board->device_count ?
+	    &board->devices[place] : NULL);
+}
+
+/*
  * What a device takes of the board: its entry at index 0, and behind it, one for
- * each parameter, the pad that this names; null for a parameter that names none.
- * A binding of the policy is the host's, which may have changed it since it was
- * judged, so the place of a pad is read once and held to the table.
+ * each parameter, the pad that this names, or null.
  */
 static const smlm_device_t *
 thing_at(const smlm_board_t *board, const bound_t *by, uint32_t index)
 {
-	int64_t place;
-
-	if (index == 0)
-		return (by->entry);
-	if (by->entry->kind->parameters[index - 1].sort != SMLM_SORT_PAD)
-		return (NULL);
-	place = by->parameters[index - 1];
-	return (place >= 0 && place < board->device_count ?
-	    &board->devices[place] : NULL);
+	return (index == 0 ? by->entry :
+	    pad_at(board, by->entry->kind, by->parameters, index - 1));
 }
 
 /*
@@ -968,7 +983,8 @@ pad_breaks(const smlm_binding_load_t *load, const smlm_parameter_t *parameter,
 
 /*
  * Whether each pad that values of a device of kind name by its place is an entry
- * of the board that can be one, whatever the app's requests may name.
+ * of the board that can be one, whatever the app's requests may name, or is left
+ * out where it may be.
  */
 static bool
 pads_stand(const smlm_binding_load_t *load, const smlm_kind_t *kind,
@@ -977,16 +993,15 @@ pads_stand(const smlm_binding_load_t *load, const smlm_kind_t *kind,
 	const smlm_board_t *board = board_of(load);
 	const smlm_parameter_t *parameter;
 	const smlm_device_t *pad, *at;
-	int64_t place;
 
 	for (uint32_t i = 0; i < kind->parameter_count; i++) {
 		parameter = &kind->parameters[i];
-		if (parameter->sort != SMLM_SORT_PAD)
+		if (parameter->sort != SMLM_SORT_PAD ||
+		    (parameter->optional != 0 && values[i] == SMLM_NONE))
 			continue;
-		place = values[i];
-		if (place < 0 || place >= board->device_count)
+		pad = pad_at(board, kind, values, i);
+		if (pad == NULL)
 			return (false);
-		pad = &board->devices[place];
 #ifdef SMLM_BOUND_SEED_PAD_OF_ANY_KIND
 		/* Seeded fault: policy makes a pad of whatever it names. */
 		continue;
@@ -1181,6 +1196,20 @@ pad_name_whole(const uint8_t *name, uint32_t bytes)
 }
 
 /*
+ * Whether a request that states a name of so many bytes for the pad of parameter
+ * leaves the pad out, as the kind lets it.
+ */
+static bool
+leaves_out(const smlm_parameter_t *parameter, uint32_t bytes)
+{
+#ifdef SMLM_BOUND_SEED_ANY_PAD_LEFT_OUT
+	/* Seeded fault: the image says which pads may be left out. */
+	return (parameter != NULL && bytes == 0);
+#endif
+	return (parameter->optional != 0 && bytes == 0);
+}
+
+/*
  * Judges values, which were read from a request for a device of entry, and copies
  * the strings of it behind them, whose room is that of the lengths among them.
  * The name of a pad is judged and not copied, and the pad's value is still the
@@ -1207,7 +1236,8 @@ asked_values(const smlm_ask_t *ask, const smlm_device_t *entry,
 		if (bytes > left)
 			return (i);
 		if (kind->parameters[i].sort == SMLM_SORT_PAD) {
-			if (!pad_name_whole(from, bytes))
+			if (!leaves_out(&kind->parameters[i], bytes) &&
+			    !pad_name_whole(from, bytes))
 				return (i);
 		} else {
 			for (uint32_t j = 0; j < bytes; j++)
@@ -1221,9 +1251,10 @@ asked_values(const smlm_ask_t *ask, const smlm_device_t *entry,
 
 /*
  * Replaces the length of each pad's name in values by the place of the entry that
- * has the name, or returns false with *refusal complete.  The lengths were held to
- * the bytes of the request as they were copied to values.  A name is judged again
- * once it is copied, since the image may have changed.
+ * has the name, or by SMLM_NONE for a pad that the request leaves out, or returns
+ * false with *refusal complete.  The lengths were held to the bytes of the request
+ * as they were copied to values.  A name is judged again once it is copied, since
+ * the image may have changed.
  */
 static bool
 find_pads(const smlm_binding_load_t *load, const smlm_ask_t *ask,
@@ -1239,7 +1270,15 @@ find_pads(const smlm_binding_load_t *load, const smlm_ask_t *ask,
 		if (kind->parameters[i].sort == SMLM_SORT_NUMBER)
 			continue;
 		bytes = (uint32_t)values[i];
-		if (kind->parameters[i].sort == SMLM_SORT_PAD) {
+		if (kind->parameters[i].sort == SMLM_SORT_PAD &&
+		    leaves_out(&kind->parameters[i], bytes)) {
+#ifndef SMLM_BOUND_SEED_NO_PAD_IS_THE_FIRST
+			values[i] = SMLM_NONE;
+#else
+			/* Seeded fault: a pad left out is the table's first entry. */
+			values[i] = 0;
+#endif
+		} else if (kind->parameters[i].sort == SMLM_SORT_PAD) {
 			copy_name(&name, from, bytes);
 			if (!pad_name_whole((const uint8_t *)name.untrusted,
 			    name.bytes)) {
@@ -1276,9 +1315,9 @@ pads_admitted(const smlm_binding_load_t *load, const smlm_kind_t *kind,
 	uint32_t rule, first = SMLM_RULE_COUNT;
 
 	for (uint32_t i = 0; i < kind->parameter_count; i++) {
-		if (kind->parameters[i].sort != SMLM_SORT_PAD)
+		pad = pad_at(board, kind, values, i);
+		if (pad == NULL)
 			continue;
-		pad = &board->devices[values[i]];
 		rule = pad_breaks(load, &kind->parameters[i], pad, true, &at);
 		/* The rules are numbered in the order in which they are judged. */
 		if (rule == SMLM_RULE_NONE || rule >= first)

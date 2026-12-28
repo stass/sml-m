@@ -14,7 +14,10 @@ item(id: :refused_parameter_unnamed, title: "A board's refusal of a parameter's 
     requested_pad_finds_no_entry. The report could carry the pad's name and the names of the
     output pins, as it does for a device that the board lacks. A pad that a device also reads
     and that the board does not list as an input, or not with the pull, has the same line
-    with requested_pad_finds_no_input or requested_pad_pull_refused.
+    with requested_pad_finds_no_input or requested_pad_pull_refused. A line that leaves a
+    pad out, for a firmware whose kind asks for the pad on every line, is refused as a value:
+    the firmware's console says that the parameter must name a pad and what to write, and
+    smlm run only requested_value_refused.
     A speed stated for a terminal or a pipe is a third: baud = 115200 at an entry that has no
     speed admits the default alone (design 13, "A stream"), and the line that is shown should
     say that the thing has no speed and that baud is to be left out. smlm run says "this board

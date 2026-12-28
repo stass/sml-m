@@ -105,10 +105,15 @@ let canonical_form () =
     (string = { parameter = "address"; values = Bytes { least = 1; greatest = 16 }; default = None });
   let pad = List.hd (only_kind (selected_bus ())).parameters in
   Alcotest.(check bool) "a pad" true
-    (pad = { parameter = "address"; values = Pad { left_at = "high"; pull = None }; default = None });
+    (pad = { parameter = "address"; values = Pad { left_at = "high"; pull = None; optional = false }; default = None });
   let pulled = List.hd (only_kind (selected_bus ~says:"end = \"low\", pull = \"up\"" ())).parameters in
   Alcotest.(check bool) "a pad that is read" true
-    (pulled.values = Pad { left_at = "low"; pull = Some "up" });
+    (pulled.values = Pad { left_at = "low"; pull = Some "up"; optional = false });
+  let optional says = (List.hd (only_kind (selected_bus ~says ())).parameters).values in
+  Alcotest.(check bool) "a pad that a line may leave out" true
+    (optional "end = \"low\", optional = true" = Pad { left_at = "low"; pull = None; optional = true });
+  Alcotest.(check bool) "a pad that says it may not be left out" true
+    (optional "optional = false, end = \"low\"" = Pad { left_at = "low"; pull = None; optional = false });
   let kind = only_kind (swapped "[kind.device]\n" "[kind.device]\nsetting = true\n") in
   Alcotest.(check bool) "a setting" true (kind = { (only_kind bus) with setting = true });
   Alcotest.(check bool) "the Basis's own" true
@@ -212,6 +217,8 @@ let what_identifies () =
     (only_kind (selected_bus ~says:"end = \"low\"" ())).identification;
   Alcotest.(check string) "that a pad is read" (only_kind (selected_bus ())).identification
     (only_kind (selected_bus ~says:"end = \"high\", pull = \"up\"" ())).identification;
+  Alcotest.(check string) "that a pad may be left out" (only_kind (selected_bus ())).identification
+    (only_kind (selected_bus ~says:"end = \"high\", optional = true" ())).identification;
   Alcotest.(check string) "a string's length" (only_kind (named_bus ())).identification
     (only_kind (named_bus ~range:"least = 0, greatest = 255" ())).identification
 
@@ -306,6 +313,16 @@ let refusals =
      "k.toml:8:34: [kind.device.parameters.pull] pull: a closed list of words has none");
     (swapped "type = \"u8\", least" "type = \"u8\", pull = \"up\", least",
      "k.toml:7:26: [kind.device.parameters.address] pull: a parameter that names no pad has none");
+    (selected_bus ~says:"end = \"high\", optional = \"yes\"" (),
+     "k.toml:7:41: [kind.device.parameters.address] optional is not true or false");
+    (selected_bus ~says:"optional = true" (),
+     "k.toml:7:1: [kind.device.parameters.address] has no key end, which has no default");
+    (swapped "\"up\"], default" "\"up\"], optional = true, default",
+     "k.toml:8:34: [kind.device.parameters.pull] optional: only a pad is optional: write default = VALUE for \
+      what a line without the key states");
+    (swapped "type = \"u8\", least" "type = \"u8\", optional = false, least",
+     "k.toml:7:26: [kind.device.parameters.address] optional: only a pad is optional: write default = VALUE \
+      for what a line without the key states");
     (swapped "\"up\"], default" "\"up\"], end = \"high\", default",
      "k.toml:8:34: [kind.device.parameters.pull] end: a closed list of words has none");
     (swapped "type = \"u8\", least" "type = \"u8\", end = \"high\", least",

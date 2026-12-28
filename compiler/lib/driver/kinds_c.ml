@@ -216,15 +216,16 @@ let sort_of { Device_kind.values; _ } =
   match values with
   | Flag | Integers _ | Words _ -> ""
   | Bytes _ -> ", .sort = SMLM_SORT_STRING"
-  | Pad { left_at; pull } ->
+  | Pad { left_at; pull; optional } ->
     let read word =
       Printf.sprintf ",\n\t    .input = &%s[%s],\n\t    .pull = %s" table input_place
         (input_pull word)
     in
     Printf.sprintf
-      ", .sort = SMLM_SORT_PAD,\n\t    .pad = &%s[%s],\n\t    .pad_end = %s%s" table
+      ", .sort = SMLM_SORT_PAD,\n\t    .pad = &%s[%s],\n\t    .pad_end = %s%s%s" table
       pad_place (pad_end left_at)
       (Option.fold ~none:"" ~some:read pull)
+      (if optional then ",\n\t    .optional = 1" else "")
 
 let parameters_rows kind =
   let row ({ Device_kind.parameter = name; _ } as stated) =

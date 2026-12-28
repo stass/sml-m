@@ -1,4 +1,5 @@
 item(id: :pulse_specs_lag, title: "spec/image and spec/budget have no pad that a line may leave out", severity: :medium) {
+  closed(as: :done, note: "spec/image says that a pad's name of no bytes is a pad that the request leaves out; spec/budget has pad_optional, by which such a name is admitted and a binding of policy may state no entry, and pad_found finds nothing for it. Three broken cases show a pad that must be stated, one that may be left out without its value, and one of another kind that policy binds; two tests show the pad left out by both and held where it is stated. The load and smlmc follow them").
   tag(name: :spec).
   needs(on: :spi_specs_lag).
   body(text: """

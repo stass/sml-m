@@ -24,6 +24,7 @@
  *     or for a pad, and a pad is an output pin that admits the end of a pad;
  *   - a pad that is read has an entry as an input that admits the pull and that
  *     the policy lets a request name;
+ *   - a device goes without a pad only where its kind lets it;
  *   - no byte of the image is written, whatever its process does.
  */
 
@@ -137,7 +138,8 @@ check_notes(const smlm_unit_bindings_t *bindings, uint32_t *index)
 	    &pin_units[(at)], 1), .admits = (pulls), .places = 1
 
 static const smlm_range_t part_admits[] = { { 0, 4 }, { 0, UINT32_MAX } };
-static const smlm_range_t line_admits[] = { { 0, UINT32_MAX } };
+static const smlm_range_t line_admits[] = { { 0, UINT32_MAX },
+	{ 0, UINT32_MAX } };
 static const smlm_range_t every_pull[] = { { 0, PULL_MOST } };
 static const smlm_range_t lower_pull[] = { { 0, LINE_PULL - 1 } };
 static const smlm_device_t devices[] = {
@@ -224,7 +226,10 @@ take_pad(int64_t pad)
 	hold(devices[pad].unit);
 }
 
-/* The pad of a line is the output of an input that a request may name. */
+/*
+ * The first pad of a line is the output of an input that a request may name; the
+ * second is one that the line may go without.
+ */
 static void
 configure_line(void *of SMLM_UNUSED, smlm_ready_t *ready SMLM_UNUSED,
     void *storage SMLM_UNUSED, const int64_t values[],
@@ -234,6 +239,8 @@ configure_line(void *of SMLM_UNUSED, smlm_ready_t *ready SMLM_UNUSED,
 	bool readable = false;
 
 	take_pad(values[0]);
+	if (values[1] != SMLM_NONE)
+		take_pad(values[1]);
 	for (size_t i = 0; i < reachable; i++) {
 		input = &devices[i];
 		readable |= input->kind == &sample_kinds[INPUT] &&
