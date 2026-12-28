@@ -115,4 +115,24 @@ class TestBanglejs2Code < Minitest::Test
     refute stage?("add\tr0, r1")
     refute stage?("movs\tr1, #0x2")
   end
+
+  # Halves of two instructions can read as an address together. A word of data behind
+  # an instruction of two bytes is one, and one behind an instruction of four.
+  def test_an_address_is_data_and_no_halves_of_instructions
+    instructions = Banglejs2Code.instructions(<<~TEXT)
+      00002860 <field>:
+          2860:      \tnop
+          2862:      \tubfx\tr0, r0, #0x0, #0x8
+          2866:      \tands\tr1, r0
+          2868:      \tnop
+          286a:      \tbx\tlr
+          286c:      \t.word\t0x40010600
+          2870:      \tb.w\t0x2860
+          2874:      \t.word\t0x4001e504
+    TEXT
+    words = { 0x2860 => 0xF3C0BF00, 0x2864 => 0x40010007, 0x2868 => 0x4770BF00, 0x286C => 0x40010600,
+              0x2870 => 0xBFF6F7FF, 0x2874 => 0x4001E504 }
+    assert_equal ["the address of the watchdog stands at 0000286C", "the address of the flash controller stands at 00002874"],
+                 Banglejs2Code.kept_findings(nil, instructions, words, {})
+  end
 end

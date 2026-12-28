@@ -419,17 +419,24 @@ module Banglejs2Code
   end
 
   # Addresses that stand in the firmware as data. The constants of a function lie within
-  # its symbol's extent; whatever lies behind it, or in no function, is nobody's.
+  # its symbol's extent; whatever lies behind it, or in no function, is nobody's. A word
+  # that begins with an instruction, or with the second half of one, is none.
   def kept_findings(image, instructions, words, admitted)
     functions = instructions.values.map(&:function).uniq & admitted.keys
     # A symbol of Thumb code is at an odd address, one behind the function's first.
     extents = functions.to_h { |name| [name, image.extent(name).then { (_1.begin & ~1)...(_1.end & ~1) }] }
     words.filter_map do |address, value|
-      next if instructions.key?(address) || !(block = block_of(value))
+      next if !(block = block_of(value)) || instructions.key?(address) || inside_one?(instructions, words, address)
       next if extents.any? { |name, extent| extent.cover?(address) && admitted[name].blocks.include?(block) }
 
       format("the address of %s stands at %08X", block, address)
     end
+  end
+
+  # Whether an instruction of four bytes begins two bytes before a word: its first half
+  # is 0xE800 or above, which no instruction of two bytes is.
+  def inside_one?(instructions, words, address)
+    instructions.key?(address - 2) && words.fetch(address - 4, 0) >> 16 >= 0xE800
   end
 
   # A linked file and its findings. The file is read once, and what is disassembled is a

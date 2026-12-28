@@ -11,4 +11,5 @@ item(id: :bangle_code_check_reads_halves, title: "The check of the watch's linke
     first half an instruction of four bytes covers, with a test that a word of data behind
     code is still found; before the firmware is held to the check (plan J1.3e).
     """).
+  closed(as: :done, note: "A word whose first half is the second of an instruction of four bytes is passed over; the encoding of the instruction before it says so. test_banglejs2_code.rb has the two halves of the trial link's kind, and a word of data behind an instruction of each length.").
 }
