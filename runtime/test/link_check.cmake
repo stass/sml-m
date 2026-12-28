@@ -47,6 +47,16 @@ if(NOT SMLM_SANITIZE)
 		    "SMLM_SEED_ATOMIC_UPDATE=$<TARGET_FILE:link_seed_atomic_update>")
 	endif()
 
+	# The check of one archive, which a port calls for another that a firmware links.
+	function(smlm_link_check name archive)
+		add_test(NAME link_check_${name} COMMAND ${SMLM_RUBY}
+		    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/link_check.rb)
+		set(link_env "OBJDUMP=${CMAKE_OBJDUMP};SMLM_RUNTIME=$<TARGET_FILE:${archive}>;SMLM_IMPORTS=$<TARGET_FILE:link_imports>;SMLM_SEED_STATIC_STATE=$<TARGET_FILE:link_seed_static_state>;SMLM_SEED_THREAD_STATE=$<TARGET_FILE:link_seed_thread_state>;SMLM_SEED_UNPREFIXED_GLOBAL=$<TARGET_FILE:link_seed_unprefixed_global>;SMLM_SEED_UNLISTED_IMPORT=$<TARGET_FILE:link_seed_unlisted_import>")
+		list(APPEND link_env ${link_extra_env})
+		set_tests_properties(link_check_${name} PROPERTIES
+		    ENVIRONMENT "${link_env}")
+	endfunction()
+
 	# A device build also lists its archives, a line for each with its strategy
 	# and its path, for the size report (tools/size/archives.rb).
 	set(archives_list)
@@ -60,12 +70,7 @@ if(NOT SMLM_SANITIZE)
 		endif()
 		string(APPEND archives_list
 		    "${strategy} $<TARGET_FILE:${archive}>\n")
-		add_test(NAME link_check_${strategy} COMMAND ${SMLM_RUBY}
-		    ${CMAKE_CURRENT_LIST_DIR}/link_check.rb)
-		set(link_env "OBJDUMP=${CMAKE_OBJDUMP};SMLM_RUNTIME=$<TARGET_FILE:${archive}>;SMLM_IMPORTS=$<TARGET_FILE:link_imports>;SMLM_SEED_STATIC_STATE=$<TARGET_FILE:link_seed_static_state>;SMLM_SEED_THREAD_STATE=$<TARGET_FILE:link_seed_thread_state>;SMLM_SEED_UNPREFIXED_GLOBAL=$<TARGET_FILE:link_seed_unprefixed_global>;SMLM_SEED_UNLISTED_IMPORT=$<TARGET_FILE:link_seed_unlisted_import>")
-		list(APPEND link_env ${link_extra_env})
-		set_tests_properties(link_check_${strategy} PROPERTIES
-		    ENVIRONMENT "${link_env}")
+		smlm_link_check(${strategy} ${archive})
 	endforeach()
 	if(SMLM_PORT)
 		file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/runtime_archives.txt

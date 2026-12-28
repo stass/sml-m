@@ -17,4 +17,6 @@
 #define	smlm_loader_pass	smlm_watch_loader_pass
 #define	smlm_loader_result_line	smlm_watch_loader_result_line
 
+#include "watch_loader.h"
+
 #include "loader.c"

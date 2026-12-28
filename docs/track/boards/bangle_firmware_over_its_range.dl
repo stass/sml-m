@@ -15,12 +15,12 @@ item(id: :bangle_firmware_over_its_range, title: "The watch's ready-made firmwar
     """).
   idea(name: :no_caching_of_the_table,
        claim: "Without CONFIG_BT_GATT_CACHING nothing of the watch's firmware needs the crypto library, some 10,600 bytes. Settled by a link without both, and by what a phone then does when the table changed between two starts.",
-       verdict: :implemented, evidence: "12,964 bytes less in a trial link. The option gives a phone the table's digest and, if it asks for that, an error when it uses a remembered row; the characteristic of a changed table stays, by which an unpaired phone reads the table at each connection. What phones and macOS do is bangle_old_table_on_a_phone.").
+       verdict: :implemented, evidence: "12,964 bytes less in a trial link. The option gives a phone the table's digest and, if it asks for that, an error when it uses a remembered row; the characteristic of a changed table stays, by which an unpaired phone has to read the table at each connection. What phones and macOS do is bangle_old_table_on_a_phone.").
   idea(name: :no_encryption_of_the_link,
        claim: "The firmware pairs with nobody, so the controller's encryption (CONFIG_BT_CTLR_LE_ENC) and its other optional procedures can go, for several thousand bytes. Settled by a link without them.",
        verdict: :implemented, evidence: "Encryption and ping 3,536 bytes, the change of the rate 4,104, the request for another interval and the fewest channels 2,368; the controller built for size 5,112.").
   idea(name: :engine_for_size,
        claim: "The engine's cold parts (loader, admission, reports, checks) built for size and its interpreter and collector for speed save 15,000 bytes or more at no measurable cost of speed. Settled by the link's map and bench/'s figures of the nRF52840 Dongle, whose firmware may have the same.",
        verdict: :refuted, evidence: "3,904 bytes of the engine at no loss (QEMU's count of instructions, a Cortex-M4: 14 tuning programs, 0.0%; exchanges between processes, 0.3% at most), done. The scheduler and the messages too save 1,800 more and take 18% more instructions in an exchange, not done. The reports and lines of the port, not the engine's, gave 14,788.").
-  closed(as: :done, note: "A trial link with the watch's table, its drivers and the longest packets takes 228,620 bytes of 237,568, from 289,148. The largest single part was none of the item's: 12,896 bytes of tables and code to walk a stack (CONFIG_ARCH_STACKWALK).").
+  closed(as: :done, note: "A trial link with the watch's table, its drivers and the longest packets takes 228,340 bytes of 237,568, from 289,148. The largest single part was none of the item's: 12,896 bytes of tables and code to walk a stack (CONFIG_ARCH_STACKWALK).").
 }

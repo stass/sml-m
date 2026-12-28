@@ -43,9 +43,9 @@ Of the chip's 1 MiB of flash, the boot record and the Bluetooth stack have the f
 
 **What the firmware leaves out to fit** is what no part of it asks for, or what costs time and no promise; the checks of the first code, the feeder, the controller's assertions and the table's checks stay. Three kinds:
 
-- *Of Zephyr*: the tables and the code by which a stack is walked, which nothing here walks; the link layer's encryption, its faster rate and its own request for another interval, which the host makes by a message instead; and the digest of the table with the cipher that it needs. Without the digest a phone reads the table at each connection, since the firmware still says that its table can change (section 31). The controller is built for size.
+- *Of Zephyr*: the tables and the code by which a stack is walked, which nothing here walks; the link layer's encryption, its faster rate and its own request for another interval, which the host makes by a message instead; and the digest of the table with the cipher that it needs. Without the digest a phone has to read the table at each connection, since the firmware still says that its table can change (section 31). The controller is built for size.
 - *Of the port*: its code is built for size, the loader's lines and the console among it.
-- *Of the engine*: what runs once for an image or a start, its loader and its admission, is built for size. The interpreter, the collector, the scheduler and the way of a message are built for speed, as on every board.
+- *Of the engine*: its loader, its admission and what stands around the scheduler's work in a call are built for size. The interpreter, the collector, the scheduler and the way of a message are built for speed, as on every board.
 
 **Two things are seen before each load of ours**, under Espruino: the watch's storage holds no file `.firmware`, which would replace our firmware at a reset with the button released; and the word at 0xFF018, the recorded size, is 602,676, the size of 2v29. The rehearsal of the way back installs 2v29 through update mode, so it leaves both so. Nothing of ours writes that storage or that word.
 

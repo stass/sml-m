@@ -1,0 +1,13 @@
+item(id: :zephyr_tables_of_a_stack_walk, title: "Every Zephyr firmware but the watch's carries tables that nothing reads", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    Zephyr's CONFIG_ARCH_STACKWALK is on by default for an Arm core. It has all of Zephyr compiled
+    with the tables by which a stack is walked, and they bring the compiler's walker with them.
+    Nothing of ours or of the configured Zephyr walks a stack. The watch's configuration
+    (firmware/banglejs2.conf) has it off. To do: the same in the configuration that every ready-made
+    firmware shares, with each board's checks and the evidence of its thread's stack run anew.
+    """).
+  idea(name: :off_for_every_board,
+       claim: "With CONFIG_ARCH_STACKWALK=n the ready-made firmware of the nRF52840 Dongle takes 289,340 bytes in place of 303,708, and each board's firmware keeps its behavior. Settled by the firmwares' checks and a load on one board.",
+       verdict: :untested, evidence: "The size is measured, on a build of the Dongle's firmware beside the tree's. No board ran it.").
+}

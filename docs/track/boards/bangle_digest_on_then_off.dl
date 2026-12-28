@@ -1,0 +1,10 @@
+item(id: :bangle_digest_on_then_off, title: "The watch's configuration takes back what the radio's shared one asks for", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    firmware/bluetooth.conf asks for the table's digest, its cipher and the heap of that, and
+    firmware/banglejs2.conf, which goes over it, switches them off; the size of the heap that is
+    left warns at each configuration of the watch. To do: the digest's options in a file of their
+    own, which the firmwares of the other boards take and the watch's does not. It changes what
+    each of their build commands names and no firmware.
+    """).
+}

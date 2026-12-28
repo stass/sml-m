@@ -81,13 +81,16 @@ smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)
 
 # What the Bangle.js 2's firmware links in place of the engine's archive and of those of
 # the lines that a board says and hears, since its range of flash is the smallest.  In
-# the engine, what runs once for an image or a start is built for size, and what a
-# running program reaches for speed; the lines are built for size.
+# the engine, what loads an image, makes its processes and stands around the
+# scheduler's work in a call is built for size, and the interpreter, the collector, the
+# scheduler and the way of a message for speed; the lines are built for size.
 smlm_runtime_archive(smlmicro_watch ${SMLM_DISPATCH_DEFINITION})
-set_property(TARGET smlmicro_watch PROPERTY SMLM_ONCE_FOR_SIZE ON)
+smlm_stack_ir(smlmicro_watch)
+smlm_link_check(watch smlmicro_watch)
+set_property(TARGET smlmicro_watch smlmicro_watch_stack_ir PROPERTY SMLM_PARTS_FOR_SIZE ON)
 foreach(source IN ITEMS admission container devices engine loader registrations schemas)
 	set_property(SOURCE ${PROJECT_SOURCE_DIR}/src/${source}.c APPEND PROPERTY
-	    COMPILE_OPTIONS "$<$<BOOL:$<TARGET_PROPERTY:SMLM_ONCE_FOR_SIZE>>:-Os>")
+	    COMPILE_OPTIONS "$<$<BOOL:$<TARGET_PROPERTY:SMLM_PARTS_FOR_SIZE>>:-Os>")
 endforeach()
 add_library(smlm_watch_lines STATIC
     ${PROJECT_SOURCE_DIR}/src/loader_line.c ${PROJECT_SOURCE_DIR}/src/run_line.c
