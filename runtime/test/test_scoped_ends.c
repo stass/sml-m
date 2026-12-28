@@ -297,7 +297,7 @@ typedef struct {
 typedef struct {
 	driver_t		driver;
 	smlm_bus_client_t	client;
-	uint8_t			before[SMLM_ARENA_ALIGN];
+	alignas(SMLM_ARENA_ALIGN) uint8_t before[SMLM_ARENA_ALIGN];
 	uint8_t			room[5];
 	uint8_t			after[SMLM_ARENA_ALIGN + 3];
 } part_t;
