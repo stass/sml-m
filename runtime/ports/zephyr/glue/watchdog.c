@@ -15,6 +15,10 @@
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_ready.h"
 
+/* A feed that would have to look at the engine's stack first is a board file's own. */
+BUILD_ASSERT(IS_ENABLED(CONFIG_HW_STACK_PROTECTION),
+    "the core has no limit for a stack, and this watchdog's feed does not look");
+
 static const struct device *const watchdog =
     DEVICE_DT_GET(DT_ALIAS(watchdog0));
 static int channel;
@@ -40,8 +44,5 @@ smlm_zephyr_watchdog_start(void)
 void
 smlm_zephyr_watchdog_feed(void)
 {
-#ifndef CONFIG_HW_STACK_PROTECTION
-	smlm_zephyr_stack_check();
-#endif
 	(void)wdt_feed(watchdog, channel);
 }

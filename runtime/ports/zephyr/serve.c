@@ -13,6 +13,9 @@
  * the button asks for that mode (hand.h), and only the start behind a load has a
  * console, the radio's, whatever the program is and also where it was refused.
  *
+ * With SMLM_ZEPHYR_ROM_LOADER a loader in the chip's ROM writes the slot, so nothing is
+ * read and no start answers a command (rom_ready.c).
+ *
  * Seeds: a second after the start, SMLM_ZEPHYR_SEED_FAULT has the loop hang and
  * SMLM_ZEPHYR_SEED_HALT has the processor fault.
  */
@@ -37,10 +40,39 @@
 #include "smlm_zephyr_ready.h"
 #include "start.h"
 
-/* The fuel of a pass, some milliseconds of a program that spins. */
-enum { GRANT = 100000 };
+#if !defined(SMLM_ZEPHYR_SLOT_IN_RAM) && !defined(SMLM_ZEPHYR_ROM_LOADER)
+#define	HEARS_REQUEST
+#endif
 
-#ifndef SMLM_ZEPHYR_SLOT_IN_RAM
+enum {
+	/* The fuel of a pass, some milliseconds of a program that spins. */
+	GRANT = 100000,
+	/* The longest wait, after which the watchdog is fed again. */
+	FEED_MS = SMLM_ZEPHYR_WATCHDOG_MS / 4,
+};
+
+void
+smlm_ready_idle(uint64_t until)
+{
+	const uint64_t feed = smlm_zephyr_now() + smlm_ready_ticks(FEED_MS);
+
+	smlm_zephyr_idle_until(until < feed ? until : feed);
+}
+
+[[noreturn]] void
+smlm_ready_fail(void)
+{
+	smlm_zephyr_wait_for_good();
+}
+
+/* The console holds the firmware's lines alone, and the watchdog follows. */
+void
+smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
+{
+	(void)fault;
+}
+
+#ifdef HEARS_REQUEST
 static smlm_request_reader_t	reader;
 
 void
@@ -111,8 +143,12 @@ feed(const smlm_restart_t *restart)
 smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 {
 	static smlm_ready_report_t report;
+#ifndef SMLM_ZEPHYR_ROM_LOADER
 	static char result[SMLM_SLOT_ANSWER_LINE_BYTES];
 	const smlm_zephyr_slot_t slot = smlm_zephyr_slot();
+#else
+	smlm_ready_withheld_t why = { 0 };
+#endif
 	const smlm_zephyr_range_t arena = smlm_zephyr_arena();
 	const char *opening = smlm_ready_identity;
 	smlm_engine_t *engine = NULL;
@@ -121,17 +157,23 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 	smlm_config_t config;
 	uint64_t now, wake, later, look;
 
+#ifndef SMLM_ZEPHYR_ROM_LOADER
 	if (number != SMLM_SLOT_NO_NUMBER) {
 		if (!smlm_loader_result_line(smlm_ready_identity, number,
 		    result))
 			smlm_ready_fail();
 		opening = result;
 	}
+#else
+	(void)number;
+#endif
+#ifdef HEARS_REQUEST
+	smlm_request_reader_begin(&reader, restart, number);
+#endif
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
 	if (number != SMLM_SLOT_NO_NUMBER)
 		smlm_radio_console_serve(false);
 #else
-	smlm_request_reader_begin(&reader, restart, number);
 	smlm_zephyr_usb_start();
 #endif
 	if (!smlm_ready_config(arena.bytes, smlm_kinds_table,
@@ -139,6 +181,8 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 		smlm_ready_fail();
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
 	start = smlm_ready_ram_start(&slot, number);
+#elif defined(SMLM_ZEPHYR_ROM_LOADER)
+	start = smlm_ready_rom_start(&why);
 #else
 	start = smlm_ready_start(slot.base, slot.unit_bytes,
 	    slot.base + slot.unit_bytes, slot.capacity);
@@ -153,6 +197,9 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 	}
 	smlm_ready_report_begin(&report, opening, &config,
 	    smlm_zephyr_tick_hz / 2, &start, engine, err);
+#ifdef SMLM_ZEPHYR_ROM_LOADER
+	smlm_ready_report_withheld(&report, why);
+#endif
 	if (err != SMLM_OK)
 		engine = NULL;
 #ifdef SMLM_ZEPHYR_BLUETOOTH

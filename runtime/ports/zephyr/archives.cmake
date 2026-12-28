@@ -184,6 +184,31 @@ target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE
     SMLM_ZEPHYR_SEED_FAULT)
 target_compile_definitions(smlm_zephyr_ready_halts PRIVATE
     SMLM_ZEPHYR_SEED_HALT)
+# The ready-made firmware of a chip whose loader is in its ROM, for the emulated board.
+# The seeds: a flash part of any size is taken for one that has the slot; and one whose
+# part, by the answer of the test's own firmware, is too small.
+if(SMLM_ZEPHYR_CORE STREQUAL "esp32s3")
+	foreach(name IN ITEMS ready_rom ready_rom_any_flash)
+		add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
+		    ${smlm_zephyr}/rom_ready.c ${smlm_zephyr}/serve.c
+		    ${smlm_zephyr}/port.c ${smlm_zephyr}/esp32s3/chip_start.c
+		    ${smlm_zephyr}/esp32s3/board_emulated.c
+		    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
+		    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+		target_compile_options(smlm_zephyr_${name} PRIVATE
+		    ${SMLM_FREESTANDING} -ffunction-sections -fdata-sections)
+		target_compile_definitions(smlm_zephyr_${name} PRIVATE
+		    SMLM_ZEPHYR_ROM_LOADER "SMLM_READY_BOARD=\"ESP32-S3 in QEMU\""
+		    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"")
+		target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
+		    ${PROJECT_SOURCE_DIR}/ports/pins
+		    ${PROJECT_SOURCE_DIR}/ports/readymade)
+		target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
+		    smlm_slot)
+	endforeach()
+	target_compile_definitions(smlm_zephyr_ready_rom_any_flash PRIVATE
+	    SMLM_ESP32S3_SEED_ANY_FLASH)
+endif()
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)
 		smlm_zephyr_port_test(${name} APP ${smlm_arm_m}/test_app.c

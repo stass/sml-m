@@ -44,34 +44,14 @@
 
 static_assert(SMLM_ZEPHYR_MARK_BYTES >= SMLM_SLOT_MARK_SIZE);
 
-enum {
-	/* The longest wait, after which the watchdog is fed again. */
-	FEED_MS = SMLM_ZEPHYR_WATCHDOG_MS / 4,
-	/* Room for the one frame that a computer sends before it waits. */
-	RECEIVED_BYTES = 1024,
-};
+/* Room for the one frame that a computer sends before it waits. */
+enum { RECEIVED_BYTES = 1024 };
 
 static_assert(RECEIVED_BYTES > SMLM_SLOT_FRAME_LINE_BYTES +
     SMLM_SLOT_REQUEST_LINE_BYTES);
 
 const char smlm_ready_identity[] = SMLM_SLOT_IDENTITY_START " " SMLM_READY_RELEASE
     " " SMLM_READY_BOARD "\n";
-
-/* ---- time --------------------------------------------------------------- */
-
-void
-smlm_ready_idle(uint64_t until)
-{
-	const uint64_t feed = smlm_zephyr_now() + smlm_ready_ticks(FEED_MS);
-
-	smlm_zephyr_idle_until(until < feed ? until : feed);
-}
-
-[[noreturn]] void
-smlm_ready_fail(void)
-{
-	smlm_zephyr_wait_for_good();
-}
 
 /* ---- the console's bytes ------------------------------------------------ */
 
@@ -311,11 +291,4 @@ smlm_zephyr_main(void)
 	if (choice.mode == SMLM_SLOT_START_MODE_LOAD)
 		load(&restart, choice);
 	smlm_ready_serve(&restart, choice.number);
-}
-
-/* The console holds the firmware's lines alone, and the watchdog follows. */
-void
-smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
-{
-	(void)fault;
 }

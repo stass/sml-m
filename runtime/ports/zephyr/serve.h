@@ -15,8 +15,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "report.h"
 #include "restart.h"
 #include "smlm_zephyr.h"
+#include "start.h"
 
 /* The firmware's identity line, a string. */
 extern const char	smlm_ready_identity[];
@@ -46,7 +48,8 @@ void	smlm_ready_idle(uint64_t until);
 
 /*
  * Runs the program of this start and reports on the slot's, for good.  number is
- * that of the command whose result this start says, or SMLM_SLOT_NO_NUMBER.
+ * that of the command whose result this start says, or SMLM_SLOT_NO_NUMBER.  Where the
+ * loader is in the chip's ROM there is neither, and restart is null.
  */
 [[noreturn]] void	smlm_ready_serve(const smlm_restart_t *restart,
 			    uint32_t number);
@@ -56,5 +59,13 @@ void	smlm_ready_idle(uint64_t until);
  * console brings them.
  */
 void	smlm_ready_serve_received(const uint8_t *bytes, size_t count);
+
+#ifdef SMLM_ZEPHYR_ROM_LOADER
+/*
+ * What this start found in the slot, of which it has not read anything before, and in
+ * *why, zero before, what keeps it from a program.
+ */
+smlm_ready_start_t	smlm_ready_rom_start(smlm_ready_withheld_t *why);
+#endif
 
 #endif /* !SMLM_ZEPHYR_SERVE_H */

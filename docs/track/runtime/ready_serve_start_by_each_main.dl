@@ -1,0 +1,10 @@
+item(id: :ready_serve_start_by_each_main, title: "The ready-made firmware's loop has three kinds of start by conditional compilation", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    smlm_ready_serve in runtime/ports/zephyr/serve.c picks between the start behind a restart, the
+    start of a program in RAM and the start behind a loader in ROM with SMLM_ZEPHYR_SLOT_IN_RAM and
+    SMLM_ZEPHYR_ROM_LOADER, in 17 conditional blocks, and takes a restart and a number that the
+    third has none of. A start function that each main file (ready.c, ram_start.c, rom_ready.c)
+    hands to the loop, with the opening line it chose, would take most of them out.
+  """).
+}

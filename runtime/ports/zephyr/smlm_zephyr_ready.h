@@ -73,6 +73,17 @@ typedef struct smlm_zephyr_slot {
 } smlm_zephyr_slot_t;
 
 smlm_zephyr_slot_t	smlm_zephyr_slot(void);
+
+#ifdef SMLM_ZEPHYR_ROM_LOADER
+/*
+ * A chip whose loader in ROM writes the slot: there is no restart, no mark, no
+ * board_start, and no erase or write.  In their place: the number that the chip has for the
+ * reason of its last reset, and the identity of the board's flash part.
+ */
+uint32_t	smlm_zephyr_reset_reason(void);
+uint32_t	smlm_zephyr_flash_identity(void);
+#endif
+
 bool	smlm_zephyr_slot_erase(uint32_t offset);
 bool	smlm_zephyr_slot_write(uint32_t offset, const uint8_t *bytes,
 	    size_t count);

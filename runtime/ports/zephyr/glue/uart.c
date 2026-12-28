@@ -5,11 +5,14 @@
  */
 
 /*
- * The console as a serial line to the board's debug chip, over the interface of
- * Zephyr's UART driver that moves bytes by DMA: with an interrupt for each byte the
- * line loses some at its rate beside the radio.  Nothing tells who listens at the
- * other end, so each interval of the report counts as an opening of the console.  The
- * driver calls back in the UART's handler.
+ * The console as a serial line on which nothing tells who listens at the other end, so
+ * each interval of the report counts as an opening of the console.  The driver calls back
+ * in the UART's handler.
+ *
+ * On the line to a debug chip a computer loads the board too, over the interface of
+ * Zephyr's UART driver that moves bytes by DMA: with an interrupt for each byte the line
+ * loses some at its rate beside the radio.  With SMLM_ZEPHYR_ROM_LOADER the board is
+ * loaded by its chip, so nothing is received, and bytes leave from the handler.
  */
 
 #include <zephyr/device.h>
@@ -18,7 +21,10 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/util.h>
 
+#ifndef SMLM_ZEPHYR_ROM_LOADER
 #include "chip_slot.h"
+#endif
+#include "smlm_slot.h"
 #include "smlm_zephyr_ready.h"
 
 #define	CONSOLE		DT_NODELABEL(smlm_console)
@@ -28,31 +34,71 @@
 /* The silence after which what has come is told, of five characters. */
 #define	SILENCE_US	(5 * 10 * 1000000 / DT_PROP(CONSOLE, current_speed))
 
+#ifndef SMLM_ZEPHYR_ROM_LOADER
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(nordic_nrf_uarte) == 1,
     "the console is the one serial device of the firmware");
 BUILD_ASSERT(DT_PROP(CONSOLE, current_speed) == CHIP_SLOT(CONSOLE_BAUD),
     "the console's rate is the one at which a computer loads the board");
 BUILD_ASSERT(DT_PROP(DT_CHILD(DT_PINCTRL_0(CONSOLE, 0), group2), bias_pull_up),
     "a line that nobody drives rests");
+#endif
 BUILD_ASSERT(IS_POWER_OF_TWO(OUT_BYTES), "the counts of out may wrap");
 
 static const struct device *const console = DEVICE_DT_GET(CONSOLE);
 
 /*
  * What the handlers and the engine's thread share, under the lock.  put and got count
- * the bytes that went into out and left it; the driver sends the first sending bytes
- * from got on.
+ * the bytes that went into out and left it.
  */
 static struct k_spinlock lock;
 static uint8_t out[OUT_BYTES];
-static uint32_t put, got, sending;
+static uint32_t put, got;
 static uint32_t openings;
+
+/* ---- the driver's calls -------------------------------------------------- */
+
+#ifdef SMLM_ZEPHYR_ROM_LOADER
+/* Under the lock: has the handler called once the driver has room. */
+static void
+transmit(void)
+{
+	if (put != got)
+		uart_irq_tx_enable(console);
+}
+
+static void
+serve(const struct device *device, void *context)
+{
+	const k_spinlock_key_t key = k_spin_lock(&lock);
+	uint32_t at;
+	int count;
+
+	ARG_UNUSED(context);
+	uart_irq_update(device);
+	if (uart_irq_tx_ready(device)) {
+		at = got % OUT_BYTES;
+		count = uart_fifo_fill(device, out + at, (int)MIN(put - got,
+		    OUT_BYTES - at));
+		got += count > 0 ? (uint32_t)count : 0;
+		if (put == got)
+			uart_irq_tx_disable(device);
+	}
+	k_spin_unlock(&lock, key);
+	smlm_zephyr_doorbell_ring();
+}
+
+static bool
+connect(void)
+{
+	return (uart_irq_callback_user_data_set(console, serve, NULL) == 0);
+}
+#else
+/* The driver sends so many bytes from got on; under the lock. */
+static uint32_t sending;
 
 /* The driver fills one while the handler reads the other. */
 static uint8_t in[2][IN_BYTES];
 static uint32_t next_in;
-
-/* ---- the driver's calls -------------------------------------------------- */
 
 /* Under the lock: hands the driver what waits, up to the buffer's end. */
 static void
@@ -120,6 +166,13 @@ serve(const struct device *device, struct uart_event *event, void *context)
 	}
 }
 
+static bool
+connect(void)
+{
+	return (uart_callback_set(console, serve, NULL) == 0 && listen());
+}
+#endif
+
 /* ---- the console --------------------------------------------------------- */
 
 static void
@@ -141,8 +194,7 @@ static K_TIMER_DEFINE(interval, open_again, NULL);
 void
 smlm_zephyr_usb_start(void)
 {
-	if (!device_is_ready(console) ||
-	    uart_callback_set(console, serve, NULL) != 0 || !listen())
+	if (!device_is_ready(console) || !connect())
 		k_panic();
 	openings = 1;
 	k_timer_start(&interval, K_MSEC(SMLM_SLOT_REPORT_INTERVAL_MS),

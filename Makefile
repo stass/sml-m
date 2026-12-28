@@ -1154,6 +1154,21 @@ esp32s3_stack = $(RUBY) runtime/ports/zephyr/thread_stack.rb \
 	--report '$(1).elf.stack' '$(1).elf' \
 	$$(find '$(ESP32S3_ARCHIVES)' -path '*/smlmicro_stack_ir.dir/*' -name '*.o*')
 
+# The ready-made firmware for the chip's emulated board, as $(BUILD)/zephyr-esp32s3/NAME.elf
+# with the boot image in NAME/zephyr/zephyr.bin, and its seeds.
+ESP32S3_READY = ready_rom ready_rom_any_flash
+.PHONY: zephyr-esp32s3-ready-archives $(ESP32S3_READY:%=zephyr-esp32s3-%)
+zephyr-esp32s3-ready-archives: configure-esp32s3
+	$(CMAKE) --build '$(BUILD)/runtime/esp32s3' --target smlmicro smlm_kinds smlm_slot \
+	    smlm_run_lines smlmicro_stack_ir $(ESP32S3_READY:%=smlm_zephyr_%)
+
+$(ESP32S3_READY:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-ready-archives
+	$(RUBY) tools/zephyr/build.rb --inputs esp32s3 --external '$(abspath $(BUILD))/external' \
+	    --board esp32s3_devkitc/esp32s3/procpu/qemu --app runtime/ports/zephyr/firmware/ready \
+	    --module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr-esp32s3/$*' \
+	    -- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(patsubst %,$(ESP32S3_ARCHIVES)/%.a,ports/esp32s3/libsmlm_zephyr_$* libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro))' \
+	    '-DSMLMICRO_SLOT_INCLUDE=$(ESP32S3_ARCHIVES)/gen/c' $(ESP32S3_READY_SEED)
+
 # The builds for the ESP32-S3 as suites of the gate, on a host that fetched their
 # inputs: without them, as where the vendor has no build for the host, a suite
 # says that it did not run and why, and make gate's summary repeats it.

@@ -88,8 +88,9 @@ if(CONFIG_SMLMICRO)
 	zephyr_library_named(smlmicro_glue)
 	zephyr_library_sources(glue/clock.c glue/fatal.c glue/thread.c
 	    ${smlm_core_sources})
-	# A board whose slot is RAM has no range of flash but the firmware's.
-	if(NOT CONFIG_SMLMICRO_SLOT_IN_RAM)
+	# A board whose slot is RAM has no range of flash but the firmware's, and the
+	# ready-made firmware for a loader in ROM has none that Zephyr knows.
+	if(NOT CONFIG_SMLMICRO_SLOT_IN_RAM AND NOT CONFIG_SMLMICRO_ROM_LOADER)
 		zephyr_library_sources(glue/flash.c)
 	endif()
 	if(CONFIG_SMLMICRO_CONSOLE)
@@ -115,6 +116,17 @@ if(CONFIG_SMLMICRO)
 			set(of_the_slot glue/boards/banglejs2_ready.c)
 			zephyr_library_sources(${of_the_slot})
 			zephyr_library_compile_definitions(SMLM_ZEPHYR_SLOT_IN_RAM)
+		elseif(CONFIG_SMLMICRO_ROM_LOADER)
+			set(of_the_slot glue/boards/esp32s3_ready.c)
+			zephyr_library_sources(${of_the_slot})
+			zephyr_library_compile_definitions(SMLM_ZEPHYR_ROM_LOADER)
+			# The identity line begins the first segment of the boot image.  (An option
+			# that zephyr_ld_options cannot try by itself it drops.)
+			zephyr_link_libraries(-Wl,-T,${CMAKE_CURRENT_SOURCE_DIR}/glue/identity.ld)
+			if(SMLMICRO_SEED_FEEDS_UNSEEN)
+				set_property(SOURCE ${of_the_slot} APPEND PROPERTY
+				    COMPILE_DEFINITIONS SMLM_ZEPHYR_SEED_FEEDS_UNSEEN)
+			endif()
 		else()
 			zephyr_library_sources(glue/slot.c glue/watchdog.c)
 			set(of_the_slot glue/slot.c)

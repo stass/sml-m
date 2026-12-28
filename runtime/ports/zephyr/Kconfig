@@ -41,15 +41,16 @@ config SMLMICRO_CONSOLE_UNSENT
 
 config SMLMICRO_READY
 	bool "The ready-made firmware, which is given programs over its console"
-	select FLASH if !BOARD_BANGLEJS2
-	select FLASH_MAP if !BOARD_BANGLEJS2
-	select WATCHDOG if !BOARD_BANGLEJS2
+	select FLASH if !BOARD_BANGLEJS2 && !SOC_ESP32S3
+	select FLASH_MAP if !BOARD_BANGLEJS2 && !SOC_ESP32S3
+	select WATCHDOG if !BOARD_BANGLEJS2 && !SOC_ESP32S3
 	help
 	  The glue of the slot of a loaded program, of the watchdog and of the
 	  console, which the devicetree names smlm_console.  The slot is
 	  slot1_partition.  On the Bangle.js 2 the slot is RAM, the watchdog is
 	  the one that the maker's loader started, and the console is a service
-	  over Bluetooth.
+	  over Bluetooth.  The ESP32-S3 has a loader in its ROM, which writes the
+	  slot, and the watchdog is the glue's own.
 
 if SMLMICRO_READY
 
@@ -59,6 +60,13 @@ config SMLMICRO_SLOT_IN_RAM
 	  A loaded program lives in RAM for one start, and every other start runs
 	  the program that the firmware's build links in.  Nothing that writes
 	  flash is linked.
+
+config SMLMICRO_ROM_LOADER
+	def_bool SOC_ESP32S3
+	help
+	  A loader in the chip's ROM writes the slot while no firmware runs.
+	  Nothing that writes flash is linked, and the console carries the report
+	  alone.
 
 choice
 	prompt "What the console is"
@@ -76,10 +84,11 @@ config SMLMICRO_READY_USB
 	select USB_DEVICE_STACK_NEXT
 
 config SMLMICRO_READY_UART
-	bool "A UART to a chip of the board's that is one"
+	bool "A UART, or a serial device that the board's chip has in hardware"
 	depends on !SMLMICRO_SLOT_IN_RAM
 	select SERIAL
-	select UART_ASYNC_API
+	select UART_ASYNC_API if !SMLMICRO_ROM_LOADER
+	select UART_INTERRUPT_DRIVEN if SMLMICRO_ROM_LOADER
 
 endchoice
 
