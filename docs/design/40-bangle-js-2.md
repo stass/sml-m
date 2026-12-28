@@ -41,6 +41,12 @@ Of the chip's 1 MiB of flash, the boot record and the Bluetooth stack have the f
 
 **A firmware of ours is at most 232 KiB.** It and Espruino 2v29 then fit together into the application's range, whichever is installed, and a transfer that breaks off leaves the watch as it was, *if the loader knows the installed firmware's size*. The loader lays a new firmware behind the end that its settings record for the installed one [H93, `dfu/nrf_dfu_utils.c:99-103`], and only an installation through update mode records it: Espruino's own App Loader puts a file into the watch's storage, from which the maker's loader writes the firmware and leaves the size of the one before it [H91, `targets/nrf5x_dfu/flash.c`, `flashDoUpdate`]. After that a transfer can overwrite the end of the installed firmware, which still counts as valid.
 
+**What the firmware leaves out to fit** is what no part of it asks for, or what costs time and no promise; the checks of the first code, the feeder, the controller's assertions and the table's checks stay. Three kinds:
+
+- *Of Zephyr*: the tables and the code by which a stack is walked, which nothing here walks; the link layer's encryption, its faster rate and its own request for another interval, which the host makes by a message instead; and the digest of the table with the cipher that it needs. Without the digest a phone reads the table at each connection, since the firmware still says that its table can change (section 31). The controller is built for size.
+- *Of the port*: its code is built for size, the loader's lines and the console among it.
+- *Of the engine*: what runs once for an image or a start, its loader and its admission, is built for size. The interpreter, the collector, the scheduler and the way of a message are built for speed, as on every board.
+
 **Two things are seen before each load of ours**, under Espruino: the watch's storage holds no file `.firmware`, which would replace our firmware at a reset with the button released; and the word at 0xFF018, the recorded size, is 602,676, the size of 2v29. The rehearsal of the way back installs 2v29 through update mode, so it leaves both so. Nothing of ours writes that storage or that word.
 
 **The package.** A tool of the build makes the loader's package from the linked file, and holds that file and the board's description to the checks of "Never lost" itself, on the bytes that it then packages, so it packages no firmware unchecked. It makes no other than this, and has no option for any of it:
@@ -144,7 +150,7 @@ Every other pad is left out, and so out of every program's reach: the screen's, 
 - **`spec/slot`** gains a slot whose memory is RAM, as a fact of the board; the console's service and its identifiers, which **`spec/bluetooth`** reserves as it reserves short ones; the length of the hold and the load start's deadline; and a loader that says a number of its own drawing.
 - **Section 28** gains such a board, a firmware's own program, and the button as a third way to open a load mode. What it says of loading over the air stands for every other board.
 - **Section 30** gains a choice by the board of the console and of the watchdog's feeder, where the glue takes Zephyr's watchdog driver and a serial console for every board, and a start that leaves a running slow clock alone.
-- **Section 31** gains a firmware that starts the radio for no program, the console's rows in its table, and this board's rows in its list of what anybody in range can do. No release names the watch, so its promise for 0.1 stands.
+- **Section 31** gains a table without its digest, a firmware that starts the radio for no program, the console's rows in its table, and this board's rows in its list of what anybody in range can do. No release names the watch, so its promise for 0.1 stands.
 - **The build** gains the packaging tool, the fetch of the maker's source, the checks of the linked file and of the board's description, and the helper on macOS.
 
 ## Failure handling
