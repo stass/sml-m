@@ -2,6 +2,9 @@ item(id: :tdeck_radio_region, title: "Where the T-Deck's radio is to send, and w
   tag(name: :question).
   tag(name: :portability).
   body(text: """
+    The owner's answers of 27 December 2026: the United States, so the examples name us915; no
+    second board with such a radio for now, so the test on the air (plan T1.7) waits for one.
+
     Design 41's library lora sends only for a region that the program names, and has three
     whose rules were read: eu868 and eu433 (ETSI EN 300 220-2 V3.2.1, table B.1) and us915
     (47 CFR 15.247). The examples and the test on the air (plan T1.7) need one of them, or the
@@ -14,5 +17,4 @@ item(id: :tdeck_radio_region, title: "Where the T-Deck's radio is to send, and w
     The library holds a sender to the region's channels, power and pause. It does not make the
     board approved equipment, and it does not know where the board is.
   """).
-  asks(question: "In which country will the T-Deck's radio send, and is there a second board with a LoRa radio for the same band? The answer names the region that the examples state (the European Union at 868 or 433 MHz and the United States at 915 MHz are ready; another country's rule is read first), and the test of two boards waits for the second board.").
 }
