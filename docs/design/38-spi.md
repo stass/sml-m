@@ -73,7 +73,7 @@ The part answers `0x18` with one clock more, a zero and its ten bits [W7, 5.0]. 
 | `Spi.Answer.Empty` | There is no outcome to take |
 | `Spi.Answer.Unavailable` | The controller reported an error of its own. What reached the part is unknown: a program sends again only what may be sent twice |
 
-These are I2C's cases without `NoAnswer`, `Timeout` and `Exchange.Unavailable`, which nothing on this bus produces: SPI has no acknowledgment, so an absent part looks like one that answers all ones or all zeros. `Answer.Unavailable` is for a controller whose driver can fail a transfer and say so, as a vendor's under the Zephyr port; the RP2040's never answers it.
+These are I2C's cases without `NoAnswer`, `Timeout` and `Exchange.Unavailable`, which nothing on this bus produces: SPI has no acknowledgment, so an absent part looks like one that answers all ones or all zeros. `Answer.Unavailable` is for a controller whose driver can fail a transfer and say so, as Nordic's; the RP2040's never answers it.
 
 **A line that qualifies an exchange is the program's.** A display's data or command line is a `Pin.output` beside the part. Its library keeps one rule: the pin's line states `end = "hold"`, and the pin is set only inside the callback of the part's own exchanges. A room is lent only while nothing of its part waits or is on the wire (section 13), so the level then changes between two exchanges and never under one. The engine does not enforce the rule: a pin that is set elsewhere can change under bytes that still go out, which harms the program's own part alone.
 
@@ -145,7 +145,7 @@ The kind's driver is portable C over the unit, written once, as I2C's is. A port
 - **The age of the turn**, for the check, and **quiet**: no transfer at work, the handler returned, every bound select high.
 - **Its figures**: in the board's entry the places, the room, the slowest and the fastest rate, and in the controller's own code the select time.
 
-Section 23 has the RP2040's controller, the only one that was read.
+Section 23 has the RP2040's controller, and section 30 that of Nordic's chips under Zephyr.
 
 ### Which parts it serves
 
@@ -198,10 +198,10 @@ Each case is paired with a seeded fault that it must catch.
 | Path | Work | Least possible |
 |---|---|---|
 | An exchange accepted, an answer taken, the end of a holder | Section 13's for a fill, a take and a reset. Nothing is copied: the builder writes each byte once, into the room, and the reply is read in place | The same; an exchange that only sends could do without the take (tracker `spi_unmeasured`) |
-| An exchange on the wire | With DMA, two interrupts whatever the length, one after what was sent and one at the end; one where it only sends or only receives. No timer | One interrupt |
+| An exchange on the wire | With DMA, two interrupts whatever the length, one after what was sent and one at the end; one where it only sends or only receives; and one more at the start on a port that begins each turn in its handler, to mask no radio's (section 30). No timer | One interrupt |
 | A part named in a project file | One place, the unit's slot and the room, from the program's memory; nothing for a part that no program names | The same |
 
-The check is one comparison in each pass of the firmware's loop. **The counting tests**, in the gate, fail above these figures, for one byte each way and for a whole room. Over the unit and a scripted controller: the transfer sends from the room's own address and receives into it, and the kind's driver and the unit move no byte of it. Seeded: a driver that sends from a second buffer. Over the model of each controller's block: two interrupts, and one for an exchange that only sends. Seeded: an interrupt for each filling of the controller's queue.
+The check is one comparison in each pass of the firmware's loop. **The counting tests**, in the gate, fail above these figures, for one byte each way and for a whole room. Over the unit and a scripted controller: the transfer sends from the room's own address and receives into it, and the kind's driver and the unit move no byte of it. Seeded: a driver that sends from a second buffer. Over the model of each controller's block: two interrupts, and one for an exchange that only sends, beside the one of a start in the handler. Seeded: an interrupt for each filling of the controller's queue.
 
 ## Alternatives considered
 

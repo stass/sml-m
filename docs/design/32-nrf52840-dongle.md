@@ -71,6 +71,8 @@ A contact has the name printed beside it, `0.13`, without the `P` that Nordic's 
 
 **The chip's temperature** is `TEMPERATURE`, a `Temperature.sensor` (section 29): the same sensor block as the nRF54L15's, by the same driver of Zephyr's [H53, `dts/arm/nordic/nrf52840.dtsi:294`] and the same code of the port (section 30), which gives a measurement 45 µs here too, for the 36 that the block takes on the nRF54L15. What a read costs on this chip is not measured. The crystal of the fast clock runs from boot on for it, in every firmware of the board. It is proved on a host and by the firmware's build; no reading of this board has been seen, since the board has no line to say one.
 
+**An SPI bus** is `SPI`, with its clock on `0.13`, its data out on `0.15` and its data in on `0.17`, and `0.20` beside them for a part's select. The board prints no pads for a bus, and those of Zephyr's file for it, `0.31`, `0.30` and `1.13`, are of no use: no contact reaches `0.30`, and the chip's document keeps all three to slow signals, for the radio's sake [H88, 7.1; H53, `boards/nordic/nrf52840dongle`]. The driver and its controller are section 30's. A color of LD2 is no select, nor does its output admit the end `high`: its pad is a PWM channel's, which takes a level only at the end of a period.
+
 **The radio** is `BLUETOOTH`, by section 31's driver and with its two entries, as on the nRF54L15 (section 24). The ready-made firmware has it; a firmware that holds its program has it only where that is built in.
 
 Rejected: a name that says the sense, as `LD1_LOW`, which leaves each program to be changed for the board; and a parameter of the project file, which asks its author for a fact of the board that the table's author knows (section 13, "The board's side").

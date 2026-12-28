@@ -26,7 +26,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 | `P3`, `P4`, `P6`, `P7`, `P10` | 0.31, 0.28, 1.05, 0.11, 0.30 | A column of the LEDs | Output and input |
 | `P5`, `P11` | 0.14, 0.23 | The buttons `A` and `B`, each with a resistor to the supply | Input with the pull up alone |
 | `P8`, `P9` | 0.10, 0.09 | The pads of an NFC antenna, which the board has not | Output and input |
-| `P12` to `P16` | 0.12, 0.17, 0.01, 0.13, 1.02 | Nothing; the makers keep `P12` for accessibility | Output and input |
+| `P12` to `P16` | 0.12, 0.17, 0.01, 0.13, 1.02 | Nothing; the makers keep `P12` for accessibility | Output and input; and together `P13`, `P15` and `P14` the bus `SPI`, its clock, its data out and its data in |
 | `P19`, `P20` | 0.26, 1.00 | A resistor of 4.7 kilohms to the supply | Output, input without the pull down, and together the bus `I2C`, `P20` its data line |
 
 **The names.** The board prints 0, 1 and 2 at its rings and nothing at the narrow contacts. The published pinout, and every breakout board made for it, call them `P0` to `P20`, so the table does too. `P17` and `P18` are the supply.
@@ -125,6 +125,10 @@ A stop that the controller tells of and nobody asked for is passed over: Zephyr'
 **What it costs.** A program that names a line pays for its places, a reader's 420 bytes and a writer's 292 or so; one that names none pays nothing. The firmware has 28 bytes of state and flags in RAM, and 7.5 KB of flash, most of it the entries.
 
 **Rejected**: *two rooms in turn*, which need the next room named in time and an order kept between the two; *an interrupt for each byte*, 100,000 in a second at the highest speed, which also comes before the byte is written; *the kernel's timer in place of the second one*, which adds an alarm to the clock's queue at each frame, and time that no byte has set back; and *a stop of the receiver at each silence*, by which its own count is exact, and which loses what arrives meanwhile.
+
+## The SPI bus
+
+**`SPI` is at the edge**, on the contacts that the published pinout gives it [H79]: `P13` the clock, `P15` the data out and `P14` the data in. `P16`, which that pinout has beside them for a part's select, is the select of the examples, and any output of the table can be one. The driver and its controller are section 30's. The two I2C buses keep the controllers that they have, since this one shares its number with neither.
 
 ## The LEDs
 
