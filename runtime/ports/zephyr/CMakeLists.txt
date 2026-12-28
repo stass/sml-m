@@ -239,9 +239,18 @@ if(CONFIG_SMLMICRO)
 	elseif(CONFIG_BOARD_MPS2_AN386)
 		zephyr_library_sources(glue/boards/mps2_an386.c)
 	elseif(CONFIG_SOC_ESP32S3)
-		# A sleep stops the chip's USB device, and the compare-and-swap does
-		# not work on the RAM outside the chip.
-		foreach(option IN ITEMS PM ESP_SPIRAM)
+		# A sleep stops the chip's USB device, and one pair of values for it
+		# damages the chip.  The compare-and-swap does not work on the RAM outside
+		# the chip.  Encrypted flash needs eFuses, and the second USB controller
+		# would have the pads of the first.
+		set(excluded PM PM_DEVICE POWEROFF ESP_SPIRAM ESP_FLASH_ENCRYPTION
+		    UDC_DRIVER UHC_DRIVER)
+		if(CONFIG_SMLMICRO_READY)
+			# The slot changes in the loader alone, and the watchdog is the
+			# board file's.
+			list(APPEND excluded FLASH WATCHDOG)
+		endif()
+		foreach(option IN LISTS excluded)
 			if(CONFIG_${option})
 				message(FATAL_ERROR "SMLMicro needs CONFIG_${option} "
 				    "off on the ESP32-S3, which the resolved "

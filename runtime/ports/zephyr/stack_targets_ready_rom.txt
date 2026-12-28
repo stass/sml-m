@@ -1,0 +1,5 @@
+# Beside stack_targets.txt and stack_targets_esp32s3.txt, for the ready-made firmware:
+# Zephyr's drivers of the chip's clocks and of its UART.
+smlm_zephyr_watchdog_start: clock_control_esp32_on
+smlm_zephyr_usb_start: uart_esp32_irq_callback_set
+smlm_zephyr_usb_offer: uart_esp32_irq_tx_enable

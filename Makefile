@@ -261,6 +261,7 @@ check-runner:
 	$(RUBY) tools/board/test_serial_console.rb
 	$(RUBY) tools/board/test_banglejs2_rehearsal.rb
 	$(RUBY) runtime/ports/zephyr/test_banglejs2_code.rb
+	$(RUBY) runtime/ports/zephyr/test_esp32s3_code.rb
 	$(RUBY) runtime/ports/zephyr/test_banglejs2_package.rb
 	$(RUBY) tools/board/test_nrf54l15.rb
 	$(RUBY) tools/board/test_nrf54l15_suite.rb
@@ -1143,31 +1144,69 @@ $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-arc
 	$(if $(filter $(ZEPHYR_ESP32S3_BOUNDED),$*),$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/zephyr_$*))
 zephyr-esp32s3-app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_ARENA_BYTES=131072
 
-# The bound of the engine thread's stack in the firmware $(1), beside it as $(1).elf.stack.
+# The bound of the engine thread's stack in the firmware $(1), beside it as $(1).elf.stack,
+# with the options $(2).
 esp32s3_stack = $(RUBY) runtime/ports/zephyr/thread_stack.rb \
 	--objdump '$(ESP32S3_OBJDUMP)' \
 	--mcpu esp32s3 --code .text,.iram0.text \
 	--rom '$(ESP32S3_ROM),0x40000000' \
 	--targets runtime/ports/arm-m/stack_targets.txt \
 	--targets runtime/ports/zephyr/stack_targets.txt \
-	--targets runtime/ports/zephyr/stack_targets_esp32s3.txt \
+	--targets runtime/ports/zephyr/stack_targets_esp32s3.txt $(2) \
 	--report '$(1).elf.stack' '$(1).elf' \
 	$$(find '$(ESP32S3_ARCHIVES)' -path '*/smlmicro_stack_ir.dir/*' -name '*.o*')
 
-# The ready-made firmware for the chip's emulated board, as $(BUILD)/zephyr-esp32s3/NAME.elf
-# with the boot image in NAME/zephyr/zephyr.bin, and its seeds.
-ESP32S3_READY = ready_rom ready_rom_any_flash
-.PHONY: zephyr-esp32s3-ready-archives $(ESP32S3_READY:%=zephyr-esp32s3-%)
+# The ready-made firmware for the chip's emulated board, as $(BUILD)/zephyr-esp32s3/ready_rom.elf
+# with the boot image in ready_rom/zephyr/zephyr.bin, held to its stack's bound and to what
+# may change flash; those with an answer of the chip's that the emulator does not give; and
+# the seeds: a flash of any size taken for one that has the slot, and a feed of the
+# watchdog that does not look at the engine's stack.
+ESP32S3_READY_ARCHIVES = ready_rom ready_rom_any_flash
+ESP32S3_READY = $(ESP32S3_READY_ARCHIVES) ready_rom_small_flash ready_rom_own_watchdog \
+	ready_rom_deep ready_rom_unseen
+.PHONY: zephyr-esp32s3-ready zephyr-esp32s3-ready-archives zephyr-esp32s3-ready-refused \
+	$(ESP32S3_READY:%=zephyr-esp32s3-%)
+zephyr-esp32s3-ready: $(ESP32S3_READY:%=zephyr-esp32s3-%) zephyr-esp32s3-ready-refused
+	$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/ready_rom,--targets runtime/ports/zephyr/stack_targets_ready_rom.txt)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/ready_rom)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/ready_rom_deep) 2>&1 | \
+	    grep "smlm_seed_erases reaches flash code by the ROM's esp_rom_spiflash_erase_sector"
+
 zephyr-esp32s3-ready-archives: configure-esp32s3
 	$(CMAKE) --build '$(BUILD)/runtime/esp32s3' --target smlmicro smlm_kinds smlm_slot \
-	    smlm_run_lines smlmicro_stack_ir $(ESP32S3_READY:%=smlm_zephyr_%)
+	    smlm_run_lines smlmicro_stack_ir $(ESP32S3_READY_ARCHIVES:%=smlm_zephyr_%)
+
+# The firmware $(1), with the engine's archive $(2).
+esp32s3_ready = $(RUBY) tools/zephyr/build.rb --inputs esp32s3 --external '$(abspath $(BUILD))/external' \
+	--board esp32s3_devkitc/esp32s3/procpu/qemu --app runtime/ports/zephyr/firmware/ready \
+	--module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr-esp32s3/$(1)' \
+	-- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(patsubst %,$(ESP32S3_ARCHIVES)/%.a,ports/esp32s3/libsmlm_zephyr_$(2) libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro))' \
+	'-DSMLMICRO_SLOT_INCLUDE=$(ESP32S3_ARCHIVES)/gen/c'
 
 $(ESP32S3_READY:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-ready-archives
-	$(RUBY) tools/zephyr/build.rb --inputs esp32s3 --external '$(abspath $(BUILD))/external' \
-	    --board esp32s3_devkitc/esp32s3/procpu/qemu --app runtime/ports/zephyr/firmware/ready \
-	    --module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr-esp32s3/$*' \
-	    -- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(patsubst %,$(ESP32S3_ARCHIVES)/%.a,ports/esp32s3/libsmlm_zephyr_$* libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro))' \
-	    '-DSMLMICRO_SLOT_INCLUDE=$(ESP32S3_ARCHIVES)/gen/c' $(ESP32S3_READY_SEED)
+	$(call esp32s3_ready,$*,$(or $(filter $*,$(ESP32S3_READY_ARCHIVES)),ready_rom)) $(READY_SEED)
+zephyr-esp32s3-ready_rom_any_flash zephyr-esp32s3-ready_rom_small_flash: READY_SEED = -DSMLM_READY_SEED=small_flash
+zephyr-esp32s3-ready_rom_own_watchdog: READY_SEED = -DSMLM_READY_SEED=own_watchdog
+zephyr-esp32s3-ready_rom_deep: READY_SEED = -DSMLM_READY_SEED=deep
+zephyr-esp32s3-ready_rom_unseen: READY_SEED = -DSMLM_READY_SEED=deep -DSMLMICRO_SEED_FEEDS_UNSEEN=ON
+
+# Options that the chip's firmware excludes, turned on: each ends the build and is named.
+# Encrypted flash needs another kind of boot image and another unit of writing to be on.
+ESP32S3_TURNED = PM FLASH ESP_FLASH_ENCRYPTION
+.PHONY: $(ESP32S3_TURNED:%=zephyr-esp32s3-turned-%)
+zephyr-esp32s3-ready-refused: $(ESP32S3_TURNED:%=zephyr-esp32s3-turned-%)
+zephyr-esp32s3-turned-ESP_FLASH_ENCRYPTION: READY_SEED = -DCONFIG_BOOTLOADER_MCUBOOT=y \
+	-DEXTRA_DTC_OVERLAY_FILE=xtensa/encrypted_flash.overlay
+$(ESP32S3_TURNED:%=zephyr-esp32s3-turned-%): zephyr-esp32s3-turned-%: zephyr-esp32s3-ready-archives
+	$(call esp32s3_ready,turned_$*,ready_rom) -DCONFIG_$*=y $(READY_SEED) 2>&1 | \
+	    grep 'SMLMicro needs CONFIG_$* off on the ESP32-S3'
+
+# What the ready-made firmware $(1) may change, by the places of the generated header.
+esp32s3_code = $(RUBY) runtime/ports/zephyr/esp32s3_code.rb \
+	--objdump '$(ESP32S3_OBJDUMP)' --objcopy '$(ESP32S3_OBJDUMP:%objdump=%objcopy)' \
+	--list runtime/ports/zephyr/start_code_esp32s3.txt \
+	--header '$(ESP32S3_ARCHIVES)/gen/c/smlm_slot.h' \
+	--image '$(1)/zephyr/zephyr.bin' '$(1).elf'
 
 # The builds for the ESP32-S3 as suites of the gate, on a host that fetched their
 # inputs: without them, as where the vendor has no build for the host, a suite

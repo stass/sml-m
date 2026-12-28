@@ -7,7 +7,9 @@ item(id: :esp32_s3_rom_dialogue_on_a_board, title: "What smlm's talk with the ES
     1. The first watchdog after a load. smlm ends it by clearing the whole of its configuration.
        If the reset by the lines leaves that register as it is, the next start runs without the
        guard that design 33 counts on before the firmware arms its own. Then the operation has
-       to put back what it found, or clear less.
+       to put back what it found, or clear less. The ready-made firmware sets its own
+       watchdog, the second main one, at every start and relies on nothing that a load left; what
+       stays open is the time before that, from the ROM to the firmware's first code.
     2. The lines: whether macOS, Linux and FreeBSD send both states of one TIOCMSET at once, and
        whether the two sequences of tools/smlm/rom_board.c reach the loader and leave it. Whether
        the port stays is with esp32_s3_port_close_resets.

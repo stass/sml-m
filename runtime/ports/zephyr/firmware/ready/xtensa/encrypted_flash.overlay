@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * What the option for encrypted flash asks of a board: this unit of writing, and the name
+ * that a second boot loader has for its partition.
+ */
+slot0_partition: &boot_partition {
+};
+
+&flash0 {
+	write-block-size = <32>;
+};

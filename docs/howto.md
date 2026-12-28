@@ -4956,7 +4956,17 @@ Run from repo root.
   (Xtensa code by GNU objdump, one run for each place that its listing lost step at; ROM routines from the emulator's
   image, `--rom`), targets of the chip's drivers in `zephyr/stack_targets_esp32s3.txt`. No limit in hardware: the
   lowest `SMLM_ZEPHYR_STACK_HEADROOM` bytes stay free of the bound, `smlm_zephyr_stack_check` (glue/xtensa) looks
-  at them before each feed of the watchdog; cases `headroom`, `seed_headroom`. ~15 min of builds at `-j3`, 4 of runs. The emulator's clock = the host's, its timer's
+  at them before each feed of the watchdog; cases `headroom`, `seed_headroom`.
+  Ready-made firmware (one mode, the ROM is the loader): `make zephyr-esp32s3-ready_rom BUILD=DIR` ->
+  `zephyr-esp32s3/ready_rom/zephyr/zephyr.bin` = flash from 0; `zephyr-esp32s3-ready` = it, the firmwares that
+  answer in the chip's place or have a fault (`ESP32S3_READY`, sources `firmware/ready/xtensa/seed_*.c` by
+  `--wrap`), options refused by name (`ESP32S3_TURNED`), its stack's bound, and `esp32s3_code.rb` on the ELF
+  (`test_esp32s3_code.rb`): code that reaches flash, an eFuse, the second USB controller or a sleep only by
+  name on `start_code_esp32s3.txt`; new Zephyr -> read the findings against the vendor's source, then the list.
+  Code: `rom_ready.c` (main), `esp32s3/chip_start.c` (pure decisions, `zephyr_chip_start` on the host),
+  `glue/boards/esp32s3_ready.c` (mapping, reset reason, watchdog), `glue/uart.c` (`SMLM_ZEPHYR_ROM_LOADER`: sends
+  only), `glue/identity.ld` (identity line = the image's first data). Trap: `zephyr_ld_options` drops an option
+  that its trial link refuses, without a word: `-T FILE` goes by `zephyr_link_libraries`. ~15 min of builds at `-j3`, 4 of runs. The emulator's clock = the host's, its timer's
   interrupts up to ms late: a port test takes its allowance from `SMLM_ZEPHYR_TEST_LATER_US`,
   `_PENDING_US` (CMake option `SMLM_ZEPHYR_HOST_CLOCK`, for the emulator alone: never in an archive for a board); `-icount` does not help (interrupts 100 ticks + more late). In the gate as
   `check-zephyr-esp32s3`: not fetched, or a host w/o the vendor's builds
@@ -5709,9 +5719,10 @@ Run from repo root.
   `rom_answer.{h,c}` = frames read; `rom_words.c` = its words. Host call `set_lines` (DTR, RTS). Seam:
   `write_board()` in `board.c`. Tests: `test_rom_board` (modeled loader, seeds `test_rom_board_seed_*`), fuzz target
   `fuzz_rom_board` (whole command), findings `runtime/test/fuzz/rom_board/`; against the real ROM in the emulator
-  `make esp32s3-rom BUILD=DIR` (in `check-zephyr-esp32s3`; `rom_in_emulator.c` starts the emulator anew for each
+  `make esp32s3-rom BUILD=DIR`, w/ the ready-made firmware in that flash `make esp32s3-rom-ready` (both in
+  `check-zephyr-esp32s3`; `rom_in_emulator.c` starts the emulator anew for each
   reset, `tools/board/esp32s3_rom_suite.rb`; a load takes 3 s + 8 s of waiting for a report that no firmware there
-  gives). The emulator keeps nothing written to the RTC block's registers
+  gives; w/ the firmware a load + its report take ~5 s). The emulator keeps nothing written to the RTC block's registers
   (their values: `test_load` + the fuzz target). A board beside a silent known port is asked for (`is_doubtful`).
   Version (`0.1-dev` until the release) = `SMLM_RELEASE` in `runtime/CMakeLists.txt`,
   the one place: `smlm`'s words, each firmware's identity line, and from that line the

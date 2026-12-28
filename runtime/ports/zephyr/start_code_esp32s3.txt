@@ -1,0 +1,86 @@
+# The vendor's routines that reach the flash part or read the eFuses in the ready-made
+# firmware of the ESP32-S3 (esp32s3_code.rb), for the pinned version of Zephyr and its
+# module.  No root calls, by however many steps, a routine here that erases or programs.
+# Those are linked because a table of the vendor's driver for each maker's part has their
+# addresses.  Of such a table the start calls the routines that recognize the part, tell
+# what it can do and set its mode of reading, which may write the part's status register.
+
+# The chip's first code, and the kernel's first use of the clocks.
+root __start
+root clock_control_esp32_init
+
+# Below them.
+flash __esp_platform_app_start
+flash bootloader_enable_wp
+flash bootloader_execute_flash_command
+flash bootloader_flash_cs_timing_config
+flash bootloader_flash_execute_command_common
+flash bootloader_flash_read_sfdp
+flash bootloader_flash_unlock_default
+flash bootloader_flash_xmc_startup
+flash bootloader_read_flash_id
+flash configure_spi_pins
+flash detect_spi_flash_chip
+flash esp_flash_config
+flash esp_flash_init_default_chip
+flash esp_flash_init_main
+flash esp_mspi_pin_init
+flash esp_opiflash_init
+flash esp_rom_flash_read
+flash esp_rom_opiflash_cache_mode_config
+flash esp_rtc_init
+flash flash_cs_timing_config
+flash flash_dummy_config
+flash flash_set_dummy_out
+flash flash_update_id
+flash hardware_init
+flash init_spi_flash
+flash map_rom_segments
+flash memspi_host_erase_block
+flash memspi_host_erase_chip
+flash memspi_host_erase_sector
+flash memspi_host_flush_cache
+flash memspi_host_init_pointers
+flash memspi_host_program_page
+flash mspi_timing_change_speed_mode_cache_safe
+flash mspi_timing_config_set_flash_clock
+flash mspi_timing_config_set_psram_clock
+flash mspi_timing_enter_high_speed_mode
+flash mspi_timing_enter_low_speed_mode
+flash mspi_timing_set_pin_drive_strength
+flash read_bootloader_header
+flash rtc_init
+flash s_flash_init_mxic
+flash s_mxic_set_required_regs
+flash spi_flash_chip_generic_erase_block
+flash spi_flash_chip_generic_erase_chip
+flash spi_flash_chip_generic_erase_sector
+flash spi_flash_chip_generic_page_program
+flash spi_flash_chip_generic_write_encrypted
+flash spi_flash_chip_mxic_opi_erase_block
+flash spi_flash_chip_mxic_opi_erase_chip
+flash spi_flash_chip_mxic_opi_erase_sector
+flash spi_flash_chip_mxic_opi_page_program
+flash spi_flash_chip_winbond_erase_block
+flash spi_flash_chip_winbond_erase_sector
+flash spi_flash_chip_winbond_page_program
+flash spi_flash_hal_device_config
+flash spi_flash_hal_disable_auto_suspend_mode
+flash spi_flash_hal_erase_block
+flash spi_flash_hal_erase_chip
+flash spi_flash_hal_erase_sector
+flash spi_flash_hal_init
+flash spi_flash_hal_program_page
+flash spi_flash_hal_setup_auto_suspend_mode
+flash spi_flash_hal_setup_read_suspend
+flash spi_flash_hal_supports_direct_read
+flash spi_flash_hal_supports_direct_write
+flash spi_flash_init_chip_state
+
+# These read: the chip's revision, how its flash is wired, and a voltage.
+efuse bootloader_flash_is_octal_mode_enabled
+efuse efuse_hal_get_major_chip_version
+efuse efuse_hal_get_minor_chip_version
+efuse flash_is_octal_mode_enabled
+efuse get_rtc_dbias_by_efuse
+efuse rtc_init
