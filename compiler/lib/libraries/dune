@@ -14,6 +14,7 @@
   (:files
    %{workspace_root}/libraries/button/button.sml
    %{workspace_root}/libraries/grid/grid.sml
+   %{workspace_root}/libraries/hcsr04/hcsr04.sml
    %{workspace_root}/libraries/motor/motor.sml
    %{workspace_root}/libraries/mpu6050/mpu6050.sml
    %{workspace_root}/libraries/mpu6050/mpu6050.toml

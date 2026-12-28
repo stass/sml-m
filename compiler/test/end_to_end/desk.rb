@@ -2,13 +2,13 @@
 
 # desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK
 #
-# The programs of EXAMPLES that use Bluetooth, a part on a bus, or a library on devices
-# that RUNNER fakes, on a desk.  Those of Bluetooth but rgb_lamp are the project file
-# and the program that DESIGN prints, to the byte.  Each is built and run by RUNNER
-# (runtime/test/app_runner.c), whose phone writes a value as long as its line lets
-# it be, one of no bytes, one of one byte, and two behind one message
-# (runner_bluetooth.h).  The lines that RUNNER prints must say what the program is
-# for, and none that a process faulted.  A seeded fault is a program, a project file or a
+# The programs of EXAMPLES that use Bluetooth, a part on a bus or on a line of pulses,
+# or a library on devices that RUNNER fakes, on a desk. Those of Bluetooth but rgb_lamp
+# are the project file and the program that DESIGN prints, to the byte. Each is built
+# and run by RUNNER (runtime/test/app_runner.c), whose phone writes a value as long as
+# its line lets it be, one of no bytes, one of one byte, and two behind one message
+# (runner_bluetooth.h). The lines that RUNNER prints must say what the program is for,
+# and none that a process faulted. A seeded fault is a program, a project file or a
 # library with one change, which must be found out by the same words.
 #
 # Prints a line for each failure and exits 1 if there was any.
@@ -166,6 +166,17 @@ class Acts
         pixels[$1.to_i] = $2.to_i
         nil
       when /\A0 0 called #{device} 2 = 0\z/ then pixels.dup
+      end
+    end
+  end
+
+  # The lines that the first process says, each behind the clock's last reading.
+  def said
+    clock = 0
+    @lines.filter_map do |line|
+      case line
+      when /\Aclock (\d+)\z/ then (clock = $1.to_i) && nil
+      when /\A0 0 said ((?:\h\h)*)\z/ then [clock, [$1].pack("H*")]
       end
     end
   end
@@ -345,6 +356,20 @@ knob_dims = lambda do |acts|
 end
 desk.holds("dial", &knob_dims)
 desk.caught("the second bit not looked at", "dial", program: { "0:u1" => "_:u1" }, &knob_dims)
+
+# The distances of the runners' part on a line of pulses (runner_pulse.c), which the
+# program says about twice a second.
+says_distances = lambda do |acts|
+  said = acts.said
+  none = "nothing in range"
+  expected = ["1000 mm", "200 mm", none, "20 mm", "4000 mm", "19 mm", none, "4001 mm", none, none, none, none, none, "1000 mm"]
+  paces = said.each_cons(2).map { |(from, _), (to, _)| to - from }
+  if said.map(&:last).first(expected.size) != expected then "it says #{said.first(expected.size)}"
+  elsif paces.any? { |pace| !pace.between?(560, 640) } then "it speaks at a pace of #{paces.uniq}"
+  end
+end
+desk.holds("sonar", &says_distances)
+desk.caught("an echo under way believed", "sonar", library: { "hcsr04" => { "wait = 0w0 orelse " => "" } }, &says_distances)
 
 # The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze

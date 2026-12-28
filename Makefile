@@ -465,7 +465,8 @@ check-end-to-end: stage-smlmc
 # messages (compiler/test/app_differential.ml), compared under the schedule
 # that the app runners (runtime/test/app_runner.c) took; the programs of
 # docs/language/waiting.md are among them, and those of the walkthrough that start
-# processes and come to rest, and the example that asks a converter (examples/dial).
+# processes and come to rest, and the examples that ask a converter (examples/dial) and
+# a sensor of distance (examples/sonar).
 # The comparison runs in jobs, one worker process each, as many at a time as
 # DIFFERENTIAL_WORKERS says: unset, a quarter of the host's cores and at most
 # eight, since a gate runs other checks beside it.
@@ -483,7 +484,7 @@ check-differential: kinds-c
 	'$(abspath $(BUILD))/compiler/default/compiler/test/app_differential.exe' \
 	    '$(abspath $(BUILD))/runtime/plain/test' runtime/test/apps runtime/test/device_apps \
 	    docs/language/waiting.md docs/design/19-walkthrough.md \
-	    '$(abspath $(BUILD))/differential' examples/dial
+	    '$(abspath $(BUILD))/differential' examples/dial examples/sonar
 	'$(abspath $(BUILD))/compiler/default/compiler/test/differential.exe' \
 	    $(if $(DIFFERENTIAL_WORKERS),--workers '$(DIFFERENTIAL_WORKERS)') \
 	    '$(abspath $(BUILD))/runtime/plain/test/differential_runner' \

@@ -3,9 +3,9 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those that read a part on an I2C bus, registers and mpu6050, built and run by the runners of
-# RUNNERS (runtime/test/app_runner.c), which print each wave that an output is given,
-# the end that it goes to, and what a part is sent:
+# those that read a part on an I2C bus, registers and mpu6050, or on a line of pulses,
+# hcsr04, built and run by the runners of RUNNERS (runtime/test/app_runner.c), which
+# print each wave that an output is given, the end that it goes to, and what a part is sent:
 #
 #   - the servo and the robot of EXAMPLES follow the knob and the sensor;
 #   - each call of a servo, a motor and a robot sets the waves that its sentence
@@ -16,7 +16,9 @@
 #     the port's own arithmetic;
 #   - the programs of PROGRAMS that read and write registers and a motion sensor,
 #     which hold each answer to what it should be, return; and a reading of more bytes than a part
-#     has room for ends the process at the library's line.
+#     has room for ends the process at the library's line;
+#   - the program of PROGRAMS that measures distances returns, and each pulse of the
+#     library stands behind the pause that the part asks for.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -54,6 +56,22 @@ class Acts
 
   # The calls that lend memory.
   def openings = found(/\A0 0 opened (\d+)/).size
+
+  # Whether the clock is WANTED or more further, in thousandths of a second, at each
+  # exchange of a PULSE that a line of pulses takes than at the end of the one before,
+  # or, before the first, than at the start.
+  def rests_before?(pulse, wanted)
+    clock = 0
+    ended = 0
+    rests = @lines.filter_map do |line|
+      case line
+      when /\Aclock (\d+)\z/ then (clock = $1.to_i) && nil
+      when /\A0 0 (?:closed 0 0 whole|opened 0 0 = declined 2)\z/ then (ended = clock) && nil
+      when /\A0 0 called 0 1 #{pulse} \d+ = 0\z/ then clock - ended
+      end
+    end
+    rests.any? && rests.min >= wanted
+  end
 
   # How the process ended, and the end policy that each output went to.
   def ending = found(/\A0 0 (returned|faulted \w+)\z/).flatten
@@ -209,6 +227,35 @@ class ShippedLibraries
     end
   end
 
+  # Most faults leave a distance that the program finds wrong, or a wait without end, and
+  # those of the pause a pulse too soon.
+  def a_distance_is_measured
+    source = File.join(@programs, "library_hcsr04")
+    measured = ->(acts) { acts.ending == ["returned"] && acts.rests_before?(10, 60) }
+    holds("a distance", acts_of(source), &measured)
+    { "the bytes of the echo exchanged" => ["echo:u16le", "echo:u16be"],
+      "the wait taken for the echo" => ["U16.toInt echo", "U16.toInt wait"],
+      "a time alone taken for an echo" => ["| _ => NONE", "| <<echo:u16le>> => SOME (U16.toInt echo)\n    | _ => NONE"],
+      "an echo that was under way" => ["wait = 0w0 orelse ", ""],
+      "the range's near end unchecked" => ["echo < nearest orelse ", ""],
+      "the range's far end unchecked" => ["orelse echo > farthest ", ""],
+      "the near end without the recorder's figure" => ["soundInOneCentimeter - 4", "soundInOneCentimeter"],
+      "the far end without the recorder's figure" => ["soundInOneCentimeter + 4", "soundInOneCentimeter"],
+      "a distance cut off, not rounded" => [" + soundInOneCentimeter div 2", ""],
+      "a pulse shorter than the part's least" => ["val pulse = 10 ", "val pulse = 9 "],
+      "one time asked for" => ["val times = 2 ", "val times = 1 "],
+      "no pause" => ["; pause quiet", ""],
+      "a pause that is too short" => ["val quiet = 60 ", "val quiet = 50 "],
+      "a pause before the outcome that was left is taken" =>
+        ["ignore (Pulse.answer (sonar, fn _ => ()))\n    ; pause quiet", "pause quiet\n    ; ignore (Pulse.answer (sonar, fn _ => ()))"],
+      "an outcome that stays" => ["ignore (Pulse.answer (sonar, fn _ => ()))", "()"],
+      "a busy line given up" => ["Busy => send sonar", "Busy => ()"],
+      "no answer yet taken for no distance" => ["Empty => (pause 1; finish sonar)", "Empty => NONE"],
+      "lost times waited for" => ["Lost => NONE", "Lost => finish sonar"] }.each do |what, change|
+      caught(what, acts_of(source, libraries: { "hcsr04" => [change] }), &measured)
+    end
+  end
+
   def a_reading_past_the_room_ends_the_process
     source = File.join(@programs, "library_registers")
     # Nothing goes before the reading, so no other fault can end the process.
@@ -319,5 +366,6 @@ checked.every_port_makes_the_waves
 checked.registers_are_read_and_written
 checked.a_motion_sensor_is_read
 checked.a_reading_past_the_room_ends_the_process
+checked.a_distance_is_measured
 puts "libraries.rb: the libraries that set outputs or read a part hold" if checked.failures.zero?
 exit(checked.failures.zero? ? 0 : 1)

@@ -1404,8 +1404,11 @@ add_library(smlm_runner_devices INTERFACE)
 target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_bluetooth.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_devices.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_pulse.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_sensor.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_streams.c)
+target_include_directories(smlm_runner_devices INTERFACE
+    ${PROJECT_SOURCE_DIR}/ports/bus)
 target_link_libraries(smlm_runner_devices INTERFACE smlm_bluetooth_check
     smlm_bluetooth_devices smlm_kinds)
 add_executable(engine_runner engine_runner.c engine_start.c)

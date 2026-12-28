@@ -38,7 +38,7 @@
 #include "admission.h"
 #include "smlmicro.h"
 
-enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2 };
+enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2, RUNNER_PADS = 4 };
 
 typedef struct {
 	uint32_t	slot;		/* of the holder */
@@ -54,8 +54,12 @@ typedef struct {
 } runner_device_state_t;
 
 typedef struct {
-	/* The bound ones, those that a request may name, and an SPI part's pad. */
-	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_BLUETOOTH_ENTRIES + 1];
+	/*
+	 * The bound ones, those that a request may name, and the pads of an SPI
+	 * part and of a line of pulses.
+	 */
+	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_BLUETOOTH_ENTRIES +
+				    RUNNER_PADS];
 	uint32_t		entries[RUNNER_BLUETOOTH_ENTRIES];
 	smlm_board_t		board;
 	char			names[RUNNER_DEVICES][12];
@@ -70,7 +74,8 @@ typedef struct {
 /*
  * Fills d with a device for each need of the image, and cfg's tables, which it
  * keeps.  False where the image has a need of no kind here, too many, one of
- * a long name, or a second part on an SPI bus: one pad here is a select.
+ * a long name, or a second part on an SPI bus, or a second line of pulses: the
+ * pads here are those of one.
  */
 bool	runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	    smlm_config_t *cfg);

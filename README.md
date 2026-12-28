@@ -293,6 +293,7 @@ The program stays on the board and starts again whenever the board has power.
   [reading a button](docs/language/buttons.md),
   [playing a tune](docs/language/tones.md),
   [reading a voltage](docs/language/analog.md),
+  [measuring a distance](docs/language/distance.md), which no board runs yet,
   [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),
   [saying a line of text](docs/language/log.md), which `smlm run` shows as it comes,

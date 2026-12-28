@@ -16,7 +16,7 @@ Of the 175 parts that the libraries of CircuitPython, MicroPython, Espruino and 
 
 **What the parts ask for**, each from its maker's document:
 
-- *An HC-SR04* measures a distance by sound. Its trigger input takes a high pulse of at least 10 µs; its echo output is then high for as long as the sound took there and back, 58 µs for each centimeter, from 2 cm to 4 m. Its document suggests more than 60 ms between two measurements [U5]. Its echo is at 5 V and needs a divider before a pad of 3.3 V.
+- *An HC-SR04* measures a distance by sound. Its trigger input takes a high pulse of at least 10 µs; its echo output is then high for as long as the sound took there and back, 58 µs for each centimeter, from 2 cm to 4 m. Its document suggests more than 60 ms between two measurements [U5]. That part runs from 5 V, and its echo needs a divider before a pad of 3.3 V; a later one runs from 3.3 V as well [U12] [U13], and at that supply needs none. No sheet states the echo's level or its current.
 - *A DHT22* (AM2302) answers a temperature and a humidity on one line that rests high through a resistor. The board holds the line low for at least 1 ms and lets go. After 20 to 40 µs the sensor holds it low for 80 µs and high for 80 µs, and then sends 40 bits, each a low of 50 µs and a high of 26 to 28 µs for a 0 or of 70 µs for a 1. It wants a second after its power comes on, and more than two seconds between two readings [U6].
 - *A DHT11* answers in the same flow, in whole percents and whole degrees. One edition of its document asks for a start of no less than 18 ms and states a low of 50 µs behind the last bit; the other repeats the DHT22's words [U10].
 
@@ -34,18 +34,18 @@ A person who wires a part writes its line in `[devices]` and one call of its lib
 [devices]
 sonar = { at = "PULSES", line = "GP14", trigger = "GP15" }
 climate = { at = "PULSES", line = "GP17" }
-lamp = "GP16"
 ```
 
 ```sml
-(* The lamp is lit while something stands nearer than 20 cm. *)
-fun run (sonar, lamp) =
+(* Says how far away the nearest thing is, about twice a second. *)
+fun run sonar =
   ( case Hcsr04.millimeters sonar of
-      SOME distance => Pin.set (lamp, distance < 200)
-    | NONE => Pin.set (lamp, false)
-  ; run (sonar, lamp) )
+      SOME distance => Log.line (Int.toString distance ^ " mm")
+    | NONE => Log.line "nothing in range"
+  ; Process.sleep (Time.fromMilliseconds 500)
+  ; run sonar )
 
-fun main ({sonar : Pulse.line, lamp : Pin.output}, _) = run (sonar, lamp)
+fun main ({sonar : Pulse.line}, _) = run sonar
 ```
 
 ```sml
@@ -124,7 +124,7 @@ Each is a library of section 37: functions over a `Pulse.line` that the caller h
 
 | Part | Pulse | Asked | The reply, and what decides |
 |---|---|---|---|
-| HC-SR04 [U5] | On the trigger, 10 µs, the sheet's least | 2 | The wait until the echo rose, and the echo. The distance is the echo's microseconds times 10 by 58, in millimeters. No distance: fewer than two times; a first time of 0; an echo outside the sheet's 2 cm to 4 m, 116 to 23,200 µs, by more than the recorder's 4 µs |
+| HC-SR04 [U5] | On the trigger, 10 µs, the sheet's least | 2 | The wait until the echo rose, and the echo. The distance is the echo's microseconds times 10 by 58, in millimeters, to the nearest. No distance: fewer than two times; a first time of 0; an echo outside the sheet's 2 cm to 4 m, 116 to 23,200 µs, by more than the recorder's 4 µs |
 | DHT22 [U6] | On the line, 2,000 µs, within the sheet's "1 to 10 ms" | 84 | The pulse; the sensor's wait, its low and its high; a low and a high for each of 40 bits. Every time is held to a window around its sheet's figure, and a high in neither bit's window is no reading. Sixteen bits of humidity and sixteen of temperature in tenths, the highest of these the sign, and eight that are the low eight bits of the sum of the other four bytes. A value outside the sheet's 0 to 100 % and −40 to 80 °C is no reading |
 | DHT11 [U10] | On the line, 20,000 µs, above the 18 ms of the edition that states a least | 84 | The DHT22's, with the whole percent in the first byte and the whole degrees in the third. The second byte is 0. The fourth is 0 in both editions, and parts on sale send tenths of a degree in it [U11], so 0 to 9 is taken as tenths and anything else is no reading. Nor is less than 5 % or more than 100 %: a DHT22's first byte is 3 at most. So neither library reads the other sensor's reply |
 
@@ -132,7 +132,7 @@ Each is a library of section 37: functions over a `Pulse.line` that the caller h
 
 **What a library answers** (section 37, "It drops no refusal"). Before its own exchange a library takes and drops an outcome that an exchange of the program's own left, a reply or `Lost`, and sleeps while one is at the pad; its own it takes exactly once (section 37, "The driver ends every wait"). So `Busy` ends by sleeping. `Lost`, and a reply that is not whole or not within its windows, is `NONE` for a distance and `Unexpected` for a reading. A DHT's reply of the pulse alone is `NoAnswer`. `Range` ends the process at the library's line, since no board gives it.
 
-**What each cannot do**, said on its page. The HC-SR04's document does not say what the echo does when no sound returns, so the library promises `NONE` and no time by which it comes, beyond the turn's 65 ms; and a stray pulse of an echo's length is a distance. A DHT wants more than two seconds between two requests, a pace that is the program's, and gives no reading in the first second of power, so the example sleeps before it reads; a DHT11's reading may be the measurement before it [U10]. Its last bit's high ends at a low that the DHT11's document states and the DHT22's only draws: a part without it gives 83 times and no reading (tracker `pulse_parts_unverified`).
+**What each cannot do**, said on its page. No mark on an HC-SR04 tells a part for 5 V from one for 3.3 V, so its page has a part that nobody knows wired to 3.3 V first, and one for 5 V checked with a meter, its divider and its trigger, before a pad is joined: Adafruit's take 3 V at the trigger [U14], and no sheet says that a part has no resistor there up to its supply. Its document does not say what the echo does when no sound returns, so the library promises `NONE` and no time by which it comes, beyond the turn's 65 ms; and a stray pulse of an echo's length is a distance. A DHT wants more than two seconds between two requests, a pace that is the program's, and gives no reading in the first second of power, so the example sleeps before it reads; a DHT11's reading may be the measurement before it [U10]. Its last bit's high ends at a low that the DHT11's document states and the DHT22's only draws: a part without it gives 83 times and no reading (tracker `pulse_parts_unverified`).
 
 ### What a recorder supplies
 

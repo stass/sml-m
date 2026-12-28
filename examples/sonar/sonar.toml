@@ -1,0 +1,7 @@
+# An HC-SR04 that runs at 3.3 V, on a Raspberry Pi Pico: its Vcc to 3V3, Gnd to GND, Echo
+# to GP14 and Trig to GP15.  One that needs 5 V harms the pin without two resistors at its
+# Echo: read docs/language/distance.md before you wire it.
+libraries = ["hcsr04"]
+
+[devices]
+sonar = { at = "PULSES", line = "GP14", trigger = "GP15" }

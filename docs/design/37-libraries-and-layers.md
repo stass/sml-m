@@ -119,7 +119,7 @@ Every library that ships follows it, and the guide for a library's author states
 
 ### The libraries of 0.1
 
-The first six need nothing new; `grid` stands on the micro:bit's LEDs, and `registers` is what a library of a part on I2C stands on. A row's last cell is the function's contract: what has happened when it returns, and what it waits for where it waits. The widths of a pulse and the periods of the waves are constants of each library's source.
+The first six need nothing new; `grid` stands on the micro:bit's LEDs, `registers` is what a library of a part on I2C stands on, and `hcsr04` stands on the kind of section 43, which runs beside 0.1. A row's last cell is the function's contract: what has happened when it returns, and what it waits for where it waits. The widths of a pulse and the periods of the waves are constants of each library's source.
 
 | Library, and what it is handed | Function | Takes | When it returns |
 |---|---|---|---|
@@ -145,6 +145,7 @@ The first six need nothing new; `grid` stands on the micro:bit's LEDs, and `regi
 | | `Registers.write : I2c.device * u8 * u8 -> (unit, error) result` | A register and its byte | `Ok`: the part has acknowledged both. It waits as `read` does |
 | `mpu6050`, an `I2c.device` | `Mpu6050.start : I2c.device -> (sensor, error) result` | The part, whatever an earlier program left in it | `Ok`: the part has said that it is an MPU6050, was reset and measures, in a range of 2 g each way. It sleeps a fifth of a second, a tenth behind the reset and one behind the waking, and waits for three outcomes as `Registers.read` does. `Err Unexpected`: another part answers, and nothing was written to it |
 | | `Mpu6050.acceleration : sensor -> ({x : int, y : int, z : int}, error) result` | What `start` gave | `Ok`: the pull along each axis, as it was measured last, in thousandths of g from -2000 to 2000; `Mpu6050.g` is 1000. `Err Unexpected`: the sensor lost its power since its start and sleeps, so it is started again. It waits as `Registers.read` does |
+| `hcsr04`, a `Pulse.line` | `Hcsr04.millimeters : Pulse.line -> int option` | The part on its line | `SOME`: the distance that one echo measured, in millimeters from 19 to 4001, the part's 2 cm to 4 m with what a time may be off (section 43). `NONE`: no echo from there ended within the turn, or its times were lost; it does not say which, nor whether a part is there. It drops an exchange of the program's own that nobody took, sleeps 60 thousandths of a second in front of its pulse, and waits for its turn, which the line's recorder ends, and for the turns before it |
 
 A tune that must stop at a message is played note by note from the program's own loop, by `Tone.set` and a timer. A wheel that turns the wrong way has its two lines exchanged in the project file. An effect reaches a strip through `draw` alone, so no program of effects meets the strip's `Busy` or drops it.
 

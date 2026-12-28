@@ -1,0 +1,8 @@
+libraries = ["hcsr04"]
+
+[devices]
+sonar = { at = "PULSES", line = "GP14", trigger = "GP15" }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

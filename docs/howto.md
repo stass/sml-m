@@ -20,8 +20,8 @@ M0 in progress (repo + skeletons). Today:
   after those it names; `Infer.infer_library` elaborates one. Signatures live in
   `Env`, so an environment scopes them. Whose a source is = `Source_text.owner`
   of a span's file, never its name. New shipped library: `libraries/NAME/NAME.sml`
-  + its line in `compiler/lib/libraries/dune`; its example `examples/`, its
-  run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`. One that sets
+  + its line in `compiler/lib/libraries/dune`; its example `examples/`,
+  its run against the fakes `runtime/test/device_apps/library_NAME.{sml,toml}`. One that sets
   outputs: what its waves are, a refused one + the ends = `end_to_end/libraries.rb`; its
   every value = a line of `library_waves.sml`, run on each port's arithmetic
   (`runtime/ports/PORT/runner_waves.h` -> `app_runner_waves_PORT`); its cost =
@@ -60,7 +60,7 @@ M0 in progress (repo + skeletons). Today:
   on a computer refuses it (`need_kind_unknown`): no host has the bus. End policy `finish`. A turn that does not end = failure of the
   firmware -> the port's feed forces the reset. Open owner
   q: `spi_parts_unverified`.
-* Timed pulses (design 43, plan W3; kind, fake + driver built, no board has the entry): kind `Pulse.line`
+* Timed pulses (design 43, plan W3; kind, fake, driver + library `hcsr04` built, no board has the entry): kind `Pulse.line`
   (`basis/kinds/pulse.toml`; `trigger` stated by every line until W3.6 + W3.7) over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
   `pulse` us (<= 65,531), then up to `count` (<= 84) times back; `Pulse.answer` = a
@@ -80,8 +80,12 @@ M0 in progress (repo + skeletons). Today:
   `runtime/test/pulse_cases.{h,c}` over a `smlm_pulse_t` (`play`, `finish`, `lose`) + `pulse_wire.{h,c}` = what
   each part plays (`plays`) + what the recorder does to the pads. `pulse_lines.c` (`test_pulse`) = the driver w/
   a scripted recorder, the fake, the copies, a lying report; `pulse_load.c` (`test_pulse_load`) = the arena's bytes
-  (both kinds' over `place_load.{h,c}`). Seeds `test_pulse_seed_*`. The runners have no `Pulse.line` yet: a
-  program compiles, W3.4 runs it. RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
+  (both kinds' over `place_load.{h,c}`). Seeds `test_pulse_seed_*`. The runners' one line
+  (`runner_pulse.{h,c}`) plays an HC-SR04 by a list of outcomes, round + round; its turn lasts 3 attempts; its
+  pads = entries behind all others (`add_pads`), whatever pins the project file names. `hcsr04`: every
+  outcome's distance = `device_apps/library_hcsr04.sml`, its seeds + the 60 ms in front of each pulse
+  (`rests_before?`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
+  page `docs/language/distance.md` (divider, levels, what no sheet states). RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
   RP2350), never the color LEDs' PIO0. RP2040's recorder = `rp2/recorder.c`
   (`recorder.h`: `configure`, `start` of a turn, `end` from the handler `smlm_rp2_recorder_irq`; chip under it =
   `recorder_block.h`; 22 of 32 places), in no firmware but its board tests
