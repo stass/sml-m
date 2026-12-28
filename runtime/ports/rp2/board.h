@@ -8,9 +8,10 @@
  * The places in the table of a board beside its chip's GPIOs; the unit of a PWM
  * output, which has its slice, the chip's PWM counter, as well as its pad; the unit
  * of an analog input, which has the pad that the chip gives it; the unit of a strip
- * of color LEDs, which has its generator beside its pad; and that of a pair of pads
- * for the I2C bus (i2c_pads.h), which has the one bus of the firmware.  And what the
- * port keeps in the place of a PWM output.
+ * of color LEDs, which has its generator beside its pad; that of a pair of pads
+ * for the I2C bus (i2c_pads.h), which has the one bus of the firmware; and that of a
+ * serial line's half (serial_pads.h), which has its half of a UART.  And what the port
+ * keeps in the place of a PWM output.
  *
  * A board has a generator for a strip on a pad of the user's choice, and one for its
  * own color LED if it has one.
@@ -29,6 +30,7 @@
 #include "pins.h"
 #include "pwm.h"
 #include "pwm_wave.h"
+#include "serial_pads.h"
 
 enum {
 	SMLM_RP2_FIRST_SLICE = SMLM_CHIP_PADS,
@@ -36,7 +38,8 @@ enum {
 	    SMLM_CHIP_PWM_COUNTERS,
 	SMLM_RP2_BUS_PIN = SMLM_RP2_FIRST_GENERATOR +
 	    SMLM_RP2_GENERATORS,
-	SMLM_RP2_PIN_COUNT
+	SMLM_RP2_FIRST_HALF,
+	SMLM_RP2_PIN_COUNT = SMLM_RP2_FIRST_HALF + SMLM_CHIP_UARTS * 2
 };
 
 #ifdef SMLM_RP2_SEED_SLICE_LEFT_OUT

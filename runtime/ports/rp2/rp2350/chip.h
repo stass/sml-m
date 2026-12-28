@@ -29,6 +29,8 @@ enum {
 	SMLM_CHIP_PADS = 48,
 	SMLM_CHIP_FIRST_ANALOG = 40,
 #endif
+	/* The UARTs, each with a half that sends and one that receives. */
+	SMLM_CHIP_UARTS = 2,
 	/* The PWM counters, each of which serves some pairs of pads. */
 	SMLM_CHIP_PWM_COUNTERS = 12,
 };
@@ -44,6 +46,10 @@ enum {
 /* The seed: the RP2040's map. */
 #define SMLM_CHIP_PWM_COUNTER_OF(pad)	((pad) / 2 % 8)
 #endif
+
+/* Every pad has a half of a UART that carries bytes, by one of two functions. */
+#define SMLM_CHIP_HAS_UART(pad)	((pad) < SMLM_CHIP_PADS)
+#define SMLM_CHIP_UART_FUNCTION(pad)	((pad) % 4 < 2 ? 2u : 11u)
 
 /* A figure of the app slot of the chip, by its name in the slot's header. */
 #define SMLM_CHIP_SLOT(figure)	SMLM_SLOT_RP2350_##figure

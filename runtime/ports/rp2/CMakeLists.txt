@@ -184,12 +184,14 @@ target_link_options(smlm_rp2_console INTERFACE
 
 smlm_need_kinds("the tables of the port's boards")
 
-# The I2C bus, whose code runs in the time of its exchanges and in no loop, is
-# compiled for the least size, but with no function of the compiler's own making, whose
-# calls no line of the stack bound's targets could name.
-set(smlm_rp2_bus i2c.c ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
-    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
-set_source_files_properties(${smlm_rp2_bus} PROPERTIES
+# The I2C bus and the serial lines, whose code runs in the time of their exchanges and
+# in no loop, with the alarm that they share.  They are compiled for the least size, but
+# with no function of the compiler's own making, whose calls no line of the stack
+# bound's targets could name.
+set(smlm_rp2_waiting i2c.c shared_alarm.c uart.c ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
+set_source_files_properties(${smlm_rp2_waiting} PROPERTIES
     COMPILE_OPTIONS "-Oz;-mno-outline")
 # So is, for size, what a frame of color LEDs, an input's level, a turn of timed pulses
 # and the console take of the processor: some microseconds each, with no bound that a
@@ -207,14 +209,14 @@ set_source_files_properties(console.c color_led.c input.c recorder.c
 # the drivers and the board's table that the engine takes, and the seeds.
 foreach(variant IN ITEMS engine ${SMLM_CHIP_ENGINE_SEEDS})
 	add_library(smlm_rp2_${variant} STATIC clock.c idle.c
-	    ${SMLM_CORE_SOURCES} pin.c input.c ${smlm_rp2_bus}
+	    ${SMLM_CORE_SOURCES} pin.c input.c ${smlm_rp2_waiting}
 	    ${SMLM_CHIP_DRIVERS}
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${SMLM_CHIP_SHARED_DRIVERS})
 	target_include_directories(smlm_rp2_${variant} PUBLIC
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m ${PROJECT_SOURCE_DIR}/ports/pins
-	    ${PROJECT_SOURCE_DIR}/ports/bus)
+	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
 	# The drivers keep some bytes for each pin: the GPIOs and no more.
 	target_compile_definitions(smlm_rp2_${variant} PUBLIC
 	    SMLM_PINS=${SMLM_CHIP_PADS})
@@ -566,6 +568,14 @@ smlm_rp2040_port_test(seed_short_high "test_i2c_times.c;i2c.c" engine
 set_target_properties(rp2040_i2c_times rp2040_i2c_times_400
     rp2040_seed_short_high PROPERTIES SMLM_ARENA_BYTES 65536)
 
+# The serial lines of the Pico, from GP0 to GP1: through the UART's own loop with nothing
+# wired, and over a wire between the two.
+smlm_rp2040_port_test(serial_line "test_serial_line.c;board_pico.c" engine)
+smlm_rp2040_port_test(serial_wire "test_serial_line.c;board_pico.c" engine
+    SMLM_RP2_SERIAL_WIRE)
+set_target_properties(rp2040_serial_line rp2040_serial_wire PROPERTIES
+    SMLM_ARENA_BYTES 98304)
+
 # The float vectors through the runtime's own steps, with its seed.
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
 smlm_rp2040_port_test(float_steps "${smlm_float_step_sources}" engine)
@@ -696,7 +706,7 @@ smlm_rp2_figures(rp2040_ready)
 smlm_rp2_figures(rp2040_ready_feather_dvi)
 smlm_rp2_figures(rp2040_ready_pico BOARDS smlm_board smlm_board_pico_w)
 smlm_rp2_figures_without(board_kb2040.c "KB2040" pins inputs pwm analog color_leds
-    i2c)
+    i2c serial)
 # A driver with a room of its own, which the figures refuse though the arena keeps its
 # floor.
 smlm_rp2_ready_for_check(rp2040_ready_seed_static_room engine

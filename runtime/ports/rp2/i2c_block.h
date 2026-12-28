@@ -6,7 +6,7 @@
 
 /*
  * The hardware that an I2C bus of the port has, as its driver (i2c.c) uses it:
- * one of the chip's two controllers, two pads and an alarm of the timer.  A host
+ * one of the chip's two controllers, two pads and a time of the drivers' alarm.  A host
  * test of the driver has a model in place of this file.
  *
  * The RP2040's datasheet gives the controller (4.3) and the function of each pad
@@ -276,26 +276,11 @@ i2c_block_claim(uint32_t data)
 	}
 }
 
-/* The bus's alarm, set in place of what it was set to; with SMLM_NEVER, off. */
+/* The time that the bus is called at, in place of the one before. */
 static inline void
 i2c_block_alarm(uint64_t at)
 {
-	if (at == SMLM_NEVER) {
-		hw_clear_bits(&SMLM_CHIP_TIMER->inte, 1u << SMLM_RP2_ALARM_BUS);
-		smlm_core_line_off(
-		    SMLM_RP2_ALARM_LINE(SMLM_RP2_ALARM_BUS));
-		smlm_rp2_alarm_off(SMLM_RP2_ALARM_BUS);
-		return;
-	}
-	hw_set_bits(&SMLM_CHIP_TIMER->inte, 1u << SMLM_RP2_ALARM_BUS);
-	smlm_rp2_alarm_arm(SMLM_RP2_ALARM_BUS, at);
-	smlm_core_line_on(SMLM_RP2_ALARM_LINE(SMLM_RP2_ALARM_BUS));
-}
-
-static inline bool
-i2c_block_alarm_reached(uint64_t at)
-{
-	return (smlm_rp2_alarm_reached(SMLM_RP2_ALARM_BUS, at));
+	smlm_rp2_shared_alarm(SMLM_RP2_SHARED_BUS, at);
 }
 
 #endif /* !SMLM_RP2_I2C_BLOCK_H */

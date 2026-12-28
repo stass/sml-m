@@ -40,7 +40,7 @@ foreach(variant IN ITEMS plain SEED_NO_PULL_UP SEED_POWER_NOT_TAKEN)
 	    ${CMAKE_CURRENT_LIST_DIR}/which_pico.c)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
 	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/pins
-	    ${PROJECT_SOURCE_DIR}/ports/bus)
+	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
 	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 	if(NOT variant STREQUAL plain)
@@ -73,7 +73,7 @@ foreach(variant IN ITEMS plain SEED_EVERY_WORD_FOLLOWED)
 endforeach()
 
 add_test(NAME rp2040_other_chip_refused COMMAND ${CMAKE_COMMAND}
-    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|-I${CMAKE_CURRENT_LIST_DIR}|-I${CMAKE_CURRENT_LIST_DIR}/rp2040|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/ports/bus|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
+    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|-I${CMAKE_CURRENT_LIST_DIR}|-I${CMAKE_CURRENT_LIST_DIR}/rp2040|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/ports/bus|-I${PROJECT_SOURCE_DIR}/ports/serial|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
     -DSOURCE=${CMAKE_CURRENT_LIST_DIR}/seed_other_chip.c
     -DEXPECT=SMLM_CHIP_IS_RP2350
     -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
@@ -136,4 +136,50 @@ foreach(seed IN ITEMS SHORT_PULSE COARSE EARLY_LOOK LATE_CUT TRIGGER_RECORDED
 	string(TOLOWER ${seed} name)
 	smlm_rp2_recorder_test(rp2_recorder_seed_${name} SMLM_RP2_SEED_${seed})
 	set_tests_properties(rp2_recorder_seed_${name} PROPERTIES WILL_FAIL ON)
+endforeach()
+
+# A pad in the list of the half that it is not.
+add_test(NAME rp2_wrong_half_refused COMMAND ${CMAKE_COMMAND}
+    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|-I${CMAKE_CURRENT_LIST_DIR}|-I${CMAKE_CURRENT_LIST_DIR}/rp2040|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/ports/bus|-I${PROJECT_SOURCE_DIR}/ports/serial|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
+    -DSOURCE=${CMAKE_CURRENT_LIST_DIR}/seed_wrong_half.c
+    "-DEXPECT=the half that the chip gives the pad"
+    -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
+
+# The serial lines over a model of the two UARTs, and the alarm that the port's drivers
+# share, with the cases of every stream's driver.  Each seed, whose test it names, is a
+# fault: a second half that sets the UART up again; a divider without its fraction; the
+# two queues emptied together, as a reader's holder ends and as a transfer is
+# stopped; a damaged byte handed over; an overrun told twice, or untold where no byte
+# follows; a report of bytes that have not left; a reader that is written behind its
+# engine's end; pads that a UART keeps from the engine before; and an alarm that forgets
+# the user whose time comes first.
+function(smlm_rp2_uart_test name)
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_uart.c
+	    ${CMAKE_CURRENT_LIST_DIR}/uart.c ${CMAKE_CURRENT_LIST_DIR}/uart_model.c
+	    ${CMAKE_CURRENT_LIST_DIR}/shared_alarm.c
+	    ${PROJECT_SOURCE_DIR}/test/stream_cases.c)
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_LIST_DIR}/uart_model.h)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/cortex-m0plus
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_serial smlm_test_base smlmicro
+	    smlm_kinds smlm_run_lines)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_rp2_uart_test(rp2_uart)
+foreach(seed_case IN ITEMS SECOND_HALF_RESETS:test_units
+    DIVIDER_CUT:test_speed DISCARD_RESETS:reader_ends_amid_output
+    STOP_RESETS:test_dropped DAMAGED_KEPT:test_damaged TOLD_TWICE:test_overrun
+    TAIL_UNTOLD:test_overrun REPORTS_QUEUED:test_transfer
+    STILL_LISTENS:test_given_up LAST_TIME_TAKEN:test_shared_alarm
+    PADS_KEPT:test_other_pads)
+	string(REPLACE ":" ";" seed_case ${seed_case})
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 caught)
+	string(TOLOWER ${seed} name)
+	smlm_rp2_uart_test(rp2_uart_seed_${name} SMLM_RP2_SEED_${seed})
+	set_tests_properties(rp2_uart_seed_${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL.*${caught}")
 endforeach()

@@ -24,13 +24,14 @@
  *
  * The engine pointer is the only one the port hands to a handler, set
  * before the alarm's line is enabled and cleared only after every line but
- * the console's, the color LEDs' and the I2C bus's is disabled, so a handler
+ * the console's, the color LEDs', the I2C bus's and the UARTs' is disabled, so a handler
  * that loads it finds the engine or null, never a stale one.  The handlers of
  * those lines reach no engine, and the lines stay on.  A generator's handler and its
  * DMA channel use the arena, the place of the strip whose frame is out, and the bus's
- * read and write the storage of its parts, which lies there too.  Each has its line on
- * for as long as it may.  A panel's DMA channels read its place for as long as its list
- * is sent, whatever lines are on.  So an arena serves nobody else before the port is quiet.
+ * read and write the storage of its parts, which lies there too, as do the bytes that a
+ * UART sends.  Each has its line on for as long as it may.  A panel's DMA channels read
+ * its place for as long as its list is sent, whatever lines are on.  So an arena serves
+ * nobody else before the port is quiet.
  */
 
 #include <stdatomic.h>
@@ -53,10 +54,11 @@
 #define GENERATOR_LINES							\
 	(SMLM_CORE_LINE_SET(PIO0_IRQ_0) | SMLM_CORE_LINE_SET(PIO0_IRQ_1))
 
-/* The I2C bus's: its alarm and either controller. */
-#define BUS_LINES							\
-	(SMLM_CORE_LINE_SET(SMLM_RP2_ALARM_LINE(SMLM_RP2_ALARM_BUS)) | \
-	SMLM_CORE_LINE_SET(I2C0_IRQ) | SMLM_CORE_LINE_SET(I2C1_IRQ))
+/* The I2C bus's and the serial lines': their alarm, the controllers and the UARTs. */
+#define DRIVER_LINES							\
+	(SMLM_CORE_LINE_SET(SMLM_RP2_ALARM_LINE(SMLM_RP2_ALARM_SHARED)) | \
+	SMLM_CORE_LINE_SET(I2C0_IRQ) | SMLM_CORE_LINE_SET(I2C1_IRQ) |	\
+	SMLM_CORE_LINE_SET(UART0_IRQ) | SMLM_CORE_LINE_SET(UART1_IRQ))
 
 /* The alarms' lines. */
 #define ALARM_LINES							\
@@ -252,31 +254,35 @@ smlm_rp2_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 }
 
 /*
- * Every line but the console's and those of the color LEDs' generators and of the
- * I2C bus, which reach no engine, disabled, after which no handler that could reach
- * the engine starts, though the bus's may still be at a part's room in its arena; the timer's alarms and interrupts off and cleared but for the
- * bus's, no load of a PWM slice due and no level of an input asked for; a panel's list
- * stopped, which would go round for ever with no interrupt; and only then the engine
- * forgotten.  The counter keeps counting.
+ * Disables every line but the console's and those whose handlers reach no engine: the
+ * color LEDs' generators', the I2C bus's and the UARTs'.  So no handler that could reach
+ * the engine starts any more, though the bus's may still be at a part's room in its
+ * arena, and a UART's at the bytes that it sends.
+ *
+ * The rest ends here: what the serial lines receive, the loads of the PWM slices, the
+ * levels that inputs were asked for, and the timer's alarms but for the one that those
+ * drivers share; and a panel's list, which would go round for ever with no interrupt.
+ * Only then is the engine forgotten.  The counter keeps counting.
  */
 void
 smlm_rp2_quiesce(void)
 {
 #ifndef SMLM_RP2_SEED_FRAME_CUT
-	smlm_core_lines_off_but(CONSOLE_LINE | GENERATOR_LINES | BUS_LINES);
+	smlm_core_lines_off_but(CONSOLE_LINE | GENERATOR_LINES | DRIVER_LINES);
 #else
 	/* Seeded fault: quiet while a frame is out, which has no end any more. */
-	smlm_core_lines_off_but(CONSOLE_LINE | BUS_LINES);
+	smlm_core_lines_off_but(CONSOLE_LINE | DRIVER_LINES);
 #endif
 	__dsb();
 	__isb();
-	hw_clear_bits(&SMLM_CHIP_TIMER->inte, ~(1u << SMLM_RP2_ALARM_BUS));
+	smlm_rp2_serial_end();
+	hw_clear_bits(&SMLM_CHIP_TIMER->inte, ~(1u << SMLM_RP2_ALARM_SHARED));
 #ifndef SMLM_RP2_SEED_LOAD_LEFT_DUE
 	pwm_hw->inte = 0;
 #endif
 	for (uint32_t i = 0; i < SMLM_RP2_INPUT_REGISTERS; i++)
 		io_bank0_hw->proc0_irq_ctrl.inte[i] = 0;
-	for (uint32_t alarm = 0; alarm < SMLM_RP2_ALARM_BUS; alarm++)
+	for (uint32_t alarm = 0; alarm < SMLM_RP2_ALARM_SHARED; alarm++)
 		smlm_rp2_alarm_off(alarm);
 #ifndef SMLM_RP2_SEED_PANEL_WALKS
 	smlm_rp2_panel_stop();

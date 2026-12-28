@@ -1,0 +1,13 @@
+item(id: :uart_looks_and_second_overrun, title: "Two small costs of the RP2040's serial line: looks at a full queue, and a second overrun told late", severity: :low) {
+  body(text: """
+    Of a transfer that a holder's end drops, up to 33 bytes still leave, and the driver looks
+    for their end once in each byte's time (runtime/ports/rp2/uart.c, hand_on and
+    smlm_rp2_serial_due): some 33 interrupts, 3 us apart at 4,000,000 baud. Bounded, not
+    measured. The UART says when its queue is empty, so looks could be wider apart until then,
+    at the price of a report that comes up to that much later.
+    Where the queue overruns, takes the marked byte in, fills and overruns again before the
+    handler reaches that byte, taking it clears the raw status of both. The second loss is then
+    told by the mark of the next byte and not before: late where the line falls silent, never
+    left out or told twice.
+    """).
+}

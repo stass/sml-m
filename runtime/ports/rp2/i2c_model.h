@@ -39,7 +39,6 @@ void		i2c_block_abort(uint32_t data);
 void		i2c_block_clock(uint32_t data, bool low);
 void		i2c_block_claim(uint32_t data);
 void		i2c_block_alarm(uint64_t at);
-bool		i2c_block_alarm_reached(uint64_t at);
 uint32_t	save_and_disable_interrupts(void);
 void		restore_interrupts(uint32_t before);
 

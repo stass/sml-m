@@ -178,6 +178,7 @@ module Rp2040Suite
     plain_case("the color LED, seed: a latch time cut short", "seed_short_latch", failed_at("alone: the latch cut short")),
     plain_case("the I2C bus's times at 100 kHz", "i2c_times", outcome(:passed)),
     plain_case("the I2C bus's times at 400 kHz", "i2c_times_400", outcome(:passed)),
+    plain_case("a serial line through the UART's own loop", "serial_line", outcome(:passed)),
     plain_case("the I2C bus, seed: too short a high time", "seed_short_high",
                failed_at("clock high to repeated start: too short, needed")),
     plain_case("PWM outputs, every pulse measured", "pwm", outcome(:passed)),

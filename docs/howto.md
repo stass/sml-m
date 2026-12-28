@@ -4385,6 +4385,17 @@ Run from repo root.
   `reserved` in the overlay. Host test `zephyr_i2c_buses`: glue + driver over `host/twim_model.{h,c}` w/ the kind's cases; seeds
   `SMLM_ZEPHYR_SEED_*`. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
   sensor for `examples/marble`.
+* **A serial line on RP2040 and RP2350** (design 23 "A serial line"): port side `ports/rp2/uart.c` over
+  `uart_block.h` (registers; host model `uart_model.{h,c}` in its place), entries + units
+  `serial_pads.h` (`SERIAL_WRITERS` / `SERIAL_READERS` of a `board_*.c`; a pad in the wrong list does
+  not compile). One switch enables both queues + empties both: after `uart_block_begin` never write
+  `UARTLCR_H`; empty by reading, stop by handing on no more. No interrupt says that a
+  transfer is out: the busy flag is looked at by a time in the shared alarm
+  (`shared_alarm.c`, timer alarm 3: one time per user, I2C bus + each UART; a further driver
+  that waits = a user more in `timer.h`). `smlm_rp2_quiesce` ends reception; a transfer turns the
+  UART's line off at its end, `smlm_rp2_quiet` waits for it. Host test `rp2_uart`
+  (seeds `rp2_uart_seed_*`); board firmwares `rp2040_serial_line` (UART's own loop, no
+  wire), `rp2040_serial_wire` (GP0 to GP1). Example `examples/gps`; its parser on a desk: `desk.rb`.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +

@@ -74,7 +74,7 @@ deliver(void)
 			i2c_model.interrupts++;
 			smlm_rp2_i2c_irq();
 		} else {
-			smlm_rp2_bus_irq();
+			smlm_rp2_bus_due();
 		}
 		block.masked = false;
 	}
@@ -299,12 +299,6 @@ void
 i2c_block_alarm(uint64_t at)
 {
 	i2c_model.alarm = at;
-}
-
-bool
-i2c_block_alarm_reached(uint64_t at)
-{
-	return (i2c_model.now >= at);
 }
 
 /* --------------------------------------------------------- what a test plays */

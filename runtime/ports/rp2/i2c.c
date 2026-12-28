@@ -297,15 +297,12 @@ step(void)
 	report();
 }
 
-/* The bus's alarm.  It shares its priority with the controller's interrupt. */
+/* The bus's time.  Its alarm shares its priority with the controller's interrupt. */
 void
-smlm_rp2_bus_irq(void)
+smlm_rp2_bus_due(void)
 {
-	uint64_t now;
+	const uint64_t now = smlm_rp2_now_us();
 
-	if (!i2c_block_alarm_reached(due()))
-		return;
-	now = smlm_rp2_now_us();
 	if (now >= work.step_at)
 		step();
 	if (now >= work.bus_at) {

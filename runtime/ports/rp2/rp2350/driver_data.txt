@@ -16,6 +16,8 @@ panel           60  board_interstate75w.c
 panel            0  hub75.c
 panel            0  hub75_block.c
 pins             0  pin_driver.c
+serial           0  serial.c
+serial          64  uart.c
 
 firmware       553  cdc_device.c
 firmware        12  clock.c
@@ -25,6 +27,7 @@ firmware       197  dcd_rp2040.c
 firmware         4  idle.c
 firmware         0  pin.c
 firmware       592  ready.c
+firmware        24  shared_alarm.c
 firmware         4  startup.c
 firmware       251  usbd.c
 firmware        84  usbd_control.c

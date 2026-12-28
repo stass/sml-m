@@ -1,0 +1,12 @@
+item(id: :i2c_pads_left_selected, title: "An engine's I2C pads stay the controller's when the next engine has the bus on another pair", severity: :medium) {
+  idea(name: :pair_released_before_the_next, claim: "On an RP2040 with an engine that had a part on GP4/GP5 given up, a second engine reads the same part on GP8/GP9 only if the first pair was given back", verdict: :untested, evidence: "").
+  body(text: """
+    A peripheral that is selected on several pads sees the OR of them (RP2040 datasheet,
+    2.19.2). i2c_block_claim (runtime/ports/rp2/i2c_block.h) selects a pair and nothing
+    lets go of it, so behind an engine that is given up the old pair, held high by its
+    pull-ups, hides the new one where both are the same controller's: every bit reads 1.
+    Read from the code, not seen. The ready-made firmware makes one engine in a start, so it
+    is not reached there. The serial line gives its pads back as the next engine configures
+    its first half (uart.c, free_pads); the bus could do the same.
+    """).
+}

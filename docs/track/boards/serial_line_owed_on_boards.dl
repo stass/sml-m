@@ -1,0 +1,13 @@
+item(id: :serial_line_owed_on_boards, title: "The RP2040's and the RP2350's serial line has run on a host's model alone", severity: :medium) {
+  tag(name: :tooling).
+  body(text: """
+    The host's cases cover the driver over a model of the UART. On boards nothing has run:
+    the firmware rp2040_serial_line, which needs no wire and is in the board suite, passes
+    by the UART's own loop, so it proves neither a pad's function nor its pull; and
+    rp2040_serial_wire, which needs a wire from GP0 to GP1, is in no suite. The RP2350 has no
+    build of either, so its pads of the second function, as GP2 and GP3, and its two interrupt
+    lines have been checked against the headers alone. Owed: both firmwares on a Pico, the
+    second one behind a flag of the suite that says that the wire is there; and the same test
+    on a Pico 2, over the pads of both functions, on both of its cores.
+    """).
+}

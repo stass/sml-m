@@ -6,7 +6,9 @@ item(id: :serial_room_unmeasured, title: "A serial reader's room of 256 bytes on
     line at 9600 baud and 15 ms at 115,200. Not measured: the longest line that a module on
     hand sends and how many of them come without a pause; how long the example gps leaves
     bytes in the room; and the fastest speed at which the receive handler loses nothing.
-    Plan row M9b.7d measures them with the example.
+    The example gps and the driver are there; what is left is a module and a board: the
+    firmware rp2040_serial_line says how many bytes each speed loses, 9600 to 4,000,000
+    baud, and the module needs a wire to GP5 of a Pico.
     """).
   idea(name: :room_of_256_holds_a_gps, claim: "With a room of 256 bytes the example gps loses no byte of a GPS module at 9600 baud over ten minutes, and none at 115,200 from a second board that sends lines of 82 bytes without a pause",
        verdict: :untested, evidence: "").

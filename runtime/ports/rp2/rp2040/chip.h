@@ -23,12 +23,18 @@ enum {
 	SMLM_CHIP_PADS = 30,
 	/* The converter's input 0; input n is n pads above it. */
 	SMLM_CHIP_FIRST_ANALOG = 26,
+	/* The UARTs, each with a half that sends and one that receives. */
+	SMLM_CHIP_UARTS = 2,
 	/* The PWM counters, each of which serves some pairs of pads. */
 	SMLM_CHIP_PWM_COUNTERS = 8,
 };
 
 /* The PWM counter of a pad. */
 #define SMLM_CHIP_PWM_COUNTER_OF(pad)	((pad) / 2 % SMLM_CHIP_PWM_COUNTERS)
+
+/* Whether a pad has a half of a UART that carries bytes, and the function that gives it. */
+#define SMLM_CHIP_HAS_UART(pad)	((pad) % 4 < 2)
+#define SMLM_CHIP_UART_FUNCTION(pad)	2u
 
 /* A figure of the app slot of the chip, by its name in the slot's header. */
 #define SMLM_CHIP_SLOT(figure)	SMLM_SLOT_RP2040_##figure

@@ -77,4 +77,17 @@
 #define	SMLM_RP2_I2C_ENTRY(id, printed, data)
 #endif
 
+#ifdef SMLM_WITHOUT_SERIAL
+#undef SMLM_RP2_SERIAL_NUMBER
+#undef SMLM_RP2_READER_UNIT
+#undef SMLM_RP2_WRITER_UNIT
+#undef SMLM_RP2_READER_ENTRY
+#undef SMLM_RP2_WRITER_ENTRY
+#define	SMLM_RP2_SERIAL_NUMBER(id, printed, pad)
+#define	SMLM_RP2_READER_UNIT(id, printed, pad)
+#define	SMLM_RP2_WRITER_UNIT(id, printed, pad)
+#define	SMLM_RP2_READER_ENTRY(id, printed, pad)
+#define	SMLM_RP2_WRITER_ENTRY(id, printed, pad)
+#endif
+
 #include SMLM_BOARD_FILE

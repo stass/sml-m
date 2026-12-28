@@ -1,7 +1,7 @@
 item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has little over a kilobyte left above the arena that it promises", severity: :medium) {
   body(text: """
-    Read from the linked firmwares: they promise 166,912 bytes. The KB2040's and the Feather's
-    leave the arena 168,240, 1,328 above it, and the Pico's 168,304, 1,392 above it, with a stack
+    Read from the linked firmwares: they promise 166,912 bytes. The KB2040's
+    leaves the arena 168,432, 1,520 above it, and the Pico's 168,488, 1,576 above it, with a stack
     of 2,448 bytes for a bound of 2,416, and 2,424 in the variant that watches a pin. The deepest
     path is the load of an image (`smlm_load`, `smlm_engine_load`, `admit_into`, `smlm_admit`),
     whose frames keep the figures of the app, and 40 bytes under it that of a run that collects.

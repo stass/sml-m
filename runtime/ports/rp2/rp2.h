@@ -87,9 +87,22 @@ void	smlm_rp2_pwm_irq(void);
 /* The GPIO bank's interrupt, a level that an input pin was asked for (input.c). */
 void	smlm_rp2_input_irq(void);
 
-/* The I2C bus's: its alarm, and the interrupt of either controller (i2c.c). */
-void	smlm_rp2_bus_irq(void);
+/* The alarm that the drivers share (shared_alarm.c). */
+void	smlm_rp2_shared_irq(void);
+
+/* The I2C bus's: its time has come; and the interrupt of either controller (i2c.c). */
+void	smlm_rp2_bus_due(void);
 void	smlm_rp2_i2c_irq(void);
+
+/*
+ * The serial lines': the interrupt of each UART, and the time that one of them set
+ * (uart.c).  serial_end ends the reception on both, with nothing said of a transfer;
+ * in a firmware with no serial line it does nothing.
+ */
+void	smlm_rp2_uart_0(void);
+void	smlm_rp2_uart_1(void);
+void	smlm_rp2_serial_due(uint32_t uart);
+void	smlm_rp2_serial_end(void);
 
 /* The registers that enable that interrupt for the first processor. */
 #define SMLM_RP2_INPUT_REGISTERS	((SMLM_CHIP_PADS + 7) / 8)
@@ -110,15 +123,20 @@ void	smlm_rp2_progress(uint32_t mark);
  * a quiet machine and refuses with SMLM_ERR_PORT when an alarm or a line
  * other than the console's is on, or an engine has not been given up;
  * init_scripted does so in the caller's arenas and on its port, with the board's alarm off.
- * quiesce turns off every alarm and every line but the console's and those of
- * the color LEDs' generators and of the I2C bus, stops the panel, and gives the
- * engine up; quiet tells whether no alarm and no line but the console's is on and
- * the panel's DMA rests.  A generator's line turns itself off once its frame is
- * out, and the bus's once an exchange that was given up is off the wire, so the
- * machine is quiet no sooner.  Until it is, the arenas of the engine that was given up
- * are still the devices', and nothing else may use them.  post is for handlers and the thread, and false with
- * no engine or a full queue.  alarm is the engine's: at has the alarm request the
- * stop at that time, at once for one that has passed.
+ *
+ * quiesce turns off every alarm and every line but the console's and those of the
+ * color LEDs' generators, of the I2C bus and of the UARTs, ends what a serial line
+ * receives, stops the panel, and gives the engine up.  quiet tells whether no alarm and
+ * no line but the console's is on and the panel's DMA rests.  A generator's line turns
+ * itself off once its frame is out, the bus's once an exchange that was given up is
+ * off the wire, and a UART's once all that its writer had accepted has left, a room of
+ * bytes at most at the line's speed; so the machine is quiet no sooner.  Until it is,
+ * the arenas of the engine that was given up are still the devices', and nothing else
+ * may use them.
+ *
+ * post is for handlers and the thread, and false with no engine or a full queue.
+ * alarm is the engine's: at has the alarm request the stop at that time, at once for
+ * one that has passed.
  */
 #define SMLM_RP2_TICK_HZ	1000000u
 smlm_err	smlm_rp2_init(smlm_engine_t **out, const smlm_config_t *cfg);
