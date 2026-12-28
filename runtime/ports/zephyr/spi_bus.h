@@ -6,12 +6,15 @@
 
 /*
  * The SPI bus of a board (spi.c) and its entry in the board's table, whose name on every
- * board is SPI: one bus for the whole firmware.  The board's board.h states the slowest
- * and the fastest clock that its controller makes.
+ * board is SPI: one bus for the whole firmware.  The board's board.h states its pads, and
+ * the slowest and the fastest clock that its controller makes.  Only a firmware with the
+ * bus's driver, SMLM_ZEPHYR_SPI, has the entry.
  */
 
 #ifndef SMLM_ZEPHYR_SPI_BUS_H
 #define	SMLM_ZEPHYR_SPI_BUS_H
+
+#ifdef SMLM_ZEPHYR_SPI
 
 #include "board.h"
 #include "smlm_kinds.h"
@@ -55,5 +58,12 @@ smlm_unit_check_t	smlm_zephyr_spi_check;
 	    smlm_zephyr_spi_attach, SMLM_ZEPHYR_SPI_PARTS,		\
 	    smlm_zephyr_spi_ready, SMLM_ZEPHYR_SPI_ROOM,		\
 	    SMLM_ZEPHYR_SPI_SLOWEST, SMLM_ZEPHYR_SPI_FASTEST),
+
+#else
+
+#define	SMLM_ZEPHYR_SPI_UNIT		{ .pin_count = 0 }
+#define	SMLM_ZEPHYR_SPI_ENTRY(in)
+
+#endif /* SMLM_ZEPHYR_SPI */
 
 #endif /* !SMLM_ZEPHYR_SPI_BUS_H */

@@ -4460,7 +4460,8 @@ Run from repo root.
   `feed` = the check of a turn a second old. `smlm_zephyr_spi_check` = the unit's check: a select on a PWM channel's
   pad (words: `tools/smlm/program_words.c`). Host tests `zephyr_spi_bus_nrf52`, `_nrf54l15` over `host/spim_model.c`,
   seeds `zephyr_spi_bus_seed_*` (`TURN_NEVER_REPORTS` = also for a firmware, to see the watchdog's reset); static
-  data in `driver_data/BOARD.txt`; a host test of a board's table links `smlm_zephyr_without_spi`. Board test
+  data in `driver_data/BOARD.txt`; without
+  `SMLM_ZEPHYR_SPI` a board's table has no bus; a host test of the table with it calls `smlm_zephyr_without_spi`. Board test
   `test_spi_board.c` + `firmware/spi`: `make zephyr-spi-boards` -> `zephyr/{microbit,dongle}_spi_{bus,radio}.hex`,
   `zephyr/nrf54l15_spi_bus.elf`: every speed and mode as lines on the console, a verdict per run, no runner; finds a
   wire from data out to data in by itself; its host twin `zephyr_spi_board_*`. Lines of both board tests: `test_says.h`.

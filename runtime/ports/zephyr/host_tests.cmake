@@ -120,10 +120,11 @@ foreach(seed_case IN ITEMS "" "_seed_any_reload|another watchdog"
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: .*${seed_case}")
 	endif()
 endforeach()
-# What a test that links a board's table links for its SPI bus, which it leaves alone.
+# A board's table with its SPI bus, in a test that leaves the bus alone.
 function(smlm_zephyr_without_spi target)
 	target_sources(${target} PRIVATE ${smlm_zephyr_dir}/host/no_spi.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
 	target_link_libraries(${target} PRIVATE smlm_bus)
 endfunction()
 # The outputs, from each board's table to Zephyr's interface.  The seeds: a high
@@ -202,7 +203,7 @@ add_test(NAME zephyr_pins COMMAND zephyr_pins)
 # A contact on a pad that the board joins to its reset pad does not compile.
 list(JOIN SMLM_FREESTANDING "|" smlm_zephyr_flags)
 add_test(NAME zephyr_dongle_refuses_reset_contact COMMAND ${CMAKE_COMMAND}
-    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|${smlm_zephyr_flags}|-DSMLM_ZEPHYR_SEED_RESET_CONTACT|-I${smlm_zephyr_dir}|-I${smlm_zephyr_dir}/nrf52840dongle|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/ports/bus|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
+    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|${smlm_zephyr_flags}|-DSMLM_ZEPHYR_SEED_RESET_CONTACT|-I${smlm_zephyr_dir}|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
     -DSOURCE=${smlm_zephyr_dir}/nrf52840dongle/board.c
     "-DEXPECT=a pad of the reset's"
     -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
@@ -390,7 +391,8 @@ function(smlm_zephyr_spi_test name board)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/${board}
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/test)
-	target_compile_definitions(${name} PRIVATE SMLM_FAKE_SPIM SMLM_PINS=75 ${ARGN})
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_SPIM SMLM_ZEPHYR_SPI
+	    SMLM_PINS=75 ${ARGN})
 	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds smlm_bus)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
@@ -405,7 +407,7 @@ function(smlm_zephyr_spi_board_twin name board)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/${board}
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/test)
-	target_compile_definitions(${name} PRIVATE SMLM_FAKE_SPIM SMLM_PINS=75
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_SPIM SMLM_ZEPHYR_SPI SMLM_PINS=75
 	    SMLM_ZEPHYR_SPI_FIRST_SELECT=34 SMLM_ZEPHYR_SPI_SECOND_SELECT=4
 	    "SMLM_ZEPHYR_SPI_SAYS=\"a model\"" ${ARGN})
 	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_bus)
@@ -489,7 +491,6 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	    ${smlm_zephyr_dir}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_compile_definitions(${name} PRIVATE ${chip} SMLM_ZEPHYR_TEMPERATURE
-	    SMLM_ZEPHYR_SPI
 	    "SMLM_READY_BOARD=\"${board_name}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
 	    ${ARGN})
