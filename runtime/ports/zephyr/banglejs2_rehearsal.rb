@@ -69,10 +69,7 @@ module Banglejs2Rehearsal
                              admitted: Banglejs2Code::ADMITTED.merge(admitted))
   end
 
-  def findings(objdump, path, rules)
-    image = ElfImage.new(File.binread(path))
-    [image, Banglejs2Code.findings(image, Banglejs2Code.disassembly(objdump, path), feeds: 1, rules: rules)]
-  end
+  def findings(objdump, path, rules) = Banglejs2Code.judged(objdump, path, feeds: 1, rules: rules)
 
   # The findings that forbid the file. A seed of the clock that writes no source is none.
   def forbidden(found, clock_seed)
@@ -80,12 +77,6 @@ module Banglejs2Rehearsal
 
     wanted, others = found.partition { CLOCK_FINDING.match?(_1) }
     wanted.empty? ? others + ["the seed writes no source of the slow clock"] : others
-  end
-
-  # The bytes of a part, up to the last that it loads.
-  def bytes(image, range)
-    last = image.segments.reject { _1.filesz.zero? }.map { _1.paddr + _1.filesz }.max
-    image.loaded(range).byteslice(0, last - range.begin)
   end
 
   # The records of bytes from an address on, a base before the first of each 64 KB.
@@ -103,7 +94,7 @@ module Banglejs2Rehearsal
     refuse(paths[0], found)
     firmware, found = findings(objdump, paths[1], firmware_rules(name))
     refuse(paths[1], forbidden(found, seed && name == "clock"))
-    parts = [bytes(first_stage, FIRST_STAGE.begin...NUMBER), bytes(firmware, FIRMWARE)]
+    parts = [first_stage.loaded_front(FIRST_STAGE.begin...NUMBER), firmware.loaded_front(FIRMWARE)]
     text = records(FIRST_STAGE.begin, parts[0]) + records(NUMBER, Digest::SHA256.digest(parts.join).byteslice(0, 4)) +
            records(FIRMWARE.begin, parts[1]) + EmptySlot.line(0, HexRange::END_OF_FILE, [])
     HexRange.written(text, FIRST_STAGE.begin...FIRMWARE.end)

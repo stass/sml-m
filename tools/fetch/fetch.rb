@@ -18,6 +18,11 @@ require "uri"
 # A PATH is a file or a directory of the archive, its top-level directory first.
 # DIR's name tells the archive and not the PATHs: other PATHs take another name.
 #
+#   ruby fetch.rb --packed URL SHA256 DIR
+#
+# puts the file into DIR as it is, by the name that ends URL: for an input whose own
+# reader takes it packed.
+#
 # DIR's name must end in "-SHA256", so a changed pin always unpacks
 # somewhere new.  DIR comes into existence only by renaming a directory
 # into which a verified archive was fully unpacked, so an existing DIR is
@@ -29,8 +34,8 @@ require "uri"
 #
 # The bytes are untrusted until the hash matches: the download follows at
 # most MAX_REDIRECTS redirects, each to HTTPS, stops past MAX_BYTES or
-# DEADLINE_SECONDS, and tar reads the very bytes that were hashed, from
-# the file this run still holds open.
+# DEADLINE_SECONDS, and what is put into DIR is made from the very bytes that
+# were hashed, from the file this run still holds open.
 module Fetch
   class Error < StandardError; end
 
@@ -40,8 +45,8 @@ module Fetch
   DEADLINE_SECONDS = 1200
 
   # Downloads url into dir unless dir exists; returns dir. members are the paths
-  # to unpack, or none for all of them.
-  def self.fetch(url, sha256:, into:, members: [])
+  # to unpack, or none for all of them; a packed file is kept as it is.
+  def self.fetch(url, sha256:, into:, members: [], packed: false)
     check_pin(sha256, into: into)
     return into if File.directory?(into)
     parent = File.dirname(into)
@@ -50,7 +55,8 @@ module Fetch
       archive = File.join(work, "archive.tar")
       File.open(archive, "w+b") do |file|
         download(parse(url), to: file)
-        install(file, sha256: sha256, into: into, work: work, members: members)
+        name = File.basename(parse(url).path) if packed
+        install(file, sha256: sha256, into: into, work: work, members: members, name: name)
       end
     end
     into
@@ -59,20 +65,25 @@ module Fetch
   end
 
   # Checks the open archive against sha256, then unpacks those same bytes
-  # into dir.
-  def self.install(file, sha256:, into:, work:, members: [])
+  # into dir, or copies them there as the file called name.
+  def self.install(file, sha256:, into:, work:, members: [], name: nil)
     actual = digest(file)
     unless actual == sha256.downcase
       raise Error, "the archive's SHA-256 is #{actual}, but the pin is #{sha256}"
     end
-    form = compression(file)
     staging = File.join(work, "unpack")
     Dir.mkdir(staging)
-    unless system("tar", "-x", form, "-f", "-", "-C", staging, "--strip-components=1", "--", *members, in: file)
-      raise Error, "tar could not unpack the archive"
-    end
+    name ? IO.copy_stream(file, File.join(staging, name)) : unpack(file, members, into: staging)
     rename(staging, into)
   end
+
+  def self.unpack(file, members, into:)
+    form = compression(file)
+    return if system("tar", "-x", form, "-f", "-", "-C", into, "--strip-components=1", "--", *members, in: file)
+
+    raise Error, "tar could not unpack the archive"
+  end
+  private_class_method :unpack
 
   # The SHA-256 of the whole file, read in pieces: an archive may be larger than
   # what is worth holding in memory.
@@ -195,9 +206,12 @@ module Fetch
   private_class_method :clock
 
   def self.main(argv)
-    abort "usage: ruby fetch.rb URL SHA256 DIR [PATH...]" unless argv.size >= 3
-    url, sha256, dir, *members = argv
-    puts "fetch: #{url} -> #{fetch(url, sha256: sha256, into: dir, members: members)}"
+    packed = argv.first == "--packed"
+    url, sha256, dir, *members = packed ? argv.drop(1) : argv
+    if dir.nil? || (packed && members.any?)
+      abort "usage: ruby fetch.rb URL SHA256 DIR [PATH...]\n       ruby fetch.rb --packed URL SHA256 DIR"
+    end
+    puts "fetch: #{url} -> #{fetch(url, sha256: sha256, into: dir, members: members, packed: packed)}"
   rescue Error => e
     abort "fetch: #{e.message}"
   end

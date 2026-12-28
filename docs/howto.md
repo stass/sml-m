@@ -4874,9 +4874,14 @@ Run from repo root.
   firmware w/o the radio's driver = no `smlm_zephyr_with_bluetooth` (`serve.c` then has none).
   Flash driver's lines of the stack bound: `stack_targets_flash_{nvmc,rram}.txt`, by chip.
 * Bangle.js 2: `make zephyr-banglejs2 BUILD=DIR` (needs fetch-zephyr; one: `-smallest`, `-never_feeds`,
-  `-feeds`, `-seed-NAME`, `-refused`) -> trial firmwares w/o the engine: `BUILD/zephyr/banglejs2_{smallest,never_feeds,feeds}.bin`
-  (>= 32 KiB, for a package; loaded only once the owner is asked, in the plan's order: J1.5b's cases on the
-  Dongle come before the watch). Board of our
+  `-feeds`, `-seed-NAME`, `-refused`) -> trial firmwares w/o the engine: `BUILD/zephyr/banglejs2_{smallest,never_feeds,feeds}.elf`.
+  Packages for the watch's loader: `make zephyr-banglejs2-packages BUILD=DIR` (needs fetch-banglejs2 too; one:
+  `-package-NAME`) -> `BUILD/zephyr/banglejs2_NAME.zip`, by `zephyr/banglejs2_package.rb` (runs both checks itself,
+  makes one kind of package, reads it back; `stored_zip.rb`; test `test_banglejs2_package.rb` in `check-runner`,
+  fuzz `fuzz_banglejs2_package.rb` in `make soak`);
+  another file each run, since a signature is, so record its SHA-256 with a load. Never print or copy the key.
+  Loaded only once the owner is asked, in the plan's order: J1.5b's cases on the Dongle come before the
+  watch. Board of our
   own `zephyr/boards/banglejs2/` (`board_root` of `zephyr/module.yml`), nothing from Zephyr's file for
   another board; slow clock = `k32src` of its `&lfclk` (the Kconfig choice `K32SRC_*` is dead w/ the
   driver of v4.5.0 and falls back to the crystal w/o an error). First code of every start

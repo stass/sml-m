@@ -69,6 +69,15 @@ class TestFetch < Minitest::Test
     end
   end
 
+  def test_packed_file_is_kept_as_it_is
+    with_archive do |root, file, sha256, work|
+      dir = File.join(root, "input-#{sha256}")
+      Fetch.install(file, sha256: sha256, into: dir, work: work, name: "input.zip")
+      assert_equal ["input.zip"], Dir.children(dir)
+      assert_equal sha256, Digest::SHA256.file(File.join(dir, "input.zip")).hexdigest
+    end
+  end
+
   def test_archive_not_matching_the_pin_is_refused
     with_archive do |root, file, sha256, work|
       wrong = sha256.sub(/\A./) { |c| c == "0" ? "1" : "0" }

@@ -33,6 +33,7 @@
 
 require "open3"
 require "optparse"
+require "tempfile"
 require_relative "../../../tools/board/elf_image"
 
 module Banglejs2Code
@@ -52,6 +53,8 @@ module Banglejs2Code
   ERASE = 0x4001E508
   SWITCH_OFF = 0x40000500
   CLOCK_SOURCE = 0x40000518
+  # How often a firmware may write the reload register, as an option says it.
+  FEEDS = { "0" => 0, "1" => 1 }.freeze
   # The supervisor calls of Zephyr's own, by number.
   ZEPHYR_CALLS = 0..3
 
@@ -381,7 +384,8 @@ module Banglejs2Code
     instructions = instructions(text)
     words = loaded_words(image, rules.range)
     constants = Constants.new(instructions, words)
-    found = rules.first_code ? start_findings(instructions, words.fetch(rules.range.begin + 4), rules.first_code) : []
+    entry = words.fetch(rules.range.begin + 4) { raise Error, "nothing is loaded where the range begins" }
+    found = rules.first_code ? start_findings(instructions, entry, rules.first_code) : []
     reloads = 0
     instructions.each_value do |instruction|
       state = constants.before(instruction.address)
@@ -415,23 +419,35 @@ module Banglejs2Code
     end
   end
 
-  def disassembly(objdump, path)
-    text, errors, status = Open3.capture3(objdump, "-d", "--no-show-raw-insn", "--mcpu=cortex-m4", path)
-    raise Error, "#{objdump}: #{errors}" unless status.success?
+  # A linked file and its findings. The file is read once, and what is disassembled is a
+  # copy of what was read: a build that writes the file meanwhile changes neither.
+  def judged(objdump, path, feeds:, rules: WATCH)
+    bytes = File.binread(path)
+    image = ElfImage.new(bytes)
+    [image, findings(image, disassembly(objdump, bytes), feeds: feeds, rules: rules)]
+  end
 
-    text
+  def disassembly(objdump, bytes)
+    Tempfile.create("linked", binmode: true) do |file|
+      file.write(bytes)
+      file.flush
+      text, errors, status = Open3.capture3(objdump, "-d", "--no-show-raw-insn", "--mcpu=cortex-m4", file.path)
+      raise Error, "#{objdump}: #{errors}" unless status.success?
+
+      text
+    end
   end
 
   def main(argv)
     given = {}
     OptionParser.new do |o|
       o.on("--objdump PROGRAM") { given[:objdump] = _1 }
-      o.on("--feeds COUNT", Integer) { given[:feeds] = _1 }
+      o.on("--feeds COUNT", FEEDS.keys) { given[:feeds] = FEEDS.fetch(_1) }
     end.parse!(argv)
     path, = argv
     raise Error, "give --objdump, --feeds and one ELF" unless given.size == 2 && argv.size == 1
 
-    found = findings(ElfImage.new(File.binread(path)), disassembly(given[:objdump], path), feeds: given[:feeds])
+    _, found = judged(given[:objdump], path, feeds: given[:feeds])
     found.each { warn "#{path}: #{_1}" }
     exit(1) unless found.empty?
   rescue Error, ElfImage::Malformed, OptionParser::ParseError, SystemCallError => e

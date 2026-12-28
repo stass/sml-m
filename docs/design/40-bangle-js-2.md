@@ -43,16 +43,16 @@ Of the chip's 1 MiB of flash, the boot record and the Bluetooth stack have the f
 
 **Two things are seen before each load of ours**, under Espruino: the watch's storage holds no file `.firmware`, which would replace our firmware at a reset with the button released; and the word at 0xFF018, the recorded size, is 602,676, the size of 2v29. The rehearsal of the way back installs 2v29 through update mode, so it leaves both so. Nothing of ours writes that storage or that word.
 
-**The package.** A tool of the build makes the loader's package from the linked firmware, and refuses to make any other than this:
+**The package.** A tool of the build makes the loader's package from the linked file, and holds that file and the board's description to the checks of "Never lost" itself, on the bytes that it then packages, so it packages no firmware unchecked. It makes no other than this, and has no option for any of it:
 
 - *version 255, exactly*, as the maker's packages say [H91, `boards/BANGLEJS2.py:96`]: below it the loader refuses ours, and above it the maker's;
 - *the hardware's number and the Bluetooth stacks* of the maker's packages;
 - *one application*, and no loader or stack beside it;
-- *the firmware's range alone, from 32 KiB to 232*, and first a vector table whose stack is aligned and in RAM and whose entry is a Thumb address in the range, both of which the stack's start code takes as they are. The lower bound spares the loader's settings page, which Espruino's return writes once for each step as long as the installed firmware [H93, `nrf_bootloader_fw_activation.c:83-133`].
+- *the firmware's range alone, from 32 KiB to 232*, and first a vector table whose stack is aligned and in RAM and whose entry is a Thumb address in the range, both of which the stack's start code takes as they are. A smaller firmware is filled up. The lower bound spares the loader's settings page, which Espruino's return writes once for each step as long as the installed firmware [H93, `nrf_bootloader_fw_activation.c:83-133`].
 
-The tool verifies the signature of the finished package with the public half of the key.
+The tool reads the finished package back, each field against the one value that it may have, and verifies its signature with the public half of the key. The same reader has first to take the maker's own package of 2v29 [H94], whose signature the same key verifies: that is the evidence, without a watch, that the form and the key are right. It also holds the size of the maker's firmware against the 232 KiB that ours may have beside it. A signature is another one each time, so two packages of one firmware are not the same bytes.
 
-**The key** is a file of the maker's source at the pinned commit, named by its SHA-256, which the fetch step takes as it takes Zephyr. No byte of it enters the tree or a package, which holds a signature. Whether the project signs with another project's key is the owner's to say ("Risks and open questions").
+**The key** is a file of the maker's source at the pinned commit, named by its SHA-256, which the fetch step takes as it takes Zephyr. The step is one of its own, which no other build needs. No byte of the key enters the tree, a message of the tool or a package, which holds a signature. That the project signs with another project's key is the owner's decision (27 December 2026): the maker publishes it so that others' firmware can be installed.
 
 ### Never lost
 
@@ -197,7 +197,5 @@ A feed is a masked section of a few reads of registers and one write, at the lat
 - **A model of the way back in TLA+.** The feed is one function of four fields, which its host test covers.
 
 ## Risks and open questions
-
-**For the owner**: the maker's key (tracker `bangle_package_signed_with_the_makers_key`). The maker publishes it so that others' firmware can be installed; the build reads it from the pinned source and it does not enter our tree. Recommended: yes.
 
 **Unproven until the watch** (tracker `bangle_first_contact`): which loader the owner's watch has; that the Bluetooth stack's start code reaches our vector table, and that Zephyr starts behind it; what the loader leaves of the slow clock and of RAM, and so whether the mark and the slot's range pass it; that the button's pad reads low when held, with our reading; that the maker's loader takes a package of ours and the maker's after ours; and that a watch whose battery ran flat charges and starts under our firmware.

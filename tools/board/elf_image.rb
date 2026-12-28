@@ -65,6 +65,12 @@ class ElfImage
     end
   end
 
+  # The bytes the segments load into range, from its start up to the last that one loads.
+  def loaded_front(range)
+    last = segments.reject { _1.filesz.zero? }.map { _1.paddr + _1.filesz }.max || raise(Malformed, "it loads nothing")
+    loaded(range).byteslice(0, last - range.begin)
+  end
+
   # The lowest address that the segments load a byte to.
   def lowest = segments.reject { _1.filesz.zero? }.map(&:paddr).min || raise(Malformed, "it loads nothing")
 
@@ -78,6 +84,8 @@ class ElfImage
       image[at, kept] = slice(segment.offset, kept)
     end
   end
+
+  def symbol?(name) = symbols(name).any?
 
   # The address the one symbol of this name marks.
   def address(name) = symbol(name).first

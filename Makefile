@@ -71,7 +71,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive check-archive firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts fetch fetch-archive fetch-zephyr fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts fetch fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -161,6 +161,9 @@ help:
 	@echo '                           SOAK_SEEDS= count, SOAK_SEED= seed)'
 	@echo 'make fetch-zephyr          download the pinned inputs of the Zephyr'
 	@echo '                           builds (about 2 GB unpacked), which nothing else needs'
+	@echo 'make fetch-banglejs2       download the published key and the package of the'
+	@echo '                           Bangle.js 2'"'"'s maker (60 MB, 1 MB kept), which only'
+	@echo '                           make zephyr-banglejs2-packages needs'
 	@echo 'make fetch-esp32s3         download the pinned inputs of the ESP32-S3'"'"'s'
 	@echo '                           builds (about 4 GB unpacked), which nothing else needs'
 	@echo 'make fetch-riscv32         download LLVM'"'"'s source, for the helper routines'
@@ -249,6 +252,7 @@ check-runner:
 	$(RUBY) tools/board/test_serial_console.rb
 	$(RUBY) tools/board/test_banglejs2_rehearsal.rb
 	$(RUBY) runtime/ports/zephyr/test_banglejs2_code.rb
+	$(RUBY) runtime/ports/zephyr/test_banglejs2_package.rb
 	$(RUBY) tools/board/test_nrf54l15.rb
 	$(RUBY) tools/board/test_nrf54l15_suite.rb
 	$(RUBY) tools/board/test_zephyr_esp32s3_suite.rb
@@ -1024,6 +1028,25 @@ fetch-archive:
 	    'https://github.com/libusb/libusb/archive/refs/tags/v$(LIBUSB_VERSION).tar.gz' \
 	    '$(LIBUSB_SHA256)' '$(LIBUSB_SOURCE)'
 
+# What makes a package for the Bangle.js 2: from its maker's source the key that the maker
+# publishes for others' firmware, and the maker's own package, which shows that ours have
+# the form that the watch takes.  A step of its own, since no other build needs them;
+# nothing of either goes into the tree or into a package.
+ESPRUINO_COMMIT = 1bc4ba13848e45c010261e36b713dac5d20d0b9c
+ESPRUINO_SHA256 = 3918b5897fc51084e39cdf3e56ea6034c520358f00951281e0f90bfb3532eda7
+ESPRUINO = $(abspath $(BUILD))/external/espruino-$(ESPRUINO_SHA256)
+ESPRUINO_KEY = targets/nrf5x_dfu/dfu_private_key.pem
+ESPRUINO_PACKAGE = espruino_2v29_banglejs2.zip
+ESPRUINO_PACKAGE_SHA256 = 07e62b3c94e74cc644ff0c058fbd62dc6c9855d06ea89f29abdc6b9c7192a195
+ESPRUINO_PACKAGES = $(abspath $(BUILD))/external/espruino-package-$(ESPRUINO_PACKAGE_SHA256)
+fetch-banglejs2:
+	$(RUBY) tools/fetch/test_fetch.rb
+	$(RUBY) tools/fetch/fetch.rb \
+	    'https://codeload.github.com/espruino/Espruino/tar.gz/$(ESPRUINO_COMMIT)' \
+	    '$(ESPRUINO_SHA256)' '$(ESPRUINO)' 'Espruino-$(ESPRUINO_COMMIT)/$(ESPRUINO_KEY)'
+	$(RUBY) tools/fetch/fetch.rb --packed 'https://www.espruino.com/binaries/$(ESPRUINO_PACKAGE)' \
+	    '$(ESPRUINO_PACKAGE_SHA256)' '$(ESPRUINO_PACKAGES)'
+
 # The source of the helper routines of the RISC-V build, from LLVM's release: a
 # step of its own, since its archive is larger than all of make fetch's.
 fetch-riscv32:
@@ -1307,6 +1330,8 @@ soak: kinds-c stage-smlmc
 	    --seed '$(SOAK_SEED)' --dir '$(BUILD)/soak/rp2040'
 	$(RUBY) tools/board/fuzz_alif_hp.rb --time '$(SOAK_TIME)' \
 	    --seed '$(SOAK_SEED)' --dir '$(BUILD)/soak/alif_hp'
+	$(RUBY) runtime/ports/zephyr/fuzz_banglejs2_package.rb --time '$(SOAK_TIME)' \
+	    --seed '$(SOAK_SEED)' --dir '$(BUILD)/soak/banglejs2_package'
 
 # The board cases on each board whose configuration is given:
 # NRF54L15_CONFIG, the nRF54L15-PDK's, and ALIF_HP_CONFIG, the Alif
@@ -1426,8 +1451,7 @@ $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
 	cp -f '$(BUILD)/zephyr/$*/installs.hex' '$(BUILD)/zephyr/$*.hex'
 
 # The trial firmwares of the Bangle.js 2, each checked as linked: smallest, without Zephyr,
-# and never_feeds and feeds, which feeds the watchdog for a minute.  The file that a
-# package is made from, banglejs2_NAME.bin, is put there behind the checks.  And what the
+# and never_feeds and feeds, which feeds the watchdog for a minute.  And what the
 # checks have to refuse, by the finding that names it: in the smallest program each
 # function of banglejs2_seeds.c, and under Zephyr what a devicetree can ask for and
 # Nordic's driver of the slow clock as it ships.
@@ -1465,28 +1489,31 @@ banglejs2_smallest = '$(ZEPHYR_GCC)/bin/arm-none-eabi-gcc' -mcpu=cortex-m4 -mthu
 banglejs2_code = $(RUBY) runtime/ports/zephyr/banglejs2_code.rb --objdump '$(dir $(CC))llvm-objdump' \
 	--feeds $(2) '$(BUILD)/zephyr/banglejs2_$(1).elf'
 banglejs2_tree = $(RUBY) runtime/ports/zephyr/banglejs2_tree.rb '$(BUILD)/zephyr/banglejs2_$(1)/zephyr/zephyr.dts'
-# The file is of 32 KiB at the least, as a package holds.
-banglejs2_file = '$(ZEPHYR_GCC)/bin/arm-none-eabi-objcopy' -O binary --gap-fill 0xff --pad-to 0x2e000 \
-	'$(BUILD)/zephyr/banglejs2_$(1).elf' '$(BUILD)/zephyr/banglejs2_$(1).bin'
 .PHONY: zephyr-banglejs2 zephyr-banglejs2-smallest zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds \
 	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%)
 zephyr-banglejs2: zephyr-banglejs2-smallest zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds \
 	zephyr-banglejs2-refused $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%)
 
-zephyr-banglejs2-smallest:
+# Linked and not checked: what the checks of a firmware and its package begin with.  A
+# package of an earlier one goes.
+BANGLEJS2_TRIALS = smallest never_feeds feeds
+.PHONY: $(BANGLEJS2_TRIALS:%=zephyr-banglejs2-linked-%)
+zephyr-banglejs2-linked-smallest:
 	mkdir -p '$(BUILD)/zephyr'
-	rm -f '$(BUILD)/zephyr/banglejs2_smallest.bin'
+	rm -f '$(BUILD)/zephyr/banglejs2_smallest.zip'
 	$(call banglejs2_smallest,smallest)
-	$(call banglejs2_code,smallest,0)
-	$(call banglejs2_file,smallest)
 
-zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds: zephyr-banglejs2-%:
+zephyr-banglejs2-linked-never_feeds zephyr-banglejs2-linked-feeds: zephyr-banglejs2-linked-%:
 	mkdir -p '$(BUILD)/zephyr'
-	rm -f '$(BUILD)/zephyr/banglejs2_$*.bin'
+	rm -f '$(BUILD)/zephyr/banglejs2_$*.zip'
 	$(call banglejs2_zephyr,$*) -DCONFIG_BANGLEJS2_FEEDS=$(if $(filter feeds,$*),$(BANGLEJS2_FEEDS),0)
+
+zephyr-banglejs2-smallest: zephyr-banglejs2-linked-smallest
+	$(call banglejs2_code,smallest,0)
+
+zephyr-banglejs2-never_feeds zephyr-banglejs2-feeds: zephyr-banglejs2-%: zephyr-banglejs2-linked-%
 	$(call banglejs2_code,$*,$(if $(filter feeds,$*),1,0))
 	$(call banglejs2_tree,$*)
-	$(call banglejs2_file,$*)
 
 $(BANGLEJS2_SEEDS:%=zephyr-banglejs2-seed-%): zephyr-banglejs2-seed-%:
 	mkdir -p '$(BUILD)/zephyr'
@@ -1508,6 +1535,40 @@ zephyr-banglejs2-refused:
 	$(call banglejs2_zephyr,shipped_clock) -DSMLMICRO_BANGLEJS2_SEED_CLOCK=ON
 	$(call banglejs2_code,shipped_clock,0) 2>&1 | \
 	    grep -F "nrfx_clock_lfclk_init: a write of the slow clock's source"
+
+# The packages of the trial firmwares, $(BUILD)/zephyr/banglejs2_NAME.zip: the files that the
+# watch's loader takes, each made by the tool that holds its firmware to the checks above.
+# They need what make fetch-banglejs2 fetches.  And what the tool has to refuse, with an
+# older file in the package's place, which has to go: a firmware that erases the
+# configuration memory, one of Zephyr's without its devicetree, and one whose devicetree
+# has another slow clock.  Nothing here loads anything anywhere.
+banglejs2_package = $(RUBY) runtime/ports/zephyr/banglejs2_package.rb --objdump '$(dir $(CC))llvm-objdump' \
+	--key '$(ESPRUINO)/$(ESPRUINO_KEY)' --maker '$(ESPRUINO_PACKAGES)/$(ESPRUINO_PACKAGE)' \
+	--feeds $(2) '$(BUILD)/zephyr/banglejs2_$(1).elf'
+banglejs2_no_package = touch '$(BUILD)/zephyr/banglejs2_refused.zip'; \
+	$(call banglejs2_package,$(1),0) '$(BUILD)/zephyr/banglejs2_refused.zip' 2>&1 | grep -F $(2) && \
+	test ! -e '$(BUILD)/zephyr/banglejs2_refused.zip'
+.PHONY: zephyr-banglejs2-packages zephyr-banglejs2-package-refused zephyr-banglejs2-package-inputs \
+	$(BANGLEJS2_TRIALS:%=zephyr-banglejs2-package-%)
+zephyr-banglejs2-packages: $(BANGLEJS2_TRIALS:%=zephyr-banglejs2-package-%) zephyr-banglejs2-package-refused
+
+zephyr-banglejs2-package-inputs:
+	@test -e '$(ESPRUINO)/$(ESPRUINO_KEY)' -a -e '$(ESPRUINO_PACKAGES)/$(ESPRUINO_PACKAGE)' || { echo 'the packages for the Bangle.js 2: the maker'"'"'s published key and package have not been fetched into $(BUILD)/external: run make fetch-banglejs2 BUILD=$(BUILD) first, the one step that uses the network' >&2; exit 2; }
+
+$(BANGLEJS2_TRIALS:%=zephyr-banglejs2-package-%): zephyr-banglejs2-package-%: \
+		zephyr-banglejs2-package-inputs zephyr-banglejs2-linked-%
+	$(call banglejs2_package,$*,$(if $(filter feeds,$*),1,0)) '$(BUILD)/zephyr/banglejs2_$*.zip'
+
+zephyr-banglejs2-package-refused: zephyr-banglejs2-package-inputs zephyr-banglejs2-seed-erase_configuration \
+		zephyr-banglejs2-linked-never_feeds
+	$(call banglejs2_no_package,seed_erase_configuration,'$(banglejs2_seed_erase_configuration)')
+	rm -rf '$(BUILD)/zephyr/banglejs2_refused'
+	cp -f '$(BUILD)/zephyr/banglejs2_never_feeds.elf' '$(BUILD)/zephyr/banglejs2_refused.elf'
+	$(call banglejs2_no_package,refused,'it is linked with Zephyr and comes without its devicetree')
+	mkdir -p '$(BUILD)/zephyr/banglejs2_refused/zephyr'
+	sed 's/k32src = "rc"/k32src = "xtal"/' '$(BUILD)/zephyr/banglejs2_never_feeds/zephyr/zephyr.dts' \
+	    > '$(BUILD)/zephyr/banglejs2_refused/zephyr/zephyr.dts'
+	$(call banglejs2_no_package,refused,'the slow clock is "xtal"')
 
 # The rehearsal of the watch's way back on an nRF52840 Dongle: a file for the loader that
 # the Dongle is delivered with, $(BUILD)/zephyr/rehearsal_CASE.hex, and one with the case's
