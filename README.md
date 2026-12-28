@@ -268,12 +268,16 @@ The program stays on the board and starts again whenever the board has power.
 ## Documents
 
 - [docs/design/](docs/design/README.md): the design, the one normative document, one file per section.
+- [docs/download.md](docs/download.md): SMLMicro on a computer, which file is for which
+  board, and what to do when the way there was cut.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
 - [docs/first-blink.md](docs/first-blink.md): from a board in its box to a
   blinking LED, for somebody new to all this.
 - [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
   Bluetooth among them.
+- [docs/rp2350.md](docs/rp2350.md): the Raspberry Pi Pico 2 and the Interstate 75 W, not yet
+  tried.
 - [docs/language/](docs/language): notes for programmers: how to write a process
   that [waits in several steps](docs/language/waiting.md),
   [regions and locality](docs/language/locality.md),

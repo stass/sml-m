@@ -17,33 +17,20 @@ any step on Linux.
   on the computer, once, for the firmware.
 - Nordic's app [nRF Connect for Mobile](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile)
   on a phone.
-- The programs `smlm`, `smlmc` and `smlm-verify` in one directory, and the file
-  `dongle_ready.hex` for the board.
-
-There is no download yet, so the last of these are made from a copy of this repository.
-That step, and only that one, is for somebody who has built programs from source before.
-It takes the tools under [Building and checking](../README.md#building-and-checking) and
-the [Arm Toolchain for Embedded](https://github.com/arm/arm-toolchain/releases), here in
-`~/toolchains/ATfE-23.1.0`. In the copy of the repository, on a Mac:
+- SMLMicro's directory for your computer: [Get SMLMicro](download.md). In it is the file for the
+  board, `firmware/smlmicro-0.1-dev-nrf52840-dongle.hex`. Open a terminal in the directory, and
+  type this in every new window:
 
 ```sh
-eval $(opam env)
-make fetch-zephyr BUILD="$HOME/smlmicro"
-make stage-smlmc zephyr-dongle-ready BUILD="$HOME/smlmicro" \
-    CC="$(brew --prefix llvm)/bin/clang" \
-    ARM_TOOLCHAIN="$HOME/toolchains/ATfE-23.1.0"
-export PATH="$HOME/smlmicro/bin:$PATH"
+export PATH="$PWD/bin:$PATH"
 ```
-
-The file for the board is then `smlmicro/zephyr/dongle_ready.hex` in your home directory.
-Type the last line again in every new terminal window.
 
 ## 1. Install the firmware, once
 
 1. Plug the Dongle in and press its RESET button, not the button SW1. The colored light
    pulses red: the board is in the loader that Nordic put on it.
 2. In nRF Connect for Desktop open the Programmer, select the device, add the file
-   `dongle_ready.hex` and press Write.
+   `smlmicro-0.1-dev-nrf52840-dongle.hex` and press Write.
 3. The board starts by itself. The computer now has a serial port of a device named
    "SMLMicro nrf52840dongle". No light of the board is on.
 

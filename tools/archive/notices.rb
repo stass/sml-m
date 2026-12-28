@@ -5,12 +5,15 @@ require_relative "findings"
 
 # The texts of an archive about who holds what is in it.
 module Notices
+  # where: what has the part beside the firmware.
   # terms: the paths of the files with the part's license and copyright notices.
   # packages: those that dune links into smlmc and that the part's notice covers.
-  Part = Data.define(:name, :where, :license, :source, :id, :terms, :packages) do
-    def initialize(packages: [], **) = super
+  # from: patterns of the source files and the libraries that are of the part.
+  Part = Data.define(:name, :where, :license, :source, :id, :terms, :packages, :from) do
+    def initialize(packages: [], from: [], **) = super
 
     def file = "licenses/#{id}.txt"
+    def holds?(path) = from.any? { File.fnmatch(_1, path) }
   end
 
   RULE = "=" * 72
@@ -20,15 +23,15 @@ module Notices
   module_function
 
   # The file NOTICE: the notices that go with a firmware and with an image, and the
-  # list of the parts that others hold.
-  def text(root, parts)
+  # list of the parts that others hold, each with the places that have it.
+  def text(root, places)
     <<~TEXT
       SMLMicro and what is in this archive
 
       Whoever passes on a program built with smlmc, or a firmware with SMLMicro in it,
       passes on the notices of the first part of this file, for instance in the
       product's documentation. A firmware holds parts of others as well: those that the
-      list at the end places in firmware/.
+      list at the end places in its file in firmware/.
 
       #{RULE}
       SMLMicro
@@ -40,12 +43,12 @@ module Notices
       #{RULE}
       Parts that others hold
 
-      #{parts.map { listed(_1) }.join("\n")}
+      #{places.map { |part, where| listed(part, where) }.join("\n")}
     TEXT
   end
 
-  def listed(part)
-    "#{part.name}\n  in:      #{part.where}\n  license: #{part.license}, in #{part.file}\n  source:  #{part.source}\n"
+  def listed(part, where)
+    "#{part.name}\n  in:      #{where.join("\n           ")}\n  license: #{part.license}, in #{part.file}\n  source:  #{part.source}\n"
   end
 
   # The notices in the sources of the Basis.  One outside its frame would be missed, so

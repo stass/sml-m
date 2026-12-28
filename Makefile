@@ -69,7 +69,7 @@ space = $(empty) $(empty)
 .PHONY: help check kinds-c spec spec-deep check-gen check-runner check-bench check-isa-search check-avoidable-work avoidable-work avoidable-work-tools check-bench-programs stage-smlmc gate soak board \
 	check-compiler check-runtime $(RUNTIME_BUILDS:%=check-runtime-%) \
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
-	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive check-archive firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
+	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-removed check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
 	check-ascii check-region-authority check-jlink-starts fetch fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
@@ -139,9 +139,16 @@ help:
 	@echo 'make archive               what a person downloads, for this Mac:'
 	@echo '                           $$(BUILD)/archive/smlmicro-COMMIT-....tar.gz'
 	@echo '                           (needs what make firmware does, and what'
-	@echo '                           make fetch-archive fetches)'
+	@echo '                           make fetch-zephyr, fetch-riscv32 and'
+	@echo '                           fetch-archive fetch)'
 	@echo 'make check-archive         that archive unpacked and used with an'
 	@echo '                           empty environment'
+	@echo 'make linux-device-rule     what lets a person at a Linux computer use'
+	@echo '                           the boards, a file for its udev'
+	@echo 'make firmware-zephyr       the files that install the firmware on a'
+	@echo '                           micro:bit V2, an nRF52840 Dongle and an'
+	@echo '                           nRF54L15-PDK, in $$(BUILD)/firmware-zephyr'
+	@echo '                           (needs what make fetch-zephyr fetches)'
 	@echo 'make firmware-rp2350       the same for a Raspberry Pi Pico 2 and'
 	@echo '                           an Interstate 75 W, in'
 	@echo '                           $$(BUILD)/firmware-rp2350;'
@@ -244,6 +251,7 @@ check-runner:
 	$(RUBY) tools/zephyr/test_empty_slot.rb
 	$(RUBY) tools/size/test_archives.rb
 	$(RUBY) tools/archive/test_archive.rb
+	$(RUBY) tools/board/test_firmware_hex.rb
 	$(RUBY) runtime/ports/arm-m/test_stack_bound.rb
 	$(RUBY) runtime/ports/readymade/test_memory_figures.rb
 	$(RUBY) tools/board/test_measurements.rb
@@ -715,10 +723,18 @@ firmware: build-rp2040
 	    '$(BUILD)/runtime/rp2040/ports/rp2/rp2040_ready_pico.elf' \
 	    '$(BUILD)/runtime/rp2040/ports/rp2/rp2040_ready_feather_dvi.elf'
 
+# The files that install the ready-made firmware on the boards that Zephyr runs on, as
+# their recipes below check them, in $(BUILD)/firmware-zephyr under the names that a
+# person sees.
+firmware-zephyr: zephyr-microbit zephyr-dongle-ready zephyr-nrf54l15-ready
+	$(RUBY) tools/board/firmware_hex.rb --from '$(BUILD)/zephyr' --out '$(BUILD)/$@'
+
 # What a person downloads, for the platform of this machine (tools/archive/archive.rb),
 # as $(ARCHIVES)/$(ARCHIVE).tar.gz: programs built for it alone, the firmware's files,
-# the libraries, the examples and the pages.  It takes the inputs of make fetch and
-# make fetch-archive.  The programs are those of the plain build without its debugging
+# the libraries, the examples and the pages.  It takes the inputs of make fetch,
+# make fetch-zephyr, make fetch-riscv32 and make fetch-archive.  An earlier archive of
+# the same name goes before anything is built, so that one is there only when all of
+# this went well.  The programs are those of the plain build without its debugging
 # text, which holds this machine's paths.  picotool is C++, which the system's own
 # compiler builds with the system's own library; the prefix goes into it, and /usr is
 # one that no machine has for itself.  Flags and inputs of the caller's environment
@@ -733,7 +749,12 @@ ARCHIVE = smlmicro-$(ARCHIVE_COMMIT)-macos-$(shell uname -m)
 ARCHIVE_ENV = MACOSX_DEPLOYMENT_TARGET=$(ARCHIVE_MACOS)
 ARCHIVE_ENV_OTHERS = env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u PICO_MBEDTLS_PATH $(ARCHIVE_ENV)
 
-archive: firmware
+ARCHIVE_FIRMWARE = firmware firmware-rp2350 firmware-rp2350-riscv firmware-zephyr
+
+archive-removed:
+	rm -f '$(ARCHIVES)/$(ARCHIVE).tar.gz'
+
+archive: archive-removed $(ARCHIVE_FIRMWARE)
 	mkdir -p '$(ARCHIVES)'
 	RUBY='$(RUBY)' $(ARCHIVE_ENV) $(DUNE) build --root . \
 	  --build-dir '$(ARCHIVES)/compiler' compiler/bin/smlmc.exe
@@ -759,15 +780,23 @@ archive: firmware
 	    --program 'bin/smlm-verify=$(ARCHIVES)/runtime/smlm-verify' \
 	    --program 'bin/picotool=$(ARCHIVES)/picotool/picotool' \
 	    --program 'lib/libusb-1.0.0.dylib=$(ARCHIVES)/libusb/libusb-1.0.0.dylib' \
-	    --packages '$(ARCHIVES)/packages.txt' --toolchain '$(ARM_TOOLCHAIN)' \
+	    --packages '$(ARCHIVES)/packages.txt' \
+	    --findlib '$(DUNE) exec --root . --build-dir $(ARCHIVES)/compiler -- ocamlfind' \
+	    --toolchain '$(ARM_TOOLCHAIN)' $(ARCHIVE_FIRMWARE:%=--firmware '$(BUILD)/%') \
 	    --ocaml "$$($(DUNE) exec --root . --build-dir '$(ARCHIVES)/compiler' -- ocamlc -where)" \
 	    --build '$(abspath $(BUILD))'
 
 # The archive as a person has it, after make archive: unpacked and used with an
 # environment that has the system's directories alone.
 check-archive:
-	$(RUBY) tools/archive/check_unpacked.rb '$(ARCHIVES)/$(ARCHIVE).tar.gz' \
-	    '$(abspath $(BUILD))/firmware' '$(ARCHIVES)'
+	$(RUBY) tools/archive/check_unpacked.rb '$(ARCHIVES)/$(ARCHIVE).tar.gz' '$(ARCHIVES)' \
+	    $(ARCHIVE_FIRMWARE:%='$(BUILD)/%')
+
+# What lets a person at a Linux computer use the boards, for an archive of that system.
+linux-device-rule:
+	mkdir -p '$(ARCHIVES)'
+	$(RUBY) tools/archive/device_rule.rb > '$(ARCHIVES)/60-smlmicro.rules'
+	@echo '$(ARCHIVES)/60-smlmicro.rules'
 
 # The same for the RP2350's boards, in a directory of its own, and each file laid by a
 # model of the chip's boot ROM over an erased flash, cut at every step.
@@ -1442,6 +1471,7 @@ zephyr-microbit-archives: configure-cortex-m4f
 	    smlm_run_lines $(MICROBIT_READY:%=smlm_zephyr_%) smlmicro_stack_ir
 
 $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
+	rm -f '$(BUILD)/zephyr/$*.hex'
 	$(call zephyr_m4f,bbc_microbit_v2/nrf52833,runtime/ports/zephyr/firmware/ready,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$* libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro) \
 	    '-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/c' \
 	    "-DCONFIG_SMLMICRO_ARENA_BYTES=$$(($(MICROBIT_ARENA_$*) * 1024))" $(MICROBIT_CONF_$*)

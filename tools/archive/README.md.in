@@ -1,16 +1,27 @@
 # SMLMicro
 
 This directory has what you need to put programs of your own on a small board, such
-as a Raspberry Pi Pico. It was made from commit @COMMIT@ and is no release: names,
-commands and files can still change.
+as a Raspberry Pi Pico or a micro:bit. It was made from commit @COMMIT@ and is no
+release: names, commands and files can still change.
 
-**Start at [Blink an LED](docs/first-blink.md).** It takes you from a board in its box
-to a blinking LED.
+**Start at the page of your board.** It takes you from the board in its box to a light that
+your program switches:
+
+| Board | Page |
+|---|---|
+| Raspberry Pi Pico, Pico W, Adafruit KB2040, Feather RP2040 DVI | [Blink an LED](docs/first-blink.md) |
+| BBC micro:bit V2 | [The micro:bit](docs/microbit.md) |
+| Nordic nRF52840 Dongle | [The Dongle, and a lamp that a phone sets](docs/dongle.md) |
+| Nordic nRF54L15-PDK | [The nRF54L15-PDK](docs/nrf54l15.md) |
+| Raspberry Pi Pico 2, Pimoroni Interstate 75 W | [The Pico 2 and the Interstate 75 W](docs/rp2350.md), not yet tried |
+
+With no board yet, take a KB2040: the most was tried on that one.
 
 It runs on macOS @SYSTEM@ or later, on a Mac with the processor @MACHINE@ (`uname -m`
-says which yours has). Nothing has to be installed: put this directory where you
-like, and open a terminal in it. So that the terminal finds the programs, type this
-in every new window, in this directory:
+says which yours has). If macOS refuses to start the programs,
+[this page](docs/download.md#what-macos-says-of-the-programs) says why. Nothing has to be
+installed: put this directory where you like, and open a terminal in it. So that the
+terminal finds the programs, type this in every new window, in this directory:
 
 ```sh
 export PATH="$PWD/bin:$PATH"
@@ -18,8 +29,8 @@ export PATH="$PWD/bin:$PATH"
 
 | Here | What it is |
 |---|---|
-| `bin/` | `smlm`, which runs your program, on a board or here; `smlmc`, the compiler, and `smlm-verify`, which checks what it makes; `picotool`, which `smlm` uses to reach a board |
-| `firmware/` | the file for each board, which puts SMLMicro on it once, and `SHA256SUMS` |
+| `bin/` | `smlm`, which runs your program, on a board or here; `smlmc`, the compiler, and `smlm-verify`, which checks what it makes; `picotool`, which `smlm` uses to reach the boards of Raspberry Pi's chips |
+| `firmware/` | the file for each board, which puts SMLMicro on it once ([which one](docs/download.md#3-take-the-file-for-your-board)), and `SHA256SUMS` |
 | `examples/` | programs to try and to change |
 | [`docs/language/`](docs/language/devices.md) | pages about pins, lights, buttons, tones, sensors and waiting |
 | `libraries/` | the source of the libraries that a project file can name |

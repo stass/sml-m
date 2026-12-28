@@ -12,10 +12,12 @@ LED wired to it.
 - An LED, a resistor between 220 and 1000 ohms, a breadboard and two wires.
 - A terminal, and an editor for plain text.
 - SMLMicro's directory for your computer, which so far has to be a Mac with macOS 26 or
-  later. In it are the program `smlm`, the program `picotool`, which `smlm` uses to reach
+  later: [Get SMLMicro](download.md) has it. In it are the program `smlm`, the program `picotool`, which `smlm` uses to reach
   the board, and the file `firmware/smlmicro-0.1-dev-kb2040.uf2` for the board.
 
-Two other files are for other boards with the same chip:
+For a board with another chip, such as a micro:bit or a Pico 2, there is
+[a page of its own](download.md#3-take-the-file-for-your-board). Two other files are for
+other boards with the same chip:
 
 | Board | File | A pin for the LED |
 |---|---|---|
@@ -39,24 +41,7 @@ found: smlm`:
 export PATH="$PWD/bin:$PATH"
 ```
 
-**If you do not have the directory**: there is no download yet, so for now it is made from
-a copy of this repository. That step, and only that one, is for somebody who has built
-programs from source before: if you have not, ask such a person to do it for you, on a Mac
-with the same kind of processor as yours. It takes the tools under "Building and checking" in the
-repository's README, the
-[Arm Toolchain for Embedded](https://github.com/arm/arm-toolchain/releases) (here in
-`~/toolchains/ATfE-23.1.0`), and, in the copy of the repository:
-
-```sh
-brew install picotool
-eval $(opam env)
-make fetch fetch-archive BUILD="$HOME/smlmicro-build"
-make archive BUILD="$HOME/smlmicro-build" CC="$(brew --prefix llvm)/bin/clang" \
-    ARM_TOOLCHAIN="$HOME/toolchains/ATfE-23.1.0"
-```
-
-The last line that this prints ends in the name of a file, `smlmicro-...tar.gz`. Open that
-file in Finder, or unpack it with `tar -xzf`: out comes the directory. Put it where you like.
+**If you do not have the directory**, [Get SMLMicro](download.md) says how you come by it.
 
 ## 1. Put SMLMicro on the board, once
 
@@ -69,6 +54,9 @@ picotool load -v -x firmware/smlmicro-0.1-dev-kb2040.uf2
 ```
 
 It ends by saying that the board was restarted.
+
+If the cable came out on the way, do both steps again, the unplugging too: half a file on the
+board is no harm, but a second half behind it does not make it whole.
 
 **Without picotool:** while the board waits, it also shows itself as a drive named `RPI-RP2`,
 and dragging `smlmicro-0.1-dev-kb2040.uf2` onto that drive is meant to do the same. We have not

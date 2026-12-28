@@ -19,6 +19,10 @@ item(id: :rp2350_two_firmware_files, title: "Whether an RP2350 board is offered 
     a RISC-V core: half the files and half the board tests of a release, and nobody outside the
     project can try the other mode without building it.
 
+    make archive packs both files of both boards meanwhile, untried, and the pages of the archive
+    say so; it is no release. A release that comes before their board tests leaves them out by
+    ARCHIVE_FIRMWARE in the Makefile, their rows in docs/download.md and the page docs/rp2350.md.
+
     Plan row P1.14 makes the second file either way; the answer decides its name on a page and
     whether a release carries it.
     """).

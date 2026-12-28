@@ -7,7 +7,10 @@ item(id: :smlm_board_hosts_untried, title: "smlm run has met a board on a Mac al
     the hub's address and port on FreeBSD.
     Both build, FreeBSD's was run on a host with no USB device, and its text's reader was tested on
     the kernel's own format; no board was attached to either. To settle: a load, a stop and a board
-    unplugged in between on each, and one of two boards in their loaders chosen by its place, before F1.9b packs an archive for it. FreeBSD's ports have no
+    unplugged in between on each, and one of two boards in their loaders chosen by its place, before plan row M10.4 packs an archive for it.
+    On Linux the rule for udev is untried too (make linux-device-rule): that udev reads it
+    without a complaint (udevadm verify), that the person at the seat may then open each board
+    without the administrator's rights, and that ModemManager leaves the port alone. FreeBSD's ports have no
     picotool, so its message can only point to the project's page.
     """).
 }

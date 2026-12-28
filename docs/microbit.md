@@ -9,7 +9,7 @@ What was tried and what was not: on one micro:bit V2 and a Mac, both firmwares; 
 loaded and removed with `smlm` over the cable; the heart on the 25 LEDs, without the text that now
 goes before it; the motion sensor,
 which answered thousands of questions; the marble, which runs; and with
-`microbit_bluetooth.hex` the thermometer, whose temperature a computer read and was told of,
+the file for Bluetooth the thermometer, whose temperature a computer read and was told of,
 and the beacon, which it saw. Nothing else on this page is confirmed on a board yet: not that
 the drive takes the file, since ours was written with a debugger's program over the same
 cable; not which way the marble rolls; not the two wires at the edge, `P20` and `P19`; and
@@ -22,31 +22,27 @@ memory.
 
 - A micro:bit V2 and a USB cable that carries data.
 - For the second example, an LED with a resistor of 220 ohms or more, and two crocodile clips.
-- The programs `smlm`, `smlmc` and `smlm-verify` in one directory, and one of two firmwares:
+- SMLMicro's directory for your computer: [Get SMLMicro](download.md). Open a terminal in it,
+  and type this in every new window:
+
+```sh
+export PATH="$PWD/bin:$PATH"
+```
+
+Two files in its directory `firmware` are for this board:
 
 | File | For |
 |---|---|
-| `microbit_ready.hex` | Programs without Bluetooth. Start with this one |
-| `microbit_bluetooth.hex` | Programs with Bluetooth, which have less memory for their data |
-
-There is no download yet, so these are made from a copy of this repository, with the tools that
-[the Dongle's page](dongle.md#what-you-need) names. In the copy, on a Mac:
-
-```sh
-eval $(opam env)
-make fetch fetch-zephyr BUILD="$HOME/smlmicro"
-make stage-smlmc zephyr-microbit BUILD="$HOME/smlmicro" \
-    CC="$(brew --prefix llvm)/bin/clang" \
-    ARM_TOOLCHAIN="$HOME/toolchains/ATfE-23.1.0"
-```
-
-The firmwares are then in `~/smlmicro/zephyr`, and the programs in `~/smlmicro/bin`.
+| `smlmicro-0.1-dev-microbit.hex` | Programs without Bluetooth. Start with this one |
+| `smlmicro-0.1-dev-microbit-bluetooth.hex` | Programs with Bluetooth, which have less memory for their data |
 
 ## Install the firmware
 
-Plug the board in. A drive named MICROBIT appears. Drag `microbit_ready.hex` onto it. The light
+Plug the board in. A drive named MICROBIT appears. Drag
+`smlmicro-0.1-dev-microbit.hex` onto it. The light
 beside the USB plug flickers, and the drive goes away and comes back. If a file FAIL.TXT is on it
-then, it says what went wrong.
+then, it says what went wrong. If the cable came out before the light was still, unplug the board,
+plug it in, and drag the file again.
 
 This removes the program that the board came with.
 [The makers' page](https://microbit.org/get-started/user-guide/meet-the-microbit-program/) has
@@ -147,11 +143,11 @@ The LED blinks.
 | `P5`, `P11` | The same two buttons, at the edge |
 | `ROW1` to `ROW5`, `COL1` to `COL5` | The rows of the 25 LEDs from the top and their columns from the left, to be driven. The columns are `P4`, `P7`, `P3`, `P6` and `P10` under a second name |
 | `TEMPERATURE` | The chip's own temperature |
-| `BLUETOOTH` | The radio, in `microbit_bluetooth.hex` alone |
+| `BLUETOOTH` | The radio, with the file for Bluetooth alone |
 
 ## Programs with Bluetooth
 
-Bluetooth takes about a quarter of the board's memory, so with `microbit_bluetooth.hex` a
+Bluetooth takes about a quarter of the board's memory, so with the file for Bluetooth a
 program has less for its data. A project file that says nothing about memory still works for
 a program of up to about four processes: the board shares what it has among those that state
 no heap, and gives none more than usual. Where one gets less than usual, `smlm run` says how
@@ -174,7 +170,7 @@ entry = "main"
 heap_space_bytes = 4096
 ```
 
-`microbit_ready.hex` has room for more processes, but not for any number.
+The file without Bluetooth has room for more processes, but not for any number.
 
 ## When it does not work
 

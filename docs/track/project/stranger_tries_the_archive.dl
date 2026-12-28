@@ -1,0 +1,22 @@
+item(id: :stranger_tries_the_archive, title: "Nobody who is new to SMLMicro has gone from the archive to a blinking LED", severity: :high) {
+  tag(name: :question).
+  tag(name: :tooling).
+  body(text: """
+    Plan row F1.9c, and the gate of F1: a person who has never seen SMLMicro, on a computer
+    that has nothing of ours, from the page of the download to a light that blinks, timed.
+
+    What it needs: the person, for about an hour; a Mac with macOS 26 or later and the
+    processor of the archive (uname -m), best with an account that was made for this, so that no
+    tool of ours is on its PATH; a KB2040 or a Pico with its cable, for which docs/first-blink.md
+    is written, an LED, a resistor and two wires, or a micro:bit V2 with its cable alone; the
+    archive, which make archive makes, and docs/download.md. Nothing is published yet, so the
+    archive reaches the computer by a file server or a stick: a stick leaves no mark of a
+    download, and only a browser's download shows what macOS says of the programs.
+
+    What is written down: the time when the page is opened, when smlm new answers, when the
+    board has SMLMicro and when the light blinks; each place where the person stops, reads
+    twice or asks, in their words; and no help until they give up, which is an answer too.
+    What the rows of design 28's table say of a cable pulled during the copy is tried afterwards.
+    """).
+  asks(question: "Who can try the archive for an hour, on a Mac with macOS 26 or later, and with which board: a KB2040 or a Pico with an LED to wire, or a micro:bit V2 with nothing to wire? Recommended: a Pico or a KB2040, since F1's gate names them, and somebody who has used a terminal before but no compiler.").
+}

@@ -5,11 +5,14 @@
 require "digest"
 require "etc"
 require "fileutils"
+require "open3"
 require "optparse"
 require "socket"
 require "tmpdir"
 require_relative "findings"
+require_relative "firmware_parts"
 require_relative "notices"
+require_relative "parts"
 require_relative "tar_file"
 
 # Makes the archive that a person downloads for one platform, from parts that are
@@ -17,7 +20,7 @@ require_relative "tar_file"
 #
 #   ruby archive.rb --commit COMMIT --machine MACHINE --epoch SECONDS
 #       --system VERSION --program PATH=FILE... --packages FILE
-#       --toolchain DIR --ocaml DIR --build DIR
+#       --findlib COMMAND --toolchain DIR --ocaml DIR --firmware DIR... --build DIR
 #
 # --commit    what the archive was made from, which its name states
 # --machine   the processor that it is for, as uname -m has it
@@ -25,11 +28,13 @@ require_relative "tar_file"
 # --system    the oldest macOS that it is for
 # --program   a program or a library, FILE, which the archive has at PATH
 # --packages  dune's description of what each part of the compiler is linked with
+# --findlib   the command that says what a package of OCaml's brings with it, ocamlfind
 # --toolchain the Arm toolchain, whose libraries are part of the firmware
 # --ocaml     the directory of OCaml's library, part of which is in smlmc
-# --build     the build directory: the firmware's files are in its firmware/, the
-#             pinned sources in its external/, and the archive goes to its archive/,
-#             in place of an earlier one
+# --firmware  a directory with the files of some boards' firmware, and in its list MAPS
+#             the linker's map of each
+# --build     the build directory: the pinned sources are in its external/, and the
+#             archive goes to its archive/, in place of an earlier one
 #
 # Refuses with a line for each finding (findings.rb) and then leaves no archive.
 # The programs are read with otool, which macOS alone has, so the script refuses any
@@ -39,64 +44,10 @@ class Archive
   # The files of the tree that go in as they are, each under its own path.  The page
   # on locality is about the rules and not for a person who writes programs.
   TREE = %w[LICENSE basis/*.sml libraries/**/*.{sml,toml} examples/**/*.{sml,toml}
-            docs/first-blink.md docs/language/*.md].freeze
+            docs/{first-blink,microbit,dongle,nrf54l15,rp2350,download}.md docs/language/*.md].freeze
   LEFT_OUT = %w[docs/language/locality.md].freeze
   LIST = "SHA256SUMS"
-
-  # The parts that others hold: what each is, where it is in the archive, its license,
-  # where its source is, and the files with its terms, below --external,
-  # --toolchain or this directory.
-  PARTS = [
-    Notices::Part.new(
-      "OCaml's runtime and standard library", "bin/smlmc",
-      "LGPL-2.1 with an exception for programs linked with it",
-      "https://github.com/ocaml/ocaml", "ocaml", %w[here/notices/ocaml.txt], %w[unix]
-    ),
-    Notices::Part.new(
-      "menhirLib", "bin/smlmc", "LGPL-2.0 with an exception for programs linked with it",
-      "https://gitlab.inria.fr/fpottier/menhir", "menhirLib", %w[here/notices/menhirLib.txt], %w[menhirLib]
-    ),
-    Notices::Part.new(
-      "otoml", "bin/smlmc", "MIT", "https://github.com/dmbaturin/otoml", "otoml",
-      %w[here/notices/otoml.txt], %w[otoml]
-    ),
-    Notices::Part.new(
-      "picotool, with clipp, JSON for Modern C++, littlefs, oofatfs and whereami",
-      "bin/picotool", "BSD-3-Clause; the others MIT, BSD-3-Clause and FatFs's",
-      "https://github.com/raspberrypi/picotool", "picotool",
-      %w[picotool/LICENSE.TXT picotool/clipp/LICENSE picotool/lib/nlohmann_json/LICENSE.MIT
-         picotool/lib/littlefs/LICENSE.md picotool/lib/oofatfs/LICENSE
-         here/notices/whereami.txt]
-    ),
-    Notices::Part.new(
-      "libusb", "lib/ and source/libusb/", "LGPL-2.1-or-later", "https://libusb.info",
-      "libusb", %w[libusb/AUTHORS libusb/COPYING]
-    ),
-    Notices::Part.new(
-      "pico-sdk, with a printf by Marco Paland", "firmware/ and bin/picotool",
-      "BSD-3-Clause; the printf MIT", "https://github.com/raspberrypi/pico-sdk", "pico-sdk",
-      %w[pico-sdk/LICENSE.TXT here/notices/printf.txt]
-    ),
-    Notices::Part.new(
-      "TinyUSB", "firmware/", "MIT", "https://github.com/hathach/tinyusb", "tinyusb",
-      %w[tinyusb/LICENSE]
-    ),
-    Notices::Part.new(
-      "CMSIS-Core", "firmware/", "Apache-2.0", "https://github.com/ARM-software/CMSIS_5",
-      "cmsis", %w[pico-sdk/src/rp2_common/cmsis/stub/CMSIS/LICENSE.txt]
-    ),
-    Notices::Part.new(
-      "compiler-rt", "firmware/", "Apache-2.0 with LLVM exceptions",
-      "https://github.com/llvm/llvm-project", "compiler-rt",
-      %w[toolchain/third-party-licenses/COMPILER-RT-LICENSE.txt]
-    ),
-    Notices::Part.new(
-      "picolibc, and newlib, whose functions are among its own",
-      "firmware/; newlib in bin/picotool", "BSD and the like, file by file",
-      "https://github.com/picolibc/picolibc", "picolibc",
-      %w[toolchain/third-party-licenses/picolibc/COPYING.picolibc]
-    ),
-  ].freeze
+  MAPS = "MAPS"
 
   # Where people and systems keep what is a machine's own.
   PLACES = %w[/Users/ /Volumes/ /private/ /usr/local/ /opt/homebrew/ /opt/local/ /var/folders/].freeze
@@ -149,8 +100,23 @@ class Archive
     copy(external("libusb"), LIBUSB, into: "source/libusb")
     copy(File.join(__dir__, "libusb"), %w[CMakeLists.txt], into: "source/libusb")
     write("README.md", readme)
-    write("NOTICE", Notices.text(ROOT, PARTS))
-    PARTS.each { |part| write(part.file, terms(part)) }
+    notices
+  end
+
+  def notices
+    @parts = FirmwareParts.new(@maps, places, Parts::ALL)
+    write("NOTICE", Notices.text(ROOT, Parts::ALL.to_h { [_1, where(_1)] }))
+    Parts::ALL.each { |part| write(part.file, terms(part) + @parts.notices(part)) }
+    @parts.names.each { |name| place(File.join(external("zephyr"), "LICENSES", "#{name}.txt"), "licenses/names/#{name}.txt") }
+  end
+
+  # The places that have a part: programs and libraries, and the firmware's files.
+  def where(part) = part.where + @parts.firmwares(part).map { "firmware/#{_1}" }
+
+  # What stands for each directory of sources in the patterns of the parts.
+  def places
+    pinned = Dir.glob(File.join(built("external"), "*-*")).to_h { |path| [path, File.basename(path)[/\A(.+?)-\h{64}\z/, 1]] }
+    { ROOT => "ours", @options.fetch(:build) => "built", @options.fetch(:toolchain) => "toolchain" }.merge(pinned.compact)
   end
 
   def findings
@@ -159,19 +125,36 @@ class Archive
     [
       Findings.traces(@tree, marks),
       Findings.links(@tree),
-      Findings.packages(File.read(@options.fetch(:packages)), "smlmc", PARTS.flat_map(&:packages)),
+      Findings.firmware_named(@tree),
+      Findings.unnoticed("smlmc", packages("smlmc"), Parts::ALL.flat_map(&:packages)),
+      @parts.findings,
+      Parts::ALL.select { where(_1).empty? }.map { "#{_1.name} is listed, and nothing in the archive has it" },
       programs.flat_map { Findings.program(@tree, _1, system:) },
       Findings.newer(File.join(@options.fetch(:ocaml), "libasmrun.a"), system:),
     ].flatten
   end
 
+  # The OCaml packages in a program, with those that each brings.
+  def packages(program)
+    direct = Findings.packages(File.read(@options.fetch(:packages)), program)
+    command = [*@options.fetch(:findlib).split, "query", "-recursive", "-format", "%p", *direct]
+    out, err, status = Open3.capture3(*command)
+    raise Refused, "#{command.join(' ')}: #{err.strip}" unless status.success?
+
+    out.split
+  end
+
+  # The firmware's files, a list of their digests, and the map of each by its name.
   def firmware
-    copy(built("firmware"), %w[*.uf2], into: "firmware")
+    @maps = @options.fetch(:firmware).flat_map do |directory|
+      copy(directory, %w[smlmicro-*.{uf2,hex}], into: "firmware")
+      File.readlines(File.join(directory, MAPS), chomp: true).map { _1.split("\t", 2) }
+    end.to_h
     directory = File.join(@tree, "firmware")
-    lines = Dir.glob("*.uf2", base: directory).sort.map do |name|
-      "#{Digest::SHA256.file(File.join(directory, name)).hexdigest}  #{name}\n"
-    end
-    write("firmware/#{LIST}", lines.join)
+    names = Dir.children(directory).sort
+    raise Refused, "the lists of the firmware's maps name other files than there are" unless names == @maps.keys.sort
+
+    write("firmware/#{LIST}", names.map { "#{Digest::SHA256.file(File.join(directory, _1)).hexdigest}  #{_1}\n" }.join)
   end
 
   def readme
@@ -208,7 +191,7 @@ class Archive
 
   # The one pinned source called name, whose directory ends in its digest.
   def external(name)
-    found = Dir.glob(File.join(built("external"), "#{name}-*"))
+    found = Dir.glob(File.join(built("external"), "#{name}-*")).grep(/#{Regexp.escape(name)}-\h{64}\z/)
     return found.first if found.size == 1
 
     raise Refused, "#{built('external')} has #{found.size} directories of #{name}: one is needed"
@@ -224,11 +207,12 @@ class Archive
   end
 
   def self.main(argv)
-    options = { program: {} }
+    options = { program: {}, firmware: [] }
     parser = OptionParser.new
-    names = %i[commit machine epoch system packages toolchain ocaml build]
+    names = %i[commit machine epoch system packages findlib toolchain ocaml build]
     names.each { |name| parser.on("--#{name} VALUE") { options[name] = _1 } }
     parser.on("--program PATH=FILE", /\A([^=]+)=(.+)\z/) { |_, path, from| options[:program][path] = from }
+    parser.on("--firmware DIR") { options[:firmware] << _1 }
     parser.parse!(argv)
     missing = names - options.keys
     abort "archive: missing --#{missing.join(' --')}" unless missing.empty? && argv.empty?

@@ -5616,17 +5616,30 @@ Run from repo root.
   among its chip's in `CHIPS` of `tools/board/firmware_file.rb` + its ELF under
   `firmware` or `firmware-rp2350` in the Makefile.
 * The archive a person downloads (design 21 "The archive"; macOS only so far): `make fetch
-  fetch-archive`, then `make archive` (inputs as `make firmware`) ->
+  fetch-zephyr fetch-riscv32 fetch-archive`, then `make archive` (else as `make firmware`) ->
   `DIR/archive/smlmicro-COMMIT-macos-MACHINE.tar.gz`; a changed tree says `+changes`.
-  `tools/archive/archive.rb` = what goes in (`TREE`, `PARTS` = others' parts + their
-  licenses: a new library in `firmware/` or `bin/` needs its row there); `findings.rb` = what
-  refuses it (this machine's paths, foreign libraries, a later macOS, dead links);
+  `tools/archive/archive.rb` = what goes in (`TREE`; firmware = the four directories of
+  `ARCHIVE_FIRMWARE` in the Makefile, each w/ `MAPS`: file, tab, linker's map); `findings.rb` =
+  what refuses it (this machine's paths, also in UF2 + HEX; foreign libraries, a later macOS,
+  dead links, a page's firmware file that is not there); `parts.rb` = others' parts + licenses.
+  Which firmware has a part is derived: `linked.rb` (map -> objects w/ bytes -> `ninja -t deps`
+  -> sources + headers) + `source_notices.rb` (SPDX name + holders, or the whole notice) ->
+  `firmware_parts.rb`; a file the build made + no `built/` pattern has -> its rule's inputs.
+  `X is made from Y, whose notice the archive does not have` -> row or
+  `from:` pattern in `parts.rb`; a license outside `FirmwareParts::TAKEN` / `GRANTS` -> ask first.
   `notices.rb`; `tar_file.rb` = same files, same bytes; seeds `test_archive.rb`
   (`check-runner`). `make check-archive` = it unpacked, in an empty environment: after a
   change of what it holds or of how programs find each other, + before a release; not in the
   gate. Trap: it tries `smlm run` w/o a board only on a computer w/ nothing on its USB,
   since the real `smlm` would load whatever board is there; else it prints `not run`.
-  Trap: a page under `docs/language/` that links outside the archive fails `make archive`.
+  Trap: a page under `docs/language/` or of a board that links outside the archive fails `make archive`.
+  A new board: its file into one of those directories, a row in `docs/download.md`, a page in `TREE`.
+* Linux device rule: `make linux-device-rule` -> `DIR/archive/60-smlmicro.rules`
+  (`tools/archive/device_rule.rb` reads `tools/smlm/usb_devices.h` + `serial_ports.c`; a new
+  USB product for `picotool` = a name in its `PICOTOOLS`). Untried on Linux.
+* HEX files under a person's names: `make firmware-zephyr` -> `DIR/firmware-zephyr/smlmicro-RELEASE-
+  {microbit,microbit-bluetooth,nrf52840-dongle,nrf54l15-pdk}.hex` (`tools/board/firmware_hex.rb`:
+  name from the ELF's identity line + which build it is).
   `ARCHIVE_MACOS` >= what OCaml's `libasmrun.a` was built for (Homebrew: the build machine's).
 * Files to drag onto a board: `make firmware BUILD=DIR` (inputs as
   `check-rp2040`; `PICOTOOL=` if not on `PATH`) ->

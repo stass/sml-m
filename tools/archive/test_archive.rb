@@ -6,9 +6,10 @@ require "fileutils"
 require "minitest/autorun"
 require "tmpdir"
 require_relative "archive"
+require_relative "device_rule"
 
 # What an archive is made of, and what its findings catch, each by a seed.  Nothing
-# here needs a build or a macOS.
+# here needs a build of ours or a macOS.
 class TestArchive < Minitest::Test
   def setup
     @work = Dir.mktmpdir
@@ -82,14 +83,24 @@ class TestArchive < Minitest::Test
     assert_equal 1, Findings.traces(@tree, ["/build/here"]).size
   end
 
+  def test_a_trace_across_two_lines_of_a_hex_file
+    lines = "xx/build/here/y".scan(/.{1,8}/).map { |part| format(":%02X000000%s00\n", part.size, part.unpack1("H*")) }
+    put("a.hex", ":020000040800F2\n#{lines.join}:00000001FF\n")
+    assert_equal 1, Findings.traces(@tree, ["/build/here"]).size
+    put("a.hex", lines.first)
+    assert_empty Findings.traces(@tree, ["/build/here"])
+  end
+
   def test_a_package_without_a_notice
     description = "(default\n ((library\n   ((names (kind))\n    (external_deps ((otoml required)))\n    " \
                   "(internal_deps ())))\n  (library\n   ((names (tests))\n    (external_deps ((qcheck required)))\n" \
                   "    (internal_deps ((kind required)))))\n  (executables\n   ((names (smlmc other))\n    " \
                   "(external_deps ((unix required)))\n    (internal_deps\n     ((kind required)))))))\n"
-    assert_empty Findings.packages(description, "smlmc", %w[unix otoml])
-    assert_match(/linked with otoml/, Findings.packages(description, "smlmc", %w[unix]).fetch(0))
-    assert_equal 1, Findings.packages(description, "smlm", []).size
+    packages = Findings.packages(description, "smlmc")
+    assert_equal %w[otoml unix], packages.sort
+    assert_empty Findings.unnoticed("smlmc", packages, %w[unix otoml])
+    assert_match(/linked with otoml/, Findings.unnoticed("smlmc", packages, %w[unix]).fetch(0))
+    assert_raises(Refused) { Findings.packages(description, "smlm") }
   end
 
   def test_links_that_lead_nowhere
@@ -103,6 +114,12 @@ class TestArchive < Minitest::Test
     File.write(File.join(@work, "outside.md"), "")
     found = Findings.links(@tree).map { _1[/links to (\S+),/, 1] }
     assert_equal ["../../outside.md", "gone.md", "A.md", "z.md", "p.png"], found
+  end
+
+  def test_a_firmware_file_that_only_a_page_has
+    put("docs/a.md", "Drag `smlmicro-0.1-pico.uf2`, or firmware/smlmicro-0.1-dev-microbit.hex.")
+    put("firmware/smlmicro-0.1-dev-microbit.hex", "")
+    assert_equal ["docs/a.md names smlmicro-0.1-pico.uf2, which is not in firmware/"], Findings.firmware_named(@tree)
   end
 
   def test_libraries_from_elsewhere
@@ -130,11 +147,155 @@ class TestArchive < Minitest::Test
   end
 
   def test_notices
-    text = Notices.text(Archive::ROOT, Archive::PARTS)
+    text = Notices.text(Archive::ROOT, Parts::ALL.to_h { [_1, _1.where + %w[firmware/x]] })
     ["Stanislav Sedov", "Sun Microsystems", "Ulf Adams", "libusb\n  in:      lib/", "otoml\n"].each { assert_includes text, _1 }
 
     put("LICENSE", "")
     put("basis/a.sml", "(* Copyright somebody *)")
-    assert_raises(Refused) { Notices.text(@tree, []) }
+    assert_raises(Refused) { Notices.text(@tree, {}) }
+  end
+
+  GNU = <<~MAP
+    Archive member included to satisfy reference by file (symbol)
+
+    lib/libz.a(unused.c.obj)      (--whole-archive)
+
+    Linker script and memory map
+
+    LOAD lib/libz.a
+    text            0x00001000       0x60
+     *(.text)
+     .text.a_long_name_that_takes_a_line
+                    0x00001000       0x20 lib/libz.a(used.c.obj)
+                    0x00001000                a_long_name_that_takes_a_line
+     .text.none     0x00001020        0x0 lib/libz.a(empty.c.obj)
+     .text          0x00001020       0x40 /tools/lib/libgcc.a(_divdi3.o)
+     *fill*         0x00001060        0x4
+
+    .debug_info     0x00000000       0x99
+     .debug_info    0x00000000       0x99 lib/libz.a(debug_only.c.obj)
+  MAP
+  LLD = <<~MAP
+         VMA      LMA     Size Align Out     In      Symbol
+    10000000 10000000       60     4 .text
+    10000000 10000000       20     4         lib/libz.a(used.c.obj):(.text.one)
+    10000000 10000000       20     1                 one
+    10000020 10000020        0     4         lib/libz.a(empty.c.obj):(.text)
+    10000020 10000020       10     4         main.c.obj:(.text.main)
+    10000030 10000030        4     1         <internal>:(.bss)
+           0        0       99     1 .debug_info
+           0        0       99     1         lib/libz.a(debug_only.c.obj):(.debug_info)
+  MAP
+
+  def test_what_a_map_says_that_a_firmware_has
+    assert_equal ["lib/libz.a(used.c.obj)", "/tools/lib/libgcc.a(_divdi3.o)"], Linked.objects(GNU)
+    assert_equal ["lib/libz.a(used.c.obj)", "main.c.obj"], Linked.objects(LLD)
+    assert_raises(Refused) { Linked.objects("something else\n") }
+  end
+
+  # A firmware built by ninja in @work/build of one source of each of the pinned directories,
+  # with its map.
+  def firmware(sources)
+    build = File.join(@work, "build")
+    objects = sources.map { |path, text| put("../external/#{path}", text) && "#{File.basename(path)}.obj" }
+    rules = "rule cc\n  command = echo '$out: $in' > $out.d && cp $in $out\n  depfile = $out.d\n  deps = gcc\n" \
+            "rule ar\n  command = cat $in > $out\n"
+    steps = sources.keys.zip(objects).map { |path, object| "build #{object}: cc ../external/#{path}\n" }
+    FileUtils.mkdir_p(build)
+    File.write(File.join(build, "build.ninja"), "#{rules}#{steps.join}build libz.a: ar #{objects.join(' ')}\n")
+    assert system("ninja", "-C", build, out: File::NULL)
+    rows = objects.map { " .text  0x00001000  0x20 libz.a(#{_1})\n" }
+    File.write(File.join(build, "map"), "Linker script and memory map\ntext  0x0  0x20\n#{rows.join}")
+    File.join(build, "map")
+  end
+
+  def parts_of(map)
+    places = { File.join(@work, "external/zephyr") => "zephyr", File.join(@work, "external/ours") => "ours",
+               File.join(@work, "build") => "built" }
+    places.each_key { FileUtils.mkdir_p(_1) }
+    zephyr = Parts::ALL.find { _1.id == "zephyr" }
+    [FirmwareParts.new({ "a.hex" => map }, places, [zephyr]), zephyr]
+  end
+
+  APACHE = "/*\n * Copyright (c) 2020 Ada\n *\n * SPDX-License-Identifier: Apache-2.0\n */\n"
+  GRANT = "Redistribution and use in source and binary forms"
+  BESIDE = "// Copyright (c) 2021 Grace\n// #{GRANT} is as you like.\nint x;\n"
+  OURS = "/* Copyright (c) 2026 Stanislav Sedov\n * SPDX-License-Identifier: BSD-2-Clause */\n"
+
+  def test_the_notices_of_what_a_firmware_is_linked_from
+    found, zephyr = parts_of(firmware("zephyr/a.c" => APACHE, "zephyr/b.c" => BESIDE, "ours/c.c" => OURS))
+    assert_empty found.findings
+    assert_equal ["a.hex"], found.firmwares(zephyr)
+    assert_equal ["Apache-2.0"], found.names
+    assert_match(/Files under Apache-2.0.*Copyright \(c\) 2020 Ada\n.*2021 Grace\nRedistribution and use .* as you like/m, found.notices(zephyr))
+  end
+
+  def test_a_source_that_no_part_has
+    found, = parts_of(firmware("zephyr/a.c" => APACHE, "elsewhere/b.c" => APACHE))
+    assert_match(%r{\Aa.hex is made from \S+/elsewhere/b.c, whose notice}, found.findings.fetch(0))
+    assert_equal 1, found.findings.size
+  end
+
+  def test_a_license_that_no_firmware_may_have
+    found, = parts_of(firmware("zephyr/a.c" => APACHE.sub("Apache-2.0", "GPL-2.0-only"),
+                               "zephyr/b.c" => APACHE.sub("Apache-2.0", "GPL-2.0-only OR MIT"),
+                               "zephyr/c.c" => APACHE.sub("Apache-2.0", "Apache-2.0 WITH LLVM-exception")))
+    assert_equal ["a file of Zephyr is under GPL-2.0-only, which no firmware may have"], found.findings
+    assert_equal %w[Apache-2.0 MIT], found.names
+  end
+
+  def test_a_license_in_words_that_are_not_known
+    gpl = "/* Copyright (C) 2020 Ada\n * under the terms of the GNU General Public License version 2 */\n"
+    found, = parts_of(firmware("zephyr/a.c" => gpl, "zephyr/b.c" => "/* Copyright 2020 Grace */\n"))
+    assert_match(/\Aa file of Zephyr has terms that are not known here: .*GNU General/, found.findings.fetch(0))
+    assert_equal 1, found.findings.size
+    others = ["For non-commercial use only.", "#{GRANT} if all advertising materials say so."]
+    others.each do |terms|
+      found, = parts_of(firmware("zephyr/a.c" => "/* Copyright 2020 Ada. #{terms} */\n"))
+      assert_equal 1, found.findings.size, terms
+    end
+  end
+
+  def test_what_a_notice_says_of_its_holders
+    held = ["Copyright (c) 1991, 1993\n * The Regents of the University\n *\n * Permission is hereby", "(c) 2011 Ada", "copyright 2012 by Grace"]
+    held.each_with_index { |text, i| put("#{i}.h", "/* #{text}\n * SPDX-License-Identifier: MIT */\n") }
+    notices = SourceNotices.new(held.each_index.map { File.join(@tree, "#{_1}.h") })
+    assert_equal ["(c) 2011 Ada", "Copyright (c) 1991, 1993 The Regents of the University", "copyright 2012 by Grace"], notices.holders("MIT")
+  end
+
+  # A firmware with a file that its build made, which stands for what that was made from.
+  def test_a_file_that_the_build_made_of_a_source
+    map = firmware("zephyr/a.c" => APACHE, "elsewhere/b.S" => BESIDE)
+    build = File.dirname(map)
+    File.write(File.join(build, "c.c"), "")
+    File.open(File.join(build, "build.ninja"), "a") do |file|
+      file.write("build made.bin: ar b.S.obj\nrule embeds\n  command = echo '$out: c.c made.bin' > $out.d && cp $in $out\n" \
+                 "  depfile = $out.d\n  deps = gcc\nbuild c.obj: embeds c.c | made.bin\n")
+    end
+    assert system("ninja", "-C", build, out: File::NULL)
+    File.write(map, File.read(map).sub("libz.a(b.S.obj)", "c.obj"))
+    found, = parts_of(map)
+    assert_equal %w[built/c.c elsewhere/b.S], found.findings.map { _1[%r{from (\S+),}, 1].delete_prefix("#{@work}/external/") }.sort
+  end
+
+  def test_the_notice_of_another_in_a_source_of_ours
+    found, = parts_of(firmware("ours/a.c" => OURS, "ours/b.c" => BESIDE))
+    assert_equal ["a source of ours in a firmware has the notice of another: Copyright (c) 2021 Grace"], found.findings
+  end
+
+  def test_an_object_that_no_build_accounts_for
+    map = firmware("zephyr/a.c" => APACHE)
+    File.write(map, File.read(map).sub("a.c.obj", "other.c.obj"))
+    assert_raises(Refused) { Linked.new(map) }
+  end
+
+  def test_the_linux_device_rule
+    tables = %w[usb_devices.h serial_ports.c].map { File.read(File.join(DeviceRule::TABLES, _1)) }
+    lines = DeviceRule.text(*tables).lines
+    assert_equal 4, lines.grep(/\ASUBSYSTEM=="usb".*TAG\+="uaccess"$/).size
+    assert_equal tables.last.scan("{ .vendor =").size + 2, lines.grep(/\ASUBSYSTEM=="tty".*ID_MM_DEVICE_IGNORE/).size
+    assert_equal 1, lines.grep(/"0d28".*"0204"/).size
+    assert_raises(Refused) { DeviceRule.text(tables.first, "") }
+    assert_raises(Refused) { DeviceRule.text("", tables.last) }
   end
 end

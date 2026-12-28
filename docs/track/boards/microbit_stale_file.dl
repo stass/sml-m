@@ -5,4 +5,5 @@ item(id: :microbit_stale_file, title: "A micro:bit V2 firmware that fails to bui
     then. make ends with an error, and the file that a person drags is the old one.
   """).
   tag(name: :tooling).
+  closed(as: :done, note: "The recipe takes the file away before it builds, as the other boards' do.").
 }

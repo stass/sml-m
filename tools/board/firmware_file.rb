@@ -14,7 +14,8 @@
 # shares no code with picotool, finds the firmware's bytes, erased bytes over the
 # header's unit of the app slot, zero bytes up to the end of each sector, and
 # nothing else. The files that DIR held before go first, so it never holds one
-# that this run did not make.
+# that this run did not make. DIR/MAPS then has a line for each: its name, a tab, and
+# the linker's map of its firmware, which says what is in it.
 #
 # So a file has no page for any address first, by which picotool can help the
 # loader of an RP2350 of revision A2 over a flash that holds a partition table
@@ -65,6 +66,7 @@ module FirmwareFile
   END_MARK = 0x0AB16F30
   FLASH = (0x10000000...0x10800000)
   SECONDS = 20
+  MAPS = "MAPS"
 
   Refused = Class.new(StandardError)
 
@@ -136,11 +138,16 @@ module FirmwareFile
     elf.segments.select { _1.filesz.positive? }.map { [_1.paddr, flash[_1.paddr - FLASH.begin, _1.filesz]] }
   end
 
+  # The release and the board that an identity line states.
+  def identity(line)
+    line.match(/\Asmlmicro \h{8} (\d+(?:\.\d+)+(?:-dev)?) ([ -~]+)\n/)&.captures or
+      raise Refused, "the firmware's identity line has no version such as 0.1 or 0.1-dev: #{TargetText.new(line[/\A.*/])}"
+  end
+
   # The release and the board's word in the file's name, from the identity line. The
   # board is one of the chip: another chip's firmware would get the wrong family.
   def release_and_board(line, chip)
-    release, board = line.match(/\Asmlmicro \h{8} (\d+(?:\.\d+)+(?:-dev)?) ([ -~]+)\n/)&.captures
-    release or raise Refused, "the firmware's identity line has no version such as 0.1 or 0.1-dev: #{TargetText.new(line[/\A.*/])}"
+    release, board = identity(line)
     *, boards = CHIPS.fetch(chip)
     word = boards[board] or raise Refused, "the firmware names no board of the #{chip.upcase} that has a file"
     [release, word]
@@ -171,6 +178,11 @@ module FirmwareFile
     to
   end
 
+  # Writes the list of the maps for the files at paths, each with its map.
+  def list(out, maps)
+    File.write(File.join(out, MAPS), maps.map { |path, map| "#{File.basename(path)}\t#{File.expand_path(map)}\n" }.join)
+  end
+
   def main(argv)
     options = {}
     OptionParser.new { |o| %i[chip picotool slot out].each { |name| o.on("--#{name} VALUE") { options[name] = _1 } } }.parse!(argv)
@@ -179,12 +191,14 @@ module FirmwareFile
 
     out = options[:out]
     FileUtils.mkdir_p(out)
-    FileUtils.rm_f(Dir.glob("smlmicro-*.uf2", base: out).map { File.join(out, _1) })
+    FileUtils.rm_f([MAPS, *Dir.glob("smlmicro-*.uf2", base: out)].map { File.join(out, _1) })
     raise Refused, "picotool is older than #{Rp2040Host::FLOOR.join('.')}" unless
       Rp2040Host.version_fits?(picotool(options[:picotool], "version"))
 
     slot = AppSlot.new(File.read(options[:slot]), chip: CHIPS.fetch(options[:chip])[2])
-    argv.each { |path| make(options[:picotool], path, slot, out, options[:chip]).then { puts "#{_1}: #{File.size(_1)} bytes" } }
+    made = argv.to_h { |path| [make(options[:picotool], path, slot, out, options[:chip]), "#{path}.map"] }
+    made.each_key { puts "#{_1}: #{File.size(_1)} bytes" }
+    list(out, made)
     0
   rescue Refused, ElfImage::Malformed, ToolRun::Unreaped, SystemCallError => e
     warn "firmware_file.rb: #{e.message}"

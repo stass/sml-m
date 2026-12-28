@@ -16,9 +16,12 @@ module Findings
   UF2_BLOCK = 512
   UF2_HEAD = 32
   UF2_BYTES = 256
+  # The data of a line of a HEX file: behind its length, address and type, before its sum.
+  HEX_DATA = /^:\h{6}00(\h*)\h\h\s*$/
   # The ways a page names another file: a link, a link's address on a line of its
   # own, and the HTML of a link or a picture.
   LINKS = [/\]\(([^)#\s]+)/, /^ *\[[^\]]+\]: *([^#\s]+)/, /(?:href|src)="([^"#]+)"/].freeze
+  FIRMWARE = /smlmicro-\d[\w.-]*\.(?:uf2|hex)\b/
   # In dune's description, a part of the compiler: its names, the packages that it
   # is linked with, and the parts.
   STANZA = /\(names\s+\(([^)]*)\)\).*?\(external_deps\s+(\(.*?\))\)\s+\(internal_deps\s+(\(.*?\))\)\)/m
@@ -37,13 +40,15 @@ module Findings
     end
   end
 
-  # A file's bytes; those of a UF2 file are what its blocks bring to the board, one
-  # after the other, since a text can go on from one block to the next.
+  # A file's bytes; those of a UF2 or a HEX file are what its blocks or lines bring to the
+  # board, one after the other, since a text can go on from one to the next.
   def held(path)
     bytes = File.binread(path)
-    return bytes unless path.end_with?(".uf2")
-
-    (0...bytes.bytesize).step(UF2_BLOCK).map { bytes.byteslice(_1 + UF2_HEAD, UF2_BYTES) }.join
+    case File.extname(path)
+    when ".uf2" then (0...bytes.bytesize).step(UF2_BLOCK).map { bytes.byteslice(_1 + UF2_HEAD, UF2_BYTES) }.join
+    when ".hex" then [bytes.scan(HEX_DATA).join].pack("H*")
+    else bytes
+    end
   end
 
   # The links of the pages to files that the archive does not have.
@@ -59,19 +64,33 @@ module Findings
     end
   end
 
+  # The files of a firmware that a page names and the archive does not have, as after a
+  # release's change of their names.
+  def firmware_named(tree)
+    files(tree).grep(/\.md\z/).flat_map do |name|
+      named = File.read(File.join(tree, name)).scan(FIRMWARE).uniq
+      named.reject { within?(tree, File.join("firmware", _1)) }.map { "#{name} names #{_1}, which is not in firmware/" }
+    end
+  end
+
   # The packages that program is linked with by dune's description, itself or through a
-  # part of ours, and that known does not have.  dune leaves out a part that is linked
-  # with nothing, and does not say what a package itself is linked with.
-  def packages(description, program, known)
+  # part of ours.  dune leaves out a part that is linked with nothing, and does not say
+  # what a package itself brings with it.
+  def packages(description, program)
     parts = description.scan(STANZA).each_with_object(Hash.new([[], []])) do |(names, *linked), all|
       names.split.each { |name| all[name] = linked.map { |text| text.scan(/\(([^\s()]+) required\)/).flatten } }
     end
-    return ["dune does not describe #{program}"] unless parts.key?(program)
+    raise Refused, "dune does not describe #{program}" unless parts.key?(program)
 
     seen = [program]
     seen.each { |name| seen.concat(parts[name].last - seen) }
-    (seen.flat_map { parts[_1].first }.uniq - known)
-      .map { "#{program} is linked with #{_1}, whose notice the archive does not have" }
+    seen.flat_map { parts[_1].first }.uniq
+  end
+
+  # The packages that program is linked with, those that others bring among them, and that
+  # no notice covers.
+  def unnoticed(program, packages, known)
+    (packages - known).map { "#{program} is linked with #{_1}, whose notice the archive does not have" }
   end
 
   # Of a program or a library: what it loads from elsewhere, and that it was built for
