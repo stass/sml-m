@@ -46,7 +46,7 @@ static const smlm_spi_part_t *attached[PARTS];
 static uint32_t attachments;
 
 static void
-attach(const smlm_spi_part_t *part)
+attach(smlm_spi_part_t *part)
 {
 	if (attachments < PARTS)
 		attached[attachments] = part;

@@ -27,6 +27,12 @@ item(id: :spi_rp2040_memory, title: "An SPI bus does not fit under the RP2040's 
     bytes above the floor (link map, commit 1c683ca7e); the strips' frames, 2,060 bytes, lie in
     the arena since, which is 169,880 bytes on that board, 2,968 above the floor. W2.6 raised what is
     left to a program by 3,376 bytes, but the arena by 240 alone, since the record of what is
-    bound lay in the arena already. W1.5 measures.
+    bound lay in the arena already. The links with the bus
+    in the table say (bytes that a program which names no device has, before and after): KB2040
+    and Feather DVI 167,872 and 166,952; Pico and Pico W 167,920 and 167,024; Pico 2
+    444,072 and 443,160; Interstate 75 W, which has no bus, 446,416 and 446,400, by the feed's
+    question to a bus that is not there. The engine's tables are 680 in each. The arena is
+    167,632 bytes on the KB2040, 720 above the floor of 163 KiB, which stays.
   """).
+  closed(as: :done, note: "The bus is in the boards' tables under the promise of 163 KiB; the figures stand in the body.").
 }

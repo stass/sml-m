@@ -1,0 +1,20 @@
+item(id: :spi_owed_on_boards, title: "The SPI bus of the RP2040 and the RP2350 has run on a host's model alone", severity: :medium) {
+  tag(name: :tooling).
+  body(text: """
+    The host's cases hold the driver to every rule of the kind over a model of the controller and
+    of the DMA (rp2_spi_bus). On boards nothing has run. Built and link-checked, for a Pico:
+    (a) rp2040_spi_bus, in the board suite, with nothing wired: the select's times and the bytes
+    sent, sampled from the pads; a room each way at 100 kHz in each mode; a thousand rooms
+    at the fastest clock in each mode, alone and while five other channels of the DMA copy a
+    peripheral's register without a pause; an exchange that outlasts its engine.
+    (b) rp2040_seed_turn_never_reports, in the suite too: the feed forces the reset a second
+    behind the start of a turn that is never reported.
+    (c) rp2040_spi_wire, in no suite, since it needs a wire from GP19 to GP16.
+    The driver sends zeros while a reply comes in, so a loop or a wire shows that every byte
+    of a reply came in and was zero, and not that bytes of a mixed pattern keep their order; a part
+    shows that. Owed beside the three: an MCP3008 with a knob, with examples/dial; two parts of
+    one bus held in two apps; the same test on a Pico 2, on both of its cores, which has no
+    build of it; and the KB2040's and the Feather's pads, whose roles are checked against the
+    chip's table when the board's file is compiled.
+    """).
+}

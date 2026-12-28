@@ -42,8 +42,9 @@ What is not there yet:
 
 - a release or a download: you build `smlm` and the firmware from this
   repository;
-- serial lines and SPI on any board, and I2C on any board but the micro:bit V2
-  and those with an RP2040;
+- serial lines on any board without an RP2040 or an RP2350, SPI on any but the
+  Pico, the Pico 2, the KB2040 and the Feather RP2040 DVI, and I2C on any without
+  either chip but the micro:bit V2;
 - printing, files, storage and networks for programs;
 - a command that loads your own program onto the Alif board;
 - low-power sleep modes;
@@ -295,7 +296,7 @@ The program stays on the board and starts again whenever the board has power.
   [reading the chip's temperature](docs/language/temperature.md),
   [putting a light's colors right](docs/language/color-lights.md),
   [being told by a device](docs/language/watching.md),
-  [parts on an SPI bus](docs/language/spi.md), which no board has yet, and
+  [parts on an SPI bus](docs/language/spi.md), on the RP2040's boards and the Pico 2, and
   [what a pin does when the app ends](docs/language/devices.md).
 - [docs/implementation-plan.md](docs/implementation-plan.md): milestones,
   work items, design gates and the working method.

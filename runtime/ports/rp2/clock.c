@@ -24,10 +24,10 @@
  *
  * The engine pointer is the only one the port hands to a handler, set
  * before the alarm's line is enabled and cleared only after every line but
- * the console's, the color LEDs', the I2C bus's and the UARTs' is disabled, so a handler
+ * the console's, the color LEDs', the two buses' and the UARTs' is disabled, so a handler
  * that loads it finds the engine or null, never a stale one.  The handlers of
  * those lines reach no engine, and the lines stay on.  A generator's handler and its
- * DMA channel use the arena, the place of the strip whose frame is out, and the bus's
+ * DMA channel use the arena, the place of the strip whose frame is out, and a bus's
  * read and write the storage of its parts, which lies there too, as do the bytes that a
  * UART sends.  Each has its line on for as long as it may.  A panel's DMA channels read
  * its place for as long as its list is sent, whatever lines are on.  So an arena serves
@@ -54,11 +54,15 @@
 #define GENERATOR_LINES							\
 	(SMLM_CORE_LINE_SET(PIO0_IRQ_0) | SMLM_CORE_LINE_SET(PIO0_IRQ_1))
 
-/* The I2C bus's and the serial lines': their alarm, the controllers and the UARTs. */
+/*
+ * The buses' and the serial lines': their alarm, the I2C controllers, the UARTs, and the
+ * DMA's line that is the SPI bus's.
+ */
 #define DRIVER_LINES							\
 	(SMLM_CORE_LINE_SET(SMLM_RP2_ALARM_LINE(SMLM_RP2_ALARM_SHARED)) | \
 	SMLM_CORE_LINE_SET(I2C0_IRQ) | SMLM_CORE_LINE_SET(I2C1_IRQ) |	\
-	SMLM_CORE_LINE_SET(UART0_IRQ) | SMLM_CORE_LINE_SET(UART1_IRQ))
+	SMLM_CORE_LINE_SET(UART0_IRQ) | SMLM_CORE_LINE_SET(UART1_IRQ) |	\
+	SMLM_CORE_LINE_SET(DMA_IRQ_1))
 
 /* The alarms' lines. */
 #define ALARM_LINES							\
@@ -255,8 +259,8 @@ smlm_rp2_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 
 /*
  * Disables every line but the console's and those whose handlers reach no engine: the
- * color LEDs' generators', the I2C bus's and the UARTs'.  So no handler that could reach
- * the engine starts any more, though the bus's may still be at a part's room in its
+ * color LEDs' generators', the buses' and the UARTs'.  So no handler that could reach
+ * the engine starts any more, though a bus's may still be at a part's room in its
  * arena, and a UART's at the bytes that it sends.
  *
  * The rest ends here: what the serial lines receive, the loads of the PWM slices, the

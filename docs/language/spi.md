@@ -5,11 +5,11 @@ takes four lines beside power and ground: a clock, data out of the board, data i
 board, and a **select** line. All parts share the first three. Each part has a select line
 of its own, and it listens only while that line is low.
 
-**No board has an SPI bus yet.** So you cannot run a program of this page on any board,
-and `smlm` cannot run one on your computer. A board that you load one on refuses it, and
-says that it has no SPI bus. What works today: `smlmc` builds the program, and it has been
-tested on a computer against a stand-in for the part. Nobody has tried a real part. The
-page tells you what to wire and write once a board has the bus.
+**Four boards have an SPI bus**: the Raspberry Pi Pico (and Pico W), the Raspberry Pi
+Pico 2, the Adafruit KB2040 and the Adafruit Feather RP2040 DVI. Any other board refuses a
+program of this page and says that it has no SPI bus, and `smlm` cannot run one on your
+computer. The board's part has been tested on a computer against a stand-in for the chip.
+Nobody has tried it on a board or with a real part yet.
 
 [`examples/dial`](../../examples/dial/dial.sml) reads a knob through an MCP3008, a
 converter that turns a voltage into a number, and makes an LED as bright as the knob is
@@ -37,9 +37,15 @@ close to the chip. Wire the LED from `GP15` through its resistor to GND, with th
 leg towards `GP15`. `GP15` and `GP17` are pin names of a Raspberry Pi Pico. On another
 board, use the names that are printed on it.
 
-Which three pins are the clock and the two data lines, a board says when it has an SPI bus.
-None does yet, so this page cannot name them. Parts name their pins from their own side, so
-the part's "in" goes to the board's "out".
+The clock and the two data lines are three fixed pins of the board:
+
+| Board | Clock | Data out of the board | Data into the board |
+|---|---|---|---|
+| Raspberry Pi Pico, Pico W and Pico 2 | `GP18` | `GP19` | `GP16` |
+| Adafruit KB2040 | `SCK` | `MOSI` | `MISO` |
+| Adafruit Feather RP2040 DVI | `SCK` | `MO` | `MI` |
+
+Parts name their pins from their own side, so the part's "in" goes to the board's "out".
 
 **Use 3.3 V, never 5 V.** The MCP3008 runs on either, but fed with 5 V it drives its data
 line to 5 V, which a 3.3 V board does not bear.
@@ -66,8 +72,8 @@ led = "GP15"
 
 `rate` is a ceiling: the board takes the fastest clock that it can make and that is not above
 it. Use a lower one if long wires give wrong bytes. A board also has a slowest clock, and
-refuses a line below it: the bus planned for the RP2040's boards goes down to 100 kHz (write
-`rate = 100000`). An MCP3008 bears 1.35 MHz at 2.7 V and
+refuses a line below it: 100 kHz on these boards (write `rate = 100000`). The fastest that
+they make is 15.6 MHz, or 18.75 MHz on the Pico 2, whatever a line states. An MCP3008 bears 1.35 MHz at 2.7 V and
 3.6 MHz at 5 V, and it works in mode 0 and in mode 3, so the line above needs neither key.
 
 Two parts are two lines with `at = "SPI"` and two select pins. Each keeps its own `rate` and
@@ -133,8 +139,8 @@ waiting never starts.
 `count` may be 0, to only send, and `write` may send nothing, to only read.
 
 One exchange carries at most as many bytes as the bus has **room** for, in each direction.
-The room is a figure of the board. The bus that is planned for the RP2040's boards has a room
-of 256 bytes and takes three parts. A part takes 320 bytes of your program's memory there.
+The room is a figure of the board. On these boards it is 256 bytes, and the bus takes three
+parts. A part takes 320 bytes of your program's memory.
 Only the parts that your program names take memory: a program without SPI gives none of its
 memory to parts. What is longer than the room goes in several exchanges.
 

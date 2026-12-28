@@ -109,6 +109,58 @@ foreach(seed IN ITEMS REPLIES_OVERRUN STOP_UNBOUNDED ANY_STOP CLOCKED_ON
 	set_tests_properties(rp2_i2c_bus_seed_${name} PROPERTIES WILL_FAIL ON)
 endforeach()
 
+# The controller of the SPI bus over a model of its hardware, with the cases of every SPI
+# driver.  Each seed, whose test or breach on the wire it names, is a fault: a line's clock
+# above the fastest of the entry, by which bytes are lost and an exchange never reports; a
+# clock above the line's; a select that falls at once behind the last one's rise, clocks at
+# once behind that, and a select that rises within the last clock; a reply of which the
+# last byte never came; what arrived last sent out in the place of zeros; an interrupt too
+# many; a channel that was halted taken for one that is through; the bus's pads taken
+# before every select is high; and a turn that ended and grows old.
+function(smlm_rp2_spi_test name)
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_spi_bus.c
+	    ${CMAKE_CURRENT_LIST_DIR}/spi.c ${CMAKE_CURRENT_LIST_DIR}/spi_model.c
+	    ${PROJECT_SOURCE_DIR}/test/spi_cases.c ${PROJECT_SOURCE_DIR}/test/spi_wire.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_LIST_DIR}/spi_model.h)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
+	    smlm_bus smlm_run_lines)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_rp2_spi_test(rp2_spi_bus)
+foreach(seed_case IN ITEMS "SMLM_SPI_SEED_ANY_RATE:FAIL test_none_lost"
+    "SMLM_RP2_SEED_RATE_ABOVE:FAIL test_clocks"
+    "SMLM_RP2_SEED_FALLS_AT_ONCE:SPI_FALLS_SOON"
+    "SMLM_RP2_SEED_CLOCKED_AT_ONCE:SPI_CLOCKED_SOON"
+    "SMLM_RP2_SEED_LAST_CLOCK_CUT:SPI_RISES_SOON"
+    "SMLM_RP2_SEED_ONE_BYTE_SHORT:[0-9]* exchange_and_answer"
+    "SMLM_RP2_SEED_SPARE_KEPT:[0-9]* exchange_and_answer"
+    "SMLM_RP2_SEED_ONE_INTERRUPT_MORE:FAIL test_interrupts"
+    "SMLM_RP2_SEED_HALT_REPORTED:FAIL test_halted"
+    "SMLM_RP2_SEED_CLAIMED_FIRST:the bus's pads are taken"
+    "SMLM_RP2_SEED_ENDED_TURN_STANDS:FAIL test_turn_stands")
+	string(REPLACE ":" ";" seed_case ${seed_case})
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 caught)
+	string(REGEX REPLACE "^.*_SEED_" "rp2_spi_bus_seed_" name ${seed})
+	string(TOLOWER ${name} name)
+	smlm_rp2_spi_test(${name} ${seed})
+	set_tests_properties(${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "${caught}")
+endforeach()
+
+# A pad in the role that it has not.
+add_test(NAME rp2_wrong_role_refused COMMAND ${CMAKE_COMMAND}
+    "-DCOMMAND=${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only|-I${CMAKE_CURRENT_LIST_DIR}|-I${CMAKE_CURRENT_LIST_DIR}/rp2040|-I${PROJECT_SOURCE_DIR}/ports/pins|-I${PROJECT_SOURCE_DIR}/ports/bus|-I${PROJECT_SOURCE_DIR}/ports/serial|-I${PROJECT_SOURCE_DIR}/include|-I${SMLM_KINDS}"
+    -DSOURCE=${CMAKE_CURRENT_LIST_DIR}/seed_wrong_role.c
+    "-DEXPECT=the role that the chip gives the pad"
+    -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
+
 # The recorder of timed pulses over a model of its part of the chip, which executes the
 # driver's own program for the state machines.  Its seeds: a pulse that is short; a look
 # that comes late, one before the pad can have fallen, and one behind the turn's time;

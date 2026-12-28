@@ -184,12 +184,14 @@ target_link_options(smlm_rp2_console INTERFACE
 
 smlm_need_kinds("the tables of the port's boards")
 
-# The I2C bus and the serial lines, whose code runs in the time of their exchanges and
+# The two buses and the serial lines, whose code runs in the time of their exchanges and
 # in no loop, with the alarm that they share.  They are compiled for the least size, but
 # with no function of the compiler's own making, whose calls no line of the stack
 # bound's targets could name.
-set(smlm_rp2_waiting i2c.c shared_alarm.c uart.c ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
+set(smlm_rp2_waiting i2c.c shared_alarm.c spi.c uart.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
     ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
 set_source_files_properties(${smlm_rp2_waiting} PROPERTIES
     COMPILE_OPTIONS "-Oz;-mno-outline")
@@ -576,6 +578,15 @@ smlm_rp2040_port_test(serial_wire "test_serial_line.c;board_pico.c" engine
 set_target_properties(rp2040_serial_line rp2040_serial_wire PROPERTIES
     SMLM_ARENA_BYTES 98304)
 
+# The SPI bus of the Pico: with nothing wired, and over a wire from GP19 to GP16; and a seed
+# whose turn is never reported, by which the port's feed forces the reset.
+smlm_rp2040_port_test(spi_bus "test_spi_pads.c;board_pico.c" engine)
+smlm_rp2040_port_test(spi_wire "test_spi_pads.c;board_pico.c" engine SMLM_RP2_SPI_WIRE)
+smlm_rp2040_port_test(seed_turn_never_reports "test_spi_pads.c;board_pico.c;spi.c" engine
+    SMLM_RP2_SEED_TURN_NEVER_REPORTS)
+set_target_properties(rp2040_spi_bus rp2040_spi_wire rp2040_seed_turn_never_reports
+    PROPERTIES SMLM_ARENA_BYTES 98304)
+
 # The float vectors through the runtime's own steps, with its seed.
 include(${PROJECT_SOURCE_DIR}/ports/arm-m/float_steps.cmake)
 smlm_rp2040_port_test(float_steps "${smlm_float_step_sources}" engine)
@@ -706,7 +717,7 @@ smlm_rp2_figures(rp2040_ready)
 smlm_rp2_figures(rp2040_ready_feather_dvi)
 smlm_rp2_figures(rp2040_ready_pico BOARDS smlm_board smlm_board_pico_w)
 smlm_rp2_figures_without(board_kb2040.c "KB2040" pins inputs pwm analog color_leds
-    i2c serial)
+    i2c serial spi)
 # A driver with a room of its own, which the figures refuse though the arena keeps its
 # floor.
 smlm_rp2_ready_for_check(rp2040_ready_seed_static_room engine

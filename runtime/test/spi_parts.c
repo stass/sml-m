@@ -74,7 +74,7 @@ on_wire(const smlm_spi_part_t *part)
 }
 
 static void
-attach(const smlm_spi_part_t *part)
+attach(smlm_spi_part_t *part)
 {
 	smlm_spi_wire_select(&wire, on_wire(part), true, hardware.now);
 }

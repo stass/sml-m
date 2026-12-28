@@ -90,4 +90,15 @@
 #define	SMLM_RP2_WRITER_ENTRY(id, printed, pad)
 #endif
 
+#ifdef SMLM_WITHOUT_SPI
+#undef SMLM_RP2_SPI_PADS
+#undef SMLM_RP2_SPI_NUMBER
+#undef SMLM_RP2_SPI_UNIT
+#undef SMLM_RP2_SPI_ENTRY
+#define	SMLM_RP2_SPI_PADS(clock, out, in)	static_assert(true)
+#define	SMLM_RP2_SPI_NUMBER(clock, out, in)
+#define	SMLM_RP2_SPI_UNIT(clock, out, in)
+#define	SMLM_RP2_SPI_ENTRY(clock, out, in)
+#endif
+
 #include SMLM_BOARD_FILE

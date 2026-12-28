@@ -25,7 +25,9 @@
 /*
  * A part as its line in the project file states it.  A start is handed its
  * client, which is its first member.  The client's part is the select pad's
- * entry, by its place in the board's table; its bytes are the room.
+ * entry, by its place in the board's table; its bytes are the room.  The controller's
+ * attach may write what its start needs over the rate, the mode and the client's part,
+ * which nothing else reads behind it.
  */
 typedef struct smlm_spi_part {
 	smlm_bus_client_t	client;
@@ -47,7 +49,7 @@ typedef struct smlm_spi_part {
  */
 typedef struct smlm_spi_bus {
 	smlm_bus_t	*unit;
-	void		(*attach)(const smlm_spi_part_t *part);
+	void		(*attach)(smlm_spi_part_t *part);
 	uint32_t	 room;
 	uint32_t	 fastest;
 } smlm_spi_bus_t;

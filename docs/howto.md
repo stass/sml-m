@@ -34,7 +34,7 @@ M0 in progress (repo + skeletons). Today:
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
-* SPI (design 38, plan W1; no controller yet, no board has a bus): kind `Spi.device`
+* SPI (design 38, plan W1; on the RP2040's boards + the Pico 2: "SPI on RP2040 and RP2350" below): kind `Spi.device`
   (`basis/kinds/spi.toml`) = I2C's two operations over the bus unit (`ports/bus`), write then read; the
   controller moves the select, a required parameter of type `pad` w/ one holder.
   A transfer ends by itself: no deadline, abort, recovery or failed bus; the
@@ -44,8 +44,7 @@ M0 in progress (repo + skeletons). Today:
   stands still: no bound passes); a board's row = `SMLM_SPI_ENTRY`, its state a constant
   (`smlm_spi_bus_t`: room, fastest clock). A part = `smlm_spi_part_t` + its room, all in the
   place's storage; `client.part` = the select's entry in the board's table. Driver
-  `spi_driver.c`; the first firmware w/ it adds `open_exchange`, `open_answer`, `close_exchange`,
-  `smlm_spi_configure` (+ the controller's functions) to `arm-m/stack_targets.txt`. Cases every controller is
+  `spi_driver.c`; a further controller adds its functions to `arm-m/stack_targets.txt`. Cases every controller is
   held to: `runtime/test/spi_cases.{h,c}` over a `smlm_spi_t` of functions that play it
   (`clock`, `finish`, `fail`) + `spi_wire.{h,c}`, the lines as the parts see them: tell it
   each select + byte w/ its time in ns + the clock as set, it finds the breach (a select
@@ -58,9 +57,8 @@ M0 in progress (repo + skeletons). Today:
   page `docs/language/spi.md` holds the same program. It runs compiled in `end_to_end/desk.rb` and
   against the evaluator in `app_differential.ml` (its last argument, stopped by the host); its
   project file's requests = `test_device_table.ml` (dune sees `examples/` as data). `smlm IMAGE`
-  on a computer refuses it (`need_kind_unknown`): no board and no host has the bus. End policy `finish`. A turn that does not end = failure of the
-  firmware -> the port's feed forces the reset. RP2040 controller, fastest rate (no
-  receive overrun) + memory: design 23, "Devices" and its risks. Open owner
+  on a computer refuses it (`need_kind_unknown`): no host has the bus. End policy `finish`. A turn that does not end = failure of the
+  firmware -> the port's feed forces the reset. Open owner
   q: `spi_parts_unverified`.
 * Timed pulses (design 43, plan W3; none of the kind built): kind `Pulse.line` over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
@@ -4415,6 +4413,15 @@ Run from repo root.
   UART's line off at its end, `smlm_rp2_quiet` waits for it. Host test `rp2_uart`
   (seeds `rp2_uart_seed_*`); board firmwares `rp2040_serial_line` (UART's own loop, no
   wire), `rp2040_serial_wire` (GP0 to GP1). Example `examples/gps`; its parser on a desk: `desk.rb`.
+* **SPI on RP2040 and RP2350** (design 23 "Devices", 35): controller `ports/rp2/spi.c` (one bus per firmware) over
+  `spi_block.h` (PL022, DMA channels 5 + 6, line `DMA_IRQ_1`; host model `spi_model.{h,c}` in its place), pads +
+  entry + figures `spi_pads.h`; a `board_*.c` lists its bus once, `SPI_BUS(ROW)` (clock, out, in; a pad in the
+  wrong role does not compile). Two moves of the DMA per exchange, an interrupt each. A part's
+  `rate` holds its divisors behind the attach. `smlm_rp2_spi_stands`, asked by `smlm_rp2_feed` = the check
+  of a turn a second old. Host test `rp2_spi_bus` (model's DMA prompt, then 3 us late; seeds `rp2_spi_bus_seed_*`). Board
+  firmwares `rp2040_spi_bus` (no wire: samples the pads by a state machine), `rp2040_spi_wire` (GP19 to GP16),
+  `rp2040_seed_turn_never_reports`. The driver sends zeros while it reads, so a loop or a wire shows
+  zeros and an open in pad ones. A source that several kinds link (`bus.c`) is `firmware`'s in `driver_data.txt`.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +

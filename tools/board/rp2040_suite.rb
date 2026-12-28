@@ -49,6 +49,8 @@ module Rp2040Suite
   AFTER_A_PERIOD = (8.0..10.5)
   AFTER_A_SHORT_RUN = (11.0..14.0)
   AFTER_A_TEST = (8.0..16.0)
+  # A turn of the SPI bus is too old at a second; no period of the watchdog comes behind it.
+  AFTER_AN_OLD_TURN = (0.8..5.0)
   # The same with the tick from the ring oscillator, which no figure states.
   EARLY = (8.0..30.0)
   # The console firmware's run deadline of 30 s and then a period.
@@ -179,6 +181,8 @@ module Rp2040Suite
     plain_case("the I2C bus's times at 100 kHz", "i2c_times", outcome(:passed)),
     plain_case("the I2C bus's times at 400 kHz", "i2c_times_400", outcome(:passed)),
     plain_case("a serial line through the UART's own loop", "serial_line", outcome(:passed)),
+    plain_case("the SPI bus: its pads, the times of its rooms, and no byte lost", "spi_bus", outcome(:passed)),
+    returning_case("the SPI bus, seed: a turn that is never reported", "seed_turn_never_reports", hung_after(/\Athe bus begins\z/, AFTER_AN_OLD_TURN)),
     plain_case("the I2C bus, seed: too short a high time", "seed_short_high",
                failed_at("clock high to repeated start: too short, needed")),
     plain_case("PWM outputs, every pulse measured", "pwm", outcome(:passed)),

@@ -20,6 +20,7 @@
 #ifndef SMLM_RP2_H
 #define SMLM_RP2_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -98,13 +99,24 @@ void	smlm_rp2_i2c_irq(void);
 void	smlm_rp2_uart_0(void);
 void	smlm_rp2_uart_1(void);
 
-/* The registers that enable that interrupt for the first processor. */
+/*
+ * The SPI bus's: the end of a DMA channel (spi.c); and whether an exchange has been on
+ * the wire for a second, which none that ends ever is.  In a firmware with no such bus
+ * none has.
+ */
+void	smlm_rp2_spi_irq(void);
+bool	smlm_rp2_spi_stands(void);
+
+/* The registers that enable the GPIO bank's interrupt for the first processor. */
 #define SMLM_RP2_INPUT_REGISTERS	((SMLM_CHIP_PADS + 7) / 8)
 
 /* The timer's microseconds since reset, read race-free from its raw halves. */
 uint64_t	smlm_rp2_now_us(void);
 
-/* Reloads the watchdog unless the run deadline has passed. */
+/*
+ * Reloads the watchdog unless the run deadline has passed.  An exchange of the SPI bus
+ * that stands is the firmware's own fault, or the chip's: this then forces the reset.
+ */
 void	smlm_rp2_feed(void);
 
 /* Records a progress mark where the chip has a record, with the timer's reading. */
@@ -119,10 +131,10 @@ void	smlm_rp2_progress(uint32_t mark);
  * init_scripted does so in the caller's arenas and on its port, with the board's alarm off.
  *
  * quiesce turns off every alarm and every line but the console's and those of the
- * color LEDs' generators, of the I2C bus and of the UARTs, ends what a serial line
+ * color LEDs' generators, of the two buses and of the UARTs, ends what a serial line
  * receives, stops the panel, and gives the engine up.  quiet tells whether no alarm and
  * no line but the console's is on and the panel's DMA rests.  A generator's line turns
- * itself off once its frame is out, the bus's once an exchange that was given up is
+ * itself off once its frame is out, a bus's once an exchange that was given up is
  * off the wire, and a UART's once all that its writer had accepted has left, a room of
  * bytes at most at the line's speed; so the machine is quiet no sooner.  Until it is,
  * the arenas of the engine that was given up are still the devices', and nothing else

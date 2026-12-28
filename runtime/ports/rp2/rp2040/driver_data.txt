@@ -11,7 +11,6 @@ analog           0  analog_driver.c
 color_leds      44  board_pico.c
 color_leds      88  board_*.c
 color_leds       8  color_led.c
-i2c              0  bus.c
 i2c            108  i2c.c
 i2c              0  i2c_driver.c
 inputs           0  input.c
@@ -21,7 +20,10 @@ pwm             32  pwm.c
 pwm              0  pwm_driver.c
 serial           0  serial.c
 serial          96  uart.c
+spi             44  spi.c
+spi              0  spi_driver.c
 
+firmware         0  bus.c
 firmware       553  cdc_device.c
 firmware        12  clock.c
 firmware        40  clocks.c

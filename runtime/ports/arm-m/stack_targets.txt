@@ -81,29 +81,31 @@ darken: wire_off wire_darken panel_off panel_darken
 settle: wire_off wire_darken panel_off panel_darken
 smlm_color_led_configure: wire_off wire_darken panel_off panel_darken
 # The functions of a scoped operation (smlm_scope_t): the I2C bus's.
-open_scope: exchange_open answer_open open_take open_send
-close_scope: exchange_close smlm_bus_discard smlm_bus_taken close_take close_send discard_send
+open_scope: exchange_open answer_open open_take open_send open_exchange open_answer
+close_scope: exchange_close smlm_bus_discard smlm_bus_taken close_take close_send discard_send close_exchange
 reset_tranche: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_reset smlm_temperature_reset smlm_color_led_reset smlm_bus_reset smlm_serial_reader_reset smlm_serial_writer_reset
-configure_devices: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_temperature_configure smlm_color_led_configure smlm_rp2_i2c_configure smlm_zephyr_i2c_configure smlm_serial_reader_configure smlm_serial_writer_configure smlm_rp2_serial_reader_configure smlm_rp2_serial_writer_configure
-smlm_start: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_temperature_configure smlm_color_led_configure smlm_rp2_i2c_configure smlm_zephyr_i2c_configure smlm_serial_reader_configure smlm_serial_writer_configure smlm_rp2_serial_reader_configure smlm_rp2_serial_writer_configure
+configure_devices: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_temperature_configure smlm_color_led_configure smlm_rp2_i2c_configure smlm_zephyr_i2c_configure smlm_serial_reader_configure smlm_serial_writer_configure smlm_rp2_serial_reader_configure smlm_rp2_serial_writer_configure smlm_spi_configure
+smlm_start: smlm_pin_configure smlm_input_configure smlm_pwm_configure smlm_analog_configure smlm_temperature_configure smlm_color_led_configure smlm_rp2_i2c_configure smlm_zephyr_i2c_configure smlm_serial_reader_configure smlm_serial_writer_configure smlm_rp2_serial_reader_configure smlm_rp2_serial_writer_configure smlm_spi_configure
 smlm_reset_devices: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_reset smlm_temperature_reset smlm_color_led_reset smlm_bus_reset smlm_serial_reader_reset smlm_serial_writer_reset
 
-# The functions of an I2C bus's driver (smlm_bus_driver_t), behind the bus unit, which
-# tells a client of native code by a call that no firmware here has.
-lock: i2c_lock
-unlock: i2c_unlock
-give_turn: i2c_start
-set_alarm: i2c_alarm
-expire: i2c_abort
+# The functions of a bus's driver (smlm_bus_driver_t), I2C's and SPI's, behind the bus
+# unit, which tells a client of native code by a call that no firmware here has; and what
+# makes a part known to its SPI controller.
+smlm_spi_configure: smlm_rp2_spi_attach
+lock: i2c_lock spi_lock
+unlock: i2c_unlock spi_unlock
+give_turn: i2c_start spi_start
+set_alarm: i2c_alarm smlm_spi_no_alarm
+expire: i2c_abort smlm_spi_no_abort
 deliver:
-smlm_bus_lend_room: i2c_lock i2c_unlock
-smlm_bus_lend_reply: i2c_lock i2c_unlock
-smlm_bus_taken: i2c_lock i2c_unlock
-smlm_bus_quiet: i2c_lock i2c_unlock
-smlm_bus_accept: i2c_lock i2c_start i2c_alarm i2c_unlock
-smlm_bus_reset: i2c_lock i2c_abort i2c_alarm i2c_unlock
-smlm_bus_expired: i2c_lock i2c_abort i2c_alarm i2c_unlock
-smlm_bus_report: i2c_lock i2c_abort i2c_start i2c_alarm i2c_unlock
+smlm_bus_lend_room: i2c_lock i2c_unlock spi_lock spi_unlock
+smlm_bus_lend_reply: i2c_lock i2c_unlock spi_lock spi_unlock
+smlm_bus_taken: i2c_lock i2c_unlock spi_lock spi_unlock
+smlm_bus_quiet: i2c_lock i2c_unlock spi_lock spi_unlock
+smlm_bus_accept: i2c_lock i2c_start i2c_alarm i2c_unlock spi_lock spi_start smlm_spi_no_alarm spi_unlock
+smlm_bus_reset: i2c_lock i2c_abort i2c_alarm i2c_unlock spi_lock smlm_spi_no_abort smlm_spi_no_alarm spi_unlock
+smlm_bus_expired: i2c_lock i2c_abort i2c_alarm i2c_unlock spi_lock smlm_spi_no_abort smlm_spi_no_alarm spi_unlock
+smlm_bus_report: i2c_lock i2c_abort i2c_start i2c_alarm i2c_unlock spi_lock smlm_spi_no_abort spi_start smlm_spi_no_alarm spi_unlock
 
 # The check of a unit (smlm_unit_check_t), a board's radio's, and the function
 # that it calls back for each binding.
@@ -169,6 +171,10 @@ smlm_rp2_shared_end: i2c_block_called uart_called
 # The RP2040's test of its serial lines, which calls the driver as an engine does.
 serial_test_send: open_send close_send
 serial_test_take: open_take close_take
+
+# The RP2040's test of its SPI bus, which does so too.
+spi_test_begin: open_exchange close_exchange
+spi_test_take: open_answer smlm_bus_taken
 
 # The cases of every stream's driver (smlm_stream_case_t), as the AN547's test runs
 # them: what they call of the driver and of the test, which plays the other end.
