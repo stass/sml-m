@@ -58,6 +58,7 @@ item(id: :pulse_unmeasured, title: "The recorder of timed pulses has not met a r
     three with a copy byte by byte, 90,022 cycles, had failed by that copy alone, which held up the
     thread and the report, with every time within 1.1 us. The five seeds failed as they should on the Arm cores, and four
     of them on the RISC-V cores, where the one that never reports was not judged.
+    The runs on the RP2350: records:measurements/2026-12-28-pulse-recorder-on-the-rp2350.md@2e26d46.
     To do by hand: a resistor of 1 kOhm or so from the line's pad to ground, whose reply has
     no time. It is the one case in which the pull-up meets a load that no pad of the chip
     makes, and a pad that was held high at rest would show in it as a high stretch.
