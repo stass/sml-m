@@ -84,8 +84,9 @@ module StackBound
     # The control flow of one function, with shares, the functions of the run-time
     # library that it branches into, and, for a function whose frame is read from
     # its code, that frame.  A table branch over the table behind it (tbb, tbh from
-    # pc) is a switch, whose targets the compiler placed in the function; on
-    # Armv6-M, which has neither, the switch adds twice an entry of the table to pc.
+    # pc) is a switch, whose targets the compiler placed in the function, and so is
+    # a jump to an entry of a table of branches; on Armv6-M, which has neither, the
+    # switch adds twice an entry of the table to pc.
     Reading = Data.define(:calls, :jumps, :shares, :register, :derived_frame, :findings) do
       def flow = Flow.new(calls:, jumps:, register:, findings:)
     end
@@ -135,7 +136,7 @@ module StackBound
         when REGISTER_JUMP
           register << :jump unless insn.operands == "lr" || (derive && within?(instructions, at))
         when /\Amov/
-          register << :goto if insn.operands.match?(/\Apc,(?! lr\z)/)
+          register << :goto if insn.operands.match?(/\Apc,(?! lr\z)/) && !branch_table?(instructions, at)
         when /\A(?:ldr|add)/
           register << :jump if insn.operands.start_with?("pc,") && !insn.operands.match?(/\Apc, \[sp\], #(?:0x)?[48]\z/) &&
                                !(armv6m && switch?(instructions, at))
@@ -154,6 +155,30 @@ module StackBound
       register = instructions[index].operands[/\Apc, (r\d+)\z/, 1]
       from = instructions.first(index).reverse.find { |insn| insn.operands.start_with?("#{register},") }
       !register.nil? && from&.mnemonic == "lsls" && from.operands.match?(/\A#{register}, #{register}, #0x1\z/)
+    end
+
+    # Whether the move to pc at an index is a switch's over a table of branches:
+    # the register holds the table's address, which adr gives, plus four times the
+    # register switched on.  Each entry is read as the branch that it is.
+    def self.branch_table?(instructions, index)
+      register = instructions[index].operands[/\Apc, (r\d+)\z/, 1]
+      entry, before = last_given(instructions.first(index), register)
+      base = entry.operands[/\A#{register}, (r\d+), r\d+, lsl #(?:0x)?2\z/, 1] if entry&.mnemonic == "add.w"
+      table, = last_given(before, base) if base
+      return false unless table&.mnemonic&.match?(/\Aadr(?:\.w)?\z/)
+
+      at = (table.address + 4 & ~3) + Integer(table.operands[/#(-?\w+)\z/, 1])
+      instructions.any? { |insn| insn.address == at && insn.mnemonic == "b.w" }
+    end
+
+    # The last of the instructions that names the register, and those before it, if
+    # the register is its first operand; nil where it is another, or where a call or
+    # an instruction with a list of registers, which may write it, comes after.
+    def self.last_given(instructions, register)
+      at = instructions.rindex do |insn|
+        insn.operands.match?(/\b#{register}\b|\{/) || insn.mnemonic.match?(CALL) || insn.mnemonic.match?(REGISTER_CALL)
+      end
+      [instructions[at], instructions.first(at)] if at && instructions[at].operands.start_with?("#{register},")
     end
 
     # Whether the jump at an index of a run-time library function returns or
