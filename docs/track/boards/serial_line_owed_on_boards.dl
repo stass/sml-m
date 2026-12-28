@@ -1,13 +1,21 @@
-item(id: :serial_line_owed_on_boards, title: "The RP2040's and the RP2350's serial line has run on a host's model alone", severity: :medium) {
+item(id: :serial_line_owed_on_boards, title: "The RP2040's serial line has run on a board by the UART's own loop alone, and the RP2350's on none", severity: :medium) {
   tag(name: :tooling).
   body(text: """
-    The host's cases cover the driver over a model of the UART. On boards nothing has run:
-    the firmware rp2040_serial_line, which needs no wire and is in the board suite, passes
-    by the UART's own loop, so it proves neither a pad's function nor its pull; and
-    rp2040_serial_wire, which needs a wire from GP0 to GP1, is in no suite. The RP2350 has no
-    build of either, so its pads of the second function, as GP2 and GP3, and its two interrupt
-    lines have been checked against the headers alone. Owed: both firmwares on a Pico, the
-    second one behind a flag of the suite that says that the wire is there; and the same test
-    on a Pico 2, over the pads of both functions, on both of its cores.
+    The host's cases cover the driver over a model of the UART. On a Pico WH (RP2040) the
+    firmware rp2040_serial_line passed on 27 December 2026, built at bc1f5ce58, with nothing
+    wired: 256 bytes at 115,200 baud took 22,281 us, 22,222 by the bits; a holder that ended
+    and dropped left 33 bytes; an overrun was told once; and of 1,280 bytes at each of 9600,
+    115,200, 460,800, 921,600, 2,000,000 and 4,000,000 baud none was lost. The test alone
+    ran then, with no program and no other driver at work. The suite's log is not in the
+    records repository.
+    That loop lies inside the UART, so the run says nothing of a pad's function or its pull.
+    Owed:
+    - rp2040_serial_line once more, since the drivers' alarm and the port's quiesce have
+      changed behind bc1f5ce58;
+    - rp2040_serial_wire, over a wire from GP0 to GP1, which is in no suite: it needs a flag
+      that says that the wire is there;
+    - the same test on a Pico 2, for which there is no build of either: over the pads of both
+      functions, as GP2 and GP3, on both of its cores. Those pads and its two interrupt lines
+      have been checked against the headers alone.
     """).
 }
