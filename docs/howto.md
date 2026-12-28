@@ -4444,7 +4444,9 @@ Run from repo root.
   functions over a chip's block, nine `smlm_hub75_block_*` of `ports/pins/hub75_block.h`,
   and the port's form of a list, `hub75_list.h` (RP2350: `ports/rp2/rp2350/`; on a host
   the linked one, `runtime/test/hub75_linked/`); two frames, the order of the 65 transfers = `plane_at`,
-  a row's light = `FIRST_LIT`, `LIT`. The chip's handler -> `smlm_hub75_interrupted`; whoever
+  a row's light = `FIRST_LIT`, `LIT`. Frames + lists = the panel's place
+  (`smlm_hub75_place_t`, built at the configuration); the firmware keeps `smlm_hub75_t`, whose
+  `sent` = the place whose list the block sends, null from the holder's end or the quiesce on. The chip's handler -> `smlm_hub75_interrupted`; whoever
   runs the engine asks `smlm_hub75_look`; fatal hook = `smlm_hub75_dark`; the port's quiesce ->
   `smlm_hub75_quiesce` (stop + the end of a show that awaited its proof); board:
   `SMLM_HUB75_PANEL`, `SMLM_HUB75_ENTRY`. Tests: `runtime/test/test_hub75.c` over
@@ -4460,8 +4462,7 @@ Run from repo root.
   (`SMLM_RP2_STRIP_*` in `board.h`). The frame lies in the strip's place, in the arena
   (`smlm_rp2_place_t`: the generator's address, which finds it for every call, the head, a word
   a pixel); a generator's `out` = the place whose frame is out, null with none; a generator
-  declares `NAME_{pixels,place_bytes,pixel_bytes}`, which the entry's `.storage` takes. An entry without
-  storage (the panel) is handed its own state in the place's stead. The place over the port's
+  declares `NAME_{pixels,place_bytes,pixel_bytes}`, which the entry's `.storage` takes. The place over the port's
   code + `clock.c` on QEMU: `rp2350/test_strip_block.c`. A new pulse time: the `enum` of cycles, held by a
   static assertion. Board test `rp2040_color_led` (`test_color_led.c`): PIO1 samples
   the pad every 8 ns, so it needs no wire and nobody to look; programs

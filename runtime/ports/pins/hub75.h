@@ -13,7 +13,8 @@
  * The panel keeps no picture, so the list ends in its own beginning and the block
  * sends the frame again and again, with no work of the processor.  There are two
  * frames, the one that the block sends and the one that the program writes, which
- * change places at a show.
+ * change places at a show.  Both lie in the storage of the panel's place, so the
+ * memory of an engine that is given up is free only behind smlm_hub75_quiesce.
  *
  * A pair of rows that was lit when the list stops stays lit, at full current.  So
  * the line that turns the LEDs off is raised before each stop, and whoever runs the
@@ -25,6 +26,7 @@
 
 #include <stdatomic.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "color_led.h"
@@ -38,15 +40,26 @@ typedef struct smlm_hub75_frame {
 } smlm_hub75_frame_t;
 
 /*
- * The panel, in memory that the DMA reads.  The port's handler and the engine's
- * thread share the atomic words.
+ * The panel's place, in memory that the DMA reads and that comes cleared.  The port's
+ * handler and the engine's thread share the atomic word.
+ */
+typedef struct smlm_hub75_place {
+	smlm_color_led_generator_t	*generator;	/* the driver's */
+	_Atomic(uint32_t)		 drawn;		/* the program's frame */
+	bool				 built;		/* both frames */
+	smlm_hub75_frame_t		 frames[2];
+} smlm_hub75_place_t;
+static_assert(offsetof(smlm_hub75_place_t, generator) == 0,
+    "where the driver has it");
+
+/*
+ * What a firmware keeps of its panel, for the port's handler and the engine's thread.
+ * sent is the place whose list the block was started on, until the end of its holder or
+ * the port's quiesce stops it.  A list that an error or smlm_hub75_dark stopped keeps it
+ * until then, for the looks to find that list stopped.
  */
 typedef struct smlm_hub75 {
-	smlm_hub75_frame_t		 frames[2];
-	smlm_color_led_generator_t	*generator;	/* the last show's */
-	bool				 built;
-	_Atomic(uint32_t)		 drawn;		/* the program's frame */
-	_Atomic(uint32_t)		 running;	/* 1 from a start on */
+	_Atomic(smlm_hub75_place_t *)	 sent;
 	/* 1 if the next look is to pass: from a start and from each end on. */
 	_Atomic(uint32_t)		 alive;
 } smlm_hub75_t;
@@ -79,7 +92,7 @@ void		smlm_hub75_dark(void);
  * The part of the port's quiesce, once the engine is given up and its devices are reset,
  * with the panel's handler no longer called: stops the list, whose DMA reads no memory at
  * the return, and gives back the frame of a show whose proof does not come any more, with
- * a reset that waited for it carried out.
+ * a reset that waited for it carried out.  Nothing leads to the panel's place then.
  */
 void		smlm_hub75_quiesce(smlm_hub75_t *panel);
 
@@ -105,6 +118,7 @@ extern const uint8_t	smlm_hub75_ends[1];
 	    SMLM_KINDS_WORD_ColorLed_strip_order_rgb,			\
 	    SMLM_KINDS_WORD_ColorLed_strip_order_rbg,			\
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb,			\
-	    SMLM_HUB75_PIXELS, smlm_hub75_ends, 1)
+	    SMLM_HUB75_PIXELS, smlm_hub75_ends, 1,			\
+	    sizeof(smlm_hub75_place_t), 0, 0)
 
 #endif /* !SMLM_HUB75_H */

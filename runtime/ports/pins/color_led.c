@@ -20,7 +20,7 @@ const uint8_t smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip] = {
 	SMLM_KINDS_END_ColorLed_strip_hold, SMLM_KINDS_END_ColorLed_strip_off,
 };
 
-/* The generator of a strip by its place, or by its entry's state where it has none. */
+/* The generator of a strip by its place, which begins with its address. */
 static smlm_color_led_generator_t *
 generator_of(const void *place)
 {
@@ -181,8 +181,7 @@ smlm_color_led_configure(void *state, smlm_ready_t *ready, void *storage,
 
 	(void)ready;
 	(void)strings;
-	if (storage != NULL)
-		*(smlm_color_led_generator_t **)storage = g;
+	*(smlm_color_led_generator_t **)storage = g;
 	g->pin = strip->pin;
 	g->pixels = (uint32_t)
 	    parameters[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels];
@@ -191,7 +190,7 @@ smlm_color_led_configure(void *state, smlm_ready_t *ready, void *storage,
 	if (g->order == SMLM_KINDS_WORD_ColorLed_strip_order_default)
 		g->order = strip->usual_order;
 	g->end = end;
-	(void)darken(g, storage != NULL ? storage : state, false);
+	(void)darken(g, storage, false);
 }
 
 void

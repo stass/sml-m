@@ -2519,7 +2519,8 @@ foreach(seed_case IN ITEMS "linked|left_open|test_shows"
     "linked|stopped_reporting|test_fatal"
     "linked|no_look|test_look" "linked|judged_at_once|test_look_at_new_list"
     "linked|lit_at_once|test_start" "linked|row_of_its_plane|test_start"
-    "linked|left_out|test_given_up"
+    "linked|left_out|test_given_up" "linked|mark_kept|test_handed_on"
+    "linked|built_once|test_given_up"
     "linked|exchanged|test_orders" "channels|left_open|test_shows"
     "channels|first_end|test_shows" "channels|stopped_released|test_end")
 	string(REPLACE "|" ";" seed_case "${seed_case}")

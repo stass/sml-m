@@ -8,15 +8,17 @@
  * The test firmware of an engine that is given up on the Interstate 75 W while a show of
  * its panel awaits the proof that the list goes round: a hundred engines in their first show,
  * each some time later into the first refresh than the one before, and a hundred in their
- * second, whose panel is lit.  Behind the port's quiesce both DMA channels stand still, the
- * line that turns the LEDs off is high, the frame is the program's again, and the port
- * takes the next engine.
+ * second, whose panel is lit.  Behind the port's quiesce both DMA channels stand still,
+ * and still do with other words where their lists were, the line that turns the LEDs off is
+ * high, the frame is the program's again, and the port takes the next engine.
  *
- * The panel is dark for a second or two and then flickers for some six, with one dim red LED
- * in the top left corner.  The last engine shows that LED for two seconds more, by
- * which a reader sees that a panel that was given up serves the next engine, and the panel
- * is dark again.
+ * The panel is dark for two or three seconds and then flickers for some eight, with one
+ * dim red LED in the top left corner.  The last engine shows that LED for two seconds
+ * more, by which a reader sees that a panel that was given up serves the next engine, and
+ * the panel is dark again.
  */
+
+#include <string.h>
 
 #include "hardware/structs/dma.h"
 #include "hardware/structs/io_bank0.h"
@@ -45,6 +47,9 @@ static const smlm_device_t table[] = {
 	SMLM_HUB75_ENTRY(0, "HUB75", SMLM_PANEL_DARK, panel)
 };
 
+/* The place that an engine would reserve, which each one here has after the last. */
+static smlm_hub75_place_t place;
+
 static void
 wait_us(uint32_t time)
 {
@@ -58,8 +63,7 @@ wait_us(uint32_t time)
 [[gnu::noinline]] static bool
 call_strip(uint32_t operation, uint32_t first, uint32_t second)
 {
-	return (smlm_color_led_calls[operation](table[0].state, first, second,
-	    0) == 0);
+	return (smlm_color_led_calls[operation](&place, first, second, 0) == 0);
 }
 
 /* Whether the frame was the program's. */
@@ -90,7 +94,8 @@ begin_engine(void)
 
 	if (smlm_rp2_init(&engine, &config) != SMLM_OK)
 		return (false);
-	smlm_color_led_configure(table[0].state, NULL, NULL, parameters, NULL,
+	memset(&place, 0, sizeof(place));
+	smlm_color_led_configure(table[0].state, NULL, &place, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 	return (show_corner());
 }
@@ -99,8 +104,7 @@ begin_engine(void)
 static void
 give_up(void)
 {
-	smlm_color_led_reset(table[0].state,
-	    SMLM_KINDS_END_ColorLed_strip_off);
+	smlm_color_led_reset(&place, SMLM_KINDS_END_ColorLed_strip_off);
 	smlm_rp2_quiesce();
 }
 
@@ -142,6 +146,20 @@ stands_still(void)
 }
 
 /*
+ * Writes another's words over the place, unless the port is not quiet, since a channel
+ * at work would take from them where to write.  Returns whether neither channel has
+ * moved or failed behind it.
+ */
+static bool
+hand_on(void)
+{
+	if (!smlm_rp2_quiet())
+		return (false);
+	memset(&place, 0xa5, sizeof(place));
+	return (stands_still() && smlm_rp2_quiet() && !smlm_hub75_block_failed());
+}
+
+/*
  * Engines given up in their first show, or in the second, with the panel lit by the
  * first.  The proof of a second show may come at once, where it meets the end of a
  * refresh, so not all of those wait.
@@ -151,7 +169,7 @@ run_engines(bool second)
 {
 	const uint32_t least = second ? ENGINES / 2 : ENGINES;
 	uint32_t begun = 0, lit = 0, waited = 0;
-	uint32_t quiet = 0, still = 0, dark = 0, given = 0;
+	uint32_t quiet = 0, still = 0, dark = 0, given = 0, handed_on = 0;
 
 	for (uint32_t i = 0; i < ENGINES; i++) {
 		begun += begin_engine();
@@ -167,6 +185,7 @@ run_engines(bool second)
 		still += stands_still();
 		dark += !is_lit() && is_held_high();
 		given += set_corner();
+		handed_on += hand_on();
 	}
 	smlm_rp2_run_out(second ? "in the second show" : "in the first show");
 	hold("engines", begun, begun == ENGINES);
@@ -176,6 +195,7 @@ run_engines(bool second)
 	hold("DMA at rest", still, still == ENGINES);
 	hold("dark", dark, dark == ENGINES);
 	hold("frame given back", given, given == ENGINES);
+	hold("memory handed on", handed_on, handed_on == ENGINES);
 }
 
 void

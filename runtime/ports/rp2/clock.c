@@ -29,7 +29,8 @@
  * those lines reach no engine, and the lines stay on.  A generator's handler and its
  * DMA channel use the arena, the place of the strip whose frame is out, and the bus's
  * read and write the storage of its parts, which lies there too.  Each has its line on
- * for as long as it may, so an arena serves nobody else before the port is quiet.
+ * for as long as it may.  A panel's DMA channels read its place for as long as its list
+ * is sent, whatever lines are on.  So an arena serves nobody else before the port is quiet.
  */
 
 #include <stdatomic.h>
@@ -181,7 +182,13 @@ smlm_rp2_quiet(void)
 {
 	return (SMLM_CHIP_TIMER->armed == 0 && SMLM_CHIP_TIMER->inte == 0 &&
 	    SMLM_CHIP_TIMER->intr == 0 && smlm_core_lines_are_off_but(CONSOLE_LINE) &&
-	    !smlm_core_lines_pend(ALARM_LINES) && smlm_rp2_panel_rests());
+	    !smlm_core_lines_pend(ALARM_LINES) &&
+#ifndef SMLM_RP2_SEED_PANEL_UNASKED
+	    smlm_rp2_panel_rests());
+#else
+	    /* Seeded fault: quiet while a panel's DMA reads its place. */
+	    true);
+#endif
 }
 
 smlm_arena_t

@@ -187,14 +187,12 @@ endfunction()
 
 # The ready-made firmwares.  The Interstate 75 W's start turns the panel dark.  A test
 # build of it, which says so in its identity line and has a file of its own name, offers the
-# panel to programs too; its two frames leave the arena less than the chip's floor.
+# panel to programs too.
 set(SMLM_READY_ENGINE panel_dark_engine)
 smlm_rp2350_ready(ready_interstate75w_panel_test
     "rp2350/board_interstate75w.c;${smlm_rp2350_hub75}"
     "Interstate 75 W panel test${smlm_rp2350_mode}"
     SMLM_READY_PANEL)
-set_target_properties(rp2350_ready_interstate75w_panel_test PROPERTIES
-    SMLM_ARENA_BYTES 393216)
 smlm_rp2350_ready(ready_interstate75w rp2350/board_interstate75w.c
     "Interstate 75 W${smlm_rp2350_mode}")
 unset(SMLM_READY_ENGINE)
@@ -264,10 +262,10 @@ endif()
 # of the two packages, with a watchdog armed before the power manager's clock is switched
 # and, under the pads of the larger package, the RP2040's map of PWM counters; and the
 # panel's list, its stop and the port's quiesce (test_hub75_block.c), with a stop that does
-# not wait until both channels rest, one that looks only once, and a quiesce that leaves
-# the list going round; and the place of a strip of color LEDs (test_strip_block.c), with
-# a clearing by the longest strip that the generator takes and a quiesce that turns off the
-# line of a frame that is out.
+# not wait until both channels rest, one that looks only once, a quiesce that leaves
+# the list going round, and a port that is quiet while the list is sent; and the place of
+# a strip of color LEDs (test_strip_block.c), with a clearing by the longest strip that the
+# generator takes and a quiesce that turns off the line of a frame that is out.
 foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "chip_seed_powman_late|chip|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
     "chip_seed_rp2040_counters|chip|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS"
@@ -275,6 +273,7 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "hub75_block_seed_stop_unconfirmed|hub75_block|moves after the stop|SMLM_HUB75_SEED_STOP_UNCONFIRMED"
     "hub75_block_seed_one_pass|hub75_block|moves after the stop|SMLM_HUB75_SEED_ONE_PASS"
     "hub75_block_seed_panel_walks|hub75_block|moves after the quiesce|SMLM_RP2_SEED_PANEL_WALKS"
+    "hub75_block_seed_panel_unasked|hub75_block|a channel reads memory that was handed on|SMLM_RP2_SEED_PANEL_UNASKED"
     "strip_block|strip_block||"
     "strip_block_seed_longest_cleared|strip_block|a word outside the place changed|SMLM_RP2_SEED_LONGEST_CLEARED"
     "strip_block_seed_frame_cut|strip_block|quiet while a frame is out|SMLM_RP2_SEED_FRAME_CUT")

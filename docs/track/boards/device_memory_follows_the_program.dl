@@ -65,7 +65,12 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     the Pico W, by the builds' own figures: the frames were 2,060 and 2,052, and the driver
     keeps 4 bytes more for each generator and takes 42 to 50 of code. On the Interstate 75 W, whose
     one frame was 8 bytes, that costs more than it frees: 448,416 become 448,400, and 408,224
-    become 408,200 with the panel's test firmware, whose frames are still the firmware's.
+    become 408,200 with the panel's test firmware, before the panel's frames followed.
+    The panel's two frames and their lists are its place, 35,924 bytes: with the panel's test
+    firmware 444,072 are left to a program that names no panel, for 408,200 before, and 87,728
+    lie outside the arena, for 123,600. The driver keeps 60 bytes for 35,984 and takes 58 of
+    code more. The Interstate 75 W keeps its 448,400 and 83,400, and the Pico 2 its 445,848 and
+    85,952. A program that names the panel pays about what it paid before.
     The floor of 163 KiB (166,912) that design 23 promises to a program that names no device is
     the arena's, not the program's: the engine's tables come out of it, 672 bytes on those boards.
     W2.13, which raises the floors, says which of the two is promised.

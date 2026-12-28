@@ -45,7 +45,8 @@ static const smlm_device_t table[] = {
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb)
 };
 
-/* The place that an engine would reserve for the color LED; the panel has none. */
+/* The places that an engine would reserve. */
+static smlm_hub75_place_t panel_place;
 alignas(smlm_rp2_place_t) static unsigned char led_place[
     sizeof(smlm_rp2_place_t) + sizeof(uint32_t)];
 
@@ -53,7 +54,7 @@ alignas(smlm_rp2_place_t) static unsigned char led_place[
 static void *
 handed(uint32_t device)
 {
-	return (device == LED ? led_place : table[device].state);
+	return (device == LED ? (void *)led_place : &panel_place);
 }
 
 static void
@@ -64,9 +65,8 @@ configure(uint32_t device, uint32_t order, uint32_t pixels)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = pixels,
 	};
 
-	smlm_color_led_configure(table[device].state, NULL,
-	    device == LED ? led_place : NULL, parameters, NULL,
-	    SMLM_KINDS_END_ColorLed_strip_off);
+	smlm_color_led_configure(table[device].state, NULL, handed(device), parameters,
+	    NULL, SMLM_KINDS_END_ColorLed_strip_off);
 }
 
 /* An operation of a strip.  The stack bound knows what this one function calls. */

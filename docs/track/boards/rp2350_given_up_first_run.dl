@@ -8,9 +8,19 @@ item(id: :rp2350_given_up_first_run, title: "An engine given up under a panel's 
     chip's channels rest at once behind the port's quiesce, wherever the quiesce meets a transfer,
     and that the line that turns the LEDs off is high at the pad.
     To do, with the panel connected: load it by the board runner with a deadline of 60 s. It passes
-    by itself; a person sees a dark panel for a second or two, one dim red LED in the top left
-    corner that flickers for some six, the same LED steady for two, then a dark panel.
+    by itself; a person sees a dark panel for two or three seconds, one dim red LED in the top
+    left corner that flickers for some eight, the same LED steady for two, then a dark panel.
     A board with no panel shows all but that.
+    The frames and their lists lie in the panel's place. The firmware asks whether the channels
+    stand still over the lists as they are, and then, with the port quiet, writes other words
+    over the place of each engine and asks again, for an error of a channel too.
+    What else only a board shows of the place: rp2350_interstate75w_generators, whose panel has a
+    place now; a program that names HUB75 under the panel's test firmware, with its place in the
+    arena; the time that the configuration takes to build both frames in each engine's place;
+    and each way of starting again with the panel lit, the watchdog's reset, the entry of the
+    loader and the core's own reset, on both cores, behind which the start writes SRAM and the
+    next program's first picture is whole. For the last of them the start puts the DMA into
+    reset before it writes (rp2040_warm_start_dma_untested).
   """).
   tag(name: :residual).
 }

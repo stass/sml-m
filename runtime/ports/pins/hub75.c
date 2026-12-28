@@ -111,16 +111,16 @@ build(smlm_hub75_frame_t *frame)
 
 /* The frame that the program writes. */
 static smlm_hub75_frame_t *
-drawn_frame(smlm_hub75_t *panel)
+drawn_frame(smlm_hub75_place_t *place)
 {
-	return (&panel->frames[atomic_load(&panel->drawn)]);
+	return (&place->frames[atomic_load(&place->drawn)]);
 }
 
 /* The other one, which the block sends if it sends any. */
 static smlm_hub75_frame_t *
-shown_frame(smlm_hub75_t *panel)
+shown_frame(smlm_hub75_place_t *place)
 {
-	return (&panel->frames[1 - atomic_load(&panel->drawn)]);
+	return (&place->frames[1 - atomic_load(&place->drawn)]);
 }
 
 static smlm_hub75_t *
@@ -136,12 +136,12 @@ static void
 panel_store(const smlm_color_led_generator_t *generator, void *place,
     uint32_t pixel, uint32_t wire)
 {
-	smlm_hub75_frame_t *const frame = drawn_frame(panel_of(generator));
+	smlm_hub75_frame_t *const frame = drawn_frame(place);
 	const uint32_t row = pixel / SMLM_HUB75_COLUMNS;
 	const uint32_t column = pixel % SMLM_HUB75_COLUMNS;
 	const uint32_t half = row < SMLM_HUB75_PAIRS ? 0 : SMLM_HUB75_LOWER_SHIFT;
 
-	(void)place;
+	(void)generator;
 	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++) {
 		uint16_t *const word =
 		    &frame->words[plane][row % SMLM_HUB75_PAIRS][column];
@@ -158,10 +158,10 @@ panel_store(const smlm_color_led_generator_t *generator, void *place,
 static void
 panel_off(const smlm_color_led_generator_t *generator, void *place)
 {
-	smlm_hub75_frame_t *const frame = drawn_frame(panel_of(generator));
+	smlm_hub75_frame_t *const frame = drawn_frame(place);
 	const uint32_t colors = COLORS | COLORS << SMLM_HUB75_LOWER_SHIFT;
 
-	(void)place;
+	(void)generator;
 	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++)
 		for (uint32_t pair = 0; pair < SMLM_HUB75_PAIRS; pair++)
 			for (uint32_t i = 0; i < SMLM_HUB75_CLOCKS; i++)
@@ -174,12 +174,12 @@ panel_off(const smlm_color_led_generator_t *generator, void *place)
  * second store could otherwise go back to the frame that the program gets.
  */
 static void
-link_lists(smlm_hub75_t *panel)
+link_lists(smlm_hub75_place_t *place)
 {
-	smlm_hub75_frame_t *const frame = drawn_frame(panel);
+	smlm_hub75_frame_t *const frame = drawn_frame(place);
 
 	smlm_hub75_block_link(&frame->list, &frame->list);
-	smlm_hub75_block_link(&shown_frame(panel)->list, &frame->list);
+	smlm_hub75_block_link(&shown_frame(place)->list, &frame->list);
 }
 
 static void
@@ -187,15 +187,13 @@ panel_start(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
 	smlm_hub75_t *const panel = panel_of(generator);
 
-	(void)place;
 	(void)bytes;
-	panel->generator = generator;
-	link_lists(panel);
-	if (atomic_load(&panel->running) == 0) {
+	link_lists(place);
+	if (atomic_load(&panel->sent) == NULL) {
 		/* A new list has until the look after the next one to end. */
 		atomic_store(&panel->alive, 1);
-		atomic_store(&panel->running, 1);
-		smlm_hub75_block_start(&drawn_frame(panel)->list);
+		atomic_store(&panel->sent, place);
+		smlm_hub75_block_start(&drawn_frame(place)->list);
 	}
 	smlm_hub75_block_report(true);
 }
@@ -212,26 +210,29 @@ smlm_hub75_dark(void)
 	(void)smlm_hub75_block_stop();
 }
 
-/* A stop that a start may follow: the looks ask for no list any more. */
+/*
+ * A stop that a start may follow: the looks ask for no list any more, and with the
+ * DMA at rest nothing leads to the place.
+ */
 static void
 stop(smlm_hub75_t *panel)
 {
 	smlm_hub75_dark();
-	atomic_store(&panel->running, 0);
+	atomic_store(&panel->sent, NULL);
 }
 
+/* The first call for a place, which comes to it cleared, is its configuration's. */
 static bool
 panel_darken(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
-	smlm_hub75_t *const panel = panel_of(generator);
+	smlm_hub75_place_t *const to = place;
 
-	(void)place;
 	(void)bytes;
-	stop(panel);
-	if (!panel->built) {
-		build(&panel->frames[0]);
-		build(&panel->frames[1]);
-		panel->built = true;
+	stop(panel_of(generator));
+	if (!to->built) {
+		build(&to->frames[0]);
+		build(&to->frames[1]);
+		to->built = true;
 	}
 	return (false);
 }
@@ -249,29 +250,33 @@ const smlm_color_led_functions_t smlm_hub75_functions = {
  * list.
  */
 static void
-change_frames(smlm_hub75_t *panel)
+change_frames(smlm_hub75_t *panel, smlm_hub75_place_t *place)
 {
-	smlm_hub75_frame_t *const shown = shown_frame(panel);
+	smlm_hub75_frame_t *const shown = shown_frame(place);
 
 	smlm_hub75_block_report(false);
-	memcpy(shown->words, drawn_frame(panel)->words, sizeof(shown->words));
-	atomic_store(&panel->drawn, 1 - atomic_load(&panel->drawn));
-	smlm_color_led_ended(panel->generator);
-	if (atomic_load(&panel->running) != 0)
+	memcpy(shown->words, drawn_frame(place)->words, sizeof(shown->words));
+	atomic_store(&place->drawn, 1 - atomic_load(&place->drawn));
+	smlm_color_led_ended(place->generator);
+	if (atomic_load(&panel->sent) != NULL)
 		smlm_hub75_block_light();
 }
 
 void
 smlm_hub75_interrupted(smlm_hub75_t *panel)
 {
+	smlm_hub75_place_t *const place = atomic_load(&panel->sent);
 	smlm_hub75_end_t end;
 
+	/* An interrupt that stayed pending behind a stop. */
+	if (place == NULL)
+		return;
 	/* The list is still to run, so the next looks find that it does not. */
 	if (smlm_hub75_block_failed()) {
 		smlm_hub75_dark();
 		return;
 	}
-	end = smlm_hub75_block_ended(&drawn_frame(panel)->list);
+	end = smlm_hub75_block_ended(&drawn_frame(place)->list);
 	if (end == SMLM_HUB75_NO_END)
 		return;
 	atomic_store(&panel->alive, 1);
@@ -281,16 +286,18 @@ smlm_hub75_interrupted(smlm_hub75_t *panel)
 	 * proof, and only a show sends it.
 	 */
 	if (end == SMLM_HUB75_END_IN)
-		change_frames(panel);
+		change_frames(panel, place);
 }
 
-/* No frame is out where nothing was shown, and an end with none out changes nothing. */
+/* No frame is out where no list is sent, and an end with none out changes nothing. */
 void
 smlm_hub75_quiesce(smlm_hub75_t *panel)
 {
+	smlm_hub75_place_t *const place = atomic_load(&panel->sent);
+
 	stop(panel);
-	if (panel->generator != NULL)
-		smlm_color_led_ended(panel->generator);
+	if (place != NULL)
+		smlm_color_led_ended(place->generator);
 }
 
 /*
@@ -300,9 +307,11 @@ smlm_hub75_quiesce(smlm_hub75_t *panel)
 bool
 smlm_hub75_look(smlm_hub75_t *panel)
 {
-	if (atomic_load(&panel->running) == 0)
+	smlm_hub75_place_t *const place = atomic_load(&panel->sent);
+
+	if (place == NULL)
 		return (true);
-	if (smlm_hub75_block_ended(&drawn_frame(panel)->list) !=
+	if (smlm_hub75_block_ended(&drawn_frame(place)->list) !=
 	    SMLM_HUB75_NO_END)
 		atomic_store(&panel->alive, 1);
 	return (atomic_exchange(&panel->alive, 0) != 0);

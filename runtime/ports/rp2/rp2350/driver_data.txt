@@ -12,7 +12,7 @@ i2c             92  i2c.c
 i2c              0  i2c_driver.c
 inputs           0  input.c
 inputs         120  input_driver.c
-panel        35984  board_interstate75w.c
+panel           60  board_interstate75w.c
 panel            0  hub75.c
 panel            0  hub75_block.c
 pins            30  pin_driver.c

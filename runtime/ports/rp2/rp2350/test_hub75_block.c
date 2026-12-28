@@ -16,11 +16,13 @@
  * It shows what the list makes the channels do, and that nothing moves after a stop, at
  * whatever step that comes; and, under the panel's driver and with the port's clock.c
  * compiled in here too, that the port's quiesce stops the list of an engine that is given
- * up.  The state machine's program and the time that a channel waits for it are not in
- * it.
+ * up, and that no channel reads the panel's place once the port is quiet, when its memory
+ * may be another engine's.  The state machine's program and the time that a channel waits
+ * for it are not in it.
  */
 
 #include <stdint.h>
+#include <string.h>
 
 #include "hardware/regs/dreq.h"
 #include "hardware/structs/dma.h"
@@ -64,6 +66,7 @@ typedef struct state {
 	uint32_t		sending;	/* the list that they must be of, if any */
 	uint32_t		next;		/* and the one after it */
 	uint32_t		writes;		/* of either channel */
+	bool			handed_on;	/* the panel's place */
 	smlm_hub75_list_t	lists[LISTS];
 	uint32_t		words[LISTS][SMLM_HUB75_TRANSFERS + PLANE];
 } state_t;
@@ -98,6 +101,9 @@ static timer_hw_t	*timer(void);
 #include "hub75_block.c"
 #include "clock.c"
 #include "panel.h"
+
+/* What the load reserves for the panel, in the machine's larger memory. */
+static smlm_hub75_place_t reserved;
 
 /* A bit that the chip's words here never have: without it one was written. */
 #define	UNWRITTEN	(1u << 31)
@@ -217,6 +223,8 @@ read_word(channel_t *c)
 	must((c->control & DMA_CH0_CTRL_TRIG_DATA_SIZE_BITS) == WORDS &&
 	    c->from % 4 == 0 && c->to % 4 == 0, "a transfer that is not of words");
 	must(ring == 0 || (c->control & CONTROL(RING_SEL)) != 0, "a ring of reads");
+	must(!S->handed_on || c->from - address(&reserved) >= sizeof(reserved),
+	    "a channel reads memory that was handed on");
 	c->value = *(const volatile uint32_t *)(uintptr_t)c->from;
 	c->landing = c->to;
 	c->lands_in = S->flight;
@@ -522,6 +530,7 @@ smlm_color_led_ring(void)
 {
 }
 
+/* The load of an engine, which clears the place, and the start of its apps. */
 static void
 configure(void)
 {
@@ -531,7 +540,10 @@ configure(void)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS,
 	};
 
-	smlm_color_led_configure(table[0].state, NULL, NULL, parameters, NULL,
+	must(smlm_rp2_quiet(), "not quiet before the load");
+	S->handed_on = false;
+	memset(&reserved, 0, sizeof(reserved));
+	smlm_color_led_configure(table[0].state, NULL, &reserved, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 }
 
@@ -540,33 +552,47 @@ static bool
 set_pixel(void)
 {
 	return (smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_set](
-	    table[0].state, 0, 0xffffff, 0) == 0);
+	    &reserved, 0, 0xffffff, 0) == 0);
 }
 
 static void
 show(void)
 {
 	must(smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_show](
-	    table[0].state, 0, 0, 0) == 0, "a show is refused");
+	    &reserved, 0, 0, 0) == 0, "a show is refused");
+}
+
+/* Another's words where the place was, which no channel may read. */
+static void
+hand_on(void)
+{
+	S->handed_on = true;
+	memset(&reserved, 0xa5, sizeof(reserved));
+	run(200);
 }
 
 /*
  * An engine given up while a show awaits its proof, which never comes: its panel's reset
  * waits, and behind the port's quiesce nothing moves, nothing waits and the panel is dark.
+ * Whoever finds the port quiet takes the memory.
  */
 static void
 give_up(void)
 {
-	smlm_color_led_reset(table[0].state,
+	smlm_color_led_reset(&reserved,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 	must(!set_pixel(), "the reset waits for no proof");
 	smlm_core_lines_off_but(0);
-	must(!smlm_rp2_quiet(), "quiet while the list is sent");
+	if (smlm_rp2_quiet()) {
+		hand_on();
+		must(false, "quiet while the list is sent");
+	}
 	smlm_rp2_quiesce();
 	must_be_at_rest("a channel moves after the quiesce");
 	must(smlm_rp2_quiet(), "not quiet after the quiesce");
 	must_be_dark(false);
 	must(set_pixel(), "the reset waits after the quiesce");
+	hand_on();
 }
 
 static void

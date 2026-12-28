@@ -14,7 +14,7 @@
  * block sends, as long as the strip.  The frame is the program's or the wire's: the
  * driver changes it only while no frame is out, and the block reads it only from a
  * start to its report.  A block that goes on sending after the report reads a second
- * frame, the port's own.
+ * frame, which the place has too.
  */
 
 #ifndef SMLM_COLOR_LED_H
@@ -53,7 +53,8 @@ typedef struct smlm_color_led_generator smlm_color_led_generator_t;
  * is called while a frame of the generator is out.  Each is handed the strip's place,
  * whose frame it reads or writes for as many pixels as the generator's strip has, and
  * for none past them, since other memory of the engine follows; start and darken alone
- * may leave its address with the hardware, until the report.
+ * may leave its address with the hardware, until the report, and with hardware that
+ * goes on after it until darken.
  *
  * store keeps the pixel of that number, from 0: its bytes are those of wire from the
  * high one down, in the order in which they are sent, and the lowest is 0 for a pixel
@@ -117,18 +118,15 @@ struct smlm_color_led_generator {
  * The state of a strip's entry: the generator that serves it, the pad, and the order
  * of colors that its line means when it states none, a word of the kind.
  *
- * A strip's place begins with the address of its generator, as this does, by which
- * the driver finds the generator of what it is handed: the place, or this where the
- * entry states no storage since the port keeps the frame itself.  The driver writes
- * that word at the configuration, and what follows it is the port's.
+ * A strip's place begins with the address of its generator, by which the driver finds
+ * the generator of the place that it is handed.  The driver writes that word at the
+ * configuration, and what follows it is the port's.
  */
 typedef struct smlm_color_led_strip {
 	smlm_color_led_generator_t	*generator;
 	uint32_t			 pin;
 	uint32_t			 usual_order;
 } smlm_color_led_strip_t;
-static_assert(offsetof(smlm_color_led_strip_t, generator) == 0,
-    "found as in a place");
 
 /*
  * smlm_color_led_ended is the report of a frame that was out, and changes nothing
@@ -173,17 +171,17 @@ extern const uint8_t	smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip];
 	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, usual,		\
 	    least_order, greatest_order, 1, smlm_color_led_every_end,	\
 	    SMLM_KINDS_ENDS_ColorLed_strip,				\
-	    .storage = { .fixed = by##_place_bytes,			\
-		.each = by##_pixel_bytes,				\
-		.counted = SMLM_KINDS_PARAMETER_ColorLed_strip_pixels })
+	    by##_place_bytes, by##_pixel_bytes,				\
+	    SMLM_KINDS_PARAMETER_ColorLed_strip_pixels)
 
 /*
  * The same of a generator that asks for more: the least pixels, and the count end
- * policies that it admits, of the array policies.  What follows is the entry's
- * storage, or nothing where the port keeps the frame itself.
+ * policies that it admits, of the array policies.  The last three are the entry's
+ * storage, which every strip has, by the members of smlm_storage_t.
  */
 #define	SMLM_COLOR_LED_ENTRY_OF(in, printed, pad, by, usual,		\
-	    least_order, greatest_order, least_pixels, policies, count, ...) \
+	    least_order, greatest_order, least_pixels, policies, count, \
+	    fixed_bytes, each_bytes, counted_by)			\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip],	\
 	    .calls = smlm_color_led_calls, .reset = smlm_color_led_reset, \
 	    .state = (void *)(uintptr_t)&(const smlm_color_led_strip_t){ \
@@ -197,6 +195,8 @@ extern const uint8_t	smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip];
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = {	\
 		    (least_pixels), by##_pixels } },			\
 	    .ends = (policies), .end_count = (count),			\
-	    .unit = (in), .places = 1, __VA_ARGS__ },
+	    .unit = (in), .places = 1,					\
+	    .storage = { .fixed = (fixed_bytes), .each = (each_bytes),	\
+		.counted = (counted_by) } },
 
 #endif /* !SMLM_COLOR_LED_H */

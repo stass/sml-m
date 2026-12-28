@@ -69,6 +69,10 @@ enum {
 
 SMLM_HUB75_PANEL(generator);
 static smlm_hub75_t *const panel = &generator_panel;
+
+/* What the load reserves for the panel, which has the other one with each engine. */
+static smlm_hub75_place_t reserved[2];
+static smlm_hub75_place_t *place = &reserved[0];
 static smlm_hub75_stand_in_t *const block = &smlm_hub75_stand_in;
 static const smlm_device_t table[] = {
 	SMLM_HUB75_ENTRY(0, "HUB75", PAD, generator)
@@ -90,7 +94,7 @@ static void
 copy(void *to, const void *from, size_t size)
 {
 	const smlm_hub75_frame_t *const frame =
-	    to == panel->frames[0].words ? &panel->frames[0] : &panel->frames[1];
+	    to == place->frames[0].words ? &place->frames[0] : &place->frames[1];
 
 	copies++;
 	copied += (uint32_t)size;
@@ -136,7 +140,7 @@ set(uint32_t index, uint32_t color)
 {
 	const uint32_t status = (uint32_t)
 	    smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_set](
-	    table[0].state, index, color, 0);
+	    place, index, color, 0);
 
 	if (status == OK)
 		drawing[index] = color;
@@ -153,13 +157,13 @@ show(void)
 	shown++;
 	status = (uint32_t)
 	    smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_show](
-	    table[0].state, 0, 0, 0);
+	    place, 0, 0, 0);
 	if (status != OK)
 		shown--;
 	return (status);
 }
 
-/* An engine's configuration of the panel, for a line that states order. */
+/* An engine's load and configuration of the panel, for a line that states order. */
 static void
 configure_panel(uint32_t order)
 {
@@ -168,7 +172,9 @@ configure_panel(uint32_t order)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS,
 	};
 
-	smlm_color_led_configure(table[0].state, NULL, NULL, parameters, NULL,
+	place = &reserved[place == &reserved[0]];
+	memset(place, 0, sizeof(*place));
+	table[0].configure(table[0].state, table[0].ready, place, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 }
 
@@ -234,7 +240,7 @@ test_start(smlm_unit_t *unit)
 	configure(1, 0);
 	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 	SMLM_CHECK_EQ(unit, (uint32_t)smlm_color_led_calls[
-	    SMLM_KINDS_OPERATION_ColorLed_strip_length](table[0].state, 0, 0, 0),
+	    SMLM_KINDS_OPERATION_ColorLed_strip_length](place, 0, 0, 0),
 	    SMLM_HUB75_PIXELS);
 	draw(unit, 1, 1);
 	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
@@ -320,13 +326,13 @@ test_range(smlm_unit_t *unit)
 {
 	static const uint32_t outside[] = { SMLM_HUB75_PIXELS, UINT32_MAX,
 	    INT32_MAX, (uint32_t)INT32_MIN };
-	static smlm_hub75_t before;
+	static smlm_hub75_place_t before;
 
 	configure(1, 0);
-	memcpy(&before, panel, sizeof(before));
+	memcpy(&before, place, sizeof(before));
 	for (size_t i = 0; i < sizeof(outside) / sizeof(outside[0]); i++)
 		SMLM_CHECK_EQ(unit, set(outside[i], 0xffffff), SET_RANGE);
-	SMLM_CHECK(unit, memcmp(before.frames, panel->frames,
+	SMLM_CHECK(unit, memcmp(before.frames, place->frames,
 	    sizeof(before.frames)) == 0);
 	SMLM_CHECK_EQ(unit, set(SMLM_HUB75_PIXELS - 1, 1), OK);
 }
@@ -392,12 +398,13 @@ test_shows(smlm_unit_t *unit)
 static void
 test_counts(smlm_unit_t *unit)
 {
-	static uint16_t before[sizeof(panel->frames[0].words) / sizeof(uint16_t)];
-	uint16_t *const words = (void *)panel->frames[0].words;
+	static uint16_t before[sizeof(place->frames[0].words) / sizeof(uint16_t)];
 	const size_t count = sizeof(before) / sizeof(before[0]);
+	uint16_t *words;
 	uint32_t changed = 0;
 
 	configure(1, 0);
+	words = (void *)place->frames[0].words;
 	SMLM_CHECK_EQ(unit, sizeof(before), 16896);
 	SMLM_CHECK_EQ(unit, set(700, 0), OK);
 	/* No word that the driver would write again is as it would write it. */
@@ -462,7 +469,7 @@ test_end(smlm_unit_t *unit)
 			smlm_hub75_stand_in_run(runs[r]);
 			accesses = at;
 			transfers = 65;
-			smlm_color_led_reset(table[0].state,
+			smlm_color_led_reset(place,
 			    SMLM_KINDS_END_ColorLed_strip_off);
 			accesses = 0;
 			if (runs[r] == SETTLED)
@@ -490,7 +497,7 @@ test_end_before_light(smlm_unit_t *unit)
 	configure(1, 0);
 	SMLM_CHECK_EQ(unit, set(0, 0xffffff), OK);
 	SMLM_CHECK_EQ(unit, show(), OK);
-	smlm_color_led_reset(table[0].state,
+	smlm_color_led_reset(place,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 	smlm_hub75_stand_in_run(SETTLED);
 	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
@@ -499,10 +506,31 @@ test_end_before_light(smlm_unit_t *unit)
 }
 
 /*
+ * The place of an engine that was given up is another's memory: neither the looks nor an
+ * interrupt that stayed pending read or change it.
+ */
+static void
+hand_on(smlm_unit_t *unit)
+{
+	static smlm_hub75_place_t others;
+
+	SMLM_CHECK(unit, atomic_load(&panel->sent) == NULL);
+	SMLM_CHECK(unit, atomic_load(&generator.out) == NULL);
+	if (smlm_unit_failed(unit))
+		return;
+	memset(&others, 0xa5, sizeof(others));
+	memcpy(place, &others, sizeof(others));
+	smlm_hub75_interrupted(panel);
+	SMLM_CHECK(unit, smlm_hub75_look(panel));
+	smlm_hub75_quiesce(panel);
+	SMLM_CHECK(unit, memcmp(place, &others, sizeof(others)) == 0);
+}
+
+/*
  * An engine that is given up at any place of a show, with its panel reset or not: no
  * proof is taken any more, and the port's quiesce leaves the panel dark, the frame
- * the program's and the looks content.  The next engine's first picture is shown and
- * stays.
+ * the program's, the looks content and nothing that leads to the place.  The next
+ * engine's first picture is shown from a place of its own and stays.
  */
 static void
 test_given_up(smlm_unit_t *unit)
@@ -522,7 +550,7 @@ test_given_up(smlm_unit_t *unit)
 			SMLM_CHECK_EQ(unit, show(), OK);
 		smlm_hub75_stand_in_run(runs[r]);
 		if (reset != 0)
-			smlm_color_led_reset(table[0].state,
+			smlm_color_led_reset(place,
 			    SMLM_KINDS_END_ColorLed_strip_off);
 		/* The panel's line is off from here on. */
 		block->handling = true;
@@ -531,9 +559,16 @@ test_given_up(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 		SMLM_CHECK_EQ(unit, set(7, 0x112233), OK);
+		hand_on(unit);
 		block->handling = false;
 
 		configure_panel(SMLM_KINDS_WORD_ColorLed_strip_order_default);
+		/* Each row of either frame begins dark where the frame was built. */
+		for (uint32_t i = 0; i < 2; i++)
+			SMLM_CHECK(unit, (place->frames[i].words[0][0][0] &
+			    SMLM_HUB75_DARK) != 0);
+		if (smlm_unit_failed(unit))
+			return;
 		memset(drawing, 0, sizeof(drawing));
 		SMLM_CHECK_EQ(unit, set(9, 0x445566), OK);
 		SMLM_CHECK_EQ(unit, show(), OK);
@@ -544,6 +579,20 @@ test_given_up(smlm_unit_t *unit)
 		if (smlm_unit_failed(unit))
 			return;
 	}
+}
+
+/* The memory of an engine that was given up with its panel lit, with no look before. */
+static void
+test_handed_on(smlm_unit_t *unit)
+{
+	configure(1, 0);
+	SMLM_CHECK_EQ(unit, show(), OK);
+	smlm_hub75_stand_in_run(SETTLED);
+	block->handling = true;
+	smlm_hub75_quiesce(panel);
+	hand_on(unit);
+	block->handling = false;
+	check_sound(unit);
 }
 
 /* Whether the panel has signaled, and rung the bell, since the last look. */
@@ -568,7 +617,7 @@ test_signal(smlm_unit_t *unit)
 		configure(1, 0);
 		SMLM_CHECK_EQ(unit, show(), OK);
 		if (ends != 0)
-			smlm_color_led_reset(table[0].state,
+			smlm_color_led_reset(place,
 			    SMLM_KINDS_END_ColorLed_strip_off);
 		if (refused == A_SET)
 			SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
@@ -620,7 +669,7 @@ test_look_at_new_list(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 		smlm_hub75_stand_in_run(SETTLED);
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
-		smlm_color_led_reset(table[0].state,
+		smlm_color_led_reset(place,
 		    SMLM_KINDS_END_ColorLed_strip_off);
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 	}
@@ -701,7 +750,7 @@ test_error(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 		check_sound(unit);
 	}
-	smlm_color_led_reset(table[0].state,
+	smlm_color_led_reset(place,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 	SMLM_CHECK(unit, smlm_hub75_look(panel));
 	SMLM_CHECK_EQ(unit, set(9, 0xffffff), OK);
@@ -733,7 +782,7 @@ test_fatal(smlm_unit_t *unit)
 
 /*
  * The entry admits the panel's length, every order but those with white, that of a line
- * without one among them, and off.
+ * without one among them, and off, and states the bytes of a place.
  */
 static void
 test_entry(smlm_unit_t *unit)
@@ -766,6 +815,8 @@ test_entry(smlm_unit_t *unit)
 		    orders[i].word <= order->greatest, orders[i].is_admitted);
 	SMLM_CHECK_EQ(unit, pixels->least, 2048);
 	SMLM_CHECK_EQ(unit, pixels->greatest, 2048);
+	SMLM_CHECK_EQ(unit, table[0].storage.fixed, sizeof(*place));
+	SMLM_CHECK_EQ(unit, table[0].storage.each, 0);
 }
 
 int
@@ -782,6 +833,7 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_end),
 		SMLM_UNIT_CASE(test_end_before_light),
 		SMLM_UNIT_CASE(test_given_up),
+		SMLM_UNIT_CASE(test_handed_on),
 		SMLM_UNIT_CASE(test_signal),
 		SMLM_UNIT_CASE(test_look),
 		SMLM_UNIT_CASE(test_look_at_new_list),
