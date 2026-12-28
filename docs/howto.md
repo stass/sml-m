@@ -5702,8 +5702,8 @@ Run from repo root.
   `central.c` = CoreBluetooth by `objc_msgSend`, a new call or callback also in its two tables
   (`test_central` over stand-in classes; `test_central_names` holds the names to the framework, uses no
   radio). At the desk: `desk_lay_watch`. No test may start the helper: macOS asks the person.
-  Board through an ESP32-S3's ROM loader (`serial_bridge_t.rom` in `serial_ports.c`; its port is listed, never
-  listened to: opening can reset the chip): `rom_board.{h,c}` = the command, one open port from the first erase on
+  Board through an ESP32-S3's ROM loader (`serial_bridge_of_rom` in `serial_ports.c`, a board only once `spec/slot`
+  has a row beside `emulated`; its port is listed, never listened to: opening can reset the chip): `rom_board.{h,c}` = the command, one open port from the first erase on
   + report only behind the loader's last answer; `rom_command.{h,c}` = the ONE source of every byte sent (erases +
   writes from the slot's row, registers by a named operation, negative test `rom_register_by_*_refused`);
   `rom_answer.{h,c}` = frames read; `rom_words.c` = its words. Host call `set_lines` (DTR, RTS). Seam:

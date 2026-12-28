@@ -293,7 +293,7 @@ class TestArchive < Minitest::Test
     tables = %w[usb_devices.h serial_ports.c].map { File.read(File.join(DeviceRule::TABLES, _1)) }
     lines = DeviceRule.text(*tables).lines
     assert_equal 4, lines.grep(/\ASUBSYSTEM=="usb".*TAG\+="uaccess"$/).size
-    assert_equal tables.last.scan("{ .vendor =").size + 2, lines.grep(/\ASUBSYSTEM=="tty".*ID_MM_DEVICE_IGNORE/).size
+    assert_equal tables.last.scan(".vendor = 0x").size + 2, lines.grep(/\ASUBSYSTEM=="tty".*ID_MM_DEVICE_IGNORE/).size
     assert_equal 1, lines.grep(/"0d28".*"0204"/).size
     assert_raises(Refused) { DeviceRule.text(tables.first, "") }
     assert_raises(Refused) { DeviceRule.text("", tables.last) }

@@ -210,7 +210,7 @@ list_ports(void *context, serial_ports_t *out)
 	(void)context;
 	out->count = 1;
 	out->items[0] = (serial_port_t){ .attachment = 1,
-	    .bridge = serial_bridge_of(0x303A, 0x1001),
+	    .bridge = &serial_bridge_of_rom,
 	    .path_untrusted = "/dev/port" };
 	return (true);
 }

@@ -38,22 +38,36 @@ static const serial_bridge_t	bridges[] = {
 	{ .vendor = 0x0D28, .product = 0x0204, .port = 0,
 	    .baud = SMLM_SLOT_NRF52833_CONSOLE_BAUD,
 	    .capacity = SMLM_SLOT_NRF52833_CAPACITY },
-	/*
-	 * The serial port that the ESP32-S3 has in hardware.  Its numbers are those of a
-	 * family of Espressif's chips, under whatever firmware.  The loader in the ROM
-	 * begins at this rate; the port takes any.
-	 */
-	{ .vendor = 0x303A, .product = 0x1001, .port = 0, .rom = true,
-	    .baud = 115200, .capacity = SMLM_SLOT_ESP32S3_CAPACITY },
 };
 
 const serial_bridge_t	serial_bridge_of_watch = {
 	.capacity = SMLM_SLOT_BANGLEJS2_CAPACITY,
 };
 
+/* The loader in the ROM begins at this rate; the port takes any. */
+const serial_bridge_t	serial_bridge_of_rom = {
+	.vendor = 0x303A, .product = 0x1001, .port = 0, .rom = true,
+	.baud = 115200, .capacity = SMLM_SLOT_ESP32S3_CAPACITY,
+};
+
+/* Whether a board that smlm loads has that port, which the emulated one has not. */
+static bool
+is_rom_loaded(void)
+{
+#define	IS_ON_USB(member, text)						\
+	if ((member) != SMLM_SLOT_ESP32S3_BOARD_EMULATED)		\
+		return (true);
+	SMLM_SLOT_ESP32S3_BOARD_LIST(IS_ON_USB)
+#undef	IS_ON_USB
+	return (false);
+}
+
 const serial_bridge_t *
 serial_bridge_of(uint64_t vendor, uint64_t product)
 {
+	if (vendor == serial_bridge_of_rom.vendor &&
+	    product == serial_bridge_of_rom.product)
+		return (is_rom_loaded() ? &serial_bridge_of_rom : NULL);
 	for (size_t i = 0; i < sizeof(bridges) / sizeof(bridges[0]); i++)
 		if (bridges[i].vendor == vendor && bridges[i].product == product)
 			return (&bridges[i]);

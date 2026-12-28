@@ -13,6 +13,11 @@ item(id: :smlm_asks_beside_a_chip_of_the_family, title: "A board with any chip o
     nrf54l15_ready_suite.rb), so with an ESP32-S3 on the same computer their commands end with
     the list. They have to name their board before one is attached there.
 
+    None of this happens yet: serial_bridge_of of tools/smlm/serial_ports.c counts such a port as
+    a board only when spec/slot has a row of a board that has it, and the one row is the
+    emulated board's. The first real row turns it on by itself; test_board_tools then fails at
+    the line that says so, and this item is to be settled before that row lands.
+
     To settle on a desk with such boards (plan E1.9): whether the device says more of itself on
     the bus, as the chip's revision or a serial number of a known form, by which the chips that
     smlm cannot load would be passed over.

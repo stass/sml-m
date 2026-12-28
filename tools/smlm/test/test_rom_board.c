@@ -134,7 +134,7 @@ static desk_t	*desk;
 static const serial_bridge_t	*
 bridge(void)
 {
-	return (serial_bridge_of(0x303A, 0x1001));
+	return (&serial_bridge_of_rom);
 }
 
 /* ---- the board ----------------------------------------------------------------- */
