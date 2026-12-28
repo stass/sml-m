@@ -85,7 +85,8 @@ typedef struct load {
 	size_t			 scratch;
 	/*
 	 * The bytes of the NORMAL block before the processes' tables: with the
-	 * storage of the devices' places from add_storage() on.
+	 * storage of the devices' places, before the text queue, from add_storage()
+	 * on.
 	 */
 	size_t			 tables;
 	uint32_t		 slots;
