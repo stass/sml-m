@@ -216,8 +216,16 @@ uint32_t	smlm_zephyr_bluetooth_room(uint32_t link);
  * The chip's temperature, in thousandths of a degree Celsius: one measurement,
  * for whose time the call holds the processor.  False for one that has not ended
  * then, or failed, and at once until it has ended.
+ *
+ * What measures is a thread that lies in place, SMLM_ZEPHYR_TEMPERATURE_PLACE bytes
+ * aligned to 8, from start on.  The memory is its own until it has left: quiesce asks
+ * it to, and quiet says whether it has, as it has where none was started.  A
+ * measurement that is under way ends first.  Once it has left it rings the doorbell.
  */
-bool	smlm_zephyr_temperature(int32_t *temperature);
+void	smlm_zephyr_temperature_start(void *place);
+bool	smlm_zephyr_temperature(void *place, int32_t *temperature);
+void	smlm_zephyr_temperature_quiesce(void);
+bool	smlm_zephyr_temperature_quiet(void);
 
 /* The range that Zephyr's link reserves for the arenas, of undefined bytes. */
 typedef struct smlm_zephyr_range {

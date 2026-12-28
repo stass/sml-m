@@ -90,6 +90,13 @@ endforeach()
 foreach(name IN ITEMS wake seed_idle seed_window seed_post radio_wake)
 	smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/test_wake.c)
 endforeach()
+# The chip's temperature, for an archive whose board's table lists the sensor: its
+# driver, and the port's wait for the driver's thread.
+function(smlm_zephyr_with_temperature target)
+	target_sources(${target} PRIVATE ${smlm_zephyr}/temperature.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_TEMPERATURE)
+endfunction()
 # The radio's driver, for an archive whose board's table lists the radio.
 function(smlm_zephyr_with_bluetooth target)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/bluetooth.c
@@ -151,12 +158,11 @@ foreach(name IN ITEMS ready ready_hangs ready_halts)
 	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
 	    ${smlm_zephyr}/ready.c ${smlm_zephyr}/serve.c ${smlm_zephyr}/port.c
 	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
-	    ${smlm_zephyr}/temperature.c ${smlm_zephyr}/nrf54l15/board.c
+	    ${smlm_zephyr}/nrf54l15/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/loader.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c
@@ -171,6 +177,7 @@ foreach(name IN ITEMS ready ready_hangs ready_halts)
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
 	    smlm_slot)
+	smlm_zephyr_with_temperature(smlm_zephyr_${name})
 	smlm_zephyr_with_bluetooth(smlm_zephyr_${name})
 endforeach()
 target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE
@@ -194,14 +201,13 @@ if(SMLM_APP_IMAGES)
 	function(smlm_zephyr_device_test name test seed)
 		smlm_zephyr_port_test(${name} TEST ${smlm_zephyr}/${test}
 		    ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
-		    ${smlm_zephyr}/temperature.c
 		    ${smlm_zephyr}/test_to_end.c
 		    ${smlm_zephyr}/nrf54l15/board.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
-		    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c ${ARGN})
+		    ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c ${ARGN})
+		smlm_zephyr_with_temperature(smlm_zephyr_${name})
 		target_include_directories(smlm_zephyr_${name} PRIVATE
 		    ${smlm_zephyr}/nrf54l15 ${PROJECT_SOURCE_DIR}/ports/pins)
 		target_compile_options(smlm_zephyr_${name} PRIVATE

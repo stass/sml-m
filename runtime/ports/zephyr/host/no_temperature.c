@@ -10,8 +10,16 @@
 
 #include "temperature.h"
 
-int32_t
-smlm_temperature_measure(void)
+void
+smlm_temperature_claim(void *place)
 {
+	(void)place;
+	abort();
+}
+
+int32_t
+smlm_temperature_measure(void *place)
+{
+	(void)place;
 	abort();
 }

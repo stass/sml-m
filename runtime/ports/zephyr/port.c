@@ -100,6 +100,9 @@ smlm_zephyr_quiesce(void)
 #ifdef SMLM_ZEPHYR_BLUETOOTH
 	smlm_bluetooth_quiesce();
 #endif
+#ifdef SMLM_ZEPHYR_TEMPERATURE
+	smlm_zephyr_temperature_quiesce();
+#endif
 	atomic_store_explicit(&served, NULL, memory_order_release);
 }
 
@@ -112,6 +115,10 @@ smlm_zephyr_quiet(void)
 #endif
 #ifdef SMLM_ZEPHYR_I2C
 	if (!smlm_zephyr_i2c_quiet())
+		return (false);
+#endif
+#ifdef SMLM_ZEPHYR_TEMPERATURE
+	if (!smlm_zephyr_temperature_quiet())
 		return (false);
 #endif
 	return (atomic_load_explicit(&served, memory_order_relaxed) == NULL &&

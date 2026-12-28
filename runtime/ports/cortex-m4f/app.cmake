@@ -5,12 +5,10 @@
 # nRF52840 Dongle, or the loop of the ready-made firmware.
 get_filename_component(smlm_app_images ${SMLM_APP_IMAGES} DIRECTORY)
 set(smlm_dongle_sources ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c
-    ${smlm_zephyr}/temperature.c
     ${smlm_zephyr}/nrf52840dongle/board.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 set(smlm_app_sources ${smlm_zephyr}/app.c ${smlm_zephyr}/app_image.c
     ${smlm_dongle_sources})
@@ -33,6 +31,7 @@ foreach(program IN ITEMS blink colors button)
 		    ${smlm_zephyr}/nrf52840dongle ${PROJECT_SOURCE_DIR}/ports/pins
 		    ${PROJECT_SOURCE_DIR}/ports/readymade)
 		target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_slot)
+		smlm_zephyr_with_temperature(${name})
 	endforeach()
 	set_property(SOURCE ${smlm_zephyr}/app_image.c APPEND PROPERTY
 	    OBJECT_DEPENDS ${smlm_app_images}/dongle_${program}.img)
@@ -57,6 +56,7 @@ function(smlm_zephyr_m4f_ready name board pads board_name slot)
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
 	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
 	    ${slot})
+	smlm_zephyr_with_temperature(smlm_zephyr_${name})
 endfunction()
 smlm_zephyr_m4f_ready(dongle_ready nrf52840dongle 64 nRF52840-Dongle smlm_slot
     ${smlm_dongle_sources})
@@ -66,13 +66,12 @@ smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 # driver, which leaves programs the memory that a radio takes, and one with it.
 foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	smlm_zephyr_m4f_ready(${name} microbit 42 micro:bit-V2 smlm_slot
-	    ${smlm_zephyr}/pins.c ${smlm_zephyr}/temperature.c
+	    ${smlm_zephyr}/pins.c
 	    ${smlm_zephyr}/i2c.c ${smlm_zephyr}/microbit/board.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
-	    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_ZEPHYR_I2C)
 	target_include_directories(smlm_zephyr_${name} PRIVATE

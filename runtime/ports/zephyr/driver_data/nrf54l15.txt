@@ -20,7 +20,7 @@ bluetooth     8752  bluetooth.c
 inputs         300  input_driver.c
 pins            36  pins.c
 pwm            144  pwm.c
-temperature    781  temperature.c
+temperature      4  temperature.c
 
 firmware        80  clock.c
 firmware         1  fatal.c

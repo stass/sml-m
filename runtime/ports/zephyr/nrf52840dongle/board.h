@@ -37,6 +37,9 @@ enum {
  */
 enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
 
+/* What the thread that measures takes of the memory of a program that has it. */
+enum { SMLM_ZEPHYR_TEMPERATURE_PLACE = 1024 };
+
 /* Whether a pad is a PWM channel's, and which. */
 static inline bool
 smlm_zephyr_has_channel(uint32_t pad)

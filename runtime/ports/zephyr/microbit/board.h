@@ -24,6 +24,9 @@ enum { SMLM_ZEPHYR_I2C_BUSES = 2 };
  */
 enum { SMLM_ZEPHYR_TEMPERATURE_WAIT_US = 45 };
 
+/* What the thread that measures takes of the memory of a program that has it. */
+enum { SMLM_ZEPHYR_TEMPERATURE_PLACE = 1024 };
+
 /* No pad is a PWM channel's, and none lights an LED by itself. */
 static inline bool
 smlm_zephyr_has_channel(uint32_t pad)

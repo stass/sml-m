@@ -319,7 +319,7 @@ function(smlm_zephyr_ready_test name board chip board_name)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/${board} ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade)
-	target_compile_definitions(${name} PRIVATE ${chip}
+	target_compile_definitions(${name} PRIVATE ${chip} SMLM_ZEPHYR_TEMPERATURE
 	    "SMLM_READY_BOARD=\"${board_name}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\""
 	    ${ARGN})
@@ -379,7 +379,8 @@ function(smlm_zephyr_watch_test name)
 	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/src
 	    ${PROJECT_SOURCE_DIR}/test)
 	target_compile_definitions(${name} PRIVATE CONFIG_BOARD_BANGLEJS2
-	    SMLM_ZEPHYR_BLUETOOTH "SMLM_READY_BOARD=\"Bangle.js 2\""
+	    SMLM_ZEPHYR_BLUETOOTH SMLM_ZEPHYR_TEMPERATURE
+	    "SMLM_READY_BOARD=\"Bangle.js 2\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_link_libraries(${name} PRIVATE smlm_banglejs2_slot smlmicro smlm_tables
 	    smlm_kinds Threads::Threads)
@@ -555,7 +556,8 @@ endforeach()
 
 # The chip's temperature, from each board's table to Zephyr's interface.  The seeds:
 # a driver that answers hundredths of a degree, a glue that waits for the sensor for
-# good, and one that asks for a measurement beside one that has not ended.
+# good, one that asks for a measurement beside one that has not ended, and one that
+# forgets a thread which still measures when the port is made quiet.
 function(smlm_zephyr_temperature_test name board)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_temperature.c
 	    ${smlm_zephyr_dir}/host/no_pads.c ${smlm_zephyr_dir}/glue/temperature.c
@@ -572,8 +574,9 @@ function(smlm_zephyr_temperature_test name board)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/${board}
 	    ${PROJECT_SOURCE_DIR}/ports/pins)
-	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds)
-	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds
+	    Threads::Threads)
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_TEMPERATURE ${ARGN})
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 smlm_zephyr_temperature_test(zephyr_temperature nrf54l15)
@@ -584,12 +587,16 @@ smlm_zephyr_temperature_test(zephyr_temperature_seed_waits nrf54l15
     SMLM_ZEPHYR_SEED_WAITS_FOR_GOOD)
 smlm_zephyr_temperature_test(zephyr_temperature_seed_asks_again nrf54l15
     SMLM_ZEPHYR_SEED_ASKS_AGAIN)
+smlm_zephyr_temperature_test(zephyr_temperature_seed_quiet_beside_sensor nrf54l15
+    SMLM_ZEPHYR_SEED_QUIET_BESIDE_SENSOR)
+set_tests_properties(zephyr_temperature_seed_quiet_beside_sensor PROPERTIES
+    PASS_REGULAR_EXPRESSION ": !smlm_zephyr_temperature_quiet")
 set_tests_properties(zephyr_temperature_seed_hundredths PROPERTIES
     PASS_REGULAR_EXPRESSION "read_temperature.. == quarters")
 set_tests_properties(zephyr_temperature_seed_waits PROPERTIES
     PASS_REGULAR_EXPRESSION "a wait for good")
 set_tests_properties(zephyr_temperature_seed_asks_again PROPERTIES
-    PASS_REGULAR_EXPRESSION "asked beside another")
+    PASS_REGULAR_EXPRESSION "time_us == from && sensor.asked")
 set(smlm_check ${SMLM_RUBY} ${PROJECT_SOURCE_DIR}/test/chokepoint_check.rb)
 set(smlm_seeds ${PROJECT_SOURCE_DIR}/test/chokepoint_seeds/zephyr)
 add_test(NAME zephyr_chokepoint COMMAND ${smlm_check} zephyr

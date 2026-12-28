@@ -61,7 +61,7 @@ find_entries(void)
 
 /*
  * Those that last as long as the firmware: the host's three among them, of which one
- * makes the table's digest, and that of the temperature sensor.
+ * makes the table's digest.  That of the temperature is a program's that names it.
  */
 #define	LASTING							\
 	{ "idle", 15 },						\
@@ -70,7 +70,6 @@ find_entries(void)
 	{ "BT RX WQ", -8 },					\
 	{ DIGEST_THREAD, 10 },					\
 	{ "bt_tx_processor", -1 },				\
-	{ "temperature", 13 },					\
 	{ "sysworkq", -1 }
 
 static const smlm_zephyr_listed_thread_t without_radio[] = { LASTING };

@@ -5,7 +5,7 @@
  */
 
 /*
- * As much of the kernel's work queues and of its sensor interface as the port's
+ * As much of the kernel's sensor interface, and of a thread's stack, as the port's
  * temperature calls, for its test on a host.  The names and what they do are the
  * kernel's own, so that the port is compiled unchanged; nothing here is Zephyr's
  * code.
@@ -23,28 +23,16 @@
 /* The time that a thread counts itself, in microseconds. */
 void	k_busy_wait(uint32_t us);
 
-struct k_work {
-	void	(*handler)(struct k_work *work);
-};
+#define	ROUND_UP(x, align)	(((x) + (align) - 1) / (align) * (align))
+/* What is asserted are sizes of the kernel's own structs, which are not these. */
+#define	BUILD_ASSERT(condition, text)	static_assert(true, text)
 
-struct k_work_q {
-	int	priority;
-};
+/* A stack in a struct, aligned to more than a place is, as the kernel's may be. */
+#define	K_KERNEL_STACK_MEMBER(name, bytes)	\
+	alignas(32) k_thread_stack_t name[bytes]
+#define	K_KERNEL_STACK_SIZEOF(name)	sizeof(name)
 
-struct k_work_queue_config {
-	const char	*name;
-};
-
-static inline void
-k_work_init(struct k_work *work, void (*handler)(struct k_work *work))
-{
-	work->handler = handler;
-}
-
-void	k_work_queue_start(struct k_work_q *queue, uint8_t *stack, size_t bytes,
-	    int priority, const struct k_work_queue_config *config);
-int	k_work_submit_to_queue(struct k_work_q *queue, struct k_work *work);
-int	k_work_busy_get(const struct k_work *work);
+int	k_sem_init(struct k_sem *sem, unsigned int initial, unsigned int limit);
 
 /* The devicetree's sensor. */
 extern const struct device	smlm_fake_sensor;

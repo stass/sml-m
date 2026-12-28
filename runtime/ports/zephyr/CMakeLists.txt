@@ -72,13 +72,13 @@ if(CONFIG_SMLMICRO)
 	# walk of the faulted stack before the fault is recorded; a second core,
 	# on which a handler could still run once the port is quiet; a clock that
 	# stops in a long sleep; memory of a thread's stack that its size does not
-	# show.
+	# show; and a list of every semaphore, in which one of an arena would stay.
 	set(excluded LOG PRINTK BOOT_BANNER)
 	if(CONFIG_SMLMICRO_CONSOLE)
 		list(APPEND excluded UART_ASYNC_API)
 	endif()
 	foreach(option IN ITEMS EXCEPTION_STACK_TRACE SMP SYSTEM_CLOCK_SLOPPY_IDLE
-	    THREAD_LOCAL_STORAGE LISTS excluded smlm_core_excludes)
+	    THREAD_LOCAL_STORAGE OBJ_CORE LISTS excluded smlm_core_excludes)
 		if(CONFIG_${option})
 			message(FATAL_ERROR "SMLMicro needs CONFIG_${option} off, "
 			    "which the resolved configuration turns on")

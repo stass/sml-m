@@ -1,4 +1,4 @@
-item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs and analog inputs have not run on a board since their memory is the program's", severity: :medium) {
+item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs, analog inputs and the temperature have not run on a board since their memory is the program's", severity: :medium) {
   tag(name: :residual).
   body(text: """
     A host, QEMU's own start and the links show the memory, an engine given up and the next one
@@ -10,7 +10,16 @@ item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs and analog inputs
       makes its wave, and a new seed, rp2040_seed_load_left_due, a quiesce that leaves the load
       due, which must end at "the memory of an engine that was given up". No test off the board
       sees that seed: the port's quiesce is not compiled in the host's test of the outputs.
+    - The Zephyr boards: that the kernel runs a thread whose record and stack lie in an arena, at
+      the first load of a program that names TEMPERATURE. On the nRF54L15-PDK the cases
+      temperature and radio_temperature: the bytes that the thread leaves of its stack; a place
+      that is overwritten behind the port's quiet and stays so; and a port that is not quiet
+      beside a sensor that is kept from ending and is so once it ends. On the micro:bit and the
+      Dongle a program that reads the temperature, with the radio's work beside it: their stacks
+      have a guard by the memory protection unit, aligned to 128 bytes, and the PDK's have none.
     - The PDK's lights, plain pins and analog input (lights, pins, analog), and the pins of the
       Alif board and of the nRF54L15 without Zephyr, whose drivers keep no table any more.
+    - The PDK's case advertises, whose list of threads has no "temperature" now, since no program
+      names the sensor there.
   """).
 }

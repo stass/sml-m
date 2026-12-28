@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "board.h"
 #include "port_test.h"
@@ -48,6 +49,7 @@ enum {
 	SPARE_US = 3,
 	/* A call while a measurement outlasts the one before. */
 	AT_ONCE_US = 10,
+	SPOILED = 0xA5,
 };
 
 alignas(8) static const uint8_t warm_image[] = {
@@ -55,6 +57,9 @@ alignas(8) static const uint8_t warm_image[] = {
 };
 
 static const char *current;
+
+/* The sensor's place, which an engine would reserve, for the cases without one. */
+alignas(8) static uint8_t place[SMLM_ZEPHYR_TEMPERATURE_PLACE];
 
 /* Nothing here turns the device on. */
 void
@@ -74,7 +79,7 @@ fail(const char *what, uint32_t value)
 read_sensor(void)
 {
 	return ((int32_t)(uint32_t)smlm_temperature_calls[
-	    SMLM_KINDS_OPERATION_Temperature_sensor_read](NULL, 0, 0, 0));
+	    SMLM_KINDS_OPERATION_Temperature_sensor_read](place, 0, 0, 0));
 }
 
 static bool
@@ -204,7 +209,29 @@ start_thermometer(void)
 	smlm_zephyr_thermometer_ends(ends);
 }
 
-/* A program lights LED1 while its reading is above half a degree. */
+/*
+ * The thread leaves the place at once with nothing to measure, and what is written
+ * there then stays.
+ */
+static bool
+test_given_up(void)
+{
+	smlm_port_test_quiesce();
+	if (!smlm_port_test_quiet())
+		return (fail("not quiet, with nothing to measure", 0));
+	memset(place, SPOILED, sizeof(place));
+	for (uint32_t i = 0; i < 100; i++)
+		(void)smlm_zephyr_thermometer_steps();
+	for (uint32_t i = 0; i < sizeof(place); i++)
+		if (place[i] != SPOILED)
+			return (fail("a place that was left, byte", i));
+	return (true);
+}
+
+/*
+ * A program lights LED1 while its reading is above half a degree.  Behind a
+ * measurement that has not ended the port is quiet once it has.
+ */
 static bool
 test_program(void)
 {
@@ -215,7 +242,11 @@ test_program(void)
 		ends = i % 2 != 0;
 		if (!smlm_zephyr_run_to_end(current, &image, start_thermometer))
 			return (false);
+		if (smlm_port_test_quiet() != ends)
+			return (fail("quiet beside a measurement, or not", i));
 		smlm_zephyr_thermometer_ends(true);
+		if (!smlm_port_test_quiet())
+			return (fail("not quiet behind a measurement", i));
 		if (smlm_zephyr_pad_high() != ends)
 			return (fail("LED1 behind the reading", i));
 	}
@@ -233,7 +264,9 @@ test(const char *name, bool (*run)(void))
 bool
 smlm_port_test_run(void)
 {
+	smlm_temperature_configure(NULL, NULL, place, NULL, NULL,
+	    SMLM_KINDS_END_Temperature_sensor_release);
 	return (test("sensor", test_sensor) && test("readings", test_readings) &&
 	    test("stopped", test_stopped) && test("costs", test_costs) &&
-	    test("program", test_program));
+	    test("given_up", test_given_up) && test("program", test_program));
 }

@@ -4238,10 +4238,14 @@ Run from repo root.
   makes 10 bits of one look; 12 asked for come in steps of 4 and never reach 4095.
   A compiled program to its end on the board: `test_to_end.h`; a call's cycles held to
   its price: `test_costs.h`.
-  `Temperature.sensor`: `ports/pins/temperature_driver.c` over `smlm_temperature_measure`
-  (`SMLM_TEMPERATURE_NONE` = no answer in time). Zephyr: `glue/temperature.c` (own work
-  queue at priority 13 makes Zephyr's unbounded `sensor_sample_fetch`; the read = submit,
-  counted `k_busy_wait`, one look), alias `die-temp0`, `CONFIG_SMLMICRO_TEMPERATURE`;
+  `Temperature.sensor`: `ports/pins/temperature_driver.c` over `smlm_temperature_claim`,
+  `smlm_temperature_measure` (`SMLM_TEMPERATURE_NONE` = no answer in time). Zephyr:
+  `glue/temperature.c` (own thread at priority 13 makes Zephyr's unbounded
+  `sensor_sample_fetch`; the read = `k_sem_give`, counted `k_busy_wait`, one look). The
+  thread + its stack = the place (`SMLM_ZEPHYR_TEMPERATURE_PLACE`, `<board>/board.h`,
+  asserted in the glue); configure makes it, the port's quiesce ends it; an archive
+  gets it by `smlm_zephyr_with_temperature` (`archives.cmake`), whose definition makes
+  `port.c` wait. Alias `die-temp0`, `CONFIG_SMLMICRO_TEMPERATURE`;
   `glue/boards/nrf_crystal.c` holds the crystal from boot (w/o it each fetch starts it,
   0.6 ms). Host test `zephyr_temperature` (both boards' tables, `host/fake_sensor.h`);
   tests that link a table and read none: `host/no_temperature.c`, `host/no_pads.c`. Board

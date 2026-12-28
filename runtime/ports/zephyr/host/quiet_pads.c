@@ -69,9 +69,27 @@ smlm_zephyr_analog_count(uint32_t input)
 }
 #endif
 
-bool
-smlm_zephyr_temperature(int32_t *temperature)
+void
+smlm_zephyr_temperature_start(void *place)
 {
+	(void)place;
+}
+
+bool
+smlm_zephyr_temperature(void *place, int32_t *temperature)
+{
+	(void)place;
 	(void)temperature;
 	return (false);
+}
+
+void
+smlm_zephyr_temperature_quiesce(void)
+{
+}
+
+bool
+smlm_zephyr_temperature_quiet(void)
+{
+	return (true);
 }

@@ -82,6 +82,12 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     smlm_init compares an entry's state with the arenas as an address, and a number is none: an
     arena at the bottom of the memory would be refused with a table of pins. No port has one;
     W2.13, which brings that check to design 13, leaves the state of such an entry out.
+    The thread that measures the temperature under Zephyr, with its stack, is the sensor's place:
+    1,024 bytes on the micro:bit and the Dongle, 768 on the nRF54L15-PDK, and one word stays.
+    With the pins and the PWM outputs, the bytes outside the arena go against 8f8d77025 from
+    16,656 to 15,760 on the micro:bit, from 48,424 to 47,528 with the radio, and from 56,936 to
+    55,912 on the Dongle; the PDK's are 57,752 now. The arenas there are of a fixed size, so
+    111,960, 81,240 and 163,160 are left to a program as before, until W2.13.
     The floor of 163 KiB (166,912) that design 23 promises to a program that names no device is
     the arena's, not the program's: the engine's tables come out of it, 672 bytes on those boards.
     W2.13, which raises the floors, says which of the two is promised.
