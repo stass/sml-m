@@ -33,10 +33,10 @@ let is_mark c = String.contains " \t\n#\"'\\./*!{}[]()=,;:->&" c
 (* Every word of the comments, which hold no name of a declaration. *)
 let comment_words =
   String.split_on_char ' '
-    "0 64 And The What Where Written a an and answered answers are arguments at bits board bool by bytes \
-     call can carries declarations driver each edited either end entry error errors every fail \
+    "0 64 A And The What Where Written a an and answered answers are arguments at bits board bool by bytes \
+     call can carries declarations default driver each edited either end entry error errors every fail \
      fake fill fills first follows for form from function functions h half i16 i32 i64 i8 in is it its \
-     kind kinds lends length low none not number numbers of operation operations or order pad parameter \
+     kind kinds lends length line low none not number numbers of operation operations or order pad parameter \
      parameters place policies range results s smlm_fake smlmc states string success table take \
      take_prefix takes taking that the their those two types u16 u32 u64 u8 value what which whole whose with \
      word words"
