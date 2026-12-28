@@ -14,10 +14,12 @@ item(id: :pulse_parts_unverified, title: "Facts of the pulse parts that rest on 
     a most. The library sends 20 ms, above the one least that is stated; that a part of the
     other edition takes it is not verified, though MicroPython sends 18 ms to both sensors.
     Both editions say that the second and the fourth byte of a DHT11's reply are 0, and one
-    states its range, 20 to 90 % and 0 to 50 C. The library holds a reply to both, so that
-    a DHT22's reply is no reading for it. Whether every DHT11 that is sold keeps them was
-    not read anywhere: a part that sends tenths in its fourth byte, or that reads under
-    20 % in dry air, would be answered Unexpected.
+    states its range, 20 to 90 % and 0 to 50 C. Parts on sale send tenths of a degree in the
+    fourth byte: Adafruit's library for the Arduino reads them, with the byte's top bit for
+    a temperature below zero, and Zephyr's driver ignores both bytes. Our library takes
+    tenths from 0 to 9, asks for a second byte of 0 and for 5 to 100 %, which keeps a
+    DHT22's reply out, and has no reading for a temperature below zero, which no sheet that
+    was read describes.
     The divider at an HC-SR04's echo must keep both levels of the pad's input with the pull
     on, with 8.2 kOhm or less to ground for the RP2350's revision A2 (design 35); the
     sheet draws none, and the pad's level with the echo unplugged, at rest and driven is
