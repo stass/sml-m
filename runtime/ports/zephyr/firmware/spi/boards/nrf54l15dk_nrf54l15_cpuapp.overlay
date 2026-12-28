@@ -8,3 +8,8 @@
 		zephyr,console = &uart20;
 	};
 };
+
+/* At a speed that every terminal program sets. */
+&uart20 {
+	current-speed = <115200>;
+};
