@@ -27,6 +27,7 @@
 
 #include "board.h"
 #include "heap_image.h"
+#include "line_checks.h"
 #include "picotool.h"
 #include "sha256.h"
 #include "slot_header.h"
@@ -532,7 +533,7 @@ read_console(void *context, uint8_t *bytes, size_t room, int wait_ms)
 	}
 	if (count == 0) {
 		model.now += wait_ms;
-		if (model.openings > 1 && model.later != NULL) {
+		if (model.later != NULL) {
 			char digest[DIGEST_TEXT];
 
 			(void)start_decision(digest);
@@ -584,20 +585,53 @@ is_read(void *context)
 	return (model.unread_at == 0 || model.now < model.unread_at);
 }
 
+/* Adds what the words of f say to what the person was told, and closes it. */
+static void
+hear_words(FILE *f)
+{
+	const size_t used = strlen(model.heard);
+
+	rewind(f);
+	(void)fread(model.heard + used, 1, sizeof(model.heard) - used - 1, f);
+	fclose(f);
+}
+
+static void
+runs(void *context, const board_program_t *program)
+{
+	FILE *const f = words_open();
+
+	(void)context;
+	if (f == NULL)
+		return;
+	board_say_running(f, program);
+	hear_words(f);
+}
+
+static void
+says_text(void *context, const board_program_t *program,
+    const smlm_slot_said_t *said, text_news_t news)
+{
+	FILE *const f = words_open();
+
+	(void)context;
+	if (f == NULL)
+		return;
+	board_say_said(f, program, said, news);
+	hear_words(f);
+}
+
 static void
 fares(void *context, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
-	const size_t used = strlen(model.heard);
 	FILE *const f = words_open();
 
 	(void)context;
 	if (f == NULL)
 		return;
 	board_say_fares(f, program, was, report);
-	rewind(f);
-	(void)fread(model.heard + used, 1, sizeof(model.heard) - used - 1, f);
-	fclose(f);
+	hear_words(f);
 }
 
 /* No board of the model has a radio, and no program here asks for one. */
@@ -679,6 +713,8 @@ command(const uint8_t *bytes, size_t size)
 		.is_read = is_read,
 		.choose = choose,
 		.found = found,
+		.runs = runs,
+		.says = says_text,
 		.fares = fares,
 		.radio = radio,
 		.ended = ended,
@@ -1510,6 +1546,81 @@ test_spawned_faults(smlm_unit_t *unit)
 	    "it again.\n"));
 }
 
+#define	STAY_FAULT	"\n" IDENTITY "present @\napp running 00000000\n"		\
+	"process 00000000 00000000 stopped 00000000 00000001\n"		\
+	"faulted divide_by_zero 00000010\nend\n"
+#define	STAY_FAULTED	"The process main stopped: it divided by zero "		\
+	"(DivideByZero), at code offset 16.\n" NO_LINES
+
+#define	TEXT(number, slot, words)					\
+	"text 00000000 000000000000000" number " 0000000" slot " =" words "\n"
+#define	COUNT(number)	"count 00000000 000000000000000" number "\n"
+
+/* The case's words with the checks that their lines have. */
+static const char *
+checked(char *text)
+{
+	repair_checked_lines((uint8_t *)text, strlen(text));
+	return (text);
+}
+
+/*
+ * What the program says stands behind the word that it runs and above the fault of the
+ * report that carries it, and nothing that was said before a report tells whose it is
+ * is shown.
+ */
+static void
+test_stay_texts(smlm_unit_t *unit)
+{
+	char early[] = "\n" TEXT("7", "0", "of nobody") IDENTITY "present @\n"
+	    "app running 00000000\n" TEXT("0", "0", "ready") COUNT("1")
+	    "process 00000000 00000000 live 00000000 00000000\nend\n"
+	    TEXT("1", "0", "set");
+	char later[] = "\n" TEXT("2", "0", "\\xc3\\xa9\\x1b[2J") IDENTITY
+	    "present @\napp running 00000000\n" TEXT("4", "0", "last")
+	    COUNT("5") "process 00000000 00000000 stopped 00000000 00000001\n"
+	    "faulted divide_by_zero 00000010\nend\n";
+	char unclear[] = "\n" IDENTITY "present 0?\n" TEXT("2", "0", "of another")
+	    IDENTITY "present @\napp running 00000000\n" TEXT("3", "0", "last")
+	    COUNT("4") "process 00000000 00000000 live 00000000 00000000\nend\n";
+	char ended[] = "\n" IDENTITY "present @\napp stopped 00000000\n"
+	    TEXT("0", "0", "only") COUNT("3")
+	    "process 00000000 00000000 stopped 00000000 00000001\n"
+	    "faulted divide_by_zero 00000010\nend\n";
+
+	begin();
+	model.project = &stay_project;
+	model.interrupt_at = 60000;
+	model.says = checked(early);
+	model.later = checked(later);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
+	SMLM_CHECK(unit, heard(STAY_RUNNING "process 0: ready\nprocess 0: set\n"
+	    "process 0: \xc3\xa9\\x1b[2J\n"
+	    "1 line that the program said is missing here.\nprocess 0: last\n"
+	    STAY_FAULTED));
+	SMLM_CHECK_EQ(unit, model.openings, 1);
+
+	/* Whose the text behind a damaged report is, the one before does not say. */
+	begin();
+	model.project = &stay_project;
+	model.interrupt_at = 60000;
+	model.says = checked(early);
+	model.later = checked(unclear);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
+	SMLM_CHECK(unit, heard(STAY_RUNNING "process 0: ready\nprocess 0: set\n"
+	    "1 line that the program said is missing here.\nprocess 0: last\n"));
+
+	/* It faulted before anybody listened, so nobody is told that it runs. */
+	begin();
+	model.project = &stay_project;
+	model.says = checked(ended);
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
+	SMLM_CHECK(unit, heard("process 0: only\n2 lines that the program said "
+	    "are missing here.\n"));
+	SMLM_CHECK(unit, says(STAY_FAULTED "The program stopped. The board is "
+	    "ready: fix the program and run it again.\n"));
+}
+
 /* A board that goes away ends the command with a line, and with no command. */
 static void
 test_unplugged(smlm_unit_t *unit)
@@ -1547,12 +1658,6 @@ test_unplugged(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
 }
 
-#define	STAY_FAULT	"\n" IDENTITY "present @\napp running 00000000\n"		\
-	"process 00000000 00000000 stopped 00000000 00000001\n"		\
-	"faulted divide_by_zero 00000010\nend\n"
-#define	STAY_FAULTED	"The process main stopped: it divided by zero "		\
-	"(DivideByZero), at code offset 16.\n" NO_LINES
-
 /*
  * A reset is no end: the board is heard again, and the same fault is a new one.
  * What comes back may also be another board.
@@ -1567,7 +1672,7 @@ test_reset(smlm_unit_t *unit)
 	model.is_reset = true;
 	model.interrupt_at = 90000;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
-	SMLM_CHECK_EQ(unit, model.openings, 3);
+	SMLM_CHECK_EQ(unit, model.openings, 2);
 	SMLM_CHECK(unit, heard(STAY_RUNNING STAY_FAULTED STAY_FAULTED));
 
 	begin();
@@ -1918,6 +2023,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_stay_faults),
 	SMLM_UNIT_CASE(test_restarted_returns),
 	SMLM_UNIT_CASE(test_spawned_faults),
+	SMLM_UNIT_CASE(test_stay_texts),
 	SMLM_UNIT_CASE(test_unplugged),
 	SMLM_UNIT_CASE(test_reset),
 	SMLM_UNIT_CASE(test_garbled_report),

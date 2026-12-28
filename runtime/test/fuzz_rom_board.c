@@ -16,6 +16,7 @@
 #include "fuzz_rom_board.h"
 #include "rom_answer.h"
 #include "rom_command.h"
+#include "shown_words.h"
 
 #define REQUIRE(cond) do {						\
 	if (!(cond)) {							\
@@ -349,6 +350,33 @@ found(void *context, const smlm_slot_identity_t *identity, bool failed)
 }
 
 static void
+runs(void *context, const board_program_t *program)
+{
+	(void)context;
+	(void)program;
+}
+
+/* What the program says, behind the loader's last answer. */
+static void
+says(void *context, const board_program_t *program, const smlm_slot_said_t *said,
+    text_news_t news)
+{
+	const bool text = said->kind == SMLM_SLOT_LINE_KIND_TEXT;
+	char words[WORDS_ROOM];
+	FILE *const f = fmemopen(words, sizeof(words), "w");
+	size_t count;
+
+	(void)context;
+	REQUIRE(f != NULL);
+	board_say_said(f, program, said, news);
+	REQUIRE(fflush(f) == 0 && ftell(f) < (long)sizeof(words));
+	count = (size_t)ftell(f);
+	(void)fclose(f);
+	REQUIRE(words_are_shown(words, count) && words_lines(words, count) ==
+	    (size_t)text + news.again + (news.lost != 0));
+}
+
+static void
 ended(void *context, const board_outcome_t *outcome)
 {
 	(void)context;
@@ -366,8 +394,7 @@ say(const board_outcome_t *outcome)
 	REQUIRE(fflush(f) == 0 && ftell(f) < (long)sizeof(words));
 	(void)fclose(f);
 	/* No byte that a terminal obeys: the board's text is escaped. */
-	for (const char *w = words; *w != '\0'; w++)
-		REQUIRE(*w == '\n' || (*w >= ' ' && *w <= '~'));
+	REQUIRE(words_are_shown(words, strlen(words)));
 }
 
 int
@@ -392,6 +419,8 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		.interrupted = interrupted,
 		.is_read = is_read,
 		.found = found,
+		.runs = runs,
+		.says = says,
 		.ended = ended,
 	};
 	const uint8_t flags = size > 0 ? data[0] : 0;

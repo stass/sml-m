@@ -56,21 +56,23 @@ put_hex(FILE *out, const uint8_t *bytes, size_t size)
 }
 
 /*
- * A name of the image in quotes, through the tools' funnel: a zero byte as that
- * shows one, and a quote as another byte, so a name ends where its quotes do.
+ * A name of the image in quotes, through the tools' funnel, and a quote in it as
+ * another byte, so a name ends where its quotes do.
  */
 static void
 put_name(FILE *out, const uint8_t *bytes, size_t size)
 {
-	char byte[2] = { '\0', '\0' };
+	size_t from = 0;
 
 	fputc('"', out);
-	for (size_t i = 0; i < size; i++) {
-		byte[0] = (char)bytes[i];
-		if (byte[0] == '\0' || byte[0] == '"')
-			fprintf(out, "\\x%02x", bytes[i]);
-		else
-			put_untrusted(out, (untrusted_text_t){ byte });
+	for (size_t i = 0; i <= size; i++) {
+		if (i < size && bytes[i] != '"')
+			continue;
+		put_untrusted(out, (untrusted_text_t){
+		    (const char *)bytes + from, i - from });
+		if (i < size)
+			fputs("\\x22", out);
+		from = i + 1;
 	}
 	fputc('"', out);
 }

@@ -4031,7 +4031,10 @@ each test's comment names its seed).
   `tools/smlm-verify/section_file.{h,c}` (lib `smlm_section_file`), the
   host tools' one file reader, shared w/ the differential runner (section
   files) and the bench runner (images). Paths reach stderr only via
-  `put_untrusted()` (escapes all but printable ASCII). Parses no image
+  `put_untrusted()` (`untrusted_text.{h,c}` beside it: the ONE funnel of the host tools; takes
+  bytes + a count, `untrusted_string()` for a C string; shows UTF-8 as itself, escapes controls,
+  overrides, invisible characters, no-UTF-8; table = Unicode's Default_Ignorable_Code_Point;
+  test `test_text_words`, `said_text_*` = it can't be bypassed). Parses no image
   bytes itself, so no fuzz target of its own: `fuzz_container` +
   `fuzz_admission` cover what it reads. Test
   `runtime/test/test_smlm_verify.c` spawns it on every vector written as
@@ -5684,7 +5687,16 @@ Run from repo root.
   `reader.said` (any bytes, not text for a terminal); it counts no line before the first
   newline it read, so a test's stream starts w/ `\n`. Request for the loader = byte 0x95
   (`SMLM_SLOT_REQUEST_BYTE`) ahead of `load`, under the check. Ruby's own reader, for the
-  board suites: `tools/board/program_text.rb`. Tests: `test_text_lines` (compiles
+  board suites: `tools/board/program_text.rb`. In `smlm run`: `board_console.c` = the one
+  reader of the console for all steps of a command (`board_t.stream`; `board_take` hands each
+  text to the host's `says()` whoever reads the byte; `board_listen` = the next report); whose
+  a text is = `is_ours` (digest + the command's number while one is due); never a second
+  `smlm_slot_reader_t` or a close + open between two steps. Counting + words = `text_words.{h,c}`
+  (loss, another start, speaker by the image's classes: started ones first); words' way out =
+  `output.{h,c}` (waits, reads nothing meanwhile, `now_ms` leaves that time out). At the desk:
+  `desk.speech` (a program that says N lines w/ its queue); by hand in `test_board`
+  `test_stay_texts`; in the emulator case `speaks` w/ `ready/talk.sml`. Wait for a report =
+  `BOARD_LISTEN_MS`, from `SMLM_SLOT_REPORT_WIRE_MS`. Tests: `test_text_lines` (compiles
   `report.c` itself; spellings + cuts against `tools/gen/text_vectors.rb` of
   `spec/slot/said_texts.rb`; echoes against the request's reader), `test_ready_text`
   (engine + programs of `speaking_programs.h`, shared w/ `test_text_queue.c`), seeds
@@ -5763,7 +5775,7 @@ Run from repo root.
   Board on a serial port (nRF54L15; nRF52840 Dongle, whose port `leaves` w/ each
   reset: `come_back`, `wait_for_name`): `serial_board.{h,c}` =
   request, frames, starting over, over `board_host_t`'s port calls
-  (`board_work.h` = the command shared w/ `board.c`; `stay()` is common);
+  (`board_work.h` = the command shared w/ `board.c` + `board_console.c`; `stay()` is common);
   a rate without a case in `speed_of` (`console.c`) is refused on Linux
   (`test_port_rate` opens at the nRF54L15 bridge's rate: a bridge w/ another
   rate joins it). A pseudo-terminal takes 1,000,000 baud on macOS + Linux; FreeBSD's answers

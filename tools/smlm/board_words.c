@@ -31,7 +31,7 @@ put(FILE *to, const char *text)
 #ifdef SMLM_BOARD_SEED_RAW_TEXT
 	fputs(text, to);
 #else
-	put_untrusted(to, (untrusted_text_t){ text });
+	put_untrusted(to, untrusted_string(text));
 #endif
 }
 
@@ -282,7 +282,8 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		return;
 	switch (o->end) {
 	case BOARD_RUNS:
-		board_say_running(to, &o->program);
+		if (!o->told_running)
+			board_say_running(to, &o->program);
 		board_say_given(to, &o->program, &o->was, &o->report);
 		return;
 	case BOARD_CLEARED:

@@ -10,4 +10,9 @@ item(id: :listen_time_with_texts, title: "smlm can give up on a board whose long
     change of the report (plan row F1.16b) derives the wait from the longest report and the interval.
     """).
   needs(on: :smlm_run_one_console_reader).
+  closed(as: :done, note: """
+    Each wait for a whole report is BOARD_LISTEN_MS, 3,972 ms: twice the 1,236 ms that spec/slot
+    derives for the longest report at the slowest rate (SMLM_SLOT_REPORT_WIRE_MS), the interval and
+    half a second. The three seconds of read_reports had the same fault.
+    """).
 }

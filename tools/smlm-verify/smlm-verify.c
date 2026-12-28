@@ -100,7 +100,7 @@ kinds_named(const char *path, kinds_table_t *kinds)
 	section_file_t file = { .bytes = NULL };
 	const char *why;
 
-	if (!section_read(TOOL, (untrusted_text_t){ path }, KINDS_FILE_MAX, &file))
+	if (!section_read(TOOL, untrusted_string(path), KINDS_FILE_MAX, &file))
 		return (false);
 	why = file.size == KINDS_FILE_MAX ? "the file is too large" :
 	    kinds_read(file.bytes, file.size, kinds);
@@ -108,7 +108,7 @@ kinds_named(const char *path, kinds_table_t *kinds)
 	if (why == NULL)
 		return (true);
 	fputs("smlm-verify: ", stderr);
-	put_untrusted(stderr, (untrusted_text_t){ path });
+	put_untrusted(stderr, untrusted_string(path));
 	fprintf(stderr, ": %s\n", why);
 	return (false);
 }
@@ -135,14 +135,14 @@ main(int argc, char *argv[])
 	}
 	if (!role_named(argv[1], &role)) {
 		fputs("smlm-verify: unknown role ", stderr);
-		put_untrusted(stderr, (untrusted_text_t){ argv[1] });
+		put_untrusted(stderr, untrusted_string(argv[1]));
 		fputc('\n', stderr);
 		usage();
 		return (VERDICT_NONE);
 	}
 
 	if (!image_cap(TOOL, &cap) ||
-	    !section_read(TOOL, (untrusted_text_t){ argv[2] }, cap, &file))
+	    !section_read(TOOL, untrusted_string(argv[2]), cap, &file))
 		return (VERDICT_NONE);
 
 	/*

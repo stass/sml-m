@@ -295,11 +295,13 @@ relation longest_report(bytes: integer) one.
 
 longest_report(bytes: b + 1) if b = sum(n) { report_share(bytes: n) }.
 
-# The time that it takes at the rate of each port, ten bits a character: what
-# smlm waits for a report to be whole is above it.
+# The time that it takes at the rate of each port, ten bits a character: the
+# slowest port's is what a computer reckons with that waits for a report to be whole.
 relation report_wire(chip: symbol, ms: integer) lone per chip.
 
 report_wire(chip: c, ms: (b * 10000 + r - 1) / r) if serial_chip(chip: c, baud: r), longest_report(bytes: b).
+
+loader_bound(name: :report_wire_ms, value: t) if t = max(m) { report_wire(ms: m) }.
 
 # ---------------------------------------------------------------- what a reader believes
 #

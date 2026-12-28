@@ -15,7 +15,6 @@
 
 #include "board.h"
 #include "board_find.h"
-#include "board_lines.h"
 #include "board_work.h"
 #include "picotool.h"
 #include "rom_board.h"
@@ -37,9 +36,6 @@ enum {
 	REFUSED_MS = 3000,
 	/* The console and a whole report, after the board has restarted. */
 	REPORT_MS = 20000,
-	/* A console that says nothing whole is opened anew after this. */
-	QUIET_MS = 3000,
-	CONSOLE_READ_MS = 100,
 	/* A console that was lost, or a board gone into its loader. */
 	AGAIN_MS = 3000,
 	/*
@@ -47,11 +43,6 @@ enum {
 	 * refused advertisement is tried again.
 	 */
 	RADIO_MS = 5000,
-	/*
-	 * One opening of the console to hear of the radio: a board that cannot see
-	 * it opened reports at least once in it.
-	 */
-	LOOK_MS = 2 * SMLM_SLOT_REPORT_INTERVAL_MS,
 };
 
 bool
@@ -451,81 +442,45 @@ board_judge(const board_t *b, const smlm_slot_report_t *report)
 	return (BOARD_NOT_STARTED);
 }
 
-/* Whether the report gives the command's program a heap that no load of it gives. */
-static bool
-has_false_heap(const board_t *b, const smlm_slot_report_t *report)
-{
-	if (b->image == NULL || report->load != SMLM_SLOT_LINE_KIND_APP ||
-	    memcmp(report->digest, b->digest, sizeof(b->digest)) != 0)
-		return (false);
-#ifdef SMLM_BOARD_SEED_ANY_HEAP
-	/* Seeded fault: whatever the board says is shown. */
-	return (false);
-#else
-	return (!shared_heap_can_be(&b->out->program.faults.heap,
-	    report->given_heap_bytes));
-#endif
-}
-
-smlm_slot_reading_t
-board_take(const board_t *b, smlm_slot_reader_t *reader, uint8_t byte)
-{
-	const smlm_slot_reading_t reading = smlm_slot_reader_take(reader, byte);
-
-	return (reading == SMLM_SLOT_READING_WHOLE &&
-	    has_false_heap(b, &reader->report) ? SMLM_SLOT_READING_BROKEN :
-	    reading);
-}
-
 /*
  * Reads the open console until a report decides the command, the console is
- * lost or says nothing whole for QUIET_MS, or the time ends.  Whether it was
- * decided; out->end is then the decision, and before that the best known.
+ * lost or says nothing whole for so long that it is to be opened anew, or the time
+ * ends.  Whether it was decided; out->end is then the decision, and before that the
+ * best known.
  */
 static bool
 read_reports(board_t *b, int64_t ends)
 {
-	const int64_t quiet = board_now(b) + QUIET_MS;
-	smlm_slot_reader_t reader;
-	uint8_t bytes[256];
-	int count;
+	const int64_t quiet = board_now(b) + BOARD_LISTEN_MS;
+	board_outcome_t *const o = b->out;
 
-	smlm_slot_reader_begin(&reader);
-	while (board_now(b) < ends && (board_now(b) < quiet ||
-	    b->out->end == BOARD_NOT_STARTED)) {
-		if (b->host->interrupted(b->host->context)) {
-			b->out->end = BOARD_INTERRUPTED;
-			return (true);
-		}
-		count = b->host->read_console(b->host->context, bytes,
-		    sizeof(bytes), CONSOLE_READ_MS);
-		if (count == BOARD_CONSOLE_LOST)
-			return (false);
-		for (int i = 0; i < count; i++) {
-			switch (board_take(b, &reader, bytes[i])) {
-			case SMLM_SLOT_READING_MORE:
-			case SMLM_SLOT_READING_BROKEN:
-			case SMLM_SLOT_READING_SAID:
-				break;
-			case SMLM_SLOT_READING_OTHER_FORMAT:
-				b->out->identity = reader.report.identity;
-				b->out->end = BOARD_OTHER_FORMAT;
+	for (;;) {
+		switch (board_listen(b, o->end == BOARD_NOT_STARTED ||
+		    ends < quiet ? ends : quiet)) {
+		case BOARD_HEARD_REPORT:
+			o->report = b->stream.reader.report;
+			o->end = board_judge(b, &o->report);
+			if (o->end != BOARD_NOT_STARTED)
 				return (true);
-			case SMLM_SLOT_READING_WHOLE:
-				b->out->report = reader.report;
-				b->out->end = board_judge(b, &reader.report);
-				if (b->out->end != BOARD_NOT_STARTED)
-					return (true);
-				break;
-			}
+			break;
+		case BOARD_HEARD_OTHER_FORMAT:
+			o->end = BOARD_OTHER_FORMAT;
+			return (true);
+		case BOARD_HEARD_END:
+			o->end = BOARD_INTERRUPTED;
+			return (true);
+		case BOARD_HEARD_NOTHING:
+		case BOARD_HEARD_LOADER:
+		case BOARD_HEARD_LOSS:
+			return (false);
 		}
 	}
-	return (false);
 }
 
 /*
  * Waits for the restarted board's report.  The firmware writes one each time
- * its console is opened, so a console that gave none whole is opened again.
+ * its console is opened, so a console that gave none whole is opened again.  The one
+ * that gave the report stays open.
  * A board that is found in its loader has failed to start.
  */
 static bool
@@ -533,7 +488,6 @@ hear(board_t *b)
 {
 	const int64_t ends = board_now(b) + REPORT_MS;
 	const usb_device_t *there;
-	board_port_t ignored;
 	usb_devices_t devices;
 	bool decided = false;
 
@@ -547,12 +501,12 @@ hear(board_t *b)
 				return (board_fail(b, BOARD_BACK_IN_LOADER));
 			if (there->attachment != b->device.attachment)
 				return (board_fail(b, BOARD_EXCHANGED));
-			if (b->host->open_console(b->host->context,
-			    &b->device, &ignored)) {
+			if (board_console_open(b)) {
 				if (b->out->end == BOARD_NO_CONSOLE)
 					b->out->end = BOARD_SILENT;
 				decided = read_reports(b, ends);
-				b->host->close_console(b->host->context);
+				if (!decided)
+					board_console_close(b);
 			}
 		}
 		if (!decided && !board_pause(b, POLL_MS))
@@ -591,49 +545,6 @@ whereabouts(board_t *b)
 	return (BOARD_RUNS);
 }
 
-/* Whether the command is to end, with the program left as it is. */
-static bool
-is_over(const board_t *b)
-{
-	return (b->host->interrupted(b->host->context) ||
-	    !b->host->is_read(b->host->context));
-}
-
-/* A board that its chip's ROM loads has one port for a command (rom_board.h). */
-static bool
-has_one_port(const board_t *b)
-{
-	return (b->serial && b->where.bridge->rom);
-}
-
-static bool
-open_console(board_t *b)
-{
-	board_port_t ignored;
-
-	if (has_one_port(b))
-		return (b->port != -1);
-	return (b->serial ? serial_board_open(b) :
-	    b->host->open_console(b->host->context, &b->device, &ignored));
-}
-
-static int
-read_console(const board_t *b, uint8_t *bytes, size_t room)
-{
-	return (b->serial ? b->host->read_port(b->host->context, b->port, bytes,
-	    room, CONSOLE_READ_MS) : b->host->read_console(b->host->context,
-	    bytes, room, CONSOLE_READ_MS));
-}
-
-static void
-close_console(board_t *b)
-{
-	if (b->serial)
-		serial_board_close(b);
-	else
-		b->host->close_console(b->host->context);
-}
-
 /*
  * Opens the board's console, which a board that starts again gives late.  The
  * end is known at once of a board in its loader, and of any other when the wait
@@ -647,168 +558,188 @@ open_again(board_t *b)
 
 	do {
 		where = whereabouts(b);
-		if (is_over(b)) {
+		if (board_is_over(b)) {
 			b->out->end = where == BOARD_RUNS ? BOARD_LEFT : where;
 			return (false);
 		}
-		if (where == BOARD_RUNS && open_console(b))
+		if (where == BOARD_RUNS && board_console_open(b))
 			return (true);
-		if (where == BOARD_FELL_BACK || has_one_port(b))
+		if (where == BOARD_FELL_BACK || board_has_one_port(b))
 			break;
 		b->host->sleep_ms(b->host->context, POLL_MS);
 	} while (board_now(b) < ends);
 	/* Why its one port went is not known at once: a reset can take it too. */
-	b->out->end = where == BOARD_RUNS || has_one_port(b) ? BOARD_LOST : where;
+	b->out->end = where == BOARD_RUNS || board_has_one_port(b) ? BOARD_LOST : where;
 	return (false);
 }
 
-/*
- * Takes each report of the open console.  True when the console is lost and is
- * to be opened again; out->end is otherwise why nothing more is to be heard.
- */
+/* Takes a report of the program that is listened to; false when it runs no more. */
 static bool
-follow(board_t *b)
+take_report(board_t *b)
 {
 	board_outcome_t *const o = b->out;
-	smlm_slot_reader_t reader;
-	board_lines_t lines;
-	board_said_t said;
-	uint8_t bytes[256];
-	int count;
 
-	smlm_slot_reader_begin(&reader);
-	board_lines_begin(&lines);
-	for (;;) {
-		if (is_over(b)) {
-			o->end = BOARD_LEFT;
-			return (false);
-		}
-		count = read_console(b, bytes, sizeof(bytes));
+	o->report = b->stream.reader.report;
+	/* Another start's: the processes' ends are new. */
+	if (o->report.number != o->was.number)
+		o->was.process_count = 0;
+	o->end = board_judge(b, &o->report);
+	if (o->end != BOARD_RUNS && o->end != BOARD_NOT_STARTED)
+		return (false);
+	b->host->fares(b->host->context, &o->program, &o->was, &o->report);
+	o->was = o->report;
+	return (true);
+}
+
+/*
+ * What was heard of the program that is listened to.  True when there is more to hear,
+ * from the console if that is still open; out->end is otherwise why there is not.
+ */
+static bool
+attend(board_t *b, board_heard_t heard)
+{
+	board_outcome_t *const o = b->out;
+
+	switch (heard) {
+	case BOARD_HEARD_REPORT:
+		return (take_report(b));
+	case BOARD_HEARD_NOTHING:
+		return (true);
+	case BOARD_HEARD_OTHER_FORMAT:
+		o->end = BOARD_OTHER_FORMAT;
+		return (false);
+	case BOARD_HEARD_LOADER:
+		o->end = BOARD_FELL_BACK;
+		return (false);
+	case BOARD_HEARD_LOSS:
 		/* The watch was waited for already, and is on no list. */
-		if (count == BOARD_CONSOLE_LOST && o->watch) {
+		if (o->watch) {
 			o->end = serial_board_lost(b);
 			return (false);
 		}
-		if (count == BOARD_CONSOLE_LOST)
-			return (true);
-		for (int i = 0; i < count; i++) {
-			if (b->serial && board_lines_take(&lines, bytes[i],
-			    &said) && (said.by_watchdog || said.by_button)) {
-				o->end = BOARD_FELL_BACK;
-				return (false);
-			}
-			switch (board_take(b, &reader, bytes[i])) {
-			case SMLM_SLOT_READING_MORE:
-			case SMLM_SLOT_READING_BROKEN:
-			case SMLM_SLOT_READING_SAID:
-				continue;
-			case SMLM_SLOT_READING_OTHER_FORMAT:
-				o->identity = reader.report.identity;
-				o->end = BOARD_OTHER_FORMAT;
-				return (false);
-			case SMLM_SLOT_READING_WHOLE:
-				break;
-			}
-			/* Another start's: the processes' ends are new. */
-			if (reader.report.number != o->was.number)
-				o->was.process_count = 0;
-			o->report = reader.report;
-			o->end = board_judge(b, &reader.report);
-			if (o->end != BOARD_RUNS && o->end != BOARD_NOT_STARTED)
-				return (false);
-			b->host->fares(b->host->context, &o->program, &o->was,
-			    &o->report);
-			o->was = o->report;
-		}
+		return (true);
+	case BOARD_HEARD_END:
+		break;
 	}
+	o->end = BOARD_LEFT;
+	return (false);
 }
 
 /* ---- the radio of a program that asks for it ------------------------------- */
 
 /*
- * Opens the console anew and takes the reports of the board's program, until one
- * settles the radio, the console is lost or the look is over.  A board that sees
- * its console opened reports then, and otherwise only a change, so the last report
- * says what holds.  False, with *report as it was, when none came.
+ * Opens the console anew, so that a board which sees that reports: what the program
+ * says meanwhile can be lost, and is counted.
  */
 static bool
-look_at_radio(board_t *b, smlm_slot_report_t *report)
+open_anew(board_t *b)
 {
-	const int64_t ends = board_now(b) + LOOK_MS;
-	smlm_slot_reader_t reader;
-	uint8_t bytes[256];
-	bool heard = false;
-	board_end_t end;
-	int count = 0;
-
-	serial_board_close(b);
-	if (whereabouts(b) != BOARD_RUNS || !open_console(b)) {
-		b->host->sleep_ms(b->host->context, POLL_MS);
+	if (whereabouts(b) != BOARD_RUNS)
 		return (false);
-	}
-	smlm_slot_reader_begin(&reader);
-	while (count != BOARD_CONSOLE_LOST && board_now(b) < ends &&
-	    !is_over(b) && !(heard && bluetooth_is_settled(&report->radio))) {
-		count = read_console(b, bytes, sizeof(bytes));
-		for (int i = 0; i < count; i++) {
-			if (board_take(b, &reader, bytes[i]) !=
-			    SMLM_SLOT_READING_WHOLE)
-				continue;
-			end = board_judge(b, &reader.report);
-			if (end != BOARD_RUNS && end != BOARD_NOT_STARTED &&
-			    end != BOARD_PROGRAM_ENDED)
-				continue;
-			*report = reader.report;
-			heard = true;
-		}
-	}
-	close_console(b);
-	return (heard && count != BOARD_CONSOLE_LOST);
+	board_console_close(b);
+	return (board_console_open(b));
+}
+
+/* Whether the report that was heard is of the command's program, ended or not. */
+static bool
+is_of_program(const board_t *b)
+{
+	const board_end_t end = board_judge(b, &b->stream.reader.report);
+
+	return (end == BOARD_RUNS || end == BOARD_NOT_STARTED ||
+	    end == BOARD_PROGRAM_ENDED);
 }
 
 /*
- * Tells what became of the program's radio, once a report settles it or the wait
- * for that is over; nothing when the person ends the command before, nor of a
- * program that has ended when nobody was told so yet: that comes first.  What the
- * outcome has of the program stays.  That a radio did not start is told only on
- * the word of a report that came last.  Of the watch nothing is told here: its one
- * link is this command's, so no phone finds it before the command has ended.
+ * Listens once for a report of the command's program, *heard being whether one came.
+ * With stays every report is that of a program which is listened to.  False when the
+ * command ended meanwhile.
  */
-static void
-hear_radio(board_t *b)
+static bool
+listen_for_program(board_t *b, bool stays, bool *heard)
 {
-#ifdef SMLM_BOARD_SEED_RADIO_UNWAITED
-	/* Seeded fault: one look has the radio's last word. */
-	const int64_t ends = board_now(b);
-#else
-	const int64_t ends = board_now(b) + (b->radio_waited ? 0 : RADIO_MS);
-#endif
-	smlm_slot_report_t report = b->out->report;
-	bool heard = true, ended;
+	board_heard_t what;
 
-	/* A look opens the port anew, and the chip with one port has no radio's word. */
-	if (!b->out->program.bluetooth.asks || b->out->watch ||
-	    has_one_port(b))
-		return;
-	if (!bluetooth_is_settled(&report.radio)) {
-		do {
-			heard = look_at_radio(b, &report);
-			if (is_over(b))
-				return;
-		} while (!(heard && bluetooth_is_settled(&report.radio)) &&
-		    board_now(b) < ends);
-		b->radio_waited = true;
+	*heard = false;
+	if (!board_console_is_open(b)) {
+		if (!board_is_over(b))
+			return (true);
+		/* How the command ends is said by where the board is. */
+		if (stays)
+			(void)open_again(b);
+		return (false);
+	}
+	what = board_listen(b, board_now(b) + BOARD_LISTEN_MS);
+	*heard = what == BOARD_HEARD_REPORT && is_of_program(b);
+	return (stays ? attend(b, what) : what != BOARD_HEARD_END);
+}
+
+/*
+ * Waits for the report that settles the program's radio, with what it says of the
+ * radio in *radio; state 0 stands there when the board says nothing any more.  A
+ * board that sees its console opened reports then, and otherwise only a change, so
+ * the console is opened anew where no report came in its time: that a radio did not
+ * start is told only on the word of a report that came last.  False when the command
+ * ended meanwhile.
+ */
+static bool
+wait_for_radio(board_t *b, bool stays, smlm_slot_radio_t *radio)
+{
+	const int64_t ends = board_now(b) + RADIO_MS;
+	bool anew = false, heard = true;
+
+	while (!bluetooth_is_settled(radio)) {
+		if (!listen_for_program(b, stays, &heard))
+			return (false);
+		if (heard)
+			*radio = b->stream.reader.report.radio;
+#ifdef SMLM_BOARD_SEED_RADIO_UNWAITED
+		/* Seeded fault: the first report has the radio's last word. */
+		if (heard)
+			break;
+#endif
+		if ((heard || anew) && board_now(b) >= ends)
+			break;
+		if (!heard && !open_anew(b))
+			b->host->sleep_ms(b->host->context, POLL_MS);
+		anew = !heard;
 	}
 #ifndef SMLM_BOARD_SEED_RADIO_STALE
 	/* Seeded fault: without this, a board that went away has said it. */
 	if (!heard)
-		report.radio = (smlm_slot_radio_t){ .state = 0 };
+		*radio = (smlm_slot_radio_t){ .state = 0 };
 #endif
-	ended = board_judge(b, &report) == BOARD_PROGRAM_ENDED;
-	if (!ended || b->out->end == BOARD_PROGRAM_ENDED ||
-	    b->out->program.project == NULL)
-		b->host->radio(b->host->context, &b->out->program,
-		    &report.radio, ended);
+	return (true);
+}
+
+/*
+ * Tells what became of the program's radio, once a report settles it or the wait
+ * for that is over; nothing when the person ends the command before.  With stays,
+ * of a program that is listened to: false, with nothing told, when that has ended,
+ * since its end is told first.  What the outcome has of the program stays without
+ * it.  Of the watch nothing is told here: its one link is this command's, so no phone
+ * finds it before the command has ended.
+ */
+static bool
+hear_radio(board_t *b, bool stays)
+{
+	smlm_slot_report_t *const last = &b->stream.reader.report;
+	smlm_slot_radio_t radio = b->out->report.radio;
+	bool ended = b->out->end == BOARD_PROGRAM_ENDED;
+
+	/* The chip with one port has no radio's word. */
+	if (!b->out->program.bluetooth.asks || b->out->watch ||
+	    board_has_one_port(b))
+		return (true);
+	if (!b->radio_waited && !bluetooth_is_settled(&radio)) {
+		if (!wait_for_radio(b, stays, &radio))
+			return (false);
+		b->radio_waited = true;
+		if (radio.state != 0)
+			ended = board_judge(b, last) == BOARD_PROGRAM_ENDED;
+	}
+	b->host->radio(b->host->context, &b->out->program, &radio, ended);
+	return (true);
 }
 
 /*
@@ -819,19 +750,19 @@ hear_radio(board_t *b)
 static void
 stay(board_t *b)
 {
-	bool again;
-
+	b->stays = true;
+	board_tell_running(b);
 	b->host->fares(b->host->context, &b->out->program, &b->out->was,
 	    &b->out->report);
-	hear_radio(b);
-	again = open_again(b);
-	/* It was told of the processes, though the console was opened anew. */
 	b->out->was = b->out->report;
-	while (again) {
-		again = follow(b);
-		close_console(b);
-		again = again && open_again(b);
-	}
+#ifdef SMLM_BOARD_SEED_OPENS_ANEW
+	/* Seeded fault: what the console held for this step is dropped. */
+	(void)open_anew(b);
+#endif
+	if (hear_radio(b, true))
+		while ((board_console_is_open(b) || open_again(b)) &&
+		    attend(b, board_listen(b, INT64_MAX)))
+			;
 #ifdef SMLM_BOARD_SEED_LEAVES_STOPPED
 	/* Seeded fault: the program is taken away with the command. */
 	{
@@ -883,10 +814,11 @@ board_write_slot(const board_host_t *host, const board_program_t *program,
 	}
 	if (board_find(&b) && write_board(&b) && out->program.project != NULL)
 		stay(&b);
+	b.stays = true;
 	host->ended(host->context, out);
 	/* Of a program that nobody stays with, or that has ended. */
 	if (out->end == BOARD_PROGRAM_ENDED ||
 	    (out->end == BOARD_RUNS && out->program.project == NULL))
-		hear_radio(&b);
-	serial_board_close(&b);
+		(void)hear_radio(&b, false);
+	board_console_close(&b);
 }

@@ -62,7 +62,7 @@ say_many(FILE *to, struct dirent *const *found, int count)
 	fprintf(to, "There are %d project files in this directory:", count);
 	for (int i = 0; i < count; i++) {
 		fputc(' ', to);
-		put_untrusted(to, (untrusted_text_t){ found[i]->d_name });
+		put_untrusted(to, untrusted_string(found[i]->d_name));
 	}
 	fputs(". Keep one project in a directory.\n", to);
 }
@@ -100,10 +100,10 @@ project_find(project_t *project, FILE *to)
 	} else if (!take_names(project, found[0]->d_name)) {
 		fputs("The name of the project file is too long.\n", to);
 	} else if (!is_file(project->program_untrusted)) {
-		put_untrusted(to, (untrusted_text_t){ project->file_untrusted });
+		put_untrusted(to, untrusted_string(project->file_untrusted));
 		fputs(" needs its program, ", to);
 		put_untrusted(to,
-		    (untrusted_text_t){ project->program_untrusted });
+		    untrusted_string(project->program_untrusted));
 		fputs(", beside it, and there is none.\n", to);
 	} else {
 		taken = true;

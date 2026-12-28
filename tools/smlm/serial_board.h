@@ -39,12 +39,6 @@
 #include "board_work.h"
 
 /*
- * How long a port is listened to for a board's name: one interval between two
- * reports, and the longest of them, with room to spare.
- */
-#define	SERIAL_LISTEN_MS	(3 * SMLM_SLOT_REPORT_INTERVAL_MS)
-
-/*
  * Puts the program into the slot of the board that was found, or removes the
  * one there.  True when a report said that it runs, or that there is none.
  */

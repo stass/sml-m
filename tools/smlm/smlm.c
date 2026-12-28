@@ -259,7 +259,7 @@ say_prefix(const char *path)
 #ifdef SMLM_SMLM_SEED_RAW_PATH
 		fputs(path, stderr);
 #else
-		put_untrusted(stderr, (untrusted_text_t){ path });
+		put_untrusted(stderr, untrusted_string(path));
 #endif
 		fputs(": ", stderr);
 	}
@@ -329,7 +329,7 @@ read_images(image_t images[], size_t count, bool for_board)
 #ifdef SMLM_SMLM_SEED_NO_IMAGE_BOUND
 		cap = SIZE_MAX;
 #endif
-		if (!section_read(TOOL, (untrusted_text_t){ image->path }, cap,
+		if (!section_read(TOOL, untrusted_string(image->path), cap,
 		    &image->file))
 			return (false);
 		if (image->file.size == cap) {
@@ -866,7 +866,7 @@ run_schedule(held_t *h, const options_t *o)
 	/* One byte past the limit, so the reader refuses what passes it. */
 	cap = o->limits.trace.bytes < SIZE_MAX ?
 	    (size_t)o->limits.trace.bytes + 1 : SIZE_MAX;
-	if (!section_read(TOOL, (untrusted_text_t){ o->schedule }, cap,
+	if (!section_read(TOOL, untrusted_string(o->schedule), cap,
 	    &h->schedule))
 		return (HOST_EXIT_REFUSED);
 	if (!say_schedule(o->schedule, schedule_read(h->schedule.bytes,
@@ -1061,7 +1061,7 @@ read_places(project_t *project, const char *path)
 	section_file_t file;
 	char *text;
 
-	if (!section_read(TOOL, (untrusted_text_t){ path }, PLACES_MAX,
+	if (!section_read(TOOL, untrusted_string(path), PLACES_MAX,
 	    &file))
 		return (false);
 	text = realloc(file.bytes, file.size + 1);
@@ -1106,7 +1106,7 @@ make_program(void *context, const char *directory, int (*interrupted)(void),
 	program->project = &order->project;
 	fputs("Built ", stdout);
 	put_untrusted(stdout,
-	    (untrusted_text_t){ order->project.name_untrusted });
+	    untrusted_string(order->project.name_untrusted));
 	fputs(", ", stdout);
 	put_bytes(program->size);
 	fputs(" bytes.\n", stdout);

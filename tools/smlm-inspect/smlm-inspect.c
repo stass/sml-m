@@ -98,7 +98,7 @@ main(int argc, char *argv[])
 		return (NO_ANSWER);
 	}
 	if (!image_cap(TOOL, &cap) ||
-	    !section_read(TOOL, (untrusted_text_t){ argv[1] }, cap, &file))
+	    !section_read(TOOL, untrusted_string(argv[1]), cap, &file))
 		return (NO_ANSWER);
 	status = show(file.bytes, file.size);
 	free(file.bytes);

@@ -15,11 +15,13 @@
 #define	_XOPEN_SOURCE	700
 
 #include <dirent.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "board_lines.h"
 #include "fuzz_serial_board.h"
+#include "heap_image.h"
 #include "line_checks.h"
 #include "loader_line.h"
 #include "serial_desk.h"
@@ -1115,6 +1117,226 @@ test_radio_cut(smlm_unit_t *unit)
 	SMLM_CHECK(unit, unsaid > 0);
 }
 
+/* ---- what the program says ------------------------------------------------ */
+
+static project_class_t	speakers[] = {
+	{ .slots = 1, .name_untrusted = "main" },
+	{ .slots = 2, .name_untrusted = "worker" },
+};
+static const project_t	speaking = { .file_untrusted = "blink.toml",
+	.name_untrusted = "blink", .classes = speakers, .class_count = 2 };
+
+/* A desk whose program says so many texts, every_us apart. */
+static void
+lay_speaker(uint64_t count, int64_t every_us, bool leaves)
+{
+	static heap_image_t classes;
+
+	lay();
+	desk.leaves = leaves;
+	desk.speech.count = count;
+	desk.speech.every_us = every_us;
+	desk.classes = heap_image_lay(&classes, 0, 0, (const heap_class_t[]){
+	    { 1, 1024 }, { 2, 1024 } }, 2);
+	heap_image_start(&classes, 0, 1);
+	heap_image_start(&classes, 1, 2);
+}
+
+/* What the desk's person was told of the texts; next is the last start's. */
+typedef struct account {
+	int64_t		shown;
+	int64_t		missing;
+	int64_t		next;
+	int		starts;
+} account_t;
+
+/* False where a text stands under another name or number than it was said with. */
+static bool
+account_of(account_t *a)
+{
+	int64_t number;
+	char name[16];
+	int ends;
+
+	*a = (account_t){ .starts = 1 };
+	for (const char *at = desk.said; *at != '\0'; at = strchr(at, '\n') + 1) {
+		ends = 0;
+		if (strncmp(at, "The program started again.\n", 27) == 0) {
+			a->starts++;
+			a->next = 0;
+		} else if (sscanf(at, "%" SCNd64 " line%*[s] that the program said "
+		    "are missing here.%n", &number, &ends) == 1 && ends != 0) {
+			a->next += number;
+			a->missing += number;
+		} else if (strncmp(at, "1 line that the program said is missing "
+		    "here.\n", 46) == 0) {
+			a->next++;
+			a->missing++;
+		} else if (sscanf(at, "%15[^:]: line %" SCNd64, name,
+		    &number) == 2) {
+			if (number != a->next || strcmp(name, number % 2 == 0 ?
+			    "main" : "worker 1") != 0)
+				return (false);
+			a->next = number + 1;
+			a->shown++;
+		}
+	}
+	return (true);
+}
+
+static board_end_t
+listen_to_it(void)
+{
+	return (desk_command(image, SMALL, &speaking, words, sizeof(words)));
+}
+
+/*
+ * Every text once, in its order and under its name, behind the word that the program
+ * runs, whatever the command looks for meanwhile; and the person's end is no end of
+ * the program.
+ */
+static void
+test_texts(smlm_unit_t *unit)
+{
+	account_t a;
+
+	for (int i = 0; i < 4; i++) {
+		lay_speaker(40, 150000, i % 2 != 0);
+		if (i / 2 != 0) {
+			desk.radio = starts;
+			desk.bluetooth = (bluetooth_image_t){ .asks = true };
+		}
+		desk.interrupt_at = 20 * 1000000;
+		SMLM_CHECK_EQ(unit, listen_to_it(), BOARD_LEFT);
+		SMLM_CHECK(unit, account_of(&a) && a.starts == 1);
+		SMLM_CHECK_EQ(unit, a.shown, 40);
+		SMLM_CHECK_EQ(unit, a.missing, 0);
+		SMLM_CHECK(unit, strstr(desk.said, "running SMLMicro 0.1.0.\n"
+		    "Running. It starts by itself whenever the board has power.\n"
+		    "Ctrl-C ends this command and leaves the program running.\n"
+		    "main: line 0\nworker 1: line 1\n") != NULL);
+		SMLM_CHECK_EQ(unit, times_said("Running."), 1);
+		SMLM_CHECK_EQ(unit, times_said("A phone finds"), i / 2);
+		SMLM_CHECK(unit, says("\nThe program runs on. To stop it: smlm "
+		    "stop\n"));
+		desk_clear();
+	}
+	/* An image without a project: what came until it was seen to run. */
+	lay_speaker(40, 10000, false);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK(unit, strstr(desk.said, "Running. It starts by itself whenever "
+	    "the board has power.\nprocess 0: line 0\n") != NULL);
+	SMLM_CHECK(unit, says(""));
+	desk_clear();
+}
+
+/*
+ * The same program is there already and speaks while the first request goes astray: what
+ * it says before this command's start is not this program's.
+ */
+static void
+test_texts_of_earlier(smlm_unit_t *unit)
+{
+	account_t a;
+
+	for (int leaves = 0; leaves < 2; leaves++) {
+		lay_speaker(1000, 90000, leaves != 0);
+		desk.interrupt_at = 9 * 1000000;
+		SMLM_CHECK_EQ(unit, listen_to_it(), BOARD_LEFT);
+		desk.interrupt_at = desk.now + 20 * 1000000;
+		desk.to_board.lose_at = desk.to_board.carried + 4;
+		desk.to_board.lose_count = 1;
+		SMLM_CHECK_EQ(unit, listen_to_it(), BOARD_LEFT);
+		SMLM_CHECK(unit, account_of(&a) && a.starts == 1);
+		SMLM_CHECK_EQ(unit, a.missing, 0);
+		SMLM_CHECK(unit, a.shown > 40);
+		SMLM_CHECK(unit, desk_holds(image, SMALL));
+		desk_clear();
+	}
+}
+
+/*
+ * A program that says more than its queue holds while nobody listens: the port is
+ * opened anew for a radio that stays silent, and what is missing for that is said.
+ */
+static void
+test_texts_lost(smlm_unit_t *unit)
+{
+	account_t a;
+
+	/* A UART that drops a run of bytes in the middle of what is said. */
+	for (size_t at = 0; at < 2000; at += 7) {
+		lay_speaker(40, 150000, false);
+		desk.interrupt_at = 15 * 1000000;
+		desk.to_host.lose_at = 300 + at;
+		desk.to_host.lose_count = 1 + at % 90;
+		if (listen_to_it() == BOARD_LEFT) {
+			SMLM_CHECK(unit, account_of(&a) && a.starts == 1);
+			SMLM_CHECK_EQ(unit, a.shown + a.missing, 40);
+			SMLM_CHECK(unit, a.missing < 12);
+		}
+		desk_clear();
+	}
+	lay_speaker(400, 40000, true);
+	desk.radio = never;
+	desk.bluetooth = (bluetooth_image_t){ .asks = true };
+	desk.interrupt_at = 30 * 1000000;
+	SMLM_CHECK_EQ(unit, listen_to_it(), BOARD_LEFT);
+	SMLM_CHECK(unit, account_of(&a) && a.starts == 1);
+	SMLM_CHECK_EQ(unit, a.shown + a.missing, 400);
+	SMLM_CHECK_EQ(unit, times_said(NOT_STARTED), 1);
+	desk_clear();
+}
+
+/*
+ * A board that is reset, or loses power, at any byte of what it says: another start is
+ * said, and no text is shown under a number that it did not have.
+ */
+static void
+test_texts_after_reset(smlm_unit_t *unit)
+{
+	account_t a;
+	int again = 0;
+
+	for (size_t at = 0; at < 2400; at += 11) {
+		lay_speaker(30, 200000, at % 2 != 0);
+		desk.event = at % 3 != 0 ? DESK_RESET : DESK_POWER;
+		desk.event_at = 2200 + at;
+		desk.interrupt_at = 40 * 1000000;
+		if (listen_to_it() == BOARD_LEFT) {
+			SMLM_CHECK(unit, account_of(&a) && a.starts <= 2);
+			SMLM_CHECK_EQ(unit, a.next, 30);
+			again += a.starts == 2;
+		}
+		desk_clear();
+	}
+	SMLM_CHECK(unit, again > 100);
+}
+
+/*
+ * A report that says that the program has ended ends the command, behind the texts that
+ * it carries; and one that ended before smlm heard of it is not said to run.
+ */
+static void
+test_texts_of_ended(smlm_unit_t *unit)
+{
+	account_t a;
+
+	for (int later = 0; later < 2; later++) {
+		lay_speaker(5, 1000, false);
+		desk.radio = starts;		/* its change is the program's end */
+		desk.app = later ? "app running 00000000\n" : STOPPED;
+		desk.app_later = STOPPED;
+		SMLM_CHECK_EQ(unit, listen_to_it(), BOARD_PROGRAM_ENDED);
+		SMLM_CHECK(unit, account_of(&a) && a.starts == 1);
+		SMLM_CHECK_EQ(unit, a.shown, later ? 5 : 1);
+		SMLM_CHECK_EQ(unit, times_said("Running."), later);
+		SMLM_CHECK(unit, says("The program came to its end. The board is "
+		    "ready.\n"));
+		desk_clear();
+	}
+}
+
 /* ---- the reader ----------------------------------------------------------------------------- */
 
 /* A stream that begins in the middle of a line, and lines past the room. */
@@ -1506,6 +1728,11 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_cable_words),
 	SMLM_UNIT_CASE(test_interrupted),
 	SMLM_UNIT_CASE(test_stay),
+	SMLM_UNIT_CASE(test_texts),
+	SMLM_UNIT_CASE(test_texts_of_earlier),
+	SMLM_UNIT_CASE(test_texts_lost),
+	SMLM_UNIT_CASE(test_texts_after_reset),
+	SMLM_UNIT_CASE(test_texts_of_ended),
 	SMLM_UNIT_CASE(test_radio_of_image),
 	SMLM_UNIT_CASE(test_radio_costs),
 	SMLM_UNIT_CASE(test_radio_of_ended),

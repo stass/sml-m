@@ -32,6 +32,7 @@ module Esp32s3RomSuite
   READY = [
     Case.new(name: "runs", seconds: 400, firmware: "ready_rom", image: "spin"),
     Case.new(name: "states", seconds: 600, firmware: "ready_rom", image: "spin"),
+    Case.new(name: "speaks", seconds: 400, firmware: "ready_rom", image: "talk"),
     Case.new(name: "refused", seconds: 300, firmware: "ready_rom", image: "lamp"),
     Case.new(name: "unstarted", seconds: 120, firmware: "ready_rom", image: "spin"),
     Case.new(name: "unfit", seconds: 200, firmware: "ready_rom_small_flash", image: "spin"),

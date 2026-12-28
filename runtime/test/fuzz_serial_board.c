@@ -16,6 +16,7 @@
 #include "board.h"
 #include "fuzz_serial_board.h"
 #include "line_checks.h"
+#include "shown_words.h"
 
 #define REQUIRE(cond) do {						\
 	if (!(cond)) {							\
@@ -205,17 +206,23 @@ words_open(void)
 	return (fmemopen(NULL, WORDS_ROOM, "w+"));
 }
 
-/* Words of a person's terminal are whole and hold no byte that it obeys. */
-static void
+/*
+ * Words of a person's terminal are whole and hold nothing that it obeys.  Returns their
+ * lines.
+ */
+static size_t
 check_words(FILE *f)
 {
-	int c;
+	char words[WORDS_ROOM];
+	size_t count;
 
 	REQUIRE(fflush(f) == 0 && !ferror(f));
 	rewind(f);
-	while ((c = getc(f)) != EOF)
-		REQUIRE(c == '\n' || (c >= ' ' && c <= '~'));
+	count = fread(words, 1, sizeof(words), f);
+	count = strnlen(words, count);
+	REQUIRE(words_are_shown(words, count));
 	fclose(f);
+	return (words_lines(words, count));
 }
 
 static void
@@ -226,7 +233,36 @@ found(void *context, const smlm_slot_identity_t *identity, bool failed)
 	(void)context;
 	REQUIRE(f != NULL);
 	board_say_found(f, identity, failed);
-	check_words(f);
+	(void)check_words(f);
+}
+
+static void
+runs(void *context, const board_program_t *program)
+{
+	const port_input_t *const in = context;
+	FILE *const f = words_open();
+
+	REQUIRE(f != NULL && was_given(in, "result "));
+	board_say_running(f, program);
+	(void)check_words(f);
+}
+
+/*
+ * A text is of the command's own start, and is one line, with one more for a loss and
+ * one for another start.
+ */
+static void
+says(void *context, const board_program_t *program, const smlm_slot_said_t *said,
+    text_news_t news)
+{
+	const port_input_t *const in = context;
+	const bool text = said->kind == SMLM_SLOT_LINE_KIND_TEXT;
+	FILE *const f = words_open();
+
+	REQUIRE(f != NULL && in->wrote && was_given(in, "result ") &&
+	    was_given(in, "present "));
+	board_say_said(f, program, said, news);
+	REQUIRE(check_words(f) == (size_t)text + news.again + (news.lost != 0));
 }
 
 static void
@@ -248,7 +284,7 @@ radio(void *context, const board_program_t *program,
 	(void)context;
 	REQUIRE(f != NULL && program->bluetooth.asks);
 	bluetooth_say(f, &program->bluetooth, heard, ended);
-	check_words(f);
+	(void)check_words(f);
 }
 
 static void
@@ -259,7 +295,7 @@ ended(void *context, const board_outcome_t *outcome)
 	(void)context;
 	REQUIRE(f != NULL);
 	board_say(f, outcome, "0.1");
-	check_words(f);
+	(void)check_words(f);
 }
 
 int
@@ -286,7 +322,8 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	    .close_port = close_port, .open_watch = open_watch,
 	    .watch_end = watch_end, .draw = draw, .now_ms = now_ms,
 	    .sleep_ms = sleep_ms, .interrupted = interrupted,
-	    .is_read = is_read, .found = found, .fares = fares,
+	    .is_read = is_read, .found = found, .runs = runs,
+	    .says = says, .fares = fares,
 	    .radio = radio, .ended = ended };
 
 	REQUIRE(outcome != NULL && bytes != NULL && said != NULL);

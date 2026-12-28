@@ -66,4 +66,14 @@ heap_image_lay(heap_image_t *image, uint32_t usual, uint32_t least,
 	return (&image->faults);
 }
 
+/* Has the slots of the class start with the app, where the others are spawned. */
+static inline void
+heap_image_start(heap_image_t *image, uint32_t class_number, uint32_t slots)
+{
+	heap_image_put(image->quotas + SMLM_IMAGE_APP_QUOTA_SIZE +
+	    (size_t)class_number * SMLM_IMAGE_PROCESS_CLASS_SIZE +
+	    SMLM_IMAGE_PROCESS_CLASS_START_OFFSET, slots,
+	    SMLM_IMAGE_PROCESS_CLASS_START_SIZE);
+}
+
 #endif /* !SMLM_TEST_HEAP_IMAGE_H */

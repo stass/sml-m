@@ -23,25 +23,13 @@
 #include <stdint.h>
 #include <stdio.h>
 
-/*
- * Text the user or a file system gave a tool.  Only put_untrusted() reads
- * it, so it reaches a stream escaped or not at all.
- */
-typedef struct untrusted_text {
-	const char	*bytes;
-} untrusted_text_t;
+#include "untrusted_text.h"
 
 /* A file's bytes, read into memory the caller frees. */
 typedef struct section_file {
 	uint8_t	*bytes;
 	size_t	 size;
 } section_file_t;
-
-/*
- * Writes text to stream: every byte of printable ASCII but the backslash
- * as itself, the backslash as "\\" and every other byte as "\xHH".
- */
-void	put_untrusted(FILE *stream, untrusted_text_t text);
 
 /*
  * The caps section_read() takes for a function table and a code section:

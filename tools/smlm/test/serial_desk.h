@@ -71,6 +71,23 @@ typedef enum desk_mode {
 	DESK_HUNG,
 } desk_mode_t;
 
+/*
+ * A program that says "line N", N from 0, count times and every_us apart, from the
+ * process numbered N % 2; count 0 for one that never speaks.  Its queue keeps DESK_QUEUE
+ * texts, kept_count of them in kept, and refuses more: said of them so far, of which
+ * the firmware has told up to told.
+ */
+#define	DESK_QUEUE	20
+
+typedef struct desk_speech {
+	uint64_t	count;
+	int64_t		every_us;
+	uint64_t	said;
+	uint64_t	told;
+	uint64_t	kept[DESK_QUEUE];
+	size_t		kept_count;
+} desk_speech_t;
+
 typedef struct desk {
 	/* The board. */
 	loader_board_t		board;
@@ -83,9 +100,12 @@ typedef struct desk {
 	const char		*prints;	/* the program, after each report */
 	const char		*app;		/* its lines; NULL: it runs */
 	const char		*app_later;	/* and once the radio changed */
+	desk_speech_t		speech;
+	int64_t			report_at;	/* the next one; its opening's */
 	const char *const	*radio;		/* the lines, each a while on */
 	bluetooth_image_t	bluetooth;	/* what the program asks */
 	shared_heap_t		heap;		/* and what it shares */
+	const fault_image_t	*classes;	/* or its classes and that */
 	bool			fails;		/* any program hangs the firmware */
 	bool			deaf;		/* no request is heard */
 	int64_t			due;		/* the next start, line or reset */
@@ -148,7 +168,7 @@ typedef struct desk {
 	uint32_t		drawn;		/* the numbers drawn */
 	bool			sent_late;	/* a byte after the interrupt */
 	int			tools;		/* the runs of picotool */
-	char			said[2048];	/* found(), fares(), radio() */
+	char			said[8192];	/* found(), says(), radio() ... */
 	bool			is_over;	/* ended() was called */
 	int64_t			over_at;	/* then */
 	int			opens;		/* of any port */

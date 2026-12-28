@@ -15,22 +15,11 @@
 #include "smlm_image.h"
 #include "smlm_isa.h"
 
-/* The text, which no zero byte ends, through the funnel in pieces. */
 static void
 put_name(FILE *to, source_name_t name)
 {
 #ifndef SMLM_BOARD_SEED_RAW_SOURCE_NAME
-	char piece[64];
-	size_t count;
-
-	for (size_t at = 0; at < name.length; at += count) {
-		count = name.length - at;
-		if (count > sizeof(piece) - 1)
-			count = sizeof(piece) - 1;
-		memcpy(piece, name.untrusted + at, count);
-		piece[count] = '\0';
-		put_untrusted(to, (untrusted_text_t){ piece });
-	}
+	put_untrusted(to, (untrusted_text_t){ name.untrusted, name.length });
 #else
 	fwrite(name.untrusted, 1, name.length, to);
 #endif
@@ -112,8 +101,8 @@ say_who(FILE *to, const project_t *project, const fault_told_t *fault)
 {
 	if (project != NULL && fault->class_number < project->class_count) {
 		fputs("he process ", to);
-		put_untrusted(to, (untrusted_text_t){
-		    project->classes[fault->class_number].name_untrusted });
+		put_untrusted(to, untrusted_string(
+		    project->classes[fault->class_number].name_untrusted));
 	} else {
 		fprintf(to, "he process %" PRIu32, fault->process);
 	}
@@ -150,7 +139,7 @@ say_image(FILE *to, const fault_told_t *fault)
 		return;
 	}
 	fputs("smlm: ", to);
-	put_untrusted(to, (untrusted_text_t){ fault->image_untrusted });
+	put_untrusted(to, untrusted_string(fault->image_untrusted));
 	fputs(": t", to);
 }
 
@@ -191,7 +180,7 @@ fault_say(FILE *to, const fault_image_t *image, const project_t *project,
 		fputs(did, to);
 	} else {
 		fputs("it ended by the fault ", to);
-		put_untrusted(to, (untrusted_text_t){ fault->name_untrusted });
+		put_untrusted(to, untrusted_string(fault->name_untrusted));
 	}
 	if (placed && stop.at.in_library)
 		say_library(to, &stop);
@@ -263,7 +252,7 @@ say_where(FILE *to, const project_t *project, const project_class_t *class,
 		    class->line);
 	else
 		fputs(", add to ", to);
-	put_untrusted(to, (untrusted_text_t){ project->file_untrusted });
+	put_untrusted(to, untrusted_string(project->file_untrusted));
 	fputs(":\n", to);
 }
 
@@ -321,8 +310,8 @@ say_short(FILE *to, const fault_image_t *image, const project_t *project,
 	    to);
 	heap_say_bytes(to, given_bytes);
 	fputs(" with heap_space_bytes in ", to);
-	put_untrusted(to, (untrusted_text_t){ project == NULL ?
-	    "the project file" : project->file_untrusted });
+	put_untrusted(to, untrusted_string(project == NULL ?
+	    "the project file" : project->file_untrusted));
 	fputs(".\n", to);
 }
 

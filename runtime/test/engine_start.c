@@ -161,7 +161,7 @@ engine_runner_main(const char *tool, int argc, char *argv[],
 		return (RUNNER_FAILED);
 	}
 	if (!image_cap(tool, &cap) || !section_read(tool,
-	    (untrusted_text_t){ argv[1] }, cap, &file))
+	    untrusted_string(argv[1]), cap, &file))
 		return (RUNNER_FAILED);
 	clock.pace = (uint32_t)pace;
 	status = run(&file, (uint32_t)fuel, (uint32_t)options, &clock);

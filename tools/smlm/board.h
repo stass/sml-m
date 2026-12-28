@@ -24,16 +24,19 @@
  *  5. the board is restarted;
  *  6. its firmware's report says what the slot holds and how it fares;
  *  7. a project's program that runs is listened to until it stops, the board
- *     is gone or the person interrupts.  Nothing is sent to the board for it;
+ *     is gone or the person interrupts, and each line that it says is shown as it
+ *     comes.  Nothing is sent to the board for it;
  *  8. of a program that uses the radio, a report of what became of it is waited
  *     for, at most a stated time: before step 7, and last, once the command has
  *     said how it ended, of a program that has ended or that has no project.
  *
  * A board that restarts comes back at the place where it was attached, and nothing
- * at another place is taken for it.  Before each command that changes the board,
- * the attachment that step 3 identified must be there still.  Nothing here says
- * that a program runs, or that the slot is empty, but on the word of a whole
- * report.
+ * at another place is taken for it.  From step 6 on its console stays open and has
+ * one reader, so no line of the program's is lost between two steps.  Before each
+ * command that changes the board, the attachment that step 3 identified must be
+ * there still.  Nothing here says that a program runs, or that the slot is empty,
+ * but on the word of a whole report, or for the first on that of one up to a text
+ * of the program's in it.
  */
 
 #ifndef SMLM_BOARD_H
@@ -49,6 +52,7 @@
 #include "project.h"
 #include "serial_ports.h"
 #include "slot_report.h"
+#include "text_words.h"
 #include "tool_run.h"
 #include "usb_devices.h"
 #include "watch_end.h"
@@ -226,6 +230,16 @@ struct board_host {
 	 */
 	void		(*found)(void *context,
 			    const smlm_slot_identity_t *identity, bool failed);
+	/* The program runs: once, ahead of all that is said of it. */
+	void		(*runs)(void *context,
+			    const board_program_t *program);
+	/*
+	 * A line of the program's own: a text, or the count of those so far where
+	 * that tells news; news goes ahead of the text.  It may take as long as the
+	 * reader of the words takes, and now_ms() leaves that time out.
+	 */
+	void		(*says)(void *context, const board_program_t *program,
+			    const smlm_slot_said_t *said, text_news_t news);
 	/* A report of a program that runs; was is all zero with the first. */
 	void		(*fares)(void *context,
 			    const board_program_t *program,
@@ -344,7 +358,8 @@ typedef enum board_holds {
  * what the slot holds is known only from a report.  in_loader: a board that ran
  * was taken into its loader and may be there still.  tool is how the picotool
  * command that ended the work ended, and reason what it said last.  was is the
- * report that fares() was handed last, all zero before the first.  chip is that of
+ * report that fares() was handed last, all zero before the first.  told_running: runs()
+ * was called.  chip is that of
  * the board settled on, and NULL before that and for one on a serial port.
  *
  * serial: the board is on a serial port, and its slot holds capacity bytes;
@@ -370,6 +385,7 @@ struct board_outcome {
 	const board_chip_t	*chip;
 	smlm_slot_report_t	was;
 	smlm_slot_report_t	report;
+	bool			told_running;
 	tool_end_t		tool;
 	char			reason_untrusted[BOARD_REASON_BYTES];
 	bool			serial;
@@ -424,7 +440,7 @@ void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,
     bool failed);
 
 /*
- * The next five say what a report has of the program, in the words of its
+ * The next six say what the board has of the program, in the words of its
  * project file, or without a project in the report's own numbers.
  */
 
@@ -443,10 +459,11 @@ void	board_say_given(FILE *to, const board_program_t *program,
 void	board_say_faults(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 
-/*
- * What fares() is told: the faults, and with the first that the program runs and what
- * the board gave it.
- */
+/* What says() is told, in lines that are each whole. */
+void	board_say_said(FILE *to, const board_program_t *program,
+    const smlm_slot_said_t *said, text_news_t news);
+
+/* What fares() is told: the faults, and with the first what the board gave it. */
 void	board_say_fares(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 

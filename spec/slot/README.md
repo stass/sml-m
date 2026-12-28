@@ -67,7 +67,7 @@ Of `text.dl`, with the design's section 39:
 | `request_byte`, `loader_bound` | The byte ahead of the request's tag, and the room of the reader that takes the request alone, the byte counted | "The wire", "What stops an echoed request" |
 | `said_text`, `said_byte`, `looks_back`, `begins_near`, `cut_falls`, `record_shows`, `line_fits`, `line_shows`, `mark_of` | Where a record and a line cut a text | "Records, the queue and numbers", "What the ready-made firmware does" |
 | the rows of `follow` and `repeated`, `report_texts` | The place of the lines in a report of an app with a queue, and the most records that a queue holds | "What the ready-made firmware does" |
-| `report_share`, `longest_report`, `report_wire` | The most bytes of a report, and their time at the rate of each port | "Costs" |
+| `report_share`, `longest_report`, `report_wire`, `loader_bound` | The most bytes of a report, and their time at the rate of each port; the longest of these is what `smlm` waits by | "Costs" |
 | `heard`, `believed`, `expects`, `says`, `shows` | What a reader takes from the lines that it reads, and what it says is missing | "The wire", "What `smlm` shows" |
 
 | Rule | What it refuses |

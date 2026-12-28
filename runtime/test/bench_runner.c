@@ -116,7 +116,7 @@ main(int argc, char *argv[])
 		return (STATUS_USAGE);
 	}
 	if (!image_cap(TOOL, &cap) ||
-	    !section_read(TOOL, (untrusted_text_t){ argv[1] }, cap, &image))
+	    !section_read(TOOL, untrusted_string(argv[1]), cap, &image))
 		return (STATUS_USAGE);
 	status = runner(image.bytes, image.size);
 	free(image.bytes);

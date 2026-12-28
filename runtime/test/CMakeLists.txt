@@ -51,6 +51,23 @@ add_test(NAME freestanding_refuses_libc_header COMMAND ${CMAKE_COMMAND}
 add_test(NAME hosted_finds_libc_header COMMAND ${CMAKE_C_COMPILER}
     ${SMLM_C_STANDARD} -fsyntax-only ${libc_header})
 
+# A program's text reaches a terminal through the tools' funnel alone.
+set(said_text ${CMAKE_CURRENT_SOURCE_DIR}/compile_seeds/said_text_printed.c)
+set(said_text_check "${syntax_check}|-Wall|-Werror|-I${PROJECT_SOURCE_DIR}/src|-I${smlm_tables_dir}|-I${PROJECT_SOURCE_DIR}/../tools/smlm-verify")
+add_test(NAME said_text_is_no_string COMMAND ${CMAKE_COMMAND}
+    "-DCOMMAND=${said_text_check}|-DSMLM_WHOLE_TEXT"
+    -DSOURCE=${said_text}
+    "-DEXPECT=to parameter of incompatible type"
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/expect_compile_error.cmake)
+add_test(NAME said_text_bytes_are_no_string COMMAND ${CMAKE_COMMAND}
+    "-DCOMMAND=${said_text_check}"
+    -DSOURCE=${said_text}
+    "-DEXPECT=converts between pointers to integer types"
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/expect_compile_error.cmake)
+string(REPLACE "|" ";" said_text_command "${said_text_check}|-DSMLM_FUNNEL")
+add_test(NAME said_text_goes_through_funnel COMMAND ${said_text_command}
+    ${said_text})
+
 # The shared words are lock-free here, so a build that states its port
 # supplies their access functions is refused: it would declare functions
 # nothing calls.  The Armv6-M build checks the other half.
@@ -2328,6 +2345,12 @@ target_include_directories(smlm_fuzz_board_text PUBLIC
 target_link_libraries(smlm_fuzz_board_text PUBLIC smlm_board)
 add_executable(fuzz_board_text_seeds fuzz_board_text_seeds.c)
 target_link_libraries(fuzz_board_text_seeds PRIVATE smlm_fuzz_board_text)
+
+# The checks of the lines that tests write by hand.
+add_library(smlm_line_checks STATIC line_checks.c)
+target_include_directories(smlm_line_checks PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
+    PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(smlm_line_checks PRIVATE smlmicro smlm_tables)
 
 # The fuzz target of what smlm hears from a board on a serial port
 # (fuzz_serial_board.h), for test_serial_board, which runs the committed findings

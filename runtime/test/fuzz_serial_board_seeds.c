@@ -47,6 +47,12 @@
 	"text 00000000 0000000000000000 00000000 =a \\\\ \\n\\x1b\n"		\
 	"count 00000000 0000000000000001\n"
 
+/* A character of two bytes, one that is not seen, a loss, and another start. */
+#define	SPEAKS_ON							\
+	"text 00000000 0000000000000005 00000001 +\\xc3\\xa9 "		\
+	"\\xe2\\x80\\xae\\x00\n"						\
+	"text 00000000 0000000000000002 00000000 =\n"
+
 /* Writes the text, in which | is a silence. */
 static int
 write_seed(const char *dir, const char *name, int flags, const char *text)
@@ -81,7 +87,8 @@ main(int argc, char **argv)
 	bad |= write_seed(argv[1], "speaks", SMLM_FUZZ_SERIAL_BOARD_STAY,
 	    IDENTITY SPEAKS "none\nend\n" LOADED RESULT PRESENT
 	    "app running 00011140\n" SPEAKS
-	    "process 00000000 00000000 live 00000000 00000000\nend\n" SPEAKS);
+	    "process 00000000 00000000 live 00000000 00000000\nend\n" SPEAKS
+	    SPEAKS_ON);
 	bad |= write_seed(argv[1], "radio", SMLM_FUZZ_SERIAL_BOARD_RADIO,
 	    IDENTITY "none\nsilent\nend\n" LOADED RESULT PRESENT
 	    "app running 00011140\nsilent\nend\n" IDENTITY PRESENT

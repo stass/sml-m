@@ -1,0 +1,11 @@
+item(id: :board_lines_collected_twice, title: "Two readers collect the same lines of a board's console", severity: :low) {
+  tag(name: :tooling).
+  tag(name: :simplify).
+  body(text: """
+    smlm_slot_reader_take (runtime/src/slot_report.c) and board_lines_take (tools/smlm/board_lines.c)
+    each gather the bytes up to a newline, with the same room and the same rule for a line that began
+    before the listening, and board_listen and next_line hand every byte to both. One collector that
+    gives a whole line, which the two then judge, takes one copy, one buffer of 160 bytes and one
+    state out. The firmware's own reader of a request is a third, with another room.
+    """).
+}

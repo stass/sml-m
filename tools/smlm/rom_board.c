@@ -38,9 +38,8 @@ enum {
 };
 
 /*
- * A command's talk with the loader.  bytes holds what the port gave, of which at
- * were taken.  ours: the loader is one that smlm may change.  leaving: the command
- * is over, and an interrupt no longer ends an exchange.
+ * A command's talk with the loader.  ours: the loader is one that smlm may change.
+ * leaving: the command is over, and an interrupt no longer ends an exchange.
  */
 typedef struct talk {
 	board_t		*b;
@@ -48,9 +47,6 @@ typedef struct talk {
 	rom_answer_t	 answer;
 	rom_command_t	 command;
 	rom_program_t	 program;
-	uint8_t		 bytes[256];
-	size_t		 at;
-	size_t		 count;
 	bool		 ours;
 	bool		 leaving;
 #ifdef SMLM_BOARD_SEED_EARLY_REPORT
@@ -75,10 +71,11 @@ static heard_t
 next_byte(talk_t *t, int64_t until, uint8_t *byte)
 {
 	const board_host_t *const host = t->b->host;
+	board_stream_t *const s = &t->b->stream;
 	int64_t left;
 	int count;
 
-	while (t->at == t->count) {
+	while (s->at == s->count) {
 		if (!t->leaving && host->interrupted(host->context))
 			return (HEARD_INTERRUPT);
 		if (t->b->port == -1)
@@ -86,16 +83,16 @@ next_byte(talk_t *t, int64_t until, uint8_t *byte)
 		left = until - board_now(t->b);
 		if (left <= 0)
 			return (HEARD_NOTHING);
-		count = host->read_port(host->context, t->b->port, t->bytes,
-		    sizeof(t->bytes), left < POLL_MS ? (int)left : POLL_MS);
+		count = host->read_port(host->context, t->b->port, s->bytes,
+		    sizeof(s->bytes), left < POLL_MS ? (int)left : POLL_MS);
 		if (count == BOARD_CONSOLE_LOST) {
 			serial_board_close(t->b);
 			return (HEARD_LOSS);
 		}
-		t->at = 0;
-		t->count = (size_t)count;
+		s->at = 0;
+		s->count = (size_t)count;
 	}
-	*byte = t->bytes[t->at++];
+	*byte = s->bytes[s->at++];
 	return (HEARD_ANSWER);
 }
 
@@ -217,7 +214,7 @@ settle(talk_t *t, int64_t ends)
 #ifdef SMLM_BOARD_SEED_EARLY_REPORT
 		/* Seeded fault: a report from before the loader's answers counts. */
 		t->is_early = t->is_early || (heard == HEARD_ANSWER &&
-		    board_take(t->b, &t->early, byte) == SMLM_SLOT_READING_WHOLE);
+		    smlm_slot_reader_take(&t->early, byte) == SMLM_SLOT_READING_WHOLE);
 #endif
 	}
 	rom_reader_begin(&t->reader);
@@ -239,7 +236,7 @@ greet(talk_t *t)
 	while (board_now(b) < ends) {
 		if (b->port == -1) {
 			settled = false;
-			t->at = t->count = 0;
+			b->stream.at = b->stream.count = 0;
 			if (!serial_board_attached(b) || !serial_board_open(b)) {
 				if (!board_pause(b, POLL_MS))
 					return (false);
@@ -483,41 +480,33 @@ take_report(talk_t *t, const smlm_slot_report_t *report)
 
 /*
  * Waits for the firmware's report of the program.  The bytes that came behind the
- * loader's last answer are still in the talk, and are read first.
+ * loader's last answer are still in the board's stream, and are read first.
  */
 static bool
 hear(talk_t *t)
 {
 	board_outcome_t *const o = t->b->out;
 	const int64_t ends = board_now(t->b) + REPORT_MS;
-	smlm_slot_reader_t reader;
-	heard_t heard;
-	uint8_t byte;
+	const smlm_slot_report_t *const report = &t->b->stream.reader.report;
+	board_heard_t heard;
 
 	o->end = BOARD_START_UNSEEN;
-	smlm_slot_reader_begin(&reader);
+	board_reader_begin(t->b);
 #ifdef SMLM_BOARD_SEED_EARLY_REPORT
 	if (t->is_early && take_report(t, &t->early.report))
 		return (o->end == BOARD_RUNS);
 #endif
-	while ((heard = next_byte(t, ends, &byte)) == HEARD_ANSWER) {
-		switch (board_take(t->b, &reader, byte)) {
-		case SMLM_SLOT_READING_MORE:
-		case SMLM_SLOT_READING_BROKEN:
-		case SMLM_SLOT_READING_SAID:
-			break;
-		case SMLM_SLOT_READING_OTHER_FORMAT:
-			o->identity = reader.report.identity;
-			return (board_fail(t->b, BOARD_OTHER_FORMAT));
-		case SMLM_SLOT_READING_WHOLE:
-			if (take_report(t, &reader.report))
-				return (o->end == BOARD_RUNS);
-			break;
-		}
-	}
-	if (heard == HEARD_INTERRUPT)
+	/* The port may have gone with the last word to the loader. */
+	if (!board_console_is_open(t->b))
+		return (false);
+	while ((heard = board_listen(t->b, ends)) == BOARD_HEARD_REPORT)
+		if (take_report(t, report))
+			return (o->end == BOARD_RUNS);
+	if (heard == BOARD_HEARD_OTHER_FORMAT)
+		return (board_fail(t->b, BOARD_OTHER_FORMAT));
+	if (heard == BOARD_HEARD_END)
 		return (board_fail(t->b, BOARD_INTERRUPTED));
-	if (heard == HEARD_NOTHING && o->end == BOARD_START_UNSEEN &&
+	if (heard == BOARD_HEARD_NOTHING && o->end == BOARD_START_UNSEEN &&
 	    is_in_loader(t))
 		o->end = BOARD_STAYED_IN_LOADER;
 	return (false);

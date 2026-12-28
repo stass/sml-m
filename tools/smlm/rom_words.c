@@ -66,7 +66,7 @@ static const struct {
 static void
 put(FILE *to, const char *text)
 {
-	put_untrusted(to, (untrusted_text_t){ text });
+	put_untrusted(to, untrusted_string(text));
 }
 
 /* The words for the end, without what the board holds; false for a common one. */

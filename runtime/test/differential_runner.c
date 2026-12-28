@@ -890,7 +890,7 @@ main(int argc, char *argv[])
 	}
 	if (!decimal(argv[6], &entry)) {
 		fputs(TOOL ": ENTRY is no function ID: ", stderr);
-		put_untrusted(stderr, (untrusted_text_t){ argv[6] });
+		put_untrusted(stderr, untrusted_string(argv[6]));
 		fputc('\n', stderr);
 		usage();
 		return (STATUS_USAGE);
@@ -907,15 +907,15 @@ main(int argc, char *argv[])
 		return (STATUS_USAGE);
 
 	status = STATUS_USAGE;
-	if (section_read(TOOL, (untrusted_text_t){ argv[1] }, table_cap,
+	if (section_read(TOOL, untrusted_string(argv[1]), table_cap,
 	    &program.table) &&
-	    section_read(TOOL, (untrusted_text_t){ argv[2] }, code_cap,
+	    section_read(TOOL, untrusted_string(argv[2]), code_cap,
 	    &program.code) &&
-	    section_read(TOOL, (untrusted_text_t){ argv[3] }, shapes_cap,
+	    section_read(TOOL, untrusted_string(argv[3]), shapes_cap,
 	    &program.shapes) &&
-	    section_read(TOOL, (untrusted_text_t){ argv[4] }, constants_cap,
+	    section_read(TOOL, untrusted_string(argv[4]), constants_cap,
 	    &program.constants) &&
-	    section_read(TOOL, (untrusted_text_t){ argv[5] }, maps_cap,
+	    section_read(TOOL, untrusted_string(argv[5]), maps_cap,
 	    &program.root_maps)) {
 		program.start_words =
 		    smlm_admission_start_words(program.constants.size);
@@ -957,7 +957,7 @@ write_counts(const char *path, const uint64_t *counts, uint32_t units)
 	out = fopen(path, "w");
 	if (out == NULL) {
 		fputs(TOOL ": cannot write COUNTS: ", stderr);
-		put_untrusted(stderr, (untrusted_text_t){ path });
+		put_untrusted(stderr, untrusted_string(path));
 		fputc('\n', stderr);
 		return (false);
 	}

@@ -139,7 +139,7 @@ new_project(const char *name_untrusted)
 	int error;
 
 	if (!is_name(name_untrusted)) {
-		put_untrusted(stderr, (untrusted_text_t){ name_untrusted });
+		put_untrusted(stderr, untrusted_string(name_untrusted));
 		fprintf(stderr, " cannot be a project's name. Use letters, "
 		    "digits, - and _, a letter first, and at most %d of "
 		    "them: smlm new blink\n", NAME_BYTES);

@@ -9,10 +9,12 @@
 #define	_XOPEN_SOURCE	700
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "checked_line.h"
 #include "serial_desk.h"
 #include "sha256.h"
 #include "slot_header.h"
@@ -250,7 +252,9 @@ start_board(void)
 		desk.started_at = desk.now;
 		smlm_request_reader_begin(&desk.reader,
 		    &desk.board.port.restart, choice.number);
-		desk.due = desk.now;
+		desk.due = desk.report_at = desk.now;
+		desk.speech.said = desk.speech.told = 0;
+		desk.speech.kept_count = 0;
 	}
 }
 
@@ -277,6 +281,92 @@ radio_lines(int64_t *next)
 		}
 	}
 	return (*lines);
+}
+
+/* The program says what it does by now. */
+static void
+speak(void)
+{
+	desk_speech_t *const s = &desk.speech;
+
+	while (s->said < s->count && desk.started_at + (int64_t)s->said *
+	    s->every_us <= desk.now) {
+		if (s->kept_count < DESK_QUEUE)
+			s->kept[s->kept_count++] = s->said;
+		s->said++;
+	}
+}
+
+/* When it says the next thing, or never. */
+static int64_t
+speaks_at(void)
+{
+	const desk_speech_t *const s = &desk.speech;
+
+	return (s->said < s->count ? desk.started_at + (int64_t)s->said *
+	    s->every_us : INT64_MAX);
+}
+
+/* One line of a tag with a check, a number and the rest. */
+static void
+say_checked(const char *tag, uint64_t number, const char *rest)
+{
+	char line[SMLM_SLOT_ANSWER_LINE_BYTES], check[9];
+	const int count = snprintf(line, sizeof(line), "%s 00000000 %016" PRIx64
+	    "%s\n", tag, number, rest);
+
+	snprintf(check, sizeof(check), "%08" PRIx32, smlm_line_check(
+	    (const uint8_t *)line, (size_t)count - 1, strlen(tag)));
+	memcpy(line + strlen(tag) + 1, check, SMLM_CHECK_DIGITS);
+	say(line);
+}
+
+/* The firmware says what the queue holds, and the count where it is told or due. */
+static void
+say_speech(bool in_report)
+{
+	desk_speech_t *const s = &desk.speech;
+	char rest[64];
+
+	for (size_t i = 0; i < s->kept_count; i++) {
+		snprintf(rest, sizeof(rest), " %08x =line %" PRIu64,
+		    (unsigned)(s->kept[i] % 2), s->kept[i]);
+		say_checked("text", s->kept[i], rest);
+		s->told = s->kept[i] + 1;
+	}
+	s->kept_count = 0;
+	if (in_report || s->told < s->said)
+		say_checked("count", s->said, "");
+	s->told = s->said;
+}
+
+/* The app's line, what the program says, and what there is of its processes. */
+static void
+say_app(const char *app)
+{
+	const size_t first = strcspn(app, "\n") + 1;
+	char line[64];
+
+	if (desk.speech.count == 0) {
+		say(app);
+		return;
+	}
+	snprintf(line, sizeof(line), "%.*s", (int)first, app);
+	say(line);
+	say_speech(true);
+	say(app + first);
+}
+
+/* A board that sees its console closed says nothing there. */
+static bool
+is_heard(void)
+{
+	if (desk.watch || (desk.leaves && desk.unplugged))
+		return (!desk.unplugged);
+	for (size_t i = 0; i < desk.port_count; i++)
+		if (desk.open[i] && desk.ports[i] == DESK_BOARD)
+			return (true);
+	return (!desk.leaves);
 }
 
 static void
@@ -310,8 +400,11 @@ say_report(void)
 			say(digits);
 		}
 		say("\n");
-		say(!whole_program(&program) ? "damaged\n" :
-		    desk.app == NULL ? "app running 00000000\n" :
+		if (!whole_program(&program)) {
+			say("damaged\n");
+			break;
+		}
+		say_app(desk.app == NULL ? "app running 00000000\n" :
 		    desk.app_later != NULL && desk.now >= desk.started_at +
 		    RADIO_US ? desk.app_later : desk.app);
 		break;
@@ -338,14 +431,27 @@ work(void)
 			desk.due = INT64_MAX;
 			break;
 		}
+		if (desk.speech.count != 0 && !is_heard()) {
+			desk.due = INT64_MAX;
+			break;
+		}
+		speak();
+		if (desk.now < desk.report_at) {
+			say_speech(false);
+			desk.due = speaks_at() < desk.report_at ? speaks_at() :
+			    desk.report_at;
+			break;
+		}
 		say_report();
 		/*
 		 * A board that sees its port opened says no more until then or
 		 * until a change.
 		 */
 		(void)radio_lines(&next);
-		desk.due = desk.leaves || (desk.watch && !desk.forged) ? next :
-		    desk.to_host.busy_until / 1000 + INTERVAL_US;
+		desk.report_at = desk.leaves || (desk.watch && !desk.forged) ?
+		    next : desk.to_host.busy_until / 1000 + INTERVAL_US;
+		desk.due = speaks_at() < desk.report_at ? speaks_at() :
+		    desk.report_at;
 		break;
 	case DESK_LOAD:
 		pass(NULL, 0);
@@ -526,7 +632,7 @@ open_port(void *context, const serial_port_t *port, board_port_t *out)
 	if (desk.leaves)
 		desk.to_host.count = 0;
 	if (desk.leaves && desk.mode == DESK_NORMAL)
-		desk.due = desk.now;
+		desk.due = desk.report_at = desk.now;
 	return ((int)number);
 }
 
@@ -567,7 +673,7 @@ go_on_unlinked(int64_t until)
 			desk.to_host.count = 0;
 			/* It sees its console opened. */
 			if (desk.mode == DESK_NORMAL)
-				desk.due = desk.now;
+				desk.due = desk.report_at = desk.now;
 		} else if (desk.now >= desk.given_up_at) {
 			desk.helper_end = desk.was_linked ? WATCH_END_GONE :
 			    WATCH_END_NONE;
@@ -724,6 +830,31 @@ found(void *context, const smlm_slot_identity_t *identity, bool failed)
 }
 
 static void
+runs(void *context, const board_program_t *program)
+{
+	FILE *const f = words_open();
+
+	(void)context;
+	if (f == NULL)
+		return;
+	board_say_running(f, program);
+	words_close(f, desk.said, sizeof(desk.said));
+}
+
+static void
+says(void *context, const board_program_t *program, const smlm_slot_said_t *said,
+    text_news_t news)
+{
+	FILE *const f = words_open();
+
+	(void)context;
+	if (f == NULL)
+		return;
+	board_say_said(f, program, said, news);
+	words_close(f, desk.said, sizeof(desk.said));
+}
+
+static void
 fares(void *context, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
@@ -780,6 +911,8 @@ const board_host_t	desk_host = {
 	.is_read = is_read,
 	.choose = choose,
 	.found = found,
+	.runs = runs,
+	.says = says,
 	.fares = fares,
 	.radio = radio,
 	.ended = ended,
@@ -829,7 +962,8 @@ desk_command(const uint8_t *image, size_t size, const project_t *project,
 {
 	const board_program_t program = { .image = image, .size = size,
 	    .project = project, .bluetooth = desk.bluetooth,
-	    .faults = { .heap = desk.heap } };
+	    .faults = desk.classes != NULL ? *desk.classes :
+	    (fault_image_t){ .heap = desk.heap } };
 	FILE *f;
 
 	desk.said[0] = desk.last[0] = '\0';

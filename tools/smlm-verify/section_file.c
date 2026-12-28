@@ -29,27 +29,6 @@
 
 static void	complain_about(const char *tool, untrusted_text_t path);
 
-/*
- * Controls (C0, C1), bidirectional overrides, invisible format characters
- * and invalid UTF-8 all lie outside printable ASCII, so none of them
- * reaches the stream as itself; a name outside ASCII is shown escaped too,
- * which a diagnostic can afford.
- */
-void
-put_untrusted(FILE *stream, untrusted_text_t text)
-{
-	const unsigned char *p;
-
-	for (p = (const unsigned char *)text.bytes; *p != '\0'; p++) {
-		if (*p == '\\')
-			fputs("\\\\", stream);
-		else if (*p >= 0x20 && *p <= 0x7e)
-			fputc(*p, stream);
-		else
-			fprintf(stream, "\\x%02x", *p);
-	}
-}
-
 /* Prints "TOOL: PATH: " to standard error, the path escaped. */
 static void
 complain_about(const char *tool, untrusted_text_t path)

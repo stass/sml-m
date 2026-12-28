@@ -24,7 +24,7 @@ put(FILE *to, const char *text)
 #ifdef SMLM_BOARD_SEED_RAW_NAME
 	fputs(text, to);
 #else
-	put_untrusted(to, (untrusted_text_t){ text });
+	put_untrusted(to, untrusted_string(text));
 #endif
 }
 
@@ -110,6 +110,21 @@ board_say_given(FILE *to, const board_program_t *program,
 		    report->given_heap_bytes);
 }
 
+/* ---- what it says ----------------------------------------------------------- */
+
+void
+board_say_said(FILE *to, const board_program_t *program,
+    const smlm_slot_said_t *said, text_news_t news)
+{
+	const smlm_slot_said_text_t *const text = &said->text;
+
+	text_say_news(to, news);
+	if (said->kind == SMLM_SLOT_LINE_KIND_TEXT)
+		text_say(to, &program->faults, program->project, said->slot,
+		    (untrusted_text_t){ (const char *)text->untrusted,
+		    text->count }, said->cut);
+}
+
 /* ---- faults ---------------------------------------------------------------- */
 
 /*
@@ -192,9 +207,6 @@ void
 board_say_fares(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
-	/* The first of a command's reports says that the program runs at all. */
-	if (was->load == 0)
-		board_say_running(to, program);
 	board_say_given(to, program, was, report);
 	board_say_faults(to, program, was, report);
 }

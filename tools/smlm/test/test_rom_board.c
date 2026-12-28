@@ -22,6 +22,7 @@
 
 #include "board.h"
 #include "fuzz_rom_board.h"
+#include "line_checks.h"
 #include "rom_answer.h"
 #include "rom_command.h"
 #include "sha256.h"
@@ -92,6 +93,7 @@ typedef struct model {
 	bool		busy;		/* another program has the port */
 	bool		drops;		/* the port goes once, behind the first report */
 	const char	*says;		/* the report, in place of the true one */
+	const char	*speaks;	/* in the report, and past a zero byte behind it */
 
 	/* The frame that comes in, and what goes out. */
 	uint8_t		frame[ROM_COMMAND_BYTES];
@@ -125,6 +127,8 @@ typedef struct desk {
 	bool		terminal;	/* another program has a micro:bit's port */
 	const project_t	*project;
 	int		fares;
+	int		runs;
+	char		text[512];	/* what says() is told */
 	board_outcome_t	outcome;
 	char		words[4096];
 } desk_t;
@@ -207,7 +211,7 @@ static void
 report(model_t *m)
 {
 	smlm_slot_program_t program;
-	char text[256], digest[2 * SMLM_SHA256_BYTES + 1];
+	char text[640], digest[2 * SMLM_SHA256_BYTES + 1];
 	slot_holds_t holds;
 
 	if (m->mute)
@@ -223,8 +227,10 @@ report(model_t *m)
 	}
 	for (size_t i = 0; i < SMLM_SHA256_BYTES; i++)
 		(void)snprintf(digest + 2 * i, 3, "%02x", program.digest[i]);
-	(void)snprintf(text, sizeof(text), "\n" IDENTITY "present %s\n%s\nend\n",
-	    digest, holds == HOLDS_WHOLE ? "app running 00000000" : "damaged");
+	(void)snprintf(text, sizeof(text), "\n" IDENTITY "present %s\n%s\n%send\n%s",
+	    digest, holds == HOLDS_WHOLE ? "app running 00000000" : "damaged",
+	    m->speaks != NULL ? m->speaks : "",
+	    m->speaks != NULL ? m->speaks + strlen(m->speaks) + 1 : "");
 	give(m, text, strlen(text));
 }
 
@@ -571,6 +577,29 @@ fares(void *context, const board_program_t *program, const smlm_slot_report_t *w
 	desk->fares++;
 }
 
+static void
+runs(void *context, const board_program_t *program)
+{
+	(void)context;
+	(void)program;
+	desk->runs++;
+}
+
+static void
+says_text(void *context, const board_program_t *program, const smlm_slot_said_t *said,
+    text_news_t news)
+{
+	const size_t used = strlen(desk->text);
+	FILE *const f = fmemopen(desk->text + used, sizeof(desk->text) - used,
+	    "w");
+
+	(void)context;
+	if (f == NULL)
+		abort();
+	board_say_said(f, program, said, news);
+	(void)fclose(f);
+}
+
 static const board_host_t	host = {
 	.directory = "/nonexistent",
 	.list = list_devices,
@@ -586,6 +615,8 @@ static const board_host_t	host = {
 	.is_read = is_read,
 	.choose = choose,
 	.found = found,
+	.runs = runs,
+	.says = says_text,
 	.fares = fares,
 	.ended = ended,
 };
@@ -1077,6 +1108,29 @@ test_stay(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, desk->boards[0].opens, 1);
 }
 
+/* What the program says is shown from the report that confirms it to the end. */
+static void
+test_texts(smlm_unit_t *unit)
+{
+	static const project_t project = { 0 };
+	char said[] = "text 00000000 0000000000000000 00000000 =ready\n"
+	    "count 00000000 0000000000000001\n\0"
+	    "text 00000000 0000000000000001 00000000 =set\n"
+	    "text 00000000 0000000000000004 00000001 +more\n";
+
+	repair_checked_lines((uint8_t *)said, strlen(said));
+	repair_checked_lines((uint8_t *)said + strlen(said) + 1,
+	    sizeof(said) - strlen(said) - 2);
+	lay();
+	desk->project = &project;
+	desk->boards[0].speaks = said;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_LEFT);
+	SMLM_CHECK_EQ(unit, desk->runs, 1);
+	SMLM_CHECK(unit, strcmp(desk->text, "process 0: ready\nprocess 0: set\n"
+	    "2 lines that the program said are missing here.\n"
+	    "process 1: more [cut]\n") == 0);
+}
+
 /* A port that another program has says so, and nothing was done. */
 static void
 test_busy(smlm_unit_t *unit)
@@ -1277,6 +1331,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_forged_answers),
 	SMLM_UNIT_CASE(test_reports),
 	SMLM_UNIT_CASE(test_stay),
+	SMLM_UNIT_CASE(test_texts),
 	SMLM_UNIT_CASE(test_busy),
 	SMLM_UNIT_CASE(test_port_leaves),
 	SMLM_UNIT_CASE(test_stays_in_loader),

@@ -561,7 +561,7 @@ class TestText < Minitest::Test
     process = %i[process faulted].sum { model.fetch(:longest, kind: _1).bytes } + (4 * model.fetch(:longest, kind: :caller).bytes)
     assert_equal 1 + 132 + once + (64 * process) + (4 * 512), model.rows(:longest_report).first.bytes
     assert_equal [[:nrf52833, 1236], [:nrf52840, 1236], [:nrf54l15, 143]], model.rows(:report_wire).map { [_1.chip, _1.ms] }.sort
-    assert_equal({ request_byte: 149, request_line_bytes: 25 }, model.rows(:loader_bound).to_h { [_1.name, _1.value] })
+    assert_equal({ request_byte: 149, request_line_bytes: 25, report_wire_ms: 1236 }, model.rows(:loader_bound).to_h { [_1.name, _1.value] })
   end
 end
 

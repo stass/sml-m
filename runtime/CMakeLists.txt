@@ -396,10 +396,12 @@ target_compile_options(smlm_banglejs2_slot PRIVATE ${SMLM_FREESTANDING})
 # interfaces in src/ as the tests do.
 # The tools' one reader of files (section_file.h: images, and the section
 # files of the differential test runner, test/differential_runner.c) is a
-# library of its own.
+# library of its own, with their one way for text to a terminal
+# (untrusted_text.h).
 if(NOT CMAKE_CROSSCOMPILING)
 	add_library(smlm_section_file STATIC
-	    ${smlm_root}/tools/smlm-verify/section_file.c)
+	    ${smlm_root}/tools/smlm-verify/section_file.c
+	    ${smlm_root}/tools/smlm-verify/untrusted_text.c)
 	target_include_directories(smlm_section_file PUBLIC
 	    ${smlm_root}/tools/smlm-verify)
 	target_link_libraries(smlm_section_file PRIVATE smlm_tables)
@@ -465,11 +467,11 @@ if(NOT CMAKE_CROSSCOMPILING)
 	endif()
 	add_library(smlm_board STATIC)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
-	    board_find.c board_lines.c board_words.c console.c fault_words.c heap_words.c
-	    new_project.c own_path.c
+	    board_console.c board_find.c board_lines.c board_words.c console.c fault_words.c heap_words.c
+	    new_project.c output.c own_path.c
 	    picotool.c program_words.c project.c rom_answer.c rom_board.c
 	    rom_command.c rom_words.c serial_board.c serial_ports.c
-	    source_map.c tool_run.c usb_text.c watch_port.c watch_words.c
+	    source_map.c text_words.c tool_run.c usb_text.c watch_port.c watch_words.c
 	    ${smlm_usb_devices})
 		target_sources(smlm_board PRIVATE
 		    ${smlm_root}/tools/smlm/${source})
@@ -574,7 +576,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# stands on.
 	add_executable(test_board ${smlm_root}/tools/smlm/test/test_board.c)
 	target_include_directories(test_board PRIVATE test)
-	target_link_libraries(test_board PRIVATE smlm_board smlm_unit)
+	target_link_libraries(test_board PRIVATE smlm_line_checks smlm_board
+	    smlm_unit)
 	# This test and the next keep the files of their words in memory.  TMPDIR
 	# names no directory, so a tmpfile() in one fails it (but not with glibc, whose
 	# tmpfile() ignores TMPDIR).
@@ -602,8 +605,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	add_executable(test_rom_board
 	    ${smlm_root}/tools/smlm/test/test_rom_board.c)
 	target_include_directories(test_rom_board PRIVATE test)
-	target_link_libraries(test_rom_board PRIVATE smlm_fuzz_rom_board smlm_board
-	    smlm_unit)
+	target_link_libraries(test_rom_board PRIVATE smlm_fuzz_rom_board
+	    smlm_line_checks smlm_board smlm_unit)
 	target_compile_definitions(test_rom_board PRIVATE
 	    "SMLM_FUZZ_ROM_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/rom_board\"")
 	add_test(NAME test_rom_board COMMAND test_rom_board)
@@ -621,6 +624,13 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	target_include_directories(test_heap_words PRIVATE test)
 	target_link_libraries(test_heap_words PRIVATE smlm_board smlm_unit)
 	add_test(NAME test_heap_words COMMAND test_heap_words)
+	# What a program says, in words, and the words' way out.
+	foreach(test IN ITEMS test_text_words test_output)
+		add_executable(${test} ${smlm_root}/tools/smlm/test/${test}.c)
+		target_include_directories(${test} PRIVATE test)
+		target_link_libraries(${test} PRIVATE smlm_board smlm_unit)
+		add_test(NAME ${test} COMMAND ${test})
+	endforeach()
 	# What an image asks of the radio, on images laid out here.
 	add_executable(test_bluetooth_words
 	    ${smlm_root}/tools/smlm/test/test_bluetooth_words.c)
@@ -697,7 +707,12 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# for the board, or a board of another name, or one that calls itself after
 	# the port that was asked for, a heap taken from a board that no load gives,
 	# classes counted for processes, a larger heap to try on a board that has no
-	# more, and for the two halves of a serial line the speed that was refused.
+	# more, and for the two halves of a serial line the speed that was refused; and of
+	# what a program says, a text shown before it is known whose it is, an invisible
+	# character shown as it came, a text printed past the funnel, a line without its
+	# speaker's name, the slots counted in the order of the classes alone, a loss and
+	# another start that are not said, words dropped while nobody takes them, and the
+	# time of that wait taken for the board's.
 	foreach(seed_case IN ITEMS
 	    "image_first|board.c|test_board|test_cut_writes|starts != STARTS_DAMAGED"
 	    "any_firmware|board.c|test_board|test_foreign_board|load_image.. is"
@@ -714,13 +729,22 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "call_after|source_map.c|test_source_map|test_refused|!source_map_read"
 	    "raw_radio_name|bluetooth_words.c|test_bluetooth_words|test_words|says"
 	    "raw_source_name|fault_words.c|test_source_map|test_words|says"
-	    "any_heap|board.c|test_board|test_damaged_heap|load_image.. is"
+	    "any_heap|board_console.c|test_board|test_damaged_heap|load_image.. is"
 	    "classes_for_slots|heap_words.c|test_heap_words|test_given|says"
 	    "more_to_try|fault_words.c|test_source_map|test_short_board|says_of"
 	    "any_place|board.c|test_board|test_several|load_image.. is"
 	    "named_as_port|board_find.c|test_board|test_false_name|load_image.. is"
 	    "any_name|board_find.c|test_board|test_another_board|load_image.. is"
-	    "group_left|tool_run.c|test_board_tools|test_run_ends_all|!left")
+	    "group_left|tool_run.c|test_board_tools|test_run_ends_all|!left"
+	    "text_of_anyone|board_console.c|test_board|test_stay_texts|heard"
+	    "shows_hidden|../smlm-verify/untrusted_text.c|test_text_words|test_funnel|PUTS"
+	    "raw_text_said|text_words.c|test_text_words|test_speakers|TEXT_SAYS"
+	    "label_at_change|text_words.c|test_text_words|test_speakers|TEXT_SAYS"
+	    "table_order|text_words.c|test_text_words|test_speakers|TEXT_SAYS"
+	    "loss_unsaid|text_words.c|test_text_words|test_count|news.lost"
+	    "fall_unseen|text_words.c|test_text_words|test_count|news.again"
+	    "drops|output.c|test_output|test_waits|reader.got"
+	    "clock_runs|output.c|test_output|test_waits|output_now_ms")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)
 		list(GET seed_case 1 source)
@@ -733,10 +757,11 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		    ${smlm_root}/tools/smlm/${source})
 		target_include_directories(${name} PRIVATE src test)
 		target_link_libraries(${name} PRIVATE smlm_fuzz_board_text
-		    smlm_board smlm_container_samples smlm_test_base smlm_kinds
+		    smlm_line_checks smlm_board smlm_container_samples smlm_test_base smlm_kinds
 		    smlm_unit)
 		target_compile_definitions(${name} PRIVATE
-		    SMLM_BOARD_SEED_${seed_macro}
+		    SMLM_BOARD_SEED_${seed_macro} SMLM_TEXT_SEED_${seed_macro}
+		    SMLM_OUTPUT_SEED_${seed_macro}
 		    "SMLM_FUZZ_BOARD_TEXT_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/board_text\"")
 		add_test(NAME ${name} COMMAND ${name} ${case})
 		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
@@ -765,8 +790,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		add_executable(${name} ${smlm_root}/tools/smlm/test/test_rom_board.c
 		    ${smlm_root}/tools/smlm/rom_board.c)
 		target_include_directories(${name} PRIVATE test)
-		target_link_libraries(${name} PRIVATE smlm_fuzz_rom_board smlm_board
-		    smlm_unit)
+		target_link_libraries(${name} PRIVATE smlm_fuzz_rom_board
+		    smlm_line_checks smlm_board smlm_unit)
 		target_compile_definitions(${name} PRIVATE
 		    SMLM_BOARD_SEED_${seed_macro}
 		    "SMLM_FUZZ_ROM_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/rom_board\"")
@@ -789,8 +814,12 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# wherever it is; and, in board.c and board_find.c (SMLM_BOARD_SEED_*), a
 	# radio not waited for, one called silent of a board that went away, and the
 	# name in the loader's line not held to the one that was asked for; and the
-	# watch sent a request, and a report without a number taken for its result.
+	# watch sent a request, and a report without a number taken for its result; and a
+	# text of the program's own shown by the digest alone, without the command's
+	# number, and the port opened anew by a step that has it open.
 	foreach(seed_case IN ITEMS
+	    "text_by_digest|test_texts_of_earlier|account_of"
+	    "opens_anew|test_texts|a.shown is [0-9]+, expected 40"
 	    "radio_unwaited|test_radio_of_image|says"
 	    "radio_stale|test_radio_cut|says_last"
 	    "unheard|test_silent_ports|desk.wrote.0. is [0-9]+, expected 0"
@@ -813,6 +842,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		add_executable(${name} ${smlm_desk}
 		    ${smlm_root}/tools/smlm/test/test_serial_board.c
 		    ${smlm_root}/tools/smlm/board.c
+		    ${smlm_root}/tools/smlm/board_console.c
 		    ${smlm_root}/tools/smlm/board_find.c
 		    ${smlm_root}/tools/smlm/serial_board.c)
 		target_include_directories(${name} PRIVATE test

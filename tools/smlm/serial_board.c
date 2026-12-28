@@ -9,7 +9,6 @@
 #include <string.h>
 
 #include "board_find.h"
-#include "board_lines.h"
 #include "loader_line.h"
 #include "serial_board.h"
 
@@ -118,28 +117,21 @@ serial_board_attached(board_t *b)
 /* ---- the load ------------------------------------------------------------ */
 
 /*
- * A command's talk with the board.  number is the command's, of the watch the one
- * that its loader said last, and SMLM_SLOT_NO_NUMBER before.  asked: a request went
- * out.  started: an end was sent, in this try or an earlier one, so the program may have been started, and the watchdog of a board
- * that hangs on it has come by watched.  until is the end of the try.  said is
- * the line that was taken last.  bytes holds what the port gave, of which at
- * were taken.  unheard: the port came back, and nothing on it has said yet who
- * the board is.  Through all of it out->end is what is known should nothing more
- * come.
+ * A command's talk with the board b, whose number is the command's: of the watch the
+ * one that its loader said last, and SMLM_SLOT_NO_NUMBER before.  asked: a request
+ * went out.  started: an end was sent, in this try or an earlier one, so the program
+ * may have been started, and the watchdog of a board that hangs on it has come by
+ * watched.  until is the end of the try.  said is the line that was taken last.
+ * unheard: the port came back, and nothing on it has said yet who the board is.
+ * Through all of it out->end is what is known should nothing more come.
  */
 typedef struct talk {
 	board_t			*b;
-	uint32_t		 number;
 	bool			 asked;
 	bool			 started;
 	int64_t			 watched;
 	int64_t			 until;
 	board_said_t		 said;
-	board_lines_t		 lines;
-	smlm_slot_reader_t	 reports;
-	uint8_t			 bytes[256];
-	size_t			 at;
-	size_t			 count;
 	bool			 unheard;
 } talk_t;
 
@@ -193,7 +185,7 @@ is_ours(const talk_t *t, uint32_t number)
 	if (number == SMLM_SLOT_NO_NUMBER)
 		return (false);
 #endif
-	return (number == t->number);
+	return (number == t->b->number);
 }
 
 /*
@@ -216,9 +208,7 @@ come_back(talk_t *t, int64_t until)
 			return (STEP_AGAIN);
 		b->host->sleep_ms(b->host->context, POLL_MS);
 	}
-	board_lines_begin(&t->lines);
-	smlm_slot_reader_begin(&t->reports);
-	t->at = t->count = 0;
+	board_stream_begin(b);
 	t->unheard = true;
 	return (STEP_ON);
 }
@@ -228,6 +218,7 @@ static step_t
 read_more(talk_t *t, int64_t until)
 {
 	const board_host_t *const host = t->b->host;
+	board_stream_t *const s = &t->b->stream;
 	const int64_t left = until - board_now(t->b);
 	int count;
 
@@ -237,12 +228,12 @@ read_more(talk_t *t, int64_t until)
 		return (STEP_AGAIN);
 	if (t->b->port == -1)
 		return (come_back(t, until));
-	count = host->read_port(host->context, t->b->port, t->bytes,
-	    sizeof(t->bytes), left < POLL_MS ? (int)left : POLL_MS);
+	count = host->read_port(host->context, t->b->port, s->bytes,
+	    sizeof(s->bytes), left < POLL_MS ? (int)left : POLL_MS);
 	if (count == BOARD_CONSOLE_LOST)
 		return (come_back(t, until));
-	t->at = 0;
-	t->count = (size_t)count;
+	s->at = 0;
+	s->count = (size_t)count;
 	return (STEP_ON);
 }
 
@@ -253,7 +244,7 @@ read_more(talk_t *t, int64_t until)
 static step_t
 take_report(talk_t *t)
 {
-	const smlm_slot_report_t *const report = &t->reports.report;
+	const smlm_slot_report_t *const report = &t->b->stream.reader.report;
 	board_t *const b = t->b;
 
 #ifndef SMLM_SERIAL_SEED_ANY_REPORT
@@ -276,19 +267,20 @@ take_report(talk_t *t)
 static bool
 next_line(talk_t *t, int64_t until, step_t *step)
 {
+	board_stream_t *const s = &t->b->stream;
 	uint8_t byte;
+	bool line;
 
 	for (*step = STEP_ON; *step == STEP_ON;) {
-		if (t->at == t->count) {
+		if (s->at == s->count) {
 			*step = read_more(t, until);
 			continue;
 		}
-		byte = t->bytes[t->at++];
-		if (board_take(t->b, &t->reports, byte) ==
-		    SMLM_SLOT_READING_WHOLE)
+		byte = s->bytes[s->at++];
+		line = board_lines_take(&s->lines, byte, &t->said);
+		if (board_take(t->b, byte) == SMLM_SLOT_READING_WHOLE)
 			*step = take_report(t);
-		if (*step != STEP_ON ||
-		    !board_lines_take(&t->lines, byte, &t->said))
+		if (*step != STEP_ON || !line)
 			continue;
 #ifndef SMLM_SERIAL_SEED_FAILURE_UNHEARD
 		/* Seeded fault: without this, the same program is loaded again. */
@@ -326,7 +318,7 @@ wait_for(talk_t *t, smlm_slot_loader_line_t kind, uint32_t offset, int ms)
 	while (next_line(t, until, &step)) {
 		if (kind == SMLM_SLOT_LOADER_LINE_OPENING && t->b->out->watch &&
 		    said->by_button)
-			t->number = said->number;
+			t->b->number = said->number;
 #ifndef SMLM_SERIAL_SEED_ANY_NUMBER
 		/* Seeded fault: without this, any loader's line is taken. */
 		if (!is_ours(t, said->number))
@@ -352,7 +344,7 @@ wait_for(talk_t *t, smlm_slot_loader_line_t kind, uint32_t offset, int ms)
 static step_t
 wait_for_name(talk_t *t)
 {
-	const int64_t until = board_now(t->b) + SERIAL_LISTEN_MS + return_ms(t);
+	const int64_t until = board_now(t->b) + BOARD_LISTEN_MS + return_ms(t);
 	step_t step = STEP_ON;
 
 #ifdef SMLM_SERIAL_SEED_RETURNED_UNHEARD
@@ -362,7 +354,7 @@ wait_for_name(talk_t *t)
 	while ((t->b->port == -1 || t->unheard) && next_line(t, until, &step)) {
 		/* The report of the command's result is read to its end. */
 		if (t->said.kind == SMLM_SLOT_LOADER_LINE_RESULT &&
-		    t->said.number == t->number)
+		    t->said.number == t->b->number)
 			t->unheard = true;
 	}
 	return (step == STEP_AGAIN && t->b->port == -1 ?
@@ -382,7 +374,7 @@ send(talk_t *t, smlm_loader_line_t line)
 	const bool request = line.kind == SMLM_SLOT_LOADER_LINE_REQUEST;
 	size_t count = 0;
 
-	line.number = t->number;
+	line.number = t->b->number;
 #ifndef SMLM_SERIAL_SEED_NO_NEWLINE
 	if (request)
 		bytes[count++] = '\n';
@@ -510,13 +502,13 @@ serial_board_write(board_t *b)
 	if (b->image != NULL && b->size > o->capacity)
 		return (board_fail(b, BOARD_TOO_LARGE));
 	if (!o->watch) {
-		talk.number = b->host->draw(b->host->context);
-		if (talk.number == SMLM_SLOT_NO_NUMBER)
+		b->number = b->host->draw(b->host->context);
+		if (b->number == SMLM_SLOT_NO_NUMBER)
 			return (board_fail(b, BOARD_NO_NUMBER));
 	}
 	b->host->found(b->host->context, &o->identity, o->loader_waits);
-	board_lines_begin(&talk.lines);
-	smlm_slot_reader_begin(&talk.reports);
+	board_stream_begin(b);
+	b->numbered = true;
 	o->end = BOARD_NO_ANSWER;
 	for (int i = 0; i < TRIES && step == STEP_AGAIN; i++)
 		step = try_once(&talk);
@@ -525,5 +517,7 @@ serial_board_write(board_t *b)
 		(void)wait_for(&talk, (smlm_slot_loader_line_t)0, 0,
 		    WATCHDOG_MS + return_ms(&talk));
 	}
+	/* The board's next start, which no command brings about, has no number. */
+	b->numbered = false;
 	return (o->end == BOARD_RUNS || o->end == BOARD_CLEARED);
 }

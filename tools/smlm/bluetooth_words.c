@@ -124,7 +124,7 @@ bluetooth_say_name(FILE *to, const bluetooth_image_t *image,
 #ifdef SMLM_BOARD_SEED_RAW_RADIO_NAME
 		fputs(image->name_untrusted, to);
 #else
-		put_untrusted(to, (untrusted_text_t){ image->name_untrusted });
+		put_untrusted(to, untrusted_string(image->name_untrusted));
 #endif
 	fputc('"', to);
 }

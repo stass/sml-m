@@ -15,4 +15,9 @@ item(id: :smlm_run_one_console_reader, title: "smlm run reads the console in sev
     when no report came in its time, and a command that ends with the report that says the
     program ended, whichever phase reads it. Plan row F1.16b builds it.
     """).
+  closed(as: :done, note: """
+    board_console.c has the console and its one reader for every step of a command, from the report
+    that identifies the program on; it is opened anew only for a radio of which no report came in
+    its time, and after a loss.
+  """).
 }

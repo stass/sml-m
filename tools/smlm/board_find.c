@@ -107,7 +107,7 @@ listen(const board_t *b, listener_t *l)
 static bool
 listen_to_all(board_t *b, listener_t *all, size_t count)
 {
-	const int64_t ends = board_now(b) + SERIAL_LISTEN_MS;
+	const int64_t ends = board_now(b) + BOARD_LISTEN_MS;
 	bool more = true;
 
 	while (more && board_now(b) < ends) {

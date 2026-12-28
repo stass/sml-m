@@ -36,13 +36,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
 
 #include "board.h"
 #include "board_ask.h"
 #include "console.h"
 #include "host_loop.h"
+#include "output.h"
 #include "watch_port.h"
 #include "watch_words.h"
 
@@ -66,13 +66,14 @@ static const int	ending[] = { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
 static volatile sig_atomic_t	caught;
 
 /*
- * What a command holds on this computer: -1 and "" while it does not; and
- * smlm's exit status, once the command has ended.
+ * What a command holds on this computer: -1 and "" while it does not; its words' way
+ * out; and smlm's exit status, once the command has ended.
  */
 typedef struct computer {
 	int			lock;
 	int			console;
 	watch_port_t		watch;
+	output_t		output;
 	char			directory[PATH_ROOM];
 	int			status;
 	struct sigaction	before[ENDING];
@@ -91,6 +92,39 @@ was_interrupted(void)
 }
 
 /* ---- the calls of board_host_t ------------------------------------------ */
+
+/*
+ * Words for the person, as the calls below make them, each of which has them
+ * written whole before it returns.
+ */
+typedef struct words {
+	FILE	*to;
+	char	*bytes;
+	size_t	 count;
+} words_t;
+
+/* Without memory for them the words go to the stream as they are made. */
+static void
+begin_words(words_t *w, FILE *stream)
+{
+	/* Opening may set the two already, so nothing clears them behind it. */
+	*w = (words_t){ 0 };
+	w->to = open_memstream(&w->bytes, &w->count);
+	if (w->to == NULL)
+		w->to = stream;
+}
+
+static void
+end_words(computer_t *c, words_t *w, FILE *stream)
+{
+	(void)fflush(stream);
+	if (w->to == stream)
+		return;
+	if (fclose(w->to) == 0)
+		output_write(&c->output, fileno(stream), w->bytes, w->count,
+		    was_interrupted);
+	free(w->bytes);
+}
 
 static bool
 list_devices(void *context, usb_devices_t *out)
@@ -261,11 +295,9 @@ draw(void *context)
 static int64_t
 now_ms(void *context)
 {
-	struct timespec t;
+	const computer_t *const c = context;
 
-	(void)context;
-	(void)clock_gettime(CLOCK_MONOTONIC, &t);
-	return ((int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000);
+	return (output_now_ms(&c->output));
 }
 
 static void
@@ -307,27 +339,54 @@ choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
 static void
 found(void *context, const smlm_slot_identity_t *identity, bool failed)
 {
-	(void)context;
-	board_say_found(stdout, identity, failed);
-	(void)fflush(stdout);
+	words_t w;
+
+	begin_words(&w, stdout);
+	board_say_found(w.to, identity, failed);
+	end_words(context, &w, stdout);
+}
+
+static void
+runs(void *context, const board_program_t *program)
+{
+	words_t w;
+
+	begin_words(&w, stdout);
+	board_say_running(w.to, program);
+	end_words(context, &w, stdout);
+}
+
+static void
+says(void *context, const board_program_t *program, const smlm_slot_said_t *said,
+    text_news_t news)
+{
+	words_t w;
+
+	begin_words(&w, stdout);
+	board_say_said(w.to, program, said, news);
+	end_words(context, &w, stdout);
 }
 
 static void
 fares(void *context, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
-	(void)context;
-	board_say_fares(stdout, program, was, report);
-	(void)fflush(stdout);
+	words_t w;
+
+	begin_words(&w, stdout);
+	board_say_fares(w.to, program, was, report);
+	end_words(context, &w, stdout);
 }
 
 static void
 radio(void *context, const board_program_t *program,
     const smlm_slot_radio_t *heard, bool ended)
 {
-	(void)context;
-	bluetooth_say(stdout, &program->bluetooth, heard, ended);
-	(void)fflush(stdout);
+	words_t w;
+
+	begin_words(&w, stdout);
+	bluetooth_say(w.to, &program->bluetooth, heard, ended);
+	end_words(context, &w, stdout);
 }
 
 /* How smlm exits when a command that had the board ended so. */
@@ -345,11 +404,14 @@ static void
 ended(void *context, const board_outcome_t *outcome)
 {
 	computer_t *const c = context;
+	FILE *stream;
+	words_t w;
 
 	c->status = status_of(outcome);
-	board_say(c->status == HOST_EXIT_SUCCESS ? stdout : stderr, outcome,
-	    SMLM_RELEASE);
-	(void)fflush(stdout);
+	stream = c->status == HOST_EXIT_SUCCESS ? stdout : stderr;
+	begin_words(&w, stream);
+	board_say(w.to, outcome, SMLM_RELEASE);
+	end_words(c, &w, stream);
 }
 
 /* ---- what the command holds --------------------------------------------- */
@@ -498,6 +560,8 @@ work(computer_t *c, const board_program_t *program, const char *which)
 		.is_read = is_read,
 		.choose = choose,
 		.found = found,
+		.runs = runs,
+		.says = says,
 		.fares = fares,
 		.radio = radio,
 		.ended = ended,

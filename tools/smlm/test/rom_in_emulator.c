@@ -86,6 +86,8 @@ static struct {
 	cut_t		 cut;
 	uint8_t		 seen[1024];	/* the numbers of the commands sent */
 	board_outcome_t	 outcome;
+	const project_t	*project;	/* the program's; NULL: smlm does not stay */
+	FILE		*words;		/* what the person is told then */
 } rig = { .port = -1, .chip = -1 };
 
 static uint8_t	flash[FLASH_BYTES];
@@ -305,6 +307,29 @@ ended(void *context, const board_outcome_t *outcome)
 	(void)outcome;
 }
 
+static void
+starts(void *context, const board_program_t *program)
+{
+	(void)context;
+	board_say_running(rig.words, program);
+}
+
+static void
+says(void *context, const board_program_t *program, const smlm_slot_said_t *said,
+    text_news_t news)
+{
+	(void)context;
+	board_say_said(rig.words, program, said, news);
+}
+
+static void
+fares(void *context, const board_program_t *program,
+    const smlm_slot_report_t *was, const smlm_slot_report_t *report)
+{
+	(void)context;
+	board_say_fares(rig.words, program, was, report);
+}
+
 static const board_host_t	host = {
 	.directory = "/nonexistent",
 	.list = list_devices,
@@ -319,6 +344,9 @@ static const board_host_t	host = {
 	.interrupted = interrupted,
 	.is_read = is_read,
 	.found = found,
+	.runs = starts,
+	.says = says,
+	.fares = fares,
 	.ended = ended,
 };
 
@@ -439,8 +467,10 @@ is_told_truly(bool stop, size_t size)
 static board_end_t
 command(bool stop, size_t size, int cut_at, cut_t cut)
 {
-	const board_program_t program = { .image = images[1], .size = size };
+	board_program_t program = { .image = images[1], .size = size,
+	    .project = rig.project };
 
+	fault_image_read(&program.faults, images[1], size);
 	lay_flash();
 	rig.lost = rig.flag = false;
 	rig.commands = 0;
@@ -644,6 +674,36 @@ runs(void)
 	REQUIRE(report_of_flash()->slot == SMLM_SLOT_SLOT_STATE_NONE);
 }
 
+/*
+ * A project's program is listened to until it ends, and each line that it says is
+ * shown, whole or cut, from the first.
+ */
+static void
+speaks(void)
+{
+	static project_class_t classes[] = { { .slots = 1,
+	    .name_untrusted = "main" } };
+	static const project_t project = { .classes = classes, .class_count = 1 };
+	static char told[4096];
+
+	rig.project = &project;
+	rig.words = fmemopen(told, sizeof(told), "w");
+	REQUIRE(rig.words != NULL);
+	REQUIRE(command(false, program_bytes, NEVER, CUT_NONE) ==
+	    BOARD_PROGRAM_ENDED);
+	board_say(rig.words, &rig.outcome, "0.1");
+	(void)fclose(rig.words);
+	fputs(told, stdout);
+	REQUIRE(strstr(told, "Running. It starts by itself whenever the board has "
+	    "power.\nCtrl-C ends this command and leaves the program running.\n"
+	    "main: count 0 \xc3\xa9\nmain: count 1 \xc3\xa9\n"
+	    "main: count 2 \xc3\xa9\nmain: count 3 \xc3\xa9\n"
+	    "main: 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 "
+	    "115 116 117 118 119 120 121 122 123 124  [cut]\n"
+	    "main: count 5 \xc3\xa9\n"
+	    "The program came to its end. The board is ready.\n") != NULL);
+}
+
 /* The slot's states, and an image that changed behind its load. */
 static void
 states(void)
@@ -733,6 +793,7 @@ static const struct {
 	{ "stop_reset", stop_reset },
 	{ "runs", runs },
 	{ "states", states },
+	{ "speaks", speaks },
 	{ "refused", refused },
 	{ "unfit", unfit },
 	{ "failed", failed_before },

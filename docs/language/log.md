@@ -1,9 +1,9 @@
 # Saying a line of text
 
 `Log.line` lets a program say one line of text to the person who works on it: a value
-that a sensor gave, or that a certain place in the program was reached. The program only
-hands the line over. Whether it appears anywhere depends on what runs the program
-([When nobody takes the lines](#when-nobody-takes-the-lines)).
+that a sensor gave, or that a certain place in the program was reached. `smlm run` puts
+the program on a board and shows each line as it comes
+([What `smlm run` shows](#what-smlm-run-shows)).
 
 ```sml
 Log.line "ready"
@@ -25,7 +25,15 @@ fun count n =
 fun main () = count 1
 ```
 
-The lines that it says are `count 1`, `count 2`, `count 3` and so on.
+In the directory of the project, `smlm run` then shows:
+
+```text
+Running. It starts by itself whenever the board has power.
+Ctrl-C ends this command and leaves the program running.
+main: count 1
+main: count 2
+main: count 3
+```
 
 - `(a; b; c)` does one thing after another.
 - `"count " ^ ...` joins two texts into one.
@@ -35,6 +43,40 @@ The lines that it says are `count 1`, `count 2`, `count 3` and so on.
 
 `Log.line` takes a text and nothing else. `Log.line 5` is refused when the program is
 built; `Log.line (Int.toString 5)` says `5`.
+
+## What `smlm run` shows
+
+Each line stands behind the name of the process that said it. A program that you do not
+divide into processes has one, `main`. Where a project file gives a process several
+slots, the number of the slot is there too: `worker 3: ready`.
+
+`smlm run` stays until one of these happens:
+
+- You press Ctrl-C. That ends the command and not the program, which runs on without
+  anybody who listens. `smlm stop` takes it off the board.
+- The program ends or a fault stops it. `smlm run` shows what the program said until then,
+  says which of the two it was, and ends.
+- The board is unplugged, or whatever reads the output of `smlm run` has ended.
+
+Between the lines of the program `smlm run` says in lines of its own:
+
+- `3 lines that the program said are missing here.` The program said them, and they did not
+  arrive: it said more than the board can send, or a line was damaged on the way. Say
+  less, or wait between two lines.
+- `The program started again.` The board was reset, or lost its power for a moment.
+
+The output can go to a file or to another program, as in `smlm run > log.txt`: the lines
+are the same, and the command still stays until the program ends. `smlm run blink.img`,
+with an image that is built already, only loads the program and ends. It shows no more
+than the lines that came until then, with the number of the process for a name.
+
+If you stop the output, with Ctrl-S in many terminals, the program does not wait. The
+lines collect in its queue, and those for which there is no room are counted as missing.
+
+A plain serial terminal shows the lines too, each behind some numbers that `smlm` reads.
+
+Characters outside English are shown as they are. One that would move the cursor, change
+colors or stay invisible is written as its bytes instead, such as `\x1b`.
 
 ## One call is one line
 
@@ -47,16 +89,18 @@ built; `Log.line (Int.toString 5)` says `5`.
 ## A line is cut at 100 bytes
 
 A line shows at most 100 bytes of its text. What is behind them is lost, and the line is
-marked as cut. A letter from `a` to `z`, a digit, a blank or a sign such as `+` takes one
+marked with `[cut]` at its end. A letter from `a` to `z`, a digit, a blank or a sign such as `+` takes one
 byte. `é` takes two and `€` three. A character is never cut in two: one that would end
 behind the 100 bytes is left out whole.
 
 ## When nobody takes the lines
 
 A program never waits for a reader. `Log.line` puts the line into a small queue in the
-program's own memory and returns at once. Whatever runs the program, such as the board's
-firmware, can take the lines out of it. If and where it shows them is not decided by the
-program, and the program cannot find out.
+program's own memory and returns at once. Whatever runs the program can take the lines
+out of it: the ready-made firmware of a board does, and sends them over the board's
+serial console, for `smlm run` or a serial terminal. `smlm IMAGE`, which runs a program on
+the computer, does not show them yet. If and where the lines are shown is not decided by
+the program, and the program cannot find out.
 
 While nobody takes them, the lines stay in the queue until it is full. From then on:
 
