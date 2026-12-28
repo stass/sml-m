@@ -14,6 +14,7 @@ require_relative "firmware_parts"
 require_relative "notices"
 require_relative "parts"
 require_relative "tar_file"
+require_relative "../zephyr/inputs"
 
 # Makes the archive that a person downloads for one platform, from parts that are
 # built already:
@@ -189,8 +190,13 @@ class Archive
     File.chmod(0o644, path)
   end
 
-  # The one pinned source called name, whose directory ends in its digest.
+  # The one pinned source called name, whose directory ends in its digest. Of Zephyr
+  # and its modules the ESP32-S3's builds have releases of their own beside those that
+  # the archive's firmware is made from.
   def external(name)
+    pinned = ZephyrInputs::ARM.all.find { _1.name == name }&.dir(built("external"))
+    return pinned if pinned && File.directory?(pinned)
+
     found = Dir.glob(File.join(built("external"), "#{name}-*")).grep(/#{Regexp.escape(name)}-\h{64}\z/)
     return found.first if found.size == 1
 
