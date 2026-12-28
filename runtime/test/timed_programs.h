@@ -83,7 +83,7 @@ figure_in(program_t *p, uint32_t a, uint32_t value)
  * way of slot via.
  */
 static inline void
-string_in(program_t *p, uint32_t a, uint32_t via, const uint8_t *text,
+text_in(program_t *p, uint32_t a, uint32_t via, const uint8_t *text,
     uint32_t bytes)
 {
 	uint32_t i, word = 0;

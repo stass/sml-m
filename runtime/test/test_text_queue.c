@@ -77,7 +77,7 @@ letters_in(program_t *p, uint32_t a, uint32_t bytes)
 
 	for (uint32_t i = 0; i < bytes; i++)
 		text[i] = letter(i);
-	string_in(p, a, VIA, text, bytes);
+	text_in(p, a, VIA, text, bytes);
 }
 
 /* Says the bits bits from offset of the string at slot 0. */
@@ -140,7 +140,7 @@ test_records(smlm_unit_t *unit)
 			say_part(&p, 0, said[i].bytes * 8);
 		smlm_op_ret(&p.code, 0, 1);
 		speaker(&p);
-		string_in(&p, 0, VIA, (const uint8_t *)"me", 2);
+		text_in(&p, 0, VIA, (const uint8_t *)"me", 2);
 		smlm_op_log(&p.code, 0);
 		smlm_op_ret(&p.code, 0, 1);
 		host_open(unit, &h, &p, TICK_HZ, 0);
@@ -214,7 +214,7 @@ test_cut(smlm_unit_t *unit)
 		memcpy(text + cases[c].lead, cases[c].end,
 		    bytes - cases[c].lead);
 		speaker(&p);
-		string_in(&p, 0, VIA, text, bytes);
+		text_in(&p, 0, VIA, text, bytes);
 		smlm_op_log(&p.code, 0);
 		smlm_op_ret(&p.code, 0, 1);
 		host_open(unit, &h, &p, TICK_HZ, 0);
