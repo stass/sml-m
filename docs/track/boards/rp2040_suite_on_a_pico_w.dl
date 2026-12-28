@@ -1,0 +1,17 @@
+item(id: :rp2040_suite_on_a_pico_w, title: "The RP2040's board suite judges a pad that the Pico W wires to its wireless chip", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The suite's analog cases drive GPIO 26 to 29 to the rails and read them back, as the KB2040
+    has them on its edge. On the Pico W GPIO 29 goes to the wireless chip (design 23, "The Pico
+    and the Pico W have one firmware"), and its high rail reads 1.0 to 1.1% low, where the case
+    allows 40 of 4,095 counts. GPIO 26 to 28 pass. The ready-made firmware of the Pico offers no
+    entry on GPIO 29, so no program meets it.
+
+    A Pico WH ran the suite at a9e67e032: 58 of 62 cases as expected. Three of the others are the
+    analog case and its two seeds, which stop at this pad. The fourth, "line second in its boot",
+    heard no console within its time once and was as expected in five runs after it.
+
+    To do: the analog case takes its inputs from the board that the runner's configuration names,
+    and the suite says which board it ran on.
+  """).
+}

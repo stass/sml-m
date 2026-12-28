@@ -1,0 +1,11 @@
+item(id: :renesas_ra4m1_board, title: "A board with a Renesas RA4M1: the Seeed XIAO RA4M1, and with it the Arduino Uno R4", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The owner has a XIAO RA4M1. Its chip, a Cortex-M4F at 48 MHz with 256 KB of flash, 32 KB of
+    SRAM, 8 KB of data flash and USB, is the one of the Arduino Uno R4, so one port reaches both.
+    Zephyr has a board for each (`xiao_ra4m1`, `arduino_uno_r4`). The chip's 32 KB are the least
+    memory of any board so far: what the ready-made firmware leaves a program there is the
+    question to answer first, by a build and its size report, before a port is planned. It comes
+    after the T-Deck.
+  """).
+}
