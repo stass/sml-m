@@ -16,4 +16,5 @@ item(id: :failed_there_after_installation, title: "smlm says a program failed on
     only with a mark in RAM that our own firmware left before the reset.
   """).
   tag(name: :portability).
+  closed(as: :done, note: "A watchdog's reset or a lockup counts as the firmware's own where it stands alone in the chip's record, which this firmware clears at each start; an installation's reset stands beside another firmware's. What a file dropped on the drive leaves was not read: the interface chip ends it with a soft reset by its source, and microbit_first_run has the look at it. A mark in RAM was not taken: the nRF52's specification vouches for no RAM behind a watchdog's reset. The nRF52 ports and the nRF54L15 have it; the RP2040, the RP2350, the ESP32-S3 and the Bangle.js 2 never had the fault. Host tests zephyr_nrf52_start and zephyr_nrf54l15_start, with a seed each.").
 }

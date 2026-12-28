@@ -7,7 +7,8 @@
 /*
  * The first code of a start of the nRF54L15 (glue/boards/nrf54l15_start.c) over a model
  * of the chip's record of reasons, its retained registers and its constant latency:
- * how many resets it adds behind each reset, what the firmware then reads, and that it
+ * how many resets it adds behind each reset, and what the firmware then reads, among
+ * it each failure of its own and none of a firmware that was here before.  And that it
  * ends where the registers do not take a value or the status never comes.
  */
 
@@ -17,13 +18,16 @@
 #include <stdlib.h>
 
 #include "fake_nrf54l15_start.h"
+#include "nrf54l15_start.h"
 
 enum {
 	PIN = NRF_RESET_RESETREAS_RESETPIN_MASK,
 	CTRLAPSOFT = NRF_RESET_RESETREAS_CTRLAPSOFT_MASK,
 	SREQ = NRF_RESET_RESETREAS_SREQ_MASK,
 	LOCKUP = NRF_RESET_RESETREAS_LOCKUP_MASK,
-	DOG1 = 1 << 2,
+	DOG0 = NRF_RESET_RESETREAS_DOG0_MASK,
+	DOG1 = NRF_RESET_RESETREAS_DOG1_MASK,
+	FAILURE = NRF54L15_FAILURE,
 	/* Every value of the record's 14 bits. */
 	RECORDS = 1 << 14,
 	/* Uses of the registers before the status says constant latency. */
@@ -112,6 +116,13 @@ nrf_reset_resetreas_get(NRF_RESET_Type const *reset)
 }
 
 void
+nrf_reset_resetreas_clear(NRF_RESET_Type *reset, uint32_t mask)
+{
+	(void)reset;
+	chip.reasons &= ~mask;
+}
+
+void
 NVIC_SystemReset(void)
 {
 	chip.complete = chip.power.CONSTLATSTAT != 0;
@@ -169,13 +180,18 @@ power_on(void)
 
 /* ---- the cases ---- */
 
-/* Behind any record, one complete reset or none, and no trace of it but a reason. */
+/*
+ * Behind any record, one complete reset or none, and no trace of it but a reason.  A
+ * failure stays in the record where it stood alone.
+ */
 static void
 every_record(void)
 {
 	for (uint32_t record = 0; record < RECORDS; record++) {
 		const bool partial = (record & (SREQ | CTRLAPSOFT | LOCKUP)) != 0;
-		const uint32_t added = record | (partial ? SREQ : 0);
+		const bool own = (record & ~(uint32_t)FAILURE) == 0;
+		const uint32_t left = own ? record : record & ~(uint32_t)FAILURE;
+		const uint32_t added = left | (partial ? SREQ : 0);
 
 		power_on();
 		reset_for(record);
@@ -199,6 +215,28 @@ one_behind_each(void)
 		CHECK(chip.resets == 0 && take_reasons() == DOG1);
 		reset_for(LOCKUP);
 		CHECK(chip.resets == 1 && take_reasons() == (LOCKUP | SREQ));
+	}
+}
+
+/*
+ * Another firmware failed here and cleared nothing.  Whoever then installs this one ends
+ * with a reset of these, and the next failure is this one's own.
+ */
+static void
+failure_of_another(void)
+{
+	static const uint32_t failures[] = { DOG0, DOG1, LOCKUP, DOG1 | LOCKUP };
+	static const uint32_t installs[] = { SREQ, CTRLAPSOFT, PIN };
+
+	for (size_t f = 0; f < sizeof(failures) / sizeof(failures[0]); f++) {
+		for (size_t i = 0; i < sizeof(installs) / sizeof(installs[0]); i++) {
+			power_on();
+			chip.reasons = failures[f];
+			reset_for(installs[i]);
+			CHECK((take_reasons() & FAILURE) == 0);
+			reset_for(failures[f]);
+			CHECK((take_reasons() & FAILURE) == failures[f]);
+		}
 	}
 }
 
@@ -263,6 +301,7 @@ main(void)
 	one_behind_each();
 	registers_fail();
 	mark_found();
+	failure_of_another();
 	every_record();
 	return (0);
 }

@@ -10,7 +10,7 @@ item(id: :microbit_first_run, title: "Much of the micro:bit V2's firmwares has n
     the MICROBIT drive, for the interface chip's release, and that the drive takes a firmware; that blink (led = "P0") lights an LED at ring 0; that the program
     starts again after the button on the back, after the plug, and after a load that is cut;
     what the chip records as the reason
-    of the first two; that a program that ends at a press of A reads the button; that P8 and P9
+    of the first two, and of a firmware dropped on the drive; that a program that ends at a press of A reads the button; that P8 and P9
     are pins, which the first start writes to the chip's configuration; how far a timer of an hour
     is off, by a clock without a crystal; and that a wrong program or a firmware that hangs is
     reached by smlm run after the watchdog. Then microbit_bluetooth.hex with remote:

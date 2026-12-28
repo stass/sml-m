@@ -24,6 +24,7 @@
 
 #include "board.h"
 #include "channel_pad.h"
+#include "nrf54l15_start.h"
 #include "smlm_zephyr.h"
 #ifdef CONFIG_SMLMICRO_READY
 #include "smlm_zephyr_ready.h"
@@ -135,10 +136,7 @@ smlm_zephyr_start_t
 smlm_zephyr_board_start(void)
 {
 	const uint32_t reasons = nrf_reset_resetreas_get(NRF_RESET);
-	/* A core that locks up is reset at once, before the watchdog would. */
-	const uint32_t failure = NRF_RESET_RESETREAS_DOG0_MASK |
-	    NRF_RESET_RESETREAS_DOG1_MASK | NRF_RESET_RESETREAS_LOCKUP_MASK;
-	const uint32_t named = NRF_RESET_RESETREAS_RESETPIN_MASK | failure |
+	const uint32_t named = NRF_RESET_RESETREAS_RESETPIN_MASK | NRF54L15_FAILURE |
 	    NRF_RESET_RESETREAS_SREQ_MASK;
 
 	nrf_reset_resetreas_clear(NRF_RESET, reasons);
@@ -148,7 +146,7 @@ smlm_zephyr_board_start(void)
 	 */
 	return ((smlm_zephyr_start_t){ .power = reasons == 0,
 	    .pin = (reasons & NRF_RESET_RESETREAS_RESETPIN_MASK) != 0,
-	    .watchdog = (reasons & failure) != 0,
+	    .watchdog = (reasons & NRF54L15_FAILURE) != 0,
 	    .software = (reasons & NRF_RESET_RESETREAS_SREQ_MASK) != 0,
 	    .other = (reasons & ~named) != 0, .installed = false });
 }

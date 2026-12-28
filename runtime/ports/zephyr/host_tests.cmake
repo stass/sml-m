@@ -70,19 +70,41 @@ foreach(seed_case IN ITEMS "" "_seed_first_watchdog|test_reasons"
 		    PASS_REGULAR_EXPRESSION "FAIL ${seed_case}: ")
 	endif()
 endforeach()
+# Which failures a start on a chip of the nRF52 series takes for the firmware's own.  The
+# seed: a failure that another firmware left in the chip's record.
+foreach(seed_case IN ITEMS "" "_seed_failure_adds_up|test_failure_of_another")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name zephyr_nrf52_start${seed})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_nrf52_start.c)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/host/nrf52
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/boards ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_loader)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		string(TOUPPER "SMLM_NRF52${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "FAIL ${seed_case}: ")
+	endif()
+endforeach()
 # The first code of the nRF54L15's start, over a model of the chip.  The seeds: the
 # maker's start before the reasons are read, a mark never written, one never cleared,
-# one not read back, and a reset before the chip is in constant latency.
+# one not read back, a reset before the chip is in constant latency, and a failure of
+# another firmware's left in the record.
 foreach(seed_case IN ITEMS "" "_seed_system_init_first|chip.resets == .partial"
     "_seed_mark_forgotten|chip.resets == 1" "_seed_mark_kept|chip.resets == 1"
     "_seed_not_read_back|resets without an end"
-    "_seed_not_awaited|chip.power.CONSTLATSTAT")
+    "_seed_not_awaited|chip.power.CONSTLATSTAT"
+    "_seed_failure_adds_up|take_reasons.. & FAILURE")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
 	set(name nrf54l15_start${seed})
 	add_executable(zephyr_${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_nrf54l15_start.c
 	    ${CMAKE_CURRENT_LIST_DIR}/glue/boards/nrf54l15_start.c)
-	target_include_directories(zephyr_${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/host)
+	target_include_directories(zephyr_${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/host
+	    ${CMAKE_CURRENT_LIST_DIR}/glue/boards)
 	add_test(NAME zephyr_${name} COMMAND zephyr_${name})
 	if(seed)
 		string(TOUPPER "SMLM_NRF54L15${seed}" seed)
@@ -896,7 +918,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

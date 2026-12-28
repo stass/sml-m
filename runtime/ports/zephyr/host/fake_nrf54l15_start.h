@@ -30,6 +30,8 @@ NRF_POWER_Type	*smlm_fake_power(void);
 
 /* The reasons of a reset, at the chip's bits. */
 #define	NRF_RESET_RESETREAS_RESETPIN_MASK	(1u << 0)
+#define	NRF_RESET_RESETREAS_DOG0_MASK		(1u << 1)
+#define	NRF_RESET_RESETREAS_DOG1_MASK		(1u << 2)
 #define	NRF_RESET_RESETREAS_CTRLAPSOFT_MASK	(1u << 3)
 #define	NRF_RESET_RESETREAS_SREQ_MASK		(1u << 6)
 #define	NRF_RESET_RESETREAS_LOCKUP_MASK		(1u << 7)
@@ -45,6 +47,7 @@ void		nrf_power_gpregret_set(NRF_POWER_Type *power, uint32_t n,
 		    uint32_t value);
 uint32_t	nrf_power_gpregret_get(NRF_POWER_Type const *power, uint32_t n);
 uint32_t	nrf_reset_resetreas_get(NRF_RESET_Type const *reset);
+void		nrf_reset_resetreas_clear(NRF_RESET_Type *reset, uint32_t mask);
 
 [[noreturn]] void	NVIC_SystemReset(void);
 void		SystemInit(void);

@@ -5306,7 +5306,9 @@ Run from repo root.
   `make zephyr-nrf54l15-programs`, then the runner on `zephyr_programs.elf` and, for
   bare metal, `runtime/nrf54l15-programs/ports/nrf54l15/nrf54l15_programs_goto.elf`.
   nRF54L15 start: `glue/boards/nrf54l15_start.c` = Zephyr's `soc_reset_hook` (calls
-  `SystemInit`), one more reset behind each soft one + lockup, mark in GPREGRET; ctest
+  `SystemInit`), one more reset behind each soft one + lockup, mark in GPREGRET,
+  another firmware's failure dropped from the record (the nRF52's record:
+  `glue/boards/nrf52_start.h`, ctest `zephyr_nrf52_start`); ctest
   `zephyr_nrf54l15_start` (+ seeds) over `host/fake_nrf54l15_start.h`; board case `starts`
   (`firmware/starts.c` counts by `--wrap`; its "last life" is garbage right after a load;
   seed `starts_once`).

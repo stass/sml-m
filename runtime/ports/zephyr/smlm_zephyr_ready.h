@@ -25,8 +25,9 @@
 
 /*
  * Every reason that the chip recorded for its resets since the last call, which
- * clears them.  watchdog is that, or a core that locked up; installed says that a
- * loader of the board's has just put the firmware there and started it.
+ * clears them.  watchdog is a failure of this firmware's: that, or a core that locked
+ * up, and not one that another firmware left in a record that adds up; installed says
+ * that a loader of the board's has just put the firmware there and started it.
  */
 typedef struct smlm_zephyr_start {
 	bool	power;

@@ -55,7 +55,8 @@
 # the device's vendor or of CMSIS, since the port is a guest of the kernel and
 # touches no hardware beside what a board's errata ask for.  Three files of its
 # test firmware are named beside it, which read the core's own counter and stack
-# pointer, and turn its memory protection off as a seed.
+# pointer, and turn its memory protection off as a seed; and the host tests of the
+# board files' starts, which include the headers of those.
 #
 # ready_flag: only the watches' module (runtime/src/watches.c), and tests of the
 # drivers, name the word of a device's ready flag: a driver sets it through the one

@@ -13,14 +13,19 @@
  * So behind each of those, whoever made it, the start makes one such reset more, and
  * leaves a mark for the next start to go on by.  Nothing else writes the mark.
  *
+ * The record of reasons adds up until a program clears it, and another firmware need not.
+ * This one clears it in every start, so what fails behind that stands there alone when this
+ * code first sees it.  A failure with a reason beside it is taken for one of a firmware that
+ * was here before, and out of the record.
+ *
  * It runs before static storage has its values, and before SystemInit, which drops
  * the other reasons where the reset pin is among them.  So it keeps nothing in
  * storage and calls nothing that does.
  *
  * Seeds: SMLM_NRF54L15_SEED_SYSTEM_INIT_FIRST calls SystemInit before the reasons are
  * read, _MARK_FORGOTTEN leaves no mark, _MARK_KEPT never clears one, _NOT_READ_BACK
- * takes the mark for written, and _NOT_AWAITED resets while the chip is not in
- * constant latency yet.
+ * takes the mark for written, _NOT_AWAITED resets while the chip is not in constant
+ * latency yet, and _FAILURE_ADDS_UP leaves every failure in the record.
  */
 
 #include <stdbool.h>
@@ -30,6 +35,8 @@
 #include <hal/nrf_reset.h>
 #include <nrfx.h>
 #include <zephyr/platform/hooks.h>
+
+#include "nrf54l15_start.h"
 
 enum {
 	/*
@@ -42,7 +49,7 @@ enum {
 	LATENCY_READS = 10000,
 };
 
-/* The record adds up until it is cleared, so whatever stands beside a reason. */
+/* A reason counts whatever stands beside it. */
 static bool
 wants_reset(uint32_t reasons, bool marked)
 {
@@ -105,6 +112,20 @@ reset_once_more(void)
 	nrf_power_task_trigger(NRF_POWER, NRF_POWER_TASK_LOWPWR);
 }
 
+/* Before a reset of this start's own, which would stand beside a failure of ours too. */
+static void
+drop_earlier_failure(uint32_t reasons)
+{
+#ifdef SMLM_NRF54L15_SEED_FAILURE_ADDS_UP
+	const uint32_t failure = 0;
+#else
+	const uint32_t failure = NRF54L15_FAILURE;
+#endif
+
+	if ((reasons & failure) != 0 && (reasons & ~failure) != 0)
+		nrf_reset_resetreas_clear(NRF_RESET, failure);
+}
+
 /* Zephyr calls SystemInit under this name where nobody defines it. */
 void
 soc_reset_hook(void)
@@ -117,6 +138,8 @@ soc_reset_hook(void)
 #endif
 	reasons = nrf_reset_resetreas_get(NRF_RESET);
 	marked = take_mark();
+	if (!marked)
+		drop_earlier_failure(reasons);
 	if (wants_reset(reasons, marked))
 		reset_once_more();
 #ifndef SMLM_NRF54L15_SEED_SYSTEM_INIT_FIRST
