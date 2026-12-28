@@ -36,10 +36,10 @@
 #ifdef SMLM_WITHOUT_PWM
 #undef SMLM_PWM_NUMBER
 #undef SMLM_RP2_PWM_UNIT
-#undef SMLM_PWM_ENTRY
+#undef SMLM_RP2_PWM_ENTRY
 #define	SMLM_PWM_NUMBER(id, printed, pad)
 #define	SMLM_RP2_PWM_UNIT(id, printed, pad)
-#define	SMLM_PWM_ENTRY(id, printed, pad)
+#define	SMLM_RP2_PWM_ENTRY(id, printed, pad)
 #endif
 
 #ifdef SMLM_WITHOUT_ANALOG

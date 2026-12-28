@@ -15,6 +15,10 @@
  * stop, then nothing until the unit has surely stopped, and then the start, by
  * a thread of the kernel's, unless the engine thread asks later than that.
  *
+ * All of this outlives the engine that asked for it: a wave whose holder ended under
+ * hold runs on, and the next engine's first has to wait for the end of its period.  So
+ * the state of each output is this file's, and none is in an output's place.
+ *
  * Of an output that stands for an LED which a low pad lights, high is lit and low
  * is dark, and the pad has the inverse of each.
  *
@@ -41,10 +45,11 @@ typedef struct output {
 
 static output_t outputs[SMLM_ZEPHYR_PWM_OUTPUTS];
 
-/* The output of a pad, whose start that was to come is withdrawn. */
+/* The unit's output that is handed by its pad, whose start to come is withdrawn. */
 static uint32_t
-take(uint32_t pad)
+take(const void *output)
 {
+	const uint32_t pad = smlm_number_of(output);
 	const uint32_t n = SMLM_ZEPHYR_PWM_OUTPUT_OF(pad);
 
 	smlm_zephyr_pwm_later(n, UINT64_MAX);
@@ -129,15 +134,15 @@ smlm_zephyr_pwm_due(uint32_t n)
 }
 
 void
-smlm_pwm_release(uint32_t pad)
+smlm_pwm_release(void *output)
 {
-	stop(take(pad));
+	stop(take(output));
 }
 
 void
-smlm_pwm_level(uint32_t pad, bool high)
+smlm_pwm_level(void *output, bool high)
 {
-	const uint32_t n = take(pad);
+	const uint32_t n = take(output);
 
 	if (high)
 		start_high(n);
@@ -146,14 +151,14 @@ smlm_pwm_level(uint32_t pad, bool high)
 }
 
 bool
-smlm_pwm_wave(uint32_t pad, uint32_t period, uint32_t high)
+smlm_pwm_wave(void *output, uint32_t period, uint32_t high)
 {
 	smlm_zephyr_wave_t wave;
 	uint32_t n;
 
 	if (!smlm_zephyr_wave_of(period, high, &wave))
 		return (false);
-	n = take(pad);
+	n = take(output);
 	if (wave.high == wave.period)
 		start_high(n);
 	else if (wave.high != 0)

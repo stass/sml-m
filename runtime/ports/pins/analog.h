@@ -7,7 +7,7 @@
 /*
  * Analog inputs on every port: the one driver of the kind Analog.input, what a
  * port gives it, and the entry of a board's table.  An input is a number of the
- * converter's, below SMLM_ANALOG_INPUTS.
+ * converter's.
  */
 
 #ifndef SMLM_ANALOG_H
@@ -15,12 +15,10 @@
 
 #include <stdint.h>
 
+#include "pins.h"
 #include "smlm_kind_Analog_input.h"
 #include "smlm_kinds.h"
 #include "smlmicro.h"
-
-/* More than any port numbers. */
-#define	SMLM_ANALOG_INPUTS	8
 
 /*
  * The port's side, called on the engine's thread alone.  smlm_analog_claim takes
@@ -47,8 +45,7 @@ smlm_analog_scaled(uint32_t count, uint32_t greatest, uint32_t full)
 	    (count * (full % greatest) + greatest / 2) / greatest);
 }
 
-/* The driver, whose state for an input is the input's place here, no more. */
-extern uint8_t			smlm_analog_inputs[SMLM_ANALOG_INPUTS];
+/* The driver, whose state for an input is the input's number. */
 extern smlm_kinds_calls_Analog_input_t smlm_analog_calls;
 smlm_device_configure_t		smlm_analog_configure;
 smlm_device_reset_t		smlm_analog_reset;
@@ -60,7 +57,7 @@ extern const uint8_t	smlm_analog_every_end[SMLM_KINDS_ENDS_Analog_input];
 #define	SMLM_ANALOG_ENTRY(id, printed, input)				\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Analog_input],	\
 	    .calls = smlm_analog_calls, .reset = smlm_analog_reset,	\
-	    .state = &smlm_analog_inputs[input],			\
+	    .state = SMLM_NUMBER_STATE(input),				\
 	    .configure = smlm_analog_configure, .name = (printed),	\
 	    .ends = smlm_analog_every_end,				\
 	    .end_count = SMLM_KINDS_ENDS_Analog_input,			\

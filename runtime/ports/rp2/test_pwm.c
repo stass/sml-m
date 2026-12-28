@@ -13,12 +13,14 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "hardware/regs/dreq.h"
 #include "hardware/regs/intctrl.h"
 #include "hardware/structs/dma.h"
 #include "hardware/structs/io_bank0.h"
 #include "hardware/structs/pio.h"
+#include "hardware/structs/pwm.h"
 #include "hardware/structs/resets.h"
 #include "hardware/structs/systick.h"
 
@@ -170,12 +172,16 @@ close_to(uint32_t cycles, uint32_t ns, uint32_t period_ns)
 	return (cycles + slack >= want && cycles <= want + slack);
 }
 
+/* What each entry of the board's table keeps while it is an output. */
+enum { ENTRIES = 128 };
+static smlm_rp2_output_t places[ENTRIES];
+
 /* Out of line, so that one function makes the call through the table. */
 [[gnu::noinline]] static uint64_t
 set_wave(uint32_t of, int32_t period, int32_t high)
 {
 	return (smlm_pwm_calls[SMLM_KINDS_OPERATION_Pwm_output_set](
-	    smlm_board.devices[of].state, (uint32_t)period, (uint32_t)high, 0));
+	    &places[of], (uint32_t)period, (uint32_t)high, 0));
 }
 
 static bool
@@ -187,18 +193,22 @@ set(uint32_t of, int32_t period, int32_t high)
 /* The end policy of the output that was begun last. */
 static uint32_t ending;
 
+/* As a new engine does, behind the port's quiesce, which lets no load come. */
 static void
 begin(uint32_t of, uint32_t end)
 {
 	ending = end;
-	smlm_pwm_configure(smlm_board.devices[of].state, NULL, NULL, NULL, NULL,
-	    end);
+	hw_clear_bits(&pwm_hw->inte, 1u << SMLM_CHIP_PWM_COUNTER_OF(
+	    smlm_number_of(smlm_board.devices[of].state)));
+	places[of] = (smlm_rp2_output_t){ 0 };
+	smlm_pwm_configure(smlm_board.devices[of].state, NULL, &places[of], NULL,
+	    NULL, end);
 }
 
 static void
 finish(uint32_t of)
 {
-	smlm_pwm_reset(smlm_board.devices[of].state, ending);
+	smlm_pwm_reset(&places[of], ending);
 }
 
 static bool
@@ -275,6 +285,8 @@ every_entry(void)
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
 		if (!is_output(i))
 			continue;
+		if (i >= ENTRIES)
+			return (fail("more entries than places", i));
 		entries++;
 		if (pad_of(i) == PAD)
 			entry = i;
@@ -657,6 +669,45 @@ priorities(void)
 	return (true);
 }
 
+/*
+ * An engine is given up while the slice still has to wrap to load the last wave: its
+ * memory changes no more, though the next engine has an output on another slice, and
+ * so the interrupt of them all.  That output makes its wave, and so does then the
+ * first one.
+ */
+static bool
+given_up(void)
+{
+	static smlm_rp2_output_t spoiled;
+	uint32_t other = 0;
+
+	while (!is_output(other) || SMLM_CHIP_PWM_COUNTER_OF(pad_of(other)) ==
+	    SMLM_CHIP_PWM_COUNTER_OF(PAD))
+		other++;
+	begin(entry, SMLM_KINDS_END_Pwm_output_hold);
+	if (!set(entry, 100000000, 50000000))
+		return (fail("refused", 0));
+	settle(1000);
+	if (!set(entry, 20000000, 10000000) || !places[entry].due)
+		return (fail("no load is due", 0));
+	finish(entry);
+	smlm_port_test_quiesce();
+	memset(&spoiled, 0xA5, sizeof(spoiled));
+	memcpy(&places[entry], &spoiled, sizeof(spoiled));
+	begin(other, SMLM_KINDS_END_Pwm_output_release);
+	settle(250000);
+	if (memcmp(&places[entry], &spoiled, sizeof(spoiled)) != 0)
+		return (fail("the memory of an engine that was given up", entry));
+	if (!set(other, 100000, 25000) || !makes(pad_of(other), 100000, 25000))
+		return (fail("the wave of another slice", other));
+	finish(other);
+	begin(entry, SMLM_KINDS_END_Pwm_output_release);
+	if (!set(entry, 100000, 25000) || !makes(PAD, 100000, 25000))
+		return (fail("the wave of the next engine", entry));
+	finish(entry);
+	return (true);
+}
+
 /* No device interrupts here. */
 void
 smlm_port_test_device_irq(void)
@@ -669,5 +720,5 @@ smlm_port_test_run(void)
 	return (smlm_port_test_report(CASE, priorities() &&
 	    every_entry() && waves() &&
 	    high_sweep() && period_sweep() && replaced() && ends() &&
-	    levels() && refusals() && costs()));
+	    levels() && refusals() && costs() && given_up()));
 }

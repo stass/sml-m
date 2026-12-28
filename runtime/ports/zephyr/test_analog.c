@@ -92,8 +92,8 @@ settle(void)
 [[gnu::noinline]] static uint32_t
 convert(uint32_t operation)
 {
-	return ((uint32_t)smlm_analog_calls[operation](&smlm_analog_inputs[0],
-	    0, 0, 0));
+	return ((uint32_t)smlm_analog_calls[operation](
+	    SMLM_NUMBER_STATE(0), 0, 0, 0));
 }
 
 static uint32_t
@@ -111,7 +111,7 @@ microvolts(void)
 static void
 claim(void)
 {
-	smlm_analog_configure(&smlm_analog_inputs[0], NULL, NULL, NULL, NULL,
+	smlm_analog_configure(SMLM_NUMBER_STATE(0), NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Analog_input_release);
 }
 
@@ -223,11 +223,11 @@ test_uses_in_turn(void)
 		    &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output] &&
 		    smlm_board.units[smlm_board.devices[i].unit].pins[0] == KNOB)
 			output = smlm_board.devices[i];
-	if (output.state == NULL)
+	if (output.kind == NULL)
 		return (fail("no output on the pad", KNOB));
 	claim();
 	(void)read();
-	smlm_analog_reset(&smlm_analog_inputs[0],
+	smlm_analog_reset(SMLM_NUMBER_STATE(0),
 	    SMLM_KINDS_END_Analog_input_release);
 	smlm_pin_configure(output.state, NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Pin_output_release);
@@ -343,7 +343,7 @@ test_program(void)
 			if (smlm_zephyr_pad_high() != turned_up)
 				return (fail("LED1 behind the knob", i));
 	}
-	smlm_pwm_release(SMLM_ZEPHYR_LED1);
+	smlm_pwm_release(SMLM_NUMBER_STATE(SMLM_ZEPHYR_LED1));
 	return (true);
 }
 

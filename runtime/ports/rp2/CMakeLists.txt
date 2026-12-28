@@ -514,16 +514,18 @@ smlm_rp2040_port_test(pins_pico_w "${pins}" picos
     smlm_board=smlm_board_pico_w)
 
 # The PWM outputs, each wave measured through its pad by a state machine, with
-# the seeds of a high time one count off and of a period written while the wave
-# runs.
+# the seeds of a high time one count off, of a period written while the wave runs,
+# and of a quiesce that leaves a load due.
 smlm_rp2040_port_test(pwm test_pwm.c engine)
 smlm_rp2040_port_test(seed_high_one_off "test_pwm.c;pwm.c" engine
     SMLM_RP2_SEED_HIGH_ONE_OFF)
 smlm_rp2040_port_test(seed_wave_at_once "test_pwm.c;pwm.c" engine
     SMLM_RP2_SEED_WAVE_AT_ONCE)
+smlm_rp2040_port_test(seed_load_left_due "test_pwm.c;clock.c" engine
+    SMLM_RP2_SEED_LOAD_LEFT_DUE)
 # No engine runs in these: the room is the test's own.
 set_target_properties(rp2040_pwm rp2040_seed_high_one_off
-    rp2040_seed_wave_at_once PROPERTIES SMLM_ARENA_BYTES 98304)
+    rp2040_seed_wave_at_once rp2040_seed_load_left_due PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The recorder of timed pulses, which no other firmware has, held to what a state
 # machine of the other block samples from its pads, with the seeds of a pulse that is
@@ -704,7 +706,7 @@ add_test(NAME rp2040_ready_seed_static_room_memory COMMAND ${CMAKE_COMMAND}
     --build ${CMAKE_BINARY_DIR} --target rp2040_ready_seed_static_room_memory)
 set_tests_properties(rp2040_ready_seed_static_room_memory PROPERTIES
     PASS_REGULAR_EXPRESSION
-    "driver_data: pwm[.]c keeps 320 bytes of data in RAM for every program, and its line of pwm states 64")
+    "driver_data: pwm[.]c keeps 288 bytes of data in RAM for every program, and its line of pwm states 32")
 smlm_rp2_ready(ready_watched board_kb2040.c "KB2040"
     SMLM_READY_WATCH_PIN=7)
 # What counts the pin's changes is no part of a firmware for programs, which

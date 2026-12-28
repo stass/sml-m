@@ -70,21 +70,21 @@ smlm_pin_drive(uint32_t pin SMLM_UNUSED, bool high SMLM_UNUSED)
 }
 
 void
-smlm_pwm_release(uint32_t pad)
+smlm_pwm_release(void *output)
 {
-	ask(RELEASED, pad, 0, 0);
+	ask(RELEASED, ((const smlm_rp2_output_t *)output)->place.pad, 0, 0);
 }
 
 void
-smlm_pwm_level(uint32_t pad, bool high)
+smlm_pwm_level(void *output, bool high)
 {
-	ask(LEVEL, pad, high, 0);
+	ask(LEVEL, ((const smlm_rp2_output_t *)output)->place.pad, high, 0);
 }
 
 bool
-smlm_pwm_wave(uint32_t pad, uint32_t period, uint32_t high)
+smlm_pwm_wave(void *output, uint32_t period, uint32_t high)
 {
-	ask(WAVE, pad, period, high);
+	ask(WAVE, ((const smlm_rp2_output_t *)output)->place.pad, period, high);
 	return (port.makes);
 }
 
@@ -273,19 +273,31 @@ test_pwm_entries(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pins[0], pad);
 		SMLM_CHECK_EQ(unit, unit_of(entry)->pins[1],
 		    SMLM_RP2_FIRST_SLICE + slice_of[pad]);
-		SMLM_CHECK(unit, BOARD.devices[entry].state ==
-		    &smlm_pwm_ends[pad]);
+		SMLM_CHECK_EQ(unit, smlm_number_of(BOARD.devices[entry].state),
+		    pad);
+		SMLM_CHECK_EQ(unit, BOARD.devices[entry].storage.fixed,
+		    sizeof(smlm_rp2_output_t));
 	}
 	SMLM_CHECK(unit, outputs > 0);
 }
 
 /* ---- the driver of PWM outputs ---- */
 
+/* The place of the output that a case has, as a load reserves it. */
+static smlm_rp2_output_t place;
+
+static void
+configure(const smlm_device_t *output, uint32_t end)
+{
+	place = (smlm_rp2_output_t){ 0 };
+	output->configure(output->state, NULL, &place, NULL, NULL, end);
+}
+
 static uint32_t
 set(const smlm_device_t *output, int32_t period, int32_t high)
 {
 	return ((uint32_t)output->calls[SMLM_KINDS_OPERATION_Pwm_output_set](
-	    output->state, (uint32_t)period, (uint32_t)high, 0));
+	    &place, (uint32_t)period, (uint32_t)high, 0));
 }
 
 /* A high time outside its period reaches no port, whatever the two are. */
@@ -296,8 +308,10 @@ test_pwm_set(smlm_unit_t *unit)
 	    -1, 0, 1, 999, 1000, 20000000, INT32_MAX - 1, INT32_MAX };
 	const smlm_device_t *output = &BOARD.devices[
 	    entry_of(SMLM_KINDS_KIND_Pwm_output, FIRST)];
-	const uint32_t pad = (uint32_t)((uint8_t *)output->state - smlm_pwm_ends);
+	const uint32_t pad = unit_of(entry_of(SMLM_KINDS_KIND_Pwm_output,
+	    FIRST))->pins[0];
 
+	configure(output, SMLM_KINDS_END_Pwm_output_release);
 	for (size_t i = 0; i < COUNT(values); i++)
 		for (size_t j = 0; j < COUNT(values) * 2; j++) {
 			const int32_t period = values[i],
@@ -329,11 +343,10 @@ test_pwm_ends(smlm_unit_t *unit)
 	    entry_of(SMLM_KINDS_KIND_Pwm_output, OTHER)];
 
 	for (size_t i = 0; i < COUNT(ends); i++) {
-		output->configure(output->state, NULL, NULL, NULL, NULL,
-		    ends[i].end);
+		configure(output, ends[i].end);
 		SMLM_CHECK_EQ(unit, port.what, RELEASED);
 		port.what = NOTHING;
-		output->reset(output->state, ends[i].end);
+		output->reset(&place, ends[i].end);
 		SMLM_CHECK_EQ(unit, port.what, ends[i].what);
 		SMLM_CHECK(unit, port.what != LEVEL ||
 		    port.first == ends[i].level);

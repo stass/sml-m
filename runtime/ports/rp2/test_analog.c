@@ -50,9 +50,14 @@ fail(const char *what, uint32_t value)
 static const smlm_device_t *
 input_of(uint32_t input)
 {
-	for (uint32_t i = 0; i < smlm_board.device_count; i++)
-		if (smlm_board.devices[i].state == &smlm_analog_inputs[input])
-			return (&smlm_board.devices[i]);
+	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
+		const smlm_device_t *const device = &smlm_board.devices[i];
+
+		if (device->kind ==
+		    &smlm_kinds_table[SMLM_KINDS_KIND_Analog_input] &&
+		    smlm_number_of(device->state) == input)
+			return (device);
+	}
 	return (NULL);
 }
 
@@ -61,7 +66,7 @@ input_of(uint32_t input)
 convert(uint32_t input, uint32_t operation)
 {
 	return ((uint32_t)smlm_analog_calls[operation](
-	    &smlm_analog_inputs[input], 0, 0, 0));
+	    SMLM_NUMBER_STATE(input), 0, 0, 0));
 }
 
 static uint32_t
@@ -146,7 +151,7 @@ pulls(uint32_t inputs)
 		const uint32_t pad = SMLM_CHIP_FIRST_ANALOG + i;
 		uint32_t up, down;
 
-		smlm_analog_configure(&smlm_analog_inputs[i], NULL, NULL, NULL,
+		smlm_analog_configure(SMLM_NUMBER_STATE(i), NULL, NULL, NULL,
 		    NULL, SMLM_KINDS_END_Analog_input_release);
 		if ((io_bank0_hw->io[pad].status &
 		    IO_BANK0_GPIO0_STATUS_OETOPAD_BITS) != 0 ||
@@ -296,8 +301,8 @@ smlm_port_test_run(void)
 {
 	uint32_t inputs = 0;
 
-	while (inputs < SMLM_ANALOG_INPUTS && input_of(inputs) != NULL) {
-		smlm_analog_configure(&smlm_analog_inputs[inputs], NULL, NULL,
+	while (input_of(inputs) != NULL) {
+		smlm_analog_configure(SMLM_NUMBER_STATE(inputs), NULL, NULL,
 		    NULL, NULL, SMLM_KINDS_END_Analog_input_release);
 		inputs++;
 	}

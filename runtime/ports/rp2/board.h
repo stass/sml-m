@@ -9,7 +9,8 @@
  * output, which has its slice, the chip's PWM counter, as well as its pad; the unit
  * of an analog input, which has the pad that the chip gives it; the unit of a strip
  * of color LEDs, which has its generator beside its pad; and that of a pair of pads
- * for the I2C bus (i2c_pads.h), which has the one bus of the firmware.
+ * for the I2C bus (i2c_pads.h), which has the one bus of the firmware.  And what the
+ * port keeps in the place of a PWM output.
  *
  * A board has a generator for a strip on a pad of the user's choice, and one for its
  * own color LED if it has one.
@@ -18,6 +19,8 @@
 #ifndef SMLM_RP2_BOARD_H
 #define	SMLM_RP2_BOARD_H
 
+#include <stddef.h>
+
 #include "analog.h"
 #include "chip.h"
 #include "generator.h"
@@ -25,6 +28,7 @@
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
+#include "pwm_wave.h"
 
 enum {
 	SMLM_RP2_FIRST_SLICE = SMLM_CHIP_PADS,
@@ -45,6 +49,20 @@ enum {
 	    .pins = (const uint16_t[]){ (pad), SMLM_RP2_FIRST_SLICE + \
 		SMLM_CHIP_PWM_COUNTER_OF(pad) },				\
 	    .pin_count = SMLM_RP2_PWM_PINS },
+
+/*
+ * A PWM output's place: the wave that the slice makes, or is to load, of 0 counts
+ * when it has neither, and whether the load is due.
+ */
+typedef struct smlm_rp2_output {
+	smlm_pwm_place_t	place;
+	bool			due;
+	smlm_rp2040_wave_t	wave;
+} smlm_rp2_output_t;
+static_assert(offsetof(smlm_rp2_output_t, place) == 0, "what begins a place");
+
+#define	SMLM_RP2_PWM_ENTRY(id, printed, pad)				\
+	SMLM_PWM_ENTRY_WITH(sizeof(smlm_rp2_output_t), id, printed, pad)
 
 #define	SMLM_RP2_ANALOG_UNIT(id, printed, input)			\
 	[SMLM_ANALOG_UNIT_##id] = {					\

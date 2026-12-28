@@ -71,6 +71,17 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     lie outside the arena, for 123,600. The driver keeps 60 bytes for 35,984 and takes 58 of
     code more. The Interstate 75 W keeps its 448,400 and 83,400, and the Pico 2 its 445,848 and
     85,952. A program that names the panel pays about what it paid before.
+    An output pin and an analog input keep nothing: the entry's state is the number, and the
+    reset is handed the end. A PWM output of the RP2040 has a place of 8 bytes, and the driver
+    keeps a word for each slice. Outside the arena go 120 bytes, which a program has more,
+    against 8f8d77025 by the builds' own figures: 169,568 become 169,688 on the KB2040 and the
+    Feather, 169,624 become 169,744 on the Pico and the Pico W, 445,848 become 445,896 on the
+    Pico 2 and 448,400 become 448,448 on the Interstate 75 W, which have neither PWM nor analog
+    inputs yet. Under Zephyr the state of a PWM channel (72 bytes) and of the converter (18)
+    stays the firmware's, since it outlives an engine (design 30).
+    smlm_init compares an entry's state with the arenas as an address, and a number is none: an
+    arena at the bottom of the memory would be refused with a table of pins. No port has one;
+    W2.13, which brings that check to design 13, leaves the state of such an entry out.
     The floor of 163 KiB (166,912) that design 23 promises to a program that names no device is
     the arena's, not the program's: the engine's tables come out of it, 672 bytes on those boards.
     W2.13, which raises the floors, says which of the two is promised.
@@ -94,6 +105,7 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     rp2040_hot_code_alone_in_ram, which lowers it for every kind by one derivation.
     Recommended: accept it, and let rp2040_hot_code_alone_in_ram lower it.
   """).
+  idea(name: :pwm_starts_share_one_item, claim: "One delayed item of the kernel's for the starts of all PWM channels, in place of one for each, gives back 48 bytes on the nRF54L15-PDK and 96 on the Dongle whatever a program names; a build of runtime/ports/zephyr both ways and the test zephyr_pwm settle it", verdict: :untested, evidence: "").
   idea(name: :rooms_in_the_app, claim: "Rooms taken from the app's reservation give a program that names no bus at least 768 bytes back on the RP2040, for less code in RAM than that; a build of the SPI driver both ways and its link maps settle it", verdict: :untested, evidence: "").
   idea(name: :record_rows_by_load, claim: "The record of what is bound, sized by the board's table, takes about 3.1 KB of the KB2040's arena from a program that names nothing (50 rows of 52 bytes and 65 values of 8, computed); reserving a binding's row with its place gives it back. The engine's tables under each ready-made board's table against a table of one entry settle it", verdict: :implemented, evidence: "Sources of 163fc3fad, each firmware's own start on QEMU: 736 bytes under a table of one entry on every board, and 3,808 on the KB2040, 4,592 on the Pico, 4,472 on the Pico 2, 1,064 on the Interstate 75 W, 5,632 on the nRF54L15-PDK, 6,584 on the micro:bit with the radio. With a row in its app's reservation, against 5d23085f2: 672 on every board of the RP2 port, and 3,376 bytes more for a program on the KB2040, 4,160 on the Pico, 4,048 on the Pico 2, 640 on the Interstate 75 W, 240 to 248 of them code in SRAM that went").
   idea(name: :bluetooth_table_as_places, claim: "The table of attributes and the worker's stack of the Zephyr boards' Bluetooth, 5,416 bytes, can be made for the program that names a characteristic; design 31 read for what Zephyr's host keeps an address of settles it", verdict: :untested, evidence: "").

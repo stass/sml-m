@@ -4158,7 +4158,9 @@ Run from repo root.
   a firmware links one. The one driver of `Pin.output` = `ports/pins/pin_driver.c`
   over two functions of the port, `smlm_pin_release` + `smlm_pin_drive`
   (`<port>/pin.c`, which says how it numbers pins); its state for a pin = the
-  pin's place in `smlm_pin_ends`. `SMLM_PINS` (pins.h) sizes the drivers' tables;
+  number itself (`SMLM_NUMBER_STATE`, `smlm_number_of`, pins.h), so pin 0's is NULL and
+  no memory is kept; same for `Analog.input` + a PWM output's entry. `SMLM_PINS`
+  (pins.h) sizes the inputs' ready flags;
   a port short of RAM sets it (RP2040: 30, in its CMakeLists.txt).
   `Pin.input`: `ports/pins/input_driver.c` over `smlm_input_claim`,
   `smlm_input_level`, `smlm_input_ask` + `smlm_input_forget` (contract in
@@ -4194,12 +4196,16 @@ Run from repo root.
   three: `runtime/test/pad_kinds.c`, or `unused_pads.c`). Unit of an entry = pad
   first, then its counter; RP2040's pin numbers past the GPIOs (slices, generators) =
   `rp2/board.h`. RP2040: `rp2/pwm.c` (a new period is loaded by the wrap's
-  handler while the slice's level is 0), counts in `pwm_wave.h` (pure, host test
-  `rp2040_pwm_wave_*`). Board test `rp2040_pwm` (`test_pwm.c`): a PIO state
+  handler while the slice's level is 0), registers in `pwm_block.h`, counts in
+  `pwm_wave.h` (pure, host test `rp2040_pwm_wave_*`); an output's state = its place
+  (`smlm_rp2_output_t`, `rp2/board.h`), host test `rp2040_pwm_places_*`
+  (`test_pwm_places.c` over `pwm_model.h`: guards, an engine given up w/ loads due).
+  Board test `rp2040_pwm` (`test_pwm.c`): a PIO state
   machine + DMA hand over the length of every high + low time of a pad, 2 cycles
   a step, nothing wired; another slice cannot count the pad: a GPIO reaches its
   own slice alone.
-  Zephyr: `zephyr/pwm.c` (when a call may be made; both kinds of a pad) over
+  Zephyr: `zephyr/pwm.c` (when a call may be made; both kinds of a pad; state = the
+  channel's, outlives an engine, so in no place) over
   `glue/pwm.c` (`pwm_set_cycles`, the shared work queue); pads + sense
   (`smlm_zephyr_lit_low`) = `zephyr/<board>/board.h`, rounding =
   `zephyr/pwm_counter.h`, table = `board.c` there, units =

@@ -219,7 +219,7 @@ test_program(void)
 		if (smlm_zephyr_pad_high() != ends)
 			return (fail("LED1 behind the reading", i));
 	}
-	smlm_pwm_release(SMLM_ZEPHYR_LED1);
+	smlm_pwm_release(SMLM_NUMBER_STATE(SMLM_ZEPHYR_LED1));
 	return (true);
 }
 

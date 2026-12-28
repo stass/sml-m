@@ -8,23 +8,15 @@
 
 #include "analog.h"
 
-uint8_t smlm_analog_inputs[SMLM_ANALOG_INPUTS];
-
 const uint8_t smlm_analog_every_end[SMLM_KINDS_ENDS_Analog_input] = {
 	SMLM_KINDS_END_Analog_input_release,
 };
-
-static uint32_t
-input_of(const void *state)
-{
-	return ((uint32_t)((const uint8_t *)state - smlm_analog_inputs));
-}
 
 /* One conversion, on a scale from 0 to full. */
 static uint64_t
 converted(const void *state, uint32_t full)
 {
-	return (smlm_analog_scaled(smlm_analog_count(input_of(state)),
+	return (smlm_analog_scaled(smlm_analog_count(smlm_number_of(state)),
 	    smlm_analog_greatest, full));
 }
 
@@ -62,7 +54,7 @@ smlm_analog_configure(void *state, smlm_ready_t *ready, void *storage,
 	(void)strings;
 	(void)parameters;
 	(void)end;
-	smlm_analog_claim(input_of(state));
+	smlm_analog_claim(smlm_number_of(state));
 }
 
 /* An input drives nothing, and no conversion's result outlives its call. */

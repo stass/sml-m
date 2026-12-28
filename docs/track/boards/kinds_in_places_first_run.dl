@@ -1,0 +1,16 @@
+item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs and analog inputs have not run on a board since their memory is the program's", severity: :medium) {
+  tag(name: :residual).
+  body(text: """
+    A host, QEMU's own start and the links show the memory, an engine given up and the next one
+    in another arena. Owed, each by its board's runner:
+
+    - The RP2040 (rp2040_suite): the pins, the analog inputs and the PWM outputs (rp2040_pins,
+      rp2040_analog, rp2040_pwm). The last has a new case, an engine given up while a slice still
+      has to load, whose memory stays as it was overwritten while an output on another slice
+      makes its wave, and a new seed, rp2040_seed_load_left_due, a quiesce that leaves the load
+      due, which must end at "the memory of an engine that was given up". No test off the board
+      sees that seed: the port's quiesce is not compiled in the host's test of the outputs.
+    - The PDK's lights, plain pins and analog input (lights, pins, analog), and the pins of the
+      Alif board and of the nRF54L15 without Zephyr, whose drivers keep no table any more.
+  """).
+}

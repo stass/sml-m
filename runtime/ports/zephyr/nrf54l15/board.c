@@ -138,7 +138,7 @@ static const smlm_unit_t units[] = {
 
 static const smlm_device_t devices[] = {
 	OUTPUTS(SMLM_PIN_ENTRY)
-	LIGHTS(SMLM_PWM_ENTRY)
+	LIGHTS(SMLM_ZEPHYR_PWM_ENTRY)
 	CONTACTS(SMLM_INPUT_ENTRY)
 	UNTOLD(UNTOLD_ENTRY)
 	HELD_LOW(HELD_LOW_ENTRY)

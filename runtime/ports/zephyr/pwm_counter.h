@@ -85,4 +85,8 @@ smlm_zephyr_wave_of(uint32_t period, uint32_t high, smlm_zephyr_wave_t *wave)
 		SMLM_ZEPHYR_PWM_OUTPUT_OF(pad) },			\
 	    .pin_count = 2 },
 
+/* Its entry.  What the port keeps is the channel's, and no output has a place. */
+#define	SMLM_ZEPHYR_PWM_ENTRY(id, printed, pad)				\
+	SMLM_PWM_ENTRY_WITH(0, id, printed, pad)
+
 #endif /* !SMLM_ZEPHYR_PWM_COUNTER_H */

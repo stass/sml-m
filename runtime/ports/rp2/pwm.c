@@ -16,36 +16,21 @@
  * for a whole period, loads the rest and moves the counter to its last value, so
  * that the new wave begins at the next count.
  *
- * A call and the handler share what is kept of a slice and its bit of the
- * interrupt enable, which each writes with the block's atomic writes.  The bit
- * is on while a load is due, and what is kept is the call's while it is off.
+ * What the driver keeps of an output is in the output's place, and a slice has a word
+ * that leads there.  A call and the handler share the place and the slice's bit of
+ * the interrupt enable, which each writes with the block's atomic writes.  The bit
+ * is on while a load is due, and the place is the call's while it is off.  The
+ * handler follows a slice's word only while the bit is on, so behind the port's
+ * quiesce, which clears every bit, no word is followed, whatever memory it leads to.
  */
 
 #include <stdatomic.h>
 
-#include "hardware/platform_defs.h"
-#include "hardware/structs/io_bank0.h"
-#include "hardware/structs/pwm.h"
-
 #include "board.h"
-#include "chip_registers.h"
-#include "core.h"
-#include "pwm_wave.h"
+#include "pwm_block.h"
 #include "rp2.h"
 
-static_assert(SYS_CLK_HZ == 1000000000u / SMLM_RP2040_CYCLE_NS,
-    "a cycle of the processor");
-
-/*
- * The wave a slice makes, or is to load, of 0 counts when it has neither; whether
- * the load is due; and the pad, which the handler gives to the slice.
- */
-typedef struct slice {
-	smlm_rp2040_wave_t	wave;
-	bool			due;
-	uint8_t			pad;
-} slice_t;
-static slice_t slices[SMLM_CHIP_PWM_COUNTERS];
+static smlm_rp2_output_t *outputs[SMLM_CHIP_PWM_COUNTERS];
 #ifdef SMLM_RP2_SEED_STATIC_ROOM
 /* Seeded fault: a room that every program pays for, whatever it names. */
 static volatile uint8_t room[256];
@@ -54,98 +39,83 @@ static volatile uint8_t room[256];
 /* A period of one count makes no wrap: the board's, no word of the datasheet. */
 static const smlm_rp2040_wave_t idle = { .counts = 2, .divider = 1 };
 
-static void
-give_pad(uint32_t pad, uint32_t function)
-{
-	io_bank0_hw->io[pad].ctrl = function << IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
-}
-
-/* The level of the pad's output in the register of the slice's two. */
-static uint32_t
-level_bits(uint32_t pad, uint32_t level)
-{
-	return (level << (pad % 2 == 0 ? PWM_CH0_CC_A_LSB : PWM_CH0_CC_B_LSB));
-}
-
-/*
- * The wave from the next count on.  The slice's level is 0, or no pad has it.  A
- * slice that is stopped goes by a new last count at once, and by a new level only
- * from the next wrap on: the board shows both, and the datasheet says neither.
- */
-static void
-load(uint32_t number, uint32_t pad, const smlm_rp2040_wave_t *wave)
-{
-	pwm_slice_hw_t *const slice = &pwm_hw->slice[number];
-
-	slice->csr = 0;
-	slice->div = (uint32_t)wave->divider << PWM_CH0_DIV_INT_LSB;
-	slice->top = wave->counts - 1u;
-	slice->cc = level_bits(pad, wave->level);
-	slice->ctr = wave->counts - 1u;
-	slice->csr = PWM_CH0_CSR_EN_BITS;
-}
-
 /* The wrap of each slice that has a load due. */
 void
 smlm_rp2_pwm_irq(void)
 {
-	const uint32_t due = pwm_hw->ints;
+	const uint32_t due = pwm_block_come();
 
 	for (uint32_t i = 0; i < SMLM_CHIP_PWM_COUNTERS; i++) {
+		smlm_rp2_output_t *const output = outputs[i];
+
+#ifndef SMLM_RP2_SEED_EVERY_WORD_FOLLOWED
 		if ((due >> i & 1u) == 0)
 			continue;
-		give_pad(slices[i].pad, IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_PWM_A_0);
-		load(i, slices[i].pad, &slices[i].wave);
-		slices[i].due = false;
-		hw_clear_bits(&pwm_hw->inte, 1u << i);
+#else
+		/* Seeded fault: a word is followed whose load nobody waits for. */
+		if (due == 0 || output == NULL)
+			continue;
+#endif
+		pwm_block_give_pad(output->place.pad, true);
+		pwm_block_load(i, output->place.pad, &output->wave);
+		output->due = false;
+		pwm_block_withdraw(i);
 	}
 }
 
-/* No load is due, and the handler does not look at the slice. */
-static void
-withdraw(uint32_t number)
+/* The slice of an output, none of whose loads the handler looks at any more. */
+static uint32_t
+take(const smlm_rp2_output_t *output)
 {
-	hw_clear_bits(&pwm_hw->inte, 1u << number);
+	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(output->place.pad);
+
+	pwm_block_withdraw(number);
 	atomic_signal_fence(memory_order_seq_cst);
+	return (number);
 }
 
 /* The slice is at rest, the pad having been taken from it. */
 static void
-stop(uint32_t pad)
+stop(smlm_rp2_output_t *output, uint32_t number)
 {
-	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(pad);
-
-	load(number, pad, &idle);
-	slices[number] = (slice_t){ .pad = (uint8_t)pad };
+	pwm_block_load(number, output->place.pad, &idle);
+	output->wave = (smlm_rp2040_wave_t){ 0 };
+	output->due = false;
 #ifdef SMLM_RP2_SEED_STATIC_ROOM
-	room[pad] = 1;
+	room[number] = 1;
 #endif
-	smlm_core_line_on(SMLM_CHIP_PWM_LINE);
+	pwm_block_listen();
 }
 
 void
-smlm_pwm_release(uint32_t pad)
+smlm_pwm_release(void *handed)
 {
-	withdraw(SMLM_CHIP_PWM_COUNTER_OF(pad));
-	smlm_pin_release(pad);
-	stop(pad);
+	smlm_rp2_output_t *const output = handed;
+	const uint32_t number = take(output);
+
+	smlm_pin_release(output->place.pad);
+	stop(output, number);
 }
 
 /* The processor's pin has the level before the pad is given to it. */
 void
-smlm_pwm_level(uint32_t pad, bool high)
+smlm_pwm_level(void *handed, bool high)
 {
-	withdraw(SMLM_CHIP_PWM_COUNTER_OF(pad));
-	smlm_pin_drive(pad, high);
-	give_pad(pad, IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0);
-	stop(pad);
+	smlm_rp2_output_t *const output = handed;
+	const uint32_t number = take(output);
+
+	smlm_pin_drive(output->place.pad, high);
+	pwm_block_give_pad(output->place.pad, false);
+	stop(output, number);
 }
 
 bool
-smlm_pwm_wave(uint32_t pad, uint32_t period, uint32_t high)
+smlm_pwm_wave(void *handed, uint32_t period, uint32_t high)
 {
-	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(pad), bit = 1u << number;
-	smlm_rp2040_wave_t *const wave = &slices[number].wave;
+	smlm_rp2_output_t *const output = handed;
+	const uint32_t pad = output->place.pad;
+	const uint32_t number = SMLM_CHIP_PWM_COUNTER_OF(pad);
+	smlm_rp2040_wave_t *const wave = &output->wave;
 	smlm_rp2040_wave_t next;
 
 	if (!smlm_rp2040_wave_of(period, high, &next))
@@ -155,31 +125,32 @@ smlm_pwm_wave(uint32_t pad, uint32_t period, uint32_t high)
 		next = *wave;
 		next.level = high == 0 ? 0 : next.counts;
 	}
-	if ((pwm_hw->inte & bit) == 0 && next.counts == wave->counts &&
+	if (!pwm_block_asked(number) && next.counts == wave->counts &&
 	    next.divider == wave->divider) {
 		*wave = next;
-		pwm_hw->slice[number].cc = level_bits(pad, next.level);
+		pwm_block_level(number, pad, next.level);
 		return (true);
 	}
-	withdraw(number);
+	(void)take(output);
 #ifdef SMLM_RP2_SEED_WAVE_AT_ONCE
-	if (wave->counts != 0 && !slices[number].due) {
+	if (wave->counts != 0 && !output->due) {
 		*wave = next;
 		pwm_hw->slice[number].div = (uint32_t)next.divider <<
 		    PWM_CH0_DIV_INT_LSB;
 		pwm_hw->slice[number].top = next.counts - 1u;
-		pwm_hw->slice[number].cc = level_bits(pad, next.level);
+		pwm_block_level(number, pad, next.level);
 		return (true);
 	}
 #endif
 	*wave = next;
-	if (!slices[number].due) {
-		slices[number].due = true;
-		pwm_hw->slice[number].cc = 0;
+	if (!output->due) {
+		output->due = true;
+		pwm_block_level(number, pad, 0);
 		/* A wrap before this need not have taken the level of 0. */
-		pwm_hw->intr = bit;
+		pwm_block_forget_wrap(number);
 	}
+	outputs[number] = output;
 	atomic_signal_fence(memory_order_seq_cst);
-	hw_set_bits(&pwm_hw->inte, bit);
+	pwm_block_ask(number);
 	return (true);
 }

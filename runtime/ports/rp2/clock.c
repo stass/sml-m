@@ -271,7 +271,9 @@ smlm_rp2_quiesce(void)
 	__dsb();
 	__isb();
 	hw_clear_bits(&SMLM_CHIP_TIMER->inte, ~(1u << SMLM_RP2_ALARM_BUS));
+#ifndef SMLM_RP2_SEED_LOAD_LEFT_DUE
 	pwm_hw->inte = 0;
+#endif
 	for (uint32_t i = 0; i < SMLM_RP2_INPUT_REGISTERS; i++)
 		io_bank0_hw->proc0_irq_ctrl.inte[i] = 0;
 	for (uint32_t alarm = 0; alarm < SMLM_RP2_ALARM_BUS; alarm++)

@@ -4,7 +4,8 @@
 # bound on the USB host's control requests (control.h), whose seeds drop a
 # bound; the counts of a PWM wave (pwm_wave.h), whose seed makes a high time one
 # count longer; which Pico the firmware runs on (which_pico.c); the refusal of a
-# board's file that names another chip than the build's; and the I2C bus (i2c.c).
+# board's file that names another chip than the build's; what a PWM output keeps
+# (pwm.c); and the I2C bus (i2c.c).
 # Each seed's test must fail.
 
 foreach(variant IN ITEMS plain SEED_DIRECTION_IGNORED SEED_ENDPOINT_IGNORED)
@@ -45,6 +46,29 @@ foreach(variant IN ITEMS plain SEED_NO_PULL_UP SEED_POWER_NOT_TAKEN)
 	if(NOT variant STREQUAL plain)
 		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
 		set_tests_properties(${name} PROPERTIES WILL_FAIL ON)
+	endif()
+endforeach()
+
+# The driver of the PWM outputs over a model of the slices: the place of an output,
+# and an engine that is given up with loads due.  Its seed follows the word of every
+# slice at the interrupt of one.
+foreach(variant IN ITEMS plain SEED_EVERY_WORD_FOLLOWED)
+	string(TOLOWER ${variant} name)
+	set(name rp2040_pwm_places_${name})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_pwm_places.c
+	    ${CMAKE_CURRENT_LIST_DIR}/pwm.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c)
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_LIST_DIR}/pwm_model.h)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/bus)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_run_lines)
+	add_test(NAME ${name} COMMAND ${name})
+	if(NOT variant STREQUAL plain)
+		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "a pad that the chip has")
 	endif()
 endforeach()
 

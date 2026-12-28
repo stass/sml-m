@@ -35,8 +35,19 @@
 void		smlm_pin_release(uint32_t pin);
 void		smlm_pin_drive(uint32_t pin, bool high);
 
-/* The driver, whose state for a pin is the pin's place in smlm_pin_ends. */
-extern uint8_t			smlm_pin_ends[SMLM_PINS];
+/*
+ * The state of an entry whose driver keeps nothing for the device: the number that
+ * its port gives the device, in the pointer itself, which leads nowhere.
+ */
+#define	SMLM_NUMBER_STATE(number)	((void *)(uintptr_t)(number))
+
+[[nodiscard]] static inline uint32_t
+smlm_number_of(const void *state)
+{
+	return ((uint32_t)(uintptr_t)state);
+}
+
+/* The driver, whose state for a pin is the pin's number. */
 extern smlm_kinds_calls_Pin_output_t smlm_pin_calls;
 smlm_device_configure_t		smlm_pin_configure;
 smlm_device_reset_t		smlm_pin_reset;
@@ -60,17 +71,17 @@ extern const smlm_board_t	smlm_board;
 #define	SMLM_PIN_ENTRY(id, printed, pin)				\
 	SMLM_PIN_ENTRY_OF(SMLM_PIN_UNIT_##id, printed, pin)
 
-/* The pin, a constant, which does not compile unless the driver has room. */
+/* The pin, a constant, which does not compile unless it is below SMLM_PINS. */
 #define	SMLM_PIN_CHECKED(pin)						\
 	((pin) + 0 * sizeof(struct {					\
-	    static_assert((pin) < SMLM_PINS, "a pin beyond the driver's"); \
+	    static_assert((pin) < SMLM_PINS, "a pin beyond the port's"); \
 	    char unused; }))
 
 /* An entry of the unit in, which may have other pins and be the firmware's. */
 #define	SMLM_PIN_ENTRY_OF(in, printed, pin)				\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output],	\
 	    .calls = smlm_pin_calls, .reset = smlm_pin_reset,		\
-	    .state = &smlm_pin_ends[SMLM_PIN_CHECKED(pin)],		\
+	    .state = SMLM_NUMBER_STATE(SMLM_PIN_CHECKED(pin)),		\
 	    .configure = smlm_pin_configure, .name = (printed),		\
 	    .ends = smlm_pin_every_end,					\
 	    .end_count = SMLM_KINDS_ENDS_Pin_output,			\

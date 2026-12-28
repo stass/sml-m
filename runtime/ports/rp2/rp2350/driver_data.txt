@@ -15,7 +15,7 @@ inputs         120  input_driver.c
 panel           60  board_interstate75w.c
 panel            0  hub75.c
 panel            0  hub75_block.c
-pins            30  pin_driver.c
+pins             0  pin_driver.c
 
 firmware       553  cdc_device.c
 firmware        12  clock.c

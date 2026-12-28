@@ -184,6 +184,8 @@ module Rp2040Suite
     plain_case("PWM outputs, seed: a high time one count longer", "seed_high_one_off", failed_at("board_pwm: asked, period")),
     plain_case("PWM outputs, seed: a period written under a pulse", "seed_wave_at_once",
                failed_at("board_pwm: a pulse of neither wave, cycles", "board_pwm: a period cut short, cycles")),
+    plain_case("PWM outputs, seed: a load that outlives its engine", "seed_load_left_due",
+               failed_at("board_pwm: the memory of an engine that was given up")),
     plain_case("timed pulses, the recorder alone", "recorder", outcome(:passed)),
     plain_case("timed pulses, seed: a pulse that is short", "seed_short_pulse",
                failed_at("board_recorder: a pulse too short, ns")),
