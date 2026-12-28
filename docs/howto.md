@@ -237,7 +237,12 @@ M0 in progress (repo + skeletons). Today:
   `runtime/test/test_pads.c`; fuzz: kind `PART` of `fuzz_container.c`.
   Declared by `type = "pad", end = "high"` (`Kind.pad_of`; that `Pin.output` has the
   end: `Kinds.with_product`), stated in a line by its name (`Device_table.stated_value`),
-  its row of the kinds' C by `Kinds_c.sort_of`.
+  its row of the kinds' C by `Kinds_c.sort_of`. `pull = "up"` beside `end` = the
+  driver reads the pad too: `pad_breaks` finds the entry of `Pin.input` of the same
+  name (policy must let a request name it) + holds the pull to its range; nothing of
+  it is held or handed on. Fuzz: kind `LINE`. A test that copies a table of kinds
+  (`test_devices.c`, `test_tables` of `test_pads.c`) re-points each such row to its copy,
+  else every table is refused and its samples prove nothing.
 * Devices (DEVICE): host's two tables = `smlm_config_t` `kinds` + `board`
   (smlmicro.h), kept by reference, checked whole at init
   (`smlm_device_tables_whole`, devices.c; `check_tables_apart`, engine.c).

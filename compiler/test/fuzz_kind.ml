@@ -25,7 +25,7 @@ let fixed_words =
     "SMLM_FORM_CALL"; "SMLM_FORM_TAKE"; "SMLM_FORM_TAKE_PREFIX"; "SMLM_FORM_FILL"; "operations"; "arguments";
     "results"; "form"; "units"; "operation_count"; "parameters"; "parameter_count"; "end_count"; "least";
     "greatest"; "identity"; "identification"; "sort"; "SMLM_SORT_STRING"; "SMLM_SORT_PAD";
-    "pad"; "pad_end"; "setting" ]
+    "pad"; "pad_end"; "input"; "pull"; "setting" ]
 
 let is_word_byte = function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false
 let is_mark c = String.contains " \t\n#\"'\\./*!{}[]()=,;:->&" c
@@ -97,7 +97,7 @@ let read_back (structure, text, reordered) =
 let words =
   [ "["; "]"; "[["; "]]"; "{"; "}"; "="; "."; ","; "\n"; "\""; "\"\"\""; "'"; "'''"; "\\"; "#"; "kind";
     "structure"; "operations"; "form"; "\"call\""; "\"take\""; "price"; "errors"; "arguments"; "\"u64\""; "\"bytes\"";
-    "\"pad\""; "end"; "ends"; "default_end"; "parameters"; "least"; "words"; "default"; "identity"; "setting"; "basis"; "greatest"; "set"; "line"; "a"; "0x"; "1"; "-"; "1e9"; "9223372036854775808";
+    "\"pad\""; "end"; "pull"; "ends"; "default_end"; "parameters"; "least"; "words"; "default"; "identity"; "setting"; "basis"; "greatest"; "set"; "line"; "a"; "0x"; "1"; "-"; "1e9"; "9223372036854775808";
     "true"; "inf"; "1979-05-27"; "\\u00"; "\255"; "\000"; " " ]
 
 let text_gen =

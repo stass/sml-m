@@ -12,7 +12,7 @@ val max_files : int
     file has but for the case of letters.  So is one that says that its structure
     is the Basis's own.  Two kinds of one identification are refused by their
     names, and so is a kind with a pad that is left at an end which the kind of
-    pads lacks. *)
+    pads lacks, or read with a pull which the kind of inputs lacks. *)
 val with_product :
   (string * string) list -> (Kind.structure list, string) result
 

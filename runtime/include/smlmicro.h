@@ -101,6 +101,13 @@ enum {
 	SMLM_RULE_REQUESTED_END_REFUSED,
 	/* A pad does not admit the end policy that the driver leaves it at. */
 	SMLM_RULE_REQUESTED_PAD_END_REFUSED,
+	/*
+	 * The driver also reads a pad: the board does not list it as an input,
+	 * or policy lets no request name that entry; or the entry does not
+	 * admit the pull.
+	 */
+	SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT,
+	SMLM_RULE_REQUESTED_PAD_PULL_REFUSED,
 	SMLM_RULE_FIRMWARE_UNIT_REQUESTED,
 	SMLM_RULE_REQUESTED_PIN_IN_USE,
 	SMLM_RULE_REQUESTED_PLACES_TAKEN,
@@ -270,14 +277,22 @@ typedef enum smlm_sort {
  * the functions of the pad's own driver, and the engine calls none of them.
  * least is then 0 and greatest UINT32_MAX, here and in every entry: which entries
  * a request may name is for the policy to say.
+ *
+ * Where the driver also reads the pad, input is the kind of an input pin, another
+ * of the table, whose one parameter is the pull of its pin, and pull the value of
+ * it that the driver reads with.  The board then has an entry of that kind under
+ * the pad's name, which admits the pull and which a request must be able to name
+ * too.  It is looked at and not held, and the driver is handed the pad's alone.
  */
 struct smlm_parameter {
 	int64_t		least;
 	int64_t		greatest;	/* at least least */
-	uint32_t	identity;	/* 0 or 1 */
-	uint32_t	sort;		/* an smlm_sort_t */
+	uint8_t		identity;	/* 0 or 1 */
+	uint8_t		sort;		/* an smlm_sort_t */
+	uint8_t		pad_end;	/* 0 but for a pad */
+	uint8_t		pull;		/* 0 but for a pad that is read */
 	const smlm_kind_t	*pad;	/* null but for a pad */
-	uint32_t	pad_end;	/* 0 but for a pad */
+	const smlm_kind_t	*input;	/* null but for a pad that is read */
 };
 
 /*
@@ -664,23 +679,26 @@ struct smlm_name {
 };
 
 /*
- * A load's refusal over a device: the rule, an SMLM_RULE_ constant; the need, by
- * its number among the image's, with its field, or for a rule on a binding by
- * itself the binding's place in the policy; the need's kind, by its place in the
- * configuration's table, or 0 for a binding; the name that the image asked for,
- * of no bytes where a request had no part; the entry that was found, or
- * SMLM_NONE, which with SMLM_RULE_REQUEST_FINDS_NO_ENTRY is one that policy lets
- * no request name; value, the first parameter that was refused.  Where a pad of
- * the need is at fault, entry is the pad's, and with
- * SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY the name is that of the pad and value its
- * parameter.  Of a thing in use, holder says who has it, an SMLM_HOLDER_ constant:
- * for an app its number, counted from 0 in the order of the loads, its need, or
- * SMLM_NONE for a binding of the policy at hand, and that need's field; and
- * holder_entry the entry that it holds, a pad's where that is in the way.  setting
- * and holder_setting are 1 where the need is a setting, whose key the field is
- * then; check is what a unit's check answered; and bytes is what the storage of the
- * need's device takes, UINT32_MAX for more, with SMLM_RULE_STORAGE_FINDS_NO_ROOM
- * alone.  A member that says nothing is zero.
+ * A load's refusal over a device: the rule, an SMLM_RULE_ constant; the need,
+ * by its number among the image's, with its field, or for a rule on a binding
+ * by itself the binding's place in the policy; the need's kind, by its place in
+ * the configuration's table, or 0 for a binding; the name that the image asked
+ * for, of no bytes where a request had no part; the entry that was found, or
+ * SMLM_NONE, which with SMLM_RULE_REQUEST_FINDS_NO_ENTRY is one that policy
+ * lets no request name; value, the first parameter that was refused.  Where a
+ * pad of the need is at fault, entry is the pad's, or with the two rules on its
+ * input the input's, which with SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT is
+ * SMLM_NONE or one that policy lets no request name.  With each rule on a pad
+ * by itself, value is the pad's parameter, and where an entry was not found,
+ * the name is the pad's.  Of a thing in use, holder says who has it, an
+ * SMLM_HOLDER_ constant: for an app its number, counted from 0 in the order of
+ * the loads, its need, or SMLM_NONE for a binding of the policy at hand, and
+ * that need's field; and holder_entry the entry that it holds, a pad's where
+ * that is in the way.  setting and holder_setting are 1 where the need is a
+ * setting, whose key the field is then; check is what a unit's check answered;
+ * and bytes is what the storage of the need's device takes, UINT32_MAX for
+ * more, with SMLM_RULE_STORAGE_FINDS_NO_ROOM alone.  A member that says nothing
+ * is zero.
  */
 typedef struct smlm_device_refusal smlm_device_refusal_t;
 
@@ -838,9 +856,9 @@ SMLM_LAYOUT_CHECK(operation_units, offsetof(smlm_operation_t, units) == 3);
 SMLM_LAYOUT_CHECK(operation_size, sizeof(smlm_operation_t) == 4);
 SMLM_LAYOUT_CHECK(parameter_identity,
     offsetof(smlm_parameter_t, identity) == 16);
-SMLM_LAYOUT_CHECK(parameter_pad, offsetof(smlm_parameter_t, pad) == 24);
+SMLM_LAYOUT_CHECK(parameter_pull, offsetof(smlm_parameter_t, pull) == 19);
 SMLM_LAYOUT_CHECK(parameter_size, sizeof(smlm_parameter_t) ==
-    (28 + SMLM_PTR + 7) / 8 * 8);
+    24 + 2 * SMLM_PTR);
 SMLM_LAYOUT_CHECK(kind_identification,
     offsetof(smlm_kind_t, identification) == 2 * SMLM_PTR + 12);
 SMLM_LAYOUT_CHECK(kind_size, sizeof(smlm_kind_t) ==

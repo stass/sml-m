@@ -72,9 +72,10 @@ let parameter_gen parameter : Kind.parameter Gen.t =
           (fun words -> Kind.Words words)
           (some_of ~least:1 [ "Up"; "down"; "int"; "a_b" ] >>= shuffle_list);
         oneof_list [ Types.I8; I16; I32; U8; U16; U32 ] >>= integers_gen;
-        bytes_gen; map
-          (fun left_at -> Kind.Pad { left_at })
-          (oneof_list [ "high"; "hold"; "low"; "release" ]) ]
+        bytes_gen; map2
+          (fun left_at pull -> Kind.Pad { left_at; pull })
+          (oneof_list [ "high"; "hold"; "low"; "release" ])
+          (option (oneof_list [ "down"; "none"; "up" ])) ]
     >>= fun values ->
     map (fun default -> { Kind.parameter; values; default }) (default_gen values))
 
@@ -148,7 +149,9 @@ let parameter_text { Kind.parameter; values; default } =
           [ key "type" (quoted "bytes"); key "least" (string_of_int least);
             key "greatest" (string_of_int greatest) ],
         string_of_int )
-    | Pad { left_at } -> (Gen.pure [ key "type" (quoted "pad"); key "end" (quoted left_at) ], string_of_int)
+    | Pad { left_at; pull } ->
+      let read = List.map (fun word -> key "pull" (quoted word)) (Option.to_list pull) in
+      (Gen.pure ([ key "type" (quoted "pad"); key "end" (quoted left_at) ] @ read), string_of_int)
   in
   let default = List.map (fun number -> key "default" (spelled number)) (Option.to_list default) in
   Gen.(stated >>= fun stated -> map (key parameter) (inline (stated @ default)))

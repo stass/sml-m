@@ -1,4 +1,5 @@
-# A kind told apart by a pad of the board, which its driver leaves high.
+# A kind told apart by a pad of the board, which its driver leaves high, with
+# another pad, which its driver leaves low and also reads.
 
 structure = "Part"
 
@@ -6,7 +7,7 @@ structure = "Part"
 ends = ["finish"]
 default_end = "finish"
 identity = ["select"]
-parameters = { select = { type = "pad", end = "high" }, mode = { type = "u8", greatest = 3, default = 0 } }
+parameters = { select = { type = "pad", end = "high" }, echo = { type = "pad", end = "low", pull = "up" }, mode = { type = "u8", greatest = 3, default = 0 } }
 
 [kind.device.operations]
 probe = { form = "call", price = 1 }

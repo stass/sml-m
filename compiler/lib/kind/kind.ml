@@ -233,7 +233,7 @@ let end_key = "end"
 let line_keys = [ name_key; end_key ]
 
 (* The end that a pad is left at has the key of a line's end policy. *)
-let parameter_keys = [ "type"; "least"; "greatest"; "words"; "default"; end_key ]
+let parameter_keys = [ "type"; "least"; "greatest"; "words"; "default"; end_key; pull_parameter ]
 
 let has_none table keys what =
   List.iter
@@ -274,16 +274,21 @@ let scalar_values_of table spelling =
     has_none table [ "least"; "greatest" ] "a bool";
     Flag
 
-(* Whether the kind of a pad has the end is judged where every kind is known. *)
+(* Whether the kind of a pad has the end, and that of an input the pull, is judged
+   where every kind is known. *)
 let pad_of table =
   has_none table [ "least"; "greatest"; "default" ] "a pad";
-  let left_at = text table end_key in
-  judged_word table end_key left_at;
-  Pad { left_at }
+  let word key =
+    let word = text table key in
+    judged_word table key word;
+    word
+  in
+  let left_at = word end_key in
+  Pad { left_at; pull = (if states table pull_parameter then Some (word pull_parameter) else None) }
 
 let values_of table =
   if states table "words" then begin
-    has_none table [ "type"; "least"; "greatest"; end_key ] "a closed list of words";
+    has_none table [ "type"; "least"; "greatest"; end_key; pull_parameter ] "a closed list of words";
     match listed table "words" with
     | [] -> refuse_key table "words" " is empty"
     | words -> Words words
@@ -296,7 +301,7 @@ let values_of table =
         if String.equal spelling bytes_type then lengths_of table
         else scalar_values_of table spelling
       in
-      has_none table [ end_key ] "a parameter that names no pad";
+      has_none table [ end_key; pull_parameter ] "a parameter that names no pad";
       values
 
 let value_at table key = function

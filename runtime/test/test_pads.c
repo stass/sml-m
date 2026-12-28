@@ -27,17 +27,23 @@
 
 /*
  * An output pin; an input; a part of a bus, told apart by its select pad, which
- * stands between two strings; and a pair of pads.
+ * stands between two strings; a pair of pads; a line of two, the first of which its
+ * driver also reads, with no pull; and a loop of two that are both read so.
  */
-enum { OUT, IN, PART, PAIR, KINDS };
+enum { OUT, IN, PART, PAIR, LINE, LOOP, KINDS };
 
 #define	OUT_ID		{ 'o', 'u', 't', 0, 0, 0, 0, 1 }
 #define	IN_ID		{ 'i', 'n', 0, 0, 0, 0, 0, 2 }
 #define	PART_ID		{ 'p', 'a', 'r', 't', 0, 0, 0, 3 }
 #define	PAIR_ID		{ 'p', 'a', 'i', 'r', 0, 0, 0, 4 }
+#define	LINE_ID		{ 'l', 'i', 'n', 'e', 0, 0, 0, 5 }
+#define	LOOP_ID		{ 'l', 'o', 'o', 'p', 0, 0, 0, 6 }
 
 /* The end policies of an output pin. */
 enum { HIGH = 1, LOW, RELEASE, OUT_ENDS = RELEASE };
+
+/* The pulls of an input. */
+enum { DOWN, NONE, UP };
 
 static const smlm_kind_t kinds[KINDS];
 
@@ -54,6 +60,11 @@ static const smlm_parameter_t part_parameters[PART_PARAMETERS] = {
 	[NOTE] = { .greatest = 8, .sort = SMLM_SORT_STRING } };
 static const smlm_parameter_t pair_parameters[] = { { PAD(HIGH) },
 	{ PAD(LOW) } };
+static const smlm_parameter_t input_parameters[] = { { .greatest = UP } };
+#define	READ_PAD	PAD(LOW), .input = &kinds[IN], .pull = NONE
+static const smlm_parameter_t line_parameters[] = { { READ_PAD, .identity = 1 },
+	{ PAD(LOW) } };
+static const smlm_parameter_t loop_parameters[] = { { READ_PAD }, { READ_PAD } };
 
 static const smlm_operation_t one_operation[] = { { .arguments = 1 } };
 
@@ -63,12 +74,18 @@ static const smlm_operation_t one_operation[] = { { .arguments = 1 } };
 
 static const smlm_kind_t kinds[KINDS] = {
 	[OUT] = { KIND(OUT_ID, OUT_ENDS) },
-	[IN] = { KIND(IN_ID, 1) },
+	[IN] = { KIND(IN_ID, 1), .parameters = input_parameters,
+	    .parameter_count = 1 },
 	[PART] = { KIND(PART_ID, 1), .parameters = part_parameters,
 	    .parameter_count = PART_PARAMETERS },
 	[PAIR] = { KIND(PAIR_ID, 1), .parameters = pair_parameters,
+	    .parameter_count = 2 },
+	[LINE] = { KIND(LINE_ID, 1), .parameters = line_parameters,
+	    .parameter_count = 2 },
+	[LOOP] = { KIND(LOOP_ID, 1), .parameters = loop_parameters,
 	    .parameter_count = 2 } };
-static const char *const nouns[KINDS] = { [OUT] = "output pin" };
+static const char *const nouns[KINDS] = { [OUT] = "output pin",
+	[IN] = "input pin" };
 
 /* A place of an entry, as its driver sees it. */
 typedef struct {
@@ -78,7 +95,8 @@ typedef struct {
 } place_t;
 
 /* The entries; the bus and the pair have two places and one. */
-enum { SPI, TWIN, G3, G4, G5, G6, LED, G7, G8, G9, IN9, ENTRIES };
+enum { SPI, TWIN, G3, G4, G5, G6, LED, G7, G8, G9, IN9, ECHO, IN3, IN4, RING,
+	ENTRIES };
 enum { PLACES = ENTRIES + 1 };
 
 static place_t states[PLACES];
@@ -132,6 +150,9 @@ static const smlm_range_t part_admits[PART_PARAMETERS] = {
 	[NOTE] = { 0, 8 } };
 static const smlm_range_t pair_admits[] = { { 0, UINT32_MAX },
 	{ 0, UINT32_MAX } };
+static const smlm_range_t every_pull[] = { { DOWN, UP } };
+static const smlm_range_t pull_down[] = { { DOWN, DOWN } };
+static const smlm_range_t pull_up[] = { { UP, UP } };
 
 #define	ENTRY(of, printed, at, count, configures, ends_at, n)		\
 	.kind = &kinds[(of)], .name = (printed), .calls = calls,	\
@@ -141,9 +162,13 @@ static const smlm_range_t pair_admits[] = { { 0, UINT32_MAX },
 #define	OUTPUT(printed, at)	ENTRY(OUT, printed, (at) + 1, 1, configure,	\
 	    every_end, 3)
 
+#define	INPUT(printed, at)	ENTRY(IN, printed, (at) + 1, 1, configure,	\
+	    every_end, 1)
+
 /*
  * G3 and G4 are free, G5 may only be released, G6 and LED are one pad, G7 is a
- * line of the bus, G8 is the firmware's, and G9 is an input too and has no pin.
+ * line of the bus, G8 is the firmware's, and G9 has no pin.  G3, G4 and G9 are
+ * inputs too, of which G4 is always pulled down and G9 up.
  */
 static const smlm_device_t entries[ENTRIES] = {
 	[SPI] = { ENTRY(PART, "SPI", 0, 2, configure_part, every_end, 1),
@@ -158,7 +183,13 @@ static const smlm_device_t entries[ENTRIES] = {
 	[G7] = { OUTPUT("G7", G7), .unit = 7 },
 	[G8] = { OUTPUT("G8", G8), .unit = 8 },
 	[G9] = { OUTPUT("G9", G9), .unit = 9 },
-	[IN9] = { ENTRY(IN, "G9", IN9 + 1, 1, configure, every_end, 1), .unit = 9 } };
+	[IN9] = { INPUT("G9", IN9), .admits = pull_up, .unit = 9 },
+	[ECHO] = { ENTRY(LINE, "ECHO", ECHO + 1, 1, configure_pair, every_end, 1),
+	    .admits = pair_admits, .unit = 10 },
+	[IN3] = { INPUT("G3", IN3), .admits = every_pull, .unit = 11 },
+	[IN4] = { INPUT("G4", IN4), .admits = pull_down, .unit = 12 },
+	[RING] = { ENTRY(LOOP, "RING", RING + 1, 1, configure_pair, every_end, 1),
+	    .admits = pair_admits, .unit = 13 } };
 
 static const uint16_t pins[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
 static const smlm_unit_t units[] = {
@@ -171,6 +202,10 @@ static const smlm_unit_t units[] = {
 	{ .pins = &pins[6], .pin_count = 1 },
 	{ .pins = &pins[1], .pin_count = 1 },
 	{ .pins = &pins[8], .pin_count = 1, .firmware = 1 },
+	{ .pin_count = 0 },
+	{ .pin_count = 0 },
+	{ .pins = &pins[3], .pin_count = 1 },
+	{ .pins = &pins[4], .pin_count = 1 },
 	{ .pin_count = 0 } };
 static const smlm_board_t board = { .devices = entries, .units = units,
     .device_count = ENTRIES, .unit_count = COUNT(units),
@@ -273,12 +308,17 @@ line_of(const smlm_device_refusal_t *refusal)
 	    .strings = (const uint8_t *)"ab" pad "note",		\
 	    .strings_bytes = 6 + (bytes) }
 #define	ASK_PART(name, pad)	ASK_PART_OF(name, pad, sizeof(pad) - 1, 50)
-#define	ASK_PAIR(name, a, b)						\
-	{ .kind = PAIR_ID, .field = (name), .asked = "TWIN", .end = 1,	\
+#define	ASK_PADS(id, name, asks, a, b)					\
+	{ .kind = id, .field = (name), .asked = (asks), .end = 1,	\
 	    .values = (const int64_t[]){ SMLM_SAMPLE_STRING(sizeof(a) - 1), \
 	    SMLM_SAMPLE_STRING(sizeof(b) - 1) }, .value_count = 2,	\
 	    .strings = (const uint8_t *)a b,				\
 	    .strings_bytes = sizeof(a) + sizeof(b) - 2 }
+#define	ASK_PAIR(name, a, b)	ASK_PADS(PAIR_ID, name, "TWIN", a, b)
+#define	ASK_LINE(a, b)		ASK_PADS(LINE_ID, "echo", "ECHO", a, b)
+#define	ASK_INPUT(name, pad)						\
+	{ .kind = IN_ID, .field = (name), .asked = (pad), .end = 1,	\
+	    .values = (const int64_t[]){ UP }, .value_count = 1 }
 
 #define	THIRTY_ONE	"0123456789012345678901234567890"
 
@@ -351,11 +391,36 @@ static const refused_t refused_alone[] = {
 	{ { ASK(OUT_ID, "led", "LED", RELEASE), ASK_PART("knob", "G6") }, 2,
 	    SMLM_RULE_REQUESTED_PIN_IN_USE, G6, 0, SMLM_HOLDER_THIS_APP, LED,
 	    NULL },
-	{ { ASK_PART("knob", "G9"), ASK(IN_ID, "key", "G9", 1) }, 2,
+	{ { ASK_PART("knob", "G9"), ASK_INPUT("key", "G9") }, 2,
 	    SMLM_RULE_REQUESTED_PIN_IN_USE, IN9, 0, SMLM_HOLDER_THIS_APP, G9,
 	    "dial: key = \"G9\": G9 is in use by this app itself (knob)" },
 	{ { ASK_PART("knob", "G3"), ASK_PART("dial", "G3") }, 2,
 	    SMLM_RULE_REQUESTED_PIN_IN_USE, G3, 0, SMLM_HOLDER_THIS_APP, G3,
+	    NULL },
+	/*
+	 * A pad that is read: one that is an output alone, two whose pulls lie
+	 * below and above the driver's, one that the board does not have, and two
+	 * that break a later rule than the pad behind them.
+	 */
+	{ { ASK_LINE("G6", "G3") }, 1,
+	    SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT, SMLM_NONE, 0, 0, SMLM_NONE,
+	    "dial: echo: this board has no input pin G6. It has: G9 G3 G4" },
+	{ { ASK_LINE("G4", "G6") }, 1, SMLM_RULE_REQUESTED_PAD_PULL_REFUSED,
+	    IN4, 0, 0, SMLM_NONE, "dial: echo = \"ECHO\": G4 cannot be its pad: "
+	    "the board does not admit the pull that the pad is read with" },
+	{ { ASK_LINE("G9", "G6") }, 1, SMLM_RULE_REQUESTED_PAD_PULL_REFUSED,
+	    IN9, 0, 0, SMLM_NONE, NULL },
+	{ { ASK_LINE("G77", "G6") }, 1,
+	    SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY, SMLM_NONE, 0, 0, SMLM_NONE,
+	    NULL },
+	{ { ASK_LINE("G6", "G5") }, 1, SMLM_RULE_REQUESTED_PAD_END_REFUSED, G5,
+	    1, 0, SMLM_NONE, NULL },
+	{ { ASK_PADS(LOOP_ID, "loop", "RING", "G4", "G6") }, 1,
+	    SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT, SMLM_NONE, 1, 0, SMLM_NONE,
+	    NULL },
+	/* Its input is another entry on the pin that the line has. */
+	{ { ASK_LINE("G3", "G6"), ASK_INPUT("key", "G3") }, 2,
+	    SMLM_RULE_REQUESTED_PIN_IN_USE, IN3, 0, SMLM_HOLDER_THIS_APP, G3,
 	    NULL },
 };
 
@@ -410,6 +475,36 @@ test_pad_outside_the_list(smlm_unit_t *unit)
 	load(unit, &h, &odd, 1, &any, SMLM_ERR_CATALOG, &r);
 	SMLM_CHECK(unit, strncmp(line_of(&r).text,
 	    "dial: knob: this board has no output pin G\\x5c3.", 48) == 0);
+	free(h.normal);
+}
+
+/*
+ * The entry by which a driver reads its pad is one that the app may name; that of a
+ * pad that is only driven is not looked for.  The driver is handed the place of the
+ * pad as an output, and holds nothing of the input.
+ */
+static void
+test_input_outside_the_list(smlm_unit_t *unit)
+{
+	const smlm_sample_need_t echo = ASK_LINE("G3", "G6");
+	static const uint32_t listed[] = { ECHO, G3, G6, IN3 };
+	smlm_policy_t some = { .entries = listed, .entry_count = 3 };
+	smlm_device_refusal_t r;
+	host_t h;
+
+	host_open(unit, &h);
+	load(unit, &h, &echo, 1, &some, SMLM_ERR_CATALOG, &r);
+	SMLM_CHECK(unit, r.rule == SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT &&
+	    r.entry == IN3 && r.value == 0);
+	SMLM_CHECK(unit, strcmp(line_of(&r).text, "dial: echo: this firmware "
+	    "does not let this app ask for G3 as an input, which its device "
+	    "reads") == 0);
+	some.entry_count = 4;
+	load(unit, &h, &echo, 1, &some, SMLM_OK, &r);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	SMLM_CHECK(unit, states[ECHO + 1].configured == 1 &&
+	    states[ECHO + 1].values[0] == G3 &&
+	    states[ECHO + 1].values[1] == G6 && states[IN3 + 1].configured == 0);
 	free(h.normal);
 }
 
@@ -483,8 +578,10 @@ test_pads_of_apps(smlm_unit_t *unit)
 	    .parameters = (const int64_t[]){ 2, (pad), 50, 4 },		\
 	    .parameter_count = PART_PARAMETERS,				\
 	    .strings = (const uint8_t *)"cdtext" }
-#define	BIND_PAIR(a, b)							\
-	{ .field = "legs", .device = TWIN, .end = 1,			\
+#define	BIND_PAIR(a, b)		BIND_PADS("legs", TWIN, a, b)
+#define	BIND_LINE(a, b)		BIND_PADS("echo", ECHO, a, b)
+#define	BIND_PADS(name, entry, a, b)					\
+	{ .field = (name), .device = (entry), .end = 1,			\
 	    .parameters = (const int64_t[]){ (a), (b) }, .parameter_count = 2 }
 
 /* Bindings that no selection may have, with the first that breaks the rule. */
@@ -504,6 +601,12 @@ test_pads_of_policy_refused(smlm_unit_t *unit)
 		{ { BIND("knob", IN9) }, 1, SMLM_RULE_BINDING_REFUSED, SPI,
 		    SMLM_NONE },
 		{ { BIND("knob", G5) }, 1, SMLM_RULE_BINDING_REFUSED, SPI,
+		    SMLM_NONE },
+		{ { BIND_LINE(G6, G3) }, 1, SMLM_RULE_BINDING_REFUSED, ECHO,
+		    SMLM_NONE },
+		{ { BIND_LINE(G4, G3) }, 1, SMLM_RULE_BINDING_REFUSED, ECHO,
+		    SMLM_NONE },
+		{ { BIND_LINE(G9, G3) }, 1, SMLM_RULE_BINDING_REFUSED, ECHO,
 		    SMLM_NONE },
 		{ { BIND("knob", G8) }, 1, SMLM_RULE_FIRMWARE_UNIT_BOUND, G8,
 		    SMLM_NONE },
@@ -568,6 +671,24 @@ test_pads_of_policy(smlm_unit_t *unit)
 	free(h.normal);
 }
 
+/* A binding of the policy reads a pad whose input no request may name. */
+static void
+test_pad_read_by_policy(smlm_unit_t *unit)
+{
+	const smlm_sample_need_t echo = ASK_LINE("G77", "G77");
+	const smlm_binding_t to_g3 = BIND_LINE(G3, G4);
+	const smlm_policy_t policy = { .bindings = &to_g3, .binding_count = 1 };
+	smlm_device_refusal_t r;
+	host_t h;
+
+	host_open(unit, &h);
+	load(unit, &h, &echo, 1, &policy, SMLM_OK, &r);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	SMLM_CHECK(unit, states[ECHO + 1].values[0] == G3 &&
+	    states[ECHO + 1].values[1] == G4);
+	free(h.normal);
+}
+
 /* -------------------------------------------------------------- the tables */
 
 /* A row that no table of kinds or board may hold refuses the engine. */
@@ -575,8 +696,11 @@ static void
 test_tables(smlm_unit_t *unit)
 {
 	enum { NO_KIND, KIND_OF_ANOTHER, NO_END, END_PAST, NARROW, NOT_A_PAD,
-	    END_OF_A_NUMBER, ENTRY_NARROW, WHOLE, CASES };
-	smlm_parameter_t pad;
+	    END_OF_A_NUMBER, ENTRY_NARROW, INPUT_OF_ANOTHER, INPUT_OF_NONE,
+	    INPUT_OF_TWO, INPUT_WITHOUT_ROWS, INPUT_OF_A_STRING, PULL_PAST,
+	    PULL_BEFORE, PULL_ALONE, INPUT_OF_A_NUMBER, PULL_OF_A_NUMBER, WHOLE,
+	    WHOLE_READ, CASES };
+	smlm_parameter_t pad, pulls[2];
 	smlm_range_t admits;
 	smlm_kind_t own[KINDS];
 	smlm_device_t device;
@@ -591,6 +715,15 @@ test_tables(smlm_unit_t *unit)
 		memcpy(own, kinds, sizeof(own));
 		pad = (smlm_parameter_t){ PAD(HIGH) };
 		pad.pad = &own[OUT];
+		pulls[0] = pulls[1] = input_parameters[0];
+		own[IN].parameters = pulls;
+		own[LINE] = own[LOOP] = own[OUT];
+		own[LINE].identification[0]--;
+		own[LOOP].identification[1]++;
+		if (i >= INPUT_OF_ANOTHER && i != WHOLE) {
+			pad.input = &own[IN];
+			pad.pull = UP;
+		}
 		admits = (smlm_range_t){ 0, UINT32_MAX };
 		own[PART] = own[OUT];
 		own[PART].identification[0]++;
@@ -611,18 +744,45 @@ test_tables(smlm_unit_t *unit)
 			pad.pad = NULL;
 			break;
 		case ENTRY_NARROW: admits.least = 1; break;
+		case INPUT_OF_ANOTHER: pad.input = &kinds[IN]; break;
+		case INPUT_OF_NONE: pad.input = &own[OUT]; break;
+		case INPUT_OF_TWO: own[IN].parameter_count = 2; break;
+		case INPUT_WITHOUT_ROWS:
+			/* A kind that is judged behind the one of the pad. */
+			pad.input = &own[LINE];
+			own[LINE].parameter_count = 1;
+			break;
+		case INPUT_OF_A_STRING:
+			pulls[0].sort = SMLM_SORT_STRING;
+			break;
+		case PULL_PAST: pad.pull = UP + 1; break;
+		case PULL_BEFORE:
+			pulls[0].least = NONE;
+			pad.pull = DOWN;
+			break;
+		case PULL_ALONE: pad.input = NULL; break;
+		case INPUT_OF_A_NUMBER:
+		case PULL_OF_A_NUMBER:
+			pad = (smlm_parameter_t){ .greatest = UINT32_MAX };
+			if (i == INPUT_OF_A_NUMBER)
+				pad.input = &own[IN];
+			else
+				pad.pull = UP;
+			break;
 		}
 		SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg),
-		    i == WHOLE ? SMLM_OK : SMLM_ERR_CONFIG);
+		    i == WHOLE || i == WHOLE_READ ? SMLM_OK : SMLM_ERR_CONFIG);
 	}
 }
 
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_pads_refused),
 	SMLM_UNIT_CASE(test_pad_outside_the_list),
+	SMLM_UNIT_CASE(test_input_outside_the_list),
 	SMLM_UNIT_CASE(test_pads_of_apps),
 	SMLM_UNIT_CASE(test_pads_of_policy_refused),
 	SMLM_UNIT_CASE(test_pads_of_policy),
+	SMLM_UNIT_CASE(test_pad_read_by_policy),
 	SMLM_UNIT_CASE(test_tables),
 };
 

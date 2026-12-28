@@ -18,13 +18,14 @@ type operation = {
     type of one word; one of a closed list of words, in the declaration's order;
     a string of [least] to [greatest] bytes; or a pad of the board, a device of
     [pad_kind] beside the device's own, which the driver leaves at the end policy
-    [left_at] of that kind. *)
+    [left_at] of that kind, and which it also reads where a [pull] is stated, one
+    of the words of [pull_parameter] of [input_kind]. *)
 type values =
   | Flag
   | Integers of { integer : Types.integer; least : int; greatest : int }
   | Words of string list
   | Bytes of { least : int; greatest : int }
-  | Pad of { left_at : string }
+  | Pad of { left_at : string; pull : string option }
 
 (** A parameter of a kind, and the number of the value that a build states where
     a program's project file states none: a flag's is 0 or 1, and a word's its
@@ -35,6 +36,11 @@ val is_string : parameter -> bool
 
 (** The kind of the devices that a pad is one of. *)
 val pad_kind : string
+
+(** The kind by whose devices a pad is read, and its parameter for the pull. *)
+val input_kind : string
+
+val pull_parameter : string
 
 (** A kind.  [setting] says that a need of it may be a setting: a device that an
     app configures and that no process of it holds. *)

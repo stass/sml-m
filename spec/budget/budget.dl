@@ -115,7 +115,7 @@ load_phase(id: :bindings, rank: 8).
 # `requested_end_refused` here;
 # `forms_differ` and `address_on_route` are the outcomes of the binding
 # decision, which `route_forms_differ` checks at build for the first.
-relation load_rule(rule: symbol, phase: load_phase, rank: 1..38)
+relation load_rule(rule: symbol, phase: load_phase, rank: 1..40)
   lone per rule, lone per rank.
 load_rule(rule: :call_state, phase: :call, rank: 1).
 load_rule(rule: :selection_exceeds_app_slots, phase: :selection, rank: 2).
@@ -144,17 +144,19 @@ load_rule(rule: :requested_value_refused, phase: :policy, rank: 24).
 load_rule(rule: :requested_pad_finds_no_entry, phase: :policy, rank: 25).
 load_rule(rule: :requested_end_refused, phase: :policy, rank: 26).
 load_rule(rule: :requested_pad_end_refused, phase: :policy, rank: 27).
-load_rule(rule: :firmware_unit_requested, phase: :policy, rank: 28).
-load_rule(rule: :requested_pin_in_use, phase: :policy, rank: 29).
-load_rule(rule: :requested_places_taken, phase: :policy, rank: 30).
-load_rule(rule: :requested_identity_in_use, phase: :policy, rank: 31).
-load_rule(rule: :requested_whole_has_other_values, phase: :policy, rank: 32).
-load_rule(rule: :unit_check_refused, phase: :policy, rank: 33).
-load_rule(rule: :process_block_too_large, phase: :capacity, rank: 34).
-load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 35).
-load_rule(rule: :binding_target_unknown, phase: :bindings, rank: 36).
-load_rule(rule: :address_on_route, phase: :bindings, rank: 37).
-load_rule(rule: :forms_differ, phase: :bindings, rank: 38).
+load_rule(rule: :requested_pad_finds_no_input, phase: :policy, rank: 28).
+load_rule(rule: :requested_pad_pull_refused, phase: :policy, rank: 29).
+load_rule(rule: :firmware_unit_requested, phase: :policy, rank: 30).
+load_rule(rule: :requested_pin_in_use, phase: :policy, rank: 31).
+load_rule(rule: :requested_places_taken, phase: :policy, rank: 32).
+load_rule(rule: :requested_identity_in_use, phase: :policy, rank: 33).
+load_rule(rule: :requested_whole_has_other_values, phase: :policy, rank: 34).
+load_rule(rule: :unit_check_refused, phase: :policy, rank: 35).
+load_rule(rule: :process_block_too_large, phase: :capacity, rank: 36).
+load_rule(rule: :capacity_exceeded, phase: :capacity, rank: 37).
+load_rule(rule: :binding_target_unknown, phase: :bindings, rank: 38).
+load_rule(rule: :address_on_route, phase: :bindings, rank: 39).
+load_rule(rule: :forms_differ, phase: :bindings, rank: 40).
 
 # The engine-wide reservations the board states in bytes.
 relation reservation_kind(id: symbol).
@@ -327,6 +329,16 @@ relation kind_pad(kind: device_kind, parameter: 0..255, of: device_kind,
 
 # An end policy that an entry admits, stated for the entries that a pad can be.
 relation entry_end(entry: board_entry, end: symbol).
+
+# A pad that the driver also reads: the kind whose entry of the pad's name says
+# what the board lets be read there, and the pull of that kind that the driver
+# reads the pad with.
+relation kind_read(kind: device_kind, parameter: 0..255, of: device_kind,
+                   pull: symbol)
+  lone per (kind, parameter), in kind_pad(kind, parameter).
+
+# A pull that an entry admits, stated for the entries that a pad can be read by.
+relation entry_pull(entry: board_entry, pull: symbol).
 
 # A unit whose devices must also fit together: the board names a check for it.
 relation checked_unit(unit: board_unit).
@@ -710,7 +722,8 @@ value_refused(need: d, by: x, parameter: p) if
 # A pad is stated for each parameter that names one and for no other. A request
 # states a name that keeps its grammar. A binding of policy states an entry of
 # the kind that the parameter takes, which admits the end that the driver leaves
-# the pad at.
+# the pad at; and where the driver reads the pad, the board has an entry of the
+# pad's name that admits the pull.
 value_refused(need: d, by: :request, parameter: p) if
   stated_entry(need: d, by: :request, entry: e), board_entry(id: e, kind: k), kind_pad(kind: k, parameter: p),
   not requested_pad(need: d, parameter: p).
@@ -724,6 +737,9 @@ value_refused(need: d, by: :policy, parameter: p) if
   not policy_pad(need: d, parameter: p).
 value_refused(need: d, by: :policy, parameter: p) if
   bound_pad(need: d, parameter: p), not policy_pad(need: d, parameter: p).
+value_refused(need: d, by: :policy, parameter: p) if
+  policy_pad(need: d, parameter: p), stated_entry(need: d, by: :policy, entry: e),
+  board_entry(id: e, kind: k), kind_read(kind: k, parameter: p), not policy_input(need: d, parameter: p).
 
 # The pads that policy's bindings hold from the beginning, as their units.
 relation policy_pad(need: need, parameter: 0..255, unit: board_unit)
@@ -732,6 +748,14 @@ policy_pad(need: d, parameter: p, unit: u) if
   bound_pad(need: d, parameter: p, entry: q), stated_entry(need: d, by: :policy, entry: e),
   board_entry(id: e, kind: k), kind_pad(kind: k, parameter: p, of: o, end: x),
   board_entry(id: q, kind: o, unit: u), entry_end(entry: q, end: x).
+
+# Those of them that their drivers may read, whatever the app may name.
+relation policy_input(need: need, parameter: 0..255).
+policy_input(need: d, parameter: p) if
+  bound_pad(need: d, parameter: p, entry: q), board_entry(id: q, name: s),
+  stated_entry(need: d, by: :policy, entry: e), board_entry(id: e, kind: k),
+  kind_read(kind: k, parameter: p, of: o, pull: x), board_entry(id: i, name: s, kind: o),
+  entry_pull(entry: i, pull: x).
 
 forbid bound_value_refused if value_refused(need: d, by: :policy, parameter: p).
 
@@ -862,6 +886,16 @@ pad_found(step: k, parameter: p, entry: e, unit: u) if
   kind_pad(kind: t, parameter: p, of: o), board_entry(id: e, name: s, kind: o, unit: u),
   device_choice(app: a, entry: e).
 
+# The entry by which the driver reads such a pad: the one of the pad's own name,
+# which the app must be able to name as well.
+relation input_found(step: integer, parameter: 0..255, entry: board_entry)
+  lone per (step, parameter).
+input_found(step: k, parameter: p, entry: i) if
+  pad_found(step: k, parameter: p, entry: e), board_entry(id: e, name: s),
+  request_step(step: k, need: d), need(id: d, app: a, kind: t),
+  kind_read(kind: t, parameter: p, of: o), board_entry(id: i, name: s, kind: o),
+  device_choice(app: a, entry: i).
+
 # All that a request would take.
 relation request_takes(step: integer, unit: board_unit, as: taken_as).
 request_takes(step: k, unit: u, as: :unit) if requested(step: k, unit: u).
@@ -876,10 +910,10 @@ requested_identity(step: k, unit: u, value: v) if
 
 # The rules a need breaks whatever earlier requests took: it has no request,
 # its request finds no entry or states a value that the entry does not admit, a
-# pad that it names is no entry or does not admit the end that the driver leaves
-# it at, or what it asks is the firmware's, is in its own way or conflicts with a
-# unit, a pad, an identity or the values of a whole that the record holds from its
-# beginning.
+# pad that it names is no entry, does not admit the end that the driver leaves
+# it at, or is not to be read as the driver reads it, or what it asks is the
+# firmware's, is in its own way or conflicts with a unit, a pad, an identity or
+# the values of a whole that the record holds from its beginning.
 relation request_barred(step: integer, rule: load_rule).
 request_barred(step: k, rule: :need_unbound) if
   request_step(step: k, need: d), not request(need: d).
@@ -894,6 +928,12 @@ request_barred(step: k, rule: :requested_pad_finds_no_entry) if
 request_barred(step: k, rule: :requested_pad_end_refused) if
   pad_found(step: k, parameter: p, entry: e), requested(step: k, entry: f), board_entry(id: f, kind: t),
   kind_pad(kind: t, parameter: p, end: x), not entry_end(entry: e, end: x).
+request_barred(step: k, rule: :requested_pad_finds_no_input) if
+  pad_found(step: k, parameter: p), requested(step: k, entry: f), board_entry(id: f, kind: t),
+  kind_read(kind: t, parameter: p), not input_found(step: k, parameter: p).
+request_barred(step: k, rule: :requested_pad_pull_refused) if
+  input_found(step: k, parameter: p, entry: i), requested(step: k, entry: f), board_entry(id: f, kind: t),
+  kind_read(kind: t, parameter: p, pull: x), not entry_pull(entry: i, pull: x).
 request_barred(step: k, rule: :firmware_unit_requested) if
   request_takes(step: k, unit: u), firmware_has(unit: u).
 request_barred(step: k, rule: :requested_pin_in_use) if

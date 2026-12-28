@@ -40,6 +40,8 @@ static bool	board_whole(const smlm_config_t *cfg,
 static bool	device_whole(const smlm_config_t *cfg,
     const smlm_device_t *device);
 static bool	kind_whole(const smlm_config_t *cfg, const smlm_kind_t *kind);
+static bool	input_whole(const smlm_config_t *cfg,
+    const smlm_parameter_t *parameter);
 static bool	name_whole(const char *name);
 static bool	offer_whole(const smlm_device_t *device);
 static bool	kind_of(const smlm_config_t *cfg, const smlm_kind_t *kind);
@@ -98,6 +100,24 @@ kind_whole(const smlm_config_t *cfg, const smlm_kind_t *kind)
 }
 
 /*
+ * Whether a pad is one that its driver does not read, or states a kind whose one
+ * parameter has its pull among its values.
+ */
+static bool
+input_whole(const smlm_config_t *cfg, const smlm_parameter_t *parameter)
+{
+	const smlm_kind_t *input = parameter->input;
+
+	if (input == NULL)
+		return (parameter->pull == 0);
+	return (kind_of(cfg, input) && input->parameter_count == 1 &&
+	    input->parameters != NULL &&
+	    input->parameters[0].sort == SMLM_SORT_NUMBER &&
+	    parameter->pull >= input->parameters[0].least &&
+	    parameter->pull <= input->parameters[0].greatest);
+}
+
+/*
  * A number fits 32 bits, as a request's does, whose high half says which values
  * are strings, and the length of a string the bound of every declaration.
  */
@@ -109,8 +129,10 @@ parameter_whole(const smlm_config_t *cfg, const smlm_parameter_t *parameter)
 	if (parameter->sort == SMLM_SORT_PAD)
 		return (least == 0 && greatest == UINT32_MAX &&
 		    kind_of(cfg, parameter->pad) && parameter->pad_end != 0 &&
-		    parameter->pad_end <= parameter->pad->end_count);
-	if (parameter->pad != NULL || parameter->pad_end != 0 || least > greatest)
+		    parameter->pad_end <= parameter->pad->end_count &&
+		    input_whole(cfg, parameter));
+	if (parameter->pad != NULL || parameter->pad_end != 0 ||
+	    parameter->input != NULL || parameter->pull != 0 || least > greatest)
 		return (false);
 	if (parameter->sort == SMLM_SORT_STRING)
 		return (least >= 0 && greatest <= SMLM_STRING_BYTES_MAX);

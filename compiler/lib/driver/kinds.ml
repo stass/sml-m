@@ -7,17 +7,38 @@ let same_identification structures =
     (fun { Kind.identification; _ } -> identification)
     (List.concat_map (fun { Kind.kinds; _ } -> kinds) structures)
 
-(* A pad that is left at no end of the kind of pads, with that kind's ends. *)
-let unknown_end structures =
+(* Why a pad is refused that is left at no end of the kind of pads, or read with no
+   pull of the kind of inputs. *)
+let refused_pad structures =
   let kinds = List.concat_map (fun { Kind.kinds; _ } -> kinds) structures in
+  let named kind = List.find_opt (fun { Kind.name; _ } -> String.equal name kind) kinds in
   let ends =
-    match List.find_opt (fun { Kind.name; _ } -> String.equal name Device_kind.pad_kind) kinds with
+    match named Kind.pad_kind with
     | Some { ends; _ } -> ends
     | None -> []
   in
+  (* The pull is the one parameter of an input, which the engine holds a table to. *)
+  let pulls =
+    match named Kind.input_kind with
+    | Some { parameters = [ { parameter; values; _ } ]; _ }
+      when String.equal parameter Kind.pull_parameter -> (
+      match values with
+      | Words words -> words
+      | Flag | Integers _ | Bytes _ | Pad _ -> [])
+    | Some _ | None -> []
+  in
   let of_parameter kind ({ parameter; values; _ } : Kind.parameter) =
+    let refused how whose words =
+      Some
+        (Printf.sprintf "the kind %s: its pad %s is %s of %s: %s" kind parameter how whose
+           (String.concat ", " words))
+    in
     match values with
-    | Pad { left_at } when not (List.mem left_at ends) -> Some (kind, parameter, left_at, ends)
+    | Pad { left_at; _ } when not (List.mem left_at ends) ->
+      refused (Printf.sprintf "left at %s, which is none of the ends" left_at) Kind.pad_kind ends
+    | Pad { pull = Some pull; _ } when not (List.mem pull pulls) ->
+      refused (Printf.sprintf "read with the pull %s, which is none of those" pull) Kind.input_kind
+        pulls
     | Pad _ | Flag | Integers _ | Words _ | Bytes _ -> None
   in
   List.find_map
@@ -74,15 +95,12 @@ let with_product files =
   match List.fold_left add (taken, release) files with
   | exception Refused reason -> Error reason
   | _, structures -> (
-    match (same_identification structures, unknown_end structures) with
+    match (same_identification structures, refused_pad structures) with
     | Some (a, b), _ ->
       Error
         (Printf.sprintf "the kinds %s and %s have one identification" a.name
            b.name)
-    | None, Some (kind, parameter, left_at, ends) ->
-      Error
-        (Printf.sprintf "the kind %s: its pad %s is left at %s, which is none of the ends of %s: %s"
-           kind parameter left_at Device_kind.pad_kind (String.concat ", " ends))
+    | None, Some reason -> Error reason
     | None, None ->
       let compared a b = String.compare a.Kind.structure b.Kind.structure in
       Ok (List.sort compared structures))

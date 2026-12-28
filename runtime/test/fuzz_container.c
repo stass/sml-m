@@ -22,6 +22,8 @@
  *   - a refused load leaves the engine's tables as they were;
  *   - each pin of the board has one holder, whether a device has it for its entry
  *     or for a pad, and a pad is an output pin that admits the end of a pad;
+ *   - a pad that is read has an entry as an input that admits the pull and that
+ *     the policy lets a request name;
  *   - no byte of the image is written, whatever its process does.
  */
 
@@ -81,13 +83,16 @@ static uint32_t held;
 /* The sum of the strings' bytes, so that each is read. */
 static volatile uint32_t seen;
 /* The unit of each pin of the board, its driver's state. */
-static uint32_t pin_units[] = { 0, 1, 2, 7, 8, 9 };
+static uint32_t pin_units[] = { 0, 1, 2, 7, 8, 9, 11, 12, 13 };
 
 static void	hold(uint32_t number);
 static void	configure_pin(void *state, smlm_ready_t *ready, void *storage,
     const int64_t values[], const uint8_t strings[], uint32_t end);
 static void	configure_part(void *state, smlm_ready_t *ready, void *storage,
     const int64_t values[], const uint8_t strings[], uint32_t end);
+static void	configure_line(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end);
+static void	take_pad(int64_t pad);
 
 static smlm_device_call_t *const calls[BUS_OPERATIONS] = { operate, operate,
     operate, operate, operate, operate };
@@ -116,7 +121,9 @@ check_notes(const smlm_unit_bindings_t *bindings, uint32_t *index)
 /*
  * A pin, one that is a line of the bus, the firmware's, the bus twice, and
  * notes; a part twice, a pin that is a line of these, the first pin under
- * another name, and one more.
+ * another name, and one more; a line; and three of the pins as inputs, of which the
+ * second has a lower pull alone and the last is one that not every policy lets a
+ * request name.
  */
 #define	DEVICE(row, printed, on, admitted)				\
 	SAMPLE_DEVICE(row, printed, calls, configure, reset, &state, admitted), \
@@ -125,7 +132,14 @@ check_notes(const smlm_unit_bindings_t *bindings, uint32_t *index)
 	SAMPLE_DEVICE(PIN, printed, calls, configure_pin, reset,	\
 	    &pin_units[(at)], admitted)
 
+#define	INPUT_PIN(printed, at, pulls)					\
+	SAMPLE_DEVICE(INPUT, printed, calls, configure_pin, reset,	\
+	    &pin_units[(at)], 1), .admits = (pulls), .places = 1
+
 static const smlm_range_t part_admits[] = { { 0, 4 }, { 0, UINT32_MAX } };
+static const smlm_range_t line_admits[] = { { 0, UINT32_MAX } };
+static const smlm_range_t every_pull[] = { { 0, PULL_MOST } };
+static const smlm_range_t lower_pull[] = { { 0, LINE_PULL - 1 } };
 static const smlm_device_t devices[] = {
 	{ OUTPUT("D7", 0, 4), .unit = 0, .places = 1 },
 	{ OUTPUT("D2", 1, 2), .unit = 1, .places = 1 },
@@ -138,8 +152,19 @@ static const smlm_device_t devices[] = {
 	    .admits = part_admits, .unit = 6, .places = 2 },
 	{ OUTPUT("D4", 3, 4), .unit = 7, .places = 1 },
 	{ OUTPUT("LED", 4, 4), .unit = 8, .places = 1 },
-	{ OUTPUT("D5", 5, 4), .unit = 9, .places = 1 } };
+	{ OUTPUT("D5", 5, 4), .unit = 9, .places = 1 },
+	{ SAMPLE_DEVICE(LINE, "LINE", calls, configure_line, reset, &state, 1),
+	    .admits = line_admits, .unit = 10, .places = 2 },
+	{ INPUT_PIN("D7", 6, every_pull), .unit = 11 },
+	{ INPUT_PIN("D5", 7, lower_pull), .unit = 12 },
+	{ INPUT_PIN("LED", 8, every_pull), .unit = 13 } };
 #define	DEVICES		(sizeof(devices) / sizeof(devices[0]))
+/* What a policy lets a request name: all of them, or all but the last. */
+static const uint32_t named[DEVICES - 1] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+	11, 12 };
+#define	NAMED		(sizeof(named) / sizeof(named[0]))
+/* How many of the first entries the policy of the load at hand has so. */
+static size_t reachable;
 static const uint16_t pins[] = { 0, 1, 2, 3, 4, 5 };
 static const smlm_unit_t units[] = {
 	{ .pins = &pins[0], .pin_count = 1 },
@@ -151,7 +176,11 @@ static const smlm_unit_t units[] = {
 	{ .pins = &pins[4], .pin_count = 1 },
 	{ .pins = &pins[4], .pin_count = 1 },
 	{ .pins = &pins[0], .pin_count = 1 },
-	{ .pins = &pins[5], .pin_count = 1 } };
+	{ .pins = &pins[5], .pin_count = 1 },
+	{ .pins = NULL },
+	{ .pins = &pins[0], .pin_count = 1 },
+	{ .pins = &pins[5], .pin_count = 1 },
+	{ .pins = &pins[0], .pin_count = 1 } };
 static const smlm_board_t board = { .devices = devices, .units = units,
     .device_count = DEVICES,
     .unit_count = sizeof(units) / sizeof(units[0]), .pin_count = 6 };
@@ -179,25 +208,56 @@ configure_pin(void *of, smlm_ready_t *ready SMLM_UNUSED,
 	hold(*(const uint32_t *)of);
 }
 
+/* Takes the pad that a device is handed, an output that admits its end. */
+static void
+take_pad(int64_t pad)
+{
+	uint32_t i = 0;
+
+	if (pad < 0 || pad >= (int64_t)DEVICES ||
+	    devices[pad].kind != &sample_kinds[PIN])
+		abort();
+	while (i < devices[pad].end_count && devices[pad].ends[i] != PART_PAD_END)
+		i++;
+	if (i == devices[pad].end_count)
+		abort();
+	hold(devices[pad].unit);
+}
+
+/* The pad of a line is the output of an input that a request may name. */
+static void
+configure_line(void *of SMLM_UNUSED, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[],
+    const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
+{
+	const smlm_device_t *input;
+	bool readable = false;
+
+	take_pad(values[0]);
+	for (size_t i = 0; i < reachable; i++) {
+		input = &devices[i];
+		readable |= input->kind == &sample_kinds[INPUT] &&
+		    strcmp(input->name, devices[values[0]].name) == 0 &&
+		    input->admits[0].least <= LINE_PULL &&
+		    input->admits[0].greatest >= LINE_PULL;
+	}
+	if (!readable)
+		abort();
+}
+
 /* Two parts share the line of their bus, which no pad may have. */
 static void
 configure_part(void *of SMLM_UNUSED, smlm_ready_t *ready SMLM_UNUSED,
     void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
     uint32_t end SMLM_UNUSED)
 {
-	const int64_t pad = values[1];
-	uint32_t i = 0;
-
-	if (values[0] > 4 || pad < 0 || pad >= (int64_t)DEVICES ||
-	    devices[pad].kind != &sample_kinds[PIN] || devices[pad].unit == 7)
+	if (values[0] > 4)
 		abort();
 	for (int64_t at = 0; at < values[0]; at++)
 		seen += strings[at];
-	while (i < devices[pad].end_count && devices[pad].ends[i] != PART_PAD_END)
-		i++;
-	if (i == devices[pad].end_count)
+	take_pad(values[1]);
+	if (devices[values[1]].unit == 7)
 		abort();
-	hold(devices[pad].unit);
 }
 
 static uint64_t
@@ -238,7 +298,10 @@ check_load(const uint8_t *data, size_t size)
 	const smlm_config_t cfg = { .apps = 1, .fast_bytes = FAST_SHARE,
 	    .normal_bytes = NORMAL_SHARE, .kinds = sample_kinds,
 	    .kind_count = SAMPLE_KINDS, .board = &board };
-	const smlm_policy_t policy = { .entry_count = SMLM_EVERY_ENTRY };
+	/* The CRC that the input states is replaced, so it is free to choose. */
+	const bool every = (data[SMLM_IMAGE_HEADER_CRC32_OFFSET] & 1) != 0;
+	const smlm_policy_t policy = { .entries = every ? NULL : named,
+	    .entry_count = every ? SMLM_EVERY_ENTRY : NAMED };
 	uint64_t clock = 0, wake;
 	const smlm_port_t port = { .ctx = &clock, .now = now,
 	    .alarm = alarm_none, .tick_hz = 1000000 };
@@ -258,6 +321,7 @@ check_load(const uint8_t *data, size_t size)
 		abort();
 	tables = malloc(layout.tables_end);
 	held = 0;
+	reachable = every ? DEVICES : NAMED;
 	if (bytes == NULL || copy == NULL || fast == NULL || normal == NULL ||
 	    tables == NULL)
 		abort();

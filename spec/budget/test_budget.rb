@@ -116,6 +116,19 @@ class BudgetTest < Minitest::Test
 
   def self.asks_pad(name) = [[:add, PADS], [:add, PART], [:add, %(requested_pad(need: :logger_dial, parameter: 2, name: "#{name}").)]]
   def self.binds_pad(entry) = [[:add, PADS], [:add, BOUND_PART], [:add, "bound_pad(need: :logger_dial, parameter: 2, entry: :#{entry})."]]
+  # The part's driver also reads its pad, by an input pin with a pull up; and D9 as
+  # an input that admits these pulls.
+  READ = [:add, %(kind_read(kind: "Spi.device", parameter: 2, of: "Pin.input", pull: :up).)].freeze
+  def self.d9_admits(*pulls)
+    [:add, <<~FACTS]
+      board_unit(id: :d9_in, firmware: :false).
+      unit_pin(unit: :d9_in, pin: :d9).
+      board_entry(id: :d9_in, name: "D9", kind: "Pin.input", unit: :d9_in, places: 1).
+      #{pulls.map { "entry_pull(entry: :d9_in, pull: :#{_1})." }.join("\n")}
+    FACTS
+  end
+
+  D9_LISTED = [:add, "device_choice(app: :logger, entry: :d9_in)."].freeze
   def self.dial_refused(rule) = [[:required_app_device_refused, { a: :logger, n: 2, d: :logger_dial, x: rule }]]
 
   # The broken cases. Each is the manifest example with the edit given here,
@@ -470,6 +483,19 @@ class BudgetTest < Minitest::Test
       edit: asks_pad("D9") + [[:add, %(requested_pad(need: :logger_dial, parameter: 1, name: "D10").)]],
       findings: dial_refused(:requested_value_refused)
     },
+    # A pad that the driver reads too: one that the board lists as an output alone,
+    # one whose entry as an input policy does not let the app name, and one whose
+    # input does not admit the pull.
+    "requested_pad_finds_no_input" => {
+      edit: asks_pad("D9") + [READ], findings: dial_refused(:requested_pad_finds_no_input)
+    },
+    "requested_pad_input_outside_the_list" => {
+      edit: asks_pad("D9") + [READ, d9_admits(:up)], findings: dial_refused(:requested_pad_finds_no_input)
+    },
+    "requested_pad_pull_refused" => {
+      edit: asks_pad("D9") + [READ, d9_admits(:none, :down), D9_LISTED],
+      findings: dial_refused(:requested_pad_pull_refused)
+    },
     # A pad of the firmware's; one that another app's pin holds, under that name
     # and its other one; one that a pin of the same app holds; a pad of the bus
     # itself; and one pad for two parameters.
@@ -531,6 +557,15 @@ class BudgetTest < Minitest::Test
     "bound_pad_of_no_parameter" => {
       edit: binds_pad("d9_out") + [[:add, "bound_pad(need: :logger_dial, parameter: 1, entry: :d4_out)."]],
       findings: [[:bound_value_refused, { d: :logger_dial, p: 1 }]]
+    },
+    # A pad that the driver reads and the board has not as an input, or not with
+    # the pull.
+    "bound_pad_without_input" => {
+      edit: binds_pad("d9_out") + [READ], findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
+    },
+    "bound_pad_pull_refused" => {
+      edit: binds_pad("d9_out") + [READ, d9_admits(:none, :down)],
+      findings: [[:bound_value_refused, { d: :logger_dial, p: 2 }]]
     },
     # What policy binds, against the firmware's, a pin that it binds as well, and
     # another pad, of another part and of the same one.
@@ -940,7 +975,8 @@ class BudgetTest < Minitest::Test
   OUTCOMES = %i[required_app_does_not_fit required_app_device_refused optional_app_device_refused].freeze
   NEED_RULES = %i[
     setting_not_admitted need_unbound request_finds_no_entry row_finds_no_room requested_value_refused
-    requested_pad_finds_no_entry requested_pad_end_refused firmware_unit_requested
+    requested_pad_finds_no_entry requested_pad_end_refused requested_pad_finds_no_input
+    requested_pad_pull_refused firmware_unit_requested
     requested_pin_in_use requested_places_taken requested_identity_in_use requested_whole_has_other_values
     unit_check_refused
   ].freeze
@@ -1020,6 +1056,28 @@ class BudgetTest < Minitest::Test
     [self.class.asks_pad("D9"), self.class.binds_pad("d9_out")].each do |steps|
       assert_equal admits(:logger, :sensor), edited_findings(*steps)
     end
+  end
+
+  # So is one that the driver reads too, where the board admits its pull there; a
+  # binding of policy needs no leave of the app's to name the input.
+  def test_a_free_pad_that_is_read_is_taken
+    reads = [READ, self.class.d9_admits(:none, :up)]
+    [[*self.class.asks_pad("D9"), *reads, D9_LISTED], [*self.class.binds_pad("d9_out"), *reads]].each do |steps|
+      assert_equal admits(:logger, :sensor), edited_findings(*steps)
+    end
+  end
+
+  # Of several rules that the pads of a request break, the first in the one order: an
+  # end that is refused comes before an input that is missing.
+  def test_an_end_is_refused_before_an_input
+    refused = { a: :logger, n: 2, d: :logger_dial }
+    assert_equal [[:required_app_device_refused, { **refused, x: :requested_pad_end_refused }],
+                  [:required_app_device_refused, { **refused, x: :requested_pad_finds_no_input }], *admits(:sensor)],
+                 edited_findings(*self.class.asks_pad("D10"), READ)
+    ranks = database("manifest_example").check!.rows(:load_rule).to_h { [_1.rule, _1.rank] }
+    order = %i[requested_pad_finds_no_entry requested_end_refused requested_pad_end_refused requested_pad_finds_no_input
+               requested_pad_pull_refused firmware_unit_requested]
+    assert_equal order, order.sort_by { ranks.fetch(_1) }
   end
 
   # A pad that policy bound stays taken though its app is left out, and one that a

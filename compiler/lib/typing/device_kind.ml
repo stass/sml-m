@@ -18,7 +18,7 @@ type values =
   | Integers of { integer : Types.integer; least : int; greatest : int }
   | Words of string list
   | Bytes of { least : int; greatest : int }
-  | Pad of { left_at : string }
+  | Pad of { left_at : string; pull : string option }
 
 type parameter = { parameter : string; values : values; default : int option }
 
@@ -26,6 +26,8 @@ let is_string { values; _ } =
   match values with Bytes _ -> true | Flag | Integers _ | Words _ | Pad _ -> false
 
 let pad_kind = "Pin.output"
+let input_kind = "Pin.input"
+let pull_parameter = "pull"
 
 type t = {
   name : string;

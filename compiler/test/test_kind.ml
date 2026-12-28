@@ -105,7 +105,10 @@ let canonical_form () =
     (string = { parameter = "address"; values = Bytes { least = 1; greatest = 16 }; default = None });
   let pad = List.hd (only_kind (selected_bus ())).parameters in
   Alcotest.(check bool) "a pad" true
-    (pad = { parameter = "address"; values = Pad { left_at = "high" }; default = None });
+    (pad = { parameter = "address"; values = Pad { left_at = "high"; pull = None }; default = None });
+  let pulled = List.hd (only_kind (selected_bus ~says:"end = \"low\", pull = \"up\"" ())).parameters in
+  Alcotest.(check bool) "a pad that is read" true
+    (pulled.values = Pad { left_at = "low"; pull = Some "up" });
   let kind = only_kind (swapped "[kind.device]\n" "[kind.device]\nsetting = true\n") in
   Alcotest.(check bool) "a setting" true (kind = { (only_kind bus) with setting = true });
   Alcotest.(check bool) "the Basis's own" true
@@ -207,6 +210,8 @@ let what_identifies () =
     (List.length (List.sort_uniq compare identifications));
   Alcotest.(check string) "the end that a pad is left at" (only_kind (selected_bus ())).identification
     (only_kind (selected_bus ~says:"end = \"low\"" ())).identification;
+  Alcotest.(check string) "that a pad is read" (only_kind (selected_bus ())).identification
+    (only_kind (selected_bus ~says:"end = \"high\", pull = \"up\"" ())).identification;
   Alcotest.(check string) "a string's length" (only_kind (named_bus ())).identification
     (only_kind (named_bus ~range:"least = 0, greatest = 255" ())).identification
 
@@ -289,6 +294,17 @@ let refusals =
     (swapped "\"u8\", least = 8, greatest = 0x77" "\"Pad\", end = \"high\"",
      "k.toml:7:13: [kind.device.parameters.address] type: Pad is none of the types bool, i8, i16, i32, \
       i64, u8, u16, u32, u64, bytes, pad");
+    (selected_bus ~says:"pull = \"up\"" (),
+     "k.toml:7:1: [kind.device.parameters.address] has no key end, which has no default");
+    (selected_bus ~says:"end = \"high\", pull = true" (),
+     "k.toml:7:41: [kind.device.parameters.address] pull is not a string");
+    (selected_bus ~says:"end = \"high\", pull = \"1k\"" (),
+     "k.toml:7:41: [kind.device.parameters.address] pull: 1k is no name: at most 32 letters, digits and _ from \
+      a letter on");
+    (swapped "\"up\"], default" "\"up\"], pull = \"up\", default",
+     "k.toml:8:34: [kind.device.parameters.pull] pull: a closed list of words has none");
+    (swapped "type = \"u8\", least" "type = \"u8\", pull = \"up\", least",
+     "k.toml:7:26: [kind.device.parameters.address] pull: a parameter that names no pad has none");
     (swapped "\"up\"], default" "\"up\"], end = \"high\", default",
      "k.toml:8:34: [kind.device.parameters.pull] end: a closed list of words has none");
     (swapped "type = \"u8\", least" "type = \"u8\", end = \"high\", least",
@@ -437,9 +453,9 @@ let hostile_names () =
   Alcotest.(check int) "the longest name" 1
     (List.length (read (swapped "\"abort\"" ("\"" ^ String.make 32 'a' ^ "\""))).kinds)
 
-let pads_ends () =
-  let refusal word =
-    let text = selected_bus ~says:(Printf.sprintf "end = \"%s\"" word) () in
+let pads_words () =
+  let refusal ?(pull = "") word =
+    let text = selected_bus ~says:(Printf.sprintf "end = \"%s\"%s" word pull) () in
     match Kinds.with_product [ ("bus.toml", text) ] with
     | Ok _ -> None
     | Error reason -> Some reason
@@ -450,7 +466,13 @@ let pads_ends () =
     (Some
        "the kind Bus.device: its pad address is left at cancel, which is none of the ends of \
         Pin.output: high, hold, low, release")
-    (refusal "cancel")
+    (refusal "cancel");
+  check "a pull of an input pin" None (refusal ~pull:", pull = \"none\"" "low");
+  check "a pull of no input pin"
+    (Some
+       "the kind Bus.device: its pad address is read with the pull sideways, which is none of those \
+        of Pin.input: down, none, up")
+    (refusal ~pull:", pull = \"sideways\"" "low")
 
 let of_a_build () =
   let names files =
@@ -533,6 +555,6 @@ let () =
           Alcotest.test_case "refusals" `Quick refused;
           Alcotest.test_case "hostile names" `Quick hostile_names;
           Alcotest.test_case "the kinds of a build" `Quick of_a_build;
-          Alcotest.test_case "the end that a pad is left at" `Quick pads_ends;
+          Alcotest.test_case "the end and the pull of a pad" `Quick pads_words;
           Alcotest.test_case "the structures of the Basis" `Quick basis_structures_taken;
           Alcotest.test_case "two kinds of one identification" `Quick one_identification ] ) ]

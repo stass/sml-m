@@ -133,15 +133,23 @@ put_holder(line_t *l, const char *before, const char *after)
 	put(l, ")");
 }
 
-/* The kind of what the board lacks, by its place: the need's, or its pad's. */
+/*
+ * The kind of what the board lacks, by its place: the need's, its pad's, or the
+ * one by which that is read.
+ */
 static uint32_t
 missing_kind(const line_t *l)
 {
 	const smlm_kind_t *kinds = l->words->kinds;
 	const smlm_device_refusal_t *r = l->refusal;
 
-	return (r->rule != SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY ? r->kind :
-	    (uint32_t)(kinds[r->kind].parameters[r->value].pad - kinds));
+	if (r->rule == SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY)
+		return ((uint32_t)(kinds[r->kind].parameters[r->value].pad -
+		    kinds));
+	if (r->rule == SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT)
+		return ((uint32_t)(kinds[r->kind].parameters[r->value].input -
+		    kinds));
+	return (r->kind);
 }
 
 /* The names that the board has for a kind, by its place. */
@@ -173,6 +181,8 @@ put_missing(line_t *l)
 	if (l->refusal->entry != SMLM_NONE) {
 		put(l, "this firmware does not let this app ask for ");
 		put_entry(l, l->refusal->entry);
+		if (l->refusal->rule == SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT)
+			put(l, " as an input, which its device reads");
 		return;
 	}
 	put(l, "this board has no ");
@@ -300,6 +310,7 @@ put_reason(line_t *l)
 		break;
 	case SMLM_RULE_REQUEST_FINDS_NO_ENTRY:
 	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY:
+	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT:
 		put_missing(l);
 		break;
 	case SMLM_RULE_ROW_FINDS_NO_ROOM:
@@ -335,6 +346,11 @@ put_reason(line_t *l)
 		put_entry(l, r->entry);
 		put(l, " cannot be its pad: the board does not admit the end "
 		    "that the pad is left at");
+		break;
+	case SMLM_RULE_REQUESTED_PAD_PULL_REFUSED:
+		put_entry(l, r->entry);
+		put(l, " cannot be its pad: the board does not admit the pull "
+		    "that the pad is read with");
 		break;
 	case SMLM_RULE_FIRMWARE_UNIT_BOUND:
 	case SMLM_RULE_FIRMWARE_UNIT_REQUESTED:
@@ -385,7 +401,8 @@ smlm_refusal_put(const smlm_device_refusal_t *refusal,
 		put_untrusted(&l, &refusal->field);
 		/* The name of a pad stands behind another key of the line. */
 		if (refusal->asked.bytes != 0 &&
-		    refusal->rule != SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY) {
+		    refusal->rule != SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY &&
+		    refusal->rule != SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT) {
 			put(&l, " = \"");
 			put_untrusted(&l, &refusal->asked);
 			put(&l, "\"");

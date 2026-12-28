@@ -24,6 +24,11 @@ let place kind = constant "KIND" (parts kind)
 let pad_parts = String.split_on_char '.' pad_kind
 let pad_place = constant "KIND" pad_parts
 let pad_end name = constant "END" (pad_parts @ [ name ])
+
+(* And those of the kind by which a pad is read. *)
+let input_parts = String.split_on_char '.' input_kind
+let input_place = constant "KIND" input_parts
+let input_pull word = constant "WORD" (input_parts @ [ pull_parameter; word ])
 let operation kind name = constant "OPERATION" (parts kind @ [ name ])
 let operation_count kind = constant "OPERATIONS" (parts kind)
 let error kind name case = constant "ERROR" (parts kind @ [ name; case ])
@@ -211,10 +216,15 @@ let sort_of { Device_kind.values; _ } =
   match values with
   | Flag | Integers _ | Words _ -> ""
   | Bytes _ -> ", .sort = SMLM_SORT_STRING"
-  | Pad { left_at } ->
+  | Pad { left_at; pull } ->
+    let read word =
+      Printf.sprintf ",\n\t    .input = &%s[%s],\n\t    .pull = %s" table input_place
+        (input_pull word)
+    in
     Printf.sprintf
-      ", .sort = SMLM_SORT_PAD,\n\t    .pad = &%s[%s],\n\t    .pad_end = %s" table
+      ", .sort = SMLM_SORT_PAD,\n\t    .pad = &%s[%s],\n\t    .pad_end = %s%s" table
       pad_place (pad_end left_at)
+      (Option.fold ~none:"" ~some:read pull)
 
 let parameters_rows kind =
   let row ({ Device_kind.parameter = name; _ } as stated) =

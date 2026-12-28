@@ -100,6 +100,32 @@ parts_app(const char *pad, uint8_t image[SMLM_SAMPLE_MAX])
 }
 
 /*
+ * An app with a line on the pad of that name, which its driver reads, and an input
+ * pin.
+ */
+static size_t
+line_app(const char *pad, uint8_t image[SMLM_SAMPLE_MAX])
+{
+	const uint32_t bytes = (uint32_t)strlen(pad);
+	const int64_t name[] = { SMLM_SAMPLE_STRING((int64_t)bytes) };
+	const int64_t pull[] = { 0 };
+	const smlm_sample_need_t needs[] = {
+		{ .kind = LINE_BYTES, .field = "echo", .asked = "LINE", .end = 1,
+		    .values = name, .value_count = 1,
+		    .strings = (const uint8_t *)pad, .strings_bytes = bytes },
+		{ .kind = INPUT_BYTES, .field = "key", .asked = "D5", .end = 1,
+		    .values = pull, .value_count = 1 } };
+	const smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
+	    SMLM_STARTS(1), .needs = 2 };
+	const uint8_t table[] = { 0, 0, 0, 15 };
+	smlm_asm_t code = { .size = 0 };
+
+	smlm_op_ret(&code, 0, 0);
+	return (smlm_sample_devices_app(code.bytes, smlm_asm_finish(&code),
+	    table, sizeof(table), &class, 1, needs, image));
+}
+
+/*
  * An app with a note in a field and one as a setting, which starts with first.
  */
 static size_t
@@ -153,7 +179,13 @@ main(int argc, char *argv[])
 	static const struct {
 		const char	*name, *seed;
 	} pads[] = { { "D5", "parts" }, { "LED", "parts_one_pin" },
-		{ "D4", "parts_own_bus" }, { "D9", "parts_no_pad" } };
+		{ "D4", "parts_own_bus" }, { "D9", "parts_no_pad" } },
+	/*
+	 * One that can be read, one with another pull, one whose input not every
+	 * policy lets a request name, and one that is an output alone.
+	 */
+	    lines[] = { { "D7", "line" }, { "D5", "line_no_pull" },
+		{ "LED", "line_not_named" }, { "D4", "line_no_input" } };
 	const smlm_class_t app = { .stack_bytes = 1024,
 	    .heap_space_bytes = 256, .scratch_bytes = 64, .start = 3,
 	    .slots = 3, .memory = SMLM_IMAGE_PROCESS_MEMORY_FAST };
@@ -222,6 +254,11 @@ main(int argc, char *argv[])
 	for (size_t i = 0; i < sizeof(pads) / sizeof(pads[0]); i++) {
 		size = parts_app(pads[i].name, image);
 		if (size == 0 || !write_seed(argv[1], pads[i].seed, image, size))
+			return (1);
+	}
+	for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+		size = line_app(lines[i].name, image);
+		if (size == 0 || !write_seed(argv[1], lines[i].seed, image, size))
 			return (1);
 	}
 	return (0);
