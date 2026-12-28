@@ -14,6 +14,9 @@
  *  3. Otherwise each chip on USB that runs is heard as well, for its name.
  *  4. The board is the one that --board names, or else the one that the person
  *     chooses who is asked.
+ *  5. The watch is on no port, and is looked for over Bluetooth only where --board
+ *     gives a part of its name and names no board that is attached: a search takes
+ *     long, and the system asks the person to allow it.
  */
 
 #ifndef SMLM_BOARD_FIND_H

@@ -33,6 +33,11 @@ enum {
 	POLL_MS = 100,
 	/* A chip's report on USB, which it makes as its console is opened. */
 	NAME_MS = 1500,
+	/*
+	 * The watch's first line.  The program that looks for it gives up by itself
+	 * before, so this is for one that does not.
+	 */
+	WATCH_MS = 150000,
 };
 
 /* ---- the serial ports ------------------------------------------------------- */
@@ -119,8 +124,9 @@ listen_to_all(board_t *b, listener_t *all, size_t count)
 }
 
 /*
- * A search under way for the command b: what the lists have, the listeners of the ports, and of each
- * board of the outcome whether it is a port, and its place in its list.
+ * A search under way for the command b: what the lists have, the listeners of the
+ * ports, and of each board of the outcome whether it is a port, and its place in its
+ * list.
  */
 typedef struct search {
 	board_t		*b;
@@ -568,8 +574,78 @@ take(board_t *b, search_t *s, size_t chosen)
 	o->loader_waits = b->chosen->failed;
 }
 
-bool
-board_find(board_t *b)
+/* ---- the watch ---------------------------------------------------------------- */
+
+/* Whether the command, which fits no board that is attached, asks for the watch. */
+static bool
+is_for_watch(const board_outcome_t *o)
+{
+	size_t fitting = 0;
+
+	if (o->which == NULL || o->which[0] == '\0' || is_place(o->which) ||
+	    is_port(o->which) || !has_part(SMLM_SLOT_RAM_BOARD, o->which))
+		return (false);
+	for (size_t i = 0; i < o->board_count; i++)
+		if (o->boards[i].fits)
+			fitting++;
+	return (fitting == 0);
+}
+
+/* Listens to the open port until a line names the watch. */
+static bool
+hear_watch(board_t *b, board_seen_t *seen)
+{
+	const int64_t ends = board_now(b) + WATCH_MS;
+	board_lines_t lines;
+	board_said_t said;
+	uint8_t bytes[256];
+
+	board_lines_begin(&lines);
+	while (board_now(b) < ends) {
+		const int count = b->host->interrupted(b->host->context) ? 0 :
+		    b->host->read_port(b->host->context, b->port, bytes,
+		    sizeof(bytes), POLL_MS);
+
+		if (b->host->interrupted(b->host->context))
+			return (board_fail(b, BOARD_INTERRUPTED));
+		if (count == BOARD_CONSOLE_LOST)
+			return (board_fail(b, serial_board_lost(b)));
+		for (int i = 0; i < count; i++)
+			if (board_lines_take(&lines, bytes[i], &said) &&
+			    said.names_board) {
+				seen->identity = said.identity;
+				return (true);
+			}
+	}
+	return (board_fail(b, BOARD_WATCH_GONE));
+}
+
+/* Looks for the watch and takes it for the command. */
+static bool
+find_watch(board_t *b)
+{
+	board_outcome_t *const o = b->out;
+	board_seen_t *const seen = &o->boards[o->board_count++];
+
+	*seen = (board_seen_t){ .kind = BOARD_KIND_NAMED, .fits = true };
+	b->chosen = seen;
+	b->choice = BOARD_BY_NAME;
+	b->serial = o->serial = o->watch = true;
+	o->program.one_start = true;
+	b->where = (serial_port_t){ .bridge = &serial_bridge_of_watch };
+	o->capacity = b->where.bridge->capacity;
+	b->port = b->host->open_watch(b->host->context);
+	if (b->port == -1)
+		return (board_fail(b, BOARD_WATCH_NO_HELPER));
+	if (!hear_watch(b, seen))
+		return (false);
+	o->identity = seen->identity;
+	return (true);
+}
+
+/* A board that is attached to this computer. */
+static bool
+find_attached(board_t *b)
 {
 	search_t s;
 	size_t chosen;
@@ -593,6 +669,17 @@ board_find(board_t *b)
 		take(b, &s, chosen);
 	close_ports(b, &s);
 	return (found);
+}
+
+bool
+board_find(board_t *b)
+{
+	const board_outcome_t *const o = b->out;
+
+	if (find_attached(b))
+		return (true);
+	return ((o->end == BOARD_NONE || o->end == BOARD_NOT_FIT) &&
+	    is_for_watch(o) && find_watch(b));
 }
 
 /* ---- the confirmation ------------------------------------------------------------ */

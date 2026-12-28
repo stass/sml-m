@@ -24,8 +24,9 @@
 /*
  * What a line said.  kind is that of a loader's line, or 0 for the identity
  * line, which carries no number; number is the line's, or 0.  names_board: the
- * line says who the board is, which is then identity.  by_watchdog is an opening
- * line's, offset that of what is expected next, and rule a refusal's.
+ * line says who the board is, which is then identity.  by_watchdog and
+ * by_button are an opening line's, offset that of what is expected next, and rule a
+ * refusal's.
  */
 typedef struct board_said board_said_t;
 
@@ -35,6 +36,7 @@ struct board_said {
 	bool			names_board;
 	smlm_slot_identity_t	identity;
 	bool			by_watchdog;
+	bool			by_button;
 	uint32_t		offset;
 	smlm_slot_refusal_t	rule;
 };

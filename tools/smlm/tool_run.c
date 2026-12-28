@@ -70,13 +70,27 @@ give_signals(posix_spawnattr_t *attributes)
 	return (posix_spawnattr_setsigdefault(attributes, &usual));
 }
 
-/*
- * Starts argv in a process group of its own, its output going to the
- * descriptor output, or with -1 where this program's goes.  Returns 0 or the
- * error.
- */
+/* Has the program's descriptors be what tool_start() says; 0 or the error. */
 static int
-start(pid_t *pid, char *const argv[], int output)
+give_files(posix_spawn_file_actions_t *files, int input, int output)
+{
+	int rc;
+
+	rc = input == -1 ? posix_spawn_file_actions_addopen(files, STDIN_FILENO,
+	    "/dev/null", O_RDONLY, 0) :
+	    posix_spawn_file_actions_adddup2(files, input, STDIN_FILENO);
+	if (rc == 0 && output != -1)
+		rc = posix_spawn_file_actions_adddup2(files, output,
+		    STDOUT_FILENO);
+	if (rc != 0 || output == -1)
+		return (rc);
+	return (input == -1 ? posix_spawn_file_actions_adddup2(files, output,
+	    STDERR_FILENO) : posix_spawn_file_actions_addopen(files,
+	    STDERR_FILENO, "/dev/null", O_WRONLY, 0));
+}
+
+int
+tool_start(pid_t *pid, char *const argv[], int input, int output)
 {
 	posix_spawn_file_actions_t files;
 	posix_spawnattr_t attributes;
@@ -93,13 +107,7 @@ start(pid_t *pid, char *const argv[], int output)
 		(void)posix_spawn_file_actions_destroy(&files);
 		return (rc);
 	}
-	if ((rc = posix_spawn_file_actions_addopen(&files, STDIN_FILENO,
-	    "/dev/null", O_RDONLY, 0)) == 0 &&
-	    (output == -1 ||
-	    ((rc = posix_spawn_file_actions_adddup2(&files, output,
-	    STDOUT_FILENO)) == 0 &&
-	    (rc = posix_spawn_file_actions_adddup2(&files, output,
-	    STDERR_FILENO)) == 0)) &&
+	if ((rc = give_files(&files, input, output)) == 0 &&
 	    (rc = posix_spawnattr_setflags(&attributes,
 	    POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF)) == 0 &&
 	    (rc = give_signals(&attributes)) == 0 &&
@@ -207,7 +215,7 @@ tool_run(char *const argv[], unsigned seconds, int (*interrupted)(void),
 		return (TOOL_FAILED);
 	(void)fcntl(output[0], F_SETFD, FD_CLOEXEC);
 	(void)fcntl(output[1], F_SETFD, FD_CLOEXEC);
-	rc = start(&pid, argv, output[1]);
+	rc = tool_start(&pid, argv, -1, output[1]);
 	(void)close(output[1]);
 	if (rc != 0) {
 		(void)close(output[0]);
@@ -239,7 +247,7 @@ tool_run_openly(char *const argv[], unsigned seconds,
 	pid_t pid;
 
 	*status = -1;
-	rc = start(&pid, argv, -1);
+	rc = tool_start(&pid, argv, -1, -1);
 	if (rc != 0)
 		return (rc == ENOENT ? TOOL_MISSING : TOOL_FAILED);
 	while (end == TOOL_DONE && !exited(pid)) {

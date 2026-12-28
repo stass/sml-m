@@ -43,6 +43,7 @@ read_line(uint8_t *line, size_t length, board_said_t *out)
 	out->offset = read.offset;
 	out->rule = read.rule;
 	out->by_watchdog = read.brought_by == SMLM_SLOT_BROUGHT_BY_WATCHDOG;
+	out->by_button = read.brought_by == SMLM_SLOT_BROUGHT_BY_BUTTON;
 	if (read.kind == SMLM_SLOT_LOADER_LINE_OPENING ||
 	    read.kind == SMLM_SLOT_LOADER_LINE_RESULT) {
 		out->names_board = true;

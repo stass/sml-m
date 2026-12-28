@@ -281,14 +281,14 @@ test_running(smlm_unit_t *unit)
 	FILE *f = tmpfile();
 
 	SMLM_CHECK(unit, f != NULL);
-	board_say_running(f, &lamp);
+	board_say_running(f, &(board_program_t){ .project = &lamp });
 	keep(f);
 	SMLM_CHECK(unit, says("Running. green is LD2G, red is LD2R. It starts by "
 	    "itself whenever the board has power.\nCtrl-C ends this command and "
 	    "leaves the program running.\n"));
 	f = tmpfile();
 	SMLM_CHECK(unit, f != NULL);
-	board_say_running(f, &beacon);
+	board_say_running(f, &(board_program_t){ .project = &beacon });
 	keep(f);
 	SMLM_CHECK(unit, says("Running. It starts by itself whenever the board "
 	    "has power.\nCtrl-C ends this command and leaves the program "

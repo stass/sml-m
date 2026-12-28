@@ -94,6 +94,29 @@ typedef struct desk {
 	bool			line_begins;	/* with the next byte heard */
 	int			loads;		/* starts of the load mode */
 
+	/*
+	 * It is the watch, on no port: its button is let go at press_at, or never with
+	 * 0.  Its link, up while unplugged is false, ends at each reset and by itself
+	 * with DESK_UNPLUG, and is up again at link_at, or not with 0.  The program
+	 * that carries the lines gives up at given_up_at, helper_end being why.
+	 */
+	bool			watch;
+	int64_t			press_at;
+	int64_t			press_again_at;	/* the same, later */
+	int64_t			power_at;	/* it loses power; 0: never */
+	int64_t			away_at;	/* it is carried away; 0: never */
+	bool			pressed;
+	bool			was_linked;
+	smlm_start_choice_t	choice;		/* this start's */
+	int64_t			link_at;
+	int64_t			given_up_at;
+	int64_t			off_at;		/* the computer's Bluetooth; 0: never */
+	bool			no_helper;
+	bool			forged;		/* a device that calls itself so */
+	watch_end_t		helper_end;	/* set before: it ends so at once */
+	char			line[SMLM_SLOT_ANSWER_LINE_BYTES];
+	size_t			line_count;
+
 	/* The wires. */
 	desk_wire_t		to_board;
 	desk_wire_t		to_host;
@@ -145,6 +168,12 @@ extern desk_t	desk;
  */
 void	desk_lay(const uint8_t *earlier, size_t size);
 void	desk_clear(void);
+
+/*
+ * The same with the watch alone, whose button is let go so many ms on, or never with
+ * a time below 0.
+ */
+void	desk_lay_watch(const uint8_t *earlier, size_t size, int press_in_ms);
 
 /*
  * One command: smlm run with the size bytes at image, of the project or NULL, or

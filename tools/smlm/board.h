@@ -9,9 +9,9 @@
  * attached to this computer, or removes the one there, hears from the
  * board's firmware what became of it, and for a project's program stays to hear
  * how it fares.  A board is an RP2040 or an RP2350 on USB, or one behind a serial
- * port whose firmware said so while smlm listened; serial_board.h has the steps of a
- * load over such a port.  Those of a chip on USB, each ending the command at its
- * first failure:
+ * port whose firmware said so while smlm listened, or the watch over Bluetooth;
+ * serial_board.h has the steps of a load over such a port or to the watch.  Those of
+ * a chip on USB, each ending the command at its first failure:
  *
  *  1. it is the only board, or the one of several that the person named
  *     (board_find.h); picotool is there and new enough;
@@ -50,6 +50,7 @@
 #include "slot_report.h"
 #include "tool_run.h"
 #include "usb_devices.h"
+#include "watch_end.h"
 
 /* The longest image that the slot of any board holds. */
 #define	BOARD_IMAGE_BYTES	SMLM_SLOT_RP2040_CAPACITY
@@ -60,7 +61,8 @@
 /*
  * A program for a board: its image, of 1 to BOARD_IMAGE_BYTES bytes, that the
  * caller has judged, the project that it was built from, or NULL, and what the
- * image says of a fault and asks of the radio.
+ * image says of a fault and asks of the radio.  one_start: the board forgets it at its
+ * next restart, as smlm finds with the board.
  */
 typedef struct board_program board_program_t;
 
@@ -70,6 +72,7 @@ struct board_program {
 	const project_t		*project;
 	fault_image_t		faults;
 	bluetooth_image_t	bluetooth;
+	bool			one_start;
 };
 
 /*
@@ -139,7 +142,8 @@ struct board_seen {
 static_assert(SERIAL_PORT_PATH == USB_CONSOLE_PATH,
     "a board's port is either sort of path");
 
-#define	BOARDS_KEPT	(USB_DEVICES_KEPT + SERIAL_PORTS_KEPT)
+/* The attached ones, and the watch. */
+#define	BOARDS_KEPT	(USB_DEVICES_KEPT + SERIAL_PORTS_KEPT + 1)
 
 /* What choose() gives where it gives no board of the outcome's. */
 #define	BOARD_NONE_CHOSEN	(-1)
@@ -186,6 +190,14 @@ struct board_host {
 	bool		(*write_port)(void *context, int port,
 			    const uint8_t *bytes, size_t count);
 	void		(*close_port)(void *context, int port);
+	/*
+	 * Has the person told how to open the watch, and starts the program that
+	 * looks for it.  What passes between the two is then an open port, or -1
+	 * where this computer has no such program.
+	 */
+	int		(*open_watch)(void *context);
+	/* Why that program ended, once its port is closed. */
+	watch_end_t	(*watch_end)(void *context);
 	/* A number that no one can guess, or 0 where the system gives none. */
 	uint32_t	(*draw)(void *context);
 	int64_t		(*now_ms)(void *context);
@@ -267,6 +279,15 @@ typedef enum board_end {
 	BOARD_NO_ANSWER,	/* the serial port's board answers no request */
 	BOARD_PORT_LOST,	/* the serial port went away */
 
+	/* The watch could not be reached over Bluetooth, or not any more. */
+	BOARD_WATCH_NO_HELPER,	/* this computer has no program for it */
+	BOARD_WATCH_REFUSED,	/* the system does not let it use Bluetooth */
+	BOARD_WATCH_OFF,	/* Bluetooth is switched off */
+	BOARD_WATCH_NONE,	/* none waits for a program */
+	BOARD_WATCH_SEVERAL,	/* more than one does */
+	BOARD_WATCH_GONE,	/* it was reached and answers no more */
+	BOARD_WATCH_FAILED,	/* the program ended by itself */
+
 	/* The slot was written, and the board did not say what it should. */
 	BOARD_NO_RESTART,
 	BOARD_BACK_IN_LOADER,
@@ -301,6 +322,7 @@ typedef enum board_end {
  * the board settled on, and NULL before that and for one on a serial port.
  *
  * serial: the board is on a serial port, and its slot holds capacity bytes;
+ * watch says that the port is the watch's, and that no other board was asked for;
  * loader_waits says that its loader was heard waiting after a failure of the
  * firmware, and memory_failed that it could not write its memory.  ports are
  * the port_count serial ports on which no board was heard.
@@ -322,6 +344,7 @@ struct board_outcome {
 	tool_end_t		tool;
 	char			reason_untrusted[BOARD_REASON_BYTES];
 	bool			serial;
+	bool			watch;
 	uint32_t		capacity;
 	bool			loader_waits;
 	bool			memory_failed;
@@ -338,6 +361,8 @@ struct board_outcome {
  * Puts the program into the board's slot, or with NULL removes the one there.
  * The board is the only one there, or the one that which fits: a part of its
  * name, its port or its place.  With which NULL the host is asked among several.
+ * The watch is looked for only where which is a part of its name and fits no board
+ * that is attached.
  */
 void	board_write_slot(const board_host_t *host,
     const board_program_t *program, const char *which, board_outcome_t *out);
@@ -360,7 +385,7 @@ void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,
  */
 
 /* That the program runs, with its devices. */
-void	board_say_running(FILE *to, const project_t *project);
+void	board_say_running(FILE *to, const board_program_t *program);
 
 /*
  * That the board gave the program less than usual for its data, if it did: once, as

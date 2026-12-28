@@ -51,6 +51,10 @@ void	bluetooth_needs_read(bluetooth_image_t *out, const uint8_t *section,
  */
 bool	bluetooth_is_settled(const smlm_slot_radio_t *radio);
 
+/* Writes the name that a phone shows, in quotes. */
+void	bluetooth_say_name(FILE *to, const bluetooth_image_t *image,
+    const smlm_slot_radio_t *radio);
+
 /*
  * Says of the radio in one line under which name a phone finds the board, or
  * that none does; to be called once the radio is settled or the wait for it is

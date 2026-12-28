@@ -5550,6 +5550,15 @@ Run from repo root.
   looks like a hang;
   fuzz target `fuzz_serial_board` (whole command over a port's bytes),
   findings `runtime/test/fuzz/serial_board/`.
+  Bangle.js 2 over Bluetooth (`smlm run --board bangle`, macOS only): `board_find.c` `find_watch`
+  (only w/ a part of `SMLM_SLOT_RAM_BOARD` that fits no attached board) -> `watch_port.{h,c}` starts
+  `smlm-bluetooth` beside `smlm`, a socket for its stdin + stdout = the command's port; its exit status =
+  `watch_end.h`; words `watch_words.c`; `serial_board.c`: number from the opening line w/ `button`, no
+  request. `smlm` compiles against the watch's `smlm_slot.h` (`smlm_banglejs2_slot`), which has every
+  board's words. Helper `tools/smlm-bluetooth/`: `watch_link.c` = decisions, any host (`test_watch_link`);
+  `central.c` = CoreBluetooth by `objc_msgSend`, a new call or callback also in its two tables
+  (`test_central` over stand-in classes; `test_central_names` holds the names to the framework, uses no
+  radio). At the desk: `desk_lay_watch`. No test may start the helper: macOS asks the person.
   Version (`0.1-dev` until the release) = `SMLM_RELEASE` in `runtime/CMakeLists.txt`,
   the one place: `smlm`'s words, each firmware's identity line, and from that line the
   names of the files to drag, derive from it. A release takes `-dev` off there; the pages

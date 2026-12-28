@@ -45,6 +45,8 @@ typedef struct port_input {
 	bool		 is_lost;
 	int64_t		 now;
 	bool		 wrote;
+	bool		 is_watch;
+	watch_end_t	 helper_end;
 } port_input_t;
 
 static const serial_bridge_t	bridge = { .capacity = 4096 };
@@ -80,7 +82,7 @@ list_ports(void *context, serial_ports_t *out)
 {
 	const port_input_t *const in = context;
 
-	out->count = in->is_lost ? 0 : 1;
+	out->count = in->is_lost || in->is_watch ? 0 : 1;
 	out->items[0] = (serial_port_t){ .attachment = 1, .bridge = &bridge,
 	    .path_untrusted = "/dev/port" };
 	return (true);
@@ -142,6 +144,21 @@ close_port(void *context, int port)
 {
 	(void)context;
 	REQUIRE(port == 3);
+}
+
+static int
+open_watch(void *context)
+{
+	(void)context;
+	return (3);
+}
+
+static watch_end_t
+watch_end(void *context)
+{
+	const port_input_t *const in = context;
+
+	return (in->helper_end);
 }
 
 static uint32_t
@@ -245,6 +262,24 @@ ended(void *context, const board_outcome_t *outcome)
 	check_words(f);
 }
 
+/* Makes the checks right of the lines that have one, which a report's do not. */
+static void
+repair_checked(uint8_t *bytes, size_t size)
+{
+	static const char *const tags[] = { "loader ", "expects ", "refuses ",
+	    "result " };
+
+	for (size_t start = 0, i = 0; i < size; i++) {
+		if (bytes[i] != '\n')
+			continue;
+		for (size_t t = 0; t < sizeof(tags) / sizeof(tags[0]); t++)
+			if (i - start > strlen(tags[t]) &&
+			    memcmp(bytes + start, tags[t], strlen(tags[t])) == 0)
+				repair_line(bytes + start, i - start);
+		start = i + 1;
+	}
+}
+
 int
 LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
@@ -266,7 +301,8 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	const board_host_t host = { .context = &in, .directory = "/nonexistent",
 	    .list = list_devices, .ports = list_ports, .open_port = open_port,
 	    .read_port = read_port, .write_port = write_port,
-	    .close_port = close_port, .draw = draw, .now_ms = now_ms,
+	    .close_port = close_port, .open_watch = open_watch,
+	    .watch_end = watch_end, .draw = draw, .now_ms = now_ms,
 	    .sleep_ms = sleep_ms, .interrupted = interrupted,
 	    .is_read = is_read, .found = found, .fares = fares,
 	    .radio = radio, .ended = ended };
@@ -275,12 +311,16 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	if (size > 1)
 		memcpy(bytes, data + 1, in.size);
 	if ((flags & SMLM_FUZZ_SERIAL_BOARD_REPAIR) != 0)
-		repair_lines(bytes, in.size);
+		repair_checked(bytes, in.size);
 	/* Nothing but its console's end ends the stay. */
 	in.lost_after = (flags & (SMLM_FUZZ_SERIAL_BOARD_LOST |
 	    SMLM_FUZZ_SERIAL_BOARD_STAY)) != 0;
+	in.is_watch = (flags & SMLM_FUZZ_SERIAL_BOARD_WATCH) != 0;
+	/* Any status that the helper may end with, by the input's length. */
+	in.helper_end = size % 6 == 0 ? WATCH_END_FAILED :
+	    (watch_end_t)(WATCH_END_REFUSED + size % 6 - 1);
 	board_write_slot(&host, (flags & SMLM_FUZZ_SERIAL_BOARD_STOP) != 0 ?
-	    NULL : &program, NULL, outcome);
+	    NULL : &program, in.is_watch ? "bangle" : NULL, outcome);
 	if (outcome->end == BOARD_RUNS || outcome->end == BOARD_CLEARED)
 		REQUIRE(in.wrote && was_given(&in, "result "));
 	free(said);

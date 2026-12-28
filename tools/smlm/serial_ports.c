@@ -40,6 +40,10 @@ static const serial_bridge_t	bridges[] = {
 	    .capacity = SMLM_SLOT_NRF52833_CAPACITY },
 };
 
+const serial_bridge_t	serial_bridge_of_watch = {
+	.capacity = SMLM_SLOT_BANGLEJS2_CAPACITY,
+};
+
 const serial_bridge_t *
 serial_bridge_of(uint64_t vendor, uint64_t product)
 {

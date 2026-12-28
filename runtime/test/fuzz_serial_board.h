@@ -28,9 +28,10 @@ enum {
 	SMLM_FUZZ_SERIAL_BOARD_REPAIR = 4,	/* each line's check */
 	SMLM_FUZZ_SERIAL_BOARD_LOST = 8,	/* the port goes with the input */
 	SMLM_FUZZ_SERIAL_BOARD_RADIO = 16,	/* the program asks for one */
+	SMLM_FUZZ_SERIAL_BOARD_WATCH = 32,	/* what its helper writes */
 };
 
-/* The number that the command draws. */
+/* The number that the command draws; the watch's loader says any. */
 #define	SMLM_FUZZ_SERIAL_BOARD_NUMBER	0x00000007
 
 /* The image that it loads: so many bytes that are zero. */

@@ -43,6 +43,8 @@
 #include "board_ask.h"
 #include "console.h"
 #include "host_loop.h"
+#include "watch_port.h"
+#include "watch_words.h"
 
 /*
  * The one lock for the boards of a computer, under the user's home directory:
@@ -70,6 +72,7 @@ static volatile sig_atomic_t	caught;
 typedef struct computer {
 	int			lock;
 	int			console;
+	watch_port_t		watch;
 	char			directory[PATH_ROOM];
 	int			status;
 	struct sigaction	before[ENDING];
@@ -210,8 +213,33 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 static void
 close_port(void *context, int port)
 {
-	(void)context;
-	(void)close(port);
+	computer_t *const c = context;
+
+	if (c->watch.pid != 0 && port == c->watch.fd)
+		watch_port_close(&c->watch);
+	else
+		(void)close(port);
+}
+
+static int
+open_watch(void *context)
+{
+	static char name[] = "smlm-bluetooth";
+	computer_t *const c = context;
+
+	if (!watch_port_open(&c->watch, (char *const[]){ name, NULL }))
+		return (-1);
+	watch_say_search(stdout);
+	(void)fflush(stdout);
+	return (c->watch.fd);
+}
+
+static watch_end_t
+watch_end(void *context)
+{
+	const computer_t *const c = context;
+
+	return (c->watch.end);
 }
 
 static uint32_t
@@ -453,6 +481,8 @@ work(computer_t *c, const board_program_t *program, const char *which)
 		.read_port = read_port,
 		.write_port = write_port,
 		.close_port = close_port,
+		.open_watch = open_watch,
+		.watch_end = watch_end,
 		.draw = draw,
 		.now_ms = now_ms,
 		.sleep_ms = sleep_ms,

@@ -41,10 +41,36 @@
 #include "unit.h"
 #include "usb_devices.h"
 #include "usb_text.h"
+#include "watch_port.h"
 
 static char	*self;
 
 /* ---- the roles of this program as another ---------------------------------- */
+
+/*
+ * The program that reaches the watch: it answers one line and ends once its input
+ * does, or at a word, with the status that how gives.  "s" stays for ever, and "a"
+ * ends as macOS ends a program.
+ */
+static int
+play_watch(const char *how)
+{
+	char line[64];
+
+	fputs("nothing of the watch's\n", stderr);
+	if (how[0] == 'a')
+		abort();
+	if (how[0] == 's')
+		for (;;)
+			(void)poll(NULL, 0, 1000);
+	while (fgets(line, sizeof(line), stdin) != NULL) {
+		if (strcmp(line, "end\n") == 0)
+			return (atoi(how));
+		printf("[%s", line);
+		(void)fflush(stdout);
+	}
+	return (0);
+}
 
 /* Waits longer than any case, ignoring what can be ignored. */
 static int
@@ -74,6 +100,8 @@ play(const char *role, int argc, char *argv[])
 			printf("%07d\n", i);
 		return (0);
 	}
+	if (strncmp(role, "watch", 5) == 0)
+		return (play_watch(role + 5));
 	if (strcmp(role, "pour") == 0)
 		for (;;)
 			puts("more");
@@ -698,7 +726,62 @@ test_sha256(smlm_unit_t *unit)
 	    "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"));
 }
 
+/* Starts the watch's program in that role. */
+static bool
+open_watch(watch_port_t *w, const char *role)
+{
+	char as[] = "--as", name[16];
+	char *argv[] = { self, as, name, NULL };
+
+	(void)snprintf(name, sizeof(name), "%s", role);
+	return (watch_port_open(w, argv));
+}
+
+/* What the program that reaches the watch says, and each way in which it ends. */
+static void
+test_watch_port(smlm_unit_t *unit)
+{
+	static const struct {
+		const char	*role;
+		watch_end_t	end;
+	} ends[] = {
+		{ "watch10", WATCH_END_REFUSED }, { "watch11", WATCH_END_OFF },
+		{ "watch12", WATCH_END_NONE }, { "watch13", WATCH_END_SEVERAL },
+		{ "watch14", WATCH_END_GONE }, { "watch1", WATCH_END_FAILED },
+		{ "watch15", WATCH_END_FAILED }, { "watcha", WATCH_END_REFUSED },
+	};
+	char missing[] = "smlm-no-such-program";
+	watch_port_t w;
+	uint8_t bytes[32];
+
+	/* As smlm has it: one that has ended takes no line. */
+	(void)signal(SIGPIPE, SIG_IGN);
+	SMLM_CHECK(unit, open_watch(&w, "watch1"));
+	SMLM_CHECK(unit, console_write(w.fd, (const uint8_t *)"a\n", 2, 1000));
+	SMLM_CHECK_EQ(unit, console_read(w.fd, bytes, sizeof(bytes), 10000), 3);
+	SMLM_CHECK(unit, memcmp(bytes, "[a\n", 3) == 0);
+	SMLM_CHECK_EQ(unit, console_read(w.fd, bytes, sizeof(bytes), 1), 0);
+	watch_port_close(&w);
+	SMLM_CHECK(unit, w.end == WATCH_END_CLOSED && w.pid == 0 && w.fd == -1);
+	for (size_t i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {
+		SMLM_CHECK(unit, open_watch(&w, ends[i].role));
+		(void)console_write(w.fd, (const uint8_t *)"end\n", 4, 1000);
+		SMLM_CHECK_EQ(unit, console_read(w.fd, bytes, sizeof(bytes),
+		    10000), -1);
+		watch_port_close(&w);
+		SMLM_CHECK_EQ(unit, w.end, ends[i].end);
+	}
+	/* One that does not leave is made to. */
+	SMLM_CHECK(unit, open_watch(&w, "watchs"));
+	watch_port_close(&w);
+	SMLM_CHECK_EQ(unit, w.end, WATCH_END_FAILED);
+	SMLM_CHECK(unit, waitpid(-1, NULL, WNOHANG) == -1 && errno == ECHILD);
+	SMLM_CHECK(unit, !watch_port_open(&w, (char *[]){ missing, NULL }));
+	watch_port_close(&w);
+}
+
 static const smlm_unit_case_t	cases[] = {
+	SMLM_UNIT_CASE(test_watch_port),
 	SMLM_UNIT_CASE(test_run),
 	SMLM_UNIT_CASE(test_run_beside),
 	SMLM_UNIT_CASE(test_run_ends_all),

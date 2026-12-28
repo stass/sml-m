@@ -434,8 +434,8 @@ smlm_board_refusals(smlm_unit_t *unit)
 		{ "smlm", "stop", "a.img", NULL },
 		{ "smlm", "stop", "--board", NULL },
 		{ "smlm", "stop", "--board", "", NULL },
-		{ "smlm", "run", "--board", "a", "--board", "b", NULL },
-		{ "smlm", "run", "--board", "a", "b.img", "c.img", NULL },
+		{ "smlm", "run", "--board", "x", "--board", "b", NULL },
+		{ "smlm", "run", "--board", "x", "b.img", "c.img", NULL },
 	};
 	char path[128];
 	outcome_t o;

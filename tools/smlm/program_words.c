@@ -65,8 +65,9 @@ is_radio(const project_need_t *need)
 }
 
 void
-board_say_running(FILE *to, const project_t *project)
+board_say_running(FILE *to, const board_program_t *program)
 {
+	const project_t *const project = program->project;
 	bool named = false;
 
 	fputs("Running. ", to);
@@ -80,7 +81,9 @@ board_say_running(FILE *to, const project_t *project)
 		named = true;
 	}
 	fputs(named ? ". " : "", to);
-	fputs("It starts by itself whenever the board has power.\n", to);
+	fputs(program->one_start ? "It runs until the watch restarts, which its "
+	    "button does, held for longer than the buzz.\n" :
+	    "It starts by itself whenever the board has power.\n", to);
 	if (project != NULL)
 		fputs("Ctrl-C ends this command and leaves the program "
 		    "running.\n", to);
@@ -179,7 +182,7 @@ board_say_fares(FILE *to, const board_program_t *program,
 {
 	/* The first of a command's reports says that the program runs at all. */
 	if (was->load == 0)
-		board_say_running(to, program->project);
+		board_say_running(to, program);
 	board_say_given(to, program, was, report);
 	board_say_faults(to, program, was, report);
 }

@@ -113,3 +113,10 @@ console_serves(mark: :load, side: :to_board).
 
 forbid console_reads_outside_load if console_serves(mark: k, side: :to_board), not ram_start(mark: k, mode: :load).
 forbid console_side_unnamed if console_serves(side: s), not console_identifier(name: s).
+
+# What smlm looks for: the board by its name, which its table states and its lines
+# say, and the console by its identifiers, for the program that carries the lines.
+text_constant(name: :ram_board, value: "Bangle.js 2").
+text_constant(name: :console_service, value: i) if console_identifier(name: :service, identifier: i).
+text_constant(name: :console_to_host, value: i) if console_identifier(name: :to_host, identifier: i).
+text_constant(name: :console_to_board, value: i) if console_identifier(name: :to_board, identifier: i).

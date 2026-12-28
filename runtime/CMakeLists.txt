@@ -464,12 +464,15 @@ if(NOT CMAKE_CROSSCOMPILING)
 	    board_find.c board_lines.c board_words.c console.c fault_words.c heap_words.c
 	    new_project.c own_path.c
 	    picotool.c program_words.c project.c serial_board.c serial_ports.c
-	    source_map.c tool_run.c usb_text.c ${smlm_usb_devices})
+	    source_map.c tool_run.c usb_text.c watch_port.c watch_words.c
+	    ${smlm_usb_devices})
 		target_sources(smlm_board PRIVATE
 		    ${smlm_root}/tools/smlm/${source})
 	endforeach()
 	target_include_directories(smlm_board PUBLIC ${smlm_root}/tools/smlm)
-	target_link_libraries(smlm_board PUBLIC smlm_slot smlm_section_file smlmicro)
+	# With the tables that have the words of every board, the watch's among them.
+	target_link_libraries(smlm_board PUBLIC smlm_banglejs2_slot
+	    smlm_section_file smlmicro)
 	# An image for a board is judged by the kinds that its firmware has, and
 	# the radio's are among them.
 	smlm_need_kinds("smlm run")
@@ -484,6 +487,23 @@ if(NOT CMAKE_CROSSCOMPILING)
 	    SMLM_RELEASE="${SMLM_RELEASE}")
 	target_link_libraries(smlm_board_command PUBLIC smlm_board)
 	target_link_libraries(smlm_board_command PRIVATE smlm_posix smlmicro)
+
+	# The program that carries smlm's lines to the watch over the system's
+	# Bluetooth, which is macOS's alone; what it decides is plain C.
+	set(smlm_bluetooth_dir ${smlm_root}/tools/smlm-bluetooth)
+	if(APPLE)
+		add_library(smlm_central STATIC ${smlm_bluetooth_dir}/central.c
+		    ${smlm_bluetooth_dir}/watch_link.c)
+		target_include_directories(smlm_central PUBLIC
+		    ${smlm_bluetooth_dir})
+		target_link_libraries(smlm_central PUBLIC smlm_banglejs2_slot
+		    "-framework CoreFoundation" objc)
+		# Core Foundation's objects are Objective-C's too, and point to const.
+		target_compile_options(smlm_central PRIVATE -Wno-cast-qual)
+		add_executable(smlm-bluetooth ${smlm_bluetooth_dir}/smlm-bluetooth.c)
+		target_link_libraries(smlm-bluetooth PRIVATE smlm_central
+		    "-framework CoreBluetooth")
+	endif()
 
 	# smlm, and the same on a computer that has no board, for the tests that
 	# start its commands for one.
@@ -500,6 +520,9 @@ if(NOT CMAKE_CROSSCOMPILING)
 		    smlm_verdict smlm_trace_readers smlm_posix smlmicro
 		    smlm_tables)
 	endforeach()
+	if(TARGET smlm-bluetooth)
+		add_dependencies(smlm smlm-bluetooth)
+	endif()
 endif()
 
 if(SMLM_HOST_TESTS)
@@ -554,7 +577,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    ${smlm_root}/tools/smlm/test/test_serial_board.c ${smlm_desk})
 	target_include_directories(test_serial_board PRIVATE test)
 	target_link_libraries(test_serial_board PRIVATE smlm_fuzz_serial_board
-	    smlm_board smlm_loader smlm_unit)
+	    smlm_board smlm_banglejs2_loader smlm_unit)
 	target_compile_definitions(test_serial_board PRIVATE
 	    "SMLM_FUZZ_SERIAL_BOARD_FINDINGS=\"${PROJECT_SOURCE_DIR}/test/fuzz/serial_board\"")
 	add_test(NAME test_serial_board COMMAND ${CMAKE_COMMAND} -E env
@@ -592,6 +615,46 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		set_tests_properties(test_bluetooth_words test_board
 		    test_board_tools test_project test_serial_board PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+
+	# What the program that reaches the watch decides, and its two seeded faults;
+	# and on macOS its calls of the system's framework, over a stand-in for that and
+	# against what the framework itself has, neither of which uses the radio.
+	foreach(seed_case IN ITEMS "||" "_seed_first_found|SMLM_WATCH_LINK_SEED_FIRST_FOUND|test_search"
+	    "_seed_keeps_queue|SMLM_WATCH_LINK_SEED_KEEPS_QUEUE|test_links")
+		string(REPLACE "|" ";" seed_case "${seed_case}")
+		list(GET seed_case 0 suffix)
+		list(GET seed_case 1 seed)
+		list(GET seed_case 2 case)
+		set(name test_watch_link${suffix})
+		add_executable(${name} ${smlm_bluetooth_dir}/test/test_watch_link.c
+		    ${smlm_bluetooth_dir}/watch_link.c)
+		target_include_directories(${name} PRIVATE test
+		    ${smlm_bluetooth_dir})
+		target_compile_definitions(${name} PRIVATE ${seed})
+		target_link_libraries(${name} PRIVATE smlm_unit)
+		add_test(NAME ${name} COMMAND ${name} ${case})
+		if(seed)
+			set_tests_properties(${name} PROPERTIES
+			    PASS_REGULAR_EXPRESSION "FAIL ${case}: ")
+		endif()
+		if(SMLM_SANITIZE)
+			set_tests_properties(${name} PROPERTIES
+			    ENVIRONMENT "${sanitizer_env}")
+		endif()
+	endforeach()
+	if(APPLE)
+		foreach(test IN ITEMS test_central test_central_names)
+			add_executable(${test} ${smlm_bluetooth_dir}/test/${test}.c)
+			target_include_directories(${test} PRIVATE test)
+			target_link_libraries(${test} PRIVATE smlm_central smlm_unit)
+			target_compile_options(${test} PRIVATE -Wno-cast-qual)
+			add_test(NAME ${test} COMMAND ${test})
+			if(SMLM_SANITIZE)
+				set_tests_properties(${test} PROPERTIES
+				    ENVIRONMENT "${sanitizer_env}")
+			endif()
+		endforeach()
 	endif()
 
 	# The seeded faults of that work (SMLM_BOARD_SEED_*): each test is built
@@ -667,7 +730,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# program's start passed over, and a port that came back taken for the board's
 	# wherever it is; and, in board.c and board_find.c (SMLM_BOARD_SEED_*), a
 	# radio not waited for, one called silent of a board that went away, and the
-	# name in the loader's line not held to the one that was asked for.
+	# name in the loader's line not held to the one that was asked for; and the
+	# watch sent a request, and a report without a number taken for its result.
 	foreach(seed_case IN ITEMS
 	    "radio_unwaited|test_radio_of_image|says"
 	    "radio_stale|test_radio_cut|says_last"
@@ -679,7 +743,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "returned_unheard|test_port_returns_as_another|desk.wrote_unheard is [0-9]+, expected 0"
 	    "any_place|test_leaves_beside_another|run.SMALL. is [0-9]+, expected"
 	    "any_name|test_misheard_name|stops . stop.. : run.SMALL. is [0-9]+, expected"
-	    "failure_unheard|test_failing_program|run.SMALL. is [0-9]+, expected [0-9]+")
+	    "failure_unheard|test_failing_program|run.SMALL. is [0-9]+, expected [0-9]+"
+	    "watch_asked|test_watch_load|desk.astray is [0-9]+, expected 0"
+	    "unnumbered|test_watch_forged|run.SMALL. is [0-9]+, expected [0-9]+")
 		string(REPLACE "|" ";" seed_case "${seed_case}")
 		list(GET seed_case 0 seed)
 		list(GET seed_case 1 case)
@@ -693,7 +759,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 		    ${smlm_root}/tools/smlm/serial_board.c)
 		target_include_directories(${name} PRIVATE test)
 		target_link_libraries(${name} PRIVATE smlm_fuzz_serial_board
-		    smlm_board smlm_loader smlm_unit)
+		    smlm_board smlm_banglejs2_loader smlm_unit)
 		target_compile_definitions(${name} PRIVATE
 		    SMLM_BOARD_SEED_${seed_macro}
 		    SMLM_SERIAL_SEED_${seed_macro}

@@ -380,6 +380,8 @@ stage-smlmc: kinds-c
 	    '$(abspath $(BUILD))/bin/smlmc'
 	cp -f '$(BUILD)/runtime/plain/smlm-verify' '$(abspath $(BUILD))/bin/smlm-verify'
 	cp -f '$(BUILD)/runtime/plain/smlm' '$(abspath $(BUILD))/bin/smlm'
+	test ! -x '$(BUILD)/runtime/plain/smlm-bluetooth' || \
+	    cp -f '$(BUILD)/runtime/plain/smlm-bluetooth' '$(abspath $(BUILD))/bin/smlm-bluetooth'
 
 # The compiler and the runtime together, staged: each program of
 # compiler/test/end_to_end/ built twice to the same bytes, which smlm-verify

@@ -16,6 +16,7 @@
 #include "board.h"
 #include "picotool.h"
 #include "section_file.h"
+#include "watch_words.h"
 
 #ifdef __APPLE__
 #define	GET_PICOTOOL	"brew install picotool"
@@ -262,9 +263,11 @@ board_say_found(FILE *to, const smlm_slot_identity_t *identity, bool failed)
 static void
 say_end(FILE *to, const board_outcome_t *o, const char *release)
 {
+	if (o->watch && watch_say_end(to, o))
+		return;
 	switch (o->end) {
 	case BOARD_RUNS:
-		board_say_running(to, o->program.project);
+		board_say_running(to, &o->program);
 		board_say_given(to, &o->program, &o->was, &o->report);
 		return;
 	case BOARD_CLEARED:
@@ -473,6 +476,15 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 	case BOARD_INTERRUPTED:
 		fputs("Interrupted. ", to);
 		say_unknown(to, o);
+		return;
+	case BOARD_WATCH_NO_HELPER:
+	case BOARD_WATCH_REFUSED:
+	case BOARD_WATCH_OFF:
+	case BOARD_WATCH_NONE:
+	case BOARD_WATCH_SEVERAL:
+	case BOARD_WATCH_GONE:
+	case BOARD_WATCH_FAILED:
+		/* The watch's own, said above. */
 		return;
 	}
 }

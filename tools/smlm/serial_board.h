@@ -24,6 +24,13 @@
  * reset: the one at the same place is then opened as it comes back, and nothing is
  * written to it before it has said that it is SMLMicro's; no frame goes to a loader
  * that lacks the command's number or names another board.
+ *
+ * The watch differs in two things.  Its button opens its loader, not a request, and
+ * its firmware draws the number: the command takes the number from an opening line
+ * that says so, and to start over is to wait for the next such line.  Its port is a
+ * program's that carries its lines over Bluetooth and comes back to it by itself
+ * after each reset, so it stays open as a bridge's does; once that program ends, the
+ * watch is not looked for again.
  */
 
 #ifndef SMLM_SERIAL_BOARD_H
@@ -51,5 +58,8 @@ bool	serial_board_open(board_t *b);
 
 /* Closes the board's port, if it is open. */
 void	serial_board_close(board_t *b);
+
+/* Closes the port, which was lost, and says how a command ends by that. */
+board_end_t	serial_board_lost(board_t *b);
 
 #endif /* !SMLM_SERIAL_BOARD_H */

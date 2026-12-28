@@ -115,9 +115,8 @@ bluetooth_is_settled(const smlm_slot_radio_t *radio)
 	return (radio->link != 0);
 }
 
-/* The name that a phone shows, in quotes. */
-static void
-say_name(FILE *to, const bluetooth_image_t *image,
+void
+bluetooth_say_name(FILE *to, const bluetooth_image_t *image,
     const smlm_slot_radio_t *radio)
 {
 	fputc('"', to);
@@ -149,12 +148,12 @@ bluetooth_say(FILE *to, const bluetooth_image_t *image,
 		    "run this again.\n", to);
 	} else if (radio->link == SMLM_SLOT_LINE_KIND_ADVERTISES) {
 		fprintf(to, "A phone %sfinds the board as ", still);
-		say_name(to, image, radio);
+		bluetooth_say_name(to, image, radio);
 		fputs(nobody, to);
 	} else if (radio->link == SMLM_SLOT_LINE_KIND_CONNECTED) {
 		fprintf(to, "A phone is %sconnected to the board, whose name is ",
 		    still);
-		say_name(to, image, radio);
+		bluetooth_say_name(to, image, radio);
 		fputs(nobody, to);
 	} else {
 		fputs("The board's radio started, but the board does not "

@@ -41,6 +41,12 @@ struct serial_bridge {
 	uint32_t	capacity;
 };
 
+/*
+ * What stands for a bridge of the watch, which is reached over Bluetooth and is
+ * on no port: its lines pass through a program that stays while the watch resets.
+ */
+extern const serial_bridge_t	serial_bridge_of_watch;
+
 /* The table's row of this USB device, or NULL for a device that is none. */
 const serial_bridge_t	*serial_bridge_of(uint64_t vendor, uint64_t product);
 

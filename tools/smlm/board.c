@@ -668,11 +668,16 @@ follow(board_t *b)
 			return (false);
 		}
 		count = read_console(b, bytes, sizeof(bytes));
+		/* The watch was waited for already, and is on no list. */
+		if (count == BOARD_CONSOLE_LOST && o->watch) {
+			o->end = serial_board_lost(b);
+			return (false);
+		}
 		if (count == BOARD_CONSOLE_LOST)
 			return (true);
 		for (int i = 0; i < count; i++) {
 			if (b->serial && board_lines_take(&lines, bytes[i],
-			    &said) && said.by_watchdog) {
+			    &said) && (said.by_watchdog || said.by_button)) {
 				o->end = BOARD_FELL_BACK;
 				return (false);
 			}
@@ -749,7 +754,8 @@ look_at_radio(board_t *b, smlm_slot_report_t *report)
  * for that is over; nothing when the person ends the command before, nor of a
  * program that has ended when nobody was told so yet: that comes first.  What the
  * outcome has of the program stays.  That a radio did not start is told only on
- * the word of a report that came last.
+ * the word of a report that came last.  Of the watch nothing is told here: its one
+ * link is this command's, so no phone finds it before the command has ended.
  */
 static void
 hear_radio(board_t *b)
@@ -763,7 +769,7 @@ hear_radio(board_t *b)
 	smlm_slot_report_t report = b->out->report;
 	bool heard = true, ended;
 
-	if (!b->out->program.bluetooth.asks)
+	if (!b->out->program.bluetooth.asks || b->out->watch)
 		return;
 	if (!bluetooth_is_settled(&report.radio)) {
 		do {

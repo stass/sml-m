@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "loader_line.h"
 #include "serial_desk.h"
 #include "sha256.h"
 #include "slot_header.h"
@@ -30,6 +31,11 @@ enum {
 	/* From each state of the radio to its next. */
 	RADIO_US = 700000,
 	NUMBER = 0x5A17C0DE,
+	/* The number that the watch drew, and what its helper takes. */
+	WATCH_NUMBER = 0x0BADCAFE,
+	LINK_US = 2500000,
+	SCAN_US = 60000000,
+	LINK_ENDS_US = 20000000,
 };
 
 desk_t	desk;
@@ -55,6 +61,20 @@ desk_random(void)
 
 static void	reset_board(smlm_reset_record_t record);
 
+/* The watch's link ends, with what was under way and with the transfer. */
+static void
+part(void)
+{
+	if (!desk.unplugged)
+		desk.given_up_at = desk.now + LINK_ENDS_US;
+	desk.unplugged = true;
+	desk.link_at = 0;
+	desk.to_board.count = desk.to_host.count = 0;
+	if (desk.mode == DESK_LOAD &&
+	    !smlm_loader_begin(&desk.loader, &desk.board.port, desk.choice))
+		abort();
+}
+
 static void
 happen(void)
 {
@@ -70,6 +90,11 @@ happen(void)
 		reset_board((smlm_reset_record_t){ .power = true });
 		break;
 	case DESK_UNPLUG:
+		if (desk.watch) {
+			part();
+			desk.link_at = desk.now + LINK_US;
+			break;
+		}
 		desk.unplugged = true;
 		if (desk.leaves)
 			desk.back_at = 0;
@@ -139,6 +164,8 @@ reset_board(smlm_reset_record_t record)
 	desk.record = record;
 	desk.mode = DESK_OFF;
 	desk.due = desk.now + START_US;
+	if (desk.watch)
+		part();
 	if (!desk.leaves)
 		return;
 	/* What was under way is lost with the port. */
@@ -147,12 +174,42 @@ reset_board(smlm_reset_record_t record)
 	desk.to_board.count = desk.to_host.count = 0;
 }
 
+/*
+ * The loader has its opening line say that a request brought it; the watch's says
+ * that the button did.
+ */
+static void
+say_of_button(uint8_t byte)
+{
+	uint8_t copy[SMLM_SLOT_ANSWER_LINE_BYTES];
+	smlm_loader_line_t line;
+
+	if (desk.line_count == sizeof(desk.line))
+		abort();
+	desk.line[desk.line_count++] = (char)byte;
+	if (byte != '\n')
+		return;
+	memcpy(copy, desk.line, desk.line_count);
+	if (smlm_loader_line_read(copy, desk.line_count - 1, SMLM_SLOT_SIDE_TO_HOST,
+	    &line) && line.kind == SMLM_SLOT_LOADER_LINE_OPENING) {
+		line.brought_by = SMLM_SLOT_BROUGHT_BY_BUTTON;
+		desk.line_count = smlm_loader_line_write(&line,
+		    (uint8_t *)desk.line, sizeof(desk.line));
+	}
+	for (size_t i = 0; i < desk.line_count; i++)
+		carry(&desk.to_host, (uint8_t)desk.line[i]);
+	desk.line_count = 0;
+}
+
 /* What the loader or the reader of a request has asked for and said. */
 static void
 settle(void)
 {
 	for (size_t i = 0; i < desk.board.out_count; i++)
-		carry(&desk.to_host, desk.board.out[i]);
+		if (desk.watch)
+			say_of_button(desk.board.out[i]);
+		else
+			carry(&desk.to_host, desk.board.out[i]);
 	desk.board.out_count = 0;
 	if (desk.board.resets != 0)
 		reset_board((smlm_reset_record_t){ .software = true });
@@ -189,10 +246,24 @@ whole_program(smlm_slot_program_t *out)
 static void
 start_board(void)
 {
-	const smlm_start_choice_t choice = smlm_restart_choose(
-	    &desk.board.port.restart, desk.record);
+	/* The watch goes by the mark alone, which a loss of power clears. */
+	const smlm_reset_record_t record = !desk.watch || desk.record.power ?
+	    desk.record : (smlm_reset_record_t){ .software = true };
+	smlm_start_choice_t choice = smlm_restart_choose(
+	    &desk.board.port.restart, record);
 	smlm_slot_program_t program;
 
+	if (desk.watch)
+		desk.board.port.identity = desk.identity;
+	if (desk.watch && desk.pressed) {
+		choice = (smlm_start_choice_t){ .mode = SMLM_SLOT_START_MODE_LOAD,
+		    .number = WATCH_NUMBER + (uint32_t)desk.loads };
+		desk.pressed = false;
+	}
+	if (desk.watch && (desk.forged ||
+	    choice.number != SMLM_SLOT_NO_NUMBER))
+		desk.link_at = desk.now + LINK_US;
+	desk.choice = choice;
 	desk.number = choice.number;
 	if (choice.mode == SMLM_SLOT_START_MODE_LOAD) {
 		desk.mode = DESK_LOAD;
@@ -292,13 +363,18 @@ work(void)
 		start_board();
 		break;
 	case DESK_NORMAL:
+		if (desk.watch && (desk.unplugged || (!desk.forged &&
+		    desk.number == SMLM_SLOT_NO_NUMBER))) {
+			desk.due = INT64_MAX;
+			break;
+		}
 		say_report();
 		/*
 		 * A board that sees its port opened says no more until then or
 		 * until a change.
 		 */
 		(void)radio_lines(&next);
-		desk.due = desk.leaves ? next :
+		desk.due = desk.leaves || (desk.watch && !desk.forged) ? next :
 		    desk.to_host.busy_until / 1000 + INTERVAL_US;
 		break;
 	case DESK_LOAD:
@@ -313,8 +389,9 @@ work(void)
 static void
 hear(uint8_t byte)
 {
-	if (desk.mode != DESK_LOAD && desk.line_begins && byte != '\n' &&
-	    byte != 'l')
+	if (desk.line_begins && byte != '\n' && (desk.watch ?
+	    desk.mode != DESK_LOAD || byte == 'l' :
+	    desk.mode != DESK_LOAD && byte != 'l'))
 		desk.astray++;
 	desk.line_begins = byte == '\n';
 	if (desk.mode == DESK_LOAD) {
@@ -337,12 +414,29 @@ go_on(int64_t until)
 		if (desk.to_board.count > 0 &&
 		    desk.to_board.at[desk.to_board.first] < next)
 			next = desk.to_board.at[desk.to_board.first];
+		if (desk.press_at != 0 && desk.press_at < next)
+			next = desk.press_at;
+		if (desk.away_at != 0 && desk.away_at < next)
+			next = desk.away_at;
+		if (desk.power_at != 0 && desk.power_at < next)
+			next = desk.power_at;
 		if (desk.to_host.count > 0 && !desk.unplugged &&
 		    desk.to_host.at[desk.to_host.first] < next)
 			next = desk.to_host.at[desk.to_host.first];
 		if (next > desk.now)
 			desk.now = next;
-		if (arrived(&desk.to_board))
+		if (desk.away_at != 0 && desk.now >= desk.away_at) {
+			desk.away_at = 0;
+			part();
+		} else if (desk.power_at != 0 && desk.now >= desk.power_at) {
+			desk.power_at = 0;
+			reset_board((smlm_reset_record_t){ .power = true });
+		} else if (desk.press_at != 0 && desk.now >= desk.press_at) {
+			desk.press_at = desk.press_again_at;
+			desk.press_again_at = 0;
+			desk.pressed = true;
+			reset_board((smlm_reset_record_t){ .software = true });
+		} else if (arrived(&desk.to_board))
 			hear(take_byte(&desk.to_board));
 		else if (desk.due <= desk.now)
 			work();
@@ -410,6 +504,8 @@ list_ports(void *context, serial_ports_t *out)
 {
 	(void)context;
 	*out = (serial_ports_t){ .count = 0 };
+	if (desk.watch)
+		return (true);
 	if (desk.unplugged && (desk.back_at == 0 || desk.now < desk.back_at))
 		return (true);
 	if (desk.unplugged) {
@@ -465,6 +561,53 @@ open_port(void *context, const serial_port_t *port, board_port_t *out)
 }
 
 static int
+open_watch(void *context)
+{
+	(void)context;
+	if (desk.no_helper)
+		return (-1);
+	desk.open[0] = true;
+	desk.given_up_at = desk.now + SCAN_US;
+	return (0);
+}
+
+static watch_end_t
+watch_end(void *context)
+{
+	(void)context;
+	if (desk.open[0])
+		abort();
+	return (desk.helper_end);
+}
+
+/* Lets the watch go on until then; false once its helper has ended. */
+static bool
+go_on_unlinked(int64_t until)
+{
+	if (desk.off_at != 0 && desk.now >= desk.off_at)
+		desk.helper_end = WATCH_END_OFF;
+	if (desk.helper_end != WATCH_END_CLOSED)
+		return (false);
+	while (desk.unplugged && desk.now < until) {
+		go_on(desk.link_at > desk.now && desk.link_at < until ?
+		    desk.link_at : until);
+		if (desk.link_at != 0 && desk.now >= desk.link_at) {
+			desk.unplugged = false;
+			desk.was_linked = true;
+			desk.to_host.count = 0;
+			/* It sees its console opened. */
+			if (desk.mode == DESK_NORMAL)
+				desk.due = desk.now;
+		} else if (desk.now >= desk.given_up_at) {
+			desk.helper_end = desk.was_linked ? WATCH_END_GONE :
+			    WATCH_END_NONE;
+			return (false);
+		}
+	}
+	return (true);
+}
+
+static int
 read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 {
 	const int64_t until = desk.now + (int64_t)wait_ms * 1000;
@@ -480,6 +623,12 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 		desk.now = until;
 		return (0);
 	}
+	if (desk.watch) {
+		if (!go_on_unlinked(until))
+			return (BOARD_CONSOLE_LOST);
+		if (desk.unplugged)
+			return (0);
+	}
 	if (desk.ports[port] == DESK_KEPT && !desk.gave[port]) {
 		desk.gave[port] = true;
 		memcpy(bytes, "\n" BOARD_IDENTITY, sizeof(BOARD_IDENTITY));
@@ -493,7 +642,7 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 	if (!desk.unplugged)
 		go_on(until);
 	if (desk.unplugged)
-		return (BOARD_CONSOLE_LOST);
+		return (desk.watch ? 0 : BOARD_CONSOLE_LOST);
 	while (count < room && arrived(&desk.to_host) && !desk.unplugged) {
 		bytes[count] = take_byte(&desk.to_host);
 		if (desk.echo == DESK_ECHO_BOARD)
@@ -514,8 +663,9 @@ write_port(void *context, int port, const uint8_t *bytes, size_t count)
 		desk.wrote_unheard += (int)count;
 	if (desk.interrupt_at != 0 && desk.now >= desk.interrupt_at)
 		desk.sent_late = true;
+	/* What is sent to the watch while it is not linked is dropped. */
 	if (desk.unplugged)
-		return (false);
+		return (desk.watch);
 	for (size_t i = 0; i < count && desk.ports[port] == DESK_BOARD; i++) {
 		carry(&desk.to_board, bytes[i]);
 		if (desk.echo == DESK_ECHO_SMLM)
@@ -651,6 +801,8 @@ const board_host_t	desk_host = {
 	.read_port = read_port,
 	.write_port = write_port,
 	.close_port = close_port,
+	.open_watch = open_watch,
+	.watch_end = watch_end,
 	.draw = draw,
 	.now_ms = now_ms,
 	.sleep_ms = sleep_ms,
@@ -682,6 +834,17 @@ desk_lay(const uint8_t *earlier, size_t size)
 		memcpy(desk.board.slot + BOARD_UNIT, earlier, size);
 	}
 	reset_board((smlm_reset_record_t){ .power = true });
+}
+
+void
+desk_lay_watch(const uint8_t *earlier, size_t size, int press_in_ms)
+{
+	desk_lay(earlier, size);
+	desk.watch = desk.unplugged = true;
+	desk.identity = "smlmicro 00000001 0.1.0 " SMLM_SLOT_RAM_BOARD "\n";
+	desk.which = "bangle";
+	desk.press_at = press_in_ms < 0 ? 0 :
+	    desk.now + (int64_t)press_in_ms * 1000;
 }
 
 void

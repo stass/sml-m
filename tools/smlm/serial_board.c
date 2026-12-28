@@ -33,6 +33,12 @@ enum {
 	 * the device that comes back, and an opening line's interval.
 	 */
 	RETURN_MS = 6000,
+	/*
+	 * The same of the watch, whose maker's loader has each reset first and whose
+	 * link is made anew; and what a frame and its answer take over the air.
+	 */
+	WATCH_RETURN_MS = 15000,
+	WATCH_ANSWER_MS = 3000,
 };
 
 /* ---- the port ------------------------------------------------------------ */
@@ -54,6 +60,30 @@ serial_board_close(board_t *b)
 	if (b->port != -1)
 		b->host->close_port(b->host->context, b->port);
 	b->port = -1;
+}
+
+board_end_t
+serial_board_lost(board_t *b)
+{
+	serial_board_close(b);
+	if (!b->out->watch)
+		return (BOARD_PORT_LOST);
+	switch (b->host->watch_end(b->host->context)) {
+	case WATCH_END_REFUSED:
+		return (BOARD_WATCH_REFUSED);
+	case WATCH_END_OFF:
+		return (BOARD_WATCH_OFF);
+	case WATCH_END_NONE:
+		return (BOARD_WATCH_NONE);
+	case WATCH_END_SEVERAL:
+		return (BOARD_WATCH_SEVERAL);
+	case WATCH_END_GONE:
+		return (BOARD_WATCH_GONE);
+	case WATCH_END_CLOSED:
+	case WATCH_END_FAILED:
+		break;
+	}
+	return (BOARD_WATCH_FAILED);
 }
 
 /*
@@ -88,8 +118,9 @@ serial_board_attached(board_t *b)
 /* ---- the load ------------------------------------------------------------ */
 
 /*
- * A command's talk with the board.  asked: a request went out.  started: an end was sent, in this try or an
- * earlier one, so the program may have been started, and the watchdog of a board
+ * A command's talk with the board.  number is the command's, of the watch the one
+ * that its loader said last, and SMLM_SLOT_NO_NUMBER before.  asked: a request went
+ * out.  started: an end was sent, in this try or an earlier one, so the program may have been started, and the watchdog of a board
  * that hangs on it has come by watched.  until is the end of the try.  said is
  * the line that was taken last.  bytes holds what the port gave, of which at
  * were taken.  unheard: the port came back, and nothing on it has said yet who
@@ -143,7 +174,26 @@ confirm(talk_t *t)
 static int
 return_ms(const talk_t *t)
 {
-	return (t->b->where.bridge->leaves ? RETURN_MS : 0);
+	return (t->b->out->watch ? WATCH_RETURN_MS :
+	    t->b->where.bridge->leaves ? RETURN_MS : 0);
+}
+
+static int
+answer_ms(const talk_t *t)
+{
+	return (t->b->out->watch ? WATCH_ANSWER_MS : ANSWER_MS);
+}
+
+/* Whether a line or a report with that number is of this command. */
+static bool
+is_ours(const talk_t *t, uint32_t number)
+{
+#ifndef SMLM_SERIAL_SEED_UNNUMBERED
+	/* Seeded fault: without this, any start's report is the watch's result. */
+	if (number == SMLM_SLOT_NO_NUMBER)
+		return (false);
+#endif
+	return (number == t->number);
 }
 
 /*
@@ -156,9 +206,9 @@ come_back(talk_t *t, int64_t until)
 {
 	board_t *const b = t->b;
 
-	serial_board_close(b);
 	if (!b->where.bridge->leaves || !t->asked)
-		return (over(t, BOARD_PORT_LOST));
+		return (over(t, serial_board_lost(b)));
+	serial_board_close(b);
 	while (!serial_board_attached(b) || !serial_board_open(b)) {
 		if (b->host->interrupted(b->host->context))
 			return (over(t, BOARD_INTERRUPTED));
@@ -208,7 +258,7 @@ take_report(talk_t *t)
 
 #ifndef SMLM_SERIAL_SEED_ANY_REPORT
 	/* Seeded fault: without this, a report of any start tells the result. */
-	if (report->number != t->number)
+	if (!is_ours(t, report->number))
 		return (STEP_ON);
 #endif
 	b->out->report = *report;
@@ -274,9 +324,12 @@ wait_for(talk_t *t, smlm_slot_loader_line_t kind, uint32_t offset, int ms)
 	step_t step;
 
 	while (next_line(t, until, &step)) {
+		if (kind == SMLM_SLOT_LOADER_LINE_OPENING && t->b->out->watch &&
+		    said->by_button)
+			t->number = said->number;
 #ifndef SMLM_SERIAL_SEED_ANY_NUMBER
 		/* Seeded fault: without this, any loader's line is taken. */
-		if (said->number != t->number)
+		if (!is_ours(t, said->number))
 			continue;
 #endif
 		if (said->kind == SMLM_SLOT_LOADER_LINE_REFUSES &&
@@ -353,7 +406,7 @@ send(talk_t *t, smlm_loader_line_t line)
 		return (STEP_ON);
 	}
 	if (!t->b->where.bridge->leaves || !t->asked)
-		return (over(t, BOARD_PORT_LOST));
+		return (over(t, serial_board_lost(t->b)));
 	/* The board was reset, and its port went with it. */
 	serial_board_close(t->b);
 	return (STEP_AGAIN);
@@ -381,7 +434,7 @@ send_program(talk_t *t)
 	step_t step;
 
 	memcpy(line.digest, b->digest, sizeof(line.digest));
-	step = ask(t, line, SMLM_SLOT_LOADER_LINE_EXPECTS, 0, ANSWER_MS);
+	step = ask(t, line, SMLM_SLOT_LOADER_LINE_EXPECTS, 0, answer_ms(t));
 	while (step == STEP_ON && sent < size) {
 		const uint32_t left = size - sent;
 		const uint32_t count = left < SMLM_SLOT_DATA_BYTES ? left :
@@ -391,7 +444,7 @@ send_program(talk_t *t)
 		    .offset = sent, .bytes = { b->image + sent, count } };
 		sent += count;
 		step = ask(t, line, SMLM_SLOT_LOADER_LINE_EXPECTS, sent,
-		    ANSWER_MS);
+		    answer_ms(t));
 	}
 	if (step != STEP_ON)
 		return (step);
@@ -399,6 +452,21 @@ send_program(talk_t *t)
 	t->watched = board_now(b) + WATCHDOG_MS + return_ms(t);
 	return (ask(t, (smlm_loader_line_t){ .kind = SMLM_SLOT_LOADER_LINE_END },
 	    (smlm_slot_loader_line_t)0, 0, RESULT_MS + return_ms(t)));
+}
+
+/* Has the board in its loader, by a request or by its button, and its opening line. */
+static step_t
+open_loader(talk_t *t)
+{
+	const int ms = OPENING_MS + return_ms(t);
+
+#ifndef SMLM_SERIAL_SEED_WATCH_ASKED
+	/* Seeded fault: without this, the watch is sent a request. */
+	if (t->b->out->watch)
+		return (wait_for(t, SMLM_SLOT_LOADER_LINE_OPENING, 0, ms));
+#endif
+	return (ask(t, (smlm_loader_line_t){ .kind =
+	    SMLM_SLOT_LOADER_LINE_REQUEST }, SMLM_SLOT_LOADER_LINE_OPENING, 0, ms));
 }
 
 /*
@@ -415,9 +483,7 @@ try_once(talk_t *t)
 	if (step != STEP_ON)
 		return (step);
 	t->until = board_now(t->b) + TRY_MS + return_ms(t);
-	step = ask(t, (smlm_loader_line_t){ .kind =
-	    SMLM_SLOT_LOADER_LINE_REQUEST }, SMLM_SLOT_LOADER_LINE_OPENING, 0,
-	    OPENING_MS + return_ms(t));
+	step = open_loader(t);
 	if (step != STEP_ON)
 		return (step);
 	step = confirm(t);
@@ -443,9 +509,11 @@ serial_board_write(board_t *b)
 		return (board_fail(b, BOARD_OTHER_FORMAT));
 	if (b->image != NULL && b->size > o->capacity)
 		return (board_fail(b, BOARD_TOO_LARGE));
-	talk.number = b->host->draw(b->host->context);
-	if (talk.number == SMLM_SLOT_NO_NUMBER)
-		return (board_fail(b, BOARD_NO_NUMBER));
+	if (!o->watch) {
+		talk.number = b->host->draw(b->host->context);
+		if (talk.number == SMLM_SLOT_NO_NUMBER)
+			return (board_fail(b, BOARD_NO_NUMBER));
+	}
 	b->host->found(b->host->context, &o->identity, o->loader_waits);
 	board_lines_begin(&talk.lines);
 	smlm_slot_reader_begin(&talk.reports);

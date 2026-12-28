@@ -83,6 +83,7 @@ Of `ram.dl` and `console_service.dl`, with the design's sections 28, "A slot in 
 | `hold_ms`, the row of `brought_by` | The hold that opens a load start, and the word for it in the opening line, whose number the firmware drew | 40, "Loading a program" |
 | the row of `dropped`, `link_end` | That no request is obeyed, and where the end of a link leads | 28, "A slot in RAM" |
 | `ram_start`, `program_source`, `ram_program` | How a start goes on by its mark, and whose program it runs by the slot's state | 28, "A slot in RAM"; 40, "Loading a program" |
+| `ram_board` and the console's three rows of `text_constant` | The name by which `smlm` looks for the board, and the identifiers as text for the program that carries its lines | 40, "Loading a program" |
 | `console_identifier`; `console_serves` | The console's identifiers; which characteristic each start serves | 31, "The firmware's part"; 40, "Loading a program" |
 
 | Rule | What it refuses |

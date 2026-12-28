@@ -13,6 +13,8 @@
 #ifndef SMLM_TOOL_RUN_H
 #define SMLM_TOOL_RUN_H
 
+#include <sys/types.h>
+
 #include <stddef.h>
 
 typedef enum tool_end {
@@ -53,5 +55,15 @@ tool_end_t	tool_run(char *const argv[], unsigned seconds,
  */
 tool_end_t	tool_run_openly(char *const argv[], unsigned seconds,
     int (*interrupted)(void), int *status);
+
+/*
+ * Starts argv, found alike, in a process group of its own, and gives its number in
+ * *pid for the caller to wait for.  Its standard input is the descriptor input, or
+ * empty with -1; its output and error go to output, or with -1 where this program's
+ * go.  The error of one that talks over its input goes nowhere.  Returns 0 or the
+ * error.
+ */
+int		tool_start(pid_t *pid, char *const argv[], int input,
+		    int output);
 
 #endif /* !SMLM_TOOL_RUN_H */

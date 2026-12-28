@@ -1228,6 +1228,230 @@ test_port_returns_as_another(smlm_unit_t *unit)
 	desk_clear();
 }
 
+/* ---- the watch ----------------------------------------------------------------- */
+
+#define	WATCH_FOUND	"Found: Bangle.js 2 running SMLMicro 0.1.0.\n"
+#define	WATCH_RUNS	"Running. It runs until the watch restarts, which its "	\
+			"button does, held for longer than the buzz.\n"
+#define	WATCH_HOLD	"Run this again, and when it looks for the watch, hold "	\
+			"its button for 3 seconds, until it buzzes, and let go.\n"
+#define	WATCH_GONE	"The watch stopped answering. If it is only out of "	\
+			"reach, what it runs goes on. If it restarted, it runs "	\
+			"its own program again, and if nobody held its button, "	\
+			"SMLMicro may have failed on it. " WATCH_HOLD
+
+/*
+ * A load and a stop of the watch: under the number that its loader says, without a
+ * request, and with the button held before the command or while it looks.
+ */
+static void
+test_watch_load(smlm_unit_t *unit)
+{
+	static const size_t sizes[] = { SMALL, KB_10, SMLM_SLOT_BANGLEJS2_CAPACITY };
+	static const int presses[] = { 0, 30000 };
+	board_end_t end;
+
+	for (size_t i = 0; i < 6; i++) {
+		lay();
+		desk_clear();
+		desk_lay_watch(NULL, 0, presses[i % 2]);
+		end = run(sizes[i / 2]);
+		SMLM_CHECK_EQ(unit, desk.astray, 0);
+		SMLM_CHECK_EQ(unit, end, BOARD_RUNS);
+		SMLM_CHECK(unit, says(WATCH_RUNS) &&
+		    strcmp(desk.said, WATCH_FOUND) == 0);
+		SMLM_CHECK(unit, desk_holds(image, sizes[i / 2]));
+		SMLM_CHECK_EQ(unit, desk.drawn, 0);
+		desk_clear();
+	}
+	desk_lay_watch(NULL, 0, 0);
+	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
+	SMLM_CHECK(unit, says("Stopped. The watch runs its own program again.\n"));
+	desk_clear();
+}
+
+/* It is looked for only by a part of its name that no attached board has. */
+static void
+test_watch_named(smlm_unit_t *unit)
+{
+	static const char *const others[] = { NULL, "", "bangles", "0-1.0",
+	    "/dev/cu.port0", "tty" };
+
+	for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+		desk_lay_watch(NULL, 0, 0);
+		desk.which = others[i];
+		SMLM_CHECK(unit, run(SMALL) != BOARD_RUNS);
+		SMLM_CHECK(unit, desk.opens == 0 && desk.given_up_at == 0);
+		desk_clear();
+	}
+	/* The attached board, whose name has the part as well. */
+	lay();
+	desk.identity = desk.board.port.identity =
+	    "smlmicro 00000001 0.1.0 Bangle.js 2 alike\n";
+	desk.which = "bangle";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK(unit, says(RUNS));
+	desk_clear();
+	/* Another watch of SMLMicro's than the one that was asked for. */
+	desk_lay_watch(NULL, 0, 0);
+	desk.identity = "smlmicro 00000001 0.1.0 Some watch\n";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
+	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
+	desk_clear();
+}
+
+/* Each way in which the watch is not reached, with nothing written. */
+static void
+test_watch_unreached(smlm_unit_t *unit)
+{
+	static const struct {
+		watch_end_t	why;
+		board_end_t	end;
+		const char	*words;
+	} ends[] = {
+		{ WATCH_END_REFUSED, BOARD_WATCH_REFUSED,
+		    "macOS does not let this program use Bluetooth. Allow it for the "
+		    "application that runs your terminal, in System Settings under "
+		    "Privacy & Security, Bluetooth, and run this again. Nothing was "
+		    "written.\n" },
+		{ WATCH_END_OFF, BOARD_WATCH_OFF,
+		    "Bluetooth is switched off on this computer, or it has none. "
+		    "Switch it on and run this again. Nothing was written.\n" },
+		{ WATCH_END_SEVERAL, BOARD_WATCH_SEVERAL,
+		    "More than one watch waits for a program, and smlm cannot tell "
+		    "which is meant. Leave the others alone for 120 seconds, until "
+		    "they wait no longer. Nothing was written. " WATCH_HOLD },
+		{ WATCH_END_FAILED, BOARD_WATCH_FAILED,
+		    "smlm-bluetooth, the program that reaches the watch, failed. "
+		    "Nothing was written. " WATCH_HOLD },
+	};
+
+	for (size_t i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {
+		desk_lay_watch(NULL, 0, 0);
+		desk.helper_end = ends[i].why;
+		SMLM_CHECK_EQ(unit, run(SMALL), ends[i].end);
+		SMLM_CHECK(unit, says(ends[i].words) && desk.wrote[0] == 0);
+		desk_clear();
+	}
+	/* Nobody holds the button. */
+	desk_lay_watch(NULL, 0, -1);
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_WATCH_NONE);
+	SMLM_CHECK(unit, says("No watch was found that waits for a program. "
+	    "Nothing was written. " WATCH_HOLD));
+	desk_clear();
+	desk_lay_watch(NULL, 0, 0);
+	desk.no_helper = true;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_WATCH_NO_HELPER);
+	SMLM_CHECK(unit, strstr(words, " Nothing was written.\n") != NULL);
+	desk_clear();
+	/* The person ends the search. */
+	desk_lay_watch(NULL, 0, -1);
+	desk.interrupt_at = desk.now + 10000000;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_INTERRUPTED);
+	SMLM_CHECK(unit, says("Interrupted. Nothing was written.\n"));
+	desk_clear();
+}
+
+/*
+ * The link ends, or the watch restarts, at every step of a load.  A link that ends
+ * costs another try alone; a restart ends the load start, and the command, unless
+ * the whole program had come.
+ */
+static void
+test_watch_cut_everywhere(smlm_unit_t *unit)
+{
+	board_end_t end;
+	int gone = 0;
+
+	for (size_t at = 0; at < 2600; at += 7) {
+		desk_lay_watch(NULL, 0, 0);
+		desk.event = DESK_UNPLUG;
+		desk.event_at = at;
+		SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+		SMLM_CHECK(unit, desk_holds(image, SMALL) && desk.astray == 0);
+		desk_clear();
+		desk_lay_watch(NULL, 0, 0);
+		desk.event = DESK_POWER;
+		desk.event_at = at;
+		end = run(SMALL);
+		SMLM_CHECK(unit, end == BOARD_RUNS || end == BOARD_WATCH_GONE);
+		if (end == BOARD_WATCH_GONE) {
+			gone++;
+			SMLM_CHECK(unit, strstr(words, "The watch stopped "
+			    "answering. ") == words);
+		}
+		desk_clear();
+	}
+	SMLM_CHECK(unit, gone > 0);
+}
+
+/* A program on which the firmware fails: its next start serves no console. */
+static void
+test_watch_failing(smlm_unit_t *unit)
+{
+	desk_lay_watch(NULL, 0, 0);
+	desk.fails = true;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_WATCH_GONE);
+	SMLM_CHECK(unit, says(WATCH_GONE));
+	SMLM_CHECK_EQ(unit, desk.loads, 1);
+	desk_clear();
+}
+
+/* A report without a number says nothing of a command that has none yet. */
+static void
+test_watch_forged(smlm_unit_t *unit)
+{
+	desk_lay_watch(image, SMALL, -1);
+	desk.forged = true;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NO_ANSWER);
+	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
+	desk_clear();
+}
+
+/* smlm stays with a project's program, on the one link. */
+static void
+test_watch_stay(smlm_unit_t *unit)
+{
+	static const char *const connected[] = {
+	    "started 3f2a 00000000\nconnected\n", NULL };
+	board_end_t end;
+
+	desk_lay_watch(NULL, 0, 0);
+	desk.radio = connected;
+	desk.bluetooth = (bluetooth_image_t){ .asks = true };
+	desk.interrupt_at = desk.now + 60000000;
+	SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
+	    sizeof(words)), BOARD_LEFT);
+	SMLM_CHECK(unit, says("\nThe program runs on, until the watch restarts.\n"
+	    "A phone finds the watch from now on, as \"SMLMicro-3F2A\".\n"));
+	SMLM_CHECK(unit, strcmp(desk.said, WATCH_FOUND WATCH_RUNS
+	    "Ctrl-C ends this command and leaves the program running.\n") == 0);
+	desk_clear();
+	/* The button opens another load start meanwhile. */
+	desk_lay_watch(NULL, 0, 0);
+	desk.press_again_at = desk.now + 40000000;
+	SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
+	    sizeof(words)), BOARD_FELL_BACK);
+	SMLM_CHECK(unit, says("The program was ended with the watch's button, and "
+	    "the watch waits for another one: run this again.\n"));
+	desk_clear();
+	/* It is carried away, or loses power; and Bluetooth is switched off here. */
+	for (int i = 0; i < 3; i++) {
+		desk_lay_watch(NULL, 0, 0);
+		desk.away_at = i == 0 ? desk.now + 40000000 : 0;
+		desk.power_at = i == 1 ? desk.now + 40000000 : 0;
+		desk.off_at = i == 2 ? desk.now + 40000000 : 0;
+		end = desk_command(image, SMALL, &project, words, sizeof(words));
+		SMLM_CHECK_EQ(unit, end, i == 2 ? BOARD_WATCH_OFF :
+		    BOARD_WATCH_GONE);
+		SMLM_CHECK(unit, says(i == 2 ? "Bluetooth is switched off on this "
+		    "computer, or it has none. Switch it on and run this again. A "
+		    "program that the watch had taken whole runs on until the watch "
+		    "restarts.\n" : WATCH_GONE));
+		desk_clear();
+	}
+}
+
 static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_load),
 	SMLM_UNIT_CASE(test_stop),
@@ -1265,6 +1489,13 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_findings_replay),
 	SMLM_UNIT_CASE(test_port_leaves),
 	SMLM_UNIT_CASE(test_port_returns_as_another),
+	SMLM_UNIT_CASE(test_watch_load),
+	SMLM_UNIT_CASE(test_watch_named),
+	SMLM_UNIT_CASE(test_watch_unreached),
+	SMLM_UNIT_CASE(test_watch_cut_everywhere),
+	SMLM_UNIT_CASE(test_watch_failing),
+	SMLM_UNIT_CASE(test_watch_forged),
+	SMLM_UNIT_CASE(test_watch_stay),
 };
 
 int
