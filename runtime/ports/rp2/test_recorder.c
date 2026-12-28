@@ -280,7 +280,7 @@ load_begin(void)
 
 	machine_stop(SAMPLER, SAMPLER_CHANNEL);
 	machine_stop(PLAYER, PLAYER_CHANNEL);
-	smlm_color_led_configure(&strip, parameters, NULL,
+	smlm_color_led_configure(&strip, NULL, NULL, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_hold);
 	channel->read_addr = (uint32_t)(uintptr_t)&from;
 	channel->write_addr = (uint32_t)(uintptr_t)&to;
