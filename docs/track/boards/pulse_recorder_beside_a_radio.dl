@@ -19,6 +19,8 @@ item(id: :pulse_recorder_beside_a_radio, title: "Nordic's recorder of timed puls
     Not measured: the nRF52840, whose firmwares are built (dongle_pulses, dongle_pulses_radio)
     and wait for a hand on the board's button; the nRF54L15 in a connection; the recorder
     beside an SPI bus or a serial line at work; a real sensor on any of them.
+    The runs as built, and the example sonar on the micro:bit with no part joined:
+    records:measurements/2026-12-28-pulse-recorder-on-nordics-chips.md@c268642.
     The trials that chose the route, with an interrupt for each change beside it:
     records:measurements/2026-12-28-timed-pulses-on-nordics-chips.md@eccf10e.
   """).
