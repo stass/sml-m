@@ -1,5 +1,4 @@
 item(id: :i2c_speed, title: "A project file cannot ask for a faster I2C bus", severity: :low) {
-  tag(name: :question).
   body(text: """
     A bus runs at 100 kHz, which every part takes and which the pads' own pull-ups allow over short wires.
     A display is the case that needs more: a frame of a 128x64 OLED is 1,024 bytes, about 95 ms at 100 kHz
@@ -12,6 +11,6 @@ item(id: :i2c_speed, title: "A project file cannot ask for a faster I2C bus", se
     state; (b) the same parameter with lines of one bus that differ refused, as a serial line's two
     halves are; (c) a speed for each entry of the board's table; (d) leave it. Recommended: (a), with
     the display's driver. It needs a bus that is configured for all its bound parts together.
+    The owner chose (a) on 28 December 2026.
     """).
-  asks(question: "Should a line of an I2C part take `speed = 400000`, the fastest clock that the part bears, with 100 kHz when it is left out, and the bus run at the slowest that its bound parts state? Recommended: yes, built together with the first display.").
 }
