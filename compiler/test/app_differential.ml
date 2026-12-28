@@ -610,9 +610,9 @@ let screen =
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n\
    [[process]]\nname = \"screen\"\nentry = \"takes\"\nheap_space_bytes = 1024\nmailbox_bytes = 4096\n"
 
-(* The part with registers of the runners. *)
+(* The part with registers of the runners, which plays a motion sensor. *)
 let a_part =
-  "libraries = [\"registers\"]\n\
+  "libraries = [\"mpu6050\", \"registers\"]\n\
    [devices]\npart = { at = \"I2C\", address = 0x68 }\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
 
@@ -710,6 +710,20 @@ let calling_a_part fate call times =
     \  (ignore (Registers.write (part, 0wxF0, %d)); go (part, [], %d))\n"
     call fate times
 
+(* The same of a sensor that was started, behind the write of a value into a register. *)
+let calling_a_sensor (register, value) call times =
+  Printf.sprintf
+    "fun pulls [] = 0\n\
+    \  | pulls (Ok {x, y, z} :: rest) = Int.abs (x + y + z) + pulls rest\n\
+    \  | pulls (Err _ :: rest) = 1 + pulls rest\n\
+     fun go (_, kept, 0) = Process.sleep (Time.fromMilliseconds (pulls kept))\n\
+    \  | go (sensor, kept, left) = go (sensor, %s, left - 1)\n\
+     fun main ({part : I2c.device}, _) =\n\
+    \  case Mpu6050.start part of\n\
+    \    Ok sensor => (ignore (Registers.write (part, 0wx%X, 0wx%X)); go (sensor, [], %d))\n\
+    \  | Err _ => General.unreachable ()\n"
+    call register value times
+
 (* A read is one allocation and one copy into it; a write and an advertise copy the
    caller's bytes once into the driver's room and allocate their closure in a
    region; a count does neither.  The compiler's choices change nothing of it. *)
@@ -739,10 +753,23 @@ let register_costs =
     ("(ignore (Registers.read (part, 0wx20, 2, pair)); kept)", { nothing with region = 1 });
     ("(ignore (Registers.write (part, 0wx20, 0w5)); kept)", { nothing with region = 1 }) ]
 
+(* The three numbers of an acceleration are one object of the heap, a reserve and an
+   alloc more, and where there is none it is not built. *)
+let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes () =
+  [ ("Mpu6050.acceleration sensor :: kept",
+      { nothing with heap = heap_of_the_axes + 2; region = exchanges });
+    ("(ignore (Mpu6050.acceleration sensor); kept)",
+      { nothing with heap = heap_of_the_axes; region = exchanges }) ]
+
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]
 
-let costs_hold ~runners ~work_dir ~project ~program costs =
+(* Without those that build each [Err] of a constant in the heap where it is used: a reading
+   has some of them. *)
+let builds_with_constants =
+  List.filter (fun (_, options) -> options.Driver.constructions <> Build_each) builds_that_cost
+
+let costs_hold ?(builds = builds_that_cost) ~runners ~work_dir ~project ~program costs =
   let held (name, options) (call, stated) =
     let found = cost_of ~runners ~work_dir ~project ~program options call in
     if found <> stated then
@@ -752,9 +779,9 @@ let costs_hold ~runners ~work_dir ~project ~program costs =
         call name found.heap found.region found.copies found.messages stated.heap stated.region stated.copies
         stated.messages
   in
-  List.iter (fun build -> List.iter (held build) costs) builds_that_cost;
+  List.iter (fun build -> List.iter (held build) costs) builds;
   Printf.printf "app_differential: the costs of %d calls, %s among them, hold in %d builds\n" (List.length costs)
-    (fst (List.hd costs)) (List.length builds_that_cost)
+    (fst (List.hd costs)) (List.length builds)
 
 (* A process that ends within an instruction, here one that allocates past its heap's
    limit, hides nothing that the next one in its slot starts: of four that run after
@@ -781,8 +808,15 @@ let costs_that_are_stated ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:outputs ~program:library library_costs;
   costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
   let whole = 0 and not_acknowledged = 1 and late = 4 in
-  let registers fate = costs_hold ~runners ~work_dir ~project:a_part ~program:(calling_a_part fate) in
-  List.iter (fun fate -> registers fate register_costs) [ whole; not_acknowledged; late ];
+  let hold ?builds program costs fate =
+    costs_hold ?builds ~runners ~work_dir ~project:a_part ~program:(program fate) costs
+  in
+  List.iter (hold calling_a_part register_costs) [ whole; not_acknowledged; late ];
+  let accelerates costs = hold ~builds:builds_with_constants calling_a_sensor costs in
+  let fate of_all = (0xF0, of_all) and loses_its_power = (0x6B, 0x80) in
+  List.iter (accelerates (acceleration_costs ~heap_of_the_axes:2 ())) [ fate whole; fate late ];
+  accelerates (acceleration_costs ~heap_of_the_axes:0 ()) (fate not_acknowledged);
+  accelerates (acceleration_costs ~exchanges:2 ~heap_of_the_axes:2 ()) loses_its_power;
   let counted ~project ~program call stated =
     if cost_of ~runners ~work_dir ~project ~program Driver.chosen call <> stated then
       fail "%s is not counted as it is" call

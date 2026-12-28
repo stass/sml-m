@@ -347,6 +347,24 @@ let the_shipped_libraries () =
       ignore (built ~shipped:Shipped_libraries.all name files))
     Shipped_libraries.all
 
+(* What a reading takes is made by the start of a sensor alone. *)
+let a_reading_of_no_started_sensor () =
+  let reads part =
+    app ~shipped:Shipped_libraries.all
+      [ ("p.toml", "libraries = [\"mpu6050\"]\n[devices]\nd = { at = \"I2C\", address = 0x68 }\n");
+        ("p.sml",
+          "fun main ({d : I2c.device}, _) =\n\
+          \  case Mpu6050.start d of Ok sensor => ignore (Mpu6050.acceleration " ^ part
+          ^ ") | Err _ => ()\n") ]
+  in
+  Alcotest.(check bool) "of the sensor" true (Result.is_ok (reads "sensor"));
+  List.iter
+    (fun (part, words) ->
+      match reads part with
+      | Ok _ -> Alcotest.failf "%s is read" part
+      | Error text -> Alcotest.(check bool) text true (holds text words))
+    [ ("d", "expected Mpu6050.sensor, found I2c.device"); ("(Mpu6050.Started d)", "Started") ]
+
 (* A program that names a library and is nothing but [checks], values that the build
    evaluates: a wrong one stops the build.  [changed] is the library's source with a
    change, which stands in the project. *)
@@ -541,6 +559,7 @@ let () =
         [ case "the same image" the_same_image;
           case "a font that nothing shows" a_font_that_nothing_shows;
           case "the shipped libraries" the_shipped_libraries;
+          case "a reading of no started sensor" a_reading_of_no_started_sensor;
           case "calls that allocate nothing" calls_that_allocate_nothing ] );
       ( "shipped",
         [ case "the pulses of a servo"

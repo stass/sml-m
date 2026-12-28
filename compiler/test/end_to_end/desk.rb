@@ -72,7 +72,8 @@ class Desk
     refused ? "#{NO_RUN}: #{refused}" : acts.fault || yield(acts)
   end
 
-  # A changed library stands in the project's directory, before the shipped one.
+  # A changed library stands in the project's directory, before the shipped one, with
+  # its project file where it has one.
   def acts_of(name, project, program, library, how)
     directory = File.join(@work, name)
     FileUtils.rm_rf(directory)
@@ -80,7 +81,9 @@ class Desk
       changed(File.join(@examples, name, "#{name}.#{kind}"), change, directory)
     end
     library.each do |of, change|
-      changed(File.join(@examples, "../libraries", of, "#{of}.sml"), change, File.join(directory, of))
+      shipped = File.join(@examples, "../libraries", of, of)
+      changed("#{shipped}.sml", change, File.join(directory, of))
+      changed("#{shipped}.toml", nil, File.join(directory, of)) if File.exist?("#{shipped}.toml")
     end
     image = File.join(directory, "#{name}.img")
     message, status = Open3.capture2e(@smlmc, "build", toml, sml, image, stdin_data: "")
@@ -296,6 +299,38 @@ moves_along = lambda do |acts|
 end
 desk.holds("rainbow", &moves_along)
 desk.caught("a rainbow of one color", "rainbow", library: { "strip" => { " + 8 * pixel" => "" } }, &moves_along)
+
+# The colors of the strip for each pull of the runner's sensor (runner_sensor.c), and
+# red, which says that it does not answer: 0 imu, 1 strip.
+PULLS = [[0, 0], [500, 0], [1000, 0], [0, 250], [63, 63], [2000, 2000]].freeze
+RED = 0xFF0000
+tilts = PULLS.map { |pull| pull.map { |axis| [axis * 255 / 1000, 255].min } }.map { |x, y| (x << 8) | y }
+shows_colors = lambda do |expected|
+  lambda do |acts|
+    frames = acts.frames(1).first(expected.size)
+    "it shows #{frames}" unless frames == expected.map { |color| [color] * PIXELS }
+  end
+end
+desk.holds("tilt", &shows_colors.call([*tilts, *tilts]))
+desk.caught("the bytes of an axis exchanged", "tilt", library: { "mpu6050" => { "x:i16be" => "x:i16le" } }, &shows_colors.call(tilts))
+
+# The sensor is unplugged after its second reading, behind the three exchanges of the
+# start, and answers again at the third start behind it.
+fated = lambda do |register, *bytes|
+  sent = bytes.map { |byte| ", #{byte}:u8" }.join
+  { "    find ()\n  end" => "    ignore (I2c.exchange (imu, 0, fn room => Buffer.buildInto (room, <<#{register}:u8#{sent}>>)));\n    find ()\n  end" }
+end
+unplugged = fated.call(0xF0, 0, 0, 0, 0, 0, 1, 1, 1, 0)
+comes_back = shows_colors.call([*tilts.first(2), RED, RED, *tilts.drop(2)])
+desk.holds("tilt", program: unplugged, &comes_back)
+desk.caught("a failed reading passed over", "tilt", program: { **unplugged, "| Err _ => find ()" => "| Err _ => follow sensor" }, &comes_back)
+
+# A part of another identity stays red.
+another = fated.call(0x75, 0x70)
+stays_red = shows_colors.call([RED] * 5)
+desk.holds("tilt", program: another, &stays_red)
+desk.caught("any part taken for the sensor", "tilt", program: another,
+            library: { "mpu6050" => { "| _ => NONE)\n      val* ()" => "| _ => SOME ())\n      val* ()" } }, &stays_red)
 
 # The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze

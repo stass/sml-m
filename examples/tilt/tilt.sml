@@ -1,48 +1,27 @@
-(* A light that is dark while the sensor lies flat, and brighter the more it is
-   tilted: an LED, and an MPU6050 on two wires. *)
+(* Tilt the sensor and the strip changes color: green to the sides, blue to the
+   front and back.  A strip that is red says that the sensor does not answer. *)
+fun shade tilt = Int.min (255, abs tilt * 255 div Mpu6050.g)
 
-(* The MPU6050 tells how it is pulled along its three axes: the earth pulls at
-   16384, all on the axis that points up or down. *)
-structure Mpu6050 =
-struct
-  (* It starts asleep, and answers zeros until register 0x6B is cleared. *)
-  fun wake sensor =
-    I2c.exchange (sensor, 0, fn w => Buffer.buildInto (w, <<0x6B:u8, 0:u8>>))
+fun main ({imu : I2c.device, strip : ColorLed.strip}, _) =
+  let
+    (* Asks for the sensor once a second until it is there. *)
+    fun find () =
+      case Mpu6050.start imu of
+        Ok sensor => follow sensor
+      | Err _ =>
+          ( Strip.fill (strip, Color.rgb (255, 0, 0))
+          ; Process.sleep (Time.fromSeconds 1)
+          ; find () )
 
-  (* The six bytes from register 0x3B are the three axes. *)
-  fun ask sensor =
-    I2c.exchange (sensor, 6, fn w => Buffer.buildInto (w, <<0x3B:u8>>))
-
-  (* The axes; or none, when what it answers is that it is awake. *)
-  fun answer sensor =
-    I2c.answer (sensor, fn reply =>
-      case reply of
-        <<x:i16be, y:i16be, z:i16be>> => SOME (I16.toInt x, I16.toInt y, I16.toInt z)
-      | _ => NONE)
-end
-
-datatype message = Tick | Answered
-
-val step = 61              (* nanoseconds of light for each of the 16384 *)
-val period = 16384 * step  (* about a thousandth of a second *)
-
-fun shine (led, x) =
-  ignore (Pwm.set (led, period, Int.min (Int.abs x, 16384) * step))
-
-(* A sensor that does not answer may have lost its power: it is woken again. *)
-fun follow (sensor, led, awake, inbox) =
-  case Process.receive inbox of
-    Tick =>
-      ( ignore (if awake then Mpu6050.ask sensor else Mpu6050.wake sensor)
-      ; follow (sensor, led, awake, inbox) )
-  | Answered =>
-      ( case Mpu6050.answer sensor of
-          Ok (SOME (x, _, _)) => ( shine (led, x) ; follow (sensor, led, true, inbox) )
-        | Ok NONE => follow (sensor, led, true, inbox)
-        | Err I2c.Answer.Empty => follow (sensor, led, awake, inbox)
-        | Err _ => follow (sensor, led, false, inbox) )
-
-fun main ({sensor : I2c.device, led : Pwm.output}, inbox) =
-  ( Process.watch (sensor, inbox, Answered)
-  ; Process.sendEvery (inbox, Time.fromMilliseconds 20, Tick)
-  ; follow (sensor, led, false, inbox) )
+    (* Colors the strip up to 50 times a second, and looks for the sensor again once a
+       reading fails. *)
+    and follow sensor =
+      case Mpu6050.acceleration sensor of
+        Ok {x, y, z = _} =>
+          ( Strip.fill (strip, Color.rgb (0, shade x, shade y))
+          ; Process.sleep (Time.fromMilliseconds 20)
+          ; follow sensor )
+      | Err _ => find ()
+  in
+    find ()
+  end

@@ -3,7 +3,7 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# the one that reads a part on an I2C bus, registers, built and run by the runners of
+# those that read a part on an I2C bus, registers and mpu6050, built and run by the runners of
 # RUNNERS (runtime/test/app_runner.c), which print each wave that an output is given,
 # the end that it goes to, and what a part is sent:
 #
@@ -14,8 +14,8 @@
 #     output goes to the end that its line of the project file states;
 #   - every wave that these libraries can ask for is one that each port makes, by
 #     the port's own arithmetic;
-#   - the program of PROGRAMS that reads and writes registers, which holds each
-#     answer to what it should be, returns; and a reading of more bytes than a part
+#   - the programs of PROGRAMS that read and write registers and a motion sensor,
+#     which hold each answer to what it should be, return; and a reading of more bytes than a part
 #     has room for ends the process at the library's line.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
@@ -51,6 +51,9 @@ class Acts
   end
 
   def refusals = found(/\A0 0 called (\d+) 0 \d+ \d+ = 1\z/).size
+
+  # The calls that lend memory.
+  def openings = found(/\A0 0 opened (\d+)/).size
 
   # How the process ended, and the end policy that each output went to.
   def ending = found(/\A0 0 (returned|faulted \w+)\z/).flatten
@@ -187,13 +190,33 @@ class ShippedLibraries
     caught("the first message gone", acts_of(source, program: first_gone), &returns)
   end
 
+  def a_motion_sensor_is_read
+    source = File.join(@programs, "library_mpu6050")
+    returns = ->(acts) { acts.ending == ["returned"] }
+    holds("a motion sensor", acts_of(source), &returns)
+    { "the bytes of an axis exchanged" => ["x:i16be", "x:i16le"],
+      "a sensor left asleep" => ["val* () = Registers.write (part, power, awake)", "val () = ()"],
+      "the range that an earlier program chose" => ["val* () = Registers.write (part, power, reset)", "val () = ()"],
+      "any part taken for the sensor" => ["| _ => NONE)\n      val* ()", "| _ => SOME ())\n      val* ()"],
+      "a reading cut off, not rounded" => ["then ~half else half", "then 0 else 0"],
+      "a half rounded up at both signs" => ["then ~half else half", "then half else half"],
+      "no pause behind the reset" => ["power, reset)\n      val () = settle ()", "power, reset)"],
+      "no pause behind the waking" => ["power, awake)\n      val () = settle ()", "power, awake)"],
+      "the zeros of a sleeping sensor taken for a reading" => ["if byte = awake then SOME () else NONE", "SOME ()"],
+      "no zeros taken for a reading" => ["if byte = awake then SOME () else NONE", "NONE"],
+      "the scale of another range" => ["countsInOneG = 16384", "countsInOneG = 8192"] }.each do |what, change|
+      caught(what, acts_of(source, libraries: { "mpu6050" => [change] }), &returns)
+    end
+  end
+
   def a_reading_past_the_room_ends_the_process
     source = File.join(@programs, "library_registers")
-    past = [["0wx20, 32, fn", "0wx20, 33, fn"], ["count = 32\n         | Err _ => false", "count = 32\n         | Err _ => true"]]
-    stops = ->(acts) { acts.ending == ["faulted unreachable"] }
-    holds("a reading of 33 bytes", acts_of(source, program: past), &stops)
+    # Nothing goes before the reading, so no other fault can end the process.
+    past = ->(count) { [["  ( fated (part, 0w4)\n", "  ( ignore (Registers.read (part, 0wx20, #{count}, one))\n  ; fated (part, 0w4)\n"]] }
+    stops = ->(acts) { acts.ending == ["faulted unreachable"] && acts.openings == 1 }
+    ["33", "~1"].each { |count| holds("a reading of #{count} bytes", acts_of(source, program: past.call(count)), &stops) }
     answered = { "registers" => [["TooLarge => General.unreachable ()", "TooLarge => Err Bus"]] }
-    caught("a refusal of registers answered", acts_of(source, program: past, libraries: answered), &stops)
+    caught("a refusal of registers answered", acts_of(source, program: past.call("33"), libraries: answered), &stops)
   end
 
   private
@@ -294,6 +317,7 @@ checked.a_robot_goes_each_way
 checked.a_refusal_ends_the_process
 checked.every_port_makes_the_waves
 checked.registers_are_read_and_written
+checked.a_motion_sensor_is_read
 checked.a_reading_past_the_room_ends_the_process
 puts "libraries.rb: the libraries that set outputs or read a part hold" if checked.failures.zero?
 exit(checked.failures.zero? ? 0 : 1)

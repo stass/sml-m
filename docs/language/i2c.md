@@ -5,27 +5,30 @@ for a clock, beside power and ground. The two wires are a bus: several parts sha
 and each has a number, its address, that its maker gave it.
 
 [`examples/tilt`](../../examples/tilt/tilt.sml) reads an MPU6050, a sensor of motion, and
-makes an LED brighter the more the sensor is tilted.
+colors a strip of LEDs by how the sensor is tilted. The library `mpu6050` knows the sensor, so
+the program has two calls: `Mpu6050.start`, which finds and wakes it, and
+`Mpu6050.acceleration`, which says how it is pulled along each axis, in thousandths of the
+earth's pull. A part that no library knows takes [a few lines more](#a-parts-registers-in-one-call).
 
 So far only the motion sensor inside a micro:bit V2 has been read. No part has been tried on
-the bus of an RP2040, or on the micro:bit's bus at the edge.
+the bus of an RP2040, or on the micro:bit's bus at the edge, and no MPU6050 with the library.
 
 ## Wiring
 
-On a Raspberry Pi Pico, with an MPU6050 on a small board of its own:
+With an MPU6050 on a small board of its own:
 
-| Sensor | Pico |
-|---|---|
-| VCC | 3V3 |
-| GND | GND |
-| SDA | GP4 |
-| SCL | GP5 |
+| Sensor | KB2040 | Raspberry Pi Pico |
+|---|---|---|
+| VCC | 3V | 3V3 |
+| GND | GND | GND |
+| SDA | SDA | GP4 |
+| SCL | SCL | GP5 |
 
 Use 3.3 V, never 5 V: a sensor's board that is fed 5 V may pull the wires up to 5 V, which
 the chip does not bear.
 
 The two wires need resistors that pull them up. Almost every sensor sold on a board of its
-own has them. The Pico turns on weak ones inside the chip as well, which do for short wires.
+own has them. A KB2040 and a Pico turn on weak ones inside the chip as well, which do for short wires.
 
 ## The project file
 
@@ -67,9 +70,9 @@ answer:
   the program goes on waiting.
 - `I2c.answer (sensor, read)` takes the answer, and `read` sees its bytes.
 
-What a part wants to be sent, and what its answer means, is in its maker's data sheet. The
-example keeps that in one structure, `Mpu6050`, and the rest of the program never sees a
-register.
+What a part wants to be sent, and what its answer means, is in its maker's data sheet.
+[`examples/marble`](../../examples/marble/marble.sml) asks this way. It keeps the data sheet in one
+structure, `Motion`, and the rest of the program never sees a register.
 
 ## A part's registers in one call
 
@@ -85,8 +88,11 @@ sensor = { at = "I2C", address = 0x68 }
 ```
 
 ```sml
-(* It starts asleep, and measures once register 0x6B is told to. *)
-fun wake sensor = Registers.write (sensor, 0wx6B, 0wx01)
+(* It starts asleep, and measures once register 0x6B is told to.  Until its first
+   measurement it answers zeros, so it is given a tenth of a second. *)
+fun wake sensor =
+  let val* () = Registers.write (sensor, 0wx6B, 0wx01)
+  in Ok (Process.sleep (Time.fromMilliseconds 100)) end
 
 (* Thousandths of a degree Celsius, or what went wrong. *)
 fun temperature sensor =
@@ -104,6 +110,9 @@ fun temperature sensor =
 - Both answer `Err Registers.NoAnswer` where the part did not acknowledge, `Err Registers.Bus`
   where the bus failed or did not end in time, and `read` answers `Err Registers.Unexpected`
   where `make` gave `NONE`. After any of them set the part up again from its start.
+- A part that answers is not yet a part that measures. From the moment it has power
+  until its first measurement, this one answers zeros, which here would be 36.53 degrees. So wait as its data sheet says, and wake it again
+  if it may have lost its power.
 - Both wait by sleeping. A message that comes meanwhile is there afterwards, and other
   processes run on. An answer of `I2c.exchange` that the program itself did not take is lost.
 

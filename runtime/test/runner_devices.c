@@ -456,8 +456,9 @@ static const smlm_range_t input_admits[INPUT_PARAMETERS] = { { 2, 2 } };
 static const int64_t bus_values[BUS_PARAMETERS] = { 0x48 };
 static const int64_t sensor_values[BUS_PARAMETERS] = {
 	RUNNER_SENSOR_ADDRESS };
-static const smlm_range_t bus_admits[BUS_PARAMETERS] = {
-	{ 0x48, RUNNER_SENSOR_ADDRESS } };
+static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 } };
+static const smlm_range_t sensor_admits[BUS_PARAMETERS] = {
+	{ RUNNER_SENSOR_ADDRESS, RUNNER_SENSOR_ADDRESS } };
 
 /* What the binding of a kind states, and what an entry of it admits. */
 static const struct {
@@ -615,6 +616,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 					return (false);
 				sensor_held = true;
 				d->devices[at].scopes = runner_sensor_scopes;
+				d->devices[at].admits = sensor_admits;
+				d->devices[at].reset = runner_sensor_reset;
 				d->devices[at].state =
 				    runner_sensor_of(&d->states[at]);
 				d->bindings[at].parameters = sensor_values;

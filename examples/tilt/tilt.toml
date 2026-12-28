@@ -1,4 +1,11 @@
-# The sensor's data line is on GP4 and its clock on GP5, the LED on GP15.
+# On the KB2040:
+#   an MPU6050 on a small board: its VCC to 3V, GND to GND, SDA to SDA and SCL to SCL;
+#   the data line of a strip of 8 color LEDs on D5, and its supply and ground on RAW
+#   and GND.
+# On a Raspberry Pi Pico: VCC to 3V3, SDA to GP4 and SCL to GP5; and the strip's data
+# line on GP15, its supply on VBUS, with GP15 in the place of D5 below.
+libraries = ["mpu6050", "strip"]
+
 [devices]
-sensor = { at = "I2C", address = 0x68 }
-led = "GP15"
+imu = { at = "I2C", address = 0x68 }
+strip = { at = "D5", pixels = 8 }

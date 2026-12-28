@@ -16,14 +16,17 @@
  *	  0x6b, which is 0x40, asleep.  A power byte with the bit 0x80 puts them back
  *	  so.
  *	- Awake, each reply from register 0x3b on is the next of its pulls, round and
- *	  round, in the counts of the range that 0x1c states; asleep, it is zeros.
+ *	  round, in the counts of the range that 0x1c states, or what a write put
+ *	  there since the last one, which a real part would not take; asleep, it is
+ *	  zeros.
  *
  * A write from register RUNNER_FATES on, which the part does not have, says what
  * becomes of the exchanges behind it, a byte for each, and the last one for all that
  * follow.  Such a write always succeeds itself, once the bus takes it.
  *
  * It prints the lines of the devices that lend (runner_streams.h) and signals
- * wherever a further attempt can come to something.
+ * wherever a further attempt can come to something.  A reset of the device drops its
+ * exchange, and the part keeps its registers and the fates that it was told.
  */
 
 #ifndef SMLM_RUNNER_SENSOR_H
@@ -48,5 +51,8 @@ extern const smlm_scope_t runner_sensor_scopes[];
 
 /* The state of the image's one such part, held by the device that held is. */
 void	*runner_sensor_of(const runner_device_state_t *held);
+
+/* The device's reset. */
+void	 runner_sensor_reset(void *state);
 
 #endif /* !SMLM_RUNNER_SENSOR_H */

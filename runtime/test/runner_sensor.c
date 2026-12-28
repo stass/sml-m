@@ -51,6 +51,7 @@ typedef struct {
 	uint32_t		fate_count;
 	uint32_t		fates_met;
 	uint32_t		pulls_read;
+	bool			pull_told;	/* by a write */
 	uint32_t		wanted;		/* bytes back, by the exchange */
 	bool			pending;	/* an outcome waits for its take */
 	bool			stuck;
@@ -65,6 +66,7 @@ static void
 reset_registers(sensor_t *s)
 {
 	memset(s->registers, 0, sizeof(s->registers));
+	s->pull_told = false;
 	s->registers[REGISTER_IDENTITY] = IDENTITY;
 	s->registers[REGISTER_POWER] = POWER_ASLEEP;
 }
@@ -75,6 +77,15 @@ runner_sensor_of(const runner_device_state_t *held)
 	sensor = (sensor_t){ .device = *held };
 	reset_registers(&sensor);
 	return (&sensor);
+}
+
+void
+runner_sensor_reset(void *state)
+{
+	sensor_t *s = state;
+
+	s->device.out = false;
+	s->pending = false;
 }
 
 static uint32_t
@@ -130,18 +141,25 @@ write_registers(sensor_t *s, uint32_t first, const uint8_t *bytes,
 {
 	for (uint32_t i = 0; i < count; i++)
 		s->registers[(first + i) % sizeof(s->registers)] = bytes[i];
+	s->pull_told |= first == REGISTER_PULL;
 	if ((s->registers[REGISTER_POWER] & POWER_RESET) != 0)
 		reset_registers(s);
 }
 
-/* Puts the next pull into its registers, where the part is awake. */
+/* Puts the next pull into its registers, or zeros where the part is asleep. */
 static void
 measure(sensor_t *s)
 {
 	const uint32_t range = s->registers[REGISTER_RANGE] >> 3 & 3;
-	const int16_t *pull = pulls[s->pulls_read++ %
-	    (sizeof(pulls) / sizeof(*pulls))];
+	const int16_t *pull;
 
+	if ((s->registers[REGISTER_POWER] & POWER_ASLEEP) != 0)
+		memset(s->registers + REGISTER_PULL, 0, PULL_BYTES);
+	if (s->pull_told || (s->registers[REGISTER_POWER] & POWER_ASLEEP) != 0) {
+		s->pull_told = false;
+		return;
+	}
+	pull = pulls[s->pulls_read++ % (sizeof(pulls) / sizeof(*pulls))];
 	for (uint32_t axis = 0; axis < AXES; axis++) {
 		const uint32_t counts = (uint32_t)(pull[axis] / (1 << range));
 
@@ -178,8 +196,7 @@ exchange_close(void *state, uint32_t count)
 	if (s->outcome == 0) {
 		if (count > 1 && first != RUNNER_FATES)
 			write_registers(s, first, sent + 1, count - 1);
-		if (first == REGISTER_PULL && s->wanted > 0 &&
-		    (s->registers[REGISTER_POWER] & POWER_ASLEEP) == 0)
+		if (first == REGISTER_PULL && s->wanted > 0)
 			measure(s);
 		for (uint32_t i = 0; i < s->wanted; i++)
 			s->device.held[i] = s->registers[(first + i) %
