@@ -13,7 +13,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 #include "board.h"
 #include "port_test.h"
@@ -219,7 +218,8 @@ test_given_up(void)
 	smlm_port_test_quiesce();
 	if (!smlm_port_test_quiet())
 		return (fail("not quiet, with nothing to measure", 0));
-	memset(place, SPOILED, sizeof(place));
+	for (uint32_t i = 0; i < sizeof(place); i++)
+		place[i] = SPOILED;
 	for (uint32_t i = 0; i < 100; i++)
 		(void)smlm_zephyr_thermometer_steps();
 	for (uint32_t i = 0; i < sizeof(place); i++)
