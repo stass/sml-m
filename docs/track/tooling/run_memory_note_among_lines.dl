@@ -1,0 +1,11 @@
+item(id: :run_memory_note_among_lines, title: "smlm run tells of the board's memory between the program's own lines, and to programs that are far below it", severity: :low) {
+  body(text: """
+    Seen on a micro:bit V2 with the radio's firmware, 28 December 2026: "Your program usually gets
+    86 KB for its data, and this board has 75 KB for it. If it ever needs more, it stops: then make
+    it keep less at once." came behind the program's first line, and the program was a counter
+    whose image has 3,760 bytes. The note is right and of use to a program that keeps much. A
+    beginner reads it as a fault, and between two lines of Log.line it reads as the program's.
+    It belongs in front of the first line, and perhaps only where a report shows that the
+    program has come near what the board has.
+    """).
+}
