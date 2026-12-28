@@ -11,7 +11,9 @@ item(id: :esp32_s3_panel_stall_bound, title: "A pair of rows of the HUB75 panel 
     turns the panel dark at once.
 
     Not known: whether a pair of rows at full current for that long harms the panel, and
-    whether a list ever stops without an error.
+    whether a list ever stops without an error. Both wait for a board with a panel's socket,
+    the Matrix Portal S3, which nobody has at hand; the first ESP32-S3 board, the T-Deck, has
+    no panel.
   """).
   idea(name: :panel_look_from_a_timer, claim: "A look at the DMA's status from a timer of the kernel's, several times a second, cuts the time that a row stands lit after a stall to the timer's period, at the cost of a second periodic path in the driver; worth building only if the panel's data or a test on the board shows that seconds of one lit pair of rows harm it (plan E1.11)", verdict: :untested, evidence: "").
 }

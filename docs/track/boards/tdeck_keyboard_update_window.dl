@@ -1,0 +1,21 @@
+item(id: :tdeck_keyboard_update_window, title: "A program can replace the firmware of the T-Deck's keyboard if a key was held while the board started", severity: :medium) {
+  tag(name: :portability).
+  tag(name: :residual).
+  tag(name: :security).
+  body(text: """
+    The T-Deck's keyboard is a second processor at I2C address 0x55. Its maker's firmware, in
+    the source of 7 December 2026 (appendix C, H96, examples/Keyboard_ESP32C3), takes a new
+    firmware for itself over the bus, commands 0x20 to 0x23, checked against a digest that the
+    sender supplies, within two minutes of a start of the keyboard at which a key was held.
+    Design 41 turns the keyboard's supply on at each start of the board, and its table admits
+    the address, not the bytes sent to it. So a loaded program can replace the keyboard's
+    firmware where a key was held while the board started. The keyboard is then mended through
+    its six contacts beside the RST button, with a serial adapter and the maker's file.
+    The firmware published as a file, of June 2025, has no such command; which one the owner's
+    board has is seen on it (tdeck_first_run).
+    Left as it is: the lock is the keyboard's own, and the board's page says not to hold a key
+    while the board starts. What would close it is a kind for the keyboard with its poll in
+    the firmware, so that no program addresses 0x55, which design 41 rejects for one board's
+    part; or a table that judges the first byte of a write, which no kind has.
+  """).
+}

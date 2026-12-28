@@ -1,0 +1,27 @@
+item(id: :tdeck_names, title: "The names of the T-Deck's entries in a project file", severity: :medium) {
+  tag(name: :question).
+  tag(name: :portability).
+  body(text: """
+    The T-Deck prints no name at a pad: its parts are inside the board, and the maker's table
+    of pins has names such as BOARD_TBOX_G02 and RADIO_DIO1_PIN. Design 41 proposes, in "The
+    pads":
+    TRACKBALL_UP, TRACKBALL_DOWN, TRACKBALL_LEFT, TRACKBALL_RIGHT and TRACKBALL_PRESS, inputs;
+    BATTERY, an analog input that reads half of the cell's voltage;
+    INSIDE, the I2C bus that joins the keyboard, the touch panel and the microphones'
+    converter and reaches no contact, admitting the keyboard's address 0x55 alone;
+    SPI, the bus of the radio, the screen and the card, as on every board;
+    RADIO_CS, RADIO_BUSY, RADIO_DIO1 and RADIO_RESET, the radio's four lines.
+    A project file then reads keys = { at = "INSIDE", address = 0x55 } and
+    radio = { at = "SPI", select = "RADIO_CS" }.
+    For INSIDE: it says that nothing can be wired there, and it stays right when the touch
+    panel is admitted. Others: KEYBOARD, which is wrong for the touch panel on the same bus;
+    I2C, the maker's own word for the two pads, which design 13 keeps for a bus at a contact
+    and which would let a program for a wired part load and then find nothing. The micro:bit
+    has the same question with SENSORS (microbit_sensor_bus_name).
+    For RADIO_DIO1: it is the name on the radio chip's own pin, which every text about the
+    radio uses. Other: RADIO_INTERRUPT.
+    A change is one word in the board's table, its test, the examples' project files, the
+    board's page and design 41.
+  """).
+  asks(question: "May the T-Deck's parts have these names in a project file: TRACKBALL_UP, TRACKBALL_DOWN, TRACKBALL_LEFT, TRACKBALL_RIGHT, TRACKBALL_PRESS; BATTERY; INSIDE for the I2C bus inside the board, where the keyboard is; and RADIO_CS, RADIO_BUSY, RADIO_DIO1, RADIO_RESET for the radio's lines? Recommended: yes.").
+}

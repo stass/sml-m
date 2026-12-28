@@ -1,0 +1,14 @@
+item(id: :lora_share_over_a_restart, title: "The pause between two packets of the library lora is forgotten at a restart", severity: :low) {
+  tag(name: :portability).
+  tag(name: :residual).
+  body(text: """
+    Design 41's library lora keeps a band's share of the time by a pause after each packet,
+    and remembers one time for each band in the value that Lora.start gave. A process that
+    starts again, or a board that is reset, begins with nothing owed. A program that restarts
+    in a loop while it sends can pass its band's share, which in the European bands is a
+    hundredth or a thousandth of the time.
+    What would close it: a pause as long as the longest packet's at every start, which costs
+    minutes at the slowest settings; or the time kept in a store that outlives a reset, which
+    boards do not have (design 14). Neither is built. The library's page says so.
+  """).
+}

@@ -51,6 +51,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [38 SPI](38-spi.md)
 - [39 What a program says to the person at the computer](39-program-text.md)
 - [40 Bangle.js 2](40-bangle-js-2.md)
+- [41 LilyGO T-Deck](41-lilygo-t-deck.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)
@@ -106,6 +107,7 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 | 38 | SPI |
 | 39 | What a program says to the person at the computer |
 | 40 | Bangle.js 2 |
+| 41 | LilyGO T-Deck |
 | A–C | Changes from draft 0.1, prior art, references |
 
 ## 2 Goals and scope

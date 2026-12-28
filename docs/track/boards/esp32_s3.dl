@@ -1,13 +1,16 @@
-item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on a board that drives a panel of 64x32 LEDs", severity: :medium) {
+item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on the T-Deck, then on a board that drives a panel of 64x32 LEDs", severity: :medium) {
   tag(name: :portability).
   body(text: """
     The owner's decision of 26 December 2026: this work starts now, beside 0.1, and is no part of
-    0.1's scope. The first board is Adafruit's Matrix Portal S3, which plugs into a HUB75 panel;
-    other boards with the chip follow. The first demo is a panel of flames computed by a program
-    that `smlm run` loads over the board's own USB.
+    0.1's scope. The board named then was Adafruit's Matrix Portal S3, which plugs into a HUB75
+    panel, with a panel of flames as the first demo. On 27 December 2026 the owner said that
+    there is no Matrix Portal S3 and that there is a LilyGO T-Deck, to be plugged in later. So
+    the T-Deck is the first board (design 41; trackers tdeck_first_run, tdeck_names,
+    tdeck_radio_region, tdeck_parts_unread), and the Matrix Portal S3 with its panel and the
+    flames wait for a board that nobody has at hand.
     In order: whether the runtime builds with Espressif's clang and runs under an emulator; what
     hosts the engine there (Zephyr, ESP-IDF or nothing) and how a program is loaded; a design
-    file; then the port. No board is on hand.
+    file; then the port. No board has been plugged in.
 
     Found by reading and in an emulator that runs the chip's own ROM: the Zephyr port hosts the
     engine (Zephyr 4.5.1, whose fixes for this chip the pinned version lacks; the archive links
@@ -18,8 +21,10 @@ item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on a board that driv
     processor time, at 16.9 KB for a frame of 8 bits a color. Heaps and the interpreter's loop
     belong in internal RAM. Never done by us: an eFuse programmed, the chip put to sleep.
 
-    Design 33 has the port, design 34 the panel's driver, and the plan's rows E1.1 to E1.13
-    build them; E1.1 to E1.8 need no board. The owner's two questions are items of their own,
+    Design 33 has the port, design 34 the panel's driver, design 41 the T-Deck, and the plan's
+    rows E1.1 to E1.13 build them; E1.1 to E1.8 need no board, E1.9, E1.10 and E1.12 are the
+    T-Deck's, and E1.11, E1.13 and the panel's figures of E1.12 wait for a Matrix Portal S3.
+    The T-Deck's parts are the rows T1.1 to T1.7. The owner's two questions are items of their own,
     esp32_s3_replaces_delivered_software
     and esp32_s3_smlm_installs_firmware. The design takes yes for the first, so E1.5 and E1.10
     stand on that answer, and E1.10 waits for both. What the design states as limits or

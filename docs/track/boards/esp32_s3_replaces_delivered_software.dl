@@ -1,27 +1,38 @@
-item(id: :esp32_s3_replaces_delivered_software, title: "Whether SMLMicro's firmware replaces the loader and CircuitPython that the Matrix Portal S3 is delivered with", severity: :medium) {
+item(id: :esp32_s3_replaces_delivered_software, title: "Whether SMLMicro's firmware replaces the firmware that an ESP32-S3 board is delivered with, first the T-Deck's", severity: :medium) {
   tag(name: :question).
   tag(name: :portability).
   body(text: """
-    The board's flash begins with Adafruit's loader, which shows a drive and takes a file
-    dragged onto it, and holds CircuitPython behind it. Zephyr's own way for the chip is one
-    image at the start of flash, which the chip's ROM starts with no loader between.
+    Zephyr's own way for the chip is one image at the start of flash, which the chip's ROM
+    starts with no loader between. Design 33 designs that alone: the firmware at the start of
+    flash, the header's unit and the slot behind it, one chain of starts. It replaces whatever
+    the board came with. A no reopens the layout, the chain of starts and the slot's place,
+    and with them plan rows E1.5 and E1.10.
 
-    Design 33 designs the yes alone: the firmware at the start of flash, the header's unit and
-    the slot behind it, one chain of starts. The board's page says how to put Adafruit's
-    software back: one file of theirs, written by the ROM's loader, which no write of flash
-    can remove.
+    The T-Deck, the first board (design 41). It comes with a firmware of LilyGO's at the start
+    of flash. Which one the owner's board has is seen when it is plugged in (plan E1.9): the
+    maker publishes a factory firmware, an earlier test firmware and a build of a mesh radio
+    program (github.com/Xinyuan-LilyGO/T-Deck at ddd0450, firmware/README.MD). The way back is
+    the maker's factory file, tdeck-sx1262-factory-20261103-0x0.bin, 16,711,680 bytes, SHA-256
+    d7389eaed791ebb77648feacda0dccb59e7c649b5da6f15427b85cdee3239945, written at address 0 by
+    the ROM's loader with the command line of the maker's page; no write of flash removes that
+    loader. The board's page also says to read the board's flash out with Espressif's tool
+    and keep it before the first installation, since the published file may be another version
+    than the board's. The keyboard has a processor and a firmware of its own, which nothing of
+    ours writes.
 
-    A no reopens the layout, the chain of starts and the slot's place, and with them plan rows
-    E1.5 and E1.10. The delivered loader's table (TinyUF2 0.36.0,
-    ports/espressif/partitions-8MB.csv, which the board's factory file carries) gives the
-    whole flash away: two applications of 2 MB at 0x10000 and 0x210000, the loader at 0x410000
-    and a file system from 0x450000 to the end. No range is left for a slot, and that loader
-    writes the first application's range alone (ports/espressif/boards/board_flash.c), so a
-    firmware dragged onto the drive cannot leave a header's unit erased outside it. A slot
-    would have to lie inside the first application's range or take the file system's, which
-    is a second design. CircuitPython is replaced in either case. Unread besides: whether
-    Zephyr's image starts from that loader, and what the loader makes of two resets close
-    together, which is how it is asked for its drive.
+    The Matrix Portal S3, a later board that nobody has at hand. Its flash begins with
+    Adafruit's loader, which shows a drive and takes a file dragged onto it, and holds
+    CircuitPython behind it. The way back is one file of Adafruit's, written by the ROM's
+    loader. The delivered loader's table (TinyUF2 0.36.0, ports/espressif/partitions-8MB.csv,
+    which the board's factory file carries) gives the whole flash away: two applications of
+    2 MB at 0x10000 and 0x210000, the loader at 0x410000 and a file system from 0x450000 to
+    the end. No range is left for a slot, and that loader writes the first application's
+    range alone (ports/espressif/boards/board_flash.c), so a firmware dragged onto the drive
+    cannot leave a header's unit erased outside it. A slot would have to lie inside the first
+    application's range or take the file system's, which is a second design. Unread besides:
+    whether Zephyr's image starts from that loader, and what the loader makes of two resets
+    close together, which is how it is asked for its drive. The question for that board is
+    asked again when one is at hand.
     """).
-  asks(question: "May SMLMicro's firmware replace the loader and CircuitPython that the Matrix Portal S3 is delivered with, with a page that says how to put them back? Recommended: yes, and design 33 is written for it. A no reopens the flash layout, the chain of starts and the slot's place: the delivered loader's layout leaves no range for a slot.").
+  asks(question: "May SMLMicro's firmware replace the LilyGO firmware that the T-Deck is delivered with? The way back is one file of LilyGO's, written through the loader in the chip's ROM, which nothing can remove, and the board's page says how, and how to keep a copy of what the board came with first. Recommended: yes, and designs 33 and 41 are written for it. A no reopens the flash layout, the chain of starts and the slot's place.").
 }
