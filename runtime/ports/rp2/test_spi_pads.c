@@ -11,7 +11,7 @@
  * without a pause.
  *
  * The driver sends zeros while a reply comes in.  With nothing wired the in pad's pull-up
- * makes the reply all ones, and through the controller's own loop it is all zeros.  With
+ * makes the reply all ones, and with the pad pulled down it is all zeros.  With
  * SMLM_RP2_SPI_WIRE it is zeros over a wire from the out pad, GP19, to the in pad, GP16.
  */
 
@@ -24,6 +24,7 @@
 #include "hardware/resets.h"
 #include "hardware/structs/dma.h"
 #include "hardware/structs/dma_debug.h"
+#include "hardware/structs/pads_bank0.h"
 #include "hardware/structs/pio.h"
 #include "hardware/structs/sio.h"
 #include "hardware/structs/spi.h"
@@ -390,18 +391,26 @@ others_work(bool work)
 	}
 }
 
+/* The in pad, with nothing on it, is pulled down until the next configuration. */
+static void
+in_is_low(void)
+{
+	hw_write_masked(&pads_bank0_hw->io[FIRST_PAD], PADS_BANK0_GPIO16_PDE_BITS,
+	    PADS_BANK0_GPIO16_PUE_BITS | PADS_BANK0_GPIO16_PDE_BITS);
+}
+
 /* Whole rooms at the fastest clock, of which each byte comes in: a lost one is no end. */
 static bool
-test_traffic(uint32_t mode, bool loop, bool others)
+test_traffic(uint32_t mode, bool low, bool others)
 {
-	const uint8_t level = loop ? 0 : IN_LEVEL;
+	const uint8_t level = low ? 0 : IN_LEVEL;
 	bool good = configure(SMLM_RP2_SPI_FASTEST, mode, mode);
 	uint64_t began;
 
 	/* The controller leaves its reset with the first exchange. */
 	good = good && spi_test_begin(0, 1, 0) && finish(0);
-	if (loop)
-		hw_set_bits(&spi0_hw->cr1, SPI_SSPCR1_LBM_BITS);
+	if (low)
+		in_is_low();
 	if (others)
 		others_work(true);
 	began = smlm_rp2_now_us();
