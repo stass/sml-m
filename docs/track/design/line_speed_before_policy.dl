@@ -1,0 +1,23 @@
+item(id: :line_speed_before_policy, title: "Until policy's claims are read for the whole selection, an earlier request fixes a serial line's speed against a later app's binding", severity: :medium) {
+  tag(name: :design).
+  tag(name: :security).
+  body(text: """
+    Decided: the agreement of a serial line's two halves is a rule of binding and no check.
+    Design 13, "The board's side": devices bound at parts of one whole have the same values,
+    judged on the engine's record in the walk that compares pins and identities. Policy's
+    bindings stand in that record from the reading of the selection, so no request fixes a
+    speed against what a maker bound, whatever the order of the apps; two bindings of policy
+    that disagree refuse the selection; and a binding whose app was left out keeps its speed
+    as it keeps its pad.
+    What is left is the loader's, for pads and speeds alike: it is handed one app's policy at
+    a time until plan row M9a.3b reads policy's claims for the whole selection. Until then an
+    app whose request names one half, judged first, states the speed, and a later app whose
+    other half policy binds at another is refused, which for a required app refuses the call.
+    Two speeds are never admitted, and the requesting app reaches neither the other half nor
+    its storage: the gap costs availability. The ready-made firmware has one app and binds
+    nothing, so it is not there.
+    Closes with plan row M9a.3b, by one case more and no code for a speed: a request for one
+    half, in an app judged before the one whose other half policy binds at another speed, is
+    refused with the binding named.
+    """).
+}

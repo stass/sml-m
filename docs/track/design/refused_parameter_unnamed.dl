@@ -13,5 +13,11 @@ item(id: :refused_parameter_unnamed, title: "A board's refusal of a parameter's 
     line, "SPI", is another's already, and of one that the board lacks only the rule's name,
     requested_pad_finds_no_entry. The report could carry the pad's name and the names of the
     output pins, as it does for a device that the board lacks.
+    A speed stated for a terminal or a pipe is a third: baud = 115200 at an entry that has no
+    speed admits the default alone (design 13, "A stream"), and the line that is shown should
+    say that the thing has no speed and that baud is to be left out.
+    A speed that the board does not make is a fourth: the line says so and offers no speed
+    that the board makes. An entry's ranges state them (design 13, "The board's side"), and
+    the slot's report could carry them as it carries names.
     """).
 }

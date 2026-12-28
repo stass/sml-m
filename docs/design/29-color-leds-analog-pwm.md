@@ -224,7 +224,7 @@ Nanoseconds are the unit and no promise of that precision: the wave has the near
 lamp: blue = "D5": D5 shares a part of the chip with D4, which the app lamp uses (red)
 ```
 
-On the KB2040 that leaves seven outputs at a time, one for each slice that reaches its edge, and on the nRF54L15 three at most. Two pads of one counter at one period need a parameter that a whole unit agrees on, which section 13 leaves to the board's table (tracker `unit_wide_parameters`); no first example needs two.
+On the KB2040 that leaves seven outputs at a time, one for each slice that reaches its edge, and on the nRF54L15 three at most. Two pads of one counter at one period are not designed: the period is an argument of `Pwm.set` and changes while the program runs, so a load has nothing to hold two outputs to (tracker `unit_wide_parameters`), and no first example needs two.
 
 ### What each kind takes of section 13
 

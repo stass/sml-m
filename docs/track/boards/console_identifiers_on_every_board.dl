@@ -8,6 +8,9 @@ item(id: :console_identifiers_on_every_board, title: "Only the watch's own check
     image that smlmc did not make could serve a console of its own on such a board, and pass
     for a watch that waits for a program, as any device in range can. To do: once their files
     change anyway, make the tables of all boards from console.dl and drop the second source.
+    A replay meets it too: the digest of the environment (design 14) covers no check, so a
+    load that the watch's check refused replays as admitted under a table of the same digest
+    whose check is another board's.
     """).
   tag(name: :simplify).
 }

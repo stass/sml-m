@@ -1,0 +1,17 @@
+item(id: :damaged_bytes_ask_for_baud, title: "Nothing says that a serial line's baud is wrong for its part", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 13: a speed that the board makes and the part does not talk at passes every check.
+    What the reader then has depends on the two speeds and on the bytes: silence, bytes that
+    the UART found damaged, which the reader counts as lost, or bytes that look whole and are
+    wrong, as one zero byte sent at 38400 baud can look to a receiver at 9600. A program that
+    waits for a line of a GPS module waits, and a person who forgot baud = 57600 sees a dark
+    LED and no word.
+    The reader keeps one count of loss: a port tells the serial driver of damaged bytes and of
+    overruns in one call (smlm_serial_missed), and bytes that found no room join the same
+    count. So nothing knows how many bytes arrived damaged; a hint needs that count apart,
+    and stays a hint, since it is silent where the wrong speed gives bytes that look whole.
+    """).
+  idea(name: :report_asks_for_baud, claim: "With a count of the bytes that a UART found damaged, kept apart from the other losses, a line of the report for a reader most of whose bytes arrived damaged, which smlm run turns into a question whether the line's baud is the part's, tells a person the cause within a report interval; settled by a board at 9600 with a part at 57600, and by the same line never shown for a part at the right speed over a noisy wire",
+       verdict: :untested, evidence: "").
+}

@@ -3,10 +3,15 @@ item(id: :i2c_speed, title: "A project file cannot ask for a faster I2C bus", se
   body(text: """
     A bus runs at 100 kHz, which every part takes and which the pads' own pull-ups allow over short wires.
     A display is the case that needs more: a frame of a 128x64 OLED is 1,024 bytes, about 95 ms at 100 kHz
-    and 25 ms at 400 kHz. The RP2040's controller is written for both speeds (SMLM_RP2_I2C_HZ). Speed
-    belongs to a bus, not to a part, so two lines of one bus must agree. Options: (a) a parameter of the kind,
-    `speed = 400000`, left out for 100 kHz, with lines of one bus that differ refused; (b) a speed for each
-    entry of the board's table; (c) leave it. Recommended: (a), with the display's driver.
+    and 25 ms at 400 kHz. The RP2040's controller is written for both speeds (SMLM_RP2_I2C_HZ).
+    The clock is a ceiling and no value that the parts of a bus agree on: a part for 400 kHz works on
+    a bus at 100, and a part for 100 must not be on one at 400 (design appendix C, H86, 5.1). A
+    display for 400 beside a sensor for 100 works at 100, and a rule that refuses two speeds on one
+    bus refuses that pair. Options: (a) a parameter of the kind, `speed = 400000`, the fastest clock
+    that the part bears, left out for 100 kHz, and the bus runs at the slowest that its bound parts
+    state; (b) the same parameter with lines of one bus that differ refused, as a serial line's two
+    halves are; (c) a speed for each entry of the board's table; (d) leave it. Recommended: (a), with
+    the display's driver. It needs a bus that is configured for all its bound parts together.
     """).
-  asks(question: "Should a line of an I2C part take `speed = 400000`, with 100 kHz when it is left out and two speeds on one bus refused? Recommended: yes, built together with the first display.").
+  asks(question: "Should a line of an I2C part take `speed = 400000`, the fastest clock that the part bears, with 100 kHz when it is left out, and the bus run at the slowest that its bound parts state? Recommended: yes, built together with the first display.").
 }

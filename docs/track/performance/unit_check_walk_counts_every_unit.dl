@@ -1,0 +1,12 @@
+item(id: :unit_check_walk_counts_every_unit, title: "A load counts the bindings of every unit before it looks whether the unit has a check", severity: :low) {
+  body(text: """
+    smlm_units_fit (runtime/src/bound.c) counts the bindings in force at each unit of the
+    board's table, a pass over the record's rows, and only then looks whether the unit names
+    a check. A table of pads and buses has a unit for each and often no check at all, so each
+    app that a load judges passes over the rows once for every unit, for nothing. Design 13,
+    "Load and replay", bounds the work at a pass for each binding that a check asks for, of
+    each unit with a check that the app has a device of.
+    """).
+  idea(name: :look_for_the_check_first, claim: "With the test for a check in front of the count, a load over a table without a check makes no pass over the record for one; settled by a count of passes in a host test over such a table",
+       verdict: :untested, evidence: "").
+}

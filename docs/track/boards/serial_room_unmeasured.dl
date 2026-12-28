@@ -1,0 +1,13 @@
+item(id: :serial_room_unmeasured, title: "A serial reader's room of 256 bytes on the RP2040 is not measured against a GPS module", severity: :low) {
+  body(text: """
+    Design 23 states a reader's room of 256 bytes for a serial line: a sentence of a GPS
+    module, 82 bytes at the longest by the usual account of NMEA 0183, which nobody here has
+    read, is lent whole, with 174 bytes for what arrives while the program works, 180 ms of a
+    line at 9600 baud and 15 ms at 115,200. Not measured: the longest line that a module on
+    hand sends and how many of them come without a pause; how long the example gps leaves
+    bytes in the room; and the fastest speed at which the receive handler loses nothing.
+    Plan row M9b.7d measures them with the example.
+    """).
+  idea(name: :room_of_256_holds_a_gps, claim: "With a room of 256 bytes the example gps loses no byte of a GPS module at 9600 baud over ten minutes, and none at 115,200 from a second board that sends lines of 82 bytes without a pause",
+       verdict: :untested, evidence: "").
+}
