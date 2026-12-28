@@ -291,6 +291,7 @@ struct smlm_parameter {
 	uint8_t		sort;		/* an smlm_sort_t */
 	uint8_t		pad_end;	/* 0 but for a pad */
 	uint8_t		pull;		/* 0 but for a pad that is read */
+	uint32_t	unused;		/* 0; no padding depends on the target */
 	const smlm_kind_t	*pad;	/* null but for a pad */
 	const smlm_kind_t	*input;	/* null but for a pad that is read */
 };
@@ -854,6 +855,7 @@ SMLM_LAYOUT_CHECK(operation_size, sizeof(smlm_operation_t) == 4);
 SMLM_LAYOUT_CHECK(parameter_identity,
     offsetof(smlm_parameter_t, identity) == 16);
 SMLM_LAYOUT_CHECK(parameter_pull, offsetof(smlm_parameter_t, pull) == 19);
+SMLM_LAYOUT_CHECK(parameter_pad, offsetof(smlm_parameter_t, pad) == 24);
 SMLM_LAYOUT_CHECK(parameter_size, sizeof(smlm_parameter_t) ==
     24 + 2 * SMLM_PTR);
 SMLM_LAYOUT_CHECK(kind_identification,
