@@ -1,9 +1,17 @@
-item(id: :tdeck_first_run, title: "Nothing of the T-Deck has been seen on a board", severity: :medium) {
+item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: the first look is done, its writes are not", severity: :medium) {
   tag(name: :portability).
   body(text: """
     Design 41 is written from the maker's schematic, table of pins, examples and keyboard
-    firmware, and from the data sheets of the chip and its module. The owner's board has not
-    been plugged in. What only the board shows, each a named case with its record.
+    firmware, and from the data sheets of the chip and its module. What only the board shows,
+    each a named case with its record.
+
+    Seen on the owner's board, a T-Deck Plus by the owner's word, reading only: an ESP32-S3 of
+    revision 0.2 with 8 MB of RAM and 16 MB of flash (quad, 3.3 V by eFuse); no secure
+    start, no encryption, every key block empty; delivered with the maker's older test
+    software (Arduino over ESP-IDF 4.4.4), not the factory file it publishes; the loader
+    entered over USB by Espressif's tool; two copies of the whole flash, equal, kept on
+    the owner's computer. Still open of the first part: the loader by hand, and the
+    labels of the modules and of the antenna.
 
     The first part reads and writes nothing (plan E1.9a):
     model: which T-Deck it is, by the eye. The plain board and the Plus take design 41's
