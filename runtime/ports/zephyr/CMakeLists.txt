@@ -159,9 +159,13 @@ if(CONFIG_SMLMICRO)
 		# extended ones, under the address that the controller reads from the
 		# chip.  A phone connects, and finds a table and a name that are made
 		# while the firmware runs, the characteristic that says that a table can
-		# change, and the table's digest.
-		foreach(option IN ITEMS BROADCASTER HCI_VS PERIPHERAL DEVICE_NAME_DYNAMIC
-		    GATT_SERVICE_CHANGED GATT_DYNAMIC_DB GATT_CACHING)
+		# change, and the table's digest, for which one board's flash has no room.
+		set(needed BROADCASTER HCI_VS PERIPHERAL DEVICE_NAME_DYNAMIC
+		    GATT_SERVICE_CHANGED GATT_DYNAMIC_DB)
+		if(NOT CONFIG_BOARD_BANGLEJS2)
+			list(APPEND needed GATT_CACHING)
+		endif()
+		foreach(option IN LISTS needed)
 			if(NOT CONFIG_BT_${option})
 				message(FATAL_ERROR "SMLMicro's Bluetooth needs "
 				    "CONFIG_BT_${option}, which the resolved "
