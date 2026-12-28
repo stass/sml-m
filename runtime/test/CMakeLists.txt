@@ -1846,6 +1846,35 @@ foreach(seed IN ITEMS 1:frame_behind_another 2:loss_with_a_frame_behind
 	    PASS_REGULAR_EXPRESSION ${caught})
 endforeach()
 
+# The driver of a serial line, on every port with a UART (ports/serial), over a UART
+# that the test plays.  Each seed is a fault of the driver, which the case that it
+# names catches.
+add_library(smlm_serial INTERFACE)
+target_sources(smlm_serial INTERFACE ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
+target_include_directories(smlm_serial INTERFACE ${PROJECT_SOURCE_DIR}/ports/serial)
+target_link_libraries(smlm_serial INTERFACE smlm_kinds)
+function(smlm_serial_line_test name)
+	add_executable(${name} serial_line.c stream_cases.c)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	# The driver's moves, counted by the test.
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_SOURCE_DIR}/counted_move.h)
+	target_link_libraries(${name} PRIVATE smlm_serial smlm_test_base smlmicro)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_serial_line_test(test_serial_line)
+foreach(seed IN ITEMS 1:reader_at_random 2:loss_with_a_frame_behind
+    3:test_uart_loses 4:test_loss_at_most 5:test_sent_while_lent 6:drops
+    7:test_writer_cases 8:test_uart_holds)
+	string(REPLACE ":" ";" seed ${seed})
+	list(GET seed 0 number)
+	list(GET seed 1 caught)
+	smlm_serial_line_test(test_serial_line_seed_${number}
+	    SMLM_SERIAL_SEED=${number})
+	set_tests_properties(test_serial_line_seed_${number} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL.*${caught}")
+endforeach()
+
 # The cases of every driver of parts on an I2C bus, over the driver of every port
 # with a controller of the test, and over the generated fake.  Each seed is a fault
 # of that driver, of the bus that its clients share or of the controller, which

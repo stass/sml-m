@@ -6,9 +6,11 @@
 #
 #   ruby qemu_run.rb [--qemu PROGRAM] [--machine NAME] [--argument=ARGUMENT]...
 #                    [--timeout SECONDS] [--log FILE] [--expect-status N]
-#                    [--expect-text PATTERN] ELF
+#                    [--expect-text PATTERN] [--cable] ELF
 #
-# Each --argument is one more of QEMU's own, in the order given.
+# Each --argument is one more of QEMU's own, in the order given.  --cable joins
+# the machine's second serial port to its third, so that a guest can talk to itself
+# over a line.
 #
 # The firmware writes to the first serial port or through semihosting,
 # which QEMU connects to this program's pipe, and ends the run through
@@ -29,12 +31,18 @@
 # is this program's: SIGTERM at the deadline, SIGKILL ten seconds later.
 
 require "optparse"
+require "socket"
 require "stringio"
 
 module QemuRun
   TIMED_OUT = 124
   NOT_ENDED_BY_GUEST = 125
   GRACE = 10
+  # QEMU's arguments for the two ends of a cable, sockets that it inherits.
+  CABLE_ENDS = [3, 4].freeze
+  CABLE = CABLE_ENDS.flat_map do |fd|
+    ["-chardev", "socket,id=end#{fd},fd=#{fd}", "-serial", "chardev:end#{fd}"]
+  end.freeze
 
   module_function
 
@@ -56,12 +64,14 @@ module QemuRun
 
   # Runs QEMU with its output on a pipe, relaying each chunk through escape
   # to every sink as it arrives.  Returns the status of QEMU, or nil when
-  # the deadline passed and QEMU was killed.
-  def run(argv, timeout, *sinks)
+  # the deadline passed and QEMU was killed.  With cable it gets the two ends of
+  # one at the descriptors that CABLE names.
+  def run(argv, timeout, *sinks, cable: false)
     reader, writer = IO.pipe
+    ends = cable ? UNIXSocket.pair : []
     pid = Process.spawn(*argv, in: File::NULL, out: writer, err: writer,
-                               pgroup: true)
-    writer.close
+                               pgroup: true, **CABLE_ENDS.zip(ends).to_h.compact)
+    [writer, *ends].each(&:close)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
     status = nil
     begin
@@ -115,10 +125,11 @@ module QemuRun
     log_path = nil
     expected = nil
     pattern = nil
+    cable = false
     OptionParser.new do |o|
       o.banner = "usage: qemu_run.rb [--qemu PROGRAM] [--machine NAME] " \
                  "[--argument=ARGUMENT]... [--timeout SECONDS] [--log FILE] [--expect-status N] " \
-                 "[--expect-text PATTERN] ELF"
+                 "[--expect-text PATTERN] [--cable] ELF"
       o.on("--qemu PROGRAM") { |v| qemu = v }
       o.on("--machine NAME") { |v| machine = v }
       o.on("--argument ARGUMENT") { |v| arguments << v }
@@ -126,13 +137,16 @@ module QemuRun
       o.on("--log FILE") { |v| log_path = v }
       o.on("--expect-status N", Integer) { |v| expected = v }
       o.on("--expect-text PATTERN", Regexp) { |v| pattern = v }
+      o.on("--cable") { cable = true }
     end.parse!(args)
     abort("qemu_run.rb: name one ELF") unless args.size == 1
     abort("qemu_run.rb: the timeout must be positive") unless timeout.positive?
 
     seen = StringIO.new
     log = log_path && File.open(log_path, "w")
-    status = run(command(qemu, args[0], machine:, arguments:), timeout, $stdout, seen, log)
+    argv = command(qemu, args[0], machine:, arguments:)
+    argv += CABLE if cable
+    status = run(argv, timeout, $stdout, seen, log, cable:)
     log&.close
     code = report(status, timeout)
     if pattern && !seen.string.match?(pattern)

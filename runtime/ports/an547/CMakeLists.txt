@@ -79,11 +79,16 @@ function(smlm_an547_firmware name)
 endfunction()
 
 # Each firmware's test: its run under QEMU must end with the status given,
-# and a seed's also with the text of its own failure.
+# and a seed's also with the text of its own failure.  With CABLE among them the
+# machine's second serial port is joined to its third.
 function(smlm_an547_test name status)
+	cmake_parse_arguments(PARSE_ARGV 2 arg "CABLE" "" "")
 	set(text)
-	if(ARGC GREATER 2)
-		set(text --expect-text "${ARGV2}")
+	if(arg_UNPARSED_ARGUMENTS)
+		set(text --expect-text "${arg_UNPARSED_ARGUMENTS}")
+	endif()
+	if(arg_CABLE)
+		list(APPEND text --cable)
 	endif()
 	add_test(NAME qemu_${name} COMMAND ${SMLM_RUBY}
 	    ${CMAKE_CURRENT_SOURCE_DIR}/qemu_run.rb --qemu ${SMLM_QEMU}
@@ -169,6 +174,25 @@ smlm_an547_test(an547_app_loop_in_ram 0)
 smlm_an547_app_seed(wrong_word "list: returned")
 smlm_an547_app_seed(no_start "list: not ended")
 smlm_an547_app_seed(room_enough "heap_limit_beside_return: ended by")
+
+# The serial line and its driver (ports/serial), by the cases of every stream's
+# driver, and by a program whose image lies beside the app test's; and its seed, a
+# transfer that no holder's end stops.
+smlm_need_kinds("the serial line's tests")
+foreach(seed IN ITEMS "" _seed_never_stops)
+	set(name an547_serial${seed})
+	smlm_an547_firmware(${name} test_serial.c serial.c
+	    ${PROJECT_SOURCE_DIR}/ports/serial/serial.c
+	    ${PROJECT_SOURCE_DIR}/test/stream_cases.c)
+	target_compile_options(${name} PRIVATE --embed-dir=${images})
+	target_include_directories(${name} PRIVATE
+	    ${PROJECT_SOURCE_DIR}/ports/serial ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_kinds)
+endforeach()
+target_compile_definitions(an547_serial_seed_never_stops PRIVATE
+    SMLM_AN547_SEED_NEVER_STOPS)
+smlm_an547_test(an547_serial 0 CABLE)
+smlm_an547_test(an547_serial_seed_never_stops 1 "drops: stream_cases.c" CABLE)
 
 # The scripted mode: one firmware per schedule of ports/scripted/schedules/,
 # which test_script.c links in by #embed, each replayed under QEMU and by

@@ -8,7 +8,8 @@
  * Quiescence at reset on the AN547 under
  * QEMU.  The firmware's first life leaves interrupt sources running, as a
  * warm reset may: the device, system timer 2, firing with its line enabled
- * and pending, and the alarm's timer enabled.  It masks interrupts and
+ * and pending, the alarm's timer enabled, and the serial line's receiver listening
+ * and its transmitter's interrupt pending, with their lines enabled.  It masks interrupts and
  * enters reset again the way a reset that reloads nothing does, with the
  * stack pointer from the vector table and devices untouched.  The second
  * life checks that reset quieted every source before it unmasked: the
@@ -48,7 +49,8 @@ smlm_an547_device_irq(void)
 
 /*
  * The first life: the device fires with its line enabled, pending under the
- * mask, and the alarm's timer runs, armed far ahead; then reset again.
+ * mask, the alarm's timer runs, armed far ahead, and the serial line listens and
+ * has sent a byte; then reset again.
  */
 [[noreturn]] static void
 leave_sources_running(void)
@@ -66,6 +68,14 @@ leave_sources_running(void)
 	alarm->cval_hi = 0xffffffffu;
 	alarm->ctl = SMLM_AN547_TIMER_CTL_ENABLE;
 	*smlm_an547_nvic_iser = 1u << SMLM_AN547_IRQ_DEVICE;
+	smlm_an547_uart1->bauddiv = SMLM_AN547_UART_BAUDDIV_MIN;
+	smlm_an547_uart1->ctrl = SMLM_AN547_UART_CTRL_RX_EN |
+	    SMLM_AN547_UART_CTRL_RX_INTEN | SMLM_AN547_UART_CTRL_TX_EN |
+	    SMLM_AN547_UART_CTRL_TX_INTEN;
+	smlm_an547_uart1->data = 0;
+	smlm_an547_nvic_iser[SMLM_AN547_IRQ_SERIAL_RX / 32] =
+	    1u << SMLM_AN547_IRQ_SERIAL_RX % 32 |
+	    1u << SMLM_AN547_IRQ_SERIAL_TX % 32;
 	__builtin_arm_dsb(0xf);
 	__builtin_arm_isb(0xf);
 	__asm__ volatile ("msr msp, %0\n\tbx %1" : :
@@ -87,8 +97,14 @@ test_reset_quiets_sources(void)
 	for (uint32_t n = 0; n < 3; n++)
 		if (smlm_an547_timer(n)->ctl != 0)
 			return test_fail(name, "timer left enabled", n);
+	if (smlm_an547_uart1->ctrl != 0)
+		return test_fail(name, "serial line on", smlm_an547_uart1->ctrl);
+	if (smlm_an547_nvic_iser[1] != 0)
+		return test_fail(name, "lines enabled", smlm_an547_nvic_iser[1]);
 	if (*smlm_an547_nvic_iser != 0)
 		return test_fail(name, "lines enabled", *smlm_an547_nvic_iser);
+	if (smlm_an547_nvic_ispr[1] != 0)
+		return test_fail(name, "lines pending", smlm_an547_nvic_ispr[1]);
 	if (*smlm_an547_nvic_ispr != 0)
 		return test_fail(name, "lines pending", *smlm_an547_nvic_ispr);
 	engine = test_engine(&(const smlm_config_t){ .apps = 1 });

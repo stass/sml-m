@@ -12,11 +12,12 @@ interrupt handoff, reset paths. It establishes no timing (design section 15).
 | `an547.ld` | Memory map, vector table placement, stack, arenas; asserts the runtime's writable sections empty |
 | `startup.c` | Vector table, reset (stack limit, quiet machine, FPU, counter, data), fault handlers, the semihosting exit |
 | `uart.c` | The console on UART0, transmit by polling |
+| `serial.c` | The serial line of the apps on UART1 and the board's table, `smlm_an547_board`, which lists it: the registers and handlers under the driver of `ports/serial/` |
 | `clock.c` | The engine's clock (the system counter), its alarm (system timer 0) and handler, the one engine pointer the port's handlers use: `smlm_an547_init`, `smlm_an547_quiesce`, `smlm_an547_post` |
 | `idle.c` | The host loop's doorbell and race-free idle (system timer 1 wakes it) |
 | `scripted_port.c` | The port's side of the shared scripted mode (`ports/scripted/`): console, arenas, engine, quiescence |
 | `an547.h` | The port's private interface and the device registers it touches |
-| `qemu_run.rb` | Runs one ELF under QEMU with a deadline, relays its output escaped, returns its status |
+| `qemu_run.rb` | Runs one ELF under QEMU with a deadline, relays its output escaped, returns its status; `--cable` joins the second serial port to the third |
 | `script_check.rb` | Runs a scripted-mode firmware under QEMU and smlm on the same schedule, compares the traces byte for byte |
 | `test_*.c` | One firmware each, a test of its own; `test_an547.h` holds what they share |
 
@@ -56,6 +57,11 @@ Each fact the port relies on, with where it was read. The files are under
 | UART0 at 0x49303000, secure alias 0x59303000, on the first serial port | QEMU `hw/arm/mps2-tz.c:447, 1079`, `hw/arm/armsse.c:1125-1126`; AN547 p. 26 |
 | UART registers DATA, STATE (TXFULL bit 0), CTRL (TX_EN bit 0), INTSTATUS, BAUDDIV | QEMU `hw/char/cmsdk-apb-uart.c:32-51` |
 | A divisor below 16 is invalid (QEMU still transmits, and logs it) | QEMU `hw/char/cmsdk-apb-uart.c:72-79` |
+| UART1 at 0x49304000, secure alias 0x59304000, on the second serial port, and UART2 a page above on the third; UART1's receive interrupt is 35, its transmit interrupt 36 | QEMU `hw/arm/mps2-tz.c:435-456, 1079-1081`; AN547 (DAI0547 issue C), the tables of the memory map and of the interrupts |
+| The UARTs' clock is 25 MHz | QEMU `hw/arm/mps2-tz.c:1433` |
+| STATE: RXFULL bit 1, RXOVERRUN bit 3, cleared by writing a 1; CTRL: RX_EN bit 1, TX_INTEN bit 2, RX_INTEN bit 3; INTSTATUS: TX bit 0, RX bit 1, cleared by writing a 1 | QEMU `hw/char/cmsdk-apb-uart.c:32-51, 267-289` |
+| The transmit interrupt comes as the buffer goes empty; nothing tells of the byte's last bit on the wire | QEMU `hw/char/cmsdk-apb-uart.c:198-235`; that the hardware has no such flag is not read in its manual |
+| QEMU holds a byte back while the receive buffer is full, so it never overruns | QEMU `hw/char/cmsdk-apb-uart.c:115-124` |
 | CFSR 0xE000ED28, HFSR 0xE000ED2C, CPACR 0xE000ED88 | CMSIS 6.4.0 `core_cm55.h:531-580` |
 | CPACR's CP10 and CP11 are bits 23:20 | QEMU `hw/intc/armv7m_nvic.c:1859-1862` |
 | FPCCR resets with automatic and lazy preservation on (ASPEN, LSPEN) | QEMU `target/arm/cpu.c:543-546`; CMSIS `core_cm55.h:3154-3158` |

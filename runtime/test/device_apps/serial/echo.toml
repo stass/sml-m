@@ -1,0 +1,3 @@
+[devices]
+rx = "UART1"
+tx = "UART1"

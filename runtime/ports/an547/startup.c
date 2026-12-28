@@ -67,15 +67,30 @@ smlm_an547_device_irq(void)
 	smlm_an547_unexpected();
 }
 
+/* And those of the serial line, for a firmware without one. */
+[[gnu::weak]] void
+smlm_an547_serial_rx_irq(void)
+{
+	smlm_an547_unexpected();
+}
+
+[[gnu::weak]] void
+smlm_an547_serial_tx_irq(void)
+{
+	smlm_an547_unexpected();
+}
+
 typedef void (*smlm_an547_vector)(void);
 
 /*
  * The vector table: the initial stack pointer, the fifteen system
  * exceptions of Armv8-M in their architectural order, then the external
  * interrupts up to the last one the port uses: the alarm (clock.c), the
- * idle's wake (idle.c) and the firmware's device.  Each exception the
- * firmware does not use can come only from a fault or a stray event, and
- * reports itself.
+ * idle's wake (idle.c), the firmware's device and the serial line's two.  Each
+ * exception the firmware does not use can come only from a fault or a stray event,
+ * and reports itself.
+ * An entry left zero, of a line that nothing here enables, sends a stray interrupt
+ * to an address without the Thumb bit, which faults and so reports itself too.
  */
 [[gnu::section(".vectors"), gnu::used]]
 static const smlm_an547_vector smlm_an547_vectors[16 + SMLM_AN547_IRQS] = {
@@ -97,6 +112,8 @@ static const smlm_an547_vector smlm_an547_vectors[16 + SMLM_AN547_IRQS] = {
 	[16 + SMLM_AN547_IRQ_ALARM] = smlm_an547_alarm_irq,
 	[16 + SMLM_AN547_IRQ_WAKE] = smlm_an547_wake_irq,
 	[16 + SMLM_AN547_IRQ_DEVICE] = smlm_an547_device_irq,
+	[16 + SMLM_AN547_IRQ_SERIAL_RX] = smlm_an547_serial_rx_irq,
+	[16 + SMLM_AN547_IRQ_SERIAL_TX] = smlm_an547_serial_tx_irq,
 };
 
 [[noreturn]] void
@@ -132,9 +149,17 @@ smlm_an547_reset(void)
 	 * Quiet before any static is reset: a warm reset can leave devices
 	 * running and lines
 	 * enabled, whose handlers would read statics being rewritten.  Masked
-	 * until then; the mask is lifted after, as power-on leaves it.
+	 * until then; the mask is lifted after, as power-on leaves it.  A
+	 * transfer of the serial line, which quiescing lets run to its end, is cut.
 	 */
 	__asm__ volatile ("cpsid i" : : : "memory");
+	smlm_an547_uart1->ctrl = 0;
+	smlm_an547_uart1->intstatus = SMLM_AN547_UART_INT_TX;
+	smlm_an547_nvic_icer[SMLM_AN547_IRQ_SERIAL_TX / 32] =
+	    1u << SMLM_AN547_IRQ_SERIAL_TX % 32;
+	__builtin_arm_dsb(0xf);
+	smlm_an547_nvic_icpr[SMLM_AN547_IRQ_SERIAL_TX / 32] =
+	    1u << SMLM_AN547_IRQ_SERIAL_TX % 32;
 	smlm_an547_quiesce();
 
 	smlm_an547_uart_init();

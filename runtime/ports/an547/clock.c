@@ -135,7 +135,7 @@ bool
 smlm_an547_post(uint32_t queue, const smlm_event_t *event)
 {
 	smlm_engine_t *engine;
-	uint32_t primask;
+	uint32_t before;
 	bool posted = false;
 
 	/*
@@ -143,12 +143,11 @@ smlm_an547_post(uint32_t queue, const smlm_event_t *event)
 	 * ring's load of its index and its publication: the port serializes
 	 * the calls for one queue across priorities, whoever calls.
 	 */
-	__asm__ volatile ("mrs %0, primask" : "=r"(primask));
-	__asm__ volatile ("cpsid i" : : : "memory");
+	before = smlm_an547_mask();
 	engine = atomic_load_explicit(&served, memory_order_acquire);
 	if (engine != NULL)
 		posted = smlm_post_isr(engine, queue, event);
-	__asm__ volatile ("msr primask, %0" : : "r"(primask) : "memory");
+	smlm_an547_unmask(before);
 	return posted;
 }
 
@@ -163,10 +162,11 @@ nvic_words(void)
 }
 
 /*
- * Whether every interrupt source the port knows is off: each system timer
- * disabled at the device and every NVIC line disabled.  This is what
- * smlm_an547_quiesce() leaves; the port cannot see a source it does not
- * know, such as a transfer still running.
+ * Whether every interrupt source the port knows is off: each system timer and
+ * the serial line's receiver disabled at the device, and every NVIC line disabled.
+ * smlm_an547_quiesce() leaves the machine so once the serial line's transfer has
+ * been reported; the port cannot see a source it does not know, such as another
+ * transfer still running.
  */
 static bool
 quiet(void)
@@ -174,6 +174,8 @@ quiet(void)
 	for (uint32_t n = 0; n < SMLM_AN547_TIMERS; n++)
 		if ((smlm_an547_timer(n)->ctl & SMLM_AN547_TIMER_CTL_ENABLE) != 0)
 			return false;
+	if ((smlm_an547_uart1->ctrl & SMLM_AN547_UART_CTRL_RX_EN) != 0)
+		return false;
 	for (uint32_t w = 0; w < nvic_words(); w++)
 		if (smlm_an547_nvic_iser[w] != 0)
 			return false;
@@ -231,29 +233,41 @@ smlm_an547_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 	return attach(out, arenas, count, cfg, port, false);
 }
 
+/* The bit of the serial line's transmitter in a word of the NVIC's lines. */
+static uint32_t
+transmitter_in(uint32_t word)
+{
+	return (word == SMLM_AN547_IRQ_SERIAL_TX / 32 ?
+	    1u << SMLM_AN547_IRQ_SERIAL_TX % 32 : 0);
+}
+
 /*
  * The port's share of making the arenas quiet: every system timer, the alarm,
- * the idle's wake and the
- * device left to the firmware, disabled at the device, so none fires again
- * when a line is next enabled; every NVIC line disabled, after which no
- * handler can start on this core; what is pending cleared; and only then
- * the engine forgotten.  A handler that preempted this code has returned
- * before it goes on, so none still holds the engine.  Transfers and
- * sources the port does not know are the firmware's to quiet first.
+ * the idle's wake and the device left to the firmware, and the serial line's
+ * receiver disabled at the device, so none fires again when a line is next enabled;
+ * every NVIC line but one disabled, after which no handler of theirs can start on
+ * this core; what is pending of them cleared; and only then the engine forgotten.
+ * The one is the serial line's transmitter's, which is on only while a transfer
+ * runs and turns itself off at its end: its handler posts nothing.  A handler that
+ * preempted this code has returned before it goes on, so none still holds the
+ * engine.  Transfers and sources the port does not know are the firmware's to quiet
+ * first.
  */
 void
 smlm_an547_quiesce(void)
 {
-	uint32_t words = nvic_words();
+	const uint32_t words = nvic_words();
 
 	for (uint32_t n = 0; n < SMLM_AN547_TIMERS; n++)
 		smlm_an547_timer(n)->ctl = 0;
+	smlm_an547_uart1->ctrl &= ~(uint32_t)(SMLM_AN547_UART_CTRL_RX_EN |
+	    SMLM_AN547_UART_CTRL_RX_INTEN);
 	for (uint32_t w = 0; w < words; w++)
-		smlm_an547_nvic_icer[w] = 0xffffffffu;
+		smlm_an547_nvic_icer[w] = ~transmitter_in(w);
 	__builtin_arm_dsb(0xf);
 	__builtin_arm_isb(0xf);
 	for (uint32_t w = 0; w < words; w++)
-		smlm_an547_nvic_icpr[w] = 0xffffffffu;
+		smlm_an547_nvic_icpr[w] = ~transmitter_in(w);
 	atomic_signal_fence(memory_order_seq_cst);
 	atomic_store_explicit(&served, NULL, memory_order_relaxed);
 }

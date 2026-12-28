@@ -558,6 +558,8 @@ app-images: image-tools
 	set -e; for program in $(READY_PROGRAMS); do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "$(READY_APPS)/$$program.toml" \
 	    "$(READY_APPS)/$$program.sml" '$(dir $(APP_IMAGES))'"$$program.img"; done
+	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/serial/echo.toml \
+	    runtime/test/device_apps/serial/echo.sml '$(dir $(APP_IMAGES))serial_echo.img'
 	set -e; for program in tick_every1 tick_every20; do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/ticks/$$program.toml" \
 	    runtime/test/device_apps/ticks/tick.sml '$(dir $(APP_IMAGES))'"$$program.img"; done

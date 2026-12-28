@@ -28,19 +28,32 @@ typedef struct {
 	volatile uint32_t	data;
 	volatile uint32_t	state;
 	volatile uint32_t	ctrl;
-	volatile uint32_t	intstatus;
+	volatile uint32_t	intstatus;	/* a 1 clears its bit */
 	volatile uint32_t	bauddiv;
 } smlm_an547_uart_t;
 
 enum {
 	SMLM_AN547_UART_STATE_TX_FULL = 1u << 0,
+	SMLM_AN547_UART_STATE_RX_FULL = 1u << 1,
+	SMLM_AN547_UART_STATE_RX_OVERRUN = 1u << 3,	/* a 1 clears it */
 	SMLM_AN547_UART_CTRL_TX_EN = 1u << 0,
+	SMLM_AN547_UART_CTRL_RX_EN = 1u << 1,
+	SMLM_AN547_UART_CTRL_TX_INTEN = 1u << 2,
+	SMLM_AN547_UART_CTRL_RX_INTEN = 1u << 3,
+	SMLM_AN547_UART_INT_TX = 1u << 0,
+	SMLM_AN547_UART_INT_RX = 1u << 1,
+	/* The clock that the divisor divides. */
+	SMLM_AN547_UART_CLOCK_HZ = 25000000,
 	/* The least divisor with which the UART transmits. */
 	SMLM_AN547_UART_BAUDDIV_MIN = 16,
 };
 
-/* UART0, the first serial port, at its secure alias. */
+/*
+ * The first two serial ports, at their secure aliases: UART0 is the console, and
+ * UART1 the serial line of the apps (serial.c).
+ */
 #define smlm_an547_uart0	((smlm_an547_uart_t *)0x59303000u)
+#define smlm_an547_uart1	((smlm_an547_uart_t *)0x59304000u)
 
 /* The fault status registers of the System Control Block (Armv8-M). */
 typedef struct {
@@ -151,7 +164,8 @@ enum {
 /*
  * The system timers the port uses, each with its interrupt line: timer 0 is
  * the engine's alarm, timer 1 wakes the idle host, timer 2 is left to the
- * firmware as a device.
+ * firmware as a device.  Behind them the lines of UART1: a byte has arrived, and
+ * the buffer of the transmitter has gone empty.
  */
 #define smlm_an547_timer(n)						\
 	((smlm_an547_timer_t *)(0x58000000u + 0x1000u * (n)))
@@ -161,14 +175,16 @@ enum {
 	SMLM_AN547_IRQ_ALARM = 3,
 	SMLM_AN547_IRQ_WAKE = 4,
 	SMLM_AN547_IRQ_DEVICE = 5,
-	/* External interrupts in the vector table: 0 to IRQ_DEVICE. */
-	SMLM_AN547_IRQS = SMLM_AN547_IRQ_DEVICE + 1,
+	SMLM_AN547_IRQ_SERIAL_RX = 35,
+	SMLM_AN547_IRQ_SERIAL_TX = 36,
+	/* External interrupts in the vector table: 0 to the last above. */
+	SMLM_AN547_IRQS = SMLM_AN547_IRQ_SERIAL_TX + 1,
 };
 
 /*
  * The NVIC's enable, disable, set-pending and clear-pending registers, one
- * bit per interrupt, each an array of words; the port's interrupts all sit
- * in the first word.  The Interrupt Controller Type Register's INTLINESNUM
+ * bit per interrupt, each an array of words of 32; the port's timers all sit in
+ * the first word.  The Interrupt Controller Type Register's INTLINESNUM
  * is the number of words the core implements, less one.
  */
 #define smlm_an547_nvic_iser	((volatile uint32_t *)0xE000E100u)
@@ -180,6 +196,26 @@ enum {
 enum {
 	SMLM_AN547_ICTR_INTLINESNUM = 0xfu,
 };
+
+/*
+ * Keeps every handler of the port from running until smlm_an547_unmask, which is
+ * handed what this answered.  No C form reads or sets PRIMASK.
+ */
+static inline uint32_t
+smlm_an547_mask(void)
+{
+	uint32_t before;
+
+	__asm__ volatile ("mrs %0, primask" : "=r"(before));
+	__asm__ volatile ("cpsid i" : : : "memory");
+	return (before);
+}
+
+static inline void
+smlm_an547_unmask(uint32_t before)
+{
+	__asm__ volatile ("msr primask, %0" : : "r"(before) : "memory");
+}
 
 /* Semihosting's exit call (startup.c). */
 enum {
@@ -218,12 +254,15 @@ void	smlm_an547_put_hex(uint32_t value);
  * time, because there is one alarm: a second is SMLM_ERR_PORT until
  * smlm_an547_quiesce() has forgotten the first.  So is an engine over a
  * machine that is not quiet: a system
- * timer enabled or an NVIC line enabled; a firmware enables its sources
+ * timer, the serial line's receiver or an NVIC line enabled; a firmware enables its sources
  * only after smlm_an547_init() has returned.
  *
  * smlm_an547_quiesce(), from the thread, disables every system timer at the
- * device and every NVIC line, clears what is pending and forgets the
- * engine; reset calls it before anything else.  smlm_an547_post(), from any
+ * device, the receiver of the serial line and every NVIC line, clears what is
+ * pending and forgets the engine; reset calls it before anything else.  It leaves
+ * on the line of a transfer that the serial line still has, which turns itself off
+ * at the transfer's end, so that a writer's last bytes go out: a host waits behind it
+ * for smlm_an547_serial_quiet().  smlm_an547_post(), from any
  * handler or the thread, posts to the engine the port's handlers serve
  * through smlm_post_isr(), with interrupts masked, so the calls for one
  * queue never overlap whoever makes them; false, posting nothing,
@@ -272,6 +311,37 @@ void		smlm_an547_idle_until(uint64_t wake);
  * an unexpected exception.
  */
 void		smlm_an547_device_irq(void);
+
+/*
+ * The board's table (serial.c): UART1, a serial line whose two halves are a
+ * Stream.reader and a Stream.writer of its name, each with room for
+ * SMLM_AN547_SERIAL_ROOM bytes.  The line runs at 115200 baud, eight bits, no
+ * parity, one stop bit.
+ *
+ * smlm_an547_serial_quiet says whether the UART holds no transfer of a writer:
+ * the UART has taken the last byte for the wire, and says no more of it.  Behind
+ * smlm_an547_quiesce(), which ends the reception, neither half's storage is reached
+ * from then on.  For the engine's thread.
+ */
+enum {
+	SMLM_AN547_SERIAL_ROOM = 64,
+	SMLM_AN547_SERIAL_READER = 0,	/* the entries by their places */
+	SMLM_AN547_SERIAL_WRITER,
+	SMLM_AN547_ENTRIES
+};
+
+extern const smlm_board_t	smlm_an547_board;
+bool		smlm_an547_serial_quiet(void);
+
+/*
+ * The handlers of IRQ_SERIAL_RX and IRQ_SERIAL_TX, and what each does.  A firmware
+ * with the serial line defines both handlers, on the terms of the device's above,
+ * and each calls the function of its line.
+ */
+void		smlm_an547_serial_rx_irq(void);
+void		smlm_an547_serial_tx_irq(void);
+void		smlm_an547_serial_received(void);
+void		smlm_an547_serial_transmitted(void);
 
 /* The firmware's program: its return ends the run with that status. */
 int	smlm_an547_main(void);

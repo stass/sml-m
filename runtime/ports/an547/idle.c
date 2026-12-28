@@ -73,14 +73,12 @@ sleep_until(uint64_t wake)
 void
 smlm_an547_idle_until(uint64_t wake)
 {
-	uint32_t primask;
+	/* The masking takes effect at once and needs no barrier. */
+	const uint32_t before = smlm_an547_mask();
 
-	/* No C form reads or sets PRIMASK; CPSID needs no barrier after it. */
-	__asm__ volatile ("mrs %0, primask" : "=r"(primask));
-	__asm__ volatile ("cpsid i" : : : "memory");
 	if (atomic_load_explicit(&doorbell, memory_order_acquire) == 0 &&
 	    smlm_an547_now() < wake)
 		sleep_until(wake);
-	__asm__ volatile ("msr primask, %0" : : "r"(primask) : "memory");
+	smlm_an547_unmask(before);
 	__builtin_arm_isb(0xf);
 }
