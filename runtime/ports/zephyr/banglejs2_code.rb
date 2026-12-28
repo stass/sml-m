@@ -357,14 +357,14 @@ module Banglejs2Code
     end
   end
 
-  # A function that is admitted to pages of flash makes no store but to the controller's
-  # registers that it is admitted to and to those pages, and erases no other page. While
-  # it runs the controller takes writes, so each address has to be known.
+  # A function that is admitted to pages of flash makes no store but to the registers
+  # that it is admitted to and to those pages, and erases no other page.
+  # While it runs the controller takes writes, so each address has to be known.
   def writer_findings(instruction, state, constants, reached, admitted)
     return [] if admitted.nil? || admitted.pages.empty? || !store?(instruction)
     return ["#{instruction.function}: a store whose address is not read"] if reached.empty?
 
-    strange = reached.reject { _1 == :unknown || block_of(_1) || admitted.pages.include?(_1) }
+    strange = reached.reject { _1 == :unknown || block_of(_1) || admitted.write?(_1) || admitted.pages.include?(_1) }
     return strange.map { format("%s: a store at %08X", instruction.function, _1) } unless strange.empty?
     return [] unless reached.include?(ERASE)
 

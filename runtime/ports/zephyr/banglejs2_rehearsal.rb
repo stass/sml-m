@@ -14,7 +14,9 @@
 #
 #   * the first code's to the access control, which closes flash;
 #   * the writer of the case "flash": it gives the controller two pages that nothing
-#     uses, writes its words there, and makes no other store.
+#     uses and writes its words there. A write also turns the processor's memory
+#     protection off and on, which would refuse it before the chip's own does. The
+#     writer makes no other store.
 #
 # The file's own bytes are those of the two parts, in the first stage's page and the
 # firmware's range, and a number at the end of that page, made from both, which the
@@ -42,6 +44,7 @@ module Banglejs2Rehearsal
              "smlm_rehearsal_write_upper" => UPPER_PAGE, "smlm_rehearsal_erase_upper" => UPPER_PAGE }.freeze
   CONTROLLER_READY = 0x4001E400
   CONTROLLER_MODE = 0x4001E504
+  MEMORY_PROTECTION = 0xE000ED94 # of the processor: on or off
 
   CLOCK_FINDING = /: a write of the slow clock's source\z/
   LINE_BYTES = 32
@@ -60,10 +63,12 @@ module Banglejs2Rehearsal
 
   def firmware_rules(name)
     writer = name == "flash" ? WRITER : {}
-    admitted = writer.transform_values do |page|
-      Banglejs2Code::Admission.new(blocks: ["the flash controller"], pages: [page],
-                                   writes: [CONTROLLER_MODE..CONTROLLER_MODE, Banglejs2Code::ERASE..Banglejs2Code::ERASE],
-                                   reads: [CONTROLLER_READY..CONTROLLER_READY])
+    admitted = writer.to_h do |function, page|
+      protection = function.include?("write") ? [MEMORY_PROTECTION..MEMORY_PROTECTION] : []
+      [function,
+       Banglejs2Code::Admission.new(blocks: ["the flash controller"], pages: [page],
+                                    writes: [CONTROLLER_MODE..CONTROLLER_MODE, Banglejs2Code::ERASE..Banglejs2Code::ERASE, *protection],
+                                    reads: [CONTROLLER_READY..CONTROLLER_READY])]
     end
     Banglejs2Code::Rules.new(range: FIRMWARE, first_code: Banglejs2Code::FIRST_CODE, clock_source: false,
                              admitted: Banglejs2Code::ADMITTED.merge(admitted))
