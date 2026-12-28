@@ -933,5 +933,9 @@ let () =
         [ Alcotest.test_case "the option's object is reserved before the wait" `Quick
             option_reserved ] );
       ( "without a message",
-        [ Alcotest.test_case "compiled" `Quick addresses_alone ] );
+        [ Alcotest.test_case "compiled" `Quick addresses_alone;
+          diagnostics "a text said" "fun main () = Log.line \"a\"\n"
+            [ "m.sml:3:15: `Log.line` is not compiled yet" ];
+          diagnostics "a function that says a text" "fun main () = List.app Log.line [\"a\"]\n"
+            [ "m.sml:3:24: `Log.line` is not compiled yet" ] ] );
     ]

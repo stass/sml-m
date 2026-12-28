@@ -82,6 +82,7 @@ type named =
   | Process_send_every
   | Process_watch
   | Process_monitor
+  | Log_line
   | Device_operation of Device_kind.call
   | Process_cancel
   | Reply_expect
@@ -361,7 +362,7 @@ let all =
       Bytes_put_last 7; Bytes_put_last 8;
       Bytes_reserve; Bytes_reserve_in; Bytes_copy; Bytes_seal; Bytes_seal_in;
       Process_send; Process_self; Time_due; Process_sleep; Process_send_after; Process_send_every; Process_cancel; Process_watch;
-      Process_monitor;
+      Process_monitor; Log_line;
       Reply_expect; Reply_send; Reply_cancel;
       Service_send; Service_whereis ]
   @ receives
@@ -411,7 +412,7 @@ let body_only = function
   | Integer_to_float _ | Float_to_integer _ | Process_send
   | Process_receive _ | Process_self | Service_send | Service_whereis
   | Time_due | Process_sleep | Process_send_after | Process_send_every | Process_cancel
-  | Reply_expect | Reply_send | Reply_cancel | Process_watch | Process_monitor
+  | Reply_expect | Reply_send | Reply_cancel | Process_watch | Process_monitor | Log_line
   | Device_operation _ ->
       false
 
@@ -433,7 +434,7 @@ let registers = function
       | Bytes_copy_in | Float_equal _ | Float_to_bits _ | Float_of_bits _ | Float_convert _
       | Integer_to_float _ | Float_to_integer _ | Process_send | Process_receive _
       | Process_self | Service_send | Service_whereis | Time_due | Process_sleep | Process_cancel | Process_watch
-      | Device_operation _
+      | Log_line | Device_operation _
       | Reply_send | Reply_cancel )
   | Overloaded _ | Service _ | Spawn _ ->
       false
@@ -484,7 +485,7 @@ let message_type primitive ty =
       Some (of_named Mailbox (second_component (domain ())))
   | Overloaded _
   | Named
-      ( Time_due | Process_sleep | Process_cancel | Reply_cancel | Device_operation _
+      ( Time_due | Process_sleep | Process_cancel | Reply_cancel | Log_line | Device_operation _
       | Quotient _ | Remainder _ | Bitwise _ | Complement _ | Shift _
       | Convert _ | Char_to_u8 | U8_to_char | Bounds_fault | Overflow_fault | Unreachable_fault
       | Deref | Assign | Array_make | Array_new_in | Array_try_new_in
@@ -606,6 +607,7 @@ let name = function
   | Process_cancel -> "processCancel"
   | Process_watch -> "processWatch"
   | Process_monitor -> "processMonitor"
+  | Log_line -> "logLine"
   | Device_operation call -> Device_kind.spelled call
   | Reply_expect -> "replyExpect"
   | Reply_send -> "replySend"

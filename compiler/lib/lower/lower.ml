@@ -31,6 +31,7 @@
 type reason =
   | Constant_too_large
   | Kind_not_handed of Device_kind.call
+  | Line_said
   | Ref_pattern
   | Function_constant
   | Placement_without_object of { constructor : string; datatype : string }
@@ -51,6 +52,7 @@ let describe_error error =
          constants, more than a program's top-level values may hold"
         max_constant_nodes
   | Ref_pattern -> "a ref pattern is not compiled yet"
+  | Line_said -> "`Log.line` is not compiled yet"
   | Kind_not_handed call ->
       Printf.sprintf
         "%s can never run: no process class of the app is handed a device of the kind \
@@ -1980,6 +1982,7 @@ and lower_primitive ~name cx builder (exp : Typed_tree.exp) result
       let message = message_of cx exp primitive ~arg_ty in
       define cx builder name exp.span result
         (Core_ir.timer cx.state.authority ~duration ~repeats ~message ~value)
+  | Say, _ -> refuse Line_said (Option.value (Mono.reached_at cx.place) ~default:exp.span)
   | Cancel, [ token ] ->
       ignore (define cx builder name exp.span [] (Core_ir.cancel cx.state.authority ~token));
       []

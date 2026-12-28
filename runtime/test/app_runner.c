@@ -9,13 +9,15 @@
  * did that another process can tell (app_record.h), for the comparison of a
  * compiled app with the evaluator:
  *
- *	app_runner IMAGE FUEL OPTIONS [PACE [STOP]]
+ *	app_runner IMAGE FUEL OPTIONS [PACE [STOP [TAKES]]]
  *
  * FUEL is the grant of each run and OPTIONS the configuration's option bits,
  * both decimal.  PACE is the count of ticks that the clock moves on by at each
  * reading, 0 where it is absent; when no process can act before a time that one
  * waits for, the clock moves to it.  From the clock value STOP on, if it is
- * there, the host stops the app before the next run.  A reading that moves the
+ * there and no hyphen, the host stops the app before the next run.  Behind each
+ * run whose number TAKES divides the host takes all that the app's text queue
+ * holds, and never where TAKES is 0 or absent.  A reading that moves the
  * clock is the line "clock" and its value, and a timer that is served the line
  * "fired", its process's slot and generation, its token and the count of its due
  * times that it was served for.  A device that signals its process, whose watch
@@ -44,6 +46,8 @@
  *	S G monitored S G TOKEN
  *	S G ended TOKEN KIND BYTES
  *	S G canceled TOKEN
+ *	S G said BYTES
+ *	S G said BYTES cut
  *	S G instant TICKS
  *	S G slept
  *	S G whereis N none
@@ -75,6 +79,8 @@
  * slot and generation of the process and the BYTES of its argument, or the refusal,
  * CLASS being the number of the class in the image.  Ended is a receive of a
  * monitor's message, and KIND the number of an end kind.
+ * Said is a text with the BYTES that a host is shown of it, cut where it was
+ * longer, whether the queue had room for it or not.
  * TICKS are the instant made, or when a timer that was registered is due.  W is the word a look-up writes before the
  * address, 1 when a process was found.
  * The runner that counts then says of each instruction how often it was started
@@ -83,10 +89,12 @@
  * engine_start.h states, 0 for both of these.
  */
 
+#include <errno.h>
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef SMLM_RUNNER_COUNTS
 #include "counted_interp.h"
@@ -102,6 +110,9 @@
 /* When the host stops the app; SMLM_NEVER once it has, or where it does not. */
 static uint64_t	stop_at = SMLM_NEVER;
 
+/* The runs from one take of what the app said to the next; 0 for no take. */
+static uint64_t	takes;
+
 static void
 print_reading(uint64_t now)
 {
@@ -115,12 +126,25 @@ print_reading(uint64_t now)
 /* The one app of the engine. */
 static const smlm_app_id_t	the_app = { .number = 1 };
 
+/* Takes all that the app's text queue holds, if it has one. */
+static void
+take_texts(smlm_engine_t *e)
+{
+	smlm_text_item_t item;
+
+	while (smlm_text_next(e, the_app, &item) &&
+	    item.kind != SMLM_TEXT_NOTHING)
+		if (!smlm_text_release(e, the_app,
+		    item.kind == SMLM_TEXT_RECORD ? item.number + 1 : item.said))
+			abort();
+}
+
 static int
 run(const section_file_t *file, uint32_t fuel, uint32_t options,
     runner_clock_t *clock)
 {
 	started_engine_t started;
-	uint64_t spent = 0;
+	uint64_t spent = 0, runs = 0;
 	smlm_result_t r;
 	bool more;
 	int status;
@@ -138,6 +162,8 @@ run(const section_file_t *file, uint32_t fuel, uint32_t options,
 		}
 		more = engine_run_on(started.engine, clock, fuel, &r);
 		spent += r.spent;
+		if (takes != 0 && ++runs % takes == 0)
+			take_texts(started.engine);
 	} while (more && spent < FUEL_BOUND);
 	free(started.memory);
 	/* A grant below the cost of a step runs nothing. */
@@ -152,18 +178,34 @@ run(const section_file_t *file, uint32_t fuel, uint32_t options,
 	return (0);
 }
 
+/* The number that text is; ends the runner where it is none of 64 bits. */
+static uint64_t
+number_of(const char *name, const char *text)
+{
+	char *end;
+	uint64_t number;
+
+	errno = 0;
+	number = strtoull(text, &end, 10);
+	if (*text < '0' || *text > '9' || *end != '\0' || errno != 0) {
+		fprintf(stderr, "app_runner: %s is no number\n", name);
+		exit(RUNNER_FAILED);
+	}
+	return (number);
+}
+
 int
 main(int argc, char *argv[])
 {
-	char *end;
-
-	if (argc == 6) {
-		stop_at = strtoull(argv[5], &end, 10);
-		if (end == argv[5] || *end != '\0') {
-			fputs("app_runner: STOP is no number\n", stderr);
-			return (RUNNER_FAILED);
-		}
-		argc--;
+	if (argc > 7) {
+		fputs("usage: app_runner IMAGE FUEL OPTIONS"
+		    " [PACE [STOP [TAKES]]]\n", stderr);
+		return (RUNNER_FAILED);
 	}
-	return (engine_runner_main("app_runner", argc, argv, run));
+	if (argc > 6)
+		takes = number_of("TAKES", argv[6]);
+	if (argc > 5 && strcmp(argv[5], "-") != 0)
+		stop_at = number_of("STOP", argv[5]);
+	return (engine_runner_main("app_runner", argc > 5 ? 5 : argc, argv,
+	    run));
 }

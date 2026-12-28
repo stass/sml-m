@@ -32,6 +32,7 @@ type reason =
           [lowering_value_constants_stopgap]) *)
   | Kind_not_handed of Device_kind.call
       (** an operation of a kind that no class of the app has a device of *)
+  | Line_said  (** [Log.line], which is not compiled yet *)
   | Ref_pattern
       (** a [ref] pattern, which the core program does not express yet *)
   | Function_constant

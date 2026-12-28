@@ -155,6 +155,14 @@ M0 in progress (repo + skeletons). Today:
   no other source of `runtime/src` may name (chokepoint `text_queue`). Header bit
   -> `sections.speaks`, ring -> `app.text_ring_bytes`. Tests + seeds + counts
   `test_text_queue.c` (compiles queue + ring itself, `__builtin_memcpy` counted).
+* `Log.line` in the evaluator: `Primitive.Log_line` -> effect `Say` -> `Says`
+  (eval_types) -> `App_run.Said {text; cut}`, cut by `App_run.shown`; no queue there.
+  `basis/log.sml` binds it; lowering refuses it (`Lower.Line_said`). Same event from
+  the runtime = line `said` of the app runners: `recorded_text_queue.c` `#include`s
+  `text_queue.c` w/ the ring's append renamed, so it sees the record + the runtime's
+  own cut before the ring decides. Compared in `app_differential.ml` ("What processes
+  say"): SML source vs image by hand (`said_image FILE HEX,HEX HEX`, <= 2 long texts:
+  `SMLM_ASM_BYTES`), under `takes` 0/1/7.
 * Vectors of a program whose image states a queue: `smlm_vector_t.speaks`; quotas
   for it `smlm_speaking_quotas` (runtime/test/least_quotas.h).
 * Case that names message descriptors: `IsaSamples::DESCRIPTOR_CASES`; its
@@ -1704,7 +1712,7 @@ each test's comment names its seed).
   TOKEN MISSED BYTES`, `S G removed`; of spawns + monitors `S G takes SLOT`, `S G spawned CLASS ...`,
   `S G monitored S G TOKEN`, `told S G TOKEN KIND`, `S G ended TOKEN KIND BYTES`; of ends `S G cleaned COUNT [TICKS]` (after every end),
   `S G begun`, `S G started` (class that restarts, or a spawned process has its argument), `S G halted`, of the app `restarted DUE S G ...`
-  (`recorded_restart`) + `stopped` (5th argument STOP = clock value; `stopped_runs`); a program that leaves a repeating timer to a
+  (`recorded_restart`) + `stopped` (5th argument STOP = clock value, `-` for none; 6th TAKES = runs from one take of the app's texts to the next; `stopped_runs`); a program that leaves a repeating timer to a
   process that never ends is `cut`, which fails: cancel it or return; a program w/ "Time." in its text
   runs `paced_runs` too, and `orders` names the order of answer, deadline and turn.
   The programs of `docs/language/waiting.md` run too: `App_programs.of_note` joins
@@ -1714,10 +1722,10 @@ each test's comment names its seed).
   `kinds`; random messages over the echo shape = `App_gen` (seed + count at the
   end of `app_differential.ml`). By hand: `app_runner_switch x.img FUEL OPTIONS`
   (lines stated in `app_runner.c`). Recorder = `runtime/test/app_record.c`, between
-  the steps + `peers.c`: `recorded_interp.c`/`recorded_engine.c` `#include` the
+  the steps + `peers.c`: `recorded_interp.c`/`recorded_engine.c`/`recorded_text_queue.c` `#include` the
   runtime's source w/ the calls renamed, so any strategy or stress archive
   records unchanged. Seeds: `app_runner_seed_*` (`SMLM_PEERS_SEED_*`,
-  `SMLM_CODEC_SEED_*`; `SMLM_RECORD_SEED_*` = planted in `recorded_engine.c`, no
+  `SMLM_CODEC_SEED_*`; `SMLM_RECORD_SEED_*` = planted in `recorded_*.c`, no
   runtime source changed). Programs that restart = `App_programs.restarts`; one must
   end `quiet`: its allowance spent or its last process waiting. A string that is no UTF-8: a changed image,
   `text_sent_unchecked` in `end_to_end/apps.rb`.

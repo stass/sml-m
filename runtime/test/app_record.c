@@ -67,14 +67,20 @@ copy_head(const smlm_mailbox_t *m, message_copy_t *out)
 	return (true);
 }
 
-/* A message of no bytes is a hyphen. */
+/* No bytes are a hyphen. */
+static void
+print_bytes(const uint8_t *bytes, uint32_t count)
+{
+	if (count == 0)
+		fputs("-", stdout);
+	for (uint32_t i = 0; i < count; i++)
+		printf("%02x", bytes[i]);
+}
+
 static void
 print_message(const message_copy_t *m)
 {
-	if (m->count == 0)
-		fputs("-", stdout);
-	for (uint32_t i = 0; i < m->count; i++)
-		printf("%02x", m->bytes[i]);
+	print_bytes(m->bytes, m->count);
 	fputc('\n', stdout);
 }
 
@@ -522,6 +528,16 @@ recorded_cancel(const smlm_peers_t *peers, uint32_t slot, uint32_t token)
 		print_actor(peers, slot);
 		printf("canceled %" PRIu32 "\n", token);
 	}
+}
+
+void
+recorded_text(const smlm_peers_t *peers, uint32_t slot, const uint8_t *text,
+    uint32_t bytes, bool cut)
+{
+	print_actor(peers, slot);
+	fputs("said ", stdout);
+	print_bytes(text, bytes);
+	puts(cut ? " cut" : "");
 }
 
 /* When the timer entry served last was due. */

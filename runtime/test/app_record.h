@@ -8,13 +8,13 @@
  * What the processes of an app do that another process can tell: each send,
  * reply, receive, wait given up, instant, end of a sleep, spawn, timer or
  * monitor registered, reply target opened, registration canceled, look-up of a
- * service and end, and each firing, in the order the engine took them, one line
- * each on the standard output (app_runner.c states the lines).
+ * service, text said and end, and each firing, in the order the engine took
+ * them, one line each on the standard output (app_runner.c states the lines).
  *
  * The functions stand between the steps and the processes' peers: each does
  * what the function of peers.h that it is named after does, by calling it,
- * and reports what that gave its caller.  recorded_interp.c and
- * recorded_engine.c compile the runtime's sources with calls of these.
+ * and reports what that gave its caller.  recorded_interp.c, recorded_engine.c
+ * and recorded_text_queue.c compile the runtime's sources with calls of these.
  */
 
 #ifndef SMLM_APP_RECORD_H
@@ -83,6 +83,13 @@ uint64_t	recorded_instant(const smlm_peers_t *peers, uint32_t slot,
 
 void		recorded_cancel(const smlm_peers_t *peers, uint32_t slot,
     uint32_t token);
+
+/*
+ * The process of the slot numbered slot says a text, of which a host is shown
+ * the bytes bytes at text, cut where it was longer.
+ */
+void		recorded_text(const smlm_peers_t *peers, uint32_t slot,
+    const uint8_t *text, uint32_t bytes, bool cut);
 
 /*
  * Of a timer that is served, its firing; of the wait of a slot that restarts, the

@@ -1471,13 +1471,14 @@ add_custom_target(bench_tracer_tests DEPENDS ${bench_tracers} traced_images)
 # The app runner (app_runner.c), which prints what the processes of an image
 # did that another process can tell, for the comparison of compiled apps with
 # the evaluator (compiler/test/app_differential.ml): one for each dispatch
-# strategy, and one that collects at every collection point.  The engine and
-# the interpreter are the test's builds of them, which take the places of the
-# archive's.  The comparison must catch the fault that each seed plants.
+# strategy, and one that collects at every collection point.  The engine, the
+# text queue and the interpreter are the test's builds of them, which take the
+# places of the archive's.  The comparison must catch the fault that each seed
+# plants.
 add_custom_target(app_runners)
 function(smlm_app_runner name archive)
 	add_executable(${name} app_runner.c engine_start.c app_record.c
-	    recorded_engine.c runner_start.c)
+	    recorded_engine.c recorded_text_queue.c runner_start.c)
 	if(NOT archive STREQUAL "smlmicro_counting")
 		target_sources(${name} PRIVATE recorded_interp.c)
 	endif()
@@ -1529,7 +1530,9 @@ foreach(seed IN ITEMS PEERS_SEED_OUTCOMES_EXCHANGED PEERS_SEED_NO_WAKE
     RECORD_SEED_APP_WAIT_FROM_FAULT
     PEERS_SEED_NO_SLOT_IN_CLEANUP PEERS_SEED_SLOT_BEFORE_SIZE
     PEERS_SEED_ARGUMENT_LEFT_OUT PEERS_SEED_LATE_MONITOR_WAITS
-    PEERS_SEED_SLOT_KEPT)
+    PEERS_SEED_SLOT_KEPT
+    TEXT_SEED_BYTE_SHORT TEXT_SEED_FIRST_SPEAKS TEXT_SEED_CUT_ANYWHERE
+    RECORD_SEED_SAID_WHERE_KEPT)
 	string(TOLOWER ${seed} seed_name)
 	string(REGEX REPLACE "^.*_seed_" "" seed_name ${seed_name})
 	smlm_runtime_archive(smlmicro_app_${seed_name} SMLM_DISPATCH_IS_SWITCH
@@ -1537,6 +1540,12 @@ foreach(seed IN ITEMS PEERS_SEED_OUTCOMES_EXCHANGED PEERS_SEED_NO_WAKE
 	smlm_app_runner(app_runner_seed_${seed_name}
 	    smlmicro_app_${seed_name} SMLM_DISPATCH_IS_SWITCH SMLM_${seed})
 endforeach()
+# The apps by hand that say texts (said_image.c), for the same comparison.
+add_executable(said_image said_image.c)
+target_include_directories(said_image PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(said_image PRIVATE smlm_unit smlm_container_samples smlmicro
+    smlm_tables)
+add_dependencies(app_runners said_image)
 
 # The fuzz target of admission (fuzz_admission.h) and its seed corpus
 # (fuzz_seeds.h), for test_fuzz_admission, which runs the corpus and the

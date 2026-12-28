@@ -68,6 +68,41 @@ word_in(program_t *p, uint32_t a, uint32_t value)
 	smlm_op_lih(&p->code, a, value >> 16);
 }
 
+/* Slot a becomes value, in one instruction where that does. */
+static inline void
+figure_in(program_t *p, uint32_t a, uint32_t value)
+{
+	if (value <= INT16_MAX)
+		smlm_op_li(&p->code, a, value);
+	else
+		word_in(p, a, value);
+}
+
+/*
+ * The three slots from a become a view of all of a string of bytes bytes at text, by
+ * way of slot via.
+ */
+static inline void
+string_in(program_t *p, uint32_t a, uint32_t via, const uint8_t *text,
+    uint32_t bytes)
+{
+	uint32_t i, word = 0;
+
+	figure_in(p, a, bytes * 8);
+	smlm_op_build(&p->code, a, 0);
+	for (i = 0; bytes - i >= 4; i += 4) {
+		for (uint32_t b = 0; b < 4; b++)
+			word = word << 8 | text[i + b];
+		word_in(p, via, word);
+		smlm_op_put(&p->code, via, 31);
+	}
+	for (; i < bytes; i++) {
+		figure_in(p, via, text[i]);
+		smlm_op_put(&p->code, via, 7);
+	}
+	smlm_op_seal(&p->code, a);
+}
+
 static inline void
 pair_in(program_t *p, uint32_t a, uint64_t value)
 {

@@ -605,6 +605,7 @@ let expected_types =
       "Time.reached : Time.instant -> bool";
       "Service.send : 'a service * local 'a -> (unit, sendError) result";
       "Service.whereis : 'a service -> 'a pid option";
+      "Log.line : local string -> unit";
       "Bluetooth.count : Bluetooth.characteristic -> int";
       "Bluetooth.read : Bluetooth.characteristic -> bytes";
       "Bluetooth.write : Bluetooth.characteristic * bytes -> (unit, error) result";
@@ -693,6 +694,24 @@ let two_files () =
         "app/second.sml:2:11: type mismatch in the argument of a function: expected int, \
          found bool"
         (Type_error.describe error)
+
+(* A program evaluated by itself has no process that could say a text. *)
+let text_outside_an_app () =
+  match Basis_fixture.closed (parse_exn "fun main () = Log.line \"a\"") with
+  | Error error -> Alcotest.fail (Type_error.describe error)
+  | Ok closed -> (
+      match Env.find closed.environment "main" with
+      | Some (Constructor _ | Constructor_value _ | Primitive _ | Build _ | Spawn) | None ->
+          Alcotest.fail "no value main"
+      | Some (Value { var; scheme = _ }) -> (
+          match (Eval.program ~entry:var closed.typed).entry with
+          | None | Some (Ok _) -> Alcotest.fail "said"
+          | Some (Error stopped) ->
+              Alcotest.(check string)
+                "the stop"
+                "unsupported: a text said outside the processes of an app at test.sml:1:15, in \
+                 the declaration at test.sml:1:5"
+                (Eval.describe_stop stopped)))
 
 (* [General.unreachable] at any type, and passed as a value, which
    applies nothing over an empty list; applied, it stops the build with
@@ -1988,6 +2007,7 @@ let () =
       ( "positions",
         List.map position_case positions
         @ [ Alcotest.test_case "two files" `Quick two_files ] );
+      ("texts", [ Alcotest.test_case "outside an app" `Quick text_outside_an_app ]);
       ( "typing",
         List.map typing_case typing_cases
         @ [ Alcotest.test_case "no re-export" `Quick reexport_refused ] ) ]

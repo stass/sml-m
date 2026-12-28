@@ -142,6 +142,9 @@ type act =
   | Received_end of { token : Mailbox.token; ended : Isa.end_kind; bytes : string }
       (** the message of a monitor, and how its process ended *)
   | Canceled of Mailbox.token
+  | Said of { text : string; cut : bool }
+      (** a line, with the text that a host is shown and whether the program's
+          was longer *)
   | Looked_up of { class_name : string; found : Value.address option }
       (** the process that a service had, if one was live *)
   | Returned

@@ -91,7 +91,7 @@ let resolve basis =
       | Freeze | Same_leaves | Same_place | View_length _ | View_read _ | View_slice _ | Bit_read
       | Append_views | Bytes_limit
       | Bytes_reserve | Bytes_reserve_in | Bytes_copy | Bytes_put _ | Bytes_seal | Bytes_seal_in
-      | Send | Receive _ | Instant_after | Sleep | Device_operation _ | Device_watch | Monitor | Timer _
+      | Send | Receive _ | Instant_after | Sleep | Device_operation _ | Device_watch | Monitor | Say | Timer _
       | Cancel | Expect | Reply | Spawn _ | Own_address | Service_address | Service_number _ ->
           None)
     (List.map (fun named : Primitive.t -> Named named) Primitive.all

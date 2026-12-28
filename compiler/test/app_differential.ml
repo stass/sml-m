@@ -184,6 +184,11 @@ let act_of_line classes line =
         | [ "watched"; device; token ] ->
             Watched { device = number device; token = number token }
         | [ "canceled"; token ] -> Canceled (number token)
+        | "said" :: hex :: cut -> (
+            match (bytes_of_hex hex, cut) with
+            | Some text, [] -> Said { text; cut = false }
+            | Some text, [ "cut" ] -> Said { text; cut = true }
+            | _ -> bad ())
         | [ "gave_up" ] -> Gave_up
         | [ "slept" ] -> Slept
         | "called" :: device :: operation :: crossed ->
@@ -249,14 +254,18 @@ let record_of classes output =
 
 (* ---- One run ---- *)
 
-(* [pace] is the ticks that each reading of the clock moves it on by, and [stop] the
-   clock value from which the host stops the app. *)
-type run = { runner : string; fuel : int; options : int; pace : int; stop : int option }
+(* [pace] is the ticks that each reading of the clock moves it on by, [stop] the
+   clock value from which the host stops the app, and [takes] the runs from one take
+   of what the app said to the next, 0 for a host that takes nothing. *)
+type run =
+  { runner : string; fuel : int; options : int; pace : int; stop : int option; takes : int }
 
-let a_run ?(options = 0) ?(pace = 0) ?stop runner ~fuel = { runner; fuel; options; pace; stop }
+let a_run ?(options = 0) ?(pace = 0) ?stop ?(takes = 0) runner ~fuel =
+  { runner; fuel; options; pace; stop; takes }
 
-let arguments_of { fuel; options; pace; stop; _ } =
-  List.map string_of_int ([ fuel; options; pace ] @ Option.to_list stop)
+let arguments_of { fuel; options; pace; stop; takes; _ } =
+  let stop = Option.fold ~none:"-" ~some:string_of_int stop in
+  List.map string_of_int [ fuel; options; pace ] @ [ stop; string_of_int takes ]
 
 let run_text run = String.concat " " (run.runner :: arguments_of run)
 let single_step = 1
@@ -389,7 +398,7 @@ let mailboxes_hold ({ classes; _ } : Manifest.t) lines =
     | Opened _ | Closed _ | Made_instant _
     | Received_from_timer _ | Received_answer _ | Received_signal _ | Watched _ | Expected _ | Replied _ | Removed_marker
     | Took_slot _ | Spawned { spawned = Began_none _; _ } | Monitored _ | Received_end _
-    | Registered _ | Canceled _ ->
+    | Registered _ | Canceled _ | Said _ ->
         ()
   in
   let started_slots =
@@ -441,7 +450,7 @@ let orders (events : App_run.event list) =
     | Sent { destination = To_process _ | To_service _; sent = Delivered _ | Refused _ }
     | Received_from_timer _ | Received_answer _ | Received_signal _ | Watched _ | Expected _ | Replied _ | Removed_marker
     | Took_slot _ | Spawned _ | Monitored _ | Received_end _
-    | Registered _ | Canceled _ | Looked_up _ | Returned | Faulted _ ->
+    | Registered _ | Canceled _ | Said _ | Looked_up _ | Returned | Faulted _ ->
         (clock, limit, arrived, said)
   in
   let step ((_, limit, arrived, said) as state) (event : App_run.event) =
@@ -865,6 +874,123 @@ let costs_that_are_stated ~runners ~work_dir =
     "(Servo.set (servo, left); ignore (Process.sendAfter (inbox, Time.fromMilliseconds 1, ())))"
     { nothing with messages = 1 }
 
+(* ---- What processes say ---- *)
+
+(* Two processes that say texts and return, for which an image is written by hand
+   (runtime/test/said_image.c), with room in the text queue for one long text: the
+   compiler has no form for a line that a process says. *)
+let speakers =
+  Manifest.read ~path:"p.toml"
+    "[[process]]\nname = \"first\"\nentry = \"first\"\n\
+     [[process]]\nname = \"second\"\nentry = \"second\"\n"
+
+let source_of_texts first second =
+  let line text =
+    let code c = Printf.sprintf "\\%03d" (Char.code c) in
+    "Log.line \"" ^ String.concat "" (List.map code (List.of_seq (String.to_seq text))) ^ "\""
+  in
+  let speaker name texts =
+    Printf.sprintf "fun %s ((), _ : unit Process.mailbox) = (%s)\n" name
+      (String.concat "; " (List.map line texts))
+  in
+  speaker "first" first ^ speaker "second" second
+
+(* Each an app: the texts of the one process and those of the other.  An image by hand
+   has room for the code of two long ones. *)
+let texts =
+  let bound = Isa.text_shown_bytes in
+  let letters count = String.init count (fun i -> Char.chr (Char.code 'a' + (i mod 26))) in
+  let and_then ending count = letters count ^ ending in
+  let two = and_then "\xC3\xA9" and three = and_then "\xE2\x82\xAC" in
+  let four = and_then "\xF0\x9F\x98\x80" in
+  [ ([ "one"; ""; letters bound ], [ "me"; letters (bound + 1) ]);
+    ([ "a\nb\000\027\127\"\\"; letters (bound + 20) ], [ ""; two 3; "" ]);
+    ([ two (bound - 2) ], [ two (bound - 1) ]);
+    ([ two (bound - 2) ^ "z" ], [ three (bound - 3) ^ "z" ]);
+    ([ three (bound - 2) ], [ three (bound - 1) ]);
+    ([ four (bound - 4) ^ "z" ], [ four (bound - 3) ]);
+    ([ four (bound - 2) ], [ four (bound - 1) ]) ]
+
+(* The program of the texts numbered [number], as the evaluator has it, and its image. *)
+let said_by_hand ~runners ~work_dir number (first, second) =
+  let hex text =
+    if text = "" then "-"
+    else
+      String.concat ""
+        (List.map (fun c -> Printf.sprintf "%02x" (Char.code c)) (List.of_seq (String.to_seq text)))
+  in
+  let image = Filename.concat work_dir (Printf.sprintf "said_%d.img" number) in
+  let said_by texts = String.concat "," (List.map hex texts) in
+  let arguments = [ image; said_by first; said_by second ] in
+  (match
+     Spawn.run ~program:(Filename.concat runners "said_image") ~arguments ~environment:[]
+       ~output_limit:4096 ~seconds:60.
+   with
+  | Ok { ending = Exited 0; _ } -> ()
+  | Ok { ending = Exited _ | Signaled _ | Timed_out; output; _ } ->
+      fail "said_image failed: %s" (String.escaped output)
+  | Error reason -> fail "said_image cannot start: %s" reason);
+  let manifest = match speakers with Ok manifest -> manifest | Error text -> fail "%s" text in
+  let text = source_of_texts first second in
+  let program = { App_programs.name = "texts"; manifest; text; settled = []; shows = [] } in
+  (program, evaluated program, image)
+
+(* Hosts that take what was said never, behind every run and now and then. *)
+let hosts = [ 0; 1; 7 ]
+
+(* The least grant ends before each step that says a text, and so a host that takes
+   behind every run leaves the queue empty for each. *)
+let least_grant = (Isa.opcode_info Opcode_log).cost
+
+let said_runs =
+  List.concat_map
+    (fun takes ->
+      List.map
+        (fun fuel -> a_run ~takes "app_runner_switch" ~fuel)
+        [ least_grant; 43; 211; whole_grant ])
+    hosts
+
+(* What no host's takes and no want of room changes: every text that is said, as the
+   evaluator has it.  The first process has said all of its own before the second
+   begins. *)
+let texts_are_said ~runners apps =
+  let compared = ref 0 in
+  let check (program, app, image) run =
+    let record = recorded ~runners ~image program.App_programs.manifest.classes run in
+    (try judged program app record with Failed text -> fail "%s: %s" (run_text run) text);
+    compared := !compared + List.length record.lines
+  in
+  List.iter
+    (fun app ->
+      List.iter (check app)
+        (said_runs @ runs @ List.map (fun run -> { run with takes = 1 }) runs))
+    apps;
+  Printf.printf "app_differential: %d acts of processes that say texts compared\n%!" !compared
+
+(* Whether some app that says texts shows the runner's fault under a host that takes
+   as [takes] says. *)
+let text_fault_shows ~runners apps ~takes seed =
+  let run = a_run ~takes ("app_runner_seed_" ^ seed) ~fuel:least_grant in
+  List.exists
+    (fun (program, app, image) ->
+      let record = recorded ~runners ~image program.App_programs.manifest.classes run in
+      match judged program app record with () -> false | exception Failed _ -> true)
+    apps
+
+(* A text is reported wrongly under every host, but for the fault that makes the
+   report depend on the queue: it shows only where the queue is full, so that it does
+   not where the host takes always says that this host's takes are real. *)
+let text_faults_are_caught ~runners apps =
+  let shows = text_fault_shows ~runners apps in
+  List.iter
+    (fun (seed, under_takes) ->
+      if not (shows ~takes:0 seed) then fail "seed %s not caught" seed;
+      if shows ~takes:1 seed <> under_takes then
+        fail "seed %s, under a host that takes always, is %scaught" seed
+          (if under_takes then "not " else ""))
+    [ ("byte_short", true); ("first_speaks", true); ("cut_anywhere", true);
+      ("said_where_kept", false) ]
+
 (* ---- The seeded faults ---- *)
 
 let seeds =
@@ -989,6 +1115,11 @@ let () =
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
   (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
+  (try
+     let apps = List.mapi (said_by_hand ~runners ~work_dir) texts in
+     texts_are_said ~runners apps;
+     text_faults_are_caught ~runners apps
+   with Failed text -> failed "texts" text);
   let stopped = { runs = 0; events = 0; said = [] } in
   List.iter
     (fun (program : App_programs.t) ->

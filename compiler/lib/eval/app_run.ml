@@ -134,6 +134,9 @@ type act =
   | Monitored of { watched : Value.address; token : Mailbox.token }
   | Received_end of { token : Mailbox.token; ended : Isa.end_kind; bytes : string }
   | Canceled of Mailbox.token
+  | Said of { text : string; cut : bool }
+      (** a line, with the text that a host is shown and whether the program's
+          was longer *)
   | Looked_up of { class_name : string; found : Value.address option }
   | Returned
   | Faulted of Eval_types.fault
@@ -312,7 +315,7 @@ let waits ({ clock; _ } as state) { next; mailbox; taken; _ } =
   | Sleeps_past { instant; _ } -> clock <= instant
   | Spawns _ -> Option.fold ~none:false ~some:(is_cleaning state) taken
   | Sends _ | Looks_up _ | Makes_instant _ | Calls_device _ | Opens_scope _ | Closes_scope _
-  | Registers _ | Watches _ | Monitors _ | Expects _ | Replies _ | Cancels _
+  | Registers _ | Watches _ | Monitors _ | Expects _ | Replies _ | Cancels _ | Says _
   | Returned | Stopped _ ->
       false
 
@@ -384,7 +387,7 @@ let abandon live =
   | Monitors { abandon; _ }
   | Expects { abandon; _ }
   | Replies { abandon; _ }
-  | Cancels { abandon; _ } ->
+  | Cancels { abandon; _ } | Says { abandon; _ } ->
       abandon ()
   | Returned | Stopped _ -> ()
 
@@ -677,6 +680,19 @@ let reply t state live (address : Value.reply_address) message resume =
           { replier with next = resume (Ok ()) }
           (Replied { target = address; sent = Delivered bytes })
 
+(* The text as a host is shown it, up to the bound and never part of a character, and
+   whether it was longer.  A string is whole characters, so that the search for where one
+   begins ends within the text. *)
+let shown text =
+  let continues at = Char.code text.[at] land 0xC0 = 0x80 in
+  let rec character_end at = if continues at then character_end (at - 1) else at in
+  if String.length text <= Isa.text_shown_bytes then (text, false)
+  else (String.sub text 0 (character_end Isa.text_shown_bytes), true)
+
+let say state live text resume =
+  let text, cut = shown text in
+  acted state { live with next = resume () } (Said { text; cut })
+
 let cancel state live token resume =
   let mailbox = Mailbox.cancel live.mailbox token in
   acted state { live with mailbox; next = resume () } (Canceled token)
@@ -693,7 +709,7 @@ let has_its_registration t state live =
   | Expects _ -> Mailbox.has_free_slot live.mailbox
   | Replies _ | Spawns _ -> true
   | Sends _ | Receives _ | Looks_up _ | Makes_instant _ | Sleeps_past _
-  | Calls_device _ | Opens_scope _ | Closes_scope _ | Cancels _ | Returned | Stopped _ ->
+  | Calls_device _ | Opens_scope _ | Closes_scope _ | Cancels _ | Says _ | Returned | Stopped _ ->
       false
 
 (* A process that ends here for a reason from outside.  That a registration
@@ -733,7 +749,7 @@ let act t state process supplied =
       | ( Mailbox_full,
           ( Receives _ | Looks_up _ | Makes_instant _ | Sleeps_past _ | Calls_device _
           | Opens_scope _ | Closes_scope _ | Registers _ | Watches _ | Spawns _ | Monitors _
-          | Expects _ | Replies _ | Cancels _ | Returned ) ) ->
+          | Expects _ | Replies _ | Cancels _ | Says _ | Returned ) ) ->
           Misfits Not_a_send
       | Nothing, Makes_instant { microseconds; resume; abandon = _ } ->
           make_instant t state live microseconds resume
@@ -761,6 +777,7 @@ let act t state process supplied =
       | Nothing, Replies { target; message; resume; abandon = _ } ->
           reply t state live target message resume
       | Nothing, Cancels { token; resume; abandon = _ } -> cancel state live token resume
+      | Nothing, Says { text; resume; abandon = _ } -> say state live text resume
       | Nothing, Looks_up { class_name; resume; abandon = _ } ->
           look_up t state live class_name resume
       | Nothing, Receives { deadline; closes; resume; abandon = _ } ->
@@ -940,7 +957,7 @@ let wakes live =
     | Sleeps_past { instant; _ } when instant < Logical_time.time_end - 1 -> Some (instant + 1)
     | Receives _ | Sends _ | Looks_up _ | Makes_instant _ | Sleeps_past _ | Calls_device _
     | Opens_scope _ | Closes_scope _ | Registers _ | Watches _ | Spawns _ | Monitors _
-    | Expects _ | Replies _ | Cancels _ | Returned | Stopped _ ->
+    | Expects _ | Replies _ | Cancels _ | Says _ | Returned | Stopped _ ->
         None
   in
   List.filter_map Fun.id [ deadline; Mailbox.first_due live.mailbox ]
@@ -1032,7 +1049,7 @@ let supplied_at : act -> supplied = function
   | Expected _ | Replied _ | Received_answer _ | Received_signal _ | Watched _
   | Took_slot _ | Spawned _ | Monitored _ | Received_end _
   | Received _ | Received_from_timer _ | Gave_up | Removed_marker | Made_instant _
-  | Slept | Registered _ | Canceled _
+  | Slept | Registered _ | Canceled _ | Said _
   | Looked_up _ | Closed _ | Returned | Faulted _ ->
       Nothing
 
@@ -1055,7 +1072,7 @@ let registers live =
   | Registers _ | Watches _ | Monitors _ | Expects _ -> true
   | Spawns _ | Sends _ | Receives _ | Replies _ | Looks_up _ | Makes_instant _
   | Sleeps_past _ | Calls_device _
-  | Opens_scope _ | Closes_scope _ | Cancels _ | Returned | Stopped _ ->
+  | Opens_scope _ | Closes_scope _ | Cancels _ | Says _ | Returned | Stopped _ ->
       false
 
 (* Whether the recorded event ends a process for a reason that the evaluator
@@ -1240,6 +1257,8 @@ let act_text = function
   | Received_end { token; ended; bytes } ->
       Printf.sprintf "receives %s from monitor %d: %s" (bytes_text bytes) token (end_text ended)
   | Canceled token -> Printf.sprintf "cancels registration %d" token
+  | Said { text; cut } ->
+      Printf.sprintf "says \"%s\"%s" (String.escaped text) (if cut then ", cut" else "")
   | Looked_up { class_name; found } ->
       Printf.sprintf "looks up %s: %s"
         (destination_text (To_service { class_name }))

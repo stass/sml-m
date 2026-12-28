@@ -266,7 +266,7 @@ let seen : App_run.event -> seen = function
       | Sent { sent = Refused _; _ }
       | Expected _ | Replied _ | Received_answer _ | Removed_marker | Made_instant _ | Slept | Called _
       | Opened _ | Closed _ | Watched _ | Took_slot _ | Spawned _ | Monitored _ | Received_end _
-      | Registered _ | Canceled _ | Looked_up _ | Returned | Faulted _ ->
+      | Registered _ | Canceled _ | Said _ | Looked_up _ | Returned | Faulted _ ->
           Other)
 
 let sent_by n ({ events; _ } : App_run.run) =
@@ -511,6 +511,62 @@ let places =
       ];
   ]
 
+(* ---- Texts that are said ---- *)
+
+let letters count = String.make count 'a'
+
+(* What a host is shown of a text: up to the bound, and never part of a character. *)
+let shown_of_a_text () =
+  let bound = Isa.text_shown_bytes in
+  let euro = "\xE2\x82\xAC" and face = "\xF0\x9F\x98\x80" and accented = "\xC3\xA9" in
+  let whole text = (text, text, false) and cut_to shown text = (text, shown, true) in
+  let check (text, shown, cut) =
+    let code c = Printf.sprintf "\\%03d" (Char.code c) in
+    let escaped = String.concat "" (List.map code (List.of_seq (String.to_seq text))) in
+    let source =
+      Printf.sprintf "fun main ((), _ : unit Process.mailbox) = Log.line \"%s\"\n" escaped
+    in
+    let said =
+      Printf.sprintf "process 0.0 says \"%s\"%s" (String.escaped shown)
+        (if cut then ", cut" else "")
+    in
+    Alcotest.(check (list string))
+      escaped
+      [ said; "process 0.0 returns"; "quiet" ]
+      (App_fixture.text_of (App_fixture.run_out (app [ class_ "main" ] source) (turns [ 0; 0 ])))
+  in
+  List.iter check
+    [ whole ""; whole "a\nb\000"; whole (letters bound); whole (letters (bound - 2) ^ accented);
+      cut_to (letters bound) (letters (bound + 1));
+      cut_to (letters bound) (letters (bound + 200));
+      cut_to (letters (bound - 1)) (letters (bound - 1) ^ accented);
+      cut_to (letters (bound - 2) ^ accented) (letters (bound - 2) ^ accented ^ "z");
+      cut_to (letters (bound - 2)) (letters (bound - 2) ^ euro);
+      cut_to (letters (bound - 1)) (letters (bound - 1) ^ euro);
+      cut_to (letters (bound - 3)) (letters (bound - 3) ^ face);
+      cut_to (letters (bound - 1)) (letters (bound - 1) ^ face);
+      cut_to (letters (bound - 4) ^ face) (letters (bound - 4) ^ face ^ "z") ]
+
+let speakers () =
+  app [ class_ "first"; class_ "second" ]
+    "fun first ((), _ : unit Process.mailbox) =\n\
+    \  (Log.line \"one\"; Log.line \"\"; ignore (1 div 0))\n\
+     fun second ((), _ : unit Process.mailbox) = List.app Log.line [\"a\\nb\"]\n"
+
+let texts =
+  [
+    Alcotest.test_case "what a host is shown" `Quick shown_of_a_text;
+    runs "two processes that say texts" speakers (turns [ 0; 1; 0; 1; 0 ])
+      [
+        "process 0.0 says \"one\"";
+        "process 1.0 says \"a\\nb\"";
+        "process 0.0 says \"\"";
+        "process 1.0 returns";
+        "process 0.0 ends with the fault DivideByZero";
+        "quiet";
+      ];
+  ]
+
 (* ---- A recorded run compared ---- *)
 
 let recorded choices edit whole : App_run.recording =
@@ -567,6 +623,14 @@ let comparisons =
       (fun () -> recorded (turns [ 0; 1; 1; 0 ]) same true)
       "differs at event 4: recorded: nothing happens again; evaluated: process 0.0 \
        ends with the fault DivideByZero";
+    compares "a text said by another process" ~app:speakers
+      (fun () ->
+        { events = [ Acted { process = slot 1; act = Said { text = "one"; cut = false } } ]; whole = false })
+      "differs at event 0: recorded: process 1.0 says \"one\"; evaluated: process 1.0 says \"a\\nb\"";
+    compares "a text said cut that is whole" ~app:speakers
+      (fun () ->
+        { events = [ Acted { process = slot 0; act = Said { text = "one"; cut = true } } ]; whole = false })
+      "differs at event 0: recorded: process 0.0 says \"one\", cut; evaluated: process 0.0 says \"one\"";
     compares "other bytes"
       (fun () -> recorded to_the_end (replaced 1 (Received "\002")) true)
       "differs at event 1: recorded: process 1.0 receives 02; evaluated: process 1.0 receives 01 \
@@ -1136,6 +1200,7 @@ let () =
       ("sends", outcomes);
       ("messages", messages @ [ Alcotest.test_case "a ref is not shared" `Quick shared_ref ]);
       ("regions and addresses", places);
+      ("texts", texts);
       ("a recorded run", comparisons);
       ("time", times);
       ( "a send, a timer and a deadline",

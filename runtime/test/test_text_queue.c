@@ -70,37 +70,6 @@ speaker(program_t *p)
 		p->text_ring_bytes = MOST_RING;
 }
 
-/* Slot a becomes value, in one instruction where that does. */
-static void
-figure_in(program_t *p, uint32_t a, uint32_t value)
-{
-	if (value <= INT16_MAX)
-		smlm_op_li(&p->code, a, value);
-	else
-		word_in(p, a, value);
-}
-
-/* The three slots from a become a view of all of a string of bytes bytes at text. */
-static void
-string_in(program_t *p, uint32_t a, const uint8_t *text, uint32_t bytes)
-{
-	uint32_t i, word = 0;
-
-	figure_in(p, a, bytes * 8);
-	smlm_op_build(&p->code, a, 0);
-	for (i = 0; bytes - i >= 4; i += 4) {
-		for (uint32_t b = 0; b < 4; b++)
-			word = word << 8 | text[i + b];
-		word_in(p, VIA, word);
-		smlm_op_put(&p->code, VIA, 31);
-	}
-	for (; i < bytes; i++) {
-		figure_in(p, VIA, text[i]);
-		smlm_op_put(&p->code, VIA, 7);
-	}
-	smlm_op_seal(&p->code, a);
-}
-
 static void
 letters_in(program_t *p, uint32_t a, uint32_t bytes)
 {
@@ -108,7 +77,7 @@ letters_in(program_t *p, uint32_t a, uint32_t bytes)
 
 	for (uint32_t i = 0; i < bytes; i++)
 		text[i] = letter(i);
-	string_in(p, a, text, bytes);
+	string_in(p, a, VIA, text, bytes);
 }
 
 /* Says the bits bits from offset of the string at slot 0. */
@@ -171,7 +140,7 @@ test_records(smlm_unit_t *unit)
 			say_part(&p, 0, said[i].bytes * 8);
 		smlm_op_ret(&p.code, 0, 1);
 		speaker(&p);
-		string_in(&p, 0, (const uint8_t *)"me", 2);
+		string_in(&p, 0, VIA, (const uint8_t *)"me", 2);
 		smlm_op_log(&p.code, 0);
 		smlm_op_ret(&p.code, 0, 1);
 		host_open(unit, &h, &p, TICK_HZ, 0);
@@ -245,7 +214,7 @@ test_cut(smlm_unit_t *unit)
 		memcpy(text + cases[c].lead, cases[c].end,
 		    bytes - cases[c].lead);
 		speaker(&p);
-		string_in(&p, 0, text, bytes);
+		string_in(&p, 0, VIA, text, bytes);
 		smlm_op_log(&p.code, 0);
 		smlm_op_ret(&p.code, 0, 1);
 		host_open(unit, &h, &p, TICK_HZ, 0);

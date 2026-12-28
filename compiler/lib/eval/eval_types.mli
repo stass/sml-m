@@ -10,6 +10,8 @@ type unsupported =
       (** a region block, which build-time evaluation does not run: a
           region exists only while the program runs *)
   | Device_outside_app
+  | Text_outside_app
+      (** a text said in a program evaluated by itself, where no process says it *)
   | Clock_outside_app
       (** a reading of the clock in a program evaluated by itself, where no
           schedule gives the clock a value *)
@@ -198,6 +200,8 @@ type process =
       resume : send_outcome -> process;
       abandon : unit -> unit;
     }  (** never refused as [Full] *)
+  | Says of { text : string; resume : unit -> process; abandon : unit -> unit }
+      (** waits to say a line, whose text has these bytes *)
   | Cancels of { token : Mailbox.token; resume : unit -> process; abandon : unit -> unit }
   | Looks_up of {
       class_name : string;

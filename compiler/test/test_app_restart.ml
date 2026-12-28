@@ -482,7 +482,7 @@ let check_kept (run : App_run.run) =
     | Expected _ | Replied _ | Received_answer _ | Received_signal _ | Gave_up | Removed_marker
     | Made_instant _ | Slept | Called _ | Opened _ | Closed _ | Registered _ | Watched _
     | Took_slot _ | Spawned _ | Monitored _ | Received_end _
-    | Canceled _ | Looked_up _ | Returned | Faulted _ ->
+    | Canceled _ | Said _ | Looked_up _ | Returned | Faulted _ ->
         ()
   in
   let step (event : App_run.event) =

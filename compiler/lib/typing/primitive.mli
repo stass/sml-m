@@ -236,6 +236,9 @@ type named =
       (** ['a pid * 'm mailbox * 'm -> token]: [Process.monitor], a copy of the
           message delivered to the process itself once the process of the address
           has ended *)
+  | Log_line
+      (** [string -> unit]: [Log.line], one line said to the person at the
+          computer *)
   | Device_operation of Device_kind.call
       (** an operation of a kind of device, as its driver answers it
           (Initial.primitive_scheme); not one of [all], which are the same for

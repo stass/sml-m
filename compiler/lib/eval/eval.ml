@@ -105,6 +105,7 @@ type _ Effect.t +=
       -> (Value.address, Eval_types.spawn_refusal) result Effect.t
   | Monitor_process : { watched : Value.address; message : Value.t } -> Mailbox.token Effect.t
   | Cancel : Mailbox.token -> unit Effect.t
+  | Say : string -> unit Effect.t  (** the bytes of a text *)
   | Look_up : { class_name : string } -> Value.address option Effect.t
       (** the process a service has *)
 
@@ -812,6 +813,7 @@ let at_build_time : Primitive.t -> build_time = function
   | Named Process_sleep -> State "a sleep"
   | Named (Process_send_after | Process_send_every) -> State "registering a timer"
   | Named Process_cancel -> State "canceling a timer"
+  | Named Log_line -> State "saying a line"
   | Named (Device_operation _) -> State "an operation of a device"
   | Named Process_watch -> State "watching a device"
   | Named Process_monitor -> State "monitoring a process"
@@ -1238,6 +1240,11 @@ let cancel run span token =
   ignore (process_of run span : Message_codec.t * Types.t option);
   Effect.perform (Cancel (token_of span token))
 
+let say run span text =
+  match run.running with
+  | App_process _ -> Effect.perform (Say (Bit_string.bytes (fst (string_of span text))))
+  | Build_time | Program_entry -> stop_at span (Unsupported Text_outside_app)
+
 (* The parts of the record stand in label order. *)
 let expect run span mailbox =
   ignore (process_of run span : Message_codec.t * Types.t option);
@@ -1368,6 +1375,9 @@ let named_result run ~apply span (named : Primitive.named) arg : Value.t =
   | Device_operation call -> call_device run ~apply span call arg
   | Process_watch -> watch run span arg
   | Process_monitor -> monitor run span arg
+  | Log_line ->
+      say run span arg;
+      unit
   | Process_send_after -> register run span ~repeats:false arg
   | Process_send_every -> register run span ~repeats:true arg
   | Process_cancel | Reply_cancel ->
@@ -2206,6 +2216,13 @@ let progress body : Eval_types.process =
                     { token;
                       resume = Effect.Deep.continue rest;
                       abandon = (fun () -> abandoned rest) })
+          | Say text ->
+              Some
+                (fun rest ->
+                  Eval_types.Says
+                    { text;
+                      resume = Effect.Deep.continue rest;
+                      abandon = (fun () -> abandoned rest) })
           | Look_up { class_name } ->
               Some
                 (fun rest ->
@@ -2275,6 +2292,7 @@ let describe_unsupported (unsupported : unsupported) =
       "a region block, which build-time evaluation may not run (open the \
        region in the process that uses it)"
   | Device_outside_app -> "an operation of a device outside an app"
+  | Text_outside_app -> "a text said outside the processes of an app"
   | Clock_outside_app ->
       "a reading of the clock outside the processes of an app, where the clock has no value"
 

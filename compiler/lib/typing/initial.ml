@@ -379,6 +379,7 @@ let primitive_scheme : Primitive.named -> Types.scheme = function
                [ (mailbox a, plain); (integer U64, plain); (a, local) ]
                (Types.token, plain)))
   | Process_cancel -> Types.monomorphic (arrow Types.token unit)
+  | Log_line -> Types.monomorphic (marked (string, local) (unit, plain))
   | Process_watch ->
       Types.generic_scheme ~arity:2
         (two_variables (fun k a ->
