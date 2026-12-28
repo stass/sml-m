@@ -2458,7 +2458,8 @@ foreach(seed_case IN ITEMS "set_through|test_frame" "show_through|test_frame"
     "exchanged|test_orders" "usual_ignored|test_orders"
     "greatest_length|test_range" "frame_kept|test_end"
     "end_skipped|test_end" "looks_first|test_reset_during_frame"
-    "set_untold|test_signal" "always_told|test_signal" "looks_once|test_signal_race")
+    "set_untold|test_signal" "always_told|test_signal" "looks_once|test_signal_race"
+    "none_out|test_places")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 case)

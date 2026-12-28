@@ -133,14 +133,15 @@ panel_of(const smlm_color_led_generator_t *generator)
 
 /* A bit of each color line in each plane; the first byte is the red line's. */
 static void
-panel_store(const smlm_color_led_generator_t *generator, uint32_t place,
-    uint32_t wire)
+panel_store(const smlm_color_led_generator_t *generator, void *place,
+    uint32_t pixel, uint32_t wire)
 {
 	smlm_hub75_frame_t *const frame = drawn_frame(panel_of(generator));
-	const uint32_t row = place / SMLM_HUB75_COLUMNS;
-	const uint32_t column = place % SMLM_HUB75_COLUMNS;
+	const uint32_t row = pixel / SMLM_HUB75_COLUMNS;
+	const uint32_t column = pixel % SMLM_HUB75_COLUMNS;
 	const uint32_t half = row < SMLM_HUB75_PAIRS ? 0 : SMLM_HUB75_LOWER_SHIFT;
 
+	(void)place;
 	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++) {
 		uint16_t *const word =
 		    &frame->words[plane][row % SMLM_HUB75_PAIRS][column];
@@ -155,11 +156,12 @@ panel_store(const smlm_color_led_generator_t *generator, uint32_t place,
 }
 
 static void
-panel_off(const smlm_color_led_generator_t *generator)
+panel_off(const smlm_color_led_generator_t *generator, void *place)
 {
 	smlm_hub75_frame_t *const frame = drawn_frame(panel_of(generator));
 	const uint32_t colors = COLORS | COLORS << SMLM_HUB75_LOWER_SHIFT;
 
+	(void)place;
 	for (uint32_t plane = 0; plane < SMLM_HUB75_PLANES; plane++)
 		for (uint32_t pair = 0; pair < SMLM_HUB75_PAIRS; pair++)
 			for (uint32_t i = 0; i < SMLM_HUB75_CLOCKS; i++)
@@ -181,10 +183,11 @@ link_lists(smlm_hub75_t *panel)
 }
 
 static void
-panel_start(smlm_color_led_generator_t *generator, uint32_t bytes)
+panel_start(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
 	smlm_hub75_t *const panel = panel_of(generator);
 
+	(void)place;
 	(void)bytes;
 	panel->generator = generator;
 	link_lists(panel);
@@ -218,10 +221,11 @@ stop(smlm_hub75_t *panel)
 }
 
 static bool
-panel_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
+panel_darken(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
 	smlm_hub75_t *const panel = panel_of(generator);
 
+	(void)place;
 	(void)bytes;
 	stop(panel);
 	if (!panel->built) {

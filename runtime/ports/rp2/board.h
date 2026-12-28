@@ -11,8 +11,8 @@
  * of color LEDs, which has its generator beside its pad; and that of a pair of pads
  * for the I2C bus (i2c_pads.h), which has the one bus of the firmware.
  *
- * A board has a generator for a strip on a pad of the user's choice, whose frame
- * is large, and one for its own color LED if it has one.
+ * A board has a generator for a strip on a pad of the user's choice, and one for its
+ * own color LED if it has one.
  */
 
 #ifndef SMLM_RP2_BOARD_H

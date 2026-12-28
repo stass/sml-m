@@ -337,7 +337,7 @@ transfers_until_free(void)
 {
 	uint32_t count = 0;
 
-	while (atomic_load(&generator.frame) != 0 && count < SETTLED) {
+	while (atomic_load(&generator.out) != NULL && count < SETTLED) {
 		smlm_hub75_stand_in_run(1);
 		count++;
 	}

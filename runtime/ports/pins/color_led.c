@@ -16,21 +16,15 @@
 
 #include "color_led.h"
 
-/* Whose the frame is: the program's, or the wire's. */
-enum {
-	PROGRAMS,
-	SHOWN,		/* a show's, or the configuration's */
-	DARK,		/* a reset's, all off, after which the pad is released */
-};
-
 const uint8_t smlm_color_led_every_end[SMLM_KINDS_ENDS_ColorLed_strip] = {
 	SMLM_KINDS_END_ColorLed_strip_hold, SMLM_KINDS_END_ColorLed_strip_off,
 };
 
+/* The generator of a strip by its place, or by its entry's state where it has none. */
 static smlm_color_led_generator_t *
-generator_of(const void *state)
+generator_of(const void *place)
 {
-	return (((const smlm_color_led_strip_t *)state)->generator);
+	return (*(smlm_color_led_generator_t *const *)place);
 }
 
 /* Whether a pixel has a white byte, its fourth. */
@@ -75,17 +69,19 @@ bytes_of(const smlm_color_led_generator_t *g)
 }
 
 /*
- * Turns every pixel off and makes the strip dark.  Returns whether a frame is out
- * for that, which is then a frame, SHOWN or DARK; otherwise it is the program's.
+ * Turns every pixel off and makes the strip dark, for a reset or for the
+ * configuration.  Returns whether a frame is out for that; otherwise it is the
+ * program's.
  */
 static bool
-darken(smlm_color_led_generator_t *g, uint32_t frame)
+darken(smlm_color_led_generator_t *g, void *place, bool reset)
 {
-	g->functions->off(g);
-	atomic_store(&g->frame, frame);
-	if (g->functions->darken(g, bytes_of(g)))
+	g->functions->off(g, place);
+	g->dark = reset;
+	atomic_store(&g->out, place);
+	if (g->functions->darken(g, place, bytes_of(g)))
 		return (true);
-	atomic_store(&g->frame, PROGRAMS);
+	atomic_store(&g->out, NULL);
 	return (false);
 }
 
@@ -111,7 +107,7 @@ static uint64_t
 refuse(smlm_color_led_generator_t *g, uint32_t status)
 {
 	atomic_store(&g->refused, 1);
-	if (atomic_load(&g->frame) == PROGRAMS)
+	if (atomic_load(&g->out) == NULL)
 		tell(g);
 	return (status);
 }
@@ -122,13 +118,13 @@ refuse(smlm_color_led_generator_t *g, uint32_t status)
  * serves its two callers, where memory for code is short.
  */
 [[gnu::noinline]] static void
-settle(smlm_color_led_generator_t *g)
+settle(smlm_color_led_generator_t *g, void *place)
 {
 	if (g->end == SMLM_KINDS_END_ColorLed_strip_off) {
-		if (darken(g, DARK))
+		if (darken(g, place, true))
 			return;
 	} else {
-		g->functions->off(g);
+		g->functions->off(g, place);
 	}
 	atomic_store(&g->ending, 0);
 }
@@ -139,11 +135,11 @@ strip_set(void *state, uint32_t index, uint32_t color, uint32_t third)
 	smlm_color_led_generator_t *const g = generator_of(state);
 
 	(void)third;
-	if (atomic_load(&g->frame) != PROGRAMS)
+	if (atomic_load(&g->out) != NULL)
 		return (refuse(g, SMLM_KINDS_ERROR_ColorLed_strip_set_Busy));
 	if (index >= g->pixels)		/* one below 0 among them */
 		return (SMLM_KINDS_ERROR_ColorLed_strip_set_Range);
-	g->functions->store(g, index, wire_of(color, g->order));
+	g->functions->store(g, state, index, wire_of(color, g->order));
 	return (0);
 }
 
@@ -155,10 +151,11 @@ strip_show(void *state, uint32_t first, uint32_t second, uint32_t third)
 	(void)first;
 	(void)second;
 	(void)third;
-	if (atomic_load(&g->frame) != PROGRAMS)
+	if (atomic_load(&g->out) != NULL)
 		return (refuse(g, SMLM_KINDS_ERROR_ColorLed_strip_show_Busy));
-	atomic_store(&g->frame, SHOWN);
-	g->functions->start(g, bytes_of(g));
+	g->dark = false;
+	atomic_store(&g->out, state);
+	g->functions->start(g, state, bytes_of(g));
 	return (0);
 }
 
@@ -183,8 +180,9 @@ smlm_color_led_configure(void *state, smlm_ready_t *ready, void *storage,
 	smlm_color_led_generator_t *const g = strip->generator;
 
 	(void)ready;
-	(void)storage;
 	(void)strings;
+	if (storage != NULL)
+		*(smlm_color_led_generator_t **)storage = g;
 	g->pin = strip->pin;
 	g->pixels = (uint32_t)
 	    parameters[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels];
@@ -193,7 +191,7 @@ smlm_color_led_configure(void *state, smlm_ready_t *ready, void *storage,
 	if (g->order == SMLM_KINDS_WORD_ColorLed_strip_order_default)
 		g->order = strip->usual_order;
 	g->end = end;
-	(void)darken(g, SHOWN);
+	(void)darken(g, storage != NULL ? storage : state, false);
 }
 
 void
@@ -204,22 +202,26 @@ smlm_color_led_reset(void *state, uint32_t end)
 	(void)end;
 	atomic_store(&g->ending, 1);
 	/* The report may have settled it between the two words. */
-	if (atomic_load(&g->frame) == PROGRAMS && atomic_load(&g->ending) != 0)
-		settle(g);
+	if (atomic_load(&g->out) == NULL && atomic_load(&g->ending) != 0)
+		settle(g, state);
 }
 
 void
 smlm_color_led_ended(smlm_color_led_generator_t *g)
 {
+	void *const place = atomic_load(&g->out);
+
+	if (place == NULL)
+		return;
 	/* A reset's own frame also settles one that came during it. */
-	if (atomic_load(&g->frame) == DARK) {
+	if (g->dark) {
 		smlm_pin_release(g->pin);
 		atomic_store(&g->ending, 0);
 	}
-	atomic_store(&g->frame, PROGRAMS);
+	atomic_store(&g->out, NULL);
 	if (atomic_load(&g->ending) != 0)
-		settle(g);
-	if (atomic_load(&g->frame) == PROGRAMS)
+		settle(g, place);
+	if (atomic_load(&g->out) == NULL)
 		tell(g);
 }
 

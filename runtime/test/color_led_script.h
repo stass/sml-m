@@ -23,6 +23,8 @@ typedef struct smlm_color_led_script {
 	/* The frame, and what the last start sent of it. */
 	uint32_t			 frame[SMLM_COLOR_LED_SCRIPT_PIXELS];
 	uint32_t			 sent[SMLM_COLOR_LED_SCRIPT_PIXELS];
+	/* The place that the last call was handed. */
+	void				*place;
 	uint32_t			 pin;
 	uint32_t			 pixels;
 	uint32_t			 bytes;

@@ -7,5 +7,13 @@ item(id: :rp2040_warm_start_dma_untested, title: "No board test resets the RP204
     removing the line fails nothing. A case: a firmware that leaves a channel writing into its
     zero-initialized data, resets the core once and finds the data clear, seeded by the line removed.
     Mind the watchdog's mark, which such a reset may or may not leave in place.
+    A strip's frame lies in the arena, which the next start writes. Its channel only reads, so
+    nothing of the arena is at risk, but no board has shown each way of starting again with a
+    frame of 512 pixels out, some 15 ms: the watchdog's reset, the entry of the loader and the
+    core's own reset, on the RP2040 and on both cores of the RP2350, behind each of which the
+    strip and the board's LED take the next program's first frame. On a host the port's own
+    code shows that an engine that is given up hands its arena on only behind the last frame.
+    The signal, the strip of three pixels and the engine given up fifty times with a frame out
+    (rp2040_color_led) have not run on a board since the frame moved into the arena.
     """).
 }

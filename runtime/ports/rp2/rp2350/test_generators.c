@@ -45,6 +45,17 @@ static const smlm_device_t table[] = {
 	    SMLM_KINDS_WORD_ColorLed_strip_order_grb)
 };
 
+/* The place that an engine would reserve for the color LED; the panel has none. */
+alignas(smlm_rp2_place_t) static unsigned char led_place[
+    sizeof(smlm_rp2_place_t) + sizeof(uint32_t)];
+
+/* What the functions of a device are handed. */
+static void *
+handed(uint32_t device)
+{
+	return (device == LED ? led_place : table[device].state);
+}
+
 static void
 configure(uint32_t device, uint32_t order, uint32_t pixels)
 {
@@ -53,16 +64,17 @@ configure(uint32_t device, uint32_t order, uint32_t pixels)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = pixels,
 	};
 
-	smlm_color_led_configure(table[device].state, NULL, NULL, parameters,
-	    NULL, SMLM_KINDS_END_ColorLed_strip_off);
+	smlm_color_led_configure(table[device].state, NULL,
+	    device == LED ? led_place : NULL, parameters, NULL,
+	    SMLM_KINDS_END_ColorLed_strip_off);
 }
 
 /* An operation of a strip.  The stack bound knows what this one function calls. */
 [[gnu::noinline]] static uint32_t
 call_strip(uint32_t device, uint32_t operation, uint32_t first, uint32_t second)
 {
-	return ((uint32_t)smlm_color_led_calls[operation](table[device].state,
-	    first, second, 0));
+	return ((uint32_t)smlm_color_led_calls[operation](handed(device), first,
+	    second, 0));
 }
 
 /* Whether the frame was the program's; one that is not is left as it is. */
@@ -146,10 +158,8 @@ smlm_rp2_main(void)
 			light_led(BRIGHT / 4 << 16);
 		}
 	}
-	smlm_color_led_reset(table[PANEL].state,
-	    SMLM_KINDS_END_ColorLed_strip_off);
-	smlm_color_led_reset(table[LED].state,
-	    SMLM_KINDS_END_ColorLed_strip_off);
+	smlm_color_led_reset(handed(PANEL), SMLM_KINDS_END_ColorLed_strip_off);
+	smlm_color_led_reset(handed(LED), SMLM_KINDS_END_ColorLed_strip_off);
 	/* Nobody looks any more, so not once the frame on its way has ended. */
 	smlm_hub75_dark();
 }

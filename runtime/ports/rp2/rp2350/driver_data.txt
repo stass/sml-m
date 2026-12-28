@@ -5,14 +5,14 @@
 # driver it is, or firmware for what is no kind's; the bytes; and the source.  A driver
 # that comes to keep more or less changes its line here.
 
-color_leds      48  board_interstate75w.c:led_generator*
+color_leds      44  board_interstate75w.c:led_generator*
 color_leds       8  color_led.c
 i2c              0  bus.c
 i2c             92  i2c.c
 i2c              0  i2c_driver.c
 inputs           0  input.c
 inputs         120  input_driver.c
-panel        35980  board_interstate75w.c
+panel        35984  board_interstate75w.c
 panel            0  hub75.c
 panel            0  hub75_block.c
 pins            30  pin_driver.c

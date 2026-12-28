@@ -115,7 +115,8 @@ void	smlm_rp2_progress(uint32_t mark);
  * engine up; quiet tells whether no alarm and no line but the console's is on and
  * the panel's DMA rests.  A generator's line turns itself off once its frame is
  * out, and the bus's once an exchange that was given up is off the wire, so the
- * machine is quiet no sooner.  post is for handlers and the thread, and false with
+ * machine is quiet no sooner.  Until it is, the arenas of the engine that was given up
+ * are still the devices', and nothing else may use them.  post is for handlers and the thread, and false with
  * no engine or a full queue.  alarm is the engine's: at has the alarm request the
  * stop at that time, at once for one that has passed.
  */

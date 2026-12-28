@@ -7,8 +7,11 @@
 /*
  * The port's generators of a color LED's signal (generator.h): each a state
  * machine of the first programmable I/O block, which a DMA channel hands the
- * frame, and which raises the generator's interrupt once the frame is out and
- * the line has rested.  A pixel is a word, its first byte highest.
+ * frame of a strip's place, and which raises the generator's interrupt once the
+ * frame is out and the line has rested.  A pixel is a word, its first byte
+ * highest.  From a start to that interrupt the channel may read the place, and
+ * after it not: the channel has handed over its last word before the machine
+ * counts the frame's last bit.
  *
  * The datasheet gives the state machine's instructions (3.4), its shift
  * registers and their refill (3.5.4) and its registers (3.7), and the DMA
@@ -106,19 +109,31 @@ port_of(const smlm_color_led_generator_t *generator)
 }
 
 static void
-wire_store(const smlm_color_led_generator_t *generator, uint32_t place,
-    uint32_t wire)
+wire_store(const smlm_color_led_generator_t *generator, void *place,
+    uint32_t pixel, uint32_t wire)
 {
-	port_of(generator)->words[1 + place] = wire;
+	smlm_rp2_place_t *const to = place;
+
+	(void)generator;
+	to->pixels[pixel] = wire;
 }
 
 static void
-wire_off(const smlm_color_led_generator_t *generator)
+wire_off(const smlm_color_led_generator_t *generator, void *place)
 {
-	const smlm_rp2_generator_t *const port = port_of(generator);
+	smlm_rp2_place_t *const to = place;
 
-	for (uint32_t i = 1; i <= port->pixels; i++)
-		port->words[i] = 0;
+#ifndef SMLM_RP2_SEED_LONGEST_CLEARED
+	const uint32_t count = generator->pixels;
+#else
+	/* Seeded fault: cleared by the longest strip that a generator takes. */
+	const uint32_t count = 512;
+
+	(void)generator;
+#endif
+
+	for (uint32_t i = 0; i < count; i++)
+		to->pixels[i] = 0;
 }
 
 /*
@@ -157,10 +172,10 @@ prepare(uint32_t machine, uint32_t pin, uint32_t bits)
 }
 
 static void
-wire_start(smlm_color_led_generator_t *generator, uint32_t bytes)
+wire_start(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
-	const smlm_rp2_generator_t *const port = port_of(generator);
-	const uint32_t machine = port->machine;
+	smlm_rp2_place_t *const from = place;
+	const uint32_t machine = port_of(generator)->machine;
 	const uint32_t pixels = generator->pixels;
 	dma_channel_hw_t *const channel = &dma_hw->ch[machine];
 
@@ -170,10 +185,10 @@ wire_start(smlm_color_led_generator_t *generator, uint32_t bytes)
 	pio0_hw->irq_ctrl[machine].inte = PIO_IRQ0_INTE_SM0_BITS << machine;
 	smlm_core_line_on(LINE(machine));
 
-	port->words[0] = (8 * bytes * pixels - 1) << 16 | (PASSES - 1);
+	from->head = (8 * bytes * pixels - 1) << 16 | (PASSES - 1);
 	/* The frame is in memory before the channel reads it. */
 	__dmb();
-	channel->read_addr = (uint32_t)(uintptr_t)port->words;
+	channel->read_addr = (uint32_t)(uintptr_t)&from->head;
 	channel->write_addr = (uint32_t)(uintptr_t)&pio0_hw->txf[machine];
 	channel->transfer_count = 1 + pixels;
 	channel->ctrl_trig =
@@ -187,9 +202,9 @@ wire_start(smlm_color_led_generator_t *generator, uint32_t bytes)
 
 /* The LEDs keep their colors, so they are sent the frame. */
 static bool
-wire_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
+wire_darken(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
-	wire_start(generator, bytes);
+	wire_start(generator, place, bytes);
 	return (true);
 }
 

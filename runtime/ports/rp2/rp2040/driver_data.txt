@@ -8,8 +8,8 @@
 analog           0  board_*.c:smlm_analog_full_scale
 analog           0  analog.c
 analog           8  analog_driver.c
-color_leds    2092  board_pico.c
-color_leds    2140  board_*.c
+color_leds      44  board_pico.c
+color_leds      88  board_*.c
 color_leds       8  color_led.c
 i2c              0  bus.c
 i2c             92  i2c.c

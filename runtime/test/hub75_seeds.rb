@@ -19,7 +19,7 @@ SEEDS = {
       "smlm_hub75_block_link(&frame->list, &frame->list);"
   },
   # The proof taken from the first end after a show.
-  "first_end" => { "if (end == SMLM_HUB75_END_IN)" => "if (atomic_load(&panel->generator->frame) != 0)" },
+  "first_end" => { "if (end == SMLM_HUB75_END_IN)" => "if (atomic_load(&panel->generator->out) != NULL)" },
   # Two lines that carry each other's colors.
   "exchanged" => {
     "16 >> plane & 1) * SMLM_HUB75_GREEN" => "8 >> plane & 1) * SMLM_HUB75_GREEN",

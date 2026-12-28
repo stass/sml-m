@@ -56,16 +56,18 @@ interrupted(void)
 
 /* The scripted generator's functions, with a frame that may end as one returns. */
 static void
-start_and_interrupt(smlm_color_led_generator_t *generator, uint32_t bytes)
+start_and_interrupt(smlm_color_led_generator_t *generator, void *place,
+    uint32_t bytes)
 {
-	smlm_rp2_generator_functions.start(generator, bytes);
+	smlm_rp2_generator_functions.start(generator, place, bytes);
 	interrupted();
 }
 
 static bool
-darken_and_interrupt(smlm_color_led_generator_t *generator, uint32_t bytes)
+darken_and_interrupt(smlm_color_led_generator_t *generator, void *place,
+    uint32_t bytes)
 {
-	const bool out = smlm_rp2_generator_functions.darken(generator,
+	const bool out = smlm_rp2_generator_functions.darken(generator, place,
 	    bytes);
 
 	interrupted();
@@ -87,6 +89,8 @@ enum {
 static smlm_color_led_functions_t functions;
 static smlm_color_led_generator_t generator;
 static smlm_color_led_strip_t strip = { &generator, PAD, GRB };
+/* The strip's place, of which the driver has the first word and the port none. */
+static smlm_color_led_generator_t *place;
 static smlm_color_led_script_t *const port = &smlm_color_led_script;
 
 static uint32_t
@@ -94,7 +98,7 @@ set(uint32_t index, uint32_t color)
 {
 	return ((uint32_t)
 	    smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_set](
-	    &strip, index, color, 0));
+	    &place, index, color, 0));
 }
 
 static uint32_t
@@ -102,7 +106,7 @@ show(void)
 {
 	return ((uint32_t)
 	    smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_show](
-	    &strip, 0, 0, 0));
+	    &place, 0, 0, 0));
 }
 
 /* A strip of PIXELS pixels whose configuration's frame is out, or has ended. */
@@ -121,7 +125,8 @@ configure(uint32_t order, uint32_t end)
 	generator = (smlm_color_led_generator_t){ .functions = &functions };
 	/* What a chip that lost no power may have left. */
 	memset(port->frame, 0xff, sizeof(port->frame));
-	smlm_color_led_configure(&strip, NULL, NULL, parameters, NULL, end);
+	place = NULL;
+	smlm_color_led_configure(&strip, NULL, &place, parameters, NULL, end);
 }
 
 static bool
@@ -232,7 +237,7 @@ test_range(smlm_unit_t *unit)
 	configure(GRB, OFF);
 	SMLM_CHECK(unit, smlm_color_led_script_end());
 	SMLM_CHECK_EQ(unit, (uint32_t)smlm_color_led_calls[
-	    SMLM_KINDS_OPERATION_ColorLed_strip_length](&strip, 0, 0, 0),
+	    SMLM_KINDS_OPERATION_ColorLed_strip_length](&place, 0, 0, 0),
 	    PIXELS);
 	for (size_t i = 0; i < sizeof(outside) / sizeof(outside[0]); i++)
 		SMLM_CHECK_EQ(unit, set(outside[i], 0xffffff), SET_RANGE);
@@ -252,7 +257,7 @@ test_end(smlm_unit_t *unit)
 		configure(GRB, end);
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK_EQ(unit, set(0, 0x112233), OK);
-		smlm_color_led_reset(&strip, end);
+		smlm_color_led_reset(&place, end);
 		SMLM_CHECK_EQ(unit, port->offs, 2);
 		SMLM_CHECK_EQ(unit, port->starts, end == OFF ? 2 : 1);
 		if (end == OFF) {
@@ -291,7 +296,7 @@ test_reset_during_frame(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, show(), OK);
 		arm(first, second);
 		for (uint32_t i = 0; i < resets; i++)
-			smlm_color_led_reset(&strip, end);
+			smlm_color_led_reset(&place, end);
 		arm(0, 0);
 		if (port->out != NULL)
 			SMLM_CHECK_EQ(unit, show(), SHOW_BUSY);
@@ -345,7 +350,7 @@ test_signal(smlm_unit_t *unit)
 		}
 		if (during > 1) {
 			SMLM_CHECK(unit, smlm_color_led_script_end());
-			smlm_color_led_reset(&strip, OFF);
+			smlm_color_led_reset(&place, OFF);
 		}
 		if (refused == A_SET)
 			SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
@@ -364,7 +369,7 @@ test_signal(smlm_unit_t *unit)
 	SMLM_CHECK(unit, !signaled());
 	/* A refusal during a frame that a reset follows is told behind the reset. */
 	SMLM_CHECK_EQ(unit, show(), OK);
-	smlm_color_led_reset(&strip, OFF);
+	smlm_color_led_reset(&place, OFF);
 	SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
 	SMLM_CHECK(unit, smlm_color_led_script_end());
 	SMLM_CHECK(unit, !signaled());
@@ -427,7 +432,7 @@ test_holders(smlm_unit_t *unit)
 		SMLM_CHECK(unit, port->sent[(holder + 2) % PIXELS] == 0);
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK(unit, smlm_posix_pin_driven(PAD));
-		smlm_color_led_reset(&strip, OFF);
+		smlm_color_led_reset(&place, OFF);
 		SMLM_CHECK_EQ(unit, port->starts, 3 + 2 * holder);
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK(unit, !smlm_posix_pin_driven(PAD));
@@ -441,13 +446,58 @@ test_reset_during_reset(smlm_unit_t *unit)
 	arm(0, 0);
 	configure(GRB, OFF);
 	SMLM_CHECK(unit, smlm_color_led_script_end());
-	smlm_color_led_reset(&strip, OFF);
-	smlm_color_led_reset(&strip, OFF);
+	smlm_color_led_reset(&place, OFF);
+	smlm_color_led_reset(&place, OFF);
 	SMLM_CHECK(unit, smlm_color_led_script_end());
 	SMLM_CHECK(unit, !smlm_color_led_script_end());
 	SMLM_CHECK_EQ(unit, port->offs, 2);
 	SMLM_CHECK_EQ(unit, port->starts, 2);
 	SMLM_CHECK_EQ(unit, port->forbidden, 0);
+}
+
+/*
+ * An engine given up while a frame is out: its place is the port's until the last
+ * frame has ended, and from there no call leads to it, that of a port's quiesce among
+ * them.  The next engine's place, of the same generator, is the only one that its
+ * calls reach.
+ */
+static void
+test_places(smlm_unit_t *unit)
+{
+	const int64_t parameters[] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = GRB,
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = PIXELS,
+	};
+	smlm_color_led_generator_t *next = NULL;
+
+	for (uint32_t end = HOLD; end <= OFF; end++) {
+		configure(GRB, end);
+		SMLM_CHECK(unit, smlm_color_led_script_end());
+		SMLM_CHECK_EQ(unit, show(), OK);
+		smlm_color_led_reset(&place, end);
+		do {
+			SMLM_CHECK(unit, port->place == &place);
+			SMLM_CHECK(unit, atomic_load(&generator.out) == &place);
+		} while (smlm_color_led_script_end() && port->out != NULL);
+		SMLM_CHECK(unit, atomic_load(&generator.out) == NULL);
+		SMLM_CHECK_EQ(unit, port->starts, end == OFF ? 3 : 2);
+		/* The arena is another engine's, and the pad too. */
+		place = NULL;
+		smlm_pin_drive(PAD, false);
+		smlm_color_led_ended(&generator);
+		SMLM_CHECK_EQ(unit, port->starts, end == OFF ? 3 : 2);
+		SMLM_CHECK_EQ(unit, port->offs, 2);
+		SMLM_CHECK(unit, smlm_posix_pin_driven(PAD));
+		next = NULL;
+		smlm_color_led_configure(&strip, NULL, &next, parameters, NULL,
+		    end);
+		SMLM_CHECK(unit, port->place == &next && next == &generator);
+		SMLM_CHECK(unit, smlm_color_led_script_end());
+		SMLM_CHECK_EQ(unit, (uint32_t)smlm_color_led_calls[
+		    SMLM_KINDS_OPERATION_ColorLed_strip_set](&next, 0, 1, 0), OK);
+		SMLM_CHECK(unit, port->place == &next && place == NULL);
+		SMLM_CHECK_EQ(unit, port->forbidden, 0);
+	}
 }
 
 int
@@ -465,6 +515,7 @@ main(int argc, char *argv[])
 		SMLM_UNIT_CASE(test_signal_race),
 		SMLM_UNIT_CASE(test_short_frame),
 		SMLM_UNIT_CASE(test_holders),
+		SMLM_UNIT_CASE(test_places),
 	};
 
 	return (smlm_unit_main(cases, sizeof(cases) / sizeof(cases[0]),

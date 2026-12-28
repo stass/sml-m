@@ -265,14 +265,19 @@ endif()
 # and, under the pads of the larger package, the RP2040's map of PWM counters; and the
 # panel's list, its stop and the port's quiesce (test_hub75_block.c), with a stop that does
 # not wait until both channels rest, one that looks only once, and a quiesce that leaves
-# the list going round.
+# the list going round; and the place of a strip of color LEDs (test_strip_block.c), with
+# a clearing by the longest strip that the generator takes and a quiesce that turns off the
+# line of a frame that is out.
 foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "chip_seed_powman_late|chip|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
     "chip_seed_rp2040_counters|chip|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS"
     "hub75_block|hub75_block||"
     "hub75_block_seed_stop_unconfirmed|hub75_block|moves after the stop|SMLM_HUB75_SEED_STOP_UNCONFIRMED"
     "hub75_block_seed_one_pass|hub75_block|moves after the stop|SMLM_HUB75_SEED_ONE_PASS"
-    "hub75_block_seed_panel_walks|hub75_block|moves after the quiesce|SMLM_RP2_SEED_PANEL_WALKS")
+    "hub75_block_seed_panel_walks|hub75_block|moves after the quiesce|SMLM_RP2_SEED_PANEL_WALKS"
+    "strip_block|strip_block||"
+    "strip_block_seed_longest_cleared|strip_block|a word outside the place changed|SMLM_RP2_SEED_LONGEST_CLEARED"
+    "strip_block_seed_frame_cut|strip_block|quiet while a frame is out|SMLM_RP2_SEED_FRAME_CUT")
 	string(REPLACE "|" ";" test "${test}")
 	list(POP_FRONT test name source finding)
 	set(name rp2350_test_${name})
@@ -283,18 +288,22 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 	    ${SMLM_PICO_SDK}/src/rp2_common/hardware_pwm/include)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 	    ${smlm_chip_dir} ${smlm_core_dir} ${PROJECT_SOURCE_DIR}/ports/arm-m
-	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/include)
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/bus
+	    ${PROJECT_SOURCE_DIR}/include)
 	target_link_libraries(${name} PRIVATE smlm_run_lines)
 	set(scripts ${smlm_core_dir}/an505.ld
 	    ${PROJECT_SOURCE_DIR}/ports/arm-m/qualify_float_helpers.ld)
-	if(source STREQUAL "hub75_block")
+	if(source MATCHES "_block$")
+		if(source STREQUAL "hub75_block")
+			target_sources(${name} PRIVATE
+			    ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c)
+		endif()
 		target_sources(${name} PRIVATE
-		    ${PROJECT_SOURCE_DIR}/ports/pins/hub75.c
 		    ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c
 		    ${PROJECT_SOURCE_DIR}/ports/arm-m/memory.c)
 		target_link_libraries(${name} PRIVATE smlmicro smlm_kinds)
 		list(INSERT scripts 1
-		    ${CMAKE_CURRENT_SOURCE_DIR}/rp2350/test_hub75_block.ld)
+		    ${CMAKE_CURRENT_SOURCE_DIR}/rp2350/test_block.ld)
 	endif()
 	list(JOIN scripts ",-T," flags)
 	target_link_options(${name} PRIVATE -nostdlib --ld-path=${SMLM_LLD}

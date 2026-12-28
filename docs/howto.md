@@ -4451,7 +4451,12 @@ Run from repo root.
   out (= `smlm_rp2_quiet` false; `init` refuses); a board declares one with
   `SMLM_RP2_GENERATOR(name, machine, pixels)` (`rp2/generator.h`) + a pin
   number past the GPIOs for it; the one that every pad can take is `strip_generator`
-  (`SMLM_RP2_STRIP_*` in `board.h`), its frame as long as the arena's floor lets it. A new pulse time: the `enum` of cycles, held by a
+  (`SMLM_RP2_STRIP_*` in `board.h`). The frame lies in the strip's place, in the arena
+  (`smlm_rp2_place_t`: the generator's address, which finds it for every call, the head, a word
+  a pixel); a generator's `out` = the place whose frame is out, null with none; a generator
+  declares `NAME_{pixels,place_bytes,pixel_bytes}`, which the entry's `.storage` takes. An entry without
+  storage (the panel) is handed its own state in the place's stead. The place over the port's
+  code + `clock.c` on QEMU: `rp2350/test_strip_block.c`. A new pulse time: the `enum` of cycles, held by a
   static assertion. Board test `rp2040_color_led` (`test_color_led.c`): PIO1 samples
   the pad every 8 ns, so it needs no wire and nobody to look; programs
   `device_apps/ready/{racing,rainbow}.sml`; seeds `rp2040_seed_{fast_pulses,short_latch}`.
@@ -5289,7 +5294,7 @@ Run from repo root.
     `test_given_up.c`, engines given up while a show awaits its proof; `test_hub75_block.c` =
     the block's own code, and `clock.c` + the drivers, over two channels modeled on QEMU (its
     loops, a stop at every step, the port's quiesce), macros `hw_set_bits` redefined after
-    pico-sdk's headers, static storage in the machine's SSRAM (`test_hub75_block.ld`); a board's
+    pico-sdk's headers, static storage in the machine's SSRAM (`test_block.ld`); a board's
     panel = `SMLM_RP2350_OWN_PANEL` (`rp2350/panel.h`: + its handler + `smlm_rp2_panel_stop`
     for the quiesce), the block has `smlm_rp2_panel_rests` for quiet; defaults for none:
     `chip_start.h`, `startup.c`;

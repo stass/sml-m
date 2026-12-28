@@ -20,17 +20,17 @@ SEEDS = {
   "greatest_length" => { "index >= g->pixels" => "index >= 65535" },
   # An end under hold that leaves its frame to the next holder.
   "frame_kept" => {
-    "} else {\n\t\tg->functions->off(g);" => "} else {"
+    "} else {\n\t\tg->functions->off(g, place);" => "} else {"
   },
   # An end that sends no dark frame, whatever the policy.
-  "end_skipped" => { "if (darken(g, DARK))" => "if (false)" },
+  "end_skipped" => { "if (darken(g, place, true))" => "if (false)" },
   # The pad of a generator that stopped released, which is that generator's to leave.
-  "stopped_released" => { "if (darken(g, DARK))\n\t\t\treturn;" => "if (darken(g, DARK))\n\t\t\treturn;\n\t\tsmlm_pin_release(g->pin);" },
+  "stopped_released" => { "if (darken(g, place, true))\n\t\t\treturn;" => "if (darken(g, place, true))\n\t\t\treturn;\n\t\tsmlm_pin_release(g->pin);" },
   # A reset that looks for a frame before it leaves its mark.
   "looks_first" => {
     "(void)end;\n\tatomic_store(&g->ending, 1);" =>
-      "const uint32_t frame = atomic_load(&g->frame);\n\n\t(void)end;\n\tatomic_store(&g->ending, 1);",
-    "if (atomic_load(&g->frame) == PROGRAMS &&" => "if (frame == PROGRAMS &&"
+      "const void *const out = atomic_load(&g->out);\n\n\t(void)end;\n\tatomic_store(&g->ending, 1);",
+    "if (atomic_load(&g->out) == NULL &&" => "if (out == NULL &&"
   },
   # A signal only after a refused show.
   "set_untold" => {
@@ -41,9 +41,11 @@ SEEDS = {
   "always_told" => { "if (atomic_load(&g->refused) == 0)" => "if (false)" },
   # A refusal that does not look whether the frame ended before its note.
   "looks_once" => {
-    "atomic_store(&g->refused, 1);\n\tif (atomic_load(&g->frame) == PROGRAMS)" =>
+    "atomic_store(&g->refused, 1);\n\tif (atomic_load(&g->out) == NULL)" =>
       "atomic_store(&g->refused, 1);\n\tif (false)"
-  }
+  },
+  # An end with no frame out that lets the pad go.
+  "none_out" => { "if (place == NULL)\n\t\treturn;" => "" }
 }.freeze
 
 SeededSource.write(SEEDS, ARGV)

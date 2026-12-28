@@ -13,25 +13,27 @@
 smlm_color_led_script_t smlm_color_led_script;
 
 static void
-script_store(const smlm_color_led_generator_t *generator, uint32_t place,
-    uint32_t wire)
+script_store(const smlm_color_led_generator_t *generator, void *place,
+    uint32_t pixel, uint32_t wire)
 {
 	smlm_color_led_script_t *const s = &smlm_color_led_script;
 
 	(void)generator;
+	s->place = place;
 	s->stores++;
-	if (s->out != NULL || place >= SMLM_COLOR_LED_SCRIPT_PIXELS)
+	if (s->out != NULL || pixel >= SMLM_COLOR_LED_SCRIPT_PIXELS)
 		s->forbidden++;
 	else
-		s->frame[place] = wire;
+		s->frame[pixel] = wire;
 }
 
 static void
-script_off(const smlm_color_led_generator_t *generator)
+script_off(const smlm_color_led_generator_t *generator, void *place)
 {
 	smlm_color_led_script_t *const s = &smlm_color_led_script;
 
 	(void)generator;
+	s->place = place;
 	s->offs++;
 	if (s->out != NULL)
 		s->forbidden++;
@@ -40,10 +42,11 @@ script_off(const smlm_color_led_generator_t *generator)
 }
 
 static void
-script_start(smlm_color_led_generator_t *generator, uint32_t bytes)
+script_start(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
 	smlm_color_led_script_t *const s = &smlm_color_led_script;
 
+	s->place = place;
 	s->starts++;
 	if (s->out != NULL || generator->pixels > SMLM_COLOR_LED_SCRIPT_PIXELS)
 		s->forbidden++;
@@ -56,9 +59,9 @@ script_start(smlm_color_led_generator_t *generator, uint32_t bytes)
 }
 
 static bool
-script_darken(smlm_color_led_generator_t *generator, uint32_t bytes)
+script_darken(smlm_color_led_generator_t *generator, void *place, uint32_t bytes)
 {
-	script_start(generator, bytes);
+	script_start(generator, place, bytes);
 	return (true);
 }
 

@@ -59,6 +59,13 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     keeps 92 bytes in place of 452 and a program has 368 more, 167,560 on the KB2040, 167,624 on
     the Pico, 445,848 on the Pico 2; on the micro:bit it keeps 128 in place of 832, 704 that its
     arena, of a fixed size, does not have yet. A part that is named takes 88 beside its row.
+    A strip's frame lies with its binding too: a word for each pixel and two before them, so
+    the KB2040's own LED takes 12 bytes and a strip of 30 pixels 128. Left to a program go from
+    167,192 to 169,200 on the KB2040 and the Feather and from 167,256 to 169,256 on the Pico and
+    the Pico W, by the builds' own figures: the frames were 2,060 and 2,052, and the driver
+    keeps 4 bytes more for each generator and takes 42 to 50 of code. On the Interstate 75 W, whose
+    one frame was 8 bytes, that costs more than it frees: 448,416 become 448,400, and 408,224
+    become 408,200 with the panel's test firmware, whose frames are still the firmware's.
     The floor of 163 KiB (166,912) that design 23 promises to a program that names no device is
     the arena's, not the program's: the engine's tables come out of it, 672 bytes on those boards.
     W2.13, which raises the floors, says which of the two is promised.

@@ -26,10 +26,10 @@
  * before the alarm's line is enabled and cleared only after every line but
  * the console's, the color LEDs' and the I2C bus's is disabled, so a handler
  * that loads it finds the engine or null, never a stale one.  The handlers of
- * those lines never touch an engine, and the lines stay on.  The bus's read and write
- * the storage of its parts, which lies in the engine's arena, until the last transfer
- * is reported and its lines go off, so an arena serves nobody else before the machine
- * is quiet.
+ * those lines reach no engine, and the lines stay on.  A generator's handler and its
+ * DMA channel use the arena, the place of the strip whose frame is out, and the bus's
+ * read and write the storage of its parts, which lies there too.  Each has its line on
+ * for as long as it may, so an arena serves nobody else before the port is quiet.
  */
 
 #include <stdatomic.h>
@@ -255,7 +255,12 @@ smlm_rp2_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 void
 smlm_rp2_quiesce(void)
 {
+#ifndef SMLM_RP2_SEED_FRAME_CUT
 	smlm_core_lines_off_but(CONSOLE_LINE | GENERATOR_LINES | BUS_LINES);
+#else
+	/* Seeded fault: quiet while a frame is out, which has no end any more. */
+	smlm_core_lines_off_but(CONSOLE_LINE | BUS_LINES);
+#endif
 	__dsb();
 	__isb();
 	hw_clear_bits(&SMLM_CHIP_TIMER->inte, ~(1u << SMLM_RP2_ALARM_BUS));
