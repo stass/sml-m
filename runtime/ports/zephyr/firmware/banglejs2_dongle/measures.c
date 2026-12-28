@@ -16,9 +16,9 @@
  *                      ahead of the radio's: a preparation that ends up to seven behind
  *                      it is in time
  *   radio_is_ready     the controller asks it when it has the next packet ready between
- *                      two of an event, and asserts where the radio was faster: a timer
- *                      that the radio clears at each packet's end says how much of the
- *                      150 microseconds between two is gone.  It keeps no clock on
+ *                      two of an event, and asserts where the radio was faster: a timer,
+ *                      whose count the radio has kept at each packet's end, says how much
+ *                      of the 150 microseconds between two is gone.  It keeps no clock on
  *                      that the watch has off: the fast crystal runs from boot on
  *   smlm_analog_count  a read, which looks for its conversion once
  *   z_impl_k_poll_signal_raise
@@ -75,6 +75,9 @@ enum {
 	HALF_COUNTER = 1 << (COUNTER_BITS - 1),
 	/* One of the chip's channels for events, the controller's with a coded rate alone. */
 	CHANNEL = 19,
+	/* The timer's counts that are kept. */
+	NOW = 0,
+	PACKET_END = 1,
 	TO_MICROSECONDS = 4,	/* the timer's prescaler: 16 MHz over 2 to the 4th */
 	CYCLES_PER_US = 64,
 	LINE_BYTES = 256,
@@ -167,8 +170,8 @@ __wrap_radio_is_ready(void)
 	volatile smlm_times_t *const of = times();
 	uint32_t us;
 
-	NRF_TIMER3->TASKS_CAPTURE[0] = 1;
-	us = NRF_TIMER3->CC[0];
+	NRF_TIMER3->TASKS_CAPTURE[NOW] = 1;
+	us = NRF_TIMER3->CC[NOW] - NRF_TIMER3->CC[PACKET_END];
 	of->turns++;
 	if (ready != 0)
 		of->missed++;
@@ -310,7 +313,7 @@ begin_measures(void)
 	NRF_TIMER3->PRESCALER = TO_MICROSECONDS;
 	NRF_TIMER3->TASKS_START = 1;
 	NRF_PPI->CH[CHANNEL].EEP = (uint32_t)&NRF_RADIO->EVENTS_END;
-	NRF_PPI->CH[CHANNEL].TEP = (uint32_t)&NRF_TIMER3->TASKS_CLEAR;
+	NRF_PPI->CH[CHANNEL].TEP = (uint32_t)&NRF_TIMER3->TASKS_CAPTURE[PACKET_END];
 	NRF_PPI->CHENSET = 1u << CHANNEL;
 	return (0);
 }

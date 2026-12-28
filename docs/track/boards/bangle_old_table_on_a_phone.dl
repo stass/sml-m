@@ -6,7 +6,7 @@ item(id: :bangle_old_table_on_a_phone, title: "What a phone makes of the watch's
     12,964 bytes with the heap it needs. Bluetooth obliges an unpaired phone to read the table
     at each connection of a board that says that its table can change, which the firmware does
     (design 31, "Another program on the board"). macOS 27.0.1
-    does so under smlm-bluetooth: over ten loads and a stop at one address, on the nRF52840
+    does so under smlm-bluetooth: over thirteen loads and a stop at one address, on the nRF52840
     Dongle, the helper found both characteristics in each load start and the one of the start
     behind it. No phone has been tried.
     """).
