@@ -264,6 +264,9 @@ test(const char *name, bool (*run)(void))
 bool
 smlm_port_test_run(void)
 {
+	/* All zero, as an engine's: the run before this one spoiled it. */
+	for (uint32_t i = 0; i < sizeof(place); i++)
+		place[i] = 0;
 	smlm_temperature_configure(NULL, NULL, place, NULL, NULL,
 	    SMLM_KINDS_END_Temperature_sensor_release);
 	return (test("sensor", test_sensor) && test("readings", test_readings) &&
