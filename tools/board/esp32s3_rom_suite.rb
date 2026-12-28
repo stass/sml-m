@@ -3,6 +3,7 @@
 
 require "fileutils"
 require "optparse"
+require_relative "elf_image"
 require_relative "tool_run"
 require_relative "../zephyr/esp32s3"
 
@@ -10,14 +11,17 @@ require_relative "../zephyr/esp32s3"
 # vendor's emulator runs:
 #
 #   ruby tools/board/esp32s3_rom_suite.rb --external EXTERNAL --program PROGRAM --logs DIR
-#                                         [--firmware DIR --images DIR]
+#                                         [--firmware DIR --images DIR [--tdeck FILES]]
 #
 # PROGRAM is rom_in_emulator (tools/smlm/test), which starts the emulator anew for
 # each reset and judges the flash that a command left: the earlier program whole,
 # the new one whole or none, and nothing changed outside the slot. With --firmware the
 # ready-made firmware is in that flash, from DIR/NAME/zephyr/zephyr.bin, and says in its
-# report what became of the program, one of the compiled images. Functional results alone;
-# the UART stands for the chip's USB port and its two lines.
+# report what became of the program, one of the compiled images. It is the emulated
+# board's. With --tdeck it is the T-Deck's, its console on the UART; and the file in the
+# directory FILES that installs it on the board, whose console is the USB port that the
+# emulator has not, starts too: its report is read from RAM, where it waits for a computer.
+# Functional results alone; the UART stands for the chip's USB port and its two lines.
 module Esp32s3RomSuite
   # firmware and image are none for the loader alone; seed is what a seeded fault must
   # fail at, by the words of PROGRAM: here that the program runs, which is smlm's end 0.
@@ -41,6 +45,14 @@ module Esp32s3RomSuite
     Case.new(name: "silent", seconds: 200, firmware: "ready_rom_deep", image: "spin"),
     Case.new(name: "silent", seconds: 200, firmware: "ready_rom_unseen", image: "spin", seed: / == BOARD_START_UNSEEN .*end 0\)/)
   ].freeze
+
+  # What the T-Deck adds to the emulated board: its pads' start, its table, its place in the
+  # slot's format and its larger flash.
+  TDECK = { "runs" => "spin", "speaks" => "talk", "refused" => "lamp" }
+    .map { |name, image| Case.new(name:, seconds: 400, firmware: "tdeck_emulated", image:) }.freeze
+  TDECK_FLASH = 16 * 1024 * 1024
+  REPORT = /\A\nsmlmicro \h{8} \S+ T-Deck\nnone\nend\n/n
+  START_SECONDS = 60
 
   module_function
 
@@ -70,26 +82,61 @@ module Esp32s3RomSuite
     "the seeded fault does not fail at #{seed.inspect}: #{run.ending}" unless said.match?(seed)
   end
 
+  # The failure of the file that installs the T-Deck's firmware, laid at the start of an
+  # erased flash, or nil once its first report stands in the console's buffer.
+  def file_failure(given, emulator)
+    file, *others = Dir.glob("smlmicro-*-t-deck.bin", base: given[:tdeck])
+    return "#{given[:tdeck]} has not one file for the T-Deck" if file.nil? || others.any?
+
+    at = File.join(given[:logs], "rom_tdeck_file")
+    File.binwrite("#{at}.bin", File.binread(File.join(given[:tdeck], file)).ljust(TDECK_FLASH, "\xFF".b))
+    buffer = ElfImage.new(File.binread(File.join(given[:firmware], "tdeck.elf")), machine: ElfImage::XTENSA).extent("out")
+    held = held_within(emulator, "#{at}.bin", buffer, "#{at}.ram")
+    return "no report within #{START_SECONDS} s: #{TargetText.new(held.byteslice(0, 80)).escaped}" unless held.match?(REPORT)
+
+    FileUtils.rm_f(["#{at}.bin", "#{at}.ram"]) && nil
+  end
+
+  # What RAM holds in the range once a report is there, or at the end of the time.
+  def held_within(emulator, flash, range, path)
+    machine = Machine.new(emulator.argv(flash, monitor: true), env: emulator.env, err: emulator.said)
+    deadline = ToolRun.now + START_SECONDS
+    held = "".b
+    until held.match?(REPORT) || ToolRun.now > deadline
+      FileUtils.rm_f(path)
+      machine.write("memsave #{range.begin} #{range.size} \"#{path}\"\n")
+      sleep 1
+      held = File.binread(path) if machine.read(0) && File.exist?(path)
+    end
+    held
+  ensure
+    machine&.close
+  end
+
+  def told(label, why)
+    puts "esp32s3 rom: #{label}: #{why || "ok"}"
+    why
+  end
+
   def main(argv)
     given = {}
     OptionParser.new do |o|
-      %w[external program logs firmware images].each { |name| o.on("--#{name} PATH") { given[name.to_sym] = File.expand_path(_1) } }
+      %w[external program logs firmware images tdeck].each { |name| o.on("--#{name} PATH") { given[name.to_sym] = File.expand_path(_1) } }
     end.parse!(argv)
     wanted = %i[external program logs]
     wanted += %i[firmware images] if given.key?(:firmware)
+    wanted << :tdeck if given.key?(:firmware) && given.key?(:tdeck)
     unless given.keys.sort == wanted.sort && argv.empty?
-      abort "usage: ruby esp32s3_rom_suite.rb --external EXTERNAL --program PROGRAM --logs DIR [--firmware DIR --images DIR]"
+      abort "usage: ruby esp32s3_rom_suite.rb --external EXTERNAL --program PROGRAM --logs DIR [--firmware DIR --images DIR [--tdeck FILES]]"
     end
 
     FileUtils.mkdir_p(given[:logs])
     emulator = ZephyrEsp32s3::Emulator.new(given[:external], File.join(given[:logs], "rom.emulator"))
-    cases = given.key?(:firmware) ? READY : LOADER
-    failed = cases.count do |kase|
-      why = failure(kase, given, emulator)
-      puts "esp32s3 rom: #{kase.label}: #{why || "ok"}"
-      why
-    end
-    abort "esp32s3 rom: #{failed} of #{cases.size} failed; logs in #{given[:logs]}" if failed.positive?
+    cases = given.key?(:tdeck) ? TDECK : given.key?(:firmware) ? READY : LOADER
+    results = cases.map { |kase| told(kase.label, failure(kase, given, emulator)) }
+    results << told("the T-Deck's file starts", file_failure(given, emulator)) if given.key?(:tdeck)
+    failed = results.compact.size
+    abort "esp32s3 rom: #{failed} of #{results.size} failed; logs in #{given[:logs]}" if failed.positive?
   rescue ZephyrEsp32s3::Error, OptionParser::ParseError, ToolRun::Unreaped, SystemCallError => e
     abort "esp32s3 rom: #{e.message}"
   end

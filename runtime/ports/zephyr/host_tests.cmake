@@ -50,6 +50,15 @@ foreach(seed_case IN ITEMS "" "_seed_deaf|listening")
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: ${seed_case}")
 	endif()
 endforeach()
+# The console that a chip's own loader leaves to the report, over a driver such as that of the
+# ESP32-S3's USB port.
+add_executable(zephyr_uart_sends ${CMAKE_CURRENT_LIST_DIR}/host/test_uart_sends.c
+    ${CMAKE_CURRENT_LIST_DIR}/glue/uart.c)
+target_include_directories(zephyr_uart_sends PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/host)
+target_compile_definitions(zephyr_uart_sends PRIVATE SMLM_ZEPHYR_ROM_LOADER SMLM_FAKE_UART)
+target_link_libraries(zephyr_uart_sends PRIVATE smlm_slot)
+add_test(NAME zephyr_uart_sends COMMAND zephyr_uart_sends)
 # What a start on the ESP32-S3 decides.  The seeds: the first main watchdog's reset taken
 # for the firmware's, and a flash of any size taken for one that has the slot.
 foreach(seed_case IN ITEMS "" "_seed_first_watchdog|test_reasons"
@@ -65,6 +74,33 @@ foreach(seed_case IN ITEMS "" "_seed_first_watchdog|test_reasons"
 	add_test(NAME ${name} COMMAND ${name})
 	if(seed)
 		string(TOUPPER "SMLM_ESP32S3${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "FAIL ${seed_case}: ")
+	endif()
+endforeach()
+# The T-Deck's start over recorded pads, and its table.  The seeds: the card's select
+# driven high before the supply is on, the same left as the reset leaves it, and an entry on
+# the supply's pad.
+foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
+    "_seed_select_left|test_start" "_seed_power|test_table")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name zephyr_tdeck${seed})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_tdeck.c
+	    ${CMAKE_CURRENT_LIST_DIR}/tdeck/start.c ${CMAKE_CURRENT_LIST_DIR}/tdeck/board.c
+	    ${CMAKE_CURRENT_LIST_DIR}/port.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_ROM_LOADER)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables smlm_kinds
+	    smlm_slot)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		string(TOUPPER "SMLM_TDECK${seed}" seed)
 		target_compile_definitions(${name} PRIVATE ${seed})
 		set_tests_properties(${name} PROPERTIES
 		    PASS_REGULAR_EXPRESSION "FAIL ${seed_case}: ")
@@ -920,7 +956,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

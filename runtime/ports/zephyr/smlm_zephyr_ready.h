@@ -83,6 +83,12 @@ smlm_zephyr_slot_t	smlm_zephyr_slot(void);
  */
 uint32_t	smlm_zephyr_reset_reason(void);
 uint32_t	smlm_zephyr_flash_identity(void);
+
+/*
+ * The board's own start, once, before there is an engine: when it returns, what is wired
+ * to the chip has its supply and the pads that are the firmware's have their levels.
+ */
+void		smlm_zephyr_start_parts(void);
 #endif
 
 bool	smlm_zephyr_slot_erase(uint32_t offset);

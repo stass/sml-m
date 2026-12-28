@@ -10,5 +10,11 @@
  */
 
 #include "pins.h"
+#include "smlm_zephyr_ready.h"
 
 const smlm_board_t	smlm_board = { .device_count = 0 };
+
+void
+smlm_zephyr_start_parts(void)
+{
+}

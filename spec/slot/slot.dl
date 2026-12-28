@@ -125,6 +125,7 @@ relation esp32s3_board(name: symbol, words: string, flash_bytes: 0x00..0xFFFFFFF
   lone per name, lone per words.
 
 esp32s3_board(name: :emulated, words: "ESP32-S3 in QEMU", flash_bytes: 0x800000, mode: :dio).
+esp32s3_board(name: :tdeck, words: "T-Deck", flash_bytes: 0x1000000, mode: :dio).
 
 # Ranges of a chip's flash that belong to something else: on the nRF54L15
 # the first partitions of Zephyr's map, where the firmware is linked, and

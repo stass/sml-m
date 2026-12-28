@@ -9,16 +9,15 @@ item(id: :smlm_asks_beside_a_chip_of_the_family, title: "A board with any chip o
     board, though only one of the two can be loaded. As the only board such a chip is reset once
     before smlm says that it does not load it.
 
-    The board suites start smlm without --board (tools/board/rp2040_ready_suite.rb,
-    nrf54l15_ready_suite.rb), so with an ESP32-S3 on the same computer their commands end with
-    the list. They have to name their board before one is attached there.
+    It happens since the T-Deck has its row in spec/slot. The board suites that start smlm name
+    their board by --board, so it does not disturb them (tools/board/rp2040_ready_suite.rb by
+    the part of the name that the board and its loader share, nrf54l15_ready_suite.rb by the
+    port); neither has run on its board in that form.
 
-    None of this happens yet: serial_bridge_of of tools/smlm/serial_ports.c counts such a port as
-    a board only when spec/slot has a row of a board that has it, and the one row is the
-    emulated board's. The first real row turns it on by itself; test_board_tools then fails at
-    the line that says so, and this item is to be settled before that row lands.
+    A person who types --board T-Deck is told that nothing fits: before it is chosen such a
+    port is only "ESP32-S3", by which or by the port it is named.
 
-    To settle on a desk with such boards (plan E1.9): whether the device says more of itself on
+    To settle on a desk with such boards (plan E1.9b): whether the device says more of itself on
     the bus, as the chip's revision or a serial number of a known form, by which the chips that
     smlm cannot load would be passed over.
   """).

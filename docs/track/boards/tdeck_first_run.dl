@@ -10,8 +10,15 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: the first 
     start, no encryption, every key block empty; delivered with the maker's older test
     software (Arduino over ESP-IDF 4.4.4), not the factory file it publishes; the loader
     entered over USB by Espressif's tool; two copies of the whole flash, equal, kept on
-    the owner's computer. Still open of the first part: the loader by hand, and the
-    labels of the modules and of the antenna.
+    the owner's computer. The radio is for 915 MHz, by the owner's word. By hand the loader was
+    entered once: the trackball held while USB is plugged in and let go after some two
+    seconds, and the loader then answered esptool 5.7.0 with --before no-reset. Still open of the first
+    part: that way more often than once, and the labels of the modules and of the antenna.
+
+    Written so far: the kept copy, which the flash still equaled, whole at address 0 by esptool's
+    write-flash with the three settings of the flash at keep, in 25 seconds, with the tool's
+    own check behind the write. So the way back writes; that the delivered software starts
+    from flash that differed before is not shown by it.
 
     The first part reads and writes nothing (plan E1.9a):
     model: which T-Deck it is, by the eye. The plain board and the Plus take design 41's
@@ -31,7 +38,10 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: the first 
     copy: the whole flash, 16 MiB, twice, with equal digests, kept on the owner's computer,
     private, in no repository and no record.
 
-    The second part writes (plan E1.9b), after those:
+    The second part writes (plan E1.9b), after those. Its firmware is what make
+    firmware-esp32s3 leaves: the file of the board's page, and three that fail twenty seconds
+    after a start, with interrupts served (busy), with none served (masked) and with the
+    processor halted, for the watchdog's three cases:
     way-back: the board's own copy written back and read again, equal;
     start-waveforms: the chip's enable, the parts' supply, pad 10, pad 46 and the three
     selects (pads 9, 12 and 39) together, from switch-on to the firmware's start and at RST,
@@ -40,7 +50,7 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: the first 
     reset-and-supply: what each reset (the two lines, the watchdog, RST) does to the parts'
     supply once pad 10 is let go, and whether the keyboard and the radio keep their state;
     settling: the time from pad 10 high to a supply that the parts can use, which the start
-    waits;
+    waits. It waits 100 ms, a figure chosen with room and measured by nobody;
     card: a card in the socket while the radio is used, cold and after the maker's firmware
     has addressed it. Design 41 asks for an empty socket until a design addresses the card;
     keyboard: that it answers at 0x55 as its published source reads, which firmware it has,

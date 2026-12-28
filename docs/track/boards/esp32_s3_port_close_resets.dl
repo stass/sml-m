@@ -12,6 +12,12 @@ item(id: :esp32_s3_port_close_resets, title: "What the ESP32-S3's USB serial por
     report behind the loader's last answer on that port. The vendor's tool provides for a
     port that stays through the lines' reset and for one that leaves.
 
+    And what the firmware's console does while nobody reads: some lines read, the port closed
+    for longer than the watchdog's eight seconds and opened again. The board has to run on, with
+    its processor at rest: a status of the port's interrupt that stood for as long as the
+    port has room, and not at the event alone, would call the handler for good, and the report
+    then says that SMLMicro failed. The emulator has no model of the port.
+
     Consequence where a system drops the port at a load's last reset: every `smlm run` there
     ends by saying that the program was written and its start was not seen, though the
     program runs, and the first hour of design 28 fails on that system. Nothing wrong is

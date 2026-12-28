@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+config BOARD_TDECK
+	select SOC_ESP32S3
+	select SOC_ESP32S3_PROCPU

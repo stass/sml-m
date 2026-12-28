@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+board:
+  name: tdeck
+  full_name: LilyGO T-Deck
+  vendor: others
+  socs:
+  - name: esp32s3

@@ -45,7 +45,8 @@
 #include "slot_rules.h"
 
 enum {
-	FLASH_BYTES = 8 * 1024 * 1024,
+	MEGABYTE = 1024 * 1024,
+	MOST_FLASH = 16 * MEGABYTE,
 	UNIT = SMLM_SLOT_ESP32S3_ERASE_BYTES,
 	HEADER_AT = SMLM_SLOT_ESP32S3_HEADER_ADDRESS,
 	IMAGE_AT = SMLM_SLOT_ESP32S3_IMAGE_ADDRESS,
@@ -90,8 +91,10 @@ static struct {
 	FILE		*words;		/* what the person is told then */
 } rig = { .port = -1, .chip = -1 };
 
-static uint8_t	flash[FLASH_BYTES];
-static uint8_t	laid[FLASH_BYTES];	/* as flash was before the command */
+/* The board's flash, of the size that its firmware's boot image states. */
+static uint8_t	flash[MOST_FLASH];
+static uint8_t	laid[MOST_FLASH];	/* as flash was before the command */
+static size_t	flash_bytes = 8 * MEGABYTE;
 static uint8_t	firmware[HEADER_AT];
 static size_t	firmware_bytes;
 static size_t	program_bytes;		/* of images[1] */
@@ -367,11 +370,11 @@ write_flash(void)
 {
 	int fd;
 
-	memcpy(laid, flash, sizeof(laid));
+	memcpy(laid, flash, flash_bytes);
 	fd = open(rig.path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
 	REQUIRE(fd != -1);
-	for (size_t done = 0; done < sizeof(flash);) {
-		const ssize_t wrote = write(fd, flash + done, sizeof(flash) - done);
+	for (size_t done = 0; done < flash_bytes;) {
+		const ssize_t wrote = write(fd, flash + done, flash_bytes - done);
 
 		REQUIRE(wrote > 0);
 		done += (size_t)wrote;
@@ -382,7 +385,7 @@ write_flash(void)
 static void
 lay_flash(void)
 {
-	memset(flash, PATTERN, sizeof(flash));
+	memset(flash, PATTERN, flash_bytes);
 	if (firmware_bytes != 0)
 		memcpy(flash, firmware, firmware_bytes);
 	else
@@ -398,8 +401,8 @@ read_back(void)
 	const int fd = open(rig.path, O_RDONLY);
 
 	REQUIRE(fd != -1);
-	for (size_t done = 0; done < sizeof(flash);) {
-		const ssize_t count = read(fd, flash + done, sizeof(flash) - done);
+	for (size_t done = 0; done < flash_bytes;) {
+		const ssize_t count = read(fd, flash + done, flash_bytes - done);
 
 		REQUIRE(count > 0);
 		done += (size_t)count;
@@ -411,7 +414,7 @@ read_back(void)
 static bool
 is_outside_whole(void)
 {
-	for (size_t i = 0; i < sizeof(flash); i++) {
+	for (size_t i = 0; i < flash_bytes; i++) {
 		if (i >= HEADER_AT && i < SLOT_END)
 			continue;
 		if (flash[i] != laid[i])
@@ -830,6 +833,8 @@ main(int argc, char **argv)
 	if (strcmp(argv[3], "-") != 0) {
 		firmware_bytes = read_file(argv[3], firmware, sizeof(firmware));
 		program_bytes = read_file(argv[4], images[1], sizeof(images[1]));
+		flash_bytes = (size_t)MEGABYTE << (firmware[3] >> 4);
+		REQUIRE(flash_bytes >= SLOT_END && flash_bytes <= MOST_FLASH);
 	}
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
 		if (strcmp(cases[i].name, argv[2]) == 0) {

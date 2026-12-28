@@ -1,0 +1,8 @@
+# Beside stack_targets.txt and stack_targets_esp32s3.txt, for the T-Deck's ready-made
+# firmware: Zephyr's drivers of the chip's clocks and of its USB port, which calls the
+# console's handler as it is asked to send.
+smlm_zephyr_watchdog_start: clock_control_esp32_on
+smlm_zephyr_usb_start: serial_esp32_usb_irq_callback_set
+smlm_zephyr_usb_offer: serial_esp32_usb_irq_tx_enable
+serial_esp32_usb_irq_tx_enable: serve
+serve: serial_esp32_usb_irq_update serial_esp32_usb_irq_tx_ready serial_esp32_usb_fifo_fill serial_esp32_usb_irq_tx_disable

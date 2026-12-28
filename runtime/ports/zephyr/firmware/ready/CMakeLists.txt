@@ -29,9 +29,17 @@ if(SMLMICRO_BANGLEJS2_ON_DONGLE)
 endif()
 # What the emulator of the ESP32-S3 cannot show by itself, or a fault: `small_flash` and
 # `own_watchdog` give the chip's answer in place of the port's function that the link then
-# calls by it, and `deep` is an engine that reaches the end of its stack.
+# calls by it, and `deep` is an engine that reaches the end of its stack.  `busy`, `masked`
+# and `halted` are ways to fail that a board alone shows.
 if(SMLM_READY_SEED)
-	target_sources(app PRIVATE ${ARCH}/seed_${SMLM_READY_SEED}.c)
+	set(source ${SMLM_READY_SEED})
+	if(SMLM_READY_SEED MATCHES "^(busy|masked|halted)$")
+		set(source fails)
+		set(replaced_${SMLM_READY_SEED} smlm_zephyr_watchdog_feed)
+		string(TOUPPER SMLM_FAILS_${SMLM_READY_SEED} fails)
+		target_compile_definitions(app PRIVATE ${fails})
+	endif()
+	target_sources(app PRIVATE ${ARCH}/seed_${source}.c)
 	set(replaced_small_flash smlm_zephyr_flash_identity)
 	set(replaced_own_watchdog smlm_zephyr_reset_reason)
 	set(replaced_deep smlm_zephyr_usb_start)

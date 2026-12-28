@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * The LilyGO T-Deck, from the chip upward, and the T-Deck Plus, which is the same board
+ * with a receiver on two pads that nothing here names.  No bus, no display and no supply
+ * is described: a driver of the kernel's would move their pads before the board's own
+ * start has given the parts their supply (tdeck/start.c).
+ */
+
+/dts-v1/;
+#include <espressif/esp32s3/esp32s3.dtsi>
+
+/ {
+	model = "LilyGO T-Deck";
+	compatible = "smlmicro,tdeck", "espressif,esp32s3";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &boot_partition;
+	};
+
+	zephyr,user {
+		ports = <&gpio0 &gpio1>;
+	};
+};
+
+/* The chip's ROM starts the firmware from the start of flash.  The slot is behind it. */
+&flash0 {
+	reg = <0x0 DT_SIZE_M(16)>;
+	ranges = <0x0 0x0 DT_SIZE_M(16)>;
+
+	partitions {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		boot_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "firmware";
+			reg = <0x0 0x100000>;
+		};
+		slot1_partition: partition@100000 {
+			compatible = "zephyr,mapped-partition";
+			label = "program";
+			reg = <0x100000 0x41000>;
+		};
+	};
+};
+
+&gpio0 {
+	status = "okay";
+};
+
+&gpio1 {
+	status = "okay";
+};
+
+/* The serial port that the chip has in hardware, on the USB socket. */
+smlm_console: &usb_serial {
+	status = "okay";
+};

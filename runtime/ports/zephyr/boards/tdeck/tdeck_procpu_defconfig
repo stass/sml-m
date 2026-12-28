@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+CONFIG_CLOCK_CONTROL=y
+
+# The firmware lies in the devicetree's range, from the start of flash.
+CONFIG_USE_DT_CODE_PARTITION=y
+
+# As the boot image states it to the chip's ROM, which reads in the mode that every part
+# with four data lines has.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y

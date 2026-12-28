@@ -126,7 +126,8 @@ module Nrf54l15Ready
       end
     end
 
-    def smlm(*arguments, seconds: SECONDS[:smlm]) = run([@smlm, *arguments], seconds)
+    # Named by its port, since other boards may be attached.
+    def smlm(command, *rest, seconds: SECONDS[:smlm]) = run([@smlm, command, "--board", @config.console, *rest], seconds)
 
     # The lines of the console, given to the block until it takes them or the time ends.
     def hear(seconds)

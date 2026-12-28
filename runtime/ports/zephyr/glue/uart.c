@@ -57,33 +57,46 @@ static uint32_t put, got;
 /* ---- the driver's calls -------------------------------------------------- */
 
 #ifdef SMLM_ZEPHYR_ROM_LOADER
-/* Under the lock: has the handler called once the driver has room. */
+/*
+ * Has serve called once the driver has room.  Not under the lock: the driver of the
+ * ESP32-S3's USB port calls serve from within this.  That driver reads and writes one word
+ * for its interrupts here, as its handler does, so the handler is kept out.
+ */
 static void
-transmit(void)
+begin_sending(void)
 {
-	if (put != got)
-		uart_irq_tx_enable(console);
+	const unsigned int key = irq_lock();
+
+	uart_irq_tx_enable(console);
+	irq_unlock(key);
 }
 
+/*
+ * With nothing left to send the driver is asked for no bytes and then left alone.  On USB
+ * that is an empty packet: a computer hands nobody the bytes of a full one before the next.
+ * The doorbell rings for bytes that left alone, since the engine's thread comes here by
+ * itself as it offers more, and would else never rest while nobody reads the port.
+ */
 static void
 serve(const struct device *device, void *context)
 {
 	const k_spinlock_key_t key = k_spin_lock(&lock);
-	uint32_t at;
-	int count;
+	uint32_t at, waiting;
+	int count = 0;
 
 	ARG_UNUSED(context);
 	uart_irq_update(device);
 	if (uart_irq_tx_ready(device)) {
 		at = got % OUT_BYTES;
-		count = uart_fifo_fill(device, out + at, (int)MIN(put - got,
-		    OUT_BYTES - at));
+		waiting = MIN(put - got, OUT_BYTES - at);
+		count = uart_fifo_fill(device, out + at, (int)waiting);
 		got += count > 0 ? (uint32_t)count : 0;
-		if (put == got)
+		if (waiting == 0)
 			uart_irq_tx_disable(device);
 	}
 	k_spin_unlock(&lock, key);
-	smlm_zephyr_doorbell_ring();
+	if (count > 0)
+		smlm_zephyr_doorbell_ring();
 }
 
 static bool
@@ -109,6 +122,15 @@ transmit(void)
 	if (sending == 0 && count != 0 &&
 	    uart_tx(console, out + at, count, SYS_FOREVER_US) == 0)
 		sending = count;
+}
+
+static void
+begin_sending(void)
+{
+	const k_spinlock_key_t key = k_spin_lock(&lock);
+
+	transmit();
+	k_spin_unlock(&lock, key);
 }
 
 static void
@@ -201,7 +223,7 @@ smlm_zephyr_usb_offer(uint32_t opening, const uint8_t *bytes, size_t count)
 
 	for (uint32_t i = 0; i < taken; i++)
 		out[put++ % OUT_BYTES] = bytes[i];
-	transmit();
 	k_spin_unlock(&lock, key);
+	begin_sending();
 	return (taken);
 }

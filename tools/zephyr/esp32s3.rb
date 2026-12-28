@@ -57,8 +57,10 @@ module ZephyrEsp32s3
     end
 
     # The chip with that file for its flash, its serial port on the standard streams.
-    def argv(flash)
-      [@program, "-machine", "esp32s3", "-display", "none", "-monitor", "none", "-serial", "stdio",
+    # The emulator's standard streams are the chip's UART, or with monitor its own prompt.
+    def argv(flash, monitor: false)
+      serial, prompt = monitor ? %w[none stdio] : %w[stdio none]
+      [@program, "-machine", "esp32s3", "-display", "none", "-monitor", prompt, "-serial", serial,
        "-nic", "none", "-drive", "file=#{flash.gsub(",", ",,")},if=mtd,format=raw"]
     end
 

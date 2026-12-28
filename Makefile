@@ -276,6 +276,7 @@ check-runner:
 	$(RUBY) tools/board/test_rp2040_suite.rb
 	$(RUBY) tools/board/test_rp2040_ready_suite.rb
 	$(RUBY) tools/board/test_firmware_file.rb
+	$(RUBY) tools/board/test_firmware_flash.rb
 	$(RUBY) tools/board/test_rp2350_rom_search.rb
 	$(RUBY) tools/board/test_rp2350_installation.rb
 	$(RUBY) tools/board/test_rp2350_suite.rb
@@ -1127,7 +1128,7 @@ ZEPHYR_ESP32S3_BOUNDED = app clock wake post float
 ESP32S3_ARCHIVES = $(abspath $(BUILD))/runtime/esp32s3
 .PHONY: zephyr-esp32s3-greeting zephyr-esp32s3-archives $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%)
 
-zephyr-esp32s3: zephyr-esp32s3-greeting esp32s3-rom esp32s3-rom-ready $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%) board-host-smlm
+zephyr-esp32s3: zephyr-esp32s3-greeting esp32s3-rom esp32s3-rom-ready tdeck-rom $(ZEPHYR_ESP32S3_CASES:%=zephyr-esp32s3-%) board-host-smlm
 	$(RUBY) tools/board/zephyr_esp32s3_suite.rb --external '$(abspath $(BUILD))/external' \
 	    --firmware '$(BUILD)/zephyr-esp32s3' --logs '$(BUILD)/zephyr-esp32s3/logs' \
 	    --smlm '$(abspath $(BUILD))/runtime/board-host/smlm' --cases '$(ZEPHYR_ESP32S3_CASES)'
@@ -1184,8 +1185,8 @@ esp32s3_stack = $(RUBY) runtime/ports/zephyr/thread_stack.rb \
 # may change flash; those with an answer of the chip's that the emulator does not give; and
 # the seeds: a flash of any size taken for one that has the slot, and a feed of the
 # watchdog that does not look at the engine's stack.
-ESP32S3_READY_ARCHIVES = ready_rom ready_rom_any_flash
-ESP32S3_READY = $(ESP32S3_READY_ARCHIVES) ready_rom_small_flash ready_rom_own_watchdog \
+ESP32S3_READY_ARCHIVES = ready_rom ready_rom_any_flash tdeck
+ESP32S3_READY = ready_rom ready_rom_any_flash ready_rom_small_flash ready_rom_own_watchdog \
 	ready_rom_deep ready_rom_unseen
 .PHONY: zephyr-esp32s3-ready zephyr-esp32s3-ready-archives zephyr-esp32s3-ready-refused \
 	$(ESP32S3_READY:%=zephyr-esp32s3-%)
@@ -1195,19 +1196,53 @@ zephyr-esp32s3-ready: $(ESP32S3_READY:%=zephyr-esp32s3-%) zephyr-esp32s3-ready-r
 	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/ready_rom_deep) 2>&1 | \
 	    grep "smlm_seed_erases reaches flash code by the ROM's esp_rom_spiflash_erase_sector"
 
+# The T-Deck's: the firmware; the same in the emulator, where its console is a UART; and
+# three that fail twenty seconds after a start, for the watchdog's test on the board.
+TDECK_BOARD = tdeck tdeck_busy tdeck_masked tdeck_halted
+TDECK = $(TDECK_BOARD) tdeck_emulated
+.PHONY: zephyr-tdeck firmware-esp32s3 tdeck-rom $(TDECK:%=zephyr-esp32s3-%)
+zephyr-tdeck: $(TDECK:%=zephyr-esp32s3-%)
+	$(call esp32s3_stack,$(BUILD)/zephyr-esp32s3/tdeck,--targets runtime/ports/zephyr/stack_targets_tdeck.txt)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_busy)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_masked)
+	$(call esp32s3_code,$(BUILD)/zephyr-esp32s3/tdeck_halted)
+
+# The files that install the ready-made firmware on the boards with the chip, read back
+# before each gets its name, and beside them the T-Deck's three that fail.
+firmware-esp32s3: zephyr-tdeck
+	$(RUBY) tools/board/firmware_flash.rb --slot '$(ESP32S3_ARCHIVES)/gen/c/smlm_slot.h' \
+	    --from '$(BUILD)/zephyr-esp32s3' --out '$(BUILD)/$@'
+
+# What the emulator shows of the T-Deck's (tools/board/esp32s3_rom_suite.rb).
+tdeck-rom: board-host-smlm firmware-esp32s3 app-images
+	$(CMAKE) --build '$(BUILD)/runtime/board-host' --target rom_in_emulator
+	$(RUBY) tools/board/esp32s3_rom_suite.rb --external '$(abspath $(BUILD))/external' \
+	    --program '$(abspath $(BUILD))/runtime/board-host/rom_in_emulator' \
+	    --logs '$(BUILD)/zephyr-esp32s3/logs' --firmware '$(abspath $(BUILD))/zephyr-esp32s3' \
+	    --images '$(dir $(APP_IMAGES))' --tdeck '$(BUILD)/firmware-esp32s3'
+
 zephyr-esp32s3-ready-archives: configure-esp32s3
 	$(CMAKE) --build '$(BUILD)/runtime/esp32s3' --target smlmicro smlm_kinds smlm_slot \
 	    smlm_run_lines smlmicro_stack_ir $(ESP32S3_READY_ARCHIVES:%=smlm_zephyr_%)
 
-# The firmware $(1), with the engine's archive $(2).
+# The firmware $(1), with the engine's archive $(2), for the board ESP32S3_BOARD.
+ESP32S3_BOARD = esp32s3_devkitc/esp32s3/procpu/qemu
+$(TDECK:%=zephyr-esp32s3-%): ESP32S3_BOARD = tdeck/esp32s3/procpu
 esp32s3_ready = $(RUBY) tools/zephyr/build.rb --inputs esp32s3 --external '$(abspath $(BUILD))/external' \
-	--board esp32s3_devkitc/esp32s3/procpu/qemu --app runtime/ports/zephyr/firmware/ready \
+	--board '$(ESP32S3_BOARD)' --app runtime/ports/zephyr/firmware/ready \
 	--module runtime/ports/zephyr --out '$(abspath $(BUILD))/zephyr-esp32s3/$(1)' \
 	-- '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(patsubst %,$(ESP32S3_ARCHIVES)/%.a,ports/esp32s3/libsmlm_zephyr_$(2) libsmlm_kinds libsmlm_slot libsmlm_run_lines libsmlmicro))' \
 	'-DSMLMICRO_SLOT_INCLUDE=$(ESP32S3_ARCHIVES)/gen/c'
 
 $(ESP32S3_READY:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-ready-archives
 	$(call esp32s3_ready,$*,$(or $(filter $*,$(ESP32S3_READY_ARCHIVES)),ready_rom)) $(READY_SEED)
+$(TDECK:%=zephyr-esp32s3-%): zephyr-esp32s3-%: zephyr-esp32s3-ready-archives
+	$(call esp32s3_ready,$*,tdeck) $(READY_SEED)
+zephyr-esp32s3-tdeck_emulated: READY_SEED = -DEXTRA_DTC_OVERLAY_FILE=xtensa/uart_console.overlay
+zephyr-esp32s3-tdeck_busy: READY_SEED = -DSMLM_READY_SEED=busy
+zephyr-esp32s3-tdeck_masked: READY_SEED = -DSMLM_READY_SEED=masked
+zephyr-esp32s3-tdeck_halted: READY_SEED = -DSMLM_READY_SEED=halted
 zephyr-esp32s3-ready_rom_any_flash zephyr-esp32s3-ready_rom_small_flash: READY_SEED = -DSMLM_READY_SEED=small_flash
 zephyr-esp32s3-ready_rom_own_watchdog: READY_SEED = -DSMLM_READY_SEED=own_watchdog
 zephyr-esp32s3-ready_rom_deep: READY_SEED = -DSMLM_READY_SEED=deep

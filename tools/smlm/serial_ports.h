@@ -56,11 +56,7 @@ extern const serial_bridge_t	serial_bridge_of_watch;
  */
 extern const serial_bridge_t	serial_bridge_of_rom;
 
-/*
- * The row of this USB device, or NULL for a device that is none.  The ESP32-S3's port
- * is one once a board with that port can be loaded: until then such a device is another
- * maker's board under its own firmware, and is neither asked about nor reset.
- */
+/* The row of this USB device, or NULL for a device that is none. */
 const serial_bridge_t	*serial_bridge_of(uint64_t vendor, uint64_t product);
 
 /*

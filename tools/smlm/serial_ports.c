@@ -50,24 +50,12 @@ const serial_bridge_t	serial_bridge_of_rom = {
 	.baud = 115200, .capacity = SMLM_SLOT_ESP32S3_CAPACITY,
 };
 
-/* Whether a board that smlm loads has that port, which the emulated one has not. */
-static bool
-is_rom_loaded(void)
-{
-#define	IS_ON_USB(member, text)						\
-	if ((member) != SMLM_SLOT_ESP32S3_BOARD_EMULATED)		\
-		return (true);
-	SMLM_SLOT_ESP32S3_BOARD_LIST(IS_ON_USB)
-#undef	IS_ON_USB
-	return (false);
-}
-
 const serial_bridge_t *
 serial_bridge_of(uint64_t vendor, uint64_t product)
 {
 	if (vendor == serial_bridge_of_rom.vendor &&
 	    product == serial_bridge_of_rom.product)
-		return (is_rom_loaded() ? &serial_bridge_of_rom : NULL);
+		return (&serial_bridge_of_rom);
 	for (size_t i = 0; i < sizeof(bridges) / sizeof(bridges[0]); i++)
 		if (bridges[i].vendor == vendor && bridges[i].product == product)
 			return (&bridges[i]);

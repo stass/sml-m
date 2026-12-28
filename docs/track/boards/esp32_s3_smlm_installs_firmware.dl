@@ -31,7 +31,8 @@ item(id: :esp32_s3_smlm_installs_firmware, title: "Whether smlm installs the rea
 
     Either way a person holds BOOT and presses RESET the first time, and presses RESET once
     more at the end, since a chip entered by the buttons stays in its loader after a reset
-    over USB. Plan row E1.10 waits for the answer.
+    over USB. Plan row E1.10b waits for the answer.
+    Until then docs/t-deck.md installs by esptool.
     """).
   asks(question: "May smlm install the ready-made firmware on an ESP32-S3 board, by a command of its own (smlm install BOARD) that names what it erases, writes the file's first unit last and compares the whole file? Either way an installation that was cut is repaired by running it again, and nothing more is promised of it. Recommended: yes; without it a beginner installs Python and esptool for one use, and a cut anywhere in the installation, not only in its last write, can leave a part of a firmware that starts.").
 }

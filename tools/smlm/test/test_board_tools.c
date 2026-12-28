@@ -538,9 +538,9 @@ test_bridge_ports(smlm_unit_t *unit)
 	    !serial_bridge_of(0x0D28, 0x0204)->leaves &&
 	    serial_bridge_of(0x0D28, 0x0204)->port == 0);
 	SMLM_CHECK(unit, serial_bridge_of(USB_VENDOR, 0x1069) == NULL);
-	/* Of any board with a chip of the ESP32-S3's family, until one of them is ours. */
+	/* Of any board with a chip of the ESP32-S3's family, one of which is the T-Deck. */
 	SMLM_CHECK(unit, serial_bridge_of(serial_bridge_of_rom.vendor,
-	    serial_bridge_of_rom.product) == NULL);
+	    serial_bridge_of_rom.product) == &serial_bridge_of_rom);
 	serial_device_add(&device, 3, "/dev/second");
 	serial_ports_add(&ports, 9, place, bridge, &device);
 	SMLM_CHECK(unit, ports.count == 0);

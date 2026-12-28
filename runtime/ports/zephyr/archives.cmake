@@ -241,30 +241,36 @@ target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE
     SMLM_ZEPHYR_SEED_FAULT)
 target_compile_definitions(smlm_zephyr_ready_halts PRIVATE
     SMLM_ZEPHYR_SEED_HALT)
-# The ready-made firmware of a chip whose loader is in its ROM, for the emulated board.
-# The seeds: a flash part of any size is taken for one that has the slot; and one whose
-# part, by the answer of the test's own firmware, is too small.
+# The ready-made firmware of a chip whose loader is in its ROM: the archive's name, the
+# board's by the identity line, and the board's sources.  The emulated board has two; the
+# second's seed takes a flash part of any size for one that has the slot.
 if(SMLM_ZEPHYR_CORE STREQUAL "esp32s3")
-	foreach(name IN ITEMS ready_rom ready_rom_any_flash)
+	function(smlm_zephyr_rom_ready name board)
 		add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
 		    ${smlm_zephyr}/rom_ready.c ${smlm_zephyr}/serve.c
 		    ${smlm_zephyr}/port.c ${smlm_zephyr}/esp32s3/chip_start.c
-		    ${smlm_zephyr}/esp32s3/board_emulated.c
+		    ${ARGN}
 		    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c
 		    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 		target_compile_options(smlm_zephyr_${name} PRIVATE
 		    ${SMLM_FREESTANDING} -ffunction-sections -fdata-sections)
 		target_compile_definitions(smlm_zephyr_${name} PRIVATE
-		    SMLM_ZEPHYR_ROM_LOADER "SMLM_READY_BOARD=\"ESP32-S3 in QEMU\""
+		    SMLM_ZEPHYR_ROM_LOADER "SMLM_READY_BOARD=\"${board}\""
 		    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"")
 		target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
 		    ${PROJECT_SOURCE_DIR}/ports/pins
 		    ${PROJECT_SOURCE_DIR}/ports/readymade)
 		target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds
 		    smlm_slot)
+	endfunction()
+	foreach(name IN ITEMS ready_rom ready_rom_any_flash)
+		smlm_zephyr_rom_ready(${name} "ESP32-S3 in QEMU"
+		    ${smlm_zephyr}/esp32s3/board_emulated.c)
 	endforeach()
 	target_compile_definitions(smlm_zephyr_ready_rom_any_flash PRIVATE
 	    SMLM_ESP32S3_SEED_ANY_FLASH)
+	smlm_zephyr_rom_ready(tdeck "T-Deck" ${smlm_zephyr}/tdeck/board.c
+	    ${smlm_zephyr}/tdeck/start.c)
 endif()
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)

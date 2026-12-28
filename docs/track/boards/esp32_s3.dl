@@ -22,12 +22,12 @@ item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on the T-Deck, then 
     belong in internal RAM. Never done by us: an eFuse programmed, the chip put to sleep.
 
     Design 33 has the port, design 34 the panel's driver, design 41 the T-Deck, and the plan's
-    rows E1.1 to E1.13 build them; E1.1 to E1.8 need no board, E1.9a, E1.9b, E1.10 and E1.12 are the
+    rows E1.1 to E1.13 build them; E1.1 to E1.8 need no board, E1.9a to E1.10b and E1.12 are the
     T-Deck's, and E1.11, E1.13 and the panel's figures of E1.12 wait for a Matrix Portal S3.
     The T-Deck's parts are the rows T1.1 to T1.7. The owner's two questions are items of their own,
     esp32_s3_replaces_delivered_software
-    and esp32_s3_smlm_installs_firmware. The design takes yes for the first, so E1.5 and E1.10
-    stand on that answer, and E1.10 waits for both. What the design states as limits or
+    and esp32_s3_smlm_installs_firmware. The design takes yes for the first, so E1.5 and E1.10a
+    stand on that answer, and E1.10b waits for both. What the design states as limits or
     residuals has items too: esp32_s3_no_stack_barrier, esp32_s3_watchdog_renewed_by_its_handler,
     esp32_s3_panel_pulse_at_power_up, esp32_s3_start_after_low_supply,
     esp32_s3_port_close_resets, esp32_s3_cut_installation,

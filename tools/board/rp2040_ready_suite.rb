@@ -233,9 +233,13 @@ module Rp2040Ready
     ]
   end
 
+  # In the name of the KB2040 and in that of its chip, by which smlm knows it in its loader.
+  # Other boards may be attached.
+  BOARD = "2040"
+
   def run_smlm(program, kase)
     arguments, text, succeeds = kase.smlm
-    said = ToolRun.run([program, *arguments], 120)
+    said = ToolRun.run([program, *arguments, "--board", BOARD], 120)
     puts "smlm #{arguments.map { File.basename(_1) }.join(' ')}:", TargetText.new(said.output).to_s
     return "smlm did not end in time" if said.timed_out
     return "smlm said otherwise" unless said.output.match?(text)

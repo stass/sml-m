@@ -1,0 +1,13 @@
+item(id: :tdeck_file_in_the_archive, title: "What a person downloads has no firmware for the T-Deck", severity: :medium) {
+  tag(name: :tooling).
+  tag(name: :portability).
+  body(text: """
+    The archive of tools/archive carries the firmware files of the other boards with their pages
+    and the notices of what is linked into each. The T-Deck's file comes from make
+    firmware-esp32s3 alone, and docs/t-deck.md says so. To add it: the inputs of make
+    fetch-esp32s3 on the host that packs, the notices of Espressif's module and of the libraries
+    of its compiler that the link takes, the linker's map of each file for the archive's check
+    of them, the page, and the row in docs/download.md. Once the board has run the file (plan
+    E1.10b), since an untried file is not worth the notices.
+  """).
+}

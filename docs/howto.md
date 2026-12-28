@@ -5072,7 +5072,14 @@ Run from repo root.
 * Size report of the runtime: `make runtime-sizes BUILD=DIR` = `tools/size/archives.rb`: bytes of each archive by
   port + strategy, w/ the interpreter's part, of the device builds configured in DIR (`runtime_archives.txt`,
   written by `link_check.cmake`), each brought up to date first; a port not configured there is named so.
-* T-Deck (first ESP32-S3 board; design 41; no code yet, plan E1.9a/b, E1.10 + T1): facts from the maker's
+* T-Deck (first ESP32-S3 board; design 41; user page `docs/t-deck.md`): own Zephyr board `zephyr/boards/tdeck/`
+  (Zephyr's `t_deck` drives pads by its drivers before our start), `zephyr/tdeck/{board.h,board.c,start.c}` =
+  pads, table (firmware's pads = one `.firmware` unit), start `smlm_zephyr_start_parts` (called by `rom_ready.c`;
+  test + seeds `zephyr_tdeck*`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on
+  the UART) + `tdeck_{busy,masked,halted}` (fail 20 s after a start, board only); `make firmware-esp32s3` ->
+  `firmware-esp32s3/smlmicro-*-t-deck*.bin` (`tools/board/firmware_flash.rb`: whole flash from 0 through the slot's
+  header unit, for `esptool write-flash 0`); `make tdeck-rom` = its emulator cases, in `check-zephyr-esp32s3`. Next
+  board w/ the chip: a row in `spec/slot`, the same four. Facts from the maker's
   repo at the commit of appendix C H96 (schematic = one PDF sheet; find a net w/ `pdftotext -bbox`, then
   crop w/ `pdftoppm -r 600 -x -y -W -H`; pins `examples/UnitTest/utilities.h`; keyboard protocol
   `examples/Keyboard_ESP32C3`). Traps: BOOT = trackball press; pad 10 is one input of the parts' supply
@@ -5900,8 +5907,8 @@ Run from repo root.
   `central.c` = CoreBluetooth by `objc_msgSend`, a new call or callback also in its two tables
   (`test_central` over stand-in classes; `test_central_names` holds the names to the framework, uses no
   radio). At the desk: `desk_lay_watch`. No test may start the helper: macOS asks the person.
-  Board through an ESP32-S3's ROM loader (`serial_bridge_of_rom` in `serial_ports.c`, a board only once `spec/slot`
-  has a row beside `emulated`; its port is listed, never listened to: opening can reset the chip): `rom_board.{h,c}` = the command, one open port from the first erase on
+  Board through an ESP32-S3's ROM loader (`serial_bridge_of_rom` in `serial_ports.c`, any chip of
+  the family: beside another board `smlm` asks, so a board suite names its own w/ `--board`; its port is listed, never listened to: opening can reset the chip): `rom_board.{h,c}` = the command, one open port from the first erase on
   + report only behind the loader's last answer; `rom_command.{h,c}` = the ONE source of every byte sent (erases +
   writes from the slot's row, registers by a named operation, negative test `rom_register_by_*_refused`);
   `rom_answer.{h,c}` = frames read; `rom_words.c` = its words. Host call `set_lines` (DTR, RTS). Seam:

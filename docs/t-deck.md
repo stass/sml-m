@@ -1,0 +1,140 @@
+# The LilyGO T-Deck
+
+This page puts SMLMicro on a T-Deck and takes it off again. After the installation `smlm run`
+loads a program over the board's own USB socket, `smlm stop` removes it, and the program
+starts whenever the board gets power.
+
+**What was tried and what was not.** The firmware has started in the emulator of the board's
+chip, and `smlm` has loaded, run and stopped programs there. The emulator has no USB, no
+screen and no keyboard. Nobody has installed this firmware on a T-Deck. On one T-Deck Plus the
+copy of its flash was made and written back whole, and the first of the two ways into the loader by
+hand worked, once. The second way was not tried, and nor was the maker's file.
+
+**What a program can do there.** It says lines on the computer with
+[`Log.line`](language/log.md), and it can wait and compute. The keyboard, the trackball, the
+radio, the battery and the screen are not offered to programs yet. The screen stays dark; that
+is no fault.
+
+## Which T-Deck
+
+| Board | How you know it | This file |
+|---|---|---|
+| T-Deck | A color screen, a trackball under it, a keyboard | Yes |
+| T-Deck Plus | The same, in a case with a battery and a receiver for satellite positions | Yes, the same file |
+| T-Deck Pro | A black and white screen of electronic paper, and no trackball | **No.** Its pads are wired otherwise, and this firmware would drive them wrongly |
+
+Nothing checks this for you: over USB the three look the same.
+
+Take a memory card out of its socket, and leave it out.
+
+## What you need
+
+- A USB cable that carries data, and the board's switch on.
+- Espressif's program `esptool`, version 5, which needs Python. These three lines install it
+  in a directory of its own, and the second is needed again in every new terminal window:
+
+  ```sh
+  python3 -m venv esptool-5
+  . esptool-5/bin/activate
+  pip install 'esptool>=5,<6'
+  ```
+
+- The file `smlmicro-0.1-dev-t-deck.bin`. It is not in SMLMicro's directory yet; from a
+  checkout `make firmware-esp32s3` makes it, in `firmware-esp32s3/` of the build directory.
+- The name of the board's serial port. On a Mac `ls /dev/cu.usbmodem*` lists such ports; look
+  with the board plugged in and again without it. On Linux it is `/dev/ttyACM0` or a higher number.
+
+In each command below write that name in place of `PORT`.
+
+`esptool` comes with a second program, `espefuse`. Never run it on the board. It changes
+fuses in the chip, which nothing can change back, and a wrong one ends the chip's use.
+
+## 1. Copy what is on the board, before anything else
+
+The installation replaces the software that the board came with. The copy is the only way to
+get back that same software with your settings and your files.
+
+```sh
+esptool --chip esp32s3 --port PORT --after no-reset read-flash 0 0x1000000 t-deck-copy.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 t-deck-copy.bin
+```
+
+The first command takes some minutes and is meant to leave the board in its loader, so that
+nothing changes its flash before the second compares it. The second must say that the digests match;
+if it does not, run both again. The file has 16,777,216 bytes. Keep it to yourself: it holds whatever the board had stored, names and
+keys among them.
+
+## 2. Install
+
+```sh
+esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 smlmicro-0.1-dev-t-deck.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 smlmicro-0.1-dev-t-deck.bin
+```
+
+This writes the first 1,052,672 bytes of the board's flash and leaves the rest as it is. When
+the second command has said that the digests match, the board starts SMLMicro, and has no
+program.
+
+If the cable came out or a command failed, do not use the board: run both commands again
+until the second one says that the digests match. A part of a firmware can start, and what it
+does then is not known.
+
+## 3. Put a program on it
+
+```sh
+smlm new count
+cd count
+```
+
+The program that `smlm new` makes blinks an LED on a pin, and this board offers no pin yet. So
+put this in `count.sml` in its place, and make `count.toml` an empty file:
+
+```sml
+fun count n =
+  ( Log.line ("count " ^ Int.toString n)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; count (n + 1) )
+
+fun main () = count 1
+```
+
+```sh
+smlm run --board PORT
+```
+
+It says `main: count 1`, then `main: count 2`, and so on. Ctrl-C ends the command and leaves the
+program running. If this board is the only one on the computer, `--board PORT` can be left
+out. `smlm stop --board PORT` takes the program off.
+
+## If the computer does not reach the board
+
+`esptool` and `smlm` bring the chip into its loader over USB, whatever runs on it. Where that
+fails, for software that uses the USB socket in a way of its own, the loader is entered by
+hand. The board's BOOT button is the press of the trackball. The maker gives two ways:
+
+1. Unplug the cable. Hold the trackball pressed, plug the cable in, and let go after two
+   seconds.
+2. Hold the trackball pressed, press RST for a moment, and let go.
+
+Neither is known to work every time. In a loader that was entered by hand, write
+`--before no-reset --after no-reset` behind the port in each command of `esptool`. The chip
+stays in that loader: press RST once when you are done, without touching the trackball.
+
+## The way back
+
+**To what the board had**, from your copy:
+
+```sh
+esptool --chip esp32s3 --port PORT --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0 t-deck-copy.bin
+esptool --chip esp32s3 --port PORT verify-flash 0 t-deck-copy.bin
+```
+
+**Without a copy**, to a firmware of the maker's: the file
+`firmware/tdeck-sx1262-factory-20261103-0x0.bin` of
+[LilyGO's repository](https://github.com/Xinyuan-LilyGO/T-Deck), written at address 0 by the
+same two commands. It does not bring back the version that the board came with, its settings or
+its files.
+
+The keyboard has a processor and a firmware of its own, which neither the installation nor
+a way back touches. LilyGO also offers files that repair a touch screen. They are no way
+back: on the wrong screen they end its touch.

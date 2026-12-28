@@ -47,5 +47,6 @@ smlm_zephyr_main(void)
 {
 	if (!smlm_zephyr_watchdog_start())
 		smlm_ready_fail();
+	smlm_zephyr_start_parts();
 	smlm_ready_serve(NULL, SMLM_SLOT_NO_NUMBER);
 }

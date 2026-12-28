@@ -14,9 +14,9 @@
 
 ## Context and requirements
 
-The project owner has a T-Deck and no Matrix Portal S3 (27 December 2026; section 20), so this is the board on which section 33 is first seen. Which T-Deck it is was not said. The owner's answers of the same day: SMLMicro's firmware may replace the delivered one; the radio is for the United States; there is no second board with such a radio for now.
+The project owner has a T-Deck Plus and no Matrix Portal S3 (section 20), so this is the board on which section 33 is first seen. The owner's answers: SMLMicro's firmware may replace the delivered one; the radio is for the United States; there is no second board with such a radio for now.
 
-**Evidence, and its limit.** Nothing here was seen on a board. The pads and parts are read from the maker's schematic of 1 June 2023, its table of pins, its examples and the source of the keyboard's firmware [H96]; the chip's pads at a reset from its data sheet and manual [H10; H60]; the module's flash voltage from the module's data sheet [H101]; the rule for a sender in the United States from its text [H99]. Unread: the data sheets of the radio chip and its module, which their publishers' pages do not give to a plain request, and those of the trackball's sensors, the touch panel and the sound parts (tracker `tdeck_parts_unread`). What rests on those says so.
+**Evidence, and its limit.** What this section claims was not seen on a board; the few things that the owner's board has shown are in tracker `tdeck_first_run`. The pads and parts are read from the maker's schematic of 1 June 2023, its table of pins, its examples and the source of the keyboard's firmware [H96]; the chip's pads at a reset from its data sheet and manual [H10; H60]; the module's flash voltage from the module's data sheet [H101]; the rule for a sender in the United States from its text [H99]. Unread: the data sheets of the radio chip and its module, which their publishers' pages do not give to a plain request, and those of the trackball's sensors, the touch panel and the sound parts (tracker `tdeck_parts_unread`). What rests on those says so.
 
 **Requirements.** A person with this board types on it and sees the keys on the computer, reads the trackball and the battery, and hears a packet by radio, each with a program of some ten lines and no C. Nothing that a program does keeps `smlm` from the board (section 33). Nothing replaces what the board is delivered with before a copy exists that puts it back.
 
@@ -32,7 +32,7 @@ Over USB nothing tells the three apart: each shows the chip's own USB device, an
 
 The chip is in a module, an ESP32-S3-WROOM-1, with 16 MB of flash and 8 MB of RAM outside the chip [H96, `schematic/schematic.pdf`; `boards/T-Deck.json`]. That RAM takes pads 35 to 37 and is not used (section 33). The USB socket is wired straight to the chip's two USB pads, so the console and the two lines of section 33 are this board's as they stand. A button, RST, is on the chip's enable pad. A slide switch joins the cell or the USB supply to the board's supply, from which a converter makes the chip's 3.3 V. The board has no light that a program can set.
 
-`spec/slot` and the installation take from this board a flash of 16 MB and the mode in which the ROM reads it. The mode is read from the ROM's own report on the first day, since the maker's command line and the maker's board file state different ones [H96, `firmware/README.MD:68`; `boards/T-Deck.json`].
+`spec/slot` and the installation take from this board a flash of 16 MB and the mode in which the ROM reads it. The maker's command line and the maker's board file state different modes [H96, `firmware/README.MD:68`; `boards/T-Deck.json`], so the row has the one with address and data on two lines, which a part with four lines reads in as well.
 
 ### The parts' supply
 
@@ -54,9 +54,11 @@ One transistor switches two supplies at once [H96, the schematic, Q7, Q4 and Q6]
 - the radio's select has its pad's pull, until the bus's driver takes the pad;
 - no pad of either bus has been configured or moved.
 
+Zephyr's driver of the pads turns an output on before it sets its level, so a select is low for a moment as it is driven, in a time in which no clock moves (tracker `esp32_s3_output_before_its_level`).
+
 Its order follows two rules. A pad is driven high only toward a part that has supply, since a pad that is driven into a part without supply feeds that part through its input; so the card's select waits for the settling time. And a bus is configured only after the parts have supply, which holds because the engine configures devices, and the engine does not exist until the start has returned.
 
-**No entry of the table names pad 10.** A pad that a program held would be a pin with one holder (section 13), which the keyboard's program and the radio's would both need, and whose order against a bus's configuration every program would have to get right. With the start none of that can be written. Its cost is the parts' current whenever the board is on, unmeasured; the chip never sleeps on this port (section 33), so the saving that the switch was made for is not taken in any case.
+**No entry of the table names pad 10**: the table has the firmware's pads as a unit of the firmware's, whose pads no program is given (section 13). A pad that a program held would be a pin with one holder (section 13), which the keyboard's program and the radio's would both need, and whose order against a bus's configuration every program would have to get right. With the start none of that can be written. Its cost is the parts' current whenever the board is on, unmeasured; the chip never sleeps on this port (section 33), so the saving that the switch was made for is not taken in any case.
 
 **What the start does not reach.** From the moment that power comes up or the chip is reset until the start runs, the pads are as the chip's reset leaves them: the selects of the radio and the screen have no pull, each with a low glitch of some 60 microseconds while power comes up [H10, tables 2-1 and 2-2], and the parts may have supply through `TP_EN`. A select can be low in that time. No clock moves then, so no part is given a whole command, and `Lora.start` resets the radio by its own line before its first command. What the board does in that time is a case of the first day and no claim here.
 
@@ -254,7 +256,7 @@ The board comes with a firmware of its maker's at the start of flash: a factory 
 
 The copy stays on the owner's computer and is private: it holds whatever the delivered software stored, settings and a mesh program's identity and keys among them. It goes into no repository and no record; a record states its length and its digest.
 
-**The second part writes** (plan E1.9b), and begins only when the board is a plain T-Deck or a Plus, the way into the loader has worked each time, and the copy exists. Its first write is the board's own copy, written back and read again, which proves the way back before anything else is written. Then come the port's two lines against firmwares that run, hang and halt, the watchdog, the time that the ROM takes to write, and what each reset does to the parts' supply. The installation follows it (plan E1.10).
+**The second part writes** (plan E1.9b), and begins only when the board is a plain T-Deck or a Plus, the way into the loader has worked each time, and the copy exists. Its first write is the board's own copy, written back and read again, which proves the way back before anything else is written. Then come the port's two lines against firmwares that run, hang and halt, the watchdog, the time that the ROM takes to write, and what each reset does to the parts' supply. The installation follows it (plan E1.10b).
 
 **The way back** is Espressif's tool through the ROM's loader, by hand, since `smlm` has no command that copies a flash (section 33). No write of flash removes that loader.
 
