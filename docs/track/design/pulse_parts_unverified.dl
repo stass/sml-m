@@ -25,11 +25,13 @@ item(id: :pulse_parts_unverified, title: "Facts of the pulse parts that rest on 
     sheet draws none, and neither it nor that of the later part, which runs from 3.3 V,
     states the echo's voltage or current, whether the trigger has a resistor up to the supply,
     which at 5 V would reach the board's pad, or a mark that tells the two parts apart. The
-    guide's page (docs/language/distance.md) says so and has a part that nobody knows wired
-    to 3.3 V first; that a part for 5 V gives no more than 3.3 V there is
-    likely by its one supply and not measured. The pad's level
-    with the echo unplugged, at rest and driven, and the trigger's before a program drives it
-    are recorded with the first distance, in W3.5.
+    guide's page (docs/language/distance.md) says so and has every part wired to 3.3 V and
+    none to 5 V; that the echo then gives no more than 3.3 V is inferred from the supply being
+    the part's only one, and not measured. Some older parts are said, without a source, to
+    carry a driver chip that makes higher voltages for the sounder. So the echo's voltage
+    with Vcc at 3.3 V is measured, on an old and a new part, with the first real part. The
+    pad's level with the echo unplugged, at rest and driven, and the trigger's before a
+    program drives it are recorded with the first distance, in W3.5.
     Each is settled by plan row W3.8, where each sensor's times on a board are recorded
     beside its sheet's, and W3.5 for the echo; what stays open is said on the part's page.
     An HX711 may fit the kind, its clock on the trigger and its data on the line; nobody

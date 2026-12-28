@@ -85,7 +85,7 @@ M0 in progress (repo + skeletons). Today:
   pads = entries behind all others (`add_pads`), whatever pins the project file names. `hcsr04`: every
   outcome's distance = `device_apps/library_hcsr04.sml`, its seeds + the 60 ms in front of each pulse
   (`rests_before?`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
-  page `docs/language/distance.md` (divider, levels, what no sheet states). RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
+  page `docs/language/distance.md` (3.3 V wiring only, what no sheet states). RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
   RP2350), never the color LEDs' PIO0. RP2040's recorder = `rp2/recorder.c`
   (`recorder.h`: `configure`, `start` of a turn, `end` from the handler `smlm_rp2_recorder_irq`; chip under it =
   `recorder_block.h`; 22 of 32 places), in no firmware but its board tests
