@@ -30,7 +30,11 @@ static struct {
 	uint32_t		 left;
 } transfer;
 
-/* Whom the bytes that arrive are for, from the reader's configuration on. */
+/*
+ * Whom the bytes that arrive are for, from the reader's configuration on.  Once the
+ * port's quiesce has shut the receiver off nothing follows it, and the next
+ * configuration writes it before it lets the receiver's interrupt in.
+ */
 static smlm_serial_reader_t *listener;
 
 /* Lets the interrupt of a line in at the core, or keeps it out. */
@@ -176,20 +180,18 @@ static const smlm_serial_uart_t uart1 = { .listen = line_listen,
 	.start = line_start, .stop = line_stop,
 	.lock = smlm_an547_mask, .unlock = smlm_an547_unmask };
 
-static uint8_t reader_room[SMLM_AN547_SERIAL_ROOM];
-static uint8_t writer_room[SMLM_AN547_SERIAL_ROOM];
 static smlm_ready_t ready[SMLM_AN547_ENTRIES];
-static smlm_serial_reader_t reader = { .uart = &uart1, .bytes = reader_room,
-	.ready = &ready[SMLM_AN547_SERIAL_READER], .size = sizeof(reader_room) };
-static smlm_serial_writer_t writer = { .uart = &uart1, .bytes = writer_room,
-	.ready = &ready[SMLM_AN547_SERIAL_WRITER], .size = sizeof(writer_room) };
+static const smlm_serial_half_t half = { .uart = &uart1,
+	.size = SMLM_AN547_SERIAL_ROOM };
 
 static const smlm_device_t entries[SMLM_AN547_ENTRIES] = {
 	[SMLM_AN547_SERIAL_READER] = {
 	    .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Stream_reader],
 	    .calls = smlm_serial_reader_calls, .scopes = smlm_serial_reader_scopes,
 	    .reset = smlm_serial_reader_reset,
-	    .configure = smlm_serial_reader_configure, .state = &reader,
+	    .configure = smlm_serial_reader_configure,
+	    .state = (void *)(uintptr_t)&half,
+	    .storage = SMLM_SERIAL_STORAGE(reader, SMLM_AN547_SERIAL_ROOM),
 	    .ready = &ready[SMLM_AN547_SERIAL_READER], .name = "UART1",
 	    .ends = smlm_serial_reader_ends,
 	    .end_count = SMLM_KINDS_ENDS_Stream_reader, .places = 1 },
@@ -197,7 +199,9 @@ static const smlm_device_t entries[SMLM_AN547_ENTRIES] = {
 	    .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Stream_writer],
 	    .calls = smlm_serial_writer_calls, .scopes = smlm_serial_writer_scopes,
 	    .reset = smlm_serial_writer_reset,
-	    .configure = smlm_serial_writer_configure, .state = &writer,
+	    .configure = smlm_serial_writer_configure,
+	    .state = (void *)(uintptr_t)&half,
+	    .storage = SMLM_SERIAL_STORAGE(writer, SMLM_AN547_SERIAL_ROOM),
 	    .ready = &ready[SMLM_AN547_SERIAL_WRITER], .name = "UART1",
 	    .ends = smlm_serial_writer_ends,
 	    .end_count = SMLM_KINDS_ENDS_Stream_writer, .places = 1 } };

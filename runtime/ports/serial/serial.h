@@ -7,8 +7,9 @@
 /*
  * A serial line on every port: the one driver of the kinds Stream.reader and
  * Stream.writer over a UART, whose two halves they are.  A port adds the
- * registers, as a smlm_serial_uart_t, and hands each half's struct below to an
- * entry of its board's table as the state.
+ * registers, as a smlm_serial_uart_t, and names them with the bytes of a room in the
+ * state of each half's entry, a smlm_serial_half_t.  The entry's storage is
+ * SMLM_SERIAL_STORAGE of the half, its struct below with the room behind it.
  *
  * A reader has one room, whose bytes are those that arrived and were not yet
  * taken, from its start on.  A byte is copied once, from the UART into the room,
@@ -40,9 +41,19 @@
 typedef struct smlm_serial_uart smlm_serial_uart_t;
 
 /*
- * A line's reader.  A board states the first group, and leaves the rest
- * cleared; size is the reassembly bound that Stream.room answers.
+ * An entry's own state.  size is the bytes of the half's room: of a reader the
+ * reassembly bound that Stream.room answers, of a writer the most that one send
+ * writes.
  */
+typedef struct smlm_serial_half {
+	const smlm_serial_uart_t *uart;
+	uint32_t	 size;
+} smlm_serial_half_t;
+
+#define	SMLM_SERIAL_STORAGE(half, size)					\
+	{ .fixed = sizeof(smlm_serial_##half##_t) + (size) }
+
+/* A line's reader, whose configuration writes the first group. */
 typedef struct smlm_serial_reader {
 	const smlm_serial_uart_t *uart;
 	uint8_t		*bytes;
@@ -55,7 +66,7 @@ typedef struct smlm_serial_reader {
 	uint32_t	 lent;		/* bytes that a take was lent, or 0 */
 } smlm_serial_reader_t;
 
-/* A line's writer, by the same terms; size is the most that one send writes. */
+/* A line's writer, by the same terms. */
 typedef struct smlm_serial_writer {
 	const smlm_serial_uart_t *uart;
 	uint8_t		*bytes;

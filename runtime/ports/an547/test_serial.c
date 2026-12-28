@@ -116,13 +116,21 @@ other_end_takes(void)
 
 /* ------------------------------------------- the cases of every stream */
 
+/* The storage of each half's place, as an engine would reserve it. */
+static struct {
+	smlm_serial_reader_t	half;
+	uint8_t			room[SMLM_AN547_SERIAL_ROOM];
+} reader_place;
+static struct {
+	smlm_serial_writer_t	half;
+	uint8_t			room[SMLM_AN547_SERIAL_ROOM];
+} writer_place;
+
 /* The bytes that the reader has been handed and no take has passed. */
 static uint32_t
 handed(void)
 {
-	const smlm_serial_reader_t *reader = ENTRY(READER)->state;
-
-	return (reader->have + reader->lost);
+	return (reader_place.half.have + reader_place.half.lost);
 }
 
 static void
@@ -157,7 +165,9 @@ cable_renew_reader(void *hardware, uint32_t end)
 	const smlm_device_t *entry = ENTRY(READER);
 
 	(void)hardware;
-	entry->configure(entry->state, NULL, NULL, NULL, NULL, end);
+	reader_place = (typeof(reader_place)){ 0 };
+	entry->configure(entry->state, entry->ready, &reader_place, NULL, NULL,
+	    end);
 }
 
 /* The byte that the UART had of a transfer has left already. */
@@ -169,7 +179,9 @@ cable_renew_writer(void *hardware, uint32_t end)
 	(void)hardware;
 	if (!smlm_an547_serial_quiet())
 		(void)other_end_takes();
-	entry->configure(entry->state, NULL, NULL, NULL, NULL, end);
+	writer_place = (typeof(writer_place)){ 0 };
+	entry->configure(entry->state, entry->ready, &writer_place, NULL, NULL,
+	    end);
 }
 
 /* What a reset leaves, the UART does as its bytes go out. */
@@ -199,9 +211,11 @@ static bool
 test_cases(void)
 {
 	const smlm_stream_t reader = { .device = ENTRY(READER),
+	    .state = &reader_place,
 	    .room = SMLM_AN547_SERIAL_ROOM, .renew = cable_renew_reader,
 	    .settle = cable_settle, .arrive = cable_arrive };
 	const smlm_stream_t writer = { .device = ENTRY(WRITER),
+	    .state = &writer_place,
 	    .room = SMLM_AN547_SERIAL_ROOM, .renew = cable_renew_writer,
 	    .settle = cable_settle, .send = cable_send };
 
@@ -218,7 +232,7 @@ test_cases(void)
 static bool
 heard(uint8_t byte)
 {
-	const smlm_serial_reader_t *reader = ENTRY(READER)->state;
+	const smlm_serial_reader_t *reader = &reader_place.half;
 
 	return (reader->have > 0 && reader->bytes[reader->have - 1] == byte);
 }
@@ -344,21 +358,36 @@ given_up(smlm_engine_t *engine)
 	return (true);
 }
 
+/* What the arenas of an engine that was given up are overwritten with. */
+enum { LEFT = 0xa5 };
+
+/*
+ * An engine of the program, in arenas of its own beside those of the other, which
+ * talks and is given up; behind that its arenas are overwritten.
+ */
 static bool
-test_program(void)
+engine_in_turn(uint32_t turn, smlm_arena_t arenas[2])
 {
 	const smlm_config_t config = { .apps = 1, .normal_bytes = APP_BYTES,
 	    .kinds = smlm_kinds_table, .kind_count = SMLM_KINDS_COUNT,
 	    .board = &smlm_an547_board };
 	const smlm_policy_t policy = { .entry_count = SMLM_EVERY_ENTRY };
+	const size_t fast = smlm_required(&config, SMLM_MEMORY_FAST);
+	const size_t normal = smlm_required(&config, SMLM_MEMORY_NORMAL);
+	const smlm_an547_arena_t place = smlm_an547_arenas();
 	smlm_engine_t *engine;
 	smlm_err err;
 
-	running = "program";
-	smlm_an547_quiesce();
-	engine = test_engine(&config);
-	if (engine == NULL)
-		return (false);
+	arenas[0] = (smlm_arena_t){ (uint8_t *)place.fast + turn * fast, fast,
+	    SMLM_MEMORY_FAST };
+	arenas[1] = (smlm_arena_t){ (uint8_t *)place.normal + turn * normal,
+	    normal, SMLM_MEMORY_NORMAL };
+	if ((turn + 1) * fast > place.fast_bytes ||
+	    (turn + 1) * normal > place.normal_bytes)
+		return (test_fail(running, "no arenas for the turn", turn));
+	err = smlm_an547_init(&engine, arenas, 2, &config);
+	if (err != SMLM_OK)
+		return (test_fail(running, "smlm_an547_init", (uint32_t)err));
 	err = smlm_load(engine, &(smlm_image_t){ .bytes = echo,
 	    .size = sizeof(echo) }, &policy, NULL);
 	if (err != SMLM_OK)
@@ -368,8 +397,30 @@ test_program(void)
 		return (test_fail(running, "smlm_start", (uint32_t)err));
 	if (!talks(engine) || !given_up(engine))
 		return (false);
-	/* The machine is as quiet as another engine asks. */
-	return (test_engine(&config) != NULL && test_report(running, true));
+	for (uint32_t i = 0; i < 2; i++)
+		__builtin_memset(arenas[i].base, LEFT, arenas[i].bytes);
+	return (true);
+}
+
+/* Nothing of an engine that was given up writes its arenas while the next runs. */
+static bool
+test_program(void)
+{
+	smlm_arena_t arenas[2][2];
+
+	running = "program";
+	smlm_an547_quiesce();
+	for (uint32_t turn = 0; turn < 2; turn++)
+		if (!engine_in_turn(turn, arenas[turn]))
+			return (false);
+	for (uint32_t i = 0; i < 2; i++) {
+		const uint8_t *const left = arenas[0][i].base;
+
+		for (size_t at = 0; at < arenas[0][i].bytes; at++)
+			if (left[at] != LEFT)
+				return (test_fail(running, "an arena written at", at));
+	}
+	return (test_report(running, true));
 }
 
 int

@@ -38,6 +38,7 @@ enum { STREAM_CLOSES = 1, STREAM_FAILS = 2 };
  */
 struct smlm_stream {
 	const smlm_device_t	*device;
+	void			*state;	/* what its functions are handed */
 	void			*hardware;
 	uint32_t		 room;
 	uint32_t		 stops;		/* STREAM_ bits */

@@ -4248,7 +4248,8 @@ Run from repo root.
 * **A serial line** (a UART's reader + writer): `runtime/ports/serial/serial.{h,c}`, one
   driver for every port, over a `smlm_serial_uart_t` (`listen`, `discard`,
   `open`, `start`, `stop`, `lock`, `unlock`); handlers report by `smlm_serial_arrived` / `_missed` / `_sent`, one
-  `_sent` per `start`. Host: `runtime/test/serial_line.c` (`test_serial_line`, seeds
+  `_sent` per `start`. An entry: state = a `smlm_serial_half_t` (the UART, the room's bytes), storage =
+  `SMLM_SERIAL_STORAGE(reader or writer, room)` = the half's struct + its room. Host: `runtime/test/serial_line.c` (`test_serial_line`, seeds
   `SMLM_SERIAL_SEED`). New port: copy `ports/an547/serial.c` + `test_serial.c`
   (`qemu_an547_serial`: UART1 cabled to UART2, `qemu_run.rb --cable`; a case decides
   when a byte leaves -> its NVIC line opened for one interrupt at a time; the program

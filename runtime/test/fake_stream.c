@@ -493,6 +493,7 @@ fake_stream(uint32_t which, uint32_t room, uint32_t manner)
 	streams[which].capacity = room;
 	streams[which].manner = manner;
 	return ((smlm_stream_t){ .device = &fake_devices[which],
+	    .state = &streams[which],
 	    .hardware = &streams[which], .room = room,
 	    .stops = STREAM_CLOSES | STREAM_FAILS, .waits = reads && manner != FAKE_LOSES,
 	    .renew = renew, .settle = settle, .stop = stop,

@@ -93,7 +93,7 @@ can_stop(const smlm_stream_t *s, uint32_t way)
 static void
 reset(const smlm_stream_t *s, uint32_t end)
 {
-	s->device->reset(s->device->state, end);
+	s->device->reset(s->state, end);
 }
 
 /* The next bytes of the stream arrive, from *at on, which moves behind them. */
@@ -120,7 +120,7 @@ open(const smlm_stream_t *s, uint32_t operation)
 {
 	opened_t opened = { .status = 0 };
 	const uint64_t words = s->device->scopes[operation].open(
-	    s->device->state, 0, 0, 0, &opened.lent);
+	    s->state, 0, 0, 0, &opened.lent);
 
 	opened.status = (uint32_t)words;
 	opened.carried = (uint32_t)(words >> 32);
@@ -130,7 +130,7 @@ open(const smlm_stream_t *s, uint32_t operation)
 static void
 use(const smlm_stream_t *s, uint32_t count)
 {
-	s->device->scopes[TAKE].close(s->device->state, count);
+	s->device->scopes[TAKE].close(s->state, count);
 }
 
 /* A take that is lent just count bytes, those from at on, and uses used. */
@@ -162,7 +162,7 @@ declines(const smlm_stream_t *s, uint32_t status, uint32_t carried)
 static uint32_t
 answers_room(const smlm_stream_t *s)
 {
-	REQUIRE((uint32_t)s->device->calls[ROOM](s->device->state, 0, 0, 0) ==
+	REQUIRE((uint32_t)s->device->calls[ROOM](s->state, 0, 0, 0) ==
 	    s->room);
 	return (0);
 }
@@ -716,9 +716,9 @@ sends(const smlm_stream_t *s, uint32_t at, uint32_t count, uint32_t *room,
 	for (uint32_t i = 0; i < count && i < o.lent.length; i++)
 		o.lent.room[i] = byte_at(at + i);
 	if (*accepted)
-		send->close(s->device->state, count);
+		send->close(s->state, count);
 	else
-		send->discard(s->device->state);
+		send->discard(s->state);
 	return (0);
 }
 
@@ -840,7 +840,7 @@ lent_once(const smlm_stream_t *s, uint32_t seed)
 	PASS(busy(s));
 	for (uint32_t i = 0; i < s->room; i++)
 		o.lent.room[i] = 0xEE;
-	s->device->scopes[SEND].discard(s->device->state);
+	s->device->scopes[SEND].discard(s->state);
 	REQUIRE(!signaled(s));
 	PASS(accepts(s, 0, 2, 0));
 	PASS(went_out(s, 0, 2));
@@ -914,9 +914,9 @@ writer_stops_while_lent(const smlm_stream_t *s, uint32_t seed)
 		REQUIRE(signaled(s));
 		o.lent.room[0] = 0xEE;
 		if (i % 2 == 0)
-			send->close(s->device->state, 1);
+			send->close(s->state, 1);
 		else
-			send->discard(s->device->state);
+			send->discard(s->state);
 		(void)signaled(s);
 		PASS(sends_nothing_more(s, writer_stops[i / 2]));
 	}

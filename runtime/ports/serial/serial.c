@@ -186,19 +186,21 @@ smlm_serial_reader_reset(void *state, uint32_t end)
 	r->uart->unlock(before);
 }
 
-/* What a reader of an engine before this one held is nobody's. */
+/* The storage is zero, so the room is empty. */
 void
 smlm_serial_reader_configure(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	smlm_serial_reader_t *r = state;
+	const smlm_serial_half_t *half = state;
+	smlm_serial_reader_t *r = storage;
 
-	(void)ready;
-	(void)storage;
 	(void)parameters;
 	(void)strings;
 	(void)end;
-	r->have = r->run = r->lost = r->lent = 0;
+	r->uart = half->uart;
+	r->bytes = (uint8_t *)&r[1];
+	r->ready = ready;
+	r->size = half->size;
 	r->uart->listen(r);
 }
 
@@ -309,20 +311,21 @@ smlm_serial_writer_reset(void *state, uint32_t end)
 	w->uart->unlock(before);
 }
 
-/* What a writer of an engine before this one still had is not sent. */
+/* The storage is zero, so nothing is accepted and nothing runs. */
 void
 smlm_serial_writer_configure(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	smlm_serial_writer_t *w = state;
+	const smlm_serial_half_t *half = state;
+	smlm_serial_writer_t *w = storage;
 
-	(void)ready;
-	(void)storage;
 	(void)parameters;
 	(void)strings;
 	(void)end;
-	w->accepted = w->gone = w->running = 0;
-	w->lent = w->ended = false;
+	w->uart = half->uart;
+	w->bytes = (uint8_t *)&w[1];
+	w->ready = ready;
+	w->size = half->size;
 	w->uart->open(w);
 }
 

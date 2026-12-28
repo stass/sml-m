@@ -36,8 +36,6 @@ enum {
 /* The bytes that the UART has beyond its driver's reach once a transfer runs. */
 enum { AHEAD = 3 };
 
-static uint8_t reader_room[STREAM_ROOM_MOST];
-static uint8_t writer_room[STREAM_ROOM_MOST];
 static smlm_ready_t reader_ready;
 static smlm_ready_t writer_ready;
 
@@ -127,20 +125,30 @@ static const smlm_serial_uart_t functions = { .listen = listen,
 	.discard = discard, .open = open_line, .start = start, .stop = stop, .lock = lock,
 	.unlock = unlock };
 
-static smlm_serial_reader_t reader = { .uart = &functions,
-	.bytes = reader_room, .ready = &reader_ready };
-static smlm_serial_writer_t writer = { .uart = &functions,
-	.bytes = writer_room, .ready = &writer_ready };
+/* The state of the two entries, with the bytes of a room that a test sets. */
+static smlm_serial_half_t half = { .uart = &functions };
+
+/* The storage of each half's place, with the most room. */
+static struct {
+	smlm_serial_reader_t	half;
+	uint8_t			room[STREAM_ROOM_MOST];
+} reader_place;
+static struct {
+	smlm_serial_writer_t	half;
+	uint8_t			room[STREAM_ROOM_MOST];
+} writer_place;
+static smlm_serial_reader_t *const reader = &reader_place.half;
+static smlm_serial_writer_t *const writer = &writer_place.half;
 
 static const smlm_device_t reader_device = {
 	.calls = smlm_serial_reader_calls, .scopes = smlm_serial_reader_scopes,
 	.reset = smlm_serial_reader_reset,
-	.configure = smlm_serial_reader_configure, .state = &reader,
+	.configure = smlm_serial_reader_configure, .state = &half,
 	.ready = &reader_ready };
 static const smlm_device_t writer_device = {
 	.calls = smlm_serial_writer_calls, .scopes = smlm_serial_writer_scopes,
 	.reset = smlm_serial_writer_reset,
-	.configure = smlm_serial_writer_configure, .state = &writer,
+	.configure = smlm_serial_writer_configure, .state = &half,
 	.ready = &writer_ready };
 
 /* Up to most bytes leave the UART, whose driver is told of a transfer's end. */
@@ -153,7 +161,7 @@ send(void *hardware, uint8_t *bytes, uint32_t most)
 	while (count < most && uart.left > 0) {
 		bytes[count++] = *uart.next++;
 		if (--uart.left == 0)
-			smlm_serial_sent(&writer);
+			smlm_serial_sent(writer);
 	}
 	return (count);
 }
@@ -165,8 +173,9 @@ renew_reader(void *hardware, uint32_t end)
 {
 	(void)hardware;
 	reader_ready.signaled = 0;
-	reader_device.configure(reader_device.state, NULL, NULL, NULL, NULL,
-	    end);
+	memset(&reader_place, 0, sizeof(reader_place));
+	reader_device.configure(reader_device.state, reader_device.ready,
+	    &reader_place, NULL, NULL, end);
 }
 
 static void
@@ -174,15 +183,16 @@ renew_writer(void *hardware, uint32_t end)
 {
 	(void)hardware;
 	writer_ready.signaled = 0;
-	writer_device.configure(writer_device.state, NULL, NULL, NULL, NULL,
-	    end);
+	memset(&writer_place, 0, sizeof(writer_place));
+	writer_device.configure(writer_device.state, writer_device.ready,
+	    &writer_place, NULL, NULL, end);
 }
 
 static void
 arrive(void *hardware, const uint8_t *bytes, uint32_t count)
 {
 	(void)hardware;
-	smlm_serial_arrived(&reader, bytes, count);
+	smlm_serial_arrived(reader, bytes, count);
 }
 
 /* What a reset leaves, the UART does as its bytes go out. */
@@ -214,8 +224,9 @@ static void
 test_reader_cases(smlm_unit_t *unit)
 {
 	for (uint32_t i = 0; i < COUNT(rooms); i++) {
-		reader.size = rooms[i];
+		half.size = rooms[i];
 		run_cases(unit, &(smlm_stream_t){ .device = &reader_device,
+		    .state = reader,
 		    .room = rooms[i], .renew = renew_reader, .settle = settle,
 		    .arrive = arrive }, smlm_reader_cases, SMLM_READER_CASES);
 	}
@@ -225,8 +236,9 @@ static void
 test_writer_cases(smlm_unit_t *unit)
 {
 	for (uint32_t i = 0; i < COUNT(rooms); i++) {
-		writer.size = rooms[i];
+		half.size = rooms[i];
 		run_cases(unit, &(smlm_stream_t){ .device = &writer_device,
+		    .state = writer,
 		    .room = rooms[i], .renew = renew_writer, .settle = settle,
 		    .send = send }, smlm_writer_cases, SMLM_WRITER_CASES);
 	}
@@ -244,9 +256,11 @@ byte_at(uint32_t at)
 static uint32_t
 open(const smlm_device_t *device, uint32_t operation, smlm_lent_t *lent)
 {
+	void *const state = device == &reader_device ? (void *)reader :
+	    (void *)writer;
+
 	*lent = (smlm_lent_t){ 0 };
-	return ((uint32_t)device->scopes[operation].open(device->state, 0, 0, 0,
-	    lent));
+	return ((uint32_t)device->scopes[operation].open(state, 0, 0, 0, lent));
 }
 
 static void
@@ -254,7 +268,7 @@ begin(uint32_t size)
 {
 	uart.interrupt = NULL;
 	uart.starts = 0;
-	reader.size = writer.size = size;
+	half.size = size;
 	renew_reader(NULL, SMLM_KINDS_END_Stream_reader_drop);
 	renew_writer(NULL, DRAIN);
 }
@@ -264,7 +278,7 @@ static uint32_t
 told_loss(void)
 {
 	smlm_lent_t lent;
-	const uint64_t answer = reader_device.scopes[TAKE].open(&reader, 0, 0, 0,
+	const uint64_t answer = reader_device.scopes[TAKE].open(reader, 0, 0, 0,
 	    &lent);
 
 	return ((uint32_t)answer == LOST ? (uint32_t)(answer >> 32) : 0);
@@ -278,22 +292,22 @@ test_uart_loses(smlm_unit_t *unit)
 	smlm_lent_t lent;
 
 	begin(8);
-	smlm_serial_missed(&reader, 1);
+	smlm_serial_missed(reader, 1);
 	SMLM_CHECK_EQ(unit, reader_ready.signaled, 1);
-	smlm_serial_arrived(&reader, bytes, 2);
+	smlm_serial_arrived(reader, bytes, 2);
 	SMLM_CHECK_EQ(unit, told_loss(), 1);
-	smlm_serial_missed(&reader, 2);
-	smlm_serial_arrived(&reader, bytes + 2, 3);
+	smlm_serial_missed(reader, 2);
+	smlm_serial_arrived(reader, bytes + 2, 3);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), 0);
 	SMLM_CHECK_EQ(unit, lent.length, 2);
 	/* A second loss: the three bytes between the two join it. */
-	smlm_serial_missed(&reader, 4);
-	smlm_serial_arrived(&reader, bytes + 5, 1);
-	reader_device.scopes[TAKE].close(&reader, 2);
+	smlm_serial_missed(reader, 4);
+	smlm_serial_arrived(reader, bytes + 5, 1);
+	reader_device.scopes[TAKE].close(reader, 2);
 	SMLM_CHECK_EQ(unit, told_loss(), 2 + 3 + 4);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), 0);
 	SMLM_CHECK(unit, lent.length == 1 && lent.bytes[0] == bytes[5]);
-	reader_device.scopes[TAKE].close(&reader, 1);
+	reader_device.scopes[TAKE].close(reader, 1);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), EMPTY);
 }
 
@@ -306,13 +320,13 @@ test_uart_holds(smlm_unit_t *unit)
 
 	begin(8);
 	uart.waiting = 2;
-	reader_device.reset(&reader, SMLM_KINDS_END_Stream_reader_drop);
-	smlm_serial_arrived(&reader, bytes, uart.waiting);
+	reader_device.reset(reader, SMLM_KINDS_END_Stream_reader_drop);
+	smlm_serial_arrived(reader, bytes, uart.waiting);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), EMPTY);
-	smlm_serial_arrived(&reader, bytes + 2, 1);
+	smlm_serial_arrived(reader, bytes + 2, 1);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), 0);
 	SMLM_CHECK(unit, lent.length == 1 && lent.bytes[0] == 3);
-	reader_device.scopes[TAKE].close(&reader, 1);
+	reader_device.scopes[TAKE].close(reader, 1);
 }
 
 /* A count of lost bytes stays at the most that it can say. */
@@ -320,9 +334,9 @@ static void
 test_loss_at_most(smlm_unit_t *unit)
 {
 	begin(8);
-	smlm_serial_missed(&reader, UINT32_MAX - 1);
-	smlm_serial_missed(&reader, 1);
-	smlm_serial_missed(&reader, 2);
+	smlm_serial_missed(reader, UINT32_MAX - 1);
+	smlm_serial_missed(reader, 1);
+	smlm_serial_missed(reader, 2);
 	SMLM_CHECK_EQ(unit, told_loss(), UINT32_MAX);
 	SMLM_CHECK_EQ(unit, told_loss(), 0);
 }
@@ -351,12 +365,12 @@ bytes_come(void)
 
 	if (count > 0 && draw(8) == 0) {
 		come += count;
-		smlm_serial_missed(&reader, count);
+		smlm_serial_missed(reader, count);
 		return;
 	}
 	for (uint32_t i = 0; i < count; i++)
 		bytes[i] = byte_at(come++);
-	smlm_serial_arrived(&reader, bytes, count);
+	smlm_serial_arrived(reader, bytes, count);
 }
 
 /*
@@ -367,7 +381,7 @@ static void
 attempt(smlm_unit_t *unit, uint32_t *at, bool all)
 {
 	smlm_lent_t lent;
-	const uint64_t answer = reader_device.scopes[TAKE].open(&reader, 0, 0, 0,
+	const uint64_t answer = reader_device.scopes[TAKE].open(reader, 0, 0, 0,
 	    &lent);
 	uint32_t used;
 
@@ -375,14 +389,14 @@ attempt(smlm_unit_t *unit, uint32_t *at, bool all)
 		*at += (uint32_t)(answer >> 32);
 	if (answer != 0)
 		return;
-	SMLM_CHECK(unit, lent.bytes == reader_room && lent.length > 0);
+	SMLM_CHECK(unit, lent.bytes == reader_place.room && lent.length > 0);
 	interrupt_comes();
 	for (uint32_t i = 0; i < lent.length; i++)
 		SMLM_CHECK_EQ(unit, lent.bytes[i], byte_at(*at + i));
 	used = draw(4) == 0 ? 0 : draw(lent.length + 1);
 	if (all)
 		used = lent.length;
-	reader_device.scopes[TAKE].close(&reader, used);
+	reader_device.scopes[TAKE].close(reader, used);
 	*at += used;
 }
 
@@ -447,16 +461,16 @@ test_leaves_at_any_moment(smlm_unit_t *unit)
 				interrupt_comes();
 				continue;
 			}
-			SMLM_CHECK(unit, at != out || lent.length == writer.size);
+			SMLM_CHECK(unit, at != out || lent.length == writer->size);
 			count = draw(lent.length + 1);
 			for (uint32_t i = 0; i < count; i++)
 				lent.room[i] = byte_at(at + i);
 			interrupt_comes();
 			if (draw(4) == 0) {
-				writer_device.scopes[SEND].discard(&writer);
+				writer_device.scopes[SEND].discard(writer);
 				continue;
 			}
-			writer_device.scopes[SEND].close(&writer, count);
+			writer_device.scopes[SEND].close(writer, count);
 			at += count;
 		}
 		uart.interrupt = NULL;
@@ -466,7 +480,7 @@ test_leaves_at_any_moment(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, out_of_order, 0);
 		SMLM_CHECK_EQ(unit, uart.broken, 0);
 		SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), 0);
-		SMLM_CHECK_EQ(unit, lent.length, writer.size);
+		SMLM_CHECK_EQ(unit, lent.length, writer->size);
 	}
 }
 
@@ -484,21 +498,21 @@ test_sent_while_lent(smlm_unit_t *unit)
 	begin(8);
 	SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), 0);
 	memcpy(lent.room, "abc", 3);
-	scope->close(&writer, 3);
+	scope->close(writer, 3);
 	SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), 0);
 	SMLM_CHECK_EQ(unit, lent.length, 5);
 	memcpy(lent.room, "de", 2);
 	SMLM_CHECK_EQ(unit, send(NULL, bytes, 8), 3);
 	SMLM_CHECK_EQ(unit, writer_ready.signaled, 1);
-	scope->close(&writer, 2);
+	scope->close(writer, 2);
 	SMLM_CHECK_EQ(unit, send(NULL, bytes, 8), 2);
 	SMLM_CHECK(unit, memcmp(bytes, "de", 2) == 0);
 
 	SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), 0);
-	scope->close(&writer, 1);
+	scope->close(writer, 1);
 	SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), 0);
 	SMLM_CHECK_EQ(unit, send(NULL, bytes, 8), 1);
-	scope->discard(&writer);
+	scope->discard(writer);
 	SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), 0);
 	SMLM_CHECK_EQ(unit, lent.length, 8);
 }
@@ -537,33 +551,33 @@ test_copies(smlm_unit_t *unit)
 
 	begin(8);
 	(void)was_moved();
-	smlm_serial_arrived(&reader, bytes, 3);
+	smlm_serial_arrived(reader, bytes, 3);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), 0);
-	SMLM_CHECK(unit, lent.bytes == reader_room);
-	reader_device.scopes[TAKE].close(&reader, 3);
+	SMLM_CHECK(unit, lent.bytes == reader_place.room);
+	reader_device.scopes[TAKE].close(reader, 3);
 	SMLM_CHECK_EQ(unit, was_moved(), 0);
 	/* Two that the callback leaves and two that came meanwhile, once each. */
-	smlm_serial_arrived(&reader, bytes, 3);
+	smlm_serial_arrived(reader, bytes, 3);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), 0);
-	smlm_serial_arrived(&reader, bytes + 3, 2);
-	reader_device.scopes[TAKE].close(&reader, 1);
+	smlm_serial_arrived(reader, bytes + 3, 2);
+	reader_device.scopes[TAKE].close(reader, 1);
 	SMLM_CHECK_EQ(unit, was_moved(), 4);
-	SMLM_CHECK(unit, memcmp(reader_room, bytes + 1, 4) == 0);
+	SMLM_CHECK(unit, memcmp(reader_place.room, bytes + 1, 4) == 0);
 	SMLM_CHECK_EQ(unit, open(&reader_device, TAKE, &lent), 0);
-	reader_device.scopes[TAKE].close(&reader, 0);
+	reader_device.scopes[TAKE].close(reader, 0);
 	SMLM_CHECK_EQ(unit, was_moved(), 0);
 
 	for (uint32_t i = 0; i < 4; i++) {
 		SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), 0);
-		SMLM_CHECK(unit, lent.room == writer_room + 2 * i);
+		SMLM_CHECK(unit, lent.room == writer_place.room + 2 * i);
 		memset(lent.room, (int)i, 2);
-		scope->close(&writer, 2);
+		scope->close(writer, 2);
 	}
 	SMLM_CHECK_EQ(unit, open(&writer_device, SEND, &lent), BUSY);
-	SMLM_CHECK(unit, uart.next == writer_room && uart.left == 2);
+	SMLM_CHECK(unit, uart.next == writer_place.room && uart.left == 2);
 	SMLM_CHECK_EQ(unit, send(NULL, left, 2), 2);
 	SMLM_CHECK_EQ(unit, writer_ready.signaled, 0);
-	SMLM_CHECK(unit, uart.next == writer_room + 2 && uart.left == 6);
+	SMLM_CHECK(unit, uart.next == writer_place.room + 2 && uart.left == 6);
 	SMLM_CHECK_EQ(unit, send(NULL, left, 6), 6);
 	SMLM_CHECK_EQ(unit, writer_ready.signaled, 1);
 	SMLM_CHECK_EQ(unit, uart.starts, 2);
