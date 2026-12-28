@@ -1,0 +1,10 @@
+item(id: :uart_pad_dips_between_engines, title: "A serial line's sending pad goes low for a moment where the next engine takes it again", severity: :low) {
+  body(text: """
+    The first half that an engine configures puts the UART's old pads at rest
+    (runtime/ports/rp2/uart.c, free_pads), and a pad at rest has its pull-down on. A pad that
+    sends for this engine too is low from there until its own configuration claims it, which a
+    far end can take for a start bit and a byte. Read from the code, not measured; a power-up
+    does the same. The ready-made firmware makes one engine in a start and does not reach it.
+    Released with the pull-up on, the pad would stay at the level of a silent line.
+    """).
+}
