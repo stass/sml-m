@@ -726,7 +726,7 @@ test_escaped_path(smlm_unit_t *unit)
 	SMLM_CHECK(unit, run_tool(&w, args, true, &run));
 	SMLM_CHECK_EQ(unit, run.status, 2);
 	SMLM_CHECK(unit, strstr(run.err,
-	    "/a\\x1b[2J\\x0ab\\xe2\\x80\\xae\\xff\\\\c: ") != NULL);
+	    "/a\\x1b[2J\\nb\\xe2\\x80\\xae\\xff\\\\c: ") != NULL);
 	length = strlen(run.err);
 	SMLM_CHECK(unit, length > 0 && run.err[length - 1] == '\n');
 	for (i = 0; i + 1 < length; i++)
