@@ -7,9 +7,8 @@ time between the two into millimeters.
 **Buy one that runs from 3.3 V.** Its shop page or data sheet says "3.3V~5V" (one sheet calls
 it HC-SR04-33). Whichever you have, wire it to 3.3 V only, as [the wiring](#the-wiring) shows.
 
-**No board can run this yet, so do not wire a part yet.** Every board refuses the program
-today, since none has `PULSES`, which keeps the times of an echo. That says nothing about
-your part or your wires. Boards with an RP2040, such as the Pico, are to be the first.
+**Boards with an RP2040 or an RP2350 run this, such as the Pico and the Pico 2.** Nobody has yet
+tried it with a real part.
 
 ## The program
 
