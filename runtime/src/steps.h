@@ -4976,7 +4976,9 @@ collects_at(smlm_isa_opcode_t op)
  * the step, read from the phase alone, whatever the step finds.  Only a
  * collection point finds a collection pending, as the PC stays at the point
  * that began one until it ends, so no other step asks.  The seeded fault
- * SMLM_STEPS_SEED_PHASE_UNPAID finds none, so every step is priced by op.
+ * SMLM_STEPS_SEED_PHASE_UNPAID finds none, so every step is priced by op.  The
+ * seeded fault SMLM_STEPS_SEED_SAID_FREE_WHEN_FULL prices a text here, where both
+ * orders of a payment ask, by what the app's queue holds.
  */
 [[gnu::always_inline]] static inline bool
 phase_price(const smlm_hot_t *r, smlm_isa_opcode_t op, uint32_t *fuel)
@@ -4985,6 +4987,13 @@ phase_price(const smlm_hot_t *r, smlm_isa_opcode_t op, uint32_t *fuel)
 	smlm_sched_collector_step_info_t figures = { .fuel = 1 };
 	smlm_sched_collector_step_t phase;
 
+#ifdef SMLM_STEPS_SEED_SAID_FREE_WHEN_FULL
+	if (op == SMLM_ISA_OPCODE_LOG &&
+	    smlm_text_full(r->call->process->peers)) {
+		*fuel = 1;
+		return (true);
+	}
+#endif
 	if (collects_at(op) && collection_pending(r->call->objects) &&
 	    smlm_collection_phase(r->call->objects, &phase)) {
 		/* Every phase has its row: the enumeration is the rows. */
@@ -5085,8 +5094,7 @@ step_price(smlm_layout_t layout, const smlm_hot_t *r, smlm_isa_opcode_t op,
 /*
  * step_price() for an op whose price ignores its operands
  * (smlm_price_ignores_operands()), which are not read yet and so are not
- * asked for.  The seeded fault SMLM_STEPS_SEED_SAID_FREE_WHEN_FULL prices a text
- * by what the app's queue holds.
+ * asked for.
  */
 [[gnu::always_inline]] static inline uint32_t
 row_price(const smlm_hot_t *r, smlm_isa_opcode_t op)
@@ -5095,11 +5103,6 @@ row_price(const smlm_hot_t *r, smlm_isa_opcode_t op)
 
 	if (phase_price(r, op, &fuel))
 		return (fuel);
-#ifdef SMLM_STEPS_SEED_SAID_FREE_WHEN_FULL
-	if (op == SMLM_ISA_OPCODE_LOG &&
-	    smlm_text_full(r->call->process->peers))
-		return (1);
-#endif
 	return (smlm_row_cost(op));
 }
 
