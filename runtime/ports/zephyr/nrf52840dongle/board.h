@@ -33,6 +33,13 @@ enum {
 	SMLM_ZEPHYR_RESET_PAD = 0 * 32 + 19,
 };
 
+/* The SPI bus's pads: its clock, its data out and its data in. */
+enum {
+	SMLM_ZEPHYR_SPI_CLOCK = 0 * 32 + 13,
+	SMLM_ZEPHYR_SPI_OUT = 0 * 32 + 15,
+	SMLM_ZEPHYR_SPI_IN = 0 * 32 + 17,
+};
+
 /* The slowest and the fastest clock of the SPI bus, in hertz, both of which are made. */
 enum { SMLM_ZEPHYR_SPI_SLOWEST = 125000, SMLM_ZEPHYR_SPI_FASTEST = 8000000 };
 

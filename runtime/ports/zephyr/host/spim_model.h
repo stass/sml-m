@@ -35,6 +35,12 @@ bool		spim_model_interrupt(void);
 /* The time goes on, in nanoseconds. */
 void		spim_model_pass(uint64_t ns);
 
+/*
+ * From here on each look at the clock lets the wire, the handler or else the time go on.
+ * Looped, the bus's data in has what its data out has, and not what a part answers.
+ */
+void		spim_model_runs(bool looped);
+
 /* What the test may look at. */
 typedef struct spim_told {
 	bool		busy;		/* the handler is asked for, or the controller on */

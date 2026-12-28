@@ -20,6 +20,8 @@
 #include "serial_pads.h"
 #include "smlm_zephyr.h"
 #include "test_line_pad.h"
+#include "test_beacon.h"
+#include "test_says.h"
 
 enum {
 	TAKE = SMLM_KINDS_OPERATION_Stream_reader_take,
@@ -60,50 +62,6 @@ static struct {
 /* What has been sent and taken since the halves were configured. */
 static uint32_t sent, taken, wrong, lost;
 
-/* What went wrong in this run, which goes on behind it. */
-static uint32_t failures;
-
-/* ------------------------------------------------------------- what is said */
-
-static void
-say(const char *text)
-{
-	while (*text != '\0')
-		smlm_zephyr_put(*text++);
-}
-
-static void
-say_number(uint32_t number)
-{
-	char digits[10];
-	uint32_t count = 0;
-
-	do {
-		digits[count++] = (char)('0' + number % 10);
-		number /= 10;
-	} while (number > 0);
-	while (count > 0)
-		smlm_zephyr_put(digits[--count]);
-}
-
-static void
-say_value(const char *name, uint32_t value)
-{
-	say(name);
-	say(": ");
-	say_number(value);
-	say("\r\n");
-}
-
-static bool
-fail(const char *what, uint32_t value)
-{
-	failures++;
-	say("FAILED, ");
-	say_value(what, value);
-	return (false);
-}
-
 /* ------------------------------------------------------------------ the line */
 
 static uint32_t
@@ -129,7 +87,7 @@ falls_quiet(void)
 
 	while (!smlm_zephyr_line_quiet())
 		if (us_since(began) > 3000000)
-			return (fail("not quiet after three seconds", 0));
+			return (smlm_test_fail("not quiet after three seconds", 0));
 	return (true);
 }
 
@@ -236,28 +194,28 @@ test_speed(uint32_t baud)
 		(void)take();
 	}
 	take_all(baud);
-	say_number(baud);
-	say(" baud, 1280 bytes: taken ");
-	say_number(taken - lost);
-	say(", told as lost ");
-	say_number(lost);
-	say(", wrong ");
-	say_number(wrong);
-	say("\r\n");
+	smlm_test_say_number(baud);
+	smlm_test_say(" baud, 1280 bytes: taken ");
+	smlm_test_say_number(taken - lost);
+	smlm_test_say(", told as lost ");
+	smlm_test_say_number(lost);
+	smlm_test_say(", wrong ");
+	smlm_test_say_number(wrong);
+	smlm_test_say("\r\n");
 	if (sent < all)
-		(void)fail("the writer has no room, sent", sent);
+		(void)smlm_test_fail("the writer has no room, sent", sent);
 	if (taken != sent)
-		(void)fail("neither taken nor told as lost", sent - taken);
+		(void)smlm_test_fail("neither taken nor told as lost", sent - taken);
 	if (wrong > 0)
-		(void)fail("bytes that were not sent so", wrong);
+		(void)smlm_test_fail("bytes that were not sent so", wrong);
 	for (uint32_t b = 0; b < GUARD; b++)
 		if (reader.behind[b] != LEFT) {
-			(void)fail("written behind the ring, at", b);
+			(void)smlm_test_fail("written behind the ring, at", b);
 			break;
 		}
 #ifndef SMLM_ZEPHYR_LINE_RADIO
 	if (lost > 0)
-		(void)fail("bytes lost", lost);
+		(void)smlm_test_fail("bytes lost", lost);
 #endif
 }
 
@@ -284,13 +242,13 @@ test_clock(void)
 	(void)send(ROOM);
 	while (*signaled == 0)
 		if (us_since(began) > 10 * DUE_US) {
-			(void)fail("a transfer never told of", 0);
+			(void)smlm_test_fail("a transfer never told of", 0);
 			return;
 		}
 	us = us_since(began);
-	say_value("us of 256 bytes at 115200 baud, 22222 by the bits", us);
+	smlm_test_say_value("us of 256 bytes at 115200 baud, 22222 by the bits", us);
 	if (us < DUE_US - DUE_US / 100 || us > DUE_US + DUE_US / 50)
-		(void)fail("another time of a room", us);
+		(void)smlm_test_fail("another time of a room", us);
 }
 
 /* A writer's holder that ends and drops leaves the byte on the wire, or one more. */
@@ -305,9 +263,9 @@ test_dropped(void)
 	wait_us(5000);
 	smlm_serial_writer_reset(&writer, DROP);
 	take_all(BAUD);
-	say_value("bytes sent until a drop at 5 ms, 9600 baud", taken);
+	smlm_test_say_value("bytes sent until a drop at 5 ms, 9600 baud", taken);
 	if (taken < 4 || taken > 7 || lost > 0 || wrong > 0)
-		(void)fail("a drop leaves", taken);
+		(void)smlm_test_fail("a drop leaves", taken);
 }
 
 #ifndef SMLM_ZEPHYR_LINE_RADIO
@@ -323,17 +281,17 @@ test_damaged(void)
 
 	if (!configure(BAUD, false))
 		return;
-	say_value("the wire, while a start bit was sent by hand, 0 for low",
+	smlm_test_say_value("the wire, while a start bit was sent by hand, 0 for low",
 	    smlm_test_line_damage(PAD_OUT, PAD_IN, BAUD));
 	take_all(BAUD);
-	say_value("lost of two bytes and a damaged one, 3 if the chip counts it", lost);
+	smlm_test_say_value("lost of two bytes and a damaged one, 3 if the chip counts it", lost);
 	if (taken != lost || lost < 2 || lost > 3)
-		(void)fail("a damaged byte told otherwise, taken", taken);
+		(void)smlm_test_fail("a damaged byte told otherwise, taken", taken);
 	(void)smlm_test_line_damage(PAD_OUT, PAD_IN, BAUD);
 	take_all(BAUD);
-	say_value("and once more, behind the receiver's new start", lost);
+	smlm_test_say_value("and once more, behind the receiver's new start", lost);
 	if (taken != lost || lost < 4 || lost > 6)
-		(void)fail("the line behind a damaged byte, lost", lost);
+		(void)smlm_test_fail("the line behind a damaged byte, lost", lost);
 }
 #endif
 
@@ -350,14 +308,14 @@ test_given_up(void)
 	wait_us(3000);
 	smlm_zephyr_serial_quiesce();
 	if (smlm_zephyr_line_quiet())
-		(void)fail("quiet with a transfer", 0);
+		(void)smlm_test_fail("quiet with a transfer", 0);
 	if (!falls_quiet())
 		return;
 	__builtin_memset(&reader, LEFT, sizeof(reader));
 	wait_us(20000);
 	for (uint32_t i = 0; i < sizeof(reader); i++)
 		if (place[i] != LEFT) {
-			(void)fail("a place written at", i);
+			(void)smlm_test_fail("a place written at", i);
 			return;
 		}
 }
@@ -366,19 +324,19 @@ test_given_up(void)
 void
 smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
 {
-	(void)fail("a fatal error, by Zephyr's number", fault->reason);
+	(void)smlm_test_fail("a fatal error, by Zephyr's number", fault->reason);
 }
 
 void
 smlm_zephyr_main(void)
 {
-	smlm_test_line_radio();
+	smlm_test_beacon();
 	for (uint32_t run = 1;; run++) {
 		wait_us(3000000);
-		say("\r\nserial line, " SMLM_ZEPHYR_LINE_SAYS ", run ");
-		say_number(run);
-		say("\r\n");
-		failures = 0;
+		smlm_test_say("\r\nserial line, " SMLM_ZEPHYR_LINE_SAYS ", run ");
+		smlm_test_say_number(run);
+		smlm_test_say("\r\n");
+		smlm_test_failures = 0;
 		test_clock();
 		test_dropped();
 		test_given_up();
@@ -387,7 +345,7 @@ smlm_zephyr_main(void)
 #endif
 		test_speeds();
 		smlm_zephyr_serial_quiesce();
-		say(failures == 0 ? "serial line: PASSED\r\n" :
+		smlm_test_say(smlm_test_failures == 0 ? "serial line: PASSED\r\n" :
 		    "serial line: FAILED\r\n");
 	}
 }

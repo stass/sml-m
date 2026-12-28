@@ -30,12 +30,6 @@ enum { SMLM_ZEPHYR_SPI_TURN_MS = 1000 };
 static_assert(2 * SMLM_ZEPHYR_SPI_ROOM * 10 / (SMLM_ZEPHYR_SPI_SLOWEST / 1000) <
     SMLM_ZEPHYR_SPI_TURN_MS / 4, "a turn that is far from too old");
 
-/* The three pads of the bus. */
-typedef struct smlm_zephyr_spi_pads {
-	uint8_t	clock, out, in;
-} smlm_zephyr_spi_pads_t;
-extern const smlm_zephyr_spi_pads_t smlm_zephyr_spi_pads;
-
 extern smlm_bus_t	smlm_zephyr_spi_unit;
 extern smlm_ready_t	smlm_zephyr_spi_ready[SMLM_ZEPHYR_SPI_PARTS];
 void	smlm_zephyr_spi_attach(smlm_spi_part_t *part);
@@ -51,20 +45,11 @@ bool	smlm_zephyr_spi_quiet(void);
 enum { SMLM_ZEPHYR_SPI_SELECT_NOT_AT_ONCE = 1 };
 smlm_unit_check_t	smlm_zephyr_spi_check;
 
-/*
- * What makes of a board's three pads its bus: the pads, which stand once in its file; the
- * unit that has them; and the entry, in the unit in.
- */
+/* What makes a bus of the pads that the board's board.h names: its unit, and its entry. */
 #define	SMLM_ZEPHYR_SPI_UNIT						\
 	{ .pins = (const uint16_t[]){ SMLM_ZEPHYR_SPI_CLOCK,		\
 	    SMLM_ZEPHYR_SPI_OUT, SMLM_ZEPHYR_SPI_IN },			\
 	    .pin_count = 3, .check = smlm_zephyr_spi_check }
-#define	SMLM_ZEPHYR_SPI_PADS(clock_pad, out_pad, in_pad)		\
-	enum { SMLM_ZEPHYR_SPI_CLOCK = (clock_pad),			\
-	    SMLM_ZEPHYR_SPI_OUT = (out_pad),				\
-	    SMLM_ZEPHYR_SPI_IN = (in_pad) };				\
-	const smlm_zephyr_spi_pads_t smlm_zephyr_spi_pads = {		\
-	    .clock = (clock_pad), .out = (out_pad), .in = (in_pad) }
 #define	SMLM_ZEPHYR_SPI_ENTRY(in)					\
 	SMLM_SPI_ENTRY((in), "SPI", &smlm_zephyr_spi_unit,		\
 	    smlm_zephyr_spi_attach, SMLM_ZEPHYR_SPI_PARTS,		\

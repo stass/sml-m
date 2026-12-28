@@ -26,9 +26,7 @@
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
-/* The pads of the bus, its unit and its entry. */
-enum { CLOCK_PAD = 70, OUT_PAD = 72, IN_PAD = 73 };
-SMLM_ZEPHYR_SPI_PADS(CLOCK_PAD, OUT_PAD, IN_PAD);
+/* The bus's unit and its entry, on the pads of the board's board.h. */
 static const smlm_unit_t bus_unit = SMLM_ZEPHYR_SPI_UNIT;
 static const smlm_device_t entry[] = { SMLM_ZEPHYR_SPI_ENTRY(0) };
 

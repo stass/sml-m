@@ -1,6 +1,0 @@
-# The micro:bit V2's bus on its edge connector: selects on P16 and P2, the lamp a column of
-# the matrix or an LED on P0.
-[devices]
-first = { at = "SPI", select = "P16", rate = 8000000 }
-second = { at = "SPI", select = "P2", rate = 1000000, mode = 3 }
-lamp = { at = "P0", end = "hold" }

@@ -10,10 +10,6 @@
 #include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 
-#ifdef CONFIG_BT
-#include <zephyr/bluetooth/bluetooth.h>
-#endif
-
 #include "test_line_pad.h"
 
 static void
@@ -89,21 +85,4 @@ smlm_test_line_damage(uint32_t pad, uint32_t heard, uint32_t baud)
 	k_busy_wait(20 * bit_us);
 	listen(pad, NRF_GPIO_PIN_PULLUP);
 	return (level);
-}
-
-void
-smlm_test_line_radio(void)
-{
-#ifdef CONFIG_BT
-	static const struct bt_data advertisement[] = {
-		BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME,
-		    sizeof(CONFIG_BT_DEVICE_NAME) - 1),
-	};
-	const struct bt_le_adv_param every_20_ms = BT_LE_ADV_PARAM_INIT(
-	    BT_LE_ADV_OPT_USE_IDENTITY, 32, 32, NULL);
-
-	if (bt_enable(NULL) != 0 || bt_le_adv_start(&every_20_ms, advertisement,
-	    ARRAY_SIZE(advertisement), NULL, 0) != 0)
-		k_panic();
-#endif
 }

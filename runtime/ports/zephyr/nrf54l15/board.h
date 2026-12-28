@@ -49,6 +49,13 @@ enum {
 
 #define	SMLM_ZEPHYR_ANALOG_PAD_OF(input)	(SMLM_ZEPHYR_P1_12 + (input))
 
+/* The SPI bus's pads: its clock, its data out and its data in. */
+enum {
+	SMLM_ZEPHYR_SPI_CLOCK = 2 * 32 + 6,
+	SMLM_ZEPHYR_SPI_OUT = 2 * 32 + 8,
+	SMLM_ZEPHYR_SPI_IN = 2 * 32 + 9,
+};
+
 /* The slowest and the fastest clock of the SPI bus, in hertz, both of which are made. */
 enum { SMLM_ZEPHYR_SPI_SLOWEST = 126985, SMLM_ZEPHYR_SPI_FASTEST = 8000000 };
 

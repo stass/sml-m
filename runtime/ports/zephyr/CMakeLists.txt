@@ -226,8 +226,9 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_TEMPERATURE)
 		zephyr_library_sources(glue/temperature.c)
 	endif()
-	# The chip's own oscillator is not good enough for the speeds of a line.
-	if(CONFIG_SMLMICRO_TEMPERATURE OR CONFIG_SMLMICRO_SERIAL)
+	# The chip's own oscillator is not good enough for the speeds of a line, and may run
+	# faster than the rate that a line of the SPI bus states as its most.
+	if(CONFIG_SMLMICRO_TEMPERATURE OR CONFIG_SMLMICRO_SERIAL OR CONFIG_SMLMICRO_SPI)
 		zephyr_library_sources(glue/boards/nrf_crystal.c)
 	endif()
 	if(CONFIG_SOC_NRF54L15)

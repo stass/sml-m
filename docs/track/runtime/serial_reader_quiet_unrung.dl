@@ -1,0 +1,9 @@
+item(id: :serial_reader_quiet_unrung, title: "Under Zephyr a serial line with a reader alone falls quiet without a ring", severity: :low) {
+  body(text: """
+    smlm_zephyr_quiet's contract (runtime/ports/zephyr/smlm_zephyr_port.h) has each driver ring the
+    doorbell once it has fallen quiet. The serial line rings when what was sent is out. With no
+    writer the receiver comes to rest in let_go (glue/boards/nrf_uarte.c) and nobody rings. The
+    loops that wait for quiet look again by themselves, so nothing hangs. Ring where the handler
+    calls let_go, with a case of the host's test that a reader's end is told of.
+    """).
+}

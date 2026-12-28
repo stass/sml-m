@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/* The board as its ready-made firmware has it, with the test's lines on the console. */
+#include "../../ready/boards/nrf54l15dk_nrf54l15_cpuapp.overlay"
+
+/ {
+	chosen {
+		zephyr,console = &uart20;
+	};
+};

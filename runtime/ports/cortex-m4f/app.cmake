@@ -101,7 +101,7 @@ foreach(row IN ITEMS
 	string(REPLACE "|" ";" row "${row}")
 	list(POP_FRONT row name board pad says)
 	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
-	    ${smlm_zephyr}/test_line_board.c)
+	    ${smlm_zephyr}/test_line_board.c ${smlm_zephyr}/test_says.c)
 	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
 	    -ffunction-sections -fdata-sections)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE
@@ -110,6 +110,21 @@ foreach(row IN ITEMS
 	    ${smlm_zephyr}/${board})
 	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds)
 	smlm_zephyr_with_serial(smlm_zephyr_${name})
+endforeach()
+
+# The SPI bus's test on each board, alone and beside the radio, with the selects on P16 and
+# P2 of the micro:bit and on 0.20 and 0.22 of the Dongle.
+foreach(alone IN ITEMS bus radio)
+	set(radio)
+	set(beside)
+	if(alone STREQUAL "radio")
+		set(radio SMLM_ZEPHYR_SPI_RADIO)
+		set(beside ", beside the radio")
+	endif()
+	smlm_zephyr_spi_board_test(microbit_spi_${alone} microbit 42 34 4
+	    "micro:bit V2${beside}" ${radio})
+	smlm_zephyr_spi_board_test(dongle_spi_${alone} nrf52840dongle 64 20 22
+	    "nRF52840 Dongle${beside}" ${radio})
 endforeach()
 
 # What the Bangle.js 2's firmware links in place of the engine's archive and of those of

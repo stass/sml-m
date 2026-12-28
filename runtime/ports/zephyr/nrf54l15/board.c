@@ -120,8 +120,6 @@ const uint32_t smlm_analog_full_scale = SMLM_ZEPHYR_ANALOG_FULL_MV * 1000;
 /* The console, the serial port 1 of the debugger. */
 static const uint16_t console_pins[] = { 1 * 32 + 4, 1 * 32 + 5 };
 
-SMLM_ZEPHYR_SPI_PADS(2 * 32 + 6, 2 * 32 + 8, 2 * 32 + 9);
-
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	LIGHTS(SMLM_PWM_NUMBER)

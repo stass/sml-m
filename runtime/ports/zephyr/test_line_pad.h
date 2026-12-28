@@ -25,7 +25,4 @@ void	smlm_test_line_join(uint32_t pad);
  */
 uint32_t	smlm_test_line_damage(uint32_t pad, uint32_t heard, uint32_t baud);
 
-/* The radio advertises from here on, as often as it may, if the firmware has one. */
-void	smlm_test_line_radio(void);
-
 #endif /* !SMLM_ZEPHYR_TEST_LINE_PAD_H */

@@ -106,6 +106,25 @@ function(smlm_zephyr_with_spi target)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
 	target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/ports/bus)
 endfunction()
+# The SPI bus's test on a board, which needs neither an engine nor a runner: the firmware's
+# name, the board, its pin count, the pads of the two parts' selects, what the test says
+# that it runs on, and what else it is told.
+function(smlm_zephyr_spi_board_test name board pins first second says)
+	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
+	    ${smlm_zephyr}/test_spi_board.c ${smlm_zephyr}/test_says.c)
+	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
+	    -ffunction-sections -fdata-sections)
+	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_PINS=${pins}
+	    SMLM_ZEPHYR_SPI_FIRST_SELECT=${first} SMLM_ZEPHYR_SPI_SECOND_SELECT=${second}
+	    "SMLM_ZEPHYR_SPI_SAYS=\"${says}\"" ${ARGN})
+	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
+	    ${smlm_zephyr}/${board} ${PROJECT_SOURCE_DIR}/ports/pins)
+	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds)
+	smlm_zephyr_with_spi(smlm_zephyr_${name})
+endfunction()
+# The SPI bus's test on the nRF54L15, with the selects on P2.10 and P1.11.
+smlm_zephyr_spi_board_test(spi_bus nrf54l15 75 74 43 "nRF54L15")
+
 # The radio's driver, for an archive whose board's table lists the radio.
 function(smlm_zephyr_with_bluetooth target)
 	target_sources(${target} PRIVATE ${smlm_zephyr}/bluetooth.c

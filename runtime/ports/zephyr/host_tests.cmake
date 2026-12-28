@@ -351,6 +351,7 @@ endforeach()
 # speed while bytes still come.
 function(smlm_zephyr_line_board_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/test_line_board.c
+	    ${smlm_zephyr_dir}/test_says.c
 	    ${smlm_zephyr_dir}/host/line_board.c
 	    ${smlm_zephyr_dir}/host/uarte_model.c ${smlm_zephyr_dir}/serial_line.c
 	    ${smlm_zephyr_dir}/glue/boards/nrf_uarte.c)
@@ -393,6 +394,34 @@ function(smlm_zephyr_spi_test name board)
 	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds smlm_bus)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
+# The board's own test of the bus, over the same model: with nothing wired and with a wire;
+# and a seed that only the wire shows, whose data in is sampled late.
+function(smlm_zephyr_spi_board_twin name board)
+	add_executable(${name} ${smlm_zephyr_dir}/test_spi_board.c
+	    ${smlm_zephyr_dir}/test_says.c ${smlm_zephyr_dir}/host/spi_board.c
+	    ${smlm_zephyr_dir}/host/spim_model.c ${smlm_zephyr_dir}/spi.c
+	    ${smlm_zephyr_dir}/glue/boards/nrf_spim.c ${PROJECT_SOURCE_DIR}/test/spi_wire.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
+	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/${board}
+	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_SPIM SMLM_PINS=75
+	    SMLM_ZEPHYR_SPI_FIRST_SELECT=34 SMLM_ZEPHYR_SPI_SECOND_SELECT=4
+	    "SMLM_ZEPHYR_SPI_SAYS=\"a model\"" ${ARGN})
+	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_bus)
+endfunction()
+smlm_zephyr_spi_board_twin(zephyr_spi_board_nrf52 microbit)
+smlm_zephyr_spi_board_twin(zephyr_spi_board_nrf54l15 nrf54l15 CONFIG_SOC_SERIES_NRF54L=1)
+foreach(chip IN ITEMS nrf52 nrf54l15)
+	add_test(NAME zephyr_spi_board_${chip} COMMAND zephyr_spi_board_${chip})
+	add_test(NAME zephyr_spi_board_${chip}_wired COMMAND zephyr_spi_board_${chip} wired)
+endforeach()
+smlm_zephyr_spi_board_twin(zephyr_spi_board_seed_sampled_late nrf54l15
+    CONFIG_SOC_SERIES_NRF54L=1 SMLM_ZEPHYR_SEED_SAMPLED_LATE)
+add_test(NAME zephyr_spi_board_seed_sampled_late
+    COMMAND zephyr_spi_board_seed_sampled_late wired)
+set_tests_properties(zephyr_spi_board_seed_sampled_late PROPERTIES
+    PASS_REGULAR_EXPRESSION "8000 kHz.*FAILED, bytes that came in wrong")
 set(smlm_nrf52_spi nrf52840dongle CHANNEL_PAD=SMLM_ZEPHYR_LD2_RED)
 set(smlm_nrf54l15_spi nrf54l15 CHANNEL_PAD=SMLM_ZEPHYR_LED1 CONFIG_SOC_SERIES_NRF54L=1)
 foreach(chip IN ITEMS nrf52 nrf54l15)
@@ -759,7 +788,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

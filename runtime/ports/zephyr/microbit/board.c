@@ -107,8 +107,6 @@ static const smlm_range_t pull_up_or_none[SMLM_KINDS_PARAMETERS_Pin_input] = {
 	SMLM_INPUT_ENTRY_OF(SMLM_INPUT_UNIT_##id, printed, pin,		\
 	    smlm_input_pull_up, &smlm_input_ready[pin])
 
-SMLM_ZEPHYR_SPI_PADS(0 * 32 + 17, 0 * 32 + 13, 0 * 32 + 1);
-
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)

@@ -9,8 +9,8 @@ of its own, and it listens only while that line is low.
 Pico 2, the Adafruit KB2040, the Adafruit Feather RP2040 DVI, the BBC micro:bit V2, and
 Nordic's nRF52840 Dongle and nRF54L15 board. Any other board refuses a
 program of this page and says that it has no SPI bus, and `smlm` cannot run one on your
-computer. The bus has been tested on a Raspberry Pi Pico W with nothing wired to it. Nobody
-has tried it on the other boards or with a real part yet.
+computer. The bus has been tested on a Raspberry Pi Pico W and on a micro:bit V2, with
+nothing wired to it. Nobody has tried it on the other boards or with a real part yet.
 
 [`examples/dial`](../../examples/dial/dial.sml) reads a knob through an MCP3008, a
 converter that turns a voltage into a number, and makes an LED as bright as the knob is

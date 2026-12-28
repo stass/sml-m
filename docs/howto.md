@@ -4454,14 +4454,16 @@ Run from repo root.
 * **SPI on Nordic's chips under Zephyr** (design 30 "An SPI bus", 24, 32, 36): turns
   `ports/zephyr/spi.c`, controller `glue/boards/nrf_spim.c` (registers through Nordic's HAL, not Zephyr's
   SPI interface; `CONFIG_SMLMICRO_SPI`; property `spi-bus` of `zephyr,user`, that node `reserved`), entry +
-  pads + unit `spi_bus.h` (`SMLM_ZEPHYR_SPI_PADS(clock, out, in)` once per `board.c`, clocks in `board.h`), archives
+  pads + unit `spi_bus.h` (pads and clocks in `board.h`), archives
   `smlm_zephyr_with_spi`. SPIM3 on the micro:bit, SPIM2 on the Dongle, SPIM21 on the PDK (its number is UARTE21's
   and TWIM21's too). A turn = one interrupt that starts it, one per way. `smlm_zephyr_spi_stands`, asked by `serve.c`'s
   `feed` = the check of a turn a second old. `smlm_zephyr_spi_check` = the unit's check: a select on a PWM channel's
   pad (words: `tools/smlm/program_words.c`). Host tests `zephyr_spi_bus_nrf52`, `_nrf54l15` over `host/spim_model.c`,
   seeds `zephyr_spi_bus_seed_*` (`TURN_NEVER_REPORTS` = also for a firmware, to see the watchdog's reset); static
-  data in `driver_data/BOARD.txt`; a host test of a board's table links `smlm_zephyr_without_spi`. Board program
-  `runtime/test/device_apps/spi_rooms` over the ready-made firmware.
+  data in `driver_data/BOARD.txt`; a host test of a board's table links `smlm_zephyr_without_spi`. Board test
+  `test_spi_board.c` + `firmware/spi`: `make zephyr-spi-boards` -> `zephyr/{microbit,dongle}_spi_{bus,radio}.hex`,
+  `zephyr/nrf54l15_spi_bus.elf`: every speed and mode as lines on the console, a verdict per run, no runner; finds a
+  wire from data out to data in by itself; its host twin `zephyr_spi_board_*`. Lines of both board tests: `test_says.h`.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +

@@ -23,6 +23,7 @@
 #include "fake_kernel.h"
 #include "smlm_zephyr.h"
 #include "test_line_pad.h"
+#include "test_beacon.h"
 #include "uarte_model.h"
 
 /* A look at the clock takes a tick of it. */
@@ -92,7 +93,7 @@ smlm_test_line_damage(uint32_t pad, uint32_t heard, uint32_t baud)
 }
 
 void
-smlm_test_line_radio(void)
+smlm_test_beacon(void)
 {
 }
 

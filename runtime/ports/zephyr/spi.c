@@ -56,8 +56,8 @@ claim(void)
 	if (work.claimed)
 		return;
 	work.claimed = true;
-	smlm_zephyr_spi_claim(smlm_zephyr_spi_pads.clock, smlm_zephyr_spi_pads.out,
-	    smlm_zephyr_spi_pads.in);
+	smlm_zephyr_spi_claim(SMLM_ZEPHYR_SPI_CLOCK, SMLM_ZEPHYR_SPI_OUT,
+	    SMLM_ZEPHYR_SPI_IN);
 }
 
 static void

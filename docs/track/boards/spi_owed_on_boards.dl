@@ -1,4 +1,4 @@
-item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing wired, and with no part, on no RP2350 and no Nordic chip", severity: :medium) {
+item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing wired, on a micro:bit too, and with no part and on no RP2350", severity: :medium) {
   tag(name: :tooling).
   body(text: """
     The host's cases hold the driver to every rule of the kind over a model of the controller and
@@ -21,18 +21,22 @@ item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing
     build of it; and the KB2040's and the Feather's pads, whose roles are checked against the
     chip's table when the board's file is compiled.
 
-    On the Nordic chips under Zephyr nothing has run. The host's cases hold the driver over a
-    model of the controller (zephyr_spi_bus_nrf52, zephyr_spi_bus_nrf54l15). Owed there:
-    (d) runtime/test/device_apps/spi_rooms over the ready-made firmware, on the micro:bit (wire P15
-    to P14) and the PDK (wire P2.08 to P2.09), with the wire (its line says 0) and without (255), and
-    with the radio advertising beside it: 2,000 rooms each way at 8 MHz and 1 MHz by turns, none
-    of them with a wrong byte. That no byte is lost at 8 MHz while the radio works is inferred
-    from the makers' documents on the Dongle's SPIM2 and the PDK's SPIM21, which do not wait for
-    a busy memory; the micro:bit's SPIM3 does.
-    The wire's reply is zeros throughout, so a bit read early or late does not show in it: a part whose
-    answer mixes ones and zeros, read at 8 MHz and at 1 MHz with one result, does. The PDK samples
-    its data in one period of 16 MHz behind the clock's edge, by the datasheet's unit; a comment in
-    Zephyr's binding has another unit for the same register, and the part settles it.
+    On the Nordic chips under Zephyr no part and no wire has been on the bus. The host's cases
+    hold the driver over a model of the controller (zephyr_spi_bus_nrf52, zephyr_spi_bus_nrf54l15). Owed there:
+    (d) make zephyr-spi-boards: microbit_spi_bus, dongle_spi_bus and nrf54l15_spi_bus say on the
+    board's console, a run behind another, what every speed and mode gave, with nothing wired and
+    with a wire from the bus's data out to its data in (P15 to P14, 0.15 to 0.17, P2.08 to P2.09).
+    With the wire the controller's own bytes, of ones and zeros mixed, are the reply, so a bit
+    taken early or late shows, among them the PDK's delay of one period of 16 MHz behind the
+    clock's edge: that is by the datasheet's unit, and a comment in Zephyr's binding has another.
+    microbit_spi_radio and dongle_spi_radio do the same beside a radio that advertises every
+    20 ms; on the micro:bit, 28 December 2026, both passed every run with nothing wired (five, and
+    six beside the radio), and an exchange of two rooms took some 120 us beside its bits. The
+    wire's run, the Dongle's and the PDK's are to come. The PDK has no build beside the radio,
+    which is owed. Only a run that says that it has the wire shows that the pads carry anything:
+    without it a data out that never moves reads as no wire, and the times and the counts are all
+    that is tested. That no byte is lost at 8 MHz while the radio works is inferred from the makers' documents on the Dongle's SPIM2 and
+    the PDK's SPIM21, which do not wait for a busy memory; the micro:bit's SPIM3 does.
     (e) with an analyzer: the select's times before the first clock, behind the last and between
     two parts, at 8 MHz and at the slowest clock; on the PDK the first bit of a byte in modes 0 and
     2 below 8 MHz, which the silicon sends wrong without the driver's help, and the bus's edges on
@@ -40,6 +44,8 @@ item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing
     (f) a turn that never ends, by the seed SMLM_ZEPHYR_SEED_TURN_NEVER_REPORTS in a build of the
     ready-made firmware: the watchdog resets the chip within its time. On a host zephyr_ready shows
     that the loop then stops feeding it.
+    (g) the serial line at 1,000,000 baud beside rooms of the SPI bus at 8 MHz, on the micro:bit and
+    the Dongle: both move bytes by DMA, and no test runs the two at once.
     The answer to (d) decides whether 8 MHz stays the fastest clock of the Dongle and of the PDK.
     """).
 }

@@ -10,7 +10,8 @@
  * at each measurement and gives it back, and a start of it takes many times what the
  * measurement does.  So it is asked for here, for good, before the engine runs.  A
  * request that is not answered in time stays, and a crystal that starts later is kept.
- * The speeds of the serial line hold with it alone.
+ * The speeds of the serial line hold with it alone, and an SPI bus's clock stays at or
+ * below its rate.
  */
 
 #include <zephyr/drivers/clock_control/nrf_clock_control.h>

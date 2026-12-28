@@ -21,6 +21,13 @@ enum { SMLM_ZEPHYR_FIRST_HALF = SMLM_ZEPHYR_PADS };
 /* The bus of the board's own sensors, and that of the edge connector. */
 enum { SMLM_ZEPHYR_I2C_BUSES = 2 };
 
+/* The SPI bus's pads: its clock, its data out and its data in. */
+enum {
+	SMLM_ZEPHYR_SPI_CLOCK = 0 * 32 + 17,
+	SMLM_ZEPHYR_SPI_OUT = 0 * 32 + 13,
+	SMLM_ZEPHYR_SPI_IN = 0 * 32 + 1,
+};
+
 /* The slowest and the fastest clock of the SPI bus, in hertz, both of which are made. */
 enum { SMLM_ZEPHYR_SPI_SLOWEST = 125000, SMLM_ZEPHYR_SPI_FASTEST = 8000000 };
 

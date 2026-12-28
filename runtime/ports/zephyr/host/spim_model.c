@@ -27,6 +27,7 @@ static struct {
 	uint64_t	 free;		/* the end of the last clock */
 	fake_isr_t	*isr;
 	bool		 allowed, pended, masked, inside;
+	bool		 runs, looped;	/* by the looks at the clock; out is on in */
 	bool		 moving;	/* a transfer is on the wire */
 	size_t		 moved;		/* bytes of it */
 	bool		 helped;	/* the first bit, if the help stayed for it */
@@ -135,9 +136,19 @@ spim_model_interrupt(void)
 	return (true);
 }
 
+void
+spim_model_runs(bool looped)
+{
+	model.runs = true;
+	model.looped = looped;
+}
+
 uint64_t
 smlm_zephyr_now(void)
 {
+	if (model.runs && !model.masked && !model.inside && !spim_model_interrupt() &&
+	    !spim_model_byte())
+		model.now += 1000000000 / smlm_zephyr_tick_hz;
 	return (model.now * smlm_zephyr_tick_hz / 1000000000);
 }
 
@@ -431,6 +442,8 @@ spim_model_byte(void)
 		sent &= 0x7f;
 	model.free = begins + 8 * clock;
 	came = smlm_spi_wire_byte(model.wire, sent, begins, model.free);
+	if (model.looped)
+		came = sent;
 	if (model.moved < fake_spim.rx_bytes)
 		fake_spim.rx[model.moved] = sampled(&fake_spim, came);
 	model.moved++;

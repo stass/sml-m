@@ -8,4 +8,4 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(smlmicro_serial)
 
 target_include_directories(app PRIVATE ../..)
-target_sources(app PRIVATE line_pad.c)
+target_sources(app PRIVATE line_pad.c ../test_beacon.c)

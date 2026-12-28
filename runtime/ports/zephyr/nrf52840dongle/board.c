@@ -101,8 +101,6 @@ INPUTS(KEEPS_OFF_RESET)
 	SMLM_INPUT_ENTRY_OF(SMLM_INPUT_UNIT_##id, printed, pin,		\
 	    smlm_input_pull_up, &smlm_input_ready[pin])
 
-SMLM_ZEPHYR_SPI_PADS(0 * 32 + 13, 0 * 32 + 15, 0 * 32 + 17);
-
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	COLORS(SMLM_PWM_NUMBER)

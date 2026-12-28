@@ -192,6 +192,7 @@ help:
 	@echo 'make zephyr-microbit       the micro:bit V2'"'"'s firmwares, a .hex each'
 	@echo 'make zephyr-serial-lines   the test of the serial line of both boards,'
 	@echo '                           a .hex each that needs no runner'
+	@echo 'make zephyr-spi-boards     the test of the SPI bus of each board with a Nordic chip'
 	@echo 'make zephyr-banglejs2      the Bangle.js 2'"'"'s firmwares, checked and not packed'
 	@echo 'make board-zephyr-nrf54l15 its cases on the board (NRF54L15_CONFIG=)'
 	@echo 'make board-nrf54l15-ready  the cases of its ready-made firmware there'
@@ -641,9 +642,6 @@ app-images: image-tools
 	    runtime/test/device_apps/knob.sml '$(dir $(APP_IMAGES))pdk_knob.img'
 	'$(abspath $(BUILD))/bin/smlmc' build runtime/test/device_apps/pdk/warm.toml \
 	    runtime/test/device_apps/warm.sml '$(dir $(APP_IMAGES))pdk_warm.img'
-	set -e; for board in microbit pdk; do \
-	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/spi_rooms/$$board.toml" \
-	    runtime/test/device_apps/spi_rooms/spi_rooms.sml '$(dir $(APP_IMAGES))'"$${board}_spi_rooms.img"; done
 	set -e; for program in busy_alone busy_turns; do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/busy/$$program.toml" \
 	    runtime/test/device_apps/busy/busy.sml '$(dir $(APP_IMAGES))'"$$program.img"; done
@@ -1605,6 +1603,31 @@ $(ZEPHYR_LINES:%=zephyr-%): zephyr-%: zephyr-serial-archives
 	    $(if $(filter %_radio,$*),'-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/serial/radio.conf)')
 	$(RUBY) tools/zephyr/hex_range.rb $(if $(filter dongle_%,$*),0x1000 0x76000,0 0x50000) '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
+
+# The test of the SPI bus on each board with a Nordic chip, which says what it finds on the
+# board's console, run behind run, and needs no runner; with a wire from the bus's data out to
+# its data in each run finds that by itself.  And beside the radio, which may take longer.
+ZEPHYR_SPI_M4F = microbit_spi_bus microbit_spi_radio dongle_spi_bus dongle_spi_radio
+.PHONY: zephyr-spi-boards zephyr-spi-archives zephyr-nrf54l15_spi_bus \
+	$(ZEPHYR_SPI_M4F:%=zephyr-%)
+zephyr-spi-boards: $(ZEPHYR_SPI_M4F:%=zephyr-%) zephyr-nrf54l15_spi_bus
+
+zephyr-spi-archives: configure-cortex-m4f
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds \
+	    $(ZEPHYR_SPI_M4F:%=smlm_zephyr_%)
+
+$(ZEPHYR_SPI_M4F:%=zephyr-%): zephyr-%: zephyr-spi-archives
+	rm -f '$(BUILD)/zephyr/$*.hex'
+	$(call zephyr_m4f,$(if $(filter dongle_%,$*),nrf52840dongle/nrf52840,bbc_microbit_v2/nrf52833),runtime/ports/zephyr/firmware/spi,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$* libsmlm_kinds libsmlmicro) \
+	    $(if $(filter %_radio,$*),'-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/serial/radio.conf)')
+	$(RUBY) tools/zephyr/hex_range.rb $(if $(filter dongle_%,$*),0x1000 0x76000,0 0x50000) '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
+
+zephyr-nrf54l15_spi_bus: configure-nrf54l15
+	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_kinds smlm_zephyr_spi_bus
+	$(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware/spi --module runtime/ports/zephyr \
+	    --out '$(abspath $(BUILD))/zephyr/nrf54l15_spi_bus' -- \
+	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_spi_bus libsmlm_kinds libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))'
 
 # The trial firmwares of the Bangle.js 2, each checked as linked: smallest, without Zephyr,
 # and never_feeds and feeds, which feeds the watchdog for a minute.  And what the
