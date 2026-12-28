@@ -534,8 +534,22 @@ let delivered_by_timer ?(declarations = "") ?(limit = 64) ?(ring = 192) ~ty ~val
 
 let ticks = "fun ms n = Time.fromMilliseconds n\nfun work 0 = () | work n = work (n - 1)\n"
 
+(* A class that states neither the bytes of its mailbox nor its registrations, for
+   which the build derives both from the timer that its program registers and the
+   part that it watches. *)
+let derived_mailbox =
+  program "a mailbox whose figures the build derives" ~devices:[ "part" ] ~parts:[ "part" ]
+    [ class_ "main" "main" ~mailbox:false ]
+    ~shows:[ "watches device 0"; "process 0.0 returns" ]
+    "fun main ({part : I2c.device}, self : unit Process.mailbox) =\n\
+     ( Process.watch (part, self, ())\n\
+     ; Process.sendAfter (self, Time.fromMilliseconds 2, ())\n\
+     ; Process.receive self\n\
+     ; Process.receive self )"
+
 let timers =
   [
+    derived_mailbox;
     (* Its timers, an open one of an hour among them, and the questions behind
        the one it takes go with it; the beat beside it misses nothing. *)
     program "a process with timers that faults beside others"

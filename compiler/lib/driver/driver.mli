@@ -210,6 +210,11 @@ val device_kinds : kinds:Device_kind.structure list -> t -> Device_kind.t list
 (** [sections t] is the function table and the code section of [t]. *)
 val sections : t -> Code_sections.t
 
+(** The process classes as the image of [t] states them, in the order of the
+    manifest's.  The bytes and the registrations of a mailbox that the manifest
+    leaves unstated are those that the build derives from the program. *)
+val process_classes : t -> Container.process_class list
+
 (** How deep the calls of a process of each class go, in the order of the classes. *)
 val depths : t -> Call_depth.depth list
 

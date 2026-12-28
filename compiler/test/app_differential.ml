@@ -344,7 +344,7 @@ let in_slot_order classes =
   started @ spawned
 
 (* The bytes of each slot's ring for messages, without those set aside for the
-   markers of its registrations. *)
+   markers of its registrations.  The classes state both figures (as_built). *)
 let rings classes =
   List.concat_map
     (fun (stated : Manifest.process_class) ->
@@ -356,7 +356,7 @@ let record_bytes message = Image.record_framing_bytes + ((message + 3) / 4 * 4)
 
 (* The evaluator takes a full mailbox as the runtime says it.  Here a message
    that entered had room, and one refused for want of room had none. *)
-let mailboxes_hold ({ manifest = { classes; _ }; _ } : App_programs.t) lines =
+let mailboxes_hold ({ classes; _ } : Manifest.t) lines =
   let rings = Array.of_list (rings classes) in
   let queues = Array.map (fun _ -> Queue.create ()) rings in
   let slot_of : App_run.destination -> int = function
@@ -525,17 +525,40 @@ let build options (program : App_programs.t) =
   | Ok (_, image) -> Image image
   | Error text -> Not_built text
 
+(* [program]'s manifest with, for each class, the figures of its mailbox: those
+   that it states, and where it states none, those that the build derives from what
+   the program does with the mailbox, which its image states. *)
+let as_built (program : App_programs.t) : Manifest.t =
+  match compiled Driver.chosen program.manifest program.text with
+  | Error text -> fail "not built: %s" text
+  | Ok (built, _) ->
+      let with_mailbox (stated : Manifest.process_class) (made : Container.process_class) =
+        let registrations =
+          match made.mailbox with Some { registrations; _ } -> registrations | None -> 0
+        in
+        {
+          stated with
+          registrations = Some (Option.value stated.registrations ~default:registrations);
+          mailbox_bytes = Some (Option.value stated.mailbox_bytes ~default:made.mailbox_bytes);
+        }
+      in
+      { program.manifest with
+        classes = List.map2 with_mailbox program.manifest.classes (Driver.process_classes built) }
+
+(* What a run is judged by: the manifest as it was built, and the evaluator's app
+   of it. *)
 let evaluated program =
-  App_fixture.app ~step_bound:Eval.step_bound program.App_programs.manifest program.App_programs.text
+  let manifest = as_built program in
+  (manifest, App_fixture.app ~step_bound:Eval.step_bound manifest program.App_programs.text)
 
 (* Fails unless the evaluator agrees with the whole record and the mailboxes
    had room as it says. *)
-let judged program app record =
+let judged (manifest, app) record =
   (match App_run.compare app (recording record) with
   | Agrees -> ()
   | (Agrees_as_prefix | Differs _ | Undecided _) as verdict ->
       fail "%s" (App_run.describe_verdict verdict));
-  mailboxes_hold program record.lines
+  mailboxes_hold manifest record.lines
 
 let contains ~part text =
   let length = String.length part in
@@ -555,12 +578,12 @@ let run_program ?runs:stated ~runners ~work_dir ~builds tally (program : App_pro
     | Some runs -> runs
     | None -> if reads_the_clock program then runs @ paced_runs else runs
   in
-  let app = lazy (evaluated program) in
+  let evaluation = lazy (evaluated program) in
   let first = ref None in
   let check image run =
     let record = recorded ~runners ~image program.manifest.classes run in
     let events = (recording record).events in
-    judged program (Lazy.force app) record;
+    judged (Lazy.force evaluation) record;
     let settled = List.map (fun slot -> acts_of slot events) program.settled in
     (match !first with
     | None -> first := Some settled
@@ -570,7 +593,7 @@ let run_program ?runs:stated ~runners ~work_dir ~builds tally (program : App_pro
     tally.said <-
       List.map App_run.describe_event events
       @ (if reads_the_clock program then orders events else [])
-      @ at_the_stop (Lazy.force app) events
+      @ at_the_stop (snd (Lazy.force evaluation)) events
       @ tally.said
   in
   List.iter
@@ -862,17 +885,17 @@ let caught ~runners ~work_dir seed programs =
   let still = a_run runner ~fuel:whole_grant in
   let seeded = List.map (fun run -> { run with runner }) in
   let paced = seeded paced_runs and stopped = seeded stopped_runs in
-  let differs (program : App_programs.t) app image run =
+  let differs (program : App_programs.t) evaluation image run =
     match recorded ~runners ~image program.manifest.classes run with
     | exception Failed _ -> None
     | { whole = false; _ } -> None
     | record -> (
-        match judged program (Lazy.force app) record with
+        match judged (Lazy.force evaluation) record with
         | () -> None
         | exception Failed text ->
             let sound = { run with runner = "app_runner_switch" } in
             (try
-               judged program (Lazy.force app)
+               judged (Lazy.force evaluation)
                  (recorded ~runners ~image program.manifest.classes sound)
              with Failed text ->
                fail "%s, without the fault, %s: %s" program.name (run_text sound) text);
@@ -884,8 +907,8 @@ let caught ~runners ~work_dir seed programs =
       | Not_built _ -> None
       | Image bytes ->
           let image = image_file work_dir bytes in
-          let app = lazy (evaluated program) in
-          List.find_map (differs program app image)
+          let evaluation = lazy (evaluated program) in
+          List.find_map (differs program evaluation image)
             ((still :: (if reads_the_clock program then paced else []))
             @ if List.memq program App_programs.restarts then stopped else []))
     programs
@@ -980,7 +1003,7 @@ let () =
          run_program ~runs:converter_runs ~runners ~work_dir ~builds tally program)
        (of_directory converter);
      (* The reply of 1023, which the LED is set to. *)
-     if not (says tally "with (1023000, 1023000)") then failed "converter" "no run sets the LED by it"
+     if not (says tally "with (1023000 1023000)") then failed "converter" "no run sets the LED by it"
    with Failed text -> failed "converter" text);
   let state = Random.State.make [| seed |] in
   let built = ref 0 and refused = ref 0 and exchanging = ref 0 in

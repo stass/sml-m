@@ -1197,6 +1197,7 @@ let prepared ~path text =
 let build options prepared = caught (fun () -> built options prepared)
 let program options ~path text = Result.bind (prepared ~path text) (build options)
 
+let process_classes ({ classes; _ } : t) = classes
 let depths t = t.depths
 let warnings t = t.warnings
 let gives_code t = t.gives_code

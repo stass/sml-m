@@ -1688,12 +1688,13 @@ each test's comment names its seed).
   `test/app_differential.ml` builds each app (`Driver.app`), runs its image on
   `runtime/test/app_runner_{switch,goto,tail,collects}` (`runs`: grants, single
   steps), reads the acts back as `App_run.event`s + wants `App_run.compare` =
-  `Agrees`; the apps of `runtime/test/apps/` + `runtime/test/device_apps/` (take a device; the app test has no board's table, so the boards run `blink` in the blink test alone, `probe` on hosts) (`NAME.sml` + `.toml`, which states
-  `mailbox_bytes` + `registrations` of each mailbox: the evaluator's side reads them there; run on a still
+  `Agrees`; the apps of `runtime/test/apps/` + `runtime/test/device_apps/` (take a device; the app test has no board's table, so the boards run `blink` in the blink test alone, `probe` on hosts) (`NAME.sml` + `.toml`; run on a still
   clock too, so none may look at the clock until a time comes; also the
   ports' app test, QEMU + boards, through `arm-m/app_images.rb`, and the runtime's
   profile) are among them: each process returns the unit, `wrong` faults, so a new
-  one needs no list; `settled` = slots whose acts must be equal in every run; `shows` =
+  one needs no list. A `mailbox_bytes` or `registrations` that a manifest leaves out is taken from the
+  build for the evaluator (`as_built`, `Driver.process_classes`), as the image has it: with 0 in its
+  place a watch faults `Quota` in the evaluator alone. `settled` = slots whose acts must be equal in every run; `shows` =
   what some run must reach; `mailboxes_hold` judges `Full`, which `compare`
   takes as given. Time: the runner's clock moves by PACE a reading (4th argument)
   and to the next wake when nothing runs (`engine_run_on`, also `engine_runner`);
