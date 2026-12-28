@@ -219,6 +219,14 @@ void	smlm_need_refused(const smlm_ask_t *ask, uint32_t need, uint32_t rule,
 /* Whether binding is of the need that ask states. */
 bool	smlm_binding_names(const smlm_binding_t *binding, const smlm_ask_t *ask);
 
+/*
+ * Says in *refusal that the app finds no room, by the device of the load whose
+ * storage takes the most, the first of those that take as much.  Leaves *refusal as
+ * it is where no device of the load has storage.
+ */
+void	smlm_storage_refused(const smlm_binding_load_t *load,
+	    smlm_device_refusal_t *refusal);
+
 /* Says in *refusal that a binding of the policy, by its place, breaks rule. */
 void	smlm_binding_refused(const smlm_binding_load_t *load, uint32_t binding,
 	    uint32_t rule, smlm_device_refusal_t *refusal);

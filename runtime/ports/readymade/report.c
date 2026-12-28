@@ -112,6 +112,7 @@ rule_of(smlm_err err, uint32_t rule)
 	case SMLM_RULE_REQUEST_FINDS_NO_ENTRY:
 		return (SMLM_SLOT_RULE_NO_SUCH_DEVICE);
 	case SMLM_RULE_ROW_FINDS_NO_ROOM:
+	case SMLM_RULE_STORAGE_FINDS_NO_ROOM:
 		return (SMLM_SLOT_RULE_MEMORY);
 	case SMLM_RULE_REQUESTED_VALUE_REFUSED:
 		return ("requested_value_refused");
@@ -272,7 +273,10 @@ name_line(smlm_ready_report_t *r)
 	return (false);
 }
 
-/* What follows the need's line: who has it, or what the board has instead. */
+/*
+ * What follows the need's line: who has it, what the board has instead, or what its
+ * storage takes.
+ */
 static bool
 after_need(smlm_ready_report_t *r)
 {
@@ -280,6 +284,10 @@ after_need(smlm_ready_report_t *r)
 
 	if (refusal->rule == SMLM_RULE_REQUEST_FINDS_NO_ENTRY)
 		return (name_line(r));
+	if (refusal->bytes != 0) {
+		word_line(r, SMLM_SLOT_LINE_KIND_TAKES, refusal->bytes);
+		return (true);
+	}
 	if (refusal->holder == SMLM_HOLDER_FIRMWARE) {
 		plain_line(r, SMLM_SLOT_LINE_KIND_RESERVED);
 		return (true);
@@ -415,6 +423,7 @@ line_after(smlm_ready_report_t *r)
 	case SMLM_SLOT_LINE_KIND_DAMAGED:
 	case SMLM_SLOT_LINE_KIND_HOLDER:
 	case SMLM_SLOT_LINE_KIND_RESERVED:
+	case SMLM_SLOT_LINE_KIND_TAKES:
 	case SMLM_SLOT_LINE_KIND_ENDED:
 	case SMLM_SLOT_LINE_KIND_MORE:
 	case SMLM_SLOT_LINE_KIND_SILENT:

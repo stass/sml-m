@@ -47,6 +47,14 @@ said(report: :held_by_the_firmware, at: 4, kind: :need).
 said(report: :held_by_the_firmware, at: 5, kind: :reserved).
 said(report: :held_by_the_firmware, at: 6, kind: :close).
 
+report(id: :too_large_by_a_device, whole: 1).
+said(report: :too_large_by_a_device, at: 1, kind: :identity).
+said(report: :too_large_by_a_device, at: 2, kind: :present).
+said(report: :too_large_by_a_device, at: 3, kind: :refused).
+said(report: :too_large_by_a_device, at: 4, kind: :need).
+said(report: :too_large_by_a_device, at: 5, kind: :takes).
+said(report: :too_large_by_a_device, at: 6, kind: :close).
+
 report(id: :name_unknown, whole: 1).
 said(report: :name_unknown, at: 1, kind: :identity).
 said(report: :name_unknown, at: 2, kind: :present).

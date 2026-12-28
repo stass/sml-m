@@ -106,6 +106,11 @@ enum {
 	SMLM_RULE_REQUESTED_IDENTITY_IN_USE,
 	/* The check of the entry's unit refuses the need, bound as it is. */
 	SMLM_RULE_UNIT_CHECK_REFUSED,
+	/*
+	 * What is left does not hold the app with its devices' storage, of which
+	 * the need's is the largest: ERR_MEMORY.
+	 */
+	SMLM_RULE_STORAGE_FINDS_NO_ROOM,
 	SMLM_RULE_COUNT
 };
 
@@ -660,8 +665,9 @@ struct smlm_name {
  * SMLM_NONE for a binding of the policy at hand, and that need's field; and
  * holder_entry the entry that it holds, a pad's where that is in the way.  setting
  * and holder_setting are 1 where the need is a setting, whose key the field is
- * then; and check is what a unit's check answered.  A member that says nothing is
- * zero.
+ * then; check is what a unit's check answered; and bytes is what the storage of the
+ * need's device takes, UINT32_MAX for more, with SMLM_RULE_STORAGE_FINDS_NO_ROOM
+ * alone.  A member that says nothing is zero.
  */
 typedef struct smlm_device_refusal smlm_device_refusal_t;
 
@@ -678,6 +684,7 @@ struct smlm_device_refusal {
 	uint32_t	setting;
 	uint32_t	holder_setting;
 	uint32_t	check;
+	uint32_t	bytes;
 	smlm_name_t	field;
 	smlm_name_t	asked;
 	smlm_name_t	holder_field;
@@ -852,7 +859,7 @@ SMLM_LAYOUT_CHECK(policy_count,
     offsetof(smlm_policy_t, binding_count) == 2 * SMLM_PTR);
 SMLM_LAYOUT_CHECK(policy_size, sizeof(smlm_policy_t) == 2 * SMLM_PTR + 8);
 SMLM_LAYOUT_CHECK(name_size, sizeof(smlm_name_t) == 36);
-SMLM_LAYOUT_CHECK(refusal_size, sizeof(smlm_device_refusal_t) == 156);
+SMLM_LAYOUT_CHECK(refusal_size, sizeof(smlm_device_refusal_t) == 160);
 SMLM_LAYOUT_CHECK(app_health_size, sizeof(smlm_app_health_t) == 16);
 SMLM_LAYOUT_CHECK(process_health_size, sizeof(smlm_process_health_t) ==
     (SMLM_PTR + 28 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);

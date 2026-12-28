@@ -294,8 +294,18 @@ test_report_refusal(smlm_unit_t *unit)
 	    SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, report->held_by, SMLM_SLOT_LINE_KIND_RESERVED);
 	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT
+	    "refused memory\nneed 00000002\ntakes 00003000\nend\n"),
+	    SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK_EQ(unit, report->need, 2);
+	SMLM_CHECK_EQ(unit, report->takes_bytes, 0x3000);
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT
 	    "refused minor_version\nend\n"), SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK(unit, !report->has_need);
+	SMLM_CHECK_EQ(unit, report->takes_bytes, 0);
+	SMLM_CHECK(unit, !reads_whole(PRESENT
+	    "refused memory\nneed 00000002\ntakes 00000000\nend\n"));
+	SMLM_CHECK(unit, !reads_whole(PRESENT
+	    "refused memory\ntakes 00003000\nend\n"));
 }
 
 static void

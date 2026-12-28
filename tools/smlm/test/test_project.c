@@ -312,6 +312,55 @@ test_refused_memory(smlm_unit_t *unit)
 	    "has.\n" NOT_UNTIL));
 }
 
+/* A device whose storage takes the most is named, at its own line. */
+static void
+test_refused_device_memory(smlm_unit_t *unit)
+{
+	static const heap_class_t two[] = { { 1, 0 }, { 4, 0 } };
+	static const char leaves[] = "need 2 Pin.output led D7\n"
+	    "class 0 1 main\nsize 0 90000 heap_space_bytes\n";
+	heap_image_t image;
+	const fault_image_t *faults;
+
+	/* As much as the largest size, with each process of its class, and less. */
+	SMLM_CHECK(unit, refusal(PLACES, "refused memory\nneed 00000001\n"
+	    "takes 0003a980\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:5: lamp = \"D7\": the program needs "
+	    "more memory than this board has, and of what this file "
+	    "states, this device takes the most, 240000 bytes.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal(PLACES, "refused memory\nneed 00000001\n"
+	    "takes 0003a978\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:11: heap_space_bytes = 60000: the "
+	    "program needs more memory than this board has, and this is its "
+	    "largest size, for each of 4 processes.\n" NOT_UNTIL));
+
+	/* Beside the least heap of each of five processes, 40960 in all. */
+	faults = heap_image_lay(&image, 16868, 8192, two, 2);
+	SMLM_CHECK(unit, refusal_of(faults, leaves, "refused memory\n"
+	    "need 00000000\ntakes 0000a000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: led = \"D7\": the program needs "
+	    "more memory than this board has, and of what this file "
+	    "states, this device takes the most, 40960 bytes.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal_of(faults, leaves, "refused memory\n"
+	    "need 00000000\ntakes 00009ff8\n", "0.1"));
+	SMLM_CHECK(unit, says("This program does not fit on this board, even with "
+	    "only 8 KB for the data of each of its processes (at most 5). With "
+	    "fewer processes, or a smaller number of slots, it may fit.\n"
+	    NOT_UNTIL));
+
+	/* The bytes are of a refusal for memory alone. */
+	SMLM_CHECK(unit, refusal(PLACES, "refused requested_end_refused\n"
+	    "need 00000000\ntakes 0003a980\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:2: led = \"D7\": the board does not "
+	    "admit what the line asks for (requested_end_refused).\n" NOT_UNTIL));
+
+	/* No project file, so no line of the device: what is known of the program. */
+	SMLM_CHECK(unit, refusal(NULL, "refused memory\nneed 00000000\n"
+	    "takes 0000a000\n", "0.1"));
+	SMLM_CHECK(unit, says("The program needs more memory than this board "
+	    "has.\n" NOT_UNTIL));
+}
+
 /* The load had taken the least heap already: what else there is to change. */
 static void
 test_refused_shared_memory(smlm_unit_t *unit)
@@ -375,6 +424,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_refused_device),
 	SMLM_UNIT_CASE(test_running),
 	SMLM_UNIT_CASE(test_refused_memory),
+	SMLM_UNIT_CASE(test_refused_device_memory),
 	SMLM_UNIT_CASE(test_refused_shared_memory),
 	SMLM_UNIT_CASE(test_refused_image),
 };

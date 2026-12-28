@@ -288,6 +288,20 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 	fputc('\n', to);
 }
 
+/* The program is too large for the board, and need is what it takes the most for. */
+static void
+say_device_memory(FILE *to, const project_t *project, const project_need_t *need,
+    uint32_t bytes)
+{
+	say_place(to, project, need->line);
+	put(to, need->field_untrusted);
+	fputs(" = \"", to);
+	put(to, need->asked_untrusted);
+	fprintf(to, "\": the program needs more memory than this board has, and "
+	    "of what this file states, this device takes the most, %" PRIu32
+	    " bytes.\n", bytes);
+}
+
 /* The memory of a project that takes the most, with every process of its class. */
 typedef struct largest_size {
 	const project_class_t	*class;		/* NULL: there is none */
@@ -315,6 +329,22 @@ largest_size(const project_t *project, bool stated, uint64_t floor)
 		}
 	}
 	return (largest);
+}
+
+/*
+ * Whether need, the device of the program that takes the most, takes no less than any
+ * size of it that its author can change: then a smaller count on its line helps most.
+ */
+static bool
+is_largest(const board_program_t *program, const smlm_slot_report_t *report)
+{
+	const shared_heap_t *const heap = &program->faults.heap;
+	const bool shared = heap->sharing != 0;
+
+	return (report->takes_bytes >=
+	    (uint64_t)heap->least_bytes * heap->sharing &&
+	    largest_size(program->project, shared,
+	    report->takes_bytes).class == NULL);
 }
 
 /*
@@ -422,10 +452,13 @@ board_say_refusal(FILE *to, const board_program_t *program,
 	const project_t *const project = program->project;
 	const project_need_t *const need = report->has_need ?
 	    need_of(project, report->need) : NULL;
+	const bool memory = is_rule(report, SMLM_SLOT_RULE_MEMORY);
 
-	if (need != NULL)
+	if (need != NULL && (!memory || report->takes_bytes == 0))
 		say_need(to, project, need, report);
-	else if (is_rule(report, SMLM_SLOT_RULE_MEMORY))
+	else if (need != NULL && is_largest(program, report))
+		say_device_memory(to, project, need, report->takes_bytes);
+	else if (memory)
 		say_memory(to, program);
 	else if (is_rule(report, SMLM_SLOT_RULE_IMAGE) ||
 	    is_rule(report, SMLM_SLOT_RULE_UNSUPPORTED))

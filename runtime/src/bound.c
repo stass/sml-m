@@ -1296,6 +1296,21 @@ binding_in_force(const void *of, uint32_t index, smlm_unit_binding_t *out)
 	    .setting = smlm_held_setting(held) };
 }
 
+/* Says in *refusal that rule refuses the load, by the need that held is of. */
+static void
+refuse_row(const smlm_binding_load_t *load, const smlm_held_t *held,
+    uint32_t rule, smlm_device_refusal_t *refusal)
+{
+	uint32_t count;
+
+	*refusal = (smlm_device_refusal_t){ .need = rows_before(load, held),
+	    .setting = smlm_held_setting(held),
+	    .kind = (uint32_t)(held->entry->kind -
+	    smlm_engine_kinds(load->engine, &count)) };
+	copy_name(&refusal->field, held->field, held->field_bytes);
+	refuse(refusal, rule, board_of(load), held->entry, NULL);
+}
+
 bool
 smlm_units_fit(const smlm_binding_load_t *load, smlm_device_refusal_t *refusal)
 {
@@ -1326,15 +1341,32 @@ smlm_units_fit(const smlm_binding_load_t *load, smlm_device_refusal_t *refusal)
 		held = index < bindings.count ? row_in_force(&of, index) : last;
 		if (held->app != app_of(load))
 			held = last;
-		*refusal = (smlm_device_refusal_t){
-		    .need = rows_before(load, held),
-		    .setting = smlm_held_setting(held), .check = answer };
-		copy_name(&refusal->field, held->field, held->field_bytes);
-		refuse(refusal, SMLM_RULE_UNIT_CHECK_REFUSED, board,
-		    held->entry, NULL);
+		refuse_row(load, held, SMLM_RULE_UNIT_CHECK_REFUSED, refusal);
+		refusal->check = answer;
 		return (false);
 	}
 	return (true);
+}
+
+void
+smlm_storage_refused(const smlm_binding_load_t *load,
+    smlm_device_refusal_t *refusal)
+{
+	const smlm_held_t *largest = NULL;
+	size_t most = 0, bytes;
+
+	for (const smlm_held_t *row = load->first; row != NULL;
+	    row = row->after) {
+		bytes = smlm_place_bytes(row->entry, smlm_held_values(row));
+		if (bytes > most) {
+			most = bytes;
+			largest = row;
+		}
+	}
+	if (largest == NULL)
+		return;
+	refuse_row(load, largest, SMLM_RULE_STORAGE_FINDS_NO_ROOM, refusal);
+	refusal->bytes = most < UINT32_MAX ? (uint32_t)most : UINT32_MAX;
 }
 
 void

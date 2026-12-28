@@ -4477,7 +4477,10 @@ Run from repo root.
   `smlm_refusal_put` (`refusal_text.c`, the one escape of an image's names).
   **A place's storage**: the entry states it (`.storage = { .fixed, .each, .counted }`,
   `counted` = the parameter's place in its kind; beside `place_bytes` = refused), `loader.c`
-  `add_storage` adds it behind the app's tables, `smlm_places_store` hands it out; the driver gets it
+  `add_storage` adds it behind the app's tables, `smlm_places_store` hands it out (traps unless the
+  walk ends where the layout does); no room = rule `storage_finds_no_room` w/ the need of the
+  largest place + `bytes` (`smlm_storage_refused`), the slot report's line `takes`, `smlm`'s words
+  `say_device_memory` (`tools/smlm/program_words.c`); the driver gets it
   zeroed at `configure(state, ready, storage, ...)` and as `state` in every other call, `reset(state,
   end)` too. A fake plays in it (`smlm_fake_configure` copies the entry's there). Tests + seeds
   `runtime/test/test_places.c`; a room behind its ended holder = `test_scoped_ends.c`.

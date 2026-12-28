@@ -127,6 +127,8 @@ put_refusal(writer_t *w, const smlm_slot_report_t *report)
 		put(w, "holder %08" PRIx32 "\n", report->holder);
 	else if (report->held_by == SMLM_SLOT_LINE_KIND_RESERVED)
 		put(w, "reserved\n");
+	if (report->takes_bytes != 0)
+		put(w, "takes %08" PRIx32 "\n", report->takes_bytes);
 	for (uint32_t i = 0; i < report->name_count; i++)
 		put(w, "name %s\n", report->names[i].untrusted);
 }

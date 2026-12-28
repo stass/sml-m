@@ -417,6 +417,11 @@ state_line(smlm_slot_report_t *report, const line_t *line)
 	case SMLM_SLOT_LINE_KIND_RESERVED:
 		report->held_by = line->kind;
 		return (true);
+	case SMLM_SLOT_LINE_KIND_TAKES:
+		report->takes_bytes =
+		    values[SMLM_SLOT_LINE_FIELD_TAKES_BYTES].number;
+		/* A device that takes nothing is not what does not fit. */
+		return (report->takes_bytes != 0);
 	case SMLM_SLOT_LINE_KIND_NAME:
 		return (add_name(report, values));
 	case SMLM_SLOT_LINE_KIND_APP:

@@ -47,6 +47,8 @@ main(int argc, char **argv)
 	    "none\nend\n";
 	const char *refused = PRESENT "refused in_use\nneed 00000002\n"
 	    "name GP0\nname GP1\nend\n";
+	const char *large = PRESENT "refused memory\nneed 00000002\n"
+	    "takes 00003000\nend\n";
 	const char *runs = PRESENT "app running 00011140\n"
 	    "process 00000000 00000003 live 00000000 00000001\n"
 	    "faulted divide_by_zero 0000001c\ncaller 00000024\nend\n";
@@ -71,6 +73,8 @@ main(int argc, char **argv)
 	    result, strlen(result));
 	failed |= write_seed(argv[1], "report_refused", SMLM_FUZZ_SLOT_REPORT,
 	    refused, strlen(refused));
+	failed |= write_seed(argv[1], "report_large", SMLM_FUZZ_SLOT_REPORT,
+	    large, strlen(large));
 	failed |= write_seed(argv[1], "report_runs", SMLM_FUZZ_SLOT_REPORT, runs,
 	    strlen(runs));
 	return (failed);

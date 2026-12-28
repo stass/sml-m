@@ -27,7 +27,7 @@ firmware         8  nrf52840.c
 firmware        32  nrf_crystal.c
 firmware         4  port.c
 firmware      1936  ready.c
-firmware       784  serve.c
+firmware       792  serve.c
 firmware      4456  thread.c
 firmware       904  usb.c
 firmware         4  watchdog.c

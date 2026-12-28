@@ -292,6 +292,7 @@ line_kind(name: :refused, tag: "refused").    # the loader refused the image, by
 line_kind(name: :need, tag: "need").          # the refusal's need, by its number
 line_kind(name: :holder, tag: "holder").      # the need that holds the device already
 line_kind(name: :reserved, tag: "reserved").  # the firmware holds the device
+line_kind(name: :takes, tag: "takes").        # the bytes of storage that the need's device takes, the most of the image's devices, which do not fit
 line_kind(name: :name, tag: "name").          # a name that the board has for the need's kind
 line_kind(name: :app, tag: "app").            # the image was admitted: its state, and the bytes of heap of each process that shares the heap
 line_kind(name: :process, tag: "process").    # a process slot, the number of its class, its state, its restarts, and the processes that a fault has ended in it
@@ -320,6 +321,7 @@ field_of(kind: :present, position: 1, name: :digest, form: :digest).
 field_of(kind: :refused, position: 1, name: :rule, form: :name).
 field_of(kind: :need, position: 1, name: :number, form: :word).
 field_of(kind: :holder, position: 1, name: :number, form: :word).
+field_of(kind: :takes, position: 1, name: :bytes, form: :word).
 field_of(kind: :name, position: 1, name: :entry, form: :name).
 field_of(kind: :app, position: 1, name: :state, form: :app_state).
 field_of(kind: :app, position: 2, name: :heap, form: :word).
@@ -454,10 +456,12 @@ follow(from: :refused, to: :need).
 follow(from: :refused, to: :close).
 follow(from: :need, to: :holder).
 follow(from: :need, to: :reserved).
+follow(from: :need, to: :takes).
 follow(from: :need, to: :name).
 follow(from: :need, to: :close).
 follow(from: :holder, to: :close).
 follow(from: :reserved, to: :close).
+follow(from: :takes, to: :close).
 follow(from: :name, to: :name).
 follow(from: :name, to: :close).
 follow(from: :app, to: :process).

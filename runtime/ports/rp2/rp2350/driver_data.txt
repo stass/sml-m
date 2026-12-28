@@ -24,7 +24,7 @@ firmware         5  console.c
 firmware       197  dcd_rp2040.c
 firmware         4  idle.c
 firmware         0  pin.c
-firmware       584  ready.c
+firmware       592  ready.c
 firmware         4  startup.c
 firmware       251  usbd.c
 firmware        84  usbd_control.c

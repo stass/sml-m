@@ -273,6 +273,11 @@ test_refused(smlm_unit_t *unit)
 	begin(&r, &start, &e, SMLM_ERR_CATALOG);
 	SMLM_CHECK(unit, says(&r, PRESENT "refused firmware_unit_requested\n"
 	    "need 00000011\nreserved\nend\n"));
+	*refusal = (smlm_device_refusal_t){ .need = 17, .bytes = 0x3000,
+	    .rule = SMLM_RULE_STORAGE_FINDS_NO_ROOM };
+	begin(&r, &start, &e, SMLM_ERR_MEMORY);
+	SMLM_CHECK(unit, says(&r, PRESENT "refused memory\n"
+	    "need 00000011\ntakes 00003000\nend\n"));
 }
 
 /* Every rule has words that the format has room for. */

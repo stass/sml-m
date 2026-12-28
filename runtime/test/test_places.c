@@ -21,6 +21,7 @@
 #include "container_samples.h"
 #include "defs.h"
 #include "engine.h"
+#include "refusal_text.h"
 #include "smlm_image.h"
 #include "smlmicro.h"
 #include "unit.h"
@@ -497,9 +498,90 @@ test_refused_leaves_nothing(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_engine_bound(h.e)->first == NULL);
 		SMLM_CHECK_EQ(unit, smlm_engine_apps(h.e), 0);
 		app_of(unit, &a, needs, COUNT(needs) - lacks, 64, false);
-		SMLM_CHECK_EQ(unit, load(&h, &a), SMLM_OK);
+		SMLM_CHECK_EQ(unit, load_by(&h, &a, &policy), SMLM_OK);
+		SMLM_CHECK(unit, smlm_engine_bound(h.e)->first->after->ready ==
+		    &ready[0]);
 		free(h.normal);
 	}
+}
+
+/*
+ * A refusal for memory names the device whose storage takes the most, with its bytes,
+ * the first of two that take as much and also where the least heap does not fit; an
+ * app of no such device is refused without a rule.
+ */
+static void
+test_largest_is_named(smlm_unit_t *unit)
+{
+	static const char *const nouns[KINDS] = { [STRIP] = "strip" };
+	const smlm_sample_need_t alike[] = { needs[1], ASK_STRIP("eyes", "LED", 30),
+		ASK_STRIP("mouth", "D8", 30) };
+	const struct {
+		const smlm_sample_need_t *needs;
+		uint32_t	count, rule, need, kind, entry;
+		size_t		bytes;
+	} refused[] = {
+		{ needs, COUNT(needs), SMLM_RULE_STORAGE_FINDS_NO_ROOM, 4, STRIP,
+		    OTHER_LED, STRIP_BYTES + PIXEL_BYTES * MOST_PIXELS },
+		{ alike, COUNT(alike), SMLM_RULE_STORAGE_FINDS_NO_ROOM, 1, STRIP,
+		    LED, STRIP_BYTES + PIXEL_BYTES * 30 },
+		{ needs, 2, SMLM_RULE_STORAGE_FINDS_NO_ROOM, 1, PART, BUS,
+		    PART_BYTES },
+		{ needs, 1, SMLM_RULE_NONE, 0, 0, 0, 0 },
+	};
+	smlm_health_report_t report;
+	char line[160];
+	host_t h;
+	app_t a;
+
+	for (uint32_t i = 0; i < 2 * COUNT(refused); i++) {
+		const smlm_device_refusal_t *r = &report.refusal;
+
+		/* Room for the rows, and for none of the app's blocks. */
+		host_open(unit, &h, &board, 640);
+		app_of(unit, &a, refused[i / 2].needs, refused[i / 2].count,
+		    8192, i % 2 != 0);
+		SMLM_CHECK_EQ(unit, load(&h, &a), SMLM_ERR_MEMORY);
+		smlm_health(h.e, &report);
+		SMLM_CHECK_EQ(unit, r->rule, refused[i / 2].rule);
+		SMLM_CHECK_EQ(unit, r->need, refused[i / 2].need);
+		SMLM_CHECK_EQ(unit, r->kind, refused[i / 2].kind);
+		SMLM_CHECK_EQ(unit, r->entry, refused[i / 2].entry);
+		SMLM_CHECK(unit, r->bytes == units_of(refused[i / 2].bytes));
+		if (i == 0) {
+			smlm_refusal_put(r, &(smlm_refusal_words_t){
+			    .kinds = kinds, .board = &board, .nouns = nouns,
+			    .app = "lamp" }, line, sizeof(line));
+			SMLM_CHECK(unit, strcmp(line, "lamp: mouth: there is too "
+			    "little memory left, and of the app's devices D8 "
+			    "takes the most, 912 bytes") == 0);
+		}
+		free(h.normal);
+	}
+}
+
+/* No device is to blame where the memory that is short has no storage in it. */
+static void
+test_lack_of_fast(smlm_unit_t *unit)
+{
+	static const uint8_t table[] = { 0, 0, 0, 15 };
+	smlm_class_t class = { .stack_bytes = 64, .heap_space_bytes = 64,
+	    SMLM_STARTS(1), .needs = 2 };
+	smlm_asm_t code = { .size = 0 };
+	smlm_health_report_t report;
+	host_t h;
+	app_t a;
+
+	class.memory = SMLM_IMAGE_PROCESS_MEMORY_FAST;
+	smlm_op_ret(&code, 0, 0);
+	a.size = smlm_sample_devices_app(code.bytes, smlm_asm_finish(&code),
+	    table, sizeof(table), &class, 1, needs, a.image);
+	SMLM_CHECK(unit, a.size != 0);
+	host_open(unit, &h, &board, ROOM);
+	SMLM_CHECK_EQ(unit, load(&h, &a), SMLM_ERR_MEMORY);
+	smlm_health(h.e, &report);
+	SMLM_CHECK_EQ(unit, report.refusal.rule, SMLM_RULE_NONE);
+	free(h.normal);
 }
 
 /*
@@ -660,6 +742,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_storage_stated),
 	SMLM_UNIT_CASE(test_sum_refused),
 	SMLM_UNIT_CASE(test_refused_leaves_nothing),
+	SMLM_UNIT_CASE(test_largest_is_named),
+	SMLM_UNIT_CASE(test_lack_of_fast),
 	SMLM_UNIT_CASE(test_heap_beside_places),
 	SMLM_UNIT_CASE(test_storage_of_each),
 	SMLM_UNIT_CASE(test_storage_of_settings),

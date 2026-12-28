@@ -788,14 +788,8 @@ bind_needs(load_t *load, smlm_device_refusal_t *refusal)
 static smlm_err
 check_units(const load_t *load, smlm_device_refusal_t *refusal)
 {
-	const smlm_board_t *board =
-	    smlm_engine_bound(load->binding.engine)->board;
-
-	if (smlm_units_fit(&load->binding, refusal))
-		return (SMLM_OK);
-	refusal->kind = (uint32_t)(board->devices[refusal->entry].kind -
-	    load->sections.kinds);
-	return (SMLM_ERR_CATALOG);
+	return (smlm_units_fit(&load->binding, refusal) ? SMLM_OK :
+	    SMLM_ERR_CATALOG);
 }
 
 /*
@@ -1066,11 +1060,16 @@ judge_image(const smlm_engine_t *e, const smlm_image_t *image, load_t *load,
 		err = bind_needs(load, refusal);
 	if (err == SMLM_OK)
 		err = check_units(load, refusal);
-	demand->rows = smlm_rows_bytes(&load->binding);
+	*demand = (smlm_demand_t){ .rows = smlm_rows_bytes(&load->binding) };
 #ifndef SMLM_LOADER_SEED_PLACES_LEFT_OUT
 	if (err == SMLM_OK &&
-	    !(add_storage(load) && settle_layout(e, load, demand)))
+	    !(add_storage(load) && settle_layout(e, load, demand))) {
 		err = SMLM_ERR_MEMORY;
+		/* Storage lies in NORMAL: no device is to blame for FAST. */
+		if (smlm_engine_holds(e,
+		    &(smlm_demand_t){ .fast = demand->fast }))
+			smlm_storage_refused(&load->binding, refusal);
+	}
 #else
 	/* Seeded fault: a heap is chosen as if the devices had no places. */
 	if (err == SMLM_OK && !(settle_layout(e, load, demand) &&
