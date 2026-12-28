@@ -60,8 +60,8 @@ let mistakes =
       "p.sml:1:15: there is no name `wink` here: a name is declared above the place that uses it" );
     ( "print",
       "fun main () = print \"hi\"\n",
-      "p.sml:1:15: `print` is not offered, since a program on a board has no terminal: it shows \
-       what it does with its devices, such as an LED with `Pin.set`" );
+      "p.sml:1:15: `print` is not offered, since a program on a board has no terminal: `Log.line` \
+       says one line of text, which needs no newline" );
     ( "a number for a time",
       slip ~wait:"sleep 250;" (),
       "p.sml:3:18: type mismatch in the argument of a function: expected Time.duration, found int; \

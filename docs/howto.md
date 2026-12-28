@@ -155,12 +155,18 @@ M0 in progress (repo + skeletons). Today:
   `test_text_queue.c` (compiles queue + ring itself, `__builtin_memcpy` counted).
 * `Log.line` in the evaluator: `Primitive.Log_line` -> effect `Say` -> `Says`
   (eval_types) -> `App_run.Said {text; cut}`, cut by `App_run.shown`; no queue there.
-  `basis/log.sml` binds it; lowering refuses it (`Lower.Line_said`). Same event from
-  the runtime = line `said` of the app runners: `recorded_text_queue.c` `#include`s
-  `text_queue.c` w/ the ring's append renamed, so it sees the record + the runtime's
-  own cut before the ring decides. Compared in `app_differential.ml` ("What processes
-  say"): SML source vs image by hand (`said_image FILE HEX,HEX HEX`, <= 2 long texts:
-  `SMLM_ASM_BYTES`), under `takes` 0/1/7.
+  In the compiler: form `Say` -> `Core_ir.Say` (a message step w/o a message) -> LOG over
+  three adjacent scratch words. The queue: `Driver.text_ring` = emitted code holds LOG ->
+  `Budget.text_queue_bytes` -> `Container.write ~text_ring_bytes` (feature bit + word
+  behind the restarts), `Shared_heap.range`, comment line of the listing; tests
+  `test_left_out.ml` ("queues"). Same event from the runtime = line `said` of the app
+  runners: `recorded_text_queue.c` `#include`s `text_queue.c` w/ the ring's append
+  renamed, so it sees the record + the runtime's own cut before the ring decides.
+  Compared in `app_differential.ml` ("What processes say"; programs
+  `App_programs.alternating` + texts about the bound) at every grant, collecting too,
+  under `takes` 0/1/7.
+* New `Core_ir.message_step`: the exhaustive matches name every site; the ones w/o a
+  meaning of their own only list it (`grep -rn 'Cancel _' compiler/lib`).
 * Vectors of a program whose image states a queue: `smlm_vector_t.speaks`; quotas
   for it `smlm_speaking_quotas` (runtime/test/least_quotas.h).
 * Case that names message descriptors: `IsaSamples::DESCRIPTOR_CASES`; its

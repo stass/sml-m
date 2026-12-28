@@ -91,6 +91,67 @@ let ping_pong =
      rally (Process.receive self))\n\
      in rally 0 end"
 
+(* ---- Processes that say lines ---- *)
+
+(* Two processes without mailboxes, [first] and [second]. *)
+let speakers name text =
+  program name [ class_ "first" "first" ~mailbox:false; class_ "second" "second" ~mailbox:false ]
+    text
+
+(* Two processes that say a line in turn, more in all than their app's queue has room
+   for: a short text made by the process, an empty one, longer ones than a line shows, cut
+   between two characters and where a character begins within the bound and ends past it, a
+   part of a longer text, and one that a message brought. *)
+let alternating =
+  program "two processes that say lines in turn" [ class_ "asker" "ask"; class_ "player" "play" ]
+    ~settled:[ 0; 1 ]
+    ~shows:
+      [ "says \"right 14\""; "says \"left 7\""; "says \"\""; "xyz\", cut"; "hijx\", cut";
+        "hij\\195\\169\", cut"; "\"ijyz\\195\\169\""; "says \"word\"" ]
+    "fun tens n = if n = 0 then \"\" else \"abcdefghij\" ^ tens (n - 1)\n\
+     fun text (name, n, word) =\n\
+     case n mod 7 of\n\
+     0 => name ^ \" \" ^ Int.toString n\n\
+     | 1 => \"\"\n\
+     | 2 => \"1234567\" ^ tens 9 ^ \"xyz!\"\n\
+     | 3 => \"12345678\" ^ tens 9 ^ \"x\\195\\169\"\n\
+     | 4 => \"12345678\" ^ tens 9 ^ \"\\195\\169!\"\n\
+     | 5 => String.substring (tens 3 ^ \"yz\\195\\169!!\", 28, 6)\n\
+     | _ => word\n\
+     fun turns (name, other, self) =\n\
+     case Process.receive self of (n, word) =>\n\
+     (Log.line (text (name, n, word));\n\
+     if n > 0 then ignore (Service.send (other, (n - 1, word))) else ();\n\
+     if n > 1 then turns (name, other, self) else ())\n\
+     fun play ((), self) = turns (\"right\", Services.asker, self)\n\
+     fun ask ((), self) =\n\
+     (ignore (Service.send (Services.player, (14, \"word\")));\n\
+     turns (\"left\", Services.player, self))"
+
+(* A text in a region and a part of it, which are gone where the region ends. *)
+let says_from_a_region =
+  program "a line of a text in a region" [ class_ "main" "main" ~mailbox:false ] ~settled:[ 0 ]
+    ~shows:[ "says \"ABCD\""; "says \"BC\""; "says \"after\"" ]
+    "fun main () =\n\
+     (region r limit 256 in\n\
+     case String.fromBytes (Bytes.copyIn (r, Bytes.fromList [0w65, 0w66, 0w67, 0w68])) of\n\
+     SOME s => (Log.line s; Log.line (String.substring (s, 1, 2)))\n\
+     | NONE => ()\n\
+     end;\n\
+     Log.line \"after\")"
+
+(* A text in the bytes that the reader's driver lends for one call. *)
+let says_lent_bytes =
+  program "a line of lent bytes" [ class_ "main" "main" ] ~settled:[ 0 ]
+    ~devices:[ "rx" ] ~shows:[ "says \"" ]
+    "fun next (rx, n) =\n\
+     if n = 0 then ()\n\
+     else\n\
+     (ignore (Stream.take (rx, fn input =>\n\
+     case String.fromBytes input of SOME s => (Log.line s; 1) | NONE => (Log.line \"none\"; 0)));\n\
+     next (rx, n - 1))\n\
+     fun main ({rx : Stream.reader}, _ : unit Process.mailbox) = next (rx, 6)"
+
 let written =
   [
     ping_pong;

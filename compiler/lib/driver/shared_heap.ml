@@ -8,12 +8,13 @@ let slots classes =
       if Option.is_none stated.heap_space_bytes then stated.slots else 0)
     classes
 
-let range classes : Container.shared_heap option =
+let range ~text_ring_bytes classes : Container.shared_heap option =
   let settled =
-    sum
-      (fun ((stated : Manifest.process_class), beside_heap) ->
-        stated.slots * (beside_heap + Option.value stated.heap_space_bytes ~default:0))
-      classes
+    Option.value text_ring_bytes ~default:0
+    + sum
+        (fun ((stated : Manifest.process_class), beside_heap) ->
+          stated.slots * (beside_heap + Option.value stated.heap_space_bytes ~default:0))
+        classes
   in
   match slots (List.map fst classes) with
   | 0 -> None

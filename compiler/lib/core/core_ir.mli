@@ -384,6 +384,9 @@ type message_step = private
   | Cancel of operand
       (** ends the registration whose token this [u32] is, if it is one, and
           defines nothing *)
+  | Say of { owner : operand; offset : operand; length : operand }
+      (** says the text of the view of these leaves, [view_leaves], as one line,
+          and defines nothing *)
   | Expect
       (** opens a reply target of the process and defines its address,
           [reply_address_leaves], and its token, a [u32]; it faults with Quota
@@ -977,6 +980,10 @@ val monitor :
   slot:operand -> generation:operand -> message:message -> value:operand list -> computation
 
 val cancel : Core_name.authority -> token:operand -> computation
+
+val say :
+  Core_name.authority -> owner:operand -> offset:operand -> length:operand -> computation
+
 val expect : Core_name.authority -> computation
 
 val reply :

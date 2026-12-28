@@ -294,6 +294,7 @@ The program stays on the board and starts again whenever the board has power.
   [reading a voltage](docs/language/analog.md),
   [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),
+  [saying a line of text](docs/language/log.md), which nothing shows yet,
   [putting a light's colors right](docs/language/color-lights.md),
   [being told by a device](docs/language/watching.md),
   [parts on an SPI bus](docs/language/spi.md), on the RP2040's boards and the Pico 2, and

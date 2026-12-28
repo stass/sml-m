@@ -19,7 +19,12 @@ item(id: :build_time_evaluation_refusals, title: "Each refusal of build-time eva
     M7: a builder into a region (Bytes.buildIn, Bits.buildIn, Buffer.buildInto); Bytes.buildHeap
     accepted, including a byte string longer than the largest heap byte string.
     M8: spawn, send, receive and its forms, self, mailboxes, timers, monitors, services.
-    M9a: the clock, the log, the store and every import of the board manifest.
+    M9a: the clock, the store and every import of the board manifest.
+    Of the log: test_messages "a line said at build time" and "a function that says a line, called
+    at build time". What these diagnostics propose is not yet right for every operation: a line
+    said, a message sent or a sleep in a top-level value is told to "create the state in the
+    process that uses it", which fits a ref; a person who wrote val _ = Log.line "ready" needs to
+    read that the call goes into a function that a process runs.
     M9b: pools and loans.
     The plan names only M4.10.
     """).

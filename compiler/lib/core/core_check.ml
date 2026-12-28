@@ -415,6 +415,7 @@ let message_step_types (step : Core_ir.message_step) : Core_type.leaf list * def
   | Monitor { slot = _; generation = _; message; value = _ } ->
       (words @ message.leaves, Leaves [ Integer U32 ])
   | Cancel _ -> ([ Integer U32 ], Leaves [])
+  | Say _ -> (Core_ir.view_leaves, Leaves [])
   | Expect -> ([], Leaves (Core_ir.reply_address_leaves @ [ Integer U32 ]))
   | Spawn { class_number = _; message; value = _ } ->
       (message.leaves, Leaves (Integer U32 :: words))
@@ -1123,7 +1124,7 @@ and check_computation cx scope span ~result_types
       | Receive_by { origin; deadline = _; closes = _; message = _; given = _ } ->
           check_origin origin
       | Send _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _ | Monitor _ | Cancel _
-      | Expect | Reply _ | Spawn _ | Own_address
+      | Say _ | Expect | Reply _ | Spawn _ | Own_address
       | Service_address _ ->
           ());
       let operands, defined = message_step_types step in

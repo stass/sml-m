@@ -29,6 +29,20 @@ val echoes :
     game: the least that needs both halves of messaging. *)
 val ping_pong : t
 
+(** [speakers name text] is a program of two processes without mailboxes, each of
+    which runs the function of its name, [first] or [second]. *)
+val speakers : string -> string -> t
+
+(** Two processes that say a line in turn, some longer than a line shows and one
+    empty, more in all than the queue of their app has room for. *)
+val alternating : t
+
+(** Programs that say a text which is there for a while only: one in a region, and one
+    in the bytes that a driver lends. *)
+val says_from_a_region : t
+
+val says_lent_bytes : t
+
 (** The programs written for one act or outcome each. *)
 val written : t list
 

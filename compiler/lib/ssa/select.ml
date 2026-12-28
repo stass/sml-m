@@ -912,7 +912,8 @@ let build (scratch : scratch) (build : Core_ir.build) =
    and whether it repeats, a watch's device, or a monitor's address, and then the message are placed from
    the result's place on, where the outcome or the token replaces their first word;
    a message of no word is read from nowhere, and admission wants the B that the step then does not use
-   to be 0.  A cancellation reads its token and writes nothing.  The other steps
+   to be 0.  A cancellation reads its token, and a line said the three words of its text
+   in adjacent scratch words; neither writes anything.  The other steps
    write the run of what they define, or the one option, at the result's place. *)
 let message_step (scratch : scratch) (step : Core_ir.message_step) =
   let at_result opcode second = { opcode; a = Result_word 0; second } in
@@ -990,6 +991,12 @@ let message_step (scratch : scratch) (step : Core_ir.message_step) =
       { nothing with
         scratch = loaded scratch;
         steps = [ { opcode = Opcode_cancel; a = token; second = Immediate 0 } ] }
+  | Say { owner; offset; length } ->
+      let view = load scratch owner in
+      List.iter (fun operand -> ignore (load scratch operand)) [ offset; length ];
+      { nothing with
+        scratch = loaded scratch;
+        steps = [ { opcode = Opcode_log; a = Scratch view; second = Immediate 0 } ] }
   | Receive { placement; message; origin = _ } ->
       let opcode, taken =
         match placement with
@@ -1034,7 +1041,7 @@ let awaited : Ssa_ir.operation -> awaited option = function
   | Compute
       ( Message_step
           ( Send _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _ | Monitor _ | Cancel _
-          | Expect | Reply _ | Spawn _ | Own_address
+          | Say _ | Expect | Reply _ | Spawn _ | Own_address
           | Service_address _ )
       | Operation _ | Integer_operation _ | Convert _ | Fault _ | Call _
       | Call_with_environment _ | Call_value _ | Construct _ | New_ref _ | Read_ref _

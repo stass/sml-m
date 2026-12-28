@@ -92,10 +92,11 @@ let request_text { device; values; end_policy } =
 
 (* The quota section: the message limit, the count of restarts and the range of
    the shared heap, zeros where no class shares, then the table of process
-   classes, the table of restarts, the count of the settings where there are any, and the table of the needs, those of the classes and then the
-   settings, each table one entry after another, then the names of the needs, and
-   last their requests. *)
-let quota_section ~message_limit ~shared_heap ~settings classes =
+   classes, the table of restarts, the ring of the text queue where there is one, the
+   count of the settings where there are any, and the table of the needs, those of the
+   classes and then the settings, each table one entry after another, then the names of
+   the needs, and last their requests. *)
+let quota_section ~message_limit ~shared_heap ~text_ring_bytes ~settings classes =
   (* A heap of no byte is the image's mark of a class that shares. *)
   if
     List.exists (fun { heap_space_bytes; _ } -> heap_space_bytes = Some 0) classes
@@ -111,7 +112,8 @@ let quota_section ~message_limit ~shared_heap ~settings classes =
   in
   let restarts_at = Image.app_quota_size + (List.length classes * Image.process_class_size) in
   let needs = List.concat_map (fun { needs; _ } -> needs) classes @ settings in
-  let settings_at = restarts_at + (List.length restarts * Image.class_restart_size) in
+  let text_at = restarts_at + (List.length restarts * Image.class_restart_size) in
+  let settings_at = text_at + if text_ring_bytes = None then 0 else Image.app_text_size in
   let needs_at = settings_at + if settings = [] then 0 else Image.app_settings_size in
   let names_at = needs_at + (List.length needs * Image.process_need_size) in
   let names = String.concat "" (List.map (fun { name; _ } -> name) needs) in
@@ -156,6 +158,7 @@ let quota_section ~message_limit ~shared_heap ~settings classes =
       put Image.class_restart_restart_limit limit;
       put Image.class_restart_restart_window_ms window_ms)
     restarts;
+  Option.iter (put section ~base:text_at Image.app_text_ring_bytes) text_ring_bytes;
   if settings <> [] then
     put section ~base:settings_at Image.app_settings_count (List.length settings);
   Bytes.blit_string names 0 section names_at (String.length names);
@@ -182,7 +185,7 @@ let quota_section ~message_limit ~shared_heap ~settings classes =
 (* The bytes of the section of [kind], or [None] for the optional kind,
    which the image leaves out. *)
 let contents ~debug (sections : Code_sections.t) (shapes : Shape_section.t) (schemas : Schema_section.t)
-    constants ~message_limit ~shared_heap ~settings classes
+    constants ~message_limit ~shared_heap ~text_ring_bytes ~settings classes
     (kind : Image.section_kind) =
   match kind with
   | Code -> Some sections.code_section
@@ -190,7 +193,8 @@ let contents ~debug (sections : Code_sections.t) (shapes : Shape_section.t) (sch
   | Shapes -> Some (shapes :> string)
   | Root_maps -> Some sections.root_map_table
   | Constants -> Some constants
-  | Needs_quotas_and_process_classes -> Some (quota_section ~message_limit ~shared_heap ~settings classes)
+  | Needs_quotas_and_process_classes ->
+      Some (quota_section ~message_limit ~shared_heap ~text_ring_bytes ~settings classes)
   | Message_schemas -> Some (schemas :> string)
   | Debug_metadata -> debug
 
@@ -206,14 +210,18 @@ let placed present ~after =
       (start + String.length bytes, (kind, start, bytes)))
     after present
 
-let header image ~total ~count ~classes ~settings =
+let header image ~total ~count ~classes ~text_ring_bytes ~settings =
+  let features =
+    (if settings = [] then 0 else Image.settings_feature)
+    lor if text_ring_bytes = None then 0 else Image.text_feature
+  in
   let put = put image ~base:0 in
   put Image.header_magic Image.magic;
   put Image.header_major Image.major_version;
   put Image.header_minor Image.minor_version;
   put Image.header_header_bytes Image.header_size;
   put Image.header_total_bytes total;
-  put Image.header_required_features (if settings = [] then 0 else Image.settings_feature);
+  put Image.header_required_features features;
   put Image.header_directory_offset Image.header_size;
   put Image.header_section_count count;
   put Image.header_cost_profile Image.cost_profile;
@@ -231,13 +239,15 @@ let section image index (kind, start, bytes) =
   put Image.directory_record_bytes (String.length bytes);
   Bytes.blit_string bytes 0 image start (String.length bytes)
 
-let write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap ~settings ~classes =
+let write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap ~text_ring_bytes ~settings
+    ~classes =
   let present =
     List.filter_map
       (fun kind ->
         Option.map
           (fun bytes -> (kind, bytes))
-          (contents ~debug sections shapes schemas constants ~message_limit ~shared_heap ~settings classes kind))
+          (contents ~debug sections shapes schemas constants ~message_limit ~shared_heap ~text_ring_bytes
+             ~settings classes kind))
       Image.section_kind_list
   in
   let count = List.length present in
@@ -247,7 +257,7 @@ let write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap
   let last_end, records = placed present ~after:directory_end in
   let total = aligned last_end in
   let image = Bytes.make total '\000' in
-  header image ~total ~count ~classes:(List.length classes) ~settings;
+  header image ~total ~count ~classes:(List.length classes) ~text_ring_bytes ~settings;
   List.iteri (section image) records;
   put image ~base:0 Image.header_crc32 (crc32_of_bytes image);
   Bytes.to_string image

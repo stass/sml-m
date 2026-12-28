@@ -377,6 +377,8 @@ let leaf_text cx (computation : Core_ir.computation) =
            (operand_text cx slot) (operand_text cx generation) message.descriptor)
         (List.map (operand_text cx) value)
   | Message_step (Cancel token) -> applied "cancel" [ operand_text cx token ]
+  | Message_step (Say { owner; offset; length }) ->
+      applied "say" (List.map (operand_text cx) [ owner; offset; length ])
   | Message_step Expect -> "open a reply target"
   | Message_step (Reply { target; serial; message; value }) ->
       applied

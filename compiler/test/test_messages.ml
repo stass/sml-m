@@ -934,8 +934,16 @@ let () =
             option_reserved ] );
       ( "without a message",
         [ Alcotest.test_case "compiled" `Quick addresses_alone;
-          diagnostics "a text said" "fun main () = Log.line \"a\"\n"
-            [ "m.sml:3:15: `Log.line` is not compiled yet" ];
-          diagnostics "a function that says a text" "fun main () = List.app Log.line [\"a\"]\n"
-            [ "m.sml:3:24: `Log.line` is not compiled yet" ] ] );
+          diagnostics "a line said at build time" "val said = Log.line \"a\"\nfun main () = said\n"
+            [ "unsupported: saying a line, which build-time evaluation may not run (create the \
+               state in the process that uses it; for a table, a vector built by \
+               Vector.tabulate or Vector.fromList) at m.sml:3:12, in the declaration at \
+               m.sml:3:1" ];
+          diagnostics "a function that says a line, called at build time"
+            "fun say n = Log.line (Int.toString n)\nval said = say 1\nfun main () = said\n" [ "unsupported: saying a line, which build-time evaluation may not run (create the \
+               state in the process that uses it; for a table, a vector built by \
+               Vector.tabulate or Vector.fromList) at m.sml:3:13, in the declaration at \
+               m.sml:4:1" ];
+          diagnostics "a number said" "fun main () = Log.line 1\n" [ "m.sml:3:24: type mismatch in the argument of a function: expected string, found \
+               int; `Int.toString` makes a string of an int" ] ] );
     ]

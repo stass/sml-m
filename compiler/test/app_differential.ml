@@ -876,27 +876,7 @@ let costs_that_are_stated ~runners ~work_dir =
 
 (* ---- What processes say ---- *)
 
-(* Two processes that say texts and return, for which an image is written by hand
-   (runtime/test/said_image.c), with room in the text queue for one long text: the
-   compiler has no form for a line that a process says. *)
-let speakers =
-  Manifest.read ~path:"p.toml"
-    "[[process]]\nname = \"first\"\nentry = \"first\"\n\
-     [[process]]\nname = \"second\"\nentry = \"second\"\n"
-
-let source_of_texts first second =
-  let line text =
-    let code c = Printf.sprintf "\\%03d" (Char.code c) in
-    "Log.line \"" ^ String.concat "" (List.map code (List.of_seq (String.to_seq text))) ^ "\""
-  in
-  let speaker name texts =
-    Printf.sprintf "fun %s ((), _ : unit Process.mailbox) = (%s)\n" name
-      (String.concat "; " (List.map line texts))
-  in
-  speaker "first" first ^ speaker "second" second
-
-(* Each an app: the texts of the one process and those of the other.  An image by hand
-   has room for the code of two long ones. *)
+(* Texts of lengths about the bound, those of the one process and those of the other. *)
 let texts =
   let bound = Isa.text_shown_bytes in
   let letters count = String.init count (fun i -> Char.chr (Char.code 'a' + (i mod 26))) in
@@ -911,77 +891,68 @@ let texts =
     ([ four (bound - 4) ^ "z" ], [ four (bound - 3) ]);
     ([ four (bound - 2) ], [ four (bound - 1) ]) ]
 
-(* The program of the texts numbered [number], as the evaluator has it, and its image. *)
-let said_by_hand ~runners ~work_dir number (first, second) =
-  let hex text =
-    if text = "" then "-"
-    else
-      String.concat ""
-        (List.map (fun c -> Printf.sprintf "%02x" (Char.code c)) (List.of_seq (String.to_seq text)))
+(* Two processes that say these texts and return. *)
+let speakers number (first, second) =
+  let line text =
+    let code c = Printf.sprintf "\\%03d" (Char.code c) in
+    "Log.line \"" ^ String.concat "" (List.map code (List.of_seq (String.to_seq text))) ^ "\""
   in
-  let image = Filename.concat work_dir (Printf.sprintf "said_%d.img" number) in
-  let said_by texts = String.concat "," (List.map hex texts) in
-  let arguments = [ image; said_by first; said_by second ] in
-  (match
-     Spawn.run ~program:(Filename.concat runners "said_image") ~arguments ~environment:[]
-       ~output_limit:4096 ~seconds:60.
-   with
-  | Ok { ending = Exited 0; _ } -> ()
-  | Ok { ending = Exited _ | Signaled _ | Timed_out; output; _ } ->
-      fail "said_image failed: %s" (String.escaped output)
-  | Error reason -> fail "said_image cannot start: %s" reason);
-  let manifest = match speakers with Ok manifest -> manifest | Error text -> fail "%s" text in
-  let text = source_of_texts first second in
-  let program = { App_programs.name = "texts"; manifest; text; settled = []; shows = [] } in
-  (program, evaluated program, image)
-
-(* Hosts that take what was said never, behind every run and now and then. *)
-let hosts = [ 0; 1; 7 ]
-
-(* The least grant ends before each step that says a text, and so a host that takes
-   behind every run leaves the queue empty for each. *)
-let least_grant = (Isa.opcode_info Opcode_log).cost
-
-let said_runs =
-  List.concat_map
-    (fun takes ->
-      List.map
-        (fun fuel -> a_run ~takes "app_runner_switch" ~fuel)
-        [ least_grant; 43; 211; whole_grant ])
-    hosts
-
-(* What no host's takes and no want of room changes: every text that is said, as the
-   evaluator has it.  The first process has said all of its own before the second
-   begins. *)
-let texts_are_said ~runners apps =
-  let compared = ref 0 in
-  let check (program, app, image) run =
-    let record = recorded ~runners ~image program.App_programs.manifest.classes run in
-    (try judged program app record with Failed text -> fail "%s: %s" (run_text run) text);
-    compared := !compared + List.length record.lines
+  let speaker name texts =
+    Printf.sprintf "fun %s () = (%s)\n" name (String.concat "; " (List.map line texts))
   in
-  List.iter
-    (fun app ->
-      List.iter (check app)
-        (said_runs @ runs @ List.map (fun run -> { run with takes = 1 }) runs))
-    apps;
-  Printf.printf "app_differential: %d acts of processes that say texts compared\n%!" !compared
+  App_programs.speakers
+    (Printf.sprintf "texts about the bound, %d" number)
+    (speaker "first" first ^ speaker "second" second)
+
+let about_the_bound = List.mapi speakers texts
+let saying_local_texts = [ App_programs.says_from_a_region; App_programs.says_lent_bytes ]
+let speaking = (App_programs.alternating :: saying_local_texts) @ about_the_bound
+
+(* A step of a pending collection has the price of its phase, the dearest 16. *)
+let every_collecting_grant =
+  List.init 60 (fun more -> a_run "app_runner_collects" ~fuel:(16 + more))
+
+(* The same runs under hosts that take what was said behind every run and now and
+   then, as others take nothing. *)
+let and_taking runs =
+  runs @ List.concat_map (fun takes -> List.map (fun run -> { run with takes }) runs) [ 1; 7 ]
+
+(* Every text that is said is as the evaluator has it, whatever the host takes and
+   whatever the queue has room for: in turn at every grant, with a collection at every
+   collection point too. *)
+let texts_are_said ~runners ~work_dir =
+  let tally = { runs = 0; events = 0; said = [] } in
+  let compared runs = run_program ~runs ~runners ~work_dir ~builds:[ List.hd builds ] tally in
+  compared (and_taking (every_grant @ every_collecting_grant)) App_programs.alternating;
+  List.iter (compared (and_taking runs)) speaking;
+  Printf.printf "app_differential: %d acts of processes that say texts compared in %d runs\n%!"
+    tally.events tally.runs
+
+(* A program with what it is judged by and the bytes of its image. *)
+let built_to_say program =
+  match build Driver.chosen program with
+  | Not_built text -> fail "%s: not built: %s" program.App_programs.name text
+  | Image bytes -> (program, evaluated program, bytes)
 
 (* Whether some app that says texts shows the runner's fault under a host that takes
-   as [takes] says. *)
-let text_fault_shows ~runners apps ~takes seed =
-  let run = a_run ~takes ("app_runner_seed_" ^ seed) ~fuel:least_grant in
+   as [takes] says.  The least grant ends before each step that says a text, and so a
+   host that takes behind every run leaves the queue empty for each. *)
+let text_fault_shows ~runners ~work_dir apps ~takes seed =
+  let run =
+    a_run ~takes ("app_runner_seed_" ^ seed) ~fuel:(Isa.opcode_info Opcode_log).cost
+  in
   List.exists
-    (fun (program, app, image) ->
-      let record = recorded ~runners ~image program.App_programs.manifest.classes run in
-      match judged program app record with () -> false | exception Failed _ -> true)
+    (fun ((program : App_programs.t), evaluation, bytes) ->
+      let image = image_file work_dir bytes in
+      let record = recorded ~runners ~image program.manifest.classes run in
+      match judged evaluation record with () -> false | exception Failed _ -> true)
     apps
 
 (* A text is reported wrongly under every host, but for the fault that makes the
    report depend on the queue: it shows only where the queue is full, so that it does
    not where the host takes always says that this host's takes are real. *)
-let text_faults_are_caught ~runners apps =
-  let shows = text_fault_shows ~runners apps in
+let text_faults_are_caught ~runners ~work_dir =
+  let shows = text_fault_shows ~runners ~work_dir (List.map built_to_say speaking) in
   List.iter
     (fun (seed, under_takes) ->
       if not (shows ~takes:0 seed) then fail "seed %s not caught" seed;
@@ -1087,7 +1058,7 @@ let () =
   let written =
     App_programs.written @ App_programs.timed @ App_programs.timers
     @ App_programs.origins @ App_programs.restarts @ App_programs.spawns
-    @ App_programs.replies @ App_programs.kinds @ App_programs.lent
+    @ App_programs.replies @ speaking @ App_programs.kinds @ App_programs.lent
     @ App_programs.of_note (read_file note)
     @ App_programs.of_walkthrough (read_file walkthrough)
     @ List.concat_map of_directory directories
@@ -1116,9 +1087,8 @@ let () =
   (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
   (try
-     let apps = List.mapi (said_by_hand ~runners ~work_dir) texts in
-     texts_are_said ~runners apps;
-     text_faults_are_caught ~runners apps
+     texts_are_said ~runners ~work_dir;
+     text_faults_are_caught ~runners ~work_dir
    with Failed text -> failed "texts" text);
   let stopped = { runs = 0; events = 0; said = [] } in
   List.iter

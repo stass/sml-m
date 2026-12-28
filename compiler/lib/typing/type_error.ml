@@ -623,8 +623,8 @@ let problem_text ~line_to_add ~here = function
   | Beyond_bound bound -> bound_text bound
   | Unbound unbound -> Unbound.text ~line_to_add unbound
   | Unbound_print ->
-      "`print` is not offered, since a program on a board has no terminal: it shows what it \
-       does with its devices, such as an LED with `Pin.set`"
+      "`print` is not offered, since a program on a board has no terminal: `Log.line` says one \
+       line of text, which needs no newline"
   | Unbound_from_large ->
       "an unsigned structure has no `fromLarge`, \
        because SML's keeps the low bits: `truncate` does that"

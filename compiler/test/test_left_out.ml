@@ -15,8 +15,8 @@ let done_ = function
   | Error (Driver.Refused refused) -> Alcotest.fail (String.concat "\n" (Driver.texts refused))
   | Error (Internal text) -> Alcotest.fail text
 
-let accepted file text =
-  match built file text with
+let accepted ?kinds file text =
+  match built ?kinds file text with
   | Ok built -> built
   | Error texts -> Alcotest.fail (String.concat "\n" texts)
 
@@ -30,6 +30,8 @@ let tables file text =
 
 let unit_main = "fun main () = ()"
 let receives = "fun main ((), self : int Process.mailbox) = ignore (Process.receive self)"
+
+let says = "fun main () = Log.line \"a\""
 
 let ticks =
   "datatype msg = Tick\n\
@@ -55,6 +57,14 @@ let little_endian text (at, bytes) =
   List.fold_left (fun value i -> (value lsl 8) lor Char.code text.[at + i]) 0
     (List.init bytes (fun i -> bytes - 1 - i))
 
+(* Where the quota section of [image] starts. *)
+let quotas_at image =
+  let record =
+    Image.header_size
+    + (((Image.section_kind_info Needs_quotas_and_process_classes).id - 1) * Image.directory_record_size)
+  in
+  little_endian image (record + Image.directory_record_offset.offset, Image.directory_record_offset.size)
+
 let set bytes at value = Bytes.set_int32_le bytes at (Int32.of_int value)
 let at base (field : Image.field) = (base + field.offset, field.size)
 
@@ -63,13 +73,7 @@ let at base (field : Image.field) = (base + field.offset, field.size)
    alone. *)
 let stating image =
   let bytes = Bytes.of_string image in
-  let quotas =
-    let record =
-      Image.header_size
-      + (((Image.section_kind_info Needs_quotas_and_process_classes).id - 1) * Image.directory_record_size)
-    in
-    little_endian image (at record Image.directory_record_offset)
-  in
+  let quotas = quotas_at image in
   let share, _ = at quotas Image.app_quota_shared_heap_bytes
   and least, _ = at quotas Image.app_quota_least_heap_bytes in
   let heaps =
@@ -109,6 +113,7 @@ let written =
     shares_alone "the name from the entry" "[[process]]\nentry = \"Log.run\"\n"
       (stated ~name:"run" ~entry:"Log.run" ~stack:4 ~heap:89084 ())
       "structure Log = struct fun run () = () end";
+    shares_alone "a program that says a line" "" (stated ~stack:12 ~heap:88564 ()) says;
     same "the slots of a class that starts two"
       "[[process]]\nstart = 2\n" "[[process]]\nstart = 2\nslots = 2\n" unit_main;
     same "the least ring where the default is short"
@@ -412,6 +417,49 @@ let no_file =
        board prints beside it, such as D7 or I2C0";
   ]
 
+(* What the image of [file] states of a text queue: the features of its header, and the
+   words between the tables of its one class and its needs. *)
+let queue_words file text =
+  let image = done_ (Driver.image (accepted ~kinds:(Basis.kinds ()) file text)) in
+  let quotas = quotas_at image in
+  Alcotest.(check (pair int int)) "one class, which never restarts" (1, 0)
+    ( little_endian image (at 0 Image.header_process_class_count),
+      little_endian image (at quotas Image.app_quota_restart_count) );
+  let behind = quotas + Image.app_quota_size + Image.process_class_size in
+  let features = little_endian image (at 0 Image.header_required_features) in
+  ( features,
+    List.filter_map
+      (fun (feature, at) ->
+        if features land feature = 0 then None else Some (little_endian image at))
+      [ (Image.text_feature, at behind Image.app_text_ring_bytes);
+        ( Image.settings_feature,
+          at (behind + if features land Image.text_feature = 0 then 0 else Image.app_text_size)
+            Image.app_settings_count ) ] )
+
+let queues =
+  let states name ?(file = "") text expected =
+    Alcotest.test_case name `Quick (fun () ->
+        Alcotest.(check (pair int (list int))) "the features, the ring and the settings" expected
+          (queue_words file text))
+  in
+  let named = "[bluetooth]\nname = \"lamp\"\n" in
+  let queue = Budget.text_queue_bytes in
+  [
+    states "a line said" says (Image.text_feature, [ queue ]);
+    states "no line said" unit_main (0, []);
+    states "a function that says a line and that nothing calls"
+      ("fun said () = Log.line \"a\" " ^ unit_main) (0, []);
+    states "a line said in a function handed on" "fun main () = List.app Log.line [\"a\", \"b\"]"
+      (Image.text_feature, [ queue ]);
+    states "a setting" ~file:named unit_main (Image.settings_feature, [ 1 ]);
+    states "a line said, and a setting" ~file:named says
+      (Image.text_feature lor Image.settings_feature, [ queue; 1 ]);
+    Alcotest.test_case "the listing" `Quick (fun () ->
+        let line = "# text queue: 512 bytes, for what `Log.line` says" in
+        let lists text = List.mem line (String.split_on_char '\n' (tables "" text)) in
+        Alcotest.(check (pair bool bool)) "names the queue" (true, false) (lists says, lists unit_main));
+  ]
+
 let () =
-  Alcotest.run "left_out" [ ("written", written); ("listing", listing); ("shares", shares); ("refusals", refusals); ("no project file", no_file);
+  Alcotest.run "left_out" [ ("written", written); ("queues", queues); ("listing", listing); ("shares", shares); ("refusals", refusals); ("no project file", no_file);
       ("stacks", stacks) ]

@@ -159,6 +159,7 @@ type message_step =
   | Watch of { device : operand; message : message; value : operand list }
   | Monitor of { slot : operand; generation : operand; message : message; value : operand list }
   | Cancel of operand
+  | Say of { owner : operand; offset : operand; length : operand }
   | Expect
   | Reply of { target : operand; serial : operand; message : message; value : operand list }
   | Spawn of { class_number : int; message : message; value : operand list }
@@ -380,6 +381,10 @@ let monitor (_ : Core_name.authority) ~slot ~generation ~message ~value =
   Message_step (Monitor { slot; generation; message; value })
 
 let cancel (_ : Core_name.authority) ~token = Message_step (Cancel token)
+
+let say (_ : Core_name.authority) ~owner ~offset ~length =
+  Message_step (Say { owner; offset; length })
+
 let expect (_ : Core_name.authority) = Message_step Expect
 
 let reply (_ : Core_name.authority) ~target ~serial ~message ~value =
@@ -432,6 +437,7 @@ let message_step_operands = function
   | Watch { device; message = _; value } -> device :: value
   | Monitor { slot; generation; message = _; value } -> slot :: generation :: value
   | Cancel token -> [ token ]
+  | Say { owner; offset; length } -> [ owner; offset; length ]
   | Reply { target; serial; message = _; value } -> target :: serial :: value
   | Spawn { class_number = _; message = _; value } -> value
 
@@ -719,7 +725,9 @@ let map_operands f computation =
         | Watch { device; message; value } -> Watch { device = f device; message; value = fs value }
         | Monitor { slot; generation; message; value } ->
             Monitor { slot = f slot; generation = f generation; message; value = fs value }
-        | Cancel token -> Cancel (f token))
+        | Cancel token -> Cancel (f token)
+        | Say { owner; offset; length } ->
+            Say { owner = f owner; offset = f offset; length = f length })
   | Match { subjects; rules } ->
       let subjects = fs subjects in
       let rule { patterns; guard; body } =
@@ -768,7 +776,7 @@ let rec renamed_in ~from ~into block =
       | Build_step (Copy _ | Put _)
       | Message_step
           ( Send _ | Receive_by _ | Instant_after _ | Sleep _ | Timer _ | Device_call _ | Watch _
-          | Monitor _ | Cancel _ | Expect | Reply _ | Spawn _ | Own_address | Service_address _ )
+          | Monitor _ | Cancel _ | Say _ | Expect | Reply _ | Spawn _ | Own_address | Service_address _ )
       | Scoped_call _ ) as computation ->
         computation
     | Operation _ | Integer_operation _ | Convert _ | Fault _ | Read_ref _ | Write_ref _

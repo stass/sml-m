@@ -109,9 +109,14 @@ let class_table ~sharing ~shared_heap (stated : Manifest.process_class) ((built 
        number table "scratch_bytes" built.scratch_bytes ]
     @ ring table built @ ends table built.restart)
 
-let text (manifest : Manifest.t) ~libraries ~shared_heap classes =
+let text_queue = function
+  | None -> ""
+  | Some bytes -> Printf.sprintf "# text queue: %d bytes, for what `Log.line` says\n" bytes
+
+let text (manifest : Manifest.t) ~libraries ~text_ring_bytes ~shared_heap classes =
   "project file\n" ^ Libraries.listing libraries ^ "[app]\n"
   ^ number manifest.app "max_message_bytes" manifest.max_message_bytes
+  ^ text_queue text_ring_bytes
   ^ String.concat ""
       (List.map2
          (class_table ~sharing:(Shared_heap.slots manifest.classes) ~shared_heap)

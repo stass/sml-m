@@ -558,6 +558,7 @@ type t = {
   messages : string;  (* what the listing says of the descriptors *)
   message_limit : int;
   shared_heap : Container.shared_heap option;
+  text_ring_bytes : int option;  (* of the queue of a program that says something *)
   classes : Container.process_class list;
   settings : Container.need list;
   depths : Call_depth.depth list;  (* of the calls of each class *)
@@ -817,6 +818,26 @@ type sized = {
   cautions : string list;
 }
 
+(* The shared heap and the process classes of an emitted program, from the ring of its
+   text queue, the depth of its calls and the function ID of each entry. *)
+type classes_of_program =
+  Emit.program ->
+  text_ring_bytes:int option ->
+  Call_depth.t ->
+  int list ->
+  Container.shared_heap option * sized list
+
+(* The ring of the text queue of a program with an instruction that says a text, and
+   none of any other. *)
+let text_ring (emitted : Emit.program) =
+  let says code (pc, _) =
+    match Instruction.decode code ~pc with
+    | Ok { opcode; _ } -> opcode = Isa_types.Opcode_log
+    | Error _ -> Internal_error.unlocated "an emitted instruction that does not decode"
+  in
+  let speaks ({ code; origins; _ } : Emit.func) = List.exists (says code.code) origins in
+  if List.exists speaks emitted.functions then Some Budget.text_queue_bytes else None
+
 (* A program as every build of it starts: checked, instantiated and lowered,
    which no option changes.  A build takes further names from [names], which
    only grows, so the builds of one program do not meet. *)
@@ -827,8 +848,7 @@ type prepared = {
   messages : App_messages.t;
   services : string list;
   message_limit : int;
-  classes :
-    App_messages.t -> Emit.program -> Call_depth.t -> int list -> Container.shared_heap option * sized list;
+  classes : App_messages.t -> classes_of_program;
   settings : Container.need list;
   manifest : Manifest.t;
   libraries : Libraries.t;
@@ -856,9 +876,7 @@ let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit 
   let messages = sendable mono in
   (* What the manifest states of the mailboxes is judged here, on the program as
      written; each build then takes its classes from its own messages. *)
-  let (_ : Emit.program -> Call_depth.t -> int list -> Container.shared_heap option * sized list) =
-    classes messages
-  in
+  let (_ : classes_of_program) = classes messages in
   let expansion = Combinator_expansion.of_checked elaborated in
   let accepted = lowered authority expansion ~services messages mono in
   { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; expansion;
@@ -896,7 +914,8 @@ let built options
     let emitted = emitted build layout shapes constants assigned in
     let entries = List.map emitted.function_id (Core_check.program core).entries in
     let depths = Call_depth.of_program emitted (Slots_check.program assigned).functions shapes in
-    let shared_heap, classes = classes messages emitted depths entries in
+    let text_ring_bytes = text_ring emitted in
+    let shared_heap, classes = classes messages emitted ~text_ring_bytes depths entries in
     {
       assigned;
       emitted;
@@ -908,6 +927,7 @@ let built options
       constants = Emit.constant_bytes layout constants;
       message_limit;
       shared_heap;
+      text_ring_bytes;
       classes = List.map (fun { built; _ } -> built) classes;
       depths = List.map (fun { depth; _ } -> depth) classes;
       settings;
@@ -1161,14 +1181,14 @@ let prepare ~kinds ~libraries ~(manifest : Manifest.t) ~path text =
       | Error reason -> refuse reason
     in
     let given = List.combine rings (List.map (List.map (need_of requests)) taken) in
-    fun emitted depths ids ->
+    fun emitted ~text_ring_bytes depths ids ->
       let classes =
         List.map2
           (fun (stated, (ring, needs)) id -> (stated, ring, needs, id, Call_depth.from depths id))
           (List.combine manifest.classes given) ids
       in
       let shared_heap =
-        Shared_heap.range
+        Shared_heap.range ~text_ring_bytes
           (List.map
              (fun (stated, ring, _, _, depth) -> (stated, beside_heap stated ring depth))
              classes)
@@ -1274,7 +1294,8 @@ let debug_section t =
 let image ?(debug = false) t = caught (fun () ->
     let debug = if debug then debug_section t else None in
     Container.write ?debug t.sections t.shapes ~schemas:t.schemas ~constants:t.constants
-    ~message_limit:t.message_limit ~shared_heap:t.shared_heap ~settings:t.settings ~classes:t.classes)
+    ~message_limit:t.message_limit ~shared_heap:t.shared_heap ~text_ring_bytes:t.text_ring_bytes
+      ~settings:t.settings ~classes:t.classes)
 
 let places ~kinds t =
   let kind_of (need : Container.need) =
@@ -1285,5 +1306,6 @@ let places ~kinds t =
 
 let listing (t : t) =
   caught (fun () ->
-      Project_listing.text t.manifest ~libraries:t.libraries ~shared_heap:t.shared_heap (List.combine t.classes t.depths)
+      Project_listing.text t.manifest ~libraries:t.libraries ~text_ring_bytes:t.text_ring_bytes
+        ~shared_heap:t.shared_heap (List.combine t.classes t.depths)
       ^ Listing.text t.choices t.assigned t.emitted t.sections ~messages:t.messages ~services:t.services)

@@ -63,16 +63,17 @@ type process_class = {
   needs : need list;  (** the devices its process is handed, in their order *)
 }
 
-(** [write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap ~settings ~classes] is the
-    image holding them: the header of version 1, one directory record for each
+(** [write ?debug sections shapes ~schemas ~constants ~message_limit ~shared_heap ~text_ring_bytes
+    ~settings ~classes] is the image holding them: the header of version 1, one directory record for each
     present kind in the order of their IDs, and the sections in that order,
     each at the first aligned offset after the one before it, with zero
     padding; the CRC-32 of the whole image with its CRC field zero.  The code
     section, the function table and the root-map table are [sections], the shape
     section [shapes], the schema section [schemas], the constant section
     [constants], and the quota section [message_limit], the most bytes a
-    message of the app encodes to, [shared_heap], then the table of [classes]
-    and [settings], of which an image without one says nothing; the optional
+    message of the app encodes to, [shared_heap], then the table of [classes],
+    [text_ring_bytes], the ring of the queue in which what the program says waits, and
+    [settings], of each of which an image without one says nothing; the optional
     debug section is [debug] (Debug_section.write), or is left out.  The header
     counts [classes].
 
@@ -83,7 +84,8 @@ type process_class = {
     [Invalid_argument] would be a bug here. *)
 val write : ?debug:string -> Code_sections.t -> Shape_section.t ->
   schemas:Schema_section.t -> constants:string ->
-  message_limit:int -> shared_heap:shared_heap option -> settings:need list -> classes:process_class list -> string
+  message_limit:int -> shared_heap:shared_heap option ->
+  text_ring_bytes:int option -> settings:need list -> classes:process_class list -> string
 
 (** [crc32 bytes] is the IEEE reflected CRC-32 of [bytes], the checksum of
     the header's CRC field. *)

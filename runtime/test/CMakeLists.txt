@@ -1540,12 +1540,6 @@ foreach(seed IN ITEMS PEERS_SEED_OUTCOMES_EXCHANGED PEERS_SEED_NO_WAKE
 	smlm_app_runner(app_runner_seed_${seed_name}
 	    smlmicro_app_${seed_name} SMLM_DISPATCH_IS_SWITCH SMLM_${seed})
 endforeach()
-# The apps by hand that say texts (said_image.c), for the same comparison.
-add_executable(said_image said_image.c)
-target_include_directories(said_image PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(said_image PRIVATE smlm_unit smlm_container_samples smlmicro
-    smlm_tables)
-add_dependencies(app_runners said_image)
 
 # The fuzz target of admission (fuzz_admission.h) and its seed corpus
 # (fuzz_seeds.h), for test_fuzz_admission, which runs the corpus and the

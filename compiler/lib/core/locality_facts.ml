@@ -713,6 +713,7 @@ and computation st place ~tail ({ defined; computation = c; span } : Core_ir.bin
   | Message_step (Monitor { slot; generation; message = _; value }) ->
       native Process_monitor [ [ slot; generation ]; []; value ]
   | Message_step (Cancel token) -> native Process_cancel [ [ token ] ]
+  | Message_step (Say { owner; offset; length }) -> native Log_line [ [ owner; offset; length ] ]
   | Message_step Expect -> native Reply_expect [ [] ]
   | Message_step (Reply { target; serial; message = _; value }) ->
       native Reply_send [ [ target; serial ]; value ]

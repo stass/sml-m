@@ -575,7 +575,7 @@ let sections text =
     Alcotest.(check string)
       "the image is the sections in their container"
       (Container.write sections (Result.get_ok (Shape_section.write [])) ~schemas:Schema_section.empty ~constants:"" ~message_limit:64
-         ~shared_heap:(Some { share; least = Budget.least_heap_space_bytes }) ~settings:[] ~classes:[ built ])
+         ~shared_heap:(Some { share; least = Budget.least_heap_space_bytes }) ~text_ring_bytes:None ~settings:[] ~classes:[ built ])
       (image (build_text text));
     (sections.function_table, sections.code_section)
 
