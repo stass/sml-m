@@ -52,7 +52,9 @@ require_relative "tool_run"
 
 module Rp2040
   # Seconds each command may take.
-  STEP = { version: 20, list: 10, reboot: 15, load: 90, save: 20 }.freeze
+  # On a Mac the request for the loader is obeyed at once and at times never returns:
+  # what the board did is seen in the host's list.
+  STEP = { version: 20, list: 10, reboot: 3, load: 90, save: 20 }.freeze
 
   START_SECONDS = 15   # from a load to the console: boot and enumeration
   # From the end of the feeding to BOOTSEL: the watchdog's longest period, 19.5 s

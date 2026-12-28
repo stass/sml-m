@@ -7,7 +7,7 @@ item(id: :rp2040_picotool_reboot_hang, title: "picotool's reboot into the loader
     Once in this board's runs of the engine's firmware, `picotool reboot -f -u` did not return and
     was ended at its 60 s deadline; the board was in BOOTSEL when it was next looked at. The
     firmware had failed a test and was feeding the watchdog in its last loop. The board runner stops the
-    request after 15 s, names it in its report and goes on with the state that the host's list of
+    request after 3 s, names it in its report and goes on with the state that the host's list of
     devices then shows.
 
     It came twice more in 200 round trips of loading (records:measurements/2026-12-24-loader-round-trips-kb2040.md@899daea),
@@ -18,7 +18,7 @@ item(id: :rp2040_picotool_reboot_hang, title: "picotool's reboot into the loader
 
     On 27 December 2026 it came twice in a row at the end of the RP2350's case facts, a Pico 2 given
     by --bus and --address, picotool 2.3.1 on macOS 27.0.1, and not after the ten shorter cases of the
-    same series, nor with an Interstate 75 W. The suite then judges the case wrong, for the 15 s that the
-    way back takes longer: the runner should end the command once the loader is listed.
+    same series, nor with an Interstate 75 W. The runner then waited 15 s, and the suite judged
+    the case wrong for its late way back; the limit of 3 s keeps the hang within the case's 8 s.
     """).
 }
