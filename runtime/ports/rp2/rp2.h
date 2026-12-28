@@ -131,14 +131,14 @@ void	smlm_rp2_progress(uint32_t mark);
  * init_scripted does so in the caller's arenas and on its port, with the board's alarm off.
  *
  * quiesce turns off every alarm and every line but the console's and those of the
- * color LEDs' generators, of the two buses and of the UARTs, ends what a serial line
- * receives, stops the panel, and gives the engine up.  quiet tells whether no alarm and
- * no line but the console's is on and the panel's DMA rests.  A generator's line turns
- * itself off once its frame is out, a bus's once an exchange that was given up is
- * off the wire, and a UART's once all that its writer had accepted has left, a room of
- * bytes at most at the line's speed; so the machine is quiet no sooner.  Until it is,
- * the arenas of the engine that was given up are still the devices', and nothing else
- * may use them.
+ * color LEDs' generators, of the two buses, of the recorder and of the UARTs, ends what a
+ * serial line receives, stops the panel, and gives the engine up.  quiet tells whether no
+ * alarm and no line but the console's is on and the panel's DMA rests.  A generator's
+ * line turns itself off once its frame is out, a bus's once an exchange that was given up
+ * is off the wire, the recorder's once its turn has ended (recorder.h), and a UART's once
+ * all that its writer had accepted has left, a room of bytes at most at the line's speed;
+ * so the machine is quiet no sooner.  Until it is, the arenas of the engine that was
+ * given up are still the devices', and nothing else may use them.
  *
  * post is for handlers and the thread, and false with no engine or a full queue.
  * alarm is the engine's: at has the alarm request the stop at that time, at once for

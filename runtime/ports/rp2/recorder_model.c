@@ -390,6 +390,15 @@ recorder_model_settled(void)
 	return (!chip.flying && chip.to_come == 0 && !chip.attended);
 }
 
+bool
+recorder_model_rests(uint32_t number, bool driven)
+{
+	const pad_t *const pad = &chip.pads[number];
+
+	return (pad->configured && pad->low_at_rest == driven && !pad->high &&
+	    (!pad->given || pad->driven == driven));
+}
+
 /* ---------------------------------------------------- the functions of the block */
 
 void

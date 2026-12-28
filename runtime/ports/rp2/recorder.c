@@ -46,10 +46,10 @@ enum {
 /* The count at the first look; the mark is what a look behind the last would count. */
 enum {
 #ifndef SMLM_RP2_SEED_LATE_CUT
-	FIRST = SMLM_RP2_TURN_US - 1,
+	FIRST = SMLM_PULSE_TURN - 1,
 #else
 	/* Seeded fault: a turn that is longer than its time. */
-	FIRST = SMLM_RP2_TURN_US + 9,
+	FIRST = SMLM_PULSE_TURN + 9,
 #endif
 	NO_TIME = 0xffff
 };

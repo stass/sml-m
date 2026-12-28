@@ -1,4 +1,4 @@
-item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is not measured on a board", severity: :medium) {
+item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is not measured beside SPI, nor its quiet on a board", severity: :medium) {
   body(text: """
     Design 43, "What records the changes on each chip", gives the recorder a programmable
     I/O block of its own and one DMA channel, counted against what the firmware has in use:
@@ -12,24 +12,42 @@ item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is not
     that executes its program (rp2/recorder_model.c, test_recorder_turns.c): the pulse, the
     times, the turn's time counted from its start, a wire that stands still and one that
     changes at every look, a queue that is full, an entry still on its way at the end, and
-    the next line's turn inside the report. No transfer is broken off, so erratum E13 of
+    the next line's turn inside the report; and, under the driver of the kind, to the cases
+    that every recorder is held to (test_recorder_cases.c). No transfer is broken off, so erratum E13 of
     the RP2040 and E5 of the RP2350 do not arise: the channel ends by its own count.
-    Calculated and not measured: a time right to within 1 us, a pulse 1 us longer than
-    asked, 84 us from the turn's time to the last mark, a channel that may be 40 us late
-    at stretches of 10 us and 3 at the marks, and the time of the handler. What a model
-    cannot show: the registers' configuration (rp2/recorder_block.h), a pad's real
-    edges, and the DMA beside a strip, SPI and USB. The firmware rp2040_recorder
-    (rp2/test_recorder.c) measures these with nothing wired to the board, and has not
-    run. No SPI is on the port yet, so a DMA channel that never pauses stands for it.
-    Plan row W3.1 is that run, before the kind's driver is written, and W3.5 settles the
-    bytes in SRAM.
+    Measured on a Raspberry Pi Pico WH by the firmware rp2040_recorder (rp2/test_recorder.c),
+    which samples what is on its pads and holds each reply to that, with nothing wired
+    (records:measurements/2026-12-27-three-boards-on-the-laptop/pico-wh-suite.txt@71e9409, at
+    a9e67e032): in 83 turns, alone, with a late handler, and beside a strip (1,145 frames), the
+    console and a DMA channel that never pauses, a time off by 0.92 us at the most; a pulse 0.80
+    to 1.60 us longer than asked; 86 us from the turn's time to the report, where 84 were
+    calculated; and 11 us of the handler. Its two seeds failed as they should. Two runs of the
+    whole suite on 28 December (452fc22a7 and bc1f5ce58, in the same records at fbc2679) gave the
+    same figures and count for less: the test gave the strip's driver no place, which it has
+    needed since 8f8d77025, so that 3 frames went out. The test gives it one now, and fails
+    where fewer than 200 went out.
+    To do: run the firmware again, on a board whose table has the Pico's SPI bus. It has the
+    bus's rooms at the fastest clock in its load; a turn in whose middle the port is quiesced,
+    which is quiet once the turn has ended and whose room nothing writes from then on; and a
+    third seed, rp2040_seed_turn_cut, that is quiet at once, while the recorder's channel
+    writes the room for up to 65 ms more. QEMU holds the rule for every driver's line
+    (rp2350/test_strip_block.c, with the same seed), and only a board shows the channel at rest.
+    Bytes: no ready-made firmware links the recorder, and each has the bytes that it had. An
+    entry would not fit as things stand. The recorder keeps 516 bytes in SRAM: 328 of a turn's
+    start, 124 of its end, the program's 44 and 20 of state; its configuration, 72, stays in
+    flash. The KB2040's and the Feather's arena lies 416 bytes above the promise of 166,912, the
+    Pico's 480. With the kind's driver, 180 bytes, the unit and four ready flags, 32, and
+    some 100 for the handler, a start's few lines and the age of a turn, some 830 bytes are to
+    be had in all (from the objects, but for the last figure, which is computed), so W3.5 needs some 400 bytes from elsewhere, or a promise of 162 KiB.
   """).
   idea(name: :pulse_figures_on_rp2040, claim: "State machines of one programmable I/O block with one DMA channel play a pulse that is never shorter than asked and at most 4 us longer, and record a pin so that every time is right to within 4 us and every stretch of 10 us or more is recorded, for a whole reply of 84 times and for a turn of 65 ms, also while a strip's frames, SPI and USB work and the handler is delayed; settled by the board's cases of plan row W3.1.",
-       verdict: :untested, evidence: "").
+       verdict: :untested, evidence: "Kept in the run at a9e67e032, whose figures the body has, with no SPI at work.").
   idea(name: :pulse_programs_fit_the_block, claim: "The recorder's program fits the 32 instructions of a block that nothing else uses, the second on the RP2040 and the third on the RP2350, with the pulse, the count of stretches, the turn's time and the end in it; settled by assembling it in plan row W3.1.",
        verdict: :confirmed, evidence: "22 of the 32 places with all of it in them, pulse and listener; the words are those that pico-sdk 2.3.1's pioasm makes of the same program.").
   idea(name: :pulse_turn_ends_whatever_the_wire, claim: "A turn ends at its count of times or at 65,535 us with the block stopped, its queue empty and no transfer waiting or under way, on a wire that never changes and on one that changes faster than the queue is emptied, and the turn behind it holds no time of it; settled by the board's cases of plan row W3.1 with a second pin that plays both wires.",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "Three runs on a Pico WH, alone, with the handler 70 ms late and beside other DMA: wires that stand still, low and high, and that change every 1, 0.3 and 0.08 us; the block stopped, its queue empty and the channel at rest at each report.").
   idea(name: :pulse_sram_on_rp2040, claim: "A program that names no line pays the recorder's code in SRAM, its state and four ready flags, under 1.5 KB together, and no byte of its arena; settled by the link maps of every ready-made firmware with and without the recorder, in plan row W3.5.",
+       verdict: :untested, evidence: "").
+  idea(name: :pulse_program_loaded_once, claim: "The block's program and the two clock dividers are the same in every turn, so the configuration of a line, which runs from flash, can load them in place of each turn's start, which saves some 100 bytes of SRAM and 24 writes of each turn; settled by the link map and by the board's cases.",
        verdict: :untested, evidence: "").
 }

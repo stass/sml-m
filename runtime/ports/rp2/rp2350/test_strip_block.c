@@ -276,6 +276,26 @@ test_life(uint32_t device, uint32_t length, uint32_t end)
 	must_be_whole();
 }
 
+/*
+ * The lines of the other drivers that write into an engine's arena, or read it, for as
+ * long as they have their line on: the port's quiescing leaves each of them on, and the
+ * port is quiet no sooner than it is off.
+ */
+static void
+test_lines_that_stay(void)
+{
+	static const uint32_t lines[] = { I2C0_IRQ, I2C1_IRQ, UART0_IRQ, UART1_IRQ,
+	    DMA_IRQ_1, SMLM_CHIP_RECORDER_LINE };
+
+	for (uint32_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+		smlm_core_line_on(lines[i]);
+		smlm_rp2_quiesce();
+		must(!smlm_rp2_quiet(), "quiet while a driver has the arena");
+		smlm_core_line_off(lines[i]);
+		must(smlm_rp2_quiet(), "not quiet behind a driver's end");
+	}
+}
+
 [[noreturn]] void
 smlm_qualify_reset(void)
 {
@@ -285,6 +305,7 @@ smlm_qualify_reset(void)
 		test_life(SMLM_STRIP_UNIT_EDGE, 30, end);
 		test_life(SMLM_STRIP_UNIT_EDGE, SMLM_RP2_STRIP_PIXELS, end);
 	}
+	test_lines_that_stay();
 	smlm_semihost_finish(0);
 }
 

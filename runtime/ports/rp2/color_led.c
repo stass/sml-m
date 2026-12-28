@@ -29,6 +29,7 @@
 
 #include "chip_registers.h"
 #include "core.h"
+#include "dma_channels.h"
 #include "generator.h"
 #include "rp2.h"
 #include "state_machine.h"
@@ -98,6 +99,10 @@ static_assert(sizeof(program) == (LAST + 1) * sizeof(program[0]),
 	(1u << (PIO_CTRL_SM_RESTART_LSB + (machine)) |			\
 	1u << (PIO_CTRL_CLKDIV_RESTART_LSB + (machine)))
 #define	LINE(machine)		(PIO0_IRQ_0 + (machine))
+
+/* A machine's channel has its number. */
+static_assert(SMLM_RP2_CHANNEL_GENERATOR_0 == 0 && SMLM_RP2_CHANNEL_GENERATOR_1 == 1,
+    "the channel of each machine");
 
 /* The generator whose frame each machine sends. */
 static smlm_color_led_generator_t *sending[SMLM_RP2_GENERATORS];

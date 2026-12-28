@@ -169,17 +169,30 @@ add_test(NAME rp2_wrong_role_refused COMMAND ${CMAKE_COMMAND}
 # by an interrupt that stayed pending behind another turn, one of the count that was
 # asked for, and one of times that a full queue held up; and an interrupt for each
 # entry.
-function(smlm_rp2_recorder_test name)
-	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_recorder_turns.c
-	    ${CMAKE_CURRENT_LIST_DIR}/recorder.c
+#
+# The same recorder under the driver of the kind, held to the cases that every recorder is
+# (test_recorder_cases.c), with those of its seeds that the driver's contract forbids, each
+# caught by the case or the check that it names.
+function(smlm_rp2_recorder_program name sources)
+	add_executable(${name} ${sources} ${CMAKE_CURRENT_LIST_DIR}/recorder.c
 	    ${CMAKE_CURRENT_LIST_DIR}/recorder_model.c)
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/recorder_model.h)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
 	    ${PROJECT_SOURCE_DIR}/test)
-	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro)
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
+	    smlm_bus)
 	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+function(smlm_rp2_recorder_test name)
+	smlm_rp2_recorder_program(${name}
+	    ${CMAKE_CURRENT_LIST_DIR}/test_recorder_turns.c ${ARGN})
+endfunction()
+function(smlm_rp2_recorder_cases name)
+	smlm_rp2_recorder_program(${name}
+	    "${CMAKE_CURRENT_LIST_DIR}/test_recorder_cases.c;${PROJECT_SOURCE_DIR}/test/pulse_cases.c;${PROJECT_SOURCE_DIR}/test/pulse_wire.c;${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c"
+	    ${ARGN})
 endfunction()
 smlm_rp2_recorder_test(rp2_recorder)
 foreach(seed IN ITEMS SHORT_PULSE COARSE EARLY_LOOK LATE_CUT TRIGGER_RECORDED
@@ -188,6 +201,19 @@ foreach(seed IN ITEMS SHORT_PULSE COARSE EARLY_LOOK LATE_CUT TRIGGER_RECORDED
 	string(TOLOWER ${seed} name)
 	smlm_rp2_recorder_test(rp2_recorder_seed_${name} SMLM_RP2_SEED_${seed})
 	set_tests_properties(rp2_recorder_seed_${name} PROPERTIES WILL_FAIL ON)
+endforeach()
+smlm_rp2_recorder_cases(rp2_recorder_cases)
+foreach(seed_case IN ITEMS SHORT_PULSE:exchange_and_answer
+    COARSE:exchange_and_answer "LATE_CUT:a late end"
+    TRIGGER_RECORDED:exchange_and_answer "EARLY_REPORT:at work behind the end"
+    "LEFT_RUNNING:at work behind the end" "ANY_END:a transfer that nothing ends"
+    COUNT_ASKED:ends_at_its_time STALL_UNSEEN:loss_told)
+	string(REPLACE ":" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 caught)
+	string(TOLOWER rp2_recorder_cases_seed_${seed} name)
+	smlm_rp2_recorder_cases(${name} SMLM_RP2_SEED_${seed})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${caught}")
 endforeach()
 
 # A pad in the list of the half that it is not.

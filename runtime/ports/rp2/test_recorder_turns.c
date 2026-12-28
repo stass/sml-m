@@ -22,15 +22,15 @@
 
 enum {
 	LINE = 14, TRIGGER = 15, OTHER = 7,
-	ROOM = 84,
+	ROOM = SMLM_PULSE_TIMES,
 	GUARD = 0xa5a5,
 	US = 1000,
-	SLACK_US = 4,			/* what a pulse and a time may be off by */
+	SLACK_US = SMLM_PULSE_SLACK,	/* what a pulse and a time may be off by */
 	/* What the rest of the entries take behind the turn's time, and the handler. */
 	END_NS = 100 * US,
 	LONG_ENOUGH = 80000 * US
 };
-#define	TURN_NS		((uint64_t)SMLM_RP2_TURN_US * US)
+#define	TURN_NS		((uint64_t)SMLM_PULSE_TURN * US)
 
 static const smlm_rp2_line_t answers_itself = { .heard = LINE, .played = LINE };
 static const smlm_rp2_line_t has_trigger = { .heard = LINE, .played = TRIGGER };
@@ -408,7 +408,7 @@ test_cut(smlm_unit_t *unit)
 static void
 test_pulse_outlasts(smlm_unit_t *unit)
 {
-	static const uint32_t pulses[] = { 5000, SMLM_RP2_PULSE_MAX_US };
+	static const uint32_t pulses[] = { 5000, SMLM_PULSE_LONGEST };
 
 	for (uint32_t i = 0; i < COUNT(pulses); i++) {
 		renew(true);
@@ -421,9 +421,9 @@ test_pulse_outlasts(smlm_unit_t *unit)
 	}
 	/* The longest that a line answers itself. */
 	renew(false);
-	play(unit, answers_itself, SMLM_RP2_PULSE_MAX_US, ROOM);
+	play(unit, answers_itself, SMLM_PULSE_LONGEST, ROOM);
 	check_count(unit, 1);
-	check_time(unit, 0, (uint64_t)SMLM_RP2_PULSE_MAX_US * US);
+	check_time(unit, 0, (uint64_t)SMLM_PULSE_LONGEST * US);
 }
 
 /* No pulse, no times, and neither. */
@@ -473,7 +473,7 @@ test_next_turn(smlm_unit_t *unit)
 		recorder_model.stays_pending = true;
 		next = &other;
 		smlm_rp2_recorder_start(&first);
-		for (uint32_t us = 0; seen.ends == 0 && us < 2 * SMLM_RP2_TURN_US;
+		for (uint32_t us = 0; seen.ends == 0 && us < 2 * SMLM_PULSE_TURN;
 		    us++)
 			recorder_model_pass(US);
 		SMLM_CHECK_EQ(unit, seen.ends, 1);

@@ -1,0 +1,14 @@
+item(id: :rp2_quiesce_lists_who_stays, title: "The RP2 port's quiesce lists the drivers whose interrupts stay on, and one left out reads as quiet", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    `smlm_rp2_quiesce` (runtime/ports/rp2/clock.c) turns every interrupt's line off but those
+    that DRIVER_LINES and GENERATOR_LINES name: the drivers whose handler or DMA channel uses
+    the arena until its work is over. A driver that is left out of the list has its line turned
+    off, and the port then reads quiet while its channel still writes memory that is handed on.
+    The recorder of timed pulses was left out so, in no firmware but its test.
+    rp2350/test_strip_block.c holds each line of the list on QEMU, but its list is written by
+    hand too.
+  """).
+  idea(name: :quiesce_names_the_engine_lines, claim: "Quiesce turns off by name the lines whose handlers reach an engine (the engine's alarm, the wake, a test's device, PWM, inputs and the panel) and leaves every other on, so a driver that nobody named is a port that is never quiet, which every test sees, and no longer memory written after it was handed on; settled by the board's suite and by the bytes of the ready-made firmwares.",
+       verdict: :untested, evidence: "").
+}

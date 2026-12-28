@@ -532,15 +532,18 @@ set_target_properties(rp2040_pwm rp2040_seed_high_one_off
     rp2040_seed_wave_at_once rp2040_seed_load_left_due PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The recorder of timed pulses, which no other firmware has, held to what a state
-# machine of the other block samples from its pads, with the seeds of a pulse that is
-# short and of a look that comes late.
-set(recorder test_recorder.c recorder.c)
+# machine of the other block samples from its pads, beside the SPI bus of the Pico, with
+# the seeds of a pulse that is short, of a look that comes late, and of a port that is
+# quiet while a turn's times are still written to their room.
+set(recorder test_recorder.c recorder.c board_pico.c)
 smlm_rp2040_port_test(recorder "${recorder}" engine)
 smlm_rp2040_port_test(seed_short_pulse "${recorder}" engine
     SMLM_RP2_SEED_SHORT_PULSE)
 smlm_rp2040_port_test(seed_coarse "${recorder}" engine SMLM_RP2_SEED_COARSE)
+smlm_rp2040_port_test(seed_turn_cut "${recorder};clock.c" engine
+    SMLM_RP2_SEED_TURN_CUT)
 set_target_properties(rp2040_recorder rp2040_seed_short_pulse rp2040_seed_coarse
-    PROPERTIES SMLM_ARENA_BYTES 98304)
+    rp2040_seed_turn_cut PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The analog inputs, at the rails that the pads give themselves, with the seeds of
 # the converter's own count handed out, of another board's reference, of a wait

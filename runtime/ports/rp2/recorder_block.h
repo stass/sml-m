@@ -33,6 +33,7 @@
 
 #include "chip_registers.h"
 #include "core.h"
+#include "dma_channels.h"
 
 /* The block, and what the chip calls its parts. */
 #define	RECORDER_BLOCK		pio1_hw
@@ -42,7 +43,11 @@
 
 static_assert(SMLM_CHIP_RECORDER_LINE == PIO1_IRQ_0, "the block's own line");
 
-enum { RECORDER_LISTENER = 0, RECORDER_PLAYER = 1, RECORDER_CHANNEL = 4 };
+enum {
+	RECORDER_LISTENER = 0,
+	RECORDER_PLAYER = 1,
+	RECORDER_CHANNEL = SMLM_RP2_CHANNEL_RECORDER
+};
 
 /* The flag that interrupts. */
 enum { RECORDER_END_FLAG = 0 };

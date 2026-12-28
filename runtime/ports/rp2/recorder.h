@@ -9,8 +9,19 @@
  * the times for which a pad was low, high, low, in turn, from the moment at which the
  * pulse began.  One recorder for the firmware, with one turn at a time.
  *
+ * A turn and its reply are those that the driver of the kind asks for (pulse.h), with
+ * its figures.  The pulse may also be the line's own pad pulled low, for a line without
+ * a trigger.
+ *
  * It has the second programmable I/O block to itself, two of its state machines, one
- * DMA channel and the block's first interrupt.
+ * DMA channel and the block's first interrupt, and none of the timer's alarms.
+ *
+ * Nothing breaks a turn off, the port's quiescing neither.  The interrupt's line goes off
+ * in the handler of the end, which goes over the room once more before it returns to the
+ * thread.  So the thread finds the port quiet once nothing writes the room, and no
+ * sooner: at the latest SMLM_PULSE_TURN from the turn's start, a microsecond more for
+ * each time that was asked for and did not come, and what the handler waits and takes.
+ * Then the turn's pads are at rest as well.
  */
 
 #ifndef SMLM_RP2_RECORDER_H
@@ -19,12 +30,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/*
- * What a turn lasts in microseconds from the beginning of its pulse, unless its reply
- * is whole and its pulse at an end sooner, and the longest pulse, which ends within it.
- */
-#define	SMLM_RP2_TURN_US	65535
-#define	SMLM_RP2_PULSE_MAX_US	65531
+#include "pulse.h"
 
 /*
  * The pads of a line.  The pulse pulls the line's own pad low and lets go of it, or

@@ -84,13 +84,18 @@ M0 in progress (repo + skeletons). Today:
   program compiles, W3.4 runs it. RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
   RP2350), never the color LEDs' PIO0. RP2040's recorder = `rp2/recorder.c`
   (`recorder.h`: `configure`, `start` of a turn, `end` from the handler `smlm_rp2_recorder_irq`; chip under it =
-  `recorder_block.h`; 22 of 32 places, DMA channel 4), in no firmware but its board tests
-  `rp2040_{recorder,seed_short_pulse,seed_coarse}` (`test_recorder.c`; needs no wire; PIO0 samples
+  `recorder_block.h`; 22 of 32 places), in no firmware but its board tests
+  `rp2040_{recorder,seed_short_pulse,seed_coarse,seed_turn_cut}` (`test_recorder.c`; needs no wire; pads GP0, GP2, GP3 +
+  the Pico's SPI; a line of figures per case; PIO0 samples
   both pads + plays the wire). The listener hands over `count` entries always (0xffff = no time) ->
   the channel ends by itself, no DMA abort. Host: `rp2_recorder` + `rp2_recorder_seed_*`
-  (`test_recorder_turns.c`) over `recorder_model.c`, which executes the program's words: a new
+  (`test_recorder_turns.c`), and `rp2_recorder_cases` (`test_recorder_cases.c`: the kind's driver over
+  this recorder, held to `pulse_cases.c`), over `recorder_model.c`, which executes the program's words: a new
   instruction needs its case there. A PIO instruction = macro of `rp2/state_machine.h` (no pioasm in
-  the build; pico-sdk's `tools/pioasm` built by hand checks the words). Names: the owner's answer
+  the build; pico-sdk's `tools/pioasm` built by hand checks the words). RP2 driver w/ a DMA channel = a name
+  in `rp2/dma_channels.h` (one enum, no numbers); one whose handler or channel uses the arena until it is
+  done = its line in `DRIVER_LINES` (`rp2/clock.c`), else the port reads quiet under it, + in the list of
+  `rp2350/test_strip_block.c` (QEMU). Names: the owner's answer
   (design 20). Open: `pulse_unmeasured` (W3.1 = the board's run, first),
   `pulse_recorder_beside_a_radio`,
   `pulse_parts_unverified`, `pulse_specs_lag`.
@@ -4450,7 +4455,7 @@ Run from repo root.
   (seeds `rp2_uart_seed_*`); board firmwares `rp2040_serial_line` (UART's own loop, no
   wire), `rp2040_serial_wire` (GP0 to GP1; its seed `rp2040_seed_pad_falls` has to fail there); pads' registers on QEMU: `rp2350/test_uart_block.c`. Example `examples/gps`; its parser on a desk: `desk.rb`.
 * **SPI on RP2040 and RP2350** (design 23 "Devices", 35): controller `ports/rp2/spi.c` (one bus per firmware) over
-  `spi_block.h` (PL022, DMA channels 5 + 6, line `DMA_IRQ_1`; host model `spi_model.{h,c}` in its place), pads +
+  `spi_block.h` (PL022, its two channels of `dma_channels.h`, line `DMA_IRQ_1`; host model `spi_model.{h,c}` in its place), pads +
   entry + figures `spi_pads.h`; a `board_*.c` lists its bus once, `SPI_BUS(ROW)` (clock, out, in; a pad in the
   wrong role does not compile). Two moves of the DMA per exchange, an interrupt each. A part's
   `rate` holds its divisors behind the attach. `smlm_rp2_spi_stands`, asked by `smlm_rp2_feed` = the check

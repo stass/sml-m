@@ -2693,7 +2693,8 @@ function(smlm_hub75_test name dma library source)
 	if(dma STREQUAL "linked")
 		set(list ${CMAKE_CURRENT_SOURCE_DIR}/hub75_linked)
 	else()
-		set(list ${PROJECT_SOURCE_DIR}/ports/rp2/rp2350)
+		set(list ${PROJECT_SOURCE_DIR}/ports/rp2/rp2350
+		    ${PROJECT_SOURCE_DIR}/ports/rp2)
 	endif()
 	target_sources(${name} PRIVATE hub75_stand_in.c hub75_${dma}.c
 	    ${PROJECT_SOURCE_DIR}/ports/posix/pin.c)
@@ -4151,7 +4152,7 @@ set_tests_properties(window_chokepoint_seed_refused PROPERTIES
     "window/debits_window.c: names window_only.*window/fills_window.c: names")
 add_test(NAME ready_flag_chokepoint COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb ready_flag ${smlm_root}
-    runtime/src/watches.c,runtime/ports/rp2/test_serial_line.c,runtime/ports/rp2/test_spi_bus.c,runtime/ports/rp2/test_spi_pads.c,runtime/ports/rp2/test_uart.c,runtime/ports/zephyr/host/radio_script.c,runtime/ports/zephyr/host/test_spi_bus.c,runtime/ports/zephyr/host/test_bluetooth_link.c,runtime/ports/zephyr/host/test_pins.c,runtime/ports/zephyr/test_plain_pins.c,runtime/ports/zephyr/host/test_serial_line.c,runtime/ports/zephyr/test_line_board.c,runtime/ports/zephyr/test_spi_board.c
+    runtime/src/watches.c,runtime/ports/rp2/test_recorder.c,runtime/ports/rp2/test_serial_line.c,runtime/ports/rp2/test_spi_bus.c,runtime/ports/rp2/test_spi_pads.c,runtime/ports/rp2/test_uart.c,runtime/ports/zephyr/host/radio_script.c,runtime/ports/zephyr/host/test_spi_bus.c,runtime/ports/zephyr/host/test_bluetooth_link.c,runtime/ports/zephyr/host/test_pins.c,runtime/ports/zephyr/test_plain_pins.c,runtime/ports/zephyr/host/test_serial_line.c,runtime/ports/zephyr/test_line_board.c,runtime/ports/zephyr/test_spi_board.c
     runtime/test)
 add_test(NAME ready_flag_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb ready_flag

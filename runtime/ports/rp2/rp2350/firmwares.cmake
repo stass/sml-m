@@ -265,8 +265,9 @@ endif()
 # not wait until both channels rest, one that looks only once, a quiesce that leaves
 # the list going round, and a port that is quiet while the list is sent; and the place of
 # a strip of color LEDs (test_strip_block.c), with a clearing by the longest strip that the
-# generator takes and a quiesce that turns off the line of a frame that is out; and the
-# pads of a serial line (test_uart_block.c), with one that is pulled down behind the UART.
+# generator takes and a quiesce that turns off the line of a frame that is out or of a
+# turn of timed pulses; and the pads of a serial line (test_uart_block.c), with one that
+# is pulled down behind the UART.
 foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "chip_seed_powman_late|chip|armed before the power manager left|SMLM_RP2350_SEED_POWMAN_LATE"
     "chip_seed_rp2040_counters|chip|a pad's PWM counter is another|SMLM_RP2350B;SMLM_RP2350_SEED_RP2040_COUNTERS"
@@ -278,6 +279,7 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
     "strip_block|strip_block||"
     "strip_block_seed_longest_cleared|strip_block|a word outside the place changed|SMLM_RP2_SEED_LONGEST_CLEARED"
     "strip_block_seed_frame_cut|strip_block|quiet while a frame is out|SMLM_RP2_SEED_FRAME_CUT"
+    "strip_block_seed_turn_cut|strip_block|quiet while a driver has the arena|SMLM_RP2_SEED_TURN_CUT"
     "uart_block|uart_block||"
     "uart_block_seed_pad_falls|uart_block|falls behind the UART|SMLM_RP2_SEED_PAD_FALLS")
 	string(REPLACE "|" ";" test "${test}")

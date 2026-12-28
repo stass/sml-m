@@ -27,11 +27,11 @@
 #include "panel_lines.h"
 #include "rp2.h"
 
-/* The color LEDs' generators have the first block and the channels before these. */
+/* The color LEDs' generators have the first block. */
 enum {
 	MACHINE = 0,
 	SENDING = SMLM_HUB75_CHANNEL,
-	READING = SENDING + 1,
+	READING = SMLM_RP2_CHANNEL_PANEL_READS,
 };
 #define	PANEL_PIO	pio1_hw
 #define	BOTH		(1u << SENDING | 1u << READING)

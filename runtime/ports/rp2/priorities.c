@@ -19,8 +19,12 @@
 
 #include "chip_registers.h"
 #include "core.h"
+#include "dma_channels.h"
 #include "rp2.h"
 #include "timer.h"
+
+static_assert(SMLM_RP2_CHANNELS <= NUM_DMA_CHANNELS,
+    "more channels of the DMA than the chip has");
 
 enum { ENGINE = 0x00, DEVICE = 0x40, WAKE = 0x80, LAST = 0xc0 };
 

@@ -196,6 +196,8 @@ module Rp2040Suite
                failed_at("board_recorder: a pulse too short, ns")),
     plain_case("timed pulses, seed: a look that comes late", "seed_coarse",
                failed_at("board_recorder: in the reply, ns", "board_recorder: a turn's length at the report, us")),
+    plain_case("timed pulses, seed: a quiet port that a turn still writes under", "seed_turn_cut",
+               failed_at("board_recorder: quiet during a turn")),
     plain_case("input pins, driven by their own pads", "input", outcome(:passed)),
     plain_case("input pins, seed: a handler that rings no doorbell", "seed_input_unrung",
                failed_at("board_input: woken late, us")),

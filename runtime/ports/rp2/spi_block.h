@@ -33,15 +33,16 @@
 
 #include "chip_registers.h"
 #include "core.h"
+#include "dma_channels.h"
 
 /* The clock of both controllers, clk_peri, which the port runs from clk_sys undivided. */
 #define	SPI_BLOCK_CLOCK_HZ	SYS_CLK_HZ
 
-/*
- * The channels: the first two are the color LEDs' generators', the next two a panel's
- * and the one behind them the recorder's.  The panel has the DMA's first line.
- */
-enum { SPI_BLOCK_SENDS = 5, SPI_BLOCK_RECEIVES = 6 };
+/* The bus's two channels, and its line of the DMA, whose first a panel has. */
+enum {
+	SPI_BLOCK_SENDS = SMLM_RP2_CHANNEL_SPI_SENDS,
+	SPI_BLOCK_RECEIVES = SMLM_RP2_CHANNEL_SPI_RECEIVES
+};
 #define	SPI_BLOCK_LINE	DMA_IRQ_1
 
 static inline spi_hw_t *

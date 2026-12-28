@@ -21,6 +21,8 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
+#include "dma_channels.h"
+
 enum {
 	SMLM_HUB75_LATCH = 1 << 12,
 	SMLM_HUB75_DARK = 1 << 13,
@@ -28,7 +30,7 @@ enum {
 
 /* The panel's clocks in a second, and the first of the two channels, for a test. */
 #define	SMLM_HUB75_CLOCK_HZ	10000000u
-enum { SMLM_HUB75_CHANNEL = 2 };
+enum { SMLM_HUB75_CHANNEL = SMLM_RP2_CHANNEL_PANEL_SENDS };
 
 /* A transfer, in the order of the sending channel's registers. */
 typedef struct smlm_hub75_transfer {

@@ -142,7 +142,7 @@ The kind's driver is portable C over the unit, written once. It judges the two s
 - **A start** of the exchange whose turn has come: it plays the pulse and records the pad into the room from the same moment. Where the line pulses its own pad, the recorder first looks when the pad has fallen, so that no reply begins with a 0 of the fall's making.
 - **An end for every start**, as "How a turn ends" says, reported once, from its handler, with the count of times or that the turn was lost. Never from inside the start, which the unit makes under its lock.
 - **A bound on the processor's work in a turn that the wire cannot raise.** A recorder that takes an interrupt for each change stops listening at a count of them that its entry states, and answers `Lost`.
-- **The age of the turn**, for the check; **quiet**, which is no turn at work, the handler returned, the block stopped and empty, every line let go and every trigger low; and **its figures** in the board's entry, the places and the longest of the end's work and of the handler's wait.
+- **The age of the turn**, for the check; **quiet**, which is no turn at work, the handler returned, the block stopped and empty, every line let go and every trigger low, and which a port that gives its engine up in a turn reaches at that turn's end and no sooner, since until then the turn writes a room of that engine's memory; and **its figures** in the board's entry, the places and the longest of the end's work and of the handler's wait.
 
 **The room is the recorder's from a start to its report**, for at most the times asked for, and the unit's and the program's otherwise. The end of a holder takes nothing back: the turn runs on into the same memory, which is still the line's, and its report gives the room up. So once the unit is quiet and the handler has returned, no recorder holds an address of a place, which is what the port's quiesce waits for.
 
@@ -154,7 +154,7 @@ The kind's fake is the generated one (section 13, "Declarations"), which a test 
 
 | Chip | What plays and records | What it takes of the chip | What it rests on |
 |---|---|---|---|
-| RP2040 | State machines of a programmable I/O block that nothing else uses, and one DMA channel that carries the times to the room [H16, 3, 2.5]. One interrupt, at the end | The second of the chip's two blocks, with its 32 places for instructions, and at most two of its four state machines. One of 12 DMA channels, of which the color LEDs have two and SPI two | The datasheet, and a model of the block on a host, which executes the recorder's own program. Not measured on a board (tracker `pulse_unmeasured`) |
+| RP2040 | State machines of a programmable I/O block that nothing else uses, and one DMA channel that carries the times to the room [H16, 3, 2.5]. One interrupt, at the end | The second of the chip's two blocks, with its 32 places for instructions, and at most two of its four state machines. One of 12 DMA channels, of which the color LEDs have two and SPI two | The datasheet, and a model of the block on a host, which executes the recorder's own program; and a Raspberry Pi Pico WH, on which it kept this kind's figures (`records:measurements/2026-12-27-three-boards-on-the-laptop/pico-wh-suite.txt@71e9409`), without SPI at work beside it (tracker `pulse_unmeasured`) |
 | RP2350 | The same | The third of its three blocks, since the panel of section 34 has the second [H71, 11, 12.6]. One of 16 DMA channels, two more being the panel's | With the RP2040's |
 | ESP32-S3 | A sending and a receiving channel of the remote control peripheral [H60, 37] | | Read in the manual alone. A later target (section 33) |
 | Nordic's chips, Alif's | Open | | Nordic's measured first (tracker `pulse_recorder_beside_a_radio`); Alif's not read |
@@ -239,7 +239,7 @@ Each case is paired with a seeded fault that it must catch.
 
 **Open:**
 
-- **The RP2040's recorder is not measured on a board** (tracker `pulse_unmeasured`): the kind's figures under the board's whole load, and that a turn ends there as it does over the model. Its program takes 22 of its block's 32 places.
+- **The RP2040's recorder is not measured beside SPI** (tracker `pulse_unmeasured`), nor is its quiet on a board. Its program takes 22 of its block's 32 places.
 - **Nordic's chips** (tracker `pulse_recorder_beside_a_radio`). Until a route is measured, no board of theirs is promised this kind.
 - **Three facts rest on less than a maker's own sheet** (tracker `pulse_parts_unverified`): an HC-SR04's echo when no sound returns, the low behind a DHT22's last bit, and the DHT11's start, fractions and range.
 - `spec/image` and `spec/budget` have neither a pad that may be left out nor one that its driver reads (tracker `pulse_specs_lag`).

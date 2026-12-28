@@ -82,6 +82,11 @@ void	recorder_model_pass(uint64_t ns);
 /* Whether nothing of a turn is at work, waits, or can interrupt. */
 bool	recorder_model_settled(void);
 
+/*
+ * Whether the pad is at rest: let go with its pull-up on, or driven low, as stated.
+ */
+bool	recorder_model_rests(uint32_t pad, bool driven);
+
 /* The recorder's handler, which a test has, as a firmware does. */
 void	smlm_rp2_recorder_irq(void);
 
