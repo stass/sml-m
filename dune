@@ -1,14 +1,14 @@
 ; The dune project spans the repository so that rules can read the
 ; specifications and the generator (compiler/lib/tables) and the Basis
 ; source (compiler/lib/basis) and the libraries that ship
-; (compiler/lib/libraries), and tests the tuning benchmarks.  dune looks
-; only in the directories listed, so the runtime and any build directory
-; placed in the tree stay out of it; basis/, bench/, libraries/ and spec/ are data
-; only.
+; (compiler/lib/libraries), tests the tuning benchmarks, and reads a project file
+; of the examples.  dune looks only in the directories listed, so the runtime and
+; any build directory placed in the tree stay out of it; basis/, bench/, examples/,
+; libraries/ and spec/ are data only.
 
-(dirs basis bench compiler libraries spec tools)
+(dirs basis bench compiler examples libraries spec tools)
 
-(data_only_dirs basis bench libraries spec)
+(data_only_dirs basis bench examples libraries spec)
 
 ; The one flag set for every OCaml file of the compiler, in every profile.
 ; No stanza below adds to it or takes from it.

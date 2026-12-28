@@ -2,9 +2,9 @@
 
 # desk.rb SMLMC RUNNER EXAMPLES DESIGN WORK
 #
-# The programs of EXAMPLES that use Bluetooth, or a library on devices that RUNNER
-# fakes, on a desk.  Those of Bluetooth but rgb_lamp are the project file and the program that
-# DESIGN prints, to the byte.  Each is built and run by RUNNER
+# The programs of EXAMPLES that use Bluetooth, a part on a bus, or a library on devices
+# that RUNNER fakes, on a desk.  Those of Bluetooth but rgb_lamp are the project file
+# and the program that DESIGN prints, to the byte.  Each is built and run by RUNNER
 # (runtime/test/app_runner.c), whose phone writes a value as long as its line lets
 # it be, one of no bytes, one of one byte, and two behind one message
 # (runner_bluetooth.h).  The lines that RUNNER prints must say what the program is
@@ -331,6 +331,20 @@ stays_red = shows_colors.call([RED] * 5)
 desk.holds("tilt", program: another, &stays_red)
 desk.caught("any part taken for the sensor", "tilt", program: another,
             library: { "mpu6050" => { "| _ => NONE)\n      val* ()" => "| _ => SOME ())\n      val* ()" } }, &stays_red)
+
+# The knob on a converter, which the runners' part on SPI plays to a program that sends
+# it 0x18.  Each reply of a converter's shape sets the LED to its ten bits, and neither
+# a reply whose second bit is 1 nor a failed exchange changes it.
+knob_dims = lambda do |acts|
+  shown = acts.calls(1, 0)
+  expected = [0, 512, 1023, 700].cycle.first(shown.size).map { |level| [[1_023_000, level * 1000], [0]] }
+  if acts.sent(0).uniq != [[0x18]] then "the converter is sent #{acts.sent(0).uniq}"
+  elsif !acts.lent(0).include?([0xff, 0xff]) then "no reply has a second bit of 1"
+  elsif shown.size < 8 || shown != expected then "of #{acts.lent(0).uniq} the LED shows #{shown.first(8)}"
+  end
+end
+desk.holds("dial", &knob_dims)
+desk.caught("the second bit not looked at", "dial", program: { "0:u1" => "_:u1" }, &knob_dims)
 
 # The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze

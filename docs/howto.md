@@ -53,7 +53,12 @@ M0 in progress (repo + skeletons). Today:
   fake, + the count of copies; `spi_load.c` (`test_spi_load`) = the bus in a board's table under
   the engine: no byte for a program w/o a part, a part's place, its line as the driver gets
   it. Seeds `test_spi_seed_*`. The runners' part: `runner_spi_scopes`, one per app (one pad);
-  app `device_apps/spi`. End policy `finish`. A turn that does not end = failure of the
+  app `device_apps/spi`. The runners' part is a converter (MCP3008) while it is sent 0x18
+  (`runner_streams.c`, `converter_outcomes`). Example = `examples/dial`, design 38's program; its
+  page `docs/language/spi.md` holds the same program. It runs compiled in `end_to_end/desk.rb` and
+  against the evaluator in `app_differential.ml` (its last argument, stopped by the host); its
+  project file's requests = `test_device_table.ml` (dune sees `examples/` as data). `smlm IMAGE`
+  on a computer refuses it (`need_kind_unknown`): no board and no host has the bus. End policy `finish`. A turn that does not end = failure of the
   firmware -> the port's feed forces the reset. RP2040 controller, fastest rate (no
   receive overrun) + memory: design 23, "Devices" and its risks. Open owner
   q: `spi_parts_unverified`.

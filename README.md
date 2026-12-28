@@ -294,7 +294,8 @@ The program stays on the board and starts again whenever the board has power.
   [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),
   [putting a light's colors right](docs/language/color-lights.md),
-  [being told by a device](docs/language/watching.md), and
+  [being told by a device](docs/language/watching.md),
+  [parts on an SPI bus](docs/language/spi.md), which no board has yet, and
   [what a pin does when the app ends](docs/language/devices.md).
 - [docs/implementation-plan.md](docs/implementation-plan.md): milestones,
   work items, design gates and the working method.

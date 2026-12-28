@@ -1,0 +1,5 @@
+# A knob on the first input of an MCP3008, a converter on the SPI bus whose select line
+# is on GP17, and an LED on GP15 whose brightness follows the knob.
+[devices]
+knob = { at = "SPI", select = "GP17" }
+led = "GP15"

@@ -908,9 +908,12 @@
   (run %{test} %{workspace_root}/spec/bluetooth/cases))
  (libraries tables syntax typing code basis driver str alcotest qcheck-core qcheck-alcotest))
 
+; The example of a part on an SPI bus, whose project file is read as it stands.
 (test
  (name test_device_table)
  (modules test_device_table)
+ (deps
+  %{workspace_root}/examples/dial/dial.toml)
  (libraries tables syntax typing code driver alcotest qcheck-core qcheck-alcotest))
 
 ; The libraries that a project file names.

@@ -11,8 +11,9 @@
  * arrives a piece at each take, with a loss, moments with nothing new and an
  * end; a writer's room is another at each send, some of them none; the replies
  * on a bus go round, a failure and on I2C a timeout among them, but for the part
- * with registers, which has an address of its own (runner_sensor.h).  Each
- * signals wherever a further attempt can come to something.
+ * with registers, which has an address of its own (runner_sensor.h), and for the
+ * part on SPI while it is sent a converter's byte, whose replies are a
+ * converter's.  Each signals wherever a further attempt can come to something.
  *
  * An opening and a close print a line each,
  *

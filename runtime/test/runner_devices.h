@@ -47,6 +47,7 @@ typedef struct {
 	bool		out;		/* a strip's frame is on the wire, or
 					 * memory is lent */
 	uint8_t		held[64];	/* what is lent, or the room */
+	bool		converts;	/* an SPI part sent a converter's byte */
 	uint32_t	held_count;
 	uint32_t	dropped;	/* bytes lost, or outcomes not taken */
 	smlm_ready_t	*ready;

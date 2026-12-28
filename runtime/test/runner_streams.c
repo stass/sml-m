@@ -255,6 +255,20 @@ static const outcome_t outcomes[] = { { 0, 2, { 0x01, 0x90 } },
 	{ ANSWER_NO_ANSWER, 0, { 0 } }, { ANSWER_UNAVAILABLE, 0, { 0 } } };
 static const outcome_t spi_outcomes[] = { { 0, 2, { 0x01, 0x90 } },
 	{ SPI_ANSWER_UNAVAILABLE, 0, { 0 } }, { 0, 1, { 0xff } } };
+/*
+ * What the part on SPI answers to the one byte CONVERT, as an MCP3008 does: a bit
+ * of no meaning, a zero, the ten bits of its reading and four bits more.  A part
+ * that is not there reads as all ones, whose second bit is no zero.
+ */
+enum { CONVERT = 0x18 };
+static const outcome_t converter_outcomes[] = {
+	{ 0, 2, { 0x00, 0x00 } },	/* 0 */
+	{ 0, 2, { 0x20, 0x00 } },	/* 512 */
+	{ 0, 2, { 0xbf, 0xf5 } },	/* 1023 */
+	{ 0, 2, { 0xff, 0xff } },
+	{ SPI_ANSWER_UNAVAILABLE, 0, { 0 } },
+	{ 0, 2, { 0xab, 0xc5 } },	/* 700 */
+};
 
 /* The most bytes that go either way. */
 enum { BUS_ROOM = 4 };
@@ -288,6 +302,16 @@ exchange_close(void *state, uint32_t count)
 	close_fill(device, 1, count);
 	device->dropped = 1;
 	smlm_device_ready(device->ready);
+}
+
+/* The part on SPI is a converter for as long as it is sent CONVERT. */
+static void
+spi_exchange_close(void *state, uint32_t count)
+{
+	runner_device_state_t *device = state;
+
+	device->converts = count == 1 && device->held[0] == CONVERT;
+	exchange_close(state, count);
 }
 
 static void
@@ -341,6 +365,10 @@ spi_answer_open(void *state, uint32_t a, uint32_t b, uint32_t c,
 	(void)a;
 	(void)b;
 	(void)c;
+	if (device->converts)
+		return (open_outcome(device, &converter_outcomes[device->serial %
+		    (sizeof(converter_outcomes) /
+		    sizeof(*converter_outcomes))], lent));
 	return (open_outcome(device, &spi_outcomes[device->serial %
 	    (sizeof(spi_outcomes) / sizeof(*spi_outcomes))], lent));
 }
@@ -420,7 +448,7 @@ const smlm_scope_t runner_bus_scopes[] = {
 	    .discard = exchange_discard } };
 const smlm_scope_t runner_spi_scopes[] = {
 	{ .open = spi_answer_open, .close = answer_close },
-	{ .open = exchange_open, .close = exchange_close,
+	{ .open = exchange_open, .close = spi_exchange_close,
 	    .discard = exchange_discard } };
 const smlm_scope_t runner_tag_scopes[] = {
 	{ .open = identify_open, .close = identify_close } };

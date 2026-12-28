@@ -62,6 +62,14 @@ let radio_refusal at =
 
 let button = device "Pin.input" "button"
 
+(* The devices of the program of examples/dial, a part on an SPI bus and an LED. *)
+let dial = [ ("main", [ device "Spi.device" "knob"; device "Pwm.output" "led" ]) ]
+
+(* The line that a refusal of the part says to write. *)
+let knob_line =
+  "write knob = { at = \"NAME\", select = \"SELECT\" }, where NAME is the name that the board prints \
+   beside it, such as D7 or I2C0, and SELECT is such a name of the output pin that is wired to it"
+
 let process name =
   Printf.sprintf
     "[[process]]\nname = \"%s\"\nentry = \"main\"\nstart = 1\nstack_bytes = 1024\n\
@@ -84,6 +92,26 @@ let table lines = "[devices]\n" ^ lines ^ "\n"
 
 let request device numbers : Container.request =
   { device; values = List.map (fun number -> Container.Number number) numbers; end_policy = 1 }
+
+(* A part's parameter is a number of its kind's, written into the request where the
+   line leaves it out, or the name of its pad. *)
+let part_request values : Container.request =
+  { device = "SPI"; values; end_policy = 1 }
+
+(* The example's project file, as it stands: its part's line states neither the clock
+   nor its mode, so its image states 1 MHz and mode 0. *)
+let the_example () =
+  let text = In_channel.with_open_bin "../../examples/dial/dial.toml" In_channel.input_all in
+  let requests =
+    Result.bind (Manifest.read ~path:"dial.toml" text) (fun manifest ->
+        Project_needs.requests manifest ~kinds (List.map snd dial))
+  in
+  match requests with
+  | Error reason -> Alcotest.fail reason
+  | Ok requests ->
+      Alcotest.(check bool)
+        "the knob's request" true
+        (List.assoc "knob" requests = part_request Container.[ Number 0; Number 1_000_000; Text "GP17" ])
 
 let asks () =
   let is what ?classes lines expected =
@@ -111,6 +139,10 @@ let asks () =
     ~classes:[ ("a", [ part "x"; part "y" ]) ]
     "x = { at = \"SPI\", select = \"D7\" }\ny = { select = \"D8\", mode = 3, at = \"SPI\" }"
     [ ("x", on_pad "D7" 0); ("y", on_pad "D8" 3) ];
+  is "a part's own clock and mode" ~classes:dial
+    "knob = { at = \"SPI\", mode = 3, select = \"D7\", rate = 4000000 }\nled = \"D5\""
+    [ ("knob", part_request Container.[ Number 3; Number 4_000_000; Text "D7" ]);
+      ("led", released "D5") ];
   let classes = [ ("a", [ bus "x"; bus "y" ]); ("b", [ pin "led'" ]) ] in
   (* The parameters are address, fast, offset and pull, a word by its place among
      down, none and up. *)
@@ -180,6 +212,14 @@ let refusals =
       table "x = { at = \"SPI\", select = \"D7\" }\ny = { at = \"SPI\", select = \"D7\", mode = 1 }",
       "3:1: [devices] y: x has the device \"SPI\" already: write another name or another select for one of \
        the two" );
+    ( "a part without its select", Some dial, table "knob = \"SPI\"\nled = \"D5\"",
+      "2:1: [devices] knob states no select, a parameter without a default of Spi.device: " ^ knob_line );
+    ( "a mode of no number that a data sheet gives", Some dial,
+      table "knob = { at = \"SPI\", select = \"D7\", mode = 4 }\nled = \"D5\"",
+      "2:37: [devices] knob mode is not from 0 to 3" );
+    ( "a part's clock of nothing", Some dial,
+      table "knob = { at = \"SPI\", select = \"D7\", rate = 0 }\nled = \"D5\"",
+      "2:37: [devices] knob rate is not from 1 to 4294967295" );
     ( "such a device without a table", Some [ ("a", [ device "Radio.name" "r" ]) ], "", radio_refusal "3:1" );
     ("the table is a value", None, "devices = 7\n", "1:1: devices is not a [devices] table");
     ( "a number for a name", None, table "led = 7",
@@ -325,6 +365,7 @@ let any_table =
 
 let () =
   Alcotest.run "device table"
-    [ ("asked", [ Alcotest.test_case "requests" `Quick asks ]);
+    [ ("asked", [ Alcotest.test_case "requests" `Quick asks;
+                  Alcotest.test_case "the example of a part on SPI" `Quick the_example ]);
       ("refused", List.map refusal refusals);
       ("hostile", [ any_table ]) ]

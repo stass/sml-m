@@ -4,20 +4,21 @@
    every act of every process: the bytes of each message, the outcome of each
    send, what each look-up found, and each process's return or fault.
 
-     app_differential RUNNERS_DIR APPS_DIR DEVICE_APPS_DIR NOTE WALKTHROUGH WORK_DIR
+     app_differential RUNNERS_DIR APPS_DIR DEVICE_APPS_DIR NOTE WALKTHROUGH WORK_DIR CONVERTER_DIR
 
-   The apps of APPS_DIR (runtime/test/apps/), each a source and its manifest, are
-   among them, and those of DEVICE_APPS_DIR (runtime/test/device_apps/), which
-   take a device: the runners here have a driver for it, and the boards' test
-   firmware, which holds each app of APPS_DIR, has none.  So are the programs
-   that NOTE, a note for programmers, shows
-   (App_programs.of_note), and those of WALKTHROUGH that start processes
-   (App_programs.of_walkthrough).  A program runs under each dispatch strategy, with
-   a collection at every collection point, in large and small grants and in
-   single steps, and built with choices of the compiler off.  The schedules
-   differ, so what does not depend on one is compared between the runs as
-   well.  Then each runner with a seeded fault must be caught.  Prints one line
-   per failure and exits 1 if there was any. *)
+   The apps of APPS_DIR (runtime/test/apps/), each a source and its manifest,
+   are among them, and those of DEVICE_APPS_DIR (runtime/test/device_apps/),
+   which take a device: the runners here have a driver for it, and the boards'
+   test firmware, which holds each app of APPS_DIR, has none. So are the
+   programs that NOTE, a note for programmers, shows (App_programs.of_note), and
+   those of WALKTHROUGH that start processes (App_programs.of_walkthrough), and
+   the program of CONVERTER_DIR (examples/dial/), which never returns: the host
+   stops it. A program runs under each dispatch strategy, with a collection at
+   every collection point, in large and small grants and in single steps, and
+   built with choices of the compiler off. The schedules differ, so what does
+   not depend on one is compared between the runs as well. Then each runner with
+   a seeded fault must be caught. Prints one line per failure and exits 1 if
+   there was any. *)
 
 exception Failed of string
 
@@ -299,6 +300,18 @@ let every_grant =
 let stopped_runs =
   List.init 48 (fun ticks ->
       a_run ~pace:1 ~stop:ticks "app_runner_switch" ~fuel:43)
+
+(* A program that asks the runners' converter for ever, stopped after several of its
+   replies. *)
+let converter_runs =
+  let stop = 200 and pace = 1 in
+  [
+    a_run ~pace ~stop "app_runner_switch" ~fuel:43;
+    a_run ~options:single_step ~pace ~stop "app_runner_switch" ~fuel:499;
+    a_run ~pace ~stop "app_runner_goto" ~fuel:1009;
+    a_run ~pace ~stop "app_runner_tail" ~fuel:211;
+    a_run ~pace ~stop "app_runner_collects" ~fuel:307;
+  ]
 
 let image_file work_dir image =
   let path = Filename.concat work_dir "app.img" in
@@ -915,7 +928,7 @@ let least_exchanging = generated_programs * 6 / 10
 let () =
   let runners = Sys.argv.(1) and note = Sys.argv.(4) in
   let directories = [ Sys.argv.(2); Sys.argv.(3) ] and walkthrough = Sys.argv.(5) in
-  let work_dir = Sys.argv.(6) in
+  let work_dir = Sys.argv.(6) and converter = Sys.argv.(7) in
   let failures = ref 0 in
   let failed name text =
     incr failures;
@@ -960,6 +973,15 @@ let () =
       with Failed text -> failed (program.name ^ ", stopped") text)
     (App_programs.restarts @ App_programs.spawns);
   if not (says stopped stopped_in_the_wait) then failed "stopped runs" "none stops an app that waits";
+  (try
+     let tally = { runs = 0; events = 0; said = [] } in
+     List.iter
+       (fun program ->
+         run_program ~runs:converter_runs ~runners ~work_dir ~builds tally program)
+       (of_directory converter);
+     (* The reply of 1023, which the LED is set to. *)
+     if not (says tally "with (1023000, 1023000)") then failed "converter" "no run sets the LED by it"
+   with Failed text -> failed "converter" text);
   let state = Random.State.make [| seed |] in
   let built = ref 0 and refused = ref 0 and exchanging = ref 0 in
   for number = 1 to generated_programs do
