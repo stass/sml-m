@@ -57,10 +57,10 @@ smlm_zephyr_recorder_attach(smlm_pulse_line_t *line)
 	const uint32_t heard =
 	    smlm_number_of(smlm_board.devices[line->client.part].state);
 	const uint32_t played =
-	    smlm_number_of(smlm_board.devices[line->trigger].state);
+	    smlm_number_of(smlm_board.devices[line->played].state);
 
 	line->client.part = heard;
-	line->trigger = played;
+	line->played = played;
 	smlm_zephyr_recorder_open(heard);
 	if (played != heard)
 		smlm_zephyr_recorder_drive(played);
@@ -80,10 +80,10 @@ begin(smlm_zephyr_timed_line_t *at)
 		.heard = client->part,
 #else
 		/* Seeded fault: the pad that the pulse is played on. */
-		.heard = at->line.trigger,
+		.heard = at->line.played,
 #endif
-		.played = at->line.trigger,
-		.high = at->line.trigger != client->part,
+		.played = at->line.played,
+		.high = at->line.played != client->part,
 		.pulse = smlm_pulse_length(client),
 	};
 
@@ -103,7 +103,7 @@ times_of(const smlm_zephyr_timed_line_t *at)
 
 #ifndef SMLM_ZEPHYR_SEED_FIRST_ALWAYS_KNOWN
 	/* Left out by a seeded fault: a pulse that began at the next sample. */
-	if (at->line.trigger == client->part)
+	if (at->line.played == client->part)
 		from = smlm_pulse_samples_first(at->samples, from);
 #endif
 #ifndef SMLM_ZEPHYR_SEED_LATE_CUT
@@ -218,9 +218,13 @@ smlm_zephyr_recorder_quiet(void)
 static bool
 reached(const smlm_unit_binding_t *line, uint32_t parameter)
 {
-	const uint32_t pad =
-	    smlm_number_of(smlm_board.devices[line->parameters[parameter]].state);
+	const uint32_t entry = (uint32_t)line->parameters[parameter];
+	uint32_t pad;
 
+	/* A line that names no trigger pulses its own pad. */
+	if (entry == SMLM_NONE)
+		return (true);
+	pad = smlm_number_of(smlm_board.devices[entry].state);
 #ifdef SMLM_ZEPHYR_SEED_PADS_ANYWHERE
 	/* Seeded fault: every pad is taken for one that the blocks reach. */
 	return (true);

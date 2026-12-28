@@ -35,7 +35,9 @@ enum {
 
 /* Pads of port P1, which the nRF54L15's blocks reach, and one of P0, which they do not. */
 static const uint32_t pads[PULSE_LINES] = { 43, 40 };
-static const uint32_t triggers[PULSE_LINES] = { 44, 47 };
+/* The lines' triggers in each wiring; the second has a line that pulses its own pad. */
+static const uint32_t wirings[][PULSE_LINES] = { { 44, 47 }, { 43, 47 } };
+static const uint32_t *triggers = wirings[0];
 enum { FAR_PAD = 4 };
 
 /* The table of the test: the lines' pads, their triggers', and two for the check. */
@@ -81,7 +83,6 @@ guards_stand(void)
 
 /* ------------------------------------------------------------ what the cases play */
 
-/* What a part does at a line that has a trigger. */
 static bool
 part_pulls(uint32_t pad, uint64_t at, uint64_t *until)
 {
@@ -102,10 +103,14 @@ part_pulls(uint32_t pad, uint64_t at, uint64_t *until)
 	return (changes % 2 == (play->high ? 1 : 0));
 }
 
+/* A trigger is driven both ways, and a line's own pad pulled low and let go. */
 static void
-trigger_moves(uint32_t pad, bool high, uint64_t at)
+pulse_moves(uint32_t pad, bool high, uint64_t at)
 {
-	smlm_pulse_wire_trigger(&wire, pad, high, at / US);
+	const bool own = smlm_pulse_wire_line(&wire, pad) < PULSE_LINES;
+
+	smlm_pulse_wire_set(&wire, pad, !high ? PULSE_LOW : own ? PULSE_LET_GO :
+	    PULSE_HIGH, at / US);
 }
 
 static bool
@@ -149,7 +154,7 @@ lose(void)
 	return (true);
 }
 
-/* A line for a new engine, with the entry of its pulse's pad by its place. */
+/* A line for a new engine, with the entry of its trigger by its place, or SMLM_NONE. */
 static void
 configure(uint32_t line, uint32_t trigger)
 {
@@ -187,21 +192,23 @@ renew(void)
 {
 	begin();
 	recorder_model.pulls = part_pulls;
-	recorder_model.moves = trigger_moves;
+	recorder_model.moves = pulse_moves;
 	wire = (smlm_pulse_wire_t){ .ready = smlm_zephyr_recorder_ready };
 	memcpy(wire.pads, pads, sizeof(pads));
-	memcpy(wire.triggers, triggers, sizeof(triggers));
+	memcpy(wire.triggers, triggers, sizeof(wire.triggers));
 	for (uint32_t i = 0; i < PULSE_LINES; i++) {
-		configure(i, FIRST_TRIGGER + i);
+		const bool own = smlm_pulse_wire_on_itself(&wire, i);
+
+		configure(i, own ? SMLM_NONE : FIRST_TRIGGER + i);
 		if (recorder_model_let_go(pads[i]))
-			smlm_pulse_wire_let_go(&wire, pads[i]);
-		if (recorder_model_driven_low(triggers[i]))
-			smlm_pulse_wire_trigger(&wire, triggers[i], false, 0);
+			smlm_pulse_wire_set(&wire, pads[i], PULSE_LET_GO, 0);
+		if (!own && recorder_model_driven_low(triggers[i]))
+			smlm_pulse_wire_set(&wire, triggers[i], PULSE_LOW, 0);
 	}
 }
 
 static void
-test_cases(smlm_unit_t *unit)
+run_cases(smlm_unit_t *unit)
 {
 	const smlm_pulse_t under_test = { .device = recorders,
 	    .lines = { place_of(0), place_of(1) }, .whole_turns = true, .wire = &wire,
@@ -230,6 +237,16 @@ test_cases(smlm_unit_t *unit)
 #endif
 		}
 	}
+}
+
+static void
+test_cases(smlm_unit_t *unit)
+{
+	for (uint32_t i = 0; i < sizeof(wirings) / sizeof(wirings[0]); i++) {
+		triggers = wirings[i];
+		run_cases(unit);
+	}
+	triggers = wirings[0];
 }
 
 /* --------------------------------------------------------------- one line and its room */
@@ -275,7 +292,7 @@ test_own_pad(smlm_unit_t *unit)
 			begin();
 			recorder_model.pulls = answer_pulls;
 			answers_from = (uint64_t)longer * US;
-			configure(0, 0);
+			configure(0, SMLM_NONE);
 			SMLM_CHECK(unit, recorder_model_let_go(pads[0]));
 			turn_of(0, pulses[i], 4);
 			SMLM_CHECK(unit, recorder_model_let_go(pads[0]));
@@ -426,6 +443,8 @@ test_check(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, index, 1);
 	SMLM_CHECK_EQ(unit, check(FAR, FIRST_TRIGGER + 1, &index), far);
 	SMLM_CHECK_EQ(unit, check(1, FAR, &index), far);
+	SMLM_CHECK_EQ(unit, check(1, SMLM_NONE, &index), 0);
+	SMLM_CHECK_EQ(unit, check(FAR, SMLM_NONE, &index), far);
 }
 
 static const smlm_unit_case_t cases[] = {
