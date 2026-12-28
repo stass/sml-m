@@ -1661,13 +1661,13 @@ zephyr-banglejs2-refused:
 # on the button's pad.  Nothing here loads anything anywhere.
 BANGLEJS2_READY = runtime/ports/zephyr/firmware/ready
 BANGLEJS2_ARENA = $(shell sed -n 's/^CONFIG_SMLMICRO_ARENA_BYTES=//p' $(BANGLEJS2_READY)/boards/banglejs2_nrf52840.conf)
-banglejs2_ready = $(call zephyr_m4f,banglejs2,$(BANGLEJS2_READY),$(abspath $(BUILD))/zephyr/banglejs2_$(1),ports/cortex-m4f/libsmlm_zephyr_banglejs2_ready libsmlm_kinds ports/cortex-m4f/libsmlm_watch_lines ports/cortex-m4f/libsmlmicro_watch) \
+banglejs2_ready = $(call zephyr_m4f,banglejs2,$(BANGLEJS2_READY),$(abspath $(BUILD))/zephyr/banglejs2_$(1),ports/cortex-m4f/libsmlm_zephyr_banglejs2_$(if $(filter on_dongle%,$(1)),on_dongle,ready) libsmlm_kinds ports/cortex-m4f/libsmlm_watch_lines ports/cortex-m4f/libsmlmicro_watch) \
 	'-DSMLMICRO_SLOT_INCLUDE=$(CORTEX_M4F)/gen/banglejs2' \
 	'-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf);$(abspath runtime/ports/zephyr/firmware/banglejs2.conf)'
 .PHONY: zephyr-banglejs2-archives zephyr-banglejs2-linked-ready
 zephyr-banglejs2-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro_watch smlm_watch_lines smlm_kinds \
-	    smlm_zephyr_banglejs2_ready smlmicro_watch_stack_ir
+	    smlm_zephyr_banglejs2_ready smlm_zephyr_banglejs2_on_dongle smlmicro_watch_stack_ir
 
 zephyr-banglejs2-linked-ready: zephyr-banglejs2-archives
 	$(call banglejs2_ready,ready)
@@ -1712,7 +1712,7 @@ $(BANGLEJS2_TRIALS:%=zephyr-banglejs2-package-%): zephyr-banglejs2-package-%: \
 	$(call banglejs2_package,$*,$(if $(filter feeds,$*),1,0)) '$(BUILD)/zephyr/banglejs2_$*.zip'
 
 zephyr-banglejs2-package-refused: zephyr-banglejs2-package-inputs zephyr-banglejs2-seed-erase_configuration \
-		zephyr-banglejs2-linked-never_feeds
+		zephyr-banglejs2-linked-never_feeds zephyr-rehearsal-loads
 	$(call banglejs2_no_package,seed_erase_configuration,'$(banglejs2_seed_erase_configuration)')
 	rm -rf '$(BUILD)/zephyr/banglejs2_refused'
 	cp -f '$(BUILD)/zephyr/banglejs2_never_feeds.elf' '$(BUILD)/zephyr/banglejs2_refused.elf'
@@ -1721,6 +1721,7 @@ zephyr-banglejs2-package-refused: zephyr-banglejs2-package-inputs zephyr-banglej
 	sed 's/k32src = "rc"/k32src = "xtal"/' '$(BUILD)/zephyr/banglejs2_never_feeds/zephyr/zephyr.dts' \
 	    > '$(BUILD)/zephyr/banglejs2_refused/zephyr/zephyr.dts'
 	$(call banglejs2_no_package,refused,'the slow clock is "xtal"')
+	$(call banglejs2_no_package,on_dongle_loads,"it is the watch's firmware for an nRF52840 Dongle")
 
 # The rehearsal of the watch's way back on an nRF52840 Dongle: a file for the loader that
 # the Dongle is delivered with, $(BUILD)/zephyr/rehearsal_CASE.hex, and one with the case's
@@ -1767,6 +1768,38 @@ zephyr-rehearsal-refused: zephyr-rehearsal-flash zephyr-rehearsal-clock_seed
 	$(call rehearsal_file,hangs,refused_first_stage,flash) '$(BUILD)/zephyr/refused.hex' 2>&1 | \
 	    grep -F 'seed_erase_configuration: a write to the flash controller at 4001E514'
 	test ! -e '$(BUILD)/zephyr/refused.hex'
+
+# The watch's ready-made firmware on the same board, for a load over Bluetooth with nobody
+# near: $(BUILD)/zephyr/rehearsal_loads.hex.  It is linked as the watch's is, from the watch's
+# sources and with the watch's options and devicetree, which are compared, and has a hand
+# on the button and measures beside it.  Its first stage goes back to the Dongle's
+# own loader where the starts load nothing.  Its seeds are rehearsal_loads_hangs.hex, which
+# the watchdog has to end, rehearsal_loads_forgets.hex, which loses the count of the starts,
+# rehearsal_loads_stays.hex, whose one start does not end, and rehearsal_loads_late.hex, whose
+# controller has to be late.  Refused is an option of Zephyr's that is not the watch's.
+ON_DONGLE = loads loads_hangs loads_forgets loads_stays loads_late
+on_dongle = $(call banglejs2_ready,$(1)) -DSMLMICRO_BANGLEJS2_ON_DONGLE=ON
+on_dongle_options = diff '$(BUILD)/zephyr/banglejs2_ready/zephyr/.config' '$(BUILD)/zephyr/banglejs2_$(1)/zephyr/.config'
+.PHONY: $(ON_DONGLE:%=zephyr-rehearsal-%) zephyr-rehearsal-loads-first-stage zephyr-rehearsal-loads-refused
+zephyr-rehearsal: $(ON_DONGLE:%=zephyr-rehearsal-%) zephyr-rehearsal-loads-refused
+$(ON_DONGLE:%=zephyr-rehearsal-%): zephyr-rehearsal-%: zephyr-banglejs2-linked-ready zephyr-rehearsal-loads-first-stage
+	rm -f '$(BUILD)/zephyr/rehearsal_$*.hex'
+	$(call on_dongle,on_dongle_$*) -DSMLM_ON_DONGLE_SEED=$(patsubst loads%,%,$(subst _,,$*))
+	$(call on_dongle_options,on_dongle_$*)
+	diff '$(BUILD)/zephyr/banglejs2_ready/zephyr/zephyr.dts' '$(BUILD)/zephyr/banglejs2_on_dongle_$*/zephyr/zephyr.dts'
+	$(call banglejs2_tree,on_dongle_$*)
+	$(RUBY) runtime/ports/zephyr/banglejs2_rehearsal.rb --objdump '$(dir $(CC))llvm-objdump' --case loads \
+	    '$(BUILD)/zephyr/rehearsal_loads_first_stage.elf' '$(BUILD)/zephyr/banglejs2_on_dongle_$*.elf' \
+	    '$(BUILD)/zephyr/rehearsal_$*.hex'
+
+zephyr-rehearsal-loads-first-stage:
+	mkdir -p '$(BUILD)/zephyr'
+	$(call rehearsal_first_stage,rehearsal_loads_first_stage) -DSMLM_BANGLEJS2_ON_DONGLE \
+	    -Wl,--defsym=smlm_other_firmware=0x26000 -Wl,--defsym=smlm_other_stack=0x2002BFF0
+
+zephyr-rehearsal-loads-refused: zephyr-banglejs2-linked-ready
+	$(call on_dongle,on_dongle_cached) -DCONFIG_NRF_ENABLE_ICACHE=y
+	$(call on_dongle_options,on_dongle_cached) | grep -F 'CONFIG_NRF_ENABLE_ICACHE=y'
 
 zephyr-dongle-archives: configure-cortex-m4f
 	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds smlm_slot \

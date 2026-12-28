@@ -12,8 +12,9 @@ MEMORY
 	RAM (rw) : ORIGIN = 0x20000000, LENGTH = 192K
 }
 
-smlm_stack_top = ORIGIN(RAM) + LENGTH(RAM);
-smlm_firmware = 0x2000;
+/* Where the firmware lies elsewhere, the link is given both. */
+smlm_stack_top = DEFINED(smlm_other_stack) ? smlm_other_stack : ORIGIN(RAM) + LENGTH(RAM);
+smlm_firmware = DEFINED(smlm_other_firmware) ? smlm_other_firmware : 0x2000;
 
 SECTIONS
 {

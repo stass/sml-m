@@ -11,6 +11,7 @@
 # the slow clock.  SMLMICRO_BANGLEJS2_SEED_CLOCK leaves the clock to Nordic's driver as it
 # ships, which does.  A rehearsal on the nRF52840 Dongle has the same code over that
 # board's pads, and in three of its cases the seed is a fault of that code.
+# SMLMICRO_BANGLEJS2_ON_DONGLE is the watch's own ready-made firmware there.
 if(CONFIG_BOARD_BANGLEJS2 OR CONFIG_BOARD_BANGLEJS2_REHEARSAL)
 	zephyr_library_named(smlmicro_banglejs2)
 	zephyr_library_sources(glue/boards/banglejs2_start.c
@@ -18,6 +19,9 @@ if(CONFIG_BOARD_BANGLEJS2 OR CONFIG_BOARD_BANGLEJS2_REHEARSAL)
 	zephyr_include_directories(glue/boards)
 	if(CONFIG_BOARD_BANGLEJS2_REHEARSAL)
 		zephyr_compile_definitions(SMLM_BANGLEJS2_REHEARSAL)
+	endif()
+	if(SMLMICRO_BANGLEJS2_ON_DONGLE)
+		zephyr_compile_definitions(SMLM_BANGLEJS2_ON_DONGLE)
 	endif()
 	if(CONFIG_REHEARSAL_SEED AND CONFIG_REHEARSAL_BUTTON)
 		zephyr_library_compile_definitions(SMLM_BANGLEJS2_SEED_NO_BUTTON)

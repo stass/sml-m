@@ -1,0 +1,14 @@
+item(id: :dongle_way_back_of_the_watchs_firmware, title: "Three failures would keep the watch's firmware on the Dongle from its own way back", severity: :low) {
+  tag(name: :residual).
+  body(text: """
+    make zephyr-rehearsal-loads goes back to the Dongle's own loader by a count of the starts and
+    a bound of five minutes on each. Neither covers: Zephyr's timers dead while a program that
+    never idles keeps the feed going, since the bound is such a timer; a record whose mark
+    stands and whose count is written over at each start; and a board whose reset pin is not
+    set up, where pulling the pad resets nothing and the watchdog only starts the same firmware
+    again. In each a person presses the reset. Ways: the bound by a free timer of the chip, tied
+    to the pad by its event system; a check word over the record; and the loader's own request
+    in the chip's retained register beside the pad. Worth it only if the Dongle is to run this
+    for long where nobody comes.
+    """).
+}

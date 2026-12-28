@@ -1,13 +1,14 @@
-item(id: :bangle_old_table_on_a_phone, title: "What a phone and macOS make of the watch's changed table, without its digest, is not known", severity: :medium) {
+item(id: :bangle_old_table_on_a_phone, title: "What a phone makes of the watch's changed table, without its digest, is not known", severity: :medium) {
   tag(name: :portability).
   body(text: """
     The watch's table differs between a load start and the start after it, under one address,
     and its firmware has no digest of the table (CONFIG_BT_GATT_CACHING), whose cipher took
     12,964 bytes with the heap it needs. Bluetooth obliges an unpaired phone to read the table
     at each connection of a board that says that its table can change, which the firmware does
-    (design 31, "Another program on the board"). Whether macOS under smlm-bluetooth and the
-    phones do so is seen first on the Dongle, at plan row J1.6: a load, the start behind it, and
-    a second load, with the services read anew each time.
+    (design 31, "Another program on the board"). macOS 27.0.1
+    does so under smlm-bluetooth: over ten loads and a stop at one address, on the nRF52840
+    Dongle, the helper found both characteristics in each load start and the one of the start
+    behind it. No phone has been tried.
     """).
   idea(name: :digest_by_the_chips_cipher,
        claim: "The digest needs one AES-CMAC. Zephyr takes another provider of that interface (CONFIG_PSA_CRYPTO_PROVIDER_CUSTOM), and the chip has the block cipher, so a few hundred bytes of ours give the digest back. Settled by a peer that keeps an old table without it, and then by a link.",

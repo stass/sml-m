@@ -60,6 +60,9 @@ module Banglejs2Package
 
   # A function that Zephyr's start has in each of its firmwares.
   ZEPHYR = "z_cstart"
+  # A function of what the watch's firmware has beside it on an nRF52840 Dongle, where it
+  # presses the button itself.
+  ON_DONGLE = "smlm_on_dongle_say"
 
   # A message of the loader's form is a row of fields, each a number and a value: an
   # integer, or bytes.
@@ -268,6 +271,7 @@ module Banglejs2Package
     elsif image.symbol?(ZEPHYR)
       found += ["it is linked with Zephyr and comes without its devicetree"]
     end
+    found += ["it is the watch's firmware for an nRF52840 Dongle"] if image.symbol?(ON_DONGLE)
     raise Refused, found.map { "#{path}: #{_1}" }.join("\n") unless found.empty?
 
     image.loaded_front(RANGE)

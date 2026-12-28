@@ -39,6 +39,25 @@ class TestBanglejs2Code < Minitest::Test
     refusals(self.class.writer(name, page, place), Banglejs2Rehearsal.firmware_rules("flash"))
   end
 
+  # The first stage of the watch's firmware on the Dongle reads one register of the
+  # controller, no other does, and no first stage writes one.
+  def test_one_first_stage_reads_whether_the_cache_is_on
+    access = lambda do |instruction|
+      <<~TEXT
+        00001124 <note_cache>:
+            1124:      \tmovw\tr3, #0xe000
+            1128:      \tmovt\tr3, #0x4001
+            112c:      \t#{instruction}
+            1130:      \tbx\tlr
+      TEXT
+    end
+    found = ->(name, instruction) { refusals(access.call(instruction), Banglejs2Rehearsal.first_stage_rules(name)).join }
+    assert_empty found.call("loads", "ldr.w\tr2, [r3, #0x540]")
+    assert_match(/flash controller at 4001E504/, found.call("loads", "ldr.w\tr2, [r3, #0x504]"))
+    assert_match(/a write to the flash controller at 4001E540/, found.call("loads", "str.w\tr2, [r3, #0x540]"))
+    assert_match(/flash controller at 4001E540/, found.call("hangs", "ldr.w\tr2, [r3, #0x540]"))
+  end
+
   def test_the_writer_has_its_own_page_alone
     erase = "str.w\tr2, [r3, #0x508]"
     assert_empty flash("mov.w\tr2, #0xc0000", erase)

@@ -15,8 +15,9 @@ item(id: :bangle_first_contact, title: "What only a Bangle.js 2 can show", sever
     when held, with our reading, and that the feed stops; that the loader takes a package of
     ours, the maker's after ours, and ours over ours, and keeps the installed firmware during a
     transfer; the battery's scale, and that a conversion ends within the 60 us that a read
-    gives it, behind which the read answers 0 (the nRF52840 Dongle, whose chip this is, can
-    show it before); the charging sign's level, whether the backlight shows with the screen
+    gives it, behind which the read answers 0 (on the nRF52840 Dongle, whose chip this is,
+    none of 141,449 reads beside the radio missed its conversion, with at least 32 us left; its
+    pad had the chip's pull-up for a source, not the watch's divider); the charging sign's level, whether the backlight shows with the screen
     off; and that a watch whose battery ran flat charges and starts with no firmware of the
     maker's in it.
     If the slot's range does not pass the loader, a load is received and run in one start; if

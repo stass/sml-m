@@ -21,6 +21,9 @@
  * port 0.  SMLM_BANGLEJS2_REHEARSAL has them on an nRF52840 Dongle, where the way back
  * is rehearsed: its button SW1, and for the loads contacts at the edge with nothing
  * attached, since a pad of the watch's loads is wired to the Dongle's reset there.
+ *
+ * SMLM_BANGLEJS2_ON_DONGLE has the watch's ready-made firmware there, with the watch's
+ * own pads but for that one.  The button's is a contact at the edge with nothing attached.
  */
 #ifdef SMLM_BANGLEJS2_REHEARSAL
 #define	SMLM_BANGLEJS2_BUTTON_PORT	NRF_P1
@@ -36,7 +39,11 @@ enum {
 	SMLM_BANGLEJS2_SCREEN = 7,	/* high switches it on */
 	SMLM_BANGLEJS2_BACKLIGHT = 8,	/* high lights it */
 	SMLM_BANGLEJS2_BUTTON = 17,	/* low while pressed */
+#ifdef SMLM_BANGLEJS2_ON_DONGLE
+	SMLM_BANGLEJS2_MOTOR = 22,
+#else
 	SMLM_BANGLEJS2_MOTOR = 19,	/* high runs it */
+#endif
 };
 #endif
 

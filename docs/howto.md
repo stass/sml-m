@@ -5078,6 +5078,15 @@ Run from repo root.
   `ruby tools/board/banglejs2_rehearsal.rb --firmware BUILD/zephyr --record FILE [--cases LIST]`; it
   says what to press + see; test beside it. A file's number at 0x1FFC is in each line of the firmware's. Zephyr's own Dongle board file writes the configuration
   memory (`board.c`): never use it for such a file.
+  The watch's own ready-made firmware on the Dongle: `make zephyr-rehearsal-loads` (seeds `-loads_hangs`,
+  `-loads_forgets`, `-loads_stays`, `-loads_late`) -> `BUILD/zephyr/rehearsal_loads.hex`: same engine archive, `.config` (held equal by `diff`) + range
+  as `zephyr-banglejs2-ready`; `SMLM_BANGLEJS2_ON_DONGLE` moves the motor's pad alone; beside it
+  `zephyr/firmware/banglejs2_dongle/`: `hand.c` holds the button by itself (8 s into the firmware's own
+  program, 30 s into a loaded one), `measures.c` = `--wrap` over the controller's lateness checks, the read
+  of the converter, the fault record; its `measured` lines go over the console, which `smlm` skips: read them
+  from `smlm-bluetooth`'s output (a program of that name beside `smlm` that copies it to a file). No USB: seen by
+  Bluetooth only; back in Nordic's loader by itself after 8 starts w/o a loaded program (~9 min; first
+  stage), so wait for it, never cut the power. A peer named `Bangle.js XXXX` nearby = a real watch: not ours to connect to.
   Ready-made firmware: glue = `CONFIG_SMLMICRO_SLOT_IN_RAM` (the board's) -> `glue/boards/banglejs2_ready.c`
   (slot + mark in the devicetree's `slot_ram`, `mark_ram`, outside the linked RAM; the feeder; a start by
   the mark alone; motor, random number) in place of `flash.c`, `slot.c`, `watchdog.c`; which program a

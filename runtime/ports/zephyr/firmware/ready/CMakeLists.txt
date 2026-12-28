@@ -12,6 +12,21 @@ target_sources(app PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/none.c)
 # The records that the bound of the engine thread's stack reads; what is loaded
 # is the same without them.
 zephyr_ld_options(-Wl,--emit-relocs)
+# The Bangle.js 2's firmware on an nRF52840 Dongle: the hand that nobody is near to lend
+# it, and measures, each in place of a function of the controller's or of ours that it calls.
+if(SMLMICRO_BANGLEJS2_ON_DONGLE)
+	set(on_dongle ${CMAKE_CURRENT_SOURCE_DIR}/../banglejs2_dongle)
+	target_sources(app PRIVATE ${on_dongle}/hand.c ${on_dongle}/measures.c)
+	target_include_directories(app PRIVATE ${on_dongle}/../.. ${on_dongle}/../../banglejs2)
+	if(SMLM_ON_DONGLE_SEED)
+		target_compile_definitions(app PRIVATE
+		    SMLM_ON_DONGLE_SEED_${SMLM_ON_DONGLE_SEED})
+	endif()
+	foreach(measured IN ITEMS lll_preempt_calc radio_is_ready smlm_analog_count
+	    z_impl_k_poll_signal_raise smlm_zephyr_fault_record)
+		zephyr_ld_options(-Wl,--wrap=${measured})
+	endforeach()
+endif()
 # What the emulator of the ESP32-S3 cannot show by itself, or a fault: `small_flash` and
 # `own_watchdog` give the chip's answer in place of the port's function that the link then
 # calls by it, and `deep` is an engine that reaches the end of its stack.

@@ -8,14 +8,14 @@ item(id: :bangle_speed_of_the_small_build, title: "The cycles of the watch's sma
     the radio's times. A handler of the controller that comes too late before an event of the
     radio is not only a missed event: Zephyr asserts there (LL_ASSERT_OVERHEAD, 275 us before
     the event, CONFIG_BT_CTLR_ASSERT_OVERHEAD_START), the firmware halts, and the watchdog's
-    reset ends the loaded program or the load. The way back to the maker's loader stands. To be
-    settled on the nRF52840 Dongle, whose chip this is, at plan row J1.6 and before the
-    ready-made firmware is loaded onto the watch.
+    reset ends the loaded program or the load. The way back to the maker's loader stands. The
+    nRF52840 Dongle, whose chip this is, runs the watch's firmware (make zephyr-rehearsal-loads)
+    and has shown the radio's times; the programs' cycles are open.
     """).
   idea(name: :programs_on_the_dongle,
        claim: "Programs, messages, timers and events of devices take as many cycles over smlmicro_watch as over smlmicro; the emulator had no program of the last two, whose code is in part in files built for size. Settled by bench/'s tuning programs on the Dongle with each archive, the instruction cache off.",
        verdict: :untested, evidence: "").
   idea(name: :controller_for_size_keeps_its_times,
-       claim: "The controller built for size (CONFIG_BT_CTLR_OPTIMIZE_FOR_SIZE) is never late for an event of a link under load, with the instruction cache off as on the watch. Settled on the Dongle by loads of the slot's capacity and by the controller's own measure of its handlers (CONFIG_BT_CTLR_PROFILE_ISR).",
-       verdict: :untested, evidence: "").
+       claim: "The controller built for size (CONFIG_BT_CTLR_OPTIMIZE_FOR_SIZE) is never late for an event of a link under load, with the instruction cache off as on the watch. Settled on the Dongle by loads of the slot's capacity and by a measure of the controller's own checks.",
+       verdict: :confirmed, evidence: "nRF52840 Dongle beside a Mac, instruction cache read as off, the watch's configuration, 28 December 2026: in the load starts of ten loads, two of them of the capacity (65,024 bytes), the controller called no preparation late (1,503 events in the longest start) and none ended behind its event's begin; the least was 21 ticks of 32,768 Hz ahead of it, mostly 40 or more. Of the 150 us between two packets it took at most 33. Beside a program that reads the battery without a pause the same. With handlers kept out for 5 ms the same measure said late, 21 ticks behind, and the controller asserted. CONFIG_BT_CTLR_PROFILE_ISR was not used: it changes the controller. Not shown: a program with Bluetooth traffic of its own, and ten loads of each size.").
 }

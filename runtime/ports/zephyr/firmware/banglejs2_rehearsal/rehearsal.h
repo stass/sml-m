@@ -59,15 +59,45 @@ typedef struct {
 	uint32_t		clock_status;
 	uint32_t		clock_source;
 	uint32_t		clock_asked;
+	/*
+	 * The first stage's, for a firmware that nobody is near: the starts since a loaded
+	 * program ran in one, and those by the watchdog's reset.
+	 */
+	uint32_t		starts;
+	uint32_t		watchdog_resets;
+	/* The register that has the instruction cache on. */
+	uint32_t		cache;
 } smlm_rehearsal_t;
 
 #define	SMLM_REHEARSAL_MARK	0x7C15B30Fu
 /* Where a file has its number, which its maker derives from the rest of it. */
 #define	SMLM_REHEARSAL_FILE	(*(const volatile uint32_t *)0x1FFC)
-/* Above the RAM that the devicetree gives the firmware. */
+/*
+ * Above the RAM that the devicetree gives the firmware, and in the watch's own firmware
+ * above the slot of its programs.
+ */
+#ifdef SMLM_BANGLEJS2_ON_DONGLE
+#define	SMLM_REHEARSAL		((volatile smlm_rehearsal_t *)0x2003C000)
+#else
 #define	SMLM_REHEARSAL		((volatile smlm_rehearsal_t *)0x20030000)
+#endif
 
 /* The processor's cycles in a millisecond, by which a hang is timed. */
 enum { SMLM_REHEARSAL_CYCLES_PER_MS = 64000 };
+
+/*
+ * A reset by the pin, after which the Dongle's own loader stays for a file.  The board
+ * joins this pad to the pin.
+ */
+enum { SMLM_REHEARSAL_RESET_PAD = 19 };
+
+static inline void
+smlm_rehearsal_open_loader(void)
+{
+	NRF_P0->OUTCLR = 1u << SMLM_REHEARSAL_RESET_PAD;
+	NRF_P0->PIN_CNF[SMLM_REHEARSAL_RESET_PAD] =
+	    GPIO_PIN_CNF_DIR_Output << GPIO_PIN_CNF_DIR_Pos |
+	    GPIO_PIN_CNF_INPUT_Disconnect << GPIO_PIN_CNF_INPUT_Pos;
+}
 
 #endif /* !SMLM_BANGLEJS2_REHEARSAL_H */

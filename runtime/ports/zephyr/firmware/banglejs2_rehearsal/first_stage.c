@@ -14,6 +14,10 @@
  * running watchdog keeps the clock on, so the crystal is started before the watchdog,
  * with no reset behind; and a start that finds the watchdog running already waits for
  * its reset first.
+ *
+ * SMLM_BANGLEJS2_ON_DONGLE is the first stage of the watch's own firmware, on a Dongle that
+ * nobody is near.  It counts the starts, and too many in which no loaded program ran
+ * end in the Dongle's own loader, whatever they ended by.
  */
 
 #include <stdbool.h>
@@ -22,6 +26,9 @@
 #include <mdk/nrf.h>
 
 #include "banglejs2.h"
+#ifdef SMLM_BANGLEJS2_ON_DONGLE
+#include "../banglejs2_dongle/on_dongle.h"
+#endif
 #include "rehearsal.h"
 
 typedef void (*smlm_vector_t)(void);
@@ -57,7 +64,11 @@ extern const smlm_vectors_t smlm_vectors;
 _Noreturn static void	start(void);
 _Noreturn static void	fault(void);
 static void		clear_shared(void);
-static void		take_reasons(void);
+static uint32_t		take_reasons(void);
+#ifdef SMLM_BANGLEJS2_ON_DONGLE
+static void		count_start(bool recorded, uint32_t reasons);
+static void		note_cache(void);
+#endif
 static bool		is_button_held(void);
 static void		start_clock(uint32_t source);
 static void		start_watchdog(void);
@@ -75,12 +86,23 @@ start(void)
 {
 	volatile smlm_rehearsal_t *const shared = SMLM_REHEARSAL;
 	const bool counts = NRF_WDT->RUNSTATUS == WDT_RUNSTATUS_RUNSTATUS_Running;
+	const bool recorded = shared->mark == SMLM_REHEARSAL_MARK;
+	const bool own = recorded && shared->own_reset != 0;
+	uint32_t reasons;
 
 	SCB->VTOR = (uint32_t)&smlm_vectors;
 	__DSB();
-	if (shared->mark != SMLM_REHEARSAL_MARK)
+	if (!recorded)
 		clear_shared();
-	take_reasons();
+	reasons = take_reasons();
+#ifdef SMLM_BANGLEJS2_ON_DONGLE
+	if (!own)
+		count_start(recorded, reasons);
+	note_cache();
+#else
+	(void)own;
+	(void)reasons;
+#endif
 	if (shared->clock_left == SMLM_CLOCK_FROM_CRYSTAL) {
 		while (counts)
 			__WFE();
@@ -113,7 +135,7 @@ clear_shared(void)
 }
 
 /* The chip adds each reset's reason to those that nobody cleared. */
-static void
+static uint32_t
 take_reasons(void)
 {
 	volatile smlm_rehearsal_t *const shared = SMLM_REHEARSAL;
@@ -122,12 +144,51 @@ take_reasons(void)
 	NRF_POWER->RESETREAS = reasons;
 	if (shared->own_reset != 0) {
 		shared->own_reset = 0;
-		return;
+		return (reasons);
 	}
+	if ((reasons & POWER_RESETREAS_DOG_Msk) != 0)
+		shared->watchdog_resets++;
 	if (shared->running.reasons == 0)
 		shared->running.held = is_button_held();
 	shared->running.reasons |= reasons;
+	return (reasons);
 }
+
+#ifdef SMLM_BANGLEJS2_ON_DONGLE
+/*
+ * Counts a start; the firmware counts from nothing again once a loaded program has run.  A
+ * start by power has no record, and the first stage's own reset behind it finds one.  One
+ * that comes without a record under the running watchdog, or by its reset, says that what
+ * runs here does not leave the record alone, so nothing would ever be counted.
+ */
+static void
+count_start(bool recorded, uint32_t reasons)
+{
+	volatile smlm_rehearsal_t *const shared = SMLM_REHEARSAL;
+	const bool lost = !recorded &&
+	    (NRF_WDT->RUNSTATUS == WDT_RUNSTATUS_RUNSTATUS_Running ||
+	    (reasons & POWER_RESETREAS_DOG_Msk) != 0);
+
+	shared->starts++;
+	if (shared->starts <= SMLM_ON_DONGLE_STARTS && !lost)
+		return;
+	shared->starts = 0;
+	/* Should the pad not reset the board, the watchdog does. */
+	start_watchdog();
+	for (;;)
+		smlm_rehearsal_open_loader();
+}
+
+/*
+ * Whether the Dongle's loader left the instruction cache on, which no code of the watch's
+ * switches.  The check of the linked file admits this one reading, by the function's name.
+ */
+__attribute__((noinline)) static void
+note_cache(void)
+{
+	SMLM_REHEARSAL->cache = NRF_NVMC->ICACHECNF;
+}
+#endif
 
 /* Leaves the pad as a reset does, for the firmware's first code to set. */
 static bool

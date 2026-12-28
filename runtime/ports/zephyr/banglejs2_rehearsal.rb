@@ -23,6 +23,10 @@
 # firmware says: a runner so knows that the file it offered is the one that runs. The seed
 # of the case "clock" has the one finding that it is there for: it writes the slow
 # clock's source.
+#
+# The case "loads" is the watch's own ready-made firmware, in the watch's range of flash
+# and held to the watch's rules. Its first stage reads whether the instruction cache is on,
+# which is a register of the controller.
 
 require "digest"
 require "optparse"
@@ -32,7 +36,7 @@ require_relative "../../../tools/zephyr/empty_slot"
 module Banglejs2Rehearsal
   class Refused < StandardError; end
 
-  CASES = %w[hangs button flash clock].freeze
+  CASES = %w[hangs button flash clock loads].freeze
   FIRST_STAGE = 0x1000...0x2000
   FIRMWARE = 0x2000...0x3C000
 
@@ -44,6 +48,7 @@ module Banglejs2Rehearsal
              "smlm_rehearsal_write_upper" => UPPER_PAGE, "smlm_rehearsal_erase_upper" => UPPER_PAGE }.freeze
   CONTROLLER_READY = 0x4001E400
   CONTROLLER_MODE = 0x4001E504
+  CACHE = 0x4001E540
   MEMORY_PROTECTION = 0xE000ED94 # of the processor: on or off
 
   CLOCK_FINDING = /: a write of the slow clock's source\z/
@@ -53,12 +58,20 @@ module Banglejs2Rehearsal
 
   module_function
 
+  def firmware_range(name) = name == "loads" ? Banglejs2Code::WATCH.range : FIRMWARE
+
   # The first stage stands for a loader: it starts the watchdog and the slow clock.
-  def first_stage_rules
+  def first_stage_rules(name)
     watchdog = Banglejs2Code::BLOCKS.fetch("the watchdog")
     loader = Banglejs2Code::Admission.new(blocks: ["the watchdog"], writes: [watchdog], reads: [watchdog])
     Banglejs2Code::Rules.new(range: FIRST_STAGE, first_code: nil, clock_source: true,
-                             admitted: { "start" => loader, "start_watchdog" => loader })
+                             admitted: { "start" => loader, "start_watchdog" => loader }.merge(cache_reader(name)))
+  end
+
+  def cache_reader(name)
+    return {} unless name == "loads"
+
+    { "note_cache" => Banglejs2Code::Admission.new(blocks: ["the flash controller"], reads: [CACHE..CACHE]) }
   end
 
   def firmware_rules(name)
@@ -70,7 +83,7 @@ module Banglejs2Rehearsal
                                     writes: [CONTROLLER_MODE..CONTROLLER_MODE, Banglejs2Code::ERASE..Banglejs2Code::ERASE, *protection],
                                     reads: [CONTROLLER_READY..CONTROLLER_READY])]
     end
-    Banglejs2Code::Rules.new(range: FIRMWARE, first_code: Banglejs2Code::FIRST_CODE, clock_source: false,
+    Banglejs2Code::Rules.new(range: firmware_range(name), first_code: Banglejs2Code::FIRST_CODE, clock_source: false,
                              admitted: Banglejs2Code::ADMITTED.merge(admitted))
   end
 
@@ -95,14 +108,15 @@ module Banglejs2Rehearsal
   end
 
   def file(objdump, name, seed, paths)
-    first_stage, found = findings(objdump, paths[0], first_stage_rules)
+    first_stage, found = findings(objdump, paths[0], first_stage_rules(name))
     refuse(paths[0], found)
     firmware, found = findings(objdump, paths[1], firmware_rules(name))
     refuse(paths[1], forbidden(found, seed && name == "clock"))
-    parts = [first_stage.loaded_front(FIRST_STAGE.begin...NUMBER), firmware.loaded_front(FIRMWARE)]
+    range = firmware_range(name)
+    parts = [first_stage.loaded_front(FIRST_STAGE.begin...NUMBER), firmware.loaded_front(range)]
     text = records(FIRST_STAGE.begin, parts[0]) + records(NUMBER, Digest::SHA256.digest(parts.join).byteslice(0, 4)) +
-           records(FIRMWARE.begin, parts[1]) + EmptySlot.line(0, HexRange::END_OF_FILE, [])
-    HexRange.written(text, FIRST_STAGE.begin...FIRMWARE.end)
+           records(range.begin, parts[1]) + EmptySlot.line(0, HexRange::END_OF_FILE, [])
+    HexRange.written(text, FIRST_STAGE.begin...range.end)
     text
   end
 

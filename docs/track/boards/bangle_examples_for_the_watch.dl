@@ -1,0 +1,12 @@
+item(id: :bangle_examples_for_the_watch, title: "Two of the three examples for the watch name parts that it has not", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    Plan row J1.9 runs the examples button, lamp and battery on the Bangle.js 2. Only battery names
+    no part of a board. button lights a color LED strip at NEOPIXEL, by the button BOOT, and the
+    watch has neither: it needs a version of its own, with BTN and the backlight or the motor.
+    lamp names LED1, a wave: with led = "BACKLIGHT" in its project file the program may do as it
+    is. To do before that row: a version of each for the watch, built by the build that has the
+    others, and run on the nRF52840 Dongle with the watch's firmware (make
+    zephyr-rehearsal-loads), which has the watch's names.
+    """).
+}

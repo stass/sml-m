@@ -38,7 +38,6 @@ enum {
 	LINE_BYTES = 256,
 	OWN_BYTES = 80,
 	LAMP = 6,	/* LD1, of port 0, which a low pad lights */
-	RESET_PAD = 19,	/* low, it presses the reset button */
 	OUTPUT = GPIO_PIN_CNF_DIR_Output << GPIO_PIN_CNF_DIR_Pos |
 	    GPIO_PIN_CNF_INPUT_Disconnect << GPIO_PIN_CNF_INPUT_Pos,
 };
@@ -75,14 +74,12 @@ smlm_zephyr_usb_received(const uint8_t *bytes, size_t count)
 	k_sem_give(&bell);
 }
 
-/* A reset by the pin, after which the Dongle's own loader stays for a file. */
 void
 smlm_zephyr_open_loader(void)
 {
 	SMLM_REHEARSAL->clock_left = SMLM_CLOCK_BY_WATCHDOG;
 	__DSB();
-	NRF_P0->OUTCLR = 1u << RESET_PAD;
-	NRF_P0->PIN_CNF[RESET_PAD] = OUTPUT;
+	smlm_rehearsal_open_loader();
 }
 
 /* ---- the steps ---- */
