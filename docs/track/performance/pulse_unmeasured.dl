@@ -1,4 +1,4 @@
-item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is not measured beside SPI, nor its quiet on a board", severity: :medium) {
+item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is no device of a board yet: its bytes do not fit", severity: :medium) {
   body(text: """
     Design 43, "What records the changes on each chip", gives the recorder a programmable
     I/O block of its own and one DMA channel, counted against what the firmware has in use:
@@ -26,12 +26,13 @@ item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is not
     same figures and count for less: the test gave the strip's driver no place, which it has
     needed since 8f8d77025, so that 3 frames went out. The test gives it one now, and fails
     where fewer than 200 went out.
-    To do: run the firmware again, on a board whose table has the Pico's SPI bus. It has the
-    bus's rooms at the fastest clock in its load; a turn in whose middle the port is quiesced,
-    which is quiet once the turn has ended and whose room nothing writes from then on; and a
-    third seed, rp2040_seed_turn_cut, that is quiet at once, while the recorder's channel
-    writes the room for up to 65 ms more. QEMU holds the rule for every driver's line
-    (rp2350/test_strip_block.c, with the same seed), and only a board shows the channel at rest.
+    Run again on 28 December at f6ed6afdf, on a Pico WH
+    (records:measurements/2026-12-28-pulse-recorder-on-the-pico-wh.md@d8e778a), beside 1,143
+    frames, 7,432 rooms of SPI at its fastest clock and the console: three runs passed, a time
+    off by 0.89 us at the most, a pulse 0.86 to 1.89 us longer than asked; and the turn in
+    whose middle the port is quiesced was quiet at its end, with the room left alone. The three
+    seeds failed, rp2040_seed_turn_cut with a room that was written behind the quiet. No
+    sensor was wired.
     Bytes: no ready-made firmware links the recorder, and each has the bytes that it had. An
     entry would not fit as things stand. The recorder keeps 516 bytes in SRAM: 328 of a turn's
     start, 124 of its end, the program's 44 and 20 of state; its configuration, 72, stays in
@@ -41,7 +42,7 @@ item(id: :pulse_unmeasured, title: "The RP2040's recorder of timed pulses is not
     be had in all (from the objects, but for the last figure, which is computed), so W3.5 needs some 400 bytes from elsewhere, or a promise of 162 KiB.
   """).
   idea(name: :pulse_figures_on_rp2040, claim: "State machines of one programmable I/O block with one DMA channel play a pulse that is never shorter than asked and at most 4 us longer, and record a pin so that every time is right to within 4 us and every stretch of 10 us or more is recorded, for a whole reply of 84 times and for a turn of 65 ms, also while a strip's frames, SPI and USB work and the handler is delayed; settled by the board's cases of plan row W3.1.",
-       verdict: :untested, evidence: "Kept in the run at a9e67e032, whose figures the body has, with no SPI at work.").
+       verdict: :confirmed, evidence: "Three runs on a Pico WH beside a strip, SPI, the console and a late handler: at most 0.89 us and 1.89 us (records:measurements/2026-12-28-pulse-recorder-on-the-pico-wh.md@d8e778a).").
   idea(name: :pulse_programs_fit_the_block, claim: "The recorder's program fits the 32 instructions of a block that nothing else uses, the second on the RP2040 and the third on the RP2350, with the pulse, the count of stretches, the turn's time and the end in it; settled by assembling it in plan row W3.1.",
        verdict: :confirmed, evidence: "22 of the 32 places with all of it in them, pulse and listener; the words are those that pico-sdk 2.3.1's pioasm makes of the same program.").
   idea(name: :pulse_turn_ends_whatever_the_wire, claim: "A turn ends at its count of times or at 65,535 us with the block stopped, its queue empty and no transfer waiting or under way, on a wire that never changes and on one that changes faster than the queue is emptied, and the turn behind it holds no time of it; settled by the board's cases of plan row W3.1 with a second pin that plays both wires.",
