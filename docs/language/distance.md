@@ -8,8 +8,9 @@ time between the two into millimeters.
 it HC-SR04-33). Whichever you have, wire it to 3.3 V only, as [the wiring](#the-wiring) shows.
 
 **These boards run this:** every board with an RP2040 or an RP2350, such as the Pico and the
-Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. Nobody has yet tried it
-with a real part.
+Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. It has
+been tried with a real part on a Raspberry Pi Pico: a kit's sensor on 3.3 V followed a hand
+from 11 to 35 cm, and at 3 cm half of its readings were `NONE`, so keep things well beyond that.
 
 ## The program
 
@@ -105,7 +106,7 @@ jumper on its back: by [Adafruit's description](https://learn.adafruit.com/ultra
 it then answers as an HC-SR04 does.
 
 No data sheet that was read gives the voltage at `Echo`: that it is no higher than `Vcc` is
-inferred from `Vcc` being the only supply. Nobody has tried these wires on a real part.
+inferred from `Vcc` being the only supply. On a Pico a kit's sensor has run so.
 
 ## When it finds nothing
 

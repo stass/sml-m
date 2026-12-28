@@ -1,0 +1,10 @@
+item(id: :fifth_i2c_part_refused_as_taken, title: "A fifth part on an I2C bus is refused as if two parts had one place", severity: :low) {
+  body(text: """
+    On a Raspberry Pi Pico a project file with five parts at `I2C`, each with an address of its
+    own, is refused by `smlm run` with "p68 = "I2C": p27 has I2C already, on line 5. Give each
+    its own." The bus takes four parts, which docs/language/i2c.md says; the words send a
+    beginner to look for an address used twice. They should say that this bus takes up to four
+    parts. The board's report tells the entry and not why it has no room, so `smlm` would need
+    the count of a bus's places, or words that name both causes.
+    """).
+}

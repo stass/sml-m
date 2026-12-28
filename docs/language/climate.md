@@ -6,8 +6,8 @@ The libraries `dht22` and `dht11` read them. Which of the two you have is on the
 often on the box.
 
 **These boards run this:** every board with an RP2040 or an RP2350, such as the Pico and the
-Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. Nobody has yet tried it
-with a real sensor.
+Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. It has
+been tried with a real part on a Raspberry Pi Pico: the DHT11 of a kit.
 
 ## The program
 
