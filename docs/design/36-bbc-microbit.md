@@ -250,4 +250,4 @@ Whoever holds the cable may install any firmware, by the makers' design, and may
 - **The interface chip's firmware** was read in one release, 0257. A board of revision 2.00 has an earlier one and another chip, of which only the UART's source was read.
 - **The radio with a clock that has no crystal.** Zephyr's controller allows for the stated error; a connection that lasts has not been seen on any board with such a clock.
 - **The serial line has been seen on no board.** What the model cannot show: that a pad which the controller sends on can be heard by its receiver, which the test without a wire rests on; whether a damaged byte is counted; and how late the handler comes beside the radio, which bounds the speed at which nothing is lost there (tracker `uarte_line_owed_on_boards`).
-- **1.8 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.
+- **1.7 KiB of RAM are left beside the arena of the firmware with the radio.** What needs more, a newer Zephyr or a driver, fails the link, and the arena then shrinks by a KiB.
