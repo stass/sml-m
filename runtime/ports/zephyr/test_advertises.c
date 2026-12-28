@@ -32,7 +32,12 @@
 static smlm_device_t advertisement;
 static smlm_device_t characteristic;
 
-/* Whether the table has them, on a unit with the radio's check. */
+/* The storage of their places, which this program gives in the place of a load. */
+static smlm_bluetooth_advertisement_t advertised;
+static smlm_bluetooth_characteristic_t
+    values[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
+
+/* Whether the table has them, on a unit with the radio's check and with this storage. */
 static bool
 find_entries(void)
 {
@@ -53,7 +58,9 @@ find_entries(void)
 		    smlm_bluetooth_check;
 	}
 	return ((checked && advertisement.kind != NULL &&
-	    characteristic.kind != NULL) ||
+	    characteristic.kind != NULL &&
+	    advertisement.storage.fixed == sizeof(advertised) &&
+	    characteristic.storage.fixed == sizeof(values[0])) ||
 	    smlm_port_test_fail("entries", "missing or unchecked", 0));
 }
 
@@ -99,8 +106,8 @@ bind_advertisement(void)
 		[SMLM_KINDS_PARAMETER_Bluetooth_advertisement_key] = sizeof(key),
 	};
 
-	advertisement.configure(advertisement.state, NULL, NULL, parameters, key,
-	    advertisement.ends[0]);
+	advertisement.configure(advertisement.state, NULL, &advertised,
+	    parameters, key, advertisement.ends[0]);
 }
 
 /* Every place, each a characteristic of a service of its own with every row. */
@@ -125,9 +132,9 @@ bind_full_table(void)
 	for (uint32_t i = 0; i < characteristic.places; i++) {
 		strings[1] = strings[SMLM_BLUETOOTH_IDENTIFIER_BYTES + 1] =
 		    (uint8_t)i;
-		characteristic.configure((uint8_t *)characteristic.state +
-		    i * characteristic.place_bytes, NULL, NULL, parameters,
-		    strings, characteristic.ends[0]);
+		characteristic.configure(characteristic.state,
+		    &characteristic.ready[i], &values[i], parameters, strings,
+		    characteristic.ends[0]);
 	}
 }
 
@@ -163,10 +170,10 @@ advertise(void)
 	    SMLM_KINDS_OPERATION_Bluetooth_advertisement_advertise];
 	smlm_lent_t lent;
 
-	if (scope->open(advertisement.state, 0, 0, 0, &lent) != 0)
+	if (scope->open(&advertised, 0, 0, 0, &lent) != 0)
 		return (smlm_port_test_fail("advertises", "no room", 0));
 	lent.room[0] = level[0];
-	scope->close(advertisement.state, sizeof(level));
+	scope->close(&advertised, sizeof(level));
 	return (true);
 }
 
@@ -179,7 +186,7 @@ test_advertises(void)
 	    !smlm_zephyr_test_threads(with_radio, LENGTH(with_radio)) ||
 	    !advertise() || !wait_until(is_taken, "data"))
 		return (false);
-	advertisement.reset(advertisement.state, advertisement.ends[0]);
+	advertisement.reset(&advertised, advertisement.ends[0]);
 	return (wait_until(is_taken, "a reset"));
 }
 

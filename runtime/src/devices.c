@@ -49,7 +49,6 @@ static bool	parameter_whole(const smlm_config_t *cfg,
     const smlm_parameter_t *parameter);
 static bool	parameters_whole(const smlm_config_t *cfg,
     const smlm_kind_t *kind);
-static bool	places_whole(const smlm_device_t *device);
 static bool	same_name(const char *a, const char *b);
 static bool	storage_whole(const smlm_device_t *device);
 static bool	unit_stands(const smlm_board_t *board, const smlm_unit_t *unit);
@@ -179,20 +178,9 @@ device_whole(const smlm_config_t *cfg, const smlm_device_t *device)
 	for (uint32_t i = 0; i < device->kind->operation_count; i++)
 		if (!asked_whole(device, i))
 			return (false);
-	return (places_whole(device) && name_whole(device->name) &&
-	    offer_whole(device) && storage_whole(device));
-}
-
-/* Whether the states of device's places are a range that an address reaches. */
-static bool
-places_whole(const smlm_device_t *device)
-{
-	size_t bytes;
-
 	return (device->places != 0 && device->places <= UINT16_MAX &&
-	    (device->place_bytes == 0 ||
-	    device->state != NULL) &&
-	    !ckd_mul(&bytes, device->places, device->place_bytes));
+	    name_whole(device->name) && offer_whole(device) &&
+	    storage_whole(device));
 }
 
 /*
@@ -208,8 +196,6 @@ storage_whole(const smlm_device_t *device)
 	const smlm_range_t *count = device->admits;
 	int64_t least;
 
-	if (smlm_device_stores(device) && device->place_bytes != 0)
-		return (false);
 	if (storage->each == 0)
 		return (storage->counted == 0 &&
 		    smlm_storage_bytes(storage, 0) != SIZE_MAX);

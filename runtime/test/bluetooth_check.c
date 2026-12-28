@@ -58,9 +58,9 @@ typedef struct {
 } host_t;
 
 /*
- * How many devices of the radio the engine has configured or reset.  Both change
- * what the desk keeps for a device, which host_open() fills with a byte that
- * neither leaves everywhere.
+ * How many devices of the radio the engine has configured.  A characteristic has its
+ * storage from then on; and the advertised data, which host_open() fills with one
+ * byte, is changed by a configuration, as by a reset.
  */
 enum { UNTOUCHED = 0xa5 };
 
@@ -80,8 +80,7 @@ devices_touched(void)
 	    sizeof(smlm_desk_advertisement)) ? 1 : 0;
 
 	for (uint32_t i = 0; i < COUNT(smlm_desk_characteristics); i++)
-		if (touched(&smlm_desk_characteristics[i],
-		    sizeof(smlm_desk_characteristics[i])))
+		if (smlm_desk_characteristics[i] != NULL)
 			count++;
 	return (count);
 }
@@ -94,7 +93,7 @@ host_open(smlm_unit_t *unit, host_t *h)
 	    .board = &smlm_board };
 	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 
-	memset(smlm_desk_characteristics, UNTOUCHED,
+	memset(smlm_desk_characteristics, 0,
 	    sizeof(smlm_desk_characteristics));
 	memset(&smlm_desk_advertisement, UNTOUCHED,
 	    sizeof(smlm_desk_advertisement));

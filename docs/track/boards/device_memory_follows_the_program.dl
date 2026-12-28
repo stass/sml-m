@@ -80,30 +80,40 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     inputs yet. Under Zephyr the state of a PWM channel (72 bytes) and of the converter (18)
     stays the firmware's, since it outlives an engine (design 30).
     smlm_init compares an entry's state with the arenas as an address, and a number is none: an
-    arena at the bottom of the memory would be refused with a table of pins. No port has one;
-    W2.13, which brings that check to design 13, leaves the state of such an entry out.
+    arena at the bottom of the memory would be refused with a table of pins. No port has one, and
+    the engine cannot tell the two apart, so the check stays as design 14 states it.
     What Bluetooth keeps of a characteristic and of the advertisement under Zephyr is their places,
     368 and 364 bytes on a 32-bit core. The bytes outside the arena go against bc1f5ce58 from
     47,528 to 41,128 on the micro:bit with the radio and from 55,912 to 49,640 on the Dongle; what
     stays is the driver's thread with its stack, 2,384 bytes of it on both. The watch's firmware has
-    the same driver. The arenas there keep their size until W2.13.
+    the same driver.
     The thread that measures the temperature under Zephyr, with its stack, is the sensor's place:
     1,024 bytes on the micro:bit and the Dongle, 768 on the nRF54L15-PDK, and one word stays.
     With the pins and the PWM outputs, the bytes outside the arena go against 8f8d77025 from
     16,656 to 15,760 on the micro:bit, from 48,424 to 47,528 with the radio, and from 56,936 to
-    55,912 on the Dongle; the PDK's are 57,752 now. The arenas there are of a fixed size, so
-    111,960, 81,240 and 163,160 are left to a program as before, until W2.13.
+    55,912 on the Dongle; the PDK's are 57,752 now.
+    The arenas of the Zephyr boards are of a fixed size, so what the conversions freed reached no
+    program before the figures were raised, to the most that leaves 1.5 KiB (design 30, "Arenas").
+    Left to a program, by the builds' own figures against 932f903f4: 111,960 become 112,984 on
+    the micro:bit, 81,240 become 87,384 with the radio, 163,160 become 176,472 on the Dongle and
+    130,392 become 142,680 on the nRF54L15-PDK; the watch's arena of 131,072 becomes 137,216. RAM
+    that nobody has: 1,648, 1,880, 1,568, 1,696 and 1,620 bytes.
+    Without the stride an entry is 4 bytes smaller, and the load's stack is as deep as it was. The
+    arena goes from 167,328 to 167,344 bytes on the KB2040 and the Feather and from 167,392 to
+    167,416 on the Pico, so the RP2040's floor stays: 432 bytes above it hold no driver. The
+    least arena of the RP2350's firmwares is 440,648 bytes, the panel's on RISC-V cores, and the
+    chip's floor goes from 430,080 to 434,176.
     The floor of 163 KiB (166,912) that design 23 promises to a program that names no device is
     the arena's, not the program's: the engine's tables come out of it, 672 bytes on those boards.
-    W2.13, which raises the floors, says which of the two is promised.
+    Designs 23 and 35 promise the arena, and the tables are 680 bytes on every board.
     Estimates, not measurements: SPI's cost, and the KB2040's arena behind the conversion,
     169,500 bytes, which assumes that code, static data and the link's padding stay as they are.
     A floor alone proves too little, since a new static room hides behind what a row freed: each
     row compares three figures, the RAM outside the arena, the engine's tables in it and what is
     left to a program (design 13, "Verification").
-    The public header states that a device's state lies outside every arena, and smlm_init
-    refuses one inside; both lag behind design 13 until W2.13, and W2.2 brings spec/budget and
-    spec/ownership to the same statement.
+    The public header says where a place's storage lies, and an entry has no other way to state
+    memory for a place; the entry's own state lies outside every arena, and smlm_init refuses one
+    inside.
     The header also has a host call smlm_reset_devices last of all (include/smlmicro.h, at its
     declaration); design 14 puts the port's quiesce behind the resets, and W2.3 brings the
     comment along.

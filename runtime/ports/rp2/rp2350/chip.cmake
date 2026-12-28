@@ -31,12 +31,14 @@ set(SMLM_CHIP_SHARED_DRIVERS ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c)
 set(SMLM_CHIP_ENGINE_SEEDS)
 # The stack of the ready-made firmwares, no more than the greatest bound among them, so
 # that the check of the stack's bound refuses a build whose deepest path grew, as by a
-# frame that lies there for nothing; and the memory that a program may count on.
+# frame that lies there for nothing; and the memory that a program may count on, which is
+# 6 KiB at least under what the firmwares of both kinds of cores leave: room for three more
+# drivers as large as the largest.
 set(SMLM_CHIP_READY_STACK 2952)
 if(SMLM_CORE STREQUAL "hazard3")
 	set(SMLM_CHIP_READY_STACK 2368)
 endif()
-set(SMLM_CHIP_READY_ARENA 430080)
+set(SMLM_CHIP_READY_ARENA 434176)
 # The list of what runs once for a firmware that names no other, a test's: that of the
 # firmware with the most drivers.  The stack bound refuses one that runs a function of
 # the list while an engine runs.

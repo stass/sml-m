@@ -77,19 +77,46 @@ typedef struct {
 enum { TABLE_AT, TAG_AT = TABLE_AT + 3, LABEL_AT, LED_AT, PLACES };
 
 static place_t states[PLACES];
+static smlm_ready_t flags[PLACES];
+
+/*
+ * What a function is handed says no more than which of states is the place's.  An
+ * entry with storage has that there, a state for each place; the places of one
+ * without have it in kept and share the state.
+ */
+typedef struct {
+	place_t		*at;
+} kept_t;
+
+static kept_t kept[PLACES];
+
+/* The state of the device being configured, which its functions find from then. */
+static place_t *
+place_of(void *state, const smlm_ready_t *ready, void *storage)
+{
+	kept_t *k = state;
+
+	if (storage != NULL) {
+		k = storage;
+		k->at = &states[ready - flags];
+	} else {
+		k->at = &states[k - kept];
+	}
+	return (k->at);
+}
 
 static uint64_t
 operate(void *state, uint32_t a SMLM_UNUSED, uint32_t b SMLM_UNUSED,
     uint32_t c SMLM_UNUSED)
 {
-	((place_t *)state)->calls++;
+	((kept_t *)state)->at->calls++;
 	return (0);
 }
 
 static void
 reset(void *state, uint32_t end SMLM_UNUSED)
 {
-	((place_t *)state)->resets++;
+	((kept_t *)state)->at->resets++;
 }
 
 static void
@@ -112,27 +139,24 @@ told(place_t *p, const smlm_kind_t *kind, const int64_t values[],
 }
 
 static void
-configure_row(void *state, smlm_ready_t *ready SMLM_UNUSED,
-    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
-    uint32_t end SMLM_UNUSED)
+configure_row(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end SMLM_UNUSED)
 {
-	told(state, &kinds[ROW], values, strings);
+	told(place_of(state, ready, storage), &kinds[ROW], values, strings);
 }
 
 static void
-configure_text(void *state, smlm_ready_t *ready SMLM_UNUSED,
-    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
-    uint32_t end SMLM_UNUSED)
+configure_text(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end SMLM_UNUSED)
 {
-	told(state, &kinds[LABEL], values, strings);
+	told(place_of(state, ready, storage), &kinds[LABEL], values, strings);
 }
 
 static void
-configure_pin(void *state, smlm_ready_t *ready SMLM_UNUSED,
-    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
-    uint32_t end SMLM_UNUSED)
+configure_pin(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end SMLM_UNUSED)
 {
-	told(state, &kinds[PIN], values, strings);
+	told(place_of(state, ready, storage), &kinds[PIN], values, strings);
 }
 
 /* What the check of the table's unit was last handed, and what it answers. */
@@ -167,13 +191,14 @@ enum { U_TABLE, U_D1, UNITS };
 
 #define	ENTRY(row, printed, at, on, count)				\
 	.kind = &kinds[(row)], .name = (printed), .calls = calls,	\
-	    .reset = reset, .state = &states[(at)], .unit = (on),	\
-	    .places = (count), .place_bytes = sizeof(place_t),		\
+	    .reset = reset, .state = &kept[(at)], .ready = &flags[(at)],	\
+	    .unit = (on), .places = (count),				\
 	    .ends = ends, .end_count = 1
 
 static const smlm_device_t entries[ENTRIES] = {
 	[TABLE] = { ENTRY(ROW, "TABLE", TABLE_AT, U_TABLE, 3),
-	    .configure = configure_row, .admits = row_admits },
+	    .configure = configure_row, .admits = row_admits,
+	    .storage = { .fixed = sizeof(kept_t) } },
 	[TAGS] = { ENTRY(TAG, "TABLE", TAG_AT, U_TABLE, 1),
 	    .configure = configure_text, .admits = tag_admits },
 	[NAME] = { ENTRY(LABEL, "NAME", LABEL_AT, U_TABLE, 1),
@@ -523,6 +548,14 @@ test_identity_of_strings(smlm_unit_t *unit)
 	free(h.normal);
 }
 
+/* What a binding takes but for the storage of its place. */
+static size_t
+row_bytes(const smlm_device_t *entry, const int64_t values[])
+{
+	return (smlm_binding_bytes(entry, values) -
+	    smlm_place_bytes(entry, values));
+}
+
 /* A row holds a string at the length that its binding states, in whole values. */
 static void
 test_row_bytes(smlm_unit_t *unit)
@@ -531,13 +564,13 @@ test_row_bytes(smlm_unit_t *unit)
 	const int64_t eight[] = { 8 };
 	const size_t values = 3 * sizeof(int64_t);
 
-	SMLM_CHECK(unit, smlm_binding_bytes(&entries[TABLE], row) ==
+	SMLM_CHECK(unit, row_bytes(&entries[TABLE], row) ==
 	    sizeof(smlm_held_t) + values + 16);
-	SMLM_CHECK(unit, smlm_binding_bytes(&entries[TABLE], short_row) ==
+	SMLM_CHECK(unit, row_bytes(&entries[TABLE], short_row) ==
 	    sizeof(smlm_held_t) + values + 8);
-	SMLM_CHECK(unit, smlm_binding_bytes(&entries[NAME], eight) ==
+	SMLM_CHECK(unit, row_bytes(&entries[NAME], eight) ==
 	    sizeof(smlm_held_t) + sizeof(int64_t) + 8);
-	SMLM_CHECK(unit, smlm_binding_bytes(&entries[D1], NULL) ==
+	SMLM_CHECK(unit, row_bytes(&entries[D1], NULL) ==
 	    sizeof(smlm_held_t));
 }
 

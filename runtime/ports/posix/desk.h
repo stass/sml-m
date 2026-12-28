@@ -34,9 +34,13 @@
 extern smlm_fake_t	smlm_desk_temperature;
 extern smlm_fake_t	smlm_desk_strip;
 
-/* One for each place, in the order in which an app's needs take them. */
+/*
+ * What each place has in its storage, in the order in which an app's needs take
+ * them: null until an engine configures the place, and no more to be followed once
+ * that engine has ended.
+ */
 extern smlm_characteristic_t
-	smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
+	*smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 extern smlm_ready_t
 	smlm_desk_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 

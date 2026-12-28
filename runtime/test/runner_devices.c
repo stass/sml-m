@@ -648,8 +648,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				if (characteristics ==
 				    SMLM_BLUETOOTH_CHARACTERISTIC_PLACES)
 					return (false);
-				runner_characteristics[characteristics++].device =
-				    held;
+				runner_characteristics[characteristics++] = held;
 				continue;
 			}
 			if (of == BLUETOOTH_ADVERTISEMENT) {

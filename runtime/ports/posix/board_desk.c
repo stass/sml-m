@@ -58,7 +58,7 @@ static const smlm_unit_t units[] = {
 
 smlm_fake_t smlm_desk_temperature;
 smlm_fake_t smlm_desk_strip;
-smlm_characteristic_t smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
+smlm_characteristic_t *smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_ready_t smlm_desk_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_advertisement_t smlm_desk_advertisement;
 
@@ -87,14 +87,16 @@ static void
 configure_characteristic(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	smlm_characteristic_t *characteristic = state;
+	uint32_t place = (uint32_t)(ready - smlm_desk_written);
 
-	(void)ready;
-	(void)storage;
+	(void)state;
 	(void)end;
-	smlm_characteristic_configure(characteristic,
-	    &smlm_desk_written[characteristic - smlm_desk_characteristics],
-	    parameters, strings);
+	smlm_desk_characteristics[place] = storage;
+#ifdef SMLM_DESK_SEED_FIRST_PLACE
+	/* Seeded fault: every characteristic is kept in the first one's place. */
+	storage = smlm_desk_characteristics[0];
+#endif
+	smlm_characteristic_configure(storage, ready, parameters, strings);
 }
 
 static void
@@ -125,13 +127,6 @@ static const uint8_t strip_ends[] = {
 	SMLM_KINDS_END_ColorLed_strip_off, SMLM_KINDS_END_ColorLed_strip_hold
 };
 
-/* A state of its own for each place.  The seed: one for them all. */
-#ifdef SMLM_DESK_SEED_ONE_STATE
-enum { CHARACTERISTIC_BYTES = 0 };
-#else
-enum { CHARACTERISTIC_BYTES = sizeof(smlm_characteristic_t) };
-#endif
-
 static const smlm_device_t devices[] = {
 	OUTPUTS(SMLM_PIN_ENTRY)
 	{
@@ -161,12 +156,11 @@ static const smlm_device_t devices[] = {
 		.scopes = smlm_characteristic_scopes,
 		.reset = smlm_characteristic_reset,
 		.configure = configure_characteristic,
-		.state = smlm_desk_characteristics,
-		.place_bytes = CHARACTERISTIC_BYTES,
 		.ready = smlm_desk_written, .name = "BLUETOOTH",
 		.admits = smlm_characteristic_admits,
 		.ends = smlm_characteristic_ends, .end_count = 1,
-		.unit = RADIO, .places = SMLM_BLUETOOTH_CHARACTERISTIC_PLACES
+		.unit = RADIO, .places = SMLM_BLUETOOTH_CHARACTERISTIC_PLACES,
+		.storage = { .fixed = sizeof(smlm_characteristic_t) }
 	},
 	{
 		.kind = &smlm_kinds_table[

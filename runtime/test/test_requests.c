@@ -69,6 +69,33 @@ typedef struct {
 } place_t;
 
 static place_t states[16];
+static smlm_ready_t flags[16];
+
+/*
+ * What a function is handed says no more than which of states is the place's.  An
+ * entry with storage has that there, a state for each place; the places of one
+ * without have it in kept and share the state.
+ */
+typedef struct {
+	place_t		*at;
+} kept_t;
+
+static kept_t kept[16];
+
+/* The state of the device being configured, which its functions find from then. */
+static place_t *
+place_of(void *state, const smlm_ready_t *ready, void *storage)
+{
+	kept_t *k = state;
+
+	if (storage != NULL) {
+		k = storage;
+		k->at = &states[ready - flags];
+	} else {
+		k->at = &states[k - kept];
+	}
+	return (k->at);
+}
 
 static uint64_t
 operate(void *state, uint32_t a, uint32_t b, uint32_t c)
@@ -76,22 +103,21 @@ operate(void *state, uint32_t a, uint32_t b, uint32_t c)
 	(void)a;
 	(void)b;
 	(void)c;
-	((place_t *)state)->calls++;
+	((kept_t *)state)->at->calls++;
 	return (0);
 }
 
 static void
 reset(void *state, uint32_t end SMLM_UNUSED)
 {
-	((place_t *)state)->resets++;
+	((kept_t *)state)->at->resets++;
 }
 
 static void
-configure_pin(void *state, smlm_ready_t *ready SMLM_UNUSED,
-    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
-    uint32_t end)
+configure_pin(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end)
 {
-	place_t *p = state;
+	place_t *p = place_of(state, ready, storage);
 
 	(void)strings;
 	(void)values;
@@ -103,7 +129,7 @@ static void
 configure_part(void *state, smlm_ready_t *ready, void *storage,
     const int64_t values[], const uint8_t strings[], uint32_t end)
 {
-	place_t *p = state;
+	place_t *p = &states[ready - flags];
 
 	(void)strings;
 	configure_pin(state, ready, storage, values, strings, end);
@@ -119,27 +145,27 @@ static const smlm_range_t part_admits[] = { { 8, 100 }, { -5, UINT32_MAX } };
 enum { D2, D7, A0, D14, TX, D1, I2C0, METERS, RX, TX2, CLOCK, ENTRIES };
 enum { U_D2, U_D7, U_A0, U_D14, U_CONSOLE, U_D1, U_I2C, U_UART, U_CLOCK, UNITS };
 
-#define	ENTRY(row, printed, at, on, count, bytes, ends_at, n)		\
+#define	ENTRY(row, printed, at, on, count, ends_at, n)			\
 	.kind = &kinds[(row)], .name = (printed), .calls = calls,	\
 	    .reset = reset, .configure = (row) == PART ? configure_part : \
-	    configure_pin, .state = &states[(at)], .unit = (on),	\
-	    .places = (count), .place_bytes = (bytes), .ends = (ends_at), \
+	    configure_pin, .state = &kept[(at)], .ready = &flags[(at)],	\
+	    .unit = (on), .places = (count), .ends = (ends_at),		\
 	    .end_count = (n)
 
 static const smlm_device_t entries[ENTRIES] = {
-	[D2] = { ENTRY(PIN, "D2", 0, U_D2, 1, 0, every_end, 4) },
-	[D7] = { ENTRY(PIN, "D7", 1, U_D7, 1, 0, only_last, 1) },
-	[A0] = { ENTRY(PIN, "A0", 2, U_A0, 1, 0, every_end, 4) },
-	[D14] = { ENTRY(PIN, "D14", 3, U_D14, 1, 0, every_end, 4) },
-	[TX] = { ENTRY(PIN, "TX", 4, U_CONSOLE, 1, 0, every_end, 4) },
-	[D1] = { ENTRY(PIN, "D1", 5, U_D1, 1, 0, every_end, 4) },
-	[I2C0] = { ENTRY(PART, "I2C0", 6, U_I2C, 2, sizeof(place_t), every_end,
-	    1), .admits = part_admits },
-	[METERS] = { ENTRY(METER, "I2C0", 8, U_I2C, 1, 0, every_end, 1),
+	[D2] = { ENTRY(PIN, "D2", 0, U_D2, 1, every_end, 4) },
+	[D7] = { ENTRY(PIN, "D7", 1, U_D7, 1, only_last, 1) },
+	[A0] = { ENTRY(PIN, "A0", 2, U_A0, 1, every_end, 4) },
+	[D14] = { ENTRY(PIN, "D14", 3, U_D14, 1, every_end, 4) },
+	[TX] = { ENTRY(PIN, "TX", 4, U_CONSOLE, 1, every_end, 4) },
+	[D1] = { ENTRY(PIN, "D1", 5, U_D1, 1, every_end, 4) },
+	[I2C0] = { ENTRY(PART, "I2C0", 6, U_I2C, 2, every_end, 1), .admits = part_admits,
+	    .storage = { .fixed = sizeof(kept_t) } },
+	[METERS] = { ENTRY(METER, "I2C0", 8, U_I2C, 1, every_end, 1),
 	    .admits = part_admits },
-	[RX] = { ENTRY(LINE, "RX", 9, U_UART, 1, 0, every_end, 1) },
-	[TX2] = { ENTRY(LINE, "TX", 10, U_UART, 1, 0, every_end, 1) },
-	[CLOCK] = { ENTRY(LINE, "CLOCK", 11, U_CLOCK, 3, 0, every_end, 1) } };
+	[RX] = { ENTRY(LINE, "RX", 9, U_UART, 1, every_end, 1) },
+	[TX2] = { ENTRY(LINE, "TX", 10, U_UART, 1, every_end, 1) },
+	[CLOCK] = { ENTRY(LINE, "CLOCK", 11, U_CLOCK, 3, every_end, 1) } };
 
 static const uint16_t pins[] = { 0, 1, 2, 3, 4, 5 };
 static const smlm_unit_t units[UNITS] = {
@@ -663,7 +689,8 @@ test_each_need_adds_its_row(smlm_unit_t *unit)
 		smlm_binding_bytes(&entries[CLOCK], NULL) };
 	size_t before = 0, with_it = 0;
 
-	SMLM_CHECK(unit, added[0] == sizeof(smlm_held_t) + sizeof(part) &&
+	SMLM_CHECK(unit, added[0] == sizeof(smlm_held_t) + sizeof(part) +
+	    smlm_place_bytes(&entries[I2C0], part) &&
 	    added[1] == sizeof(smlm_held_t));
 	least_room(unit, 1, &before);
 	for (uint32_t i = 1; i < COUNT(weather); i++) {
@@ -695,8 +722,8 @@ test_row_finds_no_room(smlm_unit_t *unit)
 		SMLM_RULE_REQUESTED_PLACES_TAKEN };
 	const int64_t values[] = { 7, 0 };
 	const uint32_t pin = (uint32_t)smlm_binding_bytes(&entries[D7], NULL);
-	const uint32_t part = (uint32_t)smlm_binding_bytes(&entries[I2C0],
-	    values);
+	const uint32_t part = (uint32_t)(smlm_binding_bytes(&entries[I2C0],
+	    values) - smlm_place_bytes(&entries[I2C0], values));
 	const smlm_binding_t binding = { .field = "led", .end = 4,
 	    .device = D7 };
 	const smlm_policy_t policy = { .bindings = &binding,

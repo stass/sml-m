@@ -21,7 +21,13 @@ enum {
 	ADVERTISE = SMLM_KINDS_OPERATION_Bluetooth_advertisement_advertise
 };
 
-runner_characteristic_t
+/* What a place keeps, in its storage. */
+typedef struct {
+	smlm_characteristic_t	kept;
+	runner_device_state_t	device;
+} runner_characteristic_t;
+
+runner_device_state_t
     runner_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 runner_advertisement_t runner_advertisement;
 
@@ -158,13 +164,12 @@ static void
 characteristic_configure(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	runner_characteristic_t *c = state;
+	runner_characteristic_t *c = storage;
 
-	(void)ready;
-	(void)storage;
+	(void)state;
 	(void)end;
-	smlm_characteristic_configure(&c->kept,
-	    &written[c - runner_characteristics], parameters, strings);
+	c->device = runner_characteristics[ready - written];
+	smlm_characteristic_configure(&c->kept, ready, parameters, strings);
 }
 
 /* ---- the advertisement ---- */
@@ -244,11 +249,11 @@ const smlm_device_t runner_bluetooth[RUNNER_BLUETOOTH_ENTRIES] = {
 	    .reset = characteristic_reset,
 	    .configure = characteristic_configure,
 	    .state = runner_characteristics,
-	    .place_bytes = sizeof(runner_characteristics[0]),
 	    .ready = written, .name = "BLUETOOTH",
 	    .admits = smlm_characteristic_admits,
 	    .ends = smlm_characteristic_ends, .end_count = 1,
-	    .places = SMLM_BLUETOOTH_CHARACTERISTIC_PLACES },
+	    .places = SMLM_BLUETOOTH_CHARACTERISTIC_PLACES,
+	    .storage = { .fixed = sizeof(runner_characteristic_t) } },
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_advertisement],
 	    .calls = advertisement_calls, .scopes = advertisement_scopes,
 	    .reset = advertisement_reset,

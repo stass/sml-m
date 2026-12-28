@@ -383,21 +383,20 @@ typedef void smlm_device_reset_t(void *state, uint32_t end);
 
 /*
  * Hands a driver a device that an app holds.  Three things are the driver's to
- * keep: state, the entry's own, or the place's where the entry has a stride of
- * places; ready, the flag of the place, null where the entry has none; and
- * storage, the bytes that the entry states for the place, all zero, or null for
- * an entry that states none.  Where there is storage, every other function of
- * the device is handed that in the place of state, so the driver writes into it
- * what those need of the other two.  The rest is what the binding of the device
- * states, which the driver copies if it needs it after the call: a value for each
- * parameter of its kind, in their order, with the bytes of those that are
- * strings, null for a kind without one; and the end policy, by its number in the
- * kind.  The engine calls it once, at smlm_start() and before any process runs,
- * and calls no other function of a device that it has not configured.  It
- * answers nothing: every value is one that the device's entry admits.  From then
- * on the device's operations may be called.  Until its driver has brought the
- * hardware to the first state of the kind, which the kind says, they may answer
- * that it is busy.
+ * keep: state, the entry's own, which its places share; ready, the flag of the
+ * place, null where the entry has none; and storage, the place's bytes in the
+ * engine's arena, as many as the entry states and all zero, or null for an entry
+ * that states none.  Where there is storage, every other function of the device is
+ * handed that in the place of state, so the driver writes into it what those need
+ * of the other two.  The rest is what the binding of the device states, which the
+ * driver copies if it needs it after the call: a value for each parameter of its
+ * kind, in their order, with the bytes of those that are strings, null for a kind
+ * without one; and the end policy, by its number in the kind.  The engine calls it
+ * once, at smlm_start() and before any process runs, and calls no other function
+ * of a device that it has not configured.  It answers nothing: every value is one
+ * that the device's entry admits.  From then on the device's operations may be
+ * called.  Until its driver has brought the hardware to the first state of the
+ * kind, which the kind says, they may answer that it is busy.
  */
 typedef void smlm_device_configure_t(void *state, smlm_ready_t *ready,
     void *storage, const int64_t parameters[], const uint8_t strings[],
@@ -423,10 +422,11 @@ struct smlm_range {
  * What a driver keeps for the device at one place of an entry: fixed bytes, and
  * each bytes more for every one that the parameter by its place counted counts,
  * a number that the entry admits from 0 on.  All 0 is no storage, and with an
- * each of 0 counted is 0.  The load that binds the device reserves it in NORMAL
- * with the blocks of the app, aligned to SMLM_ARENA_ALIGN and cleared, and the
- * engine neither reads nor writes it afterwards.  It is the device's until the
- * arena is given up and its unit is quiet behind that.
+ * each of 0 counted is 0.  It lies in the engine's NORMAL arena and nowhere else:
+ * the load that binds the device reserves it there with the blocks of the app,
+ * aligned to SMLM_ARENA_ALIGN and cleared, and the engine neither reads nor writes
+ * it afterwards.  It is the device's until the arena is given up and its unit is
+ * quiet behind that.
  */
 struct smlm_storage {
 	uint32_t	fixed;
@@ -452,11 +452,9 @@ struct smlm_storage {
  * the numbers of the end policies that a holder may state.  places is how many
  * holders the entry can have at once.  storage is what each of them takes of the
  * arena when it is bound, and the functions but configure are handed it in the
- * place of state.  An entry without storage may have the states of its places in
- * the driver's memory instead: a place's state is then place_bytes behind the one
- * before it, state being the first's, and with place_bytes 0 they share it.  An
- * entry that states both is refused, and so is one whose storage is of a size
- * that no arena could have at a value that the entry admits.
+ * place of state.  But for its flag a place has nothing else of its own: the places
+ * of an entry without storage share state.  An entry whose storage is of a size
+ * that no arena could have at a value that the entry admits is refused.
  * ready has a flag for each place, or is null for a driver that never signals.
  * An entry that no app holds takes nothing of an arena.
  */
@@ -475,7 +473,6 @@ struct smlm_device {
 	uint32_t			 end_count;	/* 1 to 255 */
 	uint32_t			 unit;		/* by its place */
 	uint32_t			 places;	/* 1 to 65535 */
-	uint32_t			 place_bytes;
 	smlm_storage_t			 storage;	/* all 0 without */
 };
 
@@ -867,12 +864,10 @@ SMLM_LAYOUT_CHECK(device_state,
     offsetof(smlm_device_t, state) == 3 * SMLM_PTR);
 SMLM_LAYOUT_CHECK(device_places,
     offsetof(smlm_device_t, places) == 11 * SMLM_PTR + 8);
-SMLM_LAYOUT_CHECK(device_place_bytes,
-    offsetof(smlm_device_t, place_bytes) == 11 * SMLM_PTR + 12);
 SMLM_LAYOUT_CHECK(device_size, sizeof(smlm_device_t) ==
-    (11 * SMLM_PTR + 28 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
+    (11 * SMLM_PTR + 24 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
 SMLM_LAYOUT_CHECK(device_storage,
-    offsetof(smlm_device_t, storage) == 11 * SMLM_PTR + 16);
+    offsetof(smlm_device_t, storage) == 11 * SMLM_PTR + 12);
 SMLM_LAYOUT_CHECK(ready_size, sizeof(smlm_ready_t) == 4);
 SMLM_LAYOUT_CHECK(range_size, sizeof(smlm_range_t) == 16);
 SMLM_LAYOUT_CHECK(unit_size, sizeof(smlm_unit_t) == 2 * SMLM_PTR + 8);

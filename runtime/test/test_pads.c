@@ -100,34 +100,43 @@ enum { SPI, TWIN, G3, G4, G5, G6, LED, G7, G8, G9, IN9, ECHO, IN3, IN4, RING,
 enum { PLACES = ENTRIES + 1 };
 
 static place_t states[PLACES];
+static smlm_ready_t flags[PLACES];
+
+/* A place's storage holds no more than which of states is the place's. */
+typedef struct {
+	place_t		*at;
+} kept_t;
 
 static uint64_t
 operate(void *state, uint32_t a SMLM_UNUSED, uint32_t b SMLM_UNUSED,
     uint32_t c SMLM_UNUSED)
 {
-	((place_t *)state)->calls++;
+	((kept_t *)state)->at->calls++;
 	return (0);
 }
 
 static void
 reset(void *state, uint32_t end SMLM_UNUSED)
 {
-	((place_t *)state)->resets++;
+	((kept_t *)state)->at->resets++;
 }
 
 static void
-configure(void *state, smlm_ready_t *ready SMLM_UNUSED,
-    void *storage SMLM_UNUSED, const int64_t values[] SMLM_UNUSED,
-    const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
+configure(void *state SMLM_UNUSED, smlm_ready_t *ready, void *storage,
+    const int64_t values[] SMLM_UNUSED, const uint8_t strings[] SMLM_UNUSED,
+    uint32_t end SMLM_UNUSED)
 {
-	((place_t *)state)->configured++;
+	kept_t *kept = storage;
+
+	kept->at = &states[ready - flags];
+	kept->at->configured++;
 }
 
 static void
 configure_part(void *state, smlm_ready_t *ready, void *storage,
     const int64_t values[], const uint8_t strings[], uint32_t end)
 {
-	place_t *p = state;
+	place_t *p = &states[ready - flags];
 
 	configure(state, ready, storage, values, strings, end);
 	memcpy(p->values, values, sizeof(p->values));
@@ -139,7 +148,7 @@ configure_pair(void *state, smlm_ready_t *ready, void *storage,
     const int64_t values[], const uint8_t strings[], uint32_t end)
 {
 	configure(state, ready, storage, values, strings, end);
-	memcpy(((place_t *)state)->values, values, 2 * sizeof(values[0]));
+	memcpy(states[ready - flags].values, values, 2 * sizeof(values[0]));
 }
 
 static smlm_device_call_t *const calls[] = { operate };
@@ -156,8 +165,8 @@ static const smlm_range_t pull_up[] = { { UP, UP } };
 
 #define	ENTRY(of, printed, at, count, configures, ends_at, n)		\
 	.kind = &kinds[(of)], .name = (printed), .calls = calls,	\
-	    .reset = reset, .configure = (configures), .state = &states[(at)], \
-	    .places = (count), .place_bytes = sizeof(place_t),		\
+	    .reset = reset, .configure = (configures), .ready = &flags[(at)], \
+	    .places = (count), .storage = { .fixed = sizeof(kept_t) },	\
 	    .ends = (ends_at), .end_count = (n)
 #define	OUTPUT(printed, at)	ENTRY(OUT, printed, (at) + 1, 1, configure,	\
 	    every_end, 3)

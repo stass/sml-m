@@ -10,4 +10,5 @@ item(id: :microbit_radio_arena_unchecked, title: "No check holds the micro:bit's
     sensor have been seen. Programs loaded over the cable and the heart on the LEDs have been
     seen too (microbit_first_run), so the sentence follows when the section is next changed.
   """).
+  closed(as: :done, note: "make app-images runs both in the arena of each of the two firmwares, and design 36 says what a board has shown.").
 }

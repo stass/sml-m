@@ -7,21 +7,21 @@
 # Runs the test of the Zephyr port's ready-made firmware, and its seeds, of which
 # each fails at the check that it is there for.
 #
-#   ruby test_ready.rb DIRECTORY ARENA_BYTES BLINK NOTHING LAMP BLINK NOTHING LAMP BLINK NOTHING LAMP \
-#       BLINK NOTHING ARENA_BYTES
+#   ruby test_ready.rb DIRECTORY BLINK NOTHING LAMP ARENA_BYTES BLINK NOTHING LAMP ARENA_BYTES \
+#       BLINK NOTHING LAMP ARENA_BYTES BLINK NOTHING ARENA_BYTES
 #
-# Three images for each board, of which the last has a phone's lamp: the nRF52840
-# Dongle's, the nRF54L15-PDK's and the micro:bit V2's; and two for the Bangle.js 2, with
-# its own arena's bytes.
+# Three images for each board, of which the last has a phone's lamp, and the bytes of its
+# arena: the nRF52840 Dongle's, the nRF54L15-PDK's and the micro:bit V2's; and two for
+# the Bangle.js 2 with its own.
 
 require "minitest/autorun"
 require "open3"
 
-PROGRAMS, ARENA_BYTES, *IMAGES = ARGV.shift(14)
-DONGLE, PDK, MICROBIT, BANGLEJS2 = IMAGES.each_slice(3).to_a
+PROGRAMS, *BOARDS = ARGV.shift(16)
+DONGLE, PDK, MICROBIT, BANGLEJS2 = BOARDS.each_slice(4).to_a
 
 class TestReady < Minitest::Test
-  def run_firmware(name, images = DONGLE) = Open3.capture2e(File.join(PROGRAMS, name), *images, ARENA_BYTES)
+  def run_firmware(name, board = DONGLE) = Open3.capture2e(File.join(PROGRAMS, name), *board)
 
   def assert_refused(name, check, images = DONGLE)
     text, status = run_firmware(name, images)
@@ -29,8 +29,8 @@ class TestReady < Minitest::Test
     assert_match(/^line \d+: #{Regexp.escape(check)}$/, text)
   end
 
-  def assert_passes(name, images)
-    text, status = run_firmware(name, images)
+  def assert_passes(name, board)
+    text, status = run_firmware(name, board)
     assert status.success?, text
     puts text
   end

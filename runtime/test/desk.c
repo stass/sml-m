@@ -42,15 +42,13 @@ entry_of(uint32_t kind)
 	return (NULL);
 }
 
-static void *
-state_of(const smlm_device_t *entry, uint32_t place)
-{
-	return ((uint8_t *)entry->state + (size_t)place * entry->place_bytes);
-}
+/* The storage of the characteristics' places, which no engine reserves here. */
+static smlm_characteristic_t places[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 
 /*
- * Configures a place of an entry as an engine does, with a value of most bytes at
- * most, which begins as first, and nothing else that a binding states.
+ * Configures a place of the characteristics' entry as an engine does, with a value
+ * of most bytes at most, which begins as first, and nothing else that a binding
+ * states.
  */
 static void
 configured(const smlm_device_t *entry, uint32_t place, uint32_t most,
@@ -65,7 +63,8 @@ configured(const smlm_device_t *entry, uint32_t place, uint32_t most,
 	uint8_t strings[4 + SMLM_BLUETOOTH_VALUE_BYTES] = "name";
 
 	memcpy(strings + 4, first, strlen(first));
-	entry->configure(state_of(entry, place), &entry->ready[place], NULL,
+	memset(&places[place], 0, sizeof(places[place]));
+	entry->configure(entry->state, &entry->ready[place], &places[place],
 	    parameters, strings, 1);
 }
 
@@ -77,7 +76,7 @@ phone_writes(uint32_t place, const char *bytes)
 	    .asks = true };
 
 	return (smlm_characteristic_phone_write(
-	    &smlm_desk_characteristics[place], &write));
+	    smlm_desk_characteristics[place], &write));
 }
 
 /* The first word that a call answers, and an opening. */
@@ -98,7 +97,7 @@ opened(const smlm_device_t *entry, uint32_t operation, void *state,
 static bool
 reads(const smlm_device_t *entry, uint32_t place, const char *bytes)
 {
-	void *state = state_of(entry, place);
+	void *state = &places[place];
 	smlm_lent_t lent = { .length = 99 };
 	bool same;
 
@@ -180,7 +179,7 @@ test_temperature(smlm_unit_t *unit)
 		{ .operation = READ_CHIP, .words = (uint32_t)-40000 } };
 	const smlm_device_t *entry =
 	    entry_of(SMLM_KINDS_KIND_Temperature_sensor);
-	void *state = state_of(entry, 0);
+	void *state = entry->state;
 
 	smlm_desk_temperature = (smlm_fake_t){ .script = script,
 	    .steps = COUNT(script) };
@@ -241,7 +240,7 @@ test_untouched(smlm_unit_t *unit)
 		SMLM_CHECK(unit, reads(entry, 0, "d"));
 		SMLM_CHECK(unit, reads(entry, 1, ""));
 		SMLM_CHECK_EQ(unit,
-		    called(entry, WRITES, state_of(entry, 0)), 0);
+		    called(entry, WRITES, &places[0]), 0);
 	}
 }
 
@@ -255,7 +254,7 @@ test_phone(smlm_unit_t *unit)
 {
 	const smlm_device_t *entry =
 	    entry_of(SMLM_KINDS_KIND_Bluetooth_characteristic);
-	void *state = state_of(entry, 1);
+	void *state = &places[1];
 
 	memset(smlm_desk_written, 0, sizeof(smlm_desk_written));
 	configured(entry, 0, 1, "d");
@@ -277,11 +276,10 @@ test_phone(smlm_unit_t *unit)
  * while it is lent, another opening is declined.
  */
 static void
-fills(smlm_unit_t *unit, const smlm_device_t *entry, uint32_t operation,
-    uint32_t room, uint32_t busy)
+fills(smlm_unit_t *unit, const smlm_device_t *entry, void *state,
+    uint32_t operation, uint32_t room, uint32_t busy)
 {
 	const smlm_scope_t *fill = &entry->scopes[operation];
-	void *state = state_of(entry, 0);
 	smlm_lent_t lent = { .length = 0 };
 
 	SMLM_CHECK_EQ(unit, opened(entry, operation, state, &lent), 0);
@@ -301,7 +299,7 @@ test_write(smlm_unit_t *unit)
 	    entry_of(SMLM_KINDS_KIND_Bluetooth_characteristic);
 
 	configured(entry, 0, 2, "");
-	fills(unit, entry, WRITE, 2, BUSY);
+	fills(unit, entry, &places[0], WRITE, 2, BUSY);
 	SMLM_CHECK(unit, reads(entry, 0, "y"));
 }
 
@@ -319,7 +317,7 @@ test_advertise(smlm_unit_t *unit)
 	entry->configure(entry->state, NULL, NULL, parameters,
 	    (const uint8_t *)"", 1);
 	SMLM_CHECK(unit, !wanted->present);
-	fills(unit, entry, ADVERTISE, 2,
+	fills(unit, entry, entry->state, ADVERTISE, 2,
 	    SMLM_KINDS_ERROR_Bluetooth_advertisement_advertise_Busy);
 	SMLM_CHECK(unit, wanted->present && wanted->count == 1 &&
 	    wanted->bytes[0] == 'y');
@@ -341,7 +339,7 @@ test_places_apart(smlm_unit_t *unit)
 			(void)phone_writes(i, "p");
 	for (uint32_t i = 0; i < entry->places; i++)
 		SMLM_CHECK_EQ(unit,
-		    called(entry, WRITES, state_of(entry, i)), i + 1);
+		    called(entry, WRITES, &places[i]), i + 1);
 }
 
 static const smlm_unit_case_t cases[] = {

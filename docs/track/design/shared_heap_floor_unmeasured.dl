@@ -14,7 +14,7 @@ item(id: :shared_heap_floor_unmeasured, title: "A floor under the least heap for
     and 28 at 8,192. Not known: how many run at 2,048, what the examples need, and what a
     firmware leaves of 16, 20 or 32 KB of RAM. 117 of the 871 boards of the catalog have at
     most 64 KB of RAM in all; none has a port, and no arena of a board that has one is under
-    80 KiB.
+    86 KiB.
     Decide again with the first board whose arena is under about 13 KB: the count above, and
     that board's arena. A lower floor admits more boards and lets more programs start that
     then end with HeapLimit; the least heap refuses them at the load with the line to state.

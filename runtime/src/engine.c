@@ -549,7 +549,10 @@ in_an_arena(const smlm_arena_t *by_class[CLASSES], const void *object,
 	return (false);
 }
 
-/* Whether an arena holds a byte of an entry, what it names or its state. */
+/*
+ * Whether an arena holds a byte of an entry or of what it names, or its state points
+ * into one.
+ */
 static bool
 device_in_an_arena(const smlm_arena_t *by_class[CLASSES],
     const smlm_device_t *device)
@@ -564,8 +567,7 @@ device_in_an_arena(const smlm_arena_t *by_class[CLASSES],
 	    kind->operation_count * sizeof(device->calls[0])) ||
 	    in_an_arena(by_class, device->scopes, device->scopes == NULL ? 0 :
 	    kind->operation_count * sizeof(device->scopes[0])) ||
-	    in_an_arena(by_class, device->state, device->place_bytes == 0 ? 1 :
-	    (size_t)device->places * device->place_bytes) ||
+	    in_an_arena(by_class, device->state, 1) ||
 	    in_an_arena(by_class, device->ready, device->ready == NULL ? 0 :
 	    device->places * sizeof(device->ready[0])) ||
 	    in_an_arena(by_class, device->name,
@@ -603,9 +605,9 @@ board_in_an_arena(const smlm_arena_t *by_class[CLASSES],
 
 /*
  * Refuses the table of kinds and the board's where an arena holds a byte of
- * one, of what an entry names or of a device's state: the engine keeps them by
- * reference.  The tables are whole, and are taken entry by entry, so no size
- * here wraps.
+ * one or of what an entry names, or an entry's state points into one: the engine
+ * keeps them by reference.  The tables are whole, and are taken entry by entry, so
+ * no size here wraps.
  */
 static smlm_err
 check_tables_apart(const smlm_arena_t *by_class[CLASSES],
@@ -1247,15 +1249,13 @@ static void
 configure_devices(const smlm_engine_t *e)
 {
 	const smlm_device_t *entry;
-	bool stores;
 
 	for (const smlm_held_t *held = e->bound.first; held != NULL;
 	    held = held->after) {
 		entry = held->entry;
-		stores = smlm_device_stores(entry);
-		entry->configure(stores ? entry->state : held->state, held->ready,
-		    stores ? held->state : NULL, smlm_held_values(held),
-		    smlm_held_strings(held), held->end);
+		entry->configure(entry->state, held->ready,
+		    smlm_device_stores(entry) ? held->state : NULL,
+		    smlm_held_values(held), smlm_held_strings(held), held->end);
 	}
 }
 

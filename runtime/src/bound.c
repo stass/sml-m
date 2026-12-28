@@ -1059,9 +1059,12 @@ take_row(smlm_binding_load_t *load, const smlm_ask_t *ask, uint32_t place,
 
 	*row = (smlm_held_t){
 		.entry = entry,
-		/* The table's checks bound the product. */
-		.state = place == 0 ? entry->state :
-		    (uint8_t *)entry->state + (size_t)place * entry->place_bytes,
+#ifndef SMLM_BOUND_SEED_STATE_APART
+		.state = entry->state,
+#else
+		/* Seeded fault: a place's state lies behind the entry's. */
+		.state = (uint8_t *)entry->state + place,
+#endif
 		.ready = entry->ready == NULL ? NULL : &entry->ready[place],
 		.field = ask->field,
 		.end = row->end,

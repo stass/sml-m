@@ -29,19 +29,17 @@
 #include "runner_streams.h"
 #include "smlmicro.h"
 
-/* runner_devices_of() sets device before the load. */
-typedef struct {
-	smlm_characteristic_t	kept;
-	runner_device_state_t	device;
-} runner_characteristic_t;
-
 typedef struct {
 	smlm_advertisement_t	kept;
 	runner_device_state_t	device;
 } runner_advertisement_t;
 
-/* One engine runs at a time, and they outlive it. */
-extern runner_characteristic_t
+/*
+ * Which device each place is, and the advertised data's, which
+ * runner_devices_of() sets before the load.  One engine runs at a time, and they
+ * outlive it.
+ */
+extern runner_device_state_t
 	runner_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 extern runner_advertisement_t	runner_advertisement;
 

@@ -392,30 +392,26 @@ test_each_need_adds_its_place(smlm_unit_t *unit)
 static const struct {
 	smlm_storage_t	storage;
 	smlm_range_t	count;
-	uint32_t	place_bytes;
 	bool		stands;
 } stated[] = {
-	{ { 0, 0, 0 }, { 1, 9 }, 0, true },
-	{ { 0, 0, 0 }, { 1, 9 }, 16, true },
-	{ { 1, 0, 0 }, { 1, 9 }, 0, true },
-	{ { 0, 1, PIXELS }, { 0, 9 }, 0, true },
-	/* Both forms of an entry; a count that nothing uses. */
-	{ { 1, 0, 0 }, { 1, 9 }, 16, false },
-	{ { 0, 1, PIXELS }, { 1, 9 }, 16, false },
-	{ { 0, 0, PIXELS }, { 1, 9 }, 0, false },
-	{ { 1, 0, PIXELS }, { 1, 9 }, 0, false },
+	{ { 0, 0, 0 }, { 1, 9 }, true },
+	{ { 1, 0, 0 }, { 1, 9 }, true },
+	{ { 0, 1, PIXELS }, { 0, 9 }, true },
+	/* A count that nothing uses. */
+	{ { 0, 0, PIXELS }, { 1, 9 }, false },
+	{ { 1, 0, PIXELS }, { 1, 9 }, false },
 	/* A parameter that can be below 0, is a string or is none. */
-	{ { 0, 1, ORDER }, { 1, 9 }, 0, false },
-	{ { 0, 1, LABEL }, { 1, 9 }, 0, false },
-	{ { 0, 1, STRIP_PARAMETERS }, { 1, 9 }, 0, false },
+	{ { 0, 1, ORDER }, { 1, 9 }, false },
+	{ { 0, 1, LABEL }, { 1, 9 }, false },
+	{ { 0, 1, STRIP_PARAMETERS }, { 1, 9 }, false },
 	/* A size that wraps at the greatest count alone, or passes any arena. */
-	{ { 16, UINT32_MAX, PIXELS }, { 0, UINT32_MAX }, 0, false },
+	{ { 16, UINT32_MAX, PIXELS }, { 0, UINT32_MAX }, false },
 #if SIZE_MAX == UINT32_MAX
-	{ { INT32_MAX - 6, 0, 0 }, { 1, 9 }, 0, false },
-	{ { UINT32_MAX, 0, 0 }, { 1, 9 }, 0, false },
-	{ { 0, 0x10000, PIXELS }, { 1, 0x10000 }, 0, false },
-	{ { 0, 0x10000, PIXELS }, { 1, 0x7FFF }, 0, true },
-	{ { 0x10000, 0x10000, PIXELS }, { 1, 0xFFFF }, 0, false },
+	{ { INT32_MAX - 6, 0, 0 }, { 1, 9 }, false },
+	{ { UINT32_MAX, 0, 0 }, { 1, 9 }, false },
+	{ { 0, 0x10000, PIXELS }, { 1, 0x10000 }, false },
+	{ { 0, 0x10000, PIXELS }, { 1, 0x7FFF }, true },
+	{ { 0x10000, 0x10000, PIXELS }, { 1, 0xFFFF }, false },
 #endif
 };
 
@@ -433,7 +429,6 @@ test_storage_stated(smlm_unit_t *unit)
 
 		entry.admits = admits;
 		entry.storage = stated[i].storage;
-		entry.place_bytes = stated[i].place_bytes;
 		SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg),
 		    stated[i].stands ? SMLM_OK : SMLM_ERR_CONFIG);
 	}
@@ -669,6 +664,38 @@ test_storage_of_each(smlm_unit_t *unit)
 	free(h.normal);
 }
 
+/*
+ * The places of an entry without storage share the entry's own state, and each has
+ * a flag of its own.
+ */
+static void
+test_places_share_state(smlm_unit_t *unit)
+{
+	const smlm_sample_need_t two[] = { ASK(PIN_ID, "one", "D7", 0, 0),
+		ASK(PIN_ID, "other", "D7", 0, 0) };
+	smlm_device_t entry = entries[D7];
+	const smlm_board_t one = { .devices = &entry, .units = units,
+	    .device_count = 1, .unit_count = ENTRIES, .pin_count = 4 };
+	host_t h;
+	app_t a;
+
+	entry.places = COUNT(two);
+	entry.ready = ready;
+	host_open(unit, &h, &one, ROOM);
+	app_of(unit, &a, two, COUNT(two), 64, false);
+	SMLM_CHECK_EQ(unit, load(&h, &a), SMLM_OK);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	SMLM_CHECK_EQ(unit, configurations, COUNT(two));
+	(void)smlm_run(h.e, 10000, SMLM_NEVER);
+	for (uint32_t i = 0; i < COUNT(two); i++)
+		SMLM_CHECK(unit, configured[i].own == &hardware &&
+		    configured[i].storage == NULL &&
+		    configured[i].ready == &ready[i]);
+	/* A reset names neither place, so the first counts those of both. */
+	SMLM_CHECK_EQ(unit, configured[0].resets, COUNT(two));
+	free(h.normal);
+}
+
 /* A setting has storage as a need has, also in an app without a process. */
 static void
 test_storage_of_settings(smlm_unit_t *unit)
@@ -801,6 +828,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_lack_of_fast),
 	SMLM_UNIT_CASE(test_heap_beside_places),
 	SMLM_UNIT_CASE(test_storage_of_each),
+	SMLM_UNIT_CASE(test_places_share_state),
 	SMLM_UNIT_CASE(test_storage_of_settings),
 	SMLM_UNIT_CASE(test_count_of_the_engine),
 	SMLM_UNIT_CASE(test_queue_behind_places),

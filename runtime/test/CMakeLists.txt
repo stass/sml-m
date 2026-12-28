@@ -1743,9 +1743,9 @@ smlm_board_test(test_pins_seed_wrong_pin posix/board_desk D7 test_pins
     SMLM_PINS_SEED_WRONG_PIN)
 set_tests_properties(test_pins_seed_wrong_pin PROPERTIES
     PASS_REGULAR_EXPRESSION "board_pins: with one high")
-# The fakes of the desk's table, each held to its kind.  The seed: one state for
-# every place of an entry.
-foreach(seed IN ITEMS "" ONE_STATE)
+# The fakes of the desk's table, each held to its kind.  The seed: every place is kept
+# in the storage of the first.
+foreach(seed IN ITEMS "" FIRST_PLACE)
 	string(TOLOWER "test_desk_seed_${seed}" name)
 	if(NOT seed)
 		set(name test_desk)
@@ -1764,7 +1764,7 @@ foreach(seed IN ITEMS "" ONE_STATE)
 	    smlm_tables smlm_kinds)
 	add_test(NAME ${name} COMMAND ${name})
 endforeach()
-set_tests_properties(test_desk_seed_one_state PROPERTIES
+set_tests_properties(test_desk_seed_first_place PROPERTIES
     PASS_REGULAR_EXPRESSION "FAIL test_places_apart")
 # The board's check of its radio (ports/bluetooth/check.c) over the desk's table,
 # with its fuzz target (fuzz_bluetooth_check.h), whose corpus
@@ -3850,8 +3850,9 @@ smlm_deadline_seeds(test_requests ${request_seeds})
 # The storage of the devices' places (test_places.c), and the seeded faults: all the
 # places of an entry in the place of one; the counted parameter left out of a size; a
 # size, and a sum of sizes, that wraps; the count read in the image again; one storage
-# for all; the blocks of an app not cleared; the blocks of a refused load kept; and a
-# heap chosen without a look at the places.
+# for all; a state apart for each place without storage; the blocks of an app not
+# cleared; the blocks of a refused load kept; and a heap chosen without a look at the
+# places.
 smlm_deadline_seeds(test_places
     "BOUND_SEED_EVERY_PLACE|test_each_need_adds_its_place"
     "BOUND_SEED_COUNT_LEFT_OUT|test_each_need_adds_its_place"
@@ -3859,6 +3860,7 @@ smlm_deadline_seeds(test_places
     "BOUND_SEED_SUM_WRAPS|test_sum_refused"
     "BOUND_SEED_SIZE_OF_IMAGE|test_count_of_the_engine"
     "BOUND_SEED_STORAGE_SHARED|test_storage_of_each"
+    "BOUND_SEED_STATE_APART|test_places_share_state"
     "ENGINE_SEED_GRANT_UNCLEARED|test_storage_of_each"
     "ENGINE_SEED_KEEP_MARKS|test_refused_leaves_nothing"
     "LOADER_SEED_PLACES_LEFT_OUT|test_heap_beside_places")

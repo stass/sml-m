@@ -613,16 +613,22 @@ app-images: image-tools
 	    '$(DONGLE_ARENA)'
 	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_heart.img' \
 	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" heart
+	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_heart.img' \
+	    "$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))" heart
 	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_marble.img' \
 	    "$$(($(MICROBIT_ARENA_microbit_ready) * 1024))" marble
+	'$(BUILD)/runtime/plain/zephyr_microbit' '$(dir $(APP_IMAGES))microbit_marble.img' \
+	    "$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))" marble
 	'$(BUILD)/runtime/plain/zephyr_banglejs2_table' '$(dir $(APP_IMAGES))banglejs2_buzz.img' \
 	    '$(BANGLEJS2_ARENA)'
-	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' '$(DONGLE_ARENA)' \
+	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' \
 	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
-	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(dir $(APP_IMAGES))pdk_blink.img' \
-	    '$(dir $(APP_IMAGES))pdk_nothing.img' '$(dir $(APP_IMAGES))pdk_lamp.img' \
+	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(DONGLE_READY_ARENA)' \
+	    '$(dir $(APP_IMAGES))pdk_blink.img' '$(dir $(APP_IMAGES))pdk_nothing.img' \
+	    '$(dir $(APP_IMAGES))pdk_lamp.img' '$(NRF54L15_READY_ARENA)' \
 	    '$(dir $(APP_IMAGES))microbit_blink.img' '$(dir $(APP_IMAGES))microbit_nothing.img' \
 	    '$(dir $(APP_IMAGES))microbit_remote.img' \
+	    "$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))" \
 	    '$(dir $(APP_IMAGES))banglejs2_blink.img' '$(dir $(APP_IMAGES))banglejs2_nothing.img' \
 	    '$(BANGLEJS2_ARENA)'
 	set -e; for board in alif-hp nrf54l15; do \
@@ -1490,8 +1496,12 @@ ZEPHYR_QEMU_CASES = app on_dongle_blink on_dongle_colors on_dongle_button fault 
 	seed_priority seed_idle seed_window seed_alarm seed_post \
 	seed_unprotected_loop_store seed_unprotected_data_run
 DONGLE_PROGRAMS = blink colors
-# The arena that the Dongle's configuration states, for the tests of its code.
-DONGLE_ARENA = $(shell sed -n 's/^CONFIG_SMLMICRO_ARENA_BYTES=//p' runtime/ports/zephyr/firmware/app/boards/nrf52840dongle_nrf52840.conf)
+# The arena that a configuration states, for the tests of a firmware's code: that of the
+# Dongle's firmware of one program, and those of two ready-made ones.
+arena_of = $(shell sed -n 's/^CONFIG_SMLMICRO_ARENA_BYTES=//p' runtime/ports/zephyr/firmware/$(1).conf)
+DONGLE_ARENA = $(call arena_of,app/boards/nrf52840dongle_nrf52840)
+DONGLE_READY_ARENA = $(call arena_of,ready/boards/nrf52840dongle_nrf52840)
+NRF54L15_READY_ARENA = $(call arena_of,ready/boards/nrf54l15dk_nrf54l15_cpuapp)
 CORTEX_M4F = $(abspath $(BUILD))/runtime/cortex-m4f
 zephyr_m4f = $(RUBY) tools/zephyr/build.rb --external '$(abspath $(BUILD))/external' \
 	--board '$(1)' --app '$(2)' --module runtime/ports/zephyr --out '$(3)' \
@@ -1544,10 +1554,12 @@ zephyr-dongle-ready: zephyr-dongle-archives
 
 # The micro:bit V2's ready-made firmwares, as $(BUILD)/zephyr/microbit_ready.hex and,
 # with the radio, microbit_bluetooth.hex.  Each has the header's unit of the app slot
-# empty.  The kilobytes of memory that each leaves a program stand here.
+# empty.  The kilobytes of memory that each leaves a program stand here: whole ones of
+# what the rest leaves of RAM, but for 1.5 at least that are kept for the board's next
+# drivers.
 MICROBIT_READY = microbit_ready microbit_bluetooth
-MICROBIT_ARENA_microbit_ready = 110
-MICROBIT_ARENA_microbit_bluetooth = 80
+MICROBIT_ARENA_microbit_ready = 111
+MICROBIT_ARENA_microbit_bluetooth = 86
 MICROBIT_CONF_microbit_bluetooth = '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf)' \
 	-DCONFIG_SYSTEM_WORKQUEUE_STACK_SIZE=4096
 .PHONY: zephyr-microbit zephyr-microbit-archives $(MICROBIT_READY:%=zephyr-%)

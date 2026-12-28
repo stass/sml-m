@@ -4365,8 +4365,8 @@ Run from repo root.
   Traps: a device's state is `void *`, so not const (-Wcast-qual; a strip's place, which
   nobody writes, goes through `uintptr_t` and lies in flash); end policies
   count from 1 (`SMLM_KINDS_END_*`): a zeroed `smlm_binding_t` or request states
-  none = refused; an entry of several places needs `storage` (or `place_bytes`, where the
-  driver declares its places), or its places share one state; a direct
+  none = refused; what a driver keeps for one place = the entry's `storage`, in the arena, and
+  nowhere else: w/o it the entry's places share `state`; a direct
   `device->reset` in a firmware is one more indirect call for the bound.
 * **A bus shared by its clients** (design 13's transaction unit):
   `ports/bus/bus.{h,c}`, one for every port + bus. A bus driver = `smlm_bus_driver_t`:
@@ -4596,7 +4596,7 @@ Run from repo root.
   = the ready-made firmware's). Refusal = `smlm_health`'s `refusal`; its line =
   `smlm_refusal_put` (`refusal_text.c`, the one escape of an image's names).
   **A place's storage**: the entry states it (`.storage = { .fixed, .each, .counted }`,
-  `counted` = the parameter's place in its kind; beside `place_bytes` = refused), `loader.c`
+  `counted` = the parameter's place in its kind), `loader.c`
   `add_storage` adds it behind the app's tables, before the text queue, `smlm_places_store` hands it out (traps unless the
   walk ends where the layout does); no room = rule `storage_finds_no_room` w/ the need of the
   largest place + `bytes` (`smlm_storage_refused`), the slot report's line `takes`, `smlm`'s words
@@ -5041,14 +5041,14 @@ Run from repo root.
   link check, step sizes, float helpers on `mps2-an386`. Its Zephyr archives:
   `zephyr/archives.cmake`, as the nRF54L15's.
 * micro:bit V2: `make zephyr-microbit BUILD=DIR` (needs fetch-zephyr, ARM_TOOLCHAIN) ->
-  `BUILD/zephyr/microbit_ready.hex` (no radio, arena 110 KiB) + `microbit_bluetooth.hex` (80 KiB:
-  processes that state no heap share less, from about five processes on they state heaps under
+  `BUILD/zephyr/microbit_ready.hex` (no radio, arena 111 KiB) + `microbit_bluetooth.hex` (86 KiB:
+  processes that state no heap share less, from about six processes on they state heaps under
   the least heap); user page `docs/microbit.md`.
   Table `zephyr/microbit/`, start + asserts `zephyr/glue/boards/nrf52833.c`, reset reasons
   shared w/ the Dongle `glue/boards/nrf52_start.h`, conf + overlay
   `firmware/ready/boards/bbc_microbit_v2_nrf52833.*`, archives
   `cortex-m4f/app.cmake` (`smlm_zephyr_m4f_ready`). Arenas + the radio build's work queue stack:
-  `MICROBIT_*` in the Makefile, at most what the link takes. Zephyr's file for the board
+  `MICROBIT_*` in the Makefile; how large an arena is, on every Nordic board: design 30, "Arenas". Zephyr's file for the board
   leaves `ARM_MPU` off + names sensors' drivers: both set in ours. A pad that needs the chip's
   greater drive strength: `strong-gpios` of the overlay's `zephyr,user` (`glue/pins.c`). Host tests: ctest
   `zephyr_microbit` (table), `zephyr_ready_microbit` (in `make app-images`). A ready-made

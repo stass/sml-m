@@ -30,6 +30,10 @@ item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs, analog inputs, t
       and beside one that keeps its link and acknowledges nothing, after which the arena is
       overwritten and stays so. On the watch, the console's lines over the same way of telling.
     - The PDK's case advertises, whose list of threads has no "temperature" now, since no program
-      names the sensor there.
+      names the sensor there, and which gives the radio's two entries their storage itself: it
+      gave them none since that is where the driver keeps them, so it could not have run.
+    - The larger arenas of the Zephyr boards' ready-made firmwares: that each starts, takes a load
+      and runs a program that fills its arena; on the Dongle, that its own loader still leaves the
+      mark of a restart alone, which lies 13 KiB higher.
   """).
 }
