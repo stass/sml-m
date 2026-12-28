@@ -1,4 +1,4 @@
-item(id: :serial_line_owed_on_boards, title: "The RP2040's serial line had a byte too many over a wire and is to run again, and the RP2350's has run on no board", severity: :medium) {
+item(id: :serial_line_owed_on_boards, title: "The RP2350's serial line has run on no board, and no suite has the RP2040's over a wire", severity: :medium) {
   tag(name: :tooling).
   body(text: """
     The host's cases cover the driver over a model of the UART. On a Pico WH (RP2040) the
@@ -15,12 +15,11 @@ item(id: :serial_line_owed_on_boards, title: "The RP2040's serial line had a byt
     one byte more than was sent, and every run that came to 2,000,000 or 4,000,000 had one too
     many as well, which the test did not judge then (uart_pad_dips_between_engines). Its log is
     not in the records repository.
+    Built at 72de05dc9, the same day: rp2040_serial_wire passed ten runs of ten, listening at
+    each speed before it sent, its seed failed four of four, and rp2040_serial_line passed on
+    the changed alarm. The wire's two firmwares are in no suite: they need a flag that says
+    that the wire is there.
     Owed:
-    - rp2040_serial_line once more, since the drivers' alarm and the port's quiesce have
-      changed behind bc1f5ce58;
-    - rp2040_serial_wire ten times, since the pads keep their pull-up now and the test listens
-      at each speed before it sends; and its seed rp2040_seed_pad_falls, which should fail.
-      Neither is in a suite: they need a flag that says that the wire is there;
     - the same test on a Pico 2, for which there is no build of either: over the pads of both
       functions, as GP2 and GP3, on both of its cores. Those pads and its two interrupt lines
       have been checked against the headers alone.

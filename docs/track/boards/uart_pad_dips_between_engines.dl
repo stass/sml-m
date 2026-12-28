@@ -1,4 +1,4 @@
-item(id: :uart_pad_dips_between_engines, title: "A byte that nobody sent is heard over a wire at fast speeds, by a sending pad that fell between two engines or by another cause", severity: :low) {
+item(id: :uart_pad_dips_between_engines, title: "A byte that nobody sent is heard over a wire at fast speeds, by a sending pad that fell between two engines", severity: :low) {
   body(text: """
     Seen on a Pico WH with GP0 wired to GP1, 28 December 2026, built at 452fc22a7: one byte
     more than was sent at 921,600 baud in two runs of five, and in every run that came to
@@ -11,5 +11,6 @@ item(id: :uart_pad_dips_between_engines, title: "A byte that nobody sent is hear
     meets that one alone, at a power-up and at each new program; only a pull-up on the board
     could hold the line there.
   """).
-  idea(name: :pad_fall_is_the_false_byte, claim: "The false byte is the pad's fall between two engines, half a bit being 0.54 us at 921,600 baud and 1.1 us at 460,800. Settled on the board with the wire: rp2040_seed_pad_falls, which has the fall, hears a byte before anything is sent, and rp2040_serial_wire does not in ten runs", verdict: :untested, evidence: "Against it: the overrun's case has the same configuration at 1,000,000 baud, 0.5 us for half a bit, and passed in all five runs, where such a byte would have failed it").
+  idea(name: :pad_fall_is_the_false_byte, claim: "The false byte is the pad's fall between two engines, half a bit being 0.54 us at 921,600 baud and 1.1 us at 460,800. Settled on the board with the wire: rp2040_seed_pad_falls, which has the fall, hears a byte before anything is sent, and rp2040_serial_wire does not in ten runs", verdict: :confirmed, evidence: "On a Pico WH with the wire, 28 December 2026, built at 72de05dc9: rp2040_seed_pad_falls heard a byte before one was sent at 921,600 baud in four runs of four, rp2040_serial_wire passed ten of ten at every speed to 4,000,000. Not explained: the overrun's case has the same configuration at 1,000,000 baud, 0.5 us for half a bit, and passed in all five runs, where such a byte would have failed it").
+  closed(as: :done, note: "the pad keeps its pull-up between two engines; what is left, a low pad from the chip's reset to its first configuration, no driver reaches").
 }
