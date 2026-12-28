@@ -198,7 +198,7 @@ smlm_fuzz_characteristic(const uint8_t *data, size_t size)
 	c.first.length = byte_of(&in) % (most + 1);
 	memset(c.first.bytes, 'F', c.first.length);
 	set(&m, c.first.bytes, c.first.length);
-	smlm_characteristic_reset(&c);
+	smlm_characteristic_reset(&c, 1);
 	while (right && in.size > 0) {
 		switch (byte_of(&in) % STEPS) {
 		case PHONE_WRITE:
@@ -237,7 +237,7 @@ smlm_fuzz_characteristic(const uint8_t *data, size_t size)
 			break;
 		}
 		case RESET:
-			smlm_characteristic_reset(&c);
+			smlm_characteristic_reset(&c, 1);
 			set(&m, c.first.bytes, c.first.length);
 			m.writes = 0;
 			m.owed = false;

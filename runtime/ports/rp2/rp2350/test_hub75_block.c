@@ -531,7 +531,7 @@ configure(void)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS,
 	};
 
-	smlm_color_led_configure(table[0].state, parameters, NULL,
+	smlm_color_led_configure(table[0].state, NULL, NULL, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 }
 
@@ -557,7 +557,8 @@ show(void)
 static void
 give_up(void)
 {
-	smlm_color_led_reset(table[0].state);
+	smlm_color_led_reset(table[0].state,
+	    SMLM_KINDS_END_ColorLed_strip_off);
 	must(!set_pixel(), "the reset waits for no proof");
 	smlm_core_lines_off_but(0);
 	must(!smlm_rp2_quiet(), "quiet while the list is sent");

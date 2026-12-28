@@ -216,7 +216,7 @@ end_holder(uint32_t client)
 	if (clients[client].state == SMLM_BUS_WAITING)
 		return;
 #endif
-	smlm_bus_reset(&clients[client]);
+	smlm_bus_reset(&clients[client], 1);
 }
 
 /* --------------------------------------------------------------- the cases */

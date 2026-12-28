@@ -168,7 +168,7 @@ configure_panel(uint32_t order)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = SMLM_HUB75_PIXELS,
 	};
 
-	smlm_color_led_configure(table[0].state, parameters, NULL,
+	smlm_color_led_configure(table[0].state, NULL, NULL, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 }
 
@@ -462,7 +462,8 @@ test_end(smlm_unit_t *unit)
 			smlm_hub75_stand_in_run(runs[r]);
 			accesses = at;
 			transfers = 65;
-			smlm_color_led_reset(table[0].state);
+			smlm_color_led_reset(table[0].state,
+			    SMLM_KINDS_END_ColorLed_strip_off);
 			accesses = 0;
 			if (runs[r] == SETTLED)
 				SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
@@ -489,7 +490,8 @@ test_end_before_light(smlm_unit_t *unit)
 	configure(1, 0);
 	SMLM_CHECK_EQ(unit, set(0, 0xffffff), OK);
 	SMLM_CHECK_EQ(unit, show(), OK);
-	smlm_color_led_reset(table[0].state);
+	smlm_color_led_reset(table[0].state,
+	    SMLM_KINDS_END_ColorLed_strip_off);
 	smlm_hub75_stand_in_run(SETTLED);
 	SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 	SMLM_CHECK_EQ(unit, block->lights, 0);
@@ -520,7 +522,8 @@ test_given_up(smlm_unit_t *unit)
 			SMLM_CHECK_EQ(unit, show(), OK);
 		smlm_hub75_stand_in_run(runs[r]);
 		if (reset != 0)
-			smlm_color_led_reset(table[0].state);
+			smlm_color_led_reset(table[0].state,
+			    SMLM_KINDS_END_ColorLed_strip_off);
 		/* The panel's line is off from here on. */
 		block->handling = true;
 		smlm_hub75_quiesce(panel);
@@ -565,7 +568,8 @@ test_signal(smlm_unit_t *unit)
 		configure(1, 0);
 		SMLM_CHECK_EQ(unit, show(), OK);
 		if (ends != 0)
-			smlm_color_led_reset(table[0].state);
+			smlm_color_led_reset(table[0].state,
+			    SMLM_KINDS_END_ColorLed_strip_off);
 		if (refused == A_SET)
 			SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
 		if (refused == A_SHOW)
@@ -616,7 +620,8 @@ test_look_at_new_list(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 		smlm_hub75_stand_in_run(SETTLED);
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
-		smlm_color_led_reset(table[0].state);
+		smlm_color_led_reset(table[0].state,
+		    SMLM_KINDS_END_ColorLed_strip_off);
 		SMLM_CHECK(unit, smlm_hub75_look(panel));
 	}
 	SMLM_CHECK_EQ(unit, show(), OK);
@@ -696,7 +701,8 @@ test_error(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_hub75_stand_in_is_dark());
 		check_sound(unit);
 	}
-	smlm_color_led_reset(table[0].state);
+	smlm_color_led_reset(table[0].state,
+	    SMLM_KINDS_END_ColorLed_strip_off);
 	SMLM_CHECK(unit, smlm_hub75_look(panel));
 	SMLM_CHECK_EQ(unit, set(9, 0xffffff), OK);
 	SMLM_CHECK_EQ(unit, show(), OK);

@@ -14,6 +14,7 @@
 #define SMLM_DEVICES_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "smlmicro.h"
@@ -43,6 +44,21 @@ uint32_t	smlm_name_bytes(const char *name);
  */
 uint32_t	smlm_device_value_refused(const smlm_device_t *device,
     const int64_t values[]);
+
+/* Whether each place of the entry device has storage. */
+static inline bool
+smlm_device_stores(const smlm_device_t *device)
+{
+	return (device->storage.fixed != 0 || device->storage.each != 0);
+}
+
+/*
+ * What storage takes of an arena for a place whose parameter counts count: a
+ * multiple of SMLM_ARENA_ALIGN, or SIZE_MAX where no arena could have it.  A whole
+ * table has no entry that admits such a count.
+ */
+size_t		smlm_storage_bytes(const smlm_storage_t *storage,
+		    uint32_t count);
 
 /* Whether the entry device admits the end policy of number end. */
 bool		smlm_device_ends(const smlm_device_t *device, uint32_t end);

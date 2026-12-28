@@ -300,7 +300,7 @@ configured(uint32_t end)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 1,
 	};
 
-	smlm_color_led_configure(led, parameters, NULL, end);
+	smlm_color_led_configure(led, NULL, NULL, parameters, NULL, end);
 	return (set(0) == SMLM_KINDS_ERROR_ColorLed_strip_set_Busy &&
 	    within_10_ms(smlm_rp2_quiet));
 }
@@ -372,7 +372,7 @@ longer_strip(void)
 		begin(&seen, PIXELS, orders[i].bits);
 		parameters[SMLM_KINDS_PARAMETER_ColorLed_strip_order] =
 		    orders[i].order;
-		smlm_color_led_configure(&three, parameters, NULL,
+		smlm_color_led_configure(&three, NULL, NULL, parameters, NULL,
 		    SMLM_KINDS_END_ColorLed_strip_hold);
 		if (!within_10_ms(smlm_rp2_quiet))
 			return (smlm_port_test_fail("longer", "no end", i));
@@ -423,7 +423,8 @@ costs(void)
 			else if (part == SHOW)
 				(void)show();
 			else if (part == RESET)
-				smlm_color_led_reset(led);
+				smlm_color_led_reset(led,
+				    SMLM_KINDS_END_ColorLed_strip_off);
 			taken = (from - systick_hw->cvr) & 0xffffff;
 			restore_interrupts(mask);
 			if (taken > most[part])

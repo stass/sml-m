@@ -17,11 +17,13 @@ const uint8_t smlm_i2c_every_end[SMLM_KINDS_ENDS_I2c_device] = {
 	SMLM_KINDS_END_I2c_device_cancel };
 
 void
-smlm_i2c_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	smlm_bus_client_t *client = state;
 
+	(void)ready;
+	(void)storage;
 	(void)strings;
 	(void)end;
 	client->part =

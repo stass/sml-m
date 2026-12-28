@@ -44,7 +44,6 @@ typedef struct {
 	uint32_t	slot;		/* of the holder */
 	uint32_t	place;		/* among the holder's devices */
 	uint32_t	serial;		/* the readings so far */
-	uint32_t	end;		/* the end policy it was configured with */
 	bool		out;		/* a strip's frame is on the wire, or
 					 * memory is lent */
 	uint8_t		held[64];	/* what is lent, or the room */

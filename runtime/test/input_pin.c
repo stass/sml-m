@@ -100,7 +100,7 @@ start(void)
 	const int64_t pull[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
 
 	pin = (typeof(pin)){ .high = true };
-	smlm_input_configure(&smlm_input_ready[PIN], pull, NULL,
+	smlm_input_configure(&smlm_input_ready[PIN], NULL, NULL, pull, NULL,
 	    SMLM_KINDS_END_Pin_input_release);
 	smlm_input_ready[PIN].signaled = 0;
 }
@@ -179,7 +179,8 @@ test_reset_forgets(smlm_unit_t *unit)
 {
 	start();
 	SMLM_CHECK(unit, read_pin());
-	smlm_input_reset(&smlm_input_ready[PIN]);
+	smlm_input_reset(&smlm_input_ready[PIN],
+	    SMLM_KINDS_END_Pin_input_release);
 	change();
 	SMLM_CHECK(unit, !signaled());
 	SMLM_CHECK_EQ(unit, pin.claims, 1);

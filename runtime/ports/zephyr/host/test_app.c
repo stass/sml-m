@@ -263,7 +263,7 @@ test_output(const smlm_device_t *entry, uint32_t pad, bool light)
 	changed = 0;
 	if (smlm_zephyr_has_channel(pad))
 		pads[pad] = off;
-	entry->configure(entry->state, NULL, NULL,
+	entry->configure(entry->state, NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Pin_output_low);
 	CHECK(pads[pad] == undriven);
 	(void)entry->calls[SMLM_KINDS_OPERATION_Pin_output_set](entry->state, 1,
@@ -272,15 +272,15 @@ test_output(const smlm_device_t *entry, uint32_t pad, bool light)
 	(void)entry->calls[SMLM_KINDS_OPERATION_Pin_output_set](entry->state, 0,
 	    0, 0);
 	CHECK(pads[pad] == off);
-	entry->reset(entry->state);
+	entry->reset(entry->state, SMLM_KINDS_END_Pin_output_low);
 	CHECK(pads[pad] == off);
-	entry->configure(entry->state, NULL, NULL,
+	entry->configure(entry->state, NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Pin_output_high);
-	entry->reset(entry->state);
+	entry->reset(entry->state, SMLM_KINDS_END_Pin_output_high);
 	CHECK(pads[pad] == on);
-	entry->configure(entry->state, NULL, NULL,
+	entry->configure(entry->state, NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Pin_output_release);
-	entry->reset(entry->state);
+	entry->reset(entry->state, SMLM_KINDS_END_Pin_output_release);
 	CHECK(pads[pad] == undriven);
 }
 
@@ -294,9 +294,11 @@ test_wave(const smlm_device_t *entry, uint32_t pad)
 	while (color_pads[output] != pad)
 		CHECK(++output < SMLM_ZEPHYR_PWM_OUTPUTS);
 	CHECK(smlm_board.units[entry->unit].pins[1] == SMLM_ZEPHYR_PADS + output);
-	for (uint32_t end = 0; end < 2; end++) {
-		entry->configure(entry->state, NULL, NULL, end == 0 ?
-		    SMLM_KINDS_END_Pwm_output_low : SMLM_KINDS_END_Pwm_output_release);
+	for (uint32_t low = 0; low < 2; low++) {
+		const uint32_t end = low == 0 ? SMLM_KINDS_END_Pwm_output_low :
+		    SMLM_KINDS_END_Pwm_output_release;
+
+		entry->configure(entry->state, NULL, NULL, NULL, NULL, end);
 		CHECK(pads[pad] == PAD_HIGH);
 		for (uint32_t i = 0; i < 4; i++) {
 			CHECK(entry->calls[SMLM_KINDS_OPERATION_Pwm_output_set](
@@ -304,7 +306,7 @@ test_wave(const smlm_device_t *entry, uint32_t pad)
 			CHECK(colors[output].period == 16000);
 			CHECK(colors[output].lit == high[i] / 1000 * 16);
 		}
-		entry->reset(entry->state);
+		entry->reset(entry->state, end);
 		CHECK(pads[pad] == PAD_HIGH);
 	}
 }

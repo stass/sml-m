@@ -211,7 +211,7 @@ packets_with(const smlm_advertisement_vector_t *v, const uint8_t *bytes,
 static void
 reset(void)
 {
-	smlm_advertisement_reset(&advertisement);
+	smlm_advertisement_reset(&advertisement, 1);
 }
 
 static void

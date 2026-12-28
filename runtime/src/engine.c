@@ -853,7 +853,10 @@ take(smlm_space_t *space, size_t bytes)
 	if (bytes > space->bytes - space->used)
 		return (NULL);
 	at = space->base + space->used;
+#ifndef SMLM_ENGINE_SEED_GRANT_UNCLEARED
+	/* Seeded fault: without this, a block holds what lay there. */
 	__builtin_memset(at, 0, bytes);
+#endif
 	space->used += bytes;
 	return (at);
 }
@@ -1238,10 +1241,17 @@ smlm_health_callers(const smlm_engine_t *e, smlm_app_id_t app,
 static void
 configure_devices(const smlm_engine_t *e)
 {
+	const smlm_device_t *entry;
+	bool stores;
+
 	for (const smlm_held_t *held = e->bound.first; held != NULL;
-	    held = held->after)
-		held->entry->configure(held->state, smlm_held_values(held),
+	    held = held->after) {
+		entry = held->entry;
+		stores = smlm_device_stores(entry);
+		entry->configure(stores ? entry->state : held->state, held->ready,
+		    stores ? held->state : NULL, smlm_held_values(held),
 		    smlm_held_strings(held), held->end);
+	}
 }
 
 void
@@ -1254,7 +1264,7 @@ smlm_reset_devices(const smlm_engine_t *e)
 	/* Seeded fault: an entry that nothing holds is reset too. */
 	for (uint32_t d = 0; d < e->config.board->device_count; d++)
 		e->config.board->devices[d].reset(
-		    e->config.board->devices[d].state);
+		    e->config.board->devices[d].state, 1);
 	return;
 #endif
 	for (const smlm_held_t *held = e->bound.first; held != NULL;
@@ -1264,7 +1274,7 @@ smlm_reset_devices(const smlm_engine_t *e)
 		if (held->lent.length == 0)
 			continue;
 #endif
-		held->entry->reset(held->state);
+		held->entry->reset(held->state, held->end);
 	}
 }
 
@@ -1888,7 +1898,7 @@ owe_resets(smlm_engine_t *e, uint32_t app, smlm_held_t *row)
 	for (const smlm_held_t *held = e->bound.first; held != NULL;
 	    held = held->after)
 		if (held->app == app && smlm_held_setting(held))
-			held->entry->reset(held->state);
+			held->entry->reset(held->state, held->end);
 #endif
 #ifdef SMLM_ENGINE_SEED_END_FORGOTTEN
 	/* Seeded fault: an end takes the place of what is owed already. */
@@ -1943,7 +1953,8 @@ end_process(smlm_engine_t *e, uint32_t app, uint32_t index, smlm_call_t end)
 	    smlm_scope_innermost(slot->objects, &scope) == SMLM_REGION_DONE;
 	    smlm_scope_close(slot->objects))
 		slot->held[scope.device]->entry->reset(
-		    slot->held[scope.device]->state);
+		    slot->held[scope.device]->state,
+		    slot->held[scope.device]->end);
 #endif
 	smlm_peers_end(peers, index, end);
 #ifdef SMLM_ENGINE_SEED_OTHER_END
@@ -2050,7 +2061,7 @@ halt_tranche(run_t *run)
 	/* Seeded fault: the visit starts a reset that the end owes as well. */
 	if (e->apps[app].peers->slots[index].held != NULL)
 		e->apps[app].peers->slots[index].held[0]->entry->reset(
-		    e->apps[app].peers->slots[index].held[0]->state);
+		    e->apps[app].peers->slots[index].held[0]->state, 1);
 #endif
 }
 
@@ -2086,7 +2097,14 @@ reset_tranche(run_t *run)
 	if (device->lent.length == 0)
 		return;
 #endif
-	device->entry->reset(device->state);
+	device->entry->reset(device->state, device->end);
+#ifdef SMLM_ENGINE_SEED_PLACE_GIVEN_BACK
+	/* Seeded fault: a holder's end gives the end of its place to another. */
+	if (smlm_device_stores(device->entry))
+		__builtin_memset((uint8_t *)device->state +
+		    smlm_place_bytes(device->entry, smlm_held_values(device)) -
+		    SMLM_ARENA_ALIGN, 0, SMLM_ARENA_ALIGN);
+#endif
 }
 
 /*

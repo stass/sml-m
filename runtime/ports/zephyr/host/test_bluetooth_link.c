@@ -214,8 +214,8 @@ bind_all(const smlm_bluetooth_board_t *board)
 		    SMLM_KINDS_KIND_Bluetooth_characteristic)
 			bind_characteristic(values, strings);
 		else
-			advertisement.configure(advertisement.state, values,
-			    strings, advertisement.ends[0]);
+			advertisement.configure(advertisement.state, NULL,
+			    NULL, values, strings, advertisement.ends[0]);
 	}
 }
 

@@ -224,25 +224,110 @@ round_up(size_t bytes)
 	return ((bytes + SMLM_ARENA_ALIGN - 1) & ~(size_t)(SMLM_ARENA_ALIGN - 1));
 }
 
-size_t
-smlm_binding_bytes(const smlm_device_t *entry, const int64_t values[])
+/* The bytes of the row of a device of kind with these values. */
+static size_t
+row_bytes(const smlm_kind_t *kind, const int64_t values[])
 {
-	const smlm_kind_t *kind = entry->kind;
-
 	return (sizeof(smlm_held_t) + kind->parameter_count * sizeof(int64_t) +
 	    round_up(string_bytes(kind, values)));
 }
 
 size_t
-smlm_binding_load_bytes(const smlm_binding_load_t *load)
+smlm_place_bytes(const smlm_device_t *entry, const int64_t values[])
+{
+	const smlm_storage_t *storage = &entry->storage;
+
+#ifndef SMLM_BOUND_SEED_COUNT_LEFT_OUT
+	return (smlm_storage_bytes(storage, storage->each == 0 ? 0 :
+	    (uint32_t)values[storage->counted]));
+#else
+	/* Seeded fault: a place is as large as one that counts nothing. */
+	(void)values;
+	return (smlm_storage_bytes(storage, 0));
+#endif
+}
+
+size_t
+smlm_binding_bytes(const smlm_device_t *entry, const int64_t values[])
+{
+	/* A place is at most half of what an address reaches. */
+	return (row_bytes(entry->kind, values) + smlm_place_bytes(entry, values));
+}
+
+size_t
+smlm_rows_bytes(const smlm_binding_load_t *load)
 {
 	size_t bytes = 0;
 
 	/* The funnel lent each of them, so the sum fits an arena. */
 	for (const smlm_held_t *row = load->first; row != NULL;
 	    row = row->after)
-		bytes += smlm_binding_bytes(row->entry, smlm_held_values(row));
+		bytes += row_bytes(row->entry->kind, smlm_held_values(row));
 	return (bytes);
+}
+
+/* The bytes of the storage of the place that row has. */
+static size_t
+row_storage(const smlm_held_t *row)
+{
+#ifdef SMLM_BOUND_SEED_SIZE_OF_IMAGE
+	/* Seeded fault: the count is read in the image again. */
+	if (row->asked != NULL && row->entry->storage.each != 0)
+		return (smlm_storage_bytes(&row->entry->storage,
+		    smlm_load_le(row->asked + row->entry->storage.counted *
+		    SMLM_IMAGE_REQUEST_VALUE_SIZE,
+		    SMLM_IMAGE_REQUEST_VALUE_LOW_SIZE)));
+#endif
+#ifdef SMLM_BOUND_SEED_EVERY_PLACE
+	/* Seeded fault: a binding takes all the places of its entry. */
+	return (row->entry->places *
+	    smlm_place_bytes(row->entry, smlm_held_values(row)));
+#endif
+	return (smlm_place_bytes(row->entry, smlm_held_values(row)));
+}
+
+bool
+smlm_places_size(const smlm_binding_load_t *load, size_t *bytes)
+{
+	size_t sum = 0;
+
+	for (const smlm_held_t *row = load->first; row != NULL;
+	    row = row->after)
+#ifndef SMLM_BOUND_SEED_SUM_WRAPS
+		if (ckd_add(&sum, sum, row_storage(row)))
+			return (false);
+#else
+		/* Seeded fault: the sum that a 32-bit core keeps. */
+		sum = (uint32_t)(sum + row_storage(row));
+#endif
+	*bytes = sum;
+	return (true);
+}
+
+void
+smlm_places_store(smlm_binding_load_t *load, uint8_t *storage,
+    const uint8_t *end)
+{
+	uint8_t *at = storage;
+
+	for (smlm_held_t *row = load->first; row != NULL; row = row->after) {
+		if (!smlm_device_stores(row->entry))
+			continue;
+#ifndef SMLM_BOUND_SEED_STORAGE_SHARED
+		row->state = at;
+#else
+		/* Seeded fault: the places of a load share their bytes. */
+		row->state = storage;
+#endif
+		at += row_storage(row);
+	}
+#ifndef SMLM_BOUND_SEED_SUM_WRAPS
+	/* A layout without the places would lend out the app's own tables. */
+	if (at != end)
+		__builtin_trap();
+#else
+	(void)end;
+#endif
 }
 
 /*
@@ -825,6 +910,9 @@ take_row(smlm_binding_load_t *load, const smlm_ask_t *ask, uint32_t place,
 		.binding = row->binding,
 		.app = app_of(load),
 		.policy = row->binding != 0,
+#ifdef SMLM_BOUND_SEED_SIZE_OF_IMAGE
+		.asked = row->binding == 0 ? ask->values : NULL,
+#endif
 	};
 	if (load->last == NULL)
 		load->first = row;

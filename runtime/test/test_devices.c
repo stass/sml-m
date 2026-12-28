@@ -138,7 +138,7 @@ static uint32_t reset_order[16];
 static uint32_t reset_count;
 
 static void
-reset(void *state)
+reset(void *state, uint32_t end SMLM_UNUSED)
 {
 	driver_t *d = state;
 
@@ -151,7 +151,8 @@ reset(void *state)
 }
 
 static void
-configure(void *state, const int64_t parameters[],
+configure(void *state, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t parameters[],
     const uint8_t strings[], uint32_t end)
 {
 	driver_t *d = state;

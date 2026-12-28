@@ -86,11 +86,12 @@ smlm_advertisement_discard(void *state)
 }
 
 void
-smlm_advertisement_reset(void *state)
+smlm_advertisement_reset(void *state, uint32_t end)
 {
 	smlm_advertisement_t *a = state;
 	bool changed;
 
+	(void)end;
 	smlm_bluetooth_lock();
 	changed = a->wanted.present;
 	a->wanted.present = false;

@@ -175,9 +175,9 @@ test_claim(void)
 {
 	const smlm_device_t *device = thermometer();
 
-	device->configure(device->state, NULL, NULL,
+	device->configure(device->state, NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Temperature_sensor_release);
-	device->reset(device->state);
+	device->reset(device->state, SMLM_KINDS_END_Temperature_sensor_release);
 	CHECK(sensor.asked == 0 && time_us == 0);
 }
 

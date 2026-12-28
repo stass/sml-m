@@ -87,7 +87,7 @@ operate(void *state, uint32_t a SMLM_UNUSED, uint32_t b SMLM_UNUSED,
 }
 
 static void
-reset(void *state)
+reset(void *state, uint32_t end SMLM_UNUSED)
 {
 	((place_t *)state)->resets++;
 }
@@ -112,21 +112,24 @@ told(place_t *p, const smlm_kind_t *kind, const int64_t values[],
 }
 
 static void
-configure_row(void *state, const int64_t values[], const uint8_t strings[],
+configure_row(void *state, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
     uint32_t end SMLM_UNUSED)
 {
 	told(state, &kinds[ROW], values, strings);
 }
 
 static void
-configure_text(void *state, const int64_t values[], const uint8_t strings[],
+configure_text(void *state, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
     uint32_t end SMLM_UNUSED)
 {
 	told(state, &kinds[LABEL], values, strings);
 }
 
 static void
-configure_pin(void *state, const int64_t values[], const uint8_t strings[],
+configure_pin(void *state, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
     uint32_t end SMLM_UNUSED)
 {
 	told(state, &kinds[PIN], values, strings);

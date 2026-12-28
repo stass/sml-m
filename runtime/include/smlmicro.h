@@ -179,6 +179,7 @@ typedef struct smlm_parameter smlm_parameter_t;
 typedef struct smlm_kind smlm_kind_t;
 typedef struct smlm_ready smlm_ready_t;
 typedef struct smlm_device smlm_device_t;
+typedef struct smlm_storage smlm_storage_t;
 typedef struct smlm_range smlm_range_t;
 typedef struct smlm_unit smlm_unit_t;
 typedef struct smlm_board smlm_board_t;
@@ -351,30 +352,40 @@ typedef struct smlm_scope {
  * policy.  It answers nothing, and the device is busy until it is quiet.  The
  * engine calls it once for each holder that ends while its time lasts, on the
  * terms of a call: on its own thread, one at a time, the function never waiting
- * and neither calling nor reading the engine.  One price pays for it, whatever
+ * and neither calling nor reading the engine.  end is the end policy of the
+ * device's binding, by its number in the kind.  One price pays for it, whatever
  * the device.  It may come at any time, with an earlier reset of the device
  * still at work, and then changes nothing that the earlier one settled.
  */
-typedef void smlm_device_reset_t(void *state);
+typedef void smlm_device_reset_t(void *state, uint32_t end);
 
 /*
- * Hands a driver what the binding of a device states: a value for each
+ * Hands a driver a device that an app holds.  Three things are the driver's to
+ * keep: state, the entry's own, or the place's where the entry has a stride of
+ * places; ready, the flag of the place, null where the entry has none; and
+ * storage, the bytes that the entry states for the place, all zero, or null for
+ * an entry that states none.  Where there is storage, every other function of
+ * the device is handed that in the place of state, so the driver writes into it
+ * what those need of the other two.  The rest is what the binding of the device
+ * states, which the driver copies if it needs it after the call: a value for each
  * parameter of its kind, in their order, with the bytes of those that are
- * strings, null for a kind without one, all of which the driver copies if it
- * needs them after the call; and the end policy, by its number in the kind.  The
- * engine calls it once, at smlm_start() and before any process runs, and calls
- * no other function of a device that it has not configured.  It answers nothing:
- * every value is one that the device's entry admits.  From then on the device's
- * operations may be called.  Until its driver has brought the hardware to the
- * first state of the kind, which the kind says, they may answer that it is busy.
+ * strings, null for a kind without one; and the end policy, by its number in the
+ * kind.  The engine calls it once, at smlm_start() and before any process runs,
+ * and calls no other function of a device that it has not configured.  It
+ * answers nothing: every value is one that the device's entry admits.  From then
+ * on the device's operations may be called.  Until its driver has brought the
+ * hardware to the first state of the kind, which the kind says, they may answer
+ * that it is busy.
  */
-typedef void smlm_device_configure_t(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end);
+typedef void smlm_device_configure_t(void *state, smlm_ready_t *ready,
+    void *storage, const int64_t parameters[], const uint8_t strings[],
+    uint32_t end);
 
 /*
  * The ready flag of a device, by which its driver signals: a word of the
- * driver's storage, zero at first, which smlm_device_ready() sets and an
- * engine's observation clears.  Nothing else reads or writes it.
+ * driver's own memory and of no arena, since a signal may come after an engine's
+ * life, zero at first, which smlm_device_ready() sets and an engine's observation
+ * clears.  Nothing else reads or writes it.
  */
 struct smlm_ready {
 	uint32_t	signaled;
@@ -384,6 +395,21 @@ struct smlm_ready {
 struct smlm_range {
 	int64_t		least;
 	int64_t		greatest;	/* at least least */
+};
+
+/*
+ * What a driver keeps for the device at one place of an entry: fixed bytes, and
+ * each bytes more for every one that the parameter by its place counted counts,
+ * a number that the entry admits from 0 on.  All 0 is no storage, and with an
+ * each of 0 counted is 0.  The load that binds the device reserves it in NORMAL
+ * with the blocks of the app, aligned to SMLM_ARENA_ALIGN and cleared, and the
+ * engine neither reads nor writes it afterwards.  It is the device's until the
+ * arena is given up and its unit is quiet behind that.
+ */
+struct smlm_storage {
+	uint32_t	fixed;
+	uint32_t	each;
+	uint32_t	counted;
 };
 
 /* The greatest bytes of a printed name, without the zero byte that ends it. */
@@ -400,11 +426,15 @@ struct smlm_range {
  * no space among them, and a zero byte.  A name stands once with one kind.
  * admits has a range within the kind's own for each parameter, and ends the
  * numbers of the end policies that a holder may state.  places is how many
- * holders the entry can have at once.  A place's state is place_bytes behind
- * the one before it, state being the first's; with place_bytes 0 they share it.
+ * holders the entry can have at once.  storage is what each of them takes of the
+ * arena when it is bound, and the functions but configure are handed it in the
+ * place of state.  An entry without storage may have the states of its places in
+ * the driver's memory instead: a place's state is then place_bytes behind the one
+ * before it, state being the first's, and with place_bytes 0 they share it.  An
+ * entry that states both is refused, and so is one whose storage is of a size
+ * that no arena could have at a value that the entry admits.
  * ready has a flag for each place, or is null for a driver that never signals.
- * The engine keeps some words of RAM for each place that can be bound at one
- * time: units that share their first pin count once, as the largest of them.
+ * An entry that no app holds takes nothing of an arena.
  */
 struct smlm_device {
 	const smlm_kind_t		*kind;
@@ -421,6 +451,7 @@ struct smlm_device {
 	uint32_t			 unit;		/* by its place */
 	uint32_t			 places;	/* 1 to 65535 */
 	uint32_t			 place_bytes;
+	smlm_storage_t			 storage;	/* all 0 without */
 };
 
 /*
@@ -801,7 +832,9 @@ SMLM_LAYOUT_CHECK(device_places,
 SMLM_LAYOUT_CHECK(device_place_bytes,
     offsetof(smlm_device_t, place_bytes) == 10 * SMLM_PTR + 12);
 SMLM_LAYOUT_CHECK(device_size, sizeof(smlm_device_t) ==
-    (10 * SMLM_PTR + 16 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
+    (10 * SMLM_PTR + 28 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
+SMLM_LAYOUT_CHECK(device_storage,
+    offsetof(smlm_device_t, storage) == 10 * SMLM_PTR + 16);
 SMLM_LAYOUT_CHECK(ready_size, sizeof(smlm_ready_t) == 4);
 SMLM_LAYOUT_CHECK(range_size, sizeof(smlm_range_t) == 16);
 SMLM_LAYOUT_CHECK(unit_size, sizeof(smlm_unit_t) == 2 * SMLM_PTR + 8);

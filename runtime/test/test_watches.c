@@ -231,7 +231,7 @@ attempt(void *state, uint32_t message, uint32_t kind, uint32_t word)
 }
 
 static void
-reset(void *state)
+reset(void *state, uint32_t end SMLM_UNUSED)
 {
 	driver_t *d = state;
 
@@ -245,7 +245,8 @@ reset(void *state)
 }
 
 static void
-configure(void *state SMLM_UNUSED, const int64_t values[] SMLM_UNUSED,
+configure(void *state SMLM_UNUSED, smlm_ready_t *flag SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[] SMLM_UNUSED,
     const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
 {
 }

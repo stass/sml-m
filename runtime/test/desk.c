@@ -18,6 +18,7 @@
 #include "pins.h"
 #include "smlm_kind_Bluetooth_advertisement.h"
 #include "smlm_kind_Bluetooth_characteristic.h"
+#include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_Temperature_sensor.h"
 #include "unit.h"
 
@@ -64,7 +65,8 @@ configured(const smlm_device_t *entry, uint32_t place, uint32_t most,
 	uint8_t strings[4 + SMLM_BLUETOOTH_VALUE_BYTES] = "name";
 
 	memcpy(strings + 4, first, strlen(first));
-	entry->configure(state_of(entry, place), parameters, strings, 1);
+	entry->configure(state_of(entry, place), &entry->ready[place], NULL,
+	    parameters, strings, 1);
 }
 
 static smlm_bluetooth_answer_t
@@ -139,7 +141,8 @@ test_admits(smlm_unit_t *unit)
 	}
 	SMLM_CHECK_EQ(unit, compared,
 	    SMLM_KINDS_PARAMETERS_Bluetooth_characteristic +
-	    SMLM_KINDS_PARAMETERS_Bluetooth_advertisement);
+	    SMLM_KINDS_PARAMETERS_Bluetooth_advertisement +
+	    SMLM_KINDS_PARAMETERS_ColorLed_strip);
 }
 
 static void
@@ -182,12 +185,44 @@ test_temperature(smlm_unit_t *unit)
 	smlm_desk_temperature = (smlm_fake_t){ .script = script,
 	    .steps = COUNT(script) };
 	SMLM_CHECK_EQ(unit, called(entry, READ_CHIP, state), 25125);
-	entry->reset(state);
+	entry->reset(state, 1);
 	SMLM_CHECK_EQ(unit,
 	    (int32_t)called(entry, READ_CHIP, state), -40000);
 	SMLM_CHECK_EQ(unit, smlm_desk_temperature.strays, 0);
 	SMLM_CHECK_EQ(unit, called(entry, READ_CHIP, state), 0);
 	SMLM_CHECK_EQ(unit, smlm_desk_temperature.strays, 1);
+}
+
+/*
+ * A strip plays the entry's script in the storage of its place, from the start each
+ * time, and leaves the entry's own fake and its pixels alone.
+ */
+static void
+test_strip(smlm_unit_t *unit)
+{
+	const smlm_fake_answer_t script[] = {
+		{ .operation = SMLM_KINDS_OPERATION_ColorLed_strip_length,
+		    .words = 2 } };
+	const smlm_device_t *entry = entry_of(SMLM_KINDS_KIND_ColorLed_strip);
+	const int64_t parameters[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
+		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = 2 };
+	struct { smlm_fake_t fake; uint32_t pixels[2]; } place;
+
+	SMLM_CHECK_EQ(unit, entry->storage.fixed + 2 * entry->storage.each,
+	    sizeof(place));
+	smlm_desk_strip = (smlm_fake_t){ .script = script,
+	    .steps = COUNT(script) };
+	for (uint32_t i = 0; i < 2; i++) {
+		memset(&place, 0, sizeof(place));
+		entry->configure(entry->state, NULL, &place, parameters, NULL,
+		    SMLM_KINDS_END_ColorLed_strip_off);
+		SMLM_CHECK_EQ(unit, called(entry,
+		    SMLM_KINDS_OPERATION_ColorLed_strip_length, &place), 2);
+		entry->reset(&place, SMLM_KINDS_END_ColorLed_strip_off);
+		SMLM_CHECK_EQ(unit, place.fake.taken, 1);
+		SMLM_CHECK_EQ(unit, place.fake.strays, 0);
+		SMLM_CHECK_EQ(unit, smlm_desk_strip.taken, 0);
+	}
 }
 
 /*
@@ -233,7 +268,7 @@ test_phone(smlm_unit_t *unit)
 	    smlm_desk_written[0].signaled == 0);
 	SMLM_CHECK(unit, reads(entry, 1, "g"));
 	SMLM_CHECK_EQ(unit, called(entry, WRITES, state), 1);
-	entry->reset(state);
+	entry->reset(state, 1);
 	SMLM_CHECK(unit, reads(entry, 1, "f"));
 }
 
@@ -281,13 +316,14 @@ test_advertise(smlm_unit_t *unit)
 	const smlm_device_t *entry =
 	    entry_of(SMLM_KINDS_KIND_Bluetooth_advertisement);
 
-	entry->configure(entry->state, parameters, (const uint8_t *)"", 1);
+	entry->configure(entry->state, NULL, NULL, parameters,
+	    (const uint8_t *)"", 1);
 	SMLM_CHECK(unit, !wanted->present);
 	fills(unit, entry, ADVERTISE, 2,
 	    SMLM_KINDS_ERROR_Bluetooth_advertisement_advertise_Busy);
 	SMLM_CHECK(unit, wanted->present && wanted->count == 1 &&
 	    wanted->bytes[0] == 'y');
-	entry->reset(entry->state);
+	entry->reset(entry->state, 1);
 	SMLM_CHECK(unit, !wanted->present);
 }
 
@@ -313,6 +349,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_entries),
 	SMLM_UNIT_CASE(test_admits),
 	SMLM_UNIT_CASE(test_temperature),
+	SMLM_UNIT_CASE(test_strip),
 	SMLM_UNIT_CASE(test_untouched),
 	SMLM_UNIT_CASE(test_phone),
 	SMLM_UNIT_CASE(test_write),

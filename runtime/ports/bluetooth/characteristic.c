@@ -95,10 +95,11 @@ smlm_characteristic_count(smlm_characteristic_t *c)
 }
 
 void
-smlm_characteristic_reset(void *state)
+smlm_characteristic_reset(void *state, uint32_t end)
 {
 	smlm_characteristic_t *c = state;
 
+	(void)end;
 	smlm_bluetooth_lock();
 	keep(&c->value, c->first.bytes, c->first.length);
 	c->writes = 0;

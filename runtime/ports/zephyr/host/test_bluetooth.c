@@ -65,7 +65,7 @@ start(const smlm_advertisement_vector_t *board)
 static void
 reset(void)
 {
-	entry.reset(entry.state);
+	entry.reset(entry.state, 1);
 }
 
 /* The packets of a board with data that no vector has. */

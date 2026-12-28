@@ -92,7 +92,7 @@ can_stop(const smlm_stream_t *s, uint32_t way)
 static void
 reset(const smlm_stream_t *s)
 {
-	s->device->reset(s->device->state);
+	s->device->reset(s->device->state, 1);
 }
 
 /* The next bytes of the stream arrive, from *at on, which moves behind them. */

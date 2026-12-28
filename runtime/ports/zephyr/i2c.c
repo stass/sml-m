@@ -282,8 +282,8 @@ smlm_i2c_now(void)
  * quiet port.
  */
 void
-smlm_zephyr_i2c_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_zephyr_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	smlm_bus_client_t *const client = state;
 	const uint32_t at = (uint32_t)(client - smlm_zephyr_i2c_parts[0]);
@@ -291,7 +291,9 @@ smlm_zephyr_i2c_configure(void *state, const int64_t parameters[],
 	const uint32_t place = at % SMLM_ZEPHYR_I2C_PARTS;
 	work_t *const work = &works[bus];
 
-	smlm_i2c_configure(state, parameters, strings, end);
+	(void)ready;
+	(void)storage;
+	smlm_i2c_configure(state, NULL, NULL, parameters, strings, end);
 	client->bus = &work->bus;
 	client->bytes = bytes[bus][place];
 	client->ready = &smlm_zephyr_i2c_ready[bus][place];

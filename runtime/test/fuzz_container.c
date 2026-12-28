@@ -51,14 +51,28 @@ operate(void *state SMLM_UNUSED, uint32_t a SMLM_UNUSED,
 	return (0);
 }
 
+/* The storage of a place of the bus, which its address counts. */
+enum { STORED = 13, EACH_STORED = 5 };
+
+/* Storage is zero, and the device's own to its last byte. */
 static void
-configure(void *state SMLM_UNUSED, const int64_t values[] SMLM_UNUSED,
+configure(void *state SMLM_UNUSED, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage, const int64_t values[],
     const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
 {
+	uint8_t *at = storage;
+
+	if (storage == NULL)
+		return;
+	for (int64_t i = 0; i < STORED + EACH_STORED * values[0]; i++) {
+		if (at[i] != 0)
+			abort();
+		at[i] = 0xFF;
+	}
 }
 
 static void
-reset(void *state SMLM_UNUSED)
+reset(void *state SMLM_UNUSED, uint32_t end SMLM_UNUSED)
 {
 }
 
@@ -70,10 +84,10 @@ static volatile uint32_t seen;
 static uint32_t pin_units[] = { 0, 1, 2, 7, 8, 9 };
 
 static void	hold(uint32_t number);
-static void	configure_pin(void *state, const int64_t values[],
-    const uint8_t strings[], uint32_t end);
-static void	configure_part(void *state, const int64_t values[],
-    const uint8_t strings[], uint32_t end);
+static void	configure_pin(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end);
+static void	configure_part(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end);
 
 static smlm_device_call_t *const calls[BUS_OPERATIONS] = { operate, operate,
     operate, operate, operate, operate };
@@ -116,7 +130,8 @@ static const smlm_device_t devices[] = {
 	{ OUTPUT("D7", 0, 4), .unit = 0, .places = 1 },
 	{ OUTPUT("D2", 1, 2), .unit = 1, .places = 1 },
 	{ OUTPUT("TX", 2, 4), .unit = 2, .places = 1 },
-	{ DEVICE(BUS, "I2C0", 3, 1), .admits = bus_admits, .places = 2 },
+	{ DEVICE(BUS, "I2C0", 3, 1), .admits = bus_admits, .places = 2,
+	    .storage = { .fixed = STORED, .each = EACH_STORED } },
 	{ DEVICE(SLOW, "S", 4, 1), .places = 1 },
 	{ DEVICE(NOTE, "NOTE", 5, 1), .admits = note_admits, .places = 2 },
 	{ SAMPLE_DEVICE(PART, "SPI", calls, configure_part, reset, &state, 1),
@@ -157,7 +172,8 @@ hold(uint32_t number)
 }
 
 static void
-configure_pin(void *of, const int64_t values[] SMLM_UNUSED,
+configure_pin(void *of, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[] SMLM_UNUSED,
     const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
 {
 	hold(*(const uint32_t *)of);
@@ -165,8 +181,9 @@ configure_pin(void *of, const int64_t values[] SMLM_UNUSED,
 
 /* Two parts share the line of their bus, which no pad may have. */
 static void
-configure_part(void *of SMLM_UNUSED, const int64_t values[],
-    const uint8_t strings[], uint32_t end SMLM_UNUSED)
+configure_part(void *of SMLM_UNUSED, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
+    uint32_t end SMLM_UNUSED)
 {
 	const int64_t pad = values[1];
 	uint32_t i = 0;

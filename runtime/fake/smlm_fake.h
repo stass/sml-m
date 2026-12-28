@@ -66,8 +66,13 @@ typedef void	smlm_fake_log_t(void *ctx, const smlm_fake_event_t *event);
  * expects takes that step and its answer.  Any other call, one past the
  * script's end among them, is a stray: it is answered 0, takes no step and is
  * counted.  An opening is as a call, but a stray one is declined, as is one whose
- * step would lend while something is lent, which is a stray too.  A close or a discard with nothing lent is a stray.  A reset
- * takes no step and takes back what is lent.
+ * step would lend while something is lent, which is a stray too.  A close or a
+ * discard with nothing lent is a stray.  A reset takes no step and takes back what
+ * is lent.
+ *
+ * An entry whose places have storage states it at least as large as a fake: the
+ * configuration copies the entry's own fake into it, so each place plays the script
+ * from its start and counts for itself, and the entry's stays as it is.
  */
 struct smlm_fake {
 	const smlm_fake_answer_t	*script;	/* null without one */

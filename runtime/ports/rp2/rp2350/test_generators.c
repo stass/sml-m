@@ -53,8 +53,8 @@ configure(uint32_t device, uint32_t order, uint32_t pixels)
 		[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = pixels,
 	};
 
-	smlm_color_led_configure(table[device].state, parameters, NULL,
-	    SMLM_KINDS_END_ColorLed_strip_off);
+	smlm_color_led_configure(table[device].state, NULL, NULL, parameters,
+	    NULL, SMLM_KINDS_END_ColorLed_strip_off);
 }
 
 /* An operation of a strip.  The stack bound knows what this one function calls. */
@@ -146,8 +146,10 @@ smlm_rp2_main(void)
 			light_led(BRIGHT / 4 << 16);
 		}
 	}
-	smlm_color_led_reset(table[PANEL].state);
-	smlm_color_led_reset(table[LED].state);
+	smlm_color_led_reset(table[PANEL].state,
+	    SMLM_KINDS_END_ColorLed_strip_off);
+	smlm_color_led_reset(table[LED].state,
+	    SMLM_KINDS_END_ColorLed_strip_off);
 	/* Nobody looks any more, so not once the frame on its way has ended. */
 	smlm_hub75_dark();
 }

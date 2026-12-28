@@ -235,22 +235,25 @@ discard_exchange(void *state)
 }
 
 static void
-reset_faked(void *state)
+reset_faked(void *state, uint32_t end)
 {
 	faked_t *part = state;
 
-	smlm_fake_reset(&part->fake);
-	smlm_bus_reset(part->client);
+	(void)end;
+	smlm_fake_reset(&part->fake, 1);
+	smlm_bus_reset(part->client, 1);
 }
 
 static void
-configure_faked(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+configure_faked(void *state, smlm_ready_t *flag, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	faked_t *part = state;
 
-	smlm_fake_configure(&part->fake, parameters, strings, end);
-	smlm_i2c_configure(part->client, parameters, strings, end);
+	(void)flag;
+	(void)storage;
+	smlm_fake_configure(&part->fake, NULL, NULL, parameters, strings, end);
+	smlm_i2c_configure(part->client, NULL, NULL, parameters, strings, end);
 }
 
 static smlm_kinds_scopes_I2c_device_t faked_scopes = {
@@ -299,9 +302,9 @@ renew(void)
 		    .size = under_test.room };
 		strays += faked[i].fake.strays;
 		faked[i] = (faked_t){ .client = &clients[i] };
-		device->configure((uint8_t *)device->state +
-		    i * device->place_bytes, address, NULL,
-		    SMLM_KINDS_END_I2c_device_cancel);
+		device->configure(
+		    (uint8_t *)device->state + i * device->place_bytes, NULL,
+		    NULL, address, NULL, SMLM_KINDS_END_I2c_device_cancel);
 	}
 	bus = (smlm_bus_t){ .driver = &controller, .turn_bound = TURN,
 	    .answer_bound = ROUND };

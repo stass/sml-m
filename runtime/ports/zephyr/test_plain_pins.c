@@ -126,7 +126,7 @@ test_outputs(void)
 		/* Something else had the pad driven. */
 		smlm_zephyr_pads_wire(pin_of(i), true);
 		smlm_pin_configure(smlm_board.devices[i].state, NULL, NULL,
-		    SMLM_KINDS_END_Pin_output_release);
+		    NULL, NULL, SMLM_KINDS_END_Pin_output_release);
 		if (smlm_zephyr_pads_driven(pin_of(i)))
 			return (smlm_port_test_fail("outputs", "driven", i));
 		count++;
@@ -148,7 +148,8 @@ test_outputs(void)
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
 		if (!is_output(i))
 			continue;
-		smlm_pin_reset(smlm_board.devices[i].state);
+		smlm_pin_reset(smlm_board.devices[i].state,
+		    SMLM_KINDS_END_Pin_output_release);
 		if (smlm_zephyr_pads_driven(pin_of(i)))
 			return (smlm_port_test_fail("outputs", "driven at its end",
 			    i));
@@ -163,8 +164,8 @@ claim(uint32_t pin, uint32_t pull)
 {
 	const int64_t parameters[] = { pull };
 
-	smlm_input_configure(&smlm_input_ready[pin], parameters, NULL,
-	    SMLM_KINDS_END_Pin_input_release);
+	smlm_input_configure(&smlm_input_ready[pin], NULL, NULL, parameters,
+	    NULL, SMLM_KINDS_END_Pin_input_release);
 	settle();
 }
 
@@ -231,7 +232,8 @@ test_pulls(void)
 			    "driven, reads another level", i));
 	}
 	smlm_zephyr_pads_unwire(BUTTON);
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 	return (true);
 }
 
@@ -289,7 +291,8 @@ test_every_input(void)
 	for (uint32_t i = 0; i < smlm_board.device_count; i++)
 		if (is_input(i)) {
 			smlm_zephyr_pads_unwire(pin_of(i));
-			smlm_input_reset(&smlm_input_ready[pin_of(i)]);
+			smlm_input_reset(&smlm_input_ready[pin_of(i)],
+			    SMLM_KINDS_END_Pin_input_release);
 			smlm_pin_release(pin_of(i));
 		}
 	smlm_port_test_value("every_input", "entries", count);
@@ -325,7 +328,8 @@ test_signals(void)
 	if (smlm_zephyr_pads_asked(BUTTON) || !read_pin(BUTTON))
 		return (smlm_port_test_fail(name, "the last level is not told",
 		    0));
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 	settle();
 	if (smlm_zephyr_pads_asked(BUTTON))
 		return (smlm_port_test_fail(name, "asked after the end", 0));
@@ -391,7 +395,8 @@ test_change_in_a_read(void)
 		inside++;
 	}
 	smlm_port_test_value(name, "told behind the level's look", inside);
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 	smlm_zephyr_pads_unwire(BUTTON);
 	return (inside != 0 || smlm_port_test_fail(name, "none in a read", 0));
 }
@@ -424,7 +429,8 @@ call_end(void)
 static void
 call_forget(void)
 {
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 }
 
 /* The most cycles of a call, with every handler kept out but the one behind it. */
@@ -511,7 +517,8 @@ test_costs(void)
 	}
 	smlm_zephyr_pads_wire(BUTTON, false);
 	report = report_cycles(name);
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 	smlm_zephyr_pads_unwire(BUTTON);
 	return (read + report <= PAID_CYCLES || smlm_port_test_fail(name,
 	    "a read and its report, cycles", read + report));

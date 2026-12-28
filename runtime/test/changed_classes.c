@@ -559,7 +559,7 @@ drive(void *state SMLM_UNUSED, uint32_t first, uint32_t second SMLM_UNUSED,
 }
 
 static void
-quiet(void *state SMLM_UNUSED)
+quiet(void *state SMLM_UNUSED, uint32_t end SMLM_UNUSED)
 {
 }
 
@@ -596,7 +596,8 @@ image_with_pins(const smlm_class_t classes[2], const char *const names[3],
 }
 
 static void
-configure(void *state SMLM_UNUSED, const int64_t parameters[] SMLM_UNUSED,
+configure(void *state SMLM_UNUSED, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t parameters[] SMLM_UNUSED,
     const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
 {
 }

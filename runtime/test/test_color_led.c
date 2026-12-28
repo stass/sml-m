@@ -121,7 +121,7 @@ configure(uint32_t order, uint32_t end)
 	generator = (smlm_color_led_generator_t){ .functions = &functions };
 	/* What a chip that lost no power may have left. */
 	memset(port->frame, 0xff, sizeof(port->frame));
-	smlm_color_led_configure(&strip, parameters, NULL, end);
+	smlm_color_led_configure(&strip, NULL, NULL, parameters, NULL, end);
 }
 
 static bool
@@ -252,7 +252,7 @@ test_end(smlm_unit_t *unit)
 		configure(GRB, end);
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK_EQ(unit, set(0, 0x112233), OK);
-		smlm_color_led_reset(&strip);
+		smlm_color_led_reset(&strip, end);
 		SMLM_CHECK_EQ(unit, port->offs, 2);
 		SMLM_CHECK_EQ(unit, port->starts, end == OFF ? 2 : 1);
 		if (end == OFF) {
@@ -291,7 +291,7 @@ test_reset_during_frame(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, show(), OK);
 		arm(first, second);
 		for (uint32_t i = 0; i < resets; i++)
-			smlm_color_led_reset(&strip);
+			smlm_color_led_reset(&strip, end);
 		arm(0, 0);
 		if (port->out != NULL)
 			SMLM_CHECK_EQ(unit, show(), SHOW_BUSY);
@@ -345,7 +345,7 @@ test_signal(smlm_unit_t *unit)
 		}
 		if (during > 1) {
 			SMLM_CHECK(unit, smlm_color_led_script_end());
-			smlm_color_led_reset(&strip);
+			smlm_color_led_reset(&strip, OFF);
 		}
 		if (refused == A_SET)
 			SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
@@ -364,7 +364,7 @@ test_signal(smlm_unit_t *unit)
 	SMLM_CHECK(unit, !signaled());
 	/* A refusal during a frame that a reset follows is told behind the reset. */
 	SMLM_CHECK_EQ(unit, show(), OK);
-	smlm_color_led_reset(&strip);
+	smlm_color_led_reset(&strip, OFF);
 	SMLM_CHECK_EQ(unit, set(0, 1), SET_BUSY);
 	SMLM_CHECK(unit, smlm_color_led_script_end());
 	SMLM_CHECK(unit, !signaled());
@@ -427,7 +427,7 @@ test_holders(smlm_unit_t *unit)
 		SMLM_CHECK(unit, port->sent[(holder + 2) % PIXELS] == 0);
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK(unit, smlm_posix_pin_driven(PAD));
-		smlm_color_led_reset(&strip);
+		smlm_color_led_reset(&strip, OFF);
 		SMLM_CHECK_EQ(unit, port->starts, 3 + 2 * holder);
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK(unit, !smlm_posix_pin_driven(PAD));
@@ -441,8 +441,8 @@ test_reset_during_reset(smlm_unit_t *unit)
 	arm(0, 0);
 	configure(GRB, OFF);
 	SMLM_CHECK(unit, smlm_color_led_script_end());
-	smlm_color_led_reset(&strip);
-	smlm_color_led_reset(&strip);
+	smlm_color_led_reset(&strip, OFF);
+	smlm_color_led_reset(&strip, OFF);
 	SMLM_CHECK(unit, smlm_color_led_script_end());
 	SMLM_CHECK(unit, !smlm_color_led_script_end());
 	SMLM_CHECK_EQ(unit, port->offs, 2);

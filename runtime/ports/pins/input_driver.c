@@ -62,9 +62,11 @@ input_read(void *state, uint32_t first, uint32_t second, uint32_t third)
 }
 
 void
-smlm_input_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_input_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
+	(void)ready;
+	(void)storage;
 	(void)strings;
 	(void)end;
 	smlm_input_claim(pin_of(state),
@@ -73,8 +75,9 @@ smlm_input_configure(void *state, const int64_t parameters[],
 
 /* The pull is the binding's and stays, so the next holder reads at once. */
 void
-smlm_input_reset(void *state)
+smlm_input_reset(void *state, uint32_t end)
 {
+	(void)end;
 #ifndef SMLM_INPUT_SEED_RESET_KEEPS
 	smlm_input_forget(pin_of(state));
 #else

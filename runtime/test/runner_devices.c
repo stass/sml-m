@@ -370,16 +370,17 @@ discard_never(void *state)
 }
 
 static void
-reset(void *state)
+reset(void *state, uint32_t end)
 {
 	runner_device_state_t *device = state;
 
+	(void)end;
 	device->out = false;
 }
 
 /* Of an output of waves, whose end is the one that its line states. */
 static void
-pwm_reset(void *state)
+pwm_reset(void *state, uint32_t end)
 {
 	static const char *const names[] = {
 		[SMLM_KINDS_END_Pwm_output_high] = "high",
@@ -390,18 +391,22 @@ pwm_reset(void *state)
 	const runner_device_state_t *device = state;
 
 	printf("%" PRIu32 " 0 left %" PRIu32 " %s\n", device->slot,
-	    device->place, names[device->end]);
+	    device->place, names[end]);
 }
 
 static void
-configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	runner_device_state_t *device = state;
+	runner_device_state_t *device = storage != NULL ? storage : state;
 
-	(void)strings;
 	(void)parameters;
-	device->end = end;
+	(void)strings;
+	(void)end;
+	/* The entry's own state says which device it is. */
+	if (storage != NULL)
+		*device = *(const runner_device_state_t *)state;
+	device->ready = ready;
 }
 
 /*
@@ -446,6 +451,12 @@ static const smlm_range_t strip_admits[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
 	    SMLM_KINDS_WORD_ColorLed_strip_order_default },
 	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = {
 	    STRIP_PIXELS, STRIP_PIXELS },
+};
+
+/* The storage of a strip: its state, and a frame of four bytes for a pixel. */
+static const smlm_storage_t strip_storage = {
+	.fixed = sizeof(runner_device_state_t), .each = sizeof(uint32_t),
+	.counted = SMLM_KINDS_PARAMETER_ColorLed_strip_pixels
 };
 
 /* A button here: pulled up. */
@@ -591,7 +602,6 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			memcpy(d->fields[at], need.name, need.name_bytes);
 			d->ready[at] = (smlm_ready_t){ 0 };
 			d->states[at] = held;
-			d->states[at].ready = &d->ready[at];
 			d->devices[at] = (smlm_device_t){ .kind = kind,
 			    .calls = runner_calls[of],
 			    .scopes = runner_scopes[of],
@@ -604,6 +614,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .end_count = of == PWM_OUTPUT ?
 			    SMLM_KINDS_ENDS_Pwm_output : 1,
 			    .places = 1 };
+			if (of == COLOR_LED_STRIP)
+				d->devices[at].storage = strip_storage;
 			(void)snprintf(d->names[at], sizeof(d->names[at]),
 			    "D%" PRIu32, at);
 			d->bindings[at] = (smlm_binding_t){

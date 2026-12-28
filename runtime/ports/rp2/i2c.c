@@ -329,13 +329,12 @@ smlm_i2c_now(void)
  * is made on a quiet machine.
  */
 static void
-configure(void *state, const int64_t parameters[], const uint8_t strings[],
-    uint32_t end, uint32_t data)
+configure(void *state, const int64_t parameters[], uint32_t end, uint32_t data)
 {
 	smlm_bus_client_t *const client = state;
 	const uint32_t place = (uint32_t)(client - smlm_rp2_i2c_parts);
 
-	smlm_i2c_configure(state, parameters, strings, end);
+	smlm_i2c_configure(state, NULL, NULL, parameters, NULL, end);
 	client->bus = &work.bus;
 	client->bytes = bytes[place];
 	client->ready = &smlm_rp2_i2c_ready[place];
@@ -355,9 +354,13 @@ configure(void *state, const int64_t parameters[], const uint8_t strings[],
 #endif
 #define	CONFIGURE(data)							\
 IN_ONE_SECTION void							\
-smlm_rp2_i2c_configure_##data(void *state, const int64_t parameters[], \
-    const uint8_t strings[], uint32_t end)				\
+smlm_rp2_i2c_configure_##data(void *state, smlm_ready_t *ready,		\
+    void *storage, const int64_t parameters[], const uint8_t strings[],	\
+    uint32_t end)							\
 {									\
-	configure(state, parameters, strings, end, data);		\
+	(void)ready;							\
+	(void)storage;							\
+	(void)strings;							\
+	configure(state, parameters, end, data);			\
 }
 SMLM_RP2_I2C_PAIRS(CONFIGURE)

@@ -108,11 +108,14 @@ static_assert(MOST(key) <= sizeof(stated.key) &&
     MOST(name) <= sizeof(stated.name));
 
 void
-smlm_bluetooth_advertisement_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_bluetooth_advertisement_configure(void *state, smlm_ready_t *ready,
+    void *storage, const int64_t parameters[], const uint8_t strings[],
+    uint32_t end)
 {
 	smlm_advertisement_lines_t *lines = &stated.lines;
 
+	(void)ready;
+	(void)storage;
 	(void)state;
 	(void)end;
 	lines->data_bytes = (uint32_t)parameters[ADVERTISEMENT(bytes)];
@@ -192,11 +195,14 @@ static_assert(SMLM_KINDS_GREATEST_Bluetooth_characteristic_description <=
     SMLM_BLUETOOTH_DESCRIPTION_BYTES);
 
 void
-smlm_bluetooth_characteristic_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_bluetooth_characteristic_configure(void *state, smlm_ready_t *ready,
+    void *storage, const int64_t parameters[], const uint8_t strings[],
+    uint32_t end)
 {
 	smlm_bluetooth_characteristic_t *c = state;
 
+	(void)ready;
+	(void)storage;
 	(void)end;
 	smlm_characteristic_configure(&c->store,
 	    &smlm_bluetooth_written[c - smlm_bluetooth_characteristics],

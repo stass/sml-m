@@ -100,7 +100,7 @@ bind_advertisement(void)
 		[SMLM_KINDS_PARAMETER_Bluetooth_advertisement_key] = sizeof(key),
 	};
 
-	advertisement.configure(advertisement.state, parameters, key,
+	advertisement.configure(advertisement.state, NULL, NULL, parameters, key,
 	    advertisement.ends[0]);
 }
 
@@ -127,8 +127,8 @@ bind_full_table(void)
 		strings[1] = strings[SMLM_BLUETOOTH_IDENTIFIER_BYTES + 1] =
 		    (uint8_t)i;
 		characteristic.configure((uint8_t *)characteristic.state +
-		    i * characteristic.place_bytes, parameters, strings,
-		    characteristic.ends[0]);
+		    i * characteristic.place_bytes, NULL, NULL, parameters,
+		    strings, characteristic.ends[0]);
 	}
 }
 
@@ -180,7 +180,7 @@ test_advertises(void)
 	    !smlm_zephyr_test_threads(with_radio, LENGTH(with_radio)) ||
 	    !advertise() || !wait_until(is_taken, "data"))
 		return (false);
-	advertisement.reset(advertisement.state);
+	advertisement.reset(advertisement.state, advertisement.ends[0]);
 	return (wait_until(is_taken, "a reset"));
 }
 

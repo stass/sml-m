@@ -81,14 +81,15 @@ operate(void *state, uint32_t a, uint32_t b, uint32_t c)
 }
 
 static void
-reset(void *state)
+reset(void *state, uint32_t end SMLM_UNUSED)
 {
 	((place_t *)state)->resets++;
 }
 
 static void
-configure_pin(void *state, const int64_t values[],
-    const uint8_t strings[], uint32_t end)
+configure_pin(void *state, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[], const uint8_t strings[],
+    uint32_t end)
 {
 	place_t *p = state;
 
@@ -99,13 +100,13 @@ configure_pin(void *state, const int64_t values[],
 }
 
 static void
-configure_part(void *state, const int64_t values[],
-    const uint8_t strings[], uint32_t end)
+configure_part(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end)
 {
 	place_t *p = state;
 
 	(void)strings;
-	configure_pin(state, values, strings, end);
+	configure_pin(state, ready, storage, values, strings, end);
 	p->first = values[0];
 	p->second = values[1];
 }

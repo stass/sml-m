@@ -872,7 +872,8 @@ bind_advertisement(const smlm_advertisement_lines_t *lines)
 			memcpy(&strings[at], row[i].bytes, row[i].count);
 		at += row[i].count;
 	}
-	entry.configure(entry.state, parameters, strings, entry.ends[0]);
+	entry.configure(entry.state, NULL, NULL, parameters, strings,
+	    entry.ends[0]);
 	memset(strings, 0xEE, sizeof(strings));
 }
 
@@ -931,8 +932,8 @@ unbind_characteristics(void)
 void
 bind_characteristic(const int64_t parameters[], const uint8_t strings[])
 {
-	characteristic_entry.configure(state_of(places++), parameters, strings,
-	    characteristic_entry.ends[0]);
+	characteristic_entry.configure(state_of(places++), NULL, NULL,
+	    parameters, strings, characteristic_entry.ends[0]);
 }
 
 void
@@ -979,7 +980,7 @@ program_counts(uint32_t place)
 void
 program_ends(uint32_t place)
 {
-	characteristic_entry.reset(state_of(place));
+	characteristic_entry.reset(state_of(place), 1);
 }
 
 /* ---- the cases ---- */

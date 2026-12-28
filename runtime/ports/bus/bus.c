@@ -51,8 +51,8 @@ join(smlm_bus_client_t *c)
 
 	while (*at != NULL) {
 #ifdef SMLM_BUS_SEED_LOWEST_FIRST
-		/* Seeded fault: ahead of all that wait at higher places. */
-		if (!at_hardware(*at) && *at > c)
+		/* Seeded fault: ahead of all that wait for higher parts. */
+		if (!at_hardware(*at) && (*at)->part > c->part)
 			break;
 #endif
 		at = &(*at)->next;
@@ -217,12 +217,13 @@ smlm_bus_taken(void *state, uint32_t count)
 }
 
 void
-smlm_bus_reset(void *state)
+smlm_bus_reset(void *state, uint32_t end)
 {
 	smlm_bus_client_t *c = state;
 	const uint32_t before = lock(c->bus);
 	const bool running = c->state == SMLM_BUS_RUNNING;
 
+	(void)end;
 #ifndef SMLM_BUS_SEED_SPAN_OVER_RESET
 	/* Left out by a seeded fault: what a holder is lent when it ends. */
 	c->lent = false;
@@ -308,6 +309,11 @@ smlm_bus_report(smlm_bus_t *bus, uint32_t error, uint32_t count,
 	expire(bus, now);
 	give_turn(bus, now);
 	set_alarm(bus);
+#ifdef SMLM_BUS_SEED_KEPT_BEHIND_REPORT
+	/* Seeded fault: the bus knows a client whose storage may be gone. */
+	if (bus->first == NULL)
+		bus->first = c;
+#endif
 	unlock(bus, before);
 }
 

@@ -87,7 +87,7 @@ signaled(const smlm_i2c_t *b, uint32_t part)
 static void
 reset(const smlm_i2c_t *b, uint32_t part)
 {
-	b->device->reset(state_of(b, part));
+	b->device->reset(state_of(b, part), 1);
 }
 
 /* What an opening answers: 0 where it lends. */

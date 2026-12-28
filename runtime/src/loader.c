@@ -50,6 +50,7 @@
  */
 
 #include <stdbool.h>
+#include <stdckdint.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -68,22 +69,23 @@
 #include "spawns.h"
 
 /*
- * What admission reads, and the layout of the app's processes: tables, the
- * bytes of the NORMAL block before them; slots, how many slots its classes
- * have, started, how many of them start, services, how many of its classes
- * have one, timers, how many timer entries its slots have, and started_timers,
- * how many of those the started ones have; heap, the heap of each slot of a
- * class that shares one; and end, the bytes of the grant they end at, as
- * reserved.  app is the figures that the
- * plan judged, needs_at where the kinds of the classes' needs lie among the
- * tables, with the addresses of the rows of these behind them (rows_of()), and
- * binding what binds the needs to devices.
+ * What admission reads, and the layout of the app's processes: slots, how many
+ * slots its classes have, started, how many of them start, services, how many of
+ * its classes have one, timers, how many timer entries its slots have, and
+ * started_timers, how many of those the started ones have; heap, the heap of each
+ * slot of a class that shares one; end, the bytes of the grant they end at, as
+ * reserved; app, the figures that the plan judged; and binding, what binds the needs
+ * to devices.
  */
 typedef struct load {
 	/* The start map and the needs are lent once the blocks are granted. */
 	smlm_sections_t		 sections;
 	/* The bytes of working memory asked of the engine for admission. */
 	size_t			 scratch;
+	/*
+	 * The bytes of the NORMAL block before the processes' tables: with the
+	 * storage of the devices' places from add_storage() on.
+	 */
 	size_t			 tables;
 	uint32_t		 slots;
 	uint32_t		 started;
@@ -103,6 +105,10 @@ typedef struct load {
 	uint32_t		 registrations;
 	uint32_t		 heap;
 	smlm_app_figures_t	 app;
+	/*
+	 * Where the kinds of the classes' needs lie in the NORMAL block, then the
+	 * addresses of their rows (rows_of()) and the storage (storage_at()).
+	 */
 	size_t			 needs_at;
 	smlm_binding_load_t	 binding;
 	smlm_app_layout_t	 end;
@@ -132,6 +138,7 @@ typedef struct placed {
 
 static smlm_err	admit_into(void *ctx, const smlm_grant_t *grant,
     smlm_admitted_t *out);
+static bool	add_storage(load_t *load);
 static bool	place(const load_t *load, uint32_t index,
     smlm_app_layout_t *l, placed_t *out);
 static uint32_t	started_slots(const smlm_class_t *c);
@@ -160,11 +167,12 @@ static smlm_err	judge_image(const smlm_engine_t *e, const smlm_image_t *image,
 static const smlm_kind_t **needs_of(const load_t *load,
     const smlm_grant_t *grant);
 static smlm_held_t **rows_of(const load_t *load, const smlm_grant_t *grant);
+static size_t	storage_at(const load_t *load);
 static smlm_err	plan(load_t *load);
 static bool	lay_out(load_t *load, uint32_t heap, smlm_demand_t *demand);
 static bool	fits(const smlm_engine_t *e, load_t *load, uint32_t heap,
     smlm_demand_t *demand);
-static bool	settle(const smlm_engine_t *e, load_t *load,
+static bool	settle_layout(const smlm_engine_t *e, load_t *load,
     smlm_demand_t *demand);
 static bool	sound(const smlm_restart_t *stated);
 static bool	restarts_app(const smlm_restart_t *stated);
@@ -217,11 +225,20 @@ rows_of(const load_t *load, const smlm_grant_t *grant)
 	return ((void *)(needs_of(load, grant) + smlm_class_needs(&load->app)));
 }
 
+/* Where the storage of the devices' places begins in the NORMAL block. */
+static size_t
+storage_at(const load_t *load)
+{
+	return (round_up(load->needs_at + smlm_class_needs(&load->app) *
+	    (sizeof(smlm_kind_t *) + sizeof(smlm_held_t *))));
+}
+
 /*
  * Admits the code into the blocks of the grant: the admitted code, the
  * start map of its constants and the kinds of its needs in the NORMAL block,
  * and the instruction-start
- * map in the working memory; then starts the app's processes in their blocks.
+ * map in the working memory; then gives the devices' places their storage and
+ * starts the app's processes in their blocks.
  */
 static smlm_err
 admit_into(void *ctx, const smlm_grant_t *grant, smlm_admitted_t *out)
@@ -250,6 +267,9 @@ admit_into(void *ctx, const smlm_grant_t *grant, smlm_admitted_t *out)
 			return (SMLM_ERR_IMAGE);
 #endif
 		out->held = &load->binding;
+		smlm_places_store(&load->binding,
+		    (uint8_t *)grant->normal + storage_at(load),
+		    (uint8_t *)grant->normal + load->tables);
 		return (start_processes(load, grant, out));
 	case SMLM_REFUSED:
 		return (SMLM_ERR_IMAGE);
@@ -829,18 +849,14 @@ plan(load_t *load)
 	 * constant section below 2^31 bytes, and zero for a section too large
 	 * to admit.
 	 */
-	load->tables = round_up(sizeof(smlm_code_storage_t)) +
+	load->needs_at = round_up(round_up(sizeof(smlm_code_storage_t)) +
 	    smlm_admission_start_words(sections->constants_bytes) *
-	    sizeof(uint32_t);
+	    sizeof(uint32_t));
+	/* At most 2^24 needs. */
+	load->tables = storage_at(load);
 	load->scratch = smlm_admission_scratch_bytes(sections);
 	if (sections->class_count == 0)
 		return (SMLM_OK);
-	if (smlm_class_needs(&load->app) != 0) {
-		load->needs_at = round_up(load->tables);
-		/* At most 2^24 needs. */
-		load->tables = load->needs_at + smlm_class_needs(&load->app) *
-		    (sizeof(smlm_kind_t *) + sizeof(smlm_held_t *));
-	}
 	/* Fewer than 2^16 classes of fewer than 2^16 slots: below 2^32. */
 	for (uint32_t i = 0; i < sections->class_count; i++) {
 		c = smlm_class_at(sections, i);
@@ -890,6 +906,19 @@ plan(load_t *load)
 		return (SMLM_ERR_MEMORY);
 	load->restart_bytes = (size_t)restart_bytes;
 	return (SMLM_OK);
+}
+
+/*
+ * Adds the storage of the places of the load's devices, all bound, to its tables;
+ * false where no arena could hold it.
+ */
+static bool
+add_storage(load_t *load)
+{
+	size_t places;
+
+	return (smlm_places_size(&load->binding, &places) &&
+	    !ckd_add(&load->tables, load->tables, places));
 }
 
 /*
@@ -947,7 +976,7 @@ fits(const smlm_engine_t *e, load_t *load, uint32_t heap,
  * shares.
  */
 static bool
-settle(const smlm_engine_t *e, load_t *load, smlm_demand_t *demand)
+settle_layout(const smlm_engine_t *e, load_t *load, smlm_demand_t *demand)
 {
 #ifndef SMLM_LOADER_SEED_NO_LEAST_HEAP
 	uint32_t held = load->app.least_heap_bytes;
@@ -1037,9 +1066,17 @@ judge_image(const smlm_engine_t *e, const smlm_image_t *image, load_t *load,
 		err = bind_needs(load, refusal);
 	if (err == SMLM_OK)
 		err = check_units(load, refusal);
-	demand->rows = smlm_binding_load_bytes(&load->binding);
-	if (err == SMLM_OK && !settle(e, load, demand))
+	demand->rows = smlm_rows_bytes(&load->binding);
+#ifndef SMLM_LOADER_SEED_PLACES_LEFT_OUT
+	if (err == SMLM_OK &&
+	    !(add_storage(load) && settle_layout(e, load, demand)))
 		err = SMLM_ERR_MEMORY;
+#else
+	/* Seeded fault: a heap is chosen as if the devices had no places. */
+	if (err == SMLM_OK && !(settle_layout(e, load, demand) &&
+	    add_storage(load) && lay_out(load, load->heap, demand)))
+		err = SMLM_ERR_MEMORY;
+#endif
 #ifdef SMLM_LOADER_SEED_SHARE_READ_AGAIN
 	/* Seeded fault: the processes are started at the share. */
 	load->heap = load->app.shared_heap_bytes;
@@ -1051,7 +1088,7 @@ smlm_err
 smlm_load(smlm_engine_t *e, const smlm_image_t *image,
     const smlm_policy_t *policy, smlm_app_id_t *out)
 {
-	const smlm_policy_t nothing = { .binding_count = 0 };
+	static const smlm_policy_t nothing = { .binding_count = 0 };
 	smlm_device_refusal_t refusal = { .rule = SMLM_RULE_NONE };
 	load_t load = { .binding = { .engine = e,
 	    .policy = policy != NULL ? policy : &nothing } };

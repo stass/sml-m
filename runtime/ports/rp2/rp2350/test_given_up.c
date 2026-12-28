@@ -90,7 +90,7 @@ begin_engine(void)
 
 	if (smlm_rp2_init(&engine, &config) != SMLM_OK)
 		return (false);
-	smlm_color_led_configure(table[0].state, parameters, NULL,
+	smlm_color_led_configure(table[0].state, NULL, NULL, parameters, NULL,
 	    SMLM_KINDS_END_ColorLed_strip_off);
 	return (show_corner());
 }
@@ -99,7 +99,8 @@ begin_engine(void)
 static void
 give_up(void)
 {
-	smlm_color_led_reset(table[0].state);
+	smlm_color_led_reset(table[0].state,
+	    SMLM_KINDS_END_ColorLed_strip_off);
 	smlm_rp2_quiesce();
 }
 

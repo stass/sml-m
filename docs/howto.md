@@ -4257,8 +4257,9 @@ Run from repo root.
   `test_kind.ml`. Another kind of the Basis's own: `basis = true` + a file of `basis/`,
   its bindings in `test_basis.ml` + `smlnj/classification` (as `added`: SML/NJ does
   not load that file), its hidden names in `test_devices.ml`.
-  The desk's table (`posix/board_desk.c`) has `TEMPERATURE` + `BLUETOOTH` (both kinds,
-  one unit w/o a pin): the thermometer = the generated fake, which a test scripts;
+  The desk's table (`posix/board_desk.c`) has `TEMPERATURE`, `NEOPIXEL` (a strip) +
+  `BLUETOOTH` (both kinds, one unit), all w/o a pin: the thermometer + the strip = the generated
+  fake, which a test scripts, the strip's in the storage of its place;
   `BLUETOOTH` = the store + the advertised data of `ports/bluetooth/`, no script: a test
   plays the phone + the radio (`posix/desk.h`; `runtime/test/desk.c`). Who links the table
   links these (`smlm_desk_devices`, `runtime/test/CMakeLists.txt`). An entry of either kind on
@@ -4294,8 +4295,8 @@ Run from repo root.
   Traps: a device's state is `void *`, so not const (-Wcast-qual; a strip's place, which
   nobody writes, goes through `uintptr_t` and lies in flash); end policies
   count from 1 (`SMLM_KINDS_END_*`): a zeroed `smlm_binding_t` or request states
-  none = refused; an entry of several places needs `place_bytes`, or its places
-  share one state; a direct
+  none = refused; an entry of several places needs `storage` (or `place_bytes`, where the
+  driver declares its places), or its places share one state; a direct
   `device->reset` in a firmware is one more indirect call for the bound.
 * **A bus shared by its clients** (design 13's transaction unit):
   `ports/bus/bus.{h,c}`, one for every port + bus. A bus driver = `smlm_bus_driver_t`:
@@ -4468,12 +4469,18 @@ Run from repo root.
   through the apps' reservations, + the judgment; `loader.c` `bind_needs` asks need by
   need): a row's room = `smlm_engine_lend` (front of what NORMAL has left, no mark moves;
   `smlm_engine_load` keeps it, traps unless `demand.rows` = all that was lent;
-  `smlm_engine_refused` ends the lending), its bytes = `smlm_binding_bytes(entry, values)`, which a host that
-  sizes `normal_bytes` adds to `smlm_load_demand`; `slot->held[word]` = a table of row addresses among the app's tables, as rows differ
+  `smlm_engine_refused` ends the lending); `smlm_binding_bytes(entry, values)` = row + the place's
+  storage (`smlm_place_bytes`), which a host that sizes `normal_bytes` adds to `smlm_load_demand`; `slot->held[word]` = a table of row addresses among the app's tables, as rows differ
   in size. Refused for a row = `SMLM_ERR_MEMORY` + `SMLM_RULE_ROW_FINDS_NO_ROOM`. Policy's binding, else
   the image's request where `smlm_policy_t.entries` lets it (`SMLM_EVERY_ENTRY`
   = the ready-made firmware's). Refusal = `smlm_health`'s `refusal`; its line =
   `smlm_refusal_put` (`refusal_text.c`, the one escape of an image's names).
+  **A place's storage**: the entry states it (`.storage = { .fixed, .each, .counted }`,
+  `counted` = the parameter's place in its kind; beside `place_bytes` = refused), `loader.c`
+  `add_storage` adds it behind the app's tables, `smlm_places_store` hands it out; the driver gets it
+  zeroed at `configure(state, ready, storage, ...)` and as `state` in every other call, `reset(state,
+  end)` too. A fake plays in it (`smlm_fake_configure` copies the entry's there). Tests + seeds
+  `runtime/test/test_places.c`; a room behind its ended holder = `test_scoped_ends.c`.
   Tests `runtime/test/test_requests.c`. A request written for a test: C
   `smlm_sample_need_t.asked`; SM `[devices]` in the project file (`make
   app-images`: `arm-m/blink_asked.rb` builds `device_apps/blink.sml` once per

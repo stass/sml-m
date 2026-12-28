@@ -176,12 +176,14 @@ strip_length(void *state, uint32_t first, uint32_t second, uint32_t third)
  * through a reset of the chip kept their light.
  */
 void
-smlm_color_led_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_color_led_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	const smlm_color_led_strip_t *const strip = state;
 	smlm_color_led_generator_t *const g = strip->generator;
 
+	(void)ready;
+	(void)storage;
 	(void)strings;
 	g->pin = strip->pin;
 	g->pixels = (uint32_t)
@@ -195,10 +197,11 @@ smlm_color_led_configure(void *state, const int64_t parameters[],
 }
 
 void
-smlm_color_led_reset(void *state)
+smlm_color_led_reset(void *state, uint32_t end)
 {
 	smlm_color_led_generator_t *const g = generator_of(state);
 
+	(void)end;
 	atomic_store(&g->ending, 1);
 	/* The report may have settled it between the two words. */
 	if (atomic_load(&g->frame) == PROGRAMS && atomic_load(&g->ending) != 0)

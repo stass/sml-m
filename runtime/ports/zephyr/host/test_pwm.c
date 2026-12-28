@@ -301,7 +301,7 @@ entry(uint32_t kind, const char *name, uint32_t end)
 	while (device->kind != &smlm_kinds_table[kind] ||
 	    strcmp(device->name, name) != 0)
 		CHECK(++device < smlm_board.devices + smlm_board.device_count);
-	device->configure(device->state, NULL, NULL, end);
+	device->configure(device->state, NULL, NULL, NULL, NULL, end);
 	return (device);
 }
 
@@ -395,7 +395,7 @@ test_range(void)
 	CHECK(unit->count == 10);
 	for (uint32_t i = 0; i < 10; i++)
 		CHECK(ended(unit, i, 16000, 4000));
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 }
 
 /* A new high time, 0 and the whole period among them, keeps the beat. */
@@ -420,7 +420,7 @@ test_high(void)
 	CHECK(ended(unit, 0, 16000, 8000));
 	for (uint32_t i = 0; i < ARRAY_SIZE(high); i++)
 		CHECK(ended(unit, i + 1, 16000, high[i] / 1000 * 16));
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 }
 
 /*
@@ -452,7 +452,7 @@ test_period(void)
 		CHECK(unit->count > 1);
 		CHECK(unit->began - (unit->count - 1) * 32000 - asked <=
 		    320000 / 8 * 9 + 4 * STEPS_A_TICK);
-		led->reset(led->state);
+		led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 		(void)rest(0);
 	}
 }
@@ -474,14 +474,14 @@ test_overtaken(void)
 		if (i < ARRAY_SIZE(high))
 			CHECK(set(led, SMLM_ZEPHYR_PWM_GREATEST_NS, high[i]) == 0);
 		else
-			led->reset(led->state);
+			led->reset(led->state, SMLM_KINDS_END_Pwm_output_high);
 		overtakes = false;
 		for (uint32_t k = 0; k < 20; k++) {
 			CHECK(set(led, (3 + k % 2) * MS, 2 * MS) == 0);
 			pass(20 * MS);
 			units[0].count = 0;
 		}
-		led->configure(led->state, NULL, NULL,
+		led->configure(led->state, NULL, NULL, NULL, NULL,
 		    SMLM_KINDS_END_Pwm_output_high);
 	}
 }
@@ -501,7 +501,7 @@ test_ends(void)
 			pass(3 * MS);
 			if (due != 0)
 				CHECK(set(led, 3 * MS, 1 * MS) == 0);
-			led->reset(led->state);
+			led->reset(led->state, end + 1);
 			pass(20 * MS);
 			last = unit->count - 1;
 			CHECK(ended(unit, 1, 32000, 8000));
@@ -530,7 +530,7 @@ test_level(void)
 	unit_t *unit;
 
 	CHECK(set(led, SMLM_ZEPHYR_PWM_GREATEST_NS, 100 * MS) == 0);
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 	led = entry(SMLM_KINDS_KIND_Pin_output, FIRST,
 	    SMLM_KINDS_END_Pin_output_release);
 	unit = rest(0);
@@ -545,7 +545,7 @@ test_level(void)
 	CHECK(!unit->runs);
 	for (uint32_t i = 0; i < unit->count; i++)
 		CHECK(unit->highs[i] == unit->periods[i]);
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pin_output_release);
 }
 
 /* What a set costs: a call of Zephyr's driver, and one for a second channel. */
@@ -561,7 +561,7 @@ test_calls(void)
 	CHECK(set(led, 1 * MS, 500 * US) == 0);
 	CHECK(set(led, 1 * MS, 1 * MS) == 0);
 	CHECK(calls == (SMLM_FAKE_IDLE_LEVEL ? 2 : 4));
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 }
 
 /*
@@ -586,13 +586,14 @@ test_stop(void)
 			pass(12 * MS);
 		}
 		if (state == STOPPING)
-			led->reset(led->state);
+			led->reset(led->state,
+			    SMLM_KINDS_END_Pwm_output_release);
 		smlm_zephyr_pwm_set(0, 1, 0, SMLM_TEST_LIT_LOW);
 		CHECK(unit->stops && unit->needed == 0);
 		pass(5 * MS);
 		CHECK(!unit->runs && unit->at_rest == SMLM_TEST_LIT_LOW);
 		/* The port, which knows nothing of it, is made to forget its wave. */
-		led->reset(led->state);
+		led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 	}
 }
 

@@ -532,8 +532,8 @@ smlm_port_test_run(void)
 	ok = rise(I2C_DATA, "the data line rises in");
 	ok = rise(I2C_CLOCK, "the clock line rises in") && ok;
 	for (uint32_t i = 0; i < PARTS; i++)
-		smlm_rp2_i2c_configure_4(&smlm_rp2_i2c_parts[i], addresses[i],
-		    NULL, 0);
+		smlm_rp2_i2c_configure_4(&smlm_rp2_i2c_parts[i], NULL,
+		    NULL, addresses[i], NULL, 0);
 	/* Each measured, whatever the one before says. */
 	ok = nobody() && ok;
 	ok = somebody() && ok;

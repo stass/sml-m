@@ -92,34 +92,35 @@ operate(void *state, uint32_t a SMLM_UNUSED, uint32_t b SMLM_UNUSED,
 }
 
 static void
-reset(void *state)
+reset(void *state, uint32_t end SMLM_UNUSED)
 {
 	((place_t *)state)->resets++;
 }
 
 static void
-configure(void *state, const int64_t values[] SMLM_UNUSED,
+configure(void *state, smlm_ready_t *ready SMLM_UNUSED,
+    void *storage SMLM_UNUSED, const int64_t values[] SMLM_UNUSED,
     const uint8_t strings[] SMLM_UNUSED, uint32_t end SMLM_UNUSED)
 {
 	((place_t *)state)->configured++;
 }
 
 static void
-configure_part(void *state, const int64_t values[], const uint8_t strings[],
-    uint32_t end)
+configure_part(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end)
 {
 	place_t *p = state;
 
-	configure(state, values, strings, end);
+	configure(state, ready, storage, values, strings, end);
 	memcpy(p->values, values, sizeof(p->values));
 	memcpy(p->strings, strings, (size_t)(values[TAG] + values[NOTE]));
 }
 
 static void
-configure_pair(void *state, const int64_t values[], const uint8_t strings[],
-    uint32_t end)
+configure_pair(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t values[], const uint8_t strings[], uint32_t end)
 {
-	configure(state, values, strings, end);
+	configure(state, ready, storage, values, strings, end);
 	memcpy(((place_t *)state)->values, values, 2 * sizeof(values[0]));
 }
 

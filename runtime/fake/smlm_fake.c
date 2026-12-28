@@ -107,25 +107,30 @@ smlm_fake_discard(void *state)
 }
 
 void
-smlm_fake_reset(void *state)
+smlm_fake_reset(void *state, uint32_t end)
 {
 	smlm_fake_t *fake = state;
 	const smlm_fake_event_t event = { .fake = fake,
 	    .operation = SMLM_FAKE_RESET };
 
+	(void)end;
 	fake->lends = 0;
 	fake->lent = (smlm_lent_t){ .length = 0 };
 	tell(fake, &event);
 }
 
 void
-smlm_fake_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_fake_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	const smlm_fake_event_t event = { .fake = state,
+	smlm_fake_t *const fake = storage != NULL ? storage : state;
+	const smlm_fake_event_t event = { .fake = fake,
 	    .operation = SMLM_FAKE_CONFIGURE, .arguments = { end } };
 
+	if (storage != NULL)
+		*fake = *(const smlm_fake_t *)state;
+	(void)ready;
 	(void)parameters;
 	(void)strings;
-	tell(state, &event);
+	tell(fake, &event);
 }

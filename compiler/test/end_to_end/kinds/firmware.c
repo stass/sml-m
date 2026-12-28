@@ -164,7 +164,7 @@ test_fake(void)
 
 	REQUIRE(low(&fake, 0, 0, 0) == 0 && fake.taken == 0);
 	REQUIRE(read(&fake, 9, 8, 7) == UINT64_C(0x500000001));
-	smlm_fake_reset(&fake);
+	smlm_fake_reset(&fake, 1);
 	REQUIRE(low(&fake, 0, 0, 0) == 0 && fake.taken == 2);
 	REQUIRE(fake.strays == 1 && seen.count == 4);
 	REQUIRE(seen.events[0].stray == 1 && seen.events[1].stray == 0);
@@ -217,7 +217,7 @@ test_fake_lends(void)
 	REQUIRE(fake.lends == 0 && fake.strays == 2);
 	fake.taken = 1;
 	REQUIRE(fill->open(&fake, 0, 0, 0, &lent) == 0 && fake.lends == 1);
-	smlm_fake_reset(&fake);
+	smlm_fake_reset(&fake, 1);
 	fill->close(&fake, 1);
 	REQUIRE(fake.lends == 0 && fake.strays == 3);
 	/* A stray take finds nothing, and no end of the stream. */

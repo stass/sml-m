@@ -184,16 +184,21 @@ set(uint32_t of, int32_t period, int32_t high)
 	return ((uint32_t)set_wave(of, period, high) == 0);
 }
 
+/* The end policy of the output that was begun last. */
+static uint32_t ending;
+
 static void
 begin(uint32_t of, uint32_t end)
 {
-	smlm_pwm_configure(smlm_board.devices[of].state, NULL, NULL, end);
+	ending = end;
+	smlm_pwm_configure(smlm_board.devices[of].state, NULL, NULL, NULL, NULL,
+	    end);
 }
 
 static void
 finish(uint32_t of)
 {
-	smlm_pwm_reset(smlm_board.devices[of].state);
+	smlm_pwm_reset(smlm_board.devices[of].state, ending);
 }
 
 static bool

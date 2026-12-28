@@ -146,19 +146,22 @@ write_discard(void *state)
 }
 
 static void
-characteristic_reset(void *state)
+characteristic_reset(void *state, uint32_t end)
 {
 	runner_characteristic_t *c = state;
 
-	smlm_characteristic_reset(&c->kept);
+	(void)end;
+	smlm_characteristic_reset(&c->kept, 1);
 }
 
 static void
-characteristic_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+characteristic_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	runner_characteristic_t *c = state;
 
+	(void)ready;
+	(void)storage;
 	(void)end;
 	smlm_characteristic_configure(&c->kept,
 	    &written[c - runner_characteristics], parameters, strings);
@@ -199,20 +202,23 @@ advertise_discard(void *state)
 }
 
 static void
-advertisement_reset(void *state)
+advertisement_reset(void *state, uint32_t end)
 {
 	runner_advertisement_t *a = state;
 
-	smlm_advertisement_reset(&a->kept);
+	(void)end;
+	smlm_advertisement_reset(&a->kept, 1);
 }
 
 /* No packet is made here, so of the lines the greatest count of data is enough. */
 static void
-advertisement_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+advertisement_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	runner_advertisement_t *a = state;
 
+	(void)ready;
+	(void)storage;
 	(void)strings;
 	(void)end;
 	a->lines.data_bytes = (uint32_t)

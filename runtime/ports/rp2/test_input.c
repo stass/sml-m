@@ -52,8 +52,8 @@ configure(uint32_t pin, uint32_t pull)
 {
 	const int64_t parameters[] = { pull };
 
-	smlm_input_configure(&smlm_input_ready[pin], parameters, NULL,
-	    SMLM_KINDS_END_Pin_input_release);
+	smlm_input_configure(&smlm_input_ready[pin], NULL, NULL, parameters,
+	    NULL, SMLM_KINDS_END_Pin_input_release);
 	/* A pad with nothing but its pull has its level then. */
 	(void)smlm_rp2_pin_levels();
 	(void)smlm_rp2_pin_levels();
@@ -108,8 +108,10 @@ pulls(void)
 	configure(BOOT, SMLM_KINDS_WORD_Pin_input_pull_up);
 	if (!read_pin(BOOT))
 		return (fail("the BOOT button is down", BOOT));
-	smlm_input_reset(&smlm_input_ready[BOOT]);
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BOOT],
+	    SMLM_KINDS_END_Pin_input_release);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 	return (true);
 }
 
@@ -196,7 +198,8 @@ signals(void)
 	drive(true);
 	if (asked() || !read_pin(BUTTON))
 		return (fail("the last level is not told", 0));
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 	if (asked())
 		return (fail("asked after the end", 0));
 	return (true);
@@ -223,7 +226,8 @@ costs(void)
 	}
 	systick_hw->csr = 0;
 	smlm_port_test_value(CASE, "a read, cycles", most);
-	smlm_input_reset(&smlm_input_ready[BUTTON]);
+	smlm_input_reset(&smlm_input_ready[BUTTON],
+	    SMLM_KINDS_END_Pin_input_release);
 	return (most <= READ_CYCLES || fail("a read takes, cycles", most));
 }
 

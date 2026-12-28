@@ -70,7 +70,7 @@ led1(uint32_t kind, uint32_t end)
 	while (device->kind != &smlm_kinds_table[kind] ||
 	    device->name[0] != 'L' || device->name[3] != '1')
 		device++;
-	device->configure(device->state, NULL, NULL, end);
+	device->configure(device->state, NULL, NULL, NULL, NULL, end);
 	return (device);
 }
 
@@ -198,7 +198,7 @@ test_waves(void)
 		smlm_port_test_value(waves[i].name, "high time found, steps",
 		    stretch(&found, 0));
 	}
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 	settle(300 * US);
 	return (!smlm_zephyr_pad_high() ||
 	    smlm_port_test_fail("waves", "high after the release", 0));
@@ -259,7 +259,7 @@ test_high(void)
 			return (smlm_port_test_fail(name, "a period, steps",
 			    found.edges[i + 2] - found.edges[i]));
 	}
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 	smlm_port_test_value(name, "pulses", found.count / 2);
 	smlm_port_test_value(name, "high times shown in turn", shown + 1);
 	return (shown + 1 == SETS ||
@@ -331,7 +331,7 @@ test_period(void)
 		if (low * 100 / (old[0] * STEPS_A_US) > over && old[0] >= 1000)
 			over = low * 100 / (old[0] * STEPS_A_US);
 	}
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 	settle(50000);
 	smlm_port_test_value(name, "pulses", pulses);
 	smlm_port_test_value(name,
@@ -374,7 +374,7 @@ test_beat(void)
 			return (smlm_port_test_fail(name, "off the beat, steps",
 			    rest));
 	}
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pwm_output_release);
 	settle(2 * PERIOD_US);
 	return (true);
 }
@@ -398,7 +398,7 @@ test_levels(void)
 			return (smlm_port_test_fail(name, "not the level", i));
 	}
 	record = smlm_zephyr_pad_unwatch();
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pin_output_release);
 	if (record.lost)
 		return (smlm_port_test_fail(name, "an edge lost, after",
 		    record.count));
@@ -423,7 +423,7 @@ test_ends(void)
 		(void)set(led, 1 * MS, 250 * US);
 		smlm_zephyr_pad_watch();
 		settle(8100);
-		led->reset(led->state);
+		led->reset(led->state, end);
 		settle(4000);
 		if (!stretches_of(name, &found) || !one_wave(name, &found, wave))
 			return (false);

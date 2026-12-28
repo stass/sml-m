@@ -460,16 +460,17 @@ contact_of(const char *name)
 static void
 test_output(const smlm_device_t *entry, uint32_t pad)
 {
-	entry->configure(entry->state, NULL, NULL, SMLM_KINDS_END_Pin_output_low);
+	entry->configure(entry->state, NULL, NULL, NULL, NULL,
+	    SMLM_KINDS_END_Pin_output_low);
 	CHECK(pads[pad] == PAD_FREE);
 	(void)entry->calls[SMLM_KINDS_OPERATION_Pin_output_set](entry->state, 1,
 	    0, 0);
 	CHECK(pads[pad] == PAD_HIGH);
-	entry->reset(entry->state);
+	entry->reset(entry->state, SMLM_KINDS_END_Pin_output_low);
 	CHECK(pads[pad] == PAD_LOW);
-	entry->configure(entry->state, NULL, NULL,
+	entry->configure(entry->state, NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Pin_output_release);
-	entry->reset(entry->state);
+	entry->reset(entry->state, SMLM_KINDS_END_Pin_output_release);
 	CHECK(pads[pad] == PAD_FREE);
 }
 
@@ -507,11 +508,11 @@ test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
 	    SMLM_KINDS_LEAST_I2c_device_address));
 	CHECK(entry->admits[0].greatest == (inside ? 0x1F :
 	    SMLM_KINDS_GREATEST_I2c_device_address));
-	entry->configure(entry->state, address, NULL,
+	entry->configure(entry->state, NULL, NULL, address, NULL,
 	    SMLM_KINDS_END_I2c_device_cancel);
 	CHECK(claimed[bus].data == unit->pins[0] &&
 	    claimed[bus].clock == unit->pins[1]);
-	entry->reset(entry->state);
+	entry->reset(entry->state, SMLM_KINDS_END_I2c_device_cancel);
 	CHECK(smlm_zephyr_i2c_quiet());
 }
 

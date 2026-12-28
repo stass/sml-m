@@ -143,5 +143,5 @@ smlm_characteristic_configure(smlm_characteristic_t *c, smlm_ready_t *ready,
 	};
 	__builtin_memcpy(c->first.bytes,
 	    first_value(parameters, strings), c->first.length);
-	smlm_characteristic_reset(c);
+	smlm_characteristic_reset(c, smlm_characteristic_ends[0]);
 }

@@ -218,7 +218,7 @@ happen(smlm_bus_event_t on, smlm_bus_state_t state)
 		(void)take(THIRD);
 		break;
 	case SMLM_BUS_ON_RESET:
-		smlm_bus_reset(&clients[THIRD]);
+		smlm_bus_reset(&clients[THIRD], 1);
 		break;
 	default:
 		seen.broken = true;
@@ -340,7 +340,7 @@ test_queue(smlm_unit_t *unit)
 		if (timed)
 			smlm_bus_expired(&bus, DUE);
 		else
-			smlm_bus_reset(&clients[ends]);
+			smlm_bus_reset(&clients[ends], 1);
 		SMLM_CHECK_EQ(unit, in_queue(ends), at_work);
 		SMLM_CHECK_EQ(unit, take(ends),
 		    timed ? SMLM_BUS_TIMEOUT : SMLM_BUS_EMPTY);
@@ -539,12 +539,12 @@ test_reset(smlm_unit_t *unit)
 
 	bus_open();
 	SMLM_CHECK_EQ(unit, smlm_bus_lend_room(c, 0, &lent), SMLM_BUS_LENT);
-	smlm_bus_reset(c);
+	smlm_bus_reset(c, 1);
 	SMLM_CHECK_EQ(unit, submit(SECOND, 0), SMLM_BUS_LENT);
 	SMLM_CHECK_EQ(unit, submit(FIRST, 0), SMLM_BUS_LENT);
 
-	smlm_bus_reset(c);
-	smlm_bus_reset(c);
+	smlm_bus_reset(c, 1);
+	smlm_bus_reset(c, 1);
 	SMLM_CHECK_EQ(unit, seen.aborts, 1);
 	SMLM_CHECK_EQ(unit, submit(SECOND, 0), SMLM_BUS_BUSY);
 	SMLM_CHECK_EQ(unit, seen.starts[FIRST], 0);
@@ -557,7 +557,7 @@ test_reset(smlm_unit_t *unit)
 	bus.answer_bound = BOUND / 2;
 	SMLM_CHECK_EQ(unit, submit(SECOND, 0), SMLM_BUS_LENT);
 	SMLM_CHECK(unit, seen.alarm == BOUND / 2);
-	smlm_bus_reset(c);
+	smlm_bus_reset(c, 1);
 	SMLM_CHECK(unit, seen.alarm == BOUND);
 	smlm_bus_report(&bus, 0, 0, 0);
 	SMLM_CHECK_EQ(unit, seen.starts[SECOND], 1);
@@ -566,7 +566,7 @@ test_reset(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, submit(SECOND, 0), SMLM_BUS_LENT);
 	smlm_bus_report(&bus, 0, 1, 0);
 	SMLM_CHECK_EQ(unit, smlm_bus_lend_reply(c, &lent), SMLM_BUS_LENT);
-	smlm_bus_reset(c);
+	smlm_bus_reset(c, 1);
 	SMLM_CHECK_EQ(unit, take(SECOND), SMLM_BUS_EMPTY);
 	SMLM_CHECK_EQ(unit, seen.aborts, 1);
 	SMLM_CHECK(unit, smlm_bus_quiet(&bus) && !seen.broken);

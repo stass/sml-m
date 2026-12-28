@@ -103,7 +103,7 @@ renew(void)
 	/* What the last test left is given up, and ends first. */
 	for (uint32_t part = 0; part < I2C_PARTS; part++)
 		if (smlm_rp2_i2c_parts[part].bus != NULL)
-			smlm_bus_reset(&smlm_rp2_i2c_parts[part]);
+			smlm_bus_reset(&smlm_rp2_i2c_parts[part], 1);
 	i2c_model_pass(i2c_model.now + 2 * STOP);
 	if (!i2c_model_quiet())
 		exit(EXIT_FAILURE);
@@ -113,8 +113,8 @@ renew(void)
 	for (uint32_t part = 0; part < I2C_PARTS; part++) {
 		const int64_t address[] = { part == 0 ? 0x48 : 0x19 };
 
-		smlm_rp2_i2c_configure_4(&smlm_rp2_i2c_parts[part], address,
-		    NULL, SMLM_KINDS_END_I2c_device_cancel);
+		smlm_rp2_i2c_configure_4(&smlm_rp2_i2c_parts[part], NULL,
+		    NULL, address, NULL, SMLM_KINDS_END_I2c_device_cancel);
 	}
 }
 
@@ -367,7 +367,7 @@ test_data_held(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
 		SMLM_CHECK_EQ(unit, start(1, 1, 1), 0);
 		if (gone)
-			smlm_bus_reset(&smlm_rp2_i2c_parts[0]);
+			smlm_bus_reset(&smlm_rp2_i2c_parts[0], 1);
 		i2c_model_pass(i2c_model.now + 2 * RECOVERY);
 		SMLM_CHECK_EQ(unit, i2c_model.clocks, clocks < 18 ? clocks : 18);
 		SMLM_CHECK_EQ(unit, i2c_block_high(DATA, I2C_CLOCK), true);
@@ -405,7 +405,7 @@ test_data_held_meanwhile(smlm_unit_t *unit)
 			break;
 		i2c_block_pend(DATA);
 		SMLM_CHECK_EQ(unit, answer(0, 1), EMPTY);
-		smlm_bus_reset(&smlm_rp2_i2c_parts[0]);
+		smlm_bus_reset(&smlm_rp2_i2c_parts[0], 1);
 		SMLM_CHECK_EQ(unit, start(1, 1, 1), 0);
 		i2c_model_pass(ends + RECOVERY);
 		SMLM_CHECK_EQ(unit, i2c_model.begins, 1);
@@ -488,7 +488,7 @@ test_stop_before_the_abort(smlm_unit_t *unit)
 {
 	renew();
 	SMLM_CHECK_EQ(unit, start(0, SMLM_RP2_I2C_ROOM, 0), 0);
-	smlm_bus_reset(&smlm_rp2_i2c_parts[0]);
+	smlm_bus_reset(&smlm_rp2_i2c_parts[0], 1);
 	SMLM_CHECK(unit, !i2c_model_quiet());
 	i2c_model_stop();
 	SMLM_CHECK(unit, i2c_model_quiet());

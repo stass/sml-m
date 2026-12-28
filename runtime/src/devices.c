@@ -49,6 +49,7 @@ static bool	parameters_whole(const smlm_config_t *cfg,
     const smlm_kind_t *kind);
 static bool	places_whole(const smlm_device_t *device);
 static bool	same_name(const char *a, const char *b);
+static bool	storage_whole(const smlm_device_t *device);
 static bool	unit_whole(const smlm_board_t *board, const smlm_unit_t *unit);
 
 const smlm_kind_t *
@@ -157,7 +158,7 @@ device_whole(const smlm_config_t *cfg, const smlm_device_t *device)
 		if (!asked_whole(device, i))
 			return (false);
 	return (places_whole(device) && name_whole(device->name) &&
-	    offer_whole(device));
+	    offer_whole(device) && storage_whole(device));
 }
 
 /* Whether the states of device's places are a range that an address reaches. */
@@ -170,6 +171,48 @@ places_whole(const smlm_device_t *device)
 	    (device->place_bytes == 0 ||
 	    device->state != NULL) &&
 	    !ckd_mul(&bytes, device->places, device->place_bytes));
+}
+
+/*
+ * Whether device, whose range of each parameter is whole, states storage that has
+ * a size at every value that it admits, or none.  The size grows with the count,
+ * so the greatest value decides.
+ */
+static bool
+storage_whole(const smlm_device_t *device)
+{
+	const smlm_storage_t *storage = &device->storage;
+	const smlm_kind_t *kind = device->kind;
+	const smlm_range_t *count;
+
+	if (smlm_device_stores(device) && device->place_bytes != 0)
+		return (false);
+	if (storage->each == 0)
+		return (storage->counted == 0 &&
+		    smlm_storage_bytes(storage, 0) != SIZE_MAX);
+	if (storage->counted >= kind->parameter_count ||
+	    kind->parameters[storage->counted].sort != SMLM_SORT_NUMBER)
+		return (false);
+	count = &device->admits[storage->counted];
+	return (count->least >= 0 && smlm_storage_bytes(storage,
+	    (uint32_t)count->greatest) != SIZE_MAX);
+}
+
+size_t
+smlm_storage_bytes(const smlm_storage_t *storage, uint32_t count)
+{
+	size_t bytes;
+
+#ifndef SMLM_DEVICES_SEED_SIZE_WRAPS
+	if (ckd_mul(&bytes, (size_t)storage->each, count) ||
+	    ckd_add(&bytes, bytes, storage->fixed) ||
+	    bytes > PTRDIFF_MAX - (SMLM_ARENA_ALIGN - 1))
+		return (SIZE_MAX);
+#else
+	/* Seeded fault: a size that no arena has is what is left of it. */
+	bytes = (size_t)storage->each * count + storage->fixed;
+#endif
+	return ((bytes + SMLM_ARENA_ALIGN - 1) & ~(size_t)(SMLM_ARENA_ALIGN - 1));
 }
 
 uint32_t

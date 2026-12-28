@@ -60,7 +60,8 @@ struct smlm_held {
 	/* The row behind it in the record or, while a load decides, in the load. */
 	smlm_held_t		*after;
 	const smlm_device_t	*entry;
-	void			*state;		/* of the place */
+	/* What a function of the device is handed: the storage, if it has any. */
+	void			*state;
 	smlm_ready_t		*ready;		/* null: never signals */
 	const uint8_t		*field;		/* or key; the image's */
 	/* What the driver lent at the scope's opening; stale without one. */
@@ -68,6 +69,10 @@ struct smlm_held {
 #ifdef SMLM_PEERS_SEED_LENT_COPIED
 	/* The seeded fault: the engine copies what is lent. */
 	uint8_t			 copy[16];
+#endif
+#ifdef SMLM_BOUND_SEED_SIZE_OF_IMAGE
+	/* The seeded fault: the image's values, null for policy's. */
+	const uint8_t		*asked;
 #endif
 	uint32_t		 app;		/* by its number */
 	union {
@@ -150,14 +155,32 @@ typedef struct smlm_ask {
 
 /*
  * The bytes that binding a device takes of an app's blocks, a multiple of
- * SMLM_ARENA_ALIGN: its row with the values and with the strings among them at
- * the lengths that they state.  A function of the entry and the values alone,
- * which entry admits, so a host that sizes an arena asks it too.
+ * SMLM_ARENA_ALIGN: its row, with the values and with the strings among them at
+ * the lengths that they state, and the storage of its place.  A function of the
+ * entry and the values alone, which entry admits, so a host that sizes an arena
+ * asks it too.
  */
 size_t	smlm_binding_bytes(const smlm_device_t *entry, const int64_t values[]);
 
+/* Of these the bytes of the place's storage, 0 where the entry states none. */
+size_t	smlm_place_bytes(const smlm_device_t *entry, const int64_t values[]);
+
 /* What the rows of the load take together. */
-size_t	smlm_binding_load_bytes(const smlm_binding_load_t *load);
+size_t	smlm_rows_bytes(const smlm_binding_load_t *load);
+
+/*
+ * Whether the storage of the places of the load, all of whose needs are bound,
+ * has a size together, and then that in *bytes.  It is made from the values that
+ * the rows hold.
+ */
+bool	smlm_places_size(const smlm_binding_load_t *load, size_t *bytes);
+
+/*
+ * Gives each row of the load whose place has storage its own, one after another in
+ * the order of the needs, of the smlm_places_size() bytes from storage up to end.
+ */
+void	smlm_places_store(smlm_binding_load_t *load, uint8_t *storage,
+	    const uint8_t *end);
 
 /*
  * Whether the bindings of the load's policy stand by themselves, beside what is

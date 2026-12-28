@@ -248,13 +248,14 @@ static bool
 configures_spoiled(bool written)
 {
 	const smlm_device_t *device = &smlm_board.devices[blinking];
+	const uint32_t end = written ? SMLM_KINDS_END_Pin_output_low :
+	    SMLM_KINDS_END_Pin_output_high;
 
 	smlm_port_test_pin_spoil(pin(), written);
-	smlm_pin_configure(device->state, NULL, NULL, written ?
-	    SMLM_KINDS_END_Pin_output_low : SMLM_KINDS_END_Pin_output_high);
+	smlm_pin_configure(device->state, NULL, NULL, NULL, NULL, end);
 	if (smlm_port_test_pin_driven(pin()))
 		return (false);
-	smlm_pin_reset(device->state);
+	smlm_pin_reset(device->state, end);
 	return (smlm_port_test_pin_driven(pin()) &&
 	    smlm_port_test_pin_high(pin()) != written);
 }

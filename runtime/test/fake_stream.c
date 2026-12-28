@@ -265,11 +265,12 @@ arrive(void *hardware, const uint8_t *bytes, uint32_t count)
 }
 
 static void
-reset_reader(void *state)
+reset_reader(void *state, uint32_t end)
 {
 	stream_t *s = state;
 
-	smlm_fake_reset(&s->fake);
+	(void)end;
+	smlm_fake_reset(&s->fake, 1);
 	if (FAKE_STREAM_SEED != SEED_INPUT_OVER_RESET)
 		s->have = 0;
 	s->gapped = false;
@@ -384,11 +385,12 @@ send(void *hardware, uint8_t *bytes, uint32_t most)
 }
 
 static void
-reset_writer(void *state)
+reset_writer(void *state, uint32_t end)
 {
 	stream_t *s = state;
 
-	smlm_fake_reset(&s->fake);
+	(void)end;
+	smlm_fake_reset(&s->fake, 1);
 	/* What the hardware took ahead goes out under either policy. */
 	if (s->stopped != 0)
 		keep(s, 0);
@@ -437,12 +439,14 @@ settle(void *hardware)
 }
 
 static void
-configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+configure(void *state, smlm_ready_t *flag, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	stream_t *s = state;
 
-	smlm_fake_configure(&s->fake, parameters, strings, end);
+	(void)flag;
+	(void)storage;
+	smlm_fake_configure(&s->fake, NULL, NULL, parameters, strings, end);
 	s->end = end;
 }
 
@@ -453,7 +457,7 @@ renew(void *hardware, uint32_t end)
 
 	*s = (stream_t){ .capacity = s->capacity, .manner = s->manner };
 	ready[s - streams] = (smlm_ready_t){ 0 };
-	configure(s, NULL, NULL, end);
+	configure(s, NULL, NULL, NULL, NULL, end);
 }
 
 static smlm_device_call_t *const reader_calls[] = { [ROOM] = answer_room,

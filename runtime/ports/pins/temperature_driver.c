@@ -28,9 +28,11 @@ temperature_read(void *state, uint32_t first, uint32_t second, uint32_t third)
 
 /* The sensor has nothing to set, drives nothing and works in a call alone. */
 void
-smlm_temperature_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_temperature_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
+	(void)ready;
+	(void)storage;
 	(void)state;
 	(void)parameters;
 	(void)strings;
@@ -38,8 +40,9 @@ smlm_temperature_configure(void *state, const int64_t parameters[],
 }
 
 void
-smlm_temperature_reset(void *state)
+smlm_temperature_reset(void *state, uint32_t end)
 {
+	(void)end;
 	(void)state;
 }
 

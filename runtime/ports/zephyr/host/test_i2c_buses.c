@@ -63,7 +63,8 @@ renew(void)
 	for (uint32_t i = 0; i < SMLM_ZEPHYR_I2C_BUSES; i++)
 		for (uint32_t part = 0; part < I2C_PARTS; part++)
 			if (smlm_zephyr_i2c_parts[i][part].bus != NULL)
-				smlm_bus_reset(&smlm_zephyr_i2c_parts[i][part]);
+				smlm_bus_reset(&smlm_zephyr_i2c_parts[i][part],
+				    1);
 	twim_model_pass(twim_model_now() + 3 * STOP);
 	if (!smlm_zephyr_i2c_quiet())
 		exit(EXIT_FAILURE);
@@ -73,7 +74,8 @@ renew(void)
 		for (uint32_t part = 0; part < I2C_PARTS; part++) {
 			const int64_t address[] = { part == 0 ? 0x48 : 0x19 };
 
-			smlm_zephyr_i2c_configure(&smlm_zephyr_i2c_parts[i][part],
+			smlm_zephyr_i2c_configure(
+			    &smlm_zephyr_i2c_parts[i][part], NULL, NULL,
 			    address, NULL, SMLM_KINDS_END_I2c_device_cancel);
 		}
 	}
@@ -251,7 +253,7 @@ test_data_held(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
 		SMLM_CHECK(unit, !smlm_zephyr_i2c_quiet());
 		if (gone)
-			smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0]);
+			smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0], 1);
 		twim_model_pass(twim_model_now() + 2 * RECOVERY);
 		SMLM_CHECK_EQ(unit, wires[0].clocks, clocks < 18 ? clocks : 18);
 		SMLM_CHECK(unit, smlm_zephyr_i2c_clock_high(0));
@@ -286,7 +288,7 @@ test_data_held_meanwhile(smlm_unit_t *unit)
 			break;
 		NVIC_SetPendingIRQ(FAKE_FIRST_IRQ);
 		SMLM_CHECK_EQ(unit, answer(0, 0, 1), EMPTY);
-		smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0]);
+		smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0], 1);
 		SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
 		twim_model_pass(ends + RECOVERY);
 		SMLM_CHECK_EQ(unit, wires[0].begins, 1);

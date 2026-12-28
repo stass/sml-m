@@ -28,8 +28,8 @@ SEEDS = {
   "stopped_released" => { "if (darken(g, DARK))\n\t\t\treturn;" => "if (darken(g, DARK))\n\t\t\treturn;\n\t\tsmlm_pin_release(g->pin);" },
   # A reset that looks for a frame before it leaves its mark.
   "looks_first" => {
-    "atomic_store(&g->ending, 1);" =>
-      "const uint32_t frame = atomic_load(&g->frame);\n\n\tatomic_store(&g->ending, 1);",
+    "(void)end;\n\tatomic_store(&g->ending, 1);" =>
+      "const uint32_t frame = atomic_load(&g->frame);\n\n\t(void)end;\n\tatomic_store(&g->ending, 1);",
     "if (atomic_load(&g->frame) == PROGRAMS &&" => "if (frame == PROGRAMS &&"
   },
   # A signal only after a refused show.

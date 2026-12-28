@@ -7,8 +7,9 @@
 /*
  * The table of a host, which has no pins: twenty in memory, with the names of a
  * common board, for a program that is tried on a desk.  The LED is on D13.  The
- * chip's thermometer is a fake; what the radio of a board keeps is kept as there,
- * with no radio behind it (desk.h).
+ * chip's thermometer and a strip of color LEDs, which is on no pin, are fakes;
+ * what the radio of a board keeps is kept as there, with no radio behind it
+ * (desk.h).
  */
 
 #include "bluetooth_devices.h"
@@ -44,16 +45,19 @@
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	THERMOMETER,
+	STRIP,
 	RADIO
 };
 
 static const smlm_unit_t units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	[THERMOMETER] = { .pin_count = 0 },
+	[STRIP] = { .pin_count = 0 },
 	[RADIO] = { .check = smlm_bluetooth_check }
 };
 
 smlm_fake_t smlm_desk_temperature;
+smlm_fake_t smlm_desk_strip;
 smlm_characteristic_t smlm_desk_characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_ready_t smlm_desk_written[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES];
 smlm_advertisement_t smlm_desk_advertisement;
@@ -80,11 +84,13 @@ smlm_bluetooth_ring(void)
 }
 
 static void
-configure_characteristic(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+configure_characteristic(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	smlm_characteristic_t *characteristic = state;
 
+	(void)ready;
+	(void)storage;
 	(void)end;
 	smlm_characteristic_configure(characteristic,
 	    &smlm_desk_written[characteristic - smlm_desk_characteristics],
@@ -92,11 +98,13 @@ configure_characteristic(void *state, const int64_t parameters[],
 }
 
 static void
-configure_advertisement(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+configure_advertisement(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
 	static smlm_advertisement_lines_t lines;
 
+	(void)ready;
+	(void)storage;
 	(void)strings;
 	(void)end;
 	lines = (smlm_advertisement_lines_t){ .data_bytes = (uint32_t)
@@ -106,6 +114,18 @@ configure_advertisement(void *state, const int64_t parameters[],
 
 static const uint8_t sensor_ends[] = {
 	SMLM_KINDS_END_Temperature_sensor_release
+};
+
+static const smlm_range_t strip_admits[] = {
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_order] = {
+		.least = SMLM_KINDS_LEAST_ColorLed_strip_order,
+		.greatest = SMLM_KINDS_GREATEST_ColorLed_strip_order },
+	[SMLM_KINDS_PARAMETER_ColorLed_strip_pixels] = {
+		.least = SMLM_KINDS_LEAST_ColorLed_strip_pixels,
+		.greatest = SMLM_KINDS_GREATEST_ColorLed_strip_pixels }
+};
+static const uint8_t strip_ends[] = {
+	SMLM_KINDS_END_ColorLed_strip_off, SMLM_KINDS_END_ColorLed_strip_hold
 };
 
 /* A state of its own for each place.  The seed: one for them all. */
@@ -124,6 +144,18 @@ static const smlm_device_t devices[] = {
 		.state = &smlm_desk_temperature, .name = "TEMPERATURE",
 		.ends = sensor_ends, .end_count = 1, .unit = THERMOMETER,
 		.places = 1
+	},
+	{
+		.kind = &smlm_kinds_table[SMLM_KINDS_KIND_ColorLed_strip],
+		.calls = smlm_kinds_fake_ColorLed_strip,
+		.reset = smlm_fake_reset, .configure = smlm_fake_configure,
+		.state = &smlm_desk_strip, .name = "NEOPIXEL",
+		.admits = strip_admits, .ends = strip_ends,
+		.end_count = SMLM_KINDS_ENDS_ColorLed_strip, .unit = STRIP,
+		.places = 1,
+		.storage = { .fixed = sizeof(smlm_fake_t),
+		    .each = sizeof(uint32_t),
+		    .counted = SMLM_KINDS_PARAMETER_ColorLed_strip_pixels }
 	},
 	{
 		.kind = &smlm_kinds_table[

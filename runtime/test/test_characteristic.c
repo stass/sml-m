@@ -61,7 +61,7 @@ renew(uint32_t most)
 	written.signaled = 0;
 	c->phone_reads = c->phone_writes = c->phone_listens = true;
 	c->first = (smlm_characteristic_value_t){ .length = 1, .bytes = "F" };
-	smlm_characteristic_reset(c);
+	smlm_characteristic_reset(c, 1);
 	copies = copied = 0;
 }
 
@@ -248,7 +248,7 @@ test_span(smlm_unit_t *unit)
 	smlm_characteristic_discard(c);
 	SMLM_CHECK(unit, smlm_characteristic_lend_room(c, &lent));
 	lent.room[0] = 'p';
-	smlm_characteristic_reset(c);
+	smlm_characteristic_reset(c, 1);
 	SMLM_CHECK(unit, now_is("F"));
 
 	/* No bytes are a value too. */
@@ -268,7 +268,7 @@ test_reset(smlm_unit_t *unit)
 	smlm_characteristic_phone_listens(c, LINK);
 	(void)phone_writes("ab");
 	SMLM_CHECK(unit, program_writes("cd"));
-	smlm_characteristic_reset(c);
+	smlm_characteristic_reset(c, 1);
 	SMLM_CHECK(unit, now_is("F"));
 	SMLM_CHECK_EQ(unit, smlm_characteristic_count(c), 0);
 	SMLM_CHECK(unit, tells_nothing());
@@ -351,7 +351,7 @@ test_sending_waits(smlm_unit_t *unit)
 	SMLM_CHECK(unit, program_writes("a"));
 	SMLM_CHECK(unit, smlm_characteristic_take_debt(c, &sending));
 	(void)phone_writes("b");
-	smlm_characteristic_reset(c);
+	smlm_characteristic_reset(c, 1);
 	SMLM_CHECK(unit, program_writes("c"));
 	SMLM_CHECK(unit, is(&sending.value, "a"));
 	SMLM_CHECK_EQ(unit, sending.listener, LINK);
@@ -459,7 +459,7 @@ act(action_t action, outcome_t *outcome)
 		*number = smlm_characteristic_count(c);
 		break;
 	case RESET:
-		smlm_characteristic_reset(c);
+		smlm_characteristic_reset(c, 1);
 		break;
 	case PHONE_WRITE:
 		*number = phone_writes("ab");

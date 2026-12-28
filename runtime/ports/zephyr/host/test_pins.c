@@ -198,7 +198,7 @@ test_output(void)
 
 	/* Another part left it driven, and the driver never had it. */
 	*pin = (pin_t){ .output = true, .out = true, .pull = GPIO_PULL_UP };
-	led->configure(led->state, NULL, NULL,
+	led->configure(led->state, NULL, NULL, NULL, NULL,
 	    SMLM_KINDS_END_Pin_output_release);
 	CHECK(!pin->output && !pin->input && pin->pull == 0);
 	for (uint32_t i = 0; i < 4; i++) {
@@ -208,7 +208,7 @@ test_output(void)
 		CHECK(pin->strong && "a strong pin is driven so");
 		CHECK(smlm_zephyr_pin_high(2 * 32 + 9) == (i % 2 == 0));
 	}
-	led->reset(led->state);
+	led->reset(led->state, SMLM_KINDS_END_Pin_output_release);
 	CHECK(!pin->output && !pin->input && !pin->strong);
 	/* The same place of another port, and another place of the same port. */
 	smlm_zephyr_pin_drive(1 * 32 + 9, true);
@@ -234,7 +234,7 @@ claim(const smlm_device_t *input, uint32_t pull)
 {
 	const int64_t parameters[] = { pull };
 
-	input->configure(input->state, parameters, NULL,
+	input->configure(input->state, NULL, NULL, parameters, NULL,
 	    SMLM_KINDS_END_Pin_input_release);
 	settle();
 }
@@ -263,7 +263,8 @@ test_input(void)
 	pin->world = false;
 	settle();
 	CHECK(rings == before + 2);
-	button->reset(button->state);
+	button->reset(button->state,
+	    SMLM_KINDS_END_Pin_input_release);
 	CHECK(pin->asked == 0 && pin->pull == GPIO_PULL_UP);
 	claim(entry(SMLM_KINDS_KIND_Pin_input, "P0.04"),
 	    SMLM_KINDS_WORD_Pin_input_pull_down);
@@ -286,7 +287,8 @@ test_untold(void)
 	at(2 * 32 + 8)->world = true;
 	settle();
 	CHECK(read_of(input) && interrupts == before);
-	input->reset(input->state);
+	input->reset(input->state,
+	    SMLM_KINDS_END_Pin_input_release);
 }
 
 /* A pin that the firmware uses itself, on a port that has claimed ones. */

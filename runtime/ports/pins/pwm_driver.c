@@ -42,9 +42,11 @@ pwm_set(void *state, uint32_t first, uint32_t second, uint32_t third)
 }
 
 void
-smlm_pwm_configure(void *state, const int64_t parameters[],
-    const uint8_t strings[], uint32_t end)
+smlm_pwm_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
+	(void)ready;
+	(void)storage;
 	(void)strings;
 	(void)parameters;
 	*(uint8_t *)state = (uint8_t)end;
@@ -52,10 +54,11 @@ smlm_pwm_configure(void *state, const int64_t parameters[],
 }
 
 void
-smlm_pwm_reset(void *state)
+smlm_pwm_reset(void *state, uint32_t end)
 {
 	const uint32_t pad = pad_of(state);
 
+	(void)end;
 	switch (*(const uint8_t *)state) {
 	case SMLM_KINDS_END_Pwm_output_hold:
 		break;

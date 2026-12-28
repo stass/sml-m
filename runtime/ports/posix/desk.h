@@ -10,7 +10,10 @@
  * tried there finds what it would find on a board that nobody has touched.
  *
  * The thermometer is a fake, to which a test gives a script and a log before the
- * engine starts (smlm_fake.h); without a script it reads 0.
+ * engine starts (smlm_fake.h); without a script it reads 0.  So is the strip of
+ * color LEDs, which an engine plays in the storage of its place, a fake and four
+ * bytes for each pixel: without a script it takes every color and every frame, and
+ * its length is 0.
  *
  * A characteristic and the advertised data are kept by the code that keeps them on
  * a board, and there is no phone and no radio.  A test plays both, on the engine's
@@ -29,6 +32,7 @@
 #include "smlm_fake.h"
 
 extern smlm_fake_t	smlm_desk_temperature;
+extern smlm_fake_t	smlm_desk_strip;
 
 /* One for each place, in the order in which an app's needs take them. */
 extern smlm_characteristic_t

@@ -499,6 +499,7 @@ endforeach()
 
 target_link_libraries(test_sched PRIVATE smlm_sched_vectors)
 target_link_libraries(test_requests PRIVATE smlm_container_samples)
+target_link_libraries(test_places PRIVATE smlm_container_samples)
 target_link_libraries(test_settings PRIVATE smlm_container_samples)
 target_link_libraries(test_pads PRIVATE smlm_container_samples)
 target_link_libraries(test_scoped_ends PRIVATE smlm_container_samples
@@ -3531,29 +3532,33 @@ smlm_deadline_seeds(test_fills ${fill_seeds})
 # resets; its marks left to the process that begins in its place; a device that
 # has never lent not reset, by the engine or in its place; a mark that a region
 # takes and that is still a closed scope's; and a collection that visits nothing
-# in the scratch, or only what lies in the innermost scope.
+# in the scratch, or only what lies in the innermost scope; and the storage of a
+# place that is given to another use at its holder's end.
 set(scoped_end_seeds
     "ENGINE_SEED_CALL_FOR_EACH_MARK|test_faults_at_each_question|test_model_traces"
     "INTERP_SEED_MARKS_KEPT|test_faults_at_each_question"
     "ENGINE_SEED_RESET_OF_LENDERS|test_faults_at_each_question|test_stopped_at_each_unit|test_given_up_at_each_unit"
     "OBJECT_SEED_SCOPE_REMEMBERED|test_faults_at_each_question"
     "OBJECT_SEED_NO_SCRATCH_WALK|test_faults_at_each_question"
-    "OBJECT_SEED_INNERMOST_ONLY|test_faults_at_each_question")
+    "OBJECT_SEED_INNERMOST_ONLY|test_faults_at_each_question"
+    "ENGINE_SEED_PLACE_GIVEN_BACK|test_ends_at_each_byte")
 smlm_deadline_seeds(test_scoped_ends ${scoped_end_seeds})
 
 # The seeded faults of the bus that clients share (ports/bus/bus.c), each of which
 # passes only if the named case fails: room lent while the hardware is not quiet; a
 # reset that leaves a lent span lent; an expiry that answers whatever it finds; the
-# client of the lowest place first; a waiting client that its reset leaves in the
-# queue; one at the hardware that leaves it at its timeout, before the report; and a
-# turn that ends with the answer's bound alone.  Those that fail the model's
-# executions too are planted there as well.  Two more are planted in test_bus_finish.c
-# itself: a controller whose abort cuts a transfer that would end by itself, and a
-# holder's end that leaves its waiting exchange in line.
+# client of the lowest part first; a waiting client that its reset leaves in the
+# queue; one at the hardware that leaves it at its timeout, before the report; one
+# that the bus still knows behind its report; and a turn that ends with the answer's
+# bound alone.  Those that fail the model's executions too are planted there as
+# well.  Two more are planted in test_bus_finish.c itself: a controller whose abort
+# cuts a transfer that would end by itself, and a holder's end that leaves its
+# waiting exchange in line.
 foreach(row IN ITEMS "QUIET_UNTESTED|test_scoped_ends|test_model_traces"
     "SPAN_OVER_RESET|test_scoped_ends|test_model_traces"
     "EXPIRY_TRUSTED|test_scoped_ends|test_model_traces"
     "LOWEST_FIRST|test_scoped_ends|test_model_traces"
+    "KEPT_BEHIND_REPORT|test_scoped_ends|test_given_up_on_the_wire"
     "QUIET_UNTESTED|test_bus|test_openings"
     "SPAN_OVER_RESET|test_bus|test_reset"
     "EXPIRY_TRUSTED|test_bus|test_steps" "LOWEST_FIRST|test_bus|test_turns"
@@ -3632,6 +3637,21 @@ set(request_seeds
     "DEVICES_SEED_END_OF_KIND|test_requests_refused"
     "REFUSAL_SEED_UNESCAPED|test_names_escaped")
 smlm_deadline_seeds(test_requests ${request_seeds})
+# The storage of the devices' places (test_places.c), and the seeded faults: all the
+# places of an entry in the place of one; the counted parameter left out of a size; a
+# size, and a sum of sizes, that wraps; the count read in the image again; one storage
+# for all; the blocks of an app not cleared; the blocks of a refused load kept; and a
+# heap chosen without a look at the places.
+smlm_deadline_seeds(test_places
+    "BOUND_SEED_EVERY_PLACE|test_each_need_adds_its_place"
+    "BOUND_SEED_COUNT_LEFT_OUT|test_each_need_adds_its_place"
+    "DEVICES_SEED_SIZE_WRAPS|test_storage_stated"
+    "BOUND_SEED_SUM_WRAPS|test_sum_refused"
+    "BOUND_SEED_SIZE_OF_IMAGE|test_count_of_the_engine"
+    "BOUND_SEED_STORAGE_SHARED|test_storage_of_each"
+    "ENGINE_SEED_GRANT_UNCLEARED|test_storage_of_each"
+    "ENGINE_SEED_KEEP_MARKS|test_refused_leaves_nothing"
+    "LOADER_SEED_PLACES_LEFT_OUT|test_heap_beside_places")
 # A parameter that names a pad (test_pads.c), and the seeded faults: the record
 # holds no pad; pads are compared by their names; the end that a pad is left at is
 # not asked of its entry; a name of any bytes is looked up; and policy makes a pad
