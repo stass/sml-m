@@ -191,9 +191,10 @@ set(smlm_rp2_bus i2c.c ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 set_source_files_properties(${smlm_rp2_bus} PROPERTIES
     COMPILE_OPTIONS "-Oz;-mno-outline")
-# So is, for size, what a frame of color LEDs, an input's level and the console take
-# of the processor: some microseconds each, with no bound that a pulse rests on.
-set_source_files_properties(console.c color_led.c input.c
+# So is, for size, what a frame of color LEDs, an input's level, a turn of timed pulses
+# and the console take of the processor: some microseconds each, with no bound that a
+# pulse rests on.
+set_source_files_properties(console.c color_led.c input.c recorder.c
     ${PROJECT_SOURCE_DIR}/ports/pins/color_led.c PROPERTIES COMPILE_OPTIONS -Os)
 
 # The engine on the board: the runtime with the port's clock, alarm, idle
@@ -523,6 +524,17 @@ smlm_rp2040_port_test(seed_wave_at_once "test_pwm.c;pwm.c" engine
 # No engine runs in these: the room is the test's own.
 set_target_properties(rp2040_pwm rp2040_seed_high_one_off
     rp2040_seed_wave_at_once PROPERTIES SMLM_ARENA_BYTES 98304)
+
+# The recorder of timed pulses, which no other firmware has, held to what a state
+# machine of the other block samples from its pads, with the seeds of a pulse that is
+# short and of a look that comes late.
+set(recorder test_recorder.c recorder.c)
+smlm_rp2040_port_test(recorder "${recorder}" engine)
+smlm_rp2040_port_test(seed_short_pulse "${recorder}" engine
+    SMLM_RP2_SEED_SHORT_PULSE)
+smlm_rp2040_port_test(seed_coarse "${recorder}" engine SMLM_RP2_SEED_COARSE)
+set_target_properties(rp2040_recorder rp2040_seed_short_pulse rp2040_seed_coarse
+    PROPERTIES SMLM_ARENA_BYTES 98304)
 
 # The analog inputs, at the rails that the pads give themselves, with the seeds of
 # the converter's own count handed out, of another board's reference, of a wait

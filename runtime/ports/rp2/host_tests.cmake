@@ -81,3 +81,32 @@ foreach(seed IN ITEMS REPLIES_OVERRUN STOP_UNBOUNDED ANY_STOP CLOCKED_ON
 	smlm_rp2_i2c_test(rp2_i2c_bus_seed_${name} SMLM_RP2_SEED_${seed})
 	set_tests_properties(rp2_i2c_bus_seed_${name} PROPERTIES WILL_FAIL ON)
 endforeach()
+
+# The recorder of timed pulses over a model of its part of the chip, which executes the
+# driver's own program for the state machines.  Its seeds: a pulse that is short; a look
+# that comes late, one before the pad can have fallen, and one behind the turn's time;
+# the pad of the pulse listened to; the entries of the times that did not come left out;
+# a report before the last transfer has ended, one with the block left as it was, one
+# by an interrupt that stayed pending behind another turn, one of the count that was
+# asked for, and one of times that a full queue held up; and an interrupt for each
+# entry.
+function(smlm_rp2_recorder_test name)
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_recorder_turns.c
+	    ${CMAKE_CURRENT_LIST_DIR}/recorder.c
+	    ${CMAKE_CURRENT_LIST_DIR}/recorder_model.c)
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_LIST_DIR}/recorder_model.h)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro)
+	add_test(NAME ${name} COMMAND ${name})
+endfunction()
+smlm_rp2_recorder_test(rp2_recorder)
+foreach(seed IN ITEMS SHORT_PULSE COARSE EARLY_LOOK LATE_CUT TRIGGER_RECORDED
+    NOT_FILLED EARLY_REPORT LEFT_RUNNING ANY_END COUNT_ASKED STALL_UNSEEN
+    EACH_INTERRUPTS)
+	string(TOLOWER ${seed} name)
+	smlm_rp2_recorder_test(rp2_recorder_seed_${name} SMLM_RP2_SEED_${seed})
+	set_tests_properties(rp2_recorder_seed_${name} PROPERTIES WILL_FAIL ON)
+endforeach()

@@ -56,8 +56,17 @@ M0 in progress (repo + skeletons). Today:
   yet. Parts = libraries `hcsr04`, `dht22`, `dht11`, which take + drop an outcome left
   before their own exchange; a remote control's receiver and one wire are not carried
   (`pulse_left_out`). RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
-  RP2350), never the color LEDs' PIO0. Names: the owner's answer (design 20). Open:
-  `pulse_unmeasured` (W3.1 first), `pulse_recorder_beside_a_radio`,
+  RP2350), never the color LEDs' PIO0. RP2040's recorder = `rp2/recorder.c`
+  (`recorder.h`: `configure`, `start` of a turn, `end` from the handler `smlm_rp2_recorder_irq`; chip under it =
+  `recorder_block.h`; 22 of 32 places, DMA channel 4), in no firmware but its board tests
+  `rp2040_{recorder,seed_short_pulse,seed_coarse}` (`test_recorder.c`; needs no wire; PIO0 samples
+  both pads + plays the wire). The listener hands over `count` entries always (0xffff = no time) ->
+  the channel ends by itself, no DMA abort. Host: `rp2_recorder` + `rp2_recorder_seed_*`
+  (`test_recorder_turns.c`) over `recorder_model.c`, which executes the program's words: a new
+  instruction needs its case there. A PIO instruction = macro of `rp2/state_machine.h` (no pioasm in
+  the build; pico-sdk's `tools/pioasm` built by hand checks the words). Names: the owner's answer
+  (design 20). Open: `pulse_unmeasured` (W3.1 = the board's run, first),
+  `pulse_recorder_beside_a_radio`,
   `pulse_parts_unverified`, `pulse_specs_lag`.
 * Libraries (design 37; plan L1): layers = kind / Basis / library
   (framework = a library handed functions). Library = dir `NAME/` w/ `NAME.sml`

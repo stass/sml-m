@@ -28,6 +28,7 @@
 #include "core.h"
 #include "generator.h"
 #include "rp2.h"
+#include "state_machine.h"
 
 /*
  * The times of the signal in the state machine's cycles, each a whole count of
@@ -66,20 +67,6 @@ static_assert(
     SMLM_COLOR_LED_WITHIN(REST * CYCLE_NS, SMLM_COLOR_LED_ONE_LOW_NS),
     "each pulse within the LEDs' tolerance");
 #endif
-
-/*
- * The state machine's instructions, of which the program needs these, and the
- * cycles that one takes, itself among them.
- */
-enum { X = 1, Y = 2, SHIFT_IN = 6, PINS = 0, DIRECTIONS = 4 };
-#define	JUMP(place)		(place)
-#define	JUMP_X_DOWN(place)	(2u << 5 | (place))
-#define	JUMP_Y_DOWN(place)	(4u << 5 | (place))
-#define	OUT(to, bits)		(3u << 13 | (to) << 5 | (bits))
-#define	MOVE(to, from)		(5u << 13 | (to) << 5 | (from))
-#define	RAISE_OWN		(6u << 13 | 1u << 4)
-#define	SET(to, value)		(7u << 13 | (to) << 5 | (value))
-#define	TAKING(cycles)		(((cycles) - 1u) << 8)
 
 /*
  * The program, which the machines share.  A frame's head is its bits less one

@@ -70,6 +70,12 @@ void	smlm_rp2_generator_0(void);
 void	smlm_rp2_generator_1(void);
 
 /*
+ * The end of a turn of the recorder of timed pulses (recorder.h); a stray interrupt in
+ * a firmware with none.
+ */
+void	smlm_rp2_recorder_irq(void);
+
+/*
  * The priority of each interrupt line of the core, which startup sets
  * (priorities.c).
  */

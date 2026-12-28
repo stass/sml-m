@@ -222,6 +222,9 @@ smlm_rp2_generator_1(void)
 	smlm_rp2_force_reset();
 }
 
+/* The end of a turn of timed pulses in a firmware with no recorder. */
+[[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_recorder_irq(void);
+
 /* The third alarm in a firmware with no test device. */
 [[gnu::weak]] void
 smlm_rp2_device_irq(void)

@@ -28,6 +28,9 @@
 /* The line of a PWM counter's wrap. */
 #define SMLM_CHIP_PWM_LINE	PWM_IRQ_WRAP
 
+/* The first line of the second programmable I/O block, for the end of a turn of pulses. */
+#define SMLM_CHIP_RECORDER_LINE	PIO1_IRQ_0
+
 static_assert(SMLM_CHIP_PADS == NUM_BANK0_GPIOS &&
     SMLM_CHIP_FIRST_ANALOG == ADC_BASE_PIN &&
     SMLM_CHIP_PWM_COUNTERS == NUM_PWM_SLICES, "the chip's numbers");
