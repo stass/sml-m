@@ -1,0 +1,245 @@
+/*
+ * Copyright (c) 2026 Stanislav Sedov <stas@deglitch.com>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/* The runners' part with registers: see runner_sensor.h. */
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "runner_sensor.h"
+#include "runner_streams.h"
+
+/* The numbers of the kind's operations and of their error cases, in name order. */
+enum { OPERATION_ANSWER, OPERATION_EXCHANGE };
+enum { ANSWER_EMPTY = 1, ANSWER_NO_ANSWER, ANSWER_TIMEOUT, ANSWER_UNAVAILABLE };
+enum { EXCHANGE_BUSY = 1, EXCHANGE_TOO_LARGE, EXCHANGE_UNAVAILABLE };
+
+/* The most bytes that go either way, as on the boards that have a bus. */
+enum { ROOM = 32 };
+
+/*
+ * The looks that a late reply lets pass, and the starts that a bus refuses after a
+ * timeout.
+ */
+enum { LATE_LOOKS = 5, BUSY_STARTS = 3 };
+
+enum {
+	REGISTER_RANGE = 0x1c,
+	REGISTER_PULL = 0x3b,
+	REGISTER_POWER = 0x6b,
+	REGISTER_IDENTITY = 0x75
+};
+enum { POWER_RESET = 0x80, POWER_ASLEEP = 0x40, IDENTITY = 0x68 };
+
+/*
+ * What pulls at the three axes, in the counts of the range of 2 g: flat, on its
+ * sides, at a half of a thousandth either way, and at both ends.
+ */
+enum { AXES = 3, PULL_BYTES = 2 * AXES };
+static const int16_t pulls[][AXES] = { { 0, 0, 16384 }, { 8192, 0, 14189 },
+	{ -16384, 0, 0 }, { 0, -4096, 15864 }, { 1024, -1024, 1023 },
+	{ INT16_MAX, INT16_MIN, -1023 } };
+
+typedef struct {
+	runner_device_state_t	device;
+	uint8_t			registers[256];
+	uint8_t			fates[ROOM];
+	uint32_t		fate_count;
+	uint32_t		fates_met;
+	uint32_t		pulls_read;
+	uint32_t		wanted;		/* bytes back, by the exchange */
+	bool			pending;	/* an outcome waits for its take */
+	bool			stuck;
+	uint32_t		looks_left;	/* until the outcome is there */
+	uint32_t		starts_left;	/* that the bus still refuses */
+	uint32_t		outcome;	/* 0 or a case of answer */
+} sensor_t;
+
+static sensor_t	sensor;
+
+static void
+reset_registers(sensor_t *s)
+{
+	memset(s->registers, 0, sizeof(s->registers));
+	s->registers[REGISTER_IDENTITY] = IDENTITY;
+	s->registers[REGISTER_POWER] = POWER_ASLEEP;
+}
+
+void *
+runner_sensor_of(const runner_device_state_t *held)
+{
+	sensor = (sensor_t){ .device = *held };
+	reset_registers(&sensor);
+	return (&sensor);
+}
+
+static uint32_t
+next_fate(sensor_t *s)
+{
+	if (s->fate_count == 0)
+		return (FATE_WHOLE);
+	if (s->fates_met < s->fate_count)
+		s->fates_met++;
+	return (s->fates[s->fates_met - 1]);
+}
+
+static uint64_t
+exchange_declined(uint32_t status)
+{
+	printf(" = declined %" PRIu32 "\n", status);
+	return (status);
+}
+
+static uint64_t
+exchange_open(void *state, uint32_t count, uint32_t b, uint32_t c,
+    smlm_lent_t *lent)
+{
+	sensor_t *s = state;
+
+	(void)b;
+	(void)c;
+	runner_print_act(&s->device, "opened", OPERATION_EXCHANGE);
+	printf(" %" PRId32, (int32_t)count);
+	if (s->stuck && !s->pending)
+		return (exchange_declined(EXCHANGE_UNAVAILABLE));
+	if (s->device.out || s->pending)
+		return (exchange_declined(EXCHANGE_BUSY));
+	if (s->starts_left > 0) {
+		s->starts_left--;
+		smlm_device_ready(s->device.ready);
+		return (exchange_declined(EXCHANGE_BUSY));
+	}
+	if (count > ROOM)
+		return (exchange_declined(EXCHANGE_TOO_LARGE));
+	s->wanted = count;
+	s->device.out = true;
+	memset(s->device.held, 0xee, sizeof(s->device.held));
+	*lent = (smlm_lent_t){ .room = s->device.held, .length = ROOM };
+	printf(" = room %d\n", ROOM);
+	return (0);
+}
+
+/* The registers from first on take the bytes behind their number. */
+static void
+write_registers(sensor_t *s, uint32_t first, const uint8_t *bytes,
+    uint32_t count)
+{
+	for (uint32_t i = 0; i < count; i++)
+		s->registers[(first + i) % sizeof(s->registers)] = bytes[i];
+	if ((s->registers[REGISTER_POWER] & POWER_RESET) != 0)
+		reset_registers(s);
+}
+
+/* Puts the next pull into its registers, where the part is awake. */
+static void
+measure(sensor_t *s)
+{
+	const uint32_t range = s->registers[REGISTER_RANGE] >> 3 & 3;
+	const int16_t *pull = pulls[s->pulls_read++ %
+	    (sizeof(pulls) / sizeof(*pulls))];
+
+	for (uint32_t axis = 0; axis < AXES; axis++) {
+		const uint32_t counts = (uint32_t)(pull[axis] / (1 << range));
+
+		s->registers[REGISTER_PULL + 2 * axis] = (uint8_t)(counts >> 8);
+		s->registers[REGISTER_PULL + 2 * axis + 1] = (uint8_t)counts;
+	}
+}
+
+static void
+exchange_close(void *state, uint32_t count)
+{
+	sensor_t *s = state;
+	const uint8_t *sent = s->device.held;
+	const uint32_t first = count == 0 ? 0 : sent[0];
+	uint32_t fate = FATE_WHOLE;
+
+	s->device.out = false;
+	runner_print_act(&s->device, "closed", OPERATION_EXCHANGE);
+	runner_print_bytes("sent", sent, count);
+	s->pending = true;
+	if (first == RUNNER_FATES && count > 1) {
+		s->fate_count = count - 1;
+		s->fates_met = 0;
+		memcpy(s->fates, sent + 1, s->fate_count);
+	} else {
+		fate = next_fate(s);
+	}
+	s->looks_left = fate == FATE_LATE ? LATE_LOOKS : 0;
+	s->starts_left = fate == FATE_TIMEOUT ? BUSY_STARTS : 0;
+	s->stuck = fate == FATE_STUCK;
+	s->outcome = fate == FATE_NO_ANSWER ? ANSWER_NO_ANSWER :
+	    fate == FATE_TIMEOUT || fate == FATE_STUCK ? ANSWER_TIMEOUT :
+	    fate == FATE_BUS_FAILED ? ANSWER_UNAVAILABLE : 0;
+	if (s->outcome == 0) {
+		if (count > 1 && first != RUNNER_FATES)
+			write_registers(s, first, sent + 1, count - 1);
+		if (first == REGISTER_PULL && s->wanted > 0 &&
+		    (s->registers[REGISTER_POWER] & POWER_ASLEEP) == 0)
+			measure(s);
+		for (uint32_t i = 0; i < s->wanted; i++)
+			s->device.held[i] = s->registers[(first + i) %
+			    sizeof(s->registers)];
+	}
+	smlm_device_ready(s->device.ready);
+}
+
+static void
+exchange_discard(void *state)
+{
+	sensor_t *s = state;
+
+	s->device.out = false;
+	runner_print_act(&s->device, "closed", OPERATION_EXCHANGE);
+	puts(" nothing");
+}
+
+static uint64_t
+answer_open(void *state, uint32_t a, uint32_t b, uint32_t c, smlm_lent_t *lent)
+{
+	sensor_t *s = state;
+	uint32_t status = s->outcome;
+
+	(void)a;
+	(void)b;
+	(void)c;
+	runner_print_act(&s->device, "opened", OPERATION_ANSWER);
+	if (s->device.out || !s->pending) {
+		status = ANSWER_EMPTY;
+	} else if (s->looks_left > 0) {
+		s->looks_left--;
+		smlm_device_ready(s->device.ready);
+		status = ANSWER_EMPTY;
+	}
+	if (status != 0) {
+		if (status != ANSWER_EMPTY)
+			s->pending = false;
+		printf(" = declined %" PRIu32 "\n", status);
+		return (status);
+	}
+	s->device.out = true;
+	*lent = (smlm_lent_t){ .bytes = s->device.held, .length = s->wanted };
+	runner_print_bytes("= lent", s->device.held, s->wanted);
+	return (0);
+}
+
+static void
+answer_close(void *state, uint32_t count)
+{
+	sensor_t *s = state;
+
+	(void)count;
+	s->device.out = false;
+	s->pending = false;
+	runner_print_act(&s->device, "closed", OPERATION_ANSWER);
+	puts(" whole");
+}
+
+const smlm_scope_t runner_sensor_scopes[] = {
+	[OPERATION_ANSWER] = { .open = answer_open, .close = answer_close },
+	[OPERATION_EXCHANGE] = { .open = exchange_open,
+	    .close = exchange_close, .discard = exchange_discard } };

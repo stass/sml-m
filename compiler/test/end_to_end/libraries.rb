@@ -2,9 +2,10 @@
 
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
-# The libraries that ship and set outputs, servo, motor and robot of LIBRARIES,
-# built and run by the runners of RUNNERS (runtime/test/app_runner.c), which print
-# each wave that an output is given and the end that it goes to:
+# The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
+# the one that reads a part on an I2C bus, registers, built and run by the runners of
+# RUNNERS (runtime/test/app_runner.c), which print each wave that an output is given,
+# the end that it goes to, and what a part is sent:
 #
 #   - the servo and the robot of EXAMPLES follow the knob and the sensor;
 #   - each call of a servo, a motor and a robot sets the waves that its sentence
@@ -12,7 +13,10 @@
 #   - an output that refuses a wave ends the process at the library's line, and each
 #     output goes to the end that its line of the project file states;
 #   - every wave that these libraries can ask for is one that each port makes, by
-#     the port's own arithmetic.
+#     the port's own arithmetic;
+#   - the program of PROGRAMS that reads and writes registers, which holds each
+#     answer to what it should be, returns; and a reading of more bytes than a part
+#     has room for ends the process at the library's line.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -167,6 +171,31 @@ class ShippedLibraries
     end
   end
 
+  # Each fault leaves an answer that the program finds wrong, or a wait without end.
+  def registers_are_read_and_written
+    source = File.join(@programs, "library_registers")
+    returns = ->(acts) { acts.ending == ["returned"] }
+    holds("the registers of a part", acts_of(source), &returns)
+    { "a count on the wait" => ["Err I2c.Answer.Empty => (pause (); finish (part, take))", "Err I2c.Answer.Empty => Err Bus"],
+      "an outcome that stays" => ["ignore (I2c.answer (part, fn _ => ()))", "()"],
+      "a busy bus given up" => ["; begin (part, count, send) )", "; Err Bus )"],
+      "a part that is not there taken for a bus that failed" => ["NoAnswer => Err NoAnswer", "NoAnswer => Err Bus"],
+      "a reply that is not understood taken for no answer" => ["Err Unexpected", "Err NoAnswer"] }.each do |what, change|
+      caught(what, acts_of(source, libraries: { "registers" => [change] }), &returns)
+    end
+    first_gone = [["; received (inbox, 1)", "; ignore (Process.receive inbox); received (inbox, 1)"]]
+    caught("the first message gone", acts_of(source, program: first_gone), &returns)
+  end
+
+  def a_reading_past_the_room_ends_the_process
+    source = File.join(@programs, "library_registers")
+    past = [["0wx20, 32, fn", "0wx20, 33, fn"], ["count = 32\n         | Err _ => false", "count = 32\n         | Err _ => true"]]
+    stops = ->(acts) { acts.ending == ["faulted unreachable"] }
+    holds("a reading of 33 bytes", acts_of(source, program: past), &stops)
+    answered = { "registers" => [["TooLarge => General.unreachable ()", "TooLarge => Err Bus"]] }
+    caught("a refusal of registers answered", acts_of(source, program: past, libraries: answered), &stops)
+  end
+
   private
 
   # What a servo at an angle takes, and a motor at a percent: the input that rests
@@ -202,7 +231,7 @@ class ShippedLibraries
 
   # A run with a seeded fault goes on to act, and not as it should.
   def caught(what, acts)
-    return wrong(what, "it did nothing") if acts.lines.none? { _1.include?(" called ") }
+    return wrong(what, "it did nothing") if acts.lines.none? { _1.match?(/ (called|opened) /) }
 
     wrong(what, "it is not found out") if yield(acts)
   end
@@ -264,5 +293,7 @@ checked.a_motor_is_set
 checked.a_robot_goes_each_way
 checked.a_refusal_ends_the_process
 checked.every_port_makes_the_waves
-puts "libraries.rb: the libraries that set outputs hold" if checked.failures.zero?
+checked.registers_are_read_and_written
+checked.a_reading_past_the_room_ends_the_process
+puts "libraries.rb: the libraries that set outputs or read a part hold" if checked.failures.zero?
 exit(checked.failures.zero? ? 0 : 1)

@@ -15,6 +15,7 @@
    %{workspace_root}/libraries/button/button.sml
    %{workspace_root}/libraries/grid/grid.sml
    %{workspace_root}/libraries/motor/motor.sml
+   %{workspace_root}/libraries/registers/registers.sml
    %{workspace_root}/libraries/robot/robot.sml
    %{workspace_root}/libraries/robot/robot.toml
    %{workspace_root}/libraries/servo/servo.sml

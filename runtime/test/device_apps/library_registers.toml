@@ -1,0 +1,14 @@
+libraries = ["registers"]
+
+[devices]
+part = { at = "I2C", address = 0x68 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096
+mailbox_bytes = 64
+registrations = 1
+
+[[process]]
+entry = "sends"
+heap_space_bytes = 2048

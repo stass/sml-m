@@ -9,8 +9,9 @@
  * part on an I2C bus, and a tag, whose kind the differential test of apps
  * declares.  A reader's input arrives a piece at each take, with a loss, moments
  * with nothing new and an end; a writer's room is another at each send, some of them none; the replies on
- * the bus go round, a failure and a timeout among them.  Each signals wherever a
- * further attempt can come to something.
+ * the bus go round, a failure and a timeout among them, but for the part with
+ * registers, which has an address of its own (runner_sensor.h).  Each signals
+ * wherever a further attempt can come to something.
  *
  * An opening and a close print a line each,
  *

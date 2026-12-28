@@ -405,7 +405,7 @@ stage-smlmc: kinds-c
 # Then smlm run on projects, and smlm new, whose program is built and run.
 # Then the Bluetooth programs of examples/, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), and the programs of the libraries that set
-# outputs (compiler/test/end_to_end/libraries.rb).
+# outputs or read a part (compiler/test/end_to_end/libraries.rb).
 check-end-to-end: stage-smlmc
 	RUBY='$(RUBY)' $(DUNE) build --root . \
 	  --build-dir '$(abspath $(BUILD))/compiler' \

@@ -11,8 +11,10 @@
 #include <string.h>
 
 #include "devices.h"
+#include "load.h"
 #include "runner_bluetooth.h"
 #include "runner_devices.h"
+#include "runner_sensor.h"
 #include "runner_streams.h"
 #include "smlm_kind_ColorLed_strip.h"
 #include "smlm_kind_Pwm_output.h"
@@ -450,9 +452,12 @@ static const smlm_range_t strip_admits[SMLM_KINDS_PARAMETERS_ColorLed_strip] = {
 static const int64_t input_values[INPUT_PARAMETERS] = { 2 };
 static const smlm_range_t input_admits[INPUT_PARAMETERS] = { { 2, 2 } };
 
-/* A sensor of temperature here. */
+/* A sensor of temperature here, and the one with registers. */
 static const int64_t bus_values[BUS_PARAMETERS] = { 0x48 };
-static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 } };
+static const int64_t sensor_values[BUS_PARAMETERS] = {
+	RUNNER_SENSOR_ADDRESS };
+static const smlm_range_t bus_admits[BUS_PARAMETERS] = {
+	{ 0x48, RUNNER_SENSOR_ADDRESS } };
 
 /* What the binding of a kind states, and what an entry of it admits. */
 static const struct {
@@ -500,6 +505,18 @@ end_of(const smlm_need_t *need, uint32_t kind)
 	    request.end_policy : 1);
 }
 
+/* Whether the need's line has the address of the part with registers. */
+static bool
+is_the_sensor(const smlm_need_t *need, uint32_t kind)
+{
+	smlm_request_t request;
+
+	return (kind == I2C_DEVICE && smlm_request_of(need, &request) &&
+	    request.value_count == BUS_PARAMETERS &&
+	    smlm_load_le(request.values, SMLM_IMAGE_REQUEST_VALUE_SIZE) ==
+	    RUNNER_SENSOR_ADDRESS);
+}
+
 static uint32_t
 class_needs(const smlm_sections_t *sections, uint32_t index)
 {
@@ -528,6 +545,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	smlm_app_figures_t app;
 	smlm_refusal_t refusal;
 	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0;
+	bool sensor_held = false;
 
 	runner_kinds[BLUETOOTH_ADVERTISEMENT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_advertisement];
@@ -592,6 +610,15 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .parameters = runner_parameters[of].values,
 			    .parameter_count = kind->parameter_count,
 			    .device = at, .end = end_of(&need, of) };
+			if (is_the_sensor(&need, of)) {
+				if (sensor_held)
+					return (false);
+				sensor_held = true;
+				d->devices[at].scopes = runner_sensor_scopes;
+				d->devices[at].state =
+				    runner_sensor_of(&d->states[at]);
+				d->bindings[at].parameters = sensor_values;
+			}
 			at++;
 		}
 		if (smlm_class_at(sections, c).start > 0)

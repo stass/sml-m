@@ -11,7 +11,8 @@ item(id: :bus_that_never_reports, title: "A bus whose driver never reports leave
     (device_state_after_app_stop). A part on an I2C bus has the case for it,
     I2c.Exchange.Unavailable, which no driver answers and no conformance case
     (runtime/test/i2c_cases.c) asks for until then. spec/ownership and spec/tla/Device.tla have no
-    such state either. The RP2040's controller reports every start by construction (design 23): a
+    such state either. A call of the library registers sleeps behind such a bus without end (design 37),
+    until the bound is there. The RP2040's controller reports every start by construction (design 23): a
     stop that does not come ends the transfer 1 ms later.
     SPI adds no such state and needs none: its turns end by themselves, and a turn that does not
     is a failure of the firmware (design 38). So the question is I2C's alone, and to decide

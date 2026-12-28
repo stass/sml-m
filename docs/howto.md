@@ -28,6 +28,9 @@ M0 in progress (repo + skeletons). Today:
   `library_costs` in `app_differential.ml`; its page `docs/language/motors.md`.
   Its example on the fakes = `desk.rb` (`desk.holds`; a seed = `library: {NAME => {from
   => to}}`, a changed copy in the project; the fake strip has 4 pixels + refuses once a frame);
+  a part on I2C = `registers` + the runners' part at address 0x68 (`runtime/test/runner_sensor.{h,c}`: registers of an
+  MPU6050 by its maker's map; the fates of the next exchanges = a write from register 0xF0 on), whose programs check
+  themselves + fault (`library_registers.sml`; seeds in `libraries.rb`);
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.

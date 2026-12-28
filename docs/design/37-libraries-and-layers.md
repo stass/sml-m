@@ -119,7 +119,7 @@ Every library that ships follows it, and the guide for a library's author states
 
 ### The libraries of 0.1
 
-The first six need nothing new; `grid` stands on the micro:bit's LEDs. A row's last cell is the function's contract: what has happened when it returns, and what it waits for where it waits. The widths of a pulse and the periods of the waves are constants of each library's source.
+The first six need nothing new; `grid` stands on the micro:bit's LEDs, and `registers` is what a library of a part on I2C stands on. A row's last cell is the function's contract: what has happened when it returns, and what it waits for where it waits. The widths of a pulse and the periods of the waves are constants of each library's source.
 
 | Library, and what it is handed | Function | Takes | When it returns |
 |---|---|---|---|
@@ -141,6 +141,8 @@ The first six need nothing new; `grid` stands on the micro:bit's LEDs. A row's l
 | | `Grid.picture : string list -> Grid.picture` | Five rows from the top, each of five characters from the left, `1` for a lit LED and `0` for a dark one | Pure: the picture. Anything else is a fault |
 | | `Grid.scroll : Grid.picture Service.service * string -> (unit, Process.sendError) result` | A text: the letters, which it shows as capitals, the digits and `.,!?-+:/'`. A space and every other character are a gap | `Ok`: the text has moved through from right to left and is gone, and the LEDs are dark. It sleeps 150 thousandths of a second for each column, and waits for room where the mailbox is full. `Err Closed`: the process has ended, and the rest was given up. It never answers `Full` |
 | | `Grid.scan`, an entry | The ten pads `row1` to `row5` and `col1` to `col5`, and a mailbox of pictures | Never. It begins with a dark picture |
+| `registers`, an `I2c.device` | `Registers.read : I2c.device * u8 * int * (bytes -> 'a option) -> ('a, error) result` | A register, a count of bytes, up to the 32 that every board has room for, and a function that sees them where the driver lends them | `Ok`: what the function made of the bytes, which were read in one exchange. `Err Unexpected`: it made nothing of them. `Err NoAnswer`, `Err Bus`: they were not read. It waits for the bus to let go of the exchange before, for as long as that takes, and then for the outcome, which the bus bounds. More bytes than there is room for are a fault |
+| | `Registers.write : I2c.device * u8 * u8 -> (unit, error) result` | A register and its byte | `Ok`: the part has acknowledged both. It waits as `read` does |
 
 A tune that must stop at a message is played note by note from the program's own loop, by `Tone.set` and a timer. A wheel that turns the wrong way has its two lines exchanged in the project file. An effect reaches a strip through `draw` alone, so no program of effects meets the strip's `Busy` or drops it.
 
@@ -333,7 +335,7 @@ fun main ({imu : I2c.device, strip : ColorLed.strip}, _) =
 
 The program has two states and a function for each. No reading is asked of a sensor that did not start: `acceleration` takes what `start` gave, and handing it the device does not build; after a reading that failed the program lets that value go. A sensor that is unplugged shows as a red strip, and plugged in again it is started again. `Strip.fill` waits for a busy strip, cannot fail and needs no match.
 
-**The library behind it**, `mpu6050`, is forty lines that the guide shows whole. Its opaque signature gives a program the type `sensor`, the errors, `g`, `start` and `acceleration`, and hides how a sensor is made. The reply is parsed where the driver lends it, by a bit pattern, with no copy, and errors pass on by `val*`. Its project file is the one line `libraries = ["registers"]`: `registers`, on which every library of a part on I2C stands, as CircuitPython's stand on `adafruit_register` [F2], has `read` and `write` of numbered bytes, the three errors, and the waits of "The driver owns every bound", written once. The numbers of its registers are CircuitPython's driver's [F2] and unchecked (plan L1.9).
+**The library behind it**, `mpu6050`, is forty lines that the guide shows whole. Its opaque signature gives a program the type `sensor`, the errors, `g`, `start` and `acceleration`, and hides how a sensor is made. The reply is parsed where the driver lends it, by a bit pattern, with no copy, and errors pass on by `val*`. Its project file is the one line `libraries = ["registers"]`: `registers`, on which every library of a part on I2C stands, as CircuitPython's stand on `adafruit_register` [F2], has `read` and `write` of numbered bytes, the three errors, and the waits of "A library is functions", written once. The numbers of its registers are CircuitPython's driver's [F2] and unchecked (plan L1.9).
 
 **Work that goes on apart: a heart on the micro:bit's 25 LEDs beside a computing process.** The project file is whole: it is the example that ships with `grid`.
 
@@ -466,7 +468,7 @@ Figures of images are the sizes of the files that `smlmc build` writes on a host
 |---|---|---|
 | A library that is named and not used | No byte of the image, nothing at run time. Built: the servo's program with five libraries more has the same 364 bytes of size; that the bytes are the same is the counting test's | The same |
 | A call of a library on a kind of calls (a servo, a motor) | The kind's calls and the arithmetic between them; no allocation, no message, no process (target) | The same |
-| A reading over I2C | One exchange; the reply parsed in the memory that the driver lends, with no copy; by the listing, a closure of 8 or 12 bytes in a region of 32 for the bytes to send, and where it succeeds two heap objects of 20 bytes, the kind's answer and the library's; a sleep of a thousandth of a second for each look that finds no outcome yet, whose count on a board is unmeasured | One heap object; the watch's message in the place of the sleeps, which needs the caller's mailbox |
+| A reading over I2C | One exchange; the reply parsed in the memory that the driver lends, with no copy; a closure of 8 or 12 bytes in a region of 32 for the bytes to send; no object in the heap but what the program keeps of the result; a sleep of a thousandth of a second for each look that finds no outcome yet, whose count on a board is unmeasured | The watch's message in the place of the sleeps, which needs the caller's mailbox |
 | `Strip.fill`, `Strip.draw` | A call for the strip's length, one for each pixel and one for the frame, and for `draw` a call of the program's function for each pixel; no allocation by the library (target); a sleep of a thousandth for each look that finds the strip busy | The same |
 | A command to a process | One message: encoded, copied into the ring and decoded once (section 12) | The same, for a process |
 | The screen's process | 3,648 bytes of sizes: 64 of derived stack, 2,048 of stated heap, and by default 1,024 of scratch and a ring of 512. With the process's own records and the collector's maps for that heap (section 16) its block is 4,936 bytes, by the loader's arithmetic compiled for a Cortex-M4; the micro:bit's own figure is still to be read (tracker `microbit_leds`) | A class that states nothing takes up to 16,072 bytes, those records included (section 16) |
@@ -476,7 +478,7 @@ Figures of images are the sizes of the files that `smlmc build` writes on a host
 
 **What a process's memory rules out.** A class that states nothing takes up to 16,072 bytes, and the micro:bit's firmware with Bluetooth has an arena of 80 KiB in all (section 16). So a process for every part, or for each of eight buttons, is not a design that these boards hold. Hence the rules above: functions first; a process only for what must go on apart; and its memory stated in the project file, which brings a screen to under 4 KB of sizes. What has many small paces is asked in turn by one loop.
 
-Counting tests: the image of the unused libraries; no allocation and no message in a call of `Servo.set`, of `Motor.set` and of `Strip.fill` on a strip that is free; the heap objects of one `Mpu6050.acceleration` against the fake, where it succeeds, where it fails and where its reply comes late; one message for one `Grid.show`, and one for each column of a `Grid.scroll`; the image of a program that shows pictures alone, with two fonts; the sizes of the screen's class.
+Counting tests: the image of the unused libraries; no allocation and no message in a call of `Servo.set`, of `Motor.set` and of `Strip.fill` on a strip that is free; the objects in the heap and in a region of one `Registers.read` and one `Registers.write` against the fake, where they succeed, where they fail and where the outcome comes late; one message for one `Grid.show`, and one for each column of a `Grid.scroll`; the image of a program that shows pictures alone, with two fonts; the sizes of the screen's class.
 
 ## Alternatives considered
 

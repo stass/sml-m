@@ -71,6 +71,45 @@ What a part wants to be sent, and what its answer means, is in its maker's data 
 example keeps that in one structure, `Mpu6050`, and the rest of the program never sees a
 register.
 
+## A part's registers in one call
+
+Most parts are read and set by numbered bytes, their registers. The library `registers` does
+it in one call that comes back with the answer, so a program needs no message and no state for
+it. This reads the temperature inside an MPU6050, the two bytes from its register 0x41:
+
+```toml
+libraries = ["registers"]
+
+[devices]
+sensor = { at = "I2C", address = 0x68 }
+```
+
+```sml
+(* It starts asleep, and measures once register 0x6B is told to. *)
+fun wake sensor = Registers.write (sensor, 0wx6B, 0wx01)
+
+(* Thousandths of a degree Celsius, or what went wrong. *)
+fun temperature sensor =
+  Registers.read (sensor, 0wx41, 2, fn reply =>
+    case reply of
+      <<count:i16be>> => SOME (I16.toInt count * 1000 div 340 + 36530)
+    | _ => NONE)
+```
+
+- `Registers.read (part, register, count, make)` reads `count` bytes, up to 32, from a
+  register on. `make` sees them and gives `SOME` value, or `NONE` where they cannot be this
+  part's.
+- `Registers.write (part, register, value)` sets one register. `Ok ()` says that the part has
+  acknowledged it.
+- Both answer `Err Registers.NoAnswer` where the part did not acknowledge, `Err Registers.Bus`
+  where the bus failed or did not end in time, and `read` answers `Err Registers.Unexpected`
+  where `make` gave `NONE`. After any of them set the part up again from its start.
+- Both wait by sleeping. A message that comes meanwhile is there afterwards, and other
+  processes run on. An answer of `I2c.exchange` that the program itself did not take is lost.
+
+Ask with `I2c.exchange`, as above, where the process has something else to do until the answer
+comes.
+
 ## When it does not work
 
 | Answer | What to look at |
@@ -80,6 +119,8 @@ register.
 | `I2c.Answer.Timeout` | A part held the clock for longer than 50 ms |
 | `I2c.Answer.Unavailable` | A wire is held low: it touches ground, or a part does not let go of it. A part that a restart of the board cut off in the middle of a byte is not told as this: the board frees it by itself, and the question then goes out |
 | `I2c.Exchange.Busy` | The last question has no answer yet, or its answer was not taken |
+
+The library says `NoAnswer` for the second row, and `Bus` for the third and the fourth.
 
 After `Timeout`, `NoAnswer` or `Unavailable` nobody knows what the part did, and it may have
 done all that it was asked. So send again only what may be done twice: asking for a register, or

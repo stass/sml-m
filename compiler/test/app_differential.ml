@@ -610,6 +610,12 @@ let screen =
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n\
    [[process]]\nname = \"screen\"\nentry = \"takes\"\nheap_space_bytes = 1024\nmailbox_bytes = 4096\n"
 
+(* The part with registers of the runners. *)
+let a_part =
+  "libraries = [\"registers\"]\n\
+   [devices]\npart = { at = \"I2C\", address = 0x68 }\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
+
 (* What the compiler built of [text] with the project file [project], and the lines
    that the counting runner prints of its image. *)
 let counted_run ~runners ~work_dir ~project options text =
@@ -689,6 +695,21 @@ let calling_the_grid call times =
      fun main ((), _) = go %d\n"
     call times
 
+(* [fate] is what becomes of every exchange of the calls (runtime/test/runner_sensor.h).
+   A call gives the list of what is kept. *)
+let calling_a_part fate call times =
+  Printf.sprintf
+    "fun pair (reply : bytes) =\n\
+    \  case reply of <<high:u8, low:u8>> => SOME {high = high, low = low} | _ => NONE\n\
+     fun highs [] = 0\n\
+    \  | highs (Ok {high, low = _} :: rest) = U8.toInt high + highs rest\n\
+    \  | highs (Err _ :: rest) = 1 + highs rest\n\
+     fun go (_, kept, 0) = Process.sleep (Time.fromMilliseconds (highs kept))\n\
+    \  | go (part, kept, left) = go (part, %s, left - 1)\n\
+     fun main ({part : I2c.device}, _) =\n\
+    \  (ignore (Registers.write (part, 0wxF0, %d)); go (part, [], %d))\n"
+    call fate times
+
 (* A read is one allocation and one copy into it; a write and an advertise copy the
    caller's bytes once into the driver's room and allocate their closure in a
    region; a count does neither.  The compiler's choices change nothing of it. *)
@@ -709,6 +730,14 @@ let library_costs =
 let grid_costs =
   [ ("ignore (Grid.show (Services.screen, picture))", { nothing with messages = 1 });
     ("ignore (Grid.scroll (Services.screen, \"I\"))", { nothing with messages = 8 }) ]
+
+(* The bytes to send are a closure in a region.  The heap has what the program keeps
+   and no more: here a reserve and an alloc for the cell of its list, with the result
+   and what was made of the reply inside. *)
+let register_costs =
+  [ ("Registers.read (part, 0wx20, 2, pair) :: kept", { nothing with heap = 2; region = 1 });
+    ("(ignore (Registers.read (part, 0wx20, 2, pair)); kept)", { nothing with region = 1 });
+    ("(ignore (Registers.write (part, 0wx20, 0w5)); kept)", { nothing with region = 1 }) ]
 
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]
@@ -751,6 +780,9 @@ let costs_that_are_stated ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:peer ~program:bluetooth bluetooth_costs;
   costs_hold ~runners ~work_dir ~project:outputs ~program:library library_costs;
   costs_hold ~runners ~work_dir ~project:screen ~program:calling_the_grid grid_costs;
+  let whole = 0 and not_acknowledged = 1 and late = 4 in
+  let registers fate = costs_hold ~runners ~work_dir ~project:a_part ~program:(calling_a_part fate) in
+  List.iter (fun fate -> registers fate register_costs) [ whole; not_acknowledged; late ];
   let counted ~project ~program call stated =
     if cost_of ~runners ~work_dir ~project ~program Driver.chosen call <> stated then
       fail "%s is not counted as it is" call
