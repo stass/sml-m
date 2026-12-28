@@ -5,8 +5,8 @@
 # runtime/test/test_schema_text.c reads its schema section.
 
 # The header.
-53 4D 4C 4D 01 22 20 00 AC 01 00 00 00 00 00 00
-20 00 00 00 07 00 03 00 03 00 01 00 A0 7C 71 B0
+53 4D 4C 4D 01 23 20 00 AC 01 00 00 00 00 00 00
+20 00 00 00 07 00 03 00 03 00 01 00 3C FD 69 D0
 
 # The directory, a record a line.
 01 00 00 00 74 00 00 00 00 00 00 00

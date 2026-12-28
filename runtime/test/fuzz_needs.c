@@ -37,7 +37,8 @@ smlm_fuzz_needs(const uint8_t *data, size_t size)
 		return (false);
 	memcpy(bytes, data + SMLM_FUZZ_NEEDS_HEAD, size);
 	section = (needs_section_t){ .bytes = bytes, .size = size,
-	    .class_count = data[0], .settings = (data[1] & 1) != 0 };
+	    .class_count = data[0], .settings = (data[1] & 1) != 0,
+	    .speaks = (data[1] & 2) != 0 };
 	read = needs_text(&section, NULL, &first);
 	if (needs_text(&section, sink, &second) != read || first != second ||
 	    first == NULL)
@@ -70,10 +71,13 @@ smlm_fuzz_needs_sample(uint8_t input[static SMLM_FUZZ_NEEDS_MAX_INPUT])
 
 	memset(input, 0, SMLM_FUZZ_NEEDS_MAX_INPUT);
 	input[0] = 2;
-	input[1] = 1;
+	input[1] = 1 | 2;
 	at += SMLM_IMAGE_APP_QUOTA_SIZE + SMLM_IMAGE_PROCESS_CLASS_SIZE;
 	at[SMLM_IMAGE_PROCESS_CLASS_NEEDS_OFFSET] = 1;
 	at += SMLM_IMAGE_PROCESS_CLASS_SIZE;
+	put(at + SMLM_IMAGE_APP_TEXT_RING_BYTES_OFFSET, 512,
+	    SMLM_IMAGE_APP_TEXT_RING_BYTES_SIZE);
+	at += SMLM_IMAGE_APP_TEXT_SIZE;
 	put(at + SMLM_IMAGE_APP_SETTINGS_COUNT_OFFSET, 1,
 	    SMLM_IMAGE_APP_SETTINGS_COUNT_SIZE);
 	at += SMLM_IMAGE_APP_SETTINGS_SIZE;

@@ -1283,8 +1283,11 @@ draw_opcode(rng_t *r, bool loops, bool last)
 		n = draw(r, 256);
 		if (!smlm_isa_opcode_lookup((uint8_t)n, &info))
 			continue;
-		/* A random program has no shapes, messages or needs to name. */
-		if (info.accepts != 0 ||
+		/*
+		 * A random program has no shapes, messages or needs to name, and
+		 * no text queue.
+		 */
+		if (info.accepts != 0 || info.says_text ||
 		    info.trailing == SMLM_ISA_TRAILING_DESCRIPTOR ||
 		    info.trailing == SMLM_ISA_TRAILING_OPERATION ||
 		    (!loops && (branches(n) || calls(n))) ||

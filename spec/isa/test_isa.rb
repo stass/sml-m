@@ -495,7 +495,7 @@ class TestIsa < Minitest::Test
   # cases as the rules read it, and finds the target that they find.
   def test_the_layout_agrees_with_the_decoder
     layout = InstructionLayout.new(model("golden"))
-    (IsaSamples::PROGRAM_CASES + IsaSamples::DESCRIPTOR_CASES + IsaSamples::STEPLESS_CASES).each do |name|
+    (IsaSamples::PROGRAM_CASES + IsaSamples::DESCRIPTOR_CASES).each do |name|
       m = model(name)
       code = m.rows(:code_byte).group_by(&:prog).transform_values { |rows| rows.sort_by(&:pc).map(&:value) }
       targets = m.rows(:branch).to_h { [[_1.prog, _1.pc], _1.target] }
@@ -1494,7 +1494,6 @@ class TestIsa < Minitest::Test
   def test_said_texts
     m = model("said_texts")
     %i[says silent].each { |prog| assert_equal [], refusals(m, prog) }
-    assert_equal %w[LOG], m.rows(:without_step).map(&:mnemonic)
     log = m.fetch(:opcode, mnemonic: "LOG")
     assert_equal [:view_in, :none, 1, 0, 0], [log.a, log.b, log.faults, log.resumes, log.collection_point]
     assert_equal [100, 101], %i[text_shown_bytes text_kept_bytes].map { m.fetch(:constant, name: _1).value }

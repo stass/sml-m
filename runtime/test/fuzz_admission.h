@@ -13,6 +13,7 @@
  *   byte 0, bit 1   set for an image of one class, which enters function 0 and
  *                   has a need of each kind of the target's table; clear for
  *                   an image without a class
+ *   byte 0, bit 2   set for an image without a class that states a text queue
  *   byte 1          the byte count of the function table, capped at 252
  *   byte 2          the byte count of the schedule
  *   byte 3          the byte count of the shape section
@@ -52,6 +53,7 @@
 /* The bits of byte 0. */
 #define	SMLM_FUZZ_TEST_ROLE	1
 #define	SMLM_FUZZ_NEEDS		2
+#define	SMLM_FUZZ_SPEAKS	4
 #define	SMLM_FUZZ_MAX_INPUT	4096
 #define	SMLM_FUZZ_MAX_TABLE	252
 #define	SMLM_FUZZ_MAX_CALLS	256

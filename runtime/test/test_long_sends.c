@@ -136,7 +136,7 @@ fixture_open(smlm_unit_t *unit, fixture_t *f, uint32_t rooms)
 	functions[2] = FUNCTION(smlm_asm_pc(&code, by_service), 7);
 	p = (smlm_exchange_t){ code.bytes, smlm_asm_finish(&code), functions,
 	    COUNT(functions), text_schema, COUNT(text_schema), classes,
-	    COUNT(classes), NULL, 0 };
+	    COUNT(classes), NULL, 0, 0 };
 
 	*f = (fixture_t){ .image = smlm_unit_alloc(IMAGE_MAX) };
 	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);

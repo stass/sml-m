@@ -75,8 +75,10 @@ verify_vector(const smlm_vector_t *v, size_t scratch_bytes,
 	if (v->constants_bytes > 0)
 		memcpy(constants_copy, v->constants, v->constants_bytes);
 	sections = (smlm_sections_t){
-	    .quotas = smlm_least_quotas,
-	    .quotas_bytes = sizeof(smlm_least_quotas),
+	    .quotas = v->speaks ? smlm_speaking_quotas : smlm_least_quotas,
+	    .quotas_bytes = v->speaks ? sizeof(smlm_speaking_quotas) :
+		sizeof(smlm_least_quotas),
+	    .speaks = v->speaks,
 	    .table = table_copy,
 	    .code = code_copy, .shapes = shapes_copy,
 	    .table_bytes = v->table_bytes, .code_bytes = v->code_bytes,

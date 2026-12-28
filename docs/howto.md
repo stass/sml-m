@@ -147,12 +147,16 @@ M0 in progress (repo + skeletons). Today:
   instruction LOG; image `app_text` + `text_feature`; console lines, cuts, reader,
   request byte `spec/slot/text.dl`, in NO generated table until the firmware
   writes them (add it to the slot row of `SOURCES`, tools/gen/tables.rb).
-* Row in spec/isa before its step: `without_step` (isa.dl); C table omits it
-  (`EnumSource without_step:`, tools/gen), so a load refuses it as undefined;
-  no runtime vector of its cases (list them in `STEPLESS_CASES`,
-  spec/isa/samples.rb). Now: LOG. Step lands -> case to `PROGRAM_CASES`,
-  `DESCRIPTOR_CASES` or `DEVICE_CASES`; a case that also
-  has a row w/o step -> split it first.
+* The text queue in the runtime: `runtime/src/text_queue.c` alone knows its type
+  (ring of `mailbox.c` + 3 counts, 48 bytes on a 32-bit core), placed by the load
+  right before `smlm_peers_t` (`peers->speaks`); more than 65,536 slots refused
+  (`SMLM_TEXT_SPEAKERS_MAX`, a record's sender has 16 bits); step = `meaning_log` (steps.h) ->
+  `smlm_text_say`; host's take = `smlm_text_next/release/mark` (smlmicro.h), which
+  no other source of `runtime/src` may name (chokepoint `text_queue`). Header bit
+  -> `sections.speaks`, ring -> `app.text_ring_bytes`. Tests + seeds + counts
+  `test_text_queue.c` (compiles queue + ring itself, `__builtin_memcpy` counted).
+* Vectors of a program whose image states a queue: `smlm_vector_t.speaks`; quotas
+  for it `smlm_speaking_quotas` (runtime/test/least_quotas.h).
 * Case that names message descriptors: `IsaSamples::DESCRIPTOR_CASES`; its
   vectors = `smlm_message_vectors`, each with a schema section
   (`isa_schemas`, tools/gen/vectors.rb).

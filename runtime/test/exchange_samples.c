@@ -24,7 +24,7 @@ write_image(const smlm_exchange_t *p, const uint32_t *shapes,
     uint32_t limit, uint8_t *out, size_t room)
 {
 	enum { APP_WORDS = SMLM_IMAGE_APP_QUOTA_SIZE / SMLM_IMAGE_WORD_BYTES };
-	uint32_t quotas[APP_WORDS + 4 * SMLM_SAMPLE_CLASS_WORDS + 4 * 3] = { limit | restart_count << 16 };
+	uint32_t quotas[APP_WORDS + 4 * SMLM_SAMPLE_CLASS_WORDS + 4 * 3 + 1] = { limit | restart_count << 16 };
 	smlm_sample_t s = smlm_sample_image(p->code, p->code_bytes,
 	    (const uint8_t *)p->functions, p->function_count * 4,
 	    (const uint8_t *)shapes, shape_words * 4, NULL, 0);
@@ -50,6 +50,10 @@ write_image(const smlm_exchange_t *p, const uint32_t *shapes,
 
 		memcpy(entry, words, sizeof(words));
 		entry += 3;
+	}
+	if (p->text_ring_bytes != 0) {
+		*entry++ = p->text_ring_bytes;
+		s.features = SMLM_IMAGE_TEXT_FEATURE;
 	}
 	s.process_classes = (uint16_t)p->class_count;
 	at = s.records[0].offset;

@@ -123,6 +123,8 @@ smlm_fuzz_seed(const smlm_vector_t *v, uint8_t input[SMLM_FUZZ_MAX_INPUT],
 	for (size_t i = 0; i < SMLM_FUZZ_DEVICE_SEEDS; i++)
 		if (v == &device_vectors[i])
 			input[0] |= SMLM_FUZZ_NEEDS;
+	if (v->speaks)
+		input[0] |= SMLM_FUZZ_SPEAKS;
 	input[1] = (uint8_t)v->table_bytes;
 	input[2] = sizeof(schedule);
 	input[3] = (uint8_t)v->shapes_bytes;

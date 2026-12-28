@@ -59,7 +59,7 @@ A facts file states the relations below and nothing else. The rows of one app ar
 | `heap_reserve`, `object_header`, `max_object` | The offset-zero reservation of the heap (4), the header of an object (4) and the largest object without its header (1,024: 256 words). |
 | `app_control_base`, `handle`, `process_entry` | App control is the base plus one handle per route, plus one process-table entry per slot. |
 | `device_row`, `row_value` | The row of a bound device is the first plus one value for each parameter of its kind and as many whole ones as its strings fill together. Stand-ins: 24 + 8 = 32 for a kind of one parameter, so that a demo app, whose devices and routes are four, has 1,280 + 4 x 32 + 2 x 64 = 1,536 of app control and rows. |
-| `text_queue_base` | A text queue without its ring: 48 bytes of the counts and the ring's own words, by the probe of the step (design 39, "Costs"). |
+| `text_queue_base` | A text queue without its ring: 48 bytes of the counts and the ring's own words, which `runtime/test/test_text_queue.c` holds the load to on a 32-bit core. |
 | `mark_stack_entry` | One entry of the collector's mark stack. Stand-in: 8, so 32 entries take 256 bytes as in section 16. |
 | `request_record` | Metadata of one request slot. |
 | `transfer_record`, `doorbell_record` | One transfer record, and one record of a driver's event ring. |

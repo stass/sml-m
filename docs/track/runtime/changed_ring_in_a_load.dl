@@ -1,0 +1,10 @@
+item(id: :changed_ring_in_a_load, title: "No test changes the size of an app's text queue inside its load", severity: :low) {
+  body(text: """
+    An image may change while it is loaded. The load reads the size of the text queue's ring
+    once, judges it and lays the app out by the figure it kept, so a later change does nothing;
+    admission reads it again for its own judgment alone. changed_classes.c rewrites an image
+    at such moments and has no image that speaks: a case whose ring grows from 116 to 512 bytes
+    behind the first judgment, loaded with nothing written past its reservation, and a seed
+    that reads the figure again where the queue is made.
+    """).
+}

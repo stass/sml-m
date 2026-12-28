@@ -69,6 +69,7 @@
 #include "peers.h"
 #include "smlm_isa.h"
 #include "soft_sqrt.h"
+#include "text_queue.h"
 #include "units.h"
 
 /*
@@ -4561,6 +4562,23 @@ meaning_cancel(smlm_hot_t *r, const smlm_operands_t *o,
 	return (SMLM_STEP_GO_ON);
 }
 
+/*
+ * LOG A: the process says the text of the view in the three slots from A, of
+ * which the app's text queue keeps a record or counts one.  The process is told
+ * neither, and its price is the row's in both cases.
+ */
+[[gnu::always_inline]] static inline smlm_step_next_t
+meaning_log(smlm_hot_t *r, const smlm_operands_t *o,
+    const uint8_t *end SMLM_UNUSED)
+{
+	const smlm_process_t *process = r->call->process;
+
+	if (!smlm_text_say(process->peers, process->slot, process->objects,
+	    &r->slots[o->a]))
+		return (fault(r, SMLM_ISA_FAULT_BOUNDS));
+	return (SMLM_STEP_GO_ON);
+}
+
 /* EXPECT, for the process, with what it gives in the four words at to. */
 [[gnu::noinline]] static bool
 expect_reply(const smlm_process_t *process, uint32_t *to)
@@ -5067,7 +5085,8 @@ step_price(smlm_layout_t layout, const smlm_hot_t *r, smlm_isa_opcode_t op,
 /*
  * step_price() for an op whose price ignores its operands
  * (smlm_price_ignores_operands()), which are not read yet and so are not
- * asked for.
+ * asked for.  The seeded fault SMLM_STEPS_SEED_SAID_FREE_WHEN_FULL prices a text
+ * by what the app's queue holds.
  */
 [[gnu::always_inline]] static inline uint32_t
 row_price(const smlm_hot_t *r, smlm_isa_opcode_t op)
@@ -5076,6 +5095,11 @@ row_price(const smlm_hot_t *r, smlm_isa_opcode_t op)
 
 	if (phase_price(r, op, &fuel))
 		return (fuel);
+#ifdef SMLM_STEPS_SEED_SAID_FREE_WHEN_FULL
+	if (op == SMLM_ISA_OPCODE_LOG &&
+	    smlm_text_full(r->call->process->peers))
+		return (1);
+#endif
 	return (smlm_row_cost(op));
 }
 

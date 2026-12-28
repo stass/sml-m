@@ -11,7 +11,7 @@
  * debug section (source_map.h) and what its needs ask of the radio
  * (bluetooth_words.h).  An input's first byte chooses the reader; the rest is the
  * text, or for the needs the count of the image's classes, whether it has
- * settings, and the section.  A reader that breaks its
+ * settings and whether a text queue, and the section.  A reader that breaks its
  * promise ends the process by abort().
  */
 

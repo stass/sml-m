@@ -1063,6 +1063,70 @@ uint32_t	smlm_health_callers(const smlm_engine_t *e, smlm_app_id_t app,
     uint32_t process, uint32_t callers[SMLM_HEALTH_CALLERS]);
 
 /*
+ * What an app says: each call of Log.line in its program is one record, and the
+ * app's text queue keeps those that it has room for until the host takes them.
+ * The engine gives them to nobody and writes them nowhere.  An app whose host
+ * takes none runs as one whose host does: the queue fills, and what is said then
+ * is counted and not kept.
+ *
+ * The host is shown the oldest item: a record, or, when none is kept and some
+ * were refused since the last item, their count alone.  It releases the item
+ * when it has done with it, and is then shown the next.  A record's number is how
+ * many the app said before it since it was loaded, so a number above the one
+ * after the last says how many records the host does not get.
+ */
+#define	SMLM_TEXT_SHOWN_BYTES	100
+
+typedef enum smlm_text_kind {
+	/* The host was told of all that was said. */
+	SMLM_TEXT_NOTHING = 1,
+	SMLM_TEXT_RECORD,
+	SMLM_TEXT_COUNT,
+} smlm_text_kind_t;
+
+/*
+ * said is how many records the app said so far, and marked how many it had said
+ * at the last smlm_text_mark().  The rest is a record's: its number, the process
+ * that said it, and its text, SMLM_TEXT_SHOWN_BYTES bytes at most, first_bytes of
+ * them at first and second_bytes at second.  cut says that the text was longer;
+ * it then ends with a whole character, where it is UTF-8 at all.  The bytes are
+ * what the program had, checked by nobody.
+ */
+typedef struct smlm_text_item {
+	smlm_text_kind_t	 kind;
+	uint32_t		 process;
+	uint64_t		 said;
+	uint64_t		 marked;
+	uint64_t		 number;
+	const uint8_t		*first;
+	const uint8_t		*second;
+	uint32_t		 first_bytes;
+	uint32_t		 second_bytes;
+	bool			 cut;
+} smlm_text_item_t;
+
+/*
+ * The oldest item of app, which stays the oldest until it is released; its bytes
+ * are good until then or until the engine runs.  False for an app whose program
+ * says nothing, which has no queue, and one that there is not.
+ */
+bool		smlm_text_next(const smlm_engine_t *e, smlm_app_id_t app,
+    smlm_text_item_t *out);
+
+/*
+ * The host has been told of the records numbered below count: of an item that is a
+ * record, its number and one more; of one that is a count, its said.  That
+ * record is removed.  What was said after the item was shown is told of later.
+ * False, changing nothing, for a count beyond the oldest item or below that of an
+ * earlier release, and for an app without a queue.
+ */
+bool		smlm_text_release(smlm_engine_t *e, smlm_app_id_t app,
+    uint64_t count);
+
+/* Keeps what app has said so far as the marked of its items from now on. */
+void		smlm_text_mark(smlm_engine_t *e, smlm_app_id_t app);
+
+/*
  * Writes a bounded, self-describing snapshot of the engine's state into
  * buffer and returns the bytes written.
  */

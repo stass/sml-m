@@ -38,11 +38,11 @@ void	bluetooth_image_read(bluetooth_image_t *out, const uint8_t *image,
 
 /*
  * The same of the section of an image that holds its needs, with what the
- * image's header says of it: the count of the process classes, and whether the
- * section has settings.
+ * image's header says of it.  The kinds are the tool's own.
  */
-void	bluetooth_needs_read(bluetooth_image_t *out, const uint8_t *section,
-    size_t size, uint32_t class_count, bool settings);
+struct smlm_sections;
+void	bluetooth_needs_read(bluetooth_image_t *out,
+    const struct smlm_sections *image);
 
 /*
  * Whether a report answers what became of the radio: the board advertises, or a

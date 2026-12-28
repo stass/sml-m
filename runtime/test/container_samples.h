@@ -109,6 +109,9 @@ smlm_sample_t	smlm_sample_image(const uint8_t *code, uint32_t code_bytes,
     uint32_t shapes_bytes, const uint8_t *constants,
     uint32_t constants_bytes);
 
+/* Gives the image of smlm_sample_image() a text queue of the least size. */
+void	smlm_sample_speaks(smlm_sample_t *s);
+
 /*
  * Where smlm_sample_program() puts the code section: right after the
  * header and a directory of the seven required records.

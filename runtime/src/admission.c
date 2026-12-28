@@ -81,13 +81,18 @@ struct smlm_code {
 	uint32_t		 shape_count;
 	uint32_t		 bitmap_words;
 	uint32_t		 bytes;
-	smlm_isa_role_t		 role;
+	/* In one word, so that admitted code is as large as without the flag. */
+	smlm_isa_role_t		 role : 8;
+	bool			 speaks : 1;	/* the app has a text queue */
 };
 
 _Static_assert(sizeof(smlm_code_t) <= sizeof(smlm_code_storage_t),
     "smlm_code_storage_t is too small for admitted code");
 _Static_assert(_Alignof(smlm_code_t) <= _Alignof(smlm_code_storage_t),
     "smlm_code_storage_t is too weakly aligned for admitted code");
+_Static_assert(SMLM_IMAGE_APP_QUOTA_MAX_MESSAGE_BYTES_SIZE == sizeof(uint16_t) &&
+    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_SIZE == sizeof(uint16_t),
+    "the figures of an app hold a whole message limit and count of restarts");
 _Static_assert(SMLM_IMAGE_MAX_CODE_BYTES <= UINT32_MAX &&
     SMLM_IMAGE_MAX_FUNCTIONS <= UINT32_MAX,
     "the counts of admitted code are held in 32 bits");
@@ -128,6 +133,7 @@ struct smlm_row {
 	uint32_t		 accepts;
 	uint32_t		 length;
 	bool			 test_only;
+	bool			 says_text;
 	bool			 branches;
 	bool			 states_element;
 	smlm_element_form_t	 element;
@@ -156,6 +162,8 @@ static smlm_image_constant_rule_t constant_breach(const smlm_code_t *code,
     uint32_t at, uint32_t *next);
 static bool	section_breaks(const smlm_sections_t *sections,
     const smlm_app_figures_t *app, smlm_image_quota_rule_t rule);
+static const uint8_t *text_entry(const smlm_sections_t *sections,
+    const smlm_app_figures_t *app);
 static const uint8_t *settings_entry(const smlm_sections_t *sections,
     const smlm_app_figures_t *app);
 static bool	restart_breaks(const smlm_sections_t *sections, uint32_t index,
@@ -317,6 +325,7 @@ smlm_admit(smlm_isa_role_t role, const smlm_sections_t *sections, void *scratch,
 	candidate.schema_words = (uint32_t)(sections->schemas_bytes /
 	    SMLM_IMAGE_WORD_BYTES);
 	candidate.message_limit = app.message_limit;
+	candidate.speaks = sections->speaks;
 
 	map = scratch;
 	for (id = 0; id < candidate.functions.count; id++) {
@@ -524,14 +533,14 @@ bool
 smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
     smlm_refusal_t *refusal)
 {
-	smlm_app_figures_t stated = { 0 };
 	uint32_t index;
 	smlm_image_quota_rule_t rule;
 	smlm_restart_t r;
 	smlm_class_t c;
 	bool shares = false;
 
-	if (!size_stated(sections, &stated)) {
+	*app = (smlm_app_figures_t){ 0 };
+	if (!size_stated(sections, app)) {
 		*refusal = (smlm_refusal_t){ .kind = SMLM_REFUSAL_QUOTA,
 		    .quota = { .rule =
 		    SMLM_IMAGE_QUOTA_RULE_QUOTA_SECTION_SIZE } };
@@ -539,7 +548,7 @@ smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
 	}
 	for (rule = SMLM_IMAGE_QUOTA_RULE_MESSAGE_LIMIT_OUT_OF_RANGE;
 	    rule <= SMLM_IMAGE_QUOTA_RULE_COUNT; rule++) {
-		if (section_breaks(sections, &stated, rule)) {
+		if (section_breaks(sections, app, rule)) {
 			*refusal = (smlm_refusal_t){
 			    .kind = SMLM_REFUSAL_QUOTA,
 			    .quota = { .rule = rule } };
@@ -547,7 +556,7 @@ smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
 		}
 		for (index = 0; index < sections->class_count; index++) {
 			c = smlm_class_at(sections, index);
-			if (!class_breaks(&stated, &c, rule)) {
+			if (!class_breaks(app, &c, rule)) {
 				shares |= c.shares_heap && rule ==
 				    SMLM_IMAGE_QUOTA_RULE_SHARED_HEAP_OUT_OF_RANGE;
 				continue;
@@ -558,7 +567,7 @@ smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
 			    .class_index = index } };
 			return (false);
 		}
-		for (index = 0; index < stated.restart_count; index++) {
+		for (index = 0; index < app->restart_count; index++) {
 			r = smlm_restart_at(sections, index);
 			if (!restart_breaks(sections, index, &r, rule))
 				continue;
@@ -569,17 +578,16 @@ smlm_quotas_stated(const smlm_sections_t *sections, smlm_app_figures_t *app,
 			return (false);
 		}
 	}
-	if (!smlm_needs_stated(sections, &stated, refusal))
+	if (!smlm_needs_stated(sections, app, refusal))
 		return (false);
 	/* A range that no class has was not judged. */
 	if (!shares)
-		stated.shared_heap_bytes = stated.least_heap_bytes = 0;
-	*app = stated;
+		app->shared_heap_bytes = app->least_heap_bytes = 0;
 	return (true);
 }
 
 /*
- * Whether the section holds its seven parts and nothing else, with *app what
+ * Whether the section holds its eight parts and nothing else, with *app what
  * says so.  Each count is read once, from a part that the section holds: the
  * bytes may change, and every later reader goes by these.
  */
@@ -593,7 +601,7 @@ size_stated(const smlm_sections_t *sections, smlm_app_figures_t *app)
 	if (left < SMLM_IMAGE_APP_QUOTA_SIZE || left > UINT32_MAX)
 		return (false);
 	left -= SMLM_IMAGE_APP_QUOTA_SIZE;
-	app->message_limit = smlm_load_le(sections->quotas +
+	app->message_limit = (uint16_t)smlm_load_le(sections->quotas +
 	    SMLM_IMAGE_APP_QUOTA_MAX_MESSAGE_BYTES_OFFSET,
 	    SMLM_IMAGE_APP_QUOTA_MAX_MESSAGE_BYTES_SIZE);
 	app->shared_heap_bytes = smlm_load_le(sections->quotas +
@@ -602,7 +610,7 @@ size_stated(const smlm_sections_t *sections, smlm_app_figures_t *app)
 	app->least_heap_bytes = smlm_load_le(sections->quotas +
 	    SMLM_IMAGE_APP_QUOTA_LEAST_HEAP_BYTES_OFFSET,
 	    SMLM_IMAGE_APP_QUOTA_LEAST_HEAP_BYTES_SIZE);
-	app->restart_count = smlm_load_le(sections->quotas +
+	app->restart_count = (uint16_t)smlm_load_le(sections->quotas +
 	    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_OFFSET,
 	    SMLM_IMAGE_APP_QUOTA_RESTART_COUNT_SIZE);
 	/* Both counts are below 2^16, so the sum does not wrap. */
@@ -614,6 +622,14 @@ size_stated(const smlm_sections_t *sections, smlm_app_figures_t *app)
 	/* At most 2^8 for each of 2^16 classes. */
 	for (index = 0; index < sections->class_count; index++)
 		app->need_count += smlm_class_at(sections, index).needs;
+	if (sections->speaks) {
+		if (left < SMLM_IMAGE_APP_TEXT_SIZE)
+			return (false);
+		left -= SMLM_IMAGE_APP_TEXT_SIZE;
+		app->text_ring_bytes = smlm_load_le(text_entry(sections, app) +
+		    SMLM_IMAGE_APP_TEXT_RING_BYTES_OFFSET,
+		    SMLM_IMAGE_APP_TEXT_RING_BYTES_SIZE);
+	}
 	if (sections->settings) {
 		if (left < SMLM_IMAGE_APP_SETTINGS_SIZE)
 			return (false);
@@ -673,6 +689,11 @@ section_breaks(const smlm_sections_t *sections, const smlm_app_figures_t *app,
 	if (rule == SMLM_IMAGE_QUOTA_RULE_SETTINGS_OUT_OF_RANGE)
 		return (sections->settings && (app->setting_count == 0 ||
 		    app->setting_count > SMLM_IMAGE_GREATEST_NEEDS));
+	if (rule == SMLM_IMAGE_QUOTA_RULE_TEXT_QUEUE_OUT_OF_RANGE)
+		return (sections->speaks &&
+		    (app->text_ring_bytes < SMLM_IMAGE_LEAST_TEXT_RING_BYTES ||
+		    app->text_ring_bytes > SMLM_IMAGE_GREATEST_TEXT_RING_BYTES ||
+		    app->text_ring_bytes % SMLM_IMAGE_WORD_BYTES != 0));
 	if (rule == SMLM_IMAGE_QUOTA_RULE_SLOT_IDENTITIES_EXCEED_WORD)
 		return (slot_identities(sections) > (uint64_t)UINT32_MAX + 1);
 	return (false);
@@ -1004,13 +1025,21 @@ smlm_code_operation_units(const smlm_code_t *code, uint32_t need,
 	return (code->needs[need]->operations[operation].units);
 }
 
-/* The count of the settings, behind the restarts that app states. */
+/* The ring of the text queue, behind the restarts that app states. */
 static const uint8_t *
-settings_entry(const smlm_sections_t *sections, const smlm_app_figures_t *app)
+text_entry(const smlm_sections_t *sections, const smlm_app_figures_t *app)
 {
 	return (sections->quotas + SMLM_IMAGE_APP_QUOTA_SIZE +
 	    (size_t)sections->class_count * SMLM_IMAGE_PROCESS_CLASS_SIZE +
 	    (size_t)app->restart_count * SMLM_IMAGE_CLASS_RESTART_SIZE);
+}
+
+/* The count of the settings, behind that. */
+static const uint8_t *
+settings_entry(const smlm_sections_t *sections, const smlm_app_figures_t *app)
+{
+	return (text_entry(sections, app) +
+	    (sections->speaks ? SMLM_IMAGE_APP_TEXT_SIZE : 0));
 }
 
 /* The entry of the need at index, below the count that app states. */
@@ -1892,6 +1921,7 @@ decode(const smlm_code_t *code, uint32_t pc, uint32_t end,
 		.accepts = info.accepts,
 		.length = info.length,
 		.test_only = info.test_only,
+		.says_text = info.says_text,
 		.branches = smlm_branches(&info),
 		.states_element = smlm_states_element(&info),
 		.element = smlm_stated_element(&info),
@@ -1959,6 +1989,11 @@ operand_breach(const smlm_code_t *code, const smlm_decoded_t *decoded,
 	    decoded->o.a + smlm_window_slots(decoded->unit) - 1 >
 	    last_slot)
 		breach(&least, SMLM_ISA_REASON_SLOT_OUT_OF_FRAME);
+
+#ifndef SMLM_ADMISSION_SEED_NO_QUEUE_RULE
+	if (decoded->row.says_text && !code->speaks)
+		breach(&least, SMLM_ISA_REASON_TEXT_WITHOUT_QUEUE);
+#endif
 
 	if (decoded->row.test_only && code->role != SMLM_ISA_ROLE_TEST)
 		breach(&least, SMLM_ISA_REASON_TEST_ONLY_IN_APP);

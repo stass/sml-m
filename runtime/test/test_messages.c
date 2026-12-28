@@ -165,7 +165,7 @@ test_addresses(smlm_unit_t *unit)
 	smlm_op_ret(&code, 0, 1);
 	p = (program_t){ code.bytes, smlm_asm_finish(&code),
 	    functions, 1, word_schema,
-	    COUNT(word_schema), classes, 4, NULL, 0 };
+	    COUNT(word_schema), classes, 4, NULL, 0, 0 };
 
 	host_open(unit, &h, &p, 64, 0);
 	SMLM_CHECK_EQ(unit, smlm_run(h.e, GRANT, SMLM_NEVER).reason,
@@ -283,7 +283,7 @@ test_end_of_a_slot(smlm_unit_t *unit)
 #define	PROGRAM(code, functions, classes)				\
 	{ (code).bytes, smlm_asm_finish(&(code)), functions,		\
 	    COUNT(functions), smlm_exchange_schemas,			\
-	    SMLM_EXCHANGE_SCHEMA_WORDS, classes, COUNT(classes), NULL, 0 }
+	    SMLM_EXCHANGE_SCHEMA_WORDS, classes, COUNT(classes), NULL, 0, 0 }
 
 /* The prices of a send and of a receive of bytes bytes, and of a wait. */
 #define	SEND_PRICE		12
@@ -951,7 +951,7 @@ test_collects_between(smlm_unit_t *unit)
 	maps[1] = 1;
 	p = (program_t){ code.bytes, smlm_asm_finish(&code), functions, 2,
 	    smlm_exchange_schemas, SMLM_EXCHANGE_SCHEMA_WORDS,
-	    classes, 2, maps, 1 };
+	    classes, 2, maps, 1, 0 };
 
 	for (uint32_t grant = 1; grant <= GRANT; grant *= 10) {
 		host_open(unit, &h, &p, LIMIT, 0);

@@ -300,6 +300,7 @@ function(smlm_runtime_archive name)
 		${PROJECT_SOURCE_DIR}/src/interp.c
 		${PROJECT_SOURCE_DIR}/src/loader.c
 		${PROJECT_SOURCE_DIR}/src/mailbox.c
+		${PROJECT_SOURCE_DIR}/src/text_queue.c
 		${PROJECT_SOURCE_DIR}/src/message_decode.c
 		${PROJECT_SOURCE_DIR}/src/object.c
 		${PROJECT_SOURCE_DIR}/src/bound.c

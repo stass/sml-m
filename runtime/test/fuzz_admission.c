@@ -213,6 +213,10 @@ smlm_fuzz_admission(const uint8_t *data, size_t size,
 		sections.kind_count = SAMPLE_KINDS;
 		sections.needs = needs;
 		sections.need_room = SAMPLE_KINDS;
+	} else if (size > 0 && (data[0] & SMLM_FUZZ_SPEAKS) != 0) {
+		sections.quotas_bytes = sizeof(smlm_speaking_quotas);
+		sections.quotas = smlm_speaking_quotas;
+		sections.speaks = true;
 	}
 	scratch_bytes = smlm_admission_scratch_bytes(&sections);
 	/* Every bit set: admission must clear its map. */

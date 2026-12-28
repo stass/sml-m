@@ -46,7 +46,7 @@ typedef enum smlm_container_rule {
 	SMLM_CONTAINER_MAGIC_NOT_SMLM,
 	/* The version is not 1.0. */
 	SMLM_CONTAINER_VERSION_UNSUPPORTED,
-	/* A required feature bit is set; version 1 defines none. */
+	/* A required feature bit is set that this reader does not know. */
 	SMLM_CONTAINER_UNKNOWN_FEATURE,
 	/* The header's size is not the size of a header. */
 	SMLM_CONTAINER_HEADER_BYTES_NOT_HEADER_SIZE,
@@ -107,7 +107,8 @@ struct smlm_container_section {
  * false.  process_classes is the header's count of process classes, as the
  * header states it: the reader of the quota section, whose table it counts,
  * checks the two against each other (admission.h, smlm_quotas_stated).
- * settings says that the section counts the app's settings.
+ * settings says that the section counts the app's settings, and speaks that it
+ * states the ring of the app's text queue.
  */
 typedef struct smlm_container smlm_container_t;
 
@@ -115,6 +116,7 @@ struct smlm_container {
 	smlm_container_section_t sections[SMLM_IMAGE_SECTION_KIND_COUNT];
 	bool			 debug;
 	bool			 settings;
+	bool			 speaks;
 	uint32_t		 process_classes;
 };
 

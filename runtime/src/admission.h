@@ -66,7 +66,8 @@ struct smlm_code_storage {
  * shape, a constant section of no bytes no constant, a root-map table of no
  * bytes no map, a schema section of no bytes no message descriptor; a quota
  * section states the figures of the app always, and then the classes, if any;
- * settings says that it counts the app's settings too.
+ * settings says that it counts the app's settings too, and speaks that it states
+ * the ring of the app's text queue.
  * With them comes the storage the caller lends for the constant section's
  * start map, start_words words of it, lent as the storage of admitted code is:
  * admission writes it once the constants have passed, and admitted code reads
@@ -94,6 +95,7 @@ struct smlm_sections {
 	size_t		 schemas_bytes;
 	uint32_t	 class_count;
 	bool		 settings;
+	bool		 speaks;
 	uint32_t	*starts;
 	size_t		 start_words;
 	const smlm_kind_t	*kinds;
@@ -135,7 +137,8 @@ smlm_image_sections(const smlm_container_t *image)
 	    .quotas_bytes = quotas.size, .schemas = schemas.bytes,
 	    .schemas_bytes = schemas.size,
 	    .class_count = image->process_classes,
-	    .settings = image->settings });
+	    .settings = image->settings,
+	    .speaks = image->speaks });
 }
 
 /*
@@ -386,19 +389,22 @@ struct smlm_request {
  * The message limit of an app in bytes; the share and the least heap, the range
  * of the heap of each process of a class that shares, 0 where none does; the
  * entries of its restarts and of its needs, how many of these, the last, are
- * settings, and the bytes of the names of the needs and of their requests.
+ * settings, the bytes of the names of the needs and of their requests, and those
+ * of the ring of the app's text queue, 0 where it has none.
  */
 typedef struct smlm_app_figures smlm_app_figures_t;
 
 struct smlm_app_figures {
-	uint32_t	message_limit;
+	/* As wide as the image's: the figures lie on a load's deepest stack. */
+	uint16_t	message_limit;
+	uint16_t	restart_count;
 	uint32_t	shared_heap_bytes;
 	uint32_t	least_heap_bytes;
-	uint32_t	restart_count;
 	uint32_t	need_count;
 	uint32_t	setting_count;
 	uint32_t	names_bytes;
 	uint32_t	requests_bytes;
+	uint32_t	text_ring_bytes;
 };
 
 /*
@@ -411,7 +417,7 @@ struct smlm_app_figures {
  * reads the tables of restarts and needs by their counts, takes them from here
  * and does not read the image for them again, whose bytes a host may have
  * changed.  A need whose kind the sections' table of kinds lacks is refused.
- * Returns false with *refusal set to the first broken.
+ * Returns false with *refusal set to the first broken, and *app of no meaning.
  */
 bool		smlm_quotas_stated(const smlm_sections_t *sections,
     smlm_app_figures_t *app, smlm_refusal_t *refusal);

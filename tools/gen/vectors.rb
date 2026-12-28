@@ -38,10 +38,12 @@ module Gen
     # its start map marks.
     # A root-map sample also has its table and, when admitted, what a reader
     # finds in it: [pc, window, bits] for each window of a map that holds a
-    # slot, from spec/image's root_map_slot.
+    # slot, from spec/image's root_map_slot. speaks: whether the program's image
+    # states a text queue.
     Vector = Data.define(:name, :role, :table, :code, :verdict, :shapes, :verifier, :constants, :starts,
-                         :root_maps, :maps, :schemas) do
-      def initialize(shapes: [], verifier: nil, constants: [], starts: [], root_maps: [], maps: [], schemas: [], **rest) = super
+                         :root_maps, :maps, :schemas, :speaks) do
+      def initialize(shapes: [], verifier: nil, constants: [], starts: [], root_maps: [], maps: [], schemas: [],
+                     speaks: false, **rest) = super
     end
 
     # One process: name, the name of its program's vector, its entry
@@ -254,7 +256,7 @@ module Gen
       code = model.rows(:code_byte, prog:).sort_by(&:pc).map(&:value)
       verdict = isa_verdict(model, prog)
       constants, starts = isa_constants(model, prog)
-      Vector.new(name:, role: model.fetch(:program, id: prog).role, table:, code:,
+      Vector.new(name:, role: model.fetch(:program, id: prog).role, table:, code:, speaks: model.rows(:speaks, prog:).any?,
                  shapes: isa_shapes(name, model, prog), schemas: isa_schemas(model, prog), verdict:, constants:,
                  starts: verdict.first == :admitted ? starts : [],
                  verifier: verdict.first == :admitted ? verifier_verdict(model, prog) : nil)
@@ -620,6 +622,8 @@ module Gen
         \tsmlm_refusal_t\t\t\t refusal;
         \tsmlm_isa_role_t\t\t\t role;
         \tsmlm_vector_verdict_t\t\t verdict;
+        \t/* The program's image states a text queue. */
+        \tbool\t\t\t\t\t speaks;
         \t/*
         \t * Admitted code only: whether the verifier passes it, and if not
         \t * its first breach (runtime/src/verifier.h).
@@ -914,6 +918,7 @@ module Gen
         "\t\t.refusal = #{refusal},\n" \
         "\t\t.role = #{c_name('smlm_isa_role', vector.role)},\n" \
         "\t\t.verdict = #{c_name('smlm_vector', kind)},\n" \
+        "#{"\t\t.speaks = true,\n" if vector.speaks}" \
         "#{verifier_fields(vector.verifier)}\t},\n"
     end
 

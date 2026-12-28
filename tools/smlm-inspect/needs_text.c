@@ -177,7 +177,7 @@ needs_text(const needs_section_t *section, FILE *out, const char **what)
 {
 	rest_t rest = { .at = section->bytes, .left = section->size };
 	rest_t names, requests;
-	const uint8_t *classes, *counted, *entries, *quota;
+	const uint8_t *classes, *counted, *entries, *quota, *text;
 	uint32_t class_index = 0, name_end = 0, request_end = 0;
 	uint32_t in_class = 0, names_bytes, settings = 0;
 	uint64_t class_needs = 0, count;
@@ -196,6 +196,15 @@ needs_text(const needs_section_t *section, FILE *out, const char **what)
 		class_needs += FIELD(classes +
 		    (size_t)i * SMLM_IMAGE_PROCESS_CLASS_SIZE,
 		    PROCESS_CLASS_NEEDS);
+	if (section->speaks) {
+		*what = "the text queue";
+		text = take(&rest, SMLM_IMAGE_APP_TEXT_SIZE);
+		if (text == NULL)
+			return (false);
+		if (out != NULL)
+			fprintf(out, "text queue: %" PRIu32 " bytes\n",
+			    FIELD(text, APP_TEXT_RING_BYTES));
+	}
 	if (section->settings) {
 		*what = "the count of the settings";
 		counted = take(&rest, SMLM_IMAGE_APP_SETTINGS_SIZE);

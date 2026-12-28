@@ -56,6 +56,8 @@ typedef struct {
 	/* The root maps, two words each; most programs have none. */
 	uint32_t	maps[32];
 	uint32_t	map_count;
+	/* The bytes of the text queue's ring; most programs have none. */
+	uint32_t	text_ring_bytes;
 } program_t;
 
 /* Slot a becomes value, in two instructions. */
@@ -202,7 +204,7 @@ image_of(program_t *p, uint8_t *out)
 	    smlm_asm_finish(&p->code), p->functions, p->function_count,
 	    own ? p->schemas : smlm_exchange_schemas,
 	    own ? p->schema_words : SMLM_EXCHANGE_SCHEMA_WORDS, p->classes,
-	    p->class_count, p->maps, p->map_count };
+	    p->class_count, p->maps, p->map_count, p->text_ring_bytes };
 
 	return (smlm_restarting_exchange_image(&x, p->restarts,
 	    p->restart_count, own ? p->limit : SMLM_EXCHANGE_LIMIT, out,

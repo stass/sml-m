@@ -134,7 +134,7 @@ test_changes(smlm_unit_t *unit)
 	    values);
 	const size_t size = lay_image(&need, named, 1);
 	smlm_container_t container;
-	smlm_sections_t sections;
+	smlm_sections_t sections, changed;
 	bluetooth_image_t read;
 	size_t asks = 0;
 	uint8_t *copy;
@@ -144,12 +144,13 @@ test_changes(smlm_unit_t *unit)
 	sections = smlm_image_sections(&container);
 	copy = malloc(sections.quotas_bytes);
 	SMLM_CHECK(unit, copy != NULL);
+	changed = sections;
+	changed.quotas = copy;
 	for (size_t at = 0; at < sections.quotas_bytes; at++) {
 		for (unsigned value = 0; value <= UINT8_MAX; value++) {
 			memcpy(copy, sections.quotas, sections.quotas_bytes);
 			copy[at] = (uint8_t)value;
-			bluetooth_needs_read(&read, copy, sections.quotas_bytes,
-			    sections.class_count, sections.settings);
+			bluetooth_needs_read(&read, &changed);
 			SMLM_CHECK(unit, read.asks ||
 			    read.name_untrusted[0] == '\0');
 			asks += read.asks;
@@ -162,8 +163,9 @@ test_changes(smlm_unit_t *unit)
 		copy = malloc(cut + 1);
 		SMLM_CHECK(unit, copy != NULL);
 		memcpy(copy, sections.quotas, cut);
-		bluetooth_needs_read(&read, copy, cut, sections.class_count,
-		    sections.settings);
+		changed.quotas = copy;
+		changed.quotas_bytes = cut;
+		bluetooth_needs_read(&read, &changed);
 		SMLM_CHECK(unit, !read.asks);
 		free(copy);
 	}

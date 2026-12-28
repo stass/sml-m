@@ -66,17 +66,15 @@ take_name(bluetooth_image_t *out, const smlm_need_t *need)
 }
 
 void
-bluetooth_needs_read(bluetooth_image_t *out, const uint8_t *section,
-    size_t size, uint32_t class_count, bool settings)
+bluetooth_needs_read(bluetooth_image_t *out, const smlm_sections_t *image)
 {
-	const smlm_sections_t sections = { .quotas = section,
-	    .quotas_bytes = size, .class_count = class_count,
-	    .settings = settings, .kinds = smlm_kinds_table,
-	    .kind_count = SMLM_KINDS_COUNT };
+	smlm_sections_t sections = *image;
 	smlm_app_figures_t app;
 	smlm_refusal_t refusal;
 	smlm_need_t need;
 
+	sections.kinds = smlm_kinds_table;
+	sections.kind_count = SMLM_KINDS_COUNT;
 	*out = (bluetooth_image_t){ .asks = false };
 	if (!smlm_quotas_stated(&sections, &app, &refusal))
 		return;
@@ -103,8 +101,7 @@ bluetooth_image_read(bluetooth_image_t *out, const uint8_t *image, size_t size)
 	    SMLM_CONTAINER_ACCEPTED)
 		return;
 	sections = smlm_image_sections(&container);
-	bluetooth_needs_read(out, sections.quotas, sections.quotas_bytes,
-	    sections.class_count, sections.settings);
+	bluetooth_needs_read(out, &sections);
 }
 
 /* ---- the report ------------------------------------------------------------- */

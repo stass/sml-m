@@ -41,6 +41,8 @@ struct smlm_exchange {
 	uint32_t		 class_count;
 	const uint32_t		*maps;
 	uint32_t		 map_count;
+	/* The bytes of the ring of the app's text queue, 0 for none. */
+	uint32_t		 text_ring_bytes;
 };
 
 /*

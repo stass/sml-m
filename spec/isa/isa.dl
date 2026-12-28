@@ -1177,14 +1177,6 @@ origin_kind(name: :reply, number: 2).
 origin_kind(name: :device, number: 3).
 origin_kind(name: :monitor, number: 4).
 
-# The rows that the interpreter has no step for yet. The runtime's table is
-# generated without them, so their opcodes are undefined there and admission
-# refuses an image that holds one; the compiler's table has every row. A row
-# leaves this list in the change that brings its step and the rules it relies
-# on.
-relation without_step(mnemonic: opcode).
-without_step(mnemonic: "LOG").
-
 # A dispatch strategy that runs a call in one loop holds in it the steps that
 # `loop_step` names. Any other step stands outside: the loop hands it to a
 # function of its own and goes on after it, which costs that step a call. The
@@ -1305,8 +1297,11 @@ forbid walk_commit_above_step if
 forbid walk_text_below_character if constant(name: :walk_text, value: k), k < 4.
 
 # The rows that say a text. A record is no longer than the longest message.
-relation says_text(mnemonic: opcode).
-says_text(mnemonic: "LOG").
+relation speaking_row(mnemonic: opcode).
+speaking_row(mnemonic: "LOG").
+relation says_text(mnemonic: opcode, holds: 0..1) one per mnemonic.
+says_text(mnemonic: m, holds: 1) if speaking_row(mnemonic: m).
+says_text(mnemonic: m, holds: 0) if opcode(mnemonic: m), not speaking_row(mnemonic: m).
 forbid text_beyond_a_message if
   text_figure(name: :kept_bytes, value: k), longest_message(bytes: n), k > n.
 
@@ -2170,7 +2165,7 @@ breach(prog: p, fn: f, pc: pc, reason: :test_only_in_app) if
 # An instruction that says a text, in a program whose image states no queue: its
 # step would have nowhere to count.
 breach(prog: p, fn: f, pc: pc, reason: :text_without_queue) if
-  whole(prog: p, fn: f, pc: pc, mnemonic: m), says_text(mnemonic: m), not speaks(prog: p).
+  whole(prog: p, fn: f, pc: pc, mnemonic: m), speaking_row(mnemonic: m), not speaks(prog: p).
 # A branch lands anywhere but on an instruction start of its function, or on one
 # of the two instructions behind an opening: a scoped call is entered at its
 # opening alone.

@@ -365,7 +365,8 @@ write_receivers(smlm_asm_t *code)
 	smlm_op_ret(code, 0, 1);
 	return ((smlm_exchange_t){ code->bytes, smlm_asm_finish(code),
 	    functions, 1, smlm_exchange_schemas, SMLM_EXCHANGE_SCHEMA_WORDS,
-	    receiver_classes, COUNT(receiver_classes), NULL, 0 });
+	    receiver_classes, COUNT(receiver_classes), NULL, 0,
+	    0 });
 }
 
 static const smlm_class_t exchange_classes[] = { RECEIVER(1),
@@ -390,7 +391,8 @@ write_exchange(smlm_asm_t *code, uint32_t functions[2])
 	functions[1] = FUNCTION(smlm_asm_pc(code, sender), 12);
 	return ((smlm_exchange_t){ code->bytes, smlm_asm_finish(code),
 	    functions, 2, smlm_exchange_schemas, SMLM_EXCHANGE_SCHEMA_WORDS,
-	    exchange_classes, COUNT(exchange_classes), NULL, 0 });
+	    exchange_classes, COUNT(exchange_classes), NULL, 0,
+	    0 });
 }
 
 /* An engine of two apps of p, all of whose processes have run until idle. */

@@ -102,9 +102,10 @@ untouched(const void *storage, size_t size)
  * in, with exactly the scratch they need.
  */
 static void
-admit_at(smlm_isa_role_t role, const uint8_t *table, size_t table_bytes,
-    const uint8_t *code, size_t code_bytes, const uint8_t *shapes,
-    size_t shapes_bytes, size_t offset, admission_t *out)
+admit_app(bool speaks, smlm_isa_role_t role, const uint8_t *table,
+    size_t table_bytes, const uint8_t *code, size_t code_bytes,
+    const uint8_t *shapes, size_t shapes_bytes, size_t offset,
+    admission_t *out)
 {
 	smlm_sections_t sections;
 	uint8_t *code_copy, *scratch, *shapes_copy, *table_copy;
@@ -114,8 +115,10 @@ admit_at(smlm_isa_role_t role, const uint8_t *table, size_t table_bytes,
 	code_copy = copy_at(code, code_bytes, offset);
 	shapes_copy = copy_at(shapes, shapes_bytes, offset);
 	sections = (smlm_sections_t){
-		.quotas = smlm_least_quotas,
-		.quotas_bytes = sizeof(smlm_least_quotas),
+		.quotas = speaks ? smlm_speaking_quotas : smlm_least_quotas,
+		.quotas_bytes = speaks ? sizeof(smlm_speaking_quotas) :
+		    sizeof(smlm_least_quotas),
+		.speaks = speaks,
 		.table = table_copy + offset,
 		.code = code_copy + offset,
 		.table_bytes = table_bytes,
@@ -140,6 +143,15 @@ admit_at(smlm_isa_role_t role, const uint8_t *table, size_t table_bytes,
 	free(scratch);
 }
 
+static void
+admit_at(smlm_isa_role_t role, const uint8_t *table, size_t table_bytes,
+    const uint8_t *code, size_t code_bytes, const uint8_t *shapes,
+    size_t shapes_bytes, size_t offset, admission_t *out)
+{
+	admit_app(false, role, table, table_bytes, code, code_bytes, shapes,
+	    shapes_bytes, offset, out);
+}
+
 /* Ends the loan of the sections: the admitted code is not used again. */
 static void
 release(admission_t *a)
@@ -152,8 +164,8 @@ release(admission_t *a)
 static void
 admit_vector(const smlm_vector_t *v, size_t offset, admission_t *out)
 {
-	admit_at(v->role, v->table, v->table_bytes, v->code, v->code_bytes,
-	    v->shapes, v->shapes_bytes, offset, out);
+	admit_app(v->speaks, v->role, v->table, v->table_bytes, v->code,
+	    v->code_bytes, v->shapes, v->shapes_bytes, offset, out);
 }
 
 static bool
@@ -1913,6 +1925,58 @@ test_message_vectors(smlm_unit_t *unit)
 	SMLM_CHECK(unit, range && frame && unused && admitted);
 }
 
+/*
+ * The ring of the text queue stands behind the restarts and ahead of the count of
+ * settings, in an image whose header says so: its bytes are a record's of the
+ * longest text at the least and the build's figure at the most, in whole words.
+ */
+static void
+test_text_queue_stated(smlm_unit_t *unit)
+{
+	enum { RING = SMLM_IMAGE_APP_QUOTA_SIZE,
+	    SETTINGS = RING + SMLM_IMAGE_APP_TEXT_SIZE,
+	    SIZE = SETTINGS + SMLM_IMAGE_APP_SETTINGS_SIZE };
+	static const struct {
+		uint32_t bytes;
+		bool stated;
+	} rings[] = { { 0, false }, { 112, false }, { 115, false },
+	    { 116, true }, { 117, false }, { 118, false }, { 120, true },
+	    { 512, true }, { 516, false }, { UINT32_MAX - 3, false } };
+	uint8_t quotas[SIZE] = { 64 };
+	smlm_sections_t sections = { .quotas = quotas, .speaks = true };
+	smlm_app_figures_t app;
+	smlm_refusal_t refusal;
+
+	for (size_t i = 0; i < sizeof(rings) / sizeof(rings[0]); i++) {
+		for (uint32_t b = 0; b < 4; b++)
+			quotas[RING + b] = (uint8_t)(rings[i].bytes >> 8 * b);
+		sections.settings = false;
+		sections.quotas_bytes = SETTINGS;
+		SMLM_CHECK_EQ(unit, smlm_quotas_stated(&sections, &app,
+		    &refusal), rings[i].stated);
+		if (rings[i].stated)
+			SMLM_CHECK_EQ(unit, app.text_ring_bytes,
+			    rings[i].bytes);
+		else
+			SMLM_CHECK_EQ(unit, refusal.quota.rule,
+			    SMLM_IMAGE_QUOTA_RULE_TEXT_QUEUE_OUT_OF_RANGE);
+		/* A section that ends in the figure, or goes on behind it. */
+		for (size_t bytes = 0; bytes <= SIZE; bytes++) {
+			sections.quotas_bytes = bytes;
+			SMLM_CHECK(unit, bytes == SETTINGS ||
+			    (!smlm_quotas_stated(&sections, &app, &refusal) &&
+			    refusal.quota.rule ==
+			    SMLM_IMAGE_QUOTA_RULE_QUOTA_SECTION_SIZE));
+		}
+		/* No settings, which the header says are counted behind it. */
+		sections.settings = true;
+		sections.quotas_bytes = SIZE;
+		SMLM_CHECK(unit, !smlm_quotas_stated(&sections, &app,
+		    &refusal) && refusal.quota.rule ==
+		    SMLM_IMAGE_QUOTA_RULE_SETTINGS_OUT_OF_RANGE);
+	}
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_message_vectors),
 	SMLM_UNIT_CASE(test_vectors),
@@ -1931,6 +1995,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_sections_at_any_address),
 	SMLM_UNIT_CASE(test_scratch_too_small),
 	SMLM_UNIT_CASE(test_table_changed_inside),
+	SMLM_UNIT_CASE(test_text_queue_stated),
 	SMLM_UNIT_CASE(test_map_of_one_function),
 	SMLM_UNIT_CASE(test_last_byte_of_the_map),
 	SMLM_UNIT_CASE(test_ends_of_the_range),

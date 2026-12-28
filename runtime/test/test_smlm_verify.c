@@ -86,7 +86,7 @@ static bool	write_sections(const char *path, const uint8_t *code,
 		    size_t code_bytes, const uint8_t *table,
 		    size_t table_bytes, const uint8_t *shapes,
 		    size_t shapes_bytes, const uint8_t *constants,
-		    size_t constants_bytes);
+		    size_t constants_bytes, bool speaks);
 static bool	write_long_image(const char *path, uint32_t code_bytes,
 		    uint32_t total, off_t size);
 static bool	read_text(const char *path, char *text, size_t room);
@@ -226,12 +226,14 @@ write_sample(const char *path, const smlm_sample_t *s)
 /*
  * Writes to path an image the container reader accepts, holding code,
  * table, shapes and constants as its code section, function table, shape
- * section and constant section and no other contents.
+ * section and constant section and no other contents but the app's figures,
+ * with those of a text queue where it speaks.
  */
 static bool
 write_sections(const char *path, const uint8_t *code, size_t code_bytes,
     const uint8_t *table, size_t table_bytes, const uint8_t *shapes,
-    size_t shapes_bytes, const uint8_t *constants, size_t constants_bytes)
+    size_t shapes_bytes, const uint8_t *constants, size_t constants_bytes,
+    bool speaks)
 {
 	smlm_sample_t s;
 
@@ -241,6 +243,8 @@ write_sections(const char *path, const uint8_t *code, size_t code_bytes,
 	s = smlm_sample_image(code, (uint32_t)code_bytes, table,
 	    (uint32_t)table_bytes, shapes, (uint32_t)shapes_bytes, constants,
 	    (uint32_t)constants_bytes);
+	if (speaks)
+		smlm_sample_speaks(&s);
 	return (write_sample(path, &s));
 }
 
@@ -250,7 +254,7 @@ write_image(const char *path, const uint8_t *code, size_t code_bytes,
     const uint8_t *table, size_t table_bytes)
 {
 	return (write_sections(path, code, code_bytes, table, table_bytes,
-	    NULL, 0, NULL, 0));
+	    NULL, 0, NULL, 0, false));
 }
 
 /* The text of the file at path, which must fit room with its NUL. */
@@ -394,7 +398,7 @@ run_vector(const workdir_t *w, const smlm_vector_t *v, run_t *run)
 
 	return (write_sections(w->image, v->code, v->code_bytes, v->table,
 	    v->table_bytes, v->shapes, v->shapes_bytes, v->constants,
-	    v->constants_bytes) &&
+	    v->constants_bytes, v->speaks) &&
 	    run_tool(w, args, true, run));
 }
 

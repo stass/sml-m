@@ -200,7 +200,8 @@ static_assert(SMLM_IMAGE_FIRST_GENERATION == 0,
  * timer_source, and the watches of the engine's devices.  halted says that the
  * app has halted: no process of it runs from then on and nothing reaches one,
  * though the engine ends them one after another, until the app starts again.
- * generation counts the halts of an app that had started.
+ * generation counts the halts of an app that had started.  speaks says that the
+ * app has a text queue, which lies before this record (text_queue.h).
  */
 struct smlm_peers {
 	alignas(smlm_process_slot_t)
@@ -220,6 +221,7 @@ struct smlm_peers {
 	smlm_spawns_t		 spawns;
 	uint32_t		 generation;
 	bool			 halted;
+	bool			 speaks;
 };
 
 /*

@@ -201,6 +201,16 @@ smlm_sample_image(const uint8_t *code, uint32_t code_bytes,
 	return (s);
 }
 
+void
+smlm_sample_speaks(smlm_sample_t *s)
+{
+	s->features |= SMLM_IMAGE_TEXT_FEATURE;
+	s->records[5].bytes = sizeof(smlm_speaking_quotas);
+	s->records[5].contents = smlm_speaking_quotas;
+	s->total += SMLM_IMAGE_APP_TEXT_SIZE;
+	s->records[6].offset = s->total;
+}
+
 #define	SAMPLE(n, r, s)	samples[count++] = (smlm_named_sample_t){	\
 	.name = (n), .rule = SMLM_CONTAINER_##r, .sample = (s) }
 
@@ -232,10 +242,12 @@ smlm_samples(size_t *count_out)
 	SAMPLE("minor", VERSION_UNSUPPORTED, s);
 	s = empty_base(); s.features = 0x80000000u;
 	SAMPLE("feature", UNKNOWN_FEATURE, s);
-	s = empty_base(); s.features = SMLM_IMAGE_SETTINGS_FEATURE << 1;
+	s = empty_base(); s.features = SMLM_IMAGE_TEXT_FEATURE << 1;
 	SAMPLE("next_feature", UNKNOWN_FEATURE, s);
 	s = empty_base(); s.features = SMLM_IMAGE_SETTINGS_FEATURE;
 	SAMPLE("settings", ACCEPTED, s);
+	s = empty_base(); s.features = SMLM_IMAGE_TEXT_FEATURE;
+	SAMPLE("text", ACCEPTED, s);
 	s = empty_base(); s.header_bytes = 36;
 	SAMPLE("header_bytes", HEADER_BYTES_NOT_HEADER_SIZE, s);
 	s = empty_base(); s.total = 120;

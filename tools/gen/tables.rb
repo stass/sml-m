@@ -64,9 +64,8 @@ module Gen
 
   Column = Data.define(:name, :type)
   # A row of an enumerated relation: its constructor name, its key (the
-  # value of the enumeration's key column, or nil), one cell per column, and
-  # whether the runtime runs it (EnumSource without_step).
-  Member = Data.define(:name, :key, :cells, :runs)
+  # value of the enumeration's key column, or nil) and one cell per column.
+  Member = Data.define(:name, :key, :cells)
   # An enumerated relation. key is the Column whose value a member encodes
   # (an opcode's number), or nil when members are only distinct. repeats:
   # whether its members are another enumeration's and more (EnumSource).
@@ -114,14 +113,11 @@ module Gen
   # sets: columns the members gain from other relations (SetColumn);
   # joins: columns they gain from a relation of one row per member
   # (JoinColumn).
-  # without_step: a relation that names the members the runtime does not run
-  # yet, which its own table leaves out.
   # repeats: whether its members are those of another enumeration and more, as
   # the ends of a process are its faults and two others. Of the two it alone
   # carries a prefix in OCaml.
-  EnumSource = Data.define(:relation, :name, :key, :of_layouts, :sets, :joins, :without_step, :repeats) do
-    def initialize(relation:, name:, key: nil, of_layouts: false, sets: [], joins: [], without_step: nil,
-                   repeats: false)
+  EnumSource = Data.define(:relation, :name, :key, :of_layouts, :sets, :joins, :repeats) do
+    def initialize(relation:, name:, key: nil, of_layouts: false, sets: [], joins: [], repeats: false)
       super
     end
   end
@@ -269,8 +265,10 @@ module Gen
                                                     value: :form),
                                      JoinColumn.new(relation: :in_loop,
                                                     member: :mnemonic,
-                                                    value: :holds)],
-                             without_step: :without_step),
+                                                    value: :holds),
+                                     JoinColumn.new(relation: :says_text,
+                                                    member: :mnemonic,
+                                                    value: :holds)]),
               EnumSource.new(relation: :send_outcome, name: :name, key: :number),
               EnumSource.new(relation: :append_outcome, name: :name, key: :number),
               EnumSource.new(relation: :spawn_outcome, name: :name, key: :number),
@@ -461,12 +459,10 @@ module Gen
           row.merge(join.relation => join_cell(join, model, row.fetch(source.name)))
         end
       end
-      stepless = source.without_step ? model.rows(source.without_step).map { _1.to_h.values.first } : []
       members = rows.map do |row|
         origin = "#{source.relation} #{row}"
         Member.new(name: Name.of(row.fetch(source.name)),
                    key: source.key && row.fetch(source.key),
-                   runs: !stepless.include?(row.fetch(source.name)),
                    cells: row.values.map { cell(_1, origin:) })
       end
       key = source.key && columns[names.index(source.key)]

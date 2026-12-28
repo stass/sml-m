@@ -22,6 +22,7 @@ static void
 test_text(smlm_unit_t *unit)
 {
 	static const char want[] =
+	    "text queue: 512 bytes\n"
 	    "needs: 2\n"
 	    "need 0: class 1 \"level\", kind a1a1a1a1a1a1a1a1\n"
 	    "  asks \"RADIO\", end policy 3\n"
@@ -33,7 +34,7 @@ test_text(smlm_unit_t *unit)
 	const needs_section_t section = {
 	    .bytes = input + SMLM_FUZZ_NEEDS_HEAD,
 	    .size = size - SMLM_FUZZ_NEEDS_HEAD, .class_count = 2,
-	    .settings = true };
+	    .settings = true, .speaks = true };
 	char got[sizeof(want) + 1] = "";
 	const char *what;
 	FILE *out = tmpfile();

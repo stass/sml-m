@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "admission.h"
 #include "bluetooth_words.h"
 #include "fuzz_board_text.h"
 #include "picotool.h"
@@ -146,7 +147,9 @@ run_needs(const uint8_t *text, size_t size)
 	copy = malloc(size - 2 + 1);
 	REQUIRE(copy != NULL);
 	memcpy(copy, text + 2, size - 2);
-	bluetooth_needs_read(&image, copy, size - 2, text[0], text[1] != 0);
+	bluetooth_needs_read(&image, &(smlm_sections_t){ .quotas = copy,
+	    .quotas_bytes = size - 2, .class_count = text[0],
+	    .settings = (text[1] & 1) != 0, .speaks = (text[1] & 2) != 0 });
 	REQUIRE(image.asks || image.name_untrusted[0] == '\0');
 	REQUIRE(memchr(image.name_untrusted, '\0',
 	    sizeof(image.name_untrusted)) != NULL);

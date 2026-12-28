@@ -71,7 +71,7 @@ show(const uint8_t *image, size_t size)
 	    SMLM_IMAGE_SECTION_KIND_NEEDS_QUOTAS_AND_PROCESS_CLASSES);
 	needs = (needs_section_t){ .bytes = quotas.bytes, .size = quotas.size,
 	    .class_count = container.process_classes,
-	    .settings = container.settings };
+	    .speaks = container.speaks, .settings = container.settings };
 	if (!needs_text(&needs, NULL, &what)) {
 		fprintf(stderr, TOOL ": the section on needs is not laid out "
 		    "as one: %s\n", what);

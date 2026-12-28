@@ -25,7 +25,7 @@ module Gen
       return {} unless opcode
 
       columns = opcode.columns.map { _1.name.snake }
-      functions = opcode.members.select(&:runs).map do |member|
+      functions = opcode.members.map do |member|
         function(tables, member.name, columns.zip(member.cells).to_h)
       end
       { HEADER => [C.banner(tables), head, bytes, window(tables), any, *functions,

@@ -23,17 +23,13 @@ module IsaSamples
   PROGRAM_CASES = %w[
     add_constant added_field allocation alu branch_operands build calls checked classes closure_calls compare_branch division division_edges edges elements enter_first faults field_runs fields freeze golden indexed_addends
     jump_forward_after_jmp jump_own_length leave_unopened
-    float_frame float_vectors immediates pair_edges pair_frame pairs refusals region_marks_full regions ret reversal shifts two wide_frame
+    float_frame float_vectors immediates pair_edges pair_frame pairs refusals region_marks_full regions ret reversal said_texts shifts two wide_frame
     stated_elements widths window word_elements yield zero_view
   ].freeze
 
   # The cases whose programs name message descriptors: the runtime judges them
   # with a schema section, so their vectors are a list of their own.
   DESCRIPTOR_CASES = %w[messages deadlines timers replies spawns monitors].freeze
-
-  # The cases of rows that the runtime has no step for: their opcodes are
-  # undefined in its table, so no vector is made of them.
-  STEPLESS_CASES = %w[said_texts].freeze
 
   # The cases whose programs have needs: the runtime judges them against the
   # kinds of the case, so their vectors are a list of their own too.

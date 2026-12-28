@@ -870,6 +870,7 @@ foreach(seed_case IN ITEMS
     "verifier|any_image_word|test_verifier|test_constant_vectors|reference_inside"
     "admission|extent_one_past|test_admission|test_constant_vectors|incomplete"
     "admission|any_kind|test_admission|test_vectors|fields_store_constructor"
+    "admission|no_queue_rule|test_admission|test_vectors|said_without_queue"
     "admission|no_field_rule|test_admission|test_vectors|fields_load_past_payload"
     "admission|narrow_sum|test_admission|test_vectors|fields_load_index_255"
     "admission|no_payload_rule|test_admission|test_vectors|allocation_payload_past_frame"
@@ -2065,6 +2066,7 @@ target_link_libraries(test_ends PRIVATE smlm_container_samples)
 target_link_libraries(test_spawns PRIVATE smlm_container_samples
     smlm_trace_readers)
 target_link_libraries(test_monitors PRIVATE smlm_container_samples)
+target_link_libraries(test_text_queue PRIVATE smlm_container_samples)
 target_link_libraries(test_restarts PRIVATE smlm_container_samples)
 target_link_libraries(test_given_heap PRIVATE smlm_container_samples)
 target_link_libraries(test_turn PRIVATE smlm_container_samples)
@@ -3350,7 +3352,7 @@ foreach(row IN LISTS deadline_variants)
 	string(REPLACE "|" ";" row "${row}")
 	list(POP_FRONT row suffix archive definition)
 	foreach(source IN ITEMS test_deadlines test_own_timers test_replies
-	    test_ends test_restarts test_spawns test_monitors)
+	    test_ends test_restarts test_spawns test_monitors test_text_queue)
 		smlm_deadline_test(${source}_${suffix} ${source} ${archive}
 		    ${definition})
 		smlm_deadline_case(${source}_${suffix} ${source}
@@ -3477,6 +3479,24 @@ set(monitor_seeds
     "PEERS_SEED_REGISTRATIONS_STAY|test_app_restarts"
     "REGISTRATIONS_SEED_CANCELED_LIVE|test_canceled")
 smlm_deadline_seeds(test_monitors ${monitor_seeds})
+# What processes say (test_text_queue.c), with these faults: a record a byte short,
+# or under the first slot whoever spoke; a text copied twice; a refused one that is
+# not counted; a view judged only where the queue is empty; a price that depends on
+# what the queue holds; a cut inside a character; a loss at the end that nobody is
+# told of; a release of what was not shown; a queue for a program that says
+# nothing; and one for more speakers than a record can name.
+smlm_deadline_seeds(test_text_queue
+    "TEXT_SEED_BYTE_SHORT|test_records"
+    "TEXT_SEED_FIRST_SPEAKS|test_records"
+    "TEXT_SEED_COPIED_TWICE|test_costs"
+    "TEXT_SEED_REFUSED_UNCOUNTED|test_same_run"
+    "TEXT_SEED_VIEW_BEHIND_ROOM|test_views"
+    "STEPS_SEED_SAID_FREE_WHEN_FULL|test_same_run"
+    "TEXT_SEED_CUT_ANYWHERE|test_cut"
+    "TEXT_SEED_COUNT_UNSAID|test_same_run|test_release"
+    "TEXT_SEED_RELEASED_UNSHOWN|test_release"
+    "LOADER_SEED_QUEUE_FOR_ALL|test_silent"
+    "LOADER_SEED_ANY_SPEAKER|test_speakers")
 # And so do restarts (test_restarts.c): a wait that does not grow; a history that a
 # restart clears, or that runs by the clock; a slot without identities that waits;
 # a stack that keeps what the last process computed; and a wait that a halt
@@ -3876,6 +3896,17 @@ add_test(NAME trace_record_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
 set_tests_properties(trace_record_chokepoint_seed_refused PROPERTIES
     PASS_REGULAR_EXPRESSION
     "src/builds_record.c: names smlm_trace_build_")
+
+# Of the runtime's own sources only the text queue's names the host's take of what
+# an app says, so no trace and no other part of the engine carries a text out.
+add_test(NAME text_queue_chokepoint COMMAND ${SMLM_RUBY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb text_queue
+    ${PROJECT_SOURCE_DIR}/src text_queue.c)
+add_test(NAME text_queue_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb text_queue
+    ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_seeds src/container.c)
+set_tests_properties(text_queue_chokepoint_seed_refused PROPERTIES
+    PASS_REGULAR_EXPRESSION "src/traces_text.c: names smlm_text_")
 
 # The sources that every port shares hold one statement of inline assembly, an
 # empty one, in the computed-goto loop.  The check refuses its seed

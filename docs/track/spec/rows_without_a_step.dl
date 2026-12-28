@@ -4,9 +4,10 @@ item(id: :rows_without_a_step, title: "The mechanism for an instruction without 
   body(text: """
     `without_step` (spec/isa/isa.dl), `EnumSource without_step:` (tools/gen) and STEPLESS_CASES
     (spec/isa/samples.rb) let a row be specified before the runtime runs it. SPAWN and MONITOR used
-    it and have their steps, and LOG uses it until plan row F1.14, which
+    it and have their steps, and LOG used it until plan row F1.14a, which
     also gives test_fuzz_admission a vector for the reason text_without_queue in place of its
     exception. The next row of that kind would be a route's (M8.3f). If that one lands
     together with its step, the relation, the option and the empty list go.
     """).
+  closed(as: :done, note: "LOG has its step, and the relation, the option of the generator and the empty list of cases are gone. test_fuzz_admission reaches text_without_queue by a vector.").
 }

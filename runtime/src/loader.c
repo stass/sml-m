@@ -67,6 +67,7 @@
 #include "smlm_isa.h"
 #include "smlmicro.h"
 #include "spawns.h"
+#include "text_queue.h"
 
 /*
  * What admission reads, and the layout of the app's processes: slots, how many
@@ -233,6 +234,19 @@ storage_at(const load_t *load)
 	    (sizeof(smlm_kind_t *) + sizeof(smlm_held_t *))));
 }
 
+/* The bytes of the app's text queue: the tables' last, right before its peers. */
+static size_t
+queue_bytes(const load_t *load)
+{
+#ifndef SMLM_LOADER_SEED_QUEUE_FOR_ALL
+	if (!load->sections.speaks)
+		return (0);
+#endif
+	/* An app without classes has no peers either. */
+	return (load->sections.class_count == 0 ? 0 :
+	    smlm_text_queue_bytes(load->app.text_ring_bytes));
+}
+
 /*
  * Admits the code into the blocks of the grant: the admitted code, the
  * start map of its constants and the kinds of its needs in the NORMAL block,
@@ -269,7 +283,8 @@ admit_into(void *ctx, const smlm_grant_t *grant, smlm_admitted_t *out)
 		out->held = &load->binding;
 		smlm_places_store(&load->binding,
 		    (uint8_t *)grant->normal + storage_at(load),
-		    (uint8_t *)grant->normal + load->tables);
+		    (uint8_t *)grant->normal + load->tables -
+		    queue_bytes(load));
 		return (start_processes(load, grant, out));
 	case SMLM_REFUSED:
 		return (SMLM_ERR_IMAGE);
@@ -434,6 +449,8 @@ start_processes(const load_t *load, const smlm_grant_t *grant,
 	}
 	peers = smlm_app_peers(&l, normal, load->slots);
 	peers->started = load->started;
+	if (sections->speaks)
+		smlm_text_queue_init(peers, load->app.text_ring_bytes);
 	/* The grant's blocks are zero, so no slot can be taken yet. */
 	if (load->spawned_bytes != 0)
 		peers->spawns = (smlm_spawns_t){
@@ -851,6 +868,7 @@ plan(load_t *load)
 	load->scratch = smlm_admission_scratch_bytes(sections);
 	if (sections->class_count == 0)
 		return (SMLM_OK);
+	load->tables += queue_bytes(load);
 	/* Fewer than 2^16 classes of fewer than 2^16 slots: below 2^32. */
 	for (uint32_t i = 0; i < sections->class_count; i++) {
 		c = smlm_class_at(sections, i);
@@ -884,6 +902,10 @@ plan(load_t *load)
 		return (SMLM_ERR_IMAGE);
 	if (timers > SMLM_DUE_TIMES_MAX)
 		return (SMLM_ERR_MEMORY);
+#ifndef SMLM_LOADER_SEED_ANY_SPEAKER
+	if (sections->speaks && load->slots > SMLM_TEXT_SPEAKERS_MAX)
+		return (SMLM_ERR_MEMORY);
+#endif
 	load->timers = (uint32_t)timers;
 	load->started_timers = (uint32_t)started_timers;
 	if (open_words != 0) {

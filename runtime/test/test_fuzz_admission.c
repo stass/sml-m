@@ -95,15 +95,10 @@ test_corpus_is_the_vectors(smlm_unit_t *unit)
 	for (i = 1; i <= SMLM_IMAGE_FORM_RULE_COUNT; i++)
 		SMLM_CHECK(unit, form[i] !=
 		    (i == SMLM_IMAGE_FORM_RULE_CODE_SECTION_SIZE));
-	/*
-	 * No image of the target has a descriptor, nor a row that names one;
-	 * and the table of the runtime has no row that says a text, whose
-	 * opcode is undefined to it.
-	 */
+	/* No image of the target has a descriptor, nor a row that names one. */
 	for (i = 1; i <= SMLM_ISA_REASON_COUNT; i++)
 		SMLM_CHECK(unit, instruction[i] !=
-		    (i == SMLM_ISA_REASON_DESCRIPTOR_OUT_OF_RANGE ||
-		    i == SMLM_ISA_REASON_TEXT_WITHOUT_QUEUE));
+		    (i == SMLM_ISA_REASON_DESCRIPTOR_OUT_OF_RANGE));
 	for (i = 1; i <= SMLM_ISA_RESULT_COUNT; i++)
 		SMLM_CHECK(unit, result[i] !=
 		    (i == SMLM_ISA_RESULT_WAITING));
