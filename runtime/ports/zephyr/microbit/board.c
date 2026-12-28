@@ -85,10 +85,6 @@
 	    SMLM_KINDS_LEAST_I2c_device_address,	\
 	    SMLM_KINDS_GREATEST_I2c_device_address)
 
-const smlm_zephyr_i2c_pads_t smlm_zephyr_i2c_pads[SMLM_ZEPHYR_I2C_BUSES] = {
-	BUSES(SMLM_ZEPHYR_I2C_PADS)
-};
-
 #define	OUTPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	LEDS(ROW)
 #define	INPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	BUTTONS(ROW)
 

@@ -13,7 +13,7 @@ firmware         -  modules/hal_nordic/*
 firmware         -  modules/mbedtls/*
 
 bluetooth     8864  bluetooth.c
-i2c            832  i2c.c
+i2c            128  i2c.c
 i2c            144  nrf_twim.c
 inputs         168  input_driver.c
 pins            42  pin_driver.c

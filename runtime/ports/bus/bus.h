@@ -67,7 +67,8 @@ typedef enum smlm_bus_state {
 } smlm_bus_state_t;
 
 /*
- * A client.  A board states the first group; part is the driver's, which says
+ * A client.  A device's configuration states the first group in the storage of its
+ * place, and native code that of its own client; part is the driver's, which says
  * where on the bus the client's operations go, and does not change while one
  * is accepted.  A driver reads the second group from a start to its report,
  * and the rest is the bus's alone, which looks at a client only in a call that

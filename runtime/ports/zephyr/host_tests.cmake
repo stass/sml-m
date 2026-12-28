@@ -230,13 +230,15 @@ function(smlm_zephyr_i2c_test name)
 	    ${smlm_zephyr_dir}/host/twim_model.c ${smlm_zephyr_dir}/i2c.c
 	    ${smlm_zephyr_dir}/glue/boards/nrf_twim.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_cases.c
+	    ${PROJECT_SOURCE_DIR}/test/i2c_engine.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
 	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/microbit
-	    ${PROJECT_SOURCE_DIR}/test)
+	    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/test)
 	target_compile_definitions(${name} PRIVATE SMLM_FAKE_TWIM ${ARGN})
-	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
-	    smlm_bus smlm_run_lines)
+	target_link_libraries(${name} PRIVATE smlm_container_samples
+	    smlm_test_base smlmicro smlm_tables smlm_kinds smlm_bus
+	    smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 smlm_zephyr_i2c_test(zephyr_i2c_buses)

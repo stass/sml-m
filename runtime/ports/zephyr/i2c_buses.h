@@ -25,16 +25,13 @@
  */
 enum { SMLM_ZEPHYR_I2C_PARTS = 4, SMLM_ZEPHYR_I2C_ROOM = 32 };
 
-typedef struct smlm_zephyr_i2c_pads {
+/* An entry's own state: the bus's number and its pads. */
+typedef struct smlm_zephyr_i2c_bus {
+	uint32_t	number;
 	uint32_t	data;
 	uint32_t	clock;
-} smlm_zephyr_i2c_pads_t;
+} smlm_zephyr_i2c_bus_t;
 
-/* The board's table has the pads of each bus, by its number. */
-extern const smlm_zephyr_i2c_pads_t	smlm_zephyr_i2c_pads[SMLM_ZEPHYR_I2C_BUSES];
-
-extern smlm_bus_client_t
-	smlm_zephyr_i2c_parts[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS];
 extern smlm_ready_t
 	smlm_zephyr_i2c_ready[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS];
 smlm_device_configure_t	smlm_zephyr_i2c_configure;
@@ -42,11 +39,9 @@ smlm_device_configure_t	smlm_zephyr_i2c_configure;
 /* Whether no bus has a transfer or an alarm that is to come. */
 bool	smlm_zephyr_i2c_quiet(void);
 
-/* Expands a board's list of buses into unit numbers, pads, units and entries. */
+/* Expands a board's list of buses into unit numbers, units and entries. */
 #define	SMLM_ZEPHYR_I2C_NUMBER(id, printed, bus, data, clock, least, most)	\
 	SMLM_I2C_UNIT_##id,
-#define	SMLM_ZEPHYR_I2C_PADS(id, printed, bus, data, clock, least, most)	\
-	[bus] = { (data), (clock) },
 #define	SMLM_ZEPHYR_I2C_UNIT(id, printed, bus, data, clock, least, most)	\
 	[SMLM_I2C_UNIT_##id] = {					\
 	    .pins = (const uint16_t[]){ (data), (clock) },		\
@@ -56,7 +51,8 @@ bool	smlm_zephyr_i2c_quiet(void);
 	    .calls = smlm_i2c_calls, .scopes = smlm_i2c_scopes,		\
 	    .reset = smlm_bus_reset,					\
 	    .configure = smlm_zephyr_i2c_configure,			\
-	    .state = smlm_zephyr_i2c_parts[bus],			\
+	    .state = (void *)(uintptr_t)				\
+		&(const smlm_zephyr_i2c_bus_t){ (bus), (data), (clock) }, \
 	    .ready = smlm_zephyr_i2c_ready[bus], .name = (printed),	\
 	    .admits = (const smlm_range_t[SMLM_KINDS_PARAMETERS_I2c_device]){ \
 		[SMLM_KINDS_PARAMETER_I2c_device_address] = {		\
@@ -65,6 +61,6 @@ bool	smlm_zephyr_i2c_quiet(void);
 	    .end_count = SMLM_KINDS_ENDS_I2c_device,			\
 	    .unit = SMLM_I2C_UNIT_##id,					\
 	    .places = SMLM_ZEPHYR_I2C_PARTS,				\
-	    .place_bytes = sizeof(smlm_zephyr_i2c_parts[0][0]) },
+	    .storage = SMLM_I2C_STORAGE(SMLM_ZEPHYR_I2C_ROOM) },
 
 #endif /* !SMLM_ZEPHYR_I2C_BUSES_H */

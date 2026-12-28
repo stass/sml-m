@@ -17,6 +17,7 @@
 
 #include "i2c_buses.h"
 #include "i2c_cases.h"
+#include "i2c_engine.h"
 #include "smlm_zephyr.h"
 #include "twim_model.h"
 #include "unit.h"
@@ -38,16 +39,24 @@ enum {
 	WRONG = 99
 };
 
-const smlm_zephyr_i2c_pads_t smlm_zephyr_i2c_pads[SMLM_ZEPHYR_I2C_BUSES] = {
-	{ 16, 8 }, { 32, 26 }
-};
+#define	BUSES(ROW)							\
+	ROW(FIRST, "I2C0", 0, 16, 8, SMLM_KINDS_LEAST_I2c_device_address, \
+	    SMLM_KINDS_GREATEST_I2c_device_address)			\
+	ROW(SECOND, "I2C1", 1, 32, 26, SMLM_KINDS_LEAST_I2c_device_address, \
+	    SMLM_KINDS_GREATEST_I2c_device_address)
 
-#define	DEVICE(bus)	{						\
-	.scopes = smlm_i2c_scopes, .reset = smlm_bus_reset,		\
-	.state = smlm_zephyr_i2c_parts[bus],				\
-	.ready = smlm_zephyr_i2c_ready[bus],				\
-	.place_bytes = sizeof(smlm_zephyr_i2c_parts[0][0]) }
-static const smlm_device_t devices[] = { DEVICE(0), DEVICE(1) };
+enum { BUSES(SMLM_ZEPHYR_I2C_NUMBER) };
+
+static const smlm_device_t devices[] = { BUSES(SMLM_ZEPHYR_I2C_ENTRY) };
+
+static const uint32_t addresses[I2C_PARTS] = { 0x48, 0x19 };
+
+/* The client of a part, which its storage begins with. */
+static smlm_bus_client_t *
+client_of(uint32_t bus, uint32_t part)
+{
+	return (smlm_i2c_parts[bus][part]);
+}
 
 /* The bytes of every reply that a test of its own plays. */
 static const uint8_t reply[SMLM_ZEPHYR_I2C_ROOM] = { 200, 199, 198, 197, 196, 195 };
@@ -60,25 +69,12 @@ static void
 renew(void)
 {
 	/* What the last test left is given up, and ends first. */
-	for (uint32_t i = 0; i < SMLM_ZEPHYR_I2C_BUSES; i++)
-		for (uint32_t part = 0; part < I2C_PARTS; part++)
-			if (smlm_zephyr_i2c_parts[i][part].bus != NULL)
-				smlm_bus_reset(&smlm_zephyr_i2c_parts[i][part],
-				    1);
+	smlm_i2c_engine_give_up();
 	twim_model_pass(twim_model_now() + 3 * STOP);
 	if (!smlm_zephyr_i2c_quiet())
 		exit(EXIT_FAILURE);
 	twim_model_reset();
-	memset(smlm_zephyr_i2c_ready, 0, sizeof(smlm_zephyr_i2c_ready));
-	for (uint32_t i = 0; i < SMLM_ZEPHYR_I2C_BUSES; i++) {
-		for (uint32_t part = 0; part < I2C_PARTS; part++) {
-			const int64_t address[] = { part == 0 ? 0x48 : 0x19 };
-
-			smlm_zephyr_i2c_configure(
-			    &smlm_zephyr_i2c_parts[i][part], NULL, NULL,
-			    address, NULL, SMLM_KINDS_END_I2c_device_cancel);
-		}
-	}
+	smlm_i2c_engine_begin(devices, SMLM_ZEPHYR_I2C_BUSES, addresses);
 }
 
 /* ----------------------------------------------- the cases of every I2C driver */
@@ -149,6 +145,7 @@ test_cases(smlm_unit_t *unit)
 {
 	for (tested = 0; tested < SMLM_ZEPHYR_I2C_BUSES; tested++) {
 		const smlm_i2c_t under_test = { .device = &devices[tested],
+			.parts = smlm_i2c_parts[tested],
 			.room = SMLM_ZEPHYR_I2C_ROOM, .addresses = { 0x48, 0x19 },
 			.renew = renew, .at_work = at_work, .finish = finish,
 			.wait = let_pass, .settle = settle,
@@ -176,7 +173,7 @@ test_cases(smlm_unit_t *unit)
 static uint32_t
 start(uint32_t bus, uint32_t part, uint32_t count, uint32_t wanted)
 {
-	smlm_bus_client_t *const state = &smlm_zephyr_i2c_parts[bus][part];
+	smlm_bus_client_t *const state = client_of(bus, part);
 	smlm_lent_t lent;
 	const uint64_t refused = smlm_i2c_scopes[EXCHANGE].open(state, wanted, 0, 0,
 	    &lent);
@@ -192,7 +189,7 @@ start(uint32_t bus, uint32_t part, uint32_t count, uint32_t wanted)
 static uint32_t
 answer(uint32_t bus, uint32_t part, uint32_t wanted)
 {
-	smlm_bus_client_t *const state = &smlm_zephyr_i2c_parts[bus][part];
+	smlm_bus_client_t *const state = client_of(bus, part);
 	smlm_lent_t lent;
 	uint32_t found = (uint32_t)smlm_i2c_scopes[ANSWER].open(state, 0, 0, 0,
 	    &lent);
@@ -253,7 +250,7 @@ test_data_held(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
 		SMLM_CHECK(unit, !smlm_zephyr_i2c_quiet());
 		if (gone)
-			smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0], 1);
+			smlm_bus_reset(client_of(0, 0), 1);
 		twim_model_pass(twim_model_now() + 2 * RECOVERY);
 		SMLM_CHECK_EQ(unit, wires[0].clocks, clocks < 18 ? clocks : 18);
 		SMLM_CHECK(unit, smlm_zephyr_i2c_clock_high(0));
@@ -288,7 +285,7 @@ test_data_held_meanwhile(smlm_unit_t *unit)
 			break;
 		NVIC_SetPendingIRQ(FAKE_FIRST_IRQ);
 		SMLM_CHECK_EQ(unit, answer(0, 0, 1), EMPTY);
-		smlm_bus_reset(&smlm_zephyr_i2c_parts[0][0], 1);
+		smlm_bus_reset(client_of(0, 0), 1);
 		SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
 		twim_model_pass(ends + RECOVERY);
 		SMLM_CHECK_EQ(unit, wires[0].begins, 1);
@@ -326,10 +323,10 @@ test_data_freed_for_nothing(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, answer(0, 0, 0), 0);
 	/* An interrupt that nobody asked for begins nothing in room that is lent. */
 	SMLM_CHECK_EQ(unit, (uint32_t)smlm_i2c_scopes[EXCHANGE].open(
-	    &smlm_zephyr_i2c_parts[0][0], 4, 0, 0, &lent), 0);
+	    client_of(0, 0), 4, 0, 0, &lent), 0);
 	NVIC_SetPendingIRQ(FAKE_FIRST_IRQ);
 	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
-	smlm_i2c_scopes[EXCHANGE].discard(&smlm_zephyr_i2c_parts[0][0]);
+	smlm_i2c_scopes[EXCHANGE].discard(client_of(0, 0));
 
 	wires[0].data_held = 4;
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
@@ -420,6 +417,15 @@ test_two_buses(smlm_unit_t *unit)
 	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
 }
 
+/* The arenas of the last engines are looked at too. */
+static void
+test_left(smlm_unit_t *unit)
+{
+	(void)unit;
+	renew();
+	renew();
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_cases),
 	SMLM_UNIT_CASE(test_ways),
@@ -431,6 +437,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_clock_held),
 	SMLM_UNIT_CASE(test_clock_held_midway),
 	SMLM_UNIT_CASE(test_two_buses),
+	SMLM_UNIT_CASE(test_left),
 };
 
 int

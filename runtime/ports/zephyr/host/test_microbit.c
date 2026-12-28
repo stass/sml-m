@@ -240,12 +240,12 @@ static struct {
 	uint32_t		questions;
 } sensor;
 
-static smlm_zephyr_i2c_pads_t claimed[SMLM_ZEPHYR_I2C_BUSES];
+static smlm_zephyr_i2c_bus_t claimed[SMLM_ZEPHYR_I2C_BUSES];
 
 void
 smlm_zephyr_i2c_claim(uint32_t bus, uint32_t data, uint32_t clock)
 {
-	claimed[bus] = (smlm_zephyr_i2c_pads_t){ data, clock };
+	claimed[bus] = (smlm_zephyr_i2c_bus_t){ bus, data, clock };
 }
 
 bool
@@ -499,6 +499,10 @@ test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
 	const bool inside = strcmp(entry->name, "SENSORS") == 0;
 	const uint32_t bus = inside ? SENSORS : EDGE;
 	const int64_t address[] = { 0x19 };
+	struct {
+		smlm_bus_client_t	client;
+		uint8_t			room[SMLM_ZEPHYR_I2C_ROOM];
+	} storage = { 0 };
 
 	CHECK(inside || strcmp(entry->name, "I2C") == 0);
 	CHECK(unit->pin_count == 2 && !unit->firmware);
@@ -508,11 +512,12 @@ test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
 	    SMLM_KINDS_LEAST_I2c_device_address));
 	CHECK(entry->admits[0].greatest == (inside ? 0x1F :
 	    SMLM_KINDS_GREATEST_I2c_device_address));
-	entry->configure(entry->state, NULL, NULL, address, NULL,
+	CHECK(entry->storage.fixed == sizeof(storage));
+	entry->configure(entry->state, entry->ready, &storage, address, NULL,
 	    SMLM_KINDS_END_I2c_device_cancel);
 	CHECK(claimed[bus].data == unit->pins[0] &&
 	    claimed[bus].clock == unit->pins[1]);
-	entry->reset(entry->state, SMLM_KINDS_END_I2c_device_cancel);
+	entry->reset(&storage, SMLM_KINDS_END_I2c_device_cancel);
 	CHECK(smlm_zephyr_i2c_quiet());
 }
 

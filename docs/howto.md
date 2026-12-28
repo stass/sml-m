@@ -4354,11 +4354,10 @@ Run from repo root.
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +
-  a board's table (`SMLM_RP2_BUS_PIN` = the unit's pseudo-pin). Times on the wire = the two counts of `i2c_block.h`,
+  a board's table (the entry's state = the pair's data pad, `SMLM_RP2_BUS_PIN` = the unit's pseudo-pin). Times on the wire = the two counts of `i2c_block.h`,
   read back by the board tests `rp2040_i2c_times`, `_400` (`test_i2c_times.c`: 8 ns samples of both pads, a state machine that
   acknowledges by the data pad's output override; nothing wired). Trap of any PIO sampler: empty its queue before the DMA
-  channel starts, else a capture begins w/ the last one's words + shows levels that never were. Configure functions share one section, else a
-  pair only another board breaks out stays in SRAM (`once_in_ram`).
+  channel starts, else a capture begins w/ the last one's words + shows levels that never were.
 * **Interrupt priorities on RP2040 and RP2350**: one table, `ports/rp2/priorities.c`, over the chip's line numbers
   (handlers' places: `SMLM_CHIP_LINE_VECTORS` in each `chip_start.h`); startup sets all lines from it,
   `stack_bound.rb --priorities` reads it from the ELF (one priority = only its deepest handler counts). New line ->
@@ -4371,14 +4370,16 @@ Run from repo root.
   `ports/bus/i2c.h` = a controller's contract; the one driver `i2c_driver.c` =
   operations -> the bus's functions, `SMLM_BUS_*` -> cases. A port adds
   its controller (`smlm_bus_driver_t`; reports `SMLM_I2C_NO_ANSWER` / `SMLM_I2C_FAILED`) +
-  `smlm_i2c_now`; an entry = one for a bus, a place for each part, state =
-  `smlm_bus_client_t`, reset = `smlm_bus_reset`, `part` = the address, set by the
-  binding. `runtime/test/i2c_cases.{h,c}` = what every controller is held to, over a
+  `smlm_i2c_now` + a configure over `smlm_i2c_configure`; an entry = one for a bus, a place for each part, its state =
+  constants that say which bus, storage = `SMLM_I2C_STORAGE(room)` = `smlm_bus_client_t`
+  + the room behind it, reset = `smlm_bus_reset`, `part` = the address, set by the
+  binding. A driver keeps no address of a client: the transfer's is its bus's `first`. `runtime/test/i2c_cases.{h,c}` = what every controller is held to, over a
   `smlm_i2c_t` of functions that play the wire of two parts (`at_work`, `finish`,
   `wait`, `settle`, `hold_data` where the bus has lines; freestanding); `i2c_parts.c` runs them over the driver w/ a
-  controller of the test and over the generated fake (`test_i2c`); seeds
-  `test_i2c_seed_*` = `SMLM_I2C_SEED_*`, some `SMLM_BUS_SEED_*`,
-  `TEST_I2C_SEED_SHORT_REPLY`. `I2c.Exchange.Unavailable`: declared, answered by no
+  controller of the test and over the generated fake (`test_i2c`); each `renew` of
+  every such test = the engine given up + another in the other of two arenas, the one left overwritten and
+  checked (`i2c_engine.{h,c}`); seeds
+  `test_i2c_seed_*` = `SMLM_I2C_SEED_*`, some `SMLM_BUS_SEED_*`, `TEST_I2C_SEED_*`. `I2c.Exchange.Unavailable`: declared, answered by no
   driver yet (tracker `bus_that_never_reports`).
 * **The radio driver** (Zephyr; design 31, 30): `ports/zephyr/bluetooth.{h,c}` over
   `glue/bluetooth.c`. A board's table takes `SMLM_BLUETOOTH_CHARACTERISTIC_ENTRY(unit)` +

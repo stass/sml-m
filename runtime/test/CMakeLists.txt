@@ -1882,13 +1882,14 @@ endforeach()
 # of that driver, of the bus that its clients share or of the controller, which
 # the case that it names catches.
 function(smlm_i2c_test name)
-	add_executable(${name} i2c_parts.c i2c_cases.c
+	add_executable(${name} i2c_parts.c i2c_cases.c i2c_engine.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${SMLM_KINDS}/smlm_kinds_fake.c ${smlm_root}/runtime/fake/smlm_fake.c)
-	target_include_directories(${name} PRIVATE ${smlm_root}/runtime/fake)
+	target_include_directories(${name} PRIVATE ${smlm_root}/runtime/fake
+	    ${PROJECT_SOURCE_DIR}/src)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
-	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
-	    smlm_bus)
+	target_link_libraries(${name} PRIVATE smlm_container_samples
+	    smlm_test_base smlmicro smlm_tables smlm_kinds smlm_bus)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 smlm_i2c_test(test_i2c)
@@ -1896,6 +1897,8 @@ foreach(seed IN ITEMS SMLM_I2C_SEED_ONE_ADDRESS:exchange_and_answer
     SMLM_I2C_SEED_ERRORS_EXCHANGED:failures_told
     SMLM_I2C_SEED_TOO_LARGE_WAITS:too_large
     TEST_I2C_SEED_SHORT_REPLY:failures_told
+    "TEST_I2C_SEED_WRITES_BEHIND_REPORT:an arena written behind its engine"
+    "TEST_I2C_SEED_BEHIND_THE_ROOM:a byte written behind a room"
     SMLM_BUS_SEED_QUIET_UNTESTED:timeout_until_quiet
     SMLM_BUS_SEED_TURN_UNBOUNDED:timeout_until_quiet
     SMLM_BUS_SEED_EXPIRY_TRUSTED:in_turn

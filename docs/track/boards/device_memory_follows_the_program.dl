@@ -55,6 +55,10 @@ item(id: :device_memory_follows_the_program, title: "No kind of device, no drive
     and 408,248 with its panel's test firmware. The Zephyr boards' are not measured with it. A
     program pays 56 bytes for each device that it names, 8 for each value of its binding, its
     strings, and 4 in each class that needs it, on a 32-bit core.
+    I2C's slots and rooms are places: on every board of the RP2 port with the bus its driver
+    keeps 92 bytes in place of 452 and a program has 368 more, 167,560 on the KB2040, 167,624 on
+    the Pico, 445,848 on the Pico 2; on the micro:bit it keeps 128 in place of 832, 704 that its
+    arena, of a fixed size, does not have yet. A part that is named takes 88 beside its row.
     The floor of 163 KiB (166,912) that design 23 promises to a program that names no device is
     the arena's, not the program's: the engine's tables come out of it, 672 bytes on those boards.
     W2.13, which raises the floors, says which of the two is promised.

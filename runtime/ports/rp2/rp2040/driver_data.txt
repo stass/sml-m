@@ -12,7 +12,7 @@ color_leds    2092  board_pico.c
 color_leds    2140  board_*.c
 color_leds       8  color_led.c
 i2c              0  bus.c
-i2c            452  i2c.c
+i2c             92  i2c.c
 i2c              0  i2c_driver.c
 inputs           0  input.c
 inputs         120  input_driver.c

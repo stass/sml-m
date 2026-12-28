@@ -40,9 +40,7 @@ enum {
  */
 enum { FREEING_CLOCKS = 2 * 9, HALF_CLOCK_US = 10 };
 
-static uint8_t bytes[SMLM_RP2_I2C_PARTS][SMLM_RP2_I2C_ROOM];
 smlm_ready_t smlm_rp2_i2c_ready[SMLM_RP2_I2C_PARTS];
-smlm_bus_client_t smlm_rp2_i2c_parts[SMLM_RP2_I2C_PARTS];
 const smlm_range_t smlm_rp2_i2c_addresses[] = { {
 	SMLM_KINDS_LEAST_I2c_device_address,
 	SMLM_KINDS_GREATEST_I2c_device_address } };
@@ -58,12 +56,12 @@ typedef enum phase : uint8_t {
 } phase_t;
 
 /*
- * The bus, and the transfer at the hardware: what of its commands was handed on,
- * those that send first, and what of its reply arrived.
+ * The bus, and the transfer at the hardware, which is of the first in the bus's queue:
+ * what of its commands was handed on, those that send first, and what of its reply
+ * arrived.
  */
 static struct {
 	smlm_bus_t	 bus;
-	const smlm_bus_client_t	*client;
 	uint32_t	 handed;
 	uint32_t	 arrived;
 	uint32_t	 error;		/* 0 until it failed */
@@ -114,7 +112,7 @@ report(void)
 static void
 hand_on(void)
 {
-	const smlm_bus_client_t *const c = work.client;
+	const smlm_bus_client_t *const c = work.bus.first;
 	const uint32_t data = work.data;
 	const uint32_t all = c->count + c->wanted;
 #ifndef SMLM_RP2_SEED_REPLIES_OVERRUN
@@ -143,7 +141,7 @@ hand_on(void)
 static bool
 begin(void)
 {
-	const smlm_bus_client_t *const c = work.client;
+	const smlm_bus_client_t *const c = work.bus.first;
 	const uint32_t data = work.data;
 
 	if (!i2c_block_high(data, I2C_BOTH))
@@ -163,7 +161,7 @@ i2c_start(smlm_bus_t *b, const smlm_bus_client_t *client)
 	const uint32_t data = work.data;
 
 	(void)b;
-	work.client = client;
+	(void)client;
 	work.handed = 0;
 	work.arrived = 0;
 	work.error = 0;
@@ -232,7 +230,7 @@ static smlm_bus_driver_t driver = { .start = i2c_start,
 void
 smlm_rp2_i2c_irq(void)
 {
-	const smlm_bus_client_t *const c = work.client;
+	const smlm_bus_client_t *const c = work.bus.first;
 	const uint32_t data = work.data;
 	bool stopped, through;
 
@@ -328,39 +326,15 @@ smlm_i2c_now(void)
  * transfer runs then, since an engine configures its devices once, at its start, and
  * is made on a quiet machine.
  */
-static void
-configure(void *state, const int64_t parameters[], uint32_t end, uint32_t data)
+void
+smlm_rp2_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
+    const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	smlm_bus_client_t *const client = state;
-	const uint32_t place = (uint32_t)(client - smlm_rp2_i2c_parts);
+	const smlm_rp2_i2c_pair_t *const pair = state;
 
-	smlm_i2c_configure(state, NULL, NULL, parameters, NULL, end);
-	client->bus = &work.bus;
-	client->bytes = bytes[place];
-	client->ready = &smlm_rp2_i2c_ready[place];
-	client->size = SMLM_RP2_I2C_ROOM;
-	i2c_block_claim(data);
-	work.data = data;
+	(void)strings;
+	(void)end;
+	smlm_i2c_configure(storage, SMLM_RP2_I2C_ROOM, &work.bus, ready, parameters);
+	i2c_block_claim(pair->data);
+	work.data = pair->data;
 }
-
-/*
- * One section holds them all, so the build, which finds in one board's firmware what
- * runs only at a start, finds those of every other board's pairs with it.
- */
-#ifdef __ELF__
-#define	IN_ONE_SECTION	[[gnu::section(".text.smlm_rp2_i2c_configure")]]
-#else
-#define	IN_ONE_SECTION
-#endif
-#define	CONFIGURE(data)							\
-IN_ONE_SECTION void							\
-smlm_rp2_i2c_configure_##data(void *state, smlm_ready_t *ready,		\
-    void *storage, const int64_t parameters[], const uint8_t strings[],	\
-    uint32_t end)							\
-{									\
-	(void)ready;							\
-	(void)storage;							\
-	(void)strings;							\
-	configure(state, parameters, end, data);			\
-}
-SMLM_RP2_I2C_PAIRS(CONFIGURE)

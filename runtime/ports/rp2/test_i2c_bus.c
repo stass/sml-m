@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "i2c_cases.h"
+#include "i2c_engine.h"
 #include "i2c_model.h"
 #include "i2c_pads.h"
 #include "unit.h"
@@ -35,11 +36,20 @@ enum {
 	WRONG = 99
 };
 
-static const smlm_device_t device = {
-	.scopes = smlm_i2c_scopes, .reset = smlm_bus_reset,
-	.state = smlm_rp2_i2c_parts, .ready = smlm_rp2_i2c_ready,
-	.place_bytes = sizeof(smlm_rp2_i2c_parts[0])
+enum { SMLM_RP2_I2C_NUMBER(UNDER_TEST, "I2C", DATA) };
+
+static const smlm_device_t entry[] = {
+	SMLM_RP2_I2C_ENTRY(UNDER_TEST, "I2C", DATA)
 };
+
+static const uint32_t addresses[I2C_PARTS] = { 0x48, 0x19 };
+
+/* The client of a part, which its storage begins with. */
+static smlm_bus_client_t *
+client_of(uint32_t part)
+{
+	return (smlm_i2c_parts[0][part]);
+}
 
 /* What of the transfer has been on the wire. */
 static struct {
@@ -101,36 +111,25 @@ static void
 renew(void)
 {
 	/* What the last test left is given up, and ends first. */
-	for (uint32_t part = 0; part < I2C_PARTS; part++)
-		if (smlm_rp2_i2c_parts[part].bus != NULL)
-			smlm_bus_reset(&smlm_rp2_i2c_parts[part], 1);
+	smlm_i2c_engine_give_up();
 	i2c_model_pass(i2c_model.now + 2 * STOP);
 	if (!i2c_model_quiet())
 		exit(EXIT_FAILURE);
 	i2c_model_reset();
 	memset(&wire, 0, sizeof(wire));
-	memset(smlm_rp2_i2c_ready, 0, sizeof(smlm_rp2_i2c_ready));
-	for (uint32_t part = 0; part < I2C_PARTS; part++) {
-		const int64_t address[] = { part == 0 ? 0x48 : 0x19 };
-
-		smlm_rp2_i2c_configure_4(&smlm_rp2_i2c_parts[part], NULL,
-		    NULL, address, NULL, SMLM_KINDS_END_I2c_device_cancel);
-	}
+	smlm_i2c_engine_begin(entry, 1, addresses);
 }
 
 static bool
 at_work(smlm_i2c_wire_t *seen)
 {
-	const smlm_bus_client_t *client;
-
 	send();
 	*seen = (smlm_i2c_wire_t){ .address = i2c_model.address };
 	if (!i2c_model.running)
 		return (false);
-	client = smlm_rp2_i2c_parts;
-	while (client->part != i2c_model.address)
-		client++;
-	seen->wanted = client->wanted;
+	for (uint32_t part = 0; part < I2C_PARTS; part++)
+		if (addresses[part] == i2c_model.address)
+			seen->wanted = client_of(part)->wanted;
 	for (uint32_t i = 0; i < wire.count; i++) {
 		if (wire.commands[i].read)
 			continue;
@@ -192,7 +191,8 @@ hold_data(void)
 	i2c_model.data_clocks = 4;
 }
 
-static const smlm_i2c_t under_test = { .device = &device,
+static const smlm_i2c_t under_test = { .device = entry,
+	.parts = smlm_i2c_parts[0],
 	.room = SMLM_RP2_I2C_ROOM, .addresses = { 0x48, 0x19 },
 	.renew = renew, .at_work = at_work, .finish = finish, .wait = let_pass,
 	.settle = settle, .hold_data = hold_data };
@@ -222,7 +222,7 @@ test_cases(smlm_unit_t *unit)
 static uint32_t
 start(uint32_t part, uint32_t count, uint32_t wanted)
 {
-	smlm_bus_client_t *const state = &smlm_rp2_i2c_parts[part];
+	smlm_bus_client_t *const state = client_of(part);
 	smlm_lent_t lent;
 	const uint64_t answer = smlm_i2c_scopes[EXCHANGE].open(state, wanted, 0, 0,
 	    &lent);
@@ -239,7 +239,7 @@ start(uint32_t part, uint32_t count, uint32_t wanted)
 static uint32_t
 answer(uint32_t part, uint32_t wanted)
 {
-	smlm_bus_client_t *const state = &smlm_rp2_i2c_parts[part];
+	smlm_bus_client_t *const state = client_of(part);
 	smlm_lent_t lent;
 	uint32_t found = (uint32_t)smlm_i2c_scopes[ANSWER].open(state, 0, 0, 0,
 	    &lent);
@@ -367,7 +367,7 @@ test_data_held(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, start(0, 1, 1), 0);
 		SMLM_CHECK_EQ(unit, start(1, 1, 1), 0);
 		if (gone)
-			smlm_bus_reset(&smlm_rp2_i2c_parts[0], 1);
+			smlm_bus_reset(client_of(0), 1);
 		i2c_model_pass(i2c_model.now + 2 * RECOVERY);
 		SMLM_CHECK_EQ(unit, i2c_model.clocks, clocks < 18 ? clocks : 18);
 		SMLM_CHECK_EQ(unit, i2c_block_high(DATA, I2C_CLOCK), true);
@@ -405,7 +405,7 @@ test_data_held_meanwhile(smlm_unit_t *unit)
 			break;
 		i2c_block_pend(DATA);
 		SMLM_CHECK_EQ(unit, answer(0, 1), EMPTY);
-		smlm_bus_reset(&smlm_rp2_i2c_parts[0], 1);
+		smlm_bus_reset(client_of(0), 1);
 		SMLM_CHECK_EQ(unit, start(1, 1, 1), 0);
 		i2c_model_pass(ends + RECOVERY);
 		SMLM_CHECK_EQ(unit, i2c_model.begins, 1);
@@ -488,7 +488,7 @@ test_stop_before_the_abort(smlm_unit_t *unit)
 {
 	renew();
 	SMLM_CHECK_EQ(unit, start(0, SMLM_RP2_I2C_ROOM, 0), 0);
-	smlm_bus_reset(&smlm_rp2_i2c_parts[0], 1);
+	smlm_bus_reset(client_of(0), 1);
 	SMLM_CHECK(unit, !i2c_model_quiet());
 	i2c_model_stop();
 	SMLM_CHECK(unit, i2c_model_quiet());
@@ -522,6 +522,15 @@ test_clock_held_midway(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, answer(0, 1), 0);
 }
 
+/* The arenas of the last engines are looked at too. */
+static void
+test_left(smlm_unit_t *unit)
+{
+	(void)unit;
+	renew();
+	renew();
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_cases),
 	SMLM_UNIT_CASE(test_queues),
@@ -534,6 +543,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_data_freed_for_nothing),
 	SMLM_UNIT_CASE(test_clock_held),
 	SMLM_UNIT_CASE(test_clock_held_midway),
+	SMLM_UNIT_CASE(test_left),
 };
 
 int

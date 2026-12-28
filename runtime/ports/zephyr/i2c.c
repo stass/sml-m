@@ -39,11 +39,7 @@ enum { FREEING_CLOCKS = 2 * 9 };
  */
 enum { HALF_CLOCK = 4 };
 
-static uint8_t
-	bytes[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS][SMLM_ZEPHYR_I2C_ROOM];
 smlm_ready_t smlm_zephyr_i2c_ready[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS];
-smlm_bus_client_t
-	smlm_zephyr_i2c_parts[SMLM_ZEPHYR_I2C_BUSES][SMLM_ZEPHYR_I2C_PARTS];
 
 /* Where a transfer is from its start to its report. */
 typedef enum phase : uint8_t {
@@ -53,10 +49,9 @@ typedef enum phase : uint8_t {
 	RUNNING		/* the controller has it */
 } phase_t;
 
-/* A bus, and the transfer at its hardware. */
+/* A bus, and the transfer at its hardware, which is of the first in its queue. */
 typedef struct work {
 	smlm_bus_t	bus;
-	const smlm_bus_client_t	*client;
 	uint32_t	error;		/* 0 until it failed */
 	uint32_t	freeing;	/* half clocks that are left */
 	phase_t		phase;
@@ -121,7 +116,7 @@ report(work_t *work)
 static bool
 begin(work_t *work)
 {
-	const smlm_bus_client_t *const c = work->client;
+	const smlm_bus_client_t *const c = work->bus.first;
 	const uint32_t number = number_of(work);
 
 	if (!smlm_zephyr_i2c_data_high(number) || !smlm_zephyr_i2c_clock_high(number))
@@ -140,7 +135,7 @@ i2c_start(smlm_bus_t *bus, const smlm_bus_client_t *client)
 	work_t *const work = work_of(bus);
 	const uint32_t number = number_of(work);
 
-	work->client = client;
+	(void)client;
 	work->error = 0;
 	if (smlm_zephyr_i2c_clock_high(number) && !smlm_zephyr_i2c_data_high(number)) {
 		work->phase = FREEING;
@@ -285,19 +280,13 @@ void
 smlm_zephyr_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	smlm_bus_client_t *const client = state;
-	const uint32_t at = (uint32_t)(client - smlm_zephyr_i2c_parts[0]);
-	const uint32_t bus = at / SMLM_ZEPHYR_I2C_PARTS;
-	const uint32_t place = at % SMLM_ZEPHYR_I2C_PARTS;
-	work_t *const work = &works[bus];
+	const smlm_zephyr_i2c_bus_t *const bus = state;
+	work_t *const work = &works[bus->number];
 
-	(void)ready;
-	(void)storage;
-	smlm_i2c_configure(state, NULL, NULL, parameters, strings, end);
-	client->bus = &work->bus;
-	client->bytes = bytes[bus][place];
-	client->ready = &smlm_zephyr_i2c_ready[bus][place];
-	client->size = SMLM_ZEPHYR_I2C_ROOM;
+	(void)strings;
+	(void)end;
+	smlm_i2c_configure(storage, SMLM_ZEPHYR_I2C_ROOM, &work->bus, ready,
+	    parameters);
 	work->bus = (smlm_bus_t){
 		.driver = &driver,
 		.turn_bound = ticks_of(TURN_US),
@@ -306,8 +295,7 @@ smlm_zephyr_i2c_configure(void *state, smlm_ready_t *ready, void *storage,
 	};
 	work->bus_at = SMLM_NEVER;
 	work->step_at = SMLM_NEVER;
-	smlm_zephyr_i2c_claim(bus, smlm_zephyr_i2c_pads[bus].data,
-	    smlm_zephyr_i2c_pads[bus].clock);
+	smlm_zephyr_i2c_claim(bus->number, bus->data, bus->clock);
 }
 
 /* A bus that no program has had has no driver yet. */

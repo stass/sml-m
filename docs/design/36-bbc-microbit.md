@@ -56,7 +56,7 @@ The project owner has the board and wants it supported after the RP2350 (section
 
 A program finds out itself which sensor a board has: the address that the board lacks answers `NoAnswer`, and a sensor says what it is in a register of its own. The sensors' line that tells of a new reading, pad 0.25, is shared with the interface chip and is not offered; a program asks by a timer.
 
-**The one at the edge is `I2C`**, data on `P20` and clock on `P19`, by the published pinout [H79]. It is offered at once, though nothing is wired there on the owner's board: the board has the resistors for it, the driver is the same code with another controller, and the name is what lets a program that names `I2C` move here from a Pico. It admits every address. Its cost is some 500 bytes of RAM.
+**The one at the edge is `I2C`**, data on `P20` and clock on `P19`, by the published pinout [H79]. It is offered at once, though nothing is wired there on the owner's board: the board has the resistors for it, the driver is the same code with another controller, and the name is what lets a program that names `I2C` move here from a Pico. It admits every address. The firmware pays some 140 bytes of RAM for it, the state of the bus and of its controller, and a program 88 bytes and a row for each part that it names there (section 13, "A place's storage").
 
 **The driver is ours, over the controller's registers** and not Zephyr's I2C driver. Section 13's unit starts an exchange from the engine's thread and is told of its end once, and it can give one up:
 

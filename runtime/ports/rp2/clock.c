@@ -26,7 +26,10 @@
  * before the alarm's line is enabled and cleared only after every line but
  * the console's, the color LEDs' and the I2C bus's is disabled, so a handler
  * that loads it finds the engine or null, never a stale one.  The handlers of
- * those lines never touch an engine or its arena, and the lines stay on.
+ * those lines never touch an engine, and the lines stay on.  The bus's read and write
+ * the storage of its parts, which lies in the engine's arena, until the last transfer
+ * is reported and its lines go off, so an arena serves nobody else before the machine
+ * is quiet.
  */
 
 #include <stdatomic.h>
@@ -244,7 +247,7 @@ smlm_rp2_init_scripted(smlm_engine_t **out, const smlm_arena_t arenas[],
 /*
  * Every line but the console's and those of the color LEDs' generators and of the
  * I2C bus, which reach no engine, disabled, after which no handler that could reach
- * the engine starts; the timer's alarms and interrupts off and cleared but for the
+ * the engine starts, though the bus's may still be at a part's room in its arena; the timer's alarms and interrupts off and cleared but for the
  * bus's, no load of a PWM slice due and no level of an input asked for; a panel's list
  * stopped, which would go round for ever with no interrupt; and only then the engine
  * forgotten.  The counter keeps counting.

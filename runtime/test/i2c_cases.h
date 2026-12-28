@@ -57,10 +57,14 @@ typedef struct {
  * returns.
  */
 typedef struct {
-	const smlm_device_t	*device;	/* its first two places */
+	const smlm_device_t	*device;
+	void *const		*parts;		/* the storage of its first places */
 	uint32_t		 room;		/* of each part */
 	uint32_t		 addresses[I2C_PARTS];
-	/* As after the configuration of both parts, the bus quiet. */
+	/*
+	 * Gives up the engine that has the parts, whatever is at the hardware, and once
+	 * the bus is quiet configures both for the next, in other storage.
+	 */
 	void	(*renew)(void);
 	/* The exchange that the hardware is at, an abandoned one too, if any. */
 	bool	(*at_work)(smlm_i2c_wire_t *wire);
@@ -90,7 +94,7 @@ typedef struct {
 	uint32_t	(*run)(const smlm_i2c_t *bus, uint32_t seed);
 } smlm_i2c_case_t;
 
-enum { SMLM_I2C_CASES = 15 };
+enum { SMLM_I2C_CASES = 16 };
 
 extern const smlm_i2c_case_t smlm_i2c_cases[SMLM_I2C_CASES];
 

@@ -393,6 +393,12 @@ rise(uint32_t line, const char *what)
 
 enum { PARTS = 2 };
 
+/* What an engine would reserve for each part: its client and its room. */
+static struct {
+	smlm_bus_client_t	client;
+	uint8_t			room[SMLM_RP2_I2C_ROOM];
+} parts[PARTS];
+
 /* The outcomes that were not the wanted ones, and the last of them. */
 static struct {
 	uint32_t	count;
@@ -409,7 +415,7 @@ serve(uint32_t wanted, bool more)
 	bool idle = true;
 
 	for (uint32_t i = 0; i < PARTS; i++) {
-		smlm_bus_client_t *const part = &smlm_rp2_i2c_parts[i];
+		smlm_bus_client_t *const part = &parts[i].client;
 		smlm_lent_t lent;
 		uint32_t answer;
 
@@ -526,14 +532,15 @@ bool
 smlm_port_test_run(void)
 {
 	static const int64_t addresses[PARTS][1] = { { 0x2a }, { 0x55 } };
+	static smlm_rp2_i2c_pair_t pair = { DATA };
 	bool ok;
 
 	machines_begin();
 	ok = rise(I2C_DATA, "the data line rises in");
 	ok = rise(I2C_CLOCK, "the clock line rises in") && ok;
 	for (uint32_t i = 0; i < PARTS; i++)
-		smlm_rp2_i2c_configure_4(&smlm_rp2_i2c_parts[i], NULL,
-		    NULL, addresses[i], NULL, 0);
+		smlm_rp2_i2c_configure(&pair, &smlm_rp2_i2c_ready[i],
+		    &parts[i], addresses[i], NULL, 0);
 	/* Each measured, whatever the one before says. */
 	ok = nobody() && ok;
 	ok = somebody() && ok;

@@ -1,14 +1,14 @@
-item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has under a kilobyte left above the arena that it promises", severity: :medium) {
+item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has little over a kilobyte left above the arena that it promises", severity: :medium) {
   body(text: """
     Read from the linked firmwares: they promise 166,912 bytes. The KB2040's and the Feather's
-    leave the arena 167,840, 928 above it, and the Pico's 167,904, 992 above it, with a stack of
-    2,448 bytes for a bound of 2,432, and 2,440 in the variant that watches a pin. The deepest
+    leave the arena 168,240, 1,328 above it, and the Pico's 168,304, 1,392 above it, with a stack
+    of 2,448 bytes for a bound of 2,416, and 2,424 in the variant that watches a pin. The deepest
     path is the load of an image (`smlm_load`, `smlm_engine_load`, `admit_into`, `smlm_admit`),
     whose frames keep the figures of the app, and 40 bytes under it that of a run that collects.
     A commit that adds more than the margin to what a run reaches is refused by the link; the
     step of Log.line takes 272 of it (`text_step_cost_on_rp2040`). What could give, smallest loss
-    first: the steps of admission apart, 40 bytes for no loss (the idea below); two parts on the
-    I2C bus in place of four, 184 bytes, read from a link; the runtime's square root of a `real`
+    first: the steps of admission apart, 40 bytes for no loss (the idea below); the
+    runtime's square root of a `real`
     and the division, about 2,400 bytes of code that would wait for flash, so that the stops'
     bound has to be derived anew; and `rp2040_hot_code_alone_in_ram` has the large answer, 27 KB
     against longer stops.

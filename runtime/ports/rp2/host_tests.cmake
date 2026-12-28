@@ -64,14 +64,17 @@ function(smlm_rp2_i2c_test name)
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_i2c_bus.c
 	    ${CMAKE_CURRENT_LIST_DIR}/i2c.c ${CMAKE_CURRENT_LIST_DIR}/i2c_model.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_cases.c
+	    ${PROJECT_SOURCE_DIR}/test/i2c_engine.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 	target_compile_options(${name} PRIVATE
 	    -include ${CMAKE_CURRENT_LIST_DIR}/i2c_model.h)
 	target_compile_definitions(${name} PRIVATE ${ARGN})
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
-	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/test)
-	target_link_libraries(${name} PRIVATE smlm_test_base smlmicro smlm_kinds
-	    smlm_bus smlm_run_lines)
+	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/test)
+	target_link_libraries(${name} PRIVATE smlm_container_samples
+	    smlm_test_base smlmicro smlm_tables smlm_kinds smlm_bus
+	    smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
 smlm_rp2_i2c_test(rp2_i2c_bus)

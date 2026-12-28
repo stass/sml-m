@@ -71,7 +71,7 @@ reply_byte(const exchange_t *x, uint32_t at)
 static void *
 state_of(const smlm_i2c_t *b, uint32_t part)
 {
-	return ((uint8_t *)b->device->state + part * b->device->place_bytes);
+	return (b->parts[part]);
 }
 
 /* Whether the driver signaled the part since this was asked last. */
@@ -845,6 +845,42 @@ at_random(const smlm_i2c_t *b, uint32_t seed)
 	return (0);
 }
 
+/*
+ * An engine that is given up with an exchange at the hardware and another that waits:
+ * the first may still end whole, into the room that it had, the other never starts, and
+ * the next engine's parts have nothing of either.  Then the same while a data line that
+ * is held is being freed, where neither starts.
+ */
+static uint32_t
+given_up(const smlm_i2c_t *b, uint32_t seed)
+{
+	const exchange_t x = { 1, 1, b->room }, waits_behind = { 2, 2, 1 };
+
+	(void)seed;
+	PASS(begin(b));
+	for (uint32_t ends = 0; ends < 2; ends++) {
+		PASS(starts(b, PART, &x));
+		PASS(starts(b, OTHER, &waits_behind));
+		PASS(at_work(b, PART, &x));
+		reset(b, PART);
+		reset(b, OTHER);
+		if (ends == 1)
+			reply(b, &x);
+		PASS(begin(b));
+		PASS(runs(b, OTHER, &(exchange_t){ 3, 1, b->room }));
+		PASS(runs(b, PART, &(exchange_t){ 4, b->room, 1 }));
+	}
+	if (b->hold_data == NULL)
+		return (0);
+	b->hold_data();
+	PASS(starts(b, PART, &x));
+	PASS(starts(b, OTHER, &waits_behind));
+	PASS(nothing_at_work(b));
+	PASS(begin(b));
+	PASS(runs(b, OTHER, &(exchange_t){ 5, 1, 1 }));
+	return (0);
+}
+
 const smlm_i2c_case_t smlm_i2c_cases[SMLM_I2C_CASES] = {
 	{ "exchange_and_answer", exchange_and_answer },
 	{ "sends_or_reads_alone", sends_or_reads_alone },
@@ -861,4 +897,5 @@ const smlm_i2c_case_t smlm_i2c_cases[SMLM_I2C_CASES] = {
 	{ "callback_holds_no_bus", callback_holds_no_bus },
 	{ "reset_whenever", reset_whenever },
 	{ "at_random", at_random },
+	{ "given_up", given_up },
 };
