@@ -7,8 +7,8 @@
 /*
  * The table of the BBC micro:bit V2 under Zephyr.  A contact of the edge connector
  * has the name of the board's published pinout, P0 to P20: the rings 0, 1 and 2 are
- * P0, P1 and P2.  Each is an output and an input.  The buttons have the letters
- * printed beside them.
+ * P0, P1 and P2.  Each is an output and an input, and either half of the serial line that
+ * is not the console's.  The buttons have the letters printed beside them.
  *
  * A button joins its pad to ground against a resistor of the board's, and its pad is
  * a contact too, P5 or P11.  Both names are an input with the pull up alone, and no
@@ -37,6 +37,7 @@
 #include "i2c_buses.h"
 #include "input.h"
 #include "pins.h"
+#include "serial_pads.h"
 #include "temperature.h"
 
 #define	CONTACTS(ROW)	\
@@ -85,6 +86,7 @@
 	    SMLM_KINDS_LEAST_I2c_device_address,	\
 	    SMLM_KINDS_GREATEST_I2c_device_address)
 
+#define	LINES(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)
 #define	OUTPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	LEDS(ROW)
 #define	INPUTS(ROW)	CONTACTS(ROW)	HELD_HIGH(ROW)	BUTTONS(ROW)
 
@@ -105,6 +107,7 @@ enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
 	BUSES(SMLM_ZEPHYR_I2C_NUMBER)
+	LINES(SMLM_ZEPHYR_SERIAL_NUMBER)
 	THERMOMETER,
 	RADIO
 };
@@ -113,6 +116,7 @@ static const smlm_unit_t units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
 	BUSES(SMLM_ZEPHYR_I2C_UNIT)
+	LINES(SMLM_ZEPHYR_SERIAL_UNIT)
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
@@ -123,6 +127,7 @@ static const smlm_device_t devices[] = {
 	HELD_HIGH(HELD_HIGH_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
 	BUSES(SMLM_ZEPHYR_I2C_ENTRY)
+	LINES(SMLM_ZEPHYR_SERIAL_ENTRY)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };
@@ -131,5 +136,5 @@ const smlm_board_t smlm_board = {
 	.devices = devices, .units = units,
 	.device_count = SMLM_PIN_COUNT(devices),
 	.unit_count = SMLM_PIN_COUNT(units),
-	.pin_count = SMLM_ZEPHYR_PADS
+	.pin_count = SMLM_ZEPHYR_FIRST_HALF + SMLM_ZEPHYR_HALVES
 };

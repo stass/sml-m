@@ -555,7 +555,10 @@ device_in_an_arena(const smlm_arena_t *by_class[CLASSES],
     const smlm_device_t *device)
 {
 	const smlm_kind_t *kind = device->kind;
+	uint32_t ranges = 0;
 
+	for (uint32_t i = 0; i < kind->parameter_count; i++)
+		ranges += smlm_device_ranges(device, i);
 	return (in_an_arena(by_class, device, sizeof(*device)) ||
 	    in_an_arena(by_class, (const void *)device->calls,
 	    kind->operation_count * sizeof(device->calls[0])) ||
@@ -568,7 +571,9 @@ device_in_an_arena(const smlm_arena_t *by_class[CLASSES],
 	    in_an_arena(by_class, device->name,
 	    smlm_name_bytes(device->name) + 1) ||
 	    in_an_arena(by_class, device->admits,
-	    kind->parameter_count * sizeof(device->admits[0])) ||
+	    ranges * sizeof(device->admits[0])) ||
+	    in_an_arena(by_class, device->range_counts,
+	    device->range_counts == NULL ? 0 : kind->parameter_count) ||
 	    in_an_arena(by_class, device->ends, device->end_count));
 }
 

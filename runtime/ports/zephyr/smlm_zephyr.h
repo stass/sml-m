@@ -117,6 +117,42 @@ uint32_t	smlm_zephyr_i2c_lock(void);
 void		smlm_zephyr_i2c_unlock(uint32_t before);
 
 /*
+ * The serial line of programs, whose two halves are one controller.  claim gives a half
+ * its pad, and receive and transmit begin the half that has its own; a controller that
+ * is at work already is stopped for that and begun again, for which claim waits up to
+ * the time of some bytes.  Both halves have one speed, one of the list, which has them
+ * all.  They are configured before any program runs, and end and quiet are of both.
+ *
+ * What arrives is written into ring, SMLM_ZEPHYR_LINE_RING bytes, and handed on from
+ * there by smlm_zephyr_line_arrived and smlm_zephyr_line_missed.  drop has all that
+ * arrived so far handed to nobody.  send has bytes sent from where they lie, at least
+ * one, and stop ends that early; either is told of by one smlm_zephyr_line_sent.
+ *
+ * end stops the reception for good, and leaves a transfer that is out to its end.  Quiet
+ * is the line once neither is under way: until then the ring is written and the bytes are
+ * read, whoever has their memory.  The pads are at rest from then on, with their pull
+ * up.  lock keeps out the handler that calls, and every other that the kernel's own
+ * masking does, and nests; drop, send and stop are called under it.
+ */
+#define	SMLM_ZEPHYR_LINE_RING	128
+
+#define	SMLM_ZEPHYR_LINE_SPEEDS(ROW)					\
+	ROW(1200) ROW(2400) ROW(4800) ROW(9600) ROW(14400) ROW(19200)	\
+	ROW(28800) ROW(31250) ROW(38400) ROW(56000) ROW(57600) ROW(76800) \
+	ROW(115200) ROW(230400) ROW(250000) ROW(460800) ROW(921600) ROW(1000000)
+
+void		smlm_zephyr_line_claim(uint32_t pad, bool receives);
+void		smlm_zephyr_line_receive(uint8_t *ring, uint32_t baud);
+void		smlm_zephyr_line_transmit(uint32_t baud);
+void		smlm_zephyr_line_drop(void);
+void		smlm_zephyr_line_send(const uint8_t *bytes, uint32_t count);
+void		smlm_zephyr_line_stop(void);
+void		smlm_zephyr_line_end(void);
+bool		smlm_zephyr_line_quiet(void);
+uint32_t	smlm_zephyr_line_lock(void);
+void		smlm_zephyr_line_unlock(uint32_t before);
+
+/*
  * The radio driver's thread, lower than every thread of Zephyr's and just above the
  * engine's.  start, on the engine thread and while none lives, has one run
  * smlm_zephyr_bluetooth_main.  It is woken by smlm_bluetooth_wake
@@ -358,6 +394,16 @@ typedef struct smlm_zephyr_i2c_seen {
 
 void	smlm_zephyr_i2c_event(uint32_t bus, const smlm_zephyr_i2c_seen_t *seen);
 void	smlm_zephyr_i2c_due(uint32_t bus);
+
+/*
+ * What a controller tells of its serial line, from its handler and in the order of the
+ * wire: bytes that follow each other, which are the callee's until it returns; that
+ * count bytes are missing behind them; and that the bytes of the one transfer have left,
+ * in which the next may be asked for.
+ */
+void	smlm_zephyr_line_arrived(const uint8_t *bytes, uint32_t count);
+void	smlm_zephyr_line_missed(uint32_t count);
+void	smlm_zephyr_line_sent(void);
 
 /*
  * What the kernel handed its hook for a fatal error: its reason, and the words

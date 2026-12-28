@@ -55,12 +55,16 @@ most_of_a_binding(const smlm_board_t *board)
 {
 	int64_t values[SMLM_ISA_OPERAND_VALUES];
 	const smlm_device_t *entry;
+	const smlm_range_t *last;	/* behind those of a parameter */
 	size_t bytes, most = 0;
 
 	for (uint32_t i = 0; board != NULL && i < board->device_count; i++) {
 		entry = &board->devices[i];
-		for (uint32_t p = 0; p < entry->kind->parameter_count; p++)
-			values[p] = entry->admits[p].greatest;
+		last = entry->admits;
+		for (uint32_t p = 0; p < entry->kind->parameter_count; p++) {
+			last += smlm_device_ranges(entry, p);
+			values[p] = last[-1].greatest;
+		}
 		bytes = smlm_binding_bytes(entry, values);
 		most = bytes > most ? bytes : most;
 	}

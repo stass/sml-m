@@ -143,7 +143,8 @@ boards attached it asks which one you mean: see [Several boards](first-blink.md#
 
 `examples/` has more programs with Bluetooth: `lamp` sets the brightness of one light, and
 runs here with `led = "LD2B"` in the place of `"LED1"`; `beacon` and `thermometer` tell a
-phone the temperature of the chip. Of a program without Bluetooth `smlm run` says nothing
+phone the temperature of the chip. Every pin at the edge can be an end of
+[a serial line](language/serial.md). Of a program without Bluetooth `smlm run` says nothing
 about a phone.
 
 ## A newer firmware, without the button

@@ -190,6 +190,8 @@ help:
 	@echo 'make zephyr-dongle         the nRF52840 Dongle'"'"'s firmware, a .hex'
 	@echo '                           for each program, to load over its USB'
 	@echo 'make zephyr-microbit       the micro:bit V2'"'"'s firmwares, a .hex each'
+	@echo 'make zephyr-serial-lines   the test of the serial line of both boards,'
+	@echo '                           a .hex each that needs no runner'
 	@echo 'make zephyr-banglejs2      the Bangle.js 2'"'"'s firmwares, checked and not packed'
 	@echo 'make board-zephyr-nrf54l15 its cases on the board (NRF54L15_CONFIG=)'
 	@echo 'make board-nrf54l15-ready  the cases of its ready-made firmware there'
@@ -1566,6 +1568,27 @@ $(MICROBIT_READY:%=zephyr-%): zephyr-%: zephyr-microbit-archives
 	    '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*/installs.hex'
 	$(RUBY) tools/zephyr/hex_range.rb 0 0x51000 '$(BUILD)/zephyr/$*/installs.hex'
 	cp -f '$(BUILD)/zephyr/$*/installs.hex' '$(BUILD)/zephyr/$*.hex'
+
+# The serial line's test on the micro:bit V2 and on the nRF52840 Dongle, each a
+# $(BUILD)/zephyr/NAME.hex that says on the board's console what it finds, over and over,
+# and needs no runner: over one pad with nothing wired, over a wire between P1 and P2,
+# and beside the radio, where what is lost is said and fails nothing.
+ZEPHYR_LINE_microbit = microbit_serial_line microbit_serial_wire microbit_serial_radio
+ZEPHYR_LINE_dongle = dongle_serial_line dongle_serial_radio
+ZEPHYR_LINES = $(ZEPHYR_LINE_microbit) $(ZEPHYR_LINE_dongle)
+.PHONY: zephyr-serial-lines zephyr-serial-archives $(ZEPHYR_LINES:%=zephyr-%)
+zephyr-serial-lines: $(ZEPHYR_LINES:%=zephyr-%)
+
+zephyr-serial-archives: configure-cortex-m4f
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds \
+	    $(ZEPHYR_LINES:%=smlm_zephyr_%)
+
+$(ZEPHYR_LINES:%=zephyr-%): zephyr-%: zephyr-serial-archives
+	rm -f '$(BUILD)/zephyr/$*.hex'
+	$(call zephyr_m4f,$(if $(filter dongle_%,$*),nrf52840dongle/nrf52840,bbc_microbit_v2/nrf52833),runtime/ports/zephyr/firmware/serial,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$* libsmlm_kinds libsmlmicro) \
+	    $(if $(filter %_radio,$*),'-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/serial/radio.conf)')
+	$(RUBY) tools/zephyr/hex_range.rb $(if $(filter dongle_%,$*),0x1000 0x76000,0 0x50000) '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
 
 # The trial firmwares of the Bangle.js 2, each checked as linked: smallest, without Zephyr,
 # and never_feeds and feeds, which feeds the watchdog for a minute.  And what the

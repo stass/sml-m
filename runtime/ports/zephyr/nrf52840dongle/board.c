@@ -7,7 +7,8 @@
 /*
  * The table of the nRF52840 Dongle (PCA10059) under Zephyr.  A contact has the
  * name printed beside it, its port and its number: those of the edge, and the
- * test points of the back.  Each is an output and an input.
+ * test points of the back.  Each is an output and an input, and either half of the
+ * serial line.
  *
  * An LED has the letters printed at it, and each color of LD2 the color's letter
  * behind them.  A low pad lights them, and their entries stand for the light: true
@@ -33,6 +34,7 @@
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
+#include "serial_pads.h"
 #include "temperature.h"
 
 /* The pads of PWM channels. */
@@ -99,6 +101,7 @@ enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	COLORS(SMLM_PWM_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
+	CONTACTS(SMLM_ZEPHYR_SERIAL_NUMBER)
 	THERMOMETER,
 	RADIO
 };
@@ -107,6 +110,7 @@ static const smlm_unit_t units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	COLORS(SMLM_ZEPHYR_PWM_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
+	CONTACTS(SMLM_ZEPHYR_SERIAL_UNIT)
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
@@ -116,6 +120,7 @@ static const smlm_device_t devices[] = {
 	COLORS(SMLM_ZEPHYR_PWM_ENTRY)
 	CONTACTS(SMLM_INPUT_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
+	CONTACTS(SMLM_ZEPHYR_SERIAL_ENTRY)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };
@@ -124,5 +129,5 @@ const smlm_board_t smlm_board = {
 	.devices = devices, .units = units,
 	.device_count = SMLM_PIN_COUNT(devices),
 	.unit_count = SMLM_PIN_COUNT(units),
-	.pin_count = SMLM_ZEPHYR_FIRST_COUNTER + SMLM_ZEPHYR_PWM_OUTPUTS
+	.pin_count = SMLM_ZEPHYR_FIRST_HALF + SMLM_ZEPHYR_HALVES
 };

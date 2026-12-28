@@ -521,10 +521,21 @@ test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
 	CHECK(smlm_zephyr_i2c_quiet());
 }
 
+/* A half of the serial line has the contact's pad, and answers for both by the whole. */
+static void
+test_half(const smlm_unit_t *unit, uint32_t pad, bool receives)
+{
+	CHECK(unit->pin_count == 2 && !unit->firmware && unit->whole == 1);
+	CHECK(unit->pins[0] == pad);
+	CHECK(unit->pins[1] == SMLM_ZEPHYR_FIRST_HALF + (receives ? 0 : 1));
+	CHECK(unit->pins[1] < smlm_board.pin_count);
+}
+
 static void
 test_table(void)
 {
 	uint32_t buses = 0;
+	uint32_t receivers[CONTACTS] = { 0 }, senders[CONTACTS] = { 0 };
 	uint32_t outputs[CONTACTS] = { 0 }, inputs[CONTACTS] = { 0 };
 
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
@@ -540,6 +551,16 @@ test_table(void)
 			continue;
 		}
 		contact = contact_of(entry->name);
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Stream_reader]) {
+			test_half(unit, contacts[contact].pad, true);
+			receivers[contact]++;
+			continue;
+		}
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Stream_writer]) {
+			test_half(unit, contacts[contact].pad, false);
+			senders[contact]++;
+			continue;
+		}
 		CHECK(unit->pin_count == 1 && !unit->firmware);
 		CHECK(unit->pins[0] == contacts[contact].pad);
 		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output]) {
@@ -556,6 +577,9 @@ test_table(void)
 	for (uint32_t i = 0; i < CONTACTS; i++) {
 		CHECK(inputs[i] == (contacts[i].held == LEDS ? 0 : 1));
 		CHECK(outputs[i] == (contacts[i].held == BUTTON ? 0 : 1));
+		/* What goes both ways is either half of the line. */
+		CHECK(receivers[i] == inputs[i] * outputs[i]);
+		CHECK(senders[i] == inputs[i] * outputs[i]);
 	}
 	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES);
 	puts("the table");

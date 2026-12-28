@@ -45,6 +45,13 @@ uint32_t	smlm_name_bytes(const char *name);
 uint32_t	smlm_device_value_refused(const smlm_device_t *device,
     const int64_t values[]);
 
+/* How many ranges the entry device admits of the parameter at the place i. */
+static inline uint32_t
+smlm_device_ranges(const smlm_device_t *device, uint32_t i)
+{
+	return (device->range_counts == NULL ? 1 : device->range_counts[i]);
+}
+
 /* Whether each place of the entry device has storage. */
 static inline bool
 smlm_device_stores(const smlm_device_t *device)

@@ -124,6 +124,16 @@ config SMLMICRO_I2C
 	  the property buses of the devicetree's node zephyr,user lists.  Each
 	  has the status reserved there: Zephyr's own driver leaves it alone.
 
+config SMLMICRO_SERIAL
+	bool "A serial line for programs"
+	depends on SOC_SERIES_NRF52
+	select NRFX_GPPI
+	help
+	  The glue of the board's table's serial line, over the controller that
+	  the property line of the devicetree's node zephyr,user names and the
+	  two timers of its property line-timers.  Each has the status reserved
+	  there: no driver of Zephyr's takes it.
+
 config SMLMICRO_PWM_SECOND_CHANNEL
 	def_bool y
 	depends on PWM_NRFX && !PWM_NRFX_NO_GLITCH_DUTY_100

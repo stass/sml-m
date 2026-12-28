@@ -3602,6 +3602,7 @@ set(device_seeds
     "ENGINE_SEED_RESET_OF_EVERY_ENTRY|test_held_alone"
     "DEVICES_SEED_NAME_BEGINS|test_tables_whole"
     "DEVICES_SEED_END_OF_KIND|test_bindings"
+    "DEVICES_SEED_BETWEEN_RANGES|test_ranges"
     "ENGINE_SEED_ONE_RESET|test_end_without_fuel|test_restarts|test_many_devices"
     "ENGINE_SEED_RESET_OF_FIRST_HOLDER|test_restarts|test_busy_after_reset"
     "ENGINE_SEED_RESETS_DROPPED|test_end_without_fuel|test_books_unmoved"
@@ -3979,7 +3980,7 @@ set_tests_properties(window_chokepoint_seed_refused PROPERTIES
     "window/debits_window.c: names window_only.*window/fills_window.c: names")
 add_test(NAME ready_flag_chokepoint COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb ready_flag ${smlm_root}
-    runtime/src/watches.c,runtime/ports/rp2/test_serial_line.c,runtime/ports/rp2/test_spi_bus.c,runtime/ports/rp2/test_spi_pads.c,runtime/ports/rp2/test_uart.c,runtime/ports/zephyr/host/radio_script.c,runtime/ports/zephyr/host/test_bluetooth_link.c,runtime/ports/zephyr/host/test_pins.c,runtime/ports/zephyr/test_plain_pins.c
+    runtime/src/watches.c,runtime/ports/rp2/test_serial_line.c,runtime/ports/rp2/test_spi_bus.c,runtime/ports/rp2/test_spi_pads.c,runtime/ports/rp2/test_uart.c,runtime/ports/zephyr/host/radio_script.c,runtime/ports/zephyr/host/test_bluetooth_link.c,runtime/ports/zephyr/host/test_pins.c,runtime/ports/zephyr/test_plain_pins.c,runtime/ports/zephyr/host/test_serial_line.c,runtime/ports/zephyr/test_line_board.c
     runtime/test)
 add_test(NAME ready_flag_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb ready_flag

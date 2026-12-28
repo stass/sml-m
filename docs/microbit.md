@@ -139,6 +139,7 @@ The LED blinks.
 |---|---|
 | `P0`, `P1`, `P2` | The rings 0, 1 and 2 |
 | `P3`, `P4`, `P6` to `P10`, `P12` to `P16`, `P19`, `P20` | The narrow contacts, by the names that breakout boards print |
+| the same, with `Stream.reader` or `Stream.writer` | One end of a serial line, for a GPS module or a second board: [A serial line](language/serial.md) |
 | `A`, `B` | The two buttons, which read `false` while pressed. With `pull = "up"` |
 | `P5`, `P11` | The same two buttons, at the edge |
 | `ROW1` to `ROW5`, `COL1` to `COL5` | The rows of the 25 LEDs from the top and their columns from the left, to be driven. The columns are `P4`, `P7`, `P3`, `P6` and `P10` under a second name |

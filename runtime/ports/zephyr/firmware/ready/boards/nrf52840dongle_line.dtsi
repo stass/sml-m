@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * The serial line of programs, with what counts its bytes and its silence.  The radio's
+ * controller takes timers 0 and 1.
+ */
+/ {
+	zephyr,user {
+		line = <&uart1>;
+		line-timers = <&timer3 &timer4>;
+	};
+};
+
+&uart1 {
+	status = "reserved";
+};
+
+&timer3 {
+	status = "reserved";
+};
+
+&timer4 {
+	status = "reserved";
+};

@@ -183,7 +183,8 @@ storage_whole(const smlm_device_t *device)
 {
 	const smlm_storage_t *storage = &device->storage;
 	const smlm_kind_t *kind = device->kind;
-	const smlm_range_t *count;
+	const smlm_range_t *count = device->admits;
+	int64_t least;
 
 	if (smlm_device_stores(device) && device->place_bytes != 0)
 		return (false);
@@ -193,8 +194,11 @@ storage_whole(const smlm_device_t *device)
 	if (storage->counted >= kind->parameter_count ||
 	    kind->parameters[storage->counted].sort != SMLM_SORT_NUMBER)
 		return (false);
-	count = &device->admits[storage->counted];
-	return (count->least >= 0 && smlm_storage_bytes(storage,
+	for (uint32_t i = 0; i < storage->counted; i++)
+		count += smlm_device_ranges(device, i);
+	least = count->least;
+	count += smlm_device_ranges(device, storage->counted) - 1;
+	return (least >= 0 && smlm_storage_bytes(storage,
 	    (uint32_t)count->greatest) != SIZE_MAX);
 }
 
@@ -242,12 +246,34 @@ name_whole(const char *name)
 	return (true);
 }
 
+/*
+ * Whether the count ranges from range on are within what parameter has, and each is
+ * above the one before it.
+ */
+static bool
+ranges_whole(const smlm_range_t *range, uint32_t count,
+    const smlm_parameter_t *parameter)
+{
+	int64_t from = parameter->least;
+
+	if (count == 0 || (parameter->sort == SMLM_SORT_PAD &&
+	    (range->least != 0 || range->greatest != UINT32_MAX)))
+		return (false);
+	for (uint32_t i = 0; i < count; i++) {
+		if (range[i].least < from || range[i].least > range[i].greatest ||
+		    range[i].greatest > parameter->greatest)
+			return (false);
+		from = range[i].greatest + 1;
+	}
+	return (true);
+}
+
 /* Whether what device admits of its kind, which is whole, is the kind's. */
 static bool
 offer_whole(const smlm_device_t *device)
 {
 	const smlm_kind_t *kind = device->kind;
-	const smlm_range_t *range;
+	const smlm_range_t *range = device->admits;
 
 	if (device->ends == NULL || device->end_count == 0 ||
 	    device->end_count > UINT8_MAX ||
@@ -257,13 +283,11 @@ offer_whole(const smlm_device_t *device)
 		if (device->ends[i] == 0 || device->ends[i] > kind->end_count)
 			return (false);
 	for (uint32_t i = 0; i < kind->parameter_count; i++) {
-		range = &device->admits[i];
-		if (range->least > range->greatest ||
-		    range->least < kind->parameters[i].least ||
-		    range->greatest > kind->parameters[i].greatest ||
-		    (kind->parameters[i].sort == SMLM_SORT_PAD &&
-		    (range->least != 0 || range->greatest != UINT32_MAX)))
+		const uint32_t count = smlm_device_ranges(device, i);
+
+		if (!ranges_whole(range, count, &kind->parameters[i]))
 			return (false);
+		range += count;
 	}
 	return (true);
 }
@@ -321,20 +345,42 @@ board_whole(const smlm_config_t *cfg, const smlm_board_t *board)
 	return (true);
 }
 
+/* Whether one of the count ranges from range on has value. */
+static bool
+in_a_range(const smlm_range_t *range, uint32_t count, int64_t value)
+{
+	uint32_t i = 0;
+
+#ifndef SMLM_DEVICES_SEED_BETWEEN_RANGES
+	while (i < count && value > range[i].greatest)
+		i++;
+	return (i < count && value >= range[i].least);
+#else
+	/* Seeded fault: what lies between two of them passes too. */
+	return (value >= range[i].least && value <= range[count - 1].greatest);
+#endif
+}
+
 uint32_t
 smlm_device_value_refused(const smlm_device_t *device, const int64_t values[])
 {
+	const smlm_range_t *range = device->admits;
+
 	for (uint32_t i = 0; i < device->kind->parameter_count; i++) {
+		const uint32_t count = smlm_device_ranges(device, i);
+
 #ifdef SMLM_DEVICES_SEED_ANY_LENGTH
 		/*
 		 * Seeded fault: the length of a string is whatever is stated.
 		 */
-		if (device->kind->parameters[i].sort == SMLM_SORT_STRING)
+		if (device->kind->parameters[i].sort == SMLM_SORT_STRING) {
+			range += count;
 			continue;
+		}
 #endif
-		if (values[i] < device->admits[i].least ||
-		    values[i] > device->admits[i].greatest)
+		if (!in_a_range(range, count, values[i]))
 			return (i);
+		range += count;
 	}
 	return (SMLM_NONE);
 }

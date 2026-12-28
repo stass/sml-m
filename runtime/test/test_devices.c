@@ -564,6 +564,58 @@ test_tables_whole(smlm_unit_t *unit)
 	}
 }
 
+/* The first parameter of a bus in three ranges, and what a part has beside it. */
+static const smlm_range_t split[] = { { 8, 8 }, { 10, 20 }, { 119, 119 },
+	{ -1, -1 } };
+static const uint8_t split_counts[] = { 3, 1 };
+
+/*
+ * An entry may admit several ranges of a parameter: they ascend, and lie within the
+ * kind's own.  A value of any of them is admitted, and none between them.
+ */
+static void
+test_ranges(smlm_unit_t *unit)
+{
+	static const struct {
+		smlm_range_t	ranges[COUNT(split)];
+		uint8_t		counts[2];
+	} refused[] = {
+		{ { { 8, 8 }, { 8, 20 }, { 119, 119 }, { -1, -1 } }, { 3, 1 } },
+		{ { { 10, 20 }, { 8, 8 }, { 119, 119 }, { -1, -1 } }, { 3, 1 } },
+		{ { { 8, 8 }, { 10, 20 }, { 119, 120 }, { -1, -1 } }, { 3, 1 } },
+		{ { { 7, 8 }, { 10, 20 }, { 119, 119 }, { -1, -1 } }, { 3, 1 } },
+		{ { { 8, 8 }, { 20, 10 }, { 119, 119 }, { -1, -1 } }, { 3, 1 } },
+		{ { { -1, -1 } }, { 0, 1 } },
+		{ { { 8, 8 }, { -1, -1 } }, { 1, 0 } },
+	};
+	smlm_device_t table[DEVICES];
+	smlm_config_t cfg = config();
+	smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
+	smlm_board_t own = board;
+
+	memcpy(table, devices, sizeof(devices));
+	own.devices = table;
+	cfg.board = &own;
+	table[SENSOR].admits = split;
+	table[SENSOR].range_counts = split_counts;
+	SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg), SMLM_OK);
+	for (int64_t value = 7; value <= 120; value++) {
+		const bool has = value == 8 || (value >= 10 && value <= 20) ||
+		    value == 119;
+
+		SMLM_CHECK_EQ(unit, smlm_device_value_refused(&table[SENSOR],
+		    (const int64_t[]){ value, -1 }), has ? SMLM_NONE : 0);
+		SMLM_CHECK_EQ(unit, smlm_device_value_refused(&table[SENSOR],
+		    (const int64_t[]){ value, 0 }), has ? 1 : 0);
+	}
+	for (uint32_t i = 0; i < COUNT(refused); i++) {
+		table[SENSOR].admits = refused[i].ranges;
+		table[SENSOR].range_counts = refused[i].counts;
+		SMLM_CHECK_EQ(unit, smlm_size_arenas(&arena, 1, &cfg),
+		    SMLM_ERR_CONFIG);
+	}
+}
+
 /* No arena holds a table, what an entry names or a device's state. */
 static void
 test_tables_apart(smlm_unit_t *unit)
@@ -571,7 +623,7 @@ test_tables_apart(smlm_unit_t *unit)
 	/* Room at the arena's end for the largest table that is put there. */
 	enum { LAST_BYTES = 256 };
 
-	for (uint32_t i = 0; i < 13; i++) {
+	for (uint32_t i = 0; i < 15; i++) {
 		smlm_config_t cfg = config();
 		smlm_arena_t arena = { .memory_class = SMLM_MEMORY_NORMAL };
 		smlm_kind_t kind = sample_kinds[PIN];
@@ -620,6 +672,15 @@ test_tables_apart(smlm_unit_t *unit)
 		} else if (i == 12) {
 			device.scopes = memcpy(last, sample_scopes,
 			    sizeof(sample_scopes));
+		} else if (i >= 13) {
+			/* The numbers of the ranges, and the last range alone. */
+			kind.parameters = bus_parameters;
+			kind.parameter_count = 2;
+			device.admits = i == 13 ? bus_admits :
+			    memcpy(last - sizeof(split) + sizeof(split[0]),
+			    split, sizeof(split));
+			device.range_counts = i == 14 ? split_counts :
+			    memcpy(last, (const uint8_t[]){ 1, 1 }, 2);
 		}
 		SMLM_CHECK_EQ(unit, smlm_init(&e, &arena, 1, &cfg, &port),
 		    i == 0 ? SMLM_OK : SMLM_ERR_ARENA_OVERLAP);
@@ -1854,6 +1915,7 @@ test_scoped_reads(smlm_unit_t *unit)
 
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_tables_whole),
+	SMLM_UNIT_CASE(test_ranges),
 	SMLM_UNIT_CASE(test_tables_apart),
 	SMLM_UNIT_CASE(test_bindings),
 	SMLM_UNIT_CASE(test_held_alone),

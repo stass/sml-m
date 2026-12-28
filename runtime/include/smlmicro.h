@@ -431,8 +431,10 @@ struct smlm_storage {
  * which the engine passes on and never follows.  The name is what the board
  * prints beside the thing: 1 to SMLM_NAME_BYTES_MAX printable ASCII characters,
  * no space among them, and a zero byte.  A name stands once with one kind.
- * admits has a range within the kind's own for each parameter, and ends the
- * numbers of the end policies that a holder may state.  places is how many
+ * admits has the ranges of each parameter, within the kind's own, one parameter's
+ * behind another's.  range_counts says how many each has, at least 1, and is null
+ * where each has one; several of one parameter ascend and share no value.  ends has
+ * the numbers of the end policies that a holder may state.  places is how many
  * holders the entry can have at once.  storage is what each of them takes of the
  * arena when it is bound, and the functions but configure are handed it in the
  * place of state.  An entry without storage may have the states of its places in
@@ -452,6 +454,7 @@ struct smlm_device {
 	smlm_ready_t			*ready;
 	const char			*name;
 	const smlm_range_t		*admits;	/* null without one */
+	const uint8_t			*range_counts;	/* null for one each */
 	const uint8_t			*ends;
 	const smlm_scope_t		*scopes;	/* null without one */
 	uint32_t			 end_count;	/* 1 to 255 */
@@ -845,13 +848,13 @@ SMLM_LAYOUT_CHECK(kind_size, sizeof(smlm_kind_t) ==
 SMLM_LAYOUT_CHECK(device_state,
     offsetof(smlm_device_t, state) == 3 * SMLM_PTR);
 SMLM_LAYOUT_CHECK(device_places,
-    offsetof(smlm_device_t, places) == 10 * SMLM_PTR + 8);
+    offsetof(smlm_device_t, places) == 11 * SMLM_PTR + 8);
 SMLM_LAYOUT_CHECK(device_place_bytes,
-    offsetof(smlm_device_t, place_bytes) == 10 * SMLM_PTR + 12);
+    offsetof(smlm_device_t, place_bytes) == 11 * SMLM_PTR + 12);
 SMLM_LAYOUT_CHECK(device_size, sizeof(smlm_device_t) ==
-    (10 * SMLM_PTR + 28 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
+    (11 * SMLM_PTR + 28 + SMLM_PTR - 1) / SMLM_PTR * SMLM_PTR);
 SMLM_LAYOUT_CHECK(device_storage,
-    offsetof(smlm_device_t, storage) == 10 * SMLM_PTR + 16);
+    offsetof(smlm_device_t, storage) == 11 * SMLM_PTR + 16);
 SMLM_LAYOUT_CHECK(ready_size, sizeof(smlm_ready_t) == 4);
 SMLM_LAYOUT_CHECK(range_size, sizeof(smlm_range_t) == 16);
 SMLM_LAYOUT_CHECK(unit_size, sizeof(smlm_unit_t) == 2 * SMLM_PTR + 8);

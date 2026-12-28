@@ -4407,6 +4407,18 @@ Run from repo root.
   `reserved` in the overlay. Host test `zephyr_i2c_buses`: glue + driver over `host/twim_model.{h,c}` w/ the kind's cases; seeds
   `SMLM_ZEPHYR_SEED_*`. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
   sensor for `examples/marble`.
+* **A serial line under Zephyr on an nRF52** (design 36 "The serial line"): `ports/zephyr/serial_line.c` (port side; `serial_pads.h` =
+  the rows of a board's table, `SMLM_ZEPHYR_SERIAL` in the archive's definitions, `CONFIG_SMLMICRO_SERIAL` in the firmware's) over
+  `glue/boards/nrf_uarte.c`, the one file at the registers of the UARTE + its two timers; which ones = `line`, `line-timers` of
+  `zephyr,user`, each `reserved` (timers 0, 1 = the radio's controller, in no devicetree; micro:bit's console: UARTE0 + timer 2). A
+  byte is counted (`RXDRDY`) before it is in RAM; ring position untrusted behind an error. Host test `zephyr_serial_line`: glue + driver over
+  `host/uarte_model.{h,c}`; `uarte_model_amid` = bytes that come while the handler works; seeds `SMLM_ZEPHYR_SEED_*`. A test
+  that links such a board's table: `host/no_line.c`. Board test `test_line_board.c` + `firmware/serial`: `make zephyr-serial-lines` ->
+  `$(BUILD)/zephyr/{microbit,dongle}_serial_*.hex`, no runner; text on the console, 115200 baud. The
+  same program runs over the model first: host test `zephyr_line_board`. A pad that an enabled peripheral has by `PSEL` takes its
+  direction + output from it, not from `PIN_CNF.DIR` / `OUT`: a test moves such a pad by its pull resistors.
+* **A speed list in a board's table**: `range_counts` beside `admits` of `smlm_device_t`, null = one range each; ranges of one
+  parameter ascend, share no value (`ranges_whole`, `devices.c`).
 * **A serial line on RP2040 and RP2350** (design 23 "A serial line"): port side `ports/rp2/uart.c` over
   `uart_block.h` (registers; host model `uart_model.{h,c}` in its place), entries + units
   `serial_pads.h` (`SERIAL_WRITERS` / `SERIAL_READERS` of a `board_*.c`; a pad in the wrong list does

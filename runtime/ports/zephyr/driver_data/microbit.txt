@@ -17,6 +17,8 @@ i2c            128  i2c.c
 i2c            144  nrf_twim.c
 inputs         168  input_driver.c
 pins            24  pins.c
+serial          12  nrf_uarte.c
+serial          16  serial_line.c
 temperature      4  temperature.c
 
 firmware        72  clock.c

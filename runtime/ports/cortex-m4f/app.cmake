@@ -58,8 +58,16 @@ function(smlm_zephyr_m4f_ready name board pads board_name slot)
 	    ${slot})
 	smlm_zephyr_with_temperature(smlm_zephyr_${name})
 endfunction()
+# The serial line of a board's contacts, for the firmware name.
+function(smlm_zephyr_with_serial name)
+	target_sources(${name} PRIVATE ${smlm_zephyr}/serial_line.c
+	    ${PROJECT_SOURCE_DIR}/ports/serial/serial.c)
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_SERIAL)
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/ports/serial)
+endfunction()
 smlm_zephyr_m4f_ready(dongle_ready nrf52840dongle 64 nRF52840-Dongle smlm_slot
     ${smlm_dongle_sources})
+smlm_zephyr_with_serial(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 
 # The micro:bit V2's, whose pads are all plain pins: one firmware without the radio's
@@ -76,8 +84,33 @@ foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_ZEPHYR_I2C)
 	target_include_directories(smlm_zephyr_${name} PRIVATE
 	    ${PROJECT_SOURCE_DIR}/ports/bus)
+	smlm_zephyr_with_serial(smlm_zephyr_${name})
 endforeach()
 smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)
+
+# The serial line's test on each board, which needs neither an engine nor a runner: over
+# one pad that both halves have, over a wire between two contacts, and beside the radio.
+# A row is the firmware's name, the board, the pad, what the test says that it runs over,
+# and what else it is told.
+foreach(row IN ITEMS
+    "microbit_serial_line|microbit|3|P1 alone, nothing wired"
+    "microbit_serial_wire|microbit|3|a wire from P1 to P2|SMLM_ZEPHYR_LINE_WIRE=4"
+    "microbit_serial_radio|microbit|3|P1 alone, nothing wired, beside the radio|SMLM_ZEPHYR_LINE_RADIO"
+    "dongle_serial_line|nrf52840dongle|13|0.13 alone, nothing wired"
+    "dongle_serial_radio|nrf52840dongle|13|0.13 alone, nothing wired, beside the radio|SMLM_ZEPHYR_LINE_RADIO")
+	string(REPLACE "|" ";" row "${row}")
+	list(POP_FRONT row name board pad says)
+	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
+	    ${smlm_zephyr}/test_line_board.c)
+	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
+	    -ffunction-sections -fdata-sections)
+	target_compile_definitions(smlm_zephyr_${name} PRIVATE
+	    SMLM_ZEPHYR_LINE_PAD=${pad} "SMLM_ZEPHYR_LINE_SAYS=\"${says}\"" ${row})
+	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
+	    ${smlm_zephyr}/${board})
+	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds)
+	smlm_zephyr_with_serial(smlm_zephyr_${name})
+endforeach()
 
 # What the Bangle.js 2's firmware links in place of the engine's archive and of those of
 # the lines that a board says and hears, since its range of flash is the smallest.  In

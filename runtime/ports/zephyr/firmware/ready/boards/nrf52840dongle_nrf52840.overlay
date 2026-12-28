@@ -2,6 +2,7 @@
 
 /* The board as the firmware that holds a program has it, and the console. */
 #include "../../app/boards/nrf52840dongle_nrf52840.overlay"
+#include "nrf52840dongle_line.dtsi"
 
 /*
  * The board's file has a USB serial device of its own, which would be the first of

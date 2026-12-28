@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/* The board as the firmware that holds a program has it, and the serial line. */
+#include "../../app/boards/nrf52840dongle_nrf52840.overlay"
+
+#include "../../ready/boards/nrf52840dongle_line.dtsi"
+
+/* The console's glue reckons with a speed, which a line over USB does not have. */
+&board_cdc_acm_uart {
+	current-speed = <115200>;
+};

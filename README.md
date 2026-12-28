@@ -267,7 +267,8 @@ The program stays on the board and starts again whenever the board has power.
   ([I2C](docs/language/i2c.md)). Neither has read a part yet.
 - **Where am I?** [examples/gps](examples/gps/gps.sml) lights the board's LED while a GPS
   module on a serial line knows its place: one wire, and `gps = "GP5"` in the project
-  file of a Raspberry Pi Pico. It has not heard a module yet.
+  file of a Raspberry Pi Pico. It has not heard a module yet. A micro:bit V2 and the
+  nRF52840 Dongle have [a serial line](docs/language/serial.md) on every contact.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new
@@ -297,6 +298,7 @@ The program stays on the board and starts again whenever the board has power.
   [saying a line of text](docs/language/log.md), which nothing shows yet,
   [putting a light's colors right](docs/language/color-lights.md),
   [being told by a device](docs/language/watching.md),
+  [a serial line](docs/language/serial.md),
   [parts on an SPI bus](docs/language/spi.md), on the RP2040's boards and the Pico 2, and
   [what a pin does when the app ends](docs/language/devices.md).
 - [docs/implementation-plan.md](docs/implementation-plan.md): milestones,

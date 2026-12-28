@@ -21,6 +21,9 @@
 #ifdef SMLM_ZEPHYR_I2C
 #include "i2c_buses.h"
 #endif
+#ifdef SMLM_ZEPHYR_SERIAL
+#include "serial_pads.h"
+#endif
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_port.h"
 
@@ -103,6 +106,9 @@ smlm_zephyr_quiesce(void)
 #ifdef SMLM_ZEPHYR_TEMPERATURE
 	smlm_zephyr_temperature_quiesce();
 #endif
+#ifdef SMLM_ZEPHYR_SERIAL
+	smlm_zephyr_serial_quiesce();
+#endif
 	atomic_store_explicit(&served, NULL, memory_order_release);
 }
 
@@ -119,6 +125,10 @@ smlm_zephyr_quiet(void)
 #endif
 #ifdef SMLM_ZEPHYR_TEMPERATURE
 	if (!smlm_zephyr_temperature_quiet())
+		return (false);
+#endif
+#ifdef SMLM_ZEPHYR_SERIAL
+	if (!smlm_zephyr_line_quiet())
 		return (false);
 #endif
 	return (atomic_load_explicit(&served, memory_order_relaxed) == NULL &&
