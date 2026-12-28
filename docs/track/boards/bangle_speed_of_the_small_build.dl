@@ -1,0 +1,16 @@
+item(id: :bangle_speed_of_the_small_build, title: "The cycles of the watch's smaller build are counted by an emulator alone", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The watch's firmware has the engine's loader and admission, the loader over the air and the
+    port built for size, and Zephyr's controller too. QEMU counted the instructions of programs
+    and of messages, which stay the same, and of a load, which takes up to 1.8 times as many. It
+    knows neither the flash's wait states, with the chip's instruction cache off on this board, nor
+    the radio's times. On the nRF52840 Dongle, whose chip this is.
+    """).
+  idea(name: :programs_on_the_dongle,
+       claim: "Programs and messages take as many cycles over smlmicro_watch as over smlmicro. Settled by bench/'s tuning programs on the Dongle with each archive, the instruction cache off.",
+       verdict: :untested, evidence: "").
+  idea(name: :controller_for_size_keeps_its_times,
+       claim: "The controller built for size (CONFIG_BT_CTLR_OPTIMIZE_FOR_SIZE) misses no event of a link under load. Settled on the Dongle by loads of the slot's capacity and by the controller's own measure of its handlers (CONFIG_BT_CTLR_PROFILE_ISR).",
+       verdict: :untested, evidence: "").
+}

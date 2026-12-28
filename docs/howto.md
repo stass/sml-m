@@ -4963,6 +4963,11 @@ Run from repo root.
   `zephyr_banglejs2` over `host/fake_banglejs2.h`. Checks of each linked file + resolved devicetree:
   `zephyr/banglejs2_{code,tree}.rb`; a new trial firmware or the ready-made one runs both. Programs +
   seeds `zephyr/firmware/banglejs2/`.
+  Room: 232 KiB. The ready-made firmware links `libsmlmicro_watch` + `libsmlm_watch_lines` (`cortex-m4f/app.cmake`)
+  for `libsmlmicro` + `libsmlm_slot` + `libsmlm_run_lines`, its port archive built `-Oz`, over `firmware/bluetooth.conf`
+  + `firmware/banglejs2.conf` in that order (`EXTRA_CONF_FILE`, behind a board's own `.conf`). Too large: sum
+  `zephyr.map` by archive; a file grown by unwind tables (`.ARM.exidx`) = `CONFIG_ARCH_STACKWALK` on. `-Oz` keeps small
+  functions apart that take a callback: each indirect call wants its line in a `stack_targets_*.txt`.
   Rehearsal of its way back on an nRF52840 Dongle: `make zephyr-rehearsal BUILD=DIR` (one:
   `-hangs`, `-button`, `-flash`, `-clock`, each also `_seed`) -> `BUILD/zephyr/rehearsal_NAME.hex` for
   Nordic's Programmer = first stage at 0x1000 (stands for the maker's loader) + firmware at 0x2000
