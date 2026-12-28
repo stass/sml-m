@@ -63,11 +63,13 @@ static line_t lines[SMLM_CHIP_UARTS] = {
 /* The other user of the alarm, whose time a test sets. */
 static uint32_t bus_calls;
 
-void
-smlm_rp2_bus_due(void)
+static void
+bus_called(smlm_rp2_user_t *user, smlm_rp2_why_t why)
 {
-	bus_calls++;
+	(void)user;
+	bus_calls += why == SMLM_RP2_TIME_HAS_COME;
 }
+static smlm_rp2_user_t bus = { .call = bus_called };
 
 void
 smlm_rp2_doorbell_ring(void)
@@ -94,7 +96,7 @@ give_up(line_t *l)
 {
 	uint8_t byte;
 
-	smlm_rp2_serial_end();
+	smlm_rp2_shared_end();
 	while (send(l, &byte, 1) > 0)
 		;
 	l->reads = l->sends = false;
@@ -499,12 +501,12 @@ test_given_up(smlm_unit_t *unit)
 	uint8_t bytes[100];
 
 	uart_model_reset();
-	smlm_rp2_serial_end();
+	smlm_rp2_shared_end();
 	SMLM_CHECK(unit, uart_model_quiet());
 	begin(l, DRAIN);
 	SMLM_CHECK(unit, !uart_model_quiet());
 	send_numbers(unit, l, sizeof(bytes));
-	smlm_rp2_serial_end();
+	smlm_rp2_shared_end();
 	arrive(l, (const uint8_t *)"abcdefghijkl", 12);
 	SMLM_CHECK_EQ(unit, l->reader.half.have, 0);
 	SMLM_CHECK(unit, !uart_model_quiet());
@@ -521,7 +523,7 @@ test_given_up(smlm_unit_t *unit)
 	memset(&l->reader, 0xa5, sizeof(l->reader));
 	memset(&l->writer, 0xa5, sizeof(l->writer));
 	left = *l;
-	smlm_rp2_serial_end();
+	smlm_rp2_shared_end();
 	arrive(l, (const uint8_t *)"abcdefghijkl", 12);
 	SMLM_CHECK(unit, memcmp(&left, l, sizeof(left)) == 0);
 	l->reads = l->sends = false;
@@ -572,7 +574,8 @@ bus_at(uint64_t at)
 {
 	const uint32_t before = save_and_disable_interrupts();
 
-	smlm_rp2_shared_alarm(SMLM_RP2_SHARED_BUS, at);
+	smlm_rp2_shared_join(&bus);
+	smlm_rp2_shared_alarm(&bus, at);
 	restore_interrupts(before);
 }
 

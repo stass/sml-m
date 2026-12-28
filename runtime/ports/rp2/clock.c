@@ -275,7 +275,7 @@ smlm_rp2_quiesce(void)
 #endif
 	__dsb();
 	__isb();
-	smlm_rp2_serial_end();
+	smlm_rp2_shared_end();
 	hw_clear_bits(&SMLM_CHIP_TIMER->inte, ~(1u << SMLM_RP2_ALARM_SHARED));
 #ifndef SMLM_RP2_SEED_LOAD_LEFT_DUE
 	pwm_hw->inte = 0;

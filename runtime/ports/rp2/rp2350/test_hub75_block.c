@@ -100,6 +100,7 @@ static timer_hw_t	*timer(void);
 
 #include "hub75_block.c"
 #include "clock.c"
+#include "shared_alarm.c"
 #include "panel.h"
 
 /* What the load reserves for the panel, in the machine's larger memory. */

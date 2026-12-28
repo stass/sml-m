@@ -261,10 +261,21 @@ i2c_block_clock(uint32_t data, bool low)
 	    IO_BANK0_GPIO0_CTRL_OUTOVER_LSB : 0);
 }
 
+/* The bus as a user of the drivers' alarm: it has nothing that ends with an engine. */
+static void
+i2c_block_called(smlm_rp2_user_t *user, smlm_rp2_why_t why)
+{
+	(void)user;
+	if (why == SMLM_RP2_TIME_HAS_COME)
+		smlm_rp2_bus_due();
+}
+static smlm_rp2_user_t i2c_block_user = { .call = i2c_block_called };
+
 /* The two pads become the bus's, with the pull-ups of the pads on. */
 static inline void
 i2c_block_claim(uint32_t data)
 {
+	smlm_rp2_shared_join(&i2c_block_user);
 	i2c_block_end(data);
 	for (uint32_t pad = data; pad <= data + 1; pad++) {
 		pads_bank0_hw->io[pad] = PADS_BANK0_GPIO0_IE_BITS |
@@ -280,7 +291,7 @@ i2c_block_claim(uint32_t data)
 static inline void
 i2c_block_alarm(uint64_t at)
 {
-	smlm_rp2_shared_alarm(SMLM_RP2_SHARED_BUS, at);
+	smlm_rp2_shared_alarm(&i2c_block_user, at);
 }
 
 #endif /* !SMLM_RP2_I2C_BLOCK_H */

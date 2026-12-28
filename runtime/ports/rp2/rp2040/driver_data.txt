@@ -12,7 +12,7 @@ color_leds      44  board_pico.c
 color_leds      88  board_*.c
 color_leds       8  color_led.c
 i2c              0  bus.c
-i2c             92  i2c.c
+i2c            108  i2c.c
 i2c              0  i2c_driver.c
 inputs           0  input.c
 inputs         120  input_driver.c
@@ -20,7 +20,7 @@ pins             0  pin_driver.c
 pwm             32  pwm.c
 pwm              0  pwm_driver.c
 serial           0  serial.c
-serial          64  uart.c
+serial          96  uart.c
 
 firmware       553  cdc_device.c
 firmware        12  clock.c
@@ -30,7 +30,7 @@ firmware       197  dcd_rp2040.c
 firmware         4  idle.c
 firmware         0  pin.c
 firmware       592  ready.c
-firmware        24  shared_alarm.c
+firmware         4  shared_alarm.c
 firmware        40  startup.c
 firmware       251  usbd.c
 firmware        84  usbd_control.c

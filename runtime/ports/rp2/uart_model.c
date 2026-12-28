@@ -140,7 +140,7 @@ smlm_core_line_off(uint32_t line)
 void
 smlm_rp2_alarm_arm(uint32_t alarm, uint64_t at)
 {
-	require(alarm == SMLM_RP2_ALARM_SHARED &&
+	require(model.masked && alarm == SMLM_RP2_ALARM_SHARED &&
 	    uart_model_timer.inte == 1u << alarm);
 	model.alarm = at;
 }
@@ -302,13 +302,6 @@ void
 uart_block_line_off(uint32_t uart)
 {
 	at_work(uart)->told.line = false;
-}
-
-void
-uart_block_look_at(uint32_t uart, uint64_t at)
-{
-	require(model.masked);
-	smlm_rp2_shared_alarm(SMLM_RP2_SHARED_SERIAL + uart, at);
 }
 
 /* -------------------------------------------------------------- the test's side */

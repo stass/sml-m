@@ -64,6 +64,7 @@ static timer_hw_t	*timer_at_rest(void);
 
 #include "color_led.c"
 #include "clock.c"
+#include "shared_alarm.c"
 
 /* The timer, two of whose registers clear the bits that are written to them. */
 static timer_hw_t *

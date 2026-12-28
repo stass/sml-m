@@ -47,7 +47,6 @@ void		uart_block_send(uint32_t uart, uint8_t byte);
 bool		uart_block_busy(uint32_t uart);
 void		uart_block_line_on(uint32_t uart);
 void		uart_block_line_off(uint32_t uart);
-void		uart_block_look_at(uint32_t uart, uint64_t at);
 uint32_t	save_and_disable_interrupts(void);
 void		restore_interrupts(uint32_t before);
 

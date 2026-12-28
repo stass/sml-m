@@ -6,8 +6,8 @@
 
 /*
  * The hardware that a serial line of the port has, as its driver (uart.c) uses it:
- * one of the chip's two UARTs, a pad for each half, and a time of the alarm that the
- * port's drivers share.  A host test of the driver has a model in place of this file.
+ * one of the chip's two UARTs, and a pad for each half.  A host test of the driver has
+ * a model in place of this file.
  *
  * The RP2040's datasheet gives the UART (4.2) and the function of each pad (2.19.2),
  * and the RP2350 has the same registers.  One bit of UARTLCR_H enables the two queues
@@ -210,13 +210,6 @@ static inline void
 uart_block_line_off(uint32_t uart)
 {
 	smlm_core_line_off(uart_block_line(uart));
-}
-
-/* The driver is called with this UART once the time has come. */
-static inline void
-uart_block_look_at(uint32_t uart, uint64_t at)
-{
-	smlm_rp2_shared_alarm(SMLM_RP2_SHARED_SERIAL + uart, at);
 }
 
 #endif /* !SMLM_RP2_UART_BLOCK_H */

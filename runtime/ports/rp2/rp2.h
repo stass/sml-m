@@ -94,15 +94,9 @@ void	smlm_rp2_shared_irq(void);
 void	smlm_rp2_bus_due(void);
 void	smlm_rp2_i2c_irq(void);
 
-/*
- * The serial lines': the interrupt of each UART, and the time that one of them set
- * (uart.c).  serial_end ends the reception on both, with nothing said of a transfer;
- * in a firmware with no serial line it does nothing.
- */
+/* The serial lines': the interrupt of each UART (uart.c). */
 void	smlm_rp2_uart_0(void);
 void	smlm_rp2_uart_1(void);
-void	smlm_rp2_serial_due(uint32_t uart);
-void	smlm_rp2_serial_end(void);
 
 /* The registers that enable that interrupt for the first processor. */
 #define SMLM_RP2_INPUT_REGISTERS	((SMLM_CHIP_PADS + 7) / 8)

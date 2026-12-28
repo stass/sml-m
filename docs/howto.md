@@ -4401,8 +4401,9 @@ Run from repo root.
   not compile). One switch enables both queues + empties both: after `uart_block_begin` never write
   `UARTLCR_H`; empty by reading, stop by handing on no more. No interrupt says that a
   transfer is out: the busy flag is looked at by a time in the shared alarm
-  (`shared_alarm.c`, timer alarm 3: one time per user, I2C bus + each UART; a further driver
-  that waits = a user more in `timer.h`). `smlm_rp2_quiesce` ends reception; a transfer turns the
+  (`shared_alarm.c`, timer alarm 3: a driver joins with a `smlm_rp2_user_t` of its own storage as
+  it is configured, called at its time + as the port quiesces). `clock.c`, `shared_alarm.c`, `startup.c` never
+  name one of these drivers: a name there links it into every firmware (`rp2*_ready_without_KIND.elf.memory` refuses). `smlm_rp2_quiesce` ends reception; a transfer turns the
   UART's line off at its end, `smlm_rp2_quiet` waits for it. Host test `rp2_uart`
   (seeds `rp2_uart_seed_*`); board firmwares `rp2040_serial_line` (UART's own loop, no
   wire), `rp2040_serial_wire` (GP0 to GP1). Example `examples/gps`; its parser on a desk: `desk.rb`.

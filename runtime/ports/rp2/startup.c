@@ -189,33 +189,19 @@ smlm_rp2_input_irq(void)
 	smlm_rp2_force_reset();
 }
 
-/* The alarm that the drivers share, in a firmware with none of them. */
+/* The alarm that the drivers share, in a firmware with no engine. */
 [[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_shared_irq(void);
 
-/* The I2C bus's time and its controllers, in a firmware with no bus. */
-[[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_bus_due(void);
-
+/* The I2C bus's controllers, in a firmware with no bus. */
 [[gnu::weak]] void
 smlm_rp2_i2c_irq(void)
 {
 	smlm_rp2_force_reset();
 }
 
-/* The UARTs and their times, in a firmware with no serial line. */
+/* The UARTs, in a firmware with no serial line. */
 [[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_uart_0(void);
 [[gnu::weak, gnu::alias("smlm_rp2_force_reset")]] void	smlm_rp2_uart_1(void);
-
-[[gnu::weak]] void
-smlm_rp2_serial_due([[maybe_unused]] uint32_t uart)
-{
-	smlm_rp2_force_reset();
-}
-
-/* What the engine's end asks of the serial lines, in the same. */
-[[gnu::weak]] void
-smlm_rp2_serial_end(void)
-{
-}
 
 /* The engine's alarm in a firmware with no engine. */
 [[gnu::weak]] void

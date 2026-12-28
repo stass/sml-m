@@ -18,6 +18,7 @@
  */
 
 #include "serial_pads.h"
+#include "timer.h"
 #include "uart_block.h"
 
 /* The bits of a byte on the wire: its own, a start bit and a stop bit. */
@@ -29,6 +30,7 @@ enum { BITS_OF_BYTE = 10 };
  * one.  A transfer has left bytes from next on that the queue has not taken yet.
  */
 static struct {
+	smlm_rp2_user_t		 alarm;
 	smlm_serial_reader_t	*reader;
 	smlm_serial_writer_t	*writer;
 	const uint8_t		*next;
@@ -39,6 +41,8 @@ static struct {
 } lines[SMLM_CHIP_UARTS];
 
 smlm_ready_t smlm_rp2_serial_ready[SMLM_CHIP_UARTS * 2];
+
+static void	uart_called(smlm_rp2_user_t *user, smlm_rp2_why_t why);
 
 static uint32_t
 number_of(const smlm_serial_uart_t *uart)
@@ -58,6 +62,8 @@ begin_with(uint32_t uart, uint32_t baud)
 	if (lines[uart].set_up)
 		return;
 #endif
+	lines[uart].alarm.call = uart_called;
+	smlm_rp2_shared_join(&lines[uart].alarm);
 	lines[uart].set_up = true;
 	lines[uart].told = false;
 	lines[uart].byte_us = (BITS_OF_BYTE * 1000000 + baud - 1) / baud;
@@ -199,7 +205,7 @@ hand_on(uint32_t uart)
 	}
 	uart_block_ask_on(uart, lines[uart].left > 0);
 	if (lines[uart].left == 0)
-		uart_block_look_at(uart, smlm_rp2_now_us() +
+		smlm_rp2_shared_alarm(&lines[uart].alarm, smlm_rp2_now_us() +
 		    (uint64_t)count * lines[uart].byte_us);
 }
 
@@ -248,15 +254,16 @@ uart_stop(smlm_serial_writer_t *writer)
 }
 
 /* The time has come to look whether the last byte is out. */
-void
-smlm_rp2_serial_due(uint32_t uart)
+static void
+look(uint32_t uart)
 {
 	smlm_serial_writer_t *const writer = lines[uart].writer;
 
 #ifndef SMLM_RP2_SEED_REPORTS_QUEUED
 	/* Left out by a seeded fault: a report while bytes still leave. */
 	if (uart_block_busy(uart)) {
-		uart_block_look_at(uart, smlm_rp2_now_us() + lines[uart].byte_us);
+		smlm_rp2_shared_alarm(&lines[uart].alarm,
+		    smlm_rp2_now_us() + lines[uart].byte_us);
 		return;
 	}
 #endif
@@ -307,23 +314,34 @@ smlm_rp2_uart_1(void)
  * The reception ends here, and a transfer that is out goes on to its end, which turns
  * the line off.
  */
-void
-smlm_rp2_serial_end(void)
+static void
+end(uint32_t uart)
 {
-	for (uint32_t uart = 0; uart < SMLM_CHIP_UARTS; uart++) {
-		const uint32_t before = save_and_disable_interrupts();
+	const uint32_t before = save_and_disable_interrupts();
 
-		if (lines[uart].set_up) {
+	if (lines[uart].set_up) {
 #ifndef SMLM_RP2_SEED_STILL_LISTENS
-			/* Left out by a seeded fault: the arena of the reader is lost. */
-			uart_block_listen(uart, false);
-			lines[uart].reader = NULL;
+		/* Left out by a seeded fault: the arena of the reader is lost. */
+		uart_block_listen(uart, false);
+		lines[uart].reader = NULL;
 #endif
-			lines[uart].set_up = false;
-			rest(uart);
-		}
-		restore_interrupts(before);
+		lines[uart].set_up = false;
+		rest(uart);
 	}
+	restore_interrupts(before);
+}
+
+/* A UART as a user of the drivers' alarm. */
+static void
+uart_called(smlm_rp2_user_t *user, smlm_rp2_why_t why)
+{
+	const uint32_t uart = user == &lines[0].alarm ? 0 : 1;
+
+	static_assert(SMLM_CHIP_UARTS == 2);
+	if (why == SMLM_RP2_ENGINE_ENDS)
+		end(uart);
+	else
+		look(uart);
 }
 
 #define	UART_FUNCTIONS							\

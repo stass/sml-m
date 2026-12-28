@@ -1,8 +1,8 @@
 item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware has little over a kilobyte left above the arena that it promises", severity: :medium) {
   body(text: """
     Read from the linked firmwares: they promise 166,912 bytes. The KB2040's
-    leaves the arena 168,432, 1,520 above it, and the Pico's 168,488, 1,576 above it, with a stack
-    of 2,448 bytes for a bound of 2,416, and 2,424 in the variant that watches a pin. The deepest
+    leaves the arena 168,448, 1,536 above it, and the Pico's 168,496, 1,584 above it, with a stack
+    of 2,448 bytes for a bound of 2,420, and 2,424 in the variant that watches a pin. The deepest
     path is the load of an image (`smlm_load`, `smlm_engine_load`, `admit_into`, `smlm_admit`),
     whose frames keep the figures of the app, and 40 bytes under it that of a run that collects.
     A commit that adds more than the margin to what a run reaches is refused by the link; the
@@ -17,6 +17,7 @@ item(id: :rp2040_ready_at_its_floor, title: "The RP2040's ready-made firmware ha
     collection's state), `smlm_run` 160, `goto_call` and `create_at` 144 each; the load's
     `smlm_load` 448, of which its record is 228 and the refusal that it reports 156.
   """).
+  idea(name: :serial_end_apart, claim: "With what the port's quiesce does to a UART called by a pointer of its own (runtime/ports/rp2/uart.c, end apart from look), end lies in flash in a ready-made firmware, which never quiesces, and SRAM falls by some 60 bytes; the rest of the serial driver is reached by a run or a handler and has to stay", verdict: :untested, evidence: "").
   idea(name: :report_built_from_the_engine, claim: "The report asked of the engine line by line, in place of a copy of 64 processes, frees over 3 KB on every board with the ready-made firmware", verdict: :confirmed,
        evidence: "The report takes 584 bytes for 3,592: SRAM falls by 3,008 bytes on the RP2040 and the nRF54L15 and by 3,072 on the nRF52840 Dongle. What it says of each process is of one moment, and no longer the whole report: no reader rests on that.").
   idea(name: :admission_steps_apart, claim: "With the passes over the functions in a function of their own, and that one and the judgments of the shapes, the constants, the classes and the rings never inlined into smlm_admit, the stack bound falls further on every board and the code does not grow", verdict: :confirmed,

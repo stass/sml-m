@@ -41,17 +41,30 @@ void	smlm_rp2_alarm_off(uint32_t alarm);
 bool	smlm_rp2_alarm_reached(uint32_t alarm, uint64_t at);
 
 /*
- * The users of the alarm that the drivers share (shared_alarm.c): the I2C bus, and
- * each UART's serial line.  A user has one time, for which shared_alarm takes at in
- * place of the one before, with interrupts masked or in a handler of the lowest
- * priority; with SMLM_NEVER it has none.  Once the time has come, the user's function
- * is called, smlm_rp2_bus_due or smlm_rp2_serial_due, and has none until it sets one.
+ * A user of the alarm that the drivers share (shared_alarm.c), in the driver's own
+ * storage: it joins as it is configured, so the alarm and the port's quiescing name
+ * none of them, and one that no entry of the board's table reaches is not linked.
+ * call is called with the user, at the lowest priority once its time has come, and
+ * from thread mode as the port quiesces, when what may write an arena at any moment
+ * has to end.
+ *
+ * join takes a user that is static and stays one, once however often it is called.
+ * shared_alarm sets the user's time in place of the one before, with interrupts masked
+ * or in a handler of the lowest priority; with SMLM_NEVER it has none.  A user whose
+ * time has come has none until it sets one.  shared_end is the port's quiescing.
  */
-enum {
-	SMLM_RP2_SHARED_BUS,
-	SMLM_RP2_SHARED_SERIAL,
-	SMLM_RP2_SHARED_USERS = SMLM_RP2_SHARED_SERIAL + SMLM_CHIP_UARTS
+typedef enum smlm_rp2_why {
+	SMLM_RP2_TIME_HAS_COME,
+	SMLM_RP2_ENGINE_ENDS
+} smlm_rp2_why_t;
+typedef struct smlm_rp2_user smlm_rp2_user_t;
+struct smlm_rp2_user {
+	uint64_t	 at;
+	smlm_rp2_user_t	*next;
+	void		(*call)(smlm_rp2_user_t *user, smlm_rp2_why_t why);
 };
-void	smlm_rp2_shared_alarm(uint32_t user, uint64_t at);
+void	smlm_rp2_shared_join(smlm_rp2_user_t *user);
+void	smlm_rp2_shared_alarm(smlm_rp2_user_t *user, uint64_t at);
+void	smlm_rp2_shared_end(void);
 
 #endif

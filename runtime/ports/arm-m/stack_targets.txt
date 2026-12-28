@@ -162,6 +162,10 @@ discard_send: smlm_an547_mask smlm_an547_unmask uart_lock uart_unlock line_start
 smlm_serial_writer_reset: smlm_an547_mask smlm_an547_unmask uart_lock uart_unlock line_stop uart_stop line_start uart_start
 smlm_serial_writer_configure: line_open uart_open
 
+# The users of the alarm that the drivers of the RP2040's port share (smlm_rp2_user_t).
+smlm_rp2_shared_irq: i2c_block_called uart_called
+smlm_rp2_shared_end: i2c_block_called uart_called
+
 # The RP2040's test of its serial lines, which calls the driver as an engine does.
 serial_test_send: open_send close_send
 serial_test_take: open_take close_take

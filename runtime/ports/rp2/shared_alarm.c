@@ -10,34 +10,43 @@
  * the timer's alarm is set to the first of them.
  */
 
+#include <stddef.h>
+
 #include "chip_registers.h"
 #include "core.h"
 #include "rp2.h"
 #include "timer.h"
 
-static uint64_t times[SMLM_RP2_SHARED_USERS] = {
-	[SMLM_RP2_SHARED_BUS] = SMLM_NEVER,
-	[SMLM_RP2_SHARED_SERIAL] = SMLM_NEVER,
-	[SMLM_RP2_SHARED_SERIAL + 1] = SMLM_NEVER };
-static_assert(SMLM_RP2_SHARED_USERS == SMLM_RP2_SHARED_SERIAL + 2);
+static smlm_rp2_user_t *users;
+
+void
+smlm_rp2_shared_join(smlm_rp2_user_t *user)
+{
+	for (const smlm_rp2_user_t *u = users; u != NULL; u = u->next)
+		if (u == user)
+			return;
+	user->at = SMLM_NEVER;
+	user->next = users;
+	users = user;
+}
 
 static uint64_t
 first(void)
 {
 	uint64_t at = SMLM_NEVER;
 
-	for (uint32_t user = 0; user < SMLM_RP2_SHARED_USERS; user++)
-		if (times[user] < at)
-			at = times[user];
+	for (const smlm_rp2_user_t *u = users; u != NULL; u = u->next)
+		if (u->at < at)
+			at = u->at;
 	return (at);
 }
 
 void
-smlm_rp2_shared_alarm(uint32_t user, uint64_t at)
+smlm_rp2_shared_alarm(smlm_rp2_user_t *user, uint64_t at)
 {
 	const uint32_t line = SMLM_RP2_ALARM_LINE(SMLM_RP2_ALARM_SHARED);
 
-	times[user] = at;
+	user->at = at;
 #ifndef SMLM_RP2_SEED_LAST_TIME_TAKEN
 	/* Left out by a seeded fault: the alarm is the user's that asked last. */
 	at = first();
@@ -53,7 +62,6 @@ smlm_rp2_shared_alarm(uint32_t user, uint64_t at)
 	smlm_core_line_on(line);
 }
 
-/* A user whose time has come sets its next one, if it has one, as it is called. */
 void
 smlm_rp2_shared_irq(void)
 {
@@ -62,13 +70,16 @@ smlm_rp2_shared_irq(void)
 	if (!smlm_rp2_alarm_reached(SMLM_RP2_ALARM_SHARED, first()))
 		return;
 	now = smlm_rp2_now_us();
-	for (uint32_t user = 0; user < SMLM_RP2_SHARED_USERS; user++) {
-		if (now < times[user])
-			continue;
-		smlm_rp2_shared_alarm(user, SMLM_NEVER);
-		if (user == SMLM_RP2_SHARED_BUS)
-			smlm_rp2_bus_due();
-		else
-			smlm_rp2_serial_due(user - SMLM_RP2_SHARED_SERIAL);
-	}
+	for (smlm_rp2_user_t *u = users; u != NULL; u = u->next)
+		if (now >= u->at) {
+			smlm_rp2_shared_alarm(u, SMLM_NEVER);
+			u->call(u, SMLM_RP2_TIME_HAS_COME);
+		}
+}
+
+void
+smlm_rp2_shared_end(void)
+{
+	for (smlm_rp2_user_t *u = users; u != NULL; u = u->next)
+		u->call(u, SMLM_RP2_ENGINE_ENDS);
 }

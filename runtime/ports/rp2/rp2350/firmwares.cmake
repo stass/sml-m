@@ -288,6 +288,7 @@ foreach(test IN ITEMS "chip|chip||" "chip_larger|chip||SMLM_RP2350B"
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 	    ${smlm_chip_dir} ${smlm_core_dir} ${PROJECT_SOURCE_DIR}/ports/arm-m
 	    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/bus
+	    ${PROJECT_SOURCE_DIR}/ports/serial
 	    ${PROJECT_SOURCE_DIR}/include)
 	target_link_libraries(${name} PRIVATE smlm_run_lines)
 	set(scripts ${smlm_core_dir}/an505.ld
