@@ -8,8 +8,8 @@ of its own, and it listens only while that line is low.
 **Four boards have an SPI bus**: the Raspberry Pi Pico (and Pico W), the Raspberry Pi
 Pico 2, the Adafruit KB2040 and the Adafruit Feather RP2040 DVI. Any other board refuses a
 program of this page and says that it has no SPI bus, and `smlm` cannot run one on your
-computer. The board's part has been tested on a computer against a stand-in for the chip.
-Nobody has tried it on a board or with a real part yet.
+computer. The bus has been tested on a Raspberry Pi Pico W with nothing wired to it. Nobody
+has tried it on the other boards or with a real part yet.
 
 [`examples/dial`](../../examples/dial/dial.sml) reads a knob through an MCP3008, a
 converter that turns a voltage into a number, and makes an LED as bright as the knob is

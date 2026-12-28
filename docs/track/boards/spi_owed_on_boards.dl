@@ -1,8 +1,12 @@
-item(id: :spi_owed_on_boards, title: "The SPI bus of the RP2040 and the RP2350 has run on a host's model alone", severity: :medium) {
+item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing wired, and with no part and on no RP2350", severity: :medium) {
   tag(name: :tooling).
   body(text: """
     The host's cases hold the driver to every rule of the kind over a model of the controller and
-    of the DMA (rp2_spi_bus). On boards nothing has run. Built and link-checked, for a Pico:
+    of the DMA (rp2_spi_bus). On a Pico WH, 28 December 2026, at commit f02c79e7e, (a) and (b)
+    ended as expected: the select is low 1,840 to 2,816 ns before the clock and 1,728 to 2,240
+    ns behind it, and high 4,160 ns between two parts at 1 MHz and 6,224 ns at 15.6 MHz. The two
+    are owed once more on a tree in which the drivers join the shared alarm by themselves,
+    and (c) has not run. For a Pico:
     (a) rp2040_spi_bus, in the board suite, with nothing wired: the select's times and the bytes
     sent, sampled from the pads; a room each way at 100 kHz in each mode; a thousand rooms
     at the fastest clock in each mode, alone and while five other channels of the DMA copy a
