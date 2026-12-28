@@ -223,6 +223,12 @@ size_t	smlm_sample_devices_app(const uint8_t *code, size_t code_bytes,
     size_t count, const smlm_sample_need_t *needs,
     uint8_t out[SMLM_SAMPLE_MAX]);
 
+/* The same with a text queue, whose ring is of text_ring bytes. */
+size_t	smlm_sample_speaking_app(const uint8_t *code, size_t code_bytes,
+    const uint8_t *table, size_t table_bytes, const smlm_class_t *classes,
+    size_t count, const smlm_sample_need_t *needs, uint32_t text_ring,
+    uint8_t out[SMLM_SAMPLE_MAX]);
+
 /*
  * The same with settings behind the needs of the classes at needs; it says that
  * it has settings whatever their count.  Its first class restarts unless

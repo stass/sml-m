@@ -21,9 +21,11 @@
 #include "container_samples.h"
 #include "defs.h"
 #include "engine.h"
+#include "peers.h"
 #include "refusal_text.h"
 #include "smlm_image.h"
 #include "smlmicro.h"
+#include "text_queue.h"
 #include "unit.h"
 
 #define	COUNT(a)	(sizeof(a) / sizeof((a)[0]))
@@ -245,11 +247,12 @@ typedef struct {
 
 /*
  * An app of one class, whose process holds needs and returns at once.  Its heap is
- * of heap bytes, or of at most as many where it shares one.
+ * of heap bytes, or of at most as many where it shares one.  Its text queue has a
+ * ring of text_ring bytes; 0 says that it has none.
  */
 static void
-app_of(smlm_unit_t *unit, app_t *a, const smlm_sample_need_t *needs,
-    uint32_t count, uint32_t heap, bool shares)
+speaking_app_of(smlm_unit_t *unit, app_t *a, const smlm_sample_need_t *needs,
+    uint32_t count, uint32_t heap, bool shares, uint32_t text_ring)
 {
 	/* One function at 0, of the last slot 15. */
 	static const uint8_t table[] = { 0, 0, 0, 15 };
@@ -259,9 +262,16 @@ app_of(smlm_unit_t *unit, app_t *a, const smlm_sample_need_t *needs,
 	smlm_asm_t code = { .size = 0 };
 
 	smlm_op_ret(&code, 0, 0);
-	a->size = smlm_sample_devices_app(code.bytes, smlm_asm_finish(&code),
-	    table, sizeof(table), &class, 1, needs, a->image);
+	a->size = smlm_sample_speaking_app(code.bytes, smlm_asm_finish(&code),
+	    table, sizeof(table), &class, 1, needs, text_ring, a->image);
 	SMLM_CHECK(unit, a->size != 0);
+}
+
+static void
+app_of(smlm_unit_t *unit, app_t *a, const smlm_sample_need_t *needs,
+    uint32_t count, uint32_t heap, bool shares)
+{
+	speaking_app_of(unit, a, needs, count, heap, shares, 0);
 }
 
 static smlm_err
@@ -737,6 +747,51 @@ test_count_of_the_engine(smlm_unit_t *unit)
 	}
 }
 
+/*
+ * An app's text queue lies behind the storage of its places, whether the app is the
+ * engine's first or its second: the drivers fill all that they are given, and the
+ * queue still says that nothing was said.  Rings of whole words, not all of whole
+ * units of an arena.
+ */
+static void
+test_queue_behind_places(smlm_unit_t *unit)
+{
+	static const uint32_t rings[] = { 120, 124, 128, 132, 256, 508, 512 };
+	const uint8_t *end, *queue;
+	const smlm_peers_t *peers;
+	smlm_text_item_t item;
+	app_t silent, speaker;
+	host_t h;
+
+	app_of(unit, &silent, NULL, 0, 64, false);
+	for (uint32_t i = 0; i < 2 * COUNT(rings); i++) {
+		const uint32_t ring = rings[i / 2], number = i % 2 + 1;
+
+		speaking_app_of(unit, &speaker, needs, COUNT(needs), 64, false,
+		    ring);
+		host_open(unit, &h, &board, ROOM);
+		if (number == 2)
+			SMLM_CHECK_EQ(unit, load(&h, &silent), SMLM_OK);
+		SMLM_CHECK_EQ(unit, load(&h, &speaker), SMLM_OK);
+		peers = smlm_engine_peers(h.e, number - 1);
+		SMLM_CHECK(unit, peers->speaks);
+		SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+		SMLM_CHECK_EQ(unit, configurations, COUNT(needs));
+		SMLM_CHECK_EQ(unit, dirty, 0);
+		queue = (const uint8_t *)peers - smlm_text_queue_bytes(ring);
+		for (uint32_t c = 0; c < configurations; c++) {
+			if (configured[c].storage == NULL)
+				continue;
+			end = configured[c].storage + configured[c].bytes;
+			SMLM_CHECK(unit, end <= queue);
+		}
+		SMLM_CHECK(unit, smlm_text_next(h.e,
+		    (smlm_app_id_t){ .number = number }, &item));
+		SMLM_CHECK(unit, item.kind == SMLM_TEXT_NOTHING && item.said == 0);
+		free(h.normal);
+	}
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_each_need_adds_its_place),
 	SMLM_UNIT_CASE(test_storage_stated),
@@ -748,6 +803,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_storage_of_each),
 	SMLM_UNIT_CASE(test_storage_of_settings),
 	SMLM_UNIT_CASE(test_count_of_the_engine),
+	SMLM_UNIT_CASE(test_queue_behind_places),
 };
 
 int

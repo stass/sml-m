@@ -172,7 +172,10 @@ run_engines(bool second)
 	uint32_t quiet = 0, still = 0, dark = 0, given = 0, handed_on = 0;
 
 	for (uint32_t i = 0; i < ENGINES; i++) {
-		begun += begin_engine();
+		/* Behind an engine that did not begin, the frames may be overwritten. */
+		if (!begin_engine())
+			break;
+		begun++;
 		wait_us(i * LATER_US);
 		if (second) {
 			wait_us(SETTLED_US);

@@ -626,6 +626,34 @@ show_next(void)
 	give_up();
 }
 
+/*
+ * A channel fails on its way, wherever it is, and the port quiesces before the
+ * handler of the error or behind it: the frames' memory can be handed on.
+ */
+static void
+test_error_given_up(void)
+{
+	begin(3);
+	S->sending = LISTS;
+	for (uint32_t i = 0; i < 2 * 400; i++) {
+		const uint32_t channel = i / 400, steps = i % 400;
+
+		configure();
+		show();
+		run(steps);
+		S->channels[channel].control |= CONTROL(AHB_ERROR) |
+		    CONTROL(READ_ERROR);
+		S->raised = 1u << FIRST;
+		publish();
+		if (steps % 2 != 0)
+			smlm_hub75_interrupted(&panel_panel);
+		smlm_rp2_quiesce();
+		must(smlm_rp2_quiet(), "not quiet after an error");
+		hand_on();
+		must_be_at_rest("moves after an error");
+	}
+}
+
 static void
 test_given_up(void)
 {
@@ -648,6 +676,7 @@ smlm_qualify_reset(void)
 	test_stops();
 	test_error();
 	test_given_up();
+	test_error_given_up();
 	smlm_semihost_finish(0);
 }
 

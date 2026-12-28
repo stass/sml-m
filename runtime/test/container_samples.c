@@ -441,6 +441,7 @@ put_needs(const smlm_sample_need_t *needs, size_t count, uint8_t *out)
  * its schemas or none, or that of an argument without bytes where a class is
  * spawned and none are given; the first class restarts unless restart_limit is
  * 0.  The last needs are its settings, which a null settings says it does not count.
+ * Its text queue has a ring of text_ring bytes; 0 says that it has none.
  */
 static size_t
 sample_app(const uint8_t *code, size_t code_bytes,
@@ -448,11 +449,12 @@ sample_app(const uint8_t *code, size_t code_bytes,
     size_t count, const uint32_t *schemas, size_t schema_words,
     const smlm_sample_need_t *needs, uint32_t restart_limit,
     const uint8_t *shapes, size_t shapes_bytes, const uint32_t *settings,
-    uint8_t out[SMLM_SAMPLE_MAX])
+    uint32_t text_ring, uint8_t out[SMLM_SAMPLE_MAX])
 {
 	uint8_t quotas[SMLM_IMAGE_APP_QUOTA_SIZE +
 	    SMLM_SAMPLE_CLASSES * SMLM_IMAGE_PROCESS_CLASS_SIZE +
 	    SMLM_IMAGE_CLASS_RESTART_SIZE + SMLM_IMAGE_APP_SETTINGS_SIZE +
+	    sizeof(text_ring) +
 	    SMLM_SAMPLE_NEEDS * SMLM_IMAGE_PROCESS_NEED_SIZE +
 	    SMLM_SAMPLE_NAMES];
 	/* The head and the record of one descriptor, whose table is empty. */
@@ -499,6 +501,10 @@ sample_app(const uint8_t *code, size_t code_bytes,
 			for (int shift = 0; shift < 32; shift += 8)
 				quotas[at++] = (uint8_t)(words[w] >> shift);
 	}
+	if (text_ring != 0) {
+		put32(quotas + at, text_ring);
+		at += sizeof(text_ring);
+	}
 	if (settings != NULL) {
 		put32(quotas + at, *settings);
 		at += SMLM_IMAGE_APP_SETTINGS_SIZE;
@@ -515,6 +521,8 @@ sample_app(const uint8_t *code, size_t code_bytes,
 	s.process_classes = (uint16_t)count;
 	if (settings != NULL)
 		s.features = SMLM_IMAGE_SETTINGS_FEATURE;
+	if (text_ring != 0)
+		s.features |= SMLM_IMAGE_TEXT_FEATURE;
 	replace_section(&s,
 	    SMLM_IMAGE_SECTION_KIND_NEEDS_QUOTAS_AND_PROCESS_CLASSES, quotas,
 	    (uint32_t)at);
@@ -533,7 +541,7 @@ smlm_sample_messaging_app(const uint8_t *code, size_t code_bytes,
     uint8_t out[SMLM_SAMPLE_MAX])
 {
 	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
-	    schemas, schema_words, NULL, 0, NULL, 0, NULL, out));
+	    schemas, schema_words, NULL, 0, NULL, 0, NULL, 0, out));
 }
 
 size_t
@@ -543,7 +551,17 @@ smlm_sample_devices_app(const uint8_t *code, size_t code_bytes,
     uint8_t out[SMLM_SAMPLE_MAX])
 {
 	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
-	    NULL, 0, needs, 0, NULL, 0, NULL, out));
+	    NULL, 0, needs, 0, NULL, 0, NULL, 0, out));
+}
+
+size_t
+smlm_sample_speaking_app(const uint8_t *code, size_t code_bytes,
+    const uint8_t *table, size_t table_bytes, const smlm_class_t *classes,
+    size_t count, const smlm_sample_need_t *needs, uint32_t text_ring,
+    uint8_t out[SMLM_SAMPLE_MAX])
+{
+	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
+	    NULL, 0, needs, 0, NULL, 0, NULL, text_ring, out));
 }
 
 size_t
@@ -553,7 +571,7 @@ smlm_sample_settings_app(const uint8_t *code, size_t code_bytes,
     uint32_t restart_limit, uint8_t out[SMLM_SAMPLE_MAX])
 {
 	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
-	    NULL, 0, needs, restart_limit, NULL, 0, &settings, out));
+	    NULL, 0, needs, restart_limit, NULL, 0, &settings, 0, out));
 }
 
 size_t
@@ -563,7 +581,7 @@ smlm_sample_restarting_app(const uint8_t *code, size_t code_bytes,
     uint8_t out[SMLM_SAMPLE_MAX])
 {
 	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
-	    NULL, 0, needs, limit, NULL, 0, NULL, out));
+	    NULL, 0, needs, limit, NULL, 0, NULL, 0, out));
 }
 
 size_t
@@ -574,7 +592,7 @@ smlm_sample_messaging_devices_app(const uint8_t *code, size_t code_bytes,
     uint8_t out[SMLM_SAMPLE_MAX])
 {
 	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
-	    schemas, schema_words, needs, restart_limit, NULL, 0, NULL, out));
+	    schemas, schema_words, needs, restart_limit, NULL, 0, NULL, 0, out));
 }
 
 size_t
@@ -584,7 +602,7 @@ smlm_sample_calling_app(const uint8_t *code, size_t code_bytes,
     size_t shapes_bytes, uint8_t out[SMLM_SAMPLE_MAX])
 {
 	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
-	    NULL, 0, needs, 0, shapes, shapes_bytes, NULL, out));
+	    NULL, 0, needs, 0, shapes, shapes_bytes, NULL, 0, out));
 }
 
 size_t
@@ -597,5 +615,5 @@ smlm_sample_lending_app(const uint8_t *code, size_t code_bytes,
 {
 	return (sample_app(code, code_bytes, table, table_bytes, classes, count,
 	    schemas, schema_words, needs, restart_limit, shapes, shapes_bytes,
-	    NULL, out));
+	    NULL, 0, out));
 }
