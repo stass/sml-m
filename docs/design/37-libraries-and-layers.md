@@ -517,4 +517,4 @@ Open, and not the owner's:
 - On a file system that does not tell letter cases apart, a project's `Servo/Servo.sml` is found for the name `servo`, and on another it is not, so one project builds two images (tracker `library_name_letter_case_on_hosts`).
 - A person's own library is tested on its part, by pure examples at the build, or against a kind's fake that a C test plays. A script of expected exchanges with their replies and failures, which `smlm` plays on a desk, is not designed (tracker `library_fake_scripts_for_users`).
 - A second process of a library needs an entry and its own device lines in the program's file. Lines of devices beneath a `[[process]]` table would spare the entry (tracker `library_two_instances_with_devices`).
-- The lamp keeps its color without power only with a store on a board (tracker `settings_library_needs_flash_store`).
+- The lamp keeps its color without power only with a store on a board, which section 42 designs; the library `settings` waits for it (tracker `settings_library_needs_flash_store`).

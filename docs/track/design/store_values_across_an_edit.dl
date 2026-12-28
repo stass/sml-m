@@ -1,0 +1,19 @@
+item(id: :store_values_across_an_edit, title: "A kept value does not outlive an edit of its program", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 42, "Whose values, and what a load does": a snapshot states its owner, and the
+    ready-made firmware states the digest of the image in the slot. So no program reads what
+    another program kept, with no exception and no rule for a writer of the slot. The price:
+    an edit makes another image, and a robot's trim or a count of hours is gone after every
+    smlm run of a changed source. Design 42 says so beside its example.
+
+    Decided for the first version, by the design and its review alike: the digest. Wanted
+    when a case asks for values that outlive edits: a line keeps = "name" in the project
+    file, which the firmware takes as the owner in place of the digest. Values then outlive
+    edits, as on Arduino, CircuitPython and the ESP32, and a program made as a copy of
+    another reads the other's values under the same record names, the known mistake of those
+    systems. The change is the owner's source and one key; the two snapshots and their proof
+    are the same. A name taken from the project's directory by default would be the same
+    mistake without a line that someone wrote.
+  """).
+}

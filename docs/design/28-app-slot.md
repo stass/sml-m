@@ -68,7 +68,7 @@ The rule is needed beside the digest for one reason: an erase or a write that lo
 - **The ESP32-S3's loader**, in ROM. `smlm` resets the chip into it by the serial port's control lines and speaks its protocol itself, with no tool between. One function of `smlm` builds every command that erases or writes, each with a range inside the slot, and one builds every write of a register, from a closed set of names; no command that loads code into the chip's RAM can be built (section 33). The firmware is not running, needs no flash routine and is asked for nothing, so it works alike when the firmware hangs. This loader carries no number of a command, and what `smlm` may say of its result is a contract of its own ("The commands").
 - **The firmware's load mode**, on a board whose chip has no loader. The firmware is then the writer, and header last is its own rule to keep ("The loader over a serial port").
 
-Either way the slot changes only while no engine exists, and a new program runs after a restart of the board, into a fresh engine. No program is replaced while it runs.
+Either way the slot changes only while no engine exists, and a new program runs after a restart of the board, into a fresh engine. No program is replaced while it runs. No writer of the slot touches what a program kept in the store: a kept value belongs to the image that kept it, by that image's digest (section 42, "Whose values, and what a load does").
 
 ### The loader over a serial port
 

@@ -18,5 +18,8 @@ item(id: :rp2040_flash_write_xip, title: "Writing the RP2040's flash at run time
     time an image is lent. The probe on the owner's KB2040: JEDEC identifier EF 40 17 (Winbond,
     W25Q64 family, 8 MB), status register 1 0x00 and status register 2 0x02 on each of ten
     boots, so the W25Q080 stage 2 is supported there and writes nothing on later boots (records:measurements/2026-12-21-rp2040-seed-repetitions-kb2040.md@b516067).
+    Design 42 (the store) names the contradiction with design 14's loan, under which the host
+    lets nothing make an image unreadable while it is lent: an operation on this flash does,
+    between two runs as well. Plan V1.2 changes the loan first, and V1.3 is this chip's row.
     """).
 }

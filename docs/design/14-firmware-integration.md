@@ -272,16 +272,14 @@ Updating one app independently, with rollback and state transfer, is later work.
 
 ## Persistent store
 
-A process restart loses all ordinary state, so products need a standard place for calibration, configuration and identities. Most products already have a storage manager. `Store` is therefore a typed interface that binds to a storage service owned by the host. 0.1 ships the interface and a file backend for POSIX hosts, which keeps its records in a directory that the host program gives it and that no program's grant reaches (section 21), and no flash implementation of its own.
+A process restart loses all ordinary state, so products need a standard place for calibration, configuration and identities. Section 42 designs it: a record is a device of the kind `Store.record` that keeps a few bytes, the value that a program reads is in RAM, and two snapshots written in turn on the board's memory make it last through a power cut. This section states the host's side.
 
-- Records are named, versioned and bounded in size. The bit syntax describes each version's layout.
-- A record has one writing app, named in the firmware's policy, with a limit on write frequency.
-- Reads and writes are asynchronous requests. A write completes with `Committed` and the new revision of the record, and only once it is durable.
-- A read returns the value with its version and revision, or one of `Missing`, `Corrupt` and `Incompatible`. The three are distinct, and the app decides what a factory default is good for.
-- After a reset during a write the record holds the old value or the new one, never a mixture. A reset can also fall after the write became durable and before `Committed` was delivered, so an app that must know reads the revision back.
-- Integrity checking, wear, and the scheduling of erase and program operations belong to the backend.
+- **The host owns the memory and says whose the values are.** The firmware gives the store a range of its flash and states, with the board's entry `STORE`, the owner under which values are kept; the ready-made firmware states the digest of the image in the slot (section 28). A firmware without the entry links nothing of the store, and a program that has a record is refused there at load.
+- **The store's work is the host loop's.** Between two runs the firmware performs one operation on the memory for the store, and the loop sleeps no longer than the store's next work ("Ports"). No run and no interrupt handler writes the memory, and the store's range shares no byte with an image. On a chip whose flash cannot be read during an operation an image is unreadable meanwhile, which "Who owns the memory" does not allow as it stands; section 42 names the row that changes it first ("Three contracts to settle before any board").
+- **A product's own storage manager stands behind the same kind.** Most products have one. Its maker binds a record's need to a driver of the product's, by policy, as any device is bound (section 13), and the program is the same. What such a manager promises at a power cut is its maker's to state.
+- **On a POSIX host** the store's range is one file, in a directory that the host program gives it and that no program's grant reaches (section 21). A port thread writes it, and `smlm`'s end in order waits for a save that is owed; section 21 changes first, with the row (plan M9c.6d).
 
-In tests, the file backend can interrupt a write at each of these points.
+0.1 ships the kind, the store's portable code and the host's file. The boards' memories follow as the plan says (section 42, "Risks and open questions").
 
 ## Security partitioning
 

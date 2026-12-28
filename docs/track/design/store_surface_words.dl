@@ -1,0 +1,31 @@
+item(id: :store_surface_words, title: "The words of the store: the table and the two functions", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Are these the words of the store: a table [store] whose line is name = { bytes = N }, and Store.read and Store.write in the Basis, in the form of Bluetooth.read and Bluetooth.write? Recommended: yes.").
+  body(text: """
+    Design 42, "A record". A record is a device that keeps bytes, as a characteristic is, so the
+    Basis's functions take a characteristic's words: Store.read r answers bytes, and Store.write
+    (r, value) answers Ok or Err Store.TooLong. The lamp writes
+
+      [store]
+      saved = { bytes = 3 }
+
+      case Store.read saved of <<c:u24>> => Strip.fill (strip, c) | _ => ()
+      ignore (Store.write (saved, value))
+
+    Options.
+    (1) As above. Recommended: a program that knows Bluetooth.read and Bluetooth.write knows
+        both, and the examples already write ignore (Bluetooth.write ...).
+    (2) The names keep and recall in the Basis, with a write that ends the process on a value
+        too long, so that a first program has no answer to drop.
+    (3) A line of [devices] in place of the table: saved = { at = "STORE", name = "saved",
+        bytes = 3 }. Nothing new in the project file, and three keys where one says it.
+
+    Waiting, and no part of the question: the library settings of design 37, two functions
+    over these, until the surface has settled; and a way for a program to learn that a save
+    has ended. Design 42 has no Store.kept: no reader can tell a snapshot that will read the
+    same at every start from one that only read whole once, so the answer would promise more
+    than the memory does. A watch that reports a save's end is the candidate, when a case
+    asks.
+  """).
+}

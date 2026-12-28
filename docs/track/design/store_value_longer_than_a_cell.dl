@@ -1,0 +1,12 @@
+item(id: :store_value_longer_than_a_cell, title: "A kept value is no longer than one cell of the store", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 42: a cell holds one value, cells have one size so that the reader finds each
+    without reading another, and spec/store bounds a value's bytes by it. A program that
+    keeps more, as a network's name with its password or a table of calibration, writes
+    several records, which do not change as one. A value over several cells would need a
+    rule for a cut between two of them. Wanted when a case shows it: the case, the bound it
+    needs, and whether a larger cell answers it at the price of the wear.
+  """).
+  closed(as: :superseded, note: "Design 42 has no cells: all the records of an app are one snapshot, written whole, so they change as one, and spec/store bounds their bytes together, small and of one size. A program that keeps more is refused at its build with the bound.").
+}
