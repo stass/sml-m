@@ -148,6 +148,14 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 		    "Interrupted. Nothing was written.\n", to);
 		return (true);
 	/* Told as of any board, or never of the watch. */
+	case BOARD_UNOPENED:
+	case BOARD_OTHER_CHIP:
+	case BOARD_RESTRICTED:
+	case BOARD_SEALED:
+	case BOARD_UNKNOWN:
+	case BOARD_START_UNSEEN:
+	case BOARD_STAYED_IN_LOADER:
+	case BOARD_UNFIT:
 	case BOARD_NO_PICOTOOL:
 	case BOARD_OLD_PICOTOOL:
 	case BOARD_NO_FILE:
