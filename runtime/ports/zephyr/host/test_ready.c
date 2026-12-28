@@ -478,15 +478,11 @@ smlm_zephyr_uptime_ms(void)
 }
 
 /* What only that thread calls. */
-void
-smlm_zephyr_bluetooth_add(const smlm_zephyr_characteristic_t *characteristic)
-{
-	CHECK(characteristic->begins);
-}
-
 bool
-smlm_zephyr_bluetooth_register(void)
+smlm_zephyr_bluetooth_add(smlm_zephyr_rows_t *room,
+    const smlm_zephyr_characteristic_t *characteristic)
 {
+	CHECK(room != NULL && characteristic->begins);
 	return (true);
 }
 
@@ -517,15 +513,20 @@ smlm_zephyr_bluetooth_advertise(const smlm_zephyr_advertising_t *update)
 	return (update->connectable);
 }
 
-bool
-smlm_zephyr_bluetooth_tell(uint32_t link, uint32_t characteristic,
+void
+smlm_zephyr_bluetooth_pause(void)
+{
+}
+
+smlm_zephyr_told_t
+smlm_zephyr_bluetooth_tell(uint32_t link, const smlm_zephyr_rows_t *rows,
     const uint8_t *bytes, uint32_t count)
 {
 	(void)link;
-	(void)characteristic;
+	(void)rows;
 	(void)bytes;
 	(void)count;
-	return (false);
+	return (SMLM_ZEPHYR_TOLD_REFUSED);
 }
 #endif
 

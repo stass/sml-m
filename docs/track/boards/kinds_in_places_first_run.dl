@@ -1,4 +1,4 @@
-item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs, analog inputs and the temperature have not run on a board since their memory is the program's", severity: :medium) {
+item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs, analog inputs, the temperature and Bluetooth have not run on a board since their memory is the program's", severity: :medium) {
   tag(name: :residual).
   body(text: """
     A host, QEMU's own start and the links show the memory, an engine given up and the next one
@@ -19,6 +19,16 @@ item(id: :kinds_in_places_first_run, title: "Pins, PWM outputs, analog inputs an
       have a guard by the memory protection unit, aligned to 128 bytes, and the PDK's have none.
     - The PDK's lights, plain pins and analog input (lights, pins, analog), and the pins of the
       Alif board and of the nRF54L15 without Zephyr, whose drivers keep no table any more.
+    - Bluetooth on the micro:bit, the Dongle and the PDK, whose rows of the table lie in the arena
+      now, each characteristic registered by itself. With a peer: the lamp with a second
+      characteristic in its service, both found under the one service, each read, written and told;
+      the digest of that table, against the one of a build that registers it as one array; a
+      characteristic alone, seen under the default name; an advertisement alone; and neither, with
+      no radio. A sensor that tells faster than its peer takes, now that a sending is made in the
+      system's work queue and waits in the driver's thread: nothing is lost or refused, and what
+      the thread leaves of its 2,048 bytes of stack. The port made quiet beside a connected peer,
+      and beside one that keeps its link and acknowledges nothing, after which the arena is
+      overwritten and stays so. On the watch, the console's lines over the same way of telling.
     - The PDK's case advertises, whose list of threads has no "temperature" now, since no program
       names the sensor there.
   """).

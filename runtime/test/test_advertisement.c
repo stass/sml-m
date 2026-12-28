@@ -55,6 +55,10 @@ vector(const char *name)
 enum { UPDATES_MOST = 50, WANTED_MOST = 8 };
 
 static smlm_advertisement_t advertisement;
+static smlm_advertising_t advertising;
+
+/* What the board that is tested states. */
+static const smlm_advertisement_lines_t *lines_of_board;
 
 static struct {
 	smlm_advertisement_packets_t	air;	/* what the radio sends */
@@ -126,7 +130,7 @@ are_of_one_moment(const smlm_advertisement_packets_t *packets)
 		known = known || (handed->count == wanted->count &&
 		    memcmp(handed->bytes, wanted->bytes, wanted->count) == 0);
 	}
-	smlm_advertisement_lay(advertisement.lines, handed, &expected);
+	smlm_advertisement_lay(lines_of_board, handed, &expected);
 	return (known && same_packets(packets, &expected));
 }
 
@@ -137,7 +141,7 @@ update(const smlm_advertisement_packets_t *packets)
 	radio.updates++;
 	step();
 	radio.broken = radio.broken || !are_of_one_moment(packets) ||
-	    !smlm_advertisement_outstanding(&advertisement);
+	    !smlm_advertising_outstanding(&advertising);
 	if (radio.refuses == 1)
 		return (false);
 	radio.air.advertisement = packets->advertisement;
@@ -153,13 +157,24 @@ update(const smlm_advertisement_packets_t *packets)
 static uint64_t
 run_thread(uint64_t now)
 {
-	const smlm_advertisement_packets_t *packets;
+	const smlm_advertisement_data_t *data;
+	smlm_advertisement_packets_t packets;
 	uint64_t again;
 
-	while ((packets = smlm_advertisement_take(&advertisement, now,
-	    &again)) != NULL && radio.updates < UPDATES_MOST)
-		smlm_advertisement_ended(&advertisement, update(packets), now);
+	while ((data = smlm_advertising_take(&advertising, now, &again)) != NULL &&
+	    radio.updates < UPDATES_MOST) {
+		smlm_advertisement_lay(lines_of_board, data, &packets);
+		smlm_advertising_ended(&advertising, update(&packets), now);
+	}
 	return (again);
+}
+
+static void
+begin(const smlm_advertisement_vector_t *v)
+{
+	lines_of_board = &v->lines;
+	smlm_advertisement_begin(&advertisement, v->lines.data_bytes);
+	smlm_advertising_begin(&advertising, &advertisement);
 }
 
 /* A board that advertises, with nothing yet of its program. */
@@ -168,7 +183,7 @@ start(const smlm_advertisement_vector_t *v)
 {
 	memset(&radio, 0, sizeof(radio));
 	memset(&interruption, 0, sizeof(interruption));
-	smlm_advertisement_begin(&advertisement, &v->lines);
+	begin(v);
 	run_thread(0);
 	radio.updates = 0;
 }
@@ -312,14 +327,34 @@ test_start(smlm_unit_t *unit)
 	uint64_t again;
 
 	memset(&radio, 0, sizeof(radio));
-	smlm_advertisement_begin(&advertisement, &v->lines);
-	SMLM_CHECK(unit, smlm_advertisement_outstanding(&advertisement));
+	begin(v);
+	SMLM_CHECK(unit, smlm_advertising_outstanding(&advertising));
 	again = run_thread(0);
 	SMLM_CHECK(unit, again == SMLM_NEVER);
 	SMLM_CHECK_EQ(unit, radio.updates, 1);
 	SMLM_CHECK(unit, same_packets(&radio.air, &v->empty));
-	SMLM_CHECK(unit, !smlm_advertisement_outstanding(&advertisement));
+	SMLM_CHECK(unit, !smlm_advertising_outstanding(&advertising));
 	SMLM_CHECK(unit, !radio.broken);
+}
+
+/* A board without the device advertises, and is woken for no data. */
+static void
+test_no_device(smlm_unit_t *unit)
+{
+	const smlm_advertisement_data_t *data;
+	uint64_t again;
+
+	memset(&radio, 0, sizeof(radio));
+	smlm_advertising_begin(&advertising, NULL);
+	SMLM_CHECK(unit, smlm_advertising_outstanding(&advertising));
+	data = smlm_advertising_take(&advertising, 0, &again);
+	SMLM_CHECK(unit, data != NULL && !data->present && data->count == 0);
+	smlm_advertising_ended(&advertising, true, 0);
+	SMLM_CHECK(unit, !smlm_advertising_outstanding(&advertising));
+	SMLM_CHECK(unit, smlm_advertising_take(&advertising, 0, &again) == NULL);
+	SMLM_CHECK(unit, again == SMLM_NEVER);
+	smlm_advertising_stopped(&advertising);
+	SMLM_CHECK(unit, smlm_advertising_outstanding(&advertising));
 }
 
 /* What each board's program advertises, one of them no bytes, is on the air. */
@@ -338,11 +373,11 @@ test_advertise(smlm_unit_t *unit)
 		start(v);
 		SMLM_CHECK(unit, advertise(v->data.bytes, v->data.count));
 		SMLM_CHECK(unit,
-		    smlm_advertisement_outstanding(&advertisement));
+		    smlm_advertising_outstanding(&advertising));
 		run_thread(0);
 		SMLM_CHECK(unit, same_packets(&radio.air, &v->now));
 		SMLM_CHECK(unit,
-		    !smlm_advertisement_outstanding(&advertisement));
+		    !smlm_advertising_outstanding(&advertising));
 		SMLM_CHECK(unit, !radio.broken);
 	}
 	SMLM_CHECK(unit, boards >= 4);
@@ -362,12 +397,12 @@ test_room(smlm_unit_t *unit)
 	SMLM_CHECK(unit,
 	    !smlm_advertisement_lend_room(&advertisement, &second));
 	smlm_advertisement_discard(&advertisement);
-	SMLM_CHECK(unit, !smlm_advertisement_outstanding(&advertisement));
+	SMLM_CHECK(unit, !smlm_advertising_outstanding(&advertising));
 
 	/* A holder that ends with room lent leaves the room free, and no data. */
 	SMLM_CHECK(unit, smlm_advertisement_lend_room(&advertisement, &lent));
 	reset();
-	SMLM_CHECK(unit, !smlm_advertisement_outstanding(&advertisement));
+	SMLM_CHECK(unit, !smlm_advertising_outstanding(&advertising));
 	SMLM_CHECK_EQ(unit, radio.wakes, 0);
 	SMLM_CHECK(unit, advertise(newer, sizeof(newer)));
 	SMLM_CHECK(unit, !radio.broken);
@@ -442,7 +477,7 @@ test_changes_at_each_step(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, radio.wakes, 1);
 		SMLM_CHECK(unit, same_packets(&radio.air, &v->empty));
 		SMLM_CHECK(unit,
-		    !smlm_advertisement_outstanding(&advertisement));
+		    !smlm_advertising_outstanding(&advertising));
 		SMLM_CHECK(unit, radio.updates == 0 || radio.updates == 2);
 		followed += radio.updates == 2;
 		SMLM_CHECK(unit, !radio.broken);
@@ -453,7 +488,7 @@ test_changes_at_each_step(smlm_unit_t *unit)
 	for (steps = 0; interrupted_at(v, steps, advertise_newer); steps++) {
 		SMLM_CHECK(unit, same_packets(&radio.air, &with_newer));
 		SMLM_CHECK(unit,
-		    !smlm_advertisement_outstanding(&advertisement));
+		    !smlm_advertising_outstanding(&advertising));
 		SMLM_CHECK(unit, !radio.broken);
 	}
 	SMLM_CHECK(unit, steps >= 7);
@@ -482,8 +517,8 @@ test_thread_at_each_step(smlm_unit_t *unit)
 				break;
 			run_thread(0);
 			SMLM_CHECK(unit, same_packets(&radio.air, &after[i]));
-			SMLM_CHECK(unit, !smlm_advertisement_outstanding(
-			    &advertisement));
+			SMLM_CHECK(unit, !smlm_advertising_outstanding(
+			    &advertising));
 			SMLM_CHECK(unit, !radio.broken);
 		}
 		SMLM_CHECK_EQ(unit, at, 2);
@@ -502,19 +537,19 @@ test_stopped(smlm_unit_t *unit)
 	start(v);
 	advertise(older, sizeof(older));
 	run_thread(0);
-	SMLM_CHECK(unit, !smlm_advertisement_outstanding(&advertisement));
-	smlm_advertisement_stopped(&advertisement);
-	SMLM_CHECK(unit, smlm_advertisement_outstanding(&advertisement));
+	SMLM_CHECK(unit, !smlm_advertising_outstanding(&advertising));
+	smlm_advertising_stopped(&advertising);
+	SMLM_CHECK(unit, smlm_advertising_outstanding(&advertising));
 	radio.refuses = 1;
 	SMLM_CHECK(unit, run_thread(0) == SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
 	SMLM_CHECK_EQ(unit, radio.updates, 2);
-	smlm_advertisement_stopped(&advertisement);
+	smlm_advertising_stopped(&advertising);
 	SMLM_CHECK(unit, run_thread(0) == SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
 	SMLM_CHECK_EQ(unit, radio.updates, 2);
 	radio.refuses = 0;
 	run_thread(SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
 	SMLM_CHECK_EQ(unit, radio.updates, 3);
-	SMLM_CHECK(unit, !smlm_advertisement_outstanding(&advertisement));
+	SMLM_CHECK(unit, !smlm_advertising_outstanding(&advertising));
 }
 
 /*
@@ -543,7 +578,7 @@ test_refused(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, radio.updates, 2);
 		SMLM_CHECK(unit, again == PAUSED);
 		SMLM_CHECK(unit,
-		    smlm_advertisement_outstanding(&advertisement));
+		    smlm_advertising_outstanding(&advertising));
 
 		/* Neither a reset nor data ends the pause. */
 		reset();
@@ -557,7 +592,7 @@ test_refused(smlm_unit_t *unit)
 		 */
 		advertise(older, sizeof(older));
 		SMLM_CHECK(unit,
-		    smlm_advertisement_outstanding(&advertisement));
+		    smlm_advertising_outstanding(&advertising));
 		again = run_thread(PAUSED - 1);
 		SMLM_CHECK_EQ(unit, radio.updates, 2);
 		SMLM_CHECK(unit, again == PAUSED);
@@ -569,7 +604,7 @@ test_refused(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, radio.updates, 3);
 		SMLM_CHECK(unit, same_packets(&radio.air, &before));
 		SMLM_CHECK(unit,
-		    !smlm_advertisement_outstanding(&advertisement));
+		    !smlm_advertising_outstanding(&advertising));
 		SMLM_CHECK(unit, !radio.broken);
 	}
 }
@@ -588,7 +623,7 @@ test_refused_for_good(smlm_unit_t *unit)
 		SMLM_CHECK(unit, now == i * SMLM_BLUETOOTH_UPDATE_PAUSE_MS);
 		SMLM_CHECK_EQ(unit, radio.updates, i);
 	}
-	SMLM_CHECK(unit, smlm_advertisement_outstanding(&advertisement));
+	SMLM_CHECK(unit, smlm_advertising_outstanding(&advertising));
 }
 
 static const smlm_unit_case_t cases[] = {
@@ -596,6 +631,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_too_long),
 	SMLM_UNIT_CASE(test_lists_behind_the_end),
 	SMLM_UNIT_CASE(test_start),
+	SMLM_UNIT_CASE(test_no_device),
 	SMLM_UNIT_CASE(test_advertise),
 	SMLM_UNIT_CASE(test_room),
 	SMLM_UNIT_CASE(test_burst),

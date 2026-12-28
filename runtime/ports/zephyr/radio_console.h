@@ -28,24 +28,29 @@
  */
 void	smlm_radio_console_serve(bool takes);
 
-/* The rows of the table that are the console's: none, one or two. */
-uint32_t	smlm_radio_console_rows(void);
-bool		smlm_radio_console_takes(void);
+bool	smlm_radio_console_serves(void);
+bool	smlm_radio_console_takes(void);
+
+/* Whether a characteristic of the table is one of the console's. */
+bool	smlm_radio_console_has(const void *characteristic);
 
 /* Its service, of SMLM_BLUETOOTH_IDENTIFIER_BYTES. */
 const uint8_t	*smlm_radio_console_service(void);
 
-/* The driver's thread: hands Zephyr the rows, and tells what the board has said. */
-void	smlm_radio_console_add(void);
+/*
+ * The driver's thread: hands Zephyr the rows, of which it can refuse one, and tells what
+ * the board has said.
+ */
+bool	smlm_radio_console_add(void);
 void	smlm_radio_console_tell(void);
 
 /*
  * Zephyr's threads.  listens: the link that listens from now on, or 0 for none.  write:
- * what a computer wrote to a row of these, answered by how Bluetooth calls it.
+ * what a computer wrote to one of these, answered by how Bluetooth calls it.
  * link_ended: nothing of the link comes any more, and no other one has begun.
  */
 void	smlm_radio_console_listens(uint32_t link);
-smlm_bluetooth_answer_t	smlm_radio_console_write(uint32_t row,
+smlm_bluetooth_answer_t	smlm_radio_console_write(const void *characteristic,
 			    uint32_t offset, const uint8_t *bytes,
 			    uint32_t count, bool part);
 void	smlm_radio_console_link_ended(void);

@@ -24,19 +24,30 @@ holds(const smlm_advertisement_data_t *data, const uint8_t *bytes,
 }
 
 static bool
-is_outstanding(const smlm_advertisement_t *a)
+is_outstanding(const smlm_advertising_t *advertising)
 {
-	if (!a->taken || a->wanted.present != a->handed.present)
+	const smlm_advertisement_t *a = advertising->advertisement;
+
+	if (!advertising->taken)
+		return (true);
+	if (a == NULL)
+		return (false);
+	if (a->wanted.present != a->handed.present)
 		return (true);
 	return (a->wanted.present &&
 	    !holds(&a->handed, a->wanted.bytes, a->wanted.count));
 }
 
 void
-smlm_advertisement_begin(smlm_advertisement_t *a,
-    const smlm_advertisement_lines_t *lines)
+smlm_advertisement_begin(smlm_advertisement_t *a, uint32_t most)
 {
-	*a = (smlm_advertisement_t){ .lines = lines };
+	*a = (smlm_advertisement_t){ .most = most };
+}
+
+void
+smlm_advertising_begin(smlm_advertising_t *advertising, smlm_advertisement_t *a)
+{
+	*advertising = (smlm_advertising_t){ .advertisement = a };
 }
 
 bool
@@ -48,7 +59,7 @@ smlm_advertisement_lend_room(smlm_advertisement_t *a, smlm_lent_t *lent)
 	a->lent = true;
 	*lent = (smlm_lent_t){
 		.room = a->room,
-		.length = a->lines->data_bytes,
+		.length = a->most,
 	};
 	return (true);
 }
@@ -68,7 +79,7 @@ smlm_advertisement_accept(void *state, uint32_t count)
 	}
 #ifdef SMLM_ADVERTISEMENT_SEED_EVERY_CALL
 	/* Seeded fault: an update for each call, whatever it changes. */
-	a->taken = false;
+	a->handed.present = false;
 	changed = true;
 #endif
 	smlm_bluetooth_unlock();
@@ -101,72 +112,78 @@ smlm_advertisement_reset(void *state, uint32_t end)
 		smlm_bluetooth_wake();
 }
 
-const smlm_advertisement_packets_t *
-smlm_advertisement_take(smlm_advertisement_t *a, uint64_t now,
+const smlm_advertisement_data_t *
+smlm_advertising_take(smlm_advertising_t *advertising, uint64_t now,
     uint64_t *again)
 {
+	static const smlm_advertisement_data_t none;
+	smlm_advertisement_t *a = advertising->advertisement;
 	bool due;
 
 	*again = SMLM_NEVER;
 	smlm_bluetooth_lock();
-	due = is_outstanding(a);
-	if (due && now < a->not_before) {
-		*again = a->not_before;
+	due = is_outstanding(advertising);
+	if (due && now < advertising->not_before) {
+		*again = advertising->not_before;
 		due = false;
 	}
 	if (due) {
-		a->handed = a->wanted;
-		a->taken = false;
+		if (a != NULL)
+			a->handed = a->wanted;
+		advertising->taken = false;
 	}
 	smlm_bluetooth_unlock();
 	if (!due)
 		return (NULL);
+	if (a == NULL)
+		return (&none);
 #ifndef SMLM_ADVERTISEMENT_SEED_NO_COPY
-	smlm_advertisement_lay(a->lines, &a->handed, &a->packets);
+	return (&a->handed);
 #else
 	/* Seeded fault: packets of what is wanted by then, not of the copy. */
-	smlm_advertisement_lay(a->lines, &a->wanted, &a->packets);
+	return (&a->wanted);
 #endif
-	return (&a->packets);
 }
 
 void
-smlm_advertisement_ended(smlm_advertisement_t *a, bool taken, uint64_t now)
+smlm_advertising_ended(smlm_advertising_t *advertising, bool taken, uint64_t now)
 {
 	smlm_bluetooth_lock();
-	a->taken = taken;
+	advertising->taken = taken;
 #ifdef SMLM_ADVERTISEMENT_SEED_END_SETTLES
 	/* Seeded fault: the end of an update settles whatever is wanted. */
-	a->handed = a->wanted;
+	if (advertising->advertisement != NULL)
+		advertising->advertisement->handed =
+		    advertising->advertisement->wanted;
 #endif
 #ifdef SMLM_ADVERTISEMENT_SEED_REFUSED_SETTLES
 	/* Seeded fault: a refused update counts as taken. */
-	a->taken = true;
+	advertising->taken = true;
 #endif
 	smlm_bluetooth_unlock();
 	if (!taken)
-		a->not_before = now + SMLM_BLUETOOTH_UPDATE_PAUSE_MS;
+		advertising->not_before = now + SMLM_BLUETOOTH_UPDATE_PAUSE_MS;
 #ifdef SMLM_ADVERTISEMENT_SEED_NO_PAUSE
 	/* Seeded fault: a refused update is tried again at once. */
-	a->not_before = now;
+	advertising->not_before = now;
 #endif
 }
 
 void
-smlm_advertisement_stopped(smlm_advertisement_t *a)
+smlm_advertising_stopped(smlm_advertising_t *advertising)
 {
 	smlm_bluetooth_lock();
-	a->taken = false;
+	advertising->taken = false;
 	smlm_bluetooth_unlock();
 }
 
 bool
-smlm_advertisement_outstanding(smlm_advertisement_t *a)
+smlm_advertising_outstanding(smlm_advertising_t *advertising)
 {
 	bool outstanding;
 
 	smlm_bluetooth_lock();
-	outstanding = is_outstanding(a);
+	outstanding = is_outstanding(advertising);
 	smlm_bluetooth_unlock();
 	return (outstanding);
 }

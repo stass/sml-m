@@ -210,7 +210,6 @@ advertisement_reset(void *state, uint32_t end)
 	smlm_advertisement_reset(&a->kept, 1);
 }
 
-/* No packet is made here, so of the lines the greatest count of data is enough. */
 static void
 advertisement_configure(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
@@ -221,9 +220,8 @@ advertisement_configure(void *state, smlm_ready_t *ready, void *storage,
 	(void)storage;
 	(void)strings;
 	(void)end;
-	a->lines.data_bytes = (uint32_t)
-	    parameters[SMLM_KINDS_PARAMETER_Bluetooth_advertisement_bytes];
-	smlm_advertisement_begin(&a->kept, &a->lines);
+	smlm_advertisement_begin(&a->kept, (uint32_t)
+	    parameters[SMLM_KINDS_PARAMETER_Bluetooth_advertisement_bytes]);
 }
 
 /* ---- the entries ---- */

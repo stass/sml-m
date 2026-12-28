@@ -32,6 +32,9 @@ test_entries(uint32_t unused)
 		}
 		CHECK(unit->check == smlm_bluetooth_check);
 		CHECK(unit->pin_count == 0 && unit->firmware == 0);
+		check(device->storage.fixed > 0 && device->state == NULL &&
+		    device->place_bytes == 0,
+		    "a device that is not all in its place", __LINE__);
 		places[device->kind - smlm_kinds_table] += device->places;
 	}
 	CHECK(places[SMLM_KINDS_KIND_Bluetooth_characteristic] ==

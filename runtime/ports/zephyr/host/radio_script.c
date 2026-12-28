@@ -316,6 +316,7 @@ tell_recycled(void)
 
 /* The work queue, where the call for a connection's storage may wait before an item. */
 static struct k_work *submitted;
+static bool in_queue;
 
 int
 k_work_submit(struct k_work *work)
@@ -339,7 +340,9 @@ k_work_flush(struct k_work *work, struct k_work_sync *sync)
 		tell_recycled();
 	}
 	submitted = NULL;
+	in_queue = true;
 	work->handler(work);
+	in_queue = false;
 	return (true);
 }
 
@@ -453,13 +456,16 @@ bt_gatt_service_register(struct bt_gatt_service *svc)
 	CHECK(svc->attr_count > 0);
 	if (zephyr.refuses_service > 0 && --zephyr.refuses_service == 0)
 		return (-ENOMEM);
-	zephyr.services++;
 	for (size_t i = 0; i < svc->attr_count; i++) {
 		struct bt_gatt_attr *row = &svc->attrs[i];
 
 		CHECK(row->handle == 0 && zephyr.row_count < ROWS_MOST);
-		CHECK((short_identifier(row->uuid) == BT_UUID_GATT_PRIMARY_VAL) ==
-		    (i == 0));
+		/* A service begins with its first rows, and more may follow alone. */
+		if (short_identifier(row->uuid) == BT_UUID_GATT_PRIMARY_VAL) {
+			CHECK(i == 0);
+			zephyr.services++;
+		}
+		CHECK(zephyr.services > 0);
 		row->handle = (uint16_t)(20 + zephyr.row_count);
 		zephyr.rows[zephyr.row_count++] = row;
 	}
@@ -478,7 +484,8 @@ bt_gatt_service_unregister(struct bt_gatt_service *svc)
 	while (at < zephyr.row_count && zephyr.rows[at] != svc->attrs)
 		at++;
 	CHECK(at + svc->attr_count <= zephyr.row_count);
-	zephyr.services--;
+	if (short_identifier(svc->attrs[0].uuid) == BT_UUID_GATT_PRIMARY_VAL)
+		zephyr.services--;
 	zephyr.row_count -= (uint32_t)svc->attr_count;
 	memmove(&zephyr.rows[at], &zephyr.rows[at + svc->attr_count],
 	    (zephyr.row_count - at) * sizeof(zephyr.rows[0]));
@@ -627,8 +634,9 @@ bt_conn_get_info(const struct bt_conn *conn, struct bt_conn_info *info)
 }
 
 /*
- * The bytes are copied once there is a buffer, for which the caller can wait.  Of a
- * phone that leaves meanwhile the host has several errors, one for each step.
+ * The bytes are copied where there is a buffer, for which a caller other than the work
+ * queue would wait.  Of a phone that leaves meanwhile the host has several errors, one
+ * for each step.
  */
 int
 bt_gatt_notify(struct bt_conn *conn, const struct bt_gatt_attr *attr,
@@ -638,33 +646,53 @@ bt_gatt_notify(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 	const struct bt_gatt_attr *row;
 	uint32_t characteristic = 0;
 
-	call_that_waits();
+	check(in_queue, "a sending that waits for a phone", __LINE__);
 	CHECK(conn == &connection && conn->holds > 0);
 	CHECK(short_identifier(attr[1].uuid) == BT_UUID_GATT_CCC_VAL);
 	if (!conn->connected)
-		return (-ENOTCONN);
+		return (zephyr.held ? -ENOMEM : -ENOTCONN);
 	if (wish->value == 0)
 		return (-EINVAL);
+	if (len > bt_gatt_get_mtu(conn) - 3)
+		return (-ENOMEM);
 	if (zephyr.sending_waits) {
-		zephyr.sending_waits = false;
 		zephyr.held = true;
-		let_engine_run();
-		zephyr.held = false;
+		return (-ENOMEM);
 	}
-	if (!conn->connected)
-		return (-ENOMEM);
 	if (zephyr.refuses_sending)
-		return (-ENOMEM);
+		return (-EIO);
 	do
 		row = row_of(characteristic++, BT_UUID_GATT_CHRC_VAL);
 	while (row + 1 != attr);
-	CHECK(zephyr.told_count < TOLD_MOST &&
-	    len <= bt_gatt_get_mtu(conn) - 3);
+	CHECK(zephyr.told_count < TOLD_MOST);
 	zephyr.told[zephyr.told_count].phone = conn->phone;
 	zephyr.told[zephyr.told_count].characteristic = characteristic - 1;
 	zephyr.told[zephyr.told_count].count = len;
 	memcpy(zephyr.told[zephyr.told_count++].bytes, data, len);
 	return (0);
+}
+
+bool
+bt_gatt_is_subscribed(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+    uint16_t wish)
+{
+	const struct bt_gatt_ccc_managed_user_data *kept = attr[1].user_data;
+
+	CHECK(conn == &connection && conn->holds > 0);
+	return ((kept->value & wish) != 0);
+}
+
+/* The driver sleeps until it is let run, by when a phone has taken what was sent. */
+void
+k_sleep(k_timeout_t time)
+{
+	CHECK(on_driver_thread() && !in_zephyr && scheduler_held == 0);
+	CHECK(zephyr.held && time.ticks > 0);
+	let_engine_run();
+	if (zephyr.phone_is_mute)
+		return;
+	zephyr.sending_waits = false;
+	zephyr.held = false;
 }
 
 uint16_t
@@ -841,6 +869,52 @@ static const smlm_device_t entry = SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(0);
 static const smlm_device_t characteristic_entry =
     SMLM_BLUETOOTH_CHARACTERISTIC_ENTRY(0);
 
+/*
+ * The arenas, one for each engine that a case has.  A place is aligned as an arena's
+ * is, and its storage is all zeros before it is configured.
+ */
+enum { ENGINES_MOST = 3 };
+#define	PLACE_BYTES	(sizeof(smlm_bluetooth_characteristic_t) + 7 & ~(size_t)7)
+
+static struct {
+	alignas(8) uint8_t characteristics[SMLM_BLUETOOTH_CHARACTERISTIC_PLACES][
+	    PLACE_BYTES];
+	alignas(8) uint8_t advertisement[sizeof(smlm_bluetooth_advertisement_t)];
+} arenas[ENGINES_MOST];
+static uint32_t engine;		/* which has the one by its number */
+static uint32_t places;
+
+enum { WRITTEN_OVER = 0xEE };
+
+void
+give_arena_up(void)
+{
+	CHECK(engine + 1 < ENGINES_MOST);
+	memset(&arenas[engine++], WRITTEN_OVER, sizeof(arenas[0]));
+	places = 0;
+	for (uint32_t i = 0; i < characteristic_entry.places; i++)
+		CHECK(characteristic_entry.ready[i].signaled == 0);
+}
+
+bool
+given_up_are_left(void)
+{
+	const uint8_t *bytes = (const uint8_t *)arenas;
+
+	for (size_t i = 0; i < engine * sizeof(arenas[0]); i++)
+		if (bytes[i] != WRITTEN_OVER)
+			return (false);
+	return (true);
+}
+
+void
+bind_stated_advertisement(const int64_t parameters[], const uint8_t strings[])
+{
+	CHECK(entry.storage.fixed == sizeof(arenas[0].advertisement));
+	entry.configure(entry.state, entry.ready, arenas[engine].advertisement,
+	    parameters, strings, entry.ends[0]);
+}
+
 /* The strings lie in one row, which is gone after the call. */
 void
 bind_advertisement(const smlm_advertisement_lines_t *lines)
@@ -872,8 +946,7 @@ bind_advertisement(const smlm_advertisement_lines_t *lines)
 			memcpy(&strings[at], row[i].bytes, row[i].count);
 		at += row[i].count;
 	}
-	entry.configure(entry.state, NULL, NULL, parameters, strings,
-	    entry.ends[0]);
+	bind_stated_advertisement(parameters, strings);
 	memset(strings, 0xEE, sizeof(strings));
 }
 
@@ -882,15 +955,22 @@ advertise(const uint8_t *bytes, uint32_t count)
 {
 	const smlm_scope_t *scope = &entry.scopes[
 	    SMLM_KINDS_OPERATION_Bluetooth_advertisement_advertise];
+	void *state = arenas[engine].advertisement;
 	smlm_lent_t lent;
 
-	CHECK(scope->open(entry.state, 0, 0, 0, &lent) == 0);
+	CHECK(scope->open(state, 0, 0, 0, &lent) == 0);
 	CHECK(lent.length >= count);
-	CHECK(scope->open(entry.state, 0, 0, 0, &lent) ==
+	CHECK(scope->open(state, 0, 0, 0, &lent) ==
 	    SMLM_KINDS_ERROR_Bluetooth_advertisement_advertise_Busy);
 	if (count > 0)
 		memcpy(lent.room, bytes, count);
-	scope->close(entry.state, count);
+	scope->close(state, count);
+}
+
+void
+advertiser_ends(void)
+{
+	entry.reset(arenas[engine].advertisement, entry.ends[0]);
 }
 
 bool
@@ -909,31 +989,17 @@ static void *
 state_of(uint32_t place)
 {
 	CHECK(place < characteristic_entry.places);
-	return ((uint8_t *)characteristic_entry.state +
-	    (size_t)place * characteristic_entry.place_bytes);
-}
-
-static uint32_t places;
-
-void
-unbind_characteristics(void)
-{
-	static const uint8_t nothing[sizeof(smlm_bluetooth_characteristic_t)];
-	static const smlm_ready_t unset;
-
-	for (uint32_t i = 0; i < characteristic_entry.places; i++) {
-		CHECK(memcmp(state_of(i), nothing, sizeof(nothing)) == 0);
-		CHECK(memcmp(&characteristic_entry.ready[i], &unset,
-		    sizeof(unset)) == 0);
-	}
-	places = 0;
+	return (arenas[engine].characteristics[place]);
 }
 
 void
 bind_characteristic(const int64_t parameters[], const uint8_t strings[])
 {
-	characteristic_entry.configure(state_of(places++), NULL, NULL,
-	    parameters, strings, characteristic_entry.ends[0]);
+	CHECK(characteristic_entry.storage.fixed <= PLACE_BYTES);
+	characteristic_entry.configure(characteristic_entry.state,
+	    &characteristic_entry.ready[places], state_of(places), parameters,
+	    strings, characteristic_entry.ends[0]);
+	places++;
 }
 
 void

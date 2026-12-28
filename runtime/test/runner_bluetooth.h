@@ -36,9 +36,8 @@ typedef struct {
 } runner_characteristic_t;
 
 typedef struct {
-	smlm_advertisement_t		kept;
-	smlm_advertisement_lines_t	lines;
-	runner_device_state_t		device;
+	smlm_advertisement_t	kept;
+	runner_device_state_t	device;
 } runner_advertisement_t;
 
 /* One engine runs at a time, and they outlive it. */

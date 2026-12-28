@@ -4462,12 +4462,19 @@ Run from repo root.
   threads: build check). Whether to start or to update = Zephyr's `-EAGAIN`, no flag of ours.
   Always the identity option: else a broadcaster gets a new address per start. Firmware option
   `CONFIG_SMLMICRO_BLUETOOTH` (`firmware/bluetooth.conf`).
-  The link: configure puts each characteristic into `table[]` (order = `spec/bluetooth`'s
-  `stands_before`; its index = Zephyr's number of it); the thread: `serve_table` (glue `add` +
-  `register`, before `bt_enable`; one refused = the radio stays off), then per wake `send_debts`,
+  All that a device keeps = its place (`smlm_bluetooth_characteristic_t`,
+  `smlm_bluetooth_advertisement_t`); the driver has the two pointers `stated`. The rows that Zephyr
+  reads by itself = `rows` in the place, opaque, `SMLM_ZEPHYR_ROWS_BYTES` (`smlm_zephyr.h`), equal to
+  the glue's `struct characteristic` by a build assertion: a changed Zephyr struct fails there.
+  The link: configure puts each characteristic into the list `stated.table` (order =
+  `spec/bluetooth`'s `stands_before`); the thread: `serve_table` (glue `add` = one
+  `bt_gatt_service_register` per characteristic, a service w/ several = several runs in a row; before
+  `bt_enable`; one refused = the radio stays off), then per wake `send_debts`,
   `update_advertising` (none while `phone.connected`: from `connected` to Zephyr's `recycled`).
   A phone's callbacks (Zephyr's threads) -> `smlm_zephyr_bluetooth_{read,write,listens}` -> the
   store; what a phone is answered = `smlm_bluetooth_answer_lookup`'s `code`, never the enum's number.
+  Trap: `bt_gatt_notify` waits for a phone without a bound in every thread but the system's work queue ->
+  the glue's `tell` runs it there, `smlm_bluetooth_tell` pauses + tries again until the port's quiesce.
   Trap: Zephyr's subscription notice names no connection -> `CONFIG_BT_MAX_CONN=1`, a build check.
   Host tests `host/test_bluetooth.c` (advertising), `host/test_bluetooth_link.c` (table, requests,
   telling, a phone that comes + leaves) (ctest `zephyr_bluetooth`, `zephyr_bluetooth_link`) over

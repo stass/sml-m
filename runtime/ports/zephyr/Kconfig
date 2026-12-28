@@ -149,7 +149,7 @@ config SMLMICRO_BLUETOOTH
 	depends on BT
 	help
 	  The radio driver: its thread, which starts Zephyr's Bluetooth host and
-	  is the only one that calls it, and the table of what a phone finds.
+	  makes every call of it that waits, and the table of what a phone finds.
 
 config SMLMICRO_BLUETOOTH_STACK_BYTES
 	int "Bytes of the stack of the radio driver's thread"

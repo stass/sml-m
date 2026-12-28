@@ -21,8 +21,6 @@
 
 /* ---- the board ---- */
 
-static const smlm_device_t entry = SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(0);
-
 static const smlm_advertisement_vector_t *
 vector(const char *name)
 {
@@ -60,12 +58,6 @@ start(const smlm_advertisement_vector_t *board)
 	for (uint32_t i = 0; i < board->lines.service_count; i++)
 		serve(board->lines.services[i], i);
 	smlm_bluetooth_start();
-}
-
-static void
-reset(void)
-{
-	entry.reset(entry.state, 1);
 }
 
 /* The packets of a board with data that no vector has. */
@@ -126,7 +118,7 @@ test_board(uint32_t which)
 	if (board->lines.key_bytes > 0) {
 		advertise(zeros, board->lines.data_bytes);
 		CHECK(on_air(&board->full));
-		reset();
+		advertiser_ends();
 		CHECK(on_air(&board->empty));
 	}
 	if (board->data.present) {
@@ -177,7 +169,7 @@ test_radio_does_not_start(uint32_t which)
 	start(vector("porch"));
 	CHECK(driver.sleeps && !smlm_bluetooth_started());
 	advertise(older, sizeof(older));
-	reset();
+	advertiser_ends();
 	advertise_newer();
 	CHECK(zephyr.starts == 0 && smlm_bluetooth_outstanding());
 }
@@ -242,10 +234,10 @@ test_burst(uint32_t unused)
 	CHECK(on_air(&last) && zephyr.updates == 2);
 	/* Data that is on the air already comes and goes. */
 	zephyr.holds = 1;
-	reset();
+	advertiser_ends();
 	CHECK(zephyr.held);
 	advertise_newer();
-	reset();
+	advertiser_ends();
 	let_driver_run();
 	CHECK(on_air(&board->empty) && zephyr.updates == 3);
 }
@@ -274,7 +266,7 @@ test_change_under_way(uint32_t which)
 	advertise(older, sizeof(older));
 	CHECK(zephyr.held && smlm_bluetooth_outstanding());
 	if (resets)
-		reset();
+		advertiser_ends();
 	else
 		advertise_newer();
 	CHECK(zephyr.held && smlm_bluetooth_outstanding());
@@ -302,7 +294,7 @@ test_refused(uint32_t which)
 	CHECK(driver.sleeps && driver.wakes_at == ticks + pause_ticks);
 
 	/* What the program does meanwhile does not end the pause. */
-	reset();
+	advertiser_ends();
 	advertise_newer();
 	zephyr.refuses = 0;
 	pass(pause_ticks - 1);

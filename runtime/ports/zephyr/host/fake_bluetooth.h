@@ -20,6 +20,13 @@
 #include "fake_kernel.h"
 
 #define	CONFIG_SMLMICRO_BLUETOOTH_STACK_BYTES	2048
+#define	K_MSEC(t)		((k_timeout_t){				\
+	((int64_t)(t) * CONFIG_SYS_CLOCK_TICKS_PER_SEC + 999) / 1000 })
+void	k_sleep(k_timeout_t time);
+
+#define	CONFIG_BT_LONG_WQ			1
+#define	CONFIG_BT_LONG_WQ_PRIO			10
+#define	BUILD_ASSERT(condition, text)	static_assert(condition, text)
 #define	BT_GAP_ADV_MAX_ADV_DATA_LEN		31
 #define	CONFIG_BT_DEVICE_NAME_MAX		29
 
@@ -172,6 +179,7 @@ struct bt_gatt_attr {
 struct bt_gatt_service {
 	struct bt_gatt_attr	*attrs;
 	size_t			 attr_count;
+	void			*node;		/* the host's own */
 };
 
 struct bt_gatt_chrc {
@@ -197,10 +205,16 @@ struct bt_gatt_ccc_managed_user_data {
 	uint16_t	value;
 	void		(*cfg_changed)(const struct bt_gatt_attr *attr,
 			    uint16_t value);
+	void		(*cfg_write)(void);	/* which the driver leaves out */
+	void		(*cfg_match)(void);
 };
 
 int	bt_gatt_service_register(struct bt_gatt_service *svc);
 int	bt_gatt_service_unregister(struct bt_gatt_service *svc);
+
+/* Whether the phone wishes to be told of the value that has this row. */
+bool	bt_gatt_is_subscribed(struct bt_conn *conn,
+	    const struct bt_gatt_attr *attr, uint16_t wish);
 
 /* Hands over each row of a type, the host's own among them. */
 #define	BT_ATT_FIRST_ATTRIBUTE_HANDLE	0x0001

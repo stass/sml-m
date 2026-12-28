@@ -6,7 +6,8 @@
 
 /*
  * The radio driver over Zephyr's Bluetooth host: the driver's thread with its calls
- * of the host, each of which can wait and which no other thread makes; the table of
+ * of the host, each of which can wait for the controller and which no other thread
+ * makes; the one that would wait for a phone, in the system's work queue; the table of
  * what a phone finds; and the functions that Zephyr calls for a phone, in threads of
  * its own that none of them keeps waiting.
  */
@@ -36,6 +37,9 @@ bluetooth_thread(void *a, void *b, void *c)
 	smlm_zephyr_bluetooth_main();
 }
 
+/* Just above the engine's. */
+#define	DRIVER_PRIORITY	(K_LOWEST_APPLICATION_THREAD_PRIO - 1)
+
 static K_THREAD_STACK_DEFINE(stack, CONFIG_SMLMICRO_BLUETOOTH_STACK_BYTES);
 static struct k_thread thread;
 
@@ -48,7 +52,7 @@ smlm_zephyr_bluetooth_start(void)
 #endif
 	(void)k_thread_create(&thread, stack, K_THREAD_STACK_SIZEOF(stack),
 	    bluetooth_thread, NULL, NULL, NULL,
-	    K_LOWEST_APPLICATION_THREAD_PRIO - 1, 0, K_FOREVER);
+	    DRIVER_PRIORITY, 0, K_FOREVER);
 	(void)k_thread_name_set(&thread, SMLM_ZEPHYR_BLUETOOTH_THREAD);
 	k_thread_start(&thread);
 }
@@ -188,40 +192,40 @@ union identifier {
 	struct bt_uuid_128	all_bytes;
 };
 
-/* What the rows of a characteristic point to. */
+/* The rows of a characteristic, with that of a service it begins. */
+#define	ROWS_MOST	5
+
+/*
+ * The rows of a characteristic with all that they point to.  Zephyr has each
+ * characteristic as a service of its own, or as more rows behind those of one that has
+ * begun: it numbers the rows of all in a row, and a service ends where the next begins.
+ * Zephyr alone reads it from when it has taken it until it has given it back.
+ */
 struct characteristic {
-	union identifier	service;	/* of the one that begins it */
+	struct characteristic	*next;		/* of those that Zephyr has */
+	struct bt_gatt_service	service;
+	struct bt_gatt_attr	rows[ROWS_MOST];
+	union identifier	service_identifier;	/* where it begins one */
 	union identifier	identifier;
 	struct bt_gatt_chrc	declaration;
 	struct bt_gatt_ccc_managed_user_data subscription;
 	const struct bt_gatt_attr *value;
+	void			*itself;
 	const uint8_t		*description;
 	uint32_t		description_bytes;
 };
+
+/* The driver's header states the bytes, with none to spare. */
+BUILD_ASSERT(sizeof(struct characteristic) == sizeof(smlm_zephyr_rows_t) &&
+    __alignof__(struct characteristic) <= __alignof__(smlm_zephyr_rows_t),
+    "the room for the rows of a characteristic");
 
 /* What tells the rows in which a phone subscribes. */
 static const struct bt_uuid_16 subscription_type =
     BT_UUID_INIT_16(BT_UUID_GATT_CCC_VAL);
 
-/* The rows of a characteristic, with that of a service it begins. */
-#define	ROWS_MOST	5
-
-/* The driver's thread makes it before the host starts, and Zephyr alone reads it. */
-static struct {
-	struct bt_gatt_attr	rows[ROWS_MOST * SMLM_ZEPHYR_CHARACTERISTICS];
-	struct bt_gatt_service	services[SMLM_ZEPHYR_CHARACTERISTICS];
-	struct characteristic	characteristics[SMLM_ZEPHYR_CHARACTERISTICS];
-	bool			registered[SMLM_ZEPHYR_CHARACTERISTICS];
-	uint32_t		row_count;
-	uint32_t		service_count;
-	uint32_t		count;
-} table;
-
-static uint32_t
-number_of(const struct characteristic *c)
-{
-	return ((uint32_t)(c - table.characteristics));
-}
+/* Those that Zephyr has taken, the last one first. */
+static struct characteristic *taken;
 
 /* The phone that is connected, by a number that no link before it had, or 0. */
 static struct {
@@ -236,8 +240,9 @@ read_value(struct bt_conn *connection, const struct bt_gatt_attr *row,
     void *bytes, uint16_t room, uint16_t offset)
 {
 	uint32_t count = 0;
-	uint32_t error = smlm_zephyr_bluetooth_read(number_of(row->user_data),
-	    offset, bytes, room, &count);
+	const struct characteristic *c = row->user_data;
+	uint32_t error = smlm_zephyr_bluetooth_read(c->itself, offset, bytes, room,
+	    &count);
 
 	ARG_UNUSED(connection);
 	return (error == 0 ? (ssize_t)count : BT_GATT_ERR((int)error));
@@ -249,6 +254,7 @@ write_value(struct bt_conn *connection, const struct bt_gatt_attr *row,
 {
 	const uint8_t in_parts = BT_GATT_WRITE_FLAG_PREPARE |
 	    BT_GATT_WRITE_FLAG_EXECUTE;
+	const struct characteristic *c = row->user_data;
 	uint32_t error;
 
 	ARG_UNUSED(connection);
@@ -260,8 +266,8 @@ write_value(struct bt_conn *connection, const struct bt_gatt_attr *row,
 	/* Seeded fault: every write is taken for one that asks, and whole. */
 	flags = 0;
 #endif
-	error = smlm_zephyr_bluetooth_write(number_of(row->user_data), offset,
-	    bytes, count, (flags & BT_GATT_WRITE_FLAG_CMD) == 0,
+	error = smlm_zephyr_bluetooth_write(c->itself, offset, bytes, count,
+	    (flags & BT_GATT_WRITE_FLAG_CMD) == 0,
 	    (flags & in_parts) != 0);
 	return (error == 0 ? (ssize_t)count : BT_GATT_ERR((int)error));
 }
@@ -287,7 +293,7 @@ subscription_changed(const struct bt_gatt_attr *row, uint16_t wants)
 	const struct characteristic *c = CONTAINER_OF(row->user_data,
 	    struct characteristic, subscription);
 
-	smlm_zephyr_bluetooth_listens(number_of(c),
+	smlm_zephyr_bluetooth_listens(c->itself,
 	    (wants & BT_GATT_CCC_NOTIFY) != 0 ? link.number : 0);
 }
 
@@ -308,37 +314,37 @@ identify(union identifier *identifier, const uint8_t *bytes, bool is_short)
 	return (&identifier->form);
 }
 
-/* Puts a row behind the others, into the last service.  Zephyr numbers it. */
+/* Puts a row behind the others of the characteristic.  Zephyr numbers it. */
 static const struct bt_gatt_attr *
-add_row(struct bt_gatt_attr row)
+add_row(struct characteristic *c, struct bt_gatt_attr row)
 {
-	struct bt_gatt_attr *added = &table.rows[table.row_count++];
+	struct bt_gatt_attr *added = &c->rows[c->service.attr_count++];
 
 	*added = row;
-	table.services[table.service_count - 1].attr_count++;
 	return (added);
 }
 
-void
-smlm_zephyr_bluetooth_add(const smlm_zephyr_characteristic_t *added)
+bool
+smlm_zephyr_bluetooth_add(smlm_zephyr_rows_t *room,
+    const smlm_zephyr_characteristic_t *added)
 {
 	static const struct bt_uuid_16
 	    service = BT_UUID_INIT_16(BT_UUID_GATT_PRIMARY_VAL),
 	    declaration = BT_UUID_INIT_16(BT_UUID_GATT_CHRC_VAL),
 	    description = BT_UUID_INIT_16(BT_UUID_GATT_CUD_VAL);
-	struct characteristic *c = &table.characteristics[table.count++];
+	struct characteristic *c = (struct characteristic *)room;
 
-	if (added->begins) {
-		table.services[table.service_count++].attrs =
-		    &table.rows[table.row_count];
-		(void)add_row((struct bt_gatt_attr){
+	memset(c, 0, sizeof(*c));
+	c->service.attrs = c->rows;
+	c->itself = added->itself;
+	if (added->begins)
+		(void)add_row(c, (struct bt_gatt_attr){
 			.uuid = &service.uuid,
 			.perm = BT_GATT_PERM_READ,
 			.read = bt_gatt_attr_read_service,
-			.user_data = identify(&c->service, added->service,
-			    added->service_is_short),
+			.user_data = identify(&c->service_identifier,
+			    added->service, added->service_is_short),
 		});
-	}
 	c->declaration = (struct bt_gatt_chrc){
 		.uuid = identify(&c->identifier, added->identifier,
 		    added->identifier_is_short),
@@ -346,13 +352,13 @@ smlm_zephyr_bluetooth_add(const smlm_zephyr_characteristic_t *added)
 		    (added->writes ? BT_GATT_CHRC_WRITE : 0) |
 		    (added->listens ? BT_GATT_CHRC_NOTIFY : 0),
 	};
-	(void)add_row((struct bt_gatt_attr){
+	(void)add_row(c, (struct bt_gatt_attr){
 		.uuid = &declaration.uuid,
 		.perm = BT_GATT_PERM_READ,
 		.read = bt_gatt_attr_read_chrc,
 		.user_data = &c->declaration,
 	});
-	c->value = add_row((struct bt_gatt_attr){
+	c->value = add_row(c, (struct bt_gatt_attr){
 		.uuid = c->declaration.uuid,
 		.perm = (added->reads ? BT_GATT_PERM_READ : 0) |
 		    (added->writes ? BT_GATT_PERM_WRITE : 0),
@@ -362,7 +368,7 @@ smlm_zephyr_bluetooth_add(const smlm_zephyr_characteristic_t *added)
 	});
 	if (added->listens) {
 		c->subscription.cfg_changed = subscription_changed;
-		(void)add_row((struct bt_gatt_attr){
+		(void)add_row(c, (struct bt_gatt_attr){
 			.uuid = &subscription_type.uuid,
 			.perm = BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
 			.read = bt_gatt_attr_read_ccc,
@@ -372,38 +378,44 @@ smlm_zephyr_bluetooth_add(const smlm_zephyr_characteristic_t *added)
 	}
 	c->description = added->description;
 	c->description_bytes = added->description_bytes;
-	(void)add_row((struct bt_gatt_attr){
+	(void)add_row(c, (struct bt_gatt_attr){
 		.uuid = &description.uuid,
 		.perm = BT_GATT_PERM_READ,
 		.read = read_description,
 		.user_data = c,
 	});
-}
-
-bool
-smlm_zephyr_bluetooth_register(void)
-{
-	for (uint32_t i = 0; i < table.service_count; i++) {
-		if (bt_gatt_service_register(&table.services[i]) == 0) {
-			table.registered[i] = true;
-		} else {
-#ifndef SMLM_ZEPHYR_SEED_SERVES_A_PART
-			/* Seeded fault: without this, the rest is served. */
-			return (false);
-#endif
-		}
-	}
+	if (bt_gatt_service_register(&c->service) != 0)
+		return (false);
+	c->next = taken;
+	taken = c;
 	return (true);
 }
 
-/* A service that Zephyr has cannot be refused back. */
+#ifdef CONFIG_BT_LONG_WQ
+/*
+ * Behind the host's end one thread of Zephyr's still walks the rows, the queue in which
+ * the digest of a table that has changed is made.  It waits for nothing within a walk,
+ * and the driver's thread never runs beside it, so what is given back is walked no more.
+ */
+BUILD_ASSERT(CONFIG_BT_LONG_WQ_PRIO < DRIVER_PRIORITY,
+    "the driver's thread is below every other one that reads the table");
+#endif
+
+/* What Zephyr has cannot be refused back. */
 static void
 take_table_back(void)
 {
-	for (uint32_t i = 0; i < table.service_count; i++)
-		if (table.registered[i])
-			(void)bt_gatt_service_unregister(&table.services[i]);
-	memset(&table, 0, sizeof(table));
+#ifdef SMLM_ZEPHYR_SEED_ROWS_LEFT
+	/* Seeded fault: the last rows stay with Zephyr. */
+	if (taken != NULL)
+		taken = taken->next;
+#endif
+	while (taken != NULL) {
+		struct characteristic *c = taken;
+
+		taken = c->next;
+		(void)bt_gatt_service_unregister(&c->service);
+	}
 }
 
 /* ---- a phone's link ---- */
@@ -485,12 +497,49 @@ is_connected(const struct bt_conn *connection)
 	    info.state == BT_CONN_STATE_CONNECTED);
 }
 
-bool
-smlm_zephyr_bluetooth_tell(uint32_t number, uint32_t characteristic,
+/* A value goes out behind three bytes of the packet that says whose it is. */
+enum { VALUE_HEADER = 3 };
+
+/* The value that the driver's thread has the system's work queue hand to the host. */
+static struct {
+	struct bt_conn			*connection;
+	const struct bt_gatt_attr	*value;
+	const uint8_t			*bytes;
+	uint16_t			 count;
+	int				 error;
+} telling;
+
+/*
+ * The host has one error for no buffer and for a value that is longer than the link's
+ * packets, which a phone can have made shorter: that one no buffer helps.
+ */
+static void
+notify(struct k_work *item)
+{
+	ARG_UNUSED(item);
+	if (telling.count + VALUE_HEADER > bt_gatt_get_mtu(telling.connection))
+		telling.error = -EMSGSIZE;
+	else
+		telling.error = bt_gatt_notify(telling.connection, telling.value,
+		    telling.bytes, telling.count);
+}
+
+static K_WORK_DEFINE(tell_work, notify);
+
+/*
+ * In any other thread the host would wait for a buffer for as long as the phone keeps
+ * them all, and nothing but the host's own end gets a buffer back from a phone that
+ * takes nothing.  In this queue it answers at once.
+ */
+smlm_zephyr_told_t
+smlm_zephyr_bluetooth_tell(uint32_t number, const smlm_zephyr_rows_t *rows,
     const uint8_t *bytes, uint32_t count)
 {
+	const struct characteristic *c = (const struct characteristic *)rows;
 	struct bt_conn *connection = NULL;
-	bool refused;
+	struct k_work_sync sync;
+	smlm_zephyr_told_t told = SMLM_ZEPHYR_TOLD;
+	int error;
 
 	smlm_bluetooth_lock();
 #ifdef SMLM_ZEPHYR_SEED_ANY_LINK
@@ -501,16 +550,36 @@ smlm_zephyr_bluetooth_tell(uint32_t number, uint32_t characteristic,
 		connection = bt_conn_ref(link.connection);
 	smlm_bluetooth_unlock();
 	if (connection == NULL)
-		return (true);
-	refused = bt_gatt_notify(connection,
-	    table.characteristics[characteristic].value, bytes,
-	    (uint16_t)count) != 0 && is_connected(connection);
+		return (SMLM_ZEPHYR_TOLD);
+	telling.connection = connection;
+	telling.value = c->value;
+	telling.bytes = bytes;
+	telling.count = (uint16_t)count;
+#ifndef SMLM_ZEPHYR_SEED_TELLS_BY_ITSELF
+	(void)k_work_submit(&tell_work);
+	(void)k_work_flush(&tell_work, &sync);
+#else
+	/* Seeded fault: the driver's thread calls the host, and waits in it. */
+	ARG_UNUSED(sync);
+	notify(&tell_work);
+#endif
+	error = telling.error;
+	memset(&telling, 0, sizeof(telling));
+	if (error != 0 && is_connected(connection) &&
+	    bt_gatt_is_subscribed(connection, c->value, BT_GATT_CCC_NOTIFY))
+		told = error == -ENOMEM ? SMLM_ZEPHYR_TOLD_LATER :
+		    SMLM_ZEPHYR_TOLD_REFUSED;
 	bt_conn_unref(connection);
-	return (!refused);
+	return (told);
+}
+
+void
+smlm_zephyr_bluetooth_pause(void)
+{
+	(void)k_sleep(K_MSEC(SMLM_ZEPHYR_BUFFER_PAUSE_MS));
 }
 
 #ifdef SMLM_ZEPHYR_SLOT_IN_RAM
-/* A value goes out behind three bytes of the packet that says whose it is. */
 uint32_t
 smlm_zephyr_bluetooth_room(uint32_t number)
 {
@@ -520,7 +589,7 @@ smlm_zephyr_bluetooth_room(uint32_t number)
 	if (number != 0 && link.number == number)
 		packet = bt_gatt_get_mtu(link.connection);
 	smlm_bluetooth_unlock();
-	return (packet > 3 ? packet - 3 : 0);
+	return (packet > VALUE_HEADER ? packet - VALUE_HEADER : 0);
 }
 #endif
 

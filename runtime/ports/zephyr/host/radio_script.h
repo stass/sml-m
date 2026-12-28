@@ -86,7 +86,8 @@ typedef struct {
 	uint32_t	refuses_service;	/* the one so far away, or 0 */
 	bool		refuses_name;
 	uint32_t	refuses_end;	/* of the host: so many times */
-	bool		sending_waits;	/* for a buffer: the next, held */
+	bool		sending_waits;	/* for a buffer, until the driver has slept */
+	bool		phone_is_mute;	/* it keeps its link and every buffer */
 	bool		refuses_sending;
 	bool		keeps_storage;	/* of a phone that leaves */
 	uint32_t	packet;		/* the link's longest, or 0 for the shortest */
@@ -154,18 +155,28 @@ uint32_t	phone_asks(uint32_t characteristic, uint8_t number);
 
 /* ---- the program and its engine ---- */
 
-/* Configures the advertisement as the engine does. */
+/*
+ * Configures the advertisement as the engine does, with storage of an arena that no
+ * engine before it had.
+ */
+void	bind_stated_advertisement(const int64_t parameters[],
+	    const uint8_t strings[]);
 void	bind_advertisement(const smlm_advertisement_lines_t *lines);
 
 /* The advertisement's operation, and whether both packets are on the air. */
 void	advertise(const uint8_t *bytes, uint32_t count);
+void	advertiser_ends(void);
 bool	on_air(const smlm_advertisement_packets_t *packets);
 
 /* Configures the next place of a characteristic as the engine does. */
 void	bind_characteristic(const int64_t parameters[], const uint8_t strings[]);
 
-/* The places are free again, for another engine, and hold nothing. */
-void	unbind_characteristics(void);
+/*
+ * The arena is another program's now, which writes over all of it.  given_up_are_left
+ * says whether each of those is as that program left it.
+ */
+void	give_arena_up(void);
+bool	given_up_are_left(void);
 
 /* The operations of a characteristic, by its place. */
 void		program_writes(uint32_t place, const uint8_t *bytes,

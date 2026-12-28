@@ -101,15 +101,12 @@ static void
 configure_advertisement(void *state, smlm_ready_t *ready, void *storage,
     const int64_t parameters[], const uint8_t strings[], uint32_t end)
 {
-	static smlm_advertisement_lines_t lines;
-
 	(void)ready;
 	(void)storage;
 	(void)strings;
 	(void)end;
-	lines = (smlm_advertisement_lines_t){ .data_bytes = (uint32_t)
-	    parameters[SMLM_KINDS_PARAMETER_Bluetooth_advertisement_bytes] };
-	smlm_advertisement_begin(state, &lines);
+	smlm_advertisement_begin(state, (uint32_t)
+	    parameters[SMLM_KINDS_PARAMETER_Bluetooth_advertisement_bytes]);
 }
 
 static const uint8_t sensor_ends[] = {

@@ -201,9 +201,6 @@ check_row(const smlm_bluetooth_board_t *board, const smlm_stated_row_t *stands,
 static void
 bind_all(const smlm_bluetooth_board_t *board)
 {
-	static const smlm_device_t advertisement =
-	    SMLM_BLUETOOTH_ADVERTISEMENT_ENTRY(0);
-
 	for (uint32_t i = 0; i < board->count; i++) {
 		int64_t values[SMLM_STATED_VALUES];
 		uint8_t strings[SMLM_STATED_BYTES];
@@ -214,8 +211,7 @@ bind_all(const smlm_bluetooth_board_t *board)
 		    SMLM_KINDS_KIND_Bluetooth_characteristic)
 			bind_characteristic(values, strings);
 		else
-			advertisement.configure(advertisement.state, NULL,
-			    NULL, values, strings, advertisement.ends[0]);
+			bind_stated_advertisement(values, strings);
 	}
 }
 
@@ -474,6 +470,46 @@ test_leaves_while_sending(uint32_t unused)
 	second_phone();
 }
 
+/*
+ * A phone that keeps every buffer for a while, and then takes what it was owed, once;
+ * or that wishes to be told no more, which is no refusal of Zephyr's.
+ */
+static void
+test_sending_waits_long(uint32_t gives_up)
+{
+	meet();
+	phone_subscribes(0, true);
+	zephyr.sending_waits = zephyr.phone_is_mute = true;
+	writes(0, "a");
+	for (uint32_t i = 0; i < 5; i++)
+		let_driver_run();
+	CHECK(zephyr.held && zephyr.told_count == 0);
+	if (gives_up != 0)
+		phone_subscribes(0, false);
+	zephyr.phone_is_mute = false;
+	let_driver_run();
+	CHECK(driver.sleeps && smlm_bluetooth_refused() == 0);
+	if (gives_up != 0)
+		CHECK(zephyr.told_count == 0);
+	else
+		CHECK(told_last(0, 1, 0, "a"));
+}
+
+/* For a value that is longer than the link's packets no buffer is waited for. */
+static void
+test_packets_too_short(uint32_t unused)
+{
+	(void)unused;
+	meet();
+	phone_subscribes(0, true);
+	zephyr.packet = 10;
+	writes(0, "abcdefgh");
+	CHECK(driver.sleeps && zephyr.told_count == 0);
+	CHECK(smlm_bluetooth_refused() == 1);
+	writes(0, "abcdefg");
+	CHECK(told_last(0, 1, 0, "abcdefg") && smlm_bluetooth_refused() == 1);
+}
+
 /* The phone leaves at each point at which it can interrupt the driver's thread. */
 static void
 test_leaves_at_each_step(uint32_t which)
@@ -515,14 +551,22 @@ test_leaves_nothing_behind(uint32_t which)
 
 static const uint8_t reading_of[] = { 0xB1 };
 
-/* A board that is found by a phone and advertises data. */
 static const smlm_advertisement_vector_t *
-advertising_board(void)
+board_that_advertises(void)
 {
 	const smlm_advertisement_vector_t *board = smlm_advertisement_vector;
 
 	while (strcmp(board->name, "porch") != 0)
 		board++;
+	return (board);
+}
+
+/* A board that is found by a phone and advertises data. */
+static const smlm_advertisement_vector_t *
+advertising_board(void)
+{
+	const smlm_advertisement_vector_t *board = board_that_advertises();
+
 	offer(0, 1, READS);
 	bind_advertisement(&board->lines);
 	return (board);
@@ -661,8 +705,8 @@ test_phone_beside_engine(uint32_t unused)
 /* ---- the port made quiet ---- */
 
 /* What the driver's thread is in the middle of when it is to retire. */
-enum { SENDING, STORAGE_KEPT, RECYCLED_LATE, ADVERTISING, OUTSTANDING, NOT_ENDED, NOT_STARTED,
-	PART_REFUSED, NEVER_BEGUN, GIVEN_UP };
+enum { SENDING, STORAGE_KEPT, RECYCLED_LATE, ADVERTISING, OUTSTANDING, NOT_ENDED,
+	NOT_STARTED, PART_REFUSED, NEVER_BEGUN, GIVEN_UP };
 
 /* An engine that has the radio, up to that point. */
 static void
@@ -679,7 +723,7 @@ begin_first(uint32_t point)
 		meet();
 		phone_subscribes(0, true);
 		CHECK(phone_sets(1, "x") == 0);
-		zephyr.sending_waits = point == SENDING;
+		zephyr.sending_waits = zephyr.phone_is_mute = point == SENDING;
 		zephyr.keeps_storage = point == STORAGE_KEPT;
 		zephyr.recycles_late = point == RECYCLED_LATE;
 		writes(0, "a");
@@ -703,8 +747,7 @@ begin_first(uint32_t point)
 static void
 test_given_up(uint32_t point)
 {
-	const bool waits = point == SENDING || point == STORAGE_KEPT ||
-	    point == NOT_ENDED;
+	const bool waits = point <= STORAGE_KEPT || point == NOT_ENDED;
 	uint32_t rung;
 
 	begin_first(point);
@@ -715,6 +758,7 @@ test_given_up(uint32_t point)
 		smlm_bluetooth_quiesce();
 		CHECK(rings == rung && !smlm_bluetooth_quiet());
 	}
+	/* The phone stays, and takes nothing. */
 	if (point == SENDING)
 		let_driver_run();
 	if (point == STORAGE_KEPT)
@@ -729,7 +773,7 @@ test_given_up(uint32_t point)
 	CHECK(!smlm_bluetooth_outstanding() && smlm_bluetooth_refused() == 0);
 
 	smlm_bluetooth_quiesce();
-	unbind_characteristics();
+	give_arena_up();
 	zephyr = (zephyr_t){ 0 };
 	offer(7, 2, READS | WRITES);
 	smlm_bluetooth_start();
@@ -740,10 +784,67 @@ test_given_up(uint32_t point)
 	CHECK(phone_sets(0, "y") == 0 && holds(0, "y"));
 	phone_leaves();
 	CHECK(zephyr.advertises && smlm_bluetooth_advertises());
+	CHECK(given_up_are_left());
+}
+
+/*
+ * What a program names is what its engine has of the radio: neither kind, for which no
+ * radio starts; a characteristic alone, which is advertised under the board's own name;
+ * the advertisement alone; or both.  Each engine is given up, and one with the other
+ * choice follows it.
+ */
+enum { CHARACTERISTIC = 1, DATA = 2 };
+
+static void
+run_engine_with(uint32_t named)
+{
+	static const uint8_t own_name[] = "SMLMicro-3F2A";
+	const smlm_advertisement_packet_t *answer = &zephyr.air.scan_answer;
+	const uint32_t rung = rings;
+
+	zephyr = (zephyr_t){ 0 };
+	if (named == (CHARACTERISTIC | DATA))
+		(void)advertising_board();
+	else if (named == CHARACTERISTIC)
+		offer(0, 1, READS);
+	else if (named == DATA)
+		bind_advertisement(&board_that_advertises()->lines);
+	smlm_bluetooth_start();
+	CHECK(smlm_bluetooth_advertises() == (named != 0));
+	CHECK(zephyr.services == (named & CHARACTERISTIC));
+	CHECK(named != 0 || zephyr.calls == 0);
+	CHECK(named == 0 || ((zephyr.param.options & BT_LE_ADV_OPT_CONN) != 0) ==
+	    ((named & CHARACTERISTIC) != 0));
+	CHECK((named == CHARACTERISTIC) ==
+	    (answer->count == sizeof(own_name) - 1 + 2 &&
+	    memcmp(&answer->bytes[2], own_name, sizeof(own_name) - 1) == 0));
+	if ((named & DATA) != 0) {
+		advertise(reading_of, sizeof(reading_of));
+		CHECK(zephyr.updates == 1);
+		advertiser_ends();
+		CHECK(zephyr.updates == 2 && !smlm_bluetooth_outstanding());
+	}
+	if ((named & CHARACTERISTIC) != 0) {
+		phone_comes();
+		CHECK(phone_finds(0, "F"));
+	}
+	smlm_bluetooth_quiesce();
+	CHECK(smlm_bluetooth_quiet() && rings == rung + (named != 0));
+	CHECK(zephyr.row_count == 0 && !zephyr.ready && phone_connected() == 0);
+	give_arena_up();
+}
+
+static void
+test_follows_the_program(uint32_t named)
+{
+	run_engine_with(named);
+	run_engine_with(named ^ (CHARACTERISTIC | DATA));
+	CHECK(given_up_are_left());
 }
 
 static const case_t cases[] = {
 	{ "test_given_up", test_given_up, GIVEN_UP },
+	{ "test_follows_the_program", test_follows_the_program, 4 },
 	{ "test_table", test_table, COUNT(smlm_bluetooth_check_vector) },
 	{ "test_table_refused", test_table_refused, 3 },
 	{ "test_reads", test_reads, COUNT(smlm_phone_read) },
@@ -751,6 +852,8 @@ static const case_t cases[] = {
 	{ "test_told", test_told, 1 },
 	{ "test_told_refused", test_told_refused, 1 },
 	{ "test_changed_while_sending", test_changed_while_sending, 4 },
+	{ "test_sending_waits_long", test_sending_waits_long, 2 },
+	{ "test_packets_too_short", test_packets_too_short, 1 },
 	{ "test_leaves_while_sending", test_leaves_while_sending, 1 },
 	{ "test_leaves_at_each_step", test_leaves_at_each_step, 12 },
 	{ "test_leaves_nothing_behind", test_leaves_nothing_behind, 6 },

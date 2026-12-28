@@ -557,7 +557,10 @@ foreach(row IN ITEMS
     "ZEPHYR_SEED_GONE_UNSEEN|test_gone_before_told|zephyr.advertises|link"
     "ZEPHYR_SEED_SLOT_KEPT|test_leaves_nothing_behind|phone_asks|link"
     "ZEPHYR_SEED_QUIET_AT_ONCE|test_given_up|bluetooth_quiet|link"
-    "ZEPHYR_SEED_RECYCLED_LATE|test_given_up|recycled_waits|link")
+    "ZEPHYR_SEED_RECYCLED_LATE|test_given_up|recycled_waits|link"
+    "ZEPHYR_SEED_ROWS_LEFT|test_given_up|zephyr.row_count == 0|link"
+    "ZEPHYR_SEED_WAITS_FOR_PHONE|test_given_up|bluetooth_quiet|link"
+    "ZEPHYR_SEED_TELLS_BY_ITSELF|test_told|a sending that waits for a phone|link")
 	string(REPLACE "|" ";" row "${row}")
 	list(GET row 0 seed)
 	list(GET row 1 case)

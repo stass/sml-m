@@ -24,8 +24,8 @@ enum {
 	TOLD_BYTES = 244,
 };
 
-/* The console's rows, in the order in which they are added. */
-enum { TO_HOST, TO_BOARD };
+/* The console's characteristics, which are the firmware's in every start. */
+static smlm_zephyr_rows_t to_host, to_board;
 
 /* What this start has of the console, settled before the radio starts. */
 static struct {
@@ -66,16 +66,22 @@ smlm_radio_console_serve(bool takes)
 	    rows.to_board);
 }
 
-uint32_t
-smlm_radio_console_rows(void)
+bool
+smlm_radio_console_serves(void)
 {
-	return ((uint32_t)rows.served + (uint32_t)rows.takes);
+	return (rows.served);
 }
 
 bool
 smlm_radio_console_takes(void)
 {
 	return (rows.takes);
+}
+
+bool
+smlm_radio_console_has(const void *characteristic)
+{
+	return (characteristic == &to_host || characteristic == &to_board);
 }
 
 const uint8_t *
@@ -85,24 +91,27 @@ smlm_radio_console_service(void)
 }
 
 /* The one that listens is the first of all, where a computer looks for it. */
-void
+bool
 smlm_radio_console_add(void)
 {
 	static const uint8_t says[] = { 'S', 'a', 'y', 's' };
 	static const uint8_t takes[] = { 'T', 'a', 'k', 'e', 's' };
-	smlm_zephyr_characteristic_t row = { .service = rows.service,
+	smlm_zephyr_characteristic_t row = { .itself = &to_host,
+	    .service = rows.service,
 	    .identifier = rows.to_host, .description = says,
 	    .description_bytes = sizeof(says), .begins = true, .listens = true };
 
 	if (!rows.served)
-		return;
-	smlm_zephyr_bluetooth_add(&row);
+		return (true);
+	if (!smlm_zephyr_bluetooth_add(&to_host, &row))
+		return (false);
 	if (!rows.takes)
-		return;
-	row = (smlm_zephyr_characteristic_t){ .service = rows.service,
+		return (true);
+	row = (smlm_zephyr_characteristic_t){ .itself = &to_board,
+	    .service = rows.service,
 	    .identifier = rows.to_board, .description = takes,
 	    .description_bytes = sizeof(takes), .writes = true };
-	smlm_zephyr_bluetooth_add(&row);
+	return (smlm_zephyr_bluetooth_add(&to_board, &row));
 }
 
 /* ---- what the board says ------------------------------------------------ */
@@ -177,7 +186,7 @@ smlm_radio_console_tell(void)
 	uint32_t link, count;
 
 	while ((count = take(value, &link)) > 0) {
-		(void)smlm_zephyr_bluetooth_tell(link, TO_HOST, value, count);
+		(void)smlm_bluetooth_tell(link, &to_host, value, count);
 		smlm_bluetooth_ring();
 	}
 }
@@ -186,10 +195,10 @@ smlm_radio_console_tell(void)
 
 /* A stream has no place but its end, and no part that comes ahead of the whole. */
 smlm_bluetooth_answer_t
-smlm_radio_console_write(uint32_t row, uint32_t offset, const uint8_t *bytes,
-    uint32_t count, bool part)
+smlm_radio_console_write(const void *characteristic, uint32_t offset,
+    const uint8_t *bytes, uint32_t count, bool part)
 {
-	if (!rows.takes || row != TO_BOARD)
+	if (!rows.takes || characteristic != &to_board)
 		return (SMLM_BLUETOOTH_ANSWER_WRITE_NOT_PERMITTED);
 	if (part || offset != 0)
 		return (SMLM_BLUETOOTH_ANSWER_NOT_SUPPORTED);
