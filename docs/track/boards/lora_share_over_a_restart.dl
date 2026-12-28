@@ -1,14 +1,20 @@
-item(id: :lora_share_over_a_restart, title: "The pause between two packets of the library lora is forgotten at a restart", severity: :low) {
+item(id: :lora_share_over_a_restart, title: "The pause between two packets of the library lora is forgotten at a restart", severity: :medium) {
   tag(name: :portability).
   tag(name: :residual).
   body(text: """
-    Design 41's library lora keeps a band's share of the time by a pause after each packet,
-    and remembers one time for each band in the value that Lora.start gave. A process that
-    starts again, or a board that is reset, begins with nothing owed. A program that restarts
-    in a loop while it sends can pass its band's share, which in the European bands is a
-    hundredth or a thousandth of the time.
-    What would close it: a pause as long as the longest packet's at every start, which costs
-    minutes at the slowest settings; or the time kept in a store that outlives a reset, which
-    boards do not have (design 14). Neither is built. The library's page says so.
+    No region of design 41's library has a share of the time: us915 has none, and the library
+    does not send. This is for the regions that have one (lora_regions_not_built), and it
+    binds whoever builds the first of them.
+    A share kept by a pause after each packet, remembered in the value that Lora.start gave,
+    is lost in three ways: a process that starts again, or a board that is reset, begins with
+    nothing owed; a second call of start discards the account with no restart at all; and a
+    send whose outcome is not known may have been on the air.
+    And the pause is not the rule. A share is over every hour: at a thousandth the hour
+    allows 3.6 seconds, and two packets of 2 seconds that begin 2,000 seconds apart keep the
+    pause and use 4.
+    What a row with a share needs: a bound that holds in every hour, with a wait at each
+    start as long as the most that could be owed, and a send of unknown outcome counted as
+    sent. Or the pause is offered as a help and the library says that it keeps no share. A
+    store that outlives a reset is not on these boards (design 14).
   """).
 }

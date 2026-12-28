@@ -2,31 +2,52 @@ item(id: :tdeck_first_run, title: "Nothing of the T-Deck has been seen on a boar
   tag(name: :portability).
   body(text: """
     Design 41 is written from the maker's schematic, table of pins, examples and keyboard
-    firmware, and from the chip's data sheet. The owner's board has not been plugged in. To see
-    on its first day (plan E1.9), in this order:
-    which T-Deck it is: the plain board and the Plus take design 41's firmware, a Pro takes
-    none of it, and nothing over USB tells them apart;
-    what it was delivered with, and its flash read out by Espressif's tool and kept;
-    the way into the loader by hand: the trackball held while the board is switched on, and the
-    trackball with RST while the board runs, which the maker's issue 62 says fails while pad 46
-    is high;
-    RST while the radio's interrupt line, pad 45, is high and the parts' supply is up: the chip
-    may take 1.8 V for its flash, and whether it starts, and whether the next reset mends it;
-    what each reset (the two lines, the watchdog, RST) does to the peripherals' supply, which
-    pad 10 switches and a reset lets go: how far it falls, and whether the keyboard and the
-    radio keep their state;
-    what the boxed circuit of the schematic at net TP_EN does to that switch;
-    whether the pad's pull holds the selects of the radio, the screen and the card high while
-    another part of the bus is used, and what a card in the socket does meanwhile;
-    that the keyboard answers at 0x55 as its published source reads, which firmware it has, and
-    whether a key is lost at the pace of typing with a poll every 20 ms;
-    the trackball's four directions against the table's names, and the pull that its sensors
+    firmware, and from the data sheets of the chip and its module. The owner's board has not
+    been plugged in. What only the board shows, each a named case with its record.
+
+    The first part reads and writes nothing (plan E1.9a):
+    model: which T-Deck it is, by the eye. The plain board and the Plus take design 41's
+    firmware, a Pro takes none of it, and nothing over USB tells them apart;
+    modules: the chip's module by its label, since pad 45 is harmless only on a WROOM-1 with
+    RAM beside its flash; the radio's module and the antenna, for 433 MHz, for 868 to 915 MHz,
+    or no radio;
+    delivered: what answers on USB as delivered, and which firmware it is;
+    loader-by-hand: the trackball held while USB is plugged in; the trackball held with RST;
+    and, if neither works, pad 46 held to ground by a wire, which opens the board and is the
+    owner's to allow. Net TP_EN gives the parts supply at switch-on, and the 4.7 kilohms at
+    the keyboard's line then hold pad 46 high against the chip's own pull (the maker's issue
+    62). Ten times of ten before anything is written;
+    identity: through the loader, reading only: the chip, its eFuses as Espressif's tool
+    lists them (the flash voltage's, and those that keep flash from being read or a firmware
+    from starting), the flash's size, and the ROM's report of a start with the flash's mode;
+    copy: the whole flash, 16 MiB, twice, with equal digests, kept on the owner's computer,
+    private, in no repository and no record.
+
+    The second part writes (plan E1.9b), after those:
+    way-back: the board's own copy written back and read again, equal;
+    start-waveforms: the chip's enable, the parts' supply, pad 10, pad 46 and the three
+    selects (pads 9, 12 and 39) together, from switch-on to the firmware's start and at RST,
+    on a scope where one is at hand; otherwise what the keyboard answers and whether the
+    loader is entered;
+    reset-and-supply: what each reset (the two lines, the watchdog, RST) does to the parts'
+    supply once pad 10 is let go, and whether the keyboard and the radio keep their state;
+    settling: the time from pad 10 high to a supply that the parts can use, which the start
+    waits;
+    card: a card in the socket while the radio is used, cold and after the maker's firmware
+    has addressed it. Design 41 asks for an empty socket until a design addresses the card;
+    keyboard: that it answers at 0x55 as its published source reads, which firmware it has,
+    how long after it gets supply it first answers, and the keys lost at the pace of typing
+    with a poll every 20 ms;
+    trackball: the four directions against the table's names, and the pull that its sensors
     need;
-    the battery's reading against a meter, with USB and without a cell;
-    the parts' current with the supply on.
+    battery: the reading against a meter at the supply behind the switch, on the cell alone
+    and with a cable;
+    backlight: that the screen stays dark with pad 42 held low;
+    current: the parts' current with the supply on.
+
     A firmware of the T-Deck on a Pro drives pads that are wired otherwise. Nothing checks it:
-    the page says which board the file is for, and the report says that no keyboard answers.
+    the page says which board the file is for.
   """).
   idea(name: :tdeck_select_pulls_hold, claim: "The ESP32-S3's own pull at the selects of the T-Deck's radio, screen and card keeps each part deaf while another part of the bus is clocked, so the board's file need not drive them; the radio's status read a thousand times with the screen and a card present, each select on a scope, settles it (plan T1.5)", verdict: :untested, evidence: "").
-  idea(name: :tdeck_reset_drops_the_parts, claim: "A reset of the ESP32-S3 by the port's two lines lets pad 10 go for long enough that the T-Deck's parts lose their supply and start afresh, so that a library could assume a part that was just reset; the supply on a scope across a hundred resets settles it, and design 41 assumes the opposite until then (plan E1.9)", verdict: :untested, evidence: "").
+  idea(name: :tdeck_reset_drops_the_parts, claim: "A reset of the ESP32-S3 by the port's two lines lets pad 10 go for long enough that the T-Deck's parts lose their supply and start afresh, so that a library could assume a part that was just reset; the supply on a scope across a hundred resets settles it, and design 41 assumes the opposite until then (plan E1.9b)", verdict: :untested, evidence: "").
 }

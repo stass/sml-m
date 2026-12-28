@@ -2,78 +2,80 @@
 
 ## Decisions every reader needs
 
-- **The board is section 33's chip and port, and the first ESP32-S3 board that SMLMicro runs on.** The loader, the slot, the watchdog, the stack and the installation are section 33's. This section has the board: its pads, its parts, and what a program can do with them, in the order that the work allows.
-- **The firmware turns the peripherals' supply on at its start and leaves it on.** One pad switches the supply of the keyboard, the radio, the card, the trackball, the sound and the battery's divider. No entry of the board's table reaches that pad, so no program orders power, and no part of a bus is without supply while the bus is driven.
-- **Three parts share one SPI bus, and the board's file holds each of their selects high from its start, whether or not a program names the part.** The radio, the screen and the card are wired by the maker with no resistor at two of the selects. The pad's own pull stands for the resistor that section 38 asks of whoever wires a part, and section 38's bus is used as it is.
-- **The keyboard is a second processor that answers one character at an I2C address.** A library reads it; a key is a character, and the queue of keys is a mailbox of the program.
-- **The radio sends nothing until the program has named its region.** The library `lora` gives the value that `send` takes only for a region of its table, and a region states the bands, the most power and how much of the time a sender may use. No region is the default.
-- **The screen is recorded and not designed.** Its pads and its controller are stated here and nothing drives them, by the owner's decision of 26 December 2026 on graphics (section 20).
-- **This section is written for the plain T-Deck.** The T-Deck Plus is the same board with a receiver for satellite positions; the T-Deck Pro is another board ("Which T-Deck").
+- **The board is section 33's chip and port, and the first ESP32-S3 board that SMLMicro runs on.** The loader, the slot, the watchdog, the stack and the installation are section 33's. This section has the board: its pads, its parts, and what a program can do with them.
+- **The first version is small.** A program says lines on the computer, reads the trackball, the battery and the keyboard, and hears the radio. It does not send by radio, the card's socket is empty, and the screen is dark.
+- **One function of the board's file, its start, runs before the engine exists and returns with the parts supplied and the bus's selects in place.** No entry of the table reaches the supply's pad, so no program orders power. What the pads do before that function runs is the board's own circuit, of which this section claims nothing: each such matter is a named case of the board's first day.
+- **The clock of the SPI bus moves only in an exchange of the radio's**, the one part of that bus with an entry. Its select is then the bus's driver's, and the selects of the screen and the card are the firmware's, driven high. Nothing rests on the strength of a pad's own pull.
+- **Nothing is written to the board before a full copy of its flash is on the owner's computer and the loader has been entered by hand.** The first day has two parts, and the first only reads.
+- **The radio listens in one region, `us915`, and the library has no function that sends.** A region is what the library asks of its caller, and no wall of the system. Sending comes when its signal has evidence under the rule.
+- **The keyboard is a second processor that answers one character at an I2C address, and it loses keys.** No program can replace its firmware, because an exchange on its bus has less room than the frame that opens such an update.
+- **The screen is recorded and not designed**, by the owner's decision of 26 December 2026 on graphics (section 20).
+- **This section is written for the plain T-Deck.** The Plus is the same board with a receiver for satellite positions; the Pro is another board.
 
 ## Context and requirements
 
-The project owner has a T-Deck and no Matrix Portal S3 (27 December 2026; section 20), so this is the board on which section 33 is first seen. Whether it is the plain T-Deck, the Plus or the Pro is not said.
+The project owner has a T-Deck and no Matrix Portal S3 (27 December 2026; section 20), so this is the board on which section 33 is first seen. Which T-Deck it is was not said. The owner's answers of the same day: SMLMicro's firmware may replace the delivered one; the radio is for the United States; there is no second board with such a radio for now.
 
-**Evidence, and its limit.** No board was used, and nothing here was seen on one. The pads and parts are read from the maker's schematic of 1 June 2023, its table of pins, its examples and the source of the keyboard's firmware [H96], and the chip's strapping pads from its data sheet [H10, 3]. Not read, because their publishers' pages did not give them to a plain request: the data sheets of the radio chip, of the radio's module, of the trackball's sensors, of the touch panel and of the sound parts, and the maker's shop pages (tracker `tdeck_parts_unread`). What rests on those says so.
+**Evidence, and its limit.** Nothing here was seen on a board. The pads and parts are read from the maker's schematic of 1 June 2023, its table of pins, its examples and the source of the keyboard's firmware [H96]; the chip's pads at a reset from its data sheet and manual [H10; H60]; the module's flash voltage from the module's data sheet [H101]; the rule for a sender in the United States from its text [H99]. Unread: the data sheets of the radio chip and its module, which their publishers' pages do not give to a plain request, and those of the trackball's sensors, the touch panel and the sound parts (tracker `tdeck_parts_unread`). What rests on those says so.
 
-**Requirements.** A person with this board types on it and sees the keys on the computer, reads the trackball and the battery, and sends a word to a second board by radio, each with a program of some ten lines and no C. Nothing that a program does keeps `smlm` from the board (section 33). No program sends by radio outside what the law of its region lets a sender do, as far as a library can hold that. Nothing replaces what the board is delivered with before the owner says so.
+**Requirements.** A person with this board types on it and sees the keys on the computer, reads the trackball and the battery, and hears a packet by radio, each with a program of some ten lines and no C. Nothing that a program does keeps `smlm` from the board (section 33). Nothing replaces what the board is delivered with before a copy exists that puts it back.
 
-Left out: the screen and its touch panel; the speaker and the microphones, for which no kind exists; the card (section 38); the chip's own radio (section 33); the receiver of the Plus.
+Left out: the screen and its touch panel; sound, for which no kind exists; the card (section 38); the chip's own radio (section 33); the receiver of the Plus; sending by radio, every region but one, and a sender that changes its channel (trackers `lora_send_us915`, `lora_regions_not_built`).
 
 ## Which T-Deck
 
-| | T-Deck | T-Deck Plus | T-Deck Pro |
-|---|---|---|---|
-| To the eye | A color screen above a keyboard, with a trackball between them | The same; what marks it on the outside is on the maker's shop page, unread | A screen of electronic paper, which keeps its picture without power, and by its table of pins no trackball |
-| The board | This section's | This section's, with a receiver for satellite positions on the two pads of the plain board's socket, which is then of no use [H96, `README.MD`, "News"] | Another: its pads have other parts [H97, `examples/factory/utilities.h`] |
-| Flash and RAM outside the chip | 16 MB; 8 MB on eight data lines [H96, `boards/T-Deck.json`] | As the plain board, by the maker's one board file | 16 MB; 8 MB on four data lines [H97, `boards/T-Deck-Pro.json`] |
-| The keyboard | A second processor at address 0x55 | The same | A key scanner, TCA8418, at 0x34; address 0x55 is a battery gauge there [H97, `README.md`] |
-| The radio | SX1262, in a module; some boards are sold without one [H96, `examples/UnitTest/UnitTest.ino:327`] | The same | SX1262 |
+The plain T-Deck has a color screen above a keyboard, with a trackball between them. The Plus is the same board with a receiver for satellite positions on the two pads of the plain board's socket [H96, `README.MD`, "News"], and takes the same firmware, since the table leaves those pads out. The Pro has a screen of electronic paper and no trackball, and is another board: its pads have other parts, and its address 0x55 is a battery gauge [H97, `examples/factory/utilities.h`; `README.md`]. A Pro takes none of this section's, since the T-Deck's firmware would drive pads that are wired otherwise.
 
-**Over USB nothing tells them apart.** Each shows the chip's own USB device with Espressif's numbers 0x303A and 0x1001 [H96, `boards/T-Deck.json`; H97, `boards/T-Deck-Pro.json`], as every board with this chip does under a firmware that leaves that device on (section 28, "Which board"), and the ROM's loader names the chip and no board. So the eye decides before the first installation, and the identity line of our firmware afterwards.
-
-**The plain board and the Plus take one firmware**, as they take one factory firmware of the maker's [H96, `firmware/README.MD:17-18`], since the table leaves the socket's two pads out. **A Pro takes none of this section's.** Its pad 10 is a modem's line, its pads 38 to 41 enable other parts, and its I2C bus lies elsewhere, so the T-Deck's firmware would drive pads that are wired otherwise. Nothing checks that: the installation's page says which board the file is for, and a firmware that finds no keyboard at 0x55 says so in its report (tracker `tdeck_first_run`).
+Over USB nothing tells the three apart: each shows the chip's own USB device, and the ROM's loader names the chip and no board. Nothing checks the model. The installation's page says which board the file is for, and the first day begins with the model, by the eye.
 
 ## The board
 
-The chip is in a module, an ESP32-S3-WROOM-1, with 16 MB of flash on four data lines and 8 MB of RAM outside the chip on eight [H96, `schematic/schematic.pdf`; `boards/T-Deck.json`]. The RAM outside the chip takes pads 35 to 37 and is not used (section 33). The USB socket is wired straight to the chip's two USB pads, 19 and 20, so the console and the two lines of section 33 are this board's as they stand. A button, RST, is on the chip's enable pad. A slide switch joins the cell or the USB supply to a converter that makes the 3.3 V of the chip. A charger, a TP4065B, charges a single lithium cell from USB and lights an LED of its own; nothing tells the chip that it charges. The board has no light that a program can set.
+The chip is in a module, an ESP32-S3-WROOM-1, with 16 MB of flash and 8 MB of RAM outside the chip [H96, `schematic/schematic.pdf`; `boards/T-Deck.json`]. That RAM takes pads 35 to 37 and is not used (section 33). The USB socket is wired straight to the chip's two USB pads, so the console and the two lines of section 33 are this board's as they stand. A button, RST, is on the chip's enable pad. A slide switch joins the cell or the USB supply to the board's supply, from which a converter makes the chip's 3.3 V. The board has no light that a program can set.
 
-**What `spec/slot` and the installation take from this board**: a flash of 16 MB; the mode that the maker's own command line writes with, two data lines at 80 MHz, which the ROM reports back at a start [H96, `firmware/README.MD:68` and `:108`], while the maker's board file names four; and the RAM outside the chip, which no part of the layout touches.
+`spec/slot` and the installation take from this board a flash of 16 MB and the mode in which the ROM reads it. The mode is read from the ROM's own report on the first day, since the maker's command line and the maker's board file state different ones [H96, `firmware/README.MD:68`; `boards/T-Deck.json`].
 
-### The peripherals' supply
+### The parts' supply
 
-Pad 10 turns a transistor on, which switches two supplies at once [H96, the schematic, nets `PWR_EN`, `V3V` and `BAT`]:
+One transistor switches two supplies at once [H96, the schematic, Q7, Q4 and Q6]:
 
 | Supply | What it feeds |
 |---|---|
-| 3.3 V for the parts, behind the switch | The keyboard's processor; the radio's module; the card; the four sensors of the trackball; the microphones' converter; the screen's backlight; the resistors that pull the parts' side of the I2C bus up, and the two transistors that join that side to the chip's |
-| The cell's voltage, behind the switch | The speaker's amplifier, and the divider at which the chip measures the battery |
-| 3.3 V, always | The chip's module; the screen's logic; the touch panel; the resistor at pad 0; the socket's supply pin |
+| 3.3 V for the parts, behind the switch | The keyboard's processor; the radio's module; the card; the trackball's sensors; the microphones' converter; the backlight's driver; the resistors at the keyboard's line to pad 46, at the parts' side of the I2C bus, and at the clock and the two data lines of the SPI bus |
+| The board's supply, behind the switch | The speaker's amplifier, and the divider at which the chip measures the battery |
+| 3.3 V, always | The chip's module; the screen's logic; the touch panel |
 
-**The firmware drives pad 10 high at its start, before the engine exists, and no entry of the table names the pad.** With the switch off the keyboard does not answer, the battery reads zero, the trackball's sensors say nothing, and a bus that is driven feeds its parts through their inputs. A pad that a program held would be a pin with one holder (section 13), which the keyboard's program and the radio's program would both need, and whose order against a bus's configuration every program would have to get right. With the switch on from the start none of that can be written.
+**Pad 10 is one of the switch's inputs, and not the only one.** A second net, `TP_EN`, turns the same transistor on. Capacitors raise it for a time when the chip's 3.3 V rises and when the parts' supply rises, and a transistor raises it at an edge of the touch panel's interrupt line [H96, the schematic, the boxes marked as changes]. So the parts can have supply before any firmware runs, and may keep it for a time after pad 10 is let go. For how long is not on the schematic.
 
-Its cost is the parts' current whenever the board is on, which nobody has measured. The chip never sleeps on this port (section 33), so the saving that the switch was made for is not taken in any case.
+**The start.** The board's file has one function that runs before the engine exists. When it returns:
 
-**A reset lets the pad go**, so the supply falls for as long as the ROM and the firmware's start take, and whether a part loses its state in that time is seen on the board. A library therefore assumes neither: `Lora.start` resets the radio by its own line, and `Keyboard.start` tells the keyboard which mode it is to be in.
+- pad 10 is driven high, and stays so for as long as the firmware runs;
+- the parts' supply has had the time to settle that the board's file states;
+- the screen's select and the card's select are driven high, and the backlight's pad low, which is how the maker's software turns the backlight off [H96, `examples/UnitTest/UnitTest.ino:276-300`];
+- the radio's select has its pad's pull, until the bus's driver takes the pad;
+- no pad of either bus has been configured or moved.
 
-The schematic has a small circuit, boxed and marked as a change, that also reaches the switch (net `TP_EN`). What it does is not stated there and was not worked out (tracker `tdeck_first_run`).
+Its order follows two rules. A pad is driven high only toward a part that has supply, since a pad that is driven into a part without supply feeds that part through its input; so the card's select waits for the settling time. And a bus is configured only after the parts have supply, which holds because the engine configures devices, and the engine does not exist until the start has returned.
+
+**No entry of the table names pad 10.** A pad that a program held would be a pin with one holder (section 13), which the keyboard's program and the radio's would both need, and whose order against a bus's configuration every program would have to get right. With the start none of that can be written. Its cost is the parts' current whenever the board is on, unmeasured; the chip never sleeps on this port (section 33), so the saving that the switch was made for is not taken in any case.
+
+**What the start does not reach.** From the moment that power comes up or the chip is reset until the start runs, the pads are as the chip's reset leaves them: the selects of the radio and the screen have no pull, each with a low glitch of some 60 microseconds while power comes up [H10, tables 2-1 and 2-2], and the parts may have supply through `TP_EN`. A select can be low in that time. No clock moves then, so no part is given a whole command, and `Lora.start` resets the radio by its own line before its first command. What the board does in that time is a case of the first day and no claim here.
+
+**A reset lets pad 10 go.** Whether the supply then falls, and for how long, depends on `TP_EN` and is seen on the board. A library assumes neither: `Lora.start` resets the radio, and `Keyboard.start` sets the keyboard's mode.
 
 ### The strapping pads
 
-The chip reads four pads when it is reset as a whole: when power comes up, when the RST button is let go, and at a reset by its detector of a low supply or by its super watchdog, and at no other reset [H10, 3; H60, table 7.1-1, note 1]. On this board each of the four has a part [H96, the schematic]:
+The chip reads four pads at a reset of the whole chip, and at no other: when power comes up, when the RST button is let go, at a reset by its super watchdog, and at one by its detector of a low supply where that is set to reset the whole chip [H10, 3; H60, table 7.1-1 with its notes, and 8]. On this board each of the four has a part [H96, the schematic]:
 
-| Pad | The chip reads | The board's part there | What can go wrong |
+| Pad | The chip reads | The board's part there | What follows |
 |---|---|---|---|
-| 0 | Low: the ROM's loader | The trackball's press, with a resistor of 100 kilohms to the supply | Nothing: it is the board's BOOT button |
-| 46 | High with pad 0 low: neither a start nor the loader [H10, table 3-3] | A line of the keyboard's processor, with 4.7 kilohms to the parts' supply | With the parts' supply still up, the trackball held and RST pressed does not reach the loader [H96, issue 62 of the maker's repository] |
-| 45 | High: the flash is fed 1.8 V, and this module's needs 3.3 V [H10, table 3-4] | The radio's interrupt line | RST pressed while the radio holds its interrupt and its supply is still up: the chip may not start until it is reset again |
+| 0 | Low: no start from flash | The trackball's press, with 100 kilohms to the supply | It is the board's BOOT button |
+| 46 | With pad 0 low. Low: the ROM's loader over USB or UART. High: no loader over USB, and a download over SPI where pad 1 is high and pad 2 low [H60, table 8.2-1] | A line of the keyboard's processor, with 4.7 kilohms to the parts' supply | While the parts have supply, that resistor overrules the chip's own pull of some 45 kilohms, the pad reads high, and the trackball held at a reset does not give the loader [H96, issue 62 of the maker's repository]. Pads 1 and 2 are sensors of the trackball |
+| 45 | The flash's voltage, on a chip whose eFuse leaves that to the pad | The radio's interrupt line | Nothing, on the module that the maker's files state: a WROOM-1 with RAM beside its flash has the voltage fixed by an eFuse from the factory [H101, 8]. The first day confirms the module; on another, RST while the radio holds its interrupt could select the wrong voltage |
 | 3 | The source of the debug port's signals, on a chip whose eFuse asks for that | A sensor of the trackball | Nothing, since no eFuse of ours is programmed (section 33) |
 
 **The two lines of the USB port do not read the pads**, and neither does the firmware's watchdog: both are resets of the chip's digital part [H60, table 7.1-1] (section 33). So `smlm` reaches the loader whatever the keyboard and the radio do, and section 33's first requirement holds here as on any board.
 
-**When power comes up the parts' supply is off**, since nothing drives pad 10, and pads 45 and 46 are low by the chip's own pulls. So the entry by hand that does not depend on the parts is: switch the board off, hold the trackball down, and switch it on. The maker's page gives the same advice for a board that will not take a program [H96, `README.MD`, "Tips", 2]. The trackball with RST works where the parts' supply has fallen before RST is let go, which is a matter of how long the button is held and is seen on the board.
-
-**What stays open** is the third row: a press of RST, or a fall of the supply, while the radio's interrupt stands. `Lora` clears an interrupt when it reads it, which makes the case short and does not remove it. What the chip does then, and whether the next reset mends it by itself, is seen on the board (tracker `tdeck_first_run`).
+**By hand, no way into the loader is known to work every time.** When the board is switched on, `TP_EN` gives the parts supply before any firmware runs, so pad 46 can be high at the moment that the chip reads it. The maker gives two procedures, the trackball held while USB is plugged in and the trackball held while RST is pressed, and for a board on which they fail, the removal of the resistor at pad 46 [H96, `README.MD`, "Tips", 2 and 4; issue 62]. The person who reported the failure got in by holding pad 46 to ground with a wire. Which of these works on the owner's board, and how often, is the first thing that the first day settles, and nothing is written before one has worked.
 
 ## The pads
 
@@ -82,137 +84,100 @@ Every pad of the module that the board uses [H96, the schematic; `examples/UnitT
 | Pad | The board's part | As the table offers it |
 |---|---|---|
 | 0 | The trackball's press, low when pressed; BOOT | `TRACKBALL_PRESS`, an input with the pull `up` alone |
-| 3, 15, 1, 2 | The trackball's sensors for up, down, left and right, as the maker's test moves a pointer on the screen | `TRACKBALL_UP`, `TRACKBALL_DOWN`, `TRACKBALL_LEFT`, `TRACKBALL_RIGHT`, inputs |
-| 4 | Half of the battery's voltage | `BATTERY`, an analog input |
+| 3, 15, 1, 2 | The trackball's sensors for up, down, left and right | `TRACKBALL_UP`, `TRACKBALL_DOWN`, `TRACKBALL_LEFT`, `TRACKBALL_RIGHT`, inputs |
+| 4 | Half of the board's supply behind the switch | `BATTERY`, an analog input |
 | 18, 8 | The I2C bus inside the board, data and clock | `INSIDE`, a bus that admits the keyboard's address alone |
-| 46 | A line from the keyboard's processor | Left out: the keyboard's firmware as read never drives it |
 | 41, 38, 40 | The SPI bus: data out, data in, clock | `SPI` |
 | 9 | The radio's select | `RADIO_CS`, an output that admits the end `high` |
 | 13, 45, 17 | The radio's busy line, its interrupt line and its reset | `RADIO_BUSY` and `RADIO_DIO1`, inputs with the pull `none`; `RADIO_RESET`, an output |
-| 12, 11, 42 | The screen's select, its line for data or command, and its backlight | Left out; the select is held high |
-| 16 | The touch panel's interrupt line | Left out |
-| 39 | The card's select | Left out; the select is held high |
-| 5, 7, 6 | The speaker's amplifier: word select, bit clock, data | Left out |
-| 48, 47, 21, 14 | The microphones' converter: its clocks and its data | Left out |
-| 43, 44 | The socket beside the screen, with 3.3 V and ground | Left out until a kind is offered there |
-| 10 | The peripherals' supply | The firmware's |
-| 19, 20 | USB | The firmware's |
+| 12, 39 | The screen's select and the card's select | The firmware's, driven high |
+| 42 | The backlight | The firmware's, driven low |
+| 10; 19, 20 | The parts' supply; USB | The firmware's |
+| 46; 11, 16; 5, 7, 6, 48, 47, 21, 14; 43, 44 | The keyboard's line; the screen's line for data or command and the touch panel's interrupt; the sound parts; the socket, which on a Plus has the receiver | Left out |
 | 35, 36, 37 | The RAM outside the chip | Nobody's |
 
-**The trackball** is four sensors of a magnetic field, one for each direction, and a contact under the ball. A sensor's output changes its level, either way, at each step of the ball in its direction [H96, `examples/UnitTest/UnitTest.ino:1131-1175`], and the press shorts pad 0 to ground. The four are inputs of section 13, with its watch: a message says that a pin changed, never how often, so a program counts one step for each change that it reads, and steps that come faster than it reads are merged. That is enough to move through a menu and too little to measure how fast the ball turns. The pulls that the sensors' pads admit are `up`, which the maker's software states, and `none`; which is right is in the sensor's data sheet, unread.
+**The trackball** is four sensors of a magnetic field, one for each direction, and a contact under the ball. A sensor's output changes its level, either way, at each step of the ball in its direction [H96, `examples/UnitTest/UnitTest.ino:1131-1175`], and the press shorts pad 0 to ground. The four are inputs of section 13, with its watch: a message says that a pin changed, never how often, so a program counts one step for each change that it reads, and steps that come faster than it reads are merged. The sensors' pads admit the pulls `up`, which the maker's software states, and `none`; which is right is in the sensor's data sheet, unread.
 
-**The battery.** Two resistors of 100 kilohms, of one percent, halve the cell's voltage at pad 4, with a capacitor beside them [H96, the schematic, `BAT_ADC`]. A program doubles what `Analog.microvolts` answers (section 29). With USB plugged in and no cell, the reading is the charger's output. A single lithium cell lies between about 3.0 and 4.2 V, which is general knowledge of such cells and no figure of this board's.
+**The battery.** Two resistors of 100 kilohms halve the board's supply behind the switch at pad 4 [H96, the schematic, `BAT_ADC`]. That supply is the cell's voltage while the board runs from the cell, and the USB supply less a diode's drop while a cable is plugged in. A program doubles what `Analog.microvolts` answers (section 29) and knows the cell's voltage only without a cable.
 
-**The socket** carries the two pads that the chip's first UART has at a reset, and no I2C by the maker's naming. On a Plus the receiver is on them.
-
-**The speaker** is driven by a MAX98357A, a digital amplifier with a serial sound input, and **the microphones**, four on the schematic, by an ES7210 converter that is set up over I2C at address 0x40 and read over a second serial sound line. The maker notes that the trackball's press is of no use while the microphones are [H96, `README.MD`, "Tips", 1]. No kind carries sound, and none is designed here.
-
-**The screen** is 2.8 inches, 320 by 240 pixels, with an ST7789 controller on the SPI bus [H96, `README.MD`, "News", 2; `examples/UnitTest/UnitTest.ino:925`; the schematic, connector P2]. Its reset is tied to the supply and has no pad. Its backlight has a driver, an AW9364, that takes pulses on pad 42 for sixteen levels [H96, `examples/UnitTest/UnitTest.ino:276-300`]; with nothing on that pad the backlight is off, so under this firmware the screen is dark. Its touch panel answers on the I2C bus, at 0x5D in the maker's own log [H96, `firmware/README.MD:118`]. This is a record for whoever designs graphics, and nothing more.
+**The screen** is a record for whoever designs it: 320 by 240 pixels, an ST7789 controller on the SPI bus, a reset with a resistor and a capacitor of its own and no pad, a backlight whose driver takes pulses on pad 42 for sixteen levels, and a touch panel on the I2C bus [H96, `README.MD`, "News", 2; `examples/UnitTest/UnitTest.ino:925`; the schematic].
 
 ## The I2C bus
 
-The bus joins three parts of the board and reaches no contact, so it has a name of the board's own and admits only the addresses that a program may ask (section 13, "The board's side"): `INSIDE`, and 0x55. The touch panel and the microphones' converter are admitted with the designs that use them. A program that names `I2C`, for a part that a person wires, is refused as on any board without such a bus, which is right: nothing can be wired to this one.
+The bus joins three parts of the board and reaches no contact, so it has a name of the board's own and admits only the addresses that a program may ask (section 13, "The board's side"): `INSIDE`, and 0x55. A program that names `I2C`, for a part that a person wires, is refused as on any board without such a bus, which is right: nothing can be wired to this one.
 
-The keyboard and the converter lie behind two transistors that join them to the chip's side of the bus only while the parts' supply is on, and each side has its own resistors of 4.7 kilohms. The touch panel is on the chip's side.
+The keyboard and the microphones' converter lie behind two transistors that join them to the chip's side of the bus only while the parts have supply. The chip's side has 4.7 kilohms at each line and the parts' side that twice, some 2.35 kilohms together where both are fitted [H96, the schematic]. The controller's row checks what a part must sink and the lines' rise against those figures. The controller is this chip's, under the Zephyr port, and is read with its row for what section 36 found of another chip: whether Zephyr's driver holds its caller, and what ends an exchange that a part holds up.
 
-**The controller** is this chip's, under the Zephyr port, and is read with its row, for what section 36 found of another chip: whether Zephyr's driver holds its caller, and what ends an exchange that a part holds up. Section 13's bound and cases are what it is held to.
+**An exchange on this bus has room for fewer than 41 bytes.** "Security" says why that figure of the entry is a bound here.
 
 ### The keyboard
 
-A second processor, an ESP32-C3 with a flash of its own, scans a matrix of five columns and seven rows and is a part on the bus at 0x55. Its firmware is the maker's, published in source [H96, `examples/Keyboard_ESP32C3/Keyboard_ESP32C3.ino`], and what follows is read from that source:
+A second processor, an ESP32-C3 with a flash of its own, scans a matrix of five columns and seven rows and is a part on the bus at 0x55. Its firmware is the maker's, published in source [H96, `examples/Keyboard_ESP32C3/Keyboard_ESP32C3.ino`], and what follows is read from that source. Which firmware the owner's keyboard has is not known, and nothing here rests on it.
 
 | The chip does | The keyboard |
 |---|---|
-| Reads one byte | Answers the character of the last key that was pressed since the last read, or zero. It holds one character: a key pressed before the last one was read replaces it |
-| Writes 0x01 and a byte | Sets the brightness of the keys' own light, 0 to 255 |
+| Reads one byte | Answers the character that it holds, or zero. It holds one character |
+| Writes 0x01 or 0x02, and a byte | Sets the brightness of the keys' own light, or the brightness that a pair of keys turns it on with |
 | Writes 0x03, or 0x04 | Answers from then on five bytes, a column each with a bit for each row that is held; or characters again |
-| Writes 0x20 to 0x23 with their frames | Takes a new firmware for itself, where it allows that ("Security") |
+| Writes 0x20 to 0x23 with their frames | Takes a new firmware for itself, where it allows that. The frame that opens it is 41 bytes in one write |
 
-A character is the keyboard's own choice: the letter of the key, in capitals while a shift key is held, the key's symbol while the symbol key is held, 0x0D for Enter, 0x08 for the key that deletes, and a space. One round of its scan takes at least 35 ms, a millisecond for each of the 35 crossings, so two keys are at least that far apart. No register says what the part is, so a keyboard is known by its answer at the address alone.
+A character is the keyboard's own choice: the key's letter, in capitals with a shift key, its symbol with the symbol key, 0x0D for Enter, 0x08 for the key that deletes, 0x0C for one pair of keys, and a space.
+
+**It loses keys, and no library mends that.** The keyboard has one place for a character: of two keys that one round of its scan finds it keeps the later, and a key that comes before the last was read replaces it. A round takes at least 35 ms, and a program's turn and the bus add their own delays.
+
+**It needs time after it gets supply.** Its firmware reads its keys for half a second at its start, and the maker's own program waits that long before it first asks [H96, `Keyboard_ESP32C3.ino:318`; `examples/Keyboard_T_Deck_Master/Keyboard_T_Deck_Master.ino:57-58`].
 
 **The library is `keyboard`**, with no C, on the vocabulary of section 37:
 
-- `Keyboard.start keys` asks the address once, sets the mode of characters, and gives the value that `read` takes, or says that nothing answers.
-- `Keyboard.read keyboard` asks once and answers `NONE`, a character, or the bus's failure. It may sleep while the exchange is out.
-- **The queue is a mailbox.** A program that has other work gives the keyboard a process: the library supplies the function that asks every 20 ms and sends each key to the program as a message of the program's own choosing, by section 37's form for a process that tells. The mailbox holds the keys in their order and is bounded as every mailbox is; a key that finds it full is dropped, and the program's project file states the mailbox's size.
+- `Keyboard.start keys` writes the command for characters, which sets the mode and whose acknowledgment is the keyboard's answer, since an exchange of no bytes is no exchange (section 13). It repeats the write for about a second before it says that nothing answers.
+- `Keyboard.read keyboard` asks once and answers `NONE`, a character, or the bus's failure.
 
-Asking every 20 ms loses no key that the keyboard scanned, since its scan is slower. What the pace costs is an exchange of one byte fifty times a second.
+A program asks every 20 ms, which is faster than the scan, and gets what the keyboard still holds. What that loses at the pace of typing is counted on the board and stated on the board's page. A process that asks for a program and sends each key as a message (section 37) is written when an example has other work beside reading keys.
 
 ## The SPI bus
 
-`SPI` is on the three pads that the maker's software takes (section 38, "The line of the project file"). Three parts are on it, each with a select: the radio, the screen and the card.
+`SPI` is on the three pads that the maker's software takes (section 38, "The line of the project file"). Three parts are on it, each with a select: the radio, the screen and the card. The maker wired a resistor to the parts' supply at the clock and at each data line, and none at any select [H96, the schematic, R3 to R5].
 
-**What the board asks of section 38's bus is one thing, and it asks it of the board's file.** Section 38 knows the parts that are bound and leaves every other wired select to a resistor that whoever wires adds. Here the maker wired, and the schematic shows resistors at the card's lines, three for its four, and none at the radio's or the screen's select. A select that floats may read low, and its part then answers into another part's exchange or takes that exchange's bytes for commands of its own, and a radio has a command that sends. So the board's file turns on the pad's own pull at each of the three selects when it starts, and leaves it on: pads 9, 12 and 39. A select that a program's part is bound to is driven by the bus's driver, against which the pull does nothing. Nothing of section 38 changes, and no select has an entry only to be held.
+**One part has an entry, and that decides who holds each select while the clock moves.** Section 38's bus moves the clock only in an exchange of a part that is bound, and holds that part's select from its configuration on. Here the radio alone can be bound: `RADIO_CS` is the only entry of the table that admits the end `high`, which is what admits a pad as a select. The other two selects have no entry; they are the firmware's, driven high from the start. So at every edge of the clock the radio's select is as the bus's driver set it, and the screen and the card are held off by a level that is driven. The pull at the radio's select covers the time in which no program has named the radio, and in that time the clock does not move.
 
-Everything else is section 38's as it stands:
+**The bus's driver takes the radio's select without a low level**: it sets the pad's level before it makes the pad an output. From then on section 38 holds as it stands.
 
-- **Each part's rate and mode are its own line's**, so the radio and a later screen need not agree.
-- **The radio's busy line and the screen's line for data or command are the program's pins** (section 38, "A line that qualifies an exchange is the program's").
-- **A packet of the radio's, at most 255 bytes, need not fit one room.** The radio takes its bytes at an offset that the command states, so a packet goes in as many exchanges as the board's room asks.
-- **The parts' supply is on before the bus is configured**, by the firmware's start.
+**The card's socket is empty.** A card that has supply and was never addressed is still in its native mode, in which it may answer into any exchange of the bus although its select is high [H63, `docs/en/api-reference/peripherals/sdspi_share.rst:72`]. The maker's software speaks to the card before it uses the radio [H96, `examples/UnitTest/UnitTest.ino:965-967`]; nothing of ours speaks to a card. So the board's page says to take the card out, and a radio that fails beside a card is that page's first question. A card is admitted with the design that addresses it.
 
-**A card that was never addressed** is the one case that this section cannot close. The card's specification is unread (section 38; tracker `spi_parts_unverified`), so what a card in the socket does with the clock and the bytes of the radio's exchanges while its select is high is not known here. The maker's software drives the three selects high and does nothing more before it uses the radio [H96, `examples/UnitTest/UnitTest.ino:865-875`]. A card in the socket while the radio works is seen on the board.
-
-**The controller** is this chip's, read with its row for what could keep a transfer from its end (section 38, "What a controller supplies"), and the entry's figures, the room and the rates among them, are stated then.
+The rest is section 38's: the radio's rate and mode are its line's; its busy line is the program's pin; a packet of at most 255 bytes need not fit one room, since the radio gives its bytes from an offset that the command states. The controller is this chip's, read with its row for what could keep a transfer from its end (section 38, "What a controller supplies"), and the entry's figures are stated then.
 
 ## The radio
 
-The radio is an SX1262 in a module, an HPD16A [H96, the schematic]. The chip has four lines beside the bus: the select; `BUSY`, which is high while the radio cannot take a command; `DIO1`, which rises when something that the program asked to be told has happened; and a reset. The maker's software sets the radio up through a library whose defaults feed the radio's oscillator from the chip's third line at 1.6 V and have its second line switch the antenna [H96, `lib/RadioLib/src/modules/SX126x/SX1262.h:47`; `SX126x.cpp:56`]; whether this module needs both is in its data sheet, unread, and the library's first run on the board decides. The maker has the board for 433 MHz and for 868 to 915 MHz, by the names of its two antenna sheets [H96, `datasheet/`], and without a radio.
+The radio is an SX1262 in a module, an HPD16A [H96, the schematic]. It has four lines beside the bus: the select; `BUSY`, high while the radio cannot take a command; `DIO1`, which rises when something that the program asked to be told has happened; and a reset. The maker's software sets it up through a library whose defaults feed the radio's oscillator from the chip's third line and have its second line switch the antenna [H96, `lib/RadioLib/src/modules/SX126x/SX1262.h:47`; `SX126x.cpp:56`]; whether this module needs both is in its data sheet, unread. The maker has the board for 433 MHz, for 868 to 915 MHz, and without a radio. Which module and antenna the owner's board has is read from their labels on the first day, and a radio for 433 MHz gets no library here.
 
-**The library is `lora`**, with no C. It is handed four devices, the part on `SPI` and the three pins, and gives a program four things:
+**The library is `lora`**, with no C. It is handed the part on `SPI` and three pins:
 
-- `Lora.start (devices, region)` resets the radio, sets it up for the region's first channel and leaves it listening. It answers the value that the other functions take, or that no radio answers, which is also what a board without one says.
-- `Lora.send (radio, packet)` sends once and answers when the packet has left, or why it was not sent.
-- `Lora.read radio` answers the packet that came, or `NONE`.
-- The program is told of a packet by the watch of the interrupt's pin (section 13), with a message of its choosing, and then reads.
+- `Lora.start (devices, region)` resets the radio, sets it up for the region's channel and leaves it listening. It answers the value that `read` takes, or that no radio answers, which is also what a board without one says.
+- `Lora.read link` answers the packet that came, as bytes, or `NONE`, and clears the radio's interrupt.
+- The program is told of a packet by the watch of the interrupt's pin. A watch tells once for each read of its pin (section 13), so the program reads the pin at every message and reads the radio where the pin is high. A program that does not read the pin hears one packet and no more.
 
-**No wait of the library is without an end.** An exchange ends by section 38. The wait for the busy line is the one that no driver ends: the radio's data sheet bounds how long the line is high, and beyond a time well above that the library answers that the radio does not respond.
+**No wait of the library is without an end.** An exchange ends by section 38. The wait for the busy line is the one that no driver ends: beyond a time well above what the radio's data sheet allows the line, the library answers that the radio does not respond.
 
-### What the law asks of a sender
+**A region is what the library asks of its caller, and no wall of the system.** The value that `read` takes comes from `start` alone and `start` takes a region, so a program that uses the library has written down where it is. There is one region, `Lora.us915`, and no default: a program for another country does not build until that country's rule has been read and its row exists. That binds the library's caller and nobody else. A program that uses `Spi` itself commands the radio as it likes, a carrier without end among the radio's commands [H96, `lib/RadioLib/src/modules/SX126x/SX126x.cpp:328-337`], and a radio that was told to send goes on when its program ends, since the end of a device ends an exchange and not what the part does (section 38). That is section 37's layering, in which a kind gives raw access, and whoever writes such a program is the sender that the law binds.
 
-A sender on these bands needs no license, on terms that differ by region. The terms bind whoever sends, and they are three: where, how strongly, and for how much of the time.
+### Why nothing is sent
 
-| Region | Band | Most power | How much of the time | Source |
-|---|---|---|---|---|
-| The European Union | 433.05 to 434.79 MHz | 10 mW radiated | A tenth | [H98, table B.1, row H] |
-| | 863 to 865 MHz | 25 mW radiated | A thousandth | [H98, row K] |
-| | 865 to 868 MHz, and 868.0 to 868.6 MHz | 25 mW radiated | A hundredth | [H98, rows L and M] |
-| | 868.7 to 869.2 MHz | 25 mW radiated | A thousandth | [H98, row N] |
-| | 869.4 to 869.65 MHz | 500 mW radiated | A tenth | [H98, row P] |
-| The United States | 902 to 928 MHz, with a signal at least 500 kHz wide | 1 W at the antenna's socket, and 8 dBm in any 3 kHz | No limit | [H99, (a)(2), (b)(3), (e)] |
-| | 902 to 928 MHz, with a narrower signal | 1 W over fifty channels or more | A sender changes its channel, and stays on one for at most 0.4 s in 20 s | [H99, (a)(1)(i), (b)(2)] |
+A sender in the band of 902 to 928 MHz needs no license on one of two ways [H99]:
 
-The European rows are those of the standard's edition of 2018, which states the Commission's decision of 2017; later decisions were not read, and the library's row reads the one in force. They offer a second way, listening before sending, which this library does not take. The maker's examples send at 868.0 MHz with 22 dBm, 158 mW, which is above the 25 mW of that band [H96, `examples/UnitTest/utilities.h:62-88`].
-
-**A region is a value of the library, and `start` takes one.** `Lora.eu868`, `Lora.eu433` and `Lora.us915` are the three whose texts were read. A region states its channels, each with its band's row of the table, and its first channel is where `start` listens. The value that `send` takes comes from `start` alone, so no program sends, or listens, without a region that it wrote down. There is no default and no region that means "anywhere": a program for a country whose rule is not in the table does not build, and the row is added when its text has been read.
-
-**What the library holds a sender to**, for the region that the program named:
-
-- *Where.* A channel is one of the region's. A program chooses among them and states no frequency.
-- *How strongly.* The power is the band's most or less. The library counts the power at the chip's output as radiated; an antenna that gains more than a plain rod needs a lower figure, which the program states.
-- *For how much of the time.* After a packet that was on the air for a time T in a band whose share is 1 in n, the library sends nothing in that band for n times T less T. A `send` before that answers how long is left. One time is remembered for each band, in the value that `start` gave. The time on the air is computed from the packet's length and the channel's settings by the formula of the radio's data sheet, a pure function.
-- *In the United States* a channel is 500 kHz wide and fixed, the first row, so nothing hops.
-
-**What it cannot hold.** The account lives in the value that `start` gave, so a process that starts again, or a board that is reset, begins with nothing owed, and a program that restarts in a loop while it sends passes its share (tracker `lora_share_over_a_restart`). The share is taken as a pause after each packet, which keeps a sender at its share over any long time and lets it be over by at most one packet's time within one interval of the rule. The standard's first part, which states that interval, was not read; the library's row reads it and keeps the pause or takes a sum over the interval instead. And the table is what a sender keeps. It does not make a board with an antenna equipment that was approved for sale, which is its maker's matter, nor does it know which country the board is in.
-
-## What a program can do, in the order that the work allows
-
-| A program | What it needs | Plan |
+| Way | What the rule asks | Shown without a measurement |
 |---|---|---|
-| Runs, loaded by `smlm run`, and says lines with `Log.line` | Section 33's rows; the board's first day; the board's files, with the supply on and the selects held; the owner's leave to replace the delivered firmware | E1.9, E1.10 |
-| Reads the trackball | The five inputs in the board's table | T1.1 |
-| Reads the battery | The analog kind on this chip, with its converter read in the chip's manual (section 29) | T1.2 |
-| Reads the keyboard | The chip's I2C controller; the entry `INSIDE`; the library `keyboard` | T1.3, T1.4 |
-| Sends and hears by radio | Section 38's kind (plan W1); the chip's SPI controller; the radio's data sheet, read; the library `lora` with its table; and a second board with the same radio for the test on the air | T1.5, T1.6, T1.7 |
-| Reads the card | The card's specification, which the owner's answer opens (tracker `spi_parts_unverified`) | None |
-| Plays or records sound | A kind for serial sound, which is not designed | None |
-| Draws on the screen | The owner's code for graphics | None |
+| A fixed channel with digital modulation | A bandwidth of at least 500 kHz, measured 6 dB under the signal's top; at most 1 W at the antenna's socket, less where the antenna gains more than 6 dBi; at most 8 dBm in any 3 kHz; outside the band, 20 dB under the signal in any 100 kHz [H99, (a)(2), (b)(3), (b)(4), (d), (e)] | The power and the density, by a sender that gives at most 8 dBm in all: no 3 kHz can then hold more. Not the bandwidth |
+| A sender that changes its channel | Twenty-five channels or fifty by the signal's width, a time on each, an order among them, and a receiver that follows [H99, (a)(1)] | Nothing of it is built (tracker `lora_regions_not_built`) |
 
-### Two programs
+The first way needs no hopping, and its profile is one channel in the middle of the band, with the radio's setting of 500 kHz, at most 8 dBm at the chip's output, an antenna that gains no more than 6 dBi, and no limit of time, since the rule has none. `Lora.us915` is that channel, and the first version listens on it.
+
+**The profile's bandwidth has no evidence, so the first version does not send.** The rule's figure is a measured width of the signal. The radio's setting names 500 kHz, and no text that was read says what the signal of that setting measures; the radio's data sheet, which states the power that the chip gives, is unread as well. So `lora` has no `send`, and no command of the library makes the radio send. Sending opens with one of three: the chip maker's published measurement of this signal, the test report of the board's or the module's own approval, or a measurement on the owner's board (tracker `lora_send_us915`). With no second board at hand, nobody would hear a packet in the meantime.
+
+## Two programs
 
 The names are this section's proposal, and each library's row settles its signatures against section 37's vocabulary.
 
-**What is typed appears on the computer**, a line at each Enter.
+**What is typed appears on the computer**, a line at each Enter, of at most eighty characters.
 
 ```toml
 libraries = ["keyboard"]
@@ -226,7 +191,8 @@ keys = { at = "INSIDE", address = 0x55 }
 fun run (keyboard, line) =
   case Keyboard.read keyboard of
     Ok (SOME #"\r") => (Log.line line; run (keyboard, ""))
-  | Ok (SOME key) => run (keyboard, line ^ String.str key)
+  | Ok (SOME key) =>
+      run (keyboard, if String.size line < 80 then line ^ String.str key else line)
   | Ok NONE => (Process.sleep (Time.fromMilliseconds 20); run (keyboard, line))
   | Err _ => Log.line "the keyboard stopped answering"
 
@@ -236,7 +202,7 @@ fun main ({keys : I2c.device}, _) =
   | Err _ => Log.line "no keyboard answers"
 ```
 
-**Two boards send each other a word.** The same program is loaded onto both, and each logs what it hears.
+**The board says every packet that it hears.** The read of the pin at each message is what asks for the next one, and a packet becomes a string only where its bytes are text.
 
 ```toml
 libraries = ["lora"]
@@ -249,132 +215,122 @@ reset = "RADIO_RESET"
 ```
 
 ```sml
-(* Sends "ping" twice a minute and says every word that it hears. *)
-datatype message = Tick | Heard
+(* Says every packet that the radio hears. *)
+datatype message = Changed
 
-fun run (link, inbox) =
-  ( case Process.receive inbox of
-      Tick => (case Lora.send (link, "ping") of Ok () => () | Err _ => Log.line "not sent")
-    | Heard =>
-        ( case Lora.read link of
-            Ok (SOME word) => Log.line ("heard " ^ word)
-          | Ok NONE => ()
-          | Err _ => Log.line "the radio failed" )
-  ; run (link, inbox) )
+fun say link =
+  case Lora.read link of
+    Ok (SOME packet) =>
+      ( case String.fromBytes packet of
+          SOME word => Log.line ("heard " ^ word)
+        | NONE => Log.line "heard a packet that is no text"
+      ; say link )
+  | Ok NONE => ()
+  | Err _ => Log.line "the radio failed"
+
+fun run (link, told, inbox) =
+  case Process.receive inbox of
+    Changed =>
+      ( if Pin.read told then say link else ()
+      ; run (link, told, inbox) )
 
 fun main ({radio : Spi.device, busy : Pin.input, told : Pin.input, reset : Pin.output}, inbox) =
-  case Lora.start ({radio = radio, busy = busy, reset = reset}, Lora.eu868) of
+  case Lora.start ({radio = radio, busy = busy, reset = reset}, Lora.us915) of
     Err _ => Log.line "no radio answers"
   | Ok link =>
-      ( Process.watch (told, inbox, Heard)
-      ; Process.sendEvery (inbox, Time.fromSeconds 30, Tick)
-      ; run (link, inbox) )
+      ( Process.watch (told, inbox, Changed)
+      ; run (link, told, inbox) )
 ```
 
-The region is the one word that a person in another country changes, and the program does not build without it.
+## The first day, and the way back
 
-## What is on the board as delivered, and the way back
+The board comes with a firmware of its maker's at the start of flash: a factory firmware, an earlier test firmware, or a build of a mesh radio program that some boards are sold with [H96, `firmware/README.MD`]. Our firmware takes the start of flash, as section 33 has it, and replaces it, which the owner allows. The keyboard's processor has a firmware of its own, which nothing of ours writes.
 
-The board comes with a firmware of its maker's at the start of flash. Which one the owner's board has is seen when it is plugged in: the maker publishes a factory firmware of 16,711,680 bytes that is written at address 0, an earlier test firmware, and a build of a mesh radio program that some boards are sold with [H96, `firmware/README.MD`]. The keyboard's processor has a firmware of its own, which nothing of ours writes.
+**The first part only reads** (plan E1.9a), and ends with three things in hand:
 
-**Our firmware takes the start of flash, as section 33 has it, and replaces the maker's.** Whether it may is the owner's (tracker `esp32_s3_replaces_delivered_software`), and yes is recommended: the way back is one file, by a loader that no write of flash removes.
+- *Which board it is*: the model, by the eye; the chip's module, the radio's module and the antenna, by their labels.
+- *A way into the loader by hand that works*, written down and repeated. A delivered firmware that answers on the chip's other USB controller, as the maker says of the mesh radio program [H96, `firmware/README.MD:7`], is reached in no other way.
+- *A full copy of the flash*, all 16 MiB, read through the loader by the commands of Espressif's tool that only read, taken twice with equal digests, with the chip's identity, its eFuses as the tool lists them, and the ROM's report of a start.
 
-**The way back** is the maker's factory file, written at address 0 through the ROM's loader with the command line that the maker's page gives [H96, `firmware/README.MD:65-70`; the file's SHA-256 is in H96]. The board's page states it, and one step before the first installation: to read the board's flash out with Espressif's tool and keep the file, since the maker's published file may be another version than the one that the board came with. `smlm` has no command that copies a flash (section 33), so that step is a person's.
+The copy stays on the owner's computer and is private: it holds whatever the delivered software stored, settings and a mesh program's identity and keys among them. It goes into no repository and no record; a record states its length and its digest.
 
-**The first installation** needs the loader by hand where the delivered firmware answers on the chip's other USB controller, which the maker's page says of the mesh radio program [H96, `firmware/README.MD:7`]: the trackball held while the board is switched on ("The strapping pads"). After it, no button is needed.
+**The second part writes** (plan E1.9b), and begins only when the board is a plain T-Deck or a Plus, the way into the loader has worked each time, and the copy exists. Its first write is the board's own copy, written back and read again, which proves the way back before anything else is written. Then come the port's two lines against firmwares that run, hang and halt, the watchdog, the time that the ROM takes to write, and what each reset does to the parts' supply. The installation follows it (plan E1.10).
+
+**The way back** is Espressif's tool through the ROM's loader, by hand, since `smlm` has no command that copies a flash (section 33). No write of flash removes that loader.
+
+| | Brings back | Does not bring back |
+|---|---|---|
+| First: the board's own copy, written whole at address 0 | The chip's flash as it was: the firmware in the version that the board came with, its settings, its identity, its files | |
+| Second: the maker's factory file, `firmware/tdeck-sx1262-factory-20261103-0x0.bin`, 16,711,680 bytes, written at address 0 [H96, with its SHA-256] | A firmware of the maker's that works | The version that the board came with, where that was another; settings, identity and files; the last 64 KiB of flash, which the file does not cover and which its table gives to the records of a crash |
+| Neither | | The keyboard's firmware and the chip's eFuses, which nothing of ours changes |
+
+The board's page gives the file's name as above, since the command line of the maker's page names a file that the repository does not have. The maker's files that repair a touch panel are no part of any way back: the maker warns that one of them on the wrong screen ends its touch [H96, `firmware/README.MD`].
 
 ## Invariants
 
 | Invariant | Why it holds | What would break it | How it is checked |
 |---|---|---|---|
-| No part of the board is driven while it has no supply, and no program orders the supply | The firmware's start turns the switch on before any device is configured, and no entry has pad 10 | An entry for the pad; a start that configures a bus first | A test of the board's table: no entry on pad 10. On a host, the start's order over recorded pads. Seed: an entry `POWER` on the pad, which the test refuses |
-| At most one part of the SPI bus listens, whichever parts a program names | Section 38 for the bound parts; the pad's pull for the others | A select with no pull; a pull turned off by a pin's configuration | On a host, the bus's cases over this table with one part bound: the other two selects read high at every edge of the clock. Seed: the pull of the screen's select left out |
-| No program sends by radio without a region, outside the region's channels, above its band's power, or sooner than its band's pause | The value that `send` takes comes from `start` with a region; a channel is one of the region's; one function computes the pause | A `send` that takes a frequency; a pause computed from a shorter packet | The library's cases over a scripted radio: every command that sets a frequency or a power, and every command to send, against the region's rows. A program that calls `send` without `start` does not build. Seeds: the pause halved; a channel outside its band in the table |
-| A program reaches the keyboard on the bus inside the board, and no other part there | The entry admits 0x55 alone, and the loader judges it | A wider range in the table | The table's test, and a load that asks for 0x40, refused |
+| No program orders the parts' supply, and no bus is configured before the parts have supply | No entry has pad 10; the engine, which configures devices, exists only after the start has returned | An entry for the pad; a start that drives a part before its supply | The table's test: no entry on pads 10, 12, 39 and 42. On a host, the start over recorded pads, held to its two rules. Seeds: an entry `POWER` on pad 10; the card's select driven before pad 10 |
+| At every edge of the SPI clock each of the three selects is driven: the radio's by the bus's driver, the other two high by the firmware | One entry admits a select, so only the radio's exchanges move the clock (section 38); the start drives the other two | A second entry that admits a select; a start that leaves a select as an input | The table's test: `RADIO_CS` alone admits the end `high`. Section 38's cases over this table, with the two selects read at every edge. Seed: the card's select left as an input |
+| No call of `Lora` makes the radio send | The library has no such function and gives no such command | A command to send in the library | Over a scripted radio, every command that the library gives, in `start`, in `read` and in each failure, is of a list that holds no command to send. Seed: such a command in `start`'s sequence |
+| No program opens an update of the keyboard's firmware | The frame that opens one is 41 bytes in one write, and an exchange on `INSIDE` has room for fewer | A room of 41 bytes or more in the entry | A check at the build that the entry's room is below 41. A program that writes 41 bytes to 0x55 gets the kind's answer for an exchange that is too long, and the scripted keyboard sees no write. Seed: the room raised to 64 |
+| A program reaches the keyboard on the bus inside the board, and no other part there | The entry admits 0x55 alone, and the loader judges it | A wider range in the table | The table's test, and a load that asks for 0x40, refused. Seed: the range widened |
 
 ## Concurrency and failure
 
-Nothing here adds a context to section 33's. The keyboard's process and the program's are processes of section 12, and the radio's interrupt reaches a program as a watch's message.
+Nothing here adds a context to section 33's. The radio's interrupt reaches a program as a watch's message, and a program that reads the keyboard is a process of section 12.
 
 | Failure | What happens | What the program or the person sees |
 |---|---|---|
-| No keyboard answers at 0x55 | `Keyboard.start` answers so | The program's own line; on a Pro, the installation's page |
-| The keyboard is reset under a program, or answers late | A read answers the bus's failure, or `NONE` | The program starts the keyboard again, as section 37 has it for any part |
-| A key comes while the program's mailbox is full | The key is dropped by the keyboard's process | Nothing, unless the program counts; the mailbox's size is the project file's |
+| The keyboard has not started yet, or none answers at 0x55 | `Keyboard.start` repeats its write for about a second, then answers that nothing does | Nothing, or the program's own line; on a Pro, the installation's page |
+| A key comes while the last one is unread, or two in one round of the scan | The keyboard keeps one | A key is missing |
 | The board has no radio, or the radio does not lower its busy line | `Lora.start` or the call answers that the radio does not respond | The program's own line |
-| A `send` comes before the band's pause is over | Nothing is sent | The call answers how long is left |
-| A packet is damaged on the air | The radio's own check drops it | Nothing arrives |
-| The program ends while a packet is on the air | The exchange on the wire finishes (section 38); the radio ends the packet by itself and is reset by the next `start` | Nothing |
-| RST is pressed while the radio's interrupt stands | The chip may read the wrong voltage for its flash | The board may need RST once more ("The strapping pads") |
+| A card is in the socket | It may answer into the radio's exchanges | `Lora.start` or a read fails; the page says to take the card out |
+| A packet is damaged on the air, or comes while the last is unread | The radio's own check drops the first; the radio keeps the later of two | A packet is missing |
 
 ## Security
 
 Section 33's holds: whoever may open the serial port has the whole chip.
 
-**A program can do to the keyboard what the bus lets it say.** It can set the light and the mode, which the next `start` sets back. The maker's firmware of 7 December 2026 also takes a new firmware for the keyboard over the bus, checked against a digest that the sender supplies, and only within two minutes of a start of the keyboard at which a key was held down [H96, `Keyboard_ESP32C3.ino:14-30`]. Under this firmware the keyboard starts whenever the board does. So a program that a person loaded can replace the keyboard's firmware if a key was held while the board started, and the keyboard is then mended through its six contacts beside the RST button, with a serial adapter. The table cannot narrow this: it admits an address and not the bytes sent to it. It is a residual (tracker `tdeck_keyboard_update_window`), and the board's page says not to hold a key while the board starts. A keyboard with the maker's firmware of June 2025, the one published as a file, has no such command.
+**A program cannot replace the keyboard's firmware.** The maker's source takes a new firmware for the keyboard over the bus, checked against a digest that the sender supplies, which authorizes nothing, and begun only within two minutes of a start of the keyboard at which a key was held [H96, `Keyboard_ESP32C3.ino:14-30`]. The frame that begins it is 41 bytes and is refused at any other length, and each write of a program reaches the keyboard as a write of its own [H96, `Keyboard_ESP32C3.ino:65-66`, `:132-190` and `:337-353`]. An exchange carries at most its entry's room, which is 32 bytes on the Zephyr port. So the frame cannot arrive whole, whatever was held when the board started. The bound rests on that one figure (tracker `tdeck_keyboard_update_window`).
 
-**A program can send by radio whatever the library lets it**, and a program that uses `Spi` itself, without the library, can command the radio as it likes: the region's table binds the library's caller and nobody else. That is section 37's layering, in which a kind gives raw access, and the law's terms stay the sender's own.
+**What a program can still do to the keyboard**: set its light and its mode, which the next `Keyboard.start` sets back; and, where a key was held when the keyboard started, send a short frame that stops its scan until the program ends the update or the keyboard gives it up, thirty seconds later. Nothing of that outlasts the keyboard's supply.
 
-**What comes by radio is untrusted bytes.** `Lora.read` hands a program a packet that anyone in range may have sent, and what a program logs of it reaches a terminal through the escaping funnel (section 39).
+**A program reaches no pad of the firmware's**, the supply, the two fixed selects and the backlight, and no interface of the chip that writes its flash or its eFuses (section 33). A program that uses `Spi` itself commands the radio as it likes, as "The radio" states.
 
-## What the emulator shows, and what only the board does
-
-Espressif's emulator runs the chip's ROM and has no model of this board: no keyboard, no radio, no switch, and no USB (section 33).
-
-| Shown | Where |
-|---|---|
-| The firmware's start, the loader's dialogue with a flash of this board's size, `smlm run` and `smlm stop` | The emulator, by section 33's rows |
-| The board's table, the start's order of supply and buses, the selects' pulls | A host, over recorded pads |
-| The keyboard's library and the example | A host, over section 13's fake, with a part at 0x55 that answers as the maker's source has it: one character once, then zero |
-| The radio's library, the regions and the pauses | A host, over section 38's fake, with a scripted radio that takes the commands and moves the busy line; the table and the time on the air as pure functions |
-| The chip's I2C and SPI controllers | A host, over a model of each block written from the chip's manual, as sections 36 and 38 do |
-| Which T-Deck it is, and what it was delivered with | The board |
-| Each way into the loader by hand, and what RST does with the parts' supply up | The board |
-| What a reset does to the parts' supply and to each part's state | The board |
-| That the keyboard answers as its source reads, at the pace of the library | The board |
-| That the radio starts with the oscillator's and the antenna's settings, and that two boards hear each other | Two boards |
-| A card in the socket while the radio works | The board |
-| The parts' current with the supply on | The board |
+**What comes by radio is untrusted bytes.** `Lora.read` hands a program a packet that anyone in range may have sent; `String.fromBytes` refuses what is no text, and what a program logs reaches a terminal through the escaping funnel (section 39).
 
 ## Verification
 
 Each passing case is paired with a seeded fault that proves the code under test ran. The rows of "Invariants" name theirs; these are the cases that no row has.
 
 - **The table**, on a host: each entry against the pad of the maker's table of pins; the pulls that each input admits; the firmware's pads refused to every request. Seed: the trackball's press admitted as an output.
-- **The keyboard**, on a host: the example's image over the fake. Keys typed at the scripted part appear as the line at Enter; a part that answers nothing is reported once; a key behind a full mailbox is dropped and the next one arrives. Seed: a read that takes zero for a character.
-- **The radio**, on a host: `start` against a scripted radio that is absent, one that never lowers its busy line, and one that answers; a packet longer than the room, in two exchanges at the right offsets; the example's two images against each other through a scripted air. Seeds: the busy line not awaited; the second exchange at offset zero.
-- **The regions**: each row of the library's table against the figures of this section's table, by a test that reads both from one place in the library's source; the pause for the shortest and the longest packet of each band. Seed: a band's share changed from a hundredth to a tenth.
-- **On the board alone**: the list of "What the emulator shows", which tracker `tdeck_first_run` has.
+- **The keyboard**, on a host: the example's image over the fake. Keys typed at the scripted part appear as the line at Enter; a line of more than eighty keys stays at eighty; a part that answers after 600 ms is found, and one that never answers is reported once, after the bound; two keys in one round of the scripted scan arrive as one. Seeds: a read that takes zero for a character; a `start` that writes once.
+- **The radio**, on a host: `start` against a scripted radio that is absent, one that never lowers its busy line, and one that answers; two packets that arrive a while apart, each said; a packet whose bytes are no text, said as such; a packet longer than the room, read in two exchanges at the right offsets. Seeds: the example without its read of the pin, which says the first packet alone; the busy line not awaited; the second exchange at offset zero.
+- **The region**: the channel's frequency and width that `start` gives the scripted radio, against figures that the test states from the rule's text and does not read from the library. Seed: a channel whose edge lies outside the band.
+- **On the board alone**, since Espressif's emulator has no model of this board (section 33), each as a case of tracker `tdeck_first_run`: the model and its modules; the way into the loader by hand; the supply, pad 10, pad 46 and the selects from switch-on to the start and at each kind of reset; what a reset does to each part's state; the keys lost at the pace of typing; the battery's reading against a meter; that the radio starts and hears; the parts' current.
 
 ## Costs
 
 | Path | Work | Least possible | Counting test |
 |---|---|---|---|
-| A key read | One exchange of one byte on I2C, and one sleep where the outcome is not there yet | The same; an interrupt line would spare the exchanges that find nothing, and the keyboard's firmware drives none | The exchanges of the example over the fake, for ten keys: one for each poll and none more |
-| A packet sent | The commands that set the channel only where it changed; the packet in one exchange for each room; one command to send | The same | The exchanges of a `send` over the scripted radio, for a packet of one room and of two |
-| The parts' supply on | The parts' current for as long as the board is on. Unmeasured | The supply on only while a part is in use | The board's record |
-| A program that names no part | Nothing of the keyboard, the radio or their libraries in its image or its memory (sections 37 and 38) | The same | Section 37's and section 38's counting tests |
+| A key read | One exchange of one byte on I2C, and one sleep where it finds nothing | The same; an interrupt line would spare the exchanges that find nothing, and the keyboard's firmware drives none | The exchanges of the example over the fake, for ten keys: one for each poll and none more |
+| A packet heard | One read of the pin; the exchanges that ask what happened and how long the packet is; the packet in one exchange for each room; one that clears the interrupt | The same | The exchanges of a `read` over the scripted radio, for a packet of one room and of two |
 
 ## Alternatives considered
 
-- **The supply as a pin of the program's.** It saves the parts' current while no program wants them. Rejected: a pin has one holder, so two libraries could not both have it, and every program would have to turn it on before its bus is configured, which the engine does before any program runs.
-- **The supply turned on by the first device that needs it and off by the last.** A count across kinds, in the board's file or the engine, for a saving that nobody asked for on a chip that never sleeps.
-- **The three selects driven high by the firmware as outputs**, as the maker's software does. It holds harder than a pull. Rejected for the first build: a pad that the firmware drives is a unit of the firmware's, which admits no binding, and the radio's select must be bindable. It comes back for the screen's and the card's selects alone if the board shows that a pull does not hold them.
-- **A binding of policy for each select** (section 38). It keeps other apps off a pad and touches nothing, so it does not hold a select high, and the ready-made firmware has no policy of a maker's.
-- **A kind for the keyboard, with its poll in the firmware.** One kind and one driver for one board's part, where a process of the program does the same. It comes back if the board shows that the process misses keys beside one that computes.
-- **A bus named `I2C`.** The maker's own table of pins calls these two pads the board's I2C. Rejected by section 13's rule for a bus that reaches no contact: its range of addresses is what keeps programs from the parts that no design covers, and a name of the board's own says that nothing can be wired there.
-- **A default region**, or a region that sends at the least power of every table. The first sends unlawfully somewhere. The second is no rule's row: the bands differ, so there is no channel that every region admits.
-- **The share kept as a sum over the last hour.** It lets a program send a burst and then rest. Rejected for the first library: a list of packets to remember where one time is enough, and an interval that the unread part of the standard states.
-- **The radio's library in C**, or the published one linked in. It knows a part's data sheet and needs no deadline shorter than a process's turn, so it is a library by section 37's rule, and the runtime links no library of another's.
+- **The supply as a pin of the program's**, or turned on by the first device that needs it. Either saves the parts' current while no program wants them. Rejected: a pin has one holder, a count across kinds is a mechanism for a saving that nobody asked for on a chip that never sleeps, and every program would have to order power before its bus.
+- **The selects held by the pad's own pull.** Rejected: the pull is some 45 kilohms, is absent at a reset, and no source states its margin against what hangs on the line; Espressif's own note on such a bus advises against it [H10, tables 2-1 and 5-4; H63, `sdspi_share.rst:68`]. The pull stays at the radio's select alone, for the time in which no clock moves.
+- **The radio's select driven high by the start as well.** A pad that the firmware drives and a driver later takes is a second kind of pad, for a time in which the clock stands still.
+- **A kind for the keyboard, with its poll in the firmware, or a table that judges the first byte of a write.** Either would keep a program from the keyboard's update. The room of an exchange already does, with nothing added.
+- **A bus named `I2C`**, the maker's own word for the two pads. Rejected by section 13's rule for a bus that reaches no contact: its range of addresses is what keeps programs from the parts that no design covers.
+- **Sending on the setting's name.** The radio's setting says 500 kHz and the rule asks 500 kHz. Rejected: the rule's figure is measured on the signal, and a library that sends on an unchecked figure sends unlawfully if the figure is short.
+- **Sending under the rule for weak senders in the same band**, which asks no bandwidth and no hopping and bounds the field at 3 m to 50 millivolts a meter [H102], about three quarters of a milliwatt radiated by the arithmetic of free space. It needs the chip's least power and the antenna's gain, both in sheets that are unread, and is an idea of tracker `lora_send_us915`.
 
 ## Risks and open questions
 
-- **The owner's:**
-  1. *Whether SMLMicro's firmware may replace the maker's on this board* (tracker `esp32_s3_replaces_delivered_software`). Recommended: yes.
-  2. *The names* of this board's entries (tracker `tdeck_names`). Recommended: those of "The pads".
-  3. *Where the board's radio is to send*, which names the region of the examples and of the test on the air, and which of the maker's two radios the board has (tracker `tdeck_radio_region`).
-- **Nothing here was seen on a board.** The first day settles which T-Deck it is, the ways into the loader, the strapping pads under RST, what a reset does to the parts, and whether the selects' pulls hold (tracker `tdeck_first_run`).
-- **The parts' data sheets are unread** but for the chip's: the radio's commands, the time that its busy line may last and its formula for the time on the air are taken from a published library, and the module's oscillator and antenna switch from the maker's use of it (tracker `tdeck_parts_unread`). The library `lora` is written only against the radio's data sheet.
-- **The regions are two**, and the European one is read in an edition of 2018. Every other country's rule is read before its row exists; the decision in force in the European Union and the first part of the standard, with the interval of a share, are read before the library is written (tracker `tdeck_parts_unread`).
-- **The keyboard's firmware may differ from the source that was read.** A board made before that source's last change answers the same reads; what else it does is seen on the board.
-- **A second board for the test on the air** is not at hand: any board with the same radio in the same band serves.
+- **The owner's:** *the names* of this board's entries (tracker `tdeck_names`). Recommended: those of "The pads".
+- **The loader may not be reached by hand without a wire at pad 46.** Then the first day stops before anything is written, and whether the board is opened is the owner's.
+- **The radio does not send** until its profile has evidence (tracker `lora_send_us915`), and a test on the air needs a second board, which is not at hand.
+- **The parts' data sheets are unread** but for the chip's and its module's: the radio's commands, the time that its busy line may last and its module's oscillator and antenna switch are taken from a published library and the maker's use of it (tracker `tdeck_parts_unread`). The library `lora` is written only against the radio's data sheet.
+- **One region.** The European Union's rows and a sender that changes its channel are not built, and what a reading of them found is kept for whoever builds them (trackers `lora_regions_not_built`, `lora_share_over_a_restart`).

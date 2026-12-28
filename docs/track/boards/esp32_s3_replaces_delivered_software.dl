@@ -9,16 +9,20 @@ item(id: :esp32_s3_replaces_delivered_software, title: "Whether SMLMicro's firmw
     and with them plan rows E1.5 and E1.10.
 
     The T-Deck, the first board (design 41). It comes with a firmware of LilyGO's at the start
-    of flash. Which one the owner's board has is seen when it is plugged in (plan E1.9): the
+    of flash. Which one the owner's board has is seen when it is plugged in (plan E1.9a): the
     maker publishes a factory firmware, an earlier test firmware and a build of a mesh radio
     program (github.com/Xinyuan-LilyGO/T-Deck at ddd0450, firmware/README.MD). The way back is
+    first the board's own copy of its whole flash, made and checked before anything is
+    written and kept on the owner's computer, private (plan E1.9a); it alone brings back the
+    version that the board came with, its settings, its identity and its files. Second is
     the maker's factory file, tdeck-sx1262-factory-20261103-0x0.bin, 16,711,680 bytes, SHA-256
     d7389eaed791ebb77648feacda0dccb59e7c649b5da6f15427b85cdee3239945, written at address 0 by
-    the ROM's loader with the command line of the maker's page; no write of flash removes that
-    loader. The board's page also says to read the board's flash out with Espressif's tool
-    and keep it before the first installation, since the published file may be another version
-    than the board's. The keyboard has a processor and a firmware of its own, which nothing of
-    ours writes.
+    the ROM's loader, which no write of flash removes; it brings back a firmware of the
+    maker's that works and none of the rest, and it leaves the last 64 KiB of the flash as
+    they are. The command line of the maker's page names a file that its repository does not
+    have. The maker's touch-repair files are never part of the way back: one of them on the
+    wrong screen ends its touch. The keyboard has a processor and a firmware of its own,
+    which nothing of ours writes, and neither way brings that or an eFuse back.
 
     The Matrix Portal S3, a later board that nobody has at hand. Its flash begins with
     Adafruit's loader, which shows a drive and takes a file dragged onto it, and holds

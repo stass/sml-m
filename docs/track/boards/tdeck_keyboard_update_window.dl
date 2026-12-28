@@ -1,21 +1,29 @@
-item(id: :tdeck_keyboard_update_window, title: "A program can replace the firmware of the T-Deck's keyboard if a key was held while the board started", severity: :medium) {
+item(id: :tdeck_keyboard_update_window, title: "Only the room of an exchange keeps a program from the update window of the T-Deck's keyboard", severity: :low) {
   tag(name: :portability).
   tag(name: :residual).
   tag(name: :security).
   body(text: """
     The T-Deck's keyboard is a second processor at I2C address 0x55. Its maker's firmware, in
     the source of 7 December 2026 (appendix C, H96, examples/Keyboard_ESP32C3), takes a new
-    firmware for itself over the bus, commands 0x20 to 0x23, checked against a digest that the
-    sender supplies, within two minutes of a start of the keyboard at which a key was held.
-    Design 41 turns the keyboard's supply on at each start of the board, and its table admits
-    the address, not the bytes sent to it. So a loaded program can replace the keyboard's
-    firmware where a key was held while the board started. The keyboard is then mended through
-    its six contacts beside the RST button, with a serial adapter and the maker's file.
-    The firmware published as a file, of June 2025, has no such command; which one the owner's
-    board has is seen on it (tdeck_first_run).
-    Left as it is: the lock is the keyboard's own, and the board's page says not to hold a key
-    while the board starts. What would close it is a kind for the keyboard with its poll in
-    the firmware, so that no program addresses 0x55, which design 41 rejects for one board's
-    part; or a table that judges the first byte of a write, which no kind has.
+    firmware for itself over the bus, commands 0x20 to 0x23, within two minutes of a start of
+    the keyboard at which a key was held. The digest that it checks is the sender's own and
+    authorizes nothing, and an update that has begun goes on after the two minutes.
+    The frame that begins one is 41 bytes in one write and is refused at any other length
+    (Keyboard_ESP32C3.ino, KB_UP_BEGIN_LEN and updateStep). An exchange of the I2C kind
+    carries at most its entry's room, 32 bytes on the Zephyr port (runtime/ports/zephyr/
+    i2c_buses.h, SMLM_ZEPHYR_I2C_ROOM), and each exchange is a write of its own. So no program
+    can begin an update, whatever was held when the board started, and no kind for the
+    keyboard or judge of the written bytes is needed.
+    Owed by plan T1.3, which closes this: a check at the build that the room of the T-Deck's
+    entry INSIDE is below 41, and the case in which a program that writes 41 bytes to 0x55 is
+    answered that its exchange is too long, with the seed of a room of 64. Until then the
+    bound is a constant that nothing names as one, and a larger room would hand every loaded
+    program the keyboard's firmware, which is mended only through the six contacts beside
+    the RST button, with a serial adapter.
+    What a program can still do: set the keys' light and the mode, which Keyboard.start sets
+    back; and, where a key was held at the keyboard's start, send a short frame that stops
+    its scan until the program ends the update or the keyboard gives it up after 30 s.
+    Not known: which firmware the owner's keyboard has, and whether the binary of June 2025
+    that the maker publishes takes an update at all (tdeck_first_run).
   """).
 }

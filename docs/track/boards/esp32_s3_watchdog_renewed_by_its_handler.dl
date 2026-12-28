@@ -16,7 +16,7 @@ item(id: :esp32_s3_watchdog_renewed_by_its_handler, title: "Zephyr's watchdog dr
     counted from the last feed to the reset. To do: the correction of the driver, offered to
     Zephyr; then on a board the three cases, a loop starved with interrupts running, a hang
     with interrupts masked and the halt, each with the time to the reset and the chip's own
-    reason for it (plan E1.9; the emulator's model records no reset by a watchdog, so E1.8
+    reason for it (plan E1.9b; the emulator's model records no reset by a watchdog, so E1.8
     shows the start decision alone). No recovery is claimed for this chip before that.
   """).
 }

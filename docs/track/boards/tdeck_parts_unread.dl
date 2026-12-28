@@ -2,13 +2,16 @@ item(id: :tdeck_parts_unread, title: "Design 41 places the T-Deck's parts by the
   tag(name: :portability).
   body(text: """
     Read for design 41: the maker's schematic, table of pins, examples and keyboard firmware
-    (appendix C, H96), the Pro's files (H97), the ESP32-S3's data sheet and manual, and two
-    texts of radio law (H98, H99). Not read, because a plain request to the publisher's page
-    gave a form or nothing:
+    (appendix C, H96), the Pro's files (H97), the ESP32-S3's data sheet and manual, the data
+    sheet of its module (H101), and three texts of radio law (H98, H99, H102). Not read,
+    because a plain request to the publisher's page gave a form or nothing:
     Semtech's data sheet of the SX1261/2: the commands, the longest time that BUSY is high,
-    the formula of a packet's time on the air, the levels of DIO1 and of the reset. Design 41
-    takes them from RadioLib 7.1.0 as the maker's repository carries it, and plan T1.6 reads
-    the data sheet before the library lora is written;
+    the formula of a packet's time on the air, the levels of DIO1 and of the reset, the power
+    at each setting. Semtech's product page links it, and a note on tests before approval in
+    the United States (AN1200.62), through a viewer that a script fills; a plain request
+    gets the viewer's frame. Design 41 takes the commands from RadioLib 7.1.0 as the maker's
+    repository carries it, plan T1.6 reads the data sheet before the library lora is
+    written, and sending waits for more (lora_send_us915);
     the data sheet of the radio's module, HPD16A: whether its oscillator is fed from DIO3 and
     at which voltage, whether DIO2 switches its antenna, and its bands;
     the trackball's sensors, AN48841B: whether the output drives both levels, which decides
@@ -19,8 +22,9 @@ item(id: :tdeck_parts_unread, title: "Design 41 places the T-Deck's parts by the
     the maker's shop pages for the T-Deck, the Plus and the Pro, so what the Plus adds beside
     its receiver, and each model's battery, are not stated;
     the first part of EN 300 220, which defines the interval of a duty cycle; the Commission's
-    decisions on these bands later than the one of 2017 that the standard's edition of 2018
-    states; and the rule of every country outside the European Union and the United States.
+    decision in force on these bands, (EU) 2025/105, which a review read and this project
+    has not pinned; and the rule of every country outside the European Union and the United
+    States (lora_regions_not_built).
     Each is fetched over HTTPS from its publisher, pinned by SHA-256 and added to appendix C
     when its row is built. A data sheet that asks for a sign-in or for terms is the owner's
     to answer.

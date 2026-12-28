@@ -6,7 +6,7 @@ item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on the T-Deck, then 
     panel, with a panel of flames as the first demo. On 27 December 2026 the owner said that
     there is no Matrix Portal S3 and that there is a LilyGO T-Deck, to be plugged in later. So
     the T-Deck is the first board (design 41; trackers tdeck_first_run, tdeck_names,
-    tdeck_radio_region, tdeck_parts_unread), and the Matrix Portal S3 with its panel and the
+    tdeck_parts_unread, lora_send_us915), and the Matrix Portal S3 with its panel and the
     flames wait for a board that nobody has at hand.
     In order: whether the runtime builds with Espressif's clang and runs under an emulator; what
     hosts the engine there (Zephyr, ESP-IDF or nothing) and how a program is loaded; a design
@@ -22,7 +22,7 @@ item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on the T-Deck, then 
     belong in internal RAM. Never done by us: an eFuse programmed, the chip put to sleep.
 
     Design 33 has the port, design 34 the panel's driver, design 41 the T-Deck, and the plan's
-    rows E1.1 to E1.13 build them; E1.1 to E1.8 need no board, E1.9, E1.10 and E1.12 are the
+    rows E1.1 to E1.13 build them; E1.1 to E1.8 need no board, E1.9a, E1.9b, E1.10 and E1.12 are the
     T-Deck's, and E1.11, E1.13 and the panel's figures of E1.12 wait for a Matrix Portal S3.
     The T-Deck's parts are the rows T1.1 to T1.7. The owner's two questions are items of their own,
     esp32_s3_replaces_delivered_software
@@ -41,7 +41,7 @@ item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on the T-Deck, then 
     one subtraction, which nothing in the tree holds until then.
   """).
   idea(name: :image_in_ram_on_the_esp32_s3, claim: "On the ESP32-S3 an image copied to internal RAM at a start runs programs measurably faster than one read in place behind the data cache, enough to pay its size in RAM; the workloads of bench/ on the board, each way, settle it (plan E1.12)", verdict: :untested, evidence: "").
-  idea(name: :rom_load_fits_the_first_hour, claim: "The loader in the ESP32-S3's ROM writes an image of 100 KB over the chip's USB in a few seconds, so that smlm run needs neither Espressif's loader for RAM nor compressed writes; the time of 10 KB and 100 KB on a board settles it (plan E1.9)", verdict: :untested, evidence: "").
+  idea(name: :rom_load_fits_the_first_hour, claim: "The loader in the ESP32-S3's ROM writes an image of 100 KB over the chip's USB in a few seconds, so that smlm run needs neither Espressif's loader for RAM nor compressed writes; the time of 10 KB and 100 KB on a board settles it (plan E1.9b)", verdict: :untested, evidence: "").
   idea(name: :panel_list_costs_the_interpreter_little, claim: "The looping DMA list of the panel, some 20 MB a second read from internal RAM, slows the interpreter by a few percent at most; bench/ on the board with the panel on and off settles it (plan E1.12)", verdict: :untested, evidence: "").
   idea(name: :frame_copy_fits_a_handler, claim: "Copying a frame of 16,896 bytes in the panel driver's handler after a show takes well under a millisecond and delays nothing that the console or the stop bound rests on; its time on the board settles it, and a second DMA transfer is the remedy if not (plan E1.12)", verdict: :untested, evidence: "").
   idea(name: :runtime_on_xtensa_clang, claim: "Espressif's clang builds the runtime for the ESP32-S3 without a change to runtime/src, and programs with messages, timers and collections run under an emulator of the chip as they do on a host", verdict: :confirmed, evidence: "Espressif's clang 22.1.4 and its QEMU 9.2.2-20261109, 26 December 2026: runtime/src unchanged; the switch and the computed goto strategy pass the tests of the engine, faults, the host loop and posting, the shared app test (messages, timers, collections, spawned processes) and five scripted schedules with traces as on a host. It needed the runtime's own square roots and a flag that inlines the opcode lookup, which the generator now does. An emulator, not a chip").

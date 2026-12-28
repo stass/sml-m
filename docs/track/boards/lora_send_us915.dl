@@ -1,0 +1,31 @@
+item(id: :lora_send_us915, title: "The library lora does not send in us915 until its signal has evidence under the rule", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    The owner's radio is for the United States (27 December 2026). Design 41's library lora
+    listens on one channel of us915 and has no function that sends.
+    The way without hopping is 47 CFR 15.247 (a)(2) (appendix C, H99): a bandwidth of at
+    least 500 kHz measured 6 dB down, at most 1 W at the antenna's socket, at most 8 dBm in
+    any 3 kHz, 20 dB down in any 100 kHz outside the band, and an antenna of at most 6 dBi.
+    The profile: one channel in the middle of the band, the radio's setting of 500 kHz, and
+    at most 8 dBm at the chip's output, which keeps the density whatever the spectrum's
+    shape. What has no evidence is the measured bandwidth of that setting's signal: the
+    setting's name is no measurement, and the radio's data sheet is unread
+    (tdeck_parts_unread).
+    Send opens with one of three: the chip maker's published measurement of the signal (its
+    product page lists a note on tests before approval in the United States, AN1200.62,
+    behind the same viewer as the data sheet); the test report of the board's or the
+    module's own approval, for this setting; or a measurement on the owner's board with a
+    receiver that shows a spectrum.
+    With send come: the data sheet read for the power at each setting and its tolerance; the
+    module and the antenna known to be for this band (tdeck_first_run); a bound on the wait
+    for a packet's end that does not rest on the busy line, since a radio can take the
+    command and never report the end; an example with one sender and one hearer, and then
+    the other way, since two senders with one period send together for good; and the test on
+    the air with a second board (plan T1.7), which is not at hand. The signal's strength at
+    a second board shows neither frequency, width, power nor density.
+    A program that uses Spi itself can make the radio send whatever the library offers, a
+    carrier without end included, and a radio that sends goes on when its program ends.
+    Design 41 states that as the kind's raw access.
+  """).
+  idea(name: :us915_weak_sender_rule, claim: "The T-Deck can send lawfully in 902 to 928 MHz under 47 CFR 15.249 (appendix C, H102), which asks no bandwidth and no hopping and bounds the field to 50 mV/m at 3 m, about 0.75 mW radiated in free space, because the SX1262's least output through the board's antenna stays below that; the radio's data sheet and the antenna's sheet, read, settle the arithmetic, and a measurement of the field settles the board", verdict: :untested, evidence: "").
+}

@@ -7,7 +7,7 @@ item(id: :esp32_s3_rom_doubles, title: "The ESP32-S3's arithmetic on doubles com
     Design 33 holds the vectors to the ROM. In the emulator, whose ROM is the chip's of
     revision 0, they pass through its routines on the firmware as linked (the Zephyr port's
     case float, which writes the ROM's revision into its record). Left: the same run on the
-    board, whose ROM may be of another revision (plan E1.9).
+    board, whose ROM may be of another revision (plan E1.9b).
 
     The same routines have frames of their own that the linked firmware does not hold, so
     the stack's bound reads them from the ROM's image, and a routine that it cannot count

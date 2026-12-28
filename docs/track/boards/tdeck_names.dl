@@ -6,7 +6,8 @@ item(id: :tdeck_names, title: "The names of the T-Deck's entries in a project fi
     of pins has names such as BOARD_TBOX_G02 and RADIO_DIO1_PIN. Design 41 proposes, in "The
     pads":
     TRACKBALL_UP, TRACKBALL_DOWN, TRACKBALL_LEFT, TRACKBALL_RIGHT and TRACKBALL_PRESS, inputs;
-    BATTERY, an analog input that reads half of the cell's voltage;
+    BATTERY, an analog input that reads half of the board's supply behind its switch: the
+    cell's voltage on the cell alone, the USB supply less a diode's drop with a cable;
     INSIDE, the I2C bus that joins the keyboard, the touch panel and the microphones'
     converter and reaches no contact, admitting the keyboard's address 0x55 alone;
     SPI, the bus of the radio, the screen and the card, as on every board;

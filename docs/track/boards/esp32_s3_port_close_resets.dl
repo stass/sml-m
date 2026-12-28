@@ -18,7 +18,7 @@ item(id: :esp32_s3_port_close_resets, title: "What the ESP32-S3's USB serial por
     reported. The evidence of a start then has to outlive the port, by one of the two ideas
     below, and the choice is a change of design 28.
   """).
-  idea(name: :port_stays_through_the_lines_reset, claim: "On macOS, Linux and FreeBSD the open serial port of the ESP32-S3's own USB device stays usable through a reset by its control lines, and hands over the firmware's first report behind the loader's last answer; a hundred loads on each system settle it (plan E1.9)", verdict: :untested, evidence: "").
+  idea(name: :port_stays_through_the_lines_reset, claim: "On macOS, Linux and FreeBSD the open serial port of the ESP32-S3's own USB device stays usable through a reset by its control lines, and hands over the firmware's first report behind the loader's last answer; a hundred loads on each system settle it (plan E1.9b)", verdict: :untested, evidence: "").
   idea(name: :load_number_in_the_header, claim: "A number that smlm draws for each load, written into the slot's header and repeated in the firmware's report, proves a start on a port that came back, and no program can know it; it costs a field in every chip's header and a line in every report. Needed only if a system drops the port", verdict: :untested, evidence: "").
   idea(name: :usb_serial_number_names_the_chip, claim: "The chip's USB device states a serial number of its own to the host, the same in the ROM's loader and under the firmware, so a port that came back can be tied to the chip that was written without a change of the header; the board's descriptor read on each system settles it. Not read from a pinned source", verdict: :untested, evidence: "").
 }

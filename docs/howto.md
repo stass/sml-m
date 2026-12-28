@@ -4823,12 +4823,15 @@ Run from repo root.
 * Size report of the runtime: `make runtime-sizes BUILD=DIR` = `tools/size/archives.rb`: bytes of each archive by
   port + strategy, w/ the interpreter's part, of the device builds configured in DIR (`runtime_archives.txt`,
   written by `link_check.cmake`), each brought up to date first; a port not configured there is named so.
-* T-Deck (first ESP32-S3 board; design 41; no code yet, plan E1.9-E1.10 + T1): facts from the maker's
-  repo at the commit of appendix C H96 (schematic = one PDF sheet, render w/ `pdftoppm -r 400` in tiles;
-  pins `examples/UnitTest/utilities.h`; keyboard protocol `examples/Keyboard_ESP32C3`). Traps: BOOT =
-  trackball press; pad 10 switches the parts' supply (firmware turns it on, no table entry); pads 45
-  (radio DIO1) + 46 (keyboard line) are strapping pads read at RST, not at the lines' reset; the three
-  SPI selects (9, 12, 39) need the pad's pull from the start; a Pro is another board.
+* T-Deck (first ESP32-S3 board; design 41; no code yet, plan E1.9a/b, E1.10 + T1): facts from the maker's
+  repo at the commit of appendix C H96 (schematic = one PDF sheet; find a net w/ `pdftotext -bbox`, then
+  crop w/ `pdftoppm -r 600 -x -y -W -H`; pins `examples/UnitTest/utilities.h`; keyboard protocol
+  `examples/Keyboard_ESP32C3`). Traps: BOOT = trackball press; pad 10 is one input of the parts' supply
+  switch, net `TP_EN` another (supply can be up before firmware); pad 46 (keyboard line, 4.7k to the
+  parts' supply) read high at RST or switch-on = no USB loader, the lines' reset does not read it; no
+  select of the SPI bus has a resistor: start drives 12 + 39 high, only the radio (9) has an entry; card
+  socket empty; I2C room must stay < 41 bytes (keyboard's update frame); `lora` listens, never sends;
+  first day reads + copies the flash before any write; a Pro is another board.
 * ESP32-S3 (no board): `make fetch-esp32s3 BUILD=DIR` once (Zephyr v4.5.1 +
   `hal_espressif`, Espressif's GCC, clang, QEMU, esptool; 0.75 GB to download, 4 GB
   unpacked; set `ESP32S3` of `tools/zephyr/inputs.rb`), then `make zephyr-esp32s3
