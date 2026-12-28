@@ -105,14 +105,13 @@ target_link_libraries(smlm_watch_lines PRIVATE smlm_banglejs2_slot)
 # the other boards', of the same names.
 smlm_zephyr_m4f_ready(banglejs2_ready banglejs2 32 "Bangle.js 2" smlm_banglejs2_slot
     ${smlm_zephyr}/pins.c ${smlm_zephyr}/pwm.c ${smlm_zephyr}/analog.c
-    ${smlm_zephyr}/temperature.c ${smlm_zephyr}/banglejs2/board.c
+    ${smlm_zephyr}/banglejs2/board.c
     ${smlm_zephyr}/ram_start.c ${smlm_zephyr}/app_image.c
     ${smlm_zephyr}/hand.c ${smlm_zephyr}/radio_console.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/pwm_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/analog_driver.c
-    ${PROJECT_SOURCE_DIR}/ports/pins/temperature_driver.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 smlm_zephyr_with_bluetooth(smlm_zephyr_banglejs2_ready)
 target_include_directories(smlm_zephyr_banglejs2_ready BEFORE PRIVATE

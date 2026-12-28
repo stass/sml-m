@@ -90,7 +90,7 @@ motor_reset(void *state, uint32_t end)
 #define	LEVEL_ENTRY(id, printed, pin, begin, ended)			\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output],	\
 	    .calls = smlm_pin_calls, .reset = (ended),			\
-	    .state = &smlm_pin_ends[SMLM_PIN_CHECKED(pin)],		\
+	    .state = SMLM_NUMBER_STATE(SMLM_PIN_CHECKED(pin)),		\
 	    .configure = (begin), .name = (printed), .ends = level_off,	\
 	    .end_count = SMLM_PIN_COUNT(level_off),			\
 	    .unit = SMLM_PIN_UNIT_##id, .places = 1 },
@@ -102,7 +102,7 @@ motor_reset(void *state, uint32_t end)
 #define	WAVE_ENTRY(id, printed, pad)					\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Pwm_output],	\
 	    .calls = smlm_pwm_calls, .reset = smlm_pwm_reset,		\
-	    .state = &smlm_pwm_ends[SMLM_PIN_CHECKED(pad)],		\
+	    .state = SMLM_NUMBER_STATE(SMLM_PIN_CHECKED(pad)),		\
 	    .configure = smlm_pwm_configure, .name = (printed),		\
 	    .ends = wave_off, .end_count = SMLM_PIN_COUNT(wave_off),	\
 	    .unit = SMLM_PWM_UNIT_##id, .places = 1 },
@@ -140,7 +140,7 @@ static const smlm_device_t devices[] = {
 	LIGHTS(WAVE_ENTRY)
 	INPUTS(PULLED_UP_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
-	SMLM_TEMPERATURE_ENTRY(THERMOMETER)
+	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };
 
