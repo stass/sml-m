@@ -8,8 +8,8 @@
 analog           0  board_*.c:smlm_analog_full_scale
 analog           0  analog.c
 analog           0  analog_driver.c
-color_leds      44  board_pico.c
-color_leds      88  board_*.c
+color_leds      44  board_pico.c:*_generator*
+color_leds      88  board_*.c:*_generator*
 color_leds       8  color_led.c
 i2c            108  i2c.c
 i2c              0  i2c_driver.c
@@ -20,6 +20,7 @@ pwm             32  pwm.c
 pwm              0  pwm_driver.c
 serial           0  serial.c
 serial          96  uart.c
+spi              0  board_*.c:smlm_rp2_spi_pads
 spi             44  spi.c
 spi              0  spi_driver.c
 

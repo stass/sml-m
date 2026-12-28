@@ -1642,6 +1642,24 @@ target_include_directories(smlm_rp2_uart_on_host PUBLIC
     ${PROJECT_SOURCE_DIR}/ports/serial ${PROJECT_SOURCE_DIR}/ports/cortex-m0plus)
 target_link_libraries(smlm_rp2_uart_on_host PUBLIC smlm_bus smlm_kinds
     smlm_run_lines)
+# And one with an SPI bus the driver of that, over its model and the wire.
+add_library(smlm_rp2_spi_on_host STATIC
+    ${PROJECT_SOURCE_DIR}/ports/rp2/spi.c
+    ${PROJECT_SOURCE_DIR}/ports/rp2/spi_model.c spi_wire.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+target_compile_options(smlm_rp2_spi_on_host PRIVATE
+    -include ${PROJECT_SOURCE_DIR}/ports/rp2/spi_model.h)
+# The other models have these by the same names, and a test its pins.
+foreach(shared IN ITEMS smlm_rp2_now_us save_and_disable_interrupts
+    restore_interrupts smlm_rp2_doorbell_ring smlm_pin_drive smlm_pin_release)
+	target_compile_definitions(smlm_rp2_spi_on_host PRIVATE
+	    ${shared}=spi_model_${shared})
+endforeach()
+target_include_directories(smlm_rp2_spi_on_host PUBLIC
+    ${PROJECT_SOURCE_DIR}/ports/rp2 ${PROJECT_SOURCE_DIR}/ports/rp2/rp2040
+    ${PROJECT_SOURCE_DIR}/ports/pins ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(smlm_rp2_spi_on_host PUBLIC smlm_bus smlm_kinds
+    smlm_run_lines)
 function(smlm_rp2_on_host name table)
 	if(table MATCHES "^rp2/")
 		target_sources(${name} PRIVATE color_led_script.c
@@ -1654,7 +1672,7 @@ function(smlm_rp2_on_host name table)
 		    ${PROJECT_SOURCE_DIR}/ports/rp2
 		    ${PROJECT_SOURCE_DIR}/ports/rp2/${chip})
 		target_link_libraries(${name} PRIVATE smlm_rp2_i2c_on_host
-		    smlm_rp2_uart_on_host)
+		    smlm_rp2_uart_on_host smlm_rp2_spi_on_host)
 	endif()
 endfunction()
 # What the desk's table has for what is no pin: a fake, and a board's own code for

@@ -4428,6 +4428,9 @@ Run from repo root.
   firmwares `rp2040_spi_bus` (no wire: samples the pads by a state machine), `rp2040_spi_wire` (GP19 to GP16),
   `rp2040_seed_turn_never_reports`. The driver sends zeros while it reads, so a loop or a wire shows
   zeros and an open in pad ones. A source that several kinds link (`bus.c`) is `firmware`'s in `driver_data.txt`.
+  A controller's driver that a `board_*.c` names (I2C, UART, SPI) = also a host library of it + its model, linked by
+  `smlm_rp2_on_host` (`runtime/test/CMakeLists.txt`): else the host tests of that table do not link. Such a test
+  that attaches a part resets the model first (`spi_model_reset`).
 * **I2C on RP2040 and RP2350** (design 23 "Devices", 35 "The boards' tables"): controller `ports/rp2/i2c.c` (one bus per firmware),
   registers behind `i2c_block.h`, the same on both chips but for the lines' numbers; `i2c_model.{h,c}` = the block on a host (same include guard, forced in w/ `-include`), so
   `rp2_i2c_bus` runs the kind's conformance cases; seeds `SMLM_RP2_SEED_*`. Pairs of pads: `i2c_pads.h` +
@@ -5525,7 +5528,8 @@ Run from repo root.
   made in a linker script). A room for one device belongs in the program's arena; else edit the line in
   `ports/rp2/CHIP/driver_data.txt` or `ports/zephyr/driver_data/BOARD.txt`. A kind left
   out: `rp2040_ready_without_KIND` (`rp2/board_without.c`; a new kind: its rows there + its
-  name in `smlm_rp2_figures_without`). Seed `rp2040_ready_seed_static_room`. By hand:
+  name in `smlm_rp2_figures_without`; a constant of a `board_*.c` that its driver reads: a line
+  `board_*.c:NAME` of its kind). Seed `rp2040_ready_seed_static_room`. By hand:
   `ninja rp2040_ready_memory`. The code column is not held.
 * KB2040 runner (`tools/board/rp2040.rb`, one run; macOS): `make board
   RP2040_CONFIG=FILE BUILD=DIR ...` = `check-rp2040`, then
