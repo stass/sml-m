@@ -432,6 +432,8 @@ board_judge(const board_t *b, const smlm_slot_report_t *report)
 	if (memcmp(report->digest, b->digest, sizeof(b->digest)) != 0)
 		return (BOARD_OTHER_PROGRAM);
 #endif
+	if (report->failed)
+		return (BOARD_FAILED);
 	if (report->load == SMLM_SLOT_LINE_KIND_DAMAGED)
 		return (BOARD_DAMAGED);
 	if (report->load == SMLM_SLOT_LINE_KIND_REFUSED)

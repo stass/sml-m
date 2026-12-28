@@ -182,6 +182,7 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 	case BOARD_NO_PROGRAM:
 	case BOARD_UNREADABLE_SLOT:
 	case BOARD_OTHER_PROGRAM:
+	case BOARD_FAILED:
 	case BOARD_DAMAGED:
 	case BOARD_REFUSED:
 	case BOARD_PROGRAM_ENDED:

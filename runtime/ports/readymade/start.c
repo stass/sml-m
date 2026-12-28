@@ -9,18 +9,38 @@
 
 static_assert(SMLM_SHA256_BYTES == SMLM_SLOT_HEADER_DIGEST_SIZE);
 
+/* As smlm_ready_look, and of a present slot its program too. */
+static smlm_ready_start_t
+look(const uint8_t *unit, size_t unit_bytes, uint32_t capacity,
+    smlm_slot_program_t *program)
+{
+	smlm_ready_start_t start = { .image = { .bytes = NULL } };
+
+	start.slot = smlm_slot_read_header(unit, unit_bytes, capacity, program);
+	if (start.slot == SMLM_SLOT_SLOT_STATE_PRESENT)
+		__builtin_memcpy(start.digest, program->digest,
+		    sizeof(start.digest));
+	return (start);
+}
+
+smlm_ready_start_t
+smlm_ready_look(const uint8_t *unit, size_t unit_bytes, uint32_t capacity)
+{
+	smlm_slot_program_t program;
+
+	return (look(unit, unit_bytes, capacity, &program));
+}
+
 smlm_ready_start_t
 smlm_ready_start(const uint8_t *unit, size_t unit_bytes, const uint8_t *image,
     uint32_t capacity)
 {
-	smlm_ready_start_t start = { .image = { .bytes = NULL } };
 	uint8_t digest[SMLM_SHA256_BYTES];
 	smlm_slot_program_t program;
+	smlm_ready_start_t start = look(unit, unit_bytes, capacity, &program);
 
-	start.slot = smlm_slot_read_header(unit, unit_bytes, capacity, &program);
 	if (start.slot != SMLM_SLOT_SLOT_STATE_PRESENT)
 		return (start);
-	__builtin_memcpy(start.digest, program.digest, sizeof(start.digest));
 	smlm_sha256(image, program.length, digest);
 #ifndef SMLM_READYMADE_SEED_DIGEST
 	/* Seeded fault: without this, bytes that nobody meant are a program. */

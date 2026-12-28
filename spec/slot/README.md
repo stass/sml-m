@@ -24,6 +24,7 @@ The program is `slot.dl`, and `loader.dl` over it for the serial port, whose cas
 | `line_kind`, `field_of`, `line_field`, `longest` | The lines, their fields in order, and the longest line of each kind | "What the firmware says" |
 | `of_radio`, `opens_radio` | The lines of a firmware with a radio, and the two of them that may come first | "What the firmware says"; design 31, "The firmware's part" |
 | `opening`, `closing`, `state_line`, `follow`, `line_order`, `repeated`; `taken_whole` | The order of a report's lines, and what bounds a line that repeats; whether a case's report is whole | "What the firmware says", "At power on" |
+| The kind `failed` | What stands behind the slot's state in a start that follows the firmware's own failure and loads no program, whatever the slot holds | Design 33, "The watchdogs" |
 | `unread_line` | The line that stands in place of the slot's state where the board's flash is smaller than the firmware needs, and nothing of the slot is read | Design 33, "The slot and the ROM's loader" |
 
 | Rule | What it refuses |

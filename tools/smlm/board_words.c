@@ -450,6 +450,11 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		fputs("The board holds another program than the one written. "
 		    "Run it again.\n", to);
 		return;
+	case BOARD_FAILED:
+		fputs("SMLMicro itself failed on this board: please report it. The "
+		    "board holds the program and did not start it. Run it "
+		    "again.\n", to);
+		return;
 	case BOARD_DAMAGED:
 		fputs("The program on the board is damaged. Run it again.\n",
 		    to);

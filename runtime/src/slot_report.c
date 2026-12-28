@@ -397,6 +397,9 @@ state_line(smlm_slot_report_t *report, const line_t *line)
 		read_digest(&values[SMLM_SLOT_LINE_FIELD_PRESENT_DIGEST],
 		    report->digest);
 		return (true);
+	case SMLM_SLOT_LINE_KIND_FAILED:
+		report->failed = true;
+		return (true);
 	case SMLM_SLOT_LINE_KIND_DAMAGED:
 		report->load = line->kind;
 		return (true);

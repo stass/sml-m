@@ -60,6 +60,18 @@ struct smlm_ready_state {
 	smlm_ready_radio_t	radio;
 };
 
+/*
+ * Why a start has no program whatever the slot holds.  unfit: the slot does not lie
+ * within the board's flash, and nothing of it was read.  failed: the firmware itself
+ * failed in the start before, and of the slot its header alone was read.
+ */
+typedef struct smlm_ready_withheld smlm_ready_withheld_t;
+
+struct smlm_ready_withheld {
+	bool	unfit;
+	bool	failed;
+};
+
 /* The process whose lines are being made, of one moment. */
 typedef struct smlm_ready_process smlm_ready_process_t;
 
@@ -88,6 +100,7 @@ struct smlm_ready_told {
  * place.  The tables are the engine's.  engine is null unless its app was admitted.
  * look_at_radio is null for a firmware without a radio.
  * opening is the opening of the console that is served, 0 while it is closed.
+ * withheld says why this start has no program whatever the slot holds.
  * While telling, last is the kind of the report's last line, index how many
  * processes or entries of the board's table are behind it and names how many of
  * those were named; process the last of the processes and callers how many of
@@ -105,6 +118,7 @@ struct smlm_ready_report {
 	uint64_t		 again;		/* no report of a change before */
 	uint64_t		 pause;		/* ticks between two of them */
 	uint32_t		 opening;
+	smlm_ready_withheld_t	 withheld;
 	bool			 telling;
 	smlm_slot_line_kind_t	 last;
 	uint32_t		 index;
@@ -127,6 +141,10 @@ void	smlm_ready_report_begin(smlm_ready_report_t *r, const char *identity,
     const smlm_config_t *config, uint64_t pause,
     const smlm_ready_start_t *start, const smlm_engine_t *engine,
     smlm_err err);
+
+/* Has the reports of a start without a program say why; between begin and the first. */
+void	smlm_ready_report_withheld(smlm_ready_report_t *r,
+	    smlm_ready_withheld_t why);
 
 /* Has the reports say of a radio what look answers, before the first of them. */
 void	smlm_ready_report_radio(smlm_ready_report_t *r,

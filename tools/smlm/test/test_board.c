@@ -1627,6 +1627,10 @@ test_reports(smlm_unit_t *unit)
 		{ IDENTITY "foreign\nend\n", BOARD_UNREADABLE_SLOT,
 		    "The board holds no program that this SMLMicro can read. "
 		    "Run it again.\n" },
+		{ IDENTITY "present @\nfailed\nend\n", BOARD_FAILED,
+		    "SMLMicro itself failed on this board: please report it. The "
+		    "board holds the program and did not start it. Run it "
+		    "again.\n" },
 		{ IDENTITY "present @\ndamaged\nend\n", BOARD_DAMAGED,
 		    "The program on the board is damaged. Run it again.\n" },
 		{ IDENTITY "present 00000000000000000000000000000000"

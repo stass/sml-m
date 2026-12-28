@@ -369,3 +369,29 @@ said(report: :too_small_and_present, at: 2, kind: :unfit).
 said(report: :too_small_and_present, at: 3, kind: :present).
 said(report: :too_small_and_present, at: 4, kind: :app).
 said(report: :too_small_and_present, at: 5, kind: :close).
+
+report(id: :failed_with_a_program, whole: 1).
+said(report: :failed_with_a_program, at: 1, kind: :identity).
+said(report: :failed_with_a_program, at: 2, kind: :present).
+said(report: :failed_with_a_program, at: 3, kind: :failed).
+said(report: :failed_with_a_program, at: 4, kind: :close).
+
+report(id: :failed_without_a_program, whole: 1).
+said(report: :failed_without_a_program, at: 1, kind: :identity).
+said(report: :failed_without_a_program, at: 2, kind: :none).
+said(report: :failed_without_a_program, at: 3, kind: :failed).
+said(report: :failed_without_a_program, at: 4, kind: :close).
+
+# Such a start loads nothing.
+report(id: :failed_and_runs, whole: 0).
+said(report: :failed_and_runs, at: 1, kind: :identity).
+said(report: :failed_and_runs, at: 2, kind: :present).
+said(report: :failed_and_runs, at: 3, kind: :failed).
+said(report: :failed_and_runs, at: 4, kind: :app).
+said(report: :failed_and_runs, at: 5, kind: :close).
+
+report(id: :failed_with_bytes_of_another, whole: 1).
+said(report: :failed_with_bytes_of_another, at: 1, kind: :identity).
+said(report: :failed_with_bytes_of_another, at: 2, kind: :foreign).
+said(report: :failed_with_bytes_of_another, at: 3, kind: :failed).
+said(report: :failed_with_bytes_of_another, at: 4, kind: :close).

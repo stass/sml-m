@@ -253,6 +253,18 @@ test_report_values(smlm_unit_t *unit)
 	    SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, report->slot, 0);
 	SMLM_CHECK(unit, !reads_whole(IDENTITY "unfit\nnone\nend\n"));
+	/* A start behind a failure of the firmware's says so of whatever the slot holds. */
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "failed\nend\n"),
+	    SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK(unit, report->failed && report->load == 0 &&
+	    report->slot == SMLM_SLOT_SLOT_STATE_PRESENT);
+	SMLM_CHECK_EQ(unit, read_report(&reader, IDENTITY "none\nfailed\nend\n"),
+	    SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK(unit, report->failed);
+	SMLM_CHECK_EQ(unit, read_report(&reader, IDENTITY "foreign\nfailed\nend\n"),
+	    SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK(unit, report->failed);
+	SMLM_CHECK(unit, !reads_whole(PRESENT "failed\napp running 00000000\nend\n"));
 	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT "damaged\nend\n"),
 	    SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK_EQ(unit, report->slot, SMLM_SLOT_SLOT_STATE_PRESENT);

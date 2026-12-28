@@ -309,6 +309,7 @@ typedef enum board_end {
 	BOARD_NO_PROGRAM,
 	BOARD_UNREADABLE_SLOT,
 	BOARD_OTHER_PROGRAM,	/* the digest is not the image's */
+	BOARD_FAILED,		/* SMLMicro failed there, and starts no program */
 	BOARD_DAMAGED,
 	BOARD_REFUSED,		/* report has the rule */
 	BOARD_NOT_STARTED,	/* admitted, and not said to run */

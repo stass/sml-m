@@ -362,10 +362,19 @@ after_process(smlm_ready_report_t *r)
 	return (process_line(r));
 }
 
-/* What became of a present slot's image. */
-static void
-outcome_line(smlm_ready_report_t *r)
+/*
+ * What follows the slot's state: that this start has no program because the one before
+ * failed, or what became of a present slot's image.
+ */
+static bool
+after_slot(smlm_ready_report_t *r)
 {
+	if (r->withheld.failed) {
+		plain_line(r, SMLM_SLOT_LINE_KIND_FAILED);
+		return (true);
+	}
+	if (r->last != SMLM_SLOT_LINE_KIND_PRESENT)
+		return (false);
 	begin(r, r->state.load);
 	if (r->state.load == SMLM_SLOT_LINE_KIND_REFUSED) {
 		add_name(r, r->state.rule);
@@ -373,12 +382,16 @@ outcome_line(smlm_ready_report_t *r)
 		add_name(r, app_word(r->state.app.state));
 		add_word(r, r->state.app.given_heap_bytes);
 	}
+	return (true);
 }
 
+/* The slot's state, or that its place is past the end of the board's flash. */
 static void
 slot_line(smlm_ready_report_t *r)
 {
-	if (r->state.slot == SMLM_SLOT_SLOT_STATE_NONE) {
+	if (r->withheld.unfit) {
+		plain_line(r, SMLM_SLOT_LINE_KIND_UNFIT);
+	} else if (r->state.slot == SMLM_SLOT_SLOT_STATE_NONE) {
 		plain_line(r, SMLM_SLOT_LINE_KIND_NONE);
 	} else if (r->state.slot == SMLM_SLOT_SLOT_STATE_FOREIGN) {
 		plain_line(r, SMLM_SLOT_LINE_KIND_FOREIGN);
@@ -401,9 +414,10 @@ line_after(smlm_ready_report_t *r)
 	case SMLM_SLOT_LINE_KIND_IDENTITY:
 		slot_line(r);
 		return (true);
+	case SMLM_SLOT_LINE_KIND_NONE:
+	case SMLM_SLOT_LINE_KIND_FOREIGN:
 	case SMLM_SLOT_LINE_KIND_PRESENT:
-		outcome_line(r);
-		return (true);
+		return (after_slot(r));
 	case SMLM_SLOT_LINE_KIND_REFUSED:
 		if (r->state.refusal.rule == SMLM_RULE_NONE)
 			return (false);
@@ -421,9 +435,8 @@ line_after(smlm_ready_report_t *r)
 		return (after_fault(r));
 	case SMLM_SLOT_LINE_KIND_PROCESS:
 		return (after_process(r));
-	case SMLM_SLOT_LINE_KIND_NONE:
-	case SMLM_SLOT_LINE_KIND_FOREIGN:
 	case SMLM_SLOT_LINE_KIND_UNFIT:
+	case SMLM_SLOT_LINE_KIND_FAILED:
 	case SMLM_SLOT_LINE_KIND_DAMAGED:
 	case SMLM_SLOT_LINE_KIND_HOLDER:
 	case SMLM_SLOT_LINE_KIND_RESERVED:
@@ -553,6 +566,12 @@ void
 smlm_ready_report_radio(smlm_ready_report_t *r, smlm_ready_look_at_radio_t *look)
 {
 	r->look_at_radio = look;
+}
+
+void
+smlm_ready_report_withheld(smlm_ready_report_t *r, smlm_ready_withheld_t why)
+{
+	r->withheld = why;
 }
 
 void

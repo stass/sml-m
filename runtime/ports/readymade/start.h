@@ -35,6 +35,13 @@ struct smlm_ready_start {
 };
 
 /*
+ * What the slot holds by its first erase unit alone: the state and the digest, and no
+ * image.
+ */
+smlm_ready_start_t	smlm_ready_look(const uint8_t *unit,
+    size_t unit_bytes, uint32_t capacity);
+
+/*
  * Decides from the unit_bytes bytes of the slot's first erase unit and the
  * capacity bytes at image, which hold the image; reads those of the image alone,
  * and none without a header that is whole and within the capacity.

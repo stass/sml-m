@@ -101,6 +101,7 @@ struct smlm_slot_report {
 	uint32_t		number;
 	smlm_slot_slot_state_t	slot;
 	uint8_t			digest[SMLM_SLOT_HEADER_DIGEST_SIZE];
+	bool			failed;
 	smlm_slot_line_kind_t	load;
 	smlm_slot_text_t	rule;
 	bool			has_need;

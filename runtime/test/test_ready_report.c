@@ -236,6 +236,32 @@ test_no_program(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says(&r, PRESENT "damaged\nend\n"));
 }
 
+/* A start that reads nothing of the slot, and those behind a failure of the firmware. */
+static void
+test_no_start(smlm_unit_t *unit)
+{
+	const smlm_ready_withheld_t unfit = { .unfit = true };
+	const smlm_ready_withheld_t failed = { .failed = true };
+	smlm_ready_start_t start = { 0 };
+	smlm_ready_report_t r;
+
+	begin(&r, &start, NULL, SMLM_OK);
+	smlm_ready_report_withheld(&r, unfit);
+	SMLM_CHECK(unit, says(&r, "\n" IDENTITY "unfit\nend\n"));
+	start = found(SMLM_SLOT_SLOT_STATE_NONE, false);
+	begin(&r, &start, NULL, SMLM_OK);
+	smlm_ready_report_withheld(&r, failed);
+	SMLM_CHECK(unit, says(&r, "\n" IDENTITY "none\nfailed\nend\n"));
+	start.slot = SMLM_SLOT_SLOT_STATE_FOREIGN;
+	begin(&r, &start, NULL, SMLM_OK);
+	smlm_ready_report_withheld(&r, failed);
+	SMLM_CHECK(unit, says(&r, "\n" IDENTITY "foreign\nfailed\nend\n"));
+	start = found(SMLM_SLOT_SLOT_STATE_PRESENT, false);
+	begin(&r, &start, NULL, SMLM_OK);
+	smlm_ready_report_withheld(&r, failed);
+	SMLM_CHECK(unit, says(&r, PRESENT "failed\nend\n"));
+}
+
 /*
  * The refusals: by a code alone, of a need nothing binds, of a device in use by
  * the program itself and by the firmware.  A name of the image's stands in each
@@ -600,6 +626,7 @@ test_opening(smlm_unit_t *unit)
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_radio),
 	SMLM_UNIT_CASE(test_no_program),
+	SMLM_UNIT_CASE(test_no_start),
 	SMLM_UNIT_CASE(test_refused),
 	SMLM_UNIT_CASE(test_every_rule),
 	SMLM_UNIT_CASE(test_names),

@@ -149,6 +149,8 @@ put_present(writer_t *w, const smlm_slot_report_t *report)
 	for (size_t i = 0; i < sizeof(report->digest); i++)
 		put(w, "%02x", report->digest[i]);
 	put(w, "\n");
+	if (report->failed)
+		return;
 	if (report->load == SMLM_SLOT_LINE_KIND_DAMAGED)
 		put(w, "damaged\n");
 	else if (report->load == SMLM_SLOT_LINE_KIND_REFUSED)
@@ -197,6 +199,8 @@ smlm_fuzz_slot_write(const smlm_slot_report_t *report,
 		put(&w, "unfit\n");
 	else
 		put_present(&w, report);
+	if (report->failed)
+		put(&w, "failed\n");
 	/* No line but more says that slots were left out, and never of none. */
 	if (report->left_out != 0)
 		put(&w, "more %08" PRIx32 "\n", report->left_out);

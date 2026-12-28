@@ -310,6 +310,8 @@ line_kind(name: :outstanding, tag: "outstanding").  # the radio has not taken th
 line_kind(name: :close, tag: "end").
 # In place of the slot's state, which is not read then:
 line_kind(name: :unfit, tag: "unfit").  # the board's flash is smaller than this firmware needs
+# Behind the slot's state, in place of what became of the program:
+line_kind(name: :failed, tag: "failed").  # the firmware itself failed before this start, which loads no program
 
 relation field_of(kind: line_kind, position: 1..8, name: symbol, form: form)
   lone per (kind, position), lone per (kind, name).
@@ -448,6 +450,10 @@ follow(from: :identity, to: :unfit).
 follow(from: :unfit, to: :close).
 follow(from: :none, to: :close).
 follow(from: :foreign, to: :close).
+follow(from: :none, to: :failed).
+follow(from: :foreign, to: :failed).
+follow(from: :present, to: :failed).
+follow(from: :failed, to: :close).
 follow(from: :present, to: :damaged).
 follow(from: :present, to: :refused).
 follow(from: :present, to: :app).
