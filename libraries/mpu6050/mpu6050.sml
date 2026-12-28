@@ -1,5 +1,6 @@
 (* Mpu6050: the motion sensor of that name, on an I2C bus.  Its address is 0x68, or 0x69
-   where its pad AD0 is high. *)
+   where its pad AD0 is high.  A board that is sold under that name may bear a relative,
+   and those that tell acceleration as it does serve as well. *)
 structure Mpu6050 :> sig
   (* A sensor that was started. *)
   type sensor
@@ -27,6 +28,15 @@ end = struct
   (* A reset puts every register at its default, whatever an earlier program left there:
      the range is 2 g each way, and the sensor sleeps. *)
   val identity = 0wx75 : u8
+
+  (* The MPU-6050 and its relatives with the same registers and scale of acceleration:
+     MPU-6500, MPU-9250, MPU-9255, MPU-6515 and ICM-20689. *)
+  fun known (who : u8) =
+    case who of
+      0wx68 => true | 0wx70 => true | 0wx71 => true | 0wx73 => true | 0wx74 => true
+    | 0wx98 => true
+    | _ => false
+
   val power = 0wx6B : u8
   val reset = 0wx80 : u8
   val awake = 0wx01 : u8         (* by the clock of a gyroscope, the steadier one *)
@@ -38,7 +48,7 @@ end = struct
   fun start part =
     let
       val* () = Registers.read (part, identity, 1, fn reply =>
-        case reply of <<0x68:u8>> => SOME () | _ => NONE)
+        case reply of <<who:u8>> => if known who then SOME () else NONE | _ => NONE)
       val* () = Registers.write (part, power, reset)
       val () = settle ()
       val* () = Registers.write (part, power, awake)

@@ -63,9 +63,13 @@ fun main ({part : I2c.device}, _) =
 
     (* Another part of this address is not told to reset. *)
     val _ = started part
-    val () = put (part, 0wx75, 0wx70)
+    val () = put (part, 0wx75, 0wx34)
     val () = fails (Mpu6050.start part, Registers.Unexpected)
     val () = has (part, 0wx6B, 0wx01)
+
+    (* A relative serves as the part itself. *)
+    fun relative who = (put (part, 0wx75, who); ignore (started part))
+    val () = (relative 0wx70; relative 0wx71; relative 0wx73; relative 0wx74; relative 0wx98)
     val () = put (part, 0wx75, 0wx68)
 
     val () = fated (part, 0w1, 0w0, 0w0)
