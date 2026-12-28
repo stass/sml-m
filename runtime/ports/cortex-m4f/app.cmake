@@ -32,8 +32,9 @@ foreach(program IN ITEMS blink colors button)
 		    ${PROJECT_SOURCE_DIR}/ports/readymade)
 		target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_slot)
 		smlm_zephyr_with_temperature(${name})
-		smlm_zephyr_with_spi(${name})
 	endforeach()
+	# QEMU's machine has no unit for the bus, and the programs have no part on it.
+	smlm_zephyr_with_spi(smlm_zephyr_dongle_${program})
 	set_property(SOURCE ${smlm_zephyr}/app_image.c APPEND PROPERTY
 	    OBJECT_DEPENDS ${smlm_app_images}/dongle_${program}.img)
 endforeach()
