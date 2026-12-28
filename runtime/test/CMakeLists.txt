@@ -3652,6 +3652,13 @@ smlm_deadline_seeds(test_places
     "ENGINE_SEED_GRANT_UNCLEARED|test_storage_of_each"
     "ENGINE_SEED_KEEP_MARKS|test_refused_leaves_nothing"
     "LOADER_SEED_PLACES_LEFT_OUT|test_heap_beside_places")
+if(SMLM_SANITIZE)
+	# The storage that the wrapped sum lends ends past the address space, which the
+	# sanitizer reports before the test sees that the load was not refused.
+	set_tests_properties(test_places_bound_seed_sum_wraps_test_sum_refused
+	    PROPERTIES PASS_REGULAR_EXPRESSION
+	    "bound\\.c:[0-9]+:[0-9]+: runtime error: pointer index expression")
+endif()
 # A parameter that names a pad (test_pads.c), and the seeded faults: the record
 # holds no pad; pads are compared by their names; the end that a pad is left at is
 # not asked of its entry; a name of any bytes is looked up; and policy makes a pad
