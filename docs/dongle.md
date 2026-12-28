@@ -108,7 +108,8 @@ These steps follow Nordic's pages for the app
 Those pages show how text is written, and do not say how each app is told that the digits
 are bytes: look for a type with "byte" or "hex" in its name.
 
-The color is kept while the board has power and the program runs. **Anybody nearby can do the
+The color is kept while the board has power and the program runs. Unplugged, the board forgets it:
+the light stays dark at the next start until a phone writes a color again. **Anybody nearby can do the
 same:** there is no password and no pairing.
 
 ## When the phone does not find the board

@@ -3,15 +3,15 @@ item(id: :store_promise_before_code, title: "What design 42's store promises is 
   body(text: """
     The second review of design 42 (records:reviews/2026-12-27-design-42-store-astra-2.md@d3034ac)
     keeps the construction, two places with one snapshot each, and finds the promise around it
-    too strong. By the plan its host part (M9c.6) is in 0.1 and the boards follow. None of the
-    points is built before it is settled in the design.
-    Before the model and its spec (M9c.6a): the range starts erased, since a place with foreign
+    too strong. The store comes after 0.1, on hosts and boards alike.
+    None of the points is built before it is settled in the design.
+    Before the model and its spec (V1.0a): the range starts erased, since a place with foreign
     bytes can pass the check after a cut erase; a write whose confirmation fails may still have
     reached storage, and what the store owes then; on memory that does not read settled after
     a cut, an old value can come back even after a later whole save; one app a range, checked
     where devices are bound; what a restarted process reads, against design 13's rule on
     earlier bytes; bounded decoding of a place as untrusted input.
-    Before the host's port (M9c.6d): one engine alone holds the file; the order of its writes;
+    Before the host's port (V1.0d): one engine alone holds the file; the order of its writes;
     a program that ends drains what it owes, and a failure for good is said.
     Before a board (V1): what of each part's memory is documented and what only measured; a
     range that is erased and programmed apart from its neighbors; designs 14, 23, 28 and 30

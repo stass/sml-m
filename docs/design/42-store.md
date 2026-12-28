@@ -124,8 +124,8 @@ The store is a unit of section 13, and its work is native work between two runs:
 | Contract | The contradiction | The row that settles it |
 |---|---|---|
 | The slot's loan (section 14, "Who owns the memory") | The host establishes that nothing makes an image's bytes unreadable while they are lent. On the RP2040 and the RP2350 an operation on flash does, even between two runs | Plan V1.2: section 14 states what a host holds while an image is unreadable between two runs: no call of the engine, no handler or constant in flash, the other core stopped, the cache restored |
-| The POSIX host (sections 14 and 21) | A system call that can wait runs on a port thread, never on the engine's; `smlm` ends in order with accepted work carried out; a file for each owner would keep one program's values beside another's, as no board does | Plan M9c.6d: the range is one file with the two places, a save is accepted work of a port thread, and the end in order waits for it |
-| Gate G8b (plan 4) | Its store contract had revisions, `Committed`, three outcomes and several writers. Here a value has one holder and one program the range; a product that must tell a lost calibration from a factory default binds the kind to a manager of its own | The gate's review takes this section, before M9c.6 |
+| The POSIX host (sections 14 and 21) | A system call that can wait runs on a port thread, never on the engine's; `smlm` ends in order with accepted work carried out; a file for each owner would keep one program's values beside another's, as no board does | Plan V1.0d: the range is one file with the two places, a save is accepted work of a port thread, and the end in order waits for it |
+| Gate G8b (plan 4) | Its store contract had revisions, `Committed`, three outcomes and several writers. Here a value has one holder and one program the range; a product that must tell a lost calibration from a factory default binds the kind to a manager of its own | The gate leaves the store out, since it follows 0.1; this section's own review settles it, before V1.0 |
 
 ## Invariants
 
@@ -200,7 +200,7 @@ A run refuses only a `Store.write` that is too long. No operation refuses becaus
 The owner's two:
 
 1. **The words** (tracker `store_surface_words`): the table `[store]` with `bytes`, and `Store.read` and `Store.write` in the form of a characteristic's. Recommended: as written here.
-2. **When the store reaches a board** (tracker `settings_library_needs_flash_store`): by the plan after 0.1. The item says what bringing it in costs: M9c.6 on a host, the three contracts, the figures, and for each chip a change of its section, a port and a checkpoint with power cuts. Recommended: after 0.1, the nRF54L15 first.
+2. **What the second review left open** (tracker `store_promise_before_code`): what is promised on a memory that does not read settled after a cut, a write whose confirmation fails, and how a careless loop is kept from wearing the memory out. Settled here before the first row is built. The whole store follows 0.1 (section 20).
 
 Open in the design:
 
