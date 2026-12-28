@@ -11,16 +11,18 @@
 
 #include <stdlib.h>
 
+#include "no_buses.h"
 #include "smlm_zephyr.h"
 #include "spi_bus.h"
 
+bool no_spi_at_work;
 smlm_bus_t smlm_zephyr_spi_unit;
 smlm_ready_t smlm_zephyr_spi_ready[SMLM_ZEPHYR_SPI_PARTS];
 
 bool
 smlm_zephyr_spi_quiet(void)
 {
-	return (true);
+	return (!no_spi_at_work);
 }
 
 void

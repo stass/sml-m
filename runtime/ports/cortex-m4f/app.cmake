@@ -71,6 +71,7 @@ smlm_zephyr_m4f_ready(dongle_ready nrf52840dongle 64 nRF52840-Dongle smlm_slot
     ${smlm_dongle_sources})
 smlm_zephyr_with_serial(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_spi(smlm_zephyr_dongle_ready)
+smlm_zephyr_with_pulses(smlm_zephyr_dongle_ready)
 smlm_zephyr_with_bluetooth(smlm_zephyr_dongle_ready)
 
 # The micro:bit V2's, whose pads are all plain pins: one firmware without the radio's
@@ -86,6 +87,7 @@ foreach(name IN ITEMS microbit_ready microbit_bluetooth)
 	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_ZEPHYR_I2C)
 	smlm_zephyr_with_serial(smlm_zephyr_${name})
 	smlm_zephyr_with_spi(smlm_zephyr_${name})
+	smlm_zephyr_with_pulses(smlm_zephyr_${name})
 endforeach()
 smlm_zephyr_with_bluetooth(smlm_zephyr_microbit_bluetooth)
 
@@ -128,10 +130,10 @@ foreach(alone IN ITEMS bus radio)
 	    "nRF52840 Dongle${beside}" ${radio})
 endforeach()
 
-# The test of timed pulses on each board: on P1, P2 and P13 of the micro:bit, and on 0.13,
-# 0.15 and 0.17 of the Dongle.
-smlm_zephyr_pulse_board_test(microbit_pulses 3 4 17 "micro:bit V2")
-smlm_zephyr_pulse_board_test(dongle_pulses 13 15 17 "nRF52840 Dongle")
+# The test of timed pulses on each board: on P1 and P2 of the micro:bit, and on 0.13 and
+# 0.15 of the Dongle.
+smlm_zephyr_pulse_board_test(microbit_pulses microbit 42 3 4 "micro:bit V2")
+smlm_zephyr_pulse_board_test(dongle_pulses nrf52840dongle 64 13 15 "nRF52840 Dongle")
 
 # What the Bangle.js 2's firmware links in place of the engine's archive and of those of
 # the lines that a board says and hears, since its range of flash is the smallest.  In

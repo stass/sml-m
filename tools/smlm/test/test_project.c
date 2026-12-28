@@ -339,6 +339,12 @@ test_refused_serial_line(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says("blink.toml:3: knob = \"SPI\": P1.10 cannot be its "
 	    "select: the board drives that pin through a PWM unit, so its level does "
 	    "not change at once. Take another pin.\n" NOT_UNTIL));
+	SMLM_CHECK(unit, refusal("need 3 Pulse.line sonar PULSES line=P1.11 "
+	    "trigger=P2.0\n", "refused unit_check_refused\nneed 00000000\n",
+	    "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: sonar = \"PULSES\": P1.11 and P2.0 "
+	    "cannot both time pulses: one of them is out of the recorder's reach, "
+	    "or the board drives it through a PWM unit. Take another.\n" NOT_UNTIL));
 	SMLM_CHECK(unit, refusal("need 2 Radio.link link R0 select=P1.10\n",
 	    "refused unit_check_refused\nneed 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:2: link = \"R0\": the board does not "

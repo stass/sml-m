@@ -73,6 +73,8 @@ A contact has the name printed beside it, `0.13`, without the `P` that Nordic's 
 
 **An SPI bus** is `SPI`, with its clock on `0.13`, its data out on `0.15` and its data in on `0.17`, and `0.20` beside them for a part's select. The board prints no pads for a bus, and those of Zephyr's file for it, `0.31`, `0.30` and `1.13`, are of no use: no contact reaches `0.30`, and the chip's document keeps all three to slow signals, for the radio's sake [H88, 7.1; H53, `boards/nordic/nrf52840dongle`]. The driver and its controller are section 30's. A color of LD2 is refused as a select, since its pad is a PWM channel's (section 30).
 
+**Timed pulses** are `PULSES`, over any two of the contacts but the pads of LD2's colors. Section 43 has the recorder and what it takes of the chip.
+
 **The radio** is `BLUETOOTH`, by section 31's driver and with its two entries, as on the nRF54L15 (section 24). The ready-made firmware has it; a firmware that holds its program has it only where that is built in.
 
 Rejected: a name that says the sense, as `LD1_LOW`, which leaves each program to be changed for the board; and a parameter of the project file, which asks its author for a fact of the board that the table's author knows (section 13, "The board's side").

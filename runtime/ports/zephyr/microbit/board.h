@@ -32,6 +32,19 @@ enum {
 enum { SMLM_ZEPHYR_SPI_SLOWEST = 125000, SMLM_ZEPHYR_SPI_FASTEST = 8000000 };
 
 /*
+ * Timed pulses: the pad that the recorder's controller toggles, which nothing on the board
+ * is wired to and no radio's receiver minds, and which pads it reaches.
+ */
+#define	SMLM_ZEPHYR_PULSE_CLOCK	(0 * 32 + 27)
+
+static inline bool
+smlm_zephyr_pulse_reaches(uint32_t pad)
+{
+	(void)pad;
+	return (true);
+}
+
+/*
  * What a call gives the chip's temperature sensor.  A measurement takes 36
  * microseconds as the datasheet has it, which states no most.
  */

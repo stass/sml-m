@@ -1,39 +1,26 @@
-item(id: :pulse_recorder_beside_a_radio, title: "Nordic's chips have a measured route to timed pulses and no recorder yet", severity: :medium) {
+item(id: :pulse_recorder_beside_a_radio, title: "Nordic's recorder of timed pulses is not measured on the nRF52840, on a connected nRF54L15, beside other buses or with a real sensor", severity: :medium) {
   tag(name: :hypothesis).
   tag(name: :portability).
   body(text: """
-    Design 43, "What records the changes on each chip", takes for Nordic's chips a PWM unit
-    that plays the pulse and an SPI controller whose data in samples the same pad each 2 us
-    by its DMA, with no interrupt before the turn's end. Plan row W3.11 builds it. The test
-    firmwares are those of make zephyr-pulse-boards (runtime/ports/zephyr/test_pulse_board.c),
-    which need neither a wire nor a runner.
-    Measured on 28 December 2026 with nothing wired, on a micro:bit V2 (nRF52833) and an
-    nRF54L15-PDK, beside the radio too. Each pulse of 10 to 65,531 us was 0.0 to 1.2 us longer
-    than asked at the pad, and within 2 us of that in the reply. The PWM unit's wave of a
-    DHT's answer, with odd stretches, and one of 83 stretches of 10 us came back whole in every
-    turn, off by 2 us at the most, also with the processor busy in RAM. The radio lost nothing
-    that could be seen: 200 sends for 200 events of a connection of 50 ms (micro:bit), and as
-    many sends as at rest while a board advertised (both).
-    The PDK's first run beside the radio failed, at 2 us a sample alone: the pulse began at
-    sample 8 in one turn and at 9 in another, and the test counted from 8, where the pad was
-    still high. smlm_pulse_samples_first takes the one at which the line is low, and the
-    PDK's run with it passed.
-    A data out of the controller is no player of the pulse: it is low whenever its unit is on
-    and no transfer runs, so the line fell again at each turn's end.
-    An interrupt for each change, on bursts of changes 10 us apart without a pause: behind the
-    radio's handlers 16 % of the turns broke on the micro:bit and 15 % on the PDK while they
-    advertised, and 8 % in a connection (micro:bit). In front of them none of more than eleven
-    million changes was lost.
-    The boards' texts and the write-up:
-    records:measurements/2026-12-28-timed-pulses-on-nordics-chips.md@eccf10e.
+    The recorder of design 43, "What records the changes on each chip", is the device PULSES
+    of the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. Its test firmwares are
+    those of make zephyr-pulse-boards (runtime/ports/zephyr/test_pulse_board.c), which need
+    neither a wire nor a runner and go through the kind's own entry.
+    Measured on 28 December 2026 with nothing wired. Every whole run passed: on the micro:bit
+    V2 four alone, two that advertised and three in a connection of 50 ms; on the PDK four
+    alone and four that advertised. Pulses of 10 to 65,531 us kept the kind's figures on the
+    line's own pad and on a trigger, and a trigger that nothing listens to is low at rest.
+    A part played by a second PWM unit (an echo, a DHT22's answer, 82 stretches of 10 us) came
+    back whole in 150 turns of each run, every time within 4 us and the first between 0.2 us
+    too short and 0.9 us too long on the micro:bit and 1.6 to 2.6 us too long on the PDK. From
+    an exchange to its report at most 66,070 us (micro:bit) and 65,888 us (PDK). The radio
+    sent as often beside turns without a pause as beside none: 200 for 200 events of the
+    connection, and 1,378 and 1,382 beside 1,358 and 1,359 while the micro:bit advertised.
     Not measured: the nRF52840, whose firmwares are built (dongle_pulses, dongle_pulses_radio)
-    and wait for a hand on the board's button; the nRF54L15 in a connection; a pulse and an
-    answer of another pad in one turn, which needs a wire; the sampler beside an SPI bus or a
-    serial line at work; a real sensor.
-    For W3.11 to settle: the pad of the controller's clock, without which a turn on the
-    nRF52833 never ends and which the nRF54L15 did without. On the micro:bit it should be a pad
-    that no contact reaches, and the schematic was not read for one. The free blocks are SPIM2
-    and PWM3 there, SPIM0 and PWM3 on the Dongle, SPIM22 and PWM22 on the PDK.
+    and wait for a hand on the board's button; the nRF54L15 in a connection; the recorder
+    beside an SPI bus or a serial line at work; a real sensor on any of them.
+    The trials that chose the route, with an interrupt for each change beside it:
+    records:measurements/2026-12-28-timed-pulses-on-nordics-chips.md@eccf10e.
   """).
   idea(name: :handler_above_the_radio, claim: "With the recorder's handler above the radio's and stopped at a count of events of its own, bursts of 84 changes 10 us apart cost a board that advertises and holds a connection no advertisement and no connection event, and the recorder loses no change; settled on the nRF54L15-PDK under Zephyr by counting both through a thousand such bursts. It is a route only if design 30 lets the port take a handler.",
        verdict: :confirmed, evidence: "28 December 2026, test_pulse_board.c: no change lost in 102,724 bursts on a micro:bit V2, advertising and in a connection, and in 26,428 on the nRF54L15-PDK, which advertised and held no connection; the radio's sends as at rest in both. Without the handler's own bound, which was not built. Not taken: design 30 gives no driver that place, and the sampler needs none.").

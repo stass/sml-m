@@ -158,7 +158,8 @@ played_whole(const smlm_pulse_t *b, uint32_t line, const exchange_t *x)
 
 /*
  * The turn of the line runs to its end: its pulse whole, until its reply is whole too
- * and no longer, and to the last of a turn's time where times are missing.
+ * and no longer, and to the last of a turn's time where times are missing or the recorder
+ * cannot tell that none is.
  */
 static uint32_t
 finishes(const smlm_pulse_t *b, uint32_t line, const exchange_t *x)
@@ -168,7 +169,7 @@ finishes(const smlm_pulse_t *b, uint32_t line, const exchange_t *x)
 
 	for (uint32_t i = 0; i < count; i++)
 		recorded += times[i];
-	if (count < x->count)
+	if (count < x->count || b->whole_turns)
 		recorded = TURN;
 	REQUIRE(b->at_work());
 	lasted = b->finish();

@@ -541,10 +541,19 @@ test_spi(const smlm_unit_t *unit)
 	CHECK(unit->pins[2] == contacts[contact_of("P14")].pad);
 }
 
+/* The recorder has a pad of its own for its clock, which no contact is wired to. */
+static void
+test_recorder(const smlm_unit_t *unit)
+{
+	CHECK(unit->pin_count == 1 && unit->firmware == 0);
+	for (uint32_t i = 0; i < CONTACTS; i++)
+		CHECK(contacts[i].pad != unit->pins[0]);
+}
+
 static void
 test_table(void)
 {
-	uint32_t buses = 0, spi = 0;
+	uint32_t buses = 0, spi = 0, recorders = 0;
 	uint32_t receivers[CONTACTS] = { 0 }, senders[CONTACTS] = { 0 };
 	uint32_t outputs[CONTACTS] = { 0 }, inputs[CONTACTS] = { 0 };
 
@@ -563,6 +572,11 @@ test_table(void)
 		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Spi_device]) {
 			test_spi(unit);
 			spi++;
+			continue;
+		}
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Pulse_line]) {
+			test_recorder(unit);
+			recorders++;
 			continue;
 		}
 		contact = contact_of(entry->name);
@@ -596,7 +610,7 @@ test_table(void)
 		CHECK(receivers[i] == inputs[i] * outputs[i]);
 		CHECK(senders[i] == inputs[i] * outputs[i]);
 	}
-	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES && spi == 1);
+	CHECK(buses == SMLM_ZEPHYR_I2C_BUSES && spi == 1 && recorders == 1);
 	puts("the table");
 }
 

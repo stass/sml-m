@@ -316,7 +316,7 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
     const smlm_slot_report_t *report)
 {
 	const project_need_t *holder = NULL;
-	const char *select;
+	const char *select, *line, *trigger;
 	uint32_t baud, held;
 
 	if (report->held_by == SMLM_SLOT_LINE_KIND_HOLDER)
@@ -352,6 +352,15 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 		fputs(" cannot be its select: the board drives that pin through "
 		    "a PWM unit, so its level does not change at once. Take "
 		    "another pin.", to);
+	} else if (is_rule(report, SMLM_SLOT_RULE_CHECK) &&
+	    is_of(need, "Pulse.") && (line = project_text(need, "line")) != NULL &&
+	    (trigger = project_text(need, "trigger")) != NULL) {
+		put(to, line);
+		fputs(" and ", to);
+		put(to, trigger);
+		fputs(" cannot both time pulses: one of them is out of the "
+		    "recorder's reach, or the board drives it through a PWM unit. "
+		    "Take another.", to);
 	} else {
 		fputs("the board does not admit what the line asks for (", to);
 		put(to, report->rule.untrusted);

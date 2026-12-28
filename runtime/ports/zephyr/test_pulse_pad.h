@@ -5,9 +5,9 @@
  */
 
 /*
- * What the test of timed pulses (test_pulse_board.c) needs of the chip and of the radio
- * beside it (firmware/pulse), under the runtime's compiler and Zephyr's both.  A pad is
- * its port's number times 32 and its place in the port.
+ * What the test of timed pulses (test_pulse_board.c) needs of the chip beside the recorder
+ * that it tests: a timer that takes the changes of a pad, a second PWM unit that is the
+ * part on the line, and the radio.  Pads are counted as smlm_zephyr.h counts them.
  */
 
 #ifndef SMLM_ZEPHYR_TEST_PULSE_PAD_H
@@ -16,107 +16,48 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define	SMLM_TEST_NO_PAD	UINT32_MAX
-
-/* The clock of every time here, 16 MHz. */
+/* The steps of the timer in a microsecond. */
 enum { SMLM_TEST_STEPS = 16 };
 
-/* Takes the chip's blocks and waits for the crystal, once. */
+/* Has the crystal run, and the timer.  Once, before all below. */
 void	smlm_test_pulse_ready(void);
 
-/* The time of that clock. */
-uint32_t	smlm_test_steps(void);
-
-/* The test's cases that nobody may interrupt. */
-uint32_t	smlm_test_mask(void);
-void		smlm_test_unmask(uint32_t before);
+/*
+ * Takes the times of a pad's changes from now on, with an interrupt above every other.
+ * The end answers how many there were and has at name the first SMLM_TEST_MOST_CHANGES,
+ * which stand until the next beginning.
+ */
+enum { SMLM_TEST_MOST_CHANGES = 96 };
+void		smlm_test_watch_begin(uint32_t pad);
+uint32_t	smlm_test_watch_end(const uint32_t **at);
 
 /*
- * A pad that is pulled low or let go and never driven high, with its pull-up and its
- * input on, let go at first; and one that is driven, low at first, whose pull-down holds
- * it where a watch keeps the program from driving it.
+ * Has a pad rest low by a pull-down, and a wave or a pulse on it drive it both ways, until
+ * it is configured anew.  Low by the program's own drive is not enough: a block that
+ * listens to a pad takes that from it.
  */
-void	smlm_test_open_pad(uint32_t pad);
-void	smlm_test_driven_pad(uint32_t pad);
-void	smlm_test_pull(uint32_t pad, bool low);
+void	smlm_test_rest_low(uint32_t pad);
+
+/* The pad's level now. */
 bool	smlm_test_pad_high(uint32_t pad);
 
-/* The watch of a pad: how many changes a GPIOTE channel saw, which a timer counts. */
-void		smlm_test_watch_begin(uint32_t pad);
-uint32_t	smlm_test_watch_changes(void);
-void		smlm_test_watch_end(void);
-
-/*
- * The recorder that takes no interrupt: an SPI controller, whose data in writes a sample
- * of a pad for each clock.  Its data out can play the same bytes, before what is read is
- * written over them, on that pad or another; a pad may be left out.  The clock is 16 MHz
- * by the divisor.
- */
-typedef struct smlm_test_sampler {
-	uint32_t	*samples;
-	uint32_t	bytes;
-	uint32_t	divisor;
-	uint32_t	out;
-	uint32_t	in;
-	uint32_t	clock;
-} smlm_test_sampler_t;
-
-void	smlm_test_sampler_on(const smlm_test_sampler_t *sampler);
-void	smlm_test_sampler_start(void);
-
-/* The same, and returns 16 microseconds later, when samples are being taken. */
-void	smlm_test_sampler_lead(void);
-bool	smlm_test_sampler_done(void);
-void	smlm_test_sampler_off(void);
-
-/*
- * As many turns of a sampler as asked, each begun by the chip at the end of the one
- * before.  Answers the steps from the first one's end to the last one's, or 0 where a turn
- * did not end.
- */
-uint32_t	smlm_test_sampler_chain(const smlm_test_sampler_t *sampler, uint32_t turns);
-
-/*
- * A wave that a PWM unit plays on a pad: stretches of whole microseconds, low and high by
- * turns, of 3 microseconds at least for the two of a pair.  It ends high.
- */
+/* One period of a wave: a low time and then a high time, in microseconds. */
 typedef struct smlm_test_pair {
 	uint16_t	low;
 	uint16_t	high;
 } smlm_test_pair_t;
 
-enum { SMLM_TEST_MOST_PAIRS = 64 };
-
-void	smlm_test_wave_on(uint32_t pad, const smlm_test_pair_t *pairs, uint32_t count);
-
 /*
- * One pulse of the same unit, low or high, in whole steps of 2 microseconds and no
- * shorter than asked.
+ * Has the pad play count periods once, from the trigger's next rise on, with nothing of
+ * the processor in between.  The rise's time is there behind the wave.
  */
-void	smlm_test_pulse_on(uint32_t pad, uint32_t pulse, bool high);
+enum { SMLM_TEST_MOST_PAIRS = 48 };
+void		smlm_test_wave_on(uint32_t pad, uint32_t trigger,
+		    const smlm_test_pair_t *pairs, uint32_t count);
+uint32_t	smlm_test_wave_began(void);
+void		smlm_test_wave_off(void);
 
-void	smlm_test_wave_start(void);
-void	smlm_test_wave_off(void);
-
-/*
- * The recorder that takes an interrupt for each change, over the watch: a timer takes the
- * time of a change, and its handler keeps it before the next.  above has the handler
- * before all others, the radio's among them; else it is behind them, as a driver's of
- * Zephyr.  What was seen by the watch and not by the handler is lost.
- */
-typedef struct smlm_test_captures {
-	uint32_t	interrupts;
-	uint32_t	longest;	/* steps from an entry to its end */
-} smlm_test_captures_t;
-
-void			smlm_test_captures_begin(uint32_t pad, uint32_t *at, uint32_t room,
-			    bool above);
-smlm_test_captures_t	smlm_test_captures_end(void);
-
-/*
- * The radio, which advertises for as long as nobody is connected and takes one
- * connection.  sent counts in hardware how often it went to send.
- */
+/* The radio, if the firmware has one, as it advertises or has a connection. */
 typedef struct smlm_test_radio {
 	uint32_t	interval;	/* microseconds; 0 with no connection */
 	uint32_t	ends;		/* the connections that have ended */

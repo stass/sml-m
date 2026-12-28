@@ -24,6 +24,9 @@
  * clock, P2.08 for the data out and P2.09 for the data in, whose LED0 shows what a part
  * sends.
  *
+ * PULSES times pulses on P1.11 and P1.12: of the pads that are plain outputs and inputs,
+ * its two blocks reach those of port P1 alone.
+ *
  * P1.12 is the converter's input too, whose full scale is the board's supply as it is
  * delivered, 1.8 V.  The chip's temperature is no pad's, nor is the radio, which the
  * table of a firmware with the radio's driver has.
@@ -40,6 +43,7 @@
 #include "input.h"
 #include "pins.h"
 #include "pwm.h"
+#include "recorder.h"
 #include "spi_bus.h"
 #include "temperature.h"
 
@@ -126,6 +130,7 @@ enum {
 	INPUTS(SMLM_INPUT_NUMBER)
 	ANALOG(SMLM_ANALOG_NUMBER)
 	SPI_BUS,
+	PULSES,
 	THERMOMETER,
 	RADIO,
 	CONSOLE
@@ -137,6 +142,7 @@ static const smlm_unit_t units[] = {
 	INPUTS(SMLM_INPUT_UNIT)
 	ANALOG(ANALOG_UNIT)
 	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
+	[PULSES] = SMLM_ZEPHYR_RECORDER_UNIT,
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 	[CONSOLE] = { .pins = console_pins,
@@ -152,6 +158,7 @@ static const smlm_device_t devices[] = {
 	BUTTONS(BUTTON_ENTRY)
 	ANALOG(SMLM_ANALOG_ENTRY)
 	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
+	SMLM_ZEPHYR_RECORDER_ENTRY(PULSES)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 	SMLM_PIN_ENTRY_OF(CONSOLE, "P1.04", 1 * 32 + 4)

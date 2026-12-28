@@ -31,6 +31,9 @@
  * SPI is the bus on the contacts that the pinout gives it: P13 for the clock, P15 for the
  * data out and P14 for the data in.
  *
+ * PULSES times pulses on any two of the contacts.  Its controller has a pad for its clock,
+ * P0.27, that nothing on the board is wired to.
+ *
  * Left out: P17 and P18, which are the supply; the logo, the speaker and the microphone;
  * and the two lines to the interface chip, which are the console.
  */
@@ -40,6 +43,7 @@
 #include "i2c_buses.h"
 #include "input.h"
 #include "pins.h"
+#include "recorder.h"
 #include "serial_pads.h"
 #include "spi_bus.h"
 #include "temperature.h"
@@ -113,6 +117,7 @@ enum {
 	BUSES(SMLM_ZEPHYR_I2C_NUMBER)
 	LINES(SMLM_ZEPHYR_SERIAL_NUMBER)
 	SPI_BUS,
+	PULSES,
 	THERMOMETER,
 	RADIO
 };
@@ -123,6 +128,7 @@ static const smlm_unit_t units[] = {
 	BUSES(SMLM_ZEPHYR_I2C_UNIT)
 	LINES(SMLM_ZEPHYR_SERIAL_UNIT)
 	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
+	[PULSES] = SMLM_ZEPHYR_RECORDER_UNIT,
 	[THERMOMETER] = { .pin_count = 0 },
 	[RADIO] = SMLM_ZEPHYR_RADIO_UNIT,
 };
@@ -135,6 +141,7 @@ static const smlm_device_t devices[] = {
 	BUSES(SMLM_ZEPHYR_I2C_ENTRY)
 	LINES(SMLM_ZEPHYR_SERIAL_ENTRY)
 	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
+	SMLM_ZEPHYR_RECORDER_ENTRY(PULSES)
 	SMLM_TEMPERATURE_ENTRY(THERMOMETER, SMLM_ZEPHYR_TEMPERATURE_PLACE)
 	SMLM_ZEPHYR_RADIO_ENTRIES(RADIO)
 };

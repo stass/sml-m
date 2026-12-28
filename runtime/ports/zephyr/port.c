@@ -21,6 +21,9 @@
 #ifdef SMLM_ZEPHYR_I2C
 #include "i2c_buses.h"
 #endif
+#ifdef SMLM_ZEPHYR_PULSES
+#include "recorder.h"
+#endif
 #ifdef SMLM_ZEPHYR_SERIAL
 #include "serial_pads.h"
 #endif
@@ -128,6 +131,11 @@ smlm_zephyr_quiet(void)
 #endif
 #ifdef SMLM_ZEPHYR_SPI
 	if (!smlm_zephyr_spi_quiet())
+		return (false);
+#endif
+#if defined(SMLM_ZEPHYR_PULSES) && !defined(SMLM_ZEPHYR_SEED_RECORDER_FORGOTTEN)
+	/* Left out by a seeded fault: a controller that still writes an arena. */
+	if (!smlm_zephyr_recorder_quiet())
 		return (false);
 #endif
 #ifdef SMLM_ZEPHYR_TEMPERATURE

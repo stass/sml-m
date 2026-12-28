@@ -19,6 +19,8 @@ pins            24  pins.c
 pwm            216  pwm.c
 serial          12  nrf_uarte.c
 serial          16  serial_line.c
+pulses           8  nrf_recorder.c
+pulses          42  recorder.c
 spi              8  nrf_spim.c
 spi             38  spi.c
 temperature      4  temperature.c

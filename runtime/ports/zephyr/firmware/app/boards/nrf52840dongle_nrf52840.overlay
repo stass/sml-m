@@ -10,6 +10,9 @@
 	zephyr,user {
 		ports = <&gpio0 &gpio1>;
 		spi-bus = <&spi2>;
+		/* What times pulses on two contacts. */
+		pulse-player = <&pwm3>;
+		pulse-sampler = <&spi0>;
 		pwms = <&pwm0 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>,
 		    <&pwm1 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>,
 		    <&pwm2 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>;
@@ -25,6 +28,19 @@
 
 /* The controller of the SPI bus, which is the programs' and not Zephyr's. */
 &spi2 {
+	status = "reserved";
+};
+
+/* The recorder of timed pulses, which is the programs' too, and the same block's other use. */
+&spi0 {
+	status = "reserved";
+};
+
+&i2c0 {
+	status = "disabled";
+};
+
+&pwm3 {
 	status = "reserved";
 };
 

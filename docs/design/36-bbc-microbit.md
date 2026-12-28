@@ -130,6 +130,10 @@ A stop that the controller tells of and nobody asked for is passed over: Zephyr'
 
 **`SPI` is at the edge**, on the contacts that the published pinout gives it [H79]: `P13` the clock, `P15` the data out and `P14` the data in. `P16`, which that pinout has beside them for a part's select, is the select of the examples, and any output of the table can be one. The driver and its controller are section 30's. The two I2C buses keep the controllers that they have, since this one shares its number with neither.
 
+## Timed pulses
+
+**`PULSES` times them on any two contacts** that the project file names, such as `P1` for the line and `P2` for the trigger, which are two of the large ones. Section 43 has the recorder and what it takes of the chip. The arena is as large as without it.
+
 ## The LEDs
 
 An LED stands between each of five rows and each of five columns, and is lit while its row is high and its column low. Each column has a resistor of 105 ohms, and a row none [H80, the V2.0.0 schematic, page 2]. The rows are pads 0.21, 0.22, 0.15, 0.24 and 0.19, which nothing else uses, and the columns are the pads of `P4`, `P7`, `P3`, `P6` and `P10`, in that order.

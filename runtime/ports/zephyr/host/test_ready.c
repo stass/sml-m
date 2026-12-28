@@ -66,6 +66,8 @@ enum {
 
 typedef enum goal { LISTEN, LOAD, STOP } goal_t;
 
+enum { NONE_STANDS, BUS_STANDS, RECORDER_STANDS };
+
 static struct {
 	/* The board: what its next start finds. */
 	uint8_t			slot[SLOT_BYTES];
@@ -86,7 +88,7 @@ static struct {
 	uint32_t		sent;
 	bool			asked;
 	bool			by_watchdog;	/* the load mode said so */
-	bool			turn_stands;	/* an exchange ends by a reset alone */
+	uint32_t		stands;		/* whose turn ends by a reset alone */
 	bool			result;
 	bool			silent;		/* the radio has not started */
 	bool			radio_started;
@@ -261,6 +263,13 @@ smlm_zephyr_doorbell_clear(void)
 	rung = false;
 }
 
+/* A turn that never ends stands from a second on, until the reset. */
+static bool
+turn_stands(void)
+{
+	return (world->stands != NONE_STANDS && now > TICK_HZ);
+}
+
 /*
  * While the engine thread waits, the console is opened a second after the start,
  * the computer's line arrives, and otherwise the time comes.
@@ -272,7 +281,7 @@ smlm_zephyr_idle_until(uint64_t wake)
 	const uint64_t starves = fed +
 	    (uint64_t)SMLM_ZEPHYR_WATCHDOG_MS * TICK_HZ / 1000;
 
-	if (smlm_zephyr_spi_stands() && wake >= starves)
+	if (turn_stands() && wake >= starves)
 		smlm_zephyr_wait_for_good();
 	CHECK(wake < starves);
 	check(now < 600 * TICK_HZ, "a command without an end", __LINE__);
@@ -289,22 +298,27 @@ smlm_zephyr_idle_until(uint64_t wake)
 	if (!rung && wake > now)
 		now = wake;
 	rung = false;
-	if (world->goal == LISTEN && now > 4 * TICK_HZ && !smlm_zephyr_spi_stands())
+	if (world->goal == LISTEN && now > 4 * TICK_HZ && !turn_stands())
 		_exit(SATISFIED);
 }
 
-/* A turn of the SPI bus that never ends stands from a second on, until the reset. */
 bool
 smlm_zephyr_spi_stands(void)
 {
-	return (world->turn_stands && now > TICK_HZ);
+	return (world->stands == BUS_STANDS && turn_stands());
+}
+
+bool
+smlm_zephyr_recorder_stands(void)
+{
+	return (world->stands == RECORDER_STANDS && turn_stands());
 }
 
 void
 smlm_zephyr_wait_for_good(void)
 {
 	world->start = (smlm_zephyr_start_t){ .watchdog = true };
-	world->turn_stands = false;
+	world->stands = NONE_STANDS;
 	_exit(STARVED);
 }
 
@@ -680,11 +694,13 @@ test_watchdog(void)
 static void
 test_turn_stands(void)
 {
-	power_up();
-	world->start = (smlm_zephyr_start_t){ .power = true };
-	world->turn_stands = true;
-	CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED);
-	CHECK(world->by_watchdog && world->starts == 2);
+	for (uint32_t which = BUS_STANDS; which <= RECORDER_STANDS; which++) {
+		power_up();
+		world->start = (smlm_zephyr_start_t){ .power = true };
+		world->stands = which;
+		CHECK(command(LISTEN, NULL, 0, 0) == SATISFIED);
+		CHECK(world->by_watchdog && world->starts == 2);
+	}
 	puts("an exchange that never ends");
 }
 

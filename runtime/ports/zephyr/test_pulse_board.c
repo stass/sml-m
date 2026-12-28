@@ -5,64 +5,76 @@
  */
 
 /*
- * What a chip of Nordic's can keep of a timed pulse, on a board with nothing wired: one
- * pad that is pulled low and watched at once, a wave that the chip plays on that pad
- * itself, and two recorders of it, beside the radio where the firmware has one.  The
- * first recorder is an SPI controller whose data in samples the pad, while a PWM unit
- * plays the pulse, with no interrupt before the end.  The second takes an interrupt for
- * each change.
+ * Timed pulses on a board, asked for as a program's are, through the entry of the board's
+ * table, with nothing wired.  The chip itself plays what a part would answer: a second PWM
+ * unit has the line, from the rise of the trigger on, and one timer takes the time of
+ * every change of a pad.  What the recorder tells is held to these.
  *
  * It needs nobody: it says what it finds as lines of text on the board's console, a run
- * behind another, and each run ends with a line that says whether the first recorder
- * kept the figures of the kind.  What the second loses, and what the radio does, is said
- * and fails nothing.
+ * behind another, and each run ends with a line that says whether it passed.  Where the
+ * firmware has a radio, what this sends beside the turns is said and fails nothing.
  */
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include "pulse.h"
-#include "pulse_samples.h"
+#include "board.h"
+#include "pins.h"
+#include "recorder.h"
+#include "smlm_kinds.h"
 #include "smlm_zephyr.h"
 #include "test_pulse_pad.h"
 #include "test_says.h"
 
 enum {
-	LINE = SMLM_ZEPHYR_PULSE_LINE,
-	TRIGGER = SMLM_ZEPHYR_PULSE_TRIGGER,
-	CLOCK = SMLM_ZEPHYR_PULSE_CLOCK,
-	CORE_MHZ = 16,
-	SLACK = SMLM_PULSE_SLACK,
-	TURN = SMLM_PULSE_TURN,
-	LONGEST = SMLM_PULSE_LONGEST,
-	TIMES = SMLM_PULSE_TIMES,
-	WATCH_STEPS = 8,		/* the most that the watch itself is wrong */
-	LEAD_US = 64,			/* more than the samples before a pulse take */
-	SAMPLES = 8192 + 8,		/* bytes: both, at a microsecond a sample */
-	STARTS = 50,			/* pulses by which the lead is found */
-	ROOM = 96,			/* times: a reply's and the wave's first */
+	EXCHANGE = SMLM_KINDS_OPERATION_Pulse_line_exchange,
+	ANSWER = SMLM_KINDS_OPERATION_Pulse_line_answer,
+	STEPS = SMLM_TEST_STEPS,
+	SLACK = SMLM_PULSE_SLACK * STEPS,
+	LINES = 2,
+	LEFT = 0xa5,
+	GUARD = 16,
 	TURNS = 50,			/* of one wave */
-	BITS = 40,			/* of a DHT's answer */
+	BITS = 40,			/* of a DHT22's answer */
 	STEADY = 41,			/* pairs of the wave of short stretches */
 	SHORTEST = 10,
-	WINDOW_US = 10000000,		/* of the radio */
+	BESIDE_US = 1000,		/* that a turn may take beside its own time */
 	BOUND_US = 200000,		/* behind which a turn is given up */
+	WINDOW_US = 10000000,		/* of the radio */
 };
 
-static uint32_t samples[SAMPLES / sizeof(uint32_t)];
-static uint16_t times[ROOM];
-static uint32_t captured[ROOM];
-static bool captured_high;	/* the pad's level when the taking began */
-static bool radio;
+/* The pads by their entries: a line, a trigger, and each the other's. */
+enum { LINE, TRIGGER };
+static const uint32_t pads[] = { SMLM_ZEPHYR_PULSE_LINE, SMLM_ZEPHYR_PULSE_TRIGGER };
+static const smlm_device_t entries[] = {
+	{ .state = SMLM_NUMBER_STATE(SMLM_ZEPHYR_PULSE_LINE) },
+	{ .state = SMLM_NUMBER_STATE(SMLM_ZEPHYR_PULSE_TRIGGER) },
+};
+const smlm_board_t smlm_board = { .devices = entries,
+    .device_count = sizeof(entries) / sizeof(entries[0]) };
 
-/* A wave: a first pair, which says where it begins, its own, and one that ends it. */
+static const smlm_device_t recorder[] = { SMLM_ZEPHYR_RECORDER_ENTRY(0) };
+
+/* The lines' places as an arena has them, and behind each what the recorder leaves. */
 static struct {
-	smlm_test_pair_t	pairs[SMLM_TEST_MOST_PAIRS];
-	uint32_t		count;
-	uint32_t		length;		/* microseconds */
-} wave;
-static const smlm_test_pair_t lead = { .low = 100, .high = 200 };
+	alignas(SMLM_ARENA_ALIGN) uint8_t bytes[sizeof(smlm_zephyr_timed_line_t) + GUARD];
+} places[LINES];
+
+static smlm_test_pair_t wave[SMLM_TEST_MOST_PAIRS];
+
+/* Half of the turns are waited for asleep, as an engine with nothing to do waits. */
+static bool asleep;
+
+static uint32_t longest;	/* microseconds that a turn took, from exchange to report */
+static int32_t earliest, latest;	/* the first times of a wave, in steps */
+
+/*
+ * Turns in which the timer's handler came too late for a change, which is the test's own
+ * loss and none of the recorder's.
+ */
+static uint32_t missed;
+enum { MOST_MISSED = 20 };	/* of the pulses' turns, each of which is made again */
 
 static uint32_t
 us_since(uint64_t tick)
@@ -79,664 +91,397 @@ wait_us(uint32_t us)
 		;
 }
 
-/* A time of the chip's timer, in microseconds and tenths. */
 static void
-say_steps(uint32_t steps)
+say_steps(const char *name, int32_t steps)
 {
-	const uint32_t tenths = (steps * 10 + SMLM_TEST_STEPS / 2) / SMLM_TEST_STEPS;
-
-	smlm_test_say_number(tenths / 10);
-	smlm_test_say(".");
-	smlm_test_say_number(tenths % 10);
-}
-
-static uint32_t
-apart(uint32_t one, uint32_t other)
-{
-	return (one > other ? one - other : other - one);
-}
-
-/* ------------------------------------------------------------- the sampler's turns */
-
-static bool
-wait_for_end(void)
-{
-	const uint64_t began = smlm_zephyr_now();
-
-	while (!smlm_test_sampler_done())
-		if (us_since(began) > BOUND_US)
-			return (smlm_test_fail("a turn that does not end", 0));
-	return (true);
-}
-
-/* A turn's time in whole words of samples, no more than the longest turn. */
-static uint32_t
-bits_of(uint32_t us, uint32_t period)
-{
-	const uint32_t bits = (us + period - 1) / period;
-	const uint32_t whole = (bits + 31) / 32 * 32;
-
-	return (whole > SAMPLES * 8 ? SAMPLES * 8 : whole);
-}
-
-static uint32_t
-bits_in_turn(uint32_t period)
-{
-	return ((TURN + period - 1) / period);
-}
-
-static smlm_test_sampler_t
-sampler_of(uint32_t period, uint32_t bits, uint32_t out)
-{
-	return ((smlm_test_sampler_t){ .samples = samples, .bytes = bits / 8,
-	    .divisor = CORE_MHZ * period, .out = out, .in = LINE, .clock = CLOCK });
-}
-
-/*
- * A turn of the sampler and the wave that is on.  From its start to its first sample the
- * sampler takes some microseconds, more than a time may be wrong, so it starts first.
- * Nobody comes between the two, so the wave begins at the same sample in every turn, or at
- * the next where it falls between them.
- */
-static bool
-listen(const smlm_test_sampler_t *sampler, bool (*wait)(void))
-{
-	const uint32_t before = smlm_test_mask();
-	bool ended;
-
-	smlm_test_sampler_on(sampler);
-	smlm_test_sampler_lead();
-	smlm_test_wave_start();
-	smlm_test_unmask(before);
-	ended = wait();
-	smlm_test_sampler_off();
-	smlm_test_wave_off();
-	return (ended);
-}
-
-/* A wait in which the processor reads and writes RAM as fast as it can. */
-static bool
-wait_at_work(void)
-{
-	static volatile uint32_t words[64];
-	const uint64_t began = smlm_zephyr_now();
-
-	while (!smlm_test_sampler_done()) {
-		for (uint32_t i = 0; i < 64; i++)
-			words[i] = words[63 - i] + 1;
-		if (us_since(began) > BOUND_US)
-			return (smlm_test_fail("a turn that does not end", 0));
-	}
-	return (true);
-}
-
-static void
-say_clock(uint32_t period)
-{
-	smlm_test_say("a sample each ");
-	smlm_test_say_number(period);
-	smlm_test_say(" us");
-}
-
-/* ------------------------------------------------------------------ one pad's facts */
-
-/*
- * A controller's data out and its data in on the one pad: the level before its first bit,
- * and what it hears of a pulse of 96 samples that its data out plays.  A controller
- * without a pad for its clock may do nothing, which is said and fails nothing.
- */
-static void
-test_data_out(uint32_t clock)
-{
-	enum { PLAYED = 96 };
-	smlm_test_sampler_t sampler = sampler_of(1, 256, LINE);
-	const uint64_t began = smlm_zephyr_now();
-	uint32_t found;
-
-	sampler.clock = clock;
-	smlm_test_say(clock == SMLM_TEST_NO_PAD ?
-	    "data out and data in on one pad, no pad for the clock: " :
-	    "data out and data in on one pad: ");
-	for (uint32_t i = 0; i < 256 / 32; i++)
-		samples[i] = i < PLAYED / 32 ? 0 : UINT32_MAX;
-	smlm_test_captures_begin(LINE, captured, ROOM, true);
-	smlm_test_sampler_on(&sampler);
-	wait_us(100);
-	smlm_test_say(smlm_test_pad_high(LINE) ? "high before its turn, " :
-	    "low before its turn, ");
-	smlm_test_sampler_start();
-	while (!smlm_test_sampler_done() && us_since(began) < BOUND_US)
-		;
-	wait_us(100);
-	smlm_test_say(smlm_test_pad_high(LINE) ? "high behind it, " : "low behind it, ");
-	if (!smlm_test_sampler_done()) {
-		smlm_test_say("which did not end\r\n");
-		smlm_test_sampler_off();
-		(void)smlm_test_captures_end();
-		return;
-	}
-	smlm_test_sampler_off();
-	found = smlm_pulse_samples_times(samples, 0, 256, 1, times, ROOM);
-	smlm_test_say("changes ");
-	smlm_test_say_number(smlm_test_captures_end().interrupts);
-	smlm_test_say(", times ");
-	smlm_test_say_number(found);
-	smlm_test_say(", the first ");
-	smlm_test_say_number(found > 0 ? times[0] : 0);
-	smlm_test_say(" of 96\r\n");
-}
-
-static void
-test_one_pad(void)
-{
-	const smlm_test_sampler_t sampler = sampler_of(1, 256, SMLM_TEST_NO_PAD);
-	uint32_t lows = 0, highs = 0;
-
-	smlm_test_open_pad(LINE);
-	wait_us(50);
-	smlm_test_watch_begin(LINE);
-	for (uint32_t i = 0; i < 10; i++) {
-		smlm_test_pull(LINE, true);
-		wait_us(100);
-		lows += smlm_test_pad_high(LINE) ? 0 : 1;
-		smlm_test_pull(LINE, false);
-		wait_us(100);
-		highs += smlm_test_pad_high(LINE) ? 1 : 0;
-	}
-	smlm_test_say_value("pulled by the program under a GPIOTE channel, of 20 changes",
-	    smlm_test_watch_changes());
-	smlm_test_watch_end();
-	smlm_test_say_value("  low of 10", lows);
-	smlm_test_say_value("  high of 10", highs);
-
-	smlm_test_sampler_on(&sampler);
-	smlm_test_pull(LINE, true);
-	wait_us(100);
-	smlm_test_say(smlm_test_pad_high(LINE) ?
-	    "pulled by the program under a controller's data in: stays high\r\n" :
-	    "pulled by the program under a controller's data in: falls\r\n");
-	smlm_test_pull(LINE, false);
-	smlm_test_sampler_off();
-
-	test_data_out(CLOCK);
-	test_data_out(SMLM_TEST_NO_PAD);
-}
-
-/* ------------------------------------------------------------------- pulses */
-
-/*
- * The sample at which a pulse begins, the least of many turns: every turn has that one or
- * the next.
- */
-static uint32_t
-find_lead(uint32_t period)
-{
-	const uint32_t bits = bits_of(2 * LEAD_US, period);
-	const smlm_test_sampler_t sampler = sampler_of(period, bits, SMLM_TEST_NO_PAD);
-	uint32_t least = UINT32_MAX, most = 0;
-
-	smlm_test_open_pad(LINE);
-	for (uint32_t i = 0; i < STARTS; i++) {
-		uint32_t began;
-
-		wait_us(50 + i);
-		smlm_test_pulse_on(LINE, 20, false);
-		if (!listen(&sampler, wait_for_end))
-			return (0);
-		/* High from the first sample on, and then low. */
-		if (smlm_pulse_samples_times(samples, 0, bits, 1, times, 2) != 2 ||
-		    times[0] != 0) {
-			(void)smlm_test_fail("no pulse behind the first samples", i);
-			return (0);
-		}
-		began = times[1];
-		least = began < least ? began : least;
-		most = began > most ? began : most;
-	}
-	say_clock(period);
-	smlm_test_say(", a pulse begins at the sample ");
-	smlm_test_say_number(least);
-	smlm_test_say(" to ");
-	smlm_test_say_number(most);
-	smlm_test_say(" of 50 turns\r\n");
-	if (most - least > 1 || most > LEAD_US / period)
-		(void)smlm_test_fail("no lead that is known, samples", most);
-	return (least > LEAD_US / period ? 0 : least);
-}
-
-/*
- * A pulse over a whole turn on the line's own pad, where the sampler hears it, or on the
- * trigger's.  An interrupt for each change says when the pad moved.
- */
-static void
-test_pulse(uint32_t period, uint32_t ahead, uint32_t pulse, bool trigger)
-{
-	const smlm_test_sampler_t sampler = sampler_of(period,
-	    bits_of(TURN + LEAD_US, period), SMLM_TEST_NO_PAD);
-	const uint32_t pad = trigger ? TRIGGER : LINE;
-	uint32_t changes, found, from, steps;
-	bool ended;
-
-	smlm_test_open_pad(LINE);
-	smlm_test_driven_pad(TRIGGER);
-	wait_us(50);
-	smlm_test_captures_begin(pad, captured, ROOM, true);
-	smlm_test_pulse_on(pad, pulse, trigger);
-	ended = listen(&sampler, wait_for_end);
-	changes = smlm_test_captures_end().interrupts;
-	if (!ended)
-		return;
-	from = smlm_pulse_samples_first(samples, ahead);
-	found = smlm_pulse_samples_times(samples, from, from + bits_in_turn(period),
-	    period, times, ROOM);
-	steps = changes < 2 ? 0 : captured[1] - captured[0];
-	say_clock(period);
-	smlm_test_say(trigger ? ", the trigger " : ", the line ");
-	smlm_test_say_number(pulse);
-	smlm_test_say(" us: at the pad ");
-	say_steps(steps);
-	smlm_test_say(", changes ");
-	smlm_test_say_number(changes);
-	smlm_test_say(", times ");
-	smlm_test_say_number(found);
-	smlm_test_say(", the first ");
-	smlm_test_say_number(found > 0 ? times[0] : 0);
-	smlm_test_say("\r\n");
-	if (changes != 2)
-		(void)smlm_test_fail("not one pulse at the pad, changes", changes);
-	else if (steps + WATCH_STEPS < pulse * SMLM_TEST_STEPS ||
-	    steps > (pulse + SLACK) * SMLM_TEST_STEPS)
-		(void)smlm_test_fail("a pulse out of the kind's figures", pulse);
-	if (trigger ? found != 1 || times[0] != 0 : found != 1 ||
-	    apart(times[0] * SMLM_TEST_STEPS, steps) > SLACK * SMLM_TEST_STEPS)
-		(void)smlm_test_fail("not recorded as it was", pulse);
-}
-
-/* ------------------------------------------------------------------- waves */
-
-static void
-add_pair(uint32_t low, uint32_t high)
-{
-	wave.pairs[wave.count++] = (smlm_test_pair_t){ .low = (uint16_t)low,
-	    .high = (uint16_t)high };
-	wave.length += low + high;
-}
-
-static void
-begin_wave(void)
-{
-	wave.count = 0;
-	wave.length = 0;
-	add_pair(lead.low, lead.high);
-}
-
-/* The shortest stretches that a recorder owes, for a whole reply. */
-static void
-make_steady_wave(void)
-{
-	begin_wave();
-	for (uint32_t i = 0; i < STEADY; i++)
-		add_pair(SHORTEST, SHORTEST);
-	add_pair(50, 100);
-}
-
-/*
- * A DHT22's answer, by turns of its bits, with the low behind the last.  Its stretches are
- * odd, so that they begin at every place between two samples.
- */
-static void
-make_dht_wave(void)
-{
-	begin_wave();
-	add_pair(80, 80);
-	for (uint32_t i = 0; i < BITS; i++)
-		add_pair(51, i % 3 == 0 ? 71 : 27);
-	add_pair(50, 100);
-}
-
-/* The stretches that are compared: all behind the first low and before the last. */
-static uint32_t
-stretches(void)
-{
-	return (2 * wave.count - 3);
-}
-
-static uint32_t
-stretch(uint32_t which)
-{
-	const smlm_test_pair_t *const pair = &wave.pairs[(which + 1) / 2];
-
-	return (which % 2 == 0 ? pair->high : pair->low);
-}
-
-/*
- * The worst error of a reply, in the unit of its times, of which a microsecond has
- * scale.  The wave's first low can be longer than it is played, by what was before it,
- * so the reply is compared from the first high on, which is its second time or its
- * fourth.  UINT32_MAX where a stretch is missing.
- */
-static uint32_t
-worst_error(uint32_t (*time_of)(uint32_t which), uint32_t count, uint32_t scale)
-{
-	uint32_t from = 1, worst = 0;
-
-	if (count > 1 && apart(time_of(1), lead.high * scale) > SLACK * scale)
-		from = 3;
-	if (count < from + stretches())
-		return (UINT32_MAX);
-	for (uint32_t i = 0; i < stretches(); i++) {
-		const uint32_t error = apart(time_of(from + i), stretch(i) * scale);
-
-		worst = error > worst ? error : worst;
-	}
-	return (worst);
-}
-
-static uint32_t
-sampled_time(uint32_t which)
-{
-	return (times[which]);
-}
-
-typedef struct tally {
-	uint32_t	turns;
-	uint32_t	broken;		/* turns that lack a stretch, or have it wrong */
-	uint32_t	worst;		/* error of the others */
-	uint32_t	changes;
-	uint32_t	lost;
-	uint32_t	longest;	/* steps from a handler's entry to its end */
-} tally_t;
-
-static void
-note_error(tally_t *tally, uint32_t error, uint32_t most)
-{
-	tally->turns++;
-	if (error > most)
-		tally->broken++;
-	else if (error > tally->worst)
-		tally->worst = error;
-}
-
-static bool
-sample_wave(uint32_t period, bool (*wait)(void), tally_t *tally)
-{
-	const uint32_t bits = bits_of(wave.length + 1000, period);
-	const smlm_test_sampler_t sampler = sampler_of(period, bits, SMLM_TEST_NO_PAD);
-	uint32_t found;
-
-	smlm_test_wave_on(LINE, wave.pairs, wave.count);
-	if (!listen(&sampler, wait))
-		return (false);
-	found = smlm_pulse_samples_times(samples, 0, bits, period, times, ROOM);
-	note_error(tally, worst_error(sampled_time, found, 1), SLACK);
-	return (true);
-}
-
-static void
-test_sampled_wave(const char *name, uint32_t period, bool (*wait)(void))
-{
-	tally_t tally = { 0 };
-
-	smlm_test_open_pad(LINE);
-	for (uint32_t i = 0; i < TURNS; i++)
-		if (!sample_wave(period, wait, &tally))
-			return;
-	say_clock(period);
 	smlm_test_say(name);
-	smlm_test_say(wait == wait_at_work ? ", the processor in RAM" : "");
-	smlm_test_say(": broken ");
-	smlm_test_say_number(tally.broken);
-	smlm_test_say(" of ");
-	smlm_test_say_number(tally.turns);
-	smlm_test_say(" turns, the worst error of the others ");
-	smlm_test_say_number(tally.worst);
-	smlm_test_say(" us\r\n");
-	if (tally.broken > 0)
-		(void)smlm_test_fail("replies out of the kind's figures", tally.broken);
-}
-
-/* ------------------------------------------------------------- an interrupt a change */
-
-/*
- * The changes as a reply's times.  A pad that was high when the taking began was so for a
- * time that nobody took, behind a first time of 0.
- */
-static uint32_t
-captured_time(uint32_t which)
-{
-	const uint32_t before = captured_high ? 2 : 1;
-
-	return (which < before ? 0 :
-	    captured[which - before + 1] - captured[which - before]);
-}
-
-static void
-capture_wave(bool above, tally_t *tally)
-{
-	smlm_test_captures_t took;
-	uint32_t changes, count;
-
-	smlm_test_wave_on(LINE, wave.pairs, wave.count);
-	wait_us(20);
-	captured_high = smlm_test_pad_high(LINE);
-	smlm_test_captures_begin(LINE, captured, ROOM, above);
-	smlm_test_wave_start();
-	wait_us(wave.length + 200);
-	changes = smlm_test_watch_changes();
-	took = smlm_test_captures_end();
-	smlm_test_wave_off();
-	tally->changes += changes;
-	tally->lost += changes - took.interrupts;
-	tally->longest = took.longest > tally->longest ? took.longest : tally->longest;
-	for (uint32_t i = took.interrupts; i < ROOM; i++)
-		captured[i] = 0;
-	count = took.interrupts < ROOM ? took.interrupts : ROOM;
-	note_error(tally, worst_error(captured_time, count + (captured_high ? 1 : 0),
-	    SMLM_TEST_STEPS), SLACK * SMLM_TEST_STEPS);
-}
-
-static void
-say_captures(const tally_t *tally)
-{
-	smlm_test_say("lost ");
-	smlm_test_say_number(tally->lost);
-	smlm_test_say(" of ");
-	smlm_test_say_number(tally->changes);
-	smlm_test_say(" changes, broken ");
-	smlm_test_say_number(tally->broken);
-	smlm_test_say(" of ");
-	smlm_test_say_number(tally->turns);
-	smlm_test_say(" turns, the worst error of the others ");
-	say_steps(tally->worst);
-	smlm_test_say(" us, a handler with what interrupted it ");
-	say_steps(tally->longest);
-	smlm_test_say(" us at the most\r\n");
-}
-
-static void
-test_captured_wave(const char *name, bool above)
-{
-	tally_t tally = { 0 };
-
-	smlm_test_open_pad(LINE);
-	for (uint32_t i = 0; i < TURNS; i++)
-		capture_wave(above, &tally);
-	smlm_test_say(above ? "an interrupt a change, above all" :
-	    "an interrupt a change, behind the radio");
-	smlm_test_say(name);
-	smlm_test_say(": ");
-	say_captures(&tally);
-}
-
-/* ------------------------------------------------------------------- what it costs */
-
-/* What lies between two turns that the chip itself puts one behind the other. */
-static void
-test_chain(uint32_t period)
-{
-	enum { PIECE = 64, PIECES = 16 };
-	const smlm_test_sampler_t sampler = sampler_of(period, PIECE * 8, LINE);
-	const uint32_t bits = PIECES * PIECE * 8 * period * SMLM_TEST_STEPS;
-	uint32_t least = UINT32_MAX, most = 0;
-
-	smlm_test_open_pad(LINE);
-	for (uint32_t i = 0; i < PIECE / sizeof(uint32_t); i++)
-		samples[i] = UINT32_MAX;
-	for (uint32_t i = 0; i < 5; i++) {
-		const uint32_t steps = smlm_test_sampler_chain(&sampler, PIECES);
-
-		least = steps < least ? steps : least;
-		most = steps > most ? steps : most;
-	}
-	say_clock(period);
-	if (least == 0) {
-		smlm_test_say(", pieces one behind the other: they do not end\r\n");
-		return;
-	}
-	smlm_test_say(", 16 pieces of 64 bytes in ");
-	say_steps(least);
-	smlm_test_say(" to ");
-	say_steps(most);
-	smlm_test_say(" us, by the bits ");
-	say_steps(bits);
+	smlm_test_say(steps < 0 ? ": -" : ": ");
+	smlm_test_say_number((uint32_t)(steps < 0 ? -steps : steps) * 1000 / STEPS);
 	smlm_test_say("\r\n");
 }
 
-/* The processor's work at the end of a turn: 84 times that a whole turn's samples have. */
-static void
-test_decoding(uint32_t period)
-{
-	const uint32_t bits = bits_in_turn(period);
-	const uint32_t words = bits_of(TURN, period) / 32;
-	uint32_t least = UINT32_MAX, began, found = 0;
-
-	for (uint32_t i = 0; i < words; i++)
-		samples[i] = i * (TIMES + 1) / words % 2 == 0 ? 0 : UINT32_MAX;
-	for (uint32_t i = 0; i < 5; i++) {
-		uint32_t steps;
-
-		began = smlm_test_steps();
-		found = smlm_pulse_samples_times(samples, 0, bits, period, times, TIMES);
-		steps = smlm_test_steps() - began;
-		least = steps < least ? steps : least;
-	}
-	say_clock(period);
-	smlm_test_say(", a whole turn's samples made ");
-	smlm_test_say_number(found);
-	smlm_test_say(" times in ");
-	say_steps(least);
-	smlm_test_say(" us\r\n");
-}
-
-/* ------------------------------------------------------------------- the radio */
-
-typedef enum load { REST, SAMPLES_ON, CAPTURES_BEHIND, CAPTURES_ABOVE, LOADS } load_t;
+/* ------------------------------------------------------------------- lines and turns */
 
 static void
-load_once(load_t load, tally_t *tally)
+configure(uint32_t which, uint32_t line, uint32_t trigger)
 {
-	const smlm_test_sampler_t sampler = sampler_of(2, bits_of(TURN, 2),
-	    SMLM_TEST_NO_PAD);
-
-	if (load == SAMPLES_ON) {
-		tally->turns++;
-		smlm_test_pulse_on(LINE, 1000, false);
-		(void)listen(&sampler, wait_for_end);
-	} else if (load == REST)
-		wait_us(1000);
-	else
-		capture_wave(load == CAPTURES_ABOVE, tally);
-}
-
-/* How often the radio went to send in ten seconds, beside turns with no pause. */
-static void
-test_radio(load_t load)
-{
-	static const char *const names[LOADS] = {
-		[REST] = "at rest",
-		[SAMPLES_ON] = "beside the sampler",
-		[CAPTURES_BEHIND] = "beside interrupts behind it",
-		[CAPTURES_ABOVE] = "beside interrupts above it",
+	const int64_t values[SMLM_KINDS_PARAMETERS_Pulse_line] = {
+		[SMLM_KINDS_PARAMETER_Pulse_line_line] = line,
+		[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = trigger,
 	};
-	const smlm_test_radio_t before = smlm_test_radio_now();
-	const uint32_t from = smlm_test_radio_sent();
-	const uint64_t began = smlm_zephyr_now();
-	smlm_test_radio_t after;
-	tally_t tally = { 0 };
-	uint32_t us, sent;
 
-	smlm_test_open_pad(LINE);
-	do
-		load_once(load, &tally);
-	while ((us = us_since(began)) < WINDOW_US);
-	sent = smlm_test_radio_sent() - from;
-	after = smlm_test_radio_now();
-	smlm_test_say(before.interval == 0 ? "advertising, " : "connected, ");
-	smlm_test_say(names[load]);
-	smlm_test_say(": sent ");
-	smlm_test_say_number(sent);
-	smlm_test_say(" times in ");
-	smlm_test_say_number(us / 1000);
-	smlm_test_say(" ms");
-	if (before.interval != 0) {
-		smlm_test_say(", events of the connection ");
-		smlm_test_say_number(us / before.interval);
-		smlm_test_say(" of ");
-		smlm_test_say_number(before.interval);
-		smlm_test_say(" us");
-	}
-	if (after.interval != before.interval || after.ends != before.ends)
-		smlm_test_say(", the connection changed");
-	smlm_test_say(", turns ");
-	smlm_test_say_number(tally.turns);
-	smlm_test_say("\r\n");
-	if (load == CAPTURES_BEHIND || load == CAPTURES_ABOVE) {
-		smlm_test_say("  ");
-		say_captures(&tally);
-	}
+	__builtin_memset(&places[which], 0, sizeof(places[which]));
+	__builtin_memset(places[which].bytes + recorder->storage.fixed, LEFT, GUARD);
+	smlm_zephyr_recorder_ready[which].signaled = 0;
+	recorder->configure(recorder->state, &smlm_zephyr_recorder_ready[which],
+	    &places[which], values, NULL, SMLM_KINDS_END_Pulse_line_finish);
+	wait_us(100);
 }
 
-/* -------------------------------------------------------------------------- a run */
+static bool
+falls_quiet(void)
+{
+	const uint64_t began = smlm_zephyr_now();
+
+	while (!smlm_zephyr_recorder_quiet()) {
+		if (us_since(began) > LINES * BOUND_US)
+			return (smlm_test_fail("not quiet, a turn that never ended", 0));
+		if (asleep)
+			smlm_zephyr_idle_until(began +
+			    BOUND_US * (uint64_t)smlm_zephyr_tick_hz / 1000000);
+	}
+	return (true);
+}
+
+static bool
+ask(uint32_t which, uint32_t pulse, uint32_t count)
+{
+	return (recorder->calls[EXCHANGE](&places[which], pulse, count, 0) == 0 ||
+	    smlm_test_fail("an exchange is refused, of the pulse", pulse));
+}
+
+static bool
+turn(uint32_t which, uint32_t pulse, uint32_t count)
+{
+	const uint64_t began = smlm_zephyr_now();
+	uint32_t took;
+
+	if (!ask(which, pulse, count) || !falls_quiet())
+		return (false);
+	took = us_since(began);
+	if (took > longest)
+		longest = took;
+	return (took <= SMLM_PULSE_TURN + BESIDE_US ||
+	    smlm_test_fail("a turn takes microseconds", took));
+}
+
+/* What the last turn told: how many times, which stand until the line's next turn. */
+static uint32_t
+times_told(uint32_t which, smlm_lent_t *lent)
+{
+	*lent = (smlm_lent_t){ 0 };
+	if (recorder->scopes[ANSWER].open(&places[which], 0, 0, 0, lent) != 0)
+		return (UINT32_MAX);
+	recorder->scopes[ANSWER].close(&places[which], 0);
+	return ((uint32_t)lent->length / 2);
+}
+
+static uint32_t
+time_told(const smlm_lent_t *lent, uint32_t which)
+{
+	return (lent->bytes[2 * which] | (uint32_t)lent->bytes[2 * which + 1] << 8);
+}
+
+static bool
+near(int32_t error)
+{
+	return (error <= SLACK && error >= -SLACK);
+}
+
+static bool
+guards_stand(uint32_t lines)
+{
+	for (uint32_t which = 0; which < lines; which++)
+		for (uint32_t i = 0; i < GUARD; i++)
+			if (places[which].bytes[recorder->storage.fixed + i] != LEFT)
+				return (smlm_test_fail("written behind the place", which));
+	return (true);
+}
+
+/* --------------------------------------------------------------------- the pulse */
+
+/* A pulse of the length that is asked for, and no shorter, on the pad that it is for. */
+static bool
+pulse_is_right(uint32_t pulse, const uint32_t *at, uint32_t changes)
+{
+	const uint32_t length = at[1] - at[0];
+
+	if (changes != 2)
+		return (smlm_test_fail("changes of the pulse's pad", changes));
+	return ((length + STEPS / 2 >= pulse * STEPS && length <= pulse * STEPS + SLACK) ||
+	    smlm_test_fail("a pulse out of the kind's figures", length / STEPS));
+}
+
+static const uint32_t pulses[] = { 10, 11, 15, 1000, 2000, 20000, SMLM_PULSE_LONGEST };
+
+/* The pulse on the line's own pad, of which the reply tells. */
+static void
+test_own_pad(void)
+{
+	configure(0, LINE, LINE);
+	for (uint32_t i = 0; i < 2 * sizeof(pulses) / sizeof(pulses[0]); i++) {
+		const uint32_t pulse = pulses[i / 2];
+		const uint32_t *at;
+		uint32_t changes;
+		smlm_lent_t lent;
+
+		asleep = i % 2 != 0;
+		smlm_test_watch_begin(pads[LINE]);
+		if (!turn(0, pulse, 2))
+			return;
+		changes = smlm_test_watch_end(&at);
+		if (changes < 2 && missed < MOST_MISSED) {
+			missed++;
+			i--;
+			(void)times_told(0, &lent);
+			continue;
+		}
+		if (!pulse_is_right(pulse, at, changes))
+			return;
+		if (times_told(0, &lent) != 1) {
+			(void)smlm_test_fail("times told of its own pulse", pulse);
+			return;
+		}
+		if (!near((int32_t)(time_told(&lent, 0) * STEPS) -
+		    (int32_t)(at[1] - at[0]))) {
+			(void)smlm_test_fail("its own pulse told as", time_told(&lent, 0));
+			return;
+		}
+	}
+	smlm_test_say("a pulse on the line's own pad, and what is told of it\r\n");
+}
+
+/* A line that nothing pulls low is told as one low time of 0. */
+static bool
+told_at_rest(uint32_t which)
+{
+	smlm_lent_t lent;
+	const uint32_t told = times_told(which, &lent);
+
+	return ((told == 1 && time_told(&lent, 0) == 0) ||
+	    smlm_test_fail("times of a line at rest", told));
+}
+
+static void
+test_trigger(void)
+{
+	configure(0, LINE, TRIGGER);
+	smlm_test_rest_low(pads[TRIGGER]);
+	for (uint32_t i = 0; i < 2 * sizeof(pulses) / sizeof(pulses[0]); i++) {
+		const uint32_t pulse = pulses[i / 2];
+		const uint32_t *at;
+		uint32_t changes;
+		smlm_lent_t lent;
+
+		asleep = i % 2 != 0;
+		smlm_test_watch_begin(pads[TRIGGER]);
+		if (!turn(0, pulse, 2))
+			return;
+		changes = smlm_test_watch_end(&at);
+		if (changes < 2 && missed < MOST_MISSED) {
+			missed++;
+			i--;
+			(void)times_told(0, &lent);
+			continue;
+		}
+		if (!pulse_is_right(pulse, at, changes))
+			return;
+		if (!told_at_rest(0))
+			return;
+	}
+	smlm_test_say("a pulse on the trigger, and a line at rest\r\n");
+}
+
+/*
+ * Nothing listens to a trigger but its part, as in a program's use: behind its pulse it is
+ * low for as long as the unit that played it is on, and after.
+ */
+static void
+test_trigger_rests(void)
+{
+	enum { BEHIND_US = 100 };
+	const uint64_t began = smlm_zephyr_now();
+	smlm_lent_t lent;
+	uint32_t high = 0;
+
+	configure(0, LINE, TRIGGER);
+	if (!ask(0, SHORTEST, 2))
+		return;
+	wait_us(BEHIND_US);
+	while (!smlm_zephyr_recorder_quiet() && us_since(began) < BOUND_US)
+		high += smlm_test_pad_high(pads[TRIGGER]) ? 1 : 0;
+	high += smlm_test_pad_high(pads[TRIGGER]) ? 1 : 0;
+	(void)times_told(0, &lent);
+	if (high > 0)
+		(void)smlm_test_fail("a trigger that is high at rest", high);
+	else
+		smlm_test_say("a trigger that nothing listens to rests low\r\n");
+}
+
+/* ----------------------------------------------------------------------- a part */
+
+/*
+ * One turn of a line whose part plays the wave, every time of it held to the timer's, or
+ * where the timer has not all of them to the wave's own lengths, which the same crystal
+ * makes.
+ */
+static bool
+wave_told(uint32_t which, uint32_t trigger, uint32_t pulse, uint32_t pairs)
+{
+	const uint32_t *at;
+	uint32_t before, changes, told;
+	bool timed;
+	smlm_lent_t lent;
+
+	smlm_test_wave_on(pads[1 - trigger], pads[trigger], wave, pairs);
+	smlm_test_watch_begin(pads[1 - trigger]);
+	if (!turn(which, pulse, SMLM_PULSE_TIMES))
+		return (false);
+	changes = smlm_test_watch_end(&at);
+	before = smlm_test_wave_began();
+	smlm_test_wave_off();
+	if (changes > 2 * pairs)
+		return (smlm_test_fail("changes of a wave that the timer has", changes));
+	timed = changes == 2 * pairs;
+	missed += timed ? 0 : 1;
+	told = times_told(which, &lent);
+	if (told != 2 * pairs)
+		return (smlm_test_fail("changes of a wave that are told", told));
+	for (uint32_t i = 0; i < told; i++) {
+		const uint32_t played = i % 2 == 0 ? wave[i / 2].low : wave[i / 2].high;
+		const int32_t error = (int32_t)(time_told(&lent, i) * STEPS) -
+		    (int32_t)(timed ? at[i] - before : played * STEPS);
+
+		if (i == 0 && timed && error < earliest)
+			earliest = error;
+		if (i == 0 && timed && error > latest)
+			latest = error;
+		if (!near(error)) {
+			say_steps("a time is wrong by nanoseconds", error);
+			return (smlm_test_fail("a time told wrong, by its place", i));
+		}
+		before = at[i];
+	}
+	/*
+	 * A pulse that begins at the known sample or behind it is told a sample early at
+	 * the most: the next eighth of a microsecond says that the known one is too late.
+	 */
+	return (earliest >= -SMLM_ZEPHYR_SAMPLE_US * STEPS - STEPS / 8 ||
+	    smlm_test_fail("the known sample is too late, by a first time that is early",
+	    (uint32_t)-earliest * 1000 / STEPS));
+}
+
+static bool
+turns_of(uint32_t pairs, const char *what)
+{
+	earliest = INT32_MAX;
+	latest = INT32_MIN;
+	for (uint32_t i = 0; i < TURNS; i++) {
+		asleep = i % 2 != 0;
+		wait_us(100 + i * 7);
+		/* The first change is at an odd microsecond in one turn of two. */
+		wave[0].low ^= 1;
+		if (!wave_told(0, TRIGGER, SHORTEST, pairs))
+			return (false);
+	}
+	smlm_test_say(what);
+	smlm_test_say("\r\n");
+	if (earliest <= latest) {
+		say_steps("  first time, nanoseconds late at the least", earliest);
+		say_steps("  first time, nanoseconds late at the most", latest);
+	}
+	return (true);
+}
+
+/* A distance sensor's echo, a DHT22's answer, and the shortest stretches there are. */
+static void
+play_waves(void)
+{
+	wave[0] = (smlm_test_pair_t){ .low = 450, .high = 5831 };
+	if (!turns_of(1, "an echo"))
+		return;
+	wave[0] = (smlm_test_pair_t){ .low = 30, .high = 80 };
+	wave[1] = (smlm_test_pair_t){ .low = 80, .high = 80 };
+	for (uint32_t i = 0; i < BITS; i++)
+		wave[2 + i] = (smlm_test_pair_t){ .low = 50,
+		    .high = i % 3 == 0 ? 70 : 27 };
+	if (!turns_of(2 + BITS, "the answer of a DHT22"))
+		return;
+	for (uint32_t i = 0; i < STEADY; i++)
+		wave[i] = (smlm_test_pair_t){ .low = SHORTEST, .high = SHORTEST };
+	if (turns_of(STEADY, "stretches of 10 microseconds"))
+		(void)guards_stand(1);
+}
 
 static void
 test_waves(void)
 {
-	make_dht_wave();
-	for (uint32_t period = 1; period <= 4; period *= 2)
-		test_sampled_wave(", a DHT's answer", period, wait_for_end);
-	test_sampled_wave(", a DHT's answer", 2, wait_at_work);
-	test_captured_wave(", a DHT's answer", false);
-	test_captured_wave(", a DHT's answer", true);
-	make_steady_wave();
-	for (uint32_t period = 1; period <= 4; period *= 2)
-		test_sampled_wave(", stretches of 10 us", period, wait_for_end);
-	test_sampled_wave(", stretches of 10 us", 2, wait_at_work);
-	test_captured_wave(", stretches of 10 us", false);
-	test_captured_wave(", stretches of 10 us", true);
+	configure(0, LINE, TRIGGER);
+	smlm_test_rest_low(pads[LINE]);
+	smlm_test_rest_low(pads[TRIGGER]);
+	play_waves();
 }
 
+/* Two lines that ask at once have their turns one behind the other, each its own part's. */
 static void
-run_once(void)
+test_two_lines(void)
 {
-	static const uint16_t pulses[] = { 10, 15, 1000, 2000, 20000, LONGEST };
+	smlm_lent_t lent;
 
-	test_one_pad();
-	for (uint32_t period = 1; period <= 2; period++) {
-		const uint32_t ahead = find_lead(period);
-
-		for (uint32_t i = 0; i < sizeof(pulses) / sizeof(pulses[0]); i++)
-			test_pulse(period, ahead, pulses[i], false);
-		test_pulse(period, ahead, 10, true);
-		test_pulse(period, ahead, LONGEST, true);
+	asleep = true;
+	configure(0, LINE, TRIGGER);
+	configure(1, LINE, LINE);
+	if (!ask(0, SHORTEST, 2) || !ask(1, 1000, 2) || !falls_quiet())
+		return;
+	if (!told_at_rest(0) || times_told(1, &lent) != 1 ||
+	    smlm_zephyr_recorder_ready[0].signaled != 1 ||
+	    smlm_zephyr_recorder_ready[1].signaled != 1) {
+		(void)smlm_test_fail("two lines that share the recorder", 0);
+		return;
 	}
-	test_waves();
-	test_chain(1);
-	test_chain(2);
-	test_decoding(1);
-	test_decoding(2);
-	if (radio)
-		for (load_t load = REST; load < LOADS; load++)
-			test_radio(load);
+	if (guards_stand(LINES))
+		smlm_test_say("two lines in turn\r\n");
+}
+
+/* A turn goes on behind its engine's end, and then nothing writes its place. */
+static void
+test_given_up(void)
+{
+	const uint8_t *const place = (const uint8_t *)places;
+
+	asleep = false;
+	configure(0, LINE, TRIGGER);
+	if (!ask(0, SHORTEST, 2))
+		return;
+	wait_us(2000);
+	recorder->reset(&places[0], SMLM_KINDS_END_Pulse_line_finish);
+	if (smlm_zephyr_recorder_quiet())
+		(void)smlm_test_fail("quiet with a turn", 0);
+	if (!falls_quiet())
+		return;
+	__builtin_memset(places, LEFT, sizeof(places));
+	wait_us(100000);
+	for (uint32_t i = 0; i < sizeof(places); i++)
+		if (place[i] != LEFT) {
+			(void)smlm_test_fail("a place written at", i);
+			return;
+		}
+	smlm_test_say("a turn that outlasts its engine\r\n");
+}
+
+/* ---------------------------------------------------------------------- the radio */
+
+/* How often the radio goes to send with the recorder at rest, and with it at work. */
+static void
+say_radio(void)
+{
+	uint32_t before = smlm_test_radio_sent();
+	uint64_t began = smlm_zephyr_now();
+
+	smlm_test_say_value("microseconds between two events of a connection",
+	    smlm_test_radio_now().interval);
+	wait_us(WINDOW_US);
+	smlm_test_say_value("sent beside no turn", smlm_test_radio_sent() - before);
+	configure(0, LINE, TRIGGER);
+	asleep = true;
+	before = smlm_test_radio_sent();
+	began = smlm_zephyr_now();
+	while (us_since(began) < WINDOW_US)
+		if (!turn(0, SHORTEST, 2) || !told_at_rest(0))
+			return;
+	smlm_test_say_value("sent beside turns without a pause",
+	    smlm_test_radio_sent() - before);
+	smlm_test_say_value("connections that have ended", smlm_test_radio_now().ends);
 }
 
 /* No pad of the test's is asked to tell of its changes. */
@@ -756,17 +501,29 @@ smlm_zephyr_fault_record(const smlm_zephyr_fault_t *fault)
 void
 smlm_zephyr_main(void)
 {
+	bool radio;
+
 	smlm_test_pulse_ready();
 	radio = smlm_test_radio_on();
 	for (uint32_t run = 1;; run++) {
 		wait_us(3000000);
-		smlm_test_say("\r\nTimed pulses, " SMLM_ZEPHYR_PULSE_SAYS);
-		smlm_test_say(radio ? ", beside the radio, run " : ", run ");
+		smlm_test_say("\r\npulses, " SMLM_ZEPHYR_PULSE_SAYS ", run ");
 		smlm_test_say_number(run);
-		smlm_test_say("\r\n");
+		smlm_test_say(radio ? ", beside the radio\r\n" : "\r\n");
 		smlm_test_failures = 0;
-		run_once();
-		smlm_test_say(smlm_test_failures > 0 ? "Timed pulses: FAILED\r\n" :
-		    "Timed pulses: PASSED, the sampler keeps the kind's figures\r\n");
+		longest = missed = 0;
+		test_own_pad();
+		test_trigger();
+		test_trigger_rests();
+		test_waves();
+		test_two_lines();
+		test_given_up();
+		if (radio)
+			say_radio();
+		smlm_test_say_value("microseconds from an exchange to its report", longest);
+		smlm_test_say_value("turns that the test's own timer lost a change of",
+		    missed);
+		smlm_test_say(smlm_test_failures > 0 ? "pulses: FAILED\r\n" :
+		    "pulses: PASSED\r\n");
 	}
 }

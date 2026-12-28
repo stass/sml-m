@@ -26,6 +26,7 @@
 #include "app_image.h"
 #include "board.h"
 #include "input.h"
+#include "no_buses.h"
 #include "pins.h"
 #include "pwm.h"
 #include "smlm_zephyr.h"
@@ -323,13 +324,26 @@ test_bus(const smlm_unit_t *unit)
 		CHECK(unit->pins[i] == pad_of(names[i], &light));
 }
 
+/* The recorder has a pad of its own for its clock, which no other device is on. */
+static void
+test_recorder(const smlm_unit_t *unit)
+{
+	uint32_t units = 0;
+
+	CHECK(unit->pin_count == 1 && unit->firmware == 0);
+	for (uint32_t i = 0; i < smlm_board.unit_count; i++)
+		for (uint32_t pin = 0; pin < smlm_board.units[i].pin_count; pin++)
+			units += smlm_board.units[i].pins[pin] == unit->pins[0];
+	CHECK(units == 1);
+}
+
 static void
 test_table(void)
 {
 	const smlm_kind_t *output =
 	    &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output];
 	const smlm_kind_t *wave = &smlm_kinds_table[SMLM_KINDS_KIND_Pwm_output];
-	uint32_t outputs = 0, waves = 0, inputs = 0, buses = 0;
+	uint32_t outputs = 0, waves = 0, inputs = 0, buses = 0, recorders = 0;
 
 	for (uint32_t i = 0; i < smlm_board.device_count; i++) {
 		const smlm_device_t *entry = &smlm_board.devices[i];
@@ -341,6 +355,11 @@ test_table(void)
 		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Spi_device]) {
 			test_bus(&smlm_board.units[entry->unit]);
 			buses++;
+			continue;
+		}
+		if (entry->kind == &smlm_kinds_table[SMLM_KINDS_KIND_Pulse_line]) {
+			test_recorder(&smlm_board.units[entry->unit]);
+			recorders++;
 			continue;
 		}
 		pad = pad_of(entry->name, &light);
@@ -360,7 +379,7 @@ test_table(void)
 	}
 	/* Four lights, 13 contacts of the edge and nine points of the back. */
 	CHECK(outputs == 4 + 13 + 9 && waves == 3 && inputs == 13 + 9 + 1);
-	CHECK(buses == 1);
+	CHECK(buses == 1 && recorders == 1);
 	puts("the table");
 }
 
@@ -425,10 +444,26 @@ test_firmware(const char *blink, const char *nothing, const char *fade)
 	puts("colors");
 }
 
+/* No engine is made on memory that a controller can still write. */
+static void
+test_quiet(void)
+{
+	CHECK(smlm_zephyr_quiet());
+	no_spi_at_work = true;
+	CHECK(!smlm_zephyr_quiet());
+	no_spi_at_work = false;
+	no_pulses_at_work = true;
+	CHECK(!smlm_zephyr_quiet());
+	no_pulses_at_work = false;
+	CHECK(smlm_zephyr_quiet());
+	puts("a turn that outlasts its engine");
+}
+
 int
 main(int argc, char *argv[])
 {
 	test_table();
+	test_quiet();
 	if (argc == 5) {
 		arena_bytes = strtoul(argv[4], NULL, 10);
 		CHECK(arena_bytes != 0 && arena_bytes <= sizeof(arena));

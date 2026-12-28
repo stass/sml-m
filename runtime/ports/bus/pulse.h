@@ -70,7 +70,9 @@ typedef struct smlm_pulse_recorder {
  * time is always that of a low stretch, and is 0 where the pad was high then.  The
  * recording ends with smlm_pulse_asked times, or with the turn's time, counted from
  * that moment, whichever is first; the stretch under way then is no time of the reply.
- * The turn ends when the recording has ended and the pulse is over.
+ * The turn ends when the recording has ended and the pulse is over.  A recorder that
+ * cannot count the times while it listens ends every turn with the turn's time, and
+ * leaves out of the reply what came behind the times asked for.
  *
  * A turn has one report, from the recorder's handler and never inside the start, also
  * where nothing was asked for.  It comes within the turn's time, the work of the
@@ -126,9 +128,13 @@ extern const uint8_t	smlm_pulse_every_end[SMLM_KINDS_ENDS_Pulse_line];
 /*
  * The entry of a recorder of the unit in, under the name printed: shared is the unit
  * that its lines share and attaches the recorder's attach.  At most count lines have it
- * at once, each with a flag of flags.
+ * at once, each with a flag of flags.  A recorder with memory of its own for each line has
+ * bytes for a place, which begins with the line's smlm_pulse_line_t.
  */
 #define	SMLM_PULSE_ENTRY(in, printed, shared, attaches, count, flags)	\
+	SMLM_PULSE_ENTRY_OF((in), (printed), (shared), (attaches), (count), \
+	    (flags), sizeof(smlm_pulse_line_t))
+#define	SMLM_PULSE_ENTRY_OF(in, printed, shared, attaches, count, flags, bytes) \
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Pulse_line],	\
 	    .calls = smlm_pulse_calls, .scopes = smlm_pulse_scopes,	\
 	    .reset = smlm_bus_reset, .configure = smlm_pulse_configure,	\
@@ -145,6 +151,6 @@ extern const uint8_t	smlm_pulse_every_end[SMLM_KINDS_ENDS_Pulse_line];
 	    .ends = smlm_pulse_every_end,				\
 	    .end_count = SMLM_KINDS_ENDS_Pulse_line, .unit = (in),	\
 	    .places = (count),						\
-	    .storage = { .fixed = sizeof(smlm_pulse_line_t) } }
+	    .storage = { .fixed = (bytes) } }
 
 #endif /* !SMLM_PULSE_H */

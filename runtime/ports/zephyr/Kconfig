@@ -143,6 +143,16 @@ config SMLMICRO_SPI
 	  property spi-bus of the devicetree's node zephyr,user names.  It has the
 	  status reserved there: Zephyr's own driver leaves it alone.
 
+config SMLMICRO_PULSES
+	bool "Timed pulses for programs"
+	depends on SOC_SERIES_NRF52 || SOC_SERIES_NRF54L
+	select NRF_SYS_EVENT if SOC_SERIES_NRF54L
+	help
+	  The glue of the board's table's recorder of timed pulses, over the PWM
+	  unit and the SPI controller that the properties pulse-player and
+	  pulse-sampler of the devicetree's node zephyr,user name.  Each has the
+	  status reserved there: Zephyr's own drivers leave them alone.
+
 config SMLMICRO_PWM_SECOND_CHANNEL
 	def_bool y
 	depends on PWM_NRFX && !PWM_NRFX_NO_GLITCH_DUTY_100

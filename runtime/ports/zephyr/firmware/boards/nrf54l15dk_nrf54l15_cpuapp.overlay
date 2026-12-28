@@ -17,6 +17,9 @@
 		ports = <&gpio0 &gpio1 &gpio2>;
 		io-channels = <&adc 0>;
 		spi-bus = <&spi21>;
+		/* What times pulses on two pads of port P1. */
+		pulse-player = <&pwm22>;
+		pulse-sampler = <&spi22>;
 	};
 
 	aliases {
@@ -30,6 +33,15 @@
 
 /* The controller of the SPI bus, which is the programs' and not Zephyr's. */
 &spi21 {
+	status = "reserved";
+};
+
+/* The recorder of timed pulses, which is the programs' too. */
+&spi22 {
+	status = "reserved";
+};
+
+&pwm22 {
 	status = "reserved";
 };
 

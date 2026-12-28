@@ -106,6 +106,15 @@ function(smlm_zephyr_with_spi target)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
 	target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/ports/bus)
 endfunction()
+# The recorder of timed pulses, for an archive whose board's table lists it: its driver, and
+# the port's wait for the turns that are to end.
+function(smlm_zephyr_with_pulses target)
+	target_sources(${target} PRIVATE ${smlm_zephyr}/recorder.c
+	    ${smlm_zephyr}/pulse_samples.c ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/pulse_driver.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_PULSES)
+	target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/ports/bus)
+endfunction()
 # The SPI bus's test on a board, which needs neither an engine nor a runner: the firmware's
 # name, the board, its pin count, the pads of the two parts' selects, what the test says
 # that it runs on, and what else it is told.
@@ -125,23 +134,23 @@ endfunction()
 # The SPI bus's test on the nRF54L15, with the selects on P2.10 and P1.11.
 smlm_zephyr_spi_board_test(spi_bus nrf54l15 75 74 43 "nRF54L15")
 # The test of timed pulses on a board, which needs neither an engine nor a runner: the
-# firmware's name, the pads of the line, of the trigger and of the controller's clock, and
+# firmware's name, the board, its pin count, the pads of the line and of the trigger, and
 # what the test says that it runs on.
-function(smlm_zephyr_pulse_board_test name line trigger clock says)
+function(smlm_zephyr_pulse_board_test name board pins line trigger says)
 	add_library(smlm_zephyr_${name} STATIC EXCLUDE_FROM_ALL
-	    ${smlm_zephyr}/test_pulse_board.c ${smlm_zephyr}/pulse_samples.c
-	    ${smlm_zephyr}/test_says.c)
+	    ${smlm_zephyr}/test_pulse_board.c ${smlm_zephyr}/test_says.c)
 	target_compile_options(smlm_zephyr_${name} PRIVATE ${SMLM_FREESTANDING}
 	    -ffunction-sections -fdata-sections)
-	target_compile_definitions(smlm_zephyr_${name} PRIVATE
+	target_compile_definitions(smlm_zephyr_${name} PRIVATE SMLM_PINS=${pins}
 	    SMLM_ZEPHYR_PULSE_LINE=${line} SMLM_ZEPHYR_PULSE_TRIGGER=${trigger}
-	    SMLM_ZEPHYR_PULSE_CLOCK=${clock} "SMLM_ZEPHYR_PULSE_SAYS=\"${says}\"")
+	    "SMLM_ZEPHYR_PULSE_SAYS=\"${says}\"")
 	target_include_directories(smlm_zephyr_${name} PRIVATE ${smlm_zephyr}
-	    ${PROJECT_SOURCE_DIR}/ports/bus)
+	    ${smlm_zephyr}/${board} ${PROJECT_SOURCE_DIR}/ports/pins)
 	target_link_libraries(smlm_zephyr_${name} PRIVATE smlmicro smlm_kinds)
+	smlm_zephyr_with_pulses(smlm_zephyr_${name})
 endfunction()
-# On the nRF54L15, on P1.12, P1.14 and P1.11, which is one of the chip's pads for a clock.
-smlm_zephyr_pulse_board_test(pulses 44 46 43 "nRF54L15")
+# On the nRF54L15, on P1.12 and P1.11.
+smlm_zephyr_pulse_board_test(pulses nrf54l15 75 44 43 "nRF54L15")
 
 # The radio's driver, for an archive whose board's table lists the radio.
 function(smlm_zephyr_with_bluetooth target)
@@ -225,6 +234,7 @@ foreach(name IN ITEMS ready ready_hangs ready_halts)
 	    smlm_slot)
 	smlm_zephyr_with_temperature(smlm_zephyr_${name})
 	smlm_zephyr_with_spi(smlm_zephyr_${name})
+	smlm_zephyr_with_pulses(smlm_zephyr_${name})
 	smlm_zephyr_with_bluetooth(smlm_zephyr_${name})
 endforeach()
 target_compile_definitions(smlm_zephyr_ready_hangs PRIVATE

@@ -20,6 +20,8 @@ bluetooth     2460  bluetooth.c
 inputs         300  input_driver.c
 pins            36  pins.c
 pwm            144  pwm.c
+pulses           8  nrf_recorder.c
+pulses          42  recorder.c
 spi              8  nrf_spim.c
 spi             38  spi.c
 temperature      4  temperature.c

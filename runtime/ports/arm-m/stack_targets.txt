@@ -93,27 +93,28 @@ smlm_reset_devices: smlm_pin_reset smlm_input_reset smlm_pwm_reset smlm_analog_r
 # firmware here has; and what makes a part known to its SPI controller, and a line to its
 # recorder.
 smlm_spi_configure: smlm_rp2_spi_attach smlm_zephyr_spi_attach
-smlm_pulse_configure: smlm_rp2_recorder_attach
-lock: i2c_lock spi_lock smlm_rp2_unit_lock
-unlock: i2c_unlock spi_unlock smlm_rp2_unit_unlock
+smlm_pulse_configure: smlm_rp2_recorder_attach smlm_zephyr_recorder_attach
+lock: i2c_lock spi_lock recorder_lock smlm_rp2_unit_lock
+unlock: i2c_unlock spi_unlock recorder_unlock smlm_rp2_unit_unlock
 give_turn: i2c_start spi_start recorder_start
 set_alarm: i2c_alarm smlm_bus_no_alarm
 expire: i2c_abort smlm_bus_no_abort
 deliver:
-smlm_bus_lend_room: i2c_lock i2c_unlock spi_lock smlm_rp2_unit_lock spi_unlock smlm_rp2_unit_unlock
-smlm_bus_lend_reply: i2c_lock i2c_unlock spi_lock smlm_rp2_unit_lock spi_unlock smlm_rp2_unit_unlock
-smlm_bus_taken: i2c_lock i2c_unlock spi_lock smlm_rp2_unit_lock spi_unlock smlm_rp2_unit_unlock
-smlm_bus_quiet: i2c_lock i2c_unlock spi_lock smlm_rp2_unit_lock spi_unlock smlm_rp2_unit_unlock
-smlm_bus_accept: i2c_lock i2c_start i2c_alarm i2c_unlock spi_lock smlm_rp2_unit_lock spi_start recorder_start smlm_bus_no_alarm spi_unlock smlm_rp2_unit_unlock
-smlm_bus_reset: i2c_lock i2c_abort i2c_alarm i2c_unlock spi_lock smlm_rp2_unit_lock smlm_bus_no_abort smlm_bus_no_alarm spi_unlock smlm_rp2_unit_unlock
-smlm_bus_expired: i2c_lock i2c_abort i2c_alarm i2c_unlock spi_lock smlm_rp2_unit_lock smlm_bus_no_abort smlm_bus_no_alarm spi_unlock smlm_rp2_unit_unlock
-smlm_bus_report: i2c_lock i2c_abort i2c_start i2c_alarm i2c_unlock spi_lock smlm_rp2_unit_lock smlm_bus_no_abort spi_start recorder_start smlm_bus_no_alarm spi_unlock smlm_rp2_unit_unlock
+smlm_bus_lend_room: i2c_lock i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock spi_unlock recorder_unlock smlm_rp2_unit_unlock
+smlm_bus_lend_reply: i2c_lock i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock spi_unlock recorder_unlock smlm_rp2_unit_unlock
+smlm_bus_taken: i2c_lock i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock spi_unlock recorder_unlock smlm_rp2_unit_unlock
+smlm_bus_quiet: i2c_lock i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock spi_unlock recorder_unlock smlm_rp2_unit_unlock
+smlm_bus_accept: i2c_lock i2c_start i2c_alarm i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock spi_start recorder_start smlm_bus_no_alarm spi_unlock recorder_unlock smlm_rp2_unit_unlock
+smlm_bus_reset: i2c_lock i2c_abort i2c_alarm i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock smlm_bus_no_abort smlm_bus_no_alarm spi_unlock recorder_unlock smlm_rp2_unit_unlock
+smlm_bus_expired: i2c_lock i2c_abort i2c_alarm i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock smlm_bus_no_abort smlm_bus_no_alarm spi_unlock recorder_unlock smlm_rp2_unit_unlock
+smlm_bus_report: i2c_lock i2c_abort i2c_start i2c_alarm i2c_unlock spi_lock recorder_lock smlm_rp2_unit_lock smlm_bus_no_abort spi_start recorder_start smlm_bus_no_alarm spi_unlock recorder_unlock smlm_rp2_unit_unlock
 
 # The check of a unit (smlm_unit_check_t), a board's radio's, and the function
 # that it calls back for each binding.
-smlm_units_fit: smlm_bluetooth_check smlm_zephyr_spi_check
+smlm_units_fit: smlm_bluetooth_check smlm_zephyr_spi_check smlm_zephyr_recorder_check
 smlm_bluetooth_check: binding_in_force
 smlm_zephyr_spi_check: binding_in_force
+smlm_zephyr_recorder_check: binding_in_force
 
 # The RP2040's console: TinyUSB calls a class driver through a table of two,
 # the port's (console.c), which it asks first and which opens every

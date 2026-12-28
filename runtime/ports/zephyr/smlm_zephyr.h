@@ -183,6 +183,53 @@ uint32_t	smlm_zephyr_spi_lock(void);
 void		smlm_zephyr_spi_unlock(uint32_t before);
 
 /*
+ * The recorder of timed pulses: a PWM unit that plays one pulse on a pad, and an SPI
+ * controller whose data in takes a sample of a pad each SMLM_ZEPHYR_SAMPLE_US into
+ * memory by itself, the earliest in the highest bit of the lowest byte.  The firmware's
+ * devicetree names the two.
+ *
+ * open makes a pad one that is pulled low or let go and never driven high, let go at
+ * first, with its pull-up and its input on; drive one that is driven, low at first.
+ *
+ * begin starts a turn, from the handler alone: words of samples of the pad heard, and in
+ * the midst of the first SMLM_ZEPHYR_SAMPLES_AHEAD of them a pulse on the pad played, high
+ * on a pad that is driven or low on one that is open, of pulse microseconds, at most 2
+ * longer, or of none for 0.  The clock is a pad that the controller toggles, where it
+ * needs one, or SMLM_ZEPHYR_NO_PAD.  begin answers the number of the sample at which the
+ * pulse begins: at that one or, where its edge falls between the two, at the next.
+ * Between the two starts it holds back every handler that the kernel's own masking does.
+ *
+ * ended answers, from the handler, whether the turn has ended, once, and at words how many
+ * words the samples filled that were taken.  Then the two blocks are off, the memory is
+ * written no more, and the pads are as open and drive left them.
+ *
+ * pend has smlm_zephyr_recorder_event called from the controller's handler, soon and
+ * never within the call.  lock keeps out that handler and every other that the kernel's
+ * own masking does, and nests.
+ */
+#define	SMLM_ZEPHYR_NO_PAD		UINT32_MAX
+#define	SMLM_ZEPHYR_SAMPLE_US		2
+#define	SMLM_ZEPHYR_SAMPLES_AHEAD	16
+
+typedef struct smlm_zephyr_recorder_turn {
+	uint32_t	*samples;
+	uint32_t	 words;
+	uint32_t	 clock;
+	uint32_t	 heard;
+	uint32_t	 played;
+	uint32_t	 pulse;
+	bool		 high;
+} smlm_zephyr_recorder_turn_t;
+
+void		smlm_zephyr_recorder_open(uint32_t pad);
+void		smlm_zephyr_recorder_drive(uint32_t pad);
+uint32_t	smlm_zephyr_recorder_begin(const smlm_zephyr_recorder_turn_t *turn);
+bool		smlm_zephyr_recorder_ended(uint32_t *words);
+void		smlm_zephyr_recorder_pend(void);
+uint32_t	smlm_zephyr_recorder_lock(void);
+void		smlm_zephyr_recorder_unlock(uint32_t before);
+
+/*
  * The radio driver's thread, lower than every thread of Zephyr's and just above the
  * engine's.  start, on the engine thread and while none lives, has one run
  * smlm_zephyr_bluetooth_main.  It is woken by smlm_bluetooth_wake
@@ -433,6 +480,12 @@ void	smlm_zephyr_spi_event(void);
  * ends is: a failure of the firmware, for which its loop feeds the watchdog no more.
  */
 bool	smlm_zephyr_spi_stands(void);
+
+/* The handler of the recorder's controller, for the end of a turn or for a pend. */
+void	smlm_zephyr_recorder_event(void);
+
+/* The same of a turn of the recorder, of which none lasts a tenth of that. */
+bool	smlm_zephyr_recorder_stands(void);
 
 /*
  * What a controller tells of its serial line, from its handler and in the order of the

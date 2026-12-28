@@ -13,6 +13,9 @@
 		line-timers = <&timer3 &timer4>;
 		/* The edge connector's. */
 		spi-bus = <&spi3>;
+		/* What times pulses on two contacts. */
+		pulse-player = <&pwm3>;
+		pulse-sampler = <&spi2>;
 		/* The rows of the LEDs, each of which feeds up to five of them. */
 		strong-gpios = <&gpio0 21 NRF_GPIO_DRIVE_H1>,
 		    <&gpio0 22 NRF_GPIO_DRIVE_H1>,
@@ -92,6 +95,15 @@ smlm_console: &uart0 {
 };
 
 &spi3 {
+	status = "reserved";
+};
+
+/* The recorder of timed pulses, which is the programs' too. */
+&spi2 {
+	status = "reserved";
+};
+
+&pwm3 {
 	status = "reserved";
 };
 

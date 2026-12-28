@@ -8,6 +8,8 @@
 
 #ifdef SMLM_FAKE_UARTE
 #include "../fake_uarte.h"
+#elif defined(SMLM_FAKE_RECORDER)
+#include "../fake_recorder.h"
 #elif defined(SMLM_FAKE_SPIM)
 #include "../fake_spim.h"
 #else

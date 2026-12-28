@@ -7,8 +7,9 @@ time between the two into millimeters.
 **Buy one that runs from 3.3 V.** Its shop page or data sheet says "3.3V~5V" (one sheet calls
 it HC-SR04-33). Whichever you have, wire it to 3.3 V only, as [the wiring](#the-wiring) shows.
 
-**Boards with an RP2040 or an RP2350 run this, such as the Pico and the Pico 2.** Nobody has yet
-tried it with a real part.
+**These boards run this:** every board with an RP2040 or an RP2350, such as the Pico and the
+Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. Nobody has yet tried it
+with a real part.
 
 ## The program
 
@@ -74,6 +75,19 @@ Trig <------ GP15 --| 20       21 |
 `GP14` is a name, not a count: pin 14 is `GP10`. The names are printed under the board, so
 count. `3V3` (`3V3(OUT)` in drawings of the Pico) is not its neighbor `3V3_EN`. Other boards
 have these pins in other places.
+
+On a micro:bit V2 the four wires go to the four large holes at its edge, and the project file
+says `line = "P1", trigger = "P2"`:
+
+| Leg of the part | Hole of the micro:bit |
+|---|---|
+| `Vcc` | `3V` |
+| `Gnd` | `GND` |
+| `Echo` | `1`, which the project file calls `P1` |
+| `Trig` | `2`, which the project file calls `P2` |
+
+On an nRF54L15-PDK `line` and `trigger` are `P1.11` and `P1.12`: the chip times pulses on no
+other free pins, and `smlm run` says so of any that it refuses.
 
 On a breadboard, the five holes beside one number on one side of the gap are joined to each
 other and to nothing across the gap. A row that has a pin of the board in it belongs to that

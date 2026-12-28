@@ -1642,21 +1642,21 @@ zephyr-pulse-boards: $(ZEPHYR_PULSES_M4F:%=zephyr-%) $(ZEPHYR_PULSES_M4F:%=zephy
 	zephyr-nrf54l15_pulses zephyr-nrf54l15_pulses_radio
 
 zephyr-pulse-archives: configure-cortex-m4f
-	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro \
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_kinds \
 	    $(ZEPHYR_PULSES_M4F:%=smlm_zephyr_%)
 
 $(ZEPHYR_PULSES_M4F:%=zephyr-%) $(ZEPHYR_PULSES_M4F:%=zephyr-%_radio): zephyr-%: zephyr-pulse-archives
 	rm -f '$(BUILD)/zephyr/$*.hex'
-	$(call zephyr_m4f,$(if $(filter dongle_%,$*),nrf52840dongle/nrf52840,bbc_microbit_v2/nrf52833),runtime/ports/zephyr/firmware/pulse,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$(patsubst %_radio,%,$*) libsmlmicro) \
+	$(call zephyr_m4f,$(if $(filter dongle_%,$*),nrf52840dongle/nrf52840,bbc_microbit_v2/nrf52833),runtime/ports/zephyr/firmware/pulse,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_$(patsubst %_radio,%,$*) libsmlm_kinds libsmlmicro) \
 	    $(if $(filter %_radio,$*),$(ZEPHYR_PULSES_RADIO))
 	$(RUBY) tools/zephyr/hex_range.rb $(if $(filter dongle_%,$*),0x1000 0x76000,0 0x50000) '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
 	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
 
 zephyr-nrf54l15_pulses zephyr-nrf54l15_pulses_radio: zephyr-nrf54l15_%: configure-nrf54l15
-	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_zephyr_pulses
+	$(CMAKE) --build '$(BUILD)/runtime/nrf54l15' --target smlmicro smlm_kinds smlm_zephyr_pulses
 	$(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware/pulse --module runtime/ports/zephyr \
 	    --out '$(abspath $(BUILD))/zephyr/nrf54l15_$*' -- \
-	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_pulses libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
+	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_pulses libsmlm_kinds libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
 	    $(if $(filter %_radio,$*),$(ZEPHYR_PULSES_RADIO))
 
 # The trial firmwares of the Bangle.js 2, each checked as linked: smallest, without Zephyr,
