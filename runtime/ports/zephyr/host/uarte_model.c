@@ -19,7 +19,7 @@ enum { HELD_MOST = 4, WIRES = 8, NOW = 7 };
 fake_device_t fake_devices[FAKE_TIMER_1 + 1];
 
 /* What an address names here: the task or the event of a device. */
-#define	ADDRESS(device, number)	((uint32_t)((device) * 16 + (number)))
+#define	ADDRESS(device, number)	((uint32_t)(device) * 16 + (uint32_t)(number))
 
 static struct {
 	bool		on;
