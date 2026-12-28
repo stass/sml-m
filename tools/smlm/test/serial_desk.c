@@ -41,7 +41,7 @@ enum {
 desk_t	desk;
 
 /* What a board says that stands where the desk's own was. */
-#define	OTHER_IDENTITY	"smlmicro 00000001 0.1.0 Other board\n"
+#define	OTHER_IDENTITY	"smlmicro 00000002 0.1.0 Other board\n"
 
 static const serial_bridge_t	bridge = { .port = 1,
 	.baud = SMLM_SLOT_NRF54L15_CONSOLE_BAUD, .capacity = BOARD_CAPACITY };
@@ -360,8 +360,8 @@ static void
 hear(uint8_t byte)
 {
 	if (desk.line_begins && byte != '\n' && (desk.watch ?
-	    desk.mode != DESK_LOAD || byte == 'l' :
-	    desk.mode != DESK_LOAD && byte != 'l'))
+	    desk.mode != DESK_LOAD || byte == SMLM_SLOT_REQUEST_BYTE :
+	    desk.mode != DESK_LOAD && byte != SMLM_SLOT_REQUEST_BYTE))
 		desk.astray++;
 	desk.line_begins = byte == '\n';
 	if (desk.mode == DESK_LOAD) {
@@ -811,7 +811,7 @@ desk_lay_watch(const uint8_t *earlier, size_t size, int press_in_ms)
 {
 	desk_lay(earlier, size);
 	desk.watch = desk.unplugged = true;
-	desk.identity = "smlmicro 00000001 0.1.0 " SMLM_SLOT_RAM_BOARD "\n";
+	desk.identity = "smlmicro 00000002 0.1.0 " SMLM_SLOT_RAM_BOARD "\n";
 	desk.which = "bangle";
 	desk.press_at = press_in_ms < 0 ? 0 :
 	    desk.now + (int64_t)press_in_ms * 1000;

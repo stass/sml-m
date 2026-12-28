@@ -77,6 +77,7 @@ static struct {
 	uint32_t		erases;
 	uint32_t		changes;	/* of LED's level, in this start */
 	uint32_t		radio_starts;	/* in this start */
+	uint32_t		reports;	/* whole ones, in this start */
 	/* The computer: its command, and what the last whole report said. */
 	goal_t			goal;
 	uint32_t		number;
@@ -214,6 +215,7 @@ hear(char *text, size_t length)
 	world->no_device |= strstr(text, SMLM_SLOT_RULE_NO_SUCH_DEVICE) != NULL;
 	world->radio_started |= strcmp(text, "started abcd 00000000") == 0;
 	world->advertises |= strcmp(text, "advertises") == 0;
+	world->reports += strcmp(text, "end") == 0 ? 1 : 0;
 	if (strcmp(text, "end") != 0 || world->goal == LISTEN)
 		return;
 	if (world->result)
@@ -384,6 +386,15 @@ smlm_zephyr_watchdog_feed(void)
 	fed = now;
 }
 
+/* The Dongle's console is opened, and the others' UART cannot see that it is. */
+#ifdef CONFIG_SOC_NRF52840
+#define	REPORTS_HEARD	1
+const uint32_t smlm_zephyr_usb_repeat_ms = 0;
+#else
+#define	REPORTS_HEARD	2
+const uint32_t smlm_zephyr_usb_repeat_ms = SMLM_SLOT_REPORT_INTERVAL_MS;
+#endif
+
 void
 smlm_zephyr_usb_start(void)
 {
@@ -540,7 +551,7 @@ start_board(void)
 	const pid_t pid = fork();
 
 	if (pid == 0) {
-		world->changes = world->radio_starts = 0;
+		world->changes = world->radio_starts = world->reports = 0;
 		smlm_zephyr_main();
 	}
 	CHECK(pid > 0);
@@ -591,6 +602,8 @@ test_commands(void)
 	memset(world->slot, SMLM_SLOT_ERASED_BYTE, sizeof(world->slot));
 	power_up();
 	CHECK(world->none && world->starts == 1 && world->changes == 0);
+	/* While the computer listens, two seconds. */
+	CHECK(world->reports == REPORTS_HEARD);
 	CHECK(command(LOAD, blink, blink_bytes, 0) == SATISFIED);
 	/* The request's reset, and the loader's. */
 	CHECK(world->starts == 3 && world->present && !world->damaged);

@@ -6,8 +6,8 @@
 
 /*
  * The console as a serial line on which nothing tells who listens at the other end, so
- * each interval of the report counts as an opening of the console.  The driver calls back
- * in the UART's handler.
+ * it is open from the start on and its reports repeat.  The driver calls back in the
+ * UART's handler.
  *
  * On the line to a debug chip a computer loads the board too, over the interface of
  * Zephyr's UART driver that moves bytes by DMA: with an interrupt for each byte the line
@@ -53,7 +53,6 @@ static const struct device *const console = DEVICE_DT_GET(CONSOLE);
 static struct k_spinlock lock;
 static uint8_t out[OUT_BYTES];
 static uint32_t put, got;
-static uint32_t openings;
 
 /* ---- the driver's calls -------------------------------------------------- */
 
@@ -175,48 +174,29 @@ connect(void)
 
 /* ---- the console --------------------------------------------------------- */
 
-static void
-open_again(struct k_timer *timer)
-{
-	const k_spinlock_key_t key = k_spin_lock(&lock);
+/* The one opening, which no computer has made. */
+#define	OPENING		1
 
-	ARG_UNUSED(timer);
-	openings = openings == UINT32_MAX ? 1 : openings + 1;
-	k_spin_unlock(&lock, key);
-#ifndef SMLM_ZEPHYR_SEED_INTERVAL_UNRUNG
-	/* Seeded fault: without this, a loop that waits for ever reports once. */
-	smlm_zephyr_doorbell_ring();
-#endif
-}
-
-static K_TIMER_DEFINE(interval, open_again, NULL);
+const uint32_t smlm_zephyr_usb_repeat_ms = SMLM_SLOT_REPORT_INTERVAL_MS;
 
 void
 smlm_zephyr_usb_start(void)
 {
 	if (!device_is_ready(console) || !connect())
 		k_panic();
-	openings = 1;
-	k_timer_start(&interval, K_MSEC(SMLM_SLOT_REPORT_INTERVAL_MS),
-	    K_MSEC(SMLM_SLOT_REPORT_INTERVAL_MS));
 }
 
 uint32_t
 smlm_zephyr_usb_opening(void)
 {
-	const k_spinlock_key_t key = k_spin_lock(&lock);
-	const uint32_t opening = openings;
-
-	k_spin_unlock(&lock, key);
-	return (opening);
+	return (OPENING);
 }
 
-/* What is left of an earlier opening goes out too: the line has one reader. */
 size_t
 smlm_zephyr_usb_offer(uint32_t opening, const uint8_t *bytes, size_t count)
 {
 	const k_spinlock_key_t key = k_spin_lock(&lock);
-	const uint32_t taken = opening == openings ?
+	const uint32_t taken = opening == OPENING ?
 	    (uint32_t)MIN(count, (size_t)(OUT_BYTES - (put - got))) : 0;
 
 	for (uint32_t i = 0; i < taken; i++)

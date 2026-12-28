@@ -3,47 +3,46 @@
 # a reader believes, and the byte that keeps an echo of them from being a
 # request. It is read together with program_text.dl of spec/isa, slot.dl and
 # loader.dl.
-#
-# The generated tables are made without this file. So the number `format` of
-# slot.dl and the request's form of loader.dl are those of a firmware and an
-# smlm that know neither these lines nor the byte.
 
 # ---------------------------------------------------------------- the lines
 #
-# text: one record, with the slot of the process that said it. count: that the
-# program has said so many texts, whatever became of them. The number of either
-# is the count of the texts said before it. Both stand in a report where the
+# text: one record, with the slot of the process that said it. bare_count:
+# that the program has said so many texts, whatever became of them. The number of
+# either is the count of the texts said before it. Both stand in a report where the
 # order lets them, and anywhere between two reports.
 
 line_kind(name: :text, tag: "text").
-line_kind(name: :count, tag: "count").
+line_kind(name: :bare_count, tag: "count").
 
 alphabet(name: :escaped).  # a text_mark, then a text by its spellings, to the line's end
 holds_spaces(alphabet: :escaped).
 
-form(name: :count, alphabet: :hex, least: 16, most: 16).       # a 64-bit count
+form(name: :long_word, alphabet: :hex, least: 16, most: 16).       # a 64-bit count
 form(name: :said, alphabet: :escaped, least: 1, most: 118).    # the rest of the longest line of the port
 
 field_of(kind: :text, position: 1, name: :check, form: :word).  # as loader.dl's: the CRC-32 of the line's other bytes
-field_of(kind: :text, position: 2, name: :number, form: :count).
+field_of(kind: :text, position: 2, name: :number, form: :long_word).
 field_of(kind: :text, position: 3, name: :slot, form: :word).
 field_of(kind: :text, position: 4, name: :said, form: :said).
-field_of(kind: :count, position: 1, name: :check, form: :word).
-field_of(kind: :count, position: 2, name: :number, form: :count).
+field_of(kind: :bare_count, position: 1, name: :check, form: :word).
+field_of(kind: :bare_count, position: 2, name: :number, form: :long_word).
 
 relation text_mark(name: symbol, char: string) lone per name, lone per char.
 
 text_mark(name: :whole, char: "=").
 text_mark(name: :cut, char: "+").    # the program said more than the line shows
 
+text_constant(name: :text_whole, value: c) if text_mark(name: :whole, char: c).
+text_constant(name: :text_cut, value: c) if text_mark(name: :cut, char: c).
+
 # The kinds of this file: each has its check and its number at one place.
 relation of_program(kind: line_kind).
 
 of_program(kind: :text).
-of_program(kind: :count).
+of_program(kind: :bare_count).
 
 forbid text_unchecked if of_program(kind: k), not field_of(kind: k, position: 1, name: :check, form: :word).
-forbid text_unnumbered if of_program(kind: k), not field_of(kind: k, position: 2, name: :number, form: :count).
+forbid text_unnumbered if of_program(kind: k), not field_of(kind: k, position: 2, name: :number, form: :long_word).
 
 # A longest text line fills the reader's room but for the byte that would tell a
 # cut line, and what is left beside the mark holds the longest record of plain
@@ -51,6 +50,8 @@ forbid text_unnumbered if of_program(kind: k), not field_of(kind: k, position: 2
 relation text_room(bytes: integer) one.
 
 text_room(bytes: m - 1) if form(name: :said, most: m).
+
+constant(name: :text_room_bytes, value: r) if text_room(bytes: r).
 
 forbid text_line_not_the_room if
   longest(kind: :text, bytes: b), loader_constant(name: :answer_line_bytes, value: m), b != m - 1.
@@ -131,10 +132,12 @@ one_bit(mask: n) if one_bit(mask: m), n = 2 * m, n < 256.
 forbid request_byte_near_the_console if
   request_byte(value: v), console_byte(value: c), one_bit(mask: m), bxor(v, c) = m.
 
-# The longest request, and the room of the reader that takes it alone.
-relation request_bytes(line: integer, room: integer) one.
+relation loader_bound(name: symbol, value: 0..0xFFFFFFFF) lone per name.
 
-request_bytes(line: b + 1, room: b + 2) if loader_longest(line: :request, bytes: b).
+loader_bound(name: :request_byte, value: v) if request_byte(value: v).
+# The room of the reader that takes the request alone: past its longest line, the
+# byte ahead of it counted.
+loader_bound(name: :request_line_bytes, value: b + 2) if loader_longest(line: :request, bytes: b).
 
 # ---------------------------------------------------------------- where a text is cut
 #
@@ -222,10 +225,10 @@ shown_as(text: t, record: r, line: l, mark: m) if
 # without a queue.
 
 follow(from: :app, to: :text).
-follow(from: :app, to: :count).
+follow(from: :app, to: :bare_count).
 follow(from: :text, to: :text).
-follow(from: :text, to: :count).
-follow(from: :count, to: k) if follow(from: :app, to: k), not of_program(kind: k).
+follow(from: :text, to: :bare_count).
+follow(from: :bare_count, to: k) if follow(from: :app, to: k), not of_program(kind: k).
 
 # No image states a larger ring, and no record takes less of it than what it has
 # beside its text.
@@ -327,7 +330,7 @@ relation expects(listener: symbol, at: integer, number: integer) lone per (liste
 
 expects(listener: l, at: 1, number: 0) if listener(id: l).
 expects(listener: l, at: i + 1, number: n + 1) if heard(listener: l, at: i, kind: :text, number: n), believed(listener: l, at: i).
-expects(listener: l, at: i + 1, number: n) if heard(listener: l, at: i, kind: :count, number: n), believed(listener: l, at: i).
+expects(listener: l, at: i + 1, number: n) if heard(listener: l, at: i, kind: :bare_count, number: n), believed(listener: l, at: i).
 expects(listener: l, at: i + 1, number: n) if
   heard(listener: l, at: i), expects(listener: l, at: i, number: n), not states_number(listener: l, at: i).
 

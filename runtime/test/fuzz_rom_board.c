@@ -36,7 +36,7 @@ enum {
 	WORDS_ROOM = 8192,
 };
 
-#define	IDENTITY	"smlmicro 00000001 0.1 ESP32-S3 in QEMU\n"
+#define	IDENTITY	"smlmicro 00000002 0.1 ESP32-S3 in QEMU\n"
 
 /* The computer and the chip: the input, and what the port has still to give. */
 typedef struct chip {

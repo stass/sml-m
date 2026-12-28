@@ -262,24 +262,6 @@ ended(void *context, const board_outcome_t *outcome)
 	check_words(f);
 }
 
-/* Makes the checks right of the lines that have one, which a report's do not. */
-static void
-repair_checked(uint8_t *bytes, size_t size)
-{
-	static const char *const tags[] = { "loader ", "expects ", "refuses ",
-	    "result " };
-
-	for (size_t start = 0, i = 0; i < size; i++) {
-		if (bytes[i] != '\n')
-			continue;
-		for (size_t t = 0; t < sizeof(tags) / sizeof(tags[0]); t++)
-			if (i - start > strlen(tags[t]) &&
-			    memcmp(bytes + start, tags[t], strlen(tags[t])) == 0)
-				repair_line(bytes + start, i - start);
-		start = i + 1;
-	}
-}
-
 int
 LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
@@ -311,7 +293,7 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	if (size > 1)
 		memcpy(bytes, data + 1, in.size);
 	if ((flags & SMLM_FUZZ_SERIAL_BOARD_REPAIR) != 0)
-		repair_checked(bytes, in.size);
+		repair_checked_lines(bytes, in.size);
 	/* Nothing but its console's end ends the stay. */
 	in.lost_after = (flags & (SMLM_FUZZ_SERIAL_BOARD_LOST |
 	    SMLM_FUZZ_SERIAL_BOARD_STAY)) != 0;

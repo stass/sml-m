@@ -23,7 +23,7 @@ enum {
 	BOARD_SLOT = BOARD_UNIT + BOARD_CAPACITY,
 };
 
-#define BOARD_IDENTITY	"smlmicro 00000001 0.1.0 Some board, rev 2\n"
+#define BOARD_IDENTITY	"smlmicro 00000002 0.1.0 Some board, rev 2\n"
 
 /*
  * broken is the first rule of the slot that an operation broke, or null: a

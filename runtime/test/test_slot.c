@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "fuzz_slot.h"
+#include "line_checks.h"
 #include "unit.h"
 
 enum {
@@ -24,7 +25,7 @@ enum {
 	CAPACITY = SMLM_SLOT_RP2040_CAPACITY,
 };
 
-#define IDENTITY	"smlmicro 00000001 0.1.0-dev Raspberry Pi Pico\n"
+#define IDENTITY	"smlmicro 00000002 0.1.0-dev Raspberry Pi Pico\n"
 #define DIGEST								\
 	"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 #define PRESENT		IDENTITY "present " DIGEST "\n"
@@ -56,7 +57,7 @@ static void
 test_header_bytes(smlm_unit_t *unit)
 {
 	static const uint8_t expected[] = {
-		's', 'm', 'L', 't', 1, 0, 0, 0, 0x34, 0x12, 0, 0, 0, 1, 2, 3
+		's', 'm', 'L', 't', 2, 0, 0, 0, 0x34, 0x12, 0, 0, 0, 1, 2, 3
 	};
 	uint8_t header[UNIT_BYTES];
 	smlm_slot_program_t program;
@@ -160,7 +161,7 @@ test_identity(smlm_unit_t *unit)
 
 	SMLM_CHECK(unit, read_identity(IDENTITY "\xff\xff any bytes",
 	    &identity));
-	SMLM_CHECK_EQ(unit, identity.format, 1);
+	SMLM_CHECK_EQ(unit, identity.format, 2);
 	SMLM_CHECK(unit, strcmp(identity.version.untrusted, "0.1.0-dev") == 0);
 	SMLM_CHECK(unit, strcmp(identity.board.untrusted,
 	    "Raspberry Pi Pico") == 0);
@@ -174,17 +175,17 @@ test_identity_refused(smlm_unit_t *unit)
 {
 	static const char *const refused[] = {
 		"", "\n", "smlmicro\n", "none\n", "end\n",
-		"smlmicro 00000001 0.1.0\n",
-		"smlmicro 00000001 0.1.0 \n",
-		"smlmicro 00000001  Pico\n",
+		"smlmicro 00000002 0.1.0\n",
+		"smlmicro 00000002 0.1.0 \n",
+		"smlmicro 00000002  Pico\n",
 		"smlmicro 0000001 0.1.0 Pico\n",
 		"smlmicro 0000000g 0.1.0 Pico\n",
-		"smlmicro 00000001 0.1.0 Pico",
-		"smlmicro 00000001 0.1.0 Pi\x1b[2Jco\n",
-		"smlmicro 00000001 0.1\x07 Pico\n",
-		"smlmicro 00000001 0.1.0 Pic\xc3\xb3\n",
-		" smlmicro 00000001 0.1.0 Pico\n",
-		"smlmicros 00000001 0.1.0 Pico\n",
+		"smlmicro 00000002 0.1.0 Pico",
+		"smlmicro 00000002 0.1.0 Pi\x1b[2Jco\n",
+		"smlmicro 00000002 0.1\x07 Pico\n",
+		"smlmicro 00000002 0.1.0 Pic\xc3\xb3\n",
+		" smlmicro 00000002 0.1.0 Pico\n",
+		"smlmicros 00000002 0.1.0 Pico\n",
 	};
 	smlm_slot_identity_t identity;
 
@@ -196,10 +197,10 @@ test_identity_refused(smlm_unit_t *unit)
 static void
 test_identity_bound(smlm_unit_t *unit)
 {
-	const char *most = "smlmicro 00000001 "
+	const char *most = "smlmicro 00000002 "
 	    "0123456789abcdef0123456789abcdef0123456789abcdef "
 	    "0123456789abcdef0123456789abcdef0123456789abcdef\n";
-	const char *longer = "smlmicro 00000001 "
+	const char *longer = "smlmicro 00000002 "
 	    "0123456789abcdef0123456789abcdef0123456789abcdefg Pico\n";
 	smlm_slot_identity_t identity;
 	uint8_t *flash;
@@ -213,13 +214,14 @@ test_identity_bound(smlm_unit_t *unit)
 	free(flash);
 }
 
-/* What the last byte of text gives a new reader that takes all of it. */
+/* What the last byte of text gives a new reader that takes a newline and all of it. */
 static smlm_slot_reading_t
 read_report(smlm_slot_reader_t *reader, const char *text)
 {
 	smlm_slot_reading_t reading = SMLM_SLOT_READING_MORE;
 
 	smlm_slot_reader_begin(reader);
+	(void)smlm_slot_reader_take(reader, '\n');
 	for (; *text != '\0'; text++)
 		reading = smlm_slot_reader_take(reader, (uint8_t)*text);
 	return (reading);
@@ -430,7 +432,7 @@ test_report_order(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, reader.report.load, 0);
 	SMLM_CHECK(unit, !reader.report.has_need);
 	/* The newline before an identity line ends a line that was cut. */
-	SMLM_CHECK_EQ(unit, read_report(&reader, "\nsmlmicro 00000001 0.1.0 Ras"
+	SMLM_CHECK_EQ(unit, read_report(&reader, "\nsmlmicro 00000002 0.1.0 Ras"
 	    "\n" IDENTITY "none\nend\n"), SMLM_SLOT_READING_WHOLE);
 	SMLM_CHECK(unit, strcmp(reader.report.identity.board.untrusted,
 	    "Raspberry Pi Pico") == 0);
@@ -439,11 +441,77 @@ test_report_order(smlm_unit_t *unit)
 	/* A reader that opens the console late passes over the rest of a line. */
 	SMLM_CHECK(unit, reads_whole("ght\nend\n" IDENTITY "none\nend\n"));
 	SMLM_CHECK_EQ(unit, read_report(&reader,
-	    "smlmicro 00000002 0.2.0 Pico\n"), SMLM_SLOT_READING_OTHER_FORMAT);
-	SMLM_CHECK_EQ(unit, reader.report.identity.format, 2);
+	    "smlmicro 00000003 0.2.0 Pico\n"), SMLM_SLOT_READING_OTHER_FORMAT);
+	SMLM_CHECK_EQ(unit, reader.report.identity.format, 3);
 	SMLM_CHECK_EQ(unit, read_report(&reader,
-	    "smlmicro 00000002 0.2.0 Pico\nnone\nend\n"),
+	    "smlmicro 00000003 0.2.0 Pico\nnone\nend\n"),
 	    SMLM_SLOT_READING_MORE);
+}
+
+/* The same of text whose lines get their checks here. */
+static smlm_slot_reading_t
+read_checked(smlm_slot_reader_t *reader, const char *text)
+{
+	static char checked[1 << 14];
+
+	(void)snprintf(checked, sizeof(checked), "%s", text);
+	repair_checked_lines((uint8_t *)checked, strlen(checked));
+	return (read_report(reader, checked));
+}
+
+#define	TEXT	"text 00000000 0000000000000000 00000000 =a\n"
+#define	COUNT	"count 00000000 0000000000000001\n"
+#define	PROCESS	"process 00000000 00000000 live 00000000 00000000\n"
+
+/*
+ * What a program says has its place in a report, behind the app's line and with the
+ * count last; anywhere else it counts all the same, and the report is lost.
+ */
+static void
+test_report_texts(smlm_unit_t *unit)
+{
+	static const char app[] = PRESENT "app running 00000000\n";
+	static const char *const misplaced[] = {
+		IDENTITY "none\n" TEXT, PRESENT TEXT,
+		PRESENT "app running 00000000\n" PROCESS TEXT,
+		PRESENT "app running 00000000\n" COUNT TEXT,
+		PRESENT "app running 00000000\n" COUNT COUNT,
+	};
+	static smlm_slot_reader_t reader;
+	char text[1 << 13];
+
+	SMLM_CHECK_EQ(unit, read_checked(&reader, PRESENT
+	    "app running 00000000\n" TEXT TEXT COUNT PROCESS "end\n"),
+	    SMLM_SLOT_READING_WHOLE);
+	SMLM_CHECK_EQ(unit, read_checked(&reader, PRESENT
+	    "app running 00000000\n" COUNT "end\n"), SMLM_SLOT_READING_WHOLE);
+	/* Texts and no count: the report is not one that a firmware writes. */
+	SMLM_CHECK_EQ(unit, read_checked(&reader, PRESENT
+	    "app running 00000000\n" TEXT "end\n"), SMLM_SLOT_READING_BROKEN);
+	for (size_t i = 0; i < sizeof(misplaced) / sizeof(misplaced[0]); i++) {
+		SMLM_CHECK_EQ(unit, read_checked(&reader, misplaced[i]),
+		    SMLM_SLOT_READING_SAID);
+		(void)snprintf(text, sizeof(text), "%send\n", misplaced[i]);
+		SMLM_CHECK_EQ(unit, read_checked(&reader, text),
+		    SMLM_SLOT_READING_MORE);
+	}
+	/* A line whose check is not its own is none: outside, and in a report. */
+	SMLM_CHECK_EQ(unit, read_report(&reader, TEXT), SMLM_SLOT_READING_MORE);
+	SMLM_CHECK_EQ(unit, read_report(&reader, PRESENT
+	    "app running 00000000\n" TEXT), SMLM_SLOT_READING_BROKEN);
+	/* No report has more texts than a queue holds. */
+	for (uint32_t more = 0; more <= 1; more++) {
+		size_t length = sizeof(app) - 1;
+
+		memcpy(text, app, sizeof(app));
+		for (uint32_t i = 0; i < SMLM_SLOT_REPORT_TEXTS + more; i++)
+			length += (size_t)snprintf(text + length,
+			    sizeof(text) - length, "%s", TEXT);
+		(void)snprintf(text + length, sizeof(text) - length,
+		    "%s", COUNT "end\n");
+		SMLM_CHECK_EQ(unit, read_checked(&reader, text), more == 0 ?
+		    SMLM_SLOT_READING_WHOLE : SMLM_SLOT_READING_MORE);
+	}
 }
 
 /* A line past the reader's room is no line, though it starts as one. */
@@ -597,6 +665,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_report_processes),
 	SMLM_UNIT_CASE(test_report_radio),
 	SMLM_UNIT_CASE(test_report_order),
+	SMLM_UNIT_CASE(test_report_texts),
 	SMLM_UNIT_CASE(test_report_line_bound),
 	SMLM_UNIT_CASE(test_report_most_processes),
 	SMLM_UNIT_CASE(test_report_most_names),

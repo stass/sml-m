@@ -24,7 +24,7 @@ module Gen
     module_function
 
     SPEC = File.expand_path("../../spec/slot", __dir__)
-    FILES = %w[slot.dl loader.dl].map { File.join(SPEC, _1) }
+    FILES = %w[../isa/program_text.dl slot.dl loader.dl text.dl].map { File.expand_path(_1, SPEC) }
     CASES = File.join(SPEC, "cases/arrivals.dl")
     LIMITS = Strata::Limits.new(rows: 200_000, steps: 40_000_000)
 
@@ -66,7 +66,7 @@ module Gen
       capacity = program.database.check!.rows(:chip, name: CHIP).first.capacity
       model = program.database(files: [CASES], text: arrivals(capacity).join("\n")).check!(limits: LIMITS)
       { "smlm_loader_vectors.h" => header(*judged(model), leads(model), requests(model), starts(model),
-                                           after_failure(model), samples(model), misspelled) }
+                                           after_failure(model), samples(model), misspelled(model)) }
     end
 
     # The arrivals of every line in every state, and those of the cases.
@@ -118,12 +118,22 @@ module Gen
     VALUES = { word: "0123cdef", digest: (0..31).map { format("%02x", _1 * 7) }.join, bytes: ["smlm"].pack("m0"),
                brought_by: "request", refusal: "too_long", name: "0.1.0", text: "Some board, rev 2" }.freeze
 
-    # Lines whose check is right and one of whose fields is not of its form.
-    def misspelled
+    # A line's tag, a request's with its byte ahead.
+    def tag_of(model, line)
+      return line.tag.b unless line.name == :request
+
+      model.rows(:request_byte).first.value.chr.b + line.tag
+    end
+
+    # Lines whose check is right and one of whose fields is not of its form, or whose
+    # tag is a request's without its byte or another's with it.
+    def misspelled(model)
+      load = tag_of(model, model.rows(:loader_line, name: :request).first)
       word, digest = VALUES.values_at(:word, :digest)
       bytes = ["", "c21sbR==", "c21sbW1=", "c2=sbQ==", "c21sb===", "c21sbQ=", "c21s-Q==", "=21s", "c21s bQ=="]
-      { to_board: ["load", "load ", "load #{word} ", "load #{word} #{word}", "load  #{word}", "load #{word.upcase}",
-                   "load #{word}0", "load #{word[1..]}", "begin #{word} #{word}", "begin #{word} #{word} ",
+      { to_board: [load, "#{load} ", "#{load} #{word} ", "#{load} #{word} #{word}", "#{load}  #{word}",
+                   "#{load} #{word.upcase}", "#{load} #{word}0", "#{load} #{word[1..]}", "load #{word}",
+                   "#{load[0]}#{load} #{word}", "#{load[0]} #{word}", "#{load[0]}clear #{word}", "begin #{word} #{word}", "begin #{word} #{word} ",
                    "begin #{word} #{word} #{digest[2..]}", "begin #{word} #{word} #{digest.upcase}",
                    "begin #{word} #{word} #{digest} 0", "publish #{word} 0", "clear", "loads #{word}",
                    *bytes.map { "data #{word} #{word} #{_1}" }],
@@ -132,7 +142,7 @@ module Gen
                   "loader #{word} request #{word} 0.1.0 ", "loader #{word} request #{word} #{'v' * 49} board",
                   "result #{word} #{word}  board", "result #{word} #{word} 0.1.0 a\tboard",
                   "result #{word} #{word} 0.1.0 #{'b' * 49}"] }.flat_map do |side, lines|
-        lines.map { "{ #{slot(:loader_line, :request)}, #{slot(:side, side)}, #{checked(_1).dump} }" }
+        lines.map { "{ #{slot(:loader_line, :request)}, #{slot(:side, side)}, #{Gen.c_string(checked(_1))} }" }
       end
     end
 
@@ -145,7 +155,7 @@ module Gen
     def samples(model)
       model.rows(:loader_line).map do |line|
         fields = model.rows(:loader_field, line: line.name).sort_by(&:position).drop(1).map { VALUES.fetch(_1.shape) }
-        "{ #{slot(:loader_line, line.name)}, #{slot(:side, line.side)}, #{checked([line.tag, *fields].join(' ')).dump} }"
+        "{ #{slot(:loader_line, line.name)}, #{slot(:side, line.side)}, #{Gen.c_string(checked([tag_of(model, line), *fields].join(' ')))} }"
       end
     end
 

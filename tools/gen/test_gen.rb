@@ -673,6 +673,17 @@ class TestGen < Minitest::Test
 
   # ---- generator-side checks ----------------------------------------------
 
+  # A member's constant must not have the name of the macro that counts the members.
+  def test_refuses_a_member_named_count
+    source = Gen::SOURCES.find { _1.path == "spec/slot/text.dl" }
+    stated = File.read(File.join(ROOT, source.path))
+    patched = stated.gsub(":bare_count", ":count")
+    refute_equal stated, patched
+    program = source.program(ROOT, text: patched)
+    error = assert_raises(Gen::Error) { Gen::C.render(Gen::Reader.read(source, program)) }
+    assert_equal "line_kind: a member has the name count", error.message
+  end
+
   # Seeded fault: text the generator would copy into a comment or a string
   # literal must not be able to end it.
   def test_refuses_text_that_could_end_a_comment

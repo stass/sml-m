@@ -7,9 +7,10 @@
 /*
  * The readers of what the ready-made firmware says: the identity line, from
  * the console or from the board's flash, and the report that the identity line
- * opens.  Every byte is untrusted input.  A reader takes the lines of the
- * slot's format alone, in the order the format gives, and holds one line and
- * one report, whatever arrives.  Freestanding, with no static state.
+ * opens; and the lines of what a program says, in a report and between two.
+ * Every byte is untrusted input.  A reader takes the lines of the slot's format
+ * alone, in the order the format gives, and holds one line, one report and one text,
+ * whatever arrives.  Freestanding, with no static state.
  */
 
 #ifndef SMLM_SLOT_REPORT_H
@@ -119,6 +120,32 @@ struct smlm_slot_report {
 	smlm_slot_radio_t	radio;
 };
 
+/*
+ * A program's text: count bytes of any value, zero among them, so they go to a terminal
+ * only escaped.
+ */
+typedef struct smlm_slot_said_text {
+	size_t	count;
+	uint8_t	untrusted[SMLM_SLOT_TEXT_ROOM_BYTES];
+} smlm_slot_said_text_t;
+
+/*
+ * What a line of the program's own says.  Of the kind text it is a record: number
+ * counts the texts that the program had said before it, slot is the process that said
+ * it, and text is what it said, of which cut says that it went on.  Of the kind
+ * bare_count it says that the program has said number texts so far, and the rest is
+ * zero.
+ */
+typedef struct smlm_slot_said smlm_slot_said_t;
+
+struct smlm_slot_said {
+	smlm_slot_line_kind_t	kind;
+	uint64_t		number;
+	uint32_t		slot;
+	bool			cut;
+	smlm_slot_said_text_t	text;
+};
+
 /* What one more byte made of the bytes so far. */
 typedef enum smlm_slot_reading {
 	/* No report has ended. */
@@ -129,26 +156,37 @@ typedef enum smlm_slot_reading {
 	SMLM_SLOT_READING_BROKEN,
 	/* A report of another format: only the report's identity is filled. */
 	SMLM_SLOT_READING_OTHER_FORMAT,
+	/*
+	 * The byte ended a line of what the program says, which the reader's said
+	 * holds.  It counts wherever it stands; a report in which it has no place
+	 * is lost, as a broken one is.
+	 */
+	SMLM_SLOT_READING_SAID,
 } smlm_slot_reading_t;
 
 /*
  * A reader of a stream of reports.  Its report is to be read only when a byte
- * gave WHOLE, or for its identity OTHER_FORMAT, and before the next byte.
- * last is the kind of the report's last line, or 0 outside a report.  line
- * holds the start of the line that is arriving, whose room is that of every line
- * a board says; of one past its room it holds more than any line of the format
- * has, which is therefore none.
+ * gave WHOLE, or for its identity OTHER_FORMAT, its said only when one gave SAID,
+ * and each before the next byte.  last is the kind of the report's last line, or 0
+ * outside a report, and texts how many the report has had.  line holds the start of the
+ * line that is arriving, whose room is that of every line a board says; of one past its
+ * room, and of the one that the stream began in, length says that it is none.
  */
 typedef struct smlm_slot_reader smlm_slot_reader_t;
 
 struct smlm_slot_reader {
 	smlm_slot_report_t	report;
+	smlm_slot_said_t	said;
 	smlm_slot_line_kind_t	last;
+	uint32_t		texts;
 	size_t			length;
 	uint8_t			line[SMLM_SLOT_ANSWER_LINE_BYTES];
 };
 
-/* Prepares a reader for the first byte of a stream. */
+/*
+ * Prepares a reader for a stream that may begin anywhere: what stands before its first
+ * newline may be the rest of a program's text and is no line, whatever it spells.
+ */
 void	smlm_slot_reader_begin(smlm_slot_reader_t *reader);
 
 /*

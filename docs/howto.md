@@ -5650,7 +5650,9 @@ Run from repo root.
   reader), findings `runtime/test/fuzz/slot/`. New line kind/field: edit
   `spec/slot/slot.dl` (`line_kind`, `field_of`, `follow`), then
   `state_line()` in the reader and the writer in `fuzz_slot.c`; a change
-  of place, capacity or header raises `format`, one of the lines does not. ESP32-S3: slot's place =
+  of place, capacity, header or of a line both sides must know raises `format` (tests
+  spell the identity line's number out). No member named `count` in a table: its macro is
+  the enum's size (`gen.rb` refuses). ESP32-S3: slot's place =
   the chip's (`chip`, `mapped_flash`), flash's size + mode = its board's row, `esp32s3_board`, found by
   the identity line's name (a new board = a row there; the emulated one has the first). The Bangle.js 2's slot in
   RAM, its starts, the button's hold + its console's Bluetooth identifiers: `spec/slot/ram.dl` +
@@ -5671,7 +5673,24 @@ Run from repo root.
   `spec/tla/Loader.tla`.
   A firmware's radio: kinds `silent`, `started`, `advertises`, `connected`,
   `outstanding` (`of_radio`), before the closing line; read into
-  `smlm_slot_report_t.radio`; `report.c` writes none yet.
+  `smlm_slot_report_t.radio`.
+  What a program says (`Log.line`), on the console: `spec/slot/text.dl` (part of the same
+  `smlm_slot.h`): `text CHECK NUMBER SLOT =TEXT` (`+` = cut) and `count CHECK NUMBER`, in a
+  report between `app` and the processes and anywhere between two reports; check =
+  `runtime/src/checked_line.h`, one for these and the loader's lines. Writer = the
+  ready-made firmware's `report.c`: `put_spelled` = the one encoder, `kept_line` in a report,
+  `fresh_line` between two, release in `smlm_ready_report_took`; no static RAM of its own
+  (`told` shares the process's room). Reader: `smlm_slot_reader_take` -> `READING_SAID` +
+  `reader.said` (any bytes, not text for a terminal); it counts no line before the first
+  newline it read, so a test's stream starts w/ `\n`. Request for the loader = byte 0x95
+  (`SMLM_SLOT_REQUEST_BYTE`) ahead of `load`, under the check. Ruby's own reader, for the
+  board suites: `tools/board/program_text.rb`. Tests: `test_text_lines` (compiles
+  `report.c` itself; spellings + cuts against `tools/gen/text_vectors.rb` of
+  `spec/slot/said_texts.rb`; echoes against the request's reader), `test_ready_text`
+  (engine + programs of `speaking_programs.h`, shared w/ `test_text_queue.c`), seeds
+  `<test>_<seed>`; fuzz `fuzz_slot` (4th reader repairs the checks), `fuzz_serial_board`.
+  A console that sees no opening: `smlm_zephyr_usb_repeat_ms` (UART) ->
+  `smlm_ready_report_repeat`, counted from a report's end.
 * Bluetooth for programs: `spec/bluetooth/bluetooth.dl` = one source of kept
   identifiers, derivation (namespace + text), check rules + numbers, both
   packets' layout, table order, phone's answers, bounds. Rendered (C + OCaml):

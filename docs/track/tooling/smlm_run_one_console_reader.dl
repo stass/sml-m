@@ -13,6 +13,6 @@ item(id: :smlm_run_one_console_reader, title: "smlm run reads the console in sev
     console kept open and one reader that owns it from the report that identifies the program
     to the end of the command, with every phase taking its lines from it, an opening anew only
     when no report came in its time, and a command that ends with the report that says the
-    program ended, whichever phase reads it. Plan row F1.16 builds it.
+    program ended, whichever phase reads it. Plan row F1.16b builds it.
     """).
 }

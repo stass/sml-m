@@ -95,7 +95,7 @@ look_at_radio(smlm_ready_radio_t *now)
 }
 #endif
 
-/* Writes what the console has room for, one report at most. */
+/* Writes what the console has room for. */
 static void
 say(smlm_ready_report_t *report, uint64_t now)
 {
@@ -197,6 +197,11 @@ smlm_ready_serve(const smlm_restart_t *restart, uint32_t number)
 	}
 	smlm_ready_report_begin(&report, opening, &config,
 	    smlm_zephyr_tick_hz / 2, &start, engine, err);
+#ifndef SMLM_ZEPHYR_SEED_NO_REPEAT
+	/* Seeded fault: without this, who opens a UART later hears no report. */
+	smlm_ready_report_repeat(&report,
+	    (uint32_t)smlm_ready_ticks(smlm_zephyr_usb_repeat_ms));
+#endif
 #ifdef SMLM_ZEPHYR_ROM_LOADER
 	smlm_ready_report_withheld(&report, why);
 #endif

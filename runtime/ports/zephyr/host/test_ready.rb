@@ -23,8 +23,8 @@ DONGLE, PDK, MICROBIT, BANGLEJS2 = IMAGES.each_slice(3).to_a
 class TestReady < Minitest::Test
   def run_firmware(name, images = DONGLE) = Open3.capture2e(File.join(PROGRAMS, name), *images, ARENA_BYTES)
 
-  def assert_refused(name, check)
-    text, status = run_firmware(name)
+  def assert_refused(name, check, images = DONGLE)
+    text, status = run_firmware(name, images)
     assert_equal 1, status.exitstatus, text
     assert_match(/^line \d+: #{Regexp.escape(check)}$/, text)
   end
@@ -38,6 +38,9 @@ class TestReady < Minitest::Test
   def test_dongle = assert_passes("zephyr_ready", DONGLE)
   def test_pdk = assert_passes("zephyr_ready_nrf54l15", PDK)
   def test_microbit = assert_passes("zephyr_ready_microbit", MICROBIT)
+
+  # On a console that sees no opening the report is said again.
+  def test_seed_no_repeat = assert_refused("zephyr_ready_seed_no_repeat", "world->reports == REPORTS_HEARD", MICROBIT)
 
   # The Bangle.js 2's, whose own program is here the blink example.
   def run_watch(name) = Open3.capture2e(File.join(PROGRAMS, name), *BANGLEJS2)

@@ -21,11 +21,11 @@
  * Lines with a check of zeros, which the target makes right.  A silence before each
  * opening line has smlm read it apart from what it dropped.
  */
-#define	OPENING		"|\nloader 00000000 00000007 request 00000001 0.1 A board\n"
-#define	WATCHED		"loader 00000000 00000000 watchdog 00000001 0.1 A board\n"
+#define	OPENING		"|\nloader 00000000 00000007 request 00000002 0.1 A board\n"
+#define	WATCHED		"loader 00000000 00000000 watchdog 00000002 0.1 A board\n"
 #define	EXPECTS(offset)	"expects 00000000 00000007 " offset "\n"
-#define	RESULT		"\nresult 00000000 00000007 00000001 0.1 A board\n"
-#define	IDENTITY	"\nsmlmicro 00000001 0.1 A board\n"
+#define	RESULT		"\nresult 00000000 00000007 00000002 0.1 A board\n"
+#define	IDENTITY	"\nsmlmicro 00000002 0.1 A board\n"
 /* The digest of the target's image. */
 #define	PRESENT								\
 	"present "							\
@@ -34,13 +34,18 @@
 	EXPECTS("00000190")
 
 /* The same of the watch, whose loader says a number of its own. */
-#define	BUTTON		"|\nloader 00000000 0badcafe button 00000001 0.1 "		\
+#define	BUTTON		"|\nloader 00000000 0badcafe button 00000002 0.1 "		\
 			SMLM_SLOT_RAM_BOARD "\n"
 #define	WATCH_EXPECTS(offset)	"expects 00000000 0badcafe " offset "\n"
 #define	WATCH_LOADED	WATCH_EXPECTS("00000000") WATCH_EXPECTS("00000180")	\
 	WATCH_EXPECTS("00000190")
-#define	WATCH_RESULT	"\nresult 00000000 0badcafe 00000001 0.1 "		\
+#define	WATCH_RESULT	"\nresult 00000000 0badcafe 00000002 0.1 "		\
 			SMLM_SLOT_RAM_BOARD "\n"
+
+/* A program that speaks, in a report behind its app's line, and between two. */
+#define	SPEAKS								\
+	"text 00000000 0000000000000000 00000000 =a \\\\ \\n\\x1b\n"		\
+	"count 00000000 0000000000000001\n"
 
 /* Writes the text, in which | is a silence. */
 static int
@@ -73,6 +78,10 @@ main(int argc, char **argv)
 	bad |= write_seed(argv[1], "stay", SMLM_FUZZ_SERIAL_BOARD_STAY,
 	    IDENTITY "none\nend\n" LOADED RESULT PRESENT "app running 00011140\nend\n"
 	    IDENTITY PRESENT "app stopped 00011140\nend\n");
+	bad |= write_seed(argv[1], "speaks", SMLM_FUZZ_SERIAL_BOARD_STAY,
+	    IDENTITY SPEAKS "none\nend\n" LOADED RESULT PRESENT
+	    "app running 00011140\n" SPEAKS
+	    "process 00000000 00000000 live 00000000 00000000\nend\n" SPEAKS);
 	bad |= write_seed(argv[1], "radio", SMLM_FUZZ_SERIAL_BOARD_RADIO,
 	    IDENTITY "none\nsilent\nend\n" LOADED RESULT PRESENT
 	    "app running 00011140\nsilent\nend\n" IDENTITY PRESENT

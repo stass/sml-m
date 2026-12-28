@@ -173,9 +173,10 @@ module Gen
   # The app slot: the ready-made firmware reads its header and writes the
   # report's lines; smlm writes the header and reads the lines. With it the
   # loader over a serial port: its lines, and the mark that brings a start
-  # into it.
+  # into it; and the lines of what a program says.
   SLOT = Source.new(
-    spec: :slot, path: "spec/slot/loader.dl", uses: ["spec/slot/slot.dl"], languages: %w[c],
+    spec: :slot, path: "spec/slot/text.dl", uses: [PROGRAM_TEXT, "spec/slot/slot.dl", "spec/slot/loader.dl"],
+    languages: %w[c],
     constants: %i[constant loader_constant loader_bound], texts: :text_constant,
     enums: [EnumSource.new(relation: :slot_state, name: :name),
             EnumSource.new(relation: :app_state, name: :name),
@@ -207,7 +208,7 @@ module Gen
   # the words are not those of the other one.
   RAM_SLOT = SLOT.with(
     path: "spec/slot/ram.dl", languages: %w[banglejs2],
-    uses: ["spec/slot/slot.dl", "spec/slot/loader.dl", "spec/slot/console_service.dl"],
+    uses: [*SLOT.uses, SLOT.path, "spec/slot/console_service.dl"],
     enums: SLOT.enums + [EnumSource.new(relation: :program_source, name: :name),
                          EnumSource.new(relation: :ram_start, name: :mark)]
   )

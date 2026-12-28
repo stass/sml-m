@@ -108,7 +108,7 @@ class TestEsp32s3Code < Minitest::Test
   end
 
   def test_the_boot_image
-    line = "smlmicro 00000001 0.1-dev ESP32-S3 in QEMU\n".b
+    line = "smlmicro 00000002 0.1-dev ESP32-S3 in QEMU\n".b
     image = ("\0" * 32).b + line + ("\0" * 200).b
     assert_empty Esp32s3Code.image_findings(image, image.bytesize, 32)
     assert_match(/and the slot begins at/, Esp32s3Code.image_findings(image, image.bytesize - 1, 32).join)

@@ -35,18 +35,20 @@ forbid serial_chip_unknown if serial_chip(chip: c), not chip(name: c).
 
 # ---------------------------------------------------------------- the forms of a field
 
-# Those of slot.dl; base64 is the standard alphabet with + and / of RFC 4648,
+# Three of slot.dl's; base64 is the standard alphabet with + and / of RFC 4648,
 # part 4; a word is the name of a member of the field's closed set.
 relation loader_alphabet(name: symbol).
 
-loader_alphabet(name: n) if alphabet(name: n), n != :state.
+loader_alphabet(name: :hex).
+loader_alphabet(name: :visible).
+loader_alphabet(name: :printable).
 loader_alphabet(name: :base64).
 loader_alphabet(name: :word).
 
 relation shape(name: symbol, alphabet: loader_alphabet, least: 1..1024, most: 1..1024) lone per name.
 
 shape(name: n, alphabet: a, least: l, most: m) if
-  form(name: n, alphabet: a, least: l, most: m), a != :state.
+  form(name: n, alphabet: a, least: l, most: m), loader_alphabet(name: a).
 
 # With its padding, three bytes in four characters; the bits that a
 # last group leaves over are zero, so every run of bytes has one spelling.
@@ -78,7 +80,7 @@ side(name: :to_host).
 
 relation loader_line(name: symbol, side: side, tag: string) lone per name, lone per tag.
 
-loader_line(name: :request, side: :to_board, tag: "load").      # enter the load mode for this command
+loader_line(name: :request, side: :to_board, tag: "load").      # enter the load mode for this command; text.dl has the byte ahead of it
 loader_line(name: :begin, side: :to_board, tag: "begin").       # start a transfer, whatever came before
 loader_line(name: :data, side: :to_board, tag: "data").         # the image's bytes from this offset on
 loader_line(name: :end, side: :to_board, tag: "publish").       # write the header, then reset
@@ -149,11 +151,6 @@ relation loader_longest(line: loader_line, bytes: integer) lone per line.
 loader_longest(line: l, bytes: b) if
   loader_line(name: l, tag: t), s = sum(m) { loader_field(line: l, shape: f), shape(name: f, most: m) },
   n = count { loader_field(line: l) }, b = length(t) + s + n + 1.
-
-# The room of the reader that takes the request alone: past its longest line.
-relation loader_bound(name: symbol, value: 0..0xFFFFFFFF) lone per name.
-
-loader_bound(name: :request_line_bytes, value: m) if loader_longest(line: :request, bytes: b), m = b + 1.
 
 # As in slot.dl, a line that fills the reader's room was cut.
 forbid frame_bound_short if

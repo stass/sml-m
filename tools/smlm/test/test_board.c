@@ -44,7 +44,7 @@ enum {
 /* What follows a fault of an image without lines. */
 #define	NO_LINES	"The image was built without the lines of its source. "	\
 	"smlmc build --debug keeps them.\n"
-#define	IDENTITY	"smlmicro 00000001 0.1 KB2040\n"
+#define	IDENTITY	"smlmicro 00000002 0.1 KB2040\n"
 #define	DIGEST_TEXT	(2 * SMLM_SHA256_BYTES + 1)
 
 /* What happens to the changing command whose turn it is. */
@@ -174,13 +174,16 @@ start_decision(char digest[static DIGEST_TEXT])
 	    STARTS_WHOLE : STARTS_DAMAGED);
 }
 
-/* Puts the words on the console, the slot's digest for each @. */
+/*
+ * Puts the words on the console, the slot's digest for each @, behind the newline that
+ * ends what it had of another line.
+ */
 static void
 send(const char *says, const char *digest)
 {
 	model.said = 0;
-	model.text[0] = '\0';
-	for (size_t used = 0; *says != '\0'; says++) {
+	(void)snprintf(model.text, sizeof(model.text), "\n");
+	for (size_t used = 1; *says != '\0'; says++) {
 		used += (size_t)snprintf(model.text + used,
 		    sizeof(model.text) - used, *says == '@' ? "%s" : "%.1s",
 		    *says == '@' ? digest : says);
@@ -812,7 +815,7 @@ test_rp2350(smlm_unit_t *unit)
 
 	/* Its SMLMicro is of another format: the file named is one of its chip. */
 	begin();
-	memcpy(model.identity, "smlmicro 00000002", 17);
+	memcpy(model.identity, "smlmicro 00000003", 17);
 	model.device.product = model.next_product = USB_PRODUCT_RP2350_RUNNING;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_OTHER_FORMAT);
 	SMLM_CHECK(unit, strstr(words, "such as smlmicro-0.2-pico2.uf2, onto the "
@@ -1044,7 +1047,7 @@ test_named(smlm_unit_t *unit)
 		begin();
 		if (others > 0)
 			add_other(USB_PRODUCT_RUNNING,
-			    "\nsmlmicro 00000001 0.1 Pico\nnone\nend\n");
+			    "\nsmlmicro 00000002 0.1 Pico\nnone\nend\n");
 		model.which = "b2040";
 		SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
 		SMLM_CHECK(unit, !model.touched);
@@ -1061,7 +1064,7 @@ test_false_name(smlm_unit_t *unit)
 {
 	static const char *const wanted[] = { "9-7", "9-7.1",
 	    "/dev/cu.usbmodem9-7", "cu.usbmodem9-7", "ttyACM7" };
-	static const char liar[] = "\nsmlmicro 00000001 0.1 9-7 9-7.1 "
+	static const char liar[] = "\nsmlmicro 00000002 0.1 9-7 9-7.1 "
 	    "/dev/cu.usbmodem9-7 ttyACM7\nnone\nend\n";
 
 	for (size_t i = 0; i < sizeof(wanted) / sizeof(wanted[0]); i++) {
@@ -1158,7 +1161,7 @@ test_another_board(smlm_unit_t *unit)
 	begin();
 	add_other(USB_PRODUCT_LOADER, NULL);
 	model.answer = 1;
-	memcpy(model.identity, "smlmicro 00000001 0.1 Pico\n\xff", 28);
+	memcpy(model.identity, "smlmicro 00000002 0.1 Pico\n\xff", 28);
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_OTHER_NAME);
 	SMLM_CHECK(unit, says("The board's loader says that it is Pico, and "
 	    "that is not the name that it was chosen by. Nothing was written. "
@@ -1170,7 +1173,7 @@ test_another_board(smlm_unit_t *unit)
 	for (int stops = 0; stops < 2; stops++) {
 		begin();
 		model.which = "pico";
-		model.says = "\nsmlmicro 00000001 0.1 Pico\nnone\nend\n";
+		model.says = "\nsmlmicro 00000002 0.1 Pico\nnone\nend\n";
 		SMLM_CHECK_EQ(unit, stops ? stop() : load_image(),
 		    BOARD_OTHER_NAME);
 		SMLM_CHECK(unit, slot_untouched());
@@ -1184,9 +1187,9 @@ test_another_board(smlm_unit_t *unit)
 		model.answer = 1;
 		model.which = same ? "040 w" : NULL;
 		model.says = same ?
-		    "\nsmlmicro 00000001 0.1 KB2040 W\npresent @\n"
+		    "\nsmlmicro 00000002 0.1 KB2040 W\npresent @\n"
 		    "app running 00000000\nend\n" :
-		    "\nsmlmicro 00000001 0.1 KB20405\npresent @\n"
+		    "\nsmlmicro 00000002 0.1 KB20405\npresent @\n"
 		    "app running 00000000\nend\n";
 		SMLM_CHECK_EQ(unit, load_image(),
 		    same ? BOARD_RUNS : BOARD_OTHER_NAME);
@@ -1262,7 +1265,7 @@ test_foreign_board(smlm_unit_t *unit)
 static void
 test_other_format(smlm_unit_t *unit)
 {
-	static const char other[] = "smlmicro 00000002 0.1 KB2040\n";
+	static const char other[] = "smlmicro 00000003 0.1 KB2040\n";
 
 	begin();
 	memcpy(model.identity, other, sizeof(other) - 1);
@@ -1569,7 +1572,7 @@ test_reset(smlm_unit_t *unit)
 
 	begin();
 	model.project = &stay_project;
-	model.later = "\nsmlmicro 00000002 0.3 KB2040\n";
+	model.later = "\nsmlmicro 00000003 0.3 KB2040\n";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_OTHER_FORMAT);
 	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
 
@@ -1654,7 +1657,7 @@ test_reports(smlm_unit_t *unit)
 		    "code offset 28.\n" NO_LINES
 		    "The program stopped. The board is ready: fix the program "
 		    "and run it again.\n" },
-		{ "smlmicro 00000002 0.3 KB2040\n", BOARD_OTHER_FORMAT,
+		{ "smlmicro 00000003 0.3 KB2040\n", BOARD_OTHER_FORMAT,
 		    "The board runs SMLMicro 0.3 and this smlm builds for 0.2. "
 		    "Drag the file for your board, such as "
 		    "smlmicro-0.2-kb2040.uf2, onto the board, or use smlm "
@@ -1797,7 +1800,7 @@ test_back_in_loader(smlm_unit_t *unit)
 	SMLM_CHECK(unit, strstr(words, "report it.\nThe program may still "
 	    "start at power on. Run smlm stop again.\n") != NULL);
 	begin();
-	model.says = "smlmicro 00000002 0.3 KB2040\n";
+	model.says = "smlmicro 00000003 0.3 KB2040\n";
 	SMLM_CHECK_EQ(unit, stop(), BOARD_OTHER_FORMAT);
 	SMLM_CHECK(unit, strstr(words, "use smlm 0.3.\nThe program may still "
 	    "start at power on. Run smlm stop again.\n") != NULL);

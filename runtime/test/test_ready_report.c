@@ -64,6 +64,32 @@ smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app, uint32_t process,
 	return (true);
 }
 
+/* Its programs say nothing. */
+bool
+smlm_text_next(const smlm_engine_t *e, smlm_app_id_t app, smlm_text_item_t *out)
+{
+	(void)e;
+	(void)app;
+	(void)out;
+	return (false);
+}
+
+bool
+smlm_text_release(smlm_engine_t *e, smlm_app_id_t app, uint64_t count)
+{
+	(void)e;
+	(void)app;
+	(void)count;
+	return (false);
+}
+
+void
+smlm_text_mark(smlm_engine_t *e, smlm_app_id_t app)
+{
+	(void)e;
+	(void)app;
+}
+
 /* ---- the console of this test ------------------------------------------- */
 
 static struct {
@@ -100,7 +126,7 @@ forget(void)
 
 /*
  * How many whole reports the reader finds in what was said, or UINT32_MAX for
- * more than cuts of them that broke off.
+ * more than cuts of them that broke off, or for a byte that only a request may hold.
  */
 static uint32_t
 whole_reports(smlm_slot_reader_t *reader, uint32_t cuts)
@@ -109,6 +135,8 @@ whole_reports(smlm_slot_reader_t *reader, uint32_t cuts)
 
 	smlm_slot_reader_begin(reader);
 	for (size_t i = 0; i < said.count; i++) {
+		if ((uint8_t)said.bytes[i] == SMLM_SLOT_REQUEST_BYTE)
+			return (UINT32_MAX);
 		switch (smlm_slot_reader_take(reader, (uint8_t)said.bytes[i])) {
 		case SMLM_SLOT_READING_MORE:
 			break;
@@ -119,6 +147,7 @@ whole_reports(smlm_slot_reader_t *reader, uint32_t cuts)
 			if (cuts-- == 0)
 				return (UINT32_MAX);
 			break;
+		case SMLM_SLOT_READING_SAID:
 		case SMLM_SLOT_READING_OTHER_FORMAT:
 			return (UINT32_MAX);
 		}
@@ -143,7 +172,7 @@ found(smlm_slot_slot_state_t slot, bool whole)
 
 static void
 begin(smlm_ready_report_t *r, const smlm_ready_start_t *start,
-    const smlm_engine_t *engine, smlm_err err)
+    smlm_engine_t *engine, smlm_err err)
 {
 	const smlm_config_t config = { .kinds = smlm_kinds_table,
 	    .kind_count = SMLM_KINDS_COUNT, .board = &smlm_board };
@@ -333,7 +362,7 @@ test_names(smlm_unit_t *unit)
 	static smlm_slot_reader_t reader;
 	const smlm_ready_start_t start = found(SMLM_SLOT_SLOT_STATE_PRESENT,
 	    true);
-	const smlm_engine_t e = { .report.refusal = {
+	smlm_engine_t e = { .report.refusal = {
 	    .rule = SMLM_RULE_REQUEST_FINDS_NO_ENTRY,
 	    .kind = SMLM_KINDS_KIND_Pin_output, .entry = SMLM_NONE,
 	    .asked = { 3, "D77" } } };
@@ -435,7 +464,7 @@ test_pieces(smlm_unit_t *unit)
 {
 	const smlm_ready_start_t start = found(SMLM_SLOT_SLOT_STATE_PRESENT,
 	    true);
-	const smlm_engine_t e = three();
+	smlm_engine_t e = three();
 	smlm_ready_report_t r;
 
 	for (size_t piece = 1; piece < SMLM_SLOT_LINE_BYTES; piece++) {
@@ -570,14 +599,15 @@ test_change(smlm_unit_t *unit)
 	e.app.state = SMLM_APP_STOPPED;
 	hear(&r, 1, 1, SAID);
 	SMLM_CHECK(unit, strcmp(said.bytes, PRESENT THREE) == 0);
-	SMLM_CHECK(unit, smlm_ready_report_wake(&r, 1) == PAUSE);
+	/* The pause is counted from the end of a report. */
+	SMLM_CHECK(unit, smlm_ready_report_wake(&r, 1) == 1 + PAUSE);
 	forget();
-	hear(&r, PAUSE - 1, 1, SAID);
-	SMLM_CHECK(unit, said.count == 0);
 	hear(&r, PAUSE, 1, SAID);
+	SMLM_CHECK(unit, said.count == 0);
+	hear(&r, 1 + PAUSE, 1, SAID);
 	SMLM_CHECK(unit, strncmp(said.bytes, PRESENT "app stopped 00011140\n",
 	    strlen(PRESENT "app stopped 00011140\n")) == 0);
-	SMLM_CHECK(unit, smlm_ready_report_wake(&r, PAUSE) == SMLM_NEVER);
+	SMLM_CHECK(unit, smlm_ready_report_wake(&r, 1 + PAUSE) == SMLM_NEVER);
 	forget();
 	hear(&r, 10 * PAUSE, 1, SAID);
 	SMLM_CHECK(unit, said.count == 0);
@@ -599,7 +629,7 @@ test_opening(smlm_unit_t *unit)
 	static smlm_slot_reader_t reader;
 	const smlm_ready_start_t start = found(SMLM_SLOT_SLOT_STATE_PRESENT,
 	    true);
-	const smlm_engine_t e = three();
+	smlm_engine_t e = three();
 	smlm_ready_report_t r;
 	const char *bytes;
 	size_t count, cut;

@@ -13,10 +13,11 @@
 
 relation constant(name: symbol, value: 0x00..0xFFFFFFFF) lone per name.
 
-# The one number of everything a writer must know before it writes: the
-# slot's place and capacity on each chip and the header's layout. It
-# changes with any of them.
-constant(name: :format, value: 1).
+# The one number of everything that a computer must know of a board before it
+# writes to it and reads it: the slot's place and capacity on each chip, the
+# header's layout, and the lines that either side says. It changes with any of
+# them.
+constant(name: :format, value: 2).
 
 constant(name: :magic, value: 0x744C6D73).       # the bytes "smLt"
 constant(name: :erased_byte, value: 0xFF).       # what a byte of erased flash reads as

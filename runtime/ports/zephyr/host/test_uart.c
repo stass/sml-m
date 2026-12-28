@@ -22,7 +22,6 @@
 
 const struct device	smlm_fake_console;
 
-static struct k_timer *interval;
 static uart_callback_t serve;
 static uint32_t rings;
 /* The reception: the buffer that fills, how far, and the one after it. */
@@ -68,14 +67,6 @@ k_panic(void)
 {
 	check(false, "a panic", __LINE__);
 	abort();
-}
-
-void
-k_timer_start(struct k_timer *timer, k_timeout_t at, k_timeout_t period)
-{
-	CHECK(at.ticks == SMLM_SLOT_REPORT_INTERVAL_MS &&
-	    period.ticks == SMLM_SLOT_REPORT_INTERVAL_MS);
-	interval = timer;
 }
 
 void
@@ -245,15 +236,9 @@ main(void)
 	    memcmp(line, whole, line_bytes) == 0);
 	puts("more than there is room for");
 
-	/* Each interval is an opening, and what was offered for one before is late. */
-	rings = 0;
-	interval->expired(interval);
-	CHECK(smlm_zephyr_usb_opening() == 2);
-	CHECK(rings == 1);
-	CHECK(smlm_zephyr_usb_offer(1, (const uint8_t *)"late", 4) == 0);
-	CHECK(offer("again\n") == 6);
-	send_all();
-	CHECK(memcmp(line + line_bytes - 6, "again\n", 6) == 0);
-	puts("a report for each interval");
+	/* It is open once and for all, and says its report again. */
+	CHECK(smlm_zephyr_usb_opening() == 1);
+	CHECK(smlm_zephyr_usb_repeat_ms == SMLM_SLOT_REPORT_INTERVAL_MS);
+	puts("one opening, whose reports repeat");
 	return (0);
 }

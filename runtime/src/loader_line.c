@@ -6,14 +6,14 @@
 
 /*
  * A line is its tag and then its fields, each after a space, as the format's
- * tables list them.  The first field is the check: the CRC-32 of the line
- * without that field and its space.
+ * tables list them.  The first field is the check.  A request has one byte ahead of
+ * its tag, under the check with it, that no line to a computer holds: so what comes
+ * back of the board's own lines is no request.
  */
 
+#include "checked_line.h"
 #include "loader_line.h"
-#include "run_line.h"
 
-#define	CHECK_DIGITS	8
 #define	NO_DIGIT	64
 
 /* The field of kind at position, or false when it has none. */
@@ -247,31 +247,37 @@ kind_of_tag(const uint8_t *at, size_t count, smlm_slot_side_t side)
 }
 
 /*
- * The check of a line whose tag has tag bytes: over the line without the check's
- * digits and the space before them.
+ * The kind of that side whose line begins with the tag bytes at line, or 0: a
+ * request alone has its byte ahead of the tag.
  */
-static uint32_t
-check_of(const uint8_t *line, size_t count, size_t tag)
+static smlm_slot_loader_line_t
+kind_of_line(const uint8_t *line, size_t tag, smlm_slot_side_t side)
 {
-	const size_t rest = tag + 1 + CHECK_DIGITS;
-	smlm_run_crc_t crc = smlm_run_crc_add(smlm_run_crc_begin(), line, tag);
+	const bool asks = tag > 0 && line[0] == SMLM_SLOT_REQUEST_BYTE;
+	const smlm_slot_loader_line_t kind = asks ?
+	    kind_of_tag(line + 1, tag - 1, side) : kind_of_tag(line, tag, side);
 
-	return (smlm_run_crc_end(smlm_run_crc_add(crc, line + rest,
-	    count - rest)));
+#ifdef SMLM_LOADER_SEED_ANY_ECHO
+	/* Seeded fault: a request without the byte is taken too. */
+	if (!asks)
+		return (kind);
+#endif
+	return ((kind == SMLM_SLOT_LOADER_LINE_REQUEST) == asks ? kind :
+	    (smlm_slot_loader_line_t)0);
 }
 
 /* Whether the bytes behind the tag are the line's check, up to the next field. */
 static bool
 check_holds(const uint8_t *line, size_t count, size_t tag)
 {
-	const size_t rest = tag + 1 + CHECK_DIGITS;
+	const size_t rest = tag + 1 + SMLM_CHECK_DIGITS;
 	uint32_t check;
 
 	return (count > rest && line[rest] == ' ' &&
-	    read_word(line + tag + 1, CHECK_DIGITS, &check)
+	    read_word(line + tag + 1, SMLM_CHECK_DIGITS, &check)
 #ifndef SMLM_LOADER_SEED_CHECK
 	    /* Seeded fault: without this, a damaged line is a line. */
-	    && check == check_of(line, count, tag)
+	    && check == smlm_line_check(line, count, tag)
 #endif
 	    );
 }
@@ -308,10 +314,10 @@ smlm_loader_line_read(uint8_t *line, size_t count, smlm_slot_side_t side,
     smlm_loader_line_t *out)
 {
 	const size_t tag = word_end(line, 0, count);
-	smlm_loader_line_t read = { .kind = kind_of_tag(line, tag, side) };
+	smlm_loader_line_t read = { .kind = kind_of_line(line, tag, side) };
 
 	if (read.kind == 0 || !check_holds(line, count, tag) ||
-	    !read_fields(line, tag + 1 + CHECK_DIGITS, count, 2, line, &read))
+	    !read_fields(line, tag + 1 + SMLM_CHECK_DIGITS, count, 2, line, &read))
 		return (false);
 	*out = read;
 	return (true);
@@ -437,18 +443,20 @@ smlm_loader_line_write(const smlm_loader_line_t *line, uint8_t *out, size_t room
 
 	if (!smlm_slot_loader_line_lookup(line->kind, &info))
 		return (0);
+	if (line->kind == SMLM_SLOT_LOADER_LINE_REQUEST)
+		put(&w, (char)SMLM_SLOT_REQUEST_BYTE);
 	put_text(&w, info.tag);
 	tag = w.length;
 	put(&w, ' ');
 	check = w;
-	put_hex(&w, 0, CHECK_DIGITS);
+	put_hex(&w, 0, SMLM_CHECK_DIGITS);
 	for (uint32_t position = 2; field_at(line->kind, position, &field);
 	    position++)
 		put_field(&w, &field, &from);
 	put(&w, '\n');
 	if (w.length > room)
 		return (0);
-	put_hex(&check, check_of(out, w.length - 1, tag), CHECK_DIGITS);
+	put_hex(&check, smlm_line_check(out, w.length - 1, tag), SMLM_CHECK_DIGITS);
 	return (w.length);
 }
 

@@ -29,6 +29,23 @@ repair_line(uint8_t *line, size_t count)
 }
 
 void
+repair_checked_lines(uint8_t *bytes, size_t size)
+{
+	static const char *const tags[] = { "loader ", "expects ", "refuses ",
+	    "result ", "text ", "count " };
+
+	for (size_t start = 0, i = 0; i < size; i++) {
+		if (bytes[i] != '\n')
+			continue;
+		for (size_t t = 0; t < sizeof(tags) / sizeof(tags[0]); t++)
+			if (i - start > strlen(tags[t]) &&
+			    memcmp(bytes + start, tags[t], strlen(tags[t])) == 0)
+				repair_line(bytes + start, i - start);
+		start = i + 1;
+	}
+}
+
+void
 repair_lines(uint8_t *bytes, size_t size)
 {
 	for (size_t start = 0, i = 0; i < size; i++)

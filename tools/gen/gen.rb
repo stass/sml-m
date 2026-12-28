@@ -89,6 +89,12 @@ module Gen
     lines
   end
 
+  # The bytes of text as a C string: three octal digits end an escape whatever follows.
+  def self.c_string(text)
+    shown = text.bytes.map { |b| b.between?(32, 126) && ![34, 63, 92].include?(b) ? b.chr : format("\\%03o", b) }
+    "\"#{shown.join}\""
+  end
+
   def self.replace(path, text)
     return if File.file?(path) && File.binread(path) == text
 

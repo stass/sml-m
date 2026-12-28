@@ -31,9 +31,8 @@ foreach(seed_case IN ITEMS "" "_seed_held_line|smlm_zephyr_usb_opening.. == 2"
 		    PASS_REGULAR_EXPRESSION "line [0-9]+: ${seed_case}")
 	endif()
 endforeach()
-# The console over a UART.  The seeds: a reception that an error ends for good, and
-# an interval that wakes nobody.
-foreach(seed_case IN ITEMS "" "_seed_deaf|listening" "_seed_interval_unrung|rings == 1")
+# The console over a UART.  The seed: a reception that an error ends for good.
+foreach(seed_case IN ITEMS "" "_seed_deaf|listening")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
 	set(name zephyr_uart${seed})
@@ -364,7 +363,8 @@ set_tests_properties(zephyr_line_board_seed_waits_less PROPERTIES
 
 # The ready-made firmware of each board, whose test make check runs with the images
 # that the checkout's compiler makes.  The seeds, of the Dongle's: no start is taken
-# for an installation's; and a restart of the firmware's own leaves no word.
+# for an installation's; and a restart of the firmware's own leaves no word.  Of the
+# micro:bit's: a report that is said once, on a console that sees no opening.
 function(smlm_zephyr_ready_test name board chip board_name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_ready.c
 	    ${smlm_zephyr_dir}/ready.c ${smlm_zephyr_dir}/serve.c
@@ -426,6 +426,8 @@ smlm_zephyr_ready_test(zephyr_ready_nrf54l15 nrf54l15 CONFIG_SOC_NRF54L15
 # The micro:bit V2's without the radio's driver.
 smlm_zephyr_ready_test(zephyr_ready_microbit microbit CONFIG_SOC_NRF52833
     micro:bit-V2)
+smlm_zephyr_ready_test(zephyr_ready_seed_no_repeat microbit CONFIG_SOC_NRF52833
+    micro:bit-V2 SMLM_ZEPHYR_SEED_NO_REPEAT)
 find_package(Threads REQUIRED)
 # The firmware of the board whose slot is RAM and whose console is Bluetooth's, whole, over
 # its table: a hand, a computer and Zephyr's host are the test's.  The seeds: the slot read

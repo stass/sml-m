@@ -6,7 +6,8 @@
 
 /*
  * Writes the seed corpus of the app slot's readers' fuzz target into the
- * directory its argument names: a header, an identity line and three reports.
+ * directory its argument names: a header, an identity line and reports, one of them
+ * with what its program says.
  */
 
 #include <stdio.h>
@@ -14,7 +15,7 @@
 
 #include "fuzz_slot.h"
 
-#define IDENTITY	"smlmicro 00000001 0.1.0 Raspberry Pi Pico\n"
+#define IDENTITY	"smlmicro 00000002 0.1.0 Raspberry Pi Pico\n"
 #define PRESENT								\
 	IDENTITY "present "						\
 	"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n"
@@ -42,16 +43,23 @@ write_seed(const char *dir, const char *name, uint8_t reader,
 int
 main(int argc, char **argv)
 {
-	const char *none = IDENTITY "none\nend\n";
-	const char *result = "result d6ba7cea 00000007 00000001 0.1.0 Pico\n"
+	const char *none = "\n" IDENTITY "none\nend\n";
+	const char *result = "\nresult d6ba7cea 00000007 00000002 0.1.0 Pico\n"
 	    "none\nend\n";
-	const char *refused = PRESENT "refused in_use\nneed 00000002\n"
+	const char *refused = "\n" PRESENT "refused in_use\nneed 00000002\n"
 	    "name GP0\nname GP1\nend\n";
-	const char *large = PRESENT "refused memory\nneed 00000002\n"
+	const char *large = "\n" PRESENT "refused memory\nneed 00000002\n"
 	    "takes 00003000\nend\n";
-	const char *runs = PRESENT "app running 00011140\n"
+	const char *runs = "\n" PRESENT "app running 00011140\n"
 	    "process 00000000 00000003 live 00000000 00000001\n"
 	    "faulted divide_by_zero 0000001c\ncaller 00000024\nend\n";
+	const char *speaks = "\n" PRESENT "app running 00011140\n"
+	    "text 00000000 0000000000000000 00000000 =a \\\\ \\n\\x1b\n"
+	    "text 00000000 0000000000000001 00000001 +\\xc2\\xb0\n"
+	    "count 00000000 0000000000000003\n"
+	    "process 00000000 00000003 live 00000000 00000000\nend\n"
+	    "text 00000000 0000000000000003 00000000 =\n"
+	    "count 00000000 0000000000000005\n";
 	uint8_t header[SMLM_SLOT_HEADER_SIZE + 4];
 	int failed = 0;
 
@@ -77,5 +85,7 @@ main(int argc, char **argv)
 	    large, strlen(large));
 	failed |= write_seed(argv[1], "report_runs", SMLM_FUZZ_SLOT_REPORT, runs,
 	    strlen(runs));
+	failed |= write_seed(argv[1], "report_speaks", SMLM_FUZZ_SLOT_CHECKED,
+	    speaks, strlen(speaks));
 	return (failed);
 }

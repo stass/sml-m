@@ -309,6 +309,8 @@ start(struct k_work *work)
 
 static K_WORK_DEFINE(starting, start);
 
+const uint32_t smlm_zephyr_usb_repeat_ms = 0;
+
 void
 smlm_zephyr_usb_start(void)
 {

@@ -25,6 +25,7 @@ require "digest"
 require "fileutils"
 require "optparse"
 require_relative "nrf54l15"
+require_relative "program_text"
 require_relative "target_text"
 
 module Nrf54l15Ready
@@ -51,10 +52,10 @@ module Nrf54l15Ready
   module_function
 
   # The whole reports among a console's lines, each from the line that opens it to its
-  # last, without the empty ones between them.
+  # last, without the empty ones between them and without what a program says.
   def reports(lines)
     open = nil
-    lines.each_with_object([]) do |line, found|
+    ProgramText.split(lines).first.each_with_object([]) do |line, found|
       open = [] if line.match?(/\A(?:smlmicro|result) /)
       open&.push(line) unless line.empty?
       next unless line == "end" && open

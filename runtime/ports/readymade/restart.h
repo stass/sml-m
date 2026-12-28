@@ -80,9 +80,9 @@ typedef struct smlm_request_reader smlm_request_reader_t;
 struct smlm_request_reader {
 	const smlm_restart_t	*restart;
 	uint32_t		 number;
-	bool			 left;		/* the reset was asked for */
 	size_t			 length;
 	uint8_t			 line[SMLM_SLOT_REQUEST_LINE_BYTES];
+	bool			 left;		/* the reset was asked for */
 };
 
 void	smlm_request_reader_begin(smlm_request_reader_t *reader,

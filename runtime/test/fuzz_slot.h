@@ -6,9 +6,9 @@
 
 /*
  * The fuzz target of the app slot's readers.  An input's first byte chooses the
- * reader, of the header, of the identity line in flash or of the report, and
- * the rest is what it reads.  It checks what each reader promises: what it
- * accepts is byte for byte what a writer makes of the values it gave, a
+ * reader, of the header, of the identity line in flash or of the report and what a
+ * program says, and the rest is what it reads.  It checks what each reader promises:
+ * what it accepts is byte for byte what a writer makes of the values it gave, a
  * present header's length is within the capacity, and a unit it calls foreign
  * is neither erased nor a header.  A broken promise aborts, which a fuzzing
  * engine reports as a crash.
@@ -28,6 +28,7 @@ enum {
 	SMLM_FUZZ_SLOT_HEADER,
 	SMLM_FUZZ_SLOT_IDENTITY,
 	SMLM_FUZZ_SLOT_REPORT,
+	SMLM_FUZZ_SLOT_CHECKED,		/* a report, whose lines' checks are right */
 	SMLM_FUZZ_SLOT_READERS,
 };
 

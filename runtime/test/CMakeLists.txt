@@ -2310,7 +2310,7 @@ target_link_libraries(fuzz_run_line_seeds PRIVATE smlm_fuzz_run_line)
 # The app slot's readers (src/slot_header.h, src/slot_report.h): test_slot, the
 # fuzz target of all three (fuzz_slot.h), whose committed findings test_slot
 # reads, and fuzz_slot_seeds, which writes its seed corpus.
-add_library(smlm_fuzz_slot STATIC fuzz_slot.c)
+add_library(smlm_fuzz_slot STATIC fuzz_slot.c line_checks.c)
 target_include_directories(smlm_fuzz_slot PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(smlm_fuzz_slot PUBLIC smlm_slot)
 target_link_libraries(test_slot PRIVATE smlm_fuzz_slot)
@@ -2366,7 +2366,7 @@ foreach(seed_case IN ITEMS
 	list(GET seed_case 1 case)
 	string(TOUPPER "${seed}" seed_macro)
 	set(name test_slot_seed_${seed})
-	add_executable(${name} test_slot.c fuzz_slot.c
+	add_executable(${name} test_slot.c fuzz_slot.c line_checks.c
 	    ${PROJECT_SOURCE_DIR}/src/slot_header.c
 	    ${PROJECT_SOURCE_DIR}/src/slot_report.c
 	    ${PROJECT_SOURCE_DIR}/src/loader_line.c)
@@ -2728,6 +2728,81 @@ foreach(seed_case IN ITEMS "digest|test_ready_start|test_damaged"
 		    ${PROJECT_SOURCE_DIR}/ports/rp2/board_kb2040.c)
 		smlm_rp2_on_host(${name} rp2/board_kb2040)
 	endif()
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*${test}\\.c:[0-9]+")
+	if(SMLM_SANITIZE)
+		set_tests_properties(${name} PROPERTIES
+		    ENVIRONMENT "${sanitizer_env}")
+	endif()
+endforeach()
+
+# What a program says, as the ready-made firmware puts it on its console:
+# test_text_lines, which has the writer in it, against the texts of the specification
+# (smlm_text_vectors.h) and with the reader of a request that a line must not be; and
+# test_ready_text, over the engine and programs that speak.
+set(smlm_text_vectors_dir ${CMAKE_CURRENT_BINARY_DIR}/gen/text)
+add_custom_command(
+    OUTPUT ${smlm_text_vectors_dir}/smlm_text_vectors.h
+    COMMAND ${SMLM_RUBY} ${smlm_root}/tools/gen/text_vectors.rb
+        ${smlm_text_vectors_dir}
+    DEPENDS ${smlm_tables_inputs} ${smlm_root}/spec/slot/said_texts.rb
+    COMMENT "Generating the text vectors of spec/slot"
+    VERBATIM)
+add_library(smlm_text_vectors INTERFACE
+    ${smlm_text_vectors_dir}/smlm_text_vectors.h)
+target_include_directories(smlm_text_vectors INTERFACE ${smlm_text_vectors_dir})
+function(smlm_text_test name test)
+	if(NOT TARGET ${name})
+		add_executable(${name} ${test}.c)
+	endif()
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src
+	    ${PROJECT_SOURCE_DIR}/ports/readymade)
+	target_compile_definitions(${name} PRIVATE ${ARGN})
+	target_sources(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src/slot_report.c
+	    ${PROJECT_SOURCE_DIR}/src/loader_line.c)
+	if(test STREQUAL "test_text_lines")
+		target_sources(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/ports/readymade/restart.c)
+		target_link_libraries(${name} PRIVATE smlm_loader_vectors
+		    smlm_text_vectors)
+	else()
+		target_sources(${name} PRIVATE
+		    ${PROJECT_SOURCE_DIR}/ports/readymade/report.c)
+		target_link_libraries(${name} PRIVATE smlm_container_samples)
+	endif()
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_run_lines smlm_tables
+	    smlmicro)
+endfunction()
+smlm_text_test(test_text_lines test_text_lines)
+smlm_text_test(test_ready_text test_ready_text)
+# Their seeds.  Of the writer: a newline, and the byte of a request, that go out as they
+# are; a text gone over twice; a record let go before its line has gone out; a loss at
+# the end that is not said; a report without its text; one that goes on while the program
+# speaks; and one that starts over because its time has come.  Of the readers: a check
+# not compared, a byte that has two spellings, the rest of a line taken for one, and a
+# request without its byte.
+foreach(seed_case IN ITEMS
+    "readymade_seed_newline|test_text_lines|test_spellings"
+    "readymade_seed_request_byte|test_text_lines|test_echo"
+    "readymade_seed_measured_first|test_text_lines|test_costs"
+    "readymade_seed_early_release|test_ready_text|test_opened_within_a_line"
+    "readymade_seed_no_count|test_ready_text|test_losses"
+    "readymade_seed_text_last|test_ready_text|test_text_above_the_fault"
+    "readymade_seed_endless|test_ready_text|test_without_end"
+    "readymade_seed_repeat_cuts|test_ready_text|test_without_end"
+    "slot_seed_check|test_text_lines|test_changed"
+    "slot_seed_check|test_ready_text|test_lost_bytes"
+    "slot_seed_any_spelling|test_text_lines|test_misspelled"
+    "slot_seed_first_line|test_text_lines|test_begins_in_a_text"
+    "loader_seed_any_echo|test_text_lines|test_echo")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(GET seed_case 0 seed)
+	list(GET seed_case 1 test)
+	list(GET seed_case 2 case)
+	string(TOUPPER "${seed}" seed_macro)
+	set(name ${test}_${seed})
+	smlm_text_test(${name} ${test} SMLM_${seed_macro})
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*${test}\\.c:[0-9]+")
@@ -4125,7 +4200,7 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_run_line PRIVATE smlm_run_lines)
 	target_link_options(fuzz_run_line PRIVATE -fsanitize=fuzzer)
 
-	add_executable(fuzz_slot fuzz_slot.c)
+	add_executable(fuzz_slot fuzz_slot.c line_checks.c)
 	target_link_libraries(fuzz_slot PRIVATE smlm_slot)
 	target_link_options(fuzz_slot PRIVATE -fsanitize=fuzzer)
 

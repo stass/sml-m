@@ -10,5 +10,8 @@ configure_devices: smlm_bluetooth_advertisement_configure smlm_bluetooth_charact
 smlm_start: smlm_bluetooth_advertisement_configure smlm_bluetooth_characteristic_configure
 smlm_ready_report_next: look_at_radio
 changed: look_at_radio
+due_at: look_at_radio
+take_state: look_at_radio
+open_report: look_at_radio
 # Zephyr's work queue tells of a connection's storage, on a stack of its own.
 recycled_work_handler: smlm_zephyr_bluetooth_free

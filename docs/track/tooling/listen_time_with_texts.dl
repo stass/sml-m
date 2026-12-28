@@ -4,8 +4,10 @@ item(id: :listen_time_with_texts, title: "smlm can give up on a board whose long
     By spec/slot the longest report of an app with a full text queue takes 1.24 s at 115,200 baud. A
     reader that begins to listen just after a report has begun needs the rest of it, the interval
     counted from its end, and the next one: some 3.5 s. That takes 64 processes that all faulted with
-    four callers each, and a queue full of escapes. Derived from the figures, seen on no board. The
-    change of the report (plan row F1.16) derives the wait from the longest report and the interval.
+    four callers each, and a queue full of escapes. The same holds of
+    LOOK_MS in tools/smlm/board.c, two intervals for the look at a radio, which a report of more than
+    half a second outlasts, some 5.8 KB at 115,200 baud. Derived from the figures, seen on no board. The
+    change of the report (plan row F1.16b) derives the wait from the longest report and the interval.
     """).
   needs(on: :smlm_run_one_console_reader).
 }

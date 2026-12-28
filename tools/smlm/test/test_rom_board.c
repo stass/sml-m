@@ -48,7 +48,7 @@ enum {
 };
 
 #define	NAME		"ESP32-S3 in QEMU"
-#define	IDENTITY	"smlmicro 00000001 0.1 " NAME "\n"
+#define	IDENTITY	"smlmicro 00000002 0.1 " NAME "\n"
 
 /* What happens at the command whose turn it is. */
 typedef enum fault {
@@ -966,11 +966,11 @@ test_other_firmware(smlm_unit_t *unit)
 		const char	*words;
 	} cases[] = {
 		{ "\xA5\xA5\xA5\xA5\n", BOARD_EMPTY_LOADER, "no SMLMicro on this" },
-		{ "smlmicro 00000002 0.3 " NAME "\n", BOARD_OTHER_FORMAT,
+		{ "smlmicro 00000003 0.3 " NAME "\n", BOARD_OTHER_FORMAT,
 		    "The board runs SMLMicro 0.3" },
-		{ "smlmicro 00000001 0.3 Another\x1b[2J\n", BOARD_EMPTY_LOADER,
+		{ "smlmicro 00000002 0.3 Another\x1b[2J\n", BOARD_EMPTY_LOADER,
 		    "no SMLMicro on this" },
-		{ "smlmicro 00000001 0.3 Another\n", BOARD_UNKNOWN,
+		{ "smlmicro 00000002 0.3 Another\n", BOARD_UNKNOWN,
 		    "does not know the board Another. Use the smlm of the SMLMicro "
 		    "on it, which is 0.3" },
 	};
@@ -1044,7 +1044,7 @@ static void
 test_reports(smlm_unit_t *unit)
 {
 	lay();
-	desk->boards[0].says = "\nsmlmicro 00000002 0.3 " NAME "\nnone\nend\n";
+	desk->boards[0].says = "\nsmlmicro 00000003 0.3 " NAME "\nnone\nend\n";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_FORMAT);
 	lay();
 	desk->boards[0].says = "\n" IDENTITY "none\nend\n";

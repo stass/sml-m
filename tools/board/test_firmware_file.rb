@@ -58,7 +58,7 @@ class TestFirmwareFile < Minitest::Test
   def test_a_wrong_family = assert_includes(findings(file(pages, family: 0xe48bff57)), "block 0 is for the family 0xe48bff57")
 
   def test_a_board_of_another_chip
-    line = "smlmicro 00000001 0.1 KB2040\n"
+    line = "smlmicro 00000002 0.1 KB2040\n"
     assert_equal %w[0.1 kb2040], FirmwareFile.release_and_board(line, "rp2040")
     wrong = assert_raises(FirmwareFile::Refused) { FirmwareFile.release_and_board(line, "rp2350") }
     assert_equal "the firmware names no board of the RP2350 that has a file", wrong.message
@@ -67,7 +67,7 @@ class TestFirmwareFile < Minitest::Test
   # A release's name of digits, that of a build before it, and one that would put the
   # file elsewhere.
   def test_the_release_in_the_name
-    named = ->(release) { FirmwareFile.release_and_board("smlmicro 00000001 #{release} Raspberry Pi Pico\n", "rp2040") }
+    named = ->(release) { FirmwareFile.release_and_board("smlmicro 00000002 #{release} Raspberry Pi Pico\n", "rp2040") }
     assert_equal %w[0.1 pico], named.call("0.1")
     assert_equal %w[0.1-dev pico], named.call("0.1-dev")
     ["0.1-dev/x", "../0.1", "0.1-", "dev"].each do |other|
@@ -85,7 +85,7 @@ class TestFirmwareFile < Minitest::Test
     assert_includes findings(file(pages, family: riscv), chip: "rp2350"), "block 0 is for the family 0xe48bff5a"
     assert_empty findings(file(pages, family: riscv), chip: "rp2350-riscv")
     assert_includes findings(file(pages, family: arm), chip: "rp2350-riscv"), "block 0 is for the family 0xe48bff59"
-    line = "smlmicro 00000001 0.1 Raspberry Pi Pico 2 RISC-V\n"
+    line = "smlmicro 00000002 0.1 Raspberry Pi Pico 2 RISC-V\n"
     assert_equal %w[0.1 pico2-riscv], FirmwareFile.release_and_board(line, "rp2350-riscv")
     assert_raises(FirmwareFile::Refused) { FirmwareFile.release_and_board(line, "rp2350") }
   end

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include "checked_line.h"
 #include "report.h"
 #include "slot_rules.h"
 
@@ -191,10 +192,187 @@ process_word(uint32_t state)
 	return (info.name);
 }
 
-/* ---- the processes ------------------------------------------------------- */
-
 /* The one app of this firmware. */
 static const smlm_app_id_t the_app = { .number = 1 };
+
+/* ---- what the program says ---------------------------------------------- */
+
+static uint8_t
+text_byte(const smlm_text_item_t *item, uint32_t at)
+{
+#ifdef SMLM_READYMADE_COUNTED
+	smlm_ready_text_reads++;
+#endif
+	return (at < item->first_bytes ? item->first[at] :
+	    item->second[at - item->first_bytes]);
+}
+
+/* How many bytes of a line the byte takes, spelled. */
+static uint32_t
+spelled_bytes(uint8_t byte)
+{
+	if (byte == '\\' || byte == '\n')
+		return (2);
+	return (byte >= ' ' && byte <= '~' ? 1 : 4);
+}
+
+/*
+ * The one encoder of a program's bytes: each is written in printable ASCII, and in one
+ * way, so that nothing a program says ends a line or is a control.
+ */
+static void
+put_spelled(smlm_ready_report_t *r, uint8_t byte)
+{
+#ifdef SMLM_READYMADE_SEED_NEWLINE
+	/* Seeded fault: a newline of the program's ends the line. */
+	if (byte == '\n') {
+		put(r, '\n');
+		return;
+	}
+#endif
+#ifdef SMLM_READYMADE_SEED_REQUEST_BYTE
+	/* Seeded fault: a program says the byte that a request begins with. */
+	if (byte == SMLM_SLOT_REQUEST_BYTE) {
+		put(r, (char)byte);
+		return;
+	}
+#endif
+	if (spelled_bytes(byte) == 1) {
+		put(r, (char)byte);
+		return;
+	}
+	put(r, '\\');
+	if (byte == '\\') {
+		put(r, '\\');
+	} else if (byte == '\n') {
+		put(r, 'n');
+	} else {
+		put(r, 'x');
+		put_hex(r, byte, 2);
+	}
+}
+
+/*
+ * Where a cut falls that is wanted ahead of the byte at wanted, which is not among the
+ * first three: ahead of the last byte, of that one and the three before it, that begins a
+ * character, or of the first of them where none does.
+ */
+static uint32_t
+cut_at(const smlm_text_item_t *item, uint32_t wanted)
+{
+	for (uint32_t back = 0; back < 3; back++)
+		if ((text_byte(item, wanted - back) & 0xC0) != 0x80)
+			return (wanted - back);
+	return (wanted - 3);
+}
+
+/* The item's text behind its mark, as far as the line has room for whole characters. */
+static void
+put_said(smlm_ready_report_t *r, const smlm_text_item_t *item)
+{
+	const uint32_t count = item->first_bytes + item->second_bytes;
+	const uint32_t mark = r->length;
+	const uint32_t end = mark + 1 + SMLM_SLOT_TEXT_ROOM_BYTES;
+	uint32_t at = 0, cut;
+
+#ifdef SMLM_READYMADE_SEED_MEASURED_FIRST
+	/* Seeded fault: a pass over the text that finds only its length. */
+	for (uint32_t i = 0; i < count; i++)
+		(void)text_byte(item, i);
+#endif
+	put(r, item->cut ? SMLM_SLOT_TEXT_CUT[0] : SMLM_SLOT_TEXT_WHOLE[0]);
+	for (; at < count; at++) {
+		const uint8_t byte = text_byte(item, at);
+
+		if (spelled_bytes(byte) > end - r->length)
+			break;
+		put_spelled(r, byte);
+	}
+	if (at == count)
+		return;
+	r->line[mark] = SMLM_SLOT_TEXT_CUT[0];
+	for (cut = cut_at(item, at); at > cut; at--)
+		r->length -= spelled_bytes(text_byte(item, at - 1));
+}
+
+/*
+ * A line of what the program says: a record, or with item null the bare count number.
+ * Its reader is told by it of the texts up to told.
+ */
+static void
+said_line(smlm_ready_report_t *r, const smlm_text_item_t *item, uint64_t number,
+    uint64_t told)
+{
+	uint32_t tag, length;
+
+	begin(r, item != NULL ? SMLM_SLOT_LINE_KIND_TEXT :
+	    SMLM_SLOT_LINE_KIND_BARE_COUNT);
+	tag = r->length;
+	add_word(r, 0);
+	add_word(r, (uint32_t)(number >> 32));
+	put_hex(r, (uint32_t)number, 8);
+	if (item != NULL) {
+		add_word(r, item->process);
+		put(r, ' ');
+		put_said(r, item);
+	}
+	length = r->length;
+	r->length = tag;
+	add_word(r, smlm_line_check((const uint8_t *)r->line, length, tag));
+	r->length = length;
+	r->told = told;
+#ifdef SMLM_READYMADE_SEED_EARLY_RELEASE
+	/* Seeded fault: a record is let go before its line has gone out. */
+	(void)smlm_text_release(r->engine, the_app, told);
+#endif
+}
+
+/*
+ * The next line of an app with a text queue in a report: a record that the queue held at
+ * the report's first line, or behind the last of them the count as it stood then.  False
+ * for an app without one.
+ */
+static bool
+kept_line(smlm_ready_report_t *r)
+{
+	smlm_text_item_t item;
+
+	if (!smlm_text_next(r->engine, the_app, &item))
+		return (false);
+#ifdef SMLM_READYMADE_SEED_ENDLESS
+	/* Seeded fault: a report goes on while the program speaks. */
+	item.marked = item.said;
+#endif
+	if (item.kind == SMLM_TEXT_RECORD && item.number < item.marked)
+		said_line(r, &item, item.number, item.number + 1);
+	else
+		said_line(r, NULL, item.marked, item.marked);
+	return (true);
+}
+
+/* The next line between two reports, or false when all that was said is told. */
+static bool
+fresh_line(smlm_ready_report_t *r)
+{
+	smlm_text_item_t item;
+
+	if (r->engine == NULL || !smlm_text_next(r->engine, the_app, &item))
+		return (false);
+	r->sent = r->length = 0;
+	if (item.kind == SMLM_TEXT_RECORD)
+		said_line(r, &item, item.number, item.number + 1);
+#ifndef SMLM_READYMADE_SEED_NO_COUNT
+	/* Seeded fault: without this, a loss that nothing follows is silent. */
+	else if (item.kind == SMLM_TEXT_COUNT)
+		said_line(r, NULL, item.said, item.said);
+#endif
+	else
+		return (false);
+	put(r, '\n');
+	return (true);
+}
+
+/* ---- the processes ------------------------------------------------------- */
 
 /* How many of the app's processes a report lists. */
 static uint32_t
@@ -229,8 +407,8 @@ read_process(smlm_ready_report_t *r)
 	(void)smlm_health_process(r->engine, the_app, r->index, &p->health);
 	p->caller_count = smlm_health_callers(r->engine, the_app, r->index,
 	    p->callers);
-	r->told.ways[r->index] = way_of(&p->health);
-	r->told.counts += counts_of(&p->health);
+	r->reported.ways[r->index] = way_of(&p->health);
+	r->reported.counts += counts_of(&p->health);
 	r->callers = 0;
 }
 
@@ -243,11 +421,11 @@ processes_changed(const smlm_ready_report_t *r)
 
 	for (uint32_t i = 0; i < listed(r); i++) {
 		(void)smlm_health_process(r->engine, the_app, i, &is);
-		if (way_of(&is) != r->told.ways[i])
+		if (way_of(&is) != r->reported.ways[i])
 			return (true);
 		counts += counts_of(&is);
 	}
-	return (counts != r->told.counts);
+	return (counts != r->reported.counts);
 }
 
 /* ---- the report --------------------------------------------------------- */
@@ -432,6 +610,13 @@ line_after(smlm_ready_report_t *r)
 	case SMLM_SLOT_LINE_KIND_NAME:
 		return (name_line(r));
 	case SMLM_SLOT_LINE_KIND_APP:
+#ifdef SMLM_READYMADE_SEED_TEXT_LAST
+		/* Seeded fault: a report without its text, which follows it. */
+		return (process_line(r));
+#endif
+	case SMLM_SLOT_LINE_KIND_TEXT:
+		return (kept_line(r) || process_line(r));
+	case SMLM_SLOT_LINE_KIND_BARE_COUNT:
 	case SMLM_SLOT_LINE_KIND_RETURNED:
 		return (process_line(r));
 	case SMLM_SLOT_LINE_KIND_FAULTED:
@@ -506,32 +691,38 @@ next_line(smlm_ready_report_t *r)
 }
 
 /*
- * The first line: the identity line, after a newline that ends what an earlier
- * report left of a line.
+ * Reads what the radio says now, and the engine of the app, and marks what the program
+ * has said so far.
+ */
+static void
+take_state(smlm_ready_report_t *r)
+{
+	if (r->look_at_radio != NULL)
+		r->look_at_radio(&r->state.radio);
+	if (r->engine != NULL) {
+		(void)smlm_health_app(r->engine, the_app, &r->state.app);
+		smlm_text_mark(r->engine, the_app);
+	}
+}
+
+/*
+ * Reads the state and makes the first line: the identity line, after a newline that ends
+ * what was left of a line.
  */
 static void
 open_report(smlm_ready_report_t *r)
 {
+	take_state(r);
 	r->sent = r->length = 0;
 	put(r, '\n');
 	put_text(r, r->identity);
 	r->last = SMLM_SLOT_LINE_KIND_IDENTITY;
 	r->index = r->names = 0;
-	r->told.counts = 0;
+	r->reported.counts = 0;
 	r->telling = true;
 }
 
-/* ---- the state ---------------------------------------------------------- */
-
-/* Reads what the radio says now, and the engine of the app. */
-static void
-look(smlm_ready_report_t *r)
-{
-	if (r->look_at_radio != NULL)
-		r->look_at_radio(&r->state.radio);
-	if (r->engine != NULL)
-		(void)smlm_health_app(r->engine, the_app, &r->state.app);
-}
+/* ---- the changes -------------------------------------------------------- */
 
 static bool
 radio_changed(const smlm_ready_report_t *r)
@@ -579,9 +770,15 @@ smlm_ready_report_withheld(smlm_ready_report_t *r, smlm_ready_withheld_t why)
 }
 
 void
+smlm_ready_report_repeat(smlm_ready_report_t *r, uint32_t ticks)
+{
+	r->repeat = ticks;
+}
+
+void
 smlm_ready_report_begin(smlm_ready_report_t *r, const char *identity,
-    const smlm_config_t *config, uint64_t pause,
-    const smlm_ready_start_t *start, const smlm_engine_t *engine, smlm_err err)
+    const smlm_config_t *config, uint32_t pause,
+    const smlm_ready_start_t *start, smlm_engine_t *engine, smlm_err err)
 {
 	smlm_health_report_t health;
 
@@ -603,6 +800,44 @@ smlm_ready_report_begin(smlm_ready_report_t *r, const char *identity,
 	}
 }
 
+/* The time from which a report is due, or SMLM_NEVER. */
+static uint64_t
+due_at(const smlm_ready_report_t *r)
+{
+	const uint64_t repeated = r->repeat == 0 ? SMLM_NEVER :
+	    r->ended + r->repeat;
+
+	return (changed(r) ? r->ended + r->pause : repeated);
+}
+
+/*
+ * Makes the next line, once the console has the last one: of the report that goes on, or
+ * else of one that is due, or else of what the program has said.
+ */
+static bool
+go_on(smlm_ready_report_t *r, uint64_t now)
+{
+	if (r->telling) {
+		if (next_line(r))
+			return (true);
+		r->telling = false;
+		r->ended = now;
+	}
+#ifndef SMLM_READYMADE_SEED_NO_PAUSE
+	/*
+	 * Nothing is due within the pause, so there nobody looks for a change.  Seeded
+	 * fault: without this, each change is a report.
+	 */
+	if (now >= r->ended + r->pause && now >= due_at(r)) {
+#else
+	if (changed(r)) {
+#endif
+		open_report(r);
+		return (true);
+	}
+	return (fresh_line(r));
+}
+
 const char *
 smlm_ready_report_next(smlm_ready_report_t *r, uint64_t now, uint32_t opening,
     size_t *count)
@@ -614,40 +849,33 @@ smlm_ready_report_next(smlm_ready_report_t *r, uint64_t now, uint32_t opening,
 	if ((opening != 0) != (r->opening != 0)) {
 #endif
 		r->opening = opening;
-		r->telling = false;
-		r->again = now;
-		if (opening != 0) {
-			look(r);
-			r->again = now + r->pause;
+		if (opening != 0)
 			open_report(r);
-		}
 	}
-	if (opening == 0)
-		return (NULL);
-	if (!r->telling) {
-#ifndef SMLM_READYMADE_SEED_NO_PAUSE
-		/* Seeded fault: without this, each change is a report. */
-		if (now < r->again)
-			return (NULL);
-#endif
-		if (!changed(r))
-			return (NULL);
-		look(r);
-		r->again = now + r->pause;
+#ifdef SMLM_READYMADE_SEED_REPEAT_CUTS
+	/* Seeded fault: a report without a cause cuts what is under way. */
+	if (r->repeat != 0 && now >= r->ended + r->repeat) {
+		r->ended = now;
 		open_report(r);
 	}
-	if (r->sent == r->length && !next_line(r)) {
-		r->telling = false;
+#endif
+	if (opening == 0 || (r->sent == r->length && !go_on(r, now)))
 		return (NULL);
-	}
 	*count = r->length - r->sent;
 	return (r->line + r->sent);
 }
 
+/* A line has its reader with its last byte but the newline, which any newline is. */
 void
 smlm_ready_report_took(smlm_ready_report_t *r, size_t count)
 {
 	r->sent += (uint32_t)count;
+	if ((r->last == SMLM_SLOT_LINE_KIND_TEXT ||
+	    r->last == SMLM_SLOT_LINE_KIND_BARE_COUNT) &&
+	    r->told != 0 && r->sent + 1 >= r->length) {
+		(void)smlm_text_release(r->engine, the_app, r->told);
+		r->told = 0;
+	}
 }
 
 uint64_t
@@ -655,7 +883,7 @@ smlm_ready_report_wake(const smlm_ready_report_t *r, uint64_t now)
 {
 	if (r->opening == 0)
 		return (SMLM_NEVER);
-	if (r->telling)
+	if (r->telling || r->sent < r->length)
 		return (now + r->pause / ROOM_PAUSES);
-	return (changed(r) ? r->again : SMLM_NEVER);
+	return (due_at(r));
 }

@@ -249,6 +249,7 @@ check-gen:
 # of the stack bound no firmware shows.
 check-runner:
 	$(RUBY) tools/board/test_run_format.rb
+	$(RUBY) tools/board/test_program_text.rb
 	$(RUBY) tools/zephyr/test_build.rb
 	$(RUBY) tools/zephyr/test_hex_range.rb
 	$(RUBY) tools/zephyr/test_empty_slot.rb
@@ -605,7 +606,7 @@ app-images: image-tools
 	    examples/marble/marble.sml '$(dir $(APP_IMAGES))microbit_marble.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
-	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word \
+	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word zephyr_ready_seed_no_repeat \
 	    zephyr_watch zephyr_watch_seed_unmarked_slot zephyr_banglejs2_table
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \

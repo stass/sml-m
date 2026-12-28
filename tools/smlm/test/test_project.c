@@ -25,7 +25,7 @@
 #include "project.h"
 #include "unit.h"
 
-#define	OPENING	"\nsmlmicro 00000001 0.1 KB2040\npresent "			\
+#define	OPENING	"\nsmlmicro 00000002 0.1 KB2040\npresent "			\
 	"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n"
 #define	NOT_UNTIL	"The board runs no program until this is put right.\n"
 

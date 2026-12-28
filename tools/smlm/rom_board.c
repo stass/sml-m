@@ -504,6 +504,7 @@ hear(talk_t *t)
 		switch (board_take(t->b, &reader, byte)) {
 		case SMLM_SLOT_READING_MORE:
 		case SMLM_SLOT_READING_BROKEN:
+		case SMLM_SLOT_READING_SAID:
 			break;
 		case SMLM_SLOT_READING_OTHER_FORMAT:
 			o->identity = reader.report.identity;

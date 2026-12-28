@@ -29,5 +29,5 @@ firmware         4  port.c
 firmware      1936  ready.c
 firmware       792  serve.c
 firmware      4328  thread.c
-firmware      1100  uart.c
+firmware      1040  uart.c
 firmware         4  watchdog.c

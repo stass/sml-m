@@ -116,6 +116,8 @@ smlm_radio_console_add(void)
 
 /* ---- what the board says ------------------------------------------------ */
 
+const uint32_t smlm_zephyr_usb_repeat_ms = 0;
+
 uint32_t
 smlm_zephyr_usb_opening(void)
 {

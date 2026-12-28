@@ -12,7 +12,11 @@
  */
 
 #include "slot_report.h"
+#include "checked_line.h"
 #include "loader_line.h"
+
+/* The length of a line that is none, whatever still comes of it. */
+#define	NO_LINE		SMLM_SLOT_ANSWER_LINE_BYTES
 
 /*
  * A field as it stands in the line, count bytes at at; number is the value of
@@ -110,6 +114,58 @@ read_state(smlm_slot_form_t form, value_t *value)
 	return (false);
 }
 
+/*
+ * The bytes that the spelling at the start of the count bytes at at takes, and the
+ * byte that it spells, or 0 for none.  Each byte has one spelling, so a byte that has a
+ * shorter one is not read from its hex digits.
+ */
+static size_t
+read_spelling(const uint8_t *at, size_t count, uint8_t *byte)
+{
+	uint32_t high, low;
+
+	if (at[0] < ' ' || at[0] > '~')
+		return (0);
+	*byte = at[0];
+	if (at[0] != '\\')
+		return (1);
+	if (count > 1 && (at[1] == '\\' || at[1] == 'n')) {
+		*byte = at[1] == 'n' ? '\n' : '\\';
+		return (2);
+	}
+	if (count < 4 || at[1] != 'x')
+		return (0);
+	high = hex_digit(at[2]);
+	low = hex_digit(at[3]);
+	if (high > 15 || low > 15)
+		return (0);
+	*byte = (uint8_t)(high << 4 | low);
+#ifndef SMLM_SLOT_SEED_ANY_SPELLING
+	/* Seeded fault: without this, a byte has two spellings. */
+	if (*byte == '\n' || (*byte >= ' ' && *byte <= '~'))
+		return (0);
+#endif
+	return (4);
+}
+
+/* Whether value is a mark and a text by its spellings. */
+static bool
+is_escaped(const value_t *value)
+{
+	uint8_t byte;
+	size_t taken;
+
+	if (value->at[0] != SMLM_SLOT_TEXT_WHOLE[0] &&
+	    value->at[0] != SMLM_SLOT_TEXT_CUT[0])
+		return (false);
+	for (size_t i = 1; i < value->count; i += taken) {
+		taken = read_spelling(value->at + i, value->count - i, &byte);
+		if (taken == 0)
+			return (false);
+	}
+	return (true);
+}
+
 /* Reads value, whose place in the line is set, as the format's form. */
 static bool
 read_value(smlm_slot_form_t form, const smlm_slot_form_info_t *info,
@@ -126,6 +182,8 @@ read_value(smlm_slot_form_t form, const smlm_slot_form_info_t *info,
 		return (is_printable(value, ' '));
 	case SMLM_SLOT_ALPHABET_STATE:
 		return (read_state(form, value));
+	case SMLM_SLOT_ALPHABET_ESCAPED:
+		return (is_escaped(value));
 	}
 	return (false);
 }
@@ -171,6 +229,14 @@ word_end(const uint8_t *bytes, size_t at, size_t count)
 	return (at);
 }
 
+/* Whether a field of that alphabet is the rest of the line, its spaces among it. */
+static bool
+holds_spaces(smlm_slot_alphabet_t alphabet)
+{
+	return (alphabet == SMLM_SLOT_ALPHABET_PRINTABLE ||
+	    alphabet == SMLM_SLOT_ALPHABET_ESCAPED);
+}
+
 /* Reads a line of count bytes, its newline left out. */
 static bool
 parse_line(const uint8_t *bytes, size_t count, line_t *line)
@@ -192,7 +258,7 @@ parse_line(const uint8_t *bytes, size_t count, line_t *line)
 		if (at == count || !smlm_slot_form_lookup(form, &info))
 			return (false);
 		at++;
-		end = info.alphabet == SMLM_SLOT_ALPHABET_PRINTABLE ? count :
+		end = holds_spaces(info.alphabet) ? count :
 		    word_end(bytes, at, count);
 		*value = (value_t){ .at = bytes + at, .count = end - at };
 		if (!read_value(form, &info, value))
@@ -201,6 +267,68 @@ parse_line(const uint8_t *bytes, size_t count, line_t *line)
 	}
 	return (at == count);
 }
+
+/* ---- what the program says ---------------------------------------------- */
+
+static bool
+is_said(smlm_slot_line_kind_t kind)
+{
+	return (kind == SMLM_SLOT_LINE_KIND_TEXT ||
+	    kind == SMLM_SLOT_LINE_KIND_BARE_COUNT);
+}
+
+/* The value of sixteen hex digits. */
+static uint64_t
+long_word(const value_t *value)
+{
+	uint64_t number = 0;
+
+	for (size_t i = 0; i < value->count; i++)
+		number = number << 4 | hex_digit(value->at[i]);
+	return (number);
+}
+
+/* Whether the check that the line of count bytes states is its own. */
+static bool
+check_holds(const uint8_t *bytes, size_t count, const line_t *line)
+{
+#ifdef SMLM_SLOT_SEED_CHECK
+	(void)bytes;
+	(void)count;
+	(void)line;
+	return (true);
+#else
+	const smlm_slot_line_field_t field =
+	    line->kind == SMLM_SLOT_LINE_KIND_TEXT ?
+	    SMLM_SLOT_LINE_FIELD_TEXT_CHECK :
+	    SMLM_SLOT_LINE_FIELD_BARE_COUNT_CHECK;
+
+	return (line->values[field].number ==
+	    smlm_line_check(bytes, count, word_end(bytes, 0, count)));
+#endif
+}
+
+/* What a line of that kind says; its text takes no more room than its spelling. */
+static void
+read_said(const line_t *line, smlm_slot_said_t *out)
+{
+	const value_t *said = &line->values[SMLM_SLOT_LINE_FIELD_TEXT_SAID];
+
+	*out = (smlm_slot_said_t){ .kind = line->kind };
+	if (line->kind == SMLM_SLOT_LINE_KIND_BARE_COUNT) {
+		out->number = long_word(
+		    &line->values[SMLM_SLOT_LINE_FIELD_BARE_COUNT_NUMBER]);
+		return;
+	}
+	out->number = long_word(&line->values[SMLM_SLOT_LINE_FIELD_TEXT_NUMBER]);
+	out->slot = line->values[SMLM_SLOT_LINE_FIELD_TEXT_SLOT].number;
+	out->cut = said->at[0] == SMLM_SLOT_TEXT_CUT[0];
+	for (size_t i = 1; i < said->count;)
+		i += read_spelling(said->at + i, said->count - i,
+		    &out->text.untrusted[out->text.count++]);
+}
+
+/* ---- a report ------------------------------------------------------------ */
 
 /*
  * Reads a line of count bytes, its newline left out, as the line of a command's
@@ -462,6 +590,10 @@ state_line(smlm_slot_report_t *report, const line_t *line)
 		return (true);
 	case SMLM_SLOT_LINE_KIND_CLOSE:
 		return (true);
+	case SMLM_SLOT_LINE_KIND_TEXT:
+	case SMLM_SLOT_LINE_KIND_BARE_COUNT:
+		/* The program's own words, which the report states nothing of. */
+		return (false);
 	}
 	return (false);
 }
@@ -470,6 +602,32 @@ void
 smlm_slot_reader_begin(smlm_slot_reader_t *reader)
 {
 	*reader = (smlm_slot_reader_t){ 0 };
+#ifndef SMLM_SLOT_SEED_FIRST_LINE
+	/* Seeded fault: without this, the rest of a line is a line. */
+	reader->length = NO_LINE;
+#endif
+}
+
+/*
+ * Takes a line of what the program says.  A report has it only in its place, and no more
+ * texts than a queue holds.
+ */
+static smlm_slot_reading_t
+take_said(smlm_slot_reader_t *reader, const line_t *line)
+{
+	const bool text = line->kind == SMLM_SLOT_LINE_KIND_TEXT;
+
+	read_said(line, &reader->said);
+	if (reader->last == 0)
+		return (SMLM_SLOT_READING_SAID);
+	if (!may_follow(reader->last, line->kind) ||
+	    (text && reader->texts == SMLM_SLOT_REPORT_TEXTS)) {
+		reader->last = (smlm_slot_line_kind_t)0;
+		return (SMLM_SLOT_READING_SAID);
+	}
+	reader->texts += text ? 1 : 0;
+	reader->last = line->kind;
+	return (SMLM_SLOT_READING_SAID);
 }
 
 /* Takes the line of length bytes that a newline ended. */
@@ -480,6 +638,10 @@ take_line(smlm_slot_reader_t *reader, size_t length)
 	bool parsed = parse_line(reader->line, length, &line) ||
 	    parse_result(reader->line, length, &line);
 	bool opens = parsed && line.kind == SMLM_SLOT_LINE_KIND_IDENTITY;
+
+	if (parsed && is_said(line.kind) &&
+	    check_holds(reader->line, length, &line))
+		return (take_said(reader, &line));
 	if (!opens && reader->last == 0)
 		return (SMLM_SLOT_READING_MORE);
 	if (!parsed || (!opens && !may_follow(reader->last, line.kind)) ||
@@ -487,6 +649,8 @@ take_line(smlm_slot_reader_t *reader, size_t length)
 		reader->last = (smlm_slot_line_kind_t)0;
 		return (SMLM_SLOT_READING_BROKEN);
 	}
+	if (opens)
+		reader->texts = 0;
 	if (opens && reader->report.identity.format != SMLM_SLOT_FORMAT) {
 		reader->last = (smlm_slot_line_kind_t)0;
 		return (SMLM_SLOT_READING_OTHER_FORMAT);
@@ -505,12 +669,17 @@ smlm_slot_reader_take(smlm_slot_reader_t *reader, uint8_t byte)
 	size_t length = reader->length;
 
 	if (byte != '\n') {
-		if (length < sizeof(reader->line) - 1)
+		if (length < NO_LINE)
 			reader->line[reader->length++] = byte;
 		return (SMLM_SLOT_READING_MORE);
 	}
 	reader->length = 0;
-	return (take_line(reader, length));
+	if (length < NO_LINE)
+		return (take_line(reader, length));
+	if (reader->last == 0)
+		return (SMLM_SLOT_READING_MORE);
+	reader->last = (smlm_slot_line_kind_t)0;
+	return (SMLM_SLOT_READING_BROKEN);
 }
 
 bool

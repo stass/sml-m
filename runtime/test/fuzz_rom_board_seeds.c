@@ -20,7 +20,10 @@
 	"\0\0\0\0\0\0\0\0\xC0"
 /* A refusal of the first watchdog's first write. */
 #define	REFUSAL	"\x0E\xC0\x01\x09\x04\0\0\0\0\0\x01\x05\0\0\xC0"
-#define	REPORT	"\nsmlmicro 00000001 0.1 A board\nnone\nend\n"
+#define	REPORT	"\nsmlmicro 00000002 0.1 A board\nnone\nend\n"
+/* What a program says, between two reports. */
+#define	SPEAKS	"text 5ab8b3c6 0000000000000000 00000000 =a \\\\ \\n\\x1b\n"	\
+	"count 32da2c3d 0000000000000001\n"
 
 static int
 write_seed(const char *directory, const char *name, const char *bytes,
@@ -54,6 +57,7 @@ main(int argc, char **argv)
 	bad |= SEED("chip", "\0" HONEST OTHER_CHIP);
 	bad |= SEED("refused", "\0" HONEST HONEST REFUSAL);
 	bad |= SEED("report", "\x03" HONEST HONEST HONEST REPORT);
+	bad |= SEED("speaks", "\x03" HONEST HONEST HONEST REPORT SPEAKS REPORT);
 	bad |= SEED("stale", "\x05\x25" "\xC0\x01\x08\x04\0\0\0\0\0\0\0\0\0\xC0" "smlmicro" HONEST);
 	return (bad);
 }

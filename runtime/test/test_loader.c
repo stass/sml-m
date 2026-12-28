@@ -873,16 +873,16 @@ static void
 test_result(smlm_unit_t *unit)
 {
 	static const char *const identities[] = { BOARD_IDENTITY,
-	    "smlmicro 00000001 "
+	    "smlmicro 00000002 "
 	    "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv "
 	    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n" };
 	/* No identity lines: another kind, a short format, no version, no board, a
 	 * control byte, and a version of 49 characters. */
 	static const char *const none[] = { "none\n", "smlmicro\n",
-	    "smlmicro 1 0.1.0 board\n", "smlmicro 00000001  board\n",
-	    "smlmicro 00000001 0.1.0 \n", "smlmicro 00000001 0.1.0\n",
-	    "smlmicro 00000001 0.1.0 a\tboard\n",
-	    "smlmicro 00000001 vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv b\n",
+	    "smlmicro 1 0.1.0 board\n", "smlmicro 00000002  board\n",
+	    "smlmicro 00000002 0.1.0 \n", "smlmicro 00000002 0.1.0\n",
+	    "smlmicro 00000002 0.1.0 a\tboard\n",
+	    "smlmicro 00000002 vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv b\n",
 	};
 	char line[SMLM_SLOT_ANSWER_LINE_BYTES], text[LINE_ROOM];
 	static smlm_slot_reader_t reader;

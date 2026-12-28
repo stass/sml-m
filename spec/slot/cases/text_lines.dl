@@ -6,7 +6,7 @@ listener(id: :from_the_start).
 heard(listener: :from_the_start, at: 1, kind: :close, number: 0, sound: 0).
 heard(listener: :from_the_start, at: 2, kind: :text, number: 0, sound: 1).
 heard(listener: :from_the_start, at: 3, kind: :text, number: 1, sound: 1).
-heard(listener: :from_the_start, at: 4, kind: :count, number: 2, sound: 1).
+heard(listener: :from_the_start, at: 4, kind: :bare_count, number: 2, sound: 1).
 heard(listener: :from_the_start, at: 5, kind: :text, number: 2, sound: 1).
 
 # The queue kept 0, 1, 5 and 6.
@@ -23,7 +23,7 @@ listener(id: :refused_as_the_last).
 heard(listener: :refused_as_the_last, at: 1, kind: :close, number: 0, sound: 0).
 heard(listener: :refused_as_the_last, at: 2, kind: :text, number: 0, sound: 1).
 heard(listener: :refused_as_the_last, at: 3, kind: :text, number: 1, sound: 1).
-heard(listener: :refused_as_the_last, at: 4, kind: :count, number: 9, sound: 1).
+heard(listener: :refused_as_the_last, at: 4, kind: :bare_count, number: 9, sound: 1).
 expected_words(listener: :refused_as_the_last, at: 4, lost: 7, again: 0).
 
 # Whoever listens late learns how much was said before.
@@ -42,7 +42,7 @@ heard(listener: :cut_by_an_opening, at: 4, kind: :identity, number: 0, sound: 1)
 heard(listener: :cut_by_an_opening, at: 5, kind: :present, number: 0, sound: 1).
 heard(listener: :cut_by_an_opening, at: 6, kind: :app, number: 0, sound: 1).
 heard(listener: :cut_by_an_opening, at: 7, kind: :text, number: 1, sound: 1).
-heard(listener: :cut_by_an_opening, at: 8, kind: :count, number: 2, sound: 1).
+heard(listener: :cut_by_an_opening, at: 8, kind: :bare_count, number: 2, sound: 1).
 heard(listener: :cut_by_an_opening, at: 9, kind: :process, number: 0, sound: 1).
 heard(listener: :cut_by_an_opening, at: 10, kind: :close, number: 0, sound: 1).
 
@@ -52,7 +52,7 @@ heard(listener: :changed_on_the_wire, at: 1, kind: :close, number: 0, sound: 0).
 heard(listener: :changed_on_the_wire, at: 2, kind: :text, number: 0, sound: 1).
 heard(listener: :changed_on_the_wire, at: 3, kind: :text, number: 1, sound: 0).
 heard(listener: :changed_on_the_wire, at: 4, kind: :text, number: 2, sound: 1).
-heard(listener: :changed_on_the_wire, at: 5, kind: :count, number: 3, sound: 1).
+heard(listener: :changed_on_the_wire, at: 5, kind: :bare_count, number: 3, sound: 1).
 expected_words(listener: :changed_on_the_wire, at: 4, lost: 1, again: 0).
 
 # The newline between 3 and 4 was lost, so neither is believed.
@@ -66,8 +66,8 @@ expected_words(listener: :joined_by_a_loss, at: 3, lost: 5, again: 0).
 listener(id: :damaged_count).
 heard(listener: :damaged_count, at: 1, kind: :close, number: 0, sound: 0).
 heard(listener: :damaged_count, at: 2, kind: :text, number: 0, sound: 1).
-heard(listener: :damaged_count, at: 3, kind: :count, number: 9, sound: 0).
-heard(listener: :damaged_count, at: 4, kind: :count, number: 1, sound: 1).
+heard(listener: :damaged_count, at: 3, kind: :bare_count, number: 9, sound: 0).
+heard(listener: :damaged_count, at: 4, kind: :bare_count, number: 1, sound: 1).
 
 # The rest of the program's first text reads as an identity line, and is not believed.
 listener(id: :begins_in_a_text).
@@ -97,7 +97,7 @@ heard(listener: :started_again_and_missed, at: 1, kind: :close, number: 0, sound
 heard(listener: :started_again_and_missed, at: 2, kind: :text, number: 0, sound: 1).
 heard(listener: :started_again_and_missed, at: 3, kind: :text, number: 8, sound: 1).
 heard(listener: :started_again_and_missed, at: 4, kind: :text, number: 2, sound: 1).
-heard(listener: :started_again_and_missed, at: 5, kind: :count, number: 4, sound: 1).
+heard(listener: :started_again_and_missed, at: 5, kind: :bare_count, number: 4, sound: 1).
 expected_words(listener: :started_again_and_missed, at: 3, lost: 7, again: 0).
 expected_words(listener: :started_again_and_missed, at: 4, lost: 2, again: 1).
 expected_words(listener: :started_again_and_missed, at: 5, lost: 1, again: 0).
@@ -107,6 +107,6 @@ listener(id: :started_again_silent).
 heard(listener: :started_again_silent, at: 1, kind: :close, number: 0, sound: 0).
 heard(listener: :started_again_silent, at: 2, kind: :text, number: 0, sound: 1).
 heard(listener: :started_again_silent, at: 3, kind: :text, number: 8, sound: 1).
-heard(listener: :started_again_silent, at: 4, kind: :count, number: 0, sound: 1).
+heard(listener: :started_again_silent, at: 4, kind: :bare_count, number: 0, sound: 1).
 expected_words(listener: :started_again_silent, at: 3, lost: 7, again: 0).
 expected_words(listener: :started_again_silent, at: 4, lost: 0, again: 1).

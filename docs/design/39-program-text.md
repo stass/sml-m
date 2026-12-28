@@ -18,7 +18,7 @@ What is given:
 
 - Text exists on a board. `string` is immutable validated UTF-8, `^` joins texts, and every number has a `toString` (section 4, "Basis"), in SMLMicro code that gives the same bytes on every target and in the evaluator.
 - A mailbox's ring already keeps whole records of any length up to a bound, refuses one that does not fit, shows the oldest and removes it, and a send copies a whole message into it in one step (section 12; `spec/mailbox`).
-- The ready-made firmware's loop does bounded work in each pass. Its one writer makes a line at a time and hands it to the console as the console has room; no writer of it waits. A reader takes a report only whole. On a UART, whose opening the firmware cannot see, a timer stands for an opening at a stated interval and starts a report anew, one under way too, where section 28 counts the interval from a report's end. Only a board that loads over its serial port reads the console at all, for one line, the request to enter its loader (section 28).
+- The ready-made firmware's loop does bounded work in each pass. Its one writer makes a line at a time and hands it to the console as the console has room; no writer of it waits. A reader takes a report only whole. On a UART, whose opening the firmware cannot see, a report follows the last one after a stated interval, counted from its end (section 28). Only a board that loads over its serial port reads the console at all, for one line, the request to enter its loader (section 28).
 - `smlm IMAGE` writes its apps' faults to its standard error from its loop, and waits for each write. No port has a driver of the kind `Stream.writer`, a computer's included, nor a thread that writes for one (section 21 designs both).
 - The RP2040's firmwares stand some 700 bytes above the arena that they promise programs (tracker `rp2040_ready_at_its_floor`), and there every function that the engine's run can reach lies in RAM, which the build derives (section 23, "Code that stays in flash"). A byte of RAM that a firmware gains is a byte that every program loses.
 - The comparison of a compiled program with the evaluator can observe process events in a recorder of the host's tests, with no change of the runtime (tracker `process_events_in_trace`).
@@ -240,7 +240,7 @@ For one `Log.line` of a text of n bytes that is kept and read:
 | The step | One copy of the n bytes into the queue, beside three words of the record; no allocation. A record that is not kept is not copied | One copy: the text must leave memory that a collection can move and a process's end frees |
 | The firmware | The encoding from the queue into the writer's line, with the check, and that line into the console's transmit buffer; a console opened anew repeats one line | One pass. The second pays for one writer and one line for every kind of line, which costs no memory |
 | The wire | The text, more for each byte that is escaped, and the line's tag, check, number, slot and newline | n |
-| `smlm` | One decode with the check, one pass of the funnel | The same |
+| `smlm` | One pass for the check, one that holds the line to its form and one that decodes it, one pass of the funnel | The same |
 
 A counting test fails when the step copies a kept record more than once or allocates, and when the firmware's writer passes over a byte more than twice between the queue and the console's writer.
 

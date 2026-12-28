@@ -52,9 +52,12 @@ module Gen
     end
 
     # An enumeration with a key takes the key's values (an opcode's
-    # number is its encoding); one without starts at 1.
+    # number is its encoding); one without starts at 1. No member may take the
+    # name of the number of members, a macro that would stand in its place.
     def enum_type(enum, prefix)
       type = prefix + enum.name
+      raise Error, "#{enum.name.snake}: a member has the name count" if enum.members.any? { _1.name.upper == "COUNT" }
+
       values = enum.members.each_with_index.map do |member, i|
         value = enum.key ? number(member.key, hex: enum.key.type.hex) : i + 1
         "\t#{(type + member.name).upper} = #{value},\n"

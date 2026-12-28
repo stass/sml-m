@@ -5,6 +5,7 @@
  */
 
 #include "fuzz_slot.h"
+#include "line_checks.h"
 
 #include <inttypes.h>
 #include <stdarg.h>
@@ -282,7 +283,58 @@ fuzz_identity(const uint8_t *bytes, size_t size)
 		abort();
 }
 
-/* A report taken whole is the text that ends at the byte that ended it. */
+/* The line that says what the reader made of it, spelled here. */
+static void
+put_said(writer_t *w, const smlm_slot_said_t *said)
+{
+	uint8_t *const line = (uint8_t *)w->text + w->length;
+	const size_t start = w->length;
+
+	if (said->kind == SMLM_SLOT_LINE_KIND_BARE_COUNT) {
+		put(w, "count 00000000 %016" PRIx64, said->number);
+	} else if (said->kind == SMLM_SLOT_LINE_KIND_TEXT) {
+		put(w, "text 00000000 %016" PRIx64 " %08" PRIx32 " %c",
+		    said->number, said->slot, said->cut ? '+' : '=');
+		if (said->text.count > sizeof(said->text.untrusted))
+			abort();
+		for (size_t i = 0; i < said->text.count; i++) {
+			const uint8_t byte = said->text.untrusted[i];
+
+			if (byte == '\n')
+				put(w, "\\n");
+			else if (byte == '\\')
+				put(w, "\\\\");
+			else if (byte >= ' ' && byte <= '~')
+				put(w, "%c", byte);
+			else
+				put(w, "\\x%02x", byte);
+		}
+	} else {
+		abort();
+	}
+	repair_line(line, w->length - start);
+	put(w, "\n");
+}
+
+/* A line of what a program says is the one that ends at the byte that ended it. */
+static size_t
+check_said(const smlm_slot_said_t *said, const uint8_t *end, size_t taken)
+{
+	static char text[SMLM_FUZZ_SLOT_TEXT];
+	writer_t w = { .text = text };
+
+	put_said(&w, said);
+	/* A newline that was read stands ahead of it. */
+	if (w.length >= taken || memcmp(end - w.length, text, w.length) != 0 ||
+	    end[-(ptrdiff_t)w.length - 1] != '\n')
+		abort();
+	return (w.length);
+}
+
+/*
+ * A report taken whole is the text that ends at the byte that ended it, but for the lines
+ * of what the program says.
+ */
 static void
 check_report(const smlm_slot_report_t *report, const uint8_t *end, size_t taken)
 {
@@ -297,12 +349,42 @@ static void
 fuzz_report(const uint8_t *bytes, size_t size)
 {
 	static smlm_slot_reader_t reader;
+	uint8_t *const own = malloc(size + 1);
+	size_t count = 0;
 
+	if (own == NULL)
+		abort();
 	smlm_slot_reader_begin(&reader);
-	for (size_t i = 0; i < size; i++)
-		if (smlm_slot_reader_take(&reader, bytes[i]) ==
-		    SMLM_SLOT_READING_WHOLE)
-			check_report(&reader.report, bytes + i + 1, i + 1);
+	for (size_t i = 0; i < size; i++) {
+		own[count++] = bytes[i];
+		switch (smlm_slot_reader_take(&reader, bytes[i])) {
+		case SMLM_SLOT_READING_WHOLE:
+			check_report(&reader.report, own + count, count);
+			break;
+		case SMLM_SLOT_READING_SAID:
+			count -= check_said(&reader.said, bytes + i + 1, i + 1);
+			break;
+		case SMLM_SLOT_READING_MORE:
+		case SMLM_SLOT_READING_BROKEN:
+		case SMLM_SLOT_READING_OTHER_FORMAT:
+			break;
+		}
+	}
+	free(own);
+}
+
+/* The same of the bytes with their lines' checks made right. */
+static void
+fuzz_checked(const uint8_t *bytes, size_t size)
+{
+	uint8_t *const checked = malloc(size + 1);
+
+	if (checked == NULL)
+		abort();
+	memcpy(checked, bytes, size);
+	repair_checked_lines(checked, size);
+	fuzz_report(checked, size);
+	free(checked);
 }
 
 void
@@ -317,8 +399,11 @@ smlm_fuzz_slot(const uint8_t *data, size_t size)
 	case SMLM_FUZZ_SLOT_IDENTITY:
 		fuzz_identity(data + 1, size - 1);
 		return;
-	default:
+	case SMLM_FUZZ_SLOT_REPORT:
 		fuzz_report(data + 1, size - 1);
+		return;
+	default:
+		fuzz_checked(data + 1, size - 1);
 	}
 }
 

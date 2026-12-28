@@ -20,6 +20,7 @@
 
 #include "board_lines.h"
 #include "fuzz_serial_board.h"
+#include "line_checks.h"
 #include "loader_line.h"
 #include "serial_desk.h"
 #include "unit.h"
@@ -315,7 +316,7 @@ test_leaves_beside_another(smlm_unit_t *unit)
 	/* Nor is one there whose loader has another name. */
 	lay();
 	desk.leaves = true;
-	desk.board.port.identity = "smlmicro 00000001 0.1.0 Other board\n";
+	desk.board.port.identity = "smlmicro 00000002 0.1.0 Other board\n";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
 	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
 	desk_clear();
@@ -350,8 +351,8 @@ lay_misheard(const char *identity, const char *which)
 static void
 test_misheard_name(smlm_unit_t *unit)
 {
-	static const char other[] = "smlmicro 00000001 0.1.0 Other board\n";
-	static const char cut[] = "smlmicro 00000001 0.1.0 Som board, rev 2\n";
+	static const char other[] = "smlmicro 00000002 0.1.0 Other board\n";
+	static const char cut[] = "smlmicro 00000002 0.1.0 Som board, rev 2\n";
 	static const char *const fitting[] = { "BOARD, rev", "cu.port0", "0-1.0",
 	    NULL };
 
@@ -661,6 +662,33 @@ test_forged_report(smlm_unit_t *unit)
 	desk.prints = "\n" BOARD_IDENTITY "none\nend\n";
 	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
 	SMLM_CHECK(unit, desk_holds(NULL, 0));
+	desk_clear();
+}
+
+/*
+ * A program that speaks, in the report and at once behind it: the program is loaded
+ * once and runs, and a line of its text, here one of a report's, says nothing.
+ */
+static void
+test_program_speaks(smlm_unit_t *unit)
+{
+	char report[] = "app running 00000000\n"
+	    "text 00000000 0000000000000000 00000000 =none\\nend\n"
+	    "text 00000000 0000000000000001 00000000 +app damaged\n"
+	    "count 00000000 0000000000000002\n";
+	char behind[] = "text 00000000 0000000000000002 00000000 =none\n"
+	    "count 00000000 0000000000000009\n";
+
+	repair_checked_lines((uint8_t *)report, strlen(report));
+	repair_checked_lines((uint8_t *)behind, strlen(behind));
+	lay();
+	desk.app = report;
+	desk.prints = behind;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK_EQ(unit, desk.loads, 1);
+	SMLM_CHECK(unit, ended_right(BOARD_RUNS, SMALL));
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
 	desk_clear();
 }
 
@@ -1093,8 +1121,8 @@ test_radio_cut(smlm_unit_t *unit)
 static void
 test_reader(smlm_unit_t *unit)
 {
-	static const char stream[] = "smlmicro 00000001 0.1 Half a line\n"
-	    "smlmicro 00000001 0.1 A board\n";
+	static const char stream[] = "smlmicro 00000002 0.1 Half a line\n"
+	    "smlmicro 00000002 0.1 A board\n";
 	board_lines_t lines;
 	board_said_t said;
 	int taken = 0;
@@ -1287,14 +1315,14 @@ test_watch_named(smlm_unit_t *unit)
 	/* The attached board, whose name has the part as well. */
 	lay();
 	desk.identity = desk.board.port.identity =
-	    "smlmicro 00000001 0.1.0 Bangle.js 2 alike\n";
+	    "smlmicro 00000002 0.1.0 Bangle.js 2 alike\n";
 	desk.which = "bangle";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
 	SMLM_CHECK(unit, says(RUNS));
 	desk_clear();
 	/* Another watch of SMLMicro's than the one that was asked for. */
 	desk_lay_watch(NULL, 0, 0);
-	desk.identity = "smlmicro 00000001 0.1.0 Some watch\n";
+	desk.identity = "smlmicro 00000002 0.1.0 Some watch\n";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
 	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
 	desk_clear();
@@ -1471,6 +1499,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_half_a_line),
 	SMLM_UNIT_CASE(test_forged_lines),
 	SMLM_UNIT_CASE(test_forged_report),
+	SMLM_UNIT_CASE(test_program_speaks),
 	SMLM_UNIT_CASE(test_failing_program),
 	SMLM_UNIT_CASE(test_unplugged_words),
 	SMLM_UNIT_CASE(test_no_answer),

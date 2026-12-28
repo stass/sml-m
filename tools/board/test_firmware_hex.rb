@@ -16,7 +16,7 @@ class TestFirmwareHex < Minitest::Test
     def loaded(range) = ("\0".b * range.size).tap { _1[AT, line.bytesize] = line.b }
   end
 
-  def named(build, board, release = "0.1") = FirmwareHex.named(build, Stand.new("smlmicro 00000001 #{release} #{board}\n\0"))
+  def named(build, board, release = "0.1") = FirmwareHex.named(build, Stand.new("smlmicro 00000002 #{release} #{board}\n\0"))
 
   def test_the_name
     assert_equal "smlmicro-0.1-microbit.hex", named("microbit_ready", "micro:bit-V2")

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* The checks of a loader's lines made right, for the fuzz targets that read them. */
+/* The checks of a console's lines made right, for the fuzz targets that read them. */
 
 #ifndef SMLM_LINE_CHECKS_H
 #define SMLM_LINE_CHECKS_H
@@ -18,5 +18,11 @@
  */
 void	repair_line(uint8_t *line, size_t count);
 void	repair_lines(uint8_t *bytes, size_t size);
+
+/*
+ * The same of the lines alone whose tag is that of one with a check, among those that a
+ * board says: a report's own have none.
+ */
+void	repair_checked_lines(uint8_t *bytes, size_t size);
 
 #endif /* !SMLM_LINE_CHECKS_H */

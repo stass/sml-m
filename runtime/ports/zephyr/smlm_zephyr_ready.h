@@ -114,12 +114,14 @@ uint32_t	smlm_zephyr_draw(void);
 /*
  * The console, whatever carries it to the computer.  start has it brought up, whose
  * failure is the firmware's.  opening counts how often a program on the computer opened
- * it, and is 0 while none has it open; a serial line does not see that, and counts one
- * opening at each interval of the report.  Each change rings the doorbell.  offer
+ * it, and is 0 while none has it open.  Each change rings the doorbell.  A serial line
+ * does not see an opening and counts one, at the start; there repeat_ms is the time from
+ * the end of a report to the next without a cause, and 0 elsewhere.  offer
  * takes up to count bytes for the opening that the caller goes by and gives how many:
  * none for one that is over.  The doorbell rings when there is room again.  A computer
  * that sets a console over USB to 1200 baud has the board open its loader.
  */
+extern const uint32_t	smlm_zephyr_usb_repeat_ms;
 void		smlm_zephyr_usb_start(void);
 uint32_t	smlm_zephyr_usb_opening(void);
 size_t		smlm_zephyr_usb_offer(uint32_t opening, const uint8_t *bytes,

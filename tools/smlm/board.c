@@ -505,6 +505,7 @@ read_reports(board_t *b, int64_t ends)
 			switch (board_take(b, &reader, bytes[i])) {
 			case SMLM_SLOT_READING_MORE:
 			case SMLM_SLOT_READING_BROKEN:
+			case SMLM_SLOT_READING_SAID:
 				break;
 			case SMLM_SLOT_READING_OTHER_FORMAT:
 				b->out->identity = reader.report.identity;
@@ -699,6 +700,7 @@ follow(board_t *b)
 			switch (board_take(b, &reader, bytes[i])) {
 			case SMLM_SLOT_READING_MORE:
 			case SMLM_SLOT_READING_BROKEN:
+			case SMLM_SLOT_READING_SAID:
 				continue;
 			case SMLM_SLOT_READING_OTHER_FORMAT:
 				o->identity = reader.report.identity;

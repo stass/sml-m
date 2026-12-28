@@ -107,7 +107,7 @@ engine_of(const smlm_config_t *config)
 	return (engine);
 }
 
-/* Writes what the console has room for, one report at most. */
+/* Writes what the console has room for. */
 static void
 say(uint64_t now)
 {

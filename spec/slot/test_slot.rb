@@ -15,6 +15,7 @@
 require "minitest/autorun"
 require "strata"
 require "zlib"
+require_relative "said_texts"
 
 class TestSlot < Minitest::Test
   DIR = __dir__
@@ -89,7 +90,7 @@ class TestSlot < Minitest::Test
     unread_with_state: [[["follow(from: :unfit, to: :close).", "follow(from: :unfit, to: :close).\nfollow(from: :unfit, to: :none)."]],
                         [[:unread_with_state, :none]]],
     line_unreached: [[["follow(from: :need, to: :holder).\n", ""]], [[:line_unreached, :holder]]],
-    identity_start_long: [[["f > 9.", "f > 0."]], [[:identity_start_long, 1]]],
+    identity_start_long: [[["f > 9.", "f > 0."]], [[:identity_start_long, 2]]],
     line_never_closes: [[["follow(from: :more, to: :close).\n", ""]], [[:line_never_closes, :more]]],
     opening_follows: [[["follow(from: :more, to: :close).", "follow(from: :more, to: :close).\nfollow(from: :none, to: :identity)."]],
                       [[:opening_follows, :none], *%i[identity none].map { [:repeat_unbounded, _1] }]],
@@ -424,10 +425,10 @@ class TestText < Minitest::Test
 
   # As in TestSlot: each rule's sample, and everything its edits break.
   SAMPLES = {
-    text_unchecked: [[["field_of(kind: :count, position: 1, name: :check, form: :word)", "field_of(kind: :count, position: 1, name: :sum, form: :word)"]],
-                     [[:text_unchecked, :count]]],
-    text_unnumbered: [[["field_of(kind: :count, position: 2, name: :number, form: :count)", "field_of(kind: :count, position: 2, name: :number, form: :word)"]],
-                      [[:text_unnumbered, :count]]],
+    text_unchecked: [[["field_of(kind: :bare_count, position: 1, name: :check, form: :word)", "field_of(kind: :bare_count, position: 1, name: :sum, form: :word)"]],
+                     [[:text_unchecked, :bare_count]]],
+    text_unnumbered: [[["field_of(kind: :bare_count, position: 2, name: :number, form: :long_word)", "field_of(kind: :bare_count, position: 2, name: :number, form: :word)"]],
+                      [[:text_unnumbered, :bare_count]]],
     text_line_not_the_room: [[["least: 1, most: 118", "least: 1, most: 117"]], [[:text_line_not_the_room, 158]]],
     plain_record_cut: [[["least: 1, most: 118", "least: 1, most: 100"]], [[:plain_record_cut, 99], [:text_line_not_the_room, 141]]],
     spelling_off_the_line: [[['"0123456789abcdef"', "\"0123456789abcde\u00e9\""]],
@@ -439,7 +440,7 @@ class TestText < Minitest::Test
                                   [[:request_byte_on_the_console, 10], [:request_byte_near_the_console, 42], [:request_byte_near_the_console, 74]]],
     request_byte_near_the_console: [[["request_byte(value: 149).", "request_byte(value: 21)."]],
                                     [[:request_byte_near_the_console, 53], [:request_byte_near_the_console, 85]]],
-    text_line_over_its_record: [[["form(name: :count, alphabet: :hex, least: 16, most: 16)", "form(name: :count, alphabet: :hex, least: 24, most: 24)"],
+    text_line_over_its_record: [[["form(name: :long_word, alphabet: :hex, least: 16, most: 16)", "form(name: :long_word, alphabet: :hex, least: 24, most: 24)"],
                                  ["least: 1, most: 118", "least: 1, most: 110"]], [[:text_line_over_its_record, 159]]],
     report_share_unstated: [[["repeated(kind: :text, bound: :report_texts).", "repeated(kind: :text, bound: :report_texts).\nrepeated(kind: :app, bound: :report_texts)."]],
                             [[:report_share_unstated, :app]]],
@@ -448,7 +449,7 @@ class TestText < Minitest::Test
   }.freeze
 
   # Faults of the order, of the cut and of a reader, and the cases that then
-  # differ. The texts are those of TEXTS.
+  # differ. The texts are those of said_texts.rb.
   CASE_FAULTS = {
     "a record cut within a character" =>
       [["n > b, cut_falls(text: t, wanted: b, at: e).", "n > b, cut_falls(text: t, wanted: b), e = b."],
@@ -461,7 +462,7 @@ class TestText < Minitest::Test
        %i[one_over starts_at_the_bound backslashes controls].map { [:shown_differs, _1] }],
     "a line of eight bytes more than its room" => [["a <= r, b <= w }", "a <= r, b <= w + 8 }"], %i[accents backslashes controls no_character].map { [:shown_differs, _1] }],
     "a report that says a fault first" =>
-      [["follow(from: :text, to: :count).\n", "follow(from: :text, to: :count).\nfollow(from: :faulted, to: :text).\n"],
+      [["follow(from: :text, to: :bare_count).\n", "follow(from: :text, to: :bare_count).\nfollow(from: :faulted, to: :text).\n"],
        [%i[whole_differs fault_above_the_text]]],
     "a reader that skips the check" =>
       [["heard(listener: l, at: i, sound: 1), i > 1.", "heard(listener: l, at: i), i > 1."],
@@ -473,51 +474,12 @@ class TestText < Minitest::Test
        [[:rest_believed, :begins_in_a_text], [:rest_believed, :begins_in_a_text_that_spells_a_text],
         [:words_differ, :begins_in_a_text_that_spells_a_text, 2], [:words_unexpected, :begins_in_a_text_that_spells_a_text, 1]]],
     "a reader that takes a count for a text" =>
-      [["number: n) if heard(listener: l, at: i, kind: :count,", "number: n + 1) if heard(listener: l, at: i, kind: :count,"],
+      [["number: n) if heard(listener: l, at: i, kind: :bare_count,", "number: n + 1) if heard(listener: l, at: i, kind: :bare_count,"],
        [*%i[changed_on_the_wire cut_by_an_opening damaged_count refused_as_the_last].map { [:text_unaccounted, _1] },
         [:words_unexpected, :from_the_start, 5]]],
     "a reader that forgets what it missed of a new start" =>
       [["lost: n, again: 1)", "lost: n - n, again: 1)"], [[:words_differ, :started_again_and_missed, 4]]]
   }.freeze
-
-  # The texts whose cut the specification decides: the text, the bytes of it that
-  # a record and a line show, and the mark.
-  TEXTS = {
-    empty: ["", 0, 0, :whole],
-    at_the_bound: ["a" * 100, 100, 100, :whole],
-    one_over: ["a" * 101, 100, 100, :cut],
-    two_at_99: ["#{"a" * 99}\u00b0", 99, 99, :cut],
-    starts_at_the_bound: ["#{"a" * 100}\u00b0", 100, 100, :cut],
-    three_at_98: ["#{"a" * 98}\u20ac and more", 98, 98, :cut],
-    four_at_97: ["#{"a" * 97}\u{1f600}", 97, 97, :cut],
-    ends_at_the_bound: ["#{"a" * 98}\u00b0", 100, 100, :whole],
-    newlines: ["\n" * 58, 58, 58, :whole],
-    controls: ["\e" * 30, 30, 29, :cut],
-    accents: ["\u00b0" * 50, 100, 28, :cut],
-    backslashes: ["\\" * 100, 100, 58, :cut],
-    # No characters: neither cut looks further back than three bytes.
-    no_character: ["\x80" * 120, 97, 26, :cut],
-    four_that_begin_none: ["#{"a" * 97}#{"\x80" * 4}", 97, 97, :cut],
-    ends_in_none: ["#{"a" * 99}\x80\x80", 98, 98, :cut]
-  }.freeze
-
-  # A byte as the line spells it, written apart from the rules.
-  def spell(byte)
-    return "\\n" if byte == 10
-    return "\\\\" if byte == 92
-
-    byte.between?(32, 126) ? byte.chr : format("\\x%02x", byte)
-  end
-
-  def text_rows
-    TEXTS.map do |id, (text, record, line, mark)|
-      rows = text.bytes.each_with_index.map do |byte, at|
-        "said_byte(text: :#{id}, at: #{at}, begins: #{byte.between?(0x80, 0xbf) ? 0 : 1}, spelled: #{spell(byte).size})."
-      end
-      ["said_text(id: :#{id}, bytes: #{text.bytesize}).", *rows,
-       "expected_line(text: :#{id}, record: #{record}, line: #{line}, mark: :#{mark})."].join("\n")
-    end.join("\n")
-  end
 
   def program(edits = [])
     text = edits.reduce(TEXT) do |rules, (from, to)|
@@ -528,7 +490,7 @@ class TestText < Minitest::Test
     Strata.program(files: FILES, text:, name: "text.dl")
   end
 
-  def cases(edits = []) = program(edits).database(files: CASES).with(text: text_rows, name: "texts")
+  def cases(edits = []) = program(edits).database(files: CASES).with(text: SaidTexts.rows, name: "texts")
 
   def findings(database)
     database.check.findings.map do |finding|
@@ -567,16 +529,16 @@ class TestText < Minitest::Test
   def test_every_pair_is_used
     whole = model.rows(:report, whole: 1).map(&:id)
     used = whole.flat_map { |id| model.rows(:said, report: id).sort_by(&:at).map(&:kind).each_cons(2).to_a }
-    pairs = model.rows(:follow).map { [_1.from, _1.to] }.select { _1.intersect?(%i[text count]) }
+    pairs = model.rows(:follow).map { [_1.from, _1.to] }.select { _1.intersect?(%i[text bare_count]) }
     assert_empty pairs - used
   end
 
   # Every byte has the spelling written here, all of them are printable, and a
   # line is read back as the bytes that it was made of.
   def test_spellings
-    assert_equal (0..255).map { spell(_1) }, model.rows(:spelling).sort_by(&:value).map(&:text)
+    assert_equal (0..255).map { SaidTexts.spell(_1) }, model.rows(:spelling).sort_by(&:value).map(&:text)
     bytes = (0..255).to_a.reverse
-    text = bytes.map { spell(_1) }.join
+    text = bytes.map { SaidTexts.spell(_1) }.join
     assert_match(/\A[ -~]*\z/, text)
     read = text.scan(/\\n|\\\\|\\x\h\h|[^\\]/).map { |s| s == "\\n" ? 10 : s == "\\\\" ? 92 : s.start_with?("\\x") ? s[2..].hex : s.ord }
     assert_equal bytes, read
@@ -584,7 +546,7 @@ class TestText < Minitest::Test
 
   # The longest lines, spelled out from their fields.
   def test_longest_lines
-    { text: ["text", "0123456789abcdef", "00000001", "+#{"a" * 117}"], count: ["count", "0123456789abcdef"] }.each do |kind, (tag, *fields)|
+    { text: ["text", "0123456789abcdef", "00000001", "+#{"a" * 117}"], bare_count: ["count", "0123456789abcdef"] }.each do |kind, (tag, *fields)|
       line = [tag, format("%08x", Zlib.crc32([tag, *fields].join(" "))), *fields].join(" ")
       assert_equal model.fetch(:longest, kind:).bytes, "#{line}\n".bytesize, kind
     end
@@ -595,17 +557,17 @@ class TestText < Minitest::Test
   # full queue of texts that are all escapes.
   def test_figures
     assert_equal 42, model.fetch(:constant, name: :report_texts).value
-    once = %i[present app count more silent started advertises connected outstanding close].sum { model.fetch(:longest, kind: _1).bytes }
+    once = %i[present app bare_count more silent started advertises connected outstanding close].sum { model.fetch(:longest, kind: _1).bytes }
     process = %i[process faulted].sum { model.fetch(:longest, kind: _1).bytes } + (4 * model.fetch(:longest, kind: :caller).bytes)
     assert_equal 1 + 132 + once + (64 * process) + (4 * 512), model.rows(:longest_report).first.bytes
     assert_equal [[:nrf52833, 1236], [:nrf52840, 1236], [:nrf54l15, 143]], model.rows(:report_wire).map { [_1.chip, _1.ms] }.sort
-    assert_equal [[24, 25]], model.rows(:request_bytes).map { [_1.line, _1.room] }
+    assert_equal({ request_byte: 149, request_line_bytes: 25 }, model.rows(:loader_bound).to_h { [_1.name, _1.value] })
   end
 end
 
 class TestRam < Minitest::Test
   DIR = __dir__
-  FILES = %w[slot.dl loader.dl].map { File.join(DIR, _1) }.freeze
+  FILES = %w[../isa/program_text.dl slot.dl loader.dl text.dl].map { File.join(DIR, _1) }.freeze
   RULES = %w[console_service.dl ram.dl].map { File.read(File.join(DIR, _1)) }.join.freeze
   CASES = [File.join(DIR, "cases", "ram_arrivals.dl")].freeze
 

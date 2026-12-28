@@ -62,7 +62,7 @@ enum {
 	PATTERN = 0xA5,
 };
 
-#define	IDENTITY	"smlmicro 00000001 0.1 ESP32-S3 in QEMU\n"
+#define	IDENTITY	"smlmicro 00000002 0.1 ESP32-S3 in QEMU\n"
 
 /* What happens at the command whose turn it is. */
 typedef enum cut {

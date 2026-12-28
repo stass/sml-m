@@ -21,6 +21,7 @@
 require "digest"
 require "optparse"
 require_relative "app_slot"
+require_relative "program_text"
 require_relative "rp2040"
 
 module Rp2040Ready
@@ -94,8 +95,8 @@ module Rp2040Ready
       console&.close
     end
 
-    # The lines of the first whole report, or what came until the time was up. A
-    # report starts at an identity line, whatever stood before it.
+    # The firmware's own lines of the first whole report, or of what came until the time
+    # was up. A report starts at an identity line, whatever stood before it.
     def read_report(console)
       ends = @clock.call + REPORT_SECONDS
       text = +""
@@ -106,7 +107,7 @@ module Rp2040Ready
       end
       lines = (report || text).lines(chomp: true)
       lines.each { @transcript.say "board: #{TargetText.new(_1)}" }
-      lines
+      ProgramText.split(lines).first
     end
 
     def returned(way, failure)
@@ -137,7 +138,7 @@ module Rp2040Ready
 
   def match?(want, lines) = want.size == lines.size && want.zip(lines).all? { |line, said| line === said }
 
-  IDENTITY = /\Asmlmicro 00000001 \S+ KB2040\z/
+  IDENTITY = /\Asmlmicro 00000002 \S+ KB2040\z/
 
   def present(image) = "present #{Digest::SHA256.hexdigest(image)}"
   def both(*checks) = ->(lines, witness) { checks.filter_map { _1.call(lines, witness) }.first }

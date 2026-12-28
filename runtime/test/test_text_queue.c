@@ -15,8 +15,7 @@
 
 #include "container.h"
 #include "load.h"
-#include "smlm_image.h"
-#include "timed_programs.h"
+#include "speaking_programs.h"
 
 static uint32_t copied;
 
@@ -37,58 +36,9 @@ smlm_timers_work_t smlm_timers_work;
 #endif
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
-#define	SHOWN		SMLM_TEXT_SHOWN_BYTES
-#define	KEPT		SMLM_ISA_TEXT_KEPT_BYTES
-#define	LEAST_RING	SMLM_IMAGE_LEAST_TEXT_RING_BYTES
-#define	MOST_RING	SMLM_IMAGE_GREATEST_TEXT_RING_BYTES
-
-/* A program's frame: its strings from slot 0 on, three slots each. */
-#define	SLOTS		20u
-#define	STRING(n)	(3 * (n))
-#define	VIA		18u
-/* Of the view that a program says from. */
-#define	VIEW		15u
 
 static const smlm_app_id_t app = { .number = 1 };
 static const uint32_t grants[] = { GRANT, 1, 7, 64 };
-
-/* Byte i of the text that the programs say parts of: printable, none like its
- * neighbors. */
-static uint8_t
-letter(uint32_t i)
-{
-	return ((uint8_t)('!' + i * 7 % 90));
-}
-
-static void
-speaker(program_t *p)
-{
-	function(p, SLOTS, WORD, 32);
-	p->classes[p->class_count - 1].stack_bytes = SLOTS * 4;
-	p->classes[p->class_count - 1].heap_space_bytes = 1024;
-	if (p->text_ring_bytes == 0)
-		p->text_ring_bytes = MOST_RING;
-}
-
-static void
-letters_in(program_t *p, uint32_t a, uint32_t bytes)
-{
-	uint8_t text[2 * SHOWN];
-
-	for (uint32_t i = 0; i < bytes; i++)
-		text[i] = letter(i);
-	text_in(p, a, VIA, text, bytes);
-}
-
-/* Says the bits bits from offset of the string at slot 0. */
-static void
-say_part(program_t *p, uint32_t offset, uint32_t bits)
-{
-	smlm_op_mov(&p->code, VIEW, 0);
-	figure_in(p, VIEW + 1, offset);
-	figure_in(p, VIEW + 2, bits);
-	smlm_op_log(&p->code, VIEW);
-}
 
 static uint8_t
 byte_of(const smlm_text_item_t *item, uint32_t i)
@@ -636,15 +586,6 @@ test_silent(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, demand_of(unit, &p, &speaking), SMLM_OK);
 		SMLM_CHECK(unit, speaking - silent == rings[i] + words);
 	}
-}
-
-/* Waits until the clock has gone past us microseconds from now. */
-static void
-wait_past(program_t *p, uint64_t us)
-{
-	pair_in(p, STRING(2), us);
-	smlm_op_due(&p->code, STRING(2), STRING(2));
-	smlm_op_sleep(&p->code, STRING(2));
 }
 
 /*

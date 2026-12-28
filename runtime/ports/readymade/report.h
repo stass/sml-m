@@ -7,9 +7,11 @@
 /*
  * What the ready-made firmware says on its console, for any board: a report of
  * the slot, the program and its processes, in the lines of the slot's format, at
- * each opening of the console and when what it states has changed.  The report
- * holds the firmware's own words and numbers and no text of an image.  It is
- * handed out piece by piece as the console has room, so the firmware never
+ * each opening of the console and when what it states has changed; and what the
+ * program says, each record in a line of its own, in a report and between two.  The
+ * report's own lines hold the firmware's words and numbers and no text of an image, and
+ * the text of a record is escaped, so that no byte of it is a control or ends a line.
+ * All of it is handed out piece by piece as the console has room, so the firmware never
  * waits for a reader.  Freestanding, with no static state.
  */
 
@@ -87,9 +89,9 @@ struct smlm_ready_process {
  * sum of the restarts and the faults of all.  Neither count ever falls, so the
  * sum is the same only while each of them is.
  */
-typedef struct smlm_ready_told smlm_ready_told_t;
+typedef struct smlm_ready_reported smlm_ready_reported_t;
 
-struct smlm_ready_told {
+struct smlm_ready_reported {
 	uint64_t		counts;
 	uint8_t			ways[SMLM_SLOT_REPORT_PROCESSES];
 };
@@ -104,8 +106,12 @@ struct smlm_ready_told {
  * While telling, last is the kind of the report's last line, index how many
  * processes or entries of the board's table are behind it and names how many of
  * those were named; process the last of the processes and callers how many of
- * its callers were said; and line has the bytes, from sent to length, that the
- * console has not taken.
+ * its callers were said.  line has the bytes, from sent to length, that the
+ * console has not taken; while it is one of what the program says, told is the count of
+ * the texts that its reader is told of by it, or 0 once the engine knows.  told has the
+ * room of process: the texts of a report end before its first process begins.
+ * ended is when the last report ended.  From then on pause passes before a report of a
+ * change, and repeat, unless it is 0, before one without a cause; in ticks.
  */
 typedef struct smlm_ready_report smlm_ready_report_t;
 
@@ -113,10 +119,11 @@ struct smlm_ready_report {
 	const char		*identity;
 	const smlm_kind_t	*kinds;
 	const smlm_board_t	*board;
-	const smlm_engine_t	*engine;
+	smlm_engine_t		*engine;
 	smlm_ready_look_at_radio_t *look_at_radio;
-	uint64_t		 again;		/* no report of a change before */
-	uint64_t		 pause;		/* ticks between two of them */
+	uint64_t		 ended;
+	uint32_t		 pause;
+	uint32_t		 repeat;
 	uint32_t		 opening;
 	smlm_ready_withheld_t	 withheld;
 	bool			 telling;
@@ -128,19 +135,21 @@ struct smlm_ready_report {
 	uint32_t		 length;
 	char			 line[SMLM_SLOT_ANSWER_LINE_BYTES];
 	smlm_ready_state_t	 state;
-	smlm_ready_process_t	 process;
-	smlm_ready_told_t	 told;
+	union {
+		smlm_ready_process_t	 process;
+		uint64_t		 told;
+	};
+	smlm_ready_reported_t	 reported;
 };
 
 /*
  * Prepares the reports of a firmware that found start and, for a whole image,
- * got err for it from the engine; pause is a stretch of the clock between two
- * reports of a change.
+ * got err for it from the engine; pause is the stretch of the clock, in ticks, from a
+ * report's end to one of a change.
  */
 void	smlm_ready_report_begin(smlm_ready_report_t *r, const char *identity,
-    const smlm_config_t *config, uint64_t pause,
-    const smlm_ready_start_t *start, const smlm_engine_t *engine,
-    smlm_err err);
+    const smlm_config_t *config, uint32_t pause,
+    const smlm_ready_start_t *start, smlm_engine_t *engine, smlm_err err);
 
 /* Has the reports of a start without a program say why; between begin and the first. */
 void	smlm_ready_report_withheld(smlm_ready_report_t *r,
@@ -151,10 +160,17 @@ void	smlm_ready_report_radio(smlm_ready_report_t *r,
 	    smlm_ready_look_at_radio_t *look);
 
 /*
+ * Has a report go out so many ticks, more than the pause, after the end of the last
+ * without a cause, or none with 0: for a console that tells nothing of its openings.
+ */
+void	smlm_ready_report_repeat(smlm_ready_report_t *r, uint32_t ticks);
+
+/*
  * The bytes to write now, and in *count how many, or null for none: at the time
  * now, with the console open for the opening-th time, or closed with opening 0.
  * The caller tells how many of them the console took, and asks again while it
- * took them all; with one time given, that ends with the report.
+ * took them all; with one time given and the engine at rest, that ends with one report
+ * and what the program had said.
  */
 const char	*smlm_ready_report_next(smlm_ready_report_t *r, uint64_t now,
     uint32_t opening, size_t *count);
