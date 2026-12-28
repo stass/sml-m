@@ -60,7 +60,7 @@ M0 in progress (repo + skeletons). Today:
   on a computer refuses it (`need_kind_unknown`): no host has the bus. End policy `finish`. A turn that does not end = failure of the
   firmware -> the port's feed forces the reset. Open owner
   q: `spi_parts_unverified`.
-* Timed pulses (design 43, plan W3; the entry `PULSES` on every RP2040 + RP2350 board, the micro:bit, the Dongle + the nRF54L15-PDK; library `hcsr04`): kind `Pulse.line`
+* Timed pulses (design 43, plan W3; the entry `PULSES` on every RP2040 + RP2350 board, the micro:bit, the Dongle + the nRF54L15-PDK; libraries `hcsr04`, `dht22`, `dht11`): kind `Pulse.line`
   (`basis/kinds/pulse.toml`; without `trigger` a line pulses its own pad, one wire) over the
   bus unit as built. `Pulse.exchange (line, pulse, count)` = a call: one pulse of
   `pulse` us (<= 65,531), then up to `count` (<= 84) times back; `Pulse.answer` = a
@@ -88,7 +88,11 @@ M0 in progress (repo + skeletons). Today:
   pads = entries behind all others (`add_pads`), whatever pins the project file names. `hcsr04`: every
   outcome's distance = `device_apps/library_hcsr04.sml`, its seeds + the 60 ms in front of each pulse
   (`rests_before?`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
-  page `docs/language/distance.md` (3.3 V wiring only, what no sheet states).
+  page `docs/language/distance.md` (3.3 V wiring only, what no sheet states). `dht22` + `dht11` stand on `dht` (one decoder: windows,
+  40 bits, sum, the waits): windows + lengths = `library_dht.sml`, no device; values, ranges, errors = `library_dht22.sml`, `library_dht11.sml`
+  over `runner_pulse.c`'s `dht22_answers`, `dht11_answers` (pulse >= 1 ms, >= 18 ms; append, `one_wire.sml` counts the first seven);
+  seeds = `an_answer_on_one_wire_is_read` in `libraries.rb`; `examples/climate`; page `docs/language/climate.md` (nRF54L15-PDK = 1.8 V as
+  delivered: set to 3.3 V before a part at 3.3 V).
   RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
   RP2350: `SMLM_CHIP_RECORDER_*`), never the color LEDs' PIO0. The recorder = `rp2/recorder.c`, the unit's driver as
   `spi.c` is (row macros `SMLM_RP2_RECORDER_*` in `recorder.h`; chip under it =

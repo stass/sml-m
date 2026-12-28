@@ -371,6 +371,20 @@ end
 desk.holds("sonar", &says_distances)
 desk.caught("an echo under way believed", "sonar", library: { "hcsr04" => { "wait = 0w0 orelse " => "" } }, &says_distances)
 
+# The readings of the runners' DHT22 (runner_pulse.c), which the program says every five seconds.
+says_climate = lambda do |acts|
+  said = acts.said
+  wrong = "the reading did not check"
+  expected = ["35 C, 65 %", "no sensor answers", wrong, wrong, wrong, "35 C, 65 %", wrong, "26 C, 65 %", wrong,
+              "~10 C, 65 %", "80 C, 100 %"]
+  paces = said.each_cons(2).map { |(from, _), (to, _)| to - from }
+  if said.map(&:last).first(expected.size) != expected then "it says #{said.first(expected.size)}"
+  elsif paces.any? { |pace| !pace.between?(5000, 5080) } then "it speaks at a pace of #{paces.uniq}"
+  end
+end
+desk.holds("climate", &says_climate)
+desk.caught("a sum that is not held to the bits", "climate", library: { "dht" => { "= sum\n" => "= sum orelse true\n" } }, &says_climate)
+
 # The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze
 

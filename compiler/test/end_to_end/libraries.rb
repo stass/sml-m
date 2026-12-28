@@ -4,8 +4,9 @@
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
 # those that read a part on an I2C bus, registers and mpu6050, or on a line of pulses,
-# hcsr04, built and run by the runners of RUNNERS (runtime/test/app_runner.c), which
-# print each wave that an output is given, the end that it goes to, and what a part is sent:
+# hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
+# (runtime/test/app_runner.c), which print each wave that an output is given, the end
+# that it goes to, and what a part is sent:
 #
 #   - the servo and the robot of EXAMPLES follow the knob and the sensor;
 #   - each call of a servo, a motor and a robot sets the waves that its sentence
@@ -18,7 +19,9 @@
 #     which hold each answer to what it should be, return; and a reading of more bytes than a part
 #     has room for ends the process at the library's line;
 #   - the program of PROGRAMS that measures distances returns, and each pulse of the
-#     library stands behind the pause that the part asks for.
+#     library stands behind the pause that the part asks for;
+#   - the programs of PROGRAMS that read a sensor's answer on one wire, from replies of their
+#     own and from the runners' DHT22 and DHT11, return.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -256,6 +259,60 @@ class ShippedLibraries
     end
   end
 
+  # Each fault leaves an answer that the program finds wrong, or a wait without end.  The
+  # program of dht has no device to call, and shows by its own fault that it found one.
+  def an_answer_on_one_wire_is_read
+    { "dht" => { "dht" => {
+        "a 0 as long as the least 1" => ["(high, 22, 30)", "(high, 22, 58)"],
+        "a 1 as short as the greatest 0" => ["(high, 68, 75)", "(high, 40, 75)"],
+        "a 0 of any shorter length" => ["(high, 22, 30)", "(high, 0, 30)"],
+        "a 1 of any greater length" => ["(high, 68, 75)", "(high, 68, 1000)"],
+        "a time held to the sheets with no room for the recorder" => ["val slack = 10\n", "val slack = 3\n"],
+        "the pulse unchecked" => ["within (own, pulse, pulse + longer) andalso", "true andalso"],
+        "the pulse alone unchecked" => ["if within (own, pulse, pulse + longer)\n", "if true\n"],
+        "the wait unchecked" => ["andalso within (wait, 10, 200)", ""],
+        "the answer's low unchecked" => ["andalso within (low, 75, 88)", ""],
+        "the answer's high unchecked" => ["andalso within (high, 75, 92)", ""],
+        "the low of a bit unchecked" => ["(within (low, 48, 58), bit high)", "(true, bit high)"],
+        "the sum unchecked" => ["= sum\n", "= sum orelse true\n"],
+        "a reply that is cut taken for a whole one" => ["if left = 0 then checked", "if true then checked"],
+        "the pulse alone taken for a wrong answer" => ["then Err NoAnswer\n", "then Err Unexpected\n"] } },
+      "dht22" => {
+        "dht" => {
+          "one time less asked for" => ["4 + 2 * bits ", "3 + 2 * bits "],
+          "an outcome that stays" => ["ignore (Pulse.answer (line, fn _ => ()))", "()"],
+          "a busy line given up" => ["; send (line, pulse) )", "; () )"],
+          "no answer yet taken for a wrong one" => ["Empty => (pause (); finish (line, take))", "Empty => Err Unexpected"],
+          "lost times waited for" => ["Lost => Err Unexpected", "Lost => finish (line, take)"] },
+        "dht22" => {
+          "a pulse shorter than the sensor's least" => ["val pulse = 2000 ", "val pulse = 900 "],
+          "the sign unchecked" => ["if temperature >= sign then sign - temperature else temperature", "temperature"],
+          "the humidity's far end unchecked" => ["humidity > 1000 orelse ", ""],
+          "the temperature's near end unchecked" => ["degrees < ~400 orelse ", ""],
+          "the temperature's far end unchecked" => ["orelse degrees > 800 ", ""],
+          "whole degrees for tenths" => ["val tenth = 100 ", "val tenth = 1000 "] } },
+      "dht11" => { "dht11" => {
+        "a pulse shorter than the sensor's least" => ["val pulse = 20000 ", "val pulse = 17000 "],
+        "the sign unchecked" => ["if last >= 128 then ~size else size", "size"],
+        "the tenths left out" => [" + tenths * 100", ""],
+        "the second byte unchecked" => ["humidity mod 256 <> 0 orelse ", ""],
+        "ten tenths taken" => ["tenths > 9 orelse ", ""],
+        "the humidity's near end unchecked" => ["percents < 5 orelse ", ""],
+        "the humidity's far end unchecked" => ["orelse percents > 100", ""],
+        "the temperature's near end unchecked" => ["degrees < ~20000 orelse ", ""],
+        "the temperature's far end unchecked" => ["orelse degrees > 60000", ""] } } }.each do |name, libraries|
+      source = File.join(@programs, "library_#{name}")
+      returns = ->(acts) { acts.ending == ["returned"] }
+      acted = name == "dht" ? /\A0 0 faulted unreachable\z/ : / called /
+      holds("the answer that #{name} reads", acts_of(source), &returns)
+      libraries.each do |library, changes|
+        changes.each do |what, change|
+          caught("#{what}, in #{name}", acts_of(source, libraries: { library => [change] }), acted:, &returns)
+        end
+      end
+    end
+  end
+
   def a_reading_past_the_room_ends_the_process
     source = File.join(@programs, "library_registers")
     # Nothing goes before the reading, so no other fault can end the process.
@@ -299,9 +356,10 @@ class ShippedLibraries
     wrong(what, "it does not hold: #{acts.lines.last(3).inspect}, stops at #{acts.stops}") unless yield(acts)
   end
 
-  # A run with a seeded fault goes on to act, and not as it should.
-  def caught(what, acts)
-    return wrong(what, "it did nothing") if acts.lines.none? { _1.match?(/ (called|opened) /) }
+  # A run with a seeded fault goes on to act, which a line of the form ACTED shows, and not
+  # as it should.
+  def caught(what, acts, acted: / (called|opened) /)
+    return wrong(what, "it did nothing") if acts.lines.none? { _1.match?(acted) }
 
     wrong(what, "it is not found out") if yield(acts)
   end
@@ -335,7 +393,7 @@ class ShippedLibraries
     said, status = Open3.capture2e(@smlmc, "build", "--debug", "--listing", listing, toml, sml, image, stdin_data: "")
     raise "#{source}: #{said}" unless status.success? && said.empty?
 
-    fields = File.read(toml)[/^\[devices\]\n(.*?)(?=^\[|\z)/m, 1].scan(/^(\w+) =/).flatten.sort
+    fields = File.read(toml)[/^\[devices\]\n(.*?)(?=^\[|\z)/m, 1].to_s.scan(/^(\w+) =/).flatten.sort
     Acts.new(run(runner, image), File.read(listing), fields)
   end
 
@@ -367,5 +425,6 @@ checked.registers_are_read_and_written
 checked.a_motion_sensor_is_read
 checked.a_reading_past_the_room_ends_the_process
 checked.a_distance_is_measured
+checked.an_answer_on_one_wire_is_read
 puts "libraries.rb: the libraries that set outputs or read a part hold" if checked.failures.zero?
 exit(checked.failures.zero? ? 0 : 1)

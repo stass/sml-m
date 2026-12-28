@@ -12,11 +12,13 @@
  * echo rose and the echo, both in microseconds, or only the first, or neither, or
  * that the times were lost.
  *
- * At a line that states no trigger the part shares the line's one wire, as a DHT22
- * does.  A reply begins with the pulse, or with a time of 0 for none, which leaves the
- * part silent.  Its outcomes for a pulse are a whole answer of 40 bits, no answer, one
+ * At a line that states no trigger the part shares the line's one wire: a DHT22 for a
+ * pulse of one thousandth of a second or more, and a DHT11 for one of 18.  A reply
+ * begins with the pulse, or with a time of 0 for none, and a shorter pulse leaves the
+ * part silent.  The DHT22's first outcomes are a whole answer of 40 bits, no answer, one
  * that comes late and that the turn's end cuts, a wire that it holds low from its answer
- * on, one that it holds low for good, a whole answer again and lost times.
+ * on, one that it holds low for good, a whole answer again and lost times; those behind
+ * them, and the DHT11's, are readings that a library takes or refuses.
  *
  * All of it is made up, and nothing here was read from a real part.
  *

@@ -44,8 +44,8 @@ What is not there yet:
   repository;
 - serial lines on any board without an RP2040 or an RP2350, SPI on any but the
   Pico, the Pico 2, the KB2040 and the Feather RP2040 DVI, and I2C on any without
-  either chip but the micro:bit V2; and timed pulses, as a distance sensor's, on any
-  without either chip but the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK;
+  either chip but the micro:bit V2; and timed pulses, as those of a sensor of distance or
+  humidity, on any without either chip but the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK;
 - printing, files, storage and networks for programs;
 - a command that loads your own program onto the Alif board;
 - low-power sleep modes;
@@ -294,7 +294,8 @@ The program stays on the board and starts again whenever the board has power.
   [reading a button](docs/language/buttons.md),
   [playing a tune](docs/language/tones.md),
   [reading a voltage](docs/language/analog.md),
-  [measuring a distance](docs/language/distance.md) on an RP2040 or RP2350,
+  [measuring a distance](docs/language/distance.md),
+  [measuring temperature and humidity](docs/language/climate.md),
   [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),
   [saying a line of text](docs/language/log.md), which `smlm run` shows as it comes,

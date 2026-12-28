@@ -5,6 +5,7 @@
    send, what each look-up found, and each process's return or fault.
 
      app_differential RUNNERS_DIR APPS_DIR DEVICE_APPS_DIR NOTE WALKTHROUGH WORK_DIR CONVERTER_DIR SONAR_DIR
+                      CLIMATE_DIR
 
    The apps of APPS_DIR (runtime/test/apps/), each a source and its manifest, are among
    them, and those of DEVICE_APPS_DIR (runtime/test/device_apps/), which take a device:
@@ -12,12 +13,13 @@
    each app of APPS_DIR, has none. So are the programs that NOTE, a note for
    programmers, shows (App_programs.of_note), and those of WALKTHROUGH that start
    processes (App_programs.of_walkthrough), and the programs of CONVERTER_DIR
-   (examples/dial/) and SONAR_DIR (examples/sonar/), which never return: the host stops
-   them. A program runs under each dispatch strategy, with a collection at every
-   collection point, in large and small grants and in single steps, and built with
-   choices of the compiler off. The schedules differ, so what does not depend on one is
-   compared between the runs as well. Then each runner with a seeded fault must be
-   caught. Prints one line per failure and exits 1 if there was any. *)
+   (examples/dial/), SONAR_DIR (examples/sonar/) and CLIMATE_DIR (examples/climate/),
+   which never return: the host stops them. A program runs under each dispatch strategy,
+   with a collection at every collection point, in large and small grants and in single
+   steps, and built with choices of the compiler off. The schedules differ, so what does
+   not depend on one is compared between the runs as well. Then each runner with a
+   seeded fault must be caught. Prints one line per failure and exits 1 if there was
+   any. *)
 
 exception Failed of string
 
@@ -1049,9 +1051,11 @@ let () =
   let directories = [ Sys.argv.(2); Sys.argv.(3) ] and walkthrough = Sys.argv.(5) in
   let work_dir = Sys.argv.(6) in
   (* Each with the moment at which it is stopped and an act that some run has: the LED
-     set to the reply of 1023, and a reply that is no distance. *)
+     set to the reply of 1023, a reply that is no distance, and the reading behind each
+     thing that a wire can do. *)
   let asking =
-    [ (Sys.argv.(7), 200, "with (1023000 1023000)"); (Sys.argv.(8), 2000, "says \"nothing in range\"") ]
+    [ (Sys.argv.(7), 200, "with (1023000 1023000)"); (Sys.argv.(8), 2000, "says \"nothing in range\"");
+      (Sys.argv.(9), 42000, "says \"26 C, 65 %\"") ]
   in
   let failures = ref 0 in
   let failed name text =
