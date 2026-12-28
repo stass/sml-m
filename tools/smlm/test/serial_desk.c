@@ -863,7 +863,7 @@ fares(void *context, const board_program_t *program,
 	(void)context;
 	if (f == NULL)
 		return;
-	board_say_fares(f, program, was, report);
+	board_say_faults(f, program, was, report);
 	words_close(f, desk.said, sizeof(desk.said));
 }
 

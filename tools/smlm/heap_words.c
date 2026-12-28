@@ -55,48 +55,6 @@ heap_say_bytes(FILE *to, uint32_t bytes)
 		fprintf(to, "%" PRIu32 " KB", bytes / KB);
 }
 
-/*
- * The processes that share, as the start of a sentence.  A class may have more
- * slots than processes that run at a time, so a count is a bound.
- */
-static void
-say_who(FILE *to, const shared_heap_t *heap)
-{
-	if (heap->processes == 1)
-		fputs("Your program", to);
-	else if (heap->sharing == heap->processes)
-		fprintf(to, "Each of your program's processes (at most %" PRIu32
-		    ")", heap->processes);
-	else if (heap->sharing == 1)
-		fputs("The process that states no heap_space_bytes", to);
-	else
-		fprintf(to, "Each process that states no heap_space_bytes (at "
-		    "most %" PRIu32 ")", heap->sharing);
-}
-
-/* Whether a person reads the same of both. */
-static bool
-reads_the_same(uint32_t a, uint32_t b)
-{
-	return (a == b || (a >= KB && b >= KB && a / KB == b / KB));
-}
-
-void
-heap_say_given(FILE *to, const shared_heap_t *heap, uint32_t given_bytes)
-{
-	const bool one = heap->sharing == 1;
-
-	if (reads_the_same(given_bytes, heap->usual_bytes))
-		return;
-	say_who(to, heap);
-	fputs(" usually gets ", to);
-	heap_say_bytes(to, heap->usual_bytes);
-	fputs(" for its data, and this board has ", to);
-	heap_say_bytes(to, given_bytes);
-	fprintf(to, " for %s. If %s ever needs more, it stops: then make it keep "
-	    "less at once.\n", one ? "it" : "each", one ? "it" : "one");
-}
-
 void
 heap_say_unfit(FILE *to, const shared_heap_t *heap)
 {

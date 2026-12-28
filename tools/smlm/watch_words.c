@@ -78,7 +78,7 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 	switch (o->end) {
 	case BOARD_RUNS:
 		board_say_running(to, &o->program);
-		board_say_given(to, &o->program, &o->was, &o->report);
+		board_say_faults(to, &o->program, &o->was, &o->report);
 		say_radio(to, o);
 		return (true);
 	case BOARD_LEFT:

@@ -101,15 +101,6 @@ board_say_running(FILE *to, const board_program_t *program)
 		    "running.\n", to);
 }
 
-void
-board_say_given(FILE *to, const board_program_t *program,
-    const smlm_slot_report_t *was, const smlm_slot_report_t *report)
-{
-	if (was->load == 0)
-		heap_say_given(to, &program->faults.heap,
-		    report->given_heap_bytes);
-}
-
 /* ---- what it says ----------------------------------------------------------- */
 
 void
@@ -201,14 +192,6 @@ board_say_faults(FILE *to, const board_program_t *program,
 		if (kept != 0 && fresh != 0)
 			say_fault(to, program, p, report->given_heap_bytes);
 	}
-}
-
-void
-board_say_fares(FILE *to, const board_program_t *program,
-    const smlm_slot_report_t *was, const smlm_slot_report_t *report)
-{
-	board_say_given(to, program, was, report);
-	board_say_faults(to, program, was, report);
 }
 
 bool

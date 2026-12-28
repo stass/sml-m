@@ -112,15 +112,11 @@ $ smlm stop
 Stopped. The board has no program and starts none at power on.
 ```
 
-On a board that has less room than the program's data would take, the same program runs with what the board gives, and `smlm` says so (section 12, "What a board gives a shared heap"). Here on a BBC micro:bit V2 with its radio, with an example of a figure; the board has no more to give, so the fault's line names no size to try:
+On a board that has less room than the program's data would take, the same program runs with what the board gives, and only one that runs out of memory there hears of it (section 12, "What a board gives a shared heap"). Here on a BBC micro:bit V2 with its radio, with an example of a figure; the board has no more to give, so the fault's line names no size to try:
 
 ```
-$ smlm run
-Running. led is P0.
-Your program usually gets 86 KB for its data, and this board has 68 KB for it. If it ever needs more, it stops: then make it keep less at once.
 $ smlm run                           # with a list that grows at every tick
 Running. led is P0.
-Your program usually gets 86 KB for its data, and this board has 68 KB for it. If it ever needs more, it stops: then make it keep less at once.
 blink.sml:6: the process main stopped: it ran out of memory (HeapLimit).
 It needed more than the 68 KB that this board could give its data. Make it keep less at once, for example a shorter list.
 The program stopped. The board is ready: fix the program and run it again.

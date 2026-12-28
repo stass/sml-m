@@ -29,21 +29,21 @@ heap_of(uint32_t usual, uint32_t least, const heap_class_t *classes,
 	return (&heap_image_lay(&image, usual, least, classes, count)->heap);
 }
 
-/* Whether that is all that is said where the board gave given_bytes. */
+/* Whether that is all that is said where the program does not fit. */
 static bool
-says(const shared_heap_t *heap, uint32_t given_bytes, const char *words)
+says(const shared_heap_t *heap, const char *words)
 {
 	char text[512] = "";
 	FILE *const f = tmpfile();
 
 	if (f == NULL)
 		return (false);
-	heap_say_given(f, heap, given_bytes);
+	heap_say_unfit(f, heap);
 	rewind(f);
 	text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
 	fclose(f);
 	if (strcmp(text, words) != 0)
-		printf("said:\n%snot:\n%s", text, words);
+		printf("said:\n%s\nnot:\n%s\n", text, words);
 	return (strcmp(text, words) == 0);
 }
 
@@ -85,50 +85,31 @@ test_can_be(smlm_unit_t *unit)
 }
 
 static void
-test_given(smlm_unit_t *unit)
+test_unfit(smlm_unit_t *unit)
 {
 	static const heap_class_t one[] = { { 1, 0 } };
 	static const heap_class_t slots[] = { { 3, 0 } };
 	static const heap_class_t classes[] = { { 1, 0 }, { 1, 0 }, { 1, 0 } };
 	static const heap_class_t some[] = { { 1, 0 }, { 1, 4096 }, { 2, 0 } };
-	static const heap_class_t rest[] = { { 1, 0 }, { 1, 4096 } };
-	static const char three[] = "Each of your program's processes (at most "
-	    "3) usually gets 27 KB for its data, and this board has 21 KB for "
-	    "each. If one ever needs more, it stops: then make it keep less at "
-	    "once.\n";
-	const shared_heap_t *heap = heap_of(USUAL, LEAST, one, 1);
+	static const char three[] = "This program does not fit on this board, "
+	    "even with only 8 KB for the data of each of its processes (at most "
+	    "3).";
 
-	SMLM_CHECK(unit, says(heap, 69952, "Your program usually gets 86 KB for "
-	    "its data, and this board has 68 KB for it. If it ever needs more, "
-	    "it stops: then make it keep less at once.\n"));
-	SMLM_CHECK(unit, says(heap, USUAL, ""));
-	/* Both are 86 KB to the person, who has nothing to learn from that. */
-	SMLM_CHECK(unit, says(heap, USUAL - 4, ""));
-	SMLM_CHECK(unit, says(heap_of(27648, LEAST, slots, 1), 21504, three));
-	SMLM_CHECK(unit, says(heap_of(27648, LEAST, classes, 3), 21504, three));
-	SMLM_CHECK(unit, says(heap_of(27648, LEAST, some, 3), 21504,
-	    "Each process that states no heap_space_bytes (at most 3) usually "
-	    "gets 27 KB for its data, and this board has 21 KB for each. If one ever "
-	    "needs more, it stops: then make it keep less at once.\n"));
-	SMLM_CHECK(unit, says(heap_of(USUAL, LEAST, rest, 2), 21504,
-	    "The process that states no heap_space_bytes usually gets 86 KB for "
-	    "its data, and this board has 21 KB for it. If it ever needs more, "
-	    "it stops: then make it keep less at once.\n"));
-	SMLM_CHECK(unit, says(heap_of(USUAL, LEAST, rest + 1, 1), 0, ""));
-	SMLM_CHECK(unit, says(heap_of(1020, 4, one, 1), 256, "Your program "
-	    "usually gets 1020 bytes for its data, and this board has 256 bytes "
-	    "for it. If it ever needs more, it stops: then make it keep less at "
-	    "once.\n"));
-	SMLM_CHECK(unit, says(heap_of(USUAL, 4, one, 1), 512, "Your program "
-	    "usually gets 86 KB for its data, and this board has 512 bytes for "
-	    "it. If it ever needs more, it stops: then make it keep less at "
-	    "once.\n"));
+	SMLM_CHECK(unit, says(heap_of(USUAL, LEAST, one, 1), "This program does "
+	    "not fit on this board, even with only 8 KB for its data."));
+	SMLM_CHECK(unit, says(heap_of(27648, LEAST, slots, 1), three));
+	SMLM_CHECK(unit, says(heap_of(27648, LEAST, classes, 3), three));
+	SMLM_CHECK(unit, says(heap_of(27648, LEAST, some, 3), "This program does "
+	    "not fit on this board, even with only 8 KB for the data of each "
+	    "process that states no heap_space_bytes."));
+	SMLM_CHECK(unit, says(heap_of(USUAL, 512, one, 1), "This program does "
+	    "not fit on this board, even with only 512 bytes for its data."));
 }
 
 static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_read),
 	SMLM_UNIT_CASE(test_can_be),
-	SMLM_UNIT_CASE(test_given),
+	SMLM_UNIT_CASE(test_unfit),
 };
 
 int

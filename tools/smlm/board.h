@@ -440,7 +440,7 @@ void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,
     bool failed);
 
 /*
- * The next six say what the board has of the program, in the words of its
+ * The next four say what the board has of the program, in the words of its
  * project file, or without a project in the report's own numbers.
  */
 
@@ -448,24 +448,16 @@ void	board_say_found(FILE *to, const smlm_slot_identity_t *identity,
 void	board_say_running(FILE *to, const board_program_t *program);
 
 /*
- * That the board gave the program less than usual for its data, if it did: once, as
- * was is all zero with the first of a command's reports, whether the program runs by
- * then or not.
+ * What fares() is told: each process that ended by a fault, but for the ends that was has
+ * too.  Of a board that gave the program less than usual for its data only a process that
+ * ran out of memory says so: nobody can tell of another whether it ever will.
  */
-void	board_say_given(FILE *to, const board_program_t *program,
-    const smlm_slot_report_t *was, const smlm_slot_report_t *report);
-
-/* Each process that ended by a fault, but for the ends that was has too. */
 void	board_say_faults(FILE *to, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 
 /* What says() is told, in lines that are each whole. */
 void	board_say_said(FILE *to, const board_program_t *program,
     const smlm_slot_said_t *said, text_news_t news);
-
-/* What fares() is told: the faults, and with the first what the board gave it. */
-void	board_say_fares(FILE *to, const board_program_t *program,
-    const smlm_slot_report_t *was, const smlm_slot_report_t *report);
 
 /*
  * Why the board refused the program; release is this smlm's own, and chip the board's,

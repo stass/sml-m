@@ -1009,7 +1009,10 @@ test_radio_while_running(smlm_unit_t *unit)
 	}
 }
 
-/* What the board gave is said once, and a figure of no load is not believed. */
+/*
+ * Nothing is said of a board that gave less while the program runs, and a figure of no
+ * load is not believed.
+ */
 static void
 test_given_heap(smlm_unit_t *unit)
 {
@@ -1022,7 +1025,7 @@ test_given_heap(smlm_unit_t *unit)
 	desk.interrupt_at = 30 * 1000000;
 	SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
 	    sizeof(words)), BOARD_LEFT);
-	SMLM_CHECK_EQ(unit, times_said("this board has 68 KB for it."), 1);
+	SMLM_CHECK_EQ(unit, times_said("68 KB"), 0);
 	desk_clear();
 
 	lay_radio(starts, false);

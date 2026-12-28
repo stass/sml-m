@@ -176,7 +176,7 @@ A program that states no size is given, for each heap, its share or what the are
 
 **In the 111 KiB.** A program of one process that states no size reserves 99,784 bytes and the engine's tables under 1 KB (section 16), which fits: it has its whole share, 84,480 bytes of heap. The largest program that states none, with nine processes, needs about 116 KB, and its shares are the least heap already, so it does not fit and states its heaps.
 
-**In the 86 KiB.** A program of one process gets a heap of about 72 KB, one of three about 19 KB each, and one of four about 12 KB each. With five the least heap of each fits barely; from six on it does not, and the program states its heaps. `smlm run` says what the board gave when the program starts.
+**In the 86 KiB.** A program of one process gets a heap of about 72 KB, one of three about 19 KB each, and one of four about 12 KB each. With five the least heap of each fits barely; from six on it does not, and the program states its heaps. `smlm run` says what the board gave when the program runs out of it.
 
 **A stated heap** is reserved as stated or refused: the firmware without the radio admits one of up to about 97 KB for a program of one process, and the one with it up to about 72 KB.
 

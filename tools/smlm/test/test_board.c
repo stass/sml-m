@@ -630,7 +630,7 @@ fares(void *context, const board_program_t *program,
 	(void)context;
 	if (f == NULL)
 		return;
-	board_say_fares(f, program, was, report);
+	board_say_faults(f, program, was, report);
 	hear_words(f);
 }
 
@@ -1807,17 +1807,18 @@ begin_sharing(void)
 	"process 00000000 00000000 " process "end\n"
 #define	LIVE	"live 00000000 00000000\n"
 #define	FULL	"stopped 00000000 00000001\nfaulted heap_limit 00000010\n"
-#define	GAVE	"Your program usually gets 86 KB for its data, and this board "	\
-	"has 68 KB for it. If it ever needs more, it stops: then make it keep "	\
-	"less at once.\n"
-#define	RAN_OUT	"The process main stopped: it ran out of memory (HeapLimit), "	\
-	"at code offset 16.\n" NO_LINES "It needed more than the 68 KB that "	\
-	"this board could give its data. Make it keep less at once, for example "	\
-	"a shorter list.\n"
+#define	OUT_OF_MEMORY	" stopped: it ran out of memory (HeapLimit), at code "	\
+	"offset 16.\n" NO_LINES "It needed more than the 68 KB that this board "	\
+	"could give its data. Make it keep less at once, for example a shorter "	\
+	"list.\n"
+#define	RAN_OUT	"The process main" OUT_OF_MEMORY
 #define	READY	"The program stopped. The board is ready: fix the program and "	\
 	"run it again.\n"
 
-/* What a board gave is said once, whatever became of the program by then. */
+/*
+ * A board that gave less than usual is named by the program that ran out of memory there,
+ * and no other hears of it: nobody can tell which one ever will.
+ */
 static void
 test_given_heap(smlm_unit_t *unit)
 {
@@ -1826,7 +1827,7 @@ test_given_heap(smlm_unit_t *unit)
 	model.says = SHARING("running", "00011140", LIVE);
 	model.later = SHARING("stopped", "00011140", FULL);
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
-	SMLM_CHECK(unit, heard(STAY_RUNNING GAVE));
+	SMLM_CHECK(unit, heard(STAY_RUNNING));
 	SMLM_CHECK(unit, says(RAN_OUT READY));
 
 	/* It has ended before the first report, by a fault or not. */
@@ -1835,12 +1836,12 @@ test_given_heap(smlm_unit_t *unit)
 	model.says = SHARING("stopped", "00011140", FULL);
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
 	SMLM_CHECK(unit, heard(""));
-	SMLM_CHECK(unit, says(GAVE RAN_OUT READY));
+	SMLM_CHECK(unit, says(RAN_OUT READY));
 	begin_sharing();
 	model.says = SHARING("stopped", "00011140",
 	    "stopped 00000000 00000000\nreturned\n");
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_PROGRAM_ENDED);
-	SMLM_CHECK(unit, says(GAVE "The program came to its end. The board is "
+	SMLM_CHECK(unit, says("The program came to its end. The board is "
 	    "ready.\n"));
 
 	/* Nobody stays with a program of no project. */
@@ -1848,15 +1849,14 @@ test_given_heap(smlm_unit_t *unit)
 	model.says = SHARING("running", "00011140", LIVE);
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
 	SMLM_CHECK(unit, says("Running. It starts by itself whenever the board "
-	    "has power.\n" GAVE));
-
-	/* The board has room, and nothing is said of memory. */
+	    "has power.\n"));
+	/* Nor with one whose process ran out and was started again before the report. */
 	begin_sharing();
-	model.project = &stay_project;
-	model.interrupt_at = 60000;
-	model.says = SHARING("running", "000159a0", LIVE);
-	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
-	SMLM_CHECK(unit, heard(STAY_RUNNING));
+	model.says = SHARING("running", "00011140",
+	    "live 00000000 00000001\nfaulted heap_limit 00000010\n");
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, says("Running. It starts by itself whenever the board "
+	    "has power.\nThe process 0" OUT_OF_MEMORY));
 }
 
 /* A heap that no load of the image gives makes the report a damaged one. */
@@ -1887,7 +1887,7 @@ test_damaged_heap(smlm_unit_t *unit)
 	model.says = SHARING("running", "00011140", LIVE);
 	model.later = SHARING("stopped", "00011142", FULL);
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_LEFT);
-	SMLM_CHECK(unit, heard(STAY_RUNNING GAVE));
+	SMLM_CHECK(unit, heard(STAY_RUNNING));
 }
 
 static void

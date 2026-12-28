@@ -44,13 +44,6 @@ bool	shared_heap_can_be(const shared_heap_t *heap, uint32_t given_bytes);
 void	heap_say_bytes(FILE *to, uint32_t bytes);
 
 /*
- * Says once what the board gave, and what that means; nothing where it gave the
- * usual size or so near to it that the two read the same.
- */
-void	heap_say_given(FILE *to, const shared_heap_t *heap,
-    uint32_t given_bytes);
-
-/*
  * Says that the program does not fit on the board even with the least size, in one
  * sentence without its newline.  Of an image whose processes share a heap.
  */

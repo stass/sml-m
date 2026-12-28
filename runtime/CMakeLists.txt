@@ -730,7 +730,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "raw_radio_name|bluetooth_words.c|test_bluetooth_words|test_words|says"
 	    "raw_source_name|fault_words.c|test_source_map|test_words|says"
 	    "any_heap|board_console.c|test_board|test_damaged_heap|load_image.. is"
-	    "classes_for_slots|heap_words.c|test_heap_words|test_given|says"
+	    "classes_for_slots|heap_words.c|test_heap_words|test_unfit|says"
 	    "more_to_try|fault_words.c|test_source_map|test_short_board|says_of"
 	    "any_place|board.c|test_board|test_several|load_image.. is"
 	    "named_as_port|board_find.c|test_board|test_false_name|load_image.. is"

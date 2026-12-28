@@ -8,4 +8,5 @@ item(id: :run_memory_note_among_lines, title: "smlm run tells of the board's mem
     It belongs in front of the first line, and perhaps only where a report shows that the
     program has come near what the board has.
     """).
+  closed(as: :done, note: "The note is gone. At a load smlm knows the usual size, which is a default that nobody chose, and what the board gave; a stated size is never short; and nothing tells what a program will need. The process that runs out of memory says what this board could give and what to do, as before; smlm run of an image without its project now says a fault too that the first report has beside a running program.").
 }

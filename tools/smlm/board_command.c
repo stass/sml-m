@@ -374,7 +374,7 @@ fares(void *context, const board_program_t *program,
 	words_t w;
 
 	begin_words(&w, stdout);
-	board_say_fares(w.to, program, was, report);
+	board_say_faults(w.to, program, was, report);
 	end_words(context, &w, stdout);
 }
 

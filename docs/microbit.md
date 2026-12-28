@@ -151,9 +151,8 @@ The LED blinks.
 Bluetooth takes about a quarter of the board's memory, so with the file for Bluetooth a
 program has less for its data. A project file that says nothing about memory still works for
 a program of up to about four processes: the board shares what it has among those that state
-no heap, and gives none more than usual. Where one gets less than usual, `smlm run` says how
-much it usually gets, how much this board has, and that the program stops if it ever needs
-more.
+no heap, and gives none more than usual. A program that needs more than it got stops, and
+`smlm run` then says how much this board had for it.
 
 `examples/thermometer`, `beacon` and `battery` run as they are, and `remote` needs `led = "P0"`.
 Anybody nearby can connect to the board and use what the program offers. `examples/heart` and

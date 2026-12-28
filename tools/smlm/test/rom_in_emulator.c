@@ -327,7 +327,7 @@ fares(void *context, const board_program_t *program,
     const smlm_slot_report_t *was, const smlm_slot_report_t *report)
 {
 	(void)context;
-	board_say_fares(rig.words, program, was, report);
+	board_say_faults(rig.words, program, was, report);
 }
 
 static const board_host_t	host = {
