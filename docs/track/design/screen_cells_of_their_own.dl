@@ -1,0 +1,12 @@
+item(id: :screen_cells_of_their_own, title: "The runs of a text's colors go through every part of a color picture", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    In libraries/screen/screen.sml putDots hands the sixteen runs of four dots to each part of
+    a picture, though only cells read them. A function of its own for cells, called for a
+    plain text and for one in two colors, takes the argument from the others. A prototype,
+    whose dots were not checked, took 53,187 steps in place of 57,987 for a clear of 320 by
+    240, 1,035,762 in place of 1,043,082 for fifteen lines, 9,265 in place of 9,169 for eight
+    characters, and 44 bytes more of the image. Inked keeps its cells as any picture, where
+    they are always Cells: a record for cells would say so.
+  """).
+}
