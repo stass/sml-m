@@ -58,12 +58,26 @@ structure Screen :> sig
      red, green or blue is 128 or more. *)
   val ssd1306 : I2c.device -> panel
 
+  (* The chip ST7789 with a glass of 65,536 colors.  A chip's memory has 240 columns and 320
+     rows, and this says where the glass lies in it: how many columns and rows it has, and
+     how many are left of it and above it.  A turn is how many quarters of a circle the
+     picture is turned clockwise on the glass, from 0 to 3, and Screen.width and
+     Screen.height are those of the turned picture.  A glass that is inverted shows its
+     colors wrong until the chip inverts them, and one with blueFirst has red and blue
+     exchanged.
+     command is the pin of the data or command line, and its line of the project file states
+     end = "hold".  Nothing on these wires says that a screen is there: without one every
+     answer is Ok. *)
+  type glass =
+    {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
+  val st7789 : glass * {bus : Spi.device, command : Pin.output} -> panel
+
   (* Sets the screen up, whatever an earlier program left in it, and makes it black. *)
   val start : panel -> (screen, error) result
 
   (* Shows a picture with its left top corner so many dots from the left and from the top
-     of the glass, which is any place.  What lies on the glass is drawn, from the top down,
-     and nothing beside it changes.  It waits by sleeping, so a message to the
+     of the glass, which is any place.  What lies on the glass is drawn, on one of one
+     color from the top down and on another from the left, and nothing beside it changes.  It waits by sleeping, so a message to the
      process that calls stays in its mailbox.  Once it returns Ok, the picture is there. *)
   val show : screen * int * int * picture -> (unit, error) result
 
@@ -339,6 +353,127 @@ end = struct
       if now = count then Ok () else putRows (room, picture, left, y, columns, sent + now, count - now)
     end
 
+  (* Drawing for a chip that takes a dot in two bytes, down each column and then the next.
+
+     Each function that puts takes the room of one exchange, and puts so many dots of the
+     rows from top to bottom of a picture into it, from the place x, y on: down to bottom,
+     and then from top on in the column to the right. *)
+  val roomDots = 128
+  (* A color as the chip takes it: five bits of red, six of green and five of blue. *)
+  fun bitsOf color =
+    let fun bits (right, mask) = U32.andb (U32.shiftRight (color, right), mask)
+    in U16.fromInt (U32.toInt (U32.orb (bits (0w8, 0wxF800), U32.orb (bits (0w5, 0wx07E0), bits (0w3, 0wx001F))))) end
+  val blackDots = Bytes.fromList (List.tabulate (2 * roomDots, fn _ => 0wx00))
+  val whiteDots = Bytes.fromList (List.tabulate (2 * roomDots, fn _ => 0wxFF))
+  (* Four dots down for each four bits, the lowest of them on top. *)
+  val fours =
+    Bytes.fromList (List.tabulate (128, fn i =>
+      if U32.andb (U32.shiftRight (U32.fromInt (i div 8), U32.fromInt (i mod 8 div 2)), 0w1) = 0w0 then 0wx00 else 0wxFF))
+
+  fun putBox (room : local Buffer.writer, color, count) =
+    if color = black then Buffer.buildInto (room, <<(Bytes.slice (blackDots, 0, 2 * count)):bytes>>)
+    else if color = white then Buffer.buildInto (room, <<(Bytes.slice (whiteDots, 0, 2 * count)):bytes>>)
+    else
+      let
+        val dot = bitsOf color
+      in
+        region r limit 128 in
+          let
+            val eight = Bytes.buildIn (r, <<dot:u16, dot:u16, dot:u16, dot:u16, dot:u16, dot:u16, dot:u16, dot:u16>>)
+            fun fill count =
+              if count > 64 then
+                let val* () = Buffer.buildInto (room, <<eight:bytes, eight:bytes, eight:bytes, eight:bytes, eight:bytes, eight:bytes, eight:bytes, eight:bytes>>)
+                in fill (count - 64) end
+              else if count > 8 then
+                let val* () = Buffer.buildInto (room, <<eight:bytes>>)
+                in fill (count - 8) end
+              else Buffer.buildInto (room, <<(Bytes.slice (eight, 0, 2 * count)):bytes>>)
+          in
+            fill count
+          end
+        end
+      end
+
+  fun putDots (room : local Buffer.writer, picture, top, bottom, x, y, count) =
+    case picture of
+      Box {color, ...} => putBox (room, color, count)
+    | Cells {dots, wide, cellBytes, first, codes, ...} =>
+        let
+          (* The place in fours of the upper half of the eight dots in a byte, and of the lower. *)
+          fun upper place = U8.toInt (U8.andb (U8.shiftLeft (Bytes.sub (dots, place), 0w3), 0wx78))
+          fun lower place = U8.toInt (U8.andb (U8.shiftRight (Bytes.sub (dots, place), 0w1), 0wx78))
+          (* So many bytes of a column down from a place. *)
+          fun bytes (place, count) =
+            if count = 0 then Ok ()
+            else if count = 1 then
+              Buffer.buildInto (room, <<(Bytes.slice (fours, upper place, 8)):bytes, (Bytes.slice (fours, lower place, 8)):bytes>>)
+            else
+              let
+                val next = place + wide
+                val* () =
+                  Buffer.buildInto (room,
+                    <<(Bytes.slice (fours, upper place, 8)):bytes, (Bytes.slice (fours, lower place, 8)):bytes,
+                      (Bytes.slice (fours, upper next, 8)):bytes, (Bytes.slice (fours, lower next, 8)):bytes>>)
+              in
+                bytes (next + wide, count - 2)
+              end
+          (* So many dots down from the row y of a column whose first byte is at a place, at
+             most four in a piece. *)
+          fun pieces (column, y, count) =
+            if count = 0 then Ok ()
+            else
+              let
+                val place = column + y div 8 * wide
+                val within = y mod 4
+                val now = Int.min (4 - within, count)
+                val* () = Buffer.buildInto (room, <<(Bytes.slice (fours, (if y mod 8 < 4 then upper place else lower place) + 2 * within, 2 * now)):bytes>>)
+              in
+                pieces (column, y + now, count - now)
+              end
+          fun columns (x, y, count) =
+            let
+              val now = Int.min (count, bottom - y)
+              val column = columnAt (wide, cellBytes, first, codes, x)
+              val* () =
+                if y mod 8 = 0 andalso now mod 8 = 0 then bytes (column + y div 8 * wide, now div 8)
+                else pieces (column, y, now)
+            in
+              if now = count then Ok () else columns (x + 1, top, count - now)
+            end
+        in
+          columns (x, y, count)
+        end
+    | Beside {seam, left, right, ...} =>
+        if x >= seam then putDots (room, right, top, bottom, x - seam, y, count)
+        else if seam - x >= count then putDots (room, left, top, bottom, x, y, count)
+        else
+          let val ofLeft = (seam - x) * (bottom - top) - (y - top) in
+            if count <= ofLeft then putDots (room, left, top, bottom, x, y, count)
+            else
+              let val* () = putDots (room, left, top, bottom, x, y, ofLeft)
+              in putDots (room, right, top, bottom, 0, top, count - ofLeft) end
+          end
+    | Above {seam, upper, lower, ...} =>
+        if bottom <= seam then putDots (room, upper, top, bottom, x, y, count)
+        else if top >= seam then putDots (room, lower, top - seam, bottom - seam, x, y - seam, count)
+        else
+          let
+            (* The rest of one column in the one part or in the other, and then on. *)
+            fun across (x, y, count) =
+              let
+                val stop = if y < seam then seam else bottom
+                val now = Int.min (count, stop - y)
+                val* () =
+                  if y < seam then putDots (room, upper, top, seam, x, y, now)
+                  else putDots (room, lower, 0, bottom - seam, x, y - seam, now)
+              in
+                if now = count then Ok () else if y < seam then across (x, seam, count - now) else across (x + 1, top, count - now)
+              end
+          in
+            across (x, y, count)
+          end
+    | Part {from, whole, ...} => putDots (room, whole, top, bottom, from + x, y, count)
+
   datatype error = NoAnswer | Bus | Unexpected | RowsOfEight
 
   fun explain NoAnswer = "no screen answers: look at its four wires, then at its address"
@@ -484,6 +619,137 @@ end = struct
           val* () = isLitUp part
         in
           Ok (Screen {width = width, height = height, draw = draw})
+        end
+    in
+      Panel begin
+    end
+
+  (* An ST7789 is told by the level of a line whether an exchange is a command, by a low
+     one, or the numbers that belong to the last command.  Nothing is on the wires while a
+     room is lent, so the line changes there and under no byte.  A command, whatever came
+     before it, is the end of the last one. *)
+  fun ended bus =
+    case Spi.answer (bus, fn _ => ()) of
+      Ok () => Ok ()
+    | Err Spi.Answer.Empty => (pause (); ended bus)
+    | Err Spi.Answer.Unavailable => Err Bus
+
+  fun transfer (wires as {bus, command}, isCommand, send : local (local Buffer.writer -> (unit, Buffer.buildError) result)) =
+    let
+      val sent =
+        region r limit 64 in
+          Spi.exchange (bus, 0, (fn room => (Pin.set (command, not isCommand); send room)) at r)
+        end
+    in
+      case sent of
+        Ok () => ended bus
+      | Err Spi.Exchange.Busy =>
+          ( ignore (Spi.answer (bus, fn _ => ()))
+          ; pause ()
+          ; transfer (wires, isCommand, send) )
+      | Err Spi.Exchange.TooLarge => General.unreachable ()
+      | Err (Spi.Exchange.Callback _) => General.unreachable ()
+    end
+
+  fun tell (wires, byte : u8) =
+    region r limit 64 in
+      transfer (wires, true, (fn room => Buffer.buildInto (room, <<byte:u8>>)) at r)
+    end
+  fun tellWith (wires, byte, numbers : local bytes) =
+    let val* () = tell (wires, byte) in
+      region r limit 64 in
+        transfer (wires, false, (fn room => Buffer.buildInto (room, <<numbers:bytes>>)) at r)
+      end
+    end
+
+  (* The first and the last of so many places of the chip's memory. *)
+  fun span (wires, byte, first, count) =
+    region r limit 64 in
+      tellWith (wires, byte, Bytes.buildIn (r, <<(U16.fromInt first):u16, (U16.fromInt (first + count - 1)):u16>>))
+    end
+
+  (* Draws so many columns and rows of a picture from the column left and the row top on.
+     The first column goes to so many a place of the chip's memory along the glass, and the
+     first row to so many a place down it. *)
+  fun drawDots (wires, picture, left, top, columns, rows, along, down) =
+    let
+      val* () = span (wires, 0wx2A, down, rows)
+      val* () = span (wires, 0wx2B, along, columns)
+      val* () = tell (wires, 0wx2C)
+      val bottom = top + rows
+      fun rest (_, _, 0) = Ok ()
+        | rest (x, y, missing) =
+            let
+              val count = Int.min (roomDots, missing)
+              val* () =
+                region r limit 128 in
+                  transfer (wires, false, (fn room => putDots (room, picture, top, bottom, x, y, count)) at r)
+                end
+              val passed = y - top + count
+            in
+              rest (x + passed div rows, top + passed mod rows, missing - count)
+            end
+    in
+      rest (left, top, columns * rows)
+    end
+
+  type glass =
+    {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
+
+  (* The chip's memory. *)
+  val chipWidth = 240
+  val chipHeight = 320
+
+  fun st7789 ({width, height, left, top, turn, inverted, blueFirst} : glass, wires) =
+    let
+      fun fits (place, length, all) = place >= 0 andalso length > 0 andalso length <= all andalso place <= all - length
+      val () =
+        if fits (left, width, chipWidth) andalso fits (top, height, chipHeight) andalso turn >= 0 andalso turn <= 3 then ()
+        else General.unreachable ()
+
+      (* The order in which the chip counts through its memory.  It always goes down a
+         column of the picture first, which is a row of the memory where the sides are
+         exchanged, and it may begin at the right or at the bottom. *)
+      val (order, isExchanged, fromRight, fromBottom) =
+        case turn of
+          0 => (0wx20, false, false, false)
+        | 1 => (0wx40, true, true, false)
+        | 2 => (0wxE0, false, true, true)
+        | _ => (0wx80, true, false, true)
+      (* The glass's first column and its first row, from the end where the chip begins. *)
+      val column = if fromRight then chipWidth - left - width else left
+      val row = if fromBottom then chipHeight - top - height else top
+      val (across, high, firstAlong, firstDown) =
+        if isExchanged then (height, width, row, column) else (width, height, column, row)
+
+      fun draw (x, y, picture) =
+        let
+          val (skipped, columns) = onGlass (x, widthOf picture, across)
+          val (skippedRows, rows) = onGlass (y, heightOf picture, high)
+        in
+          if columns = 0 orelse rows = 0 then Ok ()
+          else drawDots (wires, picture, skipped, skippedRows, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y))
+        end
+
+      fun wait milliseconds = Process.sleep (Time.fromMilliseconds milliseconds)
+
+      (* A chip that was just woken takes no reset for 120 ms, and one that slept is not
+         woken for as long behind it.  The reset puts back every setting but how a dot is
+         sent and in which order, and leaves the screen dark and the memory as it was. *)
+      fun begin () =
+        let
+          val () = wait 120
+          val* () = tell (wires, 0wx01)
+          val () = wait 120
+          val* () = tell (wires, 0wx11)
+          val () = wait 5
+          val* () = tellWith (wires, 0wx3A, Bytes.buildHeap <<0x55:u8>>)
+          val* () = tellWith (wires, 0wx36, Bytes.buildHeap <<(if blueFirst then U8.orb (order, 0wx08) else order):u8>>)
+          val* () = tell (wires, if inverted then 0wx21 else 0wx20)
+          val* () = draw (0, 0, box (across, high, black))
+          val* () = tell (wires, 0wx29)
+        in
+          Ok (Screen {width = across, height = high, draw = draw})
         end
     in
       Panel begin

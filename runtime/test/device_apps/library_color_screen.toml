@@ -1,0 +1,9 @@
+libraries = ["screen"]
+
+[devices]
+bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
+command = { at = "SCREEN_DC", end = "hold" }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 16384

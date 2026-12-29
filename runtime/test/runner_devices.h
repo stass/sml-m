@@ -38,7 +38,7 @@
 #include "admission.h"
 #include "smlmicro.h"
 
-enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2, RUNNER_PADS = 4 };
+enum { RUNNER_DEVICES = 64, RUNNER_BLUETOOTH_ENTRIES = 2, RUNNER_PADS = 5 };
 
 typedef struct {
 	uint32_t	slot;		/* of the holder */
@@ -48,6 +48,7 @@ typedef struct {
 					 * memory is lent */
 	uint8_t		held[64];	/* what is lent, or the room */
 	bool		converts;	/* an SPI part sent a converter's byte */
+	bool		tells_screen;	/* a pin that is the color screen's line */
 	uint32_t	held_count;
 	uint32_t	dropped;	/* bytes lost, or outcomes not taken */
 	smlm_ready_t	*ready;
@@ -55,8 +56,8 @@ typedef struct {
 
 typedef struct {
 	/*
-	 * The bound ones, those that a request may name, and the pads of an SPI
-	 * part and of a line of pulses.
+	 * The bound ones, those that a request may name, and the pads of the SPI
+	 * parts and of a line of pulses.
 	 */
 	smlm_device_t		devices[RUNNER_DEVICES + RUNNER_BLUETOOTH_ENTRIES +
 				    RUNNER_PADS];
@@ -74,8 +75,8 @@ typedef struct {
 /*
  * Fills d with a device for each need of the image, and cfg's tables, which it
  * keeps.  False where the image has a need of no kind here, too many, one of
- * a long name, or a second part on an SPI bus, or a second line of pulses: the
- * pads here are those of one.
+ * a long name, a second line of pulses, or two color screens or two other parts on
+ * an SPI bus: the pads here are those of one of each.
  */
 bool	runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	    smlm_config_t *cfg);

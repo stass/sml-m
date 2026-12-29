@@ -49,9 +49,7 @@ typedef struct {
 	runner_device_state_t	device;
 	uint32_t		address;
 	uint8_t			registers[256];
-	uint8_t			fates[ROOM];
-	uint32_t		fate_count;
-	uint32_t		fates_met;
+	runner_fates_t		fates;
 	uint32_t		pulls_read;
 	bool			pull_told;	/* by a write */
 	uint32_t		wanted;		/* bytes back, by the exchange */
@@ -92,16 +90,24 @@ runner_sensor_reset(void *state, uint32_t end)
 	s->pending = false;
 }
 
-static uint32_t
-next_fate(sensor_t *s)
+void
+runner_fates_told(runner_fates_t *fates, const uint8_t *told, uint32_t count)
 {
-	uint8_t *told = &s->fates[s->fates_met];
+	fates->count = count < sizeof(fates->told) ? count : sizeof(fates->told);
+	fates->met = 0;
+	memcpy(fates->told, told, fates->count);
+}
+
+uint32_t
+runner_next_fate(runner_fates_t *fates)
+{
+	uint8_t *told = &fates->told[fates->met];
 	uint32_t fate;
 
-	if (s->fate_count == 0)
+	if (fates->count == 0)
 		return (FATE_WHOLE);
-	if (*told == FATE_WHOLES && s->fates_met + 1 < s->fate_count) {
-		s->fates_met++;
+	if (*told == FATE_WHOLES && fates->met + 1 < fates->count) {
+		fates->met++;
 		told++;
 	}
 	if (*told > FATE_WHOLES) {
@@ -109,8 +115,8 @@ next_fate(sensor_t *s)
 		return (FATE_WHOLE);
 	}
 	fate = *told == FATE_WHOLES ? FATE_WHOLE : *told;
-	if (s->fates_met + 1 < s->fate_count)
-		s->fates_met++;
+	if (fates->met + 1 < fates->count)
+		fates->met++;
 	return (fate);
 }
 
@@ -210,13 +216,10 @@ exchange_close(void *state, uint32_t count)
 	runner_print_act(&s->device, "closed", OPERATION_EXCHANGE);
 	runner_print_bytes("sent", sent, count);
 	s->pending = true;
-	if (tells_fates) {
-		s->fate_count = count - 1;
-		s->fates_met = 0;
-		memcpy(s->fates, sent + 1, s->fate_count);
-	} else {
-		fate = next_fate(s);
-	}
+	if (tells_fates)
+		runner_fates_told(&s->fates, sent + 1, count - 1);
+	else
+		fate = runner_next_fate(&s->fates);
 	s->looks_left = fate == FATE_LATE ? LATE_LOOKS : 0;
 	s->starts_left = fate == FATE_TIMEOUT ? BUSY_STARTS : 0;
 	s->stuck = fate == FATE_STUCK;

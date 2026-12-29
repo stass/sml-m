@@ -1403,6 +1403,7 @@ endforeach()
 add_library(smlm_runner_devices INTERFACE)
 target_sources(smlm_runner_devices INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_bluetooth.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/runner_color_screen.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_devices.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_pulse.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runner_screen.c

@@ -83,9 +83,38 @@ class Acts
   # The bytes of each exchange that went out, as hexadecimal digits.
   def sent = found(/\A0 0 closed 0 1 sent (\S+)\z/).flatten
 
+  # The commands that a color screen was sent by an output that says which bytes are ones:
+  # each with the bytes that belong to it, and the clock when it went out.
+  def orders
+    clock = 0
+    is_command = false
+    @lines.each_with_object([]) do |line, orders|
+      case line
+      when /\Aclock (\d+)\z/ then clock = $1.to_i
+      when /\A0 0 called #{@fields.index("command")} 0 ([01]) =\z/ then is_command = $1 == "0"
+      when /\A0 0 closed #{@fields.index("bus")} 1 sent (\S+)\z/
+        is_command ? orders << [$1, +"", clock] : orders.last[1] << $1.delete("-")
+      end
+    end
+  end
+
+  # Whether a part of another process has exchanges among those of the dots of one picture.
+  def turns_between?
+    sent = @lines.filter_map do |line|
+      case line
+      when /\A0 0 closed #{@fields.index("bus")} 1 sent (\S+)\z/ then $1.size > 200 ? "dots" : "word"
+      when /\A1 0 closed 0 1 sent 18\z/ then "turn"
+      end
+    end
+    sent.join(" ").match?(/dots( turn)+ dots/)
+  end
+
   # How the process ended, and the end policy that each output went to.
   def ending = found(/\A0 0 (returned|faulted \w+)\z/).flatten
   def ends = found(/\A0 0 left (\d+) (\w+)\z/).to_h { |output, policy| [@fields[output.to_i], policy] }
+
+  # The lines of a library's source that the image has code of.
+  def lines_of(library) = @listing.scan(%r{; #{library}/#{library}\.sml:(\d+):}).flatten.map(&:to_i).uniq
 
   # Every place where a source of a library can end the process, as FILE:LINE.  A
   # run that faulted did so there where it is the only one.
@@ -338,6 +367,94 @@ class ShippedLibraries
     end
   end
 
+  # The pictures that library_color_screen shows on a glass, those of its starts among them.
+  WINDOWS = 49
+
+  # Each fault leaves a dot, an answer, a count of bytes or a wait that is found wrong.
+  def colors_are_shown
+    source = File.join(@programs, "library_color_screen")
+    shown = ->(acts) { acts.ending == ["returned"] && one_window_each?(acts) && rested?(acts) }
+    holds("pictures in color", acts_of(source, lines: SHOWN_LINES), &shown)
+    { "a second part one column early" => ["(seam - x) * (bottom - top)", "(seam - x - 1) * (bottom - top)"],
+      "a part whose dots are counted past an int" => ["else if seam - x >= count then putDots", "else if false then putDots"],
+      "a second part one row late" => ["val stop = if y < seam then seam", "val stop = if y < seam then seam + 1"],
+      "each column of a stack begun where the first was" => ["across (x + 1, top, count - now)", "across (x + 1, y, count - now)"],
+      "the lower dots of a byte taken for the upper" => ["if y mod 8 < 4 then upper place else lower place", "upper place"],
+      "a piece of a text that goes on past four dots" => ["Int.min (4 - within, count)", "Int.min (4, count)"],
+      "a text whose top row is dropped" => ["else pieces (column, y, now)", "else pieces (column, y + 1, now)"],
+      "a second byte that is the first again" => ["val next = place + wide", "val next = place"],
+      "the lowest bit of green dropped" => ["0wx07E0", "0wx07C0"],
+      "red where blue is" => ["bits (0w8, 0wxF800)", "bits (0w16, 0wx001F)"],
+      "a long run of a color cut short" => ["fill (count - 64)", "fill (count - 65)"],
+      "a rectangle that is cleared first" =>
+        ["          else drawDots (wires, picture,", "          else let val* () = drawDots (wires, box (columns, rows, black), 0, 0, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) in drawDots (wires, picture,",
+         "firstDown + Int.max (0, y))\n        end", "firstDown + Int.max (0, y)) end\n        end"],
+      "the next exchange begun one dot on" => ["val passed = y - top + count", "val passed = y - top + count + 1"],
+      "a glass turned the other way" => ["1 => (0wx40, true, true, false)", "1 => (0wx80, true, false, true)"],
+      "a glass that begins at the chip's own end" => ["chipWidth - left - width else left", "left else left"],
+      "a turned glass whose sides are not exchanged" => ["then (height, width, row, column)", "then (width, height, row, column)"],
+      "red and blue as at power on" => ["if blueFirst then", "if false then"],
+      "an inverted glass left as it is" => ["if inverted then 0wx21 else 0wx20", "0wx20"],
+      "a memory shown before it is black" => ["val* () = draw (0, 0, box (across, high, black))", "val* () = tell (wires, 0wx29)\n          val* () = draw (0, 0, box (across, high, black))"],
+      "no wait before the reset" => ["val () = wait 120\n          val* () = tell (wires, 0wx01)", "val* () = tell (wires, 0wx01)"],
+      "a wait of no length behind the reset" => ["val* () = tell (wires, 0wx01)\n          val () = wait 120", "val* () = tell (wires, 0wx01)"],
+      "no wait behind the end of sleep" => ["val () = wait 5\n", "\n"] }.each do |what, change|
+      caught("#{what}, on a color glass", acts_of(source, libraries: { "screen" => change.each_slice(2) }, lines: SHOWN_LINES), &shown)
+    end
+  end
+
+  # Of a glass with another turn, or outside the chip's memory, there is no panel.
+  def a_glass_lies_in_its_chip
+    source = File.join(@programs, "library_color_screen")
+    { "turn = 0" => "turn = 4", "left = 5" => "left = 218", "top = 9" => "top = ~1", "width = 23" => "width = 0" }.each do |right, change|
+      acts = acts_of(source, program: [["val upright = {width = 23, height = 26, left = 5, top = 9, turn = 0", "val upright = {width = 23, height = 26, left = 5, top = 9, turn = 0".sub(right, change)]])
+      wrong(change, "#{acts.ending}, with #{acts.sent.size} exchanges") unless acts.ending == ["faulted unreachable"] && acts.sent.empty?
+    end
+  end
+
+  # So many exchanges, and so many bytes of dots.
+  COLORS = {
+    "Screen.text (Screen.medium, \"12345678\")" => [13, 2_048],
+    "Screen.text (Screen.large, \"12345678\")" => [37, 8_192],
+    "Screen.box (320, 240, black)" => [605, 153_600],
+  }.freeze
+
+  def a_color_picture_is_its_exchanges
+    source = File.join(@programs, "library_color_screen")
+    COLORS.each do |picture, (exchanges, bytes)|
+      program = [["  let\n    (* A small glass", "  let val () = ignore (Screen.show (started ({width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = false, blueFirst = false}, wires), 0, 0, #{picture})) val () = ignore (Process.receive inbox)\n    (* A small glass"],
+                 ["command : Pin.output}, _) =", "command : Pin.output}, inbox : unit Process.mailbox) ="]]
+      acts = acts_of(source, program:, lines: SHOWN_LINES)
+      at_the_end = acts.sent.last(exchanges)
+      sent = acts.orders.last[1].size / 2
+      wrong(picture, "#{at_the_end.first(3)}, #{sent} bytes") unless at_the_end.first == "2a" && at_the_end.count("2a") == 1 && sent == bytes
+    end
+  end
+
+  # A program has the code of the chip that it names and none of the other's.
+  def a_program_has_its_own_chip
+    drawing, coloring, chip = ["fun byteAt (", "fun putBox (", "fun ended bus ="].map { line_of("screen", _1) }
+    { "library_screen" => [[drawing], [coloring, chip]], "library_color_screen" => [[coloring, chip], [drawing]] }.each do |name, (own, others)|
+      lines = acts_of(File.join(@programs, name), lines: 0).lines_of("screen")
+      wrong(name, "own #{own - lines}, others' #{others & lines}") unless own.all? { |first| lines.any? { (first..first + 3).cover?(_1) } } && others.none? { |first| lines.any? { (first..first + 3).cover?(_1) } }
+    end
+  end
+
+  def a_color_screen_comes_back
+    source = File.join(@programs, "library_color_screen_wires")
+    back = ->(acts) { acts.ending == ["returned"] && rested?(acts) && acts.turns_between? }
+    holds("a color screen's wires", acts_of(source, lines: SHOWN_LINES), &back)
+    { "a screen that is not reset" => ["val* () = tell (wires, 0wx01)\n", "\n"],
+      "the format that an earlier program left" => ["val* () = tellWith (wires, 0wx3A, Bytes.buildHeap <<0x55:u8>>)\n", "\n"],
+      "the line set before the exchange's callback" =>
+        ["          Spi.exchange (bus, 0, (fn room => (Pin.set (command, not isCommand); send room)) at r)", "          (Pin.set (command, not isCommand); Spi.exchange (bus, 0, send))"],
+      "a failure of the bus that is ignored" => ["Err Spi.Answer.Unavailable => Err Bus", "Err Spi.Answer.Unavailable => Ok ()"],
+      "an outcome not waited for" => ["Err Spi.Answer.Empty => (pause (); ended bus)", "Err Spi.Answer.Empty => Ok ()"],
+      "a line that is not set" => ["(Pin.set (command, not isCommand); send room)", "send room"] }.each do |what, change|
+      caught("#{what}, on a color screen's wires", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &back)
+    end
+  end
+
   # Most faults leave a distance that the program finds wrong, or a wait without end, and
   # those of the pause a pulse too soon.
   def a_distance_is_measured
@@ -468,6 +585,30 @@ class ShippedLibraries
     asked.size > 40 && asked.all?
   end
 
+  # Whether there are as many words to take dots as pictures, each behind a window of the
+  # chip's memory; whether the dots before the next word are as many as that holds, two bytes
+  # each; and whether each word that lights the screen stands behind black ones.
+  def one_window_each?(acts)
+    writes = acts.orders.each_cons(4).filter_map do |(columns, across), (rows, down), (write, dots), (follows, _)|
+      next unless write == "2c"
+
+      area = [across, down].map { |span| span.scan(/..../).map(&:hex).then { |first, last| last - first + 1 } }.reduce(:*)
+      [columns, rows] == %w[2a 2b] && dots.size == 4 * area && (follows != "29" || dots.count("0") == dots.size)
+    end
+    writes.size == WINDOWS && writes.all? && acts.orders.each_cons(2).all? { |(before, _), (word, _)| word != "29" || before == "2c" }
+  end
+
+  # Whether a chip had the times that its sheet asks for: 120 ms between the end of its
+  # sleep and a reset, as many between a reset and the end of sleep, and 5 behind that end.
+  def rested?(acts)
+    woken = 0
+    rests = acts.orders.each_cons(2).flat_map do |(word, _, at), (follows, _, later)|
+      woken = at if word == "11"
+      [({ "01" => 120, "11" => 5 }[word]&.then { later - at >= _1 }), (later - woken >= 120 if follows == "01")].compact
+    end
+    rests.size > 8 && rests.all?
+  end
+
   # Whether every word that lights the screen stands behind a start's word to be dark and
   # the 1,024 bytes of a dark picture, but for the first, which is no start's.
   def lit_last?(acts)
@@ -576,6 +717,11 @@ checked.pictures_are_shown
 checked.a_picture_is_a_rectangle
 checked.a_picture_is_its_exchanges
 checked.a_screen_comes_back
+checked.colors_are_shown
+checked.a_glass_lies_in_its_chip
+checked.a_color_picture_is_its_exchanges
+checked.a_program_has_its_own_chip
+checked.a_color_screen_comes_back
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_distance_is_measured
 checked.an_answer_on_one_wire_is_read

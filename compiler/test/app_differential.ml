@@ -948,16 +948,66 @@ let bytes_reserved (built, lines) =
       | _ -> sum)
     0 lines
 
-let pictures_are_cheap ~runners ~work_dir =
-  costs_hold ~runners ~work_dir ~project:(a_glass ()) ~program:on_a_glass glass_costs;
-  let run ?sizes text = counted_run ~runners ~work_dir ~project:(a_glass ?sizes ()) Driver.chosen text in
-  List.iter
-    (fun (call, stated) ->
-      let steps times = steps_in (snd (run (on_a_glass call times))) in
+(* ---- The same in color ---- *)
+
+let a_color_glass ?(sizes = "") () =
+  "libraries = [\"screen\"]\n\
+   [devices]\nlcd = { at = \"SPI\", select = \"SCREEN_CS\" }\ncommand = { at = \"SCREEN_DC\", end = \"hold\" }\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 65536\n" ^ sizes
+
+let on_a_color_glass call times =
+  Printf.sprintf
+    "val white = Color.rgb (255, 255, 255)\n\
+     val black = Color.rgb (0, 0, 0)\n\
+     val eight = [\"12345678\", \"22.6 \\u00B0C\"]\n\
+     val glass = {width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst = false}\n\
+     fun line words = Screen.left (320, Screen.text (Screen.medium, words))\n\
+     fun go (_, _, _, 0) = ()\n\
+    \  | go (screen, picture, long, left) =\n\
+    \      ( case %s of Ok () => () | Err _ => General.unreachable ()\n\
+    \      ; go (screen, picture, long, left - 1) )\n\
+     fun main ({lcd : Spi.device, command : Pin.output}, _) =\n\
+    \  case Screen.start (Screen.st7789 (glass, {bus = lcd, command = command})) of\n\
+    \    Err _ => General.unreachable ()\n\
+    \  | Ok screen =>\n\
+    \      let\n\
+    \        val words = List.nth (eight, Screen.width screen - 320)\n\
+    \        val long = Screen.text (Screen.small, String.concat (List.tabulate (1000, fn _ => \"ten of it.\")))\n\
+    \      in\n\
+    \        go (screen, Screen.text (Screen.medium, words), long, %d)\n\
+    \      end\n"
+    call times
+
+(* What each of the 13 exchanges sends is a closure in a region, the setting of the line
+   before it is another, and the bytes of the two spans of the window are two objects more.  A column of the text is four copies of four dots
+   from the image into the driver's room, and there are 64. *)
+let color_costs = [ ("Screen.show (screen, 32, 40, picture)", { nothing with region = 28; copies = 258 }) ]
+
+(* A glass of black, one of a color of the program's, one of fifteen lines of text, a text of eight characters, and those
+   on the glass of the 10,000 characters of a text that begins far left of it. *)
+let steps_of_colors =
+  [ ("Screen.clear screen", 53_300);
+    ("Screen.show (screen, 0, 0, Screen.box (320, 240, Color.rgb (200, 30, 90)))", 143_000);
+    ("Screen.show (screen, 0, 0, Screen.above (List.tabulate (15, fn _ => line \"The quick brown fox jumps over the lazy\")))", 940_000);
+    ("Screen.show (screen, 32, 40, picture)", 7_900);
+    ("Screen.show (screen, ~49680, 0, long)", 25_300);
+    ("Screen.show (screen, 320, 0, picture)", 42) ]
+
+(* Each call takes as many steps as are stated, and no less than nine tenths of them. *)
+let steps_hold ~run ~program =
+  List.iter (fun (call, stated) ->
+      let steps times = steps_in (snd (run (program call times))) in
       let each = (steps 6 - steps 4) / 2 in
       if each > stated || each < stated * 9 / 10 then
         fail "%s takes %d steps, where %d are stated" call each stated)
-    steps_of_pictures;
+
+let pictures_are_cheap ~runners ~work_dir =
+  costs_hold ~runners ~work_dir ~project:(a_glass ()) ~program:on_a_glass glass_costs;
+  costs_hold ~runners ~work_dir ~project:(a_color_glass ()) ~program:on_a_color_glass color_costs;
+  let run_on project text = counted_run ~runners ~work_dir ~project Driver.chosen text in
+  let run ?sizes text = run_on (a_glass ?sizes ()) text in
+  steps_hold ~run:(run ?sizes:None) ~program:on_a_glass steps_of_pictures;
+  steps_hold ~run:(run_on (a_color_glass ~sizes:"scratch_bytes = 128\n" ())) ~program:on_a_color_glass steps_of_colors;
   let graphs ~kept = run ~sizes:sizes_of_a_graph (a_thousand_graphs ~kept) in
   let ran = graphs ~kept:false in
   if not (List.mem "0 0 returned" (snd ran)) then
@@ -969,7 +1019,7 @@ let pictures_are_cheap ~runners ~work_dir =
   if not (List.mem "0 0 faulted heap_limit" (snd (graphs ~kept:true))) then
     fail "a program that keeps its last three graphs is not found out";
   Printf.printf "app_differential: %d shows of a picture take the steps stated, and a thousand graphs %d bytes\n"
-    (List.length steps_of_pictures) bytes
+    (List.length steps_of_pictures + List.length steps_of_colors) bytes
 
 (* A process that ends within an instruction, here one that allocates past its heap's
    limit, hides nothing that the next one in its slot starts: of four that run after

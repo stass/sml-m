@@ -13,6 +13,7 @@
 #include "devices.h"
 #include "load.h"
 #include "runner_bluetooth.h"
+#include "runner_color_screen.h"
 #include "runner_devices.h"
 #include "runner_pulse.h"
 #include "runner_sensor.h"
@@ -207,10 +208,14 @@ strip_show(void *state, uint32_t a, uint32_t b, uint32_t c)
 static uint64_t
 pin_set(void *state, uint32_t on, uint32_t b, uint32_t c)
 {
+	const runner_device_state_t *device = state;
+
 	(void)b;
 	(void)c;
 	print_call(state, 0);
 	printf(" %" PRIu32 " =\n", on);
+	if (device->tells_screen)
+		runner_color_screen_line(on != 0);
 	return (0);
 }
 
@@ -446,7 +451,7 @@ static const uint8_t wave_ends[SMLM_KINDS_ENDS_Pwm_output] = {
 
 /* The radio's lines are judged together, as a board judges them. */
 enum { PLAIN_UNIT, RADIO_UNIT, SELECT_UNIT, LISTENED_UNIT, TRIGGER_UNIT,
-	RUNNER_UNITS };
+	SCREEN_SELECT_UNIT, RUNNER_UNITS };
 static const smlm_unit_t runner_units[RUNNER_UNITS] = {
 	[RADIO_UNIT] = { .check = runner_bluetooth_check } };
 
@@ -507,8 +512,14 @@ static const smlm_range_t stream_admits[] = {
 	{ SMLM_KINDS_DEFAULT_Stream_reader_baud,
 	    SMLM_KINDS_DEFAULT_Stream_reader_baud } };
 
-/* A part on an SPI bus here: the select is the entry behind all others. */
+/*
+ * A part on an SPI bus here, and the color screen: their selects are entries behind all
+ * others.
+ */
 static int64_t spi_values[SMLM_KINDS_PARAMETERS_Spi_device] = {
+	[SMLM_KINDS_PARAMETER_Spi_device_rate] = 1000000,
+};
+static int64_t screen_values[SMLM_KINDS_PARAMETERS_Spi_device] = {
 	[SMLM_KINDS_PARAMETER_Spi_device_rate] = 1000000,
 };
 static const smlm_range_t spi_admits[SMLM_KINDS_PARAMETERS_Spi_device] = {
@@ -605,6 +616,32 @@ sensor_address(const smlm_need_t *need, uint32_t kind)
 	    address == RUNNER_SCREEN_ADDRESS ? address : SMLM_NONE);
 }
 
+static bool
+is_text(const uint8_t *bytes, uint32_t count, const char *text)
+{
+	return (count == strlen(text) && memcmp(bytes, text, count) == 0);
+}
+
+/* Whether the need's line is that of the color screen: its select is a request's one string. */
+static bool
+is_color_screen(const smlm_need_t *need, uint32_t kind)
+{
+	smlm_request_t request;
+
+	return (kind == SPI_DEVICE && smlm_request_of(need, &request) &&
+	    is_text(request.strings, request.strings_bytes, RUNNER_SCREEN_SELECT));
+}
+
+/* Whether the need's line is an output that says to that screen what a byte is. */
+static bool
+is_screen_line(const smlm_need_t *need, uint32_t kind)
+{
+	smlm_request_t request;
+
+	return (kind == PIN_OUTPUT && smlm_request_of(need, &request) &&
+	    is_text(request.asked, request.asked_bytes, RUNNER_SCREEN_LINE));
+}
+
 /* Whether the need's line of pulses states a trigger, whose name then has bytes. */
 static bool
 states_trigger(const smlm_need_t *need)
@@ -640,10 +677,10 @@ add_bluetooth(runner_devices_t *d, uint32_t at)
 
 /*
  * The entries of the pads, from at on: a select, one that is listened to, as an
- * output and as an input, and a trigger.
+ * output and as an input, a trigger, and the select of the color screen.
  */
-enum { SELECT, LISTENED, LISTENED_AS_INPUT, TRIGGER };
-static_assert(TRIGGER + 1 == RUNNER_PADS);
+enum { SELECT, LISTENED, LISTENED_AS_INPUT, TRIGGER, SCREEN_SELECT };
+static_assert(SCREEN_SELECT + 1 == RUNNER_PADS);
 
 static void
 add_pads(runner_devices_t *d, uint32_t at)
@@ -676,7 +713,11 @@ add_pads(runner_devices_t *d, uint32_t at)
 	pads[TRIGGER].name = "TRIGGER";
 	pads[TRIGGER].ends = trigger_ends;
 	pads[TRIGGER].unit = TRIGGER_UNIT;
+	pads[SCREEN_SELECT].name = RUNNER_SCREEN_SELECT;
+	pads[SCREEN_SELECT].ends = first_end;
+	pads[SCREEN_SELECT].unit = SCREEN_SELECT_UNIT;
 	spi_values[SMLM_KINDS_PARAMETER_Spi_device_select] = at + SELECT;
+	screen_values[SMLM_KINDS_PARAMETER_Spi_device_select] = at + SCREEN_SELECT;
 	pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_line] = at + LISTENED;
 	if (pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_trigger] != SMLM_NONE)
 		pulse_values[SMLM_KINDS_PARAMETER_Pulse_line_trigger] = at + TRIGGER;
@@ -707,6 +748,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	smlm_refusal_t refusal;
 	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0;
 	bool sensor_held = false, select_held = false, pulse_held = false;
+	bool screen_held = false;
 
 	runner_kinds[BLUETOOTH_ADVERTISEMENT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_advertisement];
@@ -734,6 +776,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			const runner_device_state_t held = { .slot = slot,
 			    .place = place };
 			uint32_t of, address;
+			bool is_screen;
 
 			if (kind == NULL ||
 			    need.name_bytes >= sizeof(d->fields[at]))
@@ -751,15 +794,18 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				runner_advertisement.device = held;
 				continue;
 			}
-			if ((of == SPI_DEVICE && select_held) ||
+			is_screen = is_color_screen(&need, of);
+			if ((of == SPI_DEVICE && (is_screen ? screen_held : select_held)) ||
 			    (of == PULSE_LINE && pulse_held))
 				return (false);
-			select_held = select_held || of == SPI_DEVICE;
+			screen_held = screen_held || is_screen;
+			select_held = select_held || (of == SPI_DEVICE && !is_screen);
 			pulse_held = pulse_held || of == PULSE_LINE;
 			memset(d->fields[at], 0, sizeof(d->fields[at]));
 			memcpy(d->fields[at], need.name, need.name_bytes);
 			d->ready[at] = (smlm_ready_t){ 0 };
 			d->states[at] = held;
+			d->states[at].tells_screen = is_screen_line(&need, of);
 			d->devices[at] = (smlm_device_t){ .kind = kind,
 			    .calls = runner_calls[of],
 			    .scopes = runner_scopes[of],
@@ -793,6 +839,12 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				    runner_sensor_of(&d->states[at], address);
 				sensor_values[0] = address;
 				d->bindings[at].parameters = sensor_values;
+			}
+			if (is_screen) {
+				d->devices[at].scopes = runner_color_screen_scopes;
+				d->devices[at].reset = runner_color_screen_reset;
+				d->devices[at].state = runner_color_screen_of(&d->states[at]);
+				d->bindings[at].parameters = screen_values;
 			}
 			if (of == PULSE_LINE) {
 				const bool has_trigger = states_trigger(&need);

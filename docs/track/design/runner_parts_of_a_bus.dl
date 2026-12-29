@@ -1,0 +1,10 @@
+item(id: :runner_parts_of_a_bus, title: "The runners' sensor and color screen each keep an outcome for its take", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    runtime/test/runner_sensor.c and runtime/test/runner_color_screen.c have the same discard
+    of a room, take of an outcome and end of a take: an outcome that some looks do not find,
+    one of a case, and the bytes lent. They share the fates of exchanges (runner_fates_t);
+    the outcome that waits (pending, looks_left, outcome, wanted) can go the same way, with
+    the room as an argument, some forty lines less.
+  """).
+}

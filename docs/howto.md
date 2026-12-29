@@ -45,6 +45,12 @@ M0 in progress (repo + skeletons). Today:
   what a person reads on the example's glass = `screen_lines` in `desk.rb`, by the file of `medium`. Slow drawing: count pieces (looks at
   a tree's node, builds into the room), not steps: a field load is some 230 cycles of an M0+, a build
   1,300, another step 35.
+* Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `st7789` (a glass =
+  data; `turn` -> the chip's order). Runners' ST7789 = `runner_color_screen.{h,c}`, an SPI part whose select is
+  `SCREEN_CS` + the output `SCREEN_DC` as its line; what is seen = command 0xF1 + column + row, fates 0xF0, a power cut
+  0xF2; room 256; dark for good or until a reset by what its header lists. Tests: `device_apps/library_color_screen.sml`
+  (dots, turns), `_wires.sml` (cuts, failures, another part's turns), seeds, windows + waits = `colors_are_shown`,
+  `a_color_screen_comes_back` in `libraries.rb`; steps = `steps_of_colors` in `app_differential.ml`.
 * Fonts of the library `screen` = the library `spleen`: no `.sml` in the tree, made by
   `tools/gen/fonts.rb` from `libraries/spleen/*.bdf` (rule in `compiler/lib/libraries/dune`; text to
   read or to copy into a project: `DIR/compiler/default/compiler/lib/libraries/spleen.sml`; a font, a

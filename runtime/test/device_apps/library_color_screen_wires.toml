@@ -1,0 +1,13 @@
+libraries = ["screen"]
+
+[devices]
+bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
+command = { at = "SCREEN_DC", end = "hold" }
+dial = { at = "SPI", select = "SELECT" }
+
+[[process]]
+entry = "main"
+
+[[process]]
+entry = "turns"
+name = "turns"

@@ -54,6 +54,17 @@ enum {
 	FATE_WHOLES = 0x80	/* with a count in the low bits, so many whole ones */
 };
 
+/* What becomes of the next exchanges, as a test told it. */
+typedef struct {
+	uint8_t		told[32];
+	uint32_t	count;
+	uint32_t	met;
+} runner_fates_t;
+
+void		runner_fates_told(runner_fates_t *fates, const uint8_t *told,
+		    uint32_t count);
+uint32_t	runner_next_fate(runner_fates_t *fates);
+
 /* The kind's scopes, in the order of its operations' names. */
 extern const smlm_scope_t runner_sensor_scopes[];
 
