@@ -1,0 +1,7 @@
+item(id: :callers_in_a_reused_slot_untested, title: "No test asks for a fault's callers in a slot that was used again", severity: :low) {
+  body(text: """
+    test_callers_stay asks for the callers of a fault over restarts of a class. A slot of a
+    spawned process that a later process takes, and a slot that is retired, are asked in no
+    test; both were found right by reading runtime/src/callers.c and its callers.
+  """).
+}
