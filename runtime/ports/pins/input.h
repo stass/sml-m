@@ -9,10 +9,10 @@
  * that a port gives it, and the rows of which a board's table of inputs is made.
  * A pin has the number that pins.h gives it.
  *
- * The driver signals a pin's watch when the pin has the level that the last read
- * did not answer.  Each read asks the port for that level, and a handler that
- * found it asks for nothing: so a pin costs at most one interrupt for each read,
- * whatever is wired to it.
+ * The driver signals a pin's watch when the pin has, or had for a moment, the level
+ * that the last read did not answer.  Each read asks the port for that level, and a
+ * handler that found it asks for nothing: so a pin costs at most one interrupt for
+ * each read, whatever is wired to it.
  */
 
 #ifndef SMLM_INPUT_H
@@ -37,7 +37,9 @@
  * what was asked before; a pin that has the level already is reported at once.
  * The port's handler, which interrupts the engine's thread on its core, takes the
  * asking back, calls smlm_input_changed once for the pin and then rings the port's
- * doorbell.  A port with no interrupt for a pin does nothing, and the pin's entry
+ * doorbell.  It ends the asking of the pin that interrupted also when the level is
+ * gone by then.  A level that is there already may be reported by the call itself, in
+ * the same way.  A port with no interrupt for a pin does nothing, and the pin's entry
  * names no ready flag.
  *
  * smlm_input_forget takes the asking back.

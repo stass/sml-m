@@ -85,7 +85,7 @@ extern const uint8_t smlm_rp2_priorities[];
 /* The PWM block's interrupt, the wrap of a slice, its handler's name. */
 void	smlm_rp2_pwm_irq(void);
 
-/* The GPIO bank's interrupt, a level that an input pin was asked for (input.c). */
+/* The GPIO bank's interrupt, an edge that an input pin was asked for (input.c). */
 void	smlm_rp2_input_irq(void);
 
 /* The alarm that the drivers share (shared_alarm.c). */

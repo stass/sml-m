@@ -1,0 +1,15 @@
+item(id: :input_edges_on_a_board, title: "No board has shown what a fast wire costs an RP2's input pin", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    The RP2's input pins are asked for latched edges (runtime/ports/rp2/input.c). Host tests count the
+    interrupts over a model of the bank; the registers themselves (input_block.h) are used on a board
+    alone. Wanted, on an RP2040 and an RP2350: the board test board_input, which makes a pulse that is
+    over before the handler may look and times both ways through a read against its 200 cycles; and a
+    PWM output wired to an input, which is read once and then costs one interrupt, and one more for
+    each further read, up to the highest rate of the output. The datasheets do not say whether the
+    bank samples a pin for its edges as the processor's own look does: a wire that rests high after
+    glitches shorter than a clock would show a level that is not told. On the ESP32-S3 the same
+    wire settles whether the status register keeps a level that is gone, which its manual describes
+    by the register's set and clear alone.
+  """).
+}

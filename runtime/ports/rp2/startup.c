@@ -183,7 +183,7 @@ smlm_rp2_pwm_irq(void)
 	smlm_rp2_force_reset();
 }
 
-/* A level that an input pin was asked for, in a firmware with no input. */
+/* An edge that an input pin was asked for, in a firmware with no input. */
 [[gnu::weak]] void
 smlm_rp2_input_irq(void)
 {

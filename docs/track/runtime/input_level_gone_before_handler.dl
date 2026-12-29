@@ -9,4 +9,5 @@ item(id: :input_level_gone_before_handler, title: "A pulse that is gone before t
     that counts entries, and a handler whose entry with nothing found ends an asking. Nordic's
     pins latch what they sense. Zephyr's glue on the ESP32-S3 is to be read for the same.
   """).
+  closed(as: :done, note: "Confirmed, by the datasheets (RP2040 2.19.3, RP2350 9.5: a level is not latched, an edge is) and by a test over a model of the bank: 50 pulses that were over before the handler looked cost 50 interrupts for one read. The RP2's handler now asks for the edge toward the level, whose latch names the pin of every interrupt; the asking looks at the pin once the edges before it are forgotten, so a level that is there is reported without an interrupt and a later change is latched. The other ports do not have it: the nRF54L15's handler and nrfx's under Zephyr go by the pin's latch, each pin of the Alif has a line of its own, and Zephyr's driver of the ESP32-S3 goes by a status register that is kept until it is cleared. The run on a board is input_edges_on_a_board.").
 }

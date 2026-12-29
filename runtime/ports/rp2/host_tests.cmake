@@ -6,7 +6,7 @@
 # count longer; what a start copies of the drivers' row (copy_row.c); which Pico the
 # firmware runs on (which_pico.c); the refusal of a
 # board's file that names another chip than the build's; what a PWM output keeps
-# (pwm.c); and the I2C bus (i2c.c).
+# (pwm.c); the input pins' interrupts (input.c); and the I2C bus (i2c.c).
 # Each seed's test must fail.
 
 foreach(variant IN ITEMS plain SEED_DIRECTION_IGNORED SEED_ENDPOINT_IGNORED)
@@ -85,6 +85,30 @@ foreach(variant IN ITEMS plain SEED_EVERY_WORD_FOLLOWED)
 		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
 		set_tests_properties(${name} PROPERTIES
 		    PASS_REGULAR_EXPRESSION "a pad that the chip has")
+	endif()
+endforeach()
+
+# The input pins over a model of the GPIO bank: what a wire costs in interrupts, and
+# that no change is lost.  Its seeds ask for a level, which is gone with its pulse;
+# do not look at the pin once its edges are cleared; leave the edges from before; and
+# take back in the handler what came since its look.
+foreach(variant IN ITEMS plain SEED_INPUT_LEVEL SEED_INPUT_UNSEEN SEED_INPUT_STALE
+    SEED_INPUT_LOOKED_TWICE)
+	string(TOLOWER ${variant} name)
+	set(name rp2_input_bank_${name})
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_input_bank.c
+	    ${CMAKE_CURRENT_LIST_DIR}/input.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c)
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_LIST_DIR}/input_model.h)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/rp2040 ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/bus ${PROJECT_SOURCE_DIR}/ports/serial)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_kinds smlm_run_lines)
+	add_test(NAME ${name} COMMAND ${name})
+	if(NOT variant STREQUAL plain)
+		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
+		set_tests_properties(${name} PROPERTIES WILL_FAIL ON)
 	endif()
 endforeach()
 

@@ -75,8 +75,19 @@ drive(bool high)
 	(void)smlm_rp2_pin_levels();
 }
 
+/* A pulse of the low pad that is over before the handler may look. */
+static void
+pulse_unseen(void)
+{
+	const uint32_t mask = save_and_disable_interrupts();
+
+	drive(true);
+	drive(false);
+	restore_interrupts(mask);
+}
+
 /*
- * Whether a level of any pin is asked for.  A report takes its asking back, so a
+ * Whether an edge of any pin is asked for.  A report takes its asking back, so a
  * pin that was read and is asked for nothing has been reported.
  */
 static bool
@@ -195,6 +206,11 @@ signals(void)
 	}
 	if (read_pin(BUTTON) || !asked())
 		return (fail("reads another level", 0));
+	pulse_unseen();
+	if (asked())
+		return (fail("asked again behind a pulse that was over", 0));
+	if (read_pin(BUTTON) || !asked())
+		return (fail("reads the pulse that was over", 0));
 	drive(true);
 	if (asked() || !read_pin(BUTTON))
 		return (fail("the last level is not told", 0));
@@ -205,30 +221,51 @@ signals(void)
 	return (true);
 }
 
-static bool
-costs(void)
+/*
+ * The most cycles of a read, or of an asking for the level that is there, which is
+ * what a read does whose pin has changed since its look.
+ */
+static uint32_t
+most_cycles(bool there)
 {
 	uint32_t most = 0;
 
-	configure(BUTTON, SMLM_KINDS_WORD_Pin_input_pull_up);
-	systick_hw->rvr = 0xffffff;
-	systick_hw->csr = 5;
 	for (uint32_t i = 0; i < 1000; i++) {
 		const uint32_t mask = save_and_disable_interrupts();
 		const uint32_t from = systick_hw->cvr;
 		uint32_t taken;
 
-		(void)read_pin(BUTTON);
+		if (there)
+			smlm_input_ask(BUTTON, true);
+		else
+			(void)read_pin(BUTTON);
 		taken = (from - systick_hw->cvr) & 0xffffff;
 		restore_interrupts(mask);
 		if (taken > most)
 			most = taken;
 	}
+	return (most);
+}
+
+static bool
+costs(void)
+{
+	uint32_t read, there;
+
+	configure(BUTTON, SMLM_KINDS_WORD_Pin_input_pull_up);
+	systick_hw->rvr = 0xffffff;
+	systick_hw->csr = 5;
+	read = most_cycles(false);
+	there = most_cycles(true);
 	systick_hw->csr = 0;
-	smlm_port_test_value(CASE, "a read, cycles", most);
+	smlm_port_test_value(CASE, "a read, cycles", read);
+	smlm_port_test_value(CASE, "asked for the level there, cycles", there);
 	smlm_input_reset(&smlm_input_ready[BUTTON],
 	    SMLM_KINDS_END_Pin_input_release);
-	return (most <= READ_CYCLES || fail("a read takes, cycles", most));
+	if (read > READ_CYCLES)
+		return (fail("a read takes, cycles", read));
+	return (there <= READ_CYCLES ||
+	    fail("asked for the level there, cycles", there));
 }
 
 /* ---- under an engine ---- */

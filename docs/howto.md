@@ -4290,7 +4290,9 @@ Run from repo root.
   `input.h`): a read asks the port for the other level; the port's handler takes
   the asking back, calls `smlm_input_changed`, rings the doorbell. Host test
   `runtime/test/input_pin.c` (the pin changes at any point of the driver's calls);
-  RP2040: `rp2/input.c` (level interrupts of the bank, IRQ 13), board test
+  RP2040: `rp2/input.c` (latched edges of the bank, IRQ 13; never its levels: one that is
+  over leaves no pin to end), registers in `input_block.h`, host test `rp2_input_bank_*`
+  (`test_input_bank.c` over `input_model.h`: counts entries), board test
   `rp2040_input` (`test_input.c`: the pad drives itself through its own output).
   nRF54L15: `nrf54l15/input.c` (sense + latch + GPIOTE port event, lines
   GPIOTE30_0 = P0, GPIOTE20_0 = P1; P2 = no interrupt, entry w/ `NULL` flag).

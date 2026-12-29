@@ -7,81 +7,68 @@
 /*
  * The input pins of the port's chips (input.h): a pin is its GPIO.
  *
- * The chip's datasheet gives the bank's interrupts: each GPIO has four
- * bits of a register that enables them for the first processor, of which this uses
- * the two of a level.  A level is not latched, so what was gone before the handler
- * looked is not reported, and one that is there when it is enabled interrupts at
- * once.  A write to a register's set or clear alias changes the bits that are 1 and
- * no other, so the thread and the handler, which interrupts it, need no lock.
+ * A pin is asked for the edge that leads to the level, and never for the level
+ * itself: a level that is over before the handler looks leaves no trace of whose it
+ * was, so its asking would stay and the next pulse interrupt again.  An edge is
+ * latched, so the handler finds the pin of every interrupt and ends its asking.
  */
 
-#include "hardware/regs/intctrl.h"
-#include "hardware/structs/io_bank0.h"
-#include "hardware/structs/pads_bank0.h"
-
-#include "chip_registers.h"
-#include "core.h"
 #include "input.h"
+#include "input_block.h"
 #include "rp2.h"
 #ifdef SMLM_RP2_SEED_KINDS_IN_HANDLER
 #include "smlm_kinds.h"
 #endif
 
-/* The GPIOs of a register, the bits of one, and their mask. */
-enum {
-	GPIOS = 8,
-	BITS = 4,
-	EVERY = (1 << BITS) - 1,
-};
-
-/* The pad's bits for a pull, a word of the kind. */
-static uint32_t
-pull_bits(uint32_t pull)
-{
-	if (pull == SMLM_KINDS_WORD_Pin_input_pull_up)
-		return (PADS_BANK0_GPIO0_PUE_BITS);
-	if (pull == SMLM_KINDS_WORD_Pin_input_pull_down)
-		return (PADS_BANK0_GPIO0_PDE_BITS);
-	return (0);
-}
-
 void
 smlm_input_forget(uint32_t pin)
 {
-	hw_clear_bits(&io_bank0_hw->proc0_irq_ctrl.inte[pin / GPIOS],
-	    (uint32_t)EVERY << pin % GPIOS * BITS);
+	input_block_withdraw(pin / INPUT_BLOCK_PINS, (uint32_t)INPUT_BLOCK_EVERY <<
+	    pin % INPUT_BLOCK_PINS * INPUT_BLOCK_BITS);
 }
 
 void
 smlm_input_claim(uint32_t pin, uint32_t pull)
 {
 	smlm_input_forget(pin);
-	smlm_chip_leave_pad(pin);
-	/* The processor's pin, with none of the register's overrides. */
-	io_bank0_hw->io[pin].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0 <<
-	    IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
-	pads_bank0_hw->io[pin] = PADS_BANK0_GPIO0_IE_BITS |
-	    PADS_BANK0_GPIO0_SCHMITT_BITS | pull_bits(pull) |
-	    PADS_BANK0_GPIO0_DRIVE_VALUE_4MA << PADS_BANK0_GPIO0_DRIVE_LSB;
-	smlm_core_line_on(IO_IRQ_BANK0);
+	input_block_give_pad(pin, pull == SMLM_KINDS_WORD_Pin_input_pull_up,
+	    pull == SMLM_KINDS_WORD_Pin_input_pull_down);
+	input_block_listen();
 }
 
 bool
 smlm_input_level(uint32_t pin)
 {
-	return ((smlm_chip_pad_levels() >> pin & 1u) != 0);
+	return (input_block_level(pin));
 }
 
+/*
+ * What came before is forgotten first and then the pin is looked at, so a change is
+ * seen by the look or latched behind it.  A level that is there needs no interrupt.
+ */
 void
 smlm_input_ask(uint32_t pin, bool high)
 {
 	smlm_input_forget(pin);
-	hw_set_bits(&io_bank0_hw->proc0_irq_ctrl.inte[pin / GPIOS],
-	    (high ? IO_BANK0_PROC0_INTE0_GPIO0_LEVEL_HIGH_BITS :
-	    IO_BANK0_PROC0_INTE0_GPIO0_LEVEL_LOW_BITS) << pin % GPIOS * BITS);
+#ifdef SMLM_RP2_SEED_INPUT_LEVEL
+	/* Seeded fault: the level is asked for, which no latch keeps. */
+	input_block_ask(pin, high ? INPUT_BLOCK_HIGH : INPUT_BLOCK_LOW);
+	return;
+#endif
+#ifndef SMLM_RP2_SEED_INPUT_STALE
+	input_block_clear_edges(pin);
+#endif
+#ifndef SMLM_RP2_SEED_INPUT_UNSEEN
+	if (input_block_level(pin) == high) {
+		smlm_input_changed(pin);
+		smlm_rp2_doorbell_ring();
+		return;
+	}
+#endif
+	input_block_ask(pin, high ? INPUT_BLOCK_RISE : INPUT_BLOCK_FALL);
 }
 
-/* The bank's interrupt, which stays until no enabled level is there. */
+/* The bank's interrupt, which stays until no latched edge is asked for. */
 void
 smlm_rp2_input_irq(void)
 {
@@ -91,11 +78,17 @@ smlm_rp2_input_irq(void)
 		return;
 #endif
 	for (uint32_t i = 0; i < SMLM_RP2_INPUT_REGISTERS; i++) {
-		uint32_t found = io_bank0_hw->proc0_irq_ctrl.ints[i];
+		uint32_t found = input_block_found(i);
 
-		hw_clear_bits(&io_bank0_hw->proc0_irq_ctrl.inte[i], found);
-		for (uint32_t pin = i * GPIOS; found != 0; pin++, found >>= BITS)
-			if ((found & EVERY) != 0)
+#ifdef SMLM_RP2_SEED_INPUT_LOOKED_TWICE
+		/* Seeded fault: what came since the look is taken back untold. */
+		input_block_withdraw(i, input_block_found(i));
+#else
+		input_block_withdraw(i, found);
+#endif
+		for (uint32_t pin = i * INPUT_BLOCK_PINS; found != 0;
+		    pin++, found >>= INPUT_BLOCK_BITS)
+			if ((found & INPUT_BLOCK_EVERY) != 0)
 				smlm_input_changed(pin);
 	}
 #ifndef SMLM_RP2_SEED_INPUT_UNRUNG
