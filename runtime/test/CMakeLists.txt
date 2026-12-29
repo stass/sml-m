@@ -3734,7 +3734,9 @@ smlm_deadline_seeds(test_text_queue
     "LOADER_SEED_ANY_SPEAKER|test_speakers")
 # And so do restarts (test_restarts.c): a wait that does not grow; a history that a
 # restart clears, or that runs by the clock; a slot without identities that waits;
-# a stack that keeps what the last process computed; and a wait that a halt
+# a stack that keeps what the last process computed; callers of a fault that a
+# later one is told with, that the clearing loses, or that one unit of it writes
+# over; and a wait that a halt
 # passes, or whose due time it leaves; a process's wait in its place, and it in
 # that of a process's wait; and a clearing that no poll divides.  Of the restart
 # of an app: one that a spent app or a slot that its halt retires does not prevent;
@@ -3746,6 +3748,9 @@ set(restart_seeds
     "RESTARTS_SEED_WALL_CLOCK|test_comes_back"
     "RESTARTS_SEED_RETIRED_BEGINS|test_retired"
     "PEERS_SEED_STACK_STAYS|test_begins_clean"
+    "CALLERS_SEED_COUNTED_ANEW|test_callers_stay"
+    "PEERS_SEED_CALLERS_STAY|test_callers_stay"
+    "PEERS_SEED_CALLERS_CLEARED|test_callers_stay"
     "PEERS_SEED_TIMERS_STAY|test_begins_clean"
     "PEERS_SEED_GENERATION_KEPT|test_begins_clean"
     "PEERS_SEED_WAIT_STAYS|test_halt_cancels"

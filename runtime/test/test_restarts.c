@@ -95,6 +95,61 @@ fault(program_t *p)
 	smlm_op_ret(&p->code, 0, 1);
 }
 
+/*
+ * A function that no class enters and that calls the function numbered to, whose
+ * frame begins behind slot at of its own.  Returns where it goes on.
+ */
+static uint32_t
+calling(program_t *p, uint32_t at, uint32_t to)
+{
+	uint32_t place;
+
+	p->functions[p->function_count++] = FUNCTION(smlm_asm_next_pc(&p->code),
+	    at + 4);
+	smlm_op_call(&p->code, at, to);
+	place = smlm_asm_next_pc(&p->code);
+	smlm_op_ret(&p->code, 0, 0);
+	return (place);
+}
+
+/*
+ * A class whose process calls depth functions deep, the last of which calls
+ * itself until the stack is full; the others between it and the entry function
+ * take frame words each.  Gives the places where each goes on, the innermost
+ * first.
+ */
+static void
+calling_deep(program_t *p, uint32_t depth, uint32_t frame, uint32_t *places)
+{
+	function(p, 12, WORD, 64);
+	p->classes[0].stack_bytes = STACK_WORDS * 4;
+	smlm_op_call(&p->code, 2, 1);
+	places[depth - 1] = smlm_asm_next_pc(&p->code);
+	smlm_op_ret(&p->code, 0, 0);
+	for (uint32_t f = 1; f < depth - 1; f++)
+		places[depth - 1 - f] = calling(p, frame - 1, f + 1);
+	places[0] = calling(p, 2, depth - 1);
+}
+
+/*
+ * Whether the host is told of count callers of the last fault of the app's
+ * first process, those at places.
+ */
+static bool
+called_from(const host_t *h, uint32_t app, const uint32_t *places,
+    uint32_t count)
+{
+	uint32_t callers[SMLM_HEALTH_CALLERS] = { 0 };
+
+	if (smlm_health_callers(h->e, (smlm_app_id_t){ .number = app }, 0,
+	    callers) != count)
+		return (false);
+	for (uint32_t i = 0; i < count; i++)
+		if (callers[i] != places[i])
+			return (false);
+	return (true);
+}
+
 /* A process that waits for a message that nobody sends. */
 static void
 bystander(program_t *p)
@@ -934,6 +989,111 @@ test_app_starts_in_one_tranche(smlm_unit_t *unit)
 	}
 }
 
+/* Runs one unit of the clearing of a stack, which is all that is to do. */
+static void
+clear_unit(const host_t *h)
+{
+	(void)smlm_run(h->e, SMLM_SCHED_CLEARING_STEP, SMLM_NEVER);
+}
+
+/*
+ * A process that calls depth functions deep until its stack of four units is
+ * full, and that starts again alone or with its app.  Its callers are the same
+ * before the restart, at each unit of the clearing that takes them out of the
+ * stack, while the next process runs and after that one's fault.  A stop amid the
+ * next clearing ends the slot's process by no fault, so none are told then.
+ */
+static void
+callers_stay(smlm_unit_t *unit, uint32_t on_fault, uint32_t depth,
+    uint32_t frame)
+{
+	uint32_t places[SMLM_HEALTH_CALLERS + 2] = { 0 }, spent = 0, units = 0;
+	const uint32_t told = depth < SMLM_HEALTH_CALLERS ? depth :
+	    SMLM_HEALTH_CALLERS;
+	const smlm_process_slot_t *s;
+	program_t p = { 0 };
+	host_t h;
+
+	calling_deep(&p, depth, frame, places);
+	restarts(&p, on_fault, SMLM_IMAGE_EXIT_POLICY_STOP, 2, 1000);
+	host_open(unit, &h, &p, MS_HZ, 0);
+	s = slot_at(&h, 0);
+	SMLM_CHECK(unit, called_from(&h, 1, places, 0));
+	h.clock = run_out(unit, &h, 0, GRANT, &spent);
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_RESTARTING, 0,
+	    SMLM_END_FAULTED));
+	SMLM_CHECK(unit, called_from(&h, 1, places, told));
+	(void)smlm_run(h.e, SMLM_SCHED_TIMER_TRANCHE, SMLM_NEVER);
+	for (; s->starting > SMLM_STARTING_CLEARED; units++) {
+		SMLM_CHECK(unit, called_from(&h, 1, places, told));
+		clear_unit(&h);
+	}
+	SMLM_CHECK_EQ(unit, units, 4);
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_LIVE, 1, SMLM_END_FAULTED));
+	SMLM_CHECK(unit, called_from(&h, 1, places, told));
+	for (uint32_t i = 0; i < STACK_WORDS; i++)
+		SMLM_CHECK(unit, s->stack[i] == 0);
+
+	h.clock = run_out(unit, &h, h.clock, GRANT, &spent);
+	SMLM_CHECK(unit, called_from(&h, 1, places, told));
+	(void)smlm_run(h.e, SMLM_SCHED_TIMER_TRANCHE, SMLM_NEVER);
+	clear_unit(&h);
+	clear_unit(&h);
+	SMLM_CHECK(unit, called_from(&h, 1, places, told));
+	SMLM_CHECK_EQ(unit, smlm_stop(h.e, (smlm_app_id_t){ .number = 1 }),
+	    SMLM_OK);
+	SMLM_CHECK(unit, called_from(&h, 1, places, 0));
+	(void)run_out(unit, &h, h.clock, GRANT, &spent);
+	SMLM_CHECK(unit, is(&h, 0, SMLM_PROCESS_STOPPED, 2, SMLM_END_STOPPED));
+	SMLM_CHECK(unit, called_from(&h, 1, places, 0));
+	host_close(&h);
+}
+
+/*
+ * Every depth in small frames, all but the recursion's in the lowest unit; and
+ * frames longer than a unit, so that each unit finds a caller of its own and, of
+ * the most, one more than is told.
+ */
+static void
+test_callers_stay(smlm_unit_t *unit)
+{
+	const uint32_t longer = SMLM_SCHED_CLEARING_WORDS + 5;
+
+	for (uint32_t depth = 2; depth <= SMLM_HEALTH_CALLERS + 2; depth++) {
+		callers_stay(unit, SMLM_IMAGE_FAULT_POLICY_RESTART, depth, 3);
+		callers_stay(unit, SMLM_IMAGE_FAULT_POLICY_RESTART_APP, depth,
+		    3);
+	}
+	for (uint32_t depth = 3; depth <= SMLM_HEALTH_CALLERS + 1; depth++)
+		callers_stay(unit, SMLM_IMAGE_FAULT_POLICY_RESTART, depth,
+		    longer);
+}
+
+/* Each app is told with its own callers, and one that there is not with none. */
+static void
+test_callers_of_each_app(smlm_unit_t *unit)
+{
+	uint32_t places[2][4] = { 0 }, spent = 0;
+	program_t p[2] = { 0 };
+	bool loaded;
+	host_t h;
+
+	for (uint32_t a = 0; a < 2; a++) {
+		calling_deep(&p[a], 2 + a, 3, places[a]);
+		restarts(&p[a], ON(RESTART, STOP), 1, 1000);
+	}
+	hosts_load(unit, &h, p, 2, MS_HZ, (smlm_config_t){ 0 }, &loaded);
+	SMLM_CHECK(unit, loaded);
+	SMLM_CHECK_EQ(unit, smlm_start(h.e), SMLM_OK);
+	h.clock = run_out(unit, &h, 0, GRANT, &spent);
+	(void)run_out(unit, &h, h.clock, GRANT, &spent);
+	for (uint32_t a = 0; a < 2; a++)
+		SMLM_CHECK(unit, called_from(&h, a + 1, places[a], 2 + a));
+	SMLM_CHECK(unit, called_from(&h, 0, places[0], 0) &&
+	    called_from(&h, 3, places[0], 0));
+	host_close(&h);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_app_comes_back),
 	SMLM_UNIT_CASE(test_stop_cancels_app_restart),
@@ -944,6 +1104,8 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_comes_back),
 	SMLM_UNIT_CASE(test_window),
 	SMLM_UNIT_CASE(test_begins_clean),
+	SMLM_UNIT_CASE(test_callers_stay),
+	SMLM_UNIT_CASE(test_callers_of_each_app),
 	SMLM_UNIT_CASE(test_halt_cancels),
 	SMLM_UNIT_CASE(test_policies),
 	SMLM_UNIT_CASE(test_retired),

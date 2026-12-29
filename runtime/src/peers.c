@@ -958,7 +958,12 @@ smlm_peers_end(const smlm_peers_t *peers, uint32_t slot, smlm_call_t end)
 	smlm_process_slot_t *s = &peers->slots[slot];
 
 	s->end_pc = smlm_process_pc(s->process).raw;
-	s->end_base = smlm_process_base(s->process).raw;
+#ifndef SMLM_PEERS_SEED_CALLERS_STAY
+	/* Seeded fault: without this, a fault is told with an earlier one's. */
+	s->callers = (smlm_callers_t){ .base = 0 };
+#endif
+	if (end.result == SMLM_ISA_RESULT_FAULTED)
+		s->callers.base = smlm_process_base(s->process).raw;
 	s->process = NULL;
 	s->end = end;
 #ifndef SMLM_PEERS_SEED_FAULT_UNCOUNTED
@@ -1216,6 +1221,10 @@ smlm_peers_clear(const smlm_peers_t *peers, uint32_t slot)
 	s->starting--;
 	from = (s->starting - SMLM_STARTING_ARGUMENT) * CLEARING_WORDS;
 	to = words - from < CLEARING_WORDS ? words : from + CLEARING_WORDS;
+#ifndef SMLM_PEERS_SEED_CALLERS_CLEARED
+	/* Seeded fault: without this, a restart loses the callers of a fault. */
+	smlm_callers_read(&s->callers, s->stack, from);
+#endif
 	smlm_process_clear_stack(s->process, from, to);
 	settle_start(peers, slot);
 	return (s->starting > SMLM_STARTING_ARGUMENT);

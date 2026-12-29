@@ -62,7 +62,6 @@
 #include "bound.h"
 #include "devices.h"
 #include "engine.h"
-#include "frame.h"
 #include "interp.h"
 #include "period.h"
 #include "scheduler.h"
@@ -1174,6 +1173,33 @@ fault_name(smlm_isa_fault_t fault)
 	__builtin_trap();
 }
 
+/* What the process of a slot does, an SMLM_PROCESS_ constant. */
+static uint32_t
+process_state(const smlm_app_slot_t *a, uint32_t process)
+{
+	if ((a->restarting && process < a->peers->started) ||
+	    begins_again(a->peers, process))
+		return (SMLM_PROCESS_RESTARTING);
+	return (smlm_peer_live(a->peers, process) == NULL ?
+	    SMLM_PROCESS_STOPPED : SMLM_PROCESS_LIVE);
+}
+
+/*
+ * The slot of a process whose last end can be told, or NULL: of none before the
+ * first end of its slot, nor of one that its app's halt has still to end.
+ */
+static const smlm_process_slot_t *
+slot_with_end(const smlm_engine_t *e, uint32_t app, uint32_t process)
+{
+	const smlm_app_slot_t *a = &e->apps[app];
+	const smlm_process_slot_t *s = &a->peers->slots[process];
+
+	if (has_ended(e, app, process) || (s->generation != 0 &&
+	    process_state(a, process) == SMLM_PROCESS_LIVE))
+		return (s);
+	return (NULL);
+}
+
 bool
 smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app,
     uint32_t process, smlm_process_health_t *out)
@@ -1185,18 +1211,10 @@ smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app,
 		return (false);
 	s = &e->apps[slot].peers->slots[process];
 	*out = (smlm_process_health_t){ .class_index = s->class_index,
-	    .state = SMLM_PROCESS_LIVE };
-	if ((e->apps[slot].restarting &&
-	    process < e->apps[slot].peers->started) ||
-	    begins_again(e->apps[slot].peers, process))
-		out->state = SMLM_PROCESS_RESTARTING;
-	else if (smlm_peer_live(e->apps[slot].peers, process) == NULL)
-		out->state = SMLM_PROCESS_STOPPED;
-	out->restarts = restarts_of(e->apps[slot].peers, s);
-	out->faults = s->faults;
-	/* The first of the slot has not ended yet, or its app's halt has to end it. */
-	if (!has_ended(e, slot, process) && (s->generation == 0 ||
-	    out->state != SMLM_PROCESS_LIVE))
+	    .state = process_state(&e->apps[slot], process),
+	    .restarts = restarts_of(e->apps[slot].peers, s),
+	    .faults = s->faults };
+	if (slot_with_end(e, slot, process) == NULL)
 		return (true);
 	out->end = s->end.result == SMLM_ISA_RESULT_STOPPED ?
 	    SMLM_END_STOPPED : SMLM_END_RETURNED;
@@ -1212,35 +1230,26 @@ smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app,
 	return (true);
 }
 
-/*
- * Each frame but the first of a stack has its record in the word before it, and
- * the record says how far down its caller's frame starts: so the base falls at
- * every turn, and the walk ends with the stack whatever a record says.
- */
 uint32_t
 smlm_health_callers(const smlm_engine_t *e, smlm_app_id_t app,
     uint32_t process, uint32_t callers[SMLM_HEALTH_CALLERS])
 {
 	const uint32_t slot = slot_of(app);
 	const smlm_process_slot_t *s;
-	smlm_frame_record_t record;
-	uint32_t base, count = 0;
+	smlm_callers_t all;
+	uint32_t count;
 
 	if (process >= smlm_engine_processes(e, slot))
 		return (0);
-	s = &e->apps[slot].peers->slots[process];
-	if (!has_ended(e, slot, process) ||
-	    s->end.result != SMLM_ISA_RESULT_FAULTED)
+	s = slot_with_end(e, slot, process);
+	if (s == NULL)
 		return (0);
-	base = s->end_base;
-	while (base > 0 && count < SMLM_HEALTH_CALLERS) {
-		record = smlm_frame_record_read(s->stack[base - 1]);
-		if (record.slot >= base)
-			break;
-		base -= 1 + record.slot;
-		if (count == 0 || callers[count - 1] != record.pc)
-			callers[count++] = record.pc;
-	}
+	/* What no clearing has passed is still in the stack. */
+	all = s->callers;
+	smlm_callers_read(&all, s->stack, 0);
+	count = smlm_callers_count(&all);
+	for (uint32_t i = 0; i < count; i++)
+		callers[i] = all.places[i];
 	return (count);
 }
 

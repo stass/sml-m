@@ -1079,8 +1079,10 @@ bool		smlm_health_process(const smlm_engine_t *e, smlm_app_id_t app,
  * image's code section where each would have gone on, the innermost first.  A
  * run of equal ones, which a recursion leaves, is given once, and the outer ones
  * past SMLM_HEALTH_CALLERS are left out.  Returns how many of callers it filled:
- * none for a process that last ended otherwise, or that there is not, and none
- * once another has begun in its place, which clears the stack they are read from.
+ * none for a process that last ended otherwise, or that there is not.  They are
+ * those of the fault that smlm_health_process() tells of, and stay as long, also
+ * while another process runs in its place: until that one ends, or its app is
+ * stopped or is to start again.
  */
 #define	SMLM_HEALTH_CALLERS	4
 

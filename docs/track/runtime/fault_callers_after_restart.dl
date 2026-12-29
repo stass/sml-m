@@ -9,4 +9,5 @@ item(id: :fault_callers_after_restart, title: "The callers of a fault are lost o
     first unit of the clearing, whose walk must be bounded where a recursion leaves many equal
     frames.
   """).
+  closed(as: :done, note: "The slot's record keeps the callers until its next end, 16 bytes a slot. Each unit of the clearing walks the frames in its own words before it clears them, so no recursion makes a unit longer than its 32 words.").
 }

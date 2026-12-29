@@ -294,6 +294,7 @@ function(smlm_runtime_archive name)
 	add_library(${name} STATIC
 		${PROJECT_SOURCE_DIR}/src/admission.c
 		${PROJECT_SOURCE_DIR}/src/bit_write.c
+		${PROJECT_SOURCE_DIR}/src/callers.c
 		${PROJECT_SOURCE_DIR}/src/codec.c
 		${PROJECT_SOURCE_DIR}/src/container.c
 		${PROJECT_SOURCE_DIR}/src/engine.c

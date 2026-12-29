@@ -41,6 +41,7 @@
  * SMLM_PEERS_SEED_LOOKS_ANEW, SMLM_PEERS_SEED_SLOT_BEFORE_SIZE,
  * SMLM_PEERS_SEED_ANY_ARGUMENT, SMLM_PEERS_SEED_ARGUMENT_LEFT_OUT,
  * SMLM_PEERS_SEED_PACKED_STAYS, SMLM_PEERS_SEED_FAULT_UNCOUNTED,
+ * SMLM_PEERS_SEED_CALLERS_STAY, SMLM_PEERS_SEED_CALLERS_CLEARED,
  * SMLM_PEERS_SEED_REFUSED_IN_RING, SMLM_PEERS_SEED_BEGINS_WITHOUT_ROOM,
  * SMLM_PEERS_SEED_WAIT_STAYS, SMLM_PEERS_SEED_SERIAL_AFRESH,
  * SMLM_PEERS_SEED_LATE_MONITOR_WAITS, SMLM_PEERS_SEED_ENDED_WATCHER_TOLD,
@@ -57,6 +58,7 @@
 #include <stdint.h>
 
 #include "bound.h"
+#include "callers.h"
 #include "interp.h"
 #include "mailbox.h"
 #include "object.h"
@@ -110,8 +112,10 @@ struct smlm_inbox {
  * SMLM_STARTING_ARGUMENT, and above both the units that clear its stack.  held
  * is the devices of whichever process the slot has, the row of each by the word
  * that names it, or NULL.  class_index is the class of the slot, and
- * end_pc the place of the instruction by which the last process ended, in the
- * frame that starts at the word end_base of the stack.  taken is one more than
+ * end_pc the place of the instruction by which the last process ended; of one
+ * that a fault ended, callers has the callers of that instruction, as far as a
+ * clearing of the stack has come: the others are still in the stack, where
+ * smlm_health_callers() reads them.  taken is one more than
  * the number of the slot whose cleanup the pending spawn of its process waits
  * for, or 0.  faults counts the slot's ends by a fault, which are fewer than the
  * generations.
@@ -136,8 +140,8 @@ struct smlm_process_slot {
 	uint32_t	 cleanup;
 	uint32_t	 starting;
 	uint32_t	 discarded;
-	uint32_t	 end_base;
 	uint32_t	 taken;
+	smlm_callers_t	 callers;
 	smlm_call_t	 end;
 };
 
@@ -353,7 +357,8 @@ void	smlm_peers_begin(const smlm_peers_t *peers, uint32_t slot);
 
 /*
  * A unit of the start of the live process in slot slot, whose stack is not
- * clear: clears SMLM_SCHED_CLEARING_WORDS words of it, or what is left.  Returns
+ * clear: clears SMLM_SCHED_CLEARING_WORDS words of it, or what is left, once the
+ * callers of a fault that the words hold are in the slot's record.  Returns
  * whether more are to be cleared; without, the process can run or, where a
  * program spawned it, decode its argument.
  */

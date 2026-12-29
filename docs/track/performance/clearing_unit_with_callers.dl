@@ -1,0 +1,14 @@
+item(id: :clearing_unit_with_callers, title: "The price of a unit of a stack's clearing is not measured with the walk through a recursion", severity: :low) {
+  tag(name: :hypothesis).
+  idea(name: :clearing_unit_is_a_step_with_the_walk, claim: "A unit of the clearing, 32 words for 4 fuel, stays within the time that its fuel stands for also where each word of it is a frame record of a recursion, since the walk reads one record for each frame; the cycles of the first units of a restart after a StackOverflow in a function with the smallest frame, on an M0+ and an M33 board, beside those after a fault in the entry function, settle it",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Each unit of the clearing first walks through the frames that lie in its words, to keep the
+    callers of the last fault (design 17, "The record of a fault"). The walk is at most one turn
+    for each word, a load, a mask, a shift and two comparisons, against one store for the
+    clearing. After any end but a fault it does nothing. A unit that is too dear is answered
+    with fewer words or a higher price in `spec/sched`, not with another mechanism. No test
+    counts the turns: that they are at most the unit's words follows from the base, which each
+    turn lowers by a word or more.
+  """).
+}

@@ -248,7 +248,8 @@ M0 in progress (repo + skeletons). Today:
 * Restart of a process: decision + history + wait length = `runtime/src/restarts.c`
   (no clock, no timer, no app), called by `end_process` (engine.c); wait armed by
   the last cleanup unit, served by `smlm_peers_serve_timer` -> `smlm_peers_begin`;
-  stack cleared by `clear_stack` units (`slot->starting` counts them); record per
+  stack cleared by `clear_stack` units (`slot->starting` counts them), each of which
+  first reads a fault's callers out of its words (`runtime/src/callers.c`); record per
   slot of a restarting class after the due times (`smlm_app_layout`). Due-time
   positions of a slot: registrations, its process's wait (a receive's deadline or
   a sleep; `smlm_slot_wait_entry`), then restart wait where the class restarts
@@ -606,7 +607,8 @@ each test's comment names its seed).
   tests `test_source_map`, `test_heap_words`, seeds `SMLM_BOARD_SEED_*`, fuzz =
   `fuzz_board_text`'s fourth reader; lines vs the optimizer:
   `compiler/test/end_to_end/fault_lines.rb BIN WORK`. Callers of a fault:
-  `smlm_health_callers` -> report lines `caller`.
+  `smlm_health_callers` (kept over a restart; test `test_restarts` `test_callers_*`)
+  -> report lines `caller`.
   `host/` (lib `host`, the only compiler lib w/ I/O) = `Spawn.run` (the
   ONE way to run a program: argv, no shell parses it, no PATH lookup,
   explicit environment, stdin null,

@@ -43,7 +43,7 @@
 /* The code of an image as it is laid out, and where its functions start. */
 typedef struct {
 	smlm_asm_t	code;
-	uint32_t	functions[4];
+	uint32_t	functions[8];
 	uint32_t	function_count;
 	smlm_class_t	classes[4];
 	uint32_t	class_count;
