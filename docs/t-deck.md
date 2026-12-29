@@ -169,7 +169,7 @@ val words = Screen.colors (Color.rgb (255, 255, 0), Color.rgb (0, 0, 255), Scree
 
 fun forever () = ( Process.sleep (Time.fromSeconds 3600); forever () )
 
-fun main ({bus : Spi.device, command : Pin.output, light : Pin.output}, _) =
+fun main {bus : Spi.device, command : Pin.output, light : Pin.output} =
   case Screen.start (Screen.st7789 (Screen.tdeck, {bus = bus, command = command})) of
     Err error => Log.line (Screen.explain error)
   | Ok screen =>

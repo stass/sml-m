@@ -66,8 +66,8 @@ your program switches.
 | Raspberry Pi Pico 2 | `smlmicro-0.1-dev-pico2.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) |
 | Pimoroni Interstate 75 W with an RP2350 | `smlmicro-0.1-dev-interstate75w.uf2` | [The Pico 2 and the Interstate 75 W](rp2350.md) |
 
-**The Pico 2 and the Interstate 75 W are not yet tried with these files.** They have a second
-file each, whose name ends in `-riscv`: their page says what it is for. With no board at hand take a
+**The Interstate 75 W is not yet tried with its file, and the Pico 2 with a blinking program
+only.** They have a second file each, whose name ends in `-riscv`: their page says what it is for. With no board at hand take a
 KB2040: the most was tried on that one. How much was tried on yours, its page says.
 
 Take the file of your own board and no other. Boards that look alike have their pins in

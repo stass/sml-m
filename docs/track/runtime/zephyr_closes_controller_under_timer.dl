@@ -1,6 +1,5 @@
 item(id: :zephyr_closes_controller_under_timer, title: "Zephyr's radio controller cannot be closed while its last event's timer runs", severity: :low) {
   tag(name: :simplify).
-  asks(question: "May the fault be reported to the Zephyr project, with the reading below?").
   body(text: """
     Zephyr v4.5.0, subsys/bluetooth/controller: every event of an nRF54L (BT_CTLR_LLL_PREPARE_AT_MARGIN, Kconfig.ll_sw_split
     line 906), and on other chips an event that meets another, starts the one-shot ticker TICKER_ID_LLL_PREEMPT for the
@@ -11,6 +10,10 @@ item(id: :zephyr_closes_controller_under_timer, title: "Zephyr's radio controlle
     case advertises faulted there; 1 of 1 with ends placed in that time (advertises_closes_at_once), with 0, the crystal's
     ticker, at the head of the list; none of 5 runs of 400 such ends each with the pause. That seed's case accepts any
     undefined instruction, not only this one.
+    Zephyr's issue 129979 has the same fault, and its pull request 131136 stops the ticker in ll_reset. On the
+    nRF54L15-PDK a small program of enable, advertise and disable asserted in its fifth cycle with the request's base
+    (96283452d1fb), and passed 5 runs of 400 cycles with its head (50869749930c). In a sixth run, with a counter, the
+    new stop found the ticker listed 200 times.
     The glue works around it: it resets the controller itself and sleeps 5 ms before bt_disable. With a release of
     Zephyr that stops the ticker in its own reset, the glue's bring_to_rest goes away with its seed.
     """).

@@ -76,7 +76,7 @@ What works today:
 | BBC micro:bit V2 (nRF52833, Cortex-M4) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware. Confirmed on a board: loading a program, the LEDs, the motion sensor, and over Bluetooth the temperature and the beacon; the rest of this row is not yet |
 | LilyGO T-Deck (ESP32-S3) | your own programs, loaded over its USB socket with `smlm run`; [its keyboard, trackball and color screen](docs/t-deck.md); no radio or battery yet. Tried on a T-Deck Plus |
 | Pimoroni Interstate 75 W (RP2350, Cortex-M33) | your own programs, loaded with `smlm run`; drawing on a panel of 64 by 32 color LEDs, with a test firmware only, on which [examples/flames](examples/flames/flames.sml) and the library `strip` run |
-| Raspberry Pi Pico 2 (RP2350) | a firmware file that nobody has put on a board yet; only test programs have run on one, from its memory |
+| Raspberry Pi Pico 2 (RP2350) | your own programs, loaded with `smlm run`; a firmware file for each of the chip's two kinds of processor, both tried on a board with a blinking program |
 | Alif Ensemble DevKit (Cortex-M55) | input and output pins, in test firmware only |
 
 What is not there yet:
