@@ -1,0 +1,16 @@
+item(id: :screen_costs_unmeasured, title: "What a picture on a screen costs is computed, not measured", severity: :medium) {
+  tag(name: :hypothesis).
+  body(text: """
+    Design 44, "Costs" and "Risks"; plan row L2.1, which measures these before any code of the
+    library screen and can send the design back. The figures stand on one board measurement
+    (an I2C exchange awaited by a sleep of a thousandth takes 1.25 ms where its wire time is
+    0.3; records:measurements/2026-12-28-first-real-parts-on-a-pico.md@30cabec) and on modeled
+    cycles of an RP2040 (records:research/2026-12-28-small-displays@171dd51, ours.md). Nothing
+    of a color screen was on a board, and the micro:bit's and the T-Deck's computing are not
+    modeled.
+  """).
+  idea(name: :wait_of_no_length, claim: "A sleep of no length between two exchanges of a run returns within the exchange's own time on an idle engine and lets a second process run, so an exchange of a run costs under 0.5 ms beside its wire time on SPI and on I2C at 400 kHz; settled by plan row L2.1 (a), the three waits side by side on a Pico WH", verdict: :untested, evidence: "").
+  idea(name: :color_through_rooms, claim: "A color picture sent through rooms of 256 bytes holds design 44's figures: a field of eight characters of 8x16 in under 25 ms and a glass of 320x240 in one color in under a second; refuted if no wait that lets other processes run brings an exchange under 1.5 ms beside its wire time; settled by plan row L2.1 (a) and (b)", verdict: :untested, evidence: "").
+  idea(name: :glyph_by_ready_runs, claim: "A glyph in 16-bit color made by copies from a table of sixteen ready runs of four dots costs a quarter or less of the 0.9 ms for 256 bytes that making it dot by dot is modeled at; settled by plan row L2.1 (b)", verdict: :untested, evidence: "").
+  idea(name: :one_color_glass, claim: "The whole of 128x64 dots from the library's copy takes under 70 ms and a field of eight characters under 15 ms on a Pico WH at 400 kHz; settled by plan row L2.1 (c), and again by L2.3 with the library", verdict: :untested, evidence: "").
+}

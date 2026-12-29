@@ -1,0 +1,19 @@
+item(id: :tdeck_screen_entries, title: "The names of the T-Deck's entries for its screen", severity: :low) {
+  tag(name: :question).
+  tag(name: :portability).
+  body(text: """
+    Design 44, "The programs"; design 41, "The pads"; plan row L2.5. Design 41 gives the screen's
+    select (pad 12) and the backlight (pad 42) to the firmware and leaves the data or command line
+    (pad 11) out. The library screen needs three entries of the board's table:
+    SCREEN_CS, the screen's select, admitted as a part's select as RADIO_CS is;
+    SCREEN_DC, an output for the line that says whether a byte is a command;
+    BACKLIGHT, an output that is on at full while it is high. Its driver also takes pulses for
+    sixteen levels, which no kind makes and this does not offer.
+    A project file then reads lcd = { at = "SPI", select = "SCREEN_CS", rate = 40000000 },
+    command = { at = "SCREEN_DC", end = "hold" } and light = { at = "BACKLIGHT", end = "low" }.
+    Others: LCD_CS and LCD_DC; SCREEN_COMMAND for the line, which is longer and is no word of
+    the chip's sheet (D/CX there). The names of the board's other entries wait in tdeck_names.
+    Recommended: these three.
+  """).
+  asks(question: "May the T-Deck's table name the screen's select SCREEN_CS, its data or command line SCREEN_DC and its backlight BACKLIGHT? Recommended: yes.").
+}

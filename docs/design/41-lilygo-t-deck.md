@@ -9,7 +9,7 @@
 - **Nothing is written to the board before a full copy of its flash is on the owner's computer and the loader has been entered by hand.** The first day has two parts, and the first only reads.
 - **The radio listens in one region, `us915`, and the library has no function that sends.** A region is what the library asks of its caller, and no wall of the system. Sending comes when its signal has evidence under the rule.
 - **The keyboard is a second processor that answers one character at an I2C address, and it loses keys.** No program can replace its firmware, because an exchange on its bus has less room than the frame that opens such an update.
-- **The screen is recorded and not designed**, by the owner's decision of 26 December 2026 on graphics (section 20).
+- **The screen is dark in this section's first version, and its library is section 44's.** The entries that the library needs of this board, the screen's select as a part's, its data or command line and the backlight, come with plan row L2.5, which changes this section first. Section 20 has the owner's answers of 26 and 28 December 2026 on graphics.
 - **This section is written for the plain T-Deck.** The Plus is the same board with a receiver for satellite positions; the Pro is another board.
 
 ## Context and requirements

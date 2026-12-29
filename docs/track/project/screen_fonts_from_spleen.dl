@@ -1,0 +1,18 @@
+item(id: :screen_fonts_from_spleen, title: "The fonts of the library screen come from Spleen, under BSD-2-Clause", severity: :medium) {
+  tag(name: :question).
+  body(text: """
+    Design 44, "Fonts"; design appendix C, D2. Spleen 2.3.0 by Frederic Cambus, BSD-2-Clause as
+    SMLMicro is: fixed cells of 5x8, 6x12, 8x16, 12x24, 16x32 and 32x64, with the degree sign in
+    each. It would be imported whole with its notice and an ORIGIN.md, and four sizes become the
+    fonts small, medium, large and digits. Its bits are then in every image that uses a font, so
+    a product that ships such a firmware owes Spleen's notice in its documents, as it owes
+    SMLMicro's own.
+    The other choice read: X11's fixed fonts (Markus Kuhn's ucs-fonts), public domain, with no
+    notice owed; 4x6 to 10x20, so no large size and no digits of 64 dots without drawing them.
+    Not fit: fonts from GNU FreeFont (GPL), Terminus (OFL: a renamed font and its text beside
+    it), U8g2's collection (mixed terms). records:research/2026-12-28-small-displays@171dd51,
+    survey.md, part 6.
+    Recommended: Spleen.
+  """).
+  asks(question: "May the library screen ship four fonts made from Spleen 2.3.0 (BSD-2-Clause, imported whole with its notice)? Recommended: yes; the other choice is X11's public-domain fixed fonts, whose largest is 10x20.").
+}

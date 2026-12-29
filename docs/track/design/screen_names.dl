@@ -1,0 +1,25 @@
+item(id: :screen_names, title: "The names of the library screen wait for the owner", severity: :low) {
+  tag(name: :question).
+  tag(name: :design).
+  body(text: """
+    Design 44, "Pictures", "Showing", "Fonts" and "Chips, glass and wires". What a person writes:
+
+    libraries = ["screen"]
+    wires = { at = "I2C", address = 0x3C, speed = 400000 }
+      case Screen.start (Screen.ssd1306 wires) of
+        Ok screen => Screen.show (screen, 0, 0, Screen.text (Screen.large, "22.6 C"))
+
+    The library screen, which gives Screen. Screen.start (panel), Screen.show (screen, x, y,
+    picture), Screen.clear, Screen.width, Screen.height. Pictures: Screen.text (font, words),
+    Screen.box (width, height, color), Screen.picture (rows of 0 and 1, as Grid.picture),
+    Screen.beside and Screen.above (lists of pictures), Screen.left, center and right (a field's
+    width and a picture), Screen.tint (ink, paper, picture), Screen.size, Screen.dot (the color
+    at a place). Fonts: Screen.small, medium, large, digits. Panels: Screen.ssd1306 (an I2C
+    part), Screen.st7789 (a glass and the two devices), and Screen.tdeck for that board's glass.
+    Others say: display for the library (longer; the kit's page and docs/language/screens.md say
+    screen); font8, font16, font32 for the fonts, which say the height and not the look; draw for
+    show, which design 37 has for a strip (Strip.draw).
+    Recommended: these names as they are.
+  """).
+  asks(question: "Do the names of design 44 stand: the library screen with Screen.start, show, clear, width, height; text, box, picture, beside, above, left, center, right, tint, size, dot; the fonts small, medium, large, digits; the panels Screen.ssd1306 and Screen.st7789? Recommended: yes.").
+}
