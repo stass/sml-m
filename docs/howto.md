@@ -5562,7 +5562,7 @@ Run from repo root.
   `clocks.c` + `pll.c` compiled from the fetched tree. Seed startups =
   port-library variants `smlm_rp2_<seed>` (`SMLM_RP2_SEED_<SEED>`:
   `early_hang`, `guard_off`, `boot_call`). Link check `firmware_check.rb`
-  per ELF (`no_flash_routine`, `boot_calls`) + the shared stack bound
+  per ELF but those of `smlm_rp2_ready_for_check` (`no_flash_routine`, `boot_calls`) + the shared stack bound
   (`smlm_rp2_bound`, over arm-m/stack_bound.cmake; `<firmware>.stack`;
   w/ a second argument = a test that wants that refusal); refused firmware
   + expected finding listed in CMakeLists.txt; `rp2040_overrun`,
@@ -5631,15 +5631,15 @@ Run from repo root.
   `SMLM_ONCE_LIST`), as its boards have different drivers; every other firmware takes
   `SMLM_CHIP_ONCE_LIST`. The stack bound counts one handler of each priority; a line
   left out of `priorities.c` has the engine alarm's, and the bound may not show it.
-* The Pico's ready-made firmware copies only its program's drivers (`rp2/drivers.h`: one row at
+* The RP2040's ready-made firmwares copy only their program's drivers (`rp2/drivers.h`: one row at
   the arena's end, `.drivers` in `rp2040.ld`). What lies in which kind's part is derived
-  (`rp2/driver_code.rb`) from links `rp2040_ready_pico_to_KIND`, each with one kind more ->
-  `once/ready_pico_row/driver_code.ld`, `driver_kinds.ld`. A new kind: rows in
-  `rp2/board_without.c` + its name in `ROW` of `smlm_rp2_ready_taking_drivers`, small and common
-  ones first; left out, its code just stays in SRAM. Another RP2040 board: that call in place of
-  `smlm_rp2_ready` + `TAKE` in its figures; an RP2350 one: the `.drivers` section and the kinds'
+  (`rp2/driver_code.rb`) for each board from links `rp2040_BOARD_to_KIND` (`BOARD` = `ready`,
+  `ready_pico`, `ready_feather_dvi`), each with one kind more -> `once/BOARD_row/driver_code.ld`,
+  `driver_kinds.ld`. A new kind: rows in `rp2/board_without.c` + its name in `smlm_rp2040_row`,
+  small and common ones first; left out, its code just stays in SRAM. Another RP2040 board: a call
+  of `smlm_rp2_ready_taking_drivers` w/ that row; an RP2350 one: the `.drivers` section and the kinds'
   table in `rp2350.ld.in` too, for its RISC-V cores `.drivers` in `CODE`, and first the weak
-  `smlm_rp2_panel_*` called by a pointer or the panel left out of `ROW` (`reaches_row` says so). Per-kind bytes left: `rp2040_ready_pico.elf.memory`.
+  `smlm_rp2_panel_*` called by a pointer or the panel left out of `ROW` (`reaches_row` says so). Per-kind bytes left: `rp2040_BOARD.elf.memory`.
 * Where a ready-made firmware's RAM goes: `runtime/ports/readymade/memory_figures.rb`, a build
   step (`smlm_memory_figures`, `memory_figures.cmake`; Zephyr boards: `memory_figures` in the
   Makefile) that prints + writes `<fw>.elf.memory`: bytes outside the arena, by kind; the
@@ -5943,7 +5943,7 @@ Run from repo root.
   `test_restart_seed_*`; fuzz target `fuzz_loader`, findings
   `runtime/test/fuzz/loader/`. RP2040 main:
   `runtime/ports/rp2/ready.c`; one firmware per board =
-  `smlm_rp2_ready(NAME TABLE BOARD)` in the port's CMakeLists.txt
+  `smlm_rp2_ready_taking_drivers(NAME TABLE MORE BOARD ROW)` in the port's CMakeLists.txt
   (`rp2040_ready`, `rp2040_ready_pico`; `_watched` counts D7's changes in
   the witness). A feed w/o run deadline = `SMLM_NEVER`. Link check
   (`firmware_check.rb`, last argument = `smlm_slot.h`): below the slot,
@@ -5956,7 +5956,7 @@ Run from repo root.
   `tools/board/rp2040_ready_suite.rb` (last part of `make board
   RP2040_CONFIG=`; programs `runtime/test/device_apps/ready/`, built by
   `make app-images`); leaves the slot empty. New board: its table, a
-  `smlm_rp2_ready` line, a `test_ready_report_*` over the table, its name
+  `smlm_rp2_ready_taking_drivers` line (RP2350: `smlm_rp2350_ready`), a `test_ready_report_*` over the table, its name
   among its chip's in `CHIPS` of `tools/board/firmware_file.rb` + its ELF under
   `firmware` or `firmware-rp2350` in the Makefile.
 * The archive a person downloads (design 21 "The archive"; macOS only so far): `make fetch

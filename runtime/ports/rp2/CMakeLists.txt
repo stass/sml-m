@@ -251,13 +251,14 @@ endforeach()
 # by default, unless its SMLM_ALL_IN_RAM property is set; the board's table does in
 # every link.  With its SMLM_IN_SRAM property set the whole image lies in SRAM,
 # on a chip that has a map for it.  Its link
-# check runs as a test; its stack bound is smlm_rp2_bound's.
+# check runs as a test, but for one that smlm_rp2_link_unchecked makes; its stack bound is
+# smlm_rp2_bound's.
 set(smlm_rp2_once ${CMAKE_CURRENT_BINARY_DIR}/once)
 set(smlm_rp2_once_none ${CMAKE_CURRENT_BINARY_DIR}/once_none)
 foreach(part IN ITEMS once_code once_constants driver_code driver_kinds)
 	file(CONFIGURE OUTPUT ${smlm_rp2_once_none}/${part}.ld CONTENT "")
 endforeach()
-function(smlm_rp2_link name source port deadline_us)
+function(smlm_rp2_link_unchecked name source port deadline_us)
 	string(SHA256 build ${name})
 	string(SUBSTRING ${build} 0 8 build)
 	set(once ${smlm_rp2_once}/$<TARGET_PROPERTY:${name},SMLM_ONCE_LIST>)
@@ -281,6 +282,9 @@ function(smlm_rp2_link name source port deadline_us)
 	    SMLM_ONCE_LIST ${SMLM_CHIP_ONCE_LIST}
 	    LINK_DEPENDS "${SMLM_CHIP_MAP};${SMLM_CHIP_SRAM_MAP};${once}/once_code.ld;${once}/once_constants.ld")
 	file(GENERATE OUTPUT $<TARGET_FILE:${name}>.build CONTENT "${build}\n")
+endfunction()
+function(smlm_rp2_link name source port deadline_us)
+	smlm_rp2_link_unchecked(${name} ${source} ${port} ${deadline_us} ${ARGN})
 	add_test(NAME firmware_check_${name} COMMAND ${SMLM_RUBY}
 	    ${CMAKE_CURRENT_SOURCE_DIR}/firmware_check.rb
 	    ${SMLM_LLVM_OBJDUMP} ${SMLM_LLVM_NM} $<TARGET_FILE:${name}>
@@ -391,15 +395,15 @@ function(smlm_rp2_once_test name)
 endfunction()
 
 # What a ready-made firmware of a board links, over an engine, for a check that it is
-# made for: with the arena's floor of every firmware, and no stack bound.  Its other
-# arguments are definitions.
+# made for: with the arena's floor of every firmware, and no stack bound or link check.
+# Its other arguments are definitions.
 function(smlm_rp2_ready_for_check name engine tables board)
-	smlm_rp2_link(${name} ready.c ${engine} SMLM_NEVER
+	smlm_rp2_link_unchecked(${name} ready.c ${engine} SMLM_NEVER
 	    "SMLM_READY_BOARD=\"${board}\""
 	    "SMLM_READY_RELEASE=\"${SMLM_RELEASE}\"" ${ARGN})
 	target_sources(${name} PRIVATE ${tables})
 	target_link_libraries(${name} PRIVATE smlm_readymade)
-	set_target_properties(${name} PROPERTIES SMLM_READY_MADE ON
+	set_target_properties(${name} PROPERTIES
 	    SMLM_STACK_BYTES ${SMLM_CHIP_READY_STACK})
 endfunction()
 
@@ -463,12 +467,17 @@ function(smlm_rp2_ready_overfull name engine tables board)
 endfunction()
 
 # The figures of where a ready-made firmware's RAM goes, held to the chip's list of
-# what each driver keeps there.  Its other arguments are smlm_memory_figures's.  Not on
-# a RISC-V core, whose code no Arm machine runs.
+# what each driver keeps there, and for one with a drivers' row to a start that copies it.
+# Its other arguments are smlm_memory_figures's.  Not on a RISC-V core, whose code no Arm
+# machine runs.
 include(${PROJECT_SOURCE_DIR}/ports/readymade/memory_figures.cmake)
 function(smlm_rp2_figures name)
 	if(SMLM_CORE STREQUAL "hazard3")
 		return()
+	endif()
+	get_target_property(row ${name} SMLM_ROW)
+	if(row)
+		list(APPEND ARGN TAKE smlm_rp2_take_drivers,smlm_rp2_drivers_start,smlm_rp2_drivers_end,smlm_rp2_drivers_load)
 	endif()
 	smlm_memory_figures(${name} LIST ${smlm_chip_dir}/driver_data.txt
 	    ARENA smlm_rp2_arena_start,smlm_rp2_arena_end
@@ -796,19 +805,19 @@ set(smlm_rp2040_picos_name "Raspberry Pi Pico")
 smlm_rp2_derive_once(ready "${smlm_rp2040_picos}" "${smlm_rp2040_picos_name}"
     SMLM_READY_PICOS SMLM_READY_TAKES_DRIVERS)
 
+# One order of the kinds' code for every board of the chip.
+set(smlm_rp2040_row ROW inputs analog spi i2c pwm color_leds pulses serial)
 smlm_rp2_ready_taking_drivers(ready_pico board_pico.c which_pico.c
-    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS
-    ROW inputs analog spi i2c pwm color_leds pulses serial)
-smlm_rp2_ready(ready_feather_dvi board_feather_dvi.c "Feather RP2040 DVI")
-smlm_rp2_ready(ready board_kb2040.c "KB2040")
+    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS ${smlm_rp2040_row})
+smlm_rp2_ready_taking_drivers(ready_feather_dvi board_feather_dvi.c ""
+    "Feather RP2040 DVI" ${smlm_rp2040_row})
+smlm_rp2_ready_taking_drivers(ready board_kb2040.c "" "KB2040" ${smlm_rp2040_row})
 foreach(name IN ITEMS ready ready_pico ready_feather_dvi)
 	smlm_rp2_once_test(${name})
 endforeach()
 smlm_rp2_figures(rp2040_ready)
 smlm_rp2_figures(rp2040_ready_feather_dvi)
-set(smlm_rp2_take smlm_rp2_take_drivers,smlm_rp2_drivers_start,smlm_rp2_drivers_end,smlm_rp2_drivers_load)
-smlm_rp2_figures(rp2040_ready_pico TAKE ${smlm_rp2_take}
-    BOARDS smlm_board smlm_board_pico_w)
+smlm_rp2_figures(rp2040_ready_pico BOARDS smlm_board smlm_board_pico_w)
 smlm_rp2_figures_without(board_kb2040.c "KB2040" pins inputs pwm analog color_leds
     i2c serial spi pulses)
 # A driver with a room of its own, which the figures refuse though the arena keeps its
@@ -831,7 +840,7 @@ foreach(seed IN ITEMS arena_over_drivers part_too_near)
 	    "${smlm_rp2040_picos_name}" SMLM_READY_PICOS
 	    SMLM_READY_TAKES_DRIVERS SMLM_RP2_SEED_${definition})
 	smlm_rp2_lies_in_row(${name} ready_pico)
-	smlm_rp2_figures(${name} TAKE ${smlm_rp2_take} SEED)
+	smlm_rp2_figures(${name} SEED)
 	add_test(NAME ${name}_memory COMMAND ${CMAKE_COMMAND}
 	    --build ${CMAKE_BINARY_DIR} --target ${name}_memory)
 	set_tests_properties(${name}_memory PROPERTIES PASS_REGULAR_EXPRESSION
