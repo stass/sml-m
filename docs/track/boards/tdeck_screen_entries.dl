@@ -1,5 +1,4 @@
 item(id: :tdeck_screen_entries, title: "The names of the T-Deck's entries for its screen", severity: :low) {
-  tag(name: :question).
   tag(name: :portability).
   body(text: """
     Design 44, "The programs"; design 41, "The pads"; plan row L2.5. Design 41 gives the screen's
@@ -15,5 +14,5 @@ item(id: :tdeck_screen_entries, title: "The names of the T-Deck's entries for it
     the chip's sheet (D/CX there). The names of the board's other entries wait in tdeck_names.
     Recommended: these three.
   """).
-  asks(question: "May the T-Deck's table name the screen's select SCREEN_CS, its data or command line SCREEN_DC and its backlight BACKLIGHT? Recommended: yes.").
+  closed(as: :done, note: "The owner took the recommendation on 28 December 2026 (design section 20, Decisions recorded): SCREEN_CS, SCREEN_DC and BACKLIGHT.").
 }

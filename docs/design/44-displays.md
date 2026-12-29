@@ -173,7 +173,7 @@ A screen is held by the process whose entry's record has its devices (section 13
 
 ### The programs
 
-Each is whole with its project file. The T-Deck's entries are those of "Questions for the owner".
+Each is whole with its project file. The T-Deck's entries are `SCREEN_CS`, `SCREEN_DC` and `BACKLIGHT`.
 
 **The same on the T-Deck's color screen.** `run` is the first program's, word for word; its reading here is half of the board's supply as a share of the input's range.
 
@@ -416,13 +416,3 @@ A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit 87,384 to 112,9
 3. **The SSD1306's answer that it is lit** is read from its sheet and from `oled`'s runs on one module; row L2.3 holds it on the kit's screen, with a start after a holder that ended at each exchange.
 4. **`Screen.tdeck`'s turn, inversion and order of colors are unread, and so is what a steady high level does to the T-Deck's backlight**, whose driver counts pulses (section 41). The maker's example and the board's first run are their source.
 5. **The wait of no length is measured on one port.** Another port's clock decides its gain, and a second part that exchanges on the same bus during a run was not measured: rows L2.3 and L2.4.
-
-### Questions for the owner
-
-Each is an `asks` of its tracker item.
-
-1. **The names** (`screen_names`). The library `screen`; `Screen.start`, `show`, `clear`, `width`, `height`; `text`, `box`, `picture`, `beside`, `above`, `left`, `right`, `size`, `dot`; the fonts `small`, `medium`, `large`, `digits`; the panels `Screen.ssd1306` and `Screen.st7789`. Recommended: as they are. `display` is the other word for the library; it is longer, and `screen` is what the kit's page already calls the part.
-2. **`oled` goes** (`screen_replaces_oled`). The library of 28 December 2026 and its three functions leave with the first version of `screen`, and `examples/screen` and its page are rewritten. Recommended: yes; nothing was released.
-3. **The scope of 0.1** (`screen_in_the_first_release`). Recommended: the first version is in 0.1 in `oled`'s place; color runs beside 0.1 with the T-Deck, as that board does.
-4. **The fonts' license** (`screen_fonts_from_spleen`). Spleen 2.3.0, BSD-2-Clause, its four files imported with its notice. Recommended: yes. The other choice is X11's fixed fonts, public domain, with no notice owed and no size above 10 by 20.
-5. **The T-Deck's three entries** (`tdeck_screen_entries`). `SCREEN_CS`, the screen's select as a part's; `SCREEN_DC`, its data or command line; `BACKLIGHT`, an output that is on at full while it is high. Recommended: these, beside `RADIO_CS` and its neighbors (tracker `tdeck_names`).

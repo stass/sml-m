@@ -1,5 +1,4 @@
 item(id: :screen_replaces_oled, title: "Whether the library screen replaces the library oled", severity: :low) {
-  tag(name: :question).
   tag(name: :design).
   body(text: """
     Design 44, "Alternatives considered". oled has start, text and clear and a font of its own,
@@ -15,5 +14,5 @@ item(id: :screen_replaces_oled, title: "Whether the library screen replaces the 
     superseded.
     Recommended: A.
   """).
-  asks(question: "Does the library oled go when the first version of the library screen lands, with its example and its page rewritten? Recommended: yes.").
+  closed(as: :done, note: "The owner took the recommendation on 28 December 2026 (design section 20, Decisions recorded): A, oled goes when the first version of screen lands.").
 }

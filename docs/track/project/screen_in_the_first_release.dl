@@ -1,5 +1,4 @@
 item(id: :screen_in_the_first_release, title: "Whether the library screen is in the first release", severity: :medium) {
-  tag(name: :question).
   body(text: """
     Design 44, "Stages"; plan block L2. The libraries of 0.1 are the owner's answer of 26 December
     2026 (library_scope_of_first_release), with oled added by plan row L1.12.
@@ -10,5 +9,5 @@ item(id: :screen_in_the_first_release, title: "Whether the library screen is in 
     C: all of it in 0.1, which then waits for SPI on a board and for a color screen.
     Recommended: A. The first version needs nothing outside 0.1 and is sized M and two S.
   """).
-  asks(question: "Is the first version of the library screen (one-color screens on I2C) part of 0.1 in the place of oled, with the color family beside 0.1? Recommended: yes.").
+  closed(as: :done, note: "The owner took the recommendation on 28 December 2026 (design section 20, Decisions recorded): A, the first version is in 0.1 in the place of oled, and color runs beside 0.1.").
 }

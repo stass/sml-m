@@ -1,5 +1,4 @@
 item(id: :screen_fonts_from_spleen, title: "The fonts of the library screen come from Spleen, under BSD-2-Clause", severity: :medium) {
-  tag(name: :question).
   body(text: """
     Design 44, "Fonts"; design appendix C, D2. Spleen 2.3.0 by Frederic Cambus, BSD-2-Clause as
     SMLMicro is: fixed cells of 5x8, 6x12, 8x16, 12x24, 16x32 and 32x64, with the degree sign in
@@ -14,5 +13,5 @@ item(id: :screen_fonts_from_spleen, title: "The fonts of the library screen come
     survey.md, part 6.
     Recommended: Spleen.
   """).
-  asks(question: "May the library screen ship four fonts made from Spleen 2.3.0 (BSD-2-Clause, its four files imported with its notice)? Recommended: yes; the other choice is X11's public-domain fixed fonts, whose largest is 10x20.").
+  closed(as: :done, note: "The owner took the recommendation on 28 December 2026 (design section 20, Decisions recorded): Spleen 2.3.0 with its notice.").
 }

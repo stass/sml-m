@@ -1,5 +1,4 @@
 item(id: :screen_names, title: "The names of the library screen wait for the owner", severity: :low) {
-  tag(name: :question).
   tag(name: :design).
   body(text: """
     Design 44, "Pictures", "Showing", "Fonts" and "Chips, glass and wires". What a person writes:
@@ -21,5 +20,5 @@ item(id: :screen_names, title: "The names of the library screen wait for the own
     show, which design 37 has for a strip (Strip.draw).
     Recommended: these names as they are.
   """).
-  asks(question: "Do the names of design 44 stand: the library screen with Screen.start, show, clear, width, height; text, box, picture, beside, above, left, right, size, dot; the fonts small, medium, large, digits; the panels Screen.ssd1306 and Screen.st7789? Recommended: yes.").
+  closed(as: :done, note: "The owner took the recommendation on 28 December 2026 (design section 20, Decisions recorded): these names as they are.").
 }
