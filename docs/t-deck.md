@@ -7,8 +7,10 @@ starts whenever the board gets power.
 **What was tried and what was not.** On one T-Deck Plus, from a Mac, this firmware was
 installed, and `smlm run` and `smlm stop` worked without a hand on the board. The copy of its
 flash was made and, before the installation, written back whole. The first of the two ways into
-the loader by hand worked, once. Not tried: the second way, the maker's file, a plain T-Deck,
-the trackball and the keyboard in a program, and any of this from Linux.
+the loader by hand worked, once. Programs read the keyboard and the trackball: at an easy pace
+each key came once and none was lost, shift, space, Enter and backspace among them, and each way
+of the ball came under its own name. Not tried: fast typing, a fast roll, the second way into the
+loader, the maker's file, a plain T-Deck, and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
 [`Log.line`](language/log.md), it reads the keyboard and the

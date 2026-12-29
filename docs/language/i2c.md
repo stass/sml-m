@@ -10,8 +10,8 @@ the program has two calls: `Mpu6050.start`, which finds and wakes it, and
 `Mpu6050.acceleration`, which says how it is pulled along each axis, in thousandths of the
 earth's pull. A part that no library knows takes [a few lines more](#a-parts-registers-in-one-call).
 
-Read so far: the motion sensor inside a micro:bit V2, and on a Raspberry Pi Pico a board from a
-kit, sold as an MPU6050. Its chip was a relative, an MPU-6515. Many such boards bear one, and the
+Read so far: the motion sensor inside a micro:bit V2, the keyboard of a
+[T-Deck Plus](../t-deck.md), and on a Raspberry Pi Pico a board from a kit, sold as an MPU6050. Its chip was a relative, an MPU-6515. Many such boards bear one, and the
 library takes those that tell acceleration as an MPU6050 does. No part has been tried on the
 micro:bit's bus at the edge.
 
