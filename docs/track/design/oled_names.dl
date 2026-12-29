@@ -19,5 +19,5 @@ item(id: :oled_names, title: "The names of the library oled wait for the owner",
     be one function and no second font, and is left out.
     Recommended: these names as they are.
   """).
-  closed(as: :superseded, note: "The library screen takes the place of oled, by the owner's answer of 28 December 2026 (screen_replaces_oled); Registers.writeBytes stays an author's function under the rule of its library.").
+  closed(as: :superseded, note: "The library screen takes the place of oled, by the owner's answer of 28 December 2026 (screen_replaces_oled); Registers.writeBytes went with oled, its one caller.").
 }

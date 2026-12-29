@@ -662,12 +662,6 @@ let a_part =
    [devices]\npart = { at = \"I2C\", address = 0x68 }\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
 
-(* The same part at the address of a screen. *)
-let a_lit_screen =
-  "libraries = [\"oled\", \"registers\"]\n\
-   [devices]\npart = { at = \"I2C\", address = 0x3C }\n\
-   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
-
 (* What the compiler built of [text] with the project file [project], and the lines
    that the counting runner prints of its image. *)
 let counted_run ~runners ~work_dir ~project options text =
@@ -776,17 +770,6 @@ let calling_a_sensor (register, value) call times =
     \  | Err _ => General.unreachable ()\n"
     call register value times
 
-(* The same of a screen that was started. *)
-let calling_a_screen fate call times =
-  Printf.sprintf
-    "fun go (_, 0) = ()\n\
-    \  | go (screen, left) = (ignore (%s); go (screen, left - 1))\n\
-     fun main ({part : I2c.device}, _) =\n\
-    \  case Oled.start part of\n\
-    \    Ok screen => (ignore (Registers.write (part, 0wxF0, %d)); go (screen, %d))\n\
-    \  | Err _ => General.unreachable ()\n"
-    call fate times
-
 (* A read is one allocation and one copy into it; a write and an advertise copy the
    caller's bytes once into the driver's room and allocate their closure in a
    region; a count does neither.  The compiler's choices change nothing of it. *)
@@ -823,12 +806,6 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes () =
       { nothing with heap = heap_of_the_axes + 2; region = exchanges });
     ("(ignore (Mpu6050.acceleration sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
-
-(* A line of text is ten exchanges, of which each byte is computed where the driver lends
-   its room, by closures in regions: none of the heap, whatever the text. *)
-let screen_costs =
-  [ ("Oled.text (screen, 0, \"22.6 C\")", { nothing with region = 21 });
-    ("Oled.text (screen, 3, \"ten and more\")", { nothing with region = 21 }) ]
 
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]
@@ -1028,11 +1005,6 @@ let costs_that_are_stated ~runners ~work_dir =
   List.iter (accelerates (acceleration_costs ~heap_of_the_axes:2 ())) [ fate whole; fate late ];
   accelerates (acceleration_costs ~heap_of_the_axes:0 ()) (fate not_acknowledged);
   accelerates (acceleration_costs ~exchanges:2 ~heap_of_the_axes:2 ()) loses_its_power;
-  List.iter
-    (fun fate -> costs_hold ~runners ~work_dir ~project:a_lit_screen ~program:(calling_a_screen fate) screen_costs)
-    [ whole; late ];
-  costs_hold ~runners ~work_dir ~project:a_lit_screen ~program:(calling_a_screen not_acknowledged)
-    [ ("Oled.text (screen, 0, \"22.6 C\")", { nothing with region = 4 }) ];
   let counted ~project ~program call stated =
     if cost_of ~runners ~work_dir ~project ~program Driver.chosen call <> stated then
       fail "%s is not counted as it is" call
@@ -1225,7 +1197,7 @@ let () =
      thing that a wire can do, and the start of an n on the screen. *)
   let asking =
     [ (Sys.argv.(7), 200, "with (1023000 1023000)"); (Sys.argv.(8), 2000, "says \"nothing in range\"");
-      (Sys.argv.(9), 42000, "says \"26 C, 65 %\""); (Sys.argv.(10), 4500, "sends 40 f0 f0 30 30") ]
+      (Sys.argv.(9), 42000, "says \"26 C, 65 %\""); (Sys.argv.(10), 4500, "sends 40 e0 e0 20 20") ]
   in
   let failures = ref 0 in
   let failed name text =

@@ -385,46 +385,84 @@ end
 desk.holds("climate", &says_climate)
 desk.caught("a sum that is not held to the bits", "climate", library: { "dht" => { "= sum\n" => "= sum orelse true\n" } }, &says_climate)
 
-# What stands on the screen's lines, by the font of the library itself, whose drawing the
-# program library_oled is held to: each line that was drawn whole, with its number.
-SHEETS = File.read(File.expand_path("../../../libraries/oled/oled.sml", __dir__)).scan(/"([.# ]{71})"/).flatten.each_slice(8)
-CHARACTERS = SHEETS.flat_map { |rows| rows.map { |row| row.split(" ") }.transpose }.each_with_index.to_h { |dots, i| [dots, (32 + i).chr] }
-def screen_lines(sent)
-  sent.slice_when { |_, bytes| bytes.first.zero? }.filter_map do |(window, *dots)|
-    bytes = dots.select { |first, *| first == 0x40 }.flat_map { |_, *rest| rest }
-    next unless window.size == 7 && bytes.size == 240
+# The cells of the screen's medium font, each by its sixteen rows of eight dots as its
+# file writes them.  fonts.rb holds the library's cells to that file.
+MEDIUM = File.read(File.expand_path("../../../libraries/spleen/spleen-8x16.bdf", __dir__))
+             .scan(/^ENCODING (\d+)$.*?^BITMAP\n(.*?)^ENDCHAR$/m)
+             .select { |code, _| [*32..126, 176].include?(code.to_i) }
+             .to_h { |code, rows| [rows.split.map { _1.to_i(16) }, code.to_i.chr(Encoding::UTF_8)] }
 
-    rows = (0...16).step(2).map do |y|
-      (0...120).step(2).map { |x| bytes[y / 8 * 120 + x][y % 8] == 1 ? "#" : "." }.each_slice(6).map { |dot| dot.first(5).join }
+# The four lines of sixteen characters that a glass of 128 by 64 dots shows, whose memory
+# is eight rows of 128 bytes, the lowest bit of each the upper dot.
+def read_lines(glass)
+  glass.each_slice(2).map do |upper, lower|
+    upper.zip(lower).each_slice(8).map do |columns|
+      rows = (0...16).map { |y| columns.reduce(0) { |row, pair| 2 * row + pair[y / 8][y % 8] } }
+      MEDIUM.fetch(rows, "?")
+    end.join.rstrip
+  end
+end
+
+# What a person reads on the screen at each question that ends a show, from what the part
+# was sent: a window of the memory, the bytes that fill it, and the question whether the
+# screen is lit.  The question of a start, behind the word that lights the screen, is not one.
+def screen_lines(sent)
+  glass = Array.new(8) { Array.new(128, 0) }
+  window = before = nil
+  filled = 0
+  sent.filter_map do |exchange|
+    first, *rest = exchange
+    asked = exchange == [0] && before != [0, 0xAF]
+    before = exchange
+    if first == 0x40
+      left, right, top = window
+      rest.each do |byte|
+        row, column = filled.divmod(right - left + 1)
+        glass[top + row][left + column] = byte
+        filled += 1
+      end
+    elsif exchange.size == 7 && exchange.values_at(0, 1, 4) == [0, 0x21, 0x22]
+      window = exchange.values_at(2, 3, 5)
+      filled = 0
     end
-    [window[5] / 2, rows.transpose.map { |character| CHARACTERS.fetch(character) }.join.rstrip]
+    read_lines(glass) if asked
   end
 end
 
 # The readings of the runners' DHT11 (runner_pulse.c) on the screen: 0 climate, 1 screen.
 missing = ["no sensor", ""]
-READINGS = [["26.0 C", "33 %"], missing, missing, ["26.9 C", "33 %"], missing, ["-10.1 C", "33 %"]].freeze
-shows_readings = lambda do |readings, starts|
+READINGS = [["26.0 \u00B0C", "33 %"], missing, missing, ["26.9 \u00B0C", "33 %"], missing, ["-10.1 \u00B0C", "33 %"]].freeze
+# The line that the example says of a screen that does not answer.
+UNANSWERED = "no screen answers: look at its four wires, then at its address"
+shows_readings = lambda do |readings, starts, told = 0|
   lambda do |acts|
     lines = screen_lines(acts.sent(1))
-    expected = readings.flat_map { |upper, lower| [[0, upper], [1, lower]] }
+    expected = readings.map { |upper, lower| [upper, lower, "", ""] }
     begun = acts.sent(1).count { |bytes| bytes.first.zero? && bytes.include?(0xAE) }
     if lines.first(expected.size) != expected then "it shows #{lines.first(expected.size)}"
     elsif begun != starts then "the screen is started #{begun} times"
+    elsif acts.said.map(&:last) != [UNANSWERED] * told then "it says #{acts.said.map(&:last).first(4)}"
     end
   end
 end
 desk.holds("screen", &shows_readings.call(READINGS, 1))
 desk.caught("a cold day without its minus", "screen", program: { "if thousandths < 0" => "if false" }, &shows_readings.call(READINGS, 1))
 
+desk.caught("a line only as long as its words", "screen",
+            program: { "Screen.left (Screen.width screen, Screen.text (Screen.medium, words))" => "Screen.text (Screen.medium, words)" },
+            &shows_readings.call(READINGS, 1))
+
 # The screen is unplugged during its second reading, behind the 38 exchanges of its start and
-# the 20 of the first, and answers again at the second start behind it.
-loose = { "= find (climate, screen)\n" =>
-          "= (ignore (I2c.exchange (screen, 0, fn room => Buffer.buildInto (room, <<0xF0:u8, 186:u8, 1:u8, 1:u8, 1:u8, 0:u8>>)));\n    " \
-          "find (climate, screen))\n" }
-later = shows_readings.call([READINGS.first, *READINGS.drop(2)], 3)
+# the 19 of the first, and answers again at the second start behind it.
+loose = { "= find (climate, wires)\n" =>
+          "= (ignore (I2c.exchange (wires, 0, fn room => Buffer.buildInto (room, <<0xF0:u8, 185:u8, 1:u8, 1:u8, 0:u8>>)));\n    " \
+          "find (climate, wires))\n" }
+later = shows_readings.call([READINGS.first, *READINGS.drop(2)], 3, 2)
 desk.holds("screen", program: loose, &later)
-desk.caught("a failed text passed over", "screen", program: { **loose, "    | _ => find (climate, screen)" => "    | _ => show (climate, screen, oled)" }, &later)
+desk.caught("a failure that is not told", "screen",
+            program: { **loose, "( Log.line (Screen.explain error); Process.sleep" => "( Process.sleep" }, &later)
+desk.caught("a failed show passed over", "screen",
+            program: { **loose, "    | Err error => again (climate, wires, error)\n  end" => "    | Err _ => show (climate, wires, screen)\n  end" }, &later)
 
 # The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze

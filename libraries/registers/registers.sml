@@ -8,7 +8,7 @@ structure Registers :> sig
   (* NoAnswer: the part did not acknowledge: the wiring, or the address.
      Bus: the bus failed, or did not end the exchange in its time.
      Unexpected: something answers, and not as this part does.
-     Of a write that failed the part may have taken some bytes, so after each of the
+     Of a write that failed the part may have taken the byte, so after each of the
      three the part is started again. *)
   datatype error = NoAnswer | Bus | Unexpected
 
@@ -19,11 +19,6 @@ structure Registers :> sig
 
   (* Writes a byte into a register.  Once it returns Ok, the part has acknowledged it. *)
   val write : I2c.device * u8 * u8 -> (unit, error) result
-
-  (* Writes so many bytes from a register on, in one exchange, each the function's for its
-     place from 0.  Once it returns Ok, the part has acknowledged them all.  A board has
-     room for 31. *)
-  val writeBytes : I2c.device * u8 * int * local (int -> u8) -> (unit, error) result
 end = struct
   datatype error = NoAnswer | Bus | Unexpected
 
@@ -67,21 +62,4 @@ end = struct
       | Err error => Err error
     end
 
-  fun writeBytes (part, first, count, byteAt : local (int -> u8)) =
-    let
-      fun behind (room : local Buffer.writer, i) =
-        if i = count then Ok ()
-        else
-          case Buffer.buildInto (room, <<(byteAt i):u8>>) of
-            Ok () => behind (room, i + 1)
-          | full => full
-      fun send (room : local Buffer.writer) =
-        case Buffer.buildInto (room, <<first:u8>>) of Ok () => behind (room, 0) | full => full
-    in
-      region r limit 64 in
-        case begin (part, 0, (fn room => send room) at r) of
-          Ok () => finish (part, fn _ => SOME ())
-        | Err error => Err error
-      end
-    end
 end

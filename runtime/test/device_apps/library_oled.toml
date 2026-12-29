@@ -1,8 +1,0 @@
-libraries = ["oled", "registers"]
-
-[devices]
-part = { at = "I2C", address = 0x3C }
-
-[[process]]
-entry = "main"
-heap_space_bytes = 8192

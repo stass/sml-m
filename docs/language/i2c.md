@@ -15,8 +15,8 @@ Read so far: the motion sensor inside a micro:bit V2, the keyboard of a
 library takes those that tell acceleration as an MPU6050 does. No part has been tried on the
 micro:bit's bus at the edge.
 
-A small screen is wired in the same way, and the library `oled` writes on it:
-[text on a small screen](screens.md).
+A small screen is wired in the same way, and the library `screen` draws on it:
+[text and pictures on a small screen](screens.md).
 
 ## Wiring
 
@@ -141,9 +141,7 @@ fun temperature sensor =
   part's.
 - `Registers.write (part, register, value)` sets one register. `Ok ()` says that the part has
   acknowledged it.
-- `Registers.writeBytes (part, register, count, byteAt)` writes `count` bytes, up to 31, from a
-  register on, in one exchange: `byteAt 0` is the first, `byteAt 1` the next.
-- All three answer `Err Registers.NoAnswer` where the part did not acknowledge, `Err Registers.Bus`
+- Both answer `Err Registers.NoAnswer` where the part did not acknowledge, `Err Registers.Bus`
   where the bus failed or did not end in time, and `read` answers `Err Registers.Unexpected`
   where `make` gave `NONE`. After any of them set the part up again from its start.
 - A part that answers is not yet a part that measures. From the moment it has power

@@ -33,8 +33,7 @@ M0 in progress (repo + skeletons). Today:
   themselves + fault (`library_registers.sml`, `library_mpu6050.sml`; seeds in `libraries.rb`, the example's in `desk.rb`);
   the same part at 0x3C = a screen's chip by its sheet (`runner_screen.{h,c}`: what a person sees = 0xF1 + page + column, a power
   cut = 0xF2; a command that no table has = dark for good, a value that none has = dark until the
-  command comes with one that fits), for `screen` (below) and for `oled` (`library_oled.sml`: pictures; `a_screen_is_drawn`: seeds + a start lights
-  last; the text on the example's lines = `screen_lines` in `desk.rb`, by the font of `oled.sml`; page `docs/language/screens.md`);
+  command comes with one that fits), for `screen` (below);
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
@@ -42,7 +41,8 @@ M0 in progress (repo + skeletons). Today:
   rows of one into the driver's room, a copy a piece), `ssd1306`. Tests: `device_apps/library_screen.sml`
   (every dot of the runners' glass against `Screen.dot`), `library_screen_wires.sml` (cuts, failures), their
   seeds + the exchanges of a picture in `end_to_end/libraries.rb`; steps, allocations, a thousand graphs
-  in a small process = `pictures_are_cheap` in `app_differential.ml`. Slow drawing: count pieces (looks at
+  in a small process = `pictures_are_cheap` in `app_differential.ml`; page `docs/language/screens.md`;
+  what a person reads on the example's glass = `screen_lines` in `desk.rb`, by the file of `medium`. Slow drawing: count pieces (looks at
   a tree's node, builds into the room), not steps: a field load is some 230 cycles of an M0+, a build
   1,300, another step 35.
 * Fonts of the library `screen` = the library `spleen`: no `.sml` in the tree, made by

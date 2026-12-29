@@ -3,7 +3,7 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those of a part on an I2C bus, registers, mpu6050 and oled, or on a line of pulses,
+# those of a part on an I2C bus, registers and mpu6050, or on a line of pulses,
 # hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
 # (runtime/test/app_runner.c), which print each wave that an output is given, the end
 # that it goes to, and what a part is sent:
@@ -16,13 +16,12 @@
 #   - every wave that these libraries can ask for is one that each port makes, by
 #     the port's own arithmetic;
 #   - the programs of PROGRAMS that read and write registers and a motion sensor,
-#     which hold each answer to what it should be, return; and a reading or a write of more
-#     bytes than a part has room for ends the process at the library's line;
-#   - the program of PROGRAMS that draws on a screen, which holds what a person sees of it to
-#     the pictures that it should have, returns, and a start lights the screen last;
+#     which hold each answer to what it should be, return; and a reading of more bytes
+#     than a part has room for ends the process at the library's line;
 #   - the programs of PROGRAMS that show pictures on a screen, which hold every dot of the glass
 #     to the picture's own and every outcome to what the wires did, return; and a picture that
-#     is shown is one window and the bytes of it, each once, and then one question;
+#     is shown is one window and the bytes of it, each once, and then one question, and a
+#     start lights the screen last;
 #   - the program of PROGRAMS that measures distances returns, and each pulse of the
 #     library stands behind the pause that the part asks for;
 #   - the programs of PROGRAMS that read a sensor's answer on one wire, from replies of their
@@ -101,7 +100,6 @@ class ShippedLibraries
   # A program that never ends is read as far as this, and one that draws on a screen
   # further, which it does not reach.
   LINES = 1000
-  DRAWN_LINES = 12_000
   SHOWN_LINES = 50_000
   SECONDS = 60
 
@@ -215,9 +213,7 @@ class ShippedLibraries
       "an outcome that stays" => ["ignore (I2c.answer (part, fn _ => ()))", "()"],
       "a busy bus given up" => ["; begin (part, count, send) )", "; Err Bus )"],
       "a part that is not there taken for a bus that failed" => ["NoAnswer => Err NoAnswer", "NoAnswer => Err Bus"],
-      "a reply that is not understood taken for no answer" => ["Err Unexpected", "Err NoAnswer"],
-      "many bytes, all of them the first" => ["<<(byteAt i):u8>>", "<<(byteAt 0):u8>>"],
-      "many bytes to the next register" => ["<<first:u8>>) of Ok", "<<(first + 0w1):u8>>) of Ok"] }.each do |what, change|
+      "a reply that is not understood taken for no answer" => ["Err Unexpected", "Err NoAnswer"] }.each do |what, change|
       caught(what, acts_of(source, libraries: { "registers" => [change] }), &returns)
     end
     first_gone = [["; received (inbox, 1)", "; ignore (Process.receive inbox); received (inbox, 1)"]]
@@ -241,47 +237,6 @@ class ShippedLibraries
       "no zeros taken for a reading" => ["if byte = awake then SOME () else NONE", "NONE"],
       "the scale of another range" => ["countsInOneG = 16384", "countsInOneG = 8192"] }.each do |what, change|
       caught(what, acts_of(source, libraries: { "mpu6050" => [change] }), &returns)
-    end
-  end
-
-  # Each fault leaves a picture or an answer that the program finds wrong, or a screen that
-  # is lit before its picture is there.
-  def a_screen_is_drawn
-    source = File.join(@programs, "library_oled")
-    drawn = ->(acts) { acts.ending == ["returned"] && lit_last?(acts) }
-    holds("a screen", acts_of(source, lines: DRAWN_LINES), &drawn)
-    { "a screen that is lit during its start" => ["0xAE:u8", "0xE3:u8"],
-      "the rows that an earlier program cut" => ["0xA8:u8, 0x3F:u8", "0xE3:u8, 0xE3:u8"],
-      "the picture moved by an earlier program" => ["0xD3:u8, 0x00:u8", "0xE3:u8, 0xE3:u8"],
-      "another first row" => ["      0x40:u8,\n", "      0xE3:u8,\n"],
-      "no voltage for the LEDs" => ["0x8D:u8, 0x14:u8", "0x8D:u8, 0x10:u8"],
-      "bytes that go down" => ["0x20:u8, 0x00:u8", "0x20:u8, 0x01:u8"],
-      "left and right exchanged" => ["0xA1:u8", "0xA0:u8"],
-      "upside down" => ["0xC8:u8", "0xC0:u8"],
-      "the rows of another panel" => ["0xDA:u8, 0x12:u8", "0xDA:u8, 0x02:u8"],
-      "no brightness" => ["0x81:u8, 0xCF:u8", "0x81:u8, 0x00:u8"],
-      "a value that the chip does not have" => ["0xDB:u8, 0x20:u8", "0xDB:u8, 0x40:u8"],
-      "every dot lit" => ["0xA4:u8", "0xE3:u8"],
-      "dark dots lit" => ["0xA6:u8", "0xE3:u8"],
-      "a picture that scrolls on" => ["0x2E:u8", "0xE3:u8"],
-      "a command that was cut off" => ["      0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8,\n", ""],
-      "settings that failed passed over" => ["val* () = command (part, settings)", "val _ = command (part, settings)"],
-      "the noise of the memory" => ["val* () = draw (part, width, 0, pages - 1, dark)", "val () = ()"],
-      "a start that asks nothing back" => ["shown)\n      val* () = isShown part", "shown)"],
-      "a line that asks nothing back" => ["      isShown part\n    end\n\n  fun clear", "      Ok ()\n    end\n\n  fun clear"],
-      "a clearing that asks nothing back" => ["in isShown part end", "in Ok () end"],
-      "a dark screen taken for a lit one" => ["0wx40) = 0w0", "0wx40) <> 0w0"],
-      "a line that failed passed over" => ["val* () =\n        region r limit scratch in\n          draw", "val _ =\n        region r limit scratch in\n          draw"],
-      "the lower dots uppermost" => ["List.foldr (fn (row, sum)", "List.foldl (fn (row, sum)"],
-      "the halves of a line exchanged" => ["if i < lineWidth then dots", "if i >= lineWidth then dots"],
-      "dots that are not doubled" => ["4 * sum + 3 *", "4 * sum + 1 *"],
-      "no gap between characters" => ["column = wide orelse ", ""],
-      "the letters one further" => ["Char.ord character - first", "Char.ord character - first + 1"],
-      "another byte is a space" => ["then glyph else sign", "then glyph else 0"],
-      "a fifth line" => ["Int.min (lines - 1, line)", "Int.min (lines, line)"],
-      "a line above the first" => ["Int.max (0, Int.min (lines - 1, line))", "Int.min (lines - 1, line)"],
-      "more bytes than there is room for" => ["val room = 31", "val room = 32"] }.each do |what, change|
-      caught("#{what}, on a screen", acts_of(source, libraries: { "oled" => [change] }, lines: DRAWN_LINES), &drawn)
     end
   end
 
@@ -472,8 +427,6 @@ class ShippedLibraries
     past = ->(count) { [["  ( fated (part, 0w4)\n", "  ( ignore (Registers.read (part, 0wx20, #{count}, one))\n  ; fated (part, 0w4)\n"]] }
     stops = ->(acts) { acts.ending == ["faulted unreachable"] && acts.openings == 1 }
     ["33", "~1"].each { |count| holds("a reading of #{count} bytes", acts_of(source, program: past.call(count)), &stops) }
-    many = [["  ( fated (part, 0w4)\n", "  ( ignore (Registers.writeBytes (part, 0wx20, 32, fn _ => 0w0))\n  ; fated (part, 0w4)\n"]]
-    holds("a write of 32 bytes", acts_of(source, program: many), &stops)
     answered = { "registers" => [["TooLarge => General.unreachable ()", "TooLarge => Err Bus"]] }
     caught("a refusal of registers answered", acts_of(source, program: past.call("33"), libraries: answered), &stops)
   end
@@ -619,7 +572,6 @@ checked.a_refusal_ends_the_process
 checked.every_port_makes_the_waves
 checked.registers_are_read_and_written
 checked.a_motion_sensor_is_read
-checked.a_screen_is_drawn
 checked.pictures_are_shown
 checked.a_picture_is_a_rectangle
 checked.a_picture_is_its_exchanges

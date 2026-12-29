@@ -4,8 +4,8 @@
 #   GND and VCC are the other way round.
 #   a DHT11: its VCC to 3V3, its data leg to GP17 and its GND to GND.
 # Never VCC to VBUS: a part fed 5 V can put them on a pin, which can destroy the board.
-libraries = ["dht11", "oled"]
+libraries = ["dht11", "screen"]
 
 [devices]
 climate = { at = "PULSES", line = "GP17" }
-screen = { at = "I2C", address = 0x3C, speed = 400000 }
+wires = { at = "I2C", address = 0x3C, speed = 400000 }

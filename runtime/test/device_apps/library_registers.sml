@@ -36,19 +36,6 @@ fun longest part =
            Ok (first, count) => first = 0wx5A andalso count = 32
          | Err _ => false)
 
-(* 31 bytes of 1, 2 and so on from the register 0x21 on.  The one before them and the one
-   behind them are as they were. *)
-fun counts reply = Bytes.foldli (fn (i, byte, same) => same andalso U8.toInt byte = i + 1) true reply
-fun many part =
-  ( holds (case Registers.writeBytes (part, 0wx21, 31, fn i => U8.fromInt (i + 1)) of Ok () => true | Err _ => false)
-  ; reads (part, 0wx5A)
-  ; holds (case Registers.read (part, 0wx21, 32, fn reply =>
-             case reply of <<written:bytes(31), behind:u8>> => SOME (counts written andalso behind = 0w0) | _ => NONE) of
-             Ok right => right
-           | Err _ => false)
-  ; holds (case Registers.writeBytes (part, 0wx22, 0, fn _ => 0w0) of Ok () => true | Err _ => false)
-  ; holds (case Registers.read (part, 0wx22, 1, one) of Ok byte => byte = 0w2 | Err _ => false) )
-
 fun outcomes part =
   ( holds (case Registers.write (part, 0wx20, 0wx5A) of Ok () => true | Err _ => false)
   ; reads (part, 0wx5A)
@@ -57,7 +44,6 @@ fun outcomes part =
   ; fated (part, 0w1)
   ; fails (value part, Registers.NoAnswer)
   ; fails (Registers.write (part, 0wx20, 0w1), Registers.NoAnswer)
-  ; fails (Registers.writeBytes (part, 0wx20, 1, fn _ => 0w1), Registers.NoAnswer)
   ; fated (part, 0w3)
   ; fails (value part, Registers.Bus)
   ; fated (part, 0w2)
@@ -112,7 +98,6 @@ fun main ({part : I2c.device}, inbox) =
   ; fated (part, 0w0)
   ; outcomes part
   ; longest part
-  ; many part
   ; watched (part, inbox)
   ; leftovers part
   ; fated (part, 0w5)
