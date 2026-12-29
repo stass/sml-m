@@ -46,7 +46,7 @@ class Archive
   # The files of the tree that go in as they are, each under its own path.  The page
   # on locality is about the rules and not for a person who writes programs.
   TREE = %w[LICENSE basis/*.sml libraries/**/*.{sml,toml} examples/**/*.{sml,toml}
-            docs/{first-blink,microbit,dongle,nrf54l15,rp2350,download}.md docs/language/*.md].freeze
+            docs/{first-blink,microbit,dongle,nrf54l15,rp2350,t-deck,download}.md docs/language/*.md].freeze
   LEFT_OUT = %w[docs/language/locality.md].freeze
   LIST = "SHA256SUMS"
   MAPS = "MAPS"
