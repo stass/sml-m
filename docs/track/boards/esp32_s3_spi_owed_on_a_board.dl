@@ -2,9 +2,11 @@ item(id: :esp32_s3_spi_owed_on_a_board, title: "What the ESP32-S3's SPI controll
   tag(name: :portability).
   body(text: """
     glue/boards/esp32s3_spi.c is held by models written from the maker's texts (design 33, "The
-    SPI controller"; zephyr_spi_bus_esp32s3). On a T-Deck, plan L2.5b and T1.5b:
-    ordinary-send: that a send of 256 bytes at 40 MHz never raises OUTFIFO_EMPTY_ERR; one that
-    did would be answered Unavailable, "the bus failed", with nothing wrong at the screen;
+    SPI controller"; zephyr_spi_bus_esp32s3). A T-Deck Plus has shown a
+    whole picture, sent at 40 MHz with OUTFIFO_EMPTY_ERR heard as a failure, so an ordinary
+    send does not raise it. Owed on a T-Deck, plan L2.5b and T1.5b:
+    failed-exchange: one exchange that fails on the board, and the next one well;
+    second-part: another part on the bus beside the screen;
     underrun: what the clock does when the DMA is behind: the manual has it go on, the register's
     description has it stop. The driver resets the controller in both. And whether
     SPI_MST_TX_AFIFO_REMPTY_ERR can stand without OUTFIFO_EMPTY_ERR: the driver, as the vendor's,

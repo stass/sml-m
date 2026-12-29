@@ -757,7 +757,7 @@ end = struct
   type glass =
     {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
 
-  (* As the board's maker has it.  A second source states blue first. *)
+  (* As the board's maker has it, and as a T-Deck Plus shows it. *)
   val tdeck =
     {width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst = false}
 

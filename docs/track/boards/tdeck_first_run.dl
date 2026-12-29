@@ -15,6 +15,13 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     seconds, and the loader then answered esptool 5.7.0 with --before no-reset. Still open of the first
     part: that way more often than once, and the labels of the modules and of the antenna.
 
+    The screen, on 28 December 2026, by the owner's photo and words: the picture of
+    runtime/test/device_apps/tdeck/picture (firmware file with SHA-256 45bcc57f..., image
+    1b5fa2ac...) upright on black, red at the left top, green at the right top, blue at the left
+    bottom, white at the right bottom, all four fonts readable, yellow on blue as asked, no
+    stripe at an edge, at 40 MHz. So the inversion, the order of red and blue, the turn and the
+    offsets of Screen.tdeck are right there, and a steady high level lights the screen.
+
     Written so far: the kept copy, which the flash still equaled, whole at address 0 by esptool's
     write-flash with the three settings of the flash at keep, in 25 seconds, with the tool's
     own check behind the write. So the way back writes; that the delivered software starts
@@ -91,10 +98,8 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     and with a cable;
     backlight: that the screen stays dark with pad 42 held low, and what the board draws from
     the USB port with the light on;
-    screen: runtime/test/device_apps/tdeck/picture, by eye: red at the left top, green at the
-    right top, blue at the left bottom, white at the right bottom, each with its name, and a
-    line in each font. The colors as their opposites: inverted of Screen.tdeck; red and blue
-    exchanged: blueFirst; on its head: turn; shifted or torn: left, top or the clock;
+    screen: a failed exchange, a second part on the bus, and how long a show takes
+    (esp32_s3_spi_owed_on_a_board, plan L2.5b); and the same picture on a plain T-Deck;
     current: the parts' current with the supply on.
 
     A firmware of the T-Deck on a Pro drives pads that are wired otherwise. Nothing checks it:

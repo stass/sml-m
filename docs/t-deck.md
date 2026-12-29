@@ -9,8 +9,9 @@ installed, and `smlm run` and `smlm stop` worked without a hand on the board. Th
 flash was made and, before the installation, written back whole. The first of the two ways into
 the loader by hand worked, once. Programs read the keyboard and the trackball: at an easy pace
 each key came once and none was lost, shift, space, Enter and backspace among them, and each way
-of the ball came under its own name. Not tried: the screen, fast typing, a fast roll, the second
-way into the loader, the maker's file, a plain T-Deck, and any of this from Linux.
+of the ball came under its own name. A program drew on the screen: upright, with the right colors,
+and readable in all four fonts. Not tried: fast typing, a fast roll, the second way into the
+loader, the maker's file, a plain T-Deck, and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
 [`Log.line`](language/log.md), it reads the keyboard and the
@@ -190,11 +191,12 @@ glass held before. When the program is over the light goes off.
 The light has no steps between on and off here. Nothing on this bus says that the screen is
 there, so a screen that stays black is no error to the program.
 
-If the colors or the sides are wrong, one word of `Screen.tdeck` is: a program can state the glass
-itself, as `{width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst =
-false}`, and change that word. Where black is white and each color its opposite, `inverted` is wrong;
-where red and blue have changed places, `blueFirst`; where the picture stands on its head, `turn`,
-which is then 3.
+On a T-Deck Plus the colors and the sides are right. If they are wrong on yours, one word of
+`Screen.tdeck` does not fit your board's screen: a program can state the glass itself, as
+`{width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst = false}`,
+and change that word. Where black is white and each color its opposite, `inverted` is wrong;
+where red and blue have changed places, `blueFirst`; where the picture stands on its head,
+`turn`, which is then 3.
 
 ## If the computer does not reach the board
 
