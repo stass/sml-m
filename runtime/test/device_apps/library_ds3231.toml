@@ -1,0 +1,8 @@
+libraries = ["ds3231", "registers"]
+
+[devices]
+clock = { at = "I2C", address = 0x68 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

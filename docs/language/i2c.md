@@ -38,7 +38,9 @@ thousandths of the earth's pull. One that lies flat on the table says something 
   of LEDs so, up to 50 times a second, by how the sensor is tilted, and makes the strip red while
   the sensor is away.
 
-A part that no library knows takes [a few lines more](#a-parts-registers-in-one-call).
+The other libraries for parts on this bus: a
+[DS3231](clock.md) for the date and the time. A part that no library knows takes
+[a few lines more](#a-parts-registers-in-one-call).
 
 Read so far: the motion sensor inside a micro:bit V2, the keyboard of a
 [T-Deck Plus](../t-deck.md), and on a Raspberry Pi Pico a board from a kit, sold as an MPU6050. Its chip was a relative, an MPU-6515. Many such boards bear one, and the

@@ -3,8 +3,8 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those of a part on an I2C bus, registers, mpu6050 and keyboard, or on a line of
-# pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
+# those of a part on an I2C bus, registers, mpu6050, keyboard, and
+# ds3231, or on a line of pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
 # (runtime/test/app_runner.c), which print each wave that an output is given, the end
 # that it goes to, and what a part is sent:
 #
@@ -25,6 +25,8 @@
 #   - the program of PROGRAMS that reads a keyboard, which holds each key and failure to
 #     what the part did, returns, and all that the library sends is the one byte of the
 #     command for characters, some fifty times a second at the most;
+#   - the programs of PROGRAMS that measure the air and the light and that set and read a
+#     clock return, and the weather, the lamp and the clock of EXAMPLES do what they say;
 #   - the program of PROGRAMS that waits for the next key returns, each call that had to wait
 #     for the keyboard said one line, and one that never answers is asked again and
 #     again, as is one that nobody types on, in the memory of one look;
@@ -734,6 +736,37 @@ class ShippedLibraries
     end
   end
 
+  def a_clock_is_set_and_read
+    source = File.join(@programs, "library_ds3231")
+    # The time in one exchange, and what says that the clock goes behind it.
+    given = %w[0009051801290228 0e1c08]
+    returns = lambda do |acts|
+      acts.ending == ["returned"] && acts.said == ["no clock answers: look at its four wires"] &&
+        acts.sent.each_cons(2).include?(given)
+    end
+    holds("a clock", acts_of(source), &returns)
+    { "a clock that stopped taken for one that goes" => ["if stopped = 0w1 orelse", "if"],
+      "an hour of twelve taken for one of a day" => ["orelse twelve = 0w1", ""],
+      "another century taken for this one" => ["orelse century = 0w1", ""],
+      "a part of zeros taken for a clock" => ["if weekday = 0w0 then NONE\n          else ", ""],
+      "digits that are no numbers" => ["digits (number byte) = byte", "true"],
+      "a day that its month has not" => ["day <= days (year, month)", "day <= 31"],
+      "no 29 February" => ["then 29 else 28", "then 28 else 28"],
+      "a clock that is not told that it goes" => ["0x1C:u8, 0x08:u8", "0x1C:u8, 0x88:u8"],
+      "two digits as one number" => ["number div 10 * 16", "number div 10 * 10"] }.each do |what, change|
+      caught("#{what}, of a clock", acts_of(source, libraries: { "ds3231" => [change] }), &returns)
+    end
+    never = [["set (clock, (2028, 2, 29)", "set (clock, (2026, 2, 29)"]]
+    stops = ->(acts) { acts.ending == ["faulted unreachable"] && acts.sent.none? { _1.start_with?("00090518") } }
+    holds("a day that there is not", acts_of(source, program: never), &stops)
+    anything = { "ds3231" => [["if not (exists time)", "if false"]] }
+    caught("a day that there is not, set", acts_of(source, program: never, libraries: anything), &stops)
+    # The part of the runners has zeros, which are no time.
+    holds("the example's clock", acts_of(File.join(@examples, "clock/clock"))) do |acts|
+      acts.said.uniq == ["the part that answers is no DS3231: a motion sensor can have the same address"]
+    end
+  end
+
   def an_exchange_past_the_room_ends_the_process
     source = File.join(@programs, "library_registers")
     # Nothing goes before the reading, so no other fault can end the process.
@@ -922,6 +955,7 @@ checked.a_text_is_printed
 checked.a_print_waits_for_its_screen
 checked.screens_stand_apart
 checked.a_color_screen_comes_back
+checked.a_clock_is_set_and_read
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read
 checked.a_key_is_waited_for

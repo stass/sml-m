@@ -33,6 +33,8 @@
    %{workspace_root}/libraries/dht11/dht11.toml
    %{workspace_root}/libraries/dht22/dht22.sml
    %{workspace_root}/libraries/dht22/dht22.toml
+   %{workspace_root}/libraries/ds3231/ds3231.sml
+   %{workspace_root}/libraries/ds3231/ds3231.toml
    %{workspace_root}/libraries/grid/grid.sml
    %{workspace_root}/libraries/hcsr04/hcsr04.sml
    %{workspace_root}/libraries/keyboard/keyboard.sml

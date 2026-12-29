@@ -1,0 +1,7 @@
+# A DS3231 on a Raspberry Pi Pico: its VCC to 3V3, GND to GND, SDA to GP4 and SCL to GP5,
+# with a battery in its holder.  Never VCC to VBUS: a part fed 5 V can put them on a pin,
+# which can destroy the board.
+libraries = ["ds3231"]
+
+[devices]
+clock = { at = "I2C", address = 0x68 }

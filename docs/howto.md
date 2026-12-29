@@ -35,6 +35,8 @@ M0 in progress (repo + skeletons). Today:
   the same part at 0x3C and at 0x3D = a screen's chip by its sheet (`runner_screen.{h,c}`: what a person sees = 0xF1 + page + column, a power
   cut = 0xF2; a command that no table has = dark for good, a value that none has = dark until the
   command comes with one that fits), for `screen` (below);
+  `ds3231` = the plain registers at 0x68, told the bytes of a time (`library_ds3231.sml`);
+  a said line of a library <= 100 bytes, else cut;
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
