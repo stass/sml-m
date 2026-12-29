@@ -32,16 +32,26 @@ M0 in progress (repo + skeletons). Today:
   MPU6050 by its maker's map; the fates of the next exchanges = a write from register 0xF0 on), whose programs check
   themselves + fault (`library_registers.sml`, `library_mpu6050.sml`; seeds in `libraries.rb`, the example's in `desk.rb`);
   the same part at 0x3C = a screen's chip by its sheet (`runner_screen.{h,c}`: what a person sees = 0xF1 + page + column, a power
-  cut = 0xF2; a byte that no table has = dark for good), for `oled` (`library_oled.sml`: pictures; `a_screen_is_drawn`: seeds + a start lights
+  cut = 0xF2; a command that no table has = dark for good, a value that none has = dark until the
+  command comes with one that fits), for `screen` (below) and for `oled` (`library_oled.sml`: pictures; `a_screen_is_drawn`: seeds + a start lights
   last; the text on the example's lines = `screen_lines` in `desk.rb`, by the font of `oled.sml`; page `docs/language/screens.md`);
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
+* Library `screen` (design 44): `libraries/screen/screen.sml` = pictures (a tree of tiles), `put` (eight
+  rows of one into the driver's room, a copy a piece), `ssd1306`. Tests: `device_apps/library_screen.sml`
+  (every dot of the runners' glass against `Screen.dot`), `library_screen_wires.sml` (cuts, failures), their
+  seeds + the exchanges of a picture in `end_to_end/libraries.rb`; steps, allocations, a thousand graphs
+  in a small process = `pictures_are_cheap` in `app_differential.ml`. Slow drawing: count pieces (looks at
+  a tree's node, builds into the room), not steps: a field load is some 230 cycles of an M0+, a build
+  1,300, another step 35.
 * Fonts of the library `screen` = the library `spleen`: no `.sml` in the tree, made by
   `tools/gen/fonts.rb` from `libraries/spleen/*.bdf` (rule in `compiler/lib/libraries/dune`; text to
   read or to copy into a project: `DIR/compiler/default/compiler/lib/libraries/spleen.sml`; a font, a
   character more = its `FONTS`). Refusals of a font file: `tools/gen/test_fonts.rb` (`check-gen`);
-  dots, box + image sizes: `compiler/test/end_to_end/fonts.rb`. A library's notice stands between
+  dots, box + image sizes: `compiler/test/end_to_end/fonts.rb` (its program: `fonts/` beside it; too long
+  for the evaluator's 10,000,000 steps, which every program of `device_apps/` has to stay under). The signs of `small` are drawn in the
+  generator (`SMALL_SIGNS`): its file has them empty. A library's notice stands between
   two lines of `=` in its source -> the archive's `NOTICE` (`notices.rb`).
 * SPI (design 38, plan W1; on the RP2040's boards + the Pico 2: "SPI on RP2040 and RP2350" below): kind `Spi.device`
   (`basis/kinds/spi.toml`) = I2C's two operations over the bus unit (`ports/bus`), write then read; the

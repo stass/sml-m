@@ -13,9 +13,10 @@
  *	- The first byte of an exchange is 0x00 before commands and 0x40 before bytes of
  *	  the picture.  A command and its values may come in several exchanges.
  *	- A reply is the chip's status, whose bit 0x40 says that the screen is not lit.
- *	- Whoever sends a byte that the tables do not have finds the screen dark until
- *	  its next start with power, since the sheet says of such a byte that anything
- *	  may follow.
+ *	- Whoever sends a byte that is no command of the tables finds the screen dark
+ *	  until its next start with power, since the sheet says of such a byte that
+ *	  anything may follow; and whoever gives a command a value that its table does not
+ *	  have, until the same command comes with one that it has.
  *	- Power on finds the picture's memory full of what it happened to hold, every
  *	  setting at the sheet's reset value, and the screen not lit.
  *

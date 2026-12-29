@@ -6,9 +6,11 @@
 #
 #   - the program of PROGRAMS that shows every cell of every font, run by RUNNER
 #     (runtime/test/app_runner.c), shows the characters that each font is to have, each
-#     with the rows that its file in FONTS writes for it, and one box behind them;
+#     with the rows that its file in FONTS writes for it, but for the signs that a file
+#     leaves empty, and one box behind them;
 #   - an image has the dots of the fonts that its program uses and of no other, and one
-#     whose program uses none is the image of a program without the library.
+#     whose program uses none is the image of a program without the library; and so with
+#     the library screen, whose fonts these are.
 #
 # A seeded fault is the library copied into the project with one change, which must be
 # found out by the same words.
@@ -30,6 +32,12 @@ class ShownFonts
     "medium" => ["spleen-8x16.bdf", PRINTING, 1616],
     "large" => ["spleen-16x32.bdf", PRINTING, 6464],
     "digits" => ["spleen-32x64.bdf", DIGITS, 4864],
+  }.freeze
+
+  # The signs that the file of small leaves empty, as the library draws them.
+  SMALL_SIGNS = {
+    0xB0 => %w[00 60 90 60 00 00 00 00], 0xB1 => %w[00 00 20 70 20 00 70 00], 0xB5 => %w[00 00 00 90 90 90 E0 80],
+    0xB2 => %w[00 C0 20 40 E0 00 00 00], 0xB3 => %w[00 C0 20 40 20 C0 00 00],
   }.freeze
 
   # The most that a font's value has beside its dots, with the code that reads one of them.
@@ -64,7 +72,7 @@ class ShownFonts
   end
 
   def an_image_has_the_fonts_that_it_uses
-    without = image("fun main () : u32 = 0w7", libraries: false)
+    without = image("fun main () : u32 = 0w7", libraries: "")
     { "names the library" => "", "names a font" => "val font = Spleen.large\n" }.each do |what, line|
       wrong("a program that only #{what}", ["another image"]) if image("#{line}fun main () : u32 = 0w7") != without
     end
@@ -73,6 +81,26 @@ class ShownFonts
       more = image(program).bytesize - without.bytesize
       wrong(name, ["#{more} bytes in an image, of which #{dots} are dots"]) unless more.between?(dots, dots + BESIDE)
     end
+  end
+
+  # A program that shows one word: of two that differ in the font alone, the images differ
+  # by the fonts' dots, so neither has another's.
+  def a_screen_has_the_font_that_it_shows
+    wire = %(\n[devices]\nwires = { at = "I2C", address = 0x3C }\n)
+    waits = "fun main ({wires : I2c.device}, _) = ignore (I2c.answer (wires, fn _ => ()))"
+    named = image(waits, libraries: %(libraries = ["screen"]\n) + wire)
+    wrong("a program that only names screen", ["another image"]) if named != image(waits, libraries: wire)
+
+    sizes = FONTS.keys.to_h do |name|
+      program = <<~SML
+        fun main ({wires : I2c.device}, _) =
+          case Screen.start (Screen.ssd1306 wires) of
+            Ok screen => ignore (Screen.show (screen, 0, 0, Screen.text (Screen.#{name}, "1")))
+          | Err _ => ()
+      SML
+      [name, image(program, libraries: %(libraries = ["screen"]\n) + wire).bytesize - FONTS.fetch(name).last]
+    end
+    wrong("screen", ["beside a font's dots an image has #{sizes}"]) if sizes.values.max - sizes.values.min > 16
   end
 
   private
@@ -87,6 +115,7 @@ class ShownFonts
   def wanted
     @wanted ||= FONTS.flat_map do |name, (file, characters, _)|
       rows = rows_of(file)
+      rows = rows.merge(SMALL_SIGNS) if name == "small"
       cells = characters.map { |code| ["#{name} #{code}", rows.fetch(code)] }
       [*cells, ["#{name} other", box_of(file)], ["#{name} whole", []]]
     end
@@ -122,8 +151,8 @@ class ShownFonts
          .map { |cell| [cell.first.first(2).join(" "), cell.flat_map { _1.drop(2) }] }
   end
 
-  def image(program, libraries: true)
-    build("#{program}\n", libraries ? %(libraries = ["spleen"]\n) : "")
+  def image(program, libraries: %(libraries = ["spleen"]\n))
+    build("#{program}\n", libraries)
     File.binread(File.join(@work, "program.img"))
   end
 
@@ -157,5 +186,6 @@ abort "usage: fonts.rb SMLMC RUNNER FONTS PROGRAMS WORK" if work.nil?
 checked = ShownFonts.new(smlmc:, runner:, fonts:, programs:, work:)
 checked.every_cell_is_its_file_s
 checked.an_image_has_the_fonts_that_it_uses
+checked.a_screen_has_the_font_that_it_shows
 puts "fonts.rb: the fonts are those of their files, and an image has those that it uses" if checked.failures.zero?
 exit(checked.failures.zero? ? 0 : 1)

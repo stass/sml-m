@@ -459,7 +459,7 @@ check-end-to-end: stage-smlmc
 	    '$(BUILD)/runtime/plain/test' libraries examples runtime/test/device_apps \
 	    '$(abspath $(BUILD))/libraries'
 	$(RUBY) compiler/test/end_to_end/fonts.rb '$(abspath $(BUILD))/bin/smlmc' \
-	    '$(BUILD)/runtime/plain/test/app_runner_switch' libraries/spleen runtime/test/device_apps \
+	    '$(BUILD)/runtime/plain/test/app_runner_switch' libraries/spleen compiler/test/end_to_end/fonts \
 	    '$(abspath $(BUILD))/fonts'
 
 # The differential test: the generator's programs on the

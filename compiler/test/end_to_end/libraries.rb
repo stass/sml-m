@@ -20,6 +20,9 @@
 #     bytes than a part has room for ends the process at the library's line;
 #   - the program of PROGRAMS that draws on a screen, which holds what a person sees of it to
 #     the pictures that it should have, returns, and a start lights the screen last;
+#   - the programs of PROGRAMS that show pictures on a screen, which hold every dot of the glass
+#     to the picture's own and every outcome to what the wires did, return; and a picture that
+#     is shown is one window and the bytes of it, each once, and then one question;
 #   - the program of PROGRAMS that measures distances returns, and each pulse of the
 #     library stands behind the pause that the part asks for;
 #   - the programs of PROGRAMS that read a sensor's answer on one wire, from replies of their
@@ -99,6 +102,7 @@ class ShippedLibraries
   # further, which it does not reach.
   LINES = 1000
   DRAWN_LINES = 12_000
+  SHOWN_LINES = 50_000
   SECONDS = 60
 
   # The periods of the waves, in nanoseconds.
@@ -281,6 +285,104 @@ class ShippedLibraries
     end
   end
 
+  # Each fault leaves a dot, an answer or a count of bytes that is found wrong.
+  def pictures_are_shown
+    source = File.join(@programs, "library_screen")
+    shown = ->(acts) { acts.ending == ["returned"] && one_pass?(acts) }
+    holds("pictures", acts_of(source, lines: SHOWN_LINES), &shown)
+    { "a second part one column early" => ["seam = seam, left = left", "seam = seam - 1, left = left"],
+      "a row of eight that each exchange begins anew" => ["val x = sent mod columns", "val x = 0"],
+      "a text lit by another rule than a box" => ["= U32.andb (color, 0wx808080) <> 0w0", "= color = white"],
+      "the lower of two parts in one byte dropped" => ["U8.orb (byteAt (upper, x, y), byteAt (lower, x, y - seam))", "byteAt (upper, x, y)"],
+      "the lower dots of a text between rows dropped" => ["U8.shiftLeft (byte (y div 8 + 1), 0w8 - shift)", "0w0"],
+      "a box that fills the byte that it ends in" => ["if y + 8 > height then", "if y > height then"],
+      "a box that fills the byte that it begins in" => ["if y < 0 then U8.shiftLeft", "if y > 8 then U8.shiftLeft"],
+      "a rectangle that is cleared first" =>
+        ["                val* () =\n                  drawPart (part, picture,", "                val* () = drawPart (part, box (width, height, black), 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n                val* () =\n                  drawPart (part, picture,"],
+      "a picture that is moved to a row" => ["if y mod 8 <> 0 orelse", "if"],
+      "a height that is not looked at" => [" orelse heightOf picture mod 8 <> 0", ""],
+      "rows of eight asked for on the glass alone" => ["then Err RowsOfEight\n        else", "then (if x >= 128 then Ok () else Err RowsOfEight)\n        else"],
+      "the last neighbors joined first" => ["| pairs ([], done) = List.rev done", "| pairs ([], done) = done"],
+      "a dot lit by its green alone" => ["0wx808080", "0wx008000"],
+      "the last character of a run lacked" => ["andalso code <= last end", "andalso code < last end"],
+      "a field that adds nothing" => ["else pair (box (missing, heightOf picture, black), picture)", "else picture"],
+      "an empty text of no height" => ["if allFollow 0 then cells (first, bytes)", "if length = 0 then beside [] else if allFollow 0 then cells (first, bytes)"],
+      "a text read byte by byte" => ["if byte >= 0wx80 andalso byte < 0wxC0 then", "if false then"],
+      "a character that is lacked left blank" => ["fun among (0, _) = box", "fun among (0, _) = 0"],
+      "a width added to a place" => ["if place >= glass orelse place <= ~length", "if place + length <= 0 orelse place >= glass"],
+      "columns that are drawn beside the glass" => ["Int.min (glass - place, length)", "length"],
+      "the first columns shown of a picture that begins before the glass" => ["then (~place, Int.min", "then (0, Int.min"],
+      "the shorter neighbor not continued" => ["pair (asHigh (left, height),", "pair (left,"],
+      "a cut that keeps the wrong side" => ["part (width, ~missing, picture)", "part (width, 0, picture)"],
+      "the next character begun where this one was" => ["cells (place + 1, 0, count - now)", "cells (place + 1, within, count - now)"],
+      "a run that goes on past a seam" => ["else if x + count <= seam then", "else if x < seam then"] }.each do |what, change|
+      caught("#{what}, on a glass", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &shown)
+    end
+  end
+
+  # Rows that are no rectangle of 0 and 1 are a fault, which stops the build of a program
+  # that has them at its top.
+  def a_picture_is_a_rectangle
+    source = File.join(@programs, "library_screen")
+    top = "val black = Color.rgb (0, 0, 0)\n"
+    { "rows of two lengths" => '["01", "0"]', "another character" => '["0a"]' }.each do |what, rows|
+      said = said_of_a_build(source, program: [[top, "#{top}val wrong = Screen.picture #{rows}\n"]])
+      wrong(what, said) unless said.include?("fault Unreachable at screen/screen.sml:#{line_of("screen", "if List.all fits rows")}:")
+    end
+  end
+
+  # So many exchanges, and so many bytes behind the first of each that say what they are:
+  # a window, the dots, and one question, which has none.
+  PICTURES = {
+    "Screen.box (128, 64, white)" => [36, 1024],
+    'Screen.left (128, Screen.text (Screen.large, "22.6 \u00B0C"))' => [19, 512],
+    'Screen.right (64, Screen.text (Screen.medium, "22.6 \u00B0C"))' => [7, 128],
+    "Screen.above [Screen.right (128, Screen.beside (List.tabulate (64, fn i => Screen.box (2, 40, white)))), Screen.box (128, 8, black)]" => [27, 768],
+  }.freeze
+
+  def a_picture_is_its_exchanges
+    source = File.join(@programs, "library_screen")
+    PICTURES.each do |picture, (exchanges, bytes)|
+      program = [["meanings ()\n", "ignore (Screen.show (screen, 0, 0, #{picture})); ignore (Process.receive inbox)\n"], ["part : I2c.device}, _)", "part : I2c.device}, inbox : unit Process.mailbox)"]]
+      sent = acts_of(source, program:).sent.drop_while { _1 != "00" }.drop(1)
+      dots = sent.grep(/\A40/).sum { _1.size / 2 - 1 }
+      wrong(picture, "#{sent.size} exchanges with #{dots} bytes") unless [sent.size, dots] == [exchanges, bytes]
+    end
+  end
+
+  def a_screen_comes_back
+    source = File.join(@programs, "library_screen_wires")
+    back = ->(acts) { acts.ending == ["returned"] && lit_last?(acts) }
+    holds("a screen's wires", acts_of(source, lines: SHOWN_LINES), &back)
+    { "a screen that is lit during its start" => ["0xAE:u8", "0xE3:u8"],
+      "the rows that an earlier program cut" => ["0xA8:u8, 0x3F:u8", "0xE3:u8, 0xE3:u8"],
+      "the picture moved by an earlier program" => ["0xD3:u8, 0x00:u8", "0xE3:u8, 0xE3:u8"],
+      "another first row" => ["      0x40:u8,\n", "      0xE3:u8,\n"],
+      "no voltage for the LEDs" => ["0x8D:u8, 0x14:u8", "0x8D:u8, 0x10:u8"],
+      "bytes that go down" => ["0x20:u8, 0x00:u8", "0x20:u8, 0x01:u8"],
+      "left and right exchanged" => ["0xA1:u8", "0xA0:u8"],
+      "upside down" => ["0xC8:u8", "0xC0:u8"],
+      "the rows of another panel" => ["0xDA:u8, 0x12:u8", "0xDA:u8, 0x02:u8"],
+      "no brightness" => ["0x81:u8, 0xCF:u8", "0x81:u8, 0x00:u8"],
+      "a value that the chip does not have" => ["0xDB:u8, 0x20:u8", "0xDB:u8, 0x40:u8"],
+      "every dot lit" => ["0xA4:u8", "0xE3:u8"],
+      "dark dots lit" => ["0xA6:u8", "0xE3:u8"],
+      "a picture that scrolls on" => ["0x2E:u8", "0xE3:u8"],
+      "a byte less for a command that was cut" => ["      0xE3:u8, 0xE3:u8,", "      0xE3:u8,"],
+      "settings that failed passed over" => ["val* () = command (part, settings)", "val _ = command (part, settings)"],
+      "the noise of the memory" => ["val* () = drawPart (part, box (width, height, black), 0, 0, width, height div 8, 0, 0)", "val () = ()"],
+      "a start that asks nothing back" => ["lit)\n          val* () = isLitUp part", "lit)"],
+      "a show that asks nothing back" => ["              in\n                isLitUp part", "              in\n                Ok ()"],
+      "a dark screen taken for a lit one" => ["0wx40) = 0w0", "0wx40) <> 0w0"],
+      "dots that failed passed over" => ["val* () =\n              region r limit 128", "val _ =\n              region r limit 128"],
+      "a part that is not there taken for a bus that failed" => ["NoAnswer => Err NoAnswer", "NoAnswer => Err Bus"],
+      "an outcome that stays" => ["ignore (I2c.answer (part, fn _ => ()))", "()"],
+      "no end yet taken for a failure" => ["Err I2c.Answer.Empty => (pause (); finish (part, take))", "Err I2c.Answer.Empty => Err Bus"],
+      "more bytes than there is room for" => ["val roomBytes = 31", "val roomBytes = 32"] }.each do |what, change|
+      caught("#{what}, on a screen's wires", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &back)
+    end
+  end
+
   # Most faults leave a distance that the program finds wrong, or a wait without end, and
   # those of the pause a pulse too soon.
   def a_distance_is_measured
@@ -395,17 +497,35 @@ class ShippedLibraries
     waves == wanted.first(waves.size) && wanted.size - waves.size <= all_but
   end
 
+  # Whether whatever stands between a start, or a question that was asked, and the next
+  # question is one window of the chip's memory and as many bytes as it holds.
+  def one_pass?(acts)
+    windows = []
+    bytes = 0
+    asked = acts.sent.map do |sent|
+      case sent
+      when /\A00(?:e3){6}ae/ then (windows, bytes = [], 0) && nil
+      when /\A0021(..)(..)22(..)(..)\z/
+        windows << [$1, $2, $3, $4].map(&:hex).then { |left, right, top, bottom| (right - left + 1) * (bottom - top + 1) }
+        nil
+      when /\A40/ then (bytes += sent.size / 2 - 1) && nil
+      when "00" then [windows == [bytes], windows = [], bytes = 0].first
+      end
+    end.compact
+    asked.size > 40 && asked.all?
+  end
+
   # Whether every word that lights the screen stands behind a start's word to be dark and
   # the 1,024 bytes of a dark picture, but for the first, which is no start's.
   def lit_last?(acts)
     since = nil
-    lights = acts.sent.drop(1).filter_map do |bytes|
+    lights = acts.sent.drop(1).map do |bytes|
       case bytes
       when /\A00(?:e3)*ae/ then (since = 0) && nil
       when /\A40((?:00)+)\z/ then since && (since += $1.size / 2) && nil
       when "00af" then [since, since = nil].first == 1024
       end
-    end
+    end.compact
     lights.size > 10 && lights.all?
   end
 
@@ -446,7 +566,17 @@ class ShippedLibraries
 
   # What the program does whose two files are SOURCE.toml and SOURCE.sml, in a
   # project with copies of the libraries that change.
-  def acts_of(source, program: [], project: [], libraries: {}, runner: File.join(@runners, "app_runner_switch"), lines: LINES)
+  def acts_of(source, runner: File.join(@runners, "app_runner_switch"), lines: LINES, **changes)
+    said = said_of_a_build(source, **changes)
+    raise "#{source}: #{said}" unless said.empty?
+
+    toml, listing, image = %w[toml txt img].map { File.join(@work, "program.#{_1}") }
+    fields = File.read(toml)[/^\[devices\]\n(.*?)(?=^\[|\z)/m, 1].to_s.scan(/^(\w+) =/).flatten.sort
+    Acts.new(run(runner, image, lines), File.read(listing), fields)
+  end
+
+  # What the build of that program says, which is nothing where it leaves an image.
+  def said_of_a_build(source, program: [], project: [], libraries: {})
     FileUtils.rm_rf(@work)
     FileUtils.mkdir_p(@work)
     libraries.each do |name, changes|
@@ -458,10 +588,9 @@ class ShippedLibraries
     File.write(toml, changed(File.read("#{source}.toml"), project))
     File.write(sml, changed(File.read("#{source}.sml"), program))
     said, status = Open3.capture2e(@smlmc, "build", "--debug", "--listing", listing, toml, sml, image, stdin_data: "")
-    raise "#{source}: #{said}" unless status.success? && said.empty?
+    raise "#{source}: a build that says nothing and fails" if said.empty? && !status.success?
 
-    fields = File.read(toml)[/^\[devices\]\n(.*?)(?=^\[|\z)/m, 1].to_s.scan(/^(\w+) =/).flatten.sort
-    Acts.new(run(runner, image, lines), File.read(listing), fields)
+    said
   end
 
   # The first COUNT lines of a run, or all, where it ends as a run does.
@@ -491,6 +620,10 @@ checked.every_port_makes_the_waves
 checked.registers_are_read_and_written
 checked.a_motion_sensor_is_read
 checked.a_screen_is_drawn
+checked.pictures_are_shown
+checked.a_picture_is_a_rectangle
+checked.a_picture_is_its_exchanges
+checked.a_screen_comes_back
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_distance_is_measured
 checked.an_answer_on_one_wire_is_read

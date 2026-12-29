@@ -78,7 +78,12 @@ class TestFonts < Minitest::Test
   end
 
   def test_a_character_that_is_missing
-    assert_equal "#{FILE}: no character U+00B0", refusal { _1.sub("ENCODING 176\n", "ENCODING 70000\n") }
+    assert_equal "#{FILE}: no character U+007E", refusal { _1.sub("ENCODING 126\n", "ENCODING 70000\n") }
+  end
+
+  def test_a_character_that_is_empty
+    empty = "ENCODING 65\nSWIDTH 625 0\nDWIDTH 5 0\nBBX 5 8 0 -1\nBITMAP\n#{"00\n" * 8}ENDCHAR\n"
+    assert_equal "#{FILE}: no dots for U+0041", refusal { _1.sub(/ENCODING 65\n.*?ENDCHAR\n/m) { empty } }
   end
 
   def test_a_file_that_is_cut_or_goes_on

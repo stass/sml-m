@@ -8,10 +8,12 @@ item(id: :screen_costs_unmeasured, title: "The costs of a picture on a screen th
     array into 34 rooms take 14.29 ms at a byte a build, where 3.5 were modeled, and 7.48 at
     eight a build. The glyph was near it: 0.9 ms modeled for 8x16 dot by dot is 3.6 for 16x32,
     and the board says 3.12. The measured pictures went through
-    a copy of the glass in an array, which design 44 does not have.
+    a copy of the glass in an array, which design 44 does not have; the library's own are in
+    records:measurements/2026-12-28-the-library-screen-on-a-pico.md@d54e2e1.
     Still unmeasured: a color picture on a glass (L2.4); a second part that exchanges on the same
-    bus during a run (L2.3, L2.4); the drawing of the graph; every time on a micro:bit and on the
-    T-Deck's chip; the region and the allocation of the graph (L2.2b's counting tests).
+    bus during a run (L2.3, L2.4); a glass of text that begins between rows of eight, 83 ms by the
+    model; the wait of no length at 100 kHz, where an exchange lasts three thousandths of a second
+    and the library asks all the while; every time on a micro:bit and on the T-Deck's chip.
   """).
   idea(name: :wait_of_no_length, claim: "A sleep of no length between two exchanges of a run returns within the exchange's own time on an idle engine and lets a second process run, so an exchange of a run costs under 0.5 ms beside its wire time on SPI and on I2C at 400 kHz; settled by plan row L2.1 (a), the waits side by side on a Pico WH", verdict: :confirmed, evidence: "Pico WH, firmware of 0d050c7c1, 28 December 2026, records:measurements/2026-12-28-first-real-parts-on-a-pico.md@c1b8513: SPI, 256 bytes, 322 us an exchange with its loop where the wire has 156; I2C, 31 bytes at 400 kHz, 928 us where the wire has about 740. Beside a process that computes 440 and 1,164, and that process keeps 48 and 65 % of its work. A sleep of 1 ms: 1,186 and 1,149. Asking again at once: 275 and 890, the other process keeping 34 and 41 %. Process.watch with a receive: 310 and 925, the other keeping 57 and 86 %. Design 44 takes the sleep of no length and says why not the watch.").
   idea(name: :color_through_rooms, claim: "A color picture sent through rooms of 256 bytes holds design 44's figures: a field of eight characters of 8x16 in under 25 ms and a glass of 320x240 in one color in under a second; refuted if no wait that lets other processes run brings an exchange under 1.5 ms beside its wire time; settled by plan row L2.1 (a) and (b)", verdict: :confirmed, evidence: "The same record: an exchange costs 166 us beside its wire by a sleep of no length. From the measured parts a field of eight characters of 8x16 is about 8 ms and a glass in one color 0.19 s, 0.27 beside a process that computes. Nothing was wired to SPI, so these are sums of parts; the whole pictures on a glass are the idea color_on_a_glass.").

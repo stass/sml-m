@@ -22,6 +22,7 @@ typedef struct {
 	uint8_t		command[1 + MOST_VALUES];	/* that is not whole yet */
 	uint32_t	command_bytes;
 	bool		wrong;			/* a byte that no table has came */
+	bool		open[UINT8_MAX + 1];	/* what a command sets, by a value that is in none */
 	bool		lit;
 	bool		pumped;			/* lit by the chip's own voltage */
 	bool		scrolls;
@@ -209,10 +210,11 @@ take_command_byte(screen_t *s, uint8_t byte)
 		s->wrong = true;
 		s->command_bytes = 0;
 	} else if (s->command_bytes == 1 + values) {
-		if (values_fit(s->command))
+		const bool fit = values_fit(s->command);
+
+		if (fit)
 			obey(s, s->command);
-		else
-			s->wrong = true;
+		s->open[s->command[0]] = !fit;
 		s->command_bytes = 0;
 	}
 }
@@ -255,6 +257,17 @@ take_picture_byte(screen_t *s, uint8_t byte)
 	}
 }
 
+/* Whether nothing says how the chip shows its memory. */
+static bool
+is_unknown(const screen_t *s)
+{
+	bool unknown = s->wrong;
+
+	for (size_t i = 0; i < sizeof(s->open) / sizeof(s->open[0]); i++)
+		unknown |= s->open[i];
+	return (unknown);
+}
+
 /* Whether a person sees light at a dot, from the left and the top. */
 static bool
 is_light(const screen_t *s, uint32_t x, uint32_t y)
@@ -263,7 +276,7 @@ is_light(const screen_t *s, uint32_t x, uint32_t y)
 	const uint32_t line = s->rows_turned ? y : ROWS - 1 - y;
 	const uint32_t row = (line + s->start_line + s->offset) % ROWS;
 
-	if (s->wrong || !s->pumped || s->scrolls || s->pins != PINS ||
+	if (!s->pumped || s->scrolls || s->pins != PINS ||
 	    s->contrast == 0 || y > s->last_row)
 		return (false);
 	return (s->all_on ||
@@ -275,6 +288,8 @@ glass(const screen_t *s, uint32_t page, uint32_t column)
 {
 	uint8_t byte = 0;
 
+	if (is_unknown(s))
+		return (0);
 	for (uint32_t bit = 0; bit < 8; bit++)
 		if (is_light(s, column, 8 * page + bit))
 			byte |= (uint8_t)(1u << bit);

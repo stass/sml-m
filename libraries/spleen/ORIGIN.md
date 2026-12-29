@@ -28,4 +28,6 @@
 
 The build makes the library `spleen`, one SMLMicro source with the four fonts as values, from
 these files (`tools/gen/fonts.rb`). It takes printing ASCII and a few signs of each file, so
-most characters of a file are in no font.
+most characters of a file are in no font. `spleen-5x8.bdf` has the degree, plus or minus, micro,
+squared and cubed signs as empty cells: those five of the font `small` are SMLMicro's own, drawn
+in the generator, which refuses any other character without dots.

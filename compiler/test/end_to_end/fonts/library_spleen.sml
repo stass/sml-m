@@ -5,7 +5,7 @@ fun digit n = String.substring ("0123456789ABCDEF", n, 1)
 
 fun lit (Spleen.Font {width, height, dots, ...}, cell, x, y) =
   x < width andalso
-  let val column = Bytes.sub (dots, (cell * width + x) * (height div 8) + y div 8) in
+  let val column = Bytes.sub (dots, (cell * (height div 8) + y div 8) * width + x) in
     U8.toInt column div List.nth ([1, 2, 4, 8, 16, 32, 64, 128], y mod 8) mod 2 = 1
   end
 

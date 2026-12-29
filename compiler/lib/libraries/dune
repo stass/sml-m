@@ -43,6 +43,8 @@
    %{workspace_root}/libraries/registers/registers.sml
    %{workspace_root}/libraries/robot/robot.sml
    %{workspace_root}/libraries/robot/robot.toml
+   %{workspace_root}/libraries/screen/screen.sml
+   %{workspace_root}/libraries/screen/screen.toml
    %{workspace_root}/libraries/servo/servo.sml
    spleen.sml
    %{workspace_root}/libraries/strip/strip.sml

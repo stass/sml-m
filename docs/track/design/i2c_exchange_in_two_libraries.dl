@@ -1,0 +1,12 @@
+item(id: :i2c_exchange_in_two_libraries, title: "Registers and Screen each wait for an I2C exchange in their own text", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    libraries/registers and libraries/screen each have the same two functions, one that begins
+    an exchange on a bus that may be busy and one that takes its outcome and names its three
+    failures. They differ in the wait alone: a thousandth of a second in the first, no length
+    in the second (design 37, "It waits by sleeping"; design 44, "Showing").
+    What could settle it: Registers.exchange, which takes the length of the wait, for a library
+    that sends runs; or no length in both, once a reading by Registers beside a process that
+    computes is measured. It is a second public function of a library, so design 37 comes first.
+  """).
+}

@@ -105,7 +105,7 @@
 #include "section_file.h"
 
 /* The fuel after which a program counts as one that does not end. */
-#define	FUEL_BOUND	50000000u
+#define	FUEL_BOUND	150000000u
 
 /* When the host stops the app; SMLM_NEVER once it has, or where it does not. */
 static uint64_t	stop_at = SMLM_NEVER;

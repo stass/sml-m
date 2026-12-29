@@ -333,7 +333,7 @@ let output_of ~runners ~image run =
     Spawn.run
       ~program:(Filename.concat runners run.runner)
       ~arguments:(image :: arguments_of run)
-      ~environment:[] ~output_limit:4_000_000 ~seconds:60.
+      ~environment:[] ~output_limit:16_000_000 ~seconds:60.
   with
   | Ok { ending = Exited 0; output; truncated = false } -> output
   | Ok { ending = Timed_out; _ } -> fail "the runner did not end"
@@ -852,6 +852,148 @@ let costs_hold ?(builds = builds_that_cost) ~runners ~work_dir ~project ~program
   Printf.printf "app_differential: the costs of %d calls, %s among them, hold in %d builds\n" (List.length costs)
     (fst (List.hd costs)) (List.length builds)
 
+(* ---- What a picture costs ---- *)
+
+let a_glass ?(sizes = "heap_space_bytes = 65536\n") () =
+  "libraries = [\"screen\"]\n\
+   [devices]\npart = { at = \"I2C\", address = 0x3C }\n\
+   [[process]]\nentry = \"main\"\n" ^ sizes
+
+(* The words, the numbers and the picture are the program's to find out when it runs. *)
+let on_a_glass call times =
+  Printf.sprintf
+    "val white = Color.rgb (255, 255, 255)\n\
+     val black = Color.rgb (0, 0, 0)\n\
+     val eight = [\"12345678\", \"22.6 \\u00B0C\"]\n\
+     val greatest = 2147483647\n\
+     fun line (font, words) = Screen.left (128, Screen.text (font, words))\n\
+     fun column level = Screen.above [Screen.box (2, 40 - level, black), Screen.box (2, level, white)]\n\
+     fun bar level = Screen.beside [Screen.box (level, 8, white), Screen.box (128 - level, 8, black)]\n\
+     fun graph levels = Screen.above [Screen.right (128, Screen.beside (List.map column levels)), bar 77]\n\
+     fun go (_, _, _, _, 0) = ()\n\
+    \  | go (screen, words, picture, long, left) =\n\
+    \      ( case %s of Ok () => () | Err _ => General.unreachable ()\n\
+    \      ; go (screen, words, picture, long, left - 1) )\n\
+     fun main ({part : I2c.device}, _) =\n\
+    \  case Screen.start (Screen.ssd1306 part) of\n\
+    \    Err _ => General.unreachable ()\n\
+    \  | Ok screen =>\n\
+    \      let\n\
+    \        val words = List.nth (eight, Screen.width screen - 128)\n\
+    \        val long = Screen.text (Screen.small, String.concat (List.tabulate (1000, fn _ => \"ten of it.\")))\n\
+    \      in\n\
+    \        go (screen, words, Screen.right (64, Screen.text (Screen.medium, words)), long, %d)\n\
+    \      end\n"
+    call times
+
+(* A show allocates in regions alone: what an exchange sends is a closure, here five of
+   the dots and one of the window, whose bytes are the other object.  A piece of a picture
+   is copied once, from the image into the driver's room. *)
+let glass_costs =
+  [ ("Screen.show (screen, 32, 40, picture)", { nothing with region = 7; copies = 21 }) ]
+
+(* About how many steps a call is, with the picture that it makes, in the build as chosen:
+   it takes no more, and at the least nine tenths of them, or the figure is out of date.
+   Of the long text, 10,000 characters that begin far left of the glass, the show passes
+   those before it at once. *)
+let steps_of_pictures =
+  let lines font count words =
+    String.concat ", " (List.init count (fun _ -> Printf.sprintf "line (Screen.%s, %s)" font words))
+  in
+  let show x y picture = Printf.sprintf "Screen.show (screen, %s, %s, %s)" x y picture in
+  [ ("Screen.clear screen", 4_700);
+    (show "32" "40" "picture", 1_800);
+    (show "32" "40" "Screen.right (64, Screen.text (Screen.medium, words))", 2_000);
+    (show "0" "0" "line (Screen.large, words)", 4_700);
+    (show "0" "0" ("Screen.above [" ^ lines "medium" 4 "words" ^ "]"), 11_200);
+    (show "0" "0" ("Screen.above [" ^ lines "small" 8 "words ^ words ^ words" ^ "]"), 20_900);
+    (show "0" "0" "graph (List.tabulate (64, fn i => i mod 41))", 46_500);
+    (show "0" "0"
+       ("Screen.above [Screen.box (128, 5, white), " ^ lines "medium" 3 "words" ^ ", Screen.box (128, 11, white)]"),
+      87_000);
+    (show "~49872" "0" "long", 2_150);
+    (show "greatest" "0" "picture", 52);
+    (show "~greatest - 1" "0" "picture", 56);
+    ("(case Screen.show (screen, 0, 1, picture) of Err Screen.RowsOfEight => Ok () | _ => Err Screen.Bus)", 22) ]
+
+(* A thousand pictures of a graph of the last readings, each made and shown, in a process
+   that has room for little more than one: its sizes bound the most that is live, the
+   stack and the region. *)
+let a_thousand_graphs ~kept =
+  Printf.sprintf
+    "val white = Color.rgb (255, 255, 255)\n\
+     val black = Color.rgb (0, 0, 0)\n\
+     fun column level = Screen.above [Screen.box (2, 40 - level, black), Screen.box (2, level, white)]\n\
+     fun bar level = Screen.beside [Screen.box (level, 8, white), Screen.box (128 - level, 8, black)]\n\
+     fun follow (_, _, _, 0) = ()\n\
+    \  | follow (screen, levels, kept, left) =\n\
+    \      let\n\
+    \        val newest = left * 7919 mod 65536\n\
+    \        val levels = newest * 40 div 65535 :: (if List.length levels < 64 then levels else List.take (levels, 63))\n\
+    \        val graph = Screen.right (128, Screen.beside (List.map column (List.rev levels)))\n\
+    \        val picture = Screen.above [graph, bar (newest * 128 div 65535)]\n\
+    \      in\n\
+    \        case Screen.show (screen, 0, 0, picture) of\n\
+    \          Ok () => follow (screen, levels, %s, left - 1)\n\
+    \        | Err _ => General.unreachable ()\n\
+    \      end\n\
+     fun main ({part : I2c.device}, _) =\n\
+    \  case Screen.start (Screen.ssd1306 part) of\n\
+    \    Ok screen => follow (screen, [], [], 1000)\n\
+    \  | Err _ => General.unreachable ()\n"
+    (if kept then "picture :: List.take (kept, Int.min (2, List.length kept))" else "kept")
+
+let sizes_of_a_graph = "heap_space_bytes = 6144\nstack_bytes = 512\nscratch_bytes = 128\n"
+
+(* What those thousand allocate, and the most that they may. *)
+let bytes_of_a_thousand = 12_000_000
+
+let steps_in lines =
+  List.fold_left
+    (fun sum line ->
+      match String.split_on_char ' ' line with
+      | [ "started"; _; times ] -> sum + int_of_string times
+      | [ "0"; "0"; "faulted"; fault ] -> fail "it faulted: %s" fault
+      | _ -> sum)
+    0 lines
+
+(* The bytes that a run allocated in the heap by objects of static sizes: each reserve says
+   its words. *)
+let bytes_reserved (built, lines) =
+  let code = (Driver.sections built).code_section in
+  List.fold_left
+    (fun sum line ->
+      match String.split_on_char ' ' line with
+      | [ "started"; pc; times ] -> (
+          match Instruction.decode code ~pc:(int_of_string pc) with
+          | Ok { opcode; values } when opcode = Opcode_reserve -> sum + (int_of_string times * 4 * List.hd values)
+          | Ok _ | Error _ -> sum)
+      | _ -> sum)
+    0 lines
+
+let pictures_are_cheap ~runners ~work_dir =
+  costs_hold ~runners ~work_dir ~project:(a_glass ()) ~program:on_a_glass glass_costs;
+  let run ?sizes text = counted_run ~runners ~work_dir ~project:(a_glass ?sizes ()) Driver.chosen text in
+  List.iter
+    (fun (call, stated) ->
+      let steps times = steps_in (snd (run (on_a_glass call times))) in
+      let each = (steps 6 - steps 4) / 2 in
+      if each > stated || each < stated * 9 / 10 then
+        fail "%s takes %d steps, where %d are stated" call each stated)
+    steps_of_pictures;
+  let graphs ~kept = run ~sizes:sizes_of_a_graph (a_thousand_graphs ~kept) in
+  let ran = graphs ~kept:false in
+  if not (List.mem "0 0 returned" (snd ran)) then
+    fail "a thousand graphs do not end in their process: %s"
+      (String.concat "; " (List.filter (contains ~part:"faulted") (snd ran)));
+  let bytes = bytes_reserved ran in
+  if bytes > bytes_of_a_thousand then
+    fail "a thousand graphs allocate %d bytes, where %d are stated" bytes bytes_of_a_thousand;
+  if not (List.mem "0 0 faulted heap_limit" (snd (graphs ~kept:true))) then
+    fail "a program that keeps its last three graphs is not found out";
+  Printf.printf "app_differential: %d shows of a picture take the steps stated, and a thousand graphs %d bytes\n"
+    (List.length steps_of_pictures) bytes
+
 (* A process that ends within an instruction, here one that allocates past its heap's
    limit, hides nothing that the next one in its slot starts: of four that run after
    each other, each starts the first instruction of the code. *)
@@ -1121,6 +1263,7 @@ let () =
       with Failed text -> failed (program.name ^ " under every grant") text)
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
   (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
+  (try pictures_are_cheap ~runners ~work_dir with Failed text -> failed "pictures" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
   (try
      texts_are_said ~runners ~work_dir;
