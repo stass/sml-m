@@ -199,10 +199,11 @@ end = struct
       else pair (box (missing, heightOf picture, black), picture)
     end
 
-  (* The start of the character of UTF-8 that has a byte. *)
-  fun startOf (bytes, i) =
-    let val byte = Bytes.sub (bytes, i)
-    in if byte >= 0wx80 andalso byte < 0wxC0 then startOf (bytes, i - 1) else i end
+  (* Whether a byte of UTF-8 is behind the first one of a character. *)
+  fun goesOn (bytes, i) = let val byte = Bytes.sub (bytes, i) in byte >= 0wx80 andalso byte < 0wxC0 end
+
+  (* The start of the character that has a byte. *)
+  fun startOf (bytes, i) = if goesOn (bytes, i) then startOf (bytes, i - 1) else i
 
   (* The codes of a text are its own bytes where each is of the font's characters from first
      to last, and otherwise the places in the font of its characters. *)
@@ -590,9 +591,8 @@ end = struct
 
   (* Whether the screen says that it is lit.  One that lost its power says that it is
      not, and takes every byte all the same. *)
-  fun isLitUp part =
-    exchange (part, 1, fn room => Buffer.buildInto (room, <<commands:u8>>), fn reply =>
-      case reply of <<status:u8>> => U8.andb (status, 0wx40) = 0w0 | _ => false)
+  fun saysLit (reply : local bytes) = case reply of <<status:u8>> => U8.andb (status, 0wx40) = 0w0 | _ => false
+  fun isLitUp part = exchange (part, 1, fn room => Buffer.buildInto (room, <<commands:u8>>), saysLit)
 
   (* Every setting that an earlier program can have changed.  A screen may still wait for
      the values of a command that was cut off, six at the most, and takes for them what
@@ -652,35 +652,42 @@ end = struct
     else if place < 0 then (~place, Int.min (glass, length + place))
     else (0, Int.min (glass - place, length))
 
-  fun ssd1306 part =
-    let
-      val width = 128
-      val height = 64
-      fun draw (x, y, picture) =
-        if y mod 8 <> 0 orelse heightOf picture mod 8 <> 0 then Err RowsOfEight
+  (* The glass of an SSD1306. *)
+  val oledWidth = 128
+  val oledHeight = 64
+
+  fun drawOled (part, x, y, picture) =
+    if y mod 8 <> 0 orelse heightOf picture mod 8 <> 0 then Err RowsOfEight
+    else
+      let
+        val (skipped, columns) = onGlass (x, widthOf picture, oledWidth)
+        val (skippedRows, rows) = onGlass (y, heightOf picture, oledHeight)
+      in
+        if columns = 0 orelse rows = 0 then Ok ()
         else
           let
-            val (skipped, columns) = onGlass (x, widthOf picture, width)
-            val (skippedRows, rows) = onGlass (y, heightOf picture, height)
+            val* () =
+              drawPart (part, picture, skipped, skippedRows div 8, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
           in
-            if columns = 0 orelse rows = 0 then Ok ()
-            else
-              let
-                val* () =
-                  drawPart (part, picture, skipped, skippedRows div 8, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
-              in
-                isLitUp part
-              end
+            isLitUp part
           end
+      end
+
+  fun startOled part =
+    let
+      val* () = command (part, settings)
+      val* () = drawPart (part, box (oledWidth, oledHeight, black), 0, 0, oledWidth, oledHeight div 8, 0, 0)
+      val* () = command (part, lit)
+    in
+      isLitUp part
+    end
+
+  fun ssd1306 part =
+    let
+      fun draw (x, y, picture) = drawOled (part, x, y, picture)
       fun begin () =
-        let
-          val* () = command (part, settings)
-          val* () = drawPart (part, box (width, height, black), 0, 0, width, height div 8, 0, 0)
-          val* () = command (part, lit)
-          val* () = isLitUp part
-        in
-          Ok (Screen {width = width, height = height, draw = draw})
-        end
+        let val* () = startOled part
+        in Ok (Screen {width = oledWidth, height = oledHeight, draw = draw}) end
     in
       Panel begin
     end
