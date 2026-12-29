@@ -9,6 +9,9 @@
  * from the maker's table of pins, so that a wrong number in the board's file is seen.
  */
 
+#include <string.h>
+
+#include "input.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
 #include "smlm_zephyr_port.h"
@@ -19,6 +22,22 @@
 enum { SUPPLY = 10, SCREEN = 12, CARD = 39, RADIO = 9, LIGHT = 42, PADS = 49 };
 /* Of the supply alone, before the first part is driven. */
 enum { SETTLED_MS = 100, TICKS_IN_MS = 10 };
+
+/*
+ * The trackball as the maker wired it, and the least of the pulls that a part bears, of which
+ * up is the greatest.
+ */
+static const struct {
+	const char	*name;
+	uint32_t	 pad;
+	uint32_t	 least_pull;
+} ball[] = {
+	{ "TRACKBALL_UP", 3, SMLM_KINDS_WORD_Pin_input_pull_none },
+	{ "TRACKBALL_DOWN", 15, SMLM_KINDS_WORD_Pin_input_pull_none },
+	{ "TRACKBALL_LEFT", 1, SMLM_KINDS_WORD_Pin_input_pull_none },
+	{ "TRACKBALL_RIGHT", 2, SMLM_KINDS_WORD_Pin_input_pull_none },
+	{ "TRACKBALL_PRESS", 0, SMLM_KINDS_WORD_Pin_input_pull_up },
+};
 
 typedef enum pad { UNTOUCHED, LOW, HIGH, PULLED_UP } pad_t;
 
@@ -88,10 +107,12 @@ smlm_zephyr_pin_claim(uint32_t pin, bool up, bool down)
 void		smlm_zephyr_alarm(uint64_t at)		{ (void)at; }
 void		smlm_zephyr_doorbell_ring(void)		{ }
 bool		smlm_zephyr_alarm_set(void)		{ return (false); }
-void		smlm_pin_release(uint32_t pin)		{ (void)pin; }
+void		smlm_zephyr_pin_release(uint32_t pin)	{ (void)pin; }
+bool		smlm_zephyr_pin_high(uint32_t pin)	{ (void)pin; return (true); }
+void		smlm_zephyr_pin_forget(uint32_t pin)	{ (void)pin; }
 
 void
-smlm_pin_drive(uint32_t pin, bool high)
+smlm_zephyr_pin_ask(uint32_t pin, bool high)
 {
 	(void)pin;
 	(void)high;
@@ -144,9 +165,49 @@ test_table(smlm_unit_t *unit)
 	}
 }
 
+/*
+ * Each part of the trackball has one entry, and its pad no other: an input that tells of a
+ * change, with the pulls that the part bears.
+ */
+static void
+test_trackball(smlm_unit_t *unit)
+{
+	const int64_t up[] = { SMLM_KINDS_WORD_Pin_input_pull_up };
+
+	for (size_t i = 0; i < sizeof(ball) / sizeof(ball[0]); i++) {
+		const smlm_device_t *entry = NULL;
+		const smlm_range_t *pull;
+
+		for (uint32_t j = 0; j < smlm_board.device_count; j++) {
+			const smlm_unit_t *of =
+			    &smlm_board.units[smlm_board.devices[j].unit];
+
+			for (uint32_t k = 0; k < of->pin_count; k++) {
+				if (of->pins[k] != ball[i].pad)
+					continue;
+				SMLM_CHECK(unit, entry == NULL);
+				entry = &smlm_board.devices[j];
+			}
+		}
+		SMLM_CHECK(unit, entry != NULL);
+		SMLM_CHECK(unit, strcmp(entry->name, ball[i].name) == 0);
+		SMLM_CHECK(unit, entry->kind ==
+		    &smlm_kinds_table[SMLM_KINDS_KIND_Pin_input]);
+		SMLM_CHECK_EQ(unit, smlm_board.units[entry->unit].pin_count, 1);
+		SMLM_CHECK(unit, entry->ready != NULL);
+		pull = &entry->admits[SMLM_KINDS_PARAMETER_Pin_input_pull];
+		SMLM_CHECK_EQ(unit, pull->least, ball[i].least_pull);
+		SMLM_CHECK_EQ(unit, pull->greatest, SMLM_KINDS_WORD_Pin_input_pull_up);
+		entry->configure(entry->state, entry->ready, NULL, up, NULL,
+		    entry->ends[0]);
+		SMLM_CHECK_EQ(unit, board.pads[ball[i].pad], PULLED_UP);
+	}
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_start),
 	SMLM_UNIT_CASE(test_table),
+	SMLM_UNIT_CASE(test_trackball),
 };
 
 int

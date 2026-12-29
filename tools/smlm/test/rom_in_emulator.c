@@ -729,7 +729,7 @@ states(void)
 	    report->app == SMLM_SLOT_APP_STATE_RUNNING);
 }
 
-/* The program asks for a device, and this board has none. */
+/* The program asks for a device that this board has not. */
 static void
 refused(void)
 {

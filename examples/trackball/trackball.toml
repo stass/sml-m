@@ -1,0 +1,7 @@
+# The T-Deck's own trackball.  The pull "up" holds a pad high while nothing else does.
+[devices]
+up = { at = "TRACKBALL_UP", pull = "up" }
+down = { at = "TRACKBALL_DOWN", pull = "up" }
+left = { at = "TRACKBALL_LEFT", pull = "up" }
+right = { at = "TRACKBALL_RIGHT", pull = "up" }
+press = { at = "TRACKBALL_PRESS", pull = "up" }

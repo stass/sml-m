@@ -8,12 +8,12 @@ starts whenever the board gets power.
 installed, and `smlm run` and `smlm stop` worked without a hand on the board. The copy of its
 flash was made and, before the installation, written back whole. The first of the two ways into
 the loader by hand worked, once. Not tried: the second way, the maker's file, a plain T-Deck,
-and any of this from Linux.
+the trackball in a program, and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
-[`Log.line`](language/log.md), and it can wait and compute. The keyboard, the trackball, the
-radio, the battery and the screen are not offered to programs yet. The screen stays dark; that
-is no fault.
+[`Log.line`](language/log.md), it reads the [trackball](#4-read-the-trackball), and it can wait
+and compute. The keyboard, the radio, the battery and the screen are not offered to programs
+yet. The screen stays dark; that is no fault.
 
 ## Which T-Deck
 
@@ -90,7 +90,7 @@ smlm new count
 cd count
 ```
 
-The program that `smlm new` makes blinks an LED on a pin, and this board offers no pin yet. So
+The program that `smlm new` makes blinks an LED on a pin, and this board offers no such pin. So
 put this in `count.sml` in its place, and make `count.toml` an empty file:
 
 ```sml
@@ -109,6 +109,28 @@ smlm run --board PORT
 It says `main: count 1`, then `main: count 2`, and so on. Ctrl-C ends the command and leaves the
 program running. If this board is the only one on the computer, `--board PORT` can be left
 out. `smlm stop --board PORT` takes the program off.
+
+## 4. Read the trackball
+
+```sh
+cp -R examples/trackball my_ball
+cd my_ball
+smlm run --board PORT
+```
+
+Roll the ball: a line `main: up`, `main: down`, `main: left` or `main: right` comes for each of
+its steps. Press it: `main: press`, once for each press that lasts 20 ms or longer.
+
+The ball is five inputs, which a program reads as it reads a [button](language/buttons.md):
+
+| Name in the project file | What its pin does |
+|---|---|
+| `TRACKBALL_UP`, `TRACKBALL_DOWN`, `TRACKBALL_LEFT`, `TRACKBALL_RIGHT` | Changes from high to low or back, once for each step of the ball that way. Write `pull = "up"`; `"none"` is taken too, and nobody has tried whether the sensors work with it |
+| `TRACKBALL_PRESS` | Is low while the ball is pressed. Write `pull = "up"`; no other is taken |
+
+A pin tells that it changed and not how often. Of steps that come faster than the program reads
+the pin, it sees one or none. And do not hold the ball pressed while you press RST or switch the
+board on: that is the way into the chip's loader, which starts no program.
 
 ## If the computer does not reach the board
 

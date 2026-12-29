@@ -1,0 +1,15 @@
+item(id: :stack_bound_absent_targets, title: "The stack bound takes a caller whose declared targets are all absent for one that calls nothing", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    A line of a target file names the functions that a caller reaches through a pointer
+    (runtime/ports/arm-m/stack_bound.rb, IndirectCalls#declared). A name that the image does not
+    have adds nothing, and nothing is said. So a caller whose names are all of another chip's
+    driver counts as calling nothing, and the bound is too low without a finding. That was so
+    of the calls into the GPIO driver of the ESP32-S3, whose names were Nordic's alone; the
+    list of that chip now has its own.
+
+    Names absent from one image are right, since one list serves several firmwares. Refuse
+    instead a caller that is in the image, has a line with names, and none of whose names is
+    there. Each target's lists then show what else they miss.
+  """).
+}

@@ -80,16 +80,19 @@ foreach(seed_case IN ITEMS "" "_seed_first_watchdog|test_reasons"
 	endif()
 endforeach()
 # The T-Deck's start over recorded pads, and its table.  The seeds: the card's select
-# driven high before the supply is on, the same left as the reset leaves it, and an entry on
-# the supply's pad.
+# driven high before the supply is on, the same left as the reset leaves it, an entry on
+# the supply's pad, and an output on the pad of the trackball's button.
 foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
-    "_seed_select_left|test_start" "_seed_power|test_table")
+    "_seed_select_left|test_start" "_seed_power|test_table"
+    "_seed_press_driven|test_trackball")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
 	set(name zephyr_tdeck${seed})
 	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/host/test_tdeck.c
 	    ${CMAKE_CURRENT_LIST_DIR}/tdeck/start.c ${CMAKE_CURRENT_LIST_DIR}/tdeck/board.c
-	    ${CMAKE_CURRENT_LIST_DIR}/port.c
+	    ${CMAKE_CURRENT_LIST_DIR}/port.c ${CMAKE_CURRENT_LIST_DIR}/pins.c
+	    ${CMAKE_CURRENT_LIST_DIR}/host/no_channels.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_ROM_LOADER)
@@ -106,6 +109,17 @@ foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
 		    PASS_REGULAR_EXPRESSION "FAIL ${seed_case}: ")
 	endif()
 endforeach()
+# The trackball's program over the T-Deck's table and a hand on the ball.  Its image is the
+# compiler's, so make app-images runs it.
+add_executable(zephyr_trackball ${CMAKE_CURRENT_LIST_DIR}/host/test_trackball.c
+    ${CMAKE_CURRENT_LIST_DIR}/tdeck/board.c ${CMAKE_CURRENT_LIST_DIR}/port.c
+    ${CMAKE_CURRENT_LIST_DIR}/pins.c ${CMAKE_CURRENT_LIST_DIR}/host/no_channels.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+target_include_directories(zephyr_trackball PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
+    ${PROJECT_SOURCE_DIR}/ports/readymade)
+target_link_libraries(zephyr_trackball PRIVATE smlmicro smlm_tables smlm_kinds smlm_slot)
 # Which failures a start on a chip of the nRF52 series takes for the firmware's own.  The
 # seed: a failure that another firmware left in the chip's record.
 foreach(seed_case IN ITEMS "" "_seed_failure_adds_up|test_failure_of_another")

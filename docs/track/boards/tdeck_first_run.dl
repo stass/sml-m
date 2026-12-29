@@ -71,8 +71,10 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     keyboard: that it answers at 0x55 as its published source reads, which firmware it has,
     how long after it gets supply it first answers, and the keys lost at the pace of typing
     with a poll every 20 ms;
-    trackball: the four directions against the table's names, and the pull that its sensors
-    need;
+    trackball: examples/trackball on the board: the ball rolled each way and the line that
+    comes, against the table's names; ten steps by the feel of the ball and the lines that
+    come; ten presses, some held; the same with pull = "none" at the four sensors, which
+    shows whether they drive both levels;
     battery: the reading against a meter at the supply behind the switch, on the cell alone
     and with a cable;
     backlight: that the screen stays dark with pad 42 held low;

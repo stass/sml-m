@@ -270,7 +270,10 @@ if(SMLM_ZEPHYR_CORE STREQUAL "esp32s3")
 	target_compile_definitions(smlm_zephyr_ready_rom_any_flash PRIVATE
 	    SMLM_ESP32S3_SEED_ANY_FLASH)
 	smlm_zephyr_rom_ready(tdeck "T-Deck" ${smlm_zephyr}/tdeck/board.c
-	    ${smlm_zephyr}/tdeck/start.c)
+	    ${smlm_zephyr}/tdeck/start.c ${smlm_zephyr}/pins.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c)
+	target_include_directories(smlm_zephyr_tdeck PRIVATE ${smlm_zephyr}/tdeck)
+	target_compile_definitions(smlm_zephyr_tdeck PRIVATE SMLM_PINS=49)
 endif()
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)

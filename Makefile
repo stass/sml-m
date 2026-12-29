@@ -617,10 +617,13 @@ app-images: image-tools
 	    examples/heart/heart.sml '$(dir $(APP_IMAGES))microbit_heart.img'
 	'$(abspath $(BUILD))/bin/smlmc' build examples/marble/marble.toml \
 	    examples/marble/marble.sml '$(dir $(APP_IMAGES))microbit_marble.img'
+	'$(abspath $(BUILD))/bin/smlmc' build examples/trackball/trackball.toml \
+	    examples/trackball/trackball.sml '$(dir $(APP_IMAGES))tdeck_trackball.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word zephyr_ready_seed_no_repeat \
-	    zephyr_watch zephyr_watch_seed_unmarked_slot zephyr_banglejs2_table
+	    zephyr_watch zephyr_watch_seed_unmarked_slot zephyr_banglejs2_table \
+	    zephyr_trackball
 	'$(BUILD)/runtime/plain/zephyr_dongle' '$(dir $(APP_IMAGES))dongle_blink.img' \
 	    '$(dir $(APP_IMAGES))dongle_nothing.img' '$(dir $(APP_IMAGES))dongle_colors.img' \
 	    '$(DONGLE_ARENA)'
@@ -634,6 +637,7 @@ app-images: image-tools
 	    "$$(($(MICROBIT_ARENA_microbit_bluetooth) * 1024))" marble
 	'$(BUILD)/runtime/plain/zephyr_banglejs2_table' '$(dir $(APP_IMAGES))banglejs2_buzz.img' \
 	    '$(BANGLEJS2_ARENA)'
+	'$(BUILD)/runtime/plain/zephyr_trackball' '$(dir $(APP_IMAGES))tdeck_trackball.img'
 	$(RUBY) runtime/ports/zephyr/host/test_ready.rb '$(BUILD)/runtime/plain' \
 	    '$(dir $(APP_IMAGES))dongle_blink.img' '$(dir $(APP_IMAGES))dongle_nothing.img' \
 	    '$(dir $(APP_IMAGES))dongle_rgb_lamp.img' '$(DONGLE_READY_ARENA)' \

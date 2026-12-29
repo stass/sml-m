@@ -5,14 +5,27 @@
  */
 
 /*
- * The LilyGO T-Deck: the pads that the firmware uses itself, the select of the radio among
- * them until a program has that part.
+ * The LilyGO T-Deck: the trackball's pads, which a program reads, and the pads that the
+ * firmware uses itself, the select of the radio among them until a program has that part.
  */
 
 #ifndef SMLM_ZEPHYR_TDECK_BOARD_H
 #define	SMLM_ZEPHYR_TDECK_BOARD_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
 enum {
+	/* The trackball's sensors, one for each direction. */
+	SMLM_TDECK_BALL_UP = 3,
+	SMLM_TDECK_BALL_DOWN = 15,
+	SMLM_TDECK_BALL_LEFT = 1,
+	SMLM_TDECK_BALL_RIGHT = 2,
+	/*
+	 * The ball's button, which joins the pad to ground.  The chip starts its loader
+	 * and not its flash where it finds the pad low at a reset.
+	 */
+	SMLM_TDECK_BALL_PRESS = 0,
 	/*
 	 * High switches on the supply of the board's parts: the keyboard, the radio, the
 	 * card, the trackball, the sound and the driver of the screen's light.
@@ -35,5 +48,20 @@ enum {
 	 */
 	SMLM_TDECK_SETTLING_MS = 100,
 };
+
+/* No pad is a PWM channel's, and none lights an LED by itself. */
+static inline bool
+smlm_zephyr_has_channel(uint32_t pad)
+{
+	(void)pad;
+	return (false);
+}
+
+static inline bool
+smlm_zephyr_lit_low(uint32_t pad)
+{
+	(void)pad;
+	return (false);
+}
 
 #endif /* !SMLM_ZEPHYR_TDECK_BOARD_H */

@@ -46,9 +46,9 @@ module Esp32s3RomSuite
     Case.new(name: "silent", seconds: 200, firmware: "ready_rom_unseen", image: "spin", seed: / == BOARD_START_UNSEEN .*end 0\)/)
   ].freeze
 
-  # What the T-Deck adds to the emulated board: its pads' start, its table, its place in the
-  # slot's format and its larger flash.
-  TDECK = { "runs" => "spin", "speaks" => "talk", "refused" => "lamp" }
+  # What the T-Deck adds to the emulated board: its pads' start, its table, of which the program
+  # that runs has the five inputs, its place in the slot's format and its larger flash.
+  TDECK = { "runs" => "tdeck_trackball", "speaks" => "talk", "refused" => "lamp" }
     .map { |name, image| Case.new(name:, seconds: 400, firmware: "tdeck_emulated", image:) }.freeze
   TDECK_FLASH = 16 * 1024 * 1024
   REPORT = /\A\nsmlmicro \h{8} \S+ T-Deck\nnone\nend\n/n

@@ -5091,7 +5091,9 @@ Run from repo root.
 * T-Deck (first ESP32-S3 board; design 41; user page `docs/t-deck.md`): own Zephyr board `zephyr/boards/tdeck/`
   (Zephyr's `t_deck` drives pads by its drivers before our start), `zephyr/tdeck/{board.h,board.c,start.c}` =
   pads, table (firmware's pads = one `.firmware` unit), start `smlm_zephyr_start_parts` (called by `rom_ready.c`;
-  test + seeds `zephyr_tdeck*`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on
+  test + seeds `zephyr_tdeck*`). Trackball = 5 inputs over the port's `pins.c` + `glue/pins.c`;
+  `examples/trackball` over the table + a hand on the ball = `host/test_trackball.c`, run by `make app-images`;
+  its image binds the inputs in the emulator (`tdeck_trackball`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on
   the UART) + `tdeck_{busy,masked,halted}` (fail 20 s after a start, board only); `make firmware-esp32s3` ->
   `firmware-esp32s3/smlmicro-*-t-deck*.bin` (`tools/board/firmware_flash.rb`: whole flash from 0 through the slot's
   header unit, for `esptool write-flash 0`); `make tdeck-rom` = its emulator cases, in `check-zephyr-esp32s3`. Next

@@ -116,6 +116,7 @@ So there are two ways, and what the program does decides:
 | Feather RP2040 DVI | each pad of its edge but `13`, which the red LED pulls down, and its own button `BOOT` |
 | nRF54L15-PDK | the contacts of the headers that nothing else uses, `P1.11` and `P1.12` among them, and its four buttons, `BUTTON0` to `BUTTON3` |
 | Alif Ensemble DevKit | the contacts of the headers that nothing else uses, `P0_0` and `P0_1` among them |
+| LilyGO T-Deck | its [trackball](../t-deck.md#4-read-the-trackball) alone: `TRACKBALL_UP`, `TRACKBALL_DOWN`, `TRACKBALL_LEFT`, `TRACKBALL_RIGHT` and `TRACKBALL_PRESS` |
 
 On two of them a few pins need care:
 
