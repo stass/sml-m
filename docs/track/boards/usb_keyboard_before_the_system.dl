@@ -1,0 +1,8 @@
+item(id: :usb_keyboard_before_the_system, title: "A keyboard for a computer that has not started its system", severity: :low) {
+  idea(name: :console_behind_the_keyboard, claim: "A keyboard of the boot protocol works on common start-up screens as the fourth interface; settled by three computers of different makers.",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 47 promises nothing for a start-up screen. CircuitPython's documentation says that a
+    boot keyboard usually has to be the first or only device, and here the console comes first.
+    """).
+}

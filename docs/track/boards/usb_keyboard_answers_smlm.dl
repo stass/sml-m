@@ -1,0 +1,12 @@
+item(id: :usb_keyboard_answers_smlm, title: "A board that types can answer smlm's question which board is meant", severity: :medium) {
+  tag(name: :residual).
+  tag(name: :security).
+  idea(name: :answer_only_what_is_safe, claim: "smlm asks no question at a terminal while a board on the list is a keyboard, and names --board and the way by hand instead; settled by what smlm can know of a running board before it asks, its interfaces in the system's list of USB devices.",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 47, "Loading while a program types". A program that is a keyboard can type a number
+    into the question of smlm run and smlm stop, or change a command as it is typed, and another
+    board then loses its program. Nothing on the board can prevent that. The guide's answer is
+    to unplug such a board first and to start it by its boot button.
+    """).
+}

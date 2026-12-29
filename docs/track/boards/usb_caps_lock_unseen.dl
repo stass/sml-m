@@ -1,0 +1,8 @@
+item(id: :usb_caps_lock_unseen, title: "A typed text has the other case while Caps Lock is on", severity: :low) {
+  idea(name: :take_the_lights, claim: "With an output report of one byte declared and kept in the driver, typeText can turn the shift of a letter around while Caps Lock is on; settled by a keyboard with lights on macOS, Linux and Windows, each asked whether it sends the light to a second keyboard.",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 47 declares no lights, so nothing with data comes from the computer and the board
+    does not know of Caps Lock. Settled by a person who meets it, and by what each system sends.
+    """).
+}

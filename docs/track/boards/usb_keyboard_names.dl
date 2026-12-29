@@ -1,0 +1,13 @@
+item(id: :usb_keyboard_names, title: "The names of a board that is a USB keyboard, mouse or gamepad", severity: :low) {
+  tag(name: :question).
+  asks(question: "Are the names Usb.keyboard, Usb.mediaKeys, Usb.mouse, Usb.gamepad, with Usb.typeText and Usb.tap, right (recommended), or shall the first word be Computer?").
+  body(text: """
+    Design 47. Recommended: the library usb with Usb.keyboard, Usb.mediaKeys, Usb.mouse and
+    Usb.gamepad, and Usb.typeText (keyboard, text), Usb.tap (keyboard, key), Usb.louder volume.
+    The library keyboard, which reads the T-Deck's keys, keeps its name. The other way is
+    Computer.keyboard and so on, which reads well in a call and suggests that the program reads
+    the computer's keyboard. A key is tapped and not pressed, since press in other systems
+    leaves the key down. Button.wait is a new function of the library button.
+    Holds up U1.3 and U1.6.
+    """).
+}

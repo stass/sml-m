@@ -1101,6 +1101,22 @@ Design §48: a knob, a remote control's receiver and a DS18B20. It runs beside 0
 | W5.10 | After W5.9: the library `ds18b20`, its page and an example. By hand: a thousand readings of a real sensor, on wires of a hand and of three meters. | both | S |
 | W5.11 | After W5.8: Nordic's turn of one wire, by the PWM unit's list and samples of a microsecond. The ESP32-S3's comes with that port's recorder. | runtime | M |
 
+### U1 · A board that is a USB keyboard
+
+Design §47, on the RP2040 and the RP2350. It runs beside 0.1 and is no part of it. The owner's three answers come first for what they touch (tracker `usb_keyboard_seen_when`, `usb_keyboard_names`, `usb_text_layouts`): U1.1 waits for the first, U1.3 and U1.6 for the names, and only a second layout for the third. Each row changes the sections that design §47, "Interfaces", names for it first, in a commit of its own, and is one reviewed commit.
+
+| ID | Item | Track | Size |
+|---|---|---|---|
+| U1.1 | The ready-made firmware attaches behind the load of its program, with today's descriptors: the time from power to the serial port before and after, an empty slot, a refused image, a firmware that hangs in the load, and the longest load that a slot can hold against the watchdog and `smlm`'s waits. With it the measurement of what the larger tables of TinyUSB take, and the room for them above the arena's floor, found or brought to the owner. | RT | S |
+| U1.2 | The gesture as a pure state machine in portable C, exhaustive on a host, a release owed until it is fetched, and the descriptors of each set of kinds, held to a reader of their own. No register and no TinyUSB. | RT | S |
+| U1.3 | After U1.1 and U1.2: the kind `UsbReport.keyboard` with its driver for both chips and the entry `USB` of each board's table; TinyUSB's HID class, first of all shown in a link to be out of TinyUSB's core and, on the RP2040, in the drivers' row; the decision on control requests, which comes to depend on what is attached and set up, with its fuzz target; the bytes in each firmware's link, for each chip. Seeded: a release that the next operation sends, an attachment before the load, an endpoint named before the board is set up. | both | M |
+| U1.4 | After U1.3, on an RP2040 and an RP2350: design §47's board cases for the keyboard, with a test program over the kind's own operation and a listener on macOS and on Linux, and by hand on Windows. A program that types without a pause is replaced by `smlm run` a hundred times, and by the boot button once on each board. | RT | S |
+| U1.5 | After U1.3, and in no release later than it: the line of `smlm run` that says what the board will be to the computer, from the verified needs of the image, with a project file and without one. | tools | S |
+| U1.6 | After U1.4 and U1.5: `Button.wait`, and the library `usb` with `typeText`, `tap` and the keys, its tables held to the usage tables' list; the examples `typist` and `turner`; the page of the guide, with the US layout and the way by hand in its first part, and a pointer from and to the T-Deck's page. | compiler | S |
+| U1.7 | After U1.6: `UsbReport.mediaKeys` with its six operations, the example `volume`, and two kinds in one program, each in its turn, on a board with a release of the keyboard's under way. | both | S |
+| U1.8 | After U1.7: `UsbReport.mouse`, with `move`, `scroll` and the clicks, and its cases on a board. | both | S |
+| U1.9 | After U1.7: `UsbReport.gamepad`, a state that the newest of its holder replaces and the empty one of an end does not give way to, and what each system makes of it on a board. | both | S |
+
 ### M10 · Release
 
 M10 repeats on the candidate build what M9d.9 and the board checkpoints already ran.

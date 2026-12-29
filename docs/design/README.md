@@ -57,6 +57,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [44 Displays: a picture is a value](44-displays.md)
 - [45 A part that is named and used](45-named-and-used.md)
 - [46 Small games: the things on the screen](46-small-games.md) (a proposal, before the owner's answers)
+- [47 A board that is a USB keyboard, a mouse or a gamepad](47-usb-keyboard-and-mouse.md)
 - [48 Listening to a pin](48-listening-to-a-pin.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)

@@ -1,0 +1,8 @@
+item(id: :usb_held_keys, title: "A key or a mouse button that a program holds down", severity: :low) {
+  idea(name: :hold_is_a_state, claim: "An operation that states the set of keys that are down, as the gamepad states its buttons, with the release at the end of the holder, serves them without a second way to tap; settled by writing a drag and a two-key shortcut with it.",
+       verdict: :untested, evidence: "").
+  body(text: """
+    Design 47 has taps alone, so that the firmware owes the release and no program does. A shortcut of two keys
+    that are no modifiers, dragging, and a keyboard for a game want more.
+    """).
+}

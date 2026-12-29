@@ -10,5 +10,8 @@ item(id: :usb_numbers_of_smlmicro, title: "The USB numbers that a board of SMLMi
     the identity line, so the change is one line in the firmware's configuration and one in
     smlm's table of ports. The RP2040's firmware keeps pico-sdk's development numbers, as the
     owner decided on 21 December 2026.
+    A program can make a board a USB keyboard (design 47). It then shows the same numbers with
+    another set of interfaces, and whether Windows keeps what it learned under them is untried
+    (plan U1.4). A product that is a keyboard needs numbers of its own.
     """).
 }
