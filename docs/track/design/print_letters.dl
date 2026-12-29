@@ -1,0 +1,16 @@
+item(id: :print_letters, title: "How large the letters of Screen.print are", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Screen.print (screen, \"Hello, world!\") on the kit's small screen: letters 16 dots high, four lines of 16 characters, so that the greeting is one line (A), or 32 dots high, two lines of 8, so that it breaks after \"Hello, w\" (B)? Recommended: A.").
+  body(text: """
+    Design 45, "Screen.print" and "Questions for the owner". Print has one size of letters and
+    no argument for it. A is Screen.medium, some 3 mm high on a screen of 0.96 inches: a
+    greeting, a label with its number and the three numbers of a motion sensor fit. B is
+    Screen.large, the "Hello!" that the owner saw on 28 December 2026: read from across a table,
+    and too narrow for "Hello, world!". Whichever is not taken stays one call away, as
+    Screen.show with the font named.
+    The Hello's image, from a print written over the library's public functions outside the
+    tree: 9,576 bytes with A and 14,424 with B, against 12,396 of the guide's program.
+    Plan row L3.2 builds with A until the answer; the size is one value of the library.
+  """).
+}

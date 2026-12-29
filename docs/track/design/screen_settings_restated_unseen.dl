@@ -1,0 +1,13 @@
+item(id: :screen_settings_restated_unseen, title: "Nobody has seen an SSD1306 take its settings again while it is lit", severity: :low) {
+  tag(name: :design).
+  tag(name: :hypothesis).
+  idea(name: :restated_settings_show_nothing, claim: "An SSD1306 that is lit shows no change when every setting of the library screen is sent again with the values that it has; settled by plan row L3.3, a count printed as fast as it goes for a minute on the owner's kit screen, by eye", verdict: :untested, evidence: "").
+  body(text: """
+    Design 45, "Screen.print": every print states every setting, so that a print depends on
+    nothing before it. That a lit glass shows nothing of it is unverified: the chip's sheet was
+    not read for it and no glass was looked at. If it shows, design 45 goes back to its other
+    way, "Alternatives considered": ask whether the screen is lit and set up a dark one only,
+    which leaves a screen that another firmware lit with other settings wrong until its power
+    is taken.
+  """).
+}

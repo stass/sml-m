@@ -55,6 +55,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [42 The store: values kept without power](42-store.md)
 - [43 Timed pulses](43-timed-pulses.md)
 - [44 Displays: a picture is a value](44-displays.md)
+- [45 A part that is named and used](45-named-and-used.md)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)
@@ -111,6 +112,10 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 | 39 | What a program says to the person at the computer |
 | 40 | Bangle.js 2 |
 | 41 | LilyGO T-Deck |
+| 42 | The store: values kept without power |
+| 43 | Timed pulses |
+| 44 | Displays: a picture is a value |
+| 45 | A part that is named and used |
 | A–C | Changes from draft 0.1, prior art, references |
 
 ## 2 Goals and scope

@@ -1,0 +1,38 @@
+item(id: :part_made_or_created, title: "Whether a part's value is made by a line of the program or by the build", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "In a first program with a part, is the part ready to use as main is handed it (A: fun main {screen : Screen.oled} = Screen.print (screen, \"Hello!\")), or does the program make it in a line of its own (B: let val screen = Screen.create wires in Screen.print (screen, \"Hello!\") end)? Recommended: A.").
+  body(text: """
+    Design 45, "A part's type, and what makes it" and "Questions for the owner". Hello, and a
+    count that repeats:
+
+      A   fun main {screen : Screen.oled} =
+            Screen.print (screen, "Hello!")
+
+      B   fun main {wires : I2c.device} =
+            let val screen = Screen.create wires in
+              Screen.print (screen, "Hello!")
+            end
+
+      A   fun main {screen : Screen.oled} = count (screen, 0)
+      B   fun main {wires : I2c.device} = count (Screen.create wires, 0)
+
+    In both, nothing answers a result: create asks nothing of the screen and cannot fail, and
+    the first print waits for the screen and says one line where none answers.
+    A costs the person nothing. It costs us nothing for the kit's screen and for every sensor,
+    since such a part is its device under the part's name, which the compiler takes as it is.
+    With the first part of several wires (the T-Deck's screen: a bus, a command line, a
+    backlight) or the second chip under one print, it costs one rule of the build (plan row
+    L3.6, middle size): the build calls the library's one function that makes the part, before
+    main. Whoever opens a library must know that rule.
+    B costs the person a line in every program with a part; two names for one thing, the
+    wires and the screen; I2c.device in the first line; a create for a DHT11 that does nothing
+    a person can see; a second name for create at a second chip; and three names in main for
+    the T-Deck's screen. It costs us nothing in the build, ever, and is what people know from
+    other languages.
+    By either answer Screen.start and Mpu6050.start go, since every function takes the one
+    value and makes the part ready itself; a program that handles a failure calls Screen.clear
+    where it called Screen.start. That takes back two of the names of tracker screen_names.
+    Plan rows L3.2 to L3.6 wait for this answer; L3.1, main without its mailbox, does not.
+  """).
+}

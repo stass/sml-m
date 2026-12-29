@@ -1,0 +1,19 @@
+item(id: :plain_reading_names, title: "What a sensor's library calls a reading that waits, and one that answers", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Is a sensor's plain reading named by its unit and given in whole numbers, Dht11.celsius climate giving 21 (A), or by its quantity in thousandths, Dht11.temperature climate giving 21400 (B)? And is read the word for the function that answers a result in every sensor's library? Recommended: A, and yes.").
+  body(text: """
+    Design 45, "The first programs" and "Questions for the owner". The first program of a DHT11:
+
+      A   Log.line (Int.toString (Dht11.celsius climate) ^ " C")
+      B   Log.line (Int.toString (Dht11.temperature climate div 1000) ^ " C")
+
+    Design 37 has "a quantity's name reads it", with its unit in one table, and puts the unit
+    in a name where a reader would guess it wrong, as Hcsr04.millimeters does. A takes the
+    second half for a first program: Dht11.celsius and Dht11.percent, whole numbers. The
+    function with a result, Dht11.read, keeps thousandths and gives both at once.
+    With read as the word for the function that answers, one name changes: Mpu6050.acceleration
+    with a result becomes Mpu6050.read, and Mpu6050.acceleration is the plain one, which waits.
+    Plan row L3.4 waits for this answer.
+  """).
+}
