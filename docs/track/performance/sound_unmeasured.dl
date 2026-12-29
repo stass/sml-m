@@ -1,0 +1,12 @@
+item(id: :sound_unmeasured, title: "Recorded sound was computed and never heard", severity: :low) {
+  idea(name: :a_quarter_second_is_enough_room, claim: "A room of 256 ms and a library that comes back at half of it leave no gap beside a process that computes and one that draws a color screen, on an RP2040 and a T-Deck. Settled by a minute of a steady tone recorded from the pad, with the gaps counted (plan L5.6, L5.7).",
+       verdict: :untested, evidence: "").
+  body(text: """
+    The figures that design 49 calls measured, the images of a probe and the error of a voice by
+    each form of a sample, are not in the records: file them, or measure anew with the library.
+    Design 49 computes its steps from a probe's source, and its handler from an estimate of 15
+    cycles a sample. Also unheard: how long the fade from rest must be, the carrier of 62.5 kHz
+    through a cheap amplifier, the T-Deck's loudness at full scale, and what a save of the store
+    does to a sound that plays.
+  """).
+}

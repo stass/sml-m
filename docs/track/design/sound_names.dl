@@ -1,0 +1,19 @@
+item(id: :sound_names, title: "Recorded sound: the table [sounds], Sounds.doorbell, and Sound.play and Sound.start", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 49. A file beside the program gets a name in the project file, and the build converts it:
+
+    [sounds]
+    doorbell = "doorbell.wav"
+
+    fun main {speaker : Sound.speaker} = Sound.play (speaker, Sounds.doorbell)
+
+    play returns when the sound is over; start begins it and lets the program go on. Effects are
+    Sound.tone (880, 40), Sound.sweep (600, 150, 200) and Sound.row [...].
+    The other way is a general table [files] that gives bytes, for pictures and texts too; then the
+    program says what the bytes are, Sound.wav Files.doorbell, and a wrong file is found on the board.
+    Recommended: [sounds], and later [pictures] beside it.
+  """).
+  asks(question: "Are the table [sounds], the name Sounds.doorbell, and Sound.play (waits) and Sound.start (goes on) what you want?").
+}

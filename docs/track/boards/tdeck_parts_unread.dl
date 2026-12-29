@@ -16,9 +16,10 @@ item(id: :tdeck_parts_unread, title: "Design 41 places the T-Deck's parts by the
     at which voltage, whether DIO2 switches its antenna, and its bands;
     the trackball's sensors, AN48841B: whether the output drives both levels, which decides
     the pull;
-    the touch panel's controller (GT911), the microphones' converter (ES7210), the amplifier
-    (MAX98357A), the backlight's driver (AW9364) and the charger (TP4065B), each named from the
-    schematic alone and used by nothing yet;
+    the touch panel's controller (GT911), the microphones' converter (ES7210), the backlight's
+    driver (AW9364) and the charger (TP4065B), each named from the
+    schematic alone and used by nothing yet. The amplifier's sheet (MAX98357A) was read for design
+    49, from a shop's copy (appendix C, Q8);
     the maker's shop pages for the T-Deck, the Plus and the Pro, so what the Plus adds beside
     its receiver, and each model's battery, are not stated;
     the first part of EN 300 220, which defines the interval of a duty cycle; the Commission's

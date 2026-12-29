@@ -1,0 +1,17 @@
+item(id: :sound_room_in_flash, title: "Seconds of sound that fit: 16 on a Pico and a T-Deck, 10 on a micro:bit", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 49 and 28. A second of sound is 16,000 bytes. The slot is 262,144 bytes on the Pico and
+    the T-Deck and 167,936 on the micro:bit: 15.7 and 9.8 seconds beside a program of 10,000 bytes.
+    A longer slot on the Pico and the T-Deck would hold up to about a minute. On the Pico it can be
+    somewhat under a megabyte, since the slot begins at the middle of its 2 MB. It takes a new
+    firmware on each board, makes a start with a full slot longer, since the image is read whole (by
+    how much is not measured), and a minute of sound takes some 30,000 bytes of the arena, for the
+    map of the image's constants. The micro:bit has no room for it.
+    Four bits a sample instead would double the seconds on each board, at a decoder in the driver
+    and a coarser sound.
+    Recommended: leave both until a program needs more than 16 seconds, then the slot (plan L5.9).
+  """).
+  asks(question: "Is a quarter of a minute of sound enough for now, with a larger slot on the Pico and the T-Deck when a program needs more?").
+}

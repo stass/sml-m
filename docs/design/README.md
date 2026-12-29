@@ -59,6 +59,7 @@ Each section of the design is its own file; this file holds sections 1-3 and the
 - [46 Small games: the things on the screen](46-small-games.md) (a proposal, before the owner's answers)
 - [47 A board that is a USB keyboard, a mouse or a gamepad](47-usb-keyboard-and-mouse.md)
 - [48 Listening to a pin](48-listening-to-a-pin.md)
+- [49 Recorded sound: a file beside the program, and a speaker](49-recorded-sound.md) (a proposal, before the owner's answers)
 - [Appendix A · Changes from draft 0.1](appendix-a-changes-from-draft-0-1.md)
 - [Appendix B · Prior art and source map](appendix-b-prior-art-and-source-map.md)
 - [Appendix C · References](appendix-c-references.md)
