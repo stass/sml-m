@@ -10,4 +10,5 @@ item(id: :smlm_two_boards_at_once, title: "smlm run for one board keeps every ot
     a board's place on the USB instead. Until then: Ctrl-C ends the first and leaves its program
     running.
     """).
+  closed(as: :superseded, note: "Each board has a lock of its own, by its USB place, which smlm and the runner of make board take.").
 }

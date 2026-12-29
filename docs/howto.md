@@ -5710,7 +5710,7 @@ Run from repo root.
   Exactly one device w/ USB vendor 0x2e8a may be attached (a Pico debug
   probe counts too), unless FILE has a line `place 0-1.1.2` (USB place as `smlm` prints it):
   then the board = what hangs there, `picotool` gets `--bus`/`--address`, others may be attached
-  and are left alone (not in `rp2040_ready_suite.rb`, whose `smlm` is not told); runs hold `BoardLocks`' `board-rp2040`. Back = BOOTSEL under another `sessionID` of `ioreg`: a
+  and are left alone (not in `rp2040_ready_suite.rb`, whose `smlm` is not told); runs hold `BoardLocks`' `board-PLACE`, `smlm`'s lock too, and are for that place alone from then on. Back = BOOTSEL under another `sessionID` of `ioreg`: a
   fault returns before the host drops the device. Readers of
   `ioreg`/`picotool`/witness: `rp2040_host.rb`; fuzz target
   `fuzz_rp2040.rb`; host tests `test_rp2040.rb` (one stand-in for USB list +
@@ -5893,9 +5893,11 @@ Run from repo root.
   name) + the words for the report's radio; `board.c` `hear_radio()` waits `RADIO_MS` for it,
   opening the console anew for each look, before `stay()` listens and behind the host's
   `ended()`; tests `test_bluetooth_words`, `test_serial_board` `test_radio_*` (`desk.radio` =
-  the states one after another); `board_command.c` = this computer (lock
-  `~/.smlm-board/board-rp2040`, shared w/ `tools/board/rp2040.rb`;
-  signals; temporary directory); `picotool.{h,c}` = the one builder of
+  the states one after another); `board_command.c` = this computer
+  (signals; temporary directory); `board_lock.{h,c}` = a lock for each board,
+  `~/.smlm-board/board-PLACE` (`board-watch` for every watch), the name shared w/
+  `tools/board/rp2040.rb` `lock()`; taken by `claim_all()` of `board_find.c` before a board is
+  opened, the others' given back by `keep()`; `picotool.{h,c}` = the one builder of
   `picotool` commands (range inside the slot, `--bus --address` of the one
   device) + readers of its output; `tool_run.{h,c}` = any run of another
   program (argv, deadline, its group killed; a bare name = the program beside smlm,

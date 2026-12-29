@@ -13,4 +13,5 @@ item(id: :smlm_one_lock_for_every_board, title: "Two boards at one computer cann
     board alone that another command holds, and say so. On an RP2040 the board's port goes away
     while its loader is in charge, so the lock cannot be the port's own.
   """).
+  closed(as: :done, note: "Each board has a lock of its own, by its USB place, which smlm and the runner of make board take.").
 }

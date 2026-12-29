@@ -18,6 +18,10 @@
 #define	_DARWIN_C_SOURCE	/* mkdtemp */
 #endif
 
+#include <sys/stat.h>
+#include <sys/wait.h>
+
+#include <dirent.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -26,6 +30,7 @@
 #include <unistd.h>
 
 #include "board.h"
+#include "board_lock.h"
 #include "heap_image.h"
 #include "line_checks.h"
 #include "picotool.h"
@@ -102,6 +107,17 @@ typedef struct model {
 	bool		 interrupts;	/* in place of an answer */
 	char		 question[1024];
 	int64_t		 interrupt_at;	/* 0: never */
+
+	/*
+	 * The locks, in files of the case's own: the command's, and those of another
+	 * command, which has rival_has before this one begins.
+	 */
+	board_locks_t	 locks;
+	board_locks_t	 rival;
+	const char	*rival_has;
+	bool		 linked;	/* the board's lock is a link */
+	bool		 unguarded;	/* another could have had the board */
+	bool		 hoards;	/* another could not have had the others */
 
 	/* The console: NULL for what the firmware says itself. */
 	const char	*says;
@@ -208,6 +224,85 @@ write_report(void)
 		    "\n" IDENTITY "present @\ndamaged\nend\n" :
 		    "\n" IDENTITY "present @\napp running 00000000\nend\n";
 	send(says, digest);
+}
+
+/* ---- another command ------------------------------------------------------- */
+
+/* Whether another command could have the board at the place now. */
+static bool
+is_free(const char *place)
+{
+	board_locks_t probe = { .count = 0 };
+	const bool taken = board_locks_take(&probe, model.directory, place) == 0;
+
+	board_locks_keep(&probe, NULL);
+	return (taken);
+}
+
+/* At a use of the command's board: that one is held, and no other for long. */
+static void
+look_at_locks(void)
+{
+	model.unguarded = model.unguarded || is_free(model.device.place);
+	for (size_t i = 0; i < model.others && model.commands > 0; i++)
+		if (model.rival_has == NULL ||
+		    strcmp(model.rival_has, model.other[i].place) != 0)
+			model.hoards = model.hoards ||
+			    !is_free(model.other[i].place);
+}
+
+static int
+hold(void *context, const char *place)
+{
+	(void)context;
+	return (board_locks_take(&model.locks, model.directory, place));
+}
+
+static void
+keep(void *context, const char *place)
+{
+	(void)context;
+	board_locks_keep(&model.locks, place);
+}
+
+/* Lays what stands in the directory of the locks before the command. */
+static void
+lay_locks(void)
+{
+	char path[128];
+
+	if (model.rival_has != NULL && board_locks_take(&model.rival,
+	    model.directory, model.rival_has) != 0)
+		abort();
+	if (!model.linked)
+		return;
+	snprintf(path, sizeof(path), "%s/" BOARD_LOCK_DIRECTORY, model.directory);
+	if (mkdir(path, 0700) == -1)
+		abort();
+	snprintf(path, sizeof(path), "%s/" BOARD_LOCK_DIRECTORY "/board-2-1",
+	    model.directory);
+	if (symlink("../image.bin", path) == -1)
+		abort();
+}
+
+/* Removes the directory of the locks with its files. */
+static void
+clear_locks(void)
+{
+	const struct dirent *entry;
+	char path[128];
+	DIR *d;
+
+	board_locks_keep(&model.locks, NULL);
+	board_locks_keep(&model.rival, NULL);
+	snprintf(path, sizeof(path), "%s/" BOARD_LOCK_DIRECTORY, model.directory);
+	d = opendir(path);
+	if (d == NULL)
+		return;
+	while ((entry = readdir(d)) != NULL)
+		(void)unlinkat(dirfd(d), entry->d_name, 0);
+	(void)closedir(d);
+	(void)rmdir(path);
 }
 
 /* ---- the stand-in for picotool ------------------------------------------- */
@@ -393,6 +488,7 @@ stand_in(void *context, char *const argv[], unsigned seconds,
 	model.commands++;
 	if (!names_the_board(argv))
 		return (answer(out, TOOL_FAILED, "No accessible device\n"));
+	look_at_locks();
 	model.now += 200;
 	if (strcmp(name, "reboot") == 0)
 		end = restart(argv);
@@ -460,6 +556,8 @@ open_console(void *context, const usb_device_t *device, board_port_t *out)
 	for (size_t i = 0; i < model.others; i++)
 		if (model.other[i].attachment == device->attachment) {
 			model.other_openings++;
+			model.unguarded = model.unguarded ||
+			    is_free(device->place);
 			send(model.other_says[i], "");
 			return (true);
 		}
@@ -470,6 +568,7 @@ open_console(void *context, const usb_device_t *device, board_port_t *out)
 		return (false);
 	}
 	model.openings++;
+	look_at_locks();
 	write_report();
 	return (true);
 }
@@ -483,7 +582,8 @@ console_path(void *context, const usb_device_t *device,
 	for (size_t i = 0; i < model.others; i++)
 		if (model.other[i].attachment == device->attachment)
 			return (model.other_says[i] != NULL);
-	return (true);
+	return (device->product != USB_PRODUCT_LOADER &&
+	    device->product != USB_PRODUCT_RP2350_LOADER);
 }
 
 /* A person at a terminal who gives the case's answer. */
@@ -597,6 +697,18 @@ hear_words(FILE *f)
 }
 
 static void
+leaves(void *context, const board_outcome_t *outcome)
+{
+	FILE *const f = words_open();
+
+	(void)context;
+	if (f == NULL)
+		return;
+	board_say_held(f, outcome);
+	hear_words(f);
+}
+
+static void
 runs(void *context, const board_program_t *program)
 {
 	FILE *const f = words_open();
@@ -706,6 +818,9 @@ command(const uint8_t *bytes, size_t size)
 		.open_console = open_console,
 		.read_console = read_console,
 		.close_console = close_console,
+		.hold = hold,
+		.keep = keep,
+		.leaves = leaves,
 		.ports = list_ports,
 		.now_ms = now_ms,
 		.sleep_ms = sleep_ms,
@@ -729,6 +844,7 @@ command(const uint8_t *bytes, size_t size)
 	    "/tmp/smlm-board.XXXXXX");
 	if (mkdtemp(model.directory) == NULL)
 		return (BOARD_NO_FILE);
+	lay_locks();
 	board_write_slot(&host, bytes != NULL ? &program : NULL, model.which,
 	    &outcome);
 	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
@@ -736,6 +852,7 @@ command(const uint8_t *bytes, size_t size)
 		    files[i]);
 		(void)unlink(path);
 	}
+	clear_locks();
 	(void)rmdir(model.directory);
 
 	memset(words, 0, sizeof(words));
@@ -788,7 +905,7 @@ test_load(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
 	SMLM_CHECK(unit, says("Running. It starts by itself whenever the board "
 	    "has power.\n"));
-	SMLM_CHECK(unit, model.was_found && !model.strayed);
+	SMLM_CHECK(unit, model.was_found && !model.strayed && !model.unguarded);
 	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
 	SMLM_CHECK_EQ(unit, start_decision(digest), STARTS_WHOLE);
 	SMLM_CHECK(unit, memcmp(model.slot + ERASE_BYTES, image,
@@ -1092,6 +1209,228 @@ test_named(smlm_unit_t *unit)
 		SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
 		SMLM_CHECK_EQ(unit, model.commands, 0);
 	}
+}
+
+#define	IN_USE(where)							\
+	"Another command is using the board, such as an smlm run in another "	\
+	"window:\n  " where ": an RP2040\nEnd it with Ctrl-C or wait for it, "	\
+	"and run this again. Nothing was written.\n"
+#define	LEFT_ALONE							\
+	"Another command is using this board, which is left alone:\n"		\
+	"  /dev/cu.usbmodem9-1: an RP2040\n"					\
+	"To reach it, end the command that is using it with Ctrl-C, and run "	\
+	"this again.\n"
+
+/* A KB2040 beside a Pico that another command listens to. */
+static void
+lay_beside_held(void)
+{
+	begin();
+	add_other(USB_PRODUCT_RUNNING, "\nsmlmicro 00000002 0.1 Pico\nnone\nend\n");
+	model.rival_has = "9-1";
+}
+
+/* Another command has one board, and this one uses the other all the same. */
+static void
+test_two_commands(smlm_unit_t *unit)
+{
+	static const char *const ones[] = { "2-1", "cu.usbmodem2-1" };
+
+	for (size_t i = 0; i < sizeof(ones) / sizeof(ones[0]); i++) {
+		lay_beside_held();
+		model.which = ones[i];
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+		SMLM_CHECK(unit, !model.touched && model.other_openings == 0);
+		SMLM_CHECK(unit, !model.unguarded && model.heard[0] == '\0');
+	}
+
+	/* By a name that the held board could have as well. */
+	lay_beside_held();
+	model.which = "b2040";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, strcmp(model.heard, LEFT_ALONE) == 0);
+	SMLM_CHECK(unit, !model.touched && model.other_openings == 0);
+
+	/* The one that is free is asked for, since the other may be meant. */
+	lay_beside_held();
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_SEVERAL);
+	SMLM_CHECK(unit, says("1 board found:\n"
+	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n" LEFT_ALONE
+	    "Name the one you mean: --board and a part of its name, its port "
+	    "or its USB place. Nothing was written.\n"));
+	SMLM_CHECK(unit, model.commands == 0 && model.other_openings == 0);
+	lay_beside_held();
+	model.answer = 0;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, model.questions == 1 && !model.touched);
+
+	/* The locks of boards that were looked at only are given back. */
+	lay_several();
+	model.answer = 4;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, !model.hoards && !model.unguarded);
+	SMLM_CHECK_EQ(unit, model.other_openings, 2);
+}
+
+/* A board that another command has gets nothing, wherever that has it. */
+static void
+test_held(smlm_unit_t *unit)
+{
+	static const char *const ones[] = { NULL, "2-1", "/dev/cu.usbmodem2-1" };
+
+	/* In its loader, where it has no port. */
+	begin();
+	model.device.product = model.next_product = USB_PRODUCT_LOADER;
+	model.rival_has = "2-1";
+	SMLM_CHECK_EQ(unit, stop(), BOARD_IN_USE);
+	SMLM_CHECK(unit, says(IN_USE("USB place 2-1")));
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+
+	for (size_t i = 0; i < sizeof(ones) / sizeof(ones[0]); i++) {
+		begin();
+		model.rival_has = "2-1";
+		model.which = ones[i];
+		SMLM_CHECK_EQ(unit, load_image(), BOARD_IN_USE);
+		SMLM_CHECK(unit, says(IN_USE("/dev/cu.usbmodem2-1")));
+		SMLM_CHECK(unit, slot_untouched() && model.openings == 0);
+		SMLM_CHECK_EQ(unit, model.commands, 0);
+	}
+
+	/* A free one beside it is not taken in its stead. */
+	begin();
+	add_other(USB_PRODUCT_RUNNING, "\n" IDENTITY "none\nend\n");
+	model.rival_has = "2-1";
+	model.which = "2-1";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_IN_USE);
+	SMLM_CHECK(unit, model.commands == 0 && model.other_openings == 0);
+
+	/* What fits several is told apart from the one that was not asked. */
+	lay_beside_held();
+	add_other(USB_PRODUCT_RUNNING, "\n" IDENTITY "none\nend\n");
+	model.which = "kb";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("2 boards fit \"kb\":\n"
+	    "  /dev/cu.usbmodem9-2: KB2040 running SMLMicro 0.1\n"
+	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n" LEFT_ALONE
+	    "Name one by more of its name, its port or its USB place. "
+	    "Nothing was written.\n"));
+
+	/* What fits no board says which one was not asked. */
+	lay_beside_held();
+	model.which = "pico";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
+	SMLM_CHECK(unit, says("No board fits \"pico\". These are attached:\n"
+	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n" LEFT_ALONE
+	    "Nothing was written.\n"));
+	SMLM_CHECK_EQ(unit, model.commands, 0);
+}
+
+/* Two boards in their loaders at once, each a command's: ours is ours alone. */
+static void
+test_two_loaders(smlm_unit_t *unit)
+{
+	begin();
+	add_other(USB_PRODUCT_LOADER, NULL);
+	model.rival_has = "9-1";
+	model.which = "2-1";
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_RUNS);
+	SMLM_CHECK(unit, !model.touched && !model.strayed && !model.unguarded);
+	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
+}
+
+/* A lock that is a link is not followed, and nothing goes on without it. */
+static void
+test_no_lock(smlm_unit_t *unit)
+{
+	begin();
+	model.linked = true;
+	SMLM_CHECK_EQ(unit, load_image(), BOARD_NO_LOCK);
+	SMLM_CHECK(unit, strstr(words, "The lock of a board, a file in the "
+	    "directory .smlm-board of your home directory, could not be taken: ") ==
+	    words);
+	SMLM_CHECK(unit, model.commands == 0 && model.openings == 0);
+}
+
+/* What the locks themselves do, in files of this test's own. */
+static void
+test_locks(smlm_unit_t *unit)
+{
+	static const char *const unfit[] = { "", "../x", "a/b", "2-1\n",
+	    "0123456789012345678901234567890x" };
+	board_locks_t ours = { .count = 0 }, theirs = { .count = 0 };
+	int in[2] = { -1, -1 }, out[2] = { -1, -1 }, status = 0;
+	char byte;
+	pid_t tool;
+
+	begin();
+	snprintf(model.directory, sizeof(model.directory),
+	    "/tmp/smlm-board.XXXXXX");
+	SMLM_CHECK(unit, mkdtemp(model.directory) != NULL);
+	for (size_t i = 0; i < sizeof(unfit) / sizeof(unfit[0]); i++)
+		SMLM_CHECK_EQ(unit, board_locks_take(&ours, model.directory,
+		    unfit[i]), EINVAL);
+	SMLM_CHECK_EQ(unit, board_locks_take(&ours, "/nonexistent", "2-1"),
+	    ENOENT);
+
+	/* Two ports of one device have one place, which is had once. */
+	SMLM_CHECK_EQ(unit, board_locks_take(&ours, model.directory, "2-1"), 0);
+	SMLM_CHECK_EQ(unit, board_locks_take(&ours, model.directory, "2-1"), 0);
+	SMLM_CHECK(unit, ours.count == 1);
+	SMLM_CHECK_EQ(unit, board_locks_take(&theirs, model.directory, "2-1"),
+	    EWOULDBLOCK);
+	SMLM_CHECK_EQ(unit, board_locks_take(&theirs, model.directory, "2-1.4"),
+	    0);
+	board_locks_keep(&theirs, NULL);
+
+	/* A tool that was started has it after its command is gone. */
+	SMLM_CHECK(unit, pipe(in) == 0 && pipe(out) == 0);
+	tool = fork();
+	if (tool == 0) {
+		(void)dup2(in[0], STDIN_FILENO);
+		(void)dup2(out[1], STDOUT_FILENO);
+		(void)close(in[1]);
+		(void)execlp("cat", "cat", (char *)NULL);
+		_exit(1);
+	}
+	/* Its echo says that it runs. */
+	SMLM_CHECK_EQ(unit, write(in[1], "x", 1), 1);
+	SMLM_CHECK_EQ(unit, read(out[0], &byte, 1), 1);
+	board_locks_keep(&ours, NULL);
+	SMLM_CHECK_EQ(unit, board_locks_take(&theirs, model.directory, "2-1"),
+	    EWOULDBLOCK);
+	(void)close(in[1]);
+	SMLM_CHECK_EQ(unit, waitpid(tool, &status, 0), tool);
+	SMLM_CHECK_EQ(unit, board_locks_take(&theirs, model.directory, "2-1"), 0);
+	(void)close(in[0]);
+	(void)close(out[0]);
+	(void)close(out[1]);
+	board_locks_keep(&theirs, NULL);
+	clear_locks();
+	(void)rmdir(model.directory);
+}
+
+/* The port's path is of the device's making. */
+static void
+test_held_words(smlm_unit_t *unit)
+{
+	board_outcome_t o = { .end = BOARD_IN_USE, .held_count = 2,
+	    .held = { { .kind = BOARD_KIND_HELD,
+	    .port = { .path_untrusted = "/dev/cu.\x1b[2J" } },
+	    { .kind = BOARD_KIND_FAMILY,
+	    .port = { .path_untrusted = "/dev/cu.b" } } } };
+	FILE *const f = words_open();
+
+	memset(words, 0, sizeof(words));
+	SMLM_CHECK(unit, f != NULL);
+	board_say(f, &o, "0.2");
+	rewind(f);
+	(void)fread(words, 1, sizeof(words) - 1, f);
+	fclose(f);
+	SMLM_CHECK(unit, says("Another command is using the boards, such as an smlm "
+	    "run in another window:\n  /dev/cu.\\x1b[2J: a board\n"
+	    "  /dev/cu.b: an ESP32-S3, or another chip of its family\n"
+	    "End it with Ctrl-C or wait for it, and run this again. Nothing was "
+	    "written.\n"));
 }
 
 /* A port or a place is no name: a board cannot take another's by its name. */
@@ -2009,6 +2348,12 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_board_gone),
 	SMLM_UNIT_CASE(test_several),
 	SMLM_UNIT_CASE(test_named),
+	SMLM_UNIT_CASE(test_two_commands),
+	SMLM_UNIT_CASE(test_held),
+	SMLM_UNIT_CASE(test_two_loaders),
+	SMLM_UNIT_CASE(test_no_lock),
+	SMLM_UNIT_CASE(test_locks),
+	SMLM_UNIT_CASE(test_held_words),
 	SMLM_UNIT_CASE(test_false_name),
 	SMLM_UNIT_CASE(test_changed_while_asked),
 	SMLM_UNIT_CASE(test_unheard),

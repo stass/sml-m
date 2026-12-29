@@ -1,0 +1,12 @@
+item(id: :smlm_board_unseen_in_restart, title: "A board that restarts during another command's load is not seen as held", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    Between its firmware and its loader a board is off the bus for about a second, twice in a
+    load. An smlm run without --board that lists the boards in that second sees only the others,
+    and with one other loads it without asking; with --board and the held board's place it says
+    that no board fits. The held board itself gets nothing. The way out: after its claims a search
+    looks at the lock files too, and counts a place that is locked and on no list as held. Trying
+    a lock takes it for an instant, which can make another command's claim fail, so that has to be
+    weighed.
+  """).
+}

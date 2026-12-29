@@ -122,7 +122,8 @@ typedef enum board_kind {
 	BOARD_KIND_LOADER,	/* a chip in its loader */
 	BOARD_KIND_FAMILY,	/* an ESP32-S3 or a chip of its family */
 
-	/* This one smlm cannot load, so it is no choice. */
+	/* These are no choice. */
+	BOARD_KIND_HELD,	/* another command has it: it was not asked */
 	BOARD_KIND_OTHER,	/* it runs what has no way to a loader */
 } board_kind_t;
 
@@ -150,6 +151,9 @@ static_assert(SERIAL_PORT_PATH == USB_CONSOLE_PATH,
 
 /* The attached ones, and the watch. */
 #define	BOARDS_KEPT	(USB_DEVICES_KEPT + SERIAL_PORTS_KEPT + 1)
+
+/* What stands for the place of every watch, which is attached nowhere. */
+#define	BOARD_PLACE_OF_WATCH	"watch"
 
 /* What choose() gives where it gives no board of the outcome's. */
 #define	BOARD_NONE_CHOSEN	(-1)
@@ -185,6 +189,15 @@ struct board_host {
 	int		(*read_console)(void *context, uint8_t *bytes,
 			    size_t room, int wait_ms);
 	void		(*close_console)(void *context);
+	/*
+	 * Has the board at the place for this command alone, until keep() or
+	 * the command's end.  0, also where it has it already; EWOULDBLOCK
+	 * while another command has it; or the number of the system's reason
+	 * why that cannot be told.  Nothing of a board is opened before.
+	 */
+	int		(*hold)(void *context, const char *place);
+	/* Gives up the boards at all other places, or with NULL at all. */
+	void		(*keep)(void *context, const char *place);
 	bool		(*ports)(void *context, serial_ports_t *out);
 	/* The open port's number, or -1 with the reason in *out. */
 	int		(*open_port)(void *context, const serial_port_t *port,
@@ -224,6 +237,9 @@ struct board_host {
 	int		(*choose)(void *context,
 			    const board_outcome_t *outcome, board_watch_t *watch,
 			    void *watched);
+	/* The command goes on beside the outcome's boards that others have. */
+	void		(*leaves)(void *context,
+			    const board_outcome_t *outcome);
 	/*
 	 * The board is SMLMicro's, and the command goes on.  failed: it waits
 	 * in its loader since its firmware failed.
@@ -274,6 +290,8 @@ typedef enum board_end {
 
 	/* No board was settled on, and none was touched. */
 	BOARD_UNLISTED,		/* the list of devices could not be read */
+	BOARD_IN_USE,		/* another command has it: held */
+	BOARD_NO_LOCK,		/* lock_error is why */
 	BOARD_NONE,		/* none is there that smlm can load */
 	BOARD_TOO_MANY,		/* more devices than are kept */
 	BOARD_SEVERAL,		/* none was named, and nobody could be asked */
@@ -374,6 +392,9 @@ typedef enum board_holds {
  * boards are the board_count that the command found and can load, and others the
  * other_count that it cannot; the boards' names are looked for only where there is
  * something to tell apart.  which is the command's --board, or NULL.
+ * held are the held_count that other commands have.  Each is of the kind HELD, or
+ * FAMILY where its port says that much, with fits for the one whose port or place
+ * which is.
  */
 struct board_outcome {
 	board_end_t		end;
@@ -403,6 +424,9 @@ struct board_outcome {
 	board_seen_t		boards[BOARDS_KEPT];
 	size_t			other_count;
 	board_seen_t		others[USB_DEVICES_KEPT];
+	size_t			held_count;
+	board_seen_t		held[BOARDS_KEPT];
+	int			lock_error;
 };
 
 /*
@@ -428,6 +452,9 @@ void	board_say_boards(FILE *to, const board_outcome_t *outcome, bool numbered,
  * ports on which none was heard.
  */
 void	board_say_all(FILE *to, const board_outcome_t *outcome, bool numbered);
+
+/* Which boards other commands have, if any, and how to reach one. */
+void	board_say_held(FILE *to, const board_outcome_t *outcome);
 
 /*
  * Writes that nothing on the serial port says SMLMicro, or why it did not open, and

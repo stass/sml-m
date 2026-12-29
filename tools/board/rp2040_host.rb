@@ -22,8 +22,9 @@ module Rp2040Host
 
   # state: :bootsel or :running of the chip that the list was read for, or
   # :other; session: what the host names one attachment by, another after each
-  # re-enumeration; bus, address: what picotool names it by.
-  Device = Data.define(:state, :session, :bus, :address) do
+  # re-enumeration; bus, address: what picotool names it by; location: the host's
+  # number of its place.
+  Device = Data.define(:state, :session, :bus, :address, :location) do
     def bootsel? = state == :bootsel
     def running? = state == :running
   end
@@ -59,6 +60,12 @@ module Rp2040Host
     ports.each_with_index.sum(bus << 24) { |port, i| port << (20 - 4 * i) }
   end
 
+  # The place of such a number, as smlm writes it.
+  def place(location)
+    ports = format("%06x", location & 0xFF_FFFF).sub(/0+\z/, "").each_char.map { _1.to_i(16) }
+    [location >> 24, ports.join(".")].reject { _1 == "" }.join("-")
+  end
+
   # Every device of Raspberry Pi's vendor identifier, which takes in each one
   # that picotool could select, or with a place's location the one there alone;
   # nil when the list is not whole or not settled: a device in it does not have
@@ -79,7 +86,7 @@ module Rp2040Host
 
     states = { target.bootsel => :bootsel, target.running => :running }
     found.select { |_, vendor,| vendor == VENDOR }.map do |location, _, product, session, address|
-      Device.new(state: states.fetch(product, :other), session:, bus: location >> 24, address:)
+      Device.new(state: states.fetch(product, :other), session:, bus: location >> 24, address:, location:)
     end
   end
 

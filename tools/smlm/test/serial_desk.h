@@ -153,6 +153,9 @@ typedef struct desk {
 	bool			exchanged;	/* all of them, meanwhile */
 	size_t			port_count;
 	desk_port_t		ports[DESK_PORTS];
+	const char		*taken;		/* a place that another command has */
+	char			owns[USB_PLACE];	/* the command's own */
+	bool			unguarded;	/* it wrote elsewhere */
 	bool			open[DESK_PORTS];
 	bool			gave[DESK_PORTS];	/* what a DESK_KEPT kept */
 	int			wrote[DESK_PORTS];
@@ -194,7 +197,8 @@ void	desk_lay_watch(const uint8_t *earlier, size_t size, int press_in_ms);
 
 /*
  * One command: smlm run with the size bytes at image, of the project or NULL, or
- * with image NULL smlm stop.  Its words are then in out, of room bytes.
+ * with image NULL smlm stop.  Its words are then in out, of room bytes.  One that
+ * wrote to a board which it did not have to itself gives BOARD_NO_LOCK.
  */
 board_end_t	desk_command(const uint8_t *image, size_t size,
     const project_t *project, char *out, size_t room);

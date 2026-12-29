@@ -88,6 +88,12 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 	case BOARD_CLEARED:
 		fputs("Stopped. The watch runs its own program again.\n", to);
 		return (true);
+	case BOARD_IN_USE:
+		fputs("Another command is using a watch, such as an smlm run "
+		    "in another window, and only one at a time can. End it "
+		    "with Ctrl-C or wait for it, and run this again. Nothing "
+		    "was written.\n", to);
+		return (true);
 	case BOARD_WATCH_NO_HELPER:
 		fputs(NO_HELPER " Nothing was written.\n", to);
 		return (true);
@@ -162,6 +168,7 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 	case BOARD_TOO_LARGE:
 	case BOARD_NO_NUMBER:
 	case BOARD_UNLISTED:
+	case BOARD_NO_LOCK:
 	case BOARD_NONE:
 	case BOARD_TOO_MANY:
 	case BOARD_SEVERAL:

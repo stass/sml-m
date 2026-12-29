@@ -121,7 +121,8 @@ smlm run --board PORT
 
 It says `main: count 1`, then `main: count 2`, and so on. Ctrl-C ends the command and leaves the
 program running. If this board is the only one on the computer, `--board PORT` can be left
-out. `smlm stop --board PORT` takes the program off.
+out. `smlm stop --board PORT` takes the program off. An `smlm run` that shows another board's
+words in another window goes on meanwhile.
 
 ## 4. Read the trackball
 

@@ -31,7 +31,7 @@ class TestRp2040 < Minitest::Test
     # own: seconds from a load to BOOTSEL with no request, or nil; answers:
     # a command's outcome in place of success; granted: whether a running
     # firmware grants the request; others: devices beside the board, by the
-    # number of picotool's commands so far; before, products: what the board is
+    # number of picotool's commands so far, each its product or that and where; before, products: what the board is
     # in each state before the first of them and after; at: the board's location; elsewhere:
     # what the lists show of devices at other places; witness: the record's bytes.
     def initialize(clock, state: :bootsel, own: nil, answers: {}, granted: true, starts: true, others: {}, witness: nil,
@@ -56,7 +56,7 @@ class TestRp2040 < Minitest::Test
     end
 
     def call(argv, _seconds, inherit:)
-      raise "no lock held" if inherit.empty? && argv[1] != "version"
+      raise "no lock held" if inherit.empty? && argv[1] != "version" && argv != Rp2040Host::LIST
 
       return outcome(argv, argv == Rp2040Host::LIST ? list : console) if argv[0] == "ioreg"
       return outcome(argv, "picotool v2.3.1 (Darwin)\n", answer: @answers[:version]) if argv[1] == "version"
@@ -83,7 +83,7 @@ class TestRp2040 < Minitest::Test
       case name
       when :load then start if argv.include?("-x") && @starts
       when :reboot then plan(1, :bootsel) if @granted
-      when :save then File.binwrite(argv.last, @witness)
+      when :save then File.binwrite(argv[5], @witness)
       end
     end
 
@@ -107,7 +107,9 @@ class TestRp2040 < Minitest::Test
 
     def list
       products = (@commands.empty? ? @before : @products).fetch(state, []) + @others.fetch(@commands.size, [])
-      products.each_with_index.map { |p, i| Rp2040Fuzz.device(p, session: session + (i * 100_000), location: @at + i) }.join + ended_attachment + @elsewhere
+      products.each_with_index.map do |(product, at), i|
+        Rp2040Fuzz.device(product, session: session + (i * 100_000), location: at || (@at + i))
+      end.join + ended_attachment + @elsewhere
     end
 
     # For half a second the list still shows the attachment before, and a
@@ -174,13 +176,14 @@ class TestRp2040 < Minitest::Test
   LOAD = ["load", "-v", "-x"].freeze
   ELF = ["-t", "elf"].freeze # whatever the file's name ends in
   REBOOT = ["reboot", "-u", "-f"].freeze
+  THE_ONE = %w[--bus 0 --address 3].freeze
 
   # ---- results and the way back ----------------------------------------------
 
   def test_a_passing_run_is_asked_back
     r = run_board
     assert_equal %i[passed asked bootsel], ends(r)
-    assert_equal [[*LOAD, @elf, *ELF], REBOOT], @host.commands
+    assert_equal [[*LOAD, @elf, *ELF, *THE_ONE], [*REBOOT, *THE_ONE]], @host.commands
     assert_equal EXECUTION, r.execution
     assert_match(/^way back: after the runner's request, \d+\.\d s after the load\nboard: in BOOTSEL$/, Rp2040.describe(r))
   end
@@ -287,10 +290,18 @@ class TestRp2040 < Minitest::Test
   end
 
   def test_a_board_another_run_holds
-    BoardLocks.hold([Rp2040::LOCK], dir: @locks) do
-      r = run_board
+    BoardLocks.hold([Rp2040.lock(PLACE)], dir: @locks) do
+      r = run_board(at: PLACE)
       assert_equal [:refused, []], [r.session.state, commands]
+      assert_match(/lock on board-0-1\.1\.2$/, r.session.why)
+      assert_equal %i[passed asked bootsel], ends(run_board(at: PLACE + 0x1000))
     end
+  end
+
+  # The board off the bus, and one of its kind elsewhere, which is another command's.
+  def test_a_board_elsewhere_is_not_taken_for_it
+    r = run_board(others: { 1 => [[3, PLACE]] }, reply: nil, products: { bootsel: [], running: [] })
+    assert_equal [:unknown, %w[load]], [r.session.state, commands]
   end
 
   # The board gone, and another device of the vendor in its place.
@@ -371,7 +382,6 @@ class TestRp2040 < Minitest::Test
   NEIGHBORS = "#{Rp2040Fuzz.device(9, session: 5, location: 0x0011_3000, address: 9)}  | \"IOCalloutDevice\" = \"/dev/cu.usbmodem1\"\n" \
               "#{Host::ENUMERATED}".freeze
   AMONG_SEVERAL = { config: CONFIG.with(location: PLACE), elsewhere: NEIGHBORS, **RP2350 }.freeze
-  THE_ONE = %w[--bus 0 --address 3].freeze
 
   def in_sram(image: Rp2Chips::RP2350_RISCV.image, machine: ElfImage::RISCV)
     firmware([[0x2000_1000, 0x2000_1000, 0x400, 0x400]], image:, machine:)
@@ -409,7 +419,7 @@ class TestRp2040 < Minitest::Test
   def test_the_lists_at_a_place
     read = ->(text, at: PLACE) { Rp2040Host.devices(ToolRun::Outcome.new(argv: [], status: 0, timed_out: false, missing: false, output: text, truncated: false), Rp2Chips::RP2350_ARM, at:) }
     here = Rp2040Fuzz.device(15, location: PLACE, address: 12)
-    assert_equal [Rp2040Host::Device.new(state: :bootsel, session: 7, bus: 0, address: 12)], read.call(NEIGHBORS + here)
+    assert_equal [Rp2040Host::Device.new(state: :bootsel, session: 7, bus: 0, address: 12, location: PLACE)], read.call(NEIGHBORS + here)
     assert_equal [:other], read.call(Rp2040Fuzz.device(3, location: PLACE)).map(&:state)
     assert_empty read.call(NEIGHBORS)
     assert_nil read.call(here + here)
@@ -490,7 +500,9 @@ class TestRp2040 < Minitest::Test
   def test_a_config_with_a_place_and_its_flash
     assert_equal [nil, false], Rp2040.config("picotool /a\n").then { [_1.location, _1.flash_allowed] }
     assert_equal [PLACE, true], Rp2040.config("picotool /a\nplace 0-1.1.2\nflash write\n").then { [_1.location, _1.flash_allowed] }
-    assert_equal 0x1423_0000, Rp2040Host.location("20-2.3")
+    { "20-2.3" => 0x1423_0000, "0-1.1.2" => PLACE, "1-10" => 0x01A0_0000 }.each do |place, location|
+      assert_equal [location, place], [Rp2040Host.location(place), Rp2040Host.place(location)]
+    end
   end
 
   def test_an_elf_outside_the_memories
@@ -508,6 +520,16 @@ class TestRp2040 < Minitest::Test
   def test_a_seeded_count_of_bootsel_alone_is_caught
     r = run_board(run_class: BootselOnly, others: { 0 => [10] })
     refute_equal :refused, r.session.state
+  end
+
+  # Takes the one device there is, wherever it hangs.
+  class AnyPlace < Rp2040::Run
+    def the_board?(found) = found.size == 1
+  end
+
+  def test_a_seeded_run_that_forgets_its_place_is_caught
+    r = run_board(run_class: AnyPlace, others: { 1 => [[3, PLACE]] }, reply: nil, products: { bootsel: [], running: [] })
+    refute_equal :unknown, r.session.state
   end
 
   # Takes an unread list for a board that is away.

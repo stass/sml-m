@@ -1,0 +1,9 @@
+item(id: :nrf54l15_runner_takes_no_lock, title: "The nRF54L15's runner takes no lock on the board that smlm may be loading", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    tools/board/nrf54l15.rb flashes the board through its J-Link and takes no lock, while smlm loads
+    the same board over the probe's serial port under the lock of its USB place
+    (tools/smlm/board_lock.h). Both at once can leave a half-written slot or a failed run. To do:
+    the runner takes the lock of the probe's USB place, as tools/board/rp2040.rb does of its board.
+  """).
+}

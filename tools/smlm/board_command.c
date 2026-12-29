@@ -6,21 +6,20 @@
 
 /*
  * smlm run and smlm stop on this computer (board.h, board_command()): the
- * host's one lock for a board, the signals that end the command, the
+ * locks on boards, the signals that end the command, the
  * directory for picotool's files, and the calls of board_host_t over them.
  */
 
 #define	_XOPEN_SOURCE	700
 #if defined(__APPLE__)
-#define	_DARWIN_C_SOURCE	/* flock, getentropy, mkdtemp */
+#define	_DARWIN_C_SOURCE	/* getentropy, mkdtemp */
 #elif defined(__FreeBSD__)
-#define	__BSD_VISIBLE	1	/* flock, getentropy */
+#define	__BSD_VISIBLE	1	/* getentropy */
 #else
-#define	_DEFAULT_SOURCE		/* flock, getentropy */
+#define	_DEFAULT_SOURCE		/* getentropy */
 #endif
 
 #include <sys/types.h>
-#include <sys/file.h>
 #ifdef __APPLE__
 #include <sys/random.h>
 #endif
@@ -40,18 +39,12 @@
 
 #include "board.h"
 #include "board_ask.h"
+#include "board_lock.h"
 #include "console.h"
 #include "host_loop.h"
 #include "output.h"
 #include "watch_port.h"
 #include "watch_words.h"
-
-/*
- * The one lock for the boards of a computer, under the user's home directory:
- * whatever drives an RP2040 holds it, and each smlm that drives any board.
- */
-#define	LOCK_DIRECTORY	".smlm-board"
-#define	LOCK_NAME	"board-rp2040"
 
 #define	PATH_ROOM	900
 
@@ -70,7 +63,7 @@ static volatile sig_atomic_t	caught;
  * out; and smlm's exit status, once the command has ended.
  */
 typedef struct computer {
-	int			lock;
+	board_locks_t		locks;
 	int			console;
 	watch_port_t		watch;
 	output_t		output;
@@ -165,6 +158,24 @@ close_console(void *context)
 
 	(void)close(c->console);
 	c->console = -1;
+}
+
+static int
+hold(void *context, const char *place)
+{
+	computer_t *const c = context;
+	const struct passwd *const user = getpwuid(getuid());
+
+	return (user == NULL ? ENOENT :
+	    board_locks_take(&c->locks, user->pw_dir, place));
+}
+
+static void
+keep(void *context, const char *place)
+{
+	computer_t *const c = context;
+
+	board_locks_keep(&c->locks, place);
 }
 
 static bool
@@ -337,6 +348,16 @@ choose(void *context, const board_outcome_t *outcome, board_watch_t *watch,
 }
 
 static void
+leaves(void *context, const board_outcome_t *outcome)
+{
+	words_t w;
+
+	begin_words(&w, stdout);
+	board_say_held(w.to, outcome);
+	end_words(context, &w, stdout);
+}
+
+static void
 found(void *context, const smlm_slot_identity_t *identity, bool failed)
 {
 	words_t w;
@@ -416,32 +437,6 @@ ended(void *context, const board_outcome_t *outcome)
 
 /* ---- what the command holds --------------------------------------------- */
 
-/*
- * Takes the lock, which each program started inherits with its descriptor:
- * should smlm be killed, a picotool that is still at work keeps it.
- */
-static bool
-take_lock(computer_t *c)
-{
-	const struct passwd *const user = getpwuid(getuid());
-	char path[PATH_ROOM];
-	int length;
-
-	if (user == NULL)
-		return (false);
-	length = snprintf(path, sizeof(path), "%s/" LOCK_DIRECTORY,
-	    user->pw_dir);
-	if (length <= 0 || (size_t)length >= sizeof(path) ||
-	    (mkdir(path, 0700) == -1 && errno != EEXIST))
-		return (false);
-	length = snprintf(path, sizeof(path), "%s/" LOCK_DIRECTORY "/"
-	    LOCK_NAME, user->pw_dir);
-	if (length <= 0 || (size_t)length >= sizeof(path))
-		return (false);
-	c->lock = open(path, O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
-	return (c->lock != -1);
-}
-
 static bool
 make_directory(computer_t *c)
 {
@@ -502,34 +497,9 @@ release(computer_t *c)
 {
 	if (c->directory[0] != '\0')
 		remove_directory(c->directory);
-	if (c->lock != -1)
-		(void)close(c->lock);
+	board_locks_keep(&c->locks, NULL);
 	for (size_t i = 0; i < ENDING; i++)
 		(void)sigaction(ending[i], &c->before[i], NULL);
-}
-
-/* The board of this computer; false with a message when it is not had. */
-static bool
-hold_board(computer_t *c)
-{
-	if (!take_lock(c)) {
-		fputs("The lock of the board, ~/" LOCK_DIRECTORY "/" LOCK_NAME
-		    ", could not be opened.\n", stderr);
-		return (false);
-	}
-	if (flock(c->lock, LOCK_EX | LOCK_NB) == -1) {
-		if (errno != EWOULDBLOCK) {
-			fprintf(stderr, "The lock of the board, ~/"
-			    LOCK_DIRECTORY "/" LOCK_NAME ", could not be "
-			    "taken: %s.\n", strerror(errno));
-			return (false);
-		}
-		fputs("Another command is using the board, such as an smlm run "
-		    "in another window. End it with Ctrl-C or wait for it, and "
-		    "run this again.\n", stderr);
-		return (false);
-	}
-	return (true);
 }
 
 /* The work on the board, with its words; smlm's exit status. */
@@ -545,6 +515,8 @@ work(computer_t *c, const board_program_t *program, const char *which)
 		.open_console = open_console,
 		.read_console = read_console,
 		.close_console = close_console,
+		.hold = hold,
+		.keep = keep,
 		.ports = list_ports,
 		.open_port = open_port,
 		.read_port = read_port,
@@ -559,6 +531,7 @@ work(computer_t *c, const board_program_t *program, const char *which)
 		.interrupted = interrupted,
 		.is_read = is_read,
 		.choose = choose,
+		.leaves = leaves,
 		.found = found,
 		.runs = runs,
 		.says = says,
@@ -568,8 +541,6 @@ work(computer_t *c, const board_program_t *program, const char *which)
 	};
 	board_outcome_t *outcome;
 
-	if (!hold_board(c))
-		return (HOST_EXIT_REFUSED);
 	outcome = malloc(sizeof(*outcome));
 	if (outcome == NULL) {
 		fputs("smlm: out of memory\n", stderr);
@@ -584,7 +555,7 @@ int
 board_command(board_maker_t *make, void *context, const char *which,
     int *signo)
 {
-	computer_t computer = { .lock = -1, .console = -1 };
+	computer_t computer = { .console = -1 };
 	board_program_t program = { .image = NULL };
 	int status = HOST_EXIT_REFUSED;
 

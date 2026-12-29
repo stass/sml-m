@@ -731,9 +731,14 @@ read_port(void *context, int port, uint8_t *bytes, size_t room, int wait_ms)
 static bool
 write_port(void *context, int port, const uint8_t *bytes, size_t count)
 {
+	char place[USB_PLACE] = BOARD_PLACE_OF_WATCH;
+
 	(void)context;
+	if (!desk.watch)
+		snprintf(place, sizeof(place), "0-1.%d", port);
 	if (!desk.open[port])
 		abort();
+	desk.unguarded = desk.unguarded || strcmp(desk.owns, place) != 0;
 	desk.wrote[port] += (int)count;
 	if ((desk.swapped || desk.renamed) && desk.returns != 0)
 		desk.wrote_unheard += (int)count;
@@ -892,11 +897,44 @@ ended(void *context, const board_outcome_t *outcome)
 	desk.over_at = desk.now;
 }
 
+static int
+hold(void *context, const char *place)
+{
+	(void)context;
+	if (desk.taken != NULL && strcmp(desk.taken, place) == 0)
+		return (EWOULDBLOCK);
+	if (strcmp(place, BOARD_PLACE_OF_WATCH) == 0)
+		snprintf(desk.owns, sizeof(desk.owns), "%s", place);
+	return (0);
+}
+
+static void
+keep(void *context, const char *place)
+{
+	(void)context;
+	snprintf(desk.owns, sizeof(desk.owns), "%s", place == NULL ? "" : place);
+}
+
+static void
+leaves(void *context, const board_outcome_t *outcome)
+{
+	FILE *const f = words_open();
+
+	(void)context;
+	if (f == NULL)
+		return;
+	board_say_held(f, outcome);
+	words_close(f, desk.said, sizeof(desk.said));
+}
+
 const board_host_t	desk_host = {
 	.directory = "/nonexistent",
 	.list = list_devices,
 	.tool = run_tool,
 	.console_path = console_path,
+	.hold = hold,
+	.keep = keep,
+	.leaves = leaves,
 	.ports = list_ports,
 	.open_port = open_port,
 	.read_port = read_port,
@@ -978,7 +1016,7 @@ desk_command(const uint8_t *image, size_t size, const project_t *project,
 		board_say(f, &desk.outcome, "0.2");
 		words_close(f, out, room);
 	}
-	return (desk.outcome.end);
+	return (desk.unguarded ? BOARD_NO_LOCK : desk.outcome.end);
 }
 
 bool

@@ -2,7 +2,7 @@ item(id: :smlm_board_selection_race, title: "smlm ties one loader command to the
   tag(name: :tooling).
   body(text: """
     Design 28 (Security): the firmware names no USB serial number, and picotool's own tracking
-    runs code on every candidate, so smlm holds the host's one lock, looks before each command
+    runs code on every candidate, so smlm holds the board's lock, looks before each command
     that changes a board whether the same attachment is at the board's place still, and names its
     bus and address in each. A board exchanged by hand for
     another RP2040 in its loader between that look and the command after it is written only if it

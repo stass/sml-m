@@ -202,8 +202,9 @@ Some of them need a word more:
 - `No board fits "...".` None of the boards in the list has what you wrote after `--board` in
   its name, nor is it a port or a USB place. A board that you plugged in with its button held
   has no name there: write its USB place.
-- `Another command is using the board, such as an smlm run in another window.` Press Ctrl-C
-  there.
+- `Another command is using the board, such as an smlm run in another window:` and the board.
+  Press Ctrl-C there. For another board than that one, see
+  [Two boards at once](#two-boards-at-once).
 - `picotool is missing. Get it with: brew install picotool` Type what it says.
 
 ## Several boards
@@ -237,6 +238,32 @@ A script is never asked. Without `--board` it gets the list and an error.
 
 Leave the board in its socket until `smlm run` says `Running.` The board starts again on the
 way, and `smlm` knows it by the socket.
+
+### Two boards at once
+
+`smlm run` stays with its board and shows what the program says. Meanwhile you can use another
+board from another window:
+
+```sh
+smlm run --board cu.usbmodem2101
+```
+
+Each `smlm` has one board, and leaves alone the one that another `smlm` has. Without `--board`
+it shows you which one that is, and asks before it takes the other. (While a board restarts
+during a load, `smlm` cannot see it: name your board then.) It looks so:
+
+```
+1 board found:
+  1. /dev/cu.usbmodem2101: KB2040 running SMLMicro 0.1-dev
+Another command is using this board, which is left alone:
+  /dev/cu.usbmodem1101: an RP2040
+To reach it, end the command that is using it with Ctrl-C, and run this again.
+Which one? Type its number, or only Return to change none:
+```
+
+While `smlm` looks for boards, or asks you, it has all that are free for that time. If you start
+two at the same moment, give each its board's port or USB place with `--board`: then neither
+looks at the other's.
 
 ## A board that does not answer
 

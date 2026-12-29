@@ -298,6 +298,22 @@ ended(void *context, const board_outcome_t *outcome)
 	(void)check_words(f);
 }
 
+/* No other command has a board here. */
+static int
+hold(void *context, const char *place)
+{
+	(void)context;
+	(void)place;
+	return (0);
+}
+
+static void
+keep(void *context, const char *place)
+{
+	(void)context;
+	(void)place;
+}
+
 int
 LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
@@ -317,7 +333,8 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	port_input_t in = { .bytes = bytes, .size = size == 0 ? 0 : size - 1,
 	    .said = said };
 	const board_host_t host = { .context = &in, .directory = "/nonexistent",
-	    .list = list_devices, .ports = list_ports, .open_port = open_port,
+	    .list = list_devices, .hold = hold, .keep = keep,
+	    .ports = list_ports, .open_port = open_port,
 	    .read_port = read_port, .write_port = write_port,
 	    .close_port = close_port, .open_watch = open_watch,
 	    .watch_end = watch_end, .draw = draw, .now_ms = now_ms,

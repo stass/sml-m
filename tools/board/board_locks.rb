@@ -20,7 +20,7 @@ require_relative "board_run"
 module BoardLocks
   # From the user's account, not the environment, so every command agrees.
   DIR = File.join(Etc.getpwuid.dir, ".smlm-board")
-  NAME = /\A[a-z]{1,16}-[0-9A-Za-z]{1,64}\z/
+  NAME = /\A[a-z]{1,16}-[0-9A-Za-z][0-9A-Za-z.-]{0,63}\z/
 
   module_function
 

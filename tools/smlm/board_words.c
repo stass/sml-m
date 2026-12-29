@@ -130,6 +130,12 @@ say_seen(FILE *to, const board_seen_t *seen)
 	case BOARD_KIND_FAMILY:
 		fputs("an ESP32-S3, or another chip of its family\n", to);
 		break;
+	case BOARD_KIND_HELD:
+		if (seen->chip != NULL)
+			fprintf(to, "an %s\n", seen->chip->name);
+		else
+			fputs("a board\n", to);
+		break;
 	case BOARD_KIND_OTHER:
 		fputs("a board that runs something else\n", to);
 		break;
@@ -164,6 +170,29 @@ board_say_boards(FILE *to, const board_outcome_t *o, bool numbered,
 	}
 }
 
+static void
+list_held(FILE *to, const board_outcome_t *o)
+{
+	for (size_t i = 0; i < o->held_count; i++) {
+		fputs("  ", to);
+		say_seen(to, &o->held[i]);
+	}
+}
+
+void
+board_say_held(FILE *to, const board_outcome_t *o)
+{
+	if (o->held_count == 0)
+		return;
+	fputs(o->held_count == 1 ?
+	    "Another command is using this board, which is left alone:\n" :
+	    "Other commands are using these boards, which are left "
+	    "alone:\n", to);
+	list_held(to, o);
+	fprintf(to, "To reach %s, end the command that is using it with "
+	    "Ctrl-C, and run this again.\n", o->held_count == 1 ? "it" : "one");
+}
+
 void
 board_say_all(FILE *to, const board_outcome_t *o, bool numbered)
 {
@@ -177,6 +206,7 @@ board_say_all(FILE *to, const board_outcome_t *o, bool numbered)
 	/* The board that is meant may be on one of them, and none of the listed. */
 	for (size_t i = 0; i < o->port_count && doubtful; i++)
 		board_say_port(to, &o->ports[i]);
+	board_say_held(to, o);
 }
 
 /* The serial ports on which no board was heard, and what to do about each. */
@@ -212,6 +242,18 @@ say_none(FILE *to, const board_outcome_t *o)
 	say_ports(to, o);
 }
 
+/* That another command has the board that is meant, or each that is there. */
+static void
+say_in_use(FILE *to, const board_outcome_t *o)
+{
+	fprintf(to, "Another command is using the board%s, such as an smlm "
+	    "run in another window:\n", o->held_count == 1 ? "" : "s");
+	list_held(to, o);
+	fputs("End it with Ctrl-C or wait for it, and run this again. "
+	    "Nothing was written.\n", to);
+	say_ports(to, o);
+}
+
 /* That --board does not say which board is meant. */
 static void
 say_unfit(FILE *to, const board_outcome_t *o)
@@ -229,6 +271,7 @@ say_unfit(FILE *to, const board_outcome_t *o)
 	fputs(fitting > 0 ? "\":\n" : o->board_count > 0 ?
 	    "\". These are attached:\n" : "\".\n", to);
 	board_say_boards(to, o, false, fitting > 0);
+	board_say_held(to, o);
 	if (fitting == 0)
 		say_ports(to, o);
 	else
@@ -308,6 +351,14 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		fputs("This computer's list of USB devices could not be "
 		    "read. ", to);
 		say_unknown(to, o);
+		return;
+	case BOARD_IN_USE:
+		say_in_use(to, o);
+		return;
+	case BOARD_NO_LOCK:
+		fprintf(to, "The lock of a board, a file in the directory "
+		    ".smlm-board of your home directory, could not be "
+		    "taken: %s. Nothing was written.\n", strerror(o->lock_error));
 		return;
 	case BOARD_NONE:
 		say_none(to, o);

@@ -261,9 +261,7 @@ test_several(smlm_unit_t *unit)
 	/* The port that is named may be one that did not open. */
 	desk.which = "cu.port2";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NOT_FIT);
-	SMLM_CHECK(unit, says("No board fits \"cu.port2\". These are attached:\n"
-	    "  USB place 3-0: a board that did not say what it runs\n"
-	    ON_PORT("0") ON_PORT("1")
+	SMLM_CHECK(unit, says("No board fits \"cu.port2\".\n"
 	    "The serial port /dev/cu.port2 is in use by another program, such as "
 	    "a serial terminal. Close that program and run this again.\n"
 	    "Nothing was written.\n"));
@@ -280,6 +278,54 @@ test_several(smlm_unit_t *unit)
 	desk.wrote[1] = 0;
 	SMLM_CHECK_EQ(unit, stop(), BOARD_NO_PICOTOOL);
 	SMLM_CHECK_EQ(unit, desk.wrote[1], 0);
+	desk_clear();
+}
+
+/* A port whose board another command has is not opened, and is told of. */
+static void
+test_taken(smlm_unit_t *unit)
+{
+	lay();
+	desk.port_count = 2;
+	desk.ports[0] = DESK_BOARD;
+	desk.ports[1] = DESK_ANOTHER;
+	desk.taken = "0-1.1";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_SEVERAL);
+	SMLM_CHECK(unit, says("1 board found:\n" ON_PORT("0")
+	    "Another command is using this board, which is left alone:\n"
+	    "  /dev/cu.port1: a board\n"
+	    "To reach it, end the command that is using it with Ctrl-C, and run "
+	    "this again.\n"
+	    "Name the one you mean: --board and a part of its name, its port "
+	    "or its USB place. Nothing was written.\n"));
+	SMLM_CHECK_EQ(unit, desk.opens, 1);
+
+	desk.which = "/dev/cu.port1";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_IN_USE);
+	SMLM_CHECK(unit, says("Another command is using the board, such as an smlm "
+	    "run in another window:\n  /dev/cu.port1: a board\n"
+	    "End it with Ctrl-C or wait for it, and run this again. Nothing was "
+	    "written.\n"));
+	SMLM_CHECK_EQ(unit, desk.opens, 1);
+
+	/* The one that is named is opened, and no other. */
+	desk.which = "cu.port0";
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	desk.taken = NULL;
+	desk.opens = 0;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
+	SMLM_CHECK_EQ(unit, desk.opens, 1);
+	SMLM_CHECK_EQ(unit, desk.wrote[1], 0);
+	desk_clear();
+
+	/* One command at a time looks for a watch, whatever else is held. */
+	desk_lay_watch(NULL, 0, 0);
+	desk.taken = BOARD_PLACE_OF_WATCH;
+	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_IN_USE);
+	SMLM_CHECK(unit, says("Another command is using a watch, such as an smlm "
+	    "run in another window, and only one at a time can. End it with Ctrl-C "
+	    "or wait for it, and run this again. Nothing was written.\n"));
+	SMLM_CHECK(unit, desk.wrote[0] == 0 && desk.given_up_at == 0);
 	desk_clear();
 }
 
@@ -605,6 +651,7 @@ test_half_a_line(smlm_unit_t *unit)
 	lay();
 	SMLM_CHECK(unit, desk_host.ports(NULL, &ports));
 	port = desk_host.open_port(NULL, &ports.items[0], &opened);
+	desk_host.keep(NULL, ports.items[0].place);
 	desk_host.sleep_ms(NULL, 100);
 	(void)desk_host.read_port(NULL, port, (uint8_t *)words, 1, 100);
 	SMLM_CHECK(unit, desk_host.write_port(NULL, port, (const uint8_t *)half,
@@ -1713,6 +1760,7 @@ static const smlm_unit_case_t	cases[] = {
 	SMLM_UNIT_CASE(test_closed_ports),
 	SMLM_UNIT_CASE(test_board_count),
 	SMLM_UNIT_CASE(test_several),
+	SMLM_UNIT_CASE(test_taken),
 	SMLM_UNIT_CASE(test_leaves_beside_another),
 	SMLM_UNIT_CASE(test_misheard_name),
 	SMLM_UNIT_CASE(test_unfit),

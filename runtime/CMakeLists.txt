@@ -467,8 +467,8 @@ if(NOT CMAKE_CROSSCOMPILING)
 	endif()
 	add_library(smlm_board STATIC)
 	foreach(source IN ITEMS bluetooth_words.c board.c board_ask.c
-	    board_console.c board_find.c board_lines.c board_words.c console.c fault_words.c heap_words.c
-	    new_project.c output.c own_path.c
+	    board_console.c board_find.c board_lines.c board_lock.c board_words.c
+	    console.c fault_words.c heap_words.c new_project.c output.c own_path.c
 	    picotool.c program_words.c project.c rom_answer.c rom_board.c
 	    rom_command.c rom_words.c serial_board.c serial_ports.c
 	    source_map.c text_words.c tool_run.c usb_text.c watch_port.c watch_words.c
@@ -706,6 +706,8 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# started left behind, and after a restart whatever device is there taken
 	# for the board, or a board of another name, or one that calls itself after
 	# the port that was asked for, a heap taken from a board that no load gives,
+	# one lock for all the boards of a computer, or one by a board's port, which is
+	# gone while its loader is in charge,
 	# classes counted for processes, a larger heap to try on a board that has no
 	# more, and for the two halves of a serial line the speed that was refused; and of
 	# what a program says, a text shown before it is known whose it is, an invisible
@@ -733,7 +735,9 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	    "any_heap|board_console.c|test_board|test_damaged_heap|load_image.. is"
 	    "classes_for_slots|heap_words.c|test_heap_words|test_unfit|says"
 	    "more_to_try|fault_words.c|test_source_map|test_short_board|says_of"
-	    "any_place|board.c|test_board|test_several|load_image.. is"
+	    "any_place|board.c|test_board|test_two_loaders|load_image.. is"
+	    "one_lock|board_lock.c|test_board|test_two_commands|load_image.. is"
+	    "locks_port|board_find.c|test_board|test_held|stop.. is"
 	    "named_as_port|board_find.c|test_board|test_false_name|load_image.. is"
 	    "any_name|board_find.c|test_board|test_another_board|load_image.. is"
 	    "group_left|tool_run.c|test_board_tools|test_run_ends_all|!left"

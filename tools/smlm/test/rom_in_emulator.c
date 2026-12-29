@@ -333,9 +333,27 @@ fares(void *context, const board_program_t *program,
 	board_say_faults(rig.words, program, was, report);
 }
 
+/* No other command has a board here. */
+static int
+hold(void *context, const char *place)
+{
+	(void)context;
+	(void)place;
+	return (0);
+}
+
+static void
+keep(void *context, const char *place)
+{
+	(void)context;
+	(void)place;
+}
+
 static const board_host_t	host = {
 	.directory = "/nonexistent",
 	.list = list_devices,
+	.hold = hold,
+	.keep = keep,
 	.ports = list_ports,
 	.open_port = open_port,
 	.read_port = read_port,

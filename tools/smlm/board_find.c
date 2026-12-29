@@ -6,6 +6,7 @@
 
 /* Which board a command is for (board_find.h). */
 
+#include <errno.h>
 #include <string.h>
 
 #include "board_find.h"
@@ -186,6 +187,63 @@ close_ports(const board_t *b, search_t *s)
 			    s->listeners[i].port);
 }
 
+/* ---- where a board is ---------------------------------------------------- */
+
+/* Takes digits at *at; false when there are none. */
+static bool
+take_digits(const char **at)
+{
+	const char *const start = *at;
+
+	while (**at >= '0' && **at <= '9')
+		(*at)++;
+	return (*at != start);
+}
+
+/* Whether the text has the form of a place, such as 20-2.3. */
+static bool
+is_place(const char *text)
+{
+#ifdef SMLM_BOARD_SEED_NAMED_AS_PORT
+	/* Seeded fault: a place that no board has is looked for in the names. */
+	return (false);
+#endif
+	if (!take_digits(&text) || *text++ != '-' || !take_digits(&text))
+		return (false);
+	while (*text == '.') {
+		text++;
+		if (!take_digits(&text))
+			return (false);
+	}
+	return (*text == '\0');
+}
+
+/* Whether the text has the form of a port, of any of the systems. */
+static bool
+is_port(const char *text)
+{
+	static const char *const starts[] = { "/dev/", "cu.", "cuaU", "tty" };
+
+	for (size_t i = 0; i < sizeof(starts) / sizeof(starts[0]); i++)
+		if (strncmp(text, starts[i], strlen(starts[i])) == 0)
+			return (true);
+	return (false);
+}
+
+/* Whether which is the board's place, or its port, /dev/ or not. */
+static bool
+is_where(const char *place, const char *port, const char *which)
+{
+	static const char devices[] = "/dev/";
+	const size_t start = sizeof(devices) - 1;
+
+	if (is_place(which))
+		return (strcmp(place, which) == 0);
+	return (is_port(which) && (strcmp(port, which) == 0 ||
+	    (strncmp(port, devices, start) == 0 &&
+	    strcmp(port + start, which) == 0)));
+}
+
 /* ---- the boards there are ---------------------------------------------------- */
 
 const board_chip_t *
@@ -288,6 +346,120 @@ gather(board_t *b, search_t *s)
 		add_other(b->out, &s->devices.items[i]);
 }
 
+/* ---- the boards that other commands have --------------------------------- */
+
+/* The chip on USB, not asked; fits: --board gives its place or its port. */
+static board_seen_t
+held_device(const board_t *b, const usb_device_t *device)
+{
+	board_seen_t seen = { .kind = BOARD_KIND_HELD,
+	    .chip = board_chip_of(device->product) };
+	char path[USB_CONSOLE_PATH] = "";
+
+	if (b->host->console_path(b->host->context, device, path))
+		memcpy(seen.port.path_untrusted, path, sizeof(path));
+	memcpy(seen.place, device->place, USB_PLACE);
+	seen.fits = b->out->which != NULL &&
+	    is_where(seen.place, seen.port.path_untrusted, b->out->which);
+	return (seen);
+}
+
+/* The same of a serial port. */
+static board_seen_t
+held_port(const board_t *b, const serial_port_t *port)
+{
+	board_seen_t seen = { .kind = port->bridge->rom ? BOARD_KIND_FAMILY :
+	    BOARD_KIND_HELD };
+
+	memcpy(seen.port.path_untrusted, port->path_untrusted,
+	    SERIAL_PORT_PATH);
+	memcpy(seen.place, port->place, USB_PLACE);
+	seen.fits = b->out->which != NULL &&
+	    is_where(seen.place, seen.port.path_untrusted, b->out->which);
+	return (seen);
+}
+
+/*
+ * Takes the board for this command, and has in *ours whether that was done.  One
+ * that another command has joins the outcome's held ones.  False, with the end
+ * set, when its lock cannot be taken for another reason.
+ */
+static bool
+claim(board_t *b, const board_seen_t *there, bool *ours)
+{
+	board_outcome_t *const o = b->out;
+#ifdef SMLM_BOARD_SEED_LOCKS_PORT
+	/* Seeded fault: a lock by the port, gone while the loader is in charge. */
+	const char *const path = there->port.path_untrusted;
+	const int error = path[0] == '\0' ? 0 : b->host->hold(b->host->context,
+	    path + sizeof("/dev/") - 1);
+#else
+	const int error = b->host->hold(b->host->context, there->place);
+#endif
+
+	*ours = error == 0;
+	if (error == EWOULDBLOCK) {
+		o->held[o->held_count++] = *there;
+		return (true);
+	}
+	o->lock_error = error;
+	return (error == 0 || board_fail(b, BOARD_NO_LOCK));
+}
+
+/*
+ * Takes every board of the lists, or where --board gives the port or the place of
+ * one, that one alone.  The lists then have what was taken, and the devices that
+ * are no board to load.
+ */
+static bool
+claim_all(board_t *b, search_t *s)
+{
+	board_seen_t boards[USB_DEVICES_KEPT], ports[SERIAL_PORTS_KEPT];
+	size_t kept = 0;
+	bool by_place = false, ours;
+
+	for (size_t i = 0; i < s->devices.count; i++) {
+		boards[i] = held_device(b, &s->devices.items[i]);
+		by_place = by_place || (boards[i].chip != NULL && boards[i].fits);
+	}
+	for (size_t i = 0; i < s->ports.count; i++) {
+		ports[i] = held_port(b, &s->ports.items[i]);
+		by_place = by_place || ports[i].fits;
+	}
+	for (size_t i = 0; i < s->devices.count; i++) {
+		ours = boards[i].chip == NULL;
+		if (!ours && (!by_place || boards[i].fits) &&
+		    !claim(b, &boards[i], &ours))
+			return (false);
+		if (ours)
+			s->devices.items[kept++] = s->devices.items[i];
+	}
+	s->devices.count = kept;
+	kept = 0;
+	for (size_t i = 0; i < s->ports.count; i++) {
+		ours = false;
+		if ((!by_place || ports[i].fits) && !claim(b, &ports[i], &ours))
+			return (false);
+		if (ours)
+			s->ports.items[kept++] = s->ports.items[i];
+	}
+	s->ports.count = kept;
+	return (true);
+}
+
+/*
+ * Whether another command has the board that is meant: that at the place or the
+ * port that --board gives, or where it gives nothing, any.
+ */
+static bool
+is_in_use(const board_outcome_t *o)
+{
+	for (size_t i = 0; i < o->held_count; i++)
+		if (o->which == NULL || o->held[i].fits)
+			return (true);
+	return (false);
+}
+
 /* ---- their names --------------------------------------------------------------- */
 
 /* Reads the open console until a line names the board or the time ends. */
@@ -372,47 +544,6 @@ has_part(const char *text, const char *part)
 	return (false);
 }
 
-/* Takes digits at *at; false when there are none. */
-static bool
-take_digits(const char **at)
-{
-	const char *const start = *at;
-
-	while (**at >= '0' && **at <= '9')
-		(*at)++;
-	return (*at != start);
-}
-
-/* Whether the text has the form of a place, such as 20-2.3. */
-static bool
-is_place(const char *text)
-{
-#ifdef SMLM_BOARD_SEED_NAMED_AS_PORT
-	/* Seeded fault: a place that no board has is looked for in the names. */
-	return (false);
-#endif
-	if (!take_digits(&text) || *text++ != '-' || !take_digits(&text))
-		return (false);
-	while (*text == '.') {
-		text++;
-		if (!take_digits(&text))
-			return (false);
-	}
-	return (*text == '\0');
-}
-
-/* Whether the text has the form of a port, of any of the systems. */
-static bool
-is_port(const char *text)
-{
-	static const char *const starts[] = { "/dev/", "cu.", "cuaU", "tty" };
-
-	for (size_t i = 0; i < sizeof(starts) / sizeof(starts[0]); i++)
-		if (strncmp(text, starts[i], strlen(starts[i])) == 0)
-			return (true);
-	return (false);
-}
-
 /*
  * Whether --board names this one: by its port, its place or a part of its name.
  * What has the form of a port or a place is no part of a name, or a board could
@@ -421,16 +552,9 @@ is_port(const char *text)
 static bool
 is_named(const board_seen_t *seen, const char *which)
 {
-	static const char devices[] = "/dev/";
-	const size_t start = sizeof(devices) - 1;
-	const char *const port = seen->port.path_untrusted;
-
-	if (is_place(which))
-		return (strcmp(seen->place, which) == 0);
-	if (is_port(which))
-		return (strcmp(port, which) == 0 ||
-		    (strncmp(port, devices, start) == 0 &&
-		    strcmp(port + start, which) == 0));
+	if (is_place(which) || is_port(which))
+		return (is_where(seen->place, seen->port.path_untrusted,
+		    which));
 	switch (seen->kind) {
 	case BOARD_KIND_NAMED:
 		return (has_part(seen->identity.board.untrusted, which));
@@ -439,6 +563,7 @@ is_named(const board_seen_t *seen, const char *which)
 	case BOARD_KIND_FAMILY:
 		return (has_part("ESP32-S3", which));
 	case BOARD_KIND_UNNAMED:
+	case BOARD_KIND_HELD:
 	case BOARD_KIND_OTHER:
 		break;
 	}
@@ -540,21 +665,25 @@ choose_asked(board_t *b, search_t *s, size_t *chosen)
 static board_end_t
 none(const board_outcome_t *o)
 {
-	if (o->which != NULL && o->other_count + o->port_count > 0)
+	if (is_in_use(o))
+		return (BOARD_IN_USE);
+	if (o->which != NULL &&
+	    o->other_count + o->port_count + o->held_count > 0)
 		return (BOARD_NOT_FIT);
 	return (o->port_count == 0 && o->other_count == 1 &&
 	    o->others[0].kind == BOARD_KIND_OTHER ? BOARD_FOREIGN : BOARD_NONE);
 }
 
 /*
- * Whether the one board could be another than the person means: its port says only
- * which family its chip is of, and another port, that could be the board's, is busy or
- * silent.
+ * Whether the one board could be another than the person means: another command
+ * has a board; or its port says only which family its chip is of, and another
+ * port, that could be the board's, is busy or silent.
  */
 static bool
 is_doubtful(const board_outcome_t *o)
 {
-	return (o->boards[0].kind == BOARD_KIND_FAMILY && o->port_count > 0);
+	return (o->held_count > 0 ||
+	    (o->boards[0].kind == BOARD_KIND_FAMILY && o->port_count > 0));
 }
 
 static bool
@@ -651,6 +780,7 @@ find_watch(board_t *b)
 {
 	board_outcome_t *const o = b->out;
 	board_seen_t *const seen = &o->boards[o->board_count++];
+	int error;
 
 	*seen = (board_seen_t){ .kind = BOARD_KIND_NAMED, .fits = true };
 	b->chosen = seen;
@@ -659,6 +789,12 @@ find_watch(board_t *b)
 	o->program.one_start = true;
 	b->where = (serial_port_t){ .bridge = &serial_bridge_of_watch };
 	o->capacity = b->where.bridge->capacity;
+	error = b->host->hold(b->host->context, BOARD_PLACE_OF_WATCH);
+	if (error != 0) {
+		o->lock_error = error;
+		return (board_fail(b, error == EWOULDBLOCK ? BOARD_IN_USE :
+		    BOARD_NO_LOCK));
+	}
 	b->port = b->host->open_watch(b->host->context);
 	if (b->port == -1)
 		return (board_fail(b, BOARD_WATCH_NO_HELPER));
@@ -683,6 +819,8 @@ find_attached(board_t *b)
 	if (s.devices.count > USB_DEVICES_KEPT ||
 	    s.ports.count > SERIAL_PORTS_KEPT)
 		return (board_fail(b, BOARD_TOO_MANY));
+	if (!claim_all(b, &s))
+		return (false);
 	open_ports(b, &s);
 	drop_kept(b, &s.ports, s.listeners);
 	found = listen_to_all(b, s.listeners, s.ports.count);
@@ -701,10 +839,16 @@ board_find(board_t *b)
 {
 	const board_outcome_t *const o = b->out;
 
-	if (find_attached(b))
-		return (true);
-	return ((o->end == BOARD_NONE || o->end == BOARD_NOT_FIT) &&
-	    is_for_watch(o) && find_watch(b));
+	const bool found = find_attached(b);
+
+	b->host->keep(b->host->context, found ? b->chosen->place : NULL);
+	if (!found)
+		return ((o->end == BOARD_NONE || o->end == BOARD_NOT_FIT) &&
+		    is_for_watch(o) && find_watch(b));
+	/* Without --board the person has it from the list. */
+	if (o->which != NULL && o->held_count > 0)
+		b->host->leaves(b->host->context, o);
+	return (true);
 }
 
 /* ---- the confirmation ------------------------------------------------------------ */

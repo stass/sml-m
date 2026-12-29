@@ -15,12 +15,12 @@
 #      tree, an ELF with a loadable segment outside flash and SRAM, one for
 #      another chip or other cores than the case's, or one that would write an
 #      RP2350's flash where the configuration does not allow it;
-#   2. take the lock of the host's boards, or refuse; count the host's devices
-#      that picotool could select, which must be the one board, before every
-#      command that changes it; a board that runs a firmware is asked into
-#      BOOTSEL first. Where the configuration names a USB place, the board is
-#      what is attached there, picotool is told which device that is, and those
-#      elsewhere are left alone;
+#   2. take the lock of the board's USB place, or refuse; count the host's
+#      devices that picotool could select, which must be the one board, before
+#      every command that changes it; a board that runs a firmware is asked into
+#      BOOTSEL first. From the lock on the board is what is attached at that
+#      place, and picotool is told which device that is. Where the configuration
+#      names the place, devices elsewhere are left alone;
 #   3. load the ELF, verified, and start it;
 #   4. find the console of the one running device, open it, and on the ready
 #      line naming the ELF's build send one start line with a fresh execution
@@ -66,10 +66,6 @@ module Rp2040
   SETTLE_SECONDS = 5   # the host's list, while a device in it is enumerated
   POLL = 0.1
 
-  # The one lock of these chips' boards on a host: every command that drives one
-  # holds this, smlm's too, and so does each tool it starts.
-  LOCK = "board-rp2040"
-
   # location: the host's number of the board's USB place, nil where the board is
   # the only one; flash_allowed: whether an RP2350's flash may be written.
   Config = Data.define(:picotool, :location, :flash_allowed) do
@@ -90,6 +86,10 @@ module Rp2040
   class SelectionLost < StandardError; end
 
   module_function
+
+  # The lock of the board at that location, which smlm takes as well: every command
+  # that drives the board holds it, and so does each tool it starts.
+  def lock(location) = "board-#{Rp2040Host.place(location)}"
 
   # The configuration: a line "picotool PATH", and where they are needed the
   # lines "place 0-1.1.2" and "flash write", the second for the board at that
@@ -155,11 +155,14 @@ module Rp2040
       @back = @back_at = @loaded_at = @record = nil
       @changed = @console_shown = false
       @seen = nil
+      @location = nil
     end
 
     def call
       build = refusal_checks
-      BoardLocks.hold([LOCK], dir: @locks) do |held|
+      # From here on the run is for this place, wherever other boards come and go.
+      @location = one_board.location
+      BoardLocks.hold([Rp2040.lock(@location)], dir: @locks) do |held|
         @held = held
         on_board(build)
       end
@@ -226,7 +229,9 @@ module Rp2040
       end
     end
 
-    def the_board?(found) = found.size == 1 && (found.first.bootsel? || found.first.running?)
+    def the_board?(found)
+      found.size == 1 && (found.first.bootsel? || found.first.running?) && [nil, found.first.location].include?(@location)
+    end
 
     # The one board, before a command that changes it.
     def one_board
@@ -237,7 +242,7 @@ module Rp2040
     def described(found)
       "the host lists #{found.count(&:bootsel?)} in BOOTSEL, #{found.count(&:running?)} running and " \
         "#{found.count { !_1.bootsel? && !_1.running? }} other devices of Raspberry Pi's#{' at the place' if @config.location}, " \
-        "not one #{@target.name}"
+        "not one #{@target.name}#{' at the place where this run began' if @location}"
     end
 
     # A refusal while this run has sent no command that changes the board.
@@ -273,11 +278,11 @@ module Rp2040
       outcome
     end
 
-    # A picotool command that may change the board; whether it succeeded. Where
-    # the board is one of several it goes to the attachment last seen at the place.
+    # A picotool command that may change the board; whether it succeeded. It goes to
+    # the attachment last seen at the place.
     def command(name, *args)
       @changed = true
-      args += ["--bus", @seen.bus.to_s, "--address", @seen.address.to_s] if @config.location
+      args += ["--bus", @seen.bus.to_s, "--address", @seen.address.to_s]
       outcome = run_tool(name, [@config.picotool, *args])
       @failed << "picotool #{args.first} #{outcome.timed_out ? 'was stopped at its deadline' : 'failed'}" unless outcome.ok?
       outcome.ok?
@@ -340,7 +345,7 @@ module Rp2040
         next true if device.bootsel? && device.session != from.session
         next false unless device.running?
 
-        path = Rp2040Host.console(tool(Rp2040Host::CONSOLE, STEP.fetch(:list)), @target, at: @config.location)
+        path = Rp2040Host.console(tool(Rp2040Host::CONSOLE, STEP.fetch(:list)), @target, at: @location)
       end
       path
     end
