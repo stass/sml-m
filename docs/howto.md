@@ -31,6 +31,7 @@ M0 in progress (repo + skeletons). Today:
   a part on I2C = `registers` + the runners' part at address 0x68 (`runtime/test/runner_sensor.{h,c}`: registers of an
   MPU6050 by its maker's map; the fates of the next exchanges = a write from register 0xF0 on), whose programs check
   themselves + fault (`library_registers.sml`, `library_mpu6050.sml`; seeds in `libraries.rb`, the example's in `desk.rb`);
+  the wait for an exchange + the loop of a plain reading = `Registers.exchange`, `Registers.wait` (`screen` has its own wait);
   the same part at 0x3C and at 0x3D = a screen's chip by its sheet (`runner_screen.{h,c}`: what a person sees = 0xF1 + page + column, a power
   cut = 0xF2; a command that no table has = dark for good, a value that none has = dark until the
   command comes with one that fits), for `screen` (below);

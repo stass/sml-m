@@ -49,35 +49,8 @@ end = struct
      its scan. *)
   val characters = 0wx04 : u8
 
-  fun pause () = Process.sleep (Time.fromMilliseconds 1)
-
-  (* Starts an exchange.  A bus is busy until it has let go of the last one, and until
-     the outcome of that is taken: one that the program left is dropped here. *)
-  fun begin (part, count, send) =
-    case I2c.exchange (part, count, send) of
-      Ok () => Ok ()
-    | Err I2c.Exchange.Busy =>
-        ( ignore (I2c.answer (part, fn _ => ()))
-        ; pause ()
-        ; begin (part, count, send) )
-    | Err I2c.Exchange.Unavailable => Err Bus
-    | Err I2c.Exchange.TooLarge => General.unreachable ()
-    | Err (I2c.Exchange.Callback _) => General.unreachable ()
-
-  (* Takes the outcome of the exchange that was begun, which would keep the bus busy
-     for every later call, and gives what the function makes of the reply. *)
-  fun finish (part, take) =
-    case I2c.answer (part, take) of
-      Ok told => told
-    | Err I2c.Answer.Empty => (pause (); finish (part, take))
-    | Err I2c.Answer.NoAnswer => Err NoAnswer
-    | Err I2c.Answer.Timeout => Err Bus
-    | Err I2c.Answer.Unavailable => Err Bus
-
   fun command part =
-    case begin (part, 0, fn room => Buffer.buildInto (room, <<characters:u8>>)) of
-      Ok () => finish (part, fn _ => Ok ())
-    | Err error => Err error
+    Registers.exchange (part, 0, fn room => Buffer.buildInto (room, <<characters:u8>>), fn _ => SOME ())
 
   (* A keyboard that starts can also hold the bus, so any failure is asked again. *)
   fun askUntil (part, last) =
@@ -92,15 +65,12 @@ end = struct
   (* The keyboard answers a zero for no key.  For a capital it takes 32 from a letter, and
      does so too where a key has none, which gives a byte that is no character. *)
   fun read (Started part) =
-    case begin (part, 1, fn _ => Ok ()) of
-      Ok () =>
-        finish (part, fn reply =>
-          case reply of
-            <<0:u8>> => Ok NONE
-          | <<key:u8>> =>
-              if key < 0wx80 then Ok (SOME (Char.chr (U8.toInt key))) else Ok NONE
-          | _ => Err Unexpected)
-    | Err error => Err error
+    Registers.exchange (part, 1, fn _ => Ok (), fn reply =>
+      case reply of
+        <<0:u8>> => SOME NONE
+      | <<key:u8>> =>
+          if key < 0wx80 then SOME (SOME (Char.chr (U8.toInt key))) else SOME NONE
+      | _ => NONE)
 
   fun explain NoAnswer = "the keyboard does not answer: switch the board off and on"
     | explain Bus = "the wires to the keyboard fail: switch the board off and on"
@@ -116,15 +86,6 @@ end = struct
     end
 
   fun key keys =
-    let
-      fun ask said =
-        case (let val* started = start keys in next started end) of
-          Ok typed => typed
-        | Err error =>
-            ( if said then () else Log.line (explain error)
-            ; Process.sleep (Time.fromSeconds 1)
-            ; ask true )
-    in
-      ask false
-    end
+    Registers.wait
+      (keys, fn keys => let val* started = start keys in next started end, explain)
 end

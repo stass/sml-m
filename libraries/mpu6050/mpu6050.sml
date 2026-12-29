@@ -100,15 +100,6 @@ end = struct
         \and at its VCC wire"
 
   fun acceleration sensor =
-    let
-      fun ask said =
-        case (let val* started = start sensor in read started end) of
-          Ok pull => pull
-        | Err error =>
-            ( if said then () else Log.line (explain error)
-            ; Process.sleep (Time.fromSeconds 1)
-            ; ask true )
-    in
-      ask false
-    end
+    Registers.wait
+      (sensor, fn sensor => let val* started = start sensor in read started end, explain)
 end

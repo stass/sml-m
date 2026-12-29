@@ -296,11 +296,12 @@ class ShippedLibraries
              "the part that answers is no known motion sensor: look at the name on its chip, and at its VCC wire"]
     returns = ->(acts) { acts.ending == ["returned"] && acts.said == lines }
     holds("a plain reading of motion", acts_of(source), &returns)
-    { "a reading without a start" => ["val* started = start sensor in read started end", "val started = Started sensor in read started end"],
-      "a line at each try" => ["; ask true )", "; ask said )"],
-      "no pause between two tries" => ["Process.sleep (Time.fromSeconds 1)", "()"],
-      "a pause of two seconds" => ["Process.sleep (Time.fromSeconds 1)", "Process.sleep (Time.fromSeconds 2)"] }.each do |what, change|
-      caught("#{what}, of a plain motion", acts_of(source, libraries: { "mpu6050" => [change] }), &returns)
+    { "a reading without a start" => { "mpu6050" => [["val* started = start sensor in", "val started = Started sensor in"]] },
+      "a line at each try" => { "registers" => [["; ask true )", "; ask said )"]] },
+      "no pause between two tries" => { "registers" => [["Process.sleep (Time.fromSeconds 1)", "()"]] },
+      "a pause of two seconds" =>
+        { "registers" => [["Process.sleep (Time.fromSeconds 1)", "Process.sleep (Time.fromSeconds 2)"]] } }.each do |what, libraries|
+      caught("#{what}, of a plain motion", acts_of(source, libraries:), &returns)
     end
     gone = [["1:u8, 1:u8, 0:u8, 0:u8, 0:u8, 1:u8, 0:u8", "1:u8"]]
     holds("a motion sensor that never answers", acts_of(source, program: gone)) do |acts|
@@ -581,21 +582,18 @@ class ShippedLibraries
       acts.ending == ["returned"] && commands.size.between?(100, 250) && commands.all?("04")
     end
     holds("a keyboard", acts_of(source, lines: SHOWN_LINES), &read)
-    { "a zero taken for a character" => ["<<0:u8>> => Ok NONE\n          | ", ""],
+    { "a zero taken for a character" => ["<<0:u8>> => SOME NONE\n      | ", ""],
       "a start that asks once" => ["if Time.reached last then Err error", "if true then Err error"],
       "a start that asks without end" => ["if Time.reached last then Err error", "if false then Err error"],
       "a start that asks for one second" => ["Time.fromSeconds 2)", "Time.fromSeconds 1)"],
       "a start that asks without a pause" => ["(Time.fromMilliseconds 20); askUntil", "(Time.fromMilliseconds 0); askUntil"],
       "a byte above every character taken for a key" => ["if key < 0wx80 then", "if true then"],
-      "a bus of no use taken for a keyboard that is not there" =>
-        ["I2c.Exchange.Unavailable => Err Bus", "I2c.Exchange.Unavailable => Err NoAnswer"],
       "the command for the keys' light" => ["characters = 0wx04", "characters = 0wx01"],
-      "a command of two bytes" => ["<<characters:u8>>", "<<characters:u8, 0:u8>>"],
-      "a keyboard that is not there taken for a bus that failed" => ["NoAnswer => Err NoAnswer", "NoAnswer => Err Bus"],
-      "an outcome that stays" => ["ignore (I2c.answer (part, fn _ => ()))", "()"],
-      "no end yet taken for a failure" => ["Err I2c.Answer.Empty => (pause (); finish (part, take))", "Err I2c.Answer.Empty => Err Bus"] }.each do |what, change|
+      "a command of two bytes" => ["<<characters:u8>>", "<<characters:u8, 0:u8>>"] }.each do |what, change|
       caught("#{what}, of a keyboard", acts_of(source, libraries: { "keyboard" => [change] }, lines: SHOWN_LINES), &read)
     end
+    absent = { "registers" => [["I2c.Exchange.Unavailable => Err Bus", "I2c.Exchange.Unavailable => Err NoAnswer"]] }
+    caught("a bus of no use taken for a keyboard that is not there", acts_of(source, libraries: absent, lines: SHOWN_LINES), &read)
   end
 
   # Each call starts the keyboard, by the one command, and one that has to wait says what to
@@ -608,11 +606,8 @@ class ShippedLibraries
     returns = ->(acts) { acts.ending == ["returned"] && acts.said == lines && starts.(acts) == 9 }
     holds("the next key", acts_of(source), &returns)
     { "a look without a start" => ["val* started = start keys in next started end", "val started = Started keys in next started end"],
-      "a press without a character taken for a failure" => ["else Ok NONE", "else Err Unexpected"],
-      "looks without a pause" => ["(Process.sleep (Time.fromMilliseconds 20); next started)", "next started"],
-      "a line at each try" => ["; ask true )", "; ask said )"],
-      "no pause between two tries" => ["Process.sleep (Time.fromSeconds 1)", "()"],
-      "a pause of two seconds" => ["Process.sleep (Time.fromSeconds 1)", "Process.sleep (Time.fromSeconds 2)"] }.each do |what, change|
+      "a press without a character taken for a failure" => ["else SOME NONE", "else NONE"],
+      "looks without a pause" => ["(Process.sleep (Time.fromMilliseconds 20); next started)", "next started"] }.each do |what, change|
       caught("#{what}, of the next key", acts_of(source, libraries: { "keyboard" => [change] }), &returns)
     end
     gone = [["0:u8, 1:u8, 0:u8, 0:u8>>", "1:u8>>"]]
