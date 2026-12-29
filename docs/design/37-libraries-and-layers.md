@@ -98,13 +98,16 @@ A button is the first case. Its contacts bounce when they close and when they op
 
 ### The vocabulary
 
-Every library that ships follows it, and the guide for a library's author states it with examples. The owner approved its words on 26 December 2026: `start`, `set` for an output, `read` or the quantity's name for a reading, and whole numbers in fixed units.
+Every library that ships follows it, and the guide for a library's author states it with examples. The owner approved its words on 26 December 2026: `start`, `set` for an output, and whole numbers in fixed units; and on 28 December those of a sensor: a part that is named by its type, `read` for the checked reading, and the unit's name for the plain one.
 
 | What | Form | Rule |
 |---|---|---|
 | What a call acts on | The first argument | A device, the value that `start` gave, or a process's service |
+| A sensor | `type sensor`, a second name of the kind that it is wired as | The entry of `main` names the part by it, and the library's functions take it. No library of a sensor has a `create` (section 45) |
 | A part made ready | `start part` | Where a part must be asked or told something first. It asks the part who it is, wakes it and sets what the library's arithmetic assumes, and gives the value that the other functions take, of a type of the library's own that holds the device: no reading can be asked of a part that was not started. It answers a result where the part can fail to answer, and the value alone where nothing can fail. A part that fails later is started again |
-| A reading | The quantity's name, `acceleration`, `temperature`; `read` where a part has one | Measures once, now, and may sleep. One name for one quantity in every library that has it, as Zephyr's channels and CircuitPython's drivers have [F10] [F2]. What the part cannot give is an `Err` or `NONE`, never a number that could be a reading |
+| What an error means | `explain error` | A sentence for a person, which says what to look at. A plain reading says it with `Log.line`, and a program that handles the error can |
+| A checked reading | `read` | Measures once, now, and may sleep. It gives all that one measurement has, in the units below. What the part cannot give is an `Err`, never a number that could be a reading |
+| A plain reading | The unit's name where the number is a whole one of it, `celsius`, `fahrenheit`, `percent`; else the quantity's, `acceleration` | The number itself, for a program of one part. It waits for its sensor without end, and says one line where it has to (section 45). One name for one quantity in every library that has it, as Zephyr's channels and CircuitPython's drivers have [F10] [F2]. A part of which no echo and no part look the same answers an `option` and waits for nothing, as `Hcsr04.millimeters` does |
 | An output | `set (thing, value)` | States what the output is to be, as `Pin.set` and `Pwm.set` do. A value outside the range is held to it, as `Color.rgb` holds its parts: a servo told 200 degrees goes to 180 |
 | Being told | `Process.watch (device, inbox, message)` and then the reading | The base's one function. A part's interrupt line is a pin of the entry's record |
 | A behavior | A name for what it does, `melody`, `fill` | Its own sentence says what has happened when it returns |
@@ -113,9 +116,9 @@ Every library that ships follows it, and the guide for a library's author states
 | A failure of a part on an I2C bus | `Registers.error`: `NoAnswer`, `Bus`, `Unexpected` | One datatype for the libraries of such parts, given a further name in each by datatype replication (section 4), so two libraries' readings pass their errors on in one `let` of `val*` |
 | The end | Nothing | The end policy of the device's line (section 13). No library has `close` or `deinit`. `stop` is an output's word: `Robot.stop` says that the motors stand still, and their outputs stay the process's |
 
-**Units.** The unit is the one that people say, in thousandths where whole ones are too coarse: thousandths of g, of a degree Celsius and of a percent of humidity; millimeters; degrees for an angle; a percent of full drive, signed by its direction, for a motor, whose speed nothing measures; hertz; thousandths of a second for a note's length; 0 to 255 for a part of a color. The guide has the table with each function's range. Where a reader would guess the unit wrong, a name carries it: a function, `millimeters`; a constant for the scale, `Mpu6050.g`, which is one g as `acceleration` counts it; or the type, a `Time.duration` that `Time.fromMilliseconds` makes.
+**Units.** The unit is the one that people say, in thousandths where whole ones are too coarse: thousandths of g; thousandths of a degree Celsius and of a percent of humidity from `read`, and whole degrees, Celsius or Fahrenheit, and whole percents from the plain readings; millimeters; degrees for an angle; a percent of full drive, signed by its direction, for a motor, whose speed nothing measures; hertz; thousandths of a second for a note's length; 0 to 255 for a part of a color. The guide has the table with each function's range. Where a reader would guess the unit wrong, a name carries it: a function, `millimeters`; a constant for the scale, `Mpu6050.g`, which is one g as `acceleration` counts it; or the type, a `Time.duration` that `Time.fromMilliseconds` makes.
 
-**Errors.** `NoAnswer` says that the part did not acknowledge: the wiring, or the address. `Bus` says that the bus failed, or did not end the exchange in its time. `Unexpected` says that something answers, and not as this part does. Of a write that failed the part may have taken some bytes, so the three have one answer, to start the part again, and are shared only by libraries whose `start` may be repeated. A library whose part must not be told a thing twice declares its own errors; the kind's cases stay for a program that uses `I2c` itself; and `Result.mapErr` joins two types where a program chains them (section 4). A reading stands inside a result, and a match that leaves a case out does not build: the line that says what the program does with a part that is unplugged is in the program, where TinyGo's reading of an acceleration returns no error and CircuitPython's raises [F8] [F2].
+**Errors.** `NoAnswer` says that the part did not acknowledge: the wiring, or the address. `Bus` says that the bus failed, or did not end the exchange in its time. `Unexpected` says that something answers, and not as this part does. Of a write that failed the part may have taken some bytes, so the three have one answer, to start the part again, and are shared only by libraries whose `start` may be repeated. A library whose part must not be told a thing twice declares its own errors; the kind's cases stay for a program that uses `I2c` itself; and `Result.mapErr` joins two types where a program chains them (section 4). A checked reading stands inside a result, and a match that leaves a case out does not build: the line that says what the program does with a part that is unplugged is in the program, where TinyGo's reading of an acceleration returns no error and CircuitPython's raises [F8] [F2].
 
 ### The libraries of 0.1
 
@@ -143,15 +146,21 @@ The first six need nothing new; `grid` stands on the micro:bit's LEDs, `register
 | | `Grid.scan`, an entry | The ten pads `row1` to `row5` and `col1` to `col5`, and a mailbox of pictures | Never. It begins with a dark picture |
 | `registers`, an `I2c.device` | `Registers.read : I2c.device * u8 * int * (bytes -> 'a option) -> ('a, error) result` | A register, a count of bytes, up to the 32 that every board has room for, and a function that sees them where the driver lends them | `Ok`: what the function made of the bytes, which were read in one exchange. `Err Unexpected`: it made nothing of them. `Err NoAnswer`, `Err Bus`: they were not read. It waits for the bus to let go of the exchange before, for as long as that takes, and then for the outcome, which the bus bounds. More bytes than there is room for are a fault |
 | | `Registers.write : I2c.device * u8 * u8 -> (unit, error) result` | A register and its byte | `Ok`: the part has acknowledged both. It waits as `read` does |
-| `mpu6050`, an `I2c.device` | `Mpu6050.start : I2c.device -> (sensor, error) result` | The part, whatever an earlier program left in it | `Ok`: the part has said that it is an MPU6050, was reset and measures, in a range of 2 g each way. It sleeps a fifth of a second, a tenth behind the reset and one behind the waking, and waits for three outcomes as `Registers.read` does. `Err Unexpected`: another part answers, and nothing was written to it |
-| | `Mpu6050.acceleration : sensor -> ({x : int, y : int, z : int}, error) result` | What `start` gave | `Ok`: the pull along each axis, as it was measured last, in thousandths of g from -2000 to 2000; `Mpu6050.g` is 1000. `Err Unexpected`: the sensor lost its power since its start and sleeps, so it is started again. It waits as `Registers.read` does |
+| `mpu6050`, an `I2c.device`, `Mpu6050.sensor` | `Mpu6050.start : sensor -> (started, error) result` | The part, whatever an earlier program left in it | `Ok`: the part has said that it is an MPU6050, was reset and measures, in a range of 2 g each way. It sleeps a fifth of a second, a tenth behind the reset and one behind the waking, and waits for three outcomes as `Registers.read` does. `Err Unexpected`: another part answers, and nothing was written to it |
+| | `Mpu6050.read : started -> ({x : int, y : int, z : int}, error) result` | What `start` gave | `Ok`: the pull along each axis, as it was measured last, in thousandths of g from -2000 to 2000; `Mpu6050.g` is 1000. `Err Unexpected`: the sensor lost its power since its start and sleeps, so it is started again. It waits as `Registers.read` does |
+| | `Mpu6050.acceleration : sensor -> {x : int, y : int, z : int}` | The part, whatever an earlier program left in it | The same three numbers, of a sensor that this call started and read. A try that failed is made again a second later, with its start, without end, and the first in a call is said with `Log.line` |
+| | `Mpu6050.explain : error -> string` | An error | Pure: what to look at |
 | `screen`, an `I2c.device` | `Screen.start`, `Screen.show`, `Screen.clear`, over the pictures that they show (section 44) | A panel of the program's device; a picture and where on the glass it lies | As section 44 states for each function |
 | `keyboard`, an `I2c.device` | `Keyboard.start`, `Keyboard.read` | The T-Deck's own keyboard, which runs beside 0.1 | As section 41 states for each function |
-| `hcsr04`, a `Pulse.line` | `Hcsr04.millimeters : Pulse.line -> int option` | The part on its line | `SOME`: the distance that one echo measured, in millimeters from 19 to 4001, the part's 2 cm to 4 m with what a time may be off (section 43). `NONE`: no echo from there ended within the turn, or its times were lost; it does not say which, nor whether a part is there. It drops an exchange of the program's own that nobody took, sleeps 60 thousandths of a second in front of its pulse, and waits for its turn, which the line's recorder ends, and for the turns before it |
+| `hcsr04`, a `Pulse.line`, `Hcsr04.sensor` | `Hcsr04.millimeters : sensor -> int option` | The part on its line | `SOME`: the distance that one echo measured, in millimeters from 19 to 4001, the part's 2 cm to 4 m with what a time may be off (section 43). `NONE`: no echo from there ended within the turn, or its times were lost; it does not say which, nor whether a part is there. It drops an exchange of the program's own that nobody took, sleeps 60 thousandths of a second in front of its pulse, and waits for its turn, which the line's recorder ends, and for the turns before it |
 | `dht`, a `Pulse.line` | `Dht.read : Pulse.line * int * (int * int -> 'a option) -> ('a, error) result` | The microseconds of the pulse, and a function that sees the two numbers of 16 bits, humidity and temperature, as the sensor sent them. No program names this library: `dht22` and `dht11` stand on it | `Ok`: what the function made of the numbers, whose sum fitted. `Err NoAnswer`: the reply was the pulse alone. `Err Unexpected`: the reply was no whole answer, its sum did not fit, its times were lost, or the function made nothing of it. It drops an exchange of the program's own that nobody took, and waits as `Hcsr04.millimeters` does, with no pause in front of its pulse |
 | | `Dht.decode : int * bytes -> (int * int, error) result` | The pulse, and a reply | Pure: the two numbers |
-| `dht22`, a `Pulse.line` | `Dht22.read : Pulse.line -> ({temperature : int, humidity : int}, error) result` | The sensor on its line | `Ok`: what the sensor measured before this call, in thousandths of a degree Celsius from -40000 to 80000 and of a percent from 0 to 100000. `Err` and the wait as `Dht.read`'s. The two seconds that the sensor wants between two readings are the program's to wait |
-| `dht11`, a `Pulse.line` | `Dht11.read : Pulse.line -> ({temperature : int, humidity : int}, error) result` | The sensor on its line | The same, from -20000 to 60000 and from 5000 to 100000 |
+| | `Dht.wait : Pulse.line * (Pulse.line -> ('a, error) result) * (error -> string) -> 'a` | The sensor's own `read`, and its sentence for each error | What the first `Ok` had. It sleeps two seconds before each try, and says the sentence of the first that failed, no other |
+| | `Dht.whole`, `Dht.fahrenheit : int -> int` | Thousandths; those of a degree Celsius | Pure: the nearest whole number, a half away from zero. Degrees Fahrenheit are made of the thousandths |
+| `dht22`, a `Pulse.line`, `Dht22.sensor` | `Dht22.read : sensor -> ({temperature : int, humidity : int}, error) result` | The sensor on its line | `Ok`: what the sensor measured before this call, in thousandths of a degree Celsius from -40000 to 80000 and of a percent from 0 to 100000. `Err` and the wait as `Dht.read`'s. The two seconds that the sensor wants between two readings are the program's to wait |
+| | `Dht22.celsius`, `Dht22.fahrenheit`, `Dht22.percent : sensor -> int` | The sensor on its line | One number of one `read`, as `Dht.wait` and the two functions of `Dht` make it. It takes two seconds and more, and never returns where no sensor answers |
+| | `Dht22.explain : error -> string` | An error | Pure: what to look at |
+| `dht11`, a `Pulse.line`, `Dht11.sensor` | `Dht11.read`, `Dht11.celsius`, `Dht11.fahrenheit`, `Dht11.percent`, `Dht11.explain`, of the types of `Dht22`'s | The sensor on its line | The same, the reading from -20000 to 60000 and from 5000 to 100000 |
 
 A tune that must stop at a message is played note by note from the program's own loop, by `Tone.set` and a timer. A wheel that turns the wrong way has its two lines exchanged in the project file. An effect reaches a strip through `draw` alone, so no program of effects meets the strip's `Busy` or drops it.
 
@@ -317,12 +326,12 @@ strip = { at = "D5", pixels = 8 }
    front and back.  A strip that is red says that the sensor does not answer. *)
 fun shade tilt = Int.min (255, abs tilt * 255 div Mpu6050.g)
 
-fun main {imu : I2c.device, strip : ColorLed.strip} =
+fun main {imu : Mpu6050.sensor, strip : ColorLed.strip} =
   let
     (* Asks for the sensor once a second until it is there. *)
     fun find () =
       case Mpu6050.start imu of
-        Ok sensor => follow sensor
+        Ok started => follow started
       | Err _ =>
           ( Strip.fill (strip, Color.rgb (255, 0, 0))
           ; Process.sleep (Time.fromSeconds 1)
@@ -330,21 +339,21 @@ fun main {imu : I2c.device, strip : ColorLed.strip} =
 
     (* Colors the strip up to 50 times a second, and looks for the sensor again once a
        reading fails. *)
-    and follow sensor =
-      case Mpu6050.acceleration sensor of
+    and follow started =
+      case Mpu6050.read started of
         Ok {x, y, z = _} =>
           ( Strip.fill (strip, Color.rgb (0, shade x, shade y))
           ; Process.sleep (Time.fromMilliseconds 20)
-          ; follow sensor )
+          ; follow started )
       | Err _ => find ()
   in
     find ()
   end
 ```
 
-The program has two states and a function for each. No reading is asked of a sensor that did not start: `acceleration` takes what `start` gave, and handing it the device does not build; after a reading that failed the program lets that value go. A sensor that is unplugged shows as a red strip, and plugged in again it is started again. `Strip.fill` waits for a busy strip, cannot fail and needs no match.
+The program has two states and a function for each. It uses the checked reading, since it has a second duty: the strip has to say that the sensor is away. No reading is asked of a sensor that did not start: `read` takes what `start` gave, and handing it the device does not build; after a reading that failed the program lets that value go. A sensor that is unplugged shows as a red strip, and plugged in again it is started again. `Strip.fill` waits for a busy strip, cannot fail and needs no match.
 
-**The library behind it**, `mpu6050`, is a short file that the guide shows whole. Its opaque signature gives a program the type `sensor`, the errors, `g`, `start` and `acceleration`, and hides how a sensor is made. The reply is parsed where the driver lends it, by a bit pattern, with no copy, and errors pass on by `val*`. Its project file is the one line `libraries = ["registers"]`: `registers`, on which every library of a part on I2C stands, as CircuitPython's stand on `adafruit_register` [F2], has `read` and `write` of numbered bytes, the three errors, and the waits of "A library is functions", written once. A sensor whose power was lost for a moment answers again, asleep, and its zeros are a reading that a falling sensor can give; so behind three zeros the library asks whether it is awake. Its registers, their values behind a reset, the scale and the identity are the maker's [F21]. It resets the part first, as CircuitPython's driver does [F2], so that no range, filter or axis at rest that an earlier program chose is left, whose readings would pass for right ones. The pause of a tenth of a second behind the reset is the maker's figure for a part on SPI; for I2C the map states none, and none for the first measurement of the accelerometer behind the waking, where the library takes the same.
+**The library behind it**, `mpu6050`, is a short file that the guide shows whole. Its opaque signature gives a program the types `sensor` and `started`, the errors and what they mean, `g`, `start`, `read` and `acceleration`, and hides how a started one is made. The reply is parsed where the driver lends it, by a bit pattern, with no copy, and errors pass on by `val*`. Its project file is the one line `libraries = ["registers"]`: `registers`, on which every library of a part on I2C stands, as CircuitPython's stand on `adafruit_register` [F2], has `read` and `write` of numbered bytes, the three errors, and the waits of "A library is functions", written once. A sensor whose power was lost for a moment answers again, asleep, and its zeros are a reading that a falling sensor can give; so behind three zeros the library asks whether it is awake. Its registers, their values behind a reset, the scale and the identity are the maker's [F21]. It resets the part first, as CircuitPython's driver does [F2], so that no range, filter or axis at rest that an earlier program chose is left, whose readings would pass for right ones. The pause of a tenth of a second behind the reset is the maker's figure for a part on SPI; for I2C the map states none, and none for the first measurement of the accelerometer behind the waking, where the library takes the same.
 
 **Work that goes on apart: a heart on the micro:bit's 25 LEDs beside a computing process.** The project file is whole: it is the example that ships with `grid`.
 
@@ -487,7 +496,7 @@ Figures of images are the sizes of the files that `smlmc build` writes on a host
 
 **What a process's memory rules out.** A class that states nothing takes up to 16,072 bytes, and the micro:bit's firmware with Bluetooth has an arena of 86 KiB in all (section 16). So a process for every part, or for each of eight buttons, is not a design that these boards hold. Hence the rules above: functions first; a process only for what must go on apart; and its memory stated in the project file, which brings a screen to under 4 KB of sizes. What has many small paces is asked in turn by one loop.
 
-Counting tests: the image of the unused libraries; no allocation and no message in a call of `Servo.set`, of `Motor.set` and of `Strip.fill` on a strip that is free; the objects in the heap and in a region of one `Registers.read`, one `Registers.write` and one `Mpu6050.acceleration` against the fake, where they succeed, where they fail and where the outcome comes late; one message for one `Grid.show`, and one for each column of a `Grid.scroll`; the image of a program that shows pictures alone, with two fonts; the sizes of the screen's class.
+Counting tests: the image of the unused libraries; no allocation and no message in a call of `Servo.set`, of `Motor.set` and of `Strip.fill` on a strip that is free; the objects in the heap and in a region of one `Registers.read`, one `Registers.write` and one `Mpu6050.read` against the fake, where they succeed, where they fail and where the outcome comes late; one message for one `Grid.show`, and one for each column of a `Grid.scroll`; the image of a program that shows pictures alone, with two fonts; the sizes of the screen's class.
 
 ## Alternatives considered
 

@@ -55,7 +55,7 @@ The second name is a name and no more. The functions of two libraries take each 
 
 ### The two layers
 
-**The checked layer is today's and stays.** `Screen.start`, `show` and `clear`; `Mpu6050.start` and its reading; `Dht11.read`; `Keyboard.start` and `Keyboard.read`; `Lora.start` with its region (section 41). A function of it makes one attempt, with the waits that the attempt needs, and returns what came of it. It is no promise of a quick answer: a `show` waits for each exchange and a `read` for a recording (section 37).
+**The checked layer is today's and stays.** `Screen.start`, `show` and `clear`; `Mpu6050.start` and `Mpu6050.read`; `Dht11.read`; `Keyboard.start` and `Keyboard.read`; `Lora.start` with its region (section 41). A function of it makes one attempt, with the waits that the attempt needs, and returns what came of it. It is no promise of a quick answer: a `show` waits for each exchange and a `read` for a recording (section 37).
 
 **A plain function** is written over that layer, in the same library. It sets the part up where that is needed, by the checked layer's own `start`: where the part can say that it is set up, the function asks, and where it cannot, the function starts it at every call and its page states the cost. Then it makes the checked attempt. At an `Err` it says the library's sentence for it with `Log.line`, once in the call, sleeps a second or the pause that the part asks for between two tries, and begins again at the setting up. It returns the value of the first `Ok`. So a person reads one line for a call that has to wait, as `main: no screen answers: look at its four wires, then at its address`; the line goes the way of every line (section 39), and a full queue or a computer that is not listening can lose it. When the part and its bus answer again, the call ends and the program goes on with every value it had.
 
@@ -84,13 +84,13 @@ Each is whole but for its project file, which is the line that the part's page h
 | Part | What it needs, and what the plain function is |
 |---|---|
 | Kit screen | `Screen.oled`, `Screen.print` |
-| DHT11, DHT22 | `Dht11.sensor`. `Dht11.celsius`, `Dht11.fahrenheit` and `Dht11.percent` give the nearest whole number, as a thermometer on a wall does; degrees Fahrenheit are made of the sensor's thousandths and not of the rounded Celsius. Each waits the two seconds that the sensor asks for between two requests, once, and makes one `Dht11.read`; a try that fails waits the same two seconds and no more. What comes back is the last measurement that the sensor has, which after a long rest is an old one. Temperature and humidity of one measurement come together from `read` alone |
+| DHT11, DHT22 | `Dht11.sensor`. `Dht11.celsius`, `Dht11.fahrenheit` and `Dht11.percent` give the nearest whole number, as a thermometer on a wall does; degrees Fahrenheit are made of the sensor's thousandths and not of the rounded Celsius. Each waits the two seconds that the sensor asks for between two requests, once, and makes one `Dht11.read`; a try that fails waits the same two seconds and no more. What comes back is the last measurement that the sensor has, which after a long rest is an old one. Temperature and humidity of one measurement come together from `read` alone, and a program that shows both by the plain calls waits the two seconds twice |
 | Distance | `Hcsr04.sensor`. `Hcsr04.millimeters` is as it is and waits for nothing: `NONE` is an answer, and no echo and no sensor look the same |
-| Motion | The part's type, and a plain reading that starts the sensor at every call, as `Mpu6050.start` does: who it is, a reset, awake, a fifth of a second. So a range that another program left cannot be read as this library's. A program that reads faster starts once and uses the checked reading. The two names below are free only with the owner's third answer: today `Mpu6050.sensor` is the started value and `Mpu6050.acceleration` the checked reading |
+| Motion | `Mpu6050.sensor`, and `Mpu6050.acceleration`, which starts the sensor at every call, as `Mpu6050.start` does: who it is, a reset, awake, a fifth of a second. So a range that another program left cannot be read as this library's. A program that reads faster starts once and uses the checked reading, `Mpu6050.read`, of the value that `start` gave, whose type is `Mpu6050.started` |
 | T-Deck keyboard | `Keyboard.tdeck`. `Keyboard.key` starts the keyboard, which states its mode, and asks every 20 ms until a character comes; at an `Err` it starts again. It gives the next character that it got: one typed while nobody asked, or in an exchange that failed, is lost (section 41). `Keyboard.read` makes a character only of a byte from 1 to 127 and answers any other as its error, so `String.str` cannot fault on what the keyboard sent. What a program may send the keyboard is section 41's, unchanged |
 
 ```sml
-fun main {climate : Dht11.sensor} = Log.line (Int.toString (Dht11.celsius climate) ^ " C")
+fun main {climate : Dht11.sensor} = Log.line (Int.toString (Dht11.fahrenheit climate) ^ " F")
 
 fun main {sonar : Hcsr04.sensor} =
   case Hcsr04.millimeters sonar of

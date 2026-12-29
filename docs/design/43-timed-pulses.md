@@ -45,7 +45,7 @@ fun run sonar =
   ; Process.sleep (Time.fromMilliseconds 500)
   ; run sonar )
 
-fun main {sonar : Pulse.line} = run sonar
+fun main {sonar : Hcsr04.sensor} = run sonar
 ```
 
 ```sml
@@ -59,7 +59,7 @@ fun run climate =
     | Err Dht22.Unexpected => Log.line "the reading did not check"
   ; run climate )
 
-fun main {climate : Pulse.line} = run climate
+fun main {climate : Dht22.sensor} = run climate
 ```
 
 A library is written over the kind's two operations. `Hcsr04` asks for a pulse of 10 µs and two times back, `Pulse.exchange (sonar, 10, 2)`, and then calls `Pulse.answer (sonar, distance)` with its pure function over the reply's bytes.
@@ -134,7 +134,7 @@ Each is a library of section 37: functions over a `Pulse.line` that the caller h
 
 **The windows.** The two sensors share the pulse, the flow and the 40 bits, and so one library, `dht`, which decodes a reply and on which `dht22` and `dht11` stand, as those of parts on I2C stand on `registers`. It takes each time from the least that any of the two sensors' sheets states to the greatest, and 10 µs beyond at both ends: 4 that the recorder may be off, and 6 for a wire whose edge is slow, as one with a weak resistor or a long lead. A 0 is 30 µs at the most in the sheets and so 34 in a reply, and a 1 is 68 µs at the least and so 64. The library takes 12 to 40 µs for a 0 and 58 to 85 µs for a 1, so each bit keeps 6 µs to the end of its window, and the 17 µs between the two are no bit. A bit that is not heard makes one stretch of its neighbors, longer than any window.
 
-**What a call does.** `Hcsr04.millimeters` clears what an earlier exchange left, sleeps 60 ms, sends its pulse and returns when the answer is there, so the sheet's pause stands in front of every trigger, however often a program calls and whatever it sent before. `Dht22.read` and `Dht11.read` return after one exchange. Readings are whole numbers in section 37's units: millimeters, and thousandths of a degree Celsius and of a percent.
+**What a call does.** `Hcsr04.millimeters` clears what an earlier exchange left, sleeps 60 ms, sends its pulse and returns when the answer is there, so the sheet's pause stands in front of every trigger, however often a program calls and whatever it sent before. `Dht22.read` and `Dht11.read` return after one exchange, and the plain readings that stand on them, such as `Dht22.celsius`, keep the sensor's two seconds in front of each and wait for a sensor that does not answer (section 45). Readings are whole numbers in section 37's units: millimeters, and thousandths of a degree Celsius and of a percent.
 
 **What a library answers** (section 37, "It drops no refusal"). Before its own exchange a library takes and drops an outcome that an exchange of the program's own left, a reply or `Lost`, and sleeps while one is at the pad; its own it takes exactly once (section 37, "The driver ends every wait"). So `Busy` ends by sleeping. `Lost`, and a reply that is not whole or not within its windows, is `NONE` for a distance and `Unexpected` for a reading. A DHT's reply of the pulse alone is `NoAnswer`. `Range` ends the process at the library's line, since no board gives it.
 
