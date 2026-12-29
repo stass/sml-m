@@ -24,4 +24,9 @@ item(id: :keyboard_names, title: "The names and the first program of the library
     wrapper at every letter; a keyboard also sends a character for one pair of keys that has no
     name on it.
   """).
+  closed(as: :done, note: """
+    The part is Keyboard.tdeck and a first program calls Keyboard.key, which gives a character, as
+    the program that the owner took has it; start, read and explain stay. The page and
+    examples/keyboard begin with that form.
+  """).
 }

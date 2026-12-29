@@ -25,6 +25,9 @@
 #   - the program of PROGRAMS that reads a keyboard, which holds each key and failure to
 #     what the part did, returns, and all that the library sends is the one byte of the
 #     command for characters, some fifty times a second at the most;
+#   - the program of PROGRAMS that waits for the next key returns, each call that had to wait
+#     for the keyboard said one line, and one that never answers is asked again and
+#     again, as is one that nobody types on, in the memory of one look;
 #   - the program of PROGRAMS that measures distances returns, and each pulse of the
 #     library stands behind the pause that the part asks for;
 #   - the programs of PROGRAMS that read a sensor's answer on one wire, from replies of their
@@ -504,7 +507,7 @@ class ShippedLibraries
       "a start that asks once" => ["if Time.reached last then Err error", "if true then Err error"],
       "a start that asks without end" => ["if Time.reached last then Err error", "if false then Err error"],
       "a start that asks for one second" => ["Time.fromSeconds 2)", "Time.fromSeconds 1)"],
-      "a start that asks without a pause" => ["Time.fromMilliseconds 20", "Time.fromMilliseconds 0"],
+      "a start that asks without a pause" => ["(Time.fromMilliseconds 20); askUntil", "(Time.fromMilliseconds 0); askUntil"],
       "a byte above every character taken for a key" => ["if key < 0wx80 then", "if true then"],
       "a bus of no use taken for a keyboard that is not there" =>
         ["I2c.Exchange.Unavailable => Err Bus", "I2c.Exchange.Unavailable => Err NoAnswer"],
@@ -515,6 +518,35 @@ class ShippedLibraries
       "no end yet taken for a failure" => ["Err I2c.Answer.Empty => (pause (); finish (part, take))", "Err I2c.Answer.Empty => Err Bus"] }.each do |what, change|
       caught("#{what}, of a keyboard", acts_of(source, libraries: { "keyboard" => [change] }, lines: SHOWN_LINES), &read)
     end
+  end
+
+  # Each call starts the keyboard, by the one command, and one that has to wait says what to
+  # look at, once.
+  def a_key_is_waited_for
+    source = File.join(@programs, "library_keyboard_plain")
+    lines = ["the keyboard does not answer: switch the board off and on",
+             "the wires to the keyboard fail: switch the board off and on"]
+    starts = ->(acts) { acts.sent.count("04") }
+    returns = ->(acts) { acts.ending == ["returned"] && acts.said == lines && starts.(acts) == 9 }
+    holds("the next key", acts_of(source), &returns)
+    { "a look without a start" => ["val* started = start keys in next started end", "val started = Started keys in next started end"],
+      "a press without a character taken for a failure" => ["else Ok NONE", "else Err Unexpected"],
+      "looks without a pause" => ["(Process.sleep (Time.fromMilliseconds 20); next started)", "next started"],
+      "a line at each try" => ["; ask true )", "; ask said )"],
+      "no pause between two tries" => ["Process.sleep (Time.fromSeconds 1)", "()"],
+      "a pause of two seconds" => ["Process.sleep (Time.fromSeconds 1)", "Process.sleep (Time.fromSeconds 2)"] }.each do |what, change|
+      caught("#{what}, of the next key", acts_of(source, libraries: { "keyboard" => [change] }), &returns)
+    end
+    gone = [["0:u8, 1:u8, 0:u8, 0:u8>>", "1:u8>>"]]
+    holds("a keyboard that never answers", acts_of(source, program: gone, lines: SHOWN_LINES)) do |acts|
+      acts.ending.empty? && acts.said == lines.first(1) && acts.openings > 300
+    end
+    nobody = [["typed (keys, 0wx68)", "typed (keys, 0wx00)"]]
+    waits = ->(acts) { acts.ending.empty? && acts.said.empty? && acts.openings > 3000 }
+    holds("a keyboard that nobody types on", acts_of(source, program: nobody, lines: SHOWN_LINES), &waits)
+    frames = [["next started)\n", "(case next started of Ok key => Ok key | Err error => Err error))\n"]]
+    caught("a wait that keeps memory for each look, of the next key",
+           acts_of(source, program: nobody, libraries: { "keyboard" => frames }, lines: SHOWN_LINES), &waits)
   end
 
   # Most faults leave a distance that the program finds wrong, or a wait without end, and
@@ -816,6 +848,7 @@ checked.a_program_has_its_own_chip
 checked.a_color_screen_comes_back
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read
+checked.a_key_is_waited_for
 checked.a_distance_is_measured
 checked.an_answer_on_one_wire_is_read
 checked.a_climate_is_read_plainly

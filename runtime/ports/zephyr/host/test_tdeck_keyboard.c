@@ -8,11 +8,11 @@
  * Programs on the T-Deck's bus INTERNAL, from their images to the chip's I2C controller, over
  * a model of that and a keyboard that this test plays:
  *
- *     test_tdeck_keyboard KEYS LINES UPDATE MICROPHONES
+ *     test_tdeck_keyboard KEYS LINES SECONDS UPDATE MICROPHONES
  *
- * KEYS says each key and LINES each line, by the library of the keyboard; UPDATE tries to
- * send the frame that would open an update of the keyboard's firmware; and MICROPHONES asks
- * for another part of the bus.
+ * By the library of the keyboard KEYS says each key, LINES each line, and SECONDS how many
+ * seconds have passed since the last key; UPDATE tries to send the frame that would open an
+ * update of the keyboard's firmware; and MICROPHONES asks for another part of the bus.
  */
 
 #include <stdio.h>
@@ -45,9 +45,15 @@ enum {
 	LOOK = 655,
 	/* What a start lasts that nothing answers, in ticks: two seconds. */
 	START = 65536,
+	/* When a keyboard answers that is found by the second start, in ticks: four seconds. */
+	LATE = 131072,
+	/* The rounds before the key that SECONDS counts from anew, 2.45 seconds, and those
+	   behind it, 1.4 seconds. */
+	QUIET_BEFORE = 70,
+	QUIET_AFTER = 40,
 	/* What a test lasts at most: ten seconds. */
 	LAST_TICK = 327680,
-	WRITES = 16,
+	WRITES = 128,
 	LONG_LINE = 90,
 	KEPT_LINE = 80,
 };
@@ -69,6 +75,7 @@ static struct {
 	size_t		 idle;
 	size_t		 asked;
 	uint32_t	 refused;
+	uint32_t	 lost;		/* so many keys go with the exchange that takes them */
 	uint8_t		 written[WRITES];
 	size_t		 written_bytes;
 	uint32_t	 writes;
@@ -153,6 +160,11 @@ answer(void)
 		keyboard.asked++;
 		if (keyboard.scanned == keyboard.count)
 			keyboard.idle = key == 0 ? keyboard.idle + 1 : 0;
+		if (key != 0 && keyboard.lost > 0) {
+			keyboard.lost--;
+			i2c_model_break(0, I2C_NO_PART, &key, 0);
+			return;
+		}
 	}
 	i2c_model_whole(0, &key);
 }
@@ -225,30 +237,47 @@ run(smlm_engine_t *engine, char said[SAID_BYTES])
 	}
 }
 
+static void
+keyboard_types(const char *const rounds[], size_t count, uint64_t from)
+{
+	memset(&keyboard, 0, sizeof(keyboard));
+	keyboard.rounds = rounds;
+	keyboard.count = count;
+	keyboard.from = from;
+}
+
 /*
- * The program of path has the keyboard, which answers late, for these rounds, and says the
- * lines wanted.  It sent one command, of one byte; each look is one exchange, and between
- * two looks that find no key are 20 ms.
+ * The program of path says the lines wanted.  It sent the command for characters so many
+ * times, and nothing else.
  */
 static void
-types(const char *path, const char *const rounds[], size_t count, const char *wanted)
+says(const char *path, const char *wanted, uint32_t starts)
 {
 	char said[SAID_BYTES] = "";
 	smlm_engine_t *engine;
 
-	memset(&keyboard, 0, sizeof(keyboard));
-	keyboard.rounds = rounds;
-	keyboard.count = count;
-	keyboard.from = STARTED;
 	CHECK(load(path, &engine) == SMLM_OK);
 	run(engine, said);
 	CHECK(strcmp(said, wanted) == 0);
-	CHECK(keyboard.refused > 0 && keyboard.refused <= STARTED / LOOK + 1);
-	CHECK(keyboard.writes == 1 && keyboard.written_bytes == 1);
-	CHECK(keyboard.written[0] == 0x04);
+	CHECK(keyboard.writes == starts && keyboard.written_bytes == starts);
+	for (uint32_t i = 0; i < starts; i++)
+		CHECK(keyboard.written[i] == 0x04);
 	CHECK(wires[0].begins == keyboard.refused + keyboard.writes + keyboard.asked);
-	CHECK(keyboard.asked <= (i2c_model_now() - STARTED) / LOOK + 1 + count);
 	give_up(engine);
+}
+
+/*
+ * The same of a keyboard that answers late and is typed on in these rounds.  Each look is one
+ * exchange, and between two looks that find no key are 20 ms.
+ */
+static void
+types(const char *path, const char *const rounds[], size_t count, const char *wanted,
+    uint32_t starts)
+{
+	keyboard_types(rounds, count, STARTED);
+	says(path, wanted, starts);
+	CHECK(keyboard.refused > 0 && keyboard.refused <= STARTED / LOOK + 1);
+	CHECK(keyboard.asked <= (i2c_model_now() - STARTED) / LOOK + 1 + count);
 }
 
 /* The keyboard's byte for a capital of a key that has no letter is passed over. */
@@ -257,9 +286,20 @@ test_no_key(const char *path)
 {
 	static const char *const rounds[] = { "h", "\xe0", "i" };
 
-	types(path, rounds, sizeof(rounds) / sizeof(*rounds),
-	    "h\ni\n");
+	types(path, rounds, sizeof(rounds) / sizeof(*rounds), "h\ni\n", 3);
 	puts("no key");
+}
+
+/* A key that goes with its exchange is lost, and the next one is there behind a start. */
+static void
+test_lost_key(const char *path)
+{
+	static const char *const rounds[] = { "h", "i", "j" };
+
+	keyboard_types(rounds, sizeof(rounds) / sizeof(*rounds), 0);
+	keyboard.lost = 1;
+	says(path, "the keyboard does not answer: switch the board off and on\nj\n", 3);
+	puts("a lost key");
 }
 
 static void
@@ -267,7 +307,7 @@ test_keys(const char *path)
 {
 	static const char *const rounds[] = { "h", "", "I", "\r" };
 
-	types(path, rounds, sizeof(rounds) / sizeof(*rounds), "h\nI\n\r\n");
+	types(path, rounds, sizeof(rounds) / sizeof(*rounds), "h\nI\n\r\n", 4);
 	puts("the keys");
 }
 
@@ -282,7 +322,7 @@ test_lines(const char *path)
 	    "\b", "\r", "\r" };
 
 	types(path, rounds, sizeof(rounds) / sizeof(*rounds),
-	    "type something, then press Enter\nhi\nab\nc\n\n");
+	    "type something, then press Enter\nhi\nab\nc\n\n", 14);
 	puts("the lines");
 }
 
@@ -301,8 +341,32 @@ test_long_line(const char *path)
 	}
 	rounds[LONG_LINE] = "\r";
 	strcat(wanted, "\n");
-	types(path, rounds, sizeof(rounds) / sizeof(*rounds), wanted);
+	types(path, rounds, sizeof(rounds) / sizeof(*rounds), wanted, LONG_LINE + 2);
 	puts("a long line");
+}
+
+/* A look sends nothing, so a program that reads for itself starts the keyboard once. */
+static void
+test_seconds(const char *path)
+{
+	const char *rounds[QUIET_BEFORE + 1 + QUIET_AFTER];
+
+	for (size_t i = 0; i < sizeof(rounds) / sizeof(*rounds); i++)
+		rounds[i] = i == QUIET_BEFORE ? "h" : "";
+	types(path, rounds, sizeof(rounds) / sizeof(*rounds), "1\n2\n1\n", 1);
+	puts("the seconds");
+}
+
+/* A keyboard that is silent for longer than a start asks: one line, and then the key. */
+static void
+test_late_keyboard(const char *path, const char *wanted)
+{
+	static const char *const rounds[] = { "h", "\r" };
+
+	keyboard_types(rounds, sizeof(rounds) / sizeof(*rounds), LATE);
+	says(path, wanted, 3);
+	CHECK(keyboard.refused <= LATE / LOOK + 1);
+	puts("a late keyboard");
 }
 
 static void
@@ -311,8 +375,7 @@ test_no_keyboard(const char *path)
 	char said[SAID_BYTES] = "";
 	smlm_engine_t *engine;
 
-	memset(&keyboard, 0, sizeof(keyboard));
-	keyboard.from = UINT64_MAX;
+	keyboard_types(NULL, 0, UINT64_MAX);
 	CHECK(load(path, &engine) == SMLM_OK);
 	run(engine, said);
 	CHECK(strcmp(said, "the keyboard does not answer: switch the board off and on\n") == 0);
@@ -329,7 +392,7 @@ test_update(const char *path)
 	char said[SAID_BYTES] = "";
 	smlm_engine_t *engine;
 
-	memset(&keyboard, 0, sizeof(keyboard));
+	keyboard_types(NULL, 0, 0);
 	CHECK(load(path, &engine) == SMLM_OK);
 	run(engine, said);
 	CHECK(strcmp(said, "41 bytes are too many to send\n"
@@ -354,15 +417,23 @@ test_another_part(const char *path)
 int
 main(int argc, char *argv[])
 {
-	CHECK(argc == 5);
+	static const char silent[] = "the keyboard does not answer: switch the board off and on\n";
+	char wanted[SAID_BYTES];
+
+	CHECK(argc == 6);
 	CHECK(smlm_fake_init() == 0);
-	test_another_part(argv[4]);
+	test_another_part(argv[5]);
 	test_keys(argv[1]);
 	test_no_key(argv[1]);
+	test_lost_key(argv[1]);
 	test_lines(argv[2]);
 	test_long_line(argv[2]);
-	test_no_keyboard(argv[1]);
-	test_no_keyboard(argv[2]);
-	test_update(argv[3]);
+	test_seconds(argv[3]);
+	snprintf(wanted, sizeof(wanted), "%sh\n\r\n", silent);
+	test_late_keyboard(argv[1], wanted);
+	snprintf(wanted, sizeof(wanted), "type something, then press Enter\n%sh\n", silent);
+	test_late_keyboard(argv[2], wanted);
+	test_no_keyboard(argv[3]);
+	test_update(argv[4]);
 	return (EXIT_SUCCESS);
 }

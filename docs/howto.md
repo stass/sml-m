@@ -5115,7 +5115,8 @@ Run from repo root.
   `smlm_zephyr_start_parts` (called by `rom_ready.c`; test + seeds `zephyr_tdeck*`). Programs over the keyboard's bus
   w/ a played keyboard (rounds of its scan, one key held): `zephyr_tdeck_keyboard`, images `test/device_apps/tdeck/` +
   `examples/keyboard`, run by `make app-images`; library `keyboard` over the runners' part (its register 0 = the key) =
-  `device_apps/library_keyboard.sml`, seeds in `libraries.rb`, cost in `app_differential.ml`; page `docs/language/keyboard.md`.
+  `device_apps/library_keyboard.sml` (checked) + `library_keyboard_plain.sml` (`Keyboard.key`), seeds in `libraries.rb`, cost in `app_differential.ml`; page `docs/language/keyboard.md`,
+  whose programs are `tdeck/keys.sml`, `examples/keyboard`, `tdeck/seconds.sml`.
   Screen = `SCREEN_CS` (a part's select alone: its unit's check refuses any binding of its own), `SCREEN_DC`,
   `BACKLIGHT`, each with its one `end`; `picture` over start + table + SPI model + `st7789_model`, every select read
   at each byte = `host/test_tdeck_screen.c` + seeds, run there too; a third argument writes what is seen as a PPM.

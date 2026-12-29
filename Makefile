@@ -625,7 +625,7 @@ app-images: image-tools
 	'$(abspath $(BUILD))/bin/smlmc' build examples/trackball/trackball.toml \
 	    examples/trackball/trackball.sml '$(dir $(APP_IMAGES))tdeck_trackball.img'
 	mkdir -p '$(dir $(APP_IMAGES))tdeck'
-	set -e; for program in keys update microphones; do \
+	set -e; for program in keys seconds update microphones; do \
 	    source=$$program; test $$program != microphones || source=keys; \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/tdeck/$$program.toml" \
 	    "runtime/test/device_apps/tdeck/$$source.sml" '$(dir $(APP_IMAGES))tdeck/'"$$program.img"; done
@@ -633,7 +633,8 @@ app-images: image-tools
 	    examples/keyboard/keyboard.sml '$(dir $(APP_IMAGES))tdeck/keyboard.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_tdeck_keyboard
 	'$(BUILD)/runtime/plain/zephyr_tdeck_keyboard' '$(dir $(APP_IMAGES))tdeck/keys.img' \
-	    '$(dir $(APP_IMAGES))tdeck/keyboard.img' '$(dir $(APP_IMAGES))tdeck/update.img' \
+	    '$(dir $(APP_IMAGES))tdeck/keyboard.img' '$(dir $(APP_IMAGES))tdeck/seconds.img' \
+	    '$(dir $(APP_IMAGES))tdeck/update.img' \
 	    '$(dir $(APP_IMAGES))tdeck/microphones.img'
 	set -e; for program in picture driven; do \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/tdeck/$$program.toml" \

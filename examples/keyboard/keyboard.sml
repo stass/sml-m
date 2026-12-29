@@ -6,15 +6,12 @@ fun longer (line, key) =
 
 fun shorter line = String.substring (line, 0, Int.max (String.size line - 1, 0))
 
-fun run (keyboard, line) =
-  case Keyboard.read keyboard of
-    Ok NONE => (Process.sleep (Time.fromMilliseconds 20); run (keyboard, line))
-  | Ok (SOME #"\r") => (Log.line line; run (keyboard, ""))
-  | Ok (SOME #"\b") => run (keyboard, shorter line)
-  | Ok (SOME key) => run (keyboard, longer (line, key))
-  | Err error => Log.line (Keyboard.explain error)
+fun run (keys, line) =
+  case Keyboard.key keys of
+    #"\r" => (Log.line line; run (keys, ""))
+  | #"\b" => run (keys, shorter line)
+  | key => run (keys, longer (line, key))
 
-fun main {keys : I2c.device} =
-  case Keyboard.start keys of
-    Ok keyboard => (Log.line "type something, then press Enter"; run (keyboard, ""))
-  | Err error => Log.line (Keyboard.explain error)
+fun main {keys : Keyboard.tdeck} =
+  ( Log.line "type something, then press Enter"
+  ; run (keys, "") )

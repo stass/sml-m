@@ -779,11 +779,11 @@ let calling_a_sensor (register, value) call times =
 (* The same of a keyboard that was started, which then answers [key] each time. *)
 let calling_a_keyboard key call times =
   Printf.sprintf
-    "fun go (_, 0) = ()\n\
-    \  | go (keyboard, left) = (ignore (%s); go (keyboard, left - 1))\n\
+    "fun go (_, _, 0) = ()\n\
+    \  | go (part, keyboard, left) = (ignore (%s); go (part, keyboard, left - 1))\n\
      fun main ({part : I2c.device}, _) =\n\
     \  case Keyboard.start part of\n\
-    \    Ok keyboard => (ignore (Registers.write (part, 0w0, 0wx%X)); go (keyboard, %d))\n\
+    \    Ok keyboard => (ignore (Registers.write (part, 0w0, 0wx%X)); go (part, keyboard, %d))\n\
     \  | Err _ => General.unreachable ()\n"
     call key times
 
@@ -827,6 +827,10 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes () =
 (* A look at a keyboard allocates nothing, whether it finds a key or none. *)
 let keyboard_costs =
   [ ("Keyboard.read keyboard", nothing) ]
+
+(* Nor does the wait for the next key: what it sends to start the keyboard is a constant. *)
+let next_key_costs =
+  [ ("Keyboard.key part", nothing) ]
 
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]
@@ -1082,9 +1086,11 @@ let costs_that_are_stated ~runners ~work_dir =
   List.iter (accelerates (acceleration_costs ~heap_of_the_axes:2 ())) [ fate whole; fate late ];
   accelerates (acceleration_costs ~heap_of_the_axes:0 ()) (fate not_acknowledged);
   accelerates (acceleration_costs ~exchanges:2 ~heap_of_the_axes:2 ()) loses_its_power;
+  let h = Char.code 'h' in
   List.iter
-    (fun key -> costs_hold ~runners ~work_dir ~project:a_keyboard ~program:(calling_a_keyboard key) keyboard_costs)
-    [ 0; Char.code 'h' ];
+    (fun (key, costs) ->
+      costs_hold ~runners ~work_dir ~project:a_keyboard ~program:(calling_a_keyboard key) costs)
+    [ (0, keyboard_costs); (h, keyboard_costs @ next_key_costs) ];
   let counted ~project ~program call stated =
     if cost_of ~runners ~work_dir ~project ~program Driver.chosen call <> stated then
       fail "%s is not counted as it is" call
