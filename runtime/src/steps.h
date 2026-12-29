@@ -727,6 +727,16 @@ meaning_mov(smlm_hot_t *r, const smlm_operands_t *o,
 	return (SMLM_STEP_GO_ON);
 }
 
+/* MOV2 A,B,c,d: A becomes B, and then c becomes d, which may be A. */
+[[gnu::always_inline]] static inline smlm_step_next_t
+meaning_mov2(smlm_hot_t *r, const smlm_operands_t *o,
+    const uint8_t *end SMLM_UNUSED)
+{
+	r->slots[o->a] = r->slots[o->b];
+	r->slots[smlm_second_to(o)] = r->slots[smlm_second_from(o)];
+	return (SMLM_STEP_GO_ON);
+}
+
 /* ADD, SUB, AND, OR: A becomes A op B, modulo 2^32. */
 [[gnu::always_inline]] static inline smlm_step_next_t
 meaning_add(smlm_hot_t *r, const smlm_operands_t *o,

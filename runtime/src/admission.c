@@ -1944,6 +1944,7 @@ decode(const smlm_code_t *code, uint32_t pc, uint32_t end,
 	case SMLM_ISA_TRAILING_WINDOW:
 	case SMLM_ISA_TRAILING_DESCRIPTOR:
 	case SMLM_ISA_TRAILING_BYTE_AT:
+	case SMLM_ISA_TRAILING_SECOND_MOVE:
 	case SMLM_ISA_TRAILING_S:
 		decoded->unit = smlm_trailing_unit(&decoded->o);
 		break;
@@ -1970,6 +1971,10 @@ operand_breach(const smlm_code_t *code, const smlm_decoded_t *decoded,
 	    decoded->o.b, last_slot);
 	field_breach(&least, &decoded->row, decoded->row.b, decoded->o.b,
 	    decoded->o.b, last_slot);
+	if (decoded->row.trailing == SMLM_ISA_TRAILING_SECOND_MOVE &&
+	    (smlm_second_to(&decoded->o) > last_slot ||
+	    smlm_second_from(&decoded->o) > last_slot))
+		breach(&least, SMLM_ISA_REASON_SLOT_OUT_OF_FRAME);
 
 	/* A function ID names a function of the code. */
 	if (decoded->row.trailing == SMLM_ISA_TRAILING_FN &&

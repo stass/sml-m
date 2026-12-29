@@ -17,7 +17,7 @@
  * the slots each operand writes, from the operand roles of the generated
  * instruction tables; a reference where the step is a creation or loads a
  * field or element its shape marks as a reference; the source's kind for
- * MOV and for the words a return or a tail call moves; a constant for LI
+ * a move and for the words a return or a tail call moves; a constant for LI
  * and LIH, which build numbers and also null and image references; a
  * scalar for every other write.  It never reads a root map to decide a kind.
  *

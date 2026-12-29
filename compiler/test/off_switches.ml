@@ -10,6 +10,7 @@ let alone : (string * Driver.options) list =
     ("with a step for every field", { Driver.chosen with fields = Fields_apart });
     ("with a field loaded, added to and stored apart",
       { Driver.chosen with field_sums = Add_apart });
+    ("with a step for every move", { Driver.chosen with move_pairs = Moves_apart });
     ("with the arity of every function kept", { Driver.chosen with arity = Keep_arity });
     ("with the calls through a value kept", { Driver.chosen with value_calls = Known_names });
     ("with every switch kept unfolded", { Driver.chosen with switches = Keep_switches });
@@ -50,6 +51,7 @@ let together =
       merging = Emit_every;
       fields = Fields_apart;
       field_sums = Add_apart;
+      move_pairs = Moves_apart;
       arity = Keep_arity;
       value_calls = Known_names;
       refs = Keep_refs;

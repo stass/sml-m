@@ -38,7 +38,7 @@ let sum_of load addition store =
         | Addend -> addend_of addition
         | (Slot_a | Slot_b | Shape | Word_index) as operand -> of_load operand
         | Immediate | Constant | Delta | Function | Descriptor | Need | Index_slot
-        | Operation | Width | Displacement ->
+        | Second_to | Second_from | Operation | Width | Displacement ->
             Internal_error.unlocated "a field addition was asked for an operand it does not have")
     with
     | Ok instruction -> Some instruction

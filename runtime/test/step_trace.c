@@ -81,7 +81,7 @@ effect_of(smlm_isa_opcode_t opcode)
 #define	OP(name)	case SMLM_ISA_OPCODE_##name
 	OP(LI): OP(LIH):
 		return (CONSTANTS);
-	OP(MOV):
+	OP(MOV): OP(MOV2):
 		return (MOVE);
 	OP(ADD): OP(SUB): OP(MUL): OP(AND): OP(OR): OP(XOR): OP(EQ): OP(LT):
 	OP(LTU): OP(ADDO): OP(SUBO): OP(MULO): OP(ADDOI): OP(QUOT): OP(REM):
@@ -492,6 +492,13 @@ operation(uint32_t result)
 	return (fact_of(key));
 }
 
+/* Whether the move now has a second one, from slot addend to slot field. */
+static bool
+moves_twice(void)
+{
+	return (now->instr.opcode.trailing == SMLM_ISA_TRAILING_SECOND_MOVE);
+}
+
 /* The instruction now starts: takes up the slots that it reads. */
 static void
 before(void)
@@ -499,8 +506,15 @@ before(void)
 	const uint32_t a = base + now->instr.a, b = base + now->instr.b;
 
 	switch (now->effect) {
-	case CONSTANTS:
 	case MOVE:
+		read_operands(a, b);
+		/* Its second move may read the slot that its first writes. */
+		if (moves_twice())
+			in[0] = now->instr.addend == (int32_t)now->instr.a ?
+			    in[OPERAND_WORDS] :
+			    read_slot(base + (uint32_t)now->instr.addend);
+		return;
+	case CONSTANTS:
 	case COMPUTE:
 		read_operands(a, b);
 		return;
@@ -600,6 +614,8 @@ after(uint32_t next_base)
 		break;
 	case MOVE:
 		write_slot(a, in[OPERAND_WORDS]);
+		if (moves_twice())
+			write_slot(base + now->instr.field, in[0]);
 		break;
 	case COMPUTE:
 	case HEADER:

@@ -1,0 +1,16 @@
+item(id: :two_moves_left, title: "What two moves in one step leave open", severity: :medium) {
+  body(text: """
+    MOV2 makes two moves in one step. Before its switch counts as settled: the cycles of each
+    board with it and without it, in one interpreter; the programs that take none of it against
+    the interpreter without the row; the worst cycles of the step against its price of 2, which is
+    the sum of two moves and was not timed; and the bytes that it adds to a loop that lies in RAM.
+    The switch is move_pairs of Driver.options (Moves_apart is off).
+
+    make avoidable-work counts by the step, so a move that nothing needs is no longer dead where
+    the move beside it is needed, and what it read counts as needed too: compare its reports
+    before and after with images built with every move in a step of its own. The checker of root
+    maps (runtime/test/shadow.c) judges the slot that the second move reads, and no test shows
+    that it would report a stale one there.
+  """).
+  idea(name: :pairs_reach_across_an_instruction, claim: "Two moves with one instruction between them that neither reads nor writes their slots, as a constant loaded between two arguments, brought together by emission take at least 0.5% more of the steps; settled by step counts", verdict: :untested, evidence: "").
+}

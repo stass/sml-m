@@ -1366,6 +1366,11 @@ draw_operands(rng_t *r, uint32_t op, uint32_t last_slot)
 		d.displacement = d.k % 256 - 128;
 		d.k = draw(r, last_slot + 1);
 	}
+	/* So do both slots of a second move. */
+	if (opcode.trailing == SMLM_ISA_TRAILING_SECOND_MOVE) {
+		d.k = draw(r, last_slot + 1);
+		d.displacement = draw(r, last_slot + 1);
+	}
 	return (d);
 }
 

@@ -330,6 +330,7 @@ Mean is over the programs stated. A step saved is not a cycle saved. Sorted by m
 |---|---|---|---|---|---|---|---|
 | A value is put straight where its one move would take it | compiler | 9.7% | 8 programs | queens -18.6% | binary-trees 0.0% | counts | `moves-by-slot-assignment@65f1439`; tree 0ba2cf09 |
 | A branch on a negated condition tests the condition itself | compiler | 6.70% | 5 programs | tak -19.57% | not stated | counts | `negated-branch-mac@da0cdc2`; tree e397b971. Host time: tak -18.8 to -21.6% |
+| Two moves side by side are one step (`MOV2`), as before most calls. **No board yet**: tracker `two_moves_left` | instruction, compiler | 3.72% | 45 programs | tak -17.4%, partial-sums -9.8% | none slower | b | tracker `steps_fused_after_the_call_study`. Images -0.71%, fuel unchanged. Server instructions (Zen 3) by tail calls, goto, `switch`: tuning -0.73, -0.54, -1.53% (worst ripples +0.41%, `switch`), 21 held-out -1.01, -0.77, -2.10% |
 | A field of a matched value is loaded only on the path that uses it | compiler | 3.1% | 19 programs | richards -17.2% | list +576 steps in 18 million | counts | `field-loads-at-first-use@ad624aa`; tree 3b73ebc2. Held-out: 0.4% less host time |
 | A mutable cell that never leaves its function becomes a plain value | compiler | 3.02% | 41 programs (3 written for it) | thermostat -32.3% | none slower | e | tracker `local_refs_as_values`; tree 16217767. Without the three: 0.55% |
 | An operation whose result can only be one value becomes that constant | compiler | 2.01% | 38 programs | sha256 -17.5% | none slower | d | `optimizer-against-mlton@703a87d`; tree 7ead9cac |
@@ -449,6 +450,7 @@ Figures are in different units, so the order is rough.
 * Loops copied with the larger limit too: ethernet-udp +11.1% steps at 256 nodes. `2026-12-24-inlining-after-held-constants@db76061`
 * The last level of a recursion run in the level above where it calls what is copied into it: -0.30% steps, storage -8.6% of the Alif's cycles, but rows +4.6% and the mean 0.0%. A second program like storage would reopen it. `2026-12-24-inlining-after-held-constants@db76061`
 * Functions that build an object of a ref they are given copied at any size, so that the ref can be a field: no tuning program has one that is not copied already. `2026-12-24-inlining-after-held-constants@db76061`
+* Constants that only some passes of a loop read held over it too, and eight load steps a loop, not four: -1.38% steps, charger -11.5%, todo +0.54%; tried beside `MOV2`, which saved more, and not built. The next candidate, and it needs no instruction. Tracker `constant_operand_steps`
 * Count, test and jump as one instruction: -0.66% steps; no board. `candidate-instructions-first-table@33054d6`
 * "Branch if not equal" instructions: -0.63% steps, -0.34% Alif, -0.20% nRF54L15; works, earns little. tracker `emission_block_order`
 * A case of its own for narrowing 64 bits to 32 (`FITS64`): -0.02% (Alif), control-loop -0.9%, more code. Only control-loop runs it often; a second such program would reopen it. `step-table-in-a-register@325567d`

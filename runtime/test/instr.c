@@ -51,6 +51,11 @@ smlm_test_instr_at(const smlm_code_t *code, uint32_t pc,
 		got.field = smlm_byte_slot(&o);
 		got.addend = smlm_byte_addend(&o);
 	}
+	/* So are the slot that a second move writes and the one it reads. */
+	if (got.opcode.trailing == SMLM_ISA_TRAILING_SECOND_MOVE) {
+		got.field = smlm_second_to(&o);
+		got.addend = (int32_t)smlm_second_from(&o);
+	}
 	if (got.opcode.trailing == SMLM_ISA_TRAILING_S) {
 		got.imm = smlm_signed_unit((uint32_t)got.imm);
 		got.target = smlm_branch_target(pc, (uint32_t)got.imm);

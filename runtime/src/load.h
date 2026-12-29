@@ -306,6 +306,22 @@ smlm_byte_addend(const smlm_operands_t *o)
 }
 
 /*
+ * The slot that a second move writes and the one that it reads, the two bytes
+ * of a trailing unit.
+ */
+static inline uint32_t
+smlm_second_to(const smlm_operands_t *o)
+{
+	return (o->trailing[0]);
+}
+
+static inline uint32_t
+smlm_second_from(const smlm_operands_t *o)
+{
+	return (o->trailing[1]);
+}
+
+/*
  * A trailing unit read as two's complement: the delta of a branch, or the
  * constant of a signed addition.  unit is as smlm_trailing_unit() returns it,
  * below 2^16.

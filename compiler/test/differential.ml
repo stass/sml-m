@@ -4832,13 +4832,15 @@ let held_bound_counts_hold runner =
    own leave.  A constant that a step names in an operand is left there, and so
    is one past the eight load steps a loop may hold, one whose hold would add a
    move to passes that do not read it, and each in a loop whose call comes back
-   to its function. *)
+   to its function.  Every move is a step here, so that the count is of the
+   loads and of the moves that a hold adds. *)
 let held_constant_counts_hold runner =
   let holds (what, text, fewer) =
     let executed loop_constants =
       let _, started, _, _ =
         counted_run runner
-          { Driver.chosen with loop_constants; calls = Keep_calls; first_tests = Test_in_callee }
+          { Driver.chosen with loop_constants; calls = Keep_calls; first_tests = Test_in_callee;
+            move_pairs = Moves_apart }
           ~what text
       in
       List.fold_left (fun total (_, n) -> total + n) 0 started

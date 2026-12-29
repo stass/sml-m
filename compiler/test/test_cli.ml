@@ -1186,7 +1186,7 @@ let switch_stub =
 
 (* The listing of [switch_stub].  The edge to A's case copies its payload
    word into n, since x lives on, so the JEQI at 30 lands on a stub of its
-   own, after the blocks: the MOV and JMP at 71, which carry the switch's
+   own, after the blocks: the MOV and JMP at 69, which carry the switch's
    span (2:17), not that of the block written before them (2:54).  The
    calls of f in main are kept, or its loop would be copied for each. *)
 let switch_stub_listing =
@@ -1229,31 +1229,29 @@ let switch_stub_listing =
   \    20  20 02 01 00        CALL r2,1                ; p.sml:3:53 in main\n\
   \    24  11 01 03           ADDO r1,r3               ; p.sml:3:64 in main\n\
   \    27  22 01 01           RET r1,1                 ; p.sml:3:64 in main\n\
-   function 1 f.1: entry 30, 47 bytes, last slot 4\n\
-  \    30  b2 00 00 29 00     JEQI r0,0,+41            ; p.sml:2:17 in f\n\
-  \    35  06 11 00           JMP +17                  ; p.sml:2:17 in f\n\
+   function 1 f.1: entry 30, 45 bytes, last slot 4\n\
+  \    30  b2 00 00 27 00     JEQI r0,0,+39            ; p.sml:2:17 in f\n\
+  \    35  06 10 00           JMP +16                  ; p.sml:2:17 in f\n\
   \    38  b4 02 02 01 00     ADDOI r2,r2,1            ; p.sml:2:35 in f\n\
-  \    43  02 03 00           MOV r3,r0                ; p.sml:2:35 in f\n\
-  \    46  02 04 01           MOV r4,r1                ; p.sml:2:35 in f\n\
-  \    49  22 02 03           RET r2,3                 ; p.sml:2:35 in f\n\
-  \    52  11 01 01           ADDO r1,r1               ; p.sml:2:60 in f\n\
-  \    55  01 02 00 00        LI r2,0                  ; p.sml:2:57 in f\n\
-  \    59  02 03 01           MOV r3,r1                ; p.sml:2:57 in f\n\
-  \    62  02 00 02           MOV r0,r2                ; p.sml:2:54 in f\n\
-  \    65  02 01 03           MOV r1,r3                ; p.sml:2:54 in f\n\
-  \    68  06 da ff           JMP -38                  ; p.sml:2:54 in f\n\
-  \    71  02 02 01           MOV r2,r1                ; p.sml:2:17 in f\n\
-  \    74  06 dc ff           JMP -36                  ; p.sml:2:17 in f\n\
+  \    43  0b 03 00 04 01     MOV2 r3,r0,r4,r1         ; p.sml:2:35 in f\n\
+  \    48  22 02 03           RET r2,3                 ; p.sml:2:35 in f\n\
+  \    51  11 01 01           ADDO r1,r1               ; p.sml:2:60 in f\n\
+  \    54  01 02 00 00        LI r2,0                  ; p.sml:2:57 in f\n\
+  \    58  0b 03 01 00 02     MOV2 r3,r1,r0,r2         ; p.sml:2:57 in f\n\
+  \    63  02 01 03           MOV r1,r3                ; p.sml:2:54 in f\n\
+  \    66  06 dc ff           JMP -36                  ; p.sml:2:54 in f\n\
+  \    69  02 02 01           MOV r2,r1                ; p.sml:2:17 in f\n\
+  \    72  06 de ff           JMP -34                  ; p.sml:2:17 in f\n\
    placement\n\
    message limit 64 bytes\n\
    size\n\
    function 0 main.0: 30 bytes\n\
-   function 1 f.1: 47 bytes\n\
+   function 1 f.1: 45 bytes\n\
    duplicate function bytes: 0\n\
-   code section: 77 bytes\n\
+   code section: 75 bytes\n\
    function table: 2 words, 8 bytes\n\
    root-map table: 0 entries, 0 bytes\n\
-   all three: 85 bytes\n\
+   all three: 83 bytes\n\
    admission's working memory: 6 bytes\n\
    functions as code\n\
    datatype t.0 = t: A of int | B of int\n\

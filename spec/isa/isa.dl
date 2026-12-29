@@ -87,8 +87,9 @@ forbid record_slot_does_not_fit if
 # first byte of its own instruction), :fn (a function ID, which must name a
 # function of the program), :shape (a shape ID), :window (window_field below),
 # :descriptor (the number of a message descriptor of the program's own
-# image) or :byte_at (in the low byte the slot of a byte's index, in the high
-# one a constant read signed). Five kinds hold more: :field a shape ID, then, in one byte, the word
+# image), :byte_at (in the low byte the slot of a byte's index, in the high
+# one a constant read signed) or :second_move (in the low byte the slot that a
+# second move writes, in the high one the slot that it reads). Five kinds hold more: :field a shape ID, then, in one byte, the word
 # index of the field's first word in that shape's payload; :field_addend these
 # two and, in one byte more, a constant read signed; :indexed a shape ID, then
 # the slot of an element's index, and :indexed_addend, in one byte more, a
@@ -202,7 +203,7 @@ trailing(name: :fn, bytes: 2). trailing(name: :shape, bytes: 2). trailing(name: 
 trailing(name: :window, bytes: 2). trailing(name: :indexed, bytes: 3).
 trailing(name: :descriptor, bytes: 2). trailing(name: :operation, bytes: 3).
 trailing(name: :field_addend, bytes: 4). trailing(name: :indexed_addend, bytes: 4).
-trailing(name: :byte_at, bytes: 2).
+trailing(name: :byte_at, bytes: 2). trailing(name: :second_move, bytes: 2).
 # A kind holds nothing, a trailing unit, or a unit and one byte or two. The decoder
 # reads a whole unit of every kind that holds a byte, so of a shorter one it
 # would read on into the next instruction.
@@ -348,6 +349,9 @@ opcode(number: 0x07, mnemonic: "HALT",  trailing: :none, a: :read, b: :none, low
 opcode(number: 0x08, mnemonic: "YIELD", trailing: :none, a: :none, b: :none, low: 0, high: 0, flow: :pause, faults: 0, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0x09, mnemonic: "ENTER", trailing: :none, a: :read, b: :none, low: 0, high: 0, flow: :seq, faults: 1, cost: 2, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0x0A, mnemonic: "LEAVE", trailing: :none, a: :none, b: :none, low: 0, high: 0, flow: :seq, faults: 1, cost: 2, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
+# MOV2 A,B,c,d is MOV A,B and then MOV c,d in one step: slot c gets the word
+# that slot d holds once A is written. The price is that of the two moves.
+opcode(number: 0x0B, mnemonic: "MOV2",  trailing: :second_move, a: :write, b: :read, low: 0, high: 0, flow: :seq, faults: 0, cost: 2, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0x0C, mnemonic: "EQ",    trailing: :none, a: :update, b: :read, low: 0, high: 0, flow: :seq, faults: 0, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0x0D, mnemonic: "AND",   trailing: :none, a: :update, b: :read, low: 0, high: 0, flow: :seq, faults: 0, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0x0E, mnemonic: "SHR",   trailing: :none, a: :update, b: :immediate, low: 0, high: 31, flow: :seq, faults: 0, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
@@ -1190,6 +1194,7 @@ relation loop_step(mnemonic: opcode).
 # Moves, constants, branches and calls.
 loop_step(mnemonic: "NOP"). loop_step(mnemonic: "LI").
 loop_step(mnemonic: "LIH"). loop_step(mnemonic: "MOV").
+loop_step(mnemonic: "MOV2").
 loop_step(mnemonic: "JNZ"). loop_step(mnemonic: "JMP").
 loop_step(mnemonic: "JEQ"). loop_step(mnemonic: "JLT").
 loop_step(mnemonic: "JEQI"). loop_step(mnemonic: "JLTI").
@@ -1958,6 +1963,10 @@ index_slot(prog: p, fn: f, pc: pc, slot: c) if
   byte_after_unit(prog: p, fn: f, pc: pc, kind: t, value: c), names_index(trailing: t).
 index_slot(prog: p, fn: f, pc: pc, slot: band(k, 0xFF)) if
   trailing_value(prog: p, fn: f, pc: pc, kind: :byte_at, value: k).
+# The slots of a second move: the one it writes and the one it reads.
+relation second_move(prog: program, fn: integer, pc: integer, to: integer, from: integer).
+second_move(prog: p, fn: f, pc: pc, to: band(k, 0xFF), from: shr(k, 8)) if
+  trailing_value(prog: p, fn: f, pc: pc, kind: :second_move, value: k).
 relation field_index(prog: program, fn: integer, pc: integer, index: integer).
 field_index(prog: p, fn: f, pc: pc, index: i) if
   byte_after_unit(prog: p, fn: f, pc: pc, kind: t, value: i), names_field(trailing: t).
@@ -2106,6 +2115,10 @@ breach(prog: p, fn: f, pc: pc, reason: :unused_field_nonzero) if
 # The slot of an element's index lies past the function's last slot.
 breach(prog: p, fn: f, pc: pc, reason: :slot_out_of_frame) if
   index_slot(prog: p, fn: f, pc: pc, slot: c), function(prog: p, id: f, last_slot: l), c > l.
+# A slot of a second move lies past the function's last slot.
+breach(prog: p, fn: f, pc: pc, reason: :slot_out_of_frame) if
+  second_move(prog: p, fn: f, pc: pc, to: c, from: d),
+  function(prog: p, id: f, last_slot: l), max(c, d) > l.
 # A descriptor number names no descriptor of the program's image. Only one
 # that does gives a span: the slots of the message a send reads from B, none
 # of them where the message has no slot, and for a receive's A the slots of the
@@ -2723,6 +2736,17 @@ ex_write(proc: x, spent: sp, slot: a, value: imm) if
   ex(proc: x, spent: sp, mnemonic: "LI", a: a, imm: imm).
 ex_write(proc: x, spent: sp, slot: a, value: v) if
   ex(proc: x, spent: sp, mnemonic: "MOV", a: a, b: b),
+  slot(proc: x, spent: sp, slot: b, value: v).
+# The second move of MOV2 reads the word that the first wrote where it names
+# its slot, and is the one that stays where both write one slot.
+ex_write(proc: x, spent: sp, slot: a, value: v) if
+  ex(proc: x, spent: sp, mnemonic: "MOV2", a: a, b: b, imm: k), a != band(k, 0xFF),
+  slot(proc: x, spent: sp, slot: b, value: v).
+ex_write(proc: x, spent: sp, slot: band(k, 0xFF), value: v) if
+  ex(proc: x, spent: sp, mnemonic: "MOV2", a: a, imm: k), d = shr(k, 8), d != a,
+  slot(proc: x, spent: sp, slot: d, value: v).
+ex_write(proc: x, spent: sp, slot: band(k, 0xFF), value: v) if
+  ex(proc: x, spent: sp, mnemonic: "MOV2", a: a, b: b, imm: k), shr(k, 8) = a,
   slot(proc: x, spent: sp, slot: b, value: v).
 ex_write(proc: x, spent: sp, slot: a, value: (v + y) mod shl(1, w)) if
   ex(proc: x, spent: sp, mnemonic: "ADD", a: a, b: b),
@@ -3761,17 +3785,27 @@ dest(proc: x, spent: sp, lo: a, n: (w + b - 1) / b) if
 dest(proc: x, spent: sp, lo: 0, n: b) if
   ex(proc: x, spent: sp, mnemonic: name, b: b), opcode(mnemonic: name, a: r),
   operand(name: r, counted: 1).
+# The word of the stack that a second move writes, -1 without one.
+relation moved_too(proc: process, spent: integer, index: integer)
+  one per (proc, spent), in ex(proc, spent).
+moved_too(proc: x, spent: sp, index: b + band(k, 0xFF)) if
+  ex(proc: x, spent: sp, mnemonic: m, imm: k), opcode(mnemonic: m, trailing: :second_move),
+  base(proc: x, spent: sp, base: b).
+moved_too(proc: x, spent: sp, index: -1) if
+  ex(proc: x, spent: sp, mnemonic: m), opcode(mnemonic: m, trailing: t), t != :second_move.
 # A committed step keeps every word of the stack outside its destination.
-# Only A names a destination in this table; a row whose B wrote would give
-# its slots two values, a Duplicate finding.
+# Only A and a second move name a destination in this table; a row whose B
+# wrote would give its slots two values, a Duplicate finding.
 stack_word(proc: x, spent: sp + k, index: j, value: v) if
   ex(proc: x, spent: sp, cost: k), dest(proc: x, spent: sp, lo: lo),
   outcome(proc: x, spent: sp, effect: :commit), base(proc: x, spent: sp, base: b),
-  stack_word(proc: x, spent: sp, index: j, value: v), j < b + lo.
+  stack_word(proc: x, spent: sp, index: j, value: v), j < b + lo,
+  moved_too(proc: x, spent: sp, index: c), j != c.
 stack_word(proc: x, spent: sp + k, index: j, value: v) if
   ex(proc: x, spent: sp, cost: k), dest(proc: x, spent: sp, lo: lo, n: n),
   outcome(proc: x, spent: sp, effect: :commit), base(proc: x, spent: sp, base: b),
-  stack_word(proc: x, spent: sp, index: j, value: v), j >= b + lo + n.
+  stack_word(proc: x, spent: sp, index: j, value: v), j >= b + lo + n,
+  moved_too(proc: x, spent: sp, index: c), j != c.
 # A faulting step writes no word.
 stack_word(proc: x, spent: sp + k, index: j, value: v) if
   ex(proc: x, spent: sp, cost: k),

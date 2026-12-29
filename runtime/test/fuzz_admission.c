@@ -487,6 +487,10 @@ instructions_hold(const smlm_code_t *code, const smlm_function_t *function,
 		    instr.opcode.trailing == SMLM_ISA_TRAILING_BYTE_AT) &&
 		    instr.field > last)
 			return (false);
+		/* Both slots of a second move lie in the frame. */
+		if (instr.opcode.trailing == SMLM_ISA_TRAILING_SECOND_MOVE &&
+		    (instr.field > last || (uint32_t)instr.addend > last))
+			return (false);
 		/* A call on a device names an operation of the target's needs. */
 		if (instr.opcode.trailing == SMLM_ISA_TRAILING_OPERATION &&
 		    !operation_fits(&instr, last))

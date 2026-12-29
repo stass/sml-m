@@ -57,7 +57,7 @@ class TestAvoidableWork < Minitest::Test
     Dir.mktmpdir do |dir|
       assert system(File.join(build, 'runtime/plain/test/traced_images'), dir), 'no traced images'
       { 'wide' => { known: 2 }, 'equals' => { known: 2, settled: 2, constant: 1 }, 'regions' => { known: 4 },
-        'sums' => { dead: 2, known: 1 } }.each do |name, counts|
+        'sums' => { dead: 2, known: 1 }, 'pairs' => { dead: 2, known: 2 } }.each do |name, counts|
         steps = trace(File.join(dir, "#{name}.img"))
         assert_equal counts, counts.keys.to_h { [_1, in_class(steps, _1)] }, name
       end

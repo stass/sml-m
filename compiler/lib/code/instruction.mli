@@ -32,6 +32,8 @@ type operand =
   | Word_index
   | Addend  (** the constant added to a field, of one byte *)
   | Index_slot  (** the slot of an element's index *)
+  | Second_to  (** the slot that a second move writes *)
+  | Second_from  (** the slot that a second move reads *)
   | Operation
   | Width
   | Displacement

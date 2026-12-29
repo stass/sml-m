@@ -71,8 +71,8 @@ let placed_constants shapes checked =
    one, unless [fields] says otherwise. *)
 let emit_every ?(search = Emit.Search_tree) ?(order = Emit.Tests_last)
     ?(jumps = Emit.Jump_past_jumps) ?(fields = Emit.Fields_apart)
-    ?(additions = Emit.Add_apart) layout shapes checked =
-  Emit.program search order jumps Emit_every fields additions layout shapes
+    ?(additions = Emit.Add_apart) ?(pairs = Emit.Moves_apart) layout shapes checked =
+  Emit.program search order jumps Emit_every fields additions pairs layout shapes
     (placed_constants shapes checked)
     checked
 
@@ -596,7 +596,8 @@ let field_sums_apart () =
         | Shape -> shape
         | Word_index -> index
         | Constant -> constant
-        | Immediate | Addend | Delta | Function | Descriptor | Need | Index_slot | Operation
+        | Immediate | Addend | Delta | Function | Descriptor | Need | Index_slot
+        | Second_to | Second_from | Operation
         | Width | Displacement ->
             Alcotest.fail "a step of a field addition has no other operand")
     with
@@ -619,6 +620,52 @@ let field_sums_apart () =
       ("a sum in another slot", [ step load 1 0 2 0; step add 4 1 0 1; step store 4 0 2 0 ]);
       ("another value added to", [ step load 1 0 2 0; step add 1 4 0 1; step store 1 0 2 0 ]);
       ("no store", [ step load 1 0 2 0; step add 1 1 0 1 ]) ]
+
+(* Moves of a list become steps of two from the first on, each with what its
+   first move had, and leave the same words: over every list of up to three
+   moves among three slots, so that a move reads or writes what the one before
+   it wrote, and beside an instruction that is no move. *)
+let move_pairs () =
+  let made opcode value_of =
+    match Instruction.make opcode value_of with
+    | Ok instruction -> instruction
+    | Error _ -> Alcotest.fail "a move does not encode"
+  in
+  let move (a, b) =
+    made Opcode_mov (function
+      | Slot_a -> a
+      | Slot_b -> b
+      | Immediate | Constant | Addend | Delta | Function | Shape | Descriptor | Need | Word_index
+      | Index_slot | Second_to | Second_from | Operation | Width | Displacement ->
+          Alcotest.fail "a move has no other operand")
+  in
+  let run instructions =
+    let slots = [| 10; 11; 12 |] in
+    List.iter
+      (fun (_, (i : Instruction.t)) ->
+        let value = Instruction.value i in
+        slots.(value Slot_a) <- slots.(value Slot_b);
+        if i.opcode = Opcode_mov2 then slots.(value Second_to) <- slots.(value Second_from))
+      instructions;
+    Array.to_list slots
+  in
+  let moves = List.concat_map (fun a -> List.map (fun b -> (a, b)) [ 0; 1; 2 ]) [ 0; 1; 2 ] in
+  let longer lists =
+    List.concat_map (fun shorter -> List.map (fun m -> m :: shorter) moves) lists
+  in
+  let two = longer (longer [ [] ]) in
+  List.iter
+    (fun pairs ->
+      let apart = List.mapi (fun at pair -> (at, move pair)) pairs in
+      let together = Move_pairs.together apart in
+      Alcotest.(check (list int)) "the same words" (run apart) (run together);
+      Alcotest.(check (list int)) "the first move's place"
+        (if List.length pairs = 3 then [ 0; 2 ] else [ 0 ])
+        (List.map fst together))
+    (two @ longer two);
+  let nop = made Opcode_nop (fun _ -> Alcotest.fail "a NOP has no operand") in
+  let mixed = [ (0, move (0, 1)); (1, nop); (2, move (1, 2)) ] in
+  Alcotest.(check bool) "an instruction between two moves" true (Move_pairs.together mixed = mixed)
 
 (* What field steps leave: the slots and the words stored.  A word loaded is a
    number that its object and its index give, so a load through a slot already
@@ -668,7 +715,8 @@ let field_run_meaning () =
           | Slot_b -> base
           | Shape -> 4
           | Word_index -> index
-          | Immediate | Constant | Addend | Delta | Function | Descriptor | Need | Index_slot | Operation
+          | Immediate | Constant | Addend | Delta | Function | Descriptor | Need | Index_slot
+          | Second_to | Second_from | Operation
           | Width | Displacement ->
               Alcotest.fail "a field step has no other operand")
       with
@@ -1998,7 +2046,7 @@ let well_formed ~functions (func : Code_sections.func) =
               Some (Printf.sprintf "pc %d names no function" pc)
           | Trailing_s | Trailing_fn | Trailing_k | Trailing_shape
           | Trailing_descriptor | Trailing_field | Trailing_field_addend | Trailing_indexed
-          | Trailing_window | Trailing_indexed_addend | Trailing_byte_at
+          | Trailing_window | Trailing_indexed_addend | Trailing_byte_at | Trailing_second_move
           | Trailing_operation | Trailing_none ->
               None
       in
@@ -2598,6 +2646,7 @@ let merged_and_every text =
   let emitted merging =
     match
       Emit.program Search_tree Tests_last Jump_past_jumps merging Fields_together Add_in_place
+        Moves_together
         layout shapes constants checked
     with
     | Ok emitted -> emitted
@@ -2768,6 +2817,7 @@ let () =
           Alcotest.test_case "a run of fields does what its steps do" `Quick field_run_meaning;
           Alcotest.test_case "a constant is added to a field in one step" `Quick field_sums;
           Alcotest.test_case "what is no field addition stays three steps" `Quick field_sums_apart;
+          Alcotest.test_case "two moves side by side are one step" `Quick move_pairs;
           Alcotest.test_case "the forms of function values" `Quick
             function_value_listing;
           Alcotest.test_case "a closure's shape and its loads" `Quick

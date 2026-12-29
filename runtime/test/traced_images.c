@@ -283,6 +283,25 @@ sums(program_t *program)
 }
 
 /*
+ * A field loaded reaches the result through two moves of one step, the second
+ * of which reads what the first wrote, so its load and the constant that filled
+ * it are needed.  Both loads of it are known, and the second is dead.
+ */
+static void
+pairs(program_t *program)
+{
+	smlm_asm_t *p = &program->code;
+
+	smlm_op_li(p, 0, 3);
+	smlm_op_li(p, 1, 4);			/* dead: no load of its field */
+	cell(p, 2, 0);
+	smlm_op_ldf(p, 5, 2, PAIR, 0);
+	smlm_op_mov2(p, 6, 5, 7, 6);
+	smlm_op_ldf(p, 8, 2, PAIR, 0);		/* dead */
+	smlm_op_ret(p, 7, 1);
+}
+
+/*
  * Each of two rounds makes a cell in a region of its own, at one address, and
  * both loads of a round are known.
  */
@@ -374,6 +393,7 @@ main(int argc, char *argv[])
 		{ "equals", equals },
 		{ "regions", regions },
 		{ "sums", sums },
+		{ "pairs", pairs },
 	};
 
 	if (argc != 2) {

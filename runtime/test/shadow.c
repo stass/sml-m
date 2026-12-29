@@ -150,7 +150,7 @@ read_span(const smlm_shadow_run_t *run, instruction_t at, uint32_t first,
 
 /*
  * The kind of word j that operand A of the instruction *o writes in the
- * frame at base: a creation's result is a reference; MOV copies its
+ * frame at base: a creation's result is a reference; a move copies its
  * source's kind; LI and LIH write a constant; a field or element load writes
  * what its shape marks; a seal writes a view, whose first word is its
  * owner's reference; every other write is a scalar.
@@ -169,7 +169,8 @@ written_kind(const smlm_shadow_run_t *run, const smlm_operands_t *o,
 		return (SMLM_SHADOW_REFERENCE);
 #endif
 	}
-	if (info->number == SMLM_ISA_OPCODE_MOV)
+	if (info->number == SMLM_ISA_OPCODE_MOV ||
+	    info->number == SMLM_ISA_OPCODE_MOV2)
 		return (base + o->b < run->stack_words ?
 		    run->words[base + o->b].kind : SMLM_SHADOW_UNWRITTEN);
 	if (info->number == SMLM_ISA_OPCODE_LI ||
@@ -247,6 +248,10 @@ commit(const smlm_shadow_run_t *run, instruction_t at, bool committed,
 	if (info.trailing == SMLM_ISA_TRAILING_BYTE_AT &&
 	    !read_span(run, at, smlm_byte_slot(&o), 1, report))
 		return (false);
+	if (info.trailing == SMLM_ISA_TRAILING_SECOND_MOVE &&
+	    smlm_second_from(&o) != o.a &&
+	    !read_span(run, at, smlm_second_from(&o), 1, report))
+		return (false);
 	if (!committed)
 		return (true);
 	if (info.a == SMLM_ISA_OPERAND_MOVED) {
@@ -267,6 +272,12 @@ commit(const smlm_shadow_run_t *run, instruction_t at, bool committed,
 		*w = (smlm_shadow_word_t){
 		    .kind = written_kind(run, &o, &info, at.base, j) };
 	}
+	/* The second move reads its slot after the first wrote its own. */
+	if (info.trailing == SMLM_ISA_TRAILING_SECOND_MOVE &&
+	    at.base + smlm_second_to(&o) < run->stack_words &&
+	    at.base + smlm_second_from(&o) < run->stack_words)
+		run->words[at.base + smlm_second_to(&o)] =
+		    run->words[at.base + smlm_second_from(&o)];
 	return (true);
 }
 

@@ -111,7 +111,8 @@ module Gen
          * a and b its operand bytes, 0 for one that it has not; k its constant, its
          * function, the width of its window, whose displacement is the next, or
          * the slot of its byte's index, to which the next is added as a signed
-         * number; and the target of a branch. It reads those that the opcode has. An
+         * number, or the slot that its second move writes, which reads the next;
+         * and the target of a branch. It reads those that the opcode has. An
          * opcode that names a shape, a descriptor or a need stops the program.
          */
         static inline void
@@ -143,6 +144,10 @@ module Gen
         \tcase SMLM_ISA_TRAILING_BYTE_AT:
         \t\tsmlm_op_byte(p, name, "slot", k);
         \t\tsmlm_op_addend(p, name, (int32_t)displacement);
+        \t\tbreak;
+        \tcase SMLM_ISA_TRAILING_SECOND_MOVE:
+        \t\tsmlm_op_byte(p, name, "to", k);
+        \t\tsmlm_op_byte(p, name, "from", displacement);
         \t\tbreak;
         \tcase SMLM_ISA_TRAILING_S:
         \t\tsmlm_asm_put_delta(p, target, start, SMLM_ISA_TRAILING_UNIT_BYTES);
@@ -235,6 +240,9 @@ module Gen
       when "byte_at"
         Trailing.new(params: ["uint32_t slot", "int32_t addend"],
                      body: [%(smlm_op_byte(p, #{name}, "slot", slot);), "smlm_op_addend(p, #{name}, addend);"])
+      when "second_move"
+        Trailing.new(params: ["uint32_t to", "uint32_t from"],
+                     body: [%(smlm_op_byte(p, #{name}, "to", to);), %(smlm_op_byte(p, #{name}, "from", from);)])
       when "operation" then unit(name, "need", "operation")
       when "window"
         Trailing.new(params: ["uint32_t width", "uint32_t displacement"],

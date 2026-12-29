@@ -903,17 +903,17 @@ let steps_of_pictures =
     String.concat ", " (List.init count (fun _ -> Printf.sprintf "line (Screen.%s, %s)" font words))
   in
   let show x y picture = Printf.sprintf "Screen.show (screen, %s, %s, %s)" x y picture in
-  [ ("Screen.clear screen", 4_700);
-    (show "32" "40" "picture", 1_800);
-    (show "32" "40" "Screen.right (64, Screen.text (Screen.medium, words))", 2_000);
-    (show "0" "0" "line (Screen.large, words)", 4_700);
-    (show "0" "0" ("Screen.above [" ^ lines "medium" 4 "words" ^ "]"), 11_200);
-    (show "0" "0" ("Screen.above [" ^ lines "small" 8 "words ^ words ^ words" ^ "]"), 20_900);
-    (show "0" "0" "graph (List.tabulate (64, fn i => i mod 41))", 46_500);
+  [ ("Screen.clear screen", 4_300);
+    (show "32" "40" "picture", 1_700);
+    (show "32" "40" "Screen.right (64, Screen.text (Screen.medium, words))", 1_800);
+    (show "0" "0" "line (Screen.large, words)", 4_300);
+    (show "0" "0" ("Screen.above [" ^ lines "medium" 4 "words" ^ "]"), 10_200);
+    (show "0" "0" ("Screen.above [" ^ lines "small" 8 "words ^ words ^ words" ^ "]"), 19_200);
+    (show "0" "0" "graph (List.tabulate (64, fn i => i mod 41))", 41_000);
     (show "0" "0"
        ("Screen.above [Screen.box (128, 5, white), " ^ lines "medium" 3 "words" ^ ", Screen.box (128, 11, white)]"),
-      87_000);
-    (show "~49872" "0" "long", 2_150);
+      81_500);
+    (show "~49872" "0" "long", 2_000);
     (show "greatest" "0" "picture", 52);
     (show "~greatest - 1" "0" "picture", 56);
     ("(case Screen.show (screen, 0, 1, picture) of Err Screen.RowsOfEight => Ok () | _ => Err Screen.Bus)", 22) ]
@@ -962,11 +962,11 @@ let printing ?(long = "\"\"") call times =
 (* A count, and a text of 10,000 characters, of which a glass has room for 64. *)
 let ten_thousand = "String.concat (List.tabulate (1000, fn _ => \"ten of it.\"))"
 let steps_of_prints =
-  [ ("Screen.print (screen, Int.toString left)", 7_000); ("Screen.print (screen, long)", 16_300) ]
+  [ ("Screen.print (screen, Int.toString left)", 6_200); ("Screen.print (screen, long)", 15_200) ]
 
 (* A glass full of the sign that takes the longest to find behind the font's ASCII. *)
 let degrees = "String.concat (List.tabulate (64, fn _ => \"\\u00B0\"))"
-let steps_of_signs = [ ("Screen.print (screen, long)", 49_000) ]
+let steps_of_signs = [ ("Screen.print (screen, long)", 46_500) ]
 
 (* A thousand prints of a count, in a process that has room for one: nothing of a print
    stays. *)
@@ -1039,12 +1039,12 @@ let color_costs =
    text of eight characters, and the same in two colors; what is on the glass of a text of
    10,000 characters that begins far left of it; and a text that is not on it. *)
 let steps_of_colors =
-  [ ("Screen.clear screen", 58_000);
-    ("Screen.show (screen, 0, 0, Screen.box (320, 240, Color.rgb (200, 30, 90)))", 147_000);
-    ("Screen.show (screen, 0, 0, Screen.above (List.tabulate (15, fn _ => line \"The quick brown fox jumps over the lazy\")))", 1_044_000);
-    ("Screen.show (screen, 32, 40, picture)", 9_200);
-    ("Screen.show (screen, 32, 40, Screen.colors (Color.rgb (200, 30, 90), white, picture))", 10_300);
-    ("Screen.show (screen, ~49680, 0, long)", 29_300);
+  [ ("Screen.clear screen", 55_000);
+    ("Screen.show (screen, 0, 0, Screen.box (320, 240, Color.rgb (200, 30, 90)))", 144_000);
+    ("Screen.show (screen, 0, 0, Screen.above (List.tabulate (15, fn _ => line \"The quick brown fox jumps over the lazy\")))", 980_000);
+    ("Screen.show (screen, 32, 40, picture)", 8_900);
+    ("Screen.show (screen, 32, 40, Screen.colors (Color.rgb (200, 30, 90), white, picture))", 10_000);
+    ("Screen.show (screen, ~49680, 0, long)", 28_600);
     ("Screen.show (screen, 320, 0, picture)", 42) ]
 
 (* Each call takes as many steps as are stated, and no less than nine tenths of them. *)

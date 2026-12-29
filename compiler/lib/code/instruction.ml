@@ -35,6 +35,8 @@ type operand =
   | Word_index
   | Addend
   | Index_slot
+  | Second_to
+  | Second_from
   | Operation
   | Width
   | Displacement
@@ -90,6 +92,7 @@ let trailing_operands (trailing : Isa.trailing) ~at =
   | Trailing_indexed_addend ->
     [ (Shape, unit); (Index_slot, byte_after); (Addend, byte (at + unit.bytes + 1)) ]
   | Trailing_byte_at -> [ (Index_slot, byte at); (Addend, byte (at + 1)) ]
+  | Trailing_second_move -> [ (Second_to, byte at); (Second_from, byte (at + 1)) ]
   | Trailing_operation -> [ (Need, unit); (Operation, byte_after) ]
   | Trailing_window ->
     [ (Width, window at Isa_types.Width);
@@ -124,7 +127,8 @@ let range operand =
     { low = -half; high = half - 1 }
   in
   match operand with
-  | Slot_a | Slot_b | Immediate | Word_index | Index_slot | Operation -> of_bits 8
+  | Slot_a | Slot_b | Immediate | Word_index | Index_slot
+    | Second_to | Second_from | Operation -> of_bits 8
   | Constant | Function | Shape | Descriptor | Need -> of_bits (8 * Isa.trailing_unit_bytes)
   | Delta -> signed (8 * Isa.trailing_unit_bytes)
   | Addend -> signed 8
@@ -159,7 +163,7 @@ let bits_of_value operand { width; _ } value =
   | Width -> value - 1
   | Delta | Addend -> value land ((1 lsl width) - 1)
   | Slot_a | Slot_b | Immediate | Constant | Function | Shape | Descriptor
-  | Need | Word_index | Index_slot | Operation | Displacement ->
+  | Need | Word_index | Index_slot | Second_to | Second_from | Operation | Displacement ->
     value
 
 let value_of_bits operand { width; _ } bits =
@@ -167,7 +171,7 @@ let value_of_bits operand { width; _ } bits =
   | Width -> bits + 1
   | Delta | Addend -> if bits < 1 lsl (width - 1) then bits else bits - (1 lsl width)
   | Slot_a | Slot_b | Immediate | Constant | Function | Shape | Descriptor
-  | Need | Word_index | Index_slot | Operation | Displacement ->
+  | Need | Word_index | Index_slot | Second_to | Second_from | Operation | Displacement ->
     bits
 
 let encode t =

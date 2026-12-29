@@ -130,7 +130,7 @@ class TestIsa < Minitest::Test
 
   def test_table_shape
     m = model
-    assert_equal [*0x00..0x0A, *0x0C..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB4, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
+    assert_equal [*0x00..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB4, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
     assert_equal({ maxstep: 16, poll: 32, turn_size: 512, trailing_unit_bytes: 2, slot_bits: 32,
                    region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, argument_step: 9, origin_words: 3, record_pc_bits: 24, text_shown_bytes: 100, text_kept_bytes: 101,
                    device_argument_slots: 3, device_result_slots: 2, device_units_max: 13,
@@ -141,12 +141,12 @@ class TestIsa < Minitest::Test
     assert_equal %w[ALLOCN BUILD RESERVE], m.rows(:opcode, collection_point: 1).map(&:mnemonic).sort
     assert_equal %w[ALLOC ALLOCN ALLOCR ALLOCRN BUILD MONITOR PUTV PUTZ RECV RECVBY RECVR REPLY RESERVE SEND SENDS SLEEP SPAWN TIMER TRYALLOCRN WATCH], m.rows(:opcode, resumes: 1).map(&:mnemonic).sort
     assert_equal %w[RET TAILCALL TAILCALLC], m.rows(:opcode, pricing: :table_plus_count).map(&:mnemonic).sort
-    assert_equal [0x09, 0x0A, *0x14..0x19, *0x30..0x34, 0x38, 0x39, 0x3A, 0x40, 0x52, 0x65, 0x83, 0x84, *0x88..0x8A, *0x94..0x97, *0xA0..0xA7, *0xAC..0xB3, 0xC9, 0xCC, 0xEB], m.rows(:opcode).select { _1.cost == 2 }.map(&:number).sort
+    assert_equal [0x09, 0x0A, 0x0B, *0x14..0x19, *0x30..0x34, 0x38, 0x39, 0x3A, 0x40, 0x52, 0x65, 0x83, 0x84, *0x88..0x8A, *0x94..0x97, *0xA0..0xA7, *0xAC..0xB3, 0xC9, 0xCC, 0xEB], m.rows(:opcode).select { _1.cost == 2 }.map(&:number).sort
     assert_equal [0x35, 0x36, 0x37, 0x3B, 0x3C, 0x3F, 0x57, 0x67, 0x8B, 0x8C, *0xCD..0xD2, 0xE0, 0xE1, 0xE4, 0xE5], m.rows(:opcode).select { _1.cost == 4 }.map(&:number).sort
     assert_equal [0x56], m.rows(:opcode).select { _1.cost == 8 }.map(&:number).sort
     assert_equal [0x62, 0x63, 0x66], m.rows(:opcode, pricing: :record).select { _1.cost == 9 }.map(&:number).sort
     assert_equal 10, m.rows(:family).count
-    assert_equal [*0..10, *12..15], m.rows(:family_of, family: :bringup).map(&:number).sort
+    assert_equal [*0..15], m.rows(:family_of, family: :bringup).map(&:number).sort
     assert_equal [*0x10..0x1F, *0xC0..0xDF], m.rows(:family_of, family: :integers).map(&:number).sort
     assert_equal [[0x10, 0x1F], [0xC0, 0xDF]],
                  m.rows(:family_range, family: :integers).map { [_1.lo, _1.hi] }.sort
@@ -163,7 +163,7 @@ class TestIsa < Minitest::Test
     forms = m.rows(:opcode).map do |row|
       [[row.a, row.b].count { _1 != :none }, kinds.fetch(row.trailing), m.fetch(:length, mnemonic: row.mnemonic).bytes]
     end
-    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 12, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 22,
+    assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 12, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 23,
                    [2, 3, 6] => 16, [2, 4, 7] => 4 }, forms.tally)
   end
 
@@ -181,7 +181,7 @@ class TestIsa < Minitest::Test
                    message_by: [3, 4, 0, 0], timer_request: [3, 1, 0, 0], watched_device: [1, 1, 0, 0], spawned_class: [1, 3, 0, 0], watched_process: [2, 1, 0, 0], target_out: [0, 4, 0, 0], reply_address: [3, 1, 0, 0], device_values: [1, 1, 0, 0],
                    scope: [5, 5, 0, 0], scope_result: [2, 1, 0, 0] },
                  m.rows(:operand).to_h { [_1.name, [_1.reads, _1.writes, _1.immediate, _1.counted]] })
-    assert_equal({ none: 0, k: 2, s: 2, fn: 2, shape: 2, field: 3, window: 2, indexed: 3, descriptor: 2, operation: 3, field_addend: 4, indexed_addend: 4, byte_at: 2 }, m.rows(:trailing).to_h { [_1.name, _1.bytes] })
+    assert_equal({ none: 0, k: 2, s: 2, fn: 2, shape: 2, field: 3, window: 2, indexed: 3, descriptor: 2, operation: 3, field_addend: 4, indexed_addend: 4, byte_at: 2, second_move: 2 }, m.rows(:trailing).to_h { [_1.name, _1.bytes] })
     ldw = m.fetch(:opcode, mnemonic: "LDW")
     assert_equal [0x40, :window, :window_out, :base, :table], [ldw.number, ldw.trailing, ldw.a, ldw.b, ldw.pricing]
     # The window unit: the width less one in 6 bits, so 1 to 64, and the
@@ -1243,6 +1243,24 @@ class TestIsa < Minitest::Test
     price = ->(mnemonic) { m.fetch(:opcode, mnemonic:).cost }
     assert_equal price["LDEB"], price["LDEH"]
     assert_equal price["LDW"], price["LDBY"]
+  end
+
+  # Two moves in one step: the second reads what the first wrote and stays
+  # where both write one slot, each of the four slots lies in the frame, and
+  # the price is that of the two moves.
+  def test_two_moves
+    m = model("two_moves")
+    assert_equal [], refusals(m, :two_moves)
+    assert_equal [], verifier_breaches(m, :two_moves)
+    assert_equal [:halted, [2, 2, 1, 1, 2, 1]], [ending(m, :two_moves)[2], last_slots(m, :two_moves)]
+    %i[first_to first_from second_to second_from].each do |slot|
+      assert_refused(sample(:"two_moves_#{slot}_past_frame"), :two_moves,
+                     [[0, 1, 12, :slot_out_of_frame]], [0, 12, :slot_out_of_frame])
+    end
+    assert_refused(sample(:two_moves_cut_before_last_slot), :two_moves,
+                   [[0, 1, 27, :truncated_instruction], [0, 2, 27, :runs_off_end]], [0, 27, :truncated_instruction])
+    price = ->(mnemonic) { m.fetch(:opcode, mnemonic:).cost }
+    assert_equal 2 * price["MOV"], price["MOV2"]
   end
 
   # The constant added to a field: a word past the payload, a slot past the

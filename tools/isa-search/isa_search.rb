@@ -19,7 +19,7 @@ module IsaSearch
   ROWS = 20
   # The instructions that a better choice of slots or a better place for a
   # constant removes with no new opcode.
-  PLACING = %w[MOV LI LIH].freeze
+  PLACING = %w[MOV MOV2 LI LIH].freeze
 
   # The counts of one program: its family, its instructions with their
   # starts, all of these together, and the runs of each pattern in its code.

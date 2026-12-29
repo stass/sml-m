@@ -117,29 +117,25 @@ let goldens =
         "  LI r0,1";
         "  LI r3,7";
         "  SPAWN r0,r3,0";
-        "  JEQI r0,0,+39";
-        "  JEQI r0,1,+47";
+        "  JEQI r0,0,+38";
+        "  JEQI r0,1,+45";
         "  LI r0,1";
         "  LI r1,1";
         "  LI r2,0";
-        "  MOV r3,r0";
-        "  MOV r4,r1";
+        "  MOV2 r3,r0,r4,r1";
         "  MOV r5,r2";
-        "  JEQI r3,0,+45";
-        "  JMP +90";
+        "  JEQI r3,0,+43";
+        "  JMP +87";
         "  LI r3,0";
-        "  MOV r4,r1";
-        "  MOV r5,r2";
-        "  JMP -18";
+        "  MOV2 r4,r1,r5,r2";
+        "  JMP -17";
         "  LI r0,1";
         "  LI r1,0";
         "  LI r2,0";
-        "  MOV r3,r0";
-        "  MOV r4,r1";
+        "  MOV2 r3,r0,r4,r1";
         "  MOV r5,r2";
-        "  JMP -42";
-        "  MOV r0,r4";
-        "  MOV r1,r5";
+        "  JMP -40";
+        "  MOV2 r0,r4,r1,r5";
         "  LI r2,1";
         "  SEND r0,r2,0";
         "  JEQI r0,0,+15";
@@ -161,11 +157,9 @@ let goldens =
       [ "ask.0:";
  "  SELF r0";
  "  LI r2,0";
- "  MOV r3,r0";
- "  MOV r4,r1";
+ "  MOV2 r3,r0,r4,r1";
  "  LI r5,1";
- "  MOV r6,r2";
- "  MOV r7,r3";
+ "  MOV2 r6,r2,r7,r3";
  "  MOV r8,r4";
  "  SENDS r5,r6,0  service player";
  "  JEQI r5,0,+31";
@@ -186,22 +180,21 @@ let goldens =
  "  JMP -38";
  "  RECV r0,1";
  "  RET r0,0";
- "  JEQI r1,0,-101";
+ "  JEQI r1,0,-99";
  "  RET r0,0";
  "idle.1:";
  "  RET r0,0";
  "play.2:";
  "  RECV r0,0";
  "  JEQI r0,0,+8";
- "  JMP +36";
- "  MOV r3,r1";
- "  MOV r4,r2";
+ "  JMP +35";
+ "  MOV2 r3,r1,r4,r2";
  "  LI r5,1";
  "  SEND r3,r5,1";
- "  JEQI r3,0,-27";
- "  JEQI r3,1,-32";
- "  JEQI r3,2,-37";
- "  JMP -42";
+ "  JEQI r3,0,-26";
+ "  JEQI r3,1,-31";
+ "  JEQI r3,2,-36";
+ "  JMP -41";
  "  RET r0,0" ];
     golden "timers"
       [ class_ "one" "main" ~mailbox_bytes:1024 ~registrations:3 ]
@@ -268,9 +261,8 @@ let goldens =
  "  XOR r0,r2";
  "  XOR r1,r3";
  "  OR r0,r1";
- "  JEQI r0,0,+38";
- "  MOV r4,r2";
- "  MOV r5,r3";
+ "  JEQI r0,0,+37";
+ "  MOV2 r4,r2,r5,r3";
  "  LI r6,2";
  "  SEND r4,r6,0";
  "  JEQI r4,0,+15";
@@ -623,7 +615,7 @@ let spawn_costs () =
   check "a word" [ "LI" ] (steps "int" "a");
   check "a text of three words" [ "LI" ] (steps "bytes" "a");
   check "a pair in its order" [ "LI" ] (steps "int * int" "a");
-  check "a pair the other way round" [ "LI"; "MOV"; "MOV" ]
+  check "a pair the other way round" [ "LI"; "MOV2" ]
     (steps "int * int" "case a of (x, y) => (y, x)")
 
 (* A monitor is one step, and where the program has no other registration the

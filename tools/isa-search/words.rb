@@ -9,6 +9,7 @@ module IsaSearch
     'LI' => 'load a constant into %{a}',
     'LIH' => 'load a constant into the high half of %{a}',
     'MOV' => 'copy %{b} to %{a}',
+    'MOV2' => 'copy %{b} to %{a}, one after the other',
     'ADD' => 'add %{b} to %{a}, wrapping',
     'SUB' => 'subtract %{b} from %{a}, wrapping',
     'MUL' => 'multiply %{a} by %{b}, wrapping',
