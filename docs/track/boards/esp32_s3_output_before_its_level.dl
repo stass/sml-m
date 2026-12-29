@@ -8,7 +8,7 @@ item(id: :esp32_s3_output_before_its_level, title: "A pad of the ESP32-S3 that i
 
     The T-Deck's start drives two selects high in that way, at a time when no clock of their
     bus moves, so nothing follows from it there. No table of the chip's has an output for
-    programs yet. Before the first one, the radio's select or its reset (plan T1.5): in
+    programs yet. Before the first one, the radio's select or its reset (plan T1.5a): in
     smlm_zephyr_pin_drive (runtime/ports/zephyr/glue/pins.c) give the level by
     gpio_pin_set_raw before the pin is configured, on this chip alone, with a case of
     zephyr_pins over a driver that sets the level last, which fails without it.

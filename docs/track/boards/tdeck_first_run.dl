@@ -95,6 +95,6 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     A firmware of the T-Deck on a Pro drives pads that are wired otherwise. Nothing checks it:
     the page says which board the file is for.
   """).
-  idea(name: :tdeck_select_pulls_hold, claim: "The ESP32-S3's own pull at the selects of the T-Deck's radio, screen and card keeps each part deaf while another part of the bus is clocked, so the board's file need not drive them; the radio's status read a thousand times with the screen and a card present, each select on a scope, settles it (plan T1.5)", verdict: :untested, evidence: "").
+  idea(name: :tdeck_select_pulls_hold, claim: "The ESP32-S3's own pull at the selects of the T-Deck's radio, screen and card keeps each part deaf while another part of the bus is clocked, so the board's file need not drive them; the radio's status read a thousand times with the screen and a card present, each select on a scope, settles it (plan T1.5b)", verdict: :untested, evidence: "").
   idea(name: :tdeck_reset_drops_the_parts, claim: "A reset of the ESP32-S3 by the port's two lines lets pad 10 go for long enough that the T-Deck's parts lose their supply and start afresh, so that a library could assume a part that was just reset; the supply on a scope across a hundred resets settles it, and design 41 assumes the opposite until then (plan E1.9b)", verdict: :untested, evidence: "").
 }
