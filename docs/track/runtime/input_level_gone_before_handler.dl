@@ -1,0 +1,12 @@
+item(id: :input_level_gone_before_handler, title: "A pulse that is gone before the RP2's handler looks may cost an interrupt for each pulse", severity: :high) {
+  tag(name: :portability).
+  body(text: """
+    Design 13 promises at most one interrupt for each read of an input, however fast its wire.
+    The RP2's handler (runtime/ports/rp2/input.c) takes back the asking of the pins whose level
+    it still finds, and a level is not latched. A pulse that ends between the interrupt's
+    arrival and the handler's look leaves the asking on, so the next one comes again. Found by
+    reading, in the review of design 48; no test shows it yet. Wanted: a case of such pulses
+    that counts entries, and a handler whose entry with nothing found ends an asking. Nordic's
+    pins latch what they sense. Zephyr's glue on the ESP32-S3 is to be read for the same.
+  """).
+}

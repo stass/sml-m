@@ -1,0 +1,12 @@
+item(id: :listening_names, title: "The words of a knob, a remote and a one-wire thermometer", severity: :medium) {
+  body(text: """
+    Design 48. The devices are Knob.encoder, Remote.receiver and Ds18b20.sensor; the calls are
+    Knob.turn, Remote.key and Ds18b20.celsius, each of which waits; a dimmed light is Led.set of
+    a small library, so that no program throws an answer away. The project file says
+    at = "PULSES" for all three, as for a sonar. Weighed: a word of their own for the knob and
+    the remote, as "INPUTS", which is truer of what the board does and one more word to learn;
+    Knob.position, which goes on past the end of a range; and the order knob, remote,
+    thermometer, by how much each reuses of what is there.
+  """).
+  asks(question: "Are these words right: Knob.encoder and Knob.turn, Remote.receiver and Remote.key, Ds18b20.sensor and Ds18b20.celsius, Led.set, and at = PULSES for all three? Recommended: yes.").
+}

@@ -1070,6 +1070,24 @@ The kind `Pulse.line` of design §43: one pulse out and a list of times in, for 
 | W3.10 | After W3.5: the RP2350's recorder, the RP2040's code on that chip's third block, which its boards have, measured by the RP2040's test on a Pico 2 and on an Interstate 75 W with the panel of design §34 at work beside it (tracker `pulse_unmeasured`). Left: the ESP32-S3's once its port has devices (design §33), read first in its maker's manual for what could keep a turn from its end. | runtime | S |
 | W3.11 | After W3.5 and W3.9: Nordic's recorder under Zephyr as design §43 has it, over the PWM unit and the SPI controller that each board's firmware has left, held on a host to the kind's cases over a model of both blocks, with a pad for the clock where the chip needs one, that no contact reaches, checked against each board's schematic. The line's place grows by the samples, and `pulse.h` lets a recorder's turn last its whole time. On each board, alone and beside the radio, W3.9's cases through the kind, by the firmwares of `make zephyr-pulse-boards`. Built. What is left is the Dongle's board and an HC-SR04 by hand (tracker `pulse_recorder_beside_a_radio`). | runtime | M |
 
+### W5 · Listening to a pin
+
+Design §48: a knob, a remote control's receiver and a DS18B20. It runs beside 0.1 and is no part of it. No row that a person sees begins before the owner has answered tracker `listening_names`. None of the parts is in the owner's kit (tracker `listening_parts_to_buy`), and the rows on a board wait for them.
+
+| Item | What | Track | Size |
+|---|---|---|---|
+| W5.1 | Measured first, with no kind over it (tracker `listening_unmeasured`): a firmware that looks at 12 pads each 125 µs, on an RP2040, on a micro:bit V2 beside the radio and on an RP2350 with a panel, with what a look costs, how late one comes and what the radio loses. To the records. Looks, wakes and asking together above 5 % of a chip's processor, or a look later than 150 µs, go back to design §48. | runtime | S |
+| W5.2 | The unit of the looks in portable C over a model of a port: looks from a change to a rest, the bound of entries, also for a pulse that is gone when the handler runs, the clock's times, quiet; each seed caught. | runtime | S |
+| W5.3 | After W5.2: `Pulse.counter`, its declaration, its driver and the generated fake, and the table of `PULSES` for each kind. | both | S |
+| W5.4 | After W5.3: the timer and the pads on the RP2040 and the RP2350, then under Zephyr on Nordic's chips and the ESP32-S3; the board's tables; the counting tests of rest and of a wire that always changes. One commit for each port. | runtime | M |
+| W5.5 | After W5.3: design §37's sentence on calls that wait for a person first; the libraries `knob` and `led`, their page with its first program, an example. By hand on a Pico: a knob turned to a mark and back while the program computes. | both | S |
+| W5.6 | After W5.3: `Pulse.listener`, its frames, its room and `Lost`. | both | S |
+| W5.7 | After W5.6: the library `remote`, its pure function against the sheets' figures, its page and an example. By hand: a real remote, and a thousand codes played by a second board. | both | S |
+| W5.8 | `OneWire.device` over the unit and a scripted recorder: its declaration, its driver, the cases of section 48. After no row of the looks. | both | S |
+| W5.9 | After W5.8: the RP2040's and the RP2350's turn of one wire, whose program is loaded where section 43's stood, over the model that executes it with a sensor's. Section 43's figures measured again behind it. | runtime | M |
+| W5.10 | After W5.9: the library `ds18b20`, its page and an example. By hand: a thousand readings of a real sensor, on wires of a hand and of three meters. | both | S |
+| W5.11 | After W5.8: Nordic's turn of one wire, by the PWM unit's list and samples of a microsecond. The ESP32-S3's comes with that port's recorder. | runtime | M |
+
 ### M10 · Release
 
 M10 repeats on the candidate build what M9d.9 and the board checkpoints already ran.

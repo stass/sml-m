@@ -1,5 +1,10 @@
 item(id: :pulse_left_out, title: "What the kind for timed pulses does not carry", severity: :low) {
   body(text: """
+    Design 48 carries the first two, a remote control's receiver and one wire, and a knob;
+    what follows on them is the work that it rests on. It gives the receiver no recorder of
+    its own, and one wire no list of times: a bit is looked at when the sheet says, so the
+    second and the third idea below decide nothing any more. The rest still waits.
+
     Design 43, "What it does not carry". The kind sends one pulse and records what follows
     it for at most 65,535 us. Each of these waits for a part and a person who want it; none
     has a library, an example or a promise.
@@ -34,7 +39,7 @@ item(id: :pulse_left_out, title: "What the kind for timed pulses does not carry"
     Also left out: a carrier, for a remote control's LED, which rests off and is driven in
     bursts of 38 kHz; a pin that is driven and rests low, the data input of a 433 MHz
     sender; two pins listened to at once, the clock and the data of a PS/2 keyboard;
-    counting that never ends, a knob's two contacts or a wheel's pulses, a kind of its own;
+    counting a motor's or a wheel's thousands of pulses, by a chip's own counter;
     a pin that is driven high and then listened to, a sonar with one pin; a DS18B20 that is
     fed through its data line, and several on one wire; and a key of the line for a room of
     another size than the kind's 84 times, which costs a sonar 164 bytes that it does not

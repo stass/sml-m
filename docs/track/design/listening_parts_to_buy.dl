@@ -1,0 +1,10 @@
+item(id: :listening_parts_to_buy, title: "No knob, remote or one-wire thermometer is at hand", severity: :low) {
+  body(text: """
+    The owner's kit, 52Pi's KR-0006, has none of the three by its maker's list: its knob is a
+    potentiometer and its joystick two, both read as voltages. To try design 48: a rotary
+    encoder module (KY-040 or a PEC11R), a receiver of 38 kHz for 3.3 V with a small remote of
+    the NEC form, and a DS18B20 in a steel sleeve with a resistor of 4.7 kOhm. Without them the
+    rows W5.5, W5.7 and W5.10 end at their tests on a host.
+  """).
+  asks(question: "Will you buy a rotary encoder, an infrared receiver with its remote, and a DS18B20 with a resistor of 4.7 kOhm? Recommended: yes, all three, before row W5.5.").
+}

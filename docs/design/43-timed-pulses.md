@@ -8,7 +8,7 @@
 - **A turn lasts at most 65,535 µs at the pad, the longest that a time can state**, and ends sooner, where the recorder can count its times, when the reply has those asked for. The recorder counts, whatever the wire does. The longest pulse is 65,531 µs, since a recorder may play one 4 µs longer. So the kind has what SPI has: no deadline, no abort, the end policy `finish`, and one check for a turn that does not end.
 - **A line's pad is pulled low or let go, never driven high, and listened to throughout.** A part with a trigger input names a second pad, which is driven high for the pulse. The project file states what is wired: the recorder `PULSES`, the pad `line`, and `trigger` where the part has one.
 - **A line's room is 84 times of two bytes, reserved with the program that names the line.** A program without a line pays no byte of its arena.
-- **A part is a library in the language.** A part that speaks unasked, as a remote control's receiver, and one that needs many pulses in one turn, as a DS18B20 on one wire, are other shapes, which this section does not carry.
+- **A part is a library in the language.** A part that speaks unasked, as a remote control's receiver, and one that needs many pulses in one turn, as a DS18B20 on one wire, are other shapes, which section 48 carries.
 
 ## Context and requirements
 
@@ -189,9 +189,9 @@ The kind's fake is the generated one (section 13, "Declarations"), which a test 
 
 Each waits for a part and a person who want it, with the least that would carry it as an untested idea (tracker `pulse_left_out`).
 
-- **A part that speaks unasked,** as a remote control's receiver. A code of the NEC form lasts 67.5 ms and repeats in slots of 108 ms [U7] [U8], longer than a turn; it begins when a person presses a key, and a line is deaf between two turns and while another line has the recorder. It needs listening without end, with what was heard kept over several turns.
-- **Many pulses in one turn,** as the slots of one wire, where a DS18B20 wants a pulse for every bit and answers within 15 µs of each [U9]. It needs a list of times out, finer figures than this kind owes, and an answer to when a 0 is sampled, which the sheet does not settle for a recorder of stretches.
-- **Also:** a carrier, as a remote control's LED; a pad that is driven and rests low, as a 433 MHz sender's input; two pads listened to at once, as a PS/2 keyboard's; counting that never ends, as a knob's contacts; a pad that is driven high and then listened to, as a sonar's with one pin; and a room of another size.
+- **A part that speaks unasked,** as a remote control's receiver. A code of the NEC form lasts 67.5 ms and repeats in slots of 108 ms [U7] [U8], longer than a turn; it begins when a person presses a key, and a line is deaf between two turns and while another line has the recorder. It needs listening without end, as a knob does: section 48.
+- **Many pulses in one turn,** as the slots of one wire, where a DS18B20 wants a pulse for every bit and answers within 15 µs of each [U9]. It is a kind of its own on this section's recorder, whose turns it shares: section 48.
+- **Also:** a carrier, as a remote control's LED; a pad that is driven and rests low, as a 433 MHz sender's input; two pads listened to at once, as a PS/2 keyboard's; a pad that is driven high and then listened to, as a sonar's with one pin; and a room of another size.
 
 ## Invariants
 
@@ -259,6 +259,6 @@ Each case is paired with a seeded fault that it must catch.
 
 **Open:**
 
-- **The RP2040's recorder is not measured beside SPI** (tracker `pulse_unmeasured`), nor is its quiet on a board. Its program takes 22 of its block's 32 places.
+- **The RP2040's recorder is not measured beside SPI** (tracker `pulse_unmeasured`), nor is its quiet on a board. Its program takes 30 of its block's 32 places.
 - **Nordic's recorder is not measured everywhere** (tracker `pulse_recorder_beside_a_radio`): on the nRF52840, on the nRF54L15 in a connection, beside an SPI bus or a serial line at work, and with a real sensor on any of them.
 - **Three facts rest on less than a maker's own sheet** (tracker `pulse_parts_unverified`): an HC-SR04's echo when no sound returns, the tenths in a DHT11's fourth byte, and which edition's start and range a DHT11 on sale keeps. No real sensor has answered either library.
