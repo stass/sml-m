@@ -14,5 +14,5 @@ fun run (button, led, state, lit) =
     run (button, led, state, lit)
   end
 
-fun main ({button : Pin.input, led : ColorLed.strip}, _) =
+fun main {button : Pin.input, led : ColorLed.strip} =
   run (button, led, Button.released, false)

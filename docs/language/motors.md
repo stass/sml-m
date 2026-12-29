@@ -103,7 +103,7 @@ back = { at = "D4", end = "low" }
 
 ```sml
 (* Ahead at half its power for two seconds, back for two, and out. *)
-fun main ({forward : Pwm.output, back : Pwm.output}, _) =
+fun main {forward : Pwm.output, back : Pwm.output} =
   let val wheel = {forward = forward, back = back} in
     Motor.set (wheel, 50);
     Process.sleep (Time.fromSeconds 2);

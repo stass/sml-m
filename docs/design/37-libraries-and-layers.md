@@ -212,7 +212,7 @@ fun follow (knob, servo) =
   ; Process.sleep (Time.fromMilliseconds 20)
   ; follow (knob, servo) )
 
-fun main ({knob : Analog.input, servo : Pwm.output}, _) = follow (knob, servo)
+fun main {knob : Analog.input, servo : Pwm.output} = follow (knob, servo)
 ```
 
 Arduino's own example [F1], without its comments:
@@ -256,7 +256,7 @@ fun run (button, lamp, state, lit) =
     run (button, lamp, state, lit)
   end
 
-fun main ({button : Pin.input, lamp : Pin.output}, _) =
+fun main {button : Pin.input, lamp : Pin.output} =
   run (button, lamp, Button.released, false)
 ```
 
@@ -282,8 +282,8 @@ fun run (eye, robot) =
   ; Process.sleep (Time.fromMilliseconds 50)
   ; run (eye, robot) )
 
-fun main ({eye : Pin.input, left_forward : Pwm.output, left_back : Pwm.output,
-           right_forward : Pwm.output, right_back : Pwm.output}, _) =
+fun main {eye : Pin.input, left_forward : Pwm.output, left_back : Pwm.output,
+          right_forward : Pwm.output, right_back : Pwm.output} =
   run (eye, {left = {forward = left_forward, back = left_back},
              right = {forward = right_forward, back = right_back}})
 ```
@@ -317,7 +317,7 @@ strip = { at = "D5", pixels = 8 }
    front and back.  A strip that is red says that the sensor does not answer. *)
 fun shade tilt = Int.min (255, abs tilt * 255 div Mpu6050.g)
 
-fun main ({imu : I2c.device, strip : ColorLed.strip}, _) =
+fun main {imu : I2c.device, strip : ColorLed.strip} =
   let
     (* Asks for the sensor once a second until it is there. *)
     fun find () =
@@ -387,7 +387,7 @@ fun prime (n, d) = d * d > n orelse (n mod d <> 0 andalso prime (n, d + 1))
 fun count (n, found) =
   count (if n = 1000000 then (2, 0) else (n + 1, if prime (n, 2) then found + 1 else found))
 
-fun main ((), _) =
+fun main () =
   ( ignore (Grid.scroll (Services.screen, "HELLO!"))
   ; case Grid.show (Services.screen, heart) of
       Ok () => count (2, 0)

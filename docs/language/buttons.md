@@ -84,7 +84,7 @@ fun run (button, lamp, state, lit) =
     run (button, lamp, state, lit)
   end
 
-fun main ({button : Pin.input, lamp : Pin.output}, _) =
+fun main {button : Pin.input, lamp : Pin.output} =
   run (button, lamp, Button.released, false)
 ```
 

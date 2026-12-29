@@ -45,7 +45,7 @@ fun run sonar =
   ; Process.sleep (Time.fromMilliseconds 500)
   ; run sonar )
 
-fun main ({sonar : Pulse.line}, _) = run sonar
+fun main {sonar : Pulse.line} = run sonar
 ```
 
 ```sml
@@ -59,7 +59,7 @@ fun run climate =
     | Err Dht22.Unexpected => Log.line "the reading did not check"
   ; run climate )
 
-fun main ({climate : Pulse.line}, _) = run climate
+fun main {climate : Pulse.line} = run climate
 ```
 
 A library is written over the kind's two operations. `Hcsr04` asks for a pulse of 10 µs and two times back, `Pulse.exchange (sonar, 10, 2)`, and then calls `Pulse.answer (sonar, distance)` with its pure function over the reply's bytes.

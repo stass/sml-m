@@ -65,7 +65,7 @@ fun blink led =
    Process.sleep (Time.fromMilliseconds 250);
    blink led)
 
-fun main ({led : Pin.output}, _) = blink led
+fun main {led : Pin.output} = blink led
 ```
 
 ```toml
@@ -359,7 +359,7 @@ fun hub (here, inbox) =
 
 fun main ((), inbox) = hub ([], inbox)
 
-fun things ((), _) =
+fun things () =
   (Service.send (Services.main, Joined 1);
    Service.send (Services.main, Value (1, 5));
    Service.send (Services.main, Joined 2);

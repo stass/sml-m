@@ -2,7 +2,7 @@
    front and back.  A strip that is red says that the sensor does not answer. *)
 fun shade tilt = Int.min (255, abs tilt * 255 div Mpu6050.g)
 
-fun main ({imu : I2c.device, strip : ColorLed.strip}, _) =
+fun main {imu : I2c.device, strip : ColorLed.strip} =
   let
     (* Asks for the sensor once a second until it is there. *)
     fun find () =

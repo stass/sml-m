@@ -10,6 +10,5 @@ fun blink led =
    Process.sleep (Time.fromMilliseconds 250);
    blink led)
 
-(* The program starts here.  It is given the LED, and a mailbox for messages from
-   other programs, which it does not use: that is what _ says. *)
-fun main ({led : Pin.output}, _) = blink led
+(* The program starts here, with the LED that the other file names. *)
+fun main {led : Pin.output} = blink led

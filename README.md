@@ -209,7 +209,7 @@ fun blink led =
    Process.sleep (Time.fromMilliseconds 250);
    blink led)
 
-fun main ({led : Pin.output}, _) = blink led
+fun main {led : Pin.output} = blink led
 ```
 
 The program asks for an output pin and calls it `led`. The project file says

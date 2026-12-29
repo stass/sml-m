@@ -8,4 +8,4 @@ fun run climate =
     | Err Dht22.Unexpected => Log.line "the reading did not check"
   ; run climate )
 
-fun main ({climate : Pulse.line}, _) = run climate
+fun main {climate : Pulse.line} = run climate

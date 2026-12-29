@@ -21,7 +21,7 @@ A tune is a list of notes. Each is a pitch and a length in thousandths of a seco
 val tune = [(330, 400), (262, 400), (294, 400), (196, 800), (0, 200),
             (262, 400), (294, 400), (330, 400), (262, 800)]
 
-fun main ({speaker : Pwm.output}, _) = Tone.melody (speaker, tune)
+fun main {speaker : Pwm.output} = Tone.melody (speaker, tune)
 ```
 
 This is [`examples/tune`](../../examples/tune/tune.sml), the chime of a clock at half past.

@@ -23,7 +23,7 @@ fun run sonar =
   ; Process.sleep (Time.fromMilliseconds 500)
   ; run sonar )
 
-fun main ({sonar : Pulse.line}, _) = run sonar
+fun main {sonar : Pulse.line} = run sonar
 ```
 
 The project file names the library, the pin for `Echo` (`line`) and the one for `Trig`:

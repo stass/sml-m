@@ -8,4 +8,4 @@ fun follow (knob, servo) =
   ; Process.sleep (Time.fromMilliseconds 20)
   ; follow (knob, servo) )
 
-fun main ({knob : Analog.input, servo : Pwm.output}, _) = follow (knob, servo)
+fun main {knob : Analog.input, servo : Pwm.output} = follow (knob, servo)

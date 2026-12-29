@@ -9,7 +9,7 @@ let program ~set ~wait ~again =
     \   Process.%s\n\
     \   Pin.set (led, false);\n\
     \   %s\n\n\
-     fun main ({led : Pin.output}, _) = blink led\n"
+     fun main {led : Pin.output} = blink led\n"
     set wait again
 
 let slip ?(set = "set (led, true)") ?(wait = "sleep (Time.fromMilliseconds 250);")
@@ -235,16 +235,16 @@ let braces_and_comments =
       unexpected "2:3" "a qualified identifier" ^ "; " ^ block );
     ( "a function's body as a block, which is read as a pattern", "fun main(x) { return x; }\n",
       unexpected "1:22" "an identifier" );
-    ("a wrong separator in a pattern", "fun main ({led; button}, _) = ()\n",
-      unexpected "1:15" "`;`");
+    ("a wrong separator in a pattern", "fun main {led; button} = ()\n",
+      unexpected "1:14" "`;`");
     ("a brace left out of a pattern", "fun main ({led) = (Pin.set led; ())\n",
       unexpected "1:15" "`)`" ^ ": a `}` is missing, for the `{` at 1:11 is still open");
     ("a reserved word for a field's name", "val p = {in = 2, out = 3}\n",
       unexpected "1:10" "`in`");
     ("a field as another language writes it", "val x = {a: 1}\n",
       unexpected "1:11" "`:`" ^ "; " ^ block);
-    ( "a colon left out of a pattern", "fun main ({led Pin.output}, _) = ()\n",
-      unexpected "1:16" "a qualified identifier" );
+    ( "a colon left out of a pattern", "fun main {led Pin.output} = ()\n",
+      unexpected "1:15" "a qualified identifier" );
     ("a colon left out of a type", "type t = {a int; b int}\n", unexpected "1:13" "an identifier");
     ( "a colon left out of a type behind a value", "val x = 1 : {a int}\n",
       unexpected "1:16" "an identifier" );

@@ -79,4 +79,4 @@ fun share left =
    ignore (60 div left);
    share (left - 1))
 
-fun careless ((), _) = share 3
+fun careless () = share 3

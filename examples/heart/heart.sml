@@ -12,7 +12,7 @@ fun prime (n, d) = d * d > n orelse (n mod d <> 0 andalso prime (n, d + 1))
 fun count (n, found) =
   count (if n = 1000000 then (2, 0) else (n + 1, if prime (n, 2) then found + 1 else found))
 
-fun main ((), _) =
+fun main () =
   ( ignore (Grid.scroll (Services.screen, "HELLO!"))
   ; case Grid.show (Services.screen, heart) of
       Ok () => count (2, 0)

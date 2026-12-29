@@ -525,7 +525,7 @@ end
 desk.holds("melody", &plays_beside)
 desk.caught("the tune in the process of the button", "melody",
             project: { "\n[[process]]\nentry = \"music\"\n" => "" },
-            program: { "lamp : Pin.output}, _) =\n" => "lamp : Pin.output, speaker : Pwm.output}, _) =\n  play speaker before\n" },
+            program: { "lamp : Pin.output} =\n" => "lamp : Pin.output, speaker : Pwm.output} =\n  play speaker before\n" },
             &plays_beside)
 
 # The rows that a screen of 25 LEDs lights, each as its five LEDs and the time that it
@@ -598,8 +598,7 @@ desk.caught("a picture laid over the one before", "heart", program: two, pace: 1
 
 # Pictures by turns, as fast as the ring takes them: some 200 lines for a row.
 long = { pace: 1, lines: 30_000 }
-stream = { "Ok () => count (2, 0)\n    | Err _ => ()" => "_ => (ignore (Grid.show (Services.screen, hole)); main ((), inbox))",
-           "main ((), _)" => "main ((), inbox)", **still, **hole }
+stream = { "Ok () => count (2, 0)\n    | Err _ => ()" => "_ => (ignore (Grid.show (Services.screen, hole)); main ())", **still, **hole }
 by_turns = shows.call(HEART, HOLE, most: 8)
 desk.holds("heart", program: stream, **long, &by_turns)
 { "a row that a picture ends" => { "SOME picture => latest (inbox, picture, until)" => "SOME picture => picture" },

@@ -9,7 +9,7 @@ fun blink led =
    Process.sleep (Time.fromMilliseconds 250);
    blink led)
 
-fun main ({led : Pin.output}, _) =
+fun main {led : Pin.output} =
   blink led
 
 (* Counts 3, 2, 1, 0 and divides by each.  Nobody can divide by 0, so the
@@ -21,5 +21,5 @@ fun share left =
 
 (* A process that is started again starts here, with nothing of what it knew:
    it counts from 3 once more. *)
-fun careless ((), _) =
+fun careless () =
   share 3

@@ -186,7 +186,7 @@ Some of them need a word more:
   it at 9:4 is read as its argument: a `;` is probably missing after it, or, between `let` and
   `in`, `val _ =` before what follows``: put a `;` at the end of line 8. The rest is for
   programs with `let` in them.
-- ``blink.sml:15:1: syntax error: `fun` is not expected here: a `)` is missing, for the `(` at
+- ``blink.sml:14:1: syntax error: `fun` is not expected here: a `)` is missing, for the `(` at
   7:3 is still open``: the `)` belongs somewhere between these two places. Here it is the last
   one of line 11.
 - Another `type mismatch`, or a `cyclic type`, that is long and makes no sense: look for a

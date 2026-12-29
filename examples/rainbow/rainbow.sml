@@ -6,4 +6,4 @@ fun run (strip, step) =
   ; Process.sleep (Time.fromMilliseconds 20)
   ; run (strip, (step + 1) mod 256) )
 
-fun main ({strip : ColorLed.strip}, _) = run (strip, 0)
+fun main {strip : ColorLed.strip} = run (strip, 0)

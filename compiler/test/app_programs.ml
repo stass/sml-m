@@ -1842,7 +1842,7 @@ let of_note note =
 let walked =
   [
     program "A process for each thing that is here"
-      [ class_ "main" "main" ~registrations:4 ~ring:512; class_ "things" "things";
+      [ class_ "main" "main" ~registrations:4 ~ring:512; class_ "things" "things" ~mailbox:false;
         spawned "session" ~slots:4 ]
       ~shows:
         [ "process 0.0 starts process 2.0 of class session"; "process 2.0 returns";

@@ -19,7 +19,7 @@ require "tmpdir"
 # not run.  Prints a line for each failure and exits 1 if there was any.
 class CheckUnpacked
   SUM = "fun sum (0, total) = total\n  | sum (n, total) = sum (n - 1, total + n)\n\n" \
-        "fun main ((), _) = if sum (100, 0) = %d then () else General.unreachable ()\n"
+        "fun main () = if sum (100, 0) = %d then () else General.unreachable ()\n"
   NO_BOARD = "No board found. "
 
   def initialize(archive, work, *firmware)

@@ -37,7 +37,7 @@ fun candle ({led : ColorLed.strip}, inbox) =
 
 fun count n = count (if n = 1000 then 0 else n + 1)
 
-fun busy ((), _) = count 0
+fun busy () = count 0
 
 
 (* This process divides by zero after ten seconds.  That ends it, and it alone.
