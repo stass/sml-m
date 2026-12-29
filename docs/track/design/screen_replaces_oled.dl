@@ -4,7 +4,7 @@ item(id: :screen_replaces_oled, title: "Whether the library screen replaces the 
     Design 44, "Alternatives considered". oled has start, text and clear and a font of its own,
     for one chip (plan row L1.12; its names wait in oled_names). Design 44's first version does
     the same on that chip and more: a line of text is Screen.show of Screen.text.
-    A: oled goes with plan row L2.2: its directory, its rows of design 37's table, its example
+    A: oled goes with plan row L2.2c: its directory, its rows of design 37's table, its example
     and its page, which are rewritten for screen. One way to write a line, one font family.
     B: oled stays beside screen for programs of text alone. Two libraries for one chip, two
     fonts, and a program that grows a bar is rewritten.
