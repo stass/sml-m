@@ -15,9 +15,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fake_spim.h"
 #include "smlm_zephyr.h"
 #include "spi_bus.h"
-#include "spim_model.h"
+#include "spi_model.h"
 #include "test_beacon.h"
 #include "test_spi_pad.h"
 
@@ -60,7 +61,7 @@ main(int argc, char *argv[])
 	(void)argv;
 	wire.ready = smlm_zephyr_spi_ready;
 	memset(wire.answers, 0xff, sizeof(wire.answers));
-	spim_model_reset(&wire, selects);
-	spim_model_runs(argc > 1);
+	spi_model_reset(&wire, selects);
+	spi_model_runs(argc > 1);
 	smlm_zephyr_main();
 }

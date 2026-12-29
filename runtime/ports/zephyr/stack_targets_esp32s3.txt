@@ -9,5 +9,6 @@ thread_foreach_helper$constprop$0: see_thread see_stack
 configure_pin: gpio_esp32_config
 configure_interrupt: gpio_esp32_pin_interrupt_configure
 smlm_zephyr_pin_high: gpio_esp32_port_get_raw
+smlm_zephyr_pin_drive: gpio_esp32_port_set_bits_raw gpio_esp32_port_clear_bits_raw
 # What the test of the wakes does when the source fires, in a handler.
 source_expired: post

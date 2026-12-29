@@ -70,6 +70,7 @@ int	gpio_pin_configure(const struct device *port, uint8_t pin,
 int	gpio_pin_interrupt_configure(const struct device *port, uint8_t pin,
 	    gpio_flags_t flags);
 int	gpio_pin_get_raw(const struct device *port, uint8_t pin);
+int	gpio_pin_set_raw(const struct device *port, uint8_t pin, int level);
 int	gpio_add_callback(const struct device *port,
 	    struct gpio_callback *callback);
 

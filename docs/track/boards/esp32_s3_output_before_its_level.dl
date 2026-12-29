@@ -13,4 +13,9 @@ item(id: :esp32_s3_output_before_its_level, title: "A pad of the ESP32-S3 that i
     gpio_pin_set_raw before the pin is configured, on this chip alone, with a case of
     zephyr_pins over a driver that sets the level last, which fails without it.
   """).
+  closed(as: :done, note: """
+    smlm_zephyr_pin_drive sets the level before the pad is configured, on this chip alone.
+    zephyr_pins_esp32s3 plays a driver that turns the output on first, and fails without it
+    (zephyr_pins_seed_level_behind).
+  """).
 }

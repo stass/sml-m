@@ -35,6 +35,7 @@ typedef struct pin {
 	bool		output;
 	bool		out;
 	bool		strong;
+	bool		wrong;		/* it was an output before it had its level */
 	gpio_flags_t	pull;
 	gpio_flags_t	asked;
 	bool		world;
@@ -139,6 +140,11 @@ gpio_pin_configure(const struct device *port, uint8_t place, gpio_flags_t flags)
 
 	if (flags == GPIO_DISCONNECTED && !pin->had)
 		return (0);
+#ifdef CONFIG_SOC_ESP32S3
+	/* That chip's driver turns the output on and sets the level behind that. */
+	if ((flags & GPIO_OUTPUT) != 0 && !pin->output)
+		pin->wrong = pin->out != ((flags & GPIO_OUTPUT_INIT_HIGH) != 0);
+#endif
 	if ((flags & (GPIO_OUTPUT_INIT_HIGH | GPIO_OUTPUT_INIT_LOW)) != 0)
 		pin->out = (flags & GPIO_OUTPUT_INIT_HIGH) != 0;
 	pin->had = flags != GPIO_DISCONNECTED;
@@ -170,6 +176,13 @@ gpio_pin_get_raw(const struct device *port, uint8_t place)
 
 	CHECK(pin->input);
 	return (level_of(pin));
+}
+
+int
+gpio_pin_set_raw(const struct device *port, uint8_t place, int level)
+{
+	pins[port->number][place].out = level != 0;
+	return (0);
 }
 
 int
@@ -217,6 +230,20 @@ test_output(void)
 	CHECK(at(2 * 32 + 8)->output && !at(2 * 32 + 8)->strong);
 	smlm_zephyr_pin_release(1 * 32 + 9);
 	smlm_zephyr_pin_release(2 * 32 + 8);
+}
+
+/* A pad that becomes an output has its level from the first moment on. */
+static void
+test_level_first(void)
+{
+	for (uint32_t i = 0; i < 2; i++) {
+		pin_t *const pin = at(1 * 32 + 9);
+
+		*pin = (pin_t){ .out = i == 0 };
+		smlm_zephyr_pin_drive(1 * 32 + 9, i != 0);
+		CHECK(pin->output && !pin->wrong && pin->out == (i != 0));
+		smlm_zephyr_pin_release(1 * 32 + 9);
+	}
 }
 
 static bool
@@ -311,6 +338,7 @@ main(void)
 {
 	CHECK(smlm_fake_init() == 0);
 	test_output();
+	test_level_first();
 	test_input();
 	test_untold();
 	test_others();

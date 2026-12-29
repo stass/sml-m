@@ -123,6 +123,14 @@ smlm_zephyr_pin_release(uint32_t pin)
 void
 smlm_zephyr_pin_drive(uint32_t pin, bool high)
 {
+#if defined(CONFIG_SOC_ESP32S3) && !defined(SMLM_ZEPHYR_SEED_LEVEL_BEHIND)
+	/*
+	 * This chip's driver turns the output on and sets the level behind that.  Left out by
+	 * a seeded fault, a pad that is driven high is low for a moment first.
+	 */
+	if (gpio_pin_set_raw(ports[pin / PINS_A_PORT], pin % PINS_A_PORT, high) != 0)
+		k_panic();
+#endif
 	configure_pin(pin, GPIO_INPUT | strength(pin) |
 	    (high ? GPIO_OUTPUT_HIGH : GPIO_OUTPUT_LOW));
 }

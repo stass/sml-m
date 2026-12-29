@@ -5,8 +5,8 @@
  */
 
 /*
- * The SPI bus of a board, from the entry in its table to Nordic's controller, over a model
- * of that (spim_model.h): the cases of every driver of an Spi.device; the clock of every
+ * The SPI bus of a board, from the entry in its table to its chip's controller, over a
+ * model of that (spi_model.h): the cases of every driver of an Spi.device; the clock of every
  * line; the interrupts of an exchange; a transfer that ends short; the pads; a select that
  * the board cannot drive at once; and a turn that does not end.
  */
@@ -21,7 +21,7 @@
 #include "smlm_zephyr.h"
 #include "spi_bus.h"
 #include "spi_cases.h"
-#include "spim_model.h"
+#include "spi_model.h"
 #include "unit.h"
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
@@ -65,23 +65,12 @@ room_of(uint32_t part)
 	return (places[part].bytes + sizeof(smlm_spi_part_t));
 }
 
-/* The fastest clock that the controller makes and that is not above rate. */
-static uint32_t
-best_clock(uint32_t rate)
-{
-	uint32_t divisor = 2;
-
-	while (16000000 > (uint64_t)rate * divisor)
-		divisor += NRF_SPIM_HAS_FREQUENCY ? divisor : 2;
-	return (16000000 / divisor);
-}
-
 /* ----------------------------------------------------- the bus, as a case plays it */
 
 static bool
 at_work(void)
 {
-	return (spim_model_told().busy);
+	return (spi_model_told().busy);
 }
 
 /* The bytes that the exchange on the wire has still to clock. */
@@ -103,9 +92,9 @@ clock_bytes(uint32_t count)
 	uint32_t moved = 0;
 
 	while (moved < count && left() > 0) {
-		if (spim_model_byte())
+		if (spi_model_byte())
 			moved++;
-		else if (!spim_model_interrupt())
+		else if (!spi_model_interrupt())
 			break;
 	}
 	return (moved);
@@ -115,18 +104,18 @@ static void
 finish(void)
 {
 	(void)clock_bytes(UINT32_MAX);
-	(void)spim_model_interrupt();
+	(void)spi_model_interrupt();
 }
 
 /* The transfer that is on the wire, or that the handler starts, ends short. */
 static void
 fail(void)
 {
-	if (!spim_model_cut()) {
-		(void)spim_model_interrupt();
-		(void)spim_model_cut();
+	if (!spi_model_cut()) {
+		(void)spi_model_interrupt();
+		(void)spi_model_cut();
 	}
-	(void)spim_model_interrupt();
+	(void)spi_model_interrupt();
 }
 
 static void
@@ -149,14 +138,14 @@ renew(void)
 	for (uint32_t i = 0; i < SPI_PARTS && at_work(); i++)
 		finish();
 	memset(&wire, 0, sizeof(wire));
-	spim_model_reset(&wire, pads);
+	spi_model_reset(&wire, pads);
 	wire.select_time = SELECT_TIME;
 	wire.ready = smlm_zephyr_spi_ready;
 	memset(places, 0, sizeof(places));
 	memset(smlm_zephyr_spi_ready, 0, sizeof(smlm_zephyr_spi_ready));
 	smlm_zephyr_spi_unit.first = NULL;
 	for (uint32_t i = 0; i < SPI_PARTS; i++) {
-		wire.rates[i] = best_clock(lines[i].rate < SMLM_ZEPHYR_SPI_FASTEST ?
+		wire.rates[i] = spi_model_clock(lines[i].rate < SMLM_ZEPHYR_SPI_FASTEST ?
 		    lines[i].rate : SMLM_ZEPHYR_SPI_FASTEST);
 		wire.modes[i] = lines[i].mode;
 		configure(i);
@@ -252,7 +241,7 @@ test_clocks(smlm_unit_t *unit)
 			/* The first bit is a one, and a zero goes out for the reply. */
 			SMLM_CHECK_EQ(unit, wire.last.sent[0], 0xff);
 			SMLM_CHECK_EQ(unit, wire.last.sent[2], 0);
-			SMLM_CHECK_EQ(unit, spim_model_told().latency, 0);
+			SMLM_CHECK_EQ(unit, spi_model_told().latency, 0);
 		}
 		lines = lines_of_cases;
 	}
@@ -274,13 +263,13 @@ test_interrupts(smlm_unit_t *unit)
 		SMLM_CHECK(unit, !smlm_zephyr_spi_quiet());
 		SMLM_CHECK(unit, complete(0));
 		SMLM_CHECK(unit, !at_work() && smlm_zephyr_spi_quiet());
-		SMLM_CHECK_EQ(unit, spim_model_told().interrupts, counts[i].interrupts);
+		SMLM_CHECK_EQ(unit, spi_model_told().interrupts, counts[i].interrupts);
 	}
 	/* The transfer is of the room itself. */
 	SMLM_CHECK(unit, begin(1, 1, 0) && complete(1));
-	SMLM_CHECK(unit, spim_model_told().sent_from == room_of(1));
+	SMLM_CHECK(unit, spi_model_told().sent_from == room_of(1));
 	SMLM_CHECK(unit, begin(0, 0, 1) && complete(0));
-	SMLM_CHECK(unit, spim_model_told().received_into == room_of(0));
+	SMLM_CHECK(unit, spi_model_told().received_into == room_of(0));
 }
 
 /*
@@ -310,9 +299,9 @@ test_pads(smlm_unit_t *unit)
 {
 	renew();
 	SMLM_CHECK(unit, begin(0, 0, 0) && complete(0));
-	SMLM_CHECK(unit, !spim_model_told().claimed);
+	SMLM_CHECK(unit, !spi_model_told().claimed);
 	SMLM_CHECK(unit, begin(0, 1, 0) && complete(0));
-	SMLM_CHECK(unit, spim_model_told().claimed);
+	SMLM_CHECK(unit, spi_model_told().claimed);
 }
 
 /* A part's select, as the check of the bus's unit is handed it. */
@@ -349,18 +338,18 @@ test_turn_stands(smlm_unit_t *unit)
 	renew();
 	SMLM_CHECK(unit, !smlm_zephyr_spi_stands());
 	SMLM_CHECK(unit, begin(0, 1, 1));
-	spim_model_pass(999900000);
+	spi_model_pass(999900000);
 	SMLM_CHECK(unit, !smlm_zephyr_spi_stands());
 	SMLM_CHECK(unit, complete(0));
-	spim_model_pass(2000000000);
+	spi_model_pass(2000000000);
 	SMLM_CHECK(unit, !smlm_zephyr_spi_stands());
 	/* The turn's age is its own, and none of the time that it waited. */
 	SMLM_CHECK(unit, begin(0, 1, 1) && begin(1, 1, 1));
-	spim_model_pass(900000000);
+	spi_model_pass(900000000);
 	finish();
-	spim_model_pass(900000000);
+	spi_model_pass(900000000);
 	SMLM_CHECK(unit, !smlm_zephyr_spi_stands());
-	spim_model_pass(200000000);
+	spi_model_pass(200000000);
 	SMLM_CHECK(unit, smlm_zephyr_spi_stands() && !smlm_zephyr_spi_quiet());
 	finish();
 	SMLM_CHECK(unit, !smlm_zephyr_spi_stands());

@@ -137,12 +137,14 @@ config SMLMICRO_SERIAL
 
 config SMLMICRO_SPI
 	bool "An SPI bus for programs"
-	depends on SOC_SERIES_NRF52 || SOC_SERIES_NRF54L
+	depends on SOC_SERIES_NRF52 || SOC_SERIES_NRF54L || SOC_ESP32S3
 	select NRF_SYS_EVENT if SOC_SERIES_NRF54L
+	select SMLMICRO_PINS if SOC_ESP32S3
 	help
 	  The glue of the board's table's SPI bus, over the controller that the
 	  property spi-bus of the devicetree's node zephyr,user names.  It has the
-	  status reserved there: Zephyr's own driver leaves it alone.
+	  status reserved there: Zephyr's own driver leaves it alone.  On the
+	  ESP32-S3 the chip's DMA controller is this glue's too.
 
 config SMLMICRO_PULSES
 	bool "Timed pulses for programs"

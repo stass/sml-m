@@ -4535,13 +4535,19 @@ Run from repo root.
   `smlm_zephyr_with_spi`. SPIM3 on the micro:bit, SPIM2 on the Dongle, SPIM21 on the PDK (its number is UARTE21's
   and TWIM21's too). A turn = one interrupt that starts it, one per way. `smlm_zephyr_spi_stands`, asked by `serve.c`'s
   `feed` = the check of a turn a second old. `smlm_zephyr_spi_check` = the unit's check: a select on a PWM channel's
-  pad (words: `tools/smlm/program_words.c`). Host tests `zephyr_spi_bus_nrf52`, `_nrf54l15` over `host/spim_model.c`,
-  seeds `zephyr_spi_bus_seed_*` (`TURN_NEVER_REPORTS` = also for a firmware, to see the watchdog's reset); static
+  pad (words: `tools/smlm/program_words.c`). Host tests `zephyr_spi_bus_nrf52`, `_nrf54l15` over `host/spi_model.c`
+  (time, lock, handler, selects) + `host/spim_model.c` (Nordic's registers), seeds `zephyr_spi_bus_seed_*` (`TURN_NEVER_REPORTS` = also for a firmware, to see the watchdog's reset); static
   data in `driver_data/BOARD.txt`; without
   `SMLM_ZEPHYR_SPI` a board's table has no bus; a host test of the table with it calls `smlm_zephyr_without_spi`. Board test
   `test_spi_board.c` + `firmware/spi`: `make zephyr-spi-boards` -> `zephyr/{microbit,dongle}_spi_{bus,radio}.hex`,
   `zephyr/nrf54l15_spi_bus.elf`: every speed and mode as lines on the console, a verdict per run, no runner; finds a
   wire from data out to data in by itself; its host twin `zephyr_spi_board_*`. Lines of both board tests: `test_says.h`.
+* **SPI on the ESP32-S3** (design 33 "The SPI controller"): the same `spi.c`, controller `glue/boards/esp32s3_spi.c`:
+  SPI2 (`spi-bus = <&spi2>`, `reserved`) + pair 0 of the DMA (node `dma` stays disabled), registers through the LL
+  functions of `hal_espressif`, pads through the matrix (40 MHz at most). Model `host/esp32s3_spi_model.c` behind
+  `host/fake_esp32s3_spi.h` (`SMLM_FAKE_ESP32S3_SPI`), tests `zephyr_spi_bus_esp32s3`, `zephyr_esp32s3_spi_*`. Trap: the
+  end of the wire is not the last bytes in memory: the DMA tells of those (seed `WIRE_IS_MEMORY`). That chip's GPIO
+  driver enables an output before its level: `glue/pins.c` sets the level first (`zephyr_pins_esp32s3`).
 * **Timed pulses on Nordic's chips** (design 43; tracker `pulse_recorder_beside_a_radio`): `ports/zephyr/recorder.{h,c}` = a turn (asked,
   sampled, reported; `smlm_zephyr_recorder_{quiet,stands,check}`), glue `glue/boards/nrf_recorder.c` = PWM unit + SPI controller of the
   board's `zephyr,user` properties `pulse-player`, `pulse-sampler`; Kconfig `SMLMICRO_PULSES`; archive `smlm_zephyr_with_pulses`

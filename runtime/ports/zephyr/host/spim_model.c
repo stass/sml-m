@@ -4,12 +4,13 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#include <stdio.h>
-#include <stdlib.h>
+/* Nordic's controller of spi_model.h, behind the functions of fake_spim.h. */
+
 #include <string.h>
 
+#include "fake_spim.h"
 #include "smlm_zephyr.h"
-#include "spim_model.h"
+#include "spi_model.h"
 
 /* A pad of the bus as its last configuration and its latch have it. */
 typedef struct pad {
@@ -21,57 +22,60 @@ enum { PADS = 96 };
 NRF_SPIM_Type fake_spim;
 
 static struct {
-	smlm_spi_wire_t	*wire;
-	const uint32_t	*selects;
-	uint64_t	 now;		/* in nanoseconds */
-	uint64_t	 free;		/* the end of the last clock */
-	fake_isr_t	*isr;
-	bool		 allowed, pended, masked, inside;
-	bool		 runs, looped;	/* by the looks at the clock; out is on in */
 	bool		 moving;	/* a transfer is on the wire */
 	size_t		 moved;		/* bytes of it */
 	bool		 helped;	/* the first bit, if the help stayed for it */
 	bool		 start_seen;	/* the driver has looked at the event */
+	fake_isr_t	*isr;
 	pad_t		 pads[PADS];
-	spim_told_t	 told;
 } model;
 
-const uint32_t smlm_zephyr_tick_hz = 32768;
-
 static void
-require(bool condition, const char *what)
+serve(void)
 {
-	if (condition)
-		return;
-	(void)printf("FAIL: the controller: %s\n", what);
-	exit(EXIT_FAILURE);
+	model.isr(NULL);
 }
 
 void
-spim_model_reset(smlm_spi_wire_t *wire, const uint32_t selects[])
+spi_controller_reset(void)
 {
 	memset(&model, 0, sizeof(model));
 	memset(&fake_spim, 0, sizeof(fake_spim));
 	fake_spim.sent_for_none = 0xff;
 	fake_spim.sampled_behind = 2;
-	model.wire = wire;
-	model.selects = selects;
-	model.now = 1000000;
-	require(fake_spi_init() == 0 && model.isr != NULL && model.allowed,
-	    "its interrupt is not connected");
+	spi_model_require(fake_spi_init() == 0, "it is not ready");
 }
 
-spim_told_t
-spim_model_told(void)
+bool
+spi_controller_asks(void)
 {
-	model.told.busy = model.pended || fake_spim.enabled;
-	return (model.told);
+	return (fake_spim.events[NRF_SPIM_EVENT_END] &&
+	    (fake_spim.interrupts & NRF_SPIM_INT_END_MASK) != 0);
+}
+
+bool
+spi_controller_is_on(void)
+{
+	return (fake_spim.enabled);
 }
 
 void
-spim_model_pass(uint64_t ns)
+spi_controller_waited(uint32_t us)
 {
-	model.now += ns;
+	(void)us;
+	if (model.moving)
+		fake_spim.events[NRF_SPIM_EVENT_STARTED] = true;
+}
+
+/* The divisors are the powers of two, or the even numbers. */
+uint32_t
+spi_model_clock(uint32_t rate)
+{
+	uint32_t divisor = 2;
+
+	while (16000000 > (uint64_t)rate * divisor)
+		divisor += NRF_SPIM_HAS_FREQUENCY ? divisor : 2;
+	return (16000000 / divisor);
 }
 
 /* ------------------------------------------------------------------- the kernel */
@@ -79,140 +83,77 @@ spim_model_pass(uint64_t ns)
 void
 fake_connect(uint32_t number, fake_isr_t *isr)
 {
-	require(number == FAKE_IRQ, "another interrupt");
+	spi_model_require(number == FAKE_IRQ, "another interrupt");
 	model.isr = isr;
+	spi_model.isr = serve;
 }
 
 void
 irq_enable(uint32_t number)
 {
-	model.allowed = number == FAKE_IRQ;
-}
-
-uint32_t
-irq_lock(void)
-{
-	const uint32_t before = model.masked;
-
-	model.masked = true;
-	return (before);
-}
-
-void
-irq_unlock(uint32_t before)
-{
-	model.masked = before != 0;
+	spi_model.allowed = number == FAKE_IRQ;
 }
 
 void
 NVIC_SetPendingIRQ(IRQn_Type number)
 {
-	require(number == FAKE_IRQ, "another interrupt");
-	model.pended = true;
-}
-
-/* The processor is held in the handler alone, and never with interrupts masked. */
-void
-k_busy_wait(uint32_t us)
-{
-	require(model.inside && !model.masked, "the engine's thread or a mask waits");
-	model.now += us * UINT64_C(1000);
-	if (model.moving)
-		fake_spim.events[NRF_SPIM_EVENT_STARTED] = true;
-}
-
-bool
-spim_model_interrupt(void)
-{
-	if (!model.pended && !(fake_spim.events[NRF_SPIM_EVENT_END] &&
-	    (fake_spim.interrupts & NRF_SPIM_INT_END_MASK) != 0))
-		return (false);
-	require(!model.masked && !model.inside, "a handler under a mask");
-	model.pended = false;
-	model.inside = true;
-	model.told.interrupts++;
-	model.isr(NULL);
-	model.inside = false;
-	return (true);
-}
-
-void
-spim_model_runs(bool looped)
-{
-	model.runs = true;
-	model.looped = looped;
-}
-
-uint64_t
-smlm_zephyr_now(void)
-{
-	if (model.runs && !model.masked && !model.inside && !spim_model_interrupt() &&
-	    !spim_model_byte())
-		model.now += 1000000000 / smlm_zephyr_tick_hz;
-	return (model.now * smlm_zephyr_tick_hz / 1000000000);
-}
-
-void
-smlm_zephyr_doorbell_ring(void)
-{
+	spi_model_require(number == FAKE_IRQ, "another interrupt");
+	spi_model.pended = true;
 }
 
 int
 nrf_sys_event_request_global_constlat(void)
 {
-	model.told.latency++;
+	spi_model.told.latency++;
 	return (0);
 }
 
 int
 nrf_sys_event_release_global_constlat(void)
 {
-	require(model.told.latency > 0 && !fake_spim.enabled,
+	spi_model_require(spi_model.told.latency > 0 && !fake_spim.enabled,
 	    "constant latency is given back under it");
-	model.told.latency--;
+	spi_model.told.latency--;
 	return (0);
 }
 
 /* --------------------------------------------------------------------- the pads */
 
 void
-smlm_zephyr_pin_drive(uint32_t pin, bool high)
+spi_controller_pad(uint32_t pin, bool high)
 {
-	uint32_t part = 0;
-
-	while (part < SPI_PARTS && model.selects[part] != pin)
-		part++;
-	require(part < SPI_PARTS, "a pad that is no part's select");
-	smlm_spi_wire_select(model.wire, part, high, model.now);
+	(void)pin;
+	(void)high;
+	spi_model_require(false, "a pad that is no part's select");
 }
 
 void
 nrf_gpio_cfg(uint32_t pad, uint32_t direction, uint32_t input, uint32_t pull,
     uint32_t drive, uint32_t sense)
 {
-	require(pad < PADS && !fake_spim.enabled, "a pad is configured under it");
-	require(drive == NRF_GPIO_PIN_S0S1 && sense == NRF_GPIO_PIN_NOSENSE,
+	spi_model_require(pad < PADS && !fake_spim.enabled, "a pad is configured under it");
+	spi_model_require(drive == NRF_GPIO_PIN_S0S1 && sense == NRF_GPIO_PIN_NOSENSE,
 	    "a pad's drive");
 	/* The lines of the bus move here, so no select may float. */
-	require(smlm_spi_wire_rests(model.wire),
+	spi_model_require(smlm_spi_wire_rests(spi_model.wire),
 	    "the bus's pads are taken before every select is high");
 	model.pads[pad].out = direction == NRF_GPIO_PIN_DIR_OUTPUT;
 	model.pads[pad].pulled_up = pull == NRF_GPIO_PIN_PULLUP;
-	require(model.pads[pad].out || input == NRF_GPIO_PIN_INPUT_CONNECT,
+	spi_model_require(model.pads[pad].out || input == NRF_GPIO_PIN_INPUT_CONNECT,
 	    "an input that reads nothing");
 }
 
 void
 nrf_gpio_pin_set(uint32_t pad)
 {
-	require(pad < PADS && !fake_spim.enabled, "a pad is set under it");
+	spi_model_require(pad < PADS && !fake_spim.enabled, "a pad is set under it");
 	model.pads[pad].high = true;
 }
 
 void
 nrf_gpio_pin_clear(uint32_t pad)
 {
-	require(pad < PADS && !fake_spim.enabled, "a pad is cleared under it");
+	spi_model_require(pad < PADS && !fake_spim.enabled, "a pad is cleared under it");
 	model.pads[pad].high = false;
 }
 
@@ -221,11 +162,11 @@ nrf_gpio_pin_clear(uint32_t pad)
 void
 nrf_spim_pins_set(NRF_SPIM_Type *spim, uint32_t clock, uint32_t out, uint32_t in)
 {
-	require(!spim->enabled, "its pads are named while it is on");
+	spi_model_require(!spim->enabled, "its pads are named while it is on");
 	spim->clock = clock;
 	spim->out = out;
 	spim->in = in;
-	model.told.claimed = model.pads[clock].out && model.pads[out].out &&
+	spi_model.told.claimed = model.pads[clock].out && model.pads[out].out &&
 	    !model.pads[in].out && model.pads[in].pulled_up;
 }
 
@@ -233,21 +174,21 @@ nrf_spim_pins_set(NRF_SPIM_Type *spim, uint32_t clock, uint32_t out, uint32_t in
 void
 nrf_spim_enable(NRF_SPIM_Type *spim)
 {
-	require(model.told.claimed, "it is on without its pads");
-	require(model.pads[spim->clock].high == (spim->mode >= 2),
+	spi_model_require(spi_model.told.claimed, "it is on without its pads");
+	spi_model_require(model.pads[spim->clock].high == (spim->mode >= 2),
 	    "the clock's line moves as it is turned on");
-	require(spim->order == NRF_SPIM_BIT_ORDER_MSB_FIRST, "the order of the bits");
+	spi_model_require(spim->order == NRF_SPIM_BIT_ORDER_MSB_FIRST, "the order of the bits");
 #ifdef CONFIG_SOC_SERIES_NRF54L
-	require(model.told.latency > 0, "its pads are out of reach");
+	spi_model_require(spi_model.told.latency > 0, "its pads are out of reach");
 #endif
 	spim->enabled = true;
-	smlm_spi_wire_clock(model.wire, 16000000 / spim->divisor, spim->mode);
+	smlm_spi_wire_clock(spi_model.wire, 16000000 / spim->divisor, spim->mode);
 }
 
 void
 nrf_spim_disable(NRF_SPIM_Type *spim)
 {
-	require(!model.moving, "it is turned off under a transfer");
+	spi_model_require(!model.moving, "it is turned off under a transfer");
 	spim->enabled = false;
 }
 
@@ -255,7 +196,7 @@ void
 nrf_spim_csn_configure(NRF_SPIM_Type *spim, uint32_t pin, uint32_t polarity,
     uint32_t duration)
 {
-	require(!spim->enabled && pin == NRF_SPIM_PIN_NOT_CONNECTED && polarity == 0,
+	spi_model_require(!spim->enabled && pin == NRF_SPIM_PIN_NOT_CONNECTED && polarity == 0,
 	    "a select of its own");
 	spim->first_wait = duration;
 }
@@ -265,7 +206,7 @@ nrf_spim_frequency_set(NRF_SPIM_Type *spim, nrf_spim_frequency_t frequency)
 {
 	const uint32_t bits = (uint32_t)frequency;
 
-	require(!spim->enabled && bits != 0 && (bits & (bits - 1)) == 0 &&
+	spi_model_require(!spim->enabled && bits != 0 && (bits & (bits - 1)) == 0 &&
 	    bits >= NRF_SPIM_FREQ_125K, "a clock that it does not make");
 	spim->divisor = (uint32_t)((UINT64_C(1) << 32) / bits);
 }
@@ -273,7 +214,7 @@ nrf_spim_frequency_set(NRF_SPIM_Type *spim, nrf_spim_frequency_t frequency)
 void
 nrf_spim_prescaler_set(NRF_SPIM_Type *spim, uint32_t divisor)
 {
-	require(!spim->enabled && divisor >= 2 && divisor <= 126 && divisor % 2 == 0,
+	spi_model_require(!spim->enabled && divisor >= 2 && divisor <= 126 && divisor % 2 == 0,
 	    "a clock that it does not make");
 	spim->divisor = divisor;
 }
@@ -281,14 +222,14 @@ nrf_spim_prescaler_set(NRF_SPIM_Type *spim, uint32_t divisor)
 void
 nrf_spim_iftiming_set(NRF_SPIM_Type *spim, uint32_t delay)
 {
-	require(!spim->enabled && delay <= 7, "its sampling is set while it is on");
+	spi_model_require(!spim->enabled && delay <= 7, "its sampling is set while it is on");
 	spim->sampled_behind = delay;
 }
 
 void
 nrf_spim_configure(NRF_SPIM_Type *spim, nrf_spim_mode_t mode, uint32_t order)
 {
-	require(!spim->enabled, "its mode is set while it is on");
+	spi_model_require(!spim->enabled, "its mode is set while it is on");
 	spim->mode = mode;
 	spim->order = order;
 }
@@ -302,21 +243,21 @@ nrf_spim_orc_set(NRF_SPIM_Type *spim, uint8_t byte)
 void
 nrf_spim_tx_buffer_set(NRF_SPIM_Type *spim, const uint8_t *bytes, size_t count)
 {
-	require(!model.moving, "a pointer under a transfer");
+	spi_model_require(!model.moving, "a pointer under a transfer");
 	spim->tx = bytes;
 	spim->tx_bytes = count;
 	if (count > 0)
-		model.told.sent_from = bytes;
+		spi_model.told.sent_from = bytes;
 }
 
 void
 nrf_spim_rx_buffer_set(NRF_SPIM_Type *spim, uint8_t *bytes, size_t count)
 {
-	require(!model.moving, "a pointer under a transfer");
+	spi_model_require(!model.moving, "a pointer under a transfer");
 	spim->rx = bytes;
 	spim->rx_bytes = count;
 	if (count > 0)
-		model.told.received_into = bytes;
+		spi_model.told.received_into = bytes;
 }
 
 uint32_t
@@ -370,13 +311,13 @@ help_of(const NRF_SPIM_Type *spim)
 void
 nrf_spim_task_trigger(NRF_SPIM_Type *spim, nrf_spim_task_t task)
 {
-	require(task == NRF_SPIM_TASK_START && spim->enabled && !model.moving &&
+	spi_model_require(task == NRF_SPIM_TASK_START && spim->enabled && !model.moving &&
 	    !spim->events[NRF_SPIM_EVENT_END], "a start under a transfer");
 	model.moving = true;
 	model.moved = 0;
 	model.start_seen = false;
 	model.helped = help_of(spim) == 0x82 && spim->first_wait > spim->divisor / 2;
-	require(!model.helped || !spim->events[NRF_SPIM_EVENT_STARTED],
+	spi_model_require(!model.helped || !spim->events[NRF_SPIM_EVENT_STARTED],
 	    "the help ends by an event from before its start");
 }
 
@@ -425,37 +366,37 @@ end(void)
 
 /* The last byte's arrival, in the middle of its last clock, is the transfer's end. */
 bool
-spim_model_byte(void)
+spi_model_byte(void)
 {
 	const uint64_t clock = fake_spim.divisor * UINT64_C(1000) / 16;
-	const uint64_t begins = model.now > model.free ? model.now : model.free;
+	const uint64_t begins = spi_model.now > spi_model.free ? spi_model.now : spi_model.free;
 	const size_t bytes = fake_spim.tx_bytes > fake_spim.rx_bytes ?
 	    fake_spim.tx_bytes : fake_spim.rx_bytes;
 	uint8_t sent, came;
 
 	if (!model.moving)
 		return (false);
-	require(help_of(&fake_spim) == 0, "what helps the first bit is left on");
+	spi_model_require(help_of(&fake_spim) == 0, "what helps the first bit is left on");
 	sent = model.moved < fake_spim.tx_bytes ? fake_spim.tx[model.moved] :
 	    (uint8_t)fake_spim.sent_for_none;
 	if (wrong_first(&fake_spim))
 		sent &= 0x7f;
-	model.free = begins + 8 * clock;
-	came = smlm_spi_wire_byte(model.wire, sent, begins, model.free);
-	if (model.looped)
+	spi_model.free = begins + 8 * clock;
+	came = smlm_spi_wire_byte(spi_model.wire, sent, begins, spi_model.free);
+	if (spi_model.looped)
 		came = sent;
 	if (model.moved < fake_spim.rx_bytes)
 		fake_spim.rx[model.moved] = sampled(&fake_spim, came);
 	model.moved++;
 	fake_spim.events[NRF_SPIM_EVENT_STARTED] = true;
-	model.now = model.free - clock / 2;
+	spi_model.now = spi_model.free - clock / 2;
 	if (model.moved == bytes)
 		end();
 	return (true);
 }
 
 bool
-spim_model_cut(void)
+spi_model_cut(void)
 {
 	if (model.moving) {
 		end();

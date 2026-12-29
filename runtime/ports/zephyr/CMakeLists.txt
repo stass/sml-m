@@ -179,7 +179,11 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/boards/nrf_uarte.c)
 	endif()
 	if(CONFIG_SMLMICRO_SPI)
-		zephyr_library_sources(glue/boards/nrf_spim.c)
+		if(CONFIG_SOC_ESP32S3)
+			zephyr_library_sources(glue/boards/esp32s3_spi.c)
+		else()
+			zephyr_library_sources(glue/boards/nrf_spim.c)
+		endif()
 	endif()
 	if(CONFIG_SMLMICRO_PULSES)
 		zephyr_library_sources(glue/boards/nrf_recorder.c)
@@ -234,11 +238,11 @@ if(CONFIG_SMLMICRO)
 	if(CONFIG_SMLMICRO_TEMPERATURE)
 		zephyr_library_sources(glue/temperature.c)
 	endif()
-	# The chip's own oscillator is not good enough for the speeds of a line, and may run
+	# A Nordic chip's own oscillator is not good enough for the speeds of a line, and may run
 	# faster than the rate that a line of the SPI bus states as its most.  Nor would the
 	# times of a turn by it be within what a recorder of pulses owes.
-	if(CONFIG_SMLMICRO_TEMPERATURE OR CONFIG_SMLMICRO_SERIAL OR CONFIG_SMLMICRO_SPI OR
-	    CONFIG_SMLMICRO_PULSES)
+	if(NOT CONFIG_SOC_ESP32S3 AND (CONFIG_SMLMICRO_TEMPERATURE OR
+	    CONFIG_SMLMICRO_SERIAL OR CONFIG_SMLMICRO_SPI OR CONFIG_SMLMICRO_PULSES))
 		zephyr_library_sources(glue/boards/nrf_crystal.c)
 	endif()
 	if(CONFIG_SOC_NRF54L15)

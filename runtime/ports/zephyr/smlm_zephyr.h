@@ -157,13 +157,13 @@ void		smlm_zephyr_line_unlock(uint32_t before);
  * divisor of its clock: the smallest that the controller has of those whose clock is not
  * above a rate in hertz, and half a period of that clock, in microseconds and rounded up.
  *
- * claim makes three pads the bus's, with the clock low, and leaves the controller off.
- * open turns it on with a clock and a mode, with every select high, and close off: the
- * clock rests at its mode's level from the one on, behind the other too.  Between them,
- * send starts count bytes out of memory and drops what comes, and receive starts wanted
- * zeros out and what comes into memory, neither count 0; one runs at a time.  moved
- * answers, from the handler, whether the one that was started has ended, once, and then
- * with *count of its bytes.
+ * claim makes three pads the bus's, with the clock low.  open has the controller ready with
+ * a clock and a mode, with every select high, and close lets it take no power that it can do
+ * without: the clock rests at its mode's level from the one on, behind the other too.
+ * Between them, send starts count bytes out of memory and drops what comes, and receive
+ * starts wanted zeros out and what comes into memory, neither count 0; one runs at a time.
+ * moved answers, from the handler, whether the one that was started has ended, once, and
+ * then with *count of its bytes.
  *
  * pend has smlm_zephyr_spi_event called from the controller's handler, soon and never
  * within the call.  pause holds the processor for at least so long.  lock keeps out the

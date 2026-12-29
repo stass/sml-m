@@ -4,6 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* What the glue of the ESP32-S3 includes in its host test (fake_esp32s3_i2c.h). */
+/* What the glue of the ESP32-S3 includes in its host tests. */
 
+#ifdef SMLM_FAKE_ESP32S3_SPI
+#include "../../../fake_esp32s3_spi.h"
+#else
 #include "../../../fake_esp32s3_i2c.h"
+#endif

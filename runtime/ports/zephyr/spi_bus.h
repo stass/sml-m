@@ -33,6 +33,9 @@ enum { SMLM_ZEPHYR_SPI_TURN_MS = 1000 };
 static_assert(2 * SMLM_ZEPHYR_SPI_ROOM * 10 / (SMLM_ZEPHYR_SPI_SLOWEST / 1000) <
     SMLM_ZEPHYR_SPI_TURN_MS / 4, "a turn that is far from too old");
 
+/* A controller's DMA counts to 4095 at least in one piece of memory. */
+static_assert(SMLM_ZEPHYR_SPI_ROOM <= 4095, "a room is one piece for the DMA");
+
 extern smlm_bus_t	smlm_zephyr_spi_unit;
 extern smlm_ready_t	smlm_zephyr_spi_ready[SMLM_ZEPHYR_SPI_PARTS];
 void	smlm_zephyr_spi_attach(smlm_spi_part_t *part);
