@@ -17,7 +17,7 @@ fun run keyboard =
   | Ok NONE => (Process.sleep (Time.fromMilliseconds 20); run keyboard)
   | Err error => Log.line (Keyboard.explain error)
 
-fun main ({keys : I2c.device}, _) =
+fun main {keys : I2c.device} =
   case Keyboard.start keys of
     Ok keyboard => run keyboard
   | Err error => Log.line (Keyboard.explain error)
@@ -68,7 +68,7 @@ fun run (keyboard, line) =
   | Ok (SOME key) => run (keyboard, longer (line, key))
   | Err error => Log.line (Keyboard.explain error)
 
-fun main ({keys : I2c.device}, _) =
+fun main {keys : I2c.device} =
   case Keyboard.start keys of
     Ok keyboard => (Log.line "type something, then press Enter"; run (keyboard, ""))
   | Err error => Log.line (Keyboard.explain error)
