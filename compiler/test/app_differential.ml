@@ -819,9 +819,9 @@ let register_costs =
 (* The three numbers of an acceleration are one object of the heap, a reserve and an
    alloc more, and where there is none it is not built. *)
 let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes () =
-  [ ("Mpu6050.acceleration sensor :: kept",
+  [ ("Mpu6050.read sensor :: kept",
       { nothing with heap = heap_of_the_axes + 2; region = exchanges });
-    ("(ignore (Mpu6050.acceleration sensor); kept)",
+    ("(ignore (Mpu6050.read sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
 
 (* A look at a keyboard allocates nothing, whether it finds a key or none. *)
@@ -1273,11 +1273,11 @@ let () =
   let directories = [ Sys.argv.(2); Sys.argv.(3) ] and walkthrough = Sys.argv.(5) in
   let work_dir = Sys.argv.(6) in
   (* Each with the moment at which it is stopped and an act that some run has: the LED
-     set to the reply of 1023, a reply that is no distance, the reading behind each
-     thing that a wire can do, and the start of an n on the screen. *)
+     set to the reply of 1023, a reply that is no distance, the last
+     reading behind tries that fail, and the start of an n on the screen. *)
   let asking =
     [ (Sys.argv.(7), 200, "with (1023000 1023000)"); (Sys.argv.(8), 2000, "says \"nothing in range\"");
-      (Sys.argv.(9), 42000, "says \"26 C, 65 %\""); (Sys.argv.(10), 4500, "sends 40 e0 e0 20 20") ]
+      (Sys.argv.(9), 22000, "says \"140 F\""); (Sys.argv.(10), 4500, "sends 40 e0 e0 20 20") ]
   in
   let failures = ref 0 in
   let failed name text =

@@ -265,7 +265,7 @@ The program stays on the board and starts again whenever the board has power.
 - **A sensor of motion.** The library `mpu6050` reads one on two wires, and
   [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted.
   `registers` reads any part of that sort, by a line or two for each
-  ([I2C](docs/language/i2c.md)). Neither has read a part yet.
+  ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico it has read a kit's sensor.
 - **Text and pictures on a small screen.** The library `screen` puts words, bars and small
   pictures on the screen of 128 by 64 dots that many kits have, and
   [examples/screen](examples/screen/screen.sml) shows the room's temperature and humidity

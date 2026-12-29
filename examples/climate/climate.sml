@@ -1,11 +1,7 @@
-(* The room's temperature and humidity, every five seconds. *)
+(* Says the room's temperature, again and again.  For degrees Celsius write celsius in the
+   place of fahrenheit, and for the humidity percent. *)
 fun run climate =
-  ( Process.sleep (Time.fromSeconds 5)
-  ; case Dht22.read climate of
-      Ok {temperature, humidity} =>
-        Log.line (Int.toString (Int.quot (temperature, 1000)) ^ " C, " ^ Int.toString (humidity div 1000) ^ " %")
-    | Err Dht22.NoAnswer => Log.line "no sensor answers"
-    | Err Dht22.Unexpected => Log.line "the reading did not check"
+  ( Log.line (Int.toString (Dht11.fahrenheit climate) ^ " F")
   ; run climate )
 
-fun main {climate : Pulse.line} = run climate
+fun main {climate : Dht11.sensor} = run climate

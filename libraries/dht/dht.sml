@@ -15,6 +15,19 @@ structure Dht :> sig
      function makes of its two numbers.  Where it makes nothing of them, they are
      Unexpected. *)
   val read : Pulse.line * int * local (int * int -> 'a option) -> ('a, error) result
+
+  (* wait (line, read, explain) asks by read until there is a whole reading, without end,
+     and gives that.  It leaves the sensor two seconds before each time.  Where more than
+     one was needed it has said with Log.line what explain makes of the first failure, and
+     nothing of the later ones. *)
+  val wait :
+    Pulse.line * local (Pulse.line -> ('a, error) result) * local (error -> string) -> 'a
+
+  (* The nearest whole number to so many thousandths, a half away from zero. *)
+  val whole : int -> int
+
+  (* Degrees Fahrenheit, rounded so, from thousandths of a degree Celsius. *)
+  val fahrenheit : int -> int
 end = struct
   datatype error = NoAnswer | Unexpected
 
@@ -97,4 +110,26 @@ end = struct
     ; case finish (line, fn reply => decode (pulse, reply)) of
         Ok numbers => (case reading numbers of SOME value => Ok value | NONE => Err Unexpected)
       | Err error => Err error )
+
+  val rest = 2                   (* seconds, that every sheet but one is content with *)
+
+  fun wait (line, read, explain) =
+    let
+      fun ask said =
+        ( Process.sleep (Time.fromSeconds rest)
+        ; case read line of
+            Ok reading => reading
+          | Err error => (if said then () else Log.line (explain error); ask true) )
+    in
+      ask false
+    end
+
+  fun nearest (number, parts) =
+    let val half = parts div 2
+    in Int.quot (if number < 0 then number - half else number + half, parts) end
+
+  fun whole thousandths = nearest (thousandths, 1000)
+
+  (* 9 fifths of the thousandths and 32 degrees, all of it times 5. *)
+  fun fahrenheit thousandths = nearest (thousandths * 9 + 160000, 5000)
 end

@@ -1,0 +1,11 @@
+item(id: :plain_readings_on_a_board, title: "The plain readings of a sensor have run on no board", severity: :low) {
+  body(text: """
+    Dht11.celsius, fahrenheit and percent, and Mpu6050.acceleration, ran against the runners'
+    parts alone. On a Pico WH with the kit's DHT11 on GP17: a number every two seconds for some
+    minutes, held against a thermometer in degrees Fahrenheit and Celsius; how often a line says that
+    an answer is not right though every wire is good, since one lost answer says a line; the
+    data wire pulled, one line and no other, and a number again when it is back. With the kit's
+    MPU-6515 on GP4 and GP5: a number for each axis, 0 0 1000 or near it when it lies flat, with
+    the sensor started five times a second; its supply pulled and put back, one line.
+  """).
+}

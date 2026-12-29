@@ -334,7 +334,7 @@ end
 unplugged = fated.call(0xF0, 0, 0, 0, 0, 0, 1, 1, 1, 0)
 comes_back = shows_colors.call([*tilts.first(2), RED, RED, *tilts.drop(2)])
 desk.holds("tilt", program: unplugged, &comes_back)
-desk.caught("a failed reading passed over", "tilt", program: { **unplugged, "| Err _ => find ()" => "| Err _ => follow sensor" }, &comes_back)
+desk.caught("a failed reading passed over", "tilt", program: { **unplugged, "| Err _ => find ()" => "| Err _ => follow started" }, &comes_back)
 
 # A part of another identity stays red.
 another = fated.call(0x75, 0x34)
@@ -371,16 +371,14 @@ end
 desk.holds("sonar", &says_distances)
 desk.caught("an echo under way believed", "sonar", library: { "hcsr04" => { "wait = 0w0 orelse " => "" } }, &says_distances)
 
-# The readings of the runners' DHT22 (runner_pulse.c), which the program says every five seconds.
+# The readings of the runners' DHT11 (runner_pulse.c), and before a reading one line for all
+# the tries that failed since the last.
 says_climate = lambda do |acts|
-  said = acts.said
-  wrong = "the reading did not check"
-  expected = ["35 C, 65 %", "no sensor answers", wrong, wrong, wrong, "35 C, 65 %", wrong, "26 C, 65 %", wrong,
-              "~10 C, 65 %", "80 C, 100 %"]
-  paces = said.each_cons(2).map { |(from, _), (to, _)| to - from }
-  if said.map(&:last).first(expected.size) != expected then "it says #{said.first(expected.size)}"
-  elsif paces.any? { |pace| !pace.between?(5000, 5080) } then "it speaks at a pace of #{paces.uniq}"
-  end
+  said = acts.said.map(&:last)
+  nobody = "no DHT11 answers: look at its three wires"
+  wrong = "the DHT11's answer is not right: look at its wires, and whether it is a DHT22"
+  expected = ["79 F", nobody, "80 F", wrong, "14 F", "~4 F", wrong, "140 F", wrong, "79 F"]
+  "it says #{said.first(expected.size)}" if said.first(expected.size) != expected
 end
 desk.holds("climate", &says_climate)
 desk.caught("a sum that is not held to the bits", "climate", library: { "dht" => { "= sum\n" => "= sum orelse true\n" } }, &says_climate)

@@ -38,7 +38,7 @@ fun fails (outcome, wanted : Mpu6050.error) =
   holds (case outcome of Ok _ => false | Err error => error = wanted)
 
 fun reads (sensor, (right, front, up)) =
-  holds (case Mpu6050.acceleration sensor of
+  holds (case Mpu6050.read sensor of
            Ok {x, y, z} => x = right andalso y = front andalso z = up
          | Err _ => false)
 
@@ -58,8 +58,8 @@ fun main ({part : I2c.device}, _) =
 
     (* One whose power was lost sleeps, at its defaults, and answers zeros. *)
     val () = put (part, 0wx6B, 0wx80)
-    val () = fails (Mpu6050.acceleration sensor, Registers.Unexpected)
-    val () = fails (Mpu6050.acceleration sensor, Registers.Unexpected)
+    val () = fails (Mpu6050.read sensor, Registers.Unexpected)
+    val () = fails (Mpu6050.read sensor, Registers.Unexpected)
 
     (* Another part of this address is not told to reset. *)
     val _ = started part
@@ -81,7 +81,7 @@ fun main ({part : I2c.device}, _) =
 
     val sensor = started part
     val () = fated (part, 0w1, 0w0, 0w0)
-    val () = fails (Mpu6050.acceleration sensor, Registers.NoAnswer)
+    val () = fails (Mpu6050.read sensor, Registers.NoAnswer)
   in
     reads (started part, (0, 0, 1000))
   end

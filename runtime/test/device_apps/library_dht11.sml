@@ -10,7 +10,7 @@ fun is climate wanted =
          | (Err found, Err error) => found = (error : Dht11.error)
          | _ => false)
 
-fun main ({climate : Pulse.line}, _) =
+fun main ({climate : Dht11.sensor}, _) =
   List.app (is climate)
     [ Ok (26000, 33000)         (* an example of the sheets *)
     , Err Dht11.NoAnswer        (* the pulse alone *)

@@ -2,26 +2,38 @@
    where its pad AD0 is high.  A board that is sold under that name may bear a relative,
    and those that tell acceleration as it does serve as well. *)
 structure Mpu6050 :> sig
+  (* The sensor on its bus, as main takes it. *)
+  type sensor = I2c.device
+
   (* A sensor that was started. *)
-  type sensor
+  type started
 
   datatype error = datatype Registers.error
 
-  (* One g, as acceleration counts it: 1000, so it counts in thousandths. *)
+  (* One g, as a reading counts it: 1000, so it counts in thousandths. *)
   val g : int
 
   (* Asks the part who it is, resets it, and wakes it, which takes a fifth of a second.
      A part that is another is Unexpected and is left as it was.  A sensor that failed
      is started again. *)
-  val start : I2c.device -> (sensor, error) result
+  val start : sensor -> (started, error) result
 
   (* How the sensor is pulled along each of its axes, in thousandths of g, from ~2000 to
      2000.  One that lies flat reads about 0, 0 and 1000.  A sensor that lost its power
      since it was started is Unexpected. *)
-  val acceleration : sensor -> ({x : int, y : int, z : int}, error) result
+  val read : started -> ({x : int, y : int, z : int}, error) result
+
+  (* The same for a program with nothing else to do: it starts the sensor and reads it, at
+     every call.  A sensor that fails is started again each second, without end, and the
+     call says the first failure with Log.line. *)
+  val acceleration : sensor -> {x : int, y : int, z : int}
+
+  (* What to look at, as a line for a person. *)
+  val explain : error -> string
 end = struct
+  type sensor = I2c.device
   datatype error = datatype Registers.error
-  datatype sensor = Started of I2c.device
+  datatype started = Started of I2c.device
 
   val g = 1000
 
@@ -67,7 +79,7 @@ end = struct
     Registers.read (part, power, 1, fn reply =>
       case reply of <<byte:u8>> => if byte = awake then SOME () else NONE | _ => NONE)
 
-  fun acceleration (Started part) =
+  fun read (Started part) =
     let
       val* pull = Registers.read (part, measured, 6, fn reply =>
         case reply of
@@ -79,5 +91,24 @@ end = struct
       val* () = case pull of {x = 0, y = 0, z = 0} => wakes part | _ => Ok ()
     in
       Ok pull
+    end
+
+  fun explain NoAnswer = "no motion sensor answers: look at its four wires, then at its address"
+    | explain Bus = "the motion sensor's wires fail: one is loose or touches another"
+    | explain Unexpected =
+        "the part that answers is no known motion sensor: look at the name on its chip, \
+        \and at its VCC wire"
+
+  fun acceleration sensor =
+    let
+      fun ask said =
+        case (let val* started = start sensor in read started end) of
+          Ok pull => pull
+        | Err error =>
+            ( if said then () else Log.line (explain error)
+            ; Process.sleep (Time.fromSeconds 1)
+            ; ask true )
+    in
+      ask false
     end
 end

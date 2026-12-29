@@ -15,15 +15,10 @@ from 11 to 35 cm, and at 3 cm half of its readings were `NONE`, so keep things w
 ## The program
 
 ```sml
-(* Says how far away the nearest thing is, about twice a second. *)
-fun run sonar =
-  ( case Hcsr04.millimeters sonar of
-      SOME distance => Log.line (Int.toString distance ^ " mm")
-    | NONE => Log.line "nothing in range"
-  ; Process.sleep (Time.fromMilliseconds 500)
-  ; run sonar )
-
-fun main {sonar : Pulse.line} = run sonar
+fun main {sonar : Hcsr04.sensor} =
+  case Hcsr04.millimeters sonar of
+    SOME distance => Log.line (Int.toString distance ^ " mm")
+  | NONE => Log.line "no echo"
 ```
 
 The project file names the library, the pin for `Echo` (`line`) and the one for `Trig`:
@@ -35,15 +30,31 @@ libraries = ["hcsr04"]
 sonar = { at = "PULSES", line = "GP14", trigger = "GP15" }
 ```
 
-This is [`examples/sonar`](../../examples/sonar/sonar.sml). `smlm run` puts it on the board
-and shows what it says, such as `main: 200 mm` or `main: nothing in range`.
+`smlm run` puts it on the board and shows what it says, such as `main: 200 mm` or
+`main: no echo`.
 
 * `Hcsr04.millimeters sonar` measures once. It gives `SOME distance`, from 19 to 4001
   millimeters (the part's 2 cm to 4 m, give or take one), or `NONE`.
 * A call takes from 60 to about 130 thousandths of a second. The first 60 are a pause that
   lets the last sound die away, so you need none of your own. Other processes run meanwhile.
 * `NONE` does not say why. Nothing within 4 m, a thing closer than 2 cm, a soft or slanted
-  thing and a loose wire all look the same.
+  thing and a loose wire all look the same. So the call does not wait for a sensor that is not
+  there: it gives `NONE`, and the program goes on.
+
+To go on measuring, let a function call itself. This is
+[`examples/sonar`](../../examples/sonar/sonar.sml):
+
+```sml
+(* Says how far away the nearest thing is, about twice a second. *)
+fun run sonar =
+  ( case Hcsr04.millimeters sonar of
+      SOME distance => Log.line (Int.toString distance ^ " mm")
+    | NONE => Log.line "nothing in range"
+  ; Process.sleep (Time.fromMilliseconds 500)
+  ; run sonar )
+
+fun main {sonar : Hcsr04.sensor} = run sonar
+```
 
 ## The wiring
 
@@ -111,7 +122,7 @@ inferred from `Vcc` being the only supply. On a Pico a kit's sensor has run so.
 ## When it finds nothing
 
 1. Unplug and check the four wires against the table. `Trig` and `Echo` exchanged give the
-   same `nothing in range`.
-2. Plug in, `smlm run`, and hold a book flat 30 cm in front of the part: about 300 mm.
+   same `no echo`.
+2. Plug in, `smlm run` the second program, and hold a book flat 30 cm in front of the part: about 300 mm.
 3. Only then, if it still finds nothing or is far off: the part is probably the older sort
    that needs 5 V. Do not try it at 5 V; buy one that runs from 3.3 V.

@@ -12,44 +12,90 @@ been tried with a real part on a Raspberry Pi Pico: the DHT11 of a kit.
 ## The program
 
 ```sml
-(* The room's temperature and humidity, every five seconds. *)
-fun run climate =
-  ( Process.sleep (Time.fromSeconds 5)
-  ; case Dht22.read climate of
-      Ok {temperature, humidity} =>
-        Log.line (Int.toString (Int.quot (temperature, 1000)) ^ " C, " ^ Int.toString (humidity div 1000) ^ " %")
-    | Err Dht22.NoAnswer => Log.line "no sensor answers"
-    | Err Dht22.Unexpected => Log.line "the reading did not check"
-  ; run climate )
-
-fun main {climate : Pulse.line} = run climate
+fun main {climate : Dht11.sensor} =
+  Log.line (Int.toString (Dht11.fahrenheit climate) ^ " F")
 ```
 
 The project file names the library and the pin of the sensor's data leg:
 
 ```toml
-libraries = ["dht22"]
+libraries = ["dht11"]
 
 [devices]
 climate = { at = "PULSES", line = "GP17" }
 ```
 
-This is [`examples/climate`](../../examples/climate/climate.sml). `smlm run` puts it on the
-board and shows what it says, such as `main: 21 C, 48 %`. A minus sign is written `~`.
-For a DHT11 write `dht11` in the project file and `Dht11` in the program.
+`smlm run` puts it on the board and shows what it says after two seconds, such as `main: 72 F`.
+For a DHT22 write `dht22` in the project file and `Dht22` in the program.
 
-* `Dht22.read climate` gives the temperature in thousandths of a degree Celsius and the
+* `Dht11.fahrenheit climate` is the temperature in degrees Fahrenheit, `Dht11.celsius climate` in
+  degrees Celsius, and `Dht11.percent climate` the humidity in percent. Each is the nearest whole
+  number. A minus sign is written `~`.
+* **The call waits for the sensor**, and the next line of the program does not run before there is a
+  number. It always waits the two seconds that the sensor wants before it is asked. Where no sensor
+  answers it says one line, such as `main: no DHT11 answers: look at its three wires`, and asks
+  again every two seconds until one does. Then the program goes on by itself.
+* That is right for a program that does nothing but this. One that has other work, such as a
+  button or a motor, uses [`Dht11.read`](#temperature-and-humidity-at-once).
+* The sensor gives what it measured before you asked, so the first number after a long pause is an
+  old one.
+
+To go on for ever, let a function call itself. This is
+[`examples/climate`](../../examples/climate/climate.sml), which says a number every two seconds:
+
+```sml
+fun run climate =
+  ( Log.line (Int.toString (Dht11.fahrenheit climate) ^ " F")
+  ; run climate )
+
+fun main {climate : Dht11.sensor} = run climate
+```
+
+## Temperature and humidity at once
+
+Each of the calls above waits its two seconds and gives one number. So a program that shows the
+temperature and the humidity with them waits four seconds for the two, and they come from two
+measurements. `Dht11.read` gives both numbers of one measurement. It asks once and never waits for
+a sensor that is not there, so the program says what happens then. This one writes the line that
+the plain calls write, at every reading that fails:
+
+```sml
+(* The room's temperature and humidity, every five seconds. *)
+
+(* The nearest whole number to so many thousandths. *)
+fun whole thousandths = (thousandths + 500) div 1000
+
+fun run climate =
+  ( Process.sleep (Time.fromSeconds 5)
+  ; case Dht11.read climate of
+      Ok {temperature, humidity} =>
+        Log.line (Int.toString (whole temperature) ^ " C, " ^ Int.toString (whole humidity) ^ " %")
+    | Err error => Log.line (Dht11.explain error)
+  ; run climate )
+
+fun main {climate : Dht11.sensor} = run climate
+```
+
+* `Dht11.read climate` gives the temperature in thousandths of a degree Celsius and the
   humidity in thousandths of a percent: 21400 is 21.4 °C. A DHT22 measures from -40 to 80 °C
   and tells tenths. A DHT11 measures from -20 to 60 °C, or from 0 to 50 in older ones, and its
   humidity in whole percents.
-* **Wait two seconds before the first reading and between two.** The library does not wait for
-  you: a sensor that is asked sooner may give no answer. The sensor gives what it measured
-  before you asked, so after a long pause read twice, two seconds apart, and keep the second.
-* `Err NoAnswer`: nothing answered. A wire is loose, the resistor is missing, the sensor has just
-  got its power, or it is a DHT11 and the program asks for a DHT22.
-* `Err Unexpected`: something answered and it was not a whole, correct reading, so you get none.
-  Read again. If it comes every time, the sensor may be a DHT22 and the program ask for a DHT11,
-  the data wire may touch `GND`, or the wire is too long.
+* **Wait two seconds before the first reading and between two.** `read` does not wait for
+  you: a sensor that is asked sooner may give no answer. After a long pause read twice, two seconds
+  apart, and keep the second.
+
+* `Dht11.explain error` is the sentence that the plain calls write. A program that does something else for one of the two errors
+  names them, `Err Dht11.NoAnswer` and `Err Dht11.Unexpected`.
+
+## When it does not work
+
+| The plain calls say | `read` gives | What to look at |
+|---|---|---|
+| `no ... answers: ...` | `Err NoAnswer` | Nothing answered. A wire is loose, the resistor is missing, the sensor has just got its power, or the program asks for a DHT22 and it is a DHT11 |
+| `the ...'s answer is not right: ...` | `Err Unexpected` | Something answered and it was not a whole, correct reading, so you get none. The next one may be right. If it comes every time, the sensor may be the other of the two, the data wire may touch `GND`, or the wire is too long |
+
+A plain call says a line once and then goes on asking in silence. So a line with no number behind it
+means that the sensor still does not answer.
 
 ## The wiring
 

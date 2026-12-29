@@ -4,11 +4,41 @@ Many small sensors and displays are wired to a board by two wires, one for data 
 for a clock, beside power and ground. The two wires are a bus: several parts share them,
 and each has a number, its address, that its maker gave it.
 
-[`examples/tilt`](../../examples/tilt/tilt.sml) reads an MPU6050, a sensor of motion, and
-colors a strip of LEDs by how the sensor is tilted. The library `mpu6050` knows the sensor, so
-the program has two calls: `Mpu6050.start`, which finds and wakes it, and
-`Mpu6050.acceleration`, which says how it is pulled along each axis, in thousandths of the
-earth's pull. A part that no library knows takes [a few lines more](#a-parts-registers-in-one-call).
+## A sensor of motion
+
+This program reads an MPU6050, a sensor of motion, by the library `mpu6050`:
+
+```sml
+fun main {imu : Mpu6050.sensor} =
+  let val {x, y, z} = Mpu6050.acceleration imu in
+    Log.line (Int.toString x ^ " " ^ Int.toString y ^ " " ^ Int.toString z)
+  end
+```
+
+```toml
+libraries = ["mpu6050"]
+
+[devices]
+imu = { at = "I2C", address = 0x68 }
+```
+
+`smlm run` puts it on the board and shows how the sensor is pulled along each of its three axes, in
+thousandths of the earth's pull. One that lies flat on the table says something near
+`main: 0 0 1000`. A minus sign is written `~`.
+
+- **The call waits for the sensor**, and the next line of the program does not run before there are
+  numbers. Where the sensor does not answer it says one line, such as
+  `main: no motion sensor answers: look at its four wires, then at its address`, and tries again
+  each second until it does. Then the program goes on by itself.
+- Each call finds and wakes the sensor anew, which takes a fifth of a second.
+- That is right for a program that does nothing but this. One that has other work or reads faster
+  uses two calls. `Mpu6050.start imu` finds and wakes the sensor once and gives `Ok started`, and
+  `Mpu6050.read started` then gives `Ok {x, y, z}` at once. Each makes one try and gives an `Err`
+  where the sensor does not answer. [`examples/tilt`](../../examples/tilt/tilt.sml) colors a strip
+  of LEDs so, up to 50 times a second, by how the sensor is tilted, and makes the strip red while
+  the sensor is away.
+
+A part that no library knows takes [a few lines more](#a-parts-registers-in-one-call).
 
 Read so far: the motion sensor inside a micro:bit V2, the keyboard of a
 [T-Deck Plus](../t-deck.md), and on a Raspberry Pi Pico a board from a kit, sold as an MPU6050. Its chip was a relative, an MPU-6515. Many such boards bear one, and the
@@ -164,6 +194,14 @@ comes.
 | `I2c.Exchange.Busy` | The last question has no answer yet, or its answer was not taken |
 
 The library says `NoAnswer` for the second row, and `Bus` for the third and the fourth.
+
+`Mpu6050.acceleration` says these in words:
+
+| Line | What to look at |
+|---|---|
+| `no motion sensor answers: ...` | The second row |
+| `the motion sensor's wires fail: ...` | The third and the fourth |
+| `the part that answers is no known motion sensor: ...` | The name on the chip: it is no MPU6050 nor one of its relatives. If the line comes now and then, the sensor loses its power: look at `VCC` |
 
 After `Timeout`, `NoAnswer` or `Unavailable` nobody knows what the part did, and it may have
 done all that it was asked. So send again only what may be done twice: asking for a register, or

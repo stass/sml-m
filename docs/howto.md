@@ -113,11 +113,13 @@ M0 in progress (repo + skeletons). Today:
   a trigger it plays a sensor on one wire (`answers`; `device_apps/one_wire.sml` reads its raw replies); its
   pads = entries behind all others (`add_pads`), whatever pins the project file names. `hcsr04`: every
   outcome's distance = `device_apps/library_hcsr04.sml`, its seeds + the 60 ms in front of each pulse
-  (`rests_before?`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
+  (`rests_before`) = `libraries.rb`; `examples/sonar` = design 43's program, in `desk.rb` + `app_differential`;
   page `docs/language/distance.md` (3.3 V wiring only, what no sheet states). `dht22` + `dht11` stand on `dht` (one decoder: windows,
   40 bits, sum, the waits): windows + lengths = `library_dht.sml`, no device; values, ranges, errors = `library_dht22.sml`, `library_dht11.sml`
   over `runner_pulse.c`'s `dht22_answers`, `dht11_answers` (pulse >= 1 ms, >= 18 ms; append, `one_wire.sml` counts the first seven);
-  seeds = `an_answer_on_one_wire_is_read` in `libraries.rb`; `examples/climate`; page `docs/language/climate.md` (nRF54L15-PDK = 1.8 V as
+  seeds = `an_answer_on_one_wire_is_read` in `libraries.rb`; the plain readings (design 45: `Dht11.celsius`, `fahrenheit`, `percent` over `Dht.wait`;
+  `Mpu6050.acceleration`) = `library_*_plain.sml`, their lines + pauses `a_climate_is_read_plainly`, `a_motion_is_read_plainly`; rounding =
+  `test_libraries.ml`; `examples/climate`; page `docs/language/climate.md` (nRF54L15-PDK = 1.8 V as
   delivered: set to 3.3 V before a part at 3.3 V).
   RP2: a PIO block of its own (PIO1 on the RP2040, PIO2 on the
   RP2350: `SMLM_CHIP_RECORDER_*`), never the color LEDs' PIO0. The recorder = `rp2/recorder.c`, the unit's driver as

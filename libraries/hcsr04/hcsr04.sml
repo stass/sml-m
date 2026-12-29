@@ -2,12 +2,17 @@
    takes there and back.  The project file's line of the part names the pin that its Echo
    goes to as line and the pin that its Trig goes to as trigger. *)
 structure Hcsr04 :> sig
+  (* The part on its line, as main takes it. *)
+  type sensor = Pulse.line
+
   (* The distance in millimeters, from 19 to 4001, or NONE where the part heard nothing
      in its range or is not there, or where the times of the echo were lost.  It takes
      from 60 to some 130 thousandths of a second, and longer while another line has the
      recorder or behind an exchange of the program's own. *)
-  val millimeters : Pulse.line -> int option
+  val millimeters : sensor -> int option
 end = struct
+  type sensor = Pulse.line
+
   val pulse = 10                 (* microseconds, the least that the part takes *)
   val times = 2                  (* the wait for the echo, and the echo *)
   val quiet = 60                 (* thousandths of a second for old echoes to die away *)

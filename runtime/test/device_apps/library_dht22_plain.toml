@@ -1,0 +1,8 @@
+libraries = ["dht22"]
+
+[devices]
+climate = { at = "PULSES", line = "GP14" }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

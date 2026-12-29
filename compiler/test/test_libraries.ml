@@ -354,7 +354,7 @@ let a_reading_of_no_started_sensor () =
       [ ("p.toml", "libraries = [\"mpu6050\"]\n[devices]\nd = { at = \"I2C\", address = 0x68 }\n");
         ("p.sml",
           "fun main ({d : I2c.device}, _) =\n\
-          \  case Mpu6050.start d of Ok sensor => ignore (Mpu6050.acceleration " ^ part
+          \  case Mpu6050.start d of Ok sensor => ignore (Mpu6050.read " ^ part
           ^ ") | Err _ => ()\n") ]
   in
   Alcotest.(check bool) "of the sensor" true (Result.is_ok (reads "sensor"));
@@ -363,7 +363,7 @@ let a_reading_of_no_started_sensor () =
       match reads part with
       | Ok _ -> Alcotest.failf "%s is read" part
       | Error text -> Alcotest.(check bool) text true (holds text words))
-    [ ("d", "expected Mpu6050.sensor, found I2c.device"); ("(Mpu6050.Started d)", "Started") ]
+    [ ("d", "expected Mpu6050.started, found I2c.device"); ("(Mpu6050.Started d)", "Started") ]
 
 (* A program that names a library and is nothing but [checks], values that the build
    evaluates: a wrong one stops the build.  [changed] is the library's source with a
@@ -416,6 +416,18 @@ let colors_of_a_rainbow =
   \  [ (0, 0, 0wxFF0000), (1, 0, Color.wheel 1), (0, 1, Color.wheel 8), (3, 2, Color.wheel 19)\n\
   \  , (0, 32, 0wxFF0000), (256, 5, Color.wheel 40)\n\
   \  , (2147483647, 1, Color.wheel 7), (~2147483648, 1, Color.wheel 8) ]\n"
+
+(* Halves go away from zero, and no number is made of one that was rounded already. *)
+let whole_numbers_of_a_sensor =
+  "fun is (found : int, wanted) = if found = wanted then () else General.unreachable ()\n\
+   val () = List.app (fn (thousandths, celsius, fahrenheit) =>\n\
+  \    (is (Dht.whole thousandths, celsius); is (Dht.fahrenheit thousandths, fahrenheit)))\n\
+  \  [ (0, 0, 32), (400, 0, 33), (500, 1, 33), (26500, 27, 80), (26900, 27, 80), (2500, 3, 37)\n\
+  \  , (~400, 0, 31), (~500, ~1, 31), (~1500, ~2, 29), (~2500, ~3, 28)     (* 27.5 *)\n\
+  \  , (~17500, ~18, 1), (~17800, ~18, 0), (~22500, ~23, ~9), (~40000, ~40, ~40)     (* 0.5, ~8.5 *)\n\
+  \  , (80000, 80, 176) ]\n\
+   val () = List.app (fn (thousandths, percent) => is (Dht.whole thousandths, percent))\n\
+  \  [(0, 0), (65400, 65), (65500, 66), (100000, 100)]\n"
 
 (* The acts of [program] at its one device [d], of the kind [kind], whose driver answers
    its calls in turn by [answers].  The program uses one library, whose source has the
@@ -572,5 +584,12 @@ let () =
                ("step (Pressed, false) = Opening", "step (Pressed, false) = Up"));
           case "the colors of a rainbow"
             (holds_and_catches "strip" colors_of_a_rainbow ("8 * pixel", "9 * pixel"));
+          case "the whole numbers of a sensor"
+            (holds_and_catches "dht" whole_numbers_of_a_sensor
+               ("thousandths * 9 + 160000", "whole thousandths * 9000 + 160000"));
+          case "a number that is cut off"
+            (holds_and_catches "dht" whole_numbers_of_a_sensor ("val half = parts div 2", "val half = 0"));
+          case "a half that goes up at both signs"
+            (holds_and_catches "dht" whole_numbers_of_a_sensor ("then number - half", "then number + half - 1"));
           case "a strip that sends" a_strip_that_sends;
           case "the pitches of a speaker" the_pitches_of_a_speaker ] ) ]

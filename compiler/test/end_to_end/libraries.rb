@@ -28,7 +28,9 @@
 #   - the program of PROGRAMS that measures distances returns, and each pulse of the
 #     library stands behind the pause that the part asks for;
 #   - the programs of PROGRAMS that read a sensor's answer on one wire, from replies of their
-#     own and from the runners' DHT22 and DHT11, return.
+#     own and from the runners' DHT22 and DHT11, return;
+#   - the programs of PROGRAMS that take plain readings return, each call that had to wait
+#     said one line, and a sensor that never answers is asked again and again after that.
 #
 # A seeded fault is a program, or a library copied into the project, with one change,
 # which must be found out by the same words.
@@ -67,21 +69,23 @@ class Acts
   # The calls that lend memory.
   def openings = found(/\A0 0 opened (\d+)/).size
 
-  # Whether the clock is WANTED or more further, in thousandths of a second, at each
-  # exchange of a PULSE that a line of pulses takes than at the end of the one before,
-  # or, before the first, than at the start.
-  def rests_before?(pulse, wanted)
+  # How much further the clock is, in thousandths of a second, at each exchange of a
+  # PULSE that a line of pulses takes than at the end of the one before, or, before the
+  # first, than at the start.
+  def rests_before(pulse)
     clock = 0
     ended = 0
-    rests = @lines.filter_map do |line|
+    @lines.filter_map do |line|
       case line
       when /\Aclock (\d+)\z/ then (clock = $1.to_i) && nil
       when /\A0 0 (?:closed 0 0 whole|opened 0 0 = declined 2)\z/ then (ended = clock) && nil
       when /\A0 0 called 0 1 #{pulse} \d+ = 0\z/ then clock - ended
       end
     end
-    rests.any? && rests.min >= wanted
   end
+
+  # The lines that the process says.
+  def said = found(/\A0 0 said ((?:\h\h)*)\z/).map { |(hex)| [hex].pack("H*") }
 
   # The bytes of each exchange that went out, as hexadecimal digits.
   def sent = found(/\A0 0 closed 0 1 sent (\S+)\z/).flatten
@@ -269,6 +273,26 @@ class ShippedLibraries
       "no zeros taken for a reading" => ["if byte = awake then SOME () else NONE", "NONE"],
       "the scale of another range" => ["countsInOneG = 16384", "countsInOneG = 8192"] }.each do |what, change|
       caught(what, acts_of(source, libraries: { "mpu6050" => [change] }), &returns)
+    end
+  end
+
+  # Each reading starts the sensor, and a call that has to wait says what to look at, once.
+  def a_motion_is_read_plainly
+    source = File.join(@programs, "library_mpu6050_plain")
+    lines = ["no motion sensor answers: look at its four wires, then at its address",
+             "the motion sensor's wires fail: one is loose or touches another",
+             "the part that answers is no known motion sensor: look at the name on its chip, and at its VCC wire"]
+    returns = ->(acts) { acts.ending == ["returned"] && acts.said == lines }
+    holds("a plain reading of motion", acts_of(source), &returns)
+    { "a reading without a start" => ["val* started = start sensor in read started end", "val started = Started sensor in read started end"],
+      "a line at each try" => ["; ask true )", "; ask said )"],
+      "no pause between two tries" => ["Process.sleep (Time.fromSeconds 1)", "()"],
+      "a pause of two seconds" => ["Process.sleep (Time.fromSeconds 1)", "Process.sleep (Time.fromSeconds 2)"] }.each do |what, change|
+      caught("#{what}, of a plain motion", acts_of(source, libraries: { "mpu6050" => [change] }), &returns)
+    end
+    gone = [["1:u8, 1:u8, 0:u8, 0:u8, 0:u8, 1:u8, 0:u8", "1:u8"]]
+    holds("a motion sensor that never answers", acts_of(source, program: gone)) do |acts|
+      acts.ending.empty? && acts.said == lines.first(1) && acts.openings > 30
     end
   end
 
@@ -497,7 +521,7 @@ class ShippedLibraries
   # those of the pause a pulse too soon.
   def a_distance_is_measured
     source = File.join(@programs, "library_hcsr04")
-    measured = ->(acts) { acts.ending == ["returned"] && acts.rests_before?(10, 60) }
+    measured = ->(acts) { acts.ending == ["returned"] && acts.rests_before(10).min.to_i >= 60 }
     holds("a distance", acts_of(source), &measured)
     { "the bytes of the echo exchanged" => ["echo:u16le", "echo:u16be"],
       "the wait taken for the echo" => ["U16.toInt echo", "U16.toInt wait"],
@@ -573,6 +597,35 @@ class ShippedLibraries
           caught("#{what}, in #{name}", acts_of(source, libraries: { library => [change] }), acted:, &returns)
         end
       end
+    end
+  end
+
+  # Each call of a plain reading rests once before each try, and one that has to wait says
+  # what failed first, once.
+  def a_climate_is_read_plainly
+    { "dht11" => [20_000, "no DHT11 answers: look at its three wires",
+                  "the DHT11's answer is not right: look at its wires, and whether it is a DHT22",
+                  [0, 1, 1, 1, 0, 1, 1]],
+      "dht22" => [2000, "no DHT22 answers: look at its three wires, and whether it is a DHT11",
+                  "the DHT22's answer is not right: look at its wires, and whether it is a DHT11",
+                  [0, 1, 1, 1]] }.each do |name, (pulse, nobody, wrong, said)|
+      source = File.join(@programs, "library_#{name}_plain")
+      waited = lambda do |acts|
+        acts.said == said.map { [nobody, wrong][_1] } && acts.rests_before(pulse).all? { _1.between?(2000, 2100) }
+      end
+      returns = ->(acts) { acts.ending == ["returned"] && waited.call(acts) }
+      holds("the plain readings of #{name}", acts_of(source), &returns)
+      { "a line at each try" => ["; ask true)", "; ask said)"],
+        "the sensor asked too soon" => ["val rest = 2 ", "val rest = 1 "],
+        "a second rest behind a failure" => ["else Log.line (explain error); ask true)",
+                                             "else Log.line (explain error); Process.sleep (Time.fromSeconds rest); ask true)"] }.each do |what, change|
+        caught("#{what}, of plain #{name}", acts_of(source, libraries: { "dht" => [change] }), &returns)
+      end
+    end
+    # A pulse that no such sensor hears.
+    unheard = { "dht22" => [["val pulse = 2000 ", "val pulse = 999 "]] }
+    holds("a sensor that never answers", acts_of(File.join(@programs, "library_dht22_plain"), libraries: unheard)) do |acts|
+      acts.ending.empty? && acts.said.size == 1 && acts.rests_before(999).size > 30
     end
   end
 
@@ -751,6 +804,7 @@ checked.a_refusal_ends_the_process
 checked.every_port_makes_the_waves
 checked.registers_are_read_and_written
 checked.a_motion_sensor_is_read
+checked.a_motion_is_read_plainly
 checked.pictures_are_shown
 checked.a_picture_is_a_rectangle
 checked.a_picture_is_its_exchanges
@@ -764,5 +818,6 @@ checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read
 checked.a_distance_is_measured
 checked.an_answer_on_one_wire_is_read
+checked.a_climate_is_read_plainly
 puts "libraries.rb: the libraries that set outputs or read a part hold" if checked.failures.zero?
 exit(checked.failures.zero? ? 0 : 1)

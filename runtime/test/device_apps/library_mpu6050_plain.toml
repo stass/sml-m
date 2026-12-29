@@ -1,0 +1,8 @@
+libraries = ["mpu6050", "registers"]
+
+[devices]
+imu = { at = "I2C", address = 0x68 }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 4096

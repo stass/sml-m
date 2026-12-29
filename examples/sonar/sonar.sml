@@ -6,4 +6,4 @@ fun run sonar =
   ; Process.sleep (Time.fromMilliseconds 500)
   ; run sonar )
 
-fun main {sonar : Pulse.line} = run sonar
+fun main {sonar : Hcsr04.sensor} = run sonar
