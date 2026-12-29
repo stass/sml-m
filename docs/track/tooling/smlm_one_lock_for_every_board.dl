@@ -1,0 +1,16 @@
+item(id: :smlm_one_lock_for_every_board, title: "Two boards at one computer cannot be used at the same time", severity: :medium) {
+  tag(name: :portability).
+  body(text: """
+    smlm takes one lock for all the boards of a computer (tools/smlm/board_command.c,
+    ~/.smlm-board/board-rp2040) and holds it for as long as smlm run shows what a program says. So
+    a person who watches a Pico cannot load a program onto a T-Deck beside it, though --board
+    names it: "Another command is using the board". It was met on 28 December 2026 with a Pico WH
+    and a T-Deck Plus at one laptop.
+
+    To do: a lock for each board, by what stays the same while the board goes through its loader
+    (the USB place, or the serial number where the board gives one), so that two commands meet
+    only at one board. The search for boards that a command without --board makes has to leave a
+    board alone that another command holds, and say so. On an RP2040 the board's port goes away
+    while its loader is in charge, so the lock cannot be the port's own.
+  """).
+}
