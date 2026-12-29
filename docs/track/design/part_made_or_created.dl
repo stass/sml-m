@@ -24,5 +24,5 @@ item(id: :part_made_or_created, title: "Whether a part of one device is named an
     Screen.start, show and clear stay as they are, for a program that handles a failure.
     Plan rows L3.2 to L3.5 wait for this answer; L3.1, main without its mailbox, does not.
   """).
-  closed(as: :done, note: "The owner's answer of 28 December 2026 (design section 20, Decisions recorded): A, a part of one device is named and used; create is for a part that is made of several.").
+  closed(as: :done, note: "The owner's answer of 28 December 2026 (design section 20, Decisions recorded): a screen is made by a visible line, Screen.create, since a program may have several screens; this replaces the owner's first answer of the same day, that a part of one device is named and used.").
 }
