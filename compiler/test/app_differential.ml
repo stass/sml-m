@@ -979,18 +979,24 @@ let on_a_color_glass call times =
     call times
 
 (* What each of the 13 exchanges sends is a closure in a region, the setting of the line
-   before it is another, and the bytes of the two spans of the window are two objects more.  A column of the text is four copies of four dots
-   from the image into the driver's room, and there are 64. *)
-let color_costs = [ ("Screen.show (screen, 32, 40, picture)", { nothing with region = 28; copies = 258 }) ]
+   before it is another, and the bytes of the two spans of the window are two objects
+   more.  A column of the text is four copies of four dots from the image into the driver's
+   room, and there are 64.  Two colors for a text are its object, and the sixteen runs of
+   four dots from a list of 32 pieces. *)
+let color_costs =
+  [ ("Screen.show (screen, 32, 40, picture)", { nothing with region = 28; copies = 258 });
+    ("Ok (ignore (Screen.colors (Color.rgb (200, 30, 90), white, picture)))", { nothing with heap = 52; copies = 32 }) ]
 
-(* A glass of black, one of a color of the program's, one of fifteen lines of text, a text of eight characters, and those
-   on the glass of the 10,000 characters of a text that begins far left of it. *)
+(* A glass of black, one of a color of the program's and one of fifteen lines of text; a
+   text of eight characters, and the same in two colors; what is on the glass of a text of
+   10,000 characters that begins far left of it; and a text that is not on it. *)
 let steps_of_colors =
-  [ ("Screen.clear screen", 53_300);
-    ("Screen.show (screen, 0, 0, Screen.box (320, 240, Color.rgb (200, 30, 90)))", 143_000);
-    ("Screen.show (screen, 0, 0, Screen.above (List.tabulate (15, fn _ => line \"The quick brown fox jumps over the lazy\")))", 940_000);
-    ("Screen.show (screen, 32, 40, picture)", 7_900);
-    ("Screen.show (screen, ~49680, 0, long)", 25_300);
+  [ ("Screen.clear screen", 58_000);
+    ("Screen.show (screen, 0, 0, Screen.box (320, 240, Color.rgb (200, 30, 90)))", 147_000);
+    ("Screen.show (screen, 0, 0, Screen.above (List.tabulate (15, fn _ => line \"The quick brown fox jumps over the lazy\")))", 1_044_000);
+    ("Screen.show (screen, 32, 40, picture)", 9_200);
+    ("Screen.show (screen, 32, 40, Screen.colors (Color.rgb (200, 30, 90), white, picture))", 10_300);
+    ("Screen.show (screen, ~49680, 0, long)", 29_300);
     ("Screen.show (screen, 320, 0, picture)", 42) ]
 
 (* Each call takes as many steps as are stated, and no less than nine tenths of them. *)

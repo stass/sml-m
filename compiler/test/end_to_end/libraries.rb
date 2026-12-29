@@ -281,6 +281,12 @@ class ShippedLibraries
       "the lower dots of a text between rows dropped" => ["U8.shiftLeft (byte (y div 8 + 1), 0w8 - shift)", "0w0"],
       "a box that fills the byte that it ends in" => ["if y + 8 > height then", "if y > height then"],
       "a box that fills the byte that it begins in" => ["if y < 0 then U8.shiftLeft", "if y > 8 then U8.shiftLeft"],
+      "a paper that is lit left dark" => ["if isLit paper then U8.xorb", "if false then U8.xorb"],
+      "a paper that is lit beyond its picture" => ["U8.xorb (all, inked)", "U8.xorb (0wxFF, inked)"],
+      "a text put as it lies in two lit colors" => ["if isLit ink andalso not (isLit paper) then put", "if isLit ink then put"],
+      "a text that says white of its ink" => ["= white then ink else paper", "= white then white else paper"],
+      "a text in two colors that takes no others" => ["val ink = taken oldInk and paper = taken oldPaper", "val ink = oldInk and paper = oldPaper"],
+      "a box that keeps white in two colors" => ["height = height, color = taken color", "height = height, color = color"],
       "a rectangle that is cleared first" =>
         ["                val* () =\n                  drawPart (part, picture,", "                val* () = drawPart (part, box (width, height, black), 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n                val* () =\n                  drawPart (part, picture,"],
       "a picture that is moved to a row" => ["if y mod 8 <> 0 orelse", "if"],
@@ -368,7 +374,7 @@ class ShippedLibraries
   end
 
   # The pictures that library_color_screen shows on a glass, those of its starts among them.
-  WINDOWS = 49
+  WINDOWS = 53
 
   # Each fault leaves a dot, an answer, a count of bytes or a wait that is found wrong.
   def colors_are_shown
@@ -383,6 +389,8 @@ class ShippedLibraries
       "a piece of a text that goes on past four dots" => ["Int.min (4 - within, count)", "Int.min (4, count)"],
       "a text whose top row is dropped" => ["else pieces (column, y, now)", "else pieces (column, y + 1, now)"],
       "a second byte that is the first again" => ["val next = place + wide", "val next = place"],
+      "a text drawn in black and white whatever its colors" => ["putDots (room, cells, fours,", "putDots (room, cells, whiteOnBlack,"],
+      "two dots of four exchanged" => ["two (bits mod 4) :: two (bits div 4)", "two (bits div 4) :: two (bits mod 4)"],
       "the lowest bit of green dropped" => ["0wx07E0", "0wx07C0"],
       "red where blue is" => ["bits (0w8, 0wxF800)", "bits (0w16, 0wx001F)"],
       "a long run of a color cut short" => ["fill (count - 64)", "fill (count - 65)"],

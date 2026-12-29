@@ -46,7 +46,8 @@ M0 in progress (repo + skeletons). Today:
   a tree's node, builds into the room), not steps: a field load is some 230 cycles of an M0+, a build
   1,300, another step 35.
 * Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `st7789` (a glass =
-  data; `turn` -> the chip's order). Runners' ST7789 = `runner_color_screen.{h,c}`, an SPI part whose select is
+  data; `turn` -> the chip's order). A text in two colors = `Inked`, made by `colors`, which goes through a picture once;
+  a plain text keeps `Cells` and its path. Runners' ST7789 = `runner_color_screen.{h,c}`, an SPI part whose select is
   `SCREEN_CS` + the output `SCREEN_DC` as its line; what is seen = command 0xF1 + column + row, fates 0xF0, a power cut
   0xF2; room 256; dark for good or until a reset by what its header lists. Tests: `device_apps/library_color_screen.sml`
   (dots, turns), `_wires.sml` (cuts, failures, another part's turns), seeds, windows + waits = `colors_are_shown`,

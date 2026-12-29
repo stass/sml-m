@@ -99,6 +99,9 @@ val stripes =
   Screen.beside (List.map (fn color => Screen.box (2, 11, color))
     [Color.rgb (255, 0, 0), Color.rgb (0, 255, 0), Color.rgb (0, 0, 255), Color.rgb (7, 3, 7), Color.rgb (8, 4, 8), Color.rgb (128, 64, 32)])
 
+val sea = Color.rgb (0, 90, 200)
+val inTwo = Screen.colors (rose, sea, Screen.beside [between, Screen.colors (black, Color.rgb (250, 250, 0), key)])
+
 (* As wide as a picture is. *)
 val greatest = 2147483647
 val far = Screen.beside [Screen.box (greatest - 32, 8, black), small]
@@ -134,7 +137,8 @@ fun main (wires : {bus : Spi.device, command : Pin.output}, _) =
     val () = shown (wires, upright,
       [ Sight (medium, ~9, ~5, black), Sight (Screen.above [Screen.text (Screen.digits, "1")], ~4, ~19, white), Sight (key, 21, 13, black)
       , Sight (Screen.box (300, 72, rose), ~200, ~50, white), Sight (Screen.box (3, 3, rose), 22, 25, black)
-      , Sight (far, 25 - greatest, 11, rose), Sight (far, 0, 3, rose) ])
+      , Sight (far, 25 - greatest, 11, rose), Sight (far, 0, 3, rose)
+      , Sight (inTwo, 0, 2, white), Sight (Screen.colors (sea, rose, medium), ~3, ~6, black) ])
 
     fun nothing (picture, x, y) = (fated (wires, 0w3); done (Screen.show (screen, x, y, picture)); fated (wires, 0w0))
     val least = ~greatest - 1

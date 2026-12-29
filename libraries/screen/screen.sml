@@ -34,6 +34,10 @@ structure Screen :> sig
   val left : int * picture -> picture
   val right : int * picture -> picture
 
+  (* The same picture in two colors: the first for every white dot and the second for every
+     black one.  A dot of another color keeps it. *)
+  val colors : u32 * u32 * picture -> picture
+
   (* The width and the height in dots. *)
   val size : picture -> int * int
 
@@ -76,9 +80,10 @@ structure Screen :> sig
   val start : panel -> (screen, error) result
 
   (* Shows a picture with its left top corner so many dots from the left and from the top
-     of the glass, which is any place.  What lies on the glass is drawn, on one of one
-     color from the top down and on another from the left, and nothing beside it changes.  It waits by sleeping, so a message to the
-     process that calls stays in its mailbox.  Once it returns Ok, the picture is there. *)
+     of the glass, which is any place.  What lies on the glass is drawn, and nothing
+     beside it changes: a one-color screen is filled from the top down, and a color screen
+     from the left.  It waits by sleeping, so a message to the process that calls stays in
+     its mailbox.  Once it returns Ok, the picture is there. *)
   val show : screen * int * int * picture -> (unit, error) result
 
   (* Makes the glass black. *)
@@ -103,12 +108,15 @@ end = struct
      It lies there by its rows of eight from the top, and of each it has a byte for each
      column from the left, whose lowest bit is the upper dot.  The bits below the height
      are 0.
+     Inked: such cells, whose dots are ink where a bit is 1 and paper where it is 0.  In fours
+     lie four dots down for each four bits, as a chip of many colors takes them.
      Beside, Above: two pictures of one height, and of one width, and where the second
      begins.
      Part: the columns of a picture from one on. *)
   datatype picture =
       Box of {width : int, height : int, color : u32}
     | Cells of {width : int, height : int, dots : bytes, wide : int, cellBytes : int, first : int, codes : bytes}
+    | Inked of {width : int, height : int, ink : u32, paper : u32, fours : bytes, cells : picture}
     | Beside of {width : int, height : int, seam : int, left : picture, right : picture}
     | Above of {width : int, height : int, seam : int, upper : picture, lower : picture}
     | Part of {width : int, height : int, from : int, whole : picture}
@@ -118,11 +126,13 @@ end = struct
 
   fun widthOf (Box {width, ...}) = width
     | widthOf (Cells {width, ...}) = width
+    | widthOf (Inked {width, ...}) = width
     | widthOf (Beside {width, ...}) = width
     | widthOf (Above {width, ...}) = width
     | widthOf (Part {width, ...}) = width
   fun heightOf (Box {height, ...}) = height
     | heightOf (Cells {height, ...}) = height
+    | heightOf (Inked {height, ...}) = height
     | heightOf (Beside {height, ...}) = height
     | heightOf (Above {height, ...}) = height
     | heightOf (Part {height, ...}) = height
@@ -261,9 +271,51 @@ end = struct
           let val byte = Bytes.sub (dots, columnAt (wide, cellBytes, first, codes, x) + y div 8 * wide) in
             if U8.andb (U8.shiftRight (byte, U32.fromInt (y mod 8)), 0w1) = 0w0 then black else white
           end
+      | Inked {ink, paper, cells, ...} => if dot (cells, x, y) = white then ink else paper
       | Beside {seam, left, right, ...} => if x < seam then dot (left, x, y) else dot (right, x - seam, y)
       | Above {seam, upper, lower, ...} => if y < seam then dot (upper, x, y) else dot (lower, x, y - seam)
       | Part {from, whole, ...} => dot (whole, from + x, y)
+
+  (* A color as a chip of many takes it: five bits of red, six of green and five of blue. *)
+  fun bitsOf color =
+    let fun bits (right, mask) = U32.andb (U32.shiftRight (color, right), mask)
+    in U16.fromInt (U32.toInt (U32.orb (bits (0w8, 0wxF800), U32.orb (bits (0w5, 0wx07E0), bits (0w3, 0wx001F))))) end
+
+  (* Four dots down in two colors for each four bits, the lowest of them on top. *)
+  fun foursOf (ink, paper) =
+    let
+      val ink = bitsOf ink and paper = bitsOf paper
+      val twos = Bytes.buildHeap <<paper:u16, paper:u16, ink:u16, paper:u16, paper:u16, ink:u16, ink:u16, ink:u16>>
+      fun two bits = Bytes.slice (twos, 4 * bits, 4)
+      fun from 16 = []
+        | from bits = two (bits mod 4) :: two (bits div 4) :: from (bits + 1)
+    in
+      Bytes.concatHeap (from 0)
+    end
+
+  fun colors (ink, paper, picture) =
+    let
+      fun taken color = if color = white then ink else if color = black then paper else color
+      val fours = foursOf (ink, paper)
+      fun within picture =
+        case picture of
+          Box {width, height, color} => Box {width = width, height = height, color = taken color}
+        | Cells {width, height, ...} => Inked {width = width, height = height, ink = ink, paper = paper, fours = fours, cells = picture}
+        | Inked {width, height, ink = oldInk, paper = oldPaper, fours, cells} =>
+            let
+              val ink = taken oldInk and paper = taken oldPaper
+              val fours = if ink = oldInk andalso paper = oldPaper then fours else foursOf (ink, paper)
+            in
+              Inked {width = width, height = height, ink = ink, paper = paper, fours = fours, cells = cells}
+            end
+        | Beside {width, height, seam, left, right} =>
+            Beside {width = width, height = height, seam = seam, left = within left, right = within right}
+        | Above {width, height, seam, upper, lower} =>
+            Above {width = width, height = height, seam = seam, upper = within upper, lower = within lower}
+        | Part {width, height, from, whole} => Part {width = width, height = height, from = from, whole = within whole}
+    in
+      within picture
+    end
 
   (* Drawing for a chip that takes eight dots of a column in a byte, the upper one lowest.
 
@@ -275,17 +327,25 @@ end = struct
 
   fun isLit color = U32.andb (color, 0wx808080) <> 0w0
 
+  (* Of the eight dots down from a row those that are within so many rows. *)
+  fun inside (height, y) : u8 =
+    let
+      val below = if y < 0 then U8.shiftLeft (0wxFF, U32.fromInt (~y)) else 0wxFF
+    in
+      if y + 8 > height then U8.andb (below, U8.shiftRight (0wxFF, U32.fromInt (y + 8 - height))) else below
+    end
+
   (* The eight dots down from a place, of which some may be above the picture or below. *)
   fun byteAt (picture, x, y) : u8 =
     case picture of
-      Box {height, color, ...} =>
-        if isLit color then
-          let
-            val below = if y < 0 then U8.shiftLeft (0wxFF, U32.fromInt (~y)) else 0wxFF
-          in
-            if y + 8 > height then U8.andb (below, U8.shiftRight (0wxFF, U32.fromInt (y + 8 - height))) else below
-          end
-        else 0w0
+      Box {height, color, ...} => if isLit color then inside (height, y) else 0w0
+    | Inked {height, ink, paper, cells, ...} =>
+        let
+          val all = inside (height, y)
+          val inked = byteAt (cells, x, y)
+        in
+          U8.orb (if isLit ink then inked else 0w0, if isLit paper then U8.xorb (all, inked) else 0w0)
+        end
     | Cells {dots, wide, cellBytes, first, codes, ...} =>
         let
           val top = columnAt (wide, cellBytes, first, codes, x)
@@ -330,6 +390,8 @@ end = struct
           in
             cells (x div wide, x mod wide, count)
           end
+    | Inked {ink, paper, cells, ...} =>
+        if isLit ink andalso not (isLit paper) then put (room, cells, x, y, count) else putEach (room, picture, x, y, count)
     | Beside {seam, left, right, ...} =>
         if x >= seam then put (room, right, x - seam, y, count)
         else if x + count <= seam then put (room, left, x, y, count)
@@ -357,18 +419,12 @@ end = struct
 
      Each function that puts takes the room of one exchange, and puts so many dots of the
      rows from top to bottom of a picture into it, from the place x, y on: down to bottom,
-     and then from top on in the column to the right. *)
+     and then from top on in the column to the right.  In fours are the runs of the colors
+     that cells are drawn in. *)
   val roomDots = 128
-  (* A color as the chip takes it: five bits of red, six of green and five of blue. *)
-  fun bitsOf color =
-    let fun bits (right, mask) = U32.andb (U32.shiftRight (color, right), mask)
-    in U16.fromInt (U32.toInt (U32.orb (bits (0w8, 0wxF800), U32.orb (bits (0w5, 0wx07E0), bits (0w3, 0wx001F))))) end
   val blackDots = Bytes.fromList (List.tabulate (2 * roomDots, fn _ => 0wx00))
   val whiteDots = Bytes.fromList (List.tabulate (2 * roomDots, fn _ => 0wxFF))
-  (* Four dots down for each four bits, the lowest of them on top. *)
-  val fours =
-    Bytes.fromList (List.tabulate (128, fn i =>
-      if U32.andb (U32.shiftRight (U32.fromInt (i div 8), U32.fromInt (i mod 8 div 2)), 0w1) = 0w0 then 0wx00 else 0wxFF))
+  val whiteOnBlack = foursOf (white, black)
 
   fun putBox (room : local Buffer.writer, color, count) =
     if color = black then Buffer.buildInto (room, <<(Bytes.slice (blackDots, 0, 2 * count)):bytes>>)
@@ -394,7 +450,7 @@ end = struct
         end
       end
 
-  fun putDots (room : local Buffer.writer, picture, top, bottom, x, y, count) =
+  fun putDots (room : local Buffer.writer, picture, fours, top, bottom, x, y, count) =
     case picture of
       Box {color, ...} => putBox (room, color, count)
     | Cells {dots, wide, cellBytes, first, codes, ...} =>
@@ -443,19 +499,20 @@ end = struct
         in
           columns (x, y, count)
         end
+    | Inked {fours, cells, ...} => putDots (room, cells, fours, top, bottom, x, y, count)
     | Beside {seam, left, right, ...} =>
-        if x >= seam then putDots (room, right, top, bottom, x - seam, y, count)
-        else if seam - x >= count then putDots (room, left, top, bottom, x, y, count)
+        if x >= seam then putDots (room, right, fours, top, bottom, x - seam, y, count)
+        else if seam - x >= count then putDots (room, left, fours, top, bottom, x, y, count)
         else
           let val ofLeft = (seam - x) * (bottom - top) - (y - top) in
-            if count <= ofLeft then putDots (room, left, top, bottom, x, y, count)
+            if count <= ofLeft then putDots (room, left, fours, top, bottom, x, y, count)
             else
-              let val* () = putDots (room, left, top, bottom, x, y, ofLeft)
-              in putDots (room, right, top, bottom, 0, top, count - ofLeft) end
+              let val* () = putDots (room, left, fours, top, bottom, x, y, ofLeft)
+              in putDots (room, right, fours, top, bottom, 0, top, count - ofLeft) end
           end
     | Above {seam, upper, lower, ...} =>
-        if bottom <= seam then putDots (room, upper, top, bottom, x, y, count)
-        else if top >= seam then putDots (room, lower, top - seam, bottom - seam, x, y - seam, count)
+        if bottom <= seam then putDots (room, upper, fours, top, bottom, x, y, count)
+        else if top >= seam then putDots (room, lower, fours, top - seam, bottom - seam, x, y - seam, count)
         else
           let
             (* The rest of one column in the one part or in the other, and then on. *)
@@ -464,15 +521,15 @@ end = struct
                 val stop = if y < seam then seam else bottom
                 val now = Int.min (count, stop - y)
                 val* () =
-                  if y < seam then putDots (room, upper, top, seam, x, y, now)
-                  else putDots (room, lower, 0, bottom - seam, x, y - seam, now)
+                  if y < seam then putDots (room, upper, fours, top, seam, x, y, now)
+                  else putDots (room, lower, fours, 0, bottom - seam, x, y - seam, now)
               in
                 if now = count then Ok () else if y < seam then across (x, seam, count - now) else across (x + 1, top, count - now)
               end
           in
             across (x, y, count)
           end
-    | Part {from, whole, ...} => putDots (room, whole, top, bottom, from + x, y, count)
+    | Part {from, whole, ...} => putDots (room, whole, fours, top, bottom, from + x, y, count)
 
   datatype error = NoAnswer | Bus | Unexpected | RowsOfEight
 
@@ -683,7 +740,7 @@ end = struct
               val count = Int.min (roomDots, missing)
               val* () =
                 region r limit 128 in
-                  transfer (wires, false, (fn room => putDots (room, picture, top, bottom, x, y, count)) at r)
+                  transfer (wires, false, (fn room => putDots (room, picture, whiteOnBlack, top, bottom, x, y, count)) at r)
                 end
               val passed = y - top + count
             in

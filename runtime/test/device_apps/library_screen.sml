@@ -95,6 +95,15 @@ val pictures =
       (List.map (fn color => Screen.box (3, 8, color))
         [Color.rgb (127, 127, 127), Color.rgb (0, 128, 0), Color.rgb (128, 0, 0), black, Color.rgb (0, 0, 128)]) ]
 
+(* In two colors of which one, the other, both or none is lit, and twice. *)
+val dim = Color.rgb (40, 60, 80)
+val bright = Color.rgb (90, 200, 20)
+val inTwo =
+  [ Screen.colors (dim, bright, medium), Screen.colors (bright, dim, small), Screen.colors (bright, white, key)
+  , Screen.colors (dim, black, medium), Screen.colors (black, white, nested), Screen.colors (dim, white, between)
+  , Screen.colors (black, white, Screen.beside [Screen.colors (black, white, key), key, Screen.box (3, 16, dim)])
+  , Screen.right (20, Screen.colors (black, white, Screen.left (11, medium))) ]
+
 (* What the functions of pictures say of themselves. *)
 fun meanings () =
   let
@@ -105,6 +114,8 @@ fun meanings () =
       in holds (String.concat (List.tabulate (#1 (Screen.size picture), dot)) = dots) end
     val joined = Screen.beside [three, five]
     val stacked = Screen.above [Screen.box (2, 1, white), three]
+    fun is (picture, places) = List.app (fn (x, y, color) => holds (Screen.dot (picture, x, y) = color)) places
+    val twice = Screen.colors (bright, dim, Screen.beside [Screen.colors (black, 0w7, three), Screen.box (1, 3, white), Screen.box (1, 3, 0w9)])
     fun sameBox (font, words) =
       let
         val (width, height) = Screen.size (Screen.text (font, "0"))
@@ -144,6 +155,12 @@ fun meanings () =
   ; reads (Screen.text (Screen.small, "~"), 3, "01001")
   ; reads (Screen.text (Screen.small, "L\194\176\194\178"), 1, "10000" ^ "01100" ^ "11000")
   ; reads (Screen.text (Screen.small, "L\194\176\194\178"), 2, "10000" ^ "10010" ^ "00100")
+  ; measures (Screen.colors (dim, bright, nested), #1 (Screen.size nested), #2 (Screen.size nested))
+  ; is (Screen.colors (bright, dim, three), [(0, 0, bright), (1, 0, dim), (4, 2, bright), (5, 0, black)])
+    (* A black that was asked for is black as any, and other colors stay. *)
+  ; is (twice, [(0, 0, dim), (1, 0, 0w7), (5, 0, bright), (6, 0, 0w9)])
+  ; is (Screen.colors (bright, dim, Screen.above [three, Screen.box (5, 1, 0w9), Screen.right (2, five)]),
+        [(0, 0, bright), (4, 3, 0w9), (0, 4, dim), (1, 4, bright), (4, 4, dim), (0, 5, bright)])
     (* What a font lacks, a control character, and characters of two, three and four bytes. *)
   ; sameBox (Screen.medium, "\n")
   ; sameBox (Screen.small, "\195\169")
@@ -168,6 +185,8 @@ fun main ({part : I2c.device}, _) =
         meanings ()
       ; holds (width = 128 andalso height = 64)
       ; List.app (fn picture => show overWhite (picture, 37, 8)) pictures
+      ; List.app (fn picture => show overBlack (picture, 37, 8)) inTwo
+      ; show overWhite (Screen.colors (black, white, medium), ~9, ~8)
       ; show overBlack (between, 90, 48)
 
         (* Across each edge and each corner of the glass. *)
