@@ -4,8 +4,11 @@ item(id: :oled_on_a_board, title: "What a real screen has not shown of the libra
     WH: the programs of design 44 that use a one-color screen ran, the owner found the text good and
     the graph working; the times are in
     records:measurements/2026-12-28-the-library-screen-on-a-pico.md@d54e2e1. To be seen still:
-    - a screen whose VCC is pulled and put back is told as an error, and comes back by a start;
-    - a wire pulled in a start and in a show;
+    - with Screen.start and Screen.show, a supply and a wire pulled: Screen.print has shown both, SDA
+      and then VCC pulled during a count, with a line for each wait and the numbers back by
+      themselves (records:measurements/2026-12-28-the-library-screen-on-a-pico.md@216aaac), in a
+      build from before the settings went out again with the word that lights the screen;
+    - a supply that bounces while the screen is started, which that change is for;
     - a sensor that exchanges on the same bus during a picture;
     - the brightness: the level of 0xDB is the sheet's 0x20 and not the 0x40 of common programs,
       which its table does not have.
