@@ -8,6 +8,7 @@
  * The runners' part on an I2C bus that keeps what it is told, which an image asks for by
  * its address.  At the addresses of RUNNER_SCREEN_ADDRESS and the next it is a screen,
  * whose chip is runner_screen.h's.
+ * At RUNNER_AIR_ADDRESS it is a sensor of the air (runner_air.h).
  * At RUNNER_SENSOR_ADDRESS it plays an MPU6050 as far as its maker's map of
  * registers (RM-MPU-6000A-00, revision 4.2) says how one answers: the first byte sent
  * to it is the number of a register, those behind it go into the registers from there
@@ -22,7 +23,7 @@
  *	  there since the last one, which a real part would not take; asleep, it is
  *	  zeros.
  *
- * A write from register RUNNER_FATES on, which neither part has, says what
+ * A write from register RUNNER_FATES on, which no library writes to, says what
  * becomes of the exchanges behind it, a byte for each, and the last one for all that
  * follow.  Such a write always succeeds itself, once the bus takes it.  Of an exchange
  * that fails the sensor takes nothing, and the screen all but the last byte.

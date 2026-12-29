@@ -36,6 +36,7 @@ M0 in progress (repo + skeletons). Today:
   cut = 0xF2; a command that no table has = dark for good, a value that none has = dark until the
   command comes with one that fits), for `screen` (below);
   `ds3231` = the plain registers at 0x68, told the bytes of a time (`library_ds3231.sml`);
+  `bme280` = the part at 0x76 (`runtime/test/runner_air.{h,c}`; counts + trimming values made up, wanted numbers = the sheet's formula in doubles);
   a said line of a library <= 100 bytes, else cut;
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:

@@ -1,0 +1,9 @@
+item(id: :degrees_of_dht, title: "A library of an I2C part names dht for its rounding", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    Bme280 takes whole and fahrenheit from the library dht, which is otherwise about sensors on
+    one wire. A library of its own for the two would be longer than they are. When a second
+    climate part on the I2C bus lands (AHT20, SHT4x), three libraries want them beside dht11 and
+    dht22, and a library of whole numbers from thousandths is the shorter text.
+  """).
+}

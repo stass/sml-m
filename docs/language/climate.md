@@ -5,6 +5,9 @@ many kits have. Each measures the air's temperature and humidity and sends both 
 The libraries `dht22` and `dht11` read them. Which of the two you have is on the shop's page, and
 often on the box.
 
+A third sensor, the BME280, also measures the pressure of the air. It is wired otherwise, and has
+[a part of this page of its own](#a-bme280-the-pressure-of-the-air-too).
+
 **These boards run this:** every board with an RP2040 or an RP2350, such as the Pico and the
 Pico 2, and the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK. It has
 been tried with a real part on a Raspberry Pi Pico: the DHT11 of a kit.
@@ -86,6 +89,42 @@ fun main {climate : Dht11.sensor} = run climate
 
 * `Dht11.explain error` is the sentence that the plain calls write. A program that does something else for one of the two errors
   names them, `Err Dht11.NoAnswer` and `Err Dht11.Unexpected`.
+
+## A BME280: the pressure of the air too
+
+A BME280 measures temperature, humidity and air pressure, and is wired by the four wires of
+[an I2C bus](i2c.md#wiring). The library `bme280` reads it, on every board with such a bus but a T-Deck.
+**It has not been tried with a real part.** The library follows its maker's data sheet, and was tested
+against a part that a program plays. If you have one, tell us what it says.
+
+```sml
+fun main {climate : Bme280.sensor} =
+  Log.line (Int.toString (Bme280.fahrenheit climate) ^ " F")
+```
+
+```toml
+libraries = ["bme280"]
+
+[devices]
+climate = { at = "I2C", address = 0x76 }
+```
+
+* `Bme280.celsius`, `Bme280.fahrenheit` and `Bme280.percent` are as those of the DHT11 above, and
+  `Bme280.hectopascals climate` is the pressure in hectopascals, which are the same as millibars. Each
+  call measures anew and waits as those do, but without the two seconds: a call takes some thirty
+  thousandths of a second.
+* **The pressure is that of the place where the sensor is.** A weather report states what it would be at
+  the level of the sea, which is some 12 hectopascals more for each 100 meters that you are above it.
+* `Bme280.read climate` gives all three of one measurement, `Ok {temperature, humidity, pressure}`,
+  in thousandths of a degree Celsius, of a percent and of a hectopascal, or an `Err`.
+  [`examples/weather`](../../examples/weather/weather.sml) says them every ten seconds.
+* Use 3.3 V, never 5 V. If nothing answers at 0x76, write `address = 0x77`: it is one of the two.
+
+| The plain calls say | `read` gives | What to look at |
+|---|---|---|
+| `no climate sensor answers: ...` | `Err NoAnswer` | The four wires, and then the address |
+| `the climate sensor's wires fail: ...` | `Err Bus` | A wire touches another or is held low |
+| `the part that answers is no BME280, or loses its power: ...` | `Err Unexpected` | Many boards that are sold as a BME280 bear a BMP280, which looks the same and measures no humidity: the library does not read it. If it is the right one, its power wire is loose. A number outside what the part can measure is told so too |
 
 ## When it does not work
 

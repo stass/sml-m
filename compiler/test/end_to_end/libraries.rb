@@ -3,7 +3,7 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those of a part on an I2C bus, registers, mpu6050, keyboard, and
+# those of a part on an I2C bus, registers, mpu6050, keyboard, bme280, and
 # ds3231, or on a line of pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
 # (runtime/test/app_runner.c), which print each wave that an output is given, the end
 # that it goes to, and what a part is sent:
@@ -736,6 +736,35 @@ class ShippedLibraries
     end
   end
 
+  def the_air_is_measured
+    source = File.join(@programs, "library_bme280")
+    lines = ["the part that answers is no BME280, or loses its power: a BMP280 looks the same",
+             "no climate sensor answers: look at its four wires, then at its address",
+             "the climate sensor's wires fail: one is loose or touches another"]
+    returns = ->(acts) { acts.ending == ["returned"] && acts.said == lines }
+    holds("the air", acts_of(source, lines: SHOWN_LINES), &returns)
+    { "any part taken for the sensor" => ["<<0x60:u8>> => SOME ()", "<<_:u8>> => SOME ()"],
+      "what an earlier program set" => ["val* () = Registers.write (part, reset, 0wxB6)", "val () = ()"],
+      "the humidity set behind the control" =>
+        ["(part, humidityControl, 0wx01)\n      val* () = Registers.write (part, control, 0wx25)",
+         "(part, control, 0wx25)\n      val* () = Registers.write (part, humidityControl, 0wx01)"],
+      "a loss of power that nobody sees" => ["<<_:u5, 1:u3>>", "<<_:u8>>"],
+      "no trimming values taken for some" => ["<<0xFFFFFFFF:u32, _:bytes>> => NONE\n        | ", ""],
+      "the bytes of a value exchanged" => ["t3:i16le,", "t3:i16be,"],
+      "the halves of a shared byte exchanged" => ["low5:u4, low4:u4", "low4:u4, low5:u4"],
+      "a value of humidity without its sign" => ["I8.toInt high * 16", "Int.abs (I8.toInt high) * 16"],
+      "the pressure not corrected by the warmth" => ["warmth / 2.0 - 64000.0", "0.0 - 64000.0"],
+      "a dry air below zero" => ["F32.max (0.0, F32.min (100.0,", "F32.max (~10.0, F32.min (100.0,"],
+      "a wet air past a hundred" => ["F32.min (100.0,", "F32.min (200.0,"],
+      "a colder air than it measures" => ["~40.0, 85.0", "~60.0, 85.0"],
+      "a higher pressure than it measures" => ["30000.0, 110000.0", "30000.0, 210000.0"] }.each do |what, change|
+      caught(what, acts_of(source, libraries: { "bme280" => [change] }, lines: SHOWN_LINES), &returns)
+    end
+    holds("the weather", acts_of(File.join(@examples, "weather/weather"))) do |acts|
+      acts.said.first(4) == ["25 C, 57 %, 1007 hPa", "~40 C, 26 %, 909 hPa", "85 C, 100 %, 1099 hPa", "25 C, 0 %, 308 hPa"]
+    end
+  end
+
   def a_clock_is_set_and_read
     source = File.join(@programs, "library_ds3231")
     # The time in one exchange, and what says that the clock goes behind it.
@@ -955,6 +984,7 @@ checked.a_text_is_printed
 checked.a_print_waits_for_its_screen
 checked.screens_stand_apart
 checked.a_color_screen_comes_back
+checked.the_air_is_measured
 checked.a_clock_is_set_and_read
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read

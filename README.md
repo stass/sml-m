@@ -283,6 +283,7 @@ handed its pin.
   [a sensor of distance](docs/language/distance.md) and
   [sensors of temperature and humidity](docs/language/climate.md). `hcsr04` and `dht11`
   have each been tried with a kit's sensor.
+- **Air pressure.** The library `bme280` reads [a BME280](docs/language/climate.md#a-bme280-the-pressure-of-the-air-too). It has not been tried with a real part.
 - **The date and the time.** The library `ds3231` sets and reads [a DS3231](docs/language/clock.md). It has not been tried with a real part.
 - **The keys of a T-Deck.** The library `keyboard` reads the board's own keyboard, and
   [examples/keyboard](examples/keyboard/keyboard.sml) says each line that is typed

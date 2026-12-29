@@ -1,0 +1,7 @@
+# A BME280 on a Raspberry Pi Pico: its VCC or VIN to 3V3, GND to GND, SDA to GP4 and SCL
+# to GP5.  Never VCC to VBUS: a part fed 5 V can put them on a pin, which can destroy the
+# board.  Some boards with this chip have the address 0x77.
+libraries = ["bme280"]
+
+[devices]
+climate = { at = "I2C", address = 0x76 }

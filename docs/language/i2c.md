@@ -39,7 +39,7 @@ thousandths of the earth's pull. One that lies flat on the table says something 
   the sensor is away.
 
 The other libraries for parts on this bus: a
-[DS3231](clock.md) for the date and the time. A part that no library knows takes
+[BME280](climate.md#a-bme280-the-pressure-of-the-air-too) for the air, a [DS3231](clock.md) for the date and the time. A part that no library knows takes
 [a few lines more](#a-parts-registers-in-one-call).
 
 Read so far: the motion sensor inside a micro:bit V2, the keyboard of a

@@ -1,0 +1,10 @@
+item(id: :bmp280_beside_bme280, title: "A BMP280 is told as no BME280 and is not read", severity: :low) {
+  body(text: """
+    Many boards that are sold as a BME280 bear a BMP280, with the identity 0x58 and no humidity;
+    21 libraries of the parts survey are for it. Its registers and formulas of temperature and
+    pressure are the same (its sheet BST-BMP280-DS001, revision 1.26, 3.11). Bme280.percent has
+    nothing to give for one, so it wants a library bmp280 of its own that shares the arithmetic.
+    The parts survey's other choice for light, the BH1750, has no identity, and its maker's site
+    serves no data sheet for it any more; a seller's copy would be the source.
+  """).
+}

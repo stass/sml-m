@@ -12,6 +12,7 @@
 
 #include "devices.h"
 #include "load.h"
+#include "runner_air.h"
 #include "runner_bluetooth.h"
 #include "runner_color_screen.h"
 #include "runner_devices.h"
@@ -500,7 +501,7 @@ static int64_t sensor_values[RUNNER_DEVICES][BUS_PARAMETERS];
 static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 },
 	{ BUS_SPEED, BUS_SPEED } };
 static const smlm_range_t sensor_admits[BUS_PARAMETERS] = {
-	{ RUNNER_SCREEN_ADDRESS, RUNNER_SENSOR_ADDRESS },
+	{ RUNNER_SCREEN_ADDRESS, RUNNER_AIR_ADDRESS },
 	{ BUS_SPEED, BUS_SPEED } };
 
 /* A stream here, which is no wire. */
