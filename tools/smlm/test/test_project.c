@@ -370,14 +370,14 @@ test_refused_bus_part(smlm_unit_t *unit)
 	    "250000. Leave speed out for 100000, which every bus and every part "
 	    "takes, or write 400000 where both the part and this bus do.\n"
 	    NOT_UNTIL));
-	SMLM_CHECK(unit, refusal("need 2 I2c.device imu SENSORS address=25 "
+	SMLM_CHECK(unit, refusal("need 2 I2c.device imu INTERNAL address=25 "
 	    "speed=400000\n", refused, "0.1"));
-	SMLM_CHECK(unit, says("blink.toml:2: imu = \"SENSORS\": this board admits "
+	SMLM_CHECK(unit, says("blink.toml:2: imu = \"INTERNAL\": this board admits "
 	    "no part with that address there, or runs this bus at 100000 alone. "
 	    "Leave speed out, and it is 100000.\n" NOT_UNTIL));
-	SMLM_CHECK(unit, refusal("need 2 I2c.device chip SENSORS address=112 "
+	SMLM_CHECK(unit, refusal("need 2 I2c.device chip INTERNAL address=112 "
 	    "speed=100000\n", refused, "0.1"));
-	SMLM_CHECK(unit, says("blink.toml:2: chip = \"SENSORS\": this board admits "
+	SMLM_CHECK(unit, says("blink.toml:2: chip = \"INTERNAL\": this board admits "
 	    "no part with that address there.\n" NOT_UNTIL));
 }
 

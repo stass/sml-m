@@ -101,11 +101,11 @@ A dot lights in the middle. Tilt the board, and it rolls to the edge that is low
 board level, and it stays where it is. Which way it rolls is not yet confirmed on a board: if
 it climbs instead, please report it.
 
-The sensor is a part on two wires inside the board. The project file names them `SENSORS`, and
+The sensor is a part on two wires inside the board. The project file names them `INTERNAL`, and
 the sensor by its address:
 
 ```toml
-sensor = { at = "SENSORS", address = 0x19 }
+sensor = { at = "INTERNAL", address = 0x19 }
 ```
 
 [Sensors on two wires](language/i2c.md) has the rest, also for a part of your own: its data goes to

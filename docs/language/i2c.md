@@ -53,8 +53,8 @@ board that has a bus, so the file need not change with the board:
 | Feather RP2040 DVI | SDA | SCL |
 | micro:bit V2 | P20 | P19 |
 
-The micro:bit V2 has a second bus, `SENSORS`, inside the board. Its motion sensor is there:
-`{ at = "SENSORS", address = 0x19 }`, and nothing has to be wired.
+The micro:bit V2 has a second bus, `INTERNAL`, inside the board. Its motion sensor is there:
+`{ at = "INTERNAL", address = 0x19 }`, and nothing has to be wired.
 [`examples/marble`](../../examples/marble/marble.sml) reads it.
 
 On a Pico, a KB2040 or a Feather, name other pads by the two, the data pad first:
@@ -84,7 +84,7 @@ screen = { at = "I2C", address = 0x3C, speed = 400000 }
 - The two wires need resistors for it, of 4.7 kilohms or less from each to 3.3 V. Most parts on a
   board of their own have them, and so has the micro:bit's edge. A bare chip on a Pico or a KB2040
   has none: put two in, or stay at the usual speed. Keep the wires short, a hand's width.
-- The micro:bit's own `SENSORS` bus runs at 100000 alone, and so does `I2C` on a Feather RP2040
+- The micro:bit's own `INTERNAL` bus runs at 100000 alone, and so does `I2C` on a Feather RP2040
   DVI: other parts of the board hear them. The Feather's other pairs of pads take both.
 
 If a part answers at 100000 and fails with `NoAnswer` or wrong values at 400000, the wires or the

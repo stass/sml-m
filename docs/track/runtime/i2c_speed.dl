@@ -16,7 +16,7 @@ item(id: :i2c_speed, title: "A project file cannot ask for a faster I2C bus", se
   closed(as: :done, note: """
     Option (a), in basis/kinds/i2c.toml and the one driver of the kind. The clock is decided as an
     engine configures its parts, before the first exchange, and forgotten at the engine's end. The
-    RP2040, the RP2350 and the micro:bit's bus at the edge take both speeds, and SENSORS 100000 alone.
+    RP2040, the RP2350 and the micro:bit's bus at the edge take both speeds, and INTERNAL 100000 alone.
     What a board has still to show is tracker i2c_at_400_on_a_board.
   """).
 }

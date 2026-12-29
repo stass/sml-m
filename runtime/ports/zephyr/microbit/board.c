@@ -22,9 +22,9 @@
  * of a firmware with the radio's driver has.
  *
  * I2C is the bus on the contacts that the pinout gives it, P20 for the data and P19 for
- * the clock.  SENSORS is the one inside the board, on pads that no contact has, with the
+ * the clock.  INTERNAL is the one inside the board, on pads that no contact has, with the
  * chip that senses motion and the magnetic field.  The interface chip is on it too, where
- * it takes commands to erase its flash and to put the board to sleep.  So SENSORS admits
+ * it takes commands to erase its flash and to put the board to sleep.  So INTERNAL admits
  * no address but those of the sensors that the makers fit, from 0x19 to 0x1F; the
  * interface chip's begin at 0x70.  And it runs at the slow clock alone, since the
  * interface chip hears it too and nobody has read what that chip bears.
@@ -90,7 +90,7 @@
 	ROW(P11, "P11", 0 * 32 + 23)
 
 #define	BUSES(ROW)	\
-	ROW(SENSORS, "SENSORS", 0, 0 * 32 + 16, 0 * 32 + 8, 0x19, 0x1F,	\
+	ROW(INTERNAL, "INTERNAL", 0, 0 * 32 + 16, 0 * 32 + 8, 0x19, 0x1F,	\
 	    smlm_i2c_slow_alone)	\
 	ROW(EDGE, "I2C", 1, 1 * 32 + 0, 0 * 32 + 26,	\
 	    SMLM_KINDS_LEAST_I2c_device_address,	\

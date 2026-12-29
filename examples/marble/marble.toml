@@ -14,7 +14,7 @@ col4 = "COL4"
 col5 = "COL5"
 
 # The motion sensor, on the wires inside the board.
-sensor = { at = "SENSORS", address = 0x19 }
+sensor = { at = "INTERNAL", address = 0x19 }
 
 # The program, which starts in the function marble.
 [[process]]

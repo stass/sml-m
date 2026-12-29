@@ -230,7 +230,7 @@ watch_leds(uint32_t pin, bool high)
  * sleeps until its register 0x20 is written, and what it feels is in the registers from
  * 0x28 on, the lower byte first.  The first question of all it does not hear.
  */
-enum { SENSORS, EDGE, SENSOR_ADDRESS = 0x19, DEAF_TO = 1 };
+enum { INTERNAL, EDGE, SENSOR_ADDRESS = 0x19, DEAF_TO = 1 };
 
 static struct {
 	bool			asked;		/* its bus's handler is due */
@@ -251,13 +251,13 @@ smlm_zephyr_i2c_claim(uint32_t bus, uint32_t data, uint32_t clock)
 bool
 smlm_zephyr_i2c_data_high(uint32_t bus)
 {
-	return (bus == SENSORS);
+	return (bus == INTERNAL);
 }
 
 bool
 smlm_zephyr_i2c_clock_high(uint32_t bus)
 {
-	return (bus == SENSORS);
+	return (bus == INTERNAL);
 }
 
 void
@@ -268,7 +268,7 @@ smlm_zephyr_i2c_begin(uint32_t bus, bool fast, uint32_t address,
 	const int16_t x = screen.pictures < TO_THE_LEFT ? 8000 : -8000;
 	const int16_t y = screen.pictures < TO_THE_LEFT ? -8000 : 0;
 
-	CHECK(bus == SENSORS && !fast && address == SENSOR_ADDRESS && !sensor.answers);
+	CHECK(bus == INTERNAL && !fast && address == SENSOR_ADDRESS && !sensor.answers);
 	sensor.answers = true;
 	sensor.seen = (smlm_zephyr_i2c_seen_t){ .stopped = true, .whole = true };
 	if (sensor.questions++ < DEAF_TO) {
@@ -292,7 +292,7 @@ smlm_zephyr_i2c_begin(uint32_t bus, bool fast, uint32_t address,
 void
 smlm_zephyr_i2c_end(uint32_t bus)
 {
-	CHECK(bus == SENSORS);
+	CHECK(bus == INTERNAL);
 }
 
 void
@@ -313,7 +313,7 @@ smlm_zephyr_i2c_stop(uint32_t bus)
 void
 smlm_zephyr_i2c_pend(uint32_t bus)
 {
-	CHECK(bus == SENSORS && !sensor.asked);
+	CHECK(bus == INTERNAL && !sensor.asked);
 	sensor.asked = true;
 }
 
@@ -370,10 +370,10 @@ smlm_zephyr_idle_until(uint64_t wake)
 	    wake == 0) && "a process computes");
 	if (sensor.asked) {
 		sensor.asked = false;
-		smlm_zephyr_i2c_event(SENSORS, &(smlm_zephyr_i2c_seen_t){ 0 });
+		smlm_zephyr_i2c_event(INTERNAL, &(smlm_zephyr_i2c_seen_t){ 0 });
 	} else if (sensor.answers) {
 		sensor.answers = false;
-		smlm_zephyr_i2c_event(SENSORS, &sensor.seen);
+		smlm_zephyr_i2c_event(INTERNAL, &sensor.seen);
 	} else if (now < wake) {
 		CHECK(wake < LAST_TICK && "something is still to come");
 		now = wake;
@@ -496,8 +496,8 @@ test_input(const smlm_device_t *entry, held_t held)
 static void
 test_bus(const smlm_device_t *entry, const smlm_unit_t *unit)
 {
-	const bool inside = strcmp(entry->name, "SENSORS") == 0;
-	const uint32_t bus = inside ? SENSORS : EDGE;
+	const bool inside = strcmp(entry->name, "INTERNAL") == 0;
+	const uint32_t bus = inside ? INTERNAL : EDGE;
 	const int64_t values[] = { 0x19, SMLM_I2C_SLOW };
 	struct {
 		smlm_bus_client_t	client;

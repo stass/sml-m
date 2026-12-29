@@ -9,6 +9,5 @@ item(id: :microbit_sensor_bus_name, title: "The name of the I2C bus inside the m
     A change is one word in runtime/ports/zephyr/microbit/board.c, its test, the example's project
     file, docs/microbit.md, docs/language/i2c.md and design 36.
   """).
-  asks(question: "May the I2C bus inside the micro:bit V2, with its motion sensor and compass, be called SENSORS in a project file?").
-  tag(name: :question).
+  closed(as: :done, note: "INTERNAL, by the owner's answer of 28 December 2026 (design section 20, Decisions recorded): one word for a bus inside a board, on the micro:bit as on the T-Deck.").
 }
