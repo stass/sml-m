@@ -41,7 +41,8 @@ cable first. Then run the program again.
 
 **Which screen.** Many kits have it: black, the size of a stamp, 128 by 64 dots, four pins. The shop's page
 must say **SSD1306**, the name of its chip. A screen of 1.3 inches looks the same and often has another
-chip, an SH1106. That one shows a shifted picture or random dots.
+chip, an SH1106. That one shows a shifted picture or random dots. For a screen with colors, as on a
+LilyGO T-Deck, see [a color screen](#a-color-screen).
 
 **Which board.** A Raspberry Pi Pico or Pico 2, an Adafruit KB2040 or Feather RP2040 DVI, or a micro:bit V2
 at its edge. It has been tried on a Raspberry Pi Pico WH with a kit's screen and on no other
@@ -433,3 +434,98 @@ second. The next print that has to wait says it again, so a loose wire can give 
 | The two numbers of the sensor do not change, or never come | The sensor does not answer, or its answer comes broken. `smlm run` shows a line that says which. See [its page](climate.md) |
 | The screen is dark, and nothing is said | The program has ended, and the screen lost its power after that. Run the program again |
 | A picture that is shifted, or a stripe of random dots at one side | The chip is probably an SH1106 |
+
+## A color screen
+
+The library also draws on a color screen with the chip **ST7789**. The one that has been tried is in
+the LilyGO T-Deck: 320 dots wide and 240 high, on the board already, so there is nothing to wire.
+The [T-Deck page](../t-deck.md) says how to get SMLMicro on the board. Other boards with an
+[SPI bus](spi.md) have not been tried with such a screen, and this page gives no wiring for one.
+
+The project file names three things:
+
+```toml
+libraries = ["screen"]
+
+[devices]
+bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
+command = { at = "SCREEN_DC", end = "hold" }
+light = { at = "BACKLIGHT", end = "low" }
+```
+
+- `bus` is the SPI bus, and `select` says that the screen is meant. `rate` is how fast the board may
+  send, in hertz.
+- `command` is a pin by which the screen tells a command from a color. Its line states `end = "hold"`.
+- `light` is the light behind the screen. The screen is dark until a program makes this pin high.
+  `end = "low"` turns the light off when the program stops.
+
+This program writes a word:
+
+```sml
+fun wait () = ( Process.sleep (Time.fromSeconds 3600); wait () )
+
+fun main {bus : Spi.device, command : Pin.output, light : Pin.output} =
+  let val screen = Screen.st7789 (Screen.tdeck, {bus = bus, command = command}) in
+    ( Screen.print (screen, "Hello!")
+    ; Pin.set (light, true)
+    ; wait () )
+  end
+```
+
+`Screen.st7789` makes a screen of the two devices. Its first part, `Screen.tdeck`, says what glass
+it is. `print` draws white letters on black, as on the small screen. The glass holds 15 lines of 40
+characters. `wait` keeps the program running, since the light goes off when the program ends.
+
+### Colors, and a text that changes
+
+A color is `Color.rgb (red, green, blue)`, each from 0 to 255. `Screen.box` takes one.
+`Screen.colors (ink, paper, picture)` draws a picture with its white dots in the color `ink` and its
+black dots in the color `paper`. This program shows a red bar and, under it, a count in yellow on
+blue:
+
+```sml
+val red = Color.rgb (255, 0, 0)
+val yellow = Color.rgb (255, 255, 0)
+val blue = Color.rgb (0, 0, 255)
+
+fun count (screen, n) =
+  let
+    val field = Screen.left (320, Screen.text (Screen.large, Int.toString n))
+  in
+    case Screen.show (screen, 0, 100, Screen.colors (yellow, blue, field)) of
+      Ok () => (Process.sleep (Time.fromSeconds 1); count (screen, n + 1))
+    | Err error => Log.line (Screen.explain error)
+  end
+
+fun main {bus : Spi.device, command : Pin.output, light : Pin.output} =
+  case Screen.start (Screen.st7789 (Screen.tdeck, {bus = bus, command = command})) of
+    Err error => Log.line (Screen.explain error)
+  | Ok screen =>
+      case Screen.show (screen, 0, 0, Screen.box (320, 10, red)) of
+        Err error => Log.line (Screen.explain error)
+      | Ok () => ( Pin.set (light, true); count (screen, 0) )
+```
+
+The field is as wide as the screen, so its blue goes from side to side and wipes a longer number.
+
+**Use `show` for what changes.** On a color screen made by `Screen.st7789`, each `Screen.print` sets
+the screen up again, makes it black and then draws, so the screen flashes. `Screen.start` sets it up
+once and gives a screen that `print` and `show` draw on directly.
+
+**What is different from the small screen.**
+
+- A picture can go anywhere: there are no [rows of eight](#rows-of-eight).
+- `Screen.width` is 320 and `Screen.height` is 240. The four fonts give 30 lines of 64 characters
+  (`small`), 15 of 40 (`medium`), 7 of 20 (`large`) and 3 of 10 (`digits`).
+- The screen does not tell the board that it is there. Where it stays black, the program gets no
+  error.
+
+**Another glass.** A screen of another maker may need other numbers in the place of `Screen.tdeck`:
+[the T-Deck page](../t-deck.md#5-draw-on-the-screen) shows them.
+
+### How long a whole screen takes
+
+Nobody has measured it on a board. A calculation for the processor of a Raspberry Pi Pico gives
+about a fifth of a second for a whole screen of black or white, a third of a second for another
+color, and 0.6 seconds for a screen full of text. The T-Deck has another processor, and nothing has
+been calculated for it. Where only a part changes, show that part: it takes far less.

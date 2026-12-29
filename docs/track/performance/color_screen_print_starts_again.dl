@@ -1,0 +1,11 @@
+item(id: :color_screen_print_starts_again, title: "Each print on a color screen sets the screen up again", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Screen.print on the value that Screen.st7789 gives finds it not started at every call: the
+    value does not change, and print returns nothing that could carry a started one. So each print
+    resets the chip, waits 245 ms, fills the glass black and only then draws the text, and a
+    person sees the screen flash. The plain form of a program that writes a changing number with
+    print does this once a turn. The user page (docs/language/screens.md, "A color screen") says
+    to use Screen.start and Screen.show for what changes. No time of it is measured on a board.
+  """).
+}

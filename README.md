@@ -6,6 +6,43 @@ bytecode, checked by a verifier, and run by an interpreter written in C23.
 One runtime runs many applications side by side, and each application is a
 set of isolated processes that send each other messages, as in Erlang.
 
+## A first program
+
+This program blinks an LED:
+
+```sml
+(* On, wait, off, wait, and again: a loop is a function that calls itself. *)
+fun blink led =
+  (Pin.set (led, true);
+   Process.sleep (Time.fromMilliseconds 250);
+   Pin.set (led, false);
+   Process.sleep (Time.fromMilliseconds 250);
+   blink led)
+
+fun main {led : Pin.output} = blink led
+```
+
+`main` is where a program begins. In the braces it asks for a device, an output pin, and
+calls it `led`. A second file, the project file, says which pin of the board that is:
+
+```toml
+[devices]
+led = "D7"
+```
+
+With SMLMicro's firmware on a KB2040 ([how](docs/first-blink.md)), and with another name of
+a pin on the [Dongle](docs/dongle.md), the [nRF54L15-PDK](docs/nrf54l15.md) or the
+[micro:bit](docs/microbit.md):
+
+```sh
+smlm new blink    # makes a directory blink with this program and project file
+cd blink
+smlm run          # builds the program and puts it on the board over USB
+smlm stop         # takes it off again
+```
+
+The program stays on the board and starts again whenever the board has power.
+
 ## Status
 
 Under construction, with nothing released yet. The language, the image format
@@ -19,34 +56,38 @@ What works today:
   answers, with timers and deadlines;
 - `Process.sleep`, which pauses one process while the others go on;
 - starting a process again after it stopped at a mistake;
-- Bluetooth on Nordic's boards: a program offers values that a phone reads and
-  writes, or tells everybody nearby a reading;
-- sensors on two wires ([I2C](docs/language/i2c.md)): on the micro:bit V2, and
-  on the boards with an RP2040, where no part has been tried yet.
+- saying a line of text, which `smlm run` shows ([`Log.line`](docs/language/log.md));
+- Bluetooth on Nordic's boards and the micro:bit V2: a program offers values that
+  a phone reads and writes, or tells everybody nearby a reading;
+- pins, and on some boards parts on [I2C](docs/language/i2c.md),
+  [SPI](docs/language/spi.md) and [serial lines](docs/language/serial.md), sensors
+  of [distance](docs/language/distance.md) and of
+  [temperature and humidity](docs/language/climate.md), and small screens.
 
 | Where | What works there |
 |---|---|
 | macOS, Linux, FreeBSD | `smlm` runs programs; a pin is only simulated |
 | QEMU `mps3-an547` | the tests; no devices |
-| Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, I2C (no part tried yet) |
-| Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet. Tried on a Pico W; not yet on a Pico |
-| Adafruit Feather RP2040 DVI (RP2040) | the same, with the color LED and the red LED; nothing on its DVI connector. [examples/sparks](examples/sparks/sparks.sml) runs on it |
-| Nordic nRF52840 Dongle (Cortex-M4) | your own programs, loaded over USB with `smlm run`; input and output pins, the light LD1 among them, the color light as PWM, the chip's temperature, Bluetooth, tried with a laptop |
-| Nordic nRF54L15-PDK (Cortex-M33) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its four buttons among them, two LEDs as PWM, an analog input, the chip's temperature, Bluetooth, to which nobody has connected yet |
-| BBC micro:bit V2 (nRF52833, Cortex-M4) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, the chip's temperature; Bluetooth, with a second firmware. Confirmed on a board: loading a program, the LEDs and the motion sensor; the rest of this row is not yet |
-| Pimoroni Interstate 75 W (RP2350, Cortex-M33) | your own programs, loaded with `smlm run`, drawing on a panel of 64 by 32 color LEDs, with a test firmware only; [examples/flames](examples/flames/flames.sml) and the library `strip` run on it |
-| Raspberry Pi Pico 2 (RP2350) | test programs that run from its memory; no firmware has been installed on one |
+| Adafruit KB2040 (RP2040, Cortex-M0+) | your own programs, loaded over USB with `smlm run`; input and output pins, the color LED, a strip of up to 512 color LEDs on any pin, PWM, analog inputs, I2C, SPI, serial lines, sensors of distance, temperature and humidity. No part on I2C or SPI has been tried on this board |
+| Raspberry Pi Pico and Pico W (RP2040) | the same, with the Pico's LED in place of the color LED; one firmware for both, which finds out which it is on. The Pico W has no LED that a program can light, and no radio yet. Tried on a Pico W, where a kit's screen and sensors work; not yet on a Pico |
+| Adafruit Feather RP2040 DVI (RP2040) | what the KB2040 has, with the red LED too; nothing on its DVI connector. [examples/sparks](examples/sparks/sparks.sml) runs on it |
+| Nordic nRF52840 Dongle (Cortex-M4) | your own programs, loaded over USB with `smlm run`; input and output pins, the light LD1 among them, the color light as PWM, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth, tried with a laptop |
+| Nordic nRF54L15-PDK (Cortex-M33) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its four buttons among them, two LEDs as PWM, SPI, an analog input, sensors of distance, temperature and humidity, the chip's temperature, Bluetooth, to which nobody has connected yet |
+| BBC micro:bit V2 (nRF52833, Cortex-M4) | your own programs, loaded over its USB cable with `smlm run`; input and output pins, its two buttons among them, the 25 LEDs through [a library in the heart example](docs/microbit.md#a-heart-on-the-leds), I2C to its motion sensor and at its edge, SPI, serial lines, sensors of distance, temperature and humidity, the chip's temperature; Bluetooth, with a second firmware. Confirmed on a board: loading a program, the LEDs, the motion sensor, and over Bluetooth the temperature and the beacon; the rest of this row is not yet |
+| LilyGO T-Deck (ESP32-S3) | your own programs, loaded over its USB socket with `smlm run`; [its keyboard, trackball and color screen](docs/t-deck.md); no radio or battery yet. Tried on a T-Deck Plus |
+| Pimoroni Interstate 75 W (RP2350, Cortex-M33) | your own programs, loaded with `smlm run`; drawing on a panel of 64 by 32 color LEDs, with a test firmware only, on which [examples/flames](examples/flames/flames.sml) and the library `strip` run |
+| Raspberry Pi Pico 2 (RP2350) | a firmware file that nobody has put on a board yet; only test programs have run on one, from its memory |
 | Alif Ensemble DevKit (Cortex-M55) | input and output pins, in test firmware only |
 
 What is not there yet:
 
 - a release or a download: you build `smlm` and the firmware from this
   repository;
-- serial lines on any board without an RP2040 or an RP2350, SPI on any but the
-  Pico, the Pico 2, the KB2040 and the Feather RP2040 DVI, and I2C on any without
-  either chip but the micro:bit V2; and timed pulses, as those of a sensor of distance or
-  humidity, on any without either chip but the micro:bit V2, the nRF52840 Dongle and the nRF54L15-PDK;
-- printing, files, storage and networks for programs;
+- some devices on some boards: I2C on the Dongle and the nRF54L15-PDK, a serial
+  line on the nRF54L15-PDK, I2C and SPI on the Interstate 75 W, and any of I2C,
+  SPI, serial lines and timed pulses for parts of your own on the T-Deck and the
+  Alif board;
+- files, storage and networks for programs, and printing beyond a line of text;
 - a command that loads your own program onto the Alif board;
 - low-power sleep modes;
 - a ready way to embed the runtime in a C program: the header
@@ -54,7 +95,7 @@ What is not there yet:
   or package.
 
 To see an LED blink on a board, start at [Blink an LED](docs/first-blink.md) with a
-KB2040, and with one of Nordic's boards or a micro:bit at [its own page](#documents).
+KB2040, and with another board at [its own page](#documents).
 
 ## Features
 
@@ -139,9 +180,8 @@ What the file leaves out, the memory of a process for example, `smlmc` fills in:
 an empty file is an application of one process, `main`. The option
 `--listing FILE` writes down every figure, ready to copy and change. With both
 pieces of the program in `counter.sml`, `smlmc build app.toml counter.sml
-counter.img` compiles the application, and `smlm counter.img` runs it. It prints
-nothing, since a program cannot print yet; a wrong total would stop it with a
-message.
+counter.img` compiles the application, and `smlm counter.img` runs it. It says
+nothing when the total is right; a wrong total stops it with a message.
 
 ## Regions
 
@@ -198,47 +238,15 @@ scratch_bytes = 2048
 
 ## Devices
 
-A program is handed its devices when it starts. This one blinks an LED:
+A program is handed its devices when it starts, as [the first one](#a-first-program) is
+handed its pin.
 
-```sml
-(* On, wait, off, wait, and again: a loop is a function that calls itself. *)
-fun blink led =
-  (Pin.set (led, true);
-   Process.sleep (Time.fromMilliseconds 250);
-   Pin.set (led, false);
-   Process.sleep (Time.fromMilliseconds 250);
-   blink led)
-
-fun main {led : Pin.output} = blink led
-```
-
-The program asks for an output pin and calls it `led`. The project file says
-which pin of the board that is:
-
-```toml
-[devices]
-led = "D7"
-```
-
-With SMLMicro's firmware on a KB2040 ([how](docs/first-blink.md)), and with another
-name of a pin on the [Dongle](docs/dongle.md), the [nRF54L15-PDK](docs/nrf54l15.md) and
-the [micro:bit](docs/microbit.md):
-
-```sh
-smlm new blink    # makes a directory blink with this program and project file
-cd blink
-smlm run          # builds the program and puts it on the board over USB
-smlm stop         # takes it off again
-```
-
-The program stays on the board and starts again whenever the board has power.
-
-- **Other devices.** On a board with an RP2040 a project file can also name the
-  board's own color LED, if it has one, or a
-  [strip of color LEDs](docs/language/color-leds.md) on a pin (`ColorLed.strip`), a
-  pin that makes a PWM wave (`Pwm.output`) and a pin that measures a voltage
-  ([`Analog.input`](docs/language/analog.md)). On Nordic's boards it can name the
-  [chip's temperature](docs/language/temperature.md) and values for a phone.
+- **Other devices.** A project file can also name, where the board has them, a
+  color LED or a [strip of color LEDs](docs/language/color-leds.md) on a pin
+  (`ColorLed.strip`), a pin that makes a PWM wave (`Pwm.output`), a pin that
+  measures a voltage ([`Analog.input`](docs/language/analog.md)), a part on I2C,
+  SPI or a serial line, the [chip's temperature](docs/language/temperature.md),
+  and values for a phone.
 - **A device can say when it is ready.** With
   [`Process.watch`](docs/language/watching.md) a program gets a message when an
   operation that a busy color LED refused is worth another attempt.
@@ -267,10 +275,14 @@ The program stays on the board and starts again whenever the board has power.
   `registers` reads any part of that sort, by a line or two for each
   ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico it has read a kit's sensor.
 - **Text and pictures on a small screen.** `Screen.print (screen, "Hello!")` puts a word
-  on the screen of 128 by 64 dots that many kits have
-  ([how to wire it](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)
-  shows the room's temperature and humidity there, and the library draws bars and small
-  pictures too.
+  on the screen of 128 by 64 dots that many kits have, or on the color screen of a T-Deck
+  ([how](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)
+  shows the room's temperature and humidity on the small one, and the library draws bars
+  and small pictures too.
+- **Distance, temperature, humidity.** The libraries `hcsr04`, `dht11` and `dht22` read
+  [a sensor of distance](docs/language/distance.md) and
+  [sensors of temperature and humidity](docs/language/climate.md). `hcsr04` and `dht11`
+  have each been tried with a kit's sensor.
 - **The keys of a T-Deck.** The library `keyboard` reads the board's own keyboard, and
   [examples/keyboard](examples/keyboard/keyboard.sml) says each line that is typed
   ([how](docs/language/keyboard.md)). `Keyboard.start` and
@@ -279,7 +291,7 @@ The program stays on the board and starts again whenever the board has power.
 - **Where am I?** [examples/gps](examples/gps/gps.sml) lights the board's LED while a GPS
   module on a serial line knows its place: one wire, and `gps = "GP5"` in the project
   file of a Raspberry Pi Pico. It has not heard a module yet. A micro:bit V2 and the
-  nRF52840 Dongle have [a serial line](docs/language/serial.md) on every contact.
+  nRF52840 Dongle have [serial lines](docs/language/serial.md) too.
 - **More to try.** [examples/candle](examples/candle/candle.sml) turns the
   KB2040's color LED into a candle. On the nRF52840 Dongle a phone can set the
   color of the board's own light: [docs/dongle.md](docs/dongle.md) goes from a new
@@ -296,12 +308,14 @@ The program stays on the board and starts again whenever the board has power.
 - [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.
 - [docs/nrf54l15.md](docs/nrf54l15.md): your own programs on the nRF54L15-PDK, a lamp with
   Bluetooth among them.
-- [docs/rp2350.md](docs/rp2350.md): the Raspberry Pi Pico 2 and the Interstate 75 W, not yet
-  tried.
+- [docs/rp2350.md](docs/rp2350.md): the Raspberry Pi Pico 2 and the Interstate 75 W, whose
+  steps are new and mostly untried.
+- [docs/t-deck.md](docs/t-deck.md): your own programs on the LilyGO T-Deck.
 - [docs/language/](docs/language): notes for programmers: how to write a process
   that [waits in several steps](docs/language/waiting.md),
   [regions and locality](docs/language/locality.md),
   [reading a button](docs/language/buttons.md),
+  [servos, motors and a robot](docs/language/motors.md),
   [playing a tune](docs/language/tones.md),
   [reading a voltage](docs/language/analog.md),
   [measuring a distance](docs/language/distance.md),
@@ -314,7 +328,7 @@ The program stays on the board and starts again whenever the board has power.
   [putting a light's colors right](docs/language/color-lights.md),
   [being told by a device](docs/language/watching.md),
   [a serial line](docs/language/serial.md),
-  [parts on an SPI bus](docs/language/spi.md), on the RP2040's boards and the Pico 2, and
+  [parts on an SPI bus](docs/language/spi.md), and
   [what a pin does when the app ends](docs/language/devices.md).
 - [docs/implementation-plan.md](docs/implementation-plan.md): milestones,
   work items, design gates and the working method.
