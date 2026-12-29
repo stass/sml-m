@@ -4,11 +4,11 @@ This page puts SMLMicro on a T-Deck and takes it off again. After the installati
 loads a program over the board's own USB socket, `smlm stop` removes it, and the program
 starts whenever the board gets power.
 
-**What was tried and what was not.** The firmware has started in the emulator of the board's
-chip, and `smlm` has loaded, run and stopped programs there. The emulator has no USB, no
-screen and no keyboard. Nobody has installed this firmware on a T-Deck. On one T-Deck Plus the
-copy of its flash was made and written back whole, and the first of the two ways into the loader by
-hand worked, once. The second way was not tried, and nor was the maker's file.
+**What was tried and what was not.** On one T-Deck Plus, from a Mac, this firmware was
+installed, and `smlm run` and `smlm stop` worked without a hand on the board. The copy of its
+flash was made and, before the installation, written back whole. The first of the two ways into
+the loader by hand worked, once. Not tried: the second way, the maker's file, a plain T-Deck,
+and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
 [`Log.line`](language/log.md), and it can wait and compute. The keyboard, the trackball, the
@@ -75,6 +75,10 @@ This writes the first 1,052,672 bytes of the board's flash and leaves the rest a
 the second command has said that the digests match, the board starts SMLMicro, and has no
 program.
 
+**Pulling the cable does not restart the board**: its battery keeps it running. To restart it,
+press RST once, or switch it off and on. That is also what to do where the board stays in its
+loader after you entered that by hand, or where `smlm` says that it did.
+
 If the cable came out or a command failed, do not use the board: run both commands again
 until the second one says that the digests match. A part of a firmware can start, and what it
 does then is not known.
@@ -116,7 +120,8 @@ hand. The board's BOOT button is the press of the trackball. The maker gives two
    seconds.
 2. Hold the trackball pressed, press RST for a moment, and let go.
 
-Neither is known to work every time. In a loader that was entered by hand, write
+Neither is known to work every time. The first can do nothing while the battery keeps the board
+running; then try the second. In a loader that was entered by hand, write
 `--before no-reset --after no-reset` behind the port in each command of `esptool`. The chip
 stays in that loader: press RST once when you are done, without touching the trackball.
 

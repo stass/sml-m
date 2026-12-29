@@ -1,4 +1,4 @@
-item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: the first look is done, its writes are not", severity: :medium) {
+item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro runs on it, and the rest of its writes are open", severity: :medium) {
   tag(name: :portability).
   body(text: """
     Design 41 is written from the maker's schematic, table of pins, examples and keyboard
@@ -19,6 +19,15 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: the first 
     write-flash with the three settings of the flash at keep, in 25 seconds, with the tool's
     own check behind the write. So the way back writes; that the delivered software starts
     from flash that differed before is not shown by it.
+
+    Then, on 28 December 2026, the file of make firmware-esp32s3 at address 0, verified, and
+    SMLMicro runs: smlm names the board as T-Deck running SMLMicro 0.1-dev, loads a program that
+    says a line each second, and the lines and the reports come over the board's USB socket.
+    With no hand smlm run took 5.4 seconds and smlm stop 5.3. So the reset by the port's two
+    lines leads into the loader and out of it while this firmware runs, on macOS. Replugging
+    the cable did not restart the chip, most likely because the battery fed it: RST or the
+    board's switch does. The first start after a loader entered by hand needed one of them, or
+    esptool's --after watchdog-reset (esp32_s3_start_after_a_loader_by_hand).
 
     The first part reads and writes nothing (plan E1.9a):
     model: which T-Deck it is, by the eye. The plain board and the Plus take design 41's

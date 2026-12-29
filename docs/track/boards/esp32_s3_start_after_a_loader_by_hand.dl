@@ -1,0 +1,26 @@
+item(id: :esp32_s3_start_after_a_loader_by_hand, title: "smlm leaves an ESP32-S3 in a loader that a hand entered, though a reset by the RTC watchdog would start it", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The chip keeps the choice between its loader and its flash that the strap made at the
+    last power-on or press of RST. A reset by the port's lines does not read the strap anew. So
+    after the loader was entered by hand, smlm run writes the program and then says that the
+    board is still in its loader and to press RESET once. The words are right and the press
+    helps, for good. smlm stop says Stopped, which is right as well, and nothing of the loader.
+
+    Seen on the owner's T-Deck Plus on 28 December 2026: smlm run ended so; replugging the cable
+    did not help, since the battery most likely kept the chip running; esptool 5.7.0 with
+    --before no-reset --after watchdog-reset then started the program with no hand, and every
+    load and stop after that needed none.
+
+    The change: where smlm finds the loader in place of the report, it asks for the RTC
+    watchdog's reset, as esptool does, and waits for the report again. It is more than a few
+    lines: tools/smlm/rom_command.h can name three operations on registers, and that short
+    list is what keeps a command from the fuses, so a fourth is a change of design 28 with a
+    review of its own; the port may leave the bus with that reset, while a command keeps one
+    open port from its first erase on; and the emulator models no reset by that watchdog, so
+    the proof needs a board.
+
+    Recommended, behind esp32_s3_port_close_resets, whose record says whether the port stays.
+  """).
+  needs(on: :esp32_s3_port_close_resets).
+}

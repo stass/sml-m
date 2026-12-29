@@ -11,7 +11,8 @@ item(id: :esp32_s3_rom_dialogue_on_a_board, title: "What smlm's talk with the ES
        watchdog, the second main one, at every start and relies on nothing that a load left; what
        stays open is the time before that, from the ROM to the firmware's first code.
     2. The lines: whether macOS, Linux and FreeBSD send both states of one TIOCMSET at once, and
-       whether the two sequences of tools/smlm/rom_board.c reach the loader and leave it. Whether
+       whether the two sequences of tools/smlm/rom_board.c reach the loader and leave it. On
+       macOS both did on the owner's T-Deck Plus, for smlm run and smlm stop alike. Whether
        the port stays is with esp32_s3_port_close_resets.
     3. The wait for quiet before the greeting, 200 ms, under a firmware that wrote without a
        pause, and the times of the longest erase and of a whole load.
