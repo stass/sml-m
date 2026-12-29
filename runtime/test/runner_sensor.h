@@ -9,6 +9,7 @@
  * its address.  At the addresses of RUNNER_SCREEN_ADDRESS and the next it is a screen,
  * whose chip is runner_screen.h's.
  * At RUNNER_AIR_ADDRESS it is a sensor of the air (runner_air.h).
+ * At RUNNER_LIGHT_ADDRESS it is a sensor of light (runner_light.h).
  * At RUNNER_SENSOR_ADDRESS it plays an MPU6050 as far as its maker's map of
  * registers (RM-MPU-6000A-00, revision 4.2) says how one answers: the first byte sent
  * to it is the number of a register, those behind it go into the registers from there

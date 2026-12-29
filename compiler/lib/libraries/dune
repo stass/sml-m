@@ -52,7 +52,9 @@
    %{workspace_root}/libraries/servo/servo.sml
    spleen.sml
    %{workspace_root}/libraries/strip/strip.sml
-   %{workspace_root}/libraries/tone/tone.sml))
+   %{workspace_root}/libraries/tone/tone.sml
+   %{workspace_root}/libraries/veml7700/veml7700.sml
+   %{workspace_root}/libraries/veml7700/veml7700.toml))
  (action
   (with-stdout-to
    %{target}

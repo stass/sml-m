@@ -3,7 +3,7 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those of a part on an I2C bus, registers, mpu6050, keyboard, bme280, and
+# those of a part on an I2C bus, registers, mpu6050, keyboard, bme280, veml7700 and
 # ds3231, or on a line of pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
 # (runtime/test/app_runner.c), which print each wave that an output is given, the end
 # that it goes to, and what a part is sent:
@@ -765,6 +765,29 @@ class ShippedLibraries
     end
   end
 
+  def the_light_is_measured
+    source = File.join(@programs, "library_veml7700")
+    lines = ["no light sensor answers: look at its four wires",
+             "the light sensor's wires fail: one is loose or touches another",
+             "the part that answers is no VEML7700, or loses its power: look at its name and its wires"]
+    returns = ->(acts) { acts.ending == ["returned"] && acts.said == lines }
+    holds("the light", acts_of(source), &returns)
+    { "any part taken for the light sensor" => ["<<0x81:u8, _:u8>>", "<<_:u8, _:u8>>"],
+      "a count of what an earlier program set" => ["val* () = write (part, settings, off)", "val () = ()"],
+      "power still saved" => ["val* () = write (part, powerSaving, 0w0)", "val () = ()"],
+      "the bytes of a count exchanged" => ["<<count:u16le>>", "<<count:u16be>>"],
+      "a loss of power that nobody sees" => ["found = on andalso", ""],
+      "more light than it can tell" => ["andalso lux <= most", ""],
+      "a count that is not corrected" => ["corrected (F32.fromInt", "(F32.fromInt"],
+      "no time to count" => ["Time.fromMilliseconds 250", "Time.fromMilliseconds 100"] }.each do |what, change|
+      caught("#{what}, of light", acts_of(source, libraries: { "veml7700" => [change] }), &returns)
+    end
+    # Lights of 109, 1658, 0, 1 and 6251.
+    holds("a lamp at dusk", acts_of(File.join(@examples, "daylight/daylight"))) do |acts|
+      acts.lines.filter_map { _1[/ called 0 0 (\d) =/, 1] }.first(5) == %w[0 0 1 1 0]
+    end
+  end
+
   def a_clock_is_set_and_read
     source = File.join(@programs, "library_ds3231")
     # The time in one exchange, and what says that the clock goes behind it.
@@ -985,6 +1008,7 @@ checked.a_print_waits_for_its_screen
 checked.screens_stand_apart
 checked.a_color_screen_comes_back
 checked.the_air_is_measured
+checked.the_light_is_measured
 checked.a_clock_is_set_and_read
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read

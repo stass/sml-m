@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "runner_air.h"
+#include "runner_light.h"
 #include "runner_screen.h"
 #include "runner_sensor.h"
 #include "runner_streams.h"
@@ -61,8 +62,8 @@ typedef struct {
 	uint32_t		outcome;	/* 0 or a case of answer */
 } sensor_t;
 
-/* The screens, and behind them the sensors of motion and of the air. */
-static sensor_t	sensors[RUNNER_SCREENS + 2];
+/* The screens, and behind them the sensors of motion, of the air and of light. */
+static sensor_t	sensors[RUNNER_SCREENS + 3];
 
 static bool
 is_screen(uint32_t address)
@@ -75,7 +76,7 @@ bool
 runner_is_sensor(uint32_t address)
 {
 	return (is_screen(address) || address == RUNNER_SENSOR_ADDRESS ||
-	    address == RUNNER_AIR_ADDRESS);
+	    address == RUNNER_AIR_ADDRESS || address == RUNNER_LIGHT_ADDRESS);
 }
 
 static void
@@ -95,6 +96,8 @@ power_on(sensor_t *s)
 		runner_screen_power_on(s->address - RUNNER_SCREEN_ADDRESS);
 	else if (s->address == RUNNER_AIR_ADDRESS)
 		runner_air_power_on();
+	else if (s->address == RUNNER_LIGHT_ADDRESS)
+		runner_light_power_on();
 	else
 		reset_registers(s);
 }
@@ -104,7 +107,8 @@ runner_sensor_of(const runner_device_state_t *held, uint32_t address)
 {
 	sensor_t *s = &sensors[is_screen(address) ?
 	    address - RUNNER_SCREEN_ADDRESS :
-	    address == RUNNER_AIR_ADDRESS ? RUNNER_SCREENS + 1 : RUNNER_SCREENS];
+	    address == RUNNER_AIR_ADDRESS ? RUNNER_SCREENS + 1 :
+	    address == RUNNER_LIGHT_ADDRESS ? RUNNER_SCREENS + 2 : RUNNER_SCREENS];
 
 	*s = (sensor_t){ .device = *held, .address = address };
 	power_on(s);
@@ -266,6 +270,8 @@ exchange_close(void *state, uint32_t count)
 			    sent, count, s->device.held, s->wanted);
 		else if (s->address == RUNNER_AIR_ADDRESS)
 			runner_air_exchange(sent, count, s->device.held, s->wanted);
+		else if (s->address == RUNNER_LIGHT_ADDRESS)
+			runner_light_exchange(sent, count, s->device.held, s->wanted);
 		else
 			exchange_registers(s, sent, count);
 		if (fate == FATE_ONES)

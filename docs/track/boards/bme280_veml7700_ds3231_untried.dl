@@ -1,0 +1,15 @@
+item(id: :bme280_veml7700_ds3231_untried, title: "The libraries bme280, veml7700 and ds3231 have met no real part", severity: :low) {
+  body(text: """
+    Each follows its maker's sheet and ran against a part that a test plays. On any board with an
+    I2C bus: a BME280 beside a thermometer and the pressure that a weather station near by states,
+    turned back to the height of the place; one at 0x77; a BMP280, which has to be told as no
+    BME280. A VEML7700 in the dark, at a desk and in the sun, beside another meter; whether one
+    bought today and an older one answer 0x81 in command code 7, which the sheets before 2024 may
+    not state. A DS3231 new from its bag, which has to say that it is not set; set, and right to a
+    second a day later with the board unplugged in between; its battery taken out, which has to
+    say so again. For each, its power wire pulled and put back while it is asked. How long a
+    Bme280.read takes, for which the page says some thirty thousandths of a second by the sheet's
+    times and the bus's speed.
+  """).
+  idea(name: :veml7700_twice_its_time, claim: "a VEML7700 that was switched on 250 ms ago has a whole count of a tenth of a second at the eighth of the gain; the sheet states no tolerance of that tenth", verdict: :untested, evidence: "").
+}

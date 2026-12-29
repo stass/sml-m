@@ -1,0 +1,10 @@
+# On a Raspberry Pi Pico:
+#   a VEML7700: its VCC or VIN to 3V3, GND to GND, SDA to GP4 and SCL to GP5.
+#   an LED from GP15 through a resistor of about 330 ohms to GND, its long leg towards
+#   GP15.  Turn it away from the sensor, which would see it.
+# Never VCC to VBUS: a part fed 5 V can put them on a pin, which can destroy the board.
+libraries = ["veml7700"]
+
+[devices]
+light = { at = "I2C", address = 0x10 }
+lamp = { at = "GP15", end = "low" }

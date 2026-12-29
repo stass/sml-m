@@ -1,0 +1,15 @@
+item(id: :air_light_clock_names, title: "The names of the libraries of a BME280, a VEML7700 and a DS3231", severity: :low) {
+  asks(question: "Are these names right: Bme280.hectopascals for the air's pressure beside celsius, fahrenheit and percent; Veml7700.lux; and for the clock Ds3231.clock in main, Ds3231.time for the plain reading and Ds3231.set?").
+  body(text: """
+    They follow the form that was agreed for the DHT11 and the MPU6050: the part named by its
+    type in main, plain readings named by their unit, read as the checked one.
+      fun main {climate : Bme280.sensor} = Log.line (Int.toString (Bme280.hectopascals climate))
+      fun main {light : Veml7700.sensor} = Log.line (Int.toString (Veml7700.lux light))
+      fun main {clock : Ds3231.clock} = let val {hour, minute, ...} = Ds3231.time clock in ... end
+    Hectopascals are what weather reports in most of the world say, and millibars are the same
+    number; inches of mercury, as reports in the United States say, would be a second function,
+    inches, in hundredths. A clock is no sensor and its reading no unit, so its type is clock and
+    its plain reading time. Ds3231.read has an error of its own, NotSet, for a clock that does not
+    know the time. Recommended: as they are.
+  """).
+}
