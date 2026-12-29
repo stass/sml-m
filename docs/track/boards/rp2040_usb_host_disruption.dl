@@ -12,8 +12,7 @@ item(id: :rp2040_usb_host_disruption, title: "What a USB host can do to TinyUSB 
     and the host may ask for BOOTSEL anyway. It matters to a product firmware with a console:
     refuse the endpoint requests the device does not need where the control requests are bounded
     (runtime/ports/rp2/control.h), or take a TinyUSB release that handles them.
-    A USB keyboard (design 47) meets the first of these: a halt would lose the release of a key.
-    Its endpoint refuses both halt requests, and with it no request names an endpoint before the
-    host has set the device up (plan U1.3).
+    A USB keyboard (design 47) adds nothing here: its endpoint is outside TinyUSB's controller
+    driver, and the filter refuses each request that names it.
     """).
 }
