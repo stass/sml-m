@@ -12,14 +12,14 @@ item(id: :screen_names, title: "The names of the library screen wait for the own
     The library screen, which gives Screen. Screen.start (panel), Screen.show (screen, x, y,
     picture), Screen.clear, Screen.width, Screen.height. Pictures: Screen.text (font, words),
     Screen.box (width, height, color), Screen.picture (rows of 0 and 1, as Grid.picture),
-    Screen.beside and Screen.above (lists of pictures), Screen.left, center and right (a field's
-    width and a picture), Screen.tint (ink, paper, picture), Screen.size, Screen.dot (the color
-    at a place). Fonts: Screen.small, medium, large, digits. Panels: Screen.ssd1306 (an I2C
+    Screen.beside and Screen.above (lists of pictures), Screen.left and right (a field's
+    width and a picture), Screen.size, Screen.dot (the color at a place). Screen.center and,
+    with color, Screen.colors (ink, paper, picture) come in later stages and are asked then. Fonts: Screen.small, medium, large, digits. Panels: Screen.ssd1306 (an I2C
     part), Screen.st7789 (a glass and the two devices), and Screen.tdeck for that board's glass.
     Others say: display for the library (longer; the kit's page and docs/language/screens.md say
     screen); font8, font16, font32 for the fonts, which say the height and not the look; draw for
     show, which design 37 has for a strip (Strip.draw).
     Recommended: these names as they are.
   """).
-  asks(question: "Do the names of design 44 stand: the library screen with Screen.start, show, clear, width, height; text, box, picture, beside, above, left, center, right, tint, size, dot; the fonts small, medium, large, digits; the panels Screen.ssd1306 and Screen.st7789? Recommended: yes.").
+  asks(question: "Do the names of design 44 stand: the library screen with Screen.start, show, clear, width, height; text, box, picture, beside, above, left, right, size, dot; the fonts small, medium, large, digits; the panels Screen.ssd1306 and Screen.st7789? Recommended: yes.").
 }
