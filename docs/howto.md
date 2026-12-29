@@ -4471,13 +4471,14 @@ Run from repo root.
   `runtime/test/bluetooth_bindings.h`). `runtime/test/bluetooth_check.c` makes images of
   them, loads them over the desk's table; fuzz target `fuzz_bluetooth_check`; seeds
   `SMLM_BLUETOOTH_CHECK_SEED_*` (`WITHOUT=n` = rule n not asked).
-* **I2C under Zephyr on an nRF52** (design 36 "The I2C buses"): `ports/zephyr/i2c.c` (a board's buses, `i2c_buses.h` =
-  their rows in its table; `SMLM_ZEPHYR_I2C` in the archive's definitions, `CONFIG_SMLMICRO_I2C` in the firmware's) over
-  `glue/i2c_alarm.c` (the kernel's part) and `glue/boards/nrf_twim.c`, the one file at the controller's registers;
-  the room is each board's (`board.h`); controllers = `buses` of `zephyr,user`, each
-  `reserved` in the overlay. Host test `zephyr_i2c_buses`: glue + driver over `host/i2c_model.{h,c}` (wires, clock, lock)
-  + the chip's `host/twim_model.c` w/ the kind's cases; seeds
-  `SMLM_ZEPHYR_SEED_*`. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
+* **I2C under Zephyr** (nRF52: design 36 "The I2C buses"; ESP32-S3: design 33 "The I2C controllers"): `ports/zephyr/i2c.c`
+  (a board's buses, `i2c_buses.h` = their rows in its table; count + room in the board's `board.h`; `SMLM_ZEPHYR_I2C` in the
+  archive's definitions, `CONFIG_SMLMICRO_I2C` in the firmware's) over `glue/i2c_alarm.c` (kernel's part) +
+  `glue/boards/{nrf_twim,esp32s3_i2c}.c`, the one file at the controller's registers; controllers = `buses` of `zephyr,user`,
+  each `reserved` in the devicetree. Host tests `zephyr_i2c_buses`, `zephyr_esp32s3_i2c`: glue + driver over
+  `host/i2c_model.{h,c}` (wires, clock, lock) + the chip's `host/{twim,esp32s3_i2c}_model.c` w/ the kind's cases; seeds
+  `SMLM_ZEPHYR_SEED_*`, `SMLM_ESP32S3_SEED_OWN_BOUND`. Another chip: its glue, a fake of the vendor's calls, a model, one
+  `smlm_zephyr_i2c_tests` line. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
   sensor for `examples/marble`.
 * **A serial line under Zephyr on an nRF52** (design 36 "The serial line"): `ports/zephyr/serial_line.c` (port side; `serial_pads.h` =
   the rows of a board's table, `SMLM_ZEPHYR_SERIAL` in the archive's definitions, `CONFIG_SMLMICRO_SERIAL` in the firmware's) over
@@ -5092,8 +5093,10 @@ Run from repo root.
   written by `link_check.cmake`), each brought up to date first; a port not configured there is named so.
 * T-Deck (first ESP32-S3 board; design 41; user page `docs/t-deck.md`): own Zephyr board `zephyr/boards/tdeck/`
   (Zephyr's `t_deck` drives pads by its drivers before our start), `zephyr/tdeck/{board.h,board.c,start.c}` =
-  pads, table (firmware's pads = one `.firmware` unit), start `smlm_zephyr_start_parts` (called by `rom_ready.c`;
-  test + seeds `zephyr_tdeck*`). Trackball = 5 inputs over the port's `pins.c` + `glue/pins.c`;
+  pads, table (firmware's pads = one `.firmware` unit; `INSIDE` = the keyboard's I2C bus), start
+  `smlm_zephyr_start_parts` (called by `rom_ready.c`; test + seeds `zephyr_tdeck*`). Programs over the keyboard's bus
+  w/ a played keyboard: `zephyr_tdeck_keyboard`, images `test/device_apps/tdeck/`, run by `make app-images`.
+  Trackball = 5 inputs over the port's `pins.c` + `glue/pins.c`;
   `examples/trackball` over the table + a hand on the ball = `host/test_trackball.c`, run by `make app-images`;
   its image binds the inputs in the emulator (`tdeck_trackball`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on
   the UART) + `tdeck_{busy,masked,halted}` (fail 20 s after a start, board only); `make firmware-esp32s3` ->

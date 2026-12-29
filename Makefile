@@ -619,6 +619,14 @@ app-images: image-tools
 	    examples/marble/marble.sml '$(dir $(APP_IMAGES))microbit_marble.img'
 	'$(abspath $(BUILD))/bin/smlmc' build examples/trackball/trackball.toml \
 	    examples/trackball/trackball.sml '$(dir $(APP_IMAGES))tdeck_trackball.img'
+	mkdir -p '$(dir $(APP_IMAGES))tdeck'
+	set -e; for program in keys update microphones; do \
+	    source=$$program; test $$program != microphones || source=keys; \
+	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/tdeck/$$program.toml" \
+	    "runtime/test/device_apps/tdeck/$$source.sml" '$(dir $(APP_IMAGES))tdeck/'"$$program.img"; done
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_tdeck_keyboard
+	'$(BUILD)/runtime/plain/zephyr_tdeck_keyboard' '$(dir $(APP_IMAGES))tdeck/keys.img' \
+	    '$(dir $(APP_IMAGES))tdeck/update.img' '$(dir $(APP_IMAGES))tdeck/microphones.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word zephyr_ready_seed_no_repeat \

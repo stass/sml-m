@@ -1,0 +1,3 @@
+# The converter of the T-Deck's microphones, which no program may have.
+[devices]
+keys = { at = "INSIDE", address = 0x40 }

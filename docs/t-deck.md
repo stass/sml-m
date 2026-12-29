@@ -8,12 +8,25 @@ starts whenever the board gets power.
 installed, and `smlm run` and `smlm stop` worked without a hand on the board. The copy of its
 flash was made and, before the installation, written back whole. The first of the two ways into
 the loader by hand worked, once. Not tried: the second way, the maker's file, a plain T-Deck,
-the trackball in a program, and any of this from Linux.
+the trackball and the keyboard in a program, and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
-[`Log.line`](language/log.md), it reads the [trackball](#4-read-the-trackball), and it can wait
-and compute. The keyboard, the radio, the battery and the screen are not offered to programs
-yet. The screen stays dark; that is no fault.
+[`Log.line`](language/log.md), it reads the keyboard and the
+[trackball](#4-read-the-trackball), and it can wait and compute. The radio, the battery and the
+screen are not offered to programs yet. The screen stays dark; that is no fault.
+
+**The keyboard** is a part on the wires inside the board, which a project file names so:
+
+```toml
+[devices]
+keys = { at = "INSIDE", address = 0x55 }
+```
+
+A program writes the byte 4 to it once, for characters, and then reads one byte at a time with
+[`I2c`](language/i2c.md): the key that was typed since the last read, or 0. It may need half a
+second or more after the board has started, so the first write is repeated until it is
+acknowledged, and it keeps one key: one that is typed before the last was read takes its place.
+An exchange there has room for 8 bytes each way.
 
 ## Which T-Deck
 

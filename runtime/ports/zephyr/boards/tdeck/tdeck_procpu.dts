@@ -2,9 +2,9 @@
 
 /*
  * The LilyGO T-Deck, from the chip upward, and the T-Deck Plus, which is the same board
- * with a receiver on two pads that nothing here names.  No bus, no display and no supply
- * is described: a driver of the kernel's would move their pads before the board's own
- * start has given the parts their supply (tdeck/start.c).
+ * with a receiver on two pads that nothing here names.  No display and no supply is
+ * described, and no bus is the kernel's: its driver would move the pads before the board's
+ * own start has given the parts their supply (tdeck/start.c).
  */
 
 /dts-v1/;
@@ -22,6 +22,7 @@
 
 	zephyr,user {
 		ports = <&gpio0 &gpio1>;
+		buses = <&i2c0>;
 	};
 };
 
@@ -54,6 +55,11 @@
 
 &gpio1 {
 	status = "okay";
+};
+
+/* The bus inside the board, for programs: the port's own driver has the controller. */
+&i2c0 {
+	status = "reserved";
 };
 
 /* The serial port that the chip has in hardware, on the USB socket. */

@@ -106,6 +106,14 @@ function(smlm_zephyr_with_spi target)
 	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
 	target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/ports/bus)
 endfunction()
+# The I2C buses, for an archive whose board's table lists them.
+function(smlm_zephyr_with_i2c target)
+	target_sources(${target} PRIVATE ${smlm_zephyr}/i2c.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/bus.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_I2C)
+	target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/ports/bus)
+endfunction()
 # The recorder of timed pulses, for an archive whose board's table lists it: its driver, and
 # the port's wait for the turns that are to end.
 function(smlm_zephyr_with_pulses target)
@@ -274,6 +282,7 @@ if(SMLM_ZEPHYR_CORE STREQUAL "esp32s3")
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c)
 	target_include_directories(smlm_zephyr_tdeck PRIVATE ${smlm_zephyr}/tdeck)
 	target_compile_definitions(smlm_zephyr_tdeck PRIVATE SMLM_PINS=49)
+	smlm_zephyr_with_i2c(smlm_zephyr_tdeck)
 endif()
 if(SMLM_APP_IMAGES)
 	foreach(name IN ITEMS app seed_thread seed_priority radio_app)

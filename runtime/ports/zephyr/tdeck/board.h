@@ -37,6 +37,9 @@ enum {
 	SMLM_TDECK_CARD_SELECT = 39,
 	/* Low has the screen dark. */
 	SMLM_TDECK_BACKLIGHT = 42,
+	/* The I2C bus inside the board. */
+	SMLM_TDECK_INSIDE_DATA = 18,
+	SMLM_TDECK_INSIDE_CLOCK = 8,
 	/* The chip's own USB port. */
 	SMLM_TDECK_USB_MINUS = 19,
 	SMLM_TDECK_USB_PLUS = 20,
@@ -63,5 +66,20 @@ smlm_zephyr_lit_low(uint32_t pad)
 	(void)pad;
 	return (false);
 }
+
+/*
+ * The bus of the keyboard, and what an exchange there sends or brings back at most.  The
+ * keyboard takes two bytes and gives five.  The controller could move 30; the room is
+ * smaller for the keyboard's sake (board.c).
+ */
+enum {
+	SMLM_ZEPHYR_I2C_BUSES = 1,
+#ifndef SMLM_TDECK_SEED_ROOM
+	SMLM_ZEPHYR_I2C_ROOM = 8,
+#else
+	/* Seeded fault: a room in which the keyboard could take a new firmware. */
+	SMLM_ZEPHYR_I2C_ROOM = SMLM_TDECK_SEED_ROOM,
+#endif
+};
 
 #endif /* !SMLM_ZEPHYR_TDECK_BOARD_H */

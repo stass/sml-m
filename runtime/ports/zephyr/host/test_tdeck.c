@@ -11,6 +11,7 @@
 
 #include <string.h>
 
+#include "i2c.h"
 #include "input.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
@@ -204,10 +205,36 @@ test_trackball(smlm_unit_t *unit)
 	}
 }
 
+/*
+ * One entry is the bus inside the board, for the keyboard alone and at the slow clock,
+ * with a room that is below the frame that would open an update of the keyboard's firmware
+ * even behind all that its controller's memory holds.
+ */
+static void
+test_inside(smlm_unit_t *unit)
+{
+	enum { DATA = 18, CLOCK = 8, KEYBOARD = 0x55, MEMORY = 32,
+	    UPDATE_BYTES = 41 };
+	const smlm_device_t *bus = NULL;
+
+	for (uint32_t i = 0; i < smlm_board.device_count; i++)
+		if (strcmp(smlm_board.devices[i].name, "INSIDE") == 0)
+			bus = &smlm_board.devices[i];
+	SMLM_CHECK(unit, bus != NULL);
+	SMLM_CHECK_EQ(unit, smlm_board.units[bus->unit].pins[0], DATA);
+	SMLM_CHECK_EQ(unit, smlm_board.units[bus->unit].pins[1], CLOCK);
+	SMLM_CHECK_EQ(unit, bus->admits[0].least, KEYBOARD);
+	SMLM_CHECK_EQ(unit, bus->admits[0].greatest, KEYBOARD);
+	SMLM_CHECK_EQ(unit, bus->range_counts[1], 1);
+	SMLM_CHECK_EQ(unit, bus->admits[1].greatest, SMLM_I2C_SLOW);
+	SMLM_CHECK(unit, bus->storage.fixed + MEMORY < sizeof(smlm_bus_client_t) + UPDATE_BYTES);
+}
+
 static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_start),
 	SMLM_UNIT_CASE(test_table),
 	SMLM_UNIT_CASE(test_trackball),
+	SMLM_UNIT_CASE(test_inside),
 };
 
 int

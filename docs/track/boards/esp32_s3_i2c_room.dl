@@ -1,0 +1,18 @@
+item(id: :esp32_s3_i2c_room, title: "An I2C exchange on the ESP32-S3 has room for 30 bytes, where every other board has 32", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The controller's memory for what it sends has 32 bytes, and the part's address takes one
+    before what is sent and one before what is read (runtime/ports/zephyr/glue/boards/
+    esp32s3_i2c.c). The T-Deck's one bus has the keyboard alone, and a room of 8. A bus at a
+    board's contacts would meet the libraries: registers says that a board has room for 32,
+    and oled sends 32 bytes in one exchange, so a screen would answer TooLarge or a full room.
+    Before the first board of this chip with such a bus, one of: the controller's command END,
+    behind which it holds the clock until a handler gives it the rest, seen on a board, since
+    it is a path that only the longest exchanges take; or the libraries' 32 brought to 30, or
+    asked for by an operation that answers a room (i2c_room).
+    To look at with it: the driver resets the controller at each exchange, so the time between
+    a stop and the next start, 4.7 us at the least, is the processor's and not the
+    controller's. One part's exchanges are a program's turn apart. Those of two parts that
+    wait in the bus's queue follow each other in two interrupts, which nobody measured.
+  """).
+}

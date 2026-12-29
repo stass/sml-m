@@ -118,7 +118,8 @@ config SMLMICRO_PINS
 
 config SMLMICRO_I2C
 	bool "I2C buses for programs"
-	depends on SOC_SERIES_NRF52
+	depends on SOC_SERIES_NRF52 || SOC_ESP32S3
+	select SMLMICRO_PINS if SOC_ESP32S3
 	help
 	  The glue of the board's table's I2C buses, over the controllers that
 	  the property buses of the devicetree's node zephyr,user lists.  Each

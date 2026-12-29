@@ -10,16 +10,23 @@ item(id: :tdeck_keyboard_update_window, title: "Only the room of an exchange kee
     authorizes nothing, and an update that has begun goes on after the two minutes.
     The frame that begins one is 41 bytes in one write and is refused at any other length
     (Keyboard_ESP32C3.ino, KB_UP_BEGIN_LEN and updateStep). An exchange of the I2C kind
-    carries at most its entry's room, 32 bytes on the Zephyr port (runtime/ports/zephyr/
-    i2c_buses.h, SMLM_ZEPHYR_I2C_ROOM), and each exchange is a write of its own. So no program
-    can begin an update, whatever was held when the board started, and no kind for the
-    keyboard or judge of the written bytes is needed.
-    Owed by plan T1.3, which closes this: a check at the build that the room of the T-Deck's
-    entry INSIDE is below 41, and the case in which a program that writes 41 bytes to 0x55 is
-    answered that its exchange is too long, with the seed of a room of 64. Until then the
-    bound is a constant that nothing names as one, and a larger room would hand every loaded
-    program the keyboard's firmware, which is mended only through the six contacts beside
-    the RST button, with a serial adapter.
+    carries at most its entry's room, 8 bytes on this board (runtime/ports/zephyr/tdeck/
+    board.h, SMLM_ZEPHYR_I2C_ROOM). So no write of a program begins an update, whatever was
+    held when the board started, and no kind for the keyboard or judge of the written bytes
+    is needed.
+    Several writes that the keyboard takes for one: the Arduino library under its firmware
+    (arduino-esp32 2.0.14 and 3.3.8, cores/esp32/esp32-hal-i2c-slave.c, appendix C, H105) hands
+    over what came since the last end of a write that its interrupt handler saw. A late
+    handler joins what it had taken of an unfinished write, 8 bytes at most, and the 32 of its
+    controller's memory: 40. With a room of 30 that would have been 62.
+    What that rests on: which release the keyboard was built with is not published; and that
+    two writes in a row do not both stay without an end. A write has none when the keyboard
+    holds the clock for more than 50 ms, and by the source it does so with its memory full or
+    at a read, once, until its handler or its task runs again. Nobody saw it on a wire.
+    A way that rests on neither: the entry refuses a write whose first byte is 0x20 to 0x23, so
+    that nothing joined to it later can start a frame. It would also end the short frame
+    below. It is a judge of what a program writes, which no entry of the I2C kind has, so
+    design 13 would have to name it first.
     What a program can still do: set the keys' light and the mode, which Keyboard.start sets
     back; and, where a key was held at the keyboard's start, send a short frame that stops
     its scan until the program ends the update or the keyboard gives it up after 30 s.

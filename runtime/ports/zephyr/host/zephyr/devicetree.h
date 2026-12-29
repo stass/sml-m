@@ -10,7 +10,9 @@
  * Bangle.js 2's slot include in their host tests.
  */
 
-#if defined(SMLM_FAKE_TWIM)
+#if defined(SMLM_FAKE_ESP32S3_I2C)
+#include "../fake_esp32s3_i2c.h"
+#elif defined(SMLM_FAKE_TWIM)
 #include "../fake_twim.h"
 #elif defined(SMLM_FAKE_UARTE)
 #include "../fake_uarte.h"

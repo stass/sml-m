@@ -71,6 +71,10 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     keyboard: that it answers at 0x55 as its published source reads, which firmware it has,
     how long after it gets supply it first answers, and the keys lost at the pace of typing
     with a poll every 20 ms;
+    bus: that the controller ends an exchange as its manual says: a refused address answers
+    NoAnswer, which needs a keyboard that is still starting; a keyboard that holds the clock for
+    more than 1.6 ms is waited for; an exchange does not end at once as Unavailable, which a
+    stop told from before it would do; and the lines' levels between exchanges read high;
     trackball: examples/trackball on the board: the ball rolled each way and the line that
     comes, against the table's names; ten steps by the feel of the ball and the lines that
     come; ten presses, some held; the same with pull = "none" at the four sensors, which

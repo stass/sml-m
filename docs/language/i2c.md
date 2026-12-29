@@ -97,7 +97,8 @@ A part takes its time, so a program asks, does something else, and is told when 
 answer:
 
 - `I2c.exchange (sensor, count, write)` sends the bytes that `write` puts together and asks
-  for `count` bytes back, up to 32 each way. `Ok ()` says that the question is on its way.
+  for `count` bytes back, up to 32 each way, and 8 on a [T-Deck](../t-deck.md). `Ok ()`
+  says that the question is on its way.
 - `Process.watch (sensor, inbox, Answered)` asks once, at the start, for a message at every
   answer. A first message comes at once, before any answer: `I2c.answer` is `Empty` then, and
   the program goes on waiting.

@@ -81,10 +81,11 @@ foreach(seed_case IN ITEMS "" "_seed_first_watchdog|test_reasons"
 endforeach()
 # The T-Deck's start over recorded pads, and its table.  The seeds: the card's select
 # driven high before the supply is on, the same left as the reset leaves it, an entry on
-# the supply's pad, and an output on the pad of the trackball's button.
+# the supply's pad, an output on the pad of the trackball's button, and a bus that admits
+# every address.
 foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
     "_seed_select_left|test_start" "_seed_power|test_table"
-    "_seed_press_driven|test_trackball")
+    "_seed_press_driven|test_trackball" "_seed_range|test_inside")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
 	set(name zephyr_tdeck${seed})
@@ -93,14 +94,18 @@ foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
 	    ${CMAKE_CURRENT_LIST_DIR}/port.c ${CMAKE_CURRENT_LIST_DIR}/pins.c
 	    ${CMAKE_CURRENT_LIST_DIR}/host/no_channels.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${CMAKE_CURRENT_LIST_DIR}/i2c.c
+	    ${CMAKE_CURRENT_LIST_DIR}/host/no_buses.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
 	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
-	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_ROM_LOADER)
+	target_compile_definitions(${name} PRIVATE SMLM_ZEPHYR_ROM_LOADER
+	    SMLM_ZEPHYR_I2C)
 	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
 	    ${CMAKE_CURRENT_LIST_DIR}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
 	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/test)
 	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables smlm_kinds
-	    smlm_slot)
+	    smlm_bus smlm_slot)
 	add_test(NAME ${name} COMMAND ${name})
 	if(seed)
 		string(TOUPPER "SMLM_TDECK${seed}" seed)
@@ -114,12 +119,35 @@ endforeach()
 add_executable(zephyr_trackball ${CMAKE_CURRENT_LIST_DIR}/host/test_trackball.c
     ${CMAKE_CURRENT_LIST_DIR}/tdeck/board.c ${CMAKE_CURRENT_LIST_DIR}/port.c
     ${CMAKE_CURRENT_LIST_DIR}/pins.c ${CMAKE_CURRENT_LIST_DIR}/host/no_channels.c
+    ${CMAKE_CURRENT_LIST_DIR}/i2c.c ${CMAKE_CURRENT_LIST_DIR}/host/no_buses.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+target_compile_definitions(zephyr_trackball PRIVATE SMLM_ZEPHYR_I2C)
 target_include_directories(zephyr_trackball PRIVATE ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
     ${PROJECT_SOURCE_DIR}/ports/readymade)
-target_link_libraries(zephyr_trackball PRIVATE smlmicro smlm_tables smlm_kinds smlm_slot)
+target_link_libraries(zephyr_trackball PRIVATE smlmicro smlm_tables smlm_kinds
+    smlm_bus smlm_slot)
+# A room in which the frame fits that opens an update of the keyboard's firmware does not
+# compile, nor the least that holds it with what the keyboard keeps, and the board's own
+# room does.
+set(smlm_tdeck_table "${CMAKE_C_COMPILER}|${SMLM_C_STANDARD}|-fsyntax-only")
+foreach(directory IN ITEMS ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/tdeck
+    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/bus
+    ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src ${smlm_tables_dir} ${SMLM_KINDS})
+	string(APPEND smlm_tdeck_table "|-I${directory}")
+endforeach()
+foreach(room IN ITEMS 9 64)
+	add_test(NAME zephyr_tdeck_room_of_${room} COMMAND ${CMAKE_COMMAND}
+	    "-DCOMMAND=${smlm_tdeck_table}|-DSMLM_TDECK_SEED_ROOM=${room}"
+	    -DSOURCE=${CMAKE_CURRENT_LIST_DIR}/tdeck/board.c
+	    "-DEXPECT=no exchange opens an update of the keyboard's firmware"
+	    -P ${PROJECT_SOURCE_DIR}/test/expect_compile_error.cmake)
+endforeach()
+string(REPLACE "|" ";" smlm_tdeck_table "${smlm_tdeck_table}")
+add_test(NAME zephyr_tdeck_room COMMAND ${smlm_tdeck_table}
+    ${CMAKE_CURRENT_LIST_DIR}/tdeck/board.c)
 # Which failures a start on a chip of the nRF52 series takes for the firmware's own.  The
 # seed: a failure that another firmware left in the chip's record.
 foreach(seed_case IN ITEMS "" "_seed_failure_adds_up|test_failure_of_another")
@@ -378,7 +406,8 @@ endforeach()
 # where no stop can come; a stop before every byte is through taken for a whole transfer; a
 # data line that is clocked on though it is free; one clock whatever the parts state; and a
 # clock that outlives its engine.  Of Nordic's controller alone, the last transfer's amount
-# taken for this one's.
+# taken for this one's; and of the ESP32-S3's, the bound that its reset leaves it for a
+# part that holds the clock.
 function(smlm_zephyr_i2c_test name model glue board)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_i2c_buses.c
 	    ${smlm_zephyr_dir}/host/i2c_model.c
@@ -411,6 +440,27 @@ function(smlm_zephyr_i2c_tests name own_seed)
 endfunction()
 smlm_zephyr_i2c_tests(zephyr_i2c_buses SMLM_ZEPHYR_SEED_STALE_AMOUNT
     twim nrf_twim microbit)
+smlm_zephyr_i2c_tests(zephyr_esp32s3_i2c SMLM_ESP32S3_SEED_OWN_BOUND
+    esp32s3_i2c esp32s3_i2c host/two_buses)
+
+# Programs on the T-Deck's bus, over the model of its controller and a keyboard that the
+# test plays.  Their images are the compiler's, so make app-images runs it.
+add_executable(zephyr_tdeck_keyboard ${smlm_zephyr_dir}/host/test_tdeck_keyboard.c
+    ${smlm_zephyr_dir}/host/i2c_model.c ${smlm_zephyr_dir}/host/esp32s3_i2c_model.c
+    ${smlm_zephyr_dir}/tdeck/board.c ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/port.c
+    ${smlm_zephyr_dir}/glue/i2c_alarm.c ${smlm_zephyr_dir}/glue/boards/esp32s3_i2c.c
+    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
+target_include_directories(zephyr_tdeck_keyboard PRIVATE ${smlm_zephyr_dir}
+    ${smlm_zephyr_dir}/glue ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/tdeck
+    ${PROJECT_SOURCE_DIR}/ports/pins ${PROJECT_SOURCE_DIR}/ports/readymade
+    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/test)
+target_compile_definitions(zephyr_tdeck_keyboard PRIVATE SMLM_FAKE_ESP32S3_I2C
+    SMLM_FAKE_ONE_BUS SMLM_ZEPHYR_I2C)
+target_link_libraries(zephyr_tdeck_keyboard PRIVATE smlmicro smlm_tables smlm_kinds
+    smlm_bus smlm_slot)
 
 # The serial line, from its entries' state to Nordic's controller: the cases of every
 # serial driver, and those of a controller that writes memory by itself.  The seeds: the
@@ -981,7 +1031,7 @@ set_tests_properties(zephyr_chokepoint_seed_refused PROPERTIES
     "run.c: includes zephyr/kernel.h")
 add_test(NAME zephyr_device_chokepoint COMMAND ${smlm_check} zephyr_device
     ${PROJECT_SOURCE_DIR}/ports/zephyr
-    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c)
+    glue/boards/nrf54l15.c,glue/boards/nrf54l15_start.c,glue/boards/nrf54l15_start.h,glue/boards/nrf52840.c,glue/boards/nrf52833.c,glue/boards/nrf52_start.h,host/test_nrf54l15_start.c,host/test_nrf52_start.c,glue/boards/nrf_crystal.c,glue/boards/nrf_twim.c,glue/boards/nrf_spim.c,glue/boards/nrf_recorder.c,glue/boards/esp32s3.c,glue/boards/banglejs2_start.c,glue/boards/banglejs2_feed.c,glue/boards/banglejs2_clock.c,glue/boards/banglejs2_clock_driver.h,glue/boards/banglejs2_ready.c,glue/boards/banglejs2_parts.c,firmware/banglejs2/main.c,firmware/banglejs2/smallest.c,firmware/banglejs2/banglejs2_seeds.c,firmware/banglejs2_rehearsal/first_stage.c,firmware/banglejs2_rehearsal/main.c,firmware/banglejs2_rehearsal/hangs.c,firmware/banglejs2_rehearsal/button.c,firmware/banglejs2_rehearsal/flash_writer.c,firmware/banglejs2_rehearsal/clock.c,firmware/banglejs2_dongle/hand.c,firmware/banglejs2_dongle/measures.c,firmware/arm/core.c,firmware/pad.c,firmware/pads.c,firmware/converter.c,firmware/thermometer.c,firmware/spi/spi_pad.c,firmware/starts.c,firmware/seed_input.c,firmware/arm/seed_unprotected.c,firmware/seed_domain.c,firmware/radio.c,measure/measure_port.h,glue/boards/esp32s3_ready.c,glue/boards/esp32s3_i2c.c,firmware/ready/xtensa/seed_deep.c,firmware/ready/xtensa/seed_fails.c,glue/boards/nrf_uarte.c,firmware/serial/line_pad.c,firmware/pulse/pulse_pad.c)
 add_test(NAME zephyr_device_chokepoint_seed_refused COMMAND ${smlm_check}
     zephyr_device ${smlm_seeds} glue/board.c)
 set_tests_properties(zephyr_device_chokepoint_seed_refused PROPERTIES

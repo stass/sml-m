@@ -6,7 +6,9 @@
 
 /* What the glue of the I2C buses includes in its host test (fake_twim.h). */
 
-#ifdef SMLM_FAKE_UARTE
+#if defined(SMLM_FAKE_ESP32S3_I2C)
+#include "../fake_esp32s3_i2c.h"
+#elif defined(SMLM_FAKE_UARTE)
 #include "../fake_uarte.h"
 #elif defined(SMLM_FAKE_RECORDER)
 #include "../fake_recorder.h"
