@@ -3,8 +3,8 @@
 The LilyGO T-Deck has a small keyboard. The library `keyboard` tells a program which key was typed.
 
 **This board can run this:** the [T-Deck and the T-Deck Plus](../t-deck.md), with their own keyboard.
-There is nothing to wire. The two programs below have not run on a board yet. A program that asked the
-keyboard in the same way has, on a T-Deck Plus: at an easy pace each key came once.
+There is nothing to wire. The second program below
+has run on a T-Deck Plus: a line was typed, corrected with backspace and said as a whole.
 
 ## A first program
 
