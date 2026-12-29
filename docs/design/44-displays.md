@@ -8,7 +8,7 @@
 - **After an error of the bus or the chip the screen is started again**, as every part of section 37 is ("The holder's duty").
 - **Nothing is native, and the library adds no byte to a firmware.** It is written in the language over `I2c`, `Spi` and `Pin`. The dearest leg that was measured, bytes from an array into a lent room, does not exist: every byte comes from an immutable value by the builder's own copy.
 - **Between two exchanges of a run the library sleeps for no length**, where section 37's libraries sleep a thousandth of a second: measured, and the one case with its own length ("Showing").
-- **Each chip has its function**, `Screen.ssd1306` and `Screen.st7789`, over the devices that the program holds; a color chip's glass is a record of data.
+- **A screen is made of the devices that the program holds**, by `Screen.create` for an SSD1306 and `Screen.st7789` for a color glass, which is a record of data; and it is one type, before its start and after it (section 45).
 - **Four fonts of fixed cells come with it**, from Spleen under the BSD-2-Clause license: `small`, `medium`, `large` and `digits`. A font that no entry reaches costs no byte.
 - **One process holds the screen**, as it holds any device, and another process sends it a message of the program's own type. The library has no process, no entry and no mailbox.
 - **`oled` goes, and `screen` is what a program names.** Its four lines of text are `Screen.text` in the font `medium`. `Grid` and the LED panels stay apart, and `Screen.dot` is the bridge where a panel is to show a text.
@@ -32,6 +32,24 @@ What the section must give, in the owner's order: a first program that a beginne
 
 ### The first program
 
+```toml
+libraries = ["screen"]
+
+[devices]
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+```
+
+```sml
+fun main {oled : I2c.device} =
+  let val screen = Screen.create oled in
+    Screen.print (screen, "Hello!")
+  end
+```
+
+`Screen.create` makes a screen of the device and sends nothing, and `Screen.print` makes the whole glass the text and waits until it is there. It stands on `start` and `show` below, for a program whose one job is the screen; what it promises, its page and what it costs are section 45's.
+
+### A program that keeps failures in its hands
+
 A knob's position in percent, in large letters, with a tenth of a second between two readings, on a Raspberry Pi Pico. Whatever goes wrong, the program says it in words.
 
 ```toml
@@ -39,7 +57,7 @@ libraries = ["screen"]
 
 [devices]
 knob = "A0"
-wires = { at = "I2C", address = 0x3C, speed = 400000 }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
 ```
 
 ```sml
@@ -54,8 +72,8 @@ fun run (screen, knob) =
     | Err error => Log.line (Screen.explain error)
   end
 
-fun main ({knob : Analog.input, wires : I2c.device}, _) =
-  case Screen.start (Screen.ssd1306 wires) of
+fun main {knob : Analog.input, oled : I2c.device} =
+  case Screen.start (Screen.create oled) of
     Ok screen => run (screen, knob)
   | Err error => Log.line (Screen.explain error)
 ```
@@ -116,9 +134,10 @@ All are pure, and a picture is an immutable value of an abstract type, a few wor
 
 | Function | When it returns |
 |---|---|
-| `Screen.start : panel -> (screen, error) result` | `Ok`: every exchange of the setting up was accepted and ended, and a one-color chip then said that it is lit. They are, in this order: bytes that end a command that a cut left open, every setting that the library relies on, the memory made black while the screen is dark, and the screen turned on. It wants a module that has its power and has come out of its own reset. The value holds the devices and the glass's size, and nothing of what is on the glass |
+| `Screen.start : screen -> (screen, error) result` | `Ok`: every exchange of the setting up was accepted and ended, and a one-color chip then said that it is lit. They are, in this order: bytes that end a command that a cut left open, every setting that the library relies on, the memory made black while the screen is dark, and the settings once more with the word that turns the screen on. It wants a module that has its power and has come out of its own reset. The value holds the devices and the glass's size, and nothing of what is on the glass |
 | `Screen.show : screen * int * int * picture -> (unit, error) result` | `Ok`: every exchange of the picture was accepted and ended, and a one-color chip, asked last, said that it is lit; or nothing of the picture lies on the glass, and nothing was sent or asked. Where the holder's duty is kept, on a chip that is there and has kept its power, each dot of the picture's rectangle on the glass then has its color in the chip's memory, and every other dot what it had. It waits for each exchange of its run |
 | `Screen.clear : screen -> (unit, error) result` | `show` of a black box of the glass's size |
+| `Screen.print : screen * string -> unit` | The whole glass is the text, and a one-color chip, asked last, said that it is lit (section 45, "`Screen.print`"). Until then it says one line and tries again each second |
 | `Screen.width`, `Screen.height : screen -> int` | The glass's size in dots, as it is turned |
 | `Screen.explain : error -> string` | A sentence for `Log.line` that says what to do |
 
@@ -128,7 +147,7 @@ All are pure, and a picture is an immutable value of an abstract type, a few wor
 |---|---|
 | `NoAnswer` | Nothing acknowledges: "no screen answers: look at its four wires, then at its address" |
 | `Bus` | The bus failed, or did not end an exchange in its time: "the screen's wires fail: one is loose or touches another" |
-| `Unexpected` | A one-color chip does not say that it is lit: "the screen is not lit: it lost its power, or another part has this address" |
+| `Unexpected` | A one-color chip does not say that it is lit, or a color screen was not started: "the screen is not lit: it lost its power, or another part has this address" |
 | `RowsOfEight` | On a one-color glass, the picture's `y` or its height does not divide by eight. Nothing was sent and the screen is as it was: "this screen takes a picture only on rows of eight: put its top at row 0, 8, 16 and so on, and make it 8, 16, 24 dots high and so on; add rows of black" |
 
 **Any place is a place.** `x` and `y` are any `int`. The part of the rectangle that lies on the glass is found by comparing before anything is added, so no place faults, and it is cut in the picture's own columns: at `x = ~2` the picture's third column is the glass's first.
@@ -139,13 +158,13 @@ All are pure, and a picture is an immutable value of an abstract type, a few wor
 
 **A color screen.** `show` states the window in five short exchanges, since the level of the data or command line holds for a whole exchange (section 38), and then sends the dots, 16 bits each from the upper five, six and five of red, green and blue, a room at a time. The chip counts its memory down a column of the picture first, whichever way the glass is turned [D1, 8.12, 9.1.28], so the eight dots of a font's byte go out one after another, as they lie, and a font's bits lie in an image once for both kinds. Along a row a text would take each dot from another byte, and a graph would break at each of its columns in every row; what the order costs is a stack of lines, whose parts are looked at anew in every column. The select rises after every exchange; the chip waits and goes on where it paused [D1, 8.6], so a run needs no held select. A text in two colors is `Screen.colors (ink, paper, picture)`, which one-color glasses take too: `Screen.dot` answers those colors, and each kind of glass makes its bits of `Screen.dot`'s color by its one rule, for every dot alike, so a text in a dark ink is dark on a one-color glass, as a dark box is. `colors` goes through the picture once and gives each text its two colors, and the sixteen runs of four dots that a color chip takes, made once for all that were black and white; so nothing is mixed while a picture is sent, and a one-color glass draws a text that nobody colored in the steps that it took. An ST7789 may be waking, when its sheet forbids the reset by command, so its `start` waits out that time, 120 ms, resets it, waits as long again, since a chip that slept is not woken sooner, wakes it and waits 5 ms more [D1, 9.1.2, 9.1.12]. The reset puts back every setting but the format of a dot and the order of the memory [D1, 9.1.28, 9.1.32], so those two, the inversion and the first window are what `start` states.
 
-**The holder's duty.** After `NoAnswer`, `Bus` or `Unexpected`, start the screen again. While a screen is in use, nothing else writes to its device, and it is not started as another panel.
+**The holder's duty.** After `NoAnswer`, `Bus` or `Unexpected`, start the screen again. While a screen is in use, nothing else writes to its device, and it is not started as another screen.
 
-No value can check either, and where one was not kept, what a `show` leaves is not promised. A chip keeps the settings that every `show` relies on, and a command that was cut keeps it waiting for values, which it takes from the next bytes whatever they were meant for. So a one-color chip's `start` begins with no-operation commands, as many as the longest command has values, and then writes every setting: that repairs a cut at any byte of the library's own commands. A color chip needs none: its line says that a byte is a command, and a command ends the one before it [D1, 8.5]. What a cut command takes from them can be a value that its table does not have, and the setting that follows replaces it. A one-color chip is asked last, by `start` and by `show`, whether it is lit, which finds one that lost its power or another part at its address, and no more, and is proven on each module that the library's page names (plan row L2.3). What `start` cannot repair:
+No value can check either, and where one was not kept, what a `show` leaves is not promised. A chip keeps the settings that every `show` relies on, and a command that was cut keeps it waiting for values, which it takes from the next bytes whatever they were meant for. So a one-color chip's `start` begins with no-operation commands, as many as the longest command has values, and then writes every setting: that repairs a cut at any byte of the library's own commands. Each window that a `show` states begins with the order of its bytes, which also ends a window that was cut (section 45). A color chip needs none: its line says that a byte is a command, and a command ends the one before it [D1, 8.5]. What a cut command takes from them can be a value that its table does not have, and the setting that follows replaces it. A one-color chip is asked last, by `start` and by `show`, whether it is lit, which finds one that lost its power or another part at its address, and no more, and is proven on each module that the library's page names (plan row L2.3). What `start` cannot repair:
 
 - A setting that a program's own commands changed and that the library does not name, and a chip that answers nothing: these want the module's reset line, or its supply taken away.
-- A one-color chip that lost its power in the midst of the `start`: it can say that it is lit over a memory that is not black.
-- A color screen that is absent or unpowered: nothing on SPI says that a part is there, so it answers `Ok` to everything, and its page says so.
+- The memory of a one-color chip that lost its power in the midst of the `start`: it can say that it is lit over a memory that is not black. Its settings are right all the same, since they go out once more in the exchange that lights it; without that it would be lit with its LEDs unfed, say that it is lit at every later question, and stay dark for as long as nothing starts it.
+- A color screen that is absent or unpowered: nothing on SPI says that a part is there, so once started it answers `Ok` to everything, and its page says so.
 
 **The wait between two exchanges of a run is a sleep of no length, and a question.** Measured on a Pico WH, on I2C at 400 kHz, in microseconds for one exchange with its loop (board record):
 
@@ -175,12 +194,12 @@ A text is UTF-8, as every `string` is (section 4): one cell for each character, 
 
 ### Chips, glass and wires
 
-| Panel | Is handed | Notes |
+| Screen | Is handed | Notes |
 |---|---|---|
-| `Screen.ssd1306 : I2c.device -> panel` | The part's line, with `speed = 400000` where every part of the bus bears it (section 13) | 128 by 64 dots |
-| `Screen.st7789 : glass * {bus : Spi.device, command : Pin.output} -> panel` | The part's line with its select, `rate` and `mode`; the data or command line as an output with `end = "hold"` | A `glass` is plain data: how many of the chip's 240 columns and 320 rows it has and how many lie before it, how many quarters the picture is turned clockwise on it, whether its colors are inverted and whether red and blue are exchanged. The size and the place are those of the chip's memory, so another turn changes one number and `Screen.width` and `Screen.height` follow. The first value is `Screen.tdeck`: 240 columns and 320 rows from the memory's first on, a quarter turn, colors inverted, red first (section 41) |
+| `Screen.create : I2c.device -> screen` | The part's line, with `speed = 400000` where every part of the bus bears it (section 13) | 128 by 64 dots |
+| `Screen.st7789 : glass * {bus : Spi.device, command : Pin.output} -> screen` | The part's line with its select, `rate` and `mode`; the data or command line as an output with `end = "hold"` | A `glass` is plain data: how many of the chip's 240 columns and 320 rows it has and how many lie before it, how many quarters the picture is turned clockwise on it, whether its colors are inverted and whether red and blue are exchanged. The size and the place are those of the chip's memory, so another turn changes one number and `Screen.width` and `Screen.height` follow. The first value is `Screen.tdeck`: 240 columns and 320 rows from the memory's first on, a quarter turn, colors inverted, red first (section 41) |
 
-**A chip has a function, and the next chip shows what differs.** Panels of one chip differ in their glass, which is why a glass is data. Chips do not differ in bytes alone: an SH1106 has no window and wants its row of bytes named anew at each one, so it is no SSD1306 with other settings. What two chips of a family share is decided with the second one on a board. A panel carries the function that draws for it, so a program that names one chip has no code of the other (section 37, "Unused code is never emitted").
+**A chip has a function, and the next chip shows what differs.** Panels of one chip differ in their glass, which is why a glass is data. Chips do not differ in bytes alone: an SH1106 has no window and wants its row of bytes named anew at each one, so it is no SSD1306 with other settings. What two chips of a family share is decided with the second one on a board. A screen carries the function that draws for it, so a program that names one chip has no code of the other (section 37, "Unused code is never emitted").
 
 **The lines beside the bus are the program's devices.** The data or command line is set by the library, only inside the callbacks of the screen's own exchanges, which is section 38's rule and the one place in the library where a pin is set. The backlight is a `Pin.output` or a `Pwm.output` that the program sets itself, after `start`. A reset line is wired to the supply, or is a pin that the program pulses before `start`.
 
@@ -188,13 +207,13 @@ A text is UTF-8, as every `string` is (section 4): one cell for each character, 
 
 ### Processes
 
-A screen is held by the process whose entry's record has its devices (section 13), and the started `screen` holds them, so it cannot be sent. A second `start` of the same panel clears the glass and gives an equal value. Where a second process has something to show, it sends the holder a message of a type that the program declares, and the holder makes the picture, which is not sendable; a message is 64 bytes unless the class states more (section 12). The library ships no entry and no type of commands ("Alternatives considered").
+A screen is held by the process whose entry's record has its devices (section 13), and the started `screen` holds them, so it cannot be sent. A second `start` of the same screen clears the glass. What `start` gives is the screen to go on with: of an SSD1306 it is an equal value, and of an ST7789 the one that shows, where the one that was not started answers `Unexpected`. Where a second process has something to show, it sends the holder a message of a type that the program declares, and the holder makes the picture, which is not sendable; a message is 64 bytes unless the class states more (section 12). The library ships no entry and no type of commands ("Alternatives considered").
 
 ### The programs
 
 Each is whole with its project file. The T-Deck's entries are `SCREEN_CS`, `SCREEN_DC` and `BACKLIGHT`.
 
-**The same on the T-Deck's color screen.** `run` is the first program's, word for word; its reading here is half of the board's supply as a share of the input's range, and its field is the glass's 320 dots wide, 20,480 bytes in 85 exchanges for each reading.
+**The same on the T-Deck's color screen.** `run` is the knob program's, word for word; its reading here is half of the board's supply as a share of the input's range, and its field is the glass's 320 dots wide, 20,480 bytes in 85 exchanges for each reading.
 
 ```toml
 libraries = ["screen"]
@@ -207,13 +226,13 @@ light = { at = "BACKLIGHT", end = "low" }
 ```
 
 ```sml
-fun main ({knob : Analog.input, lcd : Spi.device, command : Pin.output, light : Pin.output}, _) =
+fun main {knob : Analog.input, lcd : Spi.device, command : Pin.output, light : Pin.output} =
   case Screen.start (Screen.st7789 (Screen.tdeck, {bus = lcd, command = command})) of
     Ok screen => (Pin.set (light, true); run (screen, knob))
   | Err error => Log.line (Screen.explain error)
 ```
 
-**A value that changes ten times a second.** A stopwatch in tenths of a second; its project file is the first program's without the `knob` line. The field is replaced whole each time, so no digit of a longer number stays. A tick that waited stands for those that came due meanwhile, so the count is right however long a `show` took. The field holds eight characters, so the count begins again at zero after ten million tenths, eleven days.
+**A value that changes ten times a second.** A stopwatch in tenths of a second; its project file is the knob program's without the `knob` line. The field is replaced whole each time, so no digit of a longer number stays. A tick that waited stands for those that came due meanwhile, so the count is right however long a `show` took. The field holds eight characters, so the count begins again at zero after ten million tenths, eleven days.
 
 ```sml
 datatype message = Tick
@@ -229,13 +248,13 @@ fun count (screen, inbox, tenths) =
         | {message = Tick, ...} => count (screen, inbox, tenths)
   end
 
-fun main ({wires : I2c.device}, inbox) =
-  case Screen.start (Screen.ssd1306 wires) of
+fun main ({oled : I2c.device}, inbox) =
+  case Screen.start (Screen.create oled) of
     Ok screen => (Process.sendEvery (inbox, Time.fromMilliseconds 100, Tick); count (screen, inbox, 0))
   | Err error => Log.line (Screen.explain error)
 ```
 
-**A graph of the last readings, a bar, and a picture that is typed.** The knob's last 64 readings as columns, the newest at the right, the newest as a bar below them, and a heart once at the start, with the first program's project file. A picture from a file comes with the converter of "Stages".
+**A graph of the last readings, a bar, and a picture that is typed.** The knob's last 64 readings as columns, the newest at the right, the newest as a bar below them, and a heart once at the start, with the knob program's project file. A picture from a file comes with the converter of "Stages".
 
 ```sml
 val white = Color.rgb (255, 255, 255)
@@ -258,8 +277,8 @@ fun follow (screen, knob, levels) =
     | Err error => Log.line (Screen.explain error)
   end
 
-fun main ({wires : I2c.device, knob : Analog.input}, _) =
-  case Screen.start (Screen.ssd1306 wires) of
+fun main {oled : I2c.device, knob : Analog.input} =
+  case Screen.start (Screen.create oled) of
     Ok screen =>
       ( case Screen.show (screen, 60, 56, heart) of
           Ok () => follow (screen, knob, [])
@@ -274,7 +293,7 @@ libraries = ["dht11", "screen"]
 
 [devices]
 climate = { at = "PULSES", line = "GP17" }
-wires = { at = "I2C", address = 0x3C, speed = 400000 }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
 
 [[process]]
 entry = "main"
@@ -306,8 +325,8 @@ fun serve (screen, inbox) =
     | Err error => Log.line (Screen.explain error)
   end
 
-fun display ({wires : I2c.device}, inbox) =
-  case Screen.start (Screen.ssd1306 wires) of
+fun display ({oled : I2c.device}, inbox) =
+  case Screen.start (Screen.create oled) of
     Ok screen => serve (screen, inbox)
   | Err error => Log.line (Screen.explain error)
 
@@ -316,7 +335,7 @@ fun measure climate =
   ; Process.sleep (Time.fromSeconds 2)
   ; measure climate )
 
-fun main ({climate : Pulse.line}, _) = measure climate
+fun main {climate : Dht11.sensor} = measure climate
 ```
 
 ## Invariants
@@ -333,9 +352,9 @@ fun main ({climate : Pulse.line}, _) = measure climate
 
 ## Failure handling
 
-- **A part that does not answer, a failed bus, a chip that says it is not lit** are three cases of `error`, from `start`, `show` and `clear`, and each asks for the holder's duty. **A picture off the rows of eight** is the fourth, and nothing was sent. The programs above say each in words and end; `examples/screen` says it and looks for the screen again each second.
+- **A part that does not answer, a failed bus, a chip that says it is not lit** are three cases of `error`, from `start`, `show` and `clear`, and each asks for the holder's duty. **A picture off the rows of eight** is the fourth, and nothing was sent. The programs above say each in words and end; `examples/fan` says it and starts the screen again at its next turn, and `Screen.print` each second.
 - **A holder that ends in the midst of a picture** leaves the glass as far as the picture came. Its devices go to the ends that their lines state (section 13): on SPI the exchange on the wire is finished whole; on I2C it is cut, which can leave a command without its values; the data or command line holds; a backlight with `end = "low"` goes dark. The next holder starts the screen ("The holder's duty").
-- **Faults, at the library's own line** (section 37): the rows of a `Screen.picture` that are no rectangle of `0` and `1`; a width or a height past an `int`; a `glass` whose turn is not 0 to 3 or that its chip's memory does not hold, found where the panel is made; a room smaller than every board's. A picture nested deeper than its process's stack holds is that process's fault, as any deep recursion is.
+- **Faults, at the library's own line** (section 37): the rows of a `Screen.picture` that are no rectangle of `0` and `1`; a width or a height past an `int`; a `glass` whose turn is not 0 to 3 or that its chip's memory does not hold, found where the screen is made; a room smaller than every board's. A picture nested deeper than its process's stack holds is that process's fault, as any deep recursion is.
 - **The library adds no refusal of the build and no diagnostic.** A program that still names `oled` gets the build's words for a library that is not there.
 
 ## Security
@@ -370,7 +389,7 @@ Each test stands over the stand-in chips that the runners have by their sheets, 
 | Rows of eight | On the one-color stand-in a picture whose `y` or height does not divide by eight answers `RowsOfEight` and no byte goes out, inside the glass, across its edge and outside it; the color stand-in takes each | A picture that is moved to a row; the check made after the glass has cut the picture |
 | A changed value | A shorter text, and the empty one, shown in the field of a longer one leaves no dot of the longer | `right` that adds nothing; an empty text of no height |
 | Text | A degree sign of two bytes is one cell; a character that the font lacks, and a control character, is one box | A text read byte by byte |
-| Failures | An unplugged part, a failed bus and a chip that is not lit answer their three cases. After a `start` and a `show` that were cut behind each byte of each command, a new `start` leaves the stand-in set up and black, and a `show` then is right | A `start` without its first bytes; an exchange whose refusal is ignored |
+| Failures | An unplugged part, a failed bus and a chip that is not lit answer their three cases. After a `start` and a `show` that were cut behind each byte of each command, a new `start` leaves the stand-in set up and black, and a `show` then is right. A stand-in that loses its power behind any exchange of a `start` before the word that lights it is set up all the same | A `start` without its first bytes; a screen that is lit without its settings; an exchange whose refusal is ignored |
 | The lines | The data or command level never changes under a byte; another part's exchange between two of a run leaves the picture whole | The line set before the exchange's callback |
 | Bounds | Places at both ends of `int`, and a text of ten thousand characters that begins far left of the glass: no fault, and steps under the figure of each | A width added to a place; columns drawn beside the glass |
 | Counting | The exchanges and bytes of each row of "Costs", the one-color rows in plan row L2.2b and the color ones in L2.4a; the objects that `start` and the `show` of one changed text leave in the heap, none; over a thousand pictures of the graph, the bytes allocated, the largest live heap after a collection, the stack and the region, each under its figure | A window stated for each glyph; a picture kept by the screen's value |
@@ -405,7 +424,7 @@ Each test stands over the stand-in chips that the runners have by their sheets, 
 | A picture and what a program allocates to make it | A text: its string, one object, and two for a field; where a character is not printing ASCII also a byte for each, and 12 for each while it is made. In two colors an object for each part and one of 128 bytes for each two colors that a text gets, with a list of 32 slices while that is made. The graph: its 64 readings stay live from one picture to the next; 11,700 bytes are allocated for each picture, garbage after the `show`, and a heap of 6,144 and a stack of 512 hold it | Counted | Counting, over a thousand pictures of the graph |
 | A device's place | An SPI part 320 bytes; an I2C part as section 13 states | Linked, on the KB2040 (tracker `spi_unmeasured`) | The boards' memory figures |
 | Fonts in the image | The dots of "Fonts" and some hundred bytes each, each only where it is used | Counted | The images of "Verification" |
-| The library's code in the image | About 4,500 for a program that starts a screen and shows a box, 6,000 with a text and the smallest font, and 1,000 more with `Screen.colors`; on a color screen about 6,100 and 7,500, a run of black and one of white dots of 256 bytes each among them, with a window's start and one `show`. The first program's image is 13,392 bytes, the stopwatch's 8,568, the graph's 7,624 and that of the two processes 11,024 | Counted | The size report of each example; the color figures by no test, until an example has such a screen |
+| The library's code in the image | About 4,500 for a program that starts a screen and shows a box, 6,000 with a text and the smallest font, and 1,000 more with `Screen.colors`; on a color screen about 6,100 and 7,500, a run of black and one of white dots of 256 bytes each among them, with a window's start and one `show`. The first program's image is 9,188 bytes, the knob's 13,284, the stopwatch's 8,452, the graph's 7,504 and that of the two processes 10,900 | Counted | The size report of each example; the color figures by no test, until an example has such a screen |
 | A firmware | Nothing from the library; the T-Deck's table gains three entries (section 41) | By construction | |
 | A process for the screen, as the last example's | Its stated heap of 4,096, its stack as the build derives it, and the engine's records | Not loaded | The loader's figure for the example |
 
@@ -413,7 +432,7 @@ A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit 87,384 to 112,9
 
 ## Stages
 
-- **The first version** is what the owner's small screen needs: the pictures of "Pictures", the four fonts, `Screen.ssd1306`, `start`, `show`, `clear`, `explain`, and the examples and page that `oled`'s were. It replaces `oled`.
+- **The first version** is what the owner's small screen needs: the pictures of "Pictures", the four fonts, `Screen.create`, `print`, `start`, `show`, `clear`, `explain`, and the examples and page that `oled`'s were. It replaces `oled`.
 - **The second** is color: `Screen.st7789`, a `glass`, `Screen.colors`, the T-Deck's three entries (section 41) and its page.
 - **Next, each when a program asks**: `Screen.center`; a `show` in steps for a program's own receive loop and its watch; more chips, each after a board (SH1106, 128 by 32, ILI9341, GC9A01, ST7735); `Screen.font` and a converter that writes a font or a picture from a file as a library of the project, which names `screen` in its own file, with the converter's home and formats decided then; a picture of dots made by a function of the place, for a line, a circle or a curve; pictures of a few colors; characters of their own widths, as long as their boxes do not overlap.
 - **Never in this library**: a frame for a color screen; a scene that is kept and redrawn; layers, transparency and blending; widgets and layout; fonts of outlines or of gray; decoding a compressed picture on a board; a moving whole picture on a color screen. Electronic paper, whose glass takes two seconds, and touch are parts of their own.
@@ -429,7 +448,7 @@ A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit 87,384 to 112,9
 | The operations | Text, box, dots; two joins; two alignments | *A cursor, a current color and a current font*: state that a text depends on, which a value does not have. *Lines, circles and single dots*: a fifth of programs at the most ("Stages"). *A call for a bar or a graph*: two lines of a program |
 | A chip | A function, in one library | *A library for each chip*: a second name in a first program's line. *A record of data for every chip*: the SH1106 already differs in more than data |
 | Who holds the screen | One process; messages of the program's type | *An entry of the library with a type of commands*: a second vocabulary beside pictures. *Pictures as messages*: a tree is not sendable |
-| `oled` | Goes | *Stays as the text part*: two ways to write a line, and two fonts. *Stays as the SSD1306's library under `screen`*: a second name for what `Screen.ssd1306` says |
+| `oled` | Goes | *Stays as the text part*: two ways to write a line, and two fonts. *Stays as the SSD1306's library under `screen`*: a second name for what `Screen.create` says |
 | LED matrices | Apart | *One picture type*: `Grid`'s picture is 25 bits and a message; a panel's frame is its driver's, set a pixel at a call (section 29). `Strip.draw (panel, fn i => Screen.dot (picture, i mod 64, i div 64))` shows a text on a panel with nothing shared but that function |
 
 ## Risks and open questions
