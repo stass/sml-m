@@ -14,7 +14,32 @@ with that one: expect a picture that is shifted or full of dots.
 
 ## A first program
 
-This shows the temperature and the humidity that a DHT11 measures, every two seconds:
+Wire the screen ([below](#the-wiring)), and this writes a word on it:
+
+```sml
+fun main ({wires : I2c.device}, _) =
+  case Screen.start (Screen.ssd1306 wires) of
+    Ok screen => ignore (Screen.show (screen, 0, 0, Screen.text (Screen.large, "Hello!")))
+  | Err error => Log.line (Screen.explain error)
+```
+
+with this project file:
+
+```toml
+libraries = ["screen"]
+
+[devices]
+wires = { at = "I2C", address = 0x3C, speed = 400000 }
+```
+
+`Screen.start` sets the screen up. `Screen.text` makes a picture of the word, and `Screen.show` puts it
+on the glass, 0 dots from the left and 0 from the top. The word stays there when the program has ended.
+If the screen does not answer, `smlm run` shows a sentence that says what to look at.
+
+## Temperature and humidity
+
+A screen is of more use when it shows something that changes. This shows the temperature and the
+humidity that a DHT11 measures, every two seconds:
 
 ```sml
 (* The room's temperature and humidity on a small screen, read every two seconds.  A
@@ -113,7 +138,7 @@ which `smlm run` shows, and starts the screen again.
 
 On a Raspberry Pi Pico WH at `speed = 400000` a change of eight characters of `medium` takes about
 5 thousandths of a second, a whole glass of text about 40 and a graph of 64 columns with a bar about
-50 (`records:measurements/2026-12-28-the-library-screen-on-a-pico.md@d54e2e1`).
+50 (`records:measurements/2026-12-28-the-library-screen-on-a-pico.md@d9be7f7`).
 
 ## Why the field
 
