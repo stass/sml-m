@@ -33,13 +33,16 @@
 
 enum { RUNNER_GLASS = 0xf1, RUNNER_POWER_CUT = 0xf2 };
 
-void	runner_screen_power_on(void);
+/* There are so many screens, and each function is told which one it is about. */
+enum { RUNNER_SCREENS = 2 };
+
+void	runner_screen_power_on(uint32_t which);
 
 /*
  * One whole exchange: the bytes sent, and the wanted bytes of the reply, which may go
  * where those were.
  */
-void	runner_screen_exchange(const uint8_t *sent, uint32_t count,
-	    uint8_t *reply, uint32_t wanted);
+void	runner_screen_exchange(uint32_t which, const uint8_t *sent,
+	    uint32_t count, uint8_t *reply, uint32_t wanted);
 
 #endif /* !SMLM_RUNNER_SCREEN_H */

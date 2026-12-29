@@ -60,7 +60,21 @@ typedef struct {
 	uint32_t		outcome;	/* 0 or a case of answer */
 } sensor_t;
 
-static sensor_t	sensor;
+/* The screens, and behind them the sensor. */
+static sensor_t	sensors[RUNNER_SCREENS + 1];
+
+static bool
+is_screen(uint32_t address)
+{
+	return (address >= RUNNER_SCREEN_ADDRESS &&
+	    address < RUNNER_SCREEN_ADDRESS + RUNNER_SCREENS);
+}
+
+bool
+runner_is_sensor(uint32_t address)
+{
+	return (is_screen(address) || address == RUNNER_SENSOR_ADDRESS);
+}
 
 static void
 reset_registers(sensor_t *s)
@@ -75,8 +89,8 @@ reset_registers(sensor_t *s)
 static void
 power_on(sensor_t *s)
 {
-	if (s->address == RUNNER_SCREEN_ADDRESS)
-		runner_screen_power_on();
+	if (is_screen(s->address))
+		runner_screen_power_on(s->address - RUNNER_SCREEN_ADDRESS);
 	else
 		reset_registers(s);
 }
@@ -84,9 +98,12 @@ power_on(sensor_t *s)
 void *
 runner_sensor_of(const runner_device_state_t *held, uint32_t address)
 {
-	sensor = (sensor_t){ .device = *held, .address = address };
-	power_on(&sensor);
-	return (&sensor);
+	sensor_t *s = &sensors[is_screen(address) ?
+	    address - RUNNER_SCREEN_ADDRESS : RUNNER_SCREENS];
+
+	*s = (sensor_t){ .device = *held, .address = address };
+	power_on(s);
+	return (s);
 }
 
 void
@@ -235,11 +252,13 @@ exchange_close(void *state, uint32_t count)
 	s->outcome = fate == FATE_NO_ANSWER ? ANSWER_NO_ANSWER :
 	    fate == FATE_TIMEOUT || fate == FATE_STUCK ? ANSWER_TIMEOUT :
 	    fate == FATE_BUS_FAILED ? ANSWER_UNAVAILABLE : 0;
-	if (s->outcome != 0 && s->address == RUNNER_SCREEN_ADDRESS && count > 0)
-		runner_screen_exchange(sent, count - 1, s->device.held, 0);
+	if (s->outcome != 0 && is_screen(s->address) && count > 0)
+		runner_screen_exchange(s->address - RUNNER_SCREEN_ADDRESS, sent,
+		    count - 1, s->device.held, 0);
 	if (s->outcome == 0 && !tells_fates) {
-		if (s->address == RUNNER_SCREEN_ADDRESS)
-			runner_screen_exchange(sent, count, s->device.held, s->wanted);
+		if (is_screen(s->address))
+			runner_screen_exchange(s->address - RUNNER_SCREEN_ADDRESS,
+			    sent, count, s->device.held, s->wanted);
 		else
 			exchange_registers(s, sent, count);
 		if (fate == FATE_ONES)

@@ -6,7 +6,8 @@
 
 /*
  * The runners' part on an I2C bus that keeps what it is told, which an image asks for by
- * its address.  At RUNNER_SCREEN_ADDRESS it is a screen, whose chip is runner_screen.h's.
+ * its address.  At the addresses of RUNNER_SCREEN_ADDRESS and the next it is a screen,
+ * whose chip is runner_screen.h's.
  * At RUNNER_SENSOR_ADDRESS it plays an MPU6050 as far as its maker's map of
  * registers (RM-MPU-6000A-00, revision 4.2) says how one answers: the first byte sent
  * to it is the number of a register, those behind it go into the registers from there
@@ -69,7 +70,11 @@ uint32_t	runner_next_fate(runner_fates_t *fates);
 /* The kind's scopes, in the order of its operations' names. */
 extern const smlm_scope_t runner_sensor_scopes[];
 
-/* The state of the image's one such part, of that address, held by the device that held is. */
+/*
+ * Whether a part of the address is one of these; and its state, held by the device that
+ * held is.  An image has one of each address.
+ */
+bool	 runner_is_sensor(uint32_t address);
 void	*runner_sensor_of(const runner_device_state_t *held, uint32_t address);
 
 /* The device's reset. */

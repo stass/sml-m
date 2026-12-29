@@ -37,7 +37,7 @@ typedef struct {
 	uint32_t	pins, pump, contrast;
 } screen_t;
 
-static screen_t	screen;
+static screen_t	screens[RUNNER_SCREENS];
 
 /* What the memory holds that nobody wrote, or that moved. */
 static void
@@ -48,12 +48,12 @@ fill_with_noise(screen_t *s)
 }
 
 void
-runner_screen_power_on(void)
+runner_screen_power_on(uint32_t which)
 {
-	screen = (screen_t){ .mode = IN_ONE_PAGE, .last_column = COLUMNS - 1,
+	screens[which] = (screen_t){ .mode = IN_ONE_PAGE, .last_column = COLUMNS - 1,
 	    .last_page = PAGES - 1, .last_row = ROWS - 1, .pins = PINS,
 	    .contrast = 0x7f };
-	fill_with_noise(&screen);
+	fill_with_noise(&screens[which]);
 }
 
 /* The values behind a command's first byte; more than there are for one that is none. */
@@ -297,10 +297,10 @@ glass(const screen_t *s, uint32_t page, uint32_t column)
 }
 
 void
-runner_screen_exchange(const uint8_t *sent, uint32_t count, uint8_t *reply,
-    uint32_t wanted)
+runner_screen_exchange(uint32_t which, const uint8_t *sent, uint32_t count,
+    uint8_t *reply, uint32_t wanted)
 {
-	screen_t *s = &screen;
+	screen_t *s = &screens[which];
 	const uint8_t first = count == 0 ? COMMANDS : sent[0];
 
 	if (first == RUNNER_GLASS && count == 3) {
@@ -311,7 +311,7 @@ runner_screen_exchange(const uint8_t *sent, uint32_t count, uint8_t *reply,
 		return;
 	}
 	if (first == RUNNER_POWER_CUT) {
-		runner_screen_power_on();
+		runner_screen_power_on(which);
 	} else if (first == COMMANDS) {
 		for (uint32_t i = 1; i < count; i++)
 			take_command_byte(s, sent[i]);

@@ -93,6 +93,15 @@ class Acts
   # The bytes of each exchange that went out, as hexadecimal digits.
   def sent = found(/\A0 0 closed 0 1 sent (\S+)\z/).flatten
 
+  # The same, each with the clock's last reading before it.
+  def timed_sent
+    clock = 0
+    @lines.filter_map do |line|
+      clock = $1.to_i if line =~ /\Aclock (\d+)\z/
+      [clock, $1] if line =~ /\A0 0 closed 0 1 sent (\S+)\z/
+    end
+  end
+
   # The commands that a color screen was sent by an output that says which bytes are ones:
   # each with the bytes that belong to it, and the clock when it went out.
   def orders
@@ -318,7 +327,7 @@ class ShippedLibraries
       "a text in two colors that takes no others" => ["val ink = taken oldInk and paper = taken oldPaper", "val ink = oldInk and paper = oldPaper"],
       "a box that keeps white in two colors" => ["height = height, color = taken color", "height = height, color = color"],
       "a rectangle that is cleared first" =>
-        ["            val* () =\n              drawPart (part, picture,", "            val* () = drawPart (part, box (oledWidth, oledHeight, black), 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n            val* () =\n              drawPart (part, picture,"],
+        ["            val* () =\n              drawPart (device, picture,", "            val* () = drawPart (device, box (oledWidth, oledHeight, black), 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n            val* () =\n              drawPart (device, picture,"],
       "a picture that is moved to a row" => ["if y mod 8 <> 0 orelse", "if"],
       "a height that is not looked at" => [" orelse heightOf picture mod 8 <> 0", ""],
       "rows of eight asked for on the glass alone" => ["then Err RowsOfEight\n    else", "then (if x >= 128 then Ok () else Err RowsOfEight)\n    else"],
@@ -390,15 +399,15 @@ class ShippedLibraries
       "dark dots lit" => ["0xA6:u8", "0xE3:u8"],
       "a picture that scrolls on" => ["0x2E:u8", "0xE3:u8"],
       "a byte less for a command that was cut" => ["      0xE3:u8, 0xE3:u8,", "      0xE3:u8,"],
-      "settings that failed passed over" => ["val* () = command (part, settings)", "val _ = command (part, settings)"],
-      "the noise of the memory" => ["val* () = drawPart (part, box (oledWidth, oledHeight, black), 0, 0, oledWidth, oledHeight div 8, 0, 0)", "val () = ()"],
-      "a start that asks nothing back" => ["lit)\n    in\n      isLitUp part", "lit)\n    in\n      Ok ()"],
-      "a show that asks nothing back" => ["          in\n            isLitUp part", "          in\n            Ok ()"],
+      "settings that failed passed over" => ["val* () = command (device, settings)", "val _ = command (device, settings)"],
+      "the noise of the memory" => ["val* () = drawPart (device, box (oledWidth, oledHeight, black), 0, 0, oledWidth, oledHeight div 8, 0, 0)", "val () = ()"],
+      "a start that asks nothing back" => ["lit)\n    in\n      isLitUp device", "lit)\n    in\n      Ok ()"],
+      "a show that asks nothing back" => ["          in\n            isLitUp device", "          in\n            Ok ()"],
       "a dark screen taken for a lit one" => ["0wx40) = 0w0", "0wx40) <> 0w0"],
       "dots that failed passed over" => ["val* () =\n              region r limit 128", "val _ =\n              region r limit 128"],
       "a part that is not there taken for a bus that failed" => ["NoAnswer => Err NoAnswer", "NoAnswer => Err Bus"],
-      "an outcome that stays" => ["ignore (I2c.answer (part, fn _ => ()))", "()"],
-      "no end yet taken for a failure" => ["Err I2c.Answer.Empty => (pause (); finish (part, take))", "Err I2c.Answer.Empty => Err Bus"],
+      "an outcome that stays" => ["ignore (I2c.answer (device, fn _ => ()))", "()"],
+      "no end yet taken for a failure" => ["Err I2c.Answer.Empty => (pause (); finish (device, take))", "Err I2c.Answer.Empty => Err Bus"],
       "more bytes than there is room for" => ["val roomBytes = 31", "val roomBytes = 32"] }.each do |what, change|
       caught("#{what}, on a screen's wires", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &back)
     end
@@ -426,7 +435,7 @@ class ShippedLibraries
       "red where blue is" => ["bits (0w8, 0wxF800)", "bits (0w16, 0wx001F)"],
       "a long run of a color cut short" => ["fill (count - 64)", "fill (count - 65)"],
       "a rectangle that is cleared first" =>
-        ["          else drawDots (wires, picture,", "          else let val* () = drawDots (wires, box (columns, rows, black), 0, 0, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) in drawDots (wires, picture,",
+        ["          else drawDots (devices, picture,", "          else let val* () = drawDots (devices, box (columns, rows, black), 0, 0, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) in drawDots (devices, picture,",
          "firstDown + Int.max (0, y))\n        end", "firstDown + Int.max (0, y)) end\n        end"],
       "the next exchange begun one dot on" => ["val passed = y - top + count", "val passed = y - top + count + 1"],
       "a glass turned the other way" => ["1 => (0wx40, true, true, false)", "1 => (0wx80, true, false, true)"],
@@ -434,9 +443,9 @@ class ShippedLibraries
       "a turned glass whose sides are not exchanged" => ["then (height, width, row, column)", "then (width, height, row, column)"],
       "red and blue as at power on" => ["if blueFirst then", "if false then"],
       "an inverted glass left as it is" => ["if inverted then 0wx21 else 0wx20", "0wx20"],
-      "a memory shown before it is black" => ["val* () = draw (0, 0, box (across, high, black))", "val* () = tell (wires, 0wx29)\n          val* () = draw (0, 0, box (across, high, black))"],
-      "no wait before the reset" => ["val () = wait 120\n          val* () = tell (wires, 0wx01)", "val* () = tell (wires, 0wx01)"],
-      "a wait of no length behind the reset" => ["val* () = tell (wires, 0wx01)\n          val () = wait 120", "val* () = tell (wires, 0wx01)"],
+      "a memory shown before it is black" => ["val* () = drawColor (0, 0, box (across, high, black))", "val* () = tell (devices, 0wx29)\n          val* () = drawColor (0, 0, box (across, high, black))"],
+      "no wait before the reset" => ["val () = wait 120\n          val* () = tell (devices, 0wx01)", "val* () = tell (devices, 0wx01)"],
+      "a wait of no length behind the reset" => ["val* () = tell (devices, 0wx01)\n          val () = wait 120", "val* () = tell (devices, 0wx01)"],
       "no wait behind the end of sleep" => ["val () = wait 5\n", "\n"] }.each do |what, change|
       caught("#{what}, on a color glass", acts_of(source, libraries: { "screen" => change.each_slice(2) }, lines: SHOWN_LINES), &shown)
     end
@@ -461,7 +470,7 @@ class ShippedLibraries
   def a_color_picture_is_its_exchanges
     source = File.join(@programs, "library_color_screen")
     COLORS.each do |picture, (exchanges, bytes)|
-      program = [["  let\n    (* A small glass", "  let val () = ignore (Screen.show (started ({width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = false, blueFirst = false}, wires), 0, 0, #{picture})) val () = ignore (Process.receive inbox)\n    (* A small glass"],
+      program = [["  let\n    (* A small glass", "  let val () = ignore (Screen.show (started ({width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = false, blueFirst = false}, devices), 0, 0, #{picture})) val () = ignore (Process.receive inbox)\n    (* A small glass"],
                  ["command : Pin.output}, _) =", "command : Pin.output}, inbox : unit Process.mailbox) ="]]
       acts = acts_of(source, program:, lines: SHOWN_LINES)
       at_the_end = acts.sent.last(exchanges)
@@ -470,12 +479,80 @@ class ShippedLibraries
     end
   end
 
-  # A program has the code of the chip that it names and none of the other's.
+  # A program has the code of the chip that it names and none of the other's, and that of a
+  # print where it prints.
   def a_program_has_its_own_chip
-    drawing, coloring, chip = ["fun byteAt (", "fun putBox (", "fun ended bus ="].map { line_of("screen", _1) }
-    { "library_screen" => [[drawing], [coloring, chip]], "library_color_screen" => [[coloring, chip], [drawing]] }.each do |name, (own, others)|
+    drawing, coloring, chip, printing = ["fun byteAt (", "fun putBox (", "fun ended bus =", "fun page (width"].map { line_of("screen", _1) }
+    { "library_screen" => [[drawing], [coloring, chip, printing]], "library_color_screen" => [[coloring, chip], [drawing, printing]],
+      "library_screen_waits" => [[printing], [coloring, chip]] }.each do |name, (own, others)|
       lines = acts_of(File.join(@programs, name), lines: 0).lines_of("screen")
       wrong(name, "own #{own - lines}, others' #{others & lines}") unless own.all? { |first| lines.any? { (first..first + 3).cover?(_1) } } && others.none? { |first| lines.any? { (first..first + 3).cover?(_1) } }
+    end
+  end
+
+  # The texts of the program, each on a glass that had another or had lost its power, and
+  # one line for each print that had to wait: 6 that failed on a lit screen, 7 on a dark
+  # one, and there 4 and 1 that lost its power once it was lit.
+  LATE_PRINTS = 6 + 7 + 4 + 1
+  NO_SCREEN = "no screen answers: look at its four wires, then at its address"
+
+  def a_text_is_printed
+    source = File.join(@programs, "library_screen_print")
+    printed = ->(acts) { acts.ending == ["returned"] && acts.said.size == LATE_PRINTS }
+    holds("a printed text", acts_of(source, lines: SHOWN_LINES), &printed)
+    { "a text's rectangle alone" => ["left (width, above (lines (0, height div down)))", "above (lines (0, height div down))"],
+      "no black under the text" => ["asHigh (left (width, above (lines (0, height div down))), height)", "above (lines (0, 1))"],
+      "a full line and its newline two breaks" => ["(if isNewline stop then stop + 1 else stop,", "(if isNewline stop andalso stop - start < 16 then stop + 1 else stop,"],
+      "a newline shown" => ["orelse isNewline i then i", "then i"],
+      "a line cut inside a character" => ["else if goesOn (bytes, i) then stopOf (i + 1, room)", "else if false then i"],
+      "a screen lit at the end of a print" => ["          in\n            isLitUp device", "            val* () = command (device, lit)\n          in\n            isLitUp device"],
+      "a dark screen not started" => ["if starts then let", "if starts andalso isSaid then let"],
+      "a window that a cut command takes for its values, and one row of eight" => ["0x20:u8, 0x00:u8, 0x21:u8", "0x21:u8"],
+      "a dark screen lit without its settings" => ["<<howShown:bytes, 0xAF:u8>>", "<<0xAF:u8>>"] }.each do |what, change|
+      caught("#{what}, of a print", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &printed)
+    end
+  end
+
+  # Onto a lit screen a print is a page of 36 exchanges, and onto a dark one that page, a
+  # start of 38 and the page again.  Where nothing answers it says so once, and tries once
+  # a second, from the second time on with a start.
+  def a_print_waits_for_its_screen
+    source = File.join(@programs, "library_screen_waits")
+    waits = lambda do |acts|
+      sent = acts.timed_sent
+      told = sent.index { |_, bytes| bytes.start_with?("f0") }
+      tries = sent.drop(told + 1).map(&:first).first(4)
+      starts = sent.each_index.select { |i| sent[i][1].match?(/\A00(?:e3){6}ae/) }
+      acts.ending == ["returned"] && [starts, told, sent.size] == [[36, 148, 149, 150], 110 + 36, 110 + 36 + 1 + 3 + 38 + 36] &&
+        tries.each_cons(2).map { |one, next_one| next_one - one }.all? { _1.between?(1000, 1010) } &&
+        acts.said == [NO_SCREEN]
+    end
+    holds("a print that waits", acts_of(source), &waits)
+    { "a lit screen started" => ["until (false, false)\n", "until (true, false)\n"],
+      "a line at each try" => ["if isSaid then ()", "if false then ()"],
+      "a return behind the first failure" => ["; until (true, true) )", ")"],
+      "tries without a pause" => ["; Process.sleep (Time.fromSeconds 1)", ""] }.each do |what, change|
+      caught("#{what}, in a print that waits", acts_of(source, libraries: { "screen" => [change] }), &waits)
+    end
+
+    waits_on = ->(acts) { acts.ending.empty? && acts.timed_sent.last.first > 60_000 && acts.said == [NO_SCREEN] }
+    never = [["1:u8, 1:u8, 1:u8, 0:u8", "1:u8"]]
+    holds("a screen that never answers", acts_of(source, program: never, lines: 2 * LINES), &waits_on)
+    caught("a line at each try, of a screen that never answers",
+           acts_of(source, program: never, libraries: { "screen" => [["if isSaid then ()", "if false then ()"]] }, lines: 2 * LINES), &waits_on)
+  end
+
+  # Two screens of one color and a color screen in one program.  The color one is reset by
+  # the start of the program, by a print before that, and after the failure of its bus.
+  def screens_stand_apart
+    source = File.join(@programs, "library_screens")
+    apart = ->(acts) { acts.ending == ["returned"] && acts.said.size == 1 && acts.orders.count { |word, _| word == "01" } == 3 }
+    holds("three screens", acts_of(source, lines: SHOWN_LINES), &apart)
+    { "a page of another glass's size" => ["val whole = page (width, height, words)", "val whole = page (128, 64, words)"],
+      "a color screen not started again after a failure" => ["until (true, true)", "until (false, true)"],
+      "a color screen that is not started taken for lit" => ["screen (fn _ => Err Unexpected)", "screen drawColor"],
+      "a page that ends with its lines" => ["asHigh (left (width, above (lines (0, height div down))), height)", "above (lines (0, height div down))"] }.each do |what, change|
+      caught("#{what}, of three screens", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &apart)
     end
   end
 
@@ -483,8 +560,8 @@ class ShippedLibraries
     source = File.join(@programs, "library_color_screen_wires")
     back = ->(acts) { acts.ending == ["returned"] && rested?(acts) && acts.turns_between? }
     holds("a color screen's wires", acts_of(source, lines: SHOWN_LINES), &back)
-    { "a screen that is not reset" => ["val* () = tell (wires, 0wx01)\n", "\n"],
-      "the format that an earlier program left" => ["val* () = tellWith (wires, 0wx3A, Bytes.buildHeap <<0x55:u8>>)\n", "\n"],
+    { "a screen that is not reset" => ["val* () = tell (devices, 0wx01)\n", "\n"],
+      "the format that an earlier program left" => ["val* () = tellWith (devices, 0wx3A, Bytes.buildHeap <<0x55:u8>>)\n", "\n"],
       "the line set before the exchange's callback" =>
         ["          Spi.exchange (bus, 0, (fn room => (Pin.set (command, not isCommand); send room)) at r)", "          (Pin.set (command, not isCommand); Spi.exchange (bus, 0, send))"],
       "a failure of the bus that is ignored" => ["Err Spi.Answer.Unavailable => Err Bus", "Err Spi.Answer.Unavailable => Ok ()"],
@@ -699,7 +776,7 @@ class ShippedLibraries
     asked = acts.sent.map do |sent|
       case sent
       when /\A00(?:e3){6}ae/ then (windows, bytes = [], 0) && nil
-      when /\A0021(..)(..)22(..)(..)\z/
+      when /\A00200021(..)(..)22(..)(..)\z/
         windows << [$1, $2, $3, $4].map(&:hex).then { |left, right, top, bottom| (right - left + 1) * (bottom - top + 1) }
         nil
       when /\A40/ then (bytes += sent.size / 2 - 1) && nil
@@ -846,6 +923,9 @@ checked.colors_are_shown
 checked.a_glass_lies_in_its_chip
 checked.a_color_picture_is_its_exchanges
 checked.a_program_has_its_own_chip
+checked.a_text_is_printed
+checked.a_print_waits_for_its_screen
+checked.screens_stand_apart
 checked.a_color_screen_comes_back
 checked.an_exchange_past_the_room_ends_the_process
 checked.a_keyboard_is_read

@@ -1,0 +1,15 @@
+# On a Raspberry Pi Pico:
+#   a screen of 128 by 64 dots with the chip SSD1306: its VCC to 3V3, GND to GND, SDA to
+#   GP4 and SCL to GP5.  Read the words beside its pins first: on some of these screens
+#   GND and VCC are the other way round.
+#   a DHT11: its VCC to 3V3, its data leg to GP17 and its GND to GND.
+#   an LED from GP15 through a resistor of about 330 ohms to GND, its long leg towards
+#   GP15, which stands for the fan.  Never the fan itself: a pin cannot feed a motor, and
+#   that can destroy the board.
+# Never VCC to VBUS: a part fed 5 V can put them on a pin, which can destroy the board.
+libraries = ["dht11", "screen"]
+
+[devices]
+climate = { at = "PULSES", line = "GP17" }
+fan = { at = "GP15", end = "low" }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }

@@ -8,4 +8,4 @@ libraries = ["dht11", "screen"]
 
 [devices]
 climate = { at = "PULSES", line = "GP17" }
-wires = { at = "I2C", address = 0x3C, speed = 400000 }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }

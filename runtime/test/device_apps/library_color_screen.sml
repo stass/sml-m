@@ -50,7 +50,7 @@ datatype sight = Sight of Screen.picture * int * int * u32
 
 (* The dots of so many rows of the chip's memory: in the glass, the picture at a place of
    it and one color elsewhere, and outside the glass what the power left. *)
-fun has (wires, glass as {width, height, left, top, turn, ...} : Screen.glass, Sight (picture, x, y, elsewhere), rows) =
+fun has (devices, glass as {width, height, left, top, turn, ...} : Screen.glass, Sight (picture, x, y, elsewhere), rows) =
   let
     val (wide, high) = Screen.size picture
     val others = seen (glass, bitsOf elsewhere)
@@ -73,7 +73,7 @@ fun has (wires, glass as {width, height, left, top, turn, ...} : Screen.glass, S
       let val count = Int.min (120, stop - first) in
         if count = 0 then ()
         else
-          ( sees (wires, first, row, count, fn (column, dot) =>
+          ( sees (devices, first, row, count, fn (column, dot) =>
               dot = (if column >= left andalso column < left + width andalso row >= top andalso row < top + height
                      then inGlass (column - left, row - top)
                      else seen (glass, U16.toInt (U16.fromInt ((row * 240 + column) mod 65536) * 0w40503 + 0w11))))
@@ -106,60 +106,60 @@ val inTwo = Screen.colors (rose, sea, Screen.beside [between, Screen.colors (bla
 val greatest = 2147483647
 val far = Screen.beside [Screen.box (greatest - 32, 8, black), small]
 
-fun started (glass, wires) =
-  case Screen.start (Screen.st7789 (glass, wires)) of Ok screen => screen | Err _ => General.unreachable ()
+fun started (glass, devices) =
+  case Screen.start (Screen.st7789 (glass, devices)) of Ok screen => screen | Err _ => General.unreachable ()
 
 (* Starts a glass, and shows each sight over its color.  Each row of the glass is looked at,
    and one on either side. *)
-fun shown (wires, glass as {top, height, ...} : Screen.glass, sights) =
+fun shown (devices, glass as {top, height, ...} : Screen.glass, sights) =
   let
-    val screen = started (glass, wires)
+    val screen = started (glass, devices)
     val first = Int.max (0, top - 1)
     val rows = List.tabulate (Int.min (320, top + height + 1) - first, fn i => first + i)
   in
     List.app (fn sight as Sight (picture, x, y, color) =>
       ( done (Screen.show (screen, 0, 0, Screen.box (Screen.width screen, Screen.height screen, color)))
       ; done (Screen.show (screen, x, y, picture))
-      ; has (wires, glass, sight, rows) )) sights
+      ; has (devices, glass, sight, rows) )) sights
   end
 
-fun main (wires : {bus : Spi.device, command : Pin.output}, _) =
+fun main (devices : {bus : Spi.device, command : Pin.output}, _) =
   let
     (* A small glass, in the midst of the memory and in two of its corners. *)
     val upright = {width = 23, height = 26, left = 5, top = 9, turn = 0, inverted = false, blueFirst = false}
-    val screen = started (upright, wires)
+    val screen = started (upright, devices)
     val () = holds (Screen.width screen = 23 andalso Screen.height screen = 26)
-    val () = has (wires, upright, Sight (Screen.box (0, 0, black), 0, 0, black), [8, 9, 20, 34, 35])
-    val () = shown (wires, upright,
+    val () = has (devices, upright, Sight (Screen.box (0, 0, black), 0, 0, black), [8, 9, 20, 34, 35])
+    val () = shown (devices, upright,
       [ Sight (key, 3, 5, black), Sight (medium, 1, 3, white), Sight (nested, 0, 0, rose), Sight (stripes, 6, 14, black)
       , Sight (Screen.right (5, medium), 9, 7, white), Sight (between, ~3, ~2, rose)
       , Sight (Screen.left (7, Screen.right (13, nested)), 8, 1, black) ])
-    val () = shown (wires, upright,
+    val () = shown (devices, upright,
       [ Sight (medium, ~9, ~5, black), Sight (Screen.above [Screen.text (Screen.digits, "1")], ~4, ~19, white), Sight (key, 21, 13, black)
       , Sight (Screen.box (300, 72, rose), ~200, ~50, white), Sight (Screen.box (3, 3, rose), 22, 25, black)
       , Sight (far, 25 - greatest, 11, rose), Sight (far, 0, 3, rose)
       , Sight (inTwo, 0, 2, white), Sight (Screen.colors (sea, rose, medium), ~3, ~6, black) ])
 
-    fun nothing (picture, x, y) = (fated (wires, 0w3); done (Screen.show (screen, x, y, picture)); fated (wires, 0w0))
+    fun nothing (picture, x, y) = (fated (devices, 0w3); done (Screen.show (screen, x, y, picture)); fated (devices, 0w0))
     val least = ~greatest - 1
     val () = List.app nothing
       [ (nested, 23, 0), (key, ~4, 0), (key, 0, 26), (key, 0, ~16), (Screen.box (0, 8, white), 5, 0), (Screen.box (8, 0, white), 5, 0)
       , (key, greatest, 0), (key, least, 0), (key, 0, greatest), (key, 0, least), (Screen.beside [], 0, 0), (far, least, 0), (far, greatest, 0) ]
 
-    val () = List.app (fn glass => shown (wires, glass, [Sight (nested, 2, ~3, black), Sight (stripes, 9, 4, white)]))
+    val () = List.app (fn glass => shown (devices, glass, [Sight (nested, 2, ~3, black), Sight (stripes, 9, 4, white)]))
       [ {width = 23, height = 26, left = 0, top = 294, turn = 1, inverted = true, blueFirst = false}
       , {width = 23, height = 26, left = 217, top = 0, turn = 2, inverted = false, blueFirst = true}
       , {width = 23, height = 26, left = 100, top = 200, turn = 3, inverted = true, blueFirst = true} ]
 
     (* The whole memory, whose columns are longer than what one exchange holds. *)
     val whole = {width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst = false}
-    val screen = started (whole, wires)
+    val screen = started (whole, devices)
     val () = holds (Screen.width screen = 320 andalso Screen.height screen = 240)
     val field = Screen.left (320, Screen.text (Screen.large, "22.6 \194\176C"))
     val picture = Screen.above [field, Screen.box (320, 140, rose), Screen.right (300, field), Screen.box (100, 36, white)]
     val () = done (Screen.show (screen, 0, 0, picture))
-    val () = has (wires, whole, Sight (picture, 0, 0, black), [0, 21, 47, 99, 187, 319])
+    val () = has (devices, whole, Sight (picture, 0, 0, black), [0, 21, 47, 99, 187, 319])
     val () = done (Screen.clear screen)
   in
-    has (wires, whole, Sight (picture, 320, 0, black), [0, 160, 319])
+    has (devices, whole, Sight (picture, 320, 0, black), [0, 160, 319])
   end

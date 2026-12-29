@@ -86,21 +86,26 @@ class ShownFonts
   # A program that shows one word: of two that differ in the font alone, the images differ
   # by the fonts' dots, so neither has another's.
   def a_screen_has_the_font_that_it_shows
-    wire = %(\n[devices]\nwires = { at = "I2C", address = 0x3C }\n)
-    waits = "fun main ({wires : I2c.device}, _) = ignore (I2c.answer (wires, fn _ => ()))"
-    named = image(waits, libraries: %(libraries = ["screen"]\n) + wire)
-    wrong("a program that only names screen", ["another image"]) if named != image(waits, libraries: wire)
+    part = %(\n[devices]\noled = { at = "I2C", address = 0x3C }\n)
+    waits = "fun main {oled : I2c.device} = ignore (I2c.answer (oled, fn _ => ()))"
+    named = image(waits, libraries: %(libraries = ["screen"]\n) + part)
+    wrong("a program that only names screen", ["another image"]) if named != image(waits, libraries: part)
 
-    sizes = FONTS.keys.to_h do |name|
-      program = <<~SML
-        fun main ({wires : I2c.device}, _) =
-          case Screen.start (Screen.ssd1306 wires) of
+    shows = lambda do |name|
+      image(<<~SML, libraries: %(libraries = ["screen"]\n) + part)
+        fun main {oled : I2c.device} =
+          case Screen.start (Screen.create oled) of
             Ok screen => ignore (Screen.show (screen, 0, 0, Screen.text (Screen.#{name}, "1")))
           | Err _ => ()
       SML
-      [name, image(program, libraries: %(libraries = ["screen"]\n) + wire).bytesize - FONTS.fetch(name).last]
     end
+    sizes = FONTS.keys.to_h { |name| [name, shows.call(name).bytesize - FONTS.fetch(name).last] }
     wrong("screen", ["beside a font's dots an image has #{sizes}"]) if sizes.values.max - sizes.values.min > 16
+
+    prints = image("fun main {oled : I2c.device} = Screen.print (Screen.create oled, \"Hello!\")", libraries: %(libraries = ["screen"]\n) + part)
+    large = dots_of("spleen-16x32.bdf", 65)
+    wrong("a program that prints", ["dots of large in #{prints.bytesize} bytes"]) if prints.include?(large)
+    wrong("the dots of large", ["not found where they are"]) unless shows.call("large").include?(large)
   end
 
   private
@@ -126,6 +131,16 @@ class ShownFonts
     File.read(File.join(@fonts, file)).split(/^STARTCHAR /).drop(1).to_h do |character|
       [character[/^ENCODING (\d+)$/, 1].to_i, character[/^BITMAP\n(.*?)^ENDCHAR$/m, 1].split]
     end
+  end
+
+  # The dots of a character as they lie in an image: by rows of eight from the top, in each
+  # a byte for each column from the left, the upper dot lowest.
+  def dots_of(file, code)
+    rows = rows_of(file).fetch(code)
+    width = 4 * rows.first.size
+    rows.map { _1.to_i(16) }.each_slice(8).flat_map do |eight|
+      (0...width).map { |x| eight.each_with_index.sum { |row, bit| row[width - 1 - x] << bit } }
+    end.pack("C*")
   end
 
   # The box in a cell of 5 by 8, and in the larger ones, which are each the double of the

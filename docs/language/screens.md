@@ -1,154 +1,270 @@
 # Text and pictures on a small screen
 
-Many kits have a black screen the size of a stamp, called an OLED: 0.96 inches across, 128 by 64 dots,
-four pins. The library `screen` puts words, bars and small pictures on it. The screen needs two wires
-beside power and ground.
-
-**These boards can run this:** every board with an RP2040 or an RP2350, such as the Pico and the
-Pico 2, and the micro:bit V2 at its edge. It has been tried on a Raspberry Pi Pico WH with a kit's
-screen and on no other board: the text read well and a graph worked.
-
-The library is for screens whose chip is an **SSD1306**, which the shop's page names. A screen of
-1.3 inches looks the same and often has another chip, an SH1106. The library does not promise to work
-with that one: expect a picture that is shifted or full of dots.
-
-## A first program
-
-Wire the screen ([below](#the-wiring)), and this writes a word on it:
+This program writes a word on a small screen:
 
 ```sml
-fun main ({wires : I2c.device}, _) =
-  case Screen.start (Screen.ssd1306 wires) of
-    Ok screen => ignore (Screen.show (screen, 0, 0, Screen.text (Screen.large, "Hello!")))
-  | Err error => Log.line (Screen.explain error)
+fun main {oled : I2c.device} =
+  let val screen = Screen.create oled in
+    Screen.print (screen, "Hello!")
+  end
 ```
 
-with this project file:
+It needs a second file beside it, the project file. That file says what is wired to the board:
 
 ```toml
 libraries = ["screen"]
 
 [devices]
-wires = { at = "I2C", address = 0x3C, speed = 400000 }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
 ```
 
-`Screen.start` sets the screen up. `Screen.text` makes a picture of the word, and `Screen.show` puts it
-on the glass, 0 dots from the left and 0 from the top. The word stays there when the program has ended.
-If the screen does not answer, `smlm run` shows a sentence that says what to look at.
+[Wire the screen](#the-wiring). Save the program as `hello.sml` and the project file as `hello.toml`, in a
+directory of their own. Type `smlm run` there. `Hello!` is on the screen, and it stays when the program
+has ended.
+
+**What the words mean.**
+
+- `fun` begins a function: something with a name that the program can do. The function `main` is where the
+  program begins. In the braces is what it uses: a device named `oled`, which is a kind of small screen.
+- The project file has a line for the same name, `oled`. It says where the screen is wired: to the two pins
+  for `I2C`, at the address `0x3C`. The address is the number by which the board calls this one part. The
+  `0x` only marks a way to write numbers. In the program such a device is an `I2c.device`.
+- `Screen.create oled` makes a screen of that device.
+- `let val screen = ... in ... end` gives it the name `screen`, for the lines between `in` and `end`.
+- `Screen.print` makes the whole screen the text: four lines of 16 characters. What was there before is
+  gone.
+
+**If the screen does not answer**, `smlm run` shows one line that says what to look at. The program waits
+until the screen answers and has the text. The next line of your program does not run before that. If your
+program has other work, see [below](#when-the-program-has-other-work). To put a wire right, unplug the USB
+cable first. Then run the program again.
+
+**Which screen.** Many kits have it: black, the size of a stamp, 128 by 64 dots, four pins. The shop's page
+must say **SSD1306**, the name of its chip. A screen of 1.3 inches looks the same and often has another
+chip, an SH1106. That one shows a shifted picture or random dots.
+
+**Which board.** A Raspberry Pi Pico or Pico 2, an Adafruit KB2040 or Feather RP2040 DVI, or a micro:bit V2
+at its edge. It has been tried on a Raspberry Pi Pico WH with a kit's screen and on no other
+board.
+
+## A count
+
+```sml
+fun count (screen, n) =
+  ( Screen.print (screen, Int.toString n)
+  ; Process.sleep (Time.fromSeconds 1)
+  ; count (screen, n + 1) )
+
+fun main {oled : I2c.device} = count (Screen.create oled, 0)
+```
+
+The project file is the same. `count` shows the number `n`, waits a second, and begins again with the next
+number. The three steps stand in brackets with a `;` between them, and run in that order. `Int.toString n`
+is the number as a text. `Screen.print` takes only a text.
+
+## Two screens
+
+Many of these screens can have one of two addresses, `0x3C` or `0x3D`. A tiny part on the back chooses it,
+and moving that part takes a soldering iron. Two screens with different addresses share the same two pins.
+This has not been tried on a board yet:
+
+```toml
+libraries = ["screen"]
+
+[devices]
+left = { at = "I2C", address = 0x3C, speed = 400000 }
+right = { at = "I2C", address = 0x3D, speed = 400000 }
+```
+
+```sml
+fun show (screen, text) = Screen.print (screen, text)
+
+fun main {left : I2c.device, right : I2c.device} =
+  ( show (Screen.create left, "left")
+  ; show (Screen.create right, "right") )
+```
+
+`show` takes any screen. If the left one does not answer, `Screen.print` waits for it, and the right one gets
+its text only after that. The line that `smlm run` shows does not say which of the two is missing. Try each
+one alone first.
 
 ## Temperature and humidity
 
-A screen is of more use when it shows something that changes. This shows the temperature and the
-humidity that a DHT11 measures, every two seconds:
+A DHT11 is a sensor for the temperature and the humidity of the air. This shows both, again and again:
 
 ```sml
-(* The room's temperature and humidity on a small screen, read every two seconds.  A
-   screen that does not answer is said why and looked for again each second. *)
-fun tenths thousandths =
-  (if thousandths < 0 then "-" else "") ^ Int.toString (abs thousandths div 1000)
-  ^ "." ^ Int.toString (abs thousandths mod 1000 div 100)
+(* The room's temperature and humidity on a small screen.  For degrees Celsius write
+   celsius in the place of fahrenheit, and C in the place of F. *)
+fun words climate =
+  Int.toString (Dht11.fahrenheit climate) ^ " \u00B0F\n" ^ Int.toString (Dht11.percent climate) ^ " %"
 
-fun lines climate =
-  case Dht11.read climate of
-    Ok {temperature, humidity} => (tenths temperature ^ " \u00B0C", Int.toString (humidity div 1000) ^ " %")
-  | Err _ => ("no sensor", "")
+fun run (climate, screen) =
+  ( Screen.print (screen, words climate)
+  ; run (climate, screen) )
 
-(* A line is as wide as the glass, so a shorter text leaves nothing of a longer one. *)
-fun line (screen, words) =
-  Screen.left (Screen.width screen, Screen.text (Screen.medium, words))
-
-fun find (climate, wires) =
-  case Screen.start (Screen.ssd1306 wires) of
-    Ok screen => show (climate, wires, screen)
-  | Err error => again (climate, wires, error)
-
-and again (climate, wires, error) =
-  ( Log.line (Screen.explain error); Process.sleep (Time.fromSeconds 1); find (climate, wires) )
-
-and show (climate, wires, screen) =
-  let
-    val () = Process.sleep (Time.fromSeconds 2)
-    val (upper, lower) = lines climate
-    val both = Screen.above [line (screen, upper), line (screen, lower)]
-  in
-    case Screen.show (screen, 0, 0, both) of
-      Ok () => show (climate, wires, screen)
-    | Err error => again (climate, wires, error)
-  end
-
-fun main ({climate : Pulse.line, wires : I2c.device}, _) = find (climate, wires)
+fun main {climate : Dht11.sensor, oled : I2c.device} = run (climate, Screen.create oled)
 ```
-
-The project file names the two libraries, the pin of the sensor and the screen:
 
 ```toml
 libraries = ["dht11", "screen"]
 
 [devices]
 climate = { at = "PULSES", line = "GP17" }
-wires = { at = "I2C", address = 0x3C, speed = 400000 }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
 ```
 
-On a micro:bit the sensor's `line` is `"P1"`.
-
-This is [`examples/screen`](../../examples/screen/screen.sml). `smlm run` puts it on the board. The
-screen then shows two lines at its top, for example:
+On a micro:bit the sensor's `line` is `"P1"`. The screen shows, for example:
 
 ```
-22.6 °C
+72 °F
 45 %
 ```
 
-Wire the parts first ([below](#the-wiring)).
+- What stands between `(*` and `*)` is a note for you. The board does not see it.
+- `Dht11.sensor` is the kind of the sensor, as `I2c.device` is that of the screen.
+- `Dht11.fahrenheit climate` is the temperature in whole degrees Fahrenheit, `Dht11.celsius climate` in
+  degrees Celsius. `Dht11.percent climate` is the humidity.
+- `^` joins two texts. `\u00B0` is the sign `°`; you can type `°` itself.
+- `\n` begins a new line on the screen.
+- Below zero, `~10` means -10.
 
-## What each part does
+Each of the two numbers takes two seconds, since the sensor needs that rest. So the screen changes every
+four seconds. If the sensor does not answer, `smlm run` shows one line that says so, and the program waits
+for it. The old numbers stay on the screen until then.
 
-**The sign for degrees.** `\u00B0` in the program is the sign `°`, written with keys that every
-keyboard has. You can type `°` itself instead.
+This is [`examples/screen`](../../examples/screen/screen.sml). The sensor has
+[a page of its own](climate.md).
 
-**The project file.** `libraries = ["dht11", "screen"]` brings in the two libraries. `wires` is the
-screen: the two wires `I2C`, at the address `0x3C`. `speed = 400000` makes the wires faster. All parts
-on the same two wires must state that speed, or the bus runs at the usual one
-([more](i2c.md#a-faster-bus)).
+## What a print shows
 
-**Starting the screen.** `Screen.ssd1306 wires` says that a screen with an SSD1306 is on those wires.
-`Screen.start` sets it up and makes it black. It answers `Ok screen`, which you use from then on, or
-`Err error`.
+- The letters are 16 dots high. A new text takes the place of the old one, all of it.
+- A line longer than 16 characters goes on in the next line, also within a word.
+- What does not fit in four lines is not shown.
+- The letters, digits and signs of an English keyboard are there, and `°`, `±`, `µ`, `²` and `³`. Any other
+  character is an empty box.
+
+Each print sends the whole screen. On a Pico at `speed = 400000` that should take about 40 thousandths of a
+second. `speed` makes the wires faster. All parts on the same two wires must state that speed, or the wires
+run at the usual one ([more](i2c.md#a-faster-bus)), and a print takes about a tenth of a second.
+
+## More than a text
+
+`Screen.print` is enough for a text. The rest of this page is for more: a program that must go on without
+its screen, other letters, bars, graphs and pictures, and a small part of the screen that changes fast.
+The part of the screen that has the dots is called the **glass** there.
+
+## When the program has other work
+
+This program runs a fan from 26 degrees on and shows the temperature. If the screen comes loose, the
+fan must still be switched. `Screen.print` would wait for the screen, so this program does not use it:
+
+```sml
+(* A fan that runs from 26 degrees on, and the temperature on a small screen.  The fan is
+   switched every two seconds, also while the screen does not answer. *)
+fun measure (climate, fan) =
+  case Dht11.read climate of
+    Ok {temperature, humidity = _} =>
+      let val degrees = Int.quot (temperature, 1000) in
+        Pin.set (fan, degrees >= 26);
+        Int.toString degrees ^ " \u00B0C"
+      end
+  | Err _ => (Pin.set (fan, false); "no reading")
+
+(* A line is as wide as the glass, so a shorter text leaves nothing of a longer one. *)
+fun show (screen, words) =
+  Screen.show (screen, 0, 0, Screen.left (Screen.width screen, Screen.text (Screen.medium, words)))
+
+(* One try: the screen is started where it was not, and shows the words.  What comes back
+   is the screen to go on with. *)
+fun try (screen, isStarted, words) =
+  let
+    val* screen = if isStarted then Ok screen else Screen.start screen
+    val* () = show (screen, words)
+  in
+    Ok screen
+  end
+
+fun run (climate, fan, screen, isStarted) =
+  let
+    val () = Process.sleep (Time.fromSeconds 2)
+    val words = measure (climate, fan)
+  in
+    case try (screen, isStarted, words) of
+      Ok screen => run (climate, fan, screen, true)
+    | Err error => (Log.line (Screen.explain error); run (climate, fan, screen, false))
+  end
+
+fun main {climate : Dht11.sensor, fan : Pin.output, oled : I2c.device} =
+  run (climate, fan, Screen.create oled, false)
+```
+
+```toml
+libraries = ["dht11", "screen"]
+
+[devices]
+climate = { at = "PULSES", line = "GP17" }
+fan = { at = "GP15", end = "low" }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
+```
+
+**Use an LED for the fan**, from `GP15` through a resistor of about 330 ohms to `GND`, its long leg towards
+`GP15`. A pin cannot feed a motor. A real fan needs a circuit of its own between, which this page does not
+describe. `end = "low"` makes the pin low when the program stops, so the LED is off then. This is
+[`examples/fan`](../../examples/fan/fan.sml).
+
+**The sensor.** `Dht11.fahrenheit` would wait for the sensor, so this program uses `Dht11.read`. It asks
+once. It answers `Ok` with both numbers, or `Err` when there was no reading. `case` has a line for each of
+the two. The numbers are thousandths, the temperature in degrees Celsius: `Int.quot (temperature, 1000)`
+divides by 1000 and drops the rest. The sensor needs two seconds between two questions, so the program
+sleeps that long.
+
+**The fan.** `Pin.set (fan, true)` makes the pin high, and `false` makes it low. `degrees >= 26` is `true`
+from 26 degrees on, and `false` below. When there is no reading, the fan is off until the next one.
+`humidity = _` says that the program does not use the humidity. The steps between `in` and `end` run in
+order, and the last one is the answer.
+
+**One try, and an answer.** `Screen.start` and `Screen.show` try once. They answer `Ok`, or `Err error`. The
+program then decides what to do. This one says why, goes on with the fan, and starts the screen again at
+the next turn. `Screen.explain error` is the sentence that `Screen.print` would say.
+
+**Starting the screen.** `Screen.create oled` only makes the value; nothing is sent. `Screen.print` starts a
+dark screen itself. `Screen.show` does not, so this program calls `Screen.start`, which sets the screen up,
+makes it black, and answers `Ok` with the screen to go on with. After an `Err` from `show`, start the screen
+again. `isStarted` says whether it was.
+
+**Two steps in one.** `val*` goes on when the answer is `Ok`. At an `Err` it stops there, and that `Err` is
+the answer of the whole `let`.
 
 **A picture.** A picture is a rectangle of white and black dots. It is a value, like a number or a
 text: you make it first and show it afterwards. `Screen.text (Screen.medium, words)` is a picture of
-one line of text in the font `medium`.
+one line of text in the font `medium`. In such a line `\n` is an empty box. `Screen.print` cuts a long
+text itself, and `Screen.text` does not. A text from a phone or a radio can be very long: cut it first.
 
 **A field.** `Screen.left (width, picture)` is a picture of that width with the other picture at its
-left side. What the text does not fill is black. `Screen.width screen` is the width of the glass, 128.
+left side. What the text does not fill is black. `Screen.width screen` is the width of the screen, 128.
 `Screen.right` puts the picture at the right side of its field, as numbers in a column stand.
 
 **Stacking.** `Screen.above [a, b]` puts `a` over `b`. `Screen.beside [a, b]` puts `a` to the left of
 `b`.
 
 **Showing.** `Screen.show (screen, x, y, picture)` draws the picture with its left top corner `x` dots
-from the left of the glass and `y` dots from its top. It changes the dots of that rectangle and no
+from the left of the screen and `y` dots from its top. It changes the dots of that rectangle and no
 others. When it answers `Ok ()`, the picture is there.
 
-`Screen.clear screen` makes the whole glass black.
-
-**When something fails.** `start`, `show` and `clear` answer `Ok` or `Err error`.
-`Screen.explain error` is a sentence that says what to look at. The program writes it with `Log.line`,
-which `smlm run` shows, and starts the screen again.
+`Screen.clear screen` makes the whole screen black.
 
 On a Raspberry Pi Pico WH at `speed = 400000` a change of eight characters of `medium` takes about
-5 thousandths of a second, a whole glass of text about 40 and a graph of 64 columns with a bar about
+5 thousandths of a second, a whole screen of text about 40 and a graph of 64 columns with a bar about
 50 (`records:measurements/2026-12-28-the-library-screen-on-a-pico.md@d9be7f7`).
 
 ## Why the field
 
 `show` draws the rectangle of the picture and leaves the rest of the glass as it is. A new, shorter
-text is a narrower rectangle. Leave the field out, so that `line` is only
-`Screen.text (Screen.medium, words)`. Let the screen show a temperature of 10.0 and then 9.5. It now
-reads:
+text is a narrower rectangle. Leave the field out, so that the program shows only
+`Screen.text (Screen.medium, words)`. Let the screen show 10 degrees and then 9. It now reads:
 
 ```
-9.5 °CC
+9 °CC
 ```
 
 The last `C` of the old text stayed: nothing drew over it. A field as wide as the glass draws the black
@@ -243,7 +359,7 @@ libraries = ["screen"]
 
 [devices]
 knob = "A0"
-wires = { at = "I2C", address = 0x3C, speed = 400000 }
+oled = { at = "I2C", address = 0x3C, speed = 400000 }
 ```
 
 ```sml
@@ -267,8 +383,8 @@ fun follow (screen, knob, levels) =
     | Err error => Log.line (Screen.explain error)
   end
 
-fun main ({wires : I2c.device, knob : Analog.input}, _) =
-  case Screen.start (Screen.ssd1306 wires) of
+fun main {oled : I2c.device, knob : Analog.input} =
+  case Screen.start (Screen.create oled) of
     Ok screen =>
       ( case Screen.show (screen, 60, 56, heart) of
           Ok () => follow (screen, knob, [])
@@ -303,15 +419,17 @@ Other parts on two wires, such as a motion sensor, join the same two pins as the
 
 ## When it does not work
 
-`smlm run` shows the sentence that the program writes, and the program looks for the screen again each
-second.
+`smlm run` shows the sentence that the program says. `Screen.print` says it once and tries again each
+second. The next print that has to wait says it again, so a loose wire can give several lines.
 
 | What you see | What to look at |
 |---|---|
 | `no screen answers: look at its four wires, then at its address` | Nothing answers at this address. Look at the four wires. Then try `address = 0x3D` in the project file, which some screens have. A back that says `0x78` means `0x3C`, and `0x7A` means `0x3D` |
 | `the screen's wires fail: one is loose or touches another` | A wire touches another, or `SDA` and `SCL` are joined to each other |
-| `the screen is not lit: it lost its power, or another part has this address` | The screen answered and says that it is not lit: it lost its power for a moment and forgot how it was set up, or another part has this address. The program starts it again |
-| `this screen takes a picture only on rows of eight: ...` | See [rows of eight](#rows-of-eight). The first program never says this |
+| `the screen is not lit: it lost its power, or another part has this address` | The screen answered and says that it is not lit: it lost its power for a moment and forgot how it was set up, or another part has this address. `Screen.print` starts it again |
+| `this screen takes a picture only on rows of eight: ...` | See [rows of eight](#rows-of-eight). `Screen.print` never says this |
 | It works at first and then fails now and then | Shorter wires, or leave `speed = 400000` out |
-| `no sensor` on the first line | The screen works; the sensor does not answer. See [its page](climate.md) |
+| The text is upside down, moved, dark on light, or too dim to see | Another program left the screen lit with its own settings. Take the screen's power away once: unplug the board. `Screen.start` puts it right too |
+| The two numbers of the sensor do not change, or never come | The sensor does not answer, or its answer comes broken. `smlm run` shows a line that says which. See [its page](climate.md) |
+| The screen is dark, and nothing is said | The program has ended, and the screen lost its power after that. Run the program again |
 | A picture that is shifted, or a stripe of random dots at one side | The chip is probably an SH1106 |

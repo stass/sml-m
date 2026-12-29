@@ -1,0 +1,11 @@
+libraries = ["screen"]
+
+[devices]
+left = { at = "I2C", address = 0x3C }
+right = { at = "I2C", address = 0x3D }
+bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
+command = { at = "SCREEN_DC", end = "hold" }
+
+[[process]]
+entry = "main"
+heap_space_bytes = 32768

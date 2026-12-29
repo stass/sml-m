@@ -47,12 +47,12 @@ fun shows (part, isThere) =
       sees (part, page, column, if isThere andalso column = 64 andalso (page = 3 orelse page = 4) then List.nth (rows, page - 3) else dark))
     [0, 32, 64, 96]) [0, 1, 2, 3, 4, 5, 6, 7]
 
-fun started part = case Screen.start (Screen.ssd1306 part) of Ok screen => screen | Err _ => General.unreachable ()
+fun started part = case Screen.start (Screen.create part) of Ok screen => screen | Err _ => General.unreachable ()
 fun draw screen = Screen.show (screen, 64, 24, dots)
 
 fun fails (outcome, wanted : Screen.error) =
   holds (case outcome of Ok _ => false | Err error => error = wanted)
-fun startFails part wanted = case Screen.start (Screen.ssd1306 part) of Ok _ => holds false | Err error => holds (error = wanted)
+fun startFails part wanted = case Screen.start (Screen.create part) of Ok _ => holds false | Err error => holds (error = wanted)
 
 (* What the runners' chip shows otherwise than a start leaves it: a picture that is turned,
    moved, cut, scrolled, inverse and too dim to see.  It has no clock and no level at which
@@ -69,8 +69,10 @@ val settings =
     <<0:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xAE:u8, 0xD5:u8, 0x80:u8, 0xA8:u8, 0x3F:u8,
       0xD3:u8, 0:u8, 0x40:u8, 0x8D:u8, 0x14:u8, 0x20:u8, 0:u8, 0xA1:u8, 0xC8:u8, 0xDA:u8, 0x12:u8, 0x81:u8, 0xCF:u8,
       0xD9:u8, 0xF1:u8, 0xDB:u8, 0x20:u8, 0xA4:u8, 0xA6:u8, 0x2E:u8>>
-val whole = Bytes.buildHeap <<0:u8, 0x21:u8, 0:u8, 127:u8, 0x22:u8, 0:u8, 7:u8>>
-val window = Bytes.buildHeap <<0:u8, 0x21:u8, 64:u8, 95:u8, 0x22:u8, 3:u8, 4:u8>>
+(* The settings once more, behind which the word that lights the screen ends the exchange. *)
+val again = Bytes.buildHeap <<0:u8, (Bytes.slice (settings, 8, 23)):bytes>>
+val whole = Bytes.buildHeap <<0:u8, 0x20:u8, 0:u8, 0x21:u8, 0:u8, 127:u8, 0x22:u8, 0:u8, 7:u8>>
+val window = Bytes.buildHeap <<0:u8, 0x20:u8, 0:u8, 0x21:u8, 64:u8, 95:u8, 0x22:u8, 3:u8, 4:u8>>
 val some = Bytes.buildHeap <<0x40:u8, 0xA5:u8, 0x5A:u8, 0xFF:u8>>
 (* A command with more values than any of the library's, and one with as many as there are. *)
 val five = Bytes.buildHeap <<0:u8, 0x2A:u8, 0:u8>>
@@ -90,7 +92,7 @@ fun main ({part : I2c.device}, _) =
     fun cut exchange =
       List.app (fn count => (sent (part, Bytes.copyHeap (Bytes.slice (exchange, 0, count))); comesBack ()))
         (List.tabulate (Bytes.length exchange, fn i => i + 1))
-    val () = List.app cut [settings, whole, window, some, five, six]
+    val () = List.app cut [settings, again, whole, window, some, five, six]
 
     (* A start is its settings, a window, 34 exchanges of black dots, the word to light the
        screen, and the question whether it is lit. *)

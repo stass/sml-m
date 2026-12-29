@@ -371,13 +371,15 @@ end
 desk.holds("sonar", &says_distances)
 desk.caught("an echo under way believed", "sonar", library: { "hcsr04" => { "wait = 0w0 orelse " => "" } }, &says_distances)
 
+# What is said of a DHT11 that does not answer, and of one whose answer is broken.
+SILENT = "no DHT11 answers: look at its three wires"
+BROKEN = "the DHT11's answer is not right: look at its wires, and whether it is a DHT22"
+
 # The readings of the runners' DHT11 (runner_pulse.c), and before a reading one line for all
 # the tries that failed since the last.
 says_climate = lambda do |acts|
   said = acts.said.map(&:last)
-  nobody = "no DHT11 answers: look at its three wires"
-  wrong = "the DHT11's answer is not right: look at its wires, and whether it is a DHT22"
-  expected = ["79 F", nobody, "80 F", wrong, "14 F", "~4 F", wrong, "140 F", wrong, "79 F"]
+  expected = ["79 F", SILENT, "80 F", BROKEN, "14 F", "~4 F", BROKEN, "140 F", BROKEN, "79 F"]
   "it says #{said.first(expected.size)}" if said.first(expected.size) != expected
 end
 desk.holds("climate", &says_climate)
@@ -403,15 +405,18 @@ end
 
 # What a person reads on the screen at each question that ends a show, from what the part
 # was sent: a window of the memory, the bytes that fill it, and the question whether the
-# screen is lit.  The question of a start, behind the word that lights the screen, is not one.
+# screen is lit.  A page sent before any start shows nothing, and the question of a start,
+# behind the word that lights the screen, ends none.
 def screen_lines(sent)
   glass = Array.new(8) { Array.new(128, 0) }
-  window = before = nil
+  window = nil
+  lit = lights = false
   filled = 0
   sent.filter_map do |exchange|
     first, *rest = exchange
-    asked = exchange == [0] && !(before&.first == 0 && before.last == 0xAF)
-    before = exchange
+    asked = exchange == [0] && lit && !lights
+    lights = first == 0 && exchange.last == 0xAF
+    lit ||= lights
     if first == 0x40
       left, right, top = window
       rest.each do |byte|
@@ -419,48 +424,73 @@ def screen_lines(sent)
         glass[top + row][left + column] = byte
         filled += 1
       end
-    elsif exchange.size == 7 && exchange.values_at(0, 1, 4) == [0, 0x21, 0x22]
-      window = exchange.values_at(2, 3, 5)
+    elsif exchange.size == 9 && exchange.values_at(0, 3, 6) == [0, 0x21, 0x22]
+      window = exchange.values_at(4, 5, 7)
       filled = 0
     end
     read_lines(glass) if asked
   end
 end
 
-# The readings of the runners' DHT11 (runner_pulse.c) on the screen: 0 climate, 1 screen.
-missing = ["no sensor", ""]
-READINGS = [["26.0 \u00B0C", "33 %"], missing, missing, ["26.9 \u00B0C", "33 %"], missing, ["-10.1 \u00B0C", "33 %"]].freeze
-# The line that the example says of a screen that does not answer.
+# The readings of the runners' DHT11 (runner_pulse.c) as pages of the screen: 0 climate, 1 oled.
+# Each page has two readings, and between them a line for the tries that failed.
+READINGS = [["79 \u00B0F", "33 %"], ["14 \u00B0F", "5 %"], ["140 \u00B0F", "33 %"]].freeze
+# The line that is said of a screen that does not answer.
 UNANSWERED = "no screen answers: look at its four wires, then at its address"
-shows_readings = lambda do |readings, starts, told = 0|
-  lambda do |acts|
-    lines = screen_lines(acts.sent(1))
-    expected = readings.map { |upper, lower| [upper, lower, "", ""] }
-    begun = acts.sent(1).count { |bytes| bytes.first.zero? && bytes.include?(0xAE) }
-    if lines.first(expected.size) != expected then "it shows #{lines.first(expected.size)}"
-    elsif begun != starts then "the screen is started #{begun} times"
-    elsif acts.said.map(&:last) != [UNANSWERED] * told then "it says #{acts.said.map(&:last).first(4)}"
-    end
+
+# What is wrong with the pages on the screen that DEVICE is, how often it was started, and
+# which lines were said first.
+pages_differ = lambda do |acts, device, pages, starts, told|
+  lines = screen_lines(acts.sent(device))
+  expected = pages.map { |page| [*page, "", "", ""].first(4) }
+  begun = acts.sent(device).count { |bytes| bytes.first.zero? && bytes.include?(0xAE) }
+  if lines.first(expected.size) != expected then "it shows #{lines.first(expected.size)}"
+  elsif begun != starts then "the screen is started #{begun} times"
+  elsif acts.said.map(&:last).first(told.size) != told then "it says #{acts.said.map(&:last).first(told.size)}"
   end
 end
-desk.holds("screen", &shows_readings.call(READINGS, 1))
-desk.caught("a cold day without its minus", "screen", program: { "if thousandths < 0" => "if false" }, &shows_readings.call(READINGS, 1))
+shows_readings = ->(starts, told, acts) { pages_differ.call(acts, 1, READINGS, starts, told) }.curry
+desk.holds("screen", &shows_readings[1, [SILENT, BROKEN, BROKEN, BROKEN]])
+desk.caught("the sensor's two numbers in one line", "screen", program: { '\\u00B0F\\n"' => '\\u00B0F "' }, &shows_readings[1, []])
 
-desk.caught("a line only as long as its words", "screen",
+# The screen that FIELD names is unplugged behind so many exchanges, and answers again
+# behind two more.
+loose = lambda do |field, exchanges|
+  { /=\s+run \(/ => "= (ignore (I2c.exchange (#{field}, 0, fn room => Buffer.buildInto (room, " \
+                 "<<0xF0:u8, #{128 + exchanges}:u8, 1:u8, 1:u8, 0:u8>>))); run) (" }
+end
+# So in the midst of the second page: a print onto a dark screen is 110 exchanges.
+unplugged = loose.call("oled", 110 + 2)
+desk.holds("screen", program: unplugged, &shows_readings[3, [SILENT, BROKEN, UNANSWERED, BROKEN]])
+desk.caught("a failure that is not told", "screen", program: unplugged,
+            library: { "screen" => { "( if isSaid then () else Log.line (explain error)" => "( ()" } }, &shows_readings[3, [SILENT, BROKEN, UNANSWERED, BROKEN]])
+desk.caught("a print that gives up", "screen", program: unplugged,
+            library: { "screen" => { "; until (true, true) )" => ")" } }, &shows_readings[3, [SILENT, BROKEN, UNANSWERED, BROKEN]])
+
+# The fan runs at 26.0 degrees and at 26.9, and at no other reading, and the screen says each one that it
+# is there for: 0 climate, 1 fan, 2 oled.
+switches_the_fan = lambda do |pages, starts, told, acts|
+  runs = acts.calls(1, 0).map { |(on), _| on }.first(6)
+  said = acts.said.map(&:last)
+  if runs != [1, 0, 0, 1, 0, 0] then "the fan is #{runs}"
+  elsif said != told then "it says #{said.first(told.size + 1)}"
+  else pages_differ.call(acts, 2, pages, starts, told)
+  end
+end.curry
+missing = ["no reading"]
+warm = [["26 \u00B0C"], missing, missing, ["26 \u00B0C"], missing, ["~10 \u00B0C"]]
+desk.holds("fan", &switches_the_fan[warm, 1, []])
+desk.caught("a line only as long as its words", "fan",
             program: { "Screen.left (Screen.width screen, Screen.text (Screen.medium, words))" => "Screen.text (Screen.medium, words)" },
-            &shows_readings.call(READINGS, 1))
+            &switches_the_fan[warm, 1, []])
 
-# The screen is unplugged during its second reading, behind the 38 exchanges of its start and
-# the 19 of the first, and answers again at the second start behind it.
-loose = { "= find (climate, wires)\n" =>
-          "= (ignore (I2c.exchange (wires, 0, fn room => Buffer.buildInto (room, <<0xF0:u8, 185:u8, 1:u8, 1:u8, 0:u8>>)));\n    " \
-          "find (climate, wires))\n" }
-later = shows_readings.call([READINGS.first, *READINGS.drop(2)], 3, 2)
-desk.holds("screen", program: loose, &later)
-desk.caught("a failure that is not told", "screen",
-            program: { **loose, "( Log.line (Screen.explain error); Process.sleep" => "( Process.sleep" }, &later)
-desk.caught("a failed show passed over", "screen",
-            program: { **loose, "    | Err error => again (climate, wires, error)\n  end" => "    | Err _ => show (climate, wires, screen)\n  end" }, &later)
+# The screen is unplugged at its second page, behind the 38 exchanges of its start and the
+# 11 of the first, and at the next start.
+alone = loose.call("oled", 38 + 11)
+later = switches_the_fan[[warm.first, *warm.drop(3)], 3, [UNANSWERED] * 2]
+desk.holds("fan", program: alone, &later)
+desk.caught("a failure that is not told", "fan", program: { **alone, "Log.line (Screen.explain error)" => "()" }, &later)
+desk.caught("a screen that is not started again", "fan", program: { **alone, "run (climate, fan, screen, false))" => "run (climate, fan, screen, isStarted))" }, &later)
 
 # The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze

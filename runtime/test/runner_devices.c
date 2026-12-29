@@ -496,8 +496,7 @@ static const smlm_range_t input_admits[INPUT_PARAMETERS] = { { 2, 2 } };
 
 /* A sensor of temperature here, and the part that keeps what it is told. */
 static const int64_t bus_values[BUS_PARAMETERS] = { 0x48, BUS_SPEED };
-static int64_t sensor_values[BUS_PARAMETERS] = {
-	RUNNER_SENSOR_ADDRESS, BUS_SPEED };
+static int64_t sensor_values[RUNNER_DEVICES][BUS_PARAMETERS];
 static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 },
 	{ BUS_SPEED, BUS_SPEED } };
 static const smlm_range_t sensor_admits[BUS_PARAMETERS] = {
@@ -612,8 +611,7 @@ sensor_address(const smlm_need_t *need, uint32_t kind)
 		return (SMLM_NONE);
 	address = (uint32_t)smlm_load_le(request.values,
 	    SMLM_IMAGE_REQUEST_VALUE_SIZE);
-	return (address == RUNNER_SENSOR_ADDRESS ||
-	    address == RUNNER_SCREEN_ADDRESS ? address : SMLM_NONE);
+	return (runner_is_sensor(address) ? address : SMLM_NONE);
 }
 
 static bool
@@ -747,9 +745,10 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 	smlm_app_figures_t app;
 	smlm_refusal_t refusal;
 	uint32_t slot = 0, need_at = 0, at = 0, characteristics = 0;
-	bool sensor_held = false, select_held = false, pulse_held = false;
+	bool select_held = false, pulse_held = false;
 	bool screen_held = false;
 
+	memset(sensor_values, 0, sizeof(sensor_values));
 	runner_kinds[BLUETOOTH_ADVERTISEMENT] =
 	    smlm_kinds_table[SMLM_KINDS_KIND_Bluetooth_advertisement];
 	runner_kinds[BLUETOOTH_CHARACTERISTIC] =
@@ -829,16 +828,17 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .device = at, .end = end_of(&need, of) };
 			address = sensor_address(&need, of);
 			if (address != SMLM_NONE) {
-				if (sensor_held)
-					return (false);
-				sensor_held = true;
+				for (uint32_t i = 0; i < at; i++)
+					if (sensor_values[i][0] == address)
+						return (false);
 				d->devices[at].scopes = runner_sensor_scopes;
 				d->devices[at].admits = sensor_admits;
 				d->devices[at].reset = runner_sensor_reset;
 				d->devices[at].state =
 				    runner_sensor_of(&d->states[at], address);
-				sensor_values[0] = address;
-				d->bindings[at].parameters = sensor_values;
+				sensor_values[at][0] = address;
+				sensor_values[at][1] = BUS_SPEED;
+				d->bindings[at].parameters = sensor_values[at];
 			}
 			if (is_screen) {
 				d->devices[at].scopes = runner_color_screen_scopes;

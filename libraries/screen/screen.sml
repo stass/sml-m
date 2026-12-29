@@ -45,22 +45,30 @@ structure Screen :> sig
      black outside it. *)
   val dot : picture * int * int -> u32
 
-  (* A screen as it is wired, and one that was started. *)
-  type panel
+  (* A screen: the devices that it is, and the size of its glass.  What is on the glass the
+     screen alone knows. *)
   type screen
 
   (* NoAnswer: the part did not acknowledge: the wiring, or the address.
      Bus: the bus failed, or did not end an exchange in its time.
      Unexpected: something answers and says that it is not lit: a screen that lost its
-     power, or another part.
+     power, or another part.  A color screen that was not started is Unexpected too.
      After each of these three the screen is started again.
      RowsOfEight: this screen takes a picture only where its top and its height divide by
      eight.  Nothing was sent. *)
   datatype error = NoAnswer | Bus | Unexpected | RowsOfEight
 
-  (* The chip SSD1306 with a glass of 128 by 64 dots of one color.  A dot is lit where its
-     red, green or blue is 128 or more. *)
-  val ssd1306 : I2c.device -> panel
+  (* A screen with the chip SSD1306 and a glass of 128 by 64 dots of one color.  A dot is lit
+     where its red, green or blue is 128 or more.  Nothing is sent to it yet. *)
+  val create : I2c.device -> screen
+
+  (* Makes the whole glass the text, and starts the screen first where that is needed: lines
+     from the top left, in letters 16 dots high, and black behind them.  On a glass of 128 by
+     64 dots these are four lines of 16 characters.  A newline begins the next line, and so
+     does a line that is full; what the glass has no room for is not shown.
+     Where the screen does not answer, one line of the log says what to look at, and the call
+     tries again each second until the text is there: nothing behind it runs before. *)
+  val print : screen * string -> unit
 
   (* The chip ST7789 with a glass of 65,536 colors.  A chip's memory has 240 columns and 320
      rows, and this says where the glass lies in it: how many columns and rows it has, and
@@ -71,17 +79,21 @@ structure Screen :> sig
      exchanged.
      command is the pin of the data or command line, and its line of the project file states
      end = "hold".  Nothing on these wires says that a screen is there: without one every
-     answer is Ok. *)
+     answer is Ok, but for a show on one that was not started, which is Unexpected.  Print
+     starts such a one each time, and one that start gave only after a failure. *)
   type glass =
     {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
-  val st7789 : glass * {bus : Spi.device, command : Pin.output} -> panel
+  val st7789 : glass * {bus : Spi.device, command : Pin.output} -> screen
 
   (* The glass of the LilyGO T-Deck, which is 320 dots wide and 240 high as it is held.  Its
      light is a pin of its own, and the screen is dark until a program sets that high. *)
   val tdeck : glass
 
-  (* Sets the screen up, whatever an earlier program left in it, and makes it black. *)
-  val start : panel -> (screen, error) result
+  (* For a program that handles a failure itself: start, show and clear try once.
+     Start sets the screen up, whatever an earlier program left in it, and makes it black.
+     One that loses its power within the start and has it back shows random dots instead.
+     What it gives is the screen to go on with. *)
+  val start : screen -> (screen, error) result
 
   (* Shows a picture with its left top corner so many dots from the left and from the top
      of the glass, which is any place.  What lies on the glass is drawn, and nothing
@@ -545,37 +557,42 @@ end = struct
         "this screen takes a picture only on rows of eight: put its top at row 0, 8, 16 and so on, \
         \and make it 8, 16, 24 dots high and so on; add rows of black"
 
-  datatype screen = Screen of {width : int, height : int, draw : int * int * picture -> (unit, error) result}
-  datatype panel = Panel of unit -> (screen, error) result
+  (* What each chip does its own way: draw shows a picture, and is Unexpected on a screen that
+     has to be started first; begin starts it. *)
+  datatype screen =
+    Screen of
+      { width : int, height : int
+      , draw : int * int * picture -> (unit, error) result
+      , begin : unit -> (screen, error) result }
 
-  fun start (Panel begin) = begin ()
+  fun start (Screen {begin, ...}) = begin ()
   fun width (Screen {width, ...}) = width
   fun height (Screen {height, ...}) = height
   fun show (Screen {draw, ...}, x, y, picture) = draw (x, y, picture)
-  fun clear (Screen {width, height, draw}) = draw (0, 0, box (width, height, black))
+  fun clear (Screen {width, height, draw, ...}) = draw (0, 0, box (width, height, black))
 
   (* An exchange of a run is over in less than a thousandth of a second at 400 kHz, and in
      three at 100, so a wait is a turn of the other processes and no more. *)
   fun pause () = Process.sleep (Time.fromMilliseconds 0)
 
-  fun finish (part, take) =
-    case I2c.answer (part, take) of
+  fun finish (device, take) =
+    case I2c.answer (device, take) of
       Ok true => Ok ()
     | Ok false => Err Unexpected
-    | Err I2c.Answer.Empty => (pause (); finish (part, take))
+    | Err I2c.Answer.Empty => (pause (); finish (device, take))
     | Err I2c.Answer.NoAnswer => Err NoAnswer
     | Err I2c.Answer.Timeout => Err Bus
     | Err I2c.Answer.Unavailable => Err Bus
 
   (* One exchange, waited for.  A bus is busy until it has let go of the last one, and
      until the outcome of that is taken: one that the program left is dropped here. *)
-  fun exchange (part, wanted, send : local (local Buffer.writer -> (unit, Buffer.buildError) result), take) =
-    case I2c.exchange (part, wanted, send) of
-      Ok () => finish (part, take)
+  fun exchange (device, wanted, send : local (local Buffer.writer -> (unit, Buffer.buildError) result), take) =
+    case I2c.exchange (device, wanted, send) of
+      Ok () => finish (device, take)
     | Err I2c.Exchange.Busy =>
-        ( ignore (I2c.answer (part, fn _ => ()))
+        ( ignore (I2c.answer (device, fn _ => ()))
         ; pause ()
-        ; exchange (part, wanted, send, take) )
+        ; exchange (device, wanted, send, take) )
     | Err I2c.Exchange.Unavailable => Err Bus
     | Err I2c.Exchange.TooLarge => General.unreachable ()
     | Err (I2c.Exchange.Callback _) => General.unreachable ()
@@ -584,15 +601,15 @@ end = struct
   val commands = 0wx00 : u8
   val memory = 0wx40 : u8
 
-  fun command (part, values : local bytes) =
+  fun command (device, values : local bytes) =
     region r limit 64 in
-      exchange (part, 0, (fn room => Buffer.buildInto (room, <<commands:u8, values:bytes>>)) at r, fn _ => true)
+      exchange (device, 0, (fn room => Buffer.buildInto (room, <<commands:u8, values:bytes>>)) at r, fn _ => true)
     end
 
   (* Whether the screen says that it is lit.  One that lost its power says that it is
      not, and takes every byte all the same. *)
-  fun saysLit (reply : local bytes) = case reply of <<status:u8>> => U8.andb (status, 0wx40) = 0w0 | _ => false
-  fun isLitUp part = exchange (part, 1, fn room => Buffer.buildInto (room, <<commands:u8>>), saysLit)
+  fun isLitUp device = exchange (device, 1, fn room => Buffer.buildInto (room, <<commands:u8>>), fn reply =>
+      case reply of <<status:u8>> => U8.andb (status, 0wx40) = 0w0 | _ => false)
 
   (* A screen may still wait for the values of a command that was cut off, six at the most,
      and takes for them what comes first: here commands that do nothing. *)
@@ -600,7 +617,7 @@ end = struct
     Bytes.buildHeap <<
       0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8>>
 
-  (* Every setting that an earlier program can have changed, or a loss of power. *)
+  (* How the memory is shown: what an earlier program or a loss of power can have changed. *)
   val howShown =
     Bytes.buildHeap <<
       0xD5:u8, 0x80:u8,     (* the clock *)
@@ -616,7 +633,8 @@ end = struct
       0xDB:u8, 0x20:u8,
       0xA4:u8, 0xA6:u8>>    (* the memory is shown, and a 1 is a lit dot *)
 
-  (* Dark, until the memory is black, and a picture that does not move. *)
+  (* Dark, until the memory is black, and a picture that does not move.  The word for that
+     goes out here alone: behind it the chip wants its memory written anew. *)
   val settings = Bytes.buildHeap <<nothing:bytes, 0xAE:u8, howShown:bytes, 0x2E:u8>>
 
   (* The settings go out once more with the word that lights the screen: one that lost its
@@ -625,13 +643,17 @@ end = struct
   val lit = Bytes.buildHeap <<howShown:bytes, 0xAF:u8>>
 
   (* Draws so many columns of a picture from left and so many rows of eight from top on,
-     to the glass from x and the row of eight y on. *)
-  fun drawPart (part, picture, left, top, columns, rows, x, y) =
+     to the glass from x and the row of eight y on.
+     The order of the bytes is said first, since another program can have left a lit screen
+     that keeps to one row of eight.  Where such a command was cut off behind any byte, the
+     screen takes these two for the values that it waits for, two at the most, and what they
+     make of it is said anew right behind them. *)
+  fun drawPart (device, picture, left, top, columns, rows, x, y) =
     let
       val* () =
         region r limit 64 in
-          command (part, Bytes.buildIn (r, <<
-            0x21:u8, (U8.fromInt x):u8, (U8.fromInt (x + columns - 1)):u8,
+          command (device, Bytes.buildIn (r, <<
+            0x20:u8, 0x00:u8, 0x21:u8, (U8.fromInt x):u8, (U8.fromInt (x + columns - 1)):u8,
             0x22:u8, (U8.fromInt y):u8, (U8.fromInt (y + rows - 1)):u8>>))
         end
       val whole = columns * rows
@@ -642,7 +664,7 @@ end = struct
             val count = Int.min (roomBytes, whole - sent)
             val* () =
               region r limit 128 in
-                exchange (part, 0, (fn room =>
+                exchange (device, 0, (fn room =>
                   let val* () = Buffer.buildInto (room, <<memory:u8>>)
                   in putRows (room, picture, left, 8 * top, columns, sent, count) end) at r, fn _ => true)
               end
@@ -664,7 +686,7 @@ end = struct
   val oledWidth = 128
   val oledHeight = 64
 
-  fun drawOled (part, x, y, picture) =
+  fun drawOled (device, x, y, picture) =
     if y mod 8 <> 0 orelse heightOf picture mod 8 <> 0 then Err RowsOfEight
     else
       let
@@ -675,29 +697,27 @@ end = struct
         else
           let
             val* () =
-              drawPart (part, picture, skipped, skippedRows div 8, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
+              drawPart (device, picture, skipped, skippedRows div 8, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
           in
-            isLitUp part
+            isLitUp device
           end
       end
 
-  fun startOled part =
+  fun startOled device =
     let
-      val* () = command (part, settings)
-      val* () = drawPart (part, box (oledWidth, oledHeight, black), 0, 0, oledWidth, oledHeight div 8, 0, 0)
-      val* () = command (part, lit)
+      val* () = command (device, settings)
+      val* () = drawPart (device, box (oledWidth, oledHeight, black), 0, 0, oledWidth, oledHeight div 8, 0, 0)
+      val* () = command (device, lit)
     in
-      isLitUp part
+      isLitUp device
     end
 
-  fun ssd1306 part =
+  fun create device =
     let
-      fun draw (x, y, picture) = drawOled (part, x, y, picture)
-      fun begin () =
-        let val* () = startOled part
-        in Ok (Screen {width = oledWidth, height = oledHeight, draw = draw}) end
+      fun draw (x, y, picture) = drawOled (device, x, y, picture)
+      fun begin () = let val* () = startOled device in Ok (create device) end
     in
-      Panel begin
+      Screen {width = oledWidth, height = oledHeight, draw = draw, begin = begin}
     end
 
   (* An ST7789 is told by the level of a line whether an exchange is a command, by a low
@@ -710,7 +730,7 @@ end = struct
     | Err Spi.Answer.Empty => (pause (); ended bus)
     | Err Spi.Answer.Unavailable => Err Bus
 
-  fun transfer (wires as {bus, command}, isCommand, send : local (local Buffer.writer -> (unit, Buffer.buildError) result)) =
+  fun transfer (devices as {bus, command}, isCommand, send : local (local Buffer.writer -> (unit, Buffer.buildError) result)) =
     let
       val sent =
         region r limit 64 in
@@ -722,36 +742,36 @@ end = struct
       | Err Spi.Exchange.Busy =>
           ( ignore (Spi.answer (bus, fn _ => ()))
           ; pause ()
-          ; transfer (wires, isCommand, send) )
+          ; transfer (devices, isCommand, send) )
       | Err Spi.Exchange.TooLarge => General.unreachable ()
       | Err (Spi.Exchange.Callback _) => General.unreachable ()
     end
 
-  fun tell (wires, byte : u8) =
+  fun tell (devices, byte : u8) =
     region r limit 64 in
-      transfer (wires, true, (fn room => Buffer.buildInto (room, <<byte:u8>>)) at r)
+      transfer (devices, true, (fn room => Buffer.buildInto (room, <<byte:u8>>)) at r)
     end
-  fun tellWith (wires, byte, numbers : local bytes) =
-    let val* () = tell (wires, byte) in
+  fun tellWith (devices, byte, numbers : local bytes) =
+    let val* () = tell (devices, byte) in
       region r limit 64 in
-        transfer (wires, false, (fn room => Buffer.buildInto (room, <<numbers:bytes>>)) at r)
+        transfer (devices, false, (fn room => Buffer.buildInto (room, <<numbers:bytes>>)) at r)
       end
     end
 
   (* The first and the last of so many places of the chip's memory. *)
-  fun span (wires, byte, first, count) =
+  fun span (devices, byte, first, count) =
     region r limit 64 in
-      tellWith (wires, byte, Bytes.buildIn (r, <<(U16.fromInt first):u16, (U16.fromInt (first + count - 1)):u16>>))
+      tellWith (devices, byte, Bytes.buildIn (r, <<(U16.fromInt first):u16, (U16.fromInt (first + count - 1)):u16>>))
     end
 
   (* Draws so many columns and rows of a picture from the column left and the row top on.
      The first column goes to so many a place of the chip's memory along the glass, and the
      first row to so many a place down it. *)
-  fun drawDots (wires, picture, left, top, columns, rows, along, down) =
+  fun drawDots (devices, picture, left, top, columns, rows, along, down) =
     let
-      val* () = span (wires, 0wx2A, down, rows)
-      val* () = span (wires, 0wx2B, along, columns)
-      val* () = tell (wires, 0wx2C)
+      val* () = span (devices, 0wx2A, down, rows)
+      val* () = span (devices, 0wx2B, along, columns)
+      val* () = tell (devices, 0wx2C)
       val bottom = top + rows
       fun rest (_, _, 0) = Ok ()
         | rest (x, y, missing) =
@@ -759,7 +779,7 @@ end = struct
               val count = Int.min (roomDots, missing)
               val* () =
                 region r limit 128 in
-                  transfer (wires, false, (fn room => putDots (room, picture, whiteOnBlack, top, bottom, x, y, count)) at r)
+                  transfer (devices, false, (fn room => putDots (room, picture, whiteOnBlack, top, bottom, x, y, count)) at r)
                 end
               val passed = y - top + count
             in
@@ -780,7 +800,7 @@ end = struct
   val chipWidth = 240
   val chipHeight = 320
 
-  fun st7789 ({width, height, left, top, turn, inverted, blueFirst} : glass, wires) =
+  fun st7789 ({width, height, left, top, turn, inverted, blueFirst} : glass, devices) =
     let
       fun fits (place, length, all) = place >= 0 andalso length > 0 andalso length <= all andalso place <= all - length
       val () =
@@ -802,13 +822,13 @@ end = struct
       val (across, high, firstAlong, firstDown) =
         if isExchanged then (height, width, row, column) else (width, height, column, row)
 
-      fun draw (x, y, picture) =
+      fun drawColor (x, y, picture) =
         let
           val (skipped, columns) = onGlass (x, widthOf picture, across)
           val (skippedRows, rows) = onGlass (y, heightOf picture, high)
         in
           if columns = 0 orelse rows = 0 then Ok ()
-          else drawDots (wires, picture, skipped, skippedRows, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y))
+          else drawDots (devices, picture, skipped, skippedRows, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y))
         end
 
       fun wait milliseconds = Process.sleep (Time.fromMilliseconds milliseconds)
@@ -816,22 +836,73 @@ end = struct
       (* A chip that was just woken takes no reset for 120 ms, and one that slept is not
          woken for as long behind it.  The reset puts back every setting but how a dot is
          sent and in which order, and leaves the screen dark and the memory as it was. *)
-      fun begin () =
+      fun set () =
         let
           val () = wait 120
-          val* () = tell (wires, 0wx01)
+          val* () = tell (devices, 0wx01)
           val () = wait 120
-          val* () = tell (wires, 0wx11)
+          val* () = tell (devices, 0wx11)
           val () = wait 5
-          val* () = tellWith (wires, 0wx3A, Bytes.buildHeap <<0x55:u8>>)
-          val* () = tellWith (wires, 0wx36, Bytes.buildHeap <<(if blueFirst then U8.orb (order, 0wx08) else order):u8>>)
-          val* () = tell (wires, if inverted then 0wx21 else 0wx20)
-          val* () = draw (0, 0, box (across, high, black))
-          val* () = tell (wires, 0wx29)
+          val* () = tellWith (devices, 0wx3A, Bytes.buildHeap <<0x55:u8>>)
+          val* () = tellWith (devices, 0wx36, Bytes.buildHeap <<(if blueFirst then U8.orb (order, 0wx08) else order):u8>>)
+          val* () = tell (devices, if inverted then 0wx21 else 0wx20)
+          val* () = drawColor (0, 0, box (across, high, black))
         in
-          Ok (Screen {width = across, height = high, draw = draw})
+          tell (devices, 0wx29)
         end
+
+      (* The chip does not say whether it is lit, so a screen that was not started has a draw
+         of its own, which says that. *)
+      fun screen draw =
+        Screen {width = across, height = high, draw = draw, begin = fn () => let val* () = set () in Ok (screen drawColor) end}
     in
-      Panel begin
+      screen (fn _ => Err Unexpected)
+    end
+
+  val printed = medium
+
+  (* A text as a picture of a whole glass: a line ends before a newline, which is not shown,
+     and behind as many characters as go beside each other. *)
+  fun page (width, height, words) =
+    let
+      val Spleen.Font {width = across, height = down, ...} = printed
+      val bytes = String.toBytes words
+      val length = Bytes.length bytes
+      fun isNewline i = i < length andalso Bytes.sub (bytes, i) = 0wx0A
+      (* Where a line ends that has room for so many characters from a place on. *)
+      fun stopOf (i, room) =
+        if i = length orelse isNewline i then i
+        else if goesOn (bytes, i) then stopOf (i + 1, room)
+        else if room = 0 then i
+        else stopOf (i + 1, room - 1)
+      fun lines (_, 0) = []
+        | lines (start, count) =
+            let val stop = stopOf (start, width div across) in
+              text (printed, String.substring (words, start, stop - start))
+              :: lines (if isNewline stop then stop + 1 else stop, count - 1)
+            end
+    in
+      asHigh (left (width, above (lines (0, height div down))), height)
+    end
+
+  fun print (Screen {width, height, draw, begin}, words) =
+    let
+      val whole = page (width, height, words)
+      (* The next attempt, with a start before it or without. *)
+      fun until (starts, isSaid) =
+        case
+          if starts then let val* Screen {draw, ...} = begin () in draw (0, 0, whole) end
+          else draw (0, 0, whole)
+        of
+          Ok () => ()
+        | Err error =>
+            if error = Unexpected andalso not starts then until (true, isSaid)
+            else
+              (* Nobody knows now what the screen has kept, so it is started again. *)
+              ( if isSaid then () else Log.line (explain error)
+              ; Process.sleep (Time.fromSeconds 1)
+              ; until (true, true) )
+    in
+      until (false, false)
     end
 end

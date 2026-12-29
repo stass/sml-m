@@ -266,10 +266,11 @@ The program stays on the board and starts again whenever the board has power.
   [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted.
   `registers` reads any part of that sort, by a line or two for each
   ([I2C](docs/language/i2c.md)). On a Raspberry Pi Pico it has read a kit's sensor.
-- **Text and pictures on a small screen.** The library `screen` puts words, bars and small
-  pictures on the screen of 128 by 64 dots that many kits have, and
-  [examples/screen](examples/screen/screen.sml) shows the room's temperature and humidity
-  there ([how to wire it](docs/language/screens.md)).
+- **Text and pictures on a small screen.** `Screen.print (screen, "Hello!")` puts a word
+  on the screen of 128 by 64 dots that many kits have
+  ([how to wire it](docs/language/screens.md)). [examples/screen](examples/screen/screen.sml)
+  shows the room's temperature and humidity there, and the library draws bars and small
+  pictures too.
 - **The keys of a T-Deck.** The library `keyboard` reads the board's own keyboard, and
   [examples/keyboard](examples/keyboard/keyboard.sml) says each line that is typed
   ([how](docs/language/keyboard.md)). `Keyboard.start` and

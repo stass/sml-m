@@ -169,7 +169,7 @@ fun meanings () =
   end
 
 fun main ({part : I2c.device}, _) =
-  case Screen.start (Screen.ssd1306 part) of
+  case Screen.start (Screen.create part) of
     Err _ => General.unreachable ()
   | Ok screen =>
       let

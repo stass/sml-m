@@ -30,20 +30,20 @@ fun turns ({dial : Spi.device}, _) =
   ; ask 400
   end
 
-type wires = {bus : Spi.device, command : Pin.output}
+type devices = {bus : Spi.device, command : Pin.output}
 
-fun sent ({bus, command} : wires, isCommand, bytes : bytes) =
+fun sent ({bus, command} : devices, isCommand, bytes : bytes) =
   ( done (Spi.exchange (bus, 0, fn room => (Pin.set (command, not isCommand); Buffer.buildInto (room, <<bytes:bytes>>))))
   ; finish (bus, fn _ => true) )
-fun ordered (wires, byte : u8) = sent (wires, true, Bytes.buildHeap <<byte:u8>>)
+fun ordered (devices, byte : u8) = sent (devices, true, Bytes.buildHeap <<byte:u8>>)
 
 (* What is behind the three commands that only the runners' screen has.  So many of the next
    exchanges succeed, and the one behind them has this fate: 3 is a failure of the bus, and
    4 an outcome that some looks do not find yet. *)
-fun cutPower wires = ordered (wires, 0wxF2)
-fun fated (wires, count, fate : u8) =
-  sent (wires, true, Bytes.buildHeap <<0xF0:u8, (U8.fromInt (128 + count)):u8, fate:u8, 0:u8>>)
-fun sees ({bus, command} : wires, row, isLit, right : int -> bool) =
+fun cutPower devices = ordered (devices, 0wxF2)
+fun fated (devices, count, fate : u8) =
+  sent (devices, true, Bytes.buildHeap <<0xF0:u8, (U8.fromInt (128 + count)):u8, fate:u8, 0:u8>>)
+fun sees ({bus, command} : devices, row, isLit, right : int -> bool) =
   let
     fun all (reply : local bytes, i) =
       i = 30
@@ -64,35 +64,35 @@ fun isWhite (x, y) = (x * 7 + y * 5 + x * y) mod 11 < 5
 val dots = Screen.picture (List.tabulate (11, fn y => String.concat (List.tabulate (13, fn x => if isWhite (x, y) then "1" else "0"))))
 
 (* The glass is black but for the picture, where it is there: from 9, 6 on. *)
-fun shows (wires, isThere) =
-  List.app (fn y => sees (wires, 80 + y, true, fn x =>
+fun shows (devices, isThere) =
+  List.app (fn y => sees (devices, 80 + y, true, fn x =>
       isThere andalso x >= 9 andalso x < 22 andalso y >= 6 andalso y < 17 andalso isWhite (x - 9, y - 6)))
     [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19]
 
-fun started wires = case Screen.start (Screen.st7789 (glass, wires)) of Ok screen => screen | Err _ => General.unreachable ()
+fun started devices = case Screen.start (Screen.st7789 (glass, devices)) of Ok screen => screen | Err _ => General.unreachable ()
 fun draw screen = Screen.show (screen, 9, 6, dots)
 fun failed outcome = holds (case outcome of Err Screen.Bus => true | _ => false)
 
-fun main (wires as {bus, command} : wires, _) =
+fun main (devices as {bus, command} : devices, _) =
   let
     (* A new start makes the glass black, and what is shown then is there. *)
     fun comesBack () =
-      let val screen = started wires in
-        shows (wires, false); done (draw screen); shows (wires, true)
+      let val screen = started devices in
+        shows (devices, false); done (draw screen); shows (devices, true)
       end
     (* Every outcome is late, so the dial has its turns between two exchanges of the dots. *)
-    val () = sent (wires, true, Bytes.buildHeap <<0xF0:u8, 4:u8>>)
+    val () = sent (devices, true, Bytes.buildHeap <<0xF0:u8, 4:u8>>)
     val () = comesBack ()
-    val () = fated (wires, 0, 0w0)
+    val () = fated (devices, 0, 0w0)
 
     (* Turned, in the exchanged colors, inverse, in another format, in part, scrolled, in
        eight colors, with other voltages, and asleep. *)
-    fun spoil (byte, numbers) = (ordered (wires, byte); sent (wires, false, numbers))
+    fun spoil (byte, numbers) = (ordered (devices, byte); sent (devices, false, numbers))
     val () = spoil (0wx36, Bytes.buildHeap <<0xE8:u8>>)
     val () = spoil (0wx3A, Bytes.buildHeap <<0x66:u8>>)
     val () = spoil (0wx37, Bytes.buildHeap <<0:u8, 9:u8>>)
     val () = spoil (0wxBB, Bytes.buildHeap <<0x3F:u8>>)
-    val () = List.app (fn byte => ordered (wires, byte)) [0wx21, 0wx12, 0wx39, 0wx28, 0wx10]
+    val () = List.app (fn byte => ordered (devices, byte)) [0wx21, 0wx12, 0wx39, 0wx28, 0wx10]
     val () = comesBack ()
 
     (* A command was cut behind each of its bytes, a reset among them, before which the chip
@@ -107,33 +107,33 @@ fun main (wires as {bus, command} : wires, _) =
 
     (* A start is its settings in seven exchanges, a window in five, five of black dots and
        the word to light the screen; and a show is a window and here two exchanges of dots. *)
-    val () = List.app (fn count => (fated (wires, count, 0w3); failed (Result.map ignore (Screen.start (Screen.st7789 (glass, wires)))); comesBack ()))
+    val () = List.app (fn count => (fated (devices, count, 0w3); failed (Result.map ignore (Screen.start (Screen.st7789 (glass, devices)))); comesBack ()))
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17]
-    val () = List.app (fn count => let val screen = started wires in fated (wires, count, 0w3); failed (draw screen); comesBack () end)
+    val () = List.app (fn count => let val screen = started devices in fated (devices, count, 0w3); failed (draw screen); comesBack () end)
       [0, 1, 2, 3, 4, 5, 6]
-    val screen = started wires
-    val () = fated (wires, 7, 0w3)
+    val screen = started devices
+    val () = fated (devices, 7, 0w3)
     val () = done (draw screen)
-    val () = fated (wires, 0, 0w0)
-    val () = fated (wires, 5, 0w4)
+    val () = fated (devices, 0, 0w0)
+    val () = fated (devices, 5, 0w4)
     val () = done (draw screen)
-    val () = shows (wires, true)
+    val () = shows (devices, true)
 
     (* A start that ends before its last word leaves the screen dark. *)
-    val () = fated (wires, 17, 0w3)
-    val () = failed (Result.map ignore (Screen.start (Screen.st7789 (glass, wires))))
-    val () = sees (wires, 88, false, fn _ => false)
+    val () = fated (devices, 17, 0w3)
+    val () = failed (Result.map ignore (Screen.start (Screen.st7789 (glass, devices))))
+    val () = sees (devices, 88, false, fn _ => false)
 
     (* A screen whose power came back is dark, and nothing on its wires says so. *)
     val () = comesBack ()
-    val () = cutPower wires
+    val () = cutPower devices
     val () = done (draw screen)
-    val () = sees (wires, 88, false, fn _ => false)
+    val () = sees (devices, 88, false, fn _ => false)
     val () = comesBack ()
 
     (* An exchange that the program left is waited for, and the line changes behind it. *)
     val () = done (Spi.exchange (bus, 0, fn room => (Pin.set (command, true); Buffer.buildInto (room, <<>>))))
     val () = done (draw screen)
   in
-    shows (wires, true)
+    shows (devices, true)
   end

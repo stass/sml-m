@@ -876,8 +876,8 @@ let on_a_glass call times =
     \  | go (screen, words, picture, long, left) =\n\
     \      ( case %s of Ok () => () | Err _ => General.unreachable ()\n\
     \      ; go (screen, words, picture, long, left - 1) )\n\
-     fun main ({part : I2c.device}, _) =\n\
-    \  case Screen.start (Screen.ssd1306 part) of\n\
+     fun main {part : I2c.device} =\n\
+    \  case Screen.start (Screen.create part) of\n\
     \    Err _ => General.unreachable ()\n\
     \  | Ok screen =>\n\
     \      let\n\
@@ -939,8 +939,8 @@ let a_thousand_graphs ~kept =
     \          Ok () => follow (screen, levels, %s, left - 1)\n\
     \        | Err _ => General.unreachable ()\n\
     \      end\n\
-     fun main ({part : I2c.device}, _) =\n\
-    \  case Screen.start (Screen.ssd1306 part) of\n\
+     fun main {part : I2c.device} =\n\
+    \  case Screen.start (Screen.create part) of\n\
     \    Ok screen => follow (screen, [], [], 1000)\n\
     \  | Err _ => General.unreachable ()\n"
     (if kept then "picture :: List.take (kept, Int.min (2, List.length kept))" else "kept")
@@ -949,6 +949,29 @@ let sizes_of_a_graph = "heap_space_bytes = 6144\nstack_bytes = 512\nscratch_byte
 
 (* What those thousand allocate, and the most that they may. *)
 let bytes_of_a_thousand = 12_000_000
+
+(* Prints on a glass that the first of them starts. *)
+let printing ?(long = "\"\"") call times =
+  Printf.sprintf
+    "fun go (_, _, 0) = ()\n\
+    \  | go (screen, long, left) = (%s; go (screen, long, left - 1))\n\
+     fun main {part : I2c.device} =\n\
+    \  go (Screen.create part, %s, %d)\n"
+    call long times
+
+(* A count, and a text of 10,000 characters, of which a glass has room for 64. *)
+let ten_thousand = "String.concat (List.tabulate (1000, fn _ => \"ten of it.\"))"
+let steps_of_prints =
+  [ ("Screen.print (screen, Int.toString left)", 7_000); ("Screen.print (screen, long)", 16_300) ]
+
+(* A glass full of the sign that takes the longest to find behind the font's ASCII. *)
+let degrees = "String.concat (List.tabulate (64, fn _ => \"\\u00B0\"))"
+let steps_of_signs = [ ("Screen.print (screen, long)", 49_000) ]
+
+(* A thousand prints of a count, in a process that has room for one: nothing of a print
+   stays. *)
+let sizes_of_a_print = "heap_space_bytes = 640\nstack_bytes = 640\nscratch_bytes = 64\n"
+let bytes_of_a_thousand_prints = 540_000
 
 let steps_in lines =
   List.fold_left
@@ -991,7 +1014,7 @@ let on_a_color_glass call times =
     \  | go (screen, picture, long, left) =\n\
     \      ( case %s of Ok () => () | Err _ => General.unreachable ()\n\
     \      ; go (screen, picture, long, left - 1) )\n\
-     fun main ({lcd : Spi.device, command : Pin.output}, _) =\n\
+     fun main {lcd : Spi.device, command : Pin.output} =\n\
     \  case Screen.start (Screen.st7789 (glass, {bus = lcd, command = command})) of\n\
     \    Err _ => General.unreachable ()\n\
     \  | Ok screen =>\n\
@@ -1039,6 +1062,15 @@ let pictures_are_cheap ~runners ~work_dir =
   let run ?sizes text = run_on (a_glass ?sizes ()) text in
   steps_hold ~run:(run ?sizes:None) ~program:on_a_glass steps_of_pictures;
   steps_hold ~run:(run_on (a_color_glass ~sizes:"scratch_bytes = 128\n" ())) ~program:on_a_color_glass steps_of_colors;
+  steps_hold ~run:(run ?sizes:None) ~program:(printing ~long:ten_thousand) steps_of_prints;
+  steps_hold ~run:(run ?sizes:None) ~program:(printing ~long:degrees) steps_of_signs;
+  let printed = run ~sizes:sizes_of_a_print (printing "Screen.print (screen, Int.toString left)" 1000) in
+  let printed_bytes = bytes_reserved printed in
+  if not (List.mem "0 0 returned" (snd printed)) then
+    fail "a thousand prints do not end in their process: %s"
+      (String.concat "; " (List.filter (contains ~part:"faulted") (snd printed)));
+  if printed_bytes > bytes_of_a_thousand_prints then
+    fail "a thousand prints allocate %d bytes, where %d are stated" printed_bytes bytes_of_a_thousand_prints;
   let graphs ~kept = run ~sizes:sizes_of_a_graph (a_thousand_graphs ~kept) in
   let ran = graphs ~kept:false in
   if not (List.mem "0 0 returned" (snd ran)) then
@@ -1049,8 +1081,11 @@ let pictures_are_cheap ~runners ~work_dir =
     fail "a thousand graphs allocate %d bytes, where %d are stated" bytes bytes_of_a_thousand;
   if not (List.mem "0 0 faulted heap_limit" (snd (graphs ~kept:true))) then
     fail "a program that keeps its last three graphs is not found out";
-  Printf.printf "app_differential: %d shows of a picture take the steps stated, and a thousand graphs %d bytes\n"
-    (List.length steps_of_pictures + List.length steps_of_colors) bytes
+  Printf.printf
+    "app_differential: %d shows of a picture take the steps stated, a thousand graphs %d bytes and a \
+     thousand prints %d\n"
+    (List.length steps_of_pictures + List.length steps_of_colors + List.length steps_of_prints + List.length steps_of_signs)
+    bytes printed_bytes
 
 (* A process that ends within an instruction, here one that allocates past its heap's
    limit, hides nothing that the next one in its slot starts: of four that run after
@@ -1280,10 +1315,10 @@ let () =
   let work_dir = Sys.argv.(6) in
   (* Each with the moment at which it is stopped and an act that some run has: the LED
      set to the reply of 1023, a reply that is no distance, the last
-     reading behind tries that fail, and the start of an n on the screen. *)
+     reading behind tries that fail, and the start of a 7 on the screen. *)
   let asking =
     [ (Sys.argv.(7), 200, "with (1023000 1023000)"); (Sys.argv.(8), 2000, "says \"nothing in range\"");
-      (Sys.argv.(9), 22000, "says \"140 F\""); (Sys.argv.(10), 4500, "sends 40 e0 e0 20 20") ]
+      (Sys.argv.(9), 22000, "says \"140 F\""); (Sys.argv.(10), 9000, "sends 40 0c 0c 04 84") ]
   in
   let failures = ref 0 in
   let failed name text =

@@ -31,18 +31,24 @@ M0 in progress (repo + skeletons). Today:
   a part on I2C = `registers` + the runners' part at address 0x68 (`runtime/test/runner_sensor.{h,c}`: registers of an
   MPU6050 by its maker's map; the fates of the next exchanges = a write from register 0xF0 on), whose programs check
   themselves + fault (`library_registers.sml`, `library_mpu6050.sml`; seeds in `libraries.rb`, the example's in `desk.rb`);
-  the same part at 0x3C = a screen's chip by its sheet (`runner_screen.{h,c}`: what a person sees = 0xF1 + page + column, a power
+  the same part at 0x3C and at 0x3D = a screen's chip by its sheet (`runner_screen.{h,c}`: what a person sees = 0xF1 + page + column, a power
   cut = 0xF2; a command that no table has = dark for good, a value that none has = dark until the
   command comes with one that fits), for `screen` (below);
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
 * Library `screen` (design 44): `libraries/screen/screen.sml` = pictures (a tree of tiles), `put` (eight
-  rows of one into the driver's room, a copy a piece), `ssd1306`. Tests: `device_apps/library_screen.sml`
+  rows of one into the driver's room, a copy a piece), `create`, `print`. Tests: `device_apps/library_screen.sml`
   (every dot of the runners' glass against `Screen.dot`), `library_screen_wires.sml` (cuts, failures), their
   seeds + the exchanges of a picture in `end_to_end/libraries.rb`; steps, allocations, a thousand graphs
   in a small process = `pictures_are_cheap` in `app_differential.ml`; page `docs/language/screens.md`;
-  what a person reads on the example's glass = `screen_lines` in `desk.rb`, by the file of `medium`. Slow drawing: count pieces (looks at
+  what a person reads on the examples' glass = `screen_lines` in `desk.rb`, by the file of `medium` (`examples/screen` = print,
+  `examples/fan` = the checked functions).
+  `Screen.create` + `print` (design 45): letters = the one word `printed`, the page = `page`; a dark screen = the page's last
+  answer; a cut window = the first two bytes of the next (`drawPart`). What a chip does its own way = the functions in `Screen`. Tests:
+  `library_screen_print.sml` (pages, cuts of the power behind each exchange = fate 7, failures, cut commands),
+  `library_screen_waits.sml` (exchanges + tries counted in `libraries.rb`), two OLEDs (0x3C, 0x3D) + a color screen in one program = `library_screens.sml`, a thousand prints = `steps_of_prints` in
+  `app_differential.ml`, no dots of `large` in its image = `fonts.rb`. Slow drawing: count pieces (looks at
   a tree's node, builds into the room), not steps: a field load is some 230 cycles of an M0+, a build
   1,300, another step 35.
 * Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `st7789` (a glass =
