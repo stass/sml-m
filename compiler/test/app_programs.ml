@@ -152,8 +152,23 @@ let says_lent_bytes =
      next (rx, n - 1))\n\
      fun main ({rx : Stream.reader}, _ : unit Process.mailbox) = next (rx, 6)"
 
+(* The first class has devices and no mailbox, and calls its entry again; the second is
+   sent units by the third, which has nothing. *)
+let argument_alone =
+  program "entries that take no mailbox" ~settled:[ 0; 1; 2 ] ~devices:[ "led"; "lamp" ]
+    [ class_ "main" "main" ~mailbox:false; class_ "listen" "listen"; class_ "tell" "tell" ~mailbox:false ]
+    ~shows:[ "says \"heard" ]
+    "val again = Vector.fromList [true, false, true]\n\
+     fun blink (led, lamp, n) =\n\
+     if n = Vector.length again then ()\n\
+     else (Pin.set (lamp, Vector.sub (again, n)); Pin.set (led, true); blink (led, lamp, n + 1))\n\
+     fun main {led : Pin.output, lamp : Pin.output} = blink (led, lamp, 0)\n\
+     fun listen ((), inbox) = (Process.receive inbox; Log.line \"heard\")\n\
+     fun tell () = ignore (Service.send (Services.listen, ()))"
+
 let written =
   [
+    argument_alone;
     ping_pong;
     program "two services find each other"
       [ class_ "left" "left"; class_ "right" "right" ] ~settled:[ 0; 1 ]

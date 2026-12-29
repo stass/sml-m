@@ -2246,18 +2246,16 @@ let process (outcome : outcome) ~step_bound { app; codec; entry; messages } addr
   let run =
     start (App_process { app; codec; messages }) { next_stamp = outcome.stamps_drawn } step_bound
   in
+  let argument =
+    match argument with
+    | Unit -> unit
+    | Devices count -> tuple (List.init count (fun place : Value.t -> Process (Device place)))
+    | Encoded { ty; bytes } -> Message_codec.decode codec (builder run Global) ty bytes
+  in
   let arg =
     match messages with
-    | Some _ ->
-        let argument =
-          match argument with
-          | Unit -> unit
-          | Devices count ->
-              tuple (List.init count (fun place : Value.t -> Process (Device place)))
-          | Encoded { ty; bytes } -> Message_codec.decode codec (builder run Global) ty bytes
-        in
-        tuple [ argument; Process (Mailbox address) ]
-    | None -> unit
+    | Some _ -> tuple [ argument; Process (Mailbox address) ]
+    | None -> argument
   in
   match
     List.find_opt

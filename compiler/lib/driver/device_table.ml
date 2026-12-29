@@ -273,6 +273,8 @@ let refuse_misplaced top field ~kind ~header ~line =
           header line)
     (table_of top)
 
+let fields top = Option.fold ~none:[] ~some:keys (table_of top)
+
 let states top field =
   match table_of top with
   | Some table -> Toml_table.states table field

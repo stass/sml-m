@@ -3862,17 +3862,21 @@ let services_structure = "Services"
 
 let refuse_messages class_ (found : Process_entry.t) fixed_at =
   let { class_name; entry } = class_.service in
+  let argument = Process_entry.argument found in
   fail (Value_var.span found.var)
-    (Entry_messages { class_name; entry; found = found.ty; expected = class_.message; fixed_at })
+    (Entry_messages { class_name; entry; argument; found = found.ty; expected = class_.message; fixed_at })
 
 (* The type of the messages of a class is that of the mailbox which the function
    that its entry's name names in [environment], left by an item of the program,
    takes. *)
 let settle_messages cx environment class_ =
   match Process_entry.declared environment class_.service.entry with
-  | None | Some { form = Spawned_process _ | Unit_function | Other_type; _ } ->
+  | None
+  | Some
+      { form =
+          Process { message = None; _ } | Spawned_process _ | Unit_function | Other_type; _ } ->
       class_.entry_messages <- None
-  | Some ({ var; form = Process { message; devices = _; argument = _ }; _ } as entry) -> (
+  | Some ({ var; form = Process { message = Some message; _ }; _ } as entry) -> (
       let span = Value_var.span var in
       class_.entry_messages <- Some (span, message);
       match class_.fixed_at with
@@ -3886,14 +3890,25 @@ let settle_messages cx environment class_ =
               refuse_messages class_ entry fixed_at))
 
 (* A service that the program uses is of a class whose entry takes a mailbox.
-   An entry that is polymorphic, or names a service itself, is refused with
-   every class's (Process_entry.find). *)
+   A function that is no entry of any class, or one that names a service itself, is
+   refused with every class's (Process_entry.find). *)
 let check_mailbox cx environment class_ =
-  match (class_.fixed_at, Process_entry.declared environment class_.service.entry) with
-  | None, _ | Some _, (None | Some { form = Process _; _ }) -> ()
+  let { class_name; entry } = class_.service in
+  let without_mailbox var devices fixed_at =
+    fail (Value_var.span var)
+      (Entry_without_mailbox { class_name; entry; devices; expected = class_.message; fixed_at })
+  in
+  match (class_.fixed_at, Process_entry.declared environment entry) with
+  | None, _
+  | ( Some _,
+      ( None
+      | Some
+          { form = Process { message = Some _; _ } | Spawned_process _ | Other_type; _ } ) ) ->
+      ()
   | Some _, Some { var; _ } when is_service cx var -> ()
-  | Some fixed_at, Some ({ form = Spawned_process _ | Unit_function | Other_type; _ } as entry) ->
-      refuse_messages class_ entry fixed_at
+  | Some fixed_at, Some { var; form = Process { message = None; devices; _ }; _ } ->
+      without_mailbox var devices fixed_at
+  | Some fixed_at, Some { var; form = Unit_function; _ } -> without_mailbox var [] fixed_at
 
 (* An item of the program itself, which can declare an entry. *)
 let infer_program_item cx env (dec : Ast.dec) =

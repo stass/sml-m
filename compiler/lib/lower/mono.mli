@@ -24,7 +24,7 @@
 (** Why an entry is refused.  An entry is the function its name names in
     the environment the program leaves, the lookup a process class's
     entry gets: a top-level [fun] whose group quantifies no
-    variable, of type [unit * t mailbox -> unit], which a process class's is,
+    variable, of a type that a process class's entry has ([Process_entry.form]),
     or [unit -> t] (tracker [interim_unit_entry]). *)
 type entry_refusal =
   | Entry_unbound  (** the name is bound to no value *)

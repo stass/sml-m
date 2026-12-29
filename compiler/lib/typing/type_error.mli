@@ -169,9 +169,17 @@ type problem =
   | Entry_messages of {
       class_name : string;
       entry : Ast.long_name;
+      argument : Types.t;  (** what the entry takes beside its mailbox *)
       found : Types.t;  (** the entry's type *)
       expected : Types.t;  (** the type of the messages of the class *)
       fixed_at : Span.t;  (** what fixed [expected] *)
+    }
+  | Entry_without_mailbox of {
+      class_name : string;
+      entry : Ast.long_name;
+      devices : Process_entry.device list;  (** all that the entry takes *)
+      expected : Types.t;  (** the type of the messages of the class *)
+      fixed_at : Span.t;  (** where the program names the service of the class *)
     }
   | Services_declared
       (** a structure of the program that would hide the app's services *)

@@ -11,5 +11,20 @@ item(id: :free_entry_diagnostics, title: "What is said of an entry whose types a
     ()`, then the real log of numbers, is refused at the helper. One with a stated type has always
     been. Judging a use against the environment that the program leaves (Infer.settle_messages)
     would accept both.
+
+    An entry that is told to take a mailbox for its service, and then receives without
+    looking at what comes, `ignore (Process.receive inbox)`, has messages of unit and is
+    refused once more, with that second text. And an entry of a wrong argument whose service
+    the program uses is offered the form without a mailbox first (Entry_refusal), though only
+    the form with one can stand.
+
+    The line that a refused entry with devices is told to write is always
+    `{led : Pin.output}` (Entry_refusal): with a line `button` under [devices], or an entry of
+    several devices whose kinds its type tells, its own names would serve better. The kind
+    of a line that no entry takes is not known there.
+
+    A curried entry whose second arrow a signature seals, `S.main : unit -> t` of t = unit ->
+    unit, is told that it returns a value of type S.t and to end with (), which it does:
+    Process_entry.fault sees its type and not how it is declared.
     """).
 }

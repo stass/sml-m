@@ -85,44 +85,51 @@ let entries =
        open M";
     diagnostics "a curried entry of free types" one "fun main ((), _) n = ()"
       [ "p.sml:1:5: process class one: its entry main has type unit * 'a -> 'b -> unit; \
-         expected unit * t mailbox -> unit, where t is the type of the process's messages, or \
-         with a record of the devices of the process in the place of unit, each field of the \
-         type of a kind of device, such as Pin.output" ];
+         write `fun main () = ...`, or `fun main ((), inbox) = ...` for a process that receives \
+         messages" ];
     diagnostics "a free argument, messages that hold a free type, a mailbox returned"
       [ class_ "a" "a"; class_ "b" "b"; class_ "c" "c"; class_ "d" "d" ]
       "fun a (_, _) = ()\n\
        fun b ((), self) = ignore (length (Process.receive self))\n\
        fun c ((), self) = self\n\
        fun d ((), _) = []"
-      (List.map
-         (fun (at, name, ty) ->
-           Printf.sprintf
-             "p.sml:%s: process class %s: its entry %s has the polymorphic type %s; only the \
-              messages and the result may be of a free type, which is then unit: write the \
-              type of the first parameter, () or a record of devices such as {led : \
-              Pin.output}, annotate a mailbox whose messages hold a free type, as in \
-              `mailbox : t Process.mailbox`, and return ()"
-             at name name ty)
-         [ ("1:5", "a", "'a * 'b -> unit");
-           ("2:5", "b", "unit * 'a list mailbox -> unit");
-           ("3:5", "c", "unit * 'a -> 'a");
-           ("4:5", "d", "unit * 'a -> 'b list") ]);
+      [ "p.sml:1:5: process class a: its entry a has type 'a * 'b -> unit; write `fun a () = ...`, \
+         or `fun a ((), inbox) = ...` for a process that receives messages";
+        "p.sml:2:5: process class b: its entry b has type unit * 'a list mailbox -> unit, and \
+         nothing says what its messages are; write their type, as in `fun b ((), inbox : int \
+         Process.mailbox) = ...`";
+        "p.sml:3:5: process class c: its entry c returns a value of type 'a, which nothing takes; \
+         end it with (), as in `(...; ())`";
+        "p.sml:4:5: process class d: its entry d returns a value of type 'a list, which nothing \
+         takes; end it with (), as in `(...; ())`" ];
     diagnostics "no mailbox, a result, a curried entry"
       [ class_ "a" "a"; class_ "b" "b"; class_ "c" "c" ]
       "fun a ((), n : int) = ()\n\
        fun b ((), _ : int Process.mailbox) = 7\n\
        fun c () (_ : int Process.mailbox) = ()"
-      (List.map
-         (fun (at, name, ty) ->
-           Printf.sprintf
-             "p.sml:%s: process class %s: its entry %s has type %s; expected unit * t mailbox \
-              -> unit, where t is the type of the process's messages, or with a record of the \
-             devices of the process in the place of unit, each field of the type of a kind of \
-             device, such as Pin.output"
-             at name name ty)
-         [ ("1:5", "a", "unit * int -> unit");
-           ("2:5", "b", "unit * int mailbox -> int");
-           ("3:5", "c", "unit -> int mailbox -> unit") ]);
+      [ "p.sml:1:5: process class a: its entry a has type unit * int -> unit; write `fun a () = \
+         ...`, or `fun a ((), inbox) = ...` for a process that receives messages";
+        "p.sml:2:5: process class b: its entry b returns a value of type int, which nothing takes; \
+         end it with (), as in `(...; ())`";
+        "p.sml:3:5: process class c: its entry c has type unit -> int mailbox -> unit; write `fun c \
+         () = ...`, or `fun c ((), inbox) = ...` for a process that receives messages" ];
+    diagnostics "spawned: no mailbox, a free argument, a result, free messages"
+      (List.map (fun name -> class_ ~start:0 ~slots:2 name name) [ "a"; "b"; "c"; "d" ])
+      "fun a (n : int) = ()\n\
+       fun b (n, _) = ()\n\
+       fun c (n : int, _) = n\n\
+       fun d (n : int, inbox) = ignore (length (Process.receive inbox))"
+      [ "p.sml:1:5: process class a: its entry a has type int -> unit; write `fun a (argument, \
+         inbox) = ...`, where Process.spawn gives the argument, or `fun a (argument, _) = ...` for a \
+         process that receives no messages";
+        "p.sml:2:5: process class b: its entry b has type 'a * 'b -> unit, and nothing says what \
+         its argument is; write the type of the argument, as in `fun b (argument : int, inbox) = \
+         ...`";
+        "p.sml:3:5: process class c: its entry c returns a value of type int, which nothing takes; \
+         end it with (), as in `(...; ())`";
+        "p.sml:4:5: process class d: its entry d has type int * 'a list mailbox -> unit, and nothing \
+         says what its messages are; write their type, as in `fun d (argument, inbox : int \
+         Process.mailbox) = ...`" ];
     diagnostics "no function of the name" two "val sense = 7"
       [ "process class sensor: its entry sense is not a function that a top-level fun declares";
         "process class log: its entry Log.run names no value" ];
@@ -208,9 +215,9 @@ let services =
     diagnostics "a service of a class with no mailbox" two
       "fun sense () = Service.send (Services.log, true)\n\
        structure Log = struct fun run () = () end"
-      [ "p.sml:2:28: process class log: its entry Log.run has type unit -> unit; expected \
-         unit * bool mailbox -> unit, since `Services.log` has the messages of this type at \
-         p.sml:1:30" ];
+      [ "p.sml:2:28: process class log: its entry Log.run takes no mailbox, and `Services.log` at \
+         p.sml:1:30 is for sending it messages; write `fun run ((), inbox) = ...`, and receive \
+         messages of type bool from inbox" ];
     diagnostics "a use that fixes no type" two
       ("fun sense () = let val s = Services.log in () end\n" ^ log)
       [ unfixed "1:28" "log" "Log.run" ];

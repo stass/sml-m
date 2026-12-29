@@ -220,11 +220,13 @@ let shares =
       [ stated 80000; stated 80000 ];
   ]
 
-let refused name file text expected =
+let all_refused name file text expected =
   Alcotest.test_case name `Quick (fun () ->
       Alcotest.(check (list string))
-        "the refusal" [ expected ]
+        "the refusals" expected
         (match built file text with Ok _ -> [] | Error texts -> texts))
+
+let refused name file text expected = all_refused name file text [ expected ]
 
 let tuple = String.concat " * " (List.init 9 (fun _ -> "real"))
 let takes ty =
@@ -244,10 +246,8 @@ let refusals =
       "p.toml:2:1: [[process]] has no key entry, so the entry is main, and main is not a function \
        that a top-level fun declares: add entry = \"NAME\", the function that the process starts at";
     refused "a main that is no entry" "" "fun main x = x + 1"
-      "p.sml:1:5: process class main: its entry main has type int -> int; expected unit * t mailbox \
-       -> unit, where t is the type of the process's messages, or with a record of the devices of \
-       the process in the place of unit, each field of the type of a kind of device, such as \
-       Pin.output; the file has no [[process]] table with a key entry, so the entry is main";
+      "p.sml:1:5: main, where the program starts, has type int -> int; write `fun main () = ...`, or \
+       `fun main ((), inbox) = ...` for a process that receives messages";
     refused "two classes of one entry" "[[process]]\n[[process]]\nstack_bytes = 64\n" unit_main
       "p.toml:2:1: [[process]] has no key name, so its name is main, the last word of its entry, as \
        is that of a class before it: add name = \"NAME\", and entry = \"FUNCTION\" where it starts \
@@ -382,6 +382,106 @@ let stacks =
     warnings "a stated stack without a bound" ~stated:36 "fun f 0 = 0 | f n = n + f (n - 1)\nfun main () = f 40" [];
   ]
 
+(* ---- An entry that takes its argument and no mailbox ---- *)
+
+let argument_alone =
+  let same name file alone pair =
+    Alcotest.test_case name `Quick (fun () ->
+        Alcotest.(check bool) "one image" true (String.equal (image file alone) (image file pair)))
+  in
+  let blinks entry again =
+    Printf.sprintf
+      "fun main %s =\n\
+      \  (Pin.set (led, true); Process.sleep (Time.fromMilliseconds 1); main %s)" entry again
+  in
+  let two_classes = "[[process]]\nentry = \"tell\"\n[[process]]\nentry = \"main\"\n" in
+  let sealed domain parameter =
+    Printf.sprintf
+      "structure S :> sig type t val main : %s -> unit end = struct\n\
+       type t = {led : Pin.output} fun main %s = Pin.set (led, true) end"
+      domain parameter
+  in
+  let devices_forms name =
+    Printf.sprintf
+      "write `fun %s {led : Pin.output} = ...`, or `fun %s ({led : Pin.output}, inbox) = ...` for a \
+       process that receives messages; name each device as the project file does under \
+       [devices], and give its type"
+      name name
+  in
+  let beside_units listener ring =
+    Alcotest.test_case ("beside a class that sends (), " ^ listener) `Quick (fun () ->
+        let listing =
+          tables (devices ^ "[[process]]\nname = \"tell\"\nentry = \"tell\"\n[[process]]\nentry = \"main\"\n")
+            ("fun tell ((), inbox) = (ignore (Process.send (Process.self inbox, ())); Process.receive inbox)\n"
+            ^ listener ^ " = Pin.set (led, true)")
+        in
+        let has_ring line = String.starts_with ~prefix:"mailbox_bytes" line in
+        let rings = List.filter has_ring (String.split_on_char '\n' listing) in
+        Alcotest.(check int) "the classes with a ring" ring (List.length rings))
+  in
+  [
+    same "nothing" "" unit_main "fun main ((), _) = ()";
+    same "a record of devices" devices "fun main {led : Pin.output} = Pin.set (led, true)"
+      "fun main ({led : Pin.output}, _) = Pin.set (led, true)";
+    same "a record behind a seal" "[[process]]\nentry = \"S.main\"\n[devices]\nled = \"D7\"\n"
+      (sealed "t" "{led}") (sealed "t * unit Process.mailbox" "({led}, _)");
+    same "an entry that calls itself" devices (blinks "{led : Pin.output}" "{led = led}")
+      (blinks "({led : Pin.output}, inbox)" "({led = led}, inbox)");
+    beside_units "fun main {led : Pin.output}" 1;
+    beside_units "fun main ({led : Pin.output}, _)" 2;
+    refused "a mailbox stated for it" ("[[process]]\nmailbox_bytes = 64\n" ^ devices)
+      "fun main {led : Pin.output} = Pin.set (led, true)"
+      "p.toml:2:1: [[process]] mailbox_bytes: the entry of the class takes no mailbox";
+    refused "its service" (devices ^ two_classes)
+      "fun tell () = ignore (Service.send (Services.main, 1))\n\
+       fun main {led : Pin.output} = Pin.set (led, true)"
+      "p.sml:2:5: process class main: its entry main takes no mailbox, and `Services.main` at \
+       p.sml:1:37 is for sending it messages; write `fun main ({led : Pin.output}, inbox) = \
+       ...`, and receive messages of type int from inbox";
+    refused "other messages than a use of its service" (devices ^ two_classes)
+      "fun tell () = ignore (Service.send (Services.main, 1))\n\
+       fun main ({led : Pin.output}, _ : bool Process.mailbox) = Pin.set (led, true)"
+      "p.sml:2:5: process class main: its entry main has type {led : Pin.output} * bool mailbox -> \
+       unit; expected {led : Pin.output} * int mailbox -> unit, since `Services.main` has the \
+       messages of this type at p.sml:1:37";
+    refused "a device outside a record" devices "fun main led = Pin.set (led, true)"
+      ("p.sml:1:5: main, where the program starts, has type Pin.output -> unit; " ^ devices_forms "main");
+    refused "a line that no entry takes" devices "fun main (n : int) = ()"
+      ("p.sml:1:5: main, where the program starts, has type int -> unit; " ^ devices_forms "main");
+    refused "a line that the entry of another class takes"
+      (devices ^ two_classes)
+      "fun tell (n : int) = ()\nfun main {led : Pin.output} = Pin.set (led, true)"
+      "p.sml:1:5: process class tell: its entry tell has type int -> unit; write `fun tell () = \
+       ...`, or `fun tell ((), inbox) = ...` for a process that receives messages";
+    all_refused "a line that the refused entry of another class takes"
+      (devices ^ two_classes)
+      "fun tell (n : int) = ()\nfun main {led} = ()\n"
+      [ "p.sml:1:5: process class tell: its entry tell has type int -> unit; write `fun tell () = \
+        ...`, or `fun tell ((), inbox) = ...` for a process that receives messages";
+        "p.sml:2:5: process class main: its entry main takes led, and nothing says what kind of device \
+        it is; " ^ devices_forms "main" ];
+    refused "a field of no known type, and no line for it" "" "fun main {led} = ()"
+      ("p.sml:1:5: main, where the program starts, takes led, and nothing says what kind of device it \
+        is; " ^ devices_forms "main");
+    refused "an argument of another type than the class's, and its service" two_classes
+      "fun tell () = ignore (Service.send (Services.main, 1))\n\
+       fun main (n : int, inbox : int Process.mailbox) = ()"
+      "p.sml:2:5: process class main: its entry main has type int * int mailbox -> unit; write `fun \
+       main () = ...`, or `fun main ((), inbox) = ...` for a process that receives messages";
+    refused "a pair for a service without a mailbox" two_classes
+      "fun tell () = ignore (Service.send (Services.main, (1, true)))\nfun main () = ()"
+      "p.sml:2:5: process class main: its entry main takes no mailbox, and `Services.main` at \
+       p.sml:1:37 is for sending it messages; write `fun main ((), inbox) = ...`, and receive \
+       messages of type int * bool from inbox";
+    refused "a result beside devices" devices "fun main {led : Pin.output} = 7"
+      "p.sml:1:5: main, where the program starts, returns a value of type int, which nothing takes; \
+       end it with (), as in `(...; ())`";
+    refused "spawned" (devices ^ "[[process]]\nstart = 0\nslots = 2\n")
+      "fun main {led : Pin.output} = Pin.set (led, true)"
+      "process class main: its entry main takes devices, which one process holds at a time, so the \
+       class states start = 1 and slots = 1";
+  ]
+
 (* A build with no project file, against one with an empty file. *)
 let no_file =
   let compiled text = Driver.program Driver.chosen ~path:"p.sml" text in
@@ -407,10 +507,8 @@ let no_file =
        write a project file with [[process]] and under it entry = \"NAME\", the function that the \
        process starts at";
     refused "a main of another type" "fun main (n : int) = n"
-      "p.sml:1:5: process class main: its entry main has type int -> int; expected unit * t mailbox \
-       -> unit, where t is the type of the process's messages, or with a record of the devices of \
-       the process in the place of unit, each field of the type of a kind of device, such as \
-       Pin.output; the build has no project file, so the entry is main";
+      "p.sml:1:5: main, where the program starts, has type int -> int; write `fun main () = ...`, or \
+       `fun main ((), inbox) = ...` for a process that receives messages";
     refused "a device" ticks
       "the entry of the class main takes a device led, and the build has no project file: write a \
        project file with [devices] and under it led = \"NAME\", where NAME is the name that the \
@@ -461,5 +559,5 @@ let queues =
   ]
 
 let () =
-  Alcotest.run "left_out" [ ("written", written); ("queues", queues); ("listing", listing); ("shares", shares); ("refusals", refusals); ("no project file", no_file);
+  Alcotest.run "left_out" [ ("argument alone", argument_alone); ("written", written); ("queues", queues); ("listing", listing); ("shares", shares); ("refusals", refusals); ("no project file", no_file);
       ("stacks", stacks) ]

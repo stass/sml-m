@@ -759,8 +759,8 @@ let entry_text entry_name = function
         entry_name
   | Entry_other_type ->
       Printf.sprintf
-        "the entry %s does not have a type unit -> t, or unit * t \
-         Process.mailbox -> unit"
+        "the entry %s has neither the type of a process's entry nor a type unit \
+         -> t"
         entry_name
 
 let with_path text = function
@@ -2393,8 +2393,8 @@ let note_class state position { entry; spawned } instance =
       (Value_var.span entry.var)
   in
   (match entry.form with
-  | Unit_function | Other_type -> ()
-  | Process { message; devices = _; argument = _ } | Spawned_process { message; argument = _ } ->
+  | Process { message = None; _ } | Unit_function | Other_type -> ()
+  | Process { message = Some message; _ } | Spawned_process { message; argument = _ } ->
       note message (Mailbox { entry = position }));
   if spawned then note (Process_entry.argument entry) (Argument { entry = position })
 

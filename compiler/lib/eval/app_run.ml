@@ -42,8 +42,8 @@ type t = {
 
 let messages_of { name; entry; _ } =
   match entry.form with
-  | Process { message; devices = _; argument = _ } | Spawned_process { message; argument = _ } ->
-      Some message
+  | Process { message; devices = _; argument = _ } -> message
+  | Spawned_process { message; argument = _ } -> Some message
   | Unit_function -> None
   | Other_type -> invalid_arg ("App_run.app: no process starts at the entry of class " ^ name)
 

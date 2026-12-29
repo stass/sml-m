@@ -1,15 +1,19 @@
-item(id: :interim_unit_entry, title: "A unit function is an entry beside the one that takes a mailbox", severity: :medium) {
+item(id: :interim_unit_entry, title: "A unit function that returns a value is an entry too", severity: :medium) {
   tag(name: :stopgap).
   body(text: """
     Design 8, "Monomorphization": the roots of monomorphization are the app's entry
     functions, looked up by qualified name in the environment the closed program leaves, the
     lookup the manifest's entry of a process class gets (design 12, plan M8.3b). An entry has
-    the type of design 12, a unit and a mailbox to unit, or `unit -> t` (Process_entry). The
-    second stays, also for a class of a manifest, because three harnesses read t back as the
-    words the entry frame returns, which is their check of a result: the differential one of
-    M4.8, compiler/test/end_to_end/apps.rb and the board suites (runtime/ports/arm-m/app_images.rb).
+    a type of design 12, or `unit -> t` of another t than unit (Process_entry.Unit_function).
+    The second stays, for a unit alone and never for a record of devices, also for a class of
+    a manifest, because three harnesses read t back as the words the entry frame returns,
+    which is their check of a result: the differential one of M4.8,
+    compiler/test/end_to_end/apps.rb and the board suites (runtime/ports/arm-m/app_images.rb).
     Such a class has no mailbox and no message type; a program that names its service is
     refused. Drop the form once those programs send their result as a message (M8.6).
+    A class with start = 0 may have an entry of a unit alone too, `fun drop () = ()`, though
+    no `Process.spawn` can name it, since a spawned entry takes the pair (design 12). To
+    refuse it is a wider refusal than today's; it goes with this form.
     A program built with no project file has the class of an empty one, whose entry `main`
     may have either type.
     """).

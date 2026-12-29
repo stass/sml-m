@@ -82,7 +82,7 @@ val program :
 
 (** What the processes of a class have in common: they start at [entry], a
     top-level binder, with a mailbox of messages of the type [messages], or with
-    none where it takes a unit alone. *)
+    none where it takes its argument alone. *)
 type start = {
   app : int;  (** the number of its app, 0 to 65,535 *)
   codec : Message_codec.t;

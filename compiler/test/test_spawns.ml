@@ -192,10 +192,8 @@ let refusals =
     refused "a class that starts and takes an argument" (project [ main; class_ "drop" ])
       (drop ^ "fun main ((), _) = ()")
       [ "p.sml:1:5: process class drop: its entry drop has type int * unit mailbox -> unit; \
-         expected unit * t mailbox -> unit, where t is the type of the process's messages, \
-         or with a record of the devices of the process in the place of unit, each field of \
-         the type of a kind of device, such as Pin.output; an argument of another type is \
-         for a process that the program starts, whose class states start = 0 and its slots" ];
+         write `fun drop () = ...`, or `fun drop ((), inbox) = ...` for a process that receives \
+         messages" ];
     refused "two spawned classes of one function"
       (project [ main; spawned ~name:"small" "drop"; spawned ~name:"large" "drop" ])
       (drop ^ "fun main ((), _) = ignore (Process.spawn (drop, 1))")
@@ -257,11 +255,9 @@ let refusals =
          found int" ];
     refused "an argument of a free type" (project [ main; spawned "drop" ])
       "fun drop (_, _) = ()\nfun main ((), _) = ignore (Process.spawn (drop, 1))"
-      [ "p.sml:1:5: process class drop: its entry drop has the polymorphic type 'a * 'b -> \
-         unit; only the messages and the result may be of a free type, which is then unit: \
-         write the types that the argument leaves free, as in {count : int}, annotate a \
-         mailbox whose messages hold a free type, as in `mailbox : t Process.mailbox`, and \
-         return ()" ];
+      [ "p.sml:1:5: process class drop: its entry drop has type 'a * 'b -> unit, and \
+         nothing says what its argument is; write the type of the argument, as in `fun drop \
+         (argument : int, inbox) = ...`" ];
     refused "a function in the argument" (project [ main; spawned "drop" ])
       "fun drop ({f : int -> int}, _) = ignore (f 1)\nfun main ((), _) = ()"
       [ "p.sml:1:5: process class drop: the argument of its processes: a value of type {f : \
@@ -335,22 +331,18 @@ let refusals =
        structure S :> sig val fall : Key.t * unit Process.mailbox -> unit val go : unit -> unit end =\n\
        struct fun fall (_, _) = () fun go () = ignore (Process.spawn (fall, ~5 : int)) end\n\
        fun main ((), _) = S.go ()"
-      [ "p.sml:4:12: process class fall: its entry S.fall has the polymorphic type 'a * 'b \
-         -> unit; only the messages and the result may be of a free type, which is then \
-         unit: write the types that the argument leaves free, as in {count : int}, annotate \
-         a mailbox whose messages hold a free type, as in `mailbox : t Process.mailbox`, and \
-         return ()" ];
+      [ "p.sml:4:12: process class fall: its entry S.fall has type 'a * 'b -> unit, and \
+         nothing says what its argument is; write the type of the argument, as in `fun fall \
+         (argument : int, inbox) = ...`" ];
     refused "a function under two signatures of other arguments"
       (project [ main; spawned "A.fall" ])
       "structure S = struct fun fall (_, _) = () end\n\
        structure A :> sig val fall : int * unit Process.mailbox -> unit end = S\n\
        structure B :> sig val fall : string * unit Process.mailbox -> unit end = S\n\
        fun main ((), _) = ignore (Process.spawn (B.fall, \"x\"))"
-      [ "p.sml:1:26: process class fall: its entry A.fall has the polymorphic type 'a * 'b \
-         -> unit; only the messages and the result may be of a free type, which is then \
-         unit: write the types that the argument leaves free, as in {count : int}, annotate \
-         a mailbox whose messages hold a free type, as in `mailbox : t Process.mailbox`, and \
-         return ()" ];
+      [ "p.sml:1:26: process class fall: its entry A.fall has type 'a * 'b -> unit, and \
+         nothing says what its argument is; write the type of the argument, as in `fun fall \
+         (argument : int, inbox) = ...`" ];
     refused "a function under a signature of other messages than the class has"
       (project [ main; spawned "S.fall" ])
       "structure S = struct fun fall (n : int, _) = ignore n end\n\

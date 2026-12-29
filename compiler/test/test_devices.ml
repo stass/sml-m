@@ -123,9 +123,9 @@ let refusals =
       "it holds a device, which only the process that holds it uses" );
     ("two devices compared", entry "{d : Probe.device, e : Probe.device}" "if d = e then () else ()",
       "`=` does not apply to devices" );
-    ("a device of no kind", entry "{d : int Process.device}" "()", "has type {d : int device}");
-    ("a field that is no device", entry "{d : Probe.device, n : int}" "()", "expected unit * t mailbox");
-    ("a kind left open", entry "{d : 'k Process.device}" "()", "polymorphic type");
+    ("a device of no kind", entry "{d : int Process.device}" "()", "takes d of type int device, which is no kind of device");
+    ("a field that is no device", entry "{d : Probe.device, n : int}" "()", "takes n of type int, which is no kind of device; write `fun main {led : Pin.output} = ...`");
+    ("a kind left open", entry "{d : 'k Process.device}" "()", "takes d, and nothing says what kind of device it is");
     ("more devices than a process has", entry thirteen "()", "takes 13 devices, and a process has at most 12");
     ( "a callback that receives",
       with_probe "ignore (Probe.take (d, fn _ => case Process.receive self of M => 1))",

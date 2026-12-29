@@ -1,7 +1,7 @@
 type device = { field : string; kind : string }
 
 type form =
-  | Process of { argument : Types.t; devices : device list; message : Types.t }
+  | Process of { argument : Types.t; devices : device list; message : Types.t option }
   | Spawned_process of { argument : Types.t; message : Types.t }
   | Unit_function
   | Other_type
@@ -60,15 +60,19 @@ let devices_of ty =
 let form ty =
   match Types.view ty with
   | Function { domain; range } -> (
-      if is_unit domain then Unit_function
-      else
-        match Types.view domain with
-        | Tuple [ argument; mailbox ] when is_unit range -> (
-            match (devices_of argument, messages_of mailbox) with
-            | Some devices, Some message -> Process { argument; devices; message }
-            | None, Some message -> Spawned_process { argument; message }
-            | _, None -> Other_type)
-        | Tuple _ | Variable _ | Record _ | Function _ | Constructed _ -> Other_type)
+      match devices_of domain with
+      | Some devices when is_unit range ->
+          Process { argument = domain; devices; message = None }
+      | Some [] -> Unit_function
+      | Some (_ :: _) -> Other_type
+      | None -> (
+          match Types.view domain with
+          | Tuple [ argument; mailbox ] when is_unit range -> (
+              match (devices_of argument, messages_of mailbox) with
+              | Some devices, (Some _ as message) -> Process { argument; devices; message }
+              | None, Some message -> Spawned_process { argument; message }
+              | _, None -> Other_type)
+          | Tuple _ | Variable _ | Record _ | Function _ | Constructed _ -> Other_type))
   | Variable _ | Tuple _ | Record _ | Constructed _ -> Other_type
 
 let bound environment (name : Ast.long_name) =
@@ -85,14 +89,18 @@ let same_variable a b =
   | Variable a, Variable b -> Types.same_variable a b
   | (Variable _ | Constructed _ | Tuple _ | Record _ | Function _), _ -> false
 
-let rec mentions quantified ty =
+(* Whether [holds] is true of [ty] or of a type that it is made of. *)
+let rec has_part holds ty =
+  holds ty
+  ||
   match Types.view ty with
-  | Variable _ -> is_free quantified ty
-  | Constructed { args; _ } -> List.exists (mentions quantified) args
-  | Tuple components -> List.exists (mentions quantified) components
+  | Variable _ -> false
+  | Constructed { args = parts; _ } | Tuple parts -> List.exists (has_part holds) parts
   | Record fields ->
-      List.exists (fun ({ field_ty; _ } : Types.field) -> mentions quantified field_ty) fields
-  | Function { domain; range } -> mentions quantified domain || mentions quantified range
+      List.exists (fun ({ field_ty; _ } : Types.field) -> has_part holds field_ty) fields
+  | Function { domain; range } -> has_part holds domain || has_part holds range
+
+let mentions quantified ty = has_part (is_free quantified) ty
 
 (* The type of an entry's mailbox: of units, where [ty] leaves its messages, or
    all of it, free. *)
@@ -214,8 +222,8 @@ let find environment program name =
 
 let messages ty =
   match form ty with
-  | Process { message; argument = _; devices = _ } | Spawned_process { message; argument = _ } ->
-      Some message
+  | Process { message; argument = _; devices = _ } -> message
+  | Spawned_process { message; argument = _ } -> Some message
   | Unit_function | Other_type -> None
 
 let argument { form; var = _; ty = _ } =
@@ -226,5 +234,78 @@ let argument { form; var = _; ty = _ } =
   | Unit_function -> unit
   | Other_type -> invalid_arg "Process_entry.argument: no process starts at the entry"
 
-let process_type ~message =
-  Types.arrow ~domain:(Types.tuple [ unit; mailbox_of message ]) ~range:unit
+let process_type ~argument ~message =
+  Types.arrow ~domain:(Types.tuple [ argument; mailbox_of message ]) ~range:unit
+
+let is_variable ty =
+  match Types.view ty with
+  | Variable _ -> true
+  | Constructed _ | Tuple _ | Record _ | Function _ -> false
+
+let is_open = has_part is_variable
+
+(* The argument and the mailbox of a function of [domain], one that takes no
+   mailbox having its whole [domain] for an argument. *)
+let parts_of domain =
+  match Types.view domain with
+  | Tuple [ argument; mailbox ] when is_variable mailbox || Option.is_some (messages_of mailbox) ->
+      (argument, Some mailbox)
+  | Tuple _ | Variable _ | Record _ | Function _ | Constructed _ -> (domain, None)
+
+let fields ty =
+  match Types.view ty with
+  | Function { domain; range = _ } -> (
+      match Types.revealed_view (fst (parts_of domain)) with
+      | Record fields -> List.map (fun ({ label; _ } : Types.field) -> label) fields
+      | Tuple _ | Variable _ | Function _ | Constructed _ -> [])
+  | Variable _ | Tuple _ | Record _ | Constructed _ -> []
+
+let asks_for_devices ty =
+  let is_device ty =
+    match Types.view ty with
+    | Constructed { tycon; args = _ } -> Types.same_tycon tycon (Builtin Device)
+    | Variable _ | Tuple _ | Record _ | Function _ -> false
+  in
+  match Types.view ty with
+  | Function { domain; range = _ } -> fields ty <> [] || has_part is_device domain
+  | Variable _ | Tuple _ | Record _ | Constructed _ -> false
+
+type fault =
+  | Other_argument
+  | Open_argument
+  | Open_field of string
+  | No_device of { field : string; field_ty : Types.t }
+  | Returns of Types.t
+  | Open_messages
+
+(* What is wrong with an [argument] that a process is handed as it starts, if
+   anything is. *)
+let started_argument_fault argument =
+  if Option.is_some (devices_of argument) then None
+  else
+    match Types.revealed_view argument with
+    | Record fields ->
+        List.find_opt (fun field -> Option.is_none (device_of field)) fields
+        |> Option.map (fun ({ label; field_ty } : Types.field) ->
+               if is_open field_ty then Open_field label
+               else No_device { field = label; field_ty })
+    | Tuple _ | Variable _ | Function _ | Constructed _ -> Some Other_argument
+
+let fault ~spawned ty =
+  match Types.view ty with
+  | Variable _ | Tuple _ | Record _ | Constructed _ -> Other_argument
+  | Function { domain; range } -> (
+      let argument, mailbox = parts_of domain in
+      let argument_fault =
+        if not spawned then started_argument_fault argument
+        else if Option.is_none mailbox then Some Other_argument
+        else if is_open argument then Some Open_argument
+        else None
+      in
+      let is_own_result = Option.fold ~none:false ~some:(same_variable range) mailbox in
+      match (argument_fault, Types.view range) with
+      | Some fault, _ -> fault
+      | None, Function _ -> Other_argument
+      | None, Variable _ when not is_own_result -> Open_messages
+      | None, (Variable _ | Tuple _ | Record _ | Constructed _) ->
+          if is_unit range then Open_messages else Returns range)

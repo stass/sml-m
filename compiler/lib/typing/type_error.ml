@@ -102,7 +102,15 @@ type problem =
   | Entry_messages of {
       class_name : string;
       entry : Ast.long_name;
+      argument : Types.t;
       found : Types.t;
+      expected : Types.t;
+      fixed_at : Span.t;
+    }
+  | Entry_without_mailbox of {
+      class_name : string;
+      entry : Ast.long_name;
+      devices : Process_entry.device list;
       expected : Types.t;
       fixed_at : Span.t;
     }
@@ -324,6 +332,13 @@ let one_type t =
   match Types.describe [ t ] with
   | [ described ] -> described
   | _ -> Internal_error.unlocated "describe answered the wrong count"
+
+(* What an entry with [devices] takes beside its mailbox, as a program writes it. *)
+let devices_text = function
+  | [] -> "()"
+  | _ :: _ as devices ->
+      let field ({ field; kind } : Process_entry.device) = field ^ " : " ^ kind in
+      Printf.sprintf "{%s}" (String.concat ", " (List.map field devices))
 
 (* What follows "does not apply to" for [=] on a type it refuses. *)
 let refused_text : Equality.refused -> string = function
@@ -736,12 +751,21 @@ let problem_text ~line_to_add ~here = function
          declaration, nor by the class's entry %s before it; an annotation is needed, as in `(Services.%s : t \
          Service.service)`"
         class_name (Process_entry.spelled entry) class_name
-  | Entry_messages { class_name; entry; found; expected; fixed_at } ->
-      let found, expected = two_types found (Process_entry.process_type ~message:expected) in
+  | Entry_messages { class_name; entry; argument; found; expected; fixed_at } ->
+      let found, expected =
+        two_types found (Process_entry.process_type ~argument ~message:expected)
+      in
       Printf.sprintf
         "process class %s: its entry %s has type %s; expected %s, since \
          `Services.%s` has the messages of this type at %s"
         class_name (Process_entry.spelled entry) found expected class_name (Span.describe fixed_at)
+  | Entry_without_mailbox { class_name; entry; devices; expected; fixed_at } ->
+      Printf.sprintf
+        "process class %s: its entry %s takes no mailbox, and `Services.%s` at %s is for \
+         sending it messages; write `fun %s (%s, inbox) = ...`, and receive messages of type %s \
+         from inbox"
+        class_name (Process_entry.spelled entry) class_name (Span.describe fixed_at) entry.name
+        (devices_text devices) (one_type expected)
   | Services_declared ->
       "the name Services is taken: it is kept for the structure that holds the \
        service of each process class of the app; give this structure another name"

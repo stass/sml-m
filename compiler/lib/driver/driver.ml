@@ -170,7 +170,7 @@ let placed judge =
 
 (* Why the entry that [stated] names, or that its table leaves out, is no entry
    of a process class, if so. *)
-let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_class) =
+let entry_refusal ~libraries ~untaken_line (closed : Infer.closed) (stated : Manifest.process_class) =
   let described text =
     Printf.sprintf "process class %s: its entry %s %s" stated.name
       (Process_entry.spelled stated.entry) text
@@ -183,7 +183,6 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
         |> Option.fold ~none:"" ~some:(( ^ ) "; ")
     | _ :: _ | [] -> ""
   in
-  let without = Toml_table.without stated.table "entry" ^ ", so the entry is main" in
   let absent ~found ~where_stated =
     if is_stated then Some (without_place (described where_stated))
     else
@@ -196,14 +195,16 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
       | Ok no_text -> no_text
       | Error text -> Some (without_place text)
   in
-  let refused (var : Value_var.t) ty text =
-    let shown =
-      match Types.describe [ ty ] with
-      | [ shown ] -> shown
-      | _ -> Internal_error.unlocated "describe answered the wrong count"
+  let refused (var : Value_var.t) ty =
+    let handed : Entry_refusal.handed =
+      if stated.start = 0 then By_a_spawn
+      else if untaken_line || Process_entry.asks_for_devices ty then Devices
+      else Nothing
     in
-    let text = described (Printf.sprintf text shown) in
-    Some (refused_at (Value_var.span var) (if is_stated then text else text ^ "; " ^ without))
+    let text = Entry_refusal.text ~handed ~name:stated.entry.name ty in
+    Some
+      (refused_at (Value_var.span var)
+         (if is_stated then described text else "main, where the program starts, " ^ text))
   in
   let found = Process_entry.find closed.environment closed.typed stated.entry in
   match (if stated.start = 0 then Spawns.entry closed found else found) with
@@ -224,31 +225,8 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
       else None
   | Ok { form = Process { devices = []; message = _; argument = _ } | Unit_function; _ } -> None
   | Ok { form = Spawned_process _; _ } when stated.start = 0 -> None
-  | Ok { form = (Spawned_process _ | Other_type) as form; var; ty } ->
-      let expected : (string -> string, unit, string) format =
-        "has type %s; expected unit * t mailbox -> unit, where t is the type of the \
-         process's messages, or with a record of the devices of the process in the \
-         place of unit, each field of the type of a kind of device, such as Pin.output"
-      in
+  | Ok { form = Spawned_process _ | Other_type; var; ty } | Error (Polymorphic { var; ty }) ->
       refused var ty
-        (match form with
-        | Spawned_process _ ->
-            expected
-            ^^ "; an argument of another type is for a process that the program starts, whose \
-                class states start = 0 and its slots"
-        | Process _ | Unit_function | Other_type -> expected)
-  | Error (Polymorphic { var; ty }) when stated.start = 0 ->
-      refused var ty
-        "has the polymorphic type %s; only the messages and the result may be of a free \
-         type, which is then unit: write the types that the argument leaves free, as in \
-         {count : int}, annotate a mailbox whose messages hold a free type, as in \
-         `mailbox : t Process.mailbox`, and return ()"
-  | Error (Polymorphic { var; ty }) ->
-      refused var ty
-        "has the polymorphic type %s; only the messages and the result may be of a free \
-         type, which is then unit: write the type of the first parameter, () or a record \
-         of devices such as {led : Pin.output}, annotate a mailbox whose messages hold a \
-         free type, as in `mailbox : t Process.mailbox`, and return ()"
   | Error Unbound -> absent ~where_stated:("names no value" ^ how_to_see_it) ~found:"the program has no function main"
   | Error Not_function ->
       let where_stated = "is not a function that a top-level fun declares" in
@@ -258,6 +236,18 @@ let entry_refusal ~libraries (closed : Infer.closed) (stated : Manifest.process_
    through these classes in the manifest's order. *)
 let service_of (stated : Manifest.process_class) : Infer.service option =
   if stated.start = 1 then Some { class_name = stated.name; entry = stated.entry } else None
+
+(* Whether the project file has a line for a device that no process which starts with
+   the app asks for, by a field of its entry, be that an entry or refused. *)
+let has_untaken_line (closed : Infer.closed) (manifest : Manifest.t) =
+  let asked_for (stated : Manifest.process_class) =
+    match Process_entry.find closed.environment closed.typed stated.entry with
+    | (Ok { ty; _ } | Error (Polymorphic { ty; _ })) when stated.start > 0 ->
+        Process_entry.fields ty
+    | Ok _ | Error (Polymorphic _ | Unbound | Not_function) -> []
+  in
+  let asked_for = List.concat_map asked_for manifest.classes in
+  List.exists (fun field -> not (List.mem field asked_for)) (Device_table.fields manifest.devices)
 
 let typed_app ~kinds ~libraries (manifest : Manifest.t) program =
   if not (Libraries.is_of libraries manifest.libraries) then
@@ -276,7 +266,9 @@ let typed_app ~kinds ~libraries (manifest : Manifest.t) program =
   in
   match
     List.map without_place (Spawns.refusals manifest closed)
-    @ List.filter_map (entry_refusal ~libraries closed) classes with
+    @ List.filter_map
+        (entry_refusal ~libraries ~untaken_line:(has_untaken_line closed manifest) closed)
+        classes with
   | [] -> closed
   | refusals -> refuse_each refusals
 

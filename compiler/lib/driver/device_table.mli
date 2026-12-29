@@ -25,6 +25,9 @@ val of_top : Toml_table.t -> t
     states it. *)
 val line : t -> string -> int option
 
+(** The fields that the table has a line for, in the file's order. *)
+val fields : t -> string list
+
 (** Whether the file states a line for the device of that field. *)
 val states : t -> string -> bool
 

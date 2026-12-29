@@ -54,7 +54,7 @@ let describe_error error =
   | Kind_not_handed call ->
       Printf.sprintf
         "%s can never run: no process class of the app is handed a device of the kind \
-         %s, which an entry takes in a record, as in fun main ({device : %s}, self) = ..."
+         %s, which an entry takes in a record, as in fun main {device : %s} = ..."
         (Device_kind.spelled call) call.kind call.kind
   | Function_constant ->
       "this top-level value holds a function that 0.1 cannot write as a \

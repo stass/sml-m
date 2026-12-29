@@ -3,9 +3,11 @@
     of a process class takes the process's argument and its mailbox, and returns
     unit.  The argument is a unit where the process starts with the app, or the
     record of its devices, and whatever [Process.spawn] hands it elsewhere; the
-    messages of the mailbox give the class its message type.  Where the program
-    leaves the type of the messages or of the result free, it is unit.  A program
-    compiled without process classes starts at a function of a unit. *)
+    messages of the mailbox give the class its message type.  An entry whose
+    process starts with the app may take the argument alone, and its class has no
+    mailbox.  Where the program leaves the type of the messages or of the result
+    free, it is unit.  A program compiled without process classes starts at a
+    function of a unit. *)
 
 (** A device that the process is handed: the field that has it, and the name of
     its kind with its structure's. *)
@@ -17,14 +19,15 @@ val kind_of : Types.t -> string option
 
 (** What an entry's type makes of it. *)
 type form =
-  | Process of { argument : Types.t; devices : device list; message : Types.t }
+  | Process of { argument : Types.t; devices : device list; message : Types.t option }
       (** [argument * message Process.mailbox -> unit], both types as the
-          program writes them outside the entry's structure, their seals kept:
-          [argument] is a unit, or the record of the [devices] *)
+          program writes them outside the entry's structure, their seals kept,
+          or [argument -> unit] without a [message]: [argument] is a unit, or the
+          record of the [devices] *)
   | Spawned_process of { argument : Types.t; message : Types.t }
       (** the same with an [argument] of another type, which only a program
           hands a process, by starting it *)
-  | Unit_function  (** [unit -> t] *)
+  | Unit_function  (** [unit -> t] of another [t] than unit *)
   | Other_type
 
 type t = {
@@ -85,10 +88,39 @@ val path : Env.t -> Value_var.t -> Ast.long_name option
 val find : Env.t -> Typed_tree.program -> Ast.long_name -> (t, refusal) result
 
 (** [argument entry], of an entry whose form is not [Other_type], is the type of
-    what a process at it is handed beside its mailbox, a unit where it takes no
-    mailbox. *)
+    what a process at it is handed beside its mailbox, if it has one. *)
 val argument : t -> Types.t
 
-(** [process_type ~message] is the type of a class's entry whose mailbox
-    has messages of the type [message]. *)
-val process_type : message:Types.t -> Types.t
+(** [process_type ~argument ~message] is the type of a class's entry that takes
+    [argument] and a mailbox of messages of the type [message]. *)
+val process_type : argument:Types.t -> message:Types.t -> Types.t
+
+(** The type [unit], the argument of a process that is handed nothing. *)
+val unit : Types.t
+
+(** {1 What is wrong with a function that is no entry} *)
+
+(** The fields of the record that a function of the type takes, beside a mailbox or
+    alone; none where it takes no record. *)
+val fields : Types.t -> string list
+
+(** Whether a function of the type is written for a process with devices: it takes
+    a record, or a device in another place. *)
+val asks_for_devices : Types.t -> bool
+
+type fault =
+  | Other_argument  (** what it takes is none of what an entry of its class takes *)
+  | Open_argument  (** the type of a spawned process's argument is left free *)
+  | Open_field of string
+      (** the type of the field of this name of its record is left free in a part *)
+  | No_device of { field : string; field_ty : Types.t }
+      (** a field of its record is of the type [field_ty], which is no device *)
+  | Returns of Types.t  (** it returns this and not unit *)
+  | Open_messages
+      (** the type of its mailbox's messages is free in a part, or its result's *)
+
+(** [fault ~spawned ty] is the first thing to change in a function of the type
+    [ty], which [find] refused or whose [form] its class does not have, to make it
+    an entry: of a class whose processes a program spawns where [spawned], and
+    otherwise of one whose processes start with the app. *)
+val fault : spawned:bool -> Types.t -> fault

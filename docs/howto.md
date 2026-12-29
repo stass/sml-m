@@ -1650,7 +1650,10 @@ each test's comment names its seed).
   forwarders, descriptors over two builds).
 * **Entries of process classes, services** (M8.3e): `Process_entry` (lib/typing)
   = the one lookup + shape check of an entry (`find`: `Infer.app` settles by it,
-  `Mono.program` roots by it, `Driver.entry_refusal` writes a class's refusal);
+  `Mono.program` roots by it, `Driver.entry_refusal` writes a class's refusal: what
+  is wrong = `Process_entry.fault`, what to write, by the forms of the class =
+  `driver/entry_refusal.ml`); a started class's entry may take its argument alone =
+  `Process {message = None}`, no mailbox;
   free messages / result -> unit there (`settled`), so `t.ty` is closed and a
   root is a use of the entry at it (`Mono.root_key`); free elsewhere = refused;
   `Infer.app ~services` = a program that reads `Services.NAME`: one awaited
@@ -1817,7 +1820,7 @@ each test's comment names its seed).
   declares `structure NAME` over the made one of that name + a program has only
   that. `Infer.basis` holds such kinds, `own_kinds`; `~kinds` = the build's, whose own
   ones add nothing. `Process_entry.form` = the devices of an
-  entry, `Mono.needs` = the image's needs; `Core_ir.Device_call` -> `DEVICE`.
+  entry, with a mailbox or alone, `Mono.needs` = the image's needs; `Core_ir.Device_call` -> `DEVICE`.
   Runners' devices: `runtime/test/runner_devices.c`, kinds of tests
   `App_fixture.kinds` (a changed declaration = new identification bytes there). Bluetooth's =
   `runtime/test/runner_bluetooth.{h,c}`: the image's requests bind them (settings too), over the
