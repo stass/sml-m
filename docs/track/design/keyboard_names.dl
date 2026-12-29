@@ -1,0 +1,27 @@
+item(id: :keyboard_names, title: "The names and the first program of the library keyboard wait for the rule of a part that the project file names", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    The owner found the first program of the guide of screens, of the same form as this
+    library's, hard to understand (28 December 2026): case with Ok and Err, a second name for one
+    thing, and an unused argument. A part is to be named in the project file and then simply
+    used. Once a design states that rule for every part, the page and examples/keyboard are
+    rewritten to it, and the names below are asked of the owner in that form.
+    Design 41, "The keyboard"; the page docs/language/keyboard.md. What a person writes:
+
+    libraries = ["keyboard"]
+    keys = { at = "INTERNAL", address = 0x55 }
+      case Keyboard.read keyboard of
+        Ok (SOME #"\r") => ...
+      | Ok (SOME key) => ... String.str key ...
+      | Ok NONE => ...
+      | Err error => Log.line (Keyboard.explain error)
+
+    explain, NoAnswer, Bus and Unexpected are the words of the library screen as well; what the
+    owner took on 28 December 2026 (screen_names) did not list them.
+    A key as a character: it joins to a text as it is, a program matches it as any other, and
+    the page has a table for the two keys that print nothing. The other way is a type of the
+    library's own, Key of char, Enter and Delete, which reads better at those two and costs a
+    wrapper at every letter; a keyboard also sends a character for one pair of keys that has no
+    name on it.
+  """).
+}

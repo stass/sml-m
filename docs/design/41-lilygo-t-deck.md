@@ -127,14 +127,19 @@ A second processor, an ESP32-C3 with a flash of its own, scans a matrix of five 
 
 A character is the keyboard's own choice: the key's letter, in capitals with a shift key, its symbol with the symbol key, 0x0D for Enter, 0x08 for the key that deletes, 0x0C for one pair of keys, and a space.
 
-**It loses keys, and no library mends that.** The keyboard has one place for a character: of two keys that one round of its scan finds it keeps the later, and a key that comes before the last was read replaces it. A round takes at least 35 ms, and a program's turn and the bus add their own delays.
+**It loses keys, and no library mends that.** The keyboard has one place for a character: of two keys that one round of its scan finds it keeps the later, a space with a shift key held is the zero that says no key, and a key that comes before the last was read replaces it. A round takes at least 35 ms, and a program's turn and the bus add their own delays.
 
 **It needs time after it gets supply.** Its firmware reads its keys for half a second at its start, and the maker's own program waits that long before it first asks [H96, `Keyboard_ESP32C3.ino:318`; `examples/Keyboard_T_Deck_Master/Keyboard_T_Deck_Master.ino:57-58`].
 
 **The library is `keyboard`**, with no C, on the vocabulary of section 37:
 
-- `Keyboard.start keys` writes the command for characters, which sets the mode and whose acknowledgment is the keyboard's answer, since an exchange of no bytes is no exchange (section 13). It repeats the write for about a second before it says that nothing answers.
-- `Keyboard.read keyboard` asks once and answers `NONE`, a character, or the bus's failure.
+- `Keyboard.start : I2c.device -> (keyboard, error) result` writes the command for characters, which sets the mode and whose acknowledgment is the keyboard's answer, since an exchange of no bytes is no exchange (section 13). `Ok`: the keyboard has acknowledged it. It repeats a write that failed, 20 ms later, until two seconds have passed, since a keyboard that is starting is silent or holds the bus; a bus that never lets go holds it longer (section 37). How long a keyboard takes to answer after a cold start is not measured (tracker `tdeck_first_run`). `Err NoAnswer`: at the last write the keyboard did not acknowledge. `Err Bus`: the bus failed, or did not end the exchange in its time.
+- `Keyboard.read : keyboard -> (char option, error) result` asks once. `Ok (SOME key)`: the character that the keyboard held, which it holds no longer. `Ok NONE`: it held none, or a byte above 127, which no text takes. Such a byte is a press and no failure: for a capital the maker's source takes 32 from the key's character without asking whether it has one, so a shift key with the microphone's key gives 0xE0 [H96, `Keyboard_ESP32C3.ino:527-555`]. `Err Unexpected`: the reply was not one byte. The other errors are `start`'s. With `Bus` a key can be lost. After each the keyboard is started again.
+- `Keyboard.explain : error -> string` says what a person can do about a failure, as `Screen.explain` does (section 44).
+
+The errors are `Registers.error`, section 37's for a part on an I2C bus. A key that was typed before `start` is the first that `read` gives. The byte 0x04 is the only one that the library sends, so none of its writes begins with 0x20 to 0x23 ("Security").
+
+**A program gets a key by asking, and no function waits for one.** Such a wait would end when a person types, which no driver bounds (section 37).
 
 A program asks every 20 ms, which is faster than the scan, and gets what the keyboard still holds. What that loses at the pace of typing is counted on the board and stated on the board's page. A process that asks for a program and sends each key as a message (section 37) is written when an example has other work beside reading keys.
 
@@ -179,32 +184,9 @@ The first way needs no hopping, and its profile is one channel in the middle of 
 
 ## Two programs
 
-The names are this section's proposal, and each library's row settles its signatures against section 37's vocabulary.
+**What is typed appears on the computer**, a line at each Enter, of at most eighty characters: [`examples/keyboard`](../../examples/keyboard/keyboard.sml). The key that deletes takes the last character of the line away.
 
-**What is typed appears on the computer**, a line at each Enter, of at most eighty characters.
-
-```toml
-libraries = ["keyboard"]
-
-[devices]
-keys = { at = "INTERNAL", address = 0x55 }
-```
-
-```sml
-(* Says each line that is typed on the board's keyboard, at its Enter key. *)
-fun run (keyboard, line) =
-  case Keyboard.read keyboard of
-    Ok (SOME #"\r") => (Log.line line; run (keyboard, ""))
-  | Ok (SOME key) =>
-      run (keyboard, if String.size line < 80 then line ^ String.str key else line)
-  | Ok NONE => (Process.sleep (Time.fromMilliseconds 20); run (keyboard, line))
-  | Err _ => Log.line "the keyboard stopped answering"
-
-fun main ({keys : I2c.device}, _) =
-  case Keyboard.start keys of
-    Ok keyboard => run (keyboard, "")
-  | Err _ => Log.line "no keyboard answers"
-```
+The names of the other program are this section's proposal, and its library's row settles its signatures against section 37's vocabulary.
 
 **The board says every packet that it hears.** The read of the pin at each message is what asks for the next one, and a packet becomes a string only where its bytes are text.
 
@@ -286,7 +268,7 @@ Nothing here adds a context to section 33's. The radio's interrupt reaches a pro
 
 | Failure | What happens | What the program or the person sees |
 |---|---|---|
-| The keyboard has not started yet, or none answers at 0x55 | `Keyboard.start` repeats its write for about a second, then answers that nothing does | Nothing, or the program's own line; on a Pro, the installation's page |
+| The keyboard has not started yet, or none answers at 0x55 | `Keyboard.start` repeats its write for two seconds, then answers that nothing does | What `Keyboard.explain` says, where the program logs it; on a Pro, the installation's page |
 | A key comes while the last one is unread, or two in one round of the scan | The keyboard keeps one | A key is missing |
 | The board has no radio, or the radio does not lower its busy line | `Lora.start` or the call answers that the radio does not respond | The program's own line |
 | A card is in the socket | It may answer into the radio's exchanges | `Lora.start` or a read fails; the page says to take the card out |
@@ -309,7 +291,7 @@ Section 33's holds: whoever may open the serial port has the whole chip.
 Each passing case is paired with a seeded fault that proves the code under test ran. The rows of "Invariants" name theirs; these are the cases that no row has.
 
 - **The table**, on a host: each entry against the pad of the maker's table of pins; the pulls that each input admits; the firmware's pads refused to every request. Seed: the trackball's press admitted as an output.
-- **The keyboard**, on a host: the example's image over the fake. Keys typed at the scripted part appear as the line at Enter; a line of more than eighty keys stays at eighty; a part that answers after 600 ms is found, and one that never answers is reported once, after the bound; two keys in one round of the scripted scan arrive as one. Seeds: a read that takes zero for a character; a `start` that writes once.
+- **The keyboard**, on a host: the example's image over the fake. Keys typed at the scripted part appear as the line at Enter; a line of more than eighty keys stays at eighty; a part that answers after 600 ms is found, and one that never answers is reported once, after the bound; two keys in one round of the scripted scan arrive as one. The library's functions meet each failure of the bus over the runners' part. Seeds: a read that takes zero for a character; a `start` that writes once.
 - **The radio**, on a host: `start` against a scripted radio that is absent, one that never lowers its busy line, and one that answers; two packets that arrive a while apart, each said; a packet whose bytes are no text, said as such; a packet longer than the room, read in two exchanges at the right offsets. Seeds: the example without its read of the pin, which says the first packet alone; the busy line not awaited; the second exchange at offset zero.
 - **The region**: the channel's frequency and width that `start` gives the scripted radio, against figures that the test states from the rule's text and does not read from the library. Seed: a channel whose edge lies outside the band.
 - **On the board alone**, since Espressif's emulator has no model of this board (section 33), each as a case of tracker `tdeck_first_run`: the model and its modules; the way into the loader by hand; the supply, pad 10, pad 46 and the selects from switch-on to the start and at each kind of reset; what a reset does to each part's state; the keys lost at the pace of typing; the battery's reading against a meter; that the radio starts and hears; the parts' current.
@@ -318,7 +300,7 @@ Each passing case is paired with a seeded fault that proves the code under test 
 
 | Path | Work | Least possible | Counting test |
 |---|---|---|---|
-| A key read | One exchange of one byte on I2C, and one sleep where it finds nothing | The same; an interrupt line would spare the exchanges that find nothing, and the keyboard's firmware drives none | The exchanges of the example over the fake, for ten keys: one for each poll and none more |
+| A key read | One exchange of one byte on I2C, and one sleep where it finds nothing | The same; an interrupt line would spare the exchanges that find nothing, and the keyboard's firmware drives none | The exchanges of the example over the fake: one for each poll and none more. A look allocates nothing (the counting test of the libraries' calls) |
 | A packet heard | One read of the pin; the exchanges that ask what happened and how long the packet is; the packet in one exchange for each room; one that clears the interrupt | The same | The exchanges of a `read` over the scripted radio, for a packet of one room and of two |
 
 ## Alternatives considered

@@ -1,3 +1,5 @@
 # The converter of the T-Deck's microphones, which no program may have.
+libraries = ["keyboard"]
+
 [devices]
 keys = { at = "INTERNAL", address = 0x40 }

@@ -1,3 +1,5 @@
-# The T-Deck's keyboard, on the wires inside the board.
+# The T-Deck's own keyboard, on the wires inside the board.  Nothing is wired.
+libraries = ["keyboard"]
+
 [devices]
 keys = { at = "INTERNAL", address = 0x55 }

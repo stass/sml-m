@@ -75,8 +75,11 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     waits. It waits 100 ms, a figure chosen with room and measured by nobody;
     card: a card in the socket while the radio is used, cold and after the maker's firmware
     has addressed it. Design 41 asks for an empty socket until a design addresses the card;
-    keyboard: which firmware it has, how long after it gets supply it first answers, and the
-    keys lost at the pace of fast typing with a poll every 20 ms;
+    keyboard: which firmware it has; how long after it gets supply it first answers, since the
+    library keyboard gives up after two seconds, as the program that read the keys here did;
+    the two programs of docs/language/keyboard.md; a space and the microphone's key
+    with a shift key held, which by its source give 0 and 0xE0; and the keys lost at the pace of
+    fast typing with a poll every 20 ms;
     bus: that the controller ends an exchange as its manual says: a refused address answers
     NoAnswer, which needs a keyboard that is still starting; and a keyboard that holds the clock
     for more than 1.6 ms is waited for;

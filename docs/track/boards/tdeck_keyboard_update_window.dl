@@ -28,7 +28,8 @@ item(id: :tdeck_keyboard_update_window, title: "Only the room of an exchange kee
     below. It is a judge of what a program writes, which no entry of the I2C kind has, so
     design 13 would have to name it first.
     What a program can still do: set the keys' light and the mode, which Keyboard.start sets
-    back; and, where a key was held at the keyboard's start, send a short frame that stops
+    back (that writes one byte, 4, some fifty times a second to a keyboard that is silent or holds the bus, and
+    joined those begin no frame); and, where a key was held at the keyboard's start, send a short frame that stops
     its scan until the program ends the update or the keyboard gives it up after 30 s.
     Not known: which firmware the owner's keyboard has, and whether the binary of June 2025
     that the maker publishes takes an update at all (tdeck_first_run).

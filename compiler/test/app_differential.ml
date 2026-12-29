@@ -662,6 +662,12 @@ let a_part =
    [devices]\npart = { at = \"I2C\", address = 0x68 }\n\
    [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
 
+(* The same part as a keyboard, which answers what its register 0 holds. *)
+let a_keyboard =
+  "libraries = [\"keyboard\", \"registers\"]\n\
+   [devices]\npart = { at = \"I2C\", address = 0x68 }\n\
+   [[process]]\nentry = \"main\"\nheap_space_bytes = 4096\n"
+
 (* What the compiler built of [text] with the project file [project], and the lines
    that the counting runner prints of its image. *)
 let counted_run ~runners ~work_dir ~project options text =
@@ -770,6 +776,17 @@ let calling_a_sensor (register, value) call times =
     \  | Err _ => General.unreachable ()\n"
     call register value times
 
+(* The same of a keyboard that was started, which then answers [key] each time. *)
+let calling_a_keyboard key call times =
+  Printf.sprintf
+    "fun go (_, 0) = ()\n\
+    \  | go (keyboard, left) = (ignore (%s); go (keyboard, left - 1))\n\
+     fun main ({part : I2c.device}, _) =\n\
+    \  case Keyboard.start part of\n\
+    \    Ok keyboard => (ignore (Registers.write (part, 0w0, 0wx%X)); go (keyboard, %d))\n\
+    \  | Err _ => General.unreachable ()\n"
+    call key times
+
 (* A read is one allocation and one copy into it; a write and an advertise copy the
    caller's bytes once into the driver's room and allocate their closure in a
    region; a count does neither.  The compiler's choices change nothing of it. *)
@@ -806,6 +823,10 @@ let acceleration_costs ?(exchanges = 1) ~heap_of_the_axes () =
       { nothing with heap = heap_of_the_axes + 2; region = exchanges });
     ("(ignore (Mpu6050.acceleration sensor); kept)",
       { nothing with heap = heap_of_the_axes; region = exchanges }) ]
+
+(* A look at a keyboard allocates nothing, whether it finds a key or none. *)
+let keyboard_costs =
+  [ ("Keyboard.read keyboard", nothing) ]
 
 let builds_that_cost =
   (("as chosen", Driver.chosen) :: Off_switches.alone) @ Off_switches.also_alone @ [ Off_switches.together ]
@@ -1061,6 +1082,9 @@ let costs_that_are_stated ~runners ~work_dir =
   List.iter (accelerates (acceleration_costs ~heap_of_the_axes:2 ())) [ fate whole; fate late ];
   accelerates (acceleration_costs ~heap_of_the_axes:0 ()) (fate not_acknowledged);
   accelerates (acceleration_costs ~exchanges:2 ~heap_of_the_axes:2 ()) loses_its_power;
+  List.iter
+    (fun key -> costs_hold ~runners ~work_dir ~project:a_keyboard ~program:(calling_a_keyboard key) keyboard_costs)
+    [ 0; Char.code 'h' ];
   let counted ~project ~program call stated =
     if cost_of ~runners ~work_dir ~project ~program Driver.chosen call <> stated then
       fail "%s is not counted as it is" call

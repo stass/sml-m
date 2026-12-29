@@ -270,6 +270,9 @@ The program stays on the board and starts again whenever the board has power.
   pictures on the screen of 128 by 64 dots that many kits have, and
   [examples/screen](examples/screen/screen.sml) shows the room's temperature and humidity
   there ([how to wire it](docs/language/screens.md)).
+- **The keys of a T-Deck.** The library `keyboard` reads the board's own keyboard, and
+  [examples/keyboard](examples/keyboard/keyboard.sml) says each line that is typed
+  ([how](docs/language/keyboard.md)). Neither has run on a board yet.
 - **Where am I?** [examples/gps](examples/gps/gps.sml) lights the board's LED while a GPS
   module on a serial line knows its place: one wire, and `gps = "GP5"` in the project
   file of a Raspberry Pi Pico. It has not heard a module yet. A micro:bit V2 and the
@@ -301,6 +304,7 @@ The program stays on the board and starts again whenever the board has power.
   [measuring a distance](docs/language/distance.md),
   [measuring temperature and humidity](docs/language/climate.md),
   [text and pictures on a small screen](docs/language/screens.md),
+  [reading a keyboard](docs/language/keyboard.md),
   [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),
   [saying a line of text](docs/language/log.md), which `smlm run` shows as it comes,

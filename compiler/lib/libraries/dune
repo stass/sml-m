@@ -35,6 +35,8 @@
    %{workspace_root}/libraries/dht22/dht22.toml
    %{workspace_root}/libraries/grid/grid.sml
    %{workspace_root}/libraries/hcsr04/hcsr04.sml
+   %{workspace_root}/libraries/keyboard/keyboard.sml
+   %{workspace_root}/libraries/keyboard/keyboard.toml
    %{workspace_root}/libraries/motor/motor.sml
    %{workspace_root}/libraries/mpu6050/mpu6050.sml
    %{workspace_root}/libraries/mpu6050/mpu6050.toml

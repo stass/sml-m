@@ -5102,7 +5102,9 @@ Run from repo root.
   (Zephyr's `t_deck` drives pads by its drivers before our start), `zephyr/tdeck/{board.h,board.c,start.c}` =
   pads, table (firmware's pads = one `.firmware` unit; `INTERNAL` = the keyboard's I2C bus), start
   `smlm_zephyr_start_parts` (called by `rom_ready.c`; test + seeds `zephyr_tdeck*`). Programs over the keyboard's bus
-  w/ a played keyboard: `zephyr_tdeck_keyboard`, images `test/device_apps/tdeck/`, run by `make app-images`.
+  w/ a played keyboard (rounds of its scan, one key held): `zephyr_tdeck_keyboard`, images `test/device_apps/tdeck/` +
+  `examples/keyboard`, run by `make app-images`; library `keyboard` over the runners' part (its register 0 = the key) =
+  `device_apps/library_keyboard.sml`, seeds in `libraries.rb`, cost in `app_differential.ml`; page `docs/language/keyboard.md`.
   Trackball = 5 inputs over the port's `pins.c` + `glue/pins.c`;
   `examples/trackball` over the table + a hand on the ball = `host/test_trackball.c`, run by `make app-images`;
   its image binds the inputs in the emulator (`tdeck_trackball`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on

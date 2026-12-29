@@ -3,8 +3,8 @@
 # libraries.rb SMLMC RUNNERS LIBRARIES EXAMPLES PROGRAMS WORK
 #
 # The libraries that ship and set outputs, servo, motor and robot of LIBRARIES, and
-# those of a part on an I2C bus, registers and mpu6050, or on a line of pulses,
-# hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
+# those of a part on an I2C bus, registers, mpu6050 and keyboard, or on a line of
+# pulses, hcsr04, dht22 and dht11, built and run by the runners of RUNNERS
 # (runtime/test/app_runner.c), which print each wave that an output is given, the end
 # that it goes to, and what a part is sent:
 #
@@ -22,6 +22,9 @@
 #     to the picture's own and every outcome to what the wires did, return; and a picture that
 #     is shown is one window and the bytes of it, each once, and then one question, and a
 #     start lights the screen last;
+#   - the program of PROGRAMS that reads a keyboard, which holds each key and failure to
+#     what the part did, returns, and all that the library sends is the one byte of the
+#     command for characters, some fifty times a second at the most;
 #   - the program of PROGRAMS that measures distances returns, and each pulse of the
 #     library stands behind the pause that the part asks for;
 #   - the programs of PROGRAMS that read a sensor's answer on one wire, from replies of their
@@ -463,6 +466,33 @@ class ShippedLibraries
     end
   end
 
+  # Most faults leave an answer that the program finds wrong, or a wait without end.  The
+  # program itself writes to registers 0 and 0xF0 alone and starts a keyboard that never
+  # answers twice, for two seconds each; a look sends nothing.
+  def a_keyboard_is_read
+    source = File.join(@programs, "library_keyboard")
+    read = lambda do |acts|
+      commands = acts.sent.reject { |hex| hex == "-" || hex.start_with?("00", "f0") }
+      acts.ending == ["returned"] && commands.size.between?(100, 250) && commands.all?("04")
+    end
+    holds("a keyboard", acts_of(source, lines: SHOWN_LINES), &read)
+    { "a zero taken for a character" => ["<<0:u8>> => Ok NONE\n          | ", ""],
+      "a start that asks once" => ["if Time.reached last then Err error", "if true then Err error"],
+      "a start that asks without end" => ["if Time.reached last then Err error", "if false then Err error"],
+      "a start that asks for one second" => ["Time.fromSeconds 2)", "Time.fromSeconds 1)"],
+      "a start that asks without a pause" => ["Time.fromMilliseconds 20", "Time.fromMilliseconds 0"],
+      "a byte above every character taken for a key" => ["if key < 0wx80 then", "if true then"],
+      "a bus of no use taken for a keyboard that is not there" =>
+        ["I2c.Exchange.Unavailable => Err Bus", "I2c.Exchange.Unavailable => Err NoAnswer"],
+      "the command for the keys' light" => ["characters = 0wx04", "characters = 0wx01"],
+      "a command of two bytes" => ["<<characters:u8>>", "<<characters:u8, 0:u8>>"],
+      "a keyboard that is not there taken for a bus that failed" => ["NoAnswer => Err NoAnswer", "NoAnswer => Err Bus"],
+      "an outcome that stays" => ["ignore (I2c.answer (part, fn _ => ()))", "()"],
+      "no end yet taken for a failure" => ["Err I2c.Answer.Empty => (pause (); finish (part, take))", "Err I2c.Answer.Empty => Err Bus"] }.each do |what, change|
+      caught("#{what}, of a keyboard", acts_of(source, libraries: { "keyboard" => [change] }, lines: SHOWN_LINES), &read)
+    end
+  end
+
   # Most faults leave a distance that the program finds wrong, or a wait without end, and
   # those of the pause a pulse too soon.
   def a_distance_is_measured
@@ -731,6 +761,7 @@ checked.a_color_picture_is_its_exchanges
 checked.a_program_has_its_own_chip
 checked.a_color_screen_comes_back
 checked.an_exchange_past_the_room_ends_the_process
+checked.a_keyboard_is_read
 checked.a_distance_is_measured
 checked.an_answer_on_one_wire_is_read
 puts "libraries.rb: the libraries that set outputs or read a part hold" if checked.failures.zero?

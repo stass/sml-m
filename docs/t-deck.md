@@ -24,11 +24,9 @@ screen are not offered to programs yet. The screen stays dark; that is no fault.
 keys = { at = "INTERNAL", address = 0x55 }
 ```
 
-A program writes the byte 4 to it once, for characters, and then reads one byte at a time with
-[`I2c`](language/i2c.md): the key that was typed since the last read, or 0. It may need half a
-second or more after the board has started, so the first write is repeated until it is
-acknowledged, and it keeps one key: one that is typed before the last was read takes its place.
-An exchange there has room for 8 bytes each way.
+The library `keyboard` reads it: [a first program of a few lines](language/keyboard.md), and what the
+keyboard gives for each key. It keeps one key: one that is typed before the last was read takes its
+place. A program that uses [`I2c`](language/i2c.md) itself has room for 8 bytes each way there.
 
 ## Which T-Deck
 

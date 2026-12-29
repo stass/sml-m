@@ -624,9 +624,12 @@ app-images: image-tools
 	    source=$$program; test $$program != microphones || source=keys; \
 	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/tdeck/$$program.toml" \
 	    "runtime/test/device_apps/tdeck/$$source.sml" '$(dir $(APP_IMAGES))tdeck/'"$$program.img"; done
+	'$(abspath $(BUILD))/bin/smlmc' build examples/keyboard/keyboard.toml \
+	    examples/keyboard/keyboard.sml '$(dir $(APP_IMAGES))tdeck/keyboard.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_tdeck_keyboard
 	'$(BUILD)/runtime/plain/zephyr_tdeck_keyboard' '$(dir $(APP_IMAGES))tdeck/keys.img' \
-	    '$(dir $(APP_IMAGES))tdeck/update.img' '$(dir $(APP_IMAGES))tdeck/microphones.img'
+	    '$(dir $(APP_IMAGES))tdeck/keyboard.img' '$(dir $(APP_IMAGES))tdeck/update.img' \
+	    '$(dir $(APP_IMAGES))tdeck/microphones.img'
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word zephyr_ready_seed_no_repeat \
