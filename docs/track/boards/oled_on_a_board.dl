@@ -1,18 +1,13 @@
-item(id: :oled_on_a_board, title: "The library oled has not met a real screen", severity: :medium) {
+item(id: :oled_on_a_board, title: "What a real screen has not shown of the library oled", severity: :low) {
   body(text: """
-    It was written from the chip's sheet and held to a stand-in made from the same sheet. A quick
-    program with nearly the same settings ran on a kit's screen on a Raspberry Pi Pico WH; the
-    library's own have not. To be seen, on that screen:
-    - examples/screen shows two lines, the right way round and at the edge that the page says;
-    - Oled.start answers Ok, so the chip gives its status when it is read behind a second start and
-      without a stop, which the sheet has no picture of. It gives I2C a read mode (8.1.5) and says "No
-      status read is provided for serial mode" (10.1.21), by which it means SPI. Where it does not, start answers Unexpected
-      or NoAnswer on a screen that works, and the library has to do without the question;
-    - each character of the font can be read;
+    Seen on 28 December 2026 on a kit's screen at 0x3C and 400 kHz, on a Raspberry Pi Pico WH beside a
+    motion sensor on the same bus: Oled.start answers Ok, so the chip gives its status when it is
+    read behind a second start and without a stop; examples/screen runs; the owner read every
+    character of the font and finds them good; 142 lines of text in 3 s, 21 ms each with the sleeps,
+    where the wire alone takes 6.1 by arithmetic. To be seen still:
     - a screen whose VCC is pulled and put back is told as an error, and comes back by a start;
     - the brightness: the level of 0xDB is the sheet's 0x20 and not the 0x40 of common programs,
-      which its table does not have;
-    - how long a line takes, against 6.1 ms at 400 kHz and 24.3 at 100 by arithmetic, and the sleeps.
+      which its table does not have.
   """).
   idea(name: :status_after_a_second_start, claim: "Oled.start on the kit's screen answers Ok, and Unexpected behind a cut of its power that ends before the next text", verdict: :untested, evidence: "").
 }

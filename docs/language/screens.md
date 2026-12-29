@@ -5,7 +5,8 @@ four pins. The library `oled` writes four lines of large text on it, ten charact
 wires beside power and ground.
 
 **These boards run this:** every board with an RP2040 or an RP2350, such as the Pico and the Pico 2,
-and the micro:bit V2 at its edge. The library has not met a real screen yet.
+and the micro:bit V2 at its edge. It has run
+with a kit's screen on a Raspberry Pi Pico.
 
 The library is for screens whose chip is an **SSD1306**, which the shop's page names. A screen of
 1.3 inches looks the same and often has another chip, an SH1106. The library does not promise to
