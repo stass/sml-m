@@ -2,11 +2,26 @@ item(id: :first_mistakes_left_unsaid, title: "Slips whose text could say more to
   body(text: """
     Found by the review of the diagnostics for a newcomer's first mistakes (Type_error, Unbound,
     Clash, Parse, Syntax_help). None of these texts is wrong but the first two:
-    - Clash looks for conversions in the structures that the Basis and the kinds leave, so a program
-      with a structure `Time` or `Real` of its own is told of `Time.fromSeconds`, which its own may
-      lack. Typing's `unify` has no scope at hand to look in.
+    - The functions named after a mismatch are those of the scope before the declaration of the top
+      level, or of a structure, that holds it: after `let open M in`, where `M` has a structure
+      `Time` of its own, the text names `Time.fromSeconds`, which `M.Time` may lack.
     - `NULL` is told "did you mean `null`?", the list function, where `NONE` is meant; `null` itself
       is that function, and its type clashes somewhere else.
+    - A mismatch says "in the argument of a function" for `Log.line 5` and for `"a" ^ 5` alike. What
+      was applied is known (`Clash.applied`), so the text could name `Log.line` or `^`; about 60
+      expected texts of the tests change with it.
+    - `{led : Pin}` and `{climate : Dht11}`: "there is no type `Pin` here", and not that `Pin` is a
+      structure, nor which types it has.
+    - `fun main {led : Pin.output} = blink`, a body that is a function without its argument: only
+      the type of `main` and the forms of an entry are printed.
+    - `{led Pin.output}`: that a `:` is missing between a field and its type is not said; nor, after
+      `fun blink led` at the end of a line, that its `=` is.
+    - `led : "D7"` in the project file is told of an unexpected `:`, and not that a key and its value
+      are joined by `=`.
+    - For a datatype any function that makes it of the type found is named, so `Color.opposite` may be
+      where only `Color.create` helps; its name is not judged.
+    - `name = "blink"` at the top of the project file is told where the line of a device stands.
+    - `HIGH`, `delay` and other names of the libraries for boards in C have no text of their own.
     - At the end of the text a blank line is not shown, where the line of the open bracket would help.
     Spellings of C, Python and JavaScript that get no text of their own (Other_language), and why:
     - Two meanings: `++` and `--` count, but append and subtract lists in Erlang and Haskell; `/=`

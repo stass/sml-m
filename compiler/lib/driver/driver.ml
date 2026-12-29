@@ -227,7 +227,25 @@ let entry_refusal ~libraries ~untaken_line (closed : Infer.closed) (stated : Man
   | Ok { form = Spawned_process _; _ } when stated.start = 0 -> None
   | Ok { form = Spawned_process _ | Other_type; var; ty } | Error (Polymorphic { var; ty }) ->
       refused var ty
-  | Error Unbound -> absent ~where_stated:("names no value" ^ how_to_see_it) ~found:"the program has no function main"
+  | Error Unbound when is_stated || not (Toml_table.is_absent stated.table) ->
+      absent ~where_stated:("names no value" ^ how_to_see_it)
+        ~found:"the program has no function main"
+  | Error Unbound ->
+      let name = stated.entry.name in
+      let near = (Near_name.nearest ~name (Env.names closed.environment Values)).names in
+      let instead =
+        match near with
+        | [] -> ""
+        | _ :: _ -> ", but has " ^ Prose.joined ~last:"and" near
+      in
+      let handed : Entry_refusal.handed = if untaken_line then Devices else Nothing in
+      Some
+        (without_place
+           (Printf.sprintf
+              "the program has no function %s, where it starts%s: %s; another function is named in \
+               the project file, as entry = \"NAME\" under [[process]]"
+              name instead
+              (Entry_refusal.forms handed name)))
   | Error Not_function ->
       let where_stated = "is not a function that a top-level fun declares" in
       absent ~where_stated ~found:("main " ^ where_stated)

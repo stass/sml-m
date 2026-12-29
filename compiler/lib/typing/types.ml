@@ -2481,6 +2481,8 @@ let describe_named named types =
 
 let describe types = describe_named [] types
 
+let describe_one ty = String.concat "" (describe [ ty ])
+
 let describe_marked mark t =
   let printer =
     { buffer = Buffer.create 64; names = []; nodes_left = max_printed_nodes }

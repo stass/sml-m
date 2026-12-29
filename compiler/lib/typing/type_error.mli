@@ -7,7 +7,7 @@
 (** Where two types had to agree. *)
 type role =
   | Applied_function  (** the expression applied must be a function *)
-  | Application_argument
+  | Application_argument of Clash.applied
   | Read_ref  (** the argument of [!], a ref *)
   | Spawned_entry  (** the function that a new process starts at *)
   | Spawned_messages  (** the messages of a process that starts at a function of its own group *)

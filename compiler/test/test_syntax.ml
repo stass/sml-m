@@ -424,7 +424,8 @@ let error_cases =
       "test.sml:1:8: syntax error: the end of the text is not expected \
        here" );
     ( "val x = if a then b\nval y = 1",
-      "test.sml:2:1: syntax error: `val` is not expected here" );
+      "test.sml:2:1: syntax error: `val` is not expected here: an `else` is missing, for the `if` \
+       at 1:9 has none; where there is nothing to do, write `else ()`" );
     ("fun f = 1", "test.sml:1:7: syntax error: `=` is not expected here");
     ( "val (x, y = 1",
       "test.sml:1:11: syntax error: `=` is not expected here: a `)` is missing, for the `(` \
@@ -439,7 +440,8 @@ let error_cases =
       "test.sml:1:10: `@nosuspend` " ^ misplaced );
     ("@noheap", "test.sml:1:1: `@noheap` " ^ misplaced);
     ( "val x = if a then b @noheap fun f x = x",
-      "test.sml:1:21: syntax error: `@noheap` is not expected here" );
+      "test.sml:1:21: syntax error: `@noheap` is not expected here: an `else` is missing, for the \
+       `if` at 1:9 has none; where there is nothing to do, write `else ()`" );
     ( "val x = (a, b @noheap @noalloc fun f x = x",
       "test.sml:1:15: syntax error: `@noheap` is not expected here: a `)` is missing, for \
        the `(` at 1:9 is still open" );

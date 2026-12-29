@@ -9,6 +9,10 @@ type reserved_word = At_word | Region_word | Parse_word | With_word
     should have come. *)
 type open_bracket = { opener : Lexer.token_kind; closer : Lexer.token_kind; opened_at : Span.t }
 
+(** A word that a phrase has within it, as `let` has `in` and `if` has `else`, and that
+    this one lacks. *)
+type missing_word = { word : Lexer.token_kind; phrase : Lexer.token_kind; begun_at : Span.t }
+
 type problem =
   | Source_too_large  (** above Parse.max_source_bytes *)
   | Invalid_utf_8  (** the span is the first byte that is not *)
@@ -26,6 +30,7 @@ type problem =
 (** What was probably meant at an error. *)
 type help =
   | Missing_closer of open_bracket  (** the bracket is never closed *)
+  | Missing_word of missing_word
   | Written_otherwise of Other_language.t
 
 type error = { span : Span.t; problem : problem; help : help option }

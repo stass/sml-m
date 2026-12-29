@@ -259,11 +259,14 @@ let refusals =
     ("structure = \"Bus\"\n[kind]\n", "k.toml:2:1: [kind] has no kind");
     ("structure = \"Bus\"\n[kind]\na = 1\n", "k.toml:3:1: [kind] a is not a table");
     ("[kind", "k.toml:1:6: not TOML: ");
-    (bus ^ "[driver]\n", "k.toml:20:1: driver: a kind's declaration has no such key");
+    (bus ^ "[driver]\n", "k.toml:20:1: driver: a kind's declaration has no such key, only \
+     structure, basis and kind");
     (swapped "structure = \"Bus\"" "structure = 1", "k.toml:1:1: structure is not a string");
-    (swapped "\nends" "\nend", "k.toml:3:1: [kind.device] end: a kind's declaration has no such key");
+    (swapped "\nends" "\nend", "k.toml:3:1: [kind.device] end: a kind's declaration has no \
+      such key: did you mean ends?");
     (swapped "form = \"call\"" "number = 0\nform = \"call\"",
-     "k.toml:10:1: [kind.device.operations.probe] number: a kind's declaration has no such key");
+     "k.toml:10:1: [kind.device.operations.probe] number: a kind's declaration has no such key, only \
+      form, price, arguments, results and errors");
     (swapped "[\"cancel\", \"abort\"]" "[]",
      "k.toml:3:1: [kind.device] ends is empty, and every device has an end policy");
     (swapped "default_end = \"cancel\"\n" "",
@@ -353,7 +356,8 @@ let refusals =
     (swapped "type = \"u8\", " "",
      "k.toml:7:1: [kind.device.parameters.address] has no key type, which has no default");
     (swapped "least" "lowest",
-     "k.toml:7:26: [kind.device.parameters.address] lowest: a kind's declaration has no such key");
+     "k.toml:7:26: [kind.device.parameters.address] lowest: a kind's declaration has no such key, \
+      only type, least, greatest, words, default, end, pull and optional");
     (swapped "least = 8" "least = -1", "k.toml:7:26: [kind.device.parameters.address] least is not from 0 to 255");
     (swapped "0x77" "0x100", "k.toml:7:37: [kind.device.parameters.address] greatest is not from 8 to 255");
     (swapped "0x77" "7", "k.toml:7:37: [kind.device.parameters.address] greatest is not from 8 to 255");

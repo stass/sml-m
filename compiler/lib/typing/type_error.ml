@@ -4,7 +4,7 @@
 
 type role =
   | Applied_function
-  | Application_argument
+  | Application_argument of Clash.applied
   | Read_ref
   | Spawned_entry
   | Spawned_messages
@@ -218,7 +218,7 @@ type t = { span : Span.t; problem : problem }
 
 let role_text = function
   | Applied_function -> "the applied expression, which must be a function"
-  | Application_argument -> "the argument of a function"
+  | Application_argument _ -> "the argument of a function"
   | Read_ref -> "the argument of `!`, which reads what a `ref` holds"
   | Spawned_entry ->
       "the function that a new process starts at, which takes the pair of its argument \
@@ -254,7 +254,16 @@ let role_text = function
       "the place a build writes to, a region or a writer"
   | Builder_term -> "a builder's term or size and the type it takes"
 
-let region_text one_type = function
+let applied_of = function
+  | Application_argument applied -> Some applied
+  | Applied_function | Read_ref | Spawned_entry | Spawned_messages | If_condition | If_branches
+  | While_condition | Guard | Andalso_operand | Orelse_operand | Match_patterns | Match_bodies
+  | Parse_arms | List_elements | Val_pattern | Val_star_definition | Val_star_pattern
+  | Val_star_rest | Clause_parameter | Clause_result | Constructor_argument | Annotation
+  | Selected_record | At_region | Region_limit | Bit_layout_name | Build_target | Builder_term ->
+      None
+
+let region_text = function
   | At_no_object ->
       "`at` places the object that a constructor, `ref` or `fn` builds \
        where it is written, and this expression builds none: a tuple, \
@@ -303,14 +312,14 @@ let region_text one_type = function
         "the type %s holds `region`, which stands only as the type of a \
          region name and as the argument, or one component of the argument \
          tuple, of a function type: bind the region to a name of its own"
-        (one_type ty)
+        (Types.describe_one ty)
   | Instance_holds_region ty ->
       Printf.sprintf
         "a type variable is instantiated here with %s, which holds \
          `region`: a polymorphic function or datatype does not take a \
          region; write a function that takes the region as a parameter of \
          its own"
-        (one_type ty)
+        (Types.describe_one ty)
 
 let bound_text : Types.bound -> string = function
   | Too_deep ->
@@ -326,11 +335,6 @@ let bound_text : Types.bound -> string = function
 let two_types expected found =
   match Types.describe [ expected; found ] with
   | [ expected; found ] -> (expected, found)
-  | _ -> Internal_error.unlocated "describe answered the wrong count"
-
-let one_type t =
-  match Types.describe [ t ] with
-  | [ described ] -> described
   | _ -> Internal_error.unlocated "describe answered the wrong count"
 
 (* What an entry with [devices] takes beside its mailbox, as a program writes it. *)
@@ -490,7 +494,7 @@ let overload_refused ~here (use : Types.use) (overload : Overload.t) ty =
       Printf.sprintf
         "%s does not apply to %s%s"
         (use_text ~here use)
-        (one_type ty)
+        (Types.describe_one ty)
         (overload_hint overload ty)
 
 let not_admitted_text ~here (use : Types.use) ty =
@@ -501,7 +505,7 @@ let not_admitted_text ~here (use : Types.use) ty =
       Printf.sprintf
         "%s cannot be of type %s"
         (use_text ~here use)
-        (one_type ty)
+        (Types.describe_one ty)
 
 let range_text integer =
   let { Types.negative_limit; positive_limit } = Types.integer_range integer in
@@ -559,7 +563,7 @@ let val_star_not_result_text found =
   in
   Printf.sprintf
     "`val*` takes a `result`, and this is %s: %s"
-    (one_type found)
+    (Types.describe_one found)
     replacement
 
 (* An argument stands after what is no function.  Where it begins on a line of its
@@ -584,7 +588,7 @@ let not_a_function_text ~here found (argument : Span.t) =
   Printf.sprintf
     "what stands here is no function but a value of type %s, and what follows it at %s is read as \
      its argument: %s"
-    (one_type found)
+    (Types.describe_one found)
     (Span.describe_from ~here argument)
     advice
 
@@ -599,8 +603,7 @@ let problem_text ~line_to_add ~here = function
             if role = Read_ref && is_builtin Bool found then
               "; " ^ Other_language.text Negation
             else
-              Clash.between ~expected ~found
-              |> Option.fold ~none:"" ~some:(Clash.advice ~conversions)
+              Clash.advice ~applied:(applied_of role) ~expected ~found ~conversions
         | note -> note
       in
       let expected, found = two_types expected found in
@@ -636,7 +639,7 @@ let problem_text ~line_to_add ~here = function
         expected
         found
   | Beyond_bound bound -> bound_text bound
-  | Unbound unbound -> Unbound.text ~line_to_add unbound
+  | Unbound unbound -> Unbound.text ~here ~line_to_add unbound
   | Unbound_print ->
       "`print` is not offered, since a program on a board has no terminal: `Log.line` says one \
        line of text, which needs no newline"
@@ -721,14 +724,14 @@ let problem_text ~line_to_add ~here = function
   | Literal_out_of_range integer ->
       Printf.sprintf
         "this literal is outside the range of %s, %s"
-        (one_type (Types.constructed (Builtin (Integer integer)) []))
+        (Types.describe_one (Types.constructed (Builtin (Integer integer)) []))
         (range_text integer)
   | Float_literal_infinite format ->
       let structure = float_structure format in
       Printf.sprintf
         "this literal rounds to an infinity in %s, which no literal \
          denotes; `%s.posInf` and `%s.negInf` name the infinities"
-        (one_type (Types.constructed (Builtin (Float format)) []))
+        (Types.describe_one (Types.constructed (Builtin (Float format)) []))
         structure
         structure
   | Float_literal_pattern ->
@@ -741,7 +744,7 @@ let problem_text ~line_to_add ~here = function
       Printf.sprintf
         "the type %s of this top-level binding is not fixed by its \
          declaration; an annotation is needed%s"
-        (one_type ty)
+        (Types.describe_one ty)
         (if kept_application then
            ", or a function written `fun f x = ...`, which generalizes"
          else "")
@@ -765,7 +768,7 @@ let problem_text ~line_to_add ~here = function
          sending it messages; write `fun %s (%s, inbox) = ...`, and receive messages of type %s \
          from inbox"
         class_name (Process_entry.spelled entry) class_name (Span.describe fixed_at) entry.name
-        (devices_text devices) (one_type expected)
+        (devices_text devices) (Types.describe_one expected)
   | Services_declared ->
       "the name Services is taken: it is kept for the structure that holds the \
        service of each process class of the app; give this structure another name"
@@ -820,7 +823,7 @@ let problem_text ~line_to_add ~here = function
         "the structure declares the type `%s` as %s, which `=` does not \
          admit, and its signature specifies `eqtype %s`: specify `type %s` \
          and a comparison function in the signature"
-        name (one_type declared) name name
+        name (Types.describe_one declared) name name
   | Missing_value name ->
       Printf.sprintf
         "the structure declares no value `%s`, which its signature \
@@ -850,7 +853,7 @@ let problem_text ~line_to_add ~here = function
              constructors: name the datatype itself in the replication, \
              specify `%s` with `datatype` if a signature gives it, or write \
              `type`"
-            name (one_type means) name
+            name (Types.describe_one means) name
       | No_datatype ->
           Printf.sprintf
             "`%s` is not a datatype, and a datatype replication gives a \
@@ -862,7 +865,7 @@ let problem_text ~line_to_add ~here = function
          than the datatype `%s` its signature names: where a later declaration \
          hides that datatype from the structure, rename one of the two, and \
          write `datatype %s = datatype ...`, naming that datatype"
-        name (one_type declared) original own_name
+        name (Types.describe_one declared) original own_name
   | Not_the_datatype { name; own_name; declared; original; namesake = false }
     ->
       Printf.sprintf
@@ -870,13 +873,13 @@ let problem_text ~line_to_add ~here = function
          datatype `%s` its signature names, and a datatype declared again \
          with equal constructors is another type: write `datatype %s = \
          datatype ...` in the structure, naming that datatype"
-        name (one_type declared) original own_name
+        name (Types.describe_one declared) original own_name
   | Not_a_datatype { name; declared } ->
       Printf.sprintf
         "the structure declares the type `%s` as %s, and its signature \
          specifies a datatype: declare `%s` with `datatype` in the \
          structure, or specify it with `type`"
-        name (one_type declared) name
+        name (Types.describe_one declared) name
   | Built_in_datatype { name; own_name; built_in; hidden = true } ->
       Printf.sprintf
         "the structure's type `%s` is the built-in datatype `%s`, whose \
@@ -992,8 +995,8 @@ let problem_text ~line_to_add ~here = function
       Printf.sprintf
         "the declarations and body after a `val*` give its `let`'s value, \
          which is a `result`, and this is %s: wrap the value in `Ok`"
-        (one_type found)
-  | Region problem -> region_text one_type problem
+        (Types.describe_one found)
+  | Region problem -> region_text problem
   | Local_not_at_position ->
       "`local` stands only on a function type's parameter or result, or on a \
        tuple or record component of one: for a type argument or a \

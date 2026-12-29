@@ -1,24 +1,34 @@
 (** Clash: what to write where a value of one type stands in the place of
     another. *)
 
-(** The two types without arguments, such as [int] and [Time.duration], that keep
-    one type from the other. *)
-type t
+(** How the value is written: `()` itself, a name, or anything else. *)
+type argument = Unit | Named | Computed
 
-(** [between ~expected ~found] is the clash of two types that do not unify, looking
-    into the parts of two tuples of one length; [None] where a type with arguments,
-    a function or an open type is in the way. *)
-val between : expected:Types.t -> found:Types.t -> t option
+(** What was applied to the value: a function, by its name as written where it has one,
+    with the type of its result; or an operator, with the type of its result and, where
+    a function is called by name on its left, as `f` in `f x ^ y`, that function's name and
+    the type of what it takes. *)
+type applied =
+  | Function of { name : Ast.long_name option; range : Types.t; argument : argument }
+  | Operator of { symbol : string; range : Types.t; left_call : (Ast.long_name * Types.t) option }
 
-(** [conversions env clash] is the functions in the structures of [env] that make
-    the type expected of the type found and whose names say so, as
-    [Time.fromSeconds] does; none where there are more than a text names. *)
-val conversions : Env.t -> t -> string list
+(** [conversions env ~expected ~found] is the functions in the structures of [env]
+    that make the type expected of the type found, looking into the parts of two tuples
+    of one length: every such function where the type expected is a structure's own, as
+    [Screen.create], and one whose name says so where it is [string] or a number, as
+    [Int.toString].  None where there are more than a text names. *)
+val conversions : Env.t -> expected:Types.t -> found:Types.t -> string list
 
-(** [advice clash ~conversions] is what follows a type mismatch, opening with a
-    semicolon, or nothing: how a value of the type expected is written, and the
-    names of [conversions]. *)
-val advice : t -> conversions:string list -> string
+(** [advice ~applied ~expected ~found ~conversions] is what follows the mismatch of two
+    types, opening with a semicolon, or nothing: which value of several is wrong, how
+    many a function takes, that a function lacks its argument, how a value of the type
+    expected is written, or the names of [conversions]. *)
+val advice :
+  applied:applied option ->
+  expected:Types.t ->
+  found:Types.t ->
+  conversions:string list ->
+  string
 
 type number = Integer_number | Float_number | Not_a_number
 

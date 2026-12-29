@@ -250,7 +250,8 @@ let manifests_refused () =
       (manifest ^ class_table ~name:"b" ~entry:"main" ~start:1 6,
        "app.toml:15:1: [[process]] stack_bytes is not a whole number of 4-byte words from 4 to 4294967292 bytes");
       ("[app]\nid = \"a\"\n" ^ process_table, "app.toml:2:1: [app] id: nothing in this smlmc acts on the key, so it is refused");
-      ("[board]\n" ^ manifest, "app.toml:1:1: board: a manifest has no such key");
+      ("[board]\n" ^ manifest, "app.toml:1:1: board: the project file has no such key, only \
+       libraries, app, process, devices and bluetooth");
       ("libraries = [\"servo\"]\n" ^ manifest,
        "app.toml:1:1: libraries names servo, and there is no such library: the project has no file \
         servo/servo.sml, smlmc ships no library, and nothing is fetched");
@@ -273,7 +274,9 @@ let manifests_refused () =
       (manifest ^ "mailbox_bytes = 4294967296\n",
        "app.toml:11:1: [[process]] mailbox_bytes is not a whole number of 4-byte words from 4 to 4294967292 bytes");
       (manifest ^ "\"\\u001b[2J\" = 1\n",
-       "app.toml:11:1: [[process]] \\027[2J: a manifest has no such key");
+       "app.toml:11:1: [[process]] \\027[2J: the table has no such key, only name, entry, \
+        start, slots, memory, stack_bytes, heap_space_bytes, scratch_bytes, mailbox_bytes, \
+        registrations, on_fault, on_exit, restart_limit and restart_window_ms");
       (swapped ~from:"start = 1" ~into:"start = 65536",
        "app.toml:6:1: [[process]] start is not from 0 to 65535");
       (swapped ~from:"start = 1" ~into:"start = -1",
@@ -311,10 +314,14 @@ let manifests_refused () =
        "app.toml:12:1: [[process]] registrations is 65535, and the app has 65538 process slots: the two may multiply to at most 4294967296");
       (* a comment of 4,000 lines, whose place a search by halves finds *)
       (manifest ^ String.concat "" (List.init 4000 (fun _ -> "#\n")) ^ "a = 1\n",
-       "app.toml:4011:1: [[process]] a: a manifest has no such key");
+       "app.toml:4011:1: [[process]] a: the table has no such key, only name, entry, \
+        start, slots, memory, stack_bytes, heap_space_bytes, scratch_bytes, mailbox_bytes, \
+        registrations, on_fault, on_exit, restart_limit and restart_window_ms");
       (* a value of more lines than the search passes: the refusal has no line *)
       (manifest ^ "a = [" ^ String.make 100 '\n' ^ "]\nmemory = 1\n",
-       "app.toml: [[process]] a: a manifest has no such key");
+       "app.toml: [[process]] a: the table has no such key, only name, entry, start, \
+        slots, memory, stack_bytes, heap_space_bytes, scratch_bytes, mailbox_bytes, \
+        registrations, on_fault, on_exit, restart_limit and restart_window_ms");
       (manifest ^ "heartbeat_ms = 10\n",
        "app.toml:11:1: [[process]] heartbeat_ms: nothing in this smlmc acts on the key, so it is refused");
       (swapped ~from:"on_fault = \"stop\"" ~into:"on_fault = \"restart_app\"",
@@ -342,7 +349,8 @@ let manifests_refused () =
       (manifest ^ "[[route]]\nname = \"a\"\n",
        "app.toml:11:1: route: nothing in this smlmc acts on the key, so it is refused");
       (manifest ^ "\n# start\nregistration = 1\n",
-       "app.toml:13:1: [[process]] registration: a manifest has no such key");
+       "app.toml:13:1: [[process]] registration: the table has no such key: did you mean \
+        registrations?");
       (* lines that a string holds are no keys *)
       ("[app]\nmax_message_bytes = 64\n[[process]]\nentry = \"\"\"\nstart = 1\n\"\"\"\nstart = -1\n",
        "app.toml:7:1: [[process]] start is not from 0 to 65535") ];
@@ -559,9 +567,9 @@ let default_project ~heap stack =
 
 (* The refusal of a program without [main]. *)
 let no_main =
-  "the build has no project file, so the entry is main, and the program has no function main: \
-   write a project file with [[process]] and under it entry = \"NAME\", the function that the \
-   process starts at"
+  "the program has no function main, where it starts: write `fun main () = ...`, or `fun main \
+   ((), inbox) = ...` for a process that receives messages; another function is named in the \
+   project file, as entry = \"NAME\" under [[process]]"
 
 (* The function table and the code section of the image smlmc build
    writes of [text]: the driver's, which that image holds in their
@@ -762,7 +770,7 @@ let refusals =
       `(` at 1:15 is still open");
     ("type", "fun main () = 1 + true\n",
      "p.sml:1:15: type mismatch in the argument of a function: expected \
-      int * int, found int * bool");
+      int * int, found int * bool; the right side of `+` is a bool, where an int belongs");
     ("match check",
      "fun f (x : int option) = case x of SOME y => y\nfun main () = f NONE\n",
      "p.sml:1:26: this match is not exhaustive: no rule matches NONE");

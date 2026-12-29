@@ -458,6 +458,18 @@ let problem_text ~here : problem -> string = function
   | Too_deep -> Printf.sprintf "nested more than %d deep" max_nesting
 
 let help_text ~here : Parse_types.help -> string = function
+  | Missing_word { word; phrase; begun_at } ->
+      let is token = word = Lexer.token_kind token in
+      let example =
+        if is Parser.ELSE then "; where there is nothing to do, write `else ()`"
+        else if phrase = Lexer.token_kind Parser.LET then ", as in `let val x = 1 in x + 1 end`"
+        else ""
+      in
+      Printf.sprintf ": %s %s is missing, for the %s at %s has none%s"
+        (if is Parser.THEN then "a" else "an")
+        (Lexer.describe_kind word) (Lexer.describe_kind phrase)
+        (Span.describe_from ~here begun_at)
+        example
   | Missing_closer { opener; closer; opened_at } ->
       Printf.sprintf ": %s %s is missing, for the %s at %s is still open"
         (if closer = Lexer.token_kind Parser.END then "an" else "a")

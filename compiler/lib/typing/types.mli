@@ -684,6 +684,9 @@ val marks_closed : cx -> t -> bool bounded
     with [...]. *)
 val describe : t list -> string list
 
+(** [describe_one t] is [t] as [describe [ t ]] writes it. *)
+val describe_one : t -> string
+
 (** [describe_marked mark t]: [t] as a position that [mark] marks, as
     [describe] would write it in a function type. *)
 val describe_marked : mark -> t -> string

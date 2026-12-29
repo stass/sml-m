@@ -75,10 +75,20 @@ val keys : t -> string list
 
 val states : t -> string -> bool
 
+(** Whether the file has no such table, or there is no file. *)
+val is_absent : t -> bool
+
 (** [takes_only table keys ~file ~idle] refuses a key outside [keys], which
-    [file], such as "a manifest", does not have; one of [idle], which the
+    [file], such as "the project file", does not have, with the one that is near
+    (Near_name), or all of [keys] and what [elsewhere] says of the key; one of [idle], which the
     format has and nothing in this smlmc acts on, is refused as that. *)
-val takes_only : t -> string list -> file:string -> idle:string list -> unit
+val takes_only :
+  ?elsewhere:(string -> string) ->
+  t ->
+  string list ->
+  file:string ->
+  idle:string list ->
+  unit
 
 (** {1 Values}
 

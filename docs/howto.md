@@ -815,7 +815,7 @@ each test's comment names its seed).
   source text: `test/negative/unexpected_*.ml`),
   `Syntax_help` (`error.help`, from the tokens of the text read once more after
   an error: open bracket or `let`/`struct`/`region` whose closing one the whole
-  text lacks, a foreign comment around the error, a foreign spelling at it;
+  text lacks, the `in`, `then` or `else` that a phrase lacks (`lacking_words`), a foreign comment around the error, a foreign spelling at it;
   whether an expression, pattern or type stood there = ask the grammar's state
   (`takes`, `Parse.takes`), never a list of the words before; matches on
   `spelling`, since a wildcard over `Parser.token` is fragile), `Other_language` (the one closed table of what C, Python,
@@ -1161,9 +1161,13 @@ each test's comment names its seed).
   declaration, so eval + compiler refuse alike; Mono's cap still bounds
   regular datatypes that multiply instances), `Type_error` (problems +
   text; never source text), `Unbound` (a name w/o meaning, any name space:
-  near names by `Near_name`'s strict rule, structures that have it, `Other_language`),
-  `Clash` (two types that differ: how the expected one is written, the
-  Basis's conversions found by type), `Infer` (entry `program ~basis` -> `closed`
+  near names by `Near_name`'s strict rule, structures that have it, `Other_language`,
+  a declaration further down (`or_declared`)),
+  `Clash` (two types that differ: which value of a tuple, how many a function
+  takes, a function w/o its argument, how the expected one is written, the
+  functions in scope that make it, found by type; what was applied =
+  `Application_argument`'s `Clash.applied`; the scope = `cx.around`, set by
+  `item_sequence`), `Infer` (entry `program ~basis` -> `closed`
   = typed tree + env the program leaves (required;
   `Basis.declarations ()`): Basis decs elaborated first, program in the
   env they leave; `cx.fixed` = where an operator's Basis function is

@@ -118,7 +118,7 @@ the source path escaped, then the line of the place, status 1, and writes nothin
 
   $ printf %s 'fun main () = 1 + true' > 'bad'"$(printf '\033')"'.sml'
   $ ../bin/smlmc.exe build bad*.sml bad.smlb
-  smlmc build: bad\027.sml:1:15: type mismatch in the argument of a function: expected int * int, found int * bool
+  smlmc build: bad\027.sml:1:15: type mismatch in the argument of a function: expected int * int, found int * bool; the right side of `+` is a bool, where an int belongs
   1 | fun main () = 1 + true
                     ^^^^^^^^
   [1]
@@ -253,7 +253,7 @@ that leads nowhere.
   $ printf 'structure Servo = struct val width = 1 + true end\n' > l/elsewhere/s.sml
   $ ln -s ../elsewhere/s.sml l/servo/servo.sml
   $ tools/smlmc build l/l.toml l/l.sml l/l.smlb
-  smlmc build: servo/servo.sml:1:38 (library of the project): type mismatch in the argument of a function: expected int * int, found int * bool
+  smlmc build: servo/servo.sml:1:38 (library of the project): type mismatch in the argument of a function: expected int * int, found int * bool; the right side of `+` is a bool, where an int belongs
   1 | structure Servo = struct val width = 1 + true end
                                            ^^^^^^^^
   [1]

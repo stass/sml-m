@@ -264,14 +264,15 @@ let the_service_of_a_library's_entry () =
 let a_mistake_in_a_library () =
   refused "a type error" (project (library "a" "structure A = struct val x = 1 + \"1\" end\n"))
     "a/a.sml:1:30 (library of the project): type mismatch in the argument of a function: expected int * \
-     int, found int * string";
+     int, found int * string; the right side of `+` is a string, where an int belongs";
   refused "a parse error" (project (library "a" "structure A =\n"))
     "a/a.sml:2:1 (library of the project): syntax error: the end of the text is not \
      expected here";
   (* A program at the path of a library's file is the program. *)
   refused ~path:"a/a.sml" "the program at a library's path"
     [ ("p.toml", ""); ("a/a.sml", "fun main () = 1 + \"1\"\n") ]
-    "a/a.sml:1:15: type mismatch in the argument of a function: expected int * int, found int * string";
+    "a/a.sml:1:15: type mismatch in the argument of a function: expected int * int, \
+     found int * string; the right side of `+` is a string, where an int belongs";
   (* An unused library is evaluated at the build all the same. *)
   match
     app (project ~program:"fun main () = 1\n" (library "a" "structure A = struct val x : int = General.unreachable () end\n"))

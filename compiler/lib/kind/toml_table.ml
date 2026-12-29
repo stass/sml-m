@@ -70,14 +70,20 @@ let refuse_key table key format =
 let keys table = List.map fst table.members
 let states table key = List.mem_assoc key table.members
 
-let takes_only table known ~file ~idle =
+let takes_only ?(elsewhere = fun _ -> "") table known ~file ~idle =
   List.iter
     (fun key ->
       if List.mem key idle then
         refuse_key table key
           ": nothing in this smlmc acts on the key, so it is refused";
       if not (List.mem key known) then
-        refuse_key table key ": %s has no such key" file)
+        match (Near_name.nearest ~name:key known).names with
+        | [] ->
+            refuse_key table key ": %s has no such key, only %s%s" file
+              (Prose.joined ~last:"and" known) (elsewhere key)
+        | near ->
+            refuse_key table key ": %s has no such key: did you mean %s?" file
+              (Prose.joined ~last:"or" near))
     (keys table)
 
 let member table key =

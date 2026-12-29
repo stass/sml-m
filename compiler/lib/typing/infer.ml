@@ -174,6 +174,10 @@ type class_messages = {
   mutable used_here : bool;  (* in the current top-level declaration *)
 }
 
+(* A declaration of a sequence at the top level or in a structure: the environment before
+   it, itself, and all of the sequence.  [within] is [None] before the first. *)
+type item = { scope : Env.t; within : Ast.dec option; siblings : Ast.dec list }
+
 type cx = {
   types : Types.cx;
   vars : Value_var.supply;
@@ -195,6 +199,9 @@ type cx = {
          structures a [local] declared, whose items close with it; a
          structure that is an item itself is added after its own items
          closed and dropped when the next declaration begins *)
+  mutable around : item;
+      (* the declaration of a program, a library or a structure that is
+         walked, for what a refusal says beside its place *)
   mutable fixed : Env.t;
       (* where an operator's Basis function is looked up: the
          environment the Basis leaves, and inside the Basis the one its
@@ -370,8 +377,14 @@ let fail span problem = raise (Failed { Type_error.span; problem })
 let exp_node desc ty span : pending_exp = { desc; ty; span }
 
 (* The first name of [path] with no meaning, the path's last name in [space]. *)
-let fail_unbound span env space path =
-  fail span (Unbound (Unbound.of_path ~scope:env space path))
+let fail_unbound cx span env space path =
+  let { within; siblings; scope = _ } = cx.around in
+  let unbound = Unbound.of_path ~scope:env space path in
+  match within with
+  | None -> fail span (Unbound unbound)
+  | Some by ->
+      let is_below (other : Ast.dec) = Span.compare by.span other.span < 0 in
+      fail span (Unbound (Unbound.or_declared unbound ~by ~below:(List.filter is_below siblings)))
 
 let pat_node desc ty span : pending_pat = { desc; ty; span }
 
@@ -397,10 +410,7 @@ let unify_or cx span role ~expected ~found ~mismatch =
     (within span (Types.unify cx.types ~at:span ~expected ~found))
 
 let mismatch cx role ~expected ~found fixed_by : Type_error.problem =
-  let conversions =
-    Clash.between ~expected ~found
-    |> Option.fold ~none:[] ~some:(Clash.conversions cx.fixed)
-  in
+  let conversions = Clash.conversions cx.around.scope ~expected ~found in
   Mismatch { role; expected; found; fixed_by; conversions }
 
 let unify cx span role ~expected ~found =
@@ -483,7 +493,7 @@ let structure_at cx span env path =
   within span (Types.charge cx.types (List.length path));
   match Env.find_structure env path with
   | Some structure -> structure
-  | None -> fail_unbound span env Structures path
+  | None -> fail_unbound cx span env Structures path
 
 (* [open A]: A's names, each merged into the scope at one step's cost,
    so a program that opens a large structure many times meets the work
@@ -503,10 +513,32 @@ let path_of (long_name : Ast.long_name) = long_name.qualifiers @ [ long_name.nam
 (* [long_name] as the source spells it. *)
 let spelled long_name = String.concat "." (path_of long_name)
 
+(* The argument of a function whose result is of the type [range], for a refusal. *)
+let applied_to name argument range : Type_error.role =
+  Application_argument (Function { name; range; argument })
+
+(* The name of the function that [exp] calls, where it is a call of one by name. *)
+let called (exp : Ast.exp) =
+  match exp.desc with
+  | Apply { func = { desc = Name name; _ }; _ } -> Some name
+  | Apply _ | Literal _ | Name _ | Operator _ | Selector _ | Tuple _ | Sequence _ | List _
+  | Record _ | Let _ | Val_star _ | Infix _ | Constraint _ | Andalso _ | Orelse _ | If _ | While _
+  | Case _ | Fn _ | Region _ | At _ | Bits _ | Parse _ ->
+      None
+
+let argument_of (exp : Ast.exp) : Clash.argument =
+  match exp.desc with
+  | Tuple [] -> Unit
+  | Name _ -> Named
+  | Tuple (_ :: _) | Apply _ | Literal _ | Operator _ | Selector _ | Sequence _ | List _ | Record _
+  | Let _ | Val_star _ | Infix _ | Constraint _ | Andalso _ | Orelse _ | If _ | While _ | Case _
+  | Fn _ | Region _ | At _ | Bits _ | Parse _ ->
+      Computed
+
 let lookup_type cx span env (long_name : Ast.long_name) =
   match Env.find_type (qualifying cx span env long_name) long_name.name with
   | Some meaning -> meaning
-  | None -> fail_unbound span env Types (path_of long_name)
+  | None -> fail_unbound cx span env Types (path_of long_name)
 
 let type_variable span tyvars name =
   match tyvars with
@@ -915,7 +947,7 @@ let note_service cx span var =
         class_.fixed_at <- Some (Option.fold ~none:span ~some:fst class_.entry_messages);
         Option.iter
           (fun (_, message) ->
-            unify cx span Application_argument ~expected:class_.message ~found:message)
+            unify cx span (applied_to None Computed Initial.unit) ~expected:class_.message ~found:message)
           class_.entry_messages
       end
 
@@ -1157,7 +1189,7 @@ let applied_constructor cx span env long_name =
   | Some (Constructor_value _) ->
       fail span (Constructor_value_pattern long_name.name)
   | Some (Value _ | Primitive _ | Build _ | Spawn) -> fail span Not_a_constructor
-  | None -> fail_unbound span env Constructors (path_of long_name)
+  | None -> fail_unbound cx span env Constructors (path_of long_name)
 
 (* The fields of a record pattern, each typed by [field], in source
    order. *)
@@ -1698,13 +1730,15 @@ let rec infer_exp ?opened cx env (exp : Ast.exp) : pending_exp =
       | Some Spawn -> infer_spawn cx env span ~name:(spelled long_name) name_span arg
       | (Some (Value _ | Constructor _ | Constructor_value _ | Primitive _) | None) as meaning ->
           let func = infer_exp cx env func in
-          let role : Type_error.role =
-            if reads_ref cx meaning then Read_ref else Application_argument
+          let role =
+            if reads_ref cx meaning then fun _ -> Type_error.Read_ref
+            else applied_to (Some long_name) (argument_of arg)
           in
           infer_apply cx span ~role func (infer_exp cx env arg))
   | Apply { func; arg } ->
       let func = infer_exp cx env func in
-      infer_apply cx span func (infer_exp cx env arg)
+      let role = applied_to None (argument_of arg) in
+      infer_apply cx span ~role func (infer_exp cx env arg)
   | Infix { operator; left; right } ->
       infer_infix cx env span operator left right
   | Andalso { left; right } ->
@@ -1922,7 +1956,7 @@ and infer_builder cx env span ~whole_bytes segments =
         | Some (Build destination) ->
             fail size.span (Build_function_misused { name; destination })
         | Some Spawn -> fail size.span (Spawn_misused { name })
-        | None -> fail_unbound size.span env Values [ name ])
+        | None -> fail_unbound cx size.span env Values [ name ])
     | Size_operation { left; right; _ } ->
         fix_size left;
         fix_size right
@@ -2012,7 +2046,7 @@ and infer_name ?(opened = true) cx env span long_name =
           else if
             String.equal long_name.name "print" && List.is_empty long_name.qualifiers
           then fail span Unbound_print
-          else fail_unbound span env Values (path_of long_name))
+          else fail_unbound cx span env Values (path_of long_name))
 
 and infer_list cx env span exps =
   let element = fresh cx in
@@ -2182,7 +2216,7 @@ and is_no_function ty =
 
 (* Application: the function's type is [domain -> range], and the
    argument's type is [domain]. *)
-and infer_apply cx span ?(role = Type_error.Application_argument) (func : pending_exp)
+and infer_apply cx span ?(role = applied_to None Computed) (func : pending_exp)
     (arg : pending_exp) =
   if is_no_function func.ty then
     fail func.span (Not_a_function { found = func.ty; argument = arg.span });
@@ -2191,17 +2225,38 @@ and infer_apply cx span ?(role = Type_error.Application_argument) (func : pendin
   unify cx func.span Applied_function
     ~expected:(open_arrow cx ~domain ~range)
     ~found:func.ty;
-  unify cx arg.span role ~expected:domain ~found:arg.ty;
+  unify cx arg.span (role range) ~expected:domain ~found:arg.ty;
   exp_node (Apply { func; arg }) range span
+
+(* What the function that [exp] calls takes, where it is a call. *)
+and domain_of_call (exp : pending_exp) =
+  match exp.desc with
+  | Apply { func; _ } -> (
+      match Types.view func.ty with
+      | Function { domain; _ } -> Some domain
+      | Tuple _ | Constructed _ | Variable _ | Record _ -> None)
+  | Literal _ | Var _ | Con _ | Operation _ | Tuple _ | Select _ | Record _ | Sequence _ | List _
+  | Let _ | Andalso _ | Orelse _ | If _ | While _ | Case _ | Fn _ | Region_block _ | At _ | Build _
+  | Parse _ ->
+      None
 
 (* [a op b] applies the operator to the pair [(a, b)]. *)
 and infer_infix cx env span operator left right =
+  let called = called left in
   let func = infer_operator cx span operator in
   let left = infer_exp cx env left in
   let right = infer_exp cx env right in
   let pair_ty = Types.tuple [ left.ty; right.ty ] in
   let pair = exp_node (Tuple [ left; right ]) pair_ty span in
-  infer_apply cx span func pair
+  let left_call =
+    Option.bind called (fun name ->
+        Option.map (fun domain -> (name, domain)) (domain_of_call left))
+  in
+  let role range =
+    Type_error.Application_argument
+      (Operator { symbol = Infix.spelling operator; range; left_call })
+  in
+  infer_apply cx span ~role func pair
 
 and infer_boolean_operands cx env (role : Type_error.role) left right =
   let left = infer_exp cx env left in
@@ -3043,7 +3098,7 @@ let specify_replication cx (client, realized) span { Ast.replica; original } =
    environments they are elaborated in: written in place, [envs]; named,
    the one where that signature was declared, for both.  The two of [envs]
    bind the same signatures, since no specification declares one. *)
-let signature_specifications ((client, _) as envs)
+let signature_specifications cx ((client, _) as envs)
     (signature : Ast.signature_expression Ast.node) =
   match signature.desc with
   | Sig specifications -> (envs, specifications)
@@ -3051,7 +3106,7 @@ let signature_specifications ((client, _) as envs)
       match Env.find_signature client name with
       | Some { written_in; specifications } ->
           ((written_in, written_in), specifications)
-      | None -> fail_unbound signature.span client Signatures [ name ])
+      | None -> fail_unbound cx signature.span client Signatures [ name ])
 
 (* The specifications [specs] of one signature, elaborated in [envs], the
    client's environment and the realized one, each with the type and
@@ -3080,7 +3135,7 @@ let rec elaborate_specifications cx envs ~realize
           ([ specify_replication cx envs spec.span replication ], None)
       | Structure_spec { spec_structure; spec_signature } ->
           let inner_envs, inner =
-            signature_specifications envs spec_signature
+            signature_specifications cx envs spec_signature
           in
           let specified, (client_scope, realized_scope) =
             elaborate_specifications cx inner_envs
@@ -3097,7 +3152,7 @@ let rec elaborate_specifications cx envs ~realize
                 } ],
             None )
       | Include_spec included ->
-          let inner_envs, inner = signature_specifications envs included in
+          let inner_envs, inner = signature_specifications cx envs included in
           let specified, _ =
             elaborate_specifications cx inner_envs ~realize inner
           in
@@ -3195,7 +3250,7 @@ let declare_signatures cx env (bindings : Ast.signature_binding Ast.node list)
   List.map
     (fun (binding : Ast.signature_binding Ast.node) ->
       let ((written_in, _) as envs), specifications =
-        signature_specifications (env, env) binding.desc.signature_body
+        signature_specifications cx (env, env) binding.desc.signature_body
       in
       ignore (elaborate_specifications cx envs ~realize:(unrealized cx) specifications);
       Env.Signature_name
@@ -3406,7 +3461,7 @@ let match_constructor cx inner ~shown ~brought
 let seal cx env ~ascription ~structure_name ~structure_span ~held signature
     structure =
   let envs, specifications =
-    signature_specifications (env, env) signature
+    signature_specifications cx (env, env) signature
   in
   let structure_inside ~path inner span name =
     match Env.find_structure inner [ name ] with
@@ -3688,7 +3743,13 @@ let close_top_dec cx span walk =
 (* A declaration sequence, each declaration walked by [item] in the
    environment the ones before it leave. *)
 let item_sequence ~item cx env decs =
-  let typed, bindings = sequence (item cx) env decs in
+  let around = cx.around in
+  let infer_one env dec =
+    cx.around <- { scope = env; within = Some dec; siblings = decs };
+    item cx env dec
+  in
+  let typed, bindings = sequence infer_one env decs in
+  cx.around <- around;
   (List.concat typed, bindings)
 
 (* A structure means what its body bound, its items walked by [item], or
@@ -4030,6 +4091,7 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds
       instances = [];
       regions = Region_check.known ();
       declared = [];
+      around = { scope = Initial.environment; within = None; siblings = [] };
       fixed = Initial.environment;
       type_variables = Names.empty;
       fun_binders = Var_map.empty;

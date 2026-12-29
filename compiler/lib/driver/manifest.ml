@@ -29,8 +29,6 @@ type t = {
   app : Toml_table.t;
 }
 
-let file = "a manifest"
-
 let word_bytes = 4
 let size_end = 1 lsl 32
 
@@ -193,14 +191,14 @@ let entry table =
   | [] -> refuse_key table "entry" " is empty"
 
 let max_message_bytes table =
-  takes_only table app_keys ~file ~idle:idle_app_keys;
+  takes_only table app_keys ~file:"the table" ~idle:idle_app_keys;
   if not (states table "max_message_bytes") then Budget.default_max_message_bytes
   else
     between table "max_message_bytes" ~least:Image.least_message_limit
       ~most:Image.greatest_message_limit
 
 let process table =
-  takes_only table process_keys ~file ~idle:idle_process_keys;
+  takes_only table process_keys ~file:"the table" ~idle:idle_process_keys;
   let start = start table in
   let entry = entry table in
   { name = class_name table ~entry;
@@ -274,9 +272,19 @@ let app_table top =
 
 let judged top =
   let libraries = Library_names.of_top top in
-  takes_only top
+  let elsewhere key =
+    let names_a_place =
+      match table top key ~header:"" with
+      | Some line -> states line "at"
+      | None -> Option.is_some (text_or_none top key)
+    in
+    if names_a_place then
+      Printf.sprintf "; if it names a device, its line stands under [%s]" Device_table.key
+    else ""
+  in
+  takes_only ~elsewhere top
     [ Library.key; "app"; "process"; Device_table.key; Bluetooth_lines.key ]
-    ~file ~idle:idle_tables;
+    ~file:"the project file" ~idle:idle_tables;
   let app = app_table top in
   let max_message_bytes = max_message_bytes app in
   let classes = processes (class_tables top) in

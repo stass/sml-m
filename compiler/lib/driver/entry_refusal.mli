@@ -6,6 +6,10 @@
     spawns it, or, where the process starts with the app, its devices or nothing. *)
 type handed = By_a_spawn | Devices | Nothing
 
+(** [forms handed name] says to write the function [name] in the forms that an entry
+    handed so can have. *)
+val forms : handed -> string -> string
+
 (** [text ~handed ~name ty] follows the function's name in a diagnostic. [name] is
     its last word and [ty] its type, for which [Process_entry.find] gave a refusal
     or a form that no entry of the class has. *)

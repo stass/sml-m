@@ -23,30 +23,26 @@ let forms handed name =
         | Devices -> "; name each device as the project file does under [devices], and give its type"
         | By_a_spawn | Nothing -> "")
 
-let shown ty =
-  match Types.describe [ ty ] with
-  | [ shown ] -> shown
-  | _ -> Internal_error.unlocated "describe answered the wrong count"
-
 let text ~handed ~name ty =
   let forms = forms handed name in
   match Process_entry.fault ~spawned:(handed = By_a_spawn) ty with
-  | Other_argument -> Printf.sprintf "has type %s; %s" (shown ty) forms
+  | Other_argument -> Printf.sprintf "has type %s; %s" (Types.describe_one ty) forms
   | Open_field field ->
       Printf.sprintf "takes %s, and nothing says what kind of device it is; %s" field forms
   | No_device { field; field_ty } ->
-      Printf.sprintf "takes %s of type %s, which is no kind of device; %s" field (shown field_ty) forms
+      Printf.sprintf "takes %s of type %s, which is no kind of device; %s" field
+        (Types.describe_one field_ty) forms
   | Open_argument ->
       Printf.sprintf
         "has type %s, and nothing says what its argument is; write the type of the argument, as \
          in `fun %s (argument : int, inbox) = ...`"
-        (shown ty) name
+        (Types.describe_one ty) name
   | Open_messages ->
       Printf.sprintf
         "has type %s, and nothing says what its messages are; write their type, as in `fun %s \
          (%s, inbox : int Process.mailbox) = ...`"
-        (shown ty) name (argument handed)
+        (Types.describe_one ty) name (argument handed)
   | Returns result ->
       Printf.sprintf
         "returns a value of type %s, which nothing takes; end it with (), as in `(...; ())`"
-        (shown result)
+        (Types.describe_one result)

@@ -195,6 +195,81 @@ let missing_closer ~takes (span : Span.t) tokens : Parse_types.open_bracket opti
           opened_at = opener.at }
   | Some _ | None -> None
 
+(* A phrase being read, the words it still awaits, in order, and what ends it, unless its
+   last word does. *)
+type phrase = { opened_by : token; awaits : Parser.token list; ended_by : Parser.token option }
+
+let phrase_of = function
+  | ({ token; _ } as opened_by) :: _ as tokens ->
+      if token = Parser.IF then Some { opened_by; awaits = [ THEN; ELSE ]; ended_by = None }
+      else
+        let of_closer closer =
+          let has_two_parts = closer = Parser.END && token <> STRUCT && token <> SIG in
+          { opened_by; awaits = (if has_two_parts then [ Parser.IN ] else []);
+            ended_by = Some closer }
+        in
+        Option.map of_closer (closer_of tokens)
+  | [] -> None
+
+let words_within = Parser.[ THEN; ELSE; IN ]
+
+(* Each word that a phrase of the text lacks, with what opened the phrase; nothing where
+   a word or a closing bracket belongs to none: a closing bracket ends the phrases inside its
+   own, and a word belongs to no phrase outside the bracket around it.  A phrase is
+   passed once only, so a text is read in time linear in it. *)
+let lacking_words tokens =
+  let missing phrase words = List.map (fun word -> (phrase.opened_by, word)) words in
+  (* what [token] says of the phrases around it, the innermost first *)
+  let is_word token = List.mem token words_within in
+  let rec meet token lacking = function
+    | [] -> None
+    | phrase :: around when phrase.ended_by = Some token ->
+        Some (around, missing phrase phrase.awaits @ lacking)
+    | phrase :: around when List.mem token phrase.awaits ->
+        let rec split passed = function
+          | word :: later when word <> token -> split (word :: passed) later
+          | [] | _ :: _ as rest -> (passed, List.drop 1 rest)
+        in
+        let passed, awaits = split [] phrase.awaits in
+        let is_read = List.is_empty awaits && Option.is_none phrase.ended_by in
+        let around = if is_read then around else { phrase with awaits } :: around in
+        Some (around, missing phrase passed @ lacking)
+    | { ended_by = Some _; _ } :: _ when is_word token -> None
+    | phrase :: around -> meet token (missing phrase phrase.awaits @ lacking) around
+  in
+  let is_met token =
+    is_word token || List.exists (fun (_, closer) -> closer = token) closers
+  in
+  let rec read phrases lacking = function
+    | [] -> List.concat_map (fun phrase -> missing phrase phrase.awaits) phrases @ lacking
+    | ({ token; _ } :: rest) as tokens -> (
+        match phrase_of tokens with
+        | Some phrase -> read (phrase :: phrases) lacking rest
+        | None when is_met token -> (
+            match meet token lacking phrases with
+            | Some (phrases, lacking) -> read phrases lacking rest
+            | None -> [])
+        | None -> read phrases lacking rest)
+  in
+  read [] [] tokens
+
+(* The word that the innermost phrase around the error lacks, where the grammar would
+   take it at the error. *)
+let missing_word ~takes (span : Span.t) tokens : Parse_types.missing_word option =
+  let taken = List.filter (fun word -> takes [ word ]) words_within in
+  lacking_words tokens
+  |> List.filter (fun (opener, word) ->
+         Span.compare opener.at span < 0 && List.mem word taken)
+  |> List.fold_left
+       (fun last (opener, word) ->
+         match last with
+         | Some (other, _) when Span.compare other.at opener.at > 0 -> last
+         | Some _ | None -> Some (opener, word))
+       None
+  |> Option.map (fun (opener, word) : Parse_types.missing_word ->
+         { word = Lexer.token_kind word; phrase = Lexer.token_kind opener.token;
+           begun_at = opener.at })
+
 (* The help for a syntax error.  A sign, a quote and `let` stand at the error itself,
    and so go before a bracket that may be missing for a reason of its own; braces and
    `and` are read as another language's only where none is. *)
@@ -214,6 +289,8 @@ let of_syntax_error ~takes (span : Span.t) { read; is_whole } : Parse_types.help
     | None ->
         if is_block ~takes ~before rest then otherwise Block
         else if joins_conditions ~takes rest then otherwise Joined_conditions
+        else if is_whole then
+          Option.map (fun word -> Parse_types.Missing_word word) (missing_word ~takes span read)
         else None
 
 let at ({ span; problem; help = _ } : Parse_types.error) text ~takes =

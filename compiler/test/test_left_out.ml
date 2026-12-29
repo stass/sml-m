@@ -239,9 +239,9 @@ let too_long rest =
 let refusals =
   [
     refused "no entry, and no table for one" "" "fun blink () = ()"
-      "p.toml: the file has no [[process]] table with a key entry, so the entry is main, and the \
-       program has no function main: add [[process]] and under it entry = \"NAME\", the function \
-       that the process starts at";
+      "the program has no function main, where it starts: write `fun main () = ...`, or `fun main \
+       ((), inbox) = ...` for a process that receives messages; another function is named in the \
+       project file, as entry = \"NAME\" under [[process]]";
     refused "no entry in the table" "[app]\n[[process]]\nstart = 1\n" "val main = 1"
       "p.toml:2:1: [[process]] has no key entry, so the entry is main, and main is not a function \
        that a top-level fun declares: add entry = \"NAME\", the function that the process starts at";
@@ -503,9 +503,9 @@ let no_file =
     same "a unit main" unit_main;
     same "a main with a mailbox" receives;
     refused "no main" "fun go () = ()"
-      "the build has no project file, so the entry is main, and the program has no function main: \
-       write a project file with [[process]] and under it entry = \"NAME\", the function that the \
-       process starts at";
+      "the program has no function main, where it starts: write `fun main () = ...`, or `fun main \
+       ((), inbox) = ...` for a process that receives messages; another function is named in the \
+       project file, as entry = \"NAME\" under [[process]]";
     refused "a main of another type" "fun main (n : int) = n"
       "p.sml:1:5: main, where the program starts, has type int -> int; write `fun main () = ...`, or \
        `fun main ((), inbox) = ...` for a process that receives messages";

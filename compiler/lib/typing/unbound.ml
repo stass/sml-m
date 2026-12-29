@@ -1,6 +1,6 @@
 (* Unbound: a name that nothing in scope has, and what the text says to help:
    the name that was probably meant, or how SMLMicro writes what another language calls
-   so.  Entry points: [of_path], [text].  Callers:
+   so.  Entry points: [of_path], [or_declared], [text].  Callers:
    Infer (raises it), Type_error (prints it).
 
    Every kind of name takes the one way through here: a value, a constructor, a type,
@@ -19,7 +19,17 @@ type hint = {
   habit : Other_language.t option;  (* what the name means in another language *)
 }
 
-type t = { space : Env.space; within : string list; name : string; hint : hint }
+(* Where a later declaration gives the name, and whether it and the one that lacks the
+   name are both functions, which `and` can join. *)
+type below = { at : Span.t; are_functions : bool }
+
+type t = {
+  space : Env.space;
+  within : string list;
+  name : string;
+  hint : hint;
+  below : below option;
+}
 
 let no_hint = { near = []; elsewhere = []; instead = []; holds = []; habit = None }
 
@@ -100,7 +110,65 @@ let of_path ~scope space path =
         | None -> (Env.Structures, inside, within, name))
   in
   let space, inside, within, name = first_missing scope [] path in
-  { space; within = List.rev within; name; hint = hint ~scope ~inside space ~within name }
+  { space; within = List.rev within; name; hint = hint ~scope ~inside space ~within name;
+    below = None }
+
+(* Whether [dec] gives [name] a meaning in [space], as far as its first words tell: the
+   names inside a tuple's pattern or a `local` are left out. *)
+let declares space name (dec : Ast.dec) =
+  let is_named = String.equal name in
+  let of_nodes named nodes =
+    List.exists (fun (node : _ Ast.node) -> is_named (named node.desc)) nodes
+  in
+  match (space, dec.desc) with
+  | Env.Values, Fun { functions; _ } ->
+      List.exists (of_nodes (fun (clause : Ast.clause) -> clause.fun_name)) functions
+  | Values, Val { bindings; _ } ->
+      let rec binds (pattern : Ast.pat) =
+        match pattern.desc with
+        | Pat_name { qualifiers = []; name } -> is_named name
+        | Pat_constraint { pat; _ } -> binds pat
+        | Pat_name _ | Pat_wildcard | Pat_literal _ | Pat_con _ | Pat_op_con _ | Pat_cons _
+        | Pat_tuple _ | Pat_list _ | Pat_record _ | Pat_as _ | Pat_bits _ ->
+            false
+      in
+      List.exists (fun (binding : Ast.val_binding) -> binds binding.pattern) bindings
+  | (Values | Constructors), Datatype { datatypes; _ } ->
+      List.exists
+        (fun (datatype : Ast.datatype_binding Ast.node) ->
+          of_nodes
+            (fun (constructor : Ast.constructor_binding) -> constructor.constructor_name)
+            datatype.desc.constructors)
+        datatypes
+  | Types, Datatype { datatypes; withtypes } ->
+      of_nodes (fun (datatype : Ast.datatype_binding) -> datatype.datatype_name) datatypes
+      || of_nodes (fun (binding : Ast.type_binding) -> binding.type_name) withtypes
+  | Types, Type bindings -> of_nodes (fun (binding : Ast.type_binding) -> binding.type_name) bindings
+  | Structures, Structure bindings ->
+      of_nodes (fun (binding : Ast.structure_binding) -> binding.structure_name) bindings
+  | Signatures, Signature bindings ->
+      of_nodes (fun (binding : Ast.signature_binding) -> binding.signature_name) bindings
+  | ( (Values | Constructors | Types | Structures | Signatures),
+      ( Val _ | Fun _ | Type _ | Datatype _ | Datatype_replication _ | Local _ | Structure _ | Open _
+      | Signature _ ) ) ->
+      false
+
+let or_declared t ~by ~below =
+  let is_function (dec : Ast.dec) =
+    match dec.desc with
+    | Fun _ -> true
+    | Val _ | Type _ | Datatype _ | Datatype_replication _ | Local _ | Structure _ | Open _
+    | Signature _ ->
+        false
+  in
+  match (t.within, t.below) with
+  | [], None ->
+      let declaration = List.find_opt (declares t.space t.name) below in
+      let told (dec : Ast.dec) =
+        { at = dec.span; are_functions = is_function by && is_function dec }
+      in
+      { t with below = Option.map told declaration }
+  | _ :: _, _ | [], Some _ -> t
 
 let quoted name = Printf.sprintf "`%s`" name
 
@@ -113,7 +181,7 @@ let space_word : Env.space -> string = function
   | Structures -> "structure "
   | Signatures -> "signature "
 
-let subject { space; within; name; hint = _ } =
+let subject { space; within; name; hint = _; below = _ } =
   let printed = quoted (Types.printed_name name) in
   match (within, space) with
   | [], Values -> Printf.sprintf "there is no name %s here" printed
@@ -157,7 +225,7 @@ let instead_text = function
       let written name = quoted (Types.printed_name name) in
       Printf.sprintf "; there is %s" (Prose.joined ~last:"and" (List.map written names))
 
-let hint_text { within; name; hint; space = _ } =
+let hint_text { within; name; hint; space = _; below = _ } =
   match (hint, within) with
   | { near = _ :: _ as near; elsewhere; _ }, _ -> near_text ~within ~name near elsewhere
   | { elsewhere = []; habit = Some habit; _ }, _ -> "; " ^ Other_language.text habit
@@ -166,10 +234,22 @@ let hint_text { within; name; hint; space = _ } =
   | { elsewhere; instead; holds; _ }, _ ->
       holds_text holds ^ instead_text instead ^ elsewhere_text ~name elsewhere
 
-let text ~line_to_add t =
+let below_text ~here { at; are_functions } =
+  Printf.sprintf
+    ": its declaration is further down, at %s, and a name is declared above the place that uses \
+     it: move it up%s"
+    (Span.describe_from ~here at)
+    (if are_functions then ", or join the two functions with `and`" else "")
+
+let text ~here ~line_to_add t =
   let line =
     match (t.space, t.within) with
     | Structures, [] -> line_to_add t.name
     | Structures, _ :: _ | (Values | Constructors | Types | Signatures), _ -> None
   in
-  subject t ^ match line with Some line -> "; " ^ line | None -> hint_text t
+  subject t
+  ^
+  match (t.below, line) with
+  | Some below, _ -> below_text ~here below
+  | None, Some line -> "; " ^ line
+  | None, None -> hint_text t

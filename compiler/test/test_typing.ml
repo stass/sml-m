@@ -484,7 +484,8 @@ let error_cases =
       ^ one_helper_each );
     ( "val b = 1 = true",
       "test.sml:1:9: type mismatch in the argument of a function: \
-       expected int * int, found int * bool" );
+       expected int * int, found int * bool; the right side of `=` is a bool, where an int \
+       belongs" );
     ( "val (f, n) = ((fn x => x) (fn y => y), 1)",
       "test.sml:1:6: " ^ not_fixed_binding "'a -> 'a" );
     ( "fun g x = (x / x) = x",
@@ -514,7 +515,8 @@ let error_cases =
        found u32; `Int.fromBits` or `U32.toInt` makes an int of a u32" );
     ( "val x = 1 + true",
       "test.sml:1:9: type mismatch in the argument of a function: \
-       expected int * int, found int * bool" );
+       expected int * int, found int * bool; the right side of `+` is a bool, where an int \
+       belongs" );
     ( "fun f (x, y) = x + true",
       "test.sml:1:16: `+` does not apply to bool" );
     ( "datatype w = W of unit val b = W () = W ()",
@@ -775,7 +777,8 @@ let error_cases =
     ( "fun f () = let datatype state = A | B in A end fun g () = let \
        datatype state = A | B in A end val b = f () = g ()",
       "test.sml:1:103: type mismatch in the argument of a function: \
-       expected state * state, found state * state" );
+       expected state * state, found state * state; the right side of `=` is of another type with \
+       the same name" );
     (* No abbreviation can name itself: it would be unbound. *)
     ("type t = t",
       "test.sml:1:10: there is no type `t` here: a name is declared above the place that \
@@ -1041,7 +1044,8 @@ let parse_error_cases =
     ( "fun f (b : bytes) = parse b with <<x:u8>> of Done _ => 0 | Need _ => 0 \
        | Bad (r, _) => (case r of Parse.Length => 0 | _ => 1) + r",
       "test.sml:1:88: type mismatch in the argument of a function: \
-       expected int * int, found int * failure" );
+       expected int * int, found int * failure; the right side of `+` is a failure, where an int \
+       belongs" );
     (* A program's own Parse.Length is not the reason's. *)
     ( "structure Parse = struct datatype failure = Length end fun f (b : \
        bytes) = parse b with <<1:u8>> of Done _ => 0 | Need _ => 0 | Bad (r, \
@@ -2237,8 +2241,8 @@ let structure_error_cases =
     ( "structure A = struct end val x = A.y",
       "test.sml:1:34: `A` has no `y`" );
     ( "structure A = struct val x = y val y = 1 end",
-      "test.sml:1:30: there is no name `y` here: a name is declared above the place that \
-       uses it" );
+      "test.sml:1:30: there is no name `y` here: its declaration is further down, at 1:32, and a \
+       name is declared above the place that uses it: move it up" );
     ("open B",
       "test.sml:1:6: there is no structure `B` here: a name is declared above the place that \
        uses it");

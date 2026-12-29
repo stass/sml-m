@@ -1,5 +1,6 @@
 (* Near_name: the names that a misspelled name may have been meant to be.
-   Entry point: [nearest].  Caller: Unbound.
+   Entry point: [nearest].  Callers: Unbound,
+   Toml_table, Driver.
 
    A wrong suggestion sends a newcomer the wrong way, so the rule is strict.
    Capitals count for nothing, and past them an edit is a letter that is

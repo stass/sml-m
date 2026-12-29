@@ -8,9 +8,15 @@ type t
     [scope], and the last a name of [space].  One of them must have no meaning. *)
 val of_path : scope:Env.t -> Env.space -> string list -> t
 
-(** One line: what is missing, and how to write what was meant, where one name is
+(** [or_declared t ~by ~below] is [t], and whether one of [below], the declarations after
+    the declaration [by] that lacks the name, gives it. *)
+val or_declared : t -> by:Ast.dec -> below:Ast.dec list -> t
+
+(** One line, said from a report at [here]: what is missing, and how to write what was
+    meant, where one name is
     near (Near_name), or a structure of the scope has the very name; or all the
-    names of the structure asked, when they are few.  Of a structure that the
+    names of the structure asked, when they are few; or where it is declared further
+    down.  Of a structure that the
     scope lacks it says what [line_to_add] answers for its name, if anything, in
     place of a near one.  Every name in it is an identifier, cut short. *)
-val text : line_to_add:(string -> string option) -> t -> string
+val text : here:Span.t -> line_to_add:(string -> string option) -> t -> string
