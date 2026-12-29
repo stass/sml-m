@@ -1,0 +1,10 @@
+item(id: :radio_end_under_a_phone_unmeasured, title: "No board has shown the radio's end under a phone's link", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    The board case advertises ends the radio 400 times while the board advertises. An end under a link rests on reading
+    Zephyr's controller and on the host's fake: an event of a connection starts the same timer as one of the
+    advertising, and the link's interval is shorter, so an end meets it more often. Wanted: a second board that
+    connects with a link that Bluetooth does not allow, such as one with no timeout, some hundred times, and a first
+    one that advertises again behind each.
+    """).
+}

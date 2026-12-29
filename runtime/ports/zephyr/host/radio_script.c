@@ -240,6 +240,40 @@ bt_enable(bt_ready_cb_t ready)
 	return (0);
 }
 
+bool
+bt_is_ready(void)
+{
+	return (zephyr.ready);
+}
+
+/*
+ * The controller has begun an event just before it is told to stop, unless it had
+ * nothing to do any more: the event is called off, and its timer runs on.
+ */
+static void
+reset_controller(void)
+{
+	if (!zephyr.at_rest)
+		zephyr.timer_ends = ticks +
+		    (int64_t)DT_PROP_OR(DT_NODELABEL(hfxo), startup_time_us, 0) *
+		    CONFIG_SYS_CLOCK_TICKS_PER_SEC / 1000000 + 1;
+	zephyr.at_rest = true;
+}
+
+int
+bt_hci_cmd_send_sync(uint16_t opcode, struct net_buf *buf, struct net_buf **rsp)
+{
+	call_that_waits();
+	CHECK(opcode == BT_HCI_OP_RESET && buf == NULL && rsp == NULL);
+	CHECK(zephyr.ready);
+	if (zephyr.refuses_reset > 0) {
+		zephyr.refuses_reset--;
+		return (-EIO);
+	}
+	reset_controller();
+	return (0);
+}
+
 /*
  * The advertising ends, and a link, of which Zephyr's threads tell behind this call or,
  * where the test has them keep the storage, later.
@@ -254,6 +288,9 @@ bt_disable(void)
 		zephyr.refuses_end--;
 		return (-EIO);
 	}
+	reset_controller();
+	check(ticks >= zephyr.timer_ends, "a controller closed with its timer running",
+	    __LINE__);
 	zephyr.ready = false;
 	in_zephyr = true;
 	if (zephyr.advertises &&
@@ -433,6 +470,7 @@ bt_le_adv_start(const struct bt_le_adv_param *param, const struct bt_data *ad,
 		return (-EIO);
 	}
 	zephyr.advertises = true;
+	zephyr.at_rest = false;
 	return (0);
 }
 
@@ -685,12 +723,19 @@ bt_gatt_is_subscribed(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 	return ((kept->value & wish) != 0);
 }
 
-/* The driver sleeps until it is let run, by when a phone has taken what was sent. */
+/*
+ * The driver sleeps until it is let run, by when a phone has taken what was sent; or, with
+ * the controller at rest, for the time alone, in which nothing else happens.
+ */
 void
 k_sleep(k_timeout_t time)
 {
 	CHECK(on_driver_thread() && !in_zephyr && scheduler_held == 0);
-	CHECK(zephyr.held && time.ticks > 0);
+	CHECK((zephyr.held || zephyr.at_rest) && time.ticks > 0);
+	if (zephyr.at_rest) {
+		ticks += time.ticks;
+		return;
+	}
 	let_engine_run();
 	if (zephyr.phone_is_mute)
 		return;

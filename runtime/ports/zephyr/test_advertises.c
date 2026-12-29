@@ -8,10 +8,14 @@
  * The radio driver on the board, as far as the board itself can tell: Zephyr's
  * Bluetooth host starts, and it and its controller take each update of what the
  * board advertises; the port is made quiet while it advertises, with an update
- * outstanding; and a second engine has the radio with a table of its own, as large as
- * one can be.  Whether a receiver has any of it takes another board.
+ * outstanding; a second engine has the radio with a table of its own, as large as one
+ * can be; and the radio ends and starts again 400 times, each end at another
+ * moment of the controller's first event.  Whether a receiver has any of it takes
+ * another board.
  *
- * The seed, SMLM_ZEPHYR_SEED_QUIET_AT_ONCE, calls the port quiet with the radio on.
+ * The seeds: SMLM_ZEPHYR_SEED_QUIET_AT_ONCE calls the port quiet with the radio on, and
+ * SMLM_ZEPHYR_SEED_CLOSES_AT_ONCE, a fault of the glue, closes the controller while
+ * the timer of an event can still run, which stops the board.
  */
 
 #include "bluetooth.h"
@@ -26,6 +30,7 @@
 #include "test_threads.h"
 
 #define	LIMIT_SECONDS	5
+#define	LOOKS_PER_SECOND	10000
 #define	LENGTH(list)	((uint32_t)(sizeof(list) / sizeof((list)[0])))
 
 /* The two entries of the radio in the board's table. */
@@ -151,7 +156,7 @@ wait_until(bool (*holds)(void), const char *what)
 			    smlm_bluetooth_started()));
 		smlm_zephyr_doorbell_clear();
 		smlm_zephyr_idle_until(smlm_zephyr_now() +
-		    smlm_zephyr_tick_hz / 100);
+		    smlm_zephyr_tick_hz / LOOKS_PER_SECOND);
 	}
 	return (true);
 }
@@ -256,6 +261,38 @@ test_second_engine(void)
 	    smlm_port_test_fail("second_engine", "the table stays", 0));
 }
 
+/*
+ * The controller's first event begins with the advertising and sets a timer for 1.65 ms.
+ * The ends lie from the start of the advertising to well behind that timer.
+ */
+#define	ENDS		400
+#define	END_STEP_US	37
+#define	END_SPAN_US	3000
+
+static bool
+test_ends(void)
+{
+	if (smlm_port_test_engine(&(const smlm_config_t){ .apps = 1 }) == NULL)
+		return (false);
+	for (uint32_t i = 0; i < ENDS; i++) {
+		uint64_t until;
+
+		bind_advertisement();
+		smlm_bluetooth_start();
+		if (!wait_until(is_taken, "a start again"))
+			return (false);
+		until = smlm_zephyr_now() + (uint64_t)(i * END_STEP_US %
+		    END_SPAN_US) * smlm_zephyr_tick_hz / 1000000;
+		while (smlm_zephyr_now() < until)
+			continue;
+		smlm_bluetooth_quiesce();
+		if (!wait_until(smlm_bluetooth_quiet, "no end"))
+			return (false);
+	}
+	smlm_port_test_value("ends", "in all", ENDS);
+	return (true);
+}
+
 /* Nothing here turns the device on. */
 void
 smlm_port_test_device_irq(void)
@@ -270,5 +307,6 @@ smlm_port_test_run(void)
 	    smlm_port_test_engine(&(const smlm_config_t){ .apps = 1 }) !=
 	    NULL && smlm_port_test_report("advertises", test_advertises()) &&
 	    smlm_port_test_report("quiet", test_quiet()) &&
-	    smlm_port_test_report("second_engine", test_second_engine()));
+	    smlm_port_test_report("second_engine", test_second_engine()) &&
+	    smlm_port_test_report("ends", test_ends()));
 }

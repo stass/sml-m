@@ -234,6 +234,10 @@ if(CONFIG_SMLMICRO)
 		zephyr_library_sources(glue/bluetooth.c)
 		zephyr_library_include_directories(
 		    ${CMAKE_CURRENT_SOURCE_DIR}/../bluetooth)
+		if(SMLMICRO_SEED_CLOSES_AT_ONCE)
+			set_property(SOURCE glue/bluetooth.c APPEND PROPERTY
+			    COMPILE_DEFINITIONS SMLM_ZEPHYR_SEED_CLOSES_AT_ONCE)
+		endif()
 	endif()
 	if(CONFIG_SMLMICRO_TEMPERATURE)
 		zephyr_library_sources(glue/temperature.c)

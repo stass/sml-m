@@ -951,9 +951,9 @@ set_tests_properties(zephyr_analog_seed_asks_again PROPERTIES
 # one tried before the connection's storage is free; none behind a phone; none behind
 # one that was gone before Zephyr told of it; a phone's slot that outlives its link;
 # a port called quiet while the driver's thread still sends; one called quiet before
-# Zephyr's last call for a phone; and of a link that Bluetooth does not allow, one
-# with no timeout, one with too long a one and one whose board sleeps past it, each
-# of which stays; one that a phone made so later; a sending to it that nothing ends; and
+# Zephyr's last call for a phone; a controller closed at once behind its reset; and of
+# a link that Bluetooth does not allow, one with no timeout, one with too long a one
+# and one whose board sleeps past it, each of which stays; one that a phone made so later; a sending to it that nothing ends; and
 # the least and the greatest timeout refused.
 function(smlm_zephyr_bluetooth_test name source)
 	add_executable(${name} ${smlm_zephyr_dir}/host/${source}.c
@@ -1019,6 +1019,7 @@ foreach(row IN ITEMS
     "ZEPHYR_SEED_QUIET_AT_ONCE|test_given_up|bluetooth_quiet|link"
     "ZEPHYR_SEED_RECYCLED_LATE|test_given_up|recycled_waits|link"
     "ZEPHYR_SEED_ROWS_LEFT|test_given_up|zephyr.row_count == 0|link"
+    "ZEPHYR_SEED_CLOSES_AT_ONCE|test_given_up|closed with its timer running|link"
     "ZEPHYR_SEED_WAITS_FOR_PHONE|test_given_up|bluetooth_quiet|link"
     "ZEPHYR_SEED_TELLS_BY_ITSELF|test_told|a sending that waits for a phone|link"
     "ZEPHYR_SEED_NO_TIMEOUT_TAKEN|test_link_without_end|phone_connected|link"

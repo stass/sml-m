@@ -351,9 +351,11 @@ if(SMLM_APP_IMAGES)
 		smlm_zephyr_device_test(${name} test_temperature.c ""
 		    ${smlm_zephyr}/test_costs.c)
 	endforeach()
-	# The radio's driver, by the board's table with all of its devices.  The seed: a
-	# port that is called quiet at once, with the radio still on.
-	foreach(name IN ITEMS advertises advertises_quiet_at_once)
+	# The radio's driver, by the board's table with all of its devices.  The seeds: a
+	# port that is called quiet at once, with the radio still on; and, in the
+	# firmware around it, a controller that is closed at once behind its reset.
+	foreach(name IN ITEMS advertises advertises_quiet_at_once
+	    advertises_closes_at_once)
 		string(REPLACE advertises SMLM_ZEPHYR_SEED seed ${name})
 		string(TOUPPER ${seed} seed)
 		smlm_zephyr_device_test(${name} test_advertises.c ${seed}

@@ -4635,7 +4635,7 @@ Run from repo root.
   takes turns w/ the test, Zephyr's threads run within `phone_*`; `meanwhile` = what they do at the
   driver's nth unlock; a process per case, `BIN test_NAME`; seeds `zephyr_bluetooth_*`.
   Its end: `smlm_zephyr_quiesce()` -> `smlm_bluetooth_quiesce()` asks, the driver's thread `retire`s
-  (glue `disable`: `bt_disable`, wait for the connection's storage, then an own item through the
+  (glue `disable`: `bring_to_rest`, `bt_disable`, wait for the connection's storage, then an own item through the
   system work queue = behind Zephyr's `recycled` call, table back), `smlm_zephyr_quiet()`
   tells; then the devices can be bound + the radio started again (host case `test_given_up`).
   Trap: Zephyr's controller takes any supervision timeout at a connection, 0 = none, and
@@ -4645,7 +4645,12 @@ Run from repo root.
   zephyr-nrf54l15-bluetooth` (a new one that Kconfig can turn alone: add `turned_X` to the Makefile); Zephyr's own services in the linked ELF vs `spec/bluetooth`'s `kept`:
   `zephyr/own_services.rb ELF`. For a report: `smlm_bluetooth_{started,advertises,connected,...}` ->
   `smlm_ready_report_radio`. Indirect calls: `stack_targets_bluetooth.txt`.
-  Board case `advertises` (`test_advertises.c`: no receiver needed; threads, quiet, second engine, full table).
+  Board case `advertises` (`test_advertises.c`: no receiver needed; threads, quiet, second engine, full table,
+  400 ends at moments spread over the controller's first event; seed `advertises_closes_at_once`: fault 0x24).
+  Trap: `bt_disable` alone faults (pc in `hci_driver_close`, `udf`) where a radio event began < 1.65 ms before: its
+  one-shot ticker (id 0, `TICKER_ID_LLL_PREEMPT`) is still listed -> `ticker_deinit` = -EBUSY. Which of `ll_deinit`'s
+  calls failed: the record's xPSR (C clear = `ticker_deinit`'s compare, C set = the clock's). Which ticker: the byte
+  at `_instance` + 0x18 (`llvm-nm` the ELF, `probe-rs read` before any reset), 0 = this one.
 * **Color LEDs** (`ColorLed.strip`, `basis/kinds/color_led.toml`): the one driver
   `ports/pins/color_led.{h,c}` over four functions that each generator names
   (`smlm_color_led_functions_t`: store, off, start, darken; their names + callers in

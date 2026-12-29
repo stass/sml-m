@@ -86,6 +86,7 @@ typedef struct {
 	uint32_t	refuses_service;	/* the one so far away, or 0 */
 	bool		refuses_name;
 	uint32_t	refuses_end;	/* of the host: so many times */
+	uint32_t	refuses_reset;	/* of the controller: so many times */
 	bool		sending_waits;	/* for a buffer, until the driver has slept */
 	bool		phone_is_mute;	/* it keeps its link and every buffer */
 	bool		refuses_sending;
@@ -96,6 +97,8 @@ typedef struct {
 	/* What is on the air, and how it came there. */
 	bool		ready;
 	bool		advertises;
+	bool		at_rest;	/* the controller, since its reset */
+	int64_t		timer_ends;	/* the tick, of its last event's */
 	bool		held;
 	smlm_advertisement_packets_t air;
 	struct bt_le_adv_param param;

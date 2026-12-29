@@ -852,8 +852,8 @@ test_phone_beside_engine(uint32_t unused)
 /* ---- the port made quiet ---- */
 
 /* What the driver's thread is in the middle of when it is to retire. */
-enum { SENDING, STORAGE_KEPT, RECYCLED_LATE, ADVERTISING, OUTSTANDING, NOT_ENDED,
-	NOT_STARTED, PART_REFUSED, NEVER_BEGUN, GIVEN_UP };
+enum { SENDING, STORAGE_KEPT, RECYCLED_LATE, ADVERTISING, OUTSTANDING, NOT_RESET,
+	NOT_ENDED, NOT_STARTED, PART_REFUSED, NEVER_BEGUN, GIVEN_UP };
 
 /* An engine that has the radio, up to that point. */
 static void
@@ -881,6 +881,7 @@ begin_first(uint32_t point)
 	zephyr.enable_error = point == NOT_STARTED ? -1 : 0;
 	zephyr.refuses = point == OUTSTANDING ? ADVERTISEMENT : 0;
 	zephyr.refuses_end = point == NOT_ENDED;
+	zephyr.refuses_reset = point == NOT_RESET;
 	if (point != NEVER_BEGUN)
 		smlm_bluetooth_start();
 }
@@ -894,7 +895,8 @@ begin_first(uint32_t point)
 static void
 test_given_up(uint32_t point)
 {
-	const bool waits = point <= STORAGE_KEPT || point == NOT_ENDED;
+	const bool asks_again = point == NOT_RESET || point == NOT_ENDED;
+	const bool waits = point <= STORAGE_KEPT || asks_again;
 	uint32_t rung;
 
 	begin_first(point);
@@ -910,7 +912,7 @@ test_given_up(uint32_t point)
 		let_driver_run();
 	if (point == STORAGE_KEPT)
 		storage_given_back();
-	if (point == NOT_ENDED)
+	if (asks_again)
 		pass(pause_ticks);
 	CHECK(smlm_bluetooth_quiet() && !smlm_bluetooth_started());
 	CHECK(point == NEVER_BEGUN || (driver.ended && rings == rung + 1));

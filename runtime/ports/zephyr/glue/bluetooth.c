@@ -17,6 +17,7 @@
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/gatt.h>
+#include <zephyr/bluetooth/hci.h>
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/kernel.h>
 
@@ -683,6 +684,29 @@ do_nothing(struct k_work *last)
 static K_WORK_DEFINE(last_work, do_nothing);
 
 /*
+ * With each event of the radio the controller sets a timer, which measures the start of
+ * the board's crystal.  A reset calls the event off and leaves the timer running, and a
+ * controller that is closed under it takes that for a fault of its own and stops the
+ * board.
+ */
+#define	TIMER_ENDS_MS	5
+BUILD_ASSERT(DT_PROP_OR(DT_NODELABEL(hfxo), startup_time_us, 0) <
+    TIMER_ENDS_MS * 1000, "the crystal starts more slowly");
+
+/*
+ * Leaves the controller nothing to do, and waits until its last timer has ended.  What
+ * the host still sends on a phone's link, the controller refuses.
+ */
+static bool
+bring_to_rest(void)
+{
+	if (bt_hci_cmd_send_sync(BT_HCI_OP_RESET, NULL, NULL) != 0)
+		return (false);
+	(void)k_sleep(K_MSEC(TIMER_ENDS_MS));
+	return (true);
+}
+
+/*
  * The host's end returns before it has told of a phone's, which the system's work queue
  * does behind it.  The storage of the connection comes back last.  Its recycled is then
  * in that queue, called or not, so an item put behind it is done after the call.  A
@@ -691,10 +715,18 @@ static K_WORK_DEFINE(last_work, do_nothing);
 bool
 smlm_zephyr_bluetooth_disable(void)
 {
-	int error = bt_disable();
 	struct k_work_sync sync;
 	uint32_t connections;
+	int error;
 
+#ifndef SMLM_ZEPHYR_SEED_CLOSES_AT_ONCE
+	/* Seeded fault: without this, the last event's timer can still run. */
+	if (bt_is_ready() && !bring_to_rest())
+		return (false);
+#else
+	(void)bring_to_rest;
+#endif
+	error = bt_disable();
 	if (error != 0 && error != -EALREADY)
 		return (false);
 	for (;;) {

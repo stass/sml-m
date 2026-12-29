@@ -53,7 +53,7 @@ ZEPHYR_CASES = app fault stack loop_store data_run clock wake post tick float st
 	seed_unprotected_loop_store seed_unprotected_data_run \
 	seed_thread seed_priority seed_idle seed_window seed_alarm seed_post \
 	$(ZEPHYR_BLUETOOTH) $(ZEPHYR_DEVICES)
-ZEPHYR_BLUETOOTH = advertises advertises_quiet_at_once
+ZEPHYR_BLUETOOTH = advertises advertises_quiet_at_once advertises_closes_at_once
 ZEPHYR_PINS = pins radio_pins pins_change_untold pins_reset_keeps pins_unrung
 ZEPHYR_LIGHTS = lights radio_lights lights_exchanged lights_level_short lights_period_at_once
 ZEPHYR_ANALOG = analog radio_analog seed_input
@@ -1364,6 +1364,7 @@ zephyr-nrf54l15-seed_unprotected_loop_store zephyr-nrf54l15-seed_unprotected_dat
     ZEPHYR_SEED = -DSMLM_SEED=unprotected
 zephyr-nrf54l15-starts: ZEPHYR_SEED = -DSMLM_COUNTS_STARTS=ON
 zephyr-nrf54l15-starts_once: ZEPHYR_SEED = -DSMLM_COUNTS_STARTS=ON -DSMLM_STARTS_ONCE=ON
+zephyr-nrf54l15-advertises_closes_at_once: ZEPHYR_SEED = -DSMLMICRO_SEED_CLOSES_AT_ONCE=ON
 zephyr-nrf54l15-radio_seed_lock: ZEPHYR_SEED = -DSMLM_SEED=lock
 zephyr-nrf54l15-radio_seed_hold: ZEPHYR_SEED = -DSMLM_SEED=hold
 

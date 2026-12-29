@@ -13,6 +13,7 @@
 #ifndef SMLM_FAKE_BLUETOOTH_H
 #define	SMLM_FAKE_BLUETOOTH_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/types.h>
@@ -66,9 +67,18 @@ struct bt_le_adv_param {
 
 typedef void	(*bt_ready_cb_t)(int error);
 
-/* Each but bt_id_get waits for the controller. */
+/* The board's crystal, as its devicetree has it, takes so many microseconds to start. */
+#define	DT_NODELABEL(label)			label
+#define	DT_PROP_OR(node, property, otherwise)	1650
+
+/* Each but bt_id_get and bt_is_ready waits for the controller. */
 int	bt_enable(bt_ready_cb_t ready);
 int	bt_disable(void);
+bool	bt_is_ready(void);
+#define	BT_HCI_OP_RESET	0x0C03
+struct net_buf;
+int	bt_hci_cmd_send_sync(uint16_t opcode, struct net_buf *buf,
+	    struct net_buf **rsp);
 void	bt_id_get(bt_addr_le_t *addresses, size_t *count);
 int	bt_le_adv_start(const struct bt_le_adv_param *param,
 	    const struct bt_data *ad, size_t ad_len, const struct bt_data *sd,
