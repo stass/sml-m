@@ -1,0 +1,19 @@
+item(id: :game_library_names, title: "The library game: its four names, its rate, and whether 0.1 has it", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 46. What a person writes, over the screen that the program has made:
+
+    val game = Game.create screen
+    Game.frame (game, [score, bat, ball]);
+    Game.touch (ball, bat)
+    Game.random (game, 63)
+
+    A thing is (x, y, picture). frame shows these things and no others, and waits for the rest of
+    a thirtieth of a second. Screen gains Screen.scene, a picture of things at places.
+    Others say: update, draw, tick or show for frame; collide or overlap for touch.
+    Recommended: these names, thirty frames a second with no number to state, and beside 0.1
+    (plan L4). A whole game of 27 lines compiles over a probe of the libraries.
+  """).
+  asks(question: "Are Game.create, frame, touch and random, at thirty frames a second and beside 0.1, what you want for small games?").
+}

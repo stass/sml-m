@@ -1,0 +1,14 @@
+item(id: :game_chance_source, title: "Chance is the same at each start until somebody has pressed", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 46, "Chance". No program can get a number that the chip did not foresee: the examples
+    candle, flames and others carry a row of their own that starts alike each time.
+    a. Game.random as designed: it moves on with each frame, so a game that waits for a press
+       first seldom begins alike. No new operation in any port.
+    b. First an operation that asks the chip for chance, in each port, and Game.random and a
+       library of its own over it.
+    Recommended: a now, and b later under the same name when a program other than a game asks.
+  """).
+  asks(question: "Is chance that begins alike until the first press good enough for games now?").
+}

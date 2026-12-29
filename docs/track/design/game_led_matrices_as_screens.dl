@@ -1,0 +1,16 @@
+item(id: :game_led_matrices_as_screens, title: "LED matrices as screens, so that a game runs on them too", severity: :low) {
+  tag(name: :design).
+  tag(name: :question).
+  body(text: """
+    Design 46, "The other screens"; design 44 left LED matrices apart. The proposal: Screen.grid
+    (the micro:bit's 25 LEDs, over the service of Grid.scan) and Screen.panel (a ColorLed.strip and
+    its width) each make a screen, and show and Game work on them, and print on the panel. Drawn dot by dot
+    a whole panel takes 81 ms by a model of an RP2040, so a game there lives from what changed;
+    a ball and a bat are about 1 ms a frame.
+    a. Both, after the kit's screen and the T-Deck (plan L4.5). One way to draw on everything.
+       A text on 5 by 5 dots stays Grid.scroll's.
+    b. Leave them apart: a game on LEDs is written with Grid.show and Strip.draw, without Game.
+    Recommended: a.
+  """).
+  asks(question: "Shall the micro:bit's LEDs and an LED panel become screens, Screen.grid and Screen.panel?").
+}

@@ -1,0 +1,11 @@
+item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on a board", severity: :low) {
+  tag(name: :hypothesis).
+  body(text: """
+    Design 46, "Costs": counted steps, modeled drawing and a computed wire, from a probe that is
+    not in the tree. The drawing on the color chip was counted there and not compared dot by dot.
+    The probe's programs and figures are to be filed in the records repo and cited in the section.
+    Plan rows L4.1, L4.3 and L4.4 settle the rest.
+  """).
+  idea(name: :breakout_within_eight_ms, claim: "On a Pico WH with the kit's SSD1306 at 400 kHz a frame of Breakout with 32 bricks takes less than 8 ms (plan L4.3)",
+    verdict: :untested, evidence: "").
+}
