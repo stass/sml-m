@@ -5,8 +5,9 @@
  */
 
 /*
- * The runners' part with registers on an I2C bus, which an image asks for by the
- * address RUNNER_SENSOR_ADDRESS.  It plays an MPU6050 as far as its maker's map of
+ * The runners' part on an I2C bus that keeps what it is told, which an image asks for by
+ * its address.  At RUNNER_SCREEN_ADDRESS it is a screen, whose chip is runner_screen.h's.
+ * At RUNNER_SENSOR_ADDRESS it plays an MPU6050 as far as its maker's map of
  * registers (RM-MPU-6000A-00, revision 4.2) says how one answers: the first byte sent
  * to it is the number of a register, those behind it go into the registers from there
  * on, and a reply comes from there on.  It is a part that a test made up, and nothing
@@ -20,13 +21,14 @@
  *	  there since the last one, which a real part would not take; asleep, it is
  *	  zeros.
  *
- * A write from register RUNNER_FATES on, which the part does not have, says what
+ * A write from register RUNNER_FATES on, which neither part has, says what
  * becomes of the exchanges behind it, a byte for each, and the last one for all that
- * follow.  Such a write always succeeds itself, once the bus takes it.
+ * follow.  Such a write always succeeds itself, once the bus takes it.  Of an exchange
+ * that fails the sensor takes nothing, and the screen all but the last byte.
  *
  * It prints the lines of the devices that lend (runner_streams.h) and signals
  * wherever a further attempt can come to something.  A reset of the device drops its
- * exchange, and the part keeps its registers and the fates that it was told.
+ * exchange, and the part keeps what it holds and the fates that it was told.
  */
 
 #ifndef SMLM_RUNNER_SENSOR_H
@@ -35,7 +37,11 @@
 #include "runner_devices.h"
 #include "smlmicro.h"
 
-enum { RUNNER_SENSOR_ADDRESS = 0x68, RUNNER_FATES = 0xf0 };
+enum {
+	RUNNER_SCREEN_ADDRESS = 0x3c,
+	RUNNER_SENSOR_ADDRESS = 0x68,
+	RUNNER_FATES = 0xf0
+};
 
 enum {
 	FATE_WHOLE,		/* its reply is there at once */
@@ -43,14 +49,16 @@ enum {
 	FATE_TIMEOUT,		/* no end in time, and the bus busy a while on */
 	FATE_BUS_FAILED,
 	FATE_LATE,		/* a reply that some looks do not find yet */
-	FATE_STUCK		/* a timeout, and the bus of no use from then on */
+	FATE_STUCK,		/* a timeout, and the bus of no use from then on */
+	FATE_ONES,		/* a reply of ones, as of a part that gives none */
+	FATE_WHOLES = 0x80	/* with a count in the low bits, so many whole ones */
 };
 
 /* The kind's scopes, in the order of its operations' names. */
 extern const smlm_scope_t runner_sensor_scopes[];
 
-/* The state of the image's one such part, held by the device that held is. */
-void	*runner_sensor_of(const runner_device_state_t *held);
+/* The state of the image's one such part, of that address, held by the device that held is. */
+void	*runner_sensor_of(const runner_device_state_t *held, uint32_t address);
 
 /* The device's reset. */
 void	 runner_sensor_reset(void *state, uint32_t end);

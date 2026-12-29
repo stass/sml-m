@@ -489,14 +489,14 @@ static const smlm_storage_t strip_storage = {
 static const int64_t input_values[INPUT_PARAMETERS] = { 2 };
 static const smlm_range_t input_admits[INPUT_PARAMETERS] = { { 2, 2 } };
 
-/* A sensor of temperature here, and the one with registers. */
+/* A sensor of temperature here, and the part that keeps what it is told. */
 static const int64_t bus_values[BUS_PARAMETERS] = { 0x48, BUS_SPEED };
-static const int64_t sensor_values[BUS_PARAMETERS] = {
+static int64_t sensor_values[BUS_PARAMETERS] = {
 	RUNNER_SENSOR_ADDRESS, BUS_SPEED };
 static const smlm_range_t bus_admits[BUS_PARAMETERS] = { { 0x48, 0x48 },
 	{ BUS_SPEED, BUS_SPEED } };
 static const smlm_range_t sensor_admits[BUS_PARAMETERS] = {
-	{ RUNNER_SENSOR_ADDRESS, RUNNER_SENSOR_ADDRESS },
+	{ RUNNER_SCREEN_ADDRESS, RUNNER_SENSOR_ADDRESS },
 	{ BUS_SPEED, BUS_SPEED } };
 
 /* A stream here, which is no wire. */
@@ -586,16 +586,23 @@ end_of(const smlm_need_t *need, uint32_t kind)
 	    request.end_policy : 1);
 }
 
-/* Whether the need's line has the address of the part with registers. */
-static bool
-is_the_sensor(const smlm_need_t *need, uint32_t kind)
+/*
+ * The address of the need's line where it is one of the part that keeps what it is
+ * told, or SMLM_NONE.
+ */
+static uint32_t
+sensor_address(const smlm_need_t *need, uint32_t kind)
 {
 	smlm_request_t request;
+	uint32_t address;
 
-	return (kind == I2C_DEVICE && smlm_request_of(need, &request) &&
-	    request.value_count == BUS_PARAMETERS &&
-	    smlm_load_le(request.values, SMLM_IMAGE_REQUEST_VALUE_SIZE) ==
-	    RUNNER_SENSOR_ADDRESS);
+	if (kind != I2C_DEVICE || !smlm_request_of(need, &request) ||
+	    request.value_count != BUS_PARAMETERS)
+		return (SMLM_NONE);
+	address = (uint32_t)smlm_load_le(request.values,
+	    SMLM_IMAGE_REQUEST_VALUE_SIZE);
+	return (address == RUNNER_SENSOR_ADDRESS ||
+	    address == RUNNER_SCREEN_ADDRESS ? address : SMLM_NONE);
 }
 
 /* Whether the need's line of pulses states a trigger, whose name then has bytes. */
@@ -726,7 +733,7 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    runner_kinds, RUNNER_KINDS, need.kind);
 			const runner_device_state_t held = { .slot = slot,
 			    .place = place };
-			uint32_t of;
+			uint32_t of, address;
 
 			if (kind == NULL ||
 			    need.name_bytes >= sizeof(d->fields[at]))
@@ -774,7 +781,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 			    .parameters = runner_parameters[of].values,
 			    .parameter_count = kind->parameter_count,
 			    .device = at, .end = end_of(&need, of) };
-			if (is_the_sensor(&need, of)) {
+			address = sensor_address(&need, of);
+			if (address != SMLM_NONE) {
 				if (sensor_held)
 					return (false);
 				sensor_held = true;
@@ -782,7 +790,8 @@ runner_devices_of(const smlm_sections_t *sections, runner_devices_t *d,
 				d->devices[at].admits = sensor_admits;
 				d->devices[at].reset = runner_sensor_reset;
 				d->devices[at].state =
-				    runner_sensor_of(&d->states[at]);
+				    runner_sensor_of(&d->states[at], address);
+				sensor_values[0] = address;
 				d->bindings[at].parameters = sensor_values;
 			}
 			if (of == PULSE_LINE) {

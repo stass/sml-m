@@ -1,0 +1,11 @@
+# On a Raspberry Pi Pico:
+#   a screen of 128 by 64 dots with the chip SSD1306: its VCC to 3V3, GND to GND, SDA to
+#   GP4 and SCL to GP5.  Read the words beside its pins first: on some of these screens
+#   GND and VCC are the other way round.
+#   a DHT11: its VCC to 3V3, its data leg to GP17 and its GND to GND.
+# Never VCC to VBUS: a part fed 5 V can put them on a pin, which can destroy the board.
+libraries = ["dht11", "oled"]
+
+[devices]
+climate = { at = "PULSES", line = "GP17" }
+screen = { at = "I2C", address = 0x3C, speed = 400000 }

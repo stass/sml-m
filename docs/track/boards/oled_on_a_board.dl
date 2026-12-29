@@ -1,0 +1,18 @@
+item(id: :oled_on_a_board, title: "The library oled has not met a real screen", severity: :medium) {
+  body(text: """
+    It was written from the chip's sheet and held to a stand-in made from the same sheet. A quick
+    program with nearly the same settings ran on a kit's screen on a Raspberry Pi Pico WH; the
+    library's own have not. To be seen, on that screen:
+    - examples/screen shows two lines, the right way round and at the edge that the page says;
+    - Oled.start answers Ok, so the chip gives its status when it is read behind a second start and
+      without a stop, which the sheet has no picture of. It gives I2C a read mode (8.1.5) and says "No
+      status read is provided for serial mode" (10.1.21), by which it means SPI. Where it does not, start answers Unexpected
+      or NoAnswer on a screen that works, and the library has to do without the question;
+    - each character of the font can be read;
+    - a screen whose VCC is pulled and put back is told as an error, and comes back by a start;
+    - the brightness: the level of 0xDB is the sheet's 0x20 and not the 0x40 of common programs,
+      which its table does not have;
+    - how long a line takes, against 6.1 ms at 400 kHz and 24.3 at 100 by arithmetic, and the sleeps.
+  """).
+  idea(name: :status_after_a_second_start, claim: "Oled.start on the kit's screen answers Ok, and Unexpected behind a cut of its power that ends before the next text", verdict: :untested, evidence: "").
+}

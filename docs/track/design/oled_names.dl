@@ -1,0 +1,23 @@
+item(id: :oled_names, title: "The names of the library oled wait for the owner", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    What a person writes for a screen, beside its line of [devices]:
+
+    screen = { at = "I2C", address = 0x3C, speed = 400000 }
+      case Oled.start screen of
+        Ok oled => ignore (Oled.text (oled, 0, "22.6 C"))
+      | Err _ => ()
+
+    Oled.start (device): sets the screen up and makes it dark, as Mpu6050.start readies a sensor.
+    Oled.text (screen, line, text): the owner was shown this one. A line below 0 is line 0 and
+    one above 3 is line 3, as every output of a library holds what it is told to its range; ending
+    the process there would find a slip sooner, and a lamp that shows it wrongly is not worth it.
+    Oled.clear (screen): makes the four lines dark. Others say clearDisplay, fill(0), clear.
+    Registers.writeBytes (part, register, count, byteAt): several bytes in one exchange, for a
+    library's author and no beginner. Others say writeBytes, write_then_readinto, burst_write.
+    The example is examples/screen. A second size of letters, of 21 characters in 8 lines, would
+    be one function and no second font, and is left out.
+    Recommended: these names as they are.
+  """).
+  asks(question: "Do the names Oled.start, Oled.text and Oled.clear stand, with a line outside 0 to 3 held to the nearest, and Registers.writeBytes under them?").
+}

@@ -266,6 +266,9 @@ The program stays on the board and starts again whenever the board has power.
   [examples/tilt](examples/tilt/tilt.sml) colors a strip of LEDs by how it is tilted.
   `registers` reads any part of that sort, by a line or two for each
   ([I2C](docs/language/i2c.md)). Neither has read a part yet.
+- **Text on a small screen.** The library `oled` writes four lines on the screen of 128 by 64
+  dots that many kits have, and [examples/screen](examples/screen/screen.sml) shows the room's
+  temperature and humidity there ([how to wire it](docs/language/screens.md)).
 - **Where am I?** [examples/gps](examples/gps/gps.sml) lights the board's LED while a GPS
   module on a serial line knows its place: one wire, and `gps = "GP5"` in the project
   file of a Raspberry Pi Pico. It has not heard a module yet. A micro:bit V2 and the
@@ -296,6 +299,7 @@ The program stays on the board and starts again whenever the board has power.
   [reading a voltage](docs/language/analog.md),
   [measuring a distance](docs/language/distance.md),
   [measuring temperature and humidity](docs/language/climate.md),
+  [writing on a small screen](docs/language/screens.md),
   [lighting a strip of color LEDs](docs/language/color-leds.md),
   [reading the chip's temperature](docs/language/temperature.md),
   [saying a line of text](docs/language/log.md), which `smlm run` shows as it comes,

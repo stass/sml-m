@@ -15,6 +15,9 @@ kit, sold as an MPU6050. Its chip was a relative, an MPU-6515. Many such boards 
 library takes those that tell acceleration as an MPU6050 does. No part has been tried on the
 micro:bit's bus at the edge.
 
+A small screen is wired in the same way, and the library `oled` writes on it:
+[text on a small screen](screens.md).
+
 ## Wiring
 
 With an MPU6050 on a small board of its own:
@@ -137,13 +140,15 @@ fun temperature sensor =
   part's.
 - `Registers.write (part, register, value)` sets one register. `Ok ()` says that the part has
   acknowledged it.
-- Both answer `Err Registers.NoAnswer` where the part did not acknowledge, `Err Registers.Bus`
+- `Registers.writeBytes (part, register, count, byteAt)` writes `count` bytes, up to 31, from a
+  register on, in one exchange: `byteAt 0` is the first, `byteAt 1` the next.
+- All three answer `Err Registers.NoAnswer` where the part did not acknowledge, `Err Registers.Bus`
   where the bus failed or did not end in time, and `read` answers `Err Registers.Unexpected`
   where `make` gave `NONE`. After any of them set the part up again from its start.
 - A part that answers is not yet a part that measures. From the moment it has power
   until its first measurement, this one answers zeros, which here would be 36.53 degrees. So wait as its data sheet says, and wake it again
   if it may have lost its power.
-- Both wait by sleeping. A message that comes meanwhile is there afterwards, and other
+- All wait by sleeping. A message that comes meanwhile is there afterwards, and other
   processes run on. An answer of `I2c.exchange` that the program itself did not take is lost.
 
 Ask with `I2c.exchange`, as above, where the process has something else to do until the answer

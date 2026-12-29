@@ -1,7 +1,7 @@
 (* Registers: the numbered bytes of a part on an I2C bus.  A library that knows such a
    part stands on this one.
 
-   Both functions wait by sleeping, so a message to the process that calls stays in its
+   All its functions wait by sleeping, so a message to the process that calls stays in its
    mailbox meanwhile.  They wait for the end of an exchange, which the bus bounds, and
    before it for a bus that still has another one, for as long as it has. *)
 structure Registers :> sig
@@ -19,6 +19,11 @@ structure Registers :> sig
 
   (* Writes a byte into a register.  Once it returns Ok, the part has acknowledged it. *)
   val write : I2c.device * u8 * u8 -> (unit, error) result
+
+  (* Writes so many bytes from a register on, in one exchange, each the function's for its
+     place from 0.  Once it returns Ok, the part has acknowledged them all.  A board has
+     room for 31. *)
+  val writeBytes : I2c.device * u8 * int * local (int -> u8) -> (unit, error) result
 end = struct
   datatype error = NoAnswer | Bus | Unexpected
 
@@ -60,5 +65,23 @@ end = struct
       case begin (part, 0, (fn room => Buffer.buildInto (room, <<register:u8, value:u8>>)) at r) of
         Ok () => finish (part, fn _ => SOME ())
       | Err error => Err error
+    end
+
+  fun writeBytes (part, first, count, byteAt : local (int -> u8)) =
+    let
+      fun behind (room : local Buffer.writer, i) =
+        if i = count then Ok ()
+        else
+          case Buffer.buildInto (room, <<(byteAt i):u8>>) of
+            Ok () => behind (room, i + 1)
+          | full => full
+      fun send (room : local Buffer.writer) =
+        case Buffer.buildInto (room, <<first:u8>>) of Ok () => behind (room, 0) | full => full
+    in
+      region r limit 64 in
+        case begin (part, 0, (fn room => send room) at r) of
+          Ok () => finish (part, fn _ => SOME ())
+        | Err error => Err error
+      end
     end
 end

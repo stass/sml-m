@@ -385,6 +385,47 @@ end
 desk.holds("climate", &says_climate)
 desk.caught("a sum that is not held to the bits", "climate", library: { "dht" => { "= sum\n" => "= sum orelse true\n" } }, &says_climate)
 
+# What stands on the screen's lines, by the font of the library itself, whose drawing the
+# program library_oled is held to: each line that was drawn whole, with its number.
+SHEETS = File.read(File.expand_path("../../../libraries/oled/oled.sml", __dir__)).scan(/"([.# ]{71})"/).flatten.each_slice(8)
+CHARACTERS = SHEETS.flat_map { |rows| rows.map { |row| row.split(" ") }.transpose }.each_with_index.to_h { |dots, i| [dots, (32 + i).chr] }
+def screen_lines(sent)
+  sent.slice_when { |_, bytes| bytes.first.zero? }.filter_map do |(window, *dots)|
+    bytes = dots.select { |first, *| first == 0x40 }.flat_map { |_, *rest| rest }
+    next unless window.size == 7 && bytes.size == 240
+
+    rows = (0...16).step(2).map do |y|
+      (0...120).step(2).map { |x| bytes[y / 8 * 120 + x][y % 8] == 1 ? "#" : "." }.each_slice(6).map { |dot| dot.first(5).join }
+    end
+    [window[5] / 2, rows.transpose.map { |character| CHARACTERS.fetch(character) }.join.rstrip]
+  end
+end
+
+# The readings of the runners' DHT11 (runner_pulse.c) on the screen: 0 climate, 1 screen.
+missing = ["no sensor", ""]
+READINGS = [["26.0 C", "33 %"], missing, missing, ["26.9 C", "33 %"], missing, ["-10.1 C", "33 %"]].freeze
+shows_readings = lambda do |readings, starts|
+  lambda do |acts|
+    lines = screen_lines(acts.sent(1))
+    expected = readings.flat_map { |upper, lower| [[0, upper], [1, lower]] }
+    begun = acts.sent(1).count { |bytes| bytes.first.zero? && bytes.include?(0xAE) }
+    if lines.first(expected.size) != expected then "it shows #{lines.first(expected.size)}"
+    elsif begun != starts then "the screen is started #{begun} times"
+    end
+  end
+end
+desk.holds("screen", &shows_readings.call(READINGS, 1))
+desk.caught("a cold day without its minus", "screen", program: { "if thousandths < 0" => "if false" }, &shows_readings.call(READINGS, 1))
+
+# The screen is unplugged during its second reading, behind the 38 exchanges of its start and
+# the 20 of the first, and answers again at the second start behind it.
+loose = { "= find (climate, screen)\n" =>
+          "= (ignore (I2c.exchange (screen, 0, fn room => Buffer.buildInto (room, <<0xF0:u8, 186:u8, 1:u8, 1:u8, 1:u8, 0:u8>>)));\n    " \
+          "find (climate, screen))\n" }
+later = shows_readings.call([READINGS.first, *READINGS.drop(2)], 3)
+desk.holds("screen", program: loose, &later)
+desk.caught("a failed text passed over", "screen", program: { **loose, "    | _ => find (climate, screen)" => "    | _ => show (climate, screen, oled)" }, &later)
+
 # The chime of tune and melody: pitches in hertz and lengths in thousandths of a second.
 CHIME = [[330, 400], [262, 400], [294, 400], [196, 800], [0, 200], [262, 400], [294, 400], [330, 400], [262, 800]].freeze
 

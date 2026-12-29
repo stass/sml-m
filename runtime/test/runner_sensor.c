@@ -4,12 +4,13 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* The runners' part with registers: see runner_sensor.h. */
+/* The runners' part that keeps what it is told: see runner_sensor.h. */
 
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "runner_screen.h"
 #include "runner_sensor.h"
 #include "runner_streams.h"
 
@@ -46,6 +47,7 @@ static const int16_t pulls[][AXES] = { { 0, 0, 16384 }, { 8192, 0, 14189 },
 
 typedef struct {
 	runner_device_state_t	device;
+	uint32_t		address;
 	uint8_t			registers[256];
 	uint8_t			fates[ROOM];
 	uint32_t		fate_count;
@@ -72,10 +74,11 @@ reset_registers(sensor_t *s)
 }
 
 void *
-runner_sensor_of(const runner_device_state_t *held)
+runner_sensor_of(const runner_device_state_t *held, uint32_t address)
 {
-	sensor = (sensor_t){ .device = *held };
+	sensor = (sensor_t){ .device = *held, .address = address };
 	reset_registers(&sensor);
+	runner_screen_power_on();
 	return (&sensor);
 }
 
@@ -92,11 +95,23 @@ runner_sensor_reset(void *state, uint32_t end)
 static uint32_t
 next_fate(sensor_t *s)
 {
+	uint8_t *told = &s->fates[s->fates_met];
+	uint32_t fate;
+
 	if (s->fate_count == 0)
 		return (FATE_WHOLE);
-	if (s->fates_met < s->fate_count)
+	if (*told == FATE_WHOLES && s->fates_met + 1 < s->fate_count) {
 		s->fates_met++;
-	return (s->fates[s->fates_met - 1]);
+		told++;
+	}
+	if (*told > FATE_WHOLES) {
+		--*told;
+		return (FATE_WHOLE);
+	}
+	fate = *told == FATE_WHOLES ? FATE_WHOLE : *told;
+	if (s->fates_met + 1 < s->fate_count)
+		s->fates_met++;
+	return (fate);
 }
 
 static uint64_t
@@ -170,18 +185,32 @@ measure(sensor_t *s)
 }
 
 static void
+exchange_registers(sensor_t *s, const uint8_t *sent, uint32_t count)
+{
+	const uint32_t first = count == 0 ? 0 : sent[0];
+
+	if (count > 1)
+		write_registers(s, first, sent + 1, count - 1);
+	if (first == REGISTER_PULL && s->wanted > 0)
+		measure(s);
+	for (uint32_t i = 0; i < s->wanted; i++)
+		s->device.held[i] = s->registers[(first + i) %
+		    sizeof(s->registers)];
+}
+
+static void
 exchange_close(void *state, uint32_t count)
 {
 	sensor_t *s = state;
 	const uint8_t *sent = s->device.held;
-	const uint32_t first = count == 0 ? 0 : sent[0];
+	const bool tells_fates = count > 1 && sent[0] == RUNNER_FATES;
 	uint32_t fate = FATE_WHOLE;
 
 	s->device.out = false;
 	runner_print_act(&s->device, "closed", OPERATION_EXCHANGE);
 	runner_print_bytes("sent", sent, count);
 	s->pending = true;
-	if (first == RUNNER_FATES && count > 1) {
+	if (tells_fates) {
 		s->fate_count = count - 1;
 		s->fates_met = 0;
 		memcpy(s->fates, sent + 1, s->fate_count);
@@ -194,14 +223,15 @@ exchange_close(void *state, uint32_t count)
 	s->outcome = fate == FATE_NO_ANSWER ? ANSWER_NO_ANSWER :
 	    fate == FATE_TIMEOUT || fate == FATE_STUCK ? ANSWER_TIMEOUT :
 	    fate == FATE_BUS_FAILED ? ANSWER_UNAVAILABLE : 0;
-	if (s->outcome == 0) {
-		if (count > 1 && first != RUNNER_FATES)
-			write_registers(s, first, sent + 1, count - 1);
-		if (first == REGISTER_PULL && s->wanted > 0)
-			measure(s);
-		for (uint32_t i = 0; i < s->wanted; i++)
-			s->device.held[i] = s->registers[(first + i) %
-			    sizeof(s->registers)];
+	if (s->outcome != 0 && s->address == RUNNER_SCREEN_ADDRESS && count > 0)
+		runner_screen_exchange(sent, count - 1, s->device.held, 0);
+	if (s->outcome == 0 && !tells_fates) {
+		if (s->address == RUNNER_SCREEN_ADDRESS)
+			runner_screen_exchange(sent, count, s->device.held, s->wanted);
+		else
+			exchange_registers(s, sent, count);
+		if (fate == FATE_ONES)
+			memset(s->device.held, 0xff, s->wanted);
 	}
 	smlm_device_ready(s->device.ready);
 }
