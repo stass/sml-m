@@ -73,7 +73,7 @@ The loop is each library's own, since what may be asked again differs: a whole g
 
 **The page.**
 
-- **The letters** are `Screen.medium`, 8 by 16 dots: four lines of 16 characters on the kit's glass ("Questions for the owner"). A character is one cell, as in `Screen.text`, and the box where the font lacks it. **The place** is the whole glass: lines from the top, each from the left, the rest black. So a shorter text leaves nothing of a longer one.
+- **The letters** are `Screen.medium`, 8 by 16 dots: four lines of 16 characters on the kit's glass (the owner's choice). A character is one cell, as in `Screen.text`, and the box where the font lacks it. **The place** is the whole glass: lines from the top, each from the left, the rest black. So a shorter text leaves nothing of a longer one.
 - **A second line** begins at a newline in the text, in this function alone. A line longer than the glass is wide goes on in the next line, at the character and not at the word, and what does not fit under the last line is not shown. Nothing is said about it.
 - **The text is cut to what the glass holds, at a whole character, before a picture is made of it**, so the work is a full glass's whatever the text's length. The caller's text itself is kept for as long as the call waits, as its caller keeps it.
 
@@ -84,7 +84,7 @@ Each is whole but for its project file, which is the line that the part's page h
 | Part | What it needs, and what the plain function is |
 |---|---|
 | Kit screen | `Screen.oled`, `Screen.print` |
-| DHT11, DHT22 | `Dht11.sensor`. `Dht11.celsius` and `Dht11.percent` give a whole number, cut toward zero as the guide's program cuts it. Each waits the two seconds that the sensor asks for between two requests, once, and makes one `Dht11.read`; a try that fails waits the same two seconds and no more. What comes back is the last measurement that the sensor has, which after a long rest is an old one. Temperature and humidity of one measurement come together from `read` alone |
+| DHT11, DHT22 | `Dht11.sensor`. `Dht11.celsius`, `Dht11.fahrenheit` and `Dht11.percent` give the nearest whole number, as a thermometer on a wall does; degrees Fahrenheit are made of the sensor's thousandths and not of the rounded Celsius. Each waits the two seconds that the sensor asks for between two requests, once, and makes one `Dht11.read`; a try that fails waits the same two seconds and no more. What comes back is the last measurement that the sensor has, which after a long rest is an old one. Temperature and humidity of one measurement come together from `read` alone |
 | Distance | `Hcsr04.sensor`. `Hcsr04.millimeters` is as it is and waits for nothing: `NONE` is an answer, and no echo and no sensor look the same |
 | Motion | The part's type, and a plain reading that starts the sensor at every call, as `Mpu6050.start` does: who it is, a reset, awake, a fifth of a second. So a range that another program left cannot be read as this library's. A program that reads faster starts once and uses the checked reading. The two names below are free only with the owner's third answer: today `Mpu6050.sensor` is the started value and `Mpu6050.acceleration` the checked reading |
 | T-Deck keyboard | `Keyboard.tdeck`. `Keyboard.key` starts the keyboard, which states its mode, and asks every 20 ms until a character comes; at an `Err` it starts again. It gives the next character that it got: one typed while nobody asked, or in an exchange that failed, is lost (section 41). `Keyboard.read` makes a character only of a byte from 1 to 127 and answers any other as its error, so `String.str` cannot fault on what the keyboard sent. What a program may send the keyboard is section 41's, unchanged |
@@ -176,35 +176,3 @@ Over the stand-in chips of section 44 and the kinds' fakes, in the evaluator and
 2. **`Screen.oled` is the SSD1306 alone.** A screen of 1.3 inches with an SH1106 is an OLED too, and its page's warning stays.
 3. **A second chip under `Screen.print`** cannot be a second name of a device. Whether the color screen shares the word through its `create` or has its own is section 44's color stage's to settle.
 4. **A minus is `~`**, as `Int.toString` writes it (section 4), on the glass too. **No plain function has run on a board**, and the times of "Costs" are computed.
-
-## Questions for the owner
-
-**1. Is this right: a part of one device is named and used, and a part that must be made has a visible `create`?** (tracker `part_made_or_created`)
-
-```sml
-fun main {screen : Screen.oled} =                    (* the kit's screen, a DHT11, a keyboard: one device *)
-  Screen.print (screen, "Hello!")
-
-fun main {lcd : Spi.device, command : Pin.output, light : Pin.output} =       (* the T-Deck's color screen *)
-  let val screen = Screen.create {bus = lcd, command = command, light = light} in ... end
-```
-
-The second program's words are settled with the color screen. Nothing is called before `main`, the build learns nothing, and no part of one device has a `create`. Recommended: yes.
-
-**2. How large are the letters of `Screen.print`?** (`print_letters`) `Screen.print (screen, "Hello, world!")` shows
-
-```
-A: Hello, world!        B: Hello, w
-                           orld!
-```
-
-A is four lines of 16 characters, letters 16 dots high, some 3 mm on the kit's screen. B is two lines of 8, twice as large, the "Hello!" that was on the glass on 28 December. Recommended: A; B stays one call away as `Screen.show` with `Screen.large`.
-
-**3. What does a sensor's library call a reading?** (`plain_reading_names`)
-
-```sml
-Log.line (Int.toString (Dht11.celsius climate) ^ " C")                  (* A: the unit is the name; whole numbers *)
-Log.line (Int.toString (Dht11.temperature climate div 1000) ^ " C")     (* B: the quantity is the name; thousandths *)
-```
-
-Recommended: A, with `read` for the checked reading in every sensor's library, as `Dht11.read` is. That frees `Mpu6050.acceleration` for the plain reading and `Mpu6050.sensor` for the part: the checked reading becomes `Mpu6050.read`, of the value that `Mpu6050.start` gives.

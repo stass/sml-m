@@ -1,7 +1,5 @@
 item(id: :part_made_or_created, title: "Whether a part of one device is named and used, and a part that must be made has a visible create", severity: :medium) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Is this right: a part that is one device (the kit's screen, a DHT11, the T-Deck's keyboard) is ready to use as main is handed it, fun main {screen : Screen.oled} = Screen.print (screen, \"Hello!\"), and only a part that has to be made of several wires, as the T-Deck's color screen, has a visible line, val screen = Screen.create {...}? Recommended: yes.").
   body(text: """
     Design 45, "A part's type" and "Questions for the owner".
 
@@ -26,4 +24,5 @@ item(id: :part_made_or_created, title: "Whether a part of one device is named an
     Screen.start, show and clear stay as they are, for a program that handles a failure.
     Plan rows L3.2 to L3.5 wait for this answer; L3.1, main without its mailbox, does not.
   """).
+  closed(as: :done, note: "The owner's answer of 28 December 2026 (design section 20, Decisions recorded): A, a part of one device is named and used; create is for a part that is made of several.").
 }

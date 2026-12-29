@@ -1,7 +1,5 @@
 item(id: :plain_reading_names, title: "What a sensor's library calls a reading that waits, and the checked one", severity: :low) {
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Is a sensor's plain reading named by its unit and given in whole numbers, Dht11.celsius climate giving 21 (A), or by its quantity in thousandths, Dht11.temperature climate giving 21400 (B)? And is read the word for the checked reading in every sensor's library? Recommended: A, and yes.").
   body(text: """
     Design 45, "The first programs" and "Questions for the owner". The first program of a DHT11:
 
@@ -20,4 +18,5 @@ item(id: :plain_reading_names, title: "What a sensor's library calls a reading t
     names.
     Plan row L3.4 waits for this answer.
   """).
+  closed(as: :done, note: "The owner's answer of 28 December 2026 (design section 20, Decisions recorded): the unit is the name and the number is whole; a temperature has both celsius and fahrenheit; read is the checked reading, as recommended.").
 }
