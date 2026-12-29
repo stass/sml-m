@@ -23,6 +23,7 @@
 #include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 
+#include "i2c_alarm.h"
 #include "smlm_zephyr.h"
 
 /*
@@ -70,14 +71,6 @@ static struct {
 	uint32_t	wanted;
 } buses[ARRAY_SIZE(controllers)];
 
-static struct k_timer alarms[ARRAY_SIZE(controllers)];
-
-static void
-alarm_expired(struct k_timer *timer)
-{
-	smlm_zephyr_i2c_due((uint32_t)(timer - alarms));
-}
-
 static void
 twim_handler(const void *which)
 {
@@ -124,8 +117,7 @@ buses_ready(void)
 	    twim_handler, (const void *)(uintptr_t)(n), 0);
 
 	DT_FOREACH_PROP_ELEM(DT_PATH(zephyr_user), buses, CONNECT)
-	for (size_t i = 0; i < ARRAY_SIZE(controllers); i++)
-		k_timer_init(&alarms[i], alarm_expired, NULL);
+	smlm_zephyr_i2c_alarms_ready();
 	return (0);
 }
 
@@ -238,33 +230,4 @@ void
 smlm_zephyr_i2c_pend(uint32_t bus)
 {
 	NVIC_SetPendingIRQ((IRQn_Type)controllers[bus].irq);
-}
-
-void
-smlm_zephyr_i2c_alarm(uint32_t bus, uint64_t at)
-{
-	const uint64_t soonest = smlm_zephyr_now() + 1;
-
-	if (at > (uint64_t)INT64_MAX / 2) {
-		k_timer_stop(&alarms[bus]);
-		return;
-	}
-	/*
-	 * The kernel takes a time that has passed for the tick behind the last that it
-	 * told of, which can be long ago, and that is then the time in the handler.
-	 */
-	k_timer_start(&alarms[bus],
-	    K_TIMEOUT_ABS_TICKS((int64_t)(at < soonest ? soonest : at)), K_NO_WAIT);
-}
-
-uint32_t
-smlm_zephyr_i2c_lock(void)
-{
-	return (irq_lock());
-}
-
-void
-smlm_zephyr_i2c_unlock(uint32_t before)
-{
-	irq_unlock(before);
 }

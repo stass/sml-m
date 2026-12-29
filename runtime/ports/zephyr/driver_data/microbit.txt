@@ -14,7 +14,8 @@ firmware         -  modules/mbedtls/*
 
 bluetooth     2573  bluetooth.c
 i2c            128  i2c.c
-i2c            144  nrf_twim.c
+i2c            112  i2c_alarm.c
+i2c             32  nrf_twim.c
 inputs         168  input_driver.c
 pins            24  pins.c
 serial          12  nrf_uarte.c

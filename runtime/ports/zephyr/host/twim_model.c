@@ -4,14 +4,12 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-/* The model of twim_model.h. */
+/* The model of i2c_model.h over Nordic's controllers. */
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-#include "smlm_zephyr.h"
-#include "twim_model.h"
+#include "fake_twim.h"
+#include "i2c_model.h"
 
 typedef struct pad {
 	bool		configured;
@@ -22,136 +20,74 @@ typedef struct pad {
 } pad_t;
 
 NRF_TWIM_Type fake_twims[FAKE_BUSES];
-wires_t wires[FAKE_BUSES];
 
 static pad_t pads[FAKE_PADS];
 static struct {
 	fake_isr_t	*isr;
 	const void	*which;
-	bool		enabled;
-	bool		pending;
-} lines[FAKE_BUSES];
-static uint32_t masked;
-static bool handling;
-static struct k_timer *timers[FAKE_BUSES];
-
-/*
- * The time, and the last of which the kernel has told its timers.  A passed time is
- * the tick behind the latter, and the next interrupt is no nearer than some ticks.
- */
-enum { LEAST_TICKS_TO_AN_INTERRUPT = 3 };
-static uint64_t now, announced, interrupt_from;
-static bool announcing;
-
-const uint32_t smlm_zephyr_tick_hz = 32768;
-
-static void
-expect(bool condition, const char *what)
-{
-	if (condition)
-		return;
-	fprintf(stderr, "the controller: %s\n", what);
-	exit(EXIT_FAILURE);
-}
-
-/* The handlers whose time it is, one after the other. */
-static void
-serve(void)
-{
-	bool found = true;
-
-	if (masked > 0 || handling)
-		return;
-	handling = true;
-	while (found) {
-		found = false;
-		for (uint32_t i = 0; i < FAKE_BUSES; i++) {
-			const NRF_TWIM_Type *const t = &fake_twims[i];
-			bool asked = lines[i].pending;
-
-			for (uint32_t event = 0; event < FAKE_EVENTS; event++)
-				asked |= t->events[event] &&
-				    (t->interrupts >> event & 1) != 0;
-			if (!asked || !lines[i].enabled)
-				continue;
-			lines[i].pending = false;
-			lines[i].isr(lines[i].which);
-			found = true;
-		}
-	}
-	handling = false;
-}
-
-static struct k_timer *
-first_due(void)
-{
-	struct k_timer *first = NULL;
-
-	for (uint32_t i = 0; i < FAKE_BUSES; i++)
-		if (timers[i]->running && timers[i]->at <= (int64_t)now &&
-		    (first == NULL || timers[i]->at < first->at))
-			first = timers[i];
-	return (first);
-}
-
-/* The clock's interrupt: each alarm at its own time, those too that one sets. */
-static void
-announce(void)
-{
-	struct k_timer *timer = first_due();
-
-	if (timer == NULL)
-		return;
-	announcing = true;
-	handling = true;
-	for (; timer != NULL; timer = first_due()) {
-		announced = (uint64_t)timer->at;
-		timer->running = false;
-		timer->expired(timer);
-	}
-	announced = now;
-	announcing = false;
-	handling = false;
-	interrupt_from = now + LEAST_TICKS_TO_AN_INTERRUPT;
-	serve();
-}
+} handlers[FAKE_BUSES];
 
 void
-twim_model_reset(void)
+i2c_controllers_reset(void)
 {
 	memset(fake_twims, 0, sizeof(fake_twims));
-	memset(wires, 0, sizeof(wires));
 	memset(pads, 0, sizeof(pads));
-	for (uint32_t i = 0; i < FAKE_BUSES; i++) {
-		lines[i].enabled = false;
-		lines[i].pending = false;
-		timers[i]->running = false;
-	}
-	now = announced = interrupt_from = 0;
-}
-
-uint64_t
-twim_model_now(void)
-{
-	return (now);
+	for (uint32_t i = 0; i < FAKE_BUSES; i++)
+		fake_lines[i].on = false;
 }
 
 bool
-twim_model_running(uint32_t bus)
+i2c_controllers_ask(uint32_t line)
 {
-	return (fake_twims[bus].started);
+	bool asked = false;
+
+	for (uint32_t event = 0; event < FAKE_EVENTS; event++)
+		asked |= fake_twims[line].events[event] &&
+		    (fake_twims[line].interrupts >> event & 1) != 0;
+	return (asked);
+}
+
+bool
+i2c_model_at_work(uint32_t bus, smlm_i2c_wire_t *seen)
+{
+	const NRF_TWIM_Type *const t = &fake_twims[bus];
+
+	if (!t->started)
+		return (false);
+	*seen = (smlm_i2c_wire_t){ .address = t->address,
+	    .count = (uint32_t)(t->reads ? 0 : t->tx_bytes),
+	    .wanted = (uint32_t)t->rx_bytes };
+	memcpy(seen->bytes, t->tx, seen->count);
+	return (true);
+}
+
+bool
+i2c_model_is_on(uint32_t bus)
+{
+	return (fake_twims[bus].enabled);
+}
+
+/* The fast one is the value by which the clock is low for as long as a part may ask. */
+uint32_t
+i2c_model_clock(uint32_t bus)
+{
+	enum { KHZ_390 = 0x06200000 };
+	const uint32_t frequency = fake_twims[bus].frequency;
+
+	return (frequency == NRF_TWIM_FREQ_100K ? 100000 :
+	    frequency == KHZ_390 ? 390000 : 0);
 }
 
 void
-twim_model_whole(uint32_t bus, const uint8_t *reply)
+i2c_model_whole(uint32_t bus, const uint8_t *reply)
 {
 	NRF_TWIM_Type *const t = &fake_twims[bus];
 
-	expect(t->started && t->enabled, "a transfer that has begun");
-	expect(t->rx_bytes == 0 ? t->shorts == NRF_TWIM_SHORT_LASTTX_STOP_MASK :
+	i2c_model_expect(t->started && t->enabled, "a transfer that has begun");
+	i2c_model_expect(t->rx_bytes == 0 ? t->shorts == NRF_TWIM_SHORT_LASTTX_STOP_MASK :
 	    (t->shorts & NRF_TWIM_SHORT_LASTRX_STOP_MASK) != 0,
 	    "a stop behind the last byte");
-	expect(t->reads || t->rx_bytes == 0 ||
+	i2c_model_expect(t->reads || t->rx_bytes == 0 ||
 	    (t->shorts & NRF_TWIM_SHORT_LASTTX_STARTRX_MASK) != 0,
 	    "a repeated start behind the last byte sent");
 	/* The amount of a way that it has not stays the last transfer's. */
@@ -163,131 +99,104 @@ twim_model_whole(uint32_t bus, const uint8_t *reply)
 	}
 	t->started = false;
 	t->events[NRF_TWIM_EVENT_STOPPED] = true;
-	serve();
+	i2c_model_serve();
+}
+
+/* The transfer is over, with the first arrived of the reply. */
+static void
+stop(NRF_TWIM_Type *t, const uint8_t *reply, uint32_t arrived)
+{
+	memcpy(t->rx, reply, arrived);
+	t->tx_amount = t->reads ? t->tx_amount : t->tx_bytes;
+	t->rx_amount = arrived;
+	t->started = false;
+	t->events[NRF_TWIM_EVENT_STOPPED] = true;
+	i2c_model_serve();
+}
+
+/* Nordic's controller stops by nothing but the task, which has to follow. */
+static void
+fail(NRF_TWIM_Type *t, uint32_t error)
+{
+	/* A write's one refused byte is its last, behind which the stop comes. */
+	const bool asked = error == NRF_TWIM_ERROR_DATA_NACK &&
+	    t->shorts == NRF_TWIM_SHORT_LASTTX_STOP_MASK && !t->stopping;
+
+	i2c_model_expect(t->started && t->enabled, "a transfer that has begun");
+	t->events[NRF_TWIM_EVENT_LASTTX] |= asked;
+	t->stopping |= asked;
+	t->error |= error;
+	t->events[NRF_TWIM_EVENT_ERROR] = true;
+	i2c_model_serve();
+	i2c_model_expect(t->stopping, "a stop is asked for behind an error");
+	i2c_model_expect(!asked || t->stops == 0, "a stop is asked for once");
 }
 
 void
-twim_model_break(uint32_t bus, uint32_t error, const uint8_t *reply,
+i2c_model_break(uint32_t bus, smlm_i2c_end_t how, const uint8_t *reply,
     uint32_t arrived)
 {
 	NRF_TWIM_Type *const t = &fake_twims[bus];
 
-	expect(t->started && t->enabled, "a transfer that has begun");
-	memcpy(t->rx, reply, arrived);
-	t->tx_amount = t->reads ? t->tx_amount : t->tx_bytes;
-	t->rx_amount = arrived;
-	if (error != 0) {
-		/* A write's one refused byte is its last, behind which the stop comes. */
-		const bool asked = error == NRF_TWIM_ERROR_DATA_NACK &&
-		    t->shorts == NRF_TWIM_SHORT_LASTTX_STOP_MASK && !t->stopping;
-
-		t->events[NRF_TWIM_EVENT_LASTTX] |= asked;
-		t->stopping |= asked;
-		t->error |= error;
-		t->events[NRF_TWIM_EVENT_ERROR] = true;
-		serve();
-		expect(t->stopping, "a stop is asked for behind an error");
-		expect(!asked || t->stops == 0, "a stop is asked for once");
-	}
-	t->started = false;
-	t->events[NRF_TWIM_EVENT_STOPPED] = true;
-	serve();
+	fail(t, how == I2C_NO_PART ? NRF_TWIM_ERROR_ADDRESS_NACK :
+	    how == I2C_REFUSES ? NRF_TWIM_ERROR_DATA_NACK : NRF_TWIM_ERROR_OVERRUN);
+	stop(t, reply, arrived);
 }
 
 void
-twim_model_pass(uint64_t until)
+i2c_model_stop(uint32_t bus, const uint8_t *reply, uint32_t arrived)
 {
-	while (now < until) {
-		now++;
-		if (now >= interrupt_from)
-			announce();
-	}
+	i2c_model_expect(fake_twims[bus].started, "a transfer that has begun");
+	stop(&fake_twims[bus], reply, arrived);
 }
 
 void
-twim_model_leap(uint64_t until)
+i2c_model_refuse(uint32_t bus)
 {
-	now = until;
-	announce();
-}
-
-/* ---- the kernel ---- */
-
-uint64_t
-smlm_zephyr_now(void)
-{
-	return (announcing ? announced : now);
+	fail(&fake_twims[bus], NRF_TWIM_ERROR_ADDRESS_NACK);
 }
 
 void
-smlm_zephyr_doorbell_ring(void)
+i2c_model_stray(uint32_t bus)
 {
+	NVIC_SetPendingIRQ(FAKE_FIRST_IRQ + bus);
+}
+
+/* ---- the interrupts ---- */
+
+static void
+handle(uint32_t line)
+{
+	handlers[line].isr(handlers[line].which);
 }
 
 void
 fake_connect(uint32_t number, fake_isr_t *isr, const void *which)
 {
-	lines[number - FAKE_FIRST_IRQ].isr = isr;
-	lines[number - FAKE_FIRST_IRQ].which = which;
+	const uint32_t line = number - FAKE_FIRST_IRQ;
+
+	handlers[line].isr = isr;
+	handlers[line].which = which;
+	fake_lines[line].serve = handle;
 }
 
 void
 irq_enable(uint32_t number)
 {
-	lines[number - FAKE_FIRST_IRQ].enabled = true;
-}
-
-uint32_t
-irq_lock(void)
-{
-	return (masked++);
-}
-
-void
-irq_unlock(uint32_t before)
-{
-	masked = before;
-	serve();
+	fake_lines[number - FAKE_FIRST_IRQ].on = true;
 }
 
 void
 NVIC_SetPendingIRQ(IRQn_Type number)
 {
-	lines[number - FAKE_FIRST_IRQ].pending = true;
-	serve();
+	fake_lines[number - FAKE_FIRST_IRQ].pending = true;
+	i2c_model_serve();
 }
 
 void
 NVIC_ClearPendingIRQ(IRQn_Type number)
 {
-	lines[number - FAKE_FIRST_IRQ].pending = false;
-}
-
-void
-k_timer_init(struct k_timer *timer, void (*expired)(struct k_timer *),
-    void (*stopped)(struct k_timer *))
-{
-	static uint32_t count;
-
-	(void)stopped;
-	*timer = (struct k_timer){ .expired = expired };
-	timers[count++] = timer;
-}
-
-void
-k_timer_start(struct k_timer *timer, k_timeout_t at, k_timeout_t period)
-{
-	(void)period;
-	timer->running = true;
-	timer->at = -2 - at.ticks;
-	if (timer->at <= (int64_t)announced)
-		timer->at = (int64_t)announced + 1;
-}
-
-void
-k_timer_stop(struct k_timer *timer)
-{
-	timer->running = false;
+	fake_lines[number - FAKE_FIRST_IRQ].pending = false;
 }
 
 /* ---- the controller ---- */
@@ -295,17 +204,17 @@ k_timer_stop(struct k_timer *timer)
 void
 nrf_twim_task_trigger(NRF_TWIM_Type *t, nrf_twim_task_t task)
 {
-	expect(t->enabled, "a task of one that is on");
+	i2c_model_expect(t->enabled, "a task of one that is on");
 	if (task == NRF_TWIM_TASK_STOP) {
 		t->stopping = true;
 		t->stops++;
 		return;
 	}
-	expect(!t->started, "one transfer at a time");
-	expect(t->interrupts == (NRF_TWIM_INT_STOPPED_MASK |
+	i2c_model_expect(!t->started, "one transfer at a time");
+	i2c_model_expect(t->interrupts == (NRF_TWIM_INT_STOPPED_MASK |
 	    NRF_TWIM_INT_ERROR_MASK), "its interrupts are on");
-	expect(t->frequency != 0, "its rate");
-	expect(pads[t->clock].configured && !pads[t->clock].driven &&
+	i2c_model_expect(t->frequency != 0, "its rate");
+	i2c_model_expect(pads[t->clock].configured && !pads[t->clock].driven &&
 	    pads[t->data].configured && !pads[t->data].driven,
 	    "its pads are left to it");
 	t->started = true;
@@ -363,7 +272,7 @@ nrf_twim_disable(NRF_TWIM_Type *t)
 void
 nrf_twim_pins_set(NRF_TWIM_Type *t, uint32_t clock, uint32_t data)
 {
-	expect(!t->enabled, "its pads are chosen while it is off");
+	i2c_model_expect(!t->enabled, "its pads are chosen while it is off");
 	t->clock = clock;
 	t->data = data;
 	pads[clock].bus = pads[data].bus = (uint32_t)(t - fake_twims);
@@ -373,7 +282,7 @@ nrf_twim_pins_set(NRF_TWIM_Type *t, uint32_t clock, uint32_t data)
 void
 nrf_twim_frequency_set(NRF_TWIM_Type *t, nrf_twim_frequency_t frequency)
 {
-	expect(!t->enabled, "its rate is chosen while it is off");
+	i2c_model_expect(!t->enabled, "its rate is chosen while it is off");
 	t->frequency = frequency;
 }
 
@@ -420,18 +329,11 @@ nrf_twim_rxd_amount_get(const NRF_TWIM_Type *t)
 
 /* ---- the pads ---- */
 
-/* A clock line that rises is a clock to a part that holds the data line. */
 static void
 clock_moves(uint32_t pad, bool was_low)
 {
-	wires_t *const w = &wires[pads[pad].bus];
-
-	if (!pads[pad].clock || !was_low ||
-	    (pads[pad].driven && !pads[pad].high))
-		return;
-	w->clocks++;
-	if (w->data_held > 0)
-		w->data_held--;
+	if (pads[pad].clock && was_low && (!pads[pad].driven || pads[pad].high))
+		i2c_model_clocked(pads[pad].bus);
 }
 
 void
@@ -440,7 +342,7 @@ nrf_gpio_cfg(uint32_t pad, uint32_t direction, uint32_t input, uint32_t pull,
 {
 	const bool low = pads[pad].driven && !pads[pad].high;
 
-	expect(input == NRF_GPIO_PIN_INPUT_CONNECT && pull == NRF_GPIO_PIN_NOPULL &&
+	i2c_model_expect(input == NRF_GPIO_PIN_INPUT_CONNECT && pull == NRF_GPIO_PIN_NOPULL &&
 	    drive == NRF_GPIO_PIN_S0D1 && sense == NRF_GPIO_PIN_NOSENSE,
 	    "a pad that is read, and pulls low alone");
 	pads[pad].configured = true;
@@ -451,7 +353,7 @@ nrf_gpio_cfg(uint32_t pad, uint32_t direction, uint32_t input, uint32_t pull,
 void
 nrf_gpio_pin_dir_set(uint32_t pad, uint32_t direction)
 {
-	expect(pads[pad].configured, "a pad is configured before it is driven");
+	i2c_model_expect(pads[pad].configured, "a pad is configured before it is driven");
 	pads[pad].driven = direction == NRF_GPIO_PIN_DIR_OUTPUT;
 }
 

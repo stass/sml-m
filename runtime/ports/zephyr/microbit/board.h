@@ -18,8 +18,11 @@ enum { SMLM_ZEPHYR_PADS = 1 * 32 + 10 };
 /* The halves of the serial line are pins behind the pads. */
 enum { SMLM_ZEPHYR_FIRST_HALF = SMLM_ZEPHYR_PADS };
 
-/* The bus of the board's own sensors, and that of the edge connector. */
-enum { SMLM_ZEPHYR_I2C_BUSES = 2 };
+/*
+ * The bus of the board's own sensors, and that of the edge connector, and what an exchange
+ * on either sends or brings back at most.
+ */
+enum { SMLM_ZEPHYR_I2C_BUSES = 2, SMLM_ZEPHYR_I2C_ROOM = 32 };
 
 /* The SPI bus's pads: its clock, its data out and its data in. */
 enum {

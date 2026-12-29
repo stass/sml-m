@@ -6,7 +6,7 @@
 
 /*
  * The driver of a board's I2C buses (i2c.h, i2c_buses.h), over controllers that move
- * a whole transfer by DMA (smlm_zephyr.h).
+ * a whole transfer by themselves (smlm_zephyr.h).
  *
  * What a part does to its bus ends in a report whatever it is.  A part that holds the
  * clock low has the bus's bound; then the controller is asked for a stop, which needs a
@@ -150,6 +150,16 @@ i2c_start(smlm_bus_t *bus, const smlm_bus_client_t *client)
 	smlm_zephyr_i2c_pend(number);
 }
 
+static void
+ask_for_stop(work_t *work)
+{
+	smlm_zephyr_i2c_stop(number_of(work));
+#ifndef SMLM_ZEPHYR_SEED_STOP_UNBOUNDED
+	/* Left out by a seeded fault: the end of a transfer that cannot stop. */
+	work->step_at = smlm_zephyr_now() + ticks_of(STOP_US);
+#endif
+}
+
 /* A transfer that has not begun is reported by itself, and soon. */
 static void
 i2c_abort(smlm_bus_t *bus)
@@ -159,11 +169,7 @@ i2c_abort(smlm_bus_t *bus)
 	work->error = SMLM_I2C_FAILED;
 	if (work->phase != RUNNING)
 		return;
-	smlm_zephyr_i2c_stop(number_of(work));
-#ifndef SMLM_ZEPHYR_SEED_STOP_UNBOUNDED
-	/* Left out by a seeded fault: the end of a transfer that cannot stop. */
-	work->step_at = smlm_zephyr_now() + ticks_of(STOP_US);
-#endif
+	ask_for_stop(work);
 }
 
 static void
@@ -194,8 +200,8 @@ static const smlm_bus_driver_t driver = { .start = i2c_start,
 	.unlock = i2c_unlock };
 
 /*
- * A transfer that failed is asked to stop, since the controller does not do so by
- * itself, and its stop is the end of it.
+ * A transfer that failed is asked to stop, which not every controller does by itself, and
+ * its stop is the end of it.  Where none comes, the bound of a stop is.
  */
 void
 smlm_zephyr_i2c_event(uint32_t bus, const smlm_zephyr_i2c_seen_t *seen)
@@ -210,8 +216,10 @@ smlm_zephyr_i2c_event(uint32_t bus, const smlm_zephyr_i2c_seen_t *seen)
 	}
 	if (work->error == 0 && (seen->refused || seen->broken)) {
 		work->error = seen->refused ? SMLM_I2C_NO_ANSWER : SMLM_I2C_FAILED;
-		if (!seen->stopped)
-			smlm_zephyr_i2c_stop(bus);
+		if (!seen->stopped) {
+			ask_for_stop(work);
+			arm_alarm(work);
+		}
 	}
 	if (!seen->stopped)
 		return;

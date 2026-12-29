@@ -372,34 +372,45 @@ foreach(seed_case IN ITEMS "" "_seed_pad_beside|the part's pad"
 	endif()
 endforeach()
 
-# The I2C buses, from their entries' state to Nordic's controller: the cases of every
-# I2C driver, on each bus.  The seeds: a transfer without an end where no stop can come;
-# a stop before every byte is through taken for a whole transfer; a data line that is
-# clocked on though it is free; the last transfer's amount taken for this one's; one clock
-# whatever the parts state; and a clock that outlives its engine.
-function(smlm_zephyr_i2c_test name)
+# The I2C buses, from their entries' state to a chip's controller: the cases of every I2C
+# driver, on each bus, over a model of that controller, whose name, the glue's and the
+# directory of the board's sizes follow the test's.  The seeds: a transfer without an end
+# where no stop can come; a stop before every byte is through taken for a whole transfer; a
+# data line that is clocked on though it is free; one clock whatever the parts state; and a
+# clock that outlives its engine.  Of Nordic's controller alone, the last transfer's amount
+# taken for this one's.
+function(smlm_zephyr_i2c_test name model glue board)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_i2c_buses.c
-	    ${smlm_zephyr_dir}/host/twim_model.c ${smlm_zephyr_dir}/i2c.c
-	    ${smlm_zephyr_dir}/glue/boards/nrf_twim.c
+	    ${smlm_zephyr_dir}/host/i2c_model.c
+	    ${smlm_zephyr_dir}/host/${model}_model.c ${smlm_zephyr_dir}/i2c.c
+	    ${smlm_zephyr_dir}/glue/i2c_alarm.c
+	    ${smlm_zephyr_dir}/glue/boards/${glue}.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_cases.c
 	    ${PROJECT_SOURCE_DIR}/test/i2c_engine.c
 	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c)
 	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir}
-	    ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/microbit
+	    ${smlm_zephyr_dir}/glue ${smlm_zephyr_dir}/host ${smlm_zephyr_dir}/${board}
 	    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/test)
-	target_compile_definitions(${name} PRIVATE SMLM_FAKE_TWIM ${ARGN})
+	string(TOUPPER SMLM_FAKE_${model} fake)
+	target_compile_definitions(${name} PRIVATE ${fake} ${ARGN})
 	target_link_libraries(${name} PRIVATE smlm_container_samples
 	    smlm_test_base smlmicro smlm_tables smlm_kinds smlm_bus
 	    smlm_run_lines)
 	add_test(NAME ${name} COMMAND ${name})
 endfunction()
-smlm_zephyr_i2c_test(zephyr_i2c_buses)
-foreach(seed IN ITEMS STOP_UNBOUNDED ANY_STOP CLOCKED_ON STALE_AMOUNT
-    ONE_CLOCK CLOCK_KEPT)
-	string(TOLOWER ${seed} name)
-	smlm_zephyr_i2c_test(zephyr_i2c_buses_seed_${name} SMLM_ZEPHYR_SEED_${seed})
-	set_tests_properties(zephyr_i2c_buses_seed_${name} PROPERTIES WILL_FAIL ON)
-endforeach()
+function(smlm_zephyr_i2c_tests name own_seed)
+	smlm_zephyr_i2c_test(${name} ${ARGN})
+	foreach(seed IN ITEMS SMLM_ZEPHYR_SEED_STOP_UNBOUNDED
+	    SMLM_ZEPHYR_SEED_ANY_STOP SMLM_ZEPHYR_SEED_CLOCKED_ON
+	    SMLM_ZEPHYR_SEED_ONE_CLOCK SMLM_ZEPHYR_SEED_CLOCK_KEPT ${own_seed})
+		string(REGEX REPLACE "^SMLM_[A-Z0-9]+_" "" seeded ${seed})
+		string(TOLOWER ${name}_${seeded} seeded)
+		smlm_zephyr_i2c_test(${seeded} ${ARGN} ${seed})
+		set_tests_properties(${seeded} PROPERTIES WILL_FAIL ON)
+	endforeach()
+endfunction()
+smlm_zephyr_i2c_tests(zephyr_i2c_buses SMLM_ZEPHYR_SEED_STALE_AMOUNT
+    twim nrf_twim microbit)
 
 # The serial line, from its entries' state to Nordic's controller: the cases of every
 # serial driver, and those of a controller that writes memory by itself.  The seeds: the

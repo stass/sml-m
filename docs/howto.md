@@ -4473,8 +4473,10 @@ Run from repo root.
   `SMLM_BLUETOOTH_CHECK_SEED_*` (`WITHOUT=n` = rule n not asked).
 * **I2C under Zephyr on an nRF52** (design 36 "The I2C buses"): `ports/zephyr/i2c.c` (a board's buses, `i2c_buses.h` =
   their rows in its table; `SMLM_ZEPHYR_I2C` in the archive's definitions, `CONFIG_SMLMICRO_I2C` in the firmware's) over
-  `glue/boards/nrf_twim.c`, the one file at the controller's registers; controllers = `buses` of `zephyr,user`, each
-  `reserved` in the overlay. Host test `zephyr_i2c_buses`: glue + driver over `host/twim_model.{h,c}` w/ the kind's cases; seeds
+  `glue/i2c_alarm.c` (the kernel's part) and `glue/boards/nrf_twim.c`, the one file at the controller's registers;
+  the room is each board's (`board.h`); controllers = `buses` of `zephyr,user`, each
+  `reserved` in the overlay. Host test `zephyr_i2c_buses`: glue + driver over `host/i2c_model.{h,c}` (wires, clock, lock)
+  + the chip's `host/twim_model.c` w/ the kind's cases; seeds
   `SMLM_ZEPHYR_SEED_*`. A test that links the micro:bit's table w/o a transfer: `host/no_buses.c`; `test_microbit.c` plays the
   sensor for `examples/marble`.
 * **A serial line under Zephyr on an nRF52** (design 36 "The serial line"): `ports/zephyr/serial_line.c` (port side; `serial_pads.h` =

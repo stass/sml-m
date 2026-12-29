@@ -6,11 +6,13 @@
 
 /*
  * The I2C buses of a board under Zephyr (i2c.c) and their entries in the board's
- * table.  The board's board.h says how many it has, SMLM_ZEPHYR_I2C_BUSES, and its
- * table lists each in a row: the entry's name, the bus's number, which is its place in
- * the property buses of the devicetree's node zephyr,user, its data pad, its clock pad,
- * the least and the greatest address that a part may have there, and the speeds that the
- * bus admits, one of i2c.h's two lists.
+ * table.  The board's board.h says how many it has, SMLM_ZEPHYR_I2C_BUSES, and the
+ * bytes that an exchange with a part sends or brings back at most, SMLM_ZEPHYR_I2C_ROOM,
+ * which its controller has to be able to move.  Its table lists each bus in a row: the
+ * entry's name, the bus's number, which is its place in the property buses of the
+ * devicetree's node zephyr,user, its data pad, its clock pad, the least and the greatest
+ * address that a part may have there, and the speeds that the bus admits, one of i2c.h's
+ * two lists.
  */
 
 #ifndef SMLM_ZEPHYR_I2C_BUSES_H
@@ -20,11 +22,8 @@
 #include "i2c.h"
 #include "smlm_kinds.h"
 
-/*
- * The parts that a program can have on one bus, and the bytes that an exchange with
- * one sends or brings back at most.
- */
-enum { SMLM_ZEPHYR_I2C_PARTS = 4, SMLM_ZEPHYR_I2C_ROOM = 32 };
+/* The parts that a program can have on one bus. */
+enum { SMLM_ZEPHYR_I2C_PARTS = 4 };
 
 /* An entry's own state: the bus's number and its pads. */
 typedef struct smlm_zephyr_i2c_bus {

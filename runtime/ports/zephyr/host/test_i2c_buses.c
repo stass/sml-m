@@ -5,7 +5,7 @@
  */
 
 /*
- * The I2C buses of a board under Zephyr, from the state of an entry to Nordic's
+ * The I2C buses of a board under Zephyr, from the state of an entry to a chip's
  * controller, over a model of that: the cases of every I2C driver on each of the two
  * buses, and what this one has of its own, a line that a part holds, a stop that does
  * not come or comes early, and two buses that know nothing of each other.
@@ -18,8 +18,8 @@
 #include "i2c_buses.h"
 #include "i2c_cases.h"
 #include "i2c_engine.h"
+#include "i2c_model.h"
 #include "smlm_zephyr.h"
-#include "twim_model.h"
 #include "unit.h"
 
 #define	COUNT(a)	((uint32_t)(sizeof(a) / sizeof((a)[0])))
@@ -65,16 +65,24 @@ static const uint8_t reply[SMLM_ZEPHYR_I2C_ROOM] = { 200, 199, 198, 197, 196, 19
 static uint32_t tested;
 static bool stop_comes;
 
+static bool
+running(uint32_t bus)
+{
+	smlm_i2c_wire_t seen;
+
+	return (i2c_model_at_work(bus, &seen));
+}
+
 static void
 renew_at(const uint32_t speeds[I2C_PARTS])
 {
 	/* What the last test left is given up, and ends first. */
 	smlm_i2c_engine_give_up();
-	twim_model_pass(twim_model_now() + 3 * STOP);
+	i2c_model_pass(i2c_model_now() + 3 * STOP);
 	if (!smlm_zephyr_i2c_quiet())
 		exit(EXIT_FAILURE);
 	smlm_zephyr_i2c_quiesce();
-	twim_model_reset();
+	i2c_model_reset();
 	smlm_i2c_engine_begin(devices, SMLM_ZEPHYR_I2C_BUSES, addresses, speeds);
 }
 
@@ -89,56 +97,40 @@ renew(void)
 static bool
 at_work(smlm_i2c_wire_t *seen)
 {
-	const NRF_TWIM_Type *const twim = &fake_twims[tested];
-
-	if (!twim_model_running(tested))
-		return (false);
-	*seen = (smlm_i2c_wire_t){ .address = twim->address,
-	    .count = (uint32_t)(twim->reads ? 0 : twim->tx_bytes),
-	    .wanted = (uint32_t)twim->rx_bytes };
-	memcpy(seen->bytes, twim->tx, seen->count);
-	return (true);
+	return (i2c_model_at_work(tested, seen));
 }
 
 static void
 finish(smlm_i2c_end_t how, const uint8_t *bytes, uint32_t count)
 {
-	switch (how) {
-	case I2C_REPLIES:
-		twim_model_whole(tested, bytes);
-		break;
-	case I2C_NO_PART:
-		twim_model_break(tested, NRF_TWIM_ERROR_ADDRESS_NACK, bytes, 0);
-		break;
-	case I2C_REFUSES:
-		twim_model_break(tested, NRF_TWIM_ERROR_DATA_NACK, bytes, 0);
-		break;
-	case I2C_BREAKS_OFF:
-		twim_model_break(tested, NRF_TWIM_ERROR_OVERRUN, bytes, count);
-		break;
-	}
+	if (how == I2C_REPLIES)
+		i2c_model_whole(tested, bytes);
+	else
+		i2c_model_break(tested, how, bytes,
+		    how == I2C_BREAKS_OFF ? count : 0);
 }
 
 static void
 let_pass(smlm_i2c_wait_t much)
 {
 	if (much == I2C_A_RECOVERY) {
-		twim_model_pass(twim_model_now() + RECOVERY);
+		i2c_model_pass(i2c_model_now() + RECOVERY);
 		return;
 	}
-	twim_model_leap(twim_model_now() + (much == I2C_A_TURN ? TURN :
+	i2c_model_leap(i2c_model_now() + (much == I2C_A_TURN ? TURN :
 	    SMLM_ZEPHYR_I2C_PARTS * (TURN + STOP)));
 }
 
 static void
 settle(void)
 {
-	if (!twim_model_running(tested) || !fake_twims[tested].stopping)
+	/* One that was asked to stop has no more than a stop's time. */
+	if (!running(tested) || !i2c_model_is_due_in(tested, STOP))
 		return;
 	if (stop_comes)
-		twim_model_break(tested, 0, reply, 0);
+		i2c_model_stop(tested, reply, 0);
 	else
-		twim_model_leap(twim_model_now() + STOP);
+		i2c_model_leap(i2c_model_now() + STOP);
 }
 
 static void
@@ -217,26 +209,23 @@ static void
 test_ways(smlm_unit_t *unit)
 {
 	static const struct { uint32_t count, wanted; } ways[] = {
-		{ 3, 5 }, { 0, 6 }, { 2, 0 }, { 0, 1 }, { 1, 6 }, { 32, 0 } };
+		{ 3, 5 }, { 0, 6 }, { 2, 0 }, { 0, 1 }, { 1, 6 },
+		{ SMLM_ZEPHYR_I2C_ROOM, 0 },
+		{ SMLM_ZEPHYR_I2C_ROOM, SMLM_ZEPHYR_I2C_ROOM } };
 
 	renew();
 	for (uint32_t i = 0; i < COUNT(ways); i++) {
 		SMLM_CHECK_EQ(unit, start(0, 0, ways[i].count, ways[i].wanted), 0);
-		twim_model_whole(0, reply);
+		i2c_model_whole(0, reply);
 		SMLM_CHECK_EQ(unit, answer(0, 0, ways[i].wanted), 0);
 	}
 	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
 }
 
-/*
- * Every exchange has the clock of its bus's slowest part.  The fast one is the
- * register's value for 390 kHz, by which the clock is low for as long as a part may ask.
- */
+/* Every exchange has the clock of its bus's slowest part, and never a faster one. */
 static void
 test_clock(smlm_unit_t *unit)
 {
-	enum { KHZ_390 = 0x06200000 };
-
 	for (uint32_t of = 0; of < SMLM_I2C_CLOCKS * I2C_PARTS; of++) {
 		const smlm_i2c_clock_t *const c = &smlm_i2c_clocks[of / I2C_PARTS];
 		const uint32_t part = of % I2C_PARTS;
@@ -244,10 +233,9 @@ test_clock(smlm_unit_t *unit)
 		renew_at(c->speeds);
 		for (uint32_t bus = 0; bus < SMLM_ZEPHYR_I2C_BUSES; bus++) {
 			SMLM_CHECK_EQ(unit, start(bus, part, 1, 1), 0);
-			SMLM_CHECK_EQ(unit, fake_twims[bus].frequency,
-			    c->clock == SMLM_I2C_FAST ? KHZ_390 :
-			    NRF_TWIM_FREQ_100K);
-			twim_model_whole(bus, reply);
+			SMLM_CHECK(unit, i2c_model_clock(bus) <= c->clock &&
+			    i2c_model_clock(bus) > c->clock / 10 * 9);
+			i2c_model_whole(bus, reply);
 			SMLM_CHECK_EQ(unit, answer(bus, part, 1), 0);
 		}
 	}
@@ -259,7 +247,7 @@ test_early_stop(smlm_unit_t *unit)
 {
 	renew();
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 6), 0);
-	twim_model_break(0, 0, reply, 5);
+	i2c_model_stop(0, reply, 5);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 6), UNAVAILABLE);
 	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
 }
@@ -283,14 +271,14 @@ test_data_held(smlm_unit_t *unit)
 		SMLM_CHECK(unit, !smlm_zephyr_i2c_quiet());
 		if (gone)
 			smlm_bus_reset(client_of(0, 0), 1);
-		twim_model_pass(twim_model_now() + 2 * RECOVERY);
+		i2c_model_pass(i2c_model_now() + 2 * RECOVERY);
 		SMLM_CHECK_EQ(unit, wires[0].clocks, clocks < 18 ? clocks : 18);
 		SMLM_CHECK(unit, smlm_zephyr_i2c_clock_high(0));
-		SMLM_CHECK_EQ(unit, twim_model_running(0), next_runs);
+		SMLM_CHECK_EQ(unit, running(0), next_runs);
 		SMLM_CHECK_EQ(unit, answer(0, 0, 1),
 		    gone || runs ? EMPTY : UNAVAILABLE);
 		for (uint32_t left = runs + next_runs; left > 0; left--)
-			twim_model_whole(0, reply);
+			i2c_model_whole(0, reply);
 		SMLM_CHECK_EQ(unit, wires[0].begins, runs + next_runs);
 		SMLM_CHECK_EQ(unit, answer(0, 0, 1), runs ? 0 : EMPTY);
 		SMLM_CHECK_EQ(unit, answer(0, 1, 1), next_runs ? 0 : UNAVAILABLE);
@@ -312,16 +300,16 @@ test_data_held_meanwhile(smlm_unit_t *unit)
 		renew();
 		wires[0].data_held = 4;
 		SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
-		twim_model_pass(ends);
-		if (twim_model_running(0) || ends > RECOVERY)
+		i2c_model_pass(ends);
+		if (running(0) || ends > RECOVERY)
 			break;
-		NVIC_SetPendingIRQ(FAKE_FIRST_IRQ);
+		i2c_model_stray(0);
 		SMLM_CHECK_EQ(unit, answer(0, 0, 1), EMPTY);
 		smlm_bus_reset(client_of(0, 0), 1);
 		SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
-		twim_model_pass(ends + RECOVERY);
+		i2c_model_pass(ends + RECOVERY);
 		SMLM_CHECK_EQ(unit, wires[0].begins, 1);
-		twim_model_whole(0, reply);
+		i2c_model_whole(0, reply);
 		SMLM_CHECK_EQ(unit, answer(0, 1, 1), 0);
 	}
 	SMLM_CHECK(unit, ends > 4 && ends <= RECOVERY);
@@ -330,10 +318,10 @@ test_data_held_meanwhile(smlm_unit_t *unit)
 		renew();
 		wires[0].data_held = 4;
 		SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
-		twim_model_pass(late);
-		twim_model_leap(late + TURN);
+		i2c_model_pass(late);
+		i2c_model_leap(late + TURN);
 		SMLM_CHECK_EQ(unit, answer(0, 0, 1), TIMEOUT);
-		twim_model_pass(late + TURN + RECOVERY);
+		i2c_model_pass(late + TURN + RECOVERY);
 		SMLM_CHECK_EQ(unit, wires[0].begins, 0);
 		SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
 	}
@@ -351,19 +339,19 @@ test_data_freed_for_nothing(smlm_unit_t *unit)
 	renew();
 	wires[0].data_held = 4;
 	SMLM_CHECK_EQ(unit, start(0, 0, 0, 0), 0);
-	twim_model_pass(RECOVERY);
+	i2c_model_pass(RECOVERY);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 0), 0);
 	/* An interrupt that nobody asked for begins nothing in room that is lent. */
 	SMLM_CHECK_EQ(unit, (uint32_t)smlm_i2c_scopes[EXCHANGE].open(
 	    client_of(0, 0), 4, 0, 0, &lent), 0);
-	NVIC_SetPendingIRQ(FAKE_FIRST_IRQ);
+	i2c_model_stray(0);
 	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
 	smlm_i2c_scopes[EXCHANGE].discard(client_of(0, 0));
 
 	wires[0].data_held = 4;
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
 	wires[0].clock_held = true;
-	twim_model_pass(2 * RECOVERY);
+	i2c_model_pass(2 * RECOVERY);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 1), UNAVAILABLE);
 	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
 	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
@@ -377,19 +365,19 @@ static void
 test_data_held_after_a_rest(smlm_unit_t *unit)
 {
 	renew();
-	twim_model_pass(3000);
+	i2c_model_pass(3000);
 	wires[0].data_held = 9;
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
 	SMLM_CHECK_EQ(unit, start(0, 1, 1, 1), 0);
-	twim_model_pass(3000 + 60);
+	i2c_model_pass(3000 + 60);
 	SMLM_CHECK_EQ(unit, wires[0].begins, 0);
-	twim_model_pass(3000 + 140);
+	i2c_model_pass(3000 + 140);
 	SMLM_CHECK_EQ(unit, wires[0].begins, 1);
-	twim_model_pass(3000 + TURN - 1);
-	SMLM_CHECK(unit, twim_model_running(0));
+	i2c_model_pass(3000 + TURN - 1);
+	SMLM_CHECK(unit, running(0));
 	for (uint32_t part = 0; part < I2C_PARTS; part++) {
 		SMLM_CHECK_EQ(unit, answer(0, part, 1), EMPTY);
-		twim_model_whole(0, reply);
+		i2c_model_whole(0, reply);
 		SMLM_CHECK_EQ(unit, answer(0, part, 1), 0);
 	}
 }
@@ -416,17 +404,38 @@ test_clock_held_midway(smlm_unit_t *unit)
 {
 	renew();
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
-	twim_model_pass(TURN - 1);
+	i2c_model_pass(TURN - 1);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 1), EMPTY);
-	twim_model_pass(TURN);
+	i2c_model_pass(TURN);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 1), TIMEOUT);
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), BUSY);
-	SMLM_CHECK(unit, fake_twims[0].stopping);
-	twim_model_pass(TURN + STOP);
-	SMLM_CHECK(unit, !fake_twims[0].enabled);
+	SMLM_CHECK(unit, i2c_model_is_on(0));
+	i2c_model_pass(TURN + STOP);
+	SMLM_CHECK(unit, !i2c_model_is_on(0));
 	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
-	twim_model_whole(0, reply);
+	i2c_model_whole(0, reply);
+	SMLM_CHECK_EQ(unit, answer(0, 0, 1), 0);
+}
+
+/*
+ * A part refused its address, and holds the clock so that no stop comes: the program has
+ * that answer a millisecond later, and the bus is free.
+ */
+static void
+test_refused_without_a_stop(smlm_unit_t *unit)
+{
+	renew();
+	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
+	i2c_model_refuse(0);
+	i2c_model_pass(STOP - 1);
+	SMLM_CHECK_EQ(unit, answer(0, 0, 1), EMPTY);
+	i2c_model_pass(STOP);
+	SMLM_CHECK_EQ(unit, answer(0, 0, 1), NO_ANSWER);
+	SMLM_CHECK(unit, !i2c_model_is_on(0));
+	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
+	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
+	i2c_model_whole(0, reply);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 1), 0);
 }
 
@@ -438,13 +447,13 @@ test_two_buses(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, start(0, 0, 1, 1), 0);
 	SMLM_CHECK_EQ(unit, start(1, 0, 1, 1), 0);
 	SMLM_CHECK_EQ(unit, start(1, 1, 1, 0), 0);
-	twim_model_whole(1, reply);
-	twim_model_break(1, NRF_TWIM_ERROR_ADDRESS_NACK, reply, 0);
+	i2c_model_whole(1, reply);
+	i2c_model_break(1, I2C_NO_PART, reply, 0);
 	SMLM_CHECK_EQ(unit, answer(1, 0, 1), 0);
 	SMLM_CHECK_EQ(unit, answer(1, 1, 0), NO_ANSWER);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 1), EMPTY);
 	SMLM_CHECK(unit, !smlm_zephyr_i2c_quiet());
-	twim_model_whole(0, reply);
+	i2c_model_whole(0, reply);
 	SMLM_CHECK_EQ(unit, answer(0, 0, 1), 0);
 	SMLM_CHECK(unit, smlm_zephyr_i2c_quiet());
 }
@@ -469,6 +478,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_data_held_after_a_rest),
 	SMLM_UNIT_CASE(test_clock_held),
 	SMLM_UNIT_CASE(test_clock_held_midway),
+	SMLM_UNIT_CASE(test_refused_without_a_stop),
 	SMLM_UNIT_CASE(test_two_buses),
 	SMLM_UNIT_CASE(test_left),
 };

@@ -14,18 +14,14 @@
 #ifndef SMLM_FAKE_TWIM_H
 #define	SMLM_FAKE_TWIM_H
 
-#include "fake_kernel.h"
+#include "fake_i2c.h"
 
-enum { FAKE_BUSES = 2, FAKE_PADS = 42, FAKE_FIRST_IRQ = 3 };
+enum { FAKE_PADS = 42, FAKE_FIRST_IRQ = 3 };
 
-#define	SMLM_FAKE_EACH_buses(node, each)	each(node, buses, 0) each(node, buses, 1)
-#define	DT_PHANDLE_BY_IDX(node, property, n)	n
 #define	DT_REG_ADDR(n)				(&fake_twims[n])
 #define	DT_IRQN(n)				(FAKE_FIRST_IRQ + (n))
 #define	DT_IRQ(n, cell)				1
 #define	DT_NODELABEL(label)			0
-#define	DT_NODE_HAS_STATUS(n, status)		1
-#define	BUILD_ASSERT(condition, text)		static_assert(condition, text)
 
 typedef void	fake_isr_t(const void *which);
 
@@ -33,10 +29,6 @@ typedef void	fake_isr_t(const void *which);
 	fake_connect((number), (isr), (which))
 void		fake_connect(uint32_t number, fake_isr_t *isr, const void *which);
 void		irq_enable(uint32_t number);
-uint32_t	irq_lock(void);
-void		irq_unlock(uint32_t before);
-void		k_timer_init(struct k_timer *timer, void (*expired)(struct k_timer *),
-		    void (*stopped)(struct k_timer *));
 
 typedef uint32_t	IRQn_Type;
 void	NVIC_SetPendingIRQ(IRQn_Type number);
