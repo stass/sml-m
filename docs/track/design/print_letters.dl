@@ -11,6 +11,6 @@ item(id: :print_letters, title: "How large the letters of Screen.print are", sev
     Screen.show with the font named.
     The Hello's image, from a print written over the library's public functions outside the
     tree: 9,576 bytes with A and 14,424 with B, against 12,396 of the guide's program.
-    Plan row L3.2 builds with A until the answer; the size is one value of the library.
+    Plan row L3.2 builds with A, and the answer may change that one value of the library.
   """).
 }

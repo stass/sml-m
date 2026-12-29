@@ -10,4 +10,5 @@ item(id: :screen_settings_restated_unseen, title: "Nobody has seen an SSD1306 ta
     which leaves a screen that another firmware lit with other settings wrong until its power
     is taken.
   """).
+  closed(as: :dropped, note: "Design 45 no longer sends a lit screen its settings: Screen.print asks whether the screen is lit and starts a dark one only, by Screen.start as it is, so nothing hangs on what a lit glass shows. What that leaves, a screen that something else lit with other settings, is stated in design 45 as not promised.").
 }
