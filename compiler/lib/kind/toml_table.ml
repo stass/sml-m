@@ -245,6 +245,21 @@ let is_unquoted line column =
   && is_bare_key_byte line.[column - 1]
   && String.ends_with ~suffix:"=" before
 
+(* Whether a colon stands at the column [column] of [line], from 1, right after what is
+   but a key: the first word of a table in braces, or of the line, where the text up to
+   the line, [above], is whole and so leaves no list open. *)
+let is_colon_after_key ~above line column =
+  column <= String.length line
+  && line.[column - 1] = ':'
+  &&
+  let before = String.trim (String.sub line 0 (column - 1)) in
+  let is_part c = is_bare_key_byte c || c = '.' in
+  let rec start at = if at > 0 && is_part before.[at - 1] then start (at - 1) else at in
+  let key = start (String.length before) in
+  let around = String.trim (String.sub before 0 key) in
+  key < String.length before
+  && (String.ends_with ~suffix:"{" around || (around = "" && Result.is_ok (tree above)))
+
 (* Whether the parser's own places hold in [text]: it counts no line that ends
    inside a string of three quotes. *)
 let counts_lines text =
@@ -265,10 +280,14 @@ let parsed source text =
     refuse_at source (At []) "not TOML: %s" message
   | Error (`Malformed (position, message)) ->
     let line, column = Option.get position in
+    let lines = lines_of text in
+    let above () = String.concat "\n" (List.take (line - 1) lines) in
     let hint =
-      match List.nth_opt (lines_of text) (line - 1) with
+      match List.nth_opt lines (line - 1) with
       | Some written when is_unquoted written column ->
         "; a value that is text stands in quotes, as in key = \"text\""
+      | Some written when is_colon_after_key ~above:(above ()) written column ->
+        "; a key and its value are joined by =, as in key = \"text\""
       | Some _ | None -> ""
     in
     refuse_at source (Position (line, column)) "not TOML: %s%s" message hint

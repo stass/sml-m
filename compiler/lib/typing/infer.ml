@@ -514,8 +514,31 @@ let path_of (long_name : Ast.long_name) = long_name.qualifiers @ [ long_name.nam
 let spelled long_name = String.concat "." (path_of long_name)
 
 (* The argument of a function whose result is of the type [range], for a refusal. *)
-let applied_to name argument range : Type_error.role =
-  Application_argument (Function { name; range; argument })
+let applied_to called argument range : Type_error.role =
+  Application_argument (Function { called; range; argument })
+
+(* More arguments than these before one get no word such as "third" for it, and each call
+   of a long row would walk over all before it. *)
+let most_earlier = 2
+
+(* The function that `func e` calls by name, where [e] is an argument of its own and not
+   of what it gives. *)
+let function_called env (func : Ast.exp) : Clash.called option =
+  let rec head earlier (func : Ast.exp) : Clash.called option =
+    match func.desc with
+    | Name name ->
+        let structure = Env.find_structure env name.qualifiers in
+        let entry = Option.bind structure (fun structure -> Env.find structure name.name) in
+        if Option.fold ~none:false ~some:(Clash.takes_more_than earlier) entry then
+          Some { name; earlier }
+        else None
+    | Apply { func; _ } when earlier < most_earlier -> head (earlier + 1) func
+    | Apply _ | Literal _ | Operator _ | Selector _ | Tuple _ | Sequence _ | List _ | Record _
+    | Let _ | Val_star _ | Infix _ | Constraint _ | Andalso _ | Orelse _ | If _ | While _ | Case _
+    | Fn _ | Region _ | At _ | Bits _ | Parse _ ->
+        None
+  in
+  head 0 func
 
 (* The name of the function that [exp] calls, where it is a call of one by name. *)
 let called (exp : Ast.exp) =
@@ -1732,13 +1755,13 @@ let rec infer_exp ?opened cx env (exp : Ast.exp) : pending_exp =
           let func = infer_exp cx env func in
           let role =
             if reads_ref cx meaning then fun _ -> Type_error.Read_ref
-            else applied_to (Some long_name) (argument_of arg)
+            else applied_to (Some { name = long_name; earlier = 0 }) (argument_of arg)
           in
           infer_apply cx span ~role func (infer_exp cx env arg))
   | Apply { func; arg } ->
-      let func = infer_exp cx env func in
-      let role = applied_to None (argument_of arg) in
-      infer_apply cx span ~role func (infer_exp cx env arg)
+      let typed = infer_exp cx env func in
+      let role = applied_to (function_called env func) (argument_of arg) in
+      infer_apply cx span ~role typed (infer_exp cx env arg)
   | Infix { operator; left; right } ->
       infer_infix cx env span operator left right
   | Andalso { left; right } ->
@@ -3935,7 +3958,7 @@ let settle_messages cx environment class_ =
   | None
   | Some
       { form =
-          Process { message = None; _ } | Spawned_process _ | Unit_function | Other_type; _ } ->
+          Process { message = None; _ } | Spawned_process _ | Unit_function | Curried | Other_type; _ } ->
       class_.entry_messages <- None
   | Some ({ var; form = Process { message = Some message; _ }; _ } as entry) -> (
       let span = Value_var.span var in
@@ -3964,7 +3987,7 @@ let check_mailbox cx environment class_ =
   | ( Some _,
       ( None
       | Some
-          { form = Process { message = Some _; _ } | Spawned_process _ | Other_type; _ } ) ) ->
+          { form = Process { message = Some _; _ } | Spawned_process _ | Curried | Other_type; _ } ) ) ->
       ()
   | Some _, Some { var; _ } when is_service cx var -> ()
   | Some fixed_at, Some { var; form = Process { message = None; devices; _ }; _ } ->

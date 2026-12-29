@@ -4,13 +4,26 @@
 (** How the value is written: `()` itself, a name, or anything else. *)
 type argument = Unit | Named | Computed
 
+(** The function [name], with [earlier] the number of its arguments before this one: 1 at
+    `b` of `f a b`. *)
+type called = { name : Ast.long_name; earlier : int }
+
 (** What was applied to the value: a function, by its name as written where it has one,
     with the type of its result; or an operator, with the type of its result and, where
     a function is called by name on its left, as `f` in `f x ^ y`, that function's name and
     the type of what it takes. *)
 type applied =
-  | Function of { name : Ast.long_name option; range : Types.t; argument : argument }
+  | Function of { called : called option; range : Types.t; argument : argument }
   | Operator of { symbol : string; range : Types.t; left_call : (Ast.long_name * Types.t) option }
+
+(** [takes_more_than earlier entry] is whether the function [entry] itself takes another
+    argument after [earlier] of them.  [List.hd] takes one, though what it gives may be a
+    function that takes the next. *)
+val takes_more_than : int -> Env.entry -> bool
+
+(** [place applied] is where the value stands: "the argument of `Log.line`", "the second
+    argument of `List.map`", "the two sides of `^`". *)
+val place : applied -> string
 
 (** [conversions env ~expected ~found] is the functions in the structures of [env]
     that make the type expected of the type found, looking into the parts of two tuples

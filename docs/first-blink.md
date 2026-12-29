@@ -178,9 +178,9 @@ Some of them need a word more:
 
 - ``blink.sml:7:4: `Pin` has no `Set`: did you mean `Pin.set`?``: a name is written as it is
   spelled, capitals included.
-- ``blink.sml:8:41: type mismatch in the argument of a function: expected int, found real; an
-  int is a whole number, written without a point; `Real.ceil`, `Real.floor`, `Real.round` or
-  `Real.trunc` makes an int of a real``: write 250, not 2.5. The functions are for a number
+- ``blink.sml:8:41: type mismatch in the argument of `Time.fromMilliseconds`: expected int,
+  found real; an int is a whole number, written without a point; `Real.ceil`, `Real.floor`,
+  `Real.round` or `Real.trunc` makes an int of a real``: write 250, not 2.5. The functions are for a number
   that your program calculates.
 - ``blink.sml:8:4: what stands here is no function but a value of type unit, and what follows
   it at 9:4 is read as its argument: a `;` is probably missing after it, or, between `let` and

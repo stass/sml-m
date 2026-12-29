@@ -769,7 +769,7 @@ let refusals =
      "p.sml:2:1: syntax error: the end of the text is not expected here: a `)` is missing, for the \
       `(` at 1:15 is still open");
     ("type", "fun main () = 1 + true\n",
-     "p.sml:1:15: type mismatch in the argument of a function: expected \
+     "p.sml:1:15: type mismatch in the two sides of `+`: expected \
       int * int, found int * bool; the right side of `+` is a bool, where an int belongs");
     ("match check",
      "fun f (x : int option) = case x of SOME y => y\nfun main () = f NONE\n",

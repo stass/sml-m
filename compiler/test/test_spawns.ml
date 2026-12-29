@@ -292,9 +292,8 @@ let refusals =
       "fun echo (n, inbox) = case Process.spawn (echo, n - 1) of\n\
        Ok pid => ignore (Process.send (pid, Process.receive inbox)) | Err _ => ()\n\
        fun main ((), inbox : int Process.mailbox) = echo (1, inbox)"
-      [ "p.sml:3:51: type mismatch in the argument of a function: expected int * unit \
-         mailbox, found int * int mailbox; the second value is an int mailbox, where a unit \
-         mailbox belongs" ];
+      [ "p.sml:3:51: type mismatch in the argument of `echo`: expected int * unit mailbox, found \
+         int * int mailbox; the second value is an int mailbox, where a unit mailbox belongs" ];
     refused "a class that spawns itself and names the free type of its messages"
       (project [ main; spawned "echo" ])
       "fun echo (n, inbox : 'a Process.mailbox) = case Process.spawn (echo, n - 1) of\n\

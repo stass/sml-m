@@ -76,18 +76,18 @@ let mistakes =
        says one line of text, which needs no newline" );
     ( "a number for a time",
       slip ~wait:"sleep 250;" (),
-      "p.sml:3:18: type mismatch in the argument of a function: expected Time.duration, found int; \
-       `Time.fromMicroseconds`, `Time.fromMilliseconds` or `Time.fromSeconds` makes a \
+      "p.sml:3:18: type mismatch in the argument of `Process.sleep`: expected Time.duration, found \
+       int; `Time.fromMicroseconds`, `Time.fromMilliseconds` or `Time.fromSeconds` makes a \
        Time.duration of an int" );
     ( "a point in a whole number",
       slip ~wait:"sleep (Time.fromMilliseconds 2.5);" (),
-      "p.sml:3:41: type mismatch in the argument of a function: expected int, found real; an int \
-       is a whole number, written without a point; `Real.ceil`, `Real.floor`, `Real.round` or \
-       `Real.trunc` makes an int of a real" );
+      "p.sml:3:41: type mismatch in the argument of `Time.fromMilliseconds`: expected int, found \
+       real; an int is a whole number, written without a point; `Real.ceil`, `Real.floor`, \
+       `Real.round` or `Real.trunc` makes an int of a real" );
     ( "a whole number for a real",
       "val x = Real.floor 2 fun main () = ()\n",
-      "p.sml:1:20: type mismatch in the argument of a function: expected real, found int; a real is \
-       written with a point, as 2.0; `Real.fromInt` makes a real of an int" );
+      "p.sml:1:20: type mismatch in the argument of `Real.floor`: expected real, found int; a real \
+       is written with a point, as 2.0; `Real.fromInt` makes a real of an int" );
     ( "numbers with and without a point",
       "val x = 2 * 0.5 fun main () = ()\n",
       "p.sml:1:9: no type admits both the integer literal at p.sml:1:9 and the float literal at p.sml:1:13; \
@@ -117,8 +117,9 @@ let mistakes =
        `true` or `false`, or what a comparison gives, as `n > 0` does" );
     ( "a number for one part of an argument",
       slip ~set:"set (led, 1)" (),
-      "p.sml:2:12: type mismatch in the argument of a function: expected Pin.output * bool, found \
-       Pin.output * int; a bool is `true` or `false`, or what a comparison gives, as `n > 0` does" );
+      "p.sml:2:12: type mismatch in the argument of `Pin.set`: expected Pin.output * bool, found \
+       Pin.output * int; a bool is `true` or `false`, or what a comparison gives, as `n > 0` \
+       does" );
     ( "a semicolon left out",
       slip ~wait:"sleep (Time.fromMilliseconds 250)" (),
       "p.sml:3:4: what stands here is no function but a value of type unit, and what follows it at \
@@ -180,12 +181,15 @@ let screen =
    end\n\
    fun main (led : Pin.output, screen : Screen.screen) = "
 
-let wrong_argument at ~expected ~found advice =
-  Printf.sprintf "p.sml:7:%d: type mismatch in the argument of a function: expected %s, found %s%s" at
-    expected found advice
+let mismatch place at ~expected ~found advice =
+  Printf.sprintf "p.sml:7:%d: type mismatch in %s: expected %s, found %s%s" at place expected found
+    advice
+
+let wrong_argument name = mismatch (Printf.sprintf "the argument of `%s`" name)
+let wrong_sides operator = mismatch (Printf.sprintf "the two sides of `%s`" operator)
 
 let arguments =
-  let print = wrong_argument ~expected:"screen * string" in
+  let print = wrong_argument "Screen.print" ~expected:"screen * string" in
   let together = "; `Screen.print` takes 2 values together, as in `Screen.print (a, b)`, and " in
   [ ("the device in the place of what is made of it", screen ^ "Screen.print (led, \"a\")\n",
       print 68 ~found:"Pin.output * string"
@@ -204,68 +208,87 @@ let arguments =
     ("a value of a wrong type that nothing makes", screen ^ "Screen.print (3, \"a\")\n",
       print 68 ~found:"int * string" "; the first value is an int, where a screen belongs");
     ("two values in the place of one", screen ^ "Screen.word (screen, 1)\n",
-      wrong_argument 67 ~expected:"screen" ~found:"screen * int"
+      wrong_argument "Screen.word" 67 ~expected:"screen" ~found:"screen * int"
         "; `Screen.word` takes one value, and 2 stand here");
     ("no value in the place of one", screen ^ "Screen.word ()\n",
-      wrong_argument 67 ~expected:"screen" ~found:"unit"
+      wrong_argument "Screen.word" 67 ~expected:"screen" ~found:"unit"
         "; `Screen.word` takes a value, and `()` is none");
     ("a function without its argument", screen ^ "Log.line Screen.word screen\n",
-      wrong_argument 64 ~expected:"string" ~found:"screen -> string"
+      wrong_argument "Log.line" 64 ~expected:"string" ~found:"screen -> string"
         "; a function stands here without its argument: write the two in parentheses, as in \
          `Log.line (g x)`");
     ("a call before an operator", screen ^ "Log.line \"a\" ^ Screen.word screen\n",
-      wrong_argument 55 ~expected:"string * string" ~found:"unit * string"
+      wrong_sides "^" 55 ~expected:"string * string" ~found:"unit * string"
         "; `Log.line x ^ y` is read as `(Log.line x) ^ y`: write `Log.line (x ^ y)`");
     ("a text compared with a number", screen ^ "1 = \"a\"\n",
-      wrong_argument 55 ~expected:"int * int" ~found:"int * string"
+      wrong_sides "=" 55 ~expected:"int * int" ~found:"int * string"
         "; the right side of `=` is a string, where an int belongs");
+    ("a wrong value among several, one after the other",
+      "fun add a b = a + b + 0\nfun main () = add 1 \"a\"\n",
+      "p.sml:2:21: type mismatch in the second argument of `add`: expected int, found string");
+    ("the first of several values, one after the other",
+      "fun add a b = a + b + 0\nfun main () = add \"a\"\n",
+      "p.sml:2:19: type mismatch in the first argument of `add`: expected int, found string");
+    ("an argument of what a function gives", "fun f x = not x\nval y = List.hd [f] 1\n",
+      "p.sml:2:21: type mismatch in the argument of a function: expected bool, found int; a bool is \
+       `true` or `false`, or what a comparison gives, as `n > 0` does");
+    ("a function without a name", "fun main () = (fn x => not x) 1\n",
+      "p.sml:1:31: type mismatch in the argument of a function: expected bool, found int; a bool is \
+       `true` or `false`, or what a comparison gives, as `n > 0` does");
+    ("a function that more arguments stand before than are counted",
+      "fun f a b c d e g h i j (k : int) = k\nfun main () = f 1 1 1 1 1 1 1 1 1 #\"a\"\n",
+      "p.sml:2:35: type mismatch in the argument of a function: expected int, found char");
     ("a function in the place of two values",
       "fun twice (f, x) = f (f x + 0)\nfun inc n = n + 1\nfun main () = twice inc 3\n",
-      "p.sml:3:21: type mismatch in the argument of a function: expected (int -> int) * int, found \
-       int -> int; `twice` takes 2 values together, as in `twice (a, b)`, and only one stands here");
+      "p.sml:3:21: type mismatch in the argument of `twice`: expected (int -> int) * int, found \
+       int -> int; `twice` takes 2 values together, as in `twice (a, b)`, and only one stands \
+       here");
     ("a function among several values", screen ^ "Screen.print (screen, Screen.word)\n",
       print 68 ~found:"screen * (screen -> string)"
         "; the second value is a function that still awaits its argument");
     ("a function whose result does not help",
       "fun beep () = ()\nfun main () = Log.line beep\n",
-      "p.sml:2:24: type mismatch in the argument of a function: expected string, found unit -> unit");
+      "p.sml:2:24: type mismatch in the argument of `Log.line`: expected string, found unit -> \
+       unit");
     ("a function that is called and gives a function",
       "fun greet a b = a ^ b\nfun main () = Log.line (greet \"x\")\n",
-      "p.sml:2:25: type mismatch in the argument of a function: expected string, found string -> \
+      "p.sml:2:25: type mismatch in the argument of `Log.line`: expected string, found string -> \
        string; what stands here is a function that still awaits its argument");
     ("a pair for a function of one value after the other",
       "fun add a b = a + b + 0\nfun main () = add (1, 2)\n",
-      "p.sml:2:19: type mismatch in the argument of a function: expected int, found int * int; \
+      "p.sml:2:19: type mismatch in the first argument of `add`: expected int, found int * int; \
        `add` takes its values one after the other, as in `add a b`");
     ("a pair for a function of a function and a value, one after the other",
       "fun show n = Log.line (Int.toString n)\nfun main () = List.app (show, [1])\n",
-      "p.sml:2:24: type mismatch in the argument of a function: expected 'a -> unit, found (int -> \
-       unit) * int list; `List.app` takes its values one after the other, as in `List.app a b`");
+      "p.sml:2:24: type mismatch in the first argument of `List.app`: expected 'a -> unit, found \
+       (int -> unit) * int list; `List.app` takes its values one after the other, as in `List.app \
+       a b`");
     ("a literal that would fit in the place of the wrong value",
       "fun f (x : i16, y : int) = y\nfun main (n : int) = f (n, 1)\n",
-      "p.sml:2:24: type mismatch in the argument of a function: expected i16 * int, found int * \
-       int; `I16.fromInt` makes an i16 of an int");
+      "p.sml:2:24: type mismatch in the argument of `f`: expected i16 * int, found int * int; \
+       `I16.fromInt` makes an i16 of an int");
     ("a call that gives no value",
       "fun beep () = ()\nfun main () = Log.line (beep ())\n",
-      "p.sml:2:25: type mismatch in the argument of a function: expected string, found unit; what \
+      "p.sml:2:25: type mismatch in the argument of `Log.line`: expected string, found unit; what \
        stands here gives no value, only `()`");
     ("a call before an operator, of a function that takes no text",
       "fun beep () = ()\nfun main () = beep () ^ \"a\"\n",
-      "p.sml:2:15: type mismatch in the argument of a function: expected string * string, found \
-       unit * string; the left side of `^` is a unit, where a string belongs");
+      "p.sml:2:15: type mismatch in the two sides of `^`: expected string * string, found unit * \
+       string; the left side of `^` is a unit, where a string belongs");
     ("a wrong number inside a pair of pairs",
       "fun move (a : int * int, b : int * int) = 1\nval y = move ((0, 1.5), (3, 4))\nfun main () = ()\n",
-      "p.sml:2:14: type mismatch in the argument of a function: expected (int * int) * (int * \
-       int), found (int * real) * (int * int); an int is a whole number, written without a point; \
+      "p.sml:2:14: type mismatch in the argument of `move`: expected (int * int) * (int * int), \
+       found (int * real) * (int * int); an int is a whole number, written without a point; \
        `Real.ceil`, `Real.floor`, `Real.round` or `Real.trunc` makes an int of a real");
     ("a structure of the program's own with a name of the Basis",
       "structure Time = struct val a = 1 end\nfun main () = Process.sleep 5\n",
-      "p.sml:2:29: type mismatch in the argument of a function: expected Time.duration, found int");
+      "p.sml:2:29: type mismatch in the argument of `Process.sleep`: expected Time.duration, found \
+       int");
     ("an argument that an earlier call took for two", slip ~set:"set led" (),
-      "p.sml:4:12: type mismatch in the argument of a function: expected Pin.output * bool, found \
+      "p.sml:4:12: type mismatch in the argument of `Pin.set`: expected Pin.output * bool, found \
        (Pin.output * bool) * bool; the first value is itself all that the function takes, perhaps \
-       since it stands alone in a call above: `Pin.set` takes 2 values together, as in \
-       `Pin.set (a, b)`") ]
+       since it stands alone in a call above: `Pin.set` takes 2 values together, as in `Pin.set \
+       (a, b)`") ]
 
 let other_languages =
   let operator name help = (name, "fun main x = x " ^ name ^ " 1\n", unbound "1:16" name ^ help) in
@@ -285,8 +308,8 @@ let other_languages =
       unbound "2:14" "return" ^ "; there is `P.return`" );
     ( "a name of the program's own",
       "fun == (a, b) = a + b\nfun main x = == (x, true)\n",
-      "p.sml:2:17: type mismatch in the argument of a function: expected int * int, found int * \
-       bool; the second value is a bool, where an int belongs" );
+      "p.sml:2:17: type mismatch in the argument of `==`: expected int * int, found int * bool; \
+       the second value is a bool, where an int belongs" );
     ("a type `==`", "fun main x = case x of == y => 1\n",
       "p.sml:1:24: there is no constructor `==` here");
     ( "`!` of a bool", "fun main () = if !(1 = 2) then 1 else 2\n",
@@ -296,8 +319,8 @@ let other_languages =
       "p.sml:1:16: type mismatch in the argument of `!`, which reads what a `ref` holds: expected \
        'a ref, found int" );
     ( "a program's own `!`", "fun ! x = not x\nfun main () = !5\n",
-      "p.sml:2:16: type mismatch in the argument of a function: expected bool, found int; a bool \
-       is `true` or `false`, or what a comparison gives, as `n > 0` does" );
+      "p.sml:2:16: type mismatch in the argument of `!`: expected bool, found int; a bool is \
+       `true` or `false`, or what a comparison gives, as `n > 0` does" );
     ( "`and` of two conditions", "fun main (a, b) = if (a and b) then 1 else 2\n",
       unexpected "1:25" "`and`" ^ "; `and` joins declarations, and " ^ both );
     ( "`and` after `if`", "fun main (a, b) = if a = 1 and b then 1 else 2\n",
@@ -312,7 +335,7 @@ let other_languages =
     ( "`and` after an operator", "fun f x = x andalso\nand main y = 1\n",
       unexpected "2:1" "`and`" );
     ( "a program's own `!` of a ref", "fun ! r = r := 1\nfun main () = !true\n",
-      "p.sml:2:16: type mismatch in the argument of a function: expected int ref, found bool" );
+      "p.sml:2:16: type mismatch in the argument of `!`: expected int ref, found bool" );
     ( "strings added", "fun main x = \"a\" + x\n",
       "p.sml:1:14: `+` does not apply to string; `^` joins strings" );
     ( "strings subtracted", "fun main x = \"a\" - x\n",
@@ -335,6 +358,11 @@ let other_languages =
     ("a unit without `val`", "fun main () = let _ = 1 in 2 end\n",
       unexpected "1:19" "`_`" ^ "; " ^ declared) ]
 
+let no_equals at =
+  Printf.sprintf ": an `=` is missing, for the `fun` at %s has none, as in `fun f x = x + 1`" at
+
+let field_type = "; a field and its type are joined by `:`, as in `{x : int}`"
+
 let braces_and_comments =
   [ ("a block", "fun main x = {\n  x\n}\n", unexpected "3:1" "`}`" ^ "; " ^ block);
     ( "a block after a condition", "fun main x = if (x) { r := 1; } else ()\n",
@@ -342,7 +370,7 @@ let braces_and_comments =
     ( "a body that begins with a structure's name", "fun main x = {\n  Pin.set (x, true)\n}\n",
       unexpected "2:3" "a qualified identifier" ^ "; " ^ block );
     ( "a function's body as a block, which is read as a pattern", "fun main(x) { return x; }\n",
-      unexpected "1:22" "an identifier" );
+      unexpected "1:22" "an identifier" ^ no_equals "1:1" );
     ("a wrong separator in a pattern", "fun main {led; button} = ()\n",
       unexpected "1:14" "`;`");
     ("a brace left out of a pattern", "fun main ({led) = (Pin.set led; ())\n",
@@ -352,10 +380,11 @@ let braces_and_comments =
     ("a field as another language writes it", "val x = {a: 1}\n",
       unexpected "1:11" "`:`" ^ "; " ^ block);
     ( "a colon left out of a pattern", "fun main {led Pin.output} = ()\n",
-      unexpected "1:15" "a qualified identifier" );
-    ("a colon left out of a type", "type t = {a int; b int}\n", unexpected "1:13" "an identifier");
+      unexpected "1:15" "a qualified identifier" ^ field_type );
+    ("a colon left out of a type", "type t = {a int; b int}\n",
+      unexpected "1:13" "an identifier" ^ field_type);
     ( "a colon left out of a type behind a value", "val x = 1 : {a int}\n",
-      unexpected "1:16" "an identifier" );
+      unexpected "1:16" "an identifier" ^ field_type );
     ("a parenthesis too many after an empty record", "val x = f {} )\n", unexpected "1:14" "`)`");
     ("`then` left out after an empty record", "fun f x = if {} else 1\n",
       unexpected "1:17" "`else`" ^ ": a `then` is missing, for the `if` at 1:11 has none");
@@ -386,6 +415,65 @@ let braces_and_comments =
       unexpected "2:18" "`)`");
     ("a field that is selected", "#1 (2, 3)\n", top_level);
     ("a field selected within a line", "val x = # a r )\n", unexpected "1:15" "`)`") ]
+
+(* A structure where a type belongs: its types, and which of them a program is handed. *)
+let structures_as_types =
+  [ ("a structure of devices", "fun main {led : Pin} = ()\n",
+      "p.sml:1:17: there is no type `Pin` here: `Pin` is a structure, and its types are `Pin.input` \
+       and `Pin.output`");
+    ("a structure with one device",
+      "structure Lamp = struct type lamp = Pin.output type level = int end\nfun f (x : Lamp) = x\n",
+      "p.sml:2:12: there is no type `Lamp` here: `Lamp` is a structure, and its types are \
+       `Lamp.lamp` and `Lamp.level`, of which `Lamp.lamp` is a device");
+    ("a structure of one type", "structure S = struct type t = int end\nfun f (x : S) = x\n",
+      "p.sml:2:12: there is no type `S` here: `S` is a structure, and its type is `S.t`");
+    ("a structure of no type", "structure S = struct val a = 1 end\nfun f (x : S) = x\n",
+      "p.sml:2:12: there is no type `S` here: `S` is a structure, which is no type");
+    ("a structure of types with parameters",
+      "structure S = struct type 'a t = 'a type ('a, 'b) u = 'a * 'b end\nfun f (x : S) = x\n",
+      "p.sml:2:12: there is no type `S` here: `S` is a structure, and its types are `'a S.t` and \
+       `('a, 'b) S.u`");
+    ("a structure whose types are many",
+      "structure S = struct "
+      ^ String.concat " " (List.init 13 (Printf.sprintf "type t%d = int"))
+      ^ " end\nfun f (x : S) = x\n",
+      "p.sml:2:12: there is no type `S` here: `S` is a structure, which is no type");
+    ("a type that a capital keeps from its name", "fun f (x : String) = x\n",
+      "p.sml:1:12: there is no type `String` here: did you mean `string`?") ]
+
+let left_out =
+  [ ("the `=` of a function", slip () |> String.split_on_char '=' |> String.concat "",
+      unexpected "2:23" "`;`" ^ no_equals "1:1");
+    ("the `=` of a function of one call", "fun f led\n  Pin.set (led, true)\nfun g x = x\n",
+      unexpected "3:1" "`fun`" ^ no_equals "1:1");
+    ("the `=` of a function inside another", "fun f x = let fun g y y 1\nin g x end\n",
+      unexpected "2:1" "`in`" ^ no_equals "1:15");
+    ("an `=` after a parenthesis too many", "fun f (x)) = 2\n", unexpected "1:10" "`)`");
+    ("an `=` after a reserved word", "fun f type = 3\n", unexpected "1:7" "`type`");
+    ("an `=` after a reserved word and a name", "fun f x in out = 3\n", unexpected "1:9" "`in`");
+    ("an `=` after a word that opens a phrase, which an `end` further on closes",
+      "structure S = struct\n  fun f local = 1\nend\nfun g x = x\n", unexpected "2:9" "`local`");
+    ("an `=` after a `let` that is no phrase",
+      "val a = let\n  fun f let = 1\nin f 1 end\nfun g x = x\n", unexpected "2:9" "`let`");
+    ("the `=` before a `let`", "fun f x let val y = 1 in y end\nfun g x = x\n",
+      unexpected "1:9" "`let`" ^ no_equals "1:1");
+    ("an `=` after an `end`", "fun range start end = 3\n", unexpected "1:17" "`end`");
+    ("an `=` after a wrong separator", "fun f x and y = x + y\n", unexpected "1:9" "`and`");
+    ("an `=` after a `;`", "fun f x; y = 3\n", unexpected "1:8" "`;`");
+    ("the `=` before a body that has one", "fun f x if x = 1 then 1 else 2\n",
+      unexpected "1:18" "`then`");
+    ("an `=` that another sign hides", "fun f x =~1\nfun g x = x\n", unexpected "2:1" "`fun`");
+    ("an `=` that is inside a bracket", "fun f (x = 1)\n", unexpected "1:10" "`=`");
+    ("a bracket left open after a function without `=`", "fun f x (g x\nfun h x = x\n",
+      unexpected "2:1" "`fun`" ^ ": a `)` is missing, for the `(` at 1:9 is still open");
+    ("the `:` of a field of a pattern", "fun main {led : Pin.output, b Pin.input} = ()\n",
+      unexpected "1:31" "a qualified identifier" ^ field_type);
+    ("a word too many before a field with its `:`", "type t = {mutable a : int}\n",
+      unexpected "1:19" "an identifier");
+    ("a field that may be another field", "fun main {led button} = ()\n",
+      unexpected "1:15" "an identifier");
+    ("a constructor after a field", "fun main {led Color.Red} = ()\n",
+      unexpected "1:15" "a qualified identifier") ]
 
 let ends =
   [ ("`let` without `end`", "fun f x = let val y = 1 in y\n\nfun main () = ()\n",
@@ -544,6 +632,9 @@ let large_sources () =
     ^ " end "
     ^ numbered 2_900 (Printf.sprintf "structure C%d = B")
     ^ " val x = (fn (x : B.t) => 1) 3");
+  is_refused "calls inside one another" ("val x = f" ^ many " 1" ^ " + \"a\"");
+  is_refused "functions without `=`" (many "fun f x (y) " ^ ")");
+  is_refused "a function without `=` and many brackets" ("fun f x " ^ many "() " ^ "in");
   is_refused "conditions without a branch" ("val x = " ^ many "if " ^ "then");
   is_refused "conditions without `else`" ("val x = (" ^ many "if y then z; " ^ ")");
   is_refused "comments of another language" ("val x = " ^ many "// " ^ ")");
@@ -556,7 +647,8 @@ let () =
           (fun (name, text, expected) ->
             Alcotest.test_case name `Quick (fun () ->
                 Alcotest.(check string) text expected (told text)))
-          (mistakes @ arguments @ other_languages @ braces_and_comments @ ends @ behind_structures)
+          (mistakes @ arguments @ other_languages @ braces_and_comments @ left_out @ ends
+         @ structures_as_types @ behind_structures)
         @ [ Alcotest.test_case "every error" `Quick every_error;
             Alcotest.test_case "large sources" `Quick large_sources ] );
       ( "near names",

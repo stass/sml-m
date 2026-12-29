@@ -7,17 +7,20 @@ item(id: :first_mistakes_left_unsaid, title: "Slips whose text could say more to
       `Time` of its own, the text names `Time.fromSeconds`, which `M.Time` may lack.
     - `NULL` is told "did you mean `null`?", the list function, where `NONE` is meant; `null` itself
       is that function, and its type clashes somewhere else.
-    - A mismatch says "in the argument of a function" for `Log.line 5` and for `"a" ^ 5` alike. What
-      was applied is known (`Clash.applied`), so the text could name `Log.line` or `^`; about 60
-      expected texts of the tests change with it.
-    - `{led : Pin}` and `{climate : Dht11}`: "there is no type `Pin` here", and not that `Pin` is a
-      structure, nor which types it has.
-    - `fun main {led : Pin.output} = blink`, a body that is a function without its argument: only
-      the type of `main` and the forms of an entry are printed.
-    - `{led Pin.output}`: that a `:` is missing between a field and its type is not said; nor, after
-      `fun blink led` at the end of a line, that its `=` is.
-    - `led : "D7"` in the project file is told of an unexpected `:`, and not that a key and its value
-      are joined by `=`.
+    - What a function without a name takes, or a fourth argument, `List.hd [f] 1`, `op ^ ("a", 5)`, `(fn x => x + 1) "a"` and the value that
+      `Process.spawn` hands over are told of "the argument of a function".
+    - `fun f x if x = 1 then ...`: no text names the missing `=`, since one stands further on before
+      the next declaration; nor `let fun g y y 1 in g x end` on one line, since a reserved word
+      there may be meant for a parameter's name; nor does `| f x x + 1`, a later clause of a function, since the first
+      has its own.
+    - `{led output}` in a pattern: a `:`, a `,` or an `=` may be missing, so none is named; and
+      `{a = 1, b 2}`, a later field of a record without its `=`, gets no text. `{int a}`, the
+      order of C, is told of the `:` and not that the name comes first, and so is
+      `{unsigned int a : int}`, with two words too many.
+    - `fun main () = step`, a body that is a function where the program takes no device: it builds, and
+      nothing says that `step` never runs.
+    - `"led" : 1` in the project file, a key in quotes before a `:`, gets no text, nor does a later
+      key in braces, `{ at = "I2C", speed : 4 }`.
     - For a datatype any function that makes it of the type found is named, so `Color.opposite` may be
       where only `Color.create` helps; its name is not judged.
     - `name = "blink"` at the top of the project file is told where the line of a device stands.
@@ -37,8 +40,8 @@ item(id: :first_mistakes_left_unsaid, title: "Slips whose text could say more to
     - `def f(x):`, `var x = 1`, `x = 1`, `for ...` at the top level: read as a bare expression, whose
       text names `val _ = e` and not `val x = e` or `fun f x = e`.
     - `fun f(x) { return x; }` and `fun main ({led Pin.output}, _)` are one shape to the grammar, a
-      record pattern, so a body in braces right after the parameters gets no text; behind `=`,
-      `then`, `else`, `do`, `=>` or a condition it does.
+      record pattern, so a body in braces right after the parameters is told of the missing `=` and
+      not of the braces; behind `=`, `then`, `else`, `do`, `=>` or a condition it is.
     - `-f x`: `~f x` would be the negative of `f`; `~(f x)` is meant. `{in = 2, out = 3}`: that `in`
       is a reserved word is not said. `{a = 1; b = 2}`: nor that a `,` stands between fields.
     - `bytes(-1)` as a size and `{-1 = 2}` as a field are told of `~1`, which is refused there next.

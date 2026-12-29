@@ -441,14 +441,12 @@ let error_cases =
        `Ok` holds: expected int, found 'a * 'b" );
     (* Its variables are monomorphic, as a `case` rule's are. *)
     ( "val r = let val* id = Ok (fn x => x) in Ok (id 1, id true) end",
-      "test.sml:1:54: type mismatch in the argument of a function: \
-       expected int, found bool" );
+      "test.sml:1:54: type mismatch in the argument of `id`: expected int, found bool" );
     ( "fun f x = x x",
-      "test.sml:1:13: cyclic type in the argument of a function: 'a \
+      "test.sml:1:13: cyclic type in the argument of `x`: 'a \
        would have to equal 'a -> 'b, which contains it" );
     ( "val v = let val f = (fn x => x) (fn y => y) in (f 1, f true) end",
-      "test.sml:1:56: type mismatch in the argument of a function: \
-       expected int, found bool" );
+      "test.sml:1:56: type mismatch in the argument of `f`: expected int, found bool" );
     ( "val f = (fn x => x) (fn y => y) val y = f 7",
       "test.sml:1:5: "
       ^ not_fixed_binding "'a -> 'a"
@@ -456,24 +454,23 @@ let error_cases =
     ( "local val r = (fn x => x) [] in fun pair x = (x, r) end",
       "test.sml:1:37: " ^ not_fixed_binding "'a -> 'a * 'b list" );
     ( "fun f x = (f 1; f true; x)",
-      "test.sml:1:19: type mismatch in the argument of a function: \
-       expected int, found bool" );
+      "test.sml:1:19: type mismatch in the argument of `f`: expected int, found bool" );
     ("fun eq (x, y) = x = y", "test.sml:1:17: " ^ not_fixed_equality);
     (* The operand type of `=` is never generalized: a helper used at two
        types is refused, naming the `=`, whichever use comes first. *)
     ( "val b = let fun eq (x, y) = x = y in eq (1, 2) andalso eq (true, \
        false) end",
-      "test.sml:1:59: type mismatch in the argument of a function: \
+      "test.sml:1:59: type mismatch in the argument of `eq`: \
        expected int * int, found bool * bool; the operand type of `=` at \
        test.sml:1:29 " ^ one_helper_each );
     ( "val b = let fun eq (x, y) = x = y in eq (true, false) andalso eq (1, \
        2) end",
-      "test.sml:1:66: type mismatch in the argument of a function: \
+      "test.sml:1:66: type mismatch in the argument of `eq`: \
        expected bool * bool, found int * int; the operand type of `=` at \
        test.sml:1:29 " ^ one_helper_each );
     ( "fun t (a : int, b : bool) = let fun eq (x, y) = x = y in eq (a, a) \
        andalso eq (b, b) end",
-      "test.sml:1:79: type mismatch in the argument of a function: \
+      "test.sml:1:79: type mismatch in the argument of `eq`: \
        expected int * int, found bool * bool; the operand type of `=` at \
        test.sml:1:49 " ^ one_helper_each );
     (* A literal among the refused uses makes a plain mismatch; the `=`
@@ -483,9 +480,8 @@ let error_cases =
        string, found int; the operand type of `=` at test.sml:1:14 "
       ^ one_helper_each );
     ( "val b = 1 = true",
-      "test.sml:1:9: type mismatch in the argument of a function: \
-       expected int * int, found int * bool; the right side of `=` is a bool, where an int \
-       belongs" );
+      "test.sml:1:9: type mismatch in the two sides of `=`: expected int * int, found int * bool; \
+       the right side of `=` is a bool, where an int belongs" );
     ( "val (f, n) = ((fn x => x) (fn y => y), 1)",
       "test.sml:1:6: " ^ not_fixed_binding "'a -> 'a" );
     ( "fun g x = (x / x) = x",
@@ -495,9 +491,8 @@ let error_cases =
       "test.sml:1:11: no type admits both `/` at test.sml:1:11 and \
        `div`" );
     ( "val p = let fun double x = x + x in (double 1, double true) end",
-      "test.sml:1:55: type mismatch in the argument of a function: \
-       expected int, found bool; `+` at test.sml:1:28 is used at one type \
-       in its whole top-level declaration" );
+      "test.sml:1:55: type mismatch in the argument of `double`: expected int, found bool; `+` at \
+       test.sml:1:28 is used at one type in its whole top-level declaration" );
     ("val c = #\"a\" + #\"b\"", "test.sml:1:9: `+` does not apply to char");
     ( "fun h (x : int) = x / x",
       "test.sml:1:19: `/` does not apply to int; `div` divides integers" );
@@ -508,15 +503,14 @@ let error_cases =
        `Real.==` and `Real.!=` (`F32.==` and `F32.!=` for f32), or their bit \
        patterns with `toBits`" );
     ( "fun e (x : f32, y : real) = x + y",
-      "test.sml:1:29: type mismatch in the argument of a function: expected f32 * f32, found \
-       f32 * real; `F32.fromReal` makes an f32 of a real" );
+      "test.sml:1:29: type mismatch in the two sides of `+`: expected f32 * f32, found f32 * real; \
+       `F32.fromReal` makes an f32 of a real" );
     ( "val x : int = 0w1",
       "test.sml:1:5: type mismatch in a `val` pattern and its definition: expected int, \
        found u32; `Int.fromBits` or `U32.toInt` makes an int of a u32" );
     ( "val x = 1 + true",
-      "test.sml:1:9: type mismatch in the argument of a function: \
-       expected int * int, found int * bool; the right side of `+` is a bool, where an int \
-       belongs" );
+      "test.sml:1:9: type mismatch in the two sides of `+`: expected int * int, found int * bool; \
+       the right side of `+` is a bool, where an int belongs" );
     ( "fun f (x, y) = x + true",
       "test.sml:1:16: `+` does not apply to bool" );
     ( "datatype w = W of unit val b = W () = W ()",
@@ -657,14 +651,12 @@ let error_cases =
        generalizing [s] there must not quantify it. *)
     ( "val v = let val r = (fn x => x) (fn y => y) val s = r in (s 1, s true) \
        end",
-      "test.sml:1:66: type mismatch in the argument of a function: \
-       expected int, found bool" );
+      "test.sml:1:66: type mismatch in the argument of `s`: expected int, found bool" );
     (* [x] escapes into [g]'s type through unification, so [g] does not
        quantify the type of its elements, and its two uses clash. *)
     ( "fun f x = let val g = fn y => if true then x else [y] in (g 1; g true; \
        x) end",
-      "test.sml:1:66: type mismatch in the argument of a function: \
-       expected int, found bool" );
+      "test.sml:1:66: type mismatch in the argument of `g`: expected int, found bool" );
     (* A float literal that rounds to an infinity: binary64's
        boundary lies between 1.7976931348623158E308, which rounds down,
        and 1.7976931348623159E308; binary32's between 3.4028235677E38 and
@@ -694,13 +686,12 @@ let error_cases =
        found real; an int is a whole number, written without a point; `Real.ceil`, \
        `Real.floor`, `Real.round` or `Real.trunc` makes an int of a real" );
     ( "fun f (x : real) = x + 1",
-      "test.sml:1:20: type mismatch in the argument of a function: expected real * real, \
-       found real * int; a real is written with a point, as 2.0; `Real.fromInt` makes a real \
-       of an int" );
+      "test.sml:1:20: type mismatch in the two sides of `+`: expected real * real, found real * \
+       int; a real is written with a point, as 2.0; `Real.fromInt` makes a real of an int" );
     ( "fun f (x : int) = x + 1.0",
-      "test.sml:1:19: type mismatch in the argument of a function: expected int * int, found \
-       int * real; an int is a whole number, written without a point; `Real.ceil`, \
-       `Real.floor`, `Real.round` or `Real.trunc` makes an int of a real" );
+      "test.sml:1:19: type mismatch in the two sides of `+`: expected int * int, found int * real; \
+       an int is a whole number, written without a point; `Real.ceil`, `Real.floor`, `Real.round` \
+       or `Real.trunc` makes an int of a real" );
     ( "val x = 1.0 div 2.0",
       "test.sml:1:9: `div` does not apply to real; `/` divides floats" );
     ( "val x = 1 + 1.0",
@@ -759,8 +750,7 @@ let error_cases =
        stays monomorphic, and its two uses clash. *)
     ( "datatype 'a box = Box of 'a val v = let val b = Box ((fn x => x) (fn \
        y => y)) in ((case b of Box f => f 1), (case b of Box f => f true)) end",
-      "test.sml:1:131: type mismatch in the argument of a function: \
-       expected int, found bool" );
+      "test.sml:1:131: type mismatch in the argument of `f`: expected int, found bool" );
     ( "datatype t = A of 'a",
       "test.sml:1:19: the type variable 'a is not a parameter of its declaration" );
     ( "datatype ('a, 'a) t = A",
@@ -776,9 +766,8 @@ let error_cases =
        each by its name alone (tracker shadowed_datatype_names). *)
     ( "fun f () = let datatype state = A | B in A end fun g () = let \
        datatype state = A | B in A end val b = f () = g ()",
-      "test.sml:1:103: type mismatch in the argument of a function: \
-       expected state * state, found state * state; the right side of `=` is of another type with \
-       the same name" );
+      "test.sml:1:103: type mismatch in the two sides of `=`: expected state * state, found state \
+       * state; the right side of `=` is of another type with the same name" );
     (* No abbreviation can name itself: it would be unbound. *)
     ("type t = t",
       "test.sml:1:10: there is no type `t` here: a name is declared above the place that \
@@ -803,11 +792,10 @@ let error_cases =
       "test.sml:1:6: type mismatch in a `val` pattern and its definition: \
        expected {a : int, b : int}, found {a : int}" );
     ( "fun f (r : {a : int}) = r val x = f {a = 1, b = 2}",
-      "test.sml:1:37: type mismatch in the argument of a function: \
-       expected {a : int}, found {a : int, b : int}" );
+      "test.sml:1:37: type mismatch in the argument of `f`: expected {a : int}, found {a : int, b \
+       : int}" );
     ( "fun f (r : {a : int}) = r val x = f {b = 1}",
-      "test.sml:1:37: type mismatch in the argument of a function: \
-       expected {a : int}, found {b : int}" );
+      "test.sml:1:37: type mismatch in the argument of `f`: expected {a : int}, found {b : int}" );
     ( "fun f r = #a r",
       "test.sml:1:11: the record type of the field selector `#a` is not \
        fixed by its declaration; an annotation is needed" );
@@ -818,11 +806,9 @@ let error_cases =
       "test.sml:1:9: the record type of the field selector `#a` is not \
        fixed by its declaration; an annotation is needed" );
     ( "val p = let fun get r = #a r in (get {a = 1}, get {a = 1, b = 2}) end",
-      "test.sml:1:51: type mismatch in the argument of a function: \
-       expected {a : int}, found {a : int, b : int}; the record type of the \
-       field selector `#a` at test.sml:1:25 is one type in its whole \
-       top-level declaration: write one helper for each record type, or \
-       annotate it" );
+      "test.sml:1:51: type mismatch in the argument of `get`: expected {a : int}, found {a : int, \
+       b : int}; the record type of the field selector `#a` at test.sml:1:25 is one type in its \
+       whole top-level declaration: write one helper for each record type, or annotate it" );
     ( "val x = #b {a = 1}",
       "test.sml:1:12: type mismatch in the record a field selector \
        applies to: expected {b : 'a, ...}, found {a : int}" );
@@ -831,11 +817,11 @@ let error_cases =
        applies to: expected {3 : 'a, ...}, found int * int" );
     (* No overload admits a record type. *)
     ( "fun f r = (#a r; r + 1)",
-      "test.sml:1:18: type mismatch in the argument of a function: \
-       expected int * int, found {a : 'a, ...} * int" );
+      "test.sml:1:18: type mismatch in the two sides of `+`: expected int * int, found {a : 'a, \
+       ...} * int" );
     (* [r] would be its own field. *)
     ( "fun f r = #a r + r",
-      "test.sml:1:11: cyclic type in the argument of a function: int \
+      "test.sml:1:11: cyclic type in the two sides of `+`: int \
        * int would have to equal int * {a : int, ...}, which contains it" );
     (* Annotations. *)
     ("val x = (1 : bool)",
@@ -849,14 +835,14 @@ let error_cases =
     ("fun f (x : 'a) = x + 1", "test.sml:1:18: `+` does not apply to 'a");
     ("fun f (x : 'a) (y : 'b) = if true then x else y", "test.sml:1:47: type mismatch in the branches of `if`: expected 'a, \
        found 'b");
-    ("fun f (x : 'a) = let fun g (y : 'a) = y in g 1 end", "test.sml:1:46: type mismatch in the argument of a function: \
-       expected 'a, found int");
+    ("fun f (x : 'a) = let fun g (y : 'a) = y in g 1 end", "test.sml:1:46: type mismatch in the \
+       argument of `g`: expected 'a, found int");
     ("fun f (x : 'a) = x = x", "test.sml:1:18: `=` does not apply to a type variable, which stands for \
        any type; pass a comparison as an argument");
     ("fun f (x : 'a) = #l x", "test.sml:1:21: type mismatch in the record a field selector applies \
        to: expected {l : 'a, ...}, found 'b");
-    ("fun f x = let val n = (fn (y : 'a) => 1) x in n + x end", "test.sml:1:47: type mismatch in the argument of a function: \
-       expected int * int, found int * 'a");
+    ("fun f x = let val n = (fn (y : 'a) => 1) x in n + x end", "test.sml:1:47: type mismatch in \
+       the two sides of `+`: expected int * int, found int * 'a");
     (* Its declaration must generalize it. *)
     ("val f : 'a -> 'a = (fn x => x) (fn y => y)", "test.sml:1:9: " ^ not_generalized);
     ("val r : 'a list ref = ref []", "test.sml:1:9: " ^ not_generalized);
@@ -1043,9 +1029,8 @@ let parse_error_cases =
        address and a count with no alignment test" );
     ( "fun f (b : bytes) = parse b with <<x:u8>> of Done _ => 0 | Need _ => 0 \
        | Bad (r, _) => (case r of Parse.Length => 0 | _ => 1) + r",
-      "test.sml:1:88: type mismatch in the argument of a function: \
-       expected int * int, found int * failure; the right side of `+` is a failure, where an int \
-       belongs" );
+      "test.sml:1:88: type mismatch in the two sides of `+`: expected int * int, found int * \
+       failure; the right side of `+` is a failure, where an int belongs" );
     (* A program's own Parse.Length is not the reason's. *)
     ( "structure Parse = struct datatype failure = Length end fun f (b : \
        bytes) = parse b with <<1:u8>> of Done _ => 0 | Need _ => 0 | Bad (r, \
@@ -2282,8 +2267,8 @@ let structure_error_cases =
     (* The items of a structure close one by one: [add] is [int] by
        default before [n] uses it at [u32]. *)
     ( "structure A = struct val add = op + val n = add (0w1, 0w2) end",
-      "test.sml:1:49: type mismatch in the argument of a function: expected int * int, found \
-       u32 * u32; `Int.fromBits` or `U32.toInt` makes an int of a u32" );
+      "test.sml:1:49: type mismatch in the argument of `add`: expected int * int, found u32 * u32; \
+       `Int.fromBits` or `U32.toInt` makes an int of a u32" );
     ("datatype t = nil", "test.sml:1:14: " ^ initial_rebound) ]
 
 (* `@` is the Basis's own `List.append`, whatever `List` means where it is
@@ -2849,12 +2834,10 @@ let signature_error_cases =
     ( "signature S = sig type t val x : t val f : t -> int end structure A \
        :> S = struct type t = int val x = 1 fun f y = y end structure B :> S \
        = struct type t = int val x = 2 fun f y = y + 1 end val z = B.f A.x",
-      "test.sml:1:203: type mismatch in the argument of a function: \
-       expected B.t, found A.t" );
+      "test.sml:1:203: type mismatch in the argument of `B.f`: expected B.t, found A.t" );
     ( "structure M :> sig type t val f : t -> t end = struct type t = int \
        fun f x = x end val y = M.f 3",
-      "test.sml:1:96: type mismatch in the argument of a function: \
-       expected M.t, found int" );
+      "test.sml:1:96: type mismatch in the argument of `M.f`: expected M.t, found int" );
     ( "structure M :> sig type t val x : t end = struct type t = int -> int \
        val x = fn n => n end fun g (y : M.t) = y 3",
       "test.sml:1:110: what stands here is no function but a value of type M.t, and what \
@@ -3228,8 +3211,7 @@ let signature_error_cases =
     ( "structure M :> sig type t datatype e = E of t end = struct \
        type t = int datatype e = E of t end \
        structure N : sig type t datatype e = E of t end = M val y = N.E 3",
-      "test.sml:1:162: type mismatch in the argument of a function: \
-       expected M.t, found int" );
+      "test.sml:1:162: type mismatch in the argument of `N.E`: expected M.t, found int" );
     ( "structure M :> sig type t datatype e = E of t end = struct \
        type t = int datatype e = E of t end \
        structure N : sig datatype e = E of int end = M",

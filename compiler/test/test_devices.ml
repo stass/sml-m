@@ -340,7 +340,7 @@ let library_over_a_kind () =
   is "a hidden operation" "p.sml:1:9: `Lamp` has no `level`; it has `isLit` and `set`" "val f = Lamp.level\n";
   is "a hidden error's structure" "p.sml:1:9: `Lamp` has no structure `Level`" "val e = Lamp.Level.Lost\n";
   is "a mismatch"
-    "p.sml:1:51: type mismatch in the argument of a function: expected Pin.output * bool, found \
+    "p.sml:1:51: type mismatch in the argument of `Pin.set`: expected Pin.output * bool, found \
      Lamp.light * bool; the first value is a Lamp.light, where a Pin.output belongs"
     "fun main ({lamp} : {lamp : Lamp.light}) = Pin.set (lamp, true)\n"
 
@@ -376,7 +376,7 @@ let bluetooth () =
     \  end\n";
   is released "the other kind"
     (Error
-       "p.sml:1:80: type mismatch in the argument of a function: expected \
+       "p.sml:1:80: type mismatch in the argument of `Bluetooth.count`: expected \
         Bluetooth.characteristic, found Bluetooth.advertisement")
     "fun main ({data} : {data : Bluetooth.advertisement}) = ignore (Bluetooth.count data)\n";
   let made_visible =
@@ -388,15 +388,15 @@ let bluetooth () =
       is made_visible (text ^ ", unhidden") (Ok ()) text)
     [ ("val e = Bluetooth.Read.Empty\n", "p.sml:1:9: `Bluetooth` has no structure `Read`");
       ("fun first c = Bluetooth.read (c, fn view => U8.toInt (Bytes.sub (view, 0)))\n",
-       "p.sml:1:30: type mismatch in the argument of a function: expected \
+       "p.sml:1:30: type mismatch in the argument of `Bluetooth.read`: expected \
         Bluetooth.characteristic, found 'a * (bytes -> int); `Bluetooth.read` takes one value, \
         and 2 stand here");
       ("fun empty c = Bluetooth.write (c, fn _ => Ok ())\n",
-       "p.sml:1:31: type mismatch in the argument of a function: expected \
+       "p.sml:1:31: type mismatch in the argument of `Bluetooth.write`: expected \
         Bluetooth.characteristic * bytes, found Bluetooth.characteristic * ('a -> (unit, 'b) result); \
         the second value is a 'a -> (unit, 'b) result, where a bytes belongs");
       ("fun silent d = Bluetooth.advertise (d, fn _ => Ok ())\n",
-       "p.sml:1:36: type mismatch in the argument of a function: expected \
+       "p.sml:1:36: type mismatch in the argument of `Bluetooth.advertise`: expected \
         Bluetooth.advertisement * bytes, found Bluetooth.advertisement * ('a -> (unit, 'b) result); \
         the second value is a 'a -> (unit, 'b) result, where a bytes belongs") ]
 

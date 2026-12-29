@@ -10,7 +10,8 @@ type handed = By_a_spawn | Devices | Nothing
     handed so can have. *)
 val forms : handed -> string -> string
 
-(** [text ~handed ~name ty] follows the function's name in a diagnostic. [name] is
-    its last word and [ty] its type, for which [Process_entry.find] gave a refusal
-    or a form that no entry of the class has. *)
-val text : handed:handed -> name:string -> Types.t -> string
+(** [text ~handed ~curried ~name ty] follows the function's name in a diagnostic.
+    [name] is its last word and [ty] its type, for which [Process_entry.find] gave a
+    refusal or a form that no entry of the class has; [curried] is whether the form is
+    [Curried]. *)
+val text : handed:handed -> curried:bool -> name:string -> Types.t -> string

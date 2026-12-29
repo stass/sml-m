@@ -45,7 +45,7 @@ let messages_of { name; entry; _ } =
   | Process { message; devices = _; argument = _ } -> message
   | Spawned_process { message; argument = _ } -> Some message
   | Unit_function -> None
-  | Other_type -> invalid_arg ("App_run.app: no process starts at the entry of class " ^ name)
+  | Curried | Other_type -> invalid_arg ("App_run.app: no process starts at the entry of class " ^ name)
 
 let handed_of { name; entry; start; _ } =
   match entry.form with
@@ -53,7 +53,7 @@ let handed_of { name; entry; start; _ } =
   | Process { devices = _ :: _ as devices; message = _; argument = _ } ->
       At_the_start (Devices (List.length devices))
   | Process { devices = []; _ } | Unit_function -> At_the_start Unit
-  | Spawned_process _ | Other_type ->
+  | Spawned_process _ | Curried | Other_type ->
       invalid_arg ("App_run.app: no process starts with the app at the entry of class " ^ name)
 
 (* The first process of a slot. *)

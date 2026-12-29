@@ -270,6 +270,90 @@ let missing_word ~takes (span : Span.t) tokens : Parse_types.missing_word option
          { word = Lexer.token_kind word; phrase = Lexer.token_kind opener.token;
            begun_at = opener.at })
 
+(* The words that open a declaration, and `in` and the end of the text, which end one. *)
+let begins_after_a_function =
+  Parser.
+    [ FUN; VAL; VAL_STAR; AND; TYPE; DATATYPE; OPEN; STRUCTURE; SIGNATURE; LOCAL; IN; EOF ]
+
+(* Whether the token is `=`, or a run that begins with it and was meant for two, as in
+   `=~1`; `=>` is a word of its own. *)
+let has_equals { spelling; _ } =
+  String.starts_with ~prefix:"=" spelling && not (String.equal spelling "=>")
+
+(* Whether [token] ends the function that [opener] declares: it is first on its line and no
+   further to the right than the `fun`.  Elsewhere such a word may be meant for the name of
+   a parameter, as in `fun range start in = 1`, whose `=` comes later. *)
+let ends_function ~opener ~previous token =
+  token.token = Parser.EOF
+  || List.mem token.token begins_after_a_function
+     && previous.at.stop.line < token.at.start.line
+     && token.at.start.column <= opener.at.start.column
+
+(* Whether the function of [opener], whose tokens after it are [tokens], has no `=` outside
+   the brackets before what ends it.  That is not known where a bracket is not closed by its
+   own, or closes none, nor where a word that opens a phrase begins none that a function has
+   for its body, and so may be meant for the name of a parameter, as in `fun f local = 1`. *)
+let lacks_equals ~opener tokens =
+  let is_closer token = List.exists (fun (_, closer) -> closer = token) closers in
+  let is_a_name_perhaps = function
+    | { spelling = "let"; _ } :: next :: _ -> not (List.mem next.token begins_after_a_function)
+    | { spelling = "local" | "sig" | "struct" | "let"; _ } :: _ -> true
+    | _ -> false
+  in
+  let rec outside previous = function
+    | [] -> false
+    | first :: rest as tokens -> (
+        if ends_function ~opener ~previous first then true
+        else if has_equals first || is_closer first.token || is_a_name_perhaps tokens then false
+        else
+          match closer_of tokens with
+          | Some closer -> inside [ closer ] rest
+          | None -> outside first rest)
+  and inside awaited = function
+    | [] -> false
+    | first :: rest as tokens -> (
+        match (awaited, closer_of tokens) with
+        | [ closer ], _ when first.token = closer -> outside first rest
+        | closer :: around, _ when first.token = closer -> inside around rest
+        | _, Some closer -> inside (closer :: awaited) rest
+        | _, None -> (not (is_closer first.token)) && inside awaited rest)
+  in
+  outside opener tokens
+
+(* The last `fun` before the error, where its function has no `=`.  A `=` at the error
+   itself is one in the wrong place. *)
+let missing_equals (span : Span.t) ~rest tokens : Parse_types.help option =
+  let rec last_function last = function
+    | ({ token; at; _ } :: later) as tokens when Span.compare at span < 0 ->
+        last_function (if token = Parser.FUN then Some tokens else last) later
+    | _ -> last
+  in
+  let is_at_equals = match rest with first :: _ -> has_equals first | [] -> false in
+  match last_function None tokens with
+  | Some (opener :: (name :: _ :: _ as after))
+    when is_of_kind a_name name && (not is_at_equals) && lacks_equals ~opener after ->
+      Some (Missing_equals { opener = Lexer.token_kind opener.token; begun_at = opener.at })
+  | Some _ | None -> None
+
+(* Whether the type of a field stands at the error, right after the field.  In a pattern
+   another field may be meant there, or a pattern after `=`, so only the name of a type
+   in a structure is taken for one: the names of constructors begin with a capital.  Where
+   a `:` follows, the field has its own, and the word before it is one too many. *)
+let lacks_colon ~takes ~before rest =
+  let is_type_of_a_structure { spelling; _ } =
+    match List.rev (String.split_on_char '.' spelling) with
+    | name :: _ :: _ -> String.equal name (String.uncapitalize_ascii name)
+    | [ _ ] | [] -> false
+  in
+  match (before, rest) with
+  | _, _ :: { spelling = ":"; _ } :: _ -> false
+  | field :: { spelling = "{" | ","; _ } :: _, first :: _ ->
+      is_of_kind a_name field
+      && takes [ Parser.COLON; first.token ]
+      && (is_type_of_a_structure first
+         || not (takes [ Parser.EQUALS ] || takes [ Parser.COMMA ] || takes [ Parser.RBRACE ]))
+  | _, _ -> false
+
 (* The help for a syntax error.  A sign, a quote and `let` stand at the error itself,
    and so go before a bracket that may be missing for a reason of its own; braces and
    `and` are read as another language's only where none is. *)
@@ -288,9 +372,12 @@ let of_syntax_error ~takes (span : Span.t) { read; is_whole } : Parse_types.help
     | Some bracket -> Some (Missing_closer bracket)
     | None ->
         if is_block ~takes ~before rest then otherwise Block
+        else if lacks_colon ~takes ~before rest then Some Missing_colon
         else if joins_conditions ~takes rest then otherwise Joined_conditions
         else if is_whole then
-          Option.map (fun word -> Parse_types.Missing_word word) (missing_word ~takes span read)
+          match missing_word ~takes span read with
+          | Some word -> Some (Missing_word word)
+          | None -> missing_equals span ~rest read
         else None
 
 let at ({ span; problem; help = _ } : Parse_types.error) text ~takes =

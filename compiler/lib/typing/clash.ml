@@ -1,5 +1,5 @@
 (* Clash: what to write where a value of one type stands in the place of another.
-   Entry points: [conversions], [advice], [number].  Callers: Infer, which has the
+   Entry points: [place], [conversions], [advice], [number].  Callers: Infer, which has the
    functions in scope at hand; Type_error, which prints the text.
 
    The advice rests on the two types and on what was applied to the value.  A function
@@ -8,8 +8,10 @@
 
 type argument = Unit | Named | Computed
 
+type called = { name : Ast.long_name; earlier : int }
+
 type applied =
-  | Function of { name : Ast.long_name option; range : Types.t; argument : argument }
+  | Function of { called : called option; range : Types.t; argument : argument }
   | Operator of { symbol : string; range : Types.t; left_call : (Ast.long_name * Types.t) option }
 
 type number = Integer_number | Float_number | Not_a_number
@@ -114,6 +116,12 @@ let names_conversion name =
   opens_with "from" || opens_with "to"
   || List.exists (String.equal name) [ "round"; "floor"; "ceil"; "trunc" ]
 
+(* Whether a function of the type takes another argument after [earlier] of them. *)
+let rec takes_after earlier ty =
+  match Types.view ty with
+  | Function { range; _ } -> earlier = 0 || takes_after (earlier - 1) range
+  | Tuple _ | Constructed _ | Variable _ | Record _ -> false
+
 let scheme_of : Env.entry -> Types.scheme option = function
   | Value { scheme; _ } -> Some scheme
   | Primitive (Named_reference named) -> Some (Initial.primitive_scheme named)
@@ -135,6 +143,11 @@ let is_exactly wanted ty =
   | Constructed one, Constructed other ->
       Types.same_tycon one.tycon other.tycon && List.equal same one.args other.args
   | (Constructed _ | Variable _ | Tuple _ | Function _ | Record _), _ -> false
+
+let takes_more_than earlier entry =
+  Option.fold ~none:false
+    ~some:(fun (scheme : Types.scheme) -> takes_after earlier scheme.body)
+    (scheme_of entry)
 
 let converts ~expected ~found (scheme : Types.scheme) =
   match (scheme.quantified, Types.view scheme.body) with
@@ -281,6 +294,26 @@ let exchanged first parts =
       let stays part = part.at <> first.at && part.at <> other.at in
       if List.for_all is_right (List.filter stays parts) then Some other else None)
 
+(* The function that takes the value as its first argument: after `f a`, what takes the
+   next one is what `f a` gives, which has no name. *)
+let alone = function
+  | Some { name; earlier = 0 } -> Some name
+  | Some { earlier = _; name = _ } | None -> None
+
+let place = function
+  | Operator { symbol; _ } -> Printf.sprintf "the two sides of `%s`" symbol
+  | Function { called = None; _ } -> "the argument of a function"
+  | Function { called = Some { name; earlier }; range; argument = _ } ->
+      let which =
+        match earlier with
+        | 0 when Option.is_none (result_of range) -> "argument"
+        | 0 -> "first argument"
+        | 1 -> "second argument"
+        | 2 -> "third argument"
+        | _ -> "argument"
+      in
+      Printf.sprintf "the %s of `%s`" which (written name)
+
 let ordinal = function
   | 0 -> "the first value"
   | 1 -> "the second value"
@@ -295,7 +328,7 @@ let is_all_of ~expected found =
       let is_right part = (not (is_open part.found)) && not (differs part) in
       List.for_all is_right parts
 
-let place applied at =
+let side applied at =
   match applied with
   | Some (Operator { symbol; _ }) ->
       Printf.sprintf "the %s side of `%s`" (if at = 0 then "left" else "right") symbol
@@ -306,14 +339,14 @@ let place applied at =
 let type_text applied ~conversions ({ at; expected; found } as first) =
   let judged = innermost ~expected:first.expected ~found:first.found in
   if awaits_argument ~expected ~found then
-    Printf.sprintf "; %s is a function that still awaits its argument" (place applied at)
+    Printf.sprintf "; %s is a function that still awaits its argument" (side applied at)
   else
     match Option.fold ~none:"" ~some:(conversion_text ~conversions) judged with
     | "" ->
         let found = named found and expected = named expected in
         if String.equal found expected then
-          Printf.sprintf "; %s is of another type with the same name" (place applied at)
-        else Printf.sprintf "; %s is %s, where %s belongs" (place applied at) found expected
+          Printf.sprintf "; %s is of another type with the same name" (side applied at)
+        else Printf.sprintf "; %s is %s, where %s belongs" (side applied at) found expected
     | text -> text
 
 let part_text applied ~conversions ~expected first parts =
@@ -326,7 +359,7 @@ let part_text applied ~conversions ~expected first parts =
       let call = written name in
       Printf.sprintf "; `%s x %s y` is read as `(%s x) %s y`: write `%s (x %s y)`" call symbol call
         symbol call symbol
-  | Some (Function { name; _ }) -> (
+  | Some (Function { called; _ }) -> (
       match exchanged first parts with
       | Some other ->
           Printf.sprintf "; %s and %s are in each other's place" (ordinal first.at)
@@ -336,7 +369,7 @@ let part_text applied ~conversions ~expected first parts =
             "; %s is itself all that the function takes, perhaps since it stands alone in a call \
              above: %s"
             (ordinal first.at)
-            (takes_together name (List.length parts))
+            (takes_together (alone called) (List.length parts))
       | None -> otherwise ())
   | Some (Operator _) | None -> otherwise ()
 
@@ -344,11 +377,11 @@ let part_text applied ~conversions ~expected first parts =
 let whole_text applied ~conversions ~expected ~found =
   if awaits_argument ~expected ~found then
     match applied with
-    | Some (Function { name; argument = Named; _ }) ->
+    | Some (Function { called; argument = Named; _ }) ->
         Printf.sprintf
           "; a function stands here without its argument: write the two in parentheses, as in `%s \
            (%s)`"
-          (head name)
+          (head (alone called))
           (match Types.view found with
           | Function { domain; _ } when is_unit domain -> "g ()"
           | Function _ | Tuple _ | Constructed _ | Variable _ | Record _ -> "g x")
@@ -359,8 +392,8 @@ let whole_text applied ~conversions ~expected ~found =
 let advice ~applied ~expected ~found ~conversions =
   let counted =
     match applied with
-    | Some (Function { name; range; argument }) ->
-        count_text name ~range ~argument ~expected ~found
+    | Some (Function { called; range; argument }) ->
+        count_text (alone called) ~range ~argument ~expected ~found
     | Some (Operator _) | None -> None
   in
   let parts = parts ~expected ~found in

@@ -23,9 +23,9 @@ let forms handed name =
         | Devices -> "; name each device as the project file does under [devices], and give its type"
         | By_a_spawn | Nothing -> "")
 
-let text ~handed ~name ty =
+let text ~handed ~curried ~name ty =
   let forms = forms handed name in
-  match Process_entry.fault ~spawned:(handed = By_a_spawn) ty with
+  match Process_entry.fault ~spawned:(handed = By_a_spawn) ~curried ty with
   | Other_argument -> Printf.sprintf "has type %s; %s" (Types.describe_one ty) forms
   | Open_field field ->
       Printf.sprintf "takes %s, and nothing says what kind of device it is; %s" field forms
@@ -42,6 +42,14 @@ let text ~handed ~name ty =
         "has type %s, and nothing says what its messages are; write their type, as in `fun %s \
          (%s, inbox : int Process.mailbox) = ...`"
         (Types.describe_one ty) name (argument handed)
+  | Ends_in_function given ->
+      Printf.sprintf
+        "ends in a function, of type %s, where its work belongs: the function runs once it is \
+         given its argument, as in `%s`"
+        (Types.describe_one given)
+        (match Types.view given with
+        | Function { domain; _ } when Process_entry.is_plain_unit domain -> "f ()"
+        | Function _ | Variable _ | Tuple _ | Record _ | Constructed _ -> "f x")
   | Returns result ->
       Printf.sprintf
         "returns a value of type %s, which nothing takes; end it with (), as in `(...; ())`"

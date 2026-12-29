@@ -195,13 +195,13 @@ let entry_refusal ~libraries ~untaken_line (closed : Infer.closed) (stated : Man
       | Ok no_text -> no_text
       | Error text -> Some (without_place text)
   in
-  let refused (var : Value_var.t) ty =
+  let refused ~curried (var : Value_var.t) ty =
     let handed : Entry_refusal.handed =
       if stated.start = 0 then By_a_spawn
       else if untaken_line || Process_entry.asks_for_devices ty then Devices
       else Nothing
     in
-    let text = Entry_refusal.text ~handed ~name:stated.entry.name ty in
+    let text = Entry_refusal.text ~handed ~curried ~name:stated.entry.name ty in
     Some
       (refused_at (Value_var.span var)
          (if is_stated then described text else "main, where the program starts, " ^ text))
@@ -225,8 +225,9 @@ let entry_refusal ~libraries ~untaken_line (closed : Infer.closed) (stated : Man
       else None
   | Ok { form = Process { devices = []; message = _; argument = _ } | Unit_function; _ } -> None
   | Ok { form = Spawned_process _; _ } when stated.start = 0 -> None
+  | Ok { form = Curried; var; ty } -> refused ~curried:true var ty
   | Ok { form = Spawned_process _ | Other_type; var; ty } | Error (Polymorphic { var; ty }) ->
-      refused var ty
+      refused ~curried:false var ty
   | Error Unbound when is_stated || not (Toml_table.is_absent stated.table) ->
       absent ~where_stated:("names no value" ^ how_to_see_it)
         ~found:"the program has no function main"

@@ -4,6 +4,7 @@ type form =
   | Process of { argument : Types.t; devices : device list; message : Types.t option }
   | Spawned_process of { argument : Types.t; message : Types.t }
   | Unit_function
+  | Curried
   | Other_type
 type t = { var : Value_var.t; ty : Types.t; form : form }
 
@@ -216,7 +217,7 @@ let find environment program name =
       match (List.find_map (top_level_function var) program, settled scheme) with
       | None, _ -> Error Not_function
       | Some (binding, _), _ when not (has_one_parameter binding) ->
-          Ok { var; ty = scheme.body; form = Other_type }
+          Ok { var; ty = scheme.body; form = Curried }
       | Some _, None -> Error (Polymorphic { var; ty = scheme.body })
       | Some _, Some ty -> Ok { var; ty; form = form ty })
 
@@ -224,7 +225,7 @@ let messages ty =
   match form ty with
   | Process { message; argument = _; devices = _ } -> message
   | Spawned_process { message; argument = _ } -> Some message
-  | Unit_function | Other_type -> None
+  | Unit_function | Curried | Other_type -> None
 
 let argument { form; var = _; ty = _ } =
   match form with
@@ -232,7 +233,7 @@ let argument { form; var = _; ty = _ } =
   | Spawned_process { argument; message = _ } ->
       argument
   | Unit_function -> unit
-  | Other_type -> invalid_arg "Process_entry.argument: no process starts at the entry"
+  | Curried | Other_type -> invalid_arg "Process_entry.argument: no process starts at the entry"
 
 let process_type ~argument ~message =
   Types.arrow ~domain:(Types.tuple [ argument; mailbox_of message ]) ~range:unit
@@ -276,6 +277,7 @@ type fault =
   | Open_field of string
   | No_device of { field : string; field_ty : Types.t }
   | Returns of Types.t
+  | Ends_in_function of Types.t
   | Open_messages
 
 (* What is wrong with an [argument] that a process is handed as it starts, if
@@ -291,7 +293,7 @@ let started_argument_fault argument =
                else No_device { field = label; field_ty })
     | Tuple _ | Variable _ | Function _ | Constructed _ -> Some Other_argument
 
-let fault ~spawned ty =
+let fault ~spawned ~curried ty =
   match Types.view ty with
   | Variable _ | Tuple _ | Record _ | Constructed _ -> Other_argument
   | Function { domain; range } -> (
@@ -305,7 +307,7 @@ let fault ~spawned ty =
       let is_own_result = Option.fold ~none:false ~some:(same_variable range) mailbox in
       match (argument_fault, Types.view range) with
       | Some fault, _ -> fault
-      | None, Function _ -> Other_argument
+      | None, Function _ -> if curried then Other_argument else Ends_in_function range
       | None, Variable _ when not is_own_result -> Open_messages
       | None, (Variable _ | Tuple _ | Record _ | Constructed _) ->
           if is_unit range then Open_messages else Returns range)

@@ -28,6 +28,7 @@ type form =
       (** the same with an [argument] of another type, which only a program
           hands a process, by starting it *)
   | Unit_function  (** [unit -> t] of another [t] than unit *)
+  | Curried  (** takes its values one after the other, and so starts no process *)
   | Other_type
 
 type t = {
@@ -87,7 +88,7 @@ val path : Env.t -> Value_var.t -> Ast.long_name option
     that [program] leaves, a binder being of one elaboration. *)
 val find : Env.t -> Typed_tree.program -> Ast.long_name -> (t, refusal) result
 
-(** [argument entry], of an entry whose form is not [Other_type], is the type of
+(** [argument entry], of an entry whose form is not [Curried] or [Other_type], is the type of
     what a process at it is handed beside its mailbox, if it has one. *)
 val argument : t -> Types.t
 
@@ -116,11 +117,14 @@ type fault =
   | No_device of { field : string; field_ty : Types.t }
       (** a field of its record is of the type [field_ty], which is no device *)
   | Returns of Types.t  (** it returns this and not unit *)
+  | Ends_in_function of Types.t
+      (** its body gives a function of this type, which nothing calls *)
   | Open_messages
       (** the type of its mailbox's messages is free in a part, or its result's *)
 
-(** [fault ~spawned ty] is the first thing to change in a function of the type
+(** [fault ~spawned ~curried ty] is the first thing to change in a function of the type
     [ty], which [find] refused or whose [form] its class does not have, to make it
     an entry: of a class whose processes a program spawns where [spawned], and
-    otherwise of one whose processes start with the app. *)
-val fault : spawned:bool -> Types.t -> fault
+    otherwise of one whose processes start with the app.  [curried] is whether the
+    function's form is [Curried]. *)
+val fault : spawned:bool -> curried:bool -> Types.t -> fault

@@ -446,6 +446,17 @@ let argument_alone =
        messages of this type at p.sml:1:37";
     refused "a device outside a record" devices "fun main led = Pin.set (led, true)"
       ("p.sml:1:5: main, where the program starts, has type Pin.output -> unit; " ^ devices_forms "main");
+    refused "a function without its argument for a body" devices
+      "fun blink led = Pin.set (led, true)\nfun main {led : Pin.output} = blink"
+      "p.sml:2:5: main, where the program starts, ends in a function, of type Pin.output -> unit, \
+       where its work belongs: the function runs once it is given its argument, as in `f x`";
+    refused "a function without its `()` after other work" devices
+      "fun beep () = ()\nfun main {led : Pin.output} = (Pin.set (led, true); beep)"
+      "p.sml:2:5: main, where the program starts, ends in a function, of type unit -> unit, where \
+       its work belongs: the function runs once it is given its argument, as in `f ()`";
+    refused "values one after the other" devices "fun main {led : Pin.output} inbox = Pin.set (led, true)"
+      ("p.sml:1:5: main, where the program starts, has type {led : Pin.output} -> 'a -> unit; "
+      ^ devices_forms "main");
     refused "a line that no entry takes" devices "fun main (n : int) = ()"
       ("p.sml:1:5: main, where the program starts, has type int -> unit; " ^ devices_forms "main");
     refused "a line that the entry of another class takes"

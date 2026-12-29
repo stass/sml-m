@@ -191,8 +191,8 @@ let services =
       (log ^ "fun unused () = Service.send (Services.log, 1)\nfun sense () = ()");
     diagnostics "a message of another type" two
       (log ^ "fun sense () = Service.send (Services.log, true)")
-      [ "p.sml:2:29: type mismatch in the argument of a function: expected int service * \
-         int, found int service * bool; the second value is a bool, where an int belongs" ];
+      [ "p.sml:2:29: type mismatch in the argument of `Service.send`: expected int service * int, \
+         found int service * bool; the second value is a bool, where an int belongs" ];
     diagnostics "a use before the entry" two
       ("fun sense () = Service.send (Services.log, true)\n" ^ log)
       [ "p.sml:2:28: process class log: its entry Log.run has type unit * int mailbox -> \
@@ -204,7 +204,7 @@ let services =
     diagnostics "a number to an entry whose messages are free, declared before" two
       "structure Log = struct fun run ((), _) = () end\n\
        fun sense () = ignore (Service.send (Services.log, 1))"
-      [ "p.sml:2:37: type mismatch in the argument of a function: expected unit service * \
+      [ "p.sml:2:37: type mismatch in the argument of `Service.send`: expected unit service * \
          unit, found unit service * int; the second value is an int, where a unit belongs" ];
     diagnostics "a number to an entry whose messages are free, declared after" two
       "fun sense () = ignore (Service.send (Services.log, 1))\n\
@@ -241,8 +241,8 @@ let services =
       ^ "structure S :> sig type to val log : to end =\n\
          struct type to = int Service.service open Services end\n\
          fun sense () = Service.send (S.log, 1)")
-      [ "p.sml:4:29: type mismatch in the argument of a function: expected 'a service * \
-         'a, found S.to * int; the first value is a S.to, where a 'a service belongs" ];
+      [ "p.sml:4:29: type mismatch in the argument of `Service.send`: expected 'a service * 'a, \
+         found S.to * int; the first value is a S.to, where a 'a service belongs" ];
     builds "an entry's name declared again" two
       ("fun sense ((), _ : int Process.mailbox) = ()\n\
         fun sense ((), _ : bool Process.mailbox) = ()\n" ^ log);
@@ -258,8 +258,8 @@ let services =
       [ "process class one: its entry S.one is not a function that a top-level fun declares" ];
     diagnostics "a service is no pid" two
       (log ^ "fun sense () = Process.send (Services.log, 1)")
-      [ "p.sml:2:29: type mismatch in the argument of a function: expected 'a pid * 'a, \
-         found int service * int; the first value is an int service, where a 'a pid belongs" ];
+      [ "p.sml:2:29: type mismatch in the argument of `Process.send`: expected 'a pid * 'a, found \
+         int service * int; the first value is an int service, where a 'a pid belongs" ];
     diagnostics "a class of two processes has none"
       [ class_ "sensor" "sense"; class_ "log" "Log.run" ~start:2 ]
       (log ^ "fun sense () = Service.send (Services.log, 1)")

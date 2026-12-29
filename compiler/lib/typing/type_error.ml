@@ -218,7 +218,7 @@ type t = { span : Span.t; problem : problem }
 
 let role_text = function
   | Applied_function -> "the applied expression, which must be a function"
-  | Application_argument _ -> "the argument of a function"
+  | Application_argument applied -> Clash.place applied
   | Read_ref -> "the argument of `!`, which reads what a `ref` holds"
   | Spawned_entry ->
       "the function that a new process starts at, which takes the pair of its argument \

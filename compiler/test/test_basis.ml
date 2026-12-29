@@ -691,8 +691,7 @@ let two_files () =
   | Error error ->
       Alcotest.(check string)
         "refusal"
-        "app/second.sml:2:11: type mismatch in the argument of a function: expected int, \
-         found bool"
+        "app/second.sml:2:11: type mismatch in the argument of `f`: expected int, found bool"
         (Type_error.describe error)
 
 (* A program evaluated by itself has no process that could say a text. *)

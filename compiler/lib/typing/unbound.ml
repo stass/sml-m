@@ -17,7 +17,12 @@ type hint = {
   instead : string list;  (* what stands for a name that a structure lacks *)
   holds : string list;  (* every name of the structure, when they are few *)
   habit : Other_language.t option;  (* what the name means in another language *)
+  structure : structure option;  (* the structure of this name, where a type is sought *)
 }
+
+(* The types of a structure as a program writes them, where they are few, and those of them
+   that are kinds of device. *)
+and structure = { types : string list; devices : string list }
 
 (* Where a later declaration gives the name, and whether it and the one that lacks the
    name are both functions, which `and` can join. *)
@@ -31,7 +36,8 @@ type t = {
   below : below option;
 }
 
-let no_hint = { near = []; elsewhere = []; instead = []; holds = []; habit = None }
+let no_hint = { near = []; elsewhere = []; instead = []; holds = []; habit = None;
+    structure = None }
 
 (* The names of a structure that a text lists whole. *)
 let few_names = 12
@@ -71,12 +77,44 @@ let counts ~within ~names name =
     (fun count -> String.concat "." (List.rev (count :: within)))
     (List.filter is_count names)
 
+(* What the structure [name] of the scope has to write where [name] stands for a type. *)
+let structure_for_type ~scope name =
+  let of_members members =
+    let names = Env.names members Types in
+    let written (type_name, ({ definition; _ } : Env.type_meaning)) =
+      let path = Types.printed_name name ^ "." ^ Types.printed_name type_name in
+      match List.length definition.quantified with
+      | 0 -> path
+      | 1 -> "'a " ^ path
+      | 2 -> "('a, 'b) " ^ path
+      | _ -> "('a, 'b, ...) " ^ path
+    in
+    let is_device (_, ({ definition; _ } : Env.type_meaning)) =
+      List.is_empty definition.quantified && Option.is_some (Process_entry.kind_of definition.body)
+    in
+    if List.compare_length_with names few_names > 0 then { types = []; devices = [] }
+    else
+      let types =
+        List.filter_map
+          (fun name -> Option.map (fun meaning -> (name, meaning)) (Env.find_type members name))
+          names
+      in
+      { types = List.map written types; devices = List.map written (List.filter is_device types) }
+  in
+  Option.map of_members (Env.find_structure scope [ name ])
+
 let hint ~scope ~inside space ~within name =
   let names = Env.names inside space in
   let near = Near_name.nearest ~name names in
   let are_few structures = List.compare_length_with structures few_structures <= 0 in
+  let structure =
+    match (within, space) with
+    | [], Env.Types -> structure_for_type ~scope name
+    | [], (Values | Constructors | Structures | Signatures) | _ :: _, _ -> None
+  in
   match (within, near.names) with
   | [], _ when near.only_capitals -> { no_hint with near = near.names }
+  | [], _ when Option.is_some structure -> { no_hint with structure }
   | [], [] ->
       let habit = match space with
         | Env.Values -> Other_language.of_name name
@@ -225,8 +263,24 @@ let instead_text = function
       let written name = quoted (Types.printed_name name) in
       Printf.sprintf "; there is %s" (Prose.joined ~last:"and" (List.map written names))
 
+let structure_text ~name { types; devices } =
+  let list names = Prose.joined ~last:"and" (List.map quoted names) in
+  Printf.sprintf ": %s is a structure%s" (quoted (Types.printed_name name))
+    (match (types, devices) with
+    | [], _ -> ", which is no type"
+    | [ only ], _ -> ", and its type is " ^ list [ only ]
+    | _, [] -> ", and its types are " ^ list types
+    | _, _ when List.compare_lengths types devices = 0 -> ", and its types are " ^ list types
+    | _, [ device ] ->
+        Printf.sprintf ", and its types are %s, of which %s is a device" (list types)
+          (list [ device ])
+    | _, _ ->
+        Printf.sprintf ", and its types are %s, of which %s are devices" (list types)
+          (list devices))
+
 let hint_text { within; name; hint; space = _; below = _ } =
   match (hint, within) with
+  | { structure = Some structure; _ }, _ -> structure_text ~name structure
   | { near = _ :: _ as near; elsewhere; _ }, _ -> near_text ~within ~name near elsewhere
   | { elsewhere = []; habit = Some habit; _ }, _ -> "; " ^ Other_language.text habit
   | { elsewhere = []; holds = []; _ }, [] when is_word name ->

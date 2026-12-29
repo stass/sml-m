@@ -31,6 +31,9 @@ type problem =
 type help =
   | Missing_closer of open_bracket  (** the bracket is never closed *)
   | Missing_word of missing_word
+  | Missing_equals of { opener : Lexer.token_kind; begun_at : Span.t }
+      (** the function declared by the `fun` there has no `=` before its body *)
+  | Missing_colon  (** between a field and its type *)
   | Written_otherwise of Other_language.t
 
 type error = { span : Span.t; problem : problem; help : help option }

@@ -656,7 +656,7 @@ let needs t =
     (fun { entry; spawned = _ } ->
       match entry.form with
       | Process { devices; message = _; argument = _ } -> devices
-      | Spawned_process _ | Unit_function | Other_type -> [])
+      | Spawned_process _ | Unit_function | Curried | Other_type -> [])
     t.roots
 
 let spawned_class t var =
@@ -911,7 +911,7 @@ let entry written ~spawned name =
   with
   | Ok ({ form = Process _ | Unit_function; _ } as entry) -> Ok entry
   | Ok ({ form = Spawned_process _; _ } as entry) when spawned -> Ok entry
-  | Ok { form = Spawned_process _ | Other_type; _ } -> refused Entry_other_type
+  | Ok { form = Spawned_process _ | Curried | Other_type; _ } -> refused Entry_other_type
   | Error Unbound -> refused Entry_unbound
   | Error Not_function -> refused Entry_not_function
   | Error (Polymorphic _) -> refused Entry_polymorphic
@@ -2393,7 +2393,7 @@ let note_class state position { entry; spawned } instance =
       (Value_var.span entry.var)
   in
   (match entry.form with
-  | Process { message = None; _ } | Unit_function | Other_type -> ()
+  | Process { message = None; _ } | Unit_function | Curried | Other_type -> ()
   | Process { message = Some message; _ } | Spawned_process { message; argument = _ } ->
       note message (Mailbox { entry = position }));
   if spawned then note (Process_entry.argument entry) (Argument { entry = position })

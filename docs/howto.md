@@ -815,7 +815,8 @@ each test's comment names its seed).
   source text: `test/negative/unexpected_*.ml`),
   `Syntax_help` (`error.help`, from the tokens of the text read once more after
   an error: open bracket or `let`/`struct`/`region` whose closing one the whole
-  text lacks, the `in`, `then` or `else` that a phrase lacks (`lacking_words`), a foreign comment around the error, a foreign spelling at it;
+  text lacks, the `in`, `then` or `else` that a phrase lacks (`lacking_words`), the `=` of a
+  function (`missing_equals`), the `:` of a field (`lacks_colon`), a foreign comment around the error, a foreign spelling at it;
   whether an expression, pattern or type stood there = ask the grammar's state
   (`takes`, `Parse.takes`), never a list of the words before; matches on
   `spelling`, since a wildcard over `Parser.token` is fragile), `Other_language` (the one closed table of what C, Python,
@@ -1162,11 +1163,12 @@ each test's comment names its seed).
   regular datatypes that multiply instances), `Type_error` (problems +
   text; never source text), `Unbound` (a name w/o meaning, any name space:
   near names by `Near_name`'s strict rule, structures that have it, `Other_language`,
-  a declaration further down (`or_declared`)),
+  a declaration further down (`or_declared`), the types of a structure named for a
+  type (`structure_for_type`)),
   `Clash` (two types that differ: which value of a tuple, how many a function
   takes, a function w/o its argument, how the expected one is written, the
-  functions in scope that make it, found by type; what was applied =
-  `Application_argument`'s `Clash.applied`; the scope = `cx.around`, set by
+  functions in scope that make it, found by type; what was applied, named in the
+  text by `Clash.place` = `Application_argument`'s `Clash.applied`; the scope = `cx.around`, set by
   `item_sequence`), `Infer` (entry `program ~basis` -> `closed`
   = typed tree + env the program leaves (required;
   `Basis.declarations ()`): Basis decs elaborated first, program in the

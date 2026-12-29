@@ -476,6 +476,12 @@ let help_text ~here : Parse_types.help -> string = function
         (Lexer.describe_kind closer)
         (Lexer.describe_kind opener)
         (Span.describe_from ~here opened_at)
+  | Missing_equals { opener; begun_at } ->
+      Printf.sprintf ": an %s is missing, for the %s at %s has none, as in `fun f x = x + 1`"
+        (Lexer.describe_kind (Lexer.token_kind Parser.EQUALS))
+        (Lexer.describe_kind opener)
+        (Span.describe_from ~here begun_at)
+  | Missing_colon -> "; a field and its type are joined by `:`, as in `{x : int}`"
   | Written_otherwise habit -> "; " ^ Other_language.text habit
 
 let describe ({ span; problem; help } : error) =

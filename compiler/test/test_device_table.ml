@@ -292,6 +292,16 @@ let refusals =
     ( "a name without its quotes", None, table "led = D7",
       "2:7: not TOML: Malformed key-value pair (missing value?); a value that is text stands in quotes, as \
        in key = \"text\"" );
+    ( "a colon after a name", None, table "led : \"D7\"",
+      "2:5: not TOML: unexpected character ':'; a key and its value are joined by =, as in key = \"text\""
+    );
+    ( "a colon after a key in braces", None, table "led = { at : \"D7\" }",
+      "2:12: not TOML: unexpected character ':'; a key and its value are joined by =, as in key = \"text\""
+    );
+    ("a colon after a value", None, table "led = 7 : 8", "2:9: not TOML: unexpected character ':'");
+    ("a colon in a list", None, table "led = [1, 2 : 3]", "2:13: not TOML: unexpected character ':'");
+    ( "a colon in a list of several lines", None, table "led = [\n2 : 3\n]",
+      "3:3: not TOML: unexpected character ':'" );
     ( "a line twice", None, table "led = \"D7\"\nled = \"D8\"",
       "3:1: not TOML: duplicate key 'led' overrides a value of type string with a value of type string: \
        remove one of the two" );
