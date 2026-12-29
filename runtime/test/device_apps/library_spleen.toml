@@ -1,0 +1,5 @@
+libraries = ["spleen"]
+
+[[process]]
+entry = "main"
+heap_space_bytes = 16384

@@ -1,12 +1,27 @@
 ; The libraries that ship, built into the compiler as the Basis is: Embed writes
 ; the files of libraries/ into the module Shipped_text as text. A new file of
-; libraries/ ships once it is listed here.
+; libraries/ ships once it is listed here.  The source of spleen, whose bits are those
+; of the font files beside it, is made from them first.
 
 (library
  (name shipped_libraries)
  (wrapped false)
  (modules shipped_libraries shipped_text)
  (libraries driver))
+
+(rule
+ (target spleen.sml)
+ (deps
+  %{workspace_root}/tools/gen/fonts.rb
+  (glob_files %{workspace_root}/libraries/spleen/*.bdf)
+  %{workspace_root}/libraries/spleen/LICENSE)
+ (action
+  (with-stdout-to
+   %{target}
+   (run
+    %{env:RUBY=ruby}
+    %{workspace_root}/tools/gen/fonts.rb
+    %{workspace_root}/libraries/spleen))))
 
 (rule
  (target shipped_text.ml)
@@ -29,6 +44,7 @@
    %{workspace_root}/libraries/robot/robot.sml
    %{workspace_root}/libraries/robot/robot.toml
    %{workspace_root}/libraries/servo/servo.sml
+   spleen.sml
    %{workspace_root}/libraries/strip/strip.sml
    %{workspace_root}/libraries/tone/tone.sml))
  (action

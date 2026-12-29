@@ -73,6 +73,13 @@ module Findings
     end
   end
 
+  # Those of the libraries whose source the archive does not have, and so neither a notice
+  # that the source holds: a source may be made by the build, where no pattern finds it.
+  def sourceless(tree, libraries)
+    paths = libraries.sort.map { |name| "libraries/#{name}/#{name}.sml" }
+    paths.reject { within?(tree, _1) }.map { "#{_1} is not in the archive" }
+  end
+
   # The packages that program is linked with by dune's description, itself or through a
   # part of ours.  dune leaves out a part that is linked with nothing, and does not say
   # what a package itself brings with it.

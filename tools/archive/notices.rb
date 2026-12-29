@@ -17,7 +17,7 @@ module Notices
   end
 
   RULE = "=" * 72
-  # A notice in a source file of the Basis stands between two such lines.
+  # A notice in a source file of the Basis or of a library stands between two such lines.
   FRAMED = /^ *={20,}\n(.*?)^ *={20,}/m
 
   module_function
@@ -38,7 +38,7 @@ module Notices
 
       #{File.read(File.join(root, 'LICENSE')).strip}
 
-      #{basis(root).map { "#{RULE}\nPart of the Basis library, in every image that uses it\n\n#{_1}" }.join("\n\n")}
+      #{in_images(root).map { |whose, notice| "#{RULE}\nPart of #{whose}, in every image that uses it\n\n#{notice}" }.join("\n\n")}
 
       #{RULE}
       Parts that others hold
@@ -51,16 +51,21 @@ module Notices
     "#{part.name}\n  in:      #{where.join("\n           ")}\n  license: #{part.license}, in #{part.file}\n  source:  #{part.source}\n"
   end
 
-  # The notices in the sources of the Basis.  One outside its frame would be missed, so
-  # it is refused.
-  def basis(root)
-    Dir.glob(File.join(root, "basis", "*.sml")).sort.flat_map do |path|
-      text = File.read(path)
-      framed = text.scan(FRAMED).flatten
-      raise Refused, "#{path} has a notice that no lines of = frame" if text.gsub(FRAMED, "").match?(/copyright/i)
-
-      framed.map { _1.gsub(/^ {1,3}/, "").strip }
+  # The notices in the sources of the Basis and of the libraries, each once behind whose
+  # it is.
+  def in_images(root)
+    Dir.glob("{basis,libraries/*}/*.sml", base: root).sort.flat_map do |path|
+      whose = path.start_with?("basis/") ? "the Basis library" : "the library #{File.basename(path, '.sml')}"
+      framed(File.join(root, path)).map { [whose, _1] }
     end.uniq
+  end
+
+  # The notices in a source.  One outside its frame would be missed, so it is refused.
+  def framed(path)
+    text = File.read(path)
+    raise Refused, "#{path} has a notice that no lines of = frame" if text.gsub(FRAMED, "").match?(/copyright/i)
+
+    text.scan(FRAMED).flatten.map { _1.gsub(/^ {1,3}/, "").strip }
   end
 
   # Files of terms as one, each under its name.

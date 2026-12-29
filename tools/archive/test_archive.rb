@@ -155,6 +155,23 @@ class TestArchive < Minitest::Test
     assert_raises(Refused) { Notices.text(@tree, {}) }
   end
 
+  def test_a_library_without_its_source
+    put("libraries/servo/servo.sml", "")
+    assert_empty Findings.sourceless(@tree, %w[servo])
+    assert_equal ["libraries/spleen/spleen.sml is not in the archive"], Findings.sourceless(@tree, %w[spleen servo])
+  end
+
+  def test_the_notice_of_a_library
+    put("LICENSE", "")
+    put("libraries/spleen/spleen.sml", Gen::Fonts.source(File.join(Archive::ROOT, "libraries/spleen")))
+    text = Notices.text(@tree, {})
+    assert_match(/^Part of the library spleen, .*\n\nCopyright \(c\) 2018-2026, Frederic Cambus\n/, text)
+    assert_includes text, "SUCH DAMAGE."
+
+    put("libraries/a/a.sml", "(* Copyright somebody *)")
+    assert_raises(Refused) { Notices.text(@tree, {}) }
+  end
+
   GNU = <<~MAP
     Archive member included to satisfy reference by file (symbol)
 

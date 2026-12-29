@@ -161,14 +161,14 @@ A sleep of no length is two waits that each end at a later reading of the clock 
 
 ### Fonts
 
-| Name | Cell | Characters | Bitmap bytes |
+| Name | Cell | Characters | Bytes of dots, the box's among them |
 |---|---|---|---|
-| `Screen.small` | 5 by 8 | Printing ASCII and five signs of readings: degree, plus or minus, micro, squared, cubed | 500 |
-| `Screen.medium` | 8 by 16 | The same | 1,600 |
-| `Screen.large` | 16 by 32 | The same | 6,400 |
-| `Screen.digits` | 32 by 64 | The digits, the space and `. , : - + %` and the degree sign | 4,608 |
+| `Screen.small` | 5 by 8 | Printing ASCII and five signs of readings: degree, plus or minus, micro, squared, cubed | 505 |
+| `Screen.medium` | 8 by 16 | The same | 1,616 |
+| `Screen.large` | 16 by 32 | The same | 6,464 |
+| `Screen.digits` | 32 by 64 | The digits, the space and `. , : - + %` and the degree sign | 4,864 |
 
-The source is Spleen 2.3.0 [D2], whose license is this project's own, BSD-2-Clause: one family from 5 by 8 to 32 by 64, with the degree sign in every size. Its four files that are used, its notice and an `ORIGIN.md` that names what is left out are imported, and the build makes the library's four values from them, each a constant of its own with the same empty box for a character that it lacks. An image that uses a font carries its bitmap and some twenty bytes more (a constant of 1,024 bytes added 1,044: costs study, 6). A product that ships a firmware with these fonts owes Spleen's notice in its documents, as it owes SMLMicro's. Left aside: X11's fixed fonts, public domain, whose largest is 10 by 20; Terminus, whose license asks for a renamed font and its text beside it; fonts from GNU FreeFont, and U8g2's collection, whose terms differ from font to font (survey, 6).
+The source is Spleen 2.3.0 [D2], whose license is this project's own, BSD-2-Clause: one family from 5 by 8 to 32 by 64, with the degree sign in every size. Its four files that are used, its notice and an `ORIGIN.md` that names what is left out are imported, and the build makes four values from them, each a constant of its own with the same empty box, as one cell more, for a character that it lacks. They are a library of their own, `spleen`, which `screen` names and whose values it gives as its own: a library is one source file, and so the one of the fonts is made and the one of `screen` is written. A cell lies in its font as both kinds of chip take it: by columns from the left, a column in bytes from the top, the upper dot in the lowest bit. An image that uses a font carries its dots and some hundred bytes more, which say its cell and its characters; the test of the images holds that. A product that ships a firmware with these fonts owes Spleen's notice in its documents, as it owes SMLMicro's. Left aside: X11's fixed fonts, public domain, whose largest is 10 by 20; Terminus, whose license asks for a renamed font and its text beside it; fonts from GNU FreeFont, and U8g2's collection, whose terms differ from font to font (survey, 6).
 
 A text is UTF-8, as every `string` is (section 4): one cell for each character, and the box for one that the font lacks, a control character among them. No byte of a text moves a place or ends a line. Cells are fixed, so the boxes of two characters never overlap, which is the condition of a text that is sent in one pass with its background. A font is a value that a program names in the call; one of a program's own comes with `Screen.font` ("Stages"), and until then a sign that the fonts lack is a `Screen.picture` set `beside` the text.
 
@@ -399,7 +399,7 @@ The measured one-color pictures went through a copy of the glass in an array, wh
 | While a picture is shown | A region, given back at the return: a window's bytes, and for color the ready runs | Not measured | Counting: the region's high mark |
 | A picture and what a program allocates to make it | A text: about 16 bytes and its string. The graph: its 64 readings stay live from one picture to the next; some 10 KB are allocated for each picture by estimate, 451 list cells of the program's own and the picture's 64 columns, and are garbage after the `show`. The largest live set is not known | Estimated | Counting, over a thousand pictures of the graph |
 | A device's place | An SPI part 320 bytes; an I2C part as section 13 states | Linked, on the KB2040 (tracker `spi_unmeasured`) | The boards' memory figures |
-| Fonts in the image | The bitmaps of "Fonts" and some twenty bytes each, each only where it is used | Computed | The images of "Verification" |
+| Fonts in the image | The dots of "Fonts" and some hundred bytes each, each only where it is used | Counted | The images of "Verification" |
 | The library's code in the image | Not known before it is built | | The size report of each example |
 | A firmware | Nothing from the library; the T-Deck's table gains three entries (section 41) | By construction | |
 | A process for the screen, as the last example's | Its stated heap of 4,096, its stack as the build derives it, and the engine's records | Not loaded | The loader's figure for the example |

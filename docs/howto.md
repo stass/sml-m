@@ -37,6 +37,12 @@ M0 in progress (repo + skeletons). Today:
   its pure functions = `holds_and_catches`, a driver's answers by script = `acts_at_a_device`.
   Tests: `test_libraries.ml` (projects as lists of files:
   `App_fixture.libraries_of ~files ~shipped manifest`), files + links `smlmc.t`.
+* Fonts of the library `screen` = the library `spleen`: no `.sml` in the tree, made by
+  `tools/gen/fonts.rb` from `libraries/spleen/*.bdf` (rule in `compiler/lib/libraries/dune`; text to
+  read or to copy into a project: `DIR/compiler/default/compiler/lib/libraries/spleen.sml`; a font, a
+  character more = its `FONTS`). Refusals of a font file: `tools/gen/test_fonts.rb` (`check-gen`);
+  dots, box + image sizes: `compiler/test/end_to_end/fonts.rb`. A library's notice stands between
+  two lines of `=` in its source -> the archive's `NOTICE` (`notices.rb`).
 * SPI (design 38, plan W1; on the RP2040's boards + the Pico 2: "SPI on RP2040 and RP2350" below): kind `Spi.device`
   (`basis/kinds/spi.toml`) = I2C's two operations over the bus unit (`ports/bus`), write then read; the
   controller moves the select, a required parameter of type `pad` w/ one holder.

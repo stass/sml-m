@@ -238,10 +238,12 @@ check-tla/%:
 
 # The table generator, tools/gen/gen.rb.  Each build runs it into its own
 # build tree (runtime/CMakeLists.txt, compiler/lib/tables/dune); its tests
-# compile and run what it renders.
+# compile and run what it renders.  And the generator of the fonts
+# (compiler/lib/libraries/dune): the font files that it refuses.
 check-gen:
 	mkdir -p '$(BUILD)/tmp'
 	TMPDIR='$(BUILD)/tmp' $(RUBY) -I tools/strata/lib tools/gen/test_gen.rb
+	TMPDIR='$(BUILD)/tmp' $(RUBY) tools/gen/test_fonts.rb
 
 # The board runners' host side: the run reader and writers
 # (tools/board/run_format.rb, from spec/run), their funnel for target output,
@@ -414,6 +416,8 @@ stage-smlmc: kinds-c
 # Then the Bluetooth programs of examples/, built and run on a desk
 # (compiler/test/end_to_end/desk.rb), and the programs of the libraries that set
 # outputs or read a part (compiler/test/end_to_end/libraries.rb).
+# Then every cell of the fonts against its file, and the images of programs that
+# use one (compiler/test/end_to_end/fonts.rb).
 check-end-to-end: stage-smlmc
 	RUBY='$(RUBY)' $(DUNE) build --root . \
 	  --build-dir '$(abspath $(BUILD))/compiler' \
@@ -454,6 +458,9 @@ check-end-to-end: stage-smlmc
 	$(RUBY) compiler/test/end_to_end/libraries.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain/test' libraries examples runtime/test/device_apps \
 	    '$(abspath $(BUILD))/libraries'
+	$(RUBY) compiler/test/end_to_end/fonts.rb '$(abspath $(BUILD))/bin/smlmc' \
+	    '$(BUILD)/runtime/plain/test/app_runner_switch' libraries/spleen runtime/test/device_apps \
+	    '$(abspath $(BUILD))/fonts'
 
 # The differential test: the generator's programs on the
 # evaluator and, compiled, on the differential test runner of the plain

@@ -163,7 +163,7 @@ A tune that must stop at a message is played note by note from the program's own
 
 ### How a library enters a program
 
-**A library is a directory** that holds a source file of its name and, where it names other libraries, a project file of its name: `servo/servo.sml`, `mpu6050/mpu6050.sml` and `mpu6050/mpu6050.toml`. **The project file names it**, in one line before its tables:
+**A library is a directory** that holds a source file of its name and, where it names other libraries, a project file of its name: `servo/servo.sml`, `mpu6050/mpu6050.sml` and `mpu6050/mpu6050.toml`. The build may make the source of one that ships from other files of its directory, as it makes the fonts of `spleen` (section 44). **The project file names it**, in one line before its tables:
 
 ```toml
 libraries = ["servo"]
@@ -187,7 +187,7 @@ libraries = ["servo"]
 
 **Unused code is never emitted.** The roots of an image are its entries (section 8), so a function, a value or a datatype of a library that no entry reaches has no instance: a program that names a library and uses nothing of it builds the image that it builds without the line, byte for byte. Its top-level values are evaluated at the build all the same, within the build's bound (section 8), so a library that is wrong can stop a build that does not use it.
 
-**The evaluator** is given the same sources in the same order and environments, so every differential test covers a library's code as it covers the Basis's. **What ships** is the repository's `libraries/` directory, each library with its tests and its example: the compiler's build puts its sources into the compiler as it puts the Basis's, and the release's archive carries the directory to be read and copied; a change to it there changes no build.
+**The evaluator** is given the same sources in the same order and environments, so every differential test covers a library's code as it covers the Basis's. **What ships** is the repository's `libraries/` directory, each library with its tests and, unless it is there for another library to stand on, its example: the compiler's build puts its sources into the compiler as it puts the Basis's, and the release's archive carries the source of each, a made one too, to be read and copied; a change to it there changes no build.
 
 ### The programs
 

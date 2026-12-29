@@ -14,6 +14,7 @@ require_relative "firmware_parts"
 require_relative "notices"
 require_relative "parts"
 require_relative "tar_file"
+require_relative "../gen/fonts"
 require_relative "../zephyr/inputs"
 
 # Makes the archive that a person downloads for one platform, from parts that are
@@ -96,6 +97,7 @@ class Archive
 
   def collect
     copy(ROOT, TREE, except: LEFT_OUT)
+    write("libraries/spleen/spleen.sml", Gen::Fonts.source(File.join(ROOT, "libraries/spleen")))
     @options.fetch(:program).each { |path, from| place(from, path) }
     firmware
     copy(external("libusb"), LIBUSB, into: "source/libusb")
@@ -106,7 +108,7 @@ class Archive
 
   def notices
     @parts = FirmwareParts.new(@maps, places, Parts::ALL)
-    write("NOTICE", Notices.text(ROOT, Parts::ALL.to_h { [_1, where(_1)] }))
+    write("NOTICE", Notices.text(@tree, Parts::ALL.to_h { [_1, where(_1)] }))
     Parts::ALL.each { |part| write(part.file, terms(part) + @parts.notices(part)) }
     @parts.names.each { |name| place(File.join(external("zephyr"), "LICENSES", "#{name}.txt"), "licenses/names/#{name}.txt") }
   end
@@ -127,6 +129,7 @@ class Archive
       Findings.traces(@tree, marks),
       Findings.links(@tree),
       Findings.firmware_named(@tree),
+      Findings.sourceless(@tree, Dir.glob("*", base: File.join(ROOT, "libraries"))),
       Findings.unnoticed("smlmc", packages("smlmc"), Parts::ALL.flat_map(&:packages)),
       @parts.findings,
       Parts::ALL.select { where(_1).empty? }.map { "#{_1.name} is listed, and nothing in the archive has it" },
@@ -228,7 +231,7 @@ class Archive
     found = archive.make
     abort found.map { "archive: #{_1}" }.join("\n") unless found.empty?
     puts "#{Digest::SHA256.file(archive.file).hexdigest}  #{archive.file}"
-  rescue Refused, OptionParser::ParseError, SystemCallError => e
+  rescue Refused, Gen::Fonts::Refused, OptionParser::ParseError, SystemCallError => e
     abort "archive: #{e.message}"
   end
 end
