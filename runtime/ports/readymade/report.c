@@ -122,13 +122,13 @@ rule_of(smlm_err err, uint32_t rule)
 	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_ENTRY:
 		return ("requested_pad_finds_no_entry");
 	case SMLM_RULE_REQUESTED_PAD_END_REFUSED:
-		return ("requested_pad_end_refused");
+		return (SMLM_SLOT_RULE_SELECT_END);
 	case SMLM_RULE_REQUESTED_PAD_FINDS_NO_INPUT:
 		return ("requested_pad_finds_no_input");
 	case SMLM_RULE_REQUESTED_PAD_PULL_REFUSED:
 		return ("requested_pad_pull_refused");
 	case SMLM_RULE_REQUESTED_END_REFUSED:
-		return ("requested_end_refused");
+		return (SMLM_SLOT_RULE_END);
 	case SMLM_RULE_FIRMWARE_UNIT_REQUESTED:
 		return ("firmware_unit_requested");
 	case SMLM_RULE_REQUESTED_PIN_IN_USE:

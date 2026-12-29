@@ -76,6 +76,11 @@ typedef struct spi_model {
 	bool		 pended;	/* asked for by the kernel */
 	bool		 masked, inside;
 	bool		 runs, looped;
+	/*
+	 * Null, or the test's own pads: a level is driven on a pad that is no select of the
+	 * wire's.  False for a pad that is the controller's.
+	 */
+	bool		(*other_pad)(uint32_t pin, bool high);
 	spi_told_t	 told;
 } spi_model_t;
 extern spi_model_t	spi_model;

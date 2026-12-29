@@ -361,12 +361,26 @@ say_need(FILE *to, const project_t *project, const project_need_t *need,
 	} else if (is_rule(report, SMLM_SLOT_RULE_VALUE) &&
 	    is_of(need, "I2c.") && project_value(need, "speed", &speed)) {
 		say_i2c_speed(to, speed);
+	} else if (is_rule(report, SMLM_SLOT_RULE_END)) {
+		fputs("the board does not take the end of this line, which says what "
+		    "becomes of it once the program is over. The board's page says "
+		    "which end to write.", to);
+	} else if (is_rule(report, SMLM_SLOT_RULE_SELECT_END) &&
+	    is_of(need, "Spi.") && (select = project_text(need, "select")) != NULL) {
+		put(to, select);
+		fputs(" cannot be its select: the board does not hold that pin high "
+		    "between two exchanges. Take another pin.", to);
 	} else if (is_rule(report, SMLM_SLOT_RULE_CHECK) &&
 	    is_of(need, "Spi.") && (select = project_text(need, "select")) != NULL) {
 		put(to, select);
 		fputs(" cannot be its select: the board drives that pin through "
 		    "a PWM unit, so its level does not change at once. Take "
 		    "another pin.", to);
+	} else if (is_rule(report, SMLM_SLOT_RULE_CHECK) && is_of(need, "Pin.")) {
+		fputs("this pin selects a part on the board's SPI bus, and the "
+		    "part's own line names it: { at = \"SPI\", select = \"", to);
+		put(to, need->asked_untrusted);
+		fputs("\" }.", to);
 	} else if (is_rule(report, SMLM_SLOT_RULE_CHECK) &&
 	    is_of(need, "Pulse.") && (line = project_text(need, "line")) != NULL &&
 	    (trigger = project_text(need, "trigger")) != NULL) {

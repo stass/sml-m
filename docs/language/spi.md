@@ -5,12 +5,15 @@ takes four lines beside power and ground: a clock, data out of the board, data i
 board, and a **select** line. All parts share the first three. Each part has a select line
 of its own, and it listens only while that line is low.
 
-**Seven boards have an SPI bus**: the Raspberry Pi Pico (and Pico W), the Raspberry Pi
-Pico 2, the Adafruit KB2040, the Adafruit Feather RP2040 DVI, the BBC micro:bit V2, and
-Nordic's nRF52840 Dongle and nRF54L15 board. Any other board refuses a
-program of this page and says that it has no SPI bus, and `smlm` cannot run one on your
-computer. The bus has been tested on a Raspberry Pi Pico W and on a micro:bit V2, with
-nothing wired to it. Nobody has tried it on the other boards or with a real part yet.
+**Seven boards have an SPI bus on their pins**: the Raspberry Pi Pico (and Pico W), the
+Raspberry Pi Pico 2, the Adafruit KB2040, the Adafruit Feather RP2040 DVI, the BBC
+micro:bit V2, and Nordic's nRF52840 Dongle and nRF54L15 board. The LilyGO T-Deck has one
+inside the board, for its own [screen](../t-deck.md#5-draw-on-the-screen), at which
+nothing of this page can be wired. Any other board refuses a program of this page and says
+that it has no SPI bus, and `smlm` cannot run one on your computer. The bus has been
+tested on a Raspberry Pi Pico W and on a micro:bit V2, with nothing wired to it. On a
+T-Deck Plus its screen shows what a program draws. Nobody has tried it on the other
+boards, or with a part that a person wired.
 
 [`examples/dial`](../../examples/dial/dial.sml) reads a knob through an MCP3008, a
 converter that turns a voltage into a number, and makes an LED as bright as the knob is

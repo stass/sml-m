@@ -79,12 +79,16 @@ extern const smlm_board_t	smlm_board;
 
 /* An entry of the unit in, which may have other pins and be the firmware's. */
 #define	SMLM_PIN_ENTRY_OF(in, printed, pin)				\
+	SMLM_PIN_ENTRY_ENDING(in, printed, pin, smlm_pin_every_end,	\
+	    SMLM_KINDS_ENDS_Pin_output)
+
+/* The same, which admits the count ends of policies and no other. */
+#define	SMLM_PIN_ENTRY_ENDING(in, printed, pin, policies, count)	\
 	{ .kind = &smlm_kinds_table[SMLM_KINDS_KIND_Pin_output],	\
 	    .calls = smlm_pin_calls, .reset = smlm_pin_reset,		\
 	    .state = SMLM_NUMBER_STATE(SMLM_PIN_CHECKED(pin)),		\
 	    .configure = smlm_pin_configure, .name = (printed),		\
-	    .ends = smlm_pin_every_end,					\
-	    .end_count = SMLM_KINDS_ENDS_Pin_output,			\
+	    .ends = (policies), .end_count = (count),			\
 	    .unit = (in), .places = 1 },
 
 #define	SMLM_PIN_COUNT(array)						\

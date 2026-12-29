@@ -125,5 +125,6 @@ smlm_zephyr_pin_drive(uint32_t pin, bool high)
 			smlm_spi_wire_select(spi_model.wire, part, high, spi_model.now);
 			return;
 		}
-	spi_controller_pad(pin, high);
+	if (spi_model.other_pad == NULL || !spi_model.other_pad(pin, high))
+		spi_controller_pad(pin, high);
 }

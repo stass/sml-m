@@ -1,0 +1,3 @@
+# The select of the T-Deck's screen as an output, which no program may have.
+[devices]
+select = "SCREEN_CS"

@@ -23,6 +23,7 @@
 	zephyr,user {
 		ports = <&gpio0 &gpio1>;
 		buses = <&i2c0>;
+		spi-bus = <&spi2>;
 	};
 };
 
@@ -57,8 +58,12 @@
 	status = "okay";
 };
 
-/* The bus inside the board, for programs: the port's own driver has the controller. */
+/* The two buses inside the board, for programs: the port's own drivers have the controllers. */
 &i2c0 {
+	status = "reserved";
+};
+
+&spi2 {
 	status = "reserved";
 };
 

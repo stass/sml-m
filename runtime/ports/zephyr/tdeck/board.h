@@ -5,8 +5,8 @@
  */
 
 /*
- * The LilyGO T-Deck: the trackball's pads, which a program reads, and the pads that the
- * firmware uses itself, the select of the radio among them until a program has that part.
+ * The LilyGO T-Deck: the pads of the trackball, of the screen and of the two buses, which
+ * a program uses, and those that the firmware uses itself.
  */
 
 #ifndef SMLM_ZEPHYR_TDECK_BOARD_H
@@ -35,7 +35,12 @@ enum {
 	SMLM_TDECK_RADIO_SELECT = 9,
 	SMLM_TDECK_SCREEN_SELECT = 12,
 	SMLM_TDECK_CARD_SELECT = 39,
-	/* Low has the screen dark. */
+	/* Low says that a byte to the screen is a command. */
+	SMLM_TDECK_SCREEN_COMMAND = 11,
+	/*
+	 * Low has the screen dark, and a level that stays high has it lit at full.  The driver of
+	 * the light takes a short low as one step of sixteen down.
+	 */
 	SMLM_TDECK_BACKLIGHT = 42,
 	/* The I2C bus inside the board. */
 	SMLM_TDECK_INTERNAL_DATA = 18,
@@ -80,6 +85,20 @@ enum {
 	/* Seeded fault: a room in which the keyboard could take a new firmware. */
 	SMLM_ZEPHYR_I2C_ROOM = SMLM_TDECK_SEED_ROOM,
 #endif
+};
+
+/*
+ * The SPI bus inside the board, of the screen, the radio and the card, and the slowest and
+ * the fastest clock there, in hertz, both of which are made.  The pads are reached through the
+ * chip's matrix, which its maker states up to 40 MHz, and the board's maker clocks the
+ * screen at that.
+ */
+enum {
+	SMLM_ZEPHYR_SPI_CLOCK = 40,
+	SMLM_ZEPHYR_SPI_OUT = 41,
+	SMLM_ZEPHYR_SPI_IN = 38,
+	SMLM_ZEPHYR_SPI_SLOWEST = 125000,
+	SMLM_ZEPHYR_SPI_FASTEST = 40000000,
 };
 
 #endif /* !SMLM_ZEPHYR_TDECK_BOARD_H */

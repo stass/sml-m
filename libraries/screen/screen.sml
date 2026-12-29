@@ -76,6 +76,10 @@ structure Screen :> sig
     {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
   val st7789 : glass * {bus : Spi.device, command : Pin.output} -> panel
 
+  (* The glass of the LilyGO T-Deck, which is 320 dots wide and 240 high as it is held.  Its
+     light is a pin of its own, and the screen is dark until a program sets that high. *)
+  val tdeck : glass
+
   (* Sets the screen up, whatever an earlier program left in it, and makes it black. *)
   val start : panel -> (screen, error) result
 
@@ -752,6 +756,10 @@ end = struct
 
   type glass =
     {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
+
+  (* As the board's maker has it.  A second source states blue first. *)
+  val tdeck =
+    {width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst = false}
 
   (* The chip's memory. *)
   val chipWidth = 240

@@ -5,7 +5,11 @@ item(id: :esp32_s3_arena_unsized, title: "The ESP32-S3's ready-made firmware giv
     of the chip's internal RAM lie free beside it (the link's _heap_sentry less _end, in the
     firmware that make esp32s3 builds). The arenas of the Nordic boards leave 1.5 KiB for the next
     drivers (design 30, "Arenas"); here no such figure can be said yet: what the interpreter's
-    code in RAM, a display and a radio take is not built, and memory_figures.rb runs a firmware's
+    code in RAM and a radio take is not built, and memory_figures.rb runs a firmware's
     start on an Arm machine alone. Size it with the first board, the T-Deck (design 41).
+
+    The screen asks for no more: the library sends each picture as it draws it and keeps none.
+    On a 64-bit host the T-Deck's picture (runtime/test/device_apps/tdeck/picture) runs with the
+    board's whole table in an arena of 20 KiB and not in 16.
   """).
 }

@@ -79,12 +79,20 @@ foreach(seed_case IN ITEMS "" "_seed_first_watchdog|test_reasons"
 		    PASS_REGULAR_EXPRESSION "FAIL ${seed_case}: ")
 	endif()
 endforeach()
+# A board's table with its SPI bus, in a test that leaves the bus alone.
+function(smlm_zephyr_without_spi target)
+	target_sources(${target} PRIVATE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/host/no_spi.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
+	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
+	target_link_libraries(${target} PRIVATE smlm_bus)
+endfunction()
+
 # The T-Deck's start over recorded pads, and its table.  The seeds: the card's select
-# driven high before the supply is on, the same left as the reset leaves it, an entry on
-# the supply's pad, an output on the pad of the trackball's button, and a bus that admits
-# every address.
+# driven high before the supply is on, the same left as the reset leaves it, the radio's
+# select only pulled up, an entry on the supply's pad, an output on the pad of the
+# trackball's button, and a bus that admits every address.
 foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
-    "_seed_select_left|test_start" "_seed_power|test_table"
+    "_seed_select_left|test_start" "_seed_select_pulled|test_start" "_seed_power|test_table"
     "_seed_press_driven|test_trackball" "_seed_range|test_internal")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
@@ -106,6 +114,7 @@ foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
 	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/test)
 	target_link_libraries(${name} PRIVATE smlm_unit smlmicro smlm_tables smlm_kinds
 	    smlm_bus smlm_slot)
+	smlm_zephyr_without_spi(${name})
 	add_test(NAME ${name} COMMAND ${name})
 	if(seed)
 		string(TOUPPER "SMLM_TDECK${seed}" seed)
@@ -121,6 +130,7 @@ add_executable(zephyr_trackball ${CMAKE_CURRENT_LIST_DIR}/host/test_trackball.c
     ${CMAKE_CURRENT_LIST_DIR}/pins.c ${CMAKE_CURRENT_LIST_DIR}/host/no_channels.c
     ${CMAKE_CURRENT_LIST_DIR}/i2c.c ${CMAKE_CURRENT_LIST_DIR}/host/no_buses.c
     ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
     ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
     ${PROJECT_SOURCE_DIR}/ports/readymade/start.c)
 target_compile_definitions(zephyr_trackball PRIVATE SMLM_ZEPHYR_I2C)
@@ -129,6 +139,7 @@ target_include_directories(zephyr_trackball PRIVATE ${CMAKE_CURRENT_LIST_DIR}
     ${PROJECT_SOURCE_DIR}/ports/readymade)
 target_link_libraries(zephyr_trackball PRIVATE smlmicro smlm_tables smlm_kinds
     smlm_bus smlm_slot)
+smlm_zephyr_without_spi(zephyr_trackball)
 # A room in which the frame fits that opens an update of the keyboard's firmware does not
 # compile, nor the least that holds it with what the keyboard keeps, and the board's own
 # room does.
@@ -228,13 +239,6 @@ function(smlm_zephyr_without_pulses target)
 	target_link_libraries(${target} PRIVATE smlm_bus)
 endfunction()
 
-# A board's table with its SPI bus, in a test that leaves the bus alone.
-function(smlm_zephyr_without_spi target)
-	target_sources(${target} PRIVATE ${smlm_zephyr_dir}/host/no_spi.c
-	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c)
-	target_compile_definitions(${target} PRIVATE SMLM_ZEPHYR_SPI)
-	target_link_libraries(${target} PRIVATE smlm_bus)
-endfunction()
 # The outputs, from each board's table to Zephyr's interface.  The seeds: a high
 # time above the period passed on; a start that does not wait until the unit is
 # still; a new period written under a wave; a light's sense forgotten; and a unit
@@ -472,6 +476,38 @@ target_compile_definitions(zephyr_tdeck_keyboard PRIVATE SMLM_FAKE_ESP32S3_I2C
     SMLM_FAKE_ONE_BUS SMLM_ZEPHYR_I2C)
 target_link_libraries(zephyr_tdeck_keyboard PRIVATE smlmicro smlm_tables smlm_kinds
     smlm_bus smlm_slot)
+smlm_zephyr_without_spi(zephyr_tdeck_keyboard)
+
+# A picture on the T-Deck's screen, over the board's start and the model of its SPI
+# controller.  Its images are the compiler's, so make app-images runs it.  The seeds: the
+# card's select left as the reset has it, the radio's only pulled up, and the screen's
+# select as a program's output.
+foreach(seed IN ITEMS "" _seed_select_left _seed_select_pulled _seed_select_driven)
+	set(name zephyr_tdeck_screen${seed})
+	add_executable(${name} ${smlm_zephyr_dir}/host/test_tdeck_screen.c
+	    ${smlm_zephyr_dir}/host/spi_model.c ${smlm_zephyr_dir}/host/esp32s3_spi_model.c
+	    ${smlm_zephyr_dir}/host/no_channels.c ${smlm_zephyr_dir}/host/no_buses.c
+	    ${smlm_zephyr_dir}/tdeck/board.c ${smlm_zephyr_dir}/tdeck/start.c
+	    ${smlm_zephyr_dir}/spi.c ${smlm_zephyr_dir}/i2c.c ${smlm_zephyr_dir}/port.c
+	    ${smlm_zephyr_dir}/pins.c ${smlm_zephyr_dir}/glue/boards/esp32s3_spi.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/i2c_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/bus/spi_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/input_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c
+	    ${PROJECT_SOURCE_DIR}/ports/readymade/start.c
+	    ${PROJECT_SOURCE_DIR}/test/spi_wire.c ${PROJECT_SOURCE_DIR}/test/st7789_model.c)
+	target_include_directories(${name} PRIVATE ${smlm_zephyr_dir} ${smlm_zephyr_dir}/host
+	    ${smlm_zephyr_dir}/tdeck ${PROJECT_SOURCE_DIR}/ports/pins
+	    ${PROJECT_SOURCE_DIR}/ports/readymade ${PROJECT_SOURCE_DIR}/test)
+	target_compile_definitions(${name} PRIVATE SMLM_FAKE_ESP32S3_SPI SMLM_ZEPHYR_SPI
+	    SMLM_ZEPHYR_I2C SMLM_ZEPHYR_ROM_LOADER)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_tables smlm_kinds smlm_bus
+	    smlm_slot)
+	if(seed)
+		string(TOUPPER "SMLM_TDECK${seed}" seed)
+		target_compile_definitions(${name} PRIVATE ${seed})
+	endif()
+endforeach()
 
 # The serial line, from its entries' state to Nordic's controller: the cases of every
 # serial driver, and those of a controller that writes memory by itself.  The seeds: the

@@ -9,13 +9,14 @@ installed, and `smlm run` and `smlm stop` worked without a hand on the board. Th
 flash was made and, before the installation, written back whole. The first of the two ways into
 the loader by hand worked, once. Programs read the keyboard and the trackball: at an easy pace
 each key came once and none was lost, shift, space, Enter and backspace among them, and each way
-of the ball came under its own name. Not tried: fast typing, a fast roll, the second way into the
-loader, the maker's file, a plain T-Deck, and any of this from Linux.
+of the ball came under its own name. Not tried: the screen, fast typing, a fast roll, the second
+way into the loader, the maker's file, a plain T-Deck, and any of this from Linux.
 
 **What a program can do there.** It says lines on the computer with
 [`Log.line`](language/log.md), it reads the keyboard and the
-[trackball](#4-read-the-trackball), and it can wait and compute. The radio, the battery and the
-screen are not offered to programs yet. The screen stays dark; that is no fault.
+[trackball](#4-read-the-trackball), it draws on the [screen](#5-draw-on-the-screen), and it can
+wait and compute. The radio and the battery are not offered to programs yet. The screen is dark
+until a program lights it; that is no fault.
 
 **The keyboard** is a part on the wires inside the board, which a project file names so:
 
@@ -145,6 +146,55 @@ The ball is five inputs, which a program reads as it reads a [button](language/b
 A pin tells that it changed and not how often. Of steps that come faster than the program reads
 the pin, it sees one or none. And do not hold the ball pressed while you press RST or switch the
 board on: that is the way into the chip's loader, which starts no program.
+
+## 5. Draw on the screen
+
+The screen is 320 dots wide and 240 high, in color. The library `screen` draws on it. Put this in
+`hello.toml`:
+
+```toml
+libraries = ["screen"]
+
+[devices]
+bus = { at = "SPI", select = "SCREEN_CS", rate = 40000000 }
+command = { at = "SCREEN_DC", end = "hold" }
+light = { at = "BACKLIGHT", end = "low" }
+```
+
+and this in `hello.sml`:
+
+```sml
+val words = Screen.colors (Color.rgb (255, 255, 0), Color.rgb (0, 0, 255), Screen.text (Screen.large, "Hello"))
+
+fun forever () = ( Process.sleep (Time.fromSeconds 3600); forever () )
+
+fun main ({bus : Spi.device, command : Pin.output, light : Pin.output}, _) =
+  case Screen.start (Screen.st7789 (Screen.tdeck, {bus = bus, command = command})) of
+    Err error => Log.line (Screen.explain error)
+  | Ok screen =>
+      ( ignore (Screen.show (screen, 80, 104, words))
+      ; Pin.set (light, true)
+      ; forever () )
+```
+
+`Screen.start` makes the screen black, so the light comes on over a picture and not over what the
+glass held before. When the program is over the light goes off.
+
+| Name in the project file | What it is |
+|---|---|
+| `SPI` | The bus that the screen, the radio and the card share. `rate` is 40,000,000 at most |
+| `SCREEN_CS` | Says that the screen is meant. It stands behind `select` and nowhere else |
+| `SCREEN_DC` | Tells the screen a command from a color. Its line states `end = "hold"` |
+| `BACKLIGHT` | The light behind the glass: high is on at full, low is off. Its line states `end = "low"` |
+
+The light has no steps between on and off here. Nothing on this bus says that the screen is
+there, so a screen that stays black is no error to the program.
+
+If the colors or the sides are wrong, one word of `Screen.tdeck` is: a program can state the glass
+itself, as `{width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst =
+false}`, and change that word. Where black is white and each color its opposite, `inverted` is wrong;
+where red and blue have changed places, `blueFirst`; where the picture stands on its head, `turn`,
+which is then 3.
 
 ## If the computer does not reach the board
 

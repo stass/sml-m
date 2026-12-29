@@ -289,7 +289,8 @@ test_refused_device(smlm_unit_t *unit)
 	SMLM_CHECK(unit, refusal(PLACES, "refused requested_end_refused\n"
 	    "need 00000000\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:2: led = \"D7\": the board does not "
-	    "admit what the line asks for (requested_end_refused).\n" NOT_UNTIL));
+	    "take the end of this line, which says what becomes of it once the "
+	    "program is over. The board's page says which end to write.\n" NOT_UNTIL));
 }
 
 /* A serial line, whose halves are two lines of the file with a speed each. */
@@ -339,6 +340,25 @@ test_refused_serial_line(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says("blink.toml:3: knob = \"SPI\": P1.10 cannot be its "
 	    "select: the board drives that pin through a PWM unit, so its level does "
 	    "not change at once. Take another pin.\n" NOT_UNTIL));
+	/* A line whose end is another than the one that its pin has. */
+	SMLM_CHECK(unit, refusal("need 3 Pin.output light BACKLIGHT\n",
+	    "refused requested_end_refused\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: light = \"BACKLIGHT\": the board does "
+	    "not take the end of this line, which says what becomes of it once the "
+	    "program is over. The board's page says which end to write.\n" NOT_UNTIL));
+	/* A select on a pad that is an output of another end alone. */
+	SMLM_CHECK(unit, refusal("need 3 Spi.device bus SPI mode=0 rate=1000000 "
+	    "select=SCREEN_DC\n", "refused requested_pad_end_refused\nneed 00000000\n",
+	    "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: bus = \"SPI\": SCREEN_DC cannot be its "
+	    "select: the board does not hold that pin high between two exchanges. "
+	    "Take another pin.\n" NOT_UNTIL));
+	/* A pad that is a part's select, as an output. */
+	SMLM_CHECK(unit, refusal("need 3 Pin.output cs SCREEN_CS\n",
+	    "refused unit_check_refused\nneed 00000000\n", "0.1"));
+	SMLM_CHECK(unit, says("blink.toml:3: cs = \"SCREEN_CS\": this pin selects a "
+	    "part on the board's SPI bus, and the part's own line names it: { at = "
+	    "\"SPI\", select = \"SCREEN_CS\" }.\n" NOT_UNTIL));
 	SMLM_CHECK(unit, refusal("need 3 Pulse.line sonar PULSES line=P1.11 "
 	    "trigger=P2.0\n", "refused unit_check_refused\nneed 00000000\n",
 	    "0.1"));
@@ -467,7 +487,8 @@ test_refused_device_memory(smlm_unit_t *unit)
 	SMLM_CHECK(unit, refusal(PLACES, "refused requested_end_refused\n"
 	    "need 00000000\ntakes 0003a980\n", "0.1"));
 	SMLM_CHECK(unit, says("blink.toml:2: led = \"D7\": the board does not "
-	    "admit what the line asks for (requested_end_refused).\n" NOT_UNTIL));
+	    "take the end of this line, which says what becomes of it once the "
+	    "program is over. The board's page says which end to write.\n" NOT_UNTIL));
 
 	/* No project file, so no line of the device: what is known of the program. */
 	SMLM_CHECK(unit, refusal(NULL, "refused memory\nneed 00000000\n"

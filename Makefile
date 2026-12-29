@@ -562,6 +562,11 @@ APP_IMAGES = $(abspath $(BUILD))/app-images/app_images.c
 READY_PROGRAMS = lamp spin fault crowd rainbow racing numbers words nine event button talk
 READY_APPS = runtime/test/device_apps/ready
 
+# A seeded fault of the T-Deck's selects, and the check of its screen's test that finds it.
+tdeck_screen_seed = '$(BUILD)/runtime/plain/zephyr_tdeck_screen_seed_select_$(1)' \
+	'$(dir $(APP_IMAGES))tdeck/picture.img' '$(dir $(APP_IMAGES))tdeck/driven.img' 2>&1 | \
+	grep '$(2)'
+
 app-images: image-tools
 	$(RUBY) runtime/ports/arm-m/app_images.rb \
 	    --smlmc '$(abspath $(BUILD))/bin/smlmc' \
@@ -630,6 +635,17 @@ app-images: image-tools
 	'$(BUILD)/runtime/plain/zephyr_tdeck_keyboard' '$(dir $(APP_IMAGES))tdeck/keys.img' \
 	    '$(dir $(APP_IMAGES))tdeck/keyboard.img' '$(dir $(APP_IMAGES))tdeck/update.img' \
 	    '$(dir $(APP_IMAGES))tdeck/microphones.img'
+	set -e; for program in picture driven; do \
+	    '$(abspath $(BUILD))/bin/smlmc' build "runtime/test/device_apps/tdeck/$$program.toml" \
+	    "runtime/test/device_apps/tdeck/$$program.sml" '$(dir $(APP_IMAGES))tdeck/'"$$program.img"; done
+	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_tdeck_screen \
+	    zephyr_tdeck_screen_seed_select_left zephyr_tdeck_screen_seed_select_pulled \
+	    zephyr_tdeck_screen_seed_select_driven
+	'$(BUILD)/runtime/plain/zephyr_tdeck_screen' '$(dir $(APP_IMAGES))tdeck/picture.img' \
+	    '$(dir $(APP_IMAGES))tdeck/driven.img'
+	$(call tdeck_screen_seed,left,taken before every select is high)
+	$(call tdeck_screen_seed,pulled,the radio is held off)
+	$(call tdeck_screen_seed,driven,!= SMLM_OK)
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target zephyr_dongle zephyr_microbit zephyr_ready \
 	    zephyr_ready_nrf54l15 zephyr_ready_microbit \
 	    zephyr_ready_seed_not_installed zephyr_ready_seed_no_word zephyr_ready_seed_no_repeat \

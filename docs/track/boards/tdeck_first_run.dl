@@ -89,7 +89,12 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     whether they drive both levels;
     battery: the reading against a meter at the supply behind the switch, on the cell alone
     and with a cable;
-    backlight: that the screen stays dark with pad 42 held low;
+    backlight: that the screen stays dark with pad 42 held low, and what the board draws from
+    the USB port with the light on;
+    screen: runtime/test/device_apps/tdeck/picture, by eye: red at the left top, green at the
+    right top, blue at the left bottom, white at the right bottom, each with its name, and a
+    line in each font. The colors as their opposites: inverted of Screen.tdeck; red and blue
+    exchanged: blueFirst; on its head: turn; shifted or torn: left, top or the clock;
     current: the parts' current with the supply on.
 
     A firmware of the T-Deck on a Pro drives pads that are wired otherwise. Nothing checks it:

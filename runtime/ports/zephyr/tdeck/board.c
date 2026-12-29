@@ -18,13 +18,19 @@
  * address alone, and neither the touch panel's nor the microphones'.  The clock is the
  * slow one, at which the keyboard's own firmware sets up its side.
  *
- * One unit has the pads that are the firmware's: those that its start drives, and the USB
- * port's.  No entry can take one of them, since the parts' supply and the levels at which
- * two parts keep off the bus are no program's to change.
+ * SPI is the bus of the screen, the radio and the card.  SCREEN_CS is the screen's select, and
+ * a part's select is all that it can be: a program that held it as an output could keep the
+ * screen listening while another part is spoken to.  SCREEN_DC is the screen's data or
+ * command line, which holds its level behind a program for the exchange that is still on the
+ * wire, and BACKLIGHT its light, which goes dark behind one.
+ *
+ * One unit has the pads that are the firmware's: the parts' supply, the card's select and
+ * the USB port's.  No entry can take one of them.
  *
  * SMLM_TDECK_SEED_POWER has an output POWER on the supply's pad,
  * SMLM_TDECK_SEED_PRESS_DRIVEN one on that of the ball's button, SMLM_TDECK_SEED_RANGE
- * admits every address on the bus, and SMLM_TDECK_SEED_ROOM is board.h's.
+ * admits every address on the I2C bus, SMLM_TDECK_SEED_SELECT_DRIVEN admits the screen's
+ * select as an output, and SMLM_TDECK_SEED_ROOM is board.h's.
  */
 
 #include "board.h"
@@ -32,6 +38,7 @@
 #include "input.h"
 #include "pins.h"
 #include "smlm_zephyr.h"
+#include "spi_bus.h"
 
 #define	SENSORS(ROW)	\
 	ROW(BALL_UP, "TRACKBALL_UP", SMLM_TDECK_BALL_UP)	\
@@ -65,9 +72,30 @@ static const smlm_range_t pull_up_or_none[SMLM_KINDS_PARAMETERS_Pin_input] = {
 	SMLM_INPUT_ENTRY_OF(SMLM_INPUT_UNIT_##id, printed, pin,		\
 	    smlm_input_pull_up, &smlm_input_ready[pin])
 
+/* The one end that the screen's data or command line has, and its light's. */
+static const uint8_t command_end[] = { SMLM_KINDS_END_Pin_output_hold };
+static const uint8_t light_end[] = { SMLM_KINDS_END_Pin_output_low };
+
+/*
+ * The check of the select's unit refuses every program that asks for the pad itself, which
+ * would have it as an output, whatever end its line states.  A line of a part that names the
+ * pad as its select is no binding at this unit, so the check is not asked then.
+ */
+enum { SELECT_IS_NO_OUTPUT = 1 };
+static uint32_t
+refuse_output(const smlm_unit_bindings_t *bindings, uint32_t *index)
+{
+	(void)bindings;
+	(void)index;
+#ifndef SMLM_TDECK_SEED_SELECT_DRIVEN
+	return (SELECT_IS_NO_OUTPUT);
+#else
+	return (0);
+#endif
+}
+
 static const uint16_t firmware_pads[] = {
-	SMLM_TDECK_SUPPLY, SMLM_TDECK_SCREEN_SELECT, SMLM_TDECK_CARD_SELECT,
-	SMLM_TDECK_BACKLIGHT, SMLM_TDECK_USB_MINUS, SMLM_TDECK_USB_PLUS,
+	SMLM_TDECK_SUPPLY, SMLM_TDECK_CARD_SELECT, SMLM_TDECK_USB_MINUS, SMLM_TDECK_USB_PLUS,
 };
 
 /*
@@ -96,6 +124,10 @@ enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
 	INTERNAL_BUS(SMLM_ZEPHYR_I2C_NUMBER, ADMITTED)
+	SMLM_PIN_UNIT_SCREEN_CS,
+	SMLM_PIN_UNIT_SCREEN_DC,
+	SMLM_PIN_UNIT_BACKLIGHT,
+	SPI_BUS,
 	FIRMWARE
 };
 
@@ -104,12 +136,24 @@ static const smlm_device_t	devices[] = {
 	SENSORS(SENSOR_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
 	INTERNAL_BUS(SMLM_ZEPHYR_I2C_ENTRY, ADMITTED)
+	SMLM_PIN_ENTRY(SCREEN_CS, "SCREEN_CS", SMLM_TDECK_SCREEN_SELECT)
+	SMLM_PIN_ENTRY_ENDING(SMLM_PIN_UNIT_SCREEN_DC, "SCREEN_DC", SMLM_TDECK_SCREEN_COMMAND,
+	    command_end, 1)
+	SMLM_PIN_ENTRY_ENDING(SMLM_PIN_UNIT_BACKLIGHT, "BACKLIGHT", SMLM_TDECK_BACKLIGHT,
+	    light_end, 1)
+	SMLM_ZEPHYR_SPI_ENTRY(SPI_BUS)
 };
 
 static const smlm_unit_t	units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
 	INTERNAL_BUS(SMLM_ZEPHYR_I2C_UNIT, ADMITTED)
+	[SMLM_PIN_UNIT_SCREEN_CS] = {
+	    .pins = (const uint16_t[]){ SMLM_TDECK_SCREEN_SELECT }, .pin_count = 1,
+	    .check = refuse_output },
+	SMLM_PIN_UNIT(SCREEN_DC, "SCREEN_DC", SMLM_TDECK_SCREEN_COMMAND)
+	SMLM_PIN_UNIT(BACKLIGHT, "BACKLIGHT", SMLM_TDECK_BACKLIGHT)
+	[SPI_BUS] = SMLM_ZEPHYR_SPI_UNIT,
 	[FIRMWARE] = { .pins = firmware_pads,
 	    .pin_count = SMLM_PIN_COUNT(firmware_pads), .firmware = 1 },
 };

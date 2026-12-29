@@ -7,11 +7,13 @@
 /*
  * What the T-Deck's parts need before anything else of the firmware's touches them.  Two
  * rules make the order.  No pad is driven high toward a part that has no supply, which
- * would feed the part through its input.  And no pad of the two buses is configured here:
- * the engine configures them for a program's devices, once this has returned.
+ * would feed the part through its input.  And of the two buses only the selects are
+ * configured here: the engine configures the lines for a program's devices, once this has
+ * returned.
  *
- * SMLM_TDECK_SEED_SELECT_FIRST drives the card's select before the supply is on, and
- * SMLM_TDECK_SEED_SELECT_LEFT leaves it as the reset does.
+ * SMLM_TDECK_SEED_SELECT_FIRST drives the card's select before the supply is on,
+ * SMLM_TDECK_SEED_SELECT_LEFT leaves it as the reset does, and
+ * SMLM_TDECK_SEED_SELECT_PULLED only pulls the radio's up.
  */
 
 #include "board.h"
@@ -29,9 +31,9 @@ settle(void)
 }
 
 /*
- * The light's pad is low before its driver has supply, so the screen never lights up.  The
- * radio's select is only pulled: the bus's driver takes that pad, and until then no
- * clock moves on the bus.
+ * The light's pad is low before its driver has supply, so the screen never lights up.  Every
+ * select is driven high and stays so but in an exchange of its own part: a part that no
+ * program names has nothing else to keep it off the bus.
  */
 void
 smlm_zephyr_start_parts(void)
@@ -46,5 +48,9 @@ smlm_zephyr_start_parts(void)
 #ifndef SMLM_TDECK_SEED_SELECT_LEFT
 	smlm_zephyr_pin_drive(SMLM_TDECK_CARD_SELECT, true);
 #endif
+#ifndef SMLM_TDECK_SEED_SELECT_PULLED
+	smlm_zephyr_pin_drive(SMLM_TDECK_RADIO_SELECT, true);
+#else
 	smlm_zephyr_pin_claim(SMLM_TDECK_RADIO_SELECT, true, false);
+#endif
 }

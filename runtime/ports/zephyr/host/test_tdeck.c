@@ -128,8 +128,8 @@ test_start(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, board.strange, 0);
 	SMLM_CHECK(unit, board.dark);
 	for (uint32_t pin = 0; pin < PADS; pin++) {
-		const pad_t want = pin == SUPPLY || pin == SCREEN || pin == CARD ?
-		    HIGH : pin == LIGHT ? LOW : pin == RADIO ? PULLED_UP : UNTOUCHED;
+		const pad_t want = pin == SUPPLY || pin == SCREEN || pin == CARD ||
+		    pin == RADIO ? HIGH : pin == LIGHT ? LOW : UNTOUCHED;
 
 		SMLM_CHECK_EQ(unit, board.pads[pin], want);
 	}
@@ -139,7 +139,7 @@ test_start(smlm_unit_t *unit)
 static void
 test_table(smlm_unit_t *unit)
 {
-	static const uint16_t own[] = { SUPPLY, SCREEN, CARD, LIGHT, 19, 20 };
+	static const uint16_t own[] = { SUPPLY, CARD, 19, 20 };
 	alignas(16) static uint8_t arena_bytes[128 * 1024];
 	const smlm_arena_t arena = { .base = arena_bytes,
 	    .bytes = sizeof(arena_bytes), .memory_class = SMLM_MEMORY_NORMAL };
@@ -206,6 +206,32 @@ test_trackball(smlm_unit_t *unit)
 }
 
 /*
+ * The screen's two outputs have one end each, by which no command line changes under an
+ * exchange that is still on the wire, and no light stays on behind a program.
+ */
+static void
+test_screen(smlm_unit_t *unit)
+{
+	static const struct {
+		const char	*name;
+		uint32_t	 pad, end;
+	} outputs[] = { { "SCREEN_DC", 11, SMLM_KINDS_END_Pin_output_hold },
+		{ "BACKLIGHT", LIGHT, SMLM_KINDS_END_Pin_output_low } };
+
+	for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); i++) {
+		const smlm_device_t *entry = NULL;
+
+		for (uint32_t j = 0; j < smlm_board.device_count; j++)
+			if (strcmp(smlm_board.devices[j].name, outputs[i].name) == 0)
+				entry = &smlm_board.devices[j];
+		SMLM_CHECK(unit, entry != NULL);
+		SMLM_CHECK_EQ(unit, smlm_board.units[entry->unit].pins[0], outputs[i].pad);
+		SMLM_CHECK_EQ(unit, entry->end_count, 1);
+		SMLM_CHECK_EQ(unit, entry->ends[0], outputs[i].end);
+	}
+}
+
+/*
  * One entry is the bus inside the board, for the keyboard alone and at the slow clock,
  * with a room that is below the frame that would open an update of the keyboard's firmware
  * even behind all that its controller's memory holds.
@@ -234,6 +260,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_start),
 	SMLM_UNIT_CASE(test_table),
 	SMLM_UNIT_CASE(test_trackball),
+	SMLM_UNIT_CASE(test_screen),
 	SMLM_UNIT_CASE(test_internal),
 };
 

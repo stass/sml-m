@@ -47,7 +47,7 @@ M0 in progress (repo + skeletons). Today:
   1,300, another step 35.
 * Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `st7789` (a glass =
   data; `turn` -> the chip's order). A text in two colors = `Inked`, made by `colors`, which goes through a picture once;
-  a plain text keeps `Cells` and its path. Runners' ST7789 = `runner_color_screen.{h,c}`, an SPI part whose select is
+  a plain text keeps `Cells` and its path. ST7789 = `st7789_model.{h,c}` (the chip's memory + commands); the runners' = `runner_color_screen.{h,c}` over it, an SPI part whose select is
   `SCREEN_CS` + the output `SCREEN_DC` as its line; what is seen = command 0xF1 + column + row, fates 0xF0, a power cut
   0xF2; room 256; dark for good or until a reset by what its header lists. Tests: `device_apps/library_color_screen.sml`
   (dots, turns), `_wires.sml` (cuts, failures, another part's turns), seeds, windows + waits = `colors_are_shown`,
@@ -5116,6 +5116,9 @@ Run from repo root.
   w/ a played keyboard (rounds of its scan, one key held): `zephyr_tdeck_keyboard`, images `test/device_apps/tdeck/` +
   `examples/keyboard`, run by `make app-images`; library `keyboard` over the runners' part (its register 0 = the key) =
   `device_apps/library_keyboard.sml`, seeds in `libraries.rb`, cost in `app_differential.ml`; page `docs/language/keyboard.md`.
+  Screen = `SCREEN_CS` (a part's select alone: its unit's check refuses any binding of its own), `SCREEN_DC`,
+  `BACKLIGHT`, each with its one `end`; `picture` over start + table + SPI model + `st7789_model`, every select read
+  at each byte = `host/test_tdeck_screen.c` + seeds, run there too; a third argument writes what is seen as a PPM.
   Trackball = 5 inputs over the port's `pins.c` + `glue/pins.c`;
   `examples/trackball` over the table + a hand on the ball = `host/test_trackball.c`, run by `make app-images`;
   its image binds the inputs in the emulator (`tdeck_trackball`). `make zephyr-tdeck` = `zephyr-esp32s3/tdeck` + `tdeck_emulated` (console on
@@ -5128,8 +5131,8 @@ Run from repo root.
   `examples/Keyboard_ESP32C3`). Traps: BOOT = trackball press; pad 10 is one input of the parts' supply
   switch, net `TP_EN` another (supply can be up before firmware); pad 46 (keyboard line, 4.7k to the
   parts' supply) read high at RST or switch-on = no USB loader, the lines' reset does not read it; no
-  select of the SPI bus has a resistor: start drives 12 + 39 high, only the radio (9) has an entry; card
-  socket empty; I2C room must stay < 41 bytes (keyboard's update frame); `lora` listens, never sends;
+  select of the SPI bus has a resistor: start drives 9, 12 + 39 high, whoever is bound; pad 42 takes pulses as
+  steps of the light, so no PWM there; card socket empty; I2C room must stay < 41 bytes (keyboard's update frame); `lora` listens, never sends;
   first day reads + copies the flash before any write; a Pro is another board.
 * ESP32-S3 (no board): `make fetch-esp32s3 BUILD=DIR` once (Zephyr v4.5.1 +
   `hal_espressif`, Espressif's GCC, clang, QEMU, esptool; 0.75 GB to download, 4 GB
