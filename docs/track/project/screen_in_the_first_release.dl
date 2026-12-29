@@ -3,7 +3,7 @@ item(id: :screen_in_the_first_release, title: "Whether the library screen is in 
     Design 44, "Stages"; plan block L2. The libraries of 0.1 are the owner's answer of 26 December
     2026 (library_scope_of_first_release), with oled added by plan row L1.12.
     A: the first version of screen (pictures, four fonts, the SSD1306 on I2C; plan rows L2.1 to
-    L2.3) is in 0.1 in oled's place, and the color family (L2.4, L2.5) runs beside 0.1, as the
+    L2.3) is in 0.1 in oled's place, and the color family (L2.4a to L2.5) runs beside 0.1, as the
     T-Deck and SPI do.
     B: all of it beside 0.1, and 0.1 keeps oled.
     C: all of it in 0.1, which then waits for SPI on a board and for a color screen.
