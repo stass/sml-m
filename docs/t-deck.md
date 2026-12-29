@@ -21,7 +21,7 @@ screen are not offered to programs yet. The screen stays dark; that is no fault.
 
 ```toml
 [devices]
-keys = { at = "INSIDE", address = 0x55 }
+keys = { at = "INTERNAL", address = 0x55 }
 ```
 
 A program writes the byte 4 to it once, for characters, and then reads one byte at a time with

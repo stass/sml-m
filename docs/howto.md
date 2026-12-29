@@ -5093,7 +5093,7 @@ Run from repo root.
   written by `link_check.cmake`), each brought up to date first; a port not configured there is named so.
 * T-Deck (first ESP32-S3 board; design 41; user page `docs/t-deck.md`): own Zephyr board `zephyr/boards/tdeck/`
   (Zephyr's `t_deck` drives pads by its drivers before our start), `zephyr/tdeck/{board.h,board.c,start.c}` =
-  pads, table (firmware's pads = one `.firmware` unit; `INSIDE` = the keyboard's I2C bus), start
+  pads, table (firmware's pads = one `.firmware` unit; `INTERNAL` = the keyboard's I2C bus), start
   `smlm_zephyr_start_parts` (called by `rom_ready.c`; test + seeds `zephyr_tdeck*`). Programs over the keyboard's bus
   w/ a played keyboard: `zephyr_tdeck_keyboard`, images `test/device_apps/tdeck/`, run by `make app-images`.
   Trackball = 5 inputs over the port's `pins.c` + `glue/pins.c`;

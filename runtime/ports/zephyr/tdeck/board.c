@@ -14,7 +14,7 @@
  * alone.  The pad chooses the chip's loader at a reset as well, and no name of the table
  * makes it an output.
  *
- * INSIDE is the I2C bus inside the board, which no contact has: it admits the keyboard's
+ * INTERNAL is the I2C bus inside the board, which no contact has: it admits the keyboard's
  * address alone, and neither the touch panel's nor the microphones'.  The clock is the
  * slow one, at which the keyboard's own firmware sets up its side.
  *
@@ -88,14 +88,14 @@ static_assert(SMLM_ZEPHYR_I2C_ROOM + KEYBOARD_MEMORY < KEYBOARD_UPDATE_BYTES,
 	SMLM_KINDS_GREATEST_I2c_device_address
 #endif
 
-#define	INSIDE_BUS(EXPAND, ...)	EXPAND(INSIDE, "INSIDE", 0,		\
-	SMLM_TDECK_INSIDE_DATA, SMLM_TDECK_INSIDE_CLOCK, __VA_ARGS__,	\
+#define	INTERNAL_BUS(EXPAND, ...)	EXPAND(INTERNAL, "INTERNAL", 0,		\
+	SMLM_TDECK_INTERNAL_DATA, SMLM_TDECK_INTERNAL_CLOCK, __VA_ARGS__,	\
 	smlm_i2c_slow_alone)
 
 enum {
 	OUTPUTS(SMLM_PIN_NUMBER)
 	INPUTS(SMLM_INPUT_NUMBER)
-	INSIDE_BUS(SMLM_ZEPHYR_I2C_NUMBER, ADMITTED)
+	INTERNAL_BUS(SMLM_ZEPHYR_I2C_NUMBER, ADMITTED)
 	FIRMWARE
 };
 
@@ -103,13 +103,13 @@ static const smlm_device_t	devices[] = {
 	OUTPUTS(SMLM_PIN_ENTRY)
 	SENSORS(SENSOR_ENTRY)
 	BUTTONS(BUTTON_ENTRY)
-	INSIDE_BUS(SMLM_ZEPHYR_I2C_ENTRY, ADMITTED)
+	INTERNAL_BUS(SMLM_ZEPHYR_I2C_ENTRY, ADMITTED)
 };
 
 static const smlm_unit_t	units[] = {
 	OUTPUTS(SMLM_PIN_UNIT)
 	INPUTS(SMLM_INPUT_UNIT)
-	INSIDE_BUS(SMLM_ZEPHYR_I2C_UNIT, ADMITTED)
+	INTERNAL_BUS(SMLM_ZEPHYR_I2C_UNIT, ADMITTED)
 	[FIRMWARE] = { .pins = firmware_pads,
 	    .pin_count = SMLM_PIN_COUNT(firmware_pads), .firmware = 1 },
 };

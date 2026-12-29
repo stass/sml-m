@@ -5,7 +5,8 @@ item(id: :microbit_sensor_bus_name, title: "The name of the I2C bus inside the m
     the owner answers. A project file reads sensor = { at = "SENSORS", address = 0x19 }.
     For SENSORS: it says what is there, whatever sensor a revision has. Others: MOTION, which is
     wrong for the compass on the same bus; I2C_INT, the schematic's word, which reads as an
-    interrupt; INSIDE, which says where and not what.
+    interrupt; INTERNAL, the name of the T-Deck's bus by the
+    owner's answer of 28 December 2026, which says where and not what.
     A change is one word in runtime/ports/zephyr/microbit/board.c, its test, the example's project
     file, docs/microbit.md, docs/language/i2c.md and design 36.
   """).

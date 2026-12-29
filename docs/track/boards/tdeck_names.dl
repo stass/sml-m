@@ -1,5 +1,4 @@
 item(id: :tdeck_names, title: "The names of the T-Deck's entries in a project file", severity: :medium) {
-  tag(name: :question).
   tag(name: :portability).
   body(text: """
     The T-Deck prints no name at a pad: its parts are inside the board, and the maker's table
@@ -24,5 +23,5 @@ item(id: :tdeck_names, title: "The names of the T-Deck's entries in a project fi
     A change is one word in the board's table, its test, the examples' project files, the
     board's page and design 41.
   """).
-  asks(question: "May the T-Deck's parts have these names in a project file: TRACKBALL_UP, TRACKBALL_DOWN, TRACKBALL_LEFT, TRACKBALL_RIGHT, TRACKBALL_PRESS; BATTERY; INSIDE for the I2C bus inside the board, where the keyboard is; and RADIO_CS, RADIO_BUSY, RADIO_DIO1, RADIO_RESET for the radio's lines? Recommended: yes.").
+  closed(as: :done, note: "The owner took the names on 28 December 2026, but for the bus inside the board, which is INTERNAL and not INSIDE (design section 20, Decisions recorded).").
 }

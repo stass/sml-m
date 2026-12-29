@@ -81,14 +81,14 @@ The chip reads four pads at a reset of the whole chip, and at no other: when pow
 
 ## The pads
 
-Every pad of the module that the board uses [H96, the schematic; `examples/UnitTest/utilities.h`]. The names of the entries are this section's proposal and wait for the owner (tracker `tdeck_names`).
+Every pad of the module that the board uses [H96, the schematic; `examples/UnitTest/utilities.h`].
 
 | Pad | The board's part | As the table offers it |
 |---|---|---|
 | 0 | The trackball's press, low when pressed; BOOT | `TRACKBALL_PRESS`, an input with the pull `up` alone |
 | 3, 15, 1, 2 | The trackball's sensors for up, down, left and right | `TRACKBALL_UP`, `TRACKBALL_DOWN`, `TRACKBALL_LEFT`, `TRACKBALL_RIGHT`, inputs |
 | 4 | Half of the board's supply behind the switch | `BATTERY`, an analog input |
-| 18, 8 | The I2C bus inside the board, data and clock | `INSIDE`, a bus that admits the keyboard's address alone |
+| 18, 8 | The I2C bus inside the board, data and clock | `INTERNAL`, a bus that admits the keyboard's address alone |
 | 41, 38, 40 | The SPI bus: data out, data in, clock | `SPI` |
 | 9 | The radio's select | `RADIO_CS`, an output that admits the end `high` |
 | 13, 45, 17 | The radio's busy line, its interrupt line and its reset | `RADIO_BUSY` and `RADIO_DIO1`, inputs with the pull `none`; `RADIO_RESET`, an output |
@@ -106,7 +106,7 @@ Every pad of the module that the board uses [H96, the schematic; `examples/UnitT
 
 ## The I2C bus
 
-The bus joins three parts of the board and reaches no contact, so it has a name of the board's own and admits only the addresses that a program may ask (section 13, "The board's side"): `INSIDE`, and 0x55. A program that names `I2C`, for a part that a person wires, is refused as on any board without such a bus, which is right: nothing can be wired to this one.
+The bus joins three parts of the board and reaches no contact, so it has a name of the board's own and admits only the addresses that a program may ask (section 13, "The board's side"): `INTERNAL`, and 0x55. A program that names `I2C`, for a part that a person wires, is refused as on any board without such a bus, which is right: nothing can be wired to this one.
 
 The keyboard and the microphones' converter lie behind two transistors that join them to the chip's side of the bus only while the parts have supply. The chip's side has one resistor of 4.7 kilohms at each line and the parts' side two, some 2.35 kilohms together where both are fitted [H96, the schematic]. The controller is this chip's, with section 33's driver, and the bus runs at 100 kHz, the rate that the keyboard's firmware states for its side [H96, `Keyboard_ESP32C3.ino:297`].
 
@@ -187,7 +187,7 @@ The names are this section's proposal, and each library's row settles its signat
 libraries = ["keyboard"]
 
 [devices]
-keys = { at = "INSIDE", address = 0x55 }
+keys = { at = "INTERNAL", address = 0x55 }
 ```
 
 ```sml
@@ -277,7 +277,7 @@ The board's page gives the file's name as above, since the command line of the m
 | No program orders the parts' supply, and no bus is configured before the parts have supply | No entry has pad 10; the engine, which configures devices, exists only after the start has returned | An entry for the pad; a start that drives a part before its supply | The table's test: no entry on pads 10, 12, 39 and 42. On a host, the start over recorded pads, held to its two rules. Seeds: an entry `POWER` on pad 10; the card's select driven before pad 10 |
 | At every edge of the SPI clock each of the three selects is driven: the radio's by the bus's driver, the other two high by the firmware | One entry admits a select, so only the radio's exchanges move the clock (section 38); the start drives the other two | A second entry that admits a select; a start that leaves a select as an input | The table's test: `RADIO_CS` alone admits the end `high`. Section 38's cases over this table, with the two selects read at every edge. Seed: the card's select left as an input |
 | No call of `Lora` makes the radio send | The library has no such function and gives no such command | A command to send in the library | Over a scripted radio, every command that the library gives, in `start`, in `read` and in each failure, is of a list that holds no command to send. Seed: such a command in `start`'s sequence |
-| No program opens an update of the keyboard's firmware | The frame that opens one is 41 bytes in one write, and an exchange on `INSIDE` has room for fewer, even behind the 32 bytes that the keyboard may still hold | A larger room in the entry | A check at the build that the entry's room and 32 are below 41 together. A program that writes 41 bytes to 0x55 finds the room full in its callback, and one that asks for 41 gets `TooLarge`; the scripted keyboard sees neither. Seed: the room raised to 64, which does not build |
+| No program opens an update of the keyboard's firmware | The frame that opens one is 41 bytes in one write, and an exchange on `INTERNAL` has room for fewer, even behind the 32 bytes that the keyboard may still hold | A larger room in the entry | A check at the build that the entry's room and 32 are below 41 together. A program that writes 41 bytes to 0x55 finds the room full in its callback, and one that asks for 41 gets `TooLarge`; the scripted keyboard sees neither. Seed: the room raised to 64, which does not build |
 | A program reaches the keyboard on the bus inside the board, and no other part there | The entry admits 0x55 alone, and the loader judges it | A wider range in the table | The table's test, and a load that asks for 0x40, refused. Seed: the range widened |
 
 ## Concurrency and failure
@@ -333,7 +333,6 @@ Each passing case is paired with a seeded fault that proves the code under test 
 
 ## Risks and open questions
 
-- **The owner's:** *the names* of this board's entries (tracker `tdeck_names`). Recommended: those of "The pads".
 - **The loader may not be reached by hand without a wire at pad 46.** Then the first day stops before anything is written, and whether the board is opened is the owner's.
 - **The radio does not send** until its profile has evidence (tracker `lora_send_us915`), and a test on the air needs a second board, which is not at hand.
 - **The parts' data sheets are unread** but for the chip's and its module's: the radio's commands, the time that its busy line may last and its module's oscillator and antenna switch are taken from a published library and the maker's use of it (tracker `tdeck_parts_unread`). The library `lora` is written only against the radio's data sheet.

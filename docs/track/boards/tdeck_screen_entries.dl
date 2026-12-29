@@ -11,7 +11,7 @@ item(id: :tdeck_screen_entries, title: "The names of the T-Deck's entries for it
     A project file then reads lcd = { at = "SPI", select = "SCREEN_CS", rate = 40000000 },
     command = { at = "SCREEN_DC", end = "hold" } and light = { at = "BACKLIGHT", end = "low" }.
     Others: LCD_CS and LCD_DC; SCREEN_COMMAND for the line, which is longer and is no word of
-    the chip's sheet (D/CX there). The names of the board's other entries wait in tdeck_names.
+    the chip's sheet (D/CX there). The board's other entries are named in tdeck_names.
     Recommended: these three.
   """).
   closed(as: :done, note: "The owner took the recommendation on 28 December 2026 (design section 20, Decisions recorded): SCREEN_CS, SCREEN_DC and BACKLIGHT.").

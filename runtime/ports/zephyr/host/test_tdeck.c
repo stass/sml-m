@@ -211,14 +211,14 @@ test_trackball(smlm_unit_t *unit)
  * even behind all that its controller's memory holds.
  */
 static void
-test_inside(smlm_unit_t *unit)
+test_internal(smlm_unit_t *unit)
 {
 	enum { DATA = 18, CLOCK = 8, KEYBOARD = 0x55, MEMORY = 32,
 	    UPDATE_BYTES = 41 };
 	const smlm_device_t *bus = NULL;
 
 	for (uint32_t i = 0; i < smlm_board.device_count; i++)
-		if (strcmp(smlm_board.devices[i].name, "INSIDE") == 0)
+		if (strcmp(smlm_board.devices[i].name, "INTERNAL") == 0)
 			bus = &smlm_board.devices[i];
 	SMLM_CHECK(unit, bus != NULL);
 	SMLM_CHECK_EQ(unit, smlm_board.units[bus->unit].pins[0], DATA);
@@ -234,7 +234,7 @@ static const smlm_unit_case_t cases[] = {
 	SMLM_UNIT_CASE(test_start),
 	SMLM_UNIT_CASE(test_table),
 	SMLM_UNIT_CASE(test_trackball),
-	SMLM_UNIT_CASE(test_inside),
+	SMLM_UNIT_CASE(test_internal),
 };
 
 int

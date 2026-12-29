@@ -38,8 +38,8 @@ enum {
 	/* Low has the screen dark. */
 	SMLM_TDECK_BACKLIGHT = 42,
 	/* The I2C bus inside the board. */
-	SMLM_TDECK_INSIDE_DATA = 18,
-	SMLM_TDECK_INSIDE_CLOCK = 8,
+	SMLM_TDECK_INTERNAL_DATA = 18,
+	SMLM_TDECK_INTERNAL_CLOCK = 8,
 	/* The chip's own USB port. */
 	SMLM_TDECK_USB_MINUS = 19,
 	SMLM_TDECK_USB_PLUS = 20,

@@ -5,7 +5,7 @@
  */
 
 /*
- * Programs on the T-Deck's bus INSIDE, from their images to the chip's I2C controller, over
+ * Programs on the T-Deck's bus INTERNAL, from their images to the chip's I2C controller, over
  * a model of that and a keyboard that this test plays:
  *
  *     test_tdeck_keyboard KEYS UPDATE MICROPHONES

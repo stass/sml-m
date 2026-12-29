@@ -85,7 +85,7 @@ endforeach()
 # every address.
 foreach(seed_case IN ITEMS "" "_seed_select_first|test_start"
     "_seed_select_left|test_start" "_seed_power|test_table"
-    "_seed_press_driven|test_trackball" "_seed_range|test_inside")
+    "_seed_press_driven|test_trackball" "_seed_range|test_internal")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(POP_FRONT seed_case seed)
 	set(name zephyr_tdeck${seed})
