@@ -29,6 +29,12 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     board's switch does. The first start after a loader entered by hand needed one of them, or
     esptool's --after watchdog-reset (esp32_s3_start_after_a_loader_by_hand).
 
+    The watchdog's three cases passed the same day: with the processor busy, with interrupts
+    masked and with the processor halted, the chip came back by itself, reported failed,
+    started no program and took the next load, and esptool wrote into each with no hand. The
+    good file then counted past 130 without a new start (records:measurements/2026-12-28-first-runs-on-a-t-deck.md@538731d). The
+    time from a hang to its reset was not taken.
+
     The first part reads and writes nothing (plan E1.9a):
     model: which T-Deck it is, by the eye. The plain board and the Plus take design 41's
     firmware, a Pro takes none of it, and nothing over USB tells them apart;
