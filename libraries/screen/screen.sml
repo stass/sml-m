@@ -594,13 +594,15 @@ end = struct
   fun saysLit (reply : local bytes) = case reply of <<status:u8>> => U8.andb (status, 0wx40) = 0w0 | _ => false
   fun isLitUp part = exchange (part, 1, fn room => Buffer.buildInto (room, <<commands:u8>>), saysLit)
 
-  (* Every setting that an earlier program can have changed.  A screen may still wait for
-     the values of a command that was cut off, six at the most, and takes for them what
-     comes first: here a command that does nothing. *)
-  val settings =
+  (* A screen may still wait for the values of a command that was cut off, six at the most,
+     and takes for them what comes first: here commands that do nothing. *)
+  val nothing =
     Bytes.buildHeap <<
-      0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8,
-      0xAE:u8,              (* dark, until its memory is black *)
+      0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8, 0xE3:u8>>
+
+  (* Every setting that an earlier program can have changed, or a loss of power. *)
+  val howShown =
+    Bytes.buildHeap <<
       0xD5:u8, 0x80:u8,     (* the clock *)
       0xA8:u8, 0x3F:u8,     (* 64 rows *)
       0xD3:u8, 0x00:u8,     (* the first of them at the top *)
@@ -612,9 +614,15 @@ end = struct
       0x81:u8, 0xCF:u8,     (* the brightness *)
       0xD9:u8, 0xF1:u8,     (* the times and the level at which a dot is lit *)
       0xDB:u8, 0x20:u8,
-      0xA4:u8, 0xA6:u8,     (* the memory is shown, and a 1 is a lit dot *)
-      0x2E:u8>>             (* and does not move *)
-  val lit = Bytes.buildHeap <<0wxAF:u8>>
+      0xA4:u8, 0xA6:u8>>    (* the memory is shown, and a 1 is a lit dot *)
+
+  (* Dark, until the memory is black, and a picture that does not move. *)
+  val settings = Bytes.buildHeap <<nothing:bytes, 0xAE:u8, howShown:bytes, 0x2E:u8>>
+
+  (* The settings go out once more with the word that lights the screen: one that lost its
+     power behind the first time would else be lit without them, and say no more than that
+     it is lit. *)
+  val lit = Bytes.buildHeap <<howShown:bytes, 0xAF:u8>>
 
   (* Draws so many columns of a picture from left and so many rows of eight from top on,
      to the glass from x and the row of eight y on. *)

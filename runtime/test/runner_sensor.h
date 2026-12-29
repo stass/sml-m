@@ -51,6 +51,7 @@ enum {
 	FATE_LATE,		/* a reply that some looks do not find yet */
 	FATE_STUCK,		/* a timeout, and the bus of no use from then on */
 	FATE_ONES,		/* a reply of ones, as of a part that gives none */
+	FATE_POWER_CUT,		/* whole, and then the part loses its power and has it back */
 	FATE_WHOLES = 0x80	/* with a count in the low bits, so many whole ones */
 };
 

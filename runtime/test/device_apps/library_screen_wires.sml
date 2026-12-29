@@ -26,7 +26,7 @@ fun sees (part, page, column, right : bytes) =
 
 (* So many of the next exchanges succeed, and the one behind them has this fate: 1 not
    acknowledged, 2 a timeout, 3 a failure of the bus, 4 an outcome that some looks do not
-   find yet, 6 a reply of ones. *)
+   find yet, 6 a reply of ones, 7 a loss of the screen's power behind it. *)
 fun fated (part, count, fate : u8) =
   sent (part, Bytes.buildHeap <<0xF0:u8, (U8.fromInt (128 + count)):u8, fate:u8, 0:u8>>)
 
@@ -97,6 +97,16 @@ fun main ({part : I2c.device}, _) =
     val () = List.app (fn (count, fate, error) => (fated (part, count, fate); startFails part error; comesBack ()))
       [ (0, 0w1, Screen.NoAnswer), (1, 0w1, Screen.NoAnswer), (2, 0w3, Screen.Bus), (35, 0w1, Screen.NoAnswer)
       , (36, 0w2, Screen.Bus), (37, 0w1, Screen.NoAnswer), (37, 0w6, Screen.Unexpected) ]
+
+    (* A screen that loses its power behind any exchange before the word that lights it is
+       set up all the same, but for its memory. *)
+    val () = List.app (fn count =>
+        let
+          val () = fated (part, count, 0w7)
+          val screen = started part
+        in
+          done (Screen.clear screen); done (draw screen); shows (part, true)
+        end) (List.tabulate (36, fn count => count))
 
     (* A command that still waits for all its six values does not take the start's word to
        be dark for one of them: the start ends behind its settings, and nothing is seen. *)

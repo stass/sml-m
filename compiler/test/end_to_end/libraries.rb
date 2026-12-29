@@ -139,7 +139,7 @@ class ShippedLibraries
   # A program that never ends is read as far as this, and one that draws on a screen
   # further, which it does not reach.
   LINES = 1000
-  SHOWN_LINES = 50_000
+  SHOWN_LINES = 100_000
   SECONDS = 60
 
   # The periods of the waves, in nanoseconds.
@@ -378,6 +378,7 @@ class ShippedLibraries
       "the rows that an earlier program cut" => ["0xA8:u8, 0x3F:u8", "0xE3:u8, 0xE3:u8"],
       "the picture moved by an earlier program" => ["0xD3:u8, 0x00:u8", "0xE3:u8, 0xE3:u8"],
       "another first row" => ["      0x40:u8,\n", "      0xE3:u8,\n"],
+      "a screen lit without its settings" => ["<<howShown:bytes, 0xAF:u8>>", "<<0xAF:u8>>"],
       "no voltage for the LEDs" => ["0x8D:u8, 0x14:u8", "0x8D:u8, 0x10:u8"],
       "bytes that go down" => ["0x20:u8, 0x00:u8", "0x20:u8, 0x01:u8"],
       "left and right exchanged" => ["0xA1:u8", "0xA0:u8"],
@@ -740,7 +741,7 @@ class ShippedLibraries
       case bytes
       when /\A00(?:e3)*ae/ then (since = 0) && nil
       when /\A40((?:00)+)\z/ then since && (since += $1.size / 2) && nil
-      when "00af" then [since, since = nil].first == 1024
+      when /\A00d5.*af\z/ then [since, since = nil].first == 1024
       end
     end.compact
     lights.size > 10 && lights.all?

@@ -410,7 +410,7 @@ def screen_lines(sent)
   filled = 0
   sent.filter_map do |exchange|
     first, *rest = exchange
-    asked = exchange == [0] && before != [0, 0xAF]
+    asked = exchange == [0] && !(before&.first == 0 && before.last == 0xAF)
     before = exchange
     if first == 0x40
       left, right, top = window

@@ -71,12 +71,21 @@ reset_registers(sensor_t *s)
 	s->registers[REGISTER_POWER] = POWER_ASLEEP;
 }
 
+/* The part, whichever it is, as it is when it just got its power. */
+static void
+power_on(sensor_t *s)
+{
+	if (s->address == RUNNER_SCREEN_ADDRESS)
+		runner_screen_power_on();
+	else
+		reset_registers(s);
+}
+
 void *
 runner_sensor_of(const runner_device_state_t *held, uint32_t address)
 {
 	sensor = (sensor_t){ .device = *held, .address = address };
-	reset_registers(&sensor);
-	runner_screen_power_on();
+	power_on(&sensor);
 	return (&sensor);
 }
 
@@ -235,6 +244,8 @@ exchange_close(void *state, uint32_t count)
 			exchange_registers(s, sent, count);
 		if (fate == FATE_ONES)
 			memset(s->device.held, 0xff, s->wanted);
+		if (fate == FATE_POWER_CUT)
+			power_on(s);
 	}
 	smlm_device_ready(s->device.ready);
 }
