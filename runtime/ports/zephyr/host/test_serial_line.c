@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "fake_kernel.h"
+#include "host_waits.h"
 #include "serial_pads.h"
 #include "smlm_zephyr_port.h"
 #include "stream_cases.h"
@@ -61,9 +62,12 @@ static struct {
 	} writer;
 } line = { .speed = { SMLM_KINDS_DEFAULT_Stream_reader_baud } };
 
+static smlm_host_waits_t host = { .quiet = smlm_zephyr_line_quiet };
+
 void
 smlm_zephyr_doorbell_ring(void)
 {
+	(void)smlm_host_reads(&host);
 }
 
 static uint32_t
@@ -84,9 +88,11 @@ give_up(void)
 	uint8_t byte;
 
 	smlm_zephyr_serial_quiesce();
+	(void)smlm_host_reads(&host);
 	while (uarte_model_leave(&byte))
 		;
 	uarte_model_pass(2 * SILENCE);
+	smlm_host_has_to_know(&host);
 	line.reads = line.sends = false;
 }
 
@@ -162,9 +168,17 @@ settle(void *hardware)
 	(void)hardware;
 }
 
+static void
+lose(void *hardware)
+{
+	(void)hardware;
+	uarte_model_damage();
+	uarte_model_pass(3 * SILENCE);
+}
+
 static const smlm_stream_t reader = { .device = &devices[READER],
     .state = &line.reader, .room = ROOM, .renew = renew_reader,
-    .settle = fall_silent, .arrive = arrive, .reach = reach };
+    .settle = fall_silent, .arrive = arrive, .lose = lose, .reach = reach };
 static const smlm_stream_t writer = { .device = &devices[WRITER],
     .state = &line.writer, .room = ROOM, .renew = renew_writer, .settle = settle,
     .send = send };
@@ -535,8 +549,9 @@ test_held(smlm_unit_t *unit)
 
 /*
  * What is behind the reader's end is the next holder's, and a loss of the one before is
- * not told to it.  What the receiver holds as it stops is of either: the next holder is
- * told of it, and lent none.
+ * not told to it.  Neither is what the receiver holds as it stops, nor an error that the
+ * handler sees only behind the end: the next holder's bytes begin where the receiver
+ * begins anew, and a loss of its own is told.
  */
 static void
 test_dropped_input(smlm_unit_t *unit)
@@ -557,10 +572,24 @@ test_dropped_input(smlm_unit_t *unit)
 	flow(1, 4);
 	devices[READER].reset(&line.reader, DROP_INPUT);
 	uarte_model_pass(3 * SILENCE);
-	check_taken(unit, 0, 0, 3);
+	check_taken(unit, 0, 0, 0);
 	flow(100, 3);
 	fall_silent(NULL);
 	check_taken(unit, 3, 100, 0);
+
+	flow(1, 9);
+	uarte_model_mask(true);
+	uarte_model_damage();
+	devices[READER].reset(&line.reader, DROP_INPUT);
+	uarte_model_mask(false);
+	uarte_model_pass(3 * SILENCE);
+	check_taken(unit, 0, 0, 0);
+	flow(100, 3);
+	fall_silent(NULL);
+	check_taken(unit, 3, 100, 0);
+	uarte_model_damage();
+	uarte_model_pass(3 * SILENCE);
+	check_taken(unit, 0, 0, 1);
 	give_up();
 }
 
@@ -723,17 +752,17 @@ test_given_up(smlm_unit_t *unit)
 			send_numbers(unit, 100);
 		flow(1, 5);
 		smlm_zephyr_serial_quiesce();
-		SMLM_CHECK(unit, !smlm_zephyr_line_quiet());
+		SMLM_CHECK(unit, !smlm_host_reads(&host));
 		flow(6, 3);
 		SMLM_CHECK_EQ(unit, line.reader.half.have, 0);
 		SMLM_CHECK(unit, !smlm_zephyr_line_quiet());
 		uarte_model_pass(3 * SILENCE);
-		SMLM_CHECK_EQ(unit, smlm_zephyr_line_quiet(), transfer == 0);
+		SMLM_CHECK_EQ(unit, host.knows, transfer == 0);
 		for (uint32_t i = 0; transfer != 0 && i < 100; i++) {
 			SMLM_CHECK(unit, !smlm_zephyr_line_quiet());
 			SMLM_CHECK(unit, uarte_model_leave(&byte) && byte == i);
 		}
-		SMLM_CHECK(unit, smlm_zephyr_line_quiet());
+		SMLM_CHECK(unit, host.knows);
 		SMLM_CHECK(unit, !uarte_model_on());
 
 		/* The arenas are another's from here on. */
@@ -758,9 +787,9 @@ test_given_up(smlm_unit_t *unit)
 	begin(DRAIN);
 	uarte_model_damage();
 	smlm_zephyr_serial_quiesce();
-	SMLM_CHECK(unit, !smlm_zephyr_line_quiet());
+	SMLM_CHECK(unit, !smlm_host_reads(&host));
 	uarte_model_pass(3 * SILENCE);
-	SMLM_CHECK(unit, smlm_zephyr_line_quiet() && !uarte_model_on());
+	SMLM_CHECK(unit, host.knows && !uarte_model_on());
 	give_up();
 }
 

@@ -90,4 +90,7 @@ void		i2c_model_clocked(uint32_t bus);
 void		i2c_controllers_reset(void);
 bool		i2c_controllers_ask(uint32_t line);
 
+/* Called as the driver rings the doorbell, unless it is null. */
+extern void	(*i2c_model_rung)(void);
+
 #endif /* !SMLM_I2C_MODEL_H */

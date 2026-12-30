@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "host_waits.h"
 #include "stream_cases.h"
 #include "timer.h"
 #include "unit.h"
@@ -71,9 +72,12 @@ bus_called(smlm_rp2_user_t *user, smlm_rp2_why_t why)
 }
 static smlm_rp2_user_t bus = { .call = bus_called };
 
+static smlm_host_waits_t host = { .quiet = uart_model_quiet };
+
 void
 smlm_rp2_doorbell_ring(void)
 {
+	(void)smlm_host_reads(&host);
 }
 
 /* Up to most bytes leave the UART, and the driver learns of a transfer's end. */
@@ -507,9 +511,9 @@ test_given_up(smlm_unit_t *unit)
 	SMLM_CHECK(unit, !uart_model_quiet());
 	send_numbers(unit, l, sizeof(bytes));
 	smlm_rp2_shared_end();
+	SMLM_CHECK(unit, !smlm_host_reads(&host));
 	arrive(l, (const uint8_t *)"abcdefghijkl", 12);
 	SMLM_CHECK_EQ(unit, l->reader.half.have, 0);
-	SMLM_CHECK(unit, !uart_model_quiet());
 	SMLM_CHECK_EQ(unit, send(l, bytes, 99), 99);
 	SMLM_CHECK(unit, !uart_model_quiet());
 	/* Off the wire, and not looked for yet. */
@@ -517,7 +521,7 @@ test_given_up(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, bytes[0], 99);
 	while (uart_model_pass())
 		;
-	SMLM_CHECK(unit, uart_model_quiet());
+	SMLM_CHECK(unit, host.knows);
 
 	/* The arenas are another's from here on. */
 	memset(&l->reader, 0xa5, sizeof(l->reader));

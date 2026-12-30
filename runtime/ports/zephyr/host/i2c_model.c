@@ -154,9 +154,13 @@ smlm_zephyr_now(void)
 	return (announcing ? announced : now);
 }
 
+void (*i2c_model_rung)(void);
+
 void
 smlm_zephyr_doorbell_ring(void)
 {
+	if (i2c_model_rung != NULL)
+		i2c_model_rung();
 }
 
 uint32_t

@@ -95,9 +95,13 @@ spi_block_pend(void)
 	model.pended = true;
 }
 
+void (*spi_model_rung)(void);
+
 void
 smlm_rp2_doorbell_ring(void)
 {
+	if (spi_model_rung != NULL)
+		spi_model_rung();
 }
 
 /* ----------------------------------------------------------------- the selects */

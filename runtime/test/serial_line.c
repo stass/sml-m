@@ -211,6 +211,13 @@ reach(void *hardware, uint8_t byte)
 	uart.received = byte;
 }
 
+static void
+lose_one(void *hardware)
+{
+	(void)hardware;
+	smlm_serial_missed(reader, 1);
+}
+
 /* The byte that reached the UART and that nothing discarded is handed over. */
 static void
 hand_over(void *hardware)
@@ -254,7 +261,7 @@ reads_with(uint32_t room)
 	half.size = room;
 	return ((smlm_stream_t){ .device = &reader_device, .state = reader,
 	    .room = room, .renew = renew_reader, .settle = hand_over,
-	    .arrive = arrive, .reach = reach });
+	    .arrive = arrive, .lose = lose_one, .reach = reach });
 }
 
 static smlm_stream_t

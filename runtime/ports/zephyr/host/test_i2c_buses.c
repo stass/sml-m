@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "host_waits.h"
 #include "i2c_buses.h"
 #include "i2c_cases.h"
 #include "i2c_engine.h"
@@ -73,14 +74,24 @@ running(uint32_t bus)
 	return (i2c_model_at_work(bus, &seen));
 }
 
+/* The host that waits for the quiet of what the last test left at work. */
+static smlm_host_waits_t host = { .quiet = smlm_zephyr_i2c_quiet };
+
+static void
+rung(void)
+{
+	(void)smlm_host_reads(&host);
+}
+
 static void
 renew_at(const uint32_t speeds[I2C_PARTS])
 {
 	/* What the last test left is given up, and ends first. */
 	smlm_i2c_engine_give_up();
+	i2c_model_rung = rung;
+	(void)smlm_host_reads(&host);
 	i2c_model_pass(i2c_model_now() + 3 * STOP);
-	if (!smlm_zephyr_i2c_quiet())
-		exit(EXIT_FAILURE);
+	smlm_host_has_to_know(&host);
 	smlm_zephyr_i2c_quiesce();
 	i2c_model_reset();
 	smlm_i2c_engine_begin(devices, SMLM_ZEPHYR_I2C_BUSES, addresses, speeds);

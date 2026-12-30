@@ -177,7 +177,10 @@ smlm_rp2_spi_irq(void)
 	smlm_rp2_turn_ends(SMLM_RP2_TURN_SPI);
 	spi_block_line_off();
 	smlm_spi_report(&smlm_rp2_spi_unit, 0);
+#ifndef SMLM_RP2_SEED_QUIET_UNRUNG
+	/* Left out by a seeded fault: a host that waits for the quiet sleeps on. */
 	smlm_rp2_doorbell_ring();
+#endif
 }
 
 /*

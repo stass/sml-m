@@ -38,7 +38,12 @@ SEEDS = {
       "return (SMLM_KINDS_ERROR_ColorLed_strip_set_Busy);"
   },
   # A signal after every frame.
-  "always_told" => { "if (atomic_load(&g->refused) == 0)" => "if (false)" },
+  "always_told" => { "if (atomic_load(&g->refused) != 0)" => "if (true)" },
+  # A doorbell that rings only where the program was refused.
+  "quiet_unrung" => {
+    "smlm_device_ready(&g->ready);\n\t}\n\tsmlm_color_led_ring();" =>
+      "smlm_device_ready(&g->ready);\n\t\tsmlm_color_led_ring();\n\t}"
+  },
   # A refusal that does not look whether the frame ended before its note.
   "looks_once" => {
     "atomic_store(&g->refused, 1);\n\tif (atomic_load(&g->out) == NULL)" =>

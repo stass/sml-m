@@ -151,6 +151,9 @@ foreach(seed IN ITEMS REPLIES_OVERRUN STOP_UNBOUNDED ANY_STOP CLOCKED_ON
 	smlm_rp2_i2c_test(rp2_i2c_bus_seed_${name} SMLM_RP2_SEED_${seed})
 	set_tests_properties(rp2_i2c_bus_seed_${name} PROPERTIES WILL_FAIL ON)
 endforeach()
+smlm_rp2_i2c_test(rp2_i2c_bus_seed_quiet_unrung SMLM_RP2_SEED_QUIET_UNRUNG)
+set_tests_properties(rp2_i2c_bus_seed_quiet_unrung PROPERTIES
+    PASS_REGULAR_EXPRESSION "no ring told of the quiet")
 foreach(seed IN ITEMS SMLM_RP2_SEED_CLOCK_KEPT:test_clock
     SMLM_I2C_SEED_LAST_SPEED:test_clock
     SMLM_I2C_SEED_ANY_SPEED:test_speeds_refused)
@@ -201,7 +204,8 @@ foreach(seed_case IN ITEMS "SMLM_SPI_SEED_ANY_RATE:FAIL test_none_lost"
     "SMLM_RP2_SEED_ONE_INTERRUPT_MORE:FAIL test_interrupts"
     "SMLM_RP2_SEED_HALT_REPORTED:FAIL test_halted"
     "SMLM_RP2_SEED_CLAIMED_FIRST:the bus's pads are taken"
-    "SMLM_RP2_SEED_ENDED_TURN_STANDS:FAIL test_turn_stands")
+    "SMLM_RP2_SEED_ENDED_TURN_STANDS:FAIL test_turn_stands"
+    "SMLM_RP2_SEED_QUIET_UNRUNG:FAIL test_interrupts")
 	string(REPLACE ":" ";" seed_case ${seed_case})
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 caught)
@@ -318,7 +322,7 @@ foreach(seed_case IN ITEMS SECOND_HALF_RESETS:test_units
     STOP_RESETS:test_dropped DAMAGED_KEPT:test_damaged TOLD_TWICE:test_overrun
     TAIL_UNTOLD:test_overrun REPORTS_QUEUED:test_transfer
     STILL_LISTENS:test_given_up LAST_TIME_TAKEN:test_shared_alarm
-    PADS_KEPT:test_other_pads PAD_FALLS:test_level)
+    PADS_KEPT:test_other_pads PAD_FALLS:test_level QUIET_UNRUNG:test_given_up)
 	string(REPLACE ":" ";" seed_case ${seed_case})
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 caught)

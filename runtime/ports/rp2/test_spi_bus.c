@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "host_waits.h"
 #include "pins.h"
 #include "smlm_kinds.h"
 #include "smlmicro.h"
@@ -281,7 +282,26 @@ test_none_lost(smlm_unit_t *unit)
 	renew();
 }
 
-/* An exchange has an interrupt for each way that it goes, whatever its length. */
+/* No exchange is on the wire, and none waits for it. */
+static bool
+is_quiet(void)
+{
+	return (!at_work() && smlm_bus_quiet(&smlm_rp2_spi_unit));
+}
+
+/* The host that waits for the quiet of an exchange. */
+static smlm_host_waits_t host = { .quiet = is_quiet };
+
+static void
+rung(void)
+{
+	(void)smlm_host_reads(&host);
+}
+
+/*
+ * An exchange has an interrupt for each way that it goes, whatever its length, and a host
+ * that waits for its end is woken by the last.
+ */
 static void
 test_interrupts(smlm_unit_t *unit)
 {
@@ -294,8 +314,10 @@ test_interrupts(smlm_unit_t *unit)
 	for (uint32_t i = 0; i < COUNT(counts); i++) {
 		renew();
 		SMLM_CHECK(unit, begin(0, counts[i].count, counts[i].wanted));
+		spi_model_rung = rung;
+		SMLM_CHECK(unit, !smlm_host_reads(&host));
 		SMLM_CHECK(unit, complete(0));
-		SMLM_CHECK(unit, !at_work());
+		SMLM_CHECK(unit, host.knows);
 		SMLM_CHECK_EQ(unit, spi_model_state().interrupts, counts[i].interrupts);
 	}
 	/* The transfer is of the room itself. */

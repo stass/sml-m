@@ -2048,7 +2048,8 @@ endfunction()
 smlm_serial_line_test(test_serial_line)
 foreach(seed IN ITEMS 1:reader_at_random 2:loss_with_a_frame_behind
     3:test_uart_loses 4:test_loss_at_most 5:test_sent_while_lent 6:drops
-    7:test_writer_cases 8:test_uart_holds 9:test_speed)
+    7:test_writer_cases 8:test_uart_holds 9:test_speed
+    10:no_frame_over_a_loss 11:lent_bytes_stay)
 	string(REPLACE ":" ";" seed ${seed})
 	list(GET seed 0 number)
 	list(GET seed 1 caught)
@@ -2836,7 +2837,7 @@ foreach(seed_case IN ITEMS "set_through|test_frame" "show_through|test_frame"
     "greatest_length|test_range" "frame_kept|test_end"
     "end_skipped|test_end" "looks_first|test_reset_during_frame"
     "set_untold|test_signal" "always_told|test_signal" "looks_once|test_signal_race"
-    "none_out|test_places")
+    "none_out|test_places" "quiet_unrung|test_places")
 	string(REPLACE "|" ";" seed_case "${seed_case}")
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 case)

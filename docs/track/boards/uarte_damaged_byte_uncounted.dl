@@ -1,4 +1,4 @@
-item(id: :uarte_damaged_byte_uncounted, title: "Whether Nordic's UARTE counts a damaged byte is not known, and a line loses good bytes for it", severity: :low) {
+item(id: :uarte_damaged_byte_uncounted, title: "A line on a Nordic chip loses good bytes for a damaged one", severity: :low) {
   body(text: """
     The specifications of the nRF52833 and the nRF52840 say that a byte with a framing error is not
     written to RAM, and not whether the event of a received byte, which the driver counts by, comes
@@ -7,7 +7,9 @@ item(id: :uarte_damaged_byte_uncounted, title: "Whether Nordic's UARTE counts a 
     good bytes in front of the damaged one and those of some five bytes' time behind it. The number
     that it tells is one short where the chip does not count the byte.
     The board test of the line prints "lost of two bytes and a damaged one": 3 if the chip counts
-    it, 2 if not. With the answer the driver could go on without a stop: where the byte is
+    it, 2 if not. The micro:bit's nRF52833 says 2
+    (records:measurements/2026-12-28-serial-lines-on-nordic-chips.md@f98df61); the nRF52840 was not
+    asked. With the answer the driver could go on without a stop: where the byte is
     counted, by leaving a gap of one in the ring's order; where it is not, by the count as it is.
   """).
   idea(name: :no_stop_behind_a_damaged_byte, claim: "Once a board has said whether the event comes, a damaged byte costs only the bytes in front of it since the last interrupt, and the stop stays for a ring that was written over alone",

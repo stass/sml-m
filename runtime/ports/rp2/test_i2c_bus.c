@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "host_waits.h"
 #include "i2c_cases.h"
 #include "i2c_engine.h"
 #include "i2c_model.h"
@@ -107,14 +108,24 @@ lose(i2c_loss_t loss)
 
 static bool stop_comes;
 
+/* The host that waits for the quiet of what the last test left at work. */
+static smlm_host_waits_t host = { .quiet = i2c_model_quiet };
+
+static void
+rung(void)
+{
+	(void)smlm_host_reads(&host);
+}
+
 static void
 renew_at(const uint32_t speeds[I2C_PARTS])
 {
 	/* What the last test left is given up, and ends first. */
 	smlm_i2c_engine_give_up();
+	i2c_model_rung = rung;
+	(void)smlm_host_reads(&host);
 	i2c_model_pass(i2c_model.now + 2 * STOP);
-	if (!i2c_model_quiet())
-		exit(EXIT_FAILURE);
+	smlm_host_has_to_know(&host);
 	smlm_rp2_bus_ends();
 	i2c_model_reset();
 	memset(&wire, 0, sizeof(wire));

@@ -112,9 +112,13 @@ smlm_zephyr_now(void)
 	return (spi_model.now * smlm_zephyr_tick_hz / 1000000000);
 }
 
+void (*spi_model_rung)(void);
+
 void
 smlm_zephyr_doorbell_ring(void)
 {
+	if (spi_model_rung != NULL)
+		spi_model_rung();
 }
 
 void

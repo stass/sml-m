@@ -3,6 +3,7 @@ item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous wor
   serves(criterion: "gates before M9b").
   needs(on: :g7a_devices_handles).
   needs(on: :ownership_model_before_drivers).
+  needs(on: :serial_failure_run_on_boards).
   tag(name: :gate).
   idea(name: :rights_on_record, claim: "A pending confirmation and a handler in flight each hold a right to act on a transfer record, and the record and its identity are not reused until every right has expired; the ownership model with the delayed confirmation as a state of its own settles it",
        verdict: :inconclusive, evidence: "Not tested: design 13 has no transfer record in the engine. Its rule that a device accepts a start only when quiet covers the same hazard, and ownership_model_before_drivers tests that rule").
@@ -34,28 +35,23 @@ item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous wor
     release in a living process. At a holder's end the reset of the device abandons the span, and no
     mark is walked (records:reviews/2026-12-23-devices-simplicity-astra.md@1d8e368, section 3 A).
 
-    What the gate still has to establish, in order. (1) First, before any driver: the ownership
-    model and its traces (ownership_model_before_drivers, plan row M9a.1), then spec/ownership and
-    spec/sched aligned with it (plan row M9a.1a; ownership_spec_lags_devices,
+    What the gate had to establish, point by point. (1) The model, its traces, spec/ownership and
+    spec/sched: done (ownership_model_before_drivers, ownership_spec_lags_devices,
     sched_spec_lags_devices). (2) Abandonment and physical retirement across the devices of a unit
-    and across incarnations: the reset as the one end of a holder, which the engine starts and
-    forgets, a reset that comes during a reset, a unit that starts nothing on shared state before
-    the old operation is quiet. (3) How a driver publishes its state to its own functions, under C11
-    and from a POSIX port thread: the ready flag ordered as the doorbell is, every publication read
-    after the clearing or leaving the flag set, for every context of a driver and across the host's
-    sleep (design 14). (4) The transaction unit in portable C, which every bus driver shares: the
-    turn with a native client in a slot of its own, and the bound an accepted operation waits. (5)
-    Quiet, stated once in the transaction unit and for each stream driver: after a timeout, after an
-    abort whose confirmation is late, after a reset. (6) A stable source during a copying receive,
-    with the DMA ring wrapping during the copy (E5), and that DMA storage is reachable and coherent
-    whenever a byte of it is lent or sent. (7) The release of a lent span when an engine is given up
-    with a scope open, and the replay of a lend through nested calls and preemption. (8) The
-    disposal of a host's descriptors and threads: an open never taken, a close that is exclusive,
-    the slot kept until the descriptor is closed (design 21). (9) The costs of these guarantees: how
-    a mark names its scope and the RAM for it; the start of a reset and an observation's flag reads,
-    within MAXSTEP and B; T for the mandatory figure. (10) How a snapshot samples state a driver
-    owns. The model and the driver that a test controls show them before the UART and I2C evidence
-    of M9b.
+    and across incarnations: the reset of design 13, which every driver's cases exercise. (3) How a
+    driver publishes to its own functions: the ready flag ordered as the doorbell is (design 14).
+    (4) The transaction unit in portable C: runtime/ports/bus. (5) Quiet: every driver's handler
+    rings behind what makes its unit quiet, and the host cases read quiet again only behind a ring
+    (runtime/test/host_waits.h), with a seed for the color LEDs, for both serial controllers and
+    for the I2C and the SPI bus. (6) A stable source while bytes arrive and are lost: the cases
+    lent_bytes_stay and no_frame_over_a_loss of runtime/test/stream_cases.c. (7) A span still lent
+    when an engine is given up: runtime/test/test_scoped_ends.c. (8) The disposal of a host's
+    descriptors and threads is plan row H1.1's, which builds them. (9) What is left of the costs is
+    device_call_cost's. (10) What a snapshot says of a device is plan row M9d.3b's: smlm_snapshot
+    exists and holds no state of a driver, so nothing is sampled that a handler could change.
+
+    The gate is open on one thing: the failure run on the fully supported boards,
+    serial_failure_run_on_boards. It closes when that item does.
 
     From design 21 (POSIX hosts): a port thread takes the interrupt handler's place, so the model's
     handler covers it; a read canceled while it waits has consumed nothing; an open takes its handle
@@ -73,9 +69,7 @@ item(id: :g7b_asynchronous_ownership, title: "G7b: ownership of asynchronous wor
     Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
     up item 4, and is its first. The model, spec/ownership and spec/sched are aligned
     (ownership_model_before_drivers, ownership_spec_lags_devices and sched_spec_lags_devices are
-    closed), the transaction unit and the serial drivers are built, so what is left is the
-    review of design 13 against points 2 to 10 above. The M55 board's reference driver follows
-    0.1, so the failure cases of plan row M9b.8a run on the serial lines of the fully supported
-    boards (plan rows M9b.7d, M9b.7e) before the gate closes.
+    closed), the transaction unit and the serial drivers are built, so what is left is
+    serial_failure_run_on_boards. The M55 board's reference driver follows 0.1.
     """).
 }

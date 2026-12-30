@@ -42,5 +42,9 @@ item(id: :device_call_cost, title: "The cycles of a device call are not measured
     registers, some 70 cycles for a read. Four units at that board's R0 are 392 cycles, which leaves
     101 for the rest of the call, so a whole Pin.read there is owed a measurement before others. If it matters, a row of
     the record can hold the calls and the kind, as it holds the flag.
+
+    From gate G7b, whose costs these are: how a mark names its scope and the RAM for it, the start
+    of a reset and an observation's flag reads within MAXSTEP and B, and T for the mandatory figure
+    (mandatory_figure_is_loose).
     """).
 }

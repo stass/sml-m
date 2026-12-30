@@ -103,4 +103,7 @@ void	i2c_model_pass(uint64_t at);
 /* Whether neither the controller nor the alarm can interrupt any more. */
 bool	i2c_model_quiet(void);
 
+/* Called as the driver rings the doorbell, unless it is null. */
+extern void	(*i2c_model_rung)(void);
+
 #endif /* !SMLM_RP2_I2C_BLOCK_H */

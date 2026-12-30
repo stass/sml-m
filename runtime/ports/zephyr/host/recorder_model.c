@@ -319,11 +319,15 @@ smlm_zephyr_now(void)
 }
 #endif
 
+void (*recorder_model_rung)(void);
+
 void
 smlm_zephyr_doorbell_ring(void)
 {
 	require(chip.inside && (recorder_model_settled() || chip.pended),
 	    "at work behind the end");
+	if (recorder_model_rung != NULL)
+		recorder_model_rung();
 }
 
 int

@@ -60,6 +60,11 @@ struct smlm_stream {
 	void		(*arrive)(void *hardware, const uint8_t *bytes,
 			    uint32_t count);
 	/*
+	 * The hardware itself loses a byte, and says so; null where the test cannot
+	 * have it do that.
+	 */
+	void		(*lose)(void *hardware);
+	/*
 	 * A byte reaches the hardware of a line, which holds it until settle hands it
 	 * over; null where the hardware cannot hold one.
 	 */
@@ -80,7 +85,7 @@ typedef struct {
 	uint32_t	(*run)(const smlm_stream_t *stream, uint32_t seed);
 } smlm_stream_case_t;
 
-enum { SMLM_READER_CASES = 12, SMLM_WRITER_CASES = 8 };
+enum { SMLM_READER_CASES = 14, SMLM_WRITER_CASES = 8 };
 
 extern const smlm_stream_case_t smlm_reader_cases[SMLM_READER_CASES];
 extern const smlm_stream_case_t smlm_writer_cases[SMLM_WRITER_CASES];

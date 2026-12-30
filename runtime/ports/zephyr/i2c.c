@@ -269,11 +269,10 @@ smlm_zephyr_i2c_due(uint32_t bus)
 
 	if (now >= work->step_at)
 		step(work, now);
-	if (now >= work->bus_at) {
+	if (now >= work->bus_at)
 		smlm_bus_expired(&work->bus, now);
-		smlm_zephyr_doorbell_ring();
-	}
 	arm_alarm(work);
+	smlm_zephyr_doorbell_ring();
 }
 
 uint64_t

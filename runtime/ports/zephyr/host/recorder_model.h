@@ -53,6 +53,9 @@ typedef struct recorder_model {
 
 extern recorder_model_t	recorder_model;
 
+/* Called as the driver rings the doorbell, unless it is null. */
+extern void	(*recorder_model_rung)(void);
+
 /* The chip behind a reset, with the glue's interrupt connected. */
 void	recorder_model_reset(void);
 

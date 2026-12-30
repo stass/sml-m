@@ -29,4 +29,5 @@ item(id: :stream_adapter_loss_ends_run, title: "A stream adapter that drops held
     that completes a frame across the gap with the partial frame held by the program. G7b's
     review runs it on a serial line that 0.1 lists, or closes this with the test that it finds.
     """).
+  closed(as: :done, note: "The case no_frame_over_a_loss of runtime/test/stream_cases.c: a partial frame, more bytes, a loss and the frame's end, with the partial frame held by the driver and by the program, a second loss, and takes at every place between, 2,016 sequences where a loss is for want of room and 1,008 more where the hardware itself can lose a byte. No frame results over any serial driver. The seeded driver that drops its oldest bytes and only counts them yields one, and is caught (test_serial_line_seed_10). The driver's room is the reassembly bound, design 13").
 }

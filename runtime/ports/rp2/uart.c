@@ -270,7 +270,10 @@ look(uint32_t uart)
 	lines[uart].writer = NULL;
 	smlm_serial_sent(writer);
 	rest(uart);
+#ifndef SMLM_RP2_SEED_QUIET_UNRUNG
+	/* Left out by a seeded fault: a host that waits for the quiet sleeps on. */
 	smlm_rp2_doorbell_ring();
+#endif
 }
 
 /* ------------------------------------------------------------- both halves */
@@ -290,12 +293,11 @@ uart_unlock(uint32_t before)
 static void
 interrupted(uint32_t uart)
 {
-	if (lines[uart].reader != NULL) {
+	if (lines[uart].reader != NULL)
 		receive(uart);
-		smlm_rp2_doorbell_ring();
-	}
 	if (lines[uart].left > 0)
 		hand_on(uart);
+	smlm_rp2_doorbell_ring();
 }
 
 void

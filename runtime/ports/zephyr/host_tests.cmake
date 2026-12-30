@@ -514,8 +514,9 @@ endforeach()
 # last byte taken as it is counted, before it is written; a ring that was written over
 # read; an error passed over, or one that comes while the handler works; what the receiver
 # held as it stopped left there; what came before the counter was asked for a step untold;
-# the word of a stop that nobody asked for believed; and of an engine that was given up a
-# receiver that goes on, and one called quiet before it has stopped.
+# the word of a stop that nobody asked for believed; a holder told of the loss of the one
+# before it; and of an engine that was given up a receiver that goes on, one called quiet
+# before it has stopped, and one whose quiet rings no doorbell.
 function(smlm_zephyr_line_test name)
 	add_executable(${name} ${smlm_zephyr_dir}/host/test_serial_line.c
 	    ${smlm_zephyr_dir}/host/uarte_model.c ${smlm_zephyr_dir}/serial_line.c
@@ -534,14 +535,16 @@ smlm_zephyr_line_test(zephyr_serial_line)
 foreach(seed_case IN ITEMS LAST_TRUSTED:test_flow LAPPED:test_late
     ERROR_PASSED:test_damaged ERROR_MEANWHILE:test_damaged_meanwhile
     NOT_EMPTIED:test_held STEP_MISSED:test_flow_meanwhile
-    STOP_BELIEVED:test_unasked_stop STILL_LISTENS:test_given_up QUIET_AT_ONCE:test_given_up)
+    STOP_BELIEVED:test_unasked_stop LOSS_INHERITED:test_dropped_input
+    "STILL_LISTENS:the unit is not quiet" QUIET_AT_ONCE:test_given_up
+    "QUIET_UNRUNG:no ring told of the quiet")
 	string(REPLACE ":" ";" seed_case ${seed_case})
 	list(GET seed_case 0 seed)
 	list(GET seed_case 1 caught)
 	string(TOLOWER ${seed} name)
 	smlm_zephyr_line_test(zephyr_serial_line_seed_${name} SMLM_ZEPHYR_SEED_${seed})
 	set_tests_properties(zephyr_serial_line_seed_${name} PROPERTIES
-	    PASS_REGULAR_EXPRESSION "FAIL.*${caught}|the controller: ")
+	    PASS_REGULAR_EXPRESSION "FAIL.*${caught}|the host sleeps on: ${caught}|the controller: ")
 endforeach()
 
 # The board's own test of the line, over the same model: a mistake in it is found here

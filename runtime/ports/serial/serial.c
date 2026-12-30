@@ -38,6 +38,8 @@ enum {
 	SEED_START_OVER_START,
 	SEED_UART_KEPT,			/* what waits there at a holder's end */
 	SEED_SPEED_IGNORED,
+	SEED_LOSS_ENDS_NO_RUN,		/* the oldest dropped, and counted */
+	SEED_LENT_OVERWRITTEN,		/* by what finds no room */
 };
 #ifndef SMLM_SERIAL_SEED
 #define	SMLM_SERIAL_SEED	0
@@ -79,12 +81,19 @@ lose_behind(smlm_serial_reader_t *r, uint32_t count)
 static void
 append(smlm_serial_reader_t *r, uint8_t byte)
 {
+	if (SMLM_SERIAL_SEED == SEED_LOSS_ENDS_NO_RUN && r->have == r->size) {
+		__builtin_memmove(r->bytes, r->bytes + 1, --r->have);
+		lose(r, 1);
+	}
+	if (SMLM_SERIAL_SEED == SEED_LENT_OVERWRITTEN && r->have == r->size)
+		r->bytes[r->have - 1] = byte;
 	if (r->have == r->size) {
 		lose_behind(r, 1);
 		return;
 	}
 	r->bytes[r->have++] = byte;
-	if (r->lost == 0 || SMLM_SERIAL_SEED == SEED_LOSS_CLOSES_UP)
+	if (r->lost == 0 || SMLM_SERIAL_SEED == SEED_LOSS_CLOSES_UP ||
+	    SMLM_SERIAL_SEED == SEED_LOSS_ENDS_NO_RUN)
 		r->run = r->have;
 }
 
@@ -105,7 +114,9 @@ smlm_serial_missed(smlm_serial_reader_t *r, uint32_t count)
 {
 	const uint32_t before = r->uart->lock();
 
-	if (SMLM_SERIAL_SEED != SEED_MISSED_UNCOUNTED)
+	if (SMLM_SERIAL_SEED == SEED_LOSS_ENDS_NO_RUN)
+		lose(r, count);
+	else if (SMLM_SERIAL_SEED != SEED_MISSED_UNCOUNTED)
 		lose_behind(r, count);
 	smlm_device_ready(r->ready);
 	r->uart->unlock(before);

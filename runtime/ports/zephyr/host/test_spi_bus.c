@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "host_waits.h"
 #include "pins.h"
 #include "smlm_kinds.h"
 #include "smlm_zephyr.h"
@@ -247,7 +248,19 @@ test_clocks(smlm_unit_t *unit)
 	}
 }
 
-/* An exchange has an interrupt for its start and one for each way, whatever its length. */
+/* The host that waits for the quiet of an exchange. */
+static smlm_host_waits_t host = { .quiet = smlm_zephyr_spi_quiet };
+
+static void
+rung(void)
+{
+	(void)smlm_host_reads(&host);
+}
+
+/*
+ * An exchange has an interrupt for its start and one for each way, whatever its length,
+ * and a host that waits for its end is woken by the last.
+ */
 static void
 test_interrupts(smlm_unit_t *unit)
 {
@@ -260,9 +273,10 @@ test_interrupts(smlm_unit_t *unit)
 	for (uint32_t i = 0; i < COUNT(counts); i++) {
 		renew();
 		SMLM_CHECK(unit, begin(0, counts[i].count, counts[i].wanted));
-		SMLM_CHECK(unit, !smlm_zephyr_spi_quiet());
+		spi_model_rung = rung;
+		SMLM_CHECK(unit, !smlm_host_reads(&host));
 		SMLM_CHECK(unit, complete(0));
-		SMLM_CHECK(unit, !at_work() && smlm_zephyr_spi_quiet());
+		SMLM_CHECK(unit, !at_work() && host.knows);
 		SMLM_CHECK_EQ(unit, spi_model_told().interrupts, counts[i].interrupts);
 	}
 	/* The transfer is of the room itself. */

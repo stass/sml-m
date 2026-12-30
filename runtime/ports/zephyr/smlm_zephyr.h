@@ -494,7 +494,8 @@ bool	smlm_zephyr_recorder_stands(void);
  * What a controller tells of its serial line, from its handler and in the order of the
  * wire: bytes that follow each other, which are the callee's until it returns; that
  * count bytes are missing behind them; and that the bytes of the one transfer have left,
- * in which the next may be asked for.
+ * in which the next may be asked for.  The handler rings the doorbell behind them, and
+ * behind what makes the line quiet.
  */
 void	smlm_zephyr_line_arrived(const uint8_t *bytes, uint32_t count);
 void	smlm_zephyr_line_missed(uint32_t count);

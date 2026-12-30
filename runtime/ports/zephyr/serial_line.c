@@ -74,20 +74,18 @@ const smlm_serial_uart_t smlm_zephyr_serial_uart = {
 	.start = line_start, .stop = line_stop,
 	.lock = smlm_zephyr_line_lock, .unlock = smlm_zephyr_line_unlock };
 
-/* ---- what the glue calls ---- */
+/* ---- what the glue's handler calls, which rings the doorbell behind it ---- */
 
 void
 smlm_zephyr_line_arrived(const uint8_t *bytes, uint32_t count)
 {
 	smlm_serial_arrived(reader, bytes, count);
-	smlm_zephyr_doorbell_ring();
 }
 
 void
 smlm_zephyr_line_missed(uint32_t count)
 {
 	smlm_serial_missed(reader, count);
-	smlm_zephyr_doorbell_ring();
 }
 
 void
@@ -97,7 +95,6 @@ smlm_zephyr_line_sent(void)
 
 	writer = NULL;
 	smlm_serial_sent(sent);
-	smlm_zephyr_doorbell_ring();
 }
 
 /* ---- the entries ---- */

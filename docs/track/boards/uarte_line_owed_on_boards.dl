@@ -1,25 +1,20 @@
-item(id: :uarte_line_owed_on_boards, title: "The serial line of the micro:bit V2 and of the nRF52840 Dongle has not been seen on a board", severity: :medium) {
+item(id: :uarte_line_owed_on_boards, title: "The serial line of the micro:bit V2 and of the nRF52840 Dongle has met no wire and no part", severity: :medium) {
   serves(criterion: "0.1: what is listed was tried on a board").
   body(text: """
-    The driver (runtime/ports/zephyr/glue/boards/nrf_uarte.c) was held to the cases of every line
-    over a model of the controller only. make zephyr-serial-lines makes a .hex for each of these,
-    which needs no runner and says on the console what it finds, over and over: on each board one
-    pad that both halves have, with nothing wired, and the same beside the radio's advertising;
-    and on the micro:bit a wire from P1 to P2.
-    To see: that a pad on which the transmitter sends is heard by the receiver of the same
-    controller, which the tests without a wire rest on; every speed of the 18, with no byte lost
-    of 1,280; the time of a room at 115200 baud; what a drop leaves on the wire; a damaged
-    byte and the line behind it; a given up engine's memory, which stays as it is; the bytes
-    behind the ring, which stay too, since the controller begins the ring again by itself and its
-    specification only implies that it does so at the same address; and how many
-    bytes are lost at each speed while the radio works, which bounds what this board's
-    documents may promise beside Bluetooth. Then a real part, a GPS module with examples/gps on P1.
+    Seen on 28 December 2026 with nothing wired
+    (records:measurements/2026-12-28-serial-lines-on-nordic-chips.md@f98df61): on both boards the
+    receiver hears the pad that its transmitter sends on, and all of 1,280 bytes were taken at each
+    of the 18 speeds, beside the radio's advertising too; a room at 115,200 baud took its time; and
+    on the micro:bit two bytes and a damaged one were told as 2 lost, so the chip does not count
+    the damaged byte, and the line went on. The failure cases are serial_failure_run_on_boards.
+    To see: on the micro:bit a wire from P1 to P2 (make zephyr-serial-lines makes that .hex
+    too); a damaged byte beside the radio; and a real part, a GPS module with examples/gps on P1.
     Not in the tests: a line held low for long, as by a module without power, where each new start
     of the receiver may end in an error, some three interrupts in five bytes' time.
     A line that hears nothing more behind a damaged byte would be this: a word of a stop that
     nobody asked for, which Zephyr's driver has met, taken for the one that was asked for.
   """).
   idea(name: :highest_speed_beside_the_radio, claim: "While the radio advertises every 20 ms the line loses no byte of 1,280 up to 230,400 baud: its handler has the time of 80 bytes, 3.5 ms there, and the controller masks interrupts for far less",
-       verdict: :untested, evidence: "").
+       verdict: :confirmed, evidence: "No byte of 1,280 lost at any speed up to 1,000,000 baud beside the advertising, on both boards (records:measurements/2026-12-28-serial-lines-on-nordic-chips.md@f98df61)").
   tag(name: :residual).
 }

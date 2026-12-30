@@ -94,4 +94,7 @@ bool		spi_controller_is_on(void);
 void		spi_controller_waited(uint32_t us);	/* the handler held the processor */
 void		spi_controller_pad(uint32_t pin, bool high);	/* driven, and no select */
 
+/* Called as the driver rings the doorbell, unless it is null. */
+extern void	(*spi_model_rung)(void);
+
 #endif /* !SMLM_SPI_MODEL_H */

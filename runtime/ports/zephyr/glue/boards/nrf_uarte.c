@@ -94,13 +94,16 @@ typedef enum {
 /*
  * ring is the place's of the reader that listens, or null.  Until the receiver rests the
  * ring is written, whoever's it is.  taken counts the bytes that were handed over or
- * dropped, as the counter counts them.
+ * dropped, as the counter counts them.  abandoned is set where a holder ended while the
+ * receiver was on its way to rest: what it loses until then is that holder's, and the
+ * next is not told of it.
  */
 static struct {
 	uint8_t		*ring;
 	uint32_t	 taken;
 	phase_t		 phase;
-	bool		 damaged;	/* a loss that the count may not have */
+	bool		 damaged : 1;	/* a loss that the count may not have */
+	bool		 abandoned : 1;
 	bool		 sends;		/* a transfer that is not reported */
 	bool		 held;		/* by an engine */
 } line;
@@ -138,6 +141,7 @@ start_receiver(void)
 	nrf_timer_cc_set(COUNTER, AT_STEP, STEP);
 	line.taken = 0;
 	line.damaged = false;
+	line.abandoned = false;
 	line.phase = RECEIVES;
 	nrf_uarte_rx_buffer_set(UARTE, line.ring, RING);
 	nrf_uarte_shorts_enable(UARTE, NRF_UARTE_SHORT_ENDRX_STARTRX);
@@ -183,7 +187,7 @@ receiver_rests(void)
 		return;
 	if (lost == 0 && line.damaged)
 		lost = 1;
-	if (lost > 0)
+	if (lost > 0 && !line.abandoned)
 		smlm_zephyr_line_missed(lost);
 	start_receiver();
 }
@@ -293,9 +297,18 @@ was_asked_to_stop(void)
 #endif
 }
 
+/*
+ * The handler rings the doorbell as its last act, whatever it found: its reports may
+ * have signaled, or the line has become quiet, for which a host waits that gave its
+ * engine up.
+ */
 static void
 line_handler(const void *unused)
 {
+#ifdef SMLM_ZEPHYR_SEED_QUIET_UNRUNG
+	const phase_t before = line.phase;
+#endif
+
 	ARG_UNUSED(unused);
 	nrf_timer_event_clear(SILENCE, NRF_TIMER_EVENT_COMPARE0);
 	nrf_timer_event_clear(COUNTER, NRF_TIMER_EVENT_COMPARE1);
@@ -319,6 +332,12 @@ line_handler(const void *unused)
 		hand_over();
 	if (!line.held && line.phase == RESTS && !line.sends)
 		let_go();
+#ifdef SMLM_ZEPHYR_SEED_QUIET_UNRUNG
+	/* Seeded fault: a receiver that has come to rest for good rings nobody. */
+	if (!line.held && line.phase == RESTS && before != RESTS)
+		return;
+#endif
+	smlm_zephyr_doorbell_ring();
 }
 
 /* Has task follow event by the chip's own wires, on a channel that the radio leaves. */
@@ -441,11 +460,17 @@ smlm_zephyr_line_transmit(uint32_t baud)
 	begin(baud);
 }
 
+/* An error that the handler has not seen yet is of a byte that came before, too. */
 void
 smlm_zephyr_line_drop(void)
 {
+	if (came_damaged())
+		stop_receiver();
 	line.taken = arrived();
-	line.damaged = false;
+#ifndef SMLM_ZEPHYR_SEED_LOSS_INHERITED
+	/* Left out by a seeded fault: the next holder is told of this one's loss. */
+	line.abandoned = line.phase != RECEIVES;
+#endif
 }
 
 void

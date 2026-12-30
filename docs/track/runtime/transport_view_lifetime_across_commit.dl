@@ -19,4 +19,5 @@ item(id: :transport_view_lifetime_across_commit, title: "Views of a transport's 
     bytes that a take was lent (runtime/ports/serial/serial.c, its head); the test that commits
     and refills while a parse result is held was not found.
     """).
+  closed(as: :done, note: "The case lent_bytes_stay of runtime/test/stream_cases.c holds a view of each length while bytes arrive one by one up to a loss, and then takes a part of it; no_frame_over_a_loss holds one over a loss too. The seeded driver that writes what finds no room over the lent bytes is caught (test_serial_line_seed_11)").
 }

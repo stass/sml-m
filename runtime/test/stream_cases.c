@@ -7,6 +7,7 @@
 /* The cases of a stream's driver: stream_cases.h. */
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "smlm_kind_Stream_reader.h"
@@ -369,6 +370,198 @@ loss_while_lent(const smlm_stream_t *s, uint32_t seed)
 	return (0);
 }
 
+/*
+ * What a callback is lent stays as it is, whatever its length and however much arrives
+ * meanwhile, a loss among it, and what it leaves unused of them is still the stream's.
+ */
+static uint32_t
+lent_bytes_stay(const smlm_stream_t *s, uint32_t seed)
+{
+	const uint32_t most = s->waits ? s->room : s->room + 2;
+	opened_t o;
+
+	(void)seed;
+	for (uint32_t held = 1; held <= STREAM_ROOM_LEAST; held++)
+		for (uint32_t more = 1; held + more <= most; more++) {
+			const uint32_t used = 1 + more % held;
+			uint32_t at = 0;
+
+			PASS(begin_reader(s));
+			arrive(s, &at, held);
+			PASS(lends(s, 0, held, &o));
+			for (uint32_t i = 0; i < more; i++) {
+				arrive(s, &at, 1);
+				REQUIRE(carries(o.lent.bytes, held, 0));
+			}
+			use(s, used);
+			at = at < s->room ? at : s->room;
+			PASS(takes(s, used, at - used, at - used));
+			if (held + more > s->room)
+				PASS(declines(s, LOST, held + more - s->room));
+			PASS(declines(s, EMPTY, 0));
+		}
+	return (0);
+}
+
+/* ---- no frame is made of bytes from both sides of a loss ---- */
+
+/* A frame, whose first byte is none of its others, and a byte that no frame has. */
+static const uint8_t the_frame[] = { 0xa5, 4, 1, 2, 3, 4, 10 };
+enum { FRAME = sizeof(the_frame), IN_NO_FRAME = 0x77 };
+static_assert(FRAME < STREAM_ROOM_LEAST, "a frame and the byte behind it");
+
+/*
+ * How bytes behind a partial frame are lost: by the hardware; because the room is full
+ * of others; and so too, but with the frame's end in the room's first bytes for a driver
+ * that drops the oldest.
+ */
+enum { ON_THE_WIRE, FOR_ROOM, IN_FRONT_OF_THE_END, WAYS };
+
+/*
+ * A program that looks for the frame in what it is lent.  It copies the bytes and leaves
+ * none to the driver, or uses none of them, so that the driver keeps them.  has counts
+ * the frame's bytes that it has one behind the other.
+ */
+typedef struct {
+	bool		copies;
+	uint32_t	has;
+	uint32_t	frames;
+	uint32_t	losses;		/* that it was told of */
+} finder_t;
+
+static void
+find(finder_t *f, const uint8_t *bytes, uint32_t count)
+{
+	if (!f->copies)
+		f->has = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		f->has = bytes[i] == the_frame[f->has] ? f->has + 1 : bytes[i] == the_frame[0];
+		if (f->has == FRAME) {
+			f->frames++;
+			f->has = 0;
+		}
+	}
+}
+
+static void
+arrive_alike(const smlm_stream_t *s, uint32_t count)
+{
+	const uint8_t byte = IN_NO_FRAME;
+
+	for (uint32_t i = 0; i < count; i++)
+		s->arrive(s->hardware, &byte, 1);
+}
+
+static void
+lose_by(const smlm_stream_t *s, uint32_t way, uint32_t cut)
+{
+	const uint32_t end = FRAME - cut;
+
+	if (way == ON_THE_WIRE) {
+		s->lose(s->hardware);
+	} else if (way == FOR_ROOM) {
+		arrive_alike(s, s->room + 1);
+	} else {
+		arrive_alike(s, 2);
+		s->arrive(s->hardware, the_frame + cut, end);
+		arrive_alike(s, s->room - end);
+	}
+}
+
+/*
+ * One take of the program.  amid counts the frame's bytes behind cut that arrive while it
+ * runs, with a loss behind them, which leaves it what it was lent; none where cut is 0.
+ */
+static uint32_t
+takes_once(const smlm_stream_t *s, finder_t *f, uint32_t way, uint32_t cut, uint32_t amid)
+{
+	const opened_t o = open(s, TAKE);
+	uint8_t was[2 * FRAME];
+	const uint32_t kept = o.lent.length < sizeof(was) ? o.lent.length : sizeof(was);
+
+	if (o.status == LOST) {
+		f->losses++;
+		f->has = 0;
+	}
+	if (o.status != 0)
+		return (0);
+	__builtin_memcpy(was, o.lent.bytes, kept);
+	if (cut != 0) {
+		s->arrive(s->hardware, the_frame + cut, amid);
+		lose_by(s, way, cut);
+	}
+	REQUIRE(__builtin_memcmp(was, o.lent.bytes, kept) == 0);
+	find(f, o.lent.bytes, o.lent.length);
+	use(s, f->copies ? o.lent.length : 0);
+	return (0);
+}
+
+/*
+ * A partial frame of cut bytes, queued more of its bytes, a loss, and then the rest of
+ * the frame.  In between the program takes or not, by the three lowest bits of takes: in
+ * front of the queued bytes, behind the loss, and behind a second loss, if there is one.
+ * The first of these may still run as the queued bytes and the loss come.
+ */
+static uint32_t
+frame_with_a_gap(const smlm_stream_t *s, uint32_t way, uint32_t cut, uint32_t queued,
+    uint32_t takes, bool amid, bool twice, bool copies)
+{
+	finder_t f = { .copies = copies };
+
+	PASS(begin_reader(s));
+	s->arrive(s->hardware, the_frame, cut);
+	if ((takes & 1) != 0)
+		PASS(takes_once(s, &f, way, amid ? cut : 0, queued));
+	if ((takes & 1) == 0 || !amid) {
+		s->arrive(s->hardware, the_frame + cut, queued);
+		lose_by(s, way, cut);
+	}
+	if ((takes & 2) != 0)
+		PASS(takes_once(s, &f, way, 0, 0));
+	if (twice) {
+		s->arrive(s->hardware, the_frame + cut, 1);
+		lose_by(s, way, cut);
+	}
+	if ((takes & 4) != 0)
+		PASS(takes_once(s, &f, way, 0, 0));
+	s->arrive(s->hardware, the_frame + cut + queued, FRAME - cut - queued);
+	for (uint32_t i = 0; i < FRAME; i++)
+		PASS(takes_once(s, &f, way, 0, 0));
+	REQUIRE(f.frames == 0);
+	REQUIRE(f.losses > 0);
+	return (0);
+}
+
+/*
+ * No loss is closed up into a frame, whoever holds the bytes in front of it, wherever it
+ * cuts the frame, and whenever the program takes.  A run takes every twentieth of these
+ * sequences, from its seed's on, so twenty seeds in a row take each of them once.
+ */
+static uint32_t
+no_frame_over_a_loss(const smlm_stream_t *s, uint32_t seed)
+{
+	enum { SHARES = 20 };
+	uint32_t next = seed % SHARES;
+
+	if (s->waits)
+		return (0);
+	for (uint32_t way = s->lose != NULL ? ON_THE_WIRE : FOR_ROOM; way < WAYS; way++)
+		for (uint32_t cut = 1; cut < FRAME; cut++)
+			for (uint32_t queued = 0; queued + cut < FRAME; queued++)
+				for (uint32_t bits = 0; bits < 64; bits++) {
+					const bool amid = (bits & 8) != 0;
+
+					/* None runs that was not begun. */
+					if ((amid && (bits & 1) == 0) || next-- > 0)
+						continue;
+					next = SHARES - 1;
+					PASS(frame_with_a_gap(s, way, cut, queued,
+					    bits & 7, amid, (bits & 16) != 0,
+					    (bits & 32) != 0));
+				}
+	return (0);
+}
+
 /* The longest frame is lent whole wherever the one before it ended. */
 static uint32_t
 longest_frame_everywhere(const smlm_stream_t *s, uint32_t seed)
@@ -667,6 +860,8 @@ const smlm_stream_case_t smlm_reader_cases[SMLM_READER_CASES] = {
 	{ "waits_for_room", waits_for_room },
 	{ "arrives_while_lent", arrives_while_lent },
 	{ "loss_while_lent", loss_while_lent },
+	{ "lent_bytes_stay", lent_bytes_stay },
+	{ "no_frame_over_a_loss", no_frame_over_a_loss },
 	{ "longest_frame_everywhere", longest_frame_everywhere },
 	{ "reader_stops_last", reader_stops_last },
 	{ "reader_stops_while_lent", reader_stops_while_lent },

@@ -83,4 +83,7 @@ typedef struct {
 } spi_model_state_t;
 spi_model_state_t	spi_model_state(void);
 
+/* Called as the driver rings the doorbell, unless it is null. */
+extern void	(*spi_model_rung)(void);
+
 #endif /* !SMLM_RP2_SPI_BLOCK_H */

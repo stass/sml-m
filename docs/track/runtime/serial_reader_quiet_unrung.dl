@@ -6,4 +6,5 @@ item(id: :serial_reader_quiet_unrung, title: "Under Zephyr a serial line with a 
     loops that wait for quiet look again by themselves, so nothing hangs. Ring where the handler
     calls let_go, with a case of the host's test that a reader's end is told of.
     """).
+  closed(as: :done, note: "The handler of the line rings behind everything that it did (glue/boards/nrf_uarte.c). The host test gives up a reader alone and waits as a host does, reading quiet once per ring; the seed in which the receiver rests for good without a ring is caught (zephyr_serial_line_seed_quiet_unrung). The driver of the color LEDs had the same gap and rings too.").
 }

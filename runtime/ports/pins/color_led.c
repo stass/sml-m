@@ -87,15 +87,16 @@ darken(smlm_color_led_generator_t *g, void *place, bool reset)
 
 /*
  * Says that the frame is the program's again, if it was refused meanwhile.  No
- * frame is out, so no handler comes between.
+ * frame is out, so no handler comes between.  The doorbell rings in either case: the
+ * generator is quiet, and a host that gave its engine up may wait for that.
  */
 static void
 tell(smlm_color_led_generator_t *g)
 {
-	if (atomic_load(&g->refused) == 0)
-		return;
-	atomic_store(&g->refused, 0);
-	smlm_device_ready(&g->ready);
+	if (atomic_load(&g->refused) != 0) {
+		atomic_store(&g->refused, 0);
+		smlm_device_ready(&g->ready);
+	}
 	smlm_color_led_ring();
 }
 

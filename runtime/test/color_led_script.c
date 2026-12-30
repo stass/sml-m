@@ -74,6 +74,8 @@ void
 smlm_color_led_ring(void)
 {
 	smlm_color_led_script.rings++;
+	if (smlm_color_led_script.rung != NULL)
+		smlm_color_led_script.rung();
 }
 
 bool

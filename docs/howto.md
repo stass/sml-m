@@ -4492,7 +4492,14 @@ Run from repo root.
   its hardware (`renew`, `settle`, `stop`, `arrive` / `send`; each done + published on
   return) + what it can do (`waits` = its source holds back, else loses; `stops`);
   answers 0 or the failed line. A new driver: write a `smlm_stream_t`, run its table.
-  `fake_stream.c` = both over the generated fake: each function writes the next script
+  `lose` = the hardware itself loses a byte, null where the test cannot play that.
+  A new case or helper that calls the driver: also its lines in
+  `runtime/ports/arm-m/stack_targets.txt`, else `check-qemu` refuses it (`undeclared_target`).
+* **Quiet of a unit** (design 14 "Quiet arenas are not quiet drivers"): a handler that reports
+  rings the doorbell behind all it did, signaled or not; `runtime/test/host_waits.h` = the host
+  that gave its engine up and reads quiet once per ring: use it in every driver's
+  host test where a unit becomes quiet (seeds `*_quiet_unrung`).
+* `fake_stream.c` = a reader and a writer over the generated fake: each function writes the next script
   step; its `SEED_*` = one fault each (`test_stream_seed_N`). `streams.c`: the cases +
   the traces of `WatchRuns` with real scoped calls (`test_stream`). A test's own kind
   may not be named `Stream`: a structure of the release is taken.

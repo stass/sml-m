@@ -413,6 +413,19 @@ talks(smlm_engine_t *engine)
 	return (answers(engine, lost, sizeof(lost)));
 }
 
+/* The host sleeps, and reads the quiet again behind each ring alone. */
+static bool
+hears_of_quiet(uint64_t until)
+{
+	while (!smlm_an547_serial_quiet()) {
+		smlm_an547_idle_until(until);
+		if (smlm_an547_now() > until)
+			return (test_fail(running, "a host that sleeps on", 0));
+		smlm_an547_doorbell_clear();
+	}
+	return (true);
+}
+
 /*
  * The engine is given up while the program's last answer goes out, at whose first
  * byte the transmitter was held: the rest leaves behind the port's quiescing.
@@ -431,6 +444,7 @@ given_up(smlm_engine_t *engine)
 			return (test_fail(running, "no last answer", 0));
 	smlm_reset_devices(engine);
 	smlm_an547_quiesce();
+	smlm_an547_doorbell_clear();
 	if (smlm_an547_serial_quiet())
 		return (test_fail(running, "quiet with a transfer", 0));
 	allowed = FREELY;
@@ -438,8 +452,7 @@ given_up(smlm_engine_t *engine)
 	for (uint32_t i = 0; i < sizeof(in_brackets) - 1; i++)
 		if (other_end_takes() != in_brackets[i])
 			return (test_fail(running, "another last answer", i));
-	AWAIT(smlm_an547_serial_quiet());
-	return (true);
+	return (hears_of_quiet(smlm_an547_now() + PATIENCE));
 }
 
 /* What the arenas of an engine that was given up are overwritten with. */

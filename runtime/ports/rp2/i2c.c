@@ -104,7 +104,10 @@ report(void)
 	work.step_at = SMLM_NEVER;
 	work.phase = NONE;
 	smlm_i2c_report(&work.bus, work.error, smlm_rp2_now_us());
+#ifndef SMLM_RP2_SEED_QUIET_UNRUNG
+	/* Left out by a seeded fault: a host that waits for the quiet sleeps on. */
 	smlm_rp2_doorbell_ring();
+#endif
 }
 
 /*
@@ -294,11 +297,10 @@ smlm_rp2_bus_due(void)
 
 	if (now >= work.step_at)
 		step();
-	if (now >= work.bus_at) {
+	if (now >= work.bus_at)
 		smlm_bus_expired(&work.bus, now);
-		smlm_rp2_doorbell_ring();
-	}
 	arm_alarm();
+	smlm_rp2_doorbell_ring();
 }
 
 /* The engine ends, and with it what its parts made of the clock. */

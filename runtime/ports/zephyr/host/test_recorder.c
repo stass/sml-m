@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "host_waits.h"
 #include "pins.h"
 #include "pulse_cases.h"
 #include "recorder.h"
@@ -353,6 +354,15 @@ test_pending(smlm_unit_t *unit)
 	SMLM_CHECK(unit, !at_work() && smlm_zephyr_recorder_ready[0].signaled == 1);
 }
 
+/* The host that waits for the quiet of a turn. */
+static smlm_host_waits_t host = { .quiet = smlm_zephyr_recorder_quiet };
+
+static void
+rung(void)
+{
+	(void)smlm_host_reads(&host);
+}
+
 /*
  * The programs end in the middle of a turn, and one of an exchange that waits.  Until the
  * controller is at rest the port is not quiet, and nobody has the memory.
@@ -367,6 +377,8 @@ test_given_up(smlm_unit_t *unit)
 	play(5);
 	for (uint32_t i = 0; i < PULSE_LINES; i++)
 		recorders->reset(place_of(i), SMLM_KINDS_END_Pulse_line_finish);
+	recorder_model_rung = rung;
+	SMLM_CHECK(unit, !smlm_host_reads(&host));
 	for (uint32_t at = 5; at < SMLM_PULSE_TURN; at += 5000) {
 		play(at);
 		SMLM_CHECK(unit, !smlm_zephyr_recorder_quiet());
@@ -374,7 +386,7 @@ test_given_up(smlm_unit_t *unit)
 	recorder_model_pass_to(recorder_model.ends);
 	SMLM_CHECK(unit, !recorder_model_settled() && !smlm_zephyr_recorder_quiet());
 	(void)finish();
-	SMLM_CHECK(unit, recorder_model_settled() && smlm_zephyr_recorder_quiet());
+	SMLM_CHECK(unit, recorder_model_settled() && host.knows);
 	/* The one that waited never began. */
 	SMLM_CHECK(unit, recorder_model.from < (uint8_t *)place_of(1));
 	memset(places, GUARD_BYTE, sizeof(places));

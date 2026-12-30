@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "color_led_script.h"
+#include "host_waits.h"
 #include "pin.h"
 #include "unit.h"
 
@@ -107,6 +108,23 @@ show(void)
 	return ((uint32_t)
 	    smlm_color_led_calls[SMLM_KINDS_OPERATION_ColorLed_strip_show](
 	    &place, 0, 0, 0));
+}
+
+/* No frame is out, for the program or for a reset, so nothing leads to a place. */
+static bool
+is_quiet(void)
+{
+	return (atomic_load(&generator.out) == NULL &&
+	    atomic_load(&generator.ending) == 0);
+}
+
+/* The host that waits for that. */
+static smlm_host_waits_t host = { .quiet = is_quiet };
+
+static void
+rung(void)
+{
+	(void)smlm_host_reads(&host);
 }
 
 /* A strip of PIXELS pixels whose configuration's frame is out, or has ended. */
@@ -457,9 +475,9 @@ test_reset_during_reset(smlm_unit_t *unit)
 
 /*
  * An engine given up while a frame is out: its place is the port's until the last
- * frame has ended, and from there no call leads to it, that of a port's quiesce among
- * them.  The next engine's place, of the same generator, is the only one that its
- * calls reach.
+ * frame has ended, of which the host learns by a ring though nothing was refused.
+ * From there no call leads to it, that of a port's quiesce among them.  The next
+ * engine's place, of the same generator, is the only one that its calls reach.
  */
 static void
 test_places(smlm_unit_t *unit)
@@ -475,11 +493,14 @@ test_places(smlm_unit_t *unit)
 		SMLM_CHECK(unit, smlm_color_led_script_end());
 		SMLM_CHECK_EQ(unit, show(), OK);
 		smlm_color_led_reset(&place, end);
+		port->rung = rung;
+		SMLM_CHECK(unit, !smlm_host_reads(&host));
 		do {
 			SMLM_CHECK(unit, port->place == &place);
 			SMLM_CHECK(unit, atomic_load(&generator.out) == &place);
 		} while (smlm_color_led_script_end() && port->out != NULL);
 		SMLM_CHECK(unit, atomic_load(&generator.out) == NULL);
+		SMLM_CHECK(unit, host.knows);
 		SMLM_CHECK_EQ(unit, port->starts, end == OFF ? 3 : 2);
 		/* The arena is another engine's, and the pad too. */
 		place = NULL;
