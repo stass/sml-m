@@ -1737,6 +1737,19 @@ zephyr-nrf54l15_pulses zephyr-nrf54l15_pulses_radio: zephyr-nrf54l15_%: configur
 	    '-DSMLMICRO_ARCHIVES=$(subst $(space),;,$(foreach archive,ports/nrf54l15/libsmlm_zephyr_pulses libsmlm_kinds libsmlmicro,$(abspath $(BUILD))/runtime/nrf54l15/$(archive).a))' \
 	    $(if $(filter %_radio,$*),$(ZEPHYR_PULSES_RADIO))
 
+# What looks at twelve pads cost on the micro:bit V2, alone and beside the radio, said on the
+# board's console run behind run.
+.PHONY: zephyr-looks-archive zephyr-microbit_looks zephyr-microbit_looks_radio
+zephyr-looks-archive: configure-cortex-m4f
+	$(CMAKE) --build '$(BUILD)/runtime/cortex-m4f' --target smlmicro smlm_zephyr_microbit_looks
+
+zephyr-microbit_looks zephyr-microbit_looks_radio: zephyr-%: zephyr-looks-archive
+	rm -f '$(BUILD)/zephyr/$*.hex'
+	$(call zephyr_m4f,bbc_microbit_v2/nrf52833,runtime/ports/zephyr/firmware/looks,$(abspath $(BUILD))/zephyr/$*,ports/cortex-m4f/libsmlm_zephyr_microbit_looks libsmlmicro) \
+	    $(if $(filter %_radio,$*),$(ZEPHYR_PULSES_RADIO))
+	$(RUBY) tools/zephyr/hex_range.rb 0 0x50000 '$(BUILD)/zephyr/$*/zephyr/zephyr.hex'
+	cp -f '$(BUILD)/zephyr/$*/zephyr/zephyr.hex' '$(BUILD)/zephyr/$*.hex'
+
 # The trial firmwares of the Bangle.js 2, each checked as linked: smallest, without Zephyr,
 # and never_feeds and feeds, which feeds the watchdog for a minute.  And what the
 # checks have to refuse, by the finding that names it: in the smallest program each

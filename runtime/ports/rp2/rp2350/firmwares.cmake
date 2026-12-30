@@ -156,6 +156,12 @@ smlm_rp2350_link(${name} rp2350/test_generators.c panel_dark_engine 60000000)
 target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
 smlm_rp2_bound(${name})
 
+# The looks at twelve pads beside the panel.
+set(name rp2350_interstate75w_looks)
+smlm_rp2_looks_figures(${name} panel_dark_engine SMLM_RP2_LOOKS_PANEL)
+target_sources(${name} PRIVATE ${smlm_rp2350_hub75})
+smlm_rp2350_definition(${name})
+
 # Engines given up while a show of the panel awaits its proof (test_given_up.c).
 set(name rp2350_interstate75w_given_up)
 smlm_rp2350_link(${name} rp2350/test_given_up.c panel_dark_engine 60000000)

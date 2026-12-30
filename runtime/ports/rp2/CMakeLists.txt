@@ -529,6 +529,18 @@ function(smlm_rp2_port_test name test port)
 	smlm_rp2_bound(${name})
 endfunction()
 
+# What looks at twelve pads cost and how late they come (measure_looks_board.c), with nothing
+# wired: a measurement of some nine minutes, by a runner whose deadline leaves it them.
+# The link puts the measurement around the port's two handlers.
+function(smlm_rp2_looks_figures name port)
+	smlm_rp2_link(${name} measure_looks_board.c ${port} 700000000 ${ARGN})
+	target_sources(${name} PRIVATE ${PROJECT_SOURCE_DIR}/ports/pins/measure_looks.c
+	    ${PROJECT_SOURCE_DIR}/ports/pins/looks.c)
+	target_link_options(${name} PRIVATE -Wl,--wrap=smlm_rp2_shared_irq
+	    -Wl,--wrap=smlm_rp2_input_irq)
+	smlm_rp2_bound(${name})
+endfunction()
+
 # The recorder of timed pulses by its entry in a board's table, held to what a state
 # machine of the first block samples from its pads, beside the board's SPI bus: name,
 # with nothing wired, and name_wire, over a wire from GP0 to GP1 too.  Its seeds, each
@@ -589,6 +601,7 @@ endforeach()
 # the load to the end line.
 smlm_rp2_link(rp2040_console test_console.c console 30000000)
 smlm_rp2_bound(rp2040_console)
+smlm_rp2_looks_figures(rp2040_looks engine)
 
 function(smlm_rp2040_port_test name test port)
 	smlm_rp2_port_test(rp2040_${name} "${test}" ${port} ${ARGN})

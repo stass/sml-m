@@ -173,7 +173,7 @@ smlm_serial_writer_reset: smlm_an547_mask smlm_an547_unmask uart_lock uart_unloc
 smlm_serial_writer_configure: line_open uart_open
 
 # The users of the alarm that the drivers of the RP2040's port share (smlm_rp2_user_t).
-smlm_rp2_shared_irq: i2c_block_called uart_called
+smlm_rp2_shared_irq: i2c_block_called uart_called looks_called
 smlm_rp2_shared_end: i2c_block_called uart_called
 
 # The RP2040's test of its serial lines, which calls the driver as an engine does.
@@ -239,3 +239,12 @@ writer_at_random: open_send close_send discard_send smlm_serial_writer_reset cab
 passes_both_ways: answer_room open_take close_take smlm_serial_reader_reset cable_renew_reader cable_arrive cable_reach cable_hand_over cable_settle open_send close_send discard_send smlm_serial_writer_reset cable_renew_writer cable_send
 writer_ends_amid_input: answer_room open_take close_take smlm_serial_reader_reset cable_renew_reader cable_arrive cable_reach cable_hand_over cable_settle open_send close_send discard_send smlm_serial_writer_reset cable_renew_writer cable_send
 reader_ends_amid_output: answer_room open_take close_take smlm_serial_reader_reset cable_renew_reader cable_arrive cable_reach cable_hand_over cable_settle open_send close_send discard_send smlm_serial_writer_reset cable_renew_writer cable_send
+
+# The looks at pads: a board's port of them, and what the measurement's lines are told.
+# A report that an asking makes itself asks for nothing.
+smlm_looks_add: looks_lock looks_clock looks_level looks_ask looks_unlock
+smlm_looks_stop: looks_lock looks_forget looks_ask looks_alarm looks_unlock
+smlm_looks_reported: looks_lock looks_clock looks_forget looks_level changed rested looks_alarm looks_unlock
+smlm_looks_due: looks_lock looks_clock looks_level changed rested looks_ask looks_alarm looks_unlock
+smlm_measure_looks_timer_begins: looks_clock
+work: looks_clock

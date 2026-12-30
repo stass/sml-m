@@ -4401,11 +4401,20 @@ Run from repo root.
   0.6 ms). Host test `zephyr_temperature` (both boards' tables, `host/fake_sensor.h`);
   tests that link a table and read none: `host/no_temperature.c`, `host/no_pads.c`. Board
   cases `temperature`, `radio_temperature` (`firmware/thermometer.c`).
-* Pads looked at at a fixed pace (a knob, a remote's receiver; no kind uses it yet, no
-  firmware links it): `ports/pins/looks.c`, contract + every figure in `looks.h` (125 us
+* Pads looked at at a fixed pace (a knob, a remote's receiver; no kind uses it yet, only the
+  measurement links it): `ports/pins/looks.c`, contract + every figure in `looks.h` (125 us
   apart, 20 ms of rest, 12 pads); port = `smlm_looks_port_t`. Host test
   `runtime/test/test_looks.c` over `looks_model.h` (a chip w/ levels, one w/ latched
   edges; late handlers), seeds `test_looks_seed_*`.
+  What they cost: `ports/pins/measure_looks.c` (stretches held against one w/ nothing
+  listened to, share = passes that the thread loses), board parts
+  `rp2/measure_looks_board.c` -> `rp2040_looks`, `rp2350_interstate75w_looks` (panel on;
+  by `tools/board/rp2040.rb --deadline 900`, 9 min), `zephyr/firmware/looks` -> `make
+  zephyr-microbit_looks{,_radio}` (text at 115200, read by hand). No wire: the first pad's
+  pull changes. Trap: while Zephyr's kernel calls its timers `k_uptime_ticks` stands at the
+  tick each was set to, so by it no handler is ever late; read the chip's count
+  (`z_nrf_rtc_timer_read`). Counting moves the share by up to 5 % of the processor itself: the looks'
+  share is that of the stretches "not counted".
 * **Streams** (`Stream.reader`, `Stream.writer`, `basis/kinds/stream.toml`; design 13
   "A stream"): `runtime/test/stream_cases.{h,c}` = what every driver of either is held
   to, freestanding, over its `smlm_device_t` + a `smlm_stream_t` of functions that play
