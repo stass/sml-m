@@ -1,4 +1,4 @@
-(** Float_arithmetic: the float operations of SMLMicro
+(** Float_arithmetic: the float operations of SML/M
     on a float's bit pattern, the one definition of them that the
     evaluator uses and constant folding is to share.  The result of each depends
     on the operands' patterns alone.

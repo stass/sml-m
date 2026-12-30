@@ -293,9 +293,9 @@ let misplaced =
 let multibyte =
   "a character literal holds one 8-bit character, and this one takes more \
    than one byte in UTF-8: write it in a string literal, or a byte as \
-   `\\ddd`; Unicode code points as characters come after SMLMicro 0.1"
+   `\\ddd`; Unicode code points as characters come after SML/M 0.1"
 
-let qualified = "SMLMicro 0.1 has no qualified operator names: "
+let qualified = "SML/M 0.1 has no qualified operator names: "
 
 let parse_word =
   "`parse` is a reserved word, which opens the parse form, as in `parse e \
@@ -317,15 +317,15 @@ let val_star_outside_let =
 
 let error_cases =
   [ ( "val x = raise Fail \"x\"",
-      "test.sml:1:9: SMLMicro has no exceptions, so no `raise`: return \
+      "test.sml:1:9: SML/M has no exceptions, so no `raise`: return \
        `Err` or `NONE` for an expected failure, and apply \
        `General.unreachable ()` in a branch that cannot happen" );
     ( "exception E",
-      "test.sml:1:1: SMLMicro has no exceptions, so no `exception` \
+      "test.sml:1:1: SML/M has no exceptions, so no `exception` \
        declaration: declare a datatype that lists the errors, and return \
        them in a `result`" );
     ( "val x = f y handle _ => 0",
-      "test.sml:1:13: SMLMicro has no exceptions, so no `handle`: match \
+      "test.sml:1:13: SML/M has no exceptions, so no `handle`: match \
        the `result` or `option` the operation returns with `case`" );
     ( "val* x = Ok 1",
       "test.sml:1:1: " ^ val_star_outside_let );
@@ -343,22 +343,22 @@ let error_cases =
        `val*` declarations, and a recursive function with `fun` before \
        them" );
     ( "abstype t = A with end",
-      "test.sml:1:1: SMLMicro has no `abstype`: declare the type in a \
+      "test.sml:1:1: SML/M has no `abstype`: declare the type in a \
        structure with an opaque signature (`:>`)" );
     ( "infixr 5 ++",
-      "test.sml:1:1: SMLMicro 0.1 has no fixity declarations: apply the \
+      "test.sml:1:1: SML/M 0.1 has no fixity declarations: apply the \
        function in prefix form" );
     ( "functor F (X : S) = X",
-      "test.sml:1:1: SMLMicro 0.1 has no functors or sharing \
+      "test.sml:1:1: SML/M 0.1 has no functors or sharing \
        constraints: write a structure for each use" );
     ( "fun f (x : ''a) = x",
-      "test.sml:1:12: SMLMicro has no equality type variables: use a \
+      "test.sml:1:12: SML/M has no equality type variables: use a \
        type variable such as `'a` and pass the comparison as a function" );
     ( "val v = #[1, 2]",
-      "test.sml:1:9: `#[` is not SMLMicro 0.1 syntax: write `vector \
+      "test.sml:1:9: `#[` is not SML/M 0.1 syntax: write `vector \
        [e1, ..., en]`" );
     ( "structure M :> S where type t = int = struct end",
-      "test.sml:1:18: SMLMicro 0.1 has no `where type`: write the type out \
+      "test.sml:1:18: SML/M 0.1 has no `where type`: write the type out \
        in the signature as a manifest specification `type t = ty`, or \
        ascribe the signature transparently with `:` where the type is to \
        stay visible" );
@@ -466,7 +466,7 @@ let error_cases =
   "test.sml:1:10: " ^ parse_word );
 ( "val with = 1",
   "test.sml:1:5: `with` is a reserved word, which stands only in the \
-   parse form, as in `parse e with <<x:u8>> of ...`; SMLMicro has no \
+   parse form, as in `parse e with <<x:u8>> of ...`; SML/M has no \
    `abstype`, and as a name, choose another" );
 ( "val v = parse s with <<x:u8>> of Done n => n | Need k => 0 | Fail (r, \
    i) => 0",
@@ -545,7 +545,7 @@ let error_cases =
     ( "datatype t = datatype u and v = A",
       "test.sml:1:25: syntax error: `and` is not expected here" );
     ( "datatype t = A | op Op of int",
-      "test.sml:1:18: SMLMicro has no `op` in a constructor binding: a \
+      "test.sml:1:18: SML/M has no `op` in a constructor binding: a \
        datatype declares no infix constructor, so write the name alone" );
     ( "datatype t = A | = of int",
       "test.sml:1:18: `=` is a fixed operator and cannot be rebound: \
@@ -574,13 +574,13 @@ let error_cases =
     ( "fun f (A.B.:: (h, _)) = h",
       "test.sml:1:8: " ^ qualified ^ "write `op ::`" );
     ( "val x = 1 and rec f = fn y => y",
-      "test.sml:1:15: SMLMicro has no `rec` after `and` in a `val`: write \
+      "test.sml:1:15: SML/M has no `rec` after `and` in a `val`: write \
        the recursive group as `fun ... and ...`" );
     ( "print \"x\"",
-      "test.sml:1:1: SMLMicro has no bare top-level expression: write \
+      "test.sml:1:1: SML/M has no bare top-level expression: write \
        `val _ = e`" );
     ( "val x = 1;\nf x; val y = 2",
-      "test.sml:2:1: SMLMicro has no bare top-level expression: write \
+      "test.sml:2:1: SML/M has no bare top-level expression: write \
        `val _ = e`" );
     ( "val x = 1\n(* \xff *)",
       "test.sml:2:4: a byte that is not UTF-8 text" ) ]
@@ -604,7 +604,7 @@ let refusal_names_file () =
   | Error error ->
       Alcotest.(check string)
         "diagnostic"
-        "app/main.sml:2:1: SMLMicro has no bare top-level expression: write \
+        "app/main.sml:2:1: SML/M has no bare top-level expression: write \
          `val _ = e`"
         (Parse.describe error)
 

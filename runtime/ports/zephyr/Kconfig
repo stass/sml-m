@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 config SMLMICRO
-	bool "SMLMicro engine"
+	bool "SML/M engine"
 	imply FPU
 	imply FPU_SHARING
 	imply HW_STACK_PROTECTION
 	imply EXTRA_EXCEPTION_INFO
 	help
-	  Runs the SMLMicro engine on a thread of its own, the lowest above
+	  Runs the SML/M engine on a thread of its own, the lowest above
 	  the kernel's idle thread, and links the runtime's archives.  The
 	  options implied are those of them that the architecture has.
 

@@ -1,4 +1,4 @@
-# SMLMicro budget: the libraries that a project file names. Checked alone: it
+# SML/M budget: the libraries that a project file names. Checked alone: it
 # reads no other file of this specification, and the ledger none of it.
 #
 # A project file, a program's or a library's, may state one key above its

@@ -1,7 +1,7 @@
 (** The types of Parse's answers, declared once for parse.mli and
     parse.ml. *)
 
-(** The reserved words of SMLMicro that SML leaves free as names or gives
+(** The reserved words of SML/M that SML leaves free as names or gives
     another use. *)
 type reserved_word = At_word | Region_word | Parse_word | With_word
 
@@ -24,7 +24,7 @@ type problem =
       (** a syntax error at one of these words, such as one used as a
           name *)
   | Refused_form of Grammar_refusal.t
-      (** an SML core form that SMLMicro leaves out *)
+      (** an SML core form that SML/M leaves out *)
   | Too_deep  (** a node nested deeper than Parse.max_nesting *)
 
 (** What was probably meant at an error. *)

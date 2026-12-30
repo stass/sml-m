@@ -1,4 +1,4 @@
-# SMLMicro lifecycle: the process slots of one app, the app's state, the
+# SML/M lifecycle: the process slots of one app, the app's state, the
 # restart rule and the halt traversal, explored exhaustively over small
 # bounds.
 #

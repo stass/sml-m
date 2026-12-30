@@ -13,7 +13,7 @@ item(id: :integer_truncate_reading, title: "What `truncate`, `toLarge` and `from
     Design 4's naming rule says `truncate` keeps the low bits and is the only way to drop high
     bits, but not from which type: from `int` (`U8.truncate : int -> u8`), from the widest of
     its family (`i64`, `u64`), or a family `truncateI64` per source type. SML's `toLarge` and
-    `fromLarge` name `LargeInt` and `LargeWord`, which SMLMicro has no type for (`i64` and
+    `fromLarge` name `LargeInt` and `LargeWord`, which SML/M has no type for (`i64` and
     `u64` would serve). The Basis leaves the three out (basis/integer.sml). Recommendation:
     `truncate` from `i64` in signed structures and from `u64` in unsigned ones, so one
     function drops the high bits of any value after a widening conversion; `toLarge` and

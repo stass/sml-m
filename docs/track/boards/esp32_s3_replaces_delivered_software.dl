@@ -1,4 +1,4 @@
-item(id: :esp32_s3_replaces_delivered_software, title: "Whether SMLMicro's firmware replaces the firmware that an ESP32-S3 board is delivered with, first the T-Deck's", severity: :medium) {
+item(id: :esp32_s3_replaces_delivered_software, title: "Whether SML/M's firmware replaces the firmware that an ESP32-S3 board is delivered with, first the T-Deck's", severity: :medium) {
   tag(name: :question).
   tag(name: :portability).
   body(text: """

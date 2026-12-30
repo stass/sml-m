@@ -14,7 +14,7 @@ item(id: :clang_device_toolchain, title: "The pieces of a clang build for the Co
     __aeabi_memmove4 and no float helper, and the link check runs on it in make check C=qemu.
     Open: esp-clang for Xtensa and upstream clang for RISC-V.
     Floating-point helpers (design 9 "Every implementation gives these results", design 14
-    "Building the runtime"): every helper a build links must give SMLMicro's numerical results,
+    "Building the runtime"): every helper a build links must give SML/M's numerical results,
     subnormals kept and a NaN recognized from its whole pattern; Arm's run-time ABI permits
     helpers that flush subnormals, lack NaN support or recognize a binary64 NaN from its upper
     word (design reference H12), so ABI conformance proves nothing (f32 00000001 + 0 must be

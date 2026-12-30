@@ -1,4 +1,4 @@
-(** Infer: type inference for SMLMicro programs: Hindley-Milner with the value
+(** Infer: type inference for SML/M programs: Hindley-Milner with the value
     restriction and monomorphic recursion inside a recursive group, over
     the core forms of the syntax tree and structures without signatures,
     giving the typed tree. *)

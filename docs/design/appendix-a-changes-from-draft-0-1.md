@@ -2,7 +2,7 @@
 
 | Topic | Draft 0.1 | This draft | Why |
 |---|---|---|---|
-| Name | Embedded ML, `EML1`, `ml_` | SMLMicro, `SMLM`, `smlm_` | Owner decision |
+| Name | Embedded ML, `EML1`, `ml_` | SML/M, `SMLM`, `smlm_` | Owner decision |
 | License | MIT or BSD-2-Clause suggested | BSD-2-Clause | Owner decision |
 | Compiler | Language unstated; reuse LunarML if practical | OCaml, own front end | The dialect diverges from SML in syntax and typing, and LunarML's IR carries no lifetime information |
 | Staging | P0, P1, P2 | 0.1 and later, with milestones in the plan | One usable release with a smaller scope |

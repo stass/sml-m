@@ -1,6 +1,6 @@
-(** The syntax tree of SMLMicro source, as Parse builds it.
+(** The syntax tree of SML/M source, as Parse builds it.
 
-    It is the SML core of SMLMicro without exceptions: types, patterns,
+    It is the SML core of SML/M without exceptions: types, patterns,
     expressions and declarations.  Every construct that stands for a piece
     of source is a [node] with its span.  The tree keeps the source's
     structure and resolves nothing: a name is not yet a variable or a
@@ -33,7 +33,7 @@ type literal =
           integer type; typing checks the range of the literal's type. *)
   | Word of Int64.t  (** [0w5], [0wx1F]; unsigned, as [Int]. *)
   | Real of string
-      (** The literal as written, such as ["6.02E~23"]: SMLMicro rounds it
+      (** The literal as written, such as ["6.02E~23"]: SML/M rounds it
           once into the format its type selects, which typing knows. *)
   | Char of Source_text.character
       (** [#"a"]: one 8-bit character, ordinal 0 to 255; the lexer accepts only
@@ -151,7 +151,7 @@ and exp_desc =
   | Literal of literal
   | Name of long_name
   | Operator of Infix.t
-      (** [op +]: the operator as a value, with the meaning SMLMicro fixes
+      (** [op +]: the operator as a value, with the meaning SML/M fixes
           for it (Infix.meaning) *)
   | Selector of label  (** [#lab] *)
   | Tuple of exp list  (** [()] is the empty tuple *)

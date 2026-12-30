@@ -1,14 +1,14 @@
-(* Lexer: SMLMicro source text as tokens.
+(* Lexer: SML/M source text as tokens.
 
    The lexical rules are SML '97's (Definition, section 2), narrowed by
-   SMLMicro: no exceptions, no fixity declarations, no equality type
+   SML/M: no exceptions, no fixity declarations, no equality type
    variables, and `<<` and `>>` are tokens of their own (bit syntax), as is
    `val*` when no other symbolic character follows it
    ([val_before_symbol]).  An unqualified identifier is classified once,
    in [classify_alnum] or
    [classify_symbolic]: an infix identifier becomes the token of its
    precedence level (Infix gives the fixed set), a reserved word its
-   keyword token, a word SMLMicro leaves out its refusal, the name of an
+   keyword token, a word SML/M leaves out its refusal, the name of an
    annotation its refusal as a reserved word, anything else an identifier.
    A qualified identifier whose last part is an infix identifier is
    refused ([qualified]); its last part is not classified further.
@@ -20,7 +20,7 @@
    the tree keeps: an integer as its unsigned 64-bit magnitude (a larger
    one is a problem), a string with its escapes decoded and checked to be
    UTF-8 text, a character as its one byte.  A float literal keeps its
-   text (SMLMicro rounds it into the format its type selects).
+   text (SML/M rounds it into the format its type selects).
 
    Bounds: every rule consumes at least one byte or ends the text (the
    rule for `@` before a word gives the word back, so a byte is read at
@@ -45,8 +45,8 @@ type problem = Lexer_types.problem
 
 type outcome = Lexer_types.outcome
 
-(* The reserved words that are not infix identifiers: SML's, SMLMicro's
-   own, the words of Standard ML that SMLMicro reserves but does not read,
+(* The reserved words that are not infix identifiers: SML's, SML/M's
+   own, the words of Standard ML that SML/M reserves but does not read,
    and the names of the annotations. *)
 let reserved_words =
   List.map
@@ -244,7 +244,7 @@ let emit (token : Parser.token) : outcome = Token token
 let fail (problem : problem) : outcome = Problem problem
 
 (* A qualified identifier, unless its last part is an infix identifier
-   (`Int.+`, `List.@`), which SMLMicro refuses: an operator is written
+   (`Int.+`, `List.@`), which SML/M refuses: an operator is written
    with `op`, or as the Basis function it names.  Every qualified name of
    the tree is built here, so none ends in an operator. *)
 let qualified ~identifier path name =

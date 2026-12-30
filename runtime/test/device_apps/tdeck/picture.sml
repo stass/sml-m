@@ -23,7 +23,7 @@ fun corners (width, height) =
   end
 
 val lines =
-  [ (60, 48, Screen.text (Screen.small, "small: SMLMicro on the T-Deck, 0123456789"))
+  [ (60, 48, Screen.text (Screen.small, "small: SML/M on the T-Deck, 0123456789"))
   , (60, 64, Screen.colors (yellow, blue, Screen.text (Screen.medium, "medium, yellow on blue")))
   , (60, 88, Screen.text (Screen.large, "large text"))
   , (60, 128, Screen.text (Screen.digits, "12:34")) ]

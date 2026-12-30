@@ -34,7 +34,7 @@ enum {
 	RANDOM_LOADS = 3000,
 };
 
-#define	FOUND	"Found: Some board, rev 2 running SMLMicro 0.1.0.\n"
+#define	FOUND	"Found: Some board, rev 2 running SML/M 0.1.0.\n"
 #define	RUNS	"Running. It starts by itself whenever the board has power.\n"
 #define	UNKNOWN	"What the board holds is not known until it reports: run "	\
 		"this again.\n"
@@ -142,11 +142,11 @@ test_silent_ports(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, desk.wrote[1], 0);
 	SMLM_CHECK(unit, says("No board found.\n"
 	    "The serial port /dev/cu.port0 is there, and nothing on it says "
-	    "SMLMicro.\n"
+	    "SML/M.\n"
 	    "The serial port /dev/cu.port1 is there, and nothing on it says "
-	    "SMLMicro.\n"
+	    "SML/M.\n"
 	    "Unplug the board, plug it in and run this again. If a serial "
-	    "terminal is open, close it first. A new board needs SMLMicro "
+	    "terminal is open, close it first. A new board needs SML/M "
 	    "installed before its first program.\n"));
 	SMLM_CHECK_EQ(unit, desk.tools, 0);
 	desk_clear();
@@ -206,7 +206,7 @@ test_board_count(smlm_unit_t *unit)
 	desk.port_count = 0;
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NONE);
 	SMLM_CHECK(unit, says("No board found. Plug one in with a cable that "
-	    "carries data. If it does not run SMLMicro yet, hold BOOTSEL while "
+	    "carries data. If it does not run SML/M yet, hold BOOTSEL while "
 	    "you plug it in. An nRF52840 Dongle whose light pulses red is in "
 	    "its own loader: unplug it and plug it in.\n"));
 
@@ -230,7 +230,7 @@ test_board_count(smlm_unit_t *unit)
 }
 
 #define	ON_PORT(number)							\
-	"  /dev/cu.port" number ": Some board, rev 2 running SMLMicro 0.1.0\n"
+	"  /dev/cu.port" number ": Some board, rev 2 running SML/M 0.1.0\n"
 
 /* A board beside others, each way: the chosen one alone gets a byte. */
 static void
@@ -461,8 +461,8 @@ test_unfit(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NONE);
 	desk.identity = "smlmicro 00000009 0.9 A board\n";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_FORMAT);
-	SMLM_CHECK(unit, says("The board runs SMLMicro 0.9 and this smlm builds "
-	    "for 0.2. Install SMLMicro 0.2 on the board as you did the first "
+	SMLM_CHECK(unit, says("The board runs SML/M 0.9 and this smlm builds "
+	    "for 0.2. Install SML/M 0.2 on the board as you did the first "
 	    "time, or use smlm 0.9.\n"));
 	SMLM_CHECK_EQ(unit, desk.wrote[0], 0);
 
@@ -753,14 +753,14 @@ test_failing_program(smlm_unit_t *unit)
 	desk.loads = 0;
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_BACK_IN_LOADER);
 	SMLM_CHECK_EQ(unit, desk.loads, 2);
-	SMLM_CHECK(unit, says("The program was written, and SMLMicro itself failed "
+	SMLM_CHECK(unit, says("The program was written, and SML/M itself failed "
 	    "when the board started: please report it. The board started again "
 	    "by itself and did not start the program. To try it again, type the "
 	    "same command again.\n"));
 	/* The board that waits is found, and stopped or loaded as usual. */
 	SMLM_CHECK_EQ(unit, stop(), BOARD_CLEARED);
 	SMLM_CHECK(unit, strcmp(desk.said, "Found: Some board, rev 2 with "
-	    "SMLMicro 0.1.0, which failed there and started again without a "
+	    "SML/M 0.1.0, which failed there and started again without a "
 	    "program: please report it.\n") == 0);
 	desk_clear();
 
@@ -800,7 +800,7 @@ test_no_answer(smlm_unit_t *unit)
 	desk.deaf = true;
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_NO_ANSWER);
 	SMLM_CHECK(unit, says("The board does not answer. Unplug it, plug it in "
-	    "and run this again. If that does not help, install SMLMicro on it "
+	    "and run this again. If that does not help, install SML/M on it "
 	    "again. Nothing was written.\n"
 	    "If the board's earlier program does not run, unplug the board and "
 	    "plug it in.\n"));
@@ -876,7 +876,7 @@ test_stay(smlm_unit_t *unit)
 	desk.event_at = 4500;
 	SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
 	    sizeof(words)), BOARD_FELL_BACK);
-	SMLM_CHECK(unit, says("SMLMicro itself failed on the board: please report "
+	SMLM_CHECK(unit, says("SML/M itself failed on the board: please report "
 	    "it. The board started again by itself and did not start the "
 	    "program. To start it, type the same command again.\n"));
 	desk_clear();
@@ -1005,7 +1005,7 @@ test_radio_of_ended(smlm_unit_t *unit)
 		SMLM_CHECK(unit, says("The program came to its end. The board is "
 		    "ready.\n"));
 		SMLM_CHECK(unit, says_last("A phone is still connected to the "
-		    "board, whose name is \"SMLMicro-3F2A\", and what it writes "
+		    "board, whose name is \"SML-M-3F2A\", and what it writes "
 		    "reaches no program.\nThe radio has not yet taken the last "
 		    "change of what the board advertises.\n"));
 		desk_clear();
@@ -1262,7 +1262,7 @@ test_texts(smlm_unit_t *unit)
 		SMLM_CHECK(unit, account_of(&a) && a.starts == 1);
 		SMLM_CHECK_EQ(unit, a.shown, 40);
 		SMLM_CHECK_EQ(unit, a.missing, 0);
-		SMLM_CHECK(unit, strstr(desk.said, "running SMLMicro 0.1.0.\n"
+		SMLM_CHECK(unit, strstr(desk.said, "running SML/M 0.1.0.\n"
 		    "Running. It starts by itself whenever the board has power.\n"
 		    "Ctrl-C ends this command and leaves the program running.\n"
 		    "main: line 0\nworker 1: line 1\n") != NULL);
@@ -1513,7 +1513,7 @@ test_port_returns_as_another(smlm_unit_t *unit)
 	SMLM_CHECK(unit, desk_holds(earlier, sizeof(earlier)));
 	desk_clear();
 
-	/* Another board of SMLMicro's says its name, and is asked nothing. */
+	/* Another board of SML/M's says its name, and is asked nothing. */
 	lay();
 	desk.leaves = desk.renamed = true;
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
@@ -1531,7 +1531,7 @@ test_port_returns_as_another(smlm_unit_t *unit)
 
 /* ---- the watch ----------------------------------------------------------------- */
 
-#define	WATCH_FOUND	"Found: Bangle.js 2 running SMLMicro 0.1.0.\n"
+#define	WATCH_FOUND	"Found: Bangle.js 2 running SML/M 0.1.0.\n"
 #define	WATCH_RUNS	"Running. It runs until the watch restarts, which its "	\
 			"button does, held for longer than the buzz.\n"
 #define	WATCH_HOLD	"Run this again, and when it looks for the watch, hold "	\
@@ -1539,7 +1539,7 @@ test_port_returns_as_another(smlm_unit_t *unit)
 #define	WATCH_GONE	"The watch stopped answering. If it is only out of "	\
 			"reach, what it runs goes on. If it restarted, it runs "	\
 			"its own program again, and if nobody held its button, "	\
-			"SMLMicro may have failed on it. " WATCH_HOLD
+			"SML/M may have failed on it. " WATCH_HOLD
 
 /*
  * A load and a stop of the watch: under the number that its loader says, without a
@@ -1593,7 +1593,7 @@ test_watch_named(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_RUNS);
 	SMLM_CHECK(unit, says(RUNS));
 	desk_clear();
-	/* Another watch of SMLMicro's than the one that was asked for. */
+	/* Another watch of SML/M's than the one that was asked for. */
 	desk_lay_watch(NULL, 0, 0);
 	desk.identity = "smlmicro 00000002 0.1.0 Some watch\n";
 	SMLM_CHECK_EQ(unit, run(SMALL), BOARD_OTHER_NAME);
@@ -1724,7 +1724,7 @@ test_watch_stay(smlm_unit_t *unit)
 	SMLM_CHECK_EQ(unit, desk_command(image, SMALL, &project, words,
 	    sizeof(words)), BOARD_LEFT);
 	SMLM_CHECK(unit, says("\nThe program runs on, until the watch restarts.\n"
-	    "A phone finds the watch from now on, as \"SMLMicro-3F2A\".\n"));
+	    "A phone finds the watch from now on, as \"SML-M-3F2A\".\n"));
 	SMLM_CHECK(unit, strcmp(desk.said, WATCH_FOUND WATCH_RUNS
 	    "Ctrl-C ends this command and leaves the program running.\n") == 0);
 	desk_clear();

@@ -20,7 +20,7 @@
   node owns its payload and its children, and what is removed is freed.
 - Both: a payload's text holds the key with nine decimals, where JavaScript
   writes its shortest digits; nothing reads it. The text is a vector of
-  characters in SMLMicro, whose Basis has no way to join strings yet.
+  characters in SML/M, whose Basis has no way to join strings yet.
 - Both: the random numbers start anew in each iteration, and the check at
   the end, the original's size and order of the keys, also takes a checksum
   of them. The measurement of pauses is left out.

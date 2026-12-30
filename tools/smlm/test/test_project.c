@@ -544,13 +544,13 @@ static void
 test_refused_image(smlm_unit_t *unit)
 {
 	SMLM_CHECK(unit, refusal(PLACES, "refused image\n", "0.2"));
-	SMLM_CHECK(unit, says("The board runs SMLMicro 0.1 and this smlm builds "
+	SMLM_CHECK(unit, says("The board runs SML/M 0.1 and this smlm builds "
 	    "for 0.2. Drag the file for your board, such as "
 	    "smlmicro-0.2-kb2040.uf2, onto the board, or use smlm 0.1.\n"
 	    NOT_UNTIL));
 	SMLM_CHECK(unit, refusal(PLACES, "refused unsupported\n", "0.1"));
 	SMLM_CHECK(unit, says("The board does not run what this smlm put on it, "
-	    "though both are of SMLMicro 0.1. Please report it: unsupported.\n"
+	    "though both are of SML/M 0.1. Please report it: unsupported.\n"
 	    NOT_UNTIL));
 }
 

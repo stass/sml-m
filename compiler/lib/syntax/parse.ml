@@ -15,7 +15,7 @@
    parser's table engine run in time and memory linear in it, without
    recursion on the native stack; the tree is at most [max_nesting] deep.
 
-   The grammar reads the core forms SMLMicro refuses only to refuse them:
+   The grammar reads the core forms SML/M refuses only to refuse them:
    its semantic action raises Grammar_refusal.Refused, which [drive] turns
    into [Failed] at once, so a refusal takes the path of a syntax error.
 
@@ -31,7 +31,7 @@ exception Failed of { error : error; takes : Parser.token list -> bool }
 
 module I = Parser.MenhirInterpreter
 
-(* A source of SMLMicro is one file of an app or the Basis; a megabyte is
+(* A source of SML/M is one file of an app or the Basis; a megabyte is
    far above any such file, and keeps the parser's memory, which is
    linear in the text, bounded. *)
 let max_source_bytes = 1 lsl 20
@@ -118,9 +118,9 @@ let takes awaiting tokens =
    and so does an error at an annotation that `fun` does not follow; both
    are reported at the annotation, as misplaced.  An error at an
    annotation before `fun` is a declaration where none may start, reported
-   as any unexpected token.  An error at one of SMLMicro's own reserved
+   as any unexpected token.  An error at one of SML/M's own reserved
    words (`at`, `region`, `parse`, and `with`, which SML reserves for the
-   `abstype` that SMLMicro leaves out) says what the word is for, since a
+   `abstype` that SML/M leaves out) says what the word is for, since a
    program ported from SML meets it where it names a value, constructor or
    type.  [awaiting] is the parser before that token. *)
 let syntax_error lexbuf ~awaiting ~previous ~current =
@@ -209,29 +209,29 @@ let program ~path text = source ~file:(Source_text.path path) text
 
 let refused_text : Lexer.refused -> string = function
   | Raise ->
-      "SMLMicro has no exceptions, so no `raise`: return `Err` or `NONE` \
+      "SML/M has no exceptions, so no `raise`: return `Err` or `NONE` \
        for an expected failure, and apply `General.unreachable ()` in a \
        branch that cannot happen"
   | Handle ->
-      "SMLMicro has no exceptions, so no `handle`: match the `result` or \
+      "SML/M has no exceptions, so no `handle`: match the `result` or \
        `option` the operation returns with `case`"
   | Exception_declaration ->
-      "SMLMicro has no exceptions, so no `exception` declaration: declare \
+      "SML/M has no exceptions, so no `exception` declaration: declare \
        a datatype that lists the errors, and return them in a `result`"
   | Abstype ->
-      "SMLMicro has no `abstype`: declare the type in a structure with an \
+      "SML/M has no `abstype`: declare the type in a structure with an \
        opaque signature (`:>`)"
   | Fixity_declarations ->
-      "SMLMicro 0.1 has no fixity declarations: apply the function in \
+      "SML/M 0.1 has no fixity declarations: apply the function in \
        prefix form"
   | Functors ->
-      "SMLMicro 0.1 has no functors or sharing constraints: write a \
+      "SML/M 0.1 has no functors or sharing constraints: write a \
        structure for each use"
   | Equality_types ->
-      "SMLMicro has no equality type variables: use a type variable such \
+      "SML/M has no equality type variables: use a type variable such \
        as `'a` and pass the comparison as a function"
   | Vector_literals ->
-      "`#[` is not SMLMicro 0.1 syntax: write `vector [e1, ..., en]`"
+      "`#[` is not SML/M 0.1 syntax: write `vector [e1, ..., en]`"
 
 (* An arm of `parse` as the form writes it, opening with its word. *)
 let parse_arm_text (arm : Grammar_refusal.parse_arm) =
@@ -263,13 +263,13 @@ let refused_form_text ~here : Grammar_refusal.t -> string = function
       "a datatype replication writes no type parameters, since they are those \
        of the datatype it names: write `datatype t = datatype u`"
   | Constructor_op ->
-      "SMLMicro has no `op` in a constructor binding: a datatype declares \
+      "SML/M has no `op` in a constructor binding: a datatype declares \
        no infix constructor, so write the name alone"
   | Val_and_rec ->
-      "SMLMicro has no `rec` after `and` in a `val`: write the recursive \
+      "SML/M has no `rec` after `and` in a `val`: write the recursive \
        group as `fun ... and ...`"
   | Top_level_expression ->
-      "SMLMicro has no bare top-level expression: write `val _ = e`"
+      "SML/M has no bare top-level expression: write `val _ = e`"
   | Val_star_outside_let ->
       "`val*` stands only among the declarations of a `let`, which \
        passes its `Err` on; not at the top level, in a structure or in a \
@@ -355,7 +355,7 @@ let refused_form_text ~here : Grammar_refusal.t -> string = function
 
 let unsupported_text : Lexer.unsupported -> string = function
   | Where_type ->
-      "SMLMicro 0.1 has no `where type`: write the type out in the \
+      "SML/M 0.1 has no `where type`: write the type out in the \
        signature as a manifest specification `type t = ty`, or ascribe the \
        signature transparently with `:` where the type is to stay visible"
 
@@ -410,7 +410,7 @@ let lexical_text : Lexer.problem -> string = function
   | Multibyte_character ->
       "a character literal holds one 8-bit character, and this one takes \
        more than one byte in UTF-8: write it in a string literal, or a byte \
-       as `\\ddd`; Unicode code points as characters come after SMLMicro \
+       as `\\ddd`; Unicode code points as characters come after SML/M \
        0.1"
   | Annotation_name annotation ->
       Printf.sprintf
@@ -420,7 +420,7 @@ let lexical_text : Lexer.problem -> string = function
   | Integer_too_large ->
       "an integer literal above 2^64 - 1, the largest of any integer type"
   | Qualified_operator { qualifiers; operator } ->
-      "SMLMicro 0.1 has no qualified operator names: "
+      "SML/M 0.1 has no qualified operator names: "
       ^ Option.value
           ~default:(qualified_operator_replacement operator)
           (time_replacement qualifiers operator)
@@ -452,7 +452,7 @@ let problem_text ~here : problem -> string = function
        ...`; as a name, choose another"
   | Reserved_word With_word ->
       "`with` is a reserved word, which stands only in the parse form, as \
-       in `parse e with <<x:u8>> of ...`; SMLMicro has no `abstype`, and as \
+       in `parse e with <<x:u8>> of ...`; SML/M has no `abstype`, and as \
        a name, choose another"
   | Refused_form form -> refused_form_text ~here form
   | Too_deep -> Printf.sprintf "nested more than %d deep" max_nesting

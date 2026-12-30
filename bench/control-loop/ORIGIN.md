@@ -11,7 +11,7 @@
   products taken in `i64`. The state of a tick is an immutable record the
   loop passes along.
 - `control_loop.c`: the state is a struct changed in place. A product is
-  shifted right arithmetically, which rounds as the SMLMicro program's
+  shifted right arithmetically, which rounds as the SML/M program's
   `div` does.
 
 ## Sizes and check value

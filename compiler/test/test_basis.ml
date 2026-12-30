@@ -2,7 +2,7 @@
    level declares, each the type SML's signature gives the function, and
    the value the reference evaluator computes for every function on small
    arguments, each worked out by hand from SML's meaning, faults
-   included: where SML raises, the Basis faults as SMLMicro maps it. *)
+   included: where SML raises, the Basis faults as SML/M maps it. *)
 
 let parse_file path text =
   match Parse.program ~path text with
@@ -38,7 +38,7 @@ let rec typed_binders (dec : Typed_tree.dec) =
       List.concat_map typed_binders (hidden @ visible)
   | Datatype _ -> []
 
-(* The conversions of SMLMicro's naming rule: [toInt] and [fromInt], then
+(* The conversions of SML/M's naming rule: [toInt] and [fromInt], then
    [toI8] to [toU64] into option, each but the structure's own type. *)
 let conversions ty =
   let names =
@@ -967,7 +967,7 @@ let integer =
        U64.compare (0w0, 0w18446744073709551615)",
       [ "a = 255"; "b = 8"; "c = 2"; "d = GREATER"; "e = LESS" ] ) ]
 
-(* SMLMicro's conversion naming rule; [quot] and [rem] truncate; the
+(* SML/M's conversion naming rule; [quot] and [rem] truncate; the
    minimum by [~1] faults under [quot]; a zero divisor faults. *)
 let conversions_and_division =
   [ ( "val a = U8.toInt 0w255 val b = Int.toU8 300 val c = Int.toU8 255 val \

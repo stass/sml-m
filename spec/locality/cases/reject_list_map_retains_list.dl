@@ -1,4 +1,4 @@
-# Rule 8: "A Basis function written in SMLMicro is checked through its body
+# Rule 8: "A Basis function written in SML/M is checked through its body
 # like any other, so `List.map` retains its list when the function given may
 # retain its argument."
 #

@@ -1,6 +1,6 @@
 # The LilyGO T-Deck
 
-This page puts SMLMicro on a T-Deck and takes it off again. After the installation `smlm run`
+This page puts SML/M on a T-Deck and takes it off again. After the installation `smlm run`
 loads a program over the board's own USB socket, `smlm stop` removes it, and the program
 starts whenever the board gets power.
 
@@ -54,7 +54,7 @@ Take a memory card out of its socket, and leave it out.
   pip install 'esptool>=5,<6'
   ```
 
-- The file `smlmicro-0.1-dev-t-deck.bin`. It is not in SMLMicro's directory yet; from a
+- The file `smlmicro-0.1-dev-t-deck.bin`. It is not in SML/M's directory yet; from a
   checkout `make firmware-esp32s3` makes it, in `firmware-esp32s3/` of the build directory.
 - The name of the board's serial port. On a Mac `ls /dev/cu.usbmodem*` lists such ports; look
   with the board plugged in and again without it. On Linux it is `/dev/ttyACM0` or a higher number.
@@ -87,7 +87,7 @@ esptool --chip esp32s3 --port PORT verify-flash 0 smlmicro-0.1-dev-t-deck.bin
 ```
 
 This writes the first 1,052,672 bytes of the board's flash and leaves the rest as it is. When
-the second command has said that the digests match, the board starts SMLMicro, and has no
+the second command has said that the digests match, the board starts SML/M, and has no
 program.
 
 **Pulling the cable does not restart the board**: its battery keeps it running. To restart it,

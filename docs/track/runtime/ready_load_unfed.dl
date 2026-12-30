@@ -6,7 +6,7 @@ item(id: :ready_load_unfed, title: "How long a hostile image of the slot's size 
   body(text: """
     The ready-made firmware feeds the watchdog before and after smlm_load and not within it. An
     image that takes the verifier longer than a period ends in the chip's loader instead of in a
-    report that says refused: the board stays reachable, and smlm names SMLMicro as the cause.
+    report that says refused: the board stays reachable, and smlm names SML/M as the cause.
     The digest of a full slot and the refusal at its container pass within the period (a case of
     make board).
     """).

@@ -177,7 +177,7 @@ let builtin_type name builtin =
   let constructors = Env.constructor_scope (named_constructors builtin) in
   Env.Type_name { name; meaning = { definition; constructors } }
 
-(* SMLMicro's integer and float types: [int] is [i32], [word] is [u32],
+(* SML/M's integer and float types: [int] is [i32], [word] is [u32],
    [byte] is [u8], and [real] is [f64]. *)
 let integer_names : (string * Types.integer) list =
   [ ("int", I32);

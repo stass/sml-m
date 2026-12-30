@@ -1,4 +1,4 @@
-# SMLMicro formal specifications
+# SML/M formal specifications
 
 The specifications in this directory are written in [Strata](https://github.com/stass/ruby-strata), a stratified Datalog with typed relations, recursion, aggregates and `forbid` constraints. Section 18 of the [design](../docs/design/README.md) says what each one is normative for.
 

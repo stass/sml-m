@@ -1,5 +1,5 @@
 (** Math_vectors: the reference vectors of float_reference/math.txt for
-    one float type, read as SMLMicro calls of the Basis's [Math] or
+    one float type, read as SML/M calls of the Basis's [Math] or
     [F32.Math], the bound each result must meet, and the evaluator's
     results.  test_math checks the evaluator's results against the
     bounds; the differential test compares the compiled build's and the
@@ -7,7 +7,7 @@
 
 (** What differs between the [real] and the [f32] vectors. *)
 type format = {
-  type_name : string;  (** the type's name in math.txt and in SMLMicro *)
+  type_name : string;  (** the type's name in math.txt and in SML/M *)
   math : string;  (** the structure that holds its Math *)
   bits_structure : string;  (** the structure that makes its values from bits *)
   pattern_format : Float_pattern.format;
@@ -32,11 +32,11 @@ type vector = {
     [Failure]. *)
 val vectors : format -> string -> vector list
 
-(** [operand format bits]: the SMLMicro expression of the float of
+(** [operand format bits]: the SML/M expression of the float of
     [format] whose pattern is [bits]. *)
 val operand : format -> int64 -> string
 
-(** [call format vector]: the SMLMicro expression of the vector's call. *)
+(** [call format vector]: the SML/M expression of the vector's call. *)
 val call : format -> vector -> string
 
 (** [accepted format vector got]: [got] has the sign bit of the vector's

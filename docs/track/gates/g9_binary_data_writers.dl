@@ -40,7 +40,7 @@ item(id: :g9_binary_data_writers, title: "G9: binary evaluation order and the wr
     The owner answered all four questions (16 December 2026; design section 20, Decisions
     recorded): (1) no, a byte-string literal is not a term; (2) no rule for layouts that consume
     nothing; (3) a, a bytes field over a bits subject is a compile error naming the two
-    replacements and why SMLMicro differs from Erlang; (4) a, a writer callback's error takes at
+    replacements and why SML/M differs from Erlang; (4) a, a writer callback's error takes at
     most three slots and a wider one is wrapped, with the diagnostic of
     records:reviews/2026-12-16-gpt-6.3-astra-consult-writer-error.md@4a4b2b4. Section 7 states
     them. Negative tests owed: byte_string_literal_term_rejected and bytes_field_over_bits_rejected

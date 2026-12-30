@@ -4,7 +4,7 @@ Repository: https://github.com/stass/ruby-strata (`strata-datalog` on rubygems.o
 
 Revision: 3b271d8c8fa7dcc8539677d0f64f3901d9387129 (master, "A block head named by its distance back, not its index (R21, R64)")
 
-Strata is a stratified Datalog engine that runs in the Ruby process that uses it. SMLMicro's formal specifications under `spec/` run on it, and so does the work tracker (`tools/strata-track`). Nothing of it is shipped, and nobody needs it to build firmware.
+Strata is a stratified Datalog engine that runs in the Ruby process that uses it. SML/M's formal specifications under `spec/` run on it, and so does the work tracker (`tools/strata-track`). Nothing of it is shipped, and nobody needs it to build firmware.
 
 The import is the committed files of the revision above, made with `git archive` of `lib`, `LICENSE`, `LANGUAGE.md` and `README.md`. The SHA-256 of that archive, as a tar file of those four paths, is `e8fb17a6150d1e02ceef7c957aba18ef36c95db8611f6820baa4bdca97dbd4ff`. Each file sits at the same path under `tools/strata/`.
 

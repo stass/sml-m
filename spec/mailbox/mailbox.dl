@@ -1,4 +1,4 @@
-# SMLMicro mailbox: one receiving process slot, its ring of records, its
+# SML/M mailbox: one receiving process slot, its ring of records, its
 # registration slots, its reply targets and its incarnations, explored
 # exhaustively over small bounds.
 #

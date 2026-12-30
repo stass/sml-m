@@ -1,4 +1,4 @@
-# SMLMicro budget: the bindings a load decides, entry by entry, and what the
+# SML/M budget: the bindings a load decides, entry by entry, and what the
 # descriptor that a message step names is compared with. Loaded after
 # budget.dl, over the same facts.
 #

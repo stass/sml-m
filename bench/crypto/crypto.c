@@ -74,7 +74,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* A fused multiply-add would round otherwise than the SMLMicro program. */
+/* A fused multiply-add would round otherwise than the SML/M program. */
 #pragma STDC FP_CONTRACT OFF
 
 enum { CHECK = 44448 };

@@ -21,7 +21,7 @@
   another station, a length that cannot be true, a wrong checksum. UDP: too
   short, another port, a length that cannot be true, a wrong checksum.
 - The C version holds frames and answers of at most 256 bytes and aborts on a
-  longer one, which the benchmark never makes; the SMLMicro version has no
+  longer one, which the benchmark never makes; the SML/M version has no
   such limit.
 
 ## Sizes and check value

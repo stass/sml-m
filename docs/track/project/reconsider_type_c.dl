@@ -14,7 +14,7 @@ item(id: :reconsider_type_c, title: "Reconsider writing the runtime in Type-C at
     Reconsider at M1's exit, once the interpreter loop shows how much variant-shaped state the
     runtime has, if the Type-C blockers are fixed. Adoption needs the owner's OK on CLAUDE.md
     (languages, firmware users needing typec, warning set, emitted C as intermediate).
-    Re-evaluated at M1 exit (2026-12-16, Type-C ff2f0470, SMLMicro 47bfc36; findings appended to
+    Re-evaluated at M1 exit (2026-12-16, Type-C ff2f0470, SML/M 47bfc36; findings appended to
     /Volumes/Optaine/typec-eval/smlmicro-findings.md, port and builds in
     /Volumes/Optaine/typec-eval/m1/). The three blockers are fixed (musttail before return; try and
     -Wdeclaration-after-statement; typec as a CMake compiler launcher, host and M55 cross, all

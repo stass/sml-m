@@ -1,7 +1,7 @@
 (** The types of Lexer's answers, declared once for lexer.mli and
     lexer.mll. *)
 
-(** A construct of Standard ML that SMLMicro leaves out; its diagnostic names
+(** A construct of Standard ML that SML/M leaves out; its diagnostic names
     what to write instead. *)
 type refused =
   | Exception_declaration  (** [exception] *)
@@ -13,7 +13,7 @@ type refused =
   | Equality_types  (** type variables such as [''a] *)
   | Vector_literals  (** [#[e1, ..., en]] *)
 
-(** A construct of SMLMicro that this compiler does not read. *)
+(** A construct of SML/M that this compiler does not read. *)
 type unsupported =
   | Where_type  (** [where type] after a signature *)
 

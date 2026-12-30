@@ -10,10 +10,10 @@
  *
  * Its page, operations and texts follow js-framework-benchmark, licensed
  * under the Apache License, Version 2.0; see LICENSE-APACHE. Written anew
- * for SMLMicro with fewer rows, other words and a library of its own.
+ * for SML/M with fewer rows, other words and a library of its own.
  *
  * Usage: rows [ITERATIONS]. Runs the benchmark ITERATIONS times (default 1),
- * prints the check value 84113199, or the first result that differs from it,
+ * prints the check value 272797091, or the first result that differs from it,
  * and exits 0 only when every run gave the check value. One iteration opens
  * the page and plays the operations to it ROUNDS times, each a click in the
  * document: create, replace, update every tenth row, select, swap, remove,
@@ -23,7 +23,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { CHECK = 84113199, ROUNDS = 4 };
+enum { CHECK = 272797091, ROUNDS = 4 };
 
 /* The rows that a click creates or appends, and the most there are. */
 enum { CREATED = 24, APPENDED = 12, ROWS_MAX = CREATED + APPENDED };
@@ -170,7 +170,7 @@ static element_t *
 render_page(const state_t *state)
 {
 	element_t *header = around(HEADER, NULL, around(HEADING, NULL,
-	    text_element("SMLMicro rows")));
+	    text_element("Rows in SML/M")));
 	element_t *table = host(TABLE, "table");
 
 	add(header, command("Create rows", CREATE));

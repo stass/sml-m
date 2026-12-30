@@ -19,7 +19,7 @@
 #define	STORAGE		DT_NODELABEL(storage_partition)
 
 #if !DT_NODE_EXISTS(SLOT) || !DT_NODE_EXISTS(STORAGE)
-#error "SMLMicro needs slot1_partition and storage_partition in the devicetree"
+#error "SML/M needs slot1_partition and storage_partition in the devicetree"
 #endif
 
 #define	END(range)	(DT_REG_ADDR(range) + DT_REG_SIZE(range))
@@ -27,8 +27,8 @@
 	(END(a) <= DT_REG_ADDR(b) || END(b) <= DT_REG_ADDR(a))
 
 BUILD_ASSERT(APART(FIRMWARE, SLOT),
-    "SMLMicro: the firmware's range shares flash with a loaded program's");
+    "SML/M: the firmware's range shares flash with a loaded program's");
 BUILD_ASSERT(APART(FIRMWARE, STORAGE),
-    "SMLMicro: the firmware's range shares flash with the storage");
+    "SML/M: the firmware's range shares flash with the storage");
 BUILD_ASSERT(APART(SLOT, STORAGE),
-    "SMLMicro: a loaded program's range shares flash with the storage");
+    "SML/M: a loaded program's range shares flash with the storage");

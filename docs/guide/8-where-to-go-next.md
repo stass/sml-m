@@ -40,13 +40,13 @@ Two more to try by yourself:
 
 ## Try an example
 
-SMLMicro's directory has more programs in `examples/`. Copy one, look into its `.toml` file, which says what
+SML/M's directory has more programs in `examples/`. Copy one, look into its `.toml` file, which says what
 to join to which pin, and run it. Many are written for an Adafruit KB2040, whose pins have names such as
 `D7`: write a pin of your Pico there. This one plays a tune. It needs a passive
 piezo buzzer between `GP16`, pin 21 (right side, the last one at the bottom), and `GND`. **Take no loudspeaker and no
 magnetic buzzer:** a coil can damage the Pico. [How to tell them apart](../language/tones.md#what-to-wire).
 
-In the place of `DIRECTORY` write the name of SMLMicro's directory:
+In the place of `DIRECTORY` write the name of SML/M's directory:
 
 ```sh
 cp -R ~/DIRECTORY/examples/tune ~/chime

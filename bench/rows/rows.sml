@@ -3,9 +3,9 @@
 
    Its page, operations and texts follow js-framework-benchmark, licensed
    under the Apache License, Version 2.0; see LICENSE-APACHE.  Written anew
-   for SMLMicro with fewer rows, other words and a library of its own.
+   for SML/M with fewer rows, other words and a library of its own.
 
-   main () runs the benchmark [iterations] times and returns 84113199, the
+   main () runs the benchmark [iterations] times and returns 272797091, the
    check value, or the first result that differs from it.  One iteration
    opens the page and plays the operations to it [rounds] times, each a
    click in the document: create, replace, update every tenth row, select,
@@ -13,7 +13,7 @@
 
 val iterations = 1
 val rounds = 4
-val checkValue = 84113199
+val checkValue = 272797091
 
 (* The rows that a click creates or appends. *)
 val created = 24
@@ -117,7 +117,7 @@ fun render part =
     Page {rows, selected, ...} =>
       host (Division, [Class "container"],
         [host (Header, [],
-           [host (Heading, [], [Text "SMLMicro rows"]),
+           [host (Heading, [], [Text "Rows in SML/M"]),
             Part (Place, Command {label = "Create rows", event = Create}),
             Part (Place, Command {label = "Append rows", event = Append}),
             Part (Place, Command {label = "Update every 10th row",

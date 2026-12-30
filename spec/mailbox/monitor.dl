@@ -1,4 +1,4 @@
-# SMLMicro mailbox: a monitor and the end kind it delivers. One watcher's
+# SML/M mailbox: a monitor and the end kind it delivers. One watcher's
 # monitor slot and the watched process slot, explored exhaustively. Loaded
 # with mailbox.dl; its relations start with `m` and share nothing with the
 # ring's but `replaced`.

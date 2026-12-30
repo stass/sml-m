@@ -9,7 +9,7 @@ item(id: :embedded_program_corpus, title: "No corpus of embedded-style programs 
     the same kind (immediate forms, fused compare-and-branch, a third integer range, the jump
     table of switch_jump_table, hoisting constants) needs counts over programs that look like
     the code the language is for, and dynamic counts, not static ones.
-    Proposal: a small corpus under bench/ of programs written in SMLMicro as a firmware
+    Proposal: a small corpus under bench/ of programs written in SML/M as a firmware
     engineer would: a protocol header parser over a loaned buffer (HTTP or MQTT, as the OxCaml
     httpz note does), CRC and checksum loops, a ring buffer and a framing state machine, a PID
     or sensor filter loop in fixed point, a command interpreter over bytes; each grows with

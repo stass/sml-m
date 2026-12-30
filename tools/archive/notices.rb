@@ -26,15 +26,15 @@ module Notices
   # list of the parts that others hold, each with the places that have it.
   def text(root, places)
     <<~TEXT
-      SMLMicro and what is in this archive
+      SML/M and what is in this archive
 
-      Whoever passes on a program built with smlmc, or a firmware with SMLMicro in it,
+      Whoever passes on a program built with smlmc, or a firmware with SML/M in it,
       passes on the notices of the first part of this file, for instance in the
       product's documentation. A firmware holds parts of others as well: those that the
       list at the end places in its file in firmware/.
 
       #{RULE}
-      SMLMicro
+      SML/M
 
       #{File.read(File.join(root, 'LICENSE')).strip}
 

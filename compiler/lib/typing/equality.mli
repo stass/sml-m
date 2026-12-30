@@ -1,4 +1,4 @@
-(** Equality: why SMLMicro's [=] and [<>] refuse a type.  They compare two
+(** Equality: why SML/M's [=] and [<>] refuse a type.  They compare two
     values of one type that is [unit], a nullary enum, a scalar other than
     a float, [string], [pid] or an abstract type that admits them, and are refused on every other type; Types decides which
     (an overload's admitted families), and this names the refusal. *)

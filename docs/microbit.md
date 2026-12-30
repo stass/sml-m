@@ -1,7 +1,7 @@
 # The BBC micro:bit V2: your own programs
 
 This page takes you from a micro:bit V2 to a program of your own on it. You need to know
-nothing about the language. The board gets SMLMicro's firmware once, by a file that you drag
+nothing about the language. The board gets SML/M's firmware once, by a file that you drag
 onto its drive. After that `smlm run` loads a program over the same cable, `smlm stop` removes
 it, and the program starts whenever the board gets power.
 
@@ -22,7 +22,7 @@ memory.
 
 - A micro:bit V2 and a USB cable that carries data.
 - For the second example, an LED with a resistor of 220 ohms or more, and two crocodile clips.
-- SMLMicro's directory for your computer: [Get SMLMicro](guide/1-first-blink.md#1-get-smlmicro). Open a terminal in it,
+- SML/M's directory for your computer: [Get SML/M](guide/1-first-blink.md#1-get-smlm). Open a terminal in it,
   and type this in every new window:
 
 ```sh
@@ -177,7 +177,7 @@ The file without Bluetooth has room for more processes, but not for any number.
 - **No board found.** The cable may carry power alone. The drive MICROBIT must appear.
 - **The drive is named MAINTENANCE.** The board was plugged in with its button held. Unplug it and
   plug it in again.
-- **`SMLMicro itself failed`.** Please report it. The board started again by itself
+- **`SML/M itself failed`.** Please report it. The board started again by itself
   and did not start your program. Type the same `smlm run` again.
 - **`smlm run` finds the port and hears nothing.** The firmware is not on the board, or a serial
   terminal has the port open.

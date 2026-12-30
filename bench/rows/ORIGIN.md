@@ -35,7 +35,7 @@ the same is skipped.
 
 ## Sizes and check value
 
-- Harness: unit iteration, check 84113199.
+- Harness: unit iteration, check 272797091.
 - Problem size: 24 rows created and 12 appended, where js-framework-benchmark
   creates 1,000 or 10,000 and appends 1,000, which no board holds; the 11
   operations are played 4 times.

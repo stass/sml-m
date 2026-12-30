@@ -1,5 +1,5 @@
 (* Unbound: a name that nothing in scope has, and what the text says to help:
-   the name that was probably meant, or how SMLMicro writes what another language calls
+   the name that was probably meant, or how SML/M writes what another language calls
    so.  Entry points: [of_path], [or_declared], [text].  Callers:
    Infer (raises it), Type_error (prints it).
 

@@ -335,7 +335,7 @@ let generated () =
 
 (* Every paired binding has cases, the same on every run, and no i32
    argument lies outside 32 bits: SML/NJ's int would carry it where
-   SMLMicro cannot (tracker smlnj_oracle_review_followups). *)
+   SML/M cannot (tracker smlnj_oracle_review_followups). *)
 let test_generated () =
   let cases = generated () in
   let paired =

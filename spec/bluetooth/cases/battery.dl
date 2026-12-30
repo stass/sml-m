@@ -11,7 +11,7 @@ allows(binding: 0, right: :read).
 
 address_end(value: 0x00B7).
 expected_packet(packet: :advertisement, moment: :empty, bytes: "020106").
-expected_packet(packet: :scan_answer, moment: :empty, bytes: "0e09534d4c4d6963726f2d30304237").
+expected_packet(packet: :scan_answer, moment: :empty, bytes: "0b09534d4c2d4d2d30304237").
 
 expected_row(at: 0, row: :service, binding: 0).
 expected_row(at: 1, row: :declaration, binding: 0).

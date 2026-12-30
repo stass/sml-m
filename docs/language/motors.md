@@ -1,6 +1,6 @@
 # Servos, motors and a robot
 
-Three libraries that ship with SMLMicro move things. `servo` turns a hobby servo to an
+Three libraries that ship with SML/M move things. `servo` turns a hobby servo to an
 angle. `motor` drives a motor both ways through a DRV8833, a small chip that people use for
 this. `robot` drives two such motors. You name a library in the first line of your project
 file, and there is nothing to download.
@@ -58,7 +58,7 @@ and wears out sooner. To find the ends:
 3. Keep your program between the two angles that you found.
 
 If you want 0 and 180 to be the two ends of your own servo, make a directory `servo` beside
-your project file and copy `libraries/servo/servo.sml` of SMLMicro into it. The build then
+your project file and copy `libraries/servo/servo.sml` of SML/M into it. The build then
 takes yours. Change the two numbers, `least` and `most`, which are in millionths of a
 thousandth of a second: 0.62 ms is `620000`.
 
@@ -177,6 +177,6 @@ two pins of a pair, the board refuses the program when you load it and says that
 ## If a program stops in `servo.sml` or `motor.sml`
 
 A message that ends with `Unreachable` at a line of `servo/servo.sml` or `motor/motor.sml` says
-that the pin could not make the pulses that the library asked for. Every board that SMLMicro
+that the pin could not make the pulses that the library asked for. Every board that SML/M
 ships for makes them all, so you should not see it. If you changed the numbers of a copy, look
 at those first: a pulse cannot be longer than its period.

@@ -37,10 +37,10 @@ Array.tabulate pair_small_ints NJ.Array.tabulate
 Array.tryNewIn added the checked allocation in a region, which SML lacks
 Array.update pair NJ.Array.update
 Array.vector pair NJ.Array.vector
-Bluetooth.advertise added SMLMicro's devices, which SML lacks
-Bluetooth.count added SMLMicro's devices, which SML lacks
-Bluetooth.read added SMLMicro's devices, which SML lacks
-Bluetooth.write added SMLMicro's devices, which SML lacks
+Bluetooth.advertise added SML/M's devices, which SML lacks
+Bluetooth.count added SML/M's devices, which SML lacks
+Bluetooth.read added SML/M's devices, which SML lacks
+Bluetooth.write added SML/M's devices, which SML lacks
 Bool.not pair NJ.Bool.not
 Bits.all added a function over bits, a type SML lacks
 Bits.app added a function over bits, a type SML lacks
@@ -104,7 +104,7 @@ Char.ord pair NJ.Char.ord
 Char.pred pair NJ.Char.pred
 Char.succ pair NJ.Char.succ
 Char.toLower pair NJ.Char.toLower
-Char.toU8 added a form returning option, SMLMicro's naming rule
+Char.toU8 added a form returning option, SML/M's naming rule
 Char.toUpper pair NJ.Char.toUpper
 chr pair NJ.Char.chr
 concat pair NJ.String.concat
@@ -250,7 +250,7 @@ I32.truncate same Int.truncate
 I64.~ pair NJ.Int64.~
 I64.abs pair NJ.Int64.abs
 I64.compare pair fn a => (case NJ.Int64.compare a of NJ.General.LESS => LESS | NJ.General.EQUAL => EQUAL | NJ.General.GREATER => GREATER)
-I64.fromBits added a conversion of the bit pattern, SMLMicro's naming rule
+I64.fromBits added a conversion of the bit pattern, SML/M's naming rule
 I64.fromInt pair NJ.Int64.fromInt
 I64.fromLarge differs its large type is i64 or u64, where SML's LargeInt.int is unbounded and LargeWord.word is the widest word
 I64.fromString pair NJ.Int64.fromString
@@ -263,18 +263,18 @@ I64.quot pair NJ.Int64.quot
 I64.rem pair NJ.Int64.rem
 I64.sameSign pair NJ.Int64.sameSign
 I64.sign pair NJ.Int64.sign
-I64.toBits added a conversion of the bit pattern, SMLMicro's naming rule
+I64.toBits added a conversion of the bit pattern, SML/M's naming rule
 I64.toI16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-I64.toI32 added a form returning option, SMLMicro's naming rule
+I64.toI32 added a form returning option, SML/M's naming rule
 I64.toI8 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
 I64.toInt pair NJ.Int64.toInt
 I64.toLarge differs its large type is i64 or u64, where SML's LargeInt.int is unbounded and LargeWord.word is the widest word
 I64.toString pair NJ.Int64.toString
 I64.toU16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-I64.toU32 added a form returning option, SMLMicro's naming rule
-I64.toU64 added a form returning option, SMLMicro's naming rule
-I64.toU8 added a form returning option, SMLMicro's naming rule
-I64.truncate added a conversion of the bit pattern, SMLMicro's naming rule
+I64.toU32 added a form returning option, SML/M's naming rule
+I64.toU64 added a form returning option, SML/M's naming rule
+I64.toU8 added a form returning option, SML/M's naming rule
+I64.truncate added a conversion of the bit pattern, SML/M's naming rule
 I8.~ outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
 I8.abs outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
 I8.compare outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
@@ -308,7 +308,7 @@ implode pair fn x => Oracle.utf8 (NJ.String.implode x)
 Int.~ pair fn x => NJ.Int32.toInt (NJ.Int32.~ (NJ.Int32.fromInt x))
 Int.abs pair fn x => NJ.Int32.toInt (NJ.Int32.abs (NJ.Int32.fromInt x))
 Int.compare pair fn a => (case NJ.Int.compare a of NJ.General.LESS => LESS | NJ.General.EQUAL => EQUAL | NJ.General.GREATER => GREATER)
-Int.fromBits added a conversion of the bit pattern, SMLMicro's naming rule
+Int.fromBits added a conversion of the bit pattern, SML/M's naming rule
 Int.fromInt pair NJ.Int.fromInt
 Int.fromLarge differs its large type is i64 or u64, where SML's LargeInt.int is unbounded and LargeWord.word is the widest word
 Int.fromString pair NJ.Int.fromString
@@ -321,18 +321,18 @@ Int.quot pair fn (x, y) => NJ.Int32.toInt (NJ.Int32.quot (NJ.Int32.fromInt x, NJ
 Int.rem pair fn (x, y) => NJ.Int32.toInt (NJ.Int32.rem (NJ.Int32.fromInt x, NJ.Int32.fromInt y))
 Int.sameSign pair NJ.Int.sameSign
 Int.sign pair NJ.Int.sign
-Int.toBits added a conversion of the bit pattern, SMLMicro's naming rule
+Int.toBits added a conversion of the bit pattern, SML/M's naming rule
 Int.toI16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-Int.toI64 added a form returning option, SMLMicro's naming rule
+Int.toI64 added a form returning option, SML/M's naming rule
 Int.toI8 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
 Int.toInt pair NJ.Int.toInt
 Int.toLarge differs its large type is i64 or u64, where SML's LargeInt.int is unbounded and LargeWord.word is the widest word
 Int.toString pair NJ.Int.toString
 Int.toU16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-Int.toU32 added a form returning option, SMLMicro's naming rule
-Int.toU64 added a form returning option, SMLMicro's naming rule
-Int.toU8 added a form returning option, SMLMicro's naming rule
-Int.truncate added a conversion of the bit pattern, SMLMicro's naming rule
+Int.toU32 added a form returning option, SML/M's naming rule
+Int.toU64 added a form returning option, SML/M's naming rule
+Int.toU8 added a form returning option, SML/M's naming rule
+Int.truncate added a conversion of the bit pattern, SML/M's naming rule
 isSome pair NJ.Option.isSome
 length pair NJ.List.length
 List.all pair NJ.List.all
@@ -345,7 +345,7 @@ List.exists pair NJ.List.exists
 List.filter pair NJ.List.filter
 List.find pair NJ.List.find
 List.foldl pair NJ.List.foldl
-List.foldlResult added SMLMicro's result type, which SML lacks
+List.foldlResult added SML/M's result type, which SML lacks
 List.foldr pair NJ.List.foldr
 List.getItem pair NJ.List.getItem
 List.hd pair NJ.List.hd
@@ -362,7 +362,7 @@ List.sort added SML's List has no sort
 List.tabulate pair_small_ints NJ.List.tabulate
 List.take pair NJ.List.take
 List.tl pair NJ.List.tl
-List.tryNth added a form returning option, SMLMicro's naming rule
+List.tryNth added a form returning option, SML/M's naming rule
 ListPair.all pair NJ.ListPair.all
 ListPair.allEq pair NJ.ListPair.allEq
 ListPair.app pair NJ.ListPair.app
@@ -377,8 +377,8 @@ ListPair.mapEq pair NJ.ListPair.mapEq
 ListPair.unzip pair NJ.ListPair.unzip
 ListPair.zip pair NJ.ListPair.zip
 ListPair.zipEq pair NJ.ListPair.zipEq
-Log.line added SMLMicro's processes, which SML lacks
-Random.below added SMLMicro's processes, whose rows of chance SML lacks
+Log.line added SML/M's processes, which SML lacks
+Random.below added SML/M's processes, whose rows of chance SML lacks
 map pair NJ.List.map
 Math.atan2 unspecified SML fixes no bits for the functions of Math, whose oracle is reference values computed in exact and high-precision arithmetic
 Math.cos unspecified SML fixes no bits for the functions of Math, whose oracle is reference values computed in exact and high-precision arithmetic
@@ -402,30 +402,30 @@ Option.valOf pair NJ.Option.valOf
 Option.withDefault added SML's Option has no withDefault
 ord pair NJ.Char.ord
 real pair NJ.Real.fromInt
-Color.dim added SMLMicro's colors, which SML lacks
-Color.rgb added SMLMicro's colors, which SML lacks
-Color.rgbw added SMLMicro's colors, which SML lacks
-Color.wheel added SMLMicro's colors, which SML lacks
-Process.cancel added SMLMicro's processes, which SML lacks
-Reply.expect added SMLMicro's processes, which SML lacks
-Reply.send added SMLMicro's processes, which SML lacks
-Reply.receiveBy added SMLMicro's processes, which SML lacks
-Reply.receiveFromBy added SMLMicro's processes, which SML lacks
-Reply.cancel added SMLMicro's processes, which SML lacks
-Process.monitor added SMLMicro's processes, which SML lacks
-Process.receive added SMLMicro's processes, which SML lacks
-Process.receiveBy added SMLMicro's processes, which SML lacks
-Process.receiveFrom added SMLMicro's processes, which SML lacks
-Process.receiveFromBy added SMLMicro's processes, which SML lacks
-Process.receiveFromIn added SMLMicro's processes, which SML lacks
-Process.receiveIn added SMLMicro's processes, which SML lacks
-Process.receiveUntil added SMLMicro's processes, which SML lacks
-Process.sleep added SMLMicro's processes, which SML lacks
-Process.self added SMLMicro's processes, which SML lacks
-Process.send added SMLMicro's processes, which SML lacks
-Process.sendAfter added SMLMicro's processes, which SML lacks
-Process.sendEvery added SMLMicro's processes, which SML lacks
-Process.watch added SMLMicro's processes, which SML lacks
+Color.dim added SML/M's colors, which SML lacks
+Color.rgb added SML/M's colors, which SML lacks
+Color.rgbw added SML/M's colors, which SML lacks
+Color.wheel added SML/M's colors, which SML lacks
+Process.cancel added SML/M's processes, which SML lacks
+Reply.expect added SML/M's processes, which SML lacks
+Reply.send added SML/M's processes, which SML lacks
+Reply.receiveBy added SML/M's processes, which SML lacks
+Reply.receiveFromBy added SML/M's processes, which SML lacks
+Reply.cancel added SML/M's processes, which SML lacks
+Process.monitor added SML/M's processes, which SML lacks
+Process.receive added SML/M's processes, which SML lacks
+Process.receiveBy added SML/M's processes, which SML lacks
+Process.receiveFrom added SML/M's processes, which SML lacks
+Process.receiveFromBy added SML/M's processes, which SML lacks
+Process.receiveFromIn added SML/M's processes, which SML lacks
+Process.receiveIn added SML/M's processes, which SML lacks
+Process.receiveUntil added SML/M's processes, which SML lacks
+Process.sleep added SML/M's processes, which SML lacks
+Process.self added SML/M's processes, which SML lacks
+Process.send added SML/M's processes, which SML lacks
+Process.sendAfter added SML/M's processes, which SML lacks
+Process.sendEvery added SML/M's processes, which SML lacks
+Process.watch added SML/M's processes, which SML lacks
 Real.!= pair NJ.Real.!=
 Real.== pair NJ.Real.==
 Real.~ pair NJ.Real.~
@@ -434,7 +434,7 @@ Real.ceil pair Oracle.conversion (fn r => NJ.Int32.toInt (NJ.Int32.fromInt (NJ.R
 Real.compareReal pair fn a => (case NJ.Real.compareReal a of NJ.IEEEReal.LESS => IEEEReal.LESS | NJ.IEEEReal.EQUAL => IEEEReal.EQUAL | NJ.IEEEReal.GREATER => IEEEReal.GREATER | NJ.IEEEReal.UNORDERED => IEEEReal.UNORDERED)
 Real.floor pair Oracle.conversion (fn r => NJ.Int32.toInt (NJ.Int32.fromInt (NJ.Real.floor r)))
 Real.fmt pair_crossed_counts Oracle.fmt (fn f => case f of StringCvt.SCI n => NJ.StringCvt.SCI n | StringCvt.FIX n => NJ.StringCvt.FIX n | StringCvt.GEN n => NJ.StringCvt.GEN n | StringCvt.EXACT => NJ.StringCvt.EXACT)
-Real.fromBits added a conversion of the bit pattern, SMLMicro's naming rule
+Real.fromBits added a conversion of the bit pattern, SML/M's naming rule
 Real.fromInt pair NJ.Real.fromInt
 Real.fromLargeInt pair fn n => NJ.Real.fromLargeInt (NJ.Int64.toLarge n)
 Real.isFinite pair NJ.Real.isFinite
@@ -445,32 +445,32 @@ Real.Math.exp same Math.exp
 Real.Math.ln same Math.ln
 Real.Math.pow same Math.pow
 Real.Math.sin same Math.sin
-Real.max unspecified which of two opposite signed zeros it returns: SML/NJ returns the second, SMLMicro the first
+Real.max unspecified which of two opposite signed zeros it returns: SML/NJ returns the second, SML/M the first
 Real.maxFinite pair NJ.Real.maxFinite
-Real.min unspecified which of two opposite signed zeros it returns: SML/NJ returns the second, SMLMicro the first
+Real.min unspecified which of two opposite signed zeros it returns: SML/NJ returns the second, SML/M the first
 Real.minNormalPos pair NJ.Real.minNormalPos
 Real.minPos pair NJ.Real.minPos
-Real.nan added SML's Real has no nan: SMLMicro names its one canonical NaN
+Real.nan added SML's Real has no nan: SML/M names its one canonical NaN
 Real.negInf pair NJ.Real.negInf
 Real.posInf pair NJ.Real.posInf
 Real.precision pair NJ.Real.precision
 Real.radix pair NJ.Real.radix
 Real.round pair Oracle.conversion (fn r => NJ.Int32.toInt (NJ.Int32.fromInt (NJ.Real.round r)))
 Real.signBit pair_no_nan NJ.Real.signBit
-Real.toBits added a conversion of the bit pattern, SMLMicro's naming rule
+Real.toBits added a conversion of the bit pattern, SML/M's naming rule
 Real.toLarge pair NJ.Real.toLarge
 Real.toString pair Oracle.fmt (fn () => NJ.StringCvt.GEN NJ.Option.NONE) ()
 Real.trunc pair Oracle.conversion (fn r => NJ.Int32.toInt (NJ.Int32.fromInt (NJ.Real.trunc r)))
-Result.app added SMLMicro's result type, which SML lacks
-Result.bind added SMLMicro's result type, which SML lacks
-Result.fromOption added SMLMicro's result type, which SML lacks
-Result.isOk added SMLMicro's result type, which SML lacks
-Result.map added SMLMicro's result type, which SML lacks
-Result.mapErr added SMLMicro's result type, which SML lacks
-Result.toOption added SMLMicro's result type, which SML lacks
-Result.withDefault added SMLMicro's result type, which SML lacks
-Service.send added SMLMicro's processes, which SML lacks
-Service.whereis added SMLMicro's processes, which SML lacks
+Result.app added SML/M's result type, which SML lacks
+Result.bind added SML/M's result type, which SML lacks
+Result.fromOption added SML/M's result type, which SML lacks
+Result.isOk added SML/M's result type, which SML lacks
+Result.map added SML/M's result type, which SML lacks
+Result.mapErr added SML/M's result type, which SML lacks
+Result.toOption added SML/M's result type, which SML lacks
+Result.withDefault added SML/M's result type, which SML lacks
+Service.send added SML/M's processes, which SML lacks
+Service.whereis added SML/M's processes, which SML lacks
 rev pair NJ.List.rev
 round pair Oracle.conversion (fn r => NJ.Int32.toInt (NJ.Int32.fromInt (NJ.Real.round r)))
 size pair NJ.String.size
@@ -483,7 +483,7 @@ String.concatWith pair NJ.String.concatWith
 String.explode pair NJ.String.explode
 String.extract pair NJ.String.extract
 String.fields pair NJ.String.fields
-String.fromBytes added a conversion between text and SMLMicro's bytes, checked as UTF-8
+String.fromBytes added a conversion between text and SML/M's bytes, checked as UTF-8
 String.implode pair fn x => Oracle.utf8 (NJ.String.implode x)
 String.isPrefix pair NJ.String.isPrefix
 String.isSubstring pair NJ.String.isSubstring
@@ -494,15 +494,15 @@ String.size pair NJ.String.size
 String.str pair fn x => Oracle.utf8 (NJ.String.str x)
 String.sub pair NJ.String.sub
 String.substring pair NJ.String.substring
-String.toBytes added a conversion between text and SMLMicro's bytes
+String.toBytes added a conversion between text and SML/M's bytes
 String.tokens pair NJ.String.tokens
 String.translate pair NJ.String.translate
-Time.compare differs SMLMicro's durations and instants are two types, not SML's Time.time
-Time.deadline added SMLMicro's durations and instants are two types, not SML's Time.time
-Time.fromMicroseconds differs SMLMicro's durations and instants are two types, not SML's Time.time
-Time.fromMilliseconds differs SMLMicro's durations and instants are two types, not SML's Time.time
-Time.fromSeconds differs SMLMicro's durations and instants are two types, not SML's Time.time
-Time.reached added SMLMicro's durations and instants are two types, not SML's Time.time
+Time.compare differs SML/M's durations and instants are two types, not SML's Time.time
+Time.deadline added SML/M's durations and instants are two types, not SML's Time.time
+Time.fromMicroseconds differs SML/M's durations and instants are two types, not SML's Time.time
+Time.fromMilliseconds differs SML/M's durations and instants are two types, not SML's Time.time
+Time.fromSeconds differs SML/M's durations and instants are two types, not SML's Time.time
+Time.reached added SML/M's durations and instants are two types, not SML's Time.time
 substring pair NJ.String.substring
 tl pair NJ.List.tl
 trunc pair Oracle.conversion (fn r => NJ.Int32.toInt (NJ.Int32.fromInt (NJ.Real.trunc r)))
@@ -544,16 +544,16 @@ U32.shiftLeft pair fn (x, n) => NJ.Word32.<< (x, Word.fromLargeInt (NJ.Word32.to
 U32.shiftRight pair fn (x, n) => NJ.Word32.>> (x, Word.fromLargeInt (NJ.Word32.toLargeInt n))
 U32.shiftRightArithmetic pair fn (x, n) => NJ.Word32.~>> (x, Word.fromLargeInt (NJ.Word32.toLargeInt n))
 U32.toI16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-U32.toI32 added a form returning option, SMLMicro's naming rule
-U32.toI64 added a form returning option, SMLMicro's naming rule
+U32.toI32 added a form returning option, SML/M's naming rule
+U32.toI64 added a form returning option, SML/M's naming rule
 U32.toI8 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
 U32.toInt pair NJ.Word32.toInt
 U32.toLarge differs its large type is i64 or u64, where SML's LargeInt.int is unbounded and LargeWord.word is the widest word
 U32.toString pair NJ.Word32.toString
 U32.toU16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-U32.toU64 added a form returning option, SMLMicro's naming rule
-U32.toU8 added a form returning option, SMLMicro's naming rule
-U32.truncate added a conversion of the bit pattern, SMLMicro's naming rule
+U32.toU64 added a form returning option, SML/M's naming rule
+U32.toU8 added a form returning option, SML/M's naming rule
+U32.truncate added a conversion of the bit pattern, SML/M's naming rule
 U32.wordSize pair NJ.Word32.wordSize
 U32.xorb pair NJ.Word32.xorb
 U64.~ differs faults with Overflow on a nonzero operand where SML's word negation wraps
@@ -569,16 +569,16 @@ U64.shiftLeft pair fn (x, n) => NJ.Word64.<< (x, Word.fromLargeInt (NJ.Word32.to
 U64.shiftRight pair fn (x, n) => NJ.Word64.>> (x, Word.fromLargeInt (NJ.Word32.toLargeInt n))
 U64.shiftRightArithmetic pair fn (x, n) => NJ.Word64.~>> (x, Word.fromLargeInt (NJ.Word32.toLargeInt n))
 U64.toI16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-U64.toI32 added a form returning option, SMLMicro's naming rule
-U64.toI64 added a form returning option, SMLMicro's naming rule
+U64.toI32 added a form returning option, SML/M's naming rule
+U64.toI64 added a form returning option, SML/M's naming rule
 U64.toI8 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
 U64.toInt pair NJ.Word64.toInt
 U64.toLarge differs its large type is i64 or u64, where SML's LargeInt.int is unbounded and LargeWord.word is the widest word
 U64.toString pair NJ.Word64.toString
 U64.toU16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-U64.toU32 added a form returning option, SMLMicro's naming rule
-U64.toU8 added a form returning option, SMLMicro's naming rule
-U64.truncate added a conversion of the bit pattern, SMLMicro's naming rule
+U64.toU32 added a form returning option, SML/M's naming rule
+U64.toU8 added a form returning option, SML/M's naming rule
+U64.truncate added a conversion of the bit pattern, SML/M's naming rule
 U64.wordSize pair NJ.Word64.wordSize
 U64.xorb pair NJ.Word64.xorb
 U8.~ differs faults with Overflow on a nonzero operand where SML's word negation wraps
@@ -594,16 +594,16 @@ U8.shiftLeft pair fn (x, n) => NJ.Word8.<< (x, Word.fromLargeInt (NJ.Word32.toLa
 U8.shiftRight pair fn (x, n) => NJ.Word8.>> (x, Word.fromLargeInt (NJ.Word32.toLargeInt n))
 U8.shiftRightArithmetic pair fn (x, n) => NJ.Word8.~>> (x, Word.fromLargeInt (NJ.Word32.toLargeInt n))
 U8.toI16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-U8.toI32 added a form returning option, SMLMicro's naming rule
-U8.toI64 added a form returning option, SMLMicro's naming rule
+U8.toI32 added a form returning option, SML/M's naming rule
+U8.toI64 added a form returning option, SML/M's naming rule
 U8.toI8 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
 U8.toInt pair NJ.Word8.toInt
 U8.toLarge differs its large type is i64 or u64, where SML's LargeInt.int is unbounded and LargeWord.word is the widest word
 U8.toString pair NJ.Word8.toString
 U8.toU16 outside its type holds i8, i16, u16 or f32, which SML/NJ lacks: a stand-in in the shim
-U8.toU32 added a form returning option, SMLMicro's naming rule
-U8.toU64 added a form returning option, SMLMicro's naming rule
-U8.truncate added a conversion of the bit pattern, SMLMicro's naming rule
+U8.toU32 added a form returning option, SML/M's naming rule
+U8.toU64 added a form returning option, SML/M's naming rule
+U8.truncate added a conversion of the bit pattern, SML/M's naming rule
 U8.wordSize pair NJ.Word8.wordSize
 U8.xorb pair NJ.Word8.xorb
 valOf pair NJ.Option.valOf

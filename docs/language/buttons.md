@@ -55,7 +55,7 @@ Never put more on a pin than the board's own supply gives, 3.3 V on most boards.
 ## One press, several changes
 
 The metal of a button bounces: for some milliseconds after a press it closes and opens
-again, and once more as you let go. SMLMicro shows your program what the pin does and
+again, and once more as you let go. SML/M shows your program what the pin does and
 hides nothing. The LED above is not bothered. A program that does something at **each
 press** would do it several times.
 

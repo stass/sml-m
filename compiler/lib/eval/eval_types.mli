@@ -4,7 +4,7 @@
 type unsupported =
   | State_at_build_time of string
       (** an operation that creates, reads or updates state, which build-time
-          evaluation may not run, as SMLMicro's diagnostic names it: "creating
+          evaluation may not run, as SML/M's diagnostic names it: "creating
           an array" *)
   | Regions
       (** a region block, which build-time evaluation does not run: a
@@ -19,7 +19,7 @@ type unsupported =
       (** a reading of the clock in a program evaluated by itself, where no
           schedule gives the clock a value *)
 
-(** A language fault of SMLMicro: spec/isa's list, the type a compiled
+(** A language fault of SML/M: spec/isa's list, the type a compiled
     program's fault has (Core_ir.fault), so the two compare without a
     mapping.  The evaluator raises [Overflow], [Divide_by_zero] and
     [Bounds]. *)

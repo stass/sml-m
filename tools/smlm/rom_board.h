@@ -13,7 +13,7 @@
  *     gives before it is quiet for the first time is dropped.
  *  2. The loader has to be an ESP32-S3's that reads flash and asks for no signed or
  *     encrypted firmware.  Any other is sent nothing that changes it.
- *  3. The identity line in flash has to be SMLMicro's, of the slot's format, and of
+ *  3. The identity line in flash has to be SML/M's, of the slot's format, and of
  *     a board that this smlm has the flash's size of.
  *  4. The header's unit is erased and read back.  For a program the image is
  *     written, then the header, and that is read back too.

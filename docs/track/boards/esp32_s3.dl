@@ -1,4 +1,4 @@
-item(id: :esp32_s3, title: "SMLMicro on the ESP32-S3, first on the T-Deck, then on a board that drives a panel of 64x32 LEDs", severity: :medium) {
+item(id: :esp32_s3, title: "SML/M on the ESP32-S3, first on the T-Deck, then on a board that drives a panel of 64x32 LEDs", severity: :medium) {
   tag(name: :portability).
   body(text: """
     The owner's decision of 26 December 2026: this work starts now, beside 0.1, and is no part of

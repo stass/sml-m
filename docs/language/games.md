@@ -13,7 +13,7 @@ You have made [an LED blink](../guide/1-first-blink.md), and you have
 - two push buttons.
 
 Nobody has played these games on a board yet. They are played on a computer that stands in for the
-screen and the buttons, each time that SMLMicro is tested.
+screen and the buttons, each time that SML/M is tested.
 
 ## The wiring
 

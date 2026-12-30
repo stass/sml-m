@@ -1,4 +1,4 @@
-(* The shim of the SML/NJ oracle: what SMLMicro adds to SML and the Basis relies
+(* The shim of the SML/NJ oracle: what SML/M adds to SML and the Basis relies
    on, written on SML/NJ's own Basis, so that basis/ loads into SML/NJ as
    written.  It loads first; Smlnj_oracle writes the structure Primitive after
    it, one value per named primitive of the compiler, from the helpers of Shim;
@@ -32,7 +32,7 @@ structure NJ = struct
   structure Word8VectorSlice = Word8VectorSlice
 end
 
-(* The sized types.  SMLMicro's `int` is `i32`, one type, and the Basis
+(* The sized types.  SML/M's `int` is `i32`, one type, and the Basis
    uses both names for it, while SML/NJ reads an integer literal the
    Basis leaves to defaulting at its own 63-bit `int`: so `i32` is
    SML/NJ's `int`, and the primitives below check the 32-bit range
@@ -51,7 +51,7 @@ type i16 = IntInf.int
 type u16 = Word.word
 type f32 = real
 
-(* SMLMicro's initial `result`. *)
+(* SML/M's initial `result`. *)
 datatype ('a, 'e) result = Ok of 'a | Err of 'e
 
 structure Shim = struct

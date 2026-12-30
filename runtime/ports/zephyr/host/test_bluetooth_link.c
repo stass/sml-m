@@ -947,7 +947,7 @@ enum { CHARACTERISTIC = 1, DATA = 2 };
 static void
 run_engine_with(uint32_t named)
 {
-	static const uint8_t own_name[] = "SMLMicro-3F2A";
+	static const uint8_t own_name[] = "SML-M-3F2A";
 	const smlm_advertisement_packet_t *answer = &zephyr.air.scan_answer;
 	const uint32_t rung = rings;
 

@@ -16,7 +16,7 @@ With `smlm run` a person puts a program on a board (section 28) and cannot see o
 
 What is given:
 
-- Text exists on a board. `string` is immutable validated UTF-8, `^` joins texts, and every number has a `toString` (section 4, "Basis"), in SMLMicro code that gives the same bytes on every target and in the evaluator.
+- Text exists on a board. `string` is immutable validated UTF-8, `^` joins texts, and every number has a `toString` (section 4, "Basis"), in SML/M code that gives the same bytes on every target and in the evaluator.
 - A mailbox's ring already keeps whole records of any length up to a bound, refuses one that does not fit, shows the oldest and removes it, and a send copies a whole message into it in one step (section 12; `spec/mailbox`).
 - The ready-made firmware's loop does bounded work in each pass. Its one writer makes a line at a time and hands it to the console as the console has room; no writer of it waits. A reader takes a report only whole. On a UART, whose opening the firmware cannot see, a report follows the last one after a stated interval, counted from its end (section 28). Only a board that loads over its serial port reads the console at all, for one line, the request to enter its loader (section 28).
 - `smlm IMAGE` writes its apps' faults to its standard error from its loop, and waits for each write. No port has a driver of the kind `Stream.writer`, a computer's included, nor a thread that writes for one (section 21 designs both).

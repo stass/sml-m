@@ -80,7 +80,7 @@ To put it on your board: cd blink && smlm run
 $ cd blink
 $ smlm run
 Built blink, 972 bytes.
-Found: KB2040 running SMLMicro 0.1.
+Found: KB2040 running SML/M 0.1.
 Running. led is D7. It starts by itself whenever the board has power.
 Ctrl-C ends this command and leaves the program running.
 ^C
@@ -157,9 +157,9 @@ The radio has not yet taken the last change of what the board advertises.
 What `smlm run` says when it cannot do that:
 
 ```
-No board found. Plug one in with a cable that carries data. If it does not run SMLMicro yet, hold BOOTSEL while you plug it in.
-This board does not run SMLMicro yet. Hold BOOTSEL, plug it in, and drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto the drive that appears.
-The board is in its loader and holds no SMLMicro. Drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto its drive, RPI-RP2. A file for a board of another chip than the RP2040 does nothing there.
+No board found. Plug one in with a cable that carries data. If it does not run SML/M yet, hold BOOTSEL while you plug it in.
+This board does not run SML/M yet. Hold BOOTSEL, plug it in, and drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto the drive that appears.
+The board is in its loader and holds no SML/M. Drag the file for your board, such as smlmicro-0.1-kb2040.uf2, onto its drive, RPI-RP2. A file for a board of another chip than the RP2040 does nothing there.
 The board did not go into its loader. Hold BOOTSEL, plug it in, and run this again.
 The write did not finish. What the board holds is not known until it reports: run this again.
 blink.toml:2: led = "D7": lamp has D7 already, on line 3. Give each its own.
@@ -170,8 +170,8 @@ There are 2 project files in this directory: blink.toml lamp.toml. Keep one proj
 blink.toml needs its program, blink.sml, beside it, and there is none.
 The board has no program. Run it again.
 The program on the board is damaged. Run it again.
-The board runs SMLMicro 0.1 and this smlm builds for 0.2. Drag the file for your board, such as smlmicro-0.2-kb2040.uf2, onto the board, or use smlm 0.1.
-The board went back to its loader instead of starting. If no button was held, SMLMicro itself failed: please report it.
+The board runs SML/M 0.1 and this smlm builds for 0.2. Drag the file for your board, such as smlmicro-0.2-kb2040.uf2, onto the board, or use smlm 0.1.
+The board went back to its loader instead of starting. If no button was held, SML/M itself failed: please report it.
 picotool is missing. Get it with: brew install picotool
 ```
 
@@ -180,24 +180,24 @@ With several boards on the desk, `smlm run` and `smlm stop` ask which one is mea
 ```
 $ smlm run
 3 boards found:
-  1. /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
-  2. /dev/cu.usbmodem0010: nRF54L15-PDK running SMLMicro 0.1
+  1. /dev/cu.usbmodem1101: KB2040 running SML/M 0.1
+  2. /dev/cu.usbmodem0010: nRF54L15-PDK running SML/M 0.1
   3. USB place 20-2.3: RP2040 in its loader
 Which one? Type its number, or only Return to change none: 1
-Found: KB2040 running SMLMicro 0.1.
+Found: KB2040 running SML/M 0.1.
 $ smlm stop --board nrf
-Found: nRF54L15-PDK running SMLMicro 0.1.
+Found: nRF54L15-PDK running SML/M 0.1.
 Stopped. The board has no program and starts none at power on.
 $ smlm run < /dev/null
 3 boards found:
-  /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
-  /dev/cu.usbmodem0010: nRF54L15-PDK running SMLMicro 0.1
+  /dev/cu.usbmodem1101: KB2040 running SML/M 0.1
+  /dev/cu.usbmodem0010: nRF54L15-PDK running SML/M 0.1
   USB place 20-2.3: RP2040 in its loader
 Name the one you mean: --board and a part of its name, its port or its USB place. Nothing was written.
 $ smlm run --board pico
 No board fits "pico". These are attached:
-  /dev/cu.usbmodem1101: KB2040 running SMLMicro 0.1
-  /dev/cu.usbmodem0010: nRF54L15-PDK running SMLMicro 0.1
+  /dev/cu.usbmodem1101: KB2040 running SML/M 0.1
+  /dev/cu.usbmodem0010: nRF54L15-PDK running SML/M 0.1
   USB place 20-2.3: RP2040 in its loader
 Nothing was written.
 ```
@@ -206,14 +206,14 @@ A board that is loaded over its serial port, as the nRF54L15's is, needs no `pic
 
 ```
 No board found.
-The serial port /dev/cu.usbmodem1 is there, and nothing on it says SMLMicro.
-Unplug the board, plug it in and run this again. If a serial terminal is open, close it first. A new board needs SMLMicro installed before its first program.
+The serial port /dev/cu.usbmodem1 is there, and nothing on it says SML/M.
+Unplug the board, plug it in and run this again. If a serial terminal is open, close it first. A new board needs SML/M installed before its first program.
 ```
 
 or, of the port, that it `is in use by another program, such as a serial terminal. Close that program and run this again.`, and later
 
 ```
-The board does not answer. Unplug it, plug it in and run this again. If that does not help, install SMLMicro on it again. Nothing was written.
+The board does not answer. Unplug it, plug it in and run this again. If that does not help, install SML/M on it again. Nothing was written.
 The connection to the board was lost. Check the cable, plug the board in and run this again. What the board holds is not known until it reports: run this again.
 ```
 

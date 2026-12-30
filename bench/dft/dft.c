@@ -20,7 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* A product and a sum are two operations, rounded each, as in SMLMicro. */
+/* A product and a sum are two operations, rounded each, as in SML/M. */
 #pragma STDC FP_CONTRACT OFF
 
 enum { CHECK = 9119, SIZE = 128 };

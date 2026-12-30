@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# run.sh -- the SMLMicro TLA+ model-check runner.
+# run.sh -- the SML/M TLA+ model-check runner.
 #
 # Adapted from the runner of the owner's OpenBDB project
 # (specs/tla/run.sh there): the parallel checks, the verdict cache and the

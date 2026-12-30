@@ -1,7 +1,7 @@
-(** Other_language: how SMLMicro writes what a person who knows C, Python or
+(** Other_language: how SML/M writes what a person who knows C, Python or
     JavaScript spells otherwise. *)
 
-(** One thing that those languages and SMLMicro spell apart. *)
+(** One thing that those languages and SML/M spell apart. *)
 type t =
   | Equality
   | Inequality
@@ -24,7 +24,7 @@ type t =
     where all of them that have it agree, or the text can say each meaning. *)
 val of_name : string -> t option
 
-(** [names_of_count name] is the names of SMLMicro's libraries for the number of
+(** [names_of_count name] is the names of SML/M's libraries for the number of
     parts, `size` of a string and `length` of a list, where [name] is one of them or
     `len`; none otherwise. *)
 val names_of_count : string -> string list
@@ -33,6 +33,6 @@ val names_of_count : string -> string list
     comment of C or JavaScript, as `//` and `/**` do. *)
 val opens_comment : string -> bool
 
-(** [text t] says how SMLMicro writes it, without a capital or a stop: a statement
+(** [text t] says how SML/M writes it, without a capital or a stop: a statement
     that is true whatever program it is told of. *)
 val text : t -> string

@@ -1,6 +1,6 @@
 ---------------------------- MODULE RunnerSmoke ----------------------------
 (***************************************************************************)
-(* Smoke model for run.sh.  It models nothing in SMLMicro.  It exists so   *)
+(* Smoke model for run.sh.  It models nothing in SML/M.  It exists so   *)
 (* that every expectation form the runner understands is exercised by a    *)
 (* row that takes about a second:                                          *)
 (*                                                                         *)

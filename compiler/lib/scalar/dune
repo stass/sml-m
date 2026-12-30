@@ -1,4 +1,4 @@
-; The float operations of SMLMicro on bit patterns (Float_arithmetic, the
+; The float operations of SML/M on bit patterns (Float_arithmetic, the
 ; one module that computes with OCaml floats); the integer operations
 ; are typing's Integer_arithmetic, as typing computes the static sizes of
 ; bit layouts with them.  The evaluator computes with both, and constant

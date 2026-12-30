@@ -64,7 +64,7 @@ text_constant(name: :separator, value: "/").
 text_constant(name: :base_end, value: "00001000800000805f9b34fb").
 # The default name: this, then the last two bytes of the board's address as
 # an address is written, in four upper-case hex digits.
-text_constant(name: :default_name_start, value: "SMLMicro-").
+text_constant(name: :default_name_start, value: "SML-M-").
 
 # ---------------------------------------------------------------- bytes
 

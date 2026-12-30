@@ -42,8 +42,8 @@ static const struct device *const console = DEVICE_DT_GET(CONSOLE);
 USBD_DEVICE_DEFINE(smlm_usb, DEVICE_DT_GET(DT_NODELABEL(zephyr_udc0)),
     CONFIG_SMLMICRO_USB_VENDOR, CONFIG_SMLMICRO_USB_PRODUCT);
 USBD_DESC_LANG_DEFINE(smlm_usb_language);
-USBD_DESC_MANUFACTURER_DEFINE(smlm_usb_maker, "SMLMicro");
-USBD_DESC_PRODUCT_DEFINE(smlm_usb_product, "SMLMicro " CONFIG_BOARD);
+USBD_DESC_MANUFACTURER_DEFINE(smlm_usb_maker, "SML-M");
+USBD_DESC_PRODUCT_DEFINE(smlm_usb_product, "SML-M " CONFIG_BOARD);
 USBD_DESC_CONFIG_DEFINE(smlm_usb_configuration_name, "Console");
 USBD_CONFIGURATION_DEFINE(smlm_usb_configuration, 0, MOST_POWER,
     &smlm_usb_configuration_name);

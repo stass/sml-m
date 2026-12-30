@@ -2,7 +2,7 @@
 
 At the end of this page you can read the program that blinks, and the light flashes as you want it.
 
-Open the program. In a new terminal window, first do what [page 1](1-first-blink.md#1-get-smlmicro) says of
+Open the program. In a new terminal window, first do what [page 1](1-first-blink.md#1-get-smlm) says of
 new windows.
 
 ```sh
@@ -31,7 +31,7 @@ These are four steps. They are done from the top to the bottom, with a `;` betwe
 | `Process.sleep (Time.fromMilliseconds 250)` | Waits 250 milliseconds. A second has 1000 of them |
 | `Pin.set (led, false)` | Takes the power away: the light is off |
 
-`Pin.set` and `Process.sleep` are things that SMLMicro can do already. What stands behind such a name is
+`Pin.set` and `Process.sleep` are things that SML/M can do already. What stands behind such a name is
 what it works on: `Pin.set` needs to know which pin, and whether on or off. `true` means yes, and `false`
 means no.
 

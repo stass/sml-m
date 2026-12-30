@@ -547,7 +547,7 @@ let literal_value (literal : Typed_tree.literal) : Value.t =
   | String_value text -> String { bits = Bit_string.of_text text; home = Global }
   | Bytes_value bytes -> Bit_string { bits = Bit_string.of_bytes bytes; home = Global }
 
-(* Operations: SMLMicro's [=] on scalars, arithmetic and ordering. *)
+(* Operations: SML/M's [=] on scalars, arithmetic and ordering. *)
 
 let operands span (arg : Value.t) = pair span arg
 
@@ -768,7 +768,7 @@ let ordered run span ordering (at : Primitive.ordered) a b =
       Float_arithmetic.holds format ordering (float_of span a)
         (float_of span b)
 
-(* SMLMicro's operators at the operand type typing decided. *)
+(* SML/M's operators at the operand type typing decided. *)
 let operator_result run span (operator : Primitive.operator) arg =
   let a, b = operands span arg in
   match operator with
@@ -785,7 +785,7 @@ let operator_result run span (operator : Primitive.operator) arg =
    it, by total matches over the closed set. *)
 
 (* Whether build-time evaluation may run a primitive: it [Runs], or it
-   creates, reads or updates [State], the operation named for SMLMicro's
+   creates, reads or updates [State], the operation named for SML/M's
    diagnostic. *)
 type build_time = Runs | State of string | No_value
 
@@ -877,7 +877,7 @@ let option_value run (content : Value.t option) : Value.t =
           origin = object_origin run Value.Global [ value ] }
   | None -> none
 
-(* SMLMicro's conversion naming rule: a value that does not fit the
+(* SML/M's conversion naming rule: a value that does not fit the
    target type faults with [Overflow], is [NONE], or keeps its low
    bits. *)
 let conversion run span (into : Types.integer) (misfit : Primitive.misfit) n =

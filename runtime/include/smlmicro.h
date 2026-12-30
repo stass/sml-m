@@ -5,7 +5,7 @@
  */
 
 /*
- * The C interface between an SMLMicro engine and the firmware that hosts it.
+ * The C interface between an SML/M engine and the firmware that hosts it.
  *
  * The host owns the RAM of the arenas and the bytes of every image for the
  * engine's lifetime; the runtime never allocates memory of its own.  Only

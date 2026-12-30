@@ -1662,7 +1662,7 @@ let local_dec ~decs env span hidden visible :
   in
   ({ desc = Local { hidden; visible }; span }, visible_bindings)
 
-(* A name of SML's REAL that SMLMicro refuses in [Real], [F64] or [F32],
+(* A name of SML's REAL that SML/M refuses in [Real], [F64] or [F32],
    with the structure as the program wrote it. *)
 let refused_float_name (long_name : Ast.long_name) =
   let refused : Type_error.float_name option =

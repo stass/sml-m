@@ -1,7 +1,7 @@
-item(id: :compiled_output_exception, title: "Whether SMLMicro's license gains an exception for the Basis compiled into images", severity: :low) {
+item(id: :compiled_output_exception, title: "Whether SML/M's license gains an exception for the Basis compiled into images", severity: :low) {
   tag(name: :question).
   body(text: """
-    SMLMicro is BSD-2-Clause, whose second clause asks binary redistributions to reproduce the
+    SML/M is BSD-2-Clause, whose second clause asks binary redistributions to reproduce the
     notice in their documentation. The runtime linked into firmware owes it, as Lua's and
     MicroPython's VMs do; that is accepted practice in embedded work. The Basis compiled into an
     image is the case GCC's Runtime Library Exception and LLVM's and Swift's Apache-2.0 exceptions

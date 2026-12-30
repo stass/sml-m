@@ -16,7 +16,7 @@ item(id: :parse_form_grammar_gaps, title: "The parse form's grammar misplaces so
     Nesting does not enter the arm binder nodes, so the bound misses them by one level (leaves,
     no stack risk). (5) The arm words are spelled in Grammar_refusal.arm_word, in Pretty's
     literal text and in the refusal's text: have Pretty and the text use arm_word. The
-    Refused_form comment ("an SML core form that SMLMicro leaves out") fits neither
+    Refused_form comment ("an SML core form that SML/M leaves out") fits neither
     Parse_arm_word nor Region_limit_word. (6) The production does not say why the Done and Need
     bodies are `exp` and the Bad body `exp_over(operand)`, nor that a `case` or `fn` in an
     earlier arm takes the following arms (which can never misparse silently: the form then

@@ -1,9 +1,9 @@
-(* Other_language: how SMLMicro writes what C, Python and JavaScript spell
+(* Other_language: how SML/M writes what C, Python and JavaScript spell
    otherwise.  Entry points: [of_name], [names_of_count], [opens_comment], [text].
    Callers: Syntax_help, at a syntax error; Unbound, of a name that nothing has;
    Parse and Type_error, which print a text.
 
-   The table is closed, and each text states a rule of SMLMicro, so that it is
+   The table is closed, and each text states a rule of SML/M, so that it is
    true in every program, one that means another thing among them.  A spelling with
    two meanings has a text that tells of both, as `//` has, or no entry: `++`
    counts up or appends, and `/=` divides or compares. *)

@@ -12,7 +12,7 @@
 ; a bit layout and the schedule of its checks (Bit_layout_check), the
 ; lengths a bit pattern admits and the tests it makes (Bit_test), with the
 ; one evaluator of a size (Bit_size) and the integer operations of
-; SMLMicro on exact integers it computes with (Integer_arithmetic), which
+; SML/M on exact integers it computes with (Integer_arithmetic), which
 ; the evaluator and lowering share.  Pure: no I/O.
 
 (library

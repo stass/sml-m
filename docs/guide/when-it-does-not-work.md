@@ -3,7 +3,7 @@
 First look at the end of the page that you are on. This page is about the way between the computer and the
 board, and about more than one board.
 
-No program that you write can damage SMLMicro on the board. If yours does the wrong thing or never ends,
+No program that you write can damage SML/M on the board. If yours does the wrong thing or never ends,
 correct it and type `smlm run`.
 
 ## `smlm` does not reach the board
@@ -11,9 +11,9 @@ correct it and type `smlm run`.
 | What you see | What to do |
 |---|---|
 | `No board found.` | Try another cable: some only charge. Then plug the board in again |
-| `This board does not run SMLMicro yet.` | Do [step 2 of page 1](1-first-blink.md#2-put-smlmicro-on-the-pico-once) |
+| `This board does not run SML/M yet.` | Do [step 2 of page 1](1-first-blink.md#2-put-smlm-on-the-pico-once) |
 | `Another command is using the board` | An `smlm run` in another window. Press Control and C there |
-| `picotool is missing.` | Go to SMLMicro's directory and type the line with `PATH` again |
+| `picotool is missing.` | Go to SML/M's directory and type the line with `PATH` again |
 | `No board fits` | What you wrote behind `--board` is in none of the names, ports and USB places of the list |
 | A list of boards and a question | See [below](#more-than-one-board) |
 
@@ -22,7 +22,7 @@ If that does not help, try these in turn until one works:
 1. Unplug the board, plug it in, and type `smlm run`.
 2. Unplug it, hold BOOTSEL while you plug it in, let go, and type `smlm run`. This works whatever your program
    does.
-3. Do [step 2 of page 1](1-first-blink.md#2-put-smlmicro-on-the-pico-once) again. The board then has SMLMicro
+3. Do [step 2 of page 1](1-first-blink.md#2-put-smlm-on-the-pico-once) again. The board then has SML/M
    afresh and no program. The files on your computer are not touched, and `smlm run` puts the program back.
 
 Leave the board in its socket until `smlm run` says `Running.` The board starts again on the way, and `smlm`

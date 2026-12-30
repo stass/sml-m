@@ -1014,13 +1014,13 @@ test_other_firmware(smlm_unit_t *unit)
 		board_end_t	end;
 		const char	*words;
 	} cases[] = {
-		{ "\xA5\xA5\xA5\xA5\n", BOARD_EMPTY_LOADER, "no SMLMicro on this" },
+		{ "\xA5\xA5\xA5\xA5\n", BOARD_EMPTY_LOADER, "no SML/M on this" },
 		{ "smlmicro 00000003 0.3 " NAME "\n", BOARD_OTHER_FORMAT,
-		    "The board runs SMLMicro 0.3" },
+		    "The board runs SML/M 0.3" },
 		{ "smlmicro 00000002 0.3 Another\x1b[2J\n", BOARD_EMPTY_LOADER,
-		    "no SMLMicro on this" },
+		    "no SML/M on this" },
 		{ "smlmicro 00000002 0.3 Another\n", BOARD_UNKNOWN,
-		    "does not know the board Another. Use the smlm of the SMLMicro "
+		    "does not know the board Another. Use the smlm of the SML/M "
 		    "on it, which is 0.3" },
 	};
 

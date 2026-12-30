@@ -1,5 +1,5 @@
 (** Float_programs: the float vectors and the bit-operation vectors of the
-    instruction set as SMLMicro programs over the Basis structures [Real] and
+    instruction set as SML/M programs over the Basis structures [Real] and
     [F32], each with its expected result written down, never computed: the
     vectors of spec/isa/float_vectors.txt whose operation the Basis names, the
     bit-operation vectors, one value computed twice, and a use of every other

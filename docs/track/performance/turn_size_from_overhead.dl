@@ -5,7 +5,7 @@ item(id: :turn_size_from_overhead, title: "The turn size Q is a fixed figure, no
     spec/isa sets turn_size (Q, the base quantum of a turn, design 11 "Scheduling across apps")
     to 128. A turn end (settle, one observation with a clock read, dispatch of the next work,
     the books) has a fixed cost. With Q = 128 and R = 56 a full turn is about 7,200 cycles, so
-    if a turn end costs of the order of 1,000 cycles it is 15 to 20% of every turn. SMLMicro's turn end
+    if a turn end costs of the order of 1,000 cycles it is 15 to 20% of every turn. SML/M's turn end
     is lighter by design (one observation only after a unit, no clock bracket around each turn),
     so its cost may be much lower; but Q also bounds what a cap period can over-dispatch
     (design 11, "at most Q") and how long a waiting app waits, so Q is a trade a measurement must

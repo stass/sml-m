@@ -2,7 +2,7 @@
    digits of every vector of float_reference/shortest.txt and of the wider
    set its generator writes for the build, and every form at its edges. *)
 
-(* What [text]'s main gives, as SMLMicro writes it. *)
+(* What [text]'s main gives, as SML/M writes it. *)
 let result_of text =
   let program =
     match Parse.program ~path:"float_text.sml" (text ^ "val result = main ()\n") with

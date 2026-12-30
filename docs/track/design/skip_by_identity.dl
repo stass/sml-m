@@ -1,7 +1,7 @@
 item(id: :skip_by_identity, title: "A component that skips an unchanged part compares its whole value", severity: :low) {
   body(text: """
     A renderer of components skips a part whose properties did not change. React compares
-    references. SMLMicro has no comparison of references, by design, so a program compares
+    references. SML/M has no comparison of references, by design, so a program compares
     values: bench/grid compares each row's 14 levels for each step, bench/rows each row's
     label, and bench/feed keeps a number of changes in each post, which every function that
     changes a post must raise by hand; one that forgets leaves an old view on the screen

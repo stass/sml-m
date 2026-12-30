@@ -10,6 +10,8 @@ M0 in progress (repo + skeletons). Today:
 * `Makefile` top-level entry; `make help`. Build output out of tree:
   `BUILD` (default `../microml-build`). New component -> own
   `check-<component>` target + its suites in `GATE`.
+* The name: SML/M in text, comments and messages; `SML-M` where a device says it (USB, Bluetooth: macOS
+  reads a slash in a device's name as a path); `smlm`, `smlmc`, `smlmicro` in programs, files, C, build options.
 * `docs/brief-template.md`: brief form for every item handed over.
 * `docs/optimizations.md`: how optimizations are found (recipes) + every one
   in the tree w/ measured gain, worst program, source; those not kept, w/ reason.
@@ -4695,7 +4697,7 @@ Run from repo root.
   `pulse_radio.c` = advertises + takes one connection): `make zephyr-pulse-boards` ->
   `zephyr/{microbit,dongle}_pulses{,_radio}.hex`, `zephyr/nrf54l15_pulses{,_radio}.elf`; no wire, no runner, text at 115200, a verdict per
   run. Its host twin `zephyr_pulse_board{,_far,_late,_seed_pulse_short}`. Hold a connection from the Mac:
-  `blew -o kv exec 'connect -n "SMLMicro pulse"; scan -w'` (macOS hides 2a05 from `blew sub`). Traps of the chips: a GPIOTE channel in
+  `blew -o kv exec 'connect -n "SML-M pulse"; scan -w'` (macOS hides 2a05 from `blew sub`). Traps of the chips: a GPIOTE channel in
   event mode or a controller's data in on a pad takes the program's drive from it, a PWM unit's or a controller's data out stays; a
   controller's data out is low whenever its unit is on + no transfer runs; a controller without a pad for its clock never ends on the
   nRF52833, works on the nRF54L15; its first sample = some us behind START, and a pulse begins at one sample or the next
@@ -5491,7 +5493,7 @@ Run from repo root.
   Kernel tick there = 1 us (`firmware/boards/*.conf`); tests state times by
   `smlm_zephyr_ticks_of(US)`. Trap: at one cycle a tick no reading is free of an edge.
   Radio: a case `radio_<name>` = the same test in a firmware w/ `firmware/radio.conf` +
-  `radio.c` (Zephyr's host + open controller; advertises "SMLMicro test", empty accept list ->
+  `radio.c` (Zephyr's host + open controller; advertises "SML-M test", empty accept list ->
   answers nobody), run again until 10 s on air; `test_radio.c` waits for the first packet and
   fails when packets stop (`radio: packets`, `latest us` = the controller's interrupt from a
   packet's end to its own deadline check, `allows us` = that deadline, from its headers).
@@ -5815,7 +5817,7 @@ Run from repo root.
   masked (`irq_set_enabled`), so add calls only in `console.c`. BOOTSEL
   request = forced watchdog reset (the mark rule does the rest). Calls
   through a pointer: `arm-m/stack_targets.txt`. Linker script takes no orphan section. On
-  the host: `ioreg -r -c IOUSBHostDevice -n SMLMicro -l`
+  the host: `ioreg -r -c IOUSBHostDevice -n SML/M -l`
   -> `IOCalloutDevice`; ready line comes when the console is opened; leave
   w/ `picotool reboot -u -f`.
 * What runs from flash on the RP2040 is derived, never declared:
@@ -6823,7 +6825,7 @@ Run from repo root.
   wall|instructions|cycles`, `--cpu N`, `--pmc-instructions EV`,
   `--pmc-cycles EV`, `--bg DIR`, `--erl`/`--erlc`/`--ocamlc`/`--ocamlrun
   PATH`; trap: `--wasi-sysroot` + `--wamr-bin` are required
-  even for an SMLMicro-only `--impls`: pass empty dirs). `--bg` = dir of
+  even for an SML/M-only `--impls`: pass empty dirs). `--bg` = dir of
   Benchmarks Game program pages (`BG_PAGES` in `run.rb`: file name +
   SHA-256; fetched to `/Volumes/Optaine/smlmicro-sources/bench/bg/`):
   binary-trees' Erlang program under BEAM (`beam`; record the install's
@@ -6854,7 +6856,7 @@ Run from repo root.
   from the uncounted warm-up/calibration runs at the same counts. `--cpu`
   = `cpuset -l` / `taskset -c`; on p620 run under `~/bin/heavy`, which
   confines to CPUs 64-127, so pin inside that range. Each invocation
-  gets its own `$BUILD/bench-run/run-*/` (artifacts, one SMLMicro image
+  gets its own `$BUILD/bench-run/run-*/` (artifacts, one SML/M image
   per count, run logs); writes only `OUT/table.md` + `OUT/results.json`,
   rewritten after each benchmark
   (OUT outside the tree: records repo). Statuses: ok, failed, timed out,

@@ -204,7 +204,7 @@ test_words(smlm_unit_t *unit)
 	SMLM_CHECK(unit, says("K\xc3\xbc" "che\x1b[2J", advertises, false,
 	    "A phone finds the board as \"K\xc3\xbc" "che\\x1b[2J\".\n"));
 	SMLM_CHECK(unit, says("", advertises, false,
-	    "A phone finds the board as \"SMLMicro-0A2F\".\n"));
+	    "A phone finds the board as \"SML-M-0A2F\".\n"));
 	SMLM_CHECK(unit, says("Lamp", advertises, true,
 	    "A phone still finds the board as \"Lamp\", and what it writes "
 	    "reaches no program.\n"));

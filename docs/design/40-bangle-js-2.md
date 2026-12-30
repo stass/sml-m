@@ -16,7 +16,7 @@ The Bangle.js 2 is a sealed watch by Espruino's maker, with an nRF52840 whose fl
 
 | Against | What holds | By what |
 |---|---|---|
-| Any SMLMicro program | The way back, whole | No instruction names an address, and the table has no entry for the watchdog, the flash or the button's configuration (section 3) |
+| Any SML/M program | The way back, whole | No instruction names an address, and the table has no entry for the watchdog, the flash or the button's configuration (section 3) |
 | A failure of native code that stops progress: a hang, a halt, a fault, a starved loop, interrupts masked for good | The way back | The loader's watchdog and the one feeder |
 | A wrong write by native code, ours, Zephyr's or the radio's | A write to flash faults. One to the configuration memory, to the watchdog's reload register, to the button's pad through a peripheral or to the register of the deepest sleep is not contained by the chip | The access control; for the rest, what is linked and checked makes it unlikely, and no more |
 

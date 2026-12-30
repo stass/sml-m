@@ -1,6 +1,6 @@
 (** Eval: the reference evaluator, the oracle the compiled program is tested
     against.  It runs the typed tree of a program that typing and the match
-    check have accepted, by SMLMicro's dynamic rules: call by value, operands
+    check have accepted, by SML/M's dynamic rules: call by value, operands
     and fields left to right, a match subject evaluated once and its first
     matching rule taken, and integers exact with the width of their type
     applied to every result (Integer_arithmetic).

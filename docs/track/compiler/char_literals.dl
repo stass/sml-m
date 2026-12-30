@@ -1,4 +1,4 @@
-item(id: :char_literals, title: "Whether SMLMicro has `char` and `#\"c\"` literals, and what `\\ddd` means in text", severity: :low) {
+item(id: :char_literals, title: "Whether SML/M has `char` and `#\"c\"` literals, and what `\\ddd` means in text", severity: :low) {
   tag(name: :design).
   tag(name: :question).
   body(text: """

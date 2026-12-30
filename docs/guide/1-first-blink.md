@@ -3,12 +3,12 @@
 At the end of this page a light on your desk goes on and off, twice in every second. You need the
 Pico, its cable, the breadboard, an LED, a resistor and two wires.
 
-## 1. Get SMLMicro
+## 1. Get SML/M
 
 **There is no download yet.** Until there is one, somebody who has built programs before
 [makes the file](../download.md#make-the-file-yourself) for you. The steps stay the same.
 
-SMLMicro is one file for your computer. Unpacked, it is a directory: programs that you type in the
+SML/M is one file for your computer. Unpacked, it is a directory: programs that you type in the
 terminal, a file for each board, and examples. Nothing is installed. To be rid of it, delete the
 directory.
 
@@ -43,11 +43,11 @@ export PATH="$PWD/bin:$PATH"
 The last line tells the terminal where the programs are. **A new terminal window does not know it.** In
 each one, go to this directory with `cd` and type that line again.
 
-## 2. Put SMLMicro on the Pico, once
+## 2. Put SML/M on the Pico, once
 
 1. Unplug the Pico. Hold its button BOOTSEL down, plug the cable in, and let go. The Pico now waits for
    a file.
-2. In the terminal, still in SMLMicro's directory, type:
+2. In the terminal, still in SML/M's directory, type:
 
 ```sh
 picotool load -v -x firmware/smlmicro-0.1-dev-pico.uf2
@@ -130,7 +130,7 @@ smlm run
 
 ```text
 Built blink, 976 bytes.
-Found: Raspberry Pi Pico running SMLMicro 0.1-dev.
+Found: Raspberry Pi Pico running SML/M 0.1-dev.
 Running. led is GP15. It starts by itself whenever the board has power.
 Ctrl-C ends this command and leaves the program running.
 ```
@@ -158,7 +158,7 @@ Type `smlm run` to have it back.
 |---|---|
 | The light stays dark, and the terminal says `Running.` | Unplug the Pico and turn the LED around: it works one way only. Then look whether each wire stands in the row that you meant |
 | It still stays dark, on a Pico without a W in its name | Write `led = "LED"` in `blink.toml` and run it again. That is the small light on the Pico itself. If it blinks, the fault is in the wires or the LED. Write `GP15` again then |
-| "command not found: smlm" | This is a new window. Go to SMLMicro's directory and type the line with `PATH` again |
+| "command not found: smlm" | This is a new window. Go to SML/M's directory and type the line with `PATH` again |
 | `this board has no` ... `D7` | `blink.toml` still says `D7`, or was not saved |
 | `No board found.` or anything else about the board | [When it does not work](when-it-does-not-work.md) |
 

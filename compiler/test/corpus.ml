@@ -1,4 +1,4 @@
-(* Corpus: SMLMicro programs of the core language as a programmer writes
+(* Corpus: SML/M programs of the core language as a programmer writes
    them, the inputs of the round-trip test and the seeds of the parser's
    fuzz target.  They use every construct of the grammar at least once;
    they need not type-check.

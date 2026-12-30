@@ -4,7 +4,7 @@ Repository: https://github.com/stass/strata-track
 
 Revision: 1c464d2f6b6604ab8ad71c88fde76d3474c4338d (main, "An extension names the relations it owns")
 
-strata-track is the core of the work tracker: it reads the facts under `docs/track/`, checks them and prints the views. SMLMicro's `tools/track` runs it on the Strata the tree carries at `tools/strata/`. Nothing of it is shipped.
+strata-track is the core of the work tracker: it reads the facts under `docs/track/`, checks them and prints the views. SML/M's `tools/track` runs it on the Strata the tree carries at `tools/strata/`. Nothing of it is shipped.
 
 The import is the committed files of the revision above, made with `git archive` of `lib`, `LICENSE`, `README.md` and `track.dl`. The SHA-256 of that archive, as a tar file of those four paths, is `17d6a4e89a57356ba0a2dd4fc77d8be45a97e33751954ae81aeae404e22903ea`. Each file sits at the same path under `tools/strata-track/`. `lib/track.rb` loads `track.dl` from the directory above `lib/`, so the two stay together.
 

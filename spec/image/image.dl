@@ -1,4 +1,4 @@
-# spec/image: the SMLMicro image container, version 1. Part 1 is the format
+# spec/image: the SML/M image container, version 1. Part 1 is the format
 # (header fields, directory record, section kinds); part 2 describes one
 # concrete image as a list of directory records and checks the rules of the
 # text; part 3 is the form of the code section and the function table (the

@@ -13,7 +13,7 @@ item(id: :scalar_kernel_rows, title: "Scalar kernel rows: Math and the shortest 
     the list below.
 
     The decision: design 4's rejection of native math joined two decisions, what defines a
-    function and how the virtual machine runs it. The SMLMicro body stays the definition (the
+    function and how the virtual machine runs it. The SML/M body stays the definition (the
     evaluator runs it; same bits everywhere). Design 22's family widens from a loop over arrays
     to a loop over arrays or a bounded function of scalars. A scalar row has scalar parameters
     and results only, so it is one item, one chunk and one step at its row's price, with no pending operation; its price is at most MAXSTEP and its worst path at most MAXSTEP x R; a

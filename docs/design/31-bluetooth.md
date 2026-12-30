@@ -124,7 +124,7 @@ fun main ({sensor : Temperature.sensor, temperature : Bluetooth.characteristic},
   ; measure (sensor, temperature, inbox) )
 ```
 
-`Bytes.buildHeap` makes the bytes (section 7), and `Bluetooth.write` stores them. The phone reads the last value written whenever it likes. A phone that asked to be told is sent the value when a write changes it, and nothing when a write repeats it, so a program may write on every tick. At 25.00 degrees the two bytes are `C4 09`, which is 2500. A notification can be missed, so a phone that wants the present value subscribes and then reads ("Telling the phone"). The project file states no name, so the board is seen as `SMLMicro-` with four characters of its own, as `SMLMicro-3F2A`.
+`Bytes.buildHeap` makes the bytes (section 7), and `Bluetooth.write` stores them. The phone reads the last value written whenever it likes. A phone that asked to be told is sent the value when a write changes it, and nothing when a write repeats it, so a program may write on every tick. At 25.00 degrees the two bytes are `C4 09`, which is 2500. A notification can be missed, so a phone that wants the present value subscribes and then reads ("Telling the phone"). The project file states no name, so the board is seen as `SML-M-` with four characters of its own, as `SML-M-3F2A`.
 
 The sensor is the chip's own (section 29), so the example needs the board and nothing wired to it. What it measures is the chip, which is warmer than the room.
 
@@ -264,7 +264,7 @@ This lamp draws at an event, and the strip can refuse it while a frame is on the
 
 | Line | States |
 |---|---|
-| `name = "My lamp"` in `[bluetooth]` | The name under which a scan shows the board: text of at most 29 bytes, which is fewer characters where a letter takes several. Without it, or with one of no bytes, the board is `SMLMicro-` and four characters of its address |
+| `name = "My lamp"` in `[bluetooth]` | The name under which a scan shows the board: text of at most 29 bytes, which is fewer characters where a letter takes several. Without it, or with one of no bytes, the board is `SML-M-` and four characters of its address |
 | `[bluetooth.service.lamp]` | A service. `lamp` is the person's name for it |
 | `id = "180F"` in a service | Its identifier, where Bluetooth or another maker assigned one: four hexadecimal digits for one of Bluetooth's own, or the 36 characters in which a long identifier is written. Without the line the build derives one from the service's name |
 | `level = { bytes = 1, phone = ["read"] }` in a service | A characteristic that holds at most `bytes` bytes, from 1 to 20, and that a phone may `"read"`, `"write"` or be told of (`"notify"`), as `phone` lists. It may state an `id`, as a service does, and `first = [100]`, the bytes that it holds until somebody writes. The program's field of that name has the type `Bluetooth.characteristic` |

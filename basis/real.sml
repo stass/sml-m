@@ -13,7 +13,7 @@
    conversions, each rounding once to nearest with ties to even into a
    float, or by its named rounding into an integer, faulting with
    `Overflow` on a NaN, an infinity or a value outside `int`.  The rest is
-   SMLMicro code built on them.  The constants are written as their
+   SML/M code built on them.  The constants are written as their
    patterns, but the NaN, which is the canonical one any arithmetic step
    gives.
 

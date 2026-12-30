@@ -1,4 +1,4 @@
-item(id: :usb_keyboard_seen_when, title: "When a computer sees a board of SMLMicro as a USB keyboard", severity: :medium) {
+item(id: :usb_keyboard_seen_when, title: "When a computer sees a board of SML/M as a USB keyboard", severity: :medium) {
   body(text: """
     Design 47. Recommended: the firmware reads the program first and attaches to the USB behind
     that, once in each start. A load restarts the board already, so the serial port leaves no

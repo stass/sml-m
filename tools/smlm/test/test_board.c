@@ -780,7 +780,7 @@ fill_slot(const uint8_t *bytes, size_t size)
 	memcpy(model.slot + ERASE_BYTES, bytes, size);
 }
 
-/* A KB2040 that runs SMLMicro with an earlier program in its slot. */
+/* A KB2040 that runs SML/M with an earlier program in its slot. */
 static void
 begin(void)
 {
@@ -961,12 +961,12 @@ test_rp2350(smlm_unit_t *unit)
 	model.device.product = model.next_product = USB_PRODUCT_RP2350_LOADER;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_EMPTY_LOADER);
 	SMLM_CHECK(unit, says("The board is in its loader and holds no "
-	    "SMLMicro. Drag the file for your board, such as "
+	    "SML/M. Drag the file for your board, such as "
 	    "smlmicro-0.2-pico2.uf2, onto its drive, RP2350. A file for a "
 	    "board of another chip than the RP2350 does nothing there.\n"));
 	SMLM_CHECK(unit, slot_untouched());
 
-	/* Its SMLMicro is of another format: the file named is one of its chip. */
+	/* Its SML/M is of another format: the file named is one of its chip. */
 	begin();
 	memcpy(model.identity, "smlmicro 00000003", 17);
 	model.device.product = model.next_product = USB_PRODUCT_RP2350_RUNNING;
@@ -974,12 +974,12 @@ test_rp2350(smlm_unit_t *unit)
 	SMLM_CHECK(unit, strstr(words, "such as smlmicro-0.2-pico2.uf2, onto the "
 	    "board") != NULL);
 
-	/* It runs what is not SMLMicro's, and goes back to it. */
+	/* It runs what is not SML/M's, and goes back to it. */
 	begin();
 	memset(model.identity, 0x5a, sizeof(model.identity));
 	model.device.product = model.next_product = USB_PRODUCT_RP2350_RUNNING;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_FOREIGN);
-	SMLM_CHECK(unit, says("This board does not run SMLMicro yet. Hold "
+	SMLM_CHECK(unit, says("This board does not run SML/M yet. Hold "
 	    "BOOTSEL, plug it in, and drag the file for your board, such as "
 	    "smlmicro-0.2-pico2.uf2, onto the drive that appears.\n"));
 	SMLM_CHECK(unit, slot_untouched());
@@ -1068,7 +1068,7 @@ test_board_gone(smlm_unit_t *unit)
 	model.listed_from = INT64_MAX;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_NONE);
 	SMLM_CHECK(unit, says("No board found. Plug one in with a cable that "
-	    "carries data. If it does not run SMLMicro yet, hold BOOTSEL "
+	    "carries data. If it does not run SML/M yet, hold BOOTSEL "
 	    "while you plug it in. An nRF52840 Dongle whose light pulses red "
 	    "is in its own loader: unplug it and plug it in.\n"));
 
@@ -1104,12 +1104,12 @@ lay_several(void)
 }
 
 #define	SEVERAL(one, two, three, four, five)				\
-	"  " one "/dev/cu.usbmodem9-1: KB2040 running SMLMicro 0.1\n"		\
+	"  " one "/dev/cu.usbmodem9-1: KB2040 running SML/M 0.1\n"		\
 	"  " two "USB place 9-2: RP2040 in its loader\n"			\
 	"  " three "/dev/cu.usbmodem9-3: a board that did not say what it "	\
 	"runs\n"								\
 	"  " four "USB place 9-4: RP2350 in its loader\n"			\
-	"  " five "/dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n"	\
+	"  " five "/dev/cu.usbmodem2-1: KB2040 running SML/M 0.1\n"	\
 	"smlm cannot load these as they are:\n"				\
 	"  USB place 9-5: a board that runs something else\n"
 
@@ -1181,8 +1181,8 @@ test_named(smlm_unit_t *unit)
 	model.which = "kb20";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
 	SMLM_CHECK(unit, says("2 boards fit \"kb20\":\n"
-	    "  /dev/cu.usbmodem9-1: KB2040 running SMLMicro 0.1\n"
-	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n"
+	    "  /dev/cu.usbmodem9-1: KB2040 running SML/M 0.1\n"
+	    "  /dev/cu.usbmodem2-1: KB2040 running SML/M 0.1\n"
 	    "Name one by more of its name, its port or its USB place. "
 	    "Nothing was written.\n"));
 	SMLM_CHECK_EQ(unit, model.commands, 0);
@@ -1255,7 +1255,7 @@ test_two_commands(smlm_unit_t *unit)
 	lay_beside_held();
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_SEVERAL);
 	SMLM_CHECK(unit, says("1 board found:\n"
-	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n" LEFT_ALONE
+	    "  /dev/cu.usbmodem2-1: KB2040 running SML/M 0.1\n" LEFT_ALONE
 	    "Name the one you mean: --board and a part of its name, its port "
 	    "or its USB place. Nothing was written.\n"));
 	SMLM_CHECK(unit, model.commands == 0 && model.other_openings == 0);
@@ -1310,8 +1310,8 @@ test_held(smlm_unit_t *unit)
 	model.which = "kb";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
 	SMLM_CHECK(unit, says("2 boards fit \"kb\":\n"
-	    "  /dev/cu.usbmodem9-2: KB2040 running SMLMicro 0.1\n"
-	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n" LEFT_ALONE
+	    "  /dev/cu.usbmodem9-2: KB2040 running SML/M 0.1\n"
+	    "  /dev/cu.usbmodem2-1: KB2040 running SML/M 0.1\n" LEFT_ALONE
 	    "Name one by more of its name, its port or its USB place. "
 	    "Nothing was written.\n"));
 
@@ -1320,7 +1320,7 @@ test_held(smlm_unit_t *unit)
 	model.which = "pico";
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_NOT_FIT);
 	SMLM_CHECK(unit, says("No board fits \"pico\". These are attached:\n"
-	    "  /dev/cu.usbmodem2-1: KB2040 running SMLMicro 0.1\n" LEFT_ALONE
+	    "  /dev/cu.usbmodem2-1: KB2040 running SML/M 0.1\n" LEFT_ALONE
 	    "Nothing was written.\n"));
 	SMLM_CHECK_EQ(unit, model.commands, 0);
 }
@@ -1604,7 +1604,7 @@ test_foreign_board(smlm_unit_t *unit)
 	begin();
 	memset(model.identity, 0x5a, sizeof(model.identity));
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_FOREIGN);
-	SMLM_CHECK(unit, says("This board does not run SMLMicro yet. Hold "
+	SMLM_CHECK(unit, says("This board does not run SML/M yet. Hold "
 	    "BOOTSEL, plug it in, and drag the file for your board, such as "
 	    "smlmicro-0.2-kb2040.uf2, onto the drive that appears.\n"));
 	SMLM_CHECK(unit, slot_untouched() && !model.was_found);
@@ -1616,7 +1616,7 @@ test_foreign_board(smlm_unit_t *unit)
 	model.device.product = model.next_product = USB_PRODUCT_LOADER;
 	SMLM_CHECK_EQ(unit, stop(), BOARD_EMPTY_LOADER);
 	SMLM_CHECK(unit, says("The board is in its loader and holds no "
-	    "SMLMicro. Drag the file for your board, such as "
+	    "SML/M. Drag the file for your board, such as "
 	    "smlmicro-0.2-kb2040.uf2, onto its drive, RPI-RP2. A file for a "
 	    "board of another chip than the RP2040 does nothing there.\n"));
 	SMLM_CHECK(unit, slot_untouched());
@@ -1645,7 +1645,7 @@ test_other_format(smlm_unit_t *unit)
 	begin();
 	memcpy(model.identity, other, sizeof(other) - 1);
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_OTHER_FORMAT);
-	SMLM_CHECK(unit, says("The board runs SMLMicro 0.1 and this smlm "
+	SMLM_CHECK(unit, says("The board runs SML/M 0.1 and this smlm "
 	    "builds for 0.2. Drag the file for your board, such as "
 	    "smlmicro-0.2-kb2040.uf2, onto the board, or use smlm 0.1.\n"));
 	SMLM_CHECK(unit, slot_untouched());
@@ -1978,7 +1978,7 @@ test_unplugged(smlm_unit_t *unit)
 	model.falls_back = true;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_FELL_BACK);
 	SMLM_CHECK(unit, says("The board went into its loader. If nobody pressed "
-	    "a button, SMLMicro itself failed: please report it. Run this "
+	    "a button, SML/M itself failed: please report it. Run this "
 	    "again.\n"));
 	SMLM_CHECK_EQ(unit, model.changes, LOAD_CHANGES);
 
@@ -2068,14 +2068,14 @@ test_reports(smlm_unit_t *unit)
 		{ IDENTITY "none\nend\n", BOARD_NO_PROGRAM,
 		    "The board has no program. Run it again.\n" },
 		{ IDENTITY "unfit\nend\n", BOARD_UNFIT,
-		    "The SMLMicro on this board is for a board with more flash, "
-		    "so it starts no program. Install the SMLMicro for this "
+		    "The SML/M on this board is for a board with more flash, "
+		    "so it starts no program. Install the SML/M for this "
 		    "board.\n" },
 		{ IDENTITY "foreign\nend\n", BOARD_UNREADABLE_SLOT,
-		    "The board holds no program that this SMLMicro can read. "
+		    "The board holds no program that this SML/M can read. "
 		    "Run it again.\n" },
 		{ IDENTITY "present @\nfailed\nend\n", BOARD_FAILED,
-		    "SMLMicro itself failed on this board: please report it. The "
+		    "SML/M itself failed on this board: please report it. The "
 		    "board holds the program and did not start it. Run it "
 		    "again.\n" },
 		{ IDENTITY "present @\ndamaged\nend\n", BOARD_DAMAGED,
@@ -2102,7 +2102,7 @@ test_reports(smlm_unit_t *unit)
 		    "The program stopped. The board is ready: fix the program "
 		    "and run it again.\n" },
 		{ "smlmicro 00000003 0.3 KB2040\n", BOARD_OTHER_FORMAT,
-		    "The board runs SMLMicro 0.3 and this smlm builds for 0.2. "
+		    "The board runs SML/M 0.3 and this smlm builds for 0.2. "
 		    "Drag the file for your board, such as "
 		    "smlmicro-0.2-kb2040.uf2, onto the board, or use smlm "
 		    "0.3.\n" },
@@ -2236,7 +2236,7 @@ test_back_in_loader(smlm_unit_t *unit)
 	model.never_starts = true;
 	SMLM_CHECK_EQ(unit, load_image(), BOARD_BACK_IN_LOADER);
 	SMLM_CHECK(unit, says("The board went back to its loader instead of "
-	    "starting. If no button was held, SMLMicro itself failed: please "
+	    "starting. If no button was held, SML/M itself failed: please "
 	    "report it.\n"));
 	begin();
 	model.never_starts = true;
@@ -2269,7 +2269,7 @@ test_found_words(smlm_unit_t *unit)
 	memset(words, 0, sizeof(words));
 	(void)fread(words, 1, sizeof(words) - 1, f);
 	fclose(f);
-	SMLM_CHECK(unit, says("Found: KB\\\\2040 running SMLMicro "
+	SMLM_CHECK(unit, says("Found: KB\\\\2040 running SML/M "
 	    "0.1\\x1b.\n"));
 }
 

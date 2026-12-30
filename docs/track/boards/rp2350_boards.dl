@@ -1,4 +1,4 @@
-item(id: :rp2350_boards, title: "SMLMicro on the RP2350, in both of its modes, first on the Pico 2 and the Interstate 75 W", severity: :medium) {
+item(id: :rp2350_boards, title: "SML/M on the RP2350, in both of its modes, first on the Pico 2 and the Interstate 75 W", severity: :medium) {
   tag(name: :portability).
   body(text: """
     The owner's decision of 26 December 2026: this work starts now, beside 0.1 and no part of its

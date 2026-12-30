@@ -1,4 +1,4 @@
-# SMLMicro mailbox: the cleanup of an ended process in its steps, explored
+# SML/M mailbox: the cleanup of an ended process in its steps, explored
 # exhaustively beside everything that can still reach for the process. Loaded
 # alone: it shares nothing with mailbox.dl, whose cleanup is one step, the last
 # of these.

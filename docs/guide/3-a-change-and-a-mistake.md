@@ -71,7 +71,7 @@ message has four parts:
 
 | Part | What it says |
 |---|---|
-| `smlmc build:` | Who speaks: the part of SMLMicro that reads your program |
+| `smlmc build:` | Who speaks: the part of SML/M that reads your program |
 | `blink.sml:10:4:` | Where: in the file `blink.sml`, line 10, at the fourth place, blanks counted |
 | `there is no name ...` | What is wrong, and often what you may have meant |
 | the last two lines | The line itself, with a mark under the place |

@@ -1,4 +1,4 @@
-(** Basis: the declarations of the Basis, the SMLMicro source of basis/, and the
+(** Basis: the declarations of the Basis, the SML/M source of basis/, and the
     kinds of device of a release, both of which the build carries inside the
     compiler. *)
 

@@ -2,7 +2,7 @@
 
 This page takes you from a new Dongle to a light whose color you set from your phone,
 with nothing to wire. You need to know nothing about the language. The board gets
-SMLMicro's firmware once. After that `smlm run` loads a program over the Dongle's own USB
+SML/M's firmware once. After that `smlm run` loads a program over the Dongle's own USB
 plug, `smlm stop` removes it, and the program starts whenever the board gets power.
 
 What was tried and what was not: the firmware, `smlm` on a Mac, and this lamp on one
@@ -17,7 +17,7 @@ any step on Linux.
   on the computer, once, for the firmware.
 - Nordic's app [nRF Connect for Mobile](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile)
   on a phone.
-- SMLMicro's directory for your computer: [Get SMLMicro](guide/1-first-blink.md#1-get-smlmicro). In it is the file for the
+- SML/M's directory for your computer: [Get SML/M](guide/1-first-blink.md#1-get-smlm). In it is the file for the
   board, `firmware/smlmicro-0.1-dev-nrf52840-dongle.hex`. Open a terminal in the directory, and
   type this in every new window:
 
@@ -32,7 +32,7 @@ export PATH="$PWD/bin:$PATH"
 2. In nRF Connect for Desktop open the Programmer, select the device, add the file
    `smlmicro-0.1-dev-nrf52840-dongle.hex` and press Write.
 3. The board starts by itself. The computer now has a serial port of a device named
-   "SMLMicro nrf52840dongle". No light of the board is on.
+   "SML/M nrf52840dongle". No light of the board is on.
 
 Installing the firmware, the same one again included, removes the program that was on
 the board. So does a visit of Nordic's program to the board's loader that ends without a
@@ -55,7 +55,7 @@ A few seconds later it has said this:
 
 ```
 Built rgb_lamp, 1,884 bytes.
-Found: nRF52840-Dongle running SMLMicro 0.1-dev.
+Found: nRF52840-Dongle running SML/M 0.1-dev.
 Running. blue is LD2B, green is LD2G, red is LD2R. It starts by itself whenever the board has power.
 Ctrl-C ends this command and leaves the program running.
 A phone finds the board as "Color lamp".
@@ -149,7 +149,7 @@ about a phone.
 
 ## A newer firmware, without the button
 
-Once SMLMicro's firmware is on the board, the computer can open Nordic's loader itself:
+Once SML/M's firmware is on the board, the computer can open Nordic's loader itself:
 set the speed of the board's serial port to 1200 baud. On macOS:
 
 ```sh
@@ -186,7 +186,7 @@ unplug the board and plug it in. `smlm run` and `smlm stop` need no button.
   Nordic's loader: choose another speed.
 - **The board does not answer.** Unplug it, plug it in and try again. If that does not
   help, install the firmware again.
-- **`SMLMicro itself failed`.** Please report it. The board started again by itself
+- **`SML/M itself failed`.** Please report it. The board started again by itself
   and did not start your program. Type the same `smlm run` again.
 - **The radio did not start.** Unplug the board, plug it in and run `smlm run` again. The
   board gives no reason; if it stays so, please report it.
@@ -194,6 +194,6 @@ unplug the board and plug it in. `smlm run` and `smlm stop` need no button.
 Whoever can reach the Dongle's USB can replace its program, as with any board of a
 hobbyist's. So can any program on your computer that may open the serial port, and it
 can replace the firmware too, without a hand on the board. The serial port has the
-vendor and product numbers of Zephyr's samples, 0x2FE3 and 0x0004, until SMLMicro has
+vendor and product numbers of Zephyr's samples, 0x2FE3 and 0x0004, until SML/M has
 numbers of its own, so `smlm` also opens the port of another board that runs such a
-sample. It writes nothing to a port that does not say SMLMicro.
+sample. It writes nothing to a port that does not say SML/M.

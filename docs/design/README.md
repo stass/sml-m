@@ -1,4 +1,4 @@
-# SMLMicro design specification
+# SML/M design specification
 
 **A statically typed functional language, a small bytecode machine and a host-managed runtime for several independent applications on a microcontroller.**
 
@@ -8,7 +8,7 @@ Host targets · macOS, Linux and FreeBSD on 64-bit processors in 0.1
 Later targets · Espressif ESP32-S3 (Xtensa; its port, section 33, is built beside 0.1) and ESP32-P4 (RISC-V); Raspberry Pi RP2350 (Cortex-M33 or RISC-V; its port, section 35, is built beside 0.1)  
 Companion · [implementation plan](../implementation-plan.md)
 
-SMLMicro is Standard ML for microcontrollers: a dialect of SML with Erlang-style processes, not a complete Standard ML '97 implementation. Newly written code is licensed under BSD-2-Clause.
+SML/M is Standard ML for microcontrollers: a dialect of SML with Erlang-style processes, not a complete Standard ML '97 implementation. Newly written code is licensed under BSD-2-Clause.
 
 Each section of the design is its own file; this file holds sections 1-3 and the index.
 
@@ -84,7 +84,7 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 
 ### Conventions
 
-**Must** states a conformance requirement. **Target** and **hypothesis** mark quantities to measure. **0.1** is the first usable release. **Later** marks work that is designed for but deferred; section 2 lists it. Sizes use binary KiB and MiB. A VM word or slot is 32 bits. A code unit is one byte. Listings are SMLMicro unless marked C, TOML or text.
+**Must** states a conformance requirement. **Target** and **hypothesis** mark quantities to measure. **0.1** is the first usable release. **Later** marks work that is designed for but deferred; section 2 lists it. Sizes use binary KiB and MiB. A VM word or slot is 32 bits. A code unit is one byte. Listings are SML/M unless marked C, TOML or text.
 
 | Sections | Topic |
 |---|---|
@@ -179,7 +179,7 @@ Short-lived data must be cheap and predictable. A packet handler can match a bor
 | App | Image instance, grants, routes, process slots, fuel and resource accounts | Admission to completed teardown |
 | Process | A private memory block (heap, frame stack, scratch), a mailbox, PC, wait state, one in-progress operation | Start or spawn to return or fault |
 
-Only one thread mutates an engine. Interrupts and other cores post bounded records and set a stop flag. No SMLMicro code runs in interrupt context. All of an engine's state is in the arenas that the host gave it: the runtime keeps no static state, reads no clock and touches no device except through the port (section 14), so the engine is a function of its state and of what it takes in at defined points (section 11).
+Only one thread mutates an engine. Interrupts and other cores post bounded records and set a stop flag. No SML/M code runs in interrupt context. All of an engine's state is in the arenas that the host gave it: the runtime keeps no static state, reads no clock and touches no device except through the port (section 14), so the engine is a function of its state and of what it takes in at defined points (section 11).
 
 **Processes share nothing.** The engine can stop a process at any instruction boundary, when its fuel grant runs out or the host requests a stop. That is safe because no other process can observe its memory. Processes interact only through copied messages, and a process waits in exactly one way: `receive` on its own mailbox. Timers and device events arrive as messages. The app, not the process, holds the fuel account, so an app gets the same share of the engine whether it runs one process or fifty.
 

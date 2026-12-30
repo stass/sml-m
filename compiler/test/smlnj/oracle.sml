@@ -32,12 +32,12 @@ structure Oracle = struct
     | fault _ = NONE
 
   (* SML's conversion [f] to an integer: `Domain`, which SML raises on a
-     NaN, is `Overflow` here, as SMLMicro maps it from a conversion. *)
+     NaN, is `Overflow` here, as SML/M maps it from a conversion. *)
   fun conversion f x = f x handle Domain => raise Overflow
 
   (* Printers: one text per value, the same for both sides.  [int] reads
      an `i32`, SML/NJ's 63-bit int in the shim: a value outside 32 bits is
-     one SMLMicro faults with Overflow on producing, so it raises Narrowed. *)
+     one SML/M faults with Overflow on producing, so it raises Narrowed. *)
   fun int n =
     if n < ~2147483648 orelse 2147483647 < n then raise Narrowed
     else if n < 0 then "-" ^ Int.toString (~ n)
@@ -80,7 +80,7 @@ structure Oracle = struct
     in
       if ok (String.explode s) then s else raise Shim.Fault "Bounds"
     end
-  (* The text of a float in SMLMicro's form [form], which [convert] gives
+  (* The text of a float in SML/M's form [form], which [convert] gives
      as SML/NJ's.  The general form writes two or more digits of which the
      first is the third decimal place without an exponent, as the Basis's
      [gcvt] does, where SML/NJ writes 1.2E~3. *)

@@ -1,4 +1,4 @@
-# SMLMicro mailbox: sends and a receive that take several steps, explored
+# SML/M mailbox: sends and a receive that take several steps, explored
 # exhaustively. Loaded alone: it shares nothing with mailbox.dl, whose sends
 # and receives are the last steps of these.
 #

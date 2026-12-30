@@ -130,7 +130,7 @@ type integer_operation =
 type fault = Isa.fault
 
 (** What a conversion gives for a value the target type does not hold.
-    Between two integer types (SMLMicro's naming rule): [fromInt] faults with
+    Between two integer types (SML/M's naming rule): [fromInt] faults with
     [Overflow], and [truncate] keeps the low bits of its two's-complement
     pattern, read with the target's signedness.  A float's [toBits] and
     [fromBits] keep every bit ([Same_bits]).  [Always_fits] is a pass's word
@@ -418,7 +418,7 @@ type computation =
       left : operand;
       right : operand;
     }
-      (** an operation of SMLMicro at the leaf type [at], whose operands
+      (** an operation of SML/M at the leaf type [at], whose operands
           are both of that type; it defines one leaf, of type [at] for
           arithmetic and [bool] for a comparison.  Equality is at a
           scalar or at a datatype instance whose constructors carry no

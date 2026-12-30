@@ -1,5 +1,5 @@
 (* Float_programs: the instruction set's float vectors and bit-operation
-   vectors as SMLMicro programs over the Basis, each with its expected result.
+   vectors as SML/M programs over the Basis, each with its expected result.
 
    A vector is a function, [fun step PARAMETERS = BODY], and the argument
    it is applied to.  A program applies each of its vectors twice, by a
@@ -36,7 +36,7 @@ let bits text = Int64.of_string ("0x" ^ text)
 
 let pattern format text = Float_pattern.of_bits format (bits text)
 
-(* The SMLMicro type and structure of a format. *)
+(* The SML/M type and structure of a format. *)
 let type_name : Float_pattern.format -> string = function
   | F32 -> "f32"
   | F64 -> "real"

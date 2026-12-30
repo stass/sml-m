@@ -76,7 +76,7 @@ board_say_port(FILE *to, const board_port_t *port)
 	fputs("The serial port ", to);
 	put(to, port->path_untrusted);
 	if (port->error == 0) {
-		fputs(" is there, and nothing on it says SMLMicro.\n", to);
+		fputs(" is there, and nothing on it says SML/M.\n", to);
 	} else if (port->error == EBUSY) {
 		fputs(" is in use by another program, such as a serial "
 		    "terminal. Close that program and run this again.\n", to);
@@ -114,7 +114,7 @@ say_seen(FILE *to, const board_seen_t *seen)
 	switch (seen->kind) {
 	case BOARD_KIND_NAMED:
 		put(to, seen->identity.board.untrusted);
-		fputs(seen->failed ? " with SMLMicro " : " running SMLMicro ",
+		fputs(seen->failed ? " with SML/M " : " running SML/M ",
 		    to);
 		put(to, seen->identity.version.untrusted);
 		fputs(seen->failed ? ", which failed and started again without a "
@@ -223,7 +223,7 @@ say_ports(FILE *to, const board_outcome_t *o)
 	if (silent)
 		fputs("Unplug the board, plug it in and run this again. If a "
 		    "serial terminal is open, close it first. A new board needs "
-		    "SMLMicro installed before its first program.\n", to);
+		    "SML/M installed before its first program.\n", to);
 }
 
 /* That there is no board to load, and what is there instead. */
@@ -232,7 +232,7 @@ say_none(FILE *to, const board_outcome_t *o)
 {
 	if (o->port_count == 0 && o->other_count == 0) {
 		fputs("No board found. Plug one in with a cable that carries "
-		    "data. If it does not run SMLMicro yet, hold BOOTSEL "
+		    "data. If it does not run SML/M yet, hold BOOTSEL "
 		    "while you plug it in. An nRF52840 Dongle whose light "
 		    "pulses red is in its own loader: unplug it and plug it "
 		    "in.\n", to);
@@ -285,11 +285,11 @@ void
 board_say_releases(FILE *to, const smlm_slot_identity_t *identity,
     const board_chip_t *chip, const char *release)
 {
-	fputs("The board runs SMLMicro ", to);
+	fputs("The board runs SML/M ", to);
 	put(to, identity->version.untrusted);
 	fprintf(to, " and this smlm builds for %s. ", release);
 	if (chip == NULL) {
-		fprintf(to, "Install SMLMicro %s on the board as you did the "
+		fprintf(to, "Install SML/M %s on the board as you did the "
 		    "first time, or use smlm ", release);
 	} else {
 		fputs("Drag ", to);
@@ -313,7 +313,7 @@ board_say_found(FILE *to, const smlm_slot_identity_t *identity, bool failed)
 {
 	fputs("Found: ", to);
 	put(to, identity->board.untrusted);
-	fputs(failed ? " with SMLMicro " : " running SMLMicro ", to);
+	fputs(failed ? " with SML/M " : " running SML/M ", to);
 	put(to, identity->version.untrusted);
 	fputs(failed ? ", which failed there and started again without a "
 	    "program: please report it.\n" : ".\n", to);
@@ -404,14 +404,14 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 			fputs("Nothing was written. Run this again.\n", to);
 		return;
 	case BOARD_FOREIGN:
-		fputs("This board does not run SMLMicro yet. Hold BOOTSEL, "
+		fputs("This board does not run SML/M yet. Hold BOOTSEL, "
 		    "plug it in, and drag ", to);
 		say_file(to, release, o->chip != NULL ? o->chip->example :
 		    "kb2040");
 		fputs(" onto the drive that appears.\n", to);
 		return;
 	case BOARD_EMPTY_LOADER:
-		fputs("The board is in its loader and holds no SMLMicro. "
+		fputs("The board is in its loader and holds no SML/M. "
 		    "Drag ", to);
 		say_file(to, release, o->chip->example);
 		fprintf(to, " onto its drive, %s. A file for a board of "
@@ -450,7 +450,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		return;
 	case BOARD_NO_ANSWER:
 		fputs("The board does not answer. Unplug it, plug it in and run "
-		    "this again. If that does not help, install SMLMicro on it "
+		    "this again. If that does not help, install SML/M on it "
 		    "again. Nothing was written.\n", to);
 		return;
 	case BOARD_PORT_LOST:
@@ -466,7 +466,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		return;
 	case BOARD_BACK_IN_LOADER:
 		if (o->serial) {
-			fputs("The program was written, and SMLMicro itself "
+			fputs("The program was written, and SML/M itself "
 			    "failed when the board started: please report it. The "
 			    "board started again by itself and did not start the "
 			    "program. To try it again, type the same command "
@@ -474,7 +474,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 			return;
 		}
 		fputs("The board went back to its loader instead of starting. "
-		    "If no button was held, SMLMicro itself failed: please "
+		    "If no button was held, SML/M itself failed: please "
 		    "report it.\n", to);
 		say_may_start(to, o);
 		return;
@@ -490,15 +490,15 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		say_unknown(to, o);
 		return;
 	case BOARD_UNFIT:
-		fputs("The SMLMicro on this board is for a board with more flash, "
-		    "so it starts no program. Install the SMLMicro for this "
+		fputs("The SML/M on this board is for a board with more flash, "
+		    "so it starts no program. Install the SML/M for this "
 		    "board.\n", to);
 		return;
 	case BOARD_NO_PROGRAM:
 		fputs("The board has no program. Run it again.\n", to);
 		return;
 	case BOARD_UNREADABLE_SLOT:
-		fputs("The board holds no program that this SMLMicro can "
+		fputs("The board holds no program that this SML/M can "
 		    "read. Run it again.\n", to);
 		return;
 	case BOARD_OTHER_PROGRAM:
@@ -506,7 +506,7 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		    "Run it again.\n", to);
 		return;
 	case BOARD_FAILED:
-		fputs("SMLMicro itself failed on this board: please report it. The "
+		fputs("SML/M itself failed on this board: please report it. The "
 		    "board holds the program and did not start it. Run it "
 		    "again.\n", to);
 		return;
@@ -552,14 +552,14 @@ say_end(FILE *to, const board_outcome_t *o, const char *release)
 		return;
 	case BOARD_FELL_BACK:
 		if (o->serial) {
-			fputs("SMLMicro itself failed on the board: please report it. "
+			fputs("SML/M itself failed on the board: please report it. "
 			    "The board started again by itself and did not start "
 			    "the program. To start it, type the same command "
 			    "again.\n", to);
 			return;
 		}
 		fputs("The board went into its loader. If nobody pressed a "
-		    "button, SMLMicro itself failed: please report it. Run "
+		    "button, SML/M itself failed: please report it. Run "
 		    "this again.\n", to);
 		return;
 	case BOARD_LOST:

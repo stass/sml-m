@@ -4,7 +4,7 @@ item(id: :heap_headroom_guidance, title: "No guidance on heap headroom, and no r
     A sliding, non-generational collector in a fixed heap costs about N / (N - L) per allocated
     word, where N is the heap and L the live set: collections follow A / (N - L) for A words
     allocated. The curve is flat above some multiple of the least heap and steep near it, so
-    headroom is a sizing decision that no earlier collection trigger can fix. SMLMicro's trigger
+    headroom is a sizing decision that no earlier collection trigger can fix. SML/M's trigger
     is the same (a reservation that finds its room short), and design 6 "Collection counters"
     already exposes the most live words of one collection, which gives L.
     Two consequences. The planning report (design 16, memory part) can state a recommended heap

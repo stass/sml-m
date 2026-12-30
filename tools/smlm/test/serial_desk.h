@@ -172,7 +172,7 @@ typedef struct desk {
 	int			returns;	/* of the port */
 	bool			swapped;	/* another device came back */
 	bool			moved;		/* or it did at another place */
-	bool			renamed;	/* another board of SMLMicro's did */
+	bool			renamed;	/* another board of SML/M's did */
 	int			wrote_unheard;	/* to it */
 	int64_t			back_at;	/* 0: never */
 	int64_t			interrupt_at;	/* 0: never */

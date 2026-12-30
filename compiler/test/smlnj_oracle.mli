@@ -27,7 +27,7 @@ val public_bindings : Infer.basis -> (binding list, string) result
 
 (** Why a binding is not compared. *)
 type exclusion =
-  | Added  (** SMLMicro adds it; SML has no counterpart *)
+  | Added  (** SML/M adds it; SML has no counterpart *)
   | Differs  (** its meaning differs from SML's, the difference stated *)
   | Outside  (** its type lies outside the shared subset *)
   | Unspecified  (** a tie SML's Basis leaves unspecified *)

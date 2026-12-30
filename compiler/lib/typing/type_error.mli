@@ -45,7 +45,7 @@ type role =
       (** a builder's term and the type its field binds, or a size name
           whose type was still open and [int] *)
 
-(** The names of SML's REAL that SMLMicro refuses in a float structure:
+(** The names of SML's REAL that SML/M refuses in a float structure:
     [compare] and [sign] fail only on a NaN, where [compareReal] cannot
     fail; [fromLarge] takes a rounding mode, and only rounding to nearest
     exists. *)

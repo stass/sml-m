@@ -1,5 +1,5 @@
 (* Tests of the reference evaluator (Eval): the value of every top-level
-   binder of small programs, each worked out by hand from SMLMicro's
+   binder of small programs, each worked out by hand from SML/M's
    dynamic rules; each language fault at its span, at the edges of every
    integer width; evaluation order observed through which of two faulting
    operands stops first; the refusals of what the evaluator does not run

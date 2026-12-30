@@ -1,5 +1,5 @@
 (** The forms the grammar reads only to refuse them: core forms of Standard ML
-    that SMLMicro leaves out, and a [val*] outside the declarations of a
+    that SML/M leaves out, and a [val*] outside the declarations of a
     [let].  Each refusal's diagnostic (Parse.describe) names what to write
     instead. *)
 

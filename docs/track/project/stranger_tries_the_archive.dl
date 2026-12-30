@@ -1,8 +1,8 @@
-item(id: :stranger_tries_the_archive, title: "Nobody who is new to SMLMicro has gone from the archive to a blinking LED", severity: :high) {
+item(id: :stranger_tries_the_archive, title: "Nobody who is new to SML/M has gone from the archive to a blinking LED", severity: :high) {
   serves(criterion: "0.1: a newcomer's trial").
   tag(name: :tooling).
   body(text: """
-    Plan row F1.9c, and the gate of F1: a person who has never seen SMLMicro, on a computer
+    Plan row F1.9c, and the gate of F1: a person who has never seen SML/M, on a computer
     that has nothing of ours, from the page of the download to a light that blinks, timed.
 
     What it needs: the person, for about an hour; a Mac with macOS 26 or later and the
@@ -14,7 +14,7 @@ item(id: :stranger_tries_the_archive, title: "Nobody who is new to SMLMicro has 
     download, and only a browser's download shows what macOS says of the programs.
 
     What is written down: the time when the page is opened, when smlm new answers, when the
-    board has SMLMicro and when the light blinks; each place where the person stops, reads
+    board has SML/M and when the light blinks; each place where the person stops, reads
     twice or asks, in their words; and no help until they give up, which is an answer too.
     What the rows of design 28's table say of a cable pulled during the copy is tried afterwards.
 

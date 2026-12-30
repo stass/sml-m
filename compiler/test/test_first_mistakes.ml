@@ -170,7 +170,7 @@ let unbound at name = Printf.sprintf "p.sml:%s: there is no name `%s` here" at n
 let unexpected at token = Printf.sprintf "p.sml:%s: syntax error: %s is not expected here" at token
 
 let top_level =
-  "p.sml:1:1: SMLMicro has no bare top-level expression: write `val _ = e`"
+  "p.sml:1:1: SML/M has no bare top-level expression: write `val _ = e`"
 
 let screen =
   "structure Screen = struct\n\
@@ -397,7 +397,7 @@ let braces_and_comments =
     ("a comment of Python", "# Blink the LED: slowly.\nval x = 1\n",
       "p.sml:1:24: a character that starts no token; " ^ comment);
     ("a word that is refused in a comment", "// raise the flag\nval x = 1\n",
-      "p.sml:1:4: SMLMicro has no exceptions, so no `raise`: return `Err` or `NONE` for an \
+      "p.sml:1:4: SML/M has no exceptions, so no `raise`: return `Err` or `NONE` for an \
        expected failure, and apply `General.unreachable ()` in a branch that cannot happen; "
       ^ comment);
     ("a comment behind a declaration", "val x = 1 // one\nval y = 2\n",

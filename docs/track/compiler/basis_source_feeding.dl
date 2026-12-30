@@ -3,7 +3,7 @@ item(id: :basis_source_feeding, title: "How the Basis source enters a build, and
   body(text: """
     Found by M3.5. Design 8 says a build compiles "the app's modules plus the parts of the Basis
     it uses" and evaluates every top-level `val` of the closed program in one order "derived
-    from the module graph and the source order", but not how the Basis's SMLMicro source reaches
+    from the module graph and the source order", but not how the Basis's SML/M source reaches
     typing. Options: (a) the Basis's declarations are the first top-level declarations of the
     closed program, elaborated in the environment the compiler declares (`Initial`: built-in
     types, `bool`, `list`, `option`, `result` and their constructors), with the program

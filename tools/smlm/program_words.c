@@ -519,7 +519,7 @@ say_memory(FILE *to, const board_program_t *program)
 	fputs(".\n", to);
 }
 
-/* The image is one that the board's SMLMicro does not run. */
+/* The image is one that the board's SML/M does not run. */
 static void
 say_unfit(FILE *to, const smlm_slot_report_t *report, const board_chip_t *chip,
     const char *release)
@@ -529,7 +529,7 @@ say_unfit(FILE *to, const smlm_slot_report_t *report, const board_chip_t *chip,
 		return;
 	}
 	fputs("The board does not run what this smlm put on it, though both "
-	    "are of SMLMicro ", to);
+	    "are of SML/M ", to);
 	fputs(release, to);
 	fputs(". Please report it: ", to);
 	put(to, report->rule.untrusted);

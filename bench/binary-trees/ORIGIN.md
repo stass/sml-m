@@ -30,7 +30,7 @@
   for the C's null pointers, so each node is one allocation as in the C.
   The collector frees what the C frees with `DeleteTree`. `pow (2, k)` is
   an integer function. `main ()` returns the sum of the checks the C
-  prints. SMLMicro has no output in a program's result, so the lines
+  prints. SML/M has no output in a program's result, so the lines
   themselves are not printed.
 
 ## Sizes and check value

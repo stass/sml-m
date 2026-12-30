@@ -1,6 +1,6 @@
 item(id: :beam_ideas_instruction_specialization, title: "Ideas borrowed from BEAM: compiler-selected instruction combinations and compact operands", severity: :low) {
   body(text: """
-    An analysis of BEAM bytecode as SMLMicro's image and ISA (records:reviews/
+    An analysis of BEAM bytecode as SML/M's image and ISA (records:reviews/
     2026-12-18-gpt-6.3-astra-analysis-beam-bytecode.md@769e3c7) recommends keeping our own format
     and ISA and borrowing ideas. The ones not already in the design or tracker, each to be judged by
     bench/ figures on a board against the engine text and charging complexity they add, and done in

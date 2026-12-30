@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# SMLMicro as a Zephyr module: the glue, which Zephyr's toolchain compiles,
+# SML/M as a Zephyr module: the glue, which Zephyr's toolchain compiles,
 # and the runtime's archives, which its own compiler has built.
 #
 #   SMLMICRO_ARCHIVES   the archives to link, a list of paths, the firmware's
@@ -46,7 +46,7 @@ if(CONFIG_SMLMICRO)
 	# excludes.
 	set(smlm_core ${CMAKE_CURRENT_SOURCE_DIR}/glue/${ARCH})
 	if(NOT EXISTS ${smlm_core}/core.cmake)
-		message(FATAL_ERROR "SMLMicro has no glue for the architecture "
+		message(FATAL_ERROR "SML/M has no glue for the architecture "
 		    "${ARCH}")
 	endif()
 	include(${smlm_core}/core.cmake)
@@ -56,7 +56,7 @@ if(CONFIG_SMLMICRO)
 	foreach(option IN ITEMS MULTITHREADING FPU FPU_SHARING REBOOT
 	    TIMEOUT_64BIT TICKLESS_KERNEL USE_DT_CODE_PARTITION LISTS smlm_core_needs)
 		if(NOT CONFIG_${option})
-			message(FATAL_ERROR "SMLMicro needs CONFIG_${option}, "
+			message(FATAL_ERROR "SML/M needs CONFIG_${option}, "
 			    "which the resolved configuration leaves off")
 		endif()
 	endforeach()
@@ -68,7 +68,7 @@ if(CONFIG_SMLMICRO)
 	endforeach()
 	if(smlm_core_needs_one_of AND NOT found)
 		list(JOIN smlm_core_needs_one_of " or CONFIG_" names)
-		message(FATAL_ERROR "SMLMicro needs CONFIG_${names}, and the "
+		message(FATAL_ERROR "SML/M needs CONFIG_${names}, and the "
 		    "resolved configuration has none of them")
 	endif()
 	# Each breaks what the port rests on: another writer on the console, or
@@ -84,7 +84,7 @@ if(CONFIG_SMLMICRO)
 	foreach(option IN ITEMS EXCEPTION_STACK_TRACE SMP SYSTEM_CLOCK_SLOPPY_IDLE
 	    THREAD_LOCAL_STORAGE OBJ_CORE LISTS excluded smlm_core_excludes)
 		if(CONFIG_${option})
-			message(FATAL_ERROR "SMLMicro needs CONFIG_${option} off, "
+			message(FATAL_ERROR "SML/M needs CONFIG_${option} off, "
 			    "which the resolved configuration turns on")
 		endif()
 	endforeach()
@@ -99,7 +99,7 @@ if(CONFIG_SMLMICRO)
 	endif()
 	if(CONFIG_SMLMICRO_CONSOLE)
 		if(NOT CONFIG_UART_CONSOLE)
-			message(FATAL_ERROR "SMLMicro needs CONFIG_UART_CONSOLE, "
+			message(FATAL_ERROR "SML/M needs CONFIG_UART_CONSOLE, "
 			    "which the resolved configuration leaves off")
 		endif()
 		zephyr_library_sources(glue/console.c)
@@ -109,7 +109,7 @@ if(CONFIG_SMLMICRO)
 	endif()
 	if(CONFIG_SMLMICRO_READY)
 		if(NOT SMLMICRO_SLOT_INCLUDE)
-			message(FATAL_ERROR "SMLMicro's ready-made firmware needs "
+			message(FATAL_ERROR "SML/M's ready-made firmware needs "
 			    "SMLMICRO_SLOT_INCLUDE, the directory of the generated "
 			    "smlm_slot.h")
 		endif()
@@ -159,7 +159,7 @@ if(CONFIG_SMLMICRO)
 		# keeps the converter's or the sensor's out.
 		if(NOT CONFIG_SOC_FAMILY_NORDIC_NRF OR
 		    NOT CONFIG_ARCH_HAS_CUSTOM_BUSY_WAIT)
-			message(FATAL_ERROR "SMLMicro has analog inputs and the "
+			message(FATAL_ERROR "SML/M has analog inputs and the "
 			    "chip's temperature only where k_busy_wait counts the "
 			    "processor's instructions")
 		endif()
@@ -201,7 +201,7 @@ if(CONFIG_SMLMICRO)
 		endif()
 		foreach(option IN LISTS needed)
 			if(NOT CONFIG_BT_${option})
-				message(FATAL_ERROR "SMLMicro's Bluetooth needs "
+				message(FATAL_ERROR "SML/M's Bluetooth needs "
 				    "CONFIG_BT_${option}, which the resolved "
 				    "configuration leaves off")
 			endif()
@@ -213,7 +213,7 @@ if(CONFIG_SMLMICRO)
 		foreach(option IN ITEMS EXT_ADV SETTINGS SMP DEVICE_NAME_GATT_WRITABLE
 		    DEVICE_APPEARANCE_GATT_WRITABLE CENTRAL OBSERVER)
 			if(CONFIG_BT_${option})
-				message(FATAL_ERROR "SMLMicro's Bluetooth excludes "
+				message(FATAL_ERROR "SML/M's Bluetooth excludes "
 				    "CONFIG_BT_${option}, which the resolved "
 				    "configuration turns on")
 			endif()
@@ -223,7 +223,7 @@ if(CONFIG_SMLMICRO)
 		# and of an event prepared too late.
 		foreach(option IN ITEMS DEBUG OVERHEAD_START)
 			if(CONFIG_SMLMICRO_READY AND CONFIG_BT_CTLR_ASSERT_${option})
-				message(FATAL_ERROR "SMLMicro's Bluetooth excludes "
+				message(FATAL_ERROR "SML/M's Bluetooth excludes "
 				    "CONFIG_BT_CTLR_ASSERT_${option}, which the "
 				    "resolved configuration turns on")
 			endif()
@@ -232,13 +232,13 @@ if(CONFIG_SMLMICRO)
 		# changed subscription is.
 		if(NOT CONFIG_BT_MAX_CONN EQUAL 1 OR
 		    CONFIG_BT_DEVICE_NAME_MAX LESS 29)
-			message(FATAL_ERROR "SMLMicro's Bluetooth needs "
+			message(FATAL_ERROR "SML/M's Bluetooth needs "
 			    "CONFIG_BT_MAX_CONN at 1 and CONFIG_BT_DEVICE_NAME_MAX "
 			    "at 29 or more")
 		endif()
 		# A thread of this sort runs past a scheduler that is held.
 		if(CONFIG_NUM_METAIRQ_PRIORITIES GREATER 0)
-			message(FATAL_ERROR "SMLMicro's Bluetooth needs "
+			message(FATAL_ERROR "SML/M's Bluetooth needs "
 			    "CONFIG_NUM_METAIRQ_PRIORITIES to be 0")
 		endif()
 		zephyr_library_sources(glue/bluetooth.c)
@@ -261,7 +261,7 @@ if(CONFIG_SMLMICRO)
 	endif()
 	if(CONFIG_SOC_NRF54L15)
 		if(NOT CONFIG_NRF_SYS_EVENT)
-			message(FATAL_ERROR "SMLMicro needs CONFIG_NRF_SYS_EVENT "
+			message(FATAL_ERROR "SML/M needs CONFIG_NRF_SYS_EVENT "
 			    "on the nRF54L15, which the resolved configuration "
 			    "leaves off")
 		endif()
@@ -298,7 +298,7 @@ if(CONFIG_SMLMICRO)
 		endif()
 		foreach(option IN LISTS excluded)
 			if(CONFIG_${option})
-				message(FATAL_ERROR "SMLMicro needs CONFIG_${option} "
+				message(FATAL_ERROR "SML/M needs CONFIG_${option} "
 				    "off on the ESP32-S3, which the resolved "
 				    "configuration turns on")
 			endif()
@@ -308,7 +308,7 @@ if(CONFIG_SMLMICRO)
 			zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/tdeck)
 		endif()
 	else()
-		message(FATAL_ERROR "SMLMicro has no board file for "
+		message(FATAL_ERROR "SML/M has no board file for "
 		    "${CONFIG_SOC}")
 	endif()
 	# The start copies the kernel's region for code in RAM out of flash.  Where the

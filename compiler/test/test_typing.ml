@@ -1,5 +1,5 @@
 (* Tests of the typing library: the types inferred for the binders of
-   small programs, each derived by hand from the rules of SMLMicro (SML's
+   small programs, each derived by hand from the rules of SML/M (SML's
    Hindley-Milner with the value restriction, monomorphic recursion inside
    a group, fixed operator meanings, the scalar rule for `=`); the exact
    diagnostic of every type error and refusal; the bounds on type depth

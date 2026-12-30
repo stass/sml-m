@@ -1,6 +1,6 @@
 # 14 Firmware integration
 
-An SMLMicro engine is a library inside a firmware image, or inside a program on a POSIX host (section 21), that somebody else owns. This section is the contract between the two, the same for both: the C interface, the ports, how C code calls a service, and what the engine tells the host about health, sleep, boot and storage.
+An SML/M engine is a library inside a firmware image, or inside a program on a POSIX host (section 21), that somebody else owns. This section is the contract between the two, the same for both: the C interface, the ports, how C code calls a service, and what the engine tells the host about health, sleep, boot and storage.
 
 ## C interface
 
@@ -149,7 +149,7 @@ Existing firmware talks to an app the way another app would: through a service a
 
 Only one thread ever changes engine state. A message that crosses from another task is a copy in a queue until the engine thread takes it, and its variable-length fields are copied into the queue record, whose size the schema bounds. So `enqueue` can say that the queue accepted the message and cannot say that the mailbox did.
 
-A request and its reply are two messages that carry a host-chosen identifier. The host applies its own deadline and can stop waiting at any time, because nothing in the engine is held on its behalf. A synchronous call from C into a pure, bounded SMLMicro function is later work.
+A request and its reply are two messages that carry a host-chosen identifier. The host applies its own deadline and can stop waiting at any time, because nothing in the engine is held on its behalf. A synchronous call from C into a pure, bounded SML/M function is later work.
 
 ## Ports
 

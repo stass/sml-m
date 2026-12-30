@@ -1,4 +1,4 @@
-# SMLMicro top-level build: the entry point for every check.
+# SML/M top-level build: the entry point for every check.
 #
 # Each component adds its own check-<component> target and its
 # suites to GATE below.
@@ -822,7 +822,7 @@ check-rp2350: build-rp2350
 # Both chips of the port.
 check-rp2: check-rp2040 check-rp2350
 
-# The files that a person drags onto a board in its loader to put SMLMicro on it,
+# The files that a person drags onto a board in its loader to put SML/M on it,
 # one for each board of the RP2040 but for the Pico and the Pico W, which have one
 # together, in $(BUILD)/firmware, named by the release and the board: the
 # ready-made firmware, which also clears the program that the board held.  PICOTOOL
@@ -1366,7 +1366,7 @@ zephyr-esp32s3-turned-ESP_FLASH_ENCRYPTION: READY_SEED = -DCONFIG_BOOTLOADER_MCU
 	-DEXTRA_DTC_OVERLAY_FILE=xtensa/encrypted_flash.overlay
 $(ESP32S3_TURNED:%=zephyr-esp32s3-turned-%): zephyr-esp32s3-turned-%: zephyr-esp32s3-ready-archives
 	$(call esp32s3_ready,turned_$*,ready_rom) -DCONFIG_$*=y $(READY_SEED) 2>&1 | \
-	    grep 'SMLMicro needs CONFIG_$* off on the ESP32-S3'
+	    grep 'SML/M needs CONFIG_$* off on the ESP32-S3'
 
 # What the ready-made firmware $(1) may change, by the places of the generated header.
 esp32s3_code = $(RUBY) runtime/ports/zephyr/esp32s3_code.rb \
@@ -1495,7 +1495,7 @@ zephyr-nrf54l15-app zephyr-nrf54l15-radio_app: ZEPHYR_ARENA = -DCONFIG_SMLMICRO_
 # off the build fails and names the option.
 zephyr-nrf54l15-refused: zephyr-nrf54l15-archives
 	$(call zephyr_firmware,fault,refused) -DCONFIG_HW_STACK_PROTECTION=n 2>&1 | \
-	    grep 'SMLMicro needs CONFIG_HW_STACK_PROTECTION,'
+	    grep 'SML/M needs CONFIG_HW_STACK_PROTECTION,'
 
 # The radio's configuration, as the firmware that advertises has it: what Zephyr's own
 # services hold, with a seed that adds one more, and options that the port states turned
@@ -1522,7 +1522,7 @@ turned_GATT_SERVICE_CHANGED = -DCONFIG_BT_GATT_SERVICE_CHANGED=n -DCONFIG_BT_GAT
 turned_DEVICE_NAME_DYNAMIC = -DCONFIG_BT_DEVICE_NAME_DYNAMIC=n
 $(ZEPHYR_TURNED:%=zephyr-nrf54l15-turned-%): zephyr-nrf54l15-turned-%: zephyr-nrf54l15-archives
 	$(call zephyr_firmware,advertises,turned_$*) '-DEXTRA_CONF_FILE=table.conf;bluetooth.conf' \
-	    $(turned_$*) 2>&1 | grep "SMLMicro's Bluetooth .* CONFIG_BT_$*,"
+	    $(turned_$*) 2>&1 | grep "SML/M's Bluetooth .* CONFIG_BT_$*,"
 
 # The ready-made firmware of the nRF54L15-PDK, as $(BUILD)/zephyr/nrf54l15_ready.hex,
 # with the header's unit of the app slot empty; and beside it one whose loop hangs, one
@@ -1557,7 +1557,7 @@ nrf54l15_ready_build = $(ZEPHYR_BUILD) --app runtime/ports/zephyr/firmware/ready
 	    '-DEXTRA_CONF_FILE=$(abspath runtime/ports/zephyr/firmware/bluetooth.conf)'
 $(READY_TURNED:%=zephyr-ready-turned-%): zephyr-ready-turned-%: zephyr-nrf54l15-ready-archives
 	$(call nrf54l15_ready_build,ready_turned_$*) -DCONFIG_BT_CTLR_$*=y 2>&1 | \
-	    grep "SMLMicro's Bluetooth .* CONFIG_BT_CTLR_$*,"
+	    grep "SML/M's Bluetooth .* CONFIG_BT_CTLR_$*,"
 $(NRF54L15_READY:%=zephyr-%): zephyr-%: zephyr-nrf54l15-ready-archives
 	rm -f '$(BUILD)/zephyr/$*.hex'
 	$(call nrf54l15_ready_build,$*) $(if $(filter $(NRF54L15_FAILS),$*),$(call ready_seed,$*))
@@ -1577,7 +1577,7 @@ zephyr-nrf54l15-flash: zephyr-nrf54l15-archives
 	    grep 'smlm_seed_storage. .*not within region .FLASH.'
 	if $(call zephyr_firmware,fault,overlap) \
 	    -DEXTRA_DTC_OVERLAY_FILE=seed_overlap.overlay > /dev/null 2>&1; then exit 1; fi; \
-	    grep 'SMLMicro: a loaded program.*range shares flash with the storage' '$(BUILD)/zephyr/zephyr_overlap.log'
+	    grep 'SML/M: a loaded program.*range shares flash with the storage' '$(BUILD)/zephyr/zephyr_overlap.log'
 
 # The seed of the stack's bound: without the line that names a function of the
 # port among its caller's targets, no bound is given.

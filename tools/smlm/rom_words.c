@@ -52,7 +52,7 @@ static const struct {
 	{ BOARD_SEALED, "This chip takes signed or encrypted firmware alone, so "
 	    "smlm does not load it. " },
 	{ BOARD_UNREAD, "The board's loader stopped answering, or refused. " },
-	{ BOARD_EMPTY_LOADER, "There is no SMLMicro on this board. Install the one "
+	{ BOARD_EMPTY_LOADER, "There is no SML/M on this board. Install the one "
 	    "for the board first. " },
 	{ BOARD_INTERRUPTED, "Interrupted. " },
 	{ BOARD_START_UNSEEN, "The board was not seen to start it. Press RESET, or "
@@ -90,7 +90,7 @@ say_why(FILE *to, const board_outcome_t *o)
 	} else if (o->end == BOARD_UNKNOWN) {
 		fputs("This smlm does not know the board ", to);
 		put(to, o->identity.board.untrusted);
-		fputs(". Use the smlm of the SMLMicro on it, which is ", to);
+		fputs(". Use the smlm of the SML/M on it, which is ", to);
 		put(to, o->identity.version.untrusted);
 		fputs(". ", to);
 	} else if (o->end == BOARD_WRITE_FAILED) {

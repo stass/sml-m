@@ -6,7 +6,7 @@
 # It builds every benchmark as each implementation compared, out of tree in
 # a fresh run directory under BUILD/bench-run: the C version natively with
 # clang -O2 and to wasm32-wasip1, run by wasm3 and by WAMR's fast and
-# classic interpreters and compiled ahead of time by wamrc; the SMLMicro
+# classic interpreters and compiled ahead of time by wamrc; the SML/M
 # program as an image run by the bench runner of each dispatch strategy;
 # and, as context where Are We Fast Yet (AWFY) has a port, AWFY's Lua port
 # under Lua and LuaJIT without its JIT and its JavaScript port under
@@ -22,7 +22,7 @@
 # line of the benchmark's ORIGIN.md:
 #
 # - unit iteration: the count is a number of iterations, given to the C
-#   version as its argument, written into a build copy of the SMLMicro
+#   version as its argument, written into a build copy of the SML/M
 #   program in place of its count constant (the tree's source is only
 #   read) and given to AWFY's harness as its inner iterations. W(N) = N
 #   and every count checks the same value. Each implementation runs at 1
@@ -115,7 +115,7 @@ module BenchRun
   }.freeze
 
   # One benchmark program: its directory under bench/, the stem of its .c
-  # and .sml files, the SMLMicro constant that holds the count, AWFY's name
+  # and .sml files, the SML/M constant that holds the count, AWFY's name
   # for it where AWFY has a Lua and a JavaScript port (nil where it has
   # none), the Benchmarks Game's name for it where BG_PAGES has its pages
   # (nil where it has none; also the Erlang program's module), the last
@@ -222,7 +222,7 @@ module BenchRun
              })
   end
 
-  # An SMLMicro image run by the bench runner the tool runner names.
+  # An SML/M image run by the bench runner the tool runner names.
   def self.smlmicro_impl(name, runner, probe_of: nil)
     Impl.new(name: name, reads: :smlmicro, artifact: :image, needs: [runner], probe_of: probe_of,
              argv: ->(tools, image, _bench, _count) { [tools.fetch(runner), image] })
@@ -316,7 +316,7 @@ module BenchRun
   CHECKED_BY = { c: 'check value', smlmicro: 'check value', awfy: 'AWFY harness verify', bg: 'check value' }.freeze
 
   # A run that passed: what it measured (seconds, and for a counted run
-  # instructions and cycles) and, for SMLMicro, the fuel it spent.
+  # instructions and cycles) and, for SML/M, the fuel it spent.
   Pass = Data.define(:measures, :fuel) do
     def seconds = measures.fetch(:seconds)
   end
@@ -534,7 +534,7 @@ module BenchRun
   end
 
   # The value (and fuel) in a run's output, nil when the line is missing.
-  # SMLMicro's runner prints main's word in hexadecimal, read as a 32-bit
+  # SML/M's runner prints main's word in hexadecimal, read as a 32-bit
   # two's-complement integer; the evaluator prints it as SML does. AWFY's harness prints its runtime line only
   # after verifying the result itself, so that line stands for the check
   # value want. Bytes that are not UTF-8 are replaced first, so they fail
@@ -647,7 +647,7 @@ module BenchRun
   # The directory of the benchmark's sources.
   def source_dir(bench) = File.join(REPO, 'bench', bench.name)
 
-  # The SMLMicro program in source_dir, after its library if it has one, with
+  # The SML/M program in source_dir, after its library if it has one, with
   # count in place of the count constant; raises unless that constant is
   # defined exactly once.
   def counted_source(bench, count, source_dir = source_dir(bench))
@@ -663,7 +663,7 @@ module BenchRun
   # Builds one benchmark's artifacts in dir from the sources in source_dir
   # and returns a lookup from an artifact kind and a count to a path, a
   # Failed or an Unsupported. The C and wasm builds and the AWFY ports serve
-  # every count; an SMLMicro image holds its count. Each is built on first
+  # every count; an SML/M image holds its count. Each is built on first
   # use, so an artifact no selected implementation runs is never built.
   def artifacts(bench, tools, dir, awfy_dir:, bg_dir:, timeout:, source_dir: source_dir(bench))
     FileUtils.mkdir_p(dir)
@@ -720,7 +720,7 @@ module BenchRun
     ->(kind, count) { kind == :image ? images[count] : fixed[kind] }
   end
 
-  # The SMLMicro image of bench at count, from the program in source_dir
+  # The SML/M image of bench at count, from the program in source_dir
   # and built from stem.sml beside it: a path, a Failed or an Unsupported.
   def image(bench, tools, stem, count, source_dir, timeout:)
     return Unsupported.new('smlmc not found') unless tools[:smlmc]
@@ -873,7 +873,7 @@ module BenchRun
 
   # One implementation's cell: its status, and when it passed every round,
   # the median, smallest and largest time per unit, the spread and
-  # SMLMicro's fuel per unit. SMLMicro's fuel is a function of the program
+  # SML/M's fuel per unit. SML/M's fuel is a function of the program
   # and the count alone, so rounds that spend different fuel at one count
   # fail.
   def summary(state, rounds, workload)
@@ -914,7 +914,7 @@ module BenchRun
   # A passing cell's median per unit of measure.
   def median_of(cell, measure) = cell[:per_unit].fetch(measure)[:median]
 
-  # SMLMicro's best median of measure over the strategies (the plain
+  # SML/M's best median of measure over the strategies (the plain
   # runners), divided by a baseline's.
   def ratio(cells, baseline, measure)
     best = best_smlmicro(cells, measure)
@@ -1012,10 +1012,10 @@ module BenchRun
        markdown(['benchmark', *names],
                 by_impl.() { |c| (spread = c[:per_unit].fetch(metric)[:spread]) ? format('%.4f', spread) : 'n/a' })],
       ['Counts (small / large)', markdown(['benchmark', *names], by_impl.() { |c| "#{c[:small]} / #{c[:large]}" })],
-      ['SMLMicro fuel per unit',
+      ['SML/M fuel per unit',
        markdown(['benchmark', *STRATEGIES.map { |s| "smlmicro-#{s}" }],
                 per_bench.() { |r| STRATEGIES.map { |s| fuel_cell(r[:cells]["smlmicro-#{s}"]) } })],
-      ["Best SMLMicro strategy over each baseline, in #{metric}",
+      ["Best SML/M strategy over each baseline, in #{metric}",
        markdown(%w[benchmark best c-native wasm3 iwasm-fast iwasm-classic wamr-aot],
                 per_bench.() do |r|
                   [best_smlmicro(r[:cells], metric)&.dig(:impl) || 'n/a',

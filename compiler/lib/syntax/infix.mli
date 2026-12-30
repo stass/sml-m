@@ -1,4 +1,4 @@
-(** The infix operators of SMLMicro.
+(** The infix operators of SML/M.
 
     The language has no fixity declarations, so the infix
     identifiers are the fixed set of SML's initial basis, with SML's

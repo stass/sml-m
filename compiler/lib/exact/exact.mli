@@ -1,6 +1,6 @@
 (** Exact: the integers of mathematics, of any size, as the reference
     evaluator computes with them.  An
-    operation here never wraps or overflows; the width of an SMLMicro
+    operation here never wraps or overflows; the width of an SML/M
     integer type is applied afterwards, by Integer_arithmetic. *)
 
 type t

@@ -132,7 +132,7 @@ test_board(uint32_t which)
 static void
 test_default_name(uint32_t states)
 {
-	static const uint8_t name[] = "SMLMicro-3F2A";
+	static const uint8_t name[] = "SML-M-3F2A";
 	const smlm_advertisement_packet_t *answer = &zephyr.air.scan_answer;
 	smlm_advertisement_lines_t lines = vector("porch")->lines;
 

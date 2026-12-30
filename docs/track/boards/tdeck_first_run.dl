@@ -1,4 +1,4 @@
-item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro runs on it, and the rest of its writes are open", severity: :medium) {
+item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SML/M runs on it, and the rest of its writes are open", severity: :medium) {
   serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :portability).
   body(text: """
@@ -29,7 +29,7 @@ item(id: :tdeck_first_run, title: "What only the T-Deck itself shows: SMLMicro r
     from flash that differed before is not shown by it.
 
     Then, on 28 December 2026, the file of make firmware-esp32s3 at address 0, verified, and
-    SMLMicro runs: smlm names the board as T-Deck running SMLMicro 0.1-dev, loads a program that
+    SML/M runs: smlm names the board as T-Deck running SML/M 0.1-dev, loads a program that
     says a line each second, and the lines and the reports come over the board's USB socket.
     With no hand smlm run took 5.4 seconds and smlm stop 5.3. So the reset by the port's two
     lines leads into the loader and out of it while this firmware runs, on macOS. Replugging

@@ -290,7 +290,7 @@ forbid state_without_words if form(name: f, alphabet: :state), not state_word(fo
 
 relation line_kind(name: symbol, tag: string) lone per name, lone per tag.
 
-line_kind(name: :identity, tag: "smlmicro").  # this is SMLMicro: which format, version and board
+line_kind(name: :identity, tag: "smlmicro").  # this is SML/M: which format, version and board
 line_kind(name: :none, tag: "none").          # the slot's state
 line_kind(name: :foreign, tag: "foreign").
 line_kind(name: :present, tag: "present").    # with the digest that the header states

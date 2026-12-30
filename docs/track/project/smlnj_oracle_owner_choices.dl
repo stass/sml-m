@@ -5,7 +5,7 @@ item(id: :smlnj_oracle_owner_choices, title: "The SML/NJ oracle needs Standard M
     make gate) and generated programs (level 2, make soak and milestone gates) with SML/NJ,
     run as a subprocess (plan items M4.14, M4.15). Two consequences are the owner's under
     CLAUDE.md. (1) The shim, the reference and the prelude that SML/NJ loads are Standard ML,
-    not SMLMicro: they need exception, raise and handle, which SMLMicro refuses; CLAUDE.md's
+    not SML/M: they need exception, raise and handle, which SML/M refuses; CLAUDE.md's
     list of languages does not name SML. (2) Level 1 in every make gate makes SML/NJ a tool of
     the checkout build; CLAUDE.md's checkout-build tool list is the owner's. SML/NJ: Homebrew
     formula smlnj 2026.3 on macOS (installed, probed), FreeBSD port lang/smlnj 110.99.6.1

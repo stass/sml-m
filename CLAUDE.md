@@ -1,6 +1,6 @@
 # Working agreement
 
-Abbrevs: SM SMLMicro; FE front end (lexer, parser, typing); BE back end
+Abbrevs: SM SML/M; FE front end (lexer, parser, typing); BE back end
 (core IR, SSA, emit); eval reference evaluator; RT portable runtime C
 (interp, verifier, loader, GC, scheduler, mailboxes, built-ins); port
 `runtime/ports/<p>`; sim POSIX host target: `smlm` runs an img on macOS/Linux/FreeBSD (real time; logical time a test mode); img image; DL
@@ -194,7 +194,7 @@ use; own only if nothing fits (why in design).
   (repo, revision, SHA-256, left out, local changes), as `tools/strata`,
   `tools/strata-track`. Mode by our change size: **kept** (small):
   upstream file + style, behind our interface, each edit marked
-  `SMLMicro:`; **rewritten** (large): our style + rules. Unmodified
+  `SML/M:`; **rewritten** (large): our style + rules. Unmodified
   import updated by whole re-import + rerun dependents (`make spec`,
   `tools/track`) + new `ORIGIN.md`, one commit. Never a second copy or
   hand-copied part.

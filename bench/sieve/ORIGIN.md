@@ -12,7 +12,7 @@
 - `sieve.sml`: the loops are tail-recursive functions. The flags are
   an array on the heap, as the original's are.
 - `sieve.c`: written from the Java; the flags are on the stack.
-- A flag takes a word in the SMLMicro array and a byte in C's.
+- A flag takes a word in the SML/M array and a byte in C's.
 
 ## Sizes and check value
 

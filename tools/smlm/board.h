@@ -17,7 +17,7 @@
  *  1. it is the only board, or the one of several that the person named
  *     (board_find.h); picotool is there and new enough;
  *  2. if it runs a firmware, it is asked into the chip's loader;
- *  3. the identity line in its flash is of SMLMicro and of the slot's format
+ *  3. the identity line in its flash is of SML/M and of the slot's format
  *     that this smlm writes; any other board is given back as it was;
  *  4. the header's erase unit is erased, and for a program the image is
  *     written, and then the header;
@@ -241,7 +241,7 @@ struct board_host {
 	void		(*leaves)(void *context,
 			    const board_outcome_t *outcome);
 	/*
-	 * The board is SMLMicro's, and the command goes on.  failed: it waits
+	 * The board is SML/M's, and the command goes on.  failed: it waits
 	 * in its loader since its firmware failed.
 	 */
 	void		(*found)(void *context,
@@ -306,8 +306,8 @@ typedef enum board_end {
 
 	/* The board is not one that this smlm can write. */
 	BOARD_FOREIGN,		/* it runs another firmware */
-	BOARD_EMPTY_LOADER,	/* in its loader, without SMLMicro */
-	BOARD_OTHER_FORMAT,	/* identity says which SMLMicro */
+	BOARD_EMPTY_LOADER,	/* in its loader, without SML/M */
+	BOARD_OTHER_FORMAT,	/* identity says which SML/M */
 	BOARD_NO_LOADER,	/* it did not go into its loader */
 	BOARD_UNREAD,		/* the identity could not be read from it */
 
@@ -341,7 +341,7 @@ typedef enum board_end {
 	BOARD_NO_PROGRAM,
 	BOARD_UNREADABLE_SLOT,
 	BOARD_OTHER_PROGRAM,	/* the digest is not the image's */
-	BOARD_FAILED,		/* SMLMicro failed there, and starts no program */
+	BOARD_FAILED,		/* SML/M failed there, and starts no program */
 	BOARD_DAMAGED,
 	BOARD_REFUSED,		/* report has the rule */
 	BOARD_NOT_STARTED,	/* admitted, and not said to run */
@@ -457,7 +457,7 @@ void	board_say_all(FILE *to, const board_outcome_t *outcome, bool numbered);
 void	board_say_held(FILE *to, const board_outcome_t *outcome);
 
 /*
- * Writes that nothing on the serial port says SMLMicro, or why it did not open, and
+ * Writes that nothing on the serial port says SML/M, or why it did not open, and
  * what to do about the latter.
  */
 void	board_say_port(FILE *to, const board_port_t *port);

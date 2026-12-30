@@ -1,6 +1,6 @@
-# SMLMicro
+# SML/M
 
-SMLMicro is a small, statically typed language for microcontrollers, in the
+SML/M is a small, statically typed language for microcontrollers, in the
 Standard ML family. Programs are compiled on a workstation to compact
 bytecode, checked by a verifier, and run by an interpreter written in C23.
 One runtime runs many applications side by side, and each application is a
@@ -30,7 +30,7 @@ calls it `led`. A second file, the project file, says which pin of the board tha
 led = "D7"
 ```
 
-With SMLMicro's firmware on a KB2040, and with another name of a pin on a
+With SML/M's firmware on a KB2040, and with another name of a pin on a
 [Raspberry Pi Pico](docs/guide/README.md), the [Dongle](docs/dongle.md), the [nRF54L15-PDK](docs/nrf54l15.md) or the
 [micro:bit](docs/microbit.md):
 
@@ -346,7 +346,7 @@ handed its pin.
 - [docs/design/](docs/design/README.md): the design, the one normative document, one file per section.
 - [docs/guide/](docs/guide/README.md): the guide, for somebody new to all this: from a
   Raspberry Pi Pico in its box to a button, a sensor and a screen.
-- [docs/download.md](docs/download.md): which computers SMLMicro runs on, which file is for
+- [docs/download.md](docs/download.md): which computers SML/M runs on, which file is for
   which board, and what to do when the way there was cut.
 - [docs/dongle.md](docs/dongle.md): from a new nRF52840 Dongle to a lamp that a phone sets.
 - [docs/microbit.md](docs/microbit.md): your own programs on the BBC micro:bit V2.

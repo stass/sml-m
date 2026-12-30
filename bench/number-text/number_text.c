@@ -119,7 +119,7 @@ read_integer(const char *text, int *result)
 	return true;
 }
 
-/* A number is written with ~ for a sign, as the SMLMicro program does. */
+/* A number is written with ~ for a sign, as the SML/M program does. */
 static void
 write_integer(char text[TEXT_SIZE], int x)
 {

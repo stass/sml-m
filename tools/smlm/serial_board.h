@@ -8,7 +8,7 @@
  * A command of board.h on a board that its own firmware loads over the serial
  * port of its console.
  *
- *  1. The port is one on which SMLMicro said who the board is (board_find.h),
+ *  1. The port is one on which SML/M said who the board is (board_find.h),
  *     and is open.
  *  2. The command draws a number, which every line that it sends carries, and
  *     acts on no line of a loader and no report without it.
@@ -22,7 +22,7 @@
  * the request, a few times.  A bridge's port stays open, so everything goes to the
  * board that was heard.  A board that is its own port takes it from the bus at each
  * reset: the one at the same place is then opened as it comes back, and nothing is
- * written to it before it has said that it is SMLMicro's; no frame goes to a loader
+ * written to it before it has said that it is SML/M's; no frame goes to a loader
  * that lacks the command's number or names another board.
  *
  * The watch differs in two things.  Its button opens its loader, not a request, and

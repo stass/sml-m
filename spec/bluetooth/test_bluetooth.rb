@@ -77,7 +77,7 @@ class TestBluetooth < Minitest::Test
                            [[:case_disordered, 0]]],
     bindings_out_of_order: [:two_apps, [["app(name: :lamp, load: 1)", "app(name: :lamp, load: 3)"]],
                             [3, 4, 5].map { [:case_disordered, _1] }],
-    default_name_long: [nil, [["value: \"SMLMicro-\"", "value: \"SMLMicro-and-a-good-deal--\""]], [[:default_name_long]]],
+    default_name_long: [nil, [["value: \"SML-M-\"", "value: \"SML-M-and-a-good-deal-more\""]], [[:default_name_long]]],
     advertised_too_long: [:porch, [[/\z/, "advertised(bytes: \"c40909\").\n"]], [[:case_advertises]]],
     advertised_by_nobody: [:button, [[/\z/, "advertised(bytes: \"c4\").\n"]], [[:case_advertises]]],
     advertised_without_data: [:lamp, [[/\z/, "advertised(bytes: \"\").\n"]], [[:case_advertises]]],
@@ -318,7 +318,7 @@ class TestConsole < Minitest::Test
       served_console(start: :#{name}).
       address_end(value: 0x3F2A).
       expected_packet(packet: :advertisement, moment: :empty, bytes: "#{packet}").
-      expected_packet(packet: :scan_answer, moment: :empty, bytes: "0e09534d4c4d6963726f2d33463241").
+      expected_packet(packet: :scan_answer, moment: :empty, bytes: "0b09534d4c2d4d2d33463241").
     CASE
   end
 

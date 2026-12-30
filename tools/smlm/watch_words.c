@@ -132,7 +132,7 @@ watch_say_end(FILE *to, const board_outcome_t *o)
 	case BOARD_LOST:
 		fputs("The watch stopped answering. If it is only out of reach, what "
 		    "it runs goes on. If it restarted, it runs its own program again, "
-		    "and if nobody held its button, SMLMicro may have failed on it. ",
+		    "and if nobody held its button, SML/M may have failed on it. ",
 		    to);
 		say_again(to, o);
 		return (true);

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # frozen_string_literal: true
 
-# The library spleen: four fonts of fixed cells as values of SMLMicro, made from the
+# The library spleen: four fonts of fixed cells as values of SML/M, made from the
 # files of the Spleen fonts and their license.
 #
 #   ruby tools/gen/fonts.rb DIR   writes the library's source to standard output

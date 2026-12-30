@@ -1,6 +1,6 @@
 # TLA+ models
 
-This directory holds the TLA+ and PlusCal models of SMLMicro and `run.sh`, the
+This directory holds the TLA+ and PlusCal models of SML/M and `run.sh`, the
 runner that checks them with TLC. The runner was adapted from the owner's
 OpenBDB project (its `specs/tla/run.sh`): the parallel checks, the cache and
 the timing report are that runner's design. `Sched.tla` is the scheduler model, `SchedPair.tla` its

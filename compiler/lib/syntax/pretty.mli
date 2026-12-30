@@ -1,4 +1,4 @@
-(** The printer: a syntax tree as SMLMicro source text. *)
+(** The printer: a syntax tree as SML/M source text. *)
 
 (** [program declarations] is source text that Parse reads back as the
     same tree, spans aside: one line for each declaration.  The text is

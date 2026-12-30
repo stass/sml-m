@@ -1,7 +1,7 @@
 item(id: :path_in_every_new_window, title: "The programs are found only in the window where the person typed a line", severity: :medium) {
   tag(name: :tooling).
   body(text: """
-    Nothing is installed, so each new terminal window needs cd to SMLMicro's directory and export
+    Nothing is installed, so each new terminal window needs cd to SML/M's directory and export
     PATH="$PWD/bin:$PATH". The guide says so in bold on page 1, again on page 2 and in its tables of
     what goes wrong. It is the first thing that a person meets on the second day. What removes it: a
     program in the archive that puts the line into the shell's file, asked for and undone by name, or

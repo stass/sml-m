@@ -21,7 +21,7 @@
 #define	USB_VENDOR		0x2E8A
 /* The RP2040 in its loader. */
 #define	USB_PRODUCT_LOADER	0x0003
-/* An RP2040 whose firmware has pico-sdk's console, as SMLMicro's has. */
+/* An RP2040 whose firmware has pico-sdk's console, as SML/M's has. */
 #define	USB_PRODUCT_RUNNING	0x000A
 /* The RP2350 in its loader, and with pico-sdk's console. */
 #define	USB_PRODUCT_RP2350_LOADER	0x000F

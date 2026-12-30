@@ -726,7 +726,7 @@ if(SMLM_HOST_TESTS AND NOT SMLM_TSAN)
 	# The seeded faults of that work (SMLM_BOARD_SEED_*): each test is built
 	# with one, compiled in ahead of the library's, and passes only if the
 	# named case fails on the named check: the image written before the
-	# header's erase, any firmware taken for SMLMicro, a range outside the
+	# header's erase, any firmware taken for SML/M, a range outside the
 	# slot, a command of the memory that is written once, a board's text printed as
 	# it came, the need after the refused one
 	# taken for its line, a name of a project printed as it came, a program

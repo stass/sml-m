@@ -990,7 +990,7 @@ let quantified_types scheme =
 
 let same_quantified scheme body = { quantified = scheme.quantified; body }
 
-(* SMLMicro's nullary enum: one or more constructors, none with an
+(* SML/M's nullary enum: one or more constructors, none with an
    argument. *)
 let declare_datatype cx ~name ~arity ~constructors =
   let stamp = cx.next_stamp in

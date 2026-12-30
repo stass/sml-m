@@ -1,4 +1,4 @@
-(** Types: the types of SMLMicro values, and the operations inference
+(** Types: the types of SML/M values, and the operations inference
     performs on them (unification, generalization, instantiation).
 
     A type is a variable, a named type constructor applied to arguments, a
@@ -26,7 +26,7 @@
     A type abbreviation is no type of its own: elaboration replaces it by
     its definition ([apply]), so every type here is already expanded. *)
 
-(** The integer types of SMLMicro: [I32] is [int]. *)
+(** The integer types of SML/M: [I32] is [int]. *)
 type integer = I8 | I16 | I32 | I64 | U8 | U16 | U32 | U64
 
 (** How an integer type holds its values: its width in bits, and whether
@@ -47,7 +47,7 @@ val integer_range : integer -> range
 (** [integer_name integer] is the type's name in source: [int] for [I32]. *)
 val integer_name : integer -> string
 
-(** The float types of SMLMicro: [F64] is [real].  The formats are
+(** The float types of SML/M: [F64] is [real].  The formats are
     Float_pattern's, which the decimal conversion and the evaluator's
     patterns name too. *)
 type float_format = Float_pattern.format = F32 | F64
@@ -366,7 +366,7 @@ val field_position : t -> label -> int option
 val field_positions : t -> label -> int option
 
 (** [nullary_enum datatype] says whether every constructor of [datatype]
-    takes no argument: SMLMicro's nullary enum, a property of the
+    takes no argument: SML/M's nullary enum, a property of the
     declaration, never of the representation. *)
 val nullary_enum : datatype -> bool
 

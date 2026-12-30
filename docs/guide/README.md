@@ -37,7 +37,7 @@ file for Windows or Linux yet.
 
 A screen and a DHT11 have worked on a Pico WH, with a Mac, though the DHT11 not yet with the words that these
 pages use for it. The light and the button are not confirmed on a Pico yet, and nobody has followed the guide from its first page to its last.
-Each program here is built, and run against parts that a program plays, whenever SMLMicro changes.
+Each program here is built, and run against parts that a program plays, whenever SML/M changes.
 
 ## Another board
 

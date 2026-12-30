@@ -2,7 +2,7 @@
 
 ## Decisions every reader needs
 
-- **The board is section 33's chip and port, and the first ESP32-S3 board that SMLMicro runs on.** The loader, the slot, the watchdog, the stack and the installation are section 33's. This section has the board: its pads, its parts, and what a program can do with them.
+- **The board is section 33's chip and port, and the first ESP32-S3 board that SML/M runs on.** The loader, the slot, the watchdog, the stack and the installation are section 33's. This section has the board: its pads, its parts, and what a program can do with them.
 - **The first version is small.** A program says lines on the computer, reads the trackball, the battery and the keyboard, and hears the radio. It draws on the screen. It does not send by radio, and the card's socket is empty.
 - **One function of the board's file, its start, runs before the engine exists and returns with the parts supplied and the bus's selects in place.** No entry of the table reaches the supply's pad, so no program orders power. What the pads do before that function runs is the board's own circuit, of which this section claims nothing: each such matter is a named case of the board's first day.
 - **Every select that is wired to the SPI bus is driven high from the start on, whichever parts a program names**, and low only in an exchange of its own part. The start drives all three; the bus's driver takes over the select of a part that a program names; and an entry of a select is a part's select and nothing else, so no program can hold one low. Nothing rests on the strength of a pad's own pull.
@@ -14,7 +14,7 @@
 
 ## Context and requirements
 
-The project owner has a T-Deck Plus and no Matrix Portal S3 (section 20), so this is the board on which section 33 is first seen. The owner's answers: SMLMicro's firmware may replace the delivered one; the radio is for the United States; there is no second board with such a radio for now.
+The project owner has a T-Deck Plus and no Matrix Portal S3 (section 20), so this is the board on which section 33 is first seen. The owner's answers: SML/M's firmware may replace the delivered one; the radio is for the United States; there is no second board with such a radio for now.
 
 **Evidence, and its limit.** What this section claims was not seen on a board; the few things that the owner's board has shown are in tracker `tdeck_first_run`. The pads and parts are read from the maker's schematic of 1 June 2023, its table of pins, its examples and the source of the keyboard's firmware [H96]; the chip's pads at a reset from its data sheet and manual [H10; H60]; the module's flash voltage from the module's data sheet [H101]; the rule for a sender in the United States from its text [H99]. Unread: the data sheets of the radio chip and its module, which their publishers' pages do not give to a plain request, and those of the trackball's sensors, the touch panel and the sound parts (tracker `tdeck_parts_unread`). What rests on those says so.
 

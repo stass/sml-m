@@ -16,7 +16,7 @@ module Rp2040Host
   # The host's USB devices, one entry each with its own properties alone.
   LIST = %w[ioreg -r -c IOUSBHostDevice -d 1 -l -w0].freeze
   # The firmware's device by its product string, with everything under it.
-  CONSOLE = ["ioreg", "-r", "-n", "SMLMicro", "-l", "-w0"].freeze
+  CONSOLE = ["ioreg", "-r", "-n", "SML-M", "-l", "-w0"].freeze
 
   VENDOR = 0x2E8A  # Raspberry Pi's, of the boot ROM and of pico-sdk's console
 

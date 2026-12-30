@@ -1,7 +1,7 @@
 # Benchmarks
 
-This directory holds SMLMicro's benchmark set: each benchmark as an
-SMLMicro program and as a C version that is compiled natively and to
+This directory holds SML/M's benchmark set: each benchmark as an
+SML/M program and as a C version that is compiled natively and to
 WebAssembly for the speed baselines. Design section 16 ("Benchmark set")
 gives the criteria, the purpose of each tier and the porting rules; this
 file is the one list of the set. Results and raw samples go to the records
@@ -10,7 +10,7 @@ repository, never here.
 ## Layout
 
 One directory per benchmark, named as in the tables below in lower case. It
-holds the SMLMicro program, the C version and an `ORIGIN.md` that names the
+holds the SML/M program, the C version and an `ORIGIN.md` that names the
 source program, its pinned revision, the SHA-256 of what was read, its
 license and what the port changed. `components/` holds no benchmark but the
 library of the component interfaces (tier 8): each of those programs is one
@@ -236,7 +236,7 @@ The status of a benchmark is the earliest milestone of the implementation
 plan whose features it needs, or what it waits on, until it is ported:
 
 - **ready**: the compiler has all it needs; it waits only to be written.
-- **ported**: its directory holds the SMLMicro program, the C version and
+- **ported**: its directory holds the SML/M program, the C version and
   `ORIGIN.md`, which records the problem size, the iteration counts and
   the check value the evaluator, the VM and the native C program gave.
 - **M4**: first-order integer code and floating point (`f32` and 64-bit
@@ -339,7 +339,7 @@ microcontroller user interface written in the language under test.
 | Crypto | Octane `crypto.js` [P2] (Tom Wu's `jsbn`, RSA) | MIT-style, with the condition that redistributions keep the notice intact | Arrays of 28-bit digits; a double-precision quotient estimate in division | ported | Written from `crypto.js`, same digit size |
 | RayTrace | Octane `raytrace.js` [P2] (Adam Burmister) | Octane's BSD-3-Clause; the ray tracer's own terms are not stated (*unverified*, tracker `raytrace_original_terms`) | Doubles, square root, dispatch over shapes and materials | square root | Written from `raytrace.js` |
 | NavierStokes | Octane `navier-stokes.js` [P2] (Oliver Hunt) | MIT | Doubles in large grids | ported | Written from `navier-stokes.js` |
-| ui | Ours | BSD-2-Clause | A widget tree, event dispatch, layout, rendering into a byte framebuffer | ported | Written with the SMLMicro program |
+| ui | Ours | BSD-2-Clause | A widget tree, event dispatch, layout, rendering into a byte framebuffer | ported | Written with the SML/M program |
 
 The `ui` benchmark delivers a recorded stream of input events to a small
 widget tree, a thermostat's panel, lays the tree out, tracks damaged
@@ -350,10 +350,10 @@ Box2D (Octane `box2d.js`, zlib-style license, doubles) is a candidate for a
 later round: its JavaScript is about 229 KB, so a faithful port costs more
 than any other member, and its C++ original is a different version.
 
-## Tier 5: SMLMicro workloads
+## Tier 5: SML/M workloads
 
 The workloads of design section 16's benchmark protocol and the parts of
-SMLMicro no outside suite measures: processes, messages, fuel across apps,
+SML/M no outside suite measures: processes, messages, fuel across apps,
 and wire formats.
 
 | Benchmark | Source | License | Needs | Status | C version |
@@ -362,25 +362,25 @@ and wire formats.
 | cml-sieve | SML/NJ `cml-sieve` [P3] (CML) | BSD-3-Clause | A pipeline of processes, one spawned per prime found | M8 | See open decision below |
 | ring | Ours, after the Erlang process ring | BSD-2-Clause | N processes passing M messages around a ring | M8 | See open decision below |
 | resource-server | Ours | BSD-2-Clause | A server process that owns a pool of units, and several clients that ask for units, wait for the grant and give them back | M8 | See open decision below |
-| Four-app load | Protocol table, design section 16 | BSD-2-Clause | Apps with weights and quotas, an allocator, a busy loop, timer bursts | M9a | None: SMLMicro-only measurement |
+| Four-app load | Protocol table, design section 16 | BSD-2-Clause | Apps with weights and quotas, an allocator, a busy loop, timer bursts | M9a | None: SML/M-only measurement |
 | Numeric loop, indirect map, tag dispatch | Protocol table | BSD-2-Clause | Integer loops, arrays, datatype dispatch | M4; hand-assembled at B1 | Written |
 | List and tree churn | Protocol table | BSD-2-Clause | Allocation with set survival rates, regions on and off | M5 | Written |
 | Telemetry parse | Protocol table | BSD-2-Clause | Bit syntax over the telemetry frame | ready | Written |
-| ethernet-udp | Ours, from RFC 791 and RFC 768 framing | BSD-2-Clause | Bit syntax over Ethernet, IPv4 and UDP headers, parsed and built; checksums | ported | Written with the SMLMicro program |
+| ethernet-udp | Ours, from RFC 791 and RFC 768 framing | BSD-2-Clause | Bit syntax over Ethernet, IPv4 and UDP headers, parsed and built; checksums | ported | Written with the SML/M program |
 | CBOR | Ours, from RFC 8949 | BSD-2-Clause | Bit syntax, recursive decode and encode | ready | Written |
 | CRC-32 | Protocol table | BSD-2-Clause | Bytes, table and bitwise forms | M5 | Written |
-| control-loop | Ours | BSD-2-Clause | Fixed-point arithmetic, records, calls: a motor's speed and current controllers over a simulated motor | ported | Written with the SMLMicro program |
-| debounce | Ours | BSD-2-Clause | `while` over counters and flags in refs: the presses of a button whose contact bounces | ported | Written with the SMLMicro program |
-| stepper | Ours | BSD-2-Clause | `while` over counters in refs: the moves of a stepper motor with a ramp of its speed | ported | Written with the SMLMicro program |
-| thermostat | Ours | BSD-2-Clause | Nested `while` loops over refs: a heater switched by the readings of a simulated room | ported | Written with the SMLMicro program |
-| sparks | Ours, after the idea of a published fire | BSD-2-Clause | A fade of a byte array: one read, one test and one write a byte | ported | Written with the SMLMicro program |
-| flames | Ours | BSD-2-Clause | A cellular fire: neighbors in a byte array, colors from `bytes` | ported | Written with the SMLMicro program |
-| lava | Ours | BSD-2-Clause | Three fields added up at every light, a division each, colors from `bytes` | ported | Written with the SMLMicro program |
-| ripples | Ours | BSD-2-Clause | The wave equation over `i16` arrays: neighbors in two dimensions | ported | Written with the SMLMicro program |
-| charger | Ours | BSD-2-Clause | A battery charger's state machine: a datatype of states, debounced inputs, timers | ported | Written with the SMLMicro program |
-| frame-decoder | Ours, after RFC 1662 framing | BSD-2-Clause | Byte arrays, byte stuffing, CRC-16, a decoder fed one byte at a time | ported | Written with the SMLMicro program |
-| md5 | Ours, from RFC 1321's description of the algorithm; not from its reference code, nor from MLton's `md5.sml`, whose header states no license | BSD-2-Clause | 32-bit word operations over bytes, tables of constants | ported | Written with the SMLMicro program |
-| inflate | RFC 1951; `puff` [P7] | zlib for `puff` | Bit-level reading, Huffman tables, a large output buffer | ready | `puff.c`, its `longjmp` exit on short input replaced by a status return like the SMLMicro port's `result`, and marked as altered as its license requires |
+| control-loop | Ours | BSD-2-Clause | Fixed-point arithmetic, records, calls: a motor's speed and current controllers over a simulated motor | ported | Written with the SML/M program |
+| debounce | Ours | BSD-2-Clause | `while` over counters and flags in refs: the presses of a button whose contact bounces | ported | Written with the SML/M program |
+| stepper | Ours | BSD-2-Clause | `while` over counters in refs: the moves of a stepper motor with a ramp of its speed | ported | Written with the SML/M program |
+| thermostat | Ours | BSD-2-Clause | Nested `while` loops over refs: a heater switched by the readings of a simulated room | ported | Written with the SML/M program |
+| sparks | Ours, after the idea of a published fire | BSD-2-Clause | A fade of a byte array: one read, one test and one write a byte | ported | Written with the SML/M program |
+| flames | Ours | BSD-2-Clause | A cellular fire: neighbors in a byte array, colors from `bytes` | ported | Written with the SML/M program |
+| lava | Ours | BSD-2-Clause | Three fields added up at every light, a division each, colors from `bytes` | ported | Written with the SML/M program |
+| ripples | Ours | BSD-2-Clause | The wave equation over `i16` arrays: neighbors in two dimensions | ported | Written with the SML/M program |
+| charger | Ours | BSD-2-Clause | A battery charger's state machine: a datatype of states, debounced inputs, timers | ported | Written with the SML/M program |
+| frame-decoder | Ours, after RFC 1662 framing | BSD-2-Clause | Byte arrays, byte stuffing, CRC-16, a decoder fed one byte at a time | ported | Written with the SML/M program |
+| md5 | Ours, from RFC 1321's description of the algorithm; not from its reference code, nor from MLton's `md5.sml`, whose header states no license | BSD-2-Clause | 32-bit word operations over bytes, tables of constants | ported | Written with the SML/M program |
+| inflate | RFC 1951; `puff` [P7] | zlib for `puff` | Bit-level reading, Huffman tables, a large output buffer | ready | `puff.c`, its `longjmp` exit on short input replaced by a status return like the SML/M port's `result`, and marked as altered as its license requires |
 
 Open decision (tracker `bench_set_ports`): the C baseline of the message
 workloads. WebAssembly interpreters run one thread, so the C version is a
@@ -399,18 +399,18 @@ algorithm and shares only its subject.
 | Benchmark | Source | License | Needs | Status | C version |
 |---|---|---|---|---|---|
 | sha1 | SunSpider `crypto-sha1.js` [P8] (Paul Johnston) | BSD-3-Clause | 32-bit word operations, a schedule changed in place, a text as bytes | ported | Written from `crypto-sha1.js` |
-| sha256 | Ours, from FIPS 180-4 [P10] | BSD-2-Clause | 32-bit word operations, a record of 8 words made anew at each step | ported | Written with the SMLMicro program |
-| crc32 | Ours, IEEE 802.3's polynomial by a table | BSD-2-Clause | Bytes, a table of words; tier 5's CRC-32 measures forms and sizes, this is a member of the set | ported | Written with the SMLMicro program |
-| base64 | Ours, from RFC 4648 [P10] | BSD-2-Clause | A bit pattern over bytes, small tables, a refusal as `option` | ported | Written with the SMLMicro program |
-| aes | Ours, from FIPS 197 [P10] | BSD-2-Clause | 32-bit word operations over tables of words, a key expanded for each direction | ported | Written with the SMLMicro program |
+| sha256 | Ours, from FIPS 180-4 [P10] | BSD-2-Clause | 32-bit word operations, a record of 8 words made anew at each step | ported | Written with the SML/M program |
+| crc32 | Ours, IEEE 802.3's polynomial by a table | BSD-2-Clause | Bytes, a table of words; tier 5's CRC-32 measures forms and sizes, this is a member of the set | ported | Written with the SML/M program |
+| base64 | Ours, from RFC 4648 [P10] | BSD-2-Clause | A bit pattern over bytes, small tables, a refusal as `option` | ported | Written with the SML/M program |
+| aes | Ours, from FIPS 197 [P10] | BSD-2-Clause | 32-bit word operations over tables of words, a key expanded for each direction | ported | Written with the SML/M program |
 | math-cordic | SunSpider `math-cordic.js` [P8] (Rich Moore) | BSD-2-Clause | Doubles cut to integers, shifted and widened again | ported | Written from `math-cordic.js` |
-| dft | Ours, the definition of the transform | BSD-2-Clause | Doubles in arrays, tables of the sine and cosine | ported | Written with the SMLMicro program |
-| fft | Ours, the radix-2 transform of Cooley and Tukey | BSD-2-Clause | Two arrays of doubles changed in place, tables read with a stride | ported | Written with the SMLMicro program |
-| gaussian-blur | Ours, the definition of the convolution | BSD-2-Clause | Bytes to doubles and back, a window of two dimensions | ported | Written with the SMLMicro program |
-| oscillator | Ours, a table of one wave read by a phase | BSD-2-Clause | Doubles cut to an index, a table read between its entries | ported | Written with the SMLMicro program |
-| dot-product | Ours | BSD-2-Clause | 16-bit fixed-point numbers, a sum in 64 bits | ported | Written with the SMLMicro program |
-| fir | Ours, the definition of the filter | BSD-2-Clause | 16-bit fixed-point numbers, a sum in 64 bits, a line of samples moved along | ported | Written with the SMLMicro program |
-| nsieve-bits | Ours, after the subject of SunSpider's `bitops-nsieve-bits.js` | BSD-2-Clause | Single bits of an array of words | ported | Written with the SMLMicro program |
+| dft | Ours, the definition of the transform | BSD-2-Clause | Doubles in arrays, tables of the sine and cosine | ported | Written with the SML/M program |
+| fft | Ours, the radix-2 transform of Cooley and Tukey | BSD-2-Clause | Two arrays of doubles changed in place, tables read with a stride | ported | Written with the SML/M program |
+| gaussian-blur | Ours, the definition of the convolution | BSD-2-Clause | Bytes to doubles and back, a window of two dimensions | ported | Written with the SML/M program |
+| oscillator | Ours, a table of one wave read by a phase | BSD-2-Clause | Doubles cut to an index, a table read between its entries | ported | Written with the SML/M program |
+| dot-product | Ours | BSD-2-Clause | 16-bit fixed-point numbers, a sum in 64 bits | ported | Written with the SML/M program |
+| fir | Ours, the definition of the filter | BSD-2-Clause | 16-bit fixed-point numbers, a sum in 64 bits, a line of samples moved along | ported | Written with the SML/M program |
+| nsieve-bits | Ours, after the subject of SunSpider's `bitops-nsieve-bits.js` | BSD-2-Clause | Single bits of an array of words | ported | Written with the SML/M program |
 
 ## Tier 7: common kinds of work
 
@@ -424,13 +424,13 @@ computation; these combine several operations of the language and its Basis.
 | recursive | SunSpider `controlflow-recursive` [P8] | BSD-3-Clause | Integer calls: Ackermann's function, Fibonacci numbers, Tak | ported | Written from the JavaScript |
 | partial-sums | SunSpider `math-partial-sums` [P8] | BSD-3-Clause | Doubles, `sin`, `cos`, `pow` | ported | Written from the JavaScript |
 | fasta | SunSpider `string-fasta` [P8] | BSD-3-Clause | Substrings, texts of characters drawn from a table of frequencies | ported | Written from the JavaScript |
-| cube | Ours, from the algorithms: rotation matrices and Bresenham's lines. SunSpider's `3d-cube` [P8] does this work, but states no license | BSD-2-Clause | Doubles in 4 by 4 matrices, `sin`, `cos`, lines into a grid | ported | Written with the SMLMicro program |
-| astar | Ours, from Hart, Nilsson and Raphael's algorithm (1968). Kraken's `ai-astar` [P9] does this work, but states no license | BSD-2-Clause | A grid of nodes, records with mutable fields, an open list | ported | Written with the SMLMicro program |
-| hash-table | Ours | BSD-2-Clause | A growing table with integer keys and with text keys: insert, look up, delete | ported | Written with the SMLMicro program |
-| text-build | Ours | BSD-2-Clause | A long text built from pieces | ported | Written with the SMLMicro program |
-| number-text | Ours | BSD-2-Clause | Integers and doubles to text and back | ported | Written with the SMLMicro program |
-| sensor-filter | Ours | BSD-2-Clause | Running median and moving average over integer samples | ported | Written with the SMLMicro program |
-| bytecode | Ours | BSD-2-Clause | A loop that dispatches on the instructions of a small stack machine in an array | ported | Written with the SMLMicro program |
+| cube | Ours, from the algorithms: rotation matrices and Bresenham's lines. SunSpider's `3d-cube` [P8] does this work, but states no license | BSD-2-Clause | Doubles in 4 by 4 matrices, `sin`, `cos`, lines into a grid | ported | Written with the SML/M program |
+| astar | Ours, from Hart, Nilsson and Raphael's algorithm (1968). Kraken's `ai-astar` [P9] does this work, but states no license | BSD-2-Clause | A grid of nodes, records with mutable fields, an open list | ported | Written with the SML/M program |
+| hash-table | Ours | BSD-2-Clause | A growing table with integer keys and with text keys: insert, look up, delete | ported | Written with the SML/M program |
+| text-build | Ours | BSD-2-Clause | A long text built from pieces | ported | Written with the SML/M program |
+| number-text | Ours | BSD-2-Clause | Integers and doubles to text and back | ported | Written with the SML/M program |
+| sensor-filter | Ours | BSD-2-Clause | Running median and moving average over integer samples | ported | Written with the SML/M program |
+| bytecode | Ours | BSD-2-Clause | A loop that dispatches on the instructions of a small stack machine in an array | ported | Written with the SML/M program |
 
 ## Tier 8: component interfaces
 
@@ -442,10 +442,10 @@ or finds children by key.
 | Benchmark | Source | License | Needs | Status | C version |
 |---|---|---|---|---|---|
 | minireact | Hermes `MiniReact.js` and its form `App.js` [P11] | MIT | Datatypes for elements, components and hosts; mutable fibers linked three ways; hooks whose setters are closures; keyed children; text built from many parts | ported | Written from the JavaScript, with fibers changed in place |
-| rows | Written after the operations and the page of js-framework-benchmark [P13], with React's algorithm for keyed children [P12] | Apache-2.0 for the page, BSD-2-Clause | Keyed rows created, moved and removed; a hash table of children; parts that are skipped by comparing their properties | ported | Written with the SMLMicro program |
-| todo | Ours, after TodoMVC's specification [P14] | BSD-2-Clause | A state of nested records and lists rebuilt at each event, handlers that hold closures, text trimmed and compared | ported | Written with the SMLMicro program |
-| feed | Ours | BSD-2-Clause | A datatype of posts that holds posts, components in components, a window that moves over a vector | ported | Written with the SMLMicro program |
-| grid | Ours | BSD-2-Clause | Many comparisons for each change: 140 cells, of which one to three change | ported | Written with the SMLMicro program |
+| rows | Written after the operations and the page of js-framework-benchmark [P13], with React's algorithm for keyed children [P12] | Apache-2.0 for the page, BSD-2-Clause | Keyed rows created, moved and removed; a hash table of children; parts that are skipped by comparing their properties | ported | Written with the SML/M program |
+| todo | Ours, after TodoMVC's specification [P14] | BSD-2-Clause | A state of nested records and lists rebuilt at each event, handlers that hold closures, text trimmed and compared | ported | Written with the SML/M program |
+| feed | Ours | BSD-2-Clause | A datatype of posts that holds posts, components in components, a window that moves over a vector | ported | Written with the SML/M program |
+| grid | Ours | BSD-2-Clause | Many comparisons for each change: 140 cells, of which one to three change | ported | Written with the SML/M program |
 
 The four that share the library count the elements they compare, the nodes they
 insert, move and remove and the texts they change. `minireact` has no document
@@ -458,13 +458,13 @@ part of the check values.
 Design section 16 gives the rules; these are the mappings that recur:
 
 - An object with fields is a record whose mutable fields are `ref` cells.
-- A polymorphic method is a datatype with a match in SMLMicro and a function
+- A polymorphic method is a datatype with a match in SML/M and a function
   table in C, each its language's idiomatic form, as AWFY's guidelines ask.
 - A closure that assigns a variable of its scope captures a `ref` cell, as
   AWFY's Java port does with one-element arrays.
 - An exception used for control flow becomes an `option` or `result`
   return; the C version returns the same status.
-- Object identity, which SMLMicro does not offer, becomes an integer id
+- Object identity, which SML/M does not offer, becomes an integer id
   field; AWFY's identity dictionaries already hash such an integer.
 - An array lives on the heap, whatever its length, as in the source program.
   A region holds data only where a benchmark is about regions.

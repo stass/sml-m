@@ -239,15 +239,15 @@ let timers =
        `Time.reached` to ask whether an instant has come; calendar time comes only \
        from an import of the app";
     refused "times added" "Time.+ (1, 2)"
-      "m.sml:4:15: SMLMicro 0.1 has no qualified operator names: `Time` adds no times; \
+      "m.sml:4:15: SML/M 0.1 has no qualified operator names: `Time` adds no times; \
        write `Time.deadline (Time.fromSeconds 5)` for the instant five seconds from \
        now";
     refused "times subtracted" "Time.- (1, 2)"
-      "m.sml:4:15: SMLMicro 0.1 has no qualified operator names: `Time` does not give \
+      "m.sml:4:15: SML/M 0.1 has no qualified operator names: `Time` does not give \
        the time between two instants; `Time.compare` orders them, and \
        `Process.sendEvery` does something at every period";
     refused "times ordered" "Time.<= (1, 2)"
-      "m.sml:4:15: SMLMicro 0.1 has no qualified operator names: write `Time.compare \
+      "m.sml:4:15: SML/M 0.1 has no qualified operator names: write `Time.compare \
        (a, b)`, which orders two instants, or `Time.reached t`, which asks whether the \
        instant `t` has come";
     refused "a stopwatch" "Timer.startRealTimer ()"

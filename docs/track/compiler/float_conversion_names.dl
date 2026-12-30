@@ -9,7 +9,7 @@ item(id: :float_conversion_names, title: "Names of the float conversions design 
     design 4's rule): no saturating float-to-integer conversions in 0.1. Type-range saturation
     is rare in firmware, where limits are usually the application's (ArduPilot: constrain_float
     in 225 files, its type-range converters in 2-5 each); where the type range is the signal
-    range (PCM, Q15/Q31, quantization) Fixed covers it; SMLMicro's checked conversions already
+    range (PCM, Q15/Q31, quantization) Fixed covers it; SML/M's checked conversions already
     make a hand-written clamp fail loudly. Reconsider if example or benchmark programs repeat
     the full-range idiom (idea below).
 

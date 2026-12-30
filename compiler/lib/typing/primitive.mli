@@ -16,12 +16,12 @@
 (** [andb], [orb], [xorb]: on the two's-complement pattern of the type. *)
 type bitwise = And | Or | Xor
 
-(** SMLMicro's shifts: total, so a count at or past the width gives 0, or the
+(** SML/M's shifts: total, so a count at or past the width gives 0, or the
     sign fill for [Right_arithmetic]. *)
 type shift = Left | Right_logical | Right_arithmetic
 
 (** What a conversion gives when the value does not fit the target type:
-    SMLMicro's naming rule, [fromInt] faults, [toU16] returns [option] and
+    SML/M's naming rule, [fromInt] faults, [toU16] returns [option] and
     [truncate] keeps the low bits of the pattern, read with the target's
     signedness. *)
 type misfit = Fault_overflow | None_option | Keep_low_bits
@@ -390,7 +390,7 @@ val operation : operator -> Infix.operation
 (** Every named primitive, in a fixed order: the members of the structure
     [Primitive].  A [Convert] from a type to itself is not one, and one
     that keeps the low bits is either from [i64] or [u64] into a narrower
-    type of the same signedness, SMLMicro's [truncate], or between the
+    type of the same signedness, SML/M's [truncate], or between the
     signed and the unsigned type of one width, its [toBits] and
     [fromBits].  The conversions
     between floats and integers are those the Basis names: from [int] and

@@ -1,6 +1,6 @@
 -------------------------- MODULE RunnerSmokePcal --------------------------
 (***************************************************************************)
-(* PlusCal smoke model for run.sh.  It models nothing in SMLMicro.  It     *)
+(* PlusCal smoke model for run.sh.  It models nothing in SML/M.  It     *)
 (* exists so that the `pcal' path of the runner (translation regenerated   *)
 (* in place, then checked) is exercised by one row:                        *)
 (*                                                                         *)

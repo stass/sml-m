@@ -1,4 +1,4 @@
-; The Basis's SMLMicro source, built into the compiler: Embed writes the files
+; The Basis's SML/M source, built into the compiler: Embed writes the files
 ; of basis/ into the module Basis_text as text, in the order this rule lists
 ; them, which is the order the closed program elaborates them; Basis parses them
 ; once.  A release smlmc reads no file beside itself, and the build reads

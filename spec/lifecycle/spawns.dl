@@ -1,4 +1,4 @@
-# SMLMicro lifecycle: which slot of its class a spawn takes, and when it stays
+# SML/M lifecycle: which slot of its class a spawn takes, and when it stays
 # pending, explored exhaustively. Loaded alone: it shares nothing with
 # lifecycle.dl, whose spawn is one step, the commit of this one.
 #

@@ -11,7 +11,7 @@
 ## What the port changed
 
 - `tak.sml`: `Main.doit n` raises `Fail "bug"` when a run does not give 22;
-  SMLMicro has no exceptions, so `doit` returns the first result that is
+  SML/M has no exceptions, so `doit` returns the first result that is
   not 22, and 22 when every run gives it. `main ()` runs `doit` on the
   constant `iterations`. The function `tak` is unchanged.
 - `tak.c`: written from the SML: the same function, the same loop, the

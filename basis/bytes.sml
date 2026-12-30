@@ -3,7 +3,7 @@
    outside the value and a negative length fault with `Bounds`, where SML
    raises `Subscript` and `Size`, and a length above what a byte string
    holds with `ObjectTooLarge`.  `slice`, `compare`, `equal`, `empty`, the
-   copies and `toBits` are SMLMicro's own.
+   copies and `toBits` are SML/M's own.
 
    `buildIn (r, <<...>>)` builds whole bytes in the innermost region `r`,
    and `buildHeap <<...>>` builds an immutable heap value.  Each is a build

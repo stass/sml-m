@@ -99,7 +99,7 @@ static_assert(sizeof(configuration_descriptor) == CONFIGURATION_BYTES);
  * A string descriptor: its header, then UTF-16 text; the terminator that C
  * adds is not counted and so not sent.
  */
-#define PRODUCT_TEXT	u"SMLMicro"
+#define PRODUCT_TEXT	u"SML-M"
 static const struct {
 	uint8_t bytes;
 	uint8_t type;

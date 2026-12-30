@@ -1,4 +1,4 @@
-# SMLMicro locality: the normative form of the region and locality rules.
+# SML/M locality: the normative form of the region and locality rules.
 #
 # This program takes the facts printed from one validated core program ("What
 # the rules are checked on"), checks that the set of facts has its integrity,

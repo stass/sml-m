@@ -349,7 +349,7 @@ picture at the top of the program, as `heart` is, `smlm run` stops before anythi
 
 ## A graph
 
-This needs a board with an analog input, such as the Pico. The micro:bit has none in SMLMicro yet.
+This needs a board with an analog input, such as the Pico. The micro:bit has none in SML/M yet.
 
 A graph is a column for each reading, side by side. This program shows the last 64 readings of a
 potentiometer, the newest at the right, with a bar under them and the heart once at the start. The
@@ -440,7 +440,7 @@ second. The next print that has to wait says it again, so a loose wire can give 
 
 The library also draws on a color screen with the chip **ST7789**. The one that has been tried is in
 the LilyGO T-Deck: 320 dots wide and 240 high, on the board already, so there is nothing to wire.
-The [T-Deck page](../t-deck.md) says how to get SMLMicro on the board. Other boards with an
+The [T-Deck page](../t-deck.md) says how to get SML/M on the board. Other boards with an
 [SPI bus](spi.md) have not been tried with such a screen, and this page gives no wiring for one.
 
 The project file names three things:

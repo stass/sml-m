@@ -8,7 +8,7 @@
  * The fuzz target of what smlm hears from a board on a serial port: a whole
  * command over a computer with one port, which gives the bytes of the input.
  * Whatever they are, the command ends in bounded time, writes nothing before the
- * port has said a line of SMLMicro's that names the board, claims a result only
+ * port has said a line of SML/M's that names the board, claims a result only
  * after the line of a result with its number, and says printable words alone.
  */
 

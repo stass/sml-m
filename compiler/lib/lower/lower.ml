@@ -2236,7 +2236,7 @@ and outcome_result ~name ?(success = []) cx builder (exp : Typed_tree.exp) resul
   define cx builder name exp.span result
     (Match { subjects = [ outcome ]; rules = rules outcomes })
 
-(* [x] at the option of [into] (SMLMicro's conversion naming rule): the
+(* [x] at the option of [into] (SML/M's conversion naming rule): the
    bounds of [into] that a value of [from] can pass, tested, then [SOME]
    of the conversion, which cannot fault, when every test passes, and
    [NONE] when one does not. *)

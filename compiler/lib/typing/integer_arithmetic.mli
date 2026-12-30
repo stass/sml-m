@@ -1,4 +1,4 @@
-(** Integer_arithmetic: the integer operations of SMLMicro at
+(** Integer_arithmetic: the integer operations of SML/M at
     one integer type, the one definition of them that the evaluator uses
     and constant folding is to share.
 
@@ -11,7 +11,7 @@
     is [0].  The width of each type, and whether it is signed, come from
     [Types.integer_form] alone. *)
 
-(** The language faults of SMLMicro that integer arithmetic raises. *)
+(** The language faults of SML/M that integer arithmetic raises. *)
 type fault = Overflow | Divide_by_zero
 
 (** [fits integer n] says whether [n] is a value of [integer]. *)
@@ -65,7 +65,7 @@ val bitwise :
 val complement : Types.integer -> Exact.t -> Exact.t
 
 (** [truncate integer a] is the value of [integer] whose pattern is the
-    low bits of [a]'s, SMLMicro's [truncate]: [a] may be of any integer
+    low bits of [a]'s, SML/M's [truncate]: [a] may be of any integer
     type, and the result never faults. *)
 val truncate : Types.integer -> Exact.t -> Exact.t
 

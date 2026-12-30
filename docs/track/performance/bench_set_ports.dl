@@ -1,14 +1,14 @@
-item(id: :bench_set_ports, title: "Port the benchmark set to SMLMicro and C", severity: :medium) {
+item(id: :bench_set_ports, title: "Port the benchmark set to SML/M and C", severity: :medium) {
   serves(criterion: "0.1: hardening, measurements, package").
   serves(criterion: "release targets hold").
   body(text: """
     Design section 16 ("Benchmark set") and bench/README.md (the list) fix eight tiers: Are We
     Fast Yet; binary-trees and Splay; SML/NJ and MLton programs; Octane application workloads and
-    a ui workload of our own; SMLMicro workloads (the protocol table, processes, wire formats);
+    a ui workload of our own; SML/M workloads (the protocol table, processes, wire formats);
     kernels, small programs of one computation each; common kinds of work (tables with keys,
     text, search, small interpreters, running filters); component interfaces (trees of
     elements compared and applied).
-    Each member lands in bench/<name>/ as an SMLMicro program, a C version and an ORIGIN.md, once
+    Each member lands in bench/<name>/ as an SML/M program, a C version and an ORIGIN.md, once
     the milestone of its status column brings the features it needs. Each member's group,
     tuning or held-out, is already drawn there; a port keeps it. Sources were read on
     16 December 2026, those of the last three tiers on 23 December; archives, hashes and reading notes are in
@@ -17,7 +17,7 @@ item(id: :bench_set_ports, title: "Port the benchmark set to SMLMicro and C", se
     Open decision, technical (consult, not the owner): the C baseline of pingpong, cml-sieve, ring
     and resource-server. WebAssembly interpreters run one thread; the recommendation is a single-threaded C
     program in which each process is a state machine with a queue of copied messages, run to
-    completion in turn, doing the same copies and handoffs as the SMLMicro program.
+    completion in turn, doing the same copies and handoffs as the SML/M program.
     Gaps of the 0.1 language the set shows, as notes for readers of results, not language work:
     no exceptions (Boyer, Knuth-Bendix, Json return option or result); no reference identity or
     polymorphic equality (DeltaBlue, Havlak, Life use ids or written-out equality); floating point (CD, Mandelbrot, NBody, Splay, twenty-four, Crypto, RayTrace,

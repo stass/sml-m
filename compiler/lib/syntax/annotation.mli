@@ -1,4 +1,4 @@
-(** The effect annotations of SMLMicro.
+(** The effect annotations of SML/M.
 
     An annotation is [@] written directly before one of these names, and
     the names are reserved words.  The set is closed: SML has no

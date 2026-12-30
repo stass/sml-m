@@ -49,7 +49,7 @@ val limit : names -> Core_ir.limit -> string
 val constant : names -> Core_ir.constant -> string
 val constructor : names -> Core_ir.constructor -> string
 
-(** [fault_name fault] is the fault as SMLMicro spells it, [DivideByZero]
+(** [fault_name fault] is the fault as SML/M spells it, [DivideByZero]
     for spec/isa's [divide_by_zero]. *)
 val fault_name : Core_ir.fault -> string
 

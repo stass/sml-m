@@ -13,7 +13,7 @@
 
 ## Context and requirements
 
-A macro pad, a page turner and a volume knob are among the commonest things that people build with a small board, and among the commonest reasons to choose CircuitPython for one. The survey of projects ranks a USB keyboard among the first things that SMLMicro lacks. The first boards are those of the RP2040 and the RP2350, whose USB is the firmware's own (sections 23 and 35).
+A macro pad, a page turner and a volume knob are among the commonest things that people build with a small board, and among the commonest reasons to choose CircuitPython for one. The survey of projects ranks a USB keyboard among the first things that SML/M lacks. The first boards are those of the RP2040 and the RP2350, whose USB is the firmware's own (sections 23 and 35).
 
 What the section must give:
 
@@ -176,7 +176,7 @@ A key's number is a place on the keyboard. `Usb.typeText` presses the places at 
 
 ### What a person sees
 
-On the computer: one more keyboard, by the name SMLMicro, for as long as such a program is on the board. macOS may open its window that asks for the key beside Shift, as people report of other makers' keyboards; it can be closed, and the page says so. Whether and when it opens for these descriptors is unverified. The serial port is there as before.
+On the computer: one more keyboard, by the name SML/M, for as long as such a program is on the board. macOS may open its window that asks for the key beside Shift, as people report of other makers' keyboards; it can be closed, and the page says so. Whether and when it opens for these descriptors is unverified. The serial port is there as before.
 
 `smlm run` says it before it loads: `typist.toml:5: with this program the board is a USB keyboard: it can type on the computer that it is plugged into.` It takes that from the needs of the image that it is about to load, once they are verified, and so says it of an image that comes without a project file too, then with the program's field in place of the line. It is one line for each of the kinds and no question.
 
@@ -220,7 +220,7 @@ On the computer: one more keyboard, by the name SMLMicro, for as long as such a 
 
 ## Security
 
-**A program that types can do what the person at the computer can,** the giving of commands to `smlm` among it. No rule of the board changes that, and whoever loads such a program gives it that. `smlm run` says so of every image that it loads. Nothing says it later: a board starts the program in its slot at each power on, on whatever computer it is plugged into, and a file put on the board by another tool passes no word of `smlm`'s. An image is held to what it was admitted for: a need of the kind is judged at the load as every need is, a product's policy that does not let an app name the entry refuses it, and nothing else makes the board a keyboard. A board that somebody else hands over is a USB device of a stranger, about which SMLMicro can promise nothing.
+**A program that types can do what the person at the computer can,** the giving of commands to `smlm` among it. No rule of the board changes that, and whoever loads such a program gives it that. `smlm run` says so of every image that it loads. Nothing says it later: a board starts the program in its slot at each power on, on whatever computer it is plugged into, and a file put on the board by another tool passes no word of `smlm`'s. An image is held to what it was admitted for: a need of the kind is judged at the load as every need is, a product's policy that does not let an app name the entry refuses it, and nothing else makes the board a keyboard. A board that somebody else hands over is a USB device of a stranger, about which SML/M can promise nothing.
 
 **From the computer** come control requests, and they pass two gates. The port's filter in front of TinyUSB stands as it is today, whatever is attached: no data comes from the computer but the console's line coding, and no request names an endpoint but the console's and the control one (section 23). So the keyboard's endpoint is refused to every request at every time, and TinyUSB, whose controller driver has no place for it, is never asked to halt it. What names the HID interface goes to the driver, which holds a list of what it answers, and what is not on it is refused in either direction: the report descriptor and the HID descriptor; the last report of a kind that is attached, by its number; the idle rate, and setting it to zero. *Setting a report* and *the boot protocol* are refused. *Another idle rate than zero* is refused too, since the board would not keep it. HID asks a keyboard for it, and what it is for, a computer that learns again and again what is down, has nothing to say here, where nothing stays down. The driver looks at the whole request, its recipient among it, since TinyUSB also brings it a class request that is addressed to the device; no answer is longer than what it is taken from. **The list depends on what is attached** with no rule for it: without a kind the driver is not there, and the core refuses an interface that has none. A report that a computer asks for by the control endpoint is the one that it fetched last, a mouse's without its movement, which would be made twice; so it learns nothing that it was not told.
 

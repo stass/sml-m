@@ -490,7 +490,7 @@ read_name(board_t *b, board_seen_t *seen)
 }
 
 /*
- * Has each chip on USB that runs say its name, which SMLMicro's firmware does as its
+ * Has each chip on USB that runs say its name, which SML/M's firmware does as its
  * console is opened.  Nothing is sent, and one that says nothing stays unnamed.
  * False when the person interrupted.
  */

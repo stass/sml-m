@@ -1,4 +1,4 @@
-# spec/isa: the SMLMicro bytecode instruction table (bring-up slice), the
+# spec/isa: the SML/M bytecode instruction table (bring-up slice), the
 # bytes of an instruction, admission of a program function by function, and the
 # execution contract: the run of a process, derived once, and the calls of
 # the interpreter under a schedule of quanta.

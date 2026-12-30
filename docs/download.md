@@ -1,6 +1,6 @@
 # The download, and the file for each board
 
-How to fetch SMLMicro and unpack it is told on [the first page of the guide](guide/1-first-blink.md#1-get-smlmicro).
+How to fetch SML/M and unpack it is told on [the first page of the guide](guide/1-first-blink.md#1-get-smlm).
 This page has the rest: which computers it runs on, which file is for which board, what to do when the way to the
 board was cut, and what macOS says of the programs.
 
@@ -15,7 +15,7 @@ board was cut, and what macOS says of the programs.
 
 ## Which file is for your board
 
-A board gets SMLMicro once, by a file from the directory `firmware`. Your own programs come
+A board gets SML/M once, by a file from the directory `firmware`. Your own programs come
 after that with `smlm run`. Each page takes you from the board in its box to a light that
 your program switches.
 
@@ -38,7 +38,7 @@ Take the file of your own board and no other. Boards that look alike have their 
 other places, and a file for another board may drive a pin that is joined to something
 else on yours.
 
-To see that the files are whole, type this in SMLMicro's directory. It says `OK` for each:
+To see that the files are whole, type this in SML/M's directory. It says `OK` for each:
 
 ```sh
 (cd firmware && shasum -a 256 -c SHA256SUMS)
@@ -72,7 +72,7 @@ on your computer are not touched.
 
 ## What macOS says of the programs
 
-SMLMicro's programs are not signed with an Apple developer's account. macOS does not
+SML/M's programs are not signed with an Apple developer's account. macOS does not
 know them, and says so when they came through a browser: a browser marks each file that it
 fetches, the programs that come out of the file have the mark too, and macOS refuses to
 start a program that is marked and not signed. That message is about the missing
@@ -80,7 +80,7 @@ signature. It does not say that something was found in the program.
 
 A file that `curl` fetched has no mark, and its programs start.
 
-If you used the browser, delete the file and the directory, and [fetch it in the terminal](guide/1-first-blink.md#1-get-smlmicro). The other
+If you used the browser, delete the file and the directory, and [fetch it in the terminal](guide/1-first-blink.md#1-get-smlm). The other
 way is through macOS's settings: start the program, let macOS refuse it, open System Settings, then
 Privacy & Security, press Open Anyway, and give your password. You may have to do it for each
 of the four programs and once more for a library. We have not tried that way. Apple
@@ -120,4 +120,4 @@ make archive BUILD="$HOME/smlmicro-build" CC="$(brew --prefix llvm)/bin/clang" \
 ```
 
 The last line that this prints has 64 digits and letters and the file's name, `smlmicro-...tar.gz`. Copy the file to
-the home directory, and go on [in the guide](guide/1-first-blink.md#1-get-smlmicro) behind its line `curl`.
+the home directory, and go on [in the guide](guide/1-first-blink.md#1-get-smlm) behind its line `curl`.

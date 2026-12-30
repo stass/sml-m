@@ -1,10 +1,10 @@
-item(id: :usb_numbers_of_smlmicro, title: "The USB numbers that a board of SMLMicro's shows on the bus", severity: :medium) {
+item(id: :usb_numbers_of_smlmicro, title: "The USB numbers that a board of SML/M's shows on the bus", severity: :medium) {
   serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :question).
-  asks(question: "Which USB vendor and product number shall SMLMicro's own USB serial device have? Recommended: ask pid.codes, which gives open source projects a product number under its vendor number 0x1209 for nothing, for one number that every board of ours with a USB console shares. The other ways are a vendor number of your own from the USB Implementers Forum, which costs several thousand dollars, and Zephyr's sample numbers, which Zephyr asks others not to ship.").
+  asks(question: "Which USB vendor and product number shall SML/M's own USB serial device have? Recommended: ask pid.codes, which gives open source projects a product number under its vendor number 0x1209 for nothing, for one number that every board of ours with a USB console shares. The other ways are a vendor number of your own from the USB Implementers Forum, which costs several thousand dollars, and Zephyr's sample numbers, which Zephyr asks others not to ship.").
   body(text: """
     The ready-made firmware of the nRF52840 Dongle is a USB serial device of its own. It shows
-    0x2FE3 and 0x0004, the numbers of Zephyr's samples, with SMLMicro's name in its texts
+    0x2FE3 and 0x0004, the numbers of Zephyr's samples, with SML/M's name in its texts
     (design 32). Zephyr's Kconfig help says that applications outside the project must use
     numbers of their own. They serve while the firmware is on boards of the project; the
     released file waits for the answer. smlm takes the numbers as a candidate alone and goes by

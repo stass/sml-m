@@ -36,10 +36,10 @@
    NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
    SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-   SMLMicro: altered from binarytrees.gcc-1. <malloc.h>, which not every C
+   SML/M: altered from binarytrees.gcc-1. <malloc.h>, which not every C
    library has, is left out (<stdlib.h> declares malloc); N defaults to 10
    when no argument is given; a failed malloc aborts; and a last line
-   prints the sum of every check printed before it, the value the SMLMicro
+   prints the sum of every check printed before it, the value the SML/M
    port returns.
 */
 
