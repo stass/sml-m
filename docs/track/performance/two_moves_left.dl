@@ -1,7 +1,7 @@
 item(id: :two_moves_left, title: "What two moves in one step leave open", severity: :medium) {
   body(text: """
     MOV2 makes two moves in one step, and two boards settled that its switch stays on
-    (records:measurements/2026-12-29-two-moves-on-two-boards.md): cycles -1.27% on the Alif and -0.77%
+    (records:measurements/2026-12-29-two-moves-on-two-boards.md@fce5085): cycles -1.27% on the Alif and -0.77%
     on the nRF54L15 over the tuning programs, the interpreter without the row no faster for the
     programs that take none of it. Its worst cycles, 25 and 28 under each board's default
     dispatch, are within twice a taken JNZ's there (18 and 16 to 19), so the price of 2 stands. It
