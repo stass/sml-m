@@ -1,4 +1,5 @@
 item(id: :chance_sources_untried, title: "No port has read its chip's source of chance", severity: :low) {
+  serves(criterion: "0.1: chance differs at each start").
   tag(name: :hypothesis).
   body(text: """
     Design 46, "Chance": what each chip offers is its maker's document, and nothing was read on

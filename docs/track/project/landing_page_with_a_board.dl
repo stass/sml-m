@@ -1,0 +1,21 @@
+item(id: :landing_page_with_a_board, title: "The landing page and the board that runs programs in it have no design", severity: :high) {
+  serves(criterion: "0.1: a landing page with a board in it").
+  tag(name: :question).
+  tag(name: :design).
+  asks(question: "For the landing page with a board in it: (1) may HTML, CSS and one small file of JavaScript, which hands the engine its clock, its keys and its drawing, enter the tree; (2) does the page compile a visitor's own program, which needs smlmc built for a browser by a new dependency (js_of_ocaml or wasm_of_ocaml), or run the examples as images that the build made; (3) where is it published? Recommended: (1) yes; (2) the built examples first, and a visitor's own program once smlmc for a browser passes the differential suite; (3) the pages of the repository's host, published by you.").
+  body(text: """
+    The owner, 30 December 2026: the first release has a landing page with a board emulator in
+    the page that runs programs. Plan rows Y1.1 to Y1.5; item 10 of the plan's section "The
+    first release". No section of the design states it, and Y1.1 is that section.
+
+    What the plan fixes before the design: the board in the page is the runtime itself, built
+    for the page behind the port interface, with the kinds' generated fakes drawn as an LED,
+    buttons and the kit's screen, so that the page's engine can be held to smlm's traces in the
+    gate, outside a browser. What it leaves to the design and to the owner: the three questions
+    asked here. JavaScript, HTML and CSS are languages that the working agreement does not list,
+    and a browser build of smlmc is a new dependency.
+
+    A stand-in part is not a board's evidence, and the page states no time of a real board. An
+    image that a visitor supplies is untrusted input.
+    """).
+}

@@ -1,4 +1,5 @@
 item(id: :rp2040_suite_on_a_pico_w, title: "The RP2040's board suite judges a pad that the Pico W wires to its wireless chip", severity: :low) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :portability).
   body(text: """
     The suite's analog cases drive GPIO 26 to 29 to the rails and read them back, as the KB2040

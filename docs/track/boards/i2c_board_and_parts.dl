@@ -1,4 +1,5 @@
 item(id: :i2c_board_and_parts, title: "Which board carries the I2C bus of 0.1's evidence, and which two parts", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :question).
   body(text: """
     Plan row M9b.8c shows design 13's sharing claim on a board: two I2C parts on one bus, each a

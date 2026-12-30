@@ -22,6 +22,21 @@ criterion(id: "gates before M9c", milestone: "M9c").
 criterion(id: "inputs for H1", milestone: "H1").
 criterion(id: "release targets hold", milestone: "M10").
 
+# The twelve items of the first release (docs/implementation-plan.md, "The first release"):
+# an open item that serves one holds that item up.
+criterion(id: "0.1: a macOS download that opens", milestone: "M10").
+criterion(id: "0.1: a guide and a language reference", milestone: "M10").
+criterion(id: "0.1: what is listed was tried on a board", milestone: "M10").
+criterion(id: "0.1: critical and high items sorted", milestone: "M10").
+criterion(id: "0.1: a hung micro:bit restarts", milestone: "M10").
+criterion(id: "0.1: smlm's success means the program ended", milestone: "M10").
+criterion(id: "0.1: a full slot loads within the Pico's watchdog", milestone: "M10").
+criterion(id: "0.1: chance differs at each start", milestone: "M10").
+criterion(id: "0.1: games and Screen.frame", milestone: "M10").
+criterion(id: "0.1: a landing page with a board in it", milestone: "M10").
+criterion(id: "0.1: a newcomer's trial", milestone: "M10").
+criterion(id: "0.1: hardening, measurements, package", milestone: "M10").
+
 # The kinds of open work this project names.
 tag_name(name: :gate).        # a design gate of the plan (G1 to G9)
 tag_name(name: :question).    # waits on the owner's answer

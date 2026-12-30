@@ -1,0 +1,13 @@
+item(id: :security_items_sorted_for_the_release, title: "The open items of the tag security below high are not sorted for the first release", severity: :high) {
+  serves(criterion: "0.1: critical and high items sorted").
+  tag(name: :security).
+  body(text: """
+    A security residual blocks a release. Item 4 of the plan's section "The first release"
+    sorted the critical and high items; tools/track --tag security lists 36 more that are open,
+    medium and low. Each is read against what 0.1 lists and gets one of: closed with its
+    evidence; fixed; or a sentence in its body that says why no listed board, part or example
+    and no shipped program exposes it, as a firmware of several apps, a route, a host's files
+    and the USB keyboard are not exposed. Whatever is exposed and not fixed goes to the owner as
+    a published limitation or holds the release.
+    """).
+}

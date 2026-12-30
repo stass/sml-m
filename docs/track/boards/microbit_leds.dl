@@ -1,4 +1,5 @@
 item(id: :microbit_leds, title: "Whether the micro:bit V2's LEDs keep still on a board, scanned by a process", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   body(text: """
     The board's table offers the LEDs' five rows and five columns as pads, and the library grid
     scans them from a process of the program: a row each 3 ms, up to 66 pictures a second. That is

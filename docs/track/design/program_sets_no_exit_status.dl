@@ -1,4 +1,5 @@
 item(id: :program_sets_no_exit_status, title: "Without the exit endpoint a program on a computer sets no exit status and cannot end itself while a process waits", severity: :medium) {
+  serves(criterion: "0.1: smlm's success means the program ended").
   tag(name: :design).
   tag(name: :question).
   asks(question: "With messages to C code after 0.1, smlm's exit endpoint goes with them: in 0.1 a program on a computer ends when none of its processes can run again, with status 0, or failed after a fault, and it cannot pick a number or end while one of its processes still waits. Is that acceptable for 0.1? Otherwise: (2) exit becomes a device of the host, with one call that asks smlm to end with a number; (3) the exit endpoint alone stays in 0.1, which keeps nearly every row of the connections between apps in 0.1. Recommended: accept it for 0.1.").

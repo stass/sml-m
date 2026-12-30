@@ -3886,8 +3886,14 @@ each test's comment names its seed).
 * `docs/design/` design: one file per section, `NN-name.md` (section 11 = `11-fuel-and-scheduling.md`); `README.md` = sections 1-3 + index. Open the section's file, not the whole directory.
   20 = risks, gates table, decisions, open qs; 18 = what each spec covers +
   lags; Appendix A = changes per draft.
-* `docs/implementation-plan.md` plan: 3 milestones, 4 work items (gates
-  table first), 5 working method, 6 decisions + inputs needed.
+* `docs/implementation-plan.md` plan: "The first release" first (0.1 = hobbyists;
+  fully supported vs experimental boards; the 12 items left, each w/ rows,
+  tracker items, proof, what waits; a row is in 0.1 iff an item names it or it
+  is built, else its group head says "After 0.1"; start nothing else), 3
+  milestones, 4 work items (gates table first), 5 working method, 6 decisions
+  + inputs needed, 7 after 0.1. Each of the 12 = criterion `0.1: ...` in
+  `docs/track/release.dl` (milestone M10): a blocker `serves` it, so
+  `tools/track` "holds up M10" = what is left in the tracker.
 * Records repo `microml-records` (beside checkout; not in tree):
   `reviews/` external reviews (round 1-3), later measurement data;
   point-in-time; cite `records:PATH@COMMIT`.

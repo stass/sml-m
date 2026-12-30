@@ -1,4 +1,5 @@
 item(id: :usb_numbers_of_smlmicro, title: "The USB numbers that a board of SMLMicro's shows on the bus", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :question).
   asks(question: "Which USB vendor and product number shall SMLMicro's own USB serial device have? Recommended: ask pid.codes, which gives open source projects a product number under its vendor number 0x1209 for nothing, for one number that every board of ours with a USB console shares. The other ways are a vendor number of your own from the USB Implementers Forum, which costs several thousand dollars, and Zephyr's sample numbers, which Zephyr asks others not to ship.").
   body(text: """

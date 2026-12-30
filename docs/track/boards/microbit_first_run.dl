@@ -1,4 +1,6 @@
 item(id: :microbit_first_run, title: "Much of the micro:bit V2's firmwares has not been seen on a board", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
+  serves(criterion: "0.1: a hung micro:bit restarts").
   body(text: """
     make zephyr-microbit builds microbit_ready.hex and microbit_bluetooth.hex. Both were written to
     a V2 by OpenOCD, not by the drive. Seen with microbit_ready.hex: smlm run loads programs over the

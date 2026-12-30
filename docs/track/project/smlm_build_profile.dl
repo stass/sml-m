@@ -1,4 +1,5 @@
 item(id: :smlm_build_profile, title: "The cost of the trace profile in the released smlm", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
   tag(name: :hypothesis).
   idea(name: :trace_profile_cheap_on_hosts, claim: "smlm in the trace profile, with no trace sink attached, costs host programs under 5% elapsed time against the production profile on each release platform, per workload and not only in aggregate, on intake-heavy workloads (a console filter of many small reads and writes, a message ping-pong, an app of many timers) beside the bench/ compute kernels; a run of both builds with elapsed time, memory, binary size and start-up cost settles it. The 5% is a proposed threshold, not a result",
        verdict: :untested, evidence: "").

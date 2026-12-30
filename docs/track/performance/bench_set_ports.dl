@@ -1,4 +1,5 @@
 item(id: :bench_set_ports, title: "Port the benchmark set to SMLMicro and C", severity: :medium) {
+  serves(criterion: "0.1: hardening, measurements, package").
   serves(criterion: "release targets hold").
   body(text: """
     Design section 16 ("Benchmark set") and bench/README.md (the list) fix eight tiers: Are We

@@ -1,4 +1,5 @@
 item(id: :nrf52840_dongle_colors, title: "The waves of the nRF52840 Dongle's color light have not been seen on the board", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   needs(on: :nrf52840_dongle_first_load).
   asks(question: "Please load smlmicro-dongle-colors.hex with Nordic's Programmer application, after RESET made LD2 pulse red. Does LD2 glide without a pause from red through yellow, green, cyan, blue and magenta back to red, one turn in seven and a half seconds, with no flicker, no step and no flash of white, and with LD1 dark?").
   body(text: """

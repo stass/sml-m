@@ -1,0 +1,17 @@
+item(id: :classic_games_list, title: "Which classic games the first release carries", severity: :medium) {
+  serves(criterion: "0.1: games and Screen.frame").
+  tag(name: :question).
+  asks(question: "Which of the games listed in this item shall 0.1 carry, after you have seen their names and one of them as a short program? Recommended: Breakout and Snake, which design 46 has, the bat and ball for two, the rocks around a ship, and falling blocks, on the kit's screen; the road race on the T-Deck's color screen if its frame keeps 30 a second.").
+  body(text: """
+    The owner, 30 December 2026: a few classic games with few keys, and the Screen.frame that
+    they need; some cool classic ones, in the manner of F-Zero and Asteroids. Plan rows L4.8 and
+    L4.9; item 9 of the plan's section "The first release".
+
+    Candidates, each steered by at most four keys or by the T-Deck's trackball: Breakout; Snake;
+    a bat and a ball for two; rocks that split, around a ship that turns and thrusts; a lander;
+    rows of invaders; falling blocks; a bird that passes gaps, with one key; and a race on a
+    road seen from behind the car, on the T-Deck's color screen. Design 46 takes the chosen
+    games, with what each needs of Screen.frame, before one is written; a game whose frame does
+    not keep 30 a second on its screen (game_frames_unmeasured) leaves the list.
+    """).
+}

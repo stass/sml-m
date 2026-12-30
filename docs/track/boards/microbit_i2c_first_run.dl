@@ -1,4 +1,5 @@
 item(id: :microbit_i2c_first_run, title: "Most of the micro:bit V2's I2C has not been seen on a board", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   body(text: """
     Both firmwares offer the bus inside the board, INTERNAL, and the one at the edge, I2C (design 36).
     The driver and the glue were held to the kind's cases over a model of the controller only.

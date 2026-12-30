@@ -1,4 +1,5 @@
 item(id: :spi_owed_on_boards, title: "The SPI bus has run on a Pico with nothing wired, on a micro:bit too, and with no part and on no RP2350", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   tag(name: :tooling).
   body(text: """
     The host's cases hold the driver to every rule of the kind over a model of the controller and

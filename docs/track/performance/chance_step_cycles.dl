@@ -1,4 +1,5 @@
 item(id: :chance_step_cycles, title: "The price of a draw by chance is provisional", severity: :low) {
+  serves(criterion: "0.1: chance differs at each start").
   tag(name: :spec).
   body(text: """
     spec/isa prices CHANCE 4 with no board measurement. A draw is 20 rounds of additions, rotations

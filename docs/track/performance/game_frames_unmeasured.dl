@@ -1,4 +1,5 @@
 item(id: :game_frames_unmeasured, title: "No frame of a small game was timed on a board", severity: :low) {
+  serves(criterion: "0.1: games and Screen.frame").
   tag(name: :hypothesis).
   body(text: """
     Design 46, "Costs": counted steps, modeled drawing and a computed wire, from a probe that is

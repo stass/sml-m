@@ -1,4 +1,5 @@
 item(id: :uarte_line_owed_on_boards, title: "The serial line of the micro:bit V2 and of the nRF52840 Dongle has not been seen on a board", severity: :medium) {
+  serves(criterion: "0.1: what is listed was tried on a board").
   body(text: """
     The driver (runtime/ports/zephyr/glue/boards/nrf_uarte.c) was held to the cases of every line
     over a model of the controller only. make zephyr-serial-lines makes a .hex for each of these,

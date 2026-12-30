@@ -1,4 +1,5 @@
 item(id: :nordic_board_of_the_release, title: "Which Nordic board the released ready-made firmware is for", severity: :medium) {
+  serves(criterion: "0.1: a macOS download that opens").
   serves(criterion: "release targets hold").
   tag(name: :question).
   asks(question: "For which Nordic board shall 0.1 carry a ready-made firmware file: the nRF54L15-PDK on hand, whose silicon is Engineering B, or the production nRF54L15 DK that a person can buy, which nobody here has measured? Recommended: build and prove loading on the PDK, and name the production DK in the release only once one was bought and its suite run, since a board is a release target once it is functional and vetted").
