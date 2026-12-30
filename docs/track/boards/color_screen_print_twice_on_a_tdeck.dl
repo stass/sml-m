@@ -1,0 +1,11 @@
+item(id: :color_screen_print_twice_on_a_tdeck, title: "Two prints on the T-Deck without a flash between them, seen on the board", severity: :low) {
+  tag(name: :portability).
+  body(text: """
+    Screen.print starts a color screen once and then only sends its page. The runners' chip
+    says so; nobody has looked at the board. On the T-Deck, with the light on behind the first
+    print, a program prints a count once a second, a dozen times. What to look for: the number
+    changes and the glass does not go black in between; only the first print has the quarter
+    of a second of a start before it. Then Screen.start and one more print: black for a moment,
+    and the number again. The time of a later print, a page of 320 by 240, belongs with it.
+  """).
+}

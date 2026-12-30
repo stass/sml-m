@@ -914,9 +914,9 @@ let steps_of_pictures =
        ("Screen.above [Screen.box (128, 5, white), " ^ lines "medium" 3 "words" ^ ", Screen.box (128, 11, white)]"),
       81_500);
     (show "~49872" "0" "long", 2_000);
-    (show "greatest" "0" "picture", 52);
-    (show "~greatest - 1" "0" "picture", 56);
-    ("(case Screen.show (screen, 0, 1, picture) of Err Screen.RowsOfEight => Ok () | _ => Err Screen.Bus)", 22) ]
+    (show "greatest" "0" "picture", 53);
+    (show "~greatest - 1" "0" "picture", 57);
+    ("(case Screen.show (screen, 0, 1, picture) of Err Screen.RowsOfEight => Ok () | _ => Err Screen.Bus)", 26) ]
 
 (* A thousand pictures of a graph of the last readings, each made and shown, in a process
    that has room for little more than one: its sizes bound the most that is live, the
@@ -1045,7 +1045,7 @@ let steps_of_colors =
     ("Screen.show (screen, 32, 40, picture)", 8_900);
     ("Screen.show (screen, 32, 40, Screen.colors (Color.rgb (200, 30, 90), white, picture))", 10_000);
     ("Screen.show (screen, ~49680, 0, long)", 28_600);
-    ("Screen.show (screen, 320, 0, picture)", 42) ]
+    ("Screen.show (screen, 320, 0, picture)", 43) ]
 
 (* Each call takes as many steps as are stated, and no less than nine tenths of them. *)
 let steps_hold ~run ~program =
@@ -1054,6 +1054,69 @@ let steps_hold ~run ~program =
       let each = (steps 6 - steps 4) / 2 in
       if each > stated || each < stated * 9 / 10 then
         fail "%s takes %d steps, where %d are stated" call each stated)
+
+(* ---- What a screen keeps ---- *)
+
+(* A program that makes a screen of [make] for each step of its loop and keeps them all, each
+   in a cell of a list. *)
+let keeping_screens (devices, make) times =
+  Printf.sprintf
+    "fun started screen = case Screen.start screen of Ok screen => screen | Err _ => General.unreachable ()\n\
+     fun made %s = %s\n\
+     fun go (_, kept, 0) = List.app (fn screen => Process.sleep (Time.fromMilliseconds (Screen.width screen))) kept\n\
+    \  | go (devices, kept, left) = go (devices, made devices :: kept, left - 1)\n\
+     fun main devices = go (devices, [], %d)\n"
+    devices make times
+
+let of_one_part = "{part : I2c.device}"
+let of_two_lines = "{lcd : Spi.device, command : Pin.output}"
+
+let of_a_small_glass =
+  "Screen.st7789 ({width = 8, height = 8, left = 0, top = 0, turn = 0, inverted = true, blueFirst = false}, \
+   {bus = lcd, command = command})"
+
+(* The objects and the bytes that one takes: the cell, the screen, and what its chip
+   does to draw and to begin.  Whether it was started is a word of the screen.  A start adds
+   the answer that it gives and, in color, the black picture that it shows, which nothing
+   keeps.  Where refs are objects of their own, that is one more, of two words, and the
+   word leads to it. *)
+let kept_of_a_screen =
+  [ (a_glass (), (of_one_part, "Screen.create part"), (4, 52));
+    (a_glass (), (of_one_part, "started (Screen.create part)"), (5, 60));
+    (a_color_glass (), (of_two_lines, of_a_small_glass), (4, 88));
+    (a_color_glass (), (of_two_lines, "started (" ^ of_a_small_glass ^ ")"), (6, 112)) ]
+
+(* The builds, and what each adds. *)
+let builds_of_refs =
+  [ ("as chosen", Driver.chosen, (0, 0));
+    ("with no flat ref", { Driver.chosen with flat_refs = Keep_objects }, (1, 8));
+    ("with every ref an object", { Driver.chosen with refs = Keep_refs; flat_refs = Keep_objects }, (1, 8)) ]
+
+let that_make_an_object : Isa.opcode list = [ Opcode_alloc; Opcode_allocn ]
+
+(* The objects and the bytes of the heap that a run took. *)
+let taken_from_the_heap (built, lines) =
+  let code = (Driver.sections built).code_section in
+  let objects_of line =
+    match String.split_on_char ' ' line with
+    | [ "started"; pc; times ] -> (
+        match Instruction.decode code ~pc:(int_of_string pc) with
+        | Ok { opcode; _ } when List.mem opcode that_make_an_object -> int_of_string times
+        | Ok _ | Error _ -> 0)
+    | _ -> 0
+  in
+  (List.fold_left (fun sum line -> sum + objects_of line) 0 lines, bytes_reserved (built, lines))
+
+let screens_keep_a_word ~runners ~work_dir =
+  let held (name, options, (more_objects, more_bytes)) (project, chip, (objects, bytes)) =
+    let of_run times = taken_from_the_heap (counted_run ~runners ~work_dir ~project options (keeping_screens chip times)) in
+    let few_objects, few_bytes = of_run 10 and all_objects, all_bytes = of_run 20 in
+    let found = ((all_objects - few_objects) / 10, (all_bytes - few_bytes) / 10) in
+    if found <> (objects + more_objects, bytes + more_bytes) then
+      fail "%s, %s: a screen takes %d objects of %d bytes, where %d of %d are stated" (snd chip) name (fst found)
+        (snd found) (objects + more_objects) (bytes + more_bytes)
+  in
+  List.iter (fun build -> List.iter (held build) kept_of_a_screen) builds_of_refs
 
 let pictures_are_cheap ~runners ~work_dir =
   costs_hold ~runners ~work_dir ~project:(a_glass ()) ~program:on_a_glass glass_costs;
@@ -1357,6 +1420,7 @@ let () =
     [ App_programs.ping_pong; App_programs.answers_of_two; App_programs.copied_line ];
   (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
   (try pictures_are_cheap ~runners ~work_dir with Failed text -> failed "pictures" text);
+  (try screens_keep_a_word ~runners ~work_dir with Failed text -> failed "screens" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
   (try
      texts_are_said ~runners ~work_dir;

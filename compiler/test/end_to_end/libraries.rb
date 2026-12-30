@@ -446,7 +446,7 @@ class ShippedLibraries
       "a turned glass whose sides are not exchanged" => ["then (height, width, row, column)", "then (width, height, row, column)"],
       "red and blue as at power on" => ["if blueFirst then", "if false then"],
       "an inverted glass left as it is" => ["if inverted then 0wx21 else 0wx20", "0wx20"],
-      "a memory shown before it is black" => ["val* () = drawColor (0, 0, box (across, high, black))", "val* () = tell (devices, 0wx29)\n          val* () = drawColor (0, 0, box (across, high, black))"],
+      "a memory shown before it is black" => ["val* () = draw (Lit, 0, 0, box (width, height, black))", "val* () = tell (devices, 0wx29)\n          val* () = draw (Lit, 0, 0, box (width, height, black))"],
       "no wait before the reset" => ["val () = wait 120\n          val* () = tell (devices, 0wx01)", "val* () = tell (devices, 0wx01)"],
       "a wait of no length behind the reset" => ["val* () = tell (devices, 0wx01)\n          val () = wait 120", "val* () = tell (devices, 0wx01)"],
       "no wait behind the end of sleep" => ["val () = wait 5\n", "\n"] }.each do |what, change|
@@ -509,7 +509,7 @@ class ShippedLibraries
       "a newline shown" => ["orelse isNewline i then i", "then i"],
       "a line cut inside a character" => ["else if goesOn (bytes, i) then stopOf (i + 1, room)", "else if false then i"],
       "a screen lit at the end of a print" => ["          in\n            isLitUp device", "            val* () = command (device, lit)\n          in\n            isLitUp device"],
-      "a dark screen not started" => ["if starts then let", "if starts andalso isSaid then let"],
+      "a dark screen not started" => ["if starts then start", "if starts andalso isSaid then start"],
       "a window that a cut command takes for its values, and one row of eight" => ["0x20:u8, 0x00:u8, 0x21:u8", "0x21:u8"],
       "a dark screen lit without its settings" => ["<<howShown:bytes, 0xAF:u8>>", "<<0xAF:u8>>"] }.each do |what, change|
       caught("#{what}, of a print", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &printed)
@@ -552,10 +552,43 @@ class ShippedLibraries
     apart = ->(acts) { acts.ending == ["returned"] && acts.said.size == 1 && acts.orders.count { |word, _| word == "01" } == 3 }
     holds("three screens", acts_of(source, lines: SHOWN_LINES), &apart)
     { "a page of another glass's size" => ["val whole = page (width, height, words)", "val whole = page (128, 64, words)"],
-      "a color screen not started again after a failure" => ["until (true, true)", "until (false, true)"],
-      "a color screen that is not started taken for lit" => ["screen (fn _ => Err Unexpected)", "screen drawColor"],
+      "a color screen that is not started taken for lit" => ["mark = ref Unknown", "mark = ref Lit"],
       "a page that ends with its lines" => ["asHigh (left (width, above (lines (0, height div down))), height)", "above (lines (0, height div down))"] }.each do |what, change|
       caught("#{what}, of three screens", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &apart)
+    end
+  end
+
+  # What only a test asks of a screen, in a copy of the library that says it.
+  ASKED = [["  val width : screen -> int\n", "  val width : screen -> int  val isStarted : screen -> bool\n"],
+           ["  fun width (Screen {width, ...}) = width\n", "  fun width (Screen {width, ...}) = width  fun isStarted (Screen {mark, ...}) = !mark = Lit\n"]].freeze
+
+  # The resets of the color screen: one for each start of the program that reaches it, one for
+  # the first print and one for each print behind a failure, and none for the others.
+  RESETS = 14
+
+  # What the library knows of a screen after each call: whether it was started.  Of each
+  # program's prints one meets a bus that fails, and says so.
+  def a_screen_is_known
+    known = ->(acts) { acts.ending == ["returned"] && acts.said.size == 1 }
+    source = File.join(__dir__, "screens/known_screen")
+    holds("what is known of a small screen", acts_of(source, libraries: { "screen" => ASKED }, lines: SHOWN_LINES), &known)
+    of_both = {
+      "a screen that is not started taken for lit" => ["mark = ref Unknown", "mark = ref Lit"],
+      "a start that is not kept" => ["Ok () => Lit", "Ok () => Unknown"],
+      "a start that failed taken for a good one" => ["Err _ => Unknown)", "Err _ => Lit)"],
+      "a failure that leaves a screen lit" => ["then () else mark := Unknown", "then () else ()"],
+    }
+    { "a picture that arrived taken for a start" => ["        Ok () => ()\n      | Err error => failed", "        Ok () => mark := Lit\n      | Err error => failed"],
+      "a picture refused for its place taken for a failure" => ["if error = RowsOfEight then () else mark", "mark"] }.merge(of_both).each do |what, change|
+      caught("#{what}, of a small screen", acts_of(source, libraries: { "screen" => [*ASKED, change] }, lines: SHOWN_LINES), &known)
+    end
+
+    source = File.join(@programs, "library_color_screen_mark")
+    resets = ->(acts) { acts.orders.count { |word, _| word == "01" } }
+    known = ->(acts) { acts.ending == ["returned"] && acts.said.size == 1 && resets.(acts) == RESETS }
+    holds("what is known of a color screen", acts_of(source, lines: SHOWN_LINES), &known)
+    { "a start at each print" => ["until (false, false)\n", "until (true, false)\n"] }.merge(of_both).each do |what, change|
+      caught("#{what}, of a color screen", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &known)
     end
   end
 
@@ -1006,6 +1039,7 @@ checked.a_program_has_its_own_chip
 checked.a_text_is_printed
 checked.a_print_waits_for_its_screen
 checked.screens_stand_apart
+checked.a_screen_is_known
 checked.a_color_screen_comes_back
 checked.the_air_is_measured
 checked.the_light_is_measured

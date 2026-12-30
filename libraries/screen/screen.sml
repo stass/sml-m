@@ -59,7 +59,9 @@ structure Screen :> sig
   datatype error = NoAnswer | Bus | Unexpected | RowsOfEight
 
   (* A screen with the chip SSD1306 and a glass of 128 by 64 dots of one color.  A dot is lit
-     where its red, green or blue is 128 or more.  Nothing is sent to it yet. *)
+     where its red, green or blue is 128 or more.  Nothing is sent to it yet.
+     A glass has one such value, since that remembers whether the screen was started: a
+     second one of the same part knows nothing of what the first one did. *)
   val create : I2c.device -> screen
 
   (* Makes the whole glass the text, and starts the screen first where that is needed: lines
@@ -80,7 +82,8 @@ structure Screen :> sig
      command is the pin of the data or command line, and its line of the project file states
      end = "hold".  Nothing on these wires says that a screen is there: without one every
      answer is Ok, but for a show on one that was not started, which is Unexpected.  Print
-     starts such a one each time, and one that start gave only after a failure. *)
+     starts such a one, and later prints find it started.  Nor do the wires say that the
+     screen lost its power: it then stays dark until a start. *)
   type glass =
     {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
   val st7789 : glass * {bus : Spi.device, command : Pin.output} -> screen
@@ -92,7 +95,7 @@ structure Screen :> sig
   (* For a program that handles a failure itself: start, show and clear try once.
      Start sets the screen up, whatever an earlier program left in it, and makes it black.
      One that loses its power within the start and has it back shows random dots instead.
-     What it gives is the screen to go on with. *)
+     What it gives is the screen that it was handed. *)
   val start : screen -> (screen, error) result
 
   (* Shows a picture with its left top corner so many dots from the left and from the top
@@ -557,19 +560,46 @@ end = struct
         "this screen takes a picture only on rows of eight: put its top at row 0, 8, 16 and so on, \
         \and make it 8, 16, 24 dots high and so on; add rows of black"
 
-  (* What each chip does its own way: draw shows a picture, and is Unexpected on a screen that
-     has to be started first; begin starts it. *)
+  (* What is known of a screen from what was sent to it.
+     Unknown: nothing, since nothing started it or something failed behind its start.
+     Lit: it was started, and all that was sent since then has arrived. *)
+  datatype mark = Unknown | Lit
+
+  (* What each chip does its own way: begin sets the screen up and makes it black, and draw
+     shows a picture.  A chip that tells whether it is lit is asked that by both, and draw
+     goes by the mark for one that does not. *)
   datatype screen =
     Screen of
-      { width : int, height : int
-      , draw : int * int * picture -> (unit, error) result
-      , begin : unit -> (screen, error) result }
+      { width : int, height : int, mark : mark ref
+      , draw : mark * int * int * picture -> (unit, error) result
+      , begin : screen -> (unit, error) result }
 
-  fun start (Screen {begin, ...}) = begin ()
   fun width (Screen {width, ...}) = width
   fun height (Screen {height, ...}) = height
-  fun show (Screen {draw, ...}, x, y, picture) = draw (x, y, picture)
-  fun clear (Screen {width, height, draw, ...}) = draw (0, 0, box (width, height, black))
+
+  fun start (screen as Screen {mark, begin, ...}) =
+    let
+      val outcome = begin screen
+    in
+      mark := (case outcome of Ok () => Lit | Err _ => Unknown)
+    ; Result.map (fn () => screen) outcome
+    end
+
+  (* Of a picture that was refused for its place nothing was sent. *)
+  fun failed (Screen {mark, ...}, error) = if error = RowsOfEight then () else mark := Unknown
+
+  (* A picture that arrived says nothing of how the screen is set, so it leaves the mark. *)
+  fun show (screen as Screen {mark, draw, ...}, x, y, picture) =
+    let
+      val outcome = draw (!mark, x, y, picture)
+    in
+      case outcome of
+        Ok () => ()
+      | Err error => failed (screen, error)
+    ; outcome
+    end
+
+  fun clear (screen as Screen {width, height, ...}) = show (screen, 0, 0, box (width, height, black))
 
   (* An exchange of a run is over in less than a thousandth of a second at 400 kHz, and in
      three at 100, so a wait is a turn of the other processes and no more. *)
@@ -714,10 +744,10 @@ end = struct
 
   fun create device =
     let
-      fun draw (x, y, picture) = drawOled (device, x, y, picture)
-      fun begin () = let val* () = startOled device in Ok (create device) end
+      fun draw (_, x, y, picture) = drawOled (device, x, y, picture)
+      fun begin _ = startOled device
     in
-      Screen {width = oledWidth, height = oledHeight, draw = draw, begin = begin}
+      Screen {width = oledWidth, height = oledHeight, mark = ref Unknown, draw = draw, begin = begin}
     end
 
   (* An ST7789 is told by the level of a line whether an exchange is a command, by a low
@@ -822,7 +852,8 @@ end = struct
       val (across, high, firstAlong, firstDown) =
         if isExchanged then (height, width, row, column) else (width, height, column, row)
 
-      fun drawColor (x, y, picture) =
+      fun draw (Unknown, _, _, _) = Err Unexpected
+        | draw (Lit, x, y, picture) =
         let
           val (skipped, columns) = onGlass (x, widthOf picture, across)
           val (skippedRows, rows) = onGlass (y, heightOf picture, high)
@@ -836,7 +867,7 @@ end = struct
       (* A chip that was just woken takes no reset for 120 ms, and one that slept is not
          woken for as long behind it.  The reset puts back every setting but how a dot is
          sent and in which order, and leaves the screen dark and the memory as it was. *)
-      fun set () =
+      fun begin (Screen {width, height, draw, ...}) =
         let
           val () = wait 120
           val* () = tell (devices, 0wx01)
@@ -846,17 +877,12 @@ end = struct
           val* () = tellWith (devices, 0wx3A, Bytes.buildHeap <<0x55:u8>>)
           val* () = tellWith (devices, 0wx36, Bytes.buildHeap <<(if blueFirst then U8.orb (order, 0wx08) else order):u8>>)
           val* () = tell (devices, if inverted then 0wx21 else 0wx20)
-          val* () = drawColor (0, 0, box (across, high, black))
+          val* () = draw (Lit, 0, 0, box (width, height, black))
         in
           tell (devices, 0wx29)
         end
-
-      (* The chip does not say whether it is lit, so a screen that was not started has a draw
-         of its own, which says that. *)
-      fun screen draw =
-        Screen {width = across, height = high, draw = draw, begin = fn () => let val* () = set () in Ok (screen drawColor) end}
     in
-      screen (fn _ => Err Unexpected)
+      Screen {width = across, height = high, mark = ref Unknown, draw = draw, begin = begin}
     end
 
   val printed = medium
@@ -885,14 +911,14 @@ end = struct
       asHigh (left (width, above (lines (0, height div down))), height)
     end
 
-  fun print (Screen {width, height, draw, begin}, words) =
+  fun print (screen as Screen {width, height, ...}, words) =
     let
       val whole = page (width, height, words)
       (* The next attempt, with a start before it or without. *)
       fun until (starts, isSaid) =
         case
-          if starts then let val* Screen {draw, ...} = begin () in draw (0, 0, whole) end
-          else draw (0, 0, whole)
+          let val* screen = if starts then start screen else Ok screen
+          in show (screen, 0, 0, whole) end
         of
           Ok () => ()
         | Err error =>

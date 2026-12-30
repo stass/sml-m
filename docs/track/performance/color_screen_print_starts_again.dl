@@ -17,4 +17,5 @@ item(id: :color_screen_print_starts_again, title: "Each print on a color screen 
     starts it each time. Nothing on SPI says that the power was lost, so with the mark that screen
     stays dark until Screen.start or a restart of the program.
   """).
+  closed(as: :done, note: "A screen's value keeps one word, whether it was started (design 44, The mark), and print starts a color screen only where that says nothing is known: the first print, and one behind a failure. The kit screen's Hello! is 9,148 bytes of image, 32 more, and the T-Deck's 10,592, 12 more. The word is folded into the value, 4 bytes, or is an object of 8 where refs are kept apart. The least heap in which each of the two programs runs is 8 and 48 bytes smaller. A color screen that lost its power stays dark until a start, as docs/language/screens.md says. print keeps no text and sends its whole page. Nobody has looked at the board: color_screen_print_twice_on_a_tdeck.").
 }

@@ -29,7 +29,8 @@ has ended.
 - The project file has a line for the same name, `oled`. It says where the screen is wired: to the two pins
   for `I2C`, at the address `0x3C`. The address is the number by which the board calls this one part. The
   `0x` only marks a way to write numbers. In the program such a device is an `I2c.device`.
-- `Screen.create oled` makes a screen of that device.
+- `Screen.create oled` makes a screen of that device. Write it once for each screen and use the name
+  everywhere: it remembers what your program did to the screen, and a second one would not know that.
 - `let val screen = ... in ... end` gives it the name `screen`, for the lines between `in` and `end`.
 - `Screen.print` makes the whole screen the text: four lines of 16 characters. What was there before is
   gone.
@@ -508,9 +509,9 @@ fun main {bus : Spi.device, command : Pin.output, light : Pin.output} =
 
 The field is as wide as the screen, so its blue goes from side to side and wipes a longer number.
 
-**Use `show` for what changes.** On a color screen made by `Screen.st7789`, each `Screen.print` sets
-the screen up again, makes it black and then draws, so the screen flashes. `Screen.start` sets it up
-once and gives a screen that `print` and `show` draw on directly.
+**`print` or `show`.** The first `Screen.print` sets the screen up and makes it black. Each later one
+only draws, but it draws the whole screen, which takes a good part of a second. For what changes often,
+start the screen once with `Screen.start` and show the part that changes, as above.
 
 **What is different from the small screen.**
 
@@ -519,6 +520,8 @@ once and gives a screen that `print` and `show` draw on directly.
   (`small`), 15 of 40 (`medium`), 7 of 20 (`large`) and 3 of 10 (`digits`).
 - The screen does not tell the board that it is there. Where it stays black, the program gets no
   error.
+- It does not tell the board that it lost its power either. If only the screen's power went away and came
+  back, the screen stays dark, also for `Screen.print`. Run the program again, or call `Screen.start`.
 
 **Another glass.** A screen of another maker may need other numbers in the place of `Screen.tdeck`:
 [the T-Deck page](../t-deck.md#5-draw-on-the-screen) shows them.
