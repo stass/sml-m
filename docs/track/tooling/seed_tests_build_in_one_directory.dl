@@ -1,0 +1,13 @@
+item(id: :seed_tests_build_in_one_directory, title: "The nRF54L15's stack seeds fail when their tests run at once", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    Each nrf54l15_seed_stack_* test builds its firmware with cmake --build in the build directory
+    that all of them share, and each builds the archive smlm_nrf54l15_seed_unrecorded too. With
+    CTEST_PARALLEL_LEVEL=12 two builds wrote it at once: llvm-ranlib did not find it in one test,
+    and a link failed in another, so nrf54l15_seed_stack_recursion and
+    nrf54l15_seed_stack_code_in_data failed (check-nrf54l15 on FreeBSD, 30 December 2026, at
+    0825e14e0). One test at a time they pass. The tests of the other ports that build within a
+    test have the same shape. Give all such tests one RESOURCE_LOCK, so that they take turns while
+    the others run beside them.
+    """).
+}
