@@ -56,9 +56,11 @@ SECTIONS
 	/*
 	 * The interpreter's loop and its table, of a runtime that has them in
 	 * sections of their own, in data memory, so that they run from where
-	 * startup copied them.
+	 * startup copied them.  The first of the sections that startup copies has
+	 * the largest alignment of them, 8, so that each lies as far from it in the
+	 * load image, which goes on wherever the code ended, as in data memory.
 	 */
-	.loop : ALIGN(4) {
+	.loop : ALIGN(8) {
 		*(.smlm_loop)
 		. = ALIGN(4);
 	} > DTCM AT > ITCM
