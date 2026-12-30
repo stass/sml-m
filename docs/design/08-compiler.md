@@ -762,7 +762,9 @@ Emission moves neighboring fields together. Where field loads, or field stores, 
 
 Before the runs are formed, a field load, the addition of a constant to its value and the store of the sum to the same field, side by side and all in one slot, become the one step that adds to a field ([section 9](09-virtual-machine.md)), where the constant fits its byte and the load does not overwrite the reference. One slot is what makes this a choice of emission alone: the sum stands there after the step as after the three, so no liveness is asked. The step has the source place of the addition, which is where its overflow is reported. It goes first, since a run would take the load or the store away. Its off switch keeps the three.
 
-Last, each two moves side by side, from the first of a run on, become one step ([section 9](09-virtual-machine.md), "Two moves in one step"). It makes them in the order in which they were written, so nothing is asked of their slots, and the fuel stays the same. Its off switch keeps a step for each move.
+Then each two moves side by side, from the first of a run on, become one step ([section 9](09-virtual-machine.md), "Two moves in one step"). It makes them in the order in which they were written, so nothing is asked of their slots, and the fuel stays the same. Its off switch keeps a step for each move.
+
+Last, the addition of a constant of one byte and the test of its sum against a slot become one step that also branches ([section 9](09-virtual-machine.md), "A sum and its test in one step"), where the test is the next instruction and nothing else comes to it. Where something does, or where the addition jumps to the test, the step takes the addition's place and the test stays where it is. The step keeps the place of the addition, the only one of the two that faults. A copy of a test may stand further from the branch's target than the test does and is longer than the addition, so a function that one branch might not cross afterwards keeps its steps: the pass refuses no program that compiles without it. Its off switch keeps the two apart.
 
 ## SSA and slots
 
