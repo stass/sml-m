@@ -32,6 +32,7 @@
  * its progress the bytes that an app can have.
  */
 
+#include "chance.h"
 #include "drivers.h"
 #include "image_kinds.h"
 #include "pin_level.h"
@@ -123,7 +124,8 @@ engine_of(const smlm_arena_t *arena, const smlm_config_t *config)
 	smlm_engine_t *engine;
 
 	/* The firmware's own fault: the board goes to its loader. */
-	if (smlm_rp2_init_in(&engine, arena, config) != SMLM_OK)
+	if (smlm_rp2_init_in(&engine, arena, config, smlm_rp2_chance()) !=
+	    SMLM_OK)
 		smlm_rp2_force_reset();
 	return (engine);
 }

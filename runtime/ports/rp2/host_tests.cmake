@@ -4,7 +4,7 @@
 # bound on the USB host's control requests (control.h), whose seeds drop a
 # bound; the counts of a PWM wave (pwm_wave.h), whose seed makes a high time one
 # count longer; what a start copies of the drivers' row (copy_row.c); which Pico the
-# firmware runs on (which_pico.c); the refusal of a
+# firmware runs on (which_pico.c); the start of chance (chance.c); the refusal of a
 # board's file that names another chip than the build's; what a PWM output keeps
 # (pwm.c); the input pins' interrupts (input.c); and the I2C bus (i2c.c).
 # Each seed's test must fail.
@@ -62,6 +62,31 @@ foreach(variant IN ITEMS plain SEED_NO_PULL_UP SEED_POWER_NOT_TAKEN)
 	if(NOT variant STREQUAL plain)
 		target_compile_definitions(${name} PRIVATE SMLM_RP2_${variant})
 		set_tests_properties(${name} PROPERTIES WILL_FAIL ON)
+	endif()
+endforeach()
+
+# The start of chance (chance.c) over a source that the test plays.  Its seeds wait for
+# the source without a bound, and take the stated start though the source answered.
+foreach(seed_case IN ITEMS "" "SEED_CHANCE_UNBOUNDED|a wait past the limit"
+    "SEED_CHANCE_UNHEARD|the source answered and was not heard")
+	string(REPLACE "|" ";" seed_case "${seed_case}")
+	list(POP_FRONT seed_case seed)
+	set(name rp2_chance)
+	if(seed)
+		string(TOLOWER "rp2_chance_${seed}" name)
+	endif()
+	add_executable(${name} ${CMAKE_CURRENT_LIST_DIR}/test_chance.c
+	    ${CMAKE_CURRENT_LIST_DIR}/chance.c)
+	target_compile_options(${name} PRIVATE
+	    -include ${CMAKE_CURRENT_LIST_DIR}/chance_model.h)
+	target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}
+	    ${CMAKE_CURRENT_LIST_DIR}/rp2040)
+	target_link_libraries(${name} PRIVATE smlmicro smlm_run_lines)
+	add_test(NAME ${name} COMMAND ${name})
+	if(seed)
+		target_compile_definitions(${name} PRIVATE SMLM_RP2_${seed})
+		set_tests_properties(${name} PROPERTIES
+		    PASS_REGULAR_EXPRESSION "${seed_case}")
 	endif()
 endforeach()
 

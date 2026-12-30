@@ -62,8 +62,8 @@
 /*
  * What phase 3 takes into reset and out again: the timer; the user GPIOs and
  * their pads; the PWM block and the converter, which run nothing then; the
- * DMA; and the programmable I/O blocks, of the color LEDs' generators, of a panel
- * and of timed pulses.  A firmware of a board with a panel holds the panel dark from its
+ * DMA; the programmable I/O blocks, of the color LEDs' generators, of a panel
+ * and of timed pulses; and the random number generator.  A firmware of a board with a panel holds the panel dark from its
  * first phase on, and leaves the pads and their bank as they are.
  */
 #ifndef SMLM_RP2350_PANEL
@@ -76,7 +76,7 @@
 	RESETS_RESET_DMA_BITS | RESETS_RESET_PIO0_BITS |		\
 	RESETS_RESET_PIO1_BITS | RESETS_RESET_PIO2_BITS |		\
 	RESETS_RESET_PWM_BITS |						\
-	RESETS_RESET_ADC_BITS | PAD_BLOCKS)
+	RESETS_RESET_ADC_BITS | RESETS_RESET_TRNG_BITS | PAD_BLOCKS)
 
 /*
  * The lines' entries of the vector table, from line 0 on, with other for each

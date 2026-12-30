@@ -216,7 +216,7 @@ set_source_files_properties(console.c color_led.c input.c
 # the drivers and the board's table that the engine takes, and the seeds.
 foreach(variant IN ITEMS engine ${SMLM_CHIP_ENGINE_SEEDS})
 	add_library(smlm_rp2_${variant} STATIC clock.c idle.c
-	    copy_row.c drivers.c
+	    chance.c copy_row.c drivers.c
 	    ${SMLM_CORE_SOURCES} pin.c input.c ${smlm_rp2_waiting}
 	    ${SMLM_CHIP_DRIVERS}
 	    ${PROJECT_SOURCE_DIR}/ports/pins/pin_driver.c

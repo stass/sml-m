@@ -43,6 +43,7 @@
 #include "hardware/structs/pwm.h"
 #include "hardware/sync.h"
 
+#include "chance.h"
 #include "chip_registers.h"
 #include "core.h"
 #include "rp2.h"
@@ -245,12 +246,13 @@ attach(smlm_engine_t **out, const smlm_arena_t arenas[], size_t count,
 
 smlm_err
 smlm_rp2_init_in(smlm_engine_t **out, const smlm_arena_t *arena,
-    const smlm_config_t *cfg)
+    const smlm_config_t *cfg, uint32_t chance)
 {
-	static const smlm_port_t port = {
+	const smlm_port_t port = {
 		.now = port_now,
 		.alarm = port_alarm,
 		.tick_hz = SMLM_RP2_TICK_HZ,
+		.chance = chance,
 	};
 
 	return (attach(out, arena, 1, cfg, &port, true));
@@ -261,7 +263,8 @@ smlm_rp2_init(smlm_engine_t **out, const smlm_config_t *cfg)
 {
 	const smlm_arena_t arena = smlm_rp2_arena();
 
-	return (smlm_rp2_init_in(out, &arena, cfg));
+	return (smlm_rp2_init_in(out, &arena, cfg,
+	    SMLM_RP2_CHANCE_STATED));
 }
 
 smlm_err

@@ -128,8 +128,10 @@ void	smlm_rp2_progress(uint32_t mark);
  * stack, code and data leave.  init makes an engine of this configuration on
  * a quiet machine and refuses with SMLM_ERR_PORT when an alarm or a line
  * other than the console's is on, or an engine has not been given up;
- * init_in does so in an arena that the start chose (drivers.h), and
- * init_scripted in the caller's arenas and on its port, with the board's alarm off.
+ * init_in does so in an arena that the start chose (drivers.h) and from the start of
+ * chance that it is given, where init has the stated one (chance.h), so that a test
+ * draws alike at each start; and init_scripted in the caller's arenas and on its port,
+ * with the board's alarm off.
  *
  * quiesce turns off every alarm and every line but the console's and those of the
  * color LEDs' generators, of the two buses, of the recorder and of the UARTs, ends what a
@@ -148,7 +150,7 @@ void	smlm_rp2_progress(uint32_t mark);
 #define SMLM_RP2_TICK_HZ	1000000u
 smlm_err	smlm_rp2_init(smlm_engine_t **out, const smlm_config_t *cfg);
 smlm_err	smlm_rp2_init_in(smlm_engine_t **out, const smlm_arena_t *arena,
-	    const smlm_config_t *cfg);
+	    const smlm_config_t *cfg, uint32_t chance);
 smlm_err	smlm_rp2_init_scripted(smlm_engine_t **out,
 	    const smlm_arena_t arenas[], size_t count, const smlm_config_t *cfg,
 	    const smlm_port_t *port);
