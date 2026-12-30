@@ -69,7 +69,7 @@ fun shows (devices, isThere) =
       isThere andalso x >= 9 andalso x < 22 andalso y >= 6 andalso y < 17 andalso isWhite (x - 9, y - 6)))
     [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19]
 
-fun started devices = case Screen.start (Screen.st7789 (glass, devices)) of Ok screen => screen | Err _ => General.unreachable ()
+fun started devices = case Screen.start (Screen.createColor (glass, devices)) of Ok screen => screen | Err _ => General.unreachable ()
 fun draw screen = Screen.show (screen, 9, 6, dots)
 fun failed outcome = holds (case outcome of Err Screen.Bus => true | _ => false)
 
@@ -107,7 +107,7 @@ fun main (devices as {bus, command} : devices, _) =
 
     (* A start is its settings in seven exchanges, a window in five, five of black dots and
        the word to light the screen; and a show is a window and here two exchanges of dots. *)
-    val () = List.app (fn count => (fated (devices, count, 0w3); failed (Result.map ignore (Screen.start (Screen.st7789 (glass, devices)))); comesBack ()))
+    val () = List.app (fn count => (fated (devices, count, 0w3); failed (Result.map ignore (Screen.start (Screen.createColor (glass, devices)))); comesBack ()))
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17]
     val () = List.app (fn count => let val screen = started devices in fated (devices, count, 0w3); failed (draw screen); comesBack () end)
       [0, 1, 2, 3, 4, 5, 6]
@@ -121,7 +121,7 @@ fun main (devices as {bus, command} : devices, _) =
 
     (* A start that ends before its last word leaves the screen dark. *)
     val () = fated (devices, 17, 0w3)
-    val () = failed (Result.map ignore (Screen.start (Screen.st7789 (glass, devices))))
+    val () = failed (Result.map ignore (Screen.start (Screen.createColor (glass, devices))))
     val () = sees (devices, 88, false, fn _ => false)
 
     (* A screen whose power came back is dark, and nothing on its wires says so. *)

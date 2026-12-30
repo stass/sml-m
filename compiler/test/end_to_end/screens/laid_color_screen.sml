@@ -51,7 +51,7 @@ fun lay (screen, (left, top, width, height), things) = Screen.lay (screen, left,
 
 fun main (devices : devices) =
   let
-    val screen = Screen.st7789 (glass, devices)
+    val screen = Screen.createColor (glass, devices)
     val () = answers (lay (screen, whole, []), Screen.Unexpected)
     val screen = case Screen.start screen of Ok screen => screen | Err _ => General.unreachable ()
 

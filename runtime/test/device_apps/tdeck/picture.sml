@@ -37,7 +37,7 @@ fun shown (_, []) = Ok ()
 fun forever () = ( Process.sleep (Time.fromSeconds 3600); forever () )
 
 fun main ({bus : Spi.device, command : Pin.output, light : Pin.output}, _) =
-  case Screen.start (Screen.st7789 (Screen.tdeck, {bus = bus, command = command})) of
+  case Screen.start (Screen.createColor (Screen.tdeck, {bus = bus, command = command})) of
     Err error => Log.line (Screen.explain error)
   | Ok screen =>
       case shown (screen, List.append (corners (Screen.width screen, Screen.height screen), lines)) of

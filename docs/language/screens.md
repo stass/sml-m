@@ -466,14 +466,14 @@ This program writes a word:
 fun wait () = ( Process.sleep (Time.fromSeconds 3600); wait () )
 
 fun main {bus : Spi.device, command : Pin.output, light : Pin.output} =
-  let val screen = Screen.st7789 (Screen.tdeck, {bus = bus, command = command}) in
+  let val screen = Screen.createColor (Screen.tdeck, {bus = bus, command = command}) in
     ( Screen.print (screen, "Hello!")
     ; Pin.set (light, true)
     ; wait () )
   end
 ```
 
-`Screen.st7789` makes a screen of the two devices. Its first part, `Screen.tdeck`, says what glass
+`Screen.createColor` makes a screen of the two devices. Its first part, `Screen.tdeck`, says what glass
 it is. `print` draws white letters on black, as on the small screen. The glass holds 15 lines of 40
 characters. `wait` keeps the program running, since the light goes off when the program ends.
 
@@ -499,7 +499,7 @@ fun count (screen, n) =
   end
 
 fun main {bus : Spi.device, command : Pin.output, light : Pin.output} =
-  case Screen.start (Screen.st7789 (Screen.tdeck, {bus = bus, command = command})) of
+  case Screen.start (Screen.createColor (Screen.tdeck, {bus = bus, command = command})) of
     Err error => Log.line (Screen.explain error)
   | Ok screen =>
       case Screen.show (screen, 0, 0, Screen.box (320, 10, red)) of

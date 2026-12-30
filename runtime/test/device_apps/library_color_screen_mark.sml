@@ -54,7 +54,7 @@ fun knows (screen, isStarted) =
 fun main (devices : devices) =
   let
     val () = cutPower devices
-    val screen = Screen.st7789 (glass, devices)
+    val screen = Screen.createColor (glass, devices)
     val () = knows (screen, false)
     (* Nothing is sent of a show or a clear on it, or it would meet the failure that is for
        the start. *)
@@ -115,7 +115,7 @@ fun main (devices : devices) =
     val () = showsLetter (devices, true)
 
     (* Another value for the glass knows nothing of the first one. *)
-    val other = Screen.st7789 (glass, devices)
+    val other = Screen.createColor (glass, devices)
   in
     knows (other, false); knows (screen, true)
   end

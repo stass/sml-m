@@ -72,11 +72,11 @@ structure Screen :> sig
      tries again each second until the text is there: nothing behind it runs before. *)
   val print : screen * string -> unit
 
-  (* The chip ST7789 with a glass of 65,536 colors.  A chip's memory has 240 columns and 320
-     rows, and this says where the glass lies in it: how many columns and rows it has, and
-     how many are left of it and above it.  A turn is how many quarters of a circle the
-     picture is turned clockwise on the glass, from 0 to 3, and Screen.width and
-     Screen.height are those of the turned picture.  A glass that is inverted shows its
+  (* A screen with the chip ST7789 and a glass of 65,536 colors.  The chip's memory has 240
+     columns and 320 rows, and this says where the glass lies in it: how many columns and
+     rows it has, and how many are left of it and above it.  A turn is how many quarters of
+     a circle the picture is turned clockwise on the glass, from 0 to 3, and Screen.width
+     and Screen.height are those of the turned picture.  A glass that is inverted shows its
      colors wrong until the chip inverts them, and one with blueFirst has red and blue
      exchanged.
      command is the pin of the data or command line, and its line of the project file states
@@ -86,7 +86,7 @@ structure Screen :> sig
      screen lost its power: it then stays dark until a start. *)
   type glass =
     {width : int, height : int, left : int, top : int, turn : int, inverted : bool, blueFirst : bool}
-  val st7789 : glass * {bus : Spi.device, command : Pin.output} -> screen
+  val createColor : glass * {bus : Spi.device, command : Pin.output} -> screen
 
   (* The glass of the LilyGO T-Deck, which is 320 dots wide and 240 high as it is held.  Its
      light is a pin of its own, and the screen is dark until a program sets that high. *)
@@ -981,7 +981,7 @@ end = struct
   val chipWidth = 240
   val chipHeight = 320
 
-  fun st7789 ({width, height, left, top, turn, inverted, blueFirst} : glass, devices) =
+  fun createColor ({width, height, left, top, turn, inverted, blueFirst} : glass, devices) =
     let
       fun fits (place, length, all) = place >= 0 andalso length > 0 andalso length <= all andalso place <= all - length
       val () =

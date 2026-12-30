@@ -8,7 +8,7 @@
 - **After an error of the bus or the chip the screen is started again**, as every part of section 37 is ("The holder's duty").
 - **Nothing is native, and the library adds no byte to a firmware.** It is written in the language over `I2c`, `Spi` and `Pin`. The dearest leg that was measured, bytes from an array into a lent room, does not exist: every byte comes from an immutable value by the builder's own copy.
 - **Between two exchanges of a run the library sleeps for no length**, where section 37's libraries sleep a thousandth of a second: measured, and the one case with its own length ("Showing").
-- **A screen is made of the devices that the program holds**, by `Screen.create` for an SSD1306 and `Screen.st7789` for a color glass, which is a record of data; and it is one type, before its start and after it (section 45).
+- **A screen is made of the devices that the program holds**, by `Screen.create` for an SSD1306 and `Screen.createColor` for a color glass, which is a record of data; and it is one type, before its start and after it (section 45).
 - **Four fonts of fixed cells come with it**, from Spleen under the BSD-2-Clause license: `small`, `medium`, `large` and `digits`. A font that no entry reaches costs no byte.
 - **One process holds the screen**, as it holds any device, and another process sends it a message of the program's own type. The library has no process, no entry and no mailbox.
 - **`oled` goes, and `screen` is what a program names.** Its four lines of text are `Screen.text` in the font `medium`. `Grid` and `Strip` stay the libraries of their parts, and section 46 makes the micro:bit's LEDs and a panel screens as well.
@@ -215,7 +215,7 @@ A text is UTF-8, as every `string` is (section 4): one cell for each character, 
 | Screen | Is handed | Notes |
 |---|---|---|
 | `Screen.create : I2c.device -> screen` | The part's line, with `speed = 400000` where every part of the bus bears it (section 13) | 128 by 64 dots |
-| `Screen.st7789 : glass * {bus : Spi.device, command : Pin.output} -> screen` | The part's line with its select, `rate` and `mode`; the data or command line as an output with `end = "hold"` | A `glass` is plain data: how many of the chip's 240 columns and 320 rows it has and how many lie before it, how many quarters the picture is turned clockwise on it, whether its colors are inverted and whether red and blue are exchanged. The size and the place are those of the chip's memory, so another turn changes one number and `Screen.width` and `Screen.height` follow. The first value is `Screen.tdeck`: 240 columns and 320 rows from the memory's first on, a quarter turn, colors inverted, red first (section 41) |
+| `Screen.createColor : glass * {bus : Spi.device, command : Pin.output} -> screen` | The part's line with its select, `rate` and `mode`; the data or command line as an output with `end = "hold"` | A `glass` is plain data: how many of the chip's 240 columns and 320 rows it has and how many lie before it, how many quarters the picture is turned clockwise on it, whether its colors are inverted and whether red and blue are exchanged. The size and the place are those of the chip's memory, so another turn changes one number and `Screen.width` and `Screen.height` follow. The first value is `Screen.tdeck`: 240 columns and 320 rows from the memory's first on, a quarter turn, colors inverted, red first (section 41) |
 
 **A chip has a function, and the next chip shows what differs.** Panels of one chip differ in their glass, which is why a glass is data. Chips do not differ in bytes alone: an SH1106 has no window and wants its row of bytes named anew at each one, so it is no SSD1306 with other settings. What two chips of a family share is decided with the second one on a board. A screen carries the function that draws for it, so a program that names one chip has no code of the other (section 37, "Unused code is never emitted").
 
@@ -245,7 +245,7 @@ light = { at = "BACKLIGHT", end = "low" }
 
 ```sml
 fun main {knob : Analog.input, lcd : Spi.device, command : Pin.output, light : Pin.output} =
-  case Screen.start (Screen.st7789 (Screen.tdeck, {bus = lcd, command = command})) of
+  case Screen.start (Screen.createColor (Screen.tdeck, {bus = lcd, command = command})) of
     Ok screen => (Pin.set (light, true); run (screen, knob))
   | Err error => Log.line (Screen.explain error)
 ```
@@ -453,7 +453,7 @@ A Pico leaves a program 166,736 to 171,800 bytes and a micro:bit 87,384 to 112,9
 ## Stages
 
 - **The first version** is what the owner's small screen needs: the pictures of "Pictures", the four fonts, `Screen.create`, `print`, `start`, `show`, `clear`, `explain`, and the examples and page that `oled`'s were. It replaces `oled`.
-- **The second** is color: `Screen.st7789`, a `glass`, `Screen.colors`, the T-Deck's three entries (section 41) and its page.
+- **The second** is color: `Screen.createColor`, a `glass`, `Screen.colors`, the T-Deck's three entries (section 41) and its page.
 - **Next, each when a program asks**: `Screen.center`; a `show` in steps for a program's own receive loop and its watch; more chips, each after a board (SH1106, 128 by 32, ILI9341, GC9A01, ST7735); `Screen.font` and a converter that writes a font or a picture from a file as a library of the project, which names `screen` in its own file, with the converter's home and formats decided then; a picture of dots made by a function of the place, for a line, a circle or a curve; pictures of a few colors; characters of their own widths, as long as their boxes do not overlap.
 - **Never in this library**: a copy of a color screen's glass in memory; things that stay on the screen and are changed in place; colors that mix, and an order of drawing that a person sees; widgets and layout; fonts of outlines or of gray; decoding a compressed picture on a board; a moving whole picture on a color screen. Electronic paper, whose glass takes two seconds, and touch are parts of their own.
 

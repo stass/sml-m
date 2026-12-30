@@ -107,7 +107,7 @@ val greatest = 2147483647
 val far = Screen.beside [Screen.box (greatest - 32, 8, black), small]
 
 fun started (glass, devices) =
-  case Screen.start (Screen.st7789 (glass, devices)) of Ok screen => screen | Err _ => General.unreachable ()
+  case Screen.start (Screen.createColor (glass, devices)) of Ok screen => screen | Err _ => General.unreachable ()
 
 (* Starts a glass, and shows each sight over its color.  Each row of the glass is looked at,
    and one on either side. *)

@@ -82,7 +82,7 @@ fun main {left : I2c.device, right : I2c.device, bus : Spi.device, command : Pin
     val two = Screen.create right
     (* A color screen that was not started is started by each print, and says of a show that
        it is not lit. *)
-    val color = Screen.st7789 (glass, devices)
+    val color = Screen.createColor (glass, devices)
     val () = holds (case Screen.clear color of Err Screen.Unexpected => true | _ => false)
     val () = show (color, "first")
     val () = readsColor (devices, color, "first")

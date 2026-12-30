@@ -1015,7 +1015,7 @@ let on_a_color_glass call times =
     \      ( case %s of Ok () => () | Err _ => General.unreachable ()\n\
     \      ; go (screen, picture, long, left - 1) )\n\
      fun main {lcd : Spi.device, command : Pin.output} =\n\
-    \  case Screen.start (Screen.st7789 (glass, {bus = lcd, command = command})) of\n\
+    \  case Screen.start (Screen.createColor (glass, {bus = lcd, command = command})) of\n\
     \    Err _ => General.unreachable ()\n\
     \  | Ok screen =>\n\
     \      let\n\
@@ -1072,7 +1072,7 @@ let of_one_part = "{part : I2c.device}"
 let of_two_lines = "{lcd : Spi.device, command : Pin.output}"
 
 let of_a_small_glass =
-  "Screen.st7789 ({width = 8, height = 8, left = 0, top = 0, turn = 0, inverted = true, blueFirst = false}, \
+  "Screen.createColor ({width = 8, height = 8, left = 0, top = 0, turn = 0, inverted = true, blueFirst = false}, \
    {bus = lcd, command = command})"
 
 (* The objects and the bytes that one takes: the cell, the screen, and what its chip

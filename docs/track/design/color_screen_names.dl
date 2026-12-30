@@ -24,5 +24,5 @@ item(id: :color_screen_names, title: "The word that makes a color screen waits f
        in typing, signatures and diagnostics, for this one use.
     Recommended: A.
   """).
-  asks(question: "One word cannot make both kinds of screen. May a color screen be made by Screen.createColor (Screen.tdeck, {bus = bus, command = command}), with Screen.create oled as it is? Recommended: yes.").
+  closed(as: :done, note: "Settled on 29 December 2026: A, Screen.createColor with the same argument, and Screen.create oled as it is. Screen.st7789 is gone, and a program that writes it gets the message for a name that nothing has.").
 }
