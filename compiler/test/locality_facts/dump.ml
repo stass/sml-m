@@ -60,7 +60,7 @@ let facts ~path text =
   let* closed =
     Result.map_error
       (fun e -> (`Refused, Type_error.describe e))
-      (Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] parsed)
+      (Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] ~sounds:[] parsed)
   in
   let* checked =
     Result.map_error

@@ -37,7 +37,7 @@ let program ?(limit = 64) ?(settled = []) ?(shows = []) ?(devices = []) ?(parts 
     | _ :: _ -> App_fixture.devices (List.mapi (fun n field -> (field, entry n field)) devices)
   in
   { name; text; settled; shows;
-    manifest = { max_message_bytes = limit; classes; devices; bluetooth = App_fixture.no_bluetooth; libraries = App_fixture.no_libraries; app = App_fixture.no_table } }
+    manifest = { max_message_bytes = limit; classes; devices; bluetooth = App_fixture.no_bluetooth; sounds = App_fixture.no_sounds; libraries = App_fixture.no_libraries; app = App_fixture.no_table } }
 
 (* ---- Messages of one type, there and back ---- *)
 

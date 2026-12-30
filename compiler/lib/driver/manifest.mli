@@ -50,7 +50,8 @@
     Every other table and key is refused by its name, so nothing a manifest
     asks for is dropped in silence: the refusal tells a key of the format that
     nothing here acts on from one that no manifest has.  The list [libraries]
-    stands above every table ({!Library_names}). *)
+    stands above every table ({!Library_names}), and the table [sounds] names
+    files ({!Sound_table}). *)
 
 type process_class = {
   name : string;
@@ -80,6 +81,7 @@ type t = {
   classes : process_class list;  (** in the order the manifest lists them *)
   devices : Device_table.t;
   bluetooth : Bluetooth_lines.t;
+  sounds : Sound_table.t;  (** whose files the caller reads ([Sound_table.converted]) *)
   app : Toml_table.t;  (** the [app] table *)
 }
 

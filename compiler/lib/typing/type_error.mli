@@ -183,6 +183,11 @@ type problem =
     }
   | Services_declared
       (** a structure of the program that would hide the app's services *)
+  | Sounds_declared
+      (** a structure of the program that would hide the sounds of the project file *)
+  | Sounds_of_a_library of { library : string }
+      (** a library that the program names and that gives the structure of the sounds *)
+  | Sounds_of_a_kind  (** a kind of device whose structure has that name *)
   | Type_arity of { takes : int; given : int }
       (** a type name applied to another number of arguments than its
           parameters *)
@@ -209,6 +214,8 @@ type problem =
           declares [main], as a program does *)
   | Library_structure_taken of { library : string; structure : string }
       (** a library whose structure every program has without it *)
+  | Library_without_recordings
+      (** a library of sounds with no type that a file's bytes can become *)
   | Duplicate_signature_name
       (** a signature name bound twice in one declaration *)
   | Duplicate_specification

@@ -270,8 +270,8 @@
 (library
  (name app_testing)
  (wrapped false)
- (modules app_fixture off_switches)
- (libraries syntax typing basis eval driver shipped_libraries))
+ (modules app_fixture off_switches sound_project)
+ (libraries syntax typing basis eval driver shipped_libraries wav_files))
 
 ; The tables of time and tokens and the steps of a mailbox that the
 ; specification of a mailbox gives; test_mailbox replays them.
@@ -952,14 +952,14 @@
  (name test_sound)
  (modules test_sound)
  (deps sound_cases.txt)
- (libraries wav_files sound kind driver tables alcotest)
+ (libraries wav_files app_testing sound kind driver tables alcotest)
  (action
   (run %{test} sound_cases.txt)))
 
 (test
  (name fuzz_sound)
  (modules fuzz_sound)
- (libraries wav_files sound kind driver alcotest qcheck-core qcheck-alcotest))
+ (libraries wav_files app_testing sound kind driver alcotest qcheck-core qcheck-alcotest))
 
 ; The example of a part on an SPI bus, whose project file is read as it stands.
 (test
@@ -970,6 +970,11 @@
  (libraries tables syntax typing code driver alcotest qcheck-core qcheck-alcotest))
 
 ; The libraries that a project file names.
+
+(test
+ (name test_sounds)
+ (modules test_sounds)
+ (libraries core driver cli tables app_testing alcotest))
 
 (test
  (name test_libraries)

@@ -200,6 +200,7 @@ let literal_value cx : Typed_tree.literal -> literal = function
   | String_value text -> Text text
   | Float_value _ ->
       Internal_error.at cx.span "a float literal pattern after typing"
+  | Bytes_value _ -> Internal_error.at cx.span "a pattern of a file's bytes"
 
 let literal_type cx ty =
   match Types.view ty with

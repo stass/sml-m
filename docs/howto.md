@@ -17,7 +17,11 @@ M0 in progress (repo + skeletons). Today:
   second), `Mu_law` (-> bytes); whole numbers alone. `Sound_table` (`lib/driver`) = `[sounds]` over
   them: `of_top` judges names + paths, `converted` reads through a `Libraries.reader`; bounds
   `Wav.max_bytes`, `most_samples`, `Slot.greatest_capacity` (generated from `spec/slot`, `slot_bound`).
-  `Manifest` refuses the table as one nothing acts on (`idle_tables`). Tests `test/test_sound.ml` against
+  `Recorded_sounds` (`lib/typing`) = the structure `Sounds`: typed definitions, each the case `Recording of bytes`
+  behind the signature of library `sound` around a `Bytes_value`; `Driver.app ~sounds`, `Driver.sounds` (in the
+  image or not), printed by `Cli`. No shipped `sound` = table refused. Tests over a stand-in library + files as
+  a list = `test/sound_project.ml`: `test_sounds.ml` (image, refusals, command), `sounds_are_read_in_place` in
+  `app_differential.ml` (evaluator, heap w/o room for a copy). Tests of the reader `test/test_sound.ml` against
   the second converter `test/sound_reference/convert.rb` (with a FILE: that file's bytes),
   `test/fuzz_sound.ml` (corpus + hand-made files = `test/wav_files.ml`; long: `QCHECK_LONG=1`).
 * `spec/budget/library.dl`: the key `libraries`, name form, bound -> generated

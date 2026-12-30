@@ -16,7 +16,7 @@ let two = [ class_ "sensor" "sense"; class_ "log" "Log.run" ]
 
 let build classes text =
   match
-    Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest:{ max_message_bytes = 64; classes; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; libraries = App_fixture.no_libraries; app = App_fixture.no_table } ~path:"p.sml" text
+    Driver.app Driver.chosen ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest:{ max_message_bytes = 64; classes; devices = App_fixture.no_devices; bluetooth = App_fixture.no_bluetooth; sounds = App_fixture.no_sounds; libraries = App_fixture.no_libraries; app = App_fixture.no_table } ~path:"p.sml" text
   with
   | Ok built -> Ok built
   | Error (Refused refused) -> Error (Driver.texts refused)

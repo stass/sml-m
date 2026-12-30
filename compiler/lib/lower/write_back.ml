@@ -455,6 +455,7 @@ let is_short (literal : Typed_tree.literal) =
   match literal with
   | String_value text -> Source_text.length text <= longest_matched_literal
   | Integer_value _ | Float_value _ | Char_value _ -> true
+  | Bytes_value _ -> false
 
 (* The comparison [node] of [subject] with a text written as [literal], as
    the match that it is: [equal] on the literal, its negation on any other.

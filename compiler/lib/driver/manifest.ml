@@ -26,6 +26,7 @@ type t = {
   classes : process_class list;
   devices : Device_table.t;
   bluetooth : Bluetooth_lines.t;
+  sounds : Sound_table.t;
   app : Toml_table.t;
 }
 
@@ -42,7 +43,7 @@ let process_keys =
     "mailbox_bytes"; "registrations"; "on_fault"; "on_exit"; "restart_limit"; "restart_window_ms" ]
 
 (* The tables and keys of a manifest that nothing here acts on. *)
-let idle_tables = [ "route"; Sound_table.key ]
+let idle_tables = [ "route" ]
 let idle_app_keys =
   [ "id"; "abi"; "weight"; "pending_io"; "fuel_per_period"; "imports"; "pool_blocks" ]
 
@@ -283,14 +284,15 @@ let judged top =
     else ""
   in
   takes_only ~elsewhere top
-    [ Library.key; "app"; "process"; Device_table.key; Bluetooth_lines.key ]
+    [ Library.key; "app"; "process"; Device_table.key; Bluetooth_lines.key; Sound_table.key ]
     ~file:"the project file" ~idle:idle_tables;
   let app = app_table top in
   let max_message_bytes = max_message_bytes app in
   let classes = processes (class_tables top) in
   let devices = Device_table.of_top top in
   { libraries; max_message_bytes; classes; devices;
-    bluetooth = Bluetooth_lines.of_top top ~is_device:(Device_table.states devices); app }
+    bluetooth = Bluetooth_lines.of_top top ~is_device:(Device_table.states devices);
+    sounds = Sound_table.of_top top; app }
 
 let read = Toml_table.read judged
 let none = judged Toml_table.none

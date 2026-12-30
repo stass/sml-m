@@ -115,6 +115,9 @@ type problem =
       fixed_at : Span.t;
     }
   | Services_declared
+  | Sounds_declared
+  | Sounds_of_a_library of { library : string }
+  | Sounds_of_a_kind
   | Type_arity of { takes : int; given : int }
   | Unbound_type_variable of string
   | Type_variable_not_generalized of string
@@ -125,6 +128,7 @@ type problem =
   | Nested_structure
   | Library_without_structure of { library : string; structure : string; has_main : bool }
   | Library_structure_taken of { library : string; structure : string }
+  | Library_without_recordings
   | Duplicate_signature_name
   | Duplicate_specification
   | Equality_type_not_admitted of { name : string; declared : Types.t }
@@ -772,6 +776,17 @@ let problem_text ~line_to_add ~here = function
   | Services_declared ->
       "the name Services is taken: it is kept for the structure that holds the \
        service of each process class of the app; give this structure another name"
+  | Sounds_declared ->
+      "the name Sounds is taken: [sounds] of the project file makes the structure that holds each \
+       of its files; give this structure another name"
+  | Sounds_of_a_library { library } ->
+      Printf.sprintf
+        "the library %s gives the structure `Sounds`, and [sounds] of the project file makes one of \
+         that name: take the library out of the list, or give it another name"
+        library
+  | Sounds_of_a_kind ->
+      "[sounds] of the project file makes a structure `Sounds`, and a kind of device that this \
+       build was given has one of that name: give the kind's another name"
   | Type_arity { takes; given } ->
       Printf.sprintf
         "this type takes %s, not %d"
@@ -814,6 +829,10 @@ let problem_text ~line_to_add ~here = function
         "the library %s gives the structure `%s`, and the programs of this build have a structure of \
          that name without it: take the library out of the list, or give it another name"
         library structure
+  | Library_without_recordings ->
+      "[sounds] of the project file makes a value of the type `Sound.sound` of each file, and this \
+       library has no type for it: write `type sound` in its signature and `datatype sound = \
+       Recording of bytes` in its structure, with more cases if you like"
   | Duplicate_signature_name ->
       "this signature name is bound twice in one declaration"
   | Duplicate_specification ->

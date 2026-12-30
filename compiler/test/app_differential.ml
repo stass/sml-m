@@ -518,16 +518,22 @@ let orders_of_blocks =
 
 type built = Image of string | Not_built of string
 
-(* The compiled app and its image, or why the build refuses it. *)
-let compiled options manifest text =
+(* The compiled app and its image, or why the build refuses it.  What it is built with
+   beside the project file is [project], the release's libraries where none is given. *)
+let compiled ?project options (manifest : Manifest.t) text =
   let answer = function
     | Ok _ as made -> made
     | Error (Driver.Refused refused) -> Error (String.concat "; " (Driver.texts refused))
     | Error (Internal text) -> fail "internal error: %s" text
   in
   Result.bind
-    (Result.bind (App_fixture.libraries_of manifest) (fun libraries ->
-         answer (Driver.app options ~kinds:App_fixture.kinds ~libraries ~manifest ~path:"p.sml" text)))
+    (Result.bind
+       (match project with
+       | Some project -> Ok project
+       | None -> Result.map (fun libraries -> (libraries, [])) (App_fixture.libraries_of manifest))
+       (fun (libraries, sounds) ->
+         answer
+           (Driver.app ~sounds options ~kinds:App_fixture.kinds ~libraries ~manifest ~path:"p.sml" text)))
     (fun built -> Result.map (fun image -> (built, image)) (answer (Driver.image built)))
 
 let build options (program : App_programs.t) =
@@ -1201,6 +1207,68 @@ let costs_that_are_stated ~runners ~work_dir =
     "(Servo.set (servo, left); ignore (Process.sendAfter (inbox, Time.fromMilliseconds 1, ())))"
     { nothing with messages = 1 }
 
+(* ---- Sounds ---- *)
+
+(* Says of each of the project's sounds how long it is and the bytes, in one number that
+   a byte changes wherever it stands. *)
+let reader_of_sounds =
+  "fun sum (_, 0, total) = total\n\
+  \  | sum (sound, left, total) =\n\
+  \      sum (sound, left - 1, (total * 31 + Sound.byte (sound, left - 1)) mod 1000003)\n\
+   fun say sound =\n\
+  \  Log.line (Int.toString (Sound.length sound) ^ \" \" ^\n\
+  \            Int.toString (sum (sound, Sound.length sound, Sound.length sound)))\n\
+   fun main () = (say Sounds.short; say Sounds.long; say Sounds.one)\n"
+
+(* In every build a program reads of a sound the bytes that the evaluator reads, which
+   are those of the file as it was converted, and the start and the reading of a long
+   sound allocate what those of a short one do, in a heap that has no room for a copy of
+   either: its bytes stay in the image. *)
+let sounds_are_read_in_place ~runners ~work_dir =
+  let of_lengths short long =
+    let files =
+      [ ("short.wav", Sound_project.every_level ~first:77 short); ("long.wav", Sound_project.every_level long);
+        ("one.wav", Sound_project.every_level 1) ]
+    in
+    let lines = "short = \"short.wav\"\nlong = \"long.wav\"\none = \"one.wav\"\n" in
+    let manifest = App_fixture.manifest (Sound_project.project_file lines ^ "[[process]]\nheap_space_bytes = 1024\n") in
+    match Sound_project.read ~files manifest with
+    | Ok project -> (manifest, project)
+    | Error text -> fail "%s" text
+  in
+  let run ((manifest : Manifest.t), project) options =
+    match compiled ~project options manifest reader_of_sounds with
+    | Error text -> fail "not built: %s" text
+    | Ok (built, image) -> (built, image_file work_dir image)
+  in
+  let agree of_lengths =
+    let manifest, ((libraries, sounds) as project) = of_lengths in
+    let app = App_fixture.app ~libraries ~sounds ~step_bound:Eval.step_bound manifest reader_of_sounds in
+    List.iter
+      (fun (name, options) ->
+        let _, image = run (manifest, project) options in
+        let record = recorded ~runners ~image manifest.classes (List.hd runs) in
+        match App_run.compare app (recording record) with
+        | Agrees -> ()
+        | (Agrees_as_prefix | Differs _ | Undecided _) as verdict ->
+            fail "%s: %s" name (App_run.describe_verdict verdict))
+      builds
+  in
+  let allocated of_lengths options =
+    let built, image = run of_lengths options in
+    let output = output_of ~runners ~image (a_run "app_runner_counts" ~fuel:whole_grant) in
+    bytes_reserved (built, String.split_on_char '\n' output)
+  in
+  let short = of_lengths 40 1_100 and long = of_lengths 40 6_000 in
+  agree short;
+  agree long;
+  List.iter
+    (fun (name, options) ->
+      let few = allocated short options and many = allocated long options in
+      if few <> many then
+        fail "%s: a sound of 6,000 bytes allocates %d bytes, and one of 1,100 allocates %d" name many few)
+    builds
+
 (* ---- What processes say ---- *)
 
 (* Texts of lengths about the bound, those of the one process and those of the other. *)
@@ -1422,6 +1490,7 @@ let () =
   (try costs_that_are_stated ~runners ~work_dir with Failed text -> failed "costs" text);
   (try pictures_are_cheap ~runners ~work_dir with Failed text -> failed "pictures" text);
   (try screens_keep_a_word ~runners ~work_dir with Failed text -> failed "screens" text);
+  (try sounds_are_read_in_place ~runners ~work_dir with Failed text -> failed "sounds" text);
   (try restarts_are_counted ~runners ~work_dir with Failed text -> failed "counts" text);
   (try
      texts_are_said ~runners ~work_dir;

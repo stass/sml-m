@@ -14,11 +14,11 @@ val libraries_of :
   Manifest.t ->
   (Libraries.t, string) result
 
-(** [app ?kinds ?basis ?libraries ?number ?chance ~step_bound manifest text] is
-    the app of the program [text] with the process classes of [manifest], under
+(** [app ?kinds ?basis ?libraries ?number ?chance ?sounds ~step_bound manifest
+    text] is the app of the program [text] with the process classes of [manifest], under
     its message limit, over the kinds [kinds] of device, those above where none
     are given, after [libraries], which are [libraries_of manifest] where none
-    are given, and after [basis], the Basis where none is given; its messages
+    are given, after [basis], the Basis where none is given, and with [sounds]; its messages
     name the app by [number] and what it draws follows from [chance], both 0
     where they are not given.  [Failure] where the program has an error.  That
     its messages can be sent is not checked here: a build checks it
@@ -29,6 +29,7 @@ val app :
   ?libraries:Libraries.t ->
   ?number:int ->
   ?chance:int ->
+  ?sounds:Sound_table.sound list ->
   step_bound:int ->
   Manifest.t ->
   string ->
@@ -46,6 +47,7 @@ val process_class : string -> Manifest.process_class
 (** The devices table, the list of libraries and the [app] table of an empty project file. *)
 val no_devices : Device_table.t
 val no_bluetooth : Bluetooth_lines.t
+val no_sounds : Sound_table.t
 val no_libraries : Library_names.t
 
 (** The devices table that gives each field the value beside it, in TOML: the name

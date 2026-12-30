@@ -70,7 +70,7 @@ type libraries = { libraries : library list; named : string list }
 
 val no_libraries : libraries
 
-(** [app ~basis ~kinds ~libraries ~services ast] is [program ~basis ast] where the program
+(** [app ~basis ~kinds ~libraries ~services ~sounds ast] is [program ~basis ast] where the program
     has the structure of each of [kinds] (Kind_structure) beside those of the
     Basis, whose names are others.  [kinds] may be all that a build knows: one
     that says that it is the Basis's own adds nothing, since [basis] has it.  The
@@ -84,11 +84,17 @@ val no_libraries : libraries
     that the program lacks is left to Process_entry.  A top-level structure
     [Services] of the program is refused, also where [services] is empty.  A
     library that declares no structure of its name at its top level is refused, and
-    so is one whose structure is the Basis's, a kind's or [Services]. *)
+    so is one whose structure is the Basis's, a kind's or [Services].
+
+    The program can read [Sounds.NAME], for each of [sounds] (Recorded_sounds), which
+    is empty unless the program names the library of their type.  Where there are
+    any, a top-level structure [Sounds] of the program, of a library that it names or
+    of a kind is refused, and so is a library [sound] that has no such case. *)
 val app :
   basis:basis ->
   kinds:Device_kind.structure list ->
   libraries:libraries ->
   services:service list ->
+  sounds:Recorded_sounds.t list ->
   Ast.program ->
   (closed, Type_error.t) result

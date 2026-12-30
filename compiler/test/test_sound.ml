@@ -260,7 +260,7 @@ let reader files ~path ~limit =
   | Some bytes -> Contents bytes
 
 let table reader text =
-  Result.bind (Toml_table.read Sound_table.of_top ~path:"p.toml" text) (Sound_table.converted reader)
+  Result.bind (Toml_table.read Sound_table.of_top ~path:"p.toml" text) (Sound_table.converted ~libraries:Sound_project.libraries reader)
 
 let names_and_bytes = List.map (fun ({ name; bytes } : Sound_table.sound) -> (name, bytes))
 let answer = Alcotest.(result (list (pair string string)) string)

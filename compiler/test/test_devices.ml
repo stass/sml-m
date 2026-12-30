@@ -318,7 +318,7 @@ let over_a_kind ?(added = over_lamp) text =
   let { Infer.own_kinds; items } = Basis.declarations () in
   Infer.app
     ~basis:{ own_kinds = lamp :: own_kinds; items = items @ parsed added }
-    ~kinds:(lamp :: App_fixture.kinds) ~libraries:Infer.no_libraries ~services:[] (parsed text)
+    ~kinds:(lamp :: App_fixture.kinds) ~libraries:Infer.no_libraries ~services:[] ~sounds:[] (parsed text)
   |> Result.map_error Type_error.describe
 
 let library_over_a_kind () =
@@ -353,7 +353,7 @@ let bluetooth () =
     Result.bind
       (Result.map_error Parse.describe (Parse.program ~path:"p.sml" text))
       (fun program ->
-        Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] program
+        Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] ~sounds:[] program
         |> Result.map ignore
         |> Result.map_error Type_error.describe)
   in
@@ -437,7 +437,7 @@ let no_address () =
     | Error _ -> Alcotest.fail "the empty program"
     | Ok program -> (
         match
-          Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] program
+          Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:Infer.no_libraries ~services:[] ~sounds:[] program
         with
         | Ok closed -> closed
         | Error error -> Alcotest.fail (Type_error.describe error))

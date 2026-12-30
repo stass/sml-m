@@ -545,6 +545,7 @@ let literal_value (literal : Typed_tree.literal) : Value.t =
   | Float_value pattern -> Float pattern
   | Char_value c -> Char c
   | String_value text -> String { bits = Bit_string.of_text text; home = Global }
+  | Bytes_value bytes -> Bit_string { bits = Bit_string.of_bytes bytes; home = Global }
 
 (* Operations: SMLMicro's [=] on scalars, arithmetic and ordering. *)
 
@@ -1538,14 +1539,14 @@ let literal_matches (pat : Typed_tree.pat) (literal : Typed_tree.literal) value 
       match Bit_string.to_text bits with
       | Some held -> Source_text.compare text held = 0
       | None -> Internal_error.at span "Eval: a string value that is not UTF-8")
-  | Float_value _ -> not_a span "a literal"
+  | Float_value _ | Bytes_value _ -> not_a span "a literal"
 
 (* A literal pattern counts its own step and, for a string, one more for
    each byte the comparison may read. *)
 let literal_work (literal : Typed_tree.literal) =
   match literal with
   | String_value s -> Source_text.length s
-  | Integer_value _ | Float_value _ | Char_value _ -> 0
+  | Integer_value _ | Float_value _ | Char_value _ | Bytes_value _ -> 0
 
 (* Each pattern node matched counts a step. *)
 let rec matches run (pat : Typed_tree.pat) (value : Value.t) scope =

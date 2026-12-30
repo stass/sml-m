@@ -251,9 +251,10 @@ let manifests_refused () =
        "app.toml:15:1: [[process]] stack_bytes is not a whole number of 4-byte words from 4 to 4294967292 bytes");
       ("[app]\nid = \"a\"\n" ^ process_table, "app.toml:2:1: [app] id: nothing in this smlmc acts on the key, so it is refused");
       ("[sounds]\ndoorbell = \"doorbell.wav\"\n" ^ manifest,
-       "app.toml:1:1: sounds: nothing in this smlmc acts on the key, so it is refused");
+       "app.toml:1:1: [sounds] needs the library sound, which plays its files, and this smlmc does not have \
+        it: take [sounds] and its lines out");
       ("[board]\n" ^ manifest, "app.toml:1:1: board: the project file has no such key, only \
-       libraries, app, process, devices and bluetooth");
+       libraries, app, process, devices, bluetooth and sounds");
       ("libraries = [\"servo\"]\n" ^ manifest,
        "app.toml:1:1: libraries names servo, and there is no such library: the project has no file \
         servo/servo.sml, smlmc ships no library, and nothing is fetched");
@@ -954,7 +955,7 @@ let build_refuses_inputs () =
   let overlap args =
     check_outcome ~status:2 ~stdout:""
       ~stderr:
-        "smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries name the same file, or \
+        "smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of libraries and sounds name the same file, or \
          one names another's .partial file\n"
       (run [ ("p.sml", two_sums) ] ("build" :: args))
   in

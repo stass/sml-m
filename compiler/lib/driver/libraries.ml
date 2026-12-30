@@ -98,6 +98,7 @@ let read reader ~shipped named =
   | loaded -> Ok { named; loaded = List.rev loaded; is_there }
   | exception Stopped reason -> Error reason
 
+let names_library t name = List.mem name (Library_names.names t.named)
 let is_of t names = List.equal String.equal (Library_names.names t.named) (Library_names.names names)
 let path_of library = Source_text.owned_path (Library library.place) (source_file library.name)
 
@@ -123,13 +124,21 @@ let declarations t =
   in
   parsed [] t.loaded
 
+(* How a file with the list [names] adds the library [name], where one of the two
+   places has it and the list does not. *)
+let adding_to names t name =
+  if t.is_there name && not (List.mem name (Library_names.names names)) then
+    Some (Library_names.adding names name)
+  else None
+
+let adding t = adding_to t.named t
+
 let line_in t names structure =
-  match Library_names.of_structure structure with
-  | Some name when t.is_there name && not (List.mem name (Library_names.names names)) ->
-    Some
-      (Printf.sprintf "%s is the structure of the library %s: %s" structure name
-         (Library_names.adding names name))
-  | Some _ | None -> None
+  let line name =
+    Option.map (Printf.sprintf "%s is the structure of the library %s: %s" structure name)
+      (adding_to names t name)
+  in
+  Option.bind (Library_names.of_structure structure) line
 
 let line_for_program t structure = line_in t t.named structure
 

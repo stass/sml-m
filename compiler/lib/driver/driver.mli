@@ -192,14 +192,16 @@ val prepared : path:string -> string -> (prepared, refusal) result
     count on through the builds made before. *)
 val build : options -> prepared -> (t, refusal) result
 
-(** [app options ~kinds ~libraries ~manifest ~path text] is [program] after the
-    libraries that the manifest names, with the entries of the manifest's
+(** [app ~sounds options ~kinds ~libraries ~manifest ~path text] is [program] after the
+    libraries that the manifest names, with [sounds], those of its files
+    ([Sound_table.converted]), in the structure [Sounds], and with the entries of the manifest's
     classes as its entries, a function that several classes name compiled once,
     and, in its image, those process classes in the manifest's order; refused too when the stack of a class cannot hold its
     entry's frame, a refusal of a build, so the program is built again as
     [program] says.  The need of each device is with its request, which the
     manifest's table of devices states and [Device_table] judges. *)
 val app :
+  ?sounds:Recorded_sounds.t list ->
   options ->
   kinds:Device_kind.structure list ->
   libraries:Libraries.t ->
@@ -226,6 +228,15 @@ val depths : t -> Call_depth.depth list
 (** What the build says of a program that it does not refuse, a line each: a class
     whose stated stack the deepest calls of its processes do not fit. *)
 val warnings : t -> string list
+
+(** A sound that the project file names, and whether the image holds its bytes: it does
+    where code of the image reads it, and not where nothing does or the build alone, of
+    a value that it computed.  Sounds of the same bytes are in the image together,
+    once. *)
+type built_sound = { sound : Recorded_sounds.t; in_image : bool }
+
+(** The sounds in the order of the project file. *)
+val sounds : t -> built_sound list
 
 (** Whether [t] was compiled from the program with functions as code: false
     where [closures] was [Keep_closures], where no call gives code, and where

@@ -200,7 +200,12 @@ let image ~sources ~kinds ~debug ~image ~beside compiled =
     let warnings =
       List.map (Printf.sprintf "smlmc build: warning: %s\n") (Driver.warnings compiled)
     in
-    { (answer ~status:0 ~stdout:"" ~stderr:(String.concat "" warnings)) with
+    let sounds =
+      List.map
+        (fun ({ sound; in_image } : Driver.built_sound) -> Sound_table.described sound ~in_image ^ "\n")
+        (Driver.sounds compiled)
+    in
+    { (answer ~status:0 ~stdout:(String.concat "" sounds) ~stderr:(String.concat "" warnings)) with
       output =
         Image { sources; image = { role = Image; path = image; contents };
           kinds = kinds_table ~kinds ~image compiled; beside }
@@ -275,11 +280,11 @@ let with_manifest ~read { manifest; _ } next =
         | Error reason -> input_refused "build" reason
         | Ok manifest -> next manifest)
 
-(* The libraries that the manifest names, and their files in the project, which is
-   the directory of the manifest. *)
-let with_libraries ~read ~shipped { manifest = path; _ } (manifest : Manifest.t) next =
+(* The libraries that the manifest names, its sounds, and the files of both in the
+   project, which is the directory of the manifest. *)
+let with_project_files ~read ~shipped { manifest = path; _ } (manifest : Manifest.t) next =
   match path with
-  | None -> next (Libraries.none shipped) []
+  | None -> next (Libraries.none shipped) [] []
   | Some path -> (
     let in_project file = Filename.concat (Filename.dirname path) file in
     let reader ~path ~limit : Libraries.file =
@@ -291,7 +296,12 @@ let with_libraries ~read ~shipped { manifest = path; _ } (manifest : Manifest.t)
     in
     match Libraries.read reader ~shipped manifest.libraries with
     | Error reason -> input_refused "build" reason
-    | Ok libraries -> next libraries (List.map in_project (Libraries.project_files libraries)))
+    | Ok libraries -> (
+      match Sound_table.converted ~libraries reader manifest.sounds with
+      | Error reason -> input_refused "build" reason
+      | Ok sounds ->
+        let files = Libraries.project_files libraries @ Sound_table.files manifest.sounds in
+        next libraries sounds (List.map in_project files)))
 
 (* The line that a place of the program or of a library is on, marked; of a place in
    the Basis nothing, whose lines no program changes. *)
@@ -305,12 +315,12 @@ let excerpt_of ~path ~text libraries (place : Span.t) =
 let build_files ~read ~shipped ({ source; image; beside; debug; _ } as build) =
   with_kinds_judged "build" ~read build.kinds (fun kinds ->
       with_manifest ~read build (fun manifest ->
-          with_libraries ~read ~shipped build manifest (fun libraries files ->
+          with_project_files ~read ~shipped build manifest (fun libraries sounds files ->
               input "build" ~read ~word:"the source" ~path:source
                 ~limit:Parse.max_source_bytes (fun text ->
                   let excerpt = excerpt_of ~path:source ~text libraries in
                   compiled ~excerpt ~sources:(inputs build @ files) ~kinds ~debug ~image ~beside
-                    (Driver.app Driver.chosen ~kinds ~libraries ~manifest ~path:source text)))))
+                    (Driver.app ~sounds Driver.chosen ~kinds ~libraries ~manifest ~path:source text)))))
 
 let too_many_kinds command =
   refuse
@@ -320,7 +330,7 @@ let too_many_kinds command =
 let outputs_overlap =
   refuse
     "smlmc build: two of KINDS, MANIFEST, SOURCE, IMAGE, LISTING, PLACES and the files of \
-     libraries name the same file, or one names another's .partial file\n"
+     libraries and sounds name the same file, or one names another's .partial file\n"
 
 (* The words of a build: its options anywhere, [--listing LISTING] and
    [--places PLACES] at most once each, [--kinds KINDS] for each file of a

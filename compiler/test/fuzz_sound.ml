@@ -103,7 +103,7 @@ let asks_inside path =
   in
   let text = Printf.sprintf "[sounds]\na = %s\n" (Toml_table.spelled_text path) in
   let answer =
-    Result.bind (Toml_table.read Sound_table.of_top ~path:"p.toml" text) (Sound_table.converted reader)
+    Result.bind (Toml_table.read Sound_table.of_top ~path:"p.toml" text) (Sound_table.converted ~libraries:Sound_project.libraries reader)
   in
   List.for_all stays_inside !asked
   && match answer with Ok _ -> false | Error reason -> is_ascii_line reason

@@ -52,7 +52,7 @@ let libraries_of ?(files = []) ?(shipped = Shipped_libraries.all) (manifest : Ma
   in
   Libraries.read reader ~shipped manifest.libraries
 
-let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) ?(chance = 0) ~step_bound (manifest : Manifest.t) text =
+let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) ?(chance = 0) ?(sounds = []) ~step_bound (manifest : Manifest.t) text =
   let libraries =
     match libraries with
     | Some libraries -> libraries
@@ -63,6 +63,7 @@ let app ?(kinds = kinds) ?(basis = Basis.declarations) ?libraries ?(number = 0) 
     or_fail Type_error.describe
       (Infer.app ~basis:(basis ()) ~kinds
          ~libraries:(or_fail Parse.describe (Libraries.declarations libraries)) ~services:(List.filter_map service_of manifest.classes)
+         ~sounds
          program)
   in
   let closed =
@@ -109,6 +110,7 @@ let manifest = manifest_at "p.toml"
 let process_class lines = List.hd (manifest ("[[process]]\n" ^ lines)).classes
 let no_devices = (manifest "").devices
 let no_bluetooth = (manifest "").bluetooth
+let no_sounds = (manifest "").sounds
 let no_libraries = (manifest "").libraries
 
 let devices bound =

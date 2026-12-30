@@ -30,6 +30,9 @@ val none : shipped list -> t
     have. *)
 val read : reader -> shipped:shipped list -> Library_names.t -> (t, string) result
 
+(** Whether the program itself names the library [name]. *)
+val names_library : t -> string -> bool
+
 (** Whether [t] is what [names] was read to. *)
 val is_of : t -> Library_names.t -> bool
 
@@ -40,6 +43,10 @@ val declarations : t -> (Infer.libraries, Parse.error) result
 (** [source_of t file] is the text of the library's source that [file] names, if it
     is one of [t]. *)
 val source_of : t -> Source_text.path -> string option
+
+(** [adding t name] tells a person how the program comes to name the library [name],
+    where one of the two places has it and the program does not name it. *)
+val adding : t -> string -> string option
 
 (** [line_for_program t structure] says that [structure] is a library's and how the
     program comes to see it, where a library that is in one of the two places gives

@@ -715,6 +715,7 @@ let literal_constants state span (literal : Typed_tree.literal) :
   | Char_value character -> [ Char character ]
   | Float_value pattern -> [ Float pattern ]
   | String_value text -> owned_view state span (Bit_string.of_text text)
+  | Bytes_value bytes -> owned_view state span (Bit_string.of_bytes bytes)
 
 (* Records and tuples *)
 
@@ -2575,7 +2576,7 @@ and lower_pat cx env ~read (pat : Typed_tree.pat) : Core_ir.pattern list * _ =
         Var_map.add var (Operands (operands (List.map fst bound))) env )
   | Pat_literal (String_value text) ->
       lower_view_pattern cx env ~read:Var_set.empty pat (Text_pattern.layout text pat.span)
-  | Pat_literal ((Integer_value _ | Char_value _ | Float_value _) as literal) ->
+  | Pat_literal ((Integer_value _ | Char_value _ | Float_value _ | Bytes_value _) as literal) ->
       ( List.map
           (fun constant -> Core_ir.Pat_constant constant)
           (literal_constants cx.state pat.span literal),

@@ -11,7 +11,7 @@ open Toml_table
 
 type line = { name : string; path : string }
 type t = { table : Toml_table.t; lines : line list }
-type sound = { name : string; bytes : string }
+type sound = Recorded_sounds.t = { name : string; bytes : string }
 
 let key = "sounds"
 let header = "[sounds]"
@@ -122,5 +122,41 @@ let sound table { line; file } =
     let samples = Sample_rate.converted ~rate:(Wav.rate file) samples in
     { name = line.name; bytes = Mu_law.encoded samples }
 
-let converted reader sounds =
-  Toml_table.judged (fun () -> List.map (sound sounds.table) (sound_files reader sounds))
+let names { lines; _ } = List.map (fun (line : line) -> line.name) lines
+
+let files { lines; _ } = List.map (fun (line : line) -> line.path) lines
+
+(* The library comes first: a person who lacks it learns that before anything of a
+   file. *)
+let refuse_without_library libraries { table; lines } =
+  if lines <> [] && not (Libraries.names_library libraries Recorded_sounds.library) then
+    let needs = "needs the library sound, which plays its files" in
+    match Libraries.adding libraries Recorded_sounds.library with
+    | Some line -> refuse table "%s: %s" needs line
+    | None ->
+      refuse table "%s, and this smlmc does not have it: take %s and its lines out" needs header
+
+let converted ~libraries reader sounds =
+  Toml_table.judged (fun () ->
+      refuse_without_library libraries sounds;
+      List.map (sound sounds.table) (sound_files reader sounds))
+
+(* {1 What a person reads} *)
+
+let line_for libraries file name =
+  let has_library =
+    Libraries.names_library libraries Recorded_sounds.library
+    || Option.is_some (Libraries.adding libraries Recorded_sounds.library)
+  in
+  if String.equal name Recorded_sounds.structure && Source_text.owner file = Program && has_library then
+    Some
+      (Printf.sprintf
+         "the project file makes it of sound files, each named by a line such as `doorbell = \
+          \"doorbell.wav\"` under %s"
+         header)
+  else None
+
+let described { name; bytes } ~in_image =
+  let count = String.length bytes in
+  Printf.sprintf "%s: %s seconds, %d bytes%s" name (seconds_over count) count
+    (if in_image then "" else ", not in the image: nothing that runs on the board reads it")

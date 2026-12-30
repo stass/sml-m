@@ -231,6 +231,7 @@ type cx = {
   mutable body : body;
       (* the structure body whose items are typed, or the program *)
   classes : class_messages list;  (* those with a service *)
+  has_sounds : bool;  (* the build makes the structure of the sounds *)
   mutable spawns : spawn list;  (* newest first *)
   mutable open_spawns : (Span.t * Value_var.t * Types.t) list;
       (* the entries that this top-level declaration spawned while their types were
@@ -4000,6 +4001,8 @@ let infer_program_item cx env (dec : Ast.dec) =
   let bound = Env.extend Env.empty bindings in
   if Option.is_some (Env.find_structure bound [ services_structure ]) then
     fail dec.span Services_declared;
+  if cx.has_sounds && Option.is_some (Env.find_structure bound [ Recorded_sounds.structure ]) then
+    fail dec.span Sounds_declared;
   if cx.classes <> [] then
     List.iter (settle_messages cx (Env.extend env bindings)) cx.classes;
   (typed, bindings)
@@ -4032,8 +4035,9 @@ let service_definitions classes =
   in
   List.map definition (List.filter (fun class_ -> Option.is_some class_.fixed_at) classes)
 
-(* A service is declared by the manifest and not at a place of the program. *)
-let service_span =
+(* A service and a sound are declared by the manifest and not at a place of the
+   program. *)
+let manifest_span =
   let start : Span.position = { line = 1; column = 1 } in
   { Span.file = Source_text.path "the manifest"; start; stop = start }
 
@@ -4092,6 +4096,29 @@ let infer_library cx before given { library; structure; named; file; items } =
       let has_main = Option.is_some (Env.find bound "main") in
       fail (first_place file) (Library_without_structure { library; structure; has_main })
 
+(* The definitions of [sounds] and the binding of their structure, over the library
+   of sounds among [libraries], each with its typed items.  Its structure is one of
+   [given], and the program sees those that are [named]. *)
+let made_sounds cx before_program ~given ~named libraries sounds =
+  match sounds with
+  | [] -> ([], [])
+  | _ :: _ -> (
+      let given_by_a_library ({ structure; file; library; _ }, _) =
+        if String.equal structure Recorded_sounds.structure && List.mem structure named then
+          fail (first_place file) (Sounds_of_a_library { library })
+      in
+      List.iter given_by_a_library libraries;
+      if Option.is_some (Env.find_structure before_program [ Recorded_sounds.structure ]) then
+        fail manifest_span Sounds_of_a_kind;
+      let of_sounds ({ library; _ } : library) = String.equal library Recorded_sounds.library in
+      match List.find_opt (fun (library, _) -> of_sounds library) libraries with
+      | None -> Internal_error.unlocated "sounds without the library of their type"
+      | Some ({ structure; file; _ }, items) -> (
+          let library = List.assoc structure given in
+          match Recorded_sounds.made cx.vars ~library ~items ~at:manifest_span sounds with
+          | Some (definitions, binding) -> (definitions, [ binding ])
+          | None -> fail (first_place file) Library_without_recordings))
+
 (* The structures of the kinds that are the Basis's own, the Basis's items,
    the structures of the other kinds of device, each library's items in the
    environment that the Basis and those leave with the structures that the library
@@ -4103,7 +4130,7 @@ let infer_library cx before given { library; structure; named; file; items } =
    its function up among the Basis items before it, and in the program among all
    of them. *)
 let infer_program ~basis:({ own_kinds; items } : basis) ~kinds
-    ~libraries:{ libraries; named } ~services program =
+    ~libraries:{ libraries; named } ~services ~sounds program =
   let types = Types.start () in
   let vars = Value_var.supply () in
   let cx =
@@ -4126,12 +4153,13 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds
         List.map
           (fun service ->
             { service;
-              service_var = Value_var.fresh vars service.class_name service_span;
+              service_var = Value_var.fresh vars service.class_name manifest_span;
               message = Types.fresh_awaited types;
               entry_messages = None;
               fixed_at = None;
               used_here = false })
           services;
+      has_sounds = sounds <> [];
       spawns = [];
       open_spawns = [];
     }
@@ -4157,17 +4185,20 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds
   in
   cx.fixed <- before_program;
   let before_program = Env.extend before_program (seen_of given named) in
+  let sounds, sounds_bindings =
+    made_sounds cx before_program ~given ~named (List.combine libraries of_libraries) sounds
+  in
   (* An entry that a library gives is known before the program's first item. *)
   List.iter (settle_messages cx before_program) cx.classes;
   let program, bindings =
     item_sequence ~item:infer_program_item cx
-      (Env.extend before_program (services_bindings cx.classes))
+      (Env.extend before_program (services_bindings cx.classes @ sounds_bindings))
       program
   in
   let environment = Env.extend before_program bindings in
   List.iter (check_mailbox cx environment) cx.classes;
   {
-    typed = own @ basis @ made @ List.concat of_libraries @ service_definitions cx.classes @ program;
+    typed = own @ basis @ made @ List.concat of_libraries @ service_definitions cx.classes @ sounds @ program;
     basis;
     environment;
     basis_environment = after_basis;
@@ -4175,9 +4206,9 @@ let infer_program ~basis:({ own_kinds; items } : basis) ~kinds
     spawns = List.rev cx.spawns;
   }
 
-let app ~basis ~kinds ~libraries ~services program =
-  match infer_program ~basis ~kinds ~libraries ~services program with
+let app ~basis ~kinds ~libraries ~services ~sounds program =
+  match infer_program ~basis ~kinds ~libraries ~services ~sounds program with
   | typed -> Ok typed
   | exception Failed error -> Error error
 
-let program ~basis program = app ~basis ~kinds:[] ~libraries:no_libraries ~services:[] program
+let program ~basis program = app ~basis ~kinds:[] ~libraries:no_libraries ~services:[] ~sounds:[] program

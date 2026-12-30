@@ -284,6 +284,9 @@ type literal =
       (** a float literal rounded once into its format *)
   | Char_value of Source_text.character
   | String_value of Source_text.t
+  | Bytes_value of string
+      (** any bytes, of the type [bytes]: no source writes one, and the build makes it
+          of a file, as an expression alone *)
 
 (** A field's position: the index, from 0, of its label among the labels
     of its record type in Types' label order, which for a tuple type is

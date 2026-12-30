@@ -164,7 +164,11 @@ let typed ~libraries (answer : (Infer.closed, Type_error.t) result) =
   match answer with
   | Ok closed -> closed
   | Error error ->
-      let line_to_add = Libraries.line_for libraries error.span.file in
+      let line_to_add structure =
+        match Libraries.line_for libraries error.span.file structure with
+        | Some line -> Some line
+        | None -> Sound_table.line_for libraries error.span.file structure
+      in
       refuse_each
         [ { text = Type_error.describe_with ~line_to_add error; place = Some error.span } ]
 
@@ -272,9 +276,12 @@ let has_untaken_line (closed : Infer.closed) (manifest : Manifest.t) =
   let asked_for = List.concat_map asked_for manifest.classes in
   List.exists (fun field -> not (List.mem field asked_for)) (Device_table.fields manifest.devices)
 
-let typed_app ~kinds ~libraries (manifest : Manifest.t) program =
+let typed_app ~kinds ~libraries ~sounds (manifest : Manifest.t) program =
   if not (Libraries.is_of libraries manifest.libraries) then
     internal "the libraries of a build are not those that its project file names";
+  let names = List.map (fun ({ name; _ } : Recorded_sounds.t) -> name) sounds in
+  if not (List.equal String.equal names (Sound_table.names manifest.sounds)) then
+    internal "the sounds of a build are not those that its project file names";
   let classes = manifest.classes in
   let declared =
     match Libraries.declarations libraries with
@@ -285,6 +292,7 @@ let typed_app ~kinds ~libraries (manifest : Manifest.t) program =
     typed ~libraries
       (Infer.app ~basis:(Basis.declarations ()) ~kinds ~libraries:declared
          ~services:(List.filter_map service_of classes)
+         ~sounds
          program)
   in
   match
@@ -563,6 +571,8 @@ let placed_constants shapes descriptors assigned =
   | Ok placed -> placed
   | Error refusal -> refuse (Constant_section.describe refusal)
 
+type built_sound = { sound : Recorded_sounds.t; in_image : bool }
+
 type t = {
   assigned : Slots_check.t;
   emitted : Emit.program;
@@ -580,6 +590,7 @@ type t = {
   warnings : string list;
   manifest : Manifest.t;
   libraries : Libraries.t;
+  sounds : built_sound list;
   services : string list;  (* the classes that have one, by its number *)
   gives_code : bool;  (* it is of the program with functions as code *)
   tests_at_calls : bool;  (* it has functions split at their first test *)
@@ -869,6 +880,7 @@ type prepared = {
   settings : Container.need list;
   manifest : Manifest.t;
   libraries : Libraries.t;
+  sounds : Recorded_sounds.t list;
   expansion : Combinator_expansion.t;
   accepted : Locality_check.accepted;
 }
@@ -883,8 +895,8 @@ type prepared = {
    either as a stage does.  The program as written is lowered and put to every
    check here, whatever the options, so no choice changes a verdict on the
    source. *)
-let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit ~on_limit ~classes ~settings ~libraries ~manifest
-    ~path text =
+let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit ~on_limit ~classes ~settings
+    ~libraries ~sounds ~manifest ~path text =
   let names, authority = Core_name.program_names () in
   let elaborated = checked (typed (parsed ~path text)) in
   let mono = settled (Mono.program ~spawned names (written elaborated) entries) in
@@ -896,12 +908,23 @@ let prepare_from ~typed ~class_names ~services ~entries ~spawned ~message_limit 
   let (_ : classes_of_program) = classes messages in
   let expansion = Combinator_expansion.of_checked elaborated in
   let accepted = lowered authority expansion ~services messages mono in
-  { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; expansion;
+  { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; sounds; expansion;
     accepted }
+
+(* Whether [objects], the constants of an image, hold the bytes of [sound].  A sound
+   that no code of the image reads leaves no constant, and two of the same bytes are
+   one. *)
+let holds (objects : Core_ir.constant_object list) ({ bytes; _ } : Recorded_sounds.t) =
+  List.exists
+    (fun (constant : Core_ir.constant_object) ->
+      match constant.contents with
+      | Byte_string held -> String.equal held bytes
+      | Elements _ | Construction _ | Singleton _ | Closure _ -> false)
+    objects
 
 (* The build of a prepared program with [options]. *)
 let built options
-    { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; expansion;
+    { names; mono; sendable; messages; services; message_limit; classes; settings; manifest; libraries; sounds; expansion;
       accepted } =
   let written = lazy (source options names mono messages accepted) in
   let coded =
@@ -951,6 +974,10 @@ let built options
       warnings = List.concat_map (fun { cautions; _ } -> cautions) classes;
       manifest;
       libraries;
+      sounds =
+        List.map
+          (fun sound -> { sound; in_image = holds (Slots_check.program assigned).objects sound })
+          sounds;
       services;
       gives_code = build.closures <> Keep_closures;
       tests_at_calls = build.first_tests <> Test_in_callee;
@@ -1138,9 +1165,9 @@ let few_registrations (stated : Manifest.process_class) ~watches =
       | Error text -> Some text)
   | Some _ | None -> None
 
-(* The app of the source [text], of [libraries] and of [manifest], prepared to be
-   built. *)
-let prepare ~kinds ~libraries ~(manifest : Manifest.t) ~path text =
+(* The app of the source [text], of [libraries], [sounds] and [manifest], prepared to
+   be built. *)
+let prepare ~kinds ~libraries ~sounds ~(manifest : Manifest.t) ~path text =
   let need_of requests ({ field; kind } : Process_entry.device) : Container.need =
     { kind = (Device_kind.named kinds kind).identification; name = field;
       request = Some (List.assoc field requests) }
@@ -1219,17 +1246,18 @@ let prepare ~kinds ~libraries ~(manifest : Manifest.t) ~path text =
     List.map (fun (service : Infer.service) -> service.class_name)
       (List.filter_map service_of manifest.classes)
   in
-  prepare_from ~typed:(typed_app ~kinds ~libraries manifest)
+  prepare_from ~typed:(typed_app ~kinds ~libraries ~sounds manifest)
     ~class_names:(List.map (fun (stated : Manifest.process_class) -> stated.name) manifest.classes)
     ~services ~entries ~spawned ~message_limit ~on_limit:(limit_unstated manifest.app) ~classes
     ~settings:(Project_needs.settings manifest ~kinds)
-    ~libraries ~manifest ~path text
+    ~libraries ~sounds ~manifest ~path text
 
-let app options ~kinds ~libraries ~manifest ~path text =
-  caught (fun () -> built options (prepare ~kinds ~libraries ~manifest ~path text))
+let app ?(sounds = []) options ~kinds ~libraries ~manifest ~path text =
+  caught (fun () -> built options (prepare ~kinds ~libraries ~sounds ~manifest ~path text))
 
 let prepared ~path text =
-  caught (fun () -> prepare ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~manifest:Manifest.none ~path text)
+  caught (fun () -> prepare ~kinds:(Basis.kinds ()) ~libraries:(Libraries.none []) ~sounds:[] ~manifest:Manifest.none
+        ~path text)
 
 let build options prepared = caught (fun () -> built options prepared)
 let program options ~path text = Result.bind (prepared ~path text) (build options)
@@ -1237,6 +1265,7 @@ let program options ~path text = Result.bind (prepared ~path text) (build option
 let process_classes ({ classes; _ } : t) = classes
 let depths t = t.depths
 let warnings t = t.warnings
+let sounds ({ sounds; _ } : t) = sounds
 let gives_code t = t.gives_code
 
 let device_kinds ~kinds ({ classes; settings; _ } : t) =
