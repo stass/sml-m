@@ -1,5 +1,4 @@
 item(id: :air_light_clock_names, title: "The names of the libraries of a BME280, a VEML7700 and a DS3231", severity: :low) {
-  asks(question: "Are these names right: Bme280.hectopascals for the air's pressure beside celsius, fahrenheit and percent; Veml7700.lux; and for the clock Ds3231.clock in main, Ds3231.time for the plain reading and Ds3231.set?").
   body(text: """
     They follow the form that was agreed for the DHT11 and the MPU6050: the part named by its
     type in main, plain readings named by their unit, read as the checked one.
@@ -12,4 +11,5 @@ item(id: :air_light_clock_names, title: "The names of the libraries of a BME280,
     its plain reading time. Ds3231.read has an error of its own, NotSet, for a clock that does not
     know the time. Recommended: as they are.
   """).
+  closed(as: :done, note: "The owner accepted the names on 29 December 2026: as they are built.").
 }

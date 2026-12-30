@@ -1,19 +1,28 @@
-item(id: :color_screen_names, title: "The names of a color screen's glass wait for the owner", severity: :low) {
+item(id: :color_screen_names, title: "The word that makes a color screen waits for the owner", severity: :low) {
   tag(name: :design).
   body(text: """
-    Design 44, "Chips, glass and wires". What a person writes for a glass that the library has
-    no name for:
+    Design 45, "A screen is made". The owner accepted on 29 December 2026 the names of a glass
+    (width, height, left, top, turn, inverted, blueFirst), those of its two devices (bus and
+    command), and this first program:
 
-    val glass = {width = 240, height = 320, left = 0, top = 0, turn = 1, inverted = true, blueFirst = false}
-    Screen.start (Screen.st7789 (glass, {bus = lcd, command = command}))
+    val screen = Screen.create (Screen.tdeck, {bus = bus, command = command})
 
-    width, height: the glass's columns and rows in the chip's memory, before the turn. left,
-    top: how many columns and rows of that memory lie before it. turn: quarters clockwise, 0
-    to 3. inverted, blueFirst: what the panel's maker changed. bus and command are the two
-    devices. Others say: rotation for turn, in degrees or a number from 0 to 3; colstart and
-    rowstart for left and top; bgr for blueFirst; dc for command.
-    A program for a board with a named glass, as Screen.tdeck, writes none of these but bus and
-    command. Recommended: these names as they are.
+    The build refuses that line, because Screen.create takes the device of the small screen and
+    a function has one type: "type mismatch in the argument of `Screen.create`: expected
+    I2c.device". A create of type 'a -> screen is refused too, since it could not look at what it
+    was given. The operators that work at several types, as + does, are a closed set of the
+    compiler, and a library cannot add to it. So one word for both needs a change of the language.
+
+    A. A second word in Screen, in the place of Screen.st7789, and all else as accepted:
+       val screen = Screen.createColor (Screen.tdeck, {bus = bus, command = command})
+       It builds with today's compiler, and a program of the small screen is the same image.
+    B. The chip's word stays: Screen.st7789 (Screen.tdeck, {...}). It names a part that a person
+       with a T-Deck never chose.
+    C. One word, and the device is wrapped: Screen.create (Screen.oled oled). It changes the first
+       program of the small screen, which the owner wants as it is.
+    D. One word, and functions of one name at several types in the language: a feature of its own
+       in typing, signatures and diagnostics, for this one use.
+    Recommended: A.
   """).
-  asks(question: "Are these the names of a glass: width, height, left, top, turn, inverted and blueFirst, and bus and command for its two devices? Recommended: yes.").
+  asks(question: "One word cannot make both kinds of screen. May a color screen be made by Screen.createColor (Screen.tdeck, {bus = bus, command = command}), with Screen.create oled as it is? Recommended: yes.").
 }

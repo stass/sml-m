@@ -7,5 +7,14 @@ item(id: :color_screen_print_starts_again, title: "Each print on a color screen 
     person sees the screen flash. The plain form of a program that writes a changing number with
     print does this once a turn. The user page (docs/language/screens.md, "A color screen") says
     to use Screen.start and Screen.show for what changes. No time of it is measured on a board.
+    A ref in the screen's value can hold the mark that it was started. In a trial that only built
+    images, the mark in the color screen alone left the small screen's images byte-identical, and
+    the T-Deck's "Hello!" went from 10,500 bytes to 10,692. As a field of every screen's value,
+    where the memory of the last frame can join it, it cost the small screen's "Hello!" 12 bytes
+    (9,116 to 9,128), and the T-Deck's was 10,696. To send only the lines that changed, print must
+    also remember its last text, and show and clear must drop that.
+    What is lost: today's print also brings back a color screen that lost its power, since it
+    starts it each time. Nothing on SPI says that the power was lost, so with the mark that screen
+    stays dark until Screen.start or a restart of the program.
   """).
 }
