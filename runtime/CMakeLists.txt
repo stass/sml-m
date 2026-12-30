@@ -212,12 +212,12 @@ smlm_check_c23()
 include(cmake/dispatch.cmake)
 include(cmake/profile.cmake)
 
-# The instruction, image, trace, collector, run-format, app-slot and Bluetooth
-# tables (smlm_isa.h, smlm_image.h, smlm_trace.h, smlm_codec.h, smlm_sched.h,
+# The instruction, image, trace, snapshot, collector, run-format, app-slot and Bluetooth
+# tables (smlm_isa.h, smlm_image.h, smlm_trace.h, smlm_snapshot.h, smlm_codec.h, smlm_sched.h,
 # smlm_run.h, smlm_slot.h, smlm_bluetooth.h, smlm_chance.h), the instructions of a program that a test writes by hand
 # (smlm_ops.h, for test/assembly.h) and the loop that the Arm ports time
 # (smlm_loop.h), generated from spec/isa, spec/image,
-# spec/trace, spec/sched, spec/run, spec/slot and spec/bluetooth by tools/gen/gen.rb into a directory it
+# spec/trace, spec/snapshot, spec/sched, spec/run, spec/slot and spec/bluetooth by tools/gen/gen.rb into a directory it
 # owns in the build tree.  The command reruns when any specification, the
 # generator or the Strata library changes; the generator rewrites only headers
 # whose text changed, so Ninja (restat) recompiles nothing when none did.
@@ -239,6 +239,7 @@ file(GLOB_RECURSE smlm_tables_inputs CONFIGURE_DEPENDS
 add_custom_command(
     OUTPUT ${smlm_tables_dir}/smlm_isa.h ${smlm_tables_dir}/smlm_image.h
         ${smlm_tables_dir}/smlm_trace.h ${smlm_tables_dir}/smlm_sched.h
+        ${smlm_tables_dir}/smlm_snapshot.h
         ${smlm_tables_dir}/smlm_run.h ${smlm_tables_dir}/smlm_codec.h
         ${smlm_tables_dir}/smlm_ops.h ${smlm_tables_dir}/smlm_loop.h
         ${smlm_tables_dir}/smlm_slot.h ${smlm_tables_dir}/smlm_budget.h
@@ -250,6 +251,7 @@ add_custom_command(
 add_library(smlm_tables INTERFACE
     ${smlm_tables_dir}/smlm_isa.h ${smlm_tables_dir}/smlm_image.h
     ${smlm_tables_dir}/smlm_trace.h ${smlm_tables_dir}/smlm_sched.h
+    ${smlm_tables_dir}/smlm_snapshot.h
     ${smlm_tables_dir}/smlm_run.h ${smlm_tables_dir}/smlm_codec.h
     ${smlm_tables_dir}/smlm_ops.h ${smlm_tables_dir}/smlm_loop.h
     ${smlm_tables_dir}/smlm_slot.h ${smlm_tables_dir}/smlm_budget.h
@@ -295,6 +297,7 @@ function(smlm_runtime_archive name)
 		${PROJECT_SOURCE_DIR}/src/admission.c
 		${PROJECT_SOURCE_DIR}/src/bit_write.c
 		${PROJECT_SOURCE_DIR}/src/callers.c
+		${PROJECT_SOURCE_DIR}/src/snapshot.c
 		${PROJECT_SOURCE_DIR}/src/codec.c
 		${PROJECT_SOURCE_DIR}/src/container.c
 		${PROJECT_SOURCE_DIR}/src/engine.c
@@ -303,6 +306,7 @@ function(smlm_runtime_archive name)
 		${PROJECT_SOURCE_DIR}/src/mailbox.c
 		${PROJECT_SOURCE_DIR}/src/text_queue.c
 		${PROJECT_SOURCE_DIR}/src/message_decode.c
+		${PROJECT_SOURCE_DIR}/src/heap_use.c
 		${PROJECT_SOURCE_DIR}/src/object.c
 		${PROJECT_SOURCE_DIR}/src/bound.c
 		${PROJECT_SOURCE_DIR}/src/devices.c
@@ -440,9 +444,18 @@ if(NOT CMAKE_CROSSCOMPILING)
 	target_link_libraries(smlm_needs_text PRIVATE smlm_section_file
 	    smlm_tables)
 
+	# Its reader of a snapshot, which words a fault as smlm does.
+	add_library(smlm_snapshot_text STATIC
+	    ${smlm_root}/tools/smlm-inspect/snapshot_text.c)
+	target_include_directories(smlm_snapshot_text
+	    PUBLIC ${smlm_root}/tools/smlm-inspect PRIVATE src)
+	target_link_libraries(smlm_snapshot_text PUBLIC smlm_board
+	    PRIVATE smlm_section_file smlmicro smlm_tables)
+
 	add_executable(smlm-inspect ${smlm_root}/tools/smlm-inspect/smlm-inspect.c)
 	target_include_directories(smlm-inspect PRIVATE src)
-	target_link_libraries(smlm-inspect PRIVATE smlm_schema_text smlm_needs_text
+	target_link_libraries(smlm-inspect PRIVATE smlm_snapshot_text
+	    smlm_schema_text smlm_needs_text
 	    smlm_section_file smlmicro smlm_tables)
 
 	# smlm, which runs images on this host over the runtime and the POSIX

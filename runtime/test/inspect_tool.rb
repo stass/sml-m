@@ -2,11 +2,12 @@
 
 # smlm-inspect as a program: its exit status and its two streams for an image
 # it shows, one whose schema section is refused, one that is no image, a file
-# that is not there, and no argument.
+# that is not there, and no argument; and for a snapshot that is whole, damaged,
+# none, or given with a file that is no image.
 #
-#   ruby inspect_tool.rb SMLM_INSPECT SCHEMAS_EVERY_HEX
+#   ruby inspect_tool.rb SMLM_INSPECT SCHEMAS_EVERY_HEX FUZZ_SNAPSHOT_SEEDS
 #
-# What the text says of each word is test_schema_text's.
+# What the text says of each word is test_schema_text's and test_snapshot_text's.
 
 require "open3"
 require "tmpdir"
@@ -28,7 +29,7 @@ def expect(name, answer, status, out, err)
   abort "#{name}: exit #{got.exitstatus}, output #{got_out.inspect}, error #{got_err.inspect}"
 end
 
-tool, fixture = ARGV
+tool, fixture, seeds = ARGV
 image = [File.readlines(fixture).map { _1.sub(/#.*/, "") }.join.delete(" \n")].pack("H*")
 abort "the fixture's CRC is not its own" unless with_crc(image) == image
 
@@ -49,6 +50,22 @@ Dir.mktmpdir do |dir|
          "smlm-inspect: the schema section, word 7: an unused field that is not zero\n")
   expect("a cut image", run.call(image[0, 200]), 1, "", /\Asmlm-inspect: not an image: /)
   expect("no file", Open3.capture3(tool, File.join(dir, "none\e")), 2, "", /\A[^\e]*none\\x1[bB][^\e]*\z/)
-  expect("no argument", Open3.capture3(tool), 2, "", "usage: smlm-inspect IMAGE\n")
+  expect("no argument", Open3.capture3(tool), 2, "", /\Ausage: smlm-inspect IMAGE\n/)
+
+  abort "no sample of a snapshot" unless system(seeds, dir)
+  snapshot = File.binread(File.join(dir, "sample"))[1..] # behind the fuzz target's own byte
+  shown = File.join(dir, "snapshot")
+  read = lambda do |bytes, *images|
+    File.binwrite(shown, bytes)
+    Open3.capture3(tool, "--snapshot", shown, *images)
+  end
+  File.binwrite(path, image)
+  whole = /\Asnapshot at 2\.500 s .*^    at code offset 21$/m
+  expect("a snapshot", read.call(snapshot), 0, whole, "")
+  expect("a snapshot with an image", read.call(snapshot, path), 0, whole, "")
+  expect("a damaged snapshot", read.call(snapshot[0..-2]), 1, /are damaged and not shown/, "")
+  expect("no snapshot", read.call(image), 1, "", /\Asmlm-inspect: no record of a snapshot/)
+  expect("no image beside it", read.call(snapshot, shown), 2, "", /\Asmlm-inspect: not an image: /)
+  expect("no snapshot named", Open3.capture3(tool, "--snapshot"), 2, "", /\Ausage: /)
 end
-puts "smlm-inspect: 5 runs as expected"
+puts "smlm-inspect: 11 runs as expected"

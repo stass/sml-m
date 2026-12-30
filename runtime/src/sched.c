@@ -178,7 +178,6 @@ static void		 clear(smlm_sched_rotation_t *r);
 static bool		 first_ready(const smlm_sched_rotation_t *r,
     uint32_t *at);
 static uint32_t		 hand_out(uint32_t credit, uint32_t left);
-static bool		 is_ready(const smlm_sched_rotation_t *r, uint32_t i);
 static bool		 joins_round(const smlm_sched_t *s,
     const smlm_sched_app_t *a);
 static bool		 judge_turn(const smlm_sched_t *s, plan_t *p);
@@ -270,16 +269,10 @@ after(uint32_t i, uint32_t count)
 	return (i + 1 == count ? 0 : i + 1);
 }
 
-static bool
-is_ready(const smlm_sched_rotation_t *r, uint32_t i)
-{
-	return ((r->ready[i / 32] >> (i % 32) & 1u) != 0);
-}
-
 static void
 set_ready(smlm_sched_t *s, smlm_sched_rotation_t *r, uint32_t i)
 {
-	if (!is_ready(r, i)) {
+	if (!smlm_sched_ready(r, i)) {
 		r->ready[i / 32] |= 1u << (i % 32);
 		r->ready_count++;
 #ifndef SMLM_SCHED_SEED_WAKE_UNCOUNTED
@@ -293,7 +286,7 @@ set_ready(smlm_sched_t *s, smlm_sched_rotation_t *r, uint32_t i)
 static void
 clear_ready(smlm_sched_t *s, smlm_sched_rotation_t *r, uint32_t i)
 {
-	if (is_ready(r, i)) {
+	if (smlm_sched_ready(r, i)) {
 		r->ready[i / 32] &= ~(1u << (i % 32));
 		r->ready_count--;
 		s->ready_count--;
@@ -321,7 +314,7 @@ first_ready(const smlm_sched_rotation_t *r, uint32_t *at)
 
 	for (uint32_t i = 0; i < r->count; i++) {
 		COUNT(probes);
-		if (is_ready(r, w)) {
+		if (smlm_sched_ready(r, w)) {
 			*at = w;
 			return (true);
 		}
@@ -518,9 +511,9 @@ alone(const smlm_sched_t *s, smlm_sched_worker_t w)
 	ready -= a->slots.ready_count - 1;
 #endif
 #ifdef SMLM_SCHED_SEED_ALLOWANCE_MISSED
-	return (ready == 1 && is_ready(&a->slots, w.index));
+	return (ready == 1 && smlm_sched_ready(&a->slots, w.index));
 #endif
-	return (ready == 1 && is_ready(&a->slots, w.index) &&
+	return (ready == 1 && smlm_sched_ready(&a->slots, w.index) &&
 	    joins_round(s, a));
 }
 
@@ -682,7 +675,7 @@ judge_turn(const smlm_sched_t *s, plan_t *p)
 	const smlm_sched_rotation_t *r = owner_of(s, s->turn.worker);
 	smlm_sched_worker_t w = s->turn.worker;
 	uint32_t credit = s->turn.credit;
-	bool waited = !is_ready(r, w.index);
+	bool waited = !smlm_sched_ready(r, w.index);
 	bool fits = !s->config.single_step && credit >= s->config.maxstep;
 
 	if (waited && !first_ready(r, &w.index)) {
@@ -751,7 +744,7 @@ decide(const smlm_sched_t *s, uint32_t left, bool polled, bool mandatory)
 	COUNT(decisions);
 #ifdef SMLM_SCHED_SEED_TURN_FIRST
 	if (s->phase == SMLM_SCHED_RUNNING &&
-	    is_ready(owner_of(s, s->turn.worker), s->turn.worker.index))
+	    smlm_sched_ready(owner_of(s, s->turn.worker), s->turn.worker.index))
 		mandatory = false;
 #endif
 	if (s->phase == SMLM_SCHED_OVER)
@@ -887,7 +880,7 @@ call_worker(smlm_sched_t *s, const smlm_sched_env_t *env,
 #ifdef SMLM_SCHED_SEED_JUDGE_EVERY_CALL
 	if (step.worker.kind == SMLM_SCHED_MANDATORY &&
 	    s->phase == SMLM_SCHED_RUNNING &&
-	    is_ready(owner_of(s, s->turn.worker), s->turn.worker.index)) {
+	    smlm_sched_ready(owner_of(s, s->turn.worker), s->turn.worker.index)) {
 		ask(s, env, s->turn.worker);
 		if (s->cost > s->turn.credit) {
 			if (s->unobserved)

@@ -454,7 +454,7 @@ M0 in progress (repo + skeletons). Today:
   shapes + singletons only a message names; `Driver.descriptors` = none until
   an operation takes a message; listing part `Message_listing`; read back by
   `tools/smlm-inspect` (`schema_text.h`, fuzz target `fuzz_schemas.c`; needs + settings
-  `needs_text.h`, `fuzz_needs.c`);
+  `needs_text.h`, `fuzz_needs.c`; `--snapshot`: Snapshot, below);
   admitted by `runtime/src/schemas.c` (one forward pass per growth of a
   counted object; its pass record = `SMLM_SCHEMAS_SCRATCH_BYTES` of the
   working memory of a load whose image has the section); rules =
@@ -633,6 +633,17 @@ each test's comment names its seed).
   `compiler/test/end_to_end/fault_lines.rb BIN WORK`. Callers of a fault:
   `smlm_health_callers` (kept over a restart; test `test_restarts` `test_callers_*`)
   -> report lines `caller`.
+  Snapshot: layout = `spec/snapshot` (`smlm_snapshot.h`; the one source w/
+  `decoders:` in `tables.rb`: `smlm_snapshot_get_*` beside `_put_*`); writer
+  `runtime/src/snapshot.c` (own archive member; reads the engine by accessors
+  only; `heap_use.c` beside it: a runtime object is linked whole, so an accessor
+  only it needs goes there, not into `engine.c`), checksum `snapshot.h`; reader `tools/smlm-inspect/snapshot_text.c`
+  (image by size + checksum of its code; places by `source_map.c`, a fault by
+  `fault_words.c`). New field: spec, both sides, `SMLM_SNAPSHOT_BYTES`
+  (`smlmicro.h`; static assert). Tests `test_snapshot` (engine),
+  `test_snapshot_text` (text, every cut + bit), fuzz `fuzz_snapshot.c` (byte 0
+  bit 0 = records resealed first, else nothing gets past the checksums); seeds
+  `SMLM_SNAPSHOT_SEED_*`, `SMLM_INSPECT_SEED_*`.
   `host/` (lib `host`, the only compiler lib w/ I/O) = `Spawn.run` (the
   ONE way to run a program: argv, no shell parses it, no PATH lookup,
   explicit environment, stdin null,

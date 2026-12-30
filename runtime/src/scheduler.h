@@ -102,6 +102,13 @@ smlm_sched_ready_words(uint32_t count)
 	return (count / 32 + (count % 32 != 0));
 }
 
+/* Whether worker i of the rotation, below its count, has a pending unit. */
+static inline bool
+smlm_sched_ready(const smlm_sched_rotation_t *r, uint32_t i)
+{
+	return ((r->ready[i / 32] >> (i % 32) & 1u) != 0);
+}
+
 /*
  * An app's books and the rotation over its process slots.  The host passes
  * weight, cap and the rotation's count and ready, a count of 0 for an app

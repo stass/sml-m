@@ -2301,10 +2301,62 @@ target_link_libraries(smlm_fuzz_needs PUBLIC smlm_needs_text smlm_tables)
 target_link_libraries(test_needs_text PRIVATE smlm_fuzz_needs)
 add_executable(fuzz_needs_seeds fuzz_needs_seeds.c)
 target_link_libraries(fuzz_needs_seeds PRIVATE smlm_fuzz_needs)
+# The fuzz target of the reader of a snapshot (fuzz_snapshot.h), for
+# test_snapshot_text and for fuzz_snapshot_seeds, which writes its seed corpus;
+# and the snapshots of an engine that it reads.
+add_library(smlm_fuzz_snapshot STATIC fuzz_snapshot.c)
+target_include_directories(smlm_fuzz_snapshot PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(smlm_fuzz_snapshot PUBLIC smlm_snapshot_text
+    smlm_tables)
+target_link_libraries(test_snapshot_text PRIVATE smlm_fuzz_snapshot)
+add_executable(fuzz_snapshot_seeds fuzz_snapshot_seeds.c)
+target_link_libraries(fuzz_snapshot_seeds PRIVATE smlm_fuzz_snapshot)
+target_link_libraries(test_snapshot PRIVATE smlm_container_samples
+    smlm_snapshot_text)
+# The writer and the reader each with a fault: a cut snapshot that calls itself
+# whole, callers left out without a word, a word of a
+# frame that is copied, a checksum that is not of all the code, bytes counted that are no record, a
+# process that waits called ready; a damaged record shown, a missing process
+# passed over, lines of an image that the app does not run, and names of another
+# instruction set.
+foreach(row IN ITEMS
+    "snapshot|SNAPSHOT_SEED_CUT_UNSAID|test_every_size"
+    "snapshot|SNAPSHOT_SEED_FRAMES_UNSAID|test_waits"
+    "snapshot|SNAPSHOT_SEED_SLOT_COPIED|test_holds_no_data"
+    "snapshot|SNAPSHOT_SEED_SUM_SHORT|test_finds_image"
+    "snapshot|SNAPSHOT_SEED_HALF_RECORD|test_every_size"
+    "snapshot|SNAPSHOT_SEED_ALL_READY|test_waits"
+    "snapshot_text|INSPECT_SEED_ANY_SUM|test_damage"
+    "snapshot_text|INSPECT_SEED_MISSING_UNSAID|test_damage"
+    "snapshot_text|INSPECT_SEED_ANY_IMAGE|test_text"
+    "snapshot_text|INSPECT_SEED_ANY_INSTRUCTIONS|test_unknown")
+	string(REPLACE "|" ";" row "${row}")
+	list(GET row 0 part)
+	list(GET row 1 seed_macro)
+	list(GET row 2 case)
+	string(TOLOWER "test_${part}_${seed_macro}" name)
+	if(part STREQUAL "snapshot")
+		add_executable(${name} test_snapshot.c
+		    ${PROJECT_SOURCE_DIR}/src/snapshot.c)
+		target_link_libraries(${name} PRIVATE smlm_container_samples)
+	else()
+		add_executable(${name} test_snapshot_text.c fuzz_snapshot.c
+		    ${smlm_root}/tools/smlm-inspect/snapshot_text.c)
+	endif()
+	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_compile_definitions(${name} PRIVATE SMLM_${seed_macro})
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_snapshot_text
+	    smlm_section_file smlmicro smlm_tables)
+	add_test(NAME ${name} COMMAND ${name})
+	set_tests_properties(${name} PROPERTIES
+	    PASS_REGULAR_EXPRESSION "FAIL ${case}:")
+endforeach()
 # smlm-inspect run as a program.
 add_test(NAME smlm_inspect_tool COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/inspect_tool.rb $<TARGET_FILE:smlm-inspect>
-    ${smlm_root}/spec/bytes/schemas_every.hex)
+    ${smlm_root}/spec/bytes/schemas_every.hex
+    $<TARGET_FILE:fuzz_snapshot_seeds>)
 add_executable(fuzz_schemas_seeds fuzz_schemas_seeds.c)
 target_include_directories(fuzz_schemas_seeds PRIVATE
     ${PROJECT_SOURCE_DIR}/src)
@@ -4348,7 +4400,8 @@ set_tests_properties(stop_flag_chokepoint_seed_refused PROPERTIES
 
 # Only the object memory and the interpreter open object_access.h, where
 # the object memory's type is complete, and steps.h: the check refuses any
-# source or build file of the tree but object.c and interp.c that defines
+# source or build file of the tree but object.c, heap_use.c, which only tells
+# how full the heap is, and interp.c that defines
 # SMLM_OBJECT_ACCESS or SMLM_INTERPRETER, the macros the two headers ask
 # for.  The host tests reach the object memory through object.h; the
 # compile seeds, which must not compile, are exempt.  Its seed tree holds
@@ -4357,7 +4410,7 @@ set_tests_properties(stop_flag_chokepoint_seed_refused PROPERTIES
 # -D, each refused.
 add_test(NAME object_access_chokepoint COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb object_access
-    ${smlm_root} runtime/src/object.c,runtime/src/interp.c
+    ${smlm_root} runtime/src/object.c,runtime/src/heap_use.c,runtime/src/interp.c
     runtime/test/chokepoint_seeds runtime/test/compile_seeds)
 add_test(NAME object_access_chokepoint_seed_refused COMMAND ${SMLM_RUBY}
     ${CMAKE_CURRENT_SOURCE_DIR}/chokepoint_check.rb object_access
@@ -4466,6 +4519,12 @@ if(SMLM_FUZZER)
 	target_link_libraries(fuzz_needs PRIVATE smlm_needs_text smlm_tables)
 	target_link_options(fuzz_needs PRIVATE -fsanitize=fuzzer)
 
+	add_executable(fuzz_snapshot fuzz_snapshot.c)
+	target_include_directories(fuzz_snapshot PRIVATE ${PROJECT_SOURCE_DIR}/src)
+	target_link_libraries(fuzz_snapshot PRIVATE smlm_snapshot_text
+	    smlm_tables)
+	target_link_options(fuzz_snapshot PRIVATE -fsanitize=fuzzer)
+
 	add_executable(fuzz_tables fuzz_tables.c fuzz_tables_entry.c)
 	target_include_directories(fuzz_tables PRIVATE
 	    ${PROJECT_SOURCE_DIR}/src)
@@ -4516,6 +4575,7 @@ if(SMLM_FUZZER)
 	        --fuzz rom_board:$<TARGET_FILE:fuzz_rom_board>:$<TARGET_FILE:fuzz_rom_board_seeds>
 	        --fuzz schemas:$<TARGET_FILE:fuzz_schemas>:$<TARGET_FILE:fuzz_schemas_seeds>
 	        --fuzz needs:$<TARGET_FILE:fuzz_needs>:$<TARGET_FILE:fuzz_needs_seeds>
+	        --fuzz snapshot:$<TARGET_FILE:fuzz_snapshot>:$<TARGET_FILE:fuzz_snapshot_seeds>
 	        --fuzz tables:$<TARGET_FILE:fuzz_tables>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_tables_seeds
 	        --fuzz messages:$<TARGET_FILE:fuzz_messages>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_messages_seeds
 	        --fuzz decode:$<TARGET_FILE:fuzz_decode>:${CMAKE_CURRENT_BINARY_DIR}/fuzz_decode_seeds
@@ -4533,6 +4593,7 @@ if(SMLM_FUZZER)
 	    fuzz_serial_board fuzz_serial_board_seeds
 	    fuzz_rom_board fuzz_rom_board_seeds
 	    fuzz_schemas fuzz_schemas_seeds fuzz_needs fuzz_needs_seeds
+	    fuzz_snapshot fuzz_snapshot_seeds
 	    fuzz_tables
 	    fuzz_messages fuzz_decode fuzz_characteristic
 	    fuzz_characteristic_seeds fuzz_bluetooth_check

@@ -451,6 +451,10 @@ uint32_t	smlm_object_word(const smlm_object_t *object);
 uint32_t	smlm_frontier(const smlm_objects_t *objects,
     smlm_space_kind_t space);
 
+/* The words of the heap below its frontier, and all that it has (heap_use.c). */
+uint32_t	smlm_heap_used(const smlm_objects_t *objects);
+uint32_t	smlm_heap_words(const smlm_objects_t *objects);
+
 /* ------------------------------------------------------------ allocation */
 
 /*

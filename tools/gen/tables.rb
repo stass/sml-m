@@ -3,7 +3,7 @@
 
 require "strata"
 
-# The tables of spec/isa, spec/image, spec/trace, spec/codec, spec/sched, spec/run, spec/slot and spec/bluetooth, read from the checked Strata model
+# The tables of spec/isa, spec/image, spec/trace, spec/snapshot, spec/codec, spec/sched, spec/run, spec/slot and spec/bluetooth, read from the checked Strata model
 # into a value both renderers (c.rb, ocaml.rb) share. Every name, number and
 # type comes from the model and the declarations of its relations; SOURCES
 # says only which relations are tables and what shape each has. gen.rb is
@@ -86,9 +86,10 @@ module Gen
   Layout = Data.define(:name, :size, :fields, :max_carry)
   # encoders: whether the renderers also write each layout's fields, which
   # a writer of ours needs (spec/trace), or only give their offsets and
-  # sizes to readers. text: the TextKinds of a specification with a text
+  # sizes to readers; decoders: whether they also read each layout's fields
+  # back into the values that an encoder takes. text: the TextKinds of a specification with a text
   # form (spec/trace), by kind code; empty for the others.
-  Tables = Data.define(:spec, :path, :constants, :enums, :layouts, :encoders, :text)
+  Tables = Data.define(:spec, :path, :constants, :enums, :layouts, :encoders, :decoders, :text)
   # A field of a line of the text form (spec/trace, text_field): its text
   # name, whether it is the header's (else its kind's payload's), the Field
   # it spells there, the most bytes it carries (nil for a field of fixed
@@ -110,6 +111,8 @@ module Gen
   # enumerated field in `enum_value`, as spec/trace does), or false.
   # encoders: whether C of ours writes the layouts, as it does those of
   # spec/trace and spec/slot, while those of spec/image are only read in C.
+  # decoders: whether C of ours reads them whole, as smlm-inspect does those of
+  # spec/snapshot.
   # sets: columns the members gain from other relations (SetColumn);
   # joins: columns they gain from a relation of one row per member
   # (JoinColumn).
@@ -141,9 +144,9 @@ module Gen
   # nil for the whole file. languages: the renderers whose output has a
   # consumer; spec/sched has none in OCaml, so it renders no OCaml module.
   Source = Data.define(:spec, :path, :uses, :constants, :texts, :enums, :layouts, :section,
-                       :languages, :encoders) do
+                       :languages, :encoders, :decoders) do
     def initialize(spec:, path:, uses:, constants:, enums:, layouts:, texts: nil, section: nil,
-                   languages: %w[c ocaml], encoders: layouts == :indexed)
+                   languages: %w[c ocaml], encoders: layouts == :indexed, decoders: false)
       super
     end
 
@@ -330,6 +333,14 @@ module Gen
               EnumSource.new(relation: :text_mark, name: :name, key: :code)],
       layouts: :indexed
     ),
+    # A snapshot of an engine: the runtime writes it, smlm-inspect reads it.
+    Source.new(
+      spec: :snapshot, path: "spec/snapshot/snapshot.dl", uses: [], languages: %w[c],
+      constants: :constant,
+      enums: [EnumSource.new(relation: :record_kind, name: :name, key: :code),
+              EnumSource.new(relation: :activity, name: :name, key: :code)],
+      layouts: :sized, encoders: true, decoders: true
+    ),
     # The codec's leaves and bounds: the compiler's sendable check and the
     # admission of a schema section read them.
     Source.new(
@@ -404,7 +415,7 @@ module Gen
         spec: Name.of(source.spec), path: source.path,
         constants: constants(source, program, model) + texts(source, model),
         enums: source.enums.map { enum(_1, program, model, enum_relations) },
-        layouts:, encoders: source.encoders,
+        layouts:, encoders: source.encoders, decoders: source.decoders,
         text: source.layouts == :indexed ? text_kinds(model, layouts) : []
       )
     end

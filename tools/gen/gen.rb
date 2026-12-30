@@ -8,7 +8,7 @@
 # owns; spec/sched, spec/run and spec/slot only in C but for the capacity of
 # the largest slot, and spec/budget/library.dl only in OCaml.
 #
-#   ruby tools/gen/gen.rb c DIR       smlm_isa.h, smlm_image.h, smlm_trace.h,
+#   ruby tools/gen/gen.rb c DIR       smlm_isa.h, smlm_image.h, smlm_trace.h, smlm_snapshot.h,
 #                                     smlm_codec.h, smlm_sched.h, smlm_run.h,
 #                                     smlm_slot.h, smlm_budget.h,
 #                                     smlm_bluetooth.h, smlm_chance.h,

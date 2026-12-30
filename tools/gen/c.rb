@@ -40,6 +40,7 @@ module Gen
        *tables.enums.select { byte_keyed?(_1) }.map { by_key(_1, prefix) },
        *tables.layouts.map { layout(_1, prefix) },
        *(encoders(tables, prefix) if tables.encoders),
+       *(decoders(tables, prefix) if tables.decoders),
        *(text_fields(tables, prefix) unless tables.text.empty?),
        "#endif /* !#{guard} */\n"].join("\n")
     end
@@ -309,6 +310,46 @@ module Gen
                     ["uint8_t *out", "const #{type} *v"])}
         {
         #{stores.join.chomp}
+        }
+      C
+    end
+
+    # The little-endian load every decoder makes, then for each layout the
+    # decoder that fills the structure its encoder takes, from the same offsets
+    # and sizes.
+    def decoders(tables, prefix)
+      get = "#{prefix.snake}_get_le"
+      load = <<~C
+        /* The number whose size bytes, at most eight, lie at at, least significant first. */
+        static inline uint64_t
+        #{get}(const uint8_t *at, size_t size)
+        {
+        \tuint64_t value = 0;
+
+        \tfor (size_t i = 0; i < size; i++)
+        \t\tvalue |= (uint64_t)at[i] << (8 * i);
+        \treturn (value);
+        }
+      C
+      [load, *tables.layouts.map { decoder(_1, prefix, get) }]
+    end
+
+    def decoder(layout, prefix, get)
+      name = prefix + layout.name
+      loads = layout.fields.map do |field|
+        macro = (name + field.name).upper
+        value = "v->#{field.name.snake}"
+        next "\t__builtin_memcpy(#{value}, in + #{macro}_OFFSET,\n\t    #{macro}_SIZE);\n" if field.octets
+
+        "\t#{value} = (uint#{8 * field.size}_t)#{get}(\n\t    in + #{macro}_OFFSET, #{macro}_SIZE);\n"
+      end
+      <<~C
+        #{comment(["Reads every field of the #{name.upper}_SIZE bytes at in into *v."]).chomp}
+        static inline void
+        #{signature("#{prefix.snake}_get_#{layout.name.snake}",
+                    ["const uint8_t *in", "#{(name + Name.of(:fields)).snake}_t *v"])}
+        {
+        #{loads.join.chomp}
         }
       C
     end

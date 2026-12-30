@@ -12,8 +12,8 @@
  * constant section, which nearly every access takes; the other leg stays
  * out of line in object.c, and object.h exports the
  * resolver and the field load and store out of line for every other
- * caller, which sees smlm_objects_t opaque.  Only object.c and the
- * interpreter (interp.c, through steps.h) define SMLM_OBJECT_ACCESS or
+ * caller, which sees smlm_objects_t opaque.  Only object.c, heap_use.c
+ * and the interpreter (interp.c, through steps.h) define SMLM_OBJECT_ACCESS or
  * SMLM_INTERPRETER first and include it: the compile seed
  * objects_outside_access proves that another includer fails, and the
  * build check object_access_chokepoint refuses any other source that

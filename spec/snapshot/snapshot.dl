@@ -1,0 +1,161 @@
+# spec/snapshot: the bytes of a snapshot of an engine, format 1: the kinds of
+# record, the fields of each at their widths, the checksum that ends each, and
+# the order of the records. The runtime writes them and smlm-inspect reads
+# them, each through C that is generated from these facts.
+#
+# Numbers are unsigned and little-endian. A snapshot is one record of the
+# engine; then, for each app in the order of the numbers, its record and the
+# records of its processes in the order of theirs. It ends with the last that
+# the buffer held whole.
+
+# ------------------------------------------------------------- the figures
+
+relation constant(name: symbol, value: 0x0..0xFFFFFFFF) lone per name.
+
+constant(name: :format, value: 1).
+# Places of callers in the record of a process: of a live one, and of the one
+# that a fault ended last, whose record in the engine has no more.
+constant(name: :callers, value: 8).
+constant(name: :fault_callers, value: 4).
+# No operation: the process has run none, or there is no process.
+constant(name: :no_operation, value: 0xFFFFFFFF).
+
+# The checksum of bytes: from sum_start, for each four bytes as one number, the
+# last ones with zeros behind them, the number is put into the sum by
+# exclusive or, the sum is multiplied by sum_factor and turned left by sum_turn
+# bits. The factor is twice half_factor and one, so it is odd and each step can be
+# undone: two runs of bytes that differ in one number alone never have the same
+# checksum.
+relation checksum(start: 0x0..0xFFFFFFFF, half_factor: 0x1..0x7FFFFFFF, turn: 1..31) one.
+
+checksum(start: 0x534D4C4D, half_factor: 0x4F1BBCD8, turn: 15).
+
+constant(name: :sum_start, value: s) if checksum(start: s).
+constant(name: :sum_factor, value: 2 * h + 1) if checksum(half_factor: h).
+constant(name: :sum_turn, value: n) if checksum(turn: n).
+
+# ------------------------------------------------------------- the records
+
+# A record begins with the mark, whose low byte is the code of its kind. No other
+# number in a snapshot is likely to be one: it is where a reader that has met
+# damage goes on.
+relation mark(value: 0x100..0xFFFFFF00) one.
+mark(value: 0x534E5000). # SNP in the three upper bytes
+constant(name: :mark, value: m) if mark(value: m).
+
+relation record_kind(name: symbol, code: 1..255) lone per name, lone per code.
+
+record_kind(name: :engine,  code: 1).
+record_kind(name: :app,     code: 2).
+record_kind(name: :process, code: 3).
+
+# What the process of a slot does.
+relation activity(name: symbol, code: 1..255) lone per name, lone per code.
+
+activity(name: :ready,      code: 1). # its next step can be run
+activity(name: :waits,      code: 2). # until something reaches it, or a time
+activity(name: :starts,     code: 3). # it lives and has run no instruction yet
+activity(name: :stopped,    code: 4). # the slot has no process and gets none by itself
+activity(name: :restarting, code: 5). # the slot has none and is to have one again
+
+relation width(type: symbol, bytes: integer) lone per type.
+
+width(type: :u32, bytes: 4).
+width(type: :u64, bytes: 8).
+# Places in the code as numbers of four bytes, the innermost caller first, and
+# zeros behind the last.
+width(type: :places, bytes: 4 * n) if constant(name: :callers, value: n).
+width(type: :fault_places, bytes: 4 * n) if constant(name: :fault_callers, value: n).
+
+# What a record says between its kind and its checksum, in this order.
+relation says(record: record_kind, position: 1..255, name: symbol, type: width, meaning: string)
+  lone per (record, position), lone per (record, name).
+
+# In every format the mark and the format stand first in this record, so that a
+# reader of one knows another.
+says(record: :engine, position: 1, name: :format, type: :u32, meaning: "The constant format.").
+says(record: :engine, position: 2, name: :instructions, type: :u32,
+     meaning: "The number of the instruction set, the minor version of an image: it says what operation and fault mean.").
+says(record: :engine, position: 3, name: :bytes, type: :u32, meaning: "The bytes of the records written, with this one.").
+says(record: :engine, position: 4, name: :whole, type: :u32, meaning: "The bytes of all the records that there are.").
+says(record: :engine, position: 5, name: :clock, type: :u64, meaning: "The clock of the engine, in ticks, or 0 where no app is loaded that has a process.").
+says(record: :engine, position: 6, name: :tick_hz, type: :u32, meaning: "The ticks of a second.").
+says(record: :engine, position: 7, name: :apps, type: :u32, meaning: "How many apps are loaded.").
+
+says(record: :app, position: 1, name: :app, type: :u32, meaning: "The number of the app, from 1.").
+says(record: :app, position: 2, name: :state, type: :u32, meaning: "Its state, an SMLM_APP_ constant.").
+says(record: :app, position: 3, name: :processes, type: :u32, meaning: "How many processes it has, numbered from 0.").
+says(record: :app, position: 4, name: :quiet, type: :u32, meaning: "1 where the engine owes it no cleanup, else 0.").
+says(record: :app, position: 5, name: :given_heap, type: :u32,
+     meaning: "The bytes of heap that its load gave each process whose class states none, or 0.").
+says(record: :app, position: 6, name: :code_bytes, type: :u32, meaning: "The bytes of its code section.").
+says(record: :app, position: 7, name: :code_sum, type: :u32, meaning: "The checksum of its code section.").
+
+says(record: :process, position: 1, name: :app, type: :u32, meaning: "The number of its app.").
+says(record: :process, position: 2, name: :process, type: :u32, meaning: "Its number in the app.").
+says(record: :process, position: 3, name: :class_index, type: :u32, meaning: "Its class, by its number in the image.").
+says(record: :process, position: 4, name: :activity, type: :u32, meaning: "What it does, the code of an activity.").
+says(record: :process, position: 5, name: :operation, type: :u32,
+     meaning: "The opcode of the instruction that it runs next or waits in, or no_operation.").
+says(record: :process, position: 6, name: :place, type: :u32, meaning: "The place of that instruction in the code, or 0.").
+says(record: :process, position: 7, name: :callers, type: :places,
+     meaning: "Where its callers go on, a run of equal ones once.").
+says(record: :process, position: 8, name: :frames, type: :u32,
+     meaning: "How many callers there are, each of a run counted.").
+says(record: :process, position: 9, name: :due, type: :u64,
+     meaning: "The clock at which its wait, or the wait before its restart, is over, or all ones: none.").
+says(record: :process, position: 10, name: :stack_used, type: :u32,
+     meaning: "The words of its stack below the frame of the running function.").
+says(record: :process, position: 11, name: :stack_words, type: :u32, meaning: "The words of its stack.").
+says(record: :process, position: 12, name: :heap_used, type: :u32, meaning: "The words of its heap in use, dead objects among them.").
+says(record: :process, position: 13, name: :heap_words, type: :u32, meaning: "The words of its heap.").
+says(record: :process, position: 14, name: :messages, type: :u32, meaning: "The messages in its mailbox.").
+says(record: :process, position: 15, name: :mailbox_used, type: :u32, meaning: "The words of the mailbox that they take.").
+says(record: :process, position: 16, name: :mailbox_words, type: :u32, meaning: "The words that the mailbox has for messages, 0 without one.").
+says(record: :process, position: 17, name: :registrations, type: :u32, meaning: "The registrations that it holds.").
+says(record: :process, position: 18, name: :fired, type: :u32, meaning: "Those that have fired and that it has not received.").
+says(record: :process, position: 19, name: :oldest, type: :u64,
+     meaning: "How many ticks the oldest message or firing has waited, or all ones: none.").
+says(record: :process, position: 20, name: :collections, type: :u32, meaning: "The finished collections of its heap.").
+says(record: :process, position: 21, name: :restarts, type: :u32, meaning: "How often it was started again.").
+says(record: :process, position: 22, name: :faults, type: :u32, meaning: "How many processes a fault has ended in this place.").
+says(record: :process, position: 23, name: :end, type: :u32, meaning: "How the last one ended, an SMLM_END_ constant.").
+says(record: :process, position: 24, name: :fault, type: :u32, meaning: "The number of the fault that ended it, or 0.").
+says(record: :process, position: 25, name: :fault_place, type: :u32, meaning: "The place of the instruction that faulted, or 0.").
+says(record: :process, position: 26, name: :fault_callers, type: :fault_places,
+     meaning: "Where its callers would have gone on.").
+says(record: :process, position: 27, name: :discarded, type: :u32,
+     meaning: "The messages, firings and answers that it left and nobody takes.").
+
+# ------------------------------------------------------ the derived layout
+
+# Where what a record says stands: behind the kind, each behind the one before.
+relation stands(record: symbol, position: integer, offset: integer) lone per (record, position).
+
+stands(record: r, position: 1, offset: b) if says(record: r, position: 1), width(type: :u32, bytes: b).
+stands(record: r, position: q, offset: o + b) if
+  stands(record: r, position: p, offset: o), says(record: r, position: p, type: t), width(type: t, bytes: b),
+  q = p + 1, says(record: r, position: q).
+
+forbid position_left_out if says(record: r, position: p), not stands(record: r, position: p).
+forbid record_says_nothing if record_kind(name: r), not says(record: r, position: 1).
+
+relation said_width(record: symbol, position: integer, bytes: integer) lone per (record, position).
+said_width(record: r, position: p, bytes: b) if says(record: r, position: p, type: t), width(type: t, bytes: b).
+
+relation said_bytes(record: symbol, bytes: integer) lone per record.
+said_bytes(record: r, bytes: n) if record_kind(name: r), n = sum(b) { said_width(record: r, bytes: b) }.
+
+relation layout(name: symbol, bytes: integer) lone per name.
+relation field(layout: symbol, offset: integer, name: symbol, size: integer, type: symbol, meaning: string)
+  lone per (layout, name), lone per (layout, offset).
+
+layout(name: r, bytes: n + 2 * b) if said_bytes(record: r, bytes: n), width(type: :u32, bytes: b).
+field(layout: r, offset: 0, name: :kind, size: b, type: :u32, meaning: "The mark, with the code of the kind in its low byte.") if
+  record_kind(name: r), width(type: :u32, bytes: b).
+field(layout: r, offset: o, name: n, size: b, type: t, meaning: m) if
+  stands(record: r, position: p, offset: o), says(record: r, position: p, name: n, type: t, meaning: m),
+  width(type: t, bytes: b).
+field(layout: r, offset: b + n, name: :checksum, size: b, type: :u32,
+      meaning: "The checksum of the bytes before it.") if
+  said_bytes(record: r, bytes: n), width(type: :u32, bytes: b).

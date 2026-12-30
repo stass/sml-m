@@ -1157,9 +1157,24 @@ bool		smlm_text_release(smlm_engine_t *e, smlm_app_id_t app,
 void		smlm_text_mark(smlm_engine_t *e, smlm_app_id_t app);
 
 /*
- * Writes a bounded, self-describing snapshot of the engine's state into
- * buffer and returns the bytes written.
+ * Writes what each app and each process of the engine does into the bytes bytes
+ * at buffer, for smlm-inspect to read on a computer, and returns how many it
+ * wrote: at most SMLM_SNAPSHOT_BYTES of the engine's apps and of the processes
+ * that smlm_health_app() counts in them all.  Records that do not fit are left
+ * out from the first on, and the snapshot says so.  0, with nothing written, for
+ * a buffer that does not hold the first record, SMLM_SNAPSHOT_BYTES(0, 0), or
+ * that shares a byte with an arena.
+ *
+ * What it writes is numbers about the programs and nothing of their data: no word
+ * of a stack, a heap or a message, and no text.
+ *
+ * It is called on the thread that runs the engine, between two runs, and changes
+ * nothing in the engine.  It reads the code of each app and at most the stack, the
+ * mailbox and the registrations of each process, once each.
  */
+#define	SMLM_SNAPSHOT_BYTES(apps, processes)			\
+	((size_t)40 + (size_t)36 * (apps) + (size_t)164 * (processes))
+
 size_t		smlm_snapshot(const smlm_engine_t *e, void *buffer, size_t bytes);
 
 #ifdef __cplusplus
