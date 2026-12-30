@@ -1,12 +1,15 @@
 item(id: :counted_branches_left, title: "What a sum and its test in one step leave open", severity: :medium) {
   body(text: """
     ADDJLT adds a constant of one byte to a slot, tests the sum against another slot and branches,
-    in one step. Its switch is on, as that of MOV2 was before its board runs, and no board has run
-    it: it stays only if one runs faster with it and none slower. Owed: cycles in turns on the Alif and the nRF54L15, one interpreter
-    for both sides, images built with counts = Count_and_branch and Count_apart (Driver.options),
-    each board's default dispatch; its worst cycles, faulting, taken and not, against its price of
-    3, on each board, the RP2040 and the RP2350 too; and the tuning programs that take none of it,
-    on an interpreter with and without the row. The held-out programs were not counted.
+    in one step. Two boards settled that its switch stays on
+    (records:measurements/2026-12-29-sum-and-test-on-two-boards.md@86cd68a): cycles -0.46% on the
+    Alif and -0.43% on the nRF54L15 over the tuning programs, sparks -5.6% and -5.3%, none slower by
+    more than 0.07% on its mean over placements. The interpreter with the row costs programs that
+    take none of it 0.03% and 0.11%. Its worst cycles, 29 and 36, are covered by its price of 3 and
+    would not be by 2 on the nRF54L15. Not measured: the RP2040 and the RP2350, the other dispatch
+    strategies and the held-out programs. twenty-four is slower by 2.6 to 5.1% on the nRF54L15 with
+    this row in the interpreter, through misses of the code cache and not the step: tracker
+    image_place_moves_nrf54l15_cycles.
 
     Steps of the 45 tuning programs, each at its smallest workload, a switch for each side: -1.09%
     on the mean, 20 changed, none slower; images -0.02%. By program, in percent: sparks -14.18,
