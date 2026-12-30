@@ -68,6 +68,10 @@ M0 in progress (repo + skeletons). Today:
   `library_color_screen_mark.sml` (seen by a show beside the glass) and `end_to_end/screens/known_screen.sml`, which needs one
   more function of the library: `libraries.rb` builds it with a changed copy (`ASKED`). What a screen takes of the heap =
   `screens_keep_a_word` in `app_differential.ml`.
+  Things over one another = `lay` (either chip): `covering` = which things lie at a place of a run and how far
+  they stay the same, `pieceOf` = what to put for that; the chip hands its own put (`put`, `putDown`) and is handed `laid`
+  beside the picture (`over`), NONE for a `show`. The rectangle lies on the glass. Every dot against `Screen.dot` of things
+  by chance = `end_to_end/screens/laid_*.sml` + `laid_things.sml`, seeds = `things_lie_over_one_another`.
 * Color of `screen`: `putDots` (down the columns of a picture, four dots a copy out of `fours`), `st7789` (a glass =
   data; `turn` -> the chip's order). A text in two colors = `Inked`, made by `colors`, which goes through a picture once;
   a plain text keeps `Cells` and its path. ST7789 = `st7789_model.{h,c}` (the chip's memory + commands); the runners' = `runner_color_screen.{h,c}` over it, an SPI part whose select is

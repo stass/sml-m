@@ -321,7 +321,7 @@ class ShippedLibraries
       "a text lit by another rule than a box" => ["= U32.andb (color, 0wx808080) <> 0w0", "= color = white"],
       "the lower of two parts in one byte dropped" => ["U8.orb (byteAt (upper, x, y), byteAt (lower, x, y - seam))", "byteAt (upper, x, y)"],
       "the lower dots of a text between rows dropped" => ["U8.shiftLeft (byte (y div 8 + 1), 0w8 - shift)", "0w0"],
-      "a box that fills the byte that it ends in" => ["if y + 8 > height then", "if y > height then"],
+      "a box that fills the byte that it ends in" => ["if y > height - 8 then", "if y > height then"],
       "a box that fills the byte that it begins in" => ["if y < 0 then U8.shiftLeft", "if y > 8 then U8.shiftLeft"],
       "a paper that is lit left dark" => ["if isLit paper then U8.xorb", "if false then U8.xorb"],
       "a paper that is lit beyond its picture" => ["U8.xorb (all, inked)", "U8.xorb (0wxFF, inked)"],
@@ -330,7 +330,7 @@ class ShippedLibraries
       "a text in two colors that takes no others" => ["val ink = taken oldInk and paper = taken oldPaper", "val ink = oldInk and paper = oldPaper"],
       "a box that keeps white in two colors" => ["height = height, color = taken color", "height = height, color = color"],
       "a rectangle that is cleared first" =>
-        ["            val* () =\n              drawPart (device, picture,", "            val* () = drawPart (device, box (oledWidth, oledHeight, black), 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n            val* () =\n              drawPart (device, picture,"],
+        ["            val* () =\n              drawPart (device, picture,", "            val* () = drawPart (device, box (oledWidth, oledHeight, black), NONE, 0, 0, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)\n            val* () =\n              drawPart (device, picture,"],
       "a picture that is moved to a row" => ["if y mod 8 <> 0 orelse", "if"],
       "a height that is not looked at" => [" orelse heightOf picture mod 8 <> 0", ""],
       "rows of eight asked for on the glass alone" => ["then Err RowsOfEight\n    else", "then (if x >= 128 then Ok () else Err RowsOfEight)\n    else"],
@@ -403,7 +403,7 @@ class ShippedLibraries
       "a picture that scrolls on" => ["0x2E:u8", "0xE3:u8"],
       "a byte less for a command that was cut" => ["      0xE3:u8, 0xE3:u8,", "      0xE3:u8,"],
       "settings that failed passed over" => ["val* () = command (device, settings)", "val _ = command (device, settings)"],
-      "the noise of the memory" => ["val* () = drawPart (device, box (oledWidth, oledHeight, black), 0, 0, oledWidth, oledHeight div 8, 0, 0)", "val () = ()"],
+      "the noise of the memory" => ["val* () = drawPart (device, box (oledWidth, oledHeight, black), NONE, 0, 0, oledWidth, oledHeight div 8, 0, 0)", "val () = ()"],
       "a start that asks nothing back" => ["lit)\n    in\n      isLitUp device", "lit)\n    in\n      Ok ()"],
       "a show that asks nothing back" => ["          in\n            isLitUp device", "          in\n            Ok ()"],
       "a dark screen taken for a lit one" => ["0wx40) = 0w0", "0wx40) <> 0w0"],
@@ -438,7 +438,7 @@ class ShippedLibraries
       "red where blue is" => ["bits (0w8, 0wxF800)", "bits (0w16, 0wx001F)"],
       "a long run of a color cut short" => ["fill (count - 64)", "fill (count - 65)"],
       "a rectangle that is cleared first" =>
-        ["          else drawDots (devices, picture,", "          else let val* () = drawDots (devices, box (columns, rows, black), 0, 0, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) in drawDots (devices, picture,",
+        ["          else drawDots (devices, picture,", "          else let val* () = drawDots (devices, box (columns, rows, black), NONE, 0, 0, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y)) in drawDots (devices, picture,",
          "firstDown + Int.max (0, y))\n        end", "firstDown + Int.max (0, y)) end\n        end"],
       "the next exchange begun one dot on" => ["val passed = y - top + count", "val passed = y - top + count + 1"],
       "a glass turned the other way" => ["1 => (0wx40, true, true, false)", "1 => (0wx80, true, false, true)"],
@@ -446,7 +446,7 @@ class ShippedLibraries
       "a turned glass whose sides are not exchanged" => ["then (height, width, row, column)", "then (width, height, row, column)"],
       "red and blue as at power on" => ["if blueFirst then", "if false then"],
       "an inverted glass left as it is" => ["if inverted then 0wx21 else 0wx20", "0wx20"],
-      "a memory shown before it is black" => ["val* () = draw (Lit, 0, 0, box (width, height, black))", "val* () = tell (devices, 0wx29)\n          val* () = draw (Lit, 0, 0, box (width, height, black))"],
+      "a memory shown before it is black" => ["val* () = draw (Lit, 0, 0, box (width, height, black), NONE)", "val* () = tell (devices, 0wx29)\n          val* () = draw (Lit, 0, 0, box (width, height, black), NONE)"],
       "no wait before the reset" => ["val () = wait 120\n          val* () = tell (devices, 0wx01)", "val* () = tell (devices, 0wx01)"],
       "a wait of no length behind the reset" => ["val* () = tell (devices, 0wx01)\n          val () = wait 120", "val* () = tell (devices, 0wx01)"],
       "no wait behind the end of sleep" => ["val () = wait 5\n", "\n"] }.each do |what, change|
@@ -490,6 +490,18 @@ class ShippedLibraries
       "library_screen_waits" => [[printing], [coloring, chip]] }.each do |name, (own, others)|
       lines = acts_of(File.join(@programs, name), lines: 0).lines_of("screen")
       wrong(name, "own #{own - lines}, others' #{others & lines}") unless own.all? { |first| lines.any? { (first..first + 3).cover?(_1) } } && others.none? { |first| lines.any? { (first..first + 3).cover?(_1) } }
+    end
+  end
+
+  # What lays things over one another is in the image of a program that asks for it alone, and
+  # of a small screen it then has nothing that is for a color chip.
+  def a_program_lays_for_its_own_chip
+    laying, *coloring = ["fun covering (", "fun putBox (", "fun ended bus =", "fun bitsOf color ="].map { line_of("screen", _1) }
+    source = File.join(__dir__, "screens/known_screen")
+    { "nothing over another" => [], "one thing over another" => [["knows (Screen.create part, false)", "ignore (Screen.lay (screen, 0, 0, 8, 8, [(0, 0, white), (2, 2, white)]))"]] }.each do |what, program|
+      lines = acts_of(source, program:, libraries: { "screen" => ASKED }, lines: 0).lines_of("screen")
+      has = ->(first) { lines.any? { (first..first + 3).cover?(_1) } }
+      wrong(what, "it has #{has.(laying) ? "" : "not "}what lays, and lines #{coloring.select(&has)} of a color chip") unless has.(laying) == program.any? && coloring.none?(&has)
     end
   end
 
@@ -558,9 +570,13 @@ class ShippedLibraries
     end
   end
 
-  # What only a test asks of a screen, in a copy of the library that says it.
-  ASKED = [["  val width : screen -> int\n", "  val width : screen -> int  val isStarted : screen -> bool\n"],
-           ["  fun width (Screen {width, ...}) = width\n", "  fun width (Screen {width, ...}) = width  fun isStarted (Screen {mark, ...}) = !mark = Lit\n"]].freeze
+  # What only a test asks of the library, which its own copy says: whether a screen is known to
+  # be started, and the drawing of things over one another, which no program reaches yet.
+  ASKED = [["  val width : screen -> int\n",
+            "  val width : screen -> int  val isStarted : screen -> bool  " \
+            "val lay : screen * int * int * int * int * (int * int * picture) list -> (unit, error) result\n"],
+           ["  fun width (Screen {width, ...}) = width\n",
+            "  fun width (Screen {width, ...}) = width  fun isStarted (Screen {mark, ...}) = !mark = Lit\n"]].freeze
 
   # The resets of the color screen: one for each start of the program that reaches it, one for
   # the first print and one for each print behind a failure, and none for the others.
@@ -589,6 +605,55 @@ class ShippedLibraries
     holds("what is known of a color screen", acts_of(source, lines: SHOWN_LINES), &known)
     { "a start at each print" => ["until (false, false)\n", "until (true, false)\n"] }.merge(of_both).each do |what, change|
       caught("#{what}, of a color screen", acts_of(source, libraries: { "screen" => [change] }, lines: SHOWN_LINES), &known)
+    end
+  end
+
+  # The windows of the color program: a start's, two for each round, one for each list of
+  # things that is written out, and at the end one that fails, a start's and one more.
+  LAID_WINDOWS = 1 + 2 * 84 + 11 + 3
+
+  # Each fault leaves a dot that is found wrong, or more than one window for a rectangle.  A
+  # fault of what one chip alone takes is sought on that one.
+  def things_lie_over_one_another
+    things = ["   THINGS *)\n", " *)\n#{File.read(File.join(__dir__, "screens/laid_things.sml"))}"]
+    chips = { "small" => ["laid_screen", ->(acts) { one_pass?(acts) }],
+              "color" => ["laid_color_screen", ->(acts) { acts.orders.count { |word, _| word == "2c" } == LAID_WINDOWS }] }
+    of_both = {
+      "a black dot that covers" => ["if color = black then colorOf (below, i) else color", "color"],
+      "an order that is turned round" => ["([], count) layers", "([], count) (List.rev layers)"],
+      "a black box that hides what is under it" => ["if color = black then found", "if color = black then [layer]"],
+      "a thing that is still there behind its end" => ["Int.min (count, first - place + length)", "count"],
+      "a thing that is not seen before its run is over" => ["then (found, Int.min (count, first - place))", "then (found, count)"],
+      "a text of any colors taken for a plain one" => ["isTaken ink andalso isTaken paper", "true"],
+      "eight dots of one color where another begins" => ["andalso colorOf (found, i) = color then stopOf", "then stopOf"],
+      "a place added to a width" => ["first <= place - length", "first + length <= place"],
+      "a rectangle that begins at the glass's corner" => ["covering (layers, isDown, left + x, top + y,", "covering (layers, isDown, x, y,"],
+      "one of two plain dots dropped" => ["U8.orb (byte, if isDown", "U8.orb (0w0, if isDown"],
+    }
+    of_one = {
+      "small" => {
+        "a box that is higher than it is" => ["(y >= 0 andalso y <= heightOf picture - 8)", "true"],
+        "a box in a part of a row that hides all of it" => ["if isDown orelse (down >= 0 andalso down <= height - 8) then [layer]", "if true then [layer]"],
+        "a dark color taken for a bright one" => ["color = black orelse isLit color", "true"],
+        "a row behind the greatest int" => ["if y > height - 8 then", "if y + 8 > height then"],
+        "a dot behind the greatest int" => ["if y >= heightOf picture - i then black else", ""],
+        "the second row of eight begun where the first ended" => ["(x mod width, y + x div width * 8)", "(x mod width, y)"],
+      },
+      "color" => {
+        "a second column that is the first again" => ["(x + 1, 0)", "(x, 0)"],
+        "the next eight dots that are the first again" => ["y + 8 * i", "y"],
+        "a color taken for a plain one" => ["color = black orelse color = white", "true"],
+        "a row behind the greatest int" => ["if y > height - 8 then", "if y + 8 > height then"],
+      },
+    }
+    chips.each do |chip, (name, one_window)|
+      source = File.join(__dir__, "screens", name)
+      laid = ->(acts) { acts.ending == ["returned"] && one_window.(acts) }
+      holds("things on a #{chip} screen", acts_of(source, program: [things], libraries: { "screen" => ASKED }, lines: SHOWN_LINES), &laid)
+      of_both.merge(of_one.fetch(chip)).each do |what, change|
+        caught("#{what}, on a #{chip} screen",
+               acts_of(source, program: [things], libraries: { "screen" => [*ASKED, change] }, lines: SHOWN_LINES), &laid)
+      end
     end
   end
 
@@ -1036,10 +1101,12 @@ checked.colors_are_shown
 checked.a_glass_lies_in_its_chip
 checked.a_color_picture_is_its_exchanges
 checked.a_program_has_its_own_chip
+checked.a_program_lays_for_its_own_chip
 checked.a_text_is_printed
 checked.a_print_waits_for_its_screen
 checked.screens_stand_apart
 checked.a_screen_is_known
+checked.things_lie_over_one_another
 checked.a_color_screen_comes_back
 checked.the_air_is_measured
 checked.the_light_is_measured

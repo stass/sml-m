@@ -510,7 +510,7 @@ fun main {bus : Spi.device, command : Pin.output, light : Pin.output} =
 The field is as wide as the screen, so its blue goes from side to side and wipes a longer number.
 
 **`print` or `show`.** The first `Screen.print` sets the screen up and makes it black. Each later one
-only draws, but it draws the whole screen, which takes a good part of a second. For what changes often,
+only draws, but it draws [the whole screen](#how-long-a-whole-screen-takes). For what changes often,
 start the screen once with `Screen.start` and show the part that changes, as above.
 
 **What is different from the small screen.**

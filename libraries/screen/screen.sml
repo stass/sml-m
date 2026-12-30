@@ -352,7 +352,7 @@ end = struct
     let
       val below = if y < 0 then U8.shiftLeft (0wxFF, U32.fromInt (~y)) else 0wxFF
     in
-      if y + 8 > height then U8.andb (below, U8.shiftRight (0wxFF, U32.fromInt (y + 8 - height))) else below
+      if y > height - 8 then U8.andb (below, U8.shiftRight (0wxFF, U32.fromInt (8 - (height - y)))) else below
     end
 
   (* The eight dots down from a place, of which some may be above the picture or below. *)
@@ -379,7 +379,7 @@ end = struct
     | Beside {seam, left, right, ...} => if x < seam then byteAt (left, x, y) else byteAt (right, x - seam, y)
     | Above {seam, upper, lower, ...} =>
         if y >= seam then byteAt (lower, x, y - seam)
-        else if y + 8 <= seam then byteAt (upper, x, y)
+        else if y <= seam - 8 then byteAt (upper, x, y)
         else U8.orb (byteAt (upper, x, y), byteAt (lower, x, y - seam))
     | Part {from, whole, ...} => byteAt (whole, from + x, y)
 
@@ -551,6 +551,126 @@ end = struct
           end
     | Part {from, whole, ...} => putDots (room, whole, fours, top, bottom, from + x, y, count)
 
+  (* The dots of one column alone. *)
+  fun putDown (room : local Buffer.writer, picture, x, y, count) =
+    putDots (room, picture, whiteOnBlack, y, y + count, x, y, count)
+
+  (* Things over one another, for either chip.
+
+     A thing is a picture at a place of the glass.  A dot is that of the last thing whose own
+     dot there is not black.  Of a layer, which is a thing to draw, is known whether its
+     picture is black and white alone, and whether each color in it is black or lit. *)
+  type layer = {left : int, top : int, picture : picture, plain : bool, bright : bool}
+
+  fun isMadeOf (isTaken : u32 -> bool, picture) =
+    case picture of
+      Box {color, ...} => isTaken color
+    | Cells _ => true
+    | Inked {ink, paper, ...} => isTaken ink andalso isTaken paper
+    | Beside {left, right, ...} => isMadeOf (isTaken, left) andalso isMadeOf (isTaken, right)
+    | Above {upper, lower, ...} => isMadeOf (isTaken, upper) andalso isMadeOf (isTaken, lower)
+    | Part {whole, ...} => isMadeOf (isTaken, whole)
+
+  fun layer (left, top, picture) : layer =
+    { left = left, top = top, picture = picture
+    , plain = isMadeOf (fn color => color = black orelse color = white, picture)
+    , bright = isMadeOf (fn color => color = black orelse isLit color, picture) }
+
+  (* A run of places goes down, a dot each, or to the right, eight dots down each.  A layer
+     that has dots in the first of them is seen from a place x, y in its own picture on, where
+     y may be some dots above it. *)
+  type seen = {x : int, y : int, picture : picture, plain : bool, bright : bool}
+
+  (* The layers that have dots in the first place of a run, the uppermost first, and for how
+     many places they stay the same ones.  Below a box that is not black nothing is seen, and
+     a black one is not seen itself. *)
+  fun covering (layers, isDown, x, y, count) =
+    List.foldl (fn ({left, top, picture, plain, bright} : layer, (found, count)) =>
+        let
+          val width = widthOf picture
+          val height = heightOf picture
+          val (first, length, place) = if isDown then (top, height, y) else (left, width, x)
+          val isAside =
+            if isDown then left > x orelse left <= x - width else top >= y + 8 orelse top <= y - height
+        in
+          if isAside orelse first <= place - length then (found, count)
+          else if first > place then (found, Int.min (count, first - place))
+          else
+            let
+              val down = y - top
+              val layer = {x = x - left, y = down, picture = picture, plain = plain, bright = bright} : seen
+              val found =
+                case picture of
+                  Box {color, ...} =>
+                    if color = black then found
+                    else if isDown orelse (down >= 0 andalso down <= height - 8) then [layer]
+                    else layer :: found
+                | _ => layer :: found
+            in
+              (found, Int.min (count, first - place + length))
+            end
+        end) ([], count) layers
+
+  (* The dots of so many bytes over one another, each eight dots down from the last one or
+     beside it.  The last byte of a run down can have dots behind the run's end. *)
+  fun bitsOver (found, isDown, count) =
+    Bytes.fromList (List.tabulate (count, fn i =>
+      List.foldl (fn ({x, y, picture, ...} : seen, byte) =>
+          U8.orb (byte, if isDown then byteAt (picture, x, y + 8 * i) else byteAt (picture, x + i, y)))
+        0wx00 found))
+
+  (* So many dots down, a box for each that begins another color. *)
+  fun dotsOver (found, count) =
+    let
+      fun colorOf ([] : seen list, _) = black
+        | colorOf ({x, y, picture, ...} :: below, i) =
+            let val color = if y >= heightOf picture - i then black else dot (picture, x, y + i)
+            in if color = black then colorOf (below, i) else color end
+      fun from i =
+        if i = count then []
+        else
+          let
+            val color = colorOf (found, i)
+            fun stopOf i = if i < count andalso colorOf (found, i) = color then stopOf (i + 1) else i
+            val stop = stopOf (i + 1)
+          in
+            box (1, stop - i, color) :: from stop
+          end
+    in
+      above (from 0)
+    end
+
+  (* What to put for a run, from which place in it, and for how much of the run.  One layer
+     goes as its picture does.  Bits say all where each dot that is not black is white, and to
+     the right, for a chip of one color, where each is lit or there is one layer: then a dot
+     is white where any layer has it so.  Else the colors are looked at dot by dot, eight dots
+     down at a time. *)
+  fun pieceOf (found : seen list, isDown, same) =
+    let
+      fun bits () =
+        let val (width, height, bytes) = if isDown then (1, same, rowsOfEight same) else (same, 8, same) in
+          (Cells {width = width, height = height, dots = bitsOver (found, isDown, bytes), wide = width,
+                  cellBytes = bytes, first = 0, codes = only}, 0, 0, same)
+        end
+    in
+      case found of
+        [] => (box (0, 0, black), 0, 0, same)
+      | [{x, y, picture, ...}] =>
+          if isDown orelse (y >= 0 andalso y <= heightOf picture - 8) then (picture, x, y, same) else bits ()
+      | _ =>
+          if List.all (fn {plain, bright, ...} => if isDown then plain else bright) found then bits ()
+          else if isDown then let val count = Int.min (same, 8) in (dotsOver (found, count), 0, 0, count) end
+          else (dotsOver (found, 8), 0, 0, 1)
+    end
+
+  (* How a chip puts a run of one picture, from a place in the picture on. *)
+  type putting = local Buffer.writer * picture * int * int * int -> (unit, Buffer.buildError) result
+
+  (* Puts so many places of a rectangle, from x, y on, into the room of an exchange, by the
+     put of its chip: down each column and then the next, or along each row of eight and then
+     the next, where an x past the last column is one of a later row. *)
+  type laying = putting * bool * local Buffer.writer * int * int * int -> (unit, Buffer.buildError) result
+
   datatype error = NoAnswer | Bus | Unexpected | RowsOfEight
 
   fun explain NoAnswer = "no screen answers: look at its four wires, then at its address"
@@ -571,7 +691,7 @@ end = struct
   datatype screen =
     Screen of
       { width : int, height : int, mark : mark ref
-      , draw : mark * int * int * picture -> (unit, error) result
+      , draw : mark * int * int * picture * laying option -> (unit, error) result
       , begin : screen -> (unit, error) result }
 
   fun width (Screen {width, ...}) = width
@@ -589,14 +709,38 @@ end = struct
   fun failed (Screen {mark, ...}, error) = if error = RowsOfEight then () else mark := Unknown
 
   (* A picture that arrived says nothing of how the screen is set, so it leaves the mark. *)
-  fun show (screen as Screen {mark, draw, ...}, x, y, picture) =
+  fun sent (screen as Screen {mark, draw, ...}, x, y, picture, over) =
     let
-      val outcome = draw (!mark, x, y, picture)
+      val outcome = draw (!mark, x, y, picture, over)
     in
       case outcome of
         Ok () => ()
       | Err error => failed (screen, error)
     ; outcome
+    end
+  fun show (screen, x, y, picture) = sent (screen, x, y, picture, NONE)
+
+  (* Makes a rectangle of the glass, so wide and high from left, top on, what is there of the
+     things (x, y, picture), a later one over an earlier one, and black where none is.  The
+     rectangle lies on the glass and has a dot. *)
+  fun lay (screen, left, top, width, height, things) =
+    let
+      val layers = List.map layer things
+      fun laid (put : putting, isDown, room : local Buffer.writer, x, y, count) =
+        let
+          val (x, y) =
+            if not isDown then (x mod width, y + x div width * 8) else if y = height then (x + 1, 0) else (x, y)
+          val most = Int.min (count, if isDown then height - y else width - x)
+          val (found, same) = covering (layers, isDown, left + x, top + y, most)
+          val (picture, right, down, now) = pieceOf (found, isDown, same)
+          val* () = put (room, picture, right, down, now)
+        in
+          if now = count then Ok ()
+          else if isDown then laid (put, isDown, room, x, y + now, count - now)
+          else laid (put, isDown, room, x + now, y, count - now)
+        end
+    in
+      sent (screen, left, top, box (width, height, black), SOME laid)
     end
 
   fun clear (screen as Screen {width, height, ...}) = show (screen, 0, 0, box (width, height, black))
@@ -678,7 +822,7 @@ end = struct
      that keeps to one row of eight.  Where such a command was cut off behind any byte, the
      screen takes these two for the values that it waits for, two at the most, and what they
      make of it is said anew right behind them. *)
-  fun drawPart (device, picture, left, top, columns, rows, x, y) =
+  fun drawPart (device, picture, over, left, top, columns, rows, x, y) =
     let
       val* () =
         region r limit 64 in
@@ -696,7 +840,11 @@ end = struct
               region r limit 128 in
                 exchange (device, 0, (fn room =>
                   let val* () = Buffer.buildInto (room, <<memory:u8>>)
-                  in putRows (room, picture, left, 8 * top, columns, sent, count) end) at r, fn _ => true)
+                  in
+                    case over of
+                      NONE => putRows (room, picture, left, 8 * top, columns, sent, count)
+                    | SOME (laid : laying) => laid (put, false, room, sent, 0, count)
+                  end) at r, fn _ => true)
               end
           in
             rest (sent + count)
@@ -716,7 +864,7 @@ end = struct
   val oledWidth = 128
   val oledHeight = 64
 
-  fun drawOled (device, x, y, picture) =
+  fun drawOled (device, x, y, picture, over) =
     if y mod 8 <> 0 orelse heightOf picture mod 8 <> 0 then Err RowsOfEight
     else
       let
@@ -727,7 +875,7 @@ end = struct
         else
           let
             val* () =
-              drawPart (device, picture, skipped, skippedRows div 8, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
+              drawPart (device, picture, over, skipped, skippedRows div 8, columns, rows div 8, Int.max (0, x), Int.max (0, y) div 8)
           in
             isLitUp device
           end
@@ -736,7 +884,7 @@ end = struct
   fun startOled device =
     let
       val* () = command (device, settings)
-      val* () = drawPart (device, box (oledWidth, oledHeight, black), 0, 0, oledWidth, oledHeight div 8, 0, 0)
+      val* () = drawPart (device, box (oledWidth, oledHeight, black), NONE, 0, 0, oledWidth, oledHeight div 8, 0, 0)
       val* () = command (device, lit)
     in
       isLitUp device
@@ -744,7 +892,7 @@ end = struct
 
   fun create device =
     let
-      fun draw (_, x, y, picture) = drawOled (device, x, y, picture)
+      fun draw (_, x, y, picture, over) = drawOled (device, x, y, picture, over)
       fun begin _ = startOled device
     in
       Screen {width = oledWidth, height = oledHeight, mark = ref Unknown, draw = draw, begin = begin}
@@ -797,7 +945,7 @@ end = struct
   (* Draws so many columns and rows of a picture from the column left and the row top on.
      The first column goes to so many a place of the chip's memory along the glass, and the
      first row to so many a place down it. *)
-  fun drawDots (devices, picture, left, top, columns, rows, along, down) =
+  fun drawDots (devices, picture, over, left, top, columns, rows, along, down) =
     let
       val* () = span (devices, 0wx2A, down, rows)
       val* () = span (devices, 0wx2B, along, columns)
@@ -809,7 +957,10 @@ end = struct
               val count = Int.min (roomDots, missing)
               val* () =
                 region r limit 128 in
-                  transfer (devices, false, (fn room => putDots (room, picture, whiteOnBlack, top, bottom, x, y, count)) at r)
+                  transfer (devices, false, (fn room =>
+                    case over of
+                      NONE => putDots (room, picture, whiteOnBlack, top, bottom, x, y, count)
+                    | SOME (laid : laying) => laid (putDown, true, room, x, y, count)) at r)
                 end
               val passed = y - top + count
             in
@@ -852,14 +1003,14 @@ end = struct
       val (across, high, firstAlong, firstDown) =
         if isExchanged then (height, width, row, column) else (width, height, column, row)
 
-      fun draw (Unknown, _, _, _) = Err Unexpected
-        | draw (Lit, x, y, picture) =
+      fun draw (Unknown, _, _, _, _) = Err Unexpected
+        | draw (Lit, x, y, picture, over) =
         let
           val (skipped, columns) = onGlass (x, widthOf picture, across)
           val (skippedRows, rows) = onGlass (y, heightOf picture, high)
         in
           if columns = 0 orelse rows = 0 then Ok ()
-          else drawDots (devices, picture, skipped, skippedRows, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y))
+          else drawDots (devices, picture, over, skipped, skippedRows, columns, rows, firstAlong + Int.max (0, x), firstDown + Int.max (0, y))
         end
 
       fun wait milliseconds = Process.sleep (Time.fromMilliseconds milliseconds)
@@ -877,7 +1028,7 @@ end = struct
           val* () = tellWith (devices, 0wx3A, Bytes.buildHeap <<0x55:u8>>)
           val* () = tellWith (devices, 0wx36, Bytes.buildHeap <<(if blueFirst then U8.orb (order, 0wx08) else order):u8>>)
           val* () = tell (devices, if inverted then 0wx21 else 0wx20)
-          val* () = draw (Lit, 0, 0, box (width, height, black))
+          val* () = draw (Lit, 0, 0, box (width, height, black), NONE)
         in
           tell (devices, 0wx29)
         end

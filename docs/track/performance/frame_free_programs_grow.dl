@@ -1,0 +1,13 @@
+item(id: :frame_free_programs_grow, title: "A program without frames grows by 320 bytes where it has a screen of each chip, and no test holds the growth", severity: :low) {
+  tag(name: :simplify).
+  body(text: """
+    Plan row L4.1 lets a program with no frame grow by 200 bytes of image. Against the library
+    without a mark and without the way in for things over one another: Hello! on the kit's screen
+    124 (9,116 to 9,240), on the T-Deck 120 (10,580 to 10,700), examples/screen 132, examples/fan
+    144, the T-Deck's test picture 112, its count in two colors 188. The one program with two small
+    screens and a color one, runtime/test/device_apps/library_screens, grows by 320 (19,104 to
+    19,424): each chip has its own way in, the color one also a function of 41 bytes that puts
+    one column, and the maker of the small screen is copied to each of its three places.
+    Each figure was taken by hand; a test that states the sizes would say so at the next growth.
+  """).
+}
