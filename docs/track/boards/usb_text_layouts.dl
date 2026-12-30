@@ -1,12 +1,10 @@
 item(id: :usb_text_layouts, title: "Text typed on a computer that is not set to a US keyboard", severity: :low) {
-  tag(name: :question).
-  asks(question: "Is typing for a US keyboard alone enough at first (recommended), or which layouts shall come with it?").
   body(text: """
     Design 47, "What is promised of letters". A key's number is a place on the keyboard, and the
     computer makes a letter of it by its own setting, which no board can see. Recommended: a US
     keyboard alone at first, said in a box on the page, and another layout as a table of the
     library when somebody has a computer to try it on. The other way is a few layouts from the
     start, as German, French and British, each untried.
-    Holds up no row.
     """).
+  closed(as: :done, note: "Answered by the owner on 29 December 2026: a US keyboard first. Design 47 has another layout as a table of the library, for when somebody has a computer to try it on.").
 }

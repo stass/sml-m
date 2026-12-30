@@ -4627,6 +4627,12 @@ Run from repo root.
   a row there, never a set in a driver. A set of lines = `smlm_core_lines_t` (RP2350: lines past 31, I2C's 36 + 37).
   Seeds for both chips: `smlm_rp2_handler_seeds`. Constant left in flash + read by a handler -> `flash_in_handler`
   (`once_code.rb`; an address = a literal word or, on the M33, `movw` + `movt`: `StackBound.addresses` reads both).
+* **USB keyboard, media keys, mouse, gamepad** (`ports/usb/`, design 47; no driver, in no firmware yet): `reports.h` = layout of each
+  kind's report; `gestures.{h,c}` = accepted -> press -> release, one state for all kinds, every function a pure step; port calls
+  `smlm_usb_hand` behind each. `descriptors.{h,c}` = report descriptor + HID interface for a set of kinds (none -> the board's own bytes).
+  New field: `reports.h`, both sources, `rows` in `runtime/test/test_usb_descriptors.c` (usages as numbers there, on purpose);
+  `runtime/test/hid_reader.{h,c}` = any descriptor -> its fields, shares nothing w/ them. New step or state: the played computer +
+  `take()` in `test_usb_gestures.c`, which walks every reachable state (307,263 for all four kinds, 4 s). Seeds `SMLM_USB_SEED_*`.
 * **TinyUSB's tables** have `SMLM_RP2_ENDPOINTS` places (`control.h`; both libraries' bounds in
   `sdk/tusb_config.h`); another endpoint -> raise it there; `console.c` asserts.
 * **I2C** (`I2c.device`, `basis/kinds/i2c.toml`; design 13 "An exchange on I2C"):

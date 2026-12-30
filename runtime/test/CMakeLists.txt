@@ -448,6 +448,14 @@ add_library(smlm_advertisement_vectors INTERFACE
     ${smlm_advertisement_vectors_dir}/smlm_advertisement_vectors.h)
 target_include_directories(smlm_advertisement_vectors INTERFACE
     ${smlm_advertisement_vectors_dir})
+# The gestures and the descriptors of a board that is a USB keyboard, sources of the
+# ports, which each test compiles in; and a reader of descriptors that shares nothing
+# with them.
+add_library(smlm_usb INTERFACE)
+target_sources(smlm_usb INTERFACE ${PROJECT_SOURCE_DIR}/ports/usb/gestures.c
+    ${PROJECT_SOURCE_DIR}/ports/usb/descriptors.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/hid_reader.c)
+target_include_directories(smlm_usb INTERFACE ${PROJECT_SOURCE_DIR}/ports/usb)
 add_library(smlm_advertisement INTERFACE)
 target_sources(smlm_advertisement INTERFACE
     ${PROJECT_SOURCE_DIR}/ports/bluetooth/advertisement.c
@@ -531,6 +539,8 @@ target_link_libraries(test_scoped_ends PRIVATE smlm_container_samples
 target_link_libraries(test_bus PRIVATE smlm_bus_vectors smlm_bus)
 target_link_libraries(test_bus_finish PRIVATE smlm_bus)
 target_link_libraries(test_looks PRIVATE smlm_looks)
+target_link_libraries(test_usb_gestures PRIVATE smlm_usb)
+target_link_libraries(test_usb_descriptors PRIVATE smlm_usb)
 target_link_libraries(test_advertisement PRIVATE smlm_advertisement_vectors
     smlm_advertisement)
 target_link_libraries(test_timers PRIVATE smlm_timer_vectors
@@ -3950,6 +3960,33 @@ foreach(row IN ITEMS "NOTHING_FOUND|test_pulse_that_is_gone"
 	add_test(NAME ${name} COMMAND ${name} ${case})
 	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 	    "FAIL ${case}: .*test_looks\\.c:[0-9]+")
+# The seeded faults of a board that is a USB keyboard (ports/usb), each of which passes
+# only if the named case fails.  Of the gestures: a sleep that ends the debt of a
+# release; a release handed over before its press was fetched; one that goes only in
+# front of the next gesture; a next gamepad state in the place of the empty one of an
+# end; a gesture that waits through a sleep; a computer that sets the board up and is not
+# told that nothing is down; and a kind with more to send that keeps the others waiting.  Of the descriptors: the key for power among the
+# keys; a part that takes a value from the part in front of it; and an interface that the
+# configuration does not count.
+foreach(row IN ITEMS "RELEASE_DROPPED|test_usb_gestures|test_every_state"
+    "RELEASE_BEFORE_THE_FETCH|test_usb_gestures|test_every_state"
+    "RELEASE_LEFT|test_usb_gestures|test_every_state"
+    "STATE_BEFORE_THE_END|test_usb_gestures|test_every_state"
+    "KEPT_OVER_SLEEP|test_usb_gestures|test_every_state"
+    "NOTHING_OWED_AT_FIRST|test_usb_gestures|test_every_state"
+    "NO_TURN|test_usb_gestures|test_every_state"
+    "KEY_FOR_POWER|test_usb_descriptors|test_every_set"
+    "PART_RESTS_ON_ANOTHER|test_usb_descriptors|test_every_set"
+    "INTERFACE_NOT_COUNTED|test_usb_descriptors|test_configurations")
+	string(REPLACE "|" ";" row "${row}")
+	list(POP_FRONT row seed source case)
+	string(TOLOWER "${source}_seed_${seed}" name)
+	add_executable(${name} ${source}.c)
+	target_compile_definitions(${name} PRIVATE SMLM_USB_SEED_${seed})
+	target_link_libraries(${name} PRIVATE smlm_unit smlm_usb)
+	add_test(NAME ${name} COMMAND ${name} ${case})
+	set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
+	    "FAIL ${case}: .*${source}\\.c:[0-9]+")
 	if(SMLM_SANITIZE)
 		set_tests_properties(${name} PROPERTIES
 		    ENVIRONMENT "${sanitizer_env}")
