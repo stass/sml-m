@@ -1,14 +1,34 @@
-item(id: :listening_unmeasured, title: "What looking at pads 8,000 times a second costs is an estimate", severity: :medium) {
+item(id: :listening_unmeasured, title: "Looking at pads 8,000 times a second costs more than its limits allow", severity: :medium) {
   tag(name: :portability).
-  body(text: """
-    Design 48 rests on figures that nothing has measured: a look's cost, how late one comes
-    beside a radio or a panel, how a real knob bounces when it is turned fast, and whether a
-    bought remote and a DS18B20 keep their documents' figures. Row W5.1 measures the first two
-    before a kind is built, over the unit of the looks (runtime/ports/pins/looks.c), whose
-    distance and number of pads are stated in looks.h alone.
+body(text: """
+    Row W5.1 measured the unit of the looks (runtime/ports/pins/looks.c) over 12 lines of one
+    pad. The limits were 5 % of the processor and a look at most 150 us late.
+
+      RP2040, 125 MHz                    11.4 %, all pads changing 16.2 %; latest 14 us
+      RP2350, 150 MHz, beside a panel     7.0 %, all pads changing  9.3 %; latest 76 us
+      micro:bit V2 beside its radio      48 %,   all pads changing 46 %;   latest 183 to 214 us
+
+    On the micro:bit the asking for 12 pads holds interrupts off for 160 us, and the radio's
+    controller then stops the firmware, in five of six runs ("the radio is ready before its handler"). Under Zephyr
+    the kernel's time stands while it calls a timer, so a port's clock must be the chip's count:
+    by the kernel's, late looks are made up for, which the contract of looks.h forbids.
+    Record: records:measurements/2026-12-30-looks-at-pads-on-three-boards.md@COMMIT.
+
+    What the unit becomes is design 48's to say, before a port is built (row W5.4). Three ways
+    stand below as ideas; the first changes the port's contract, one read for all pads. Not
+    measured yet: a real knob and a real remote, a line with two pads, the kinds' own work in a
+    look, looks beside an I2C bus, a strip or a running program, the ESP32-S3, the RP2350's
+    RISC-V cores and a radio's connection. Not explained: 12 pads that rest
+    read 2 % beside the micro:bit's radio, with no look and no report counted, and nothing without it.
   """).
   idea(name: :looks_at_a_fixed_pace, claim: "A handler that looks at 12 pads each 125 us takes under 5 % of the processor of an RP2040, an nRF52833 beside its radio and an ESP32-S3, and comes at most 150 us late in a million looks; settled by row W5.1's firmware, which counts cycles and lateness.",
-       verdict: :untested, evidence: "").
+       verdict: :refuted, evidence: "11.4 % on an RP2040, 7.0 % on an RP2350 beside a panel, 48 % on a micro:bit V2 beside its radio, where up to 14 looks of a million came more than 150 us late; records:measurements/2026-12-30-looks-at-pads-on-three-boards.md@COMMIT").
   idea(name: :knob_at_hand_speed, claim: "A PEC11R or a KY-040 flicked by hand as fast as a person can loses no click at looks 125 us apart, with no filter of resistors; settled by a hundred flicks to a mark and back, and by a recording of both contacts.",
+       verdict: :untested, evidence: "").
+  idea(name: :all_pads_by_one_read, claim: "A look that reads the chip's input register once, compares it with the last and goes through the lines only where a level changed or a rest is due takes under 5 % of an RP2040 and an RP2350; settled by the same firmwares over the changed unit.",
+       verdict: :untested, evidence: "").
+  idea(name: :a_timer_of_the_chip_for_looks, claim: "On an nRF52833 a timer of the chip with a handler of its own, in place of the kernel's timer whose work around the handler is about 1,400 cycles a look, 17 % of the processor, brings looks of one read under 5 %; settled by zephyr-microbit_looks_radio over such a port.",
+       verdict: :untested, evidence: "").
+  idea(name: :a_lock_for_each_pad_asked_for, claim: "Asking for each pad under a lock of its own keeps the longest hold on an nRF52833 under 60 us, and a change behind each rest then never stops the radio's controller in an hour; settled by zephyr-microbit_looks_radio and the unit's host test, whose cases the asking must still pass.",
        verdict: :untested, evidence: "").
 }

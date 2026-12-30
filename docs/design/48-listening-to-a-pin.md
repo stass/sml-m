@@ -149,7 +149,7 @@ A person learns a remote's numbers from `Log.line (Int.toString (Remote.key remo
 | Chip | The looks | One wire |
 |---|---|---|
 | RP2040, RP2350 | A user of the lowest-priority alarm that I2C's bounds share, and the pins' interrupt | The recorder's block, state machines and DMA channel, with a program of its own that is loaded while the block stands still. Raspberry Pi's example needs 17 places [L2] and the recorder has 30 of 32, so the two do not lie there together |
-| nRF52833, nRF52840, nRF54L15, under Zephyr | A kernel timer, whose steps are of 30.5 µs on the nRF52, so looks are 122 µs apart, and the pins' interrupt. On the nRF54L15 a pad of P2 has none, and its board admits no such line | The recorder's PWM unit plays a list of lows from memory, and its SPI controller samples the pad each microsecond by DMA |
+| nRF52833, nRF52840, nRF54L15, under Zephyr | A kernel timer, whose steps are of 30.5 µs on the nRF52, so looks are 122 µs apart, and the pins' interrupt. The clock is the chip's count and not the kernel's time, which stands at a timer's own time while the kernel calls it, so that by it no look is ever late. On the nRF54L15 a pad of P2 has none, and its board admits no such line | The recorder's PWM unit plays a list of lows from memory, and its SPI controller samples the pad each microsecond by DMA |
 | ESP32-S3, under Zephyr | The same | The remote control peripheral, as Espressif's own component does it [L3], once that port has a recorder (section 43). Until then the line is refused as one that the board lacks |
 | Alif's | The same two things, in a port of its own | Not read |
 
@@ -214,8 +214,11 @@ Each case is paired with a seeded fault that it must catch.
 
 | | Figure |
 |---|---|
-| A look | An estimate: 200 cycles, 1.6 µs at 125 MHz and 1.3 % of an RP2040 while something moves. Under Zephyr a timer's own path comes on top, some 5 µs in all and 4 % of a micro:bit. To be measured before the kinds are built |
-| At rest | Nothing |
+| A look at 12 pads of 12 lines, one of which changes | Measured, with all that a handler's entry and a kernel put around it. RP2040 at 125 MHz: 1,850 cycles, 14.8 µs, **11.4 %** of the processor. RP2350 at 150 MHz, beside a panel: 1,350 cycles, 9.0 µs, **7.0 %**. micro:bit V2 at 64 MHz, beside its radio: 3,750 cycles, 59 µs, **48 %**, of which about 17 % is the kernel's timer and the entry around the handler |
+| The same with every pad changing at every look | 16.2 %, 9.3 % and 46 %, the last with fewer looks: they come 153 µs apart |
+| How late a look comes, at most in a million | RP2040: 8 µs alone, 14 µs beside a console that writes. RP2350 beside a panel: 76 µs, about what the copy of a picture takes. micro:bit beside its radio: up to 183 to 214 µs, with none to 14 looks of a million past 150 µs by the run, some 44 of a million where a change follows each rest, and 900 to 1,200 of a million where every pad changes; without the radio at most 153 µs |
+| What waits for the unit | Every other handler, for as long as the unit holds its lock: at a look 17, 9 and 43 µs, and where it asks for all 12 pads at a rest 22, 13 and 160 µs |
+| At rest | Nothing on the RP2040, on the RP2350 and on the micro:bit without its radio; beside the radio it read 2.2 to 2.3 %, which is not explained |
 | A counter's place | Some 60 bytes of the program's memory, 40 of them its line of the looks |
 | A listener's place | Some 460 bytes: its line, four frames of 100 times and their state |
 | A one-wire place | Some 90 bytes; on Nordic's chips the list and the samples of a turn more, some 1.7 KB |
@@ -238,5 +241,6 @@ Each case is paired with a seeded fault that it must catch.
 
 ## Risks and open questions
 
-- **No part of this is measured** (tracker `listening_unmeasured`): what a look costs, how late it comes beside a radio, a real knob's bounce at speed, and whether a remote and a bought DS18B20 keep their documents' figures. The first row of the plan measures before a kind is built.
+- **The looks as built cost too much on every chip measured, and on the nRF52833 they stop the radio's controller** (`records:measurements/2026-12-30-looks-at-pads-on-three-boards.md@COMMIT`). The limits were 5 % of the processor and a look at most 150 µs late. No chip keeps the first, and the micro:bit does not keep the second either. There the asking for 12 pads under one lock keeps interrupts off for 160 µs, longer than the radio's controller allows between a packet and its answer, and the controller then stops the firmware: it did in five of six runs that asked at each rest. So no port is built on the unit as it is (tracker `listening_unmeasured`). What could be changed, none of it measured: one read of the chip's input register for all pads, with the lines looked at only where a level changed or a rest is due; on Nordic's chips a timer of the chip in place of the kernel's, whose own work alone breaks the limit at this pace; and a lock for each pad that is asked for in place of one for all.
+- **The parts' own figures are not measured** (tracker `listening_unmeasured`): a real knob's bounce at speed, and whether a remote and a bought DS18B20 keep their documents' figures.
 - **None of the three parts is in the owner's kit** (tracker `listening_parts_to_buy`), which has a potentiometer and a joystick, both read as voltages.
