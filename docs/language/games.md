@@ -4,7 +4,7 @@ A ball falls, and you keep it in the air with a bat. This page builds that game 
 step is a whole program that shows something. Behind them come a second game, a snake, and what to
 know of a moving picture.
 
-You have made [an LED blink](../first-blink.md), and you have
+You have made [an LED blink](../guide/1-first-blink.md), and you have
 
 - a Raspberry Pi Pico,
 - a breadboard and wires,

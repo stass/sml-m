@@ -72,7 +72,7 @@ space = $(empty) $(empty)
 	check-end-to-end check-differential check-smlnj check-smlnj-status \
 	check-cbmc check-qemu check-rp2 check-rp2040 build-rp2040 check-rp2350 build-rp2350 check-rp2350-riscv rp2350-riscv build-rp2350-riscv firmware archive archive-removed check-archive linux-device-rule firmware-zephyr firmware-rp2350 firmware-rp2350-panel-test firmware-rp2350-riscv configure-nrf54l15 check-nrf54l15 configure-cortex-m4f check-cortex-m4f check-alif-hp \
 	check-comments \
-	check-ascii check-region-authority check-jlink-starts page-module page-compiler check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
+	check-ascii check-region-authority check-jlink-starts page-module page-compiler page-node check-page-compiler check-web fetch fetch-web fetch-archive fetch-zephyr fetch-banglejs2 fetch-esp32s3 zephyr-app zephyr-esp32s3 esp32s3 configure-esp32s3 check-esp32s3 check-zephyr-esp32s3 fetch-riscv32 riscv32 check-riscv32 runtime-sizes zephyr-nrf54l15 board-zephyr-nrf54l15 zephyr-qemu zephyr-dongle zephyr-banglejs2 zephyr-m4f-archives $(ZEPHYR_QEMU_CASES:%=zephyr-qemu-%) zephyr-nrf54l15-archives $(ZEPHYR_CASES:%=zephyr-nrf54l15-%) zephyr-nrf54l15-refused zephyr-nrf54l15-unnamed zephyr-nrf54l15-programs \
 	board-nrf54l15 board-alif-hp board-rp2040 board-host-smlm \
 	app-images image-tools runtime-profile alif-hp-programs measure-alif-hp \
 	nrf54l15-programs measure-nrf54l15 rp2040-programs measure-rp2040
@@ -494,9 +494,14 @@ page-compiler:
 	  ./compiler/page/checked_int_in_page.bc
 	$(PAGE_COMPILE) -o '$(PAGE_COMPILER)/page_compiler.js' '$(PAGE_BYTECODE)/page_compiler.bc'
 
+# The checks of the page run its modules under Node, and say first where it is missing.
+page-node:
+	@command -v '$(NODE)' > /dev/null || { echo "the checks of the page: Node runs the modules, and $(NODE) is not here: install it, or name it by NODE=" >&2; exit 2; }
+	@'$(NODE)' -e 'process.exit(process.features.typescript ? 0 : 1)' || { echo "the checks of the page: $(NODE) reads no TypeScript, as Node does from 22.18 on" >&2; exit 2; }
+
 # The compiler's integers in the module, then the module against smlmc on every
 # program of the tree, under NODE.
-check-page-compiler: stage-smlmc page-compiler
+check-page-compiler: page-node stage-smlmc page-compiler
 	$(PAGE_COMPILE) -o '$(PAGE_COMPILER)/checked_int.js' '$(PAGE_BYTECODE)/checked_int_in_page.bc'
 	'$(NODE)' '$(PAGE_COMPILER)/checked_int.js'
 	NODE='$(NODE)' $(RUBY) tools/check/page_compiler.rb \
@@ -1062,9 +1067,7 @@ page-module: kinds-c
 
 # The checks of the page, which make gate does not run: the compiler's module against
 # smlmc, and the board's module against the native build of the same board, under Node.
-check-web: stage-smlmc page-module check-page-compiler
-	@command -v '$(NODE)' > /dev/null || { echo 'make check-web: Node runs the module, and $(NODE) is not here: install it, or name it by NODE=' >&2; exit 2; }
-	@'$(NODE)' -e 'process.exit(process.features.typescript ? 0 : 1)' || { echo 'make check-web: $(NODE) reads no TypeScript, as Node does from 22.18 on' >&2; exit 2; }
+check-web: page-node stage-smlmc page-module check-page-compiler
 	$(CMAKE) --build '$(BUILD)/runtime/plain' --target $(PAGE_RUNNERS)
 	$(RUBY) runtime/ports/page/check_page.rb '$(abspath $(BUILD))/bin/smlmc' \
 	    '$(BUILD)/runtime/plain' '$(abspath $(BUILD))/page-web' \

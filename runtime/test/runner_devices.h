@@ -10,8 +10,8 @@
  * image's requests bind and check as on a board (runner_bluetooth.h).  Their
  * driver keeps little and has no clock: a strip's frame is on the wire until a call
  * is refused for it, a button is pressed or let go behind each of its first five
- * reads or as runner_hands() states, and an operation without a result or an argument asks a probe for its
- * signal.  It prints each call,
+ * reads or as runner_hands() states, and an operation without a result or an
+ * argument asks a probe for its signal.  It prints each call,
  *
  *	S G called DEVICE OPERATION ARGUMENTS = ANSWERS
  *

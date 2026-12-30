@@ -18,10 +18,11 @@
  * there and no hyphen, the host stops the app before the next run.  Behind each
  * run whose number TAKES divides the host takes all that the app's text queue
  * holds, and never where TAKES is 0 or absent.  HANDS are the hands on the buttons
- * (runner_devices.h).  A reading that moves the
- * clock is the line "clock" and its value, and a timer that is served the line
- * "fired", its process's slot and generation, its token and the count of its due
- * times that it was served for.  A device that signals its process, whose watch
+ * (runner_devices.h).
+ *
+ * A reading that moves the clock is the line "clock" and its value, and a timer
+ * that is served the line "fired", its process's slot and generation, its token and
+ * the count of its due times that it was served for.  A device that signals its process, whose watch
  * then fires, is the line "signaled", its process's slot and generation, its
  * place among those of the process and the watch's token.  A monitor that a
  * cleanup fires is the line "told", its process's slot and generation, its token

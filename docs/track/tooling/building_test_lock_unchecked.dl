@@ -1,0 +1,9 @@
+item(id: :building_test_lock_unchecked, title: "Nothing refuses a test that builds without the lock of the build directory", severity: :low) {
+  tag(name: :tooling).
+  body(text: """
+    smlm_building_test (runtime/cmake/building_test.cmake) adds every test that runs
+    cmake --build in the build's own directory, and holds the lock by which they take turns. A new
+    port that writes add_test with --build brings the race back unseen. A check over runtime/ that
+    finds --build outside that file settles it, best beside another check of the build's text.
+  """).
+}

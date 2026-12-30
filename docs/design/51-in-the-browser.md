@@ -240,7 +240,7 @@ The differentials run under Node, which runs the modules as a browser does. The 
 
 ## Costs
 
-Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Homebrew clang 23.1.7 at `-O2` for `wasm32`, `wasm-ld`, Node 26.13; OCaml 5.5.2 with `wasm_of_ocaml` 6.5.0 and Binaryen 133. The first three rows are of the module that the tree builds (`make page-module`, `web/test/measure_module.mjs`), the compiler's rows are of its module as the tree builds it (records:measurements/2026-12-30-compiler-in-a-page.md@cfccc1f), the others still the probe's; what is not yet in the records repository is tracker `page_probe_figures_unrecorded`.
+All figures are of one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6: Homebrew clang 23.1.7 at `-O2` for `wasm32`, `wasm-ld`, Node 26.13; OCaml 5.5.2 with `wasm_of_ocaml` 6.5.0 and Binaryen 133. The first three rows are of the board's module as the tree builds it (`make page-module`, `web/test/measure_module.mjs`). The compiler's rows are of its module as the tree builds it (records:measurements/2026-12-30-compiler-in-a-page.md@cfccc1f). The others are of a probe. What is not yet in the records repository is tracker `page_probe_figures_unrecorded`.
 
 | What | Figure |
 |---|---|

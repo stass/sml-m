@@ -58,7 +58,7 @@ M0 in progress (repo + skeletons). Today:
   (every dot of the runners' glass against `Screen.dot`), `library_screen_wires.sml` (cuts, failures), their
   seeds + the exchanges of a picture in `end_to_end/libraries.rb`; steps, allocations, a thousand graphs
   in a small process = `pictures_are_cheap` in `app_differential.ml`; page `docs/language/screens.md`;
-  what a person reads on the examples' glass = `glasses` in `desk.rb`, by the file of `medium` (`examples/screen` = print,
+  what a person reads on the examples' glass = `glasses` in `acts.rb`, by the file of `medium` (`examples/screen` = print,
   `examples/fan` = the checked functions).
   `Screen.create` + `print` (design 45): letters = the one word `printed`, the page = `page`; a dark screen = the page's last
   answer; a cut window = the first two bytes of the next (`drawPart`). What a chip does its own way = the functions in `Screen`. Tests:
@@ -6059,7 +6059,7 @@ Run from repo root.
   named Raspberry Pi Pico, which says what `app_runner_switch` had the same program say. What
   a program must DO = one lambda per `smlm run` in `PROMISES`; new page or run -> add one;
   a new device or pin -> `DEVICES`. The runner's button is pressed a second time there
-  (`app_runner`'s last argument, AGAIN). Not checked: the picotool step, a message in
+  (`PRESSES`, for `app_runner`'s last argument, HANDS). Not checked: the picotool step, a message in
   running text. A page whose
   program does not fit the runners' parts: change the numbers the page prints, not the runner.
 * `smlm run [IMAGE]`, `smlm stop` (a board's app slot; both take `--board WHICH`): `smlm.c`
