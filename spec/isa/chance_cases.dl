@@ -1,0 +1,24 @@
+# The draws that the engine and the evaluator must agree on, and the makers'
+# answers that hold the method itself.
+
+# Random123's known answers for two words of 32 bits and twenty rounds
+# (tests/kat_vectors): all zero, all ones, and digits of pi.
+published(id: :zeros, key_0: 0, key_1: 0, counter_0: 0, counter_1: 0, word_0: 0x6b200159, word_1: 0x99ba4efe).
+published(id: :ones, key_0: 0xffffffff, key_1: 0xffffffff, counter_0: 0xffffffff, counter_1: 0xffffffff,
+          word_0: 0x1cb996fc, word_1: 0xbb002be7).
+published(id: :pi, key_0: 0x13198a2e, key_1: 0x03707344, counter_0: 0x243f6a88, counter_1: 0x85a308d3,
+          word_0: 0xc4923a9c, word_1: 0x483df7a0).
+
+# The first three draws of the first process of an engine that is handed
+# nothing, then each part of a name and of the start changed alone, and the
+# last draw before the count comes round.
+draw(id: :first, start: 0, app: 0, slot: 0, generation: 0, count: 0).
+draw(id: :second, start: 0, app: 0, slot: 0, generation: 0, count: 1).
+draw(id: :third, start: 0, app: 0, slot: 0, generation: 0, count: 2).
+draw(id: :another_start, start: 2, app: 0, slot: 0, generation: 0, count: 0).
+draw(id: :another_app, start: 0, app: 1, slot: 0, generation: 0, count: 0).
+draw(id: :another_slot, start: 0, app: 0, slot: 1, generation: 0, count: 0).
+draw(id: :another_generation, start: 0, app: 0, slot: 0, generation: 1, count: 0).
+draw(id: :every_part, start: 0x9E3779B9, app: 2, slot: 3, generation: 5, count: 7).
+draw(id: :start_comes_round, start: 0xFFFFFFFF, app: 3, slot: 1, generation: 0, count: 0).
+draw(id: :last_count, start: 0x9E3779B9, app: 0, slot: 0, generation: 0, count: 0xFFFFFFFF).

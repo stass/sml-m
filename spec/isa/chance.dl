@@ -1,0 +1,92 @@
+# The row of numbers that a process draws: which number CHANCE gives, as a
+# function of the engine's start, the process's name and the count of its
+# draws. Loaded alone, with cases of its own: the instruction's row is in
+# isa.dl, and the run of a process there does not model what it draws.
+#
+# The method is Threefry with two words of 32 bits, a mixing of two counter
+# words under two key words in rounds. A round adds the second word to the
+# first, turns the second left and exclusive-ors the first into it. Before the
+# first round and after every fourth the key is added.
+
+relation constant(name: symbol, value: integer) lone per name.
+constant(name: :rounds, value: 20).
+constant(name: :rounds_a_key, value: 4).
+constant(name: :key_parity, value: 0x1BD11BDA).
+
+# The bits by which each round turns, over and over in this order.
+constant(name: :rotations, value: 8).
+constant(name: :rotation_0, value: 13). rotation(at: 0, left: n) if constant(name: :rotation_0, value: n).
+constant(name: :rotation_1, value: 15). rotation(at: 1, left: n) if constant(name: :rotation_1, value: n).
+constant(name: :rotation_2, value: 26). rotation(at: 2, left: n) if constant(name: :rotation_2, value: n).
+constant(name: :rotation_3, value: 6).  rotation(at: 3, left: n) if constant(name: :rotation_3, value: n).
+constant(name: :rotation_4, value: 17). rotation(at: 4, left: n) if constant(name: :rotation_4, value: n).
+constant(name: :rotation_5, value: 29). rotation(at: 5, left: n) if constant(name: :rotation_5, value: n).
+constant(name: :rotation_6, value: 16). rotation(at: 6, left: n) if constant(name: :rotation_6, value: n).
+constant(name: :rotation_7, value: 24). rotation(at: 7, left: n) if constant(name: :rotation_7, value: n).
+relation rotation(at: 0..7, left: 1..31) lone per at.
+
+# ---------------------------------------------------------------------------
+# What is mixed. A draw's key is the start with the app's number added, and
+# the slot; its counter is the count of the draws before it, and the slot's
+# generation. So within one engine no two processes and no two draws of one
+# hand over the same four words (draws_share_a_block). An app numbered one more,
+# in an engine whose start is one less, draws alike, which no program meets.
+# ---------------------------------------------------------------------------
+
+relation draw(id: symbol, start: 0..0xFFFFFFFF, app: 0..0xFFFFFFFF, slot: 0..0xFFFFFFFF,
+              generation: 0..0xFFFFFFFF, count: 0..0xFFFFFFFF) lone per id.
+
+# What the method's makers publish for one key and counter: both result words.
+relation published(id: symbol, key_0: 0..0xFFFFFFFF, key_1: 0..0xFFFFFFFF,
+                   counter_0: 0..0xFFFFFFFF, counter_1: 0..0xFFFFFFFF,
+                   word_0: 0..0xFFFFFFFF, word_1: 0..0xFFFFFFFF) lone per id.
+
+relation block(id: symbol, key_0: 0..0xFFFFFFFF, key_1: 0..0xFFFFFFFF,
+               counter_0: 0..0xFFFFFFFF, counter_1: 0..0xFFFFFFFF) lone per id.
+block(id: d, key_0: (s + a) mod shl(1, 32), key_1: p, counter_0: n, counter_1: g) if
+  draw(id: d, start: s, app: a, slot: p, generation: g, count: n).
+block(id: v, key_0: a, key_1: b, counter_0: c, counter_1: d) if
+  published(id: v, key_0: a, key_1: b, counter_0: c, counter_1: d).
+
+forbid draws_share_a_block if
+  draw(id: x, start: s), draw(id: y, start: s), x < y,
+  block(id: x, key_0: a, key_1: b, counter_0: c, counter_1: d),
+  block(id: y, key_0: a, key_1: b, counter_0: c, counter_1: d).
+
+# ---------------------------------------------------------------------------
+# The mixing.
+# ---------------------------------------------------------------------------
+
+# The key's two words, and as a third the exclusive-or of both and the parity.
+relation key_word(id: symbol, at: 0..2, value: 0..0xFFFFFFFF) lone per (id, at).
+key_word(id: x, at: 0, value: a) if block(id: x, key_0: a).
+key_word(id: x, at: 1, value: b) if block(id: x, key_1: b).
+key_word(id: x, at: 2, value: bxor(bxor(a, b), p)) if
+  block(id: x, key_0: a, key_1: b), constant(name: :key_parity, value: p).
+
+# The two words behind so many rounds, before and after a key that is due.
+relation turned(id: symbol, round: 0..20, x: 0..0xFFFFFFFF, y: 0..0xFFFFFFFF) lone per (id, round).
+relation mixed(id: symbol, round: 0..20, x: 0..0xFFFFFFFF, y: 0..0xFFFFFFFF) lone per (id, round).
+turned(id: i, round: 0, x: c, y: d) if block(id: i, counter_0: c, counter_1: d).
+turned(id: i, round: r + 1, x: s, y: bxor(bor(shl(y, n) mod shl(1, 32), shr(y, 32 - n)), s)) if
+  mixed(id: i, round: r, x: x, y: y), s = (x + y) mod shl(1, 32),
+  constant(name: :rounds, value: m), r < m,
+  constant(name: :rotations, value: t), q = r mod t, rotation(at: q, left: n).
+
+# The key that comes behind k * rounds_a_key rounds: its words from the k-th on,
+# in a circle of three, and k added to the second.
+mixed(id: i, round: r, x: (x + a) mod shl(1, 32), y: (y + b + k) mod shl(1, 32)) if
+  turned(id: i, round: r, x: x, y: y), constant(name: :rounds_a_key, value: q),
+  r mod q = 0, k = r / q, f = k mod 3, g = (k + 1) mod 3,
+  key_word(id: i, at: f, value: a), key_word(id: i, at: g, value: b).
+mixed(id: i, round: r, x: x, y: y) if
+  turned(id: i, round: r, x: x, y: y), constant(name: :rounds_a_key, value: q), r mod q != 0.
+
+# The number drawn is the first word behind the last round.
+relation drawn(id: draw, number: 0..0xFFFFFFFF) one per id.
+drawn(id: i, number: x) if
+  draw(id: i), constant(name: :rounds, value: m), mixed(id: i, round: m, x: x).
+
+forbid published_answer_missed if
+  published(id: v, word_0: a, word_1: b), constant(name: :rounds, value: m),
+  not mixed(id: v, round: m, x: a, y: b).

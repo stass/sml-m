@@ -4,6 +4,8 @@ The instruction table (the bring-up slice and the integer family, on words and o
 
 The program is [`code_unit.dl`](code_unit.dl), then [`program_text.dl`](program_text.dl), the figures of what a program says, which `spec/image`, `spec/budget` and `spec/slot` load too, then [`spec/layout/object.dl`](../layout/object.dl), whose shape kinds and built-in shapes the object family's rows and a program's shape table name, then `isa.dl`. `code_unit.dl` states the size of a trailing unit and the width of a PC once for this specification and `spec/image`, which bounds the functions by the one and the bytes of code by the other; `isa.dl` derives its constants `trailing_unit_bytes` and `record_pc_bits` from them.
 
+[`chance.dl`](chance.dl) is a program of its own, over the cases of `chance_cases.dl`: the method by which the instruction CHANCE finds the number that a process draws next.
+
 ## Relations and the design they come from
 
 | Relation | Design | Content |
@@ -55,6 +57,8 @@ Constraints (`forbid`): a RET below the entry frame that resumes anywhere but ju
 **Refusals are data.** An admission rule derives a row of `breach`; no constraint reports it. A refused program is a database with no finding, so `check!` returns its model and a test or a generator reads `refusal`, `first_refusal` and `admitted` from it. A finding always means a defect of the specification or of a case. A process of a refused program has no run and no finding.
 
 **The run is derived once.** No state is derived under a schedule, so no state can depend on one; a schedule only walks the points of the one run. What compares the C interpreter under every schedule with that run is M1's test.
+
+**What a process draws** (`chance.dl`; design 46 "Chance"). `constant` and `rotation` hold the method, `draw` a start, a name and a count, `block` the four words that are mixed for it and `drawn` the number. `published_answer_missed` holds the method to its makers' answers (`published`), and `draws_share_a_block` says that no two draws of the cases under one start mix the same words, so that no part of a name is left out. The run of a process does not model a draw: it knows no start and no name.
 
 ## What generators should read
 

@@ -2796,3 +2796,44 @@ class TestIsa < Minitest::Test
     end
   end
 end
+
+# chance.dl over chance_cases.dl: the row of numbers that a process draws. The
+# file is loaded alone.
+class TestChance < Minitest::Test
+  RULES = File.join(__dir__, "chance.dl")
+  CASES = File.join(__dir__, "chance_cases.dl")
+
+  # The findings' labels when the one place of chance.dl that holds old has
+  # new in it instead.
+  def labels(old, new)
+    text = File.read(RULES)
+    assert_equal(1, text.scan(old).size, old)
+    program = Strata.program(files: [], text: text.sub(old) { new }, name: "chance.dl (patched)")
+    program.database(files: [CASES]).check.findings.map(&:label).uniq
+  end
+
+  # The numbers that chance_cases.dl's draws give, by an implementation of the
+  # method apart from this one.
+  def test_draws
+    numbers = Strata.program(files: [RULES]).database(files: [CASES]).check!.rows(:drawn).to_h { [_1.id, _1.number] }
+    assert_equal({ first: 0x6b200159, second: 0x508efb2c, third: 0x64a626ec, another_start: 0x9ea0da54,
+                   another_app: 0xb435a7fa, another_slot: 0x1e3f1835, another_generation: 0x375f238f,
+                   every_part: 0xf9b508af, start_comes_round: 0x77d0ac2d, last_count: 0x0bdc1135 }, numbers)
+  end
+
+  # A constant of the method that is wrong misses the makers' answers.
+  def test_method_seeded
+    ["name: :rotation_4, value: 17", "name: :rounds, value: 20", "name: :key_parity, value: 0x1BD11BDA",
+     "name: :rounds_a_key, value: 4"].each do |fact|
+      assert_equal([:published_answer_missed], labels(fact, fact.sub(/\w+\z/) { (Integer(_1) - 1).to_s }), fact)
+    end
+  end
+
+  # A part of a name left out of the block makes two processes draw alike.
+  def test_name_seeded
+    { "key_0: (s + a)" => "key_0: (s + 0 * a)", "key_1: p, counter_0: n" => "key_1: 0 * p, counter_0: n",
+      "counter_0: n, counter_1: g" => "counter_0: n, counter_1: 0 * g" }.each do |part, without|
+      assert_equal([:draws_share_a_block], labels(part, without), part)
+    end
+  end
+end
