@@ -1,5 +1,6 @@
 item(id: :native_kernel_interface_timing, title: "The native kernel interface is fixed before the 0.1 freeze in design 15 but frozen with the first numerical kernel in the plan", severity: :low) {
   tag(name: :design).
+  idea(name: :kernels_cost_nothing_unused, claim: "A firmware whose programs use no kernel pays no byte of RAM for the kernels' code on a chip that runs the runtime from RAM; settled by the RP2040's map with the kernels in flash and by the cycles of a chunk there.", verdict: :untested, evidence: "").
   body(text: """
     Design 15:28 fixes the native kernel interface before the 0.1 freeze; the plan's later item 10
     (DSP, vector floating-point and MVE kernels) freezes it with the first numerical kernel. Both
@@ -18,5 +19,9 @@ item(id: :native_kernel_interface_timing, title: "The native kernel interface is
     array's to name every row's meaning as well as the shared metadata. Remains: spec/image and
     spec/isa choose the representation and how the build derives or checks it from the table
     and the bodies, before the first kernel image (plan K1.1).
+
+    K1.1 as first built puts at least 726 bytes of the two CRC kernels' code into the RP2040's
+    RAM, in every firmware, and two of its test firmwares then leave the arena less than its
+    floor. It does not land until a program that uses no kernel pays nothing for them there.
     """).
 }
