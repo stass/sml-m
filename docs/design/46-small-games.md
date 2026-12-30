@@ -13,7 +13,7 @@
 - **Nothing is native for a frame.** By a model of an RP2040, the mean frame of each game that was counted takes less than a fifth of its thirtieth of a second with the kit's screen, wire included. Chance is one instruction, and one word in the record of each process.
 - **A picture that moves as a whole is no part of this.** On a small color screen the wire alone forbids it.
 
-The owner accepted on 29 December 2026 thirty frames a second with no number to state, LED matrices as screens, the work beside 0.1, `frame` as a function of `Screen` over the value of `Screen.create`, the names `Screen.overlap` and `Random.below`, and four bytes in the record of every process so that a program which draws declares nothing. The word that makes a color screen is asked apart (tracker `color_screen_names`).
+The games are part of 0.1, with a list of classic games that the owner chooses (section 20, "Decisions recorded", 30 December 2026). The owner accepted on 29 December 2026 thirty frames a second with no number to state, LED matrices as screens, the work beside 0.1, `frame` as a function of `Screen` over the value of `Screen.create`, the names `Screen.overlap` and `Random.below`, and four bytes in the record of every process so that a program which draws declares nothing. The word that makes a color screen is asked apart (tracker `color_screen_names`).
 
 ## Context and requirements
 

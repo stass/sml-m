@@ -11,7 +11,7 @@
 - **One new kind of device serves a PWM pin and I2S:** `Samples.output`, a writer of samples with a room of a quarter of a second. The driver plays from the room by DMA. The program, or its library, only has to come by before the room is empty.
 - **Silence is what a late program sounds like.** The driver never repeats a block, and it goes to silence and from it by a short fade. When a holder that played ends, the pad is held low.
 
-The names, the two functions that play and the one sound at a time are the owner's decisions. How much flash a sound may have is open (tracker `sound_room_in_flash`). This is built beside 0.1 and as no part of it.
+The names, the two functions that play and the one sound at a time are the owner's decisions. How much flash a sound may have is open (tracker `sound_room_in_flash`). This follows 0.1 (section 20, "Decisions recorded", 30 December 2026).
 
 ## Context and requirements
 

@@ -94,16 +94,39 @@ What is not there yet:
   [`smlmicro.h`](runtime/include/smlmicro.h) exists, but there is no example
   or package.
 
-One thing is planned for after version 0.1, and matters most to somebody who
-builds the runtime into a firmware: messages between two applications, and
-between an application and the C code of the firmware around it. The
-processes of one application
-send each other messages. Two applications on one board run side by side and
-send each other nothing, and the firmware's C can neither send an application
-a message nor take one from it. Until then the firmware's C and a program meet
-through a device: you write a kind and its driver in C, and the program calls
-it and is told by it. The [design](docs/design/README.md#release-scope) says
-what is planned.
+Version 0.1, the first release, is for people who load their own programs
+onto a board and write no C. It will fully support the Raspberry Pi Pico and
+Pico W, the Pico 2, the BBC micro:bit V2, the ESP32-S3 on the LilyGO T-Deck,
+and Nordic's nRF54L15-PDK and nRF52840 Dongle. Every other board of the table
+above, the Alif board among them, is experimental: it may work, and nothing is
+promised of it. What a page of the release lists for a board will have been
+tried on that board, and the rest left out or marked.
+
+Somebody who builds the runtime into a firmware of their own gets no promise
+from version 0.1. These are planned for after it:
+
+- several applications in one firmware, and messages between two applications
+  and between an application and the C code of the firmware around it. The
+  processes of one application send each other messages. Two applications on
+  one board run side by side and send each other nothing, and the firmware's C
+  can neither send an application a message nor take one from it. Until then
+  the firmware's C and a program meet through a device: you write a kind and
+  its driver in C, and the program calls it and is told by it;
+- a guide, an example and a package for embedding the runtime in a C program;
+- health reports for a watchdog, a crash record that survives a reset, and
+  low-power sleep;
+- a run recorded on a board and replayed on a computer, the memory planner,
+  debug builds and snapshots;
+- checksums and math computed by the runtime's own C, and files for a program
+  on a computer;
+- a board that is a USB keyboard, a knob, a remote control and the DS18B20
+  thermometer, recorded sound, the Bangle.js 2 watch, and the T-Deck's radio,
+  GPS and card;
+- the Alif board as a supported board.
+
+The [design](docs/design/README.md#release-scope) says what is planned, and
+the [plan](docs/implementation-plan.md#the-first-release) what is left before
+the release.
 
 To see an LED blink on a board, start at [Blink an LED](docs/first-blink.md) with a
 KB2040, and with another board at [its own page](#documents).
