@@ -3,8 +3,10 @@ item(id: :input_edges_on_a_board, title: "No board has shown what a fast wire co
   body(text: """
     The RP2's input pins are asked for latched edges (runtime/ports/rp2/input.c). Host tests count the
     interrupts over a model of the bank; the registers themselves (input_block.h) are used on a board
-    alone. Wanted, on an RP2040 and an RP2350: the board test board_input, which makes a pulse that is
-    over before the handler may look and times both ways through a read against its 200 cycles; and a
+    alone. On an RP2040 board_input's pulse that is over before the handler may look passed, a read in 133
+    cycles and in 132 where the level is there (records:measurements/2026-12-29-input-pins-by-edges.md@bf59a03).
+    Wanted, on an RP2350: the board test board_input, which makes a pulse that is
+    over before the handler may look and times both ways through a read against its 200 cycles; and on both a
     PWM output wired to an input, which is read once and then costs one interrupt, and one more for
     each further read, up to the highest rate of the output. The datasheets do not say whether the
     bank samples a pin for its edges as the processor's own look does: a wire that rests high after
