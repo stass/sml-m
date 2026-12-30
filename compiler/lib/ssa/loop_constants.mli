@@ -1,5 +1,5 @@
-(** Loop_constants: a constant that a loop would load each pass, loaded
-    before the loop and held in a slot while it runs.
+(** Loop_constants: a constant that a loop's passes would load, loaded before
+    the loop and held in a slot while it runs.
 
     The loop's header takes the constant as one more parameter, which each
     jump into the loop passes and each jump back passes on.  An instruction
@@ -7,16 +7,19 @@
     does, so an operation with a form that holds the constant itself keeps
     it.  A constant is held in the outermost loop that may hold it: one that
     only jumps enter, that makes no call which may run the function again
-    (Recursion), and whose every pass reads the constant or comes to a loop
-    inside whose every pass does.  What a loop holds takes at most four
-    steps to load, so an entry that makes no pass costs no more than those.
+    (Recursion), and has room.  What a loop holds takes at most eight steps
+    to load, so an entry whose passes read none of it costs no more than
+    those.  The room goes first to the constants that every pass reads,
+    itself or in a loop inside that it comes to, then to those that only
+    some passes read.
 
     A constant is held only where the function, given its slots with it and
     without it, takes fewer steps, those of a loop counted eight times for
-    each loop they are in, and where a frame has room for it.  A loop headed
-    by the function's entry goes behind a new entry first.  A held object is
-    one of the image, so no heap needs more room.  No value, fault or order
-    changes. *)
+    each loop they are in, and where a frame has room for it; one that only
+    some passes read, only where no block of the loop takes more steps
+    either.  A loop headed by the function's entry goes behind a new entry
+    first.  A held object is one of the image, so no heap needs more room.  No
+    value, fault or order changes. *)
 
 type switch = Load_before_loops | Load_at_uses
 

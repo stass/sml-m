@@ -62,8 +62,8 @@ type t
     [loop_tests] whether a loop that goes on while a value is above a
     constant holds it, so that its test can be written last ([Hold_bounds],
     or its off switch [Keep_tests]),
-    [loop_constants] whether a constant that every pass of a loop would load
-    is loaded before it and held ([Load_before_loops], see Loop_constants, or
+    [loop_constants] whether a constant that a loop's passes would load is
+    loaded before it and held ([Load_before_loops], see Loop_constants, or
     its off switch [Load_at_uses]),
     [constructions] whether an object built of constants alone is one of the
     image ([Hold_in_image], see Constant_objects, or its off switch

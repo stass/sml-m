@@ -4825,11 +4825,14 @@ let held_bound_counts_hold runner =
          (fun test -> (test, above test, 98))
          [ "n > 3"; "n >= 4"; "3 < n"; "4 <= n"; "not (n < 4)"; "not (n <= 3)" ])
 
-(* What a loop runs less for a constant it holds: the loads of each pass but
-   the first, less those of the call that makes no pass.  A constant that a
-   step names in an operand is left there, and so is one that only some passes
-   read, one past the four load steps a loop may hold, and each in a loop whose
-   call comes back to its function. *)
+(* What a loop runs less for a constant it holds: the loads of each pass that
+   reads it, less those of each entry, of which one makes no pass in most of
+   the programs.  So a constant that one pass in all reads costs steps, and so
+   do those of loops inside that never run, which a loop holds in the room its
+   own leave.  A constant that a step names in an operand is left there, and so
+   is one past the eight load steps a loop may hold, one whose hold would add a
+   move to passes that do not read it, and each in a loop whose call comes back
+   to its function. *)
 let held_constant_counts_hold runner =
   let holds (what, text, fewer) =
     let executed loop_constants =
@@ -4858,15 +4861,81 @@ let held_constant_counts_hold runner =
        fun main () = if go (100, go (0, 0w1)) = 0w5 then 1 else 0\n"
       step
   in
+  (* A loop of [passes] passes over a that reads eight constants of its own,
+     each but the first only where a is none of those before it. *)
+  let eight_constants ~loop ~passes =
+    Printf.sprintf
+      "    fun go%d (i : int, a : u32) = if i = 0 then a else if %s then go%d (i - 1, 0w7) else go%d (i - 1, a + 0w1)\n\
+      \    val a = go%d (%d, a)\n"
+      loop
+      (String.concat " orelse "
+         (List.init 8 (fun n -> Printf.sprintf "a = 0w%d" (40000 + (100 * loop) + n))))
+      loop loop loop passes
+  in
+  (* A loop of [passes] passes, each of which reads eight constants. *)
+  let eight_terms ~loop ~passes =
+    Printf.sprintf
+      "    fun go%d (i : int, a : u32) = if i = 0 then a else go%d (i - 1, %s)\n\
+      \    val a = go%d (%d, a)\n"
+      loop loop
+      (List.fold_left
+         (fun sum n -> Printf.sprintf "U32.xorb (%s, 0w%d)" sum (40000 + (100 * loop) + n))
+         "a" (List.init 8 Fun.id))
+      loop passes
+  in
   List.iter holds
     [
       ("constants of two loads and of one", words "U32.xorb (a * 0w3, 0wxedb88320)", 294);
       ("a constant an operand holds", ints, 0);
-      ( "a constant that some passes read",
-        words "if n = 50 then U32.xorb (a, 0wxedb88320) else a",
+      ( "a constant that half of the passes read",
+        words "if n < 50 then (if a = 0wxedb88320 then 0w7 else a) else a",
+        94 );
+      ( "a constant that one pass reads",
+        words "if n = 50 then (if a = 0wxedb88320 then 0w7 else a) else a",
+        -2 );
+      ( "five constants of two loads, of which four fit",
+        words
+          "U32.xorb (U32.xorb (U32.xorb (U32.xorb (U32.xorb (a, 0wx10001), 0wx20003), 0wx70007), \
+           0wx90009), 0wxb000b)",
+        784 );
+      ( "four constants of two loads that every pass reads, before one that some read twice",
+        words
+          "let val b = U32.xorb (U32.xorb (U32.xorb (U32.xorb (a, 0wx10001), 0wx20003), 0wx70007), \
+           0wx90009) in if n < 20 then U32.xorb (U32.xorb (b, 0wxb000b) + b, 0wxb000b) else b end",
+        784 );
+      ( "constants of a path never taken, whose hold would add a move to each pass",
+        "fun g (n : int, a : u32, b : u32) : u32 = if n = 0 then a + b else g (n - 1, b, a) + 0w1\n\
+         fun go (n : int, a : u32, b : u32) : u32 =\n\
+        \  if n = 0 then a + b\n\
+        \  else if b * b = 0w3 then go (n - 1, U32.xorb (a * 0w70003, 0w80001), U32.xorb (b * 0w70002, 0w80003))\n\
+        \  else if a = 0w0 then go (n - 1, a * b, b * a)\n\
+        \  else go (n - 1, a, g (0, g (0, b, a), a * b))\n\
+         fun main () = if go (200, 0w1, 0w2) = 0w5 then 1 else 0\n",
         0 );
-      ("three constants of two loads, of which two fit",
-        words "U32.xorb (U32.xorb (U32.xorb (a, 0wx10001), 0wx20003) * 0w5, 0wx70007)", 392);
+      ( "a constant of every pass, after four loops of eight constants each",
+        Printf.sprintf
+          "fun f (a : u32) =\n  let\n%s%s  in a end\nfun main () = if f 0w1 = 0w5 then 1 else 0\n"
+          (String.concat "" (List.init 4 (fun loop -> eight_constants ~loop ~passes:1)))
+          "    fun last (i : int, a : u32) = if i = 0 then a else last (i - 1, if a = 0w50000 then 0w7 else a + 0w1)\n\
+          \    val a = last (1000, a)\n",
+        999 );
+      ( "eight constants of every pass, before five loops of eight each",
+        Printf.sprintf
+          "fun f (a : u32) =\n  let\n%s  in a end\nfun main () = if f 0w1 = 0w5 then 1 else 0\n"
+          (String.concat ""
+             (List.init 6 (fun loop -> eight_terms ~loop ~passes:(if loop = 0 then 1000 else 1)))),
+        7992 );
+      ( "constants of every pass of a loop at the entry, around three loops never run",
+        Printf.sprintf
+          "fun go (n : int, a : u32) : u32 =\n\
+          \  if n = 0 then a\n\
+          \  else\n\
+          \    let val a = U32.xorb (a * 0w70001, 0w80001) in\n\
+          \      if a * a = 0w3 then let\n%s      in go (n - 1, a) end else go (n - 1, a)\n\
+          \    end\n\
+           fun main () = if go (500, go (400, 0w1)) + go (300, 0w2) = 0w5 then 1 else 0\n"
+          (String.concat "" (List.init 3 (fun loop -> eight_constants ~loop ~passes:1))),
+        4776 );
       ( "a constant as a field of an object",
         "fun go (n : int, l) = if n = 0 then l else go (n - 1, 70001 :: l)\n\
          fun main () = List.length (go (100, nil))\n",

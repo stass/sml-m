@@ -92,10 +92,10 @@ let block layout (block : Ssa_ir.block) (slots : Slots_ir.block) =
 let passes = 8
 let deepest = 6
 
-let func layout loops (blocks : Ssa_ir.block array) (slots : Slots_ir.func) =
+let blocks layout loops (blocks : Ssa_ir.block array) (slots : Slots_ir.func) =
   let weight label =
     let depth = sum_of (fun (loop : Loops.loop) -> if loop.holds.(label) then 1 else 0) loops in
     List.fold_left ( * ) 1 (List.init (min depth deepest) (fun _ -> passes))
   in
-  sum_of Fun.id
+  Array.of_list
     (List.mapi (fun label slots -> weight label * block layout blocks.(label) slots) slots.blocks)

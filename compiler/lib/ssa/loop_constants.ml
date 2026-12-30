@@ -1,11 +1,11 @@
-(* Loop_constants: constants that a loop loads each pass, loaded before it
+(* Loop_constants: constants that a loop's passes load, loaded before it
    (see the interface).
 
    One walk over a function's loops, the outer ones first.  For each: the
-   constants whose loads a hold saves in blocks that its passes run, those
-   that save most first (candidates); then each held in turn (hold) and
-   kept where the function's own slots, given again, show fewer steps
-   (hold_in).  Entry point: program. *)
+   constants whose loads a hold saves in its blocks, those that every pass
+   reads before those that only some do (candidates); then each held in turn
+   (hold) and kept where the function's own slots, given again, show fewer
+   steps (pays).  Entry point: program. *)
 
 type switch = Load_before_loops | Load_at_uses
 
@@ -15,13 +15,19 @@ type slots =
   Ssa_ir.func ->
   Slots_ir.func option
 
-(* The most steps that load what one loop holds, so that a loop entered for
-   no pass runs that many more at the most. *)
-let most_loads = 4
+(* The most steps that load what one loop holds, which an entry runs also
+   where its passes read none of it. *)
+let most_loads = 8
 
-(* The most holds tried in a function: each is an assignment of the whole
-   function's slots. *)
-let most_tries = 32
+(* The most holds tried for one choice of a function's entry, each an
+   assignment of the whole function's slots: as many as eight loops take that
+   fill their room.  The most of them for constants that only some passes of a
+   loop read, which so cannot use up the tries of those that every pass reads. *)
+let most_tries = 64
+let most_tries_of_some = 16
+
+(* Which passes of a loop read a constant. *)
+type readers = Every_pass | Some_passes
 
 type cx = {
   layout : Layout.t;
@@ -30,9 +36,10 @@ type cx = {
   comes_back : Ssa_ir.instruction -> bool;
       (* it calls what may call the function again *)
   live : Liveness.t;
-  tries : int ref;  (* the holds that may still be tried in the function *)
-  steps_of : Ssa_ir.block array -> int option;
-      (* those of the function in its slots; [None] where its frame is full *)
+  tries : int ref;  (* the holds that may still be tried *)
+  tries_of_some : int ref;  (* those of them for constants of some passes *)
+  steps_of : Ssa_ir.block array -> int array option;
+      (* those of each block in its slots; [None] where the frame is full *)
 }
 
 (* A constant that a slot can hold for an operation: one that no selection
@@ -160,14 +167,34 @@ let with_passes blocks =
   in
   fst (List.fold_left around ([], []) inner_first)
 
-(* The constants that a loop whose passes run [runs] could hold, those that
-   save the most steps in those blocks first. *)
-let candidates cx (blocks : Ssa_ir.block array) runs =
-  List.concat (List.mapi (fun label block -> if runs.(label) then savings cx label block else [])
-       (Array.to_list blocks))
-  |> List.fold_left add_saving []
-  |> List.stable_sort (fun (_, a) (_, b) -> Int.compare b a)
-  |> List.map fst
+(* The constants that [loop] could hold: those read in the blocks that every
+   pass runs, [runs], then those that only some passes read; of each, those
+   that save the most steps first.  A constant of some passes comes second
+   because an entry may make no pass that reads it, and loads it all the
+   same. *)
+let candidates cx (blocks : Ssa_ir.block array) (loop : Loops.loop) runs =
+  let read =
+    List.concat
+      (List.mapi
+         (fun label block ->
+           if loop.holds.(label) then List.map (fun saving -> (label, saving)) (savings cx label block)
+           else [])
+         (Array.to_list blocks))
+  in
+  let most_first savings =
+    List.fold_left add_saving [] savings
+    |> List.stable_sort (fun (_, a) (_, b) -> Int.compare b a)
+    |> List.map fst
+  in
+  let every =
+    most_first
+      (List.filter_map (fun (label, saving) -> if runs.(label) then Some saving else None) read)
+  in
+  let by_every constant = List.exists (Core_tree.same_constant constant) every in
+  List.map (fun constant -> (Every_pass, constant)) every
+  @ List.filter_map
+      (fun constant -> if by_every constant then None else Some (Some_passes, constant))
+      (most_first (List.map snd read))
 
 let hold cx (blocks : Ssa_ir.block array) (loop : Loops.loop) constant =
   let held = held_name cx constant (Place.span blocks.(loop.header).place) in
@@ -177,6 +204,32 @@ let hold cx (blocks : Ssa_ir.block array) (loop : Loops.loop) constant =
     blocks
   |> Loop_entry.pass loop ~held (Constant constant)
 
+let sum = Array.fold_left ( + ) 0
+
+(* Whether blocks that take [held] steps are better than those that take
+   [steps]: they take fewer, and where only some passes read what [loop]
+   holds, no block of it takes more.  A pass that never reads the constant
+   would pay for moves in such a block, however many loads the others save. *)
+let pays readers (loop : Loops.loop) ~steps ~held =
+  let no_more label held = (not loop.holds.(label)) || held <= steps.(label) in
+  sum held < sum steps
+  &&
+  match readers with
+  | Every_pass -> true
+  | Some_passes -> Array.for_all Fun.id (Array.mapi no_more held)
+
+(* Takes one of the tries left for a constant that [readers] read, if there
+   is one. *)
+let take_try cx readers =
+  let left =
+    !(cx.tries) > 0
+    && match readers with Every_pass -> true | Some_passes -> !(cx.tries_of_some) > 0
+  in
+  if left then (
+    decr cx.tries;
+    match readers with Every_pass -> () | Some_passes -> decr cx.tries_of_some);
+  left
+
 (* [blocks], which take [steps], with the constants of [loop] held, where
    only jumps enter it, which can pass them, and no call in it comes back to
    the function, whose every activation would then keep them. *)
@@ -184,16 +237,16 @@ let hold_in cx (blocks, steps) ((loop : Loops.loop), runs) =
   let rec each room (blocks, steps) constants =
     match constants with
     | [] -> (blocks, steps)
-    | _ :: _ when !(cx.tries) = 0 -> (blocks, steps)
-    | constant :: rest when Static_steps.loads cx.layout constant > room ->
+    | (_, constant) :: rest when Static_steps.loads cx.layout constant > room ->
         each room (blocks, steps) rest
-    | constant :: rest -> (
-        decr cx.tries;
-        let held = hold cx blocks loop constant in
-        match cx.steps_of held with
-        | Some fewer when fewer < steps ->
-            each (room - Static_steps.loads cx.layout constant) (held, fewer) rest
-        | Some _ | None -> each room (blocks, steps) rest)
+    | (readers, constant) :: rest ->
+        if not (take_try cx readers) then (blocks, steps)
+        else
+          let held = hold cx blocks loop constant in
+          (match cx.steps_of held with
+          | Some fewer when pays readers loop ~steps ~held:fewer ->
+              each (room - Static_steps.loads cx.layout constant) (held, fewer) rest
+          | Some _ | None -> each room (blocks, steps) rest)
   in
   let recurs label (block : Ssa_ir.block) =
     loop.holds.(label) && List.exists cx.comes_back block.instructions
@@ -202,25 +255,26 @@ let hold_in cx (blocks, steps) ((loop : Loops.loop), runs) =
     !(cx.tries) > 0
     && Loop_entry.only_jumps_enter blocks loop.header
     && not (Seq.exists (fun (label, block) -> recurs label block) (Array.to_seqi blocks))
-  then
-    each most_loads (blocks, steps) (candidates cx blocks runs)
+  then each most_loads (blocks, steps) (candidates cx blocks loop runs)
   else (blocks, steps)
 
 (* The blocks of [func] with constants held in its loops.  An entry block
    that is a loop's header would be passed the constant by each caller, so
    it takes none; the function behind a new entry is the other choice. *)
 let func ~slots additions layout names ~constructor_of ~comes_back (func : Ssa_ir.func) =
-  let tries = ref most_tries in
   let held blocks =
     let loops = with_passes blocks in
     let steps_of blocks =
       slots { func with blocks = Array.to_list blocks }
-      |> Option.map (Static_steps.func layout (List.map fst loops) blocks)
+      |> Option.map (Static_steps.blocks layout (List.map fst loops) blocks)
     in
     Option.map
       (fun steps ->
         let live = Liveness.of_blocks layout ~constructor_of blocks in
-        let cx = { layout; additions; names; comes_back; live; tries; steps_of } in
+        let cx =
+          { layout; additions; names; comes_back; live; tries = ref most_tries;
+            tries_of_some = ref most_tries_of_some; steps_of }
+        in
         List.fold_left (hold_in cx) (blocks, steps)
           (List.filter (fun ((loop : Loops.loop), _) -> loop.header <> 0) loops))
       (steps_of blocks)
@@ -235,7 +289,7 @@ let func ~slots additions layout names ~constructor_of ~comes_back (func : Ssa_i
       | Some (once, _) when List.for_all (fun (loop : Loops.loop) -> loop.header <> 0) loops -> once
       | Some (once, steps) -> (
           match held (Loop_entry.behind_an_entry names blocks) with
-          | Some (behind, fewer) when fewer < steps -> behind
+          | Some (behind, fewer) when sum fewer < sum steps -> behind
           | Some _ | None -> once)
   in
   { func with blocks = Array.to_list chosen }

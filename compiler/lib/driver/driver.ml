@@ -485,7 +485,7 @@ let validated_slots layout checked slots =
 
 (* The slots of [built], its tests made at their branches first where
    [options.branches] says so, its loops then turned where
-   [options.loop_tests] does, and the constants a loop loads each pass
+   [options.loop_tests] does, and the constants a loop's passes load
    loaded before it where [options.loop_constants] does. *)
 let assigned options names layout built =
   let fused =

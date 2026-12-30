@@ -1,0 +1,10 @@
+item(id: :slow_refusal_of_large_functions, title: "A function too large to build is refused only after half a minute", severity: :low) {
+  body(text: """
+    A case of 2,000 constants inside a loop is refused as too large after 16 to 21 seconds on a
+    Mac, and 27 to 30 with constants of some passes held; 1,400 arms build in less than a second. 3,000
+    constants in a straight line are refused after 37 and 48 seconds. Which pass takes the time is
+    not known: Loop_constants gives the function its slots up to 128 times, and a build that is
+    refused is made again with fewer choices. A bound asked for before those would end both.
+    Found by the code review of the constants of some passes.
+    """).
+}

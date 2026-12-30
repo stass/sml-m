@@ -2112,9 +2112,9 @@ each test's comment names its seed).
   where the constant takes two loads, a non-jump enters, or the loop calls; off switch
   `Keep_tests` = `Driver.options.loop_tests`; counting test `held_bound_counts_hold`; the
   parameter is trivial: never run `Trivial_parameters` after it),
-  `Loop_constants` (last before `Slots`: a constant every pass of a loop reads = a header
-  parameter named `held`, loaded once; tried by `Slots.func` + `Static_steps.func`, kept where the weighted
-  steps are fewer; at most 4 load steps a loop, 32 tries a function; not in the fields of a build
+  `Loop_constants` (last before `Slots`: a constant a loop's passes read = a header
+  parameter named `held`, loaded once; tried by `Slots.func` + `Static_steps.blocks`, kept where the weighted
+  steps are fewer and, for a constant of some passes, no block of the loop takes more; at most 8 load steps a loop, those of every pass first, then of some passes; 64 tries for each choice of the entry, 16 of them for constants of some passes; not in the fields of a build
   or message, not in a loop whose call may come back, `Recursion`; off switch `Load_at_uses` = `Driver.options.loop_constants`; counting test
   `held_constant_counts_hold`, programs `Held_constant_programs`; trap: a counting test of
   another pass in a loop w/ constants needs it off), `Loop_entry` (constant into a loop, a new entry block),
