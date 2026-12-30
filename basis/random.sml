@@ -17,7 +17,7 @@ structure Random = struct
        last row may be cut short.  A draw is kept where its whole row is there,
        and gives its place in the row; otherwise the next one is tried.  At most a
        third of all draws lie in a row that is cut. *)
-    fun place n =
+    fun place (n : u32) =
       let
         val number = Primitive.randomDraw ()
         val left = number mod n
