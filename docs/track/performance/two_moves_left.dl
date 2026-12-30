@@ -1,10 +1,13 @@
 item(id: :two_moves_left, title: "What two moves in one step leave open", severity: :medium) {
   body(text: """
-    MOV2 makes two moves in one step. Before its switch counts as settled: the cycles of each
-    board with it and without it, in one interpreter; the programs that take none of it against
-    the interpreter without the row; the worst cycles of the step against its price of 2, which is
-    the sum of two moves and was not timed; and the bytes that it adds to a loop that lies in RAM.
-    The switch is move_pairs of Driver.options (Moves_apart is off).
+    MOV2 makes two moves in one step, and two boards settled that its switch stays on
+    (records:measurements/2026-12-29-two-moves-on-two-boards.md): cycles -1.27% on the Alif and -0.77%
+    on the nRF54L15 over the tuning programs, the interpreter without the row no faster for the
+    programs that take none of it. Its worst cycles, 25 and 28 under each board's default
+    dispatch, are within twice a taken JNZ's there (18 and 16 to 19), so the price of 2 stands. It
+    adds 32 bytes to the loop in the nRF54L15's RAM, which has 64 left of its 11,264. Not
+    measured: the RP2040 and RP2350, the other dispatch strategies' worst cycles, and the held-out
+    programs on a board. The switch is move_pairs of Driver.options (Moves_apart is off).
 
     make avoidable-work counts by the step, so a move that nothing needs is no longer dead where
     the move beside it is needed, and what it read counts as needed too: compare its reports
