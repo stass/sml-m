@@ -2,7 +2,7 @@
 
 ## Decisions every reader needs
 
-- **Six games come with the first release.** Each is a program of `examples/` that a newcomer reads to the end, and each is proven on one real part: *Gaps* and *Rocks* and *Bends* on a Pico with the kit's small screen, *Snake* and *Roll* on the micro:bit's 25 LEDs, and *Wall* on the T-Deck's color screen. *Bends* has a second form in color on a panel of 64 by 32 LEDs, whose board is experimental in the first release, so that form may follow it.
+- **Six games come with the first release.** Each is a program of `examples/` that a newcomer reads to the end, and each is proven on one real part: *Gaps* and *Rocks* and *Bends* on a Pico with the kit's small screen, *Snake* and *Roll* on the micro:bit's 25 LEDs, and *Wall* on the T-Deck's color screen. *Bends* has a second form in color on a panel of 64 by 32 LEDs, whose board is experimental in the first release, so that form follows it.
 - **Each is named and drawn as our own.** No program, page or document of the project carries the name, a character, a level or a graphic of a game that exists. A game is described by its kind: "a racer whose road runs to the horizon", "a ship among rocks".
 - **A picture of lines is a picture of dots.** `Screen.lines (width, height, paths)` makes, once, the kind of picture that `Screen.picture` makes from typed rows. A ship that turns is sixteen such pictures of turned points. A rock is a path that closes. A road that bends is two paths with a point for each row. No kind of picture is added and nothing is drawn while a picture is sent, so a program that names no line has no byte and no step of it.
 - **A short tune beside the play is a row of pitches, one for each frame.** `Tone.next (speaker, pitches)` sounds the first and gives back the rest. The game keeps the rest with its state, so no second process, no message and no clock of the library's own is needed.
@@ -12,7 +12,7 @@
 - **A picture turned or mirrored is shown here and waits.** None of the six needs it: the ship turns by its points.
 - **Three parts lack something general that a game brings out**: the micro:bit has no sound and its motion sensor no library, and the T-Deck's speaker is section 49's. Each is its own row of the plan, and no game hides it.
 
-The two functions wait for the owner (tracker `screen_lines_and_tone_next`), and so does whether *Bends* in color follows the release (`bends_in_color_after_0_1`).
+The list, the names and the two functions are the owner's decisions of 30 December 2026.
 
 ## Context and requirements
 
@@ -273,10 +273,9 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 
 ## Risks and open questions
 
-1. **The owner's**: `Screen.lines` and `Tone.next` as shown; whether *Bends* in color follows the release (tracker `screen_lines_and_tone_next`, `bends_in_color_after_0_1`). The recommendation in each is this section.
-2. **No frame was timed on a board**, and the `frame` of the probe is a stand-in. The library's own may take more or fewer steps for a rectangle, and the racer on 32 rows is above a thirtieth already. Each game's row of the plan measures it, and *Bends* takes the rows that the board allows.
-3. **A picture of lines at the top level** needs a maker without an array, or a narrower refusal of section 4 (tracker `lines_at_the_top_level`). A maker that sorts its dots in the place of an array was not counted, and the racer's making of its road moves with it.
-4. **The panel's figure is an estimate** from another program's record on another M33. Plan row P1's panel and *Bends* on it measure.
-5. **The T-Deck's and the micro:bit's own processors are not modeled**; section 46 says the same of its figures.
-6. **Whether a name is free** was judged by what is widely known, and no register was searched. A name that turns out to be somebody's is changed, in the example's directory and its page.
-7. **A fast roll of the trackball loses steps** (section 46), which *Wall* shows more than the first game does. Plan row L4.4 counts them.
+1. **No frame was timed on a board**, and the `frame` of the probe is a stand-in. The library's own may take more or fewer steps for a rectangle, and the racer on 32 rows is above a thirtieth already. Each game's row of the plan measures it, and *Bends* takes the rows that the board allows.
+2. **A picture of lines at the top level** needs a maker without an array, or a narrower refusal of section 4 (tracker `lines_at_the_top_level`). A maker that sorts its dots in the place of an array was not counted, and the racer's making of its road moves with it.
+3. **The panel's figure is an estimate** from another program's record on another M33. Plan row P1's panel and *Bends* on it measure.
+4. **The T-Deck's and the micro:bit's own processors are not modeled**; section 46 says the same of its figures.
+5. **Whether a name is free** was judged by what is widely known, and no register was searched. A name that turns out to be somebody's is changed, in the example's directory and its page.
+6. **A fast roll of the trackball loses steps** (section 46), which *Wall* shows more than the first game does. Plan row L4.4 counts them.

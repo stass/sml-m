@@ -1,8 +1,6 @@
 item(id: :screen_lines_and_tone_next, title: "Screen.lines and Tone.next: two functions that the first games need wait for the owner", severity: :medium) {
   serves(criterion: "0.1: games and Screen.frame").
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Do Screen.lines (width, height, paths), a picture of the straight lines through the points of each path, and Tone.next (speaker, pitches), which sounds the first pitch of a row and gives the rest, go into screen and tone as shown, and do Screen.mirrored and Screen.turned wait until a program asks? Recommended: yes to all three.").
   body(text: """
     Design 50, "The additions". Each is a function that only its caller reaches: a program that
     names none has the same image, byte for byte.
@@ -33,4 +31,5 @@ item(id: :screen_lines_and_tone_next, title: "Screen.lines and Tone.next: two fu
        state.
     D. No Screen.lines: Rocks and the kit's form of Bends leave the list.
   """).
+  closed(as: :done, note: "The owner on 30 December 2026: both go in as shown (plan L6.2, L6.3); Screen.mirrored and Screen.turned wait until a program asks.").
 }
