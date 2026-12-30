@@ -1,0 +1,14 @@
+item(id: :generated_c_names_lack_their_app, title: "The C functions generated for a route or a service name no app", severity: :low) {
+  tag(name: :design).
+  body(text: """
+    Design 14, "Calling a service from C", names the generated functions smlm_<service>_post,
+    smlm_<service>_enqueue and smlm_<route>_take. A route's name and a class's name are unique
+    within one app only (design 12): two apps with a route lamp each bound to the host, or two
+    with a class main that states open_to_host, give one C name twice in one firmware. It also
+    leaves open which build writes the header of a route bound to a host endpoint, the app's or
+    the firmware's, and from what the endpoint's own form comes. Gate G8b decides host endpoints
+    (g8b_firmware_integration); plan row M9c.2 generates the functions. Found while writing
+    design 12, "A process of another app, named and used".
+  """).
+  needs(on: :g8b_firmware_integration).
+}

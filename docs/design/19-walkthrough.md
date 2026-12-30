@@ -46,7 +46,7 @@ fun loop (self, rx, out, room, drops) =
 
 fun main ({rx : Stream.reader}, self) =
   ( Process.watch (rx, self, Arrived)
-  ; loop (self, rx, Routes.samples, Stream.room rx, Counter.create ()) )
+  ; loop (self, rx, Services.samples, Stream.room rx, Counter.create ()) )
 ```
 
 The types carry the protocol. The process is handed its reader in the record its entry takes (section 13). The callback parameter of `Stream.take` is `local`, so the closure may live in a region, and the bytes it receives are `local`, so they cannot be kept. `msg` is an enum, `report` is a flat sum, and `send` and `take` return flat sums, so none of them allocates. The outer limit of 192 bytes covers the closure and the nested 128-byte region of `consume`, because a nested region is bounded by its parent's ceiling. `Stream.take` is a scoped call (section 13): the VM runs the callback itself, inside the region that the scope opens. `Need` is held to the transport's bound, which `Stream.room` gives (section 7, "Fragmented input"): a frame that is incomplete and still fits uses nothing and is lent again with the bytes that follow. One message handles one frame in one operation, because the count the callback returns is the take's commit, and the watch owes another attempt whenever a take took input and more remains (section 13).

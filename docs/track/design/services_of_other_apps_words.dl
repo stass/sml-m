@@ -1,0 +1,104 @@
+item(id: :services_of_other_apps_words, title: "The words for a process of another app: a line of [services], used as Services.NAME", severity: :medium) {
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "May a program reach a process of another app with one line of its project file, lamp = \"lamp\" under [services], which it then uses as Services.lamp with Service.send, while the lamp app's process says open_to_apps = true and each program declares the message type itself? Otherwise: (2) the project file gives only a name, used as Routes.NAME, and the host is told where it goes, on smlm's command line at every run; (3) a new file for the board that lists its apps and who reaches whom. Recommended: the one line.").
+  body(text: """
+    Design 12, "A process of another app, named and used". Plan rows M8.3d3, M8.3d4, M8.5g with
+    M8.5h, M8.3f and M9c.1 read the answer; M8.3d3 is the first, and needs the key.
+
+    A button app switches the light of a lamp app.
+
+      lamp/lamp.toml
+        [devices]
+        led = "D7"
+
+        [[process]]
+        open_to_apps = true   # other programs may send to this one
+
+      lamp/lamp.sml
+        datatype command = On | Off
+
+        fun shine (led, inbox) =
+          ( case Process.receive inbox of
+              On => Pin.set (led, true)
+            | Off => Pin.set (led, false)
+          ; shine (led, inbox) )
+
+        fun main ({led : Pin.output}, inbox) = shine (led, inbox)
+
+      button/button.toml
+        libraries = ["button"]
+
+        [devices]
+        button = { at = "D5", pull = "up" }
+
+        [services]
+        lamp = "lamp"   # the program lamp
+
+      button/button.sml
+        datatype command = On | Off   (* what the lamp takes, as lamp.sml says it *)
+
+        fun press lit =
+          case Service.send (Services.lamp, if lit then Off else On) of
+            Ok () => not lit
+          | Err _ => lit
+
+        fun run (button, state, lit) =
+          let
+            val state = Button.step (state, Button.down button)
+            val lit = if Button.pressed state then press lit else lit
+          in
+            Process.sleep (Time.fromMilliseconds 10);
+            run (button, state, lit)
+          end
+
+        fun main {button : Pin.input} = run (button, Button.released, false)
+
+    Options.
+    (1) As above. Recommended. The line names the other app by its project file's name; an
+        app that opens several processes is named with the process too, lamp = { app = "lamp",
+        process = "main" }. The program's first use gives Services.lamp its type, each image
+        states the type's canonical form, and the two must be equal, so no file is shared.
+        The image carries what the line asks for. Whoever puts the apps together binds as the
+        line asks unless they state a binding of their own: smlm on a computer binds as the lines ask, a
+        product's firmware may bind the same button image to another app or to its own C, with
+        no change to the app. Price: the image states three kinds of name (the app's, an opened
+        process's, what a line asks for), and whoever makes a catalog has one rule to follow.
+        A person who writes both apps writes the link once and learns one table, one structure
+        and one function; the button program is line for line the one that sends to a process
+        of its own app.
+    (2) A route that is only a name: [[route]] with name = "lamp", used as Routes.lamp, as
+        design 12 had it. No project file names another app. Price: where a message goes
+        stands in neither project, so smlm needs it on its command line at every run, in names
+        that the images must carry all the same; and a program has Routes beside Services for
+        values of one type that one function sends to.
+    (3) A file for the board that lists its apps and who reaches whom, read by a mode of smlm.
+        It keeps the app's author and the one who puts apps together apart. Price: a file, a
+        format and a mode of a tool for a person who is both; a product states this in its
+        firmware's C already.
+
+    What each side sees, under each option: a sender whose receiver is absent, ended or stopped
+    gets Err Closed; a full mailbox gives Err Full; a message above the smaller of the two apps'
+    limits gives Err TooLarge; a receiver started again gets the next message and the sender is
+    not told; a class that is not open, or types that differ, refuse the pair before anything
+    runs. The receiver learns the sending app's number and nothing of its absence.
+
+    Decided in the design without the owner, for the consultation to confirm: Service.whereis of
+    another app's service is NONE; a line that the program never uses is refused; a line that
+    names an app which is not there gives a closed route and one sentence from whoever put the
+    apps together, and refuses nothing.
+
+    What smlmc builds of the example when this item is filed: lamp.sml with its [devices] alone
+    builds; the two programs joined in one file, with the lamp as a second [[process]] of that
+    app, build with every line of button.sml unchanged. It refuses open_to_apps ("the table has
+    no such key"), [services] ("the project file has no such key"), [[route]] ("nothing in this
+    smlmc acts on the key") and, without a line, Services.lamp ("`Services` has no `lamp`; it
+    has `main`").
+
+    On a yes: spec/budget's [[route]] and its route relation take the line and what it asks
+    for, in M8.3d3; compiler/test/corpus.ml's Routes.samples becomes Services.samples; section
+    20 records the answer, where the entry of 22 December 2026 still says Routes. No
+    ready-made firmware runs two apps (design 28), so the pair runs in a product's firmware,
+    and two programs of the console under smlm on a computer.
+  """).
+}

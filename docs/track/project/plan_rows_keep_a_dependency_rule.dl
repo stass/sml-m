@@ -1,0 +1,13 @@
+item(id: :plan_rows_keep_a_dependency_rule, title: "Plan rows G8a, M8.3f and M9c.5 name a dependency rule that the design does not have", severity: :low) {
+  body(text: """
+    The plan's row for gate G8a says "the selected catalog and its dependency rule", M8.3f "the
+    build-time catalog with its dependency rule", and M9c.5 "a subset of the catalog that
+    satisfies the dependency rule". Design 10, "Catalog, load and activation", decided that
+    there is none: a route whose receiving app was not admitted is closed, the engine needs no
+    rule on which apps a selection holds, and a required app bound to an optional one is a
+    finding of the planning report (design 20, "Routes to optional apps", 20 December 2026).
+    Plan row M9c.1 also says "binding on form and size", where design 12 has equal forms alone
+    decide a binding and the smaller of the two limits decide a send. Reword the four rows.
+    Found while writing design 12, "A process of another app, named and used".
+  """).
+}
