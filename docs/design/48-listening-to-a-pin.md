@@ -216,10 +216,10 @@ Each case is paired with a seeded fault that it must catch.
 |---|---|
 | A look | An estimate: 200 cycles, 1.6 µs at 125 MHz and 1.3 % of an RP2040 while something moves. Under Zephyr a timer's own path comes on top, some 5 µs in all and 4 % of a micro:bit. To be measured before the kinds are built |
 | At rest | Nothing |
-| A counter's place | Some 30 bytes of the program's memory |
-| A listener's place | Some 430 bytes: four frames of 100 times and their state |
+| A counter's place | Some 60 bytes of the program's memory, 40 of them its line of the looks |
+| A listener's place | Some 460 bytes: its line, four frames of 100 times and their state |
 | A one-wire place | Some 90 bytes; on Nordic's chips the list and the samples of a turn more, some 1.7 KB |
-| A program that names none | No byte of its arena. The code in the firmware, an estimate of 1.5 KB for the looks with both kinds |
+| A program that names none | No byte of its arena. The code in the firmware: 0.9 KB for the looks on a Cortex-M0+, compiled for size, and an estimate of 1.5 KB with both kinds |
 | Copies | None: the handler writes a frame where the take lends it, and one wire is as I2C |
 
 ## Alternatives considered
