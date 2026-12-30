@@ -38,6 +38,7 @@ module IsaSearch
     'JLT' => 'branch if %{a} is below %{b}',
     'JEQI' => 'branch if %{a} equals a constant',
     'JLTI' => 'branch if %{a} is below a constant',
+    'ADDJLT' => 'set %{a} to the first of %{b} plus a constant, checked, and branch if it is below the second',
     'JMP' => 'jump',
     'CALL' => 'call a function, its frame record at %{a}',
     'CALLC' => 'call a closure, its frame record and the closure at %{a}',

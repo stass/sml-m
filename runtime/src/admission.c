@@ -1936,6 +1936,7 @@ decode(const smlm_code_t *code, uint32_t pc, uint32_t end,
 	case SMLM_ISA_TRAILING_INDEXED:
 	case SMLM_ISA_TRAILING_INDEXED_ADDEND:
 	case SMLM_ISA_TRAILING_OPERATION:
+	case SMLM_ISA_TRAILING_COUNTED_BRANCH:
 		decoded->after = smlm_trailing_byte(&decoded->o);
 		[[fallthrough]];
 	case SMLM_ISA_TRAILING_K:
@@ -1956,8 +1957,8 @@ decode(const smlm_code_t *code, uint32_t pc, uint32_t end,
  * The rules of the first pass that judge a decoded instruction of code: those on
  * each operand field (field_breach), on a function ID, on a shape operand
  * (shape_operand_breach), on a message (message_operand_breach), on a call on a
- * device (operation_breach), on a window's second slot and on an instruction for
- * tests alone.  Returns the one of least rank that it breaks, or NO_BREACH.
+ * device (operation_breach), on the slots of a second move, on that of a counted
+ * branch's bound, on a window's second slot and on an instruction for tests alone.  Returns the one of least rank that it breaks, or NO_BREACH.
  */
 static smlm_isa_reason_t
 operand_breach(const smlm_code_t *code, const smlm_decoded_t *decoded,
@@ -1974,6 +1975,9 @@ operand_breach(const smlm_code_t *code, const smlm_decoded_t *decoded,
 	if (decoded->row.trailing == SMLM_ISA_TRAILING_SECOND_MOVE &&
 	    (smlm_second_to(&decoded->o) > last_slot ||
 	    smlm_second_from(&decoded->o) > last_slot))
+		breach(&least, SMLM_ISA_REASON_SLOT_OUT_OF_FRAME);
+	if (decoded->row.trailing == SMLM_ISA_TRAILING_COUNTED_BRANCH &&
+	    decoded->after > last_slot)
 		breach(&least, SMLM_ISA_REASON_SLOT_OUT_OF_FRAME);
 
 	/* A function ID names a function of the code. */

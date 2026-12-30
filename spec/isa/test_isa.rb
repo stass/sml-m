@@ -130,7 +130,7 @@ class TestIsa < Minitest::Test
 
   def test_table_shape
     m = model
-    assert_equal [*0x00..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB4, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
+    assert_equal [*0x00..0x26, *0x30..0x3F, 0x40, *0x50..0x58, *0x60..0x70, *0x80..0xAF, *0xB0..0xB5, *0xC0..0xDF, *0xE0..0xED], m.rows(:opcode).map(&:number).sort
     assert_equal({ maxstep: 16, poll: 32, turn_size: 512, trailing_unit_bytes: 2, slot_bits: 32,
                    region_marks: 16, operand_values: 256, call_words: 13, creation_chunk: 12, bulk_chunk: 8, walk_units: 16, walk_object: 2, walk_elements: 4, walk_text: 4, walk_bytes: 64, walk_commit: 2, spawn_wait: 4, argument_step: 9, origin_words: 3, record_pc_bits: 24, text_shown_bytes: 100, text_kept_bytes: 101,
                    device_argument_slots: 3, device_result_slots: 2, device_units_max: 13,
@@ -150,7 +150,7 @@ class TestIsa < Minitest::Test
     assert_equal [*0x10..0x1F, *0xC0..0xDF], m.rows(:family_of, family: :integers).map(&:number).sort
     assert_equal [[0x10, 0x1F], [0xC0, 0xDF]],
                  m.rows(:family_range, family: :integers).map { [_1.lo, _1.hi] }.sort
-    assert_equal [*0xB0..0xB4], m.rows(:family_of, family: :compare_branch).map(&:number).sort
+    assert_equal [*0xB0..0xB5], m.rows(:family_of, family: :compare_branch).map(&:number).sort
   end
 
   # The places of the operand bytes, and the bytes of an instruction: seven
@@ -164,7 +164,7 @@ class TestIsa < Minitest::Test
       [[row.a, row.b].count { _1 != :none }, kinds.fetch(row.trailing), m.fetch(:length, mnemonic: row.mnemonic).bytes]
     end
     assert_equal({ [0, 0, 1] => 3, [1, 0, 2] => 12, [2, 0, 3] => 112, [0, 2, 3] => 2, [1, 2, 4] => 8, [1, 3, 5] => 1, [2, 2, 5] => 23,
-                   [2, 3, 6] => 16, [2, 4, 7] => 4 }, forms.tally)
+                   [2, 3, 6] => 16, [2, 4, 7] => 5 }, forms.tally)
   end
 
   # The roles of an operand field, the bytes each trailing kind adds, and the
@@ -181,7 +181,7 @@ class TestIsa < Minitest::Test
                    message_by: [3, 4, 0, 0], timer_request: [3, 1, 0, 0], watched_device: [1, 1, 0, 0], spawned_class: [1, 3, 0, 0], watched_process: [2, 1, 0, 0], target_out: [0, 4, 0, 0], reply_address: [3, 1, 0, 0], device_values: [1, 1, 0, 0],
                    scope: [5, 5, 0, 0], scope_result: [2, 1, 0, 0] },
                  m.rows(:operand).to_h { [_1.name, [_1.reads, _1.writes, _1.immediate, _1.counted]] })
-    assert_equal({ none: 0, k: 2, s: 2, fn: 2, shape: 2, field: 3, window: 2, indexed: 3, descriptor: 2, operation: 3, field_addend: 4, indexed_addend: 4, byte_at: 2, second_move: 2 }, m.rows(:trailing).to_h { [_1.name, _1.bytes] })
+    assert_equal({ none: 0, k: 2, s: 2, fn: 2, shape: 2, field: 3, window: 2, indexed: 3, descriptor: 2, operation: 3, field_addend: 4, indexed_addend: 4, byte_at: 2, second_move: 2, counted_branch: 4 }, m.rows(:trailing).to_h { [_1.name, _1.bytes] })
     ldw = m.fetch(:opcode, mnemonic: "LDW")
     assert_equal [0x40, :window, :window_out, :base, :table], [ldw.number, ldw.trailing, ldw.a, ldw.b, ldw.pricing]
     # The window unit: the width less one in 6 bits, so 1 to 64, and the
@@ -189,7 +189,7 @@ class TestIsa < Minitest::Test
     assert_equal [64, 1023], %i[window_bits_max window_displacement_max].map { m.fetch(:constant, name: _1).value }
     shr = m.fetch(:opcode, mnemonic: "SHR")
     assert_equal [:none, :update, :immediate, 0, 31], [shr.trailing, shr.a, shr.b, shr.low, shr.high]
-    assert_equal %w[ADDO ADDO64 ADDOF ADDOI ALLOC ALLOCN ALLOCR ALLOCRN BUILD BUILDR BUILDW CALL CALLC CLOSE D2IM D2IN D2IP D2IZ D2LM D2LN D2LP D2LZ DEVICE DIV DIV64 DIVU DIVU64 ENTER EXPECT F2IM F2IN
+    assert_equal %w[ADDJLT ADDO ADDO64 ADDOF ADDOI ALLOC ALLOCN ALLOCR ALLOCRN BUILD BUILDR BUILDW CALL CALLC CLOSE D2IM D2IN D2IP D2IZ D2LM D2LN D2LP D2LZ DEVICE DIV DIV64 DIVU DIVU64 ENTER EXPECT F2IM F2IN
                     F2IP F2IZ F2LM F2LN F2LP F2LZ FAULT FITS FITS64 FITU FITU64 FREEZE LDBY LDE LDEB LDED LDEH LDEHS LDEW LDF LDF2 LDF3 LDW LEAVE LEN LOG MOD MOD64 MONITOR MULO
                     MULO64 OPEN PUT PUT64 PUTV PUTZ QUOT QUOT64 RECV RECVBY RECVR REM REM64 REMU REMU64 REPLY RESERVE SEAL SEND SENDS SPAWN STE STEB STED STEH STEW STF STF2 STF3 SUBO SUBO64 TAG TAILCALL TAILCALLC TIMER TRUNCW TRYALLOCRN WATCH],
                  m.rows(:opcode, faults: 1).map(&:mnemonic).sort
@@ -232,7 +232,8 @@ class TestIsa < Minitest::Test
     flow = ->(op) { m.fetch(:flow, name: op.flow) }
     assert_equal %w[FAULT HALT JMP RET TAILCALL TAILCALLC], m.rows(:opcode).reject { flow.(_1).falls_through == 1 }.map(&:mnemonic).sort
     assert_equal %w[FAULT HALT YIELD], m.rows(:opcode).reject { flow.(_1).continues == 1 }.map(&:mnemonic).sort
-    assert_equal({ "JNZ" => :differs, "JEQ" => :equals, "JLT" => :below, "JEQI" => :equals, "JLTI" => :below },
+    assert_equal({ "JNZ" => :differs, "JEQ" => :equals, "JLT" => :below, "JEQI" => :equals, "JLTI" => :below,
+                   "ADDJLT" => :below },
                  m.rows(:branch_test).to_h { [_1.mnemonic, _1.jumps_if] })
     assert_equal %w[JEQI JLTI], m.rows(:compares_constant).map(&:mnemonic).sort
   end
@@ -274,7 +275,7 @@ class TestIsa < Minitest::Test
   def test_misspelt_names_do_not_build
     { 'mnemonic: "LI", a: a, imm: imm)' => 'mnemonic: "LII", a: a, imm: imm)',
       "opcode(mnemonic: name, flow: :jump)" => "opcode(mnemonic: name, flow: :jmp)",
-      "opcode(mnemonic: m, trailing: :s)." => "opcode(mnemonic: m, trailing: :sign).",
+      "opcode(mnemonic: name, trailing: :s)." => "opcode(mnemonic: name, trailing: :sign).",
       "field: :b, value: v, operand: :payload), v != 0," => "field: :b, value: v, operand: :payloads), v != 0,",
       "program(id: p, role: :app)" => "program(id: p, role: :application)",
       "family: :poll_profile)" => "family: :poll)",
@@ -500,7 +501,7 @@ class TestIsa < Minitest::Test
       code = m.rows(:code_byte).group_by(&:prog).transform_values { |rows| rows.sort_by(&:pc).map(&:value) }
       targets = m.rows(:branch).to_h { [[_1.prog, _1.pc], _1.target] }
       kinds = m.rows(:opcode).to_h { [_1.mnemonic, _1.trailing] }
-      thirds = (m.rows(:index_slot) + m.rows(:field_index)).to_h { [[_1.prog, _1.pc], _1.to_h.values.last] }
+      thirds = (m.rows(:index_slot) + m.rows(:field_index) + m.rows(:bound_slot)).to_h { [[_1.prog, _1.pc], _1.to_h.values.last] }
       addends = m.rows(:addend).to_h { [[_1.prog, _1.pc], _1.value & 0xFF] }
       admitted = m.rows(:admitted).map(&:prog)
       m.rows(:instr).select { admitted.include?(_1.prog) }.each do |i|
@@ -1261,6 +1262,28 @@ class TestIsa < Minitest::Test
                    [[0, 1, 27, :truncated_instruction], [0, 2, 27, :runs_off_end]], [0, 27, :truncated_instruction])
     price = ->(mnemonic) { m.fetch(:opcode, mnemonic:).cost }
     assert_equal 2 * price["MOV"], price["MOV2"]
+  end
+
+  # A counted branch tests the sum that it writes, in a loop, past a slot that
+  # it writes or reads, and at the ends of the range; it faults past them with
+  # nothing written, and costs what an addition and a test do.
+  def test_counted_branch
+    m = model("counted_branch")
+    assert_equal [[], []], [refusals(m, :counted_branch), verifier_breaches(m, :counted_branch)]
+    { counted_branch: words(3, 3, -1, 8, 1), counted_to_ends: words(MAX - 127, MAX, MIN + 128, MIN) }.each do |proc, slots|
+      assert_equal [:halted, slots], [ending(m, proc)[2], last_slots(m, proc)], proc
+    end
+    { counted_past_greatest: MAX, counted_past_least: MIN }.each do |proc, count|
+      assert_equal [:faulted, :overflow, words(count, 7)],
+                   [ending(m, proc)[2], m.fetch(:fault_name, proc:).fault, last_slots(m, proc)], proc
+    end
+    { sum_past_frame: :slot_out_of_frame, count_past_frame: :slot_out_of_frame, bound_past_frame: :slot_out_of_frame,
+      into_operands: :branch_target_not_start }.each do |form, reason|
+      assert_breaches(:"counted_branch_#{form}", :counted_branch, 15, [reason])
+    end
+    assert_breaches(:counted_branch_cut_before_constant, :counted_branch, 41, %i[truncated_instruction runs_off_end])
+    price = ->(mnemonic) { m.fetch(:opcode, mnemonic:).cost }
+    assert_equal price["ADDOI"] + price["JLT"], price["ADDJLT"]
   end
 
   # The constant added to a field: a word past the payload, a slot past the
@@ -2172,8 +2195,8 @@ class TestIsa < Minitest::Test
   # for above 0; a constant read unsigned adds 65535 for -1; a row whose test
   # has no outcome leaves its step without one.
   def test_branch_variants
-    rules = patched("compared(proc: x, spent: sp, a_signed: s, b_signed: t) if\n  conditional_step(proc: x, spent: sp), word_operands(proc: x, spent: sp, a_signed: s, b_signed: t)." =>
-                    "compared(proc: x, spent: sp, a_signed: s, b_signed: t) if\n  conditional_step(proc: x, spent: sp), word_operands(proc: x, spent: sp, a_word: s, b_word: t).")
+    rules = patched("compared(proc: x, spent: sp, a_signed: s, b_signed: t) if\n  conditional_step(proc: x, spent: sp), word_operands(proc: x, spent: sp, mnemonic: name, a_signed: s, b_signed: t)," =>
+                    "compared(proc: x, spent: sp, a_signed: s, b_signed: t) if\n  conditional_step(proc: x, spent: sp), word_operands(proc: x, spent: sp, mnemonic: name, a_word: s, b_word: t),")
     m = rules.database(files: [File.join(IsaSamples::DIR, "cases", "compare_branch.dl")]).check!
     refute_equal IntegerVectors.branch_slots(*IntegerVectors::BRANCHES[1][1..]), last_slots(m, :branch_below)
     assert_equal IntegerVectors.branch_slots(*IntegerVectors::BRANCHES[0][1..]), last_slots(m, :branch_equal)

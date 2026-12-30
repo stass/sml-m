@@ -1,0 +1,37 @@
+item(id: :counted_branches_left, title: "What a sum and its test in one step leave open", severity: :medium) {
+  body(text: """
+    ADDJLT adds a constant of one byte to a slot, tests the sum against another slot and branches,
+    in one step. Its switch is on, as that of MOV2 was before its board runs, and no board has run
+    it: it stays only if one runs faster with it and none slower. Owed: cycles in turns on the Alif and the nRF54L15, one interpreter
+    for both sides, images built with counts = Count_and_branch and Count_apart (Driver.options),
+    each board's default dispatch; its worst cycles, faulting, taken and not, against its price of
+    3, on each board, the RP2040 and the RP2350 too; and the tuning programs that take none of it,
+    on an interpreter with and without the row. The held-out programs were not counted.
+
+    Steps of the 45 tuning programs, each at its smallest workload, a switch for each side: -1.09%
+    on the mean, 20 changed, none slower; images -0.02%. By program, in percent: sparks -14.18,
+    debounce -4.34, astar -3.58, md5 -3.41, stepper -3.31, grid -2.67, sha1 -2.62, flames -2.35, lava
+    -2.11, oscillator -2.03, feed -1.55, sha256 -1.47, rows -1.25, fasta -1.06, crypto -0.94, todo -0.93,
+    navier-stokes -0.67, ripples -0.21, aes -0.20, recursive -0.00.
+
+    How it was chosen: an addition or subtraction whose result the next step tests, as percent of
+    all steps, with the sum's own overflow test in every one that counts. Side by side with nothing
+    else coming to the test, 1.27 in all: by constant against a number (JLTI) 0.36, a slot 0.34, the
+    bound on the left of the test 0.25, equality 0.05; by slot 0.27. The result is used later in 1.08
+    of the 1.27. A step that holds a copy of a test which others come to, at a loop's head or behind
+    a jump, adds what the branch taken saves: a constant against a slot 1.09, against a number 1.07,
+    the bound on the left 0.38, equality 0.06, by slot no more. All forms together: 2.86. An earlier
+    figure of 2.24 has no record and was not found again; the two best forms together give 2.15.
+
+    The row takes 68 bytes of the loop in the nRF54L15's RAM. The loop and its table take 11,264 bytes
+    there, all that the port gives them and 64 more than before: no further step fits the loop until
+    something leaves it (cold_steps_out_of_loop).
+
+    make avoidable-work puts no step of the row in a class, neither its sum in known nor its test in
+    settled: compare its reports with images built with counts = Count_apart. The checker of
+    root maps (runtime/test/shadow.c) judges the bound's slot, and no test shows that it would
+    report a stale one there.
+    """).
+  idea(name: :counts_against_a_number, claim: "The same step against a number in the instruction takes 1% more of the steps (recursive -11%, queens -9%, permute -5%), and a board runs faster with both rows than with this one; settled by its row, room in the nRF54L15's loop and a board run", verdict: :untested, evidence: "The runs of four steps of 45 tuning programs, 2026-12-29: 1.065% on the mean, the taken branch of a copied test alone").
+  idea(name: :a_loop_test_at_its_end, claim: "A loop whose test is copied to its end by a pass, with the jump back gone, takes at least 0.3% of the steps with no instruction; settled by step counts", verdict: :untested, evidence: "").
+}

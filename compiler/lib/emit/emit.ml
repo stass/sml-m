@@ -91,6 +91,9 @@ type item =
           compare-and-branch instruction of slot [a] with [b], a slot or
           the number it holds; or [BUILDW] of the count in slot [a] and the
           writer in slot [b], which goes to [target] where it is refused *)
+  | Counted_branch of { a : int; b : int; constant : int; bound : int; target : label }
+      (** [ADDJLT]: slot [a] becomes the sum of slot [b] and [constant], and
+          control goes to [target] where that is below slot [bound] *)
   | Place of label
   | Root_map of { slots : int list; record : int option }
       (** the reference slots live on entry to the instruction that
@@ -1193,18 +1196,23 @@ let block_order cx order (blocks : Ssa_ir.block array) =
 
 (* Layout *)
 
-(* A branch item's instruction with [delta]: [None] when the delta is out
-   of reach; [Error] never names another operand, as its slot lies in the
-   checked frame. *)
-let branch_instruction ~delta opcode ~a ~b =
+(* A branch item's instruction with [delta], [count] the bound's slot and the
+   constant of a counted one: [None] when the delta is out of reach; [Error]
+   never names another operand, as its slots lie in the checked frame and its
+   constant was seen to fit. *)
+let branch_instruction ?count ~delta opcode ~a ~b =
   let value (operand : Instruction.operand) =
     match operand with
     | Slot_a -> a
     | Slot_b | Immediate -> b
     | Delta -> delta
+    | (Index_slot | Addend) as operand -> (
+        match count with
+        | Some (bound, constant) -> if operand = Index_slot then bound else constant
+        | None -> operand_not_given operand)
     | (Constant | Function | Shape | Descriptor | Need
-    | Word_index | Index_slot
-    | Second_to | Second_from | Operation | Addend | Width | Displacement) as
+    | Word_index
+    | Second_to | Second_from | Operation | Width | Displacement) as
       operand ->
         operand_not_given operand
   in
@@ -1237,12 +1245,14 @@ let length item =
   | Instruction instruction -> Instruction.length instruction
   | Call_named { opcode; _ } | Branch { opcode; _ } -> of_opcode opcode
   | Jump _ -> of_opcode Opcode_jmp
+  | Counted_branch _ -> of_opcode Opcode_addjlt
 
 let label_pcs items =
   let add (labels, pc) (_, item) =
     match item with
     | Place label -> (Label_map.add label pc labels, pc)
-    | Root_map _ | Site _ | Instruction _ | Call_named _ | Jump _ | Branch _ ->
+    | Root_map _ | Site _ | Instruction _ | Call_named _ | Jump _ | Branch _
+    | Counted_branch _ ->
         (labels, pc + length item)
   in
   fst (List.fold_left add (Label_map.empty, 0) items)
@@ -1261,7 +1271,7 @@ let goes_on = function
       | Flow_seq | Flow_cond | Flow_pause | Flow_call | Flow_refusal
       | Flow_opening -> true)
   | Jump _ -> false
-  | Branch _ | Place _ | Root_map _ | Site _ -> true
+  | Branch _ | Counted_branch _ | Place _ | Root_map _ | Site _ -> true
 
 (* The items written, [reversed], in order.  Under [Jump_past_jumps] each
    branch to a jump goes where that jump goes, and a jump that nothing comes
@@ -1278,7 +1288,7 @@ let straightened jumps reversed =
             | Place label, Some target -> (Label_map.add label target onward, ahead)
             | Place _, None -> (onward, None)
             | Jump target, (Some _ | None) -> (onward, Some target)
-            | ( (Instruction _ | Branch _ | Root_map _ | Call_named _ | Site _),
+            | ( (Instruction _ | Branch _ | Counted_branch _ | Root_map _ | Call_named _ | Site _),
                 (Some _ | None) ) ->
                 (onward, None))
           (Label_map.empty, None) reversed
@@ -1300,6 +1310,8 @@ let straightened jumps reversed =
         match item with
         | Jump target -> (at, Jump (to_last target))
         | Branch branch -> (at, Branch { branch with target = to_last branch.target })
+        | Counted_branch branch ->
+            (at, Counted_branch { branch with target = to_last branch.target })
         | Instruction _ | Place _ | Root_map _ | Call_named _ | Site _ -> (at, item)
       in
       let items = List.rev_map straight reversed in
@@ -1310,17 +1322,19 @@ let straightened jumps reversed =
           comes_to :=
             (match item with
             | Place label -> before || Hashtbl.mem reached label
-            | Jump _ | Instruction _ | Branch _ | Root_map _ | Call_named _ | Site _ -> goes_on item);
+            | Jump _ | Instruction _ | Branch _ | Counted_branch _ | Root_map _ | Call_named _
+            | Site _ -> goes_on item);
           match item with
           | Jump _ -> before
-          | Place _ | Instruction _ | Branch _ | Root_map _ | Call_named _ | Site _ -> true)
+          | Place _ | Instruction _ | Branch _ | Counted_branch _ | Root_map _ | Call_named _
+          | Site _ -> true)
         items
 
 (* [item] at [pc] as the instruction it encodes, a branch with its delta
    from its own first byte to its label. *)
 let resolved ~function_id span labels ~pc item =
-  let branch opcode ~a ~b target =
-    match branch_instruction ~delta:(branch_at span labels target - pc) opcode ~a ~b with
+  let branch ?count opcode ~a ~b target =
+    match branch_instruction ?count ~delta:(branch_at span labels target - pc) opcode ~a ~b with
     | Some instruction -> Some instruction
     | None -> raise (Refused { span; reason = Branch_out_of_reach })
   in
@@ -1331,6 +1345,8 @@ let resolved ~function_id span labels ~pc item =
       Some (named_call ~function_id ~opcode ~slot ~words callee)
   | Jump target -> branch Opcode_jmp ~a:0 ~b:0 target
   | Branch { opcode; a; b; target } -> branch opcode ~a ~b target
+  | Counted_branch { a; b; constant; bound; target } ->
+      branch ~count:(bound, constant) Opcode_addjlt ~a ~b target
 
 (* A map found at [pc]: a collection point's ([record] [None]) or a call
    continuation's, whose frame record is in slot [record]. *)
@@ -1416,8 +1432,9 @@ let code ~function_id span items =
     | Site (Service number), _ -> services := (pc, number) :: !services
     | Root_map { slots; record }, _ ->
         maps := add_map span { pc; slots = List.sort_uniq Int.compare slots; record } !maps
-    | (Place _ | Instruction _ | Call_named _ | Jump _ | Branch _), None -> ()
-    | (Place _ | Instruction _ | Call_named _ | Jump _ | Branch _), Some instruction ->
+    | (Place _ | Instruction _ | Call_named _ | Jump _ | Branch _ | Counted_branch _), None -> ()
+    | (Place _ | Instruction _ | Call_named _ | Jump _ | Branch _ | Counted_branch _),
+      Some instruction ->
         Option.iter
           (fun site ->
             if not (site_opcode site instruction.Instruction.opcode) then
@@ -1581,6 +1598,7 @@ let capture_loads cx ~at code captures =
 type field_steps = Fields_together | Fields_apart
 type field_additions = Add_in_place | Add_apart
 type move_steps = Moves_together | Moves_apart
+type counted_branches = Count_and_branch | Count_apart
 
 (* [items] with [rewrite] of each list of instructions that stand between two
    other items.  A label, a site and a root map are items of their own, so no
@@ -1596,11 +1614,89 @@ let side_by_side rewrite items =
       (fun (at, item) (instructions, written) ->
         match item with
         | Instruction instruction -> ((at, instruction) :: instructions, written)
-        | Place _ | Call_named _ | Jump _ | Branch _ | Root_map _ | Site _ ->
+        | Place _ | Call_named _ | Jump _ | Branch _ | Counted_branch _ | Root_map _ | Site _ ->
             ([], (at, item) :: flush instructions written))
       items ([], [])
   in
   flush instructions written
+
+(* The bytes of [items]. *)
+let bytes_of items = List.fold_left (fun bytes (_, item) -> bytes + length item) 0 items
+
+(* [items] where an addition of a constant and the test of its sum against a
+   slot are one step that also branches.  Where nothing comes to the test, the
+   step takes its place.  Where something does, or where the addition jumps to
+   it, the step stands for the addition alone and the test stays: taken, the
+   step goes where the test would, and else what follows leads to the test,
+   which answers the same again.
+
+   A test's place may lie further from the target than its copy does, so a
+   function that one branch may not cross keeps its items. *)
+let counting_and_branching items =
+  let test_of item =
+    match item with
+    | Branch { opcode; a = sum; b = bound; target } when opcode = Opcode_jlt ->
+        Some (sum, bound, target)
+    | Branch _ | Counted_branch _ | Instruction _ | Place _ | Jump _ | Root_map _
+    | Call_named _ | Site _ -> None
+  in
+  (* the test that each label stands before *)
+  let tests, _ =
+    List.fold_right
+      (fun (_, item) (tests, ahead) ->
+        match (item, ahead) with
+        | Place label, Some test -> (Label_map.add label test tests, ahead)
+        | Place _, None -> (tests, None)
+        | ( ( Branch _ | Counted_branch _ | Instruction _ | Jump _ | Root_map _ | Call_named _
+            | Site _ ), (Some _ | None) ) -> (tests, test_of item))
+      items (Label_map.empty, None)
+  in
+  let counted addition test =
+    match addition with
+    | Instruction instruction when instruction.opcode = Opcode_addoi -> (
+        let a = Instruction.value instruction Slot_a in
+        match (test, Field_additions.addend_of instruction) with
+        | Some (sum, bound, target), Some constant when sum = a ->
+            Some
+              (Counted_branch
+                 { a; b = Instruction.value instruction Slot_b; constant; bound; target })
+        | (Some _ | None), (Some _ | None) -> None)
+    | Instruction _ | Branch _ | Counted_branch _ | Place _ | Jump _ | Root_map _
+    | Call_named _ | Site _ -> None
+  in
+  let come_to = Hashtbl.create 16 in
+  List.iter
+    (fun (_, item) ->
+      match item with
+      | Jump target | Branch { target; _ } | Counted_branch { target; _ } ->
+          Hashtbl.replace come_to target ()
+      | Instruction _ | Place _ | Root_map _ | Call_named _ | Site _ -> ())
+    items;
+  let rec past_unused_labels = function
+    | (_, Place label) :: rest when not (Hashtbl.mem come_to label) -> past_unused_labels rest
+    | ( []
+      | ( _, ( Place _ | Instruction _ | Jump _ | Branch _ | Counted_branch _ | Root_map _
+          | Call_named _ | Site _ ) )
+        :: _ ) as rest -> rest
+  in
+  let rec joined = function
+    | [] -> []
+    | (at, addition) :: rest -> (
+        let test, after =
+          match past_unused_labels rest with
+          | (_, (Place label | Jump label)) :: _ as rest -> (Label_map.find_opt label tests, rest)
+          | ( _,
+              (( Branch _ | Counted_branch _ | Instruction _ | Root_map _ | Call_named _
+               | Site _ ) as item) )
+            :: after -> (test_of item, after)
+          | [] -> (None, [])
+        in
+        match counted addition test with
+        | Some step -> (at, step) :: joined after
+        | None -> (at, addition) :: joined rest)
+  in
+  let written = joined items in
+  if bytes_of written <= (Instruction.range Delta).high then written else items
 
 (* A function as emission lays it out before its callees are numbered: the
    items its code, origins, root maps and closure sites are encoded from,
@@ -1608,7 +1704,7 @@ let side_by_side rewrite items =
    from it and the function ID of each callee. *)
 type form = { ssa : Ssa_ir.func; last_slot : int; written : (Place.t * item) list }
 
-let form_of ~search ~order ~jumps ~fields ~additions ~pairs ~layout ~shapes
+let form_of ~search ~order ~jumps ~fields ~additions ~pairs ~counts ~layout ~shapes
     ~constants ~constructor_of (func : Ssa_ir.func)
     (slots : Slots_ir.func) =
   let span = Core_name.func_span func.name in
@@ -1695,7 +1791,11 @@ let form_of ~search ~order ~jumps ~fields ~additions ~pairs ~layout ~shapes
   in
   { ssa = func;
     last_slot = slots.frame - 1;
-    written = side_by_side steps (straightened jumps cx.items) }
+    written =
+      (let items = side_by_side steps (straightened jumps cx.items) in
+       match counts with
+       | Count_and_branch -> counting_and_branching items
+       | Count_apart -> items) }
 
 let encoded ~function_id form =
   let span = Core_name.func_span form.ssa.name in
@@ -1794,6 +1894,10 @@ let add_item buffer ~callee (at, item) =
       Buffer.add_char buffer ' ';
       List.iter (add_number buffer) [ a; b ];
       add_label buffer target
+  | Counted_branch { a; b; constant; bound; target } ->
+      Buffer.add_char buffer 'n';
+      List.iter (add_number buffer) [ a; b; constant; bound ];
+      add_label buffer target
   | Place label ->
       Buffer.add_char buffer 'p';
       add_label buffer label
@@ -1859,7 +1963,7 @@ let callees numbers form =
     (fun (_, item) ->
       match item with
       | Call_named { callee; _ } -> Some (number_of numbers callee)
-      | Instruction _ | Jump _ | Branch _ | Place _ | Root_map _ | Site _ ->
+      | Instruction _ | Jump _ | Branch _ | Counted_branch _ | Place _ | Root_map _ | Site _ ->
           None)
     form.written
 
@@ -1878,7 +1982,8 @@ let duplicate_bytes kept written =
     (0, Int_set.empty) written
   |> fst
 
-let program search order jumps merging fields additions pairs layout shapes constants checked =
+let program search order jumps merging fields additions pairs counts layout shapes constants
+    checked =
   let ssa = Slots_check.program checked in
   let slots = Slots_check.slots checked in
   if List.compare_lengths ssa.functions slots.functions <> 0 then
@@ -1886,7 +1991,7 @@ let program search order jumps merging fields additions pairs layout shapes cons
   let forms =
     Array.of_list
       (List.map2
-         (form_of ~search ~order ~jumps ~fields ~additions ~pairs ~layout ~shapes ~constants
+         (form_of ~search ~order ~jumps ~fields ~additions ~pairs ~counts ~layout ~shapes ~constants
             ~constructor_of:(Select.object_constructor ssa.objects))
          ssa.functions slots.functions)
   in

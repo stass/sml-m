@@ -139,6 +139,12 @@ type field_additions = Add_in_place | Add_apart
     test also runs). *)
 type move_steps = Moves_together | Moves_apart
 
+(** How the sum of a slot and a constant, tested against another slot, is made:
+    in the step that also branches ([Count_and_branch]), or in a step before
+    the branch ([Count_apart], the off switch, which the differential test also
+    runs). *)
+type counted_branches = Count_and_branch | Count_apart
+
 (** The functions emitted, by ID; the function ID that names each function
     of the program in a call or a closure's shape, under merging the ID of
     the function kept for its class; and the duplicate function bytes: the
@@ -150,8 +156,8 @@ type program = {
   duplicate_bytes : int;
 }
 
-(** [program search order jumps merging fields additions pairs layout shapes
-    constants checked] is the code,
+(** [program search order jumps merging fields additions pairs counts layout
+    shapes constants checked] is the code,
     the last slot and the origins of every function of [checked] that
     [merging] emits, in its order, or the first
     function, in that order, that cannot be emitted.  [shapes] numbers the
@@ -160,7 +166,7 @@ type program = {
     object is its image reference in [constants]. *)
 val program :
   switch_search -> block_order -> jumps -> merging -> field_steps -> field_additions ->
-  move_steps ->
+  move_steps -> counted_branches ->
   Layout.t -> Layout.shapes ->
   Constant_section.t -> Slots_check.t ->
   (program, refusal) result

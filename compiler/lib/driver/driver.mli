@@ -41,7 +41,8 @@ type t
     [Fields_apart]), [field_sums] how a constant is added to a field
     ([Add_in_place], or its off switch [Add_apart]), [move_pairs] how two
     moves side by side are made ([Moves_together], or its off switch
-    [Moves_apart]), and [arity] whether
+    [Moves_apart]), [counts] how a sum with a constant is made and tested
+    ([Count_and_branch], or its off switch [Count_apart]), and [arity] whether
     a full application of a function that only builds a closure calls a
     clone of the closure's code
     ([Raise], see Arity_raising, or its off switch [Keep_arity]), and
@@ -113,6 +114,7 @@ type options = {
   fields : Emit.field_steps;
   field_sums : Emit.field_additions;
   move_pairs : Emit.move_steps;
+  counts : Emit.counted_branches;
   arity : Arity_raising.switch;
   value_calls : Known_closures.calls;
   refs : Local_refs.switch;

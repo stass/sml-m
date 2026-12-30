@@ -1230,7 +1230,9 @@ falls_through(uint32_t op)
 static bool
 branches(uint32_t op)
 {
-	return (opcode_of(op).trailing == SMLM_ISA_TRAILING_S);
+	const smlm_isa_opcode_info_t opcode = opcode_of(op);
+
+	return (smlm_branches(&opcode));
 }
 
 /* Whether op calls a function, in a new frame or, a tail call, in its own. */
@@ -1361,8 +1363,12 @@ draw_operands(rng_t *r, uint32_t op, uint32_t last_slot)
 		if (d.a + window_slots(d.k) - 1 > last_slot)
 			d.a = last_slot - 1;
 	}
-	/* The slot of the index lies in the frame; any byte is a constant. */
-	if (opcode.trailing == SMLM_ISA_TRAILING_BYTE_AT) {
+	/*
+	 * The slot of an index or of a bound lies in the frame; any byte is
+	 * a constant.
+	 */
+	if (opcode.trailing == SMLM_ISA_TRAILING_BYTE_AT ||
+	    opcode.trailing == SMLM_ISA_TRAILING_COUNTED_BRANCH) {
 		d.displacement = d.k % 256 - 128;
 		d.k = draw(r, last_slot + 1);
 	}
@@ -2808,7 +2814,8 @@ test_fault_is_paid(smlm_unit_t *unit)
 /*
  * A fault at each of four steps, the others NOP, then HALT.  The step
  * that faults is LEAVE with no region open, LDW of a base with a null
- * owner, ENTER with every mark in use, or ADDOI of 1 to the largest int.  A
+ * owner, ENTER with every mark in use, or ADDOI or ADDJLT of 1 to the
+ * largest int, whose branch would go back to that step.  A
  * prefix of REGION_MARKS ENTERs fills the marks, and one of LI and LIH loads
  * slot 1; the first call pays exactly the prefix.  Under every second quantum
  * up to 8, more than any of the programs spends after its prefix, then quanta
@@ -2821,20 +2828,24 @@ test_fault_at_each_step(smlm_unit_t *unit)
 	static const smlm_isa_opcode_t faulting[] = {
 		SMLM_ISA_OPCODE_LEAVE, SMLM_ISA_OPCODE_LDW,
 		SMLM_ISA_OPCODE_ENTER, SMLM_ISA_OPCODE_ADDOI,
+		SMLM_ISA_OPCODE_ADDJLT,
 	};
 	interp_t in = { .run = honest };
 	smlm_sections_t sections;
 	program_t program;
+	smlm_label_t here;
 	verdict_t v;
 	uint32_t at, base, f, i, prefix, q, quanta[5];
+	bool sums;
 
 	for (f = 0; f < COUNT(faulting); f++) {
 		/*
-		 * LDW reads its base in slots 1 and 2, both zero, and ADDOI
-		 * its source in slot 1.
+		 * LDW reads its base in slots 1 and 2, both zero, and a sum
+		 * its source in slot 1, which is ADDJLT's bound too.
 		 */
-		base = faulting[f] == SMLM_ISA_OPCODE_LDW ||
-		    faulting[f] == SMLM_ISA_OPCODE_ADDOI ? 1 : 0;
+		sums = faulting[f] == SMLM_ISA_OPCODE_ADDOI ||
+		    faulting[f] == SMLM_ISA_OPCODE_ADDJLT;
+		base = faulting[f] == SMLM_ISA_OPCODE_LDW || sums ? 1 : 0;
 		for (at = 0; at < 4; at++) {
 			begin(&program, 3);
 			prefix = 0;
@@ -2843,7 +2854,7 @@ test_fault_at_each_step(smlm_unit_t *unit)
 					smlm_op_enter(&program.code, 0);
 				prefix = 2 * SMLM_ISA_REGION_MARKS;
 			}
-			if (faulting[f] == SMLM_ISA_OPCODE_ADDOI) {
+			if (sums) {
 				smlm_op_li(&program.code, 1, 0xFFFF);
 				smlm_op_lih(&program.code, 1, 0x7FFF);
 				prefix = 2;
@@ -2852,10 +2863,14 @@ test_fault_at_each_step(smlm_unit_t *unit)
 			for (i = 0; i < 4; i++)
 				if (i != at)
 					smlm_op_nop(&program.code);
-				else
+				else {
+					here = smlm_asm_label(&program.code);
+					smlm_asm_place(&program.code, here);
 					smlm_op_any(&program.code, faulting[f],
-					    0, base, 1, 0,
-					    (smlm_label_t){ .number = 0 });
+					    0, base, 1,
+					    faulting[f] ==
+					    SMLM_ISA_OPCODE_ADDJLT, here);
+				}
 			smlm_op_halt(&program.code, 0);
 			sections = sections_of(&program);
 			for (q = 0; q <= 8; q++) {
@@ -2885,9 +2900,9 @@ test_fault_at_each_step(smlm_unit_t *unit)
 
 /*
  * Each row that compares and branches, taken and not: LI and ADDOI, then the
- * branch, together of the price PAID; then LI, which a taken branch skips,
- * and HALT.  Slot 0 is 1 or 2 at the branch and what it is compared with is
- * 2: slot 1, which the LI loads, or a number.  Under every first quantum up to
+ * branch, or LI and ADDJLT, together of the price PAID; then LI, which a taken
+ * branch skips, and HALT.  Slot 0 is 1, 2 or -1 at the branch and what it is compared with
+ * is 2: slot 1, which the LI loads, or a number.  Under every first quantum up to
  * PAID and 3 more, past the HALT, then quanta of MAXSTEP, every call under
  * every strategy of a lineup agrees with the single-step reference.  A first
  * quantum of PAID stops at the instruction the branch went to.
@@ -2895,7 +2910,7 @@ test_fault_at_each_step(smlm_unit_t *unit)
 static void
 test_compare_and_branch(smlm_unit_t *unit)
 {
-	enum { PAID = 1 + 1 + 2 };	/* LI, ADDOI and the branch */
+	enum { PAID = 1 + 1 + 2 };	/* LI, the sum and the branch */
 	static const struct {
 		smlm_isa_opcode_t	op;
 		uint32_t		b, k;
@@ -2909,6 +2924,9 @@ test_compare_and_branch(smlm_unit_t *unit)
 		{ SMLM_ISA_OPCODE_JEQI, 2, 1, false },
 		{ SMLM_ISA_OPCODE_JLTI, 2, 1, true },
 		{ SMLM_ISA_OPCODE_JLTI, 2, 2, false },
+		{ SMLM_ISA_OPCODE_ADDJLT, 1, 1, true },
+		{ SMLM_ISA_OPCODE_ADDJLT, 1, 2, false },
+		{ SMLM_ISA_OPCODE_ADDJLT, 1, UINT32_MAX, true },	/* -1 */
 	};
 	interp_t in = { .run = honest };
 	smlm_sections_t sections;
@@ -2922,9 +2940,15 @@ test_compare_and_branch(smlm_unit_t *unit)
 	for (e = 0; e < COUNT(ends); e++) {
 		begin(&program, 2);
 		smlm_op_li(&program.code, 1, 2);
-		smlm_op_addoi(&program.code, 0, 0, ends[e].k);
 		past = smlm_asm_label(&program.code);
-		smlm_op_any(&program.code, ends[e].op, 0, ends[e].b, 0, 0, past);
+		if (ends[e].op == SMLM_ISA_OPCODE_ADDJLT) {
+			smlm_op_addjlt(&program.code, 0, 0, past, ends[e].b,
+			    (int32_t)ends[e].k);
+		} else {
+			smlm_op_addoi(&program.code, 0, 0, ends[e].k);
+			smlm_op_any(&program.code, ends[e].op, 0, ends[e].b, 0,
+			    0, past);
+		}
 		smlm_op_li(&program.code, 2, 7);
 		smlm_asm_place(&program.code, past);
 		smlm_op_halt(&program.code, 2);

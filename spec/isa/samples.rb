@@ -21,7 +21,7 @@ module IsaSamples
   # float_vectors, which FloatVectors lays out (database). The other cases
   # add rows to the opcode table.
   PROGRAM_CASES = %w[
-    add_constant added_field allocation alu branch_operands build calls checked classes closure_calls compare_branch division division_edges edges elements enter_first faults field_runs fields freeze golden indexed_addends
+    add_constant added_field allocation alu branch_operands build calls checked classes closure_calls compare_branch counted_branch division division_edges edges elements enter_first faults field_runs fields freeze golden indexed_addends
     jump_forward_after_jmp jump_own_length leave_unopened
     float_frame float_vectors immediates pair_edges pair_frame pairs refusals region_marks_full regions ret reversal said_texts shifts two two_moves wide_frame
     stated_elements widths window word_elements yield zero_view
@@ -183,7 +183,7 @@ module IsaSamples
     addoi_b_past_frame: ["branch_operands", :admit_jeq, [[:recode, 10, "B4 01 02 FF FF"]]],
     addoi_cut: ["branch_operands", :admit_jeq, [[:cut, 13]]],
     addoi_last: ["branch_operands", :admit_jeq, [[:cut, 15]]],
-    compare_branch_undefined: ["branch_operands", :admit_jeq, [[:recode, 15, "B5"]]],
+    compare_branch_undefined: ["branch_operands", :admit_jeq, [[:recode, 15, "B6"]]],
     # Each operand of the builder rows past its bound: BUILDR's string is
     # neither bytes nor bits; BUILD counts in a slot past the frame; PUT
     # writes 33 bits of one slot and PUT64 65 of a pair; PUT64's pair and
@@ -401,6 +401,13 @@ module IsaSamples
     two_moves_second_to_past_frame: ["two_moves", :two_moves, [[:recode, 12, "0B 03 00 06 01"]]],
     two_moves_second_from_past_frame: ["two_moves", :two_moves, [[:recode, 12, "0B 03 00 04 06"]]],
     two_moves_cut_before_last_slot: ["two_moves", :two_moves, [[:cut, 31]]],
+    # A counted branch: each of its three slots past the frame, a delta to a
+    # byte that starts no instruction, and the code's end before its constant.
+    counted_branch_sum_past_frame: ["counted_branch", :counted_branch, [[:recode, 15, "B5 05 00 0B 00 01 FF"]]],
+    counted_branch_count_past_frame: ["counted_branch", :counted_branch, [[:recode, 15, "B5 02 05 0B 00 01 FF"]]],
+    counted_branch_bound_past_frame: ["counted_branch", :counted_branch, [[:recode, 15, "B5 02 00 0B 00 05 FF"]]],
+    counted_branch_into_operands: ["counted_branch", :counted_branch, [[:recode, 15, "B5 02 00 05 00 01 FF"]]],
+    counted_branch_cut_before_constant: ["counted_branch", :counted_branch, [[:cut, 47]]],
     indexed_addends_cut_before_constant: ["indexed_addends", :indexed_addends, [[:cut, 20]]],
     # The constant added to a field: a word past its shape's payload, a slot past
     # the frame, a shape of a kind that no store takes, and the code's end before

@@ -5001,6 +5001,7 @@ let row_programs_hold runner =
       ( "with only an added constant one step, every call kept",
         { as_written with branches = Compare_then_branch } );
       ("with a field added to apart", { Driver.chosen with field_sums = Add_apart });
+      ("with a sum and its test apart", { Driver.chosen with counts = Count_apart });
     ]
   in
   let failures =

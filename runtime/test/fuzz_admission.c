@@ -491,6 +491,10 @@ instructions_hold(const smlm_code_t *code, const smlm_function_t *function,
 		if (instr.opcode.trailing == SMLM_ISA_TRAILING_SECOND_MOVE &&
 		    (instr.field > last || (uint32_t)instr.addend > last))
 			return (false);
+		/* The slot of a counted branch's bound lies in the frame. */
+		if (instr.opcode.trailing == SMLM_ISA_TRAILING_COUNTED_BRANCH &&
+		    instr.field > last)
+			return (false);
 		/* A call on a device names an operation of the target's needs. */
 		if (instr.opcode.trailing == SMLM_ISA_TRAILING_OPERATION &&
 		    !operation_fits(&instr, last))
@@ -560,7 +564,7 @@ branches_land(const smlm_code_t *code, const smlm_function_t *function,
 	    pc += instr.units) {
 		if (!smlm_test_instr_at(code, pc, &instr))
 			return (false);
-		if (instr.opcode.trailing != SMLM_ISA_TRAILING_S)
+		if (!smlm_branches(&instr.opcode))
 			continue;
 		if (instr.target < function->entry.raw ||
 		    instr.target >= function->end.raw ||

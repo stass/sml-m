@@ -74,6 +74,7 @@ type options = {
   fields : Emit.field_steps;
   field_sums : Emit.field_additions;
   move_pairs : Emit.move_steps;
+  counts : Emit.counted_branches;
   arity : Arity_raising.switch;
   value_calls : Known_closures.calls;
   refs : Local_refs.switch;
@@ -108,6 +109,7 @@ let chosen =
     fields = Fields_together;
     field_sums = Add_in_place;
     move_pairs = Moves_together;
+    counts = Count_and_branch;
     arity = Raise;
     value_calls = All;
     refs = Hold_values;
@@ -524,7 +526,7 @@ let raised options names layout checked =
 let emitted options layout shapes constants assigned =
   match
     Emit.program options.search options.order options.jumps options.merging options.fields
-      options.field_sums options.move_pairs layout shapes constants assigned
+      options.field_sums options.move_pairs options.counts layout shapes constants assigned
   with
   | Ok program -> program
   | Error refusal -> refuse (Emit.describe refusal)
@@ -699,6 +701,7 @@ let plainest build =
     elements = build.elements;
     field_sums = build.field_sums;
     move_pairs = build.move_pairs;
+    counts = build.counts;
     calls = build.calls;
     first_tests = build.first_tests;
   }

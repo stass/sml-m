@@ -53,6 +53,7 @@ typedef enum {
 	COMPUTE,	/* its result depends on the words it reads alone */
 	HEADER,		/* computes from the tag or length of an object */
 	TEST,		/* goes on, elsewhere or faults by the words it reads */
+	COUNT,		/* a sum, which also says where it goes: in no class */
 	CONTROL,	/* reads no slot and is needed */
 	LOAD,		/* a field or an element */
 	STORE,
@@ -102,6 +103,8 @@ effect_of(smlm_isa_opcode_t opcode)
 	OP(FITS): OP(FITU): OP(FITS64): OP(FITU64): OP(JNZ): OP(JEQ): OP(JLT):
 	OP(JEQI): OP(JLTI):
 		return (TEST);
+	OP(ADDJLT):
+		return (COUNT);
 	OP(NOP): OP(JMP): OP(YIELD): OP(RESERVE): OP(LEAVE):
 		return (CONTROL);
 	OP(TAG): OP(LEN):
@@ -535,6 +538,12 @@ before(void)
 		read_operands(a, b);
 		put_in_if(SETTLED, again(operation(0)) || literals);
 		break;
+	case COUNT:
+		read_operands(a, b);
+		/* Its bound may be the sum that it writes. */
+		if (now->instr.field != now->instr.a)
+			in[0] = read_slot(base + now->instr.field);
+		break;
 	case FROZEN:
 	case TAIL_CALL_CLOSURE:
 		test_object(read_slot(a));
@@ -671,6 +680,9 @@ after(uint32_t next_base)
 		    ((uint32_t)now->instr.imm & 63) >= 32 ? 2 : now->a.writes;
 		for (uint32_t i = 0; i < n; i++)
 			write_slot(a + i, new_value(stack[a + i]));
+		break;
+	case COUNT:
+		write_slot(a, new_value(stack[a]));
 		break;
 	case TEST:
 	case CONTROL:

@@ -77,7 +77,7 @@ let commutative (opcode : Isa.opcode) =
   | Opcode_frip64 | Opcode_friz64 | Opcode_frin64
   | Opcode_nop | Opcode_li | Opcode_mov | Opcode_mov2 | Opcode_sub | Opcode_jnz | Opcode_jmp
   | Opcode_halt | Opcode_yield | Opcode_enter | Opcode_leave | Opcode_ldw | Opcode_rev | Opcode_rev64
-  | Opcode_jeq | Opcode_jlt | Opcode_jeqi | Opcode_jlti | Opcode_addoi
+  | Opcode_jeq | Opcode_jlt | Opcode_jeqi | Opcode_jlti | Opcode_addoi | Opcode_addjlt
   | Opcode_build | Opcode_buildr | Opcode_put | Opcode_put64 | Opcode_seal
   | Opcode_putv | Opcode_putz
   | Opcode_shr | Opcode_subo | Opcode_quot | Opcode_rem | Opcode_div | Opcode_mod

@@ -18,12 +18,13 @@ module IsaSearch
     # The slots that the instruction reads or writes through A and through B.
     # Where a shape or a window's width gives an operand's span, the role
     # states its least, and only those slots are known here. The slot of an
-    # element's index goes with the array of B, those of a second move with A and B.
+    # element's index goes with the array of B and that of a bound with the
+    # count of B, those of a second move with A and B.
     def slots(instruction)
       spans = [[a, instruction.a], [b, instruction.b]].map do |role, first|
         Array.new(role.counted == 1 ? instruction.b : [role.reads, role.writes].max) { first + _1 }
       end
-      spans.last << instruction.field if %i[indexed indexed_addend byte_at].include?(trailing.name)
+      spans.last << instruction.field if %i[indexed indexed_addend byte_at counted_branch].include?(trailing.name)
       if trailing.name == :second_move
         spans.first << (instruction.imm & 0xFF)
         spans.last << (instruction.imm >> 8)
@@ -31,8 +32,8 @@ module IsaSearch
       spans
     end
 
-    def immediate? = [a, b].any? { _1.immediate == 1 } || %i[k field_addend indexed_addend byte_at].include?(trailing.name)
-    def branch? = trailing.name == :s
+    def immediate? = [a, b].any? { _1.immediate == 1 } || %i[k field_addend indexed_addend byte_at counted_branch].include?(trailing.name)
+    def branch? = %i[s counted_branch].include?(trailing.name)
 
     # The PC that a branch goes to.
     def target(branch) = layout.target(branch.pc, branch.imm)

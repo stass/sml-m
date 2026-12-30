@@ -8,3 +8,7 @@
     keeps what the caller gave with the addition, the only one of the three
     that faults in a program that a compiler wrote. *)
 val together : ('a * Instruction.t) list -> ('a * Instruction.t) list
+
+(** The constant that an ADDOI adds, or [None] where it is too wide for the
+    byte of a step that holds an addition beside other operands. *)
+val addend_of : Instruction.t -> int option

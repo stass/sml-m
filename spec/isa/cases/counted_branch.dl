@@ -1,0 +1,50 @@
+# A sum with a constant and the test of it against a slot in one step. Function
+# 0: a loop whose step goes back to itself; a sum in a slot of its own with a
+# negative constant; a bound in the slot that the step writes, where the test
+# reads the sum and not the 9 before it; and a bound in the slot that the sum
+# reads, above the negative sum. Slots 1 and 4 tell which way each went. Functions 1 and 2: a sum past either
+# end of the range, whose low bits lie below the bound or not, faults and writes
+# nothing. Function 3: the sums that are the ends of the range, by the greatest
+# and the least constant, the first against a bound below zero. The samples of samples.rb break one rule each.
+program(id: :counted_branch, role: :test) {
+  function(id: 0, last_slot: 4) {
+    code(at: 0,  size: 4, value: 0x01000000).        # LI r0,0
+    code(at: 4,  size: 4, value: 0x01010300).        # LI r1,3
+    code(at: 8,  size: 7, value: 0xB5000000000101).  # ADDJLT r0,r0,+0,r1,1    r0 = 1, 2, 3
+    code(at: 15, size: 7, value: 0xB502000B0001FF).  # ADDJLT r2,r0,+11,r1,-1  r2 = 2, goes to 26
+    code(at: 22, size: 4, value: 0x01010900).        # LI r1,9
+    code(at: 26, size: 4, value: 0x01030900).        # LI r3,9
+    code(at: 30, size: 7, value: 0xB503000B000305).  # ADDJLT r3,r0,+11,r3,5   r3 = 8, goes on
+    code(at: 37, size: 4, value: 0x01040100).        # LI r4,1
+    code(at: 41, size: 7, value: 0xB502000B0000FC).  # ADDJLT r2,r0,+11,r0,-4  r2 = -1, goes to 52
+    code(at: 48, size: 4, value: 0x01040800).        # LI r4,8
+    code(at: 52, size: 2, value: 0x0704).            # HALT r4
+  }
+  function(id: 1, last_slot: 1) {
+    code(at: 0,  size: 4, value: 0x0100FFFF).        # LI r0,65535
+    code(at: 4,  size: 4, value: 0xC600FF7F).        # LIH r0,0x7FFF
+    code(at: 8,  size: 4, value: 0x01010700).        # LI r1,7
+    code(at: 12, size: 7, value: 0xB5010000000001).  # ADDJLT r1,r0,+0,r0,1
+    code(at: 19, size: 2, value: 0x0701).            # HALT r1
+  }
+  function(id: 2, last_slot: 1) {
+    code(at: 0,  size: 4, value: 0x01000000).        # LI r0,0
+    code(at: 4,  size: 4, value: 0xC6000080).        # LIH r0,0x8000
+    code(at: 8,  size: 4, value: 0x01010700).        # LI r1,7
+    code(at: 12, size: 7, value: 0xB50100000000FF).  # ADDJLT r1,r0,+0,r0,-1
+    code(at: 19, size: 2, value: 0x0701).            # HALT r1
+  }
+  function(id: 3, last_slot: 3) {
+    code(at: 0,  size: 4, value: 0x010080FF).       # LI r0,0xFF80
+    code(at: 4,  size: 4, value: 0xC600FF7F).       # LIH r0,0x7FFF
+    code(at: 8,  size: 4, value: 0x01028000).        # LI r2,0x0080
+    code(at: 12, size: 4, value: 0xC6020080).        # LIH r2,0x8000
+    code(at: 16, size: 7, value: 0xB501000000027F).  # ADDJLT r1,r0,+0,r2,127
+    code(at: 23, size: 7, value: 0xB5030207000280).  # ADDJLT r3,r2,+7,r2,-128
+    code(at: 30, size: 2, value: 0x0703).           # HALT r3
+  }
+}
+process(id: :counted_branch, prog: :counted_branch, entry: 0, scratch: 0).
+process(id: :counted_past_greatest, prog: :counted_branch, entry: 1, scratch: 0).
+process(id: :counted_past_least, prog: :counted_branch, entry: 2, scratch: 0).
+process(id: :counted_to_ends, prog: :counted_branch, entry: 3, scratch: 0).

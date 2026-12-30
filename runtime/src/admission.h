@@ -786,7 +786,8 @@ smlm_states_element(const smlm_isa_opcode_info_t *row)
 static inline bool
 smlm_branches(const smlm_isa_opcode_info_t *info)
 {
-	return (info->trailing == SMLM_ISA_TRAILING_S);
+	return (info->trailing == SMLM_ISA_TRAILING_S ||
+	    info->trailing == SMLM_ISA_TRAILING_COUNTED_BRANCH);
 }
 
 /*

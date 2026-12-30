@@ -111,8 +111,9 @@ module Gen
          * a and b its operand bytes, 0 for one that it has not; k its constant, its
          * function, the width of its window, whose displacement is the next, or
          * the slot of its byte's index, to which the next is added as a signed
-         * number, or the slot that its second move writes, which reads the next;
-         * and the target of a branch. It reads those that the opcode has. An
+         * number, or the slot that its second move writes, which reads the next,
+         * or the slot of the bound of a counted branch, whose signed constant is the
+         * next; and the target of a branch. It reads those that the opcode has. An
          * opcode that names a shape, a descriptor or a need stops the program.
          */
         static inline void
@@ -148,6 +149,11 @@ module Gen
         \tcase SMLM_ISA_TRAILING_SECOND_MOVE:
         \t\tsmlm_op_byte(p, name, "to", k);
         \t\tsmlm_op_byte(p, name, "from", displacement);
+        \t\tbreak;
+        \tcase SMLM_ISA_TRAILING_COUNTED_BRANCH:
+        \t\tsmlm_asm_put_delta(p, target, start, SMLM_ISA_TRAILING_UNIT_BYTES);
+        \t\tsmlm_op_byte(p, name, "bound", k);
+        \t\tsmlm_op_addend(p, name, (int32_t)displacement);
         \t\tbreak;
         \tcase SMLM_ISA_TRAILING_S:
         \t\tsmlm_asm_put_delta(p, target, start, SMLM_ISA_TRAILING_UNIT_BYTES);
@@ -211,7 +217,7 @@ module Gen
       params = ["smlm_asm_t *p", *operands.map { "uint32_t #{_1}" }, *trailing.params]
       body = ["smlm_asm_put(p, SMLM_ISA_OPCODE_#{mnemonic.upper}, 1);",
               *operands.map { %(smlm_op_byte(p, #{name}, "#{_1}", #{_1});) }, *trailing.body]
-      body.unshift("const uint32_t start = p->size;", "") if row["trailing"] == "s"
+      body.unshift("const uint32_t start = p->size;", "") if %w[s counted_branch].include?(row["trailing"])
       <<~C
         static inline void
         #{C.signature("smlm_op_#{mnemonic.snake}", params)}
@@ -250,6 +256,10 @@ module Gen
       when "s"
         Trailing.new(params: ["smlm_label_t target"],
                      body: ["smlm_asm_put_delta(p, target, start, SMLM_ISA_TRAILING_UNIT_BYTES);"])
+      when "counted_branch"
+        delta = trailing("s", name)
+        Trailing.new(params: [*delta.params, "uint32_t bound", "int32_t addend"],
+                     body: [*delta.body, %(smlm_op_byte(p, #{name}, "bound", bound);), "smlm_op_addend(p, #{name}, addend);"])
       else raise Error, "no encoder for the trailing kind #{kind}"
       end
     end

@@ -92,6 +92,8 @@ let trailing_operands (trailing : Isa.trailing) ~at =
   | Trailing_indexed_addend ->
     [ (Shape, unit); (Index_slot, byte_after); (Addend, byte (at + unit.bytes + 1)) ]
   | Trailing_byte_at -> [ (Index_slot, byte at); (Addend, byte (at + 1)) ]
+  | Trailing_counted_branch ->
+      [ (Delta, unit); (Index_slot, byte_after); (Addend, byte (at + unit.bytes + 1)) ]
   | Trailing_second_move -> [ (Second_to, byte at); (Second_from, byte (at + 1)) ]
   | Trailing_operation -> [ (Need, unit); (Operation, byte_after) ]
   | Trailing_window ->

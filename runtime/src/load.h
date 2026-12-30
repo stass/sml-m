@@ -270,7 +270,8 @@ smlm_trailing_unit(const smlm_operands_t *o)
 /*
  * The byte after the trailing unit of the instruction whose operands are *o,
  * which the caller knows its trailing kind has: a field's word index, the slot of
- * an element's index or the number of an operation on a device.
+ * an element's index or of a counted branch's bound, or the number of an
+ * operation on a device.
  */
 static inline uint32_t
 smlm_trailing_byte(const smlm_operands_t *o)
@@ -279,9 +280,9 @@ smlm_trailing_byte(const smlm_operands_t *o)
 }
 
 /*
- * The constant that a step adds to a field or to the slot of an index, a shape
- * named before both, the last byte of its instruction, read as two's
- * complement.
+ * The constant that a step adds to a field, to the slot of an index, a shape
+ * named before both, or to the count of a counted branch, the last byte of its
+ * instruction, read as two's complement.
  */
 static inline int32_t
 smlm_trailing_addend(const smlm_operands_t *o)

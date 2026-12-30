@@ -239,6 +239,46 @@ let field_additions =
     [ ("5", "1"); ("5", "~1"); ("5", "127"); ("5", "128"); ("5", "~128"); ("5", "~129");
       ("2147483645", "1"); ("2147483646", "1"); ("~2147483647", "~1"); ("~2147483646", "~1") ]
 
+(* A sum with a constant that is tested against a value: at the head of a loop,
+   which every pass but the first comes to from its sum; at once, where the sum
+   goes on below; and from two places of a loop.  The bounds let the last sum be
+   the end of the range, or lie past it, which faults. *)
+let counted_tests =
+  let up (constant, first, bound) =
+    ( Printf.sprintf "a loop that adds %s from %s while below %s" constant first bound,
+      Printf.sprintf
+        "fun go (i : int, n : int, a : int) : int =\n\
+        \  if i < n then go (i + %s, n, a + i mod 7 + 1) else a * 31 + i mod 1000\n\
+         fun main () = go (%s, %s, 0)\n"
+        constant first bound )
+  and at_once (constant, first, bound) =
+    ( Printf.sprintf "%s + %s tested against %s" first constant bound,
+      Printf.sprintf
+        "fun go (i : int, n : int, a : int) : int =\n\
+        \  let val j = i + %s in if j < n then a * 7 + j mod 1000 else go (j - 5, n + 1, a + j mod 3) end\n\
+         fun main () = go (%s, %s, 1)\n"
+        constant first bound )
+  and own_bound (first, bound) =
+    ( Printf.sprintf "%s and its next against %s" first bound,
+      Printf.sprintf
+        "fun go (i : int, n : int, a : int) : int =\n\
+        \  if i mod 3 = 0 then (if i < n then go (i + 1, n, a + 1) else a)\n\
+        \  else if i < n then go (i + 2, n, a * 2 mod 1009) else a + i mod 10\n\
+         fun main () = go (%s, %s, 3)\n"
+        first bound )
+  in
+  List.map
+    (fun (name, text) -> { name; answer = int; text })
+    (List.map up
+       [ ("1", "0", "0"); ("1", "0", "1"); ("1", "0", "9"); ("127", "~300", "300");
+         ("128", "~300", "300"); ("1", "2147483640", "2147483647");
+         ("3", "2147483640", "2147483647"); ("127", "2147483000", "2147483647") ]
+    @ List.map at_once
+        [ ("1", "4", "6"); ("1", "4", "5"); ("1", "9", "3"); ("~1", "4", "4"); ("~128", "4", "~124");
+          ("~129", "4", "~100"); ("1", "2147483647", "5"); ("~1", "~2147483648", "5");
+          ("~1", "~2147483647", "5") ]
+    @ List.map own_bound [ ("0", "10"); ("1", "11"); ("2147483641", "2147483647") ])
+
 let programs =
   every_type @ switches @ written
-  @ edges @ field_additions
+  @ edges @ field_additions @ counted_tests

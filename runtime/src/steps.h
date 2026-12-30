@@ -2812,6 +2812,26 @@ meaning_jlti(smlm_hot_t *r, const smlm_operands_t *o,
 }
 
 /*
+ * ADDJLT A,B,s,c,k: A becomes the exact sum of B and k, both read signed, and
+ * the step goes to s from its own first byte if that sum is below the word in
+ * c, which may be A, else past it.  Overflow, with nothing written and no jump,
+ * when the sum lies outside the signed range.
+ */
+[[gnu::always_inline]] static inline smlm_step_next_t
+meaning_addjlt(smlm_hot_t *r, const smlm_operands_t *o,
+    const uint8_t *end)
+{
+	int32_t sum;
+
+	if (ckd_add(&sum, signed_word(r->slots[o->b]), smlm_trailing_addend(o)))
+		return (fault(r, SMLM_ISA_FAULT_OVERFLOW));
+	r->slots[o->a] = (uint32_t)sum;
+	r->at = sum < signed_word(r->slots[smlm_trailing_byte(o)]) ?
+	    smlm_branch_from(r->at, smlm_trailing_unit(o)) : end;
+	return (SMLM_STEP_GO_ON);
+}
+
+/*
  * SEXT, ZEXT A,n: A becomes its low n bits, extended by bit n - 1 or by
  * zeros; admission keeps n from 1 to 31.  The sign extension flips bit
  * n - 1 and subtracts it back, modulo 2^32.

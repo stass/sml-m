@@ -89,11 +89,13 @@ forbid record_slot_does_not_fit if
 # :descriptor (the number of a message descriptor of the program's own
 # image), :byte_at (in the low byte the slot of a byte's index, in the high
 # one a constant read signed) or :second_move (in the low byte the slot that a
-# second move writes, in the high one the slot that it reads). Five kinds hold more: :field a shape ID, then, in one byte, the word
+# second move writes, in the high one the slot that it reads). Six kinds hold more: :field a shape ID, then, in one byte, the word
 # index of the field's first word in that shape's payload; :field_addend these
 # two and, in one byte more, a constant read signed; :indexed a shape ID, then
 # the slot of an element's index, and :indexed_addend, in one byte more, a
-# constant read signed; and :operation the number of a need of the
+# constant read signed; :counted_branch a branch delta, then the slot of the
+# bound that a sum is tested against and, in one byte more, the constant added,
+# read signed; and :operation the number of a need of the
 # program's own image, then the number of an operation among those of the
 # need's kind. `bytes` is the count of all of them, the kind's and never
 # an operand's.
@@ -204,12 +206,16 @@ trailing(name: :window, bytes: 2). trailing(name: :indexed, bytes: 3).
 trailing(name: :descriptor, bytes: 2). trailing(name: :operation, bytes: 3).
 trailing(name: :field_addend, bytes: 4). trailing(name: :indexed_addend, bytes: 4).
 trailing(name: :byte_at, bytes: 2). trailing(name: :second_move, bytes: 2).
+trailing(name: :counted_branch, bytes: 4).
 # A kind holds nothing, a trailing unit, or a unit and one byte or two. The decoder
 # reads a whole unit of every kind that holds a byte, so of a shorter one it
 # would read on into the next instruction.
 forbid trailing_not_a_unit if
   trailing(name: t, bytes: k), constant(name: :trailing_unit_bytes, value: u),
   k != 0, k != u, k != u + 1, k != u + 2.
+# The kinds whose unit is a branch delta, and so the rows that have an edge.
+relation holds_delta(trailing: trailing).
+holds_delta(trailing: :s). holds_delta(trailing: :counted_branch).
 
 # The unit of the trailing kind :window: a window's width less one and its
 # displacement in bits, each `width` bits of the unit from bit `shift`. The
@@ -829,7 +835,8 @@ append_outcome(name: :full,      number: 2).
 # fault too.
 forbid refusal_without_its_edge if opcode(mnemonic: m, flow: :refusal, trailing: t), t != :s.
 forbid edge_without_its_flow if
-  opcode(mnemonic: m, trailing: :s, flow: f), f != :cond, f != :jump, f != :refusal.
+  opcode(mnemonic: m, trailing: t, flow: f), holds_delta(trailing: t),
+  f != :cond, f != :jump, f != :refusal.
 forbid refusal_outside_the_builders if
   opcode(number: n, mnemonic: m, flow: :refusal), not family_of(number: n, family: :builders).
 
@@ -1198,6 +1205,7 @@ loop_step(mnemonic: "MOV2").
 loop_step(mnemonic: "JNZ"). loop_step(mnemonic: "JMP").
 loop_step(mnemonic: "JEQ"). loop_step(mnemonic: "JLT").
 loop_step(mnemonic: "JEQI"). loop_step(mnemonic: "JLTI").
+loop_step(mnemonic: "ADDJLT").
 loop_step(mnemonic: "CALL"). loop_step(mnemonic: "TAILCALL").
 loop_step(mnemonic: "CALLC"). loop_step(mnemonic: "TAILCALLC").
 loop_step(mnemonic: "RET").
@@ -1323,6 +1331,11 @@ opcode(number: 0xB1, mnemonic: "JLT", trailing: :s, a: :read, b: :read, low: 0, 
 opcode(number: 0xB2, mnemonic: "JEQI", trailing: :s, a: :read, b: :immediate, low: 0, high: 255, flow: :cond, faults: 0, cost: 2, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0xB3, mnemonic: "JLTI", trailing: :s, a: :read, b: :immediate, low: 0, high: 255, flow: :cond, faults: 0, cost: 2, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 opcode(number: 0xB4, mnemonic: "ADDOI", trailing: :k, a: :write, b: :read, low: 0, high: 0, flow: :seq, faults: 1, cost: 1, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
+# ADDJLT A,B,s,c,k is ADDOI A,B,k and then JLT A,c,s in one step: A gets the sum
+# of B and k, and the step jumps by s if that sum is below the word that slot c
+# then holds. It faults as ADDOI does, before it writes and with no jump. The
+# price is that of the two.
+opcode(number: 0xB5, mnemonic: "ADDJLT", trailing: :counted_branch, a: :write, b: :read, low: 0, high: 0, flow: :cond, faults: 1, cost: 3, pricing: :table, collection_point: 0, resumes: 0, test_only: 0).
 
 # FAULT n ends the process with the language fault whose number is n (`fault`
 # below) and writes nothing. It is a slow-path operation of 70-7F, admitted in
@@ -1450,7 +1463,8 @@ forbid b_written if opcode(number: n, b: r), operand(name: r, writes: w), w > 0.
 # for a B the row does not use. The run below takes a branch by this test and
 # by nothing else. A row has a test exactly when its flow is :cond, and is
 # then a branch and no more: it reads the word in A, writes no slot, cannot
-# fault and holds a branch delta.
+# fault and holds a branch delta. The one row that is more is a counted branch:
+# it tests the sum that it writes to A against the slot its trailing bytes name.
 # of_numbers: 1 if the test compares A with B as one number with another; a
 # test that takes B for a count of bits states 0 and keeps the bound below.
 relation comparison(name: symbol, of_numbers: 0..1) lone per name.
@@ -1460,10 +1474,13 @@ relation branch_test(mnemonic: opcode, jumps_if: comparison) lone per mnemonic.
 branch_test(mnemonic: "JNZ",  jumps_if: :differs).
 branch_test(mnemonic: "JEQ",  jumps_if: :equals). branch_test(mnemonic: "JLT",  jumps_if: :below).
 branch_test(mnemonic: "JEQI", jumps_if: :equals). branch_test(mnemonic: "JLTI", jumps_if: :below).
+branch_test(mnemonic: "ADDJLT", jumps_if: :below).
 relation conditional_branch(mnemonic: opcode).
 conditional_branch(mnemonic: m) if
   opcode(mnemonic: m, trailing: :s, a: r, flow: :cond, faults: 0),
   operand(name: r, reads: 1, writes: 0).
+conditional_branch(mnemonic: m) if
+  opcode(mnemonic: m, trailing: :counted_branch, a: :write, b: :read, flow: :cond, faults: 1).
 forbid conditional_without_test if opcode(mnemonic: m, flow: :cond), not branch_test(mnemonic: m).
 forbid test_without_its_branch if branch_test(mnemonic: m), not conditional_branch(mnemonic: m).
 
@@ -1945,9 +1962,9 @@ relation unit_bits(bits: integer).
 unit_bits(bits: 8 * n) if constant(name: :trailing_unit_bytes, value: n).
 relation unit_value(prog: program, fn: integer, pc: integer, value: integer).
 unit_value(prog: p, fn: f, pc: pc, value: k) if
-  trailing_value(prog: p, fn: f, pc: pc, kind: t, value: k), t != :s.
+  trailing_value(prog: p, fn: f, pc: pc, kind: t, value: k), not holds_delta(trailing: t).
 unit_value(prog: p, fn: f, pc: pc, value: k - shl(shr(k, w - 1), w)) if
-  trailing_value(prog: p, fn: f, pc: pc, kind: :s, value: k), unit_bits(bits: w).
+  trailing_value(prog: p, fn: f, pc: pc, kind: t, value: k), holds_delta(trailing: t), unit_bits(bits: w).
 unit_value(prog: p, fn: f, pc: pc, value: 0) if
   whole(prog: p, fn: f, pc: pc, mnemonic: m), opcode(mnemonic: m, trailing: :none).
 instr(prog: p, fn: f, pc: pc, mnemonic: m, a: a, b: b, imm: k, bytes: n) if
@@ -1970,11 +1987,15 @@ second_move(prog: p, fn: f, pc: pc, to: band(k, 0xFF), from: shr(k, 8)) if
 relation field_index(prog: program, fn: integer, pc: integer, index: integer).
 field_index(prog: p, fn: f, pc: pc, index: i) if
   byte_after_unit(prog: p, fn: f, pc: pc, kind: t, value: i), names_field(trailing: t).
-# The constant of a :field_addend, an :indexed_addend or a :byte_at, the last byte of its instruction, in two's
-# complement.
+# The slot of the bound that a counted branch tests its sum against.
+relation bound_slot(prog: program, fn: integer, pc: integer, slot: integer).
+bound_slot(prog: p, fn: f, pc: pc, slot: c) if
+  byte_after_unit(prog: p, fn: f, pc: pc, kind: :counted_branch, value: c).
+# The constant of a :field_addend, an :indexed_addend, a :byte_at or a
+# :counted_branch, the last byte of its instruction, in two's complement.
 relation adds_constant(trailing: trailing).
 adds_constant(trailing: :field_addend). adds_constant(trailing: :indexed_addend).
-adds_constant(trailing: :byte_at).
+adds_constant(trailing: :byte_at). adds_constant(trailing: :counted_branch).
 relation addend(prog: program, fn: integer, pc: integer, value: integer).
 addend(prog: p, fn: f, pc: pc, value: v - shl(shr(v, 7), 8)) if
   trailing_at(prog: p, fn: f, pc: pc, kind: t, at: q, bytes: k), adds_constant(trailing: t),
@@ -1996,7 +2017,8 @@ window(prog: p, fn: f, pc: pc, width: band(shr(k, s1), shl(1, w1) - 1) + 1,
 # A branch delta counts from the first byte of the instruction.
 relation branch(prog: program, fn: integer, pc: integer, target: integer).
 branch(prog: p, fn: f, pc: pc, target: pc + imm) if
-  instr(prog: p, fn: f, pc: pc, mnemonic: m, imm: imm), opcode(mnemonic: m, trailing: :s).
+  instr(prog: p, fn: f, pc: pc, mnemonic: m, imm: imm), opcode(mnemonic: m, trailing: t),
+  holds_delta(trailing: t).
 
 # ---------------------------------------------------------------------------
 # Admission. A breach is one rule broken at one instruction. Breaches are
@@ -2119,6 +2141,9 @@ breach(prog: p, fn: f, pc: pc, reason: :slot_out_of_frame) if
 breach(prog: p, fn: f, pc: pc, reason: :slot_out_of_frame) if
   second_move(prog: p, fn: f, pc: pc, to: c, from: d),
   function(prog: p, id: f, last_slot: l), max(c, d) > l.
+# The slot of a counted branch's bound lies past the function's last slot.
+breach(prog: p, fn: f, pc: pc, reason: :slot_out_of_frame) if
+  bound_slot(prog: p, fn: f, pc: pc, slot: c), function(prog: p, id: f, last_slot: l), c > l.
 # A descriptor number names no descriptor of the program's image. Only one
 # that does gives a span: the slots of the message a send reads from B, none
 # of them where the message has no slot, and for a receive's A the slots of the
@@ -2627,7 +2652,15 @@ conditional_step(proc: x, spent: sp) if
 relation compared(proc: process, spent: integer, a_signed: integer, b_signed: integer)
   one per (proc, spent), in conditional_step(proc, spent).
 compared(proc: x, spent: sp, a_signed: s, b_signed: t) if
-  conditional_step(proc: x, spent: sp), word_operands(proc: x, spent: sp, a_signed: s, b_signed: t).
+  conditional_step(proc: x, spent: sp), word_operands(proc: x, spent: sp, mnemonic: name, a_signed: s, b_signed: t),
+  opcode(mnemonic: name, trailing: :s).
+# A counted branch compares its exact sum with its bound, which is that sum
+# itself where the bound's slot is the one that the step writes.
+compared(proc: x, spent: sp, a_signed: v, b_signed: t) if
+  counted(proc: x, spent: sp, sum: v, bound: c), ex(proc: x, spent: sp, a: a), c != a,
+  signed(proc: x, spent: sp, slot: c, value: t).
+compared(proc: x, spent: sp, a_signed: v, b_signed: v) if
+  counted(proc: x, spent: sp, sum: v, bound: a), ex(proc: x, spent: sp, a: a).
 compared(proc: x, spent: sp, a_signed: s, b_signed: n) if
   ex(proc: x, spent: sp, mnemonic: name, a: a, b: n), compares_constant(mnemonic: name),
   signed(proc: x, spent: sp, slot: a, value: s).
@@ -2844,6 +2877,8 @@ read_slot(proc: x, spent: sp, slot: a + i) if
 read_slot(proc: x, spent: sp, slot: b + i) if
   ex(proc: x, spent: sp, mnemonic: name, b: b), opcode(mnemonic: name, b: r),
   operand(name: r, reads: n), slot_index(i: i), i < n.
+read_slot(proc: x, spent: sp, slot: c) if
+  ex(proc: x, spent: sp, pc: pc), process(id: x, prog: p), bound_slot(prog: p, pc: pc, slot: c).
 relation signed(proc: process, spent: integer, slot: integer, value: integer).
 signed(proc: x, spent: sp, slot: i, value: v) if
   read_slot(proc: x, spent: sp, slot: i), slot(proc: x, spent: sp, slot: i, value: v),
@@ -2897,6 +2932,14 @@ constant_operand(proc: x, spent: sp, mnemonic: name, b_signed: s, unit_signed: k
   ex(proc: x, spent: sp, mnemonic: name, b: b, imm: k), opcode(mnemonic: name, trailing: :k, b: :read),
   signed(proc: x, spent: sp, slot: b, value: s), unit_bits(bits: w), k >= shl(1, w - 1).
 
+# The exact sum of a counted branch, and the slot of the bound it is tested
+# against.
+relation counted(proc: process, spent: integer, sum: integer, bound: integer).
+counted(proc: x, spent: sp, sum: s + k, bound: c) if
+  ex(proc: x, spent: sp, pc: pc, mnemonic: name, b: b), opcode(mnemonic: name, trailing: :counted_branch),
+  signed(proc: x, spent: sp, slot: b, value: s), process(id: x, prog: p),
+  addend(prog: p, pc: pc, value: k), bound_slot(prog: p, pc: pc, slot: c).
+
 # Exact results that must lie in the signed range: the checked sums,
 # difference and product, quot (Strata's / rounds toward zero) and div,
 # rounded toward negative infinity: quot less 1 when the remainder is not 0
@@ -2908,6 +2951,8 @@ checked(proc: x, spent: sp, a: a, value: s + t) if
 checked(proc: x, spent: sp, a: a, value: s + k) if
   constant_operand(proc: x, spent: sp, mnemonic: "ADDOI", b_signed: s, unit_signed: k),
   ex(proc: x, spent: sp, a: a).
+checked(proc: x, spent: sp, a: a, value: v) if
+  counted(proc: x, spent: sp, sum: v), ex(proc: x, spent: sp, a: a).
 checked(proc: x, spent: sp, a: a, value: s - t) if
   word_operands(proc: x, spent: sp, mnemonic: "SUBO", a: a, a_signed: s, b_signed: t).
 checked(proc: x, spent: sp, a: a, value: s * t) if

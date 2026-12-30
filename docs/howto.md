@@ -552,8 +552,10 @@ Field runs: `Field_runs.together` (`lib/emit/`), called by `Emit` over each stre
   Runtime: one funnel for every count (`row_run`, `near_load_fields`, `heap_store_fields`; count = span of the row's A).
   Before them `Field_additions.together`: LDF, ADDOI, STF of one field in one slot, constant -128 to 127 -> ADDOF; off = `Emit.Add_apart` (`Driver` `field_sums`).
   After them `Move_pairs.together`: two MOV side by side -> MOV2 (second reads what the first wrote; price = both); off = `Emit.Moves_apart` (`Driver` `move_pairs`).
+  Last `counting_and_branching` (`Emit`, over items, after jumps are straightened): ADDOI + JLT of its sum -> ADDJLT; test reached from elsewhere (loop head) stays,
+  the step holds a copy; off = `Emit.Count_apart` (`Driver` `counts`). It fills the nRF54L15's loop RAM: 11,264 of 11,264 bytes (`nrf54l15_sections.ld`), next step in the loop needs room first.
   `bench_counter --starts` lists no addend.
-  Traps: `test_emit.ml` listings are built with `Add_apart`, `Moves_apart` and `Fields_apart` unless `~fields`; a seed that counts LDF or STF does the same.
+  Traps: `test_emit.ml` listings are built with `Add_apart`, `Moves_apart`, `Count_apart` and `Fields_apart` unless `~fields`, `~counts`; a seed that counts LDF or STF does the same.
 Depth of calls (`lib/emit/call_depth.ml`): from the emitted code (`flow` call/tail
   of the opcode table) + the closures of the image by type (`Ssa_check.closure_type`),
   for each function the most words of stack, its chain, or the call w/o bound.

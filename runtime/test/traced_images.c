@@ -283,6 +283,32 @@ sums(program_t *program)
 }
 
 /*
+ * A count that a loop of one step makes from a field loaded and tests against a
+ * bound: the sum, the field and the bound are needed, and no sum of its passes
+ * is in a class.  A second loop's sums end the step after it; nothing reads its
+ * last, and the step that made it is needed all the same.
+ */
+static void
+counts(program_t *program)
+{
+	smlm_asm_t *p = &program->code;
+	smlm_label_t again;
+
+	smlm_op_li(p, 0, 3);
+	smlm_op_li(p, 1, 6);
+	cell(p, 2, 0);
+	smlm_op_ldf(p, 5, 2, PAIR, 0);
+	again = smlm_asm_label(p);
+	smlm_asm_place(p, again);
+	smlm_op_addjlt(p, 5, 5, again, 1, 1);
+	smlm_op_li(p, 3, 9);			/* dead */
+	again = smlm_asm_label(p);
+	smlm_asm_place(p, again);
+	smlm_op_addjlt(p, 6, 5, again, 6, 1);
+	smlm_op_ret(p, 5, 1);
+}
+
+/*
  * A field loaded reaches the result through two moves of one step, the second
  * of which reads what the first wrote, so its load and the constant that filled
  * it are needed.  Both loads of it are known, and the second is dead.
@@ -394,6 +420,7 @@ main(int argc, char *argv[])
 		{ "regions", regions },
 		{ "sums", sums },
 		{ "pairs", pairs },
+		{ "counts", counts },
 	};
 
 	if (argc != 2) {

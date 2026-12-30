@@ -71,8 +71,9 @@ let placed_constants shapes checked =
    one, unless [fields] says otherwise. *)
 let emit_every ?(search = Emit.Search_tree) ?(order = Emit.Tests_last)
     ?(jumps = Emit.Jump_past_jumps) ?(fields = Emit.Fields_apart)
-    ?(additions = Emit.Add_apart) ?(pairs = Emit.Moves_apart) layout shapes checked =
-  Emit.program search order jumps Emit_every fields additions pairs layout shapes
+    ?(additions = Emit.Add_apart) ?(pairs = Emit.Moves_apart) ?(counts = Emit.Count_apart)
+    layout shapes checked =
+  Emit.program search order jumps Emit_every fields additions pairs counts layout shapes
     (placed_constants shapes checked)
     checked
 
@@ -80,11 +81,11 @@ let emit_every ?(search = Emit.Search_tree) ?(order = Emit.Tests_last)
 let codes functions = List.map (fun (func : Emit.func) -> func.code) functions
 
 let emitted_exn ?basis ?switches ?self ?(search = Emit.Search_tree) ?order ?jumps ?fields
-    ?constants ?additions text =
+    ?constants ?additions ?counts text =
   let layout, shapes, checked =
     assigned_exn ?basis ?switches ?additions:constants ?self text
   in
-  match emit_every ~search ?order ?jumps ?fields ?additions layout shapes checked with
+  match emit_every ~search ?order ?jumps ?fields ?additions ?counts layout shapes checked with
   | Ok emitted -> (checked, codes emitted.functions)
   | Error refusal -> Alcotest.fail (Emit.describe refusal)
 
@@ -1819,6 +1820,68 @@ let branch_out_of_reach () =
      -32768 to 32767 bytes a branch spans; split the function"
     (assigned_exn (long_loop 4_680))
 
+(* A sum with a constant and its test against a slot in one step: at the head
+   of a loop, where the last pass falls on to the test that stays, or jumps to it
+   from another arm; at once,
+   where the step is all there is; and none where the constant is wider than a
+   byte, where the sum is what bounds, or in a function that one branch cannot
+   cross, which keeps its steps and compiles. *)
+let counted_branches () =
+  let emitted counts text =
+    let layout, shapes, checked =
+      assigned_exn ~basis:true ~branches:Compare_and_branch ~additions:Add_constant text
+    in
+    match emit_every ~counts layout shapes checked with
+    | Ok emitted -> (checked, codes emitted.functions)
+    | Error refusal -> Alcotest.fail (Emit.describe refusal)
+  in
+  let head constant =
+    Printf.sprintf
+      "fun up (i : int, n : int) : int = if i < n then up (i + %s, n) else i\n\
+       fun main () = up (0, 3) + up (1, 4)\n"
+      constant
+  in
+  let at_once test =
+    Printf.sprintf
+      "fun next (i : int, n : int) : int = let val j = i + 1 in if %s then j else n end\n\
+       fun main () = next (0, 3) + next (1, 4)\n"
+      test
+  in
+  check_function (emitted Count_and_branch (head "1")) "up"
+    [ "last slot 1"; "JLT r0,r1,+8"; "RET r0,1"; "ADDJLT r0,r0,+0,r1,1"; "JMP -15" ];
+  check_function (emitted Count_apart (head "1")) "up"
+    [ "last slot 1"; "JLT r0,r1,+8"; "RET r0,1"; "ADDOI r0,r0,1"; "JMP -13" ];
+  check_function (emitted Count_and_branch (head "128")) "up"
+    [ "last slot 1"; "JLT r0,r1,+8"; "RET r0,1"; "ADDOI r0,r0,128"; "JMP -13" ];
+  check_function
+    (emitted Count_and_branch
+       "fun up (a : int, n : int, i : int) : int =\n\
+       \  if i < n then (if a mod 3 = 0 then up (a * 2, n, i + 1) else up (a + 1, n, i + 2)) else a\n\
+        fun main () = up (1, 3, 0) + up (2, 4, 1)\n")
+    "up" [ "last slot 4"; "JLT r2,r1,+8"; "RET r0,1"; "MOV r3,r0"; "LI r4,3"; "MOD r3,r4"; "JEQI r3,0,+20";
+      "ADDOI r0,r0,1"; "ADDJLT r2,r2,-20,r1,2"; "JMP -35"; "LI r3,2"; "MULO r0,r3";
+      "ADDJLT r2,r2,-37,r1,1"; "JMP -52" ];
+  check_function (emitted Count_and_branch (at_once "j < n")) "next"
+    [ "last slot 1"; "ADDJLT r0,r0,+10,r1,1"; "RET r1,1"; "RET r0,1" ];
+  check_function (emitted Count_and_branch (at_once "n < j")) "next"
+    [ "last slot 1"; "ADDOI r0,r0,1"; "JLT r1,r0,+8"; "RET r1,1"; "RET r0,1" ];
+  let long additions =
+    let binding index = Printf.sprintf "val a%d = a%d + 1" (index + 1) index in
+    Printf.sprintf
+      "fun f (i : int, n : int, a0 : int) =\n\
+      \  if i < n then let %s in f (i + 1, n, a%d) end else a0\n\
+       fun main () = f (0, 3, 0) + f (1, 4, 0)\n"
+      (String.concat "\n" (List.init additions binding))
+      additions
+  in
+  let code counts additions = (function_named (emitted counts (long additions)) "f").code in
+  let size = String.length (code Count_apart 6_000) in
+  let most = 6_000 + (((Instruction.range Delta).high - size) / 5) in
+  Alcotest.(check bool) "a branch crosses it" true
+    (code Count_and_branch (most - 1) <> code Count_apart (most - 1));
+  Alcotest.(check string) "no branch crosses it" (code Count_apart most)
+    (code Count_and_branch most)
+
 (* Sharing bit tests *)
 
 let code_or_refusal options text =
@@ -2039,12 +2102,12 @@ let well_formed ~functions (func : Code_sections.func) =
           Some (Printf.sprintf "pc %d encodes otherwise" pc)
         else
           match info.trailing with
-          | Trailing_s
+          | (Trailing_s | Trailing_counted_branch)
             when not (List.mem (pc + value Delta) starts) ->
               Some (Printf.sprintf "pc %d branches to no instruction start" pc)
           | Trailing_fn when value Function >= functions ->
               Some (Printf.sprintf "pc %d names no function" pc)
-          | Trailing_s | Trailing_fn | Trailing_k | Trailing_shape
+          | Trailing_s | Trailing_counted_branch | Trailing_fn | Trailing_k | Trailing_shape
           | Trailing_descriptor | Trailing_field | Trailing_field_addend | Trailing_indexed
           | Trailing_window | Trailing_indexed_addend | Trailing_byte_at | Trailing_second_move
           | Trailing_operation | Trailing_none ->
@@ -2646,7 +2709,7 @@ let merged_and_every text =
   let emitted merging =
     match
       Emit.program Search_tree Tests_last Jump_past_jumps merging Fields_together Add_in_place
-        Moves_together
+        Moves_together Count_and_branch
         layout shapes constants checked
     with
     | Ok emitted -> emitted
@@ -2818,6 +2881,7 @@ let () =
           Alcotest.test_case "a constant is added to a field in one step" `Quick field_sums;
           Alcotest.test_case "what is no field addition stays three steps" `Quick field_sums_apart;
           Alcotest.test_case "two moves side by side are one step" `Quick move_pairs;
+          Alcotest.test_case "a sum and its test are one step" `Quick counted_branches;
           Alcotest.test_case "the forms of function values" `Quick
             function_value_listing;
           Alcotest.test_case "a closure's shape and its loads" `Quick
