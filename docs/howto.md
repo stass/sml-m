@@ -6595,7 +6595,10 @@ Run from repo root.
   by a forward JMP) every executed JMP on the five
   benchmarks is backward, but not every one is a loop back edge (a
   payload stub jumps back too); no JZ, so a loop whose top test exits on
-  nonzero cannot be rotated w/o an extra instruction.
+  nonzero cannot be rotated w/o an extra instruction. A loop's test is not always
+  its head: a first test known to hold is folded, `ADDJLT` goes past one, so
+  jumps to the test stop looking like back edges; find loops as cycles, not by
+  dominance (a fifth of these jumps is missed otherwise).
 * **Run the runtime suites on arm64 Linux from an x86-64 host** (scripts +
   Dockerfiles: `records:measurements/2026-12-21-leaf-steps-no-frame-pointer/`).
   Plain builds: arm64 Ubuntu container (docker runs it through qemu-user
