@@ -304,8 +304,7 @@ function(smlm_virt_seed source seed expected)
 	smlm_stack_bound(${name} ${smlm_virt_stacks}
 	    IR ${SMLM_VIRT_RUNTIME} smlm_run_lines ${name} SEED)
 	set_target_properties(${name} ${name}_stack PROPERTIES EXCLUDE_FROM_ALL ON)
-	add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-	    --target ${name}_stack)
+	smlm_building_test(${name} ${name}_stack)
 	if(expected)
 		set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION
 		    "stack bound: ${expected}")

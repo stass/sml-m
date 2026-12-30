@@ -10,4 +10,5 @@ item(id: :seed_tests_build_in_one_directory, title: "The nRF54L15's stack seeds 
     test have the same shape. Give all such tests one RESOURCE_LOCK, so that they take turns while
     the others run beside them.
     """).
+  closed(as: :superseded, note: "The same finding as building_tests_race, which has the fix.").
 }

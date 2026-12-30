@@ -9,4 +9,5 @@ item(id: :stack_seeds_build_at_once, title: "The nRF54L15's stack seeds fail whe
     build's own directory needs a lock with the others of its kind (RESOURCE_LOCK), on every port
     that has such seeds, or the shared library among the targets built before the tests.
   """).
+  closed(as: :superseded, note: "The same finding as building_tests_race, which has the fix.").
 }

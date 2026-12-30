@@ -288,9 +288,7 @@ if(SMLM_APP_IMAGES)
 	target_compile_definitions(${seed} PRIVATE SMLM_BLINK_SEED_UNNAMED)
 	set_target_properties(${seed} ${seed}_stack PROPERTIES
 	    EXCLUDE_FROM_ALL ON)
-	add_test(NAME ${seed} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-	    --target ${seed}_stack)
-	set_tests_properties(${seed} PROPERTIES PASS_REGULAR_EXPRESSION
+	smlm_building_test(${seed} ${seed}_stack
 	    "stack bound: undeclared_target: the address of unnamed_call")
 endif()
 set(SMLM_ZEPHYR_CORE arm)
@@ -411,10 +409,8 @@ smlm_nrf54l15_firmware(nrf54l15_seed_key_push test_boot.c pass plain
     ${CMAKE_CURRENT_SOURCE_DIR}/seed_key_push.ld)
 set_target_properties(nrf54l15_seed_key_push nrf54l15_seed_key_push_stack
     PROPERTIES EXCLUDE_FROM_ALL ON)
-add_test(NAME nrf54l15_seed_key_push COMMAND ${CMAKE_COMMAND}
-    --build ${CMAKE_BINARY_DIR} --target nrf54l15_seed_key_push)
-set_tests_properties(nrf54l15_seed_key_push PROPERTIES
-    PASS_REGULAR_EXPRESSION "lies in the key management unit's push area")
+smlm_building_test(nrf54l15_seed_key_push nrf54l15_seed_key_push
+    "lies in the key management unit's push area")
 
 # The stack bound's seeds (arm-m/seed_stack.c), each built only by its test,
 # which expects the bound's refusal for its rule.
@@ -436,10 +432,8 @@ foreach(row IN ITEMS recursion missing_stack_record undeclared_indirect
 	target_link_libraries(${seed} PRIVATE smlm_nrf54l15_seed_unrecorded)
 	set_target_properties(${seed} ${seed}_stack PROPERTIES
 	    EXCLUDE_FROM_ALL ON)
-	add_test(NAME ${seed} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-	    --target ${seed}_stack)
-	set_tests_properties(${seed} PROPERTIES
-	    PASS_REGULAR_EXPRESSION "stack bound: ${refused}: ")
+	smlm_building_test(${seed} ${seed}_stack
+	    "stack bound: ${refused}: ")
 endforeach()
 
 # The stack bound's seeds of dispatch (arm-m/seed_steps.c): the unplanted firmware
@@ -482,8 +476,7 @@ foreach(fault IN ITEMS none kept_frame unmarked held_elsewhere entry_read
 	    pass plain ${smlm_nrf54l15_memory} SMLM_SEED_STEPS_${fault})
 	set_target_properties(${seed} ${seed}_stack PROPERTIES
 	    EXCLUDE_FROM_ALL ON)
-	add_test(NAME ${seed} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-	    --target ${seed}_stack)
+	smlm_building_test(${seed} ${seed}_stack)
 	if(smlm_steps_${fault})
 		set_tests_properties(${seed} PROPERTIES
 		    PASS_REGULAR_EXPRESSION "${smlm_steps_${fault}}")

@@ -32,10 +32,8 @@ foreach(seed_message IN ITEMS "changed|has mismatched data"
 	target_compile_options(${library} PRIVATE ${SMLM_FREESTANDING}
 	    -fprofile-instr-use=${smlm_profile_dir}/${strategy}.profdata
 	    ${smlm_profile_options})
-	add_test(NAME profile_${seed} COMMAND ${CMAKE_COMMAND}
-	    --build ${CMAKE_BINARY_DIR} --target ${library})
-	set_tests_properties(profile_${seed} PROPERTIES
-	    PASS_REGULAR_EXPRESSION "error: profile data may be [^\n]*${text}")
+	smlm_building_test(profile_${seed} ${library}
+	    "error: profile data may be [^\n]*${text}")
 endforeach()
 
 file(REMOVE_RECURSE ${CMAKE_CURRENT_BINARY_DIR}/profile_absent)

@@ -332,10 +332,8 @@ function(smlm_rp2_bound name)
 		return()
 	endif()
 	smlm_stack_bound(${name} ${bound} SEED)
-	add_test(NAME ${name}_stack COMMAND ${CMAKE_COMMAND}
-	    --build ${CMAKE_BINARY_DIR} --target ${name}_stack)
-	set_tests_properties(${name}_stack PROPERTIES
-	    PASS_REGULAR_EXPRESSION "stack bound: ${ARGV1}")
+	smlm_building_test(${name}_stack ${name}_stack
+	    "stack bound: ${ARGV1}")
 endfunction()
 
 # The decisions and words of the ready-made firmware, which a test firmware that
@@ -754,9 +752,7 @@ if(SMLM_APP_IMAGES)
 	set_target_properties(${seed} ${seed}_stack PROPERTIES
 	    EXCLUDE_FROM_ALL ON)
 	set_tests_properties(firmware_check_${seed} PROPERTIES DISABLED ON)
-	add_test(NAME ${seed} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-	    --target ${seed}_stack)
-	set_tests_properties(${seed} PROPERTIES PASS_REGULAR_EXPRESSION
+	smlm_building_test(${seed} ${seed}_stack
 	    "stack bound: undeclared_target: the address of unnamed_call")
 endif()
 
@@ -850,10 +846,7 @@ smlm_rp2_figures_without(board_kb2040.c "KB2040" pins inputs pwm analog color_le
 smlm_rp2_ready_for_check(rp2040_ready_seed_static_room engine
     "board_kb2040.c;pwm.c" "KB2040" SMLM_RP2_SEED_STATIC_ROOM)
 smlm_rp2_figures(rp2040_ready_seed_static_room SEED)
-add_test(NAME rp2040_ready_seed_static_room_memory COMMAND ${CMAKE_COMMAND}
-    --build ${CMAKE_BINARY_DIR} --target rp2040_ready_seed_static_room_memory)
-set_tests_properties(rp2040_ready_seed_static_room_memory PROPERTIES
-    PASS_REGULAR_EXPRESSION
+smlm_building_test(rp2040_ready_seed_static_room_memory rp2040_ready_seed_static_room_memory
     "driver_data: pwm[.]c keeps 288 bytes of data in RAM for every program, and its line of pwm states 32")
 # An arena over the code that the start has just copied, and a start that takes each kind's
 # part for the one before it: the figures refuse both.
@@ -866,9 +859,7 @@ foreach(seed IN ITEMS arena_over_drivers part_too_near)
 	    SMLM_READY_TAKES_DRIVERS SMLM_RP2_SEED_${definition})
 	smlm_rp2_lies_in_row(${name} ready_pico)
 	smlm_rp2_figures(${name} SEED)
-	add_test(NAME ${name}_memory COMMAND ${CMAKE_COMMAND}
-	    --build ${CMAKE_BINARY_DIR} --target ${name}_memory)
-	set_tests_properties(${name}_memory PROPERTIES PASS_REGULAR_EXPRESSION
+	smlm_building_test(${name}_memory ${name}_memory
 	    "no code for a program that names Analog_input.* I2c_device")
 endforeach()
 smlm_rp2_ready(ready_watched board_kb2040.c "KB2040"
@@ -978,10 +969,8 @@ set_target_properties(rp2040_seed_small_arena PROPERTIES
     SMLM_STACK_BYTES 140000 EXCLUDE_FROM_ALL ON)
 set_tests_properties(firmware_check_rp2040_seed_small_arena PROPERTIES
     DISABLED ON)
-add_test(NAME rp2040_seed_small_arena COMMAND ${CMAKE_COMMAND}
-    --build ${CMAKE_BINARY_DIR} --target rp2040_seed_small_arena)
-set_tests_properties(rp2040_seed_small_arena PROPERTIES
-    PASS_REGULAR_EXPRESSION "leave the arena less than its floor")
+smlm_building_test(rp2040_seed_small_arena rp2040_seed_small_arena
+    "leave the arena less than its floor")
 
 # Firmware the stack bound or the link check refuses, each with the finding its test expects.
 # The overrun firmware, its seed on a stack above check words and the flash

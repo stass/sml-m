@@ -11,4 +11,5 @@ item(id: :building_tests_race, title: "Tests that build in their own build direc
     test is added, best by one function that all the ports call. Until then the checks of these
     ports run with CTEST_PARALLEL_LEVEL=1.
   """).
+  closed(as: :done, note: "Every test that builds is added by smlm_building_test (runtime/cmake/building_test.cmake), which holds one RESOURCE_LOCK named for the build directory.").
 }

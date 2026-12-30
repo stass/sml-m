@@ -82,9 +82,7 @@ function(smlm_rp2350_case name place port case)
 			return()
 		endif()
 		smlm_stack_bound(${name} ${bound} SEED)
-		add_test(NAME ${name}_stack COMMAND ${CMAKE_COMMAND}
-		    --build ${CMAKE_BINARY_DIR} --target ${name}_stack)
-		set_tests_properties(${name}_stack PROPERTIES PASS_REGULAR_EXPRESSION
+		smlm_building_test(${name}_stack ${name}_stack
 		    "stack bound: (unknown_stack_write|unbounded_frame): smlm_fault_provoke")
 		return()
 	endif()

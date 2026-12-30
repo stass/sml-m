@@ -240,10 +240,8 @@ smlm_alif_hp_test_firmware(alif_hp_frame_seed_deep SOURCE test_frame.c
     DEFINITIONS SMLM_ALIF_HP_SEED_DEEP)
 set_target_properties(alif_hp_frame_seed_deep alif_hp_frame_seed_deep_stack
     PROPERTIES EXCLUDE_FROM_ALL ON)
-add_test(NAME alif_hp_frame_seed_deep COMMAND ${CMAKE_COMMAND}
-    --build ${CMAKE_BINARY_DIR} --target alif_hp_frame_seed_deep_stack)
-set_tests_properties(alif_hp_frame_seed_deep PROPERTIES
-    PASS_REGULAR_EXPRESSION "stack bound: stack_below_bound: ")
+smlm_building_test(alif_hp_frame_seed_deep alif_hp_frame_seed_deep_stack
+    "stack bound: stack_below_bound: ")
 
 # The clock's firmwares: the alarm's deadlines (test_clock.c), the rate
 # against the host's clock (test_rate.c), over a wait that spans three wraps
@@ -367,9 +365,7 @@ if(SMLM_APP_IMAGES)
 	target_compile_definitions(${seed} PRIVATE SMLM_BLINK_SEED_UNNAMED)
 	set_target_properties(${seed} ${seed}_stack PROPERTIES
 	    EXCLUDE_FROM_ALL ON)
-	add_test(NAME ${seed} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-	    --target ${seed}_stack)
-	set_tests_properties(${seed} PROPERTIES PASS_REGULAR_EXPRESSION
+	smlm_building_test(${seed} ${seed}_stack
 	    "stack bound: undeclared_target: the address of unnamed_call")
 endif()
 

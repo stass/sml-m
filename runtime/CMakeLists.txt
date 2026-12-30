@@ -45,6 +45,7 @@ endif()
 set(SMLM_C_STANDARD -std=c23)
 add_compile_options(${SMLM_C_STANDARD})
 
+include(cmake/building_test.cmake)
 include(cmake/warnings.cmake)
 
 # AddressSanitizer checks every access to the stack: the analysis that would
