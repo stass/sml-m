@@ -12,7 +12,7 @@
 - **A picture turned or mirrored is shown here and waits.** None of the six needs it: the ship turns by its points.
 - **Three parts lack something general that a game brings out**: the micro:bit has no sound and its motion sensor no library, and the T-Deck's speaker is section 49's. Each is its own row of the plan, and no game hides it.
 
-The list, the names and the two functions wait for the owner (tracker `first_games_list`, `first_games_names`, `screen_lines_and_tone_next`).
+The two functions wait for the owner (tracker `screen_lines_and_tone_next`), and so does whether *Bends* in color follows the release (`bends_in_color_after_0_1`).
 
 ## Context and requirements
 
@@ -273,7 +273,7 @@ About a third of the exchanges are the stand-in's question for each rectangle, 1
 
 ## Risks and open questions
 
-1. **The owner's**: the list of six with their parts; the six names, and whether a game has a name at all beside its kind; `Screen.lines` and `Tone.next` as shown (tracker `first_games_list`, `first_games_names`, `screen_lines_and_tone_next`). The recommendation in each is this section.
+1. **The owner's**: `Screen.lines` and `Tone.next` as shown; whether *Bends* in color follows the release (tracker `screen_lines_and_tone_next`, `bends_in_color_after_0_1`). The recommendation in each is this section.
 2. **No frame was timed on a board**, and the `frame` of the probe is a stand-in. The library's own may take more or fewer steps for a rectangle, and the racer on 32 rows is above a thirtieth already. Each game's row of the plan measures it, and *Bends* takes the rows that the board allows.
 3. **A picture of lines at the top level** needs a maker without an array, or a narrower refusal of section 4 (tracker `lines_at_the_top_level`). A maker that sorts its dots in the place of an array was not counted, and the racer's making of its road moves with it.
 4. **The panel's figure is an estimate** from another program's record on another M33. Plan row P1's panel and *Bends* on it measure.

@@ -303,6 +303,6 @@ Figures of a probe on one machine, a 3.2 GHz Intel Xeon W-3245 under macOS 26.6:
 
 **Use without a network.** After a first visit the page works without one, from the browser's cache of the site's files, replaced whole by a new version. That is one more script, of a kind known for serving a stale page; it is the last item of the plan and can be left out.
 
-**Owner's questions** (each a tracker `asks`): where the page is published and under which address (`page_hosting_and_address`); and whether the library and runtime under the LGPL with a linking exception may be linked into the compiler's module, on the terms already accepted for MenhirLib (`page_compiler_lgpl_runtime`).
+**The owner's question** (a tracker `asks`): where the page is published and under which address (`page_hosting_and_address`).
 
 **Later.** Loading a real board from the page (tracker `loading_from_a_browser`) needs this section's compiler module and nothing else of it.

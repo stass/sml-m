@@ -33,8 +33,11 @@ item(id: :macos_download_refused, title: "macOS refuses the programs of a downlo
         Up to five refusals before the first LED.
     Example: with B a person types curl -LO URL and tar -xzf FILE, then smlm new blink.
 
+    The owner has a paid developer account (30 December 2026), so (A) costs no purchase. It would
+    reverse the decision of 17 December.
+
     Sorted for the first release (the owner, 30 December 2026; plan, "The first release"): holds
     up item 1, on the owner's answer.
     """).
-  asks(question: "How does a person get the unsigned macOS archive past Gatekeeper: sign and notarize with your developer account (A), a curl command on the download page (B), or System Settings (C)? Recommended: B for 0.1, and A once people who do not use a terminal are to have it.").
+  asks(question: "How does a person get the unsigned macOS archive past Gatekeeper: sign and notarize with the developer account that you have, against the decision of 17 December 2026 (A), a curl command on the download page (B), or System Settings (C)? Recommended: B for 0.1, and A once people who do not use a terminal are to have it.").
 }

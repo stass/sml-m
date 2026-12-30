@@ -1,8 +1,6 @@
 item(id: :first_games_names, title: "The names of the first games wait for the owner", severity: :medium) {
   serves(criterion: "0.1: games and Screen.frame").
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Are Gaps, Snake, Wall, Rocks, Bends and Roll the names of the six games, as their directories in examples/ and on their pages, with each described by its kind and never by the name of a game that exists? Recommended: yes.").
   body(text: """
     Design 50, "Decisions every reader needs" and "The candidates", which has a name for each of
     the sixteen. The rule: no program, page or document of the project carries the name, a
@@ -23,4 +21,5 @@ item(id: :first_games_names, title: "The names of the first games wait for the o
        of one kind could not be told apart.
     C. Other names, which the owner gives.
   """).
+  closed(as: :done, note: "The owner on 30 December 2026: the names are good for now.").
 }

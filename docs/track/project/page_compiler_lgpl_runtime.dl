@@ -1,7 +1,5 @@
 item(id: :page_compiler_lgpl_runtime, title: "The page's compiler links a library and a runtime under the LGPL with a linking exception", severity: :medium) {
   serves(criterion: "0.1: a landing page with a board in it").
-  tag(name: :question).
-  asks(question: "May the page's compiler module link the js_of_ocaml library and wasm_of_ocaml's runtime, which are under the LGPL 2.1 or later with an exception for static linking, the terms already accepted for MenhirLib and the OCaml standard library? Recommended: yes.").
   body(text: """
     Design 51, "Costs"; plan Y1.8. The tool itself is GPL-2.0-or-later and is run as a program,
     never linked. What it links into the module that a visitor downloads is its runtime and the
@@ -11,4 +9,5 @@ item(id: :page_compiler_lgpl_runtime, title: "The page's compiler links a librar
     every firmware link none of it. Should gate compiler_in_the_page choose OCaml's own bytecode
     runtime in its place, that runtime has the same terms.
     """).
+  closed(as: :done, note: "The owner on 30 December 2026: yes, both may be linked.").
 }

@@ -1,0 +1,10 @@
+item(id: :bends_in_color_after_0_1, title: "Whether the racer in color on the LED panel follows 0.1 waits for the owner", severity: :low) {
+  serves(criterion: "0.1: games and Screen.frame").
+  tag(name: :design).
+  tag(name: :question).
+  asks(question: "Does the form of Bends in color on the panel of 64 by 32 LEDs follow 0.1, with the kit's screen for the release? Recommended: yes.").
+  body(text: """
+    Design 50, "The six"; plan L6.7. The panel's board, the Interstate 75 W, is experimental in
+    0.1. An answer that wants this form in the release brings that board in for it.
+  """).
+}

@@ -1,8 +1,6 @@
 item(id: :first_games_list, title: "The six games of the first release and the part of each wait for the owner", severity: :medium) {
   serves(criterion: "0.1: games and Screen.frame").
   tag(name: :design).
-  tag(name: :question).
-  asks(question: "Are these the six games of the first release, each on this part: Gaps, Rocks and Bends on a Pico with the kit's screen, Snake and Roll on the micro:bit, Wall on the T-Deck, and Bends a second time in color on the panel? Recommended: yes.").
   body(text: """
     Design 50, "The six". The owner on 30 December 2026: "let's implement some cool classic ones
     [a racer and a ship among rocks are named] -- come up with a good list of cool games that
@@ -29,4 +27,5 @@ item(id: :first_games_list, title: "The six games of the first release and the p
        Rocks and Bends: nothing new is built, and neither named kind is there.
     D. Eight: the six with Hop and Rally. Two more examples to keep, each about 40 lines.
   """).
+  closed(as: :done, note: "The owner on 30 December 2026: the six are good for now. Whether the form of Bends in color follows 0.1 is asked in bends_in_color_after_0_1.").
 }
