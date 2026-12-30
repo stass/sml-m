@@ -1,16 +1,16 @@
-item(id: :chance_sources_untried, title: "No port has read its chip's source of chance", severity: :low) {
+item(id: :chance_sources_untried, title: "Chance is not yet seen to vary on every board, and the Alif port asks no source", severity: :low) {
   serves(criterion: "0.1: chance differs at each start").
   tag(name: :hypothesis).
   body(text: """
-    Design 46, "Chance": what each chip offers is its maker's document, and nothing was read on
-    a board. Not verified, each for its port's commit of plan row L4.7: whether the Alif port
-    can ask the secure part's service without code under Alif's license, and until then its
-    chance begins alike; which clock the ESP32-S3's port turns on so that its register is not
-    pseudo-random; whether an RP2040's bits, read apart in time at the start, differ from start
-    to start; and the bound of each port's attempt, after which it hands its stated start: the
-    RP2350's and the nRF52's makers name a time that is not fixed. The hosts' call is
-    getentropy, which smlm has already.
+    Designs 23, 35 and 30, "The start of chance", say how each port reads its chip. Ten starts
+    each on a Pico WH, a Pico 2 in both modes and a micro:bit V2 gave ten different first draws.
+    Owed: ten starts on the nRF52840 Dongle, on the nRF54L15 (whose generator the port asks
+    itself, by the maker's driver alone and not yet on a chip) and on the T-Deck (whose clock for the
+    generator is on by what Zephyr's loader does, read and not seen). Every start so far was a
+    reset: a start by the plug, where the RP2040's oscillator begins too, needs somebody at the
+    desk, since the hub there does not cut the power. The Alif port states its start until it
+    is known whether it can ask the secure part's service without code under Alif's license.
   """).
   idea(name: :ten_starts_differ, claim: "On each board with a source, ten starts log first draws that are not all alike (design 46, the test On a board); evidence of the source and no gate, since two starts may rightly agree",
-    verdict: :untested, evidence: "").
+    verdict: :inconclusive, evidence: "30 December 2026, by resets: all ten different on a Pico WH, a Pico 2 on its M33 and on its Hazard3 cores, and a micro:bit V2; the read took 2.56 ms, 0.15 ms, 0.14 ms and at most two ticks of 31 microseconds. The Dongle, the nRF54L15 and the T-Deck are owed.").
 }

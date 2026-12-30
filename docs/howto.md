@@ -1755,7 +1755,15 @@ each test's comment names its seed).
   (runtime/src/chance.c). Number = f(start, app, slot, generation, count of draws); method +
   vectors `spec/isa/chance.dl`, `chance_cases.dl` (a program apart from isa.dl; tables
   `smlm_chance.h`, module `Chance`). Start = `smlm_port_t.chance`, recorded in `init`; posix =
-  getentropy, board ports 0 so far. Eval: `Draws` (`App_run.app ~chance ~number`; tests' default
+  getentropy; boards: a firmware that runs programs reads its chip once + hands the word to
+  `smlm_rp2_init_in` / `smlm_zephyr_init`, a test firmware states 0 (as nrf54l15, alif-hp, an547
+  always do). rp2 = `chance.c` (count of reads, 5 ms bound, all alike = none) over each chip's
+  `chance_block.h` (RP2040 ring oscillator bit, RP2350 TRNG block raw), host test `rp2_chance`
+  over `chance_model.h`; Zephyr = `glue/chance.c` over the devicetree's `zephyr,entropy`, option
+  `CONFIG_SMLMICRO_CHANCE` (tests' prj.conf turn it off), nRF54L15 = the generator itself
+  (`glue/boards/nrf54l15_chance.c`: the driver waits unbounded), host test `zephyr_chance`; new
+  board of Zephyr's: driver needs `get_entropy_isr`, else the start is stated, + its name in the
+  firmware's `stack_targets_*.txt` (`smlm_zephyr_chance: ...`). Eval: `Draws` (`App_run.app ~chance ~number`; tests' default
   0, as the app runners'): no act, no effect. A draw nobody reads is still made. Tests:
   `runtime/test/test_chance.c`, `compiler/test/test_chance.ml`.
   Ends (M8.4c): each ended process owes `Clean`; a class w/ `restarts` also

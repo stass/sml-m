@@ -18,9 +18,11 @@ fun main () =
 
 ## What to know
 
-* **On a computer each run draws other numbers.** On a board every start draws the same ones: no
-  board asks its chip for chance. A game can draw one number at each look for the press that
-  starts it, so that how long the player took decides what comes after.
+* **Each run draws other numbers**, on a computer and on a board. SMLMicro asks the chip once, as the
+  board starts, and there is nothing to set up. Only the Alif boards draw the same numbers at every
+  start, and so does a chip whose source of chance does not answer: it runs your program all the same.
+  There a game can draw one number at each look for the press that starts it, so that how long the
+  player took decides what comes after.
 * **Never use it for a password or a key.** Whoever sees enough of the numbers can work out the
   ones that follow.
 * **Each process draws its own numbers.** Two processes that both throw dice do not disturb each
