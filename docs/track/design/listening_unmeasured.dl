@@ -12,7 +12,7 @@ body(text: """
     controller then stops the firmware, in five of six runs ("the radio is ready before its handler"). Under Zephyr
     the kernel's time stands while it calls a timer, so a port's clock must be the chip's count:
     by the kernel's, late looks are made up for, which the contract of looks.h forbids.
-    Record: records:measurements/2026-12-30-looks-at-pads-on-three-boards.md@COMMIT.
+    Record: records:measurements/2026-12-30-looks-at-pads-on-three-boards.md@9bd8b0e.
 
     What the unit becomes is design 48's to say, before a port is built (row W5.4). Three ways
     stand below as ideas; the first changes the port's contract, one read for all pads. Not
@@ -22,7 +22,7 @@ body(text: """
     read 2 % beside the micro:bit's radio, with no look and no report counted, and nothing without it.
   """).
   idea(name: :looks_at_a_fixed_pace, claim: "A handler that looks at 12 pads each 125 us takes under 5 % of the processor of an RP2040, an nRF52833 beside its radio and an ESP32-S3, and comes at most 150 us late in a million looks; settled by row W5.1's firmware, which counts cycles and lateness.",
-       verdict: :refuted, evidence: "11.4 % on an RP2040, 7.0 % on an RP2350 beside a panel, 48 % on a micro:bit V2 beside its radio, where up to 14 looks of a million came more than 150 us late; records:measurements/2026-12-30-looks-at-pads-on-three-boards.md@COMMIT").
+       verdict: :refuted, evidence: "11.4 % on an RP2040, 7.0 % on an RP2350 beside a panel, 48 % on a micro:bit V2 beside its radio, where up to 14 looks of a million came more than 150 us late; records:measurements/2026-12-30-looks-at-pads-on-three-boards.md@9bd8b0e").
   idea(name: :knob_at_hand_speed, claim: "A PEC11R or a KY-040 flicked by hand as fast as a person can loses no click at looks 125 us apart, with no filter of resistors; settled by a hundred flicks to a mark and back, and by a recording of both contacts.",
        verdict: :untested, evidence: "").
   idea(name: :all_pads_by_one_read, claim: "A look that reads the chip's input register once, compares it with the last and goes through the lines only where a level changed or a rest is due takes under 5 % of an RP2040 and an RP2350; settled by the same firmwares over the changed unit.",
